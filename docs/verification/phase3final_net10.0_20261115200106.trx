@@ -1,0 +1,76 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TestRun id="c4e3d0fb-c8df-4b1d-8a9a-ead363a696ce" name="@61752eb7249b 2026-11-15 20:01:05" xmlns="http://microsoft.com/schemas/VisualStudio/TeamTest/2010">
+  <Times creation="2026-11-15T20:01:05.6268855+01:00" queuing="2026-11-15T20:01:05.6268856+01:00" start="2026-11-15T20:01:02.8149049+01:00" finish="2026-11-15T20:01:05.6480003+01:00" />
+  <TestSettings name="default" id="ed1e5364-795c-45d0-971f-9b49fbff3a11">
+    <Deployment runDeploymentRoot="_61752eb7249b_2026-11-15_20_01_05" />
+  </TestSettings>
+  <Results>
+    <UnitTestResult executionId="28a72a62-7579-4d99-8287-1def154e6ff4" testId="a59c367b-0bca-6dd7-3ad3-1398da17512d" testName="ClassicEvolution.Transport.Tests.BoundedConnectionPumpTests.QueuedSendOwnsCallerBytes" computerName="61752eb7249b" duration="00:00:00.0421210" startTime="2026-11-15T20:01:05.1351223+01:00" endTime="2026-11-15T20:01:05.1353083+01:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="28a72a62-7579-4d99-8287-1def154e6ff4" />
+    <UnitTestResult executionId="de618cc3-628f-4328-8480-09c3aa79ce0f" testId="d6c35537-99dd-f227-05a9-432aab324399" testName="ClassicEvolution.Transport.Tests.BoundedConnectionPumpTests.SendLoopsOverPartialWritesAndPreservesFrameOrder" computerName="61752eb7249b" duration="00:00:00.0177545" startTime="2026-11-15T20:01:05.0346270+01:00" endTime="2026-11-15T20:01:05.0471336+01:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="de618cc3-628f-4328-8480-09c3aa79ce0f" />
+    <UnitTestResult executionId="4c43da4b-dfe3-4be7-ba86-fc662c81b5c6" testId="d2179f07-001f-8971-bf0b-1f46fe902e65" testName="ClassicEvolution.Transport.Tests.BoundedConnectionPumpTests.ZeroOrOversizeSendCountFaultsClosed" computerName="61752eb7249b" duration="00:00:00.0011060" startTime="2026-11-15T20:01:05.1376525+01:00" endTime="2026-11-15T20:01:05.1377950+01:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="4c43da4b-dfe3-4be7-ba86-fc662c81b5c6" />
+    <UnitTestResult executionId="c8bc1fa9-cead-4dba-942d-0a0a63249734" testId="ddb45788-769b-5e99-0226-6bf935987e82" testName="ClassicEvolution.Transport.Tests.BoundedConnectionPumpTests.ReceiveForwardsArbitraryChunksInOrderAndCompletesOnce" computerName="61752eb7249b" duration="00:00:00.0274873" startTime="2026-11-15T20:01:05.1265953+01:00" endTime="2026-11-15T20:01:05.1268448+01:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="c8bc1fa9-cead-4dba-942d-0a0a63249734" />
+    <UnitTestResult executionId="9c8e1e84-5d7c-4b5e-b136-75235b632bf0" testId="39f9785b-822d-e5cf-bc7e-d21eac0323a4" testName="ClassicEvolution.Transport.Tests.BoundedConnectionPumpTests.HandlerFailureFaultsPumpAndDoesNotSignalCleanEof" computerName="61752eb7249b" duration="00:00:00.0054048" startTime="2026-11-15T20:01:05.1371380+01:00" endTime="2026-11-15T20:01:05.1372979+01:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="9c8e1e84-5d7c-4b5e-b136-75235b632bf0" />
+    <UnitTestResult executionId="c3dcf804-05fa-4084-87c9-90000a1a33ef" testId="f26d63f5-d1a2-ec6e-5c7d-dd66c6e0942f" testName="ClassicEvolution.Transport.Tests.BoundedConnectionPumpTests.OversizeSendIsRejectedBeforeTransportUseWithoutFaultingPump" computerName="61752eb7249b" duration="00:00:00.0011218" startTime="2026-11-15T20:01:05.1366479+01:00" endTime="2026-11-15T20:01:05.1368039+01:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="c3dcf804-05fa-4084-87c9-90000a1a33ef" />
+    <UnitTestResult executionId="6a62447f-07b3-4687-b842-c8478852d06b" testId="ea63c9bd-3bc8-0e80-3dda-9b0bf4a89f30" testName="ClassicEvolution.Transport.Tests.BoundedConnectionPumpTests.InvalidReceiveBufferSizeIsRejected(size: 0)" computerName="61752eb7249b" duration="00:00:00.0008832" startTime="2026-11-15T20:01:05.1357213+01:00" endTime="2026-11-15T20:01:05.1358738+01:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="6a62447f-07b3-4687-b842-c8478852d06b" />
+    <UnitTestResult executionId="d5a79798-073d-46c4-a86b-ef0c077e79da" testId="1493e6af-8fff-7696-d91a-e0f475034695" testName="ClassicEvolution.Transport.Tests.BoundedConnectionPumpTests.InvalidReceiveBufferSizeIsRejected(size: 1048577)" computerName="61752eb7249b" duration="00:00:00.0002039" startTime="2026-11-15T20:01:05.1361372+01:00" endTime="2026-11-15T20:01:05.1362697+01:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="d5a79798-073d-46c4-a86b-ef0c077e79da" />
+  </Results>
+  <TestDefinitions>
+    <UnitTest name="ClassicEvolution.Transport.Tests.BoundedConnectionPumpTests.SendLoopsOverPartialWritesAndPreservesFrameOrder" storage="/workspace/work/classicevolution/tests/classicevolution.transport.tests/bin/release/net10.0/classicevolution.transport.tests.dll" id="d6c35537-99dd-f227-05a9-432aab324399">
+      <Execution id="de618cc3-628f-4328-8480-09c3aa79ce0f" />
+      <TestMethod codeBase="/workspace/work/ClassicEvolution/tests/ClassicEvolution.Transport.Tests/bin/Release/net10.0/ClassicEvolution.Transport.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="ClassicEvolution.Transport.Tests.BoundedConnectionPumpTests" name="SendLoopsOverPartialWritesAndPreservesFrameOrder" />
+    </UnitTest>
+    <UnitTest name="ClassicEvolution.Transport.Tests.BoundedConnectionPumpTests.InvalidReceiveBufferSizeIsRejected(size: 0)" storage="/workspace/work/classicevolution/tests/classicevolution.transport.tests/bin/release/net10.0/classicevolution.transport.tests.dll" id="ea63c9bd-3bc8-0e80-3dda-9b0bf4a89f30">
+      <Execution id="6a62447f-07b3-4687-b842-c8478852d06b" />
+      <TestMethod codeBase="/workspace/work/ClassicEvolution/tests/ClassicEvolution.Transport.Tests/bin/Release/net10.0/ClassicEvolution.Transport.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="ClassicEvolution.Transport.Tests.BoundedConnectionPumpTests" name="InvalidReceiveBufferSizeIsRejected" />
+    </UnitTest>
+    <UnitTest name="ClassicEvolution.Transport.Tests.BoundedConnectionPumpTests.InvalidReceiveBufferSizeIsRejected(size: 1048577)" storage="/workspace/work/classicevolution/tests/classicevolution.transport.tests/bin/release/net10.0/classicevolution.transport.tests.dll" id="1493e6af-8fff-7696-d91a-e0f475034695">
+      <Execution id="d5a79798-073d-46c4-a86b-ef0c077e79da" />
+      <TestMethod codeBase="/workspace/work/ClassicEvolution/tests/ClassicEvolution.Transport.Tests/bin/Release/net10.0/ClassicEvolution.Transport.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="ClassicEvolution.Transport.Tests.BoundedConnectionPumpTests" name="InvalidReceiveBufferSizeIsRejected" />
+    </UnitTest>
+    <UnitTest name="ClassicEvolution.Transport.Tests.BoundedConnectionPumpTests.OversizeSendIsRejectedBeforeTransportUseWithoutFaultingPump" storage="/workspace/work/classicevolution/tests/classicevolution.transport.tests/bin/release/net10.0/classicevolution.transport.tests.dll" id="f26d63f5-d1a2-ec6e-5c7d-dd66c6e0942f">
+      <Execution id="c3dcf804-05fa-4084-87c9-90000a1a33ef" />
+      <TestMethod codeBase="/workspace/work/ClassicEvolution/tests/ClassicEvolution.Transport.Tests/bin/Release/net10.0/ClassicEvolution.Transport.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="ClassicEvolution.Transport.Tests.BoundedConnectionPumpTests" name="OversizeSendIsRejectedBeforeTransportUseWithoutFaultingPump" />
+    </UnitTest>
+    <UnitTest name="ClassicEvolution.Transport.Tests.BoundedConnectionPumpTests.ZeroOrOversizeSendCountFaultsClosed" storage="/workspace/work/classicevolution/tests/classicevolution.transport.tests/bin/release/net10.0/classicevolution.transport.tests.dll" id="d2179f07-001f-8971-bf0b-1f46fe902e65">
+      <Execution id="4c43da4b-dfe3-4be7-ba86-fc662c81b5c6" />
+      <TestMethod codeBase="/workspace/work/ClassicEvolution/tests/ClassicEvolution.Transport.Tests/bin/Release/net10.0/ClassicEvolution.Transport.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="ClassicEvolution.Transport.Tests.BoundedConnectionPumpTests" name="ZeroOrOversizeSendCountFaultsClosed" />
+    </UnitTest>
+    <UnitTest name="ClassicEvolution.Transport.Tests.BoundedConnectionPumpTests.ReceiveForwardsArbitraryChunksInOrderAndCompletesOnce" storage="/workspace/work/classicevolution/tests/classicevolution.transport.tests/bin/release/net10.0/classicevolution.transport.tests.dll" id="ddb45788-769b-5e99-0226-6bf935987e82">
+      <Execution id="c8bc1fa9-cead-4dba-942d-0a0a63249734" />
+      <TestMethod codeBase="/workspace/work/ClassicEvolution/tests/ClassicEvolution.Transport.Tests/bin/Release/net10.0/ClassicEvolution.Transport.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="ClassicEvolution.Transport.Tests.BoundedConnectionPumpTests" name="ReceiveForwardsArbitraryChunksInOrderAndCompletesOnce" />
+    </UnitTest>
+    <UnitTest name="ClassicEvolution.Transport.Tests.BoundedConnectionPumpTests.HandlerFailureFaultsPumpAndDoesNotSignalCleanEof" storage="/workspace/work/classicevolution/tests/classicevolution.transport.tests/bin/release/net10.0/classicevolution.transport.tests.dll" id="39f9785b-822d-e5cf-bc7e-d21eac0323a4">
+      <Execution id="9c8e1e84-5d7c-4b5e-b136-75235b632bf0" />
+      <TestMethod codeBase="/workspace/work/ClassicEvolution/tests/ClassicEvolution.Transport.Tests/bin/Release/net10.0/ClassicEvolution.Transport.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="ClassicEvolution.Transport.Tests.BoundedConnectionPumpTests" name="HandlerFailureFaultsPumpAndDoesNotSignalCleanEof" />
+    </UnitTest>
+    <UnitTest name="ClassicEvolution.Transport.Tests.BoundedConnectionPumpTests.QueuedSendOwnsCallerBytes" storage="/workspace/work/classicevolution/tests/classicevolution.transport.tests/bin/release/net10.0/classicevolution.transport.tests.dll" id="a59c367b-0bca-6dd7-3ad3-1398da17512d">
+      <Execution id="28a72a62-7579-4d99-8287-1def154e6ff4" />
+      <TestMethod codeBase="/workspace/work/ClassicEvolution/tests/ClassicEvolution.Transport.Tests/bin/Release/net10.0/ClassicEvolution.Transport.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="ClassicEvolution.Transport.Tests.BoundedConnectionPumpTests" name="QueuedSendOwnsCallerBytes" />
+    </UnitTest>
+  </TestDefinitions>
+  <TestEntries>
+    <TestEntry testId="a59c367b-0bca-6dd7-3ad3-1398da17512d" executionId="28a72a62-7579-4d99-8287-1def154e6ff4" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="d6c35537-99dd-f227-05a9-432aab324399" executionId="de618cc3-628f-4328-8480-09c3aa79ce0f" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="d2179f07-001f-8971-bf0b-1f46fe902e65" executionId="4c43da4b-dfe3-4be7-ba86-fc662c81b5c6" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="ddb45788-769b-5e99-0226-6bf935987e82" executionId="c8bc1fa9-cead-4dba-942d-0a0a63249734" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="39f9785b-822d-e5cf-bc7e-d21eac0323a4" executionId="9c8e1e84-5d7c-4b5e-b136-75235b632bf0" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="f26d63f5-d1a2-ec6e-5c7d-dd66c6e0942f" executionId="c3dcf804-05fa-4084-87c9-90000a1a33ef" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="ea63c9bd-3bc8-0e80-3dda-9b0bf4a89f30" executionId="6a62447f-07b3-4687-b842-c8478852d06b" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="1493e6af-8fff-7696-d91a-e0f475034695" executionId="d5a79798-073d-46c4-a86b-ef0c077e79da" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+  </TestEntries>
+  <TestLists>
+    <TestList name="Results Not in a List" id="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestList name="All Loaded Results" id="19431567-8539-422a-85d7-44ee4e166bda" />
+  </TestLists>
+  <ResultSummary outcome="Completed">
+    <Counters total="8" executed="8" passed="8" failed="0" error="0" timeout="0" aborted="0" inconclusive="0" passedButRunAborted="0" notRunnable="0" notExecuted="0" disconnected="0" warning="0" completed="0" inProgress="0" pending="0" />
+    <Output>
+      <StdOut>[xUnit.net 00:00:00.06] xUnit.net VSTest Adapter v3.1.4+50e68bbb8b (64-bit .NET 10.0.15)
+[xUnit.net 00:00:00.29]   Discovering: ClassicEvolution.Transport.Tests
+[xUnit.net 00:00:00.47]   Discovered:  ClassicEvolution.Transport.Tests
+[xUnit.net 00:00:00.58]   Starting:    ClassicEvolution.Transport.Tests
+[xUnit.net 00:00:00.80]   Finished:    ClassicEvolution.Transport.Tests
+</StdOut>
+    </Output>
+  </ResultSummary>
+</TestRun>

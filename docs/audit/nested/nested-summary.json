@@ -1,0 +1,308 @@
+{
+  "date": "2026-11-15",
+  "max_depth": 2,
+  "max_single_file_bytes": 134217728,
+  "max_total_read_bytes": 1073741824,
+  "actual_read_bytes": 55171155,
+  "main_archives": [
+    {
+      "archive": "conquer9-Source-6020.rar",
+      "sha256": "b85c9e3efd2b2a79bd9daecc4856e5dac03866ee658e86c5aab8504eb9cdbdfa",
+      "direct_nested_archives": 1
+    },
+    {
+      "archive": "rikardo updated.rar",
+      "sha256": "ab14c1d806c09995beaddca3111b239caa37aed8ef5a7ef5f3f44888d501740a",
+      "direct_nested_archives": 4
+    },
+    {
+      "archive": "GameMap.rar",
+      "sha256": "6efd27d2384b412ad075145e23d9ace07239169d35f526d99ddbde582d260f73",
+      "direct_nested_archives": 0
+    },
+    {
+      "archive": "Conquer Online Source (impulse).rar",
+      "sha256": "b54fcdb7d07c47ba8ad639d63ce0e1ea9e45f082d5e7bdefdff5169495646afa",
+      "direct_nested_archives": 0
+    },
+    {
+      "archive": "korolos3.rar",
+      "sha256": "1ff98849b69e3d4e2d34f730a7789cffa1c2f8ebf8f8e7389832549ae42156cc",
+      "direct_nested_archives": 6
+    },
+    {
+      "archive": "OldCODB.rar",
+      "sha256": "dcf026e2559eead8a7267728b8e4d7677beba562d2c79b7797243dfc6ab54777",
+      "direct_nested_archives": 1
+    },
+    {
+      "archive": "CoFuture_Release.rar",
+      "sha256": "79accab72df0342cba280f9d10948267518b76bbc261fc46e079f17b49495ca4",
+      "direct_nested_archives": 0
+    },
+    {
+      "archive": "Albetros1.1.rar",
+      "sha256": "1a1356094ca65cd122f5776ebb5a33db244986acc966a8c375167132094b3e8f",
+      "direct_nested_archives": 3
+    },
+    {
+      "archive": "Conquer Launcher.rar",
+      "sha256": "0f236cdbe4831a1d87d7ae2ea2c8c40ece5238c865374bea1db4059d30d0c2a7",
+      "direct_nested_archives": 0
+    },
+    {
+      "archive": "5518 source - Albetros.rar",
+      "sha256": "7bfce3e9797efe1c0030d97300307dbb970f3d2f3e536ac52731ea224bb715f0",
+      "direct_nested_archives": 2
+    }
+  ],
+  "unique_nested_archives": [
+    {
+      "sha256": "e3bacbffd62f7f0a0f619153a57f3533ae4de6ab0f40468a10daeb1a9699b7d8",
+      "bytes": 265271,
+      "first_chain": "conquer9-Source-6020.rar :: conquer9/Conquer9/bin/Debug/database/Items.rar",
+      "depth": 1,
+      "files": 1,
+      "uncompressed_bytes": 4946116,
+      "extensions": {
+        ".txt": 1
+      },
+      "project_documents": [],
+      "status": "read"
+    },
+    {
+      "sha256": "ce25d12a5b2f8bd7331c1258026c1d4dc65224bbed0e85c85dd849b5b68c8d30",
+      "bytes": 2955,
+      "first_chain": "rikardo updated.rar :: rikardo updated/bin/Debug/debug.10.27.rar",
+      "depth": 1,
+      "files": 1,
+      "uncompressed_bytes": 27538,
+      "extensions": {
+        ".txt": 1
+      },
+      "project_documents": [],
+      "status": "read"
+    },
+    {
+      "sha256": "2a557c31b06ec16ecded037c9ccc1fdb122d95c5feeea4e24fc7d454bd4395aa",
+      "bytes": 9903,
+      "first_chain": "rikardo updated.rar :: rikardo updated/Database.rar",
+      "depth": 1,
+      "files": 1,
+      "uncompressed_bytes": 77324,
+      "extensions": {
+        ".cs": 1
+      },
+      "project_documents": [],
+      "status": "read"
+    },
+    {
+      "sha256": "95f383e0ac272c982c38bfabdce460c440bf81aea246b343ac8bf7acaa23e970",
+      "bytes": 9824,
+      "first_chain": "rikardo updated.rar :: rikardo updated/Database.zip",
+      "depth": 1,
+      "files": 1,
+      "uncompressed_bytes": 78824,
+      "extensions": {
+        ".cs": 1
+      },
+      "project_documents": [],
+      "status": "read"
+    },
+    {
+      "sha256": "d640ef134d2e3b20b2a17d0638f4f324a41c9775d36ff04e903d578fd6e0ddb0",
+      "bytes": 18913,
+      "first_chain": "rikardo updated.rar :: rikardo updated/PacketHandling/NPCDialog.rar",
+      "depth": 1,
+      "files": 1,
+      "uncompressed_bytes": 361483,
+      "extensions": {
+        ".cs": 1
+      },
+      "project_documents": [],
+      "status": "read"
+    },
+    {
+      "sha256": "7204b82ca72c401d5734e20cd660db5b008502e21dd0a3d6553fc2130e715a57",
+      "bytes": 250239,
+      "first_chain": "korolos3.rar :: OldCODB/OldCODB.rar",
+      "depth": 1,
+      "files": 24,
+      "uncompressed_bytes": 1855481,
+      "extensions": {
+        ".ini": 3,
+        ".sql": 1,
+        ".txt": 12,
+        ".dat": 7,
+        ".dll": 1
+      },
+      "project_documents": [],
+      "status": "read"
+    },
+    {
+      "sha256": "71449c3a783f956bcc469d1a0870fd0e18d65f55f686248dab0e8c7a828ed6af",
+      "bytes": 4625,
+      "first_chain": "korolos3.rar :: Epic WebServer/Epic WebServer/bin/Debug/Epic WebServer.rar",
+      "depth": 1,
+      "files": 1,
+      "uncompressed_bytes": 10240,
+      "extensions": {
+        ".exe": 1
+      },
+      "project_documents": [],
+      "status": "read"
+    },
+    {
+      "sha256": "4cad1e4cbdb826fbcee19ac4e0225deb66a178980bc3666f340db46e7fc3df35",
+      "bytes": 524492,
+      "first_chain": "Albetros1.1.rar :: Albetros.Game/bin/Debug/Map/oldMap.7z",
+      "depth": 1,
+      "files": 1896,
+      "uncompressed_bytes": 45206651,
+      "extensions": {
+        "": 12,
+        ".part": 126,
+        ".pul": 179,
+        ".scene": 202,
+        ".smap": 163,
+        ".svn-base": 1214
+      },
+      "project_documents": [],
+      "status": "read"
+    },
+    {
+      "sha256": "c7e889876069886ee6cd099e3731a92c3bbf5c6828a2e6a3bbbdaa733d3d0fcc",
+      "bytes": 111641,
+      "first_chain": "Albetros1.1.rar :: Albetros.Game/bin/Debug/NPCs/npcbackup.rar",
+      "depth": 1,
+      "files": 342,
+      "uncompressed_bytes": 208716,
+      "extensions": {
+        ".npc": 340,
+        ".bkup": 2
+      },
+      "project_documents": [],
+      "status": "read"
+    },
+    {
+      "sha256": "08b927823a4ae48f8edf27a50ed307b6f89bceafcbb2eeb992a19c8dd00bf8c2",
+      "bytes": 210683,
+      "first_chain": "Albetros1.1.rar :: Albetros.Game/bin/Debug/NPCs/NPCs.rar",
+      "depth": 1,
+      "files": 365,
+      "uncompressed_bytes": 376078,
+      "extensions": {
+        ".npc": 361,
+        ".txt": 2,
+        ".bkup": 2
+      },
+      "project_documents": [],
+      "status": "read"
+    }
+  ],
+  "occurrences": [
+    {
+      "chain": "conquer9-Source-6020.rar :: conquer9/Conquer9/bin/Debug/database/Items.rar",
+      "depth": 1,
+      "sha256": "e3bacbffd62f7f0a0f619153a57f3533ae4de6ab0f40468a10daeb1a9699b7d8",
+      "bytes": 265271
+    },
+    {
+      "chain": "rikardo updated.rar :: rikardo updated/bin/Debug/debug.10.27.rar",
+      "depth": 1,
+      "sha256": "ce25d12a5b2f8bd7331c1258026c1d4dc65224bbed0e85c85dd849b5b68c8d30",
+      "bytes": 2955
+    },
+    {
+      "chain": "rikardo updated.rar :: rikardo updated/Database.rar",
+      "depth": 1,
+      "sha256": "2a557c31b06ec16ecded037c9ccc1fdb122d95c5feeea4e24fc7d454bd4395aa",
+      "bytes": 9903
+    },
+    {
+      "chain": "rikardo updated.rar :: rikardo updated/Database.zip",
+      "depth": 1,
+      "sha256": "95f383e0ac272c982c38bfabdce460c440bf81aea246b343ac8bf7acaa23e970",
+      "bytes": 9824
+    },
+    {
+      "chain": "rikardo updated.rar :: rikardo updated/PacketHandling/NPCDialog.rar",
+      "depth": 1,
+      "sha256": "d640ef134d2e3b20b2a17d0638f4f324a41c9775d36ff04e903d578fd6e0ddb0",
+      "bytes": 18913
+    },
+    {
+      "chain": "korolos3.rar :: OldCODB/OldCODB.rar",
+      "depth": 1,
+      "sha256": "7204b82ca72c401d5734e20cd660db5b008502e21dd0a3d6553fc2130e715a57",
+      "bytes": 250239
+    },
+    {
+      "chain": "korolos3.rar :: rikardo updated/bin/Debug/debug.10.27.rar",
+      "depth": 1,
+      "sha256": "ce25d12a5b2f8bd7331c1258026c1d4dc65224bbed0e85c85dd849b5b68c8d30",
+      "bytes": 2955
+    },
+    {
+      "chain": "korolos3.rar :: rikardo updated/Database.rar",
+      "depth": 1,
+      "sha256": "2a557c31b06ec16ecded037c9ccc1fdb122d95c5feeea4e24fc7d454bd4395aa",
+      "bytes": 9903
+    },
+    {
+      "chain": "korolos3.rar :: rikardo updated/Database.zip",
+      "depth": 1,
+      "sha256": "95f383e0ac272c982c38bfabdce460c440bf81aea246b343ac8bf7acaa23e970",
+      "bytes": 9824
+    },
+    {
+      "chain": "korolos3.rar :: rikardo updated/PacketHandling/NPCDialog.rar",
+      "depth": 1,
+      "sha256": "d640ef134d2e3b20b2a17d0638f4f324a41c9775d36ff04e903d578fd6e0ddb0",
+      "bytes": 18913
+    },
+    {
+      "chain": "korolos3.rar :: Epic WebServer/Epic WebServer/bin/Debug/Epic WebServer.rar",
+      "depth": 1,
+      "sha256": "71449c3a783f956bcc469d1a0870fd0e18d65f55f686248dab0e8c7a828ed6af",
+      "bytes": 4625
+    },
+    {
+      "chain": "OldCODB.rar :: OldCODB/OldCODB.rar",
+      "depth": 1,
+      "sha256": "7204b82ca72c401d5734e20cd660db5b008502e21dd0a3d6553fc2130e715a57",
+      "bytes": 250239
+    },
+    {
+      "chain": "Albetros1.1.rar :: Albetros.Game/bin/Debug/Map/oldMap.7z",
+      "depth": 1,
+      "sha256": "4cad1e4cbdb826fbcee19ac4e0225deb66a178980bc3666f340db46e7fc3df35",
+      "bytes": 524492
+    },
+    {
+      "chain": "Albetros1.1.rar :: Albetros.Game/bin/Debug/NPCs/npcbackup.rar",
+      "depth": 1,
+      "sha256": "c7e889876069886ee6cd099e3731a92c3bbf5c6828a2e6a3bbbdaa733d3d0fcc",
+      "bytes": 111641
+    },
+    {
+      "chain": "Albetros1.1.rar :: Albetros.Game/bin/Debug/NPCs/NPCs.rar",
+      "depth": 1,
+      "sha256": "08b927823a4ae48f8edf27a50ed307b6f89bceafcbb2eeb992a19c8dd00bf8c2",
+      "bytes": 210683
+    },
+    {
+      "chain": "5518 source - Albetros.rar :: Albetros.Game/bin/Debug/NPCs/npcbackup.rar",
+      "depth": 1,
+      "sha256": "c7e889876069886ee6cd099e3731a92c3bbf5c6828a2e6a3bbbdaa733d3d0fcc",
+      "bytes": 111641
+    },
+    {
+      "chain": "5518 source - Albetros.rar :: Albetros.Game/bin/Debug/NPCs/NPCs.rar",
+      "depth": 1,
+      "sha256": "08b927823a4ae48f8edf27a50ed307b6f89bceafcbb2eeb992a19c8dd00bf8c2",
+      "bytes": 210683
+    }
+  ],
+  "errors_or_untouched": []
+}

@@ -1,0 +1,188 @@
+{
+  "date": "2026-11-15",
+  "scope": "new ten source attachments only",
+  "main_archives": [
+    {
+      "archive": "ExodusBinaries5290.rar",
+      "direct_nested": 0,
+      "metadata_complete": true
+    },
+    {
+      "archive": "ConquerServer_v2.zip",
+      "direct_nested": 2,
+      "metadata_complete": true
+    },
+    {
+      "archive": "CoServer_V3.rar",
+      "direct_nested": 3,
+      "metadata_complete": true
+    },
+    {
+      "archive": "CSV3.zip",
+      "direct_nested": 0,
+      "metadata_complete": true
+    },
+    {
+      "archive": "ExodusBinaries.zip",
+      "direct_nested": 0,
+      "metadata_complete": true
+    },
+    {
+      "archive": "CoEmu v2.rar",
+      "direct_nested": 0,
+      "metadata_complete": false,
+      "error": "RAR encryption support unavailable. (errno=84, retcode=-30, archive_p=918363600)"
+    },
+    {
+      "archive": "CoFuture 4267.rar",
+      "direct_nested": 0,
+      "metadata_complete": true
+    },
+    {
+      "archive": "Redux 3.05.rar",
+      "direct_nested": 0,
+      "metadata_complete": true
+    },
+    {
+      "archive": "Impulse Base 5165.zip",
+      "direct_nested": 0,
+      "metadata_complete": true
+    },
+    {
+      "archive": "ConquerServer_Basic.7z",
+      "direct_nested": 1,
+      "metadata_complete": true
+    }
+  ],
+  "occurrences": [
+    {
+      "chain": "ConquerServer_v2.zip :: ConquerServer_v2/Database/Database.rar",
+      "sha256": "7dfe24b628e091cefc61006e2f35c9471e5c4050881e54b8d905b8f78383fc3d",
+      "bytes": 30640,
+      "depth": 1
+    },
+    {
+      "chain": "ConquerServer_v2.zip :: ConquerServer_v2/Packet Structures/Old Request Attack 0x3FE.rar",
+      "sha256": "fcb37565ea3d84242603dbfece88eee1c12301548d6f091fe970218cb323b005",
+      "bytes": 900,
+      "depth": 1
+    },
+    {
+      "chain": "CoServer_V3.rar :: ConquerServer_v2/ConquerServer_v2.rar",
+      "sha256": "67be8df4a9c2d7ed9c5f63edc86dda09280e30dc479def0b3cb9b26f65c86dea",
+      "bytes": 1272045,
+      "depth": 1
+    },
+    {
+      "chain": "CoServer_V3.rar :: ConquerServer_v2/ConquerServer_v2.rar :: Database/Database.rar",
+      "sha256": "7dfe24b628e091cefc61006e2f35c9471e5c4050881e54b8d905b8f78383fc3d",
+      "bytes": 30640,
+      "depth": 2
+    },
+    {
+      "chain": "CoServer_V3.rar :: ConquerServer_v2/Database/Database.rar",
+      "sha256": "7dfe24b628e091cefc61006e2f35c9471e5c4050881e54b8d905b8f78383fc3d",
+      "bytes": 30640,
+      "depth": 1
+    },
+    {
+      "chain": "CoServer_V3.rar :: ConquerServer_v2/Packet Structures/Old Request Attack 0x3FE.rar",
+      "sha256": "fcb37565ea3d84242603dbfece88eee1c12301548d6f091fe970218cb323b005",
+      "bytes": 900,
+      "depth": 1
+    },
+    {
+      "chain": "ConquerServer_Basic.7z :: bin/Debug/Database/cq_npc.rar",
+      "sha256": "1144310fcdc18530c8a50cac935c86e0db3459a2d6297d72a4336d8f9b7f330f",
+      "bytes": 141664,
+      "depth": 1
+    }
+  ],
+  "unique_nested": [
+    {
+      "sha256": "7dfe24b628e091cefc61006e2f35c9471e5c4050881e54b8d905b8f78383fc3d",
+      "status": "metadata_complete_selected_text_read",
+      "files": 19,
+      "uncompressed_bytes": 150806,
+      "extracted_source_text": 19,
+      "first_chain": "ConquerServer_v2.zip :: ConquerServer_v2/Database/Database.rar",
+      "project_documents": [],
+      "extensions": {
+        ".cs": 19
+      }
+    },
+    {
+      "sha256": "fcb37565ea3d84242603dbfece88eee1c12301548d6f091fe970218cb323b005",
+      "status": "metadata_complete_selected_text_read",
+      "files": 1,
+      "uncompressed_bytes": 2284,
+      "extracted_source_text": 1,
+      "first_chain": "ConquerServer_v2.zip :: ConquerServer_v2/Packet Structures/Old Request Attack 0x3FE.rar",
+      "project_documents": [],
+      "extensions": {
+        ".cs": 1
+      }
+    },
+    {
+      "sha256": "67be8df4a9c2d7ed9c5f63edc86dda09280e30dc479def0b3cb9b26f65c86dea",
+      "status": "metadata_complete_selected_text_read",
+      "files": 271,
+      "uncompressed_bytes": 5554400,
+      "extracted_source_text": 220,
+      "first_chain": "CoServer_V3.rar :: ConquerServer_v2/ConquerServer_v2.rar",
+      "project_documents": [],
+      "extensions": {
+        ".cs": 218,
+        ".suo": 1,
+        ".user": 1,
+        ".csproj": 1,
+        ".txt": 3,
+        ".exe": 4,
+        ".pdb": 5,
+        ".cache": 2,
+        ".rar": 1,
+        ".dll": 4,
+        ".manifest": 1,
+        ".log": 30
+      }
+    },
+    {
+      "sha256": "1144310fcdc18530c8a50cac935c86e0db3459a2d6297d72a4336d8f9b7f330f",
+      "status": "metadata_complete_selected_text_read",
+      "files": 563,
+      "uncompressed_bytes": 196452,
+      "extracted_source_text": 0,
+      "first_chain": "ConquerServer_Basic.7z :: bin/Debug/Database/cq_npc.rar",
+      "project_documents": [],
+      "extensions": {
+        ".ini": 563
+      }
+    }
+  ],
+  "errors_or_untouched": [
+    {
+      "chain": "CoEmu v2.rar",
+      "reason": "RAR encryption support unavailable. (errno=84, retcode=-30, archive_p=918363600)"
+    }
+  ],
+  "actual_read_bytes": 2509186,
+  "limits": {
+    "single_read": 134217728,
+    "aggregate_read": 268435456,
+    "nested_depth": 2
+  },
+  "coemu_encrypted_header": {
+    "archive": "CoEmu v2.rar",
+    "format": "RAR4",
+    "signature_hex": "526172211a0700",
+    "main_header_type": 115,
+    "main_header_flags": "0x84",
+    "main_header_size": 13,
+    "header_encrypted_flag": true,
+    "solid_flag": false,
+    "status": "password_required_no_password_guessing_attempted",
+    "main_header_crc16_expected": "0x39b4",
+    "main_header_crc16_computed": "0x39b4",
+    "main_header_crc_matches": true
+  }
+}

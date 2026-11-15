@@ -1,0 +1,4197 @@
+[
+  {
+    "patch": 5157,
+    "bytes": 296891,
+    "rar_offset": 103424,
+    "parsed_end": 296891,
+    "trailing_bytes": 0,
+    "headers_crc_valid": true,
+    "entries": [
+      {
+        "path": "AutoPatch\\config.ini",
+        "bytes": 1372,
+        "packed_bytes": 715,
+        "method": "0x33",
+        "solid": false,
+        "header_offset": 103597
+      },
+      {
+        "path": "ini\\npc.ini",
+        "bytes": 140172,
+        "packed_bytes": 10770,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 104373
+      },
+      {
+        "path": "AutoPatch.exe",
+        "bytes": 333104,
+        "packed_bytes": 145636,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 115195
+      },
+      {
+        "path": "ini\\mounttype.dat",
+        "bytes": 145497,
+        "packed_bytes": 35786,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 260885
+      },
+      {
+        "path": "AutoPatch",
+        "bytes": 0,
+        "packed_bytes": 0,
+        "method": "0x30",
+        "solid": true,
+        "header_offset": 296729
+      },
+      {
+        "path": "ini",
+        "bytes": 0,
+        "packed_bytes": 0,
+        "method": "0x30",
+        "solid": true,
+        "header_offset": 296779
+      },
+      {
+        "path": "version.dat",
+        "bytes": 4,
+        "packed_bytes": 14,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 296823,
+        "declared_payload_crc32": "d9943f91",
+        "crc32_matches_ascii_filename_patch": true
+      }
+    ],
+    "headers": [
+      {
+        "offset": 103431,
+        "type": "0x73",
+        "flags": "0x8",
+        "header_size": 13,
+        "additional_size": 0
+      },
+      {
+        "offset": 103444,
+        "type": "0x7a",
+        "flags": "0x8000",
+        "header_size": 35,
+        "additional_size": 118
+      },
+      {
+        "offset": 103597,
+        "type": "0x74",
+        "flags": "0x92c0",
+        "header_size": 61,
+        "additional_size": 715
+      },
+      {
+        "offset": 104373,
+        "type": "0x74",
+        "flags": "0x92d0",
+        "header_size": 52,
+        "additional_size": 10770
+      },
+      {
+        "offset": 115195,
+        "type": "0x74",
+        "flags": "0x92d0",
+        "header_size": 54,
+        "additional_size": 145636
+      },
+      {
+        "offset": 260885,
+        "type": "0x74",
+        "flags": "0x92d0",
+        "header_size": 58,
+        "additional_size": 35786
+      },
+      {
+        "offset": 296729,
+        "type": "0x74",
+        "flags": "0x92f0",
+        "header_size": 50,
+        "additional_size": 0
+      },
+      {
+        "offset": 296779,
+        "type": "0x74",
+        "flags": "0x92f0",
+        "header_size": 44,
+        "additional_size": 0
+      },
+      {
+        "offset": 296823,
+        "type": "0x74",
+        "flags": "0x82d0",
+        "header_size": 47,
+        "additional_size": 14
+      },
+      {
+        "offset": 296884,
+        "type": "0x7b",
+        "flags": "0x4000",
+        "header_size": 7,
+        "additional_size": 0
+      }
+    ]
+  },
+  {
+    "patch": 5158,
+    "bytes": 1307568,
+    "rar_offset": 103424,
+    "parsed_end": 1307568,
+    "trailing_bytes": 0,
+    "headers_crc_valid": true,
+    "entries": [
+      {
+        "path": "AutoPatch\\config.ini",
+        "bytes": 1398,
+        "packed_bytes": 720,
+        "method": "0x33",
+        "solid": false,
+        "header_offset": 103580
+      },
+      {
+        "path": "ini\\npc.ini",
+        "bytes": 140283,
+        "packed_bytes": 10806,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 104361
+      },
+      {
+        "path": "data\\MiniMap\\arena.bmp",
+        "bytes": 27574,
+        "packed_bytes": 11772,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 115219
+      },
+      {
+        "path": "ani\\ItemMinIcon.Ani",
+        "bytes": 1412818,
+        "packed_bytes": 43557,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 127049
+      },
+      {
+        "path": "ani\\MapItemIcon.Ani",
+        "bytes": 1312588,
+        "packed_bytes": 42126,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 170666
+      },
+      {
+        "path": "ani\\MiniMap.Ani",
+        "bytes": 11199,
+        "packed_bytes": 1307,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 212852
+      },
+      {
+        "path": "c3\\effect\\scene-ff\\ff19\\1.c3",
+        "bytes": 4504,
+        "packed_bytes": 897,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 214215
+      },
+      {
+        "path": "c3\\effect\\scene-ff\\ff02\\1.c3",
+        "bytes": 4686,
+        "packed_bytes": 293,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 215176
+      },
+      {
+        "path": "c3\\effect\\scene-ff\\ff16\\1.c3",
+        "bytes": 7064,
+        "packed_bytes": 668,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 215533
+      },
+      {
+        "path": "c3\\effect\\scene-ff\\ff12\\1.c3",
+        "bytes": 9698,
+        "packed_bytes": 106,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 216265
+      },
+      {
+        "path": "c3\\effect\\scene-ff\\ff18\\1.c3",
+        "bytes": 14080,
+        "packed_bytes": 729,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 216435
+      },
+      {
+        "path": "c3\\effect\\scene-ff\\ff17\\1.c3",
+        "bytes": 21319,
+        "packed_bytes": 373,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 217228
+      },
+      {
+        "path": "c3\\effect\\scene-ff\\ff07\\1.c3",
+        "bytes": 37298,
+        "packed_bytes": 2682,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 217665
+      },
+      {
+        "path": "c3\\effect\\scene-ff\\ff02\\2.c3",
+        "bytes": 6054,
+        "packed_bytes": 181,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 220411
+      },
+      {
+        "path": "c3\\effect\\scene-ff\\ff18\\2.c3",
+        "bytes": 11842,
+        "packed_bytes": 6631,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 220656
+      },
+      {
+        "path": "c3\\effect\\scene-ff\\ff16\\2.c3",
+        "bytes": 11843,
+        "packed_bytes": 60,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 227351
+      },
+      {
+        "path": "c3\\effect\\scene-ff\\ff19\\2.c3",
+        "bytes": 20982,
+        "packed_bytes": 12071,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 227475
+      },
+      {
+        "path": "c3\\effect\\scene-ff\\ff17\\2.c3",
+        "bytes": 21319,
+        "packed_bytes": 205,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 239610
+      },
+      {
+        "path": "c3\\effect\\scene-ff\\ff07\\2.c3",
+        "bytes": 36288,
+        "packed_bytes": 397,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 239879
+      },
+      {
+        "path": "c3\\effect\\scene-ff\\ff12\\2.c3",
+        "bytes": 53631,
+        "packed_bytes": 929,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 240340
+      },
+      {
+        "path": "c3\\effect\\scene-ff\\ff02\\3.c3",
+        "bytes": 4562,
+        "packed_bytes": 52,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 241333
+      },
+      {
+        "path": "c3\\effect\\scene-ff\\ff16\\3.c3",
+        "bytes": 7128,
+        "packed_bytes": 786,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 241449
+      },
+      {
+        "path": "c3\\effect\\scene-ff\\ff17\\3.c3",
+        "bytes": 21271,
+        "packed_bytes": 206,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 242299
+      },
+      {
+        "path": "c3\\effect\\scene-ff\\ff19\\3.c3",
+        "bytes": 24375,
+        "packed_bytes": 18150,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 242569
+      },
+      {
+        "path": "c3\\effect\\scene-ff\\ff12\\3.c3",
+        "bytes": 32767,
+        "packed_bytes": 1994,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 260783
+      },
+      {
+        "path": "c3\\effect\\scene-ff\\ff07\\3.c3",
+        "bytes": 36288,
+        "packed_bytes": 310,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 262841
+      },
+      {
+        "path": "c3\\effect\\scene-ff\\ff19\\4.c3",
+        "bytes": 4488,
+        "packed_bytes": 80,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 263215
+      },
+      {
+        "path": "c3\\effect\\scene-ff\\ff16\\4.c3",
+        "bytes": 7128,
+        "packed_bytes": 105,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 263359
+      },
+      {
+        "path": "c3\\effect\\scene-ff\\ff17\\4.c3",
+        "bytes": 40852,
+        "packed_bytes": 20986,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 263528
+      },
+      {
+        "path": "c3\\effect\\scene-ff\\ff18\\5.c3",
+        "bytes": 17814,
+        "packed_bytes": 11222,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 284578
+      },
+      {
+        "path": "c3\\effect\\scene-ff\\ff17\\5.c3",
+        "bytes": 54780,
+        "packed_bytes": 34595,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 295864
+      },
+      {
+        "path": "ini\\GameMap.dat",
+        "bytes": 5879,
+        "packed_bytes": 1188,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 330523
+      },
+      {
+        "path": "ini\\itemtype.dat",
+        "bytes": 1116395,
+        "packed_bytes": 402623,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 331767
+      },
+      {
+        "path": "ini\\MapDestination.dat",
+        "bytes": 35188,
+        "packed_bytes": 26531,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 734447
+      },
+      {
+        "path": "ini\\monster.dat",
+        "bytes": 170877,
+        "packed_bytes": 44301,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 761041
+      },
+      {
+        "path": "ini\\3DEffect.dbc",
+        "bytes": 270544,
+        "packed_bytes": 27431,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 805398
+      },
+      {
+        "path": "ini\\3DEffectobj.dbc",
+        "bytes": 105654,
+        "packed_bytes": 10251,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 832886
+      },
+      {
+        "path": "ini\\3DTexture.dbc",
+        "bytes": 289900,
+        "packed_bytes": 23871,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 843197
+      },
+      {
+        "path": "c3\\effect\\scene-ff\\ff16\\1.dds",
+        "bytes": 4224,
+        "packed_bytes": 894,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 867126
+      },
+      {
+        "path": "c3\\effect\\scene-ff\\ff18\\1.dds",
+        "bytes": 4224,
+        "packed_bytes": 1690,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 868085
+      },
+      {
+        "path": "c3\\effect\\scene-ff\\ff18a\\1.dds",
+        "bytes": 4224,
+        "packed_bytes": 903,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 869840
+      },
+      {
+        "path": "c3\\effect\\scene-ff\\ff18b\\1.dds",
+        "bytes": 4224,
+        "packed_bytes": 849,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 870809
+      },
+      {
+        "path": "c3\\effect\\scene-ff\\ff20\\1.dds",
+        "bytes": 4224,
+        "packed_bytes": 294,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 871724
+      },
+      {
+        "path": "c3\\effect\\scene-ff\\ff21\\1.dds",
+        "bytes": 4224,
+        "packed_bytes": 292,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 872083
+      },
+      {
+        "path": "c3\\effect\\scene-ff\\ff22\\1.dds",
+        "bytes": 4224,
+        "packed_bytes": 317,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 872440
+      },
+      {
+        "path": "c3\\effect\\scene-ff\\ff02\\1.dds",
+        "bytes": 16512,
+        "packed_bytes": 2296,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 872822
+      },
+      {
+        "path": "c3\\effect\\scene-ff\\ff03\\1.dds",
+        "bytes": 16512,
+        "packed_bytes": 1581,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 875183
+      },
+      {
+        "path": "c3\\effect\\scene-ff\\ff04\\1.dds",
+        "bytes": 16512,
+        "packed_bytes": 1686,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 876829
+      },
+      {
+        "path": "c3\\effect\\scene-ff\\ff05\\1.dds",
+        "bytes": 16512,
+        "packed_bytes": 1377,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 878580
+      },
+      {
+        "path": "c3\\effect\\scene-ff\\ff07\\1.dds",
+        "bytes": 16512,
+        "packed_bytes": 1363,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 880022
+      },
+      {
+        "path": "c3\\effect\\scene-ff\\ff08\\1.dds",
+        "bytes": 16512,
+        "packed_bytes": 1429,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 881450
+      },
+      {
+        "path": "c3\\effect\\scene-ff\\ff09\\1.dds",
+        "bytes": 16512,
+        "packed_bytes": 1199,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 882944
+      },
+      {
+        "path": "c3\\effect\\scene-ff\\ff12\\1.dds",
+        "bytes": 16512,
+        "packed_bytes": 900,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 884208
+      },
+      {
+        "path": "c3\\effect\\scene-ff\\ff13\\1.dds",
+        "bytes": 16512,
+        "packed_bytes": 643,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 885173
+      },
+      {
+        "path": "c3\\effect\\scene-ff\\ff14\\1.dds",
+        "bytes": 16512,
+        "packed_bytes": 907,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 885881
+      },
+      {
+        "path": "c3\\effect\\scene-ff\\ff15\\1.dds",
+        "bytes": 16512,
+        "packed_bytes": 662,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 886853
+      },
+      {
+        "path": "c3\\effect\\scene-ff\\ff17\\1.dds",
+        "bytes": 65664,
+        "packed_bytes": 7441,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 887580
+      },
+      {
+        "path": "c3\\effect\\scene-ff\\ff16\\2.dds",
+        "bytes": 1152,
+        "packed_bytes": 508,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 895086
+      },
+      {
+        "path": "c3\\effect\\scene-ff\\ff18\\2.dds",
+        "bytes": 1152,
+        "packed_bytes": 369,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 895659
+      },
+      {
+        "path": "c3\\effect\\scene-ff\\ff18a\\2.dds",
+        "bytes": 1152,
+        "packed_bytes": 298,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 896093
+      },
+      {
+        "path": "c3\\effect\\scene-ff\\ff18b\\2.dds",
+        "bytes": 1152,
+        "packed_bytes": 303,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 896457
+      },
+      {
+        "path": "c3\\effect\\scene-ff\\ff20\\2.dds",
+        "bytes": 1152,
+        "packed_bytes": 293,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 896826
+      },
+      {
+        "path": "c3\\effect\\scene-ff\\ff21\\2.dds",
+        "bytes": 1152,
+        "packed_bytes": 297,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 897184
+      },
+      {
+        "path": "c3\\effect\\scene-ff\\ff22\\2.dds",
+        "bytes": 1152,
+        "packed_bytes": 294,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 897546
+      },
+      {
+        "path": "c3\\effect\\scene-ff\\ff02\\2.dds",
+        "bytes": 65664,
+        "packed_bytes": 12250,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 897905
+      },
+      {
+        "path": "c3\\effect\\scene-ff\\ff03\\2.dds",
+        "bytes": 65664,
+        "packed_bytes": 7588,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 910220
+      },
+      {
+        "path": "c3\\effect\\scene-ff\\ff04\\2.dds",
+        "bytes": 65664,
+        "packed_bytes": 7641,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 917873
+      },
+      {
+        "path": "c3\\effect\\scene-ff\\ff05\\2.dds",
+        "bytes": 65664,
+        "packed_bytes": 6325,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 925579
+      },
+      {
+        "path": "c3\\effect\\scene-ff\\ff07\\2.dds",
+        "bytes": 65664,
+        "packed_bytes": 6189,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 931969
+      },
+      {
+        "path": "c3\\effect\\scene-ff\\ff08\\2.dds",
+        "bytes": 65664,
+        "packed_bytes": 6665,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 938223
+      },
+      {
+        "path": "c3\\effect\\scene-ff\\ff09\\2.dds",
+        "bytes": 65664,
+        "packed_bytes": 6762,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 944953
+      },
+      {
+        "path": "c3\\effect\\scene-ff\\ff12\\2.dds",
+        "bytes": 65664,
+        "packed_bytes": 7741,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 951780
+      },
+      {
+        "path": "c3\\effect\\scene-ff\\ff13\\2.dds",
+        "bytes": 65664,
+        "packed_bytes": 4268,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 959586
+      },
+      {
+        "path": "c3\\effect\\scene-ff\\ff14\\2.dds",
+        "bytes": 65664,
+        "packed_bytes": 4074,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 963919
+      },
+      {
+        "path": "c3\\effect\\scene-ff\\ff15\\2.dds",
+        "bytes": 65664,
+        "packed_bytes": 4044,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 968058
+      },
+      {
+        "path": "c3\\effect\\scene-ff\\ff17\\2.dds",
+        "bytes": 65664,
+        "packed_bytes": 18636,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 972167
+      },
+      {
+        "path": "data\\MapItemIcon\\2000100.dds",
+        "bytes": 1152,
+        "packed_bytes": 540,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 990868
+      },
+      {
+        "path": "data\\ItemMinIcon\\2000100.dds",
+        "bytes": 4224,
+        "packed_bytes": 2197,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 991472
+      },
+      {
+        "path": "data\\ItemMinIcon\\2000239.dds",
+        "bytes": 4224,
+        "packed_bytes": 1273,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 993733
+      },
+      {
+        "path": "data\\MapItemIcon\\2000239.dds",
+        "bytes": 4224,
+        "packed_bytes": 1288,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 995070
+      },
+      {
+        "path": "c3\\effect\\scene-ff\\ff20\\3.dds",
+        "bytes": 16512,
+        "packed_bytes": 2824,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 996422
+      },
+      {
+        "path": "c3\\effect\\scene-ff\\ff21\\3.dds",
+        "bytes": 16512,
+        "packed_bytes": 1645,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 999311
+      },
+      {
+        "path": "c3\\effect\\scene-ff\\ff22\\3.dds",
+        "bytes": 16512,
+        "packed_bytes": 1548,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 1001021
+      },
+      {
+        "path": "c3\\effect\\scene-ff\\ff23\\3.dds",
+        "bytes": 16512,
+        "packed_bytes": 1813,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 1002634
+      },
+      {
+        "path": "c3\\effect\\scene-ff\\ff02\\3.dds",
+        "bytes": 65664,
+        "packed_bytes": 14447,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 1004512
+      },
+      {
+        "path": "c3\\effect\\scene-ff\\ff03\\3.dds",
+        "bytes": 65664,
+        "packed_bytes": 8866,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 1019024
+      },
+      {
+        "path": "c3\\effect\\scene-ff\\ff04\\3.dds",
+        "bytes": 65664,
+        "packed_bytes": 10556,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 1027955
+      },
+      {
+        "path": "c3\\effect\\scene-ff\\ff05\\3.dds",
+        "bytes": 65664,
+        "packed_bytes": 7709,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 1038576
+      },
+      {
+        "path": "c3\\effect\\scene-ff\\ff07\\3.dds",
+        "bytes": 65664,
+        "packed_bytes": 9639,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 1046350
+      },
+      {
+        "path": "c3\\effect\\scene-ff\\ff08\\3.dds",
+        "bytes": 65664,
+        "packed_bytes": 11248,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 1056054
+      },
+      {
+        "path": "c3\\effect\\scene-ff\\ff09\\3.dds",
+        "bytes": 65664,
+        "packed_bytes": 9281,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 1067367
+      },
+      {
+        "path": "c3\\effect\\scene-ff\\ff12\\3.dds",
+        "bytes": 65664,
+        "packed_bytes": 12612,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 1076713
+      },
+      {
+        "path": "c3\\effect\\scene-ff\\ff13\\3.dds",
+        "bytes": 65664,
+        "packed_bytes": 8102,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 1089390
+      },
+      {
+        "path": "c3\\effect\\scene-ff\\ff14\\3.dds",
+        "bytes": 65664,
+        "packed_bytes": 7475,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 1097557
+      },
+      {
+        "path": "c3\\effect\\scene-ff\\ff15\\3.dds",
+        "bytes": 65664,
+        "packed_bytes": 6311,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 1105097
+      },
+      {
+        "path": "c3\\effect\\scene-ff\\ff16\\3.dds",
+        "bytes": 65664,
+        "packed_bytes": 15134,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 1111473
+      },
+      {
+        "path": "c3\\effect\\scene-ff\\ff17\\3.dds",
+        "bytes": 65664,
+        "packed_bytes": 22951,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 1126672
+      },
+      {
+        "path": "c3\\effect\\scene-ff\\ff18\\3.dds",
+        "bytes": 65664,
+        "packed_bytes": 29650,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 1149688
+      },
+      {
+        "path": "c3\\effect\\scene-ff\\ff18a\\3.dds",
+        "bytes": 65664,
+        "packed_bytes": 17050,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 1179403
+      },
+      {
+        "path": "c3\\effect\\scene-ff\\ff18b\\3.dds",
+        "bytes": 65664,
+        "packed_bytes": 16254,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 1196519
+      },
+      {
+        "path": "c3\\effect\\scene-ff\\ff17\\4.dds",
+        "bytes": 16512,
+        "packed_bytes": 1442,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 1212839
+      },
+      {
+        "path": "c3\\effect\\scene-ff\\ff20\\4.dds",
+        "bytes": 16512,
+        "packed_bytes": 8481,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 1214346
+      },
+      {
+        "path": "c3\\effect\\scene-ff\\ff21\\4.dds",
+        "bytes": 16512,
+        "packed_bytes": 6256,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 1222892
+      },
+      {
+        "path": "c3\\effect\\scene-ff\\ff22\\4.dds",
+        "bytes": 16512,
+        "packed_bytes": 4944,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 1229213
+      },
+      {
+        "path": "c3\\effect\\scene-ff\\ff23\\4.dds",
+        "bytes": 16512,
+        "packed_bytes": 4159,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 1234222
+      },
+      {
+        "path": "c3\\effect\\scene-ff\\ff16\\4.dds",
+        "bytes": 65664,
+        "packed_bytes": 14431,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 1238446
+      },
+      {
+        "path": "c3\\effect\\scene-ff\\ff18\\4.dds",
+        "bytes": 65664,
+        "packed_bytes": 23973,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 1252942
+      },
+      {
+        "path": "c3\\effect\\scene-ff\\ff18a\\4.dds",
+        "bytes": 65664,
+        "packed_bytes": 12414,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 1276980
+      },
+      {
+        "path": "c3\\effect\\scene-ff\\ff18b\\4.dds",
+        "bytes": 65664,
+        "packed_bytes": 11605,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 1289460
+      },
+      {
+        "path": "c3\\effect\\scene-ff\\ff18a\\5.dds",
+        "bytes": 1152,
+        "packed_bytes": 348,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 1301131
+      },
+      {
+        "path": "c3\\effect\\scene-ff\\ff19\\5.dds",
+        "bytes": 1152,
+        "packed_bytes": 264,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 1301545
+      },
+      {
+        "path": "c3\\effect\\scene-ff\\ff21\\5.dds",
+        "bytes": 1152,
+        "packed_bytes": 292,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 1301874
+      },
+      {
+        "path": "c3\\effect\\scene-ff\\ff22\\5.dds",
+        "bytes": 1152,
+        "packed_bytes": 333,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 1302231
+      },
+      {
+        "path": "c3\\effect\\scene-ff\\ff23\\5.dds",
+        "bytes": 1152,
+        "packed_bytes": 218,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 1302629
+      },
+      {
+        "path": "c3\\effect\\scene-ff\\ff17\\5.dds",
+        "bytes": 4224,
+        "packed_bytes": 2670,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 1302912
+      },
+      {
+        "path": "c3\\effect\\scene-ff\\ff02",
+        "bytes": 0,
+        "packed_bytes": 0,
+        "method": "0x30",
+        "solid": true,
+        "header_offset": 1305647
+      },
+      {
+        "path": "c3\\effect\\scene-ff\\ff03",
+        "bytes": 0,
+        "packed_bytes": 0,
+        "method": "0x30",
+        "solid": true,
+        "header_offset": 1305711
+      },
+      {
+        "path": "c3\\effect\\scene-ff\\ff04",
+        "bytes": 0,
+        "packed_bytes": 0,
+        "method": "0x30",
+        "solid": true,
+        "header_offset": 1305775
+      },
+      {
+        "path": "c3\\effect\\scene-ff\\ff05",
+        "bytes": 0,
+        "packed_bytes": 0,
+        "method": "0x30",
+        "solid": true,
+        "header_offset": 1305839
+      },
+      {
+        "path": "c3\\effect\\scene-ff\\ff07",
+        "bytes": 0,
+        "packed_bytes": 0,
+        "method": "0x30",
+        "solid": true,
+        "header_offset": 1305903
+      },
+      {
+        "path": "c3\\effect\\scene-ff\\ff08",
+        "bytes": 0,
+        "packed_bytes": 0,
+        "method": "0x30",
+        "solid": true,
+        "header_offset": 1305967
+      },
+      {
+        "path": "c3\\effect\\scene-ff\\ff09",
+        "bytes": 0,
+        "packed_bytes": 0,
+        "method": "0x30",
+        "solid": true,
+        "header_offset": 1306031
+      },
+      {
+        "path": "c3\\effect\\scene-ff\\ff12",
+        "bytes": 0,
+        "packed_bytes": 0,
+        "method": "0x30",
+        "solid": true,
+        "header_offset": 1306095
+      },
+      {
+        "path": "c3\\effect\\scene-ff\\ff13",
+        "bytes": 0,
+        "packed_bytes": 0,
+        "method": "0x30",
+        "solid": true,
+        "header_offset": 1306159
+      },
+      {
+        "path": "c3\\effect\\scene-ff\\ff14",
+        "bytes": 0,
+        "packed_bytes": 0,
+        "method": "0x30",
+        "solid": true,
+        "header_offset": 1306223
+      },
+      {
+        "path": "c3\\effect\\scene-ff\\ff15",
+        "bytes": 0,
+        "packed_bytes": 0,
+        "method": "0x30",
+        "solid": true,
+        "header_offset": 1306287
+      },
+      {
+        "path": "c3\\effect\\scene-ff\\ff16",
+        "bytes": 0,
+        "packed_bytes": 0,
+        "method": "0x30",
+        "solid": true,
+        "header_offset": 1306351
+      },
+      {
+        "path": "c3\\effect\\scene-ff\\ff17",
+        "bytes": 0,
+        "packed_bytes": 0,
+        "method": "0x30",
+        "solid": true,
+        "header_offset": 1306415
+      },
+      {
+        "path": "c3\\effect\\scene-ff\\ff18",
+        "bytes": 0,
+        "packed_bytes": 0,
+        "method": "0x30",
+        "solid": true,
+        "header_offset": 1306479
+      },
+      {
+        "path": "c3\\effect\\scene-ff\\ff18a",
+        "bytes": 0,
+        "packed_bytes": 0,
+        "method": "0x30",
+        "solid": true,
+        "header_offset": 1306543
+      },
+      {
+        "path": "c3\\effect\\scene-ff\\ff18b",
+        "bytes": 0,
+        "packed_bytes": 0,
+        "method": "0x30",
+        "solid": true,
+        "header_offset": 1306608
+      },
+      {
+        "path": "c3\\effect\\scene-ff\\ff19",
+        "bytes": 0,
+        "packed_bytes": 0,
+        "method": "0x30",
+        "solid": true,
+        "header_offset": 1306673
+      },
+      {
+        "path": "c3\\effect\\scene-ff\\ff20",
+        "bytes": 0,
+        "packed_bytes": 0,
+        "method": "0x30",
+        "solid": true,
+        "header_offset": 1306737
+      },
+      {
+        "path": "c3\\effect\\scene-ff\\ff21",
+        "bytes": 0,
+        "packed_bytes": 0,
+        "method": "0x30",
+        "solid": true,
+        "header_offset": 1306801
+      },
+      {
+        "path": "c3\\effect\\scene-ff\\ff22",
+        "bytes": 0,
+        "packed_bytes": 0,
+        "method": "0x30",
+        "solid": true,
+        "header_offset": 1306865
+      },
+      {
+        "path": "c3\\effect\\scene-ff\\ff23",
+        "bytes": 0,
+        "packed_bytes": 0,
+        "method": "0x30",
+        "solid": true,
+        "header_offset": 1306929
+      },
+      {
+        "path": "c3\\effect\\scene-ff",
+        "bytes": 0,
+        "packed_bytes": 0,
+        "method": "0x30",
+        "solid": true,
+        "header_offset": 1306993
+      },
+      {
+        "path": "c3\\effect",
+        "bytes": 0,
+        "packed_bytes": 0,
+        "method": "0x30",
+        "solid": true,
+        "header_offset": 1307052
+      },
+      {
+        "path": "data\\ItemMinIcon",
+        "bytes": 0,
+        "packed_bytes": 0,
+        "method": "0x30",
+        "solid": true,
+        "header_offset": 1307102
+      },
+      {
+        "path": "data\\MapItemIcon",
+        "bytes": 0,
+        "packed_bytes": 0,
+        "method": "0x30",
+        "solid": true,
+        "header_offset": 1307159
+      },
+      {
+        "path": "data\\MiniMap",
+        "bytes": 0,
+        "packed_bytes": 0,
+        "method": "0x30",
+        "solid": true,
+        "header_offset": 1307216
+      },
+      {
+        "path": "ani",
+        "bytes": 0,
+        "packed_bytes": 0,
+        "method": "0x30",
+        "solid": true,
+        "header_offset": 1307269
+      },
+      {
+        "path": "AutoPatch",
+        "bytes": 0,
+        "packed_bytes": 0,
+        "method": "0x30",
+        "solid": true,
+        "header_offset": 1307313
+      },
+      {
+        "path": "c3",
+        "bytes": 0,
+        "packed_bytes": 0,
+        "method": "0x30",
+        "solid": true,
+        "header_offset": 1307363
+      },
+      {
+        "path": "data",
+        "bytes": 0,
+        "packed_bytes": 0,
+        "method": "0x30",
+        "solid": true,
+        "header_offset": 1307406
+      },
+      {
+        "path": "ini",
+        "bytes": 0,
+        "packed_bytes": 0,
+        "method": "0x30",
+        "solid": true,
+        "header_offset": 1307451
+      },
+      {
+        "path": "version.dat",
+        "bytes": 4,
+        "packed_bytes": 14,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 1307495,
+        "declared_payload_crc32": "492b2200",
+        "crc32_matches_ascii_filename_patch": true
+      }
+    ],
+    "headers": [
+      {
+        "offset": 103431,
+        "type": "0x73",
+        "flags": "0x8",
+        "header_size": 13,
+        "additional_size": 0
+      },
+      {
+        "offset": 103444,
+        "type": "0x7a",
+        "flags": "0x8000",
+        "header_size": 35,
+        "additional_size": 101
+      },
+      {
+        "offset": 103580,
+        "type": "0x74",
+        "flags": "0x92c0",
+        "header_size": 61,
+        "additional_size": 720
+      },
+      {
+        "offset": 104361,
+        "type": "0x74",
+        "flags": "0x92d0",
+        "header_size": 52,
+        "additional_size": 10806
+      },
+      {
+        "offset": 115219,
+        "type": "0x74",
+        "flags": "0x82d0",
+        "header_size": 58,
+        "additional_size": 11772
+      },
+      {
+        "offset": 127049,
+        "type": "0x74",
+        "flags": "0x92d0",
+        "header_size": 60,
+        "additional_size": 43557
+      },
+      {
+        "offset": 170666,
+        "type": "0x74",
+        "flags": "0x92d0",
+        "header_size": 60,
+        "additional_size": 42126
+      },
+      {
+        "offset": 212852,
+        "type": "0x74",
+        "flags": "0x92d0",
+        "header_size": 56,
+        "additional_size": 1307
+      },
+      {
+        "offset": 214215,
+        "type": "0x74",
+        "flags": "0x82d0",
+        "header_size": 64,
+        "additional_size": 897
+      },
+      {
+        "offset": 215176,
+        "type": "0x74",
+        "flags": "0x82d0",
+        "header_size": 64,
+        "additional_size": 293
+      },
+      {
+        "offset": 215533,
+        "type": "0x74",
+        "flags": "0x82d0",
+        "header_size": 64,
+        "additional_size": 668
+      },
+      {
+        "offset": 216265,
+        "type": "0x74",
+        "flags": "0x82d0",
+        "header_size": 64,
+        "additional_size": 106
+      },
+      {
+        "offset": 216435,
+        "type": "0x74",
+        "flags": "0x82d0",
+        "header_size": 64,
+        "additional_size": 729
+      },
+      {
+        "offset": 217228,
+        "type": "0x74",
+        "flags": "0x82d0",
+        "header_size": 64,
+        "additional_size": 373
+      },
+      {
+        "offset": 217665,
+        "type": "0x74",
+        "flags": "0x82d0",
+        "header_size": 64,
+        "additional_size": 2682
+      },
+      {
+        "offset": 220411,
+        "type": "0x74",
+        "flags": "0x82d0",
+        "header_size": 64,
+        "additional_size": 181
+      },
+      {
+        "offset": 220656,
+        "type": "0x74",
+        "flags": "0x82d0",
+        "header_size": 64,
+        "additional_size": 6631
+      },
+      {
+        "offset": 227351,
+        "type": "0x74",
+        "flags": "0x82d0",
+        "header_size": 64,
+        "additional_size": 60
+      },
+      {
+        "offset": 227475,
+        "type": "0x74",
+        "flags": "0x82d0",
+        "header_size": 64,
+        "additional_size": 12071
+      },
+      {
+        "offset": 239610,
+        "type": "0x74",
+        "flags": "0x82d0",
+        "header_size": 64,
+        "additional_size": 205
+      },
+      {
+        "offset": 239879,
+        "type": "0x74",
+        "flags": "0x82d0",
+        "header_size": 64,
+        "additional_size": 397
+      },
+      {
+        "offset": 240340,
+        "type": "0x74",
+        "flags": "0x82d0",
+        "header_size": 64,
+        "additional_size": 929
+      },
+      {
+        "offset": 241333,
+        "type": "0x74",
+        "flags": "0x82d0",
+        "header_size": 64,
+        "additional_size": 52
+      },
+      {
+        "offset": 241449,
+        "type": "0x74",
+        "flags": "0x82d0",
+        "header_size": 64,
+        "additional_size": 786
+      },
+      {
+        "offset": 242299,
+        "type": "0x74",
+        "flags": "0x82d0",
+        "header_size": 64,
+        "additional_size": 206
+      },
+      {
+        "offset": 242569,
+        "type": "0x74",
+        "flags": "0x82d0",
+        "header_size": 64,
+        "additional_size": 18150
+      },
+      {
+        "offset": 260783,
+        "type": "0x74",
+        "flags": "0x82d0",
+        "header_size": 64,
+        "additional_size": 1994
+      },
+      {
+        "offset": 262841,
+        "type": "0x74",
+        "flags": "0x82d0",
+        "header_size": 64,
+        "additional_size": 310
+      },
+      {
+        "offset": 263215,
+        "type": "0x74",
+        "flags": "0x82d0",
+        "header_size": 64,
+        "additional_size": 80
+      },
+      {
+        "offset": 263359,
+        "type": "0x74",
+        "flags": "0x82d0",
+        "header_size": 64,
+        "additional_size": 105
+      },
+      {
+        "offset": 263528,
+        "type": "0x74",
+        "flags": "0x82d0",
+        "header_size": 64,
+        "additional_size": 20986
+      },
+      {
+        "offset": 284578,
+        "type": "0x74",
+        "flags": "0x82d0",
+        "header_size": 64,
+        "additional_size": 11222
+      },
+      {
+        "offset": 295864,
+        "type": "0x74",
+        "flags": "0x82d0",
+        "header_size": 64,
+        "additional_size": 34595
+      },
+      {
+        "offset": 330523,
+        "type": "0x74",
+        "flags": "0x92d0",
+        "header_size": 56,
+        "additional_size": 1188
+      },
+      {
+        "offset": 331767,
+        "type": "0x74",
+        "flags": "0x92d0",
+        "header_size": 57,
+        "additional_size": 402623
+      },
+      {
+        "offset": 734447,
+        "type": "0x74",
+        "flags": "0x92d0",
+        "header_size": 63,
+        "additional_size": 26531
+      },
+      {
+        "offset": 761041,
+        "type": "0x74",
+        "flags": "0x92d0",
+        "header_size": 56,
+        "additional_size": 44301
+      },
+      {
+        "offset": 805398,
+        "type": "0x74",
+        "flags": "0x92d0",
+        "header_size": 57,
+        "additional_size": 27431
+      },
+      {
+        "offset": 832886,
+        "type": "0x74",
+        "flags": "0x92d0",
+        "header_size": 60,
+        "additional_size": 10251
+      },
+      {
+        "offset": 843197,
+        "type": "0x74",
+        "flags": "0x92d0",
+        "header_size": 58,
+        "additional_size": 23871
+      },
+      {
+        "offset": 867126,
+        "type": "0x74",
+        "flags": "0x82d0",
+        "header_size": 65,
+        "additional_size": 894
+      },
+      {
+        "offset": 868085,
+        "type": "0x74",
+        "flags": "0x82d0",
+        "header_size": 65,
+        "additional_size": 1690
+      },
+      {
+        "offset": 869840,
+        "type": "0x74",
+        "flags": "0x82d0",
+        "header_size": 66,
+        "additional_size": 903
+      },
+      {
+        "offset": 870809,
+        "type": "0x74",
+        "flags": "0x82d0",
+        "header_size": 66,
+        "additional_size": 849
+      },
+      {
+        "offset": 871724,
+        "type": "0x74",
+        "flags": "0x82d0",
+        "header_size": 65,
+        "additional_size": 294
+      },
+      {
+        "offset": 872083,
+        "type": "0x74",
+        "flags": "0x82d0",
+        "header_size": 65,
+        "additional_size": 292
+      },
+      {
+        "offset": 872440,
+        "type": "0x74",
+        "flags": "0x82d0",
+        "header_size": 65,
+        "additional_size": 317
+      },
+      {
+        "offset": 872822,
+        "type": "0x74",
+        "flags": "0x82d0",
+        "header_size": 65,
+        "additional_size": 2296
+      },
+      {
+        "offset": 875183,
+        "type": "0x74",
+        "flags": "0x82d0",
+        "header_size": 65,
+        "additional_size": 1581
+      },
+      {
+        "offset": 876829,
+        "type": "0x74",
+        "flags": "0x82d0",
+        "header_size": 65,
+        "additional_size": 1686
+      },
+      {
+        "offset": 878580,
+        "type": "0x74",
+        "flags": "0x82d0",
+        "header_size": 65,
+        "additional_size": 1377
+      },
+      {
+        "offset": 880022,
+        "type": "0x74",
+        "flags": "0x82d0",
+        "header_size": 65,
+        "additional_size": 1363
+      },
+      {
+        "offset": 881450,
+        "type": "0x74",
+        "flags": "0x82d0",
+        "header_size": 65,
+        "additional_size": 1429
+      },
+      {
+        "offset": 882944,
+        "type": "0x74",
+        "flags": "0x82d0",
+        "header_size": 65,
+        "additional_size": 1199
+      },
+      {
+        "offset": 884208,
+        "type": "0x74",
+        "flags": "0x82d0",
+        "header_size": 65,
+        "additional_size": 900
+      },
+      {
+        "offset": 885173,
+        "type": "0x74",
+        "flags": "0x82d0",
+        "header_size": 65,
+        "additional_size": 643
+      },
+      {
+        "offset": 885881,
+        "type": "0x74",
+        "flags": "0x82d0",
+        "header_size": 65,
+        "additional_size": 907
+      },
+      {
+        "offset": 886853,
+        "type": "0x74",
+        "flags": "0x82d0",
+        "header_size": 65,
+        "additional_size": 662
+      },
+      {
+        "offset": 887580,
+        "type": "0x74",
+        "flags": "0x82d0",
+        "header_size": 65,
+        "additional_size": 7441
+      },
+      {
+        "offset": 895086,
+        "type": "0x74",
+        "flags": "0x82d0",
+        "header_size": 65,
+        "additional_size": 508
+      },
+      {
+        "offset": 895659,
+        "type": "0x74",
+        "flags": "0x82d0",
+        "header_size": 65,
+        "additional_size": 369
+      },
+      {
+        "offset": 896093,
+        "type": "0x74",
+        "flags": "0x82d0",
+        "header_size": 66,
+        "additional_size": 298
+      },
+      {
+        "offset": 896457,
+        "type": "0x74",
+        "flags": "0x82d0",
+        "header_size": 66,
+        "additional_size": 303
+      },
+      {
+        "offset": 896826,
+        "type": "0x74",
+        "flags": "0x82d0",
+        "header_size": 65,
+        "additional_size": 293
+      },
+      {
+        "offset": 897184,
+        "type": "0x74",
+        "flags": "0x82d0",
+        "header_size": 65,
+        "additional_size": 297
+      },
+      {
+        "offset": 897546,
+        "type": "0x74",
+        "flags": "0x82d0",
+        "header_size": 65,
+        "additional_size": 294
+      },
+      {
+        "offset": 897905,
+        "type": "0x74",
+        "flags": "0x82d0",
+        "header_size": 65,
+        "additional_size": 12250
+      },
+      {
+        "offset": 910220,
+        "type": "0x74",
+        "flags": "0x82d0",
+        "header_size": 65,
+        "additional_size": 7588
+      },
+      {
+        "offset": 917873,
+        "type": "0x74",
+        "flags": "0x82d0",
+        "header_size": 65,
+        "additional_size": 7641
+      },
+      {
+        "offset": 925579,
+        "type": "0x74",
+        "flags": "0x82d0",
+        "header_size": 65,
+        "additional_size": 6325
+      },
+      {
+        "offset": 931969,
+        "type": "0x74",
+        "flags": "0x82d0",
+        "header_size": 65,
+        "additional_size": 6189
+      },
+      {
+        "offset": 938223,
+        "type": "0x74",
+        "flags": "0x82d0",
+        "header_size": 65,
+        "additional_size": 6665
+      },
+      {
+        "offset": 944953,
+        "type": "0x74",
+        "flags": "0x82d0",
+        "header_size": 65,
+        "additional_size": 6762
+      },
+      {
+        "offset": 951780,
+        "type": "0x74",
+        "flags": "0x82d0",
+        "header_size": 65,
+        "additional_size": 7741
+      },
+      {
+        "offset": 959586,
+        "type": "0x74",
+        "flags": "0x82d0",
+        "header_size": 65,
+        "additional_size": 4268
+      },
+      {
+        "offset": 963919,
+        "type": "0x74",
+        "flags": "0x82d0",
+        "header_size": 65,
+        "additional_size": 4074
+      },
+      {
+        "offset": 968058,
+        "type": "0x74",
+        "flags": "0x82d0",
+        "header_size": 65,
+        "additional_size": 4044
+      },
+      {
+        "offset": 972167,
+        "type": "0x74",
+        "flags": "0x82d0",
+        "header_size": 65,
+        "additional_size": 18636
+      },
+      {
+        "offset": 990868,
+        "type": "0x74",
+        "flags": "0x82d0",
+        "header_size": 64,
+        "additional_size": 540
+      },
+      {
+        "offset": 991472,
+        "type": "0x74",
+        "flags": "0x82d0",
+        "header_size": 64,
+        "additional_size": 2197
+      },
+      {
+        "offset": 993733,
+        "type": "0x74",
+        "flags": "0x82d0",
+        "header_size": 64,
+        "additional_size": 1273
+      },
+      {
+        "offset": 995070,
+        "type": "0x74",
+        "flags": "0x82d0",
+        "header_size": 64,
+        "additional_size": 1288
+      },
+      {
+        "offset": 996422,
+        "type": "0x74",
+        "flags": "0x82d0",
+        "header_size": 65,
+        "additional_size": 2824
+      },
+      {
+        "offset": 999311,
+        "type": "0x74",
+        "flags": "0x82d0",
+        "header_size": 65,
+        "additional_size": 1645
+      },
+      {
+        "offset": 1001021,
+        "type": "0x74",
+        "flags": "0x82d0",
+        "header_size": 65,
+        "additional_size": 1548
+      },
+      {
+        "offset": 1002634,
+        "type": "0x74",
+        "flags": "0x82d0",
+        "header_size": 65,
+        "additional_size": 1813
+      },
+      {
+        "offset": 1004512,
+        "type": "0x74",
+        "flags": "0x82d0",
+        "header_size": 65,
+        "additional_size": 14447
+      },
+      {
+        "offset": 1019024,
+        "type": "0x74",
+        "flags": "0x82d0",
+        "header_size": 65,
+        "additional_size": 8866
+      },
+      {
+        "offset": 1027955,
+        "type": "0x74",
+        "flags": "0x82d0",
+        "header_size": 65,
+        "additional_size": 10556
+      },
+      {
+        "offset": 1038576,
+        "type": "0x74",
+        "flags": "0x82d0",
+        "header_size": 65,
+        "additional_size": 7709
+      },
+      {
+        "offset": 1046350,
+        "type": "0x74",
+        "flags": "0x82d0",
+        "header_size": 65,
+        "additional_size": 9639
+      },
+      {
+        "offset": 1056054,
+        "type": "0x74",
+        "flags": "0x82d0",
+        "header_size": 65,
+        "additional_size": 11248
+      },
+      {
+        "offset": 1067367,
+        "type": "0x74",
+        "flags": "0x82d0",
+        "header_size": 65,
+        "additional_size": 9281
+      },
+      {
+        "offset": 1076713,
+        "type": "0x74",
+        "flags": "0x82d0",
+        "header_size": 65,
+        "additional_size": 12612
+      },
+      {
+        "offset": 1089390,
+        "type": "0x74",
+        "flags": "0x82d0",
+        "header_size": 65,
+        "additional_size": 8102
+      },
+      {
+        "offset": 1097557,
+        "type": "0x74",
+        "flags": "0x82d0",
+        "header_size": 65,
+        "additional_size": 7475
+      },
+      {
+        "offset": 1105097,
+        "type": "0x74",
+        "flags": "0x82d0",
+        "header_size": 65,
+        "additional_size": 6311
+      },
+      {
+        "offset": 1111473,
+        "type": "0x74",
+        "flags": "0x82d0",
+        "header_size": 65,
+        "additional_size": 15134
+      },
+      {
+        "offset": 1126672,
+        "type": "0x74",
+        "flags": "0x82d0",
+        "header_size": 65,
+        "additional_size": 22951
+      },
+      {
+        "offset": 1149688,
+        "type": "0x74",
+        "flags": "0x82d0",
+        "header_size": 65,
+        "additional_size": 29650
+      },
+      {
+        "offset": 1179403,
+        "type": "0x74",
+        "flags": "0x82d0",
+        "header_size": 66,
+        "additional_size": 17050
+      },
+      {
+        "offset": 1196519,
+        "type": "0x74",
+        "flags": "0x82d0",
+        "header_size": 66,
+        "additional_size": 16254
+      },
+      {
+        "offset": 1212839,
+        "type": "0x74",
+        "flags": "0x82d0",
+        "header_size": 65,
+        "additional_size": 1442
+      },
+      {
+        "offset": 1214346,
+        "type": "0x74",
+        "flags": "0x82d0",
+        "header_size": 65,
+        "additional_size": 8481
+      },
+      {
+        "offset": 1222892,
+        "type": "0x74",
+        "flags": "0x82d0",
+        "header_size": 65,
+        "additional_size": 6256
+      },
+      {
+        "offset": 1229213,
+        "type": "0x74",
+        "flags": "0x82d0",
+        "header_size": 65,
+        "additional_size": 4944
+      },
+      {
+        "offset": 1234222,
+        "type": "0x74",
+        "flags": "0x82d0",
+        "header_size": 65,
+        "additional_size": 4159
+      },
+      {
+        "offset": 1238446,
+        "type": "0x74",
+        "flags": "0x82d0",
+        "header_size": 65,
+        "additional_size": 14431
+      },
+      {
+        "offset": 1252942,
+        "type": "0x74",
+        "flags": "0x82d0",
+        "header_size": 65,
+        "additional_size": 23973
+      },
+      {
+        "offset": 1276980,
+        "type": "0x74",
+        "flags": "0x82d0",
+        "header_size": 66,
+        "additional_size": 12414
+      },
+      {
+        "offset": 1289460,
+        "type": "0x74",
+        "flags": "0x82d0",
+        "header_size": 66,
+        "additional_size": 11605
+      },
+      {
+        "offset": 1301131,
+        "type": "0x74",
+        "flags": "0x82d0",
+        "header_size": 66,
+        "additional_size": 348
+      },
+      {
+        "offset": 1301545,
+        "type": "0x74",
+        "flags": "0x82d0",
+        "header_size": 65,
+        "additional_size": 264
+      },
+      {
+        "offset": 1301874,
+        "type": "0x74",
+        "flags": "0x82d0",
+        "header_size": 65,
+        "additional_size": 292
+      },
+      {
+        "offset": 1302231,
+        "type": "0x74",
+        "flags": "0x82d0",
+        "header_size": 65,
+        "additional_size": 333
+      },
+      {
+        "offset": 1302629,
+        "type": "0x74",
+        "flags": "0x82d0",
+        "header_size": 65,
+        "additional_size": 218
+      },
+      {
+        "offset": 1302912,
+        "type": "0x74",
+        "flags": "0x82d0",
+        "header_size": 65,
+        "additional_size": 2670
+      },
+      {
+        "offset": 1305647,
+        "type": "0x74",
+        "flags": "0x92f0",
+        "header_size": 64,
+        "additional_size": 0
+      },
+      {
+        "offset": 1305711,
+        "type": "0x74",
+        "flags": "0x92f0",
+        "header_size": 64,
+        "additional_size": 0
+      },
+      {
+        "offset": 1305775,
+        "type": "0x74",
+        "flags": "0x92f0",
+        "header_size": 64,
+        "additional_size": 0
+      },
+      {
+        "offset": 1305839,
+        "type": "0x74",
+        "flags": "0x92f0",
+        "header_size": 64,
+        "additional_size": 0
+      },
+      {
+        "offset": 1305903,
+        "type": "0x74",
+        "flags": "0x92f0",
+        "header_size": 64,
+        "additional_size": 0
+      },
+      {
+        "offset": 1305967,
+        "type": "0x74",
+        "flags": "0x92f0",
+        "header_size": 64,
+        "additional_size": 0
+      },
+      {
+        "offset": 1306031,
+        "type": "0x74",
+        "flags": "0x92f0",
+        "header_size": 64,
+        "additional_size": 0
+      },
+      {
+        "offset": 1306095,
+        "type": "0x74",
+        "flags": "0x92f0",
+        "header_size": 64,
+        "additional_size": 0
+      },
+      {
+        "offset": 1306159,
+        "type": "0x74",
+        "flags": "0x92f0",
+        "header_size": 64,
+        "additional_size": 0
+      },
+      {
+        "offset": 1306223,
+        "type": "0x74",
+        "flags": "0x92f0",
+        "header_size": 64,
+        "additional_size": 0
+      },
+      {
+        "offset": 1306287,
+        "type": "0x74",
+        "flags": "0x92f0",
+        "header_size": 64,
+        "additional_size": 0
+      },
+      {
+        "offset": 1306351,
+        "type": "0x74",
+        "flags": "0x92f0",
+        "header_size": 64,
+        "additional_size": 0
+      },
+      {
+        "offset": 1306415,
+        "type": "0x74",
+        "flags": "0x92f0",
+        "header_size": 64,
+        "additional_size": 0
+      },
+      {
+        "offset": 1306479,
+        "type": "0x74",
+        "flags": "0x92f0",
+        "header_size": 64,
+        "additional_size": 0
+      },
+      {
+        "offset": 1306543,
+        "type": "0x74",
+        "flags": "0x92f0",
+        "header_size": 65,
+        "additional_size": 0
+      },
+      {
+        "offset": 1306608,
+        "type": "0x74",
+        "flags": "0x92f0",
+        "header_size": 65,
+        "additional_size": 0
+      },
+      {
+        "offset": 1306673,
+        "type": "0x74",
+        "flags": "0x92f0",
+        "header_size": 64,
+        "additional_size": 0
+      },
+      {
+        "offset": 1306737,
+        "type": "0x74",
+        "flags": "0x92f0",
+        "header_size": 64,
+        "additional_size": 0
+      },
+      {
+        "offset": 1306801,
+        "type": "0x74",
+        "flags": "0x92f0",
+        "header_size": 64,
+        "additional_size": 0
+      },
+      {
+        "offset": 1306865,
+        "type": "0x74",
+        "flags": "0x92f0",
+        "header_size": 64,
+        "additional_size": 0
+      },
+      {
+        "offset": 1306929,
+        "type": "0x74",
+        "flags": "0x92f0",
+        "header_size": 64,
+        "additional_size": 0
+      },
+      {
+        "offset": 1306993,
+        "type": "0x74",
+        "flags": "0x92f0",
+        "header_size": 59,
+        "additional_size": 0
+      },
+      {
+        "offset": 1307052,
+        "type": "0x74",
+        "flags": "0x92f0",
+        "header_size": 50,
+        "additional_size": 0
+      },
+      {
+        "offset": 1307102,
+        "type": "0x74",
+        "flags": "0x92f0",
+        "header_size": 57,
+        "additional_size": 0
+      },
+      {
+        "offset": 1307159,
+        "type": "0x74",
+        "flags": "0x92f0",
+        "header_size": 57,
+        "additional_size": 0
+      },
+      {
+        "offset": 1307216,
+        "type": "0x74",
+        "flags": "0x92f0",
+        "header_size": 53,
+        "additional_size": 0
+      },
+      {
+        "offset": 1307269,
+        "type": "0x74",
+        "flags": "0x92f0",
+        "header_size": 44,
+        "additional_size": 0
+      },
+      {
+        "offset": 1307313,
+        "type": "0x74",
+        "flags": "0x92f0",
+        "header_size": 50,
+        "additional_size": 0
+      },
+      {
+        "offset": 1307363,
+        "type": "0x74",
+        "flags": "0x92f0",
+        "header_size": 43,
+        "additional_size": 0
+      },
+      {
+        "offset": 1307406,
+        "type": "0x74",
+        "flags": "0x92f0",
+        "header_size": 45,
+        "additional_size": 0
+      },
+      {
+        "offset": 1307451,
+        "type": "0x74",
+        "flags": "0x92f0",
+        "header_size": 44,
+        "additional_size": 0
+      },
+      {
+        "offset": 1307495,
+        "type": "0x74",
+        "flags": "0x92d0",
+        "header_size": 52,
+        "additional_size": 14
+      },
+      {
+        "offset": 1307561,
+        "type": "0x7b",
+        "flags": "0x4000",
+        "header_size": 7,
+        "additional_size": 0
+      }
+    ]
+  },
+  {
+    "patch": 5159,
+    "bytes": 220532,
+    "rar_offset": 103424,
+    "parsed_end": 220532,
+    "trailing_bytes": 0,
+    "headers_crc_valid": true,
+    "entries": [
+      {
+        "path": "ini\\StrRes.ini",
+        "bytes": 52069,
+        "packed_bytes": 16027,
+        "method": "0x33",
+        "solid": false,
+        "header_offset": 103580
+      },
+      {
+        "path": "version.dat",
+        "bytes": 4,
+        "packed_bytes": 5,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 119662,
+        "declared_payload_crc32": "3e2c1296",
+        "crc32_matches_ascii_filename_patch": true
+      },
+      {
+        "path": "data\\interface\\Style01\\Businessman\\ApplyBusinessBG.dds",
+        "bytes": 262272,
+        "packed_bytes": 63302,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 119719
+      },
+      {
+        "path": "data\\interface\\Style01\\Businessman\\DisBusinessBG.dds",
+        "bytes": 262272,
+        "packed_bytes": 37034,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 183116
+      },
+      {
+        "path": "data\\interface\\Style01\\Businessman",
+        "bytes": 0,
+        "packed_bytes": 0,
+        "method": "0x30",
+        "solid": true,
+        "header_offset": 220243
+      },
+      {
+        "path": "data\\interface\\Style01",
+        "bytes": 0,
+        "packed_bytes": 0,
+        "method": "0x30",
+        "solid": true,
+        "header_offset": 220318
+      },
+      {
+        "path": "data\\interface",
+        "bytes": 0,
+        "packed_bytes": 0,
+        "method": "0x30",
+        "solid": true,
+        "header_offset": 220381
+      },
+      {
+        "path": "data",
+        "bytes": 0,
+        "packed_bytes": 0,
+        "method": "0x30",
+        "solid": true,
+        "header_offset": 220436
+      },
+      {
+        "path": "ini",
+        "bytes": 0,
+        "packed_bytes": 0,
+        "method": "0x30",
+        "solid": true,
+        "header_offset": 220481
+      }
+    ],
+    "headers": [
+      {
+        "offset": 103431,
+        "type": "0x73",
+        "flags": "0x8",
+        "header_size": 13,
+        "additional_size": 0
+      },
+      {
+        "offset": 103444,
+        "type": "0x7a",
+        "flags": "0x8000",
+        "header_size": 35,
+        "additional_size": 101
+      },
+      {
+        "offset": 103580,
+        "type": "0x74",
+        "flags": "0x9280",
+        "header_size": 55,
+        "additional_size": 16027
+      },
+      {
+        "offset": 119662,
+        "type": "0x74",
+        "flags": "0x9290",
+        "header_size": 52,
+        "additional_size": 5
+      },
+      {
+        "offset": 119719,
+        "type": "0x74",
+        "flags": "0x9290",
+        "header_size": 95,
+        "additional_size": 63302
+      },
+      {
+        "offset": 183116,
+        "type": "0x74",
+        "flags": "0x9290",
+        "header_size": 93,
+        "additional_size": 37034
+      },
+      {
+        "offset": 220243,
+        "type": "0x74",
+        "flags": "0x92f0",
+        "header_size": 75,
+        "additional_size": 0
+      },
+      {
+        "offset": 220318,
+        "type": "0x74",
+        "flags": "0x92f0",
+        "header_size": 63,
+        "additional_size": 0
+      },
+      {
+        "offset": 220381,
+        "type": "0x74",
+        "flags": "0x92f0",
+        "header_size": 55,
+        "additional_size": 0
+      },
+      {
+        "offset": 220436,
+        "type": "0x74",
+        "flags": "0x92f0",
+        "header_size": 45,
+        "additional_size": 0
+      },
+      {
+        "offset": 220481,
+        "type": "0x74",
+        "flags": "0x92f0",
+        "header_size": 44,
+        "additional_size": 0
+      },
+      {
+        "offset": 220525,
+        "type": "0x7b",
+        "flags": "0x4000",
+        "header_size": 7,
+        "additional_size": 0
+      }
+    ]
+  },
+  {
+    "patch": 5160,
+    "bytes": 902000,
+    "rar_offset": 103424,
+    "parsed_end": 902000,
+    "trailing_bytes": 0,
+    "headers_crc_valid": true,
+    "entries": [
+      {
+        "path": "ini\\MapMagicItem.ini",
+        "bytes": 5683,
+        "packed_bytes": 1050,
+        "method": "0x33",
+        "solid": false,
+        "header_offset": 103580
+      },
+      {
+        "path": "ini\\npc.ini",
+        "bytes": 140935,
+        "packed_bytes": 11361,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 104691
+      },
+      {
+        "path": "Chat.dll",
+        "bytes": 147456,
+        "packed_bytes": 56352,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 116104
+      },
+      {
+        "path": "GameData.dll",
+        "bytes": 106496,
+        "packed_bytes": 25618,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 172505
+      },
+      {
+        "path": "RoleView.dll",
+        "bytes": 118784,
+        "packed_bytes": 38583,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 198176
+      },
+      {
+        "path": "ani\\ItemMinIcon.Ani",
+        "bytes": 1415640,
+        "packed_bytes": 44774,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 236812
+      },
+      {
+        "path": "ani\\MapItemIcon.Ani",
+        "bytes": 1315246,
+        "packed_bytes": 43412,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 281646
+      },
+      {
+        "path": "ini\\itemtype.dat",
+        "bytes": 1123739,
+        "packed_bytes": 405643,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 325118
+      },
+      {
+        "path": "ini\\Magictype.dat",
+        "bytes": 150293,
+        "packed_bytes": 65519,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 730818
+      },
+      {
+        "path": "ini\\monster.dat",
+        "bytes": 171179,
+        "packed_bytes": 44560,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 796395
+      },
+      {
+        "path": "ini\\3DEffect.dbc",
+        "bytes": 270756,
+        "packed_bytes": 27583,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 841011
+      },
+      {
+        "path": "data\\MapItemIcon\\2000128.dds",
+        "bytes": 1152,
+        "packed_bytes": 410,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 868651
+      },
+      {
+        "path": "data\\ItemMinIcon\\2000128.dds",
+        "bytes": 4224,
+        "packed_bytes": 1819,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 869125
+      },
+      {
+        "path": "data\\MapItemIcon\\710966.dds",
+        "bytes": 1152,
+        "packed_bytes": 509,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 871008
+      },
+      {
+        "path": "data\\ItemMinIcon\\710966.dds",
+        "bytes": 4224,
+        "packed_bytes": 1763,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 871580
+      },
+      {
+        "path": "data\\MapItemIcon\\710967.dds",
+        "bytes": 1152,
+        "packed_bytes": 516,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 873406
+      },
+      {
+        "path": "data\\ItemMinIcon\\710967.dds",
+        "bytes": 4224,
+        "packed_bytes": 1708,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 873985
+      },
+      {
+        "path": "data\\MapItemIcon\\710968.dds",
+        "bytes": 1152,
+        "packed_bytes": 430,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 875756
+      },
+      {
+        "path": "data\\ItemMinIcon\\710968.dds",
+        "bytes": 4224,
+        "packed_bytes": 1399,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 876249
+      },
+      {
+        "path": "data\\MapItemIcon\\710969.dds",
+        "bytes": 1152,
+        "packed_bytes": 429,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 877711
+      },
+      {
+        "path": "data\\ItemMinIcon\\710969.dds",
+        "bytes": 4224,
+        "packed_bytes": 1551,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 878203
+      },
+      {
+        "path": "data\\MapItemIcon\\710970.dds",
+        "bytes": 1152,
+        "packed_bytes": 316,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 879817
+      },
+      {
+        "path": "data\\ItemMinIcon\\710970.dds",
+        "bytes": 4224,
+        "packed_bytes": 1029,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 880196
+      },
+      {
+        "path": "data\\MapItemIcon\\710971.dds",
+        "bytes": 1152,
+        "packed_bytes": 388,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 881288
+      },
+      {
+        "path": "data\\ItemMinIcon\\710971.dds",
+        "bytes": 4224,
+        "packed_bytes": 1281,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 881739
+      },
+      {
+        "path": "data\\ItemMinIcon\\722884.dds",
+        "bytes": 4224,
+        "packed_bytes": 1486,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 883083
+      },
+      {
+        "path": "data\\MapItemIcon\\722884.dds",
+        "bytes": 4224,
+        "packed_bytes": 856,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 884632
+      },
+      {
+        "path": "data\\ItemMinIcon\\722885.dds",
+        "bytes": 4224,
+        "packed_bytes": 1984,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 885551
+      },
+      {
+        "path": "data\\MapItemIcon\\722885.dds",
+        "bytes": 4224,
+        "packed_bytes": 1185,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 887598
+      },
+      {
+        "path": "data\\MapItemIcon\\722886.dds",
+        "bytes": 824,
+        "packed_bytes": 519,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 888846
+      },
+      {
+        "path": "data\\ItemMinIcon\\722886.dds",
+        "bytes": 4224,
+        "packed_bytes": 1794,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 889428
+      },
+      {
+        "path": "data\\ItemMinIcon\\722894.dds",
+        "bytes": 4224,
+        "packed_bytes": 753,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 891285
+      },
+      {
+        "path": "data\\MapItemIcon\\722894.dds",
+        "bytes": 4224,
+        "packed_bytes": 334,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 892101
+      },
+      {
+        "path": "data\\ItemMinIcon\\722895.dds",
+        "bytes": 4224,
+        "packed_bytes": 457,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 892498
+      },
+      {
+        "path": "data\\MapItemIcon\\722895.dds",
+        "bytes": 4224,
+        "packed_bytes": 162,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 893018
+      },
+      {
+        "path": "data\\ItemMinIcon\\722941.dds",
+        "bytes": 4224,
+        "packed_bytes": 2113,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 893243
+      },
+      {
+        "path": "data\\MapItemIcon\\722941.dds",
+        "bytes": 4224,
+        "packed_bytes": 616,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 895419
+      },
+      {
+        "path": "data\\MapItemIcon\\722953.dds",
+        "bytes": 1152,
+        "packed_bytes": 516,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 896098
+      },
+      {
+        "path": "data\\ItemMinIcon\\722953.dds",
+        "bytes": 4224,
+        "packed_bytes": 1778,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 896677
+      },
+      {
+        "path": "data\\MapItemIcon\\722966.dds",
+        "bytes": 1152,
+        "packed_bytes": 563,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 898518
+      },
+      {
+        "path": "data\\ItemMinIcon\\722966.dds",
+        "bytes": 4224,
+        "packed_bytes": 2320,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 899144
+      },
+      {
+        "path": "ini\\tme\\moveback_1.TME",
+        "bytes": 148,
+        "packed_bytes": 48,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 901527
+      },
+      {
+        "path": "data\\ItemMinIcon",
+        "bytes": 0,
+        "packed_bytes": 0,
+        "method": "0x30",
+        "solid": true,
+        "header_offset": 901633
+      },
+      {
+        "path": "data\\MapItemIcon",
+        "bytes": 0,
+        "packed_bytes": 0,
+        "method": "0x30",
+        "solid": true,
+        "header_offset": 901690
+      },
+      {
+        "path": "ini\\tme",
+        "bytes": 0,
+        "packed_bytes": 0,
+        "method": "0x30",
+        "solid": true,
+        "header_offset": 901747
+      },
+      {
+        "path": "ani",
+        "bytes": 0,
+        "packed_bytes": 0,
+        "method": "0x30",
+        "solid": true,
+        "header_offset": 901795
+      },
+      {
+        "path": "data",
+        "bytes": 0,
+        "packed_bytes": 0,
+        "method": "0x30",
+        "solid": true,
+        "header_offset": 901839
+      },
+      {
+        "path": "ini",
+        "bytes": 0,
+        "packed_bytes": 0,
+        "method": "0x30",
+        "solid": true,
+        "header_offset": 901884
+      },
+      {
+        "path": "version.dat",
+        "bytes": 4,
+        "packed_bytes": 13,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 901928,
+        "declared_payload_crc32": "6cddf9f1",
+        "crc32_matches_ascii_filename_patch": true
+      }
+    ],
+    "headers": [
+      {
+        "offset": 103431,
+        "type": "0x73",
+        "flags": "0x8",
+        "header_size": 13,
+        "additional_size": 0
+      },
+      {
+        "offset": 103444,
+        "type": "0x7a",
+        "flags": "0x8000",
+        "header_size": 35,
+        "additional_size": 101
+      },
+      {
+        "offset": 103580,
+        "type": "0x74",
+        "flags": "0x92c0",
+        "header_size": 61,
+        "additional_size": 1050
+      },
+      {
+        "offset": 104691,
+        "type": "0x74",
+        "flags": "0x92d0",
+        "header_size": 52,
+        "additional_size": 11361
+      },
+      {
+        "offset": 116104,
+        "type": "0x74",
+        "flags": "0x92d0",
+        "header_size": 49,
+        "additional_size": 56352
+      },
+      {
+        "offset": 172505,
+        "type": "0x74",
+        "flags": "0x92d0",
+        "header_size": 53,
+        "additional_size": 25618
+      },
+      {
+        "offset": 198176,
+        "type": "0x74",
+        "flags": "0x92d0",
+        "header_size": 53,
+        "additional_size": 38583
+      },
+      {
+        "offset": 236812,
+        "type": "0x74",
+        "flags": "0x92d0",
+        "header_size": 60,
+        "additional_size": 44774
+      },
+      {
+        "offset": 281646,
+        "type": "0x74",
+        "flags": "0x92d0",
+        "header_size": 60,
+        "additional_size": 43412
+      },
+      {
+        "offset": 325118,
+        "type": "0x74",
+        "flags": "0x92d0",
+        "header_size": 57,
+        "additional_size": 405643
+      },
+      {
+        "offset": 730818,
+        "type": "0x74",
+        "flags": "0x92d0",
+        "header_size": 58,
+        "additional_size": 65519
+      },
+      {
+        "offset": 796395,
+        "type": "0x74",
+        "flags": "0x92d0",
+        "header_size": 56,
+        "additional_size": 44560
+      },
+      {
+        "offset": 841011,
+        "type": "0x74",
+        "flags": "0x92d0",
+        "header_size": 57,
+        "additional_size": 27583
+      },
+      {
+        "offset": 868651,
+        "type": "0x74",
+        "flags": "0x82d0",
+        "header_size": 64,
+        "additional_size": 410
+      },
+      {
+        "offset": 869125,
+        "type": "0x74",
+        "flags": "0x82d0",
+        "header_size": 64,
+        "additional_size": 1819
+      },
+      {
+        "offset": 871008,
+        "type": "0x74",
+        "flags": "0x82d0",
+        "header_size": 63,
+        "additional_size": 509
+      },
+      {
+        "offset": 871580,
+        "type": "0x74",
+        "flags": "0x82d0",
+        "header_size": 63,
+        "additional_size": 1763
+      },
+      {
+        "offset": 873406,
+        "type": "0x74",
+        "flags": "0x82d0",
+        "header_size": 63,
+        "additional_size": 516
+      },
+      {
+        "offset": 873985,
+        "type": "0x74",
+        "flags": "0x82d0",
+        "header_size": 63,
+        "additional_size": 1708
+      },
+      {
+        "offset": 875756,
+        "type": "0x74",
+        "flags": "0x82d0",
+        "header_size": 63,
+        "additional_size": 430
+      },
+      {
+        "offset": 876249,
+        "type": "0x74",
+        "flags": "0x82d0",
+        "header_size": 63,
+        "additional_size": 1399
+      },
+      {
+        "offset": 877711,
+        "type": "0x74",
+        "flags": "0x82d0",
+        "header_size": 63,
+        "additional_size": 429
+      },
+      {
+        "offset": 878203,
+        "type": "0x74",
+        "flags": "0x82d0",
+        "header_size": 63,
+        "additional_size": 1551
+      },
+      {
+        "offset": 879817,
+        "type": "0x74",
+        "flags": "0x82d0",
+        "header_size": 63,
+        "additional_size": 316
+      },
+      {
+        "offset": 880196,
+        "type": "0x74",
+        "flags": "0x82d0",
+        "header_size": 63,
+        "additional_size": 1029
+      },
+      {
+        "offset": 881288,
+        "type": "0x74",
+        "flags": "0x82d0",
+        "header_size": 63,
+        "additional_size": 388
+      },
+      {
+        "offset": 881739,
+        "type": "0x74",
+        "flags": "0x82d0",
+        "header_size": 63,
+        "additional_size": 1281
+      },
+      {
+        "offset": 883083,
+        "type": "0x74",
+        "flags": "0x82d0",
+        "header_size": 63,
+        "additional_size": 1486
+      },
+      {
+        "offset": 884632,
+        "type": "0x74",
+        "flags": "0x82d0",
+        "header_size": 63,
+        "additional_size": 856
+      },
+      {
+        "offset": 885551,
+        "type": "0x74",
+        "flags": "0x82d0",
+        "header_size": 63,
+        "additional_size": 1984
+      },
+      {
+        "offset": 887598,
+        "type": "0x74",
+        "flags": "0x82d0",
+        "header_size": 63,
+        "additional_size": 1185
+      },
+      {
+        "offset": 888846,
+        "type": "0x74",
+        "flags": "0x82d0",
+        "header_size": 63,
+        "additional_size": 519
+      },
+      {
+        "offset": 889428,
+        "type": "0x74",
+        "flags": "0x82d0",
+        "header_size": 63,
+        "additional_size": 1794
+      },
+      {
+        "offset": 891285,
+        "type": "0x74",
+        "flags": "0x82d0",
+        "header_size": 63,
+        "additional_size": 753
+      },
+      {
+        "offset": 892101,
+        "type": "0x74",
+        "flags": "0x82d0",
+        "header_size": 63,
+        "additional_size": 334
+      },
+      {
+        "offset": 892498,
+        "type": "0x74",
+        "flags": "0x82d0",
+        "header_size": 63,
+        "additional_size": 457
+      },
+      {
+        "offset": 893018,
+        "type": "0x74",
+        "flags": "0x82d0",
+        "header_size": 63,
+        "additional_size": 162
+      },
+      {
+        "offset": 893243,
+        "type": "0x74",
+        "flags": "0x82d0",
+        "header_size": 63,
+        "additional_size": 2113
+      },
+      {
+        "offset": 895419,
+        "type": "0x74",
+        "flags": "0x82d0",
+        "header_size": 63,
+        "additional_size": 616
+      },
+      {
+        "offset": 896098,
+        "type": "0x74",
+        "flags": "0x82d0",
+        "header_size": 63,
+        "additional_size": 516
+      },
+      {
+        "offset": 896677,
+        "type": "0x74",
+        "flags": "0x82d0",
+        "header_size": 63,
+        "additional_size": 1778
+      },
+      {
+        "offset": 898518,
+        "type": "0x74",
+        "flags": "0x82d0",
+        "header_size": 63,
+        "additional_size": 563
+      },
+      {
+        "offset": 899144,
+        "type": "0x74",
+        "flags": "0x82d0",
+        "header_size": 63,
+        "additional_size": 2320
+      },
+      {
+        "offset": 901527,
+        "type": "0x74",
+        "flags": "0x82d0",
+        "header_size": 58,
+        "additional_size": 48
+      },
+      {
+        "offset": 901633,
+        "type": "0x74",
+        "flags": "0x92f0",
+        "header_size": 57,
+        "additional_size": 0
+      },
+      {
+        "offset": 901690,
+        "type": "0x74",
+        "flags": "0x92f0",
+        "header_size": 57,
+        "additional_size": 0
+      },
+      {
+        "offset": 901747,
+        "type": "0x74",
+        "flags": "0x92f0",
+        "header_size": 48,
+        "additional_size": 0
+      },
+      {
+        "offset": 901795,
+        "type": "0x74",
+        "flags": "0x92f0",
+        "header_size": 44,
+        "additional_size": 0
+      },
+      {
+        "offset": 901839,
+        "type": "0x74",
+        "flags": "0x92f0",
+        "header_size": 45,
+        "additional_size": 0
+      },
+      {
+        "offset": 901884,
+        "type": "0x74",
+        "flags": "0x92f0",
+        "header_size": 44,
+        "additional_size": 0
+      },
+      {
+        "offset": 901928,
+        "type": "0x74",
+        "flags": "0x92d0",
+        "header_size": 52,
+        "additional_size": 13
+      },
+      {
+        "offset": 901993,
+        "type": "0x7b",
+        "flags": "0x4000",
+        "header_size": 7,
+        "additional_size": 0
+      }
+    ]
+  },
+  {
+    "patch": 5161,
+    "bytes": 136333,
+    "rar_offset": 103424,
+    "parsed_end": 136333,
+    "trailing_bytes": 0,
+    "headers_crc_valid": true,
+    "entries": [
+      {
+        "path": "ini\\ChatTips.ini",
+        "bytes": 14923,
+        "packed_bytes": 4008,
+        "method": "0x33",
+        "solid": false,
+        "header_offset": 103580
+      },
+      {
+        "path": "ini\\MapDestination.dat",
+        "bytes": 35189,
+        "packed_bytes": 28514,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 107645
+      },
+      {
+        "path": "ini",
+        "bytes": 0,
+        "packed_bytes": 0,
+        "method": "0x30",
+        "solid": true,
+        "header_offset": 136222
+      },
+      {
+        "path": "version.dat",
+        "bytes": 4,
+        "packed_bytes": 13,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 136266,
+        "declared_payload_crc32": "1bdac967",
+        "crc32_matches_ascii_filename_patch": true
+      }
+    ],
+    "headers": [
+      {
+        "offset": 103431,
+        "type": "0x73",
+        "flags": "0x8",
+        "header_size": 13,
+        "additional_size": 0
+      },
+      {
+        "offset": 103444,
+        "type": "0x7a",
+        "flags": "0x8000",
+        "header_size": 35,
+        "additional_size": 101
+      },
+      {
+        "offset": 103580,
+        "type": "0x74",
+        "flags": "0x92c0",
+        "header_size": 57,
+        "additional_size": 4008
+      },
+      {
+        "offset": 107645,
+        "type": "0x74",
+        "flags": "0x92d0",
+        "header_size": 63,
+        "additional_size": 28514
+      },
+      {
+        "offset": 136222,
+        "type": "0x74",
+        "flags": "0x92f0",
+        "header_size": 44,
+        "additional_size": 0
+      },
+      {
+        "offset": 136266,
+        "type": "0x74",
+        "flags": "0x82d0",
+        "header_size": 47,
+        "additional_size": 13
+      },
+      {
+        "offset": 136326,
+        "type": "0x7b",
+        "flags": "0x4000",
+        "header_size": 7,
+        "additional_size": 0
+      }
+    ]
+  },
+  {
+    "patch": 5162,
+    "bytes": 707878,
+    "rar_offset": 103424,
+    "parsed_end": 707878,
+    "trailing_bytes": 0,
+    "headers_crc_valid": true,
+    "entries": [
+      {
+        "path": "ini\\npc.ini",
+        "bytes": 141962,
+        "packed_bytes": 12020,
+        "method": "0x33",
+        "solid": false,
+        "header_offset": 103580
+      },
+      {
+        "path": "ani\\ItemMinIcon.Ani",
+        "bytes": 1416656,
+        "packed_bytes": 44847,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 115652
+      },
+      {
+        "path": "ani\\MapItemIcon.Ani",
+        "bytes": 1316198,
+        "packed_bytes": 42550,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 160559
+      },
+      {
+        "path": "ani\\MiniMap.Ani",
+        "bytes": 11259,
+        "packed_bytes": 1526,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 203169
+      },
+      {
+        "path": "ini\\GameMap.dat",
+        "bytes": 5911,
+        "packed_bytes": 1241,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 204751
+      },
+      {
+        "path": "ini\\itemtype.dat",
+        "bytes": 1126246,
+        "packed_bytes": 406547,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 206048
+      },
+      {
+        "path": "ini\\monster.dat",
+        "bytes": 173004,
+        "packed_bytes": 44857,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 612652
+      },
+      {
+        "path": "data\\MapItemIcon\\2000181.dds",
+        "bytes": 1152,
+        "packed_bytes": 525,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 657565
+      },
+      {
+        "path": "data\\ItemMinIcon\\2000181.dds",
+        "bytes": 4224,
+        "packed_bytes": 1722,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 658156
+      },
+      {
+        "path": "data\\ItemMinIcon\\724056.dds",
+        "bytes": 4224,
+        "packed_bytes": 1512,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 659942
+      },
+      {
+        "path": "data\\MapItemIcon\\724056.dds",
+        "bytes": 4224,
+        "packed_bytes": 1234,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 661517
+      },
+      {
+        "path": "data\\ItemMinIcon\\724058.dds",
+        "bytes": 4224,
+        "packed_bytes": 1420,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 662814
+      },
+      {
+        "path": "data\\MapItemIcon\\724058.dds",
+        "bytes": 4224,
+        "packed_bytes": 1118,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 664297
+      },
+      {
+        "path": "data\\ItemMinIcon\\724059.dds",
+        "bytes": 4224,
+        "packed_bytes": 1408,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 665478
+      },
+      {
+        "path": "data\\MapItemIcon\\724059.dds",
+        "bytes": 4224,
+        "packed_bytes": 1116,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 666949
+      },
+      {
+        "path": "data\\ItemMinIcon\\724060.dds",
+        "bytes": 4224,
+        "packed_bytes": 1845,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 668128
+      },
+      {
+        "path": "data\\MapItemIcon\\724060.dds",
+        "bytes": 4224,
+        "packed_bytes": 1164,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 670036
+      },
+      {
+        "path": "data\\ItemMinIcon\\831014.dds",
+        "bytes": 4224,
+        "packed_bytes": 1919,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 671263
+      },
+      {
+        "path": "data\\MapItemIcon\\831014.dds",
+        "bytes": 4224,
+        "packed_bytes": 992,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 673245
+      },
+      {
+        "path": "map\\map\\2009-7x.DMap",
+        "bytes": 2029500,
+        "packed_bytes": 14841,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 674300
+      },
+      {
+        "path": "map\\puzzle\\2009-7x-bg1.pul",
+        "bytes": 5080,
+        "packed_bytes": 59,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 689199
+      },
+      {
+        "path": "map\\puzzle\\2009-7x-bg2.pul",
+        "bytes": 5080,
+        "packed_bytes": 473,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 689322
+      },
+      {
+        "path": "map\\puzzle\\2009-7x.pul",
+        "bytes": 5080,
+        "packed_bytes": 1324,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 689857
+      },
+      {
+        "path": "data\\MiniMap\\2009-7x.jpg",
+        "bytes": 24666,
+        "packed_bytes": 16070,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 691241
+      },
+      {
+        "path": "data\\ItemMinIcon",
+        "bytes": 0,
+        "packed_bytes": 0,
+        "method": "0x30",
+        "solid": true,
+        "header_offset": 707371
+      },
+      {
+        "path": "map\\map",
+        "bytes": 0,
+        "packed_bytes": 0,
+        "method": "0x30",
+        "solid": true,
+        "header_offset": 707428
+      },
+      {
+        "path": "data\\MapItemIcon",
+        "bytes": 0,
+        "packed_bytes": 0,
+        "method": "0x30",
+        "solid": true,
+        "header_offset": 707476
+      },
+      {
+        "path": "data\\MiniMap",
+        "bytes": 0,
+        "packed_bytes": 0,
+        "method": "0x30",
+        "solid": true,
+        "header_offset": 707528
+      },
+      {
+        "path": "map\\puzzle",
+        "bytes": 0,
+        "packed_bytes": 0,
+        "method": "0x30",
+        "solid": true,
+        "header_offset": 707581
+      },
+      {
+        "path": "ani",
+        "bytes": 0,
+        "packed_bytes": 0,
+        "method": "0x30",
+        "solid": true,
+        "header_offset": 707632
+      },
+      {
+        "path": "data",
+        "bytes": 0,
+        "packed_bytes": 0,
+        "method": "0x30",
+        "solid": true,
+        "header_offset": 707676
+      },
+      {
+        "path": "ini",
+        "bytes": 0,
+        "packed_bytes": 0,
+        "method": "0x30",
+        "solid": true,
+        "header_offset": 707721
+      },
+      {
+        "path": "map",
+        "bytes": 0,
+        "packed_bytes": 0,
+        "method": "0x30",
+        "solid": true,
+        "header_offset": 707765
+      },
+      {
+        "path": "version.dat",
+        "bytes": 4,
+        "packed_bytes": 14,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 707809,
+        "declared_payload_crc32": "82d398dd",
+        "crc32_matches_ascii_filename_patch": true
+      }
+    ],
+    "headers": [
+      {
+        "offset": 103431,
+        "type": "0x73",
+        "flags": "0x8",
+        "header_size": 13,
+        "additional_size": 0
+      },
+      {
+        "offset": 103444,
+        "type": "0x7a",
+        "flags": "0x8000",
+        "header_size": 35,
+        "additional_size": 101
+      },
+      {
+        "offset": 103580,
+        "type": "0x74",
+        "flags": "0x92c0",
+        "header_size": 52,
+        "additional_size": 12020
+      },
+      {
+        "offset": 115652,
+        "type": "0x74",
+        "flags": "0x92d0",
+        "header_size": 60,
+        "additional_size": 44847
+      },
+      {
+        "offset": 160559,
+        "type": "0x74",
+        "flags": "0x92d0",
+        "header_size": 60,
+        "additional_size": 42550
+      },
+      {
+        "offset": 203169,
+        "type": "0x74",
+        "flags": "0x92d0",
+        "header_size": 56,
+        "additional_size": 1526
+      },
+      {
+        "offset": 204751,
+        "type": "0x74",
+        "flags": "0x92d0",
+        "header_size": 56,
+        "additional_size": 1241
+      },
+      {
+        "offset": 206048,
+        "type": "0x74",
+        "flags": "0x92d0",
+        "header_size": 57,
+        "additional_size": 406547
+      },
+      {
+        "offset": 612652,
+        "type": "0x74",
+        "flags": "0x92d0",
+        "header_size": 56,
+        "additional_size": 44857
+      },
+      {
+        "offset": 657565,
+        "type": "0x74",
+        "flags": "0x92d0",
+        "header_size": 66,
+        "additional_size": 525
+      },
+      {
+        "offset": 658156,
+        "type": "0x74",
+        "flags": "0x82d0",
+        "header_size": 64,
+        "additional_size": 1722
+      },
+      {
+        "offset": 659942,
+        "type": "0x74",
+        "flags": "0x82d0",
+        "header_size": 63,
+        "additional_size": 1512
+      },
+      {
+        "offset": 661517,
+        "type": "0x74",
+        "flags": "0x82d0",
+        "header_size": 63,
+        "additional_size": 1234
+      },
+      {
+        "offset": 662814,
+        "type": "0x74",
+        "flags": "0x82d0",
+        "header_size": 63,
+        "additional_size": 1420
+      },
+      {
+        "offset": 664297,
+        "type": "0x74",
+        "flags": "0x82d0",
+        "header_size": 63,
+        "additional_size": 1118
+      },
+      {
+        "offset": 665478,
+        "type": "0x74",
+        "flags": "0x82d0",
+        "header_size": 63,
+        "additional_size": 1408
+      },
+      {
+        "offset": 666949,
+        "type": "0x74",
+        "flags": "0x82d0",
+        "header_size": 63,
+        "additional_size": 1116
+      },
+      {
+        "offset": 668128,
+        "type": "0x74",
+        "flags": "0x82d0",
+        "header_size": 63,
+        "additional_size": 1845
+      },
+      {
+        "offset": 670036,
+        "type": "0x74",
+        "flags": "0x82d0",
+        "header_size": 63,
+        "additional_size": 1164
+      },
+      {
+        "offset": 671263,
+        "type": "0x74",
+        "flags": "0x82d0",
+        "header_size": 63,
+        "additional_size": 1919
+      },
+      {
+        "offset": 673245,
+        "type": "0x74",
+        "flags": "0x82d0",
+        "header_size": 63,
+        "additional_size": 992
+      },
+      {
+        "offset": 674300,
+        "type": "0x74",
+        "flags": "0x92d0",
+        "header_size": 58,
+        "additional_size": 14841
+      },
+      {
+        "offset": 689199,
+        "type": "0x74",
+        "flags": "0x92d0",
+        "header_size": 64,
+        "additional_size": 59
+      },
+      {
+        "offset": 689322,
+        "type": "0x74",
+        "flags": "0x82d0",
+        "header_size": 62,
+        "additional_size": 473
+      },
+      {
+        "offset": 689857,
+        "type": "0x74",
+        "flags": "0x92d0",
+        "header_size": 60,
+        "additional_size": 1324
+      },
+      {
+        "offset": 691241,
+        "type": "0x74",
+        "flags": "0x82d0",
+        "header_size": 60,
+        "additional_size": 16070
+      },
+      {
+        "offset": 707371,
+        "type": "0x74",
+        "flags": "0x92f0",
+        "header_size": 57,
+        "additional_size": 0
+      },
+      {
+        "offset": 707428,
+        "type": "0x74",
+        "flags": "0x92f0",
+        "header_size": 48,
+        "additional_size": 0
+      },
+      {
+        "offset": 707476,
+        "type": "0x74",
+        "flags": "0x82f0",
+        "header_size": 52,
+        "additional_size": 0
+      },
+      {
+        "offset": 707528,
+        "type": "0x74",
+        "flags": "0x92f0",
+        "header_size": 53,
+        "additional_size": 0
+      },
+      {
+        "offset": 707581,
+        "type": "0x74",
+        "flags": "0x92f0",
+        "header_size": 51,
+        "additional_size": 0
+      },
+      {
+        "offset": 707632,
+        "type": "0x74",
+        "flags": "0x92f0",
+        "header_size": 44,
+        "additional_size": 0
+      },
+      {
+        "offset": 707676,
+        "type": "0x74",
+        "flags": "0x92f0",
+        "header_size": 45,
+        "additional_size": 0
+      },
+      {
+        "offset": 707721,
+        "type": "0x74",
+        "flags": "0x92f0",
+        "header_size": 44,
+        "additional_size": 0
+      },
+      {
+        "offset": 707765,
+        "type": "0x74",
+        "flags": "0x92f0",
+        "header_size": 44,
+        "additional_size": 0
+      },
+      {
+        "offset": 707809,
+        "type": "0x74",
+        "flags": "0x90d0",
+        "header_size": 48,
+        "additional_size": 14
+      },
+      {
+        "offset": 707871,
+        "type": "0x7b",
+        "flags": "0x4000",
+        "header_size": 7,
+        "additional_size": 0
+      }
+    ]
+  },
+  {
+    "patch": 5163,
+    "bytes": 107589,
+    "rar_offset": 103424,
+    "parsed_end": 107589,
+    "trailing_bytes": 0,
+    "headers_crc_valid": true,
+    "entries": [
+      {
+        "path": "AutoPatch\\config.ini",
+        "bytes": 1387,
+        "packed_bytes": 871,
+        "method": "0x33",
+        "solid": false,
+        "header_offset": 103580
+      },
+      {
+        "path": "AutoPatch\\SocketConfig.ini",
+        "bytes": 540,
+        "packed_bytes": 234,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 104507
+      },
+      {
+        "path": "Server.dat",
+        "bytes": 2560,
+        "packed_bytes": 2607,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 104808
+      },
+      {
+        "path": "AutoPatch",
+        "bytes": 0,
+        "packed_bytes": 0,
+        "method": "0x30",
+        "solid": true,
+        "header_offset": 107466
+      },
+      {
+        "path": "version.dat",
+        "bytes": 4,
+        "packed_bytes": 14,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 107516,
+        "declared_payload_crc32": "f5d4a84b",
+        "crc32_matches_ascii_filename_patch": true
+      }
+    ],
+    "headers": [
+      {
+        "offset": 103431,
+        "type": "0x73",
+        "flags": "0x8",
+        "header_size": 13,
+        "additional_size": 0
+      },
+      {
+        "offset": 103444,
+        "type": "0x7a",
+        "flags": "0x8000",
+        "header_size": 35,
+        "additional_size": 101
+      },
+      {
+        "offset": 103580,
+        "type": "0x74",
+        "flags": "0x82c0",
+        "header_size": 56,
+        "additional_size": 871
+      },
+      {
+        "offset": 104507,
+        "type": "0x74",
+        "flags": "0x92d0",
+        "header_size": 67,
+        "additional_size": 234
+      },
+      {
+        "offset": 104808,
+        "type": "0x74",
+        "flags": "0x92d0",
+        "header_size": 51,
+        "additional_size": 2607
+      },
+      {
+        "offset": 107466,
+        "type": "0x74",
+        "flags": "0x92f0",
+        "header_size": 50,
+        "additional_size": 0
+      },
+      {
+        "offset": 107516,
+        "type": "0x74",
+        "flags": "0x92d0",
+        "header_size": 52,
+        "additional_size": 14
+      },
+      {
+        "offset": 107582,
+        "type": "0x7b",
+        "flags": "0x4000",
+        "header_size": 7,
+        "additional_size": 0
+      }
+    ]
+  },
+  {
+    "patch": 5165,
+    "bytes": 214264,
+    "rar_offset": 103424,
+    "parsed_end": 214264,
+    "trailing_bytes": 0,
+    "headers_crc_valid": true,
+    "entries": [
+      {
+        "path": "ini\\StrRes.ini",
+        "bytes": 52070,
+        "packed_bytes": 16029,
+        "method": "0x33",
+        "solid": false,
+        "header_offset": 103580
+      },
+      {
+        "path": "version.dat",
+        "bytes": 4,
+        "packed_bytes": 5,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 119664,
+        "declared_payload_crc32": "1cb70d7e",
+        "crc32_matches_ascii_filename_patch": true
+      },
+      {
+        "path": "map\\map\\woods.DMap",
+        "bytes": 6938392,
+        "packed_bytes": 94346,
+        "method": "0x33",
+        "solid": true,
+        "header_offset": 119721
+      },
+      {
+        "path": "map\\map",
+        "bytes": 0,
+        "packed_bytes": 0,
+        "method": "0x30",
+        "solid": true,
+        "header_offset": 214121
+      },
+      {
+        "path": "ini",
+        "bytes": 0,
+        "packed_bytes": 0,
+        "method": "0x30",
+        "solid": true,
+        "header_offset": 214169
+      },
+      {
+        "path": "map",
+        "bytes": 0,
+        "packed_bytes": 0,
+        "method": "0x30",
+        "solid": true,
+        "header_offset": 214213
+      }
+    ],
+    "headers": [
+      {
+        "offset": 103431,
+        "type": "0x73",
+        "flags": "0x8",
+        "header_size": 13,
+        "additional_size": 0
+      },
+      {
+        "offset": 103444,
+        "type": "0x7a",
+        "flags": "0x8000",
+        "header_size": 35,
+        "additional_size": 101
+      },
+      {
+        "offset": 103580,
+        "type": "0x74",
+        "flags": "0x92c0",
+        "header_size": 55,
+        "additional_size": 16029
+      },
+      {
+        "offset": 119664,
+        "type": "0x74",
+        "flags": "0x92d0",
+        "header_size": 52,
+        "additional_size": 5
+      },
+      {
+        "offset": 119721,
+        "type": "0x74",
+        "flags": "0x82d0",
+        "header_size": 54,
+        "additional_size": 94346
+      },
+      {
+        "offset": 214121,
+        "type": "0x74",
+        "flags": "0x92f0",
+        "header_size": 48,
+        "additional_size": 0
+      },
+      {
+        "offset": 214169,
+        "type": "0x74",
+        "flags": "0x92f0",
+        "header_size": 44,
+        "additional_size": 0
+      },
+      {
+        "offset": 214213,
+        "type": "0x74",
+        "flags": "0x92f0",
+        "header_size": 44,
+        "additional_size": 0
+      },
+      {
+        "offset": 214257,
+        "type": "0x7b",
+        "flags": "0x4000",
+        "header_size": 7,
+        "additional_size": 0
+      }
+    ]
+  }
+]

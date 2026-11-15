@@ -1,0 +1,20 @@
+{
+  "archive": "Conquer Launcher.rar",
+  "entry": "Play.exe",
+  "mz": true,
+  "pe_offset": 128,
+  "machine": "0x14c",
+  "sections": 3,
+  "optional_magic": "0x10b",
+  "coff_timestamp": 1303394115,
+  "clr_directory_rva": 8200,
+  "clr_directory_size": 72,
+  "security_directory_file_offset": 0,
+  "security_directory_size": 0,
+  "cli_header_bytes": 72,
+  "cli_runtime_major": 2,
+  "cli_runtime_minor": 5,
+  "cli_flags": "0x1",
+  "metadata_signature": "BSJB",
+  "metadata_version": "v2.0.50727"
+}

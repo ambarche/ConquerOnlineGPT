@@ -1,0 +1,272 @@
+path,bytes,sha256,source_text_read,payload_status
+FlexibleArray.cs,2224,8358004f9335251b039b95f0821c312b37868c9da9b5cebc1c4f4973a94ac462,True,read_crc_passed
+Dump Helpers.cs,1718,b6d8fc9c4c9971e2abeacc81aaa18d2bc1ed1b8559cb32247ede6aac1dd697e1,True,read_crc_passed
+ConquerServer_v2.suo,5632,,False,metadata_only
+ConquerServer_v2.csproj.user,74,,False,metadata_only
+ConquerServer_v2.csproj,18397,211090b191abea515b157998533e2a16284a24662e171ad668a5a2304e77dc6d,True,read_crc_passed
+ConquerScriptEngine.cs,18727,5cf38b9b9d35cac4f85a4e96ff2cd4aa15b36254cab6fbd67302fe85aa081512,True,read_crc_passed
+Completed List.txt,2078,b150962997c979ae6c91afa675543c30d692a042c0b493621ba99170e887c217,True,read_crc_passed
+Properties/AssemblyInfo.cs,1459,0ecde9224fa1db7f4c84c4e86df7ef2e58e22ea236074facd8d217991c9763ca,True,read_crc_passed
+Packet Structures/Assign Pet Packet 0x7F3.cs,820,a928c7cf8d7f3a794c44af75e22091a18e9310704679941a48e2d2fd6e6d80d7,True,read_crc_passed
+Packet Structures/Associate 0x3FB.cs,2862,9197a58099366cfac3e8e7045620b101086b903fbc86d1a4db1a6d0dd3da1c79,True,read_crc_passed
+Packet Structures/Associate Info 0x7F1.cs,838,0915aacf901d0f2ce7011e3873ddca2936ef3292356efd3fde75ce7160c24f93,True,read_crc_passed
+Packet Structures/BadPacketException.cs,1135,cb5e4e2325badff1b9d9596e5c635b5543f63ce2a87b99a33964011a64d18115,True,read_crc_passed
+Packet Structures/Character Information 0x3EE.cs,2262,01b280ae56e8bed696124625e2842a1b0350ebe18cf15556b968dfe35720cdb1,True,read_crc_passed
+Packet Structures/Compose Item 0x7F4.cs,467,5d70be294b1aed762e7eeb4b6d3fe300af6b53faff2153e7d61d997f5029e1ab,True,read_crc_passed
+Packet Structures/Create Character Packet 0x3E9.cs,844,17866e70ce3b9d6104aa5ee8100f6f3c8c5204a30762cbba5bbe7b25b6610050,True,read_crc_passed
+Packet Structures/Data Packet 0x271A.cs,2699,d617f4973a5abf537ac6787ba2f6d8034a51baa2f901fb6fbfb3793702c7554e,True,read_crc_passed
+Packet Structures/Date Time Packet 0x409.cs,1183,c674a44af8bf38393388e7d7a8d748e5b8b0afda30f9e84c2bec6534135ca437,True,read_crc_passed
+Packet Structures/Distribute Stat 0x400.cs,396,829c3118c9b7b254b78445f47db88b5e81dd6533d4708b4d0b4e2cf01cb9af0d,True,read_crc_passed
+Packet Structures/Dropped Item 0x44D.cs,5253,734f8e928a5f1b506ec65eda5763fbf450c69e3be34f6d461712c96f420aab02,True,read_crc_passed
+Packet Structures/Gem Socket 0x403.cs,476,47f1b0226639018220898325b9a7bc597de5dedd648e2bff2595a8cf3abfbcab,True,read_crc_passed
+Packet Structures/Guild Info 0x452.cs,1059,50330a67070aa86d908684dbfef92054b895bde64d0a68838f07fb3bf37efe1f,True,read_crc_passed
+Packet Structures/Guild Member Info 0x458.cs,882,1f3f8554ddbff8e6e9ae82a432ded4a5b1d3ed914b40f6fb21181e5f81fae87e,True,read_crc_passed
+Packet Structures/Guild Request 0x453.cs,508,a7219cd72376f76c4ce8ca99c8dff2ccbf44a760edebcdf43bb876ab54ae5b39,True,read_crc_passed
+Packet Structures/Hand Shake.cs,2059,9baa7925cbcf1bf51bfda296979f8040dd80cceb9ae81d04e6a3e24554967e13,True,read_crc_passed
+Packet Structures/Item Packet 0x3F0.cs,2267,e57d56fbb151ee96aac3970c4aee83994e2b8c2719ffdf31c02576ee355b43b2,True,read_crc_passed
+Packet Structures/Item Usuage 0x3F1.cs,1776,affd2b52095ea2ecb52b9644c71b1e499096f45212cbfa84d019d45e92d1ecb2,True,read_crc_passed
+Packet Structures/Map Effects 0x3F8.cs,1145,dedb617c17682fda869094c07ae65b23c2a52a77fe71b1a00050b1123cbf2715,True,read_crc_passed
+Packet Structures/Map Status 0x456.cs,792,fdf85d12e13e32a7e83c0bf084b13979d81b385d37369af3ef3c97591fca889b,True,read_crc_passed
+Packet Structures/Mentor Student Info 0x812.cs,4342,083059312c199066ecd6696ef5dcce872102943cc3ea66294d1a519bed6ba8a6,True,read_crc_passed
+Packet Structures/Message Packet 0x3EC.cs,7695,e12c1ef767e722b457e7b2449a3cc6fb8453c9fa71cc46377708b3100143eb84,True,read_crc_passed
+Packet Structures/Nobility Rank 0x810.cs,4679,ca8ec673c8ef042022b3239524639c2f9b3cc8113bffd81420411bb3bfb420d4,True,read_crc_passed
+"Packet Structures/Npc Click 0x7EF, 0x7F0.cs",2262,5adfecc151ba8aa283cc8d52ded656d7ca3f2ec14f4a8898fd1ee4028b37b219,True,read_crc_passed
+Packet Structures/Packet Builder.cs,2451,ecc06a1d7233b6d0ced819a73745f428f09fb2927b7c676ea148fa10a8ad5411,True,read_crc_passed
+Packet Structures/Proficiency Packet 0x401.cs,817,9d1422d178d9b1a698c7e5387722eb0bd0b774e8e29383a7741252042d00d54e,True,read_crc_passed
+Packet Structures/Request Attack 0x3FE.cs,2284,34211ff27ce6c5996522ae4f29d6956e42edfca301ce98e328d4f634e8194043,True,read_crc_passed
+Packet Structures/Spawn Entity 0x271E.cs,2972,0246c97c71d7ff37912cdc68f35688bb9dbb3fb06b3728e6854155c359228512,True,read_crc_passed
+Packet Structures/Spawn Npc 0x7EE.cs,2208,307071e35fd3c95a470b7c2e43b4b9cd3d9dcc82754afd02d2c6c5740787125a,True,read_crc_passed
+Packet Structures/Spawn SOB 0x455.cs,1224,62666c5dbe7fde1a7bd41b3080e456d5f76d7301a8fc8e84539833ab015f7e4a,True,read_crc_passed
+Packet Structures/Spell Animation Packet 0x451.cs,2169,f41bab2bbefb2adc4109b24f225ca8862b8edb94443799d4721532f59f789d59,True,read_crc_passed
+Packet Structures/Spell Packet 0x44F.cs,794,fe9262481a8b1f030a53cac382560f63f580eb210ca2cbadb99167bb7696f1d6,True,read_crc_passed
+Packet Structures/String 0x3F7.cs,2279,5c94c2f4eb0e90f1312ce255b6358deb3bb2ae80c2afdc85288dbe658fd799e4,True,read_crc_passed
+Packet Structures/Team Action Packet 0x3FF.cs,922,c30adcede948c16509d52d360d0a0cc0c3e699cdf2a1aaa171b950452113cdd2,True,read_crc_passed
+Packet Structures/Teammate Packet 0x402.cs,876,de4baef959ef717a14682ac00994b99b410c15d1df66d2345b776599b2307357,True,read_crc_passed
+Packet Structures/Trade 0x420.cs,1056,610aecb57ef666b8b777e9b3cd740406ccaa2f6969d304c8b6178307d9ef08b0,True,read_crc_passed
+Packet Structures/Update Packet 0x2721.cs,7244,2add0ed2195209ea9216764dd8ea3f803c3b6ac3118f921be008b3c75ae606f0,True,read_crc_passed
+Packet Structures/Vending Item 0x454.cs,1299,869311fbb870cacb1377efab75554d230826a79dc1c713c5ff49bb3bf5933b2a,True,read_crc_passed
+Packet Structures/Walk Packet 0x2715.cs,767,be1784fd7a4e8d581e2806a96d3a423b70150718c0149ab9e6192dd617330ef8,True,read_crc_passed
+Packet Structures/Warehouse 0x44E.cs,3014,eb58f10f4592cafca75e372ad3ea6cfd1d20bcf24e0b29d0935c251778a0a22d,True,read_crc_passed
+"Packet Processor/Associates 0x3FB/Remove Friend 0x3FB, 0x0E.cs",2133,d9875fd95cf9ac601925d64f14141d3f0c469d12b36daabaaa0d1cf7e34e9985,True,read_crc_passed
+"Packet Processor/Associates 0x3FB/Request Friend 0x3FB, 0x0A.cs",2530,22d55c080a9c931f9af53194e4628dc47d9a6bff9741c7bfdd52945e9be5512d,True,read_crc_passed
+"Packet Processor/Attacks, Marriage 0x3FE/Accept Marriage 0x3FE, 0x09.cs",2253,ea2ebf6477444a323a3135a6ff25ef2da14a69fcd821019b6ee21b57dc87bcca,True,read_crc_passed
+"Packet Processor/Attacks, Marriage 0x3FE/Magic 0x3FE, 0x18.cs",627,91b0399647cba11c485a62852803b68a80f1dbb34526dbc46eb2cc7016a6179c,True,read_crc_passed
+"Packet Processor/Attacks, Marriage 0x3FE/Physical 0x3FE, 0x02, 0x19.cs",607,96236b1e358f7e2059c4049bd5e5c854be6723c156d46a9c2becffbe7bec6a14,True,read_crc_passed
+"Packet Processor/Attacks, Marriage 0x3FE/Propose Marriage 0x3FE, 0x08.cs",1084,aea6b87e71cbadb944fd39c36f9daa61e5708a4d9bb26b56f1cb15e9d4d3fe94,True,read_crc_passed
+Packet Processor/Create Character 0x3E9.cs,1931,75b36490dec60805865d8094e7029dc963f02fe3f8ea40872b0a03f652e2d084,True,read_crc_passed
+"Packet Processor/Data 0x271A/Change Action 0x271A, 0x51.cs",4558,bfce5e5d293aa6e04953fecb60128769ee97c1ee80c884b9f4496b68d38de5ef,True,read_crc_passed
+"Packet Processor/Data 0x271A/Change Avatar 0x271A, 0x8E.cs",1290,cd8244b66febd9fe49407999ac745d2f84e5990951a0cc6a05d9def498678da6,True,read_crc_passed
+"Packet Processor/Data 0x271A/Change Direction 0x271A, 0x4F.cs",559,db6f6d586aeaab2430ce114e9aea1344ac31deca5348a81eb351fb7fa5c9befb,True,read_crc_passed
+"Packet Processor/Data 0x271A/Change PK Mode 0x271A, 0x60.cs",481,229e2094461f665dc9033a2a32cd03fe62d589575bc0c0d98072a1eaecc721ed,True,read_crc_passed
+"Packet Processor/Data 0x271A/Enter Portal 0x271A, 0x55.cs",1267,644e12d5999b092c84f1f9a25eb4239cec834f2a8fc5fe28d2b07c40f047af95,True,read_crc_passed
+"Packet Processor/Data 0x271A/Find Teammate 0x271A, 0x6A.cs",924,9d3284b65d0338f9361ae6383506c15fe39d2ae85fbbc70a366466aa436467d0,True,read_crc_passed
+"Packet Processor/Data 0x271A/Get Screen 0x271A, 0x72.cs",1532,7b1e5e775cbd285f977b89ecef3626a69167ea22b49e16fa896916268e564650,True,read_crc_passed
+"Packet Processor/Data 0x271A/Guard Jump 0x271A, 0x82.cs",1642,57d7f496a104f06850d951994695b79f47ed41deb81c664e6647cd10ba5640cc,True,read_crc_passed
+"Packet Processor/Data 0x271A/Jump 0x271A, 0x89.cs",3905,87875c79736ed33b88774588c0bc2366ab0520284f2be4cac57fc81ba383e54f,True,read_crc_passed
+"Packet Processor/Data 0x271A/Request Entity 0x271A, 0x66.cs",1390,b93f4aa76d129c306c3f319e0d165bc7d12564083812469af20030e53ca8c1e3,True,read_crc_passed
+"Packet Processor/Data 0x271A/Request Friend Info 0x271A, 0x4F.cs",1270,f80fa203a305756dafc093b96cfefd185aa7bb1a88aa5666decea52fa5133038,True,read_crc_passed
+"Packet Processor/Data 0x271A/Revive 0x271A, 0x5E.cs",490,9e6f3b344c4dde2cc91c7d19c98f72038334f838ba3362c069818595aa19e49a,True,read_crc_passed
+"Packet Processor/Data 0x271A/Start Mine 0x271A, 0x63.cs",615,27b814e196a26ca46d92429fbb04aa9cdcfe7328ce99e055b8c3f78abf453c19,True,read_crc_passed
+"Packet Processor/Data 0x271A/Start Vending 0x271A, 0x6F.cs",729,25ffd9679b4c061a44011047256e03610b371f6286c5f8d6fac143566429afa1,True,read_crc_passed
+"Packet Processor/Data 0x271A/Untransform 0x271A, 0x76.cs",515,03915a2ad83a19af31ad0ac067a5d759fbddb471f3844c8448065df4b8892c8d,True,read_crc_passed
+Packet Processor/DH Exchange.cs,675,722cdfedde96d7f770af398c8ec5cafa9974dd68ebe08d95809c2c305dd4e558,True,read_crc_passed
+Packet Processor/Distribute Stats 0x400.cs,1058,2df5a4e4bd056cab9899ffeb05f9f27d061d74c8cc2087c01dcce3ce2508eb69,True,read_crc_passed
+"Packet Processor/Guilds - 0x453, 0x458/Accept Request to Join Guild 0x453.cs",941,80d0a8f2d03e80110fcfdcd11f5134a604c41fa9e628e8c14d020bf54680ec8c,True,read_crc_passed
+"Packet Processor/Guilds - 0x453, 0x458/Append Guild Member Info 0x458.cs",709,9a534270d59e3cf12c55ac27c2528ac4bacda7d2d6c9dd206d4e998db123db9e,True,read_crc_passed
+"Packet Processor/Guilds - 0x453, 0x458/Donate to Guild 0x453.cs",506,b8851bb7d542432bcfe9fced4d0908ad44efe4994ca59bb6e6e1c5b06dfdf9ff,True,read_crc_passed
+"Packet Processor/Guilds - 0x453, 0x458/Get Guild Information 0x453.cs",657,6d68cbdf2544b614039c90634cd6c18d456a3efda1b40c49d40f14d9181b1e5a,True,read_crc_passed
+"Packet Processor/Guilds - 0x453, 0x458/Leave Guild 0x453.cs",410,eace590423b0f020cd60e7b2da638cbe9ac3dc7ac896207de4d5476157b11dfe,True,read_crc_passed
+"Packet Processor/Guilds - 0x453, 0x458/Request Join Guild 0x453.cs",942,8fec425aa883a74864d3dda52b407505d467d8e3ab87d252650f8a4655e6dacb,True,read_crc_passed
+Packet Processor/Item Composition 0x7F4.cs,1682,fad0c5a1db0f17c18f39c23cbfe2307acb33ccd517c5cdac71ec907727510119,True,read_crc_passed
+"Packet Processor/Item Usuage 0x3F1/Add Vending Item CPs 0x3F1, 0x1D.cs",710,4400e69be835855d16bf232c89db1ccd2deffb26eec37a0da19d9f22735f0266,True,read_crc_passed
+"Packet Processor/Item Usuage 0x3F1/Add Vending Item Gold 0x3F1, 0x16.cs",710,b53cfe2be23b4dd900fa67629350c46c6095ff0f04aa664846e2dcd4e17dcc87,True,read_crc_passed
+"Packet Processor/Item Usuage 0x3F1/Buy Item 0x3F1, 0x01.cs",4032,21287ad45f2506fb84846105f8cbd6cbbfa81fca52f6d5395f4e7dda530eda16,True,read_crc_passed
+"Packet Processor/Item Usuage 0x3F1/Buy Vending Item 0x3F1, 0x18.cs",3313,b5443888f867ff5610bb77054a246fddc444460555a2a1e9396c4c3131fb86fd,True,read_crc_passed
+"Packet Processor/Item Usuage 0x3F1/Deposit Warehouse Money 0x3F1, 0x0A.cs",1384,408307399eb32f233ea88121e504b301676f978c605ccd8977a10451c6427c79,True,read_crc_passed
+"Packet Processor/Item Usuage 0x3F1/Drop Gold 0x3F1, 0x26.cs",516,eca5831091b373116eaca0a7ac607d6e1ced6015e49294d2f3ec4f3ab6357371,True,read_crc_passed
+"Packet Processor/Item Usuage 0x3F1/Drop Item 0x3F1, 0x25.cs",462,15650f103832b6c6defbf9235ba0da1b639ce337ac32e01c0645a9bfa79810bd,True,read_crc_passed
+"Packet Processor/Item Usuage 0x3F1/Equip Item 0x3F1, 0x04.cs",7899,4bd506f8aedce8da64fb97aaac34804a3e4c4f2b4b710b32bf085e4cabeebd2d,True,read_crc_passed
+"Packet Processor/Item Usuage 0x3F1/Open Warehouse 0x3F1, 0x09.cs",581,6b915a55d0ae9c49594598603a53e88810f48aff55dcd31504b87be5069447f2,True,read_crc_passed
+"Packet Processor/Item Usuage 0x3F1/Remove Vending Item 0x3F1, 0x17.cs",542,402bb6964b426f799cf2f3d00ed88956e0090c68a091eff10536aa276d6905b7,True,read_crc_passed
+"Packet Processor/Item Usuage 0x3F1/Repair Item 0x3F1, 0x0E.cs",2460,bcf488301c12fa631c6850a67792e5b7754107d07167e8c205703249c581c9c9,True,read_crc_passed
+"Packet Processor/Item Usuage 0x3F1/Reply Ping 0x3F1, 0x1B.cs",648,073d2ad7f71320626558ef26d512933a4f225d72d3cafbeae9fdf1e528731254,True,read_crc_passed
+"Packet Processor/Item Usuage 0x3F1/Sell Item 0x3F1, 0x02.cs",1035,bbe16f13dd8cfccf41decfb158a48536b50cdf3ee1b4b6ffe277ca12eb87bb37,True,read_crc_passed
+"Packet Processor/Item Usuage 0x3F1/Show Vending Items 0x3F1, 0x15.cs",635,97952455314272204beda5b40571c641f52ea1938099d54e6ebce388dd6e310b,True,read_crc_passed
+"Packet Processor/Item Usuage 0x3F1/Unequip Item 0x3F1, 0x06.cs",909,618db3a889c62cac7be3dc4dc89abbae055ef1645bc7cc1a827c7c75a0e99ca1,True,read_crc_passed
+"Packet Processor/Item Usuage 0x3F1/Upgrade Enchant, 0x07.cs",2841,b31ad0c481e25194885b859109c4f49c72e4aabc603f6e355824a553b1ae5dae,True,read_crc_passed
+"Packet Processor/Item Usuage 0x3F1/Upgrade Level 0x3F1, 0x14.cs",3101,2eae38d84f41f832e1691db0c03d7c385d4766641c77f80d9c5a38550079d7b5,True,read_crc_passed
+"Packet Processor/Item Usuage 0x3F1/Upgrade Quality 0x3F1, 0x13.cs",2043,ddff4995a1792f00c56149ddc81a327419cfacb3cf63b7e95672cbc27a03e203,True,read_crc_passed
+"Packet Processor/Login Sequence/Complete Login 0x271A, 0x84.cs",2310,a717633363d345af86886eb12fbe7cc934d15d2c3e2c1323388ef36996612557,True,read_crc_passed
+"Packet Processor/Login Sequence/Hotkeys and Inventory 0x271A, 0x4B.cs",673,f55ca961acc9fcc9e6e4a3e6fc0ae12b8e8cb7fcd74be47f6abf5adeef3ced53,True,read_crc_passed
+"Packet Processor/Login Sequence/Send Associates 0x271A, 0x4D.cs",765,e039eeaa20babd5cce4958debf674df15ec3427e74a8d293724c637dabb5ef21,True,read_crc_passed
+"Packet Processor/Login Sequence/Send Guild 0x271A, 0x61.cs",922,70918f672040b2722ecaaf6442a475ef4042021c732b312e3e4af26a39ffc8e0,True,read_crc_passed
+"Packet Processor/Login Sequence/Send Proficiencies 0x271A, 0x4D.cs",586,8855c2f9efe8fb60590889b116e84e3a902ce7c13a416e9cf97bfeb9078bbe28,True,read_crc_passed
+"Packet Processor/Login Sequence/Send Spells 0x271A, 0x4E.cs",565,e93b4be1a217da49c482088e8d9688527151c7bd2e99d8e8034079eeb83e57bc,True,read_crc_passed
+"Packet Processor/Login Sequence/Set Location 0x271A, 0x4A.cs",614,6c498a9911feaa4c01a18530f92756d16188c5237b57635249c0ada2f943d83a,True,read_crc_passed
+Packet Processor/Login Sequence/Start Login 0x41C.cs,1946,c719b372aabe10538bffb243952cb6e43679f1a217cc3838eaca86f20aa6b695,True,read_crc_passed
+Packet Processor/Message Packet 0x3EC.cs,60996,918e7dbf2243b63f7f8c7d17fb8f10dd5c07236d4e55c59bf84d5fa7083ba28f,True,read_crc_passed
+"Packet Processor/Nobility 0x810/Donate 0x810, 0x01.cs",1482,ccaf326930118ffcd1a1994555a9dade8a4ec7fde20db244c4ffaf0a791c7a2f,True,read_crc_passed
+"Packet Processor/Nobility 0x810/Rankings 0x810, 0x02.cs",1301,685d88a8c4966a3c1340f7bf67bbb2161b12f09b4cde8d7b8f51aa9a1ad5d128,True,read_crc_passed
+"Packet Processor/Npc Click 0x7EF, 0x7F0.cs",1798,00662fba896af35262507765950163115b79794df0df4b0daa4ce7b537fb9353,True,read_crc_passed
+Packet Processor/Pickup Dropped Item 0x44D.cs,3396,102d98e8f39c2132af4568cb9f200ce91cb413e2b325108a6096a6421d389678,True,read_crc_passed
+Packet Processor/Process.cs,15312,51660bbfbc3ce7519b72defcd2593d4225875bce19cd0fac6bec3b4a063b5ad9,True,read_crc_passed
+Packet Processor/Socket Gem 0x403.cs,2875,dc74e72df90ba1a5a5c7b1dff742fa8e5a0c4049201b0b78ab6ef05f05945a36,True,read_crc_passed
+"Packet Processor/Strings 0x3F7/Guild Member List 0x3F7, 0x0B.cs",489,2f8397f337df448386c8f8288ece7b3a280fc1603a52d71b7facf4df792a98d7,True,read_crc_passed
+"Packet Processor/Strings 0x3F7/View Equipment 0x3F7, 0x10.cs",1200,7b2768ca3400bb7392558a20311b697ae65d5353e5cb8873310dd9c6a9230f28,True,read_crc_passed
+"Packet Processor/Team 0x3FF/Accept Invite Team 0x3FF, 0x03.cs",1094,366bb8c4f975aa03a6970f53e8202d72da13513f80a4225f6cea7548ae352456,True,read_crc_passed
+"Packet Processor/Team 0x3FF/Accept Join Team 0x3FF, 0x05.cs",988,b2def8a9c0a90466910c4392de17622fa4004beb58cebc40e9c12705b1bac13a,True,read_crc_passed
+"Packet Processor/Team 0x3FF/Create Team 0x3FF, 0x00.cs",624,43a7967565da14f89920a13bf9ae44a1df32b8b3982382b3e0a5c1d9e26c3833,True,read_crc_passed
+"Packet Processor/Team 0x3FF/Dismiss Team 0x3FF, 0x06.cs",586,5f6d3cc843476ba6f9419563b5ddb181e0fb0e2e58e762fd18cfebbe27949d0c,True,read_crc_passed
+"Packet Processor/Team 0x3FF/Invite Join Team 0x3FF, 0x04.cs",1245,7835cc9cd7edcac845bf15109dcd5d9cc99f83d895f85a302d22757bbec1c8cf,True,read_crc_passed
+"Packet Processor/Team 0x3FF/Kick Team 0x3FF, 0x07.cs",786,c2618249bfe1d997a2d5bf7b3fa38c5649ab5ac203a79ddf178bcbbce2183780,True,read_crc_passed
+"Packet Processor/Team 0x3FF/Leave Team 0x3FF, 0x02.cs",529,eab745f2f087e807eb5684cec73faba92c176605bf45a1300b4a1f6f8610eac1,True,read_crc_passed
+"Packet Processor/Team 0x3FF/Request Join Team 0x3FF, 0x01.cs",1217,d88c43f27c091c22f19cd37e04fa2cae8cefe1d6eca0c15f4b96e32482b75c84,True,read_crc_passed
+Packet Processor/Trade - 0x420/Add ConquerPoints to Trade 0x420.cs,460,e2b84f6d8ee381ee4b87beeea119fb801b021eb542bc817301553b408d511c2a,True,read_crc_passed
+Packet Processor/Trade - 0x420/Add Item to Trade 0x420.cs,598,7583954c8a8cb292ad21ea66ca4c3264040c9c76676558abf6976d7e157078ed,True,read_crc_passed
+Packet Processor/Trade - 0x420/Add Money to Trade 0x420.cs,454,f846fef0e89f6e27523eec9cd4b72d4c0d9aafab6f51cbfed329284f8d95990d,True,read_crc_passed
+Packet Processor/Trade - 0x420/Close Trade 0x420.cs,451,a0dbbf44d32d1861298df877aaf8157a1a0ee82cb921f16ffcb118a70607f3c1,True,read_crc_passed
+Packet Processor/Trade - 0x420/Complete Trade 0x420.cs,2591,18d308e87a16bcc38f9485ed7b6879d34401182fc68adae25778dfe32376a857,True,read_crc_passed
+Packet Processor/Trade - 0x420/Create New Trade 0x420.cs,2400,3eafae461b2ee20bdda1ff0e15a8b78da548b97afcd952baecf49c597a381d79,True,read_crc_passed
+Packet Processor/Walk 0x2715.cs,3984,b92c79920a6a9097532face48e1f606f9e04d5c9a95bf3b362458799f2885ca1,True,read_crc_passed
+"Packet Processor/Warehouse 0x44E/Deposit Item 0x44E, 0x01.cs",1556,afa58ee98382e38a632f2b08c5c665dd33625d398355998eb064f50c09dfd151,True,read_crc_passed
+"Packet Processor/Warehouse 0x44E/Show Items 0x44E, 0x00.cs",995,1e76e5096f6387ca3e9dad51061afa83459492eb36e87d5eaed32264b0832664,True,read_crc_passed
+"Packet Processor/Warehouse 0x44E/Withdraw Item 0x44E, 0x02.cs",1693,389a7a76ee5dc7d649ea2ec70ed1822b7c14d51b40380bdb6be4f242fe066f51,True,read_crc_passed
+obj/Debug/ConquerServer_v2.csproj.FileListAbsolute.txt,1121,,False,metadata_only
+obj/Debug/ConquerServer_v2.exe,266752,,False,metadata_only
+obj/Debug/ConquerServer_v2.pdb,1101312,,False,metadata_only
+obj/Debug/ResolveAssemblyReference.cache,8044,,False,metadata_only
+obj/Release/ConquerServer_v2.csproj.FileListAbsolute.txt,1377,,False,metadata_only
+obj/Release/ConquerServer_v2.exe,257536,,False,metadata_only
+obj/Release/ConquerServer_v2.pdb,1025536,,False,metadata_only
+obj/Release/ResolveAssemblyReference.cache,8829,,False,metadata_only
+Multithreading/Attack Thread.cs,6876,082e2158d8300f9999bc3c5cb87b18ad45d471800830ec2c480d005f80e2a976,True,read_crc_passed
+Multithreading/Creation Thread.cs,3870,9063ea10719bb0e7ee47502366603d755a4cc7e107c379bcab5c595b419b850a,True,read_crc_passed
+Multithreading/Execute Script Thread.cs,2249,77ad8a5b701d2aa53e5bc956f172436570b87475e42849a1f45e9d4bd702f542,True,read_crc_passed
+Multithreading/GeneralQueue.cs,1383,0bf0c3779f5133aa24dff58fbadb9702cc971cc351995474ec0a6a8929d4eb9b,True,read_crc_passed
+Multithreading/Send Global Thread.cs,2761,464fc2b16e05f99588d08dc28d585223899c009e747fda13d573d511183cfa3d,True,read_crc_passed
+Multithreading/Send Range Thread.cs,5533,f7fadac088e2f673ad8a878b045b48cf5dc7ed56751a41cf86dafaef3ec0f352,True,read_crc_passed
+Multithreading/Send UID Thread.cs,2033,7d23d09192c2d37aaa35ac65732cf393e84f5ebca8830c9fca5e729294360d89,True,read_crc_passed
+Multithreading/SmartQueue.cs,4078,a16765a27e7e40e466722c89340fb9fbc15168f4e111badbed986d4db3fb0bf3,True,read_crc_passed
+Multithreading/Timer Threads.cs,15929,896f4593101af5506fca25a16c1cb2db9e35bc872d3093d3995827e1c196132a,True,read_crc_passed
+Monster AI/MobCollection.cs,3492,f887b916328c0e56128747b190463e4764ab2b0047e7f93d347e36fb8131eaba,True,read_crc_passed
+Monster AI/MobItemGenerator.cs,7544,23feb3341b73f6cfb49fb27cd778780526cfc66cabd939e8fde36f7d0fe40784,True,read_crc_passed
+Monster AI/Monster.cs,20987,4ae5e98d867e5ced6a70099e3bf46b6b50b699cf09bc94673adefb9847756a0e,True,read_crc_passed
+Monster AI/MonsterFamily.cs,2578,ce15ebd72d34e546f11e8b489f36b8cb02218c9be6dc551bc66efa8a9b70c960,True,read_crc_passed
+Monster AI/MonsterPet.cs,5144,aee21008af0d2bbc0459350093f0118ddd16d1fab3b5da3fcf112461c054845d,True,read_crc_passed
+Monster AI/MonsterSettings.cs,2066,b29f26c889317e61110e1e6e27b78b4b0a928f777450b152f0fce34186651d82,True,read_crc_passed
+Monster AI/MonsterSpawn.cs,8101,456bcde1ed14b2917503d41ee1e2346994451543f69055cbe15bfc1ca5deb8cf,True,read_crc_passed
+Monster AI/MonsterStatus.cs,296,8a678183765ac78d118606000dd82291d952060480aff9316662a93e768a3084,True,read_crc_passed
+GuildWar/GuildWar Kernel.cs,10210,5d6178df52016975b54aeb9bd41e60e7f64e02328aa5efa3d9d667ad39975c56,True,read_crc_passed
+Database/BinaryFile.cs,3431,e94c60910a8270722f5b00f28d37dec7f861ebd02fe656a926f5ce38e984b79c,True,read_crc_passed
+Database/Compresed Bitmap.cs,2172,ec01fa3c67c8af5cbf0aa290dc7cfa81524a52a5723124660587f33c1e6adff0,True,read_crc_passed
+Database/Database.rar,30640,7dfe24b628e091cefc61006e2f35c9471e5c4050881e54b8d905b8f78383fc3d,False,read_crc_passed
+Database/DatabaseAssociate.cs,866,cc303c46e6d0c322caaea2827ab23538214747b07ebb2a2bf8c467d468de46a1,True,read_crc_passed
+Database/DatabaseItem.cs,2215,7bacd0e6d2282c665091910c4fdafda45ca444c3d2445fc6c2ed935d0b7ae658,True,read_crc_passed
+Database/DatabaseMentorStudent.cs,1196,de1a37163997e4440cad0ecef59744f882488b8f5376d98ec0bdcf2b345df183,True,read_crc_passed
+Database/DatabaseSkill.cs,1037,41f93bda934ea2d280555cde68439e7ef4e03b784720993bf275e237d28184bc,True,read_crc_passed
+Database/DMap.cs,6100,bc760944f3eacd3f64ace297c9de21d94c12398fecc85185626523b6ab8df590,True,read_crc_passed
+Database/Guild.cs,39162,4712b6aeb7f2606c854713ab5235cd0b6f6e44b7e067da0598f2f7d6fbc63df5,True,read_crc_passed
+Database/IniFile.cs,7962,441b14c8c5fd949f45be332a166a7a30034c523cc4f3784bae6bbac6bd2a1feb,True,read_crc_passed
+Database/Lottery.cs,4967,0bea63ac38237a3dd58012a3b8564134eba240b5308b5e06a886add66eb94185,True,read_crc_passed
+Database/MapSettings.cs,6575,0e176dc85daa02af4cf3b353095171dea00f7b9d94de98629d379ea373a2b456,True,read_crc_passed
+Database/MAttack.cs,3679,1246c63fb924ef7e7dcbc36b82fe7779fe35983b03e85d8a3028e05fe43d4638,True,read_crc_passed
+Database/MineField.cs,2374,e58c079b1e7305de5a3eb469da5dd3839af0b66357a6059a735556312dde904e,True,read_crc_passed
+Database/Nobility.cs,7286,8e4a32c95a8c56c4dfe1a28ff35a133f7fc94e41dce5cac79a8aa938e2db49d9,True,read_crc_passed
+Database/PlusItemStats.cs,3295,79f5921695d8281a5e939141854f6903dd209474daf40301dc2d4ee86156d4d2,True,read_crc_passed
+Database/ServerDatabase.cs,48135,f921fecc148ac08a193d2ea9e5f22e497953c4fec258d6ac822b014f8256d2ed,True,read_crc_passed
+Database/StandardItemStats.cs,2978,f145d747355f205f04df4a6a7f1d49c07c63358922169cc26059e8276f3bdfa3,True,read_crc_passed
+Database/Tournaments.cs,3576,39d8e8c4389be13497085283feb34919326c68e4fed4dbf925246718c403870c,True,read_crc_passed
+Database/Warehouse.cs,3800,1575d219e1e41211b07b457c88348c262d06a904984571693542a73b8f24224d,True,read_crc_passed
+Core/Assembler.cs,587,09d0fd299fe122bcd5ac5b2f00b69c499f6c42aeb279b5f90b2e58ec14bf7553,True,read_crc_passed
+Core/Callbacks.cs,3395,d4dceb3c5df43b679d7ac4f9a10b182bca036f4c8c08c952fec90d076602eb46,True,read_crc_passed
+Core/DictionaryV2.cs,3754,aa566b47c23843de8c2599d8e73750f4a66425ca4a1ac1294d306422dfe2da28,True,read_crc_passed
+Core/Directions.cs,358,e5288e1c8f7c07d8f5f9eac28310450d68c67b1a108b29af52bf6be712b6bc39,True,read_crc_passed
+Core/Entity.cs,9379,de2dc2c86e67e3e385ff4b6690b1818c988537fe1d42585cf68c049c466cc5a3,True,read_crc_passed
+Core/IScorable.cs,504,cdb2e27d202c7cc4dfe187faa9d6bd8f89d5634e2db58b0a84e0ca15c5790197,True,read_crc_passed
+Core/Item.cs,9584,364f9bc2f9d6b09ef68fc131555abbd2c1d42395315ca46f70f0639676f99150,True,read_crc_passed
+Core/Kernel.cs,13281,da0860143b8837c54a046fbc9fe0674729a535538ebbba719fdd1450730ac3e9,True,read_crc_passed
+Core/Maps.cs,2606,195624e70f5e4793cb50870c3d25bc9d84d856d11b352e486e1534d190010aeb,True,read_crc_passed
+Core/Npc.cs,1795,9b37368b6cd035dcd0c38b367bbdb3f5da4f2fe08cd98e05f30852ff5ce6ab77,True,read_crc_passed
+Core/RandomGenerator.cs,3773,b159ac9bf310a2f8df798e92a9bf6648bf57940d9fc6daeb54e5e5509e105083,True,read_crc_passed
+Core/SOBMonster.cs,3853,a6c05a3135a77e82319275c32e4bf26ac419049e8eda9d0dc1d8132103c8f405,True,read_crc_passed
+Client/Action.cs,451,f9bee5fd3bb866d8b0e865a1a8b681321aae5e913e9d396720ef7efd67b6d867,True,read_crc_passed
+Client/Admin Types.cs,237,99717cfacc6839fe2e6aecb54dd35ab1147ee4aceb505a912f0709154fa76bc2,True,read_crc_passed
+Client/Blowfish.cs,4100,35f798cc4c709be134ef56e110f3f074e92fa1ee3987ea17812e64f2636ddb68,True,read_crc_passed
+Client/Equipment.cs,4443,05357d72b9d4ddd3a32ca2d62ee8a152caeb9d5c5c7b26552026b0d1f0b7cc4f,True,read_crc_passed
+Client/Game Client.cs,42124,cd0f01b513c7e735b16e0cf14ee59780ba8d4d22cd801bcad05a4198fd53fe94,True,read_crc_passed
+Client/Gems.cs,691,0b0f45b77df94a664d91d864f9476b71aa41def057c8e61bf6ccc8f272b5ce8c,True,read_crc_passed
+Client/Hybrid Crypt.cs,8261,d18429e339a3b8280310313ac0cf980696f5efa094c08dca12c8eafb6add88f5,True,read_crc_passed
+Client/IAssociate.cs,2720,065f690387cac873f3e8292ba2d272143b0e70acece26717d0cd2d9b135797e8,True,read_crc_passed
+Client/Inventory.cs,5072,60fac54915d0d6d79d37ef196314f6d6f5bb10b490cdd05e306e2670742f7abc,True,read_crc_passed
+Client/Mentor Student.cs,326,b747a3ab0f26fc6744e6ec2187c101d739cdd018ebbf6241c8e16f6caec58d91,True,read_crc_passed
+Client/Miner.cs,3283,a5d94c10460aba8c85e4b8c5d6d208df1d4051bb4e3550253bbc77d56fe7ccf6,True,read_crc_passed
+Client/Nobility.cs,343,9cbe655d1dd8590e5ecbfc60ea3f19a119c5d6bdbf01f811b5e59253907920a5,True,read_crc_passed
+Client/NpcLink.cs,8712,f1c7eb514724a254d93c9568cb6197ae9b9d28cccd18c3262fca9a21bbcb8a5a,True,read_crc_passed
+Client/PK Mode.cs,272,6b8aecb3880bbf74f5fa8c1e2fc937d8bd4e86aafdf3f2fe7bb351d657b72f95,True,read_crc_passed
+Client/Screen.cs,3790,267ae8d131f7a5d0fe044c86b0b28effdec1d396dbfb072dbf483f0b982a6ca6,True,read_crc_passed
+Client/ServerFlags.cs,551,0d1e961e4a79f43cca81b09b51fe72cd8b3b6e61e57e31d6d4e79fa68d3d86eb,True,read_crc_passed
+Client/Skill.cs,8200,560da804c91ea6a1106638a759af9aa32733e32c2f15c853b889ce4d54cb6be6,True,read_crc_passed
+Client/Stats.cs,435,5a174d55a56f35f201bd01df3ce1ab7e3662c536b46c5d070d6c6133d2625e8e,True,read_crc_passed
+Client/Team.cs,10265,0647244ec8ff2757f50e3329fa0f870f1c562f1319089d0f11dc15d90e386521,True,read_crc_passed
+Client/TimeStampCollection.cs,861,cfbdd65338e861502fd6e45fed28fe323437460af977c6300a90c51e620ed906,True,read_crc_passed
+Client/Trade.cs,7050,5c06b60714d046c119fc5cf61ed825d7b4b2f3468f5250f119e8b0f756ac8a95,True,read_crc_passed
+Client/Transform.cs,2540,597935cf8d4927d31b6d81f5598364417e76544598295593979ef33aefdccb50,True,read_crc_passed
+Client/Vendor.cs,3454,b8181e2b33f1e4917a34c8389c884d8c6eb6874f1a10a7a89b4c887386a30e2c,True,read_crc_passed
+bin/Debug/BlowfishCFB.dll,52736,,False,metadata_only
+bin/Debug/ConquerScriptLinker.dll,8192,,False,metadata_only
+bin/Debug/ConquerScriptLinker.pdb,7680,,False,metadata_only
+bin/Debug/ConquerServer_v2.exe,257536,,False,metadata_only
+bin/Debug/ConquerServer_v2.pdb,1025536,,False,metadata_only
+bin/Debug/ConquerServer_v2.vshost.exe,14328,,False,metadata_only
+bin/Debug/ConquerServer_v2.vshost.exe.manifest,490,,False,metadata_only
+bin/Debug/Debugging/6-12-2009.log,9800,,False,metadata_only
+bin/Debug/Debugging/6-15-2009.log,3429,,False,metadata_only
+bin/Debug/Debugging/6-16-2009.log,848,,False,metadata_only
+bin/Debug/Debugging/6-17-2009.log,46024,,False,metadata_only
+bin/Debug/Debugging/6-18-2009.log,82133,,False,metadata_only
+bin/Debug/Debugging/6-19-2009.log,8655,,False,metadata_only
+bin/Debug/Debugging/6-20-2009.log,2957,,False,metadata_only
+bin/Debug/Debugging/6-21-2009.log,2113,,False,metadata_only
+bin/Debug/Debugging/6-22-2009.log,1832,,False,metadata_only
+bin/Debug/Debugging/6-23-2009.log,1385,,False,metadata_only
+bin/Debug/Debugging/6-24-2009.log,3053,,False,metadata_only
+bin/Debug/Debugging/6-25-2009.log,12852,,False,metadata_only
+bin/Debug/Debugging/6-29-2009.log,1158,,False,metadata_only
+bin/Debug/Debugging/6-9-2009.log,577,,False,metadata_only
+bin/Debug/Debugging/7-10-2009.log,2163,,False,metadata_only
+bin/Debug/Debugging/7-14-2009.log,2820,,False,metadata_only
+bin/Debug/Debugging/7-19-2009.log,4765,,False,metadata_only
+bin/Debug/Debugging/7-2-2009.log,8160,,False,metadata_only
+bin/Debug/Debugging/7-28-2009.log,1593,,False,metadata_only
+bin/Debug/Debugging/7-29-2009.log,4136,,False,metadata_only
+bin/Debug/Debugging/7-30-2009.log,1046,,False,metadata_only
+bin/Debug/Debugging/7-6-2009.log,1971,,False,metadata_only
+bin/Debug/Debugging/7-7-2009.log,1330,,False,metadata_only
+bin/Debug/Debugging/7-8-2009.log,1806,,False,metadata_only
+bin/Debug/Debugging/7-9-2009.log,21607,,False,metadata_only
+bin/Debug/Debugging/8-11-2009.log,7949,,False,metadata_only
+bin/Debug/Debugging/8-2-2009.log,5390,,False,metadata_only
+bin/Debug/Debugging/8-4-2009.log,9403,,False,metadata_only
+bin/Debug/Debugging/8-5-2009.log,26146,,False,metadata_only
+bin/Debug/Debugging/8-8-2009.log,977,,False,metadata_only
+bin/Debug/gamekeyexchange.dll,313856,,False,metadata_only
+bin/Debug/ScriptingEngine.dll,12288,,False,metadata_only
+bin/Debug/ScriptingEngine.pdb,28160,,False,metadata_only
+Attack Processor/Calculations.cs,7393,b3d4274422c73274eb238bb75b18a8a947ac0719ceef40be7c92e12245ed4e6a,True,read_crc_passed
+Attack Processor/Damage.cs,365,91fca15616a992700122c69cb362c184e3138f626028b41af71a3bb156dee103,True,read_crc_passed
+Attack Processor/DDALineAlgorithm.cs,3506,755ef874b2c70c6b71abbe4573d90dbac51d158b0d9141a926e0c9169cce0f3b,True,read_crc_passed
+Attack Processor/Finalize Attack.cs,11177,a300dd6533bd4b31eb1b1220987e0b2e605ea417ad47010550376ff7f46cc6a5,True,read_crc_passed
+Attack Processor/Magic.cs,24516,05a57f715c8ef3c8e451a69ae11938980f31dcce8512b7217db199b4e6780116,True,read_crc_passed
+Attack Processor/Meele.cs,9033,84532c4320d60efb27cd4d16d0212eb305d067bdd3542ed162479f59eb16de6d,True,read_crc_passed
+Attack Processor/Safe.cs,8093,ba6d231d977294501e3cc1f41b6f93b153a1c688399e2527c087a5b18fb014ac,True,read_crc_passed
+Attack Processor/Spells/Cyclone - 1110.cs,1246,852190d10874aa6af984f69ceb446227689a1079cc92797de71c19c021eb5fec,True,read_crc_passed
+Attack Processor/Spells/Meditation - 1195.cs,988,549ccfb5e0b9de416ac6abe584e5b0bda38c1fa877aa5ffe8de9fcfa55b6be47,True,read_crc_passed
+"Attack Processor/Spells/Pray - 1050, 1100.cs",1023,435baec5f8a90b0fe7fa071393312f7bf25858d95c59fd77634cc79fdd172614,True,read_crc_passed
+Attack Processor/Spells/Stigma - 1095.cs,1438,0c4588f38ecd7b50fe3d72ccc58c7839739744ae2f890a578804cd2121533980,True,read_crc_passed
+Attack Processor/Spells/Superman - 1025.cs,1251,672ab7a9e373f02e3e9816e78ccfec9e52d5fc65046a6fa88065af6ffdabe8fb,True,read_crc_passed
+Attack Processor/Spells/XP Shield - 1020.cs,1095,df9903d773b24025d2c902b81e95ff1cdd3bb64c5d94c5253a6d4d9011a58ba9,True,read_crc_passed
+Attack Processor/Tournaments.cs,4593,2acda41d471709f7ad3fef829ed27930a3e3a5702ba3b258bbd9ef204bd6e23f,True,read_crc_passed
+Program.cs,7890,012c7c14771dfdaad3e80ae0bc6dc70433d6969365465849b76c26f96741e89a,True,read_crc_passed
+NetworkServerSocket.cs,5392,3523f3adf262d748677eec3c2deae8ee6db5af74b1e0ef93b4266a9a6189bfc5,True,read_crc_passed
+Native Imports.cs,8208,c6a4b5e64fe286511cf9ffeffcb8476a176d23dbdd82d3f45d59f845f62eec2a,True,read_crc_passed
+Game Processor.cs,5580,ba4a6ad4fa2b51fbabdc4340a330eda50c686db713b624908660f35ccbb1539c,True,read_crc_passed

@@ -1,0 +1,90 @@
+{
+  "checks_passed": 17,
+  "checks": [
+    {
+      "case": "help-offline",
+      "exit_code": 0,
+      "passed": true
+    },
+    {
+      "case": "default-config-unverified",
+      "exit_code": 0,
+      "passed": true
+    },
+    {
+      "case": "show-six-class-rules",
+      "exit_code": 0,
+      "passed": true
+    },
+    {
+      "case": "explicit-classic-gameplay-profile",
+      "exit_code": 0,
+      "passed": true
+    },
+    {
+      "case": "accept-5518-candidate-without-selecting-live-adapter",
+      "exit_code": 0,
+      "passed": true
+    },
+    {
+      "case": "reject-invalid-candidate-version",
+      "exit_code": 2,
+      "passed": true
+    },
+    {
+      "case": "reject-verified-claim",
+      "exit_code": 2,
+      "passed": true
+    },
+    {
+      "case": "reject-malformed-json",
+      "exit_code": 2,
+      "passed": true
+    },
+    {
+      "case": "inspect-synthetic-envelope",
+      "exit_code": 0,
+      "passed": true
+    },
+    {
+      "case": "reject-trailing-bytes",
+      "exit_code": 2,
+      "passed": true
+    },
+    {
+      "case": "reject-invalid-length",
+      "exit_code": 2,
+      "passed": true
+    },
+    {
+      "case": "reject-truncated-frame",
+      "exit_code": 2,
+      "passed": true
+    },
+    {
+      "case": "reject-invalid-hex",
+      "exit_code": 2,
+      "passed": true
+    },
+    {
+      "case": "replay-two-frames",
+      "exit_code": 0,
+      "passed": true
+    },
+    {
+      "case": "reject-truncated-replay",
+      "exit_code": 2,
+      "passed": true
+    },
+    {
+      "case": "empty-replay",
+      "exit_code": 0,
+      "passed": true
+    },
+    {
+      "case": "reject-unknown-option",
+      "exit_code": 2,
+      "passed": true
+    }
+  ]
+}

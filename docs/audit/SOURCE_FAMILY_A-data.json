@@ -1,0 +1,154 @@
+{
+  "date": "2026-11-15",
+  "counts": {
+    "CSV3": {
+      "inventory_files": 234,
+      "active_cs_files": 164,
+      "sql_files": 0,
+      "map_dmap_files": 0,
+      "named_license_entries": [
+        "license.txt"
+      ]
+    },
+    "CoServerV3": {
+      "inventory_files": 23784,
+      "active_cs_files": 258,
+      "sql_files": 0,
+      "map_dmap_files": 153,
+      "named_license_entries": []
+    },
+    "ConquerServerV2": {
+      "inventory_files": 17227,
+      "active_cs_files": 255,
+      "sql_files": 0,
+      "map_dmap_files": 0,
+      "named_license_entries": []
+    },
+    "Exodus5290": {
+      "inventory_files": 143,
+      "active_cs_files": 58,
+      "sql_files": 0,
+      "map_dmap_files": 0,
+      "named_license_entries": []
+    },
+    "Exodus": {
+      "inventory_files": 1,
+      "active_cs_files": 0,
+      "sql_files": 0,
+      "map_dmap_files": 0,
+      "named_license_entries": []
+    },
+    "Korolos3": {
+      "inventory_files": 1184,
+      "active_cs_files": 62,
+      "sql_files": 1,
+      "map_dmap_files": 153,
+      "named_license_entries": []
+    },
+    "Rikardo": {
+      "inventory_files": 245,
+      "active_cs_files": 66,
+      "sql_files": 0,
+      "map_dmap_files": 0,
+      "named_license_entries": []
+    },
+    "Albetros11": {
+      "inventory_files": 3664,
+      "active_cs_files": 283,
+      "sql_files": 1,
+      "map_dmap_files": 1,
+      "named_license_entries": []
+    },
+    "Albetros5518": {
+      "inventory_files": 1683,
+      "active_cs_files": 280,
+      "sql_files": 1,
+      "map_dmap_files": 1,
+      "named_license_entries": []
+    },
+    "Impulse": {
+      "inventory_files": 277,
+      "active_cs_files": 74,
+      "sql_files": 1,
+      "map_dmap_files": 153,
+      "named_license_entries": []
+    },
+    "Conquer9_6020": {
+      "inventory_files": 967,
+      "active_cs_files": 347,
+      "sql_files": 1,
+      "map_dmap_files": 6,
+      "named_license_entries": []
+    }
+  },
+  "pair_comparisons": {
+    "CoServerV3_vs_ConquerServerV2": {
+      "common_active_cs_paths": 254,
+      "identical_cs_at_common_paths": 219,
+      "changed_common_paths": [
+        "ConquerServer_v2/Client/Game Client.cs",
+        "ConquerServer_v2/Core/Item.cs",
+        "ConquerServer_v2/Core/Npc.cs",
+        "ConquerServer_v2/Database/Guild.cs",
+        "ConquerServer_v2/Database/ServerDatabase.cs",
+        "ConquerServer_v2/Game Processor.cs",
+        "ConquerServer_v2/Packet Processor/Create Character 0x3E9.cs",
+        "ConquerServer_v2/Packet Processor/DH Exchange.cs",
+        "ConquerServer_v2/Packet Processor/Data 0x271A/Jump 0x271A, 0x89.cs",
+        "ConquerServer_v2/Packet Processor/Item Usuage 0x3F1/Buy Item 0x3F1, 0x01.cs",
+        "ConquerServer_v2/Packet Processor/Login Sequence/Complete Login 0x271A, 0x84.cs",
+        "ConquerServer_v2/Packet Processor/Login Sequence/Start Login 0x41C.cs",
+        "ConquerServer_v2/Packet Processor/Message Packet 0x3EC.cs",
+        "ConquerServer_v2/Packet Processor/Npc Click 0x7EF, 0x7F0.cs",
+        "ConquerServer_v2/Packet Processor/Process.cs",
+        "ConquerServer_v2/Packet Structures/Character Information 0x3EE.cs",
+        "ConquerServer_v2/Packet Structures/Create Character Packet 0x3E9.cs",
+        "ConquerServer_v2/Packet Structures/Data Packet 0x271A.cs",
+        "ConquerServer_v2/Packet Structures/Item Packet 0x3F0.cs",
+        "ConquerServer_v2/Packet Structures/Message Packet 0x3EC.cs",
+        "ConquerServer_v2/Packet Structures/Spawn Entity 0x271E.cs",
+        "ConquerServer_v2/Packet Structures/Spawn Npc 0x7EE.cs",
+        "ConquerServer_v2/Packet Structures/Update Packet 0x2721.cs",
+        "ConquerServer_v2/Program.cs",
+        "ConquerServer_v2_Auth/Auth Processor.cs",
+        "ConquerServer_v2_Auth/Client/Auth Client.cs",
+        "ConquerServer_v2_Auth/Client/Encryptions.cs",
+        "ConquerServer_v2_Auth/Database/ServerDatabase.cs",
+        "ConquerServer_v2_Auth/Native Imports.cs",
+        "ConquerServer_v2_Auth/NetworkServerSocket.cs",
+        "ConquerServer_v2_Auth/Packet Structures/AuthResponse 0x41F.cs",
+        "ConquerServer_v2_Auth/Packet Structures/Login 0x43E.cs",
+        "ConquerServer_v2_Auth/Program.cs",
+        "ConquerServer_v2_Website/Database/ServerDatabase.cs",
+        "ConquerServer_v2_Website/WebsiteLibrary.cs"
+      ],
+      "only_CoServerV3": [
+        "ConquerServer_v2/Client/GameCryptography.cs",
+        "ConquerServer_v2/Client/ServerKeyExchange.cs",
+        "ConquerServer_v2/Packet Structures/Hero Items 0x2E.cs",
+        "ConquerServer_v2_Auth/Packet Structures/Password Seed 0x423.cs"
+      ],
+      "only_ConquerServerV2": [
+        "ConquerServer_v2/Client/Blowfish.cs"
+      ]
+    },
+    "ExodusRecovered_vs_Exodus5290": {
+      "common_cs_paths": 58,
+      "identical_cs_at_common_paths": 47,
+      "changed_common_paths": [
+        "Server/Communication/SocketConnection.cs",
+        "Server/Core/Database/Functions/cq_user.cs",
+        "Server/Core/Exodus.cs",
+        "Server/Cryptography/GameCryptography/DHKeyExchange.cs",
+        "Server/Game/Entity.cs",
+        "Server/Networking/PacketProcessor.cs",
+        "Server/Networking/Packets/AuthResponse.cs",
+        "Server/Networking/Packets/HeroInformation.cs",
+        "Server/Sequences/Auth/AuthResponse.cs",
+        "Server/Sequences/Auth/AuthSequence.cs",
+        "Server/Sequences/Game/OnConnect.cs"
+      ]
+    }
+  },
+  "definition": "active excludes bin,obj,.svn,.git,Backup,packages; byte hashes show identity, not all ancestry or compatibility"
+}

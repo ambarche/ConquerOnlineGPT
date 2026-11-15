@@ -1,0 +1,20 @@
+[
+  {
+    "path": "-NewGeneration-/AutoPatch.dat",
+    "bytes": 21,
+    "sha256": "6295e81e391cfd255adf24aafbf1890db0dd4346e04d61671b7385a822da1813",
+    "text": "213.135.179.98 9528\r\n"
+  },
+  {
+    "path": "-NewGeneration-/ini/SkinVersion.dat",
+    "bytes": 23,
+    "sha256": "028ece56272f34b7b679626d52d44645c03cf14bf86f05de084d32b10994bd89",
+    "text": "[Conquer]\r\nVersion=2001"
+  },
+  {
+    "path": "-NewGeneration-/version.dat",
+    "bytes": 21,
+    "sha256": "6f37a5f64f2d9ea77db661b5363bded021253479ca5d1e3eb23468af8cb9541d",
+    "text": "5987\t\t-NewGeneration-"
+  }
+]

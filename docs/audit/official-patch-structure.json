@@ -1,0 +1,130 @@
+[
+  {
+    "patch": 5157,
+    "bytes": 296891,
+    "sha256": "05484ac446e960bab961d3e91354b7b23662a441288b964a72ccb5de549bfc16",
+    "rar4_offset": 103424,
+    "rar5_offset": -1,
+    "zip_offset": -1,
+    "entries": [
+      {
+        "path": "AutoPatch/config.ini",
+        "bytes": 1372,
+        "file": true
+      }
+    ],
+    "libarchive_error": "RAR solid archive support unavailable. (errno=84, retcode=-30, archive_p=562022512)"
+  },
+  {
+    "patch": 5158,
+    "bytes": 1307568,
+    "sha256": "1dc5e70d037785e6ab991ed94e6f7334596a2669e48f88c52949067a7cbd3798",
+    "rar4_offset": 103424,
+    "rar5_offset": -1,
+    "zip_offset": -1,
+    "entries": [
+      {
+        "path": "AutoPatch/config.ini",
+        "bytes": 1398,
+        "file": true
+      }
+    ],
+    "libarchive_error": "RAR solid archive support unavailable. (errno=84, retcode=-30, archive_p=562022512)"
+  },
+  {
+    "patch": 5159,
+    "bytes": 220532,
+    "sha256": "be1b21b79c30aab977bc2c6599b1b412fcaace73fd715b48dbcf6b0c10a39c5d",
+    "rar4_offset": 103424,
+    "rar5_offset": -1,
+    "zip_offset": -1,
+    "entries": [
+      {
+        "path": "ini/StrRes.ini",
+        "bytes": 52069,
+        "file": true
+      }
+    ],
+    "libarchive_error": "RAR solid archive support unavailable. (errno=84, retcode=-30, archive_p=562022512)"
+  },
+  {
+    "patch": 5160,
+    "bytes": 902000,
+    "sha256": "609b872da2fc663f10616926a5521f218afb8fd6274611233ff6b966a1f42907",
+    "rar4_offset": 103424,
+    "rar5_offset": -1,
+    "zip_offset": -1,
+    "entries": [
+      {
+        "path": "ini/MapMagicItem.ini",
+        "bytes": 5683,
+        "file": true
+      }
+    ],
+    "libarchive_error": "RAR solid archive support unavailable. (errno=84, retcode=-30, archive_p=562022512)"
+  },
+  {
+    "patch": 5161,
+    "bytes": 136333,
+    "sha256": "d4a6a3101a1aa6f385bcc51a226ea84de99952d166441459e2d190bd0ea8689c",
+    "rar4_offset": 103424,
+    "rar5_offset": -1,
+    "zip_offset": -1,
+    "entries": [
+      {
+        "path": "ini/ChatTips.ini",
+        "bytes": 14923,
+        "file": true
+      }
+    ],
+    "libarchive_error": "RAR solid archive support unavailable. (errno=84, retcode=-30, archive_p=562022512)"
+  },
+  {
+    "patch": 5162,
+    "bytes": 707878,
+    "sha256": "1b743719290ea4e424896501fd845ad84aa886e7b9624a2e546b292380ae3eee",
+    "rar4_offset": 103424,
+    "rar5_offset": -1,
+    "zip_offset": -1,
+    "entries": [
+      {
+        "path": "ini/npc.ini",
+        "bytes": 141962,
+        "file": true
+      }
+    ],
+    "libarchive_error": "RAR solid archive support unavailable. (errno=84, retcode=-30, archive_p=562022512)"
+  },
+  {
+    "patch": 5163,
+    "bytes": 107589,
+    "sha256": "adc991a22a76b0544f743864f70557fc4403fe0651bbfc47f0934de4a7a83c0c",
+    "rar4_offset": 103424,
+    "rar5_offset": -1,
+    "zip_offset": -1,
+    "entries": [
+      {
+        "path": "AutoPatch/config.ini",
+        "bytes": 1387,
+        "file": true
+      }
+    ],
+    "libarchive_error": "RAR solid archive support unavailable. (errno=84, retcode=-30, archive_p=562022512)"
+  },
+  {
+    "patch": 5165,
+    "bytes": 214264,
+    "sha256": "32c2acdc8c8c07f85a48212693583495113da2dd211c7a1e8eb4e660d5091f2c",
+    "rar4_offset": 103424,
+    "rar5_offset": -1,
+    "zip_offset": -1,
+    "entries": [
+      {
+        "path": "ini/StrRes.ini",
+        "bytes": 52070,
+        "file": true
+      }
+    ],
+    "libarchive_error": "RAR solid archive support unavailable. (errno=84, retcode=-30, archive_p=562022512)"
+  }
+]

@@ -1,0 +1,892 @@
+{
+  "archive": "GameMap.rar",
+  "entry": "GameMap.dat",
+  "bytes": 5805,
+  "declared_count": 176,
+  "parsed_count": 176,
+  "consumed_bytes": 5805,
+  "trailing_bytes": 0,
+  "duplicate_map_ids": 0,
+  "entries": [
+    {
+      "map_id": 1000,
+      "path": "map/map/desert.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 1001,
+      "path": "map/map/d_antre01.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 1002,
+      "path": "map/map/newplain.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 1003,
+      "path": "map/map/mine01.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 1004,
+      "path": "map/map/forum.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 1005,
+      "path": "map/map/arena.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 1006,
+      "path": "map/map/horse.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 1100,
+      "path": "map/map/star01.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 1101,
+      "path": "map/map/star02.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 1102,
+      "path": "map/map/star03.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 1103,
+      "path": "map/map/star04.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 1104,
+      "path": "map/map/star05.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 1105,
+      "path": "map/map/star10.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 1106,
+      "path": "map/map/star06.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 1107,
+      "path": "map/map/star07.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 1108,
+      "path": "map/map/star08.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 1109,
+      "path": "map/map/star09.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 1007,
+      "path": "map/map/smith.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 1008,
+      "path": "map/map/grocery.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 1009,
+      "path": "map/map/grocery.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 1010,
+      "path": "map/map/newbie.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 1011,
+      "path": "map/map/woods.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 1012,
+      "path": "map/map/sky.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 1013,
+      "path": "map/map/tiger.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 1014,
+      "path": "map/map/dragon.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 1015,
+      "path": "map/map/island.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 1016,
+      "path": "map/map/qiling.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 1017,
+      "path": "map/map/w-arena.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 1018,
+      "path": "map/map/p-arena.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 1019,
+      "path": "map/map/l-arena.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 1020,
+      "path": "map/map/canyon.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 1021,
+      "path": "map/map/mine.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 1022,
+      "path": "map/map/brave.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 1025,
+      "path": "map/map/mine-one.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 1026,
+      "path": "map/map/mine-two.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 1027,
+      "path": "map/map/mine-three.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 1028,
+      "path": "map/map/mine-four.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 1029,
+      "path": "map/map/mine-one2.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 1030,
+      "path": "map/map/mine-two2.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 1031,
+      "path": "map/map/mine-three2.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 1032,
+      "path": "map/map/mine-four2.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 1035,
+      "path": "map/map/newbie.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 5000,
+      "path": "map/map/mine-one.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 6000,
+      "path": "map/map/prison.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 1036,
+      "path": "map/map/street.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 1037,
+      "path": "map/map/faction-black.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 1038,
+      "path": "map/map/faction.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 1039,
+      "path": "map/map/playground.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 1040,
+      "path": "map/map/skycut.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 1041,
+      "path": "map/map/skymaze.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 6001,
+      "path": "map/map/prison.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 1042,
+      "path": "map/map/lineup-pass.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 1043,
+      "path": "map/map/lineup.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 1044,
+      "path": "map/map/lineup.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 1045,
+      "path": "map/map/lineup.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 1046,
+      "path": "map/map/lineup.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 1047,
+      "path": "map/map/lineup.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 1048,
+      "path": "map/map/lineup.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 1049,
+      "path": "map/map/lineup.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 1050,
+      "path": "map/map/lineup.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 1051,
+      "path": "map/map/riskisland.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 1060,
+      "path": "map/map/skymaze1.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 1061,
+      "path": "map/map/skymaze2.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 1062,
+      "path": "map/map/skymaze3.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 1064,
+      "path": "map/map/star.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 1070,
+      "path": "map/map/boa.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 1080,
+      "path": "map/map/p-arena.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 1081,
+      "path": "map/map/p-arena.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 1075,
+      "path": "map/map/newcanyon.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 1076,
+      "path": "map/map/newwoods.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 1077,
+      "path": "map/map/newdesert.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 1078,
+      "path": "map/map/newisland.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 1079,
+      "path": "map/map/mys-island.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 1063,
+      "path": "map/map/riskisland.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 1082,
+      "path": "map/map/idland-map.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 1090,
+      "path": "map/map/parena-m.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 1091,
+      "path": "map/map/parena-s.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 1098,
+      "path": "map/map/house01.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 1099,
+      "path": "map/map/house03.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 1601,
+      "path": "map/map/sanctuary.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 1201,
+      "path": "map/map/task01.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 1202,
+      "path": "map/map/task02.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 1204,
+      "path": "map/map/task04.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 1205,
+      "path": "map/map/task05.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 1207,
+      "path": "map/map/task07.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 1208,
+      "path": "map/map/task08.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 1210,
+      "path": "map/map/task10.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 1211,
+      "path": "map/map/task11.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 1212,
+      "path": "map/map/island-snail.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 1213,
+      "path": "map/map/desert-snail.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 1214,
+      "path": "map/map/canyon-fairy.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 1215,
+      "path": "map/map/woods-fairy.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 1216,
+      "path": "map/map/newplain-fairy.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 1500,
+      "path": "map/map/mine-a.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 1501,
+      "path": "map/map/mine-b.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 1502,
+      "path": "map/map/mine-c.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 1503,
+      "path": "map/map/mine-d.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 1351,
+      "path": "map/map/s-task01.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 1352,
+      "path": "map/map/s-task02.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 1353,
+      "path": "map/map/s-task03.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 1354,
+      "path": "map/map/s-task04.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 1360,
+      "path": "map/map/maidan-A.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 1364,
+      "path": "map/map/maidan-E.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 1505,
+      "path": "map/map/slpk.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 1506,
+      "path": "map/map/hhpk.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 1507,
+      "path": "map/map/blpk.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 1508,
+      "path": "map/map/ympk.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 1509,
+      "path": "map/map/mfpk.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 1550,
+      "path": "map/map/faction01.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 1551,
+      "path": "map/map/faction01.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 1510,
+      "path": "map/map/grocery.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 1511,
+      "path": "map/map/forum.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 1512,
+      "path": "map/map/tiger.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 1615,
+      "path": "map/map/jokul01.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 1616,
+      "path": "map/map/tiemfiles.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 1617,
+      "path": "map/map/tiemfiles.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 2021,
+      "path": "map/map/Dgate.DMap",
+      "trailing_uint32": 128
+    },
+    {
+      "map_id": 2022,
+      "path": "map/map/Dsquare.DMap",
+      "trailing_uint32": 128
+    },
+    {
+      "map_id": 2023,
+      "path": "map/map/Dcloister.DMap",
+      "trailing_uint32": 128
+    },
+    {
+      "map_id": 2024,
+      "path": "map/map/Dsigil.DMap",
+      "trailing_uint32": 128
+    },
+    {
+      "map_id": 1645,
+      "path": "map/map/cordiform.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 1560,
+      "path": "map/map/faction.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 1561,
+      "path": "map/map/faction.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 1707,
+      "path": "map/map/forum.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 1700,
+      "path": "map/map/Gulf.DMap",
+      "trailing_uint32": 128
+    },
+    {
+      "map_id": 601,
+      "path": "map/map/Nhouse04.DMap",
+      "trailing_uint32": 128
+    },
+    {
+      "map_id": 700,
+      "path": "map/map/arena-none.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 1712,
+      "path": "map/map/kunlun1.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 1713,
+      "path": "map/map/kunlun2.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 1714,
+      "path": "map/map/kunlun3.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 1715,
+      "path": "map/map/kunlun4.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 1716,
+      "path": "map/map/kunlun5.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 1717,
+      "path": "map/map/kunlun6.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 1718,
+      "path": "map/map/kunlun7.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 1719,
+      "path": "map/map/kunlun8.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 1720,
+      "path": "map/map/kunlun9.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 1760,
+      "path": "map/map/fairylandPK-07.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 1766,
+      "path": "map/map/Halloween2007a.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 1767,
+      "path": "map/map/Halloween2007boss.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 1066,
+      "path": "map/map/woods-z.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 1067,
+      "path": "map/map/qiling-z.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 1069,
+      "path": "map/map/desert-snail.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 1763,
+      "path": "map/map/parena-m.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 1764,
+      "path": "map/map/fairylandPK-03.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 1765,
+      "path": "map/map/Nhouse04.DMap",
+      "trailing_uint32": 128
+    },
+    {
+      "map_id": 1761,
+      "path": "map/map/star05.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 1762,
+      "path": "map/map/icecrypt-lev1.DMap",
+      "trailing_uint32": 128
+    },
+    {
+      "map_id": 1769,
+      "path": "map/map/idland-map.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 1068,
+      "path": "map/map/forum.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 1730,
+      "path": "map/map/fairylandPK-02.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 1732,
+      "path": "map/map/fairylandPK-04.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 1734,
+      "path": "map/map/fairylandPK-06.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 1735,
+      "path": "map/map/fairylandPK-07.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 1819,
+      "path": "map/map/Hallowmas.DMap",
+      "trailing_uint32": 128
+    },
+    {
+      "map_id": 6003,
+      "path": "map/map/prison.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 1812,
+      "path": "map/map/fairylandPK-10.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 1813,
+      "path": "map/map/fairylandPK-04.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 1814,
+      "path": "map/map/fairylandPK-06.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 1785,
+      "path": "map/map/Halloween2007a.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 1786,
+      "path": "map/map/Halloween2007b.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 1787,
+      "path": "map/map/Halloween2007boss.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 1768,
+      "path": "map/map/sky.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 1779,
+      "path": "map/map/slpk.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 1780,
+      "path": "map/map/slpk.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 1806,
+      "path": "map/map/flower.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 1826,
+      "path": "map/map/christmas01.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 1832,
+      "path": "map/map/christmas02.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 1844,
+      "path": "map/map/sf-parade.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 1836,
+      "path": "map/map/newyeartask03.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 1731,
+      "path": "map/map/fairylandPK-03.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 1733,
+      "path": "map/map/fairylandPK-05.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 1736,
+      "path": "map/map/fairylandPK-08.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 1845,
+      "path": "map/map/SpringTown.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 1857,
+      "path": "map/map/valentine.DMap",
+      "trailing_uint32": 256
+    },
+    {
+      "map_id": 1801,
+      "path": "map/map/mission.DMap",
+      "trailing_uint32": 128
+    },
+    {
+      "map_id": 1770,
+      "path": "map/map/fairylandPK-02.DMap",
+      "trailing_uint32": 256
+    }
+  ]
+}

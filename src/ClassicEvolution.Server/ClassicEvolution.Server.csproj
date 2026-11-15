@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><OutputType>Exe</OutputType></PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../ClassicEvolution.Core/ClassicEvolution.Core.csproj" />
+    <ProjectReference Include="../ClassicEvolution.Protocol5165/ClassicEvolution.Protocol5165.csproj" />
+    <ProjectReference Include="../ClassicEvolution.Gameplay/ClassicEvolution.Gameplay.csproj" />
+    <None Include="../../config/server.json" Link="config/server.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

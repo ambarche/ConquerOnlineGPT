@@ -1,0 +1,38 @@
+{
+  "checked_date": "2026-11-15",
+  "downloaded_client_bytes": false,
+  "executed_client_or_patches": false,
+  "preserved_client": {
+    "url": "https://archive.org/download/conquer-online-v5156/Conquer_v5156.exe",
+    "metadata_url": "https://archive.org/metadata/conquer-online-v5156",
+    "claimed_version": 5156,
+    "head_status": 200,
+    "content_length": 515333361,
+    "metadata_sha1": "f26373a5c981c8aa127365d0db3b83e74506b900"
+  },
+  "patch_listing": {
+    "url": "https://archive.org/download/conquer-patches-5000-5999/enzf_5000_5999.rar/",
+    "status": 200,
+    "members": [
+      {"name": "5157.exe", "size": 296891},
+      {"name": "5158.exe", "size": 1307568},
+      {"name": "5159.exe", "size": 220532},
+      {"name": "5160.exe", "size": 902000},
+      {"name": "5161.exe", "size": 136333},
+      {"name": "5162.exe", "size": 707878},
+      {"name": "5163.exe", "size": 107589},
+      {"name": "5165.exe", "size": 214264}
+    ],
+    "prerequisites_and_patch_chain_verified": false
+  },
+  "modified_client_candidate": {
+    "page": "https://conqueronline.fizuxc0der.uk/5165/download.html",
+    "url": "https://conqueronline.fizuxc0der.uk/downloads/5165/LegendsReborn-5165-Full-Installer.zip",
+    "publisher_hash_url": "https://conqueronline.fizuxc0der.uk/downloads/5165/SHA256SUMS.txt",
+    "publisher_sha256": "10C8388EAF1C7B1C8563D9A6FA9380115F9A3973DE33005F9DA7BFDE379C1C1C",
+    "web_tool_content_type": "application/zip",
+    "automated_head_status": 403,
+    "locally_hashed": false,
+    "compatibility_verified": false
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "archive": "ExodusBinaries.zip",
+  "actual_format": "RAR4",
+  "sha256": "19eb6e56ec5516cd2d647b9e28224a6231714fcc266e6cbbda268df626ee69ac",
+  "files": 75,
+  "metadata_complete": true,
+  "source_text_read": 60,
+  "source_text_bytes": 143237,
+  "source_read_errors": [],
+  "failed_payload_probe": {
+    "path": "ExodusBinaries/ExodusBinaries.suo",
+    "result": "File CRC error (errno=84, retcode=-30, archive_p=222874032)"
+  },
+  "unhashed_binary_payloads": 15,
+  "reference_root": "/workspace/work/reference/ExodusRecovered"
+}

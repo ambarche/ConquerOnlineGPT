@@ -1,0 +1,82 @@
+[
+  {
+    "patch": 5157,
+    "url": "https://archive.org/download/conquer-patches-5000-5999/enzf_5000_5999.rar/5157.exe",
+    "status": 200,
+    "final_url": "https://ia600109.us.archive.org/view_archive.php?archive=/2/items/conquer-patches-5000-5999/enzf_5000_5999.rar&file=5157.exe",
+    "content_type": "application/octet-stream",
+    "bytes": 296891,
+    "sha256": "05484ac446e960bab961d3e91354b7b23662a441288b964a72ccb5de549bfc16",
+    "first8": "4d5a500002000000"
+  },
+  {
+    "patch": 5158,
+    "url": "https://archive.org/download/conquer-patches-5000-5999/enzf_5000_5999.rar/5158.exe",
+    "status": 200,
+    "final_url": "https://ia600109.us.archive.org/view_archive.php?archive=/2/items/conquer-patches-5000-5999/enzf_5000_5999.rar&file=5158.exe",
+    "content_type": "application/octet-stream",
+    "bytes": 1307568,
+    "sha256": "1dc5e70d037785e6ab991ed94e6f7334596a2669e48f88c52949067a7cbd3798",
+    "first8": "4d5a500002000000"
+  },
+  {
+    "patch": 5159,
+    "url": "https://archive.org/download/conquer-patches-5000-5999/enzf_5000_5999.rar/5159.exe",
+    "status": 200,
+    "final_url": "https://ia800109.us.archive.org/view_archive.php?archive=/2/items/conquer-patches-5000-5999/enzf_5000_5999.rar&file=5159.exe",
+    "content_type": "application/octet-stream",
+    "bytes": 220532,
+    "sha256": "be1b21b79c30aab977bc2c6599b1b412fcaace73fd715b48dbcf6b0c10a39c5d",
+    "first8": "4d5a500002000000"
+  },
+  {
+    "patch": 5160,
+    "url": "https://archive.org/download/conquer-patches-5000-5999/enzf_5000_5999.rar/5160.exe",
+    "status": 200,
+    "final_url": "https://ia800109.us.archive.org/view_archive.php?archive=/2/items/conquer-patches-5000-5999/enzf_5000_5999.rar&file=5160.exe",
+    "content_type": "application/octet-stream",
+    "bytes": 902000,
+    "sha256": "609b872da2fc663f10616926a5521f218afb8fd6274611233ff6b966a1f42907",
+    "first8": "4d5a500002000000"
+  },
+  {
+    "patch": 5161,
+    "url": "https://archive.org/download/conquer-patches-5000-5999/enzf_5000_5999.rar/5161.exe",
+    "status": 200,
+    "final_url": "https://ia600109.us.archive.org/view_archive.php?archive=/2/items/conquer-patches-5000-5999/enzf_5000_5999.rar&file=5161.exe",
+    "content_type": "application/octet-stream",
+    "bytes": 136333,
+    "sha256": "d4a6a3101a1aa6f385bcc51a226ea84de99952d166441459e2d190bd0ea8689c",
+    "first8": "4d5a500002000000"
+  },
+  {
+    "patch": 5162,
+    "url": "https://archive.org/download/conquer-patches-5000-5999/enzf_5000_5999.rar/5162.exe",
+    "status": 200,
+    "final_url": "https://ia800109.us.archive.org/view_archive.php?archive=/2/items/conquer-patches-5000-5999/enzf_5000_5999.rar&file=5162.exe",
+    "content_type": "application/octet-stream",
+    "bytes": 707878,
+    "sha256": "1b743719290ea4e424896501fd845ad84aa886e7b9624a2e546b292380ae3eee",
+    "first8": "4d5a500002000000"
+  },
+  {
+    "patch": 5163,
+    "url": "https://archive.org/download/conquer-patches-5000-5999/enzf_5000_5999.rar/5163.exe",
+    "status": 200,
+    "final_url": "https://ia800109.us.archive.org/view_archive.php?archive=/2/items/conquer-patches-5000-5999/enzf_5000_5999.rar&file=5163.exe",
+    "content_type": "application/octet-stream",
+    "bytes": 107589,
+    "sha256": "adc991a22a76b0544f743864f70557fc4403fe0651bbfc47f0934de4a7a83c0c",
+    "first8": "4d5a500002000000"
+  },
+  {
+    "patch": 5165,
+    "url": "https://archive.org/download/conquer-patches-5000-5999/enzf_5000_5999.rar/5165.exe",
+    "status": 200,
+    "final_url": "https://ia800109.us.archive.org/view_archive.php?archive=/2/items/conquer-patches-5000-5999/enzf_5000_5999.rar&file=5165.exe",
+    "content_type": "application/octet-stream",
+    "bytes": 214264,
+    "sha256": "32c2acdc8c8c07f85a48212693583495113da2dd211c7a1e8eb4e660d5091f2c",
+    "first8": "4d5a500002000000"
+  }
+]
