@@ -1,8 +1,10 @@
 # Classic Evolution — prioritized implementation backlog
 
-Updated 2026-11-16. Priority is dependency/risk order, not a promise of dates.
-`P0` blocks the first playable client; `P1` blocks a safe vertical slice; `P2/P3`
-follows evidence and owner decisions.
+Updated 2026-11-16 after the roadmap correction. Priority is dependency/risk
+order, not a promise of dates. **Every unfinished implementation item is PARKED**
+during the current gameplay-design/architecture-evaluation pause. `P0` identifies a future
+blocker; it does not authorize work or mean a phase has started. Design gates are
+tracked in `ROADMAP.md` GD-0–GD-11.
 
 | ID | Priority | Work item | Dependencies | Status / exit evidence |
 | --- | --- | --- | --- | --- |
@@ -12,30 +14,35 @@ follows evidence and owner decisions.
 | B-02 | P0 | Structured log/audit envelope, redaction and sinks | B-01 | PARTIAL IMPLEMENTED / TESTED typed in-memory events; durable redaction/backpressure/recovery pending |
 | B-03 | P0 | Secret provider and synthetic GMTest DB/migrations | B-01 | PARTIAL IMPLEMENTED / TESTED env reference/provider; database/migrations/restore pending |
 | C-01 | P0 | Bounded transport pump | — | IMPLEMENTED / TESTED |
-| C-02 | P0 | Connected socket adapter and loopback lifecycle | C-01 | IMPLEMENTED / TESTED; listener/deadlines remain |
+| C-02 | P0 | Connected socket adapter and loopback lifecycle | C-01 | IMPLEMENTED / TESTED component; listener/deadlines were subsequently delivered in C-04 |
 | C-03 | P0 | Auth service contracts and one-use handoff composition | handoff store | IMPLEMENTED / TESTED; persistent account/hash adapter remains |
 | C-04 | P0 | Bounded listener/session supervisor, deadlines and quotas | B-01/B-02, C-02 | IMPLEMENTED / TESTED foundation; real listener, split bytes, timeout, overload, byte abuse, 32-client load, drain; packet-state/reconnect soak pending |
-| C-05 | P0 | 5517 auth/game vector capture and versioned adapter fixture | A-02, isolated Windows 11 client | NEXT / BLOCKED on Windows 11 runtime capture; static research complete |
-| D-01 | P0 | Persistent accounts/password hashing/lockout | B-03, C-03 | PROPOSED |
-| D-02 | P0 | Character create/select and persistent handoff | C-05, D-01 | PROPOSED |
-| D-03 | P0 | Map load, world entry, walk/run and authoritative correction | D-02, map evidence | PROPOSED |
-| D-04 | P0 | Measured 5065-style Old Jump | D-03, reference measurement | BLOCKED on reference/client evidence |
-| E-01 | P1 | Transactional character/item/inventory repositories | B-03, D-02 | PROPOSED |
-| E-02 | P1 | Monster/combat/skill vertical slice | D-03, E-01 | PROPOSED |
-| E-03 | P1 | Drop/trade/upgrade/Reborn transactions | E-01/E-02, config/audit | PROPOSED |
-| F-01 | P1 | RBAC identity/role/grant evaluator | D-01, B-02 | IMPLEMENTED / TESTED in-memory evaluator; persistent identity/grant editing pending |
-| F-02 | P1 | Versioned Game Configuration snapshots/validation/rollback | B-02/B-03, F-01 | IMPLEMENTED / TESTED in-memory integer prototype; persistence/approval/editor pending |
-| F-03 | P1 | Unified admin command backend and GMTest console | F-01/F-02 | PARTIAL IMPLEMENTED / TESTED backend; console and durable idempotency/audit pending |
-| F-04 | P2 | Secure Admin Panel/log viewer/editors | F-03, persistent read models, MFA | PROPOSED |
-| G-01 | P2 | Event Engine lifecycle, scheduler/manual control and announcements | D/E foundation, F-03 | PROPOSED |
-| G-02 | P2 | Boss contribution/reward engine | G-01, economy ledger | PROPOSED |
-| G-03 | P2 | First 1v1, simple PvE, Guild and boss fixtures | G-01/G-02 | PROPOSED; reward approval needed |
-| G-04 | P2 | Evolution Stage manager and progression simulation | F-02, owner stage/economy decisions | UNDER REVIEW |
-| H-01 | P3 | VIP/Auto Hunt runtime and accounting | E/G, owner entitlement decision | UNDER REVIEW |
-| H-02 | P3 | Validated detector adapters and sanction effects | world/combat/economy evidence, B-02 | PROPOSED; GMTest calibration first |
-| H-03 | P3 | Main/public operations, website, monitoring and disaster recovery | all gates, explicit owner approval | BLOCKED by policy |
+| C-05 | P0 | 5517 auth/game vector capture and versioned adapter fixture | A-02, isolated Windows 11 client | PARKED / BLOCKED on safe endpoint and Windows 11 runtime capture; static research complete |
+| D-01 | P0 | Persistent accounts/password hashing/lockout | B-03, C-03 | PARKED / PROPOSED |
+| D-02 | P0 | Character create/select and persistent handoff | C-05, D-01, E-01 character repository | PARKED / PROPOSED |
+| D-03 | P0 | Map load, world entry, walk/run and authoritative correction | D-02, map evidence | PARKED / PROPOSED |
+| D-04 | P0 | Measured 5065-style Old Jump | D-03, reference measurement | PARKED / BLOCKED on reference/client evidence |
+| E-01 | P1 | Transactional character/item/inventory repositories | B-03, approved schemas/rules | PARKED / PROPOSED; character repository must precede D-02 |
+| E-02 | P1 | Monster/combat/skill vertical slice | D-03, E-01, approved GD-1/GD-2 | PARKED / PROPOSED |
+| E-03 | P1 | Drop/trade/upgrade/Reborn transactions | E-01/E-02, config/audit, approved GD-3/GD-4 | PARKED / PROPOSED |
+| E-04 | P1 | Quest/content engine and transactional reward boundary | D-03, E-01/E-03, approved content spec | PARKED / MISSING |
+| E-05 | P1 | Team/Guild membership, roles and persistent roster snapshots | D-02/D-03, E-01 | PARKED / MISSING |
+| F-01 | P1 | RBAC identity/role/grant evaluator | D-01, B-02 | IMPLEMENTED / TESTED in-memory evaluator; further work PARKED; persistent identity/grant editing pending |
+| F-02 | P1 | Versioned Game Configuration snapshots/validation/rollback | B-02/B-03, F-01 | IMPLEMENTED / TESTED in-memory integer prototype; further work PARKED; persistence/approval/editor pending |
+| F-03 | P1 | Unified admin command backend and GMTest console | F-01/F-02 | PARTIAL IMPLEMENTED / TESTED backend; further work PARKED; console and durable idempotency/audit pending |
+| F-04 | P2 | Secure Admin Panel/log viewer/editors | F-03, persistent read models, MFA | PARKED / PROPOSED |
+| G-00 | P2 | Atomic economy/reward ledger and progression telemetry | E-01/E-03, approved GD-2–GD-4 | PARKED / MISSING |
+| G-01 | P2 | Event Engine lifecycle, participant legitimacy, scheduler/manual control and announcements | D/E foundation, F-03, E-05, G-00, approved GD-7/GD-8 | PARKED / PROPOSED |
+| G-02 | P2 | Boss contribution/reward engine | G-01, G-00 | PARKED / PROPOSED |
+| G-03 | P2 | First bounded PvP, PvE, Guild and Boss fixtures | G-01/G-02, E-04/E-05 | PARKED / PROPOSED; each fixture/reward needs approval |
+| G-04 | P2 | Evolution Stage manager, readiness overview and progression simulation | F-02, G-00, approved GD-6 | PARKED / UNDER REVIEW |
+| G-05 | P2 | Bug-report and suggestion workflows with manual audited rewards | F-03, G-00, durable audit, approved GD-9 | PARKED / MISSING |
+| H-01 | P3 | VIP/Auto Hunt runtime, time wallet and penalty accounting | E/G-00, approved GD-5 | PARKED / UNDER REVIEW |
+| H-02 | P3 | Validated detector adapters and sanction effects | world/combat/economy evidence, B-02 | PARKED / PROPOSED; GMTest calibration first |
+| H-03 | P3 | Main/public operations, website, monitoring and disaster recovery | all gates, explicit owner approval | PARKED / BLOCKED by policy |
 
-The next unfinished P0 path is C-05 plus D-01: obtain a real 5517 Windows 11
-capture, build only the confirmed login/game adapter vectors, and add a synthetic
-persistent GMTest account edge. No event, boss or public Main work should jump
-this queue.
+There is no active implementation task. The parked technical dependency chain is
+C-05 plus B-03/D-01, then D-02/D-03/D-04 and the bounded E-series slice. Before
+that chain is resumed, the recommended documentation-only task is GD-1 Class
+Balance & Combat Design v1 from `ROADMAP.md`, subject to owner approval. No event,
+boss or public Main work may jump the dependency gates.

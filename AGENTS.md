@@ -12,6 +12,12 @@ Do not turn that vision into unapproved formulas, schedules, rewards or power
 systems. Use these status labels consistently: `CONFIRMED`, `PROPOSED`,
 `UNDER REVIEW`, `IMPLEMENTED`, `TESTED`, and `BLOCKED`.
 
+The active work state is **gameplay design and architectural evaluation**. New
+implementation phases are paused until the owner explicitly approves one. A
+numbered checkpoint name records a bounded delivery slice; it never proves the
+whole product phase or playable milestone is complete. Preserve the 20-project
+solution, all existing tests and Git history while this pause is active.
+
 - Build Classic 5165 gameplay with 5065-style Old Jump. Client/wire version is a
   separate evidence-based decision; it remains open until runtime validation.
 - The fresh modular core is the confirmed main server core. Legacy sources remain
@@ -44,12 +50,33 @@ systems. Use these status labels consistently: `CONFIRMED`, `PROPOSED`,
   is server verification. Lag, high ping and legitimate VIP Auto Hunt are not
   evidence of cheating. Preserve auditability and a false-positive correction
   path. See the spec for the exact policy and limits.
-- VIP1–3 may gate Auto Hunt, but durations, prices and tier limits remain open.
-  VIP must not introduce direct PvP power. Do not add +10/+11/+12, Chi, Jiang,
-  or any new permanent-power system without explicit user approval.
-- Evolution Stages, economy values, event rewards and schedules remain proposals
-  until approved. Build a small tested engine before content breadth; never mass
-  implement the idea backlog.
+- Balance all six classes around real strengths, weaknesses and counterplay.
+  Damage, defense, agility/dodge, skills, shields, healing, Stigma, range,
+  cooldowns and Reborn combinations need an approved design and measured tests;
+  their exact formulas are open. Archer Fly must not create unfair PvP dominance,
+  while Archer retains classic hunting and pole/structure usefulness.
+- The project is play-to-win: money must not buy direct combat power. VIP1–3 may
+  gate Auto Hunt, but durations, prices and tier limits remain open. Manual
+  hunting keeps the normal drop chance regardless of VIP. Active Auto Hunt has a
+  small drop penalty; `90%` is only a proposed simulation input, never a final
+  rate. Compare total farming output, not only one drop multiplier.
+- Evolution activation uses community progress plus readiness evidence, with no
+  mandatory fixed calendar interval. Each activation needs a balance review and
+  public community/individual progress overview; exact stages, thresholds and
+  caps remain proposals. The current confirmed maximum is +9/-5. Stage 6+ and
+  +10/+11/+12 or Minus beyond -5 may be evaluated later but are not approved,
+  designed or implemented. Chi, Jiang/JiangHu and any other permanent-power
+  system still require explicit approval.
+- An event currently requires at least two legitimate players with different
+  public IP addresses plus account/session checks. Different IPs are one required
+  signal, not proof of different humans; do not settle automatic rewards when the
+  legitimacy gate fails. Exact identity/collusion rules remain open.
+- Bug reports require logs, verification, reproduction, testing and admin review;
+  any reward is manual after confirmation. Record every suggestion; an admin may
+  manually reward it only after the suggestion is implemented and tested.
+- Economy values, event rewards, upgrade recipes, EXP/drop rates and schedules
+  remain open until approved. Build a small tested engine before content breadth;
+  never mass implement the idea backlog.
 - Only a private `GMTest`/Development realm may be created or used now. `Main`
   is an inactive documented target; never start/expose production without the
   owner's explicit approval. Realm databases, config, secrets, logs and grants
@@ -76,7 +103,9 @@ systems. Use these status labels consistently: `CONFIRMED`, `PROPOSED`,
   sanction, staff and configuration records cannot be disabled.
 - Maintain `docs/DECISIONS.md`, `SOURCE_INVENTORY.md`, `ARCHITECTURE.md`,
   `EVOLUTION_STAGES.md`, `EVENT_IDEA_BACKLOG.md`, `ECONOMY_DESIGN.md`,
-  `ROADMAP.md`, `PROJECT_SPEC.md`, `STATUS.md`, `CLIENT_COMPATIBILITY_MATRIX.md`,
+  `GAMEPLAY_BALANCE.md`, `COMMUNITY_GOVERNANCE.md`,
+  `PROJECT_AUDIT_MATRIX.md`, `ROADMAP.md`, `PROJECT_SPEC.md`, `STATUS.md`,
+  `CLIENT_COMPATIBILITY_MATRIX.md`,
   `ADMIN_CONTROL_SYSTEM.md`, `RBAC_PERMISSIONS.md`, `GAME_CONFIGURATION.md`,
   `REALM_ENVIRONMENTS.md`, `SERVER_LOGGING.md`, `SECURITY_ARCHITECTURE.md` and
   `IMPLEMENTATION_BACKLOG.md`. Do not claim access to the

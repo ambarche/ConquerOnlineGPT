@@ -1,11 +1,11 @@
 # Classic Evolution — technical status
 
-Updated 2026-11-16 when development was explicitly paused after the successful
-Phase 6 checkpoint `496b943`. That checkpoint preserves the complete Phase 6
-Linux implementation/verification pass on top of Phase 5 commit `ee8fcbc`.
+Updated 2026-11-16 after the documentation-only project audit started from clean
+checkpoint `6b3c3be`. The last code checkpoint remains `496b943`, preserving the
+Phase 6 Linux implementation/verification pass on top of Phase 5 commit `ee8fcbc`.
 This document separates physical static evidence, implemented code, executed
-tests and parked work that still requires explicit authorization and/or the
-owner’s Windows 11 machine.
+tests, design-only work and parked work that still requires explicit authorization
+and/or the owner’s Windows 11 machine.
 
 ## Development pause — CONFIRMED
 
@@ -26,6 +26,81 @@ owner’s Windows 11 machine.
   first be discussed and approved in ChatGPT. Only explicitly approved results
   will later be transferred to Codex for documentation and separately authorized
   implementation.
+
+## Audit and roadmap correction — COMPLETED DOCUMENTATION WORK
+
+- `PROJECT_AUDIT_MATRIX.md` now classifies the real state into implemented/tested,
+  implemented but not runtime-tested, infrastructure only, design only, missing
+  and final-client-dependent work.
+- `ROADMAP.md` now has separate Technical Development (TD-0–TD-11) and Game
+  Design (GD-0–GD-11) workstreams. Every area has prerequisites, acceptance
+  criteria, status and dependencies. No new phase was started.
+- New class/combat/hunting directions are recorded in `GAMEPLAY_BALANCE.md`; exact
+  roles, combat formulas and numerical targets remain open.
+- Event legitimacy, bug-report and suggestion workflows are recorded in
+  `COMMUNITY_GOVERNANCE.md`; none is implemented.
+- Evolution documentation no longer requires a fixed time floor. Community
+  progress plus readiness, balance review and public community/individual progress
+  overview are confirmed governance directions. Stage cap rows remain proposed.
+- VIP/manual/Auto Hunt and class-farming evidence requirements were added without
+  inventing rates. `90%` remains only a proposed Auto Hunt simulation input.
+- No C# source, project file, test, configuration or previously recorded
+  verification artifact was changed. No unknown binary was run.
+- The 214 tests were **not rerun** because this checkpoint changes documentation
+  only. Their previous result remains 214 passed, 0 failed/skipped; it is not
+  re-dated or presented as new evidence.
+
+## Corrected phase interpretation
+
+| Historical area/checkpoint | Accurate current status |
+| --- | --- |
+| Static source/client audit | Completed for available static evidence; final client, rights and runtime compatibility remain open |
+| Phase 5 GMTest/TCP | Tested infrastructure foundations only; no durable/provisioned GMTest realm and no full Conquer login stack |
+| Phase 6 First Real Client Connection | Seed-observation probe completed; the named real-client milestone was **not reached** |
+| Gameplay foundation | Narrow pure policies tested; combat, skills, monsters, items, progression and Reborn runtime missing |
+| Admin/configuration | In-memory tested foundation; no durable operational admin system |
+| Evolution/Event/Boss/Guild/PvP/PvE | Design/backlog only; no runtime phase started |
+
+Checkpoint labels and commits remain preserved. The correction narrows their
+meaning; it does not rewrite Git history or remove their valid component evidence.
+
+## Newly aligned gameplay decisions
+
+### CONFIRMED direction
+
+- all six classes require strengths, weaknesses and counterplay; Archer Fly cannot
+  dominate PvP unfairly while Archer keeps hunting and pole/structure utility;
+- play-to-win, with no purchase of direct combat power;
+- Evolution uses community progress/readiness without a mandatory fixed interval,
+  needs per-stage balance review and public community/individual progress overview,
+  and never uses routine character wipes;
+- VIP1–3 and VIP-only Auto Hunt remain; manual hunting keeps normal drops, active
+  Auto Hunt has a small penalty, and total farming yield must be simulated;
+- class leveling/farming evidence includes EXP/hour, monsters/minute, damage,
+  drops, Silver and Reborn progress;
+- current event design requires at least two legitimate players with different
+  public IPs plus account/session checks; IP alone is not identity proof and no
+  automatic reward is issued when the gate fails;
+- bug reports follow logs→verification→reproduction→testing→admin review, with
+  optional manual reward only after confirmation;
+- suggestions are recorded, with optional manual reward only after actual
+  implementation and testing.
+
+### Still PROPOSED / UNDER REVIEW
+
+- exact Stage 1–5 limits and readiness/community targets;
+- EXP/drop rates, upgrade recipes/materials and success/failure behavior;
+- combat formulas, class roles/values and Reborn-combination tuning;
+- VIP Auto Hunt time, entitlement details and final drop penalty (`90%` is a test
+  scenario only);
+- Boss, PvP, Guild War, PvE, bug and suggestion reward values/types;
+- final client and full protocol adapter;
+- Stage 6+ and +10/+11/+12 or Minus beyond -5. The current confirmed cap remains
+  +9/-5 until a new explicit decision.
+
+The existing confirmed class list, Taoist level-40 choice, maximum two Reborn,
+Water-110/other-120 First Reborn, level-130 Second Reborn, free class choice,
+display-only Potency and 5065-style Old Jump target are unchanged.
 
 ## Current conclusion
 
@@ -144,6 +219,8 @@ synthetic/loopback connection passed but is not a physical-client result.
 
 ## What remains
 
+All items below are technical gaps, not active instructions; they remain parked:
+
 - Verify a safe account endpoint/bootstrap method for the exact 5517 artifact.
 - Run `Prepare-GMTest.ps1` on Windows 11, then the physical client manually in a
   private/host-only environment and return only sanitized evidence.
@@ -155,10 +232,19 @@ synthetic/loopback connection passed but is not a physical-client result.
 - Confirm game redirect/DH before character creation/selection, Twin City,
   movement/jump and finally measured 5065 Old Jump.
 
-## Parked next technical task — not authorized to start
+## Recommended first next task — awaiting owner approval
 
-When development is explicitly resumed, the first technical gate remains the
-bounded static specification/test for the 5517 `Server.dat` endpoint format;
+The corrected order recommends a **documentation-only Class Balance & Combat
+Design v1 decision matrix** before any new code: roles, strengths, weaknesses,
+counterplay, Archer Fly/structure behavior, shields/healing/Stigma, range/
+cooldowns, Reborn-combination risks and measurement fixtures for all six classes.
+Exact formulas are a later decision. This task has not started.
+
+## Parked technical task — not authorized to start
+
+When technical development is explicitly resumed, the first technical gate
+remains the bounded static specification/test for the 5517 `Server.dat` endpoint
+format;
 only a round-trip-verified writer may unblock the first physical TCP observation.
 The Windows owner procedure then begins with Step 1 of
 `docs/PHASE_6_WINDOWS_GMTEST.md`; the client must not be launched until the

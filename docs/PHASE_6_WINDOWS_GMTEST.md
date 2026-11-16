@@ -5,6 +5,10 @@ client observation. It does not claim a successful login. The current probe
 sends the confirmed `1059` seed and records only whether/how many bytes the
 client returns. It cannot authenticate, redirect or enter the game server.
 
+**Current project status:** this procedure is preserved but `PARKED`. Do not run
+it from this document alone; technical work resumes only after a separate owner
+approval and the Step 2 endpoint blocker is safely resolved.
+
 ## Safety boundary
 
 - Use a Windows 11 VM or dedicated local test account as a standard user. Keep

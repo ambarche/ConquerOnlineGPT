@@ -53,7 +53,9 @@ not repeated because CLI/server code did not change.
 
 ## First unfinished task
 
-Run the physical 5517 client on Windows 11 in isolated GMTest with dummy accounts,
-record redacted auth/game byte vectors and negative cases, and turn only confirmed
-vectors into a versioned 5517 adapter. In parallel with that adapter boundary, add
-the synthetic persistent account/password/migration edge required for real login.
+Historical Phase 5 handoff: run the physical 5517 client on Windows 11 in isolated
+GMTest with dummy accounts, record redacted auth/game byte vectors and negative
+cases, and turn only confirmed vectors into a versioned 5517 adapter. Phase 6
+later implemented only the safe seed-observation probe; the physical-client gate
+was not reached. This technical path is now `PARKED`, not the active next task;
+see `STATUS.md` and the corrected `ROADMAP.md`.

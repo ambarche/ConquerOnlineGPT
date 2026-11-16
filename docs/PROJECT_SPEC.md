@@ -36,25 +36,46 @@ claims are not runtime proof.
 | First Reborn | Current Water Taoist at level 110; every other final class at level 120 |
 | Second Reborn | Every class at level 130 |
 | Reborn class choice | Free choice among all six final classes at every eligible Reborn, including Ninja |
-| Final item cap | Plus +9 and Minus -5 (damage-reduction magnitude 0..5) |
+| Current confirmed item cap | Plus +9 and Minus -5 (damage-reduction magnitude 0..5) |
 | Potency | Display only; no damage, attack, defense, hit/avoid, PvP/PvE, skill or eligibility effect |
 | VIP | None, VIP1, VIP2, VIP3; only VIP1..3 may use Auto Hunt |
 | Old Jump | 5065-style behavior and appearance; exact timing/animation/collision require measured reference evidence |
 
-The +9/-5 values are final system maxima, not a promise that they are available
-from launch. Evolution-stage availability is `PROPOSED`. Do not invent a player
-level cap, Reborn reset level, jump constants, drop rates or reward formulas.
+The +9/-5 values are the current confirmed system maxima, not a promise that they
+are available from launch. Evolution-stage availability is `PROPOSED`. Do not
+invent a player level cap, Reborn reset level, jump constants, drop rates or
+reward formulas.
 Until reset behavior is separately approved, Reborn policy reports eligibility
 and selected class without mutating a character. A Reborn may select Water/Fire
 directly; level-40 specialization is for initial Taoist advancement.
 
+## Class, combat and hunting direction — CONFIRMED / UNDER REVIEW
+
+All six classes must have meaningful strengths, weaknesses and practical
+counterplay. Balance work must cover damage, defense, agility, dodge, skills,
+shields, healing, Stigma, range, cooldowns and every permitted Reborn class
+combination. Exact roles, formulas, coefficients and skill values remain
+`UNDER REVIEW`; no existing eligibility-policy test proves combat balance.
+
+Archer Fly must not create unfair PvP dominance. Archer must retain classic
+usefulness in hunting and when attacking approved poles/structures. Every class
+must have viable EXP and farming paths. Validation must measure EXP/hour,
+monsters/minute, damage, drops, Silver and Reborn progress, with the assumptions
+and total time cost stated. Target bands are `UNDER REVIEW`.
+
 ## VIP and monetization — CONFIRMED / UNDER REVIEW
 
-VIP is purchased with real money. It may provide Auto Hunt with tier-specific
-time limits, but prices, duration, entitlement model and limits are `UNDER REVIEW`.
-VIP must not grant direct PvP power. Legitimate server-authorized Auto Hunt must
-not be treated as cheating, and every tier remains subject to the same security
-policy as all other accounts.
+The server is play-to-win: real-money purchases must not grant direct combat
+power. VIP is purchased with real money and may provide Auto Hunt with tier-
+specific time limits, but prices, duration, entitlement model and limits are
+`UNDER REVIEW`. Manual hunting uses the normal drop chance whether or not the
+player owns VIP. While Auto Hunt is active, it receives a small drop penalty;
+`90%` of the standard rate is only a `PROPOSED` test input, not a final balance
+decision. Approval requires simulation of total farming income, including kills,
+uptime, downtime, inventory and the time wallet—not only the drop multiplier.
+
+Legitimate server-authorized Auto Hunt must not be treated as cheating, and every
+tier remains subject to the same security policy as all other accounts.
 
 ## Anti-cheat policy — CONFIRMED
 
@@ -86,9 +107,41 @@ items/stones, Gems, Tortoise Gems and event currencies through controlled source
 trade and sinks. Reaching +9/-5 must leave goals in Guild War, PvP rank, bosses,
 achievements, garments, titles and seasonal competition.
 
-Do not add +10/+11/+12, Chi, Jiang/JiangHu or another permanent power system
-without explicit approval. Catch-up must reward play without automatically granting
-endgame gear. Exact rates, costs, stage dates and rewards remain `UNDER REVIEW`.
+The current approved equipment limit is +9/-5. Stage 6+ and future +10/+11/+12
+or Minus beyond -5 may be evaluated later, but they are not approved, planned or
+implemented. They require a new explicit decision. Chi, Jiang/JiangHu and every
+other permanent-power system also require explicit approval. Catch-up must reward
+play without automatically granting endgame gear. Exact rates, costs, stage gates
+and rewards remain `UNDER REVIEW`.
+
+## Evolution governance — CONFIRMED direction / PROPOSED values
+
+Evolution activation is driven by published community progress plus evidence that
+the server, economy, balance and next content are ready. There is no mandatory
+fixed calendar interval; a stage may unlock when approved readiness conditions
+are met. Each activation requires a balance review and a progress overview for
+the community and individual players. It raises an availability ceiling only,
+never grants equipment or Reborn, and does not cause a routine character wipe.
+
+The exact Stage 1–5 cap table, targets, readiness thresholds and content bundles
+remain `PROPOSED`/`UNDER REVIEW`. Stage 5 is the end of the current proposal, not
+a declaration that no future stage may ever be considered. See
+`EVOLUTION_STAGES.md`.
+
+## Event and community governance — CONFIRMED direction
+
+- Under the current design, an event requires at least two distinct legitimate
+  players with different public IP addresses plus account and session checks.
+  Different IPs are required but are not proof of different humans.
+- If the legitimate-participant gate is not met, the event does not issue an
+  automatic reward. Exact identity, collusion, shared-network and privacy rules
+  remain `UNDER REVIEW`.
+- A bug report requires logs, verification, reproduction, testing and admin
+  review. Any reward is manually approved only after the report is confirmed.
+- Every suggestion is recorded. An admin may manually approve a reward only after
+  the suggestion has actually been implemented and tested.
+- Event, bug and suggestion reward amounts/types remain `UNDER REVIEW` and must
+  obey the play-to-win economy guardrails.
 
 ## Idea and content evidence — CONFIRMED LIMIT
 

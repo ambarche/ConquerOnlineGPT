@@ -1,8 +1,9 @@
 # Classic Evolution — staged progression proposal
 
-Status: **PROPOSED**, updated 2026-11-15. Nothing in this document changes the
-confirmed final +9/-5 and maximum-two-Reborn rules. Stage caps, activation dates
-and content bundles require owner approval before implementation.
+Updated 2026-11-16. Status: stage values and content are **PROPOSED**; community-
+progress/readiness governance is a **CONFIRMED direction**. Nothing here changes
+the current confirmed +9/-5 and maximum-two-Reborn rules. Exact caps, targets and
+content bundles require owner approval before implementation.
 
 ## Proposed stage envelope
 
@@ -12,27 +13,38 @@ and content bundles require owner approval before implementation.
 | 2 — Rebirth | +6 | -1 | First Reborn | PROPOSED |
 | 3 — Mastery | +7 | -3 | First Reborn | PROPOSED |
 | 4 — Evolution | +8 | -3 | Second Reborn | PROPOSED |
-| 5 — Final Classic | +9 | -5 | Second Reborn | PROPOSED |
+| 5 — Current Classic Cap | +9 | -5 | Second Reborn | PROPOSED |
 
 An unlock only raises the legal ceiling. It never grants equipment, Reborn or
 materials. Existing characters/items remain; no routine wipe accompanies a stage.
 
-## Proposed activation model
+## Activation governance — CONFIRMED direction
 
-Use a hybrid readiness gate rather than a date alone:
+Use community progress plus published readiness evidence, not a mandatory fixed
+calendar interval. A stage may unlock as soon as every later-approved gate is
+satisfied. Every activation requires a balance review and a public overview of
+community and individual progress. The exact gates and review mechanism remain
+`UNDER REVIEW`.
 
-1. A published minimum stage duration has elapsed.
-2. Stability thresholds are met: crash/error budget, no unresolved duplication
+### Proposed readiness checklist — UNDER REVIEW
+
+1. Stability thresholds are met: crash/error budget, no unresolved duplication
    exploit and successful backup/restore rehearsal.
-3. Economy telemetry is inside an approved band: resource creation, sinks,
+2. Economy telemetry is inside an approved band: resource creation, sinks,
    holdings concentration, market prices and upgrade completion.
-4. Enough of the population—not only the top guild—has engaged with current
-   progression/content.
-5. The next stage's quest, boss, hunting-zone and event bundle has passed tests.
-6. Operators publish the evidence and activation window before the change.
+3. Published community-progress criteria show broad readiness, not only a top
+   guild rush; individual progress distribution is also visible in aggregated,
+   privacy-safe form.
+4. The next stage's quest, boss, hunting-zone and event bundle has passed tests.
+5. The required balance review covers class, hunting, economy, event and abuse
+   telemetry.
+6. Operators publish the required community/individual progress overview plus
+   the supporting evidence, approval and activation window before the change.
 
-Exact thresholds and minimum durations are `UNDER REVIEW`. This model avoids both
-arbitrary operator unlocks and top-guild rush control.
+Exact thresholds, telemetry bands, publication details and review authority are
+`UNDER REVIEW`. An observation window may be proposed as evidence, but cannot
+silently become a mandatory calendar lock. This model avoids arbitrary operator
+unlocks and top-guild rush control without forcing a fixed schedule.
 
 ## Candidate content bundles
 
@@ -80,14 +92,20 @@ Publish median, 25th/75th percentile and worst reasonable path for each cohort.
   days are not permanently lost and 10-hour daily play is not mandatory.
 - First-kill and rank rewards favor prestige/cosmetics over permanent combat power.
 - Guild objectives have per-account contribution and collusion/alt controls.
-- No new permanent power layer is used to extend Stage 5.
+- Stage 5 is only the end of the current proposed envelope. Stage 6+ and any
+  +10/+11/+12 or Minus beyond -5 are future review topics, not approved design or
+  implementation. The current confirmed maximum remains +9/-5 until a new
+  explicit decision changes it.
 
 ## Decisions required
 
 1. Approve or revise the five cap/Reborn rows.
-2. Choose hybrid readiness gates or another activation model.
+2. Define the community, stability, balance, economy and content readiness gates,
+   publication format and approval authority; no mandatory fixed interval.
 3. Choose the three weekly-hour analysis bands and desired median weeks per tier.
 4. Decide whether stage activation is permanent globally or seasonally replayed
    only through separate cosmetic/ranking tracks. Recommendation: permanent global
    progression with non-power seasonal competition.
 5. Approve one small content bundle per stage before implementation.
+6. Consider Stage 6+ only in a future explicit decision; no extension is implied
+   by this document.

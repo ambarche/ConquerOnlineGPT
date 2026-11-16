@@ -1,6 +1,6 @@
 # Classic Evolution — Event, Boss, PvP and Guild backlog
 
-Updated 2026-11-15. Every content item here is **PROPOSED** unless explicitly
+Updated 2026-11-16. Every content item here is **PROPOSED** unless explicitly
 marked otherwise. The original 134-concept Idea Atlas is not present; this backlog
 contains only the systems named in the user's master handoff. Competitor marketing
 was not treated as proof that an event is functional or balanced.
@@ -19,6 +19,24 @@ signals and repeat-pair limits, `P-IDEM` idempotent reward transaction, `P-CONTR
 server-authoritative contribution, `P-SNAP` roster/gear snapshot, `P-LEASH`
 authoritative area/path boundaries, `P-RATE` per-account cadence/cooldown.
 
+## Global participant/reward gate — CONFIRMED current design
+
+- An event starts only with at least two distinct legitimate players using
+  eligible accounts/sessions and different observed public IP addresses.
+- A different public IP is required by the current design but is not proof of a
+  different human. Account/session checks and approved participation/relationship
+  checks are additional requirements; proxy, NAT/shared-household, privacy and
+  collusion rules remain `UNDER REVIEW`.
+- If the minimum is not met, the event does not start. If legitimacy fails before
+  settlement, no automatic winner/reward is issued; cancellation or admin review
+  must follow the later approved lifecycle.
+- Reward decisions must remain server-authoritative, audited and idempotent. Exact
+  Boss/PvP/Guild/PvE reward amounts and types remain `UNDER REVIEW`.
+
+This gate applies to every candidate below and is additional to `P-AFK`, `P-ALT`,
+`P-WIN` and content-specific entry rules. Detailed process and the separate bug/
+suggestion workflows are in `COMMUNITY_GOVERNANCE.md`.
+
 ## P0 Event Engine — PROPOSED
 
 | Component | Purpose and rules | Entry / rewards | Protection / dependencies | Complexity / priority |
@@ -34,7 +52,8 @@ authoritative area/path boundaries, `P-RATE` per-account cadence/cooldown.
 | Admin control | Schedule, pause, cancel, settle/retry, inspect; no arbitrary silent winner edit | Privileged audited commands | Dual confirmation for destructive settlement changes | M / P0 |
 | Announcements | Local/global registration/start/result templates | No reward | Rate limit, localization, no untrusted formatting | S / P0 |
 
-First engine acceptance: one synthetic event survives restart, refuses duplicate
+First engine acceptance: one synthetic event enforces the legitimate-participant
+gate, refuses start/reward below it, survives restart, refuses duplicate
 registration/reward, resolves a tie deterministically, cleans its instance and
 replays its score/audit history.
 
@@ -147,7 +166,7 @@ All require the P0 contribution engine and an approved economy budget.
 | Monster Ecology | Dynamic hunting objectives based on population | Server-calculated target rotations | Hunter prestige/material budget | `P-RATE,P-CONTRIB`; `Q,W,C,R` | XL / P3 / S4? |
 | Tier Finale Chronicle | Stage-ending multi-system objective/record | Stage completion criteria | Permanent chronicle/title/cosmetic | `P-IDEM,P-SNAP`; `E,Q,B,G,S,R` | XL / P3 / each finale? |
 
-## Recommended first content order — PROPOSED
+## Recommended first content order — PROPOSED / NOT AUTHORIZED
 
 1. P0 Event Engine and reward/audit settlement with synthetic fixtures.
 2. One simple instanced **1v1 Arena** as the PvP lifecycle test.
@@ -158,4 +177,5 @@ All require the P0 contribution engine and an approved economy budget.
 
 This order proves reusable infrastructure across PvP, Boss, Guild and PvE without
 mass implementation. The owner must approve the first live content selection and
-its reward budget.
+its reward budget. During the current gameplay-design pause no item in this list
+is an active implementation task.

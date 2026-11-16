@@ -29,6 +29,8 @@ not Windows 11, a selected client, live networking or a playable server.
 
 The real loopback socket/authentication work and later Phase 5 GMTest operations,
 RBAC/configuration and TCP listener/session foundation were subsequently
-implemented and tested. The current checkpoint is 17 projects and 201 tests; see
-`STATUS.md` and `PHASE_5.md`. Client packet/crypto work still waits for real 5517
-Windows 11 vectors and the validation gates.
+implemented and tested. Phase 6 later brought the solution to 20 projects and
+recorded 214 passing tests, but only added a seed-observation probe—not a physical
+client login. See `STATUS.md`, `PHASE_5.md` and `PROJECT_AUDIT_MATRIX.md`. Client
+packet/crypto work still waits for real 5517 Windows 11 vectors and validation
+gates.

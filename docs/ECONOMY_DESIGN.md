@@ -1,6 +1,6 @@
 # Classic Evolution — economy design guardrails
 
-Updated 2026-11-15. Guardrails marked `CONFIRMED` come from the master handoff.
+Updated 2026-11-16. Guardrails marked `CONFIRMED` come from direct owner decisions.
 Rates, prices, probabilities, rewards and time targets remain `UNDER REVIEW`.
 
 ## Confirmed objectives
@@ -13,9 +13,11 @@ Rates, prices, probabilities, rewards and time targets remain `UNDER REVIEW`.
 - Catch-up rewards effort without automatically granting maximum equipment.
 - PvP primarily rewards prestige, cosmetics, titles and bounded seasonal rewards.
 - Persistent characters and no routine wipes.
-- Final power cap +9/-5; no +10/+11/+12, Chi, Jiang/JiangHu or new permanent-power
-  system without explicit approval.
-- VIP/Auto Hunt is convenience, not direct PvP power.
+- Current power cap +9/-5. Stage 6+, +10/+11/+12 and Minus beyond -5 are possible
+  future review only; no extension, Chi, Jiang/JiangHu or new permanent-power
+  system may be designed/implemented without explicit approval.
+- Play-to-win: real money does not buy direct combat power. VIP/Auto Hunt is
+  bounded convenience, not a combat or manual-drop advantage.
 
 ## Currency and material ledger
 
@@ -80,11 +82,31 @@ Do not reduce current best equipment to an automatic login reward.
 
 ## VIP and Auto Hunt economic boundary
 
-Auto Hunt must use the same legal drop tables, inventory limits, movement and
-anti-abuse checks as manual play. Server-side entitlement/time accounting is
-required. Proposed safeguards include daily/weekly time wallets, no unattended
-event registration and no bypass of map, boss or PvP restrictions. Exact limits
-and VIP price/duration are open decisions.
+Manual hunting uses the normal drop chance for every player, whether the account
+has no VIP or VIP1–3. VIP must not increase manual drop eligibility or rate.
+
+Auto Hunt must use the same legal item tables, inventory limits, movement and
+anti-abuse checks as manual play, but active Auto Hunt has a small output penalty.
+`90%` of the standard drop rate is a **PROPOSED initial simulation value**, not a
+final balance setting and not an implemented value. Server-side entitlement/time
+accounting is required. Proposed safeguards include daily/weekly time wallets, no
+unattended event registration and no bypass of map, boss or PvP restrictions.
+Exact penalty, limits and VIP price/duration are open decisions.
+
+Balance compares total farming output rather than one percentage. Each scenario
+must include kills/minute, damage, effective uptime, travel/inventory downtime,
+death/consumable costs, time-wallet availability, drops, Silver and market value.
+A lower per-drop multiplier can still overproduce if unattended uptime is much
+higher, so the multiplier cannot be approved in isolation.
+
+## Class hunting and leveling evidence
+
+Every class must have viable EXP and farming routes. For each approved map,
+monster, gear and progression band, measure EXP/hour, monsters/minute, damage,
+drops, Silver and Reborn progress, including downtime and costs. Compare
+distributions for all six classes and manual/Auto Hunt scenarios; exact target
+bands, EXP rates and drop rates remain `UNDER REVIEW`. See
+`GAMEPLAY_BALANCE.md`.
 
 ## Balance evidence before public launch
 
@@ -102,4 +124,7 @@ and VIP price/duration are open decisions.
 - Upgrade success/pity model and Silver costs.
 - Offline market currency support and fee policy.
 - Boss contribution weights and reward budget.
-- VIP account scope, duration and Auto Hunt time limits.
+- VIP account scope, duration, Auto Hunt time limits and final drop penalty after
+  total-yield simulation (`90%` is only a proposed test input).
+- EXP/drop rates and per-class farming/leveling target bands.
+- Stage 6+ remains future review; no higher equipment cap is approved.

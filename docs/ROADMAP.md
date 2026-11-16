@@ -1,85 +1,78 @@
-# Classic Evolution — controlled development roadmap
+# Classic Evolution — corrected dual-track roadmap
 
-Updated 2026-11-16. Phases follow the owner’s required order. Design may proceed
-in parallel, but no phase is complete until its executable evidence gate passes.
-Only GMTest/Development may run; Main is inactive until explicit approval.
+Updated 2026-11-16 after the project audit. This roadmap separates technical
+delivery from game-design approval. It does **not** authorize or start a new phase.
+Only GMTest/Development may eventually run; Main remains inactive until explicit
+owner approval.
 
-| Phase | Scope | Current status | Exit gate |
-| --- | --- | --- | --- |
-| A — Current state/client audit | Source inventory, real client inventory, compatibility matrix, core/client recommendation | Static audit TESTED; fresh core and 5517-first/5987-reserve CONFIRMED; final client UNDER REVIEW | Runtime evidence still required for final client |
-| B — GMTest infrastructure | Realm descriptor, separate test DB/config/secrets/logs/grants, allowlist, reset/backup scripts | Descriptor/secret/RBAC/config/audit foundation IMPLEMENTED / TESTED; durable infrastructure PARTIAL | Isolation, access, migration, reset, backup/restore and durable secret/audit tests |
-| C — Networking foundation | TCP transport/framing/lifecycle, auth contracts, loopback/error tests | Listener/session/socket/auth foundation plus evidence-only 5517 seed probe IMPLEMENTED / TESTED; real adapter BLOCKED on capture | Selected request/response/crypto state, reconnect/soak and captured negative cases |
-| D — First playable client | Account login, character create/select/persist, world/map, walk/run/jump/Old Jump | BLOCKED before physical 5517 request; Windows procedure ready, endpoint rewrite unresolved | GMTest Windows 11 client completes login→world→movement; reconnect/negative cases pass |
-| E — Gameplay foundation | Combat/classes/skills, monsters, items/inventory/drops/trade/upgrades/Reborn | Domain rules partial; runtime PROPOSED | Six-class transactional vertical slice and restart/recovery tests |
-| F — Admin and game configuration | RBAC, command backend, config/monster/drop/event editors, log viewer/audit | RBAC/command/config in-memory foundation IMPLEMENTED / TESTED; adapters/persistence PROPOSED | Persistent identity/audit/config, secure GMTest interface and viewer |
-| G — Event engine/progression | Scheduler/manual controls, first PvP/PvE/Guild/Boss, Stage manager, economy tools | PROPOSED / stages UNDER REVIEW | Reusable lifecycle and four bounded fixtures pass abuse/restart/reward tests |
-| H — Advanced/public systems | VIP/Auto Hunt, detectors, website/rankings, monitoring, disaster recovery, Main | PROPOSED / Main BLOCKED | Owner decisions plus security/load/restore/Windows/public launch gates |
+## Status vocabulary
 
-## Phase A result and recommendation
+- `TESTED FOUNDATION`: a bounded component passed its recorded automated tests;
+  it is not a playable system unless its end-to-end acceptance gate also passed.
+- `PARTIAL`: some prerequisites/evidence exist, but the area gate has not passed.
+- `DESIGN ONLY`: documented intent without runtime implementation.
+- `MISSING`: required capability does not exist.
+- `BLOCKED`: progress requires missing evidence or an owner decision.
+- `PARKED`: not authorized to start during the current design/evaluation pause.
 
-Drive `CQ GPT` was reachable. Available clients are 4267, 5517, modified 5987
-and 6090; exact 5165, 5187 and 5518 clients are absent. The current recommendation
-is 5517 first in GMTest, 5987 as reserve research, 4267/6090 as comparison only.
-The fresh modular core remains recommended. No client is final and no login passed.
+The evidence matrix is `PROJECT_AUDIT_MATRIX.md`. Historical phase/checkpoint
+names are preserved in Git, but must be read as bounded slices: Phase 5 delivered
+foundations; Phase 6 delivered a seed-observation probe and did not reach a real
+client login.
 
-## Phase 5 B/C result and Phase 6 evidence boundary
+## Technical Development
 
-Completed in the current slice:
+| ID | Area | Prerequisites | Acceptance criteria | Current status | Main dependencies |
+| --- | --- | --- | --- | --- | --- |
+| TD-0 | Evidence and decision governance | Existing checkpoints/docs | One truthful matrix separates tested, untested, infrastructure, design, missing and client-dependent scope; contradictions corrected | Documentation audit complete; implementation `PARKED` | Owner approval of corrected roadmap |
+| TD-1 | Client evidence and final selection | Exact candidate artifacts, provenance/rights, isolated Windows procedure | One candidate passes artifact/launch, auth, handoff/crypto, character/world, movement/jump and rights gates; final selection explicitly approved | `PARTIAL / BLOCKED`; 5517 primary test candidate, modified 5987 reserve | Safe endpoint/bootstrap and physical runtime evidence |
+| TD-2 | Durable private GMTest operations | Security/realm design, synthetic data | Private provisioned realm with isolated DB/config/secrets/logs/grants, allowlist/firewall, migrations, reset and tested backup/restore | In-memory descriptor/secret/RBAC/config/audit `TESTED FOUNDATION`; durable realm `MISSING` | Persistent storage, secret and backup design |
+| TD-3 | Transport and edge controls | TD-2 and selected packet evidence | Existing socket gates plus packet count/type/state/rate controls, malformed/split/coalesced cases, reconnect and soak evidence | Generic TCP/session layer `TESTED FOUNDATION`; adapter-aware controls `MISSING` | TD-1 packet state/length evidence |
+| TD-4 | Persistence foundation | TD-2, approved schemas/security/backup model | Account/character/item migrations and transactional repositories pass concurrency, idempotency, restart, recovery and restore tests | `MISSING` | GMTest DB/secrets; gameplay data decisions |
+| TD-5 | Authentication, protocol and handoff | TD-1–TD-4 | Physical-client valid/invalid login, safe password verification, attempt policy, 1055/redirect, game crypto/handoff, expiry/replay/reconnect tests | Auth contracts/in-memory handoff/seed probe `TESTED FOUNDATION`; real adapter `BLOCKED` | Client vectors and persistent account store |
+| TD-6 | Character, world and movement | TD-4/TD-5 and client/map evidence | Create/select one character, enter Twin City, visibility/session/reconnect, authoritative walk/run/correction with two clients | `MISSING / BLOCKED` | Selected adapter, maps/assets, persistence |
+| TD-7 | 5065-style Old Jump | TD-6 and measured 5065 reference | Authoritative distance/cadence/collision/correction plus two-client visual behavior passes approved fixtures | `BLOCKED` | Reference measurements and client movement/animation evidence |
+| TD-8 | Gameplay runtime vertical slice | Approved GD-1–GD-6; TD-4–TD-7 | Six-class combat fixture, monster/EXP, inventory/equipment/drop/trade/upgrade/Reborn transaction and restart/recovery evidence | Narrow pure rules `TESTED FOUNDATION`; runtime `MISSING` | Approved formulas/economy and persistence/world |
+| TD-9 | Durable admin, observability and security | TD-2/TD-4 and runtime evidence | Persistent staff identity/RBAC/audit/config, monitoring, correction/appeal, calibrated detector/action gates and recovery tests | In-memory command/RBAC/config and anti-cheat policy `TESTED FOUNDATION`; integrations `MISSING` | Durable audit/data; live world/combat signals |
+| TD-10 | Content/event platform | TD-6–TD-9 plus approved GD-7–GD-10 | Team/Guild, Quest, Event, Boss-contribution and atomic reward engines; one bounded restart/idempotency/abuse fixture each | `MISSING`; architecture/backlog `DESIGN ONLY` | World/combat/economy/admin/security |
+| TD-11 | Public operations | All prior gates and explicit owner approval | Windows/load/soak/security/restore/incident-response evidence and deliberate Main promotion | `BLOCKED BY POLICY` | Entire GMTest evidence chain |
 
-1. Strict non-public GMTest descriptor and environment-only credential reference.
-2. Realm-scoped deny-by-default RBAC, shared audited admin command boundary and
-   immutable versioned configuration prototype.
-3. Real TCP listener/session supervisor with global/per-IP connection limits,
-   I/O deadlines/byte budgets, overload rejection and graceful shutdown.
-4. Loopback split-byte, EOF, idle timeout, overload, abusive byte budget,
-   32-client short load and shutdown tests.
-5. Static 5517 login/game/world/movement research with contradictions and an
-   explicit capture plan; no guessed adapter or compatibility claim.
+## Game Design
 
-Phase 6 statically confirmed physical-client layouts for outbound seed `1059`,
-auth response field offsets `1055` and decrypted game connect `1052`. The fresh
-implementation sends only the exact seed and records a sanitized reply byte
-count on loopback. It does not parse credentials or claim authentication. Windows
-hash/setup/start scripts are ready; the physical client and a safe `Server.dat`
-loopback configuration have not run.
+| ID | Area | Prerequisites | Acceptance criteria | Current status | Main dependencies |
+| --- | --- | --- | --- | --- | --- |
+| GD-0 | Rule/status registry | Direct owner decisions | Every rule has CONFIRMED/PROPOSED/UNDER REVIEW status; conflicts and open decisions are explicit | Current audit complete; continuous | `PROJECT_SPEC.md`, `DECISIONS.md` |
+| GD-1 | Class balance and combat | Six confirmed classes; classic identity; skill evidence | Roles, strengths, weaknesses, counterplay, Reborn-combination risks, Archer Fly/structure behavior and measurable scenarios approved; formulas approved separately | Direction `CONFIRMED`; role/formula matrix `MISSING / UNDER REVIEW` | Client skill/animation limits; legacy evidence only as reference |
+| GD-2 | Hunting and leveling | GD-1 plus monster/zone assumptions | Approved class bands for EXP/hour, monsters/minute, damage, drops, Silver and Reborn progress; each class has viable path | Measurement set `CONFIRMED`; values/model `MISSING` | Combat/monster assumptions and economy cohorts |
+| GD-3 | Equipment, upgrades and Reborn application | Confirmed +9/-5, max-two thresholds/free choice | Stage availability, recipes/materials, success/failure/pity, bind/trade rules, Reborn reset/application and transaction rules approved | Caps/eligibility `CONFIRMED`; mechanics `UNDER REVIEW` | GD-1/GD-2 and economy model |
+| GD-4 | Economy and reward model | GD-2/GD-3 | Source/sink ledger, cohort/percentile simulation, market rules, upgrade affordability, reward budgets and play-to-win audit approved | Guardrails `CONFIRMED`; numeric model `DESIGN ONLY / UNDER REVIEW` | Telemetry/simulation and content assumptions |
+| GD-5 | VIP and Auto Hunt | GD-2/GD-4 plus security model | Manual drops unchanged; total-yield scenarios approved; time wallet, entitlement scope and final Auto Hunt penalty approved | Tiers/eligibility/manual rule/penalty direction `CONFIRMED`; `90%` only `PROPOSED` test input | Economy simulation and anti-abuse policy |
+| GD-6 | Evolution Stages | GD-2–GD-5 and readiness telemetry design | Community/readiness gates, balance review, public community/individual overview, communication/rollback approved; no fixed interval/no wipe | Governance direction `CONFIRMED`; Stage 1–5 caps/targets `PROPOSED`; Stage 6+ future review only | Economy/content/security readiness evidence |
+| GD-7 | Events, Bosses, PvP and Guild Wars | GD-1/GD-4 plus team/guild concepts | For each selected fixture: purpose, entry, scoring, reward budget, abuse controls/dependencies; legitimate-participant gate and no-reward failure path approved | Catalogue and engine `DESIGN ONLY`; legitimacy direction `CONFIRMED`; rewards open | World/combat, Guild/Team, economy ledger |
+| GD-8 | Security and abuse design | GD-1–GD-7 | Combat/economy/event threat models, evidence thresholds, action gates, appeal/correction and no weak-signal sanctions approved | Core anti-cheat policy `CONFIRMED / TESTED FOUNDATION`; live rules/integrations `PARTIAL` | Runtime authoritative signals and durable audit |
+| GD-9 | Bug reports and suggestions | Admin/audit/reward governance | Intake/evidence/reproduction/test/admin review states, manual reward criteria, RBAC/audit/idempotency and privacy approved | Process direction `CONFIRMED`; implementation/rewards `MISSING / UNDER REVIEW` | Durable identity/audit and economy ledger |
+| GD-10 | Quests, content and cosmetics | Client capability/rights plus GD-4/GD-6 | First bounded specification has purpose, entry, reward budget, abuse controls, dependencies, asset rights and fallback | Candidate backlog `PROPOSED` | Client assets/IDs, Quest/World platform |
+| GD-11 | Continuous balance/readiness review | Telemetry from approved/running systems | Published stage/server overview, class/economy outlier review and controlled change process without routine wipes | Requirement direction `CONFIRMED`; mechanism `MISSING` | Observability, configuration and all design models |
 
-Next P0 work:
+## Corrected development order — proposal only
 
-1. Verify a safe 5517 account-endpoint configuration, then run the physical client
-   in Windows 11 private GMTest against the seed probe and return sanitized evidence.
-2. Confirm the request length/cipher and response total length from deliberately
-   non-secret vectors; convert only confirmed fields into the 5517 auth adapter.
-3. Capture the game handoff/DH exchange and convert only independently confirmed vectors;
-   add malformed/split/coalesced/state-transition tests and packet count/rate caps.
-4. Add synthetic account/password persistence, attempt limiting and migrations
-   behind the implemented GMTest secret boundary.
-5. Compose listener → 5517 adapter → authentication → one-use game handoff.
-6. Then implement character selection/persistence and the first map/movement slice.
+1. Owner reviews/approves this audit and roadmap; no implementation begins.
+2. Complete GD-1 Class Balance & Combat Design v1.
+3. Define GD-2 hunting/leveling measurements and GD-3 equipment/Reborn mechanics.
+4. Build the GD-4 economy model, then evaluate GD-5 VIP/Auto Hunt total yield.
+5. Finalize GD-6 Evolution readiness/caps and GD-7/GD-8 content/security rules.
+6. Complete GD-9 community workflows and select one bounded GD-10 content spec.
+7. Only after a separate implementation approval, resume TD-1/TD-2/TD-3; then
+   TD-4/TD-5, TD-6, TD-7, TD-8, TD-9, TD-10 and finally TD-11.
 
-## Client decision workstream
+Design and technical evidence may later proceed in parallel only where their
+dependencies permit. An approved design does not mean its implementation started;
+a tested foundation does not mean its product-level acceptance gate passed.
 
-The owner approved 5517 first and 5987 as reserve. Run 5517 through the same gates:
+## Recommended first next task — awaiting owner approval
 
-- exact artifact/provenance and Windows 11 dependency behavior;
-- auth bytes/password protection and bad-login/lockout behavior;
-- redirect, DH/key/IV/cipher transition and post-handshake framing;
-- character create/select and first map entry;
-- movement/jump fields, correction and reconnect;
-- distribution/asset/source rights.
-
-Albetros 5518 is a close source reference, not proof that 5517 is compatible.
-Korolos/Impulse provide independent comparisons. Final selection waits for V0–V6.
-
-## First playable/gameplay slice
-
-After B/C and an adapter gate: one synthetic account, one character, one map,
-authoritative walk/run, then measured Old Jump; one monster/combat fixture, one
-drop/inventory/equip transaction, one NPC quest/reward, reconnect/restart/audit.
-No mass events, bosses or Guild Wars precede this slice.
-
-## Remaining owner decision checkpoints
-
-1. Approve/revise Evolution Stage caps and hybrid activation model.
-2. Choose economy pace bands and later numeric upgrade/drop model.
-3. Choose VIP scope, duration/prices and Auto Hunt time wallet.
-4. Later approve first Event Engine fixtures and their reward budgets.
+Create and approve a documentation-only **Class Balance & Combat Design v1
+decision matrix** for all six classes: role, strengths, weaknesses, counterplay,
+Archer Fly/structure rules, shields/healing/Stigma, range/cooldowns, Reborn-
+combination risks and required measurement fixtures. Do not choose formulas or
+write gameplay code until that matrix is approved.

@@ -155,10 +155,12 @@ Add runtime components only when their contracts and evidence are concrete:
 6. Declarative content modules for NPCs, quests, rewards and garment access.
 7. Trusted anti-cheat detector adapters plus atomic checkpoint/effect delivery.
 
-The next unfinished milestone is a capture-driven 5517 login/game adapter and
-synthetic persistent account edge, followed by character/world state. The owner
-has approved 5517 first and 5987 reserve, but actual 5517 Windows 11 evidence is
-still missing. See `VALIDATION_5165.md` for acceptance gates.
+The first parked technical dependency remains a capture-driven 5517 login/game
+adapter and synthetic persistent account edge, followed by character/world state.
+It is **not an active or authorized phase** during the gameplay-design pause. The
+owner has approved 5517 first and 5987 reserve, but actual 5517 Windows 11 evidence
+is still missing. Gameplay design gates and technical delivery are now separated
+in `ROADMAP.md`; see `VALIDATION_5165.md` for client acceptance gates.
 
 ## Target bounded contexts
 
@@ -211,7 +213,8 @@ score/contribution events. Rewards go through the same transactional economy
 boundary. Evolution Stage policy is a server-side capability gate consulted by
 upgrade, Reborn, drop, quest, event, shop and admin paths; no UI-only enforcement.
 
-See `EVENT_IDEA_BACKLOG.md`, `EVOLUTION_STAGES.md`, `ECONOMY_DESIGN.md` and
+See `GAMEPLAY_BALANCE.md`, `COMMUNITY_GOVERNANCE.md`,
+`EVENT_IDEA_BACKLOG.md`, `EVOLUTION_STAGES.md`, `ECONOMY_DESIGN.md` and
 `ROADMAP.md`. Admin, configuration, RBAC, logging, security and realm details live
 in their named documents. Proposed content does not expand the implemented module
 list.

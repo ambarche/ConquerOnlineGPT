@@ -25,12 +25,19 @@ EXE/DLL датотеки и legacy solutions не се стартувани.
 - `ClassicEvolution.Operations`: строг GMTest descriptor, secret references,
   realm-scoped RBAC, admin audit и versioned configuration foundation.
 - `ClassicEvolution.Protocol5165`: офлајн кандидатски frame decoder.
+- `ClassicEvolution.Protocol5517`: evidence-bounded 1059 seed, decrypted 1052
+  shape и sanitized observation handler; не е login adapter.
+- `ClassicEvolution.GMTest`: loopback-only seed-observation host; не е
+  provisioned realm и не прави authentication.
 - `ClassicEvolution.Server`: офлајн bootstrap и дијагностички CLI.
 
-Последната целосна проверка има **201 поминати тестови**, 0 неуспешни, и
-**17 поминати CLI проверки**. Тоа не значи дека веќе има playable server:
+Последната целосна проверка има **214 поминати тестови**, 0 неуспешни/
+прескокнати, во solution со **20 проекти**. Постарите 17 CLI проверки
+остануваат забележани, но не беа повторени бидејќи Server CLI не се смени.
+Тоа не значи дека веќе има playable server:
 5517 client login/crypto adapter, database, character/world entry, Auto Hunt loop,
-Old Jump, detector и реален client handshake остануваат за следните фази.
+Old Jump, detector и реален client handshake не постојат. Сите нови
+имплементации се PARKED до посебно одобрување.
 
 Главни документи:
 
@@ -38,7 +45,10 @@ Old Jump, detector и реален client handshake остануваат за с
 - [Одлуки и отворени избори](docs/DECISIONS.md)
 - [Вистински source inventory](docs/SOURCE_INVENTORY.md)
 - [Тековен технички статус](docs/STATUS.md)
+- [Прецизна project-audit матрица](docs/PROJECT_AUDIT_MATRIX.md)
 - [Архитектура](docs/ARCHITECTURE.md)
+- [Class/combat/hunting balance](docs/GAMEPLAY_BALANCE.md)
+- [Event integrity, bug reports и suggestions](docs/COMMUNITY_GOVERNANCE.md)
 - [Evolution Stages](docs/EVOLUTION_STAGES.md)
 - [Event backlog](docs/EVENT_IDEA_BACKLOG.md)
 - [Economy design](docs/ECONOMY_DESIGN.md)
