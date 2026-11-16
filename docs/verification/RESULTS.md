@@ -1,42 +1,41 @@
-# Verification results — 2026-11-16
+# Verification results — 2026-11-16 Phase 6
 
 Environment: Debian 13 linux-x64, Microsoft .NET SDK 10.0.404/runtime 10.0.15.
 Fresh code only; no archived EXE/DLL, legacy build, script, SQL or client executed.
 
 | Check | Result |
 | --- | --- |
-| Locked restore after adding Operations/listener foundation | PASS; 17 projects |
+| Locked restore after adding Phase 6 projects | PASS; 20 projects |
 | Full Release build, warnings as errors | PASS: 0 warnings / 0 errors |
 | Core/config tests | PASS: 36 |
-| Candidate protocol tests | PASS: 24 |
+| Candidate Protocol5165 tests | PASS: 24 |
 | Gameplay policy tests | PASS: 48 |
 | Anti-cheat policy/snapshot tests | PASS: 26 |
 | Transport/pump/socket/listener tests | PASS: 25 |
 | Auth/game handoff-ticket tests | PASS: 10 |
 | Authentication service tests | PASS: 10 |
 | Operations/GMTest/RBAC/config tests | PASS: 22 |
-| Total automated tests | **PASS: 201; 0 failed; 0 skipped** |
-| Existing fresh-host CLI smoke checks | **PASS: 17; not rerun because CLI unchanged** |
-| Windows 11 execution | NOT RUN |
-| Selected-client handshake/login/map/movement | NOT RUN |
-| 5065-style Old Jump | NOT IMPLEMENTED / NOT VALIDATED |
-| Live detector/action gating/ban persistence | NOT IMPLEMENTED |
-| Persistent account/password/client authentication | NOT IMPLEMENTED |
+| Protocol5517 seed/connect/observation tests | PASS: 13 |
+| Total automated tests | **PASS: 214; 0 failed; 0 skipped** |
+| New GMTest host help | PASS; explicit loopback/observation warning shown |
+| Existing fresh-server CLI smoke checks | Prior PASS: 17; not rerun because server CLI unchanged |
+| Windows 11 scripts | AUTHORED / NOT RUN |
+| Physical 5517 client launch or connection | **NOT RUN** |
+| Selected-client authentication/login | **NOT IMPLEMENTED / NOT TESTED** |
+| Character/map/movement and 5065 Old Jump | NOT IMPLEMENTED / NOT VALIDATED |
 
-Transport evidence now includes actual IPv4 loopback listener/session execution:
-arbitrary split input and EOF, partial send behavior, cancellation, idle receive
-deadline, global/per-IP overload rejection, inbound and pre-send outbound byte
-budgets, 32 concurrent short connections and graceful shutdown with no active
-sessions. Packet count/type/state and reconnect soak wait for the selected adapter.
+The 13 new tests verify the exact eight-byte type `1059` encoder, the strict
+physical-static-confirmed decrypted 28-byte type `1052` shape, malformed lengths
+and types, partial sends, fragmented opaque input, EOF, timeout, byte cap and
+sanitized observation records. One test uses a real IPv4 loopback TCP listener.
+It is explicitly not a physical-client login or handshake.
 
-Operations evidence covers strict private GMTest parsing and resource/secret
-isolation, environment secret resolution, default-deny realm RBAC, expiry and
-suspension, custom PM grants, audited allowed/denied/duplicate/failed commands,
-audit failure behavior, configuration bounds, optimistic versions, restart gates,
-audit-before-publish and rollback. The stores are in memory and no realm/database/
-Admin Panel is deployed.
+`phase6_protocol5517_targeted.trx` is the targeted development run. The nine
+`phase6final_*.trx` files are the final whole-solution run. Phase 1–5 artifacts
+remain historical. The full locked restore, Release build and all 214 tests were
+run after the final source changes; documentation-only updates followed.
 
-The full locked restore, Release build and all 201 tests were run once after the
-solution/code changes. CLI/server code was unchanged, so the already-passing 17
-CLI checks were deliberately not repeated. The eight `phase5final_*.trx` files
-are the current integration evidence; older phase artifacts remain historical.
+The physical PE was disassembled as data to establish static message facts, but
+no binary was loaded/executed. Windows 11, endpoint/bootstrap, real client reply,
+request/password crypto, response, redirect, DH, world entry and movement all
+remain outside the executed evidence boundary.

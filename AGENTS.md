@@ -56,8 +56,14 @@ systems. Use these status labels consistently: `CONFIRMED`, `PROPOSED`,
   must be isolated.
 - The current GMTest descriptor, in-memory RBAC/admin audit/configuration runtime
   and protocol-neutral TCP listener are test foundations, not a deployed realm or
-  public service. Do not wire a protocol adapter until captured client evidence
-  defines its handshake, framing and state transitions.
+  public service. `Protocol5517` may expose only physical-client-confirmed static
+  shapes and the sanitized loopback seed observation. Do not decode credentials,
+  call authentication, encode redirect or wire crypto/game state until captured
+  client evidence defines each request/response length and transition.
+- Phase 6 physical-client testing follows `docs/PHASE_6_WINDOWS_GMTEST.md`: exact
+  hashes, standard user, loopback-only, disposable non-secret input and sanitized
+  logs. Scripts must never edit `Server.dat` or launch unknown client binaries.
+  A loopback/synthetic reply count is not a real login or compatibility claim.
 - Admin interfaces share one server-side command/RBAC/audit backend. Authorization
   is deny-by-default, realm-scoped and invariant-bound; Owner/staff/VIP never
   bypass anti-cheat or confirmed gameplay maxima. Never expose arbitrary SQL,

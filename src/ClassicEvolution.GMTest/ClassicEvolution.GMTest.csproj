@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../ClassicEvolution.Operations/ClassicEvolution.Operations.csproj" />
+    <ProjectReference Include="../ClassicEvolution.Protocol5517/ClassicEvolution.Protocol5517.csproj" />
+    <ProjectReference Include="../ClassicEvolution.Transport/ClassicEvolution.Transport.csproj" />
+  </ItemGroup>
+</Project>

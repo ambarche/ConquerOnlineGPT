@@ -15,8 +15,10 @@ ClassicEvolution.Server (currently offline composition and diagnostics)
   │     classes, Taoist specialization, Reborn, item limits, VIP and potency boundary
   ├── ClassicEvolution.AntiCheat
   │     trusted-evidence policy, warning/block/recheck/ban decisions and snapshots
-  └── ClassicEvolution.Protocol5165
-        bounded candidate post-handshake frame decoder (research adapter only)
+  ├── ClassicEvolution.Protocol5165
+  │     bounded candidate post-handshake frame decoder (research adapter only)
+  └── ClassicEvolution.Protocol5517
+        confirmed seed/connect shapes plus sanitized seed observation session
 
 Independent infrastructure contracts (not wired into the Server yet)
   ├── ClassicEvolution.Transport
@@ -27,6 +29,9 @@ Independent infrastructure contracts (not wired into the Server yet)
   │     protocol-neutral account/password/audit boundary and handoff issue
   └── ClassicEvolution.Operations
         strict GMTest descriptor, secret refs, RBAC/admin audit and versioned config
+
+ClassicEvolution.GMTest (loopback-only Phase 6 observation host)
+  └── Transport + Operations + Protocol5517; no authentication or client launch
 ```
 
 The fresh solution has no dependency on an archived project, executable, DLL,
@@ -58,6 +63,20 @@ declared length, uint16 type, payload and eight opaque trailer bytes. It is for
 already decrypted post-handshake bytes. Authentication, redirect, DH/key exchange,
 crypto and gameplay message schemas remain separate and unimplemented. The 4096
 default cap is a local diagnostic limit, not a claimed protocol maximum.
+
+`Protocol5517` implements the physical-client/static-confirmed 8-byte type `1059`
+seed encoder and a strict parser for the already-decrypted 28-byte type `1052`
+body. Its session handler sends only the seed, zeroes receive buffers, records
+only byte counts/outcomes and closes at 4096 bytes, EOF or timeout. It deliberately
+does not parse, retain or log the credential-bearing reply and does not call the
+authentication boundary because the login request layout is unresolved.
+
+`GMTest` is a separate host using the existing strict realm loader and TCP session
+supervisor. It hard-codes loopback binding, conservative limits and sanitized
+JSONL output. It has no public bind option, credential resolution, database,
+client launcher, auth response, redirect or game listener. This preserves the
+modular architecture while collecting the first evidence needed for a real
+adapter.
 
 `Transport` defines protocol-neutral async connection/byte-handler interfaces.
 Its bounded pump accepts arbitrary inbound chunking, handles partial outbound
@@ -124,8 +143,9 @@ client evidence form one versioned contract.
 
 Add runtime components only when their contracts and evidence are concrete:
 
-1. Add a selected version adapter containing auth, handshake/crypto and message
-   codecs. Candidate adapters must pass the same gameplay-domain tests.
+1. Extend the evidence-bounded 5517 adapter with captured auth request/response,
+   then handshake/crypto and message codecs. Candidate adapters must pass the
+   same gameplay-domain tests; observation is not authentication.
 2. Persistent account/password adapter and redirect mapping around the implemented
    authentication/handoff contracts, followed by a distributed design if needed.
 3. Durable structured audit/redaction, GMTest database migrations and synthetic

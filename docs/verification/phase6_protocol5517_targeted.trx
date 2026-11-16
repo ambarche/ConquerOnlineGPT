@@ -1,0 +1,106 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TestRun id="70d2c0f1-0875-4b10-afef-e1017d5b0fc5" name="@61752eb7249b 2026-11-16 01:59:56" xmlns="http://microsoft.com/schemas/VisualStudio/TeamTest/2010">
+  <Times creation="2026-11-16T01:59:56.4031279+01:00" queuing="2026-11-16T01:59:56.4031279+01:00" start="2026-11-16T01:59:55.7121668+01:00" finish="2026-11-16T01:59:56.4436935+01:00" />
+  <TestSettings name="default" id="44128e61-0711-4390-9a1b-d4e8c5993242">
+    <Deployment runDeploymentRoot="_61752eb7249b_2026-11-16_01_59_56" />
+  </TestSettings>
+  <Results>
+    <UnitTestResult executionId="343b9536-edb6-4331-83e3-73c38bfbf657" testId="94ecedf3-32b8-8068-3702-b527a3d7a28c" testName="ClassicEvolution.Protocol5517.Tests.VerifiedMessageTests.GameConnectParserRejectsUnconfirmedShapes(length: 28, type: 1053)" computerName="61752eb7249b" duration="00:00:00.0000009" startTime="2026-11-16T01:59:56.2575987+01:00" endTime="2026-11-16T01:59:56.2576310+01:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="343b9536-edb6-4331-83e3-73c38bfbf657" />
+    <UnitTestResult executionId="1f058df0-fe02-408c-81c4-fdf15aa1d5b7" testId="7b2d0de0-10ee-73b5-3087-6cc4f71dc600" testName="ClassicEvolution.Protocol5517.Tests.VerifiedMessageTests.GameConnectParserRejectsMismatchedDeclaredLength" computerName="61752eb7249b" duration="00:00:00.0001491" startTime="2026-11-16T01:59:56.2583558+01:00" endTime="2026-11-16T01:59:56.2583922+01:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="1f058df0-fe02-408c-81c4-fdf15aa1d5b7" />
+    <UnitTestResult executionId="d8719d2f-9b4d-45f5-809b-ff2aebe742b8" testId="cec68c31-a9d4-3524-41d9-72174232dca8" testName="ClassicEvolution.Protocol5517.Tests.LoginObservationTests.ProbeHandlesPartialSendAndCountsSplitReplyWithoutPayloadLogging" computerName="61752eb7249b" duration="00:00:00.0376652" startTime="2026-11-16T01:59:56.2637996+01:00" endTime="2026-11-16T01:59:56.3016112+01:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="d8719d2f-9b4d-45f5-809b-ff2aebe742b8" />
+    <UnitTestResult executionId="5ba7cee1-4e42-4cc2-a575-b03f9cf2c2aa" testId="b946ec0b-4c82-ea54-f4ce-acc782d16dc4" testName="ClassicEvolution.Protocol5517.Tests.LoginObservationTests.ProbeStopsAtObservationLimit" computerName="61752eb7249b" duration="00:00:00.0012382" startTime="2026-11-16T01:59:56.3600139+01:00" endTime="2026-11-16T01:59:56.3600749+01:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="5ba7cee1-4e42-4cc2-a575-b03f9cf2c2aa" />
+    <UnitTestResult executionId="05eca63e-7e89-4dd9-adad-ff02bb00b07a" testId="9723e266-cbe4-ba2a-cab1-c6f94e69b6db" testName="ClassicEvolution.Protocol5517.Tests.VerifiedMessageTests.GameConnectParserRejectsUnconfirmedShapes(length: 29, type: 1052)" computerName="61752eb7249b" duration="00:00:00.0002572" startTime="2026-11-16T01:59:56.2568158+01:00" endTime="2026-11-16T01:59:56.2569642+01:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="05eca63e-7e89-4dd9-adad-ff02bb00b07a" />
+    <UnitTestResult executionId="8e3593bd-b918-48e2-9a33-046d15e5c811" testId="40ffd8cc-41da-52fc-bc9e-b69bea0e80e0" testName="ClassicEvolution.Protocol5517.Tests.LoginObservationTests.RealLoopbackProbeSendsSeedAndSanitizesFragmentedClientBytes" computerName="61752eb7249b" duration="00:00:00.0290537" startTime="2026-11-16T01:59:56.3018176+01:00" endTime="2026-11-16T01:59:56.3355053+01:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="8e3593bd-b918-48e2-9a33-046d15e5c811" />
+    <UnitTestResult executionId="267a7cb3-0fbf-467c-a2b8-fa961743d0da" testId="9fbfd1ed-d235-c44f-03c2-72643352a7e8" testName="ClassicEvolution.Protocol5517.Tests.VerifiedMessageTests.GameConnectParserReadsOnlyConfirmedDecryptedShape" computerName="61752eb7249b" duration="00:00:00.0136618" startTime="2026-11-16T01:59:56.2585387+01:00" endTime="2026-11-16T01:59:56.2609934+01:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="267a7cb3-0fbf-467c-a2b8-fa961743d0da" />
+    <UnitTestResult executionId="708d9d28-9600-4e48-ac61-ead69df6343f" testId="0c72e39c-e610-a042-03d2-c23f6330690b" testName="ClassicEvolution.Protocol5517.Tests.LoginObservationTests.ProbeReportsTimeoutWithoutClaimingAuthentication" computerName="61752eb7249b" duration="00:00:00.0009228" startTime="2026-11-16T01:59:56.3603264+01:00" endTime="2026-11-16T01:59:56.3603725+01:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="708d9d28-9600-4e48-ac61-ead69df6343f" />
+    <UnitTestResult executionId="67b6b04e-497a-4c69-97c2-a4ede6aaef83" testId="f1985b70-40ce-95fc-4a71-0681155afad1" testName="ClassicEvolution.Protocol5517.Tests.LoginObservationTests.ProbeReportsDisconnectBeforeClientReply" computerName="61752eb7249b" duration="00:00:00.0005370" startTime="2026-11-16T01:59:56.3609590+01:00" endTime="2026-11-16T01:59:56.3610225+01:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="67b6b04e-497a-4c69-97c2-a4ede6aaef83" />
+    <UnitTestResult executionId="a6b57b39-8b2b-4a96-a905-ed0d642cbdcb" testId="e78e02ee-e740-a698-61bd-e97432f58343" testName="ClassicEvolution.Protocol5517.Tests.VerifiedMessageTests.SeedEncoderWritesConfirmedLittleEndianLayout" computerName="61752eb7249b" duration="00:00:00.0003329" startTime="2026-11-16T01:59:56.2610981+01:00" endTime="2026-11-16T01:59:56.2613751+01:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="a6b57b39-8b2b-4a96-a905-ed0d642cbdcb" />
+    <UnitTestResult executionId="254ae7da-9b1f-44ae-8466-71df624cd352" testId="708d65fc-e23e-9a36-907c-c6743902f29b" testName="ClassicEvolution.Protocol5517.Tests.VerifiedMessageTests.GameConnectParserRejectsUnconfirmedShapes(length: 28, type: 1051)" computerName="61752eb7249b" duration="00:00:00.0029963" startTime="2026-11-16T01:59:56.2380629+01:00" endTime="2026-11-16T01:59:56.2464458+01:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="254ae7da-9b1f-44ae-8466-71df624cd352" />
+    <UnitTestResult executionId="fdce993c-361d-4794-b310-10711b1385a5" testId="4944548a-e30e-998e-6d59-455cf7657e56" testName="ClassicEvolution.Protocol5517.Tests.LoginObservationTests.UnknownReplyIsOpaqueEvidenceAndNeverAnAuthenticationResult" computerName="61752eb7249b" duration="00:00:00.0009521" startTime="2026-11-16T01:59:56.3606595+01:00" endTime="2026-11-16T01:59:56.3607553+01:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="fdce993c-361d-4794-b310-10711b1385a5" />
+    <UnitTestResult executionId="1fe10c17-5797-4822-b71b-bb7ede635c30" testId="f30c81b6-a262-0edd-33ec-3a84298de3cf" testName="ClassicEvolution.Protocol5517.Tests.VerifiedMessageTests.GameConnectParserRejectsUnconfirmedShapes(length: 27, type: 1052)" computerName="61752eb7249b" duration="00:00:00.0000040" startTime="2026-11-16T01:59:56.2574491+01:00" endTime="2026-11-16T01:59:56.2575133+01:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="1fe10c17-5797-4822-b71b-bb7ede635c30" />
+  </Results>
+  <TestDefinitions>
+    <UnitTest name="ClassicEvolution.Protocol5517.Tests.LoginObservationTests.UnknownReplyIsOpaqueEvidenceAndNeverAnAuthenticationResult" storage="/workspace/work/classicevolution/tests/classicevolution.protocol5517.tests/bin/release/net10.0/classicevolution.protocol5517.tests.dll" id="4944548a-e30e-998e-6d59-455cf7657e56">
+      <Execution id="fdce993c-361d-4794-b310-10711b1385a5" />
+      <TestMethod codeBase="/workspace/work/ClassicEvolution/tests/ClassicEvolution.Protocol5517.Tests/bin/Release/net10.0/ClassicEvolution.Protocol5517.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="ClassicEvolution.Protocol5517.Tests.LoginObservationTests" name="UnknownReplyIsOpaqueEvidenceAndNeverAnAuthenticationResult" />
+    </UnitTest>
+    <UnitTest name="ClassicEvolution.Protocol5517.Tests.VerifiedMessageTests.GameConnectParserRejectsUnconfirmedShapes(length: 29, type: 1052)" storage="/workspace/work/classicevolution/tests/classicevolution.protocol5517.tests/bin/release/net10.0/classicevolution.protocol5517.tests.dll" id="9723e266-cbe4-ba2a-cab1-c6f94e69b6db">
+      <Execution id="05eca63e-7e89-4dd9-adad-ff02bb00b07a" />
+      <TestMethod codeBase="/workspace/work/ClassicEvolution/tests/ClassicEvolution.Protocol5517.Tests/bin/Release/net10.0/ClassicEvolution.Protocol5517.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="ClassicEvolution.Protocol5517.Tests.VerifiedMessageTests" name="GameConnectParserRejectsUnconfirmedShapes" />
+    </UnitTest>
+    <UnitTest name="ClassicEvolution.Protocol5517.Tests.LoginObservationTests.ProbeReportsDisconnectBeforeClientReply" storage="/workspace/work/classicevolution/tests/classicevolution.protocol5517.tests/bin/release/net10.0/classicevolution.protocol5517.tests.dll" id="f1985b70-40ce-95fc-4a71-0681155afad1">
+      <Execution id="67b6b04e-497a-4c69-97c2-a4ede6aaef83" />
+      <TestMethod codeBase="/workspace/work/ClassicEvolution/tests/ClassicEvolution.Protocol5517.Tests/bin/Release/net10.0/ClassicEvolution.Protocol5517.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="ClassicEvolution.Protocol5517.Tests.LoginObservationTests" name="ProbeReportsDisconnectBeforeClientReply" />
+    </UnitTest>
+    <UnitTest name="ClassicEvolution.Protocol5517.Tests.LoginObservationTests.RealLoopbackProbeSendsSeedAndSanitizesFragmentedClientBytes" storage="/workspace/work/classicevolution/tests/classicevolution.protocol5517.tests/bin/release/net10.0/classicevolution.protocol5517.tests.dll" id="40ffd8cc-41da-52fc-bc9e-b69bea0e80e0">
+      <Execution id="8e3593bd-b918-48e2-9a33-046d15e5c811" />
+      <TestMethod codeBase="/workspace/work/ClassicEvolution/tests/ClassicEvolution.Protocol5517.Tests/bin/Release/net10.0/ClassicEvolution.Protocol5517.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="ClassicEvolution.Protocol5517.Tests.LoginObservationTests" name="RealLoopbackProbeSendsSeedAndSanitizesFragmentedClientBytes" />
+    </UnitTest>
+    <UnitTest name="ClassicEvolution.Protocol5517.Tests.LoginObservationTests.ProbeStopsAtObservationLimit" storage="/workspace/work/classicevolution/tests/classicevolution.protocol5517.tests/bin/release/net10.0/classicevolution.protocol5517.tests.dll" id="b946ec0b-4c82-ea54-f4ce-acc782d16dc4">
+      <Execution id="5ba7cee1-4e42-4cc2-a575-b03f9cf2c2aa" />
+      <TestMethod codeBase="/workspace/work/ClassicEvolution/tests/ClassicEvolution.Protocol5517.Tests/bin/Release/net10.0/ClassicEvolution.Protocol5517.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="ClassicEvolution.Protocol5517.Tests.LoginObservationTests" name="ProbeStopsAtObservationLimit" />
+    </UnitTest>
+    <UnitTest name="ClassicEvolution.Protocol5517.Tests.VerifiedMessageTests.GameConnectParserRejectsUnconfirmedShapes(length: 27, type: 1052)" storage="/workspace/work/classicevolution/tests/classicevolution.protocol5517.tests/bin/release/net10.0/classicevolution.protocol5517.tests.dll" id="f30c81b6-a262-0edd-33ec-3a84298de3cf">
+      <Execution id="1fe10c17-5797-4822-b71b-bb7ede635c30" />
+      <TestMethod codeBase="/workspace/work/ClassicEvolution/tests/ClassicEvolution.Protocol5517.Tests/bin/Release/net10.0/ClassicEvolution.Protocol5517.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="ClassicEvolution.Protocol5517.Tests.VerifiedMessageTests" name="GameConnectParserRejectsUnconfirmedShapes" />
+    </UnitTest>
+    <UnitTest name="ClassicEvolution.Protocol5517.Tests.LoginObservationTests.ProbeHandlesPartialSendAndCountsSplitReplyWithoutPayloadLogging" storage="/workspace/work/classicevolution/tests/classicevolution.protocol5517.tests/bin/release/net10.0/classicevolution.protocol5517.tests.dll" id="cec68c31-a9d4-3524-41d9-72174232dca8">
+      <Execution id="d8719d2f-9b4d-45f5-809b-ff2aebe742b8" />
+      <TestMethod codeBase="/workspace/work/ClassicEvolution/tests/ClassicEvolution.Protocol5517.Tests/bin/Release/net10.0/ClassicEvolution.Protocol5517.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="ClassicEvolution.Protocol5517.Tests.LoginObservationTests" name="ProbeHandlesPartialSendAndCountsSplitReplyWithoutPayloadLogging" />
+    </UnitTest>
+    <UnitTest name="ClassicEvolution.Protocol5517.Tests.LoginObservationTests.ProbeReportsTimeoutWithoutClaimingAuthentication" storage="/workspace/work/classicevolution/tests/classicevolution.protocol5517.tests/bin/release/net10.0/classicevolution.protocol5517.tests.dll" id="0c72e39c-e610-a042-03d2-c23f6330690b">
+      <Execution id="708d9d28-9600-4e48-ac61-ead69df6343f" />
+      <TestMethod codeBase="/workspace/work/ClassicEvolution/tests/ClassicEvolution.Protocol5517.Tests/bin/Release/net10.0/ClassicEvolution.Protocol5517.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="ClassicEvolution.Protocol5517.Tests.LoginObservationTests" name="ProbeReportsTimeoutWithoutClaimingAuthentication" />
+    </UnitTest>
+    <UnitTest name="ClassicEvolution.Protocol5517.Tests.VerifiedMessageTests.GameConnectParserReadsOnlyConfirmedDecryptedShape" storage="/workspace/work/classicevolution/tests/classicevolution.protocol5517.tests/bin/release/net10.0/classicevolution.protocol5517.tests.dll" id="9fbfd1ed-d235-c44f-03c2-72643352a7e8">
+      <Execution id="267a7cb3-0fbf-467c-a2b8-fa961743d0da" />
+      <TestMethod codeBase="/workspace/work/ClassicEvolution/tests/ClassicEvolution.Protocol5517.Tests/bin/Release/net10.0/ClassicEvolution.Protocol5517.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="ClassicEvolution.Protocol5517.Tests.VerifiedMessageTests" name="GameConnectParserReadsOnlyConfirmedDecryptedShape" />
+    </UnitTest>
+    <UnitTest name="ClassicEvolution.Protocol5517.Tests.VerifiedMessageTests.GameConnectParserRejectsUnconfirmedShapes(length: 28, type: 1053)" storage="/workspace/work/classicevolution/tests/classicevolution.protocol5517.tests/bin/release/net10.0/classicevolution.protocol5517.tests.dll" id="94ecedf3-32b8-8068-3702-b527a3d7a28c">
+      <Execution id="343b9536-edb6-4331-83e3-73c38bfbf657" />
+      <TestMethod codeBase="/workspace/work/ClassicEvolution/tests/ClassicEvolution.Protocol5517.Tests/bin/Release/net10.0/ClassicEvolution.Protocol5517.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="ClassicEvolution.Protocol5517.Tests.VerifiedMessageTests" name="GameConnectParserRejectsUnconfirmedShapes" />
+    </UnitTest>
+    <UnitTest name="ClassicEvolution.Protocol5517.Tests.VerifiedMessageTests.GameConnectParserRejectsMismatchedDeclaredLength" storage="/workspace/work/classicevolution/tests/classicevolution.protocol5517.tests/bin/release/net10.0/classicevolution.protocol5517.tests.dll" id="7b2d0de0-10ee-73b5-3087-6cc4f71dc600">
+      <Execution id="1f058df0-fe02-408c-81c4-fdf15aa1d5b7" />
+      <TestMethod codeBase="/workspace/work/ClassicEvolution/tests/ClassicEvolution.Protocol5517.Tests/bin/Release/net10.0/ClassicEvolution.Protocol5517.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="ClassicEvolution.Protocol5517.Tests.VerifiedMessageTests" name="GameConnectParserRejectsMismatchedDeclaredLength" />
+    </UnitTest>
+    <UnitTest name="ClassicEvolution.Protocol5517.Tests.VerifiedMessageTests.GameConnectParserRejectsUnconfirmedShapes(length: 28, type: 1051)" storage="/workspace/work/classicevolution/tests/classicevolution.protocol5517.tests/bin/release/net10.0/classicevolution.protocol5517.tests.dll" id="708d65fc-e23e-9a36-907c-c6743902f29b">
+      <Execution id="254ae7da-9b1f-44ae-8466-71df624cd352" />
+      <TestMethod codeBase="/workspace/work/ClassicEvolution/tests/ClassicEvolution.Protocol5517.Tests/bin/Release/net10.0/ClassicEvolution.Protocol5517.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="ClassicEvolution.Protocol5517.Tests.VerifiedMessageTests" name="GameConnectParserRejectsUnconfirmedShapes" />
+    </UnitTest>
+    <UnitTest name="ClassicEvolution.Protocol5517.Tests.VerifiedMessageTests.SeedEncoderWritesConfirmedLittleEndianLayout" storage="/workspace/work/classicevolution/tests/classicevolution.protocol5517.tests/bin/release/net10.0/classicevolution.protocol5517.tests.dll" id="e78e02ee-e740-a698-61bd-e97432f58343">
+      <Execution id="a6b57b39-8b2b-4a96-a905-ed0d642cbdcb" />
+      <TestMethod codeBase="/workspace/work/ClassicEvolution/tests/ClassicEvolution.Protocol5517.Tests/bin/Release/net10.0/ClassicEvolution.Protocol5517.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="ClassicEvolution.Protocol5517.Tests.VerifiedMessageTests" name="SeedEncoderWritesConfirmedLittleEndianLayout" />
+    </UnitTest>
+  </TestDefinitions>
+  <TestEntries>
+    <TestEntry testId="94ecedf3-32b8-8068-3702-b527a3d7a28c" executionId="343b9536-edb6-4331-83e3-73c38bfbf657" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="7b2d0de0-10ee-73b5-3087-6cc4f71dc600" executionId="1f058df0-fe02-408c-81c4-fdf15aa1d5b7" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="cec68c31-a9d4-3524-41d9-72174232dca8" executionId="d8719d2f-9b4d-45f5-809b-ff2aebe742b8" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="b946ec0b-4c82-ea54-f4ce-acc782d16dc4" executionId="5ba7cee1-4e42-4cc2-a575-b03f9cf2c2aa" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="9723e266-cbe4-ba2a-cab1-c6f94e69b6db" executionId="05eca63e-7e89-4dd9-adad-ff02bb00b07a" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="40ffd8cc-41da-52fc-bc9e-b69bea0e80e0" executionId="8e3593bd-b918-48e2-9a33-046d15e5c811" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="9fbfd1ed-d235-c44f-03c2-72643352a7e8" executionId="267a7cb3-0fbf-467c-a2b8-fa961743d0da" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="0c72e39c-e610-a042-03d2-c23f6330690b" executionId="708d9d28-9600-4e48-ac61-ead69df6343f" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="f1985b70-40ce-95fc-4a71-0681155afad1" executionId="67b6b04e-497a-4c69-97c2-a4ede6aaef83" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="e78e02ee-e740-a698-61bd-e97432f58343" executionId="a6b57b39-8b2b-4a96-a905-ed0d642cbdcb" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="708d65fc-e23e-9a36-907c-c6743902f29b" executionId="254ae7da-9b1f-44ae-8466-71df624cd352" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="4944548a-e30e-998e-6d59-455cf7657e56" executionId="fdce993c-361d-4794-b310-10711b1385a5" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="f30c81b6-a262-0edd-33ec-3a84298de3cf" executionId="1fe10c17-5797-4822-b71b-bb7ede635c30" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+  </TestEntries>
+  <TestLists>
+    <TestList name="Results Not in a List" id="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestList name="All Loaded Results" id="19431567-8539-422a-85d7-44ee4e166bda" />
+  </TestLists>
+  <ResultSummary outcome="Completed">
+    <Counters total="13" executed="13" passed="13" failed="0" error="0" timeout="0" aborted="0" inconclusive="0" passedButRunAborted="0" notRunnable="0" notExecuted="0" disconnected="0" warning="0" completed="0" inProgress="0" pending="0" />
+    <Output>
+      <StdOut>[xUnit.net 00:00:00.00] xUnit.net VSTest Adapter v3.1.4+50e68bbb8b (64-bit .NET 10.0.15)
+[xUnit.net 00:00:00.07]   Discovering: ClassicEvolution.Protocol5517.Tests
+[xUnit.net 00:00:00.11]   Discovered:  ClassicEvolution.Protocol5517.Tests
+[xUnit.net 00:00:00.13]   Starting:    ClassicEvolution.Protocol5517.Tests
+[xUnit.net 00:00:00.28]   Finished:    ClassicEvolution.Protocol5517.Tests
+</StdOut>
+    </Output>
+  </ResultSummary>
+</TestRun>

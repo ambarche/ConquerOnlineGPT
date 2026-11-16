@@ -58,6 +58,21 @@ credential logging. These are reference clues and defects—not a codec to copy.
 See `audit/CLIENT_5517_PROTOCOL_RESEARCH.md` for offsets, confidence and the
 runtime capture plan.
 
+Physical `Conquer.exe` disassembly now independently confirms: the `1059` handler
+reads a 32-bit seed at offset 4 and derives 16 `rand` bytes; the `1055` handler
+reads fields at offsets 4/8/12/16/20 and connects to address/port at 20/12; and
+the decrypted `1052` builder declares 28 bytes with fields at 4/8 and 16 bytes at
+12. It does **not** resolve the login request layout, the full `1055` wire length
+or the game DH/cipher transition. Legacy response implementations conflict at
+32/52/54/82 bytes, so no auth response was guessed.
+
+The fresh `Protocol5517` module now contains only the exact seed encoder, a strict
+parser for the confirmed decrypted 28-byte connect body and a loopback-only
+seed/reply-count observation handler. Thirteen synthetic/loopback tests pass on
+Linux. This is implementation evidence, not a real-client result: the Windows
+client has not run and the encrypted `Server.dat` loopback rewrite remains
+unverified.
+
 ## Evaluation order — CONFIRMED; final client UNDER REVIEW
 
 Use 5517 as the first GMTest client/adapter experiment and 5987 NewGeneration as

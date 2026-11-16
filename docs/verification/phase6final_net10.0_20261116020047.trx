@@ -1,0 +1,88 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TestRun id="2d63c5eb-e4d9-4afd-93df-190f4d8fabb6" name="@61752eb7249b 2026-11-16 02:00:46" xmlns="http://microsoft.com/schemas/VisualStudio/TeamTest/2010">
+  <Times creation="2026-11-16T02:00:46.2785421+01:00" queuing="2026-11-16T02:00:46.2785422+01:00" start="2026-11-16T02:00:45.0406915+01:00" finish="2026-11-16T02:00:46.3539163+01:00" />
+  <TestSettings name="default" id="f4fbf317-dd88-44a0-9955-2b5680a5f94e">
+    <Deployment runDeploymentRoot="_61752eb7249b_2026-11-16_02_00_46" />
+  </TestSettings>
+  <Results>
+    <UnitTestResult executionId="a953d01e-8556-4260-bba1-65d106c0847b" testId="53744d41-7df9-b2d1-5998-08697aa9118e" testName="ClassicEvolution.Authentication.Tests.AuthenticationServiceTests.AuditFailureRevokesNewTicketAndFailsClosed" computerName="61752eb7249b" duration="00:00:00.0316702" startTime="2026-11-16T02:00:46.0528873+01:00" endTime="2026-11-16T02:00:46.1214699+01:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="a953d01e-8556-4260-bba1-65d106c0847b" />
+    <UnitTestResult executionId="1c69fc74-b45d-4774-896d-9417c9b6ce19" testId="595393b2-dc3a-98f0-9632-70ad79b4f9e4" testName="ClassicEvolution.Authentication.Tests.AuthenticationServiceTests.DisabledOrLockedAccountFailsWithoutTicket(enabled: False, lockedMinutes: 0, reason: AccountDisabled)" computerName="61752eb7249b" duration="00:00:00.0052886" startTime="2026-11-16T02:00:46.1582866+01:00" endTime="2026-11-16T02:00:46.1584617+01:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="1c69fc74-b45d-4774-896d-9417c9b6ce19" />
+    <UnitTestResult executionId="fc68717f-7cc9-4428-a64b-704b81855033" testId="5e545766-e314-c823-a00e-22af35d2c398" testName="ClassicEvolution.Authentication.Tests.AuthenticationServiceTests.ValidCredentialsIssueOneUseHandoffAndSuccessAudit" computerName="61752eb7249b" duration="00:00:00.0006899" startTime="2026-11-16T02:00:46.2435774+01:00" endTime="2026-11-16T02:00:46.2436708+01:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="fc68717f-7cc9-4428-a64b-704b81855033" />
+    <UnitTestResult executionId="a956f927-f302-4ed1-b178-fb423cc67eae" testId="f3e8240e-c616-1c06-eaac-ee52159a13fa" testName="ClassicEvolution.Authentication.Tests.AuthenticationServiceTests.CredentialStoreFailureReturnsUnavailableAndDoesNotIssueTicket" computerName="61752eb7249b" duration="00:00:00.0005806" startTime="2026-11-16T02:00:46.1695214+01:00" endTime="2026-11-16T02:00:46.1714352+01:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="a956f927-f302-4ed1-b178-fb423cc67eae" />
+    <UnitTestResult executionId="b6b03629-b2ff-4e8a-886d-2e424a0245ec" testId="a8db0074-e1b6-eeef-3ed4-9b1f2d63a5a5" testName="ClassicEvolution.Authentication.Tests.AuthenticationServiceTests.UnknownAccountAndWrongPasswordHaveSamePublicResult" computerName="61752eb7249b" duration="00:00:00.0011176" startTime="2026-11-16T02:00:46.1671326+01:00" endTime="2026-11-16T02:00:46.1681670+01:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="b6b03629-b2ff-4e8a-886d-2e424a0245ec" />
+    <UnitTestResult executionId="bcb08cab-6319-43d9-aee8-f3eda6a867af" testId="ea3c7465-4d3f-cce6-2478-b4936b3dc456" testName="ClassicEvolution.Authentication.Tests.AuthenticationServiceTests.CancellationDuringSuccessAuditRevokesNewTicket" computerName="61752eb7249b" duration="00:00:00.0023498" startTime="2026-11-16T02:00:46.1715998+01:00" endTime="2026-11-16T02:00:46.1725454+01:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="bcb08cab-6319-43d9-aee8-f3eda6a867af" />
+    <UnitTestResult executionId="00313dc9-032b-4c98-801d-7f58e351ac94" testId="c2dc9ab5-c4e7-63fe-9c56-8df0bb92caff" testName="ClassicEvolution.Authentication.Tests.AuthenticationServiceTests.DisabledOrLockedAccountFailsWithoutTicket(enabled: True, lockedMinutes: 60, reason: AccountLocked)" computerName="61752eb7249b" duration="00:00:00.0004200" startTime="2026-11-16T02:00:46.1597098+01:00" endTime="2026-11-16T02:00:46.1597525+01:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="00313dc9-032b-4c98-801d-7f58e351ac94" />
+    <UnitTestResult executionId="8b1eef8c-3c3f-483b-b3bb-72f741350ce0" testId="723936ee-6c42-c7b2-bf43-c28a90da86b1" testName="ClassicEvolution.Authentication.Tests.AuthenticationServiceTests.AuditEventNeverContainsPasswordOrEncodedHash" computerName="61752eb7249b" duration="00:00:00.0394962" startTime="2026-11-16T02:00:46.1599112+01:00" endTime="2026-11-16T02:00:46.1669662+01:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="8b1eef8c-3c3f-483b-b3bb-72f741350ce0" />
+    <UnitTestResult executionId="3987a35f-34af-4226-88b0-614eafd8a1eb" testId="cde5cac3-f533-cc0d-491a-b67d921ea0c8" testName="ClassicEvolution.Authentication.Tests.AuthenticationServiceTests.InvalidInputIsRejectedBeforeCredentialLookup(login: &quot;player&quot;, password: &quot;&quot;)" computerName="61752eb7249b" duration="00:00:00.0004462" startTime="2026-11-16T02:00:46.1682866+01:00" endTime="2026-11-16T02:00:46.1686780+01:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="3987a35f-34af-4226-88b0-614eafd8a1eb" />
+    <UnitTestResult executionId="d2b65d7e-473a-437a-9d27-73c3dfa015db" testId="fc29c0fe-7d78-4328-caa2-a9941425e31d" testName="ClassicEvolution.Authentication.Tests.AuthenticationServiceTests.InvalidInputIsRejectedBeforeCredentialLookup(login: &quot;&quot;, password: &quot;secret&quot;)" computerName="61752eb7249b" duration="00:00:00.0003304" startTime="2026-11-16T02:00:46.1688604+01:00" endTime="2026-11-16T02:00:46.1691595+01:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="d2b65d7e-473a-437a-9d27-73c3dfa015db" />
+  </Results>
+  <TestDefinitions>
+    <UnitTest name="ClassicEvolution.Authentication.Tests.AuthenticationServiceTests.CancellationDuringSuccessAuditRevokesNewTicket" storage="/workspace/work/classicevolution/tests/classicevolution.authentication.tests/bin/release/net10.0/classicevolution.authentication.tests.dll" id="ea3c7465-4d3f-cce6-2478-b4936b3dc456">
+      <Execution id="bcb08cab-6319-43d9-aee8-f3eda6a867af" />
+      <TestMethod codeBase="/workspace/work/ClassicEvolution/tests/ClassicEvolution.Authentication.Tests/bin/Release/net10.0/ClassicEvolution.Authentication.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="ClassicEvolution.Authentication.Tests.AuthenticationServiceTests" name="CancellationDuringSuccessAuditRevokesNewTicket" />
+    </UnitTest>
+    <UnitTest name="ClassicEvolution.Authentication.Tests.AuthenticationServiceTests.UnknownAccountAndWrongPasswordHaveSamePublicResult" storage="/workspace/work/classicevolution/tests/classicevolution.authentication.tests/bin/release/net10.0/classicevolution.authentication.tests.dll" id="a8db0074-e1b6-eeef-3ed4-9b1f2d63a5a5">
+      <Execution id="b6b03629-b2ff-4e8a-886d-2e424a0245ec" />
+      <TestMethod codeBase="/workspace/work/ClassicEvolution/tests/ClassicEvolution.Authentication.Tests/bin/Release/net10.0/ClassicEvolution.Authentication.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="ClassicEvolution.Authentication.Tests.AuthenticationServiceTests" name="UnknownAccountAndWrongPasswordHaveSamePublicResult" />
+    </UnitTest>
+    <UnitTest name="ClassicEvolution.Authentication.Tests.AuthenticationServiceTests.DisabledOrLockedAccountFailsWithoutTicket(enabled: True, lockedMinutes: 60, reason: AccountLocked)" storage="/workspace/work/classicevolution/tests/classicevolution.authentication.tests/bin/release/net10.0/classicevolution.authentication.tests.dll" id="c2dc9ab5-c4e7-63fe-9c56-8df0bb92caff">
+      <Execution id="00313dc9-032b-4c98-801d-7f58e351ac94" />
+      <TestMethod codeBase="/workspace/work/ClassicEvolution/tests/ClassicEvolution.Authentication.Tests/bin/Release/net10.0/ClassicEvolution.Authentication.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="ClassicEvolution.Authentication.Tests.AuthenticationServiceTests" name="DisabledOrLockedAccountFailsWithoutTicket" />
+    </UnitTest>
+    <UnitTest name="ClassicEvolution.Authentication.Tests.AuthenticationServiceTests.AuditEventNeverContainsPasswordOrEncodedHash" storage="/workspace/work/classicevolution/tests/classicevolution.authentication.tests/bin/release/net10.0/classicevolution.authentication.tests.dll" id="723936ee-6c42-c7b2-bf43-c28a90da86b1">
+      <Execution id="8b1eef8c-3c3f-483b-b3bb-72f741350ce0" />
+      <TestMethod codeBase="/workspace/work/ClassicEvolution/tests/ClassicEvolution.Authentication.Tests/bin/Release/net10.0/ClassicEvolution.Authentication.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="ClassicEvolution.Authentication.Tests.AuthenticationServiceTests" name="AuditEventNeverContainsPasswordOrEncodedHash" />
+    </UnitTest>
+    <UnitTest name="ClassicEvolution.Authentication.Tests.AuthenticationServiceTests.DisabledOrLockedAccountFailsWithoutTicket(enabled: False, lockedMinutes: 0, reason: AccountDisabled)" storage="/workspace/work/classicevolution/tests/classicevolution.authentication.tests/bin/release/net10.0/classicevolution.authentication.tests.dll" id="595393b2-dc3a-98f0-9632-70ad79b4f9e4">
+      <Execution id="1c69fc74-b45d-4774-896d-9417c9b6ce19" />
+      <TestMethod codeBase="/workspace/work/ClassicEvolution/tests/ClassicEvolution.Authentication.Tests/bin/Release/net10.0/ClassicEvolution.Authentication.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="ClassicEvolution.Authentication.Tests.AuthenticationServiceTests" name="DisabledOrLockedAccountFailsWithoutTicket" />
+    </UnitTest>
+    <UnitTest name="ClassicEvolution.Authentication.Tests.AuthenticationServiceTests.AuditFailureRevokesNewTicketAndFailsClosed" storage="/workspace/work/classicevolution/tests/classicevolution.authentication.tests/bin/release/net10.0/classicevolution.authentication.tests.dll" id="53744d41-7df9-b2d1-5998-08697aa9118e">
+      <Execution id="a953d01e-8556-4260-bba1-65d106c0847b" />
+      <TestMethod codeBase="/workspace/work/ClassicEvolution/tests/ClassicEvolution.Authentication.Tests/bin/Release/net10.0/ClassicEvolution.Authentication.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="ClassicEvolution.Authentication.Tests.AuthenticationServiceTests" name="AuditFailureRevokesNewTicketAndFailsClosed" />
+    </UnitTest>
+    <UnitTest name="ClassicEvolution.Authentication.Tests.AuthenticationServiceTests.InvalidInputIsRejectedBeforeCredentialLookup(login: &quot;&quot;, password: &quot;secret&quot;)" storage="/workspace/work/classicevolution/tests/classicevolution.authentication.tests/bin/release/net10.0/classicevolution.authentication.tests.dll" id="fc29c0fe-7d78-4328-caa2-a9941425e31d">
+      <Execution id="d2b65d7e-473a-437a-9d27-73c3dfa015db" />
+      <TestMethod codeBase="/workspace/work/ClassicEvolution/tests/ClassicEvolution.Authentication.Tests/bin/Release/net10.0/ClassicEvolution.Authentication.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="ClassicEvolution.Authentication.Tests.AuthenticationServiceTests" name="InvalidInputIsRejectedBeforeCredentialLookup" />
+    </UnitTest>
+    <UnitTest name="ClassicEvolution.Authentication.Tests.AuthenticationServiceTests.ValidCredentialsIssueOneUseHandoffAndSuccessAudit" storage="/workspace/work/classicevolution/tests/classicevolution.authentication.tests/bin/release/net10.0/classicevolution.authentication.tests.dll" id="5e545766-e314-c823-a00e-22af35d2c398">
+      <Execution id="fc68717f-7cc9-4428-a64b-704b81855033" />
+      <TestMethod codeBase="/workspace/work/ClassicEvolution/tests/ClassicEvolution.Authentication.Tests/bin/Release/net10.0/ClassicEvolution.Authentication.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="ClassicEvolution.Authentication.Tests.AuthenticationServiceTests" name="ValidCredentialsIssueOneUseHandoffAndSuccessAudit" />
+    </UnitTest>
+    <UnitTest name="ClassicEvolution.Authentication.Tests.AuthenticationServiceTests.InvalidInputIsRejectedBeforeCredentialLookup(login: &quot;player&quot;, password: &quot;&quot;)" storage="/workspace/work/classicevolution/tests/classicevolution.authentication.tests/bin/release/net10.0/classicevolution.authentication.tests.dll" id="cde5cac3-f533-cc0d-491a-b67d921ea0c8">
+      <Execution id="3987a35f-34af-4226-88b0-614eafd8a1eb" />
+      <TestMethod codeBase="/workspace/work/ClassicEvolution/tests/ClassicEvolution.Authentication.Tests/bin/Release/net10.0/ClassicEvolution.Authentication.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="ClassicEvolution.Authentication.Tests.AuthenticationServiceTests" name="InvalidInputIsRejectedBeforeCredentialLookup" />
+    </UnitTest>
+    <UnitTest name="ClassicEvolution.Authentication.Tests.AuthenticationServiceTests.CredentialStoreFailureReturnsUnavailableAndDoesNotIssueTicket" storage="/workspace/work/classicevolution/tests/classicevolution.authentication.tests/bin/release/net10.0/classicevolution.authentication.tests.dll" id="f3e8240e-c616-1c06-eaac-ee52159a13fa">
+      <Execution id="a956f927-f302-4ed1-b178-fb423cc67eae" />
+      <TestMethod codeBase="/workspace/work/ClassicEvolution/tests/ClassicEvolution.Authentication.Tests/bin/Release/net10.0/ClassicEvolution.Authentication.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="ClassicEvolution.Authentication.Tests.AuthenticationServiceTests" name="CredentialStoreFailureReturnsUnavailableAndDoesNotIssueTicket" />
+    </UnitTest>
+  </TestDefinitions>
+  <TestEntries>
+    <TestEntry testId="53744d41-7df9-b2d1-5998-08697aa9118e" executionId="a953d01e-8556-4260-bba1-65d106c0847b" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="595393b2-dc3a-98f0-9632-70ad79b4f9e4" executionId="1c69fc74-b45d-4774-896d-9417c9b6ce19" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="5e545766-e314-c823-a00e-22af35d2c398" executionId="fc68717f-7cc9-4428-a64b-704b81855033" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="f3e8240e-c616-1c06-eaac-ee52159a13fa" executionId="a956f927-f302-4ed1-b178-fb423cc67eae" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="a8db0074-e1b6-eeef-3ed4-9b1f2d63a5a5" executionId="b6b03629-b2ff-4e8a-886d-2e424a0245ec" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="ea3c7465-4d3f-cce6-2478-b4936b3dc456" executionId="bcb08cab-6319-43d9-aee8-f3eda6a867af" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="c2dc9ab5-c4e7-63fe-9c56-8df0bb92caff" executionId="00313dc9-032b-4c98-801d-7f58e351ac94" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="723936ee-6c42-c7b2-bf43-c28a90da86b1" executionId="8b1eef8c-3c3f-483b-b3bb-72f741350ce0" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="cde5cac3-f533-cc0d-491a-b67d921ea0c8" executionId="3987a35f-34af-4226-88b0-614eafd8a1eb" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="fc29c0fe-7d78-4328-caa2-a9941425e31d" executionId="d2b65d7e-473a-437a-9d27-73c3dfa015db" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+  </TestEntries>
+  <TestLists>
+    <TestList name="Results Not in a List" id="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestList name="All Loaded Results" id="19431567-8539-422a-85d7-44ee4e166bda" />
+  </TestLists>
+  <ResultSummary outcome="Completed">
+    <Counters total="10" executed="10" passed="10" failed="0" error="0" timeout="0" aborted="0" inconclusive="0" passedButRunAborted="0" notRunnable="0" notExecuted="0" disconnected="0" warning="0" completed="0" inProgress="0" pending="0" />
+    <Output>
+      <StdOut>[xUnit.net 00:00:00.00] xUnit.net VSTest Adapter v3.1.4+50e68bbb8b (64-bit .NET 10.0.15)
+[xUnit.net 00:00:00.11]   Discovering: ClassicEvolution.Authentication.Tests
+[xUnit.net 00:00:00.25]   Discovered:  ClassicEvolution.Authentication.Tests
+[xUnit.net 00:00:00.35]   Starting:    ClassicEvolution.Authentication.Tests
+[xUnit.net 00:00:00.57]   Finished:    ClassicEvolution.Authentication.Tests
+</StdOut>
+    </Output>
+  </ResultSummary>
+</TestRun>

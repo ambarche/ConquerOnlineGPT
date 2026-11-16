@@ -8,8 +8,8 @@ Only GMTest/Development may run; Main is inactive until explicit approval.
 | --- | --- | --- | --- |
 | A — Current state/client audit | Source inventory, real client inventory, compatibility matrix, core/client recommendation | Static audit TESTED; fresh core and 5517-first/5987-reserve CONFIRMED; final client UNDER REVIEW | Runtime evidence still required for final client |
 | B — GMTest infrastructure | Realm descriptor, separate test DB/config/secrets/logs/grants, allowlist, reset/backup scripts | Descriptor/secret/RBAC/config/audit foundation IMPLEMENTED / TESTED; durable infrastructure PARTIAL | Isolation, access, migration, reset, backup/restore and durable secret/audit tests |
-| C — Networking foundation | TCP transport/framing/lifecycle, auth contracts, loopback/error tests | Listener/session/socket/auth foundation IMPLEMENTED / TESTED; adapter NEXT | Selected packet/crypto state, reconnect/soak and captured negative cases |
-| D — First playable client | Account login, character create/select/persist, world/map, walk/run/jump/Old Jump | BLOCKED on approved adapter/evidence | GMTest Windows 11 client completes login→world→movement; reconnect/negative cases pass |
+| C — Networking foundation | TCP transport/framing/lifecycle, auth contracts, loopback/error tests | Listener/session/socket/auth foundation plus evidence-only 5517 seed probe IMPLEMENTED / TESTED; real adapter BLOCKED on capture | Selected request/response/crypto state, reconnect/soak and captured negative cases |
+| D — First playable client | Account login, character create/select/persist, world/map, walk/run/jump/Old Jump | BLOCKED before physical 5517 request; Windows procedure ready, endpoint rewrite unresolved | GMTest Windows 11 client completes login→world→movement; reconnect/negative cases pass |
 | E — Gameplay foundation | Combat/classes/skills, monsters, items/inventory/drops/trade/upgrades/Reborn | Domain rules partial; runtime PROPOSED | Six-class transactional vertical slice and restart/recovery tests |
 | F — Admin and game configuration | RBAC, command backend, config/monster/drop/event editors, log viewer/audit | RBAC/command/config in-memory foundation IMPLEMENTED / TESTED; adapters/persistence PROPOSED | Persistent identity/audit/config, secure GMTest interface and viewer |
 | G — Event engine/progression | Scheduler/manual controls, first PvP/PvE/Guild/Boss, Stage manager, economy tools | PROPOSED / stages UNDER REVIEW | Reusable lifecycle and four bounded fixtures pass abuse/restart/reward tests |
@@ -22,7 +22,7 @@ and 6090; exact 5165, 5187 and 5518 clients are absent. The current recommendati
 is 5517 first in GMTest, 5987 as reserve research, 4267/6090 as comparison only.
 The fresh modular core remains recommended. No client is final and no login passed.
 
-## Phase 5 B/C result
+## Phase 5 B/C result and Phase 6 evidence boundary
 
 Completed in the current slice:
 
@@ -36,16 +36,25 @@ Completed in the current slice:
 5. Static 5517 login/game/world/movement research with contradictions and an
    explicit capture plan; no guessed adapter or compatibility claim.
 
+Phase 6 statically confirmed physical-client layouts for outbound seed `1059`,
+auth response field offsets `1055` and decrypted game connect `1052`. The fresh
+implementation sends only the exact seed and records a sanitized reply byte
+count on loopback. It does not parse credentials or claim authentication. Windows
+hash/setup/start scripts are ready; the physical client and a safe `Server.dat`
+loopback configuration have not run.
+
 Next P0 work:
 
-1. On Windows 11 private GMTest, run the physical 5517 client with dummy accounts
-   and capture redacted login seed/request/response and game handshake bytes.
-2. Convert only independently confirmed vectors into a versioned 5517 adapter;
+1. Verify a safe 5517 account-endpoint configuration, then run the physical client
+   in Windows 11 private GMTest against the seed probe and return sanitized evidence.
+2. Confirm the request length/cipher and response total length from deliberately
+   non-secret vectors; convert only confirmed fields into the 5517 auth adapter.
+3. Capture the game handoff/DH exchange and convert only independently confirmed vectors;
    add malformed/split/coalesced/state-transition tests and packet count/rate caps.
-3. Add synthetic account/password persistence, attempt limiting and migrations
+4. Add synthetic account/password persistence, attempt limiting and migrations
    behind the implemented GMTest secret boundary.
-4. Compose listener → 5517 adapter → authentication → one-use game handoff.
-5. Then implement character selection/persistence and the first map/movement slice.
+5. Compose listener → 5517 adapter → authentication → one-use game handoff.
+6. Then implement character selection/persistence and the first map/movement slice.
 
 ## Client decision workstream
 

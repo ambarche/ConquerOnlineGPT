@@ -1,0 +1,88 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TestRun id="b4a8f1f5-dd51-47c6-b96b-018fe2fe8703" name="@61752eb7249b 2026-11-16 02:00:44" xmlns="http://microsoft.com/schemas/VisualStudio/TeamTest/2010">
+  <Times creation="2026-11-16T02:00:44.6600223+01:00" queuing="2026-11-16T02:00:44.6600223+01:00" start="2026-11-16T02:00:43.1829123+01:00" finish="2026-11-16T02:00:44.7597270+01:00" />
+  <TestSettings name="default" id="8bb58fed-b889-4944-a0ef-d09976b0d78f">
+    <Deployment runDeploymentRoot="_61752eb7249b_2026-11-16_02_00_44" />
+  </TestSettings>
+  <Results>
+    <UnitTestResult executionId="f7336bd0-3a6b-4669-a505-3a595c004180" testId="d4f32e2a-05c1-9e87-3fc9-2fdfd96a4200" testName="ClassicEvolution.Handoff.Tests.HandoffTicketStoreTests.TicketIsAcceptedExactlyOnceAndDoesNotExposeTokenInGrant" computerName="61752eb7249b" duration="00:00:00.0410311" startTime="2026-11-16T02:00:44.4384760+01:00" endTime="2026-11-16T02:00:44.4385597+01:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="f7336bd0-3a6b-4669-a505-3a595c004180" />
+    <UnitTestResult executionId="3bdef0c2-3b71-48cd-bb54-278acdfe5a06" testId="347aa7d0-2372-a146-ee7e-5153755379b1" testName="ClassicEvolution.Handoff.Tests.HandoffTicketStoreTests.ExpiredTicketsArePrunedBeforeCapacityCheck" computerName="61752eb7249b" duration="00:00:00.0016853" startTime="2026-11-16T02:00:44.5377211+01:00" endTime="2026-11-16T02:00:44.5379423+01:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="3bdef0c2-3b71-48cd-bb54-278acdfe5a06" />
+    <UnitTestResult executionId="37e07ce4-bddc-4a8d-8c6f-a18cf4489b05" testId="8450204e-24f6-a8ee-c65f-cdef75866c73" testName="ClassicEvolution.Handoff.Tests.HandoffTicketStoreTests.ConcurrentConsumeHasExactlyOneWinner" computerName="61752eb7249b" duration="00:00:00.0029338" startTime="2026-11-16T02:00:44.4387328+01:00" endTime="2026-11-16T02:00:44.4388429+01:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="37e07ce4-bddc-4a8d-8c6f-a18cf4489b05" />
+    <UnitTestResult executionId="1044de56-9851-434e-b8e0-227893e9df33" testId="1fffd955-7f46-1b71-382f-7dc16b02f924" testName="ClassicEvolution.Handoff.Tests.HandoffTicketStoreTests.AccountRevocationIsOrdinalAndDoesNotAffectOtherAccounts" computerName="61752eb7249b" duration="00:00:00.0010402" startTime="2026-11-16T02:00:44.4374447+01:00" endTime="2026-11-16T02:00:44.4375546+01:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="1044de56-9851-434e-b8e0-227893e9df33" />
+    <UnitTestResult executionId="511f3a66-b5bc-408b-9dba-82e03991b19b" testId="0e83a6eb-5bd5-b663-bd81-97aa1461ddb6" testName="ClassicEvolution.Handoff.Tests.HandoffTicketStoreTests.InvalidAccountOrTokenInputIsRejected(value: &quot;&quot;)" computerName="61752eb7249b" duration="00:00:00.0090357" startTime="2026-11-16T02:00:44.3614139+01:00" endTime="2026-11-16T02:00:44.3762196+01:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="511f3a66-b5bc-408b-9dba-82e03991b19b" />
+    <UnitTestResult executionId="03ecdbfb-3d22-4236-a778-08e13fe27249" testId="a417ed2f-e195-e902-0483-897aee2377b8" testName="ClassicEvolution.Handoff.Tests.HandoffTicketStoreTests.ExactExpiryBoundaryIsEnforced(milliseconds: 30000, accepted: False)" computerName="61752eb7249b" duration="00:00:00.0000061" startTime="2026-11-16T02:00:44.4382319+01:00" endTime="2026-11-16T02:00:44.4383007+01:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="03ecdbfb-3d22-4236-a778-08e13fe27249" />
+    <UnitTestResult executionId="80f1abb5-b1b8-44b1-a333-e15fa093979a" testId="439ff7a3-f0d9-3d60-8324-3683db0e8b1f" testName="ClassicEvolution.Handoff.Tests.HandoffTicketStoreTests.InvalidAccountOrTokenInputIsRejected(value: &quot; &quot;)" computerName="61752eb7249b" duration="00:00:00.0002524" startTime="2026-11-16T02:00:44.4357823+01:00" endTime="2026-11-16T02:00:44.4359138+01:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="80f1abb5-b1b8-44b1-a333-e15fa093979a" />
+    <UnitTestResult executionId="c17251b3-e003-45a7-9e3a-b289e8a90ee9" testId="18ad6444-739a-0e37-5ea1-1800533b94dc" testName="ClassicEvolution.Handoff.Tests.HandoffTicketStoreTests.ExactExpiryBoundaryIsEnforced(milliseconds: 29999, accepted: True)" computerName="61752eb7249b" duration="00:00:00.0002177" startTime="2026-11-16T02:00:44.4380350+01:00" endTime="2026-11-16T02:00:44.4381175+01:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="c17251b3-e003-45a7-9e3a-b289e8a90ee9" />
+    <UnitTestResult executionId="90e51580-e814-4d54-b6dd-159d950caf0d" testId="7835b8ea-a19b-b979-1454-8739ea2f8269" testName="ClassicEvolution.Handoff.Tests.HandoffTicketStoreTests.RepeatedTokenCollisionsFailWithoutReplacingFirstTicket" computerName="61752eb7249b" duration="00:00:00.0067971" startTime="2026-11-16T02:00:44.4371455+01:00" endTime="2026-11-16T02:00:44.4372225+01:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="90e51580-e814-4d54-b6dd-159d950caf0d" />
+    <UnitTestResult executionId="951cf49f-32fd-42f4-9ce9-0a35525cc98a" testId="e5a64b64-46d6-bfde-a98f-a1c3f8060cc9" testName="ClassicEvolution.Handoff.Tests.HandoffTicketStoreTests.ExactExpiryBoundaryIsEnforced(milliseconds: 30001, accepted: False)" computerName="61752eb7249b" duration="00:00:00.0020453" startTime="2026-11-16T02:00:44.4378048+01:00" endTime="2026-11-16T02:00:44.4378859+01:00" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="951cf49f-32fd-42f4-9ce9-0a35525cc98a" />
+  </Results>
+  <TestDefinitions>
+    <UnitTest name="ClassicEvolution.Handoff.Tests.HandoffTicketStoreTests.ExactExpiryBoundaryIsEnforced(milliseconds: 30000, accepted: False)" storage="/workspace/work/classicevolution/tests/classicevolution.handoff.tests/bin/release/net10.0/classicevolution.handoff.tests.dll" id="a417ed2f-e195-e902-0483-897aee2377b8">
+      <Execution id="03ecdbfb-3d22-4236-a778-08e13fe27249" />
+      <TestMethod codeBase="/workspace/work/ClassicEvolution/tests/ClassicEvolution.Handoff.Tests/bin/Release/net10.0/ClassicEvolution.Handoff.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="ClassicEvolution.Handoff.Tests.HandoffTicketStoreTests" name="ExactExpiryBoundaryIsEnforced" />
+    </UnitTest>
+    <UnitTest name="ClassicEvolution.Handoff.Tests.HandoffTicketStoreTests.ExactExpiryBoundaryIsEnforced(milliseconds: 29999, accepted: True)" storage="/workspace/work/classicevolution/tests/classicevolution.handoff.tests/bin/release/net10.0/classicevolution.handoff.tests.dll" id="18ad6444-739a-0e37-5ea1-1800533b94dc">
+      <Execution id="c17251b3-e003-45a7-9e3a-b289e8a90ee9" />
+      <TestMethod codeBase="/workspace/work/ClassicEvolution/tests/ClassicEvolution.Handoff.Tests/bin/Release/net10.0/ClassicEvolution.Handoff.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="ClassicEvolution.Handoff.Tests.HandoffTicketStoreTests" name="ExactExpiryBoundaryIsEnforced" />
+    </UnitTest>
+    <UnitTest name="ClassicEvolution.Handoff.Tests.HandoffTicketStoreTests.InvalidAccountOrTokenInputIsRejected(value: &quot; &quot;)" storage="/workspace/work/classicevolution/tests/classicevolution.handoff.tests/bin/release/net10.0/classicevolution.handoff.tests.dll" id="439ff7a3-f0d9-3d60-8324-3683db0e8b1f">
+      <Execution id="80f1abb5-b1b8-44b1-a333-e15fa093979a" />
+      <TestMethod codeBase="/workspace/work/ClassicEvolution/tests/ClassicEvolution.Handoff.Tests/bin/Release/net10.0/ClassicEvolution.Handoff.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="ClassicEvolution.Handoff.Tests.HandoffTicketStoreTests" name="InvalidAccountOrTokenInputIsRejected" />
+    </UnitTest>
+    <UnitTest name="ClassicEvolution.Handoff.Tests.HandoffTicketStoreTests.InvalidAccountOrTokenInputIsRejected(value: &quot;&quot;)" storage="/workspace/work/classicevolution/tests/classicevolution.handoff.tests/bin/release/net10.0/classicevolution.handoff.tests.dll" id="0e83a6eb-5bd5-b663-bd81-97aa1461ddb6">
+      <Execution id="511f3a66-b5bc-408b-9dba-82e03991b19b" />
+      <TestMethod codeBase="/workspace/work/ClassicEvolution/tests/ClassicEvolution.Handoff.Tests/bin/Release/net10.0/ClassicEvolution.Handoff.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="ClassicEvolution.Handoff.Tests.HandoffTicketStoreTests" name="InvalidAccountOrTokenInputIsRejected" />
+    </UnitTest>
+    <UnitTest name="ClassicEvolution.Handoff.Tests.HandoffTicketStoreTests.ConcurrentConsumeHasExactlyOneWinner" storage="/workspace/work/classicevolution/tests/classicevolution.handoff.tests/bin/release/net10.0/classicevolution.handoff.tests.dll" id="8450204e-24f6-a8ee-c65f-cdef75866c73">
+      <Execution id="37e07ce4-bddc-4a8d-8c6f-a18cf4489b05" />
+      <TestMethod codeBase="/workspace/work/ClassicEvolution/tests/ClassicEvolution.Handoff.Tests/bin/Release/net10.0/ClassicEvolution.Handoff.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="ClassicEvolution.Handoff.Tests.HandoffTicketStoreTests" name="ConcurrentConsumeHasExactlyOneWinner" />
+    </UnitTest>
+    <UnitTest name="ClassicEvolution.Handoff.Tests.HandoffTicketStoreTests.TicketIsAcceptedExactlyOnceAndDoesNotExposeTokenInGrant" storage="/workspace/work/classicevolution/tests/classicevolution.handoff.tests/bin/release/net10.0/classicevolution.handoff.tests.dll" id="d4f32e2a-05c1-9e87-3fc9-2fdfd96a4200">
+      <Execution id="f7336bd0-3a6b-4669-a505-3a595c004180" />
+      <TestMethod codeBase="/workspace/work/ClassicEvolution/tests/ClassicEvolution.Handoff.Tests/bin/Release/net10.0/ClassicEvolution.Handoff.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="ClassicEvolution.Handoff.Tests.HandoffTicketStoreTests" name="TicketIsAcceptedExactlyOnceAndDoesNotExposeTokenInGrant" />
+    </UnitTest>
+    <UnitTest name="ClassicEvolution.Handoff.Tests.HandoffTicketStoreTests.AccountRevocationIsOrdinalAndDoesNotAffectOtherAccounts" storage="/workspace/work/classicevolution/tests/classicevolution.handoff.tests/bin/release/net10.0/classicevolution.handoff.tests.dll" id="1fffd955-7f46-1b71-382f-7dc16b02f924">
+      <Execution id="1044de56-9851-434e-b8e0-227893e9df33" />
+      <TestMethod codeBase="/workspace/work/ClassicEvolution/tests/ClassicEvolution.Handoff.Tests/bin/Release/net10.0/ClassicEvolution.Handoff.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="ClassicEvolution.Handoff.Tests.HandoffTicketStoreTests" name="AccountRevocationIsOrdinalAndDoesNotAffectOtherAccounts" />
+    </UnitTest>
+    <UnitTest name="ClassicEvolution.Handoff.Tests.HandoffTicketStoreTests.ExpiredTicketsArePrunedBeforeCapacityCheck" storage="/workspace/work/classicevolution/tests/classicevolution.handoff.tests/bin/release/net10.0/classicevolution.handoff.tests.dll" id="347aa7d0-2372-a146-ee7e-5153755379b1">
+      <Execution id="3bdef0c2-3b71-48cd-bb54-278acdfe5a06" />
+      <TestMethod codeBase="/workspace/work/ClassicEvolution/tests/ClassicEvolution.Handoff.Tests/bin/Release/net10.0/ClassicEvolution.Handoff.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="ClassicEvolution.Handoff.Tests.HandoffTicketStoreTests" name="ExpiredTicketsArePrunedBeforeCapacityCheck" />
+    </UnitTest>
+    <UnitTest name="ClassicEvolution.Handoff.Tests.HandoffTicketStoreTests.ExactExpiryBoundaryIsEnforced(milliseconds: 30001, accepted: False)" storage="/workspace/work/classicevolution/tests/classicevolution.handoff.tests/bin/release/net10.0/classicevolution.handoff.tests.dll" id="e5a64b64-46d6-bfde-a98f-a1c3f8060cc9">
+      <Execution id="951cf49f-32fd-42f4-9ce9-0a35525cc98a" />
+      <TestMethod codeBase="/workspace/work/ClassicEvolution/tests/ClassicEvolution.Handoff.Tests/bin/Release/net10.0/ClassicEvolution.Handoff.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="ClassicEvolution.Handoff.Tests.HandoffTicketStoreTests" name="ExactExpiryBoundaryIsEnforced" />
+    </UnitTest>
+    <UnitTest name="ClassicEvolution.Handoff.Tests.HandoffTicketStoreTests.RepeatedTokenCollisionsFailWithoutReplacingFirstTicket" storage="/workspace/work/classicevolution/tests/classicevolution.handoff.tests/bin/release/net10.0/classicevolution.handoff.tests.dll" id="7835b8ea-a19b-b979-1454-8739ea2f8269">
+      <Execution id="90e51580-e814-4d54-b6dd-159d950caf0d" />
+      <TestMethod codeBase="/workspace/work/ClassicEvolution/tests/ClassicEvolution.Handoff.Tests/bin/Release/net10.0/ClassicEvolution.Handoff.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner3/netcore/" className="ClassicEvolution.Handoff.Tests.HandoffTicketStoreTests" name="RepeatedTokenCollisionsFailWithoutReplacingFirstTicket" />
+    </UnitTest>
+  </TestDefinitions>
+  <TestEntries>
+    <TestEntry testId="d4f32e2a-05c1-9e87-3fc9-2fdfd96a4200" executionId="f7336bd0-3a6b-4669-a505-3a595c004180" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="347aa7d0-2372-a146-ee7e-5153755379b1" executionId="3bdef0c2-3b71-48cd-bb54-278acdfe5a06" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="8450204e-24f6-a8ee-c65f-cdef75866c73" executionId="37e07ce4-bddc-4a8d-8c6f-a18cf4489b05" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="1fffd955-7f46-1b71-382f-7dc16b02f924" executionId="1044de56-9851-434e-b8e0-227893e9df33" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="0e83a6eb-5bd5-b663-bd81-97aa1461ddb6" executionId="511f3a66-b5bc-408b-9dba-82e03991b19b" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="a417ed2f-e195-e902-0483-897aee2377b8" executionId="03ecdbfb-3d22-4236-a778-08e13fe27249" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="439ff7a3-f0d9-3d60-8324-3683db0e8b1f" executionId="80f1abb5-b1b8-44b1-a333-e15fa093979a" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="18ad6444-739a-0e37-5ea1-1800533b94dc" executionId="c17251b3-e003-45a7-9e3a-b289e8a90ee9" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="7835b8ea-a19b-b979-1454-8739ea2f8269" executionId="90e51580-e814-4d54-b6dd-159d950caf0d" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="e5a64b64-46d6-bfde-a98f-a1c3f8060cc9" executionId="951cf49f-32fd-42f4-9ce9-0a35525cc98a" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+  </TestEntries>
+  <TestLists>
+    <TestList name="Results Not in a List" id="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestList name="All Loaded Results" id="19431567-8539-422a-85d7-44ee4e166bda" />
+  </TestLists>
+  <ResultSummary outcome="Completed">
+    <Counters total="10" executed="10" passed="10" failed="0" error="0" timeout="0" aborted="0" inconclusive="0" passedButRunAborted="0" notRunnable="0" notExecuted="0" disconnected="0" warning="0" completed="0" inProgress="0" pending="0" />
+    <Output>
+      <StdOut>[xUnit.net 00:00:00.00] xUnit.net VSTest Adapter v3.1.4+50e68bbb8b (64-bit .NET 10.0.15)
+[xUnit.net 00:00:00.13]   Discovering: ClassicEvolution.Handoff.Tests
+[xUnit.net 00:00:00.30]   Discovered:  ClassicEvolution.Handoff.Tests
+[xUnit.net 00:00:00.42]   Starting:    ClassicEvolution.Handoff.Tests
+[xUnit.net 00:00:00.70]   Finished:    ClassicEvolution.Handoff.Tests
+</StdOut>
+    </Output>
+  </ResultSummary>
+</TestRun>

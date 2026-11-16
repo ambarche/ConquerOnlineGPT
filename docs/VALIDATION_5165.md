@@ -9,10 +9,10 @@ source version, shared packet ID, unit test or legacy claim is not compatibility
 | --- | --- | --- |
 | V0 Client identity | Exact `Conquer.exe` SHA-256, version/provenance, relevant assets, Windows build and updater behavior | PARTIAL: hashes/version labels recorded for available clients; provenance/Windows runtime unresolved |
 | V1 Rights and redistribution | Client/source/assets and third-party terms recorded for intended use/distribution | Partial source audit; candidate client unresolved |
-| V2 Windows 11 fresh build | Locked restore, Release build, all tests and CLI checks on Windows 11 with saved logs | Linux passed; Windows not run |
-| V3 Transport | Loopback fragmentation/coalescing, partial sends, EOF, limits, cancellation, reconnect and no state leakage | PARTIAL: pump, connected socket and real listener/session supervisor tested for split bytes, EOF, deadlines, concurrent/per-IP quotas, overload, byte budgets, 32-client load and graceful drain; packet-state/reconnect soak remain |
+| V2 Windows 11 fresh build | Locked restore, Release build, all tests and CLI checks on Windows 11 with saved logs | Linux passed; exact Windows script prepared; Windows not run |
+| V3 Transport | Loopback fragmentation/coalescing, partial sends, EOF, limits, cancellation, reconnect and no state leakage | PARTIAL: pump/listener plus 5517 seed observation tested for split bytes, EOF, deadlines, quotas, overload, budgets, 32-client load and graceful drain; physical-client/reconnect soak remain |
 | V4 Authentication | Independently specified request/password/redirect vectors, bad-login behavior, expiring one-use handoff token | PARTIAL: protocol-neutral account/verifier/audit boundary and one-use handoff tested; password algorithm/store and client password/redirect vectors absent |
-| V5 Handshake/crypto | Bounded DH fields, initial key/IV order, cipher mode/state transition and split-handshake tests | Static Albetros candidate plus conflicting Impulse auth evidence only; no 5517 bytes |
+| V5 Handshake/crypto | Bounded DH fields, initial key/IV order, cipher mode/state transition and split-handshake tests | Physical static seed/response/connect offsets plus Albetros candidate; request length, response total size, DH bytes and runtime 5517 trace absent |
 | V6 World entry | Real selected client creates/selects a dummy role and enters the expected map; reconnect and invalid-token cases pass | Not implemented |
 | V7 Classic gameplay mapping | All six classes, Taoist level-40 choice, Reborn thresholds, +9/-5, VIP and display-only potency map correctly through the adapter | Domain tested; adapter not implemented |
 | V8 Movement and Old Jump | Two clients observe authoritative walk/run/jump; measured 5065 reference defines arc, duration, cadence and collision tolerances | Not implemented / no reference measurement |
@@ -34,8 +34,9 @@ reference with less observed later drift than 5987/6090. This does not prove
 produce runtime evidence.
 
 Static candidate details and contradictions are recorded in
-`audit/CLIENT_5517_PROTOCOL_RESEARCH.md`. Do not implement its offsets until a
-real 5517 capture confirms direction, declared/wire length and crypto state.
+`audit/CLIENT_5517_PROTOCOL_RESEARCH.md`. Only physical-client-confirmed message
+shapes may be represented, and static structures still cannot be used for auth
+or crypto until a real 5517 capture confirms direction, wire length and state.
 
 ## Old Jump evidence
 
@@ -53,3 +54,7 @@ Every run records an evidence ID, code/client hashes, OS/SDK, preconditions,
 expected result, actual result, artifacts and remaining uncertainty. Mark gates
 PASS, FAIL, BLOCKED or NOT RUN explicitly. Promote redacted, independently checked
 byte vectors into tests; keep hand-authored fixtures labelled synthetic.
+
+The executable Windows procedure and sanitized evidence meanings are in
+`PHASE_6_WINDOWS_GMTEST.md`. A reply-byte count is observation evidence only; it
+is never labelled a login, handshake or compatibility PASS.

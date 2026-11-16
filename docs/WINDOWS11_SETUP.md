@@ -27,3 +27,7 @@ isolated folder, dummy accounts, exact hashes and loopback-first networking.
 
 Windows 11 has not yet been tested in this task. Record OS build, SDK, code hash,
 test logs and selected client hash when gate V2 is executed.
+
+For the isolated physical 5517 experiment, do not use this general build list as
+a client procedure. Follow `PHASE_6_WINDOWS_GMTEST.md` and its hash-checking
+scripts. They bind only loopback, never launch the client and never log payloads.
