@@ -1,6 +1,7 @@
 # Classic Evolution — prioritized implementation backlog
 
-Updated 2026-11-16 after the roadmap correction. Priority is dependency/risk
+Updated 2026-11-16 after the Item Transaction Kernel v1 decision preparation.
+Priority is dependency/risk
 order, not a promise of dates. **Every unfinished implementation item is PARKED**
 during the current gameplay-design/architecture-evaluation pause. `P0` identifies a future
 blocker; it does not authorize work or mean a phase has started. Design gates are
@@ -22,7 +23,7 @@ tracked in `ROADMAP.md` GD-0–GD-11.
 | D-02 | P0 | Character create/select and persistent handoff | C-05, D-01, E-01 character repository | PARKED / PROPOSED |
 | D-03 | P0 | Map load, world entry, walk/run and authoritative correction | D-02, map evidence | PARKED / PROPOSED |
 | D-04 | P0 | Measured 5065-style Old Jump | D-03, reference measurement | PARKED / BLOCKED on reference/client evidence |
-| E-01 | P1 | Transactional character/item/inventory repositories | B-03, approved schemas/rules | PARKED / PROPOSED; character repository must precede D-02 |
+| E-01 | P1 | Transactional character/item/inventory repositories | B-03, approved schemas/rules | PARKED / PROPOSED; D-044–D-053/ITK-AC-01–19 prepare an Inventory-only Kernel v1, but code is BLOCKED on O-016; character repository must precede D-02 |
 | E-02 | P1 | Monster/combat/skill vertical slice | D-03, E-01, approved GD-1/GD-2 | PARKED / PROPOSED |
 | E-03 | P1 | Drop/trade/upgrade/Reborn transactions | E-01/E-02, config/audit, approved GD-3/GD-4 | PARKED / PROPOSED |
 | E-04 | P1 | Quest/content engine and transactional reward boundary | D-03, E-01/E-03, approved content spec | PARKED / MISSING |
@@ -41,8 +42,11 @@ tracked in `ROADMAP.md` GD-0–GD-11.
 | H-02 | P3 | Validated detector adapters and sanction effects | world/combat/economy evidence, B-02 | PARKED / PROPOSED; GMTest calibration first |
 | H-03 | P3 | Main/public operations, website, monitoring and disaster recovery | all gates, explicit owner approval | PARKED / BLOCKED by policy |
 
-There is no active implementation task. The parked technical dependency chain is
-C-05 plus B-03/D-01, then D-02/D-03/D-04 and the bounded E-series slice. Before
-that chain is resumed, the recommended documentation-only task is GD-1 Class
-Balance & Combat Design v1 from `ROADMAP.md`, subject to owner approval. No event,
-boss or public Main work may jump the dependency gates.
+There is no active implementation task. The owner-selected documentation-only
+Item Transaction Kernel v1 preparation is complete and awaits O-016 approval;
+Banking and every other excluded item/economy feature remain parked. Approval of
+the decision package would authorize only a separately ordered bounded E-01
+kernel slice, not C# automatically and not a gameplay phase. The broader parked
+chain remains C-05 plus B-03/D-01, then D-02/D-03/D-04 and later E-series work.
+GD-1 Class Balance & Combat Design remains unstarted. No event, boss or public
+Main work may jump the dependency gates.

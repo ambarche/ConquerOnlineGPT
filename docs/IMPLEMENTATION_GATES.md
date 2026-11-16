@@ -160,16 +160,60 @@ After every logical slice:
 - create a Git checkpoint only when docs/code and status are consistent;
 - record the first exact incomplete action and required owner approval.
 
-## Recommended first controlled implementation — NOT STARTED
+## Proposed first controlled implementation — AWAITING APPROVAL
 
-After the owner approves the database/transaction decisions, implement only the
-protocol-neutral **Item Transaction Kernel v1**: one persisted item instance,
-typed Inventory slots, idempotent Inventory-slot-to-Inventory-slot move,
-transactional audit/outbox and real-DB concurrency/crash tests. No Bank,
-Composition, Scroll, Trade, Market, Loot or Reward UI/rules enter this slice.
+O-016 must approve or amend D-044–D-053 before code. The bounded
+**Item Transaction Kernel v1** moves one pre-seeded, non-stackable item between
+two slots in the same character-owned Inventory. It includes the canonical item
+contract, PostgreSQL adapter/migrations and real-database tests only.
 
-Acceptance is G0–G5 for that bounded move: unique ID, one owner/location,
-capacity/permission/version checks, exactly one concurrent winner, duplicate
-exactly-once result and pre/post-commit crash recovery. It remains blocked until
-database engine, isolation/idempotency/outbox approach and item stack/location
-decisions are approved.
+### G0 decisions that still block code
+
+1. PostgreSQL versus the licensed SQL Server alternative; exact supported DB,
+   Npgsql and migration-runner versions.
+2. Existing Gameplay namespace plus isolated PostgreSQL adapter/test projects.
+3. UUIDv7 identifiers, Character owner, zero-based slot registry, dynamic
+   container capacity and non-stackable v1 representation.
+4. `SERIALIZABLE` plus deterministic locks/revisions/constraints versus the
+   lower-overhead `READ COMMITTED` alternative; three-attempt retry proposal.
+5. Canonical payload encoding/hash, durable-result taxonomy, no-online-TTL rule
+   and outbox/history shape.
+6. Explicit forward-oriented migration/rollback policy and safe real-PostgreSQL
+   test provisioning.
+7. Trusted World/Session authorization/fence port while the real consumer remains
+   absent.
+
+### Kernel v1 acceptance criteria
+
+| ID | Required observable result | Minimum truthful evidence |
+| --- | --- | --- |
+| ITK-AC-01 | One owner module and one public command path; provider SQL is outside domain/protocol/host code | Architecture/source review + contract tests |
+| ITK-AC-02 | Clean PostgreSQL database applies immutable checksummed migrations and rejects unsupported/drifted schema | `REAL DATABASE` |
+| ITK-AC-03 | One seeded live item has one UUIDv7 Item ID, Character owner and exact typed Inventory slot; invalid discriminator/slot/duplicate occupancy is DB-rejected | `REAL DATABASE` constraints |
+| ITK-AC-04 | Valid A→B moves only that item within the same container; Item ID/template/owner do not change and A becomes empty/B contains exactly one item | `REAL DATABASE` |
+| ITK-AC-05 | Successful move increments item revision and the one container revision exactly once | `REAL DATABASE` |
+| ITK-AC-06 | Wrong actor/owner/source, stale session/fence, no-change, occupied/out-of-range destination and stale revisions cause no item/container mutation | Unit/contract plus `REAL DATABASE` |
+| ITK-AC-07 | Item mutation, durable result, immutable history and one `ItemMoved/v1` outbox fact commit in one transaction or are all absent | Failure-injected `REAL DATABASE` |
+| ITK-AC-08 | Same Realm/Operation ID and identical canonical payload returns the field-equivalent original result after sequential, concurrent and restart replay | `REAL DATABASE`; restart evidence |
+| ITK-AC-09 | Same operation key with different semantic payload/type/actor rejects without mutation or information leak | Contract + `REAL DATABASE` |
+| ITK-AC-10 | Two commands moving one item to different destinations produce exactly one valid winner | Independent-connection concurrency |
+| ITK-AC-11 | Two items targeting one exclusive slot produce exactly one valid winner | Independent-connection concurrency |
+| ITK-AC-12 | Approved serialization/deadlock/lock conflicts retry the entire transaction with the same operation, within deadline and at most three total attempts | Forced provider-error integration |
+| ITK-AC-13 | Cancellation, timeout, exhausted retry and dependency failure leave no partial/cached-success state; ambiguous commit uses same-key lookup | `REAL DATABASE` fault tests |
+| ITK-AC-14 | Child-process termination at every pre-commit failpoint exposes complete pre-state only | `REAL MULTI-PROCESS` |
+| ITK-AC-15 | Termination immediately after commit/before reply plus service restart returns the committed result once, with one history/outbox fact | `REAL MULTI-PROCESS` |
+| ITK-AC-16 | Migration upgrade preserves IDs/locations/revisions/results/outbox; documented compatible rollback/forward-repair/restore path is exercised | `REAL DATABASE` migration/recovery |
+| ITK-AC-17 | Audit/outbox payload is attributed, versioned and redacted; status claims only row commit, not delivery | Security review + DB assertions |
+| ITK-AC-18 | Source manifest, schema/package hashes, test artifacts, exact DB version and all not-run/failed cases are recorded in `STATUS.md` | Checkpoint review |
+| ITK-AC-19 | No Bank/VIP Bank, Equipment, Composition, Scroll, Trade, Market, Loot, Reward, currency, stack/split/merge/swap, item-creation or client-adapter code exists in the slice | Diff/dependency review |
+
+### Truthful completion label
+
+The isolated kernel can reach G0–G3. Component concurrency/crash tests are
+recorded separately as `REAL DATABASE`/`REAL MULTI-PROCESS`; they do not allow the
+ordered feature status to skip G4. G4/G5 system integration remains `BLOCKED` on
+a real Inventory consumer and World/Session authorization/fence composition. Do
+not report “G0–G5 passed” from a test harness or fake session port.
+
+D-054 (character-owned city banks and ephemeral bank lease) is a separate
+approval and does not add Banking code to this slice.

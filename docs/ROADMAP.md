@@ -28,7 +28,7 @@ client login.
 | TD-1 | Client evidence and final selection | Exact candidate artifacts, provenance/rights, isolated Windows procedure | One candidate passes artifact/launch, auth, handoff/crypto, character/world, movement/jump and rights gates; final selection explicitly approved | `PARTIAL / BLOCKED`; 5517 primary test candidate, modified 5987 reserve | Safe endpoint/bootstrap and physical runtime evidence |
 | TD-2 | Durable private GMTest operations | Security/realm design, synthetic data | Private provisioned realm with isolated DB/config/secrets/logs/grants, allowlist/firewall, migrations, reset and tested backup/restore | In-memory descriptor/secret/RBAC/config/audit `TESTED FOUNDATION`; durable realm `MISSING` | Persistent storage, secret and backup design |
 | TD-3 | Transport and edge controls | TD-2 and selected packet evidence | Existing socket gates plus packet count/type/state/rate controls, malformed/split/coalesced cases, reconnect and soak evidence | Generic TCP/session layer `TESTED FOUNDATION`; adapter-aware controls `MISSING` | TD-1 packet state/length evidence |
-| TD-4 | Persistence foundation | TD-2, approved schemas/security/backup model | Account/character/item migrations and transactional repositories pass concurrency, idempotency, restart, recovery and restore tests | `MISSING` | GMTest DB/secrets; gameplay data decisions |
+| TD-4 | Persistence foundation | TD-2, approved schemas/security/backup model | Account/character/item migrations and transactional repositories pass concurrency, idempotency, restart, recovery and restore tests | `MISSING`; Item Kernel v1 decision package D-044–D-053 is `PROPOSED`, code `BLOCKED` on O-016 | GMTest DB/secrets; gameplay data decisions |
 | TD-5 | Authentication, protocol and handoff | TD-1–TD-4 | Physical-client valid/invalid login, safe password verification, attempt policy, 1055/redirect, game crypto/handoff, expiry/replay/reconnect tests | Auth contracts/in-memory handoff/seed probe `TESTED FOUNDATION`; real adapter `BLOCKED` | Client vectors and persistent account store |
 | TD-6 | Character, world and movement | TD-4/TD-5 and client/map evidence | Create/select one character, enter Twin City, visibility/session/reconnect, authoritative walk/run/correction with two clients | `MISSING / BLOCKED` | Selected adapter, maps/assets, persistence |
 | TD-7 | 5065-style Old Jump | TD-6 and measured 5065 reference | Authoritative distance/cadence/collision/correction plus two-client visual behavior passes approved fixtures | `BLOCKED` | Reference measurements and client movement/animation evidence |
@@ -69,10 +69,12 @@ Design and technical evidence may later proceed in parallel only where their
 dependencies permit. An approved design does not mean its implementation started;
 a tested foundation does not mean its product-level acceptance gate passed.
 
-## Recommended first next task — awaiting owner approval
+## Owner-selected technical-decision task — completed, awaiting approval
 
-Create and approve a documentation-only **Class Balance & Combat Design v1
-decision matrix** for all six classes: role, strengths, weaknesses, counterplay,
-Archer Fly/structure rules, shields/healing/Stigma, range/cooldowns, Reborn-
-combination risks and required measurement fixtures. Do not choose formulas or
-write gameplay code until that matrix is approved.
+The owner selected a documentation-only Item Transaction Kernel v1 preparation
+after checkpoint `4300974`; this does not authorize TD-4 implementation or change
+the unresolved gameplay-design order above. D-044–D-053 now define the proposed
+bounded database/item/transaction/test package and ITK-AC-01–ITK-AC-19 define its
+acceptance criteria. The next exact action is owner approval/amendment/rejection
+of O-016. Class Balance & Combat Design remains an unstarted design task; no C#
+or gameplay phase starts automatically after this documentation slice.

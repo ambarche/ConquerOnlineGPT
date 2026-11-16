@@ -1,112 +1,116 @@
 # Classic Evolution — technical status
 
-Updated 2026-11-16 during the documentation-only Architecture Foundation and
-System Contracts task, continued from clean checkpoint `366fd24`. The last code
-checkpoint remains `496b943`; no C# source/project/config/runtime test artifact
-was changed in this task. This document separates physical static evidence,
-implemented code, executed tests, design-only work and parked work.
+Updated 2026-11-16 during the documentation-only Item Transaction Kernel v1
+technical-decision preparation, continued from clean architecture checkpoint
+`4300974`. The last code checkpoint remains `496b943`; no C# source, project,
+package, SQL migration, configuration or runtime artifact changed in this task.
+This document separates proposals from approved, implemented and tested work.
 
 ## Continuity dashboard
 
 ### Current Task
 
-`ARCHITECTURE FOUNDATION AND SYSTEM CONTRACTS` — **COMPLETED documentation
-work**. Final consistency and manifest checks passed; the containing Git commit
-is the architecture checkpoint. No new gameplay implementation or development
-phase is active.
+`ITEM TRANSACTION KERNEL V1 — TECHNICAL DECISION PREPARATION` — documentation
+package completed and `AWAITING OWNER APPROVAL`. No implementation, database
+provisioning or new gameplay phase is active.
 
 ### Last Verified Git Checkpoint
 
-- Starting checkpoint: `366fd24` (`audit project state and correct roadmap`).
+- Starting/verified architecture checkpoint: `4300974` (`define architecture
+  ownership and system contracts`).
 - Last successful code checkpoint: `496b943` (Phase 6 evidence-bounded probe).
-- Architecture checkpoint: the Git commit containing this status file; its hash
-  is reported at handoff rather than embedded in its own content.
+- Current decision-preparation checkpoint: the Git commit containing this status
+  file; its hash is reported at handoff rather than embedded in its own content.
 - Existing checkpoints/history were preserved; no reset/rewrite was performed.
 
 ### Completed Work
 
-- Audited the actual 11 production + 9 test projects, their contents and every
-  `ProjectReference`; confirmed a directed acyclic graph with no current circular
-  dependency or persistent cross-owner mutation.
-- Corrected `ARCHITECTURE.md`: `Server` currently references only Core, Gameplay
-  and Protocol5165; the other foundations are not production-composed.
-- Defined one logical owner for Accounts/Auth, Characters/Sessions, World,
-  Combat, Items, Banking, Economy, Progression, VIP, Events, Social, Content,
-  Security, Community workflows, Audit/Recovery and both game-client adapters.
-- Defined central item ownership/transaction, per-city Bank, equipment-input
-  Composition, Meteor/DragonBall Scroll conversion, dual-client, configuration,
-  Evolution and backup/recovery contracts.
-- Defined authoritative data invariants, evidence labels, critical regression/
-  security matrices and ordered implementation gates.
-- Recorded that Plus Stones do not exist and corrected the contradictory
-  Project Spec, economy and configuration wording.
-- Added a concise resume/continuity rule to `AGENTS.md` without duplicating the
-  existing project constraints.
+- Reused the completed ownership/contracts/invariants/gates from `4300974`; the
+  20-project architecture audit and 214-test run were not repeated.
+- Confirmed no existing Item/Persistence implementation, service or interface is
+  available to duplicate; `Items & Transactions` and `Persistence` remain logical
+  owners only.
+- Prepared D-044–D-053 as an explicit `PROPOSED` Kernel v1 package: PostgreSQL,
+  direct Npgsql, UUIDv7 IDs, typed Character/Inventory state, one atomic move,
+  durable idempotency result, immutable history/outbox, migrations and real-DB/
+  multi-process evidence.
+- Bounded v1 to one pre-seeded non-stackable item moving between two slots in the
+  same character Inventory. Every Bank/Equipment/Composition/Scroll/Trade/Market/
+  Loot/Reward/currency/client path remains excluded.
+- Corrected the gate target: isolated Kernel v1 can pass G0–G3 plus separately
+  labelled component recovery evidence; it cannot skip missing G4 integration.
+- Defined ITK-AC-01 through ITK-AC-19 acceptance criteria and the required real
+  PostgreSQL schema, transaction, duplicate, concurrency, crash and migration
+  scenarios.
+- Aligned `ROADMAP.md` and `IMPLEMENTATION_BACKLOG.md` with the owner-selected
+  documentation task without starting TD-4/E-01 or changing gameplay priorities.
+- Prepared D-054 separately: character-owned per-city Bank plus ephemeral
+  session-fenced lease is recommended, but not approved or implemented.
 
-The completed audit and documentation outputs are confirmed. Direct owner
-constraints retain `CONFIRMED` status; derived architecture mechanisms retain
-their own `PROPOSED`/`UNDER REVIEW` labels and await approval. None of these
-target contracts is an `IMPLEMENTED` runtime system.
+The architecture invariants D-034–D-043 remain `CONFIRMED`. D-044–D-054 are
+`PROPOSED / awaiting approval`; none is `IMPLEMENTED` or `TESTED`.
 
 ### Incomplete Work
 
-- No Accounts/Character/World/Item/Bank/Composition/Scroll/Trade/Market/Event or
-  Browser runtime exists.
-- No real database, migrations, repositories, transaction/outbox or backup
-  scheduler exists.
-- No durable unified audit pipeline, persistent admin/config store or production
-  composition root exists.
-- No final client/protocol, real 5517 login or Browser transport/auth design is
-  approved.
+- O-016 has not approved the Kernel package; no new C# may start.
+- Exact PostgreSQL patch, Npgsql/migration-runner versions and locked packages
+  are not selected or compatibility-tested.
+- No PostgreSQL instance/test lifecycle, schema, migration, repository,
+  transaction, operation ledger, history or outbox table exists.
+- No real Inventory application consumer or World/Session authorization/fence
+  integration exists; G4/G5 system acceptance remains blocked.
+- Operation retention/archival and outbox delivery/sink policy remain later work;
+  v1 proposes only a durable outbox row.
+- Banking and all explicitly excluded gameplay/economy systems remain unstarted.
 
 ### Verified Tests
 
 - Previous recorded evidence remains 214/214 automated tests PASS, 0 failed and
   0 skipped, plus 17 older Server CLI checks. These validate only the existing
   foundations documented in `verification/RESULTS.md`.
-- The 214 tests/build were **not rerun** because no C# project/source/config was
-  changed. This task uses static solution/dependency inspection and document
-  consistency/hash checks only.
+- The 214 tests/build were **not rerun** because no code/project/package/config/
+  migration was changed. No PostgreSQL, transaction, crash or migration test was
+  run; all Kernel acceptance evidence remains `NOT RUN`.
+- Documentation verification passed: source-manifest SHA-256 validation,
+  `git diff --check`, proposal-status scan and changed-path scope scan (no C#,
+  project, solution, package lock, SQL or runtime configuration change).
 - Windows 11 scripts and physical 5517 client remain `NOT RUN`.
 
 ### Known Problems
 
-- `AuthenticationService` depends on concrete in-memory `HandoffTicketStore`;
-  a narrow issuer/revoker port is required before real composition.
-- Typed audit ports are producer-safe but have no single durable redacted store/
-  transactional outbox.
-- `AuditedAdminCommandExecutor` accepts an arbitrary delegate and uses in-memory
-  unbounded correlation state; it must not mutate gameplay before typed durable
-  owner handlers exist.
-- Versioned configuration is integer-only/in-memory and lacks domain schemas,
-  persistence, approval chain, consumer acknowledgement and crash recovery.
-- `Server` remains offline diagnostics and its help text still mentions 5518;
-  code correction is parked because this task forbids C# edits.
+- PostgreSQL versus SQL Server, physical adapter/test project additions,
+  `SERIALIZABLE` versus `READ COMMITTED`, retry limits and migration runner still
+  need owner approval.
+- Character identity/session persistence is absent. Kernel v1 can validate a
+  typed authorization port in tests, but cannot claim real World/Session security.
+- A durable operation/outbox row does not prove audit dispatch or sink delivery.
+- Broader existing blockers remain: concrete Authentication→Handoff coupling,
+  fragmented non-durable audit ports, arbitrary in-memory admin delegate state,
+  in-memory configuration and no production composition root.
 
 ### Files Changed
 
-Documentation scope: `AGENTS.md`, `docs/ARCHITECTURE.md`,
-`docs/MODULE_OWNERSHIP.md`, `docs/SYSTEM_CONTRACTS.md`,
-`docs/DATA_INVARIANTS.md`, `docs/TEST_STRATEGY.md`,
-`docs/IMPLEMENTATION_GATES.md`, `docs/DECISIONS.md`, `docs/STATUS.md`, plus
-necessary conflict corrections in `docs/PROJECT_SPEC.md`,
-`docs/ECONOMY_DESIGN.md` and `docs/GAME_CONFIGURATION.md`. The source manifest
-is updated mechanically after final checks. No C# or project file changed.
+Documentation only: `docs/DECISIONS.md`, `docs/SYSTEM_CONTRACTS.md`,
+`docs/TEST_STRATEGY.md`, `docs/IMPLEMENTATION_GATES.md`, `docs/STATUS.md` and the
+minimal continuity corrections in `docs/ROADMAP.md` and
+`docs/IMPLEMENTATION_BACKLOG.md`, plus the mechanically updated source manifest.
+No C#, project, package, SQL, configuration or runtime-test artifact changed.
 
 ### Next Exact Action
 
-Stop after the documentation checkpoint and request owner review/approval. If the
-owner later authorizes implementation and approves the database decisions, the
-recommended first bounded slice is `Item Transaction Kernel v1`: one real-DB,
-idempotent Inventory-slot-to-Inventory-slot move with audit/outbox, concurrency
-and crash tests—no Bank, Composition, Scroll, Trade, Market, Loot or Rewards yet.
+Stop after this decision-preparation checkpoint. The owner must approve, amend or
+reject D-044–D-053/O-016. Only a later explicit approval may start the bounded
+Item Transaction Kernel v1 C# and PostgreSQL implementation. D-054 Banking may be
+decided separately and does not enter that slice.
 
 ### Blocked Items
 
-- Item/persistence implementation: `BLOCKED` by database, transaction/isolation,
-  idempotency/outbox and item-model decisions.
-- Banking/Composition/Scroll: `BLOCKED` by the central item gate plus open model
-  decisions listed below.
+- Item Transaction Kernel v1 implementation: `BLOCKED` by O-016 owner approval
+  and exact provider/package/test-provisioning selection.
+- G4/G5 Item system integration: `BLOCKED` by real Inventory and World/Session
+  consumers even after isolated Kernel G3 evidence.
+- Banking/VIP Banking/Composition/Scroll/Trade/Market/Loot/Rewards: `BLOCKED` by
+  explicit scope and their later decisions; they may not piggyback on Kernel v1.
 - Browser client: `BLOCKED` by transport/auth/session/parity design and explicit
   implementation approval.
 - Backup scheduling: `BLOCKED` by database/provider and RPO/RTO selection.
@@ -114,16 +118,22 @@ and crash tests—no Bank, Composition, Scroll, Trade, Market, Loot or Rewards y
 
 ### Required User Approvals
 
-1. Database/provider, isolation/concurrency, idempotency/outbox and migrations.
-2. Bank owner scope, city IDs/capacities, multi-session and stack/location model.
-3. Exact Composition categories/groups, bind/equipped behavior and later formula/
-   cost/success model.
-4. Trade/Market escrow/currency and full-inventory reward behavior.
-5. Browser transport, authentication/session and initial feature parity.
-6. Backup RPO/RTO, full/incremental/log semantics, retention, offsite provider,
-   encryption custody and restore-drill cadence.
-7. Configuration/Stage approval authority, reload boundaries and emergency
-   containment/migration policy.
+1. D-045: PostgreSQL 18/direct Npgsql versus licensed SQL Server; exact supported
+   versions and migration runner after compatibility/license verification.
+2. D-046: keep item domain/contracts in existing Gameplay and add only isolated
+   PostgreSQL adapter plus real-DB test projects.
+3. D-047/D-048: UUIDv7 IDs, Character-owned non-stackable Inventory item,
+   zero-based slot registry and container-supplied capacity.
+4. D-049: `SERIALIZABLE`, deterministic locks/revisions/constraints and maximum
+   three total retry attempts versus `READ COMMITTED` alternative.
+5. D-050/D-051: canonical SHA-256 payload, terminal-result/no-TTL policy,
+   immutable history and transactional outbox-row boundary.
+6. D-052/D-053: forward-oriented migrations/rollback and safe real-PostgreSQL/
+   multi-process test provisioning.
+7. Trusted authorization/session-fence port and acknowledgement that G4/G5 wait
+   for real World/Session integration.
+8. Separately, D-054: character-owned per-city Bank and ephemeral session lease
+   versus account-owned Bank. This does not authorize Banking implementation.
 
 ## Development pause — CONFIRMED
 

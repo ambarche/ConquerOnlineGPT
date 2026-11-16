@@ -59,6 +59,17 @@ Status meanings:
 | D-041 | Database recovery requires online capture without planned gameplay interruption, transaction-log/PITR capability, offsite copies and restore drills | CONFIRMED architecture outcomes / schedule PROPOSED | Full ≤24h and incremental/differential ≤3h are proposed bounds; provider mechanics, RPO/RTO, log frequency, retention and drill cadence remain UNDER REVIEW; no scheduler implemented |
 | D-042 | Every implementation passes named unit/contract/integration/DB/concurrency/duplicate/crash/network/regression/client/recovery gates with truthful evidence labels | CONFIRMED engineering process | Mock/loopback never counts as real client or real database evidence; zero-bug promise is prohibited |
 | D-043 | Preserve the current 20 projects during this architecture task; logical modules do not automatically become projects | CONFIRMED architecture constraint | A future project requires demonstrated dependency/deployment/test isolation and review |
+| D-044 | Item Transaction Kernel v1 moves one existing non-stackable item between two slots in the same character-owned Inventory container | PROPOSED / awaiting approval | No create/consume/owner change, Bank, Equipment, Composition, Scroll, Trade, Market, Loot, Reward, currency, stack, swap or client adapter enters v1 |
+| D-045 | PostgreSQL 18 is the target engine; the critical write path uses direct parameterized Npgsql, not SQLite, EF change tracking or a second item writer | PROPOSED / awaiting approval | Exact PostgreSQL patch and compatible locked Npgsql package must pass a .NET 10 compatibility check before code; licensed SQL Server remains the alternative |
+| D-046 | Item domain/contracts stay in `ClassicEvolution.Gameplay.Items`; one PostgreSQL adapter project and one real-DB test project are added only for provider/package isolation | PROPOSED / awaiting approval | No separate Items domain project, repository logic in Server/Operations, or new migration-only service |
+| D-047 | Server-issued typed `ItemId`, `ContainerId`, `OperationId` and outbox IDs use UUIDv7/PostgreSQL `uuid`; UUID time is not authoritative time | PROPOSED / awaiting approval | `ItemId` is globally unique; other operation/container keys remain realm-scoped and every access validates realm. Client item IDs never establish ownership; exact Character identity mapping remains separate |
+| D-048 | v1 persists character-owned Inventory containers/valid slots, item instances, durable operation results, immutable item history and audit outbox | PROPOSED / awaiting approval | Slots are zero-based and capacity is container data; only Character owner and Inventory location discriminators are registered in v1 |
+| D-049 | Each accepted item command uses one PostgreSQL `SERIALIZABLE` transaction, deterministic operation→container→item lock order, revisions and DB constraints | PROPOSED / awaiting approval | Retry the full transaction with the same operation at most three total attempts for approved transient SQL states; `READ COMMITTED` plus explicit locks is the lower-overhead alternative |
+| D-050 | Idempotency binds `(RealmId, OperationId)` to a versioned canonical semantic payload SHA-256 and durable terminal result | PROPOSED / awaiting approval | Same key/same payload returns the original result; different payload fails; transient/ambiguous outcomes retry or query with the same key, never a new key |
+| D-051 | Item mutation, durable result, immutable history and one `ItemMoved/v1` outbox fact commit atomically; v1 does not claim audit delivery | PROPOSED / awaiting approval | Outbox dispatch/sink is later scope; successful move survives lost reply and pre-commit failure exposes no partial state |
+| D-052 | Database changes use immutable numbered/checksummed SQL migrations through an explicit migration runner, forward-oriented expand/backfill/switch/contract and no automatic public-server migration | PROPOSED / awaiting approval | Rollback is compatible application rollback, reviewed forward repair or restore/PITR—not an assumed destructive down migration |
+| D-053 | Real PostgreSQL tests are mandatory for constraints, transactions, concurrency, idempotency, process crash/restart and migration evidence | PROPOSED / awaiting approval | In-memory, fake, SQLite and single-process-only evidence retain weaker labels; G4/G5 system integration waits for real Inventory and World/Session consumers |
+| D-054 | Each city bank is character-owned per city; its durable container is separate from an ephemeral, game-session-fenced access lease | PROPOSED / awaiting approval | Closest classic behavior; VIP changes access route only. Account-wide ownership remains an alternative and no Banking code enters Kernel v1 |
 
 ## Recorded owner decisions
 
@@ -118,18 +129,29 @@ power above +9/-5 are future review topics only, not approved roadmap scope.
 
 ### O-010 — database, transactions and recovery
 
-Select the database/provider, isolation/concurrency strategy, migration approach,
-transactional outbox/idempotency design, RPO/RTO, full/incremental/log mechanism,
-retention, offsite failure domain, encryption-key custody and restore cadence.
-Until selected and proven with a real engine, persistence/recovery gates are
-`BLOCKED` rather than waived.
+Recommended Kernel v1 package is D-045 and D-049–D-053: PostgreSQL 18, direct
+Npgsql, `SERIALIZABLE` plus explicit deterministic locks, durable operation
+result/outbox, and immutable checksummed SQL migrations. SQL Server is valid only
+if a Windows-production/licensing plan is explicitly approved. SQLite is rejected
+as the authoritative database and cannot provide `REAL DATABASE` evidence.
+
+Still approve the exact PostgreSQL/Npgsql/migration-runner versions, test database
+provisioning, timeout/retry values and retention. Operational RPO/RTO, base/WAL
+mechanism, retention, offsite failure domain, encryption-key custody and restore
+cadence remain a later recovery decision; they do not silently enter Kernel v1.
 
 ### O-011 — item and city-bank model
 
-Decide account-versus-character bank ownership, city IDs/capacities, multi-session
-policy, item stack/unit representation, registered location catalogue and ground/
-reward ownership semantics. Confirmed single-owner/location and city-bank rules
-remain fixed.
+Recommended Kernel model is D-044/D-047/D-048: UUIDv7 item/container/operation
+IDs, Character ownership, one non-stackable live item row and zero-based typed
+Inventory slots whose capacity comes from the container. Later stack/unit,
+registered locations and ground/reward ownership remain open.
+
+For Banking, approve or reject D-054: character-owned per-city containers with an
+ephemeral session-fenced lease are recommended. Account ownership is more
+convenient but creates a cross-character transfer channel. This Bank decision does
+not authorize Banking code and need not block the Inventory-only kernel if its
+future discriminator remains closed until approval.
 
 ### O-012 — Composition catalogue and behavior
 
@@ -155,6 +177,14 @@ Server/World/database, never a second gameplay implementation.
 Approve typed schema families, activation/review authority, reload boundaries,
 consumer acknowledgement and emergency Stage containment/migration. Exact values,
 Stage caps and Stage 6+ remain separate decisions.
+
+### O-016 — Item Transaction Kernel v1 authorization
+
+Approve, amend or reject D-044–D-053 before any new C# or database artifact is
+written. D-054 may be decided separately because Banking is excluded. Approval of
+this decision package authorizes only the bounded kernel implementation and its
+real-database tests; it does not authorize Bank, VIP Bank, Composition, Scroll,
+Trade, Market, Loot, Rewards, client integration or a new gameplay phase.
 
 ## Change rule
 

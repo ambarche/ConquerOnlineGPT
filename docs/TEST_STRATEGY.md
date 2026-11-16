@@ -84,6 +84,73 @@ Reward entry point must prove:
 Real selected-database evidence is mandatory before duplication safety can be
 called integrated or crash-safe.
 
+## Item Transaction Kernel v1 real-database profile — PROPOSED
+
+If O-016 is approved, the suite uses an isolated PostgreSQL 18 database with the
+same schema/migrations and Npgsql write path as the target. Provisioning may be a
+disposable container/service or a dedicated environment connection, but the
+harness must reject Main/non-test database names, create unique test state and
+remove only its validated target. Missing PostgreSQL leaves these tests `BLOCKED`;
+SQLite, EF in-memory and fakes cannot substitute.
+
+### Schema and migration evidence
+
+- a clean database migrates from zero and records immutable version/checksum;
+- unsupported schema version and modified applied migration fail closed;
+- interrupted/concurrent migration follows the chosen runner's recovery/lock
+  contract;
+- real PK/FK/check/unique constraints reject mixed realm/owner/location,
+  nonexistent slots, duplicate Item IDs, duplicate occupied slots and duplicate
+  operation/outbox identities;
+- a frozen prior schema/data fixture upgrades without changing item IDs,
+  locations, revisions, payload hashes, results or outbox continuity;
+- the documented compatible-binary rollback, forward repair or isolated restore
+  procedure is exercised; an untested destructive down script is not rollback.
+
+### Transaction and idempotency evidence
+
+- valid A→B moves one seeded item, preserves template/owner/Item ID, empties A,
+  fills B and increments item/container revisions once;
+- wrong actor/owner/source, source=destination, occupied/out-of-range destination
+  and stale item/container revision leave state unchanged;
+- item mutation, durable operation result, immutable history and one outbox fact
+  are all present or all absent when failures are injected at each write step;
+- sequential, simultaneous and post-process-restart duplicates with the same key/
+  payload return the field-equivalent original result and create no second move,
+  history row or outbox fact;
+- same key with a different semantic payload always rejects without mutation;
+- cancellation, timeout, retry exhaustion and dependency loss do not cache a
+  false successful/terminal mutation; ambiguous commit is resolved by same-key
+  lookup.
+
+### Concurrency and crash evidence
+
+- independent connections race one item toward two destinations: exactly one
+  valid winner;
+- two items race for one destination: exactly one valid winner;
+- concurrent service processes submit the same operation: one durable result and
+  outbox fact;
+- opposing/randomized moves preserve live-item count, one owner/location per item
+  and exclusive slots while serialization/deadlock retries remain bounded;
+- a disposable child process is terminated before update, after update, after
+  result, after outbox and immediately after commit/before reply. Every pre-commit
+  point exposes complete pre-state; post-commit retry exposes complete post-state
+  once;
+- temporary database restart/connection loss never produces partial state.
+
+Concurrent tasks using a real database are labelled `REAL DATABASE`; actual
+separate worker processes are `REAL MULTI-PROCESS`. A thrown exception alone is
+not process-crash proof. The v1 suite may prove an outbox row, not audit delivery,
+unless a real dispatcher/idempotent sink is separately included.
+
+### Gate/evidence limit
+
+Kernel v1 targets G0–G3 plus separately labelled component recovery/adversarial
+evidence. It does **not** claim ordered G4/G5 system acceptance until a real
+Inventory application consumer and World/Session authorization/fence integration
+use the public contract. A test harness or fake session port is disclosed and
+cannot substitute for that integration.
+
 ## Character save and session matrix
 
 - only the active fenced game session may save/mutate;

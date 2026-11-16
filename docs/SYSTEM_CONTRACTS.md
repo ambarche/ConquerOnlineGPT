@@ -128,6 +128,140 @@ rolls back all effects. Crash before commit exposes no change; crash after commi
 before reply returns the same outcome on retry. Disconnect never leaves a partial
 transfer. Critical outbox/audit failure is fail-closed.
 
+## Item Transaction Kernel v1 — PROPOSED, NOT AUTHORIZED
+
+This is the bounded implementation contract awaiting O-016 approval. It proves
+one operation only: move one existing live, non-stackable item from its exact
+source slot to an empty destination slot inside the same character-owned
+Inventory container. Test setup may seed that item directly; no production item
+creation/grant API is part of v1.
+
+Explicit exclusions are owner change, cross-container movement, stacking,
+split/merge/swap, consumption/transformation, currency, Equipment, Bank/VIP Bank,
+Composition, Scroll, Trade, Market, Loot, Reward, protocol/NPC/browser/admin
+adapters and gameplay formulas. Unknown owner/location kinds fail closed.
+
+### Proposed technology and dependency boundary
+
+- PostgreSQL 18 is the production-intent engine; exact patch and compatible
+  locked package versions must be verified before code.
+- The critical write path uses one long-lived `NpgsqlDataSource`, parameterized
+  Npgsql commands and an explicit short transaction. No EF change tracking,
+  Dapper-only abstraction, ambient `TransactionScope` or distributed transaction
+  may create another item write path.
+- Provider-neutral item types/application contracts stay under the existing
+  `ClassicEvolution.Gameplay.Items` namespace. A PostgreSQL adapter project and
+  its real-database test project are the only proposed physical additions, because
+  the external provider dependency and destructive test lifecycle require
+  isolation. No separate Items domain or migration-only service is proposed.
+- The adapter implements the Items-owned port; Persistence owns SQL, migrations,
+  unit-of-work and provider error mapping. Server, Operations and protocol code
+  receive no repository/SQL access.
+
+### Proposed identifiers and persisted model
+
+`ItemId`, `ContainerId`, `OperationId` and outbox/event IDs are typed,
+server-issued UUIDv7 values stored as PostgreSQL `uuid`. UUID timestamp bits are
+never trusted as audit/order time; database/server trusted timestamps are stored
+separately. `ItemId` has a global unique/primary constraint as required by IT-01.
+Container, operation and outbox access also uses realm-scoped composite
+constraints so a valid UUID from another realm grants no authority.
+
+Minimum tables and responsibilities:
+
+| Table | Required v1 state and constraints |
+| --- | --- |
+| `item_containers` | Realm/container identity; `Inventory` kind; Character owner; positive capacity; monotonic revision; no cascade deletion |
+| `item_container_slots` | Pre-created zero-based valid slots; FK to container; the rows define capacity-valid locations |
+| `item_instances` | Globally unique Item ID plus Realm ID, opaque template, matching Character owner, `Inventory(container,slot)`, live lifecycle and monotonic revision |
+| `item_operation_results` | `(RealmId, OperationId)`, command/schema version, canonical SHA-256, trusted actor/session references and bounded durable terminal result |
+| `item_history` | Immutable before/after location, revisions, actor/cause and operation attribution for committed item mutations |
+| `audit_outbox` | Immutable redacted `ItemMoved/v1` fact plus mutable dispatch metadata; unique realm/operation/event ordinal |
+
+Composite foreign keys make a live item's realm/container/owner match the
+container. A foreign key to the slot registry proves the slot exists. A unique
+live `(RealmId, LocationKind, ContainerId, Slot)` index prevents two items in one
+slot. `ON DELETE RESTRICT` prevents silent deletion. v1 registers only Character
+owner, Inventory location and one-item-per-row behavior; adding another kind is a
+reviewed contract/schema migration, not a free enum value.
+
+### Canonical command and result
+
+`MoveInventoryItemV1` contains:
+
+- realm and versioned command schema;
+- trusted authenticated account, active Character, game-session ID/fence and
+  authorization-port result;
+- operation, correlation and optional causation IDs;
+- item and Inventory container IDs;
+- exact expected source slot and requested destination slot;
+- expected item and container revisions;
+- bounded deadline/cancellation context.
+
+The actor/owner/session context comes from a trusted application boundary, never
+from a raw client packet. The canonical SHA-256 covers only versioned semantic
+fields (realm, actor/Character, action, item/container, slots and expected
+revisions); correlation, deadline and transport metadata cannot change the
+meaning of an existing operation.
+
+A committed success returns the unchanged Item ID/template/owner, old and new
+locations, new item/container revisions, operation ID and outbox fact ID. The
+same key/payload returns that original result; replay metadata may be added but
+does not replace the result. Stable reasons distinguish no-change, unavailable
+source, occupied/out-of-range destination, stale item/container revision,
+forbidden/session-stale, payload mismatch, transient dependency failure and an
+internal invariant incident without exposing another player's item or DB detail.
+
+Source equals destination and occupied destination are deterministic no-mutation
+results; there is no implicit swap. Item revision and the single Inventory
+container revision each advance exactly once on a successful A→B move.
+
+### Proposed transaction, concurrency and idempotency algorithm
+
+1. Validate bounded shape and trusted session/fence before item admission.
+2. Canonicalize the semantic command and calculate SHA-256.
+3. Begin one PostgreSQL `SERIALIZABLE` transaction.
+4. Insert/reserve `(RealmId, OperationId)` inside that transaction. Same key and
+   hash with a terminal result returns it; a different hash/type/actor rejects.
+   No independently committed `InProgress` row exists.
+5. Acquire locks in one global order: operation row, affected container rows
+   sorted by realm/container, then item rows sorted by Item ID. The v1 container
+   is locked only once. `SKIP LOCKED` is forbidden for gameplay mutation.
+6. Revalidate authorization, owner, exact source, live state, revisions, valid
+   empty destination and constraints after locks.
+7. Update the same item row, increment item/container revisions, then write the
+   durable result, immutable history and one outbox fact.
+8. Commit once, then reply.
+
+Deterministic domain outcomes may be durable results; malformed/unauthenticated
+pre-admission traffic and transient infrastructure failures are not cached as a
+successful terminal mutation. Retry the whole transaction with the identical
+Operation ID/payload, at most three total attempts and within the original
+deadline, only for approved serialization/deadlock/lock-conflict states. A lost
+connection with ambiguous commit first queries the operation ledger; it never
+creates a new Operation ID automatically.
+
+Crash before commit removes mutation/result/history/outbox together. Crash after
+commit but before reply is resolved by same-key lookup/retry. v1 proves only that
+the audit outbox row committed; dispatcher delivery and durable audit-sink
+acknowledgement remain later scope. Operation keys have no online TTL in v1;
+future archival must retain a compact key/hash/result tombstone.
+
+### Proposed migrations and rollback boundary
+
+Schema changes are immutable numbered SQL files with stored checksums and one
+schema-history owner. An explicit least-privilege migration runner obtains a
+deployment/advisory lock; public Game Server startup never auto-migrates. Runtime,
+migration, backup and restore identities are separate. Destructive evolution uses
+expand → backfill → switch → later contract. Rollback means a schema-compatible
+application rollback, reviewed forward repair or tested restore/PITR, never an
+assumed destructive down migration. GMTest and Main use the same artifact but
+never the same database/data.
+
+The exact PostgreSQL/Npgsql/migration-runner versions, real-test provisioning and
+session-authorization port remain approval/check prerequisites. Until approved,
+this section is design evidence only and no G0 implementation gate has passed.
+
 ## City-bank contract — CONFIRMED rules
 
 Owner: `Banking` for access/container policy; `Items & Transactions` for every
@@ -154,6 +288,18 @@ disconnect/crash and idempotent retry.
 
 `UNDER REVIEW`: per-account versus per-character bank owner, city IDs/capacities,
 multi-session policy, item restrictions/fees and remote city-selection UI.
+
+D-054 preparation recommendation (`PROPOSED`, no Banking authorization): use
+`CityBankKey(RealmId, CharacterId, CityBankId)`. The item remains owned by that
+Character and only its location changes between Inventory and the selected city
+bank. `BankLeaseId` is an ephemeral child of `GameSessionId + session fence` and
+records Character, city bank, Local-NPC/Remote-VIP route, entitlement/config
+version, issue/expiry and lease revision. World/Session closes it on disconnect,
+session replacement or restart; opening Bank B fences Bank A. Durable bank/item
+state survives, but the lease never restores automatically. Every operation
+revalidates the current session/lease; local access also rechecks city/NPC
+proximity and remote access rechecks VIP. Account-wide ownership remains the
+alternative because it intentionally creates a cross-character transfer path.
 
 ## Equipment Composition contract — CONFIRMED boundary
 
