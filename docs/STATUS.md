@@ -1,9 +1,26 @@
 # Classic Evolution — technical status
 
-Updated 2026-11-16 after the Phase 6 Linux implementation/verification pass.
-This is the continuation checkpoint after Phase 5 commit `ee8fcbc`. It separates
-physical static evidence, implemented code, executed tests and work that still
-requires the owner’s Windows 11 machine.
+Updated 2026-11-16 when development was explicitly paused after the successful
+Phase 6 checkpoint `496b943`. That checkpoint preserves the complete Phase 6
+Linux implementation/verification pass on top of Phase 5 commit `ee8fcbc`.
+This document separates physical static evidence, implemented code, executed
+tests and parked work that still requires explicit authorization and/or the
+owner’s Windows 11 machine.
+
+## Development pause — CONFIRMED
+
+- New development phases and implementation are paused by owner instruction.
+- Checkpoint `496b943` is the last successful **code** checkpoint. No code,
+  configuration, test, protocol or gameplay file was deleted or changed when
+  recording this pause.
+- Do not start the `Server.dat` writer, real-client adapter, persistence, world,
+  movement, Old Jump or any later system until the owner gives a separate order.
+- Existing confirmed Classic 5165 gameplay and 5065-style Old Jump goals remain
+  unchanged.
+- Evolution Stages, economy values/progression, Boss systems, Guild Wars and
+  PvP/PvE events remain design work requiring definition, comparison and owner
+  approval before implementation. Existing proposals/backlogs are preserved but
+  are not promoted to `CONFIRMED`, `IMPLEMENTED` or `TESTED`.
 
 ## Current conclusion
 
@@ -132,10 +149,12 @@ synthetic/loopback connection passed but is not a physical-client result.
 - Confirm game redirect/DH before character creation/selection, Twin City,
   movement/jump and finally measured 5065 Old Jump.
 
-## First next unfinished task
+## Parked next technical task — not authorized to start
 
-On Windows 11, execute only Step 1 of `docs/PHASE_6_WINDOWS_GMTEST.md` now and
-return its JSON/build/test result. Do **not** launch the client until the account
-endpoint method is reviewed. In parallel, the next engineering task is a bounded
-static specification/test for the 5517 `Server.dat` endpoint format; only a
-round-trip-verified writer may unblock the first physical TCP observation.
+When development is explicitly resumed, the first technical gate remains the
+bounded static specification/test for the 5517 `Server.dat` endpoint format;
+only a round-trip-verified writer may unblock the first physical TCP observation.
+The Windows owner procedure then begins with Step 1 of
+`docs/PHASE_6_WINDOWS_GMTEST.md`; the client must not be launched until the
+account endpoint method is reviewed. No part of this parked work should begin
+from this status update alone.
