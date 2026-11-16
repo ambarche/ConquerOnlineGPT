@@ -1,9 +1,11 @@
 # Classic Evolution — security architecture
 
-Status: defense-in-depth target `CONFIRMED`; most controls `PROPOSED`. The current
-fresh code has bounded framing/transport, one-use handoff, uniform auth failures
-and anti-cheat policy contracts, but no public listener, persistent identity,
-detector, Admin Panel or production environment.
+Status: defense-in-depth target `CONFIRMED`; foundation controls partial. The
+fresh code has bounded framing/transport, a real but uncomposed TCP listener,
+connection quotas/deadlines/byte budgets, one-use handoff, uniform auth failures,
+strict GMTest config/secret references, RBAC/admin audit and anti-cheat policy.
+There is no public endpoint, persistent identity/audit/database, selected protocol
+adapter, detector, Admin Panel or production environment.
 
 ## Trust boundaries and controls
 
@@ -43,6 +45,13 @@ Use accept/connection/packet/command queues with hard bounds, cancellation,
 timeouts, per-source quotas and overload shedding. Expensive auth and parsing work
 is budgeted. Public DDoS mitigation requires upstream hosting/network support and
 is a future Main launch gate, not a claim of current protection.
+
+The implemented listener provides bounded backlog, global and per-IP concurrent
+session quotas, receive/send deadlines, operation/session byte budgets, overload
+rejection, cancellation and graceful drain. Packet count/type/state/rate limits
+cannot be honestly implemented before the selected adapter defines a packet;
+connection-rate windows, distributed limits and upstream DDoS controls also
+remain pending.
 
 ## Security verification backlog
 

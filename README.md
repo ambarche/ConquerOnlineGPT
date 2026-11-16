@@ -1,8 +1,9 @@
 # Conquer Online — Classic Evolution
 
 Ова е чиста, модуларна C# основа за **Classic 5165 gameplay** и планиран
-**5065-style Old Jump**. Клиентската верзија не е заклучена: 5165 и 5518 се
-кандидати, но ниту една сè уште не е избрана или потврдена со реален клиент.
+**5065-style Old Jump**. Fresh modular core е потврденото главно јадро. Клиент
+5517 е примарен практичен кандидат, а изменетиот 5987 е резерва; конечниот клиент
+останува отворен и ниту еден не е потврден со реален handshake.
 
 Главното јадро е нашата свежа имплементација. Старите source-ови се статички
 анализирани и се користат како тесни архитектурни/protocol референци; нивните
@@ -15,19 +16,21 @@ EXE/DLL датотеки и legacy solutions не се стартувани.
   Plus/Minus, VIP/Auto Hunt eligibility и potency граница.
 - `ClassicEvolution.AntiCheat`: policy state-machine за warning/block/recheck/ban.
 - `ClassicEvolution.Transport`: bounded async receive/send pump со partial-I/O,
-  ownership и fault-closed правила, плус real loopback-tested connected Socket
-  adapter, независен од конкретен Conquer protocol.
+  connected Socket и real TCP listener/session supervisor со deadlines, global/
+  per-IP limits, byte budgets, overload rejection и graceful shutdown.
 - `ClassicEvolution.Handoff`: in-memory, еднократни и истекувачки auth→game
   tickets со криптографски token generator.
 - `ClassicEvolution.Authentication`: protocol-neutral account/password/audit
   contracts, uniform credential failure и безбедно издавање handoff ticket.
+- `ClassicEvolution.Operations`: строг GMTest descriptor, secret references,
+  realm-scoped RBAC, admin audit и versioned configuration foundation.
 - `ClassicEvolution.Protocol5165`: офлајн кандидатски frame decoder.
 - `ClassicEvolution.Server`: офлајн bootstrap и дијагностички CLI.
 
-Последната целосна проверка има **167 поминати тестови**, 0 неуспешни, и
+Последната целосна проверка има **201 поминати тестови**, 0 неуспешни, и
 **17 поминати CLI проверки**. Тоа не значи дека веќе има playable server:
-TCP listener, client login/crypto, database, map entry, Auto Hunt loop, Old Jump,
-detector и реален клиент остануваат за следните контролирани фази.
+5517 client login/crypto adapter, database, character/world entry, Auto Hunt loop,
+Old Jump, detector и реален client handshake остануваат за следните фази.
 
 Главни документи:
 
@@ -50,6 +53,8 @@ detector и реален клиент остануваат за следните
 - [Server logging](docs/SERVER_LOGGING.md)
 - [Security architecture](docs/SECURITY_ARCHITECTURE.md)
 - [Prioritized implementation backlog](docs/IMPLEMENTATION_BACKLOG.md)
+- [Phase 5 result](docs/PHASE_5.md)
+- [5517 static protocol research](docs/audit/CLIENT_5517_PROTOCOL_RESEARCH.md)
 - [Трајни инструкции](AGENTS.md)
 
 ## Репродукција на свежиот код

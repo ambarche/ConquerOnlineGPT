@@ -15,16 +15,16 @@ It is not a copied legacy server and must not depend on blind source merging.
 ## Client and source policy — CONFIRMED / UNDER REVIEW
 
 Classic 5165 is the gameplay target. The client/wire version is **UNDER REVIEW**.
-Available client evidence is 4267, 5517, modified 5987 and 6090; 5517 is the
-recommended first GMTest bake-off and 5987 the reserve research path. Exact 5165,
-5187 and 5518 clients are not present. A newer client is acceptable only if
-verified behind an adapter without changing confirmed gameplay. No client is
-selected or compatibility-tested. `Protocol5165` is offline evidence tooling.
+Available client evidence is 4267, 5517, modified 5987 and 6090. The owner
+confirmed 5517 as the primary practical GMTest candidate and 5987 as the reserve;
+the final client remains `UNDER REVIEW` until runtime compatibility evidence.
+Exact 5165, 5187 and 5518 clients are not present. A newer client is acceptable
+only if verified behind an adapter without changing confirmed gameplay. No client
+is compatibility-tested. `Protocol5165` is offline evidence tooling.
 
-The fresh modular implementation is the current working core. Final adoption of
-any legacy core remains an evidence-based decision; no legacy archive is copied
-wholesale. Version labels, shared packet IDs and source author claims are not
-runtime proof.
+The fresh modular implementation is the `CONFIRMED` main server core. No legacy
+archive is copied wholesale. Version labels, shared packet IDs and source author
+claims are not runtime proof.
 
 ## Gameplay rules — CONFIRMED
 

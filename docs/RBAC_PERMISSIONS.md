@@ -1,8 +1,9 @@
 # Classic Evolution — RBAC permissions
 
-Status: requirements `CONFIRMED`; implementation `PROPOSED`. Authorization is
-server-side, deny-by-default and scoped to a realm. Staff status, VIP level and a
-client menu never imply permission.
+Status: requirements `CONFIRMED`; in-memory foundation `IMPLEMENTED / TESTED`.
+Authorization is server-side, deny-by-default and scoped to a realm. Staff status,
+VIP level and a client menu never imply permission. Persistent roles, grant-edit
+workflows, MFA and remote sessions remain `PROPOSED`.
 
 ## Model
 
@@ -18,7 +19,7 @@ client menu never imply permission.
 - MFA is required for Owner and proposed for every staff web session; exact identity
   provider is open. Service identities cannot log in as humans.
 
-## Initial permission catalogue — PROPOSED names
+## Initial permission catalogue
 
 | Domain | Permissions |
 | --- | --- |
@@ -37,7 +38,13 @@ client menu never imply permission.
 restore requests are sensitive; PM roles receive none unless the Owner explicitly
 grants a narrow scoped permission.
 
-## Role templates — PROPOSED
+The current code registers a bounded subset needed for foundation tests: event
+start/stop, monster spawn, player teleport/mute, configuration view/preview/
+activate/rollback, support/security logs, security case review, staff management,
+health and restart. Unknown permission strings are rejected. The larger table is
+the forward catalogue and becomes code only when its command exists.
+
+## Role templates — PROPOSED beyond Owner
 
 | Role | Intended scope | Default permissions |
 | --- | --- | --- |
@@ -54,3 +61,9 @@ Default deny, realm isolation, expiry, suspended staff, custom PM differences,
 privilege-escalation rejection, stale grant version, sensitive log filtering,
 command/audit correlation, Owner invariant enforcement and revoked-session behavior
 must pass before any remote Admin Panel is enabled.
+
+Current automated evidence covers default deny, exact grants, realm mismatch,
+expiry, suspended identity, custom PM differences, unknown permissions, Owner's
+explicit registered grants, allowed/denied command audit, duplicate correlation,
+action failure and audit failure before mutation. Grant editing, stale grant
+versions, sensitive log filtering, sessions and remote Admin Panel remain pending.

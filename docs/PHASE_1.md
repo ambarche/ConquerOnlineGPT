@@ -27,8 +27,8 @@ not Windows 11, a selected client, live networking or a playable server.
 
 ## Follow-up result
 
-The planned real loopback socket adapter and protocol-neutral authentication
-boundary were subsequently implemented and tested. The current checkpoint is 15
-projects and 167 tests; see `STATUS.md`. The next slice is GMTest realm/audit
-contracts plus a bounded listener/session supervisor. Client packet/crypto work
-still waits for independently specified vectors and the validation gates.
+The real loopback socket/authentication work and later Phase 5 GMTest operations,
+RBAC/configuration and TCP listener/session foundation were subsequently
+implemented and tested. The current checkpoint is 17 projects and 201 tests; see
+`STATUS.md` and `PHASE_5.md`. Client packet/crypto work still waits for real 5517
+Windows 11 vectors and the validation gates.

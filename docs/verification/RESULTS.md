@@ -1,39 +1,42 @@
-# Verification results — 2026-11-15
+# Verification results — 2026-11-16
 
 Environment: Debian 13 linux-x64, Microsoft .NET SDK 10.0.404/runtime 10.0.15.
 Fresh code only; no archived EXE/DLL, legacy build, script, SQL or client executed.
 
 | Check | Result |
 | --- | --- |
-| Locked restore after adding Authentication and socket adapter | PASS; 15 projects |
+| Locked restore after adding Operations/listener foundation | PASS; 17 projects |
 | Full Release build, warnings as errors | PASS: 0 warnings / 0 errors |
 | Core/config tests | PASS: 36 |
 | Candidate protocol tests | PASS: 24 |
 | Gameplay policy tests | PASS: 48 |
 | Anti-cheat policy/snapshot tests | PASS: 26 |
-| Transport/pump/real-loopback socket tests | PASS: 13 |
+| Transport/pump/socket/listener tests | PASS: 25 |
 | Auth/game handoff-ticket tests | PASS: 10 |
 | Authentication service tests | PASS: 10 |
-| Total automated tests | **PASS: 167; 0 failed; 0 skipped** |
+| Operations/GMTest/RBAC/config tests | PASS: 22 |
+| Total automated tests | **PASS: 201; 0 failed; 0 skipped** |
 | Existing fresh-host CLI smoke checks | **PASS: 17; not rerun because CLI unchanged** |
 | Windows 11 execution | NOT RUN |
-| Selected-client login/map/movement | NOT RUN |
+| Selected-client handshake/login/map/movement | NOT RUN |
 | 5065-style Old Jump | NOT IMPLEMENTED / NOT VALIDATED |
 | Live detector/action gating/ban persistence | NOT IMPLEMENTED |
-| TCP listener/session supervisor | NOT IMPLEMENTED |
 | Persistent account/password/client authentication | NOT IMPLEMENTED |
 
-The new socket tests use actual IPv4 loopback sockets and prove byte order/EOF,
-whole-frame send serialization, cancellation fault-close and disposal. They do not
-prove an Internet listener, rate/deadline policy or Conquer protocol compatibility.
+Transport evidence now includes actual IPv4 loopback listener/session execution:
+arbitrary split input and EOF, partial send behavior, cancellation, idle receive
+deadline, global/per-IP overload rejection, inbound and pre-send outbound byte
+budgets, 32 concurrent short connections and graceful shutdown with no active
+sessions. Packet count/type/state and reconnect soak wait for the selected adapter.
 
-Authentication tests prove protocol-neutral account lookup/verifier/audit behavior,
-uniform public invalid-credential results, locked/disabled handling, missing-account
-dummy-hash work, no password/hash audit fields, one-use handoff composition and
-ticket revocation when success audit fails/cancels. They do not select a password
-algorithm, database, client password packet, crypto or redirect layout.
+Operations evidence covers strict private GMTest parsing and resource/secret
+isolation, environment secret resolution, default-deny realm RBAC, expiry and
+suspension, custom PM grants, audited allowed/denied/duplicate/failed commands,
+audit failure behavior, configuration bounds, optimistic versions, restart gates,
+audit-before-publish and rollback. The stores are in memory and no realm/database/
+Admin Panel is deployed.
 
-The full locked restore, Release build and all 167 tests were run once after the
-solution graph changed. CLI/server code was unchanged, so the already-passing 17
-CLI checks were deliberately not repeated. The seven `phase4final_*.trx` files are
-the current integration evidence; older phase artifacts remain historical.
+The full locked restore, Release build and all 201 tests were run once after the
+solution/code changes. CLI/server code was unchanged, so the already-passing 17
+CLI checks were deliberately not repeated. The eight `phase5final_*.trx` files
+are the current integration evidence; older phase artifacts remain historical.

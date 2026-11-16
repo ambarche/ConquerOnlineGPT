@@ -1,0 +1,10 @@
+{
+  "realmId": "gmtest",
+  "environment": "Development",
+  "isPublic": false,
+  "accessAllowlistRequired": true,
+  "resourceNamespace": "classic-evolution-gmtest",
+  "databaseCredentialReference": "env:CLASSIC_EVOLUTION_GMTEST_DATABASE",
+  "auditStore": "gmtest-audit",
+  "configurationStore": "gmtest-configuration"
+}

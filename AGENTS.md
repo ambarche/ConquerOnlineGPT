@@ -13,13 +13,13 @@ systems. Use these status labels consistently: `CONFIRMED`, `PROPOSED`,
 `UNDER REVIEW`, `IMPLEMENTED`, `TESTED`, and `BLOCKED`.
 
 - Build Classic 5165 gameplay with 5065-style Old Jump. Client/wire version is a
-  separate evidence-based decision; 5518 is a candidate, not a final selection.
-- Keep the fresh modular core as the current working implementation. Before a
-  final client or legacy-core adoption decision, present options, evidence,
-  benefits and risks. Never treat a filename or advertised patch as proof.
+  separate evidence-based decision; it remains open until runtime validation.
+- The fresh modular core is the confirmed main server core. Legacy sources remain
+  narrow references only; never treat a filename or advertised patch as proof.
 - Current real client evidence includes 4267, 5517, modified 5987 and 6090.
-  5517 is the recommended first GMTest bake-off and 5987 the reserve research
-  path; neither is selected. Exact 5165, 5187 and 5518 clients are not present.
+  5517 is the confirmed primary GMTest test candidate and 5987 the reserve
+  candidate; neither is finally selected or compatible yet. Exact 5165, 5187 and
+  5518 clients are not present.
 - Keep domain rules independent of protocol adapters, transport, crypto and storage.
   Never blend version-dependent IDs, field widths, layouts or assets blindly.
 - Preserve all supplied archives locally. Reuse the inventories and extracted
@@ -54,6 +54,10 @@ systems. Use these status labels consistently: `CONFIRMED`, `PROPOSED`,
   is an inactive documented target; never start/expose production without the
   owner's explicit approval. Realm databases, config, secrets, logs and grants
   must be isolated.
+- The current GMTest descriptor, in-memory RBAC/admin audit/configuration runtime
+  and protocol-neutral TCP listener are test foundations, not a deployed realm or
+  public service. Do not wire a protocol adapter until captured client evidence
+  defines its handshake, framing and state transitions.
 - Admin interfaces share one server-side command/RBAC/audit backend. Authorization
   is deny-by-default, realm-scoped and invariant-bound; Owner/staff/VIP never
   bypass anti-cheat or confirmed gameplay maxima. Never expose arbitrary SQL,

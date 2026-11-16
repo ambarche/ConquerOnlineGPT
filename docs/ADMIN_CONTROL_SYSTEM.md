@@ -1,7 +1,7 @@
 # Classic Evolution — admin control system
 
-Status: `PROPOSED` architecture. No Admin Panel or live command endpoint exists.
-Only the private GMTest realm may host early implementations.
+Status: command/RBAC/audit foundation `IMPLEMENTED / TESTED`; Admin Panel and
+live command endpoints `PROPOSED`. Only private GMTest may host early adapters.
 
 ## One command backend
 
@@ -15,6 +15,13 @@ Processing is always: authenticate → realm/access gate → RBAC → validate p
 and current state → preview/approval policy → execute atomically → append audit →
 return a redacted result. No interface may mutate a database or game object
 directly. Default is deny; a hidden menu or GM character flag grants nothing.
+
+The current in-memory executor implements the shared deny-by-default boundary for
+a bounded command name/permission/realm/correlation/reason envelope. It audits
+denied, duplicate, accepted, succeeded and failed outcomes, rejects unknown
+permissions and fails before mutation if its initial audit cannot be written.
+There is no console/web/in-game adapter, authentication session, command payload
+catalogue, persistent idempotency store or durable audit sink yet.
 
 ## Command groups
 
@@ -54,7 +61,7 @@ limits prevent spam; every delivery campaign has a correlation ID and audit even
 
 ## Delivery increments
 
-1. Command/RBAC/audit contracts and in-memory tests.
+1. `COMPLETED`: command/RBAC/audit contracts and in-memory tests.
 2. GMTest console adapter with read-only health and configuration preview.
 3. Event and announcement commands against synthetic Event Engine fixtures.
 4. Secure web panel after persistent identity, MFA/session policy and log read

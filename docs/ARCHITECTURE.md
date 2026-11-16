@@ -2,7 +2,8 @@
 
 The authoritative target is Classic 5165 **gameplay** with 5065-style Old Jump.
 The client/wire version is selected independently; available 5517 is the
-recommended first bake-off while Albetros 5518 remains a source reference.
+owner-approved primary test candidate while Albetros 5518 remains a source
+reference and modified 5987 remains the reserve candidate.
 Gameplay rules stay outside packet handlers so an adapter cannot silently change
 progression, combat policy or sanctions.
 
@@ -19,11 +20,13 @@ ClassicEvolution.Server (currently offline composition and diagnostics)
 
 Independent infrastructure contracts (not wired into the Server yet)
   ├── ClassicEvolution.Transport
-  │     bounded receive pump, connected Socket adapter and connection ownership
+  │     bounded pump, connected Socket, TCP listener/session supervision and limits
   ├── ClassicEvolution.Handoff
   │     opaque, expiring, one-use auth-to-game tickets in a single-process store
-  └── ClassicEvolution.Authentication
-        protocol-neutral account/password/audit boundary and handoff issue
+  ├── ClassicEvolution.Authentication
+  │     protocol-neutral account/password/audit boundary and handoff issue
+  └── ClassicEvolution.Operations
+        strict GMTest descriptor, secret refs, RBAC/admin audit and versioned config
 ```
 
 The fresh solution has no dependency on an archived project, executable, DLL,
@@ -60,9 +63,14 @@ default cap is a local diagnostic limit, not a claimed protocol maximum.
 Its bounded pump accepts arbitrary inbound chunking, handles partial outbound
 writes, owns queued bytes, serializes whole sends and faults closed after I/O or
 handler failure. `SocketTransportConnection` owns an already-connected stream
-socket and has loopback EOF/cancellation/concurrent-send/disposal tests. There is
-still no listener, session supervisor, deadline/quota policy or reconnect
-orchestration, so this is not a live TCP server.
+socket. `TcpSessionServer` binds a real endpoint, accepts sessions, enforces
+global/per-address concurrency, per-operation and per-session byte limits,
+receive/send deadlines, overload rejection and bounded graceful shutdown. Real
+loopback tests cover split input, EOF, idle timeout, overload, byte-budget
+termination, 32 concurrent short clients and shutdown drain. It deliberately has
+no Conquer packet/crypto knowledge, is not composed into `Server`, and is not a
+public realm. Packet-count/state limits and reconnect orchestration wait for a
+selected adapter.
 
 `Handoff` issues opaque 256-bit random URL-safe tokens into a thread-safe,
 single-process store. Tickets are case-sensitive, expire after 30 seconds by
@@ -79,6 +87,17 @@ policy failures, never puts passwords/hashes in audit events, issues the one-use
 handoff on success and revokes it if success auditing fails or is cancelled. No
 password algorithm, persistent account adapter, attempt limiter or client password
 packet is selected.
+
+`Operations` strictly loads only a non-public `gmtest`/Development descriptor
+with an allowlist, isolated resource names and an
+`env:CLASSIC_EVOLUTION_GMTEST_*` credential reference. Secrets are resolved at
+runtime without storing them in JSON. Realm-scoped RBAC is deny-by-default with
+explicit registered permissions. The shared admin command executor validates,
+authorizes, correlates and audits denied/duplicate/accepted/succeeded/failed
+outcomes. Versioned game configuration uses validated immutable snapshots,
+optimistic activation, restart-required gates and rollback-as-a-new-version.
+These are in-memory tested foundations: no database, remote panel, durable audit
+sink, deployment or Main descriptor exists.
 
 ## Selected direction from the source audit
 
@@ -105,23 +124,21 @@ client evidence form one versioned contract.
 
 Add runtime components only when their contracts and evidence are concrete:
 
-1. Add a bounded listener/session supervisor around the implemented connected
-   socket adapter, with accept quotas, deadlines and resource-leak tests.
-2. Add the minimum GMTest realm descriptor, structured audit/redaction and secret/
-   synthetic persistence boundaries required by that listener.
-3. A selected version adapter containing auth, handshake/crypto and message
+1. Add a selected version adapter containing auth, handshake/crypto and message
    codecs. Candidate adapters must pass the same gameplay-domain tests.
-4. Persistent account/password adapter and redirect mapping around the implemented
+2. Persistent account/password adapter and redirect mapping around the implemented
    authentication/handoff contracts, followed by a distributed design if needed.
-5. World/map ownership, authoritative movement/collision and measured Old Jump.
-6. Transactional repositories for accounts, characters, items and quest state.
-7. Declarative content modules for NPCs, quests, rewards and garment access.
-8. Trusted anti-cheat detector adapters plus atomic checkpoint/effect delivery.
+3. Durable structured audit/redaction, GMTest database migrations and synthetic
+   account store behind the implemented realm/secret contracts.
+4. World/map ownership, authoritative movement/collision and measured Old Jump.
+5. Transactional repositories for accounts, characters, items and quest state.
+6. Declarative content modules for NPCs, quests, rewards and garment access.
+7. Trusted anti-cheat detector adapters plus atomic checkpoint/effect delivery.
 
-The next network milestone is the bounded listener/session supervisor plus GMTest
-audit/realm contracts. The connected socket adapter and authentication boundary
-are implemented and tested. An actual 5517 client on Windows 11 follows only after
-owner approval and earlier gates. See `VALIDATION_5165.md` for acceptance gates.
+The next unfinished milestone is a capture-driven 5517 login/game adapter and
+synthetic persistent account edge, followed by character/world state. The owner
+has approved 5517 first and 5987 reserve, but actual 5517 Windows 11 evidence is
+still missing. See `VALIDATION_5165.md` for acceptance gates.
 
 ## Target bounded contexts
 

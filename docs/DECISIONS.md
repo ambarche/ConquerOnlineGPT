@@ -18,9 +18,9 @@ Status meanings:
 | --- | --- | --- | --- |
 | D-001 | Classic 5165 gameplay and atmosphere; 5065-style Old Jump | CONFIRMED | Client/wire remains independent; Old Jump constants still need measurement |
 | D-002 | Six classes, Taoist level 40 branch, max 2 Reborn, free Reborn class choice, +9/-5, display-only potency | CONFIRMED / IMPLEMENTED / TESTED | Pure domain rules covered in the 48 Gameplay tests |
-| D-003 | Fresh modular implementation is the current working core | IMPLEMENTED / TESTED; final core adoption UNDER REVIEW | 15-project .NET 10 solution, 167 tests after current integration gate; not yet playable |
+| D-003 | Fresh modular implementation is the main server core | CONFIRMED / IMPLEMENTED / TESTED | Owner approved 2026-11-16; 17-project .NET 10 solution after Phase 5; not yet playable |
 | D-004 | No wholesale legacy merge | CONFIRMED | Copy only narrowly reviewed/licensed behavior after adaptation |
-| D-005 | Client/wire version | UNDER REVIEW | Available: 4267, 5517, modified 5987, 6090; 5517 recommended first, 5987 reserve research; no real-client login |
+| D-005 | Client evaluation order: 5517 primary practical candidate, modified 5987 reserve; final client remains open | CONFIRMED order / final selection UNDER REVIEW | Owner approved 2026-11-16; no real-client handshake/login |
 | D-006 | Evolution Stage 1–5 table | PROPOSED | Caps and Reborn gates need owner approval and economy simulation |
 | D-007 | Persistent characters; no routine wipes | CONFIRMED | Migrations/rollback/backup must replace wipe-based operations |
 | D-008 | VIP1–3, real-money purchase, Auto Hunt only, no direct PvP power | CONFIRMED | Price, duration, account scope and time limits UNDER REVIEW |
@@ -33,39 +33,21 @@ Status meanings:
 | D-015 | Current environment is GMTest/Development only; Main stays inactive | CONFIRMED | No public listener or production deployment without explicit Owner approval |
 | D-016 | GMTest/Main resource isolation | CONFIRMED | Separate DB, config, secrets, logs, grants and endpoints; explicit artifact promotion only |
 | D-017 | Owner/GM/custom PM authorization is server-side RBAC, realm-scoped and deny-by-default | CONFIRMED | No hidden-menu, staff, VIP or anti-cheat bypass |
-| D-018 | One Admin command backend for console/web/in-game adapters | CONFIRMED direction / PROPOSED design | Typed validation, permission, idempotency and immutable audit precede mutation |
-| D-019 | Versioned Game Configuration with preview/history/rollback and safe-only hot reload | CONFIRMED direction / PROPOSED design | Compiled gameplay invariants reject invalid config; numeric rates remain open |
+| D-018 | One Admin command backend for console/web/in-game adapters | CONFIRMED / IMPLEMENTED / TESTED foundation | In-memory typed validation, RBAC, correlation/idempotency and audit boundary; no remote adapter or durable store |
+| D-019 | Versioned Game Configuration with preview/history/rollback and safe-only hot reload | CONFIRMED / IMPLEMENTED / TESTED foundation | Immutable in-memory integer-setting prototype; persistence/approval/editor and numeric rates remain open |
 | D-020 | Categorized audit/activity logs with explicit sensitive-log permissions | CONFIRMED direction / PROPOSED design | Passwords, hashes, tokens, keys and secrets are excluded |
 | D-021 | Defense-in-depth and GMTest-first anti-cheat calibration | CONFIRMED | Unverified indicators cannot trigger aggressive bans; existing confirmed-evidence policy remains |
 | D-022 | Live socket adapter and protocol-neutral authentication service | IMPLEMENTED / TESTED | Loopback socket lifecycle and uniform auth/handoff contracts; no client packet/crypto or persistent accounts |
+| D-023 | Private GMTest descriptor, secret references and realm-scoped RBAC foundation | IMPLEMENTED / TESTED | Strict non-public Development descriptor, dedicated secret namespace, deny-by-default grants and admin action audit; no realm provisioned |
+| D-024 | Protocol-neutral TCP listener/session supervisor | IMPLEMENTED / TESTED | Real loopback accept, concurrency/per-address quotas, I/O deadlines/byte budgets, overload rejection and graceful drain; not wired to a Conquer adapter or public endpoint |
+
+## Recorded owner decisions
+
+- 2026-11-16: continue the fresh modular core as the main server core.
+- 2026-11-16: test 5517 first in GMTest, retain modified 5987 as reserve, and
+  keep final client selection open until real compatibility validation.
 
 ## Open decisions requiring owner approval
-
-### O-001 — final main-core policy
-
-| Option | Benefit | Main risk |
-| --- | --- | --- |
-| A. Continue the fresh modular core | Enforces confirmed rules cleanly; current code is controlled and tested; lowest legacy/license coupling | More systems must be implemented deliberately before playability |
-| B. Port onto Korolos/Impulse | Closer static evidence to the candidate 5165 family and broad existing features | Unsafe transport/global state, native dependencies, unclear reuse grants and unknown runtime correctness |
-| C. Port onto Albetros 1.1/5518 | Broader systems and clearer Login/Game/Encryption separation | Wire version uncertain, newer unwanted systems, native/x86 coupling and unclear overall reuse rights |
-| D. Port onto Redux | Strongest organized legacy world/repository/task reference | No Ninja class model, older packet family, missing map dependency and concrete defects |
-
-**Recommendation:** A. Continue the fresh core and adapt verified behavior, not
-legacy files. This is already the working engineering direction, but the owner may
-explicitly confirm it as the final core policy.
-
-### O-002 — client evaluation order
-
-| Option | Benefit | Main risk |
-| --- | --- | --- |
-| Available 5517 first | Physical hash/integrity evidence, Ninja assets and closest pairing to Albetros 5518 source evidence | 5517≠5518; handshake, rights and unwanted Monk-era drift remain unverified |
-| Modified 5987 first | Broader later assets and a physical candidate | Private modifications/provenance, Pirate/SubProfession drift and 240 nested payloads |
-| Wait for exact 5165/5518 | May improve historical/source match | Blocks current real-client evidence and still requires every validation gate |
-| Bounded parallel 5517/5987 | Earlier fallback evidence | Duplicates adapter work before one path proves viable |
-
-**Recommendation:** attempt 5517 first in isolated GMTest; keep 5987 as a reserve
-research candidate and 6090/4267 as comparison references. Do not select a client
-until V0–V6 and Windows 11 evidence pass.
 
 ### O-003 — Evolution activation model
 

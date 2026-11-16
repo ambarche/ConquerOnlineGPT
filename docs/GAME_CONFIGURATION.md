@@ -1,7 +1,8 @@
 # Classic Evolution — game configuration architecture
 
-Status: `PROPOSED`. Existing `config/server.json` only validates the project
-profile; it is not this dynamic balancing system.
+Status: in-memory foundation `IMPLEMENTED / TESTED`; durable balancing system and
+editor `PROPOSED`. Existing `config/server.json` only validates the project
+profile. The new generic integer-setting manager is not an approved economy table.
 
 ## Configuration model
 
@@ -63,3 +64,10 @@ Schema/invariant property tests, stale-version conflict, invalid reference, prev
 diff, atomic activation, consumer failure, restart-required rejection, rollback,
 realm isolation, audit completeness and crash/restart recovery must pass before an
 editor is enabled.
+
+Current automated evidence covers complete registered values, numeric bounds,
+unknown keys, immutable snapshots, preview, optimistic stale-version rejection,
+safe activation, explicit restart-required activation, audit-before-publish,
+audit failure rollback and rollback-as-a-new-version. Typed non-integer schemas,
+referential/economy validation, approval chains, persistence, crash recovery,
+realm-specific stores and an editor remain pending.

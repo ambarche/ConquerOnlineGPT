@@ -1,7 +1,8 @@
 # Classic Evolution — server audit and activity logging
 
-Status: `PROPOSED` architecture. The Authentication contract emits typed audit
-events in tests; there is no persistent central logging pipeline or viewer yet.
+Status: typed in-memory audit contracts `IMPLEMENTED / TESTED` for authentication,
+admin commands, configuration activation and transport sessions. There is no
+persistent central pipeline, durable integrity store or viewer yet.
 
 ## Common event envelope
 
@@ -56,3 +57,11 @@ critical exceptions, audit ingestion failure and backup/restore failures.
 Acceptance includes redaction tests, schema compatibility, ordering/idempotency,
 backpressure, crash recovery, query authorization, tamper evidence, export audit,
 sampling invariants, clock handling and load/retention tests.
+
+Current admin events contain actor, realm, command, permission, correlation,
+reason, outcome and UTC time; configuration events contain versions, actor,
+reason and typed changes; transport events contain session/address/outcome without
+packet contents; authentication events exclude passwords and hashes. Tests prove
+command outcome correlation and audit-before-admin/config activation behavior.
+Persistent redaction/backpressure/recovery and sensitive-view authorization remain
+required before remote access or Main.

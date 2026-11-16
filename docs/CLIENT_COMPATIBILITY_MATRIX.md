@@ -11,8 +11,8 @@ archives, while the newly separated `CLIENT GPT` folder was empty at audit time.
 | Client artifact | Direct evidence | Content drift | Closest source evidence | Current assessment |
 | --- | --- | --- | --- | --- |
 | `4267.7z` | Full 7-Zip integrity PASS; 5,632 files; 1,393,169,460 declared bytes; `version.dat=4267`; archive SHA `009139351c7b9da800e60e6d46b97fd0c97d5229b80ab07c77988314c62da262`; `Conquer.exe` PE32 SHA `893e126f…` | No Ninja path evidence; predates required six-class model | CoFuture 4267 / older world references | Historical classic/Old Jump research only; not viable for required Ninja without major client work |
-| `5517.7z` | Full integrity PASS; 26,838 files; 1,888,919,095 declared bytes; `version.dat=5517`; archive SHA `e44d7a30cfdf3ad3af79ea123599ebbcfe85786493ae24a5a3a3ac2a4014c080`; `Conquer.exe` PE32 SHA `b6ba5ab8…` | Ninja and Monk asset paths; no Pirate/Jiang path samples; later systems must be disabled server-side | Albetros 5518 plus Korolos/Impulse comparisons | **Recommended primary bake-off candidate**; close to 5518 source lineage and least observed late-era drift among six-class-capable available clients |
-| `-NewGeneration-.rar` | Bounded outer inventory: 51,543 files; 2,538,040,398 declared bytes; `version.dat` labels 5987; SHA `9e21f42cea426410e3c5cd34a06dda58440316a26310aa8e93cb9690e9ce6cee` | Modified/private distribution; Monk, Pirate and SubProfession clues; 240 nested archives not recursively audited | CSV3/Conquer9 as later-era research only | **Recommended reserve research candidate**, not production-ready; closer than 6090 but provenance/modification risk is high |
+| `5517.7z` | Full integrity PASS; 26,838 files; 1,888,919,095 declared bytes; `version.dat=5517`; archive SHA `e44d7a30cfdf3ad3af79ea123599ebbcfe85786493ae24a5a3a3ac2a4014c080`; `Conquer.exe` PE32 SHA `b6ba5ab8…` | Ninja and Monk asset paths; no Pirate/Jiang path samples; later systems must be disabled server-side | Albetros 5518 plus Korolos/Impulse comparisons | **Owner-approved primary practical test candidate**; close to 5518 source lineage and least observed late-era drift among six-class-capable available clients; compatibility unproven |
+| `-NewGeneration-.rar` | Bounded outer inventory: 51,543 files; 2,538,040,398 declared bytes; `version.dat` labels 5987; SHA `9e21f42cea426410e3c5cd34a06dda58440316a26310aa8e93cb9690e9ce6cee` | Modified/private distribution; Monk, Pirate and SubProfession clues; 240 nested archives not recursively audited | CSV3/Conquer9 as later-era research only | **Owner-approved reserve candidate**, not production-ready; closer than 6090 but provenance/modification risk is high |
 | `6090.7z` | Full integrity PASS; 54,214 files; 2,616,630,620 declared bytes; `version.dat=6090`; archive SHA `9f87bea74da1a90727b55cfd2a92d1e18a8ff18b2f557ab4a2f4a0eb481f4954`; `Conquer.exe` PE32 SHA `2645924e…` | Ninja, Monk, Pirate and Jiang path samples; material nonclassic protocol/UI/system drift | `conquer9-Source-6020` | Later-client comparison/assets only; highest adaptation and accidental-power-system risk |
 
 Keyword/path samples are discovery evidence, not proof that a feature works. All
@@ -42,15 +42,30 @@ three `.7z` archives passed a complete decompression/CRC test with workspace-own
 | 5065 Old Jump | NOT MEASURED | NOT MEASURED | NOT MEASURED | NOT MEASURED |
 | Estimated adapter effort | Very high and class-blocked | Medium/high | High | Very high |
 
-## Recommendation — UNDER REVIEW
+## 5517 static protocol observations
+
+The Albetros 1.1 and 5518 trees are byte-identical for the inspected login
+server, seed/response structures, login cipher, DH handshake, connect, walk,
+general-data and action-enum files; `Player.cs` differs. Candidate observations
+include login seed type 1059, auth request types 1060/1086, response type 1055,
+a DH/IV game exchange, connect type 1052, player-info type 1006, walk type 10005,
+and general-data type 10010 with enter-map action 74 and jump action 137.
+
+Impulse Base 5165 independently shows a materially different fixed 276-byte auth
+request and response layout. Albetros also contains incomplete/unknown character
+fields, commented world-entry sends, native/unsafe crypto handling and plaintext
+credential logging. These are reference clues and defects—not a codec to copy.
+See `audit/CLIENT_5517_PROTOCOL_RESEARCH.md` for offsets, confidence and the
+runtime capture plan.
+
+## Evaluation order — CONFIRMED; final client UNDER REVIEW
 
 Use 5517 as the first GMTest client/adapter experiment and 5987 NewGeneration as
-a reserve research path only if its modified-client provenance can be accepted and
-its exact wire behavior is measured. Keep 6090 for later assets/protocol contrast;
-keep 4267 for historic behavior. Continue the fresh modular server core. Albetros
-5518 is a structural/system reference for the 5517 experiment; it is not proof of
-wire compatibility. Korolos/Impulse remain independent packet/gameplay evidence.
+the reserve path. This evaluation order and the fresh modular core are confirmed.
+Keep 6090 for later assets/protocol contrast and 4267 for historic behavior.
+Albetros 5518 is a structural/system reference for the 5517 experiment; it is not
+proof of wire compatibility. Korolos/Impulse remain independent comparisons.
 
-The owner must approve the evaluation order. Final selection still requires V0–V6
-captures, bad-login/replay/reconnect cases, Windows 11 launch, world entry and
-movement evidence. No public Main deployment is permitted during the bake-off.
+Final selection still requires V0–V6 captures, bad-login/replay/reconnect cases,
+Windows 11 launch, world entry and movement evidence. No public Main deployment
+is permitted during the bake-off.

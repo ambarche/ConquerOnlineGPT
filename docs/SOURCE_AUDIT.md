@@ -12,11 +12,11 @@ The workspace-availability view and owner-facing comparison are maintained in
 
 ## Main result
 
-Keep the fresh modular implementation as the current working core and recommended
-final policy, pending explicit owner confirmation in `DECISIONS.md`. No legacy source
-is simultaneously complete, tested, compatible with all required rules and clearly
-licensed for wholesale adoption. This is not a claim that the fresh core is already
-playable; transport, auth, storage, world and client integration remain planned.
+The owner confirmed the fresh modular implementation as the main server core. No
+legacy source is simultaneously complete, tested, compatible with all required
+rules and clearly licensed for wholesale adoption. This is not a claim that the
+fresh core is already playable; client crypto/adapter, persistence, world and
+runtime integration remain planned.
 
 Ranked reference roles:
 
