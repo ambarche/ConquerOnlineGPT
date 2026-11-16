@@ -18,6 +18,13 @@ numbered checkpoint name records a bounded delivery slice; it never proves the
 whole product phase or playable milestone is complete. Preserve the 20-project
 solution, all existing tests and Git history while this pause is active.
 
+On every resume, first inspect Git status/log and read `AGENTS.md`, `STATUS.md`,
+`DECISIONS.md`, `ROADMAP.md` plus the active-task documents. Continue from the
+first incomplete operation, reuse valid saved evidence, and never repeat builds,
+tests or analyses without cause. After a verified logical slice, update
+`STATUS.md`, record the next exact action and create a Git checkpoint; do not
+start the following phase without explicit approval.
+
 - Build Classic 5165 gameplay with 5065-style Old Jump. Client/wire version is a
   separate evidence-based decision; it remains open until runtime validation.
 - The fresh modular core is the confirmed main server core. Legacy sources remain
@@ -104,8 +111,9 @@ solution, all existing tests and Git history while this pause is active.
 - Maintain `docs/DECISIONS.md`, `SOURCE_INVENTORY.md`, `ARCHITECTURE.md`,
   `EVOLUTION_STAGES.md`, `EVENT_IDEA_BACKLOG.md`, `ECONOMY_DESIGN.md`,
   `GAMEPLAY_BALANCE.md`, `COMMUNITY_GOVERNANCE.md`,
-  `PROJECT_AUDIT_MATRIX.md`, `ROADMAP.md`, `PROJECT_SPEC.md`, `STATUS.md`,
-  `CLIENT_COMPATIBILITY_MATRIX.md`,
+  `PROJECT_AUDIT_MATRIX.md`, `MODULE_OWNERSHIP.md`, `SYSTEM_CONTRACTS.md`,
+  `DATA_INVARIANTS.md`, `TEST_STRATEGY.md`, `IMPLEMENTATION_GATES.md`,
+  `ROADMAP.md`, `PROJECT_SPEC.md`, `STATUS.md`, `CLIENT_COMPATIBILITY_MATRIX.md`,
   `ADMIN_CONTROL_SYSTEM.md`, `RBAC_PERMISSIONS.md`, `GAME_CONFIGURATION.md`,
   `REALM_ENVIRONMENTS.md`, `SERVER_LOGGING.md`, `SECURITY_ARCHITECTURE.md` and
   `IMPLEMENTATION_BACKLOG.md`. Do not claim access to the

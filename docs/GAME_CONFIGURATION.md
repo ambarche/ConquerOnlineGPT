@@ -21,16 +21,17 @@ history is never erased.
 | Safe live | announcement cooldown, non-economic UI text | Atomic snapshot swap after validation |
 | Boundary live | future spawn/loot table version, event schedule | New encounters/transactions only; existing work retains prior version |
 | Restart required | listener ports, crypto adapter, database provider | Staged in GMTest; explicit controlled restart |
-| Never configurable beyond invariant | six-class set, Reborn max 2, final +9/-5, potency no-combat | Code/domain guard rejects invalid snapshots |
+| Never configurable beyond invariant | six-class set, Reborn max 2, current confirmed +9/-5, potency no-combat, no Plus Stones | Code/domain guard rejects invalid snapshots |
 
 ## Planned setting families
 
-- Drops: global/map/monster/item multipliers, Meteor/DragonBall/plus/gem/socket,
+- Drops: global/map/monster/item multipliers, Meteor/DragonBall/compatible-equipment/gem/socket,
   boss/event/special tables, quantity, cooldown and source limits.
 - Monsters: templates, spawns/count/respawn, HP/attack/defense, movement/attack
   speed, EXP, loot table, aggro and bounded AI parameters.
-- Equipment: composition and upgrade chances/costs/requirements, sockets, gems,
-  restrictions and Evolution Stage cap.
+- Equipment: versioned catalogue/compatibility for equipment-input composition,
+  later-approved chances/costs/requirements, sockets, gems, restrictions and
+  Evolution Stage cap. No formula/cost is approved by this list.
 - Characters: EXP/hunting/skill rates, progression and promotion/Reborn gates.
 - Economy: NPC/market prices, rewards, fees, restrictions and sinks.
 

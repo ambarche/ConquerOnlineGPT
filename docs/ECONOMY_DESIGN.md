@@ -5,8 +5,9 @@ Rates, prices, probabilities, rewards and time targets remain `UNDER REVIEW`.
 
 ## Confirmed objectives
 
-- Silver, Meteors, DragonBalls, Plus items/stones, Gems, Tortoise Gems and event
-  currencies remain useful and tradeable where their eventual item policy allows.
+- Silver, Meteors, DragonBalls, compatible equipment used for composition, Gems,
+  Tortoise Gems and event currencies remain useful and tradeable where their
+  eventual item policy allows. Plus Stones do not exist.
 - Player trade, market and offline stalls are desired.
 - Sources are controlled and paired with meaningful sinks.
 - Boss rewards must not flood the economy; contribution matters, not only last hit.
@@ -26,7 +27,7 @@ Rates, prices, probabilities, rewards and time targets remain `UNDER REVIEW`.
 | Silver | Monsters, quests, trade, bounded event awards | NPC services, repairs, market fees, guild services, crafting attempts | Created/destroyed, holdings distribution, price index |
 | Meteors | Hunting, classic quests, contracts, boss contribution | Upgrade attempts, progression quests, controlled exchanges | Per-hour earn, sink ratio, upgrade demand |
 | DragonBalls | Rare drops, long quests, boss/event milestone budget | High-tier upgrade/refinement operations, prestige services where appropriate | Source by system, concentration, weekly velocity |
-| Plus items/stones | Item drops, crafting/conversion, stage content | Plus progression, failed/guaranteed paths after approval | Completion time per + level, market price, variance |
+| Compatible equipment inputs | Item drops and approved content | Equipment composition after compatibility/formula approval | Completion time per + level, market price, variance |
 | Gems | Hunting, mining/content, bosses | Socket/gem operations and transformations | Tier/type supply and equipment attachment |
 | Tortoise Gems | Rare controlled sources | Minus progression up to current stage cap | -level completion, PvP distribution, concentration |
 | Event tokens | Specific participation/contribution | Event shop with bounded materials and cosmetics | Issuance per event/account, unspent balance, abuse flags |

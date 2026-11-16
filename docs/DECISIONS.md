@@ -49,12 +49,25 @@ Status meanings:
 | D-031 | Event start/reward integrity requires at least two legitimate players with different public IPs plus account/session checks; IP alone is not identity proof | CONFIRMED current design | No automatic reward below the gate; privacy, proxy/shared-network and collusion details remain UNDER REVIEW |
 | D-032 | Bug reports require logs, verification, reproduction, testing and admin review; any reward is manual after confirmation | CONFIRMED process | Reward values/types and workflow implementation remain UNDER REVIEW |
 | D-033 | Every suggestion is recorded; an admin may manually reward it only after implementation and testing | CONFIRMED process | Reward values/types and workflow implementation remain UNDER REVIEW |
+| D-034 | One logical owner and typed contract per rule/aggregate; adapters and other modules never write its repository directly | CONFIRMED architecture constraint | Current projects remain; no project is added/split only for naming |
+| D-035 | Every live item has a unique ID, one owner/location and moves through one atomic, idempotent, concurrency-safe, crash-safe, audited transaction boundary | CONFIRMED architecture invariant | Applies to Inventory, Bank, Equipment, Trade, Market, Loot, Composition, Scrolls and Rewards; runtime not implemented |
+| D-036 | Every city has a separate bank; VIP remote and local Banker NPC use the same selected city-bank state; one bank open per game session; switching closes the previous lease; manual deposit/withdrawal only; no Auto Hunt banking | CONFIRMED | Bank owner scope, city list/capacities and UI remain UNDER REVIEW |
+| D-037 | Plus Stones do not exist; composition consumes compatible equipment, with same class/type for class-specific gear and matching handedness (one-hand never crosses with two-hand) | CONFIRMED boundary | Formulas, costs, donor count, exact compatible groups and ambiguous categories remain UNDER REVIEW; supersedes old Plus-Stone references |
+| D-038 | Meteor Scroll is exactly 10 Meteors and DragonBall Scroll exactly 10 DragonBalls; VIP right-click and non-VIP Market NPC use one central conversion transaction | CONFIRMED | Stack/bind/slot/client details and any fee/cooldown remain UNDER REVIEW; no loss/creation is mandatory. Automatic/Auto-Hunt/bank fallback remains unavailable by fail-closed architecture unless separately approved |
+| D-039 | Windows and future Browser clients use the same authoritative Game Server, World, gameplay contracts and realm database | CONFIRMED | Both are protocol/presentation adapters; Browser transport/auth/parity remain UNDER REVIEW and no Browser is implemented |
+| D-040 | Gameplay values have one typed/versioned configuration source with validation, preview, activation and rollback; Evolution is readiness/community-driven and Stage 5 is not hard-coded terminal | CONFIRMED direction | Exact schemas/values/authority and later Stages remain UNDER REVIEW; compiled hard guards still win |
+| D-041 | Database recovery requires online capture without planned gameplay interruption, transaction-log/PITR capability, offsite copies and restore drills | CONFIRMED architecture outcomes / schedule PROPOSED | Full ≤24h and incremental/differential ≤3h are proposed bounds; provider mechanics, RPO/RTO, log frequency, retention and drill cadence remain UNDER REVIEW; no scheduler implemented |
+| D-042 | Every implementation passes named unit/contract/integration/DB/concurrency/duplicate/crash/network/regression/client/recovery gates with truthful evidence labels | CONFIRMED engineering process | Mock/loopback never counts as real client or real database evidence; zero-bug promise is prohibited |
+| D-043 | Preserve the current 20 projects during this architecture task; logical modules do not automatically become projects | CONFIRMED architecture constraint | A future project requires demonstrated dependency/deployment/test isolation and review |
 
 ## Recorded owner decisions
 
 - 2026-11-16: continue the fresh modular core as the main server core.
 - 2026-11-16: test 5517 first in GMTest, retain modified 5987 as reserve, and
   keep final client selection open until real compatibility validation.
+- 2026-11-16: approve architecture rules D-034–D-043 for ownership, safe item
+  transactions, city banks, equipment composition, Scroll conversion, dual-client
+  authority, configuration, recovery and quality gates.
 
 ## Open decisions requiring owner approval
 
@@ -102,6 +115,46 @@ reward types and values. The D-031/D-032/D-033 process boundaries remain fixed.
 
 Final client/protocol adapter remains open pending runtime gates. Stage 6+ and any
 power above +9/-5 are future review topics only, not approved roadmap scope.
+
+### O-010 — database, transactions and recovery
+
+Select the database/provider, isolation/concurrency strategy, migration approach,
+transactional outbox/idempotency design, RPO/RTO, full/incremental/log mechanism,
+retention, offsite failure domain, encryption-key custody and restore cadence.
+Until selected and proven with a real engine, persistence/recovery gates are
+`BLOCKED` rather than waived.
+
+### O-011 — item and city-bank model
+
+Decide account-versus-character bank ownership, city IDs/capacities, multi-session
+policy, item stack/unit representation, registered location catalogue and ground/
+reward ownership semantics. Confirmed single-owner/location and city-bank rules
+remain fixed.
+
+### O-012 — Composition catalogue and behavior
+
+Approve exact compatibility groups for Bow, Backsword, Shield/off-hand, Ninja
+weapons, accessories, Boots, class-neutral gear and any later-client slot; decide
+equipped-item eligibility, binding result, donors, formula, cost and success model.
+No Plus Stone may be introduced by this decision.
+
+### O-013 — Trade, Market, Loot and reward delivery
+
+Decide currencies, escrow/expiry/cancellation/partial-fill behavior, full-inventory
+reward handling and bind/trade rules. All settlement must still use the central
+item/currency transaction.
+
+### O-014 — Browser game adapter
+
+Choose Browser transport, authentication/session policy, origin/CSRF/WebSocket
+controls and initial feature parity. It remains a future adapter to the same Game
+Server/World/database, never a second gameplay implementation.
+
+### O-015 — configuration and Stage operations
+
+Approve typed schema families, activation/review authority, reload boundaries,
+consumer acknowledgement and emergency Stage containment/migration. Exact values,
+Stage caps and Stage 6+ remain separate decisions.
 
 ## Change rule
 

@@ -1,11 +1,129 @@
 # Classic Evolution — technical status
 
-Updated 2026-11-16 after the documentation-only project audit started from clean
-checkpoint `6b3c3be`. The last code checkpoint remains `496b943`, preserving the
-Phase 6 Linux implementation/verification pass on top of Phase 5 commit `ee8fcbc`.
-This document separates physical static evidence, implemented code, executed
-tests, design-only work and parked work that still requires explicit authorization
-and/or the owner’s Windows 11 machine.
+Updated 2026-11-16 during the documentation-only Architecture Foundation and
+System Contracts task, continued from clean checkpoint `366fd24`. The last code
+checkpoint remains `496b943`; no C# source/project/config/runtime test artifact
+was changed in this task. This document separates physical static evidence,
+implemented code, executed tests, design-only work and parked work.
+
+## Continuity dashboard
+
+### Current Task
+
+`ARCHITECTURE FOUNDATION AND SYSTEM CONTRACTS` — **COMPLETED documentation
+work**. Final consistency and manifest checks passed; the containing Git commit
+is the architecture checkpoint. No new gameplay implementation or development
+phase is active.
+
+### Last Verified Git Checkpoint
+
+- Starting checkpoint: `366fd24` (`audit project state and correct roadmap`).
+- Last successful code checkpoint: `496b943` (Phase 6 evidence-bounded probe).
+- Architecture checkpoint: the Git commit containing this status file; its hash
+  is reported at handoff rather than embedded in its own content.
+- Existing checkpoints/history were preserved; no reset/rewrite was performed.
+
+### Completed Work
+
+- Audited the actual 11 production + 9 test projects, their contents and every
+  `ProjectReference`; confirmed a directed acyclic graph with no current circular
+  dependency or persistent cross-owner mutation.
+- Corrected `ARCHITECTURE.md`: `Server` currently references only Core, Gameplay
+  and Protocol5165; the other foundations are not production-composed.
+- Defined one logical owner for Accounts/Auth, Characters/Sessions, World,
+  Combat, Items, Banking, Economy, Progression, VIP, Events, Social, Content,
+  Security, Community workflows, Audit/Recovery and both game-client adapters.
+- Defined central item ownership/transaction, per-city Bank, equipment-input
+  Composition, Meteor/DragonBall Scroll conversion, dual-client, configuration,
+  Evolution and backup/recovery contracts.
+- Defined authoritative data invariants, evidence labels, critical regression/
+  security matrices and ordered implementation gates.
+- Recorded that Plus Stones do not exist and corrected the contradictory
+  Project Spec, economy and configuration wording.
+- Added a concise resume/continuity rule to `AGENTS.md` without duplicating the
+  existing project constraints.
+
+The completed audit and documentation outputs are confirmed. Direct owner
+constraints retain `CONFIRMED` status; derived architecture mechanisms retain
+their own `PROPOSED`/`UNDER REVIEW` labels and await approval. None of these
+target contracts is an `IMPLEMENTED` runtime system.
+
+### Incomplete Work
+
+- No Accounts/Character/World/Item/Bank/Composition/Scroll/Trade/Market/Event or
+  Browser runtime exists.
+- No real database, migrations, repositories, transaction/outbox or backup
+  scheduler exists.
+- No durable unified audit pipeline, persistent admin/config store or production
+  composition root exists.
+- No final client/protocol, real 5517 login or Browser transport/auth design is
+  approved.
+
+### Verified Tests
+
+- Previous recorded evidence remains 214/214 automated tests PASS, 0 failed and
+  0 skipped, plus 17 older Server CLI checks. These validate only the existing
+  foundations documented in `verification/RESULTS.md`.
+- The 214 tests/build were **not rerun** because no C# project/source/config was
+  changed. This task uses static solution/dependency inspection and document
+  consistency/hash checks only.
+- Windows 11 scripts and physical 5517 client remain `NOT RUN`.
+
+### Known Problems
+
+- `AuthenticationService` depends on concrete in-memory `HandoffTicketStore`;
+  a narrow issuer/revoker port is required before real composition.
+- Typed audit ports are producer-safe but have no single durable redacted store/
+  transactional outbox.
+- `AuditedAdminCommandExecutor` accepts an arbitrary delegate and uses in-memory
+  unbounded correlation state; it must not mutate gameplay before typed durable
+  owner handlers exist.
+- Versioned configuration is integer-only/in-memory and lacks domain schemas,
+  persistence, approval chain, consumer acknowledgement and crash recovery.
+- `Server` remains offline diagnostics and its help text still mentions 5518;
+  code correction is parked because this task forbids C# edits.
+
+### Files Changed
+
+Documentation scope: `AGENTS.md`, `docs/ARCHITECTURE.md`,
+`docs/MODULE_OWNERSHIP.md`, `docs/SYSTEM_CONTRACTS.md`,
+`docs/DATA_INVARIANTS.md`, `docs/TEST_STRATEGY.md`,
+`docs/IMPLEMENTATION_GATES.md`, `docs/DECISIONS.md`, `docs/STATUS.md`, plus
+necessary conflict corrections in `docs/PROJECT_SPEC.md`,
+`docs/ECONOMY_DESIGN.md` and `docs/GAME_CONFIGURATION.md`. The source manifest
+is updated mechanically after final checks. No C# or project file changed.
+
+### Next Exact Action
+
+Stop after the documentation checkpoint and request owner review/approval. If the
+owner later authorizes implementation and approves the database decisions, the
+recommended first bounded slice is `Item Transaction Kernel v1`: one real-DB,
+idempotent Inventory-slot-to-Inventory-slot move with audit/outbox, concurrency
+and crash tests—no Bank, Composition, Scroll, Trade, Market, Loot or Rewards yet.
+
+### Blocked Items
+
+- Item/persistence implementation: `BLOCKED` by database, transaction/isolation,
+  idempotency/outbox and item-model decisions.
+- Banking/Composition/Scroll: `BLOCKED` by the central item gate plus open model
+  decisions listed below.
+- Browser client: `BLOCKED` by transport/auth/session/parity design and explicit
+  implementation approval.
+- Backup scheduling: `BLOCKED` by database/provider and RPO/RTO selection.
+- Real client path: `BLOCKED` by safe 5517 endpoint/bootstrap and protocol evidence.
+
+### Required User Approvals
+
+1. Database/provider, isolation/concurrency, idempotency/outbox and migrations.
+2. Bank owner scope, city IDs/capacities, multi-session and stack/location model.
+3. Exact Composition categories/groups, bind/equipped behavior and later formula/
+   cost/success model.
+4. Trade/Market escrow/currency and full-inventory reward behavior.
+5. Browser transport, authentication/session and initial feature parity.
+6. Backup RPO/RTO, full/incremental/log semantics, retention, offsite provider,
+   encryption custody and restore-drill cadence.
+7. Configuration/Stage approval authority, reload boundaries and emergency
+   containment/migration policy.
 
 ## Development pause — CONFIRMED
 

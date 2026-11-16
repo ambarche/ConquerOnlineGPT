@@ -102,10 +102,11 @@ are not yet implemented or live-tested.
 ## Economy and progression guardrails — CONFIRMED
 
 Characters and earned progress persist; routine wipes are not a progression tool.
-The economy should preserve meaningful Silver, Meteors, DragonBalls, Plus
-items/stones, Gems, Tortoise Gems and event currencies through controlled sources,
-trade and sinks. Reaching +9/-5 must leave goals in Guild War, PvP rank, bosses,
-achievements, garments, titles and seasonal competition.
+The economy should preserve meaningful Silver, Meteors, DragonBalls, compatible
+equipment used as composition input, Gems, Tortoise Gems and event currencies
+through controlled sources, trade and sinks. **Plus Stones do not exist.**
+Reaching +9/-5 must leave goals in Guild War, PvP rank, bosses, achievements,
+garments, titles and seasonal competition.
 
 The current approved equipment limit is +9/-5. Stage 6+ and future +10/+11/+12
 or Minus beyond -5 may be evaluated later, but they are not approved, planned or
@@ -113,6 +114,23 @@ implemented. They require a new explicit decision. Chi, Jiang/JiangHu and every
 other permanent-power system also require explicit approval. Catch-up must reward
 play without automatically granting endgame gear. Exact rates, costs, stage gates
 and rewards remain `UNDER REVIEW`.
+
+## Items, banking and conversion — CONFIRMED boundaries
+
+- Every item has a unique identity, one owner and one valid location. Inventory,
+  Bank, Equipment, Trade, Market, Loot, Composition, Scroll conversion and Rewards
+  use one atomic/idempotent/concurrency-safe transaction path with critical audit.
+- Each city has a separate bank. VIP may select and access every city bank from
+  anywhere, while the local Banker NPC opens that city's bank; both address the
+  same selected concrete city-bank state. One bank may be open per game session;
+  switching closes the previous one. Deposit/withdrawal are manual, and Auto Hunt
+  never stores items automatically.
+- Composition uses compatible equipment, not Plus Stones. Class-specific gear
+  requires the same class and same type; one-handed and two-handed weapon families
+  cannot cross. Formulas/costs and unclear categories remain `UNDER REVIEW`.
+- Meteor Scroll is exactly 10 Meteors and DragonBall Scroll exactly 10
+  DragonBalls. VIP uses right-click anywhere; non-VIP uses the Market NPC. Both
+  call the same central conversion transaction and may not create/lose value.
 
 ## Evolution governance — CONFIRMED direction / PROPOSED values
 
