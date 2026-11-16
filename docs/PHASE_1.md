@@ -1,6 +1,6 @@
 # Controlled foundation phase
 
-This phase completed source selection and implemented the first protocol-neutral
+This is the historical foundation-phase snapshot. It completed source selection and implemented the first protocol-neutral
 rules. It follows the current user-authored `PROJECT_SPEC.md`; it does not claim
 conformance to the unavailable documents from the original oversized ZIP.
 
@@ -25,9 +25,10 @@ Locked restore, Release build, 152 tests and 17 CLI checks passed on Linux.
 See `verification/RESULTS.md`. This validates pure policies and offline diagnostics,
 not Windows 11, a selected client, live networking or a playable server.
 
-## Next controlled slice
+## Follow-up result
 
-Add a real loopback socket adapter around the bounded transport and an explicit
-authentication boundary around the implemented handoff store. Use independently
-specified vectors for one client candidate; keep gameplay rules unchanged and
-require the gates in `VALIDATION_5165.md` before a client selection.
+The planned real loopback socket adapter and protocol-neutral authentication
+boundary were subsequently implemented and tested. The current checkpoint is 15
+projects and 167 tests; see `STATUS.md`. The next slice is GMTest realm/audit
+contracts plus a bounded listener/session supervisor. Client packet/crypto work
+still waits for independently specified vectors and the validation gates.

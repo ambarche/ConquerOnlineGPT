@@ -17,6 +17,9 @@ systems. Use these status labels consistently: `CONFIRMED`, `PROPOSED`,
 - Keep the fresh modular core as the current working implementation. Before a
   final client or legacy-core adoption decision, present options, evidence,
   benefits and risks. Never treat a filename or advertised patch as proof.
+- Current real client evidence includes 4267, 5517, modified 5987 and 6090.
+  5517 is the recommended first GMTest bake-off and 5987 the reserve research
+  path; neither is selected. Exact 5165, 5187 and 5518 clients are not present.
 - Keep domain rules independent of protocol adapters, transport, crypto and storage.
   Never blend version-dependent IDs, field widths, layouts or assets blindly.
 - Preserve all supplied archives locally. Reuse the inventories and extracted
@@ -47,13 +50,31 @@ systems. Use these status labels consistently: `CONFIRMED`, `PROPOSED`,
 - Evolution Stages, economy values, event rewards and schedules remain proposals
   until approved. Build a small tested engine before content breadth; never mass
   implement the idea backlog.
+- Only a private `GMTest`/Development realm may be created or used now. `Main`
+  is an inactive documented target; never start/expose production without the
+  owner's explicit approval. Realm databases, config, secrets, logs and grants
+  must be isolated.
+- Admin interfaces share one server-side command/RBAC/audit backend. Authorization
+  is deny-by-default, realm-scoped and invariant-bound; Owner/staff/VIP never
+  bypass anti-cheat or confirmed gameplay maxima. Never expose arbitrary SQL,
+  shell/process execution, filesystem access or secrets as admin commands.
+- Game configuration uses validated immutable versions, preview, audit, activation
+  and rollback. Hot reload only settings explicitly classified safe; confirmed
+  class/Reborn/+9/-5/potency rules remain compiled hard guards.
+- Structured logs must never contain passwords, hashes, handoff/session tokens,
+  crypto keys, connection strings or MFA/secret material. Audit-grade economy,
+  sanction, staff and configuration records cannot be disabled.
 - Maintain `docs/DECISIONS.md`, `SOURCE_INVENTORY.md`, `ARCHITECTURE.md`,
   `EVOLUTION_STAGES.md`, `EVENT_IDEA_BACKLOG.md`, `ECONOMY_DESIGN.md`,
-  `ROADMAP.md`, `PROJECT_SPEC.md` and `STATUS.md`. Do not claim access to the
+  `ROADMAP.md`, `PROJECT_SPEC.md`, `STATUS.md`, `CLIENT_COMPATIBILITY_MATRIX.md`,
+  `ADMIN_CONTROL_SYSTEM.md`, `RBAC_PERMISSIONS.md`, `GAME_CONFIGURATION.md`,
+  `REALM_ENVIRONMENTS.md`, `SERVER_LOGGING.md`, `SECURITY_ARCHITECTURE.md` and
+  `IMPLEMENTATION_BACKLOG.md`. Do not claim access to the
   unavailable original 134-item Idea Atlas; the handoff summary is not that file.
-- Preserve local user changes. Do not publish/upload private artifacts without
-  explicit approval for the payload and destination. A prior automatic review
-  rejected a Google Drive upload; no approval for that upload has been supplied.
+- Preserve local user changes. Do not publish/upload a changed payload without
+  explicit approval for that payload and destination. The source deliverable and
+  full clients belong in the separately designated SOURCE GPT and CLIENT GPT
+  Drive folders; keep account/folder identifiers outside distributable packages.
 
 Fresh code: this directory. Legacy references: `/workspace/work/reference`.
 Archive metadata: `/workspace/work/audit`. Scratch/tools: `/workspace/work/tools`.

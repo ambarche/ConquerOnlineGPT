@@ -1,6 +1,6 @@
 # Conquer Online — Classic Evolution: authoritative working specification
 
-Updated 2026-11-15 from the user's direct master handoff. This file contains
+Updated 2026-11-16 from the user's direct master handoff. This file contains
 confirmed requirements. Proposed progression stages, event priorities and economy
 values live in their dedicated documents and are not silently promoted here.
 
@@ -14,11 +14,12 @@ It is not a copied legacy server and must not depend on blind source merging.
 
 ## Client and source policy — CONFIRMED / UNDER REVIEW
 
-Classic 5165 is the gameplay target. The client/wire version is **UNDER REVIEW**:
-5165 and 5518 are candidates, and a newer client is acceptable only if verified
-technically and kept behind an adapter without changing the confirmed gameplay.
-No client is selected or compatibility-tested. The candidate `Protocol5165`
-decoder is offline evidence tooling, not a live adapter.
+Classic 5165 is the gameplay target. The client/wire version is **UNDER REVIEW**.
+Available client evidence is 4267, 5517, modified 5987 and 6090; 5517 is the
+recommended first GMTest bake-off and 5987 the reserve research path. Exact 5165,
+5187 and 5518 clients are not present. A newer client is acceptable only if
+verified behind an adapter without changing confirmed gameplay. No client is
+selected or compatibility-tested. `Protocol5165` is offline evidence tooling.
 
 The fresh modular implementation is the current working core. Final adoption of
 any legacy core remains an evidence-based decision; no legacy archive is copied
@@ -106,3 +107,32 @@ Old Jump and live enforcement require actual saved integration evidence.
 The assistant owns coding, builds, tests and troubleshooting; the user does not
 need C# knowledge. Open client/core/stage/economy decisions require options,
 benefits, risks and a recommendation before final approval.
+
+## Administration and operations — CONFIRMED / UNDER REVIEW
+
+- Only the private GMTest/Development realm is allowed during the current phase.
+  Main is an inactive future architecture target and cannot be started publicly
+  without explicit owner approval.
+- GMTest and future Main use separate databases, configuration, credentials,
+  secrets, logs, staff grants and access boundaries. Test changes never flow
+  automatically into Main.
+- Owner, GM and individually configurable PM access uses server-side, realm-scoped
+  RBAC with `deny unless explicitly allowed`. No staff role bypasses confirmed
+  gameplay invariants, security policy or audit.
+- Admin console/web/in-game adapters must share one validated command backend.
+  Every staff action and permission change is attributed and audited.
+- Game balance must become adjustable through typed, versioned configuration with
+  bounds, preview, validation, history, staging, safe hot reload and rollback.
+  Exact rates/ranges remain `UNDER REVIEW`.
+- Logging is categorized/searchable and covers socket creation, drops, ground
+  items, trade/market, sessions/auth, staff, configuration, economy, events,
+  security and operations. Passwords, hashes, tokens, keys and secrets are never
+  logged. Sensitive log access requires explicit permission.
+- Security is defense-in-depth: authoritative state, strict parsing/limits,
+  deadlines/rate limits, safe authentication/password storage, parameterized
+  persistence, transaction/idempotency protection, least privilege, secret
+  management, monitoring, backups and recovery. No claim of perfect security.
+
+The detailed permission catalogue, configuration schemas, log retention, MFA/
+identity provider and Main deployment topology remain proposed until implemented
+and owner-approved where required.

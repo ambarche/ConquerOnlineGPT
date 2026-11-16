@@ -15,15 +15,18 @@ EXE/DLL датотеки и legacy solutions не се стартувани.
   Plus/Minus, VIP/Auto Hunt eligibility и potency граница.
 - `ClassicEvolution.AntiCheat`: policy state-machine за warning/block/recheck/ban.
 - `ClassicEvolution.Transport`: bounded async receive/send pump со partial-I/O,
-  ownership и fault-closed правила, независен од конкретен socket/protocol.
+  ownership и fault-closed правила, плус real loopback-tested connected Socket
+  adapter, независен од конкретен Conquer protocol.
 - `ClassicEvolution.Handoff`: in-memory, еднократни и истекувачки auth→game
   tickets со криптографски token generator.
+- `ClassicEvolution.Authentication`: protocol-neutral account/password/audit
+  contracts, uniform credential failure и безбедно издавање handoff ticket.
 - `ClassicEvolution.Protocol5165`: офлајн кандидатски frame decoder.
 - `ClassicEvolution.Server`: офлајн bootstrap и дијагностички CLI.
 
-Последната целосна проверка има **152 поминати тестови**, 0 неуспешни, и
+Последната целосна проверка има **167 поминати тестови**, 0 неуспешни, и
 **17 поминати CLI проверки**. Тоа не значи дека веќе има playable server:
-live TCP/socket adapter, login, database, map entry, Auto Hunt loop, Old Jump,
+TCP listener, client login/crypto, database, map entry, Auto Hunt loop, Old Jump,
 detector и реален клиент остануваат за следните контролирани фази.
 
 Главни документи:
@@ -39,6 +42,14 @@ detector и реален клиент остануваат за следните
 - [Roadmap](docs/ROADMAP.md)
 - [Source аудит](docs/SOURCE_AUDIT.md)
 - [План за client/adapter валидација](docs/VALIDATION_5165.md)
+- [Client compatibility matrix](docs/CLIENT_COMPATIBILITY_MATRIX.md)
+- [Admin command architecture](docs/ADMIN_CONTROL_SYSTEM.md)
+- [RBAC permissions](docs/RBAC_PERMISSIONS.md)
+- [Game configuration](docs/GAME_CONFIGURATION.md)
+- [GMTest/Main realm isolation](docs/REALM_ENVIRONMENTS.md)
+- [Server logging](docs/SERVER_LOGGING.md)
+- [Security architecture](docs/SECURITY_ARCHITECTURE.md)
+- [Prioritized implementation backlog](docs/IMPLEMENTATION_BACKLOG.md)
 - [Трајни инструкции](AGENTS.md)
 
 ## Репродукција на свежиот код

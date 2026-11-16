@@ -1,17 +1,17 @@
 # Client and adapter validation plan
 
-The gameplay target is Classic 5165; the wire/client version is open. Candidate
-5165 and 5518 adapters must be evaluated by the same evidence gates. A filename,
-shared packet ID, successful unit test or legacy author claim does not establish
-client compatibility.
+The gameplay target is Classic 5165; the wire/client version is open. Available
+4267, 5517, modified 5987 and 6090 clients must face the same evidence gates.
+Exact 5165, 5187 and 5518 clients are not currently present. A filename, nearby
+source version, shared packet ID, unit test or legacy claim is not compatibility.
 
 | Gate | Acceptance evidence | Current status |
 | --- | --- | --- |
-| V0 Client identity | Exact `Conquer.exe` SHA-256, version/provenance, relevant assets, Windows build and updater behavior | Not run; no client selected |
+| V0 Client identity | Exact `Conquer.exe` SHA-256, version/provenance, relevant assets, Windows build and updater behavior | PARTIAL: hashes/version labels recorded for available clients; provenance/Windows runtime unresolved |
 | V1 Rights and redistribution | Client/source/assets and third-party terms recorded for intended use/distribution | Partial source audit; candidate client unresolved |
 | V2 Windows 11 fresh build | Locked restore, Release build, all tests and CLI checks on Windows 11 with saved logs | Linux passed; Windows not run |
-| V3 Transport | Loopback fragmentation/coalescing, partial sends, EOF, limits, cancellation, reconnect and no state leakage | PARTIAL: bounded protocol-neutral pump has synthetic chunk/partial-send/EOF/limit/fault tests; real socket, deadlines, cancellation/reconnect and loopback still not run |
-| V4 Authentication | Independently specified request/password/redirect vectors, bad-login behavior, expiring one-use handoff token | PARTIAL: bounded 30-second single-process one-use ticket store tested; authentication, password/redirect vectors and persistence not implemented |
+| V3 Transport | Loopback fragmentation/coalescing, partial sends, EOF, limits, cancellation, reconnect and no state leakage | PARTIAL: pump plus connected real-loopback socket byte order/EOF/cancellation/send/disposal tested; listener, deadlines, quotas and reconnect absent |
+| V4 Authentication | Independently specified request/password/redirect vectors, bad-login behavior, expiring one-use handoff token | PARTIAL: protocol-neutral account/verifier/audit boundary and one-use handoff tested; password algorithm/store and client password/redirect vectors absent |
 | V5 Handshake/crypto | Bounded DH fields, initial key/IV order, cipher mode/state transition and split-handshake tests | Static candidate evidence only |
 | V6 World entry | Real selected client creates/selects a dummy role and enters the expected map; reconnect and invalid-token cases pass | Not implemented |
 | V7 Classic gameplay mapping | All six classes, Taoist level-40 choice, Reborn thresholds, +9/-5, VIP and display-only potency map correctly through the adapter | Domain tested; adapter not implemented |
@@ -26,11 +26,11 @@ field widths, trailer, crypto stage and provenance. Do not mix Redux 1005/1010,
 Impulse/Korolos 10005/10010, Albetros extended layouts or Conquer9 fields based
 on familiar names. Keep authentication and game framing separate.
 
-Candidate 5165 currently has the strongest direct packet-family evidence from
-Impulse/Korolos and preserved client/patch material, but no real successful login.
-Candidate 5518 has broader Albetros system coverage, yet its archive label is not
-runtime proof and its layouts contain later fields. The client decision remains
-open until gates V0–V6 produce comparable results.
+5517 is the recommended first GMTest bake-off because it is physically available,
+has Ninja asset evidence and is closest to the Albetros 5518 source reference with
+less observed later drift than 5987/6090. This does not prove 5517↔5518 wire
+compatibility. Modified 5987 is the reserve research path; 4267/6090 are comparison
+references. The decision remains open until V0–V6 produce runtime evidence.
 
 ## Old Jump evidence
 

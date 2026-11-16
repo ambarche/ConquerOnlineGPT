@@ -1,6 +1,6 @@
 # Classic Evolution — available source and client inventory
 
-Updated 2026-11-15 from the existing static audit. This is an inventory of what
+Updated 2026-11-16 from the existing static audit. This is an inventory of what
 is actually available now, not a list of filenames remembered from chat.
 
 ## Availability result
@@ -14,8 +14,12 @@ is actually available now, not a list of filenames remembered from chat.
 - The original uploaded archive files are not exposed as standalone raw files in
   the current workspace. Their hashes, listings and validated extracted reference
   text are available, so no repeat upload is requested.
-- The separate raw `-NewGeneration-.rar` is present under
-  `/workspace/work/reference-inputs` and has bounded metadata/reference output.
+- Drive `CQ GPT` was reachable. Raw client archives `4267.7z`, `5517.7z`,
+  `6090.7z` and `-NewGeneration-.rar` are preserved under
+  `/workspace/work/reference-inputs`; selected static evidence and bounded
+  inventories are under `/workspace/work/reference/clients` and
+  `/workspace/work/audit`. The separate `CLIENT GPT` destination was empty at
+  audit time. Exact 5165, 5187 and 5518 clients were not present.
 - CoEmu's RAR4 main header is encrypted. No filenames/source were exposed, so it
   remains `BLOCKED`, not scored as bad or incomplete.
 
@@ -48,7 +52,10 @@ CSVs.
 | `OldCODB.rar` | Extracted data reference `OldCODB`, inventory; SHA `dcf026e2…` | Old MySQL/data lineage, no patch proof | SQL/INI/DAT/maps and historical records; no server project | Mixed revisions, EXE/DLL and private historical records; rights unclear | Data-format research only |
 | `GameMap.rar` | Structural report/inventory; SHA `6efd27d2…` | No patch proof | One 5,805-byte index, 176 parsed entries | No geometry/collision; nine referenced basenames absent in compared DMap sets; rights unclear | Offline index reference only |
 | `Conquer Launcher.rar` | PE metadata/inventory; SHA `0f236cdb…`; two exact uploads | CLR v2 metadata is not game patch | One managed `Play.exe`, no source/client | Never executed; endpoints/behavior/version/rights unknown | Quarantined binary-only evidence |
+| Drive `4267.7z` | Full archive integrity PASS; 5,632 files; SHA `00913935…`; selected PE/config hashes | `version.dat=4267`; exact wire untested | Older client distribution; no Ninja path evidence | Rights/provenance/Windows behavior unknown; cannot satisfy six classes as observed | Historical client/Old Jump comparison |
+| Drive `5517.7z` | Full integrity PASS; 26,838 files; SHA `e44d7a30…`; selected PE/config hashes | `version.dat=5517`, not 5518; exact wire untested | Ninja/Monk asset paths; no Pirate/Jiang samples in bounded path scan | Rights/provenance/Windows behavior unknown; later systems need isolation | Recommended first GMTest client bake-off |
 | Drive `-NewGeneration-.rar` | Raw archive plus bounded `NewGeneration` reference; SHA `9e21f42c…` | `version.dat` labels 5987; exact wire unverified | Client distribution, 51,543 files; no C#/project source | Modified client, Monk/Pirate assets, 240 nested assets not recursively audited, rights/runtime unknown | Optional later client/cosmetic research, not server core |
+| Drive `6090.7z` | Full integrity PASS; 54,214 files; SHA `9f87bea7…`; selected PE/config hashes | `version.dat=6090`; exact wire untested | Ninja/Monk/Pirate/Jiang path samples | Largest protocol/gameplay drift; rights/provenance/runtime unknown | Later-era comparison/assets only |
 
 ## Coverage interpretation
 
@@ -61,7 +68,7 @@ known client. Feature names and source presence answer “what can be studied,�
 
 | Candidate | Architecture | Target fit | Static breadth | Rights/dependency risk | Recommendation |
 | --- | --- | --- | --- | --- | --- |
-| Fresh Classic Evolution | Explicit domain/adapter boundaries; 152 tested contracts | Exact confirmed rules | Foundation only; major runtime systems absent | Lowest copied-code risk | Continue as working core |
+| Fresh Classic Evolution | Explicit domain/adapter boundaries; 167 tested contracts | Exact confirmed rules | Foundation plus socket/auth boundaries; major runtime systems absent | Lowest copied-code risk | Continue as working core |
 | Korolos + Impulse evidence | Legacy/global, unsafe network paths | Strongest 5165-family comparison and Ninja/RB evidence | Broad | High native/security/license uncertainty | Use only to derive independently tested adapters/behavior |
 | Albetros 1.1/5518 | Better project separation, still global/native coupled | Useful 5518 and broad-system reference; contains nonclassic systems | Very broad | High dependency and unclear overall reuse rights | Architecture/system reference, not wholesale base |
 | Redux | Best organized legacy repositories/world/tasks | Older packet family; lacks Ninja | Broad world/content | Missing map dependency, defects, unclear grant | Design reference |
@@ -70,6 +77,8 @@ known client. Feature names and source presence answer “what can be studied,�
 ## Current recommendation — UNDER REVIEW
 
 Retain the fresh modular core; use Redux/Albetros for architecture and
-Korolos/Impulse for protocol/gameplay evidence. Evaluate 5165 and 5518 adapters
-through the same V0–V6 gates. Do not merge source folders or choose a client from
-an archive name. The owner still controls final core/client approval.
+Korolos/Impulse for protocol/gameplay evidence. Start a bounded 5517 adapter
+experiment in GMTest and retain modified 5987 only as the reserve research path.
+Apply the same V0–V6 gates; 5517 must not be relabelled 5518. Do not merge source
+folders or choose a final client from an archive name. The owner still controls
+final core/client approval.

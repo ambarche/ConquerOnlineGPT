@@ -1,71 +1,76 @@
 # Classic Evolution — controlled development roadmap
 
-Updated 2026-11-15. This roadmap is gate-based. A later phase may be designed in
-parallel, but it is not called complete until its acceptance evidence exists.
+Updated 2026-11-16. Phases follow the owner’s required order. Design may proceed
+in parallel, but no phase is complete until its executable evidence gate passes.
+Only GMTest/Development may run; Main is inactive until explicit approval.
 
-| Phase | Scope | Status | Exit gate |
+| Phase | Scope | Current status | Exit gate |
 | --- | --- | --- | --- |
-| A0 — Source audit | 20 unique uploads + NewGeneration, versions, coverage, defects, dependencies, licenses | TESTED static evidence / CoEmu BLOCKED | Inventory and candidate comparison documented; no unknown binary run |
-| A1 — Fresh foundation | Config, gameplay rules, anti-cheat policy, candidate framing, transport pump, handoff store | IMPLEMENTED / TESTED | Locked restore, 13-project Release build, 152 tests |
-| B0 — Governance/design | Master spec, decisions, inventory, architecture, stages, events, economy and roadmap | IMPLEMENTED documentation; open decisions UNDER REVIEW | All requested docs cross-linked; confirmed vs proposed separated |
-| D1 — Runtime transport/auth boundary | Real socket adapter/listener, cancellation/deadlines, auth service boundary, handoff composition | NEXT / PROPOSED | Loopback fragmentation/coalescing/disconnect/timeout tests; no state leak |
-| D2 — Client/adapter bake-off | 5165 and 5518 evidence profiles, auth/game handshake/crypto vectors | UNDER REVIEW | V0–V6 comparison; exact client hashes; bad-login/reconnect cases |
-| D3 — Persistence and identity | Accounts, credentials, characters, migrations, atomic repositories, backup/restore | PROPOSED | Character create/select/reconnect with synthetic DB and recovery tests |
-| D4 — Basic world and movement | Maps, sessions, visibility, walk/run/jump, collision, portals, Old Jump | PROPOSED / Old Jump evidence BLOCKED | Two-client observed movement; measured 5065 reference; authoritative correction |
-| D5 — Gameplay vertical slice | Combat, skills, inventory/equipment, drops, Reborn, one NPC/quest loop | PROPOSED | End-to-end deterministic tests for all six classes and item/reward transactions |
-| E1 — Event/Boss engines | Scheduler, registration, instances, scores, contributions, rewards, logs, admin controls | PROPOSED | One PvP, one Guild and one Boss/PvE event pass lifecycle/restart/abuse tests |
-| E2 — Economy/Evolution | Stage policy, telemetry, simulation, sources/sinks, market/offline stalls | UNDER REVIEW | Owner-approved caps/pace; simulated and closed-test economy within bands |
-| E3 — Content increments | Quests, zones, events, bosses, garments and seasonal prestige one bundle at a time | PROPOSED | Per-content specification, budget, abuse tests and rollback plan |
-| P1 — Public readiness | Website/admin, observability, security review, load/soak, incident/backup operations | PROPOSED | Windows 11 client validation, soak/error budget, restore drill and launch checklist |
+| A — Current state/client audit | Source inventory, real client inventory, compatibility matrix, core/client recommendation | Static audit TESTED; final selection UNDER REVIEW | 4267/5517/5987/6090 recorded; owner approves bake-off order/core policy |
+| B — GMTest infrastructure | Realm descriptor, separate test DB/config/secrets/logs/grants, allowlist, reset/backup scripts | PROPOSED / NEXT alongside C | Isolation, access, migration, reset, backup/restore and secret tests |
+| C — Networking foundation | TCP transport/framing/lifecycle, auth contracts, loopback/error tests | Socket/auth slice IMPLEMENTED / TESTED; listener NEXT | Bounded listener/session supervisor plus cancellation/quota/leak tests |
+| D — First playable client | Account login, character create/select/persist, world/map, walk/run/jump/Old Jump | BLOCKED on approved adapter/evidence | GMTest Windows 11 client completes login→world→movement; reconnect/negative cases pass |
+| E — Gameplay foundation | Combat/classes/skills, monsters, items/inventory/drops/trade/upgrades/Reborn | Domain rules partial; runtime PROPOSED | Six-class transactional vertical slice and restart/recovery tests |
+| F — Admin and game configuration | RBAC, command backend, config/monster/drop/event editors, log viewer/audit | Architecture documented; implementation PROPOSED | Default-deny/realm/config rollback/audit tests; secure GMTest interface |
+| G — Event engine/progression | Scheduler/manual controls, first PvP/PvE/Guild/Boss, Stage manager, economy tools | PROPOSED / stages UNDER REVIEW | Reusable lifecycle and four bounded fixtures pass abuse/restart/reward tests |
+| H — Advanced/public systems | VIP/Auto Hunt, detectors, website/rankings, monitoring, disaster recovery, Main | PROPOSED / Main BLOCKED | Owner decisions plus security/load/restore/Windows/public launch gates |
 
-## Immediate development phase D1
+## Phase A result and recommendation
 
-Implement only protocol-neutral runtime infrastructure first:
+Drive `CQ GPT` was reachable. Available clients are 4267, 5517, modified 5987
+and 6090; exact 5165, 5187 and 5518 clients are absent. The current recommendation
+is 5517 first in GMTest, 5987 as reserve research, 4267/6090 as comparison only.
+The fresh modular core remains recommended. No client is final and no login passed.
 
-1. `SocketTransportConnection` around the tested pump with bounded buffers.
-2. Loopback listener tests for fragmented/coalesced input, partial writes, EOF,
-   cancellation, deadlines, concurrent sends, disconnect and resource cleanup.
-3. Authentication service contracts: account lookup, password verifier, attempt
-   result and audit event, without inventing a client password packet.
-4. Compose successful auth to the existing one-use handoff store; prove expired,
-   replayed, wrong-account and restart-invalidated token behavior.
-5. Keep client-specific packets/crypto out until independent vectors exist.
+## Immediate work: B/C boundary
 
-This work can proceed without choosing 5165 vs 5518 and does not change gameplay.
+Completed in the current C slice:
+
+1. Connected stream-socket adapter around the bounded pump.
+2. Real loopback byte-order, EOF, cancellation, concurrent-send and disposal tests.
+3. Protocol-neutral account/password/audit contracts with uniform public failures.
+4. Successful authentication composed with one-use handoff; audit failure/cancel
+   revokes the new ticket.
+
+Next client-independent work:
+
+1. Define and validate the non-public GMTest environment descriptor and resource
+   isolation contracts; do not add a Main deployment file.
+2. Implement the structured audit envelope/redaction sink contract needed by auth,
+   connections and future admin commands.
+3. Add a bounded TCP listener/session supervisor with accept quotas, idle/handshake
+   deadlines, maximum connections, cancellation and deterministic cleanup.
+4. Test fragmented/coalesced data through the supervisor, overload rejection,
+   half-close/reset, slow/no-input peers and shutdown with zero leaked sessions.
+5. Add synthetic account/password persistence only after the secret/database
+   boundaries exist. Do not invent the 5517 password packet or crypto.
 
 ## Client decision workstream
 
-Run the same evidence gates for each candidate:
+After owner approval, run 5517 through the same gates:
 
-- exact client artifact hash/provenance and Windows 11 behavior;
-- auth request/response, password protection and redirect bytes;
-- DH/key/IV/cipher transition and post-handshake framing;
-- role creation/selection and first map entry;
-- movement packet fields and correction behavior;
-- license/redistribution constraints.
+- exact artifact/provenance and Windows 11 dependency behavior;
+- auth bytes/password protection and bad-login/lockout behavior;
+- redirect, DH/key/IV/cipher transition and post-handshake framing;
+- character create/select and first map entry;
+- movement/jump fields, correction and reconnect;
+- distribution/asset/source rights.
 
-Recommendation: attempt the 5165 evidence path first while maintaining a 5518
-comparison sheet. Do not implement two production adapters speculatively.
+Albetros 5518 is a close source reference, not proof that 5517 is compatible.
+Korolos/Impulse provide independent comparisons. Final selection waits for V0–V6.
 
-## First gameplay/content milestone
+## First playable/gameplay slice
 
-After D1–D5, build a thin vertical slice rather than many events:
-
-- one account and one character;
-- one map with authoritative movement;
-- basic class stats/combat for a bounded fixture;
-- one monster, one drop, inventory/equip transaction;
-- one NPC quest with atomic reward;
-- one simple scheduled competition using the Event Engine;
-- restart/reconnect and audit evidence.
-
-Only then promote the prioritized event/boss backlog one system at a time.
+After B/C and an adapter gate: one synthetic account, one character, one map,
+authoritative walk/run, then measured Old Jump; one monster/combat fixture, one
+drop/inventory/equip transaction, one NPC quest/reward, reconnect/restart/audit.
+No mass events, bosses or Guild Wars precede this slice.
 
 ## Owner decision checkpoints
 
-1. Confirm fresh modular core as final policy or choose another option.
-2. Approve client evaluation order; final adapter waits for V0–V6 evidence.
-3. Approve/revise Evolution Stage caps and activation model.
-4. Select economy pace bands and upgrade philosophy.
-5. Select VIP entitlement/time model.
-6. Approve the first Event Engine vertical-slice event after the runtime foundation.
+1. Confirm the fresh modular core as final policy (recommended).
+2. Approve 5517-first with 5987 reserve, or choose another client evidence order.
+3. Approve/revise Evolution Stage caps and hybrid activation model.
+4. Choose economy pace bands and later numeric upgrade/drop model.
+5. Choose VIP scope, duration/prices and Auto Hunt time wallet.
+6. Later approve first Event Engine fixtures and their reward budgets.

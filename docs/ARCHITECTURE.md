@@ -1,7 +1,8 @@
 # Classic Evolution — modular architecture
 
 The authoritative target is Classic 5165 **gameplay** with 5065-style Old Jump.
-The client/wire version is selected independently; 5518 remains a candidate.
+The client/wire version is selected independently; available 5517 is the
+recommended first bake-off while Albetros 5518 remains a source reference.
 Gameplay rules stay outside packet handlers so an adapter cannot silently change
 progression, combat policy or sanctions.
 
@@ -18,9 +19,11 @@ ClassicEvolution.Server (currently offline composition and diagnostics)
 
 Independent infrastructure contracts (not wired into the Server yet)
   ├── ClassicEvolution.Transport
-  │     bounded receive pump, serialized complete sends and connection ownership
-  └── ClassicEvolution.Handoff
-        opaque, expiring, one-use auth-to-game tickets in a single-process store
+  │     bounded receive pump, connected Socket adapter and connection ownership
+  ├── ClassicEvolution.Handoff
+  │     opaque, expiring, one-use auth-to-game tickets in a single-process store
+  └── ClassicEvolution.Authentication
+        protocol-neutral account/password/audit boundary and handoff issue
 ```
 
 The fresh solution has no dependency on an archived project, executable, DLL,
@@ -56,16 +59,26 @@ default cap is a local diagnostic limit, not a claimed protocol maximum.
 `Transport` defines protocol-neutral async connection/byte-handler interfaces.
 Its bounded pump accepts arbitrary inbound chunking, handles partial outbound
 writes, owns queued bytes, serializes whole sends and faults closed after I/O or
-handler failure. It has no real `Socket` adapter, listener, deadline policy or
-reconnect orchestration yet, so it is not a live TCP server.
+handler failure. `SocketTransportConnection` owns an already-connected stream
+socket and has loopback EOF/cancellation/concurrent-send/disposal tests. There is
+still no listener, session supervisor, deadline/quota policy or reconnect
+orchestration, so this is not a live TCP server.
 
 `Handoff` issues opaque 256-bit random URL-safe tokens into a thread-safe,
 single-process store. Tickets are case-sensitive, expire after 30 seconds by
 default, are consumed at most once, have a bounded outstanding count and can be
-revoked by exact account ID. Restart deliberately drops them. Authentication,
-password verification, redirect packet mapping and distributed persistence are
-not implemented. Injectable token/time providers exist for deterministic tests;
-production composition must retain the cryptographic generator.
+revoked by exact account ID. Restart deliberately drops them. Redirect packet
+mapping and distributed persistence are not implemented. Injectable token/time
+providers exist for deterministic tests; production composition must retain the
+cryptographic generator.
+
+`Authentication` defines account lookup, password verification and typed audit
+ports. It uses bounded normalized input and a fixed dummy-hash verification for a
+missing account, returns the same public invalid-credential result for account
+policy failures, never puts passwords/hashes in audit events, issues the one-use
+handoff on success and revokes it if success auditing fails or is cancelled. No
+password algorithm, persistent account adapter, attempt limiter or client password
+packet is selected.
 
 ## Selected direction from the source audit
 
@@ -92,21 +105,23 @@ client evidence form one versioned contract.
 
 Add runtime components only when their contracts and evidence are concrete:
 
-1. Add a reviewed `Socket` connection/listener around the implemented bounded
-   pump, with loopback fragmentation, cancellation, deadlines and disconnect tests.
-2. A selected version adapter containing auth, handshake/crypto and message
+1. Add a bounded listener/session supervisor around the implemented connected
+   socket adapter, with accept quotas, deadlines and resource-leak tests.
+2. Add the minimum GMTest realm descriptor, structured audit/redaction and secret/
+   synthetic persistence boundaries required by that listener.
+3. A selected version adapter containing auth, handshake/crypto and message
    codecs. Candidate adapters must pass the same gameplay-domain tests.
-3. Authentication/password verification and redirect mapping around the
-   implemented one-use handoff store, followed by a persistent/distributed design.
-4. World/map ownership, authoritative movement/collision and measured Old Jump.
-5. Transactional repositories for accounts, characters, items and quest state.
-6. Declarative content modules for NPCs, quests, rewards and garment access.
-7. Trusted anti-cheat detector adapters plus atomic checkpoint/effect delivery.
+4. Persistent account/password adapter and redirect mapping around the implemented
+   authentication/handoff contracts, followed by a distributed design if needed.
+5. World/map ownership, authoritative movement/collision and measured Old Jump.
+6. Transactional repositories for accounts, characters, items and quest state.
+7. Declarative content modules for NPCs, quests, rewards and garment access.
+8. Trusted anti-cheat detector adapters plus atomic checkpoint/effect delivery.
 
-The next network milestone is a real loopback socket adapter exercising the
-bounded pump, then an authentication boundary around the handoff store using
-independently specified vectors. An actual selected client on Windows 11 follows
-only after the earlier gates pass. See `VALIDATION_5165.md` for acceptance gates.
+The next network milestone is the bounded listener/session supervisor plus GMTest
+audit/realm contracts. The connected socket adapter and authentication boundary
+are implemented and tested. An actual 5517 client on Windows 11 follows only after
+owner approval and earlier gates. See `VALIDATION_5165.md` for acceptance gates.
 
 ## Target bounded contexts
 
@@ -128,6 +143,10 @@ These are architecture boundaries, not claims that the modules exist today.
 | VIP/Auto Hunt | Entitlement and server-side time wallet; authorized automation policy | Direct PvP power or anti-cheat bypass |
 | Content | Declarative NPCs, quests, monsters, drops and stage requirements | Arbitrary infrastructure access |
 | Website/Admin | Read models and audited commands through application APIs | Direct mutation of game/database internals |
+| RBAC/Admin Commands | Realm-scoped permissions, typed commands, preview/idempotency/audit | Hidden-menu trust, arbitrary SQL/shell/filesystem access |
+| Game Configuration | Immutable typed versions, validation, activation and rollback | Secrets or mutation of compiled gameplay invariants |
+| Observability/Audit | Categorized redacted events, integrity, queries and alerts | Passwords, tokens, crypto keys or unscoped PM access |
+| Realm Operations | GMTest/Main resource and credential isolation, promotion gates | Shared write paths or automatic test-to-production changes |
 | Tests/Simulation | Domain, protocol vectors, lifecycle, economy and load evidence | Production credentials or historical user data |
 
 ## Dependency rules
@@ -141,6 +160,12 @@ Every externally initiated mutation carries validated identity, authorization,
 idempotency/audit metadata and cancellation/deadline context. Persistence of an
 item/reward/sanction is atomic with its durable audit decision where required.
 
+Admin interfaces submit the same command envelope to one server-side backend.
+RBAC is deny-by-default and realm-scoped. Configuration activation swaps immutable
+validated snapshots and records the effective version in relevant gameplay logs.
+GMTest and future Main share code/schema only—not databases, secrets, live config,
+tokens, queues, caches or staff grants. Main remains inactive by policy.
+
 ## Event and progression architecture
 
 The P0 Event Engine is one reusable lifecycle: schedule → register → snapshot →
@@ -150,4 +175,6 @@ boundary. Evolution Stage policy is a server-side capability gate consulted by
 upgrade, Reborn, drop, quest, event, shop and admin paths; no UI-only enforcement.
 
 See `EVENT_IDEA_BACKLOG.md`, `EVOLUTION_STAGES.md`, `ECONOMY_DESIGN.md` and
-`ROADMAP.md`. Their proposed content does not expand the implemented module list.
+`ROADMAP.md`. Admin, configuration, RBAC, logging, security and realm details live
+in their named documents. Proposed content does not expand the implemented module
+list.

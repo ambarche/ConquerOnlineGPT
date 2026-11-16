@@ -1,6 +1,6 @@
 # Classic Evolution — decision register
 
-Updated 2026-11-15. This register prevents a proposal, implementation detail or
+Updated 2026-11-16. This register prevents a proposal, implementation detail or
 legacy-source claim from becoming a gameplay decision by accident.
 
 Status meanings:
@@ -18,9 +18,9 @@ Status meanings:
 | --- | --- | --- | --- |
 | D-001 | Classic 5165 gameplay and atmosphere; 5065-style Old Jump | CONFIRMED | Client/wire remains independent; Old Jump constants still need measurement |
 | D-002 | Six classes, Taoist level 40 branch, max 2 Reborn, free Reborn class choice, +9/-5, display-only potency | CONFIRMED / IMPLEMENTED / TESTED | Pure domain rules covered in the 48 Gameplay tests |
-| D-003 | Fresh modular implementation is the current working core | IMPLEMENTED / TESTED; final core adoption UNDER REVIEW | 13-project .NET 10 solution, 152 tests; not yet playable |
+| D-003 | Fresh modular implementation is the current working core | IMPLEMENTED / TESTED; final core adoption UNDER REVIEW | 15-project .NET 10 solution, 167 tests after current integration gate; not yet playable |
 | D-004 | No wholesale legacy merge | CONFIRMED | Copy only narrowly reviewed/licensed behavior after adaptation |
-| D-005 | Client/wire version | UNDER REVIEW | 5165 and 5518 candidates; no real-client login for either |
+| D-005 | Client/wire version | UNDER REVIEW | Available: 4267, 5517, modified 5987, 6090; 5517 recommended first, 5987 reserve research; no real-client login |
 | D-006 | Evolution Stage 1–5 table | PROPOSED | Caps and Reborn gates need owner approval and economy simulation |
 | D-007 | Persistent characters; no routine wipes | CONFIRMED | Migrations/rollback/backup must replace wipe-based operations |
 | D-008 | VIP1–3, real-money purchase, Auto Hunt only, no direct PvP power | CONFIRMED | Price, duration, account scope and time limits UNDER REVIEW |
@@ -30,6 +30,14 @@ Status meanings:
 | D-012 | +10/+11/+12, Chi, Jiang/JiangHu and new permanent-power systems | CONFIRMED EXCLUSION | Require a new explicit approval before design or implementation |
 | D-013 | Original 134-concept Idea Atlas availability | BLOCKED | Only the master-handoff summary exists; do not claim the full atlas was read |
 | D-014 | Unknown legacy executables/libraries/builds are never run | CONFIRMED | Static inspection only; fresh reviewed code is the only code built/tested |
+| D-015 | Current environment is GMTest/Development only; Main stays inactive | CONFIRMED | No public listener or production deployment without explicit Owner approval |
+| D-016 | GMTest/Main resource isolation | CONFIRMED | Separate DB, config, secrets, logs, grants and endpoints; explicit artifact promotion only |
+| D-017 | Owner/GM/custom PM authorization is server-side RBAC, realm-scoped and deny-by-default | CONFIRMED | No hidden-menu, staff, VIP or anti-cheat bypass |
+| D-018 | One Admin command backend for console/web/in-game adapters | CONFIRMED direction / PROPOSED design | Typed validation, permission, idempotency and immutable audit precede mutation |
+| D-019 | Versioned Game Configuration with preview/history/rollback and safe-only hot reload | CONFIRMED direction / PROPOSED design | Compiled gameplay invariants reject invalid config; numeric rates remain open |
+| D-020 | Categorized audit/activity logs with explicit sensitive-log permissions | CONFIRMED direction / PROPOSED design | Passwords, hashes, tokens, keys and secrets are excluded |
+| D-021 | Defense-in-depth and GMTest-first anti-cheat calibration | CONFIRMED | Unverified indicators cannot trigger aggressive bans; existing confirmed-evidence policy remains |
+| D-022 | Live socket adapter and protocol-neutral authentication service | IMPLEMENTED / TESTED | Loopback socket lifecycle and uniform auth/handoff contracts; no client packet/crypto or persistent accounts |
 
 ## Open decisions requiring owner approval
 
@@ -50,12 +58,14 @@ explicitly confirm it as the final core policy.
 
 | Option | Benefit | Main risk |
 | --- | --- | --- |
-| 5165 first | Closest identity/atmosphere and strongest Korolos/Impulse comparison | Exact clean client and full login vectors remain unverified; older asset/UI limits |
-| 5518 first | Broader Albetros-era systems/assets may ease cosmetics/content | More packet/layout drift and higher risk of importing nonclassic behavior |
-| Parallel bake-off | Evidence-based comparison before commitment | More adapter/test work and slower first real-client milestone |
+| Available 5517 first | Physical hash/integrity evidence, Ninja assets and closest pairing to Albetros 5518 source evidence | 5517≠5518; handshake, rights and unwanted Monk-era drift remain unverified |
+| Modified 5987 first | Broader later assets and a physical candidate | Private modifications/provenance, Pirate/SubProfession drift and 240 nested payloads |
+| Wait for exact 5165/5518 | May improve historical/source match | Blocks current real-client evidence and still requires every validation gate |
+| Bounded parallel 5517/5987 | Earlier fallback evidence | Duplicates adapter work before one path proves viable |
 
-**Recommendation:** bounded parallel evidence collection, but attempt a verified
-5165 login path first. Do not select either until validation gates V0–V6 pass.
+**Recommendation:** attempt 5517 first in isolated GMTest; keep 5987 as a reserve
+research candidate and 6090/4267 as comparison references. Do not select a client
+until V0–V6 and Windows 11 evidence pass.
 
 ### O-003 — Evolution activation model
 
