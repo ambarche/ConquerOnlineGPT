@@ -3,8 +3,9 @@
 Updated 2026-11-16. This is static evidence, not a successful login claim. No
 client executable, launcher, DLL or patcher was run. `version.dat`, archive
 directories, selected configuration text, PE headers and hashes were inspected as
-data. Google Drive `CQ GPT` was reachable; its old client folder contained four
-archives, while the newly separated `CLIENT GPT` folder was empty at audit time.
+data. Google Drive `CQ GPT` was reachable. Four clients were previously
+materialized locally; a later metadata listing exposed additional labelled
+archives while the separate `CLIENT GPT` destination remained empty.
 
 ## Physically available clients
 
@@ -19,12 +20,22 @@ Keyword/path samples are discovery evidence, not proof that a feature works. All
 three `.7z` archives passed a complete decompression/CRC test with workspace-owned
 7-Zip 25.01. Selected binaries were hashed and identified by header only.
 
-## Requested versions not physically available
+## Drive-only candidates — accessible metadata, not inspected artifacts
+
+The connected folder currently lists `5017.7z`, `5065.7z`, `5095.7z`, `5127.7z`,
+two entries named `5165.7z`, `5187.7z`, `5290.7z`, `5355.7z`, `5517.7z`,
+`5615.7z`, `6090.7z` and `-NewGeneration-.rar`. Folder access and displayed byte
+sizes were confirmed. Except for the four locally materialized rows above, this
+task did not download, hash, decompress or inspect those archives. Duplicate-name
+`5165` entries are not assumed identical. Their status is `AVAILABLE / UNKNOWN`,
+not V0 identity PASS.
+
+## Requested versions not locally materialized
 
 | Requested candidate | Availability | Consequence |
 | --- | --- | --- |
-| 5165 | No complete 5165 client in Drive/workspace | Korolos/Impulse/Impulse Base remain source evidence only; no V0–V6 client gate can pass |
-| 5187 | No client artifact found | Cannot inventory, hash or compare it |
+| 5165 | Drive archive label is accessible, but no local hash/inventory/static inspection exists | Korolos/Impulse remain source evidence; V0 has not passed |
+| 5187 | Drive archive label is accessible, but no local hash/inventory/static inspection exists | Cannot compare until explicitly materialized and audited |
 | 5518 | No exact 5518 client artifact found; Drive has 5517 | 5517 must not be relabelled 5518; exact handshake compatibility is unproven |
 
 ## Protocol and adaptation matrix
@@ -76,10 +87,12 @@ unverified.
 ## Evaluation order — CONFIRMED; final client UNDER REVIEW
 
 Use 5517 as the first GMTest client/adapter experiment and 5987 NewGeneration as
-the reserve path. This evaluation order and the fresh modular core are confirmed.
-Keep 6090 for later assets/protocol contrast and 4267 for historic behavior.
-Albetros 5518 is a structural/system reference for the 5517 experiment; it is not
-proof of wire compatibility. Korolos/Impulse remain independent comparisons.
+the reserve path. This client evaluation order is confirmed; the final server
+foundation is now `UNDER REVIEW`. Albetros 1.1 is the primary legacy source
+candidate, with its 5518-labelled fork as the delta reference for the 5517
+experiment; neither proves wire compatibility. Keep 6090 for later contrast,
+4267/5065 for historical Old Jump research and Korolos/Impulse as independent
+Classic 5165 comparisons.
 
 Final selection still requires V0–V6 captures, bad-login/replay/reconnect cases,
 Windows 11 launch, world entry and movement evidence. No public Main deployment

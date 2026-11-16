@@ -82,6 +82,68 @@ valid mapping/lease and stale session commands fail.
 | Security case/effect | AntiCheat decision + Security persistence/effects | Trusted evidence → policy decision → action-gate/account projection | No weak-signal ban, no VIP/staff bypass, correction audited | Detector calibration, durable case/action/account integration and false-positive tests |
 | Community workflow | Community Workflow/Operations | Report/suggestion evidence and review commands → status/manual reward intent | RBAC, reproduction/testing requirements and no auto reward | Durable audit/idempotency, permission and manual settlement tests |
 
+## Player-language and Guide contract
+
+Every player-facing string/content version is English and attributed to its owner
+module. Protocol adapters carry identifiers or approved content; they do not own a
+second translation catalogue. Imported NPC/quest/item/event text fails promotion
+when English review is missing.
+
+`Content/Guide Knowledge` accepts a normalized player question and returns either
+an approved, versioned English FAQ answer or `NoApprovedAnswer`. The latter writes
+one deduplicated Guide Question record with realm, safe player/context reference,
+classification state and audit correlation; it never invokes free-form public
+generation. Admin review/classification/answer approval uses the existing command
+backend and RBAC. AI assistance may cluster, classify and draft privately, but an
+authorized human must publish a new version.
+
+## Automatic incident contract
+
+`Security/Incident Detection` consumes redacted structured telemetry, traces,
+audit/domain invariant facts and explicit detector results. It opens or correlates
+an incident only with verifiable evidence and records:
+
+`IncidentId`, detected system, affected classes, suspected root cause, optional
+confirmed root cause, reproduction steps, test environment, expected result,
+actual result, reproduction count, log/evidence references, potentially affected
+modules, regression-test reference and incident status.
+
+Allowed reproduction states are `REPRODUCED`, `INTERMITTENT`, `NOT_REPRODUCED`
+and `BLOCKED`. `NOT_REPRODUCED` never becomes `FIXED`. Root cause remains
+`SUSPECTED` until an authorized review with evidence marks it `CONFIRMED`. The
+detector may request a Test Orchestrator run, but cannot change production code,
+database, character/item/currency state or publish a fix verdict. Player-submitted
+bug reports remain in Community Workflow and may link to an incident; neither
+duplicates the other.
+
+## Test Orchestrator and automated-player contract
+
+One `Tests/Simulation` Test Orchestrator owns scheduled, incident-triggered and
+GM-triggered runs. Its command contains a unique RunRequestId, realm, trigger type,
+scenario/version, selected class profiles, expected results, evidence plan,
+deduplication key, deadline and requester/correlation data. Identical active work
+shares/rejects one lease rather than starting uncontrolled parallel copies.
+
+- The configured default is two sessions per day; exact UTC times remain open.
+- Six base profiles cover Trojan, Warrior, Archer, Water Taoist, Fire Taoist and
+  Ninja. Reborn/PvP matrices use additional explicit profiles rather than changing
+  the six identities silently.
+- Common failures are checked across all six profiles; class-specific failures use
+  the relevant class rules; PvP uses approved inter-class combinations.
+- Agents drive the same protocol/application/gameplay contracts as real players.
+  They never implement combat, movement, items, Reborn or rewards themselves.
+- Runs execute only against an isolated Test Server database/config/account set.
+  Test agents/items/currency/transactions never mutate Main and never satisfy
+  event legitimate-player requirements.
+- Every result records simulation, integration, real database, protocol-agent or
+  physical Windows-client evidence truthfully. Server protocol automation never
+  counts as a physical-client result.
+
+Authorized GM commands for all classes, one class, incident replay, current status
+and last results call this same contract and require realm-scoped permissions and
+audit. Production telemetry may trigger a request, but destructive reproduction
+always targets the isolated Test realm.
+
 ## Central item ownership and transaction contract
 
 `Items & Transactions` is the sole writer of live item identity, owner and

@@ -1,5 +1,9 @@
 # Source family A: CSV3, ConquerServer_v2 lineage and Exodus
 
+> Historical recommendation note: the current final server foundation is
+> `UNDER REVIEW`. Preserve the static evidence below; use `../SOURCE_AUDIT.md` for
+> the updated cross-family reuse recommendation.
+
 Audit date: 2026-11-15. This report follows the current fresh project's
 `AGENTS.md` and `docs/PROJECT_SPEC.md`: **Classic 5165 gameplay**, 5065-style
 Old Jump, with an independently selected client/wire adapter. **5518 remains

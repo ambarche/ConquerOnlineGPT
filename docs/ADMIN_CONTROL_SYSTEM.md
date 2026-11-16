@@ -34,6 +34,8 @@ catalogue, persistent idempotency store or durable audit sink yet.
 | Announcements | event/boss/Guild War/maintenance/news | templates, permission, cooldown, rate limit, start/registration/location fields |
 | Operations | health, safe reload, selected-service restart request | service allowlist, maintenance gate, no arbitrary shell command |
 | Security/staff | view alerts, manage roles/grants, suspend staff session | stronger authentication, immutable audit, least privilege |
+| Test orchestration | run all six classes, run one class, replay incident, view active/last runs | Test realm only, shared Test Orchestrator, deduplication, expected/evidence plan, full trigger audit |
+| Guide knowledge | review unknown questions, classify, approve/retire English FAQ answer | no free-form public generation, content version, reviewer identity and publication audit |
 
 Arbitrary SQL, filesystem paths, process execution, code upload and secret display
 are explicitly outside the command model.
@@ -45,6 +47,10 @@ The command cannot skip registration, eligibility, settlement or abuse checks.
 Announcements are structured templates for event name, registration period,
 location/NPC, countdown, result and maintenance. Per-template and per-actor rate
 limits prevent spam; every delivery campaign has a correlation ID and audit event.
+
+Scheduled and GM-triggered tests follow the same rule: both submit one typed run
+request to the Test Orchestrator. The admin adapter cannot execute a test directly,
+select Main, mutate a result or mark a non-reproduced incident fixed.
 
 ## Safety and approval
 

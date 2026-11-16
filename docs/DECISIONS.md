@@ -18,8 +18,8 @@ Status meanings:
 | --- | --- | --- | --- |
 | D-001 | Classic 5165 gameplay and atmosphere; 5065-style Old Jump | CONFIRMED | Client/wire remains independent; Old Jump constants still need measurement |
 | D-002 | Six classes, Taoist level 40 branch, max 2 Reborn, free Reborn class choice, +9/-5, display-only potency | CONFIRMED / IMPLEMENTED / TESTED | Pure domain rules covered in the 48 Gameplay tests |
-| D-003 | Fresh modular implementation is the main server core | CONFIRMED / IMPLEMENTED / TESTED foundation | Owner approved 2026-11-16; current 20-project .NET 10 solution; not yet playable |
-| D-004 | No wholesale legacy merge | CONFIRMED | Copy only narrowly reviewed/licensed behavior after adaptation |
+| D-003 | Final server foundation: legacy adaptation, fresh-core transfer or evidence-backed hybrid | UNDER REVIEW; fresh foundation IMPLEMENTED / TESTED | Earlier fresh-core selection was reopened by the owner. Preserve the 20 projects; compare reuse before further implementation |
+| D-004 | No blind wholesale legacy merge or duplicate gameplay engines | CONFIRMED | Reuse is encouraged only after static/runtime, dependency, license, data-model and protocol verification |
 | D-005 | Client evaluation order: 5517 primary practical candidate, modified 5987 reserve; final client remains open | CONFIRMED order / final selection UNDER REVIEW | Owner approved 2026-11-16; no real-client handshake/login |
 | D-006 | Evolution Stage 1–5 cap/Reborn table | PROPOSED | Values remain unapproved; community/readiness governance is separately confirmed in D-027 |
 | D-007 | Persistent characters; no routine wipes | CONFIRMED | Migrations/rollback/backup must replace wipe-based operations |
@@ -70,10 +70,19 @@ Status meanings:
 | D-052 | Database changes use immutable numbered/checksummed SQL migrations through an explicit migration runner, forward-oriented expand/backfill/switch/contract and no automatic public-server migration | PROPOSED / awaiting approval | Rollback is compatible application rollback, reviewed forward repair or restore/PITR—not an assumed destructive down migration |
 | D-053 | Real PostgreSQL tests are mandatory for constraints, transactions, concurrency, idempotency, process crash/restart and migration evidence | PROPOSED / awaiting approval | In-memory, fake, SQLite and single-process-only evidence retain weaker labels; G4/G5 system integration waits for real Inventory and World/Session consumers |
 | D-054 | Each city bank is character-owned per city; its durable container is separate from an ephemeral, game-session-fenced access lease | PROPOSED / awaiting approval | Closest classic behavior; VIP changes access route only. Account-wide ownership remains an alternative and no Banking code enters Kernel v1 |
+| D-055 | All player-facing interfaces and content are English | CONFIRMED | Applies to Windows/Browser clients, NPCs, quests, skills/items, events, notifications, website, Guide, support and bug-report UI |
+| D-056 | AI NPC Guide answers only approved English FAQ; unknown questions are logged for admin review and never auto-published | CONFIRMED future requirement | No Guide implementation exists; AI may classify/deduplicate only |
+| D-057 | One central Automatic Bug Detection workflow correlates structured telemetry into evidence-backed incidents and distinguishes suspected from confirmed cause | CONFIRMED future requirement | Cannot detect every bug, auto-edit production or duplicate audit/security/community workflows |
+| D-058 | Isolated Test Server uses six class test profiles plus explicit Reborn profiles through the same server gameplay logic | CONFIRMED future requirement | Protocol simulation is never labelled a physical Windows-client test; agents never count for event legitimacy |
+| D-059 | One configurable Test Orchestrator runs two sessions daily and incident-triggered reproduction with expected results, evidence and duplicate-run suppression | CONFIRMED | `NOT REPRODUCED` is not `FIXED`; exact schedule times/capacity remain open |
+| D-060 | Authorized GM manual tests use the same Test Orchestrator and are Test-only, realm-scoped and audited | CONFIRMED | All-class, single-class, incident replay, status and result access need explicit permissions |
+| D-061 | Test data and destructive reproduction are isolated from Main; production telemetry may detect but never permits automated production mutation | CONFIRMED | Separate DB/config/accounts/items/currency/transactions; evidence labels remain truthful |
 
 ## Recorded owner decisions
 
-- 2026-11-16: continue the fresh modular core as the main server core.
+- 2026-11-16: the owner reopened the final server-foundation decision. Preserve
+  the fresh modular solution and its evidence, but evaluate safe legacy reuse
+  before selecting adaptation, controlled transfer or hybrid integration.
 - 2026-11-16: test 5517 first in GMTest, retain modified 5987 as reserve, and
   keep final client selection open until real compatibility validation.
 - 2026-11-16: approve architecture rules D-034–D-043 for ownership, safe item
@@ -185,6 +194,23 @@ written. D-054 may be decided separately because Banking is excluded. Approval o
 this decision package authorizes only the bounded kernel implementation and its
 real-database tests; it does not authorize Bank, VIP Bank, Composition, Scroll,
 Trade, Market, Loot, Rewards, client integration or a new gameplay phase.
+
+### O-017 — source/core and primary client pair
+
+Approve, amend or reject the reuse evaluation recommendation: use Albetros 1.1 as
+the primary legacy source candidate, its 5518-labelled fork as a protocol/lineage
+delta reference, and physical 5517 as the first client candidate; preserve the
+fresh modular foundation as the verified safety/contract layer during a bounded
+bake-off. This is not approval to copy, merge, build or run legacy code. Final A/B/C
+strategy waits for endpoint/capture, dependency, license and runtime evidence.
+
+### O-018 — automated test and incident implementation design
+
+D-055–D-061 fix behavior and isolation boundaries. Before implementation, approve
+the durable incident store, telemetry retention/privacy, exact two daily run times,
+run capacity/timeouts, test-agent protocol level, dashboard/read-model technology,
+root-cause confirmation authority and Guide FAQ publication workflow. Extend the
+existing Operations/Security/Audit/Test owners; do not create a second engine.
 
 ## Change rule
 

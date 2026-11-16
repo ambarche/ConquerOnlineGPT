@@ -20,6 +20,8 @@ but the current server host is offline diagnostics, so no realm is running today
 | Client endpoint | Private test endpoint | No active endpoint |
 | Data reset | Audited, bounded test-data reset | No routine reset/wipe |
 | Backup | Test recovery rehearsal | Production retention/restore policy before launch |
+| Automated test identities | Six class profiles plus explicit Reborn profiles; excluded from event legitimacy | None |
+| Test execution | Scheduled/GM/incident runs through one Test Orchestrator | No destructive or automated-player runs |
 
 No cross-realm database connection, shared write credentials, shared handoff token,
 session, queue, cache namespace or mutable configuration table is allowed. Export
@@ -50,3 +52,8 @@ allowlist, credential, log store or endpoint.
 6. Rehearse backup/restore and durable configuration rollback.
 
 These steps are `PROPOSED`, not evidence that infrastructure is provisioned.
+
+Future automated test characters, items, currency and transactions use synthetic
+Test-owned records only. Production telemetry may create an incident/request, but
+the execution lease and every destructive reproduction must resolve to the Test
+realm before work begins. A realm mismatch fails closed and is audited.

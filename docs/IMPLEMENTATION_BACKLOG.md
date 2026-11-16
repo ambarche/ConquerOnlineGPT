@@ -1,6 +1,6 @@
 # Classic Evolution — prioritized implementation backlog
 
-Updated 2026-11-16 after the Item Transaction Kernel v1 decision preparation.
+Updated 2026-11-16 after the existing-source/client reuse evaluation.
 Priority is dependency/risk
 order, not a promise of dates. **Every unfinished implementation item is PARKED**
 during the current gameplay-design/architecture-evaluation pause. `P0` identifies a future
@@ -10,7 +10,8 @@ tracked in `ROADMAP.md` GD-0–GD-11.
 | ID | Priority | Work item | Dependencies | Status / exit evidence |
 | --- | --- | --- | --- | --- |
 | A-01 | P0 | Static client inventory and source/client matrix | Drive access | TESTED static; 4267/5517/6090 integrity PASS; 5987 bounded inventory |
-| A-02 | P0 | Approve client bake-off order and core policy | A-01, owner | CONFIRMED: fresh core; 5517 primary test, 5987 reserve; final client open |
+| A-02 | P0 | Approve client bake-off order and core policy | A-01, owner | UNDER REVIEW: Albetros 1.1 + 5517 proposed; fresh foundation preserved; 5987 reserve |
+| A-03 | P0 | Albetros 1.1 + 5517 bounded reuse bake-off | A-02, rights/dependencies, safe endpoint | PARKED / BLOCKED on O-017 and physical V0–V2 evidence; no legacy merge/build authorized |
 | B-01 | P0 | GMTest environment descriptor, allowlist and separate resource contracts | security/config contracts | IMPLEMENTED / TESTED descriptor; provisioning/firewall/real allowlist pending |
 | B-02 | P0 | Structured log/audit envelope, redaction and sinks | B-01 | PARTIAL IMPLEMENTED / TESTED typed in-memory events; durable redaction/backpressure/recovery pending |
 | B-03 | P0 | Secret provider and synthetic GMTest DB/migrations | B-01 | PARTIAL IMPLEMENTED / TESTED env reference/provider; database/migrations/restore pending |
@@ -41,12 +42,13 @@ tracked in `ROADMAP.md` GD-0–GD-11.
 | H-01 | P3 | VIP/Auto Hunt runtime, time wallet and penalty accounting | E/G-00, approved GD-5 | PARKED / UNDER REVIEW |
 | H-02 | P3 | Validated detector adapters and sanction effects | world/combat/economy evidence, B-02 | PARKED / PROPOSED; GMTest calibration first |
 | H-03 | P3 | Main/public operations, website, monitoring and disaster recovery | all gates, explicit owner approval | PARKED / BLOCKED by policy |
+| H-04 | P2 | One isolated Test Orchestrator, six class/Reborn profiles, two daily runs and audited GM execution | B-01/B-03, F-03, runtime systems, O-018 | PARKED / DESIGN ONLY; no second gameplay engine |
+| H-05 | P2 | Automatic incident detection and Admin Bug Dashboard read model | B-02, F-03, runtime telemetry, H-04 | PARKED / DESIGN ONLY; reuse one audit pipeline and link Community Workflow |
+| H-06 | P3 | Approved-English-FAQ Guide NPC and central Guide Questions Log | E-04, F-03, durable audit, English content review | PARKED / DESIGN ONLY; no generated public answers |
 
-There is no active implementation task. The owner-selected documentation-only
-Item Transaction Kernel v1 preparation is complete and awaits O-016 approval;
-Banking and every other excluded item/economy feature remain parked. Approval of
-the decision package would authorize only a separately ordered bounded E-01
-kernel slice, not C# automatically and not a gameplay phase. The broader parked
-chain remains C-05 plus B-03/D-01, then D-02/D-03/D-04 and later E-series work.
-GD-1 Class Balance & Combat Design remains unstarted. No event, boss or public
+There is no active implementation task. The first decision is O-017/A-03; if the
+owner approves, only the safe endpoint plus private physical 5517 observation and
+Albetros comparison starts. The Item Transaction Kernel v1 package remains intact
+and still awaits separate O-016 approval. H-04–H-06 record confirmed future
+requirements but do not start implementation. No gameplay, event, boss or public
 Main work may jump the dependency gates.

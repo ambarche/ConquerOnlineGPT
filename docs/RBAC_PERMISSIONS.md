@@ -33,6 +33,8 @@ workflows, MFA and remote sessions remain `PROPOSED`.
 | Security | `security.alerts.view`, `security.cases.review`, `security.corrections.apply` |
 | Staff | `staff.view`, `staff.roles.manage`, `staff.grants.manage`, `staff.sessions.revoke` |
 | Operations | `services.health.view`, `services.reload.safe`, `services.restart`, `backups.view`, `backups.restore.request` |
+| Test server | `tests.status.view`, `tests.results.view`, `tests.run.all_classes`, `tests.run.class`, `tests.incidents.reproduce` |
+| Incidents/Guide | `incidents.view`, `incidents.root_cause.confirm`, `guide.questions.view`, `guide.answers.draft`, `guide.answers.approve` |
 
 `logs.security.view`, exports, economy activation, staff management, corrections and
 restore requests are sensitive; PM roles receive none unless the Owner explicitly
@@ -67,3 +69,8 @@ expiry, suspended identity, custom PM differences, unknown permissions, Owner's
 explicit registered grants, allowed/denied command audit, duplicate correlation,
 action failure and audit failure before mutation. Grant editing, stale grant
 versions, sensitive log filtering, sessions and remote Admin Panel remain pending.
+
+No test-run permission is valid outside the isolated Test realm. Incident root-
+cause confirmation and Guide answer publication are separate from draft/review
+permissions and require attributable audit. These catalogue additions are
+`CONFIRMED` requirements but not registered/implemented permissions yet.

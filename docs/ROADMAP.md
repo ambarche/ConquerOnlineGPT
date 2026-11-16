@@ -25,7 +25,8 @@ client login.
 | ID | Area | Prerequisites | Acceptance criteria | Current status | Main dependencies |
 | --- | --- | --- | --- | --- | --- |
 | TD-0 | Evidence and decision governance | Existing checkpoints/docs | One truthful matrix separates tested, untested, infrastructure, design, missing and client-dependent scope; contradictions corrected | Documentation audit complete; implementation `PARKED` | Owner approval of corrected roadmap |
-| TD-1 | Client evidence and final selection | Exact candidate artifacts, provenance/rights, isolated Windows procedure | One candidate passes artifact/launch, auth, handoff/crypto, character/world, movement/jump and rights gates; final selection explicitly approved | `PARTIAL / BLOCKED`; 5517 primary test candidate, modified 5987 reserve | Safe endpoint/bootstrap and physical runtime evidence |
+| TD-0A | Existing-source reuse bake-off | Complete static source/client inventory and preserved fresh checkpoints | One legacy candidate passes rights/dependency/clean-readiness review and bounded client/runtime gates, or is rejected with evidence; no dual gameplay owners | Evaluation complete; Albetros 1.1 + 5517 `PROPOSED`, owner approval and runtime evidence `BLOCKED` | O-017, safe endpoint/capture, rights/dependency review |
+| TD-1 | Client evidence and final selection | Exact candidate artifacts, provenance/rights, isolated Windows procedure | One source/client pair passes artifact/launch, auth, handoff/crypto, character/world, movement/jump and rights gates; final selection explicitly approved | `PARTIAL / BLOCKED`; Albetros 1.1 + 5517 proposed pair, modified 5987 client reserve | TD-0A, safe endpoint/bootstrap and physical runtime evidence |
 | TD-2 | Durable private GMTest operations | Security/realm design, synthetic data | Private provisioned realm with isolated DB/config/secrets/logs/grants, allowlist/firewall, migrations, reset and tested backup/restore | In-memory descriptor/secret/RBAC/config/audit `TESTED FOUNDATION`; durable realm `MISSING` | Persistent storage, secret and backup design |
 | TD-3 | Transport and edge controls | TD-2 and selected packet evidence | Existing socket gates plus packet count/type/state/rate controls, malformed/split/coalesced cases, reconnect and soak evidence | Generic TCP/session layer `TESTED FOUNDATION`; adapter-aware controls `MISSING` | TD-1 packet state/length evidence |
 | TD-4 | Persistence foundation | TD-2, approved schemas/security/backup model | Account/character/item migrations and transactional repositories pass concurrency, idempotency, restart, recovery and restore tests | `MISSING`; Item Kernel v1 decision package D-044–D-053 is `PROPOSED`, code `BLOCKED` on O-016 | GMTest DB/secrets; gameplay data decisions |
@@ -62,8 +63,9 @@ client login.
 4. Build the GD-4 economy model, then evaluate GD-5 VIP/Auto Hunt total yield.
 5. Finalize GD-6 Evolution readiness/caps and GD-7/GD-8 content/security rules.
 6. Complete GD-9 community workflows and select one bounded GD-10 content spec.
-7. Only after a separate implementation approval, resume TD-1/TD-2/TD-3; then
-   TD-4/TD-5, TD-6, TD-7, TD-8, TD-9, TD-10 and finally TD-11.
+7. Only after a separate implementation approval, resolve TD-0A and resume
+   TD-1/TD-2/TD-3; then TD-4/TD-5, TD-6, TD-7, TD-8, TD-9, TD-10 and finally
+   TD-11.
 
 Design and technical evidence may later proceed in parallel only where their
 dependencies permit. An approved design does not mean its implementation started;
@@ -71,10 +73,12 @@ a tested foundation does not mean its product-level acceptance gate passed.
 
 ## Owner-selected technical-decision task — completed, awaiting approval
 
-The owner selected a documentation-only Item Transaction Kernel v1 preparation
-after checkpoint `4300974`; this does not authorize TD-4 implementation or change
-the unresolved gameplay-design order above. D-044–D-053 now define the proposed
-bounded database/item/transaction/test package and ITK-AC-01–ITK-AC-19 define its
-acceptance criteria. The next exact action is owner approval/amendment/rejection
-of O-016. Class Balance & Combat Design remains an unstarted design task; no C#
-or gameplay phase starts automatically after this documentation slice.
+The Item Transaction Kernel v1 preparation at checkpoint `efe5c54` remains valid:
+D-044–D-054 are still `PROPOSED` and O-016 still requires approval. The later
+reuse evaluation does not authorize TD-4 or change those decisions.
+
+The new first technical decision is O-017: approve/amend/reject the proposed
+Albetros 1.1 + 5517 bake-off while preserving the fresh foundation. If approved,
+the smallest practical operation is the safe endpoint plus redacted physical 5517
+login observation and comparison with Albetros layouts. No C#, legacy build,
+source merge or gameplay phase starts from this roadmap alone.

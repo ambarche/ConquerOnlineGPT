@@ -83,3 +83,17 @@ These workflows depend on persistent accounts, durable audit, admin commands and
 an approved economy/reward ledger. They must not be confused with the existing
 in-memory Operations foundation.
 
+## Automatic incidents and Guide questions — separate linked workflows
+
+Automatic Bug Detection does not replace the player bug-report lifecycle. It may
+open an evidence-backed incident and a report may link to that incident; the
+reporter/reward review stays here while suspected/confirmed root cause and
+reproduction state stay with Incident Detection. Neither workflow automatically
+rewards, fixes or edits production data.
+
+The future AI NPC Guide keeps one approved-English FAQ and one central unknown-
+question log. Unknown questions receive no generated player answer. Admin review
+may classify, merge duplicates, draft and approve a versioned answer; AI assistance
+cannot publish it. This is a support/content workflow and never a second bug-report
+or suggestion system.
+

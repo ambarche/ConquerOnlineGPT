@@ -15,16 +15,29 @@ It is not a copied legacy server and must not depend on blind source merging.
 ## Client and source policy — CONFIRMED / UNDER REVIEW
 
 Classic 5165 is the gameplay target. The client/wire version is **UNDER REVIEW**.
-Available client evidence is 4267, 5517, modified 5987 and 6090. The owner
+Locally inspected client evidence is 4267, 5517, modified 5987 and 6090. The owner
 confirmed 5517 as the primary practical GMTest candidate and 5987 as the reserve;
 the final client remains `UNDER REVIEW` until runtime compatibility evidence.
-Exact 5165, 5187 and 5518 clients are not present. A newer client is acceptable
-only if verified behind an adapter without changing confirmed gameplay. No client
-is compatibility-tested. `Protocol5165` is offline evidence tooling.
+Drive also exposes metadata for archives labelled 5017, 5065, 5095, 5127, 5165,
+5187, 5290, 5355, 5517, 5615 and 6090; an accessible archive name is not a
+materialized or inspected client. A newer client is acceptable only if verified
+behind an adapter without changing confirmed gameplay. No client is compatibility-
+tested. `Protocol5165` is offline evidence tooling.
 
-The fresh modular implementation is the `CONFIRMED` main server core. No legacy
-archive is copied wholesale. Version labels, shared packet IDs and source author
-claims are not runtime proof.
+The final server foundation is `UNDER REVIEW`. The current fresh modular solution
+and all its verified evidence are preserved, but it is not the finally approved
+main core. Existing sources must be evaluated for safe reuse before more server
+behavior is recreated. No blind folder merge is allowed: version labels, shared
+packet IDs, code presence and author claims are not runtime or license proof.
+
+## Player-facing language — CONFIRMED
+
+All player-visible content and interfaces use English: Windows and future Browser
+clients, NPC dialogue, quests, skills, item text, events, system notifications,
+website, support, bug-report interface and the future AI NPC Guide. Development
+instructions and owner discussion may remain in Macedonian. Imported content must
+pass an English-content review; legacy mixed-language strings are not accepted by
+mere source reuse.
 
 ## Gameplay rules — CONFIRMED
 
@@ -207,3 +220,31 @@ benefits, risks and a recommendation before final approval.
 The detailed permission catalogue, configuration schemas, log retention, MFA/
 identity provider and Main deployment topology remain proposed until implemented
 and owner-approved where required.
+
+## Future guide, incident and automated-test systems — CONFIRMED contracts
+
+- The future AI NPC Guide answers only from an administrator-approved English FAQ.
+  For an unknown question it returns no generated answer, stores the question in
+  one central Guide Questions Log, and waits for review/classification/approval.
+  AI may organize questions but cannot publish an answer autonomously.
+- Automatic Bug Detection observes verifiable invalid states and exceptions,
+  correlates structured logs/traces/audit evidence, identifies affected systems,
+  distinguishes suspected from confirmed root cause and opens an incident linked
+  to regression evidence. It cannot promise detection of every bug and cannot
+  modify production code, database or character state.
+- An isolated Test Server will have six automated class profiles (Trojan, Warrior,
+  Archer, Water Taoist, Fire Taoist and Ninja), plus additional Reborn profiles.
+  They use the same authoritative gameplay paths as real clients, never a second
+  gameplay implementation.
+- One configurable Test Orchestrator runs two scheduled sessions per day and the
+  same authorized GM-triggered all-class, single-class and incident-reproduction
+  jobs. Identical concurrent runs are deduplicated and every trigger/result is
+  audited.
+- Test database, accounts, characters, items, currency and transactions are
+  isolated from Main. Test agents do not satisfy legitimate event participation.
+  Production telemetry may open an incident; reproduction and destructive tests
+  run only in Test. Results explicitly distinguish simulation, integration and
+  physical-client evidence. `NOT REPRODUCED` is never reported as `FIXED`.
+
+These are future implementation contracts, not evidence that an AI guide,
+detector, dashboard, scheduler or automated player exists today.

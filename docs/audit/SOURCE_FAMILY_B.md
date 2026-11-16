@@ -1,5 +1,9 @@
 # Source family B: comparative static audit and core recommendation
 
+> Historical recommendation note: the current final server foundation is
+> `UNDER REVIEW`. Preserve the static evidence below; use `../SOURCE_AUDIT.md` for
+> the updated cross-family reuse recommendation.
+
 Date: 2026-11-15. Read `work/ClassicEvolution/AGENTS.md` and the current
 `docs/PROJECT_SPEC.md` before this audit. The approved target is now Classic5165
 **gameplay**, six final classes including Ninja, at most two Reborns, VIP1–3,

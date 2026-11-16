@@ -1,5 +1,10 @@
 # Classic Evolution: source selection
 
+> Historical recommendation note: the owner reopened the final server-foundation
+> decision on 2026-11-16. The inventory and defect evidence below remains valid,
+> but its fresh-core recommendation is superseded by `../SOURCE_AUDIT.md`, which
+> proposes an Albetros 1.1 + 5517 controlled bake-off pending approval.
+
 Date: 2026-11-15. Decision follows the current `AGENTS.md` and
 `docs/PROJECT_SPEC.md`: Classic5165 gameplay, six final classes including Ninja,
 at most two Reborns, +9/-5 item limits, display-only potency, VIP1–3,5065-style

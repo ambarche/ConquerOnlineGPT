@@ -14,12 +14,16 @@ is actually available now, not a list of filenames remembered from chat.
 - The original uploaded archive files are not exposed as standalone raw files in
   the current workspace. Their hashes, listings and validated extracted reference
   text are available, so no repeat upload is requested.
-- Drive `CQ GPT` was reachable. Raw client archives `4267.7z`, `5517.7z`,
-  `6090.7z` and `-NewGeneration-.rar` are preserved under
-  `/workspace/work/reference-inputs`; selected static evidence and bounded
-  inventories are under `/workspace/work/reference/clients` and
-  `/workspace/work/audit`. The separate `CLIENT GPT` destination was empty at
-  audit time. Exact 5165, 5187 and 5518 clients were not present.
+- Drive `CQ GPT` was reachable. The locally preserved/inspected inputs remain
+  `4267.7z`, `5517.7z`, `6090.7z` and `-NewGeneration-.rar` under
+  `/workspace/work/reference-inputs`, with bounded evidence under
+  `/workspace/work/reference/clients` and `/workspace/work/audit`. A later Drive
+  metadata check also exposed downloadable archives labelled `5017`, `5065`,
+  `5095`, `5127`, `5165` (two entries), `5187`, `5290`, `5355`, `5517`, `5615`
+  and `6090`, plus NewGeneration. Those additional archives were not downloaded,
+  hashed or inspected in this task and remain `AVAILABLE / UNVERIFIED`, not
+  physical compatibility evidence. The separate `CLIENT GPT` destination was
+  still empty. `SOURCE GPT` contained `ClassicEvolution_Current.zip` only.
 - CoEmu's RAR4 main header is encrypted. No filenames/source were exposed, so it
   remains `BLOCKED`, not scored as bad or incomplete.
 
@@ -68,7 +72,7 @@ known client. Feature names and source presence answer “what can be studied,�
 
 | Candidate | Architecture | Target fit | Static breadth | Rights/dependency risk | Recommendation |
 | --- | --- | --- | --- | --- | --- |
-| Fresh Classic Evolution | Explicit domain/adapter boundaries; 167 tested contracts | Exact confirmed rules | Foundation plus socket/auth boundaries; major runtime systems absent | Lowest copied-code risk | Continue as working core |
+| Fresh Classic Evolution | Explicit domain/adapter boundaries; 214 recorded tests across 20 projects | Exact confirmed rules | Foundation plus socket/auth/operations boundaries; major runtime systems absent | Lowest copied-code risk, highest missing-gameplay work | Preserve as tested candidate/safety layer; final core is open |
 | Korolos + Impulse evidence | Legacy/global, unsafe network paths | Strongest 5165-family comparison and Ninja/RB evidence | Broad | High native/security/license uncertainty | Use only to derive independently tested adapters/behavior |
 | Albetros 1.1/5518 | Better project separation, still global/native coupled | Useful 5518 and broad-system reference; contains nonclassic systems | Very broad | High dependency and unclear overall reuse rights | Architecture/system reference, not wholesale base |
 | Redux | Best organized legacy repositories/world/tasks | Older packet family; lacks Ninja | Broad world/content | Missing map dependency, defects, unclear grant | Design reference |
@@ -76,9 +80,16 @@ known client. Feature names and source presence answer “what can be studied,�
 
 ## Current recommendation — UNDER REVIEW
 
-Retain the fresh modular core; use Redux/Albetros for architecture and
-Korolos/Impulse for protocol/gameplay evidence. Start a bounded 5517 adapter
-experiment in GMTest and retain modified 5987 only as the reserve research path.
-Apply the same V0–V6 gates; 5517 must not be relabelled 5518. Do not merge source
-folders or choose a final client from an archive name. The owner still controls
-final core/client approval.
+Run a controlled hybrid **evaluation**, not a source merge: Albetros 1.1 is the
+primary legacy-main-source candidate because it has the broadest organized static
+gameplay coverage; its 5518-labelled fork is a lineage/protocol delta reference,
+and physical 5517 remains the primary client candidate. Preserve the fresh modular
+core as the tested transport/auth/operations/contract safety layer while the pair
+is baked off. Korolos/Impulse remain the independent Classic 5165 behavior check.
+
+This does not select a final core. Albetros still has native/x86 dependencies,
+global coupling, unsafe stream handling, an incomplete persistence transition,
+unwanted Monk behavior and unresolved overall reuse rights. If it fails licensing,
+dependency, client or runtime gates, the fallback is controlled transfer into the
+fresh core—not blind mixing. Modified 5987 remains the client reserve. Apply V0–V6;
+5517 must never be relabelled 5518 and Drive-only labels remain unverified.

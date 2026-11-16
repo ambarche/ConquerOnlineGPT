@@ -39,6 +39,13 @@ reordering and legitimate VIP Auto Hunt. Only trusted confirmed evidence enters
 the existing warning/block/restart/recheck/five-minute/repeat-ban policy. No staff
 or VIP bypass exists. False-positive correction preserves raw audit history.
 
+Automatic Bug Detection is a separate incident workflow over the same redacted
+observability pipeline. It correlates verifiable invalid states, exceptions and
+owner-module invariant facts; records suspected versus confirmed root cause and
+affected modules; and may request isolated Test reproduction. It cannot replace
+the AntiCheat case policy, duplicate player bug reports/audit storage, mutate Main
+code/data or claim comprehensive bug discovery.
+
 ## Availability and abuse
 
 Use accept/connection/packet/command queues with hard bounds, cancellation,

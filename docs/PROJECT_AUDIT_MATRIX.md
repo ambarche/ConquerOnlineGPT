@@ -54,7 +54,7 @@ pure component does not validate its absent runtime composition. The GMTest host
 
 | Foundation | Usable building block | Missing composition |
 | --- | --- | --- |
-| Fresh modular core | Clean domain and adapter boundaries | Playable composition root |
+| Preserved fresh modular foundation | Clean domain and adapter boundaries; only current tested codebase | Playable composition root and final foundation approval; legacy/hybrid bake-off remains open |
 | Transport | Generic bounded TCP/session foundation | Versioned packet state machine and live auth/game listeners |
 | Authentication + Handoff | Protocol-neutral orchestration | Persistent accounts, client crypto/packets and redirect |
 | Operations/RBAC/config/audit | In-memory control-plane foundations | Durable stores, staff identity, UI/console adapter and deployment |
@@ -73,6 +73,8 @@ pure component does not validate its absent runtime composition. The GMTest host
 | Events/Boss/PvP/Guild/PvE | Candidate catalogue and reusable-engine concept | `PROPOSED`; no runtime engine/content |
 | VIP/Auto Hunt economy | Eligibility, manual-drop invariant, penalty direction and simulation needs | Direction partly `CONFIRMED`; time/final rate open |
 | Bug reports/suggestions | Evidence/review/manual-reward workflows | Process requirement only; no service/UI/persistence |
+| Automatic incidents/Test Orchestrator | Evidence correlation, six class profiles, two daily sessions and shared GM-triggered execution | Confirmed future contracts; no detector/store/scheduler/agents/dashboard |
+| AI NPC Guide | Approved-English-FAQ-only and unknown-question review workflow | Confirmed future contract; no knowledge store/NPC/admin UI |
 | Logging/security/admin | Target categories, redaction, command/RBAC/config architecture | Design plus narrow in-memory foundations; no durable operation |
 
 ## 5. Missing
@@ -89,6 +91,8 @@ pure component does not validate its absent runtime composition. The GMTest host
 | VIP | Entitlement persistence, time wallet, Auto Hunt loop, penalty accounting and abuse controls |
 | Security/operations | Live detectors, action gates, sanction delivery, durable audit/correction, admin UI, monitoring, restore and incident-response evidence |
 | Community workflows | Bug/suggestion intake, evidence links, review state, manual reward transaction and audit |
+| Automated quality operations | Incident store/detectors, one Test Orchestrator, six class profiles, scheduled/manual execution, evidence dashboard and Test isolation integration |
+| Guide knowledge | Approved FAQ store, Guide Questions Log, review/publication commands and English-content validation |
 
 ## 6. Dependent on final client and protocol adapter
 

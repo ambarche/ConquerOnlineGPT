@@ -90,6 +90,11 @@ this architecture-only task.
 | Anti-cheat cases | existing `ClassicEvolution.AntiCheat` | Canonical case schema/state, trusted-evidence history and policy decision | Detectors, Persistence case adapter, Security action gates | VIP/staff exception or client-trusted verdict |
 | Security effects | `Security` | Evidence provenance, detector orchestration, action-gate/sanction projection and correction workflow | AntiCheat case decision, Accounts sanction projection, World/other enforcers, audit | Owning a second case state/policy or independent bans in each domain |
 | Bug reports and suggestions | `Community Workflow` under Operations control plane | Intake, evidence/status/review and manual reward approval record | Website/Admin adapter, RBAC, audit and Economy reward command | Automatic rewards or direct item/currency creation |
+| Guide FAQ and unknown questions | `Content/Guide Knowledge` logical owner | Approved English question/answer versions, classification and Guide Questions Log | Admin command backend, RBAC, audit and website/NPC adapters | Generative public answers, a second support knowledge store or auto-publication |
+| Automatic incident detection | `Security/Incident Detection` logical owner | Detector rule/version, evidence correlation and incident state; suspected/confirmed-cause distinction | Observability/Audit, owner-module invariant facts, Community Workflow links and Test Orchestrator | A second audit pipeline, player-report store, direct code/data repair or autonomous production mutation |
+| Automated test orchestration | `Tests/Simulation` logical owner, controlled through existing Operations | Run definition, schedule, deduplication key, execution lease, expected/actual result and evidence references | Operations configuration, Admin/RBAC, isolated realm, incident trigger and protocol/domain test drivers | A second scheduler/test engine, production credentials/data or gameplay formulas |
+| Six class test agents | Profiles executed by `Tests/Simulation` | Test-only account/character references, class/Reborn scenario plan and run-local state | Same protocol/application/gameplay contracts as real clients | Separate combat/movement/item logic or event-participant identity |
+| Bug/Test dashboards | Website/Admin read-model adapters | Non-authoritative projections only | Incident/Test owners, central audit, RBAC | Editing incidents/runs directly or bypassing owner commands |
 | Game configuration lifecycle | existing `ClassicEvolution.Operations` | Draft/version/approval/activation/rollback metadata | Domain-owned schemas/validators and persistence | Gameplay formulas or secrets |
 | Durable audit | `Observability/Audit` | Common envelope, append-only record, indexes/retention/integrity | Typed facts from every owner and transactional outbox | Editable gameplay state, secrets or separate per-module stores |
 | Persistence | `Persistence` | Repositories, migrations, unit-of-work, DB constraints and provider capabilities | Every state owner via ports | Gameplay decisions or vendor calls from domains |
@@ -123,6 +128,12 @@ this architecture-only task.
   a narrow handoff issuance/revocation port before composing real login.
 - Audit ports exist in Authentication, Operations, Transport and Protocol5517.
   Preserve typed facts, but do not create separate durable stores.
+- Player bug reports, automatic incidents, security cases and test runs have
+  different state machines but share correlation IDs and one audit pipeline. Do
+  not collapse them into one mutable record or create four dashboards/stores.
+- Scheduled, incident-triggered and GM-triggered tests must converge on one Test
+  Orchestrator. Six class agents are data-driven profiles, not six services or a
+  second game implementation.
 - Distinguish transport, protocol/crypto, authenticated-account and in-world
   character sessions; a Bank access lease is a child capability, not a fifth
   identity source.

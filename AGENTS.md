@@ -27,12 +27,17 @@ start the following phase without explicit approval.
 
 - Build Classic 5165 gameplay with 5065-style Old Jump. Client/wire version is a
   separate evidence-based decision; it remains open until runtime validation.
-- The fresh modular core is the confirmed main server core. Legacy sources remain
-  narrow references only; never treat a filename or advertised patch as proof.
-- Current real client evidence includes 4267, 5517, modified 5987 and 6090.
-  5517 is the confirmed primary GMTest test candidate and 5987 the reserve
-  candidate; neither is finally selected or compatible yet. Exact 5165, 5187 and
-  5518 clients are not present.
+- The final server foundation is `UNDER REVIEW`. Preserve the fresh modular core
+  and its tested contracts, but do not call it the approved final core. Evaluate
+  reuse in this order: reuse, verify, fix, adapt, test, integrate. A legacy source
+  may become the base only after dependency, license, protocol, persistence and
+  runtime gates; never treat a filename or advertised patch as proof.
+- Locally materialized client evidence includes 4267, 5517, modified 5987 and
+  6090. The connected Drive folder also exposes downloadable archives labelled
+  5017, 5065, 5095, 5127, 5165, 5187, 5290, 5355, 5517, 5615 and 6090, but labels
+  and Drive metadata are not static inspection or compatibility evidence. 5517
+  remains the primary GMTest candidate and 5987 the reserve; neither is finally
+  selected or compatible yet.
 - Keep domain rules independent of protocol adapters, transport, crypto and storage.
   Never blend version-dependent IDs, field widths, layouts or assets blindly.
 - Preserve all supplied archives locally. Reuse the inventories and extracted
@@ -81,6 +86,21 @@ start the following phase without explicit approval.
 - Bug reports require logs, verification, reproduction, testing and admin review;
   any reward is manual after confirmation. Record every suggestion; an admin may
   manually reward it only after the suggestion is implemented and tested.
+- Every player-facing surface is English: both game clients, NPCs, quests,
+  skills/items, events, notifications, website, support, bug-report UI and the
+  future Guide NPC. Development discussion with the owner may remain Macedonian.
+- The future Guide NPC may answer only from an administrator-approved English FAQ.
+  An unknown question receives no generated answer and enters one central Guide
+  Questions Log for review; AI may classify/deduplicate but never auto-publish.
+- Automatic bug detection, player bug reports, security cases and audit storage
+  remain distinct workflows over one observability pipeline. Detection records
+  evidence and suspected versus confirmed root cause; it never edits production
+  code/data or claims every bug can be found.
+- One Test Orchestrator must serve scheduled and GM-triggered tests. The future
+  isolated Test Server runs six class profiles twice daily on a configurable
+  schedule and on authorized demand. Test accounts/items/currency/transactions
+  never touch Main, test agents never count as legitimate event players, identical
+  runs are deduplicated, and `NOT REPRODUCED` never means `FIXED`.
 - Economy values, event rewards, upgrade recipes, EXP/drop rates and schedules
   remain open until approved. Build a small tested engine before content breadth;
   never mass implement the idea backlog.

@@ -1,67 +1,72 @@
 # Classic Evolution — technical status
 
-Updated 2026-11-16 during the documentation-only Item Transaction Kernel v1
-technical-decision preparation, continued from clean architecture checkpoint
-`4300974`. The last code checkpoint remains `496b943`; no C# source, project,
-package, SQL migration, configuration or runtime artifact changed in this task.
-This document separates proposals from approved, implemented and tested work.
+Updated 2026-11-16 during the documentation-only existing-source/client reuse
+evaluation, continued from clean checkpoint `efe5c54`. The last code checkpoint
+remains `496b943`; no C# source, project, package, SQL migration, configuration or
+runtime artifact changed. D-044–D-054 remain `PROPOSED`. This document separates
+static source observations, recorded tests, proposals and future requirements.
 
 ## Continuity dashboard
 
 ### Current Task
 
-`ITEM TRANSACTION KERNEL V1 — TECHNICAL DECISION PREPARATION` — documentation
-package completed and `AWAITING OWNER APPROVAL`. No implementation, database
-provisioning or new gameplay phase is active.
+`EXISTING SOURCE AND CLIENT REUSE EVALUATION` — documentation completed and
+`AWAITING OWNER APPROVAL`. No legacy code was run/merged, no new implementation
+or gameplay phase is active, and the final server/client pair remains open.
 
 ### Last Verified Git Checkpoint
 
-- Starting/verified architecture checkpoint: `4300974` (`define architecture
-  ownership and system contracts`).
+- Starting/verified checkpoint: `efe5c54` (`prepare item transaction kernel v1
+  decisions`), with a clean working tree at task start.
+- Architecture checkpoint: `4300974` (`define architecture ownership and system
+  contracts`).
 - Last successful code checkpoint: `496b943` (Phase 6 evidence-bounded probe).
-- Current decision-preparation checkpoint: the Git commit containing this status
+- Current reuse-evaluation checkpoint: the Git commit containing this status
   file; its hash is reported at handoff rather than embedded in its own content.
 - Existing checkpoints/history were preserved; no reset/rewrite was performed.
 
 ### Completed Work
 
-- Reused the completed ownership/contracts/invariants/gates from `4300974`; the
-  20-project architecture audit and 214-test run were not repeated.
-- Confirmed no existing Item/Persistence implementation, service or interface is
-  available to duplicate; `Items & Transactions` and `Persistence` remain logical
-  owners only.
-- Prepared D-044–D-053 as an explicit `PROPOSED` Kernel v1 package: PostgreSQL,
-  direct Npgsql, UUIDv7 IDs, typed Character/Inventory state, one atomic move,
-  durable idempotency result, immutable history/outbox, migrations and real-DB/
-  multi-process evidence.
-- Bounded v1 to one pre-seeded non-stackable item moving between two slots in the
-  same character Inventory. Every Bank/Equipment/Composition/Scroll/Trade/Market/
-  Loot/Reward/currency/client path remains excluded.
-- Corrected the gate target: isolated Kernel v1 can pass G0–G3 plus separately
-  labelled component recovery evidence; it cannot skip missing G4 integration.
-- Defined ITK-AC-01 through ITK-AC-19 acceptance criteria and the required real
-  PostgreSQL schema, transaction, duplicate, concurrency, crash and migration
-  scenarios.
-- Aligned `ROADMAP.md` and `IMPLEMENTATION_BACKLOG.md` with the owner-selected
-  documentation task without starting TD-4/E-01 or changing gameplay priorities.
-- Prepared D-054 separately: character-owned per-city Bank plus ephemeral
-  session-fenced lease is recommended, but not approved or implemented.
+- Reused the existing static inventories for 20 unique uploaded archives and the
+  local extracted source families; no prior archive analysis was repeated without
+  cause and no unknown executable, DLL, script, SQL or legacy build was run.
+- Rechecked serious candidates system-by-system. No legacy source has runtime
+  `TESTED` evidence. Albetros 1.1/5518, Korolos/Rikardo, Impulse Base, Redux,
+  CSV3 and CoServer v2/V3 are classified `I/P/B/U` in `SOURCE_AUDIT.md`.
+- Verified current Drive metadata: SOURCE GPT contains the current source ZIP;
+  CLIENT GPT is empty; the general client folder exposes labelled 5017/5065/5095/
+  5127/5165/5187/5290/5355/5517/5615/6090 and NewGeneration archives. Unmaterialized
+  labels remain `AVAILABLE / UNKNOWN`, not inspected clients.
+- Compared strategy A (legacy modernization), B (fresh core plus controlled
+  transfer) and C (evidence-backed hybrid). Proposed C as a bake-off only:
+  Albetros 1.1 primary legacy candidate, its 5518 fork as delta evidence, physical
+  5517 primary client, and the preserved fresh foundation as safety/contract layer.
+- Recorded confirmed English player-facing content, approved-FAQ-only Guide,
+  central evidence-backed incident detection, six isolated class test profiles,
+  two configurable daily runs, one shared Test Orchestrator, audited GM manual
+  execution and strict Test/Main isolation.
+- Mapped those future systems into existing Operations, Security, Observability/
+  Audit, Community Workflow, Content and Tests/Simulation owners without adding a
+  project, scheduler, dashboard source-of-truth or gameplay engine.
 
-The architecture invariants D-034–D-043 remain `CONFIRMED`. D-044–D-054 are
-`PROPOSED / awaiting approval`; none is `IMPLEMENTED` or `TESTED`.
+The architecture invariants D-034–D-043 remain `CONFIRMED`. D-044–D-054 remain
+`PROPOSED / awaiting approval`; none is `IMPLEMENTED` or `TESTED`. New confirmed
+future boundaries are D-055–D-061.
 
 ### Incomplete Work
 
-- O-016 has not approved the Kernel package; no new C# may start.
-- Exact PostgreSQL patch, Npgsql/migration-runner versions and locked packages
-  are not selected or compatibility-tested.
-- No PostgreSQL instance/test lifecycle, schema, migration, repository,
-  transaction, operation ledger, history or outbox table exists.
-- No real Inventory application consumer or World/Session authorization/fence
-  integration exists; G4/G5 system acceptance remains blocked.
-- Operation retention/archival and outbox delivery/sink policy remain later work;
-  v1 proposes only a durable outbox row.
-- Banking and all explicitly excluded gameplay/economy systems remain unstarted.
+- O-017 has not approved Albetros 1.1 + 5517 or the A/B/C strategy. No legacy
+  source is selected as the main server and no final client is selected.
+- Physical 5517 Windows launch/login/handshake/world/movement remains `NOT RUN`;
+  the safe encrypted `Server.dat` endpoint method remains the first blocker.
+- Albetros overall reuse rights, all third-party dependencies, clean compile-
+  readiness, database/data migration and runtime behavior remain unproven.
+- Drive-only 5017/5065/5095/5127/5165/5187/5290/5355/5615 labels are not locally
+  hashed or inspected. CoEmu remains blocked by encrypted headers.
+- Automatic detection, incident store/dashboard, Test Orchestrator/scheduler,
+  six agents, Guide FAQ/log and new RBAC permissions are design only.
+- O-016 and all Kernel v1/provider/package/database decisions remain outstanding;
+  this evaluation neither approved nor rejected them.
 
 ### Verified Tests
 
@@ -71,69 +76,64 @@ The architecture invariants D-034–D-043 remain `CONFIRMED`. D-044–D-054 are
 - The 214 tests/build were **not rerun** because no code/project/package/config/
   migration was changed. No PostgreSQL, transaction, crash or migration test was
   run; all Kernel acceptance evidence remains `NOT RUN`.
-- Documentation verification passed: source-manifest SHA-256 validation,
-  `git diff --check`, proposal-status scan and changed-path scope scan (no C#,
-  project, solution, package lock, SQL or runtime configuration change).
+- This task is documentation/static evidence only. Final documentation/manifest
+  checks are recorded at handoff; no C# test result is re-dated as new evidence.
 - Windows 11 scripts and physical 5517 client remain `NOT RUN`.
 
 ### Known Problems
 
-- PostgreSQL versus SQL Server, physical adapter/test project additions,
-  `SERIALIZABLE` versus `READ COMMITTED`, retry limits and migration runner still
-  need owner approval.
-- Character identity/session persistence is absent. Kernel v1 can validate a
-  typed authorization port in tests, but cannot claim real World/Session security.
-- A durable operation/outbox row does not prove audit dispatch or sink delivery.
-- Broader existing blockers remain: concrete Authentication→Handoff coupling,
-  fragmented non-durable audit ports, arbitrary in-memory admin delegate state,
-  in-memory configuration and no production composition root.
+- Legacy sources repeatedly lose fragmented frames or ignore partial sends, use
+  weak/plaintext credential paths, global mutable state, SQL/file persistence and
+  old native/x86 dependencies.
+- Korolos includes combat Potency effects and third/fourth Reborn NPC paths;
+  Redux lacks Ninja and map payloads; CSV3 requires a client password hook and a
+  missing CO2_CORE_DLL while coupling Chi into combat; Albetros includes unwanted
+  Monk behavior and an incomplete persistence transition.
+- No legacy source has a passing build, runtime, database, load or physical-client
+  result in this project. Static `IMPLEMENTED` is not `TESTED`.
+- Existing fresh blockers remain: no production composition root, persistent DB,
+  world/gameplay runtime or durable central audit; the client endpoint/login codec
+  and final source/client selection are unresolved.
 
 ### Files Changed
 
-Documentation only: `docs/DECISIONS.md`, `docs/SYSTEM_CONTRACTS.md`,
-`docs/TEST_STRATEGY.md`, `docs/IMPLEMENTATION_GATES.md`, `docs/STATUS.md` and the
-minimal continuity corrections in `docs/ROADMAP.md` and
-`docs/IMPLEMENTATION_BACKLOG.md`, plus the mechanically updated source manifest.
-No C#, project, package, SQL, configuration or runtime-test artifact changed.
+Documentation only: persistent instructions/spec/decisions, source/client audit,
+architecture/ownership/contracts, Test/Operations/Security/realm/community docs,
+roadmap/status and the mechanically updated source manifest. Exact changed paths
+are reported from Git at handoff. No C#, project, package, SQL, configuration or
+runtime-test artifact changed.
 
 ### Next Exact Action
 
-Stop after this decision-preparation checkpoint. The owner must approve, amend or
-reject D-044–D-053/O-016. Only a later explicit approval may start the bounded
-Item Transaction Kernel v1 C# and PostgreSQL implementation. D-054 Banking may be
-decided separately and does not enter that slice.
+Stop after this evaluation checkpoint. The first next operation, only after owner
+approval of O-017, is a bounded Albetros 1.1 + physical 5517 V0–V2 bake-off: prove
+a safe loopback endpoint method, perform the existing private Windows 11 probe
+with disposable input, and compare redacted request/response boundaries against
+Albetros 1.1/5518. It does not authorize source merging or gameplay code.
 
 ### Blocked Items
 
-- Item Transaction Kernel v1 implementation: `BLOCKED` by O-016 owner approval
-  and exact provider/package/test-provisioning selection.
-- G4/G5 Item system integration: `BLOCKED` by real Inventory and World/Session
-  consumers even after isolated Kernel G3 evidence.
-- Banking/VIP Banking/Composition/Scroll/Trade/Market/Loot/Rewards: `BLOCKED` by
-  explicit scope and their later decisions; they may not piggyback on Kernel v1.
-- Browser client: `BLOCKED` by transport/auth/session/parity design and explicit
-  implementation approval.
-- Backup scheduling: `BLOCKED` by database/provider and RPO/RTO selection.
+- Final server/client choice and any legacy adoption: `BLOCKED` by O-017 plus
+  rights/dependency/runtime/client evidence.
 - Real client path: `BLOCKED` by safe 5517 endpoint/bootstrap and protocol evidence.
+- Guide, incident detection, Test Orchestrator, six agents and dashboards:
+  `BLOCKED` by implementation approval, durable Test realm/data/audit and O-018
+  operational details.
+- Item Transaction Kernel v1: still `BLOCKED` by O-016 and its exact provider/
+  package/test-provisioning selection.
+- All later gameplay/economy/content systems remain outside this evaluation.
 
 ### Required User Approvals
 
-1. D-045: PostgreSQL 18/direct Npgsql versus licensed SQL Server; exact supported
-   versions and migration runner after compatibility/license verification.
-2. D-046: keep item domain/contracts in existing Gameplay and add only isolated
-   PostgreSQL adapter plus real-DB test projects.
-3. D-047/D-048: UUIDv7 IDs, Character-owned non-stackable Inventory item,
-   zero-based slot registry and container-supplied capacity.
-4. D-049: `SERIALIZABLE`, deterministic locks/revisions/constraints and maximum
-   three total retry attempts versus `READ COMMITTED` alternative.
-5. D-050/D-051: canonical SHA-256 payload, terminal-result/no-TTL policy,
-   immutable history and transactional outbox-row boundary.
-6. D-052/D-053: forward-oriented migrations/rollback and safe real-PostgreSQL/
-   multi-process test provisioning.
-7. Trusted authorization/session-fence port and acknowledgement that G4/G5 wait
-   for real World/Session integration.
-8. Separately, D-054: character-owned per-city Bank and ephemeral session lease
-   versus account-owned Bank. This does not authorize Banking implementation.
+1. O-017: accept/amend/reject Albetros 1.1 as primary legacy source candidate,
+   5517 as primary client candidate and the controlled hybrid bake-off approach.
+2. Approve only the smallest practical V0–V2 operation: safe endpoint proof,
+   private physical 5517 observation and redacted comparison—no source merge.
+3. Later O-018 choices: exact two daily UTC times, execution capacity/timeouts,
+   durable incident/test storage, agent protocol level, dashboard technology,
+   privacy/retention and root-cause/Guide publication authority.
+4. O-016 and D-044–D-054 remain a separate unapproved package exactly as at
+   checkpoint `efe5c54`.
 
 ## Development pause — CONFIRMED
 
@@ -232,11 +232,13 @@ display-only Potency and 5065-style Old Jump target are unchanged.
 
 ## Current conclusion
 
-The fresh modular C# core remains the previously approved and preferred technical
-foundation; no new architectural implementation is authorized during this phase.
-Physical 5517 remains the primary **test candidate** and modified 5987 remains
-reserve; the final client is still open. Classic 5165 gameplay and 5065-style Old
-Jump remain the confirmed product target and were not changed in this phase.
+The earlier fresh-core selection is superseded by the current `UNDER REVIEW`
+foundation decision. The fresh 20-project solution remains preserved and is the
+only tested foundation; Albetros 1.1 is now the proposed primary legacy candidate,
+its 5518 fork is delta evidence, physical 5517 remains the primary client test
+candidate and modified 5987 remains reserve. No source/client pair is final and no
+new architectural implementation is authorized. Classic 5165 gameplay and
+5065-style Old Jump remain unchanged.
 
 We are closer to a real connection because the audited physical `Conquer.exe`
 now independently confirms the first seed message and important response/connect

@@ -121,16 +121,22 @@ optimistic activation, restart-required gates and rollback-as-a-new-version.
 These are in-memory tested foundations: no database, remote panel, durable audit
 sink, deployment or Main descriptor exists.
 
-## Selected direction from the source audit
+## Source/core direction — UNDER REVIEW
 
-The reviewed fresh code remains the main core. No legacy source is both complete,
-tested, policy-compatible and clearly licensed for wholesale adoption. Useful
-references are kept narrow:
+The reviewed fresh code remains preserved and is the only tested foundation, but
+it is no longer declared the finally selected main core. No legacy source is yet
+complete, tested, policy-compatible and clearly licensed for wholesale adoption.
+The current recommendation is a controlled Albetros 1.1 + physical 5517 bake-off
+while the fresh contracts/transport/auth/operations layer remains intact. This is
+an evaluation boundary, not permission to merge two gameplay engines.
+
+Useful evidence roles are:
 
 - Redux: world/repository/task/NPC boundary ideas; lacks Ninja and has transport,
   persistence and license issues.
-- Albetros 1.1/5518: Core/Login/Game/Encryption separation and broader systems;
-  global coupling, native dependencies and patch/license uncertainty remain.
+- Albetros 1.1/5518: primary legacy reuse candidate and delta reference because
+  of broad systems and closer 5517 lineage; global coupling, native dependencies,
+  unwanted systems, unsafe paths and patch/license uncertainty remain.
 - Impulse/Korolos: 5165-family packet and six-class/Reborn comparisons; layouts
   and version claims still need a real client.
 - CSV3: component/registration ideas under explicit GPLv3 obligations; incomplete
@@ -138,7 +144,10 @@ references are kept narrow:
 - ConquerServer v2/V3, Exodus, CoFuture and the teaching source: historical
   behavior and defect evidence only, except where a specific notice permits reuse.
 
-No packet is shared merely because its numeric ID matches another source.
+If Albetros passes rights, dependency, protocol and bounded runtime gates, owner
+approval will select which modules remain authoritative. If it fails, verified
+behavior may be transferred through current contracts without deleting the fresh
+work. No packet is shared merely because its numeric ID matches another source.
 Message ID, direction, length, offsets, field widths, trailer, crypto state and
 client evidence form one versioned contract.
 

@@ -32,6 +32,9 @@ privacy/operations policy.
 | Guild/PvP/Boss/Event | membership, war result, kill/death, boss spawn/kill, event lifecycle/result/reward |
 | Security | anti-cheat evidence, warning/block/ban/unban/correction, rate limit, anomaly |
 | Operations | configuration, migration, exception, performance, backup/restore, service lifecycle |
+| Incidents | incident ID/status, detected system, affected classes/modules, evidence links, suspected/confirmed-cause state and reproduction link |
+| Test orchestration | run request/lease, trigger type, selected profiles, scenario/config version, expected/actual summary, evidence class and result |
+| Guide knowledge | normalized unknown-question fingerprint, classification/review/publication status and reviewer; no unnecessary raw personal text |
 
 Economy, sanction, staff and configuration records are audit-grade and cannot be
 disabled. Verbose normal-kill/network diagnostics use sampling and bounded dynamic
@@ -65,3 +68,9 @@ packet contents; authentication events exclude passwords and hashes. Tests prove
 command outcome correlation and audit-before-admin/config activation behavior.
 Persistent redaction/backpressure/recovery and sensitive-view authorization remain
 required before remote access or Main.
+
+Automatic detection consumes this common envelope and links evidence; it does not
+create a parallel logging store. Incident, player report, security case and test
+run keep their own IDs/state machines and share correlation/causation IDs. Admin
+Bug Dashboard and Test Dashboard are RBAC read models over these owners, not new
+sources of truth.

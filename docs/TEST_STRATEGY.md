@@ -11,6 +11,7 @@ Every result records its strongest truthful evidence class:
 - `UNIT / IN-MEMORY`
 - `FAKE DEPENDENCY`
 - `SYNTHETIC VECTOR`
+- `SIMULATION / AUTOMATED TEST AGENT`
 - `CAPTURED CONTRACT VECTOR`
 - `LOOPBACK TCP`
 - `REAL DATABASE`
@@ -40,6 +41,35 @@ skipped required evidence cannot pass a gate.
 | Database/recovery/browser | None | All provider transaction, crash/restore/PITR and Browser evidence |
 
 The existing 214 tests remain valid for those exact boundaries only.
+
+## Future Test Orchestrator acceptance — DESIGN ONLY
+
+One orchestrator must demonstrate all of the following before scheduled or GM
+testing is called operational:
+
+- two configurable daily sessions execute once each across all six base class
+  profiles, with explicit expected results and evidence manifests;
+- missed/late/duplicate scheduler delivery cannot create concurrent identical
+  runs; leases recover after timeout/crash without hiding an incomplete run;
+- authorized GM all-class, single-class and incident-replay commands use the same
+  queue/runner and are audited; non-Test realm and unauthorized calls fail;
+- incident-triggered reproduction links the run and evidence back to one Incident
+  ID and reports `REPRODUCED`, `INTERMITTENT`, `NOT_REPRODUCED` or `BLOCKED`;
+- common scenarios compare all six classes, class-specific scenarios select the
+  correct profiles, PvP uses declared combinations and Reborn uses separate
+  versioned profiles;
+- test identities, characters, items, currency and transactions remain in the
+  isolated Test database and are excluded from event-participant counts;
+- no test agent contains independent gameplay formulas; contract-equivalence
+  tests show commands reach the same authoritative server path;
+- result labels distinguish simulation, loopback, real database/multi-process and
+  physical Windows client. `NOT REPRODUCED` and `FIXED` are never equivalent.
+
+Automatic incident detection also needs detector false-positive/duplicate-event,
+evidence redaction, suspected-versus-confirmed root-cause, affected-module link,
+dashboard authorization and production-read/Test-write boundary tests. The Guide
+needs approved-answer-only, unknown-question logging, deduplication, English
+content, RBAC publication and no-auto-publish tests.
 
 ## Required test types
 
