@@ -9,6 +9,7 @@ owner’s Windows 11 machine.
 
 ## Development pause — CONFIRMED
 
+- Current project phase: **GAMEPLAY DESIGN AND ARCHITECTURAL EVALUATION**.
 - New development phases and implementation are paused by owner instruction.
 - Checkpoint `496b943` is the last successful **code** checkpoint. No code,
   configuration, test, protocol or gameplay file was deleted or changed when
@@ -21,13 +22,18 @@ owner’s Windows 11 machine.
   PvP/PvE events remain design work requiring definition, comparison and owner
   approval before implementation. Existing proposals/backlogs are preserved but
   are not promoted to `CONFIRMED`, `IMPLEMENTED` or `TESTED`.
+- Gameplay rules, progression, economy, event catalogue and long-term vision will
+  first be discussed and approved in ChatGPT. Only explicitly approved results
+  will later be transferred to Codex for documentation and separately authorized
+  implementation.
 
 ## Current conclusion
 
-The fresh modular C# core remains the confirmed main core. Physical 5517 remains
-the primary test client and modified 5987 remains reserve; the final client is
-still open. Classic 5165 gameplay and 5065-style Old Jump remain the confirmed
-product target and were not changed in this phase.
+The fresh modular C# core remains the previously approved and preferred technical
+foundation; no new architectural implementation is authorized during this phase.
+Physical 5517 remains the primary **test candidate** and modified 5987 remains
+reserve; the final client is still open. Classic 5165 gameplay and 5065-style Old
+Jump remain the confirmed product target and were not changed in this phase.
 
 We are closer to a real connection because the audited physical `Conquer.exe`
 now independently confirms the first seed message and important response/connect
