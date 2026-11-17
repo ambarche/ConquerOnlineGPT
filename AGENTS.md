@@ -56,6 +56,11 @@ start the following phase without explicit approval.
   Server Manager for Start, Stop, Status, Backup and Logs. Safe administrator
   controls plus a clean-machine installation/startup test are release gates.
   This requirement does not authorize installer, launcher or manager work early.
+- Before the first public release, one Automatic Client Patch System must let the
+  Launcher integrity-check and download only required files. The server validates
+  client version and blocks login/reconnect when a mandatory patch is missing,
+  returning an English instruction to restart the Launcher. Every patch must pass
+  isolated pre-distribution testing. This is a release gate, not current scope.
 - Delegate independent static audits/reviews when useful. Avoid overlapping edits.
 - Use the official workspace-owned .NET10 SDK and locked package restores.
   Run meaningful rule/stream/lifecycle tests and record actual outcomes.

@@ -87,14 +87,15 @@ unverified.
 ## Controlled Albetros 1.1 + 5517 validation — 2026-11-17
 
 This bounded check started from clean checkpoint `7c999d5`. The present executor
-is Linux and has no isolated Windows 11 desktop. More importantly, no reviewed
-way exists to point the exact hash-pinned binary `Server.dat` at
-`127.0.0.1:9958`. The physical client was therefore not executed and no protocol
-stage passed at runtime.
+is Linux and has no isolated Windows 11 desktop. The later endpoint follow-up at
+checkpoint `0fc9739` verified the exact RSA/GZip/XML `Server.dat` read-only and
+specified a client-byte-preserving Windows network redirect, but that redirect
+has not passed its Windows apply/test/rollback dry run. The physical client was
+therefore not executed and no protocol stage passed at runtime.
 
 | Runtime ladder | Current result | Evidence boundary |
 | --- | --- | --- |
-| Physical TCP connection | `BLOCKED / NOT RUN` | Safe account-endpoint configuration and Windows 11 environment missing |
+| Physical TCP connection | `BLOCKED / NOT RUN` | Windows loopback-alias/portproxy dry run and isolated Windows 11 environment missing |
 | Protocol handshake | `NOT TESTED` | 1059 is only a static shape match; synthetic loopback is not a physical-client handshake |
 | Authentication | `NOT TESTED` | No captured/decrypted request; 1055 total length/tail unresolved |
 | Character selection | `NOT TESTED` | Albetros reference is incomplete and no physical trace exists |
@@ -109,6 +110,17 @@ not a proven compatible base: the 1055 declared 54-byte shape leaves an
 unexplained tail, the game DH/cipher transition is unobserved, character/world
 flow is incomplete, and the legacy source logs plaintext credentials and uses
 unsafe/native parsing.
+
+### 5517 endpoint-format result
+
+Strict read-only validation of the exact local EXE/DAT pair passed: eleven
+RSA-2048/PKCS#1 type-1 blocks, GZip and a 38,819-byte XML hierarchy with 14 groups
+and 94 servers. Every server row uses literal `208.96.34.46`, so `hosts` cannot
+redirect it. Re-encryption for the untouched client is blocked by the unavailable
+official private key; substituting a new key requires prohibited EXE patching.
+The remaining allowed candidate is one isolated Windows loopback address plus one
+built-in portproxy rule, documented as `PROPOSED / NOT TESTED`. This improves
+endpoint knowledge but does not change any runtime compatibility status.
 
 ## Evaluation order — CONFIRMED; final client UNDER REVIEW
 

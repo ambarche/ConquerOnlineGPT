@@ -57,6 +57,15 @@ All player-facing release text remains English. This is a future release gate,
 not authorization to implement an installer, launcher or Server Manager during
 client-compatibility validation.
 
+The Automatic Client Patch System is also required before the first public
+release. The Launcher must integrity-check patch artifacts and download only
+files required by the installed client version. The Game Server must validate
+the client version and block both login and reconnect when a mandatory patch is
+missing. The player receives an English update message instructing them to
+restart the Launcher. Every patch must pass isolated validation before public
+distribution. This requirement does not authorize Launcher/Patch implementation
+during endpoint research.
+
 ## Gameplay rules — CONFIRMED
 
 | Area | Required rule |

@@ -79,6 +79,7 @@ Status meanings:
 | D-061 | Test data and destructive reproduction are isolated from Main; production telemetry may detect but never permits automated production mutation | CONFIRMED | Separate DB/config/accounts/items/currency/transactions; evidence labels remain truthful |
 | D-062 | Final delivery is a compiled, tested, versioned Download-and-Run package with server, Windows client/launcher, automatic setup, database init/migrations, GUI Server Manager and clean-machine startup proof | CONFIRMED release requirement | Owner must not compile C#, edit code/config manually or run development commands; this does not authorize installer/launcher/manager implementation now |
 | D-063 | Run only a controlled Albetros 1.1 + physical 5517 compatibility validation; use Albetros 5518 as reference, modified 5987 as reserve, and preserve the fresh core | CONFIRMED validation scope / final selection UNDER REVIEW | No source merge, adapter implementation, gameplay implementation or final source/client selection is authorized |
+| D-064 | Automatic Client Patch System is mandatory before first public release | CONFIRMED release requirement | Launcher integrity-checks and downloads only required files; server blocks login/reconnect for a mandatory stale version and returns an English restart-Launcher instruction; patches are isolated-tested before distribution; no implementation is authorized now |
 
 ## Recorded owner decisions
 
@@ -95,6 +96,8 @@ Status meanings:
   and the final source/client decision open.
 - 2026-11-17: require the final product to be a clean-machine-tested,
   Download-and-Run release; this does not start release-tool implementation.
+- 2026-11-17: require a tested, integrity-checked, differential Automatic Client
+  Patch System and server-side mandatory-version enforcement before public release.
 
 ## Open decisions requiring owner approval
 

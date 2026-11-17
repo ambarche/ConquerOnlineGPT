@@ -5,10 +5,11 @@ client observation. It does not claim a successful login. The current probe
 sends the confirmed `1059` seed and records only whether/how many bytes the
 client returns. It cannot authenticate, redirect or enter the game server.
 
-**Current project status:** controlled compatibility validation was authorized,
-but the physical procedure is `BLOCKED` at Step 2. Do not run the client from
-this document alone; first obtain separate approval of a reviewed, reversible
-endpoint method. The 2026-11-17 Linux validation did not execute Windows scripts
+**Current project status:** the RSA/GZip/XML `Server.dat` format is now verified
+read-only, but a custom file cannot be produced for the untouched client without
+the unavailable official private key. The physical procedure remains `BLOCKED`
+at the Windows network-redirection dry run below. Do not run the client from this
+document alone. The 2026-11-17 Linux validation did not execute Windows scripts
 or the client and did not establish physical TCP.
 
 ## Safety boundary
@@ -60,21 +61,81 @@ tests. Expected final JSON contains:
 Any hash/version/build/test error is a stop condition. Do not bypass the hash
 check and do not replace a mismatched file.
 
-## Step 2 — endpoint prerequisite (currently BLOCKED)
+## Step 2 — endpoint prerequisite (`PROPOSED / NOT TESTED` on Windows)
 
-The physical client must be configured to use account endpoint
-`127.0.0.1:9958`. The present `Server.dat` is binary/encrypted and its safe write
-format has not been verified. `AutoPatch.dat` contains a patch endpoint, not a
-confirmed account endpoint. Therefore:
+Read-only verification established that this exact `Server.dat` contains eleven
+RSA-2048/PKCS#1 type-1 blocks wrapping GZip XML. All 94 selectable rows use the
+literal address `208.96.34.46`; the first row, `GardenOfEden`, uses port `9964`.
+The official private key is unavailable, so editing/re-encrypting the file for the
+untouched executable is blocked. A `hosts` entry cannot redirect a literal IP.
 
-1. Do not hex-edit `Server.dat`.
-2. Do not download/use an unknown server editor or launcher.
-3. Do not change `hosts` based on an unverified hostname.
-4. Keep the original audited client copy unchanged.
+The only candidate that preserves every client byte is an isolated Windows
+network redirect. It uses only built-in Windows networking, but it has **not**
+been executed in this project. Perform it first as a no-client dry run in a
+disposable Windows 11 VM snapshot with the NIC disconnected or host-only.
 
-Until a reviewed endpoint writer or a runtime-observed account hostname is
-available, the real client step stops here. The observation server can still be
-tested by automated loopback tests, but that is not a physical-client result.
+Before any change, open an elevated PowerShell only for network setup and capture:
+
+```powershell
+$TestAddress = '208.96.34.46'
+$ClientPort = 9964
+$ProbePort = 9958
+$Loopback = 'Loopback Pseudo-Interface 1'
+
+Get-NetAdapter
+Get-NetIPAddress -AddressFamily IPv4
+Get-NetRoute -DestinationPrefix "$TestAddress/32" -ErrorAction SilentlyContinue
+Get-Service iphlpsvc
+netsh interface portproxy show all
+Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue |
+    Where-Object { $_.LocalPort -in $ClientPort,$ProbePort }
+```
+
+Stop if the literal address or `/32` route is already present, either port is
+unexpectedly in use, the loopback alias is absent, the built-in IP Helper service
+is not already running, or any non-loopback/public route could receive the
+listener. Do not change service state, substitute a physical adapter or add a
+firewall rule.
+
+Start the fresh observation host from Step 3 in a second standard-user window so
+it listens at `127.0.0.1:9958`. Then, in the elevated network-setup window, apply
+the candidate setup:
+
+```powershell
+netsh interface ipv4 add address `
+    name="$Loopback" address=$TestAddress mask=255.255.255.255 store=active
+netsh interface portproxy add v4tov4 `
+    listenaddress=$TestAddress listenport=$ClientPort `
+    connectaddress=127.0.0.1 connectport=$ProbePort
+
+netsh interface portproxy show all
+Get-NetIPAddress -InterfaceAlias $Loopback -AddressFamily IPv4
+Get-NetRoute -DestinationPrefix "$TestAddress/32" -ErrorAction SilentlyContinue
+Test-NetConnection $TestAddress -Port $ClientPort -InformationLevel Detailed
+```
+
+`Test-NetConnection` is only a transport dry run. It may create a sanitized probe
+session, but it is not a physical-client TCP result or handshake. If the dry run
+fails, stop and roll back; do not add NAT, executable patches, DLL hooks or broad
+firewall exceptions.
+
+Mandatory rollback, successful or not:
+
+```powershell
+netsh interface portproxy delete v4tov4 `
+    listenaddress=$TestAddress listenport=$ClientPort
+netsh interface ipv4 delete address `
+    name="$Loopback" address=$TestAddress
+
+netsh interface portproxy show all
+Get-NetIPAddress -AddressFamily IPv4
+Get-NetRoute -DestinationPrefix "$TestAddress/32" -ErrorAction SilentlyContinue
+```
+
+Take before/after command output and confirm that the proxy and address are gone.
+Only after one separately approved apply/test/rollback cycle succeeds may the same
+narrow rule be re-applied for Step 4. Original `Conquer.exe`, `Server.dat`, DLLs
+and every other client file remain hash-identical throughout.
 
 ## Step 3 — start the local observation host
 

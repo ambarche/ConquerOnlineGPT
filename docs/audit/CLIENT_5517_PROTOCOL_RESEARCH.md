@@ -83,6 +83,73 @@ logging, swallowed login exceptions, native OpenSSL/C-runtime coupling, unsafe
 offset parsing and weak packet/state validation. These do not disqualify it as a
 research candidate, but the code cannot be adopted as-is.
 
+## Safe endpoint configuration validation — 2026-11-17
+
+This follow-up continued from clean checkpoint `0fc9739`. It did not execute or
+modify a client, launcher, DLL or legacy server. Original hashes remain:
+
+- `Conquer.exe`:
+  `b6ba5ab8573ec073ea271f57b16fa14de1c67bfb44efd5aa7cfbfc0d3b488a62`;
+- `Server.dat`:
+  `0b4d366786aa4498c7e470f10fd8bca716bc1d6cbda1eb3894666183f8327a90`.
+
+### Format evidence
+
+The exact `Server.dat` is not an INI or an opaque proprietary stream. It contains
+eleven 256-byte RSA blocks. Read-only static extraction of the official public
+modulus from the matching `Conquer.exe`, strict RSA public operation with exponent
+65537, PKCS#1 type-1 padding validation for every block and GZip decompression
+produced one XML document:
+
+| Evidence | Result |
+| --- | --- |
+| Embedded modulus SHA-256 | `76acb04b08190b129985f8dee2b466efcd686eb1662cb598bd1a8154cb9196f1` |
+| RSA blocks / compressed bytes | 11 / 2,495 |
+| Decompressed bytes | 38,819 |
+| Decompressed SHA-256 | `5d6b00ff722a8b37aa2981affecd478aee73bdc22cdc498a25b700242b55c35a` |
+| XML hierarchy | 109 rows: root + 14 groups + 94 servers |
+
+The same independently mirrored read-only procedure also validated the official
+patch-5163 `Server.dat` extracted as data (10 blocks, 34,680-byte XML, 97 rows)
+and the local 6090 pair (13 blocks, 52,161-byte XML, 146 rows). This is format
+evidence, not a claim that those clients are compatible.
+
+An external MIT-licensed source reference, `OpenConquerOrg/ConquerServerPatcher`
+at commit `99676a48307204c852b77be28c94da3e33469b2e`, documents the same format:
+2048-bit RSA, exponent 65537, 256-byte ciphertext blocks, 245-byte payload chunks,
+PKCS#1 type 1 and GZip. Its 5517 smoke-fixture Git blob IDs exactly match the
+local files (`0d76f993…` for the 5,880,840-byte EXE and `091e848f…` for the
+2,816-byte DAT). The third-party program/binaries were not downloaded, built or
+run; only pinned source text and metadata were reviewed.
+
+### Writable configuration outcome
+
+All 94 non-empty rows contain the literal address `208.96.34.46`; ports are 9959
+(55 rows), 9960 (36), 9963 (2) and 9964 (1). The first selectable row is
+`GardenOfEden`, address `208.96.34.46`, port 9964. Therefore:
+
+| Candidate method | Result |
+| --- | --- |
+| Edit plaintext/hex | `REJECTED`: corrupts the RSA stream and violates the safety boundary |
+| Re-encrypt for the original client | `BLOCKED`: the official private RSA key is not available |
+| Generate a new key | `REJECTED FOR THIS TASK`: requires changing the embedded public modulus in a copied EXE; binary patching is prohibited |
+| `hosts` override | `NOT APPLICABLE`: the selected endpoint is a literal IPv4 address, not a hostname |
+| Isolated Windows network redirection | `PROPOSED / NOT TESTED`: preserve every client byte; assign the literal `/32` address only to the VM loopback and use one built-in `portproxy` rule to the existing `127.0.0.1:9958` probe |
+
+The proposed no-client-file-change path is intentionally narrow: use a disposable,
+host-only/offline Windows 11 VM snapshot; redirect only
+`208.96.34.46:9964 -> 127.0.0.1:9958`; verify that no non-loopback adapter owns
+the address; create no public firewall rule; and record/delete the proxy plus
+loopback address during rollback. It is reproducible and has explicit reversal
+commands in `../PHASE_6_WINDOWS_GMTEST.md`, but it remains `BLOCKED / NOT TESTED`
+until an isolated Windows environment proves apply, local routing and rollback.
+
+This finding means `Server.dat` itself can now be read and structurally validated
+without modification, but a custom `Server.dat` accepted by the untouched client
+cannot be produced with available keys. The smallest safe next gate is a Windows
+network-redirection dry run without launching the client, followed by rollback;
+only a successful dry run may unblock the physical seed observation.
+
 ## Physical-client-confirmed static structures
 
 The following facts come from the audited physical `Conquer.exe`, not merely a

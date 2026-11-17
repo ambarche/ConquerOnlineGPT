@@ -1,31 +1,30 @@
 # Classic Evolution — technical status
 
-Updated 2026-11-17 during the controlled client-compatibility validation,
-continued from clean checkpoint `7c999d5`. The last code checkpoint remains
-`496b943`; no C# source, project, package, SQL migration, configuration, client
-binary or runtime artifact changed. D-044–D-054 remain `PROPOSED`. This document
-separates static source observations, recorded tests, proposals and future
-requirements.
+Updated 2026-11-17 during the 5517 safe-endpoint configuration validation,
+continued from clean checkpoint `0fc9739`. The last code checkpoint remains
+`496b943`; no C# source, project, package, SQL migration, client binary or client
+configuration changed. D-044–D-054 remain `PROPOSED`. This document separates
+static source observations, recorded tests, proposals and future requirements.
 
 ## Continuity dashboard
 
 ### Current Task
 
-`CONTROLLED CLIENT COMPATIBILITY VALIDATION` — static comparison completed;
-physical Windows validation is `BLOCKED / NOT RUN`. No legacy code was run/merged,
-no new implementation or gameplay phase is active, and the final server/client
-pair remains open.
+`5517 SAFE ENDPOINT CONFIGURATION VALIDATION` — RSA format/read-only endpoint
+extraction `TESTED`; Windows network-redirection candidate `PROPOSED / NOT TESTED`;
+physical client `BLOCKED / NOT RUN`. No legacy code was run/merged, no gameplay
+phase is active, and the final server/client pair remains open.
 
 ### Last Verified Git Checkpoint
 
-- Starting/verified checkpoint: `7c999d5` (`docs: evaluate legacy source reuse
-  strategy`), with a clean working tree at task start.
+- Starting/verified checkpoint: `0fc9739` (`docs: validate 5517 compatibility
+  boundaries`), with a clean working tree at task start.
 - Item-kernel decision checkpoint: `efe5c54` (`prepare item transaction kernel v1
   decisions`).
 - Architecture checkpoint: `4300974` (`define architecture ownership and system
   contracts`).
 - Last successful code checkpoint: `496b943` (Phase 6 evidence-bounded probe).
-- Current reuse-evaluation checkpoint: the Git commit containing this status
+- Current endpoint-validation checkpoint: the Git commit containing this status
   file; its hash is reported at handoff rather than embedded in its own content.
 - Existing checkpoints/history were preserved; no reset/rewrite was performed.
 
@@ -62,18 +61,35 @@ pair remains open.
   incomplete character/world sequence and unsafe legacy credential/parsing paths.
 - Recorded the confirmed future Download-and-Run release acceptance requirement
   without starting installer, launcher or Server Manager work.
+- Independently extracted the embedded official RSA public modulus from the exact
+  hash-pinned 5517 `Conquer.exe` and strictly decrypted the original `Server.dat`:
+  11 valid RSA/PKCS#1 type-1 blocks, valid GZip and a 38,819-byte XML document.
+- Validated 109 XML rows (root + 14 groups + 94 servers). Every selectable row
+  uses literal `208.96.34.46`; therefore `hosts` redirection is not applicable.
+- Corroborated the format against official patch-5163 and local 6090 DATs, and
+  pinned an MIT source reference whose 5517 fixture Git blob IDs exactly match
+  the local 5517 EXE/DAT. No third-party binary/project was downloaded or run.
+- Proved that safe custom-DAT generation for the untouched client is `BLOCKED`:
+  the original private RSA key is unavailable, while generating a new key requires
+  the prohibited EXE-modulus patch. Documented one client-byte-preserving Windows
+  loopback-alias/portproxy candidate with explicit rollback as `NOT TESTED`.
+- Recorded the confirmed Automatic Client Patch System release gate without
+  implementing a Launcher or Patch System.
 
 The architecture invariants D-034–D-043 remain `CONFIRMED`. D-044–D-054 remain
 `PROPOSED / awaiting approval`; none is `IMPLEMENTED` or `TESTED`. Confirmed
-future/validation boundaries are D-055–D-063.
+future/validation boundaries are D-055–D-064.
 
 ### Incomplete Work
 
 - D-063 authorizes the bounded Albetros 1.1 + 5517 validation only. O-017 still
   has not selected a main legacy source, final client or A/B/C strategy.
 - Physical 5517 Windows launch/login/handshake/world/movement remains `NOT RUN`;
-  this executor is Linux and the safe encrypted `Server.dat` account-endpoint
-  method remains the first blocker before physical TCP.
+  this executor is Linux. The Windows loopback-alias/portproxy apply, local dry
+  run and rollback remain the first `BLOCKED / NOT TESTED` gate before client TCP.
+- No permitted writable `Server.dat` method exists for the untouched EXE. The
+  file is readable/validatable, but re-signing requires the unavailable official
+  private key; client modulus patching remains outside the authorized boundary.
 - Albetros overall reuse rights, all third-party dependencies, clean compile-
   readiness, database/data migration and runtime behavior remain unproven.
 - Drive-only 5017/5065/5095/5127/5165/5187/5290/5355/5615 labels are not locally
@@ -97,6 +113,10 @@ future/validation boundaries are D-055–D-063.
 - Runtime ladder: physical TCP `BLOCKED / NOT RUN`; protocol handshake,
   authentication, character selection, world entry and movement `NOT TESTED`.
   The 1059/1052 findings are static matches, not passed runtime stages.
+- New offline endpoint-format validation: exact 5517 EXE/DAT RSA extraction,
+  strict padding, GZip and XML hierarchy checks `PASS`; official patch-5163 and
+  local 6090 read-only corroboration `PASS`. These are static/file-format tests,
+  not Windows, network or client-runtime tests.
 
 ### Known Problems
 
@@ -112,29 +132,34 @@ future/validation boundaries are D-055–D-063.
 - Existing fresh blockers remain: no production composition root, persistent DB,
   world/gameplay runtime or durable central audit; the client endpoint/login codec
   and final source/client selection are unresolved.
+- The exact 5517 address is a literal public IPv4 value. Client-file-preserving
+  redirection therefore needs isolated OS routing/proxy state and administrator
+  privileges; it has not been proven on Windows 11.
 
 ### Files Changed
 
-Documentation only: persistent instructions/spec/decisions, source/client audit,
-architecture/ownership/contracts, Test/Operations/Security/realm/community docs,
-roadmap/status and the mechanically updated source manifest. Exact changed paths
-are reported from Git at handoff. No C#, project, package, SQL, configuration or
+Documentation only: `AGENTS.md`, `docs/CLIENT_COMPATIBILITY_MATRIX.md`,
+`docs/DECISIONS.md`, `docs/PHASE_6_WINDOWS_GMTEST.md`, `docs/PROJECT_SPEC.md`,
+`docs/ROADMAP.md`, `docs/STATUS.md`,
+`docs/audit/CLIENT_5517_PROTOCOL_RESEARCH.md` and the mechanically updated
+`SOURCE_MANIFEST.sha256`. No C#, project, package, SQL, configuration, client or
 runtime-test artifact changed.
 
 ### Next Exact Action
 
 Stop after this validation checkpoint. The smallest next operation, only after
-owner approval, is to establish a reviewed, reversible endpoint method for the
-exact hash-pinned 5517 artifact. Then run the existing private Windows 11
-seed-observation procedure with disposable input. Do not proceed to auth decoding,
-source merging or gameplay code from this result.
+owner approval and access to a disposable isolated Windows 11 VM, is a **no-client
+network-redirection dry run**: snapshot state, assign `208.96.34.46/32` to the
+loopback interface, proxy only port `9964` to `127.0.0.1:9958`, prove local
+transport, then delete both rules and prove rollback. Only that PASS may authorize
+re-application for the physical seed observation.
 
 ### Blocked Items
 
 - Final server/client choice and any legacy adoption: `BLOCKED` by O-017 plus
   rights/dependency/runtime/client evidence.
-- Real client path: `BLOCKED` before TCP by safe 5517 endpoint/bootstrap and an
-  accessible isolated Windows 11 execution environment.
+- Real client path: `BLOCKED` before TCP by Windows validation of the proposed
+  loopback alias/portproxy and an accessible isolated Windows 11 environment.
 - Guide, incident detection, Test Orchestrator, six agents and dashboards:
   `BLOCKED` by implementation approval, durable Test realm/data/audit and O-018
   operational details.
@@ -144,10 +169,10 @@ source merging or gameplay code from this result.
 
 ### Required User Approvals
 
-1. Approve a bounded endpoint-format/bootstrap investigation for the exact 5517
-   artifact; no binary patching, unknown editor or legacy launcher.
-2. After that proof, approve the existing private physical 5517 observation with
-   sanitized evidence—no source merge or authentication implementation.
+1. Approve only the isolated Windows no-client network apply/test/rollback dry run
+   documented in `PHASE_6_WINDOWS_GMTEST.md`.
+2. After a dry-run PASS, separately approve re-applying the same narrow rule and
+   running the hash-pinned physical 5517 seed observation with sanitized evidence.
 3. O-017 later selects or rejects Albetros 1.1 as the main source and selects the
    final client/strategy only after runtime, dependency, rights and safety gates.
 4. Later O-018 choices: exact two daily UTC times, execution capacity/timeouts,
@@ -261,12 +286,11 @@ candidate and modified 5987 remains reserve. No source/client pair is final and 
 new architectural implementation is authorized. Classic 5165 gameplay and
 5065-style Old Jump remain unchanged.
 
-We are closer to a real connection because the audited physical `Conquer.exe`
-now independently confirms the first seed message and important response/connect
-offsets, and a private loopback evidence host can send that exact seed. We are
-**not yet at a real login**: the client has not run, a safe way to direct its
-encrypted `Server.dat` to loopback is unresolved, and no credential-bearing
-request has been decoded or authenticated.
+We are closer to a real connection because the exact RSA/GZip/XML `Server.dat`
+format and every configured endpoint are now read-only verified, and a narrow
+client-byte-preserving Windows network redirect is specified. We are **not yet at
+a real login**: the Windows redirect and rollback have not run, the client has not
+run, and no credential-bearing request has been decoded or authenticated.
 
 ## Continuation and project evidence
 
@@ -298,6 +322,10 @@ request has been decoded or authenticated.
   families, not DH layout, key/IV order or state transitions.
 - Full-archive text inspection showed `StartGame.ini` selects `zftqat/TQAT.exe`
   and does not configure the account endpoint; `GameServer.ini` is empty.
+- Endpoint-format follow-up strictly decrypted the exact original `Server.dat`
+  without modifying it: 11 valid RSA-2048/PKCS#1 type-1 blocks, valid GZip,
+  38,819-byte XML, 109 rows. All 94 selectable endpoints use literal
+  `208.96.34.46`; ports are 9959/9960/9963/9964.
 
 ### Evidence-bounded adapter and host
 
@@ -355,10 +383,10 @@ nine `phase6final_*.trx` files. Older Phase 1–5 evidence remains historical.
 
 There are two sequential blockers:
 
-1. **Before physical TCP:** no reviewed way yet to rewrite the encrypted 5517
-   `Server.dat` account endpoint to `127.0.0.1:9958`. The patch address in
-   `AutoPatch.dat` is not proof of an account endpoint. Unknown editors/launchers
-   will not be used.
+1. **Before physical TCP:** direct file editing is cryptographically blocked and
+   binary patching is prohibited. The client-byte-preserving Windows loopback
+   alias/portproxy method has exact apply/verify/rollback steps but remains
+   `NOT TESTED` because no isolated Windows 11 environment is attached.
 2. **After the first seed:** if the client reaches the probe, the server can send
    exact type `1059` and safely prove whether reply bytes arrive. It cannot yet
    determine the request length/fields, decrypt a password, call the existing
@@ -372,8 +400,10 @@ synthetic/loopback connection passed but is not a physical-client result.
 
 All items below are technical gaps, not active instructions; they remain parked:
 
-- Verify a safe account endpoint/bootstrap method for the exact 5517 artifact.
-- Run `Prepare-GMTest.ps1` on Windows 11, then the physical client manually in a
+- Execute the documented no-client Windows network-redirection dry run and prove
+  rollback before launching any client.
+- After separate approval, run `Prepare-GMTest.ps1` on Windows 11, re-apply the
+  same narrow redirect, then start the physical client manually in a
   private/host-only environment and return only sanitized evidence.
 - Once reply bytes are observed, derive and independently confirm request length,
   login cipher and total `1055` response shape from deliberately non-secret test
@@ -383,7 +413,7 @@ All items below are technical gaps, not active instructions; they remain parked:
 - Confirm game redirect/DH before character creation/selection, Twin City,
   movement/jump and finally measured 5065 Old Jump.
 
-## Recommended first next task — awaiting owner approval
+## Parked gameplay-design recommendation
 
 The corrected order recommends a **documentation-only Class Balance & Combat
 Design v1 decision matrix** before any new code: roles, strengths, weaknesses,
@@ -391,14 +421,11 @@ counterplay, Archer Fly/structure behavior, shields/healing/Stigma, range/
 cooldowns, Reborn-combination risks and measurement fixtures for all six classes.
 Exact formulas are a later decision. This task has not started.
 
-## Controlled technical validation — static slice complete
+## Controlled endpoint validation — offline slice complete
 
-The owner authorized this bounded validation, not implementation. Its static
-comparison is complete and its runtime part stopped safely at the first blocker.
-The next separately approved technical gate remains a bounded specification and
-round-trip validation of the 5517 account-endpoint format; only a reviewed,
-reversible method may unblock the first physical TCP observation. The Windows
-procedure then begins with Step 1 of
-`docs/PHASE_6_WINDOWS_GMTEST.md`; the client must not be launched until the
-account endpoint method is reviewed. No further work begins from this status
-update alone.
+The owner authorized this bounded validation, not implementation. Read-only format
+and endpoint extraction are complete; the original client files are unchanged.
+Writable-DAT configuration is cryptographically blocked under the no-binary-patch
+rule. The only remaining permitted candidate is isolated Windows network
+redirection, documented with rollback but still `NOT TESTED`. No client launch,
+protocol adapter, source merge or gameplay work begins from this status update.
