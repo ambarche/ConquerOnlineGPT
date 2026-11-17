@@ -1,13 +1,15 @@
 # Phase 6 — Windows 11 private 5517 GMTest
 
-Updated 2026-11-16. This is the exact local procedure for the first physical
+Updated 2026-11-17. This is the exact local procedure for the first physical
 client observation. It does not claim a successful login. The current probe
 sends the confirmed `1059` seed and records only whether/how many bytes the
 client returns. It cannot authenticate, redirect or enter the game server.
 
-**Current project status:** this procedure is preserved but `PARKED`. Do not run
-it from this document alone; technical work resumes only after a separate owner
-approval and the Step 2 endpoint blocker is safely resolved.
+**Current project status:** controlled compatibility validation was authorized,
+but the physical procedure is `BLOCKED` at Step 2. Do not run the client from
+this document alone; first obtain separate approval of a reviewed, reversible
+endpoint method. The 2026-11-17 Linux validation did not execute Windows scripts
+or the client and did not establish physical TCP.
 
 ## Safety boundary
 

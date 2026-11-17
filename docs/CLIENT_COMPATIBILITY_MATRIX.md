@@ -1,6 +1,6 @@
 # Classic Evolution — client compatibility matrix
 
-Updated 2026-11-16. This is static evidence, not a successful login claim. No
+Updated 2026-11-17. This is static evidence, not a successful login claim. No
 client executable, launcher, DLL or patcher was run. `version.dat`, archive
 directories, selected configuration text, PE headers and hashes were inspected as
 data. Google Drive `CQ GPT` was reachable. Four clients were previously
@@ -83,6 +83,32 @@ seed/reply-count observation handler. Thirteen synthetic/loopback tests pass on
 Linux. This is implementation evidence, not a real-client result: the Windows
 client has not run and the encrypted `Server.dat` loopback rewrite remains
 unverified.
+
+## Controlled Albetros 1.1 + 5517 validation — 2026-11-17
+
+This bounded check started from clean checkpoint `7c999d5`. The present executor
+is Linux and has no isolated Windows 11 desktop. More importantly, no reviewed
+way exists to point the exact hash-pinned binary `Server.dat` at
+`127.0.0.1:9958`. The physical client was therefore not executed and no protocol
+stage passed at runtime.
+
+| Runtime ladder | Current result | Evidence boundary |
+| --- | --- | --- |
+| Physical TCP connection | `BLOCKED / NOT RUN` | Safe account-endpoint configuration and Windows 11 environment missing |
+| Protocol handshake | `NOT TESTED` | 1059 is only a static shape match; synthetic loopback is not a physical-client handshake |
+| Authentication | `NOT TESTED` | No captured/decrypted request; 1055 total length/tail unresolved |
+| Character selection | `NOT TESTED` | Albetros reference is incomplete and no physical trace exists |
+| World entry | `NOT TESTED` | Albetros EnterMap send is commented and 1006/order are unverified |
+| Movement / Jump | `NOT TESTED` | No physical world entry or decrypted movement vector |
+
+The inspected Albetros 1.1 and 5518-labelled connection/login/character files are
+byte-identical, so “5518” is not independent protocol confirmation. Albetros 1.1
+remains a justified **candidate for controlled comparison** because its 1059 and
+1052 shapes agree with physical static evidence and parts of 1055 align. It is
+not a proven compatible base: the 1055 declared 54-byte shape leaves an
+unexplained tail, the game DH/cipher transition is unobserved, character/world
+flow is incomplete, and the legacy source logs plaintext credentials and uses
+unsafe/native parsing.
 
 ## Evaluation order — CONFIRMED; final client UNDER REVIEW
 

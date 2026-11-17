@@ -93,3 +93,9 @@ unwanted Monk behavior and unresolved overall reuse rights. If it fails licensin
 dependency, client or runtime gates, the fallback is controlled transfer into the
 fresh core—not blind mixing. Modified 5987 remains the client reserve. Apply V0–V6;
 5517 must never be relabelled 5518 and Drive-only labels remain unverified.
+
+The 2026-11-17 controlled packet comparison found the relevant Albetros 1.1 and
+5518-labelled login, auth-crypto, DH, connect, create-role and player-info files
+byte-identical. Thus the 5518 tree is not independent compatibility evidence for
+those gates. Albetros 1.1 remains a static comparison candidate, not a tested or
+selected server base; physical 5517 TCP/login is still blocked before connection.

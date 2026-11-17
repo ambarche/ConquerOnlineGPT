@@ -1,6 +1,6 @@
 # Classic Evolution — decision register
 
-Updated 2026-11-16. This register prevents a proposal, implementation detail or
+Updated 2026-11-17. This register prevents a proposal, implementation detail or
 legacy-source claim from becoming a gameplay decision by accident.
 
 Status meanings:
@@ -77,6 +77,8 @@ Status meanings:
 | D-059 | One configurable Test Orchestrator runs two sessions daily and incident-triggered reproduction with expected results, evidence and duplicate-run suppression | CONFIRMED | `NOT REPRODUCED` is not `FIXED`; exact schedule times/capacity remain open |
 | D-060 | Authorized GM manual tests use the same Test Orchestrator and are Test-only, realm-scoped and audited | CONFIRMED | All-class, single-class, incident replay, status and result access need explicit permissions |
 | D-061 | Test data and destructive reproduction are isolated from Main; production telemetry may detect but never permits automated production mutation | CONFIRMED | Separate DB/config/accounts/items/currency/transactions; evidence labels remain truthful |
+| D-062 | Final delivery is a compiled, tested, versioned Download-and-Run package with server, Windows client/launcher, automatic setup, database init/migrations, GUI Server Manager and clean-machine startup proof | CONFIRMED release requirement | Owner must not compile C#, edit code/config manually or run development commands; this does not authorize installer/launcher/manager implementation now |
+| D-063 | Run only a controlled Albetros 1.1 + physical 5517 compatibility validation; use Albetros 5518 as reference, modified 5987 as reserve, and preserve the fresh core | CONFIRMED validation scope / final selection UNDER REVIEW | No source merge, adapter implementation, gameplay implementation or final source/client selection is authorized |
 
 ## Recorded owner decisions
 
@@ -88,6 +90,11 @@ Status meanings:
 - 2026-11-16: approve architecture rules D-034–D-043 for ownership, safe item
   transactions, city banks, equipment composition, Scroll conversion, dual-client
   authority, configuration, recovery and quality gates.
+- 2026-11-17: authorize only a bounded Albetros 1.1 + 5517 compatibility check;
+  keep Albetros 5518 as reference, modified 5987 as reserve, the fresh core intact
+  and the final source/client decision open.
+- 2026-11-17: require the final product to be a clean-machine-tested,
+  Download-and-Run release; this does not start release-tool implementation.
 
 ## Open decisions requiring owner approval
 
@@ -197,12 +204,12 @@ Trade, Market, Loot, Rewards, client integration or a new gameplay phase.
 
 ### O-017 — source/core and primary client pair
 
-Approve, amend or reject the reuse evaluation recommendation: use Albetros 1.1 as
-the primary legacy source candidate, its 5518-labelled fork as a protocol/lineage
-delta reference, and physical 5517 as the first client candidate; preserve the
-fresh modular foundation as the verified safety/contract layer during a bounded
-bake-off. This is not approval to copy, merge, build or run legacy code. Final A/B/C
-strategy waits for endpoint/capture, dependency, license and runtime evidence.
+The bounded validation target is approved by D-063: Albetros 1.1 is the primary
+legacy candidate for comparison, its 5518-labelled fork is reference evidence,
+physical 5517 is the first client target and the fresh modular foundation stays
+preserved. The still-open decision is whether any candidate becomes the main
+source/client pair or whether strategy A, B or C is selected. That final decision
+waits for endpoint/capture, dependency, license and runtime evidence.
 
 ### O-018 — automated test and incident implementation design
 

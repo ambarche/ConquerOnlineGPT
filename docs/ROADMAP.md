@@ -25,8 +25,8 @@ client login.
 | ID | Area | Prerequisites | Acceptance criteria | Current status | Main dependencies |
 | --- | --- | --- | --- | --- | --- |
 | TD-0 | Evidence and decision governance | Existing checkpoints/docs | One truthful matrix separates tested, untested, infrastructure, design, missing and client-dependent scope; contradictions corrected | Documentation audit complete; implementation `PARKED` | Owner approval of corrected roadmap |
-| TD-0A | Existing-source reuse bake-off | Complete static source/client inventory and preserved fresh checkpoints | One legacy candidate passes rights/dependency/clean-readiness review and bounded client/runtime gates, or is rejected with evidence; no dual gameplay owners | Evaluation complete; Albetros 1.1 + 5517 `PROPOSED`, owner approval and runtime evidence `BLOCKED` | O-017, safe endpoint/capture, rights/dependency review |
-| TD-1 | Client evidence and final selection | Exact candidate artifacts, provenance/rights, isolated Windows procedure | One source/client pair passes artifact/launch, auth, handoff/crypto, character/world, movement/jump and rights gates; final selection explicitly approved | `PARTIAL / BLOCKED`; Albetros 1.1 + 5517 proposed pair, modified 5987 client reserve | TD-0A, safe endpoint/bootstrap and physical runtime evidence |
+| TD-0A | Existing-source reuse bake-off | Complete static source/client inventory and preserved fresh checkpoints | One legacy candidate passes rights/dependency/clean-readiness review and bounded client/runtime gates, or is rejected with evidence; no dual gameplay owners | Static evaluation complete; controlled Albetros 1.1 + 5517 validation authorized; runtime `BLOCKED` before TCP | Safe endpoint/capture, Windows 11 environment, rights/dependency review |
+| TD-1 | Client evidence and final selection | Exact candidate artifacts, provenance/rights, isolated Windows procedure | One source/client pair passes artifact/launch, auth, handoff/crypto, character/world, movement/jump and rights gates; final selection explicitly approved | `PARTIAL / BLOCKED`; static packet comparison complete, physical 5517 test `NOT RUN`, modified 5987 reserve | TD-0A, safe endpoint/bootstrap and physical runtime evidence |
 | TD-2 | Durable private GMTest operations | Security/realm design, synthetic data | Private provisioned realm with isolated DB/config/secrets/logs/grants, allowlist/firewall, migrations, reset and tested backup/restore | In-memory descriptor/secret/RBAC/config/audit `TESTED FOUNDATION`; durable realm `MISSING` | Persistent storage, secret and backup design |
 | TD-3 | Transport and edge controls | TD-2 and selected packet evidence | Existing socket gates plus packet count/type/state/rate controls, malformed/split/coalesced cases, reconnect and soak evidence | Generic TCP/session layer `TESTED FOUNDATION`; adapter-aware controls `MISSING` | TD-1 packet state/length evidence |
 | TD-4 | Persistence foundation | TD-2, approved schemas/security/backup model | Account/character/item migrations and transactional repositories pass concurrency, idempotency, restart, recovery and restore tests | `MISSING`; Item Kernel v1 decision package D-044–D-053 is `PROPOSED`, code `BLOCKED` on O-016 | GMTest DB/secrets; gameplay data decisions |
@@ -36,7 +36,7 @@ client login.
 | TD-8 | Gameplay runtime vertical slice | Approved GD-1–GD-6; TD-4–TD-7 | Six-class combat fixture, monster/EXP, inventory/equipment/drop/trade/upgrade/Reborn transaction and restart/recovery evidence | Narrow pure rules `TESTED FOUNDATION`; runtime `MISSING` | Approved formulas/economy and persistence/world |
 | TD-9 | Durable admin, observability and security | TD-2/TD-4 and runtime evidence | Persistent staff identity/RBAC/audit/config, monitoring, correction/appeal, calibrated detector/action gates and recovery tests | In-memory command/RBAC/config and anti-cheat policy `TESTED FOUNDATION`; integrations `MISSING` | Durable audit/data; live world/combat signals |
 | TD-10 | Content/event platform | TD-6–TD-9 plus approved GD-7–GD-10 | Team/Guild, Quest, Event, Boss-contribution and atomic reward engines; one bounded restart/idempotency/abuse fixture each | `MISSING`; architecture/backlog `DESIGN ONLY` | World/combat/economy/admin/security |
-| TD-11 | Public operations | All prior gates and explicit owner approval | Windows/load/soak/security/restore/incident-response evidence and deliberate Main promotion | `BLOCKED BY POLICY` | Entire GMTest evidence chain |
+| TD-11 | Download-and-Run release and public operations | All prior gates and explicit owner approval | Compiled/versioned Game Server + Windows Client/Launcher, automatic setup and DB migrations, GUI Server Manager (Start/Stop/Status/Backup/Logs), safe admin controls, clean-machine install/start, Windows/load/soak/security/restore/incident-response evidence and deliberate Main promotion | Requirement `CONFIRMED`; implementation `BLOCKED BY POLICY` | Entire GMTest evidence chain and final source/client selection |
 
 ## Game Design
 
@@ -77,8 +77,9 @@ The Item Transaction Kernel v1 preparation at checkpoint `efe5c54` remains valid
 D-044–D-054 are still `PROPOSED` and O-016 still requires approval. The later
 reuse evaluation does not authorize TD-4 or change those decisions.
 
-The new first technical decision is O-017: approve/amend/reject the proposed
-Albetros 1.1 + 5517 bake-off while preserving the fresh foundation. If approved,
-the smallest practical operation is the safe endpoint plus redacted physical 5517
-login observation and comparison with Albetros layouts. No C#, legacy build,
+D-063 authorizes the bounded Albetros 1.1 + 5517 validation while preserving the
+fresh foundation, but not a final source/client choice. Static comparison is now
+complete. The smallest remaining practical operation is to establish a reviewed,
+reversible endpoint method for the exact hash-pinned 5517 artifact and then run
+the existing private Windows 11 seed-observation procedure. No C#, legacy build,
 source merge or gameplay phase starts from this roadmap alone.

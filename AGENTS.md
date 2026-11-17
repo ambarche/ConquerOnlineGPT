@@ -50,6 +50,12 @@ start the following phase without explicit approval.
   Keep author claims, filename labels and verified runtime facts distinct.
 - The assistant owns coding, builds, tests and technical troubleshooting. Do not
   make C# knowledge or manual test execution a requirement for the user.
+- The final release must be a compiled, tested, versioned Download-and-Run
+  package. It must include the Game Server, Windows Client and Launcher,
+  automatic initial configuration, database initialization/migrations and a GUI
+  Server Manager for Start, Stop, Status, Backup and Logs. Safe administrator
+  controls plus a clean-machine installation/startup test are release gates.
+  This requirement does not authorize installer, launcher or manager work early.
 - Delegate independent static audits/reviews when useful. Avoid overlapping edits.
 - Use the official workspace-owned .NET10 SDK and locked package restores.
   Run meaningful rule/stream/lifecycle tests and record actual outcomes.

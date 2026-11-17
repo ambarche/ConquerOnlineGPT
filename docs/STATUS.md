@@ -1,23 +1,27 @@
 # Classic Evolution — technical status
 
-Updated 2026-11-16 during the documentation-only existing-source/client reuse
-evaluation, continued from clean checkpoint `efe5c54`. The last code checkpoint
-remains `496b943`; no C# source, project, package, SQL migration, configuration or
-runtime artifact changed. D-044–D-054 remain `PROPOSED`. This document separates
-static source observations, recorded tests, proposals and future requirements.
+Updated 2026-11-17 during the controlled client-compatibility validation,
+continued from clean checkpoint `7c999d5`. The last code checkpoint remains
+`496b943`; no C# source, project, package, SQL migration, configuration, client
+binary or runtime artifact changed. D-044–D-054 remain `PROPOSED`. This document
+separates static source observations, recorded tests, proposals and future
+requirements.
 
 ## Continuity dashboard
 
 ### Current Task
 
-`EXISTING SOURCE AND CLIENT REUSE EVALUATION` — documentation completed and
-`AWAITING OWNER APPROVAL`. No legacy code was run/merged, no new implementation
-or gameplay phase is active, and the final server/client pair remains open.
+`CONTROLLED CLIENT COMPATIBILITY VALIDATION` — static comparison completed;
+physical Windows validation is `BLOCKED / NOT RUN`. No legacy code was run/merged,
+no new implementation or gameplay phase is active, and the final server/client
+pair remains open.
 
 ### Last Verified Git Checkpoint
 
-- Starting/verified checkpoint: `efe5c54` (`prepare item transaction kernel v1
-  decisions`), with a clean working tree at task start.
+- Starting/verified checkpoint: `7c999d5` (`docs: evaluate legacy source reuse
+  strategy`), with a clean working tree at task start.
+- Item-kernel decision checkpoint: `efe5c54` (`prepare item transaction kernel v1
+  decisions`).
 - Architecture checkpoint: `4300974` (`define architecture ownership and system
   contracts`).
 - Last successful code checkpoint: `496b943` (Phase 6 evidence-bounded probe).
@@ -48,17 +52,28 @@ or gameplay phase is active, and the final server/client pair remains open.
 - Mapped those future systems into existing Operations, Security, Observability/
   Audit, Community Workflow, Content and Tests/Simulation owners without adding a
   project, scheduler, dashboard source-of-truth or gameplay engine.
+- Re-reviewed the existing loopback-only 5517 seed-observation procedure and its
+  hash/safety boundaries. It is a valid observation method after endpoint setup,
+  but it is not an endpoint editor, client launcher, authentication test or login.
+- Compared the Albetros 1.1/5518 login, auth-crypto, DH, 1052, 1001 and 1006 paths.
+  The relevant files are byte-identical, so 5518 adds no independent proof.
+- Confirmed static 1059 and 1052 shape agreement and partial 1055 offset agreement.
+  Documented the unresolved 1055 tail/length, unobserved game crypto transition,
+  incomplete character/world sequence and unsafe legacy credential/parsing paths.
+- Recorded the confirmed future Download-and-Run release acceptance requirement
+  without starting installer, launcher or Server Manager work.
 
 The architecture invariants D-034–D-043 remain `CONFIRMED`. D-044–D-054 remain
-`PROPOSED / awaiting approval`; none is `IMPLEMENTED` or `TESTED`. New confirmed
-future boundaries are D-055–D-061.
+`PROPOSED / awaiting approval`; none is `IMPLEMENTED` or `TESTED`. Confirmed
+future/validation boundaries are D-055–D-063.
 
 ### Incomplete Work
 
-- O-017 has not approved Albetros 1.1 + 5517 or the A/B/C strategy. No legacy
-  source is selected as the main server and no final client is selected.
+- D-063 authorizes the bounded Albetros 1.1 + 5517 validation only. O-017 still
+  has not selected a main legacy source, final client or A/B/C strategy.
 - Physical 5517 Windows launch/login/handshake/world/movement remains `NOT RUN`;
-  the safe encrypted `Server.dat` endpoint method remains the first blocker.
+  this executor is Linux and the safe encrypted `Server.dat` account-endpoint
+  method remains the first blocker before physical TCP.
 - Albetros overall reuse rights, all third-party dependencies, clean compile-
   readiness, database/data migration and runtime behavior remain unproven.
 - Drive-only 5017/5065/5095/5127/5165/5187/5290/5355/5615 labels are not locally
@@ -79,6 +94,9 @@ future boundaries are D-055–D-061.
 - This task is documentation/static evidence only. Final documentation/manifest
   checks are recorded at handoff; no C# test result is re-dated as new evidence.
 - Windows 11 scripts and physical 5517 client remain `NOT RUN`.
+- Runtime ladder: physical TCP `BLOCKED / NOT RUN`; protocol handshake,
+  authentication, character selection, world entry and movement `NOT TESTED`.
+  The 1059/1052 findings are static matches, not passed runtime stages.
 
 ### Known Problems
 
@@ -105,17 +123,18 @@ runtime-test artifact changed.
 
 ### Next Exact Action
 
-Stop after this evaluation checkpoint. The first next operation, only after owner
-approval of O-017, is a bounded Albetros 1.1 + physical 5517 V0–V2 bake-off: prove
-a safe loopback endpoint method, perform the existing private Windows 11 probe
-with disposable input, and compare redacted request/response boundaries against
-Albetros 1.1/5518. It does not authorize source merging or gameplay code.
+Stop after this validation checkpoint. The smallest next operation, only after
+owner approval, is to establish a reviewed, reversible endpoint method for the
+exact hash-pinned 5517 artifact. Then run the existing private Windows 11
+seed-observation procedure with disposable input. Do not proceed to auth decoding,
+source merging or gameplay code from this result.
 
 ### Blocked Items
 
 - Final server/client choice and any legacy adoption: `BLOCKED` by O-017 plus
   rights/dependency/runtime/client evidence.
-- Real client path: `BLOCKED` by safe 5517 endpoint/bootstrap and protocol evidence.
+- Real client path: `BLOCKED` before TCP by safe 5517 endpoint/bootstrap and an
+  accessible isolated Windows 11 execution environment.
 - Guide, incident detection, Test Orchestrator, six agents and dashboards:
   `BLOCKED` by implementation approval, durable Test realm/data/audit and O-018
   operational details.
@@ -125,14 +144,16 @@ Albetros 1.1/5518. It does not authorize source merging or gameplay code.
 
 ### Required User Approvals
 
-1. O-017: accept/amend/reject Albetros 1.1 as primary legacy source candidate,
-   5517 as primary client candidate and the controlled hybrid bake-off approach.
-2. Approve only the smallest practical V0–V2 operation: safe endpoint proof,
-   private physical 5517 observation and redacted comparison—no source merge.
-3. Later O-018 choices: exact two daily UTC times, execution capacity/timeouts,
+1. Approve a bounded endpoint-format/bootstrap investigation for the exact 5517
+   artifact; no binary patching, unknown editor or legacy launcher.
+2. After that proof, approve the existing private physical 5517 observation with
+   sanitized evidence—no source merge or authentication implementation.
+3. O-017 later selects or rejects Albetros 1.1 as the main source and selects the
+   final client/strategy only after runtime, dependency, rights and safety gates.
+4. Later O-018 choices: exact two daily UTC times, execution capacity/timeouts,
    durable incident/test storage, agent protocol level, dashboard technology,
    privacy/retention and root-cause/Guide publication authority.
-4. O-016 and D-044–D-054 remain a separate unapproved package exactly as at
+5. O-016 and D-044–D-054 remain a separate unapproved package exactly as at
    checkpoint `efe5c54`.
 
 ## Development pause — CONFIRMED
@@ -370,13 +391,14 @@ counterplay, Archer Fly/structure behavior, shields/healing/Stigma, range/
 cooldowns, Reborn-combination risks and measurement fixtures for all six classes.
 Exact formulas are a later decision. This task has not started.
 
-## Parked technical task — not authorized to start
+## Controlled technical validation — static slice complete
 
-When technical development is explicitly resumed, the first technical gate
-remains the bounded static specification/test for the 5517 `Server.dat` endpoint
-format;
-only a round-trip-verified writer may unblock the first physical TCP observation.
-The Windows owner procedure then begins with Step 1 of
+The owner authorized this bounded validation, not implementation. Its static
+comparison is complete and its runtime part stopped safely at the first blocker.
+The next separately approved technical gate remains a bounded specification and
+round-trip validation of the 5517 account-endpoint format; only a reviewed,
+reversible method may unblock the first physical TCP observation. The Windows
+procedure then begins with Step 1 of
 `docs/PHASE_6_WINDOWS_GMTEST.md`; the client must not be launched until the
-account endpoint method is reviewed. No part of this parked work should begin
-from this status update alone.
+account endpoint method is reviewed. No further work begins from this status
+update alone.

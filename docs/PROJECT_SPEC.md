@@ -1,6 +1,6 @@
 # Conquer Online — Classic Evolution: authoritative working specification
 
-Updated 2026-11-16 from the user's direct master handoff. This file contains
+Updated 2026-11-17 from the user's direct requirements. This file contains
 confirmed requirements. Proposed progression stages, event priorities and economy
 values live in their dedicated documents and are not silently promoted here.
 
@@ -38,6 +38,24 @@ website, support, bug-report interface and the future AI NPC Guide. Development
 instructions and owner discussion may remain in Macedonian. Imported content must
 pass an English-content review; legacy mixed-language strings are not accepted by
 mere source reuse.
+
+## Final release delivery — CONFIRMED acceptance requirement
+
+The final product must be supplied as a functional, compiled and tested,
+versioned **Download-and-Run** release. The owner is not required to compile C#,
+edit source/configuration manually or run development commands. Final release
+acceptance requires:
+
+- a ready Game Server plus Windows Client and Launcher;
+- automatic safe first-run configuration and database initialization/migrations;
+- a graphical Server Manager providing Start, Stop, Status, Backup and Logs;
+- clear, least-privilege administrator controls;
+- a versioned release archive; and
+- a successful clean-machine installation and startup test.
+
+All player-facing release text remains English. This is a future release gate,
+not authorization to implement an installer, launcher or Server Manager during
+client-compatibility validation.
 
 ## Gameplay rules — CONFIRMED
 

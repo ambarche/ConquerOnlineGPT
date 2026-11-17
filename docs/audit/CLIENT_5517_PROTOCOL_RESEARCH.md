@@ -1,6 +1,6 @@
 # 5517 protocol research — static candidate evidence
 
-Updated 2026-11-16. Status: `UNDER REVIEW` / runtime `NOT RUN`.
+Updated 2026-11-17. Status: `UNDER REVIEW` / physical runtime `NOT RUN`.
 
 This document records physical-client disassembly plus source observations that
 guide the 5517 adapter. It is not a complete protocol specification and is not
@@ -26,6 +26,62 @@ as data.
 - Missing decisive evidence: a redacted byte capture from the real 5517 client,
   its Windows 11 launch/dependency result, the client-to-server DH reply, cipher
   transition, negative login cases and the first decrypted world packets.
+
+## Controlled validation checkpoint — 2026-11-17
+
+The approved bounded validation continued from Git checkpoint `7c999d5`. The
+working tree was clean before documentation changes. The current executor is
+Linux, not the required isolated Windows 11 environment. The audited 5517
+`Server.dat` is still opaque binary data and no reviewed reversible account-
+endpoint encoder/decoder or observed hostname exists. Consequently the physical
+client was not executed and the validation stopped before physical TCP. No
+legacy binary, DLL, launcher, source build or production configuration was run or
+changed.
+
+The existing loopback observation method was re-reviewed, not reimplemented:
+`Start-LoginObservation.ps1` launches the reviewed fresh GMTest host bound to
+`127.0.0.1:9958`, sends the exact eight-byte `1059` seed and records only
+sanitized event/count evidence. It does not edit `Server.dat`, launch the client,
+authenticate, redirect or prove compatibility. `Prepare-GMTest.ps1` hash-pins the
+three client files and refuses non-Windows-11 execution. The method is suitable
+once endpoint configuration is independently resolved; the endpoint prerequisite
+itself remains `BLOCKED`.
+
+Revalidated local client identities:
+
+| File | SHA-256 |
+| --- | --- |
+| `Conquer.exe` | `b6ba5ab8573ec073ea271f57b16fa14de1c67bfb44efd5aa7cfbfc0d3b488a62` |
+| `Server.dat` | `0b4d366786aa4498c7e470f10fd8bca716bc1d6cbda1eb3894666183f8327a90` |
+| `version.dat` | `5078bca8d0b0f7f9d30f3c1883e2b42f6d616761d312331a6ca7dd5776d590a8` |
+
+### Albetros 1.1 versus 5518 reference
+
+The relevant files below are byte-identical across the inspected Albetros 1.1
+and 5518-labelled trees: `Albetros.Login/LoginServer.cs`,
+`Albetros.Login/Player.cs`, `PasswordSeedPacket`,
+`AuthResponse`, `AuthCrypt`, game server, DH/Blowfish exchange, connect `1052`,
+create-role `1001` and player-info `1006`. The 5518 tree therefore supplies no
+independent confirmation of these connection/login/character layouts; it is a
+duplicate lineage reference for this gate. The much larger Game `Player.cs`
+differs and is not included in this byte-identity claim.
+
+| Gate | Physical 5517 evidence | Albetros 1.1/5518 behavior | Validation result |
+| --- | --- | --- | --- |
+| TCP connection | No physical run; endpoint still unresolved | Login and Game listeners exist in source | `BLOCKED / NOT RUN` |
+| Login initiation | Handler reads seed at offset 4 in an 8-byte `1059` candidate | Sends size 8, type 1059, `uint` seed | `STATIC SHAPE MATCH`; runtime handshake not tested |
+| Auth request | Exact constructor, declared length and offsets remain unconfirmed | Accepts 1060/1086; username offset 4 and encrypted password block offset 132; candidate login cipher/RC5 flow | `UNKNOWN / NOT TESTED`; cannot decode or authenticate safely |
+| Auth response/handoff | 1055 reads fields at 4/8/12/16 and address at 20; total length unknown | Declares size 54 but named fields occupy only bytes 0..35, leaving 18 unexplained bytes; sends account/key/port/address | `PARTIAL STATIC MATCH` with unresolved length/tail; no safe encoder proof |
+| Game handshake | Crypto-family strings only; no client reply/vector or transition capture | Immediately sends custom DH blob, derives key and sets IVs through native OpenSSL/unsafe parsing | `UNKNOWN / NOT TESTED` |
+| Game connect | Decrypted 1052 builder declares 28, fields at 4/8 and 16 bytes at 12 | Parses exactly those offsets, but trusts legacy framing and opaque semantics | `STATIC SHAPE MATCH`; encrypted runtime and token meaning untested |
+| Character create/select | Only packet IDs are insufficient; no captured selection flow | 1001 contains many `Unknown` fields, suspicious comments and a hard-coded disconnect path; no demonstrated multi-character selection | `INCOMPLETE / NOT TESTED` |
+| World entry | No physical evidence | 1006 has offset asymmetry/unknown fields; initial EnterMap sends are commented out; finish ordering depends on client action 75 | `BROKEN/PARTIAL REFERENCE / NOT TESTED` |
+| Movement | IDs only; no decrypted vectors or Old Jump measurement | Candidate walk/jump handlers exist | `NOT TESTED` |
+
+Additional reuse blockers observed in Albetros 1.1 are plaintext username/password
+logging, swallowed login exceptions, native OpenSSL/C-runtime coupling, unsafe
+offset parsing and weak packet/state validation. These do not disqualify it as a
+research candidate, but the code cannot be adopted as-is.
 
 ## Physical-client-confirmed static structures
 
