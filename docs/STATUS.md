@@ -1,7 +1,7 @@
 # Classic Evolution — technical status
 
-Updated 2026-11-17 during the 5517 startup-compatibility root-cause analysis,
-continued from clean checkpoint `c2a3519`. The last code checkpoint remains
+Updated 2026-11-22 while preparing the separately approved controlled 5517
+offline startup diagnostic, continued from clean checkpoint `4a938b8`. The last code checkpoint remains
 `496b943`; no C# source, project, package, SQL migration, client binary or client
 configuration changed. D-044–D-054 remain `PROPOSED`. This document separates
 static source observations, recorded tests, proposals and future requirements.
@@ -10,16 +10,17 @@ static source observations, recorded tests, proposals and future requirements.
 
 ### Current Task
 
-`CLIENT 5517 STARTUP COMPATIBILITY ROOT CAUSE ANALYSIS` — one owner-run Windows
-startup attempt is `TESTED` only through launcher/game-process exit; root cause is
-`UNKNOWN`, network/login remains `NOT TESTED`, and bounded suspects are recorded
-below. No source was run/merged by Codex, no gameplay phase is active, and the
-final server/client pair remains open.
+`CONTROLLED 5517 STARTUP DIAGNOSTIC` — `PREPARED / NOT TESTED`. A fail-closed
+PowerShell evidence collector is ready for the one approved offline `Play.exe`
+attempt in `Conquer5517_test`, but Codex has no direct Hyper-V/Windows access and
+has not executed it. The startup root cause remains `UNKNOWN`; network/login is
+`NOT TESTED`. No gameplay phase is active and the final source/client pair remains
+open.
 
 ### Last Verified Git Checkpoint
 
-- Starting/verified checkpoint: `c2a3519` (`docs: validate 5517 endpoint
-  configuration`), with a clean working tree at task start and resume.
+- Starting/verified checkpoint: `4a938b8` (`docs: analyze 5517 startup failure`),
+  with a clean working tree before this diagnostic-preparation change.
 - Item-kernel decision checkpoint: `efe5c54` (`prepare item transaction kernel v1
   decisions`).
 - Architecture checkpoint: `4300974` (`define architecture ownership and system
@@ -108,6 +109,14 @@ final server/client pair remains open.
   Their newer game PE headers do not remove the observed startup risks, while
   their protocol/gameplay drift is higher. No alternative is proven better than
   5517 for Classic Evolution.
+- Added `scripts/phase6/Invoke-5517StartupDiagnostic.ps1` for exactly one
+  operator-confirmed, standard-user, offline `Play.exe` attempt. It fails closed
+  on checkpoint/NIC acknowledgement, elevation or local-admin membership,
+  connected guest networking, missing files or hash mismatch. It records UTC
+  bounds, process start/stop/PID/lifetime/exit evidence, bounded Windows event
+  channels, `dxdiag` display data, read-only TQ service/driver state and before/
+  after hashes. It does not independently start AutoPatch, enter credentials,
+  modify a client file, install a driver or alter Windows security.
 
 The architecture invariants D-034–D-043 remain `CONFIRMED`. D-044–D-054 remain
 `PROPOSED / awaiting approval`; none is `IMPLEMENTED` or `TESTED`. Confirmed
@@ -121,6 +130,9 @@ future/validation boundaries are D-055–D-064.
   window persisted and no exact exit code, faulting module, Code Integrity,
   Service Control Manager or DirectX capability evidence was captured. The
   precise startup cause remains `UNKNOWN`.
+- The newly approved controlled run has not occurred. No new process trace,
+  numeric exit code, Code Integrity/SCM/PCA event export, `dxdiag` result or
+  before/after evidence bundle exists yet.
 - TCP, protocol handshake, authentication, character selection, world entry and
   movement remain `NOT TESTED`; the VM was intentionally offline. The Windows
   loopback-alias/portproxy dry run also remains `NOT TESTED` and must wait until
@@ -147,6 +159,9 @@ future/validation boundaries are D-055–D-064.
   run; all Kernel acceptance evidence remains `NOT RUN`.
 - This task is documentation/static evidence only. Final documentation/manifest
   checks are recorded at handoff; no C# test result is re-dated as new evidence.
+- The new PowerShell collector is static-reviewed only in this Linux workspace;
+  Windows PowerShell parsing and runtime behavior are `NOT TESTED` until the one
+  VM run. This preparation does not count as a client startup test.
 - Owner-run Windows 11 startup observation: `TESTED` only for hash verification,
   launcher display, PCA warning and disappearance of the three named processes.
   It is not a gameplay, TCP, handshake, login or compatibility PASS.
@@ -191,28 +206,32 @@ future/validation boundaries are D-055–D-064.
 
 ### Files Changed
 
-This task changes only `docs/STATUS.md` and its mechanical entry in
-`SOURCE_MANIFEST.sha256`. Temporary read-only static extractions remain outside
-the repository. No C#, project, package, SQL, configuration, client or runtime-
-test artifact changed.
+This task changes `scripts/phase6/Invoke-5517StartupDiagnostic.ps1`, this status
+file and their mechanical entries in `SOURCE_MANIFEST.sha256`. No C#, project,
+package, SQL, client binary, client configuration or runtime-test artifact
+changed.
 
 ### Next Exact Action
 
-Stop after this root-cause checkpoint. The smallest next operation, only after
-owner approval, is one **offline standard-user direct-start diagnostic** in the
-same disposable Windows 11 VM: preserve hashes; record a before timestamp;
-start only the original `Conquer.exe blacknull`; capture its PID, lifetime and
-numeric exit code; then export only events from that interval from Application,
-Code Integrity and Service Control Manager plus a `dxdiag` display summary and
-read-only TQ service/driver presence. Record the after hashes. Do not start
-Play/AutoPatch, change compatibility/security settings, install a runtime/driver,
-connect networking or retry with different flags.
+The approved next exact action is one operator-run diagnostic in the existing
+`Conquer5517_test` VM. On the Hyper-V host, first confirm that snapshot
+`Clean_Windows11_Before_Conquer5517` exists and that the VM network adapter is
+Not connected. In a non-elevated standard-user guest PowerShell, run
+`scripts/phase6/Invoke-5517StartupDiagnostic.ps1` with the three explicit
+confirmation switches and `-ClientDirectory 'C:\Conquer5517Test'`. Type `START`
+once, use the original launcher path once, enter no credentials, do not bypass a
+Windows block, and return the single timestamped evidence directory. Do not
+rerun automatically. This user-approved `Play.exe` diagnostic supersedes the
+older proposed direct `Conquer.exe blacknull` diagnostic; the latter was never
+run.
 
 Acceptance criteria are evidence-bounded: (a) exact original hashes match before
-and after; (b) one process attempt has start/end UTC and exit code; (c) relevant
-logs and D3D acceleration/driver model are either captured or explicitly absent;
-(d) a Windows event must name the blocked/faulting module, service, driver or API
-before that cause becomes `CONFIRMED`. Otherwise the result remains `UNKNOWN`.
+and after; (b) the trace records exactly one `Play.exe` start and at most one
+launcher-spawned AutoPatch/Conquer start, with UTC/PID/lifetime and numeric exit
+code when Windows exposes it; (c) each requested log and D3D/driver data source is
+captured, disabled or explicitly unavailable; (d) a Windows event must name the
+blocked/faulting module, service, driver or API before that cause becomes
+`CONFIRMED`. Otherwise the result remains `UNKNOWN`.
 
 ### Blocked Items
 
@@ -221,6 +240,8 @@ before that cause becomes `CONFIRMED`. Otherwise the result remains `UNKNOWN`.
 - Real client path: `BLOCKED` first by the unknown immediate startup exit, then by
   Windows validation of the proposed loopback alias/portproxy. Network/login work
   must not be mixed into the startup diagnostic.
+- Controlled diagnostic classification is `BLOCKED` on the owner executing the
+  one prepared run in the inaccessible Hyper-V VM and returning its evidence.
 - Guide, incident detection, Test Orchestrator, six agents and dashboards:
   `BLOCKED` by implementation approval, durable Test realm/data/audit and O-018
   operational details.
@@ -230,8 +251,9 @@ before that cause becomes `CONFIRMED`. Otherwise the result remains `UNKNOWN`.
 
 ### Required User Approvals
 
-1. Approve only the offline, read-only direct-start diagnostic and evidence set
-   defined above; no security/compatibility change and no network access.
+1. The offline, read-only, single-`Play.exe` diagnostic is already approved. It
+   requires owner execution because this environment cannot access the Hyper-V
+   VM. Any retry or different startup method requires a new approval.
 2. After startup cause/result classification, separately decide whether 5517
    remains the runtime candidate. Endpoint redirection and the physical seed
    observation remain later approvals, not part of the diagnostic.
