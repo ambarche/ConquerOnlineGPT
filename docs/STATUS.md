@@ -1,7 +1,7 @@
 # Classic Evolution — technical status
 
-Updated 2026-11-17 during the 5517 safe-endpoint configuration validation,
-continued from clean checkpoint `0fc9739`. The last code checkpoint remains
+Updated 2026-11-17 during the 5517 startup-compatibility root-cause analysis,
+continued from clean checkpoint `c2a3519`. The last code checkpoint remains
 `496b943`; no C# source, project, package, SQL migration, client binary or client
 configuration changed. D-044–D-054 remain `PROPOSED`. This document separates
 static source observations, recorded tests, proposals and future requirements.
@@ -10,21 +10,22 @@ static source observations, recorded tests, proposals and future requirements.
 
 ### Current Task
 
-`5517 SAFE ENDPOINT CONFIGURATION VALIDATION` — RSA format/read-only endpoint
-extraction `TESTED`; Windows network-redirection candidate `PROPOSED / NOT TESTED`;
-physical client `BLOCKED / NOT RUN`. No legacy code was run/merged, no gameplay
-phase is active, and the final server/client pair remains open.
+`CLIENT 5517 STARTUP COMPATIBILITY ROOT CAUSE ANALYSIS` — one owner-run Windows
+startup attempt is `TESTED` only through launcher/game-process exit; root cause is
+`UNKNOWN`, network/login remains `NOT TESTED`, and bounded suspects are recorded
+below. No source was run/merged by Codex, no gameplay phase is active, and the
+final server/client pair remains open.
 
 ### Last Verified Git Checkpoint
 
-- Starting/verified checkpoint: `0fc9739` (`docs: validate 5517 compatibility
-  boundaries`), with a clean working tree at task start.
+- Starting/verified checkpoint: `c2a3519` (`docs: validate 5517 endpoint
+  configuration`), with a clean working tree at task start and resume.
 - Item-kernel decision checkpoint: `efe5c54` (`prepare item transaction kernel v1
   decisions`).
 - Architecture checkpoint: `4300974` (`define architecture ownership and system
   contracts`).
 - Last successful code checkpoint: `496b943` (Phase 6 evidence-bounded probe).
-- Current endpoint-validation checkpoint: the Git commit containing this status
+- Current startup-analysis checkpoint: the Git commit containing this status
   file; its hash is reported at handoff rather than embedded in its own content.
 - Existing checkpoints/history were preserved; no reset/rewrite was performed.
 
@@ -75,6 +76,38 @@ phase is active, and the final server/client pair remains open.
   loopback-alias/portproxy candidate with explicit rollback as `NOT TESTED`.
 - Recorded the confirmed Automatic Client Patch System release gate without
   implementing a Launcher or Patch System.
+- Recorded the owner's isolated Windows 11 Hyper-V result: the hash-verified 5517
+  copy opens `Play.exe`; Program Compatibility Assistant warns for Conquer Online
+  (also reproduced in Windows Sandbox); Low Definition Start plus AutoPatch
+  Bypass did not produce a gameplay window; afterward no Conquer, Play or
+  AutoPatch process remained. Windows Error Reporting and the reported recent
+  Program Telemetry check supplied no causal event. The VM stayed offline.
+- Statically confirmed the 5517 launch chain without executing it: `Play.exe`
+  constructs and ShellExecutes `AutoPatch.exe` with `blacknull`; `AutoPatch.exe`
+  contains `Conquer.exe`, `blacknull` and a `CreateProcessA` launch path. This
+  proves intended control flow, not which runtime branch occurred in the VM.
+- Verified all direct custom Conquer imports and the inspected transitive
+  `DataThread.dll`, `TqPackage.dll`, `C3_CORE_DLL.dll`, MFC42 and MSVCP60 files
+  are present in the original archive. `Play.exe` itself opened, so its MFC42/
+  MSVCP60 dependency set was loadable in that run. No complete Windows loader
+  trace exists, so an unobserved dependency failure remains `NOT TESTED`.
+- Confirmed the rendering chain imports `d3d8.dll`; the client text contains
+  explicit Direct3D/display-acceleration initialization errors. Hyper-V display
+  capability for the failed run was not captured, so graphics failure is
+  `SUSPECTED`, not confirmed.
+- Confirmed that startup code builds `%s\\NdSafeDll.dll`, calls `LoadLibraryA`,
+  resolves `ScanFile` and `CheckFile`, and invokes them when available.
+  `NdSafeDll.dll` imports service/device-control APIs and embeds two x86 NT-native
+  drivers, `TQSTSYSB.SYS` (2008) and `TQATSYSB.SYS` (2009), with SHA-1
+  Authenticode containers and legacy kernel interfaces including
+  `KeServiceDescriptorTable`. Whether Windows 11 blocked or reached them in the
+  reported run is `NOT TESTED`; the anti-cheat/driver path is only `SUSPECTED`.
+- Compared the reserve clients without running them. Modified 5987 and 6090 use
+  the same AutoPatch hash, identical embedded TQ driver payload hashes and a
+  Direct3D 8 core; 5987 also lacks a materialized `Play.exe` in its distribution.
+  Their newer game PE headers do not remove the observed startup risks, while
+  their protocol/gameplay drift is higher. No alternative is proven better than
+  5517 for Classic Evolution.
 
 The architecture invariants D-034–D-043 remain `CONFIRMED`. D-044–D-054 remain
 `PROPOSED / awaiting approval`; none is `IMPLEMENTED` or `TESTED`. Confirmed
@@ -84,9 +117,14 @@ future/validation boundaries are D-055–D-064.
 
 - D-063 authorizes the bounded Albetros 1.1 + 5517 validation only. O-017 still
   has not selected a main legacy source, final client or A/B/C strategy.
-- Physical 5517 Windows launch/login/handshake/world/movement remains `NOT RUN`;
-  this executor is Linux. The Windows loopback-alias/portproxy apply, local dry
-  run and rollback remain the first `BLOCKED / NOT TESTED` gate before client TCP.
+- Physical 5517 startup has now been attempted by the owner, but no gameplay
+  window persisted and no exact exit code, faulting module, Code Integrity,
+  Service Control Manager or DirectX capability evidence was captured. The
+  precise startup cause remains `UNKNOWN`.
+- TCP, protocol handshake, authentication, character selection, world entry and
+  movement remain `NOT TESTED`; the VM was intentionally offline. The Windows
+  loopback-alias/portproxy dry run also remains `NOT TESTED` and must wait until
+  startup is understood.
 - No permitted writable `Server.dat` method exists for the untouched EXE. The
   file is readable/validatable, but re-signing requires the unavailable official
   private key; client modulus patching remains outside the authorized boundary.
@@ -109,7 +147,12 @@ future/validation boundaries are D-055–D-064.
   run; all Kernel acceptance evidence remains `NOT RUN`.
 - This task is documentation/static evidence only. Final documentation/manifest
   checks are recorded at handoff; no C# test result is re-dated as new evidence.
-- Windows 11 scripts and physical 5517 client remain `NOT RUN`.
+- Owner-run Windows 11 startup observation: `TESTED` only for hash verification,
+  launcher display, PCA warning and disappearance of the three named processes.
+  It is not a gameplay, TCP, handshake, login or compatibility PASS.
+- `Prepare-GMTest.ps1`, the loopback observation host, endpoint redirect and all
+  physical network/protocol stages remain `NOT RUN / NOT TESTED` in the supplied
+  Windows evidence.
 - Runtime ladder: physical TCP `BLOCKED / NOT RUN`; protocol handshake,
   authentication, character selection, world entry and movement `NOT TESTED`.
   The 1059/1052 findings are static matches, not passed runtime stages.
@@ -117,6 +160,10 @@ future/validation boundaries are D-055–D-064.
   strict padding, GZip and XML hierarchy checks `PASS`; official patch-5163 and
   local 6090 read-only corroboration `PASS`. These are static/file-format tests,
   not Windows, network or client-runtime tests.
+- New static startup checks: PE headers/imports, launch-string cross-references,
+  dependency presence, D3D8 chain, Authenticode containers and embedded-driver
+  carving/identity checks `PASS`. No supplied EXE, DLL or carved driver was run.
+  The 214 automated tests/build were not repeated because no code changed.
 
 ### Known Problems
 
@@ -135,31 +182,45 @@ future/validation boundaries are D-055–D-064.
 - The exact 5517 address is a literal public IPv4 value. Client-file-preserving
   redirection therefore needs isolated OS routing/proxy state and administrator
   privileges; it has not been proven on Windows 11.
+- Program Compatibility Assistant's warning is a confirmed compatibility signal,
+  not proof that Windows blocked execution. The absence of WER evidence also does
+  not prove a clean exit. The observed disappearance can represent controlled
+  termination, loader failure, graphics initialization failure, security/driver
+  rejection or a crash that produced no collected event; current root cause is
+  `UNKNOWN`.
 
 ### Files Changed
 
-Documentation only: `AGENTS.md`, `docs/CLIENT_COMPATIBILITY_MATRIX.md`,
-`docs/DECISIONS.md`, `docs/PHASE_6_WINDOWS_GMTEST.md`, `docs/PROJECT_SPEC.md`,
-`docs/ROADMAP.md`, `docs/STATUS.md`,
-`docs/audit/CLIENT_5517_PROTOCOL_RESEARCH.md` and the mechanically updated
-`SOURCE_MANIFEST.sha256`. No C#, project, package, SQL, configuration, client or
-runtime-test artifact changed.
+This task changes only `docs/STATUS.md` and its mechanical entry in
+`SOURCE_MANIFEST.sha256`. Temporary read-only static extractions remain outside
+the repository. No C#, project, package, SQL, configuration, client or runtime-
+test artifact changed.
 
 ### Next Exact Action
 
-Stop after this validation checkpoint. The smallest next operation, only after
-owner approval and access to a disposable isolated Windows 11 VM, is a **no-client
-network-redirection dry run**: snapshot state, assign `208.96.34.46/32` to the
-loopback interface, proxy only port `9964` to `127.0.0.1:9958`, prove local
-transport, then delete both rules and prove rollback. Only that PASS may authorize
-re-application for the physical seed observation.
+Stop after this root-cause checkpoint. The smallest next operation, only after
+owner approval, is one **offline standard-user direct-start diagnostic** in the
+same disposable Windows 11 VM: preserve hashes; record a before timestamp;
+start only the original `Conquer.exe blacknull`; capture its PID, lifetime and
+numeric exit code; then export only events from that interval from Application,
+Code Integrity and Service Control Manager plus a `dxdiag` display summary and
+read-only TQ service/driver presence. Record the after hashes. Do not start
+Play/AutoPatch, change compatibility/security settings, install a runtime/driver,
+connect networking or retry with different flags.
+
+Acceptance criteria are evidence-bounded: (a) exact original hashes match before
+and after; (b) one process attempt has start/end UTC and exit code; (c) relevant
+logs and D3D acceleration/driver model are either captured or explicitly absent;
+(d) a Windows event must name the blocked/faulting module, service, driver or API
+before that cause becomes `CONFIRMED`. Otherwise the result remains `UNKNOWN`.
 
 ### Blocked Items
 
 - Final server/client choice and any legacy adoption: `BLOCKED` by O-017 plus
   rights/dependency/runtime/client evidence.
-- Real client path: `BLOCKED` before TCP by Windows validation of the proposed
-  loopback alias/portproxy and an accessible isolated Windows 11 environment.
+- Real client path: `BLOCKED` first by the unknown immediate startup exit, then by
+  Windows validation of the proposed loopback alias/portproxy. Network/login work
+  must not be mixed into the startup diagnostic.
 - Guide, incident detection, Test Orchestrator, six agents and dashboards:
   `BLOCKED` by implementation approval, durable Test realm/data/audit and O-018
   operational details.
@@ -169,10 +230,11 @@ re-application for the physical seed observation.
 
 ### Required User Approvals
 
-1. Approve only the isolated Windows no-client network apply/test/rollback dry run
-   documented in `PHASE_6_WINDOWS_GMTEST.md`.
-2. After a dry-run PASS, separately approve re-applying the same narrow rule and
-   running the hash-pinned physical 5517 seed observation with sanitized evidence.
+1. Approve only the offline, read-only direct-start diagnostic and evidence set
+   defined above; no security/compatibility change and no network access.
+2. After startup cause/result classification, separately decide whether 5517
+   remains the runtime candidate. Endpoint redirection and the physical seed
+   observation remain later approvals, not part of the diagnostic.
 3. O-017 later selects or rejects Albetros 1.1 as the main source and selects the
    final client/strategy only after runtime, dependency, rights and safety gates.
 4. Later O-018 choices: exact two daily UTC times, execution capacity/timeouts,
@@ -276,6 +338,21 @@ The existing confirmed class list, Taoist level-40 choice, maximum two Reborn,
 Water-110/other-120 First Reborn, level-130 Second Reborn, free class choice,
 display-only Potency and 5065-style Old Jump target are unchanged.
 
+## 5517 startup root-cause classification
+
+| Area | Status | Evidence-bounded conclusion |
+| --- | --- | --- |
+| Windows startup observation | `TESTED` | Hash-verified copy; `Play.exe` displayed; PCA warning shown; Low Definition Start + AutoPatch Bypass yielded no persistent gameplay window/process; VM offline |
+| PCA warning | `CONFIRMED` warning / block `UNKNOWN` | A warning is not proof that PCA or Windows blocked `Conquer.exe` |
+| Crash versus normal/controlled exit | `UNKNOWN` | No exit code, Application Error, faulting module or causal WER event was captured; process disappearance proves neither case |
+| Launcher chain | `TESTED` static | `Play.exe` ShellExecutes `AutoPatch.exe blacknull`; AutoPatch contains a `CreateProcessA` path for `Conquer.exe ... blacknull`; actual runtime branch was not traced |
+| Offline patcher dependency | `SUSPECTED` contributor | AutoPatch has fixed network/update paths and the VM was offline, but bypass was selected and no patcher exit/error trace identifies it as the game-start failure |
+| Missing runtime/DLL | Direct files `CONFIRMED PRESENT`; loader result `NOT TESTED` | Inspected direct and transitive client DLLs are present; launcher success weakens its own MFC-runtime hypothesis, but no game image-load trace exists |
+| Direct3D/display | D3D8 dependency `CONFIRMED`; failure `SUSPECTED` | `C3_CORE_DLL.dll` imports `d3d8.dll`; client resources define D3D/display-acceleration failures; failed VM's `dxdiag` capability was not captured |
+| Legacy anti-cheat/driver | Load path/payloads `CONFIRMED`; Windows block `SUSPECTED / NOT TESTED` | Conquer loads `NdSafeDll`, resolves/calls scan functions; DLL contains service/device-control code plus 2008/2009 x86 driver payloads with SHA-1 Authenticode containers and legacy kernel interfaces; no Code Integrity/SCM event proves rejection |
+| 5987/6090 as startup replacement | Static comparison `TESTED`; runtime `NOT TESTED` | Both retain the same AutoPatch, identical embedded driver payloads and D3D8 rendering core; later protocol/content drift is greater, so neither is proven safer or better aligned |
+| Exact root cause | `UNKNOWN` | Evidence does not yet select Windows compatibility, launcher, graphics, anti-cheat/driver, dependency failure, crash or controlled exit |
+
 ## Current conclusion
 
 The earlier fresh-core selection is superseded by the current `UNDER REVIEW`
@@ -287,10 +364,11 @@ new architectural implementation is authorized. Classic 5165 gameplay and
 5065-style Old Jump remain unchanged.
 
 We are closer to a real connection because the exact RSA/GZip/XML `Server.dat`
-format and every configured endpoint are now read-only verified, and a narrow
-client-byte-preserving Windows network redirect is specified. We are **not yet at
-a real login**: the Windows redirect and rollback have not run, the client has not
-run, and no credential-bearing request has been decoded or authenticated.
+format and every configured endpoint are read-only verified, and a narrow client-
+byte-preserving Windows network redirect is specified. The first real startup
+attempt now stops earlier: the launcher opens, but no gameplay window/process
+persists and the cause is `UNKNOWN`. We are **not at a real login**: the redirect
+has not run and no TCP, credential request or authentication was observed.
 
 ## Continuation and project evidence
 
@@ -299,9 +377,10 @@ run, and no credential-bearing request has been decoded or authenticated.
 - The solution now contains **20 projects**: new `Protocol5517`, `GMTest` host and
   `Protocol5517.Tests` were added without changing the existing server/domain
   dependency direction.
-- No legacy project, client, launcher, EXE, DLL, SQL or script was executed. The
-  physical client was inspected only as bytes/PE disassembly. Text files were
-  streamed from the original local 5517 archive without extracting/running code.
+- Codex executed no legacy project, client, launcher, EXE, DLL, SQL or script;
+  its evidence remains data-only extraction/disassembly. Separately, the owner
+  has now run the hash-verified 5517 `Play.exe`/startup path in an isolated,
+  offline Windows 11 Hyper-V VM as recorded above.
 - Guild Wars, bosses, VIP runtime, Reborn runtime, Evolution Stages and events
   remain intentionally untouched.
 
@@ -373,8 +452,11 @@ run, and no credential-bearing request has been decoded or authenticated.
 - The new GMTest host `--help` path ran successfully. Existing 17 offline server
   CLI checks were not repeated because `ClassicEvolution.Server` did not change.
 - Platform: Debian 13 linux-x64, .NET SDK 10.0.404/runtime 10.0.15.
-- Windows 11 preparation scripts: authored/static-reviewed, **NOT RUN**.
-- Physical 5517 launch/TCP/login/redirect/game/world: **NOT RUN**.
+- Windows 11 preparation/observation scripts: authored/static-reviewed,
+  **NOT REPORTED RUN** in the new evidence.
+- Physical 5517 launcher/startup: **TESTED only to immediate process exit**;
+  gameplay screen absent, exact root cause `UNKNOWN`.
+- Physical TCP/login/redirect/game/world: **NOT RUN / NOT TESTED**.
 
 Current evidence is `docs/verification/phase6_protocol5517_targeted.trx` plus
 nine `phase6final_*.trx` files. Older Phase 1–5 evidence remains historical.
@@ -383,28 +465,33 @@ nine `phase6final_*.trx` files. Older Phase 1–5 evidence remains historical.
 
 There are two sequential blockers:
 
-1. **Before physical TCP:** direct file editing is cryptographically blocked and
-   binary patching is prohibited. The client-byte-preserving Windows loopback
-   alias/portproxy method has exact apply/verify/rollback steps but remains
-   `NOT TESTED` because no isolated Windows 11 environment is attached.
+1. **Before physical TCP:** startup currently exits without a persistent gameplay
+   process for an unknown reason. Direct file editing is also cryptographically
+   blocked and binary patching is prohibited. The client-byte-preserving Windows
+   loopback alias/portproxy method remains `NOT TESTED` and is deliberately
+   deferred until startup evidence is resolved.
 2. **After the first seed:** if the client reaches the probe, the server can send
    exact type `1059` and safely prove whether reply bytes arrive. It cannot yet
    determine the request length/fields, decrypt a password, call the existing
    authentication service or encode a safe `1055` response. Consequently no
    handoff, game DH exchange, character selection or world entry is possible.
 
-Therefore the answer to “does 5517 connect?” is **NOT TESTED**, not yes/no. A
-synthetic/loopback connection passed but is not a physical-client result.
+Therefore the answer to “does 5517 connect?” remains **NOT TESTED**, not yes/no.
+The real startup attempt never reached a reported TCP stage; the earlier
+synthetic loopback PASS is not a physical-client result.
 
 ## What remains
 
 All items below are technical gaps, not active instructions; they remain parked:
 
-- Execute the documented no-client Windows network-redirection dry run and prove
-  rollback before launching any client.
-- After separate approval, run `Prepare-GMTest.ps1` on Windows 11, re-apply the
-  same narrow redirect, then start the physical client manually in a
-  private/host-only environment and return only sanitized evidence.
+- First run one separately approved offline direct-start diagnostic that captures
+  process exit code, bounded Windows events and Direct3D capability without
+  changing client, compatibility or security state.
+- Only after startup is classified, execute the documented no-client Windows
+  network-redirection dry run and prove rollback.
+- After separate approval, run `Prepare-GMTest.ps1`, re-apply the narrow redirect,
+  then start the physical client in a private/host-only environment and return
+  only sanitized evidence.
 - Once reply bytes are observed, derive and independently confirm request length,
   login cipher and total `1055` response shape from deliberately non-secret test
   input; add captured/redacted vector and negative-state tests.
@@ -423,9 +510,10 @@ Exact formulas are a later decision. This task has not started.
 
 ## Controlled endpoint validation — offline slice complete
 
-The owner authorized this bounded validation, not implementation. Read-only format
-and endpoint extraction are complete; the original client files are unchanged.
+The owner authorized bounded validation, not implementation. Read-only format and
+endpoint extraction are complete; the original client files are unchanged.
 Writable-DAT configuration is cryptographically blocked under the no-binary-patch
-rule. The only remaining permitted candidate is isolated Windows network
-redirection, documented with rollback but still `NOT TESTED`. No client launch,
-protocol adapter, source merge or gameplay work begins from this status update.
+rule. A later owner-run startup attempt did launch the verified path but stopped
+without a persistent gameplay process; it did not test networking. Isolated
+Windows redirection remains documented but `NOT TESTED`. No adapter, source merge
+or gameplay work begins from this status update.
