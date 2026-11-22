@@ -202,8 +202,134 @@ function Get-EventEvidence {
     }
 }
 
+function Add-DxDiagStageMarker {
+    param(
+        [Parameter(Mandatory = $true)][string]$Path,
+        [Parameter(Mandatory = $true)][string]$Stage,
+        $Details
+    )
+
+    $entry = [ordered]@{
+        TimestampUtc = [DateTime]::UtcNow.ToString('o')
+        Stage = $Stage
+    }
+    if ($null -ne $Details) {
+        $entry.Details = $Details
+    }
+
+    $entry | ConvertTo-Json -Depth 8 -Compress |
+        Add-Content -LiteralPath $Path -Encoding UTF8
+}
+
+function Invoke-BoundedDxDiagCleanup {
+    param(
+        [Parameter(Mandatory = $true)][string]$Path,
+        [Parameter(Mandatory = $true)][int]$TimeoutSeconds,
+        [Parameter(Mandatory = $true)][string]$MarkerPath
+    )
+
+    Add-DxDiagStageMarker -Path $MarkerPath -Stage 'DXDIAG_CLEANUP_STARTED' -Details ([ordered]@{
+        Path = $Path
+        TimeoutSeconds = $TimeoutSeconds
+    })
+
+    if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) {
+        Add-DxDiagStageMarker -Path $MarkerPath -Stage 'DXDIAG_CLEANUP_COMPLETED' -Details ([ordered]@{
+            Result = 'NotNeeded'
+        })
+        return [pscustomobject]@{
+            Status = 'NotNeeded'
+            ExitCode = $null
+            FileRemains = $false
+            Error = $null
+        }
+    }
+
+    $cleanupProcess = $null
+    try {
+        $powerShellPath = (Get-Process -Id $PID -ErrorAction Stop).Path
+        $escapedPath = $Path.Replace("'", "''")
+        $cleanupCommand = "Remove-Item -LiteralPath '$escapedPath' -Force -ErrorAction Stop"
+        $encodedCommand = [Convert]::ToBase64String(
+            [Text.Encoding]::Unicode.GetBytes($cleanupCommand)
+        )
+        $cleanupProcess = Start-Process -FilePath $powerShellPath -ArgumentList @(
+            '-NoLogo',
+            '-NoProfile',
+            '-NonInteractive',
+            '-EncodedCommand',
+            $encodedCommand
+        ) -PassThru
+
+        if (-not $cleanupProcess.WaitForExit($TimeoutSeconds * 1000)) {
+            try {
+                $cleanupProcess.Kill()
+                $cleanupProcess.WaitForExit()
+            }
+            catch {
+                # The timeout remains authoritative if termination reporting fails.
+            }
+
+            $fileRemains = Test-Path -LiteralPath $Path -PathType Leaf
+            Add-DxDiagStageMarker -Path $MarkerPath -Stage 'DXDIAG_CLEANUP_TIMEOUT' -Details ([ordered]@{
+                FileRemains = $fileRemains
+            })
+            return [pscustomobject]@{
+                Status = 'TimedOut'
+                ExitCode = $null
+                FileRemains = $fileRemains
+                Error = 'DxDiag cleanup exceeded its bounded timeout.'
+            }
+        }
+
+        $cleanupProcess.Refresh()
+        $exitCode = $cleanupProcess.ExitCode
+        $fileRemains = Test-Path -LiteralPath $Path -PathType Leaf
+        if ($exitCode -eq 0 -and -not $fileRemains) {
+            Add-DxDiagStageMarker -Path $MarkerPath -Stage 'DXDIAG_CLEANUP_COMPLETED' -Details ([ordered]@{
+                ExitCode = $exitCode
+                FileRemains = $false
+            })
+            return [pscustomobject]@{
+                Status = 'Completed'
+                ExitCode = $exitCode
+                FileRemains = $false
+                Error = $null
+            }
+        }
+
+        Add-DxDiagStageMarker -Path $MarkerPath -Stage 'DXDIAG_CLEANUP_FAILED' -Details ([ordered]@{
+            ExitCode = $exitCode
+            FileRemains = $fileRemains
+        })
+        return [pscustomobject]@{
+            Status = 'Failed'
+            ExitCode = $exitCode
+            FileRemains = $fileRemains
+            Error = 'DxDiag cleanup process did not remove the temporary file.'
+        }
+    }
+    catch {
+        $fileRemains = Test-Path -LiteralPath $Path -PathType Leaf
+        Add-DxDiagStageMarker -Path $MarkerPath -Stage 'DXDIAG_CLEANUP_FAILED' -Details ([ordered]@{
+            FileRemains = $fileRemains
+            Error = $_.Exception.Message
+        })
+        return [pscustomobject]@{
+            Status = 'Failed'
+            ExitCode = $null
+            FileRemains = $fileRemains
+            Error = $_.Exception.Message
+        }
+    }
+}
+
 function Get-DxDiagDisplayEvidence {
-    param([Parameter(Mandatory = $true)][string]$OutputDirectory)
+    param(
+        [Parameter(Mandatory = $true)][string]$OutputDirectory,
+        [Parameter(Mandatory = $true)][string]$MarkerPath,
+        [Parameter(Mandatory = $true)][int]$CleanupTimeoutSeconds
+    )
 
     $dxDiag = Join-Path $env:SystemRoot 'System32\dxdiag.exe'
     if (-not (Test-Path -LiteralPath $dxDiag -PathType Leaf)) {
@@ -212,65 +338,73 @@ function Get-DxDiagDisplayEvidence {
             ExitCode = $null
             Error = 'dxdiag.exe was not found.'
             DisplayLines = @()
+            Cleanup = [pscustomobject]@{
+                Status = 'NotNeeded'
+                ExitCode = $null
+                FileRemains = $false
+                Error = $null
+            }
         }
     }
 
     $rawPath = Join-Path $env:TEMP ("cce-dxdiag-{0}.txt" -f [guid]::NewGuid().ToString('N'))
+    $result = $null
     try {
         $arguments = "/whql:off /t `"$rawPath`""
         $process = Start-Process -FilePath $dxDiag -ArgumentList $arguments -Wait -PassThru
         if (-not (Test-Path -LiteralPath $rawPath -PathType Leaf)) {
-            return [pscustomobject]@{
+            $result = [pscustomobject]@{
                 Status = 'Unavailable'
                 ExitCode = $process.ExitCode
                 Error = 'dxdiag did not create its text report.'
                 DisplayLines = @()
             }
         }
+        else {
+            $patterns = @(
+                '^\s*Card name:',
+                '^\s*Manufacturer:',
+                '^\s*Chip type:',
+                '^\s*Display Memory:',
+                '^\s*Current Mode:',
+                '^\s*Driver Name:',
+                '^\s*Driver Version:',
+                '^\s*Driver Model:',
+                '^\s*Feature Levels:',
+                '^\s*DDI Version:',
+                '^\s*DirectDraw Acceleration:',
+                '^\s*Direct3D Acceleration:',
+                '^\s*AGP Texture Acceleration:',
+                '^\s*Miracast:',
+                '^\s*Hybrid Graphics:'
+            )
+            $lines = @(Get-Content -LiteralPath $rawPath | Where-Object {
+                $line = $_
+                @($patterns | Where-Object { $line -match $_ }).Count -gt 0
+            })
+            $lines | Set-Content -LiteralPath (Join-Path $OutputDirectory 'dxdiag-display.txt') -Encoding UTF8
 
-        $patterns = @(
-            '^\s*Card name:',
-            '^\s*Manufacturer:',
-            '^\s*Chip type:',
-            '^\s*Display Memory:',
-            '^\s*Current Mode:',
-            '^\s*Driver Name:',
-            '^\s*Driver Version:',
-            '^\s*Driver Model:',
-            '^\s*Feature Levels:',
-            '^\s*DDI Version:',
-            '^\s*DirectDraw Acceleration:',
-            '^\s*Direct3D Acceleration:',
-            '^\s*AGP Texture Acceleration:',
-            '^\s*Miracast:',
-            '^\s*Hybrid Graphics:'
-        )
-        $lines = @(Get-Content -LiteralPath $rawPath | Where-Object {
-            $line = $_
-            @($patterns | Where-Object { $line -match $_ }).Count -gt 0
-        })
-        $lines | Set-Content -LiteralPath (Join-Path $OutputDirectory 'dxdiag-display.txt') -Encoding UTF8
-
-        return [pscustomobject]@{
-            Status = 'Captured'
-            ExitCode = $process.ExitCode
-            Error = $null
-            DisplayLines = $lines
+            $result = [pscustomobject]@{
+                Status = 'Captured'
+                ExitCode = $process.ExitCode
+                Error = $null
+                DisplayLines = $lines
+            }
         }
     }
     catch {
-        return [pscustomobject]@{
+        $result = [pscustomobject]@{
             Status = 'Unavailable'
             ExitCode = $null
             Error = $_.Exception.Message
             DisplayLines = @()
         }
     }
-    finally {
-        if (Test-Path -LiteralPath $rawPath -PathType Leaf) {
-            Remove-Item -LiteralPath $rawPath -Force -ErrorAction SilentlyContinue
-        }
-    }
+
+    $cleanup = Invoke-BoundedDxDiagCleanup -Path $rawPath `
+        -TimeoutSeconds $CleanupTimeoutSeconds -MarkerPath $MarkerPath
+    $result | Add-Member -NotePropertyName Cleanup -NotePropertyValue $cleanup
+    return $result
 }
 
 if ([Environment]::OSVersion.Platform -ne [PlatformID]::Win32NT) {
@@ -331,6 +465,8 @@ $expectedHashes = [ordered]@{
 $runId = [DateTime]::UtcNow.ToString('yyyyMMddTHHmmssfffZ')
 $outputDirectory = Join-Path $EvidenceRoot $runId
 New-Item -ItemType Directory -Path $outputDirectory -Force | Out-Null
+$dxDiagStageMarkerPath = Join-Path $outputDirectory 'dxdiag-stage-markers.jsonl'
+$dxDiagCleanupTimeoutSeconds = 5
 
 Write-JsonFile -Path (Join-Path $outputDirectory 'network-preflight.json') -Value ([pscustomobject]@{
     Status = 'DisconnectedVerified'
@@ -477,8 +613,17 @@ $eventEvidence = @(
 )
 Write-JsonFile -Path (Join-Path $outputDirectory 'windows-events.json') -Value $eventEvidence
 
-$dxDiagEvidence = Get-DxDiagDisplayEvidence -OutputDirectory $outputDirectory
+Add-DxDiagStageMarker -Path $dxDiagStageMarkerPath -Stage 'DXDIAG_CALL_STARTED' -Details $null
+$dxDiagEvidence = Get-DxDiagDisplayEvidence -OutputDirectory $outputDirectory `
+    -MarkerPath $dxDiagStageMarkerPath `
+    -CleanupTimeoutSeconds $dxDiagCleanupTimeoutSeconds
+Add-DxDiagStageMarker -Path $dxDiagStageMarkerPath -Stage 'DXDIAG_RETURNED' -Details ([ordered]@{
+    Status = $dxDiagEvidence.Status
+    CleanupStatus = $dxDiagEvidence.Cleanup.Status
+})
+Add-DxDiagStageMarker -Path $dxDiagStageMarkerPath -Stage 'DXDIAG_STATUS_SERIALIZATION_STARTED' -Details $null
 Write-JsonFile -Path (Join-Path $outputDirectory 'dxdiag-status.json') -Value $dxDiagEvidence
+Add-DxDiagStageMarker -Path $dxDiagStageMarkerPath -Stage 'DXDIAG_STATUS_SERIALIZATION_COMPLETED' -Details $null
 
 $driversAfter = Get-TqDriverEvidence -ClientRoot $ClientDirectory
 Write-JsonFile -Path (Join-Path $outputDirectory 'tq-driver-status-after.json') -Value $driversAfter

@@ -1,7 +1,7 @@
 # Classic Evolution — technical status
 
-Updated 2026-11-22 after preparing the approved isolated DxDiag-only stage probe,
-continued from clean checkpoint `c291fa6`. The last code checkpoint remains
+Updated 2026-11-22 after the approved bounded-cleanup correction of the main 5517
+diagnostic, continued from clean checkpoint `fc44b83`. The last code checkpoint remains
 `496b943`; no C# source, project, package, SQL migration, client binary or client
 configuration changed. D-044–D-054 remain `PROPOSED`. This document separates
 static source observations, recorded tests, proposals and future requirements.
@@ -10,17 +10,17 @@ static source observations, recorded tests, proposals and future requirements.
 
 ### Current Task
 
-`ISOLATED DXDIAG-ONLY STAGE PROBE` — `IMPLEMENTED / FUNCTION-TESTED`, but not
-executed on Windows. The corrected Windows `CANCEL` run confirmed empty-array
-JSON output and again stopped after `dxdiag-display.txt`, before status output.
-The new probe contains no client-launch path, uses bounded DxDiag/raw-report/
-cleanup waits and durable UTC stage markers. The startup root cause remains
-`UNKNOWN`; no client launch is authorized and no gameplay phase is active.
+`MAIN 5517 DIAGNOSTIC BOUNDED DXDIAG CLEANUP` — `IMPLEMENTED / ISOLATED TESTED`,
+but the corrected main script has not run on Windows. The separate Windows
+DxDiag-only probe completed every stage and proved bounded child-process cleanup
+plus status serialization. The main script now uses that approach and durable
+DxDiag markers; its launch, process, hash and event logic is unchanged. Startup
+root cause remains `UNKNOWN`; no client launch is authorized.
 
 ### Last Verified Git Checkpoint
 
-- Starting/verified checkpoint: `c291fa6` (`fix: preserve incomplete 5517
-  diagnostic evidence`), with a clean working tree before probe preparation.
+- Starting/verified checkpoint: `fc44b83` (`test: add isolated dxdiag stage
+  probe`), with a clean working tree before the main-script correction.
 - Item-kernel decision checkpoint: `efe5c54` (`prepare item transaction kernel v1
   decisions`).
 - Architecture checkpoint: `4300974` (`define architecture ownership and system
@@ -145,6 +145,19 @@ cleanup waits and durable UTC stage markers. The startup root cause remains
   seconds by default, and performs temporary-file cleanup in a separate current-
   PowerShell process bounded to 5 seconds. It records cleanup completed/failed/
   timed-out separately and serializes a final probe summary.
+- Verified the authentic Windows probe archive by its owner-supplied SHA-256
+  `d3397aaef3ba09bd797d7220f81f8196008e3fb67886662748103a7d4d0034d2`.
+  All 21 UTC markers are ordered through `PROBE_COMPLETED`; DxDiag exited 0,
+  1,273 raw lines yielded 14 display lines, cleanup completed in a separate
+  bounded process with exit 0/no remaining file, status serialization completed,
+  and zero Play/AutoPatch/Conquer processes existed before/after. This proves the
+  isolated Windows path, not 5517 startup compatibility.
+- Replaced only the main diagnostic's direct in-process DxDiag temp deletion with
+  a private 5-second bounded child-PowerShell cleanup matching the verified
+  approach. Added `dxdiag-stage-markers.jsonl` around the DxDiag call, cleanup,
+  return and `dxdiag-status.json` serialization. Cleanup state is included in the
+  DxDiag status object. Existing client launch, WMI process tracking, hashes,
+  Windows events and security gates are unchanged.
 
 The architecture invariants D-034–D-043 remain `CONFIRMED`. D-044–D-054 remain
 `PROPOSED / awaiting approval`; none is `IMPLEMENTED` or `TESTED`. Confirmed
@@ -164,9 +177,9 @@ future/validation boundaries are D-055–D-064.
   absent. Execution reached `dxdiag-display.txt` but stopped before
   `dxdiag-status.json`; failure of temporary-file cleanup matches that boundary
   but remains `SUSPECTED`, not proven. No after-hash/driver evidence exists.
-- The isolated DxDiag-only probe has not run on Windows; its result is required
-  before changing the main diagnostic again. No further client attempt is
-  authorized.
+- The corrected main diagnostic has not completed a Windows no-client `CANCEL`
+  run. Transfer/execution in the VM remains a separate owner-controlled step;
+  no client attempt is authorized.
 - TCP, protocol handshake, authentication, character selection, world entry and
   movement remain `NOT TESTED`; the VM was intentionally offline. The Windows
   loopback-alias/portproxy dry run also remains `NOT TESTED` and must wait until
@@ -208,6 +221,16 @@ future/validation boundaries are D-055–D-064.
   The first timeout harness attempt was invalid because its mock returned Boolean
   from the real method's void overload; correcting only that temporary mock made
   the same probe test pass. No Windows DxDiag or client was executed.
+- Owner-run Windows DxDiag-only probe: `TESTED / PASS` for this narrow path only.
+  Result `Completed`, error null, DxDiag exit 0, cleanup `Completed`, raw file
+  absent, status JSON complete, and no tracked client process before/after.
+- Corrected main script in networkless official PowerShell 7.5 container with no
+  client mount: parser 0 errors; AST found three `Start-Process` calls, exactly
+  one unchanged `$playPath` call and no explicit AutoPatch/Conquer launch;
+  empty-array JSON `PASS`; mocked DxDiag capture exit 0; bounded cleanup
+  `Completed` with no remaining file; status JSON round trip `Captured` with
+  cleanup evidence; simulated timeout `TimedOut`; required durable markers
+  present. Top-level script and client launch were not executed.
 - Owner-run Windows 11 startup observation: `TESTED` only for hash verification,
   launcher display, PCA warning and disappearance of the three named processes.
   It is not a gameplay, TCP, handshake, login or compatibility PASS.
@@ -259,23 +282,27 @@ future/validation boundaries are D-055–D-064.
   are a blocking/terminating cleanup condition, exit-code/status-object access,
   status serialization, external interruption or a non-identical Windows script
   copy. None is yet `CONFIRMED`.
+- The isolated Windows probe eliminates inherent DxDiag wait, exit-code read,
+  display write, child-process cleanup and status serialization failures for its
+  controlled path. The old main-script failure remains `SUSPECTED` as an
+  in-process cleanup/interruption interaction until the corrected main `CANCEL`
+  run completes; it is not a confirmed 5517 startup cause.
 
 ### Files Changed
 
-This task adds `scripts/phase6/Invoke-DxDiagStageProbe.ps1` and changes this
-status file plus their mechanical entries in `SOURCE_MANIFEST.sha256`. The main
-diagnostic, C#, project, package, SQL, client binary and client configuration are
+This task changes `scripts/phase6/Invoke-5517StartupDiagnostic.ps1`, this status
+file and their mechanical entries in `SOURCE_MANIFEST.sha256`. The separate
+probe, C#, project, package, SQL, client binary and client configuration are
 unchanged.
 
 ### Next Exact Action
 
-After owner review, run only `Invoke-DxDiagStageProbe.ps1` in the existing offline
-Windows VM as the standard user. Expected output is one timestamped directory
-with `stage-markers.jsonl`, `dxdiag-display.txt` and `probe-summary.json`. The
-last marker reached identifies exit-code, cleanup or serialization boundary; no
-Play, AutoPatch or Conquer process may exist before or after. Stop after returning
-this evidence. Do not run the main diagnostic or launch the client; both require
-separate approval.
+After owner review and explicit transfer approval, verify the corrected main
+script hash in the existing offline Windows VM and run it only with `CANCEL`, not
+`START`. Acceptance requires valid empty process arrays, completed DxDiag cleanup/
+return/status markers, `dxdiag-status.json`, post-driver/hash evidence, complete
+summary with `ExecutedClient=false`, matching hashes and no tracked client
+process. Stop after returning evidence; no client launch is approved.
 
 ### Blocked Items
 
@@ -284,9 +311,9 @@ separate approval.
 - Real client path: `BLOCKED` first by the unknown immediate startup exit, then by
   Windows validation of the proposed loopback alias/portproxy. Network/login work
   must not be mixed into the startup diagnostic.
-- Controlled diagnostic classification is `BLOCKED` on the Windows execution of
-  the isolated DxDiag-only probe. Prior incomplete runs remain preserved and do
-  not prove startup or root cause.
+- Controlled diagnostic classification is `BLOCKED` on the corrected main
+  Windows `CANCEL` run. Prior incomplete runs remain preserved and do not prove
+  startup or root cause.
 - Guide, incident detection, Test Orchestrator, six agents and dashboards:
   `BLOCKED` by implementation approval, durable Test realm/data/audit and O-018
   operational details.
@@ -296,9 +323,10 @@ separate approval.
 
 ### Required User Approvals
 
-1. Preparation is approved; Windows execution of the DxDiag-only probe awaits
-   owner review. No new `Play.exe` attempt is approved. Any later `START`, retry
-   or different startup method requires separate owner approval.
+1. Main-script correction is approved and prepared; transfer/execution of its
+   Windows `CANCEL` run awaits owner review. No new `Play.exe` attempt is
+   approved. Any later `START`, retry or different startup method requires
+   separate owner approval.
 2. After startup cause/result classification, separately decide whether 5517
    remains the runtime candidate. Endpoint redirection and the physical seed
    observation remain later approvals, not part of the diagnostic.
