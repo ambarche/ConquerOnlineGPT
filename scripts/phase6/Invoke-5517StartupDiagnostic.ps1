@@ -13,10 +13,13 @@ $ErrorActionPreference = 'Stop'
 function Write-JsonFile {
     param(
         [Parameter(Mandatory = $true)][string]$Path,
-        [Parameter(Mandatory = $true)]$Value
+        [Parameter(Mandatory = $true)]
+        [AllowEmptyCollection()]
+        $Value
     )
 
-    $Value | ConvertTo-Json -Depth 12 | Set-Content -LiteralPath $Path -Encoding UTF8
+    $json = ConvertTo-Json -InputObject $Value -Depth 12
+    Set-Content -LiteralPath $Path -Value $json -Encoding UTF8
 }
 
 function Get-FileEvidence {
@@ -265,7 +268,7 @@ function Get-DxDiagDisplayEvidence {
     }
     finally {
         if (Test-Path -LiteralPath $rawPath -PathType Leaf) {
-            Remove-Item -LiteralPath $rawPath -Force
+            Remove-Item -LiteralPath $rawPath -Force -ErrorAction SilentlyContinue
         }
     }
 }
