@@ -15,11 +15,22 @@ function Write-JsonFile {
         [Parameter(Mandatory = $true)][string]$Path,
         [Parameter(Mandatory = $true)]
         [AllowEmptyCollection()]
-        $Value
+        $Value,
+        [string]$StageMarkerPath
     )
 
+    if (-not [string]::IsNullOrWhiteSpace($StageMarkerPath)) {
+        Add-DxDiagStageMarker -Path $StageMarkerPath -Stage 'DXDIAG_STATUS_CONVERT_STARTED' -Details $null
+    }
     $json = ConvertTo-Json -InputObject $Value -Depth 12
+    if (-not [string]::IsNullOrWhiteSpace($StageMarkerPath)) {
+        Add-DxDiagStageMarker -Path $StageMarkerPath -Stage 'DXDIAG_STATUS_CONVERT_COMPLETED' -Details $null
+        Add-DxDiagStageMarker -Path $StageMarkerPath -Stage 'DXDIAG_STATUS_WRITE_STARTED' -Details $null
+    }
     Set-Content -LiteralPath $Path -Value $json -Encoding UTF8
+    if (-not [string]::IsNullOrWhiteSpace($StageMarkerPath)) {
+        Add-DxDiagStageMarker -Path $StageMarkerPath -Stage 'DXDIAG_STATUS_WRITE_COMPLETED' -Details $null
+    }
 }
 
 function Get-FileEvidence {
@@ -622,7 +633,8 @@ Add-DxDiagStageMarker -Path $dxDiagStageMarkerPath -Stage 'DXDIAG_RETURNED' -Det
     CleanupStatus = $dxDiagEvidence.Cleanup.Status
 })
 Add-DxDiagStageMarker -Path $dxDiagStageMarkerPath -Stage 'DXDIAG_STATUS_SERIALIZATION_STARTED' -Details $null
-Write-JsonFile -Path (Join-Path $outputDirectory 'dxdiag-status.json') -Value $dxDiagEvidence
+Write-JsonFile -Path (Join-Path $outputDirectory 'dxdiag-status.json') -Value $dxDiagEvidence `
+    -StageMarkerPath $dxDiagStageMarkerPath
 Add-DxDiagStageMarker -Path $dxDiagStageMarkerPath -Stage 'DXDIAG_STATUS_SERIALIZATION_COMPLETED' -Details $null
 
 $driversAfter = Get-TqDriverEvidence -ClientRoot $ClientDirectory

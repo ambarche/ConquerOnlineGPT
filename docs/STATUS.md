@@ -1,27 +1,28 @@
 # Classic Evolution — technical status
 
-Updated 2026-11-23 after preparing the approved standalone ConvertToJsonWithoutJob
-probe, continued from clean checkpoint `42205d5`. The last code checkpoint remains
-`496b943`; no C# source, project, package, SQL migration, client binary or client
-configuration changed. D-044–D-054 remain `PROPOSED`. This document separates
-static source observations, recorded tests, proposals and future requirements.
+Updated 2026-11-23 after adding the approved fine-grained DxDiag status markers to
+the main diagnostic, continued from clean checkpoint `e3cd02c`. The last C# code
+checkpoint remains `496b943`; no C# source, project, package, SQL migration,
+client binary or client configuration changed. D-044–D-054 remain `PROPOSED`.
+This document separates static source observations, recorded tests, proposals and
+future requirements.
 
 ## Continuity dashboard
 
 ### Current Task
 
-`CONVERTTOJSON WITHOUT JOB PROBE` — `IMPLEMENTED / ISOLATED TESTED / NOT WINDOWS
-TESTED`. The prior Windows JSON-only probe timed out after entering conversion,
-but its timeout marker appeared only after the synchronous `Stop-Job` returned.
-The new standalone probe separates the exact conversion from PowerShell Job APIs
-by using one standard child PowerShell process controlled through .NET Process.
-It does not start DxDiag or a client executable. The main diagnostic and prior
-probe are unchanged. Startup root cause remains `UNKNOWN`.
+`MAIN DXDIAG STATUS CONVERT/WRITE MARKERS` — `IMPLEMENTED / ISOLATED TESTED / NOT
+WINDOWS TESTED`. The successful Windows no-job probe excludes the exact status
+object and ConvertTo-Json as a general failure on that host, but not a main-host
+state or Job-context problem. The main diagnostic now preserves its existing JSON
+shape/write behavior while recording durable markers immediately before/after
+conversion and write. Launch, monitoring, DxDiag cleanup, hashes and Windows
+events are unchanged. Startup root cause remains `UNKNOWN`.
 
 ### Last Verified Git Checkpoint
 
-- Starting/verified checkpoint: `42205d5` (`test: add dxdiag status json probe`),
-  with a clean working tree before adding the no-job conversion probe.
+- Starting/verified checkpoint: `e3cd02c` (`test: add no-job json conversion
+  probe`), with a clean working tree before the main diagnostic marker change.
 - Item-kernel decision checkpoint: `efe5c54` (`prepare item transaction kernel v1
   decisions`).
 - Architecture checkpoint: `4300974` (`define architecture ownership and system
@@ -187,6 +188,20 @@ probe are unchanged. Startup root cause remains `UNKNOWN`.
   `Start-Process` command. It records child PID, UTC timestamps, elapsed times,
   exit code/errors, before/after conversion markers and bounded timeout/kill
   evidence without using JSON conversion for the controller summary.
+- Verified the authentic Windows no-job evidence archive by SHA-256
+  `33f4b4c9352c849bb304203f5ba79ba114bbeeab52df56fcc044081bfee85cd1`.
+  Its four files pin the expected script/input hashes, Windows PowerShell path and
+  14 input lines. The child exited 0, conversion completed in 147 ms, total time
+  was 410 ms, JSON has the expected `Captured`/cleanup structure, no termination
+  was attempted and no client/DxDiag process ran. Its stderr is only the benign
+  PowerShell first-use progress CLIXML. This excludes general conversion/object
+  failure, not a Job-runspace or long-lived-main-host interaction.
+- Updated only the existing main diagnostic JSON writer with an optional marker
+  path used by `dxdiag-status.json`. It now records literal durable UTC stages
+  `DXDIAG_STATUS_CONVERT_STARTED/COMPLETED` and
+  `DXDIAG_STATUS_WRITE_STARTED/COMPLETED` around the existing two operations.
+  Existing outer serialization markers and JSON structure remain unchanged; no
+  Job, probe, fixed machine path or parallel serializer was added.
 
 The architecture invariants D-034–D-043 remain `CONFIRMED`. D-044–D-054 remain
 `PROPOSED / awaiting approval`; none is `IMPLEMENTED` or `TESTED`. Confirmed
@@ -206,10 +221,10 @@ future/validation boundaries are D-055–D-064.
   absent. Execution reached `dxdiag-display.txt` but stopped before
   `dxdiag-status.json`; failure of temporary-file cleanup matches that boundary
   but remains `SUSPECTED`, not proven. No after-hash/driver evidence exists.
-- The JSON-only probe ran in Windows and timed out, but its unmarked
-  `Wait-Job`/`Stop-Job` interval prevents attribution to JSON conversion. The
-  no-job conversion probe has not been transferred to or run in Windows. No new
-  main-diagnostic, DxDiag or client attempt is authorized.
+- The Job-based JSON probe timed out, but its unmarked `Wait-Job`/`Stop-Job`
+  interval prevents attribution. The no-job conversion probe passed on Windows.
+  The corrected main diagnostic has not run in Windows; no new main diagnostic,
+  DxDiag or client attempt is authorized without owner approval.
 - TCP, protocol handshake, authentication, character selection, world entry and
   movement remain `NOT TESTED`; the VM was intentionally offline. The Windows
   loopback-alias/portproxy dry run also remains `NOT TESTED` and must wait until
@@ -281,6 +296,17 @@ future/validation boundaries are D-055–D-064.
   30-second sleep process did not exit before its 250 ms mock limit and was
   terminated/confirmed by .NET Process in 255 ms total. This is isolated/mock
   evidence, not a Windows VM result.
+- Owner-run Windows no-job probe: `TESTED / PASS` for the exact conversion-only
+  boundary. Expected script/input hashes, 14 lines, Windows PowerShell, child PID,
+  exit 0, 147 ms conversion, 410 ms total, both markers, valid JSON and zero
+  client processes are confirmed. This is not a main-diagnostic or client test.
+- Corrected main diagnostic in a networkless, read-only PowerShell 7.5 container
+  with no client mount: whole-file parser 0 errors; the exact 14-line status object
+  retained its JSON/cleanup shape; empty arrays remain exact `[]`; the four
+  markers appeared once and in order. Simulated conversion failure stopped after
+  `CONVERT_STARTED`; simulated Set-Content failure stopped after `WRITE_STARTED`.
+  No new Start/Wait/Stop-Job command exists, both historical WMI subscription
+  `Remove-Job` calls remain, and no DxDiag/client/top-level script was executed.
 - Owner-run Windows 11 startup observation: `TESTED` only for hash verification,
   launcher display, PCA warning and disappearance of the three named processes.
   It is not a gameplay, TCP, handshake, login or compatibility PASS.
@@ -340,32 +366,36 @@ future/validation boundaries are D-055–D-064.
 - The bounded-CANCEL evidence further narrows the stop to the interval after
   `DXDIAG_STATUS_SERIALIZATION_STARTED` and before the file is visible. Whether
   `ConvertTo-Json`, `Set-Content` or an external interruption is responsible is
-  still `UNKNOWN`; the JSON-only Windows probe is designed to distinguish these
-  stages without running DxDiag or the client.
+  still `UNKNOWN`; the attempted Job-based JSON-only probe could not distinguish
+  them because its own lifecycle timed out.
 - The Windows JSON-only run does not complete that distinction: its timeout marker
   is written only after synchronous `Stop-Job`. The 124.8577686-second interval
   therefore covers conversion plus `Wait-Job` and `Stop-Job`; `Remove-Job` cannot
   explain it because the final controller/summary work completed milliseconds
   afterward. A roughly 120-second Stop-Job lifecycle delay is `SUSPECTED`, while
-  conversion failure remains `UNKNOWN` pending the no-job Windows result.
+  the cause of the Job child's missing completion remains `UNKNOWN` despite the
+  successful no-job Windows conversion.
+- The no-job Windows PASS now excludes the exact object and ConvertTo-Json as a
+  general host failure. It does not determine why the Job child failed to reach
+  its completion marker or whether `Wait-Job` versus synchronous `Stop-Job`
+  consumed the roughly 125-second interval. The corrected main markers are needed
+  to distinguish conversion from Set-Content in the original long-lived process.
 
 ### Files Changed
 
-This task adds `scripts/phase6/Invoke-ConvertToJsonWithoutJobProbe.ps1` and changes
-this status file plus their mechanical entries in `SOURCE_MANIFEST.sha256`. The
-main diagnostic, prior probes, C#, project, package, SQL, client binary and client
-configuration are unchanged.
+This task changes only `scripts/phase6/Invoke-5517StartupDiagnostic.ps1`, this
+status file and their mechanical entries in `SOURCE_MANIFEST.sha256`. Prior probes,
+C#, project, package, SQL, client binary and client configuration are unchanged.
 
 ### Next Exact Action
 
-After owner review and explicit transfer approval, copy only the no-job probe to
-the existing offline Windows VM, verify its SHA-256, and run it against the exact
-preserved display file as a standard user. Acceptance requires the pinned input
-SHA and 14 lines, child PID/start/end UTC, exit 0 within five seconds, both
-conversion markers, `Result=Completed`, valid JSON on child stdout and zero
-tracked client processes. A timeout is evidence rather than PASS and must include
-bounded termination state. Stop after returning evidence; DxDiag, Job cmdlets and
-client launch remain prohibited.
+After owner review and explicit transfer approval, apply the displayed minimal
+diff to the existing offline Windows copy, verify the new main-script SHA-256 and
+run the main diagnostic only with `CANCEL`. Acceptance requires
+`ExecutedClient=false`, unchanged client hashes/zero tracked client processes and
+an exact last durable marker identifying conversion versus write. Full completion
+requires all four new stages, the existing serialization-completed marker and
+final summary. Stop after returning evidence; no client launch is approved.
 
 ### Blocked Items
 
@@ -374,9 +404,9 @@ client launch remain prohibited.
 - Real client path: `BLOCKED` first by the unknown immediate startup exit, then by
   Windows validation of the proposed loopback alias/portproxy. Network/login work
   must not be mixed into the startup diagnostic.
-- Controlled diagnostic classification is `BLOCKED` on the no-job Windows
-  conversion result. Prior runs remain preserved and do not prove startup or root
-  cause.
+- Controlled diagnostic classification is `BLOCKED` on the corrected main
+  Windows `CANCEL` result. Prior runs remain preserved and do not prove startup or
+  root cause.
 - Guide, incident detection, Test Orchestrator, six agents and dashboards:
   `BLOCKED` by implementation approval, durable Test realm/data/audit and O-018
   operational details.
@@ -386,9 +416,9 @@ client launch remain prohibited.
 
 ### Required User Approvals
 
-1. The no-job conversion probe is prepared; its transfer/execution in Windows
-   awaits owner review. DxDiag, the main diagnostic, the Job-based probe and every
-   new `Play.exe` attempt remain unapproved. Any later retry or different method
+1. The main marker correction is prepared; transfer/application and a Windows
+   `CANCEL` execution await owner review. The Job-based probe and every new
+   `Play.exe` attempt remain unapproved. Any later retry or different method
    requires separate owner approval.
 2. After startup cause/result classification, separately decide whether 5517
    remains the runtime candidate. Endpoint redirection and the physical seed
