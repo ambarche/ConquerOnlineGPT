@@ -369,6 +369,7 @@ function Get-DxDiagDisplayEvidence {
                 ExitCode = $process.ExitCode
                 Error = 'dxdiag did not create its text report.'
                 DisplayLines = @()
+                Cleanup = $null
             }
         }
         else {
@@ -400,6 +401,7 @@ function Get-DxDiagDisplayEvidence {
                 ExitCode = $process.ExitCode
                 Error = $null
                 DisplayLines = $lines
+                Cleanup = $null
             }
         }
     }
@@ -409,12 +411,13 @@ function Get-DxDiagDisplayEvidence {
             ExitCode = $null
             Error = $_.Exception.Message
             DisplayLines = @()
+            Cleanup = $null
         }
     }
 
     $cleanup = Invoke-BoundedDxDiagCleanup -Path $rawPath `
         -TimeoutSeconds $CleanupTimeoutSeconds -MarkerPath $MarkerPath
-    $result | Add-Member -NotePropertyName Cleanup -NotePropertyValue $cleanup
+    $result.Cleanup = $cleanup
     return $result
 }
 

@@ -1,7 +1,7 @@
 # Classic Evolution — technical status
 
-Updated 2026-11-23 after adding the approved fine-grained DxDiag status markers to
-the main diagnostic, continued from clean checkpoint `e3cd02c`. The last C# code
+Updated 2026-11-23 after the approved DxDiag Cleanup property predeclaration in
+the main diagnostic, continued from clean checkpoint `0c3178b`. The last C# code
 checkpoint remains `496b943`; no C# source, project, package, SQL migration,
 client binary or client configuration changed. D-044–D-054 remain `PROPOSED`.
 This document separates static source observations, recorded tests, proposals and
@@ -11,18 +11,19 @@ future requirements.
 
 ### Current Task
 
-`MAIN DXDIAG STATUS CONVERT/WRITE MARKERS` — `IMPLEMENTED / ISOLATED TESTED / NOT
-WINDOWS TESTED`. The successful Windows no-job probe excludes the exact status
-object and ConvertTo-Json as a general failure on that host, but not a main-host
-state or Job-context problem. The main diagnostic now preserves its existing JSON
-shape/write behavior while recording durable markers immediately before/after
-conversion and write. Launch, monitoring, DxDiag cleanup, hashes and Windows
-events are unchanged. Startup root cause remains `UNKNOWN`.
+`DXDIAG CLEANUP PROPERTY PREDECLARATION` — `IMPLEMENTED / ISOLATED TESTED / NOT
+WINDOWS TESTED`. Two marker-enabled main CANCEL runs, including one after VM
+restart, stopped after `DXDIAG_STATUS_CONVERT_STARTED`; the exact input and seven
+other evidence files were byte-identical. The main function now predeclares its
+Cleanup property in every result shape and assigns the cleanup object directly,
+matching the successful no-job construction without changing JSON fields or
+values. Launch, cleanup behavior, monitoring, network/hashes and events are
+unchanged. Root cause remains `UNKNOWN`; Add-Member/ETS is only `SUSPECTED`.
 
 ### Last Verified Git Checkpoint
 
-- Starting/verified checkpoint: `e3cd02c` (`test: add no-job json conversion
-  probe`), with a clean working tree before the main diagnostic marker change.
+- Starting/verified checkpoint: `0c3178b` (`test: mark main dxdiag json stages`),
+  with a clean working tree before the Cleanup construction change.
 - Item-kernel decision checkpoint: `efe5c54` (`prepare item transaction kernel v1
   decisions`).
 - Architecture checkpoint: `4300974` (`define architecture ownership and system
@@ -202,6 +203,22 @@ events are unchanged. Startup root cause remains `UNKNOWN`.
   `DXDIAG_STATUS_WRITE_STARTED/COMPLETED` around the existing two operations.
   Existing outer serialization markers and JSON structure remain unchanged; no
   Job, probe, fixed machine path or parallel serializer was added.
+- Verified the marker-enabled Windows CANCEL archive by SHA-256
+  `fa5813bcc1c2f193346db86fe45d5e29d5694b8ef39031564cac9a3eb07986eb`.
+  DxDiag cleanup completed with exit 0; the last marker is
+  `DXDIAG_STATUS_CONVERT_STARTED`; eight before-hashes match, network is
+  disconnected, process arrays are empty and summary/after evidence is absent.
+- Verified the post-restart CANCEL archive by SHA-256
+  `46743ca72737c1bed1238431e733741d6c235082bfb35f456df7df78f4c8ed81`.
+  It reproduces the exact last marker. Seven comparable files are byte-identical
+  to the prior attempt; only timestamps/temp GUIDs and the process snapshot differ.
+  Restart reduced the PowerShell snapshot from seven processes to three but did
+  not alter the stop, so stale process accumulation is not a sufficient cause.
+- Updated only `Get-DxDiagDisplayEvidence`: the three result constructions that
+  lacked Cleanup now predeclare `Cleanup=$null`; the later `Add-Member` was
+  replaced with `$result.Cleanup=$cleanup`. The early missing-executable branch
+  already had Cleanup and was not duplicated. JSON property order, fields and
+  values remain `Status, ExitCode, Error, DisplayLines, Cleanup`.
 
 The architecture invariants D-034–D-043 remain `CONFIRMED`. D-044–D-054 remain
 `PROPOSED / awaiting approval`; none is `IMPLEMENTED` or `TESTED`. Confirmed
@@ -221,10 +238,11 @@ future/validation boundaries are D-055–D-064.
   absent. Execution reached `dxdiag-display.txt` but stopped before
   `dxdiag-status.json`; failure of temporary-file cleanup matches that boundary
   but remains `SUSPECTED`, not proven. No after-hash/driver evidence exists.
-- The Job-based JSON probe timed out, but its unmarked `Wait-Job`/`Stop-Job`
-  interval prevents attribution. The no-job conversion probe passed on Windows.
-  The corrected main diagnostic has not run in Windows; no new main diagnostic,
-  DxDiag or client attempt is authorized without owner approval.
+- The Job-based JSON probe timed out, while the no-job conversion passed on
+  Windows. The marker-enabled main diagnostic reproduced the conversion boundary
+  twice, including after restart. The Cleanup-predeclared main script has not run
+  in Windows; no new diagnostic, DxDiag or client attempt is authorized without
+  owner approval.
 - TCP, protocol handshake, authentication, character selection, world entry and
   movement remain `NOT TESTED`; the VM was intentionally offline. The Windows
   loopback-alias/portproxy dry run also remains `NOT TESTED` and must wait until
@@ -307,6 +325,17 @@ future/validation boundaries are D-055–D-064.
   `CONVERT_STARTED`; simulated Set-Content failure stopped after `WRITE_STARTED`.
   No new Start/Wait/Stop-Job command exists, both historical WMI subscription
   `Remove-Job` calls remain, and no DxDiag/client/top-level script was executed.
+- Owner-run marker-enabled main CANCEL: `TESTED / INCOMPLETE` twice. Both runs
+  reached captured DxDiag plus completed cleanup/exit 0 and then stopped after
+  `DXDIAG_STATUS_CONVERT_STARTED`; the second followed a VM restart. Neither is a
+  client test, neither produced summary/after evidence, and neither proves a
+  ConvertTo-Json exception, hang or process termination mechanism.
+- Cleanup-predeclared function in a networkless, read-only PowerShell 7.5
+  container: whole-file parser 0 errors; exactly three new null predeclarations,
+  no Add-Member in the function and one direct assignment. Mocked
+  missing-executable, missing-report, captured and Start-Process-failure branches
+  all retained exactly one Cleanup property and identical root/cleanup JSON
+  fields/order; captured retained all 14 display lines. No DxDiag/client ran.
 - Owner-run Windows 11 startup observation: `TESTED` only for hash verification,
   launcher display, PCA warning and disappearance of the three named processes.
   It is not a gameplay, TCP, handshake, login or compatibility PASS.
@@ -378,8 +407,13 @@ future/validation boundaries are D-055–D-064.
 - The no-job Windows PASS now excludes the exact object and ConvertTo-Json as a
   general host failure. It does not determine why the Job child failed to reach
   its completion marker or whether `Wait-Job` versus synchronous `Stop-Job`
-  consumed the roughly 125-second interval. The corrected main markers are needed
-  to distinguish conversion from Set-Content in the original long-lived process.
+  consumed the roughly 125-second interval. The main markers now place both
+  controlled main stops inside conversion, but do not identify the mechanism.
+- The marker-enabled main process stopped at conversion in two controlled runs,
+  including after restart, but there is still no correlated main PID/exit/thread
+  evidence. Source analysis shows only scalar/string-array PSCustomObject data.
+  The one concrete construction difference from the successful no-job object was
+  late Cleanup insertion through Add-Member; it is `SUSPECTED`, not confirmed.
 
 ### Files Changed
 
@@ -389,13 +423,13 @@ C#, project, package, SQL, client binary and client configuration are unchanged.
 
 ### Next Exact Action
 
-After owner review and explicit transfer approval, apply the displayed minimal
-diff to the existing offline Windows copy, verify the new main-script SHA-256 and
-run the main diagnostic only with `CANCEL`. Acceptance requires
-`ExecutedClient=false`, unchanged client hashes/zero tracked client processes and
-an exact last durable marker identifying conversion versus write. Full completion
-requires all four new stages, the existing serialization-completed marker and
-final summary. Stop after returning evidence; no client launch is approved.
+After owner review and explicit transfer approval, apply the Cleanup-only diff to
+the existing offline Windows copy, verify the new main-script SHA-256 and run only
+`CANCEL`. If conversion/write completes, Add-Member/ETS construction is a
+confirmed trigger or required condition. If it again stops at `CONVERT_STARTED`,
+that construction difference is rejected and process/runspace correlation becomes
+the next boundary. Full completion still requires all serialization stages,
+summary, after-hashes and zero client execution.
 
 ### Blocked Items
 
@@ -404,9 +438,9 @@ final summary. Stop after returning evidence; no client launch is approved.
 - Real client path: `BLOCKED` first by the unknown immediate startup exit, then by
   Windows validation of the proposed loopback alias/portproxy. Network/login work
   must not be mixed into the startup diagnostic.
-- Controlled diagnostic classification is `BLOCKED` on the corrected main
-  Windows `CANCEL` result. Prior runs remain preserved and do not prove startup or
-  root cause.
+- Controlled diagnostic classification is `BLOCKED` on the Cleanup-predeclared
+  main Windows `CANCEL` result. Prior runs remain preserved and do not prove
+  startup or root cause.
 - Guide, incident detection, Test Orchestrator, six agents and dashboards:
   `BLOCKED` by implementation approval, durable Test realm/data/audit and O-018
   operational details.
@@ -416,9 +450,9 @@ final summary. Stop after returning evidence; no client launch is approved.
 
 ### Required User Approvals
 
-1. The main marker correction is prepared; transfer/application and a Windows
-   `CANCEL` execution await owner review. The Job-based probe and every new
-   `Play.exe` attempt remain unapproved. Any later retry or different method
+1. The Cleanup construction correction is prepared; transfer/application and a
+   Windows `CANCEL` execution await owner review. The Job-based probe and every
+   new `Play.exe` attempt remain unapproved. Any later retry or different method
    requires separate owner approval.
 2. After startup cause/result classification, separately decide whether 5517
    remains the runtime candidate. Endpoint redirection and the physical seed
