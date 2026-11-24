@@ -127,7 +127,35 @@
           "ClassicEvolution.Handoff": "[1.0.0, )"
         }
       },
+      "classicevolution.core": {
+        "type": "Project"
+      },
+      "classicevolution.gameplay": {
+        "type": "Project"
+      },
       "classicevolution.handoff": {
+        "type": "Project"
+      },
+      "classicevolution.operations": {
+        "type": "Project"
+      },
+      "classicevolution.protocol5165": {
+        "type": "Project"
+      },
+      "classicevolution.server": {
+        "type": "Project",
+        "dependencies": {
+          "ClassicEvolution.Accounts": "[1.0.0, )",
+          "ClassicEvolution.Authentication": "[1.0.0, )",
+          "ClassicEvolution.Core": "[1.0.0, )",
+          "ClassicEvolution.Gameplay": "[1.0.0, )",
+          "ClassicEvolution.Handoff": "[1.0.0, )",
+          "ClassicEvolution.Operations": "[1.0.0, )",
+          "ClassicEvolution.Protocol5165": "[1.0.0, )",
+          "ClassicEvolution.Transport": "[1.0.0, )"
+        }
+      },
+      "classicevolution.transport": {
         "type": "Project"
       }
     }
