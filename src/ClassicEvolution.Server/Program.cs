@@ -34,6 +34,7 @@ try
         Console.WriteLine("  --realm-config <path>   Strict private GMTest realm (default: installation root).");
         Console.WriteLine("  --listen-port <port>    Loopback TCP port, 1024..65535 (default: 9959).");
         Console.WriteLine("  --browser-login-port <port>  Optional loopback browser account login (GMTest only).");
+        Console.WriteLine("  --gmtest-5517-client-root <path>  Opt-in read-only verified Twin City static entry; requires browser login.");
         return 0;
     }
 
@@ -254,6 +255,12 @@ internal static class AuthoritativeServerBootstrap
         BootstrapOptions bootstrap = ParseArguments(args);
         ProjectSettings project = SettingsLoader.Load(bootstrap.ServerConfigPath);
         RealmConfiguration realm = RealmConfigurationLoader.Load(bootstrap.RealmConfigPath);
+        if (bootstrap.Gmtest5517ClientRoot is not null &&
+            !string.Equals(realm.RealmId, "gmtest", StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException("Physical Twin City static entry is GMTest-only.");
+        WorldSessionRegistry? world = bootstrap.Gmtest5517ClientRoot is string clientRoot
+            ? new WorldSessionRegistry(TwinCityWorldEntryLoader.LoadVerified5517Client(clientRoot))
+            : null;
         string databaseConnection = await new EnvironmentSecretProvider()
             .GetRequiredAsync(realm.DatabaseCredential).ConfigureAwait(false);
         await using PostgresAccountStore accounts = await PostgresAccountStore.OpenAsync(
@@ -285,8 +292,8 @@ internal static class AuthoritativeServerBootstrap
             new IPEndPoint(IPAddress.Loopback, bootstrap.ListenPort),
             transportOptions, new BootstrapSessionHandler(authentication));
         await using BrowserLoginHost? browser = bootstrap.BrowserLoginPort is int browserPort
-            ? await BrowserLoginHost.StartAsync(browserPort, authentication, handoff, characters)
-                .ConfigureAwait(false)
+            ? await BrowserLoginHost.StartAsync(browserPort, authentication, handoff, characters,
+                worldRegistry: world).ConfigureAwait(false)
             : null;
         var stopped = new TaskCompletionSource(
             TaskCreationOptions.RunContinuationsAsynchronously);
@@ -312,7 +319,8 @@ internal static class AuthoritativeServerBootstrap
                 accounts = "persistent-postgresql",
                 authentication = "composed-no-packet-adapter",
                 gameplayRuntime = "not-implemented",
-                browserLogin = bootstrap.BrowserLoginPort is null ? "disabled" : "loopback-account-auth-only"
+                browserLogin = bootstrap.BrowserLoginPort is null ? "disabled" : "loopback-account-auth-only",
+                gmtestWorld = world is null ? "sandbox" : "verified-twin-city-static-entry"
             });
             await stopped.Task.ConfigureAwait(false);
         }
@@ -340,6 +348,7 @@ internal static class AuthoritativeServerBootstrap
             "config", "realms", "gmtest.json");
         int listenPort = DefaultListenPort;
         int? browserLoginPort = null;
+        string? gmtest5517ClientRoot = null;
         for (int index = 0; index < args.Length; index++)
         {
             switch (args[index])
@@ -360,13 +369,20 @@ internal static class AuthoritativeServerBootstrap
                     && parsedBrowserPort is >= 1024 and <= 65_535:
                     browserLoginPort = parsedBrowserPort;
                     break;
+                case "--gmtest-5517-client-root" when index + 1 < args.Length
+                    && !string.IsNullOrWhiteSpace(args[index + 1]):
+                    gmtest5517ClientRoot = args[++index];
+                    break;
                 default:
                     throw new ArgumentException("Unsupported or invalid server option. Use --help.");
             }
         }
         if (browserLoginPort == listenPort)
             throw new ArgumentException("Browser login and transport ports must be different.");
-        return new(serverConfigPath, realmConfigPath, listenPort, browserLoginPort);
+        if (gmtest5517ClientRoot is not null && browserLoginPort is null)
+            throw new ArgumentException("Twin City GMTest entry requires --browser-login-port.");
+        return new(serverConfigPath, realmConfigPath, listenPort, browserLoginPort,
+            gmtest5517ClientRoot);
     }
 
     private static void WriteEvent<T>(T value) =>
@@ -374,7 +390,7 @@ internal static class AuthoritativeServerBootstrap
 
     private sealed record BootstrapOptions(
         string ServerConfigPath, string RealmConfigPath, int ListenPort,
-        int? BrowserLoginPort);
+        int? BrowserLoginPort, string? Gmtest5517ClientRoot);
 
     private sealed class BootstrapSessionHandler : ITransportSessionHandler
     {
