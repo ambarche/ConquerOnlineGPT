@@ -68,5 +68,22 @@ public static class GameMapIndex
         return twin;
     }
 
+    /// <summary>
+    /// Physical 5517 GameMap.dat points to its compressed .7z client asset;
+    /// it is not the on-disk collision geometry. Only the validated separately
+    /// pinned newplain.DMap may serve the floor decoder.
+    /// </summary>
+    public static GameMapEntry RequireTwinCity5517(
+        IReadOnlyDictionary<uint, GameMapEntry> maps)
+    {
+        ArgumentNullException.ThrowIfNull(maps);
+        if (!maps.TryGetValue(TwinCityMapId, out var twin)
+            || !string.Equals(twin.RelativePath, "map/map/newplain.7z",
+                StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException(
+                "5517 Twin City 1002 newplain.7z is not present in this client index.");
+        return twin;
+    }
+
     public static bool HasVerifiedCollisionData => false;
 }
