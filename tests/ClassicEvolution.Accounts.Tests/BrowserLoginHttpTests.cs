@@ -395,6 +395,69 @@ public sealed class BrowserLoginHttpTests
             Assert.Throws<InvalidDataException>(() => GameMapIndex.Read(extra));
     }
 
+    [Fact]
+    public void DMapFloorReadsBaseCollisionAndRejectsCorruptChecksums()
+    {
+        static byte[] BuildFloor()
+        {
+            using var stream = new MemoryStream();
+            using (var writer = new BinaryWriter(stream, Encoding.ASCII, leaveOpen: true))
+            {
+                writer.Write((ulong)1003);
+                writer.Write(new byte[260]);
+                writer.Write(2u); // width
+                writer.Write(2u); // height
+                for (int y = 0; y < 2; y++)
+                {
+                    uint checksum = 0;
+                    for (int x = 0; x < 2; x++)
+                    {
+                        ushort blocked = (ushort)(x == 1 && y == 0 ? 1 : 0);
+                        ushort surface = 0;
+                        short elevation = 0;
+                        writer.Write(blocked);
+                        writer.Write(surface);
+                        writer.Write(elevation);
+                        checksum = unchecked(checksum + (uint)(
+                            blocked * (surface + y + 1) +
+                            (elevation + 2) * (surface + x + 1)));
+                    }
+                    writer.Write(checksum);
+                }
+                writer.Write(0u); // passageway count
+            }
+            return stream.ToArray();
+        }
+        byte[] dmap = BuildFloor();
+        using (var input = new MemoryStream(dmap))
+        {
+            var floor = DMapFloor.Read(input);
+            Assert.Equal(2, floor.Width);
+            Assert.Equal(2, floor.Height);
+            Assert.True(floor.IsTileAccessible(0, 0));
+            Assert.False(floor.IsTileAccessible(1, 0));
+            Assert.True(floor.IsTileAccessible(0, 1));
+            Assert.False(floor.IsTileAccessible(-1, 0));
+            Assert.False(floor.IsTileAccessible(2, 0));
+            Assert.Equal((short)0, floor.Elevation(0, 1));
+            Assert.Throws<ArgumentOutOfRangeException>(() => floor.Elevation(2, 0));
+        }
+
+        byte[] modified = (byte[])dmap.Clone();
+        modified[288] ^= 0x01; // change the first row checksum
+        using (var corrupt = new MemoryStream(modified))
+            Assert.Throws<InvalidDataException>(() => DMapFloor.Read(corrupt));
+
+        using (var truncated = new MemoryStream(dmap[..^3]))
+            Assert.Throws<InvalidDataException>(() => DMapFloor.Read(truncated));
+
+        byte[] large = (byte[])dmap.Clone();
+        // width is at offset 268; reject unreasonable dimensions before allocating.
+        BitConverter.GetBytes(999999u).CopyTo(large, 268);
+        using (var oversized = new MemoryStream(large))
+            Assert.Throws<InvalidDataException>(() => DMapFloor.Read(oversized));
+    }
+
     private static async Task SendJsonAsync(ClientWebSocket socket, object value,
         CancellationToken cancellationToken)
     {
