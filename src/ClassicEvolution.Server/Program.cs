@@ -26,6 +26,7 @@ try
         Console.WriteLine("--replay <path>           Decode a candidate 5165 stream offline.");
         Console.WriteLine("--inspect-map-index <path>  Identify Twin City in an existing GameMap.dat; no geometry.");
         Console.WriteLine("--inspect-dmap <path>      Validate a local DMap base floor, no World entry.");
+        Console.WriteLine("--verify-impulse-twin-city <GameMap.dat> <newplain.DMap>  Pin known source bytes and inspect floor.");
         Console.WriteLine("--run [options]           Start the private local transport bootstrap.");
         Console.WriteLine("  --server-config <path>  Strict project profile (default: installation root).");
         Console.WriteLine("  --realm-config <path>   Strict private GMTest realm (default: installation root).");
@@ -37,6 +38,29 @@ try
     if (args[0] == "--run")
     {
         return await AuthoritativeServerBootstrap.RunAsync(args[1..]).ConfigureAwait(false);
+    }
+
+    if (args is ["--verify-impulse-twin-city", var indexPath, var dmapPath])
+    {
+        await using var indexFile = new FileStream(indexPath, FileMode.Open,
+            FileAccess.Read, FileShare.Read);
+        await using var dmapFile = new FileStream(dmapPath, FileMode.Open,
+            FileAccess.Read, FileShare.Read);
+        var evidence = TwinCityAssetAttestation.VerifyImpulseSource(indexFile, dmapFile);
+        Console.WriteLine(JsonSerializer.Serialize(new
+        {
+            status = "SourceMatched",
+            source = "ImpulseBase5165",
+            evidence.MapId,
+            evidence.MapPath,
+            evidence.Width,
+            evidence.Height,
+            evidence.IndexedMapCount,
+            evidence.BaseFloorChecksumsVerified,
+            evidence.OverlayCollisionVerified,
+            evidence.ReadyForWorldEntry
+        }));
+        return 0;
     }
 
     if (args is ["--inspect-dmap", var dmapPath])
