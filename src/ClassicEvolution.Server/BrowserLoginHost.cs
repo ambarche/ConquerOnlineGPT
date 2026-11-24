@@ -6,7 +6,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 
-internal sealed class BrowserLoginHost : IAsyncDisposable
+public sealed class BrowserLoginHost : IAsyncDisposable
 {
     private const long MaximumRequestBytes = 4096;
     private readonly WebApplication _application;
