@@ -1,6 +1,6 @@
 # Classic Evolution — client compatibility matrix
 
-Updated 2026-11-17. This is static evidence, not a successful login claim. No
+Updated 2026-11-24. This is static evidence, not a successful login claim. No
 client executable, launcher, DLL or patcher was run. `version.dat`, archive
 directories, selected configuration text, PE headers and hashes were inspected as
 data. Google Drive `CQ GPT` was reachable. Four clients were previously
@@ -25,16 +25,34 @@ three `.7z` archives passed a complete decompression/CRC test with workspace-own
 The connected folder currently lists `5017.7z`, `5065.7z`, `5095.7z`, `5127.7z`,
 two entries named `5165.7z`, `5187.7z`, `5290.7z`, `5355.7z`, `5517.7z`,
 `5615.7z`, `6090.7z` and `-NewGeneration-.rar`. Folder access and displayed byte
-sizes were confirmed. Except for the four locally materialized rows above, this
-task did not download, hash, decompress or inspect those archives. Duplicate-name
-`5165` entries are not assumed identical. Their status is `AVAILABLE / UNKNOWN`,
-not V0 identity PASS.
+sizes were confirmed. Except for the four locally materialized rows above, these
+archives have not been hashed, decompressed or inspected.
+
+The owner authorized a one-time read-only download attempt for exactly these two
+`5165.7z` Drive objects:
+
+| Drive ID | Reported size | Created (UTC) | Modified (UTC) | Content result |
+| --- | ---: | --- | --- | --- |
+| `1_nb11V5o_ZmoULQbLUc9GFBiMwkoRvKH` | 318,091,319 bytes | 2026-11-15 19:46:32.529 | 2026-11-15 19:53:44.302 | `BLOCKED`: authenticated connector rejected the raw download because it exceeds 268,435,456 bytes |
+| `1gFIoe4XeojmYt_HhfxhiPnBhafmDq4O8` | 318,091,319 bytes | 2026-11-15 00:01:52.183 | 2026-11-15 19:38:33.499 | `BLOCKED`: authenticated connector rejected the raw download because it exceeds 268,435,456 bytes |
+
+The metadata endpoint returned no MD5/SHA-1/SHA-256 or content URL for either
+object. An unauthenticated direct-download fallback did not expose archive bytes.
+Equal reported sizes are not proof of equal content. Therefore archive SHA-256,
+duplicate identity, 7-Zip integrity, `version.dat`, `Conquer.exe`, Flash control
+flow, Ninja assets, classic maps and client-side protocol evidence are all
+`BLOCKED / NOT INSPECTED`. No executable, DLL, Flash component or VM was run.
+
+The 5165 qualification decision is **BLOCKED**, not `NO GO`: no defect in either
+archive has been established, but no V0/static gate has passed. Redistribution
+and reuse rights also remain `UNKNOWN`; a Drive object being accessible does not
+grant distribution permission.
 
 ## Requested versions not locally materialized
 
 | Requested candidate | Availability | Consequence |
 | --- | --- | --- |
-| 5165 | Drive archive label is accessible, but no local hash/inventory/static inspection exists | Korolos/Impulse remain source evidence; V0 has not passed |
+| 5165 | Two exact Drive objects and equal reported sizes are confirmed; both raw downloads are blocked by the connector's 256 MiB limit, so no local archive bytes exist | Korolos/Impulse remain source evidence only; identity, integrity, contents, rights and V0 remain blocked |
 | 5187 | Drive archive label is accessible, but no local hash/inventory/static inspection exists | Cannot compare until explicitly materialized and audited |
 | 5518 | No exact 5518 client artifact found; Drive has 5517 | 5517 must not be relabelled 5518; exact handshake compatibility is unproven |
 

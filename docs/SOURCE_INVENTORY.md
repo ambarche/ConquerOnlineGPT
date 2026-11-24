@@ -1,6 +1,6 @@
 # Classic Evolution — available source and client inventory
 
-Updated 2026-11-16 from the existing static audit. This is an inventory of what
+Updated 2026-11-24 from the existing static audit. This is an inventory of what
 is actually available now, not a list of filenames remembered from chat.
 
 ## Availability result
@@ -18,12 +18,15 @@ is actually available now, not a list of filenames remembered from chat.
   `4267.7z`, `5517.7z`, `6090.7z` and `-NewGeneration-.rar` under
   `/workspace/work/reference-inputs`, with bounded evidence under
   `/workspace/work/reference/clients` and `/workspace/work/audit`. A later Drive
-  metadata check also exposed downloadable archives labelled `5017`, `5065`,
+  metadata check also exposed archives labelled `5017`, `5065`,
   `5095`, `5127`, `5165` (two entries), `5187`, `5290`, `5355`, `5517`, `5615`
-  and `6090`, plus NewGeneration. Those additional archives were not downloaded,
-  hashed or inspected in this task and remain `AVAILABLE / UNVERIFIED`, not
-  physical compatibility evidence. The separate `CLIENT GPT` destination was
-  still empty. `SOURCE GPT` contained `ClassicEvolution_Current.zip` only.
+  and `6090`, plus NewGeneration. The two exact 5165 objects are both reported as
+  318,091,319 bytes, but their approved authenticated downloads were rejected by
+  the connector's 268,435,456-byte limit and no checksum was returned. They are
+  therefore `BLOCKED / UNVERIFIED`, not proven duplicates or physical client
+  evidence. The other additional archives remain metadata-only. The separate
+  `CLIENT GPT` destination was still empty. `SOURCE GPT` contained
+  `ClassicEvolution_Current.zip` only.
 - CoEmu's RAR4 main header is encrypted. No filenames/source were exposed, so it
   remains `BLOCKED`, not scored as bad or incomplete.
 

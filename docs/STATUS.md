@@ -1,7 +1,7 @@
 # Classic Evolution — technical status
 
-Updated 2026-11-23 after the approved DxDiag Cleanup property predeclaration in
-the main diagnostic, continued from clean checkpoint `0c3178b`. The last C# code
+Updated 2026-11-24 after the approved one-time 5165 Drive materialization attempt,
+continued from clean checkpoint `6d2be5e`. The last C# code
 checkpoint remains `496b943`; no C# source, project, package, SQL migration,
 client binary or client configuration changed. D-044–D-054 remain `PROPOSED`.
 This document separates static source observations, recorded tests, proposals and
@@ -11,19 +11,17 @@ future requirements.
 
 ### Current Task
 
-`DXDIAG CLEANUP PROPERTY PREDECLARATION` — `IMPLEMENTED / ISOLATED TESTED / NOT
-WINDOWS TESTED`. Two marker-enabled main CANCEL runs, including one after VM
-restart, stopped after `DXDIAG_STATUS_CONVERT_STARTED`; the exact input and seven
-other evidence files were byte-identical. The main function now predeclares its
-Cleanup property in every result shape and assigns the cleanup object directly,
-matching the successful no-job construction without changing JSON fields or
-values. Launch, cleanup behavior, monitoring, network/hashes and events are
-unchanged. Root cause remains `UNKNOWN`; Add-Member/ETS is only `SUSPECTED`.
+`5165 READ-ONLY STATIC QUALIFICATION` — `BLOCKED BEFORE MATERIALIZATION`. The two
+previously identified Drive IDs were revalidated and a raw authenticated download
+was attempted only for those objects. Both are reported as 318,091,319 bytes, but
+the connector rejects files above 268,435,456 bytes and returned no archive bytes
+or checksum. Equality, 7-Zip integrity and every internal client gate therefore
+remain untested. No client, DLL, Flash component, VM or legacy build was run.
 
 ### Last Verified Git Checkpoint
 
-- Starting/verified checkpoint: `0c3178b` (`test: mark main dxdiag json stages`),
-  with a clean working tree before the Cleanup construction change.
+- Starting/verified checkpoint: `6d2be5e` (approved DxDiag Cleanup property
+  predeclaration), with a clean working tree before this documentation-only audit.
 - Item-kernel decision checkpoint: `efe5c54` (`prepare item transaction kernel v1
   decisions`).
 - Architecture checkpoint: `4300974` (`define architecture ownership and system
@@ -252,8 +250,11 @@ future/validation boundaries are D-055–D-064.
   private key; client modulus patching remains outside the authorized boundary.
 - Albetros overall reuse rights, all third-party dependencies, clean compile-
   readiness, database/data migration and runtime behavior remain unproven.
-- Drive-only 5017/5065/5095/5127/5165/5187/5290/5355/5615 labels are not locally
-  hashed or inspected. CoEmu remains blocked by encrypted headers.
+- The two exact Drive 5165 objects are metadata-confirmed at 318,091,319 bytes
+  each, but raw download is blocked by the connector's 256 MiB limit. No checksum
+  or archive bytes were returned; equality and contents remain unknown. Other
+  Drive-only labels are also not locally hashed or inspected. CoEmu remains
+  blocked by encrypted headers.
 - Automatic detection, incident store/dashboard, Test Orchestrator/scheduler,
   six agents, Guide FAQ/log and new RBAC permissions are design only.
 - O-016 and all Kernel v1/provider/package/database decisions remain outstanding;
@@ -417,24 +418,27 @@ future/validation boundaries are D-055–D-064.
 
 ### Files Changed
 
-This task changes only `scripts/phase6/Invoke-5517StartupDiagnostic.ps1`, this
-status file and their mechanical entries in `SOURCE_MANIFEST.sha256`. Prior probes,
-C#, project, package, SQL, client binary and client configuration are unchanged.
+This task changes only `docs/CLIENT_COMPATIBILITY_MATRIX.md`,
+`docs/SOURCE_INVENTORY.md`, this status file and their mechanical entries in
+`SOURCE_MANIFEST.sha256`. C#, scripts, projects, packages, SQL, binaries and
+client configuration are unchanged.
 
 ### Next Exact Action
 
-After owner review and explicit transfer approval, apply the Cleanup-only diff to
-the existing offline Windows copy, verify the new main-script SHA-256 and run only
-`CANCEL`. If conversion/write completes, Add-Member/ETS construction is a
-confirmed trigger or required condition. If it again stops at `CONVERT_STARTED`,
-that construction difference is rejected and process/runspace correlation becomes
-the next boundary. Full completion still requires all serialization stages,
-summary, after-hashes and zero client execution.
+Materialize the two exact Drive objects through one authenticated large-file path
+that supports files above 256 MiB, or as losslessly split parts below that limit;
+reconstruct each byte-for-byte in the isolated audit workspace and begin with
+size plus SHA-256 comparison. No Windows test is justified before archive identity,
+integrity and static content gates pass.
 
 ### Blocked Items
 
 - Final server/client choice and any legacy adoption: `BLOCKED` by O-017 plus
   rights/dependency/runtime/client evidence.
+- 5165 static qualification: `BLOCKED` before V0 because the approved authenticated
+  raw downloads exceed the connector limit. SHA-256 equality, 7-Zip integrity,
+  internal version/EXE, Flash gate, Ninja/maps, protocol evidence and reuse rights
+  remain unknown.
 - Real client path: `BLOCKED` first by the unknown immediate startup exit, then by
   Windows validation of the proposed loopback alias/portproxy. Network/login work
   must not be mixed into the startup diagnostic.
@@ -450,10 +454,10 @@ summary, after-hashes and zero client execution.
 
 ### Required User Approvals
 
-1. The Cleanup construction correction is prepared; transfer/application and a
-   Windows `CANCEL` execution await owner review. The Job-based probe and every
-   new `Play.exe` attempt remain unapproved. Any later retry or different method
-   requires separate owner approval.
+1. A supported transfer of the same two exact 5165 Drive objects is required
+   before static qualification can resume. If split transfer is used, the owner
+   must preserve the originals and provide ordered lossless parts below 256 MiB;
+   reconstructed sizes and hashes are mandatory before inspection.
 2. After startup cause/result classification, separately decide whether 5517
    remains the runtime candidate. Endpoint redirection and the physical seed
    observation remain later approvals, not part of the diagnostic.
