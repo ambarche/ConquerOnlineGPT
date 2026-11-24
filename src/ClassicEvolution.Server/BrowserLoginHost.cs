@@ -22,7 +22,8 @@ public sealed class BrowserLoginHost : IAsyncDisposable
     public static async Task<BrowserLoginHost> StartAsync(int port,
         AuthenticationService authentication, HandoffTicketStore handoff,
         PostgresCharacterStore? characters = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        WorldSessionRegistry? worldRegistry = null)
     {
         ArgumentNullException.ThrowIfNull(authentication);
         ArgumentNullException.ThrowIfNull(handoff);
@@ -40,7 +41,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
         builder.WebHost.ConfigureKestrel(options =>
             options.Limits.MaxRequestBodySize = MaximumRequestBytes);
 
-        var world = new WorldSessionRegistry();
+        var world = worldRegistry ?? new WorldSessionRegistry();
         WebApplication application = builder.Build();
         application.Use(async (context, next) =>
         {
@@ -301,8 +302,9 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                                 {
                                     response = JsonSerializer.Serialize(new { status = "WorldEntered",
                                         scene = activeWorld!.Scene, x = activeWorld.X, y = activeWorld.Y,
+                                        mapId = activeWorld.MapId,
                                         character = ToBrowserCharacter(character),
-                                        mode = "static-gmtest-sandbox" });
+                                        mode = activeWorld.Mode });
                                     break;
                                 }
                                 if (!world.TryEnter(character.Id, session.Id, out var entered))
@@ -314,15 +316,19 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                                 activeWorld = entered;
                                 response = JsonSerializer.Serialize(new { status = "WorldEntered",
                                     scene = entered!.Scene, x = entered.X, y = entered.Y,
+                                    mapId = entered.MapId,
                                     character = ToBrowserCharacter(character),
-                                    mode = "static-gmtest-sandbox" });
+                                    mode = entered.Mode });
                                 break;
                             case "leaveWorld":
+                                bool wasTwinCity = activeWorld?.MapId == GameMapIndex.TwinCityMapId;
                                 bool left = world.Leave(activeWorld);
                                 activeWorld = null;
                                 response = JsonSerializer.Serialize(new
                                     { status = left ? "WorldLeft" : "Error",
-                                        message = left ? "Left GMTest sandbox." : "No active world session." });
+                                        message = left
+                                            ? (wasTwinCity ? "Left Twin City GMTest entry." : "Left GMTest sandbox.")
+                                            : "No active world session." });
                                 break;
                             default:
                                 response = JsonSerializer.Serialize(new
@@ -494,20 +500,20 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                     showCharacter(result.character);
                     status.textContent = result.character ? 'Character ready to select.' : 'Create your character.';
                   } else if (result.status === 'CharacterSelected') {
-                    status.textContent = 'Character selected. Enter the GMTest sandbox.';
+                    status.textContent = 'Character selected. Enter the GMTest world.';
                     document.getElementById('enter-world').hidden = false;
                   } else if (result.status === 'WorldEntered') {
                     document.getElementById('enter-world').hidden = true;
                     document.getElementById('leave-world').hidden = false;
                     document.getElementById('world-scene').textContent =
                       result.scene + ' (' + result.x + ', ' + result.y +
-                      '). Static test scene — movement and gameplay are not available.';
-                    status.textContent = 'Entered GMTest sandbox.';
+                      '). Static GMTest entry — movement and gameplay are not available.';
+                    status.textContent = result.mapId === 1002 ? 'Entered Twin City GMTest.' : 'Entered GMTest sandbox.';
                   } else if (result.status === 'WorldLeft') {
                     document.getElementById('enter-world').hidden = false;
                     document.getElementById('leave-world').hidden = true;
                     document.getElementById('world-scene').textContent = '';
-                    status.textContent = 'Left GMTest sandbox.';
+                    status.textContent = result.message;
                   } else if (result.status === 'Error') {
                     status.textContent = result.message;
                   }
