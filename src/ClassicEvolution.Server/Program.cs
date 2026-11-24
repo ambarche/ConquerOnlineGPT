@@ -25,6 +25,7 @@ try
         Console.WriteLine("--inspect-frame <hex>     Inspect a candidate 5165 game envelope offline.");
         Console.WriteLine("--replay <path>           Decode a candidate 5165 stream offline.");
         Console.WriteLine("--inspect-map-index <path>  Identify Twin City in an existing GameMap.dat; no geometry.");
+        Console.WriteLine("--inspect-dmap <path>      Validate a local DMap base floor, no World entry.");
         Console.WriteLine("--run [options]           Start the private local transport bootstrap.");
         Console.WriteLine("  --server-config <path>  Strict project profile (default: installation root).");
         Console.WriteLine("  --realm-config <path>   Strict private GMTest realm (default: installation root).");
@@ -36,6 +37,26 @@ try
     if (args[0] == "--run")
     {
         return await AuthoritativeServerBootstrap.RunAsync(args[1..]).ConfigureAwait(false);
+    }
+
+    if (args is ["--inspect-dmap", var dmapPath])
+    {
+        await using var stream = new FileStream(dmapPath, FileMode.Open,
+            FileAccess.Read, FileShare.Read);
+        if (stream.Length is < 284 or > 256 * 1024 * 1024)
+            throw new InvalidDataException("DMap file size exceeds supported bounds.");
+        DMapFloor floor = DMapFloor.Read(stream);
+        Console.WriteLine(JsonSerializer.Serialize(new
+        {
+            width = floor.Width,
+            height = floor.Height,
+            puzzle = floor.PuzzlePath,
+            baseGridChecksum = "verified",
+            objectLayerCollision = "not-verified",
+            spawn = "not-verified",
+            worldEntry = "not-integrated"
+        }));
+        return 0;
     }
 
     if (args is ["--inspect-map-index", var mapIndexPath])
