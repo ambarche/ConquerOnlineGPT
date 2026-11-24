@@ -1,7 +1,7 @@
 # Classic Evolution — technical status
 
-Updated 2026-11-24 after the approved one-time 5165 Drive materialization attempt,
-continued from clean checkpoint `6d2be5e`. The last C# code
+Updated 2026-11-24 after the read-only Server Bootstrap Readiness audit,
+continued from clean checkpoint `8ffd32b`. The last C# code
 checkpoint remains `496b943`; no C# source, project, package, SQL migration,
 client binary or client configuration changed. D-044–D-054 remain `PROPOSED`.
 This document separates static source observations, recorded tests, proposals and
@@ -11,17 +11,19 @@ future requirements.
 
 ### Current Task
 
-`5165 READ-ONLY STATIC QUALIFICATION` — `BLOCKED BEFORE MATERIALIZATION`. The two
-previously identified Drive IDs were revalidated and a raw authenticated download
-was attempted only for those objects. Both are reported as 318,091,319 bytes, but
-the connector rejects files above 268,435,456 bytes and returned no archive bytes
-or checksum. Equality, 7-Zip integrity and every internal client gate therefore
-remain untested. No client, DLL, Flash component, VM or legacy build was run.
+`SERVER BOOTSTRAP READINESS` — `AUDITED / RUNTIME PARTIAL`. Both executable
+projects build. `ClassicEvolution.Server` runs only offline configuration/rule/
+frame diagnostics and is not a TCP server. `ClassicEvolution.GMTest` is a real
+loopback TCP observation host: the current process bound `127.0.0.1:29958`,
+accepted one real socket, emitted an 8-byte type-1059 seed and audited clean EOF.
+It is not authentication, a game listener or gameplay runtime. Process-level
+graceful shutdown was not proven: the PTY Ctrl+C attempt exited 1 without the
+expected stopped audit record.
 
 ### Last Verified Git Checkpoint
 
-- Starting/verified checkpoint: `6d2be5e` (approved DxDiag Cleanup property
-  predeclaration), with a clean working tree before this documentation-only audit.
+- Starting/verified checkpoint: `8ffd32b` (`docs: record blocked 5165
+  qualification`), with a clean working tree before this audit.
 - Item-kernel decision checkpoint: `efe5c54` (`prepare item transaction kernel v1
   decisions`).
 - Architecture checkpoint: `4300974` (`define architecture ownership and system
@@ -262,6 +264,21 @@ future/validation boundaries are D-055–D-064.
 
 ### Verified Tests
 
+- Targeted Release builds on 2026-11-24: `ClassicEvolution.Server` and
+  `ClassicEvolution.GMTest` both `PASS` with 0 warnings and 0 errors using the
+  locked .NET 10 SDK and `--no-restore`.
+- `ClassicEvolution.Server --check-config` from its Release output directory:
+  exit 0 and strict packaged config `PASS`; its own help truthfully identifies
+  `offline-development`. It did not open a listener.
+- Real current-process GMTest smoke on loopback: startup readiness JSON emitted,
+  one TCP connection accepted, bytes `08 00 23 04 b4 1f 9c 2e` received by the
+  local client (declared length 8, type 1059), and audit sequence
+  `Started -> SeedSent -> NoClientResponse/client_eof -> Completed`. This proves
+  process/listener/handler wiring only, not a physical client or login.
+- Process shutdown smoke: `FAILED / INCOMPLETE`. The PTY Ctrl+C attempt ended
+  with exit code 1 and no `gmtest_5517_probe_stopped` event. Existing in-process
+  `TcpSessionServer.StopAsync` tests remain valid but do not substitute for host
+  process lifecycle evidence.
 - Previous recorded evidence remains 214/214 automated tests PASS, 0 failed and
   0 skipped, plus 17 older Server CLI checks. These validate only the existing
   foundations documented in `verification/RESULTS.md`.
@@ -366,6 +383,11 @@ future/validation boundaries are D-055–D-064.
   Monk behavior and an incomplete persistence transition.
 - No legacy source has a passing build, runtime, database, load or physical-client
   result in this project. Static `IMPLEMENTED` is not `TESTED`.
+- The only currently runnable TCP application is the isolated `GMTest` observation
+  host. Its default realm path depends on the working directory, its project does
+  not package `gmtest.json`, and host-level graceful termination is unproven.
+  `ClassicEvolution.Server` remains an offline CLI and does not compose Operations,
+  Transport, Authentication, Handoff, Protocol5517, persistence or World.
 - Existing fresh blockers remain: no production composition root, persistent DB,
   world/gameplay runtime or durable central audit; the client endpoint/login codec
   and final source/client selection are unresolved.
@@ -418,23 +440,29 @@ future/validation boundaries are D-055–D-064.
 
 ### Files Changed
 
-This task changes only `docs/CLIENT_COMPATIBILITY_MATRIX.md`,
-`docs/SOURCE_INVENTORY.md`, this status file and their mechanical entries in
-`SOURCE_MANIFEST.sha256`. C#, scripts, projects, packages, SQL, binaries and
-client configuration are unchanged.
+This task changes only this status file and its mechanical entry in
+`SOURCE_MANIFEST.sha256`. Targeted builds changed only ignored `bin/obj` outputs;
+C#, scripts, projects, packages, SQL, binaries under source control and client
+configuration are unchanged.
 
 ### Next Exact Action
 
-Materialize the two exact Drive objects through one authenticated large-file path
-that supports files above 256 MiB, or as losslessly split parts below that limit;
-reconstruct each byte-for-byte in the isolated audit workspace and begin with
-size plus SHA-256 comparison. No Windows test is justified before archive identity,
-integrity and static content gates pass.
+After explicit approval, implement **GMTest Bootstrap v1** without a new project:
+package the existing strict realm descriptor, resolve its default relative to the
+application/install root, add one bounded cross-platform process-lifetime path,
+and extend the existing smoke harness to launch the built process, connect over
+loopback, verify the seed/audit sequence, request shutdown, prove exit 0/listener
+closure and reject invalid/public config before bind. Do not compose gameplay,
+database, World or a second listener in this milestone.
 
 ### Blocked Items
 
 - Final server/client choice and any legacy adoption: `BLOCKED` by O-017 plus
   rights/dependency/runtime/client evidence.
+- Authoritative `ClassicEvolution.Server` composition root: `MISSING`; the current
+  executable is offline-only. The proposed first milestone deliberately hardens
+  the existing GMTest host instead of duplicating it or pretending it is a game
+  server.
 - 5165 static qualification: `BLOCKED` before V0 because the approved authenticated
   raw downloads exceed the connector limit. SHA-256 equality, 7-Zip integrity,
   internal version/EXE, Flash gate, Ninja/maps, protocol evidence and reuse rights
@@ -454,10 +482,10 @@ integrity and static content gates pass.
 
 ### Required User Approvals
 
-1. A supported transfer of the same two exact 5165 Drive objects is required
-   before static qualification can resume. If split transfer is used, the owner
-   must preserve the originals and provide ordered lossless parts below 256 MiB;
-   reconstructed sizes and hashes are mandatory before inspection.
+1. Approve or reject the bounded **GMTest Bootstrap v1** package described under
+   `Next Exact Action`. Approval would cover only portability, lifecycle and a
+   process-level loopback smoke test—not gameplay, persistence, login or a new
+   development phase.
 2. After startup cause/result classification, separately decide whether 5517
    remains the runtime candidate. Endpoint redirection and the physical seed
    observation remain later approvals, not part of the diagnostic.
