@@ -130,6 +130,16 @@ public sealed class BrowserLoginHttpTests
             Assert.Equal(WebSocketMessageType.Close, rejected.MessageType);
             Assert.Equal(WebSocketCloseStatus.PolicyViolation, rejected.CloseStatus);
 
+            // Malformed initial messages must be denied without crashing the host.
+            using ClientWebSocket malformed = await ConnectSocketAsync(port, timeout.Token);
+            byte[] malformedBytes = Encoding.UTF8.GetBytes("[]");
+            await malformed.SendAsync(new ArraySegment<byte>(malformedBytes),
+                WebSocketMessageType.Text, true, timeout.Token);
+            WebSocketReceiveResult malformedResult = await malformed.ReceiveAsync(
+                new ArraySegment<byte>(bytes), timeout.Token);
+            Assert.Equal(WebSocketMessageType.Close, malformedResult.MessageType);
+            Assert.Equal(WebSocketCloseStatus.PolicyViolation, malformedResult.CloseStatus);
+
             await socket.CloseAsync(WebSocketCloseStatus.NormalClosure,
                 "Test complete", timeout.Token);
         }
