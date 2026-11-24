@@ -32,6 +32,15 @@ public sealed class DMapFloor
         x >= 0 && y >= 0 && x < Width && y < Height &&
         _blocked[checked(y * Width + x)] == 0;
 
+    // The World owner is the sole writer of collision state. Only validated
+    // scene composition calls this; public consumers get read-only queries.
+    internal void SetSceneAccessibility(int x, int y, bool passable)
+    {
+        if (x < 0 || y < 0 || x >= Width || y >= Height)
+            throw new InvalidDataException("Scene tile exceeds DMap bounds.");
+        _blocked[checked(y * Width + x)] = passable ? (byte)0 : (byte)1;
+    }
+
     public short Elevation(int x, int y)
     {
         if (x < 0 || y < 0 || x >= Width || y >= Height)
