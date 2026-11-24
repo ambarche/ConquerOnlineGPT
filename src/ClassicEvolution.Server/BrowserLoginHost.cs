@@ -1,0 +1,176 @@
+using System.Text.Json;
+using ClassicEvolution.Authentication;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
+
+public sealed class BrowserLoginHost : IAsyncDisposable
+{
+    private const long MaximumRequestBytes = 4096;
+    private readonly WebApplication _application;
+
+    private BrowserLoginHost(WebApplication application) => _application = application;
+
+    public static async Task<BrowserLoginHost> StartAsync(int port,
+        AuthenticationService authentication, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(authentication);
+        if (port is < 1024 or > 65535)
+            throw new ArgumentOutOfRangeException(nameof(port));
+
+        string origin = $"http://127.0.0.1:{port}";
+        WebApplicationBuilder builder = WebApplication.CreateBuilder(new WebApplicationOptions
+        {
+            Args = [],
+            EnvironmentName = Environments.Development
+        });
+        builder.Logging.ClearProviders();
+        builder.WebHost.UseUrls(origin);
+        builder.WebHost.ConfigureKestrel(options =>
+            options.Limits.MaxRequestBodySize = MaximumRequestBytes);
+
+        WebApplication application = builder.Build();
+        application.Use(async (context, next) =>
+        {
+            context.Response.Headers["Cache-Control"] = "no-store";
+            context.Response.Headers["X-Content-Type-Options"] = "nosniff";
+            context.Response.Headers["Referrer-Policy"] = "no-referrer";
+            context.Response.Headers["Content-Security-Policy"] =
+                "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; " +
+                "connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'";
+            await next();
+        });
+
+        application.MapGet("/", () => Results.Redirect("/login"));
+        application.MapGet("/login", () => Results.Content(LoginPage, "text/html; charset=utf-8"));
+        application.MapPost("/api/login", async (HttpContext context) =>
+        {
+            string suppliedOrigin = context.Request.Headers.Origin.ToString();
+            if (!string.IsNullOrEmpty(suppliedOrigin)
+                && !string.Equals(suppliedOrigin, origin, StringComparison.Ordinal))
+                return Results.StatusCode(StatusCodes.Status403Forbidden);
+            if (context.Request.ContentLength is > MaximumRequestBytes)
+                return Results.StatusCode(StatusCodes.Status413PayloadTooLarge);
+            if (!context.Request.HasJsonContentType())
+                return Results.StatusCode(StatusCodes.Status415UnsupportedMediaType);
+
+            BrowserCredentials? credentials;
+            try
+            {
+                credentials = await context.Request.ReadFromJsonAsync<BrowserCredentials>(
+                    cancellationToken: context.RequestAborted);
+            }
+            catch (JsonException)
+            {
+                return Results.BadRequest(new { message = "Invalid login request." });
+            }
+            catch (BadHttpRequestException)
+            {
+                return Results.BadRequest(new { message = "Invalid login request." });
+            }
+            if (credentials is null)
+                return Results.BadRequest(new { message = "Invalid login request." });
+
+            AuthenticationResult result = await authentication.AuthenticateAsync(
+                new AuthenticationRequest(credentials.Login ?? string.Empty,
+                    credentials.Password ?? string.Empty, "browser-loopback"),
+                context.RequestAborted);
+
+            if (result.Status == AuthenticationStatus.TemporarilyUnavailable)
+                return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
+            if (!result.IsAuthenticated || result.Ticket is null)
+                return Results.Json(new { message = "Invalid username or password." },
+                    statusCode: StatusCodes.Status401Unauthorized);
+
+            // The existing Handoff owns this expiring one-use ticket. No World session here.
+            return Results.Json(new
+            {
+                status = "Authenticated",
+                handoffToken = result.Ticket.Token,
+                expiresAtUtc = result.Ticket.ExpiresAtUtc,
+                world = "not-implemented"
+            });
+        });
+
+        try
+        {
+            await application.StartAsync(cancellationToken);
+            return new BrowserLoginHost(application);
+        }
+        catch
+        {
+            await application.DisposeAsync();
+            throw;
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        await _application.StopAsync();
+        await _application.DisposeAsync();
+    }
+
+    private sealed record BrowserCredentials(string? Login, string? Password);
+
+    private const string LoginPage = """
+        <!doctype html>
+        <html lang="en">
+        <head>
+          <meta charset="utf-8">
+          <meta name="viewport" content="width=device-width, initial-scale=1">
+          <title>Classic Evolution — Development Login</title>
+          <style>
+            body { font: 16px system-ui, sans-serif; background: #141824; color: #f0f3f8; margin: 0; }
+            main { max-width: 380px; margin: 12vh auto; padding: 28px; background: #252b3a; border-radius: 12px; }
+            label { display: block; margin-top: 16px; }
+            input { width: 100%; box-sizing: border-box; padding: 12px; margin-top: 6px; }
+            button { margin-top: 20px; padding: 12px 20px; cursor: pointer; }
+            #status { min-height: 2em; }
+            small { color: #b6c0d0; }
+          </style>
+        </head>
+        <body>
+        <main>
+          <h1>Classic Evolution</h1>
+          <p>Development Login</p>
+          <form id="login-form">
+            <label>Username<input name="login" autocomplete="username" maxlength="128" required></label>
+            <label>Password<input name="password" type="password" autocomplete="current-password" maxlength="1024" required></label>
+            <button type="submit">Sign in</button>
+          </form>
+          <p id="status" role="status" aria-live="polite"></p>
+          <small>Account verification only. Character selection and game world are not available yet.</small>
+        </main>
+        <script>
+          const form = document.getElementById('login-form');
+          const status = document.getElementById('status');
+          form.addEventListener('submit', async (event) => {
+            event.preventDefault();
+            status.textContent = 'Verifying account...';
+            const fields = new FormData(form);
+            try {
+              const response = await fetch('/api/login', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ login: fields.get('login'), password: fields.get('password') }),
+                credentials: 'omit', cache: 'no-store'
+              });
+              if (response.ok) {
+                status.textContent = 'Account authenticated. Game world is not available yet.';
+              } else if (response.status === 401) {
+                status.textContent = 'Invalid username or password.';
+              } else {
+                status.textContent = 'Login temporarily unavailable.';
+              }
+            } catch {
+              status.textContent = 'Cannot connect to the local server.';
+            }
+            form.elements.password.value = '';
+          });
+        </script>
+        </body>
+        </html>
+        """;
+}

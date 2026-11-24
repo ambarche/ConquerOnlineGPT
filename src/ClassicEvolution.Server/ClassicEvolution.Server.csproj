@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup><OutputType>Exe</OutputType></PropertyGroup>
   <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <ProjectReference Include="../ClassicEvolution.Core/ClassicEvolution.Core.csproj" />
     <ProjectReference Include="../ClassicEvolution.Protocol5165/ClassicEvolution.Protocol5165.csproj" />
     <ProjectReference Include="../ClassicEvolution.Gameplay/ClassicEvolution.Gameplay.csproj" />

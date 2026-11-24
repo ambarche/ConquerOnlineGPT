@@ -8,9 +8,43 @@ D-044–D-054 remain `PROPOSED`.
 This document separates static source observations, recorded tests, proposals and
 future requirements.
 
+## GMTest browser account login v1 — bounded development slice
+
+- **IMPLEMENTED:** Optional `--browser-login-port <port>` runs a loopback-only
+  browser login page and HTTP JSON credential endpoint beside the existing
+  `ClassicEvolution.Server` listener. Port is explicitly opted in and must
+  differ from the transport port. Existing Accounts/PostgreSQL,
+  `AuthenticationService` and `HandoffTicketStore` are reused unchanged.
+- **TESTED (Linux CI, real PostgreSQL + real HTTP):** Locked .NET 10 solution
+  build and `BrowserLoginHttpTests` passed with a PostgreSQL 18 service.
+  The test covers GET login page, wrong password rejection, cross-site Origin
+  rejection, valid account authentication and one-use handoff consumption.
+  See GitHub Actions `Browser login integration (GMTest)`.
+- **NOT TESTED:** Actual graphical browser automation, Windows login,
+  production security, account provisioning through UI and real Conquer
+  game-client login.
+- **NOT IMPLEMENTED:** A consumer that turns the handoff into an active
+  game session, Character selection, World entry, movement, combat and
+  browser gameplay. The page explicitly tells users that only account
+  verification is available. No production deployment is authorized.
+- **SECURITY SCOPE:** Loopback-only HTTP development endpoint. No Internet
+  exposure, TLS termination, persistent rate/attempt policy or public
+  browser service is claimed. A production authentication endpoint
+  requires separate security and deployment review.
+- **GITHUB:** Implemented in feature branch `feature/gmtest-browser-login-v1`.
+  Source, test and verification workflow are tracked in private
+  `ambarche/ConquerOnlineGPT`. Do not equate the feature branch with
+  a merged `main` release until remote main SHA confirms it.
+
 ## Continuity dashboard
 
 ### Current Task
+
+`GMTest BROWSER ACCOUNT LOGIN v1` — `IMPLEMENTED / HTTP + REAL-DATABASE TESTED /
+REAL BROWSER AND GAME SESSION NOT TESTED`. Source is maintained in the
+existing Server/Accounts/Authentication composition and is development-only.
+
+### Previous Completed Task
 
 `REAL GAME SERVER FOUNDATION — ITERATION 2: PERSISTENT ACCOUNTS AND PASSWORD
 VERIFICATION` — `IMPLEMENTED / REAL-DATABASE TESTED / PROCESS-LEVEL TESTED`.
@@ -520,11 +554,12 @@ World, gameplay or client file changed.
 
 ### Next Exact Action
 
-Stop after Iteration 2. The next concrete task requires separate owner approval:
-connect one evidence-confirmed login packet adapter to the composed
-`AuthenticationService`, return the matching authentication/handoff response and
-prove it with a real client. This remains blocked until exact packet/crypto evidence
-and a runnable client candidate exist; no adapter is guessed in this checkpoint.
+Stop after the approved GMTest browser account login slice. The next
+concrete development task requires separate owner approval: consume the existing
+one-use handoff through an authenticated browser game-session boundary and prove
+the full browser-to-session flow (not merely credential verification). A legacy
+Windows Conquer client login still requires independent packet/crypto and
+runnable-client evidence and remains BLOCKED. Do not invent a protocol adapter.
 
 ### Blocked Items
 
