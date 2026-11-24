@@ -1,5 +1,8 @@
+using System.Net.WebSockets;
+using System.Text;
 using System.Text.Json;
 using ClassicEvolution.Authentication;
+using ClassicEvolution.Handoff;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
@@ -14,9 +17,11 @@ public sealed class BrowserLoginHost : IAsyncDisposable
     private BrowserLoginHost(WebApplication application) => _application = application;
 
     public static async Task<BrowserLoginHost> StartAsync(int port,
-        AuthenticationService authentication, CancellationToken cancellationToken = default)
+        AuthenticationService authentication, HandoffTicketStore handoff,
+        CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(authentication);
+        ArgumentNullException.ThrowIfNull(handoff);
         if (port is < 1024 or > 65535)
             throw new ArgumentOutOfRangeException(nameof(port));
 
@@ -94,6 +99,118 @@ public sealed class BrowserLoginHost : IAsyncDisposable
             });
         });
 
+
+        application.UseWebSockets();
+        application.MapGet("/session", async (HttpContext context) =>
+        {
+            if (!context.WebSockets.IsWebSocketRequest)
+            {
+                context.Response.StatusCode = StatusCodes.Status400BadRequest;
+                return;
+            }
+
+            // Browsers send Origin; reject absent/foreign origins instead of treating
+            // cross-site websocket access as same-origin by default.
+            if (!string.Equals(context.Request.Headers.Origin.ToString(),
+                origin, StringComparison.Ordinal))
+            {
+                context.Response.StatusCode = StatusCodes.Status403Forbidden;
+                return;
+            }
+
+            using WebSocket socket = await context.WebSockets.AcceptWebSocketAsync();
+            byte[] buffer = new byte[512];
+            WebSocketReceiveResult first;
+            using (var deadline = CancellationTokenSource.CreateLinkedTokenSource(
+                context.RequestAborted))
+            {
+                deadline.CancelAfter(TimeSpan.FromSeconds(5));
+                try
+                {
+                    first = await socket.ReceiveAsync(new ArraySegment<byte>(buffer),
+                        deadline.Token);
+                }
+                catch (OperationCanceledException)
+                {
+                    if (socket.State == WebSocketState.Open)
+                        await socket.CloseOutputAsync(WebSocketCloseStatus.PolicyViolation,
+                            "Authentication required.", CancellationToken.None);
+                    return;
+                }
+            }
+
+            string? token = null;
+            if (first.MessageType == WebSocketMessageType.Text && first.EndOfMessage)
+            {
+                try
+                {
+                    using JsonDocument message = JsonDocument.Parse(
+                        Encoding.UTF8.GetString(buffer, 0, first.Count));
+                    if (message.RootElement.TryGetProperty("handoffToken", out var field)
+                        && field.ValueKind == JsonValueKind.String)
+                        token = field.GetString();
+                }
+                catch (JsonException)
+                {
+                    // Invalid payload is rejected uniformly without logging secrets.
+                }
+            }
+
+            HandoffGrant? grant = null;
+            if (string.IsNullOrWhiteSpace(token)
+                || token.Length > 256
+                || !handoff.TryConsume(token, out grant)
+                || grant is null)
+            {
+                await socket.CloseOutputAsync(WebSocketCloseStatus.PolicyViolation,
+                    "Authentication required.", context.RequestAborted);
+                return;
+            }
+
+            // The live WebSocket is an authenticated browser transport session,
+            // not yet a Character or in-world session. No guessed game protocol.
+            var session = new BrowserTransportSession(Guid.NewGuid(), grant.AccountId);
+            string ready = JsonSerializer.Serialize(new
+            {
+                status = "Connected",
+                sessionId = session.Id,
+                world = "not-implemented"
+            });
+            await socket.SendAsync(new ArraySegment<byte>(Encoding.UTF8.GetBytes(ready)),
+                WebSocketMessageType.Text, true, context.RequestAborted);
+
+            while (socket.State == WebSocketState.Open
+                && !context.RequestAborted.IsCancellationRequested)
+            {
+                WebSocketReceiveResult received;
+                try
+                {
+                    received = await socket.ReceiveAsync(new ArraySegment<byte>(buffer),
+                        context.RequestAborted);
+                }
+                catch (OperationCanceledException) when (context.RequestAborted.IsCancellationRequested)
+                {
+                    break;
+                }
+                catch (WebSocketException)
+                {
+                    break;
+                }
+
+                if (received.MessageType == WebSocketMessageType.Close)
+                {
+                    await socket.CloseOutputAsync(WebSocketCloseStatus.NormalClosure,
+                        "Session ended.", CancellationToken.None);
+                    break;
+                }
+                // No movement, chat or gameplay commands are accepted until the
+                // authoritative World/Session owner exists.
+                await socket.CloseOutputAsync(WebSocketCloseStatus.PolicyViolation,
+                    "Game commands are not available.", CancellationToken.None);
+                break;
+            }
+        });
+
         try
         {
             await application.StartAsync(cancellationToken);
@@ -113,6 +230,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
     }
 
     private sealed record BrowserCredentials(string? Login, string? Password);
+    private sealed record BrowserTransportSession(Guid Id, string AccountId);
 
     private const string LoginPage = """
         <!doctype html>
@@ -146,6 +264,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
         <script>
           const form = document.getElementById('login-form');
           const status = document.getElementById('status');
+          let gameConnection;
           form.addEventListener('submit', async (event) => {
             event.preventDefault();
             status.textContent = 'Verifying account...';
@@ -158,7 +277,26 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                 credentials: 'omit', cache: 'no-store'
               });
               if (response.ok) {
-                status.textContent = 'Account authenticated. Game world is not available yet.';
+                const ticket = await response.json();
+                gameConnection?.close();
+                status.textContent = 'Account authenticated. Connecting to game session...';
+                const scheme = location.protocol === 'https:' ? 'wss:' : 'ws:';
+                gameConnection = new WebSocket(scheme + '//' + location.host + '/session');
+                gameConnection.addEventListener('open', () => {
+                  gameConnection.send(JSON.stringify({ handoffToken: ticket.handoffToken }));
+                });
+                gameConnection.addEventListener('message', (message) => {
+                  const result = JSON.parse(message.data);
+                  if (result.status === 'Connected') {
+                    status.textContent = 'Game session connected. Character and world are not available yet.';
+                  }
+                });
+                gameConnection.addEventListener('close', () => {
+                  status.textContent = 'Game session disconnected.';
+                });
+                gameConnection.addEventListener('error', () => {
+                  status.textContent = 'Cannot establish game session.';
+                });
               } else if (response.status === 401) {
                 status.textContent = 'Invalid username or password.';
               } else {
