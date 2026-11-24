@@ -4,6 +4,9 @@
     <ProjectReference Include="../ClassicEvolution.Core/ClassicEvolution.Core.csproj" />
     <ProjectReference Include="../ClassicEvolution.Protocol5165/ClassicEvolution.Protocol5165.csproj" />
     <ProjectReference Include="../ClassicEvolution.Gameplay/ClassicEvolution.Gameplay.csproj" />
+    <ProjectReference Include="../ClassicEvolution.Accounts/ClassicEvolution.Accounts.csproj" />
+    <ProjectReference Include="../ClassicEvolution.Authentication/ClassicEvolution.Authentication.csproj" />
+    <ProjectReference Include="../ClassicEvolution.Handoff/ClassicEvolution.Handoff.csproj" />
     <ProjectReference Include="../ClassicEvolution.Operations/ClassicEvolution.Operations.csproj" />
     <ProjectReference Include="../ClassicEvolution.Transport/ClassicEvolution.Transport.csproj" />
     <None Include="../../config/server.json"

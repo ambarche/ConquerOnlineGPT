@@ -1,5 +1,5 @@
 {
-  "checks_passed": 26,
+  "checks_passed": 27,
   "checks": [
     { "case": "help-offline", "exit_code": 0, "passed": true },
     { "case": "default-config-unverified", "exit_code": 0, "passed": true },
@@ -18,6 +18,7 @@
     { "case": "reject-truncated-replay", "exit_code": 2, "passed": true },
     { "case": "empty-replay", "exit_code": 0, "passed": true },
     { "case": "reject-unknown-option", "exit_code": 2, "passed": true },
+    { "case": "server-rejects-missing-database-secret-before-bind", "exit_code": 2, "passed": true },
     { "case": "server-published-composition-loopback-and-shutdown", "exit_code": 0, "passed": true },
     { "case": "server-rejects-unsafe-project-config-before-bind", "exit_code": 2, "passed": true },
     { "case": "server-rejects-public-realm-before-bind", "exit_code": 2, "passed": true },

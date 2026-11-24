@@ -1,9 +1,13 @@
 using System.Text.Json;
+using ClassicEvolution.Accounts;
+using ClassicEvolution.Authentication;
 using ClassicEvolution.Core;
 using ClassicEvolution.Protocol5165;
 using ClassicEvolution.Gameplay;
+using ClassicEvolution.Handoff;
 using ClassicEvolution.Operations;
 using ClassicEvolution.Transport;
+using System.Data.Common;
 using System.Net;
 using System.Net.Sockets;
 
@@ -109,6 +113,11 @@ try
     Console.Error.WriteLine("Unsupported arguments. Use --help.");
     return 2;
 }
+catch (DbException)
+{
+    Console.Error.WriteLine("Server failed: account database is unavailable.");
+    return 2;
+}
 catch (Exception error) when (error is IOException or InvalidDataException
     or UnauthorizedAccessException or FormatException or ArgumentException
     or InvalidOperationException or SocketException)
@@ -127,6 +136,14 @@ internal static class AuthoritativeServerBootstrap
         BootstrapOptions bootstrap = ParseArguments(args);
         ProjectSettings project = SettingsLoader.Load(bootstrap.ServerConfigPath);
         RealmConfiguration realm = RealmConfigurationLoader.Load(bootstrap.RealmConfigPath);
+        string databaseConnection = await new EnvironmentSecretProvider()
+            .GetRequiredAsync(realm.DatabaseCredential).ConfigureAwait(false);
+        await using PostgresAccountStore accounts = await PostgresAccountStore.OpenAsync(
+            databaseConnection, realm.RealmId).ConfigureAwait(false);
+        var passwordHasher = new Pbkdf2PasswordHasher();
+        var authentication = new AuthenticationService(accounts, passwordHasher,
+            BootstrapAuthenticationAuditSink.Instance, new HandoffTicketStore(),
+            passwordHasher.Hash(Guid.NewGuid().ToString("N")));
         var transportOptions = new TcpServerOptions
         {
             Backlog = 8,
@@ -145,7 +162,7 @@ internal static class AuthoritativeServerBootstrap
 
         await using var server = new TcpSessionServer(
             new IPEndPoint(IPAddress.Loopback, bootstrap.ListenPort),
-            transportOptions, BootstrapSessionHandler.Instance);
+            transportOptions, new BootstrapSessionHandler(authentication));
         var stopped = new TaskCompletionSource(
             TaskCreationOptions.RunContinuationsAsynchronously);
         ConsoleCancelEventHandler cancelHandler = (_, eventArgs) =>
@@ -167,7 +184,8 @@ internal static class AuthoritativeServerBootstrap
                 bindAddress = endpoint.Address.ToString(),
                 listenPort = endpoint.Port,
                 mode = "transport-bootstrap-only",
-                authentication = "not-implemented",
+                accounts = "persistent-postgresql",
+                authentication = "composed-no-packet-adapter",
                 gameplayRuntime = "not-implemented"
             });
             await stopped.Task.ConfigureAwait(false);
@@ -225,11 +243,39 @@ internal static class AuthoritativeServerBootstrap
 
     private sealed class BootstrapSessionHandler : ITransportSessionHandler
     {
-        public static BootstrapSessionHandler Instance { get; } = new();
-        private BootstrapSessionHandler() { }
+        private readonly AuthenticationService _authentication;
+
+        public BootstrapSessionHandler(AuthenticationService authentication) =>
+            _authentication = authentication;
 
         public ValueTask HandleAsync(TransportSessionContext context,
-            ITransportConnection connection, CancellationToken cancellationToken) =>
-            ValueTask.CompletedTask;
+            ITransportConnection connection, CancellationToken cancellationToken)
+        {
+            // The selected protocol adapter will invoke this service in a later iteration.
+            GC.KeepAlive(_authentication);
+            return ValueTask.CompletedTask;
+        }
+    }
+
+    private sealed class BootstrapAuthenticationAuditSink : IAuthenticationAuditSink
+    {
+        public static BootstrapAuthenticationAuditSink Instance { get; } = new();
+        private BootstrapAuthenticationAuditSink() { }
+
+        public ValueTask WriteAsync(AuthenticationAuditEvent auditEvent,
+            CancellationToken cancellationToken)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            WriteEvent(new
+            {
+                auditEvent.OccurredAtUtc,
+                eventName = "authentication_result",
+                auditEvent.Source,
+                auditEvent.Login,
+                auditEvent.AccountId,
+                reason = auditEvent.Reason.ToString()
+            });
+            return ValueTask.CompletedTask;
+        }
     }
 }

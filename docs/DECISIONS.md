@@ -81,9 +81,13 @@ Status meanings:
 | D-063 | Run only a controlled Albetros 1.1 + physical 5517 compatibility validation; use Albetros 5518 as reference, modified 5987 as reserve, and preserve the fresh core | CONFIRMED validation scope / final selection UNDER REVIEW | No source merge, adapter implementation, gameplay implementation or final source/client selection is authorized |
 | D-064 | Automatic Client Patch System is mandatory before first public release | CONFIRMED release requirement | Launcher integrity-checks and downloads only required files; server blocks login/reconnect for a mandatory stale version and returns an English restart-Launcher instruction; patches are isolated-tested before distribution; no implementation is authorized now |
 | D-065 | Real Game Server Foundation Iteration 1 makes the existing `ClassicEvolution.Server` the authoritative private composition root using existing Core/Operations/Transport and one loopback listener | CONFIRMED / IMPLEMENTED / PROCESS-LEVEL TESTED | Protocol-neutral bootstrap only; no packet parsing, Authentication, Accounts persistence, Character, World or gameplay implementation is authorized by this decision |
+| D-066 | Real Game Server Foundation Iteration 2 uses one PostgreSQL-backed Accounts owner, Npgsql 10.0.4 and versioned PBKDF2-SHA256 credentials; `ClassicEvolution.Server` composes it through the existing Authentication contracts | CONFIRMED / IMPLEMENTED / REAL-DATABASE TESTED | Private GMTest only; connection string resolves through the existing environment secret reference. No client packet adapter, Character, World or gameplay is included |
 
 ## Recorded owner decisions
 
+- 2026-11-24: authorize persistent account storage, safe password verification,
+  real database restart evidence and composition into the existing Server; stop
+  before Character, World, gameplay or client packet authentication.
 - 2026-11-24: authorize only authoritative Server startup Iteration 1: reuse the
   existing TCP/configuration owners, remain private/loopback, and stop before
   Authentication or persistent Accounts.

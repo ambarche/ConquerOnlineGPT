@@ -134,6 +134,21 @@ with tempfile.TemporaryDirectory(prefix='classic-evolution-smoke-') as temp:
 
     unrelated_cwd = temp / 'unrelated-working-directory'
     unrelated_cwd.mkdir()
+    missing_database_port = unused_loopback_port()
+    missing_database_environment = os.environ.copy()
+    missing_database_environment.pop('CLASSIC_EVOLUTION_GMTEST_DATABASE', None)
+    missing_database = subprocess.run(
+        command + ['--run', '--listen-port', str(missing_database_port)],
+        cwd=unrelated_cwd, text=True, capture_output=True, timeout=5,
+        env=missing_database_environment)
+    equal(missing_database.returncode, 2)
+    equal('Required secret reference' in missing_database.stderr, True)
+    equal('server_bootstrap_started' in missing_database.stdout, False)
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as listener:
+        listener.bind(('127.0.0.1', missing_database_port))
+    results.append({'case': 'server-rejects-missing-database-secret-before-bind',
+                    'exit_code': missing_database.returncode, 'passed': True})
+
     server_port = unused_loopback_port()
     server = subprocess.Popen(
         command + ['--run', '--listen-port', str(server_port)],
@@ -153,7 +168,8 @@ with tempfile.TemporaryDirectory(prefix='classic-evolution-smoke-') as temp:
     equal((server_started[0]['bindAddress'], server_started[0]['listenPort']),
           ('127.0.0.1', server_port))
     equal(server_started[0]['mode'], 'transport-bootstrap-only')
-    equal(server_started[0]['authentication'], 'not-implemented')
+    equal(server_started[0]['accounts'], 'persistent-postgresql')
+    equal(server_started[0]['authentication'], 'composed-no-packet-adapter')
     equal(server_started[0]['gameplayRuntime'], 'not-implemented')
     equal(server_events[-1]['eventName'], 'server_bootstrap_stopped')
     equal(server_events[-1]['acceptedConnections'], 1)

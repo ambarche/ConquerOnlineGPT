@@ -1,17 +1,20 @@
 # Classic Evolution — module ownership and dependency map
 
-Updated 2026-11-24 after authoritative Server Bootstrap Iteration 1. A **logical
+Updated 2026-11-24 after Real Game Server Foundation Iteration 2. A **logical
 module** below is a single ownership boundary, not an instruction to create a new
-`.csproj`. The current 20 projects remain intact;
-an assembly split is justified later only by a demonstrated dependency, testing
-or deployment boundary.
+`.csproj`. One Accounts adapter and its real-database test project were added as
+the previously missing sole account persistence owner; the earlier 20 projects
+remain intact.
 
 ## Actual solution graph
 
 ```text
 ClassicEvolution.Server
+├── Accounts ──→ Authentication ──→ Handoff
+├── Authentication
 ├── Core
 ├── Gameplay
+├── Handoff
 ├── Protocol5165
 ├── Operations
 └── Transport
@@ -21,8 +24,6 @@ ClassicEvolution.GMTest
 ├── Protocol5517 ──→ Transport
 └── Transport
 
-Authentication ──→ Handoff
-
 AntiCheat, Core, Gameplay, Handoff, Operations, Protocol5165 and Transport
 have no production-project dependency.
 ```
@@ -31,11 +32,11 @@ All test projects point inward to the project they test;
 `Protocol5517.Tests` also references `Transport` for its loopback fixture. Static
 inspection found no circular `ProjectReference` and no reference to legacy code.
 
-## Current 20-project inventory
+## Current 22-project inventory
 
-Recorded test counts include the existing Phase 6 evidence. Iteration 1 reran only
-the relevant Core (36), Operations (22) and Transport (25) suites plus the
-published process smoke; unrelated suites were not repeated.
+Recorded test counts include existing Phase 6/Iteration 1 evidence. Iteration 2
+ran only Accounts/password/real-PostgreSQL, Authentication and published Server
+process checks; unrelated suites were not repeated.
 
 | Project | Current responsibility and systems | Direct project dependencies | Actual state | Ownership/overlap recommendation |
 | --- | --- | --- | --- | --- |
@@ -45,10 +46,11 @@ published process smoke; unrelated suites were not repeated.
 | `ClassicEvolution.Protocol5165` | Candidate decrypted post-handshake frame/stream research decoder | None | IMPLEMENTED / TESTED: 24 synthetic/offline tests | Keep isolated research adapter; never treat it as selected-client compatibility |
 | `ClassicEvolution.Transport` | Byte connection contracts, bounded pump, socket, TCP listener/session supervisor and transport audit facts | None | Foundation IMPLEMENTED / TESTED: 25 | Own bytes/connections only; no account, packet meaning or gameplay state |
 | `ClassicEvolution.Handoff` | Opaque expiring one-use auth→game ticket state | None | In-memory IMPLEMENTED / TESTED: 10 | Sole ticket-state owner; login policy and character state stay outside |
-| `ClassicEvolution.Authentication` | Account lookup/password/audit ports, uniform credential result and handoff issuance | `Handoff` | Foundation IMPLEMENTED / TESTED: 10 | Current concrete `HandoffTicketStore` coupling should become a narrow issuer/revoker port before real login; no new project is needed for that change |
+| `ClassicEvolution.Authentication` | Account lookup/password/audit ports, uniform credential result and handoff issuance | `Handoff` | Foundation IMPLEMENTED / TESTED: 10 fake-store tests plus real Accounts integration | Current concrete `HandoffTicketStore` coupling should become a narrow issuer/revoker port before real login |
+| `ClassicEvolution.Accounts` | Sole PostgreSQL account/credential writer, checksummed schema migration and PBKDF2-SHA256 implementation | `Authentication` contracts; Npgsql 10.0.4 | IMPLEMENTED / REAL-DATABASE TESTED on PostgreSQL 18.7 including restart | Keep all account SQL here; Character/Item persistence and protocol parsing remain forbidden |
 | `ClassicEvolution.Operations` | GMTest realm descriptor, secret references, RBAC/admin boundary and in-memory versioned integer configuration | None | Foundation IMPLEMENTED / TESTED: 22 | Acceptable at current size; keep internal control-plane owners explicit and never move gameplay semantics/data here |
 | `ClassicEvolution.Protocol5517` | Confirmed seed/connect shapes and sanitized seed-observation session | `Transport` | Probe IMPLEMENTED / TESTED: 13 synthetic/loopback tests | Future packet code translates to canonical commands; it must not call repositories or mutate gameplay |
-| `ClassicEvolution.Server` | Authoritative private transport composition root plus offline profile/rule and Protocol5165 frame/replay diagnostics | `Core`, `Gameplay`, `Protocol5165`, `Operations`, `Transport` | Iteration 1 IMPLEMENTED / process-level TESTED; published loopback start/connect/shutdown and fail-closed config checks | Keep it as the single process composition root; current handler is deliberately protocol-neutral and owns no auth/gameplay rule |
+| `ClassicEvolution.Server` | Authoritative private composition root plus offline profile/rule and Protocol5165 frame/replay diagnostics | `Accounts`, `Authentication`, `Core`, `Gameplay`, `Handoff`, `Protocol5165`, `Operations`, `Transport` | Iteration 2 IMPLEMENTED / real-DB and process-level TESTED | Keep it as the single composition root; current handler is deliberately protocol-neutral and owns no auth/gameplay rule |
 | `ClassicEvolution.GMTest` | Loopback-only 5517 observation host and JSONL console adapter | `Operations`, `Protocol5517`, `Transport` | Host/help recorded PASS; Windows physical client NOT RUN | Remains an evidence host, not a second game server or gameplay implementation |
 | `ClassicEvolution.Core.Tests` | Profile/schema/invariant tests | `Core` | TESTED: 36 PASS recorded | Correct direct ownership |
 | `ClassicEvolution.Gameplay.Tests` | Class/Reborn/cap/VIP/Potency/damage-boundary tests | `Gameplay` | TESTED: 48 PASS recorded | Policy evidence only; not combat, items or balance integration |
@@ -56,7 +58,8 @@ published process smoke; unrelated suites were not repeated.
 | `ClassicEvolution.Protocol5165.Tests` | Candidate framing/stream fixtures | `Protocol5165` | TESTED: 24 PASS recorded | Synthetic/offline only |
 | `ClassicEvolution.Transport.Tests` | Pump, connection, socket and listener lifecycle/load fixtures | `Transport` | TESTED: 25 PASS recorded | Generic network evidence, not a Conquer client test |
 | `ClassicEvolution.Handoff.Tests` | Issue/expiry/consume/revoke/cap behavior | `Handoff` | TESTED: 10 PASS recorded | In-memory/single-process only |
-| `ClassicEvolution.Authentication.Tests` | Auth orchestration using fakes and in-memory handoff | `Authentication` | TESTED: 10 PASS recorded | No real password store, DB, attempt limiter or client adapter |
+| `ClassicEvolution.Authentication.Tests` | Auth orchestration using fakes and in-memory handoff | `Authentication` | TESTED: 10 PASS recorded | Complemented by Accounts real-DB tests; attempt limiter and client adapter remain missing |
+| `ClassicEvolution.Accounts.Tests` | PBKDF2 policy plus real PostgreSQL migration/save/read/restart/authentication evidence | `Accounts`, `Handoff` | TESTED: 5 unit + 3 real-database checks; database restart used separate processes | Real database evidence; not client login, Character or gameplay evidence |
 | `ClassicEvolution.Operations.Tests` | Realm/secrets, RBAC/admin and configuration lifecycle | `Operations` | TESTED: 22 PASS recorded | In-memory foundation only |
 | `ClassicEvolution.Protocol5517.Tests` | Seed/connect/observation plus one loopback TCP fixture | `Protocol5517`, `Transport` | TESTED: 13 PASS recorded | Not a physical-client login or compatibility test |
 

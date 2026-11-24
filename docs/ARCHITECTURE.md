@@ -11,11 +11,16 @@ Actual `ProjectReference` graph (not a target diagram):
 
 ```text
 ClassicEvolution.Server (authoritative transport bootstrap + offline diagnostics)
+├── ClassicEvolution.Accounts
+├── ClassicEvolution.Authentication
 ├── ClassicEvolution.Core
 ├── ClassicEvolution.Gameplay
+├── ClassicEvolution.Handoff
 ├── ClassicEvolution.Protocol5165
 ├── ClassicEvolution.Operations
 └── ClassicEvolution.Transport
+
+ClassicEvolution.Accounts ──→ ClassicEvolution.Authentication ──→ ClassicEvolution.Handoff
 
 ClassicEvolution.GMTest (loopback-only observation host)
 ├── ClassicEvolution.Operations
@@ -28,12 +33,12 @@ Leaf production projects:
 AntiCheat, Core, Gameplay, Handoff, Operations, Protocol5165, Transport
 ```
 
-The 11 production and 9 test projects form a directed acyclic graph. There is no
+The 12 production and 10 test projects form a directed acyclic graph. There is no
 current circular dependency and no persistent cross-owner mutation because no
-database, Character, World or Item runtime exists. `Server` now composes Core,
-Operations and Transport for one private loopback bootstrap; it still does **not**
-compose Authentication, Handoff, AntiCheat or a selected protocol adapter.
-The complete 20-project table is `MODULE_OWNERSHIP.md`.
+Character, World or Item runtime exists. `Server` now composes the sole Accounts
+PostgreSQL adapter, Authentication/Handoff, Core, Operations and Transport for one
+private loopback bootstrap; it still does **not** compose AntiCheat or a selected
+protocol adapter. The complete 22-project table is `MODULE_OWNERSHIP.md`.
 
 The fresh solution has no dependency on an archived project, executable, DLL,
 native OpenSSL build, database dump, launcher or client asset. The SDK and NuGet
@@ -91,6 +96,12 @@ closes accepted connections without reading or writing packet bytes. Published
 process smoke evidence covers installation-root config, real bind/connect, early
 SIGINT through `StopAsync`, listener closure, unsafe/public config rejection and
 port collision. This is server-process infrastructure, not login or gameplay.
+
+Iteration 2 resolves the existing realm-scoped environment secret, applies one
+checksummed PostgreSQL Accounts migration before TCP bind, and composes the
+existing Authentication/Handoff service with a PBKDF2 verifier. Accounts owns
+credential rows and is the only SQL writer. The protocol-neutral handler still
+does not parse or authenticate a client packet.
 
 `Transport` defines protocol-neutral async connection/byte-handler interfaces.
 Its bounded pump accepts arbitrary inbound chunking, handles partial outbound

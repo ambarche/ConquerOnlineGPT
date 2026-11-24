@@ -1,9 +1,9 @@
 # Classic Evolution — technical status
 
-Updated 2026-11-24 after approved Real Game Server Foundation Iteration 1,
-continued from clean checkpoint `69c33df`. This checkpoint contains the bounded
-authoritative Server startup changes. No gameplay, package, SQL, client binary or
-client configuration changed.
+Updated 2026-11-24 after approved Real Game Server Foundation Iteration 2,
+continued from clean checkpoint `58e22ad`. This checkpoint adds only persistent
+Accounts, safe password verification and their composition into the existing
+Server. No Character, World, gameplay or client file changed.
 D-044–D-054 remain `PROPOSED`.
 This document separates static source observations, recorded tests, proposals and
 future requirements.
@@ -12,30 +12,44 @@ future requirements.
 
 ### Current Task
 
-`REAL GAME SERVER FOUNDATION — ITERATION 1: AUTHORITATIVE SERVER STARTUP` —
-`IMPLEMENTED / PUBLISHED / PROCESS-LEVEL TESTED`. `ClassicEvolution.Server` now
-strictly loads its packaged project and private realm configuration, composes the
-existing `TcpSessionServer`, binds only loopback, accepts a real socket and shuts
-down through `StopAsync`. Its bootstrap handler intentionally reads/writes no
-packet bytes. Authentication, Accounts persistence, game listener, Character,
-World and gameplay runtime remain unimplemented.
+`REAL GAME SERVER FOUNDATION — ITERATION 2: PERSISTENT ACCOUNTS AND PASSWORD
+VERIFICATION` — `IMPLEMENTED / REAL-DATABASE TESTED / PROCESS-LEVEL TESTED`.
+`ClassicEvolution.Server` resolves the existing GMTest database secret, applies
+the checksummed Accounts migration, composes the existing Authentication/Handoff
+services with PBKDF2-SHA256 credentials, and only then binds its loopback listener.
+Its handler still reads/writes no packet bytes. Character, World and gameplay
+remain unimplemented.
 
 ### Last Verified Git Checkpoint
 
-- Starting/verified checkpoint: `69c33df` (`feat: harden gmtest bootstrap`), with
-  a clean working tree before Iteration 1.
+- Starting/verified checkpoint: `58e22ad` (`feat: add authoritative server
+  bootstrap`), with a clean working tree before Iteration 2.
 - Item-kernel decision checkpoint: `efe5c54` (`prepare item transaction kernel v1
   decisions`).
 - Architecture checkpoint: `4300974` (`define architecture ownership and system
   contracts`).
-- Previous successful code checkpoint: `69c33df` (GMTest Bootstrap v1). The
-  current authoritative Server checkpoint is the commit containing this status.
+- Previous successful code checkpoint: `58e22ad` (authoritative Server startup).
+  The current Accounts checkpoint is the commit containing this status.
 - Current startup-analysis checkpoint: the Git commit containing this status
   file; its hash is reported at handoff rather than embedded in its own content.
 - Existing checkpoints/history were preserved; no reset/rewrite was performed.
 
 ### Completed Work
 
+- Added the sole `ClassicEvolution.Accounts` persistence adapter and its test
+  project without copying legacy database code or adding a second server/database
+  owner. Legacy plaintext, hardcoded-credential and concatenated-SQL paths were
+  rejected rather than reused.
+- Added one checksummed PostgreSQL migration and a realm-scoped, parameterized
+  Npgsql account store. Account IDs use UUIDv7; normalized login is unique per
+  realm; connection material comes only from the existing environment secret
+  reference and is never logged.
+- Added versioned PBKDF2-HMAC-SHA256 hashes with random 128-bit salt, 600,000
+  iterations, 256-bit output and fixed-time verification. Plaintext passwords
+  are not persisted.
+- Composed Accounts, password verification, existing `AuthenticationService` and
+  existing `HandoffTicketStore` into `ClassicEvolution.Server` before TCP bind.
+  No client packet decoder or authentication response was invented.
 - Converted the existing `ClassicEvolution.Server` into the sole authoritative
   process composition root for this bounded transport iteration; no project or
   parallel listener/configuration owner was added.
@@ -242,7 +256,7 @@ World and gameplay runtime remain unimplemented.
 
 The architecture invariants D-034–D-043 remain `CONFIRMED`. D-044–D-054 remain
 `PROPOSED / awaiting approval`; none is `IMPLEMENTED` or `TESTED`. Confirmed
-future/validation boundaries are D-055–D-065.
+future/validation boundaries are D-055–D-066.
 
 ### Incomplete Work
 
@@ -279,21 +293,37 @@ future/validation boundaries are D-055–D-065.
   blocked by encrypted headers.
 - Automatic detection, incident store/dashboard, Test Orchestrator/scheduler,
   six agents, Guide FAQ/log and new RBAC permissions are design only.
-- O-016 and all Kernel v1/provider/package/database decisions remain outstanding;
-  this evaluation neither approved nor rejected them.
+- O-016 and Item Kernel D-044–D-054 remain outstanding; the approved Accounts
+  slice does not approve or implement Item persistence.
 
 ### Verified Tests
 
+- Real PostgreSQL 18.7 integration: Npgsql 10.0.4 applied one checksummed
+  migration, stored and read hashed accounts, and verified correct/wrong passwords.
+  Five PBKDF2 unit cases, one store-reopen integration, one pre-restart write and
+  one post-restart read/authentication check passed.
+- The pre/post restart checks ran in separate test processes with a real database
+  container restart between them. The post-restart AuthenticationService issued
+  a one-use Handoff ticket. SQL evidence reported two account rows, one migration,
+  all hashes in the versioned PBKDF2 format and no persisted plaintext test password.
+- Existing Authentication suite: **10/10 PASS**. Targeted Accounts/Server Release
+  builds: `PASS`, 0 warnings/errors. Npgsql 10.0.4 targets net10.0 and declares
+  the PostgreSQL license expression.
+- Locked restore and full Release build of all **22 projects**: `PASS`, 0 warnings
+  and 0 errors.
 - Targeted authoritative Server Release build and real framework-dependent
   publish: `PASS`, 0 warnings/errors. Published `server.json` and `gmtest.json`
   are loaded from the app installation root while the process runs from an
   unrelated working directory; their source/publish SHA-256 pairs match exactly
   (`eeaeca4e...` and `dd2c03d6...`).
-- Existing smoke harness: **26/26 PASS**. The published Server apphost emitted one
+- Existing smoke harness: **27/27 PASS**. The published Server apphost resolved
+  the real database, applied/validated its migration, emitted one
   `server_bootstrap_started`, bound `127.0.0.1` on a disposable port, accepted a
   real TCP connection, returned protocol-neutral EOF, then handled real SIGINT
   through `StopAsync`, emitted `server_bootstrap_stopped`, exited 0 and left the
   port closed.
+- A missing database secret was rejected before TCP bind/startup; the selected
+  port remained immediately re-bindable.
 - Process-negative checks rejected an unsafe project compatibility claim, a
   public realm, an unsupported `0.0.0.0` bind option and an occupied port before
   any successful startup event. The config-failure ports were immediately
@@ -306,7 +336,7 @@ future/validation boundaries are D-055–D-065.
   .NET 10 SDK and `--no-restore`. Real `dotnet publish`: `PASS` into an isolated
   directory; packaged realm SHA-256 exactly matched the source
   (`dd2c03d61234193fab69f5e42c00a846f0a326716739a6650dbb02d0c0a884a3`).
-- GMTest cases remain included in the same **26/26** harness run. The
+- GMTest cases remain included in the same **27/27** harness run. The
   framework-dependent published
   GMTest apphost started from an unrelated working directory using the workspace
   .NET runtime through `DOTNET_ROOT` and only its packaged default config, bound
@@ -324,9 +354,9 @@ future/validation boundaries are D-055–D-065.
 - Previous recorded evidence remains 214/214 automated tests PASS, 0 failed and
   0 skipped, plus 17 older Server CLI checks. These validate only the existing
   foundations documented in `verification/RESULTS.md`.
-- The unrelated Gameplay, AntiCheat, Handoff, Authentication and protocol suites
-  were not repeated; their previous 214-suite evidence was not re-dated. No
-  PostgreSQL, transaction, account, crash or migration test ran.
+- The unrelated Gameplay, AntiCheat, Handoff and protocol suites were not repeated;
+  their previous evidence was not re-dated. No Character, Item, backup/restore or
+  physical-client test ran.
 - Official Microsoft PowerShell 7.5 container, isolated with `--network none` and
   no mounted client: whole-file parser `PASS` with 0 errors; empty-array JSON
   `PASS` as exact `[]`; single-object JSON round trip `PASS`; mocked dxdiag helper
@@ -423,17 +453,16 @@ future/validation boundaries are D-055–D-065.
   Monk behavior and an incomplete persistence transition.
 - No legacy source has a passing build, runtime, database, load or physical-client
   result in this project. Static `IMPLEMENTED` is not `TESTED`.
-- `ClassicEvolution.Server` is now the authoritative runnable TCP process and
-  composes Core, Operations and Transport. It deliberately has no selected
-  protocol adapter, Authentication, Handoff, persistent Accounts, game listener,
-  Character, World or gameplay runtime.
+- `ClassicEvolution.Server` now composes persistent Accounts, Authentication,
+  Handoff, Core, Operations and Transport. It deliberately has no selected
+  protocol adapter, login packet/response, Character, World or gameplay runtime.
 - The Server and GMTest publishes are framework-dependent. Their apphosts require
   a compatible .NET runtime and passed with the approved workspace runtime.
   Self-contained/Windows packaging remains a later release decision and was not
   added to this bounded milestone.
-- Existing fresh blockers remain: no persistent DB, world/gameplay runtime or
-  durable central audit; the client endpoint/login codec and final source/client
-  selection are unresolved.
+- Existing blockers remain: no Character/Item persistence, database backup/restore
+  proof, world/gameplay runtime or durable central audit; the client endpoint/login
+  codec and final source/client selection are unresolved.
 - The exact 5517 address is a literal public IPv4 value. Client-file-preserving
   redirection therefore needs isolated OS routing/proxy state and administrator
   privileges; it has not been proven on Windows 11.
@@ -483,28 +512,27 @@ future/validation boundaries are D-055–D-065.
 
 ### Files Changed
 
-This task changes `ClassicEvolution.Server.csproj`, its `Program.cs`, the existing
-smoke harness/result, `ARCHITECTURE.md`, `MODULE_OWNERSHIP.md`,
-`SYSTEM_CONTRACTS.md`, `DECISIONS.md`, `ROADMAP.md`, this status file and their
-mechanical manifest entries. No project, package, SQL, gameplay or client file was
-added or changed.
+This task adds `ClassicEvolution.Accounts` and its test project, updates the
+existing Server composition root and smoke harness, records one locked Npgsql
+package and one compiled checksummed migration, and updates the relevant status,
+ownership, roadmap, decision, verification and manifest files. No Character,
+World, gameplay or client file changed.
 
 ### Next Exact Action
 
-Stop after Iteration 1. The next exact task requires separate owner approval:
-**REAL GAME SERVER FOUNDATION — ITERATION 2 DECISION AND CONTRACT GATE**. Define
-the persistent Accounts/database boundary, password verifier and Authentication
-composition separately from the still-evidence-blocked client packet adapter and
-game listener. No Authentication or persistence code starts from this checkpoint.
+Stop after Iteration 2. The next concrete task requires separate owner approval:
+connect one evidence-confirmed login packet adapter to the composed
+`AuthenticationService`, return the matching authentication/handoff response and
+prove it with a real client. This remains blocked until exact packet/crypto evidence
+and a runnable client candidate exist; no adapter is guessed in this checkpoint.
 
 ### Blocked Items
 
 - Final server/client choice and any legacy adoption: `BLOCKED` by O-017 plus
   rights/dependency/runtime/client evidence.
-- Authoritative Server startup Iteration 1 is complete. Login/game protocol
-  listeners remain `BLOCKED` on selected/captured packet evidence; Authentication
-  and persistent Accounts remain `BLOCKED` on a separately approved contract,
-  database/provider, migration and password-security decision.
+- Authoritative startup and persistent Accounts/Authentication composition are
+  complete. Login/game protocol handling remains `BLOCKED` on selected/captured
+  packet, crypto and real-client evidence.
 - 5165 static qualification: `BLOCKED` before V0 because the approved authenticated
   raw downloads exceed the connector limit. SHA-256 equality, 7-Zip integrity,
   internal version/EXE, Flash gate, Ninja/maps, protocol evidence and reuse rights
@@ -524,9 +552,8 @@ game listener. No Authentication or persistence code starts from this checkpoint
 
 ### Required User Approvals
 
-1. Review this completed Server Iteration 1 checkpoint. Iteration 2 contract work,
-   Authentication implementation and persistent Accounts each require explicit
-   approval; none is automatically started.
+1. Review this completed Server Iteration 2 checkpoint. A client login adapter or
+   any Character/World work requires separate explicit approval.
 2. After startup cause/result classification, separately decide whether 5517
    remains the runtime candidate. Endpoint redirection and the physical seed
    observation remain later approvals, not part of the diagnostic.
@@ -542,7 +569,7 @@ game listener. No Authentication or persistence code starts from this checkpoint
 
 - Current project phase: **GAMEPLAY DESIGN AND ARCHITECTURAL EVALUATION**.
 - New development phases and implementation are paused by owner instruction.
-- The current Server Iteration 1 commit is the last successful **code** checkpoint.
+- The current Server Iteration 2 commit is the last successful **code** checkpoint.
   The implementation pause resumes after this explicitly approved slice.
 - Do not start the `Server.dat` writer, real-client adapter, persistence, world,
   movement, Old Jump or any later system until the owner gives a separate order.
@@ -650,12 +677,11 @@ display-only Potency and 5065-style Old Jump target are unchanged.
 ## Current conclusion
 
 The earlier fresh-core selection is superseded by the current `UNDER REVIEW`
-foundation decision. The fresh 20-project solution remains preserved and is the
-only tested foundation; Albetros 1.1 is now the proposed primary legacy candidate,
+foundation decision. The fresh 22-project solution is the only tested foundation;
+Albetros 1.1 remains the proposed primary legacy candidate,
 its 5518 fork is delta evidence, physical 5517 remains the primary client test
-candidate and modified 5987 remains reserve. No source/client pair is final and no
-new architectural implementation is authorized. Classic 5165 gameplay and
-5065-style Old Jump remain unchanged.
+candidate and modified 5987 remains reserve. No source/client pair is final.
+Classic 5165 gameplay and 5065-style Old Jump remain unchanged.
 
 We are closer to a real connection because the exact RSA/GZip/XML `Server.dat`
 format and every configured endpoint are read-only verified, and a narrow client-
@@ -668,9 +694,9 @@ has not run and no TCP, credential request or authentication was observed.
 
 - Phase 6 started from clean Phase 5 checkpoint `ee8fcbc`; all 17 prior projects,
   201 tests, documentation and decisions were preserved.
-- The solution now contains **20 projects**: new `Protocol5517`, `GMTest` host and
-  `Protocol5517.Tests` were added without changing the existing server/domain
-  dependency direction.
+- The solution now contains **22 projects**. Iteration 2 added only the sole
+  Accounts adapter and its real-database tests; the preceding 20 projects remain
+  preserved.
 - Codex executed no legacy project, client, launcher, EXE, DLL, SQL or script;
   its evidence remains data-only extraction/disassembly. Separately, the owner
   has now run the hash-verified 5517 `Play.exe`/startup path in an isolated,
@@ -731,7 +757,8 @@ has not run and no TCP, credential request or authentication was observed.
 
 ## Actually tested
 
-- Locked restore: **PASS**, all 20 projects.
+- Phase 6 locked restore at that checkpoint: **PASS**, all then-existing 20
+  projects. Iteration 2 separately restored and locked Accounts/Server changes.
 - Full Release build: **PASS**, 0 warnings / 0 errors.
 - All **214 automated tests**: **PASS**, 0 failed / 0 skipped.
   - existing: Core 36, Protocol5165 24, Gameplay 48, AntiCheat 26,
