@@ -5,6 +5,7 @@ using ClassicEvolution.Authentication;
 using ClassicEvolution.Characters;
 using ClassicEvolution.Gameplay;
 using ClassicEvolution.Handoff;
+using ClassicEvolution.World;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
@@ -39,6 +40,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
         builder.WebHost.ConfigureKestrel(options =>
             options.Limits.MaxRequestBodySize = MaximumRequestBytes);
 
+        var world = new WorldSessionRegistry();
         WebApplication application = builder.Build();
         application.Use(async (context, next) =>
         {
@@ -174,6 +176,8 @@ public sealed class BrowserLoginHost : IAsyncDisposable
             // Account identity comes solely from consumed Handoff, never client input.
             // No character selection here creates a World lease or playable session.
             var session = new BrowserTransportSession(Guid.NewGuid(), grant.AccountId);
+            Guid? selectedCharacterId = null;
+            WorldEntry? activeWorld = null;
             string ready = JsonSerializer.Serialize(new
             {
                 status = "Connected",
@@ -183,6 +187,8 @@ public sealed class BrowserLoginHost : IAsyncDisposable
             await socket.SendAsync(new ArraySegment<byte>(Encoding.UTF8.GetBytes(ready)),
                 WebSocketMessageType.Text, true, context.RequestAborted);
 
+            try
+            {
             while (socket.State == WebSocketState.Open
                 && !context.RequestAborted.IsCancellationRequested)
             {
@@ -265,12 +271,58 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                                     ? await characters.SelectAsync(session.AccountId,
                                         characterId, context.RequestAborted)
                                     : null;
+                                if (character is not null)
+                                    selectedCharacterId = character.Id;
                                 response = character is null
                                     ? JsonSerializer.Serialize(new { status = "Error",
                                         message = "Character not found for this account." })
                                     : JsonSerializer.Serialize(new
                                         { status = "CharacterSelected", character = ToBrowserCharacter(character),
-                                            world = "not-implemented" });
+                                            world = "not-entered" });
+                                break;
+                            case "enterWorld":
+                                if (selectedCharacterId is not Guid selectedId)
+                                {
+                                    response = JsonSerializer.Serialize(new { status = "Error",
+                                        message = "Select a character first." });
+                                    break;
+                                }
+                                // Check durable account ownership even if the character
+                                // selection preceded this entry request.
+                                character = await characters.SelectAsync(session.AccountId,
+                                    selectedId, context.RequestAborted);
+                                if (character is null)
+                                {
+                                    response = JsonSerializer.Serialize(new { status = "Error",
+                                        message = "Character is unavailable." });
+                                    break;
+                                }
+                                if (world.IsCurrent(activeWorld))
+                                {
+                                    response = JsonSerializer.Serialize(new { status = "WorldEntered",
+                                        scene = activeWorld!.Scene, x = activeWorld.X, y = activeWorld.Y,
+                                        character = ToBrowserCharacter(character),
+                                        mode = "static-gmtest-sandbox" });
+                                    break;
+                                }
+                                if (!world.TryEnter(character.Id, session.Id, out var entered))
+                                {
+                                    response = JsonSerializer.Serialize(new { status = "Error",
+                                        message = "Character is already in a session." });
+                                    break;
+                                }
+                                activeWorld = entered;
+                                response = JsonSerializer.Serialize(new { status = "WorldEntered",
+                                    scene = entered!.Scene, x = entered.X, y = entered.Y,
+                                    character = ToBrowserCharacter(character),
+                                    mode = "static-gmtest-sandbox" });
+                                break;
+                            case "leaveWorld":
+                                bool left = world.Leave(activeWorld);
+                                activeWorld = null;
+                                response = JsonSerializer.Serialize(new
+                                    { status = left ? "WorldLeft" : "Error",
+                                        message = left ? "Left GMTest sandbox." : "No active world session." });
                                 break;
                             default:
                                 response = JsonSerializer.Serialize(new
@@ -291,6 +343,12 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                 await socket.CloseOutputAsync(WebSocketCloseStatus.PolicyViolation,
                     "Game commands are not available.", CancellationToken.None);
                 break;
+            }
+            }
+            finally
+            {
+                // Lease release is fenced: a stale transport cannot evict a newer session.
+                world.Leave(activeWorld);
             }
         });
 
@@ -363,9 +421,12 @@ public sealed class BrowserLoginHost : IAsyncDisposable
             <div id="character-details" hidden>
               <p id="character-description"></p>
               <button id="select-character" type="button">Select Character</button>
+              <button id="enter-world" type="button" hidden>Enter GMTest Sandbox</button>
+              <button id="leave-world" type="button" hidden>Leave Sandbox</button>
+              <p id="world-scene" role="status"></p>
             </div>
           </section>
-          <small>GMTest character selection only. World and movement are not available yet.</small>
+          <small>Private GMTest static sandbox only. No real map assets, movement or gameplay.</small>
         </main>
         <script>
           const form = document.getElementById('login-form');
@@ -394,6 +455,14 @@ public sealed class BrowserLoginHost : IAsyncDisposable
             if (gameConnection?.readyState === WebSocket.OPEN && currentCharacter)
               gameConnection.send(JSON.stringify({ action: 'selectCharacter',
                 characterId: currentCharacter.id }));
+          });
+          document.getElementById('enter-world').addEventListener('click', () => {
+            if (gameConnection?.readyState === WebSocket.OPEN)
+              gameConnection.send(JSON.stringify({ action: 'enterWorld' }));
+          });
+          document.getElementById('leave-world').addEventListener('click', () => {
+            if (gameConnection?.readyState === WebSocket.OPEN)
+              gameConnection.send(JSON.stringify({ action: 'leaveWorld' }));
           });
           form.addEventListener('submit', async (event) => {
             event.preventDefault();
@@ -425,7 +494,20 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                     showCharacter(result.character);
                     status.textContent = result.character ? 'Character ready to select.' : 'Create your character.';
                   } else if (result.status === 'CharacterSelected') {
-                    status.textContent = 'Character selected. World is not available yet.';
+                    status.textContent = 'Character selected. Enter the GMTest sandbox.';
+                    document.getElementById('enter-world').hidden = false;
+                  } else if (result.status === 'WorldEntered') {
+                    document.getElementById('enter-world').hidden = true;
+                    document.getElementById('leave-world').hidden = false;
+                    document.getElementById('world-scene').textContent =
+                      result.scene + ' (' + result.x + ', ' + result.y +
+                      '). Static test scene — movement and gameplay are not available.';
+                    status.textContent = 'Entered GMTest sandbox.';
+                  } else if (result.status === 'WorldLeft') {
+                    document.getElementById('enter-world').hidden = false;
+                    document.getElementById('leave-world').hidden = true;
+                    document.getElementById('world-scene').textContent = '';
+                    status.textContent = 'Left GMTest sandbox.';
                   } else if (result.status === 'Error') {
                     status.textContent = result.message;
                   }
