@@ -26,6 +26,7 @@ try
         Console.WriteLine("  --server-config <path>  Strict project profile (default: installation root).");
         Console.WriteLine("  --realm-config <path>   Strict private GMTest realm (default: installation root).");
         Console.WriteLine("  --listen-port <port>    Loopback TCP port, 1024..65535 (default: 9959).");
+        Console.WriteLine("  --browser-login-port <port>  Optional loopback browser account login (GMTest only).");
         return 0;
     }
 
@@ -163,6 +164,9 @@ internal static class AuthoritativeServerBootstrap
         await using var server = new TcpSessionServer(
             new IPEndPoint(IPAddress.Loopback, bootstrap.ListenPort),
             transportOptions, new BootstrapSessionHandler(authentication));
+        await using BrowserLoginHost? browser = bootstrap.BrowserLoginPort is int browserPort
+            ? await BrowserLoginHost.StartAsync(browserPort, authentication).ConfigureAwait(false)
+            : null;
         var stopped = new TaskCompletionSource(
             TaskCreationOptions.RunContinuationsAsynchronously);
         ConsoleCancelEventHandler cancelHandler = (_, eventArgs) =>
@@ -186,7 +190,8 @@ internal static class AuthoritativeServerBootstrap
                 mode = "transport-bootstrap-only",
                 accounts = "persistent-postgresql",
                 authentication = "composed-no-packet-adapter",
-                gameplayRuntime = "not-implemented"
+                gameplayRuntime = "not-implemented",
+                browserLogin = bootstrap.BrowserLoginPort is null ? "disabled" : "loopback-account-auth-only"
             });
             await stopped.Task.ConfigureAwait(false);
         }
@@ -213,6 +218,7 @@ internal static class AuthoritativeServerBootstrap
         string realmConfigPath = Path.Combine(AppContext.BaseDirectory,
             "config", "realms", "gmtest.json");
         int listenPort = DefaultListenPort;
+        int? browserLoginPort = null;
         for (int index = 0; index < args.Length; index++)
         {
             switch (args[index])
@@ -228,18 +234,26 @@ internal static class AuthoritativeServerBootstrap
                     && parsedPort is >= 1024 and <= 65_535:
                     listenPort = parsedPort;
                     break;
+                case "--browser-login-port" when index + 1 < args.Length
+                    && int.TryParse(args[++index], out int parsedBrowserPort)
+                    && parsedBrowserPort is >= 1024 and <= 65_535:
+                    browserLoginPort = parsedBrowserPort;
+                    break;
                 default:
                     throw new ArgumentException("Unsupported or invalid server option. Use --help.");
             }
         }
-        return new(serverConfigPath, realmConfigPath, listenPort);
+        if (browserLoginPort == listenPort)
+            throw new ArgumentException("Browser login and transport ports must be different.");
+        return new(serverConfigPath, realmConfigPath, listenPort, browserLoginPort);
     }
 
     private static void WriteEvent<T>(T value) =>
         Console.WriteLine(JsonSerializer.Serialize(value));
 
     private sealed record BootstrapOptions(
-        string ServerConfigPath, string RealmConfigPath, int ListenPort);
+        string ServerConfigPath, string RealmConfigPath, int ListenPort,
+        int? BrowserLoginPort);
 
     private sealed class BootstrapSessionHandler : ITransportSessionHandler
     {
