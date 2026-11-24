@@ -27,6 +27,7 @@ try
         Console.WriteLine("--inspect-map-index <path>  Identify Twin City in an existing GameMap.dat; no geometry.");
         Console.WriteLine("--inspect-dmap <path>      Validate a local DMap base floor, no World entry.");
         Console.WriteLine("--verify-impulse-twin-city <GameMap.dat> <newplain.DMap>  Pin known source bytes and inspect floor.");
+        Console.WriteLine("--verify-5517-twin-city <GameMap.dat> <newplain.DMap>  Validate physical 5517 client map pair offline.");
         Console.WriteLine("--run [options]           Start the private local transport bootstrap.");
         Console.WriteLine("  --server-config <path>  Strict project profile (default: installation root).");
         Console.WriteLine("  --realm-config <path>   Strict private GMTest realm (default: installation root).");
@@ -38,6 +39,24 @@ try
     if (args[0] == "--run")
     {
         return await AuthoritativeServerBootstrap.RunAsync(args[1..]).ConfigureAwait(false);
+    }
+
+    if (args is ["--verify-5517-twin-city", var client5517IndexPath, var client5517DMapPath])
+    {
+        await using var clientIndex = new FileStream(client5517IndexPath, FileMode.Open,
+            FileAccess.Read, FileShare.Read);
+        await using var clientDMap = new FileStream(client5517DMapPath, FileMode.Open,
+            FileAccess.Read, FileShare.Read);
+        var evidence = TwinCityAssetAttestation.Verify5517Client(clientIndex, clientDMap);
+        Console.WriteLine(JsonSerializer.Serialize(new
+        {
+            status = "Physical5517MapBaseVerified",
+            source = "5517 client + pinned legacy DMap",
+            evidence.MapId, evidence.MapPath, evidence.Width, evidence.Height,
+            evidence.IndexedMapCount, evidence.BaseFloorChecksumsVerified,
+            evidence.OverlayCollisionVerified, evidence.ReadyForWorldEntry
+        }));
+        return 0;
     }
 
     if (args is ["--verify-impulse-twin-city", var indexPath, var sourceDMapPath])
