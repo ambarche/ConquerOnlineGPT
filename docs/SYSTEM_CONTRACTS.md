@@ -2,8 +2,9 @@
 
 Updated 2026-11-16. Status: architecture contracts are **CONFIRMED direction**
 where they restate direct owner requirements; database/provider mechanics and all
-open gameplay values remain `PROPOSED` or `UNDER REVIEW`. No runtime described
-here is implemented.
+open gameplay values remain `PROPOSED` or `UNDER REVIEW`. The authoritative
+loopback transport bootstrap is implemented; all account, authentication,
+character, world, item and gameplay runtimes described here remain unimplemented.
 
 Canonical-document roles prevent drift: `PROJECT_SPEC.md` and `DECISIONS.md`
 hold approved product rules and decision status; this file defines canonical

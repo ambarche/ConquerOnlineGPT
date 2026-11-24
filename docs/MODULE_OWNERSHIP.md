@@ -1,8 +1,8 @@
 # Classic Evolution — module ownership and dependency map
 
-Updated 2026-11-16 from checkpoint `366fd24`. This is a documentation-only
-architecture map. A **logical module** below is a single ownership boundary, not
-an instruction to create a new `.csproj`. The current 20 projects remain intact;
+Updated 2026-11-24 after authoritative Server Bootstrap Iteration 1. A **logical
+module** below is a single ownership boundary, not an instruction to create a new
+`.csproj`. The current 20 projects remain intact;
 an assembly split is justified later only by a demonstrated dependency, testing
 or deployment boundary.
 
@@ -12,7 +12,9 @@ or deployment boundary.
 ClassicEvolution.Server
 ├── Core
 ├── Gameplay
-└── Protocol5165
+├── Protocol5165
+├── Operations
+└── Transport
 
 ClassicEvolution.GMTest
 ├── Operations
@@ -31,8 +33,9 @@ inspection found no circular `ProjectReference` and no reference to legacy code.
 
 ## Current 20-project inventory
 
-Recorded test counts are the existing Phase 6 evidence. They were not rerun for
-this architecture-only task.
+Recorded test counts include the existing Phase 6 evidence. Iteration 1 reran only
+the relevant Core (36), Operations (22) and Transport (25) suites plus the
+published process smoke; unrelated suites were not repeated.
 
 | Project | Current responsibility and systems | Direct project dependencies | Actual state | Ownership/overlap recommendation |
 | --- | --- | --- | --- | --- |
@@ -45,7 +48,7 @@ this architecture-only task.
 | `ClassicEvolution.Authentication` | Account lookup/password/audit ports, uniform credential result and handoff issuance | `Handoff` | Foundation IMPLEMENTED / TESTED: 10 | Current concrete `HandoffTicketStore` coupling should become a narrow issuer/revoker port before real login; no new project is needed for that change |
 | `ClassicEvolution.Operations` | GMTest realm descriptor, secret references, RBAC/admin boundary and in-memory versioned integer configuration | None | Foundation IMPLEMENTED / TESTED: 22 | Acceptable at current size; keep internal control-plane owners explicit and never move gameplay semantics/data here |
 | `ClassicEvolution.Protocol5517` | Confirmed seed/connect shapes and sanitized seed-observation session | `Transport` | Probe IMPLEMENTED / TESTED: 13 synthetic/loopback tests | Future packet code translates to canonical commands; it must not call repositories or mutate gameplay |
-| `ClassicEvolution.Server` | Offline profile/rule diagnostics and Protocol5165 frame/replay inspection | `Core`, `Gameplay`, `Protocol5165` | IMPLEMENTED offline host; 17 older CLI checks recorded | Not a real game composition root yet. Its stale 5518 help wording is parked; keep business rules out of `Program` |
+| `ClassicEvolution.Server` | Authoritative private transport composition root plus offline profile/rule and Protocol5165 frame/replay diagnostics | `Core`, `Gameplay`, `Protocol5165`, `Operations`, `Transport` | Iteration 1 IMPLEMENTED / process-level TESTED; published loopback start/connect/shutdown and fail-closed config checks | Keep it as the single process composition root; current handler is deliberately protocol-neutral and owns no auth/gameplay rule |
 | `ClassicEvolution.GMTest` | Loopback-only 5517 observation host and JSONL console adapter | `Operations`, `Protocol5517`, `Transport` | Host/help recorded PASS; Windows physical client NOT RUN | Remains an evidence host, not a second game server or gameplay implementation |
 | `ClassicEvolution.Core.Tests` | Profile/schema/invariant tests | `Core` | TESTED: 36 PASS recorded | Correct direct ownership |
 | `ClassicEvolution.Gameplay.Tests` | Class/Reborn/cap/VIP/Potency/damage-boundary tests | `Gameplay` | TESTED: 48 PASS recorded | Policy evidence only; not combat, items or balance integration |

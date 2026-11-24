@@ -4,6 +4,15 @@
     <ProjectReference Include="../ClassicEvolution.Core/ClassicEvolution.Core.csproj" />
     <ProjectReference Include="../ClassicEvolution.Protocol5165/ClassicEvolution.Protocol5165.csproj" />
     <ProjectReference Include="../ClassicEvolution.Gameplay/ClassicEvolution.Gameplay.csproj" />
-    <None Include="../../config/server.json" Link="config/server.json" CopyToOutputDirectory="PreserveNewest" />
+    <ProjectReference Include="../ClassicEvolution.Operations/ClassicEvolution.Operations.csproj" />
+    <ProjectReference Include="../ClassicEvolution.Transport/ClassicEvolution.Transport.csproj" />
+    <None Include="../../config/server.json"
+          Link="config/server.json"
+          CopyToOutputDirectory="PreserveNewest"
+          CopyToPublishDirectory="PreserveNewest" />
+    <None Include="../../config/realms/gmtest.json"
+          Link="config/realms/gmtest.json"
+          CopyToOutputDirectory="PreserveNewest"
+          CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

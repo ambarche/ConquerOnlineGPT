@@ -1,9 +1,9 @@
 # Classic Evolution — technical status
 
-Updated 2026-11-24 after the approved GMTest Bootstrap v1 implementation,
-continued from clean checkpoint `46efbbf`. The previous C# code checkpoint was
-`496b943`; this checkpoint contains the bounded GMTest bootstrap changes. No
-gameplay, package, SQL, client binary or client configuration changed.
+Updated 2026-11-24 after approved Real Game Server Foundation Iteration 1,
+continued from clean checkpoint `69c33df`. This checkpoint contains the bounded
+authoritative Server startup changes. No gameplay, package, SQL, client binary or
+client configuration changed.
 D-044–D-054 remain `PROPOSED`.
 This document separates static source observations, recorded tests, proposals and
 future requirements.
@@ -12,32 +12,41 @@ future requirements.
 
 ### Current Task
 
-`GMTEST BOOTSTRAP V1` — `IMPLEMENTED / PUBLISHED / PROCESS-LEVEL TESTED`.
-The existing GMTest descriptor is packaged byte-identically, its default path is
-resolved from the application installation root, and the existing
-`Console.CancelKeyPress -> TcpSessionServer.StopAsync` path passed a real
-process-level SIGINT shutdown with exit 0 and a closed listener. The published
-host passed loopback bind, type-1059 seed, sanitized audit, invalid/public config
-rejection and port-collision checks. It remains an observation host, not
-authentication, a game listener or gameplay runtime.
+`REAL GAME SERVER FOUNDATION — ITERATION 1: AUTHORITATIVE SERVER STARTUP` —
+`IMPLEMENTED / PUBLISHED / PROCESS-LEVEL TESTED`. `ClassicEvolution.Server` now
+strictly loads its packaged project and private realm configuration, composes the
+existing `TcpSessionServer`, binds only loopback, accepts a real socket and shuts
+down through `StopAsync`. Its bootstrap handler intentionally reads/writes no
+packet bytes. Authentication, Accounts persistence, game listener, Character,
+World and gameplay runtime remain unimplemented.
 
 ### Last Verified Git Checkpoint
 
-- Starting/verified checkpoint: `46efbbf` (`docs: audit server bootstrap
-  readiness`), with a clean working tree before implementation.
+- Starting/verified checkpoint: `69c33df` (`feat: harden gmtest bootstrap`), with
+  a clean working tree before Iteration 1.
 - Item-kernel decision checkpoint: `efe5c54` (`prepare item transaction kernel v1
   decisions`).
 - Architecture checkpoint: `4300974` (`define architecture ownership and system
   contracts`).
-- Previous successful code checkpoint: `496b943` (Phase 6 evidence-bounded
-  probe). The current GMTest code checkpoint is the commit containing this status.
+- Previous successful code checkpoint: `69c33df` (GMTest Bootstrap v1). The
+  current authoritative Server checkpoint is the commit containing this status.
 - Current startup-analysis checkpoint: the Git commit containing this status
   file; its hash is reported at handoff rather than embedded in its own content.
 - Existing checkpoints/history were preserved; no reset/rewrite was performed.
 
 ### Completed Work
 
-- Packaged the existing strict `config/realms/gmtest.json` into GMTest build and
+- Converted the existing `ClassicEvolution.Server` into the sole authoritative
+  process composition root for this bounded transport iteration; no project or
+  parallel listener/configuration owner was added.
+- Reused `SettingsLoader`, `RealmConfigurationLoader` and `TcpSessionServer`.
+  Both existing config files are packaged and resolved from the installation
+  root; explicit safe path/port overrides remain available.
+- Added only a protocol-neutral loopback bootstrap handler which immediately
+  completes without reading or writing bytes. Registered the console shutdown
+  handler before `StartAsync`, closing the observed early-SIGINT race while
+  retaining `StopAsync` as the single listener cleanup path.
+- Packaged the existing strict `config/realms/gmtest.json` into Server build and
   publish output without changing its contents or adding credentials.
 - Replaced the working-directory-dependent default realm path with an
   `AppContext.BaseDirectory` installation-root path. Explicit `--realm-config`
@@ -233,7 +242,7 @@ authentication, a game listener or gameplay runtime.
 
 The architecture invariants D-034–D-043 remain `CONFIRMED`. D-044–D-054 remain
 `PROPOSED / awaiting approval`; none is `IMPLEMENTED` or `TESTED`. Confirmed
-future/validation boundaries are D-055–D-064.
+future/validation boundaries are D-055–D-065.
 
 ### Incomplete Work
 
@@ -275,11 +284,30 @@ future/validation boundaries are D-055–D-064.
 
 ### Verified Tests
 
+- Targeted authoritative Server Release build and real framework-dependent
+  publish: `PASS`, 0 warnings/errors. Published `server.json` and `gmtest.json`
+  are loaded from the app installation root while the process runs from an
+  unrelated working directory; their source/publish SHA-256 pairs match exactly
+  (`eeaeca4e...` and `dd2c03d6...`).
+- Existing smoke harness: **26/26 PASS**. The published Server apphost emitted one
+  `server_bootstrap_started`, bound `127.0.0.1` on a disposable port, accepted a
+  real TCP connection, returned protocol-neutral EOF, then handled real SIGINT
+  through `StopAsync`, emitted `server_bootstrap_stopped`, exited 0 and left the
+  port closed.
+- Process-negative checks rejected an unsafe project compatibility claim, a
+  public realm, an unsupported `0.0.0.0` bind option and an occupied port before
+  any successful startup event. The config-failure ports were immediately
+  re-bindable by the harness.
+- Relevant automated suites rerun: Core **36/36 PASS**, Operations **22/22 PASS**
+  and Transport **25/25 PASS**; total **83 PASS**, 0 failed, 0 skipped. These are
+  unit/in-process integration evidence; the published smoke above is the real
+  process/socket evidence.
 - Targeted GMTest Release build: `PASS`, 0 warnings and 0 errors with the locked
   .NET 10 SDK and `--no-restore`. Real `dotnet publish`: `PASS` into an isolated
   directory; packaged realm SHA-256 exactly matched the source
   (`dd2c03d61234193fab69f5e42c00a846f0a326716739a6650dbb02d0c0a884a3`).
-- Existing smoke harness: **21/21 PASS**. The framework-dependent published
+- GMTest cases remain included in the same **26/26** harness run. The
+  framework-dependent published
   GMTest apphost started from an unrelated working directory using the workspace
   .NET runtime through `DOTNET_ROOT` and only its packaged default config, bound
   a disposable loopback port, accepted one real TCP socket and sent an 8-byte
@@ -296,11 +324,9 @@ future/validation boundaries are D-055–D-064.
 - Previous recorded evidence remains 214/214 automated tests PASS, 0 failed and
   0 skipped, plus 17 older Server CLI checks. These validate only the existing
   foundations documented in `verification/RESULTS.md`.
-- The 214 tests/build were **not rerun** because no code/project/package/config/
-  migration was changed. No PostgreSQL, transaction, crash or migration test was
-  run; all Kernel acceptance evidence remains `NOT RUN`.
-- No C# tests/build were rerun and no historical result is re-dated: the approved
-  change affects only the PowerShell evidence collector.
+- The unrelated Gameplay, AntiCheat, Handoff, Authentication and protocol suites
+  were not repeated; their previous 214-suite evidence was not re-dated. No
+  PostgreSQL, transaction, account, crash or migration test ran.
 - Official Microsoft PowerShell 7.5 container, isolated with `--network none` and
   no mounted client: whole-file parser `PASS` with 0 errors; empty-array JSON
   `PASS` as exact `[]`; single-object JSON round trip `PASS`; mocked dxdiag helper
@@ -397,17 +423,17 @@ future/validation boundaries are D-055–D-064.
   Monk behavior and an incomplete persistence transition.
 - No legacy source has a passing build, runtime, database, load or physical-client
   result in this project. Static `IMPLEMENTED` is not `TESTED`.
-- The only currently runnable TCP application remains the isolated `GMTest`
-  observation host. Its portability and Linux process lifecycle now pass, but
-  `ClassicEvolution.Server` remains an offline CLI and does not compose Operations,
-  Transport, Authentication, Handoff, Protocol5517, persistence or World.
-- GMTest's current publish is framework-dependent. The apphost correctly refuses
-  to start when no compatible .NET runtime is discoverable; it passes with the
-  approved workspace runtime. Self-contained/Windows packaging remains a later
-  release decision and was not added to this bounded milestone.
-- Existing fresh blockers remain: no production composition root, persistent DB,
-  world/gameplay runtime or durable central audit; the client endpoint/login codec
-  and final source/client selection are unresolved.
+- `ClassicEvolution.Server` is now the authoritative runnable TCP process and
+  composes Core, Operations and Transport. It deliberately has no selected
+  protocol adapter, Authentication, Handoff, persistent Accounts, game listener,
+  Character, World or gameplay runtime.
+- The Server and GMTest publishes are framework-dependent. Their apphosts require
+  a compatible .NET runtime and passed with the approved workspace runtime.
+  Self-contained/Windows packaging remains a later release decision and was not
+  added to this bounded milestone.
+- Existing fresh blockers remain: no persistent DB, world/gameplay runtime or
+  durable central audit; the client endpoint/login codec and final source/client
+  selection are unresolved.
 - The exact 5517 address is a literal public IPv4 value. Client-file-preserving
   redirection therefore needs isolated OS routing/proxy state and administrator
   privileges; it has not been proven on Windows 11.
@@ -457,28 +483,28 @@ future/validation boundaries are D-055–D-064.
 
 ### Files Changed
 
-This task changes `ClassicEvolution.GMTest.csproj`, its `Program.cs`, the existing
-`scripts/cli_smoke.py`, `docs/verification/cli-smoke.json`, this status file and
-their mechanical entries in `SOURCE_MANIFEST.sha256`. No project was added; no
-gameplay, package, SQL, client binary or client configuration changed.
+This task changes `ClassicEvolution.Server.csproj`, its `Program.cs`, the existing
+smoke harness/result, `ARCHITECTURE.md`, `MODULE_OWNERSHIP.md`,
+`SYSTEM_CONTRACTS.md`, `DECISIONS.md`, `ROADMAP.md`, this status file and their
+mechanical manifest entries. No project, package, SQL, gameplay or client file was
+added or changed.
 
 ### Next Exact Action
 
-Stop after GMTest Bootstrap v1. The next proposed task—requiring separate owner
-approval—is **REAL GAME SERVER FOUNDATION**, decomposed into explicit bounded
-implementation goals: (1) authoritative `ClassicEvolution.Server` startup and
-lifecycle, (2) protocol-selected login/game listener boundaries, (3) real
-Authentication composition without packet guesses, and (4) persistent Accounts
-with approved database/migrations/security. It must not begin as one bulk change.
+Stop after Iteration 1. The next exact task requires separate owner approval:
+**REAL GAME SERVER FOUNDATION — ITERATION 2 DECISION AND CONTRACT GATE**. Define
+the persistent Accounts/database boundary, password verifier and Authentication
+composition separately from the still-evidence-blocked client packet adapter and
+game listener. No Authentication or persistence code starts from this checkpoint.
 
 ### Blocked Items
 
 - Final server/client choice and any legacy adoption: `BLOCKED` by O-017 plus
   rights/dependency/runtime/client evidence.
-- Authoritative `ClassicEvolution.Server` composition root: `MISSING`; the current
-  executable is offline-only. The proposed first milestone deliberately hardens
-  the existing GMTest host instead of duplicating it or pretending it is a game
-  server.
+- Authoritative Server startup Iteration 1 is complete. Login/game protocol
+  listeners remain `BLOCKED` on selected/captured packet evidence; Authentication
+  and persistent Accounts remain `BLOCKED` on a separately approved contract,
+  database/provider, migration and password-security decision.
 - 5165 static qualification: `BLOCKED` before V0 because the approved authenticated
   raw downloads exceed the connector limit. SHA-256 equality, 7-Zip integrity,
   internal version/EXE, Flash gate, Ninja/maps, protocol evidence and reuse rights
@@ -498,9 +524,9 @@ with approved database/migrations/security. It must not begin as one bulk change
 
 ### Required User Approvals
 
-1. Review this completed GMTest Bootstrap v1 checkpoint. Starting **REAL GAME
-   SERVER FOUNDATION** requires a new explicit approval and its four goals must
-   be scoped/gated separately before code.
+1. Review this completed Server Iteration 1 checkpoint. Iteration 2 contract work,
+   Authentication implementation and persistent Accounts each require explicit
+   approval; none is automatically started.
 2. After startup cause/result classification, separately decide whether 5517
    remains the runtime candidate. Endpoint redirection and the physical seed
    observation remain later approvals, not part of the diagnostic.
@@ -516,9 +542,8 @@ with approved database/migrations/security. It must not begin as one bulk change
 
 - Current project phase: **GAMEPLAY DESIGN AND ARCHITECTURAL EVALUATION**.
 - New development phases and implementation are paused by owner instruction.
-- Checkpoint `496b943` is the last successful **code** checkpoint. No code,
-  configuration, test, protocol or gameplay file was deleted or changed when
-  recording this pause.
+- The current Server Iteration 1 commit is the last successful **code** checkpoint.
+  The implementation pause resumes after this explicitly approved slice.
 - Do not start the `Server.dat` writer, real-client adapter, persistence, world,
   movement, Old Jump or any later system until the owner gives a separate order.
 - Existing confirmed Classic 5165 gameplay and 5065-style Old Jump goals remain

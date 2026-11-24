@@ -80,9 +80,13 @@ Status meanings:
 | D-062 | Final delivery is a compiled, tested, versioned Download-and-Run package with server, Windows client/launcher, automatic setup, database init/migrations, GUI Server Manager and clean-machine startup proof | CONFIRMED release requirement | Owner must not compile C#, edit code/config manually or run development commands; this does not authorize installer/launcher/manager implementation now |
 | D-063 | Run only a controlled Albetros 1.1 + physical 5517 compatibility validation; use Albetros 5518 as reference, modified 5987 as reserve, and preserve the fresh core | CONFIRMED validation scope / final selection UNDER REVIEW | No source merge, adapter implementation, gameplay implementation or final source/client selection is authorized |
 | D-064 | Automatic Client Patch System is mandatory before first public release | CONFIRMED release requirement | Launcher integrity-checks and downloads only required files; server blocks login/reconnect for a mandatory stale version and returns an English restart-Launcher instruction; patches are isolated-tested before distribution; no implementation is authorized now |
+| D-065 | Real Game Server Foundation Iteration 1 makes the existing `ClassicEvolution.Server` the authoritative private composition root using existing Core/Operations/Transport and one loopback listener | CONFIRMED / IMPLEMENTED / PROCESS-LEVEL TESTED | Protocol-neutral bootstrap only; no packet parsing, Authentication, Accounts persistence, Character, World or gameplay implementation is authorized by this decision |
 
 ## Recorded owner decisions
 
+- 2026-11-24: authorize only authoritative Server startup Iteration 1: reuse the
+  existing TCP/configuration owners, remain private/loopback, and stop before
+  Authentication or persistent Accounts.
 - 2026-11-16: the owner reopened the final server-foundation decision. Preserve
   the fresh modular solution and its evidence, but evaluate safe legacy reuse
   before selecting adaptation, controlled transfer or hybrid integration.

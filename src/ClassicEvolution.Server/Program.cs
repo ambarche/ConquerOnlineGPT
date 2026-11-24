@@ -2,6 +2,10 @@ using System.Text.Json;
 using ClassicEvolution.Core;
 using ClassicEvolution.Protocol5165;
 using ClassicEvolution.Gameplay;
+using ClassicEvolution.Operations;
+using ClassicEvolution.Transport;
+using System.Net;
+using System.Net.Sockets;
 
 try
 {
@@ -14,7 +18,16 @@ try
         Console.WriteLine("--show-rules             Show the implemented classic gameplay policies.");
         Console.WriteLine("--inspect-frame <hex>     Inspect a candidate 5165 game envelope offline.");
         Console.WriteLine("--replay <path>           Decode a candidate 5165 stream offline.");
+        Console.WriteLine("--run [options]           Start the private local transport bootstrap.");
+        Console.WriteLine("  --server-config <path>  Strict project profile (default: installation root).");
+        Console.WriteLine("  --realm-config <path>   Strict private GMTest realm (default: installation root).");
+        Console.WriteLine("  --listen-port <port>    Loopback TCP port, 1024..65535 (default: 9959).");
         return 0;
+    }
+
+    if (args[0] == "--run")
+    {
+        return await AuthoritativeServerBootstrap.RunAsync(args[1..]).ConfigureAwait(false);
     }
 
     if (args[0] == "--check-config" && args.Length is 1 or 2)
@@ -96,9 +109,127 @@ try
     Console.Error.WriteLine("Unsupported arguments. Use --help.");
     return 2;
 }
-catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException or FormatException or ArgumentException)
+catch (Exception error) when (error is IOException or InvalidDataException
+    or UnauthorizedAccessException or FormatException or ArgumentException
+    or InvalidOperationException or SocketException)
 {
     // No packet payload, credential, or stack trace logging in diagnostics.
-    Console.Error.WriteLine($"Diagnostic failed: {error.Message}");
+    Console.Error.WriteLine($"Server failed: {error.Message}");
     return 2;
+}
+
+internal static class AuthoritativeServerBootstrap
+{
+    private const int DefaultListenPort = 9959;
+
+    public static async Task<int> RunAsync(string[] args)
+    {
+        BootstrapOptions bootstrap = ParseArguments(args);
+        ProjectSettings project = SettingsLoader.Load(bootstrap.ServerConfigPath);
+        RealmConfiguration realm = RealmConfigurationLoader.Load(bootstrap.RealmConfigPath);
+        var transportOptions = new TcpServerOptions
+        {
+            Backlog = 8,
+            MaximumConcurrentConnections = 8,
+            MaximumConnectionsPerAddress = 4,
+            GracefulShutdownTimeout = TimeSpan.FromSeconds(5),
+            IoLimits = new TransportIoLimits
+            {
+                MaximumOperationBytes = 4096,
+                MaximumInboundBytes = 4096,
+                MaximumOutboundBytes = 4096,
+                ReceiveTimeout = TimeSpan.FromSeconds(5),
+                SendTimeout = TimeSpan.FromSeconds(2)
+            }
+        };
+
+        await using var server = new TcpSessionServer(
+            new IPEndPoint(IPAddress.Loopback, bootstrap.ListenPort),
+            transportOptions, BootstrapSessionHandler.Instance);
+        var stopped = new TaskCompletionSource(
+            TaskCreationOptions.RunContinuationsAsynchronously);
+        ConsoleCancelEventHandler cancelHandler = (_, eventArgs) =>
+        {
+            eventArgs.Cancel = true;
+            stopped.TrySetResult();
+        };
+        Console.CancelKeyPress += cancelHandler;
+        try
+        {
+            await server.StartAsync().ConfigureAwait(false);
+            IPEndPoint endpoint = server.LocalEndPoint;
+            WriteEvent(new
+            {
+                occurredAtUtc = DateTimeOffset.UtcNow,
+                eventName = "server_bootstrap_started",
+                realm = realm.RealmId,
+                project.GameplayProfile,
+                bindAddress = endpoint.Address.ToString(),
+                listenPort = endpoint.Port,
+                mode = "transport-bootstrap-only",
+                authentication = "not-implemented",
+                gameplayRuntime = "not-implemented"
+            });
+            await stopped.Task.ConfigureAwait(false);
+        }
+        finally
+        {
+            Console.CancelKeyPress -= cancelHandler;
+            await server.StopAsync().ConfigureAwait(false);
+        }
+
+        WriteEvent(new
+        {
+            occurredAtUtc = DateTimeOffset.UtcNow,
+            eventName = "server_bootstrap_stopped",
+            acceptedConnections = server.AcceptedConnections,
+            rejectedConnections = server.RejectedConnections
+        });
+        return 0;
+    }
+
+    private static BootstrapOptions ParseArguments(string[] args)
+    {
+        string serverConfigPath = Path.Combine(AppContext.BaseDirectory,
+            "config", "server.json");
+        string realmConfigPath = Path.Combine(AppContext.BaseDirectory,
+            "config", "realms", "gmtest.json");
+        int listenPort = DefaultListenPort;
+        for (int index = 0; index < args.Length; index++)
+        {
+            switch (args[index])
+            {
+                case "--server-config" when index + 1 < args.Length:
+                    serverConfigPath = args[++index];
+                    break;
+                case "--realm-config" when index + 1 < args.Length:
+                    realmConfigPath = args[++index];
+                    break;
+                case "--listen-port" when index + 1 < args.Length
+                    && int.TryParse(args[++index], out int parsedPort)
+                    && parsedPort is >= 1024 and <= 65_535:
+                    listenPort = parsedPort;
+                    break;
+                default:
+                    throw new ArgumentException("Unsupported or invalid server option. Use --help.");
+            }
+        }
+        return new(serverConfigPath, realmConfigPath, listenPort);
+    }
+
+    private static void WriteEvent<T>(T value) =>
+        Console.WriteLine(JsonSerializer.Serialize(value));
+
+    private sealed record BootstrapOptions(
+        string ServerConfigPath, string RealmConfigPath, int ListenPort);
+
+    private sealed class BootstrapSessionHandler : ITransportSessionHandler
+    {
+        public static BootstrapSessionHandler Instance { get; } = new();
+        private BootstrapSessionHandler() { }
+
+        public ValueTask HandleAsync(TransportSessionContext context,
+            ITransportConnection connection, CancellationToken cancellationToken) =>
+            ValueTask.CompletedTask;
+    }
 }

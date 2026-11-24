@@ -10,10 +10,12 @@ progression, combat policy or sanctions.
 Actual `ProjectReference` graph (not a target diagram):
 
 ```text
-ClassicEvolution.Server (offline diagnostics only)
+ClassicEvolution.Server (authoritative transport bootstrap + offline diagnostics)
 ├── ClassicEvolution.Core
 ├── ClassicEvolution.Gameplay
-└── ClassicEvolution.Protocol5165
+├── ClassicEvolution.Protocol5165
+├── ClassicEvolution.Operations
+└── ClassicEvolution.Transport
 
 ClassicEvolution.GMTest (loopback-only observation host)
 ├── ClassicEvolution.Operations
@@ -28,8 +30,9 @@ AntiCheat, Core, Gameplay, Handoff, Operations, Protocol5165, Transport
 
 The 11 production and 9 test projects form a directed acyclic graph. There is no
 current circular dependency and no persistent cross-owner mutation because no
-database, Character, World or Item runtime exists. `Server` does **not** yet
-compose Authentication, Handoff, Transport, Operations, AntiCheat or Protocol5517.
+database, Character, World or Item runtime exists. `Server` now composes Core,
+Operations and Transport for one private loopback bootstrap; it still does **not**
+compose Authentication, Handoff, AntiCheat or a selected protocol adapter.
 The complete 20-project table is `MODULE_OWNERSHIP.md`.
 
 The fresh solution has no dependency on an archived project, executable, DLL,
@@ -81,6 +84,14 @@ client launcher, auth response, redirect or game listener. This preserves the
 modular architecture while collecting the first evidence needed for a real
 adapter.
 
+`Server` is the authoritative composition root. Iteration 1 strictly loads its
+packaged project profile and private GMTest realm before binding the existing
+`TcpSessionServer` to loopback. Its protocol-neutral bootstrap handler immediately
+closes accepted connections without reading or writing packet bytes. Published
+process smoke evidence covers installation-root config, real bind/connect, early
+SIGINT through `StopAsync`, listener closure, unsafe/public config rejection and
+port collision. This is server-process infrastructure, not login or gameplay.
+
 `Transport` defines protocol-neutral async connection/byte-handler interfaces.
 Its bounded pump accepts arbitrary inbound chunking, handles partial outbound
 writes, owns queued bytes, serializes whole sends and faults closed after I/O or
@@ -90,9 +101,9 @@ global/per-address concurrency, per-operation and per-session byte limits,
 receive/send deadlines, overload rejection and bounded graceful shutdown. Real
 loopback tests cover split input, EOF, idle timeout, overload, byte-budget
 termination, 32 concurrent short clients and shutdown drain. It deliberately has
-no Conquer packet/crypto knowledge, is not composed into `Server`, and is not a
-public realm. Packet-count/state limits and reconnect orchestration wait for a
-selected adapter.
+no Conquer packet/crypto knowledge and is not a public realm. It is now composed
+into the authoritative Server bootstrap; packet-count/state limits and reconnect
+orchestration still wait for a selected adapter.
 
 `Handoff` issues opaque 256-bit random URL-safe tokens into a thread-safe,
 single-process store. Tickets are case-sensitive, expire after 30 seconds by
