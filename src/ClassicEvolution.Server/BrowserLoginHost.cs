@@ -312,6 +312,15 @@ public sealed class BrowserLoginHost : IAsyncDisposable
         await _application.DisposeAsync();
     }
 
+    private static object? ToBrowserCharacter(GameCharacter? value) =>
+        value is null ? null : new
+        {
+            id = value.Id,
+            name = value.Name,
+            @class = (int)value.Class,
+            level = value.Level
+        };
+
     private sealed record BrowserCredentials(string? Login, string? Password);
     private sealed record BrowserTransportSession(Guid Id, string AccountId);
 
