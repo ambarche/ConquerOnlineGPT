@@ -8,6 +8,32 @@ D-044–D-054 remain `PROPOSED`.
 This document separates static source observations, recorded tests, proposals and
 future requirements.
 
+## GMTest browser authenticated transport session — bounded iteration
+
+- **IMPLEMENTED:** The existing browser login now opens a real same-origin
+  WebSocket after password verification, sending the existing one-use handoff
+  token in the first bounded WebSocket frame (not in its URL).
+  `BrowserLoginHost` consumes the token through the shared existing
+  `HandoffTicketStore` and keeps the connection alive as an authenticated
+  browser transport session. Invalid/replayed tokens, cross-origin handshakes,
+  unsupported gameplay frames and oversized initial frames are denied.
+- **TESTED (Linux CI, real PostgreSQL and WebSocket):** Locked .NET 10
+  restore, full Release build and the existing `BrowserLoginHttpTests`
+  suite passed. It covers real HTTP credential verification, authenticated
+  WebSocket connection, one-use handoff, replay rejection and malformed
+  initial frame rejection. GitHub Actions run `45470023049` is the
+  independent process/network/database evidence, not graphical browser
+  automation or native Conquer client testing.
+- **NOT IMPLEMENTED:** Character ownership/session fencing, character
+  creation/selection, world/map, movement, combat, and native Windows
+  Conquer client login. The connected WebSocket is not yet an in-world
+  game session, and the UI explicitly says so.
+- **SECURITY LIMIT:** Only private loopback GMTest HTTP/WebSocket is enabled.
+  No public listener, production-ready TLS or client compatibility is claimed.
+- **GITHUB:** Changes are staged and tested in
+  `feature/gmtest-authenticated-browser-session`; merge to main only
+  after successful locked restore, Release build and real DB integration.
+
 ## GMTest browser account login v1 — bounded development slice
 
 - **IMPLEMENTED:** Optional `--browser-login-port <port>` runs a loopback-only
@@ -31,18 +57,17 @@ future requirements.
   exposure, TLS termination, persistent rate/attempt policy or public
   browser service is claimed. A production authentication endpoint
   requires separate security and deployment review.
-- **GITHUB:** Implemented in feature branch `feature/gmtest-browser-login-v1`.
-  Source, test and verification workflow are tracked in private
-  `ambarche/ConquerOnlineGPT`. Do not equate the feature branch with
-  a merged `main` release until remote main SHA confirms it.
+- **GITHUB:** Browser login v1 is merged into private `main` at
+  `603a4e8bbeec6318d68dac3cc95b7de971b7e579` (verified remotely).
 
 ## Continuity dashboard
 
 ### Current Task
 
-`GMTest BROWSER ACCOUNT LOGIN v1` — `IMPLEMENTED / HTTP + REAL-DATABASE TESTED /
-REAL BROWSER AND GAME SESSION NOT TESTED`. Source is maintained in the
-existing Server/Accounts/Authentication composition and is development-only.
+`GMTest BROWSER AUTHENTICATED TRANSPORT SESSION` —
+`IMPLEMENTED / HTTP + REAL-DATABASE + WEBSOCKET NETWORK TESTED`.
+Uses the existing Account/Authentication/Handoff owners and optional loopback
+Server host; no native Conquer client or playable World is claimed.
 
 ### Previous Completed Task
 
@@ -554,12 +579,13 @@ World, gameplay or client file changed.
 
 ### Next Exact Action
 
-Stop after the approved GMTest browser account login slice. The next
-concrete development task requires separate owner approval: consume the existing
-one-use handoff through an authenticated browser game-session boundary and prove
-the full browser-to-session flow (not merely credential verification). A legacy
-Windows Conquer client login still requires independent packet/crypto and
-runnable-client evidence and remains BLOCKED. Do not invent a protocol adapter.
+Stop after the authenticated browser transport session slice. The next
+concrete task requires separate owner approval: prove a real Windows Conquer
+client can start and reach the existing GMTest login listener in a safe isolated
+environment, using the previously preserved 5517 or another evidence-backed
+client candidate. Do not install obsolete Flash/drivers, patch binaries, bypass
+security or claim a working native game login before a real client test.
+Browser character/world/gameplay implementation remains a separate scope.
 
 ### Blocked Items
 

@@ -142,8 +142,9 @@ internal static class AuthoritativeServerBootstrap
         await using PostgresAccountStore accounts = await PostgresAccountStore.OpenAsync(
             databaseConnection, realm.RealmId).ConfigureAwait(false);
         var passwordHasher = new Pbkdf2PasswordHasher();
+        var handoff = new HandoffTicketStore();
         var authentication = new AuthenticationService(accounts, passwordHasher,
-            BootstrapAuthenticationAuditSink.Instance, new HandoffTicketStore(),
+            BootstrapAuthenticationAuditSink.Instance, handoff,
             passwordHasher.Hash(Guid.NewGuid().ToString("N")));
         var transportOptions = new TcpServerOptions
         {
@@ -165,7 +166,8 @@ internal static class AuthoritativeServerBootstrap
             new IPEndPoint(IPAddress.Loopback, bootstrap.ListenPort),
             transportOptions, new BootstrapSessionHandler(authentication));
         await using BrowserLoginHost? browser = bootstrap.BrowserLoginPort is int browserPort
-            ? await BrowserLoginHost.StartAsync(browserPort, authentication).ConfigureAwait(false)
+            ? await BrowserLoginHost.StartAsync(browserPort, authentication, handoff)
+                .ConfigureAwait(false)
             : null;
         var stopped = new TaskCompletionSource(
             TaskCreationOptions.RunContinuationsAsynchronously);

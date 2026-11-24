@@ -1,5 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Net.WebSockets;
+using System.Text;
 using System.Net.Sockets;
 using System.Text.Json;
 using ClassicEvolution.Accounts;
@@ -31,7 +33,7 @@ public sealed class BrowserLoginHttpTests
             hasher.Hash("dummy-browser-test-password"));
 
         int port = FindAvailablePort();
-        await using BrowserLoginHost host = await BrowserLoginHost.StartAsync(port, service);
+        await using BrowserLoginHost host = await BrowserLoginHost.StartAsync(port, service, handoff);
         using var client = new HttpClient { BaseAddress = new Uri($"http://127.0.0.1:{port}") };
         using HttpResponseMessage page = await client.GetAsync("/login");
         Assert.Equal(HttpStatusCode.OK, page.StatusCode);
@@ -70,6 +72,104 @@ public sealed class BrowserLoginHttpTests
         Assert.NotNull(grant);
         Assert.False(handoff.TryConsume(token, out _));
         Assert.Equal(2, audit.Events.Count); // Wrong password + correct password.
+    }
+
+
+    [Fact]
+    [Trait("Category", "RealDatabase")]
+    public async Task BrowserWebSocketSessionConsumesRealAccountHandoffAndRejectsReplay()
+    {
+        string connection = Environment.GetEnvironmentVariable(
+            "CLASSIC_EVOLUTION_GMTEST_DATABASE")
+            ?? throw new InvalidOperationException("Real test PostgreSQL is required.");
+        string login = "browser-session-" + Guid.NewGuid().ToString("N");
+        const string password = "browser-session-test-only";
+        await using PostgresAccountStore store = await PostgresAccountStore.OpenAsync(
+            connection, "gmtest");
+        var hasher = new Pbkdf2PasswordHasher();
+        await store.CreateAsync(login, hasher.Hash(password));
+
+        var handoff = new HandoffTicketStore();
+        var service = new AuthenticationService(store, hasher,
+            new RecordingAuditSink(), handoff,
+            hasher.Hash("dummy-browser-session-password"));
+        int port = FindAvailablePort();
+        await using BrowserLoginHost host = await BrowserLoginHost.StartAsync(
+            port, service, handoff);
+
+        using var http = new HttpClient { BaseAddress = new Uri($"http://127.0.0.1:{port}") };
+        using HttpResponseMessage loginResponse = await http.PostAsJsonAsync(
+            "/api/login", new { login, password });
+        Assert.Equal(HttpStatusCode.OK, loginResponse.StatusCode);
+        using JsonDocument loginJson = JsonDocument.Parse(
+            await loginResponse.Content.ReadAsStringAsync());
+        string token = loginJson.RootElement.GetProperty("handoffToken").GetString()!;
+        Assert.Equal(1, handoff.OutstandingCount);
+
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+        using (ClientWebSocket socket = await ConnectSocketAsync(port, timeout.Token))
+        {
+            await SendTokenAsync(socket, token, timeout.Token);
+            byte[] bytes = new byte[1024];
+            WebSocketReceiveResult received = await socket.ReceiveAsync(
+                new ArraySegment<byte>(bytes), timeout.Token);
+            Assert.Equal(WebSocketMessageType.Text, received.MessageType);
+            Assert.True(received.EndOfMessage);
+            using JsonDocument session = JsonDocument.Parse(
+                Encoding.UTF8.GetString(bytes, 0, received.Count));
+            Assert.Equal("Connected", session.RootElement.GetProperty("status").GetString());
+            Assert.Equal("not-implemented", session.RootElement.GetProperty("world").GetString());
+            Assert.True(Guid.TryParse(
+                session.RootElement.GetProperty("sessionId").GetString(), out _));
+            Assert.Equal(0, handoff.OutstandingCount);
+
+            using ClientWebSocket replay = await ConnectSocketAsync(port, timeout.Token);
+            await SendTokenAsync(replay, token, timeout.Token);
+            WebSocketReceiveResult rejected = await replay.ReceiveAsync(
+                new ArraySegment<byte>(bytes), timeout.Token);
+            Assert.Equal(WebSocketMessageType.Close, rejected.MessageType);
+            Assert.Equal(WebSocketCloseStatus.PolicyViolation, rejected.CloseStatus);
+
+            // Malformed initial messages must be denied without crashing the host.
+            using ClientWebSocket malformed = await ConnectSocketAsync(port, timeout.Token);
+            byte[] malformedBytes = Encoding.UTF8.GetBytes("[]");
+            await malformed.SendAsync(new ArraySegment<byte>(malformedBytes),
+                WebSocketMessageType.Text, true, timeout.Token);
+            WebSocketReceiveResult malformedResult = await malformed.ReceiveAsync(
+                new ArraySegment<byte>(bytes), timeout.Token);
+            Assert.Equal(WebSocketMessageType.Close, malformedResult.MessageType);
+            Assert.Equal(WebSocketCloseStatus.PolicyViolation, malformedResult.CloseStatus);
+
+            await socket.CloseAsync(WebSocketCloseStatus.NormalClosure,
+                "Test complete", timeout.Token);
+        }
+    }
+
+    private static async Task<ClientWebSocket> ConnectSocketAsync(
+        int port, CancellationToken cancellationToken)
+    {
+        var socket = new ClientWebSocket();
+        socket.Options.SetRequestHeader("Origin", $"http://127.0.0.1:{port}");
+        try
+        {
+            await socket.ConnectAsync(new Uri($"ws://127.0.0.1:{port}/session"),
+                cancellationToken);
+            return socket;
+        }
+        catch
+        {
+            socket.Dispose();
+            throw;
+        }
+    }
+
+    private static Task SendTokenAsync(ClientWebSocket socket,
+        string token, CancellationToken cancellationToken)
+    {
+        byte[] message = Encoding.UTF8.GetBytes(
+            JsonSerializer.Serialize(new { handoffToken = token }));
+        return socket.SendAsync(new ArraySegment<byte>(message),
+            WebSocketMessageType.Text, true, cancellationToken);
     }
 
     private static int FindAvailablePort()
