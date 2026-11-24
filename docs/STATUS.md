@@ -17,10 +17,13 @@ future requirements.
   `HandoffTicketStore` and keeps the connection alive as an authenticated
   browser transport session. Invalid/replayed tokens, cross-origin handshakes,
   unsupported gameplay frames and oversized initial frames are denied.
-- **TEST SCOPE:** The existing `BrowserLoginHttpTests` real-PostgreSQL
-  integration suite now covers HTTP credentials, WebSocket connection,
-  server acceptance and replay rejection. Record CI outcome separately;
-  do not call this real browser UI automation.
+- **TESTED (Linux CI, real PostgreSQL and WebSocket):** Locked .NET 10
+  restore, full Release build and the existing `BrowserLoginHttpTests`
+  suite passed. It covers real HTTP credential verification, authenticated
+  WebSocket connection, one-use handoff, replay rejection and malformed
+  initial frame rejection. GitHub Actions run `45470023049` is the
+  independent process/network/database evidence, not graphical browser
+  automation or native Conquer client testing.
 - **NOT IMPLEMENTED:** Character ownership/session fencing, character
   creation/selection, world/map, movement, combat, and native Windows
   Conquer client login. The connected WebSocket is not yet an in-world
@@ -62,7 +65,7 @@ future requirements.
 ### Current Task
 
 `GMTest BROWSER AUTHENTICATED TRANSPORT SESSION` —
-`IMPLEMENTED / HTTP + REAL-DATABASE TESTED / WEBSOCKET E2E PENDING CI`.
+`IMPLEMENTED / HTTP + REAL-DATABASE + WEBSOCKET NETWORK TESTED`.
 Uses the existing Account/Authentication/Handoff owners and optional loopback
 Server host; no native Conquer client or playable World is claimed.
 
@@ -576,12 +579,13 @@ World, gameplay or client file changed.
 
 ### Next Exact Action
 
-Stop after the approved GMTest browser account login slice. The next
-concrete development task requires separate owner approval: consume the existing
-one-use handoff through an authenticated browser game-session boundary and prove
-the full browser-to-session flow (not merely credential verification). A legacy
-Windows Conquer client login still requires independent packet/crypto and
-runnable-client evidence and remains BLOCKED. Do not invent a protocol adapter.
+Stop after the authenticated browser transport session slice. The next
+concrete task requires separate owner approval: prove a real Windows Conquer
+client can start and reach the existing GMTest login listener in a safe isolated
+environment, using the previously preserved 5517 or another evidence-backed
+client candidate. Do not install obsolete Flash/drivers, patch binaries, bypass
+security or claim a working native game login before a real client test.
+Browser character/world/gameplay implementation remains a separate scope.
 
 ### Blocked Items
 
