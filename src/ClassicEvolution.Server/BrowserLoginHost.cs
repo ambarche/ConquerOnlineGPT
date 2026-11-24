@@ -146,7 +146,8 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                 {
                     using JsonDocument message = JsonDocument.Parse(
                         Encoding.UTF8.GetString(buffer, 0, first.Count));
-                    if (message.RootElement.TryGetProperty("handoffToken", out var field)
+                    if (message.RootElement.ValueKind == JsonValueKind.Object
+                        && message.RootElement.TryGetProperty("handoffToken", out var field)
                         && field.ValueKind == JsonValueKind.String)
                         token = field.GetString();
                 }
@@ -281,21 +282,22 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                 gameConnection?.close();
                 status.textContent = 'Account authenticated. Connecting to game session...';
                 const scheme = location.protocol === 'https:' ? 'wss:' : 'ws:';
-                gameConnection = new WebSocket(scheme + '//' + location.host + '/session');
-                gameConnection.addEventListener('open', () => {
-                  gameConnection.send(JSON.stringify({ handoffToken: ticket.handoffToken }));
+                const socket = new WebSocket(scheme + '//' + location.host + '/session');
+                gameConnection = socket;
+                socket.addEventListener('open', () => {
+                  socket.send(JSON.stringify({ handoffToken: ticket.handoffToken }));
                 });
-                gameConnection.addEventListener('message', (message) => {
+                socket.addEventListener('message', (message) => {
                   const result = JSON.parse(message.data);
                   if (result.status === 'Connected') {
                     status.textContent = 'Game session connected. Character and world are not available yet.';
                   }
                 });
-                gameConnection.addEventListener('close', () => {
-                  status.textContent = 'Game session disconnected.';
+                socket.addEventListener('close', () => {
+                  if (gameConnection === socket) status.textContent = 'Game session disconnected.';
                 });
-                gameConnection.addEventListener('error', () => {
-                  status.textContent = 'Cannot establish game session.';
+                socket.addEventListener('error', () => {
+                  if (gameConnection === socket) status.textContent = 'Cannot establish game session.';
                 });
               } else if (response.status === 401) {
                 status.textContent = 'Invalid username or password.';
