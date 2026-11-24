@@ -4,6 +4,10 @@ on:
   push:
     branches:
       - feature/gmtest-browser-login-v1
+    paths:
+      - '.github/workflows/browser-login-ci.yml'
+      - 'src/ClassicEvolution.Server/**'
+      - 'tests/ClassicEvolution.Accounts.Tests/**'
   workflow_dispatch:
 
 permissions:
@@ -35,10 +39,6 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.404'
-      - name: Regenerate test lock data for review
-        run: |
-          dotnet restore tests/ClassicEvolution.Accounts.Tests/ClassicEvolution.Accounts.Tests.csproj --force-evaluate
-          python3 -c "import pathlib,json; p=pathlib.Path('tests/ClassicEvolution.Accounts.Tests/packages.lock.json'); print('UPDATED_LOCK_JSON='+json.dumps(p.read_text()))"
       - name: Restore locked dependencies
         run: dotnet restore ClassicEvolution.sln --locked-mode
       - name: Build solution
