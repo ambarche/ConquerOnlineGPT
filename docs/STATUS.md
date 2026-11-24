@@ -1,3 +1,10 @@
+## Twin City DMap floor decoding — implementation pending CI and physical map evidence
+- **IMPLEMENTED IN FEATURE BRANCH, NOT YET VERIFIED:** An original strict DMap base-floor reader decodes version/puzzle header, bounded dimensions, six-byte movement/surface/elevation tiles, per-row checksum and passageway count. Exposes `--inspect-dmap <path>` offline inspection; invalid floor checksums, impossible dimensions and truncated inputs are rejected. This is *not* a copied third-party parser.
+- **TESTS ADDED (UNVERIFIED):** Synthetic 2x2 floor with blocked/accessibility and checksum-corruption negatives, within existing PostgreSQL/WebSocket test workflow.
+- **BLOCKED FOR ACTUAL TWIN CITY:** Source inventory identifies `newplain.DMap`, but exact bytes are not retrievable from private GitHub, either currently connected Drive account, current Project files or the authorized offline desktop. Physical DMap checksum, overlay collision, spawn and 5517 client asset compatibility remain UNKNOWN. Existing GMTest Sandbox continues unchanged; no actual map activation or playable claim.
+- **REFERENCE:** Public Conquer Online DMap file-structure research describes the 8+260-byte header, 6-byte floor cells and row checksum; implementation must still be validated against an authorized exact physical asset before World integration.
+- **DELIVERY:** Feature `feature/twin-city-dmap-collision-v1`, CI and merge pending.
+
 ## Twin City map source integration v1 — tested index adapter, geometry blocked
 - **CONFIRMED SOURCE REFERENCE:** Existing `docs/audit/gamemap-structure.json` records map ID `1002` -> `map/map/newplain.DMap` with puzzle size `256`. Existing ImpulseBase5165 inventory lists a `newplain.DMap` binary. A public patch-5517 format reference reports `newplain.7z` instead, which is intentionally not treated as interchangeable.
 - **IMPLEMENTED / TESTED (index-level):** Safe bounded `GameMap.dat` binary index reader and `--inspect-map-index <path>` CLI, with strict Twin City mapping and rejection of traversing/truncated/duplicate/trailing input. Original code only; no legacy binaries copied.
