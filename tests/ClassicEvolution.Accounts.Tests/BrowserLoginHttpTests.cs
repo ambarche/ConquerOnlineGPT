@@ -384,6 +384,15 @@ public sealed class BrowserLoginHttpTests
         using (var foreign = new MemoryStream(CreateIndex(1002, "map/map/newplain.7z")))
             Assert.Throws<InvalidDataException>(() =>
                 GameMapIndex.RequireTwinCity(GameMapIndex.Read(foreign)));
+        using (var clientIndex = new MemoryStream(CreateIndex(1002, "map/map/newplain.7z")))
+        {
+            var clientTwin = GameMapIndex.RequireTwinCity5517(GameMapIndex.Read(clientIndex));
+            Assert.Equal(1002u, clientTwin.MapId);
+            Assert.Equal("map/map/newplain.7z", clientTwin.RelativePath);
+        }
+        using (var wrongClient = new MemoryStream(CreateIndex(1002, "map/map/newplain.DMap")))
+            Assert.Throws<InvalidDataException>(() =>
+                GameMapIndex.RequireTwinCity5517(GameMapIndex.Read(wrongClient)));
 
         using (var traversal = new MemoryStream(CreateIndex(1002, "map/../newplain.DMap")))
             Assert.Throws<InvalidDataException>(() => GameMapIndex.Read(traversal));
@@ -429,6 +438,14 @@ public sealed class BrowserLoginHttpTests
             return stream.ToArray();
         }
         byte[] dmap = BuildFloor();
+        byte[] version1004 = (byte[])dmap.Clone();
+        BitConverter.GetBytes(1004UL).CopyTo(version1004, 0);
+        using (var physicalVersion = new MemoryStream(version1004))
+        {
+            var floor1004 = DMapFloor.Read(physicalVersion);
+            Assert.Equal(2, floor1004.Width);
+            Assert.False(floor1004.IsTileAccessible(1, 0));
+        }
         using (var input = new MemoryStream(dmap))
         {
             var floor = DMapFloor.Read(input);

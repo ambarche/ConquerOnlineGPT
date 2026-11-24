@@ -18,6 +18,18 @@ public static class TwinCityAssetAttestation
     public const string ImpulseNewplainSha256 =
         "68a19eefb77933cc82cec52ca83ebc4fff08c9acf5a8852c8744c594e7ffe121";
 
+    // Measured from the authorized physical 5517 client on Windows.
+    public const long Client5517GameMapLength = 8131;
+    public const string Client5517GameMapSha256 =
+        "0676b7d6969dd8277438704a289b1f57e8debb89fe5d3f912819c3a7880686a0";
+
+    public static TwinCityAssetEvidence Verify5517Client(
+        Stream gameMapIndex, Stream newplainDMap) =>
+        VerifyExpectedBytesCore(gameMapIndex, newplainDMap,
+            Client5517GameMapLength, Client5517GameMapSha256,
+            ImpulseNewplainLength, ImpulseNewplainSha256,
+            client5517Index: true);
+
     public static TwinCityAssetEvidence VerifyImpulseSource(
         Stream gameMapIndex, Stream newplainDMap) =>
         VerifyExpectedBytes(gameMapIndex, newplainDMap,
@@ -32,6 +44,14 @@ public static class TwinCityAssetAttestation
     public static TwinCityAssetEvidence VerifyExpectedBytes(
         Stream gameMapIndex, Stream newplainDMap, long expectedIndexLength,
         string expectedIndexSha256, long expectedMapLength, string expectedMapSha256)
+        => VerifyExpectedBytesCore(gameMapIndex, newplainDMap,
+            expectedIndexLength, expectedIndexSha256,
+            expectedMapLength, expectedMapSha256, client5517Index: false);
+
+    private static TwinCityAssetEvidence VerifyExpectedBytesCore(
+        Stream gameMapIndex, Stream newplainDMap, long expectedIndexLength,
+        string expectedIndexSha256, long expectedMapLength, string expectedMapSha256,
+        bool client5517Index)
     {
         VerifyFingerprint(gameMapIndex, expectedIndexLength, expectedIndexSha256,
             2L * 1024 * 1024, "GameMap.dat");
@@ -39,7 +59,9 @@ public static class TwinCityAssetAttestation
             256L * 1024 * 1024, "newplain.DMap");
 
         var entries = GameMapIndex.Read(gameMapIndex);
-        GameMapEntry twin = GameMapIndex.RequireTwinCity(entries);
+        GameMapEntry twin = client5517Index
+            ? GameMapIndex.RequireTwinCity5517(entries)
+            : GameMapIndex.RequireTwinCity(entries);
         DMapFloor floor = DMapFloor.Read(newplainDMap);
         // The base-grid reader deliberately does not parse all scene overlays.
         // Consequently even matching source bytes never enable live World Entry.

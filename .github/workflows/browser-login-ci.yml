@@ -10,6 +10,7 @@ on:
       - feature/twin-city-map-index-v1
       - feature/twin-city-dmap-collision-v1
       - feature/twin-city-source-attestation-v1
+      - feature/twin-city-5517-physical-map-v1
       - main
     paths:
       - '.github/workflows/browser-login-ci.yml'

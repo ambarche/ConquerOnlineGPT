@@ -1,0 +1,70 @@
+{
+  "evidence": "Real physical 5517 client on owner-authorized Windows PC; read-only Python tile checksum validation; not a native game login or Windows .NET runtime test",
+  "source_path_hint": "D:/CQ GPT/5517 client",
+  "client_map_index": {
+    "relative_path": "ini/GameMap.dat",
+    "size_bytes": 8131,
+    "sha256": "0676b7d6969dd8277438704a289b1f57e8debb89fe5d3f912819c3a7880686a0",
+    "declared_entries": 262,
+    "parsed_entries": 262,
+    "consumed_bytes": 8131,
+    "twin_city": {
+      "map_id": 1002,
+      "path": "map/map/newplain.7z",
+      "trailing_uint32": 256
+    }
+  },
+  "client_dmap": {
+    "relative_path": "map/map/newplain.DMap",
+    "size_bytes": 6577748,
+    "sha256": "68a19eefb77933cc82cec52ca83ebc4fff08c9acf5a8852c8744c594e7ffe121",
+    "header_version": 1004,
+    "puzzle": "map\\puzzle\\newplain.pul",
+    "width": 972,
+    "height": 972,
+    "total_tiles": 944784,
+    "base_passable_tiles": 336522,
+    "base_blocked_tiles": 608262,
+    "checksum_matching_rows": 972,
+    "checksum_total_rows": 972,
+    "first_checksum_mismatches": [],
+    "portal_count_at_floor_end": 5,
+    "bytes_after_base_grid": 904880,
+    "base_grid_end_offset": 5672868,
+    "sample_tiles": [
+      {
+        "x": 0,
+        "y": 0,
+        "blocked": true
+      },
+      {
+        "x": 400,
+        "y": 400,
+        "blocked": false
+      },
+      {
+        "x": 430,
+        "y": 380,
+        "blocked": false
+      },
+      {
+        "x": 450,
+        "y": 450,
+        "blocked": false
+      },
+      {
+        "x": 971,
+        "y": 971,
+        "blocked": true
+      }
+    ]
+  },
+  "limits": {
+    "scene_overlays": "UNVERIFIED",
+    "portal_semantics": "UNVERIFIED",
+    "spawn": "UNVERIFIED",
+    "native_5517_client_login": "UNVERIFIED",
+    "world_entry": "NOT IMPLEMENTED",
+    "map_asset_distribution_license": "NOT APPROVED; binaries not committed"
+  }
+}
