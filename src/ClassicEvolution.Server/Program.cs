@@ -40,11 +40,11 @@ try
         return await AuthoritativeServerBootstrap.RunAsync(args[1..]).ConfigureAwait(false);
     }
 
-    if (args is ["--verify-impulse-twin-city", var indexPath, var dmapPath])
+    if (args is ["--verify-impulse-twin-city", var indexPath, var sourceDMapPath])
     {
         await using var indexFile = new FileStream(indexPath, FileMode.Open,
             FileAccess.Read, FileShare.Read);
-        await using var dmapFile = new FileStream(dmapPath, FileMode.Open,
+        await using var dmapFile = new FileStream(sourceDMapPath, FileMode.Open,
             FileAccess.Read, FileShare.Read);
         var evidence = TwinCityAssetAttestation.VerifyImpulseSource(indexFile, dmapFile);
         Console.WriteLine(JsonSerializer.Serialize(new
