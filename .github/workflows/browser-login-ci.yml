@@ -5,11 +5,22 @@ on:
     branches:
       - feature/gmtest-browser-login-v1
       - feature/gmtest-authenticated-browser-session
+      - feature/gmtest-character-create-select-v1
       - main
     paths:
       - '.github/workflows/browser-login-ci.yml'
       - 'src/ClassicEvolution.Server/**'
+      - 'src/ClassicEvolution.Characters/**'
       - 'tests/ClassicEvolution.Accounts.Tests/**'
+  pull_request:
+    branches:
+      - main
+    paths:
+      - '.github/workflows/browser-login-ci.yml'
+      - 'src/ClassicEvolution.Characters/**'
+      - 'src/ClassicEvolution.Server/**'
+      - 'tests/ClassicEvolution.Accounts.Tests/**'
+      - 'ClassicEvolution.sln'
   workflow_dispatch:
 
 permissions:
@@ -45,5 +56,5 @@ jobs:
         run: dotnet restore ClassicEvolution.sln --locked-mode
       - name: Build solution
         run: dotnet build ClassicEvolution.sln -c Release --no-restore
-      - name: Test real PostgreSQL over HTTP and authenticated WebSocket
+      - name: Test real PostgreSQL over HTTP, WebSocket and character persistence
         run: dotnet test tests/ClassicEvolution.Accounts.Tests/ClassicEvolution.Accounts.Tests.csproj -c Release --no-build --no-restore --filter FullyQualifiedName~BrowserLoginHttpTests --logger "console;verbosity=normal"

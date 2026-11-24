@@ -53,6 +53,13 @@
       },
       "classicevolution.transport": {
         "type": "Project"
+      },
+      "classicevolution.characters": {
+        "type": "Project",
+        "dependencies": {
+          "ClassicEvolution.Gameplay": "[1.0.0, )",
+          "Npgsql": "[10.0.4, )"
+        }
       }
     }
   }

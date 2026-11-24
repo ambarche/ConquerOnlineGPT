@@ -2,6 +2,8 @@ using System.Net.WebSockets;
 using System.Text;
 using System.Text.Json;
 using ClassicEvolution.Authentication;
+using ClassicEvolution.Characters;
+using ClassicEvolution.Gameplay;
 using ClassicEvolution.Handoff;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
@@ -18,6 +20,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
 
     public static async Task<BrowserLoginHost> StartAsync(int port,
         AuthenticationService authentication, HandoffTicketStore handoff,
+        PostgresCharacterStore? characters = null,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(authentication);
@@ -168,8 +171,8 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                 return;
             }
 
-            // The live WebSocket is an authenticated browser transport session,
-            // not yet a Character or in-world session. No guessed game protocol.
+            // Account identity comes solely from consumed Handoff, never client input.
+            // No character selection here creates a World lease or playable session.
             var session = new BrowserTransportSession(Guid.NewGuid(), grant.AccountId);
             string ready = JsonSerializer.Serialize(new
             {
@@ -204,8 +207,87 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                         "Session ended.", CancellationToken.None);
                     break;
                 }
-                // No movement, chat or gameplay commands are accepted until the
-                // authoritative World/Session owner exists.
+                if (characters is not null && received.MessageType == WebSocketMessageType.Text
+                    && received.EndOfMessage)
+                {
+                    string response;
+                    try
+                    {
+                        using JsonDocument json = JsonDocument.Parse(
+                            Encoding.UTF8.GetString(buffer, 0, received.Count));
+                        JsonElement root = json.RootElement;
+                        string? action = root.ValueKind == JsonValueKind.Object
+                            && root.TryGetProperty("action", out var requested)
+                            && requested.ValueKind == JsonValueKind.String
+                            ? requested.GetString() : null;
+                        GameCharacter? character;
+                        switch (action)
+                        {
+                            case "listCharacters":
+                                character = await characters.GetForAccountAsync(
+                                    session.AccountId, context.RequestAborted);
+                                response = JsonSerializer.Serialize(new
+                                    { status = "CharacterList", character = ToBrowserCharacter(character) });
+                                break;
+                            case "createCharacter":
+                                string? name = root.TryGetProperty("name", out var n)
+                                    && n.ValueKind == JsonValueKind.String ? n.GetString() : null;
+                                string? className = root.TryGetProperty("className", out var c)
+                                    && c.ValueKind == JsonValueKind.String ? c.GetString() : null;
+                                if (!Enum.TryParse<PlayableClass>(className, false, out var selectedClass)
+                                    || !Enum.IsDefined(selectedClass))
+                                {
+                                    response = JsonSerializer.Serialize(new
+                                        { status = "Error", message = "Invalid class." });
+                                    break;
+                                }
+                                try
+                                {
+                                    character = await characters.CreateAsync(
+                                        session.AccountId, name, selectedClass, context.RequestAborted);
+                                    response = character is null
+                                        ? JsonSerializer.Serialize(new { status = "Error",
+                                            message = "Character name or account slot already in use." })
+                                        : JsonSerializer.Serialize(new
+                                            { status = "CharacterCreated", character = ToBrowserCharacter(character) });
+                                }
+                                catch (ArgumentException)
+                                {
+                                    response = JsonSerializer.Serialize(new { status = "Error",
+                                        message = "Name must be 3-16 letters or digits." });
+                                }
+                                break;
+                            case "selectCharacter":
+                                string? id = root.TryGetProperty("characterId", out var idField)
+                                    && idField.ValueKind == JsonValueKind.String
+                                    ? idField.GetString() : null;
+                                character = Guid.TryParse(id, out Guid characterId)
+                                    ? await characters.SelectAsync(session.AccountId,
+                                        characterId, context.RequestAborted)
+                                    : null;
+                                response = character is null
+                                    ? JsonSerializer.Serialize(new { status = "Error",
+                                        message = "Character not found for this account." })
+                                    : JsonSerializer.Serialize(new
+                                        { status = "CharacterSelected", character = ToBrowserCharacter(character),
+                                            world = "not-implemented" });
+                                break;
+                            default:
+                                response = JsonSerializer.Serialize(new
+                                    { status = "Error", message = "Unsupported command." });
+                                break;
+                        }
+                    }
+                    catch (JsonException)
+                    {
+                        response = JsonSerializer.Serialize(new
+                            { status = "Error", message = "Invalid request." });
+                    }
+                    await socket.SendAsync(new ArraySegment<byte>(Encoding.UTF8.GetBytes(response)),
+                        WebSocketMessageType.Text, true, context.RequestAborted);
+                    continue;
+                }
+                // No movement, chat or gameplay until the authoritative World owner exists.
                 await socket.CloseOutputAsync(WebSocketCloseStatus.PolicyViolation,
                     "Game commands are not available.", CancellationToken.None);
                 break;
@@ -229,6 +311,15 @@ public sealed class BrowserLoginHost : IAsyncDisposable
         await _application.StopAsync();
         await _application.DisposeAsync();
     }
+
+    private static object? ToBrowserCharacter(GameCharacter? value) =>
+        value is null ? null : new
+        {
+            id = value.Id,
+            name = value.Name,
+            @class = (int)value.Class,
+            level = value.Level
+        };
 
     private sealed record BrowserCredentials(string? Login, string? Password);
     private sealed record BrowserTransportSession(Guid Id, string AccountId);
@@ -260,12 +351,50 @@ public sealed class BrowserLoginHost : IAsyncDisposable
             <button type="submit">Sign in</button>
           </form>
           <p id="status" role="status" aria-live="polite"></p>
-          <small>Account verification only. Character selection and game world are not available yet.</small>
+          <section id="character-panel" hidden>
+            <form id="create-character">
+              <label>Character name<input name="name" minlength="3" maxlength="16" pattern="[A-Za-z0-9]+" required></label>
+              <label>Class<select name="className">
+                <option>Trojan</option><option>Warrior</option><option>Archer</option>
+                <option>WaterTaoist</option><option>FireTaoist</option><option>Ninja</option>
+              </select></label>
+              <button type="submit">Create Character</button>
+            </form>
+            <div id="character-details" hidden>
+              <p id="character-description"></p>
+              <button id="select-character" type="button">Select Character</button>
+            </div>
+          </section>
+          <small>GMTest character selection only. World and movement are not available yet.</small>
         </main>
         <script>
           const form = document.getElementById('login-form');
           const status = document.getElementById('status');
           let gameConnection;
+          let currentCharacter;
+          const panel = document.getElementById('character-panel');
+          const createCharacter = document.getElementById('create-character');
+          const details = document.getElementById('character-details');
+          function showCharacter(character) {
+            currentCharacter = character;
+            panel.hidden = false;
+            createCharacter.hidden = Boolean(character);
+            details.hidden = !character;
+            if (character) document.getElementById('character-description').textContent =
+              character.name + ' — ' + ['Trojan', 'Warrior', 'Archer', 'Water Taoist', 'Fire Taoist', 'Ninja'][character.class] + ' — Level ' + character.level;
+          }
+          createCharacter.addEventListener('submit', (event) => {
+            event.preventDefault();
+            if (gameConnection?.readyState !== WebSocket.OPEN) return;
+            const data = new FormData(createCharacter);
+            gameConnection.send(JSON.stringify({ action: 'createCharacter',
+              name: data.get('name'), className: data.get('className') }));
+          });
+          document.getElementById('select-character').addEventListener('click', () => {
+            if (gameConnection?.readyState === WebSocket.OPEN && currentCharacter)
+              gameConnection.send(JSON.stringify({ action: 'selectCharacter',
+                characterId: currentCharacter.id }));
+          });
           form.addEventListener('submit', async (event) => {
             event.preventDefault();
             status.textContent = 'Verifying account...';
@@ -290,7 +419,15 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                 socket.addEventListener('message', (message) => {
                   const result = JSON.parse(message.data);
                   if (result.status === 'Connected') {
-                    status.textContent = 'Game session connected. Character and world are not available yet.';
+                    status.textContent = 'Account connected. Loading character...';
+                    socket.send(JSON.stringify({ action: 'listCharacters' }));
+                  } else if (result.status === 'CharacterList' || result.status === 'CharacterCreated') {
+                    showCharacter(result.character);
+                    status.textContent = result.character ? 'Character ready to select.' : 'Create your character.';
+                  } else if (result.status === 'CharacterSelected') {
+                    status.textContent = 'Character selected. World is not available yet.';
+                  } else if (result.status === 'Error') {
+                    status.textContent = result.message;
                   }
                 });
                 socket.addEventListener('close', () => {

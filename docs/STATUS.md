@@ -1,3 +1,9 @@
+## GMTest Character Create / Select v1 — verified bounded implementation
+- **IMPLEMENTED / TESTED (GMTest Linux CI):** Added `ClassicEvolution.Characters` as the sole character identity/persistence owner with a checksummed PostgreSQL migration, realm-scoped account FK, one character per account for this bounded first slice, unique case-insensitive names and server-selected initial level 1. Existing account login and one-use handoff are reused; authenticated browser WebSocket supports list/create/select, with owner-restricted selection. English UI exposes the controls.
+- **TESTED (PostgreSQL 18 + real HTTP/WebSocket):** Real PostgreSQL + HTTP + WebSocket integration exercises creation, selection, duplicate slot rejection, cross-account denial and store restart persistence. CI run `45477018749`, job `138739809536`: locked restore PASS, full Release build PASS (0 warnings, 0 errors), 3 targeted browser tests PASS. Tests cover real PostgreSQL credential flow, one-use handoff, create/select, duplicate account-slot rejection, cross-account selection denial and data persistence after reopening the store. No Windows graphical client test.
+- **NOT IMPLEMENTED:** World lease, map entry, movement, real Windows client protocol/login, combat. A selected character is not a playable session.
+- **DELIVERY:** Private GitHub PR #3, CI confirmed at `740ae0ecb50a3617853cbee90ad5d2e94f1d694c`. Merge and remote-main verification remain explicit next checks.
+
 # Classic Evolution — technical status
 
 Updated 2026-11-24 after approved Real Game Server Foundation Iteration 2,

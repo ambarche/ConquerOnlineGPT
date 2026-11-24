@@ -51,6 +51,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ClassicEvolution.Accounts",
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ClassicEvolution.Accounts.Tests", "tests\ClassicEvolution.Accounts.Tests\ClassicEvolution.Accounts.Tests.csproj", "{8E898B1E-3ABB-4D8F-9F92-B13814674BB3}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ClassicEvolution.Characters", "src\ClassicEvolution.Characters\ClassicEvolution.Characters.csproj", "{B11A376C-F155-4F1A-8A45-8B0FF454A016}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -61,6 +63,18 @@ Global
 		Release|x86 = Release|x86
 	EndGlobalSection
 	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{B11A376C-F155-4F1A-8A45-8B0FF454A016}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{B11A376C-F155-4F1A-8A45-8B0FF454A016}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{B11A376C-F155-4F1A-8A45-8B0FF454A016}.Debug|x64.ActiveCfg = Debug|x64
+		{B11A376C-F155-4F1A-8A45-8B0FF454A016}.Debug|x64.Build.0 = Debug|x64
+		{B11A376C-F155-4F1A-8A45-8B0FF454A016}.Debug|x86.ActiveCfg = Debug|x86
+		{B11A376C-F155-4F1A-8A45-8B0FF454A016}.Debug|x86.Build.0 = Debug|x86
+		{B11A376C-F155-4F1A-8A45-8B0FF454A016}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{B11A376C-F155-4F1A-8A45-8B0FF454A016}.Release|Any CPU.Build.0 = Release|Any CPU
+		{B11A376C-F155-4F1A-8A45-8B0FF454A016}.Release|x64.ActiveCfg = Release|x64
+		{B11A376C-F155-4F1A-8A45-8B0FF454A016}.Release|x64.Build.0 = Release|x64
+		{B11A376C-F155-4F1A-8A45-8B0FF454A016}.Release|x86.ActiveCfg = Release|x86
+		{B11A376C-F155-4F1A-8A45-8B0FF454A016}.Release|x86.Build.0 = Release|x86
 		{F0F5F9DB-09D4-4A8B-998F-09E696FE63B3}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
 		{F0F5F9DB-09D4-4A8B-998F-09E696FE63B3}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{F0F5F9DB-09D4-4A8B-998F-09E696FE63B3}.Debug|x64.ActiveCfg = Debug|Any CPU
@@ -330,6 +344,7 @@ Global
 		HideSolutionNode = FALSE
 	EndGlobalSection
 	GlobalSection(NestedProjects) = preSolution
+		{B11A376C-F155-4F1A-8A45-8B0FF454A016} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
 		{F0F5F9DB-09D4-4A8B-998F-09E696FE63B3} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
 		{7DD43E39-EC86-4286-8D84-53B423C9A17E} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
 		{8EB04279-DB17-4B1D-AB15-4B37D95DD940} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}

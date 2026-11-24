@@ -6,6 +6,7 @@ using System.Net.Sockets;
 using System.Text.Json;
 using ClassicEvolution.Accounts;
 using ClassicEvolution.Authentication;
+using ClassicEvolution.Characters;
 using ClassicEvolution.Handoff;
 using Xunit;
 
@@ -143,6 +144,109 @@ public sealed class BrowserLoginHttpTests
             await socket.CloseAsync(WebSocketCloseStatus.NormalClosure,
                 "Test complete", timeout.Token);
         }
+    }
+
+
+    [Fact]
+    [Trait("Category", "RealDatabase")]
+    public async Task CharacterCreationSelectionOwnershipAndRestartUseRealPostgresWebSocket()
+    {
+        string connection = Environment.GetEnvironmentVariable(
+            "CLASSIC_EVOLUTION_GMTEST_DATABASE")
+            ?? throw new InvalidOperationException("Real test PostgreSQL is required.");
+        string login = "character-owner-" + Guid.NewGuid().ToString("N");
+        string otherLogin = "character-other-" + Guid.NewGuid().ToString("N");
+        string name = "C" + Guid.NewGuid().ToString("N")[..12];
+        const string password = "character-test-password-only";
+        await using var accounts = await PostgresAccountStore.OpenAsync(connection, "gmtest");
+        var hasher = new Pbkdf2PasswordHasher();
+        string accountId = await accounts.CreateAsync(login, hasher.Hash(password));
+        string otherAccount = await accounts.CreateAsync(otherLogin, hasher.Hash(password));
+        Guid characterId;
+        await using (var characters = await PostgresCharacterStore.OpenAsync(connection, "gmtest"))
+        {
+            var handoff = new HandoffTicketStore();
+            var auth = new AuthenticationService(accounts, hasher,
+                new RecordingAuditSink(), handoff, hasher.Hash("dummy-character-password"));
+            int port = FindAvailablePort();
+            await using var host = await BrowserLoginHost.StartAsync(
+                port, auth, handoff, characters);
+            using var http = new HttpClient { BaseAddress = new Uri($"http://127.0.0.1:{port}") };
+            using var loggedIn = await http.PostAsJsonAsync(
+                "/api/login", new { login, password });
+            Assert.Equal(HttpStatusCode.OK, loggedIn.StatusCode);
+            using JsonDocument loginJson = JsonDocument.Parse(
+                await loggedIn.Content.ReadAsStringAsync());
+            string token = loginJson.RootElement.GetProperty("handoffToken").GetString()!;
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+            using var socket = await ConnectSocketAsync(port, timeout.Token);
+            await SendTokenAsync(socket, token, timeout.Token);
+            Assert.Equal("Connected", (await ReceiveJsonAsync(socket, timeout.Token))
+                .RootElement.GetProperty("status").GetString());
+
+            await SendJsonAsync(socket, new { action = "listCharacters" }, timeout.Token);
+            using (JsonDocument listed = await ReceiveJsonAsync(socket, timeout.Token))
+            {
+                Assert.Equal("CharacterList", listed.RootElement.GetProperty("status").GetString());
+                Assert.Equal(JsonValueKind.Null, listed.RootElement.GetProperty("character").ValueKind);
+            }
+
+            await SendJsonAsync(socket, new {
+                action = "createCharacter", name, className = "Trojan" }, timeout.Token);
+            using (JsonDocument created = await ReceiveJsonAsync(socket, timeout.Token))
+            {
+                Assert.Equal("CharacterCreated", created.RootElement.GetProperty("status").GetString());
+                characterId = created.RootElement.GetProperty("character")
+                    .GetProperty("id").GetGuid();
+                Assert.Equal(name, created.RootElement.GetProperty("character")
+                    .GetProperty("name").GetString());
+            }
+
+            await SendJsonAsync(socket, new {
+                action = "createCharacter", name = name + "X", className = "Archer"
+            }, timeout.Token);
+            using (JsonDocument duplicate = await ReceiveJsonAsync(socket, timeout.Token))
+                Assert.Equal("Error", duplicate.RootElement.GetProperty("status").GetString());
+
+            await SendJsonAsync(socket, new {
+                action = "selectCharacter", characterId }, timeout.Token);
+            using (JsonDocument selected = await ReceiveJsonAsync(socket, timeout.Token))
+            {
+                Assert.Equal("CharacterSelected", selected.RootElement.GetProperty("status").GetString());
+                Assert.Equal("not-implemented",
+                    selected.RootElement.GetProperty("world").GetString());
+            }
+
+            Assert.Null(await characters.SelectAsync(otherAccount, characterId));
+            Assert.NotNull(await characters.SelectAsync(accountId, characterId));
+            await socket.CloseAsync(WebSocketCloseStatus.NormalClosure,
+                "Test complete", timeout.Token);
+        }
+        await using var reopened = await PostgresCharacterStore.OpenAsync(connection, "gmtest");
+        GameCharacter? durable = await reopened.SelectAsync(accountId, characterId);
+        Assert.NotNull(durable);
+        Assert.Equal(name, durable.Name);
+        Assert.Equal(ClassicEvolution.Gameplay.PlayableClass.Trojan, durable.Class);
+        Assert.Null(await reopened.GetForAccountAsync(otherAccount));
+    }
+
+    private static async Task SendJsonAsync(ClientWebSocket socket, object value,
+        CancellationToken cancellationToken)
+    {
+        byte[] bytes = JsonSerializer.SerializeToUtf8Bytes(value);
+        await socket.SendAsync(new ArraySegment<byte>(bytes),
+            WebSocketMessageType.Text, true, cancellationToken);
+    }
+
+    private static async Task<JsonDocument> ReceiveJsonAsync(ClientWebSocket socket,
+        CancellationToken cancellationToken)
+    {
+        byte[] buffer = new byte[2048];
+        WebSocketReceiveResult result = await socket.ReceiveAsync(
+            new ArraySegment<byte>(buffer), cancellationToken);
+        Assert.Equal(WebSocketMessageType.Text, result.MessageType);
+        Assert.True(result.EndOfMessage);
+        return JsonDocument.Parse(buffer.AsMemory(0, result.Count));
     }
 
     private static async Task<ClientWebSocket> ConnectSocketAsync(

@@ -6,6 +6,7 @@
     <ProjectReference Include="../ClassicEvolution.Protocol5165/ClassicEvolution.Protocol5165.csproj" />
     <ProjectReference Include="../ClassicEvolution.Gameplay/ClassicEvolution.Gameplay.csproj" />
     <ProjectReference Include="../ClassicEvolution.Accounts/ClassicEvolution.Accounts.csproj" />
+    <ProjectReference Include="../ClassicEvolution.Characters/ClassicEvolution.Characters.csproj" />
     <ProjectReference Include="../ClassicEvolution.Authentication/ClassicEvolution.Authentication.csproj" />
     <ProjectReference Include="../ClassicEvolution.Handoff/ClassicEvolution.Handoff.csproj" />
     <ProjectReference Include="../ClassicEvolution.Operations/ClassicEvolution.Operations.csproj" />
