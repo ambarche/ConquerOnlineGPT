@@ -8,6 +8,7 @@ using ClassicEvolution.Accounts;
 using ClassicEvolution.Authentication;
 using ClassicEvolution.Characters;
 using ClassicEvolution.Handoff;
+using ClassicEvolution.World;
 using Xunit;
 
 namespace ClassicEvolution.Accounts.Tests;
@@ -213,9 +214,26 @@ public sealed class BrowserLoginHttpTests
             using (JsonDocument selected = await ReceiveJsonAsync(socket, timeout.Token))
             {
                 Assert.Equal("CharacterSelected", selected.RootElement.GetProperty("status").GetString());
-                Assert.Equal("not-implemented",
+                Assert.Equal("not-entered",
                     selected.RootElement.GetProperty("world").GetString());
             }
+
+            await SendJsonAsync(socket, new { action = "enterWorld" }, timeout.Token);
+            using (JsonDocument entered = await ReceiveJsonAsync(socket, timeout.Token))
+            {
+                Assert.Equal("WorldEntered", entered.RootElement.GetProperty("status").GetString());
+                Assert.Equal(WorldSessionRegistry.TestScene,
+                    entered.RootElement.GetProperty("scene").GetString());
+                Assert.Equal("static-gmtest-sandbox", entered.RootElement.GetProperty("mode").GetString());
+                Assert.Equal(0, entered.RootElement.GetProperty("x").GetInt32());
+            }
+            await SendJsonAsync(socket, new { action = "enterWorld" }, timeout.Token);
+            using (JsonDocument repeated = await ReceiveJsonAsync(socket, timeout.Token))
+                Assert.Equal("WorldEntered", repeated.RootElement.GetProperty("status").GetString());
+
+            await SendJsonAsync(socket, new { action = "leaveWorld" }, timeout.Token);
+            using (JsonDocument left = await ReceiveJsonAsync(socket, timeout.Token))
+                Assert.Equal("WorldLeft", left.RootElement.GetProperty("status").GetString());
 
             Assert.Null(await characters.SelectAsync(otherAccount, characterId));
             Assert.NotNull(await characters.SelectAsync(accountId, characterId));
@@ -228,6 +246,110 @@ public sealed class BrowserLoginHttpTests
         Assert.Equal(name, durable.Name);
         Assert.Equal(ClassicEvolution.Gameplay.PlayableClass.Trojan, durable.Class);
         Assert.Null(await reopened.GetForAccountAsync(otherAccount));
+    }
+
+
+    [Fact]
+    public void WorldSessionRegistryRejectsDuplicatePresenceAndStaleRelease()
+    {
+        var registry = new WorldSessionRegistry();
+        Guid character = Guid.CreateVersion7();
+        Guid transportA = Guid.CreateVersion7();
+        Guid transportB = Guid.CreateVersion7();
+        Assert.True(registry.TryEnter(character, transportA, out var first));
+        Assert.NotNull(first);
+        Assert.Equal(WorldSessionRegistry.TestScene, first.Scene);
+        Assert.False(registry.TryEnter(character, transportB, out _));
+        Assert.True(registry.IsCurrent(first));
+        Assert.True(registry.Leave(first));
+        Assert.False(registry.IsCurrent(first));
+        Assert.True(registry.TryEnter(character, transportB, out var second));
+        Assert.NotNull(second);
+        Assert.NotEqual(first.LeaseId, second.LeaseId);
+        Assert.False(registry.Leave(first));
+        Assert.True(registry.IsCurrent(second));
+        Assert.True(registry.Leave(second));
+    }
+
+    [Fact]
+    [Trait("Category", "RealDatabase")]
+    public async Task WorldEntryRequiresSelectionAndReleasesOnSocketDisconnect()
+    {
+        string connection = Environment.GetEnvironmentVariable(
+            "CLASSIC_EVOLUTION_GMTEST_DATABASE")
+            ?? throw new InvalidOperationException("Real test PostgreSQL is required.");
+        string login = "world-entry-" + Guid.NewGuid().ToString("N");
+        const string password = "world-entry-test-only";
+        await using var accounts = await PostgresAccountStore.OpenAsync(connection, "gmtest");
+        var hasher = new Pbkdf2PasswordHasher();
+        string account = await accounts.CreateAsync(login, hasher.Hash(password));
+        await using var characters = await PostgresCharacterStore.OpenAsync(connection, "gmtest");
+        var character = await characters.CreateAsync(account,
+            "W" + Guid.NewGuid().ToString("N")[..11], ClassicEvolution.Gameplay.PlayableClass.Warrior);
+        Assert.NotNull(character);
+        var handoff = new HandoffTicketStore();
+        var auth = new AuthenticationService(accounts, hasher, new RecordingAuditSink(),
+            handoff, hasher.Hash("world-entry-dummy"));
+        int port = FindAvailablePort();
+        await using var host = await BrowserLoginHost.StartAsync(port, auth, handoff, characters);
+        using var http = new HttpClient { BaseAddress = new Uri($"http://127.0.0.1:{port}") };
+        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+
+        async Task<ClientWebSocket> NewSessionAsync()
+        {
+            using var response = await http.PostAsJsonAsync("/api/login",
+                new { login, password }, deadline.Token);
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            using JsonDocument json = JsonDocument.Parse(
+                await response.Content.ReadAsStringAsync(deadline.Token));
+            var socket = await ConnectSocketAsync(port, deadline.Token);
+            await SendTokenAsync(socket,
+                json.RootElement.GetProperty("handoffToken").GetString()!, deadline.Token);
+            using var connected = await ReceiveJsonAsync(socket, deadline.Token);
+            Assert.Equal("Connected", connected.RootElement.GetProperty("status").GetString());
+            // Transfer ownership to caller: the socket must not be disposed here.
+            return socket;
+        }
+
+        using var first = await NewSessionAsync();
+        await SendJsonAsync(first, new { action = "enterWorld" }, deadline.Token);
+        using (var denied = await ReceiveJsonAsync(first, deadline.Token))
+            Assert.Equal("Error", denied.RootElement.GetProperty("status").GetString());
+
+        await SendJsonAsync(first, new { action = "selectCharacter",
+            characterId = character.Id }, deadline.Token);
+        using (var selected = await ReceiveJsonAsync(first, deadline.Token))
+            Assert.Equal("CharacterSelected", selected.RootElement.GetProperty("status").GetString());
+        await SendJsonAsync(first, new { action = "enterWorld" }, deadline.Token);
+        using (var entered = await ReceiveJsonAsync(first, deadline.Token))
+            Assert.Equal("WorldEntered", entered.RootElement.GetProperty("status").GetString());
+
+        using var second = await NewSessionAsync();
+        await SendJsonAsync(second, new { action = "selectCharacter",
+            characterId = character.Id }, deadline.Token);
+        using (var selected = await ReceiveJsonAsync(second, deadline.Token))
+            Assert.Equal("CharacterSelected", selected.RootElement.GetProperty("status").GetString());
+        await SendJsonAsync(second, new { action = "enterWorld" }, deadline.Token);
+        using (var duplicate = await ReceiveJsonAsync(second, deadline.Token))
+        {
+            Assert.Equal("Error", duplicate.RootElement.GetProperty("status").GetString());
+            Assert.Equal("Character is already in a session.",
+                duplicate.RootElement.GetProperty("message").GetString());
+        }
+
+        await first.CloseAsync(WebSocketCloseStatus.NormalClosure, "Test leave", deadline.Token);
+        // An acknowledged websocket close is handled before release. Retry entry
+        // only after the first handler's finally has released the lease.
+        bool joined = false;
+        for (int i = 0; i < 20 && !joined; i++)
+        {
+            await SendJsonAsync(second, new { action = "enterWorld" }, deadline.Token);
+            using var result = await ReceiveJsonAsync(second, deadline.Token);
+            joined = result.RootElement.GetProperty("status").GetString() == "WorldEntered";
+            if (!joined) await Task.Delay(25, deadline.Token);
+        }
+        Assert.True(joined);
+        await second.CloseAsync(WebSocketCloseStatus.NormalClosure, "Test leave", deadline.Token);
     }
 
     private static async Task SendJsonAsync(ClientWebSocket socket, object value,
