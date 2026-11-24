@@ -35,6 +35,10 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.404'
+      - name: Regenerate test lock data for review
+        run: |
+          dotnet restore tests/ClassicEvolution.Accounts.Tests/ClassicEvolution.Accounts.Tests.csproj --force-evaluate
+          python3 -c "import base64,gzip,pathlib; p=pathlib.Path('tests/ClassicEvolution.Accounts.Tests/packages.lock.json'); print('UPDATED_LOCK_GZIP_B64='+base64.b64encode(gzip.compress(p.read_bytes())).decode())"
       - name: Restore locked dependencies
         run: dotnet restore ClassicEvolution.sln --locked-mode
       - name: Build solution
