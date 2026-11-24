@@ -458,6 +458,85 @@ public sealed class BrowserLoginHttpTests
             Assert.Throws<InvalidDataException>(() => DMapFloor.Read(oversized));
     }
 
+
+    [Fact]
+    public void TwinCityAssetPairRequiresMatchingHashesIndexMappingAndFloorChecksums()
+    {
+        static byte[] BuildIndex(uint mapId)
+        {
+            using var output = new MemoryStream();
+            using (var writer = new BinaryWriter(output, Encoding.ASCII, leaveOpen: true))
+            {
+                writer.Write(1u);
+                writer.Write(mapId);
+                byte[] path = Encoding.ASCII.GetBytes("map/map/newplain.DMap");
+                writer.Write((uint)path.Length);
+                writer.Write(path);
+                writer.Write(256u);
+            }
+            return output.ToArray();
+        }
+
+        static byte[] BuildDMap()
+        {
+            using var output = new MemoryStream();
+            using (var writer = new BinaryWriter(output, Encoding.ASCII, leaveOpen: true))
+            {
+                writer.Write(1003UL);
+                writer.Write(new byte[260]);
+                writer.Write(1u);
+                writer.Write(1u);
+                writer.Write((ushort)0); // passable
+                writer.Write((ushort)0); // surface
+                writer.Write((short)0);  // elevation
+                writer.Write(2u);        // documented checksum for (0,0)
+                writer.Write(0u);        // no passageways
+            }
+            return output.ToArray();
+        }
+
+        static TwinCityAssetEvidence VerifyFixture(byte[] index, byte[] dmap)
+        {
+            using var indexStream = new MemoryStream(index);
+            using var dmapStream = new MemoryStream(dmap);
+            return TwinCityAssetAttestation.VerifyExpectedBytes(
+                indexStream, dmapStream, index.Length,
+                Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(index)),
+                dmap.Length,
+                Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(dmap)));
+        }
+
+        byte[] indexBytes = BuildIndex(1002);
+        byte[] dmapBytes = BuildDMap();
+        TwinCityAssetEvidence fixture = VerifyFixture(indexBytes, dmapBytes);
+        Assert.Equal(1002u, fixture.MapId);
+        Assert.Equal("map/map/newplain.DMap", fixture.MapPath);
+        Assert.Equal(1, fixture.Width);
+        Assert.Equal(1, fixture.Height);
+        Assert.True(fixture.BaseFloorChecksumsVerified);
+        Assert.False(fixture.OverlayCollisionVerified);
+        Assert.False(fixture.ReadyForWorldEntry);
+
+        using (var index = new MemoryStream(indexBytes))
+        using (var dmap = new MemoryStream(dmapBytes))
+            Assert.Throws<InvalidDataException>(() =>
+                TwinCityAssetAttestation.VerifyImpulseSource(index, dmap));
+
+        byte[] badChecksum = (byte[])dmapBytes.Clone();
+        badChecksum[282] ^= 0x01; // checksum at 8 + 260 + 8 + 6
+        Assert.Throws<InvalidDataException>(() => VerifyFixture(indexBytes, badChecksum));
+
+        Assert.Throws<InvalidDataException>(() => VerifyFixture(BuildIndex(2001), dmapBytes));
+
+        using (var index = new MemoryStream(indexBytes))
+        using (var dmap = new MemoryStream(dmapBytes))
+            Assert.Throws<InvalidDataException>(() =>
+                TwinCityAssetAttestation.VerifyExpectedBytes(
+                    index, dmap, indexBytes.Length, new string('0', 64),
+                    dmapBytes.Length,
+                    Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(dmapBytes))));
+    }
+
     private static async Task SendJsonAsync(ClientWebSocket socket, object value,
         CancellationToken cancellationToken)
     {
