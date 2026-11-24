@@ -124,11 +124,19 @@
       "base_accessible_to_blocked": 149,
       "scene_files_consumed_exactly": true,
       "scene_coordinate_mapping_status": "PHYSICALLY CONSISTENT; native client comparison still UNKNOWN",
-      "overlay_ready_for_live_world": false
+      "overlay_ready_for_live_world": false,
+      "csharp_ci": {
+        "run_id": 45513640192,
+        "job_id": 138867394798,
+        "release_build": "PASS 0 warnings 0 errors",
+        "targeted_tests": "9/9 PASS",
+        "physical_5517_cli_run": "NOT TESTED",
+        "live_world_entry": "NOT IMPLEMENTED"
+      }
     }
   },
   "limits": {
-    "scene_overlays": "PHYSICAL FILES READ AND CHECKSUM-PINNED; C# targeted tests pending",
+    "scene_overlays": "PHYSICAL 5517 DMap and bridge scene bytes verified with independent Python; C# synthetic scene composition 9/9 targeted CI PASS; native Windows C# physical asset run NOT TESTED",
     "portal_semantics": "UNVERIFIED",
     "spawn": "UNVERIFIED",
     "native_5517_client_login": "UNVERIFIED",
