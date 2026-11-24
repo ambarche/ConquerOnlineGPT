@@ -352,6 +352,49 @@ public sealed class BrowserLoginHttpTests
         await second.CloseAsync(WebSocketCloseStatus.NormalClosure, "Test leave", deadline.Token);
     }
 
+    [Fact]
+    public void TwinCityIndexParsesKnownMapAndFailsClosedWithoutGeometry()
+    {
+        static byte[] CreateIndex(uint id, string path)
+        {
+            using var output = new MemoryStream();
+            using (var writer = new BinaryWriter(output, Encoding.ASCII, leaveOpen: true))
+            {
+                writer.Write(1u);
+                writer.Write(id);
+                byte[] bytes = Encoding.ASCII.GetBytes(path);
+                writer.Write(checked((uint)bytes.Length));
+                writer.Write(bytes);
+                writer.Write(256u);
+            }
+            return output.ToArray();
+        }
+
+        byte[] valid = CreateIndex(1002, "map/map/newplain.DMap");
+        using (var input = new MemoryStream(valid))
+        {
+            var catalog = GameMapIndex.Read(input);
+            var twin = GameMapIndex.RequireTwinCity(catalog);
+            Assert.Equal(GameMapIndex.TwinCityMapId, twin.MapId);
+            Assert.Equal("map/map/newplain.DMap", twin.RelativePath);
+            Assert.Equal(256u, twin.PuzzleSize);
+            Assert.False(GameMapIndex.HasVerifiedCollisionData);
+        }
+
+        using (var foreign = new MemoryStream(CreateIndex(1002, "map/map/newplain.7z")))
+            Assert.Throws<InvalidDataException>(() =>
+                GameMapIndex.RequireTwinCity(GameMapIndex.Read(foreign)));
+
+        using (var traversal = new MemoryStream(CreateIndex(1002, "map/../newplain.DMap")))
+            Assert.Throws<InvalidDataException>(() => GameMapIndex.Read(traversal));
+
+        using (var truncated = new MemoryStream(valid[..^1]))
+            Assert.Throws<InvalidDataException>(() => GameMapIndex.Read(truncated));
+
+        using (var extra = new MemoryStream([.. valid, 0]))
+            Assert.Throws<InvalidDataException>(() => GameMapIndex.Read(extra));
+    }
+
     private static async Task SendJsonAsync(ClientWebSocket socket, object value,
         CancellationToken cancellationToken)
     {

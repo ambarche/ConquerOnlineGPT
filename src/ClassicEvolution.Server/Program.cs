@@ -1,6 +1,7 @@
 using System.Text.Json;
 using ClassicEvolution.Accounts;
 using ClassicEvolution.Characters;
+using ClassicEvolution.World;
 using ClassicEvolution.Authentication;
 using ClassicEvolution.Core;
 using ClassicEvolution.Protocol5165;
@@ -23,6 +24,7 @@ try
         Console.WriteLine("--show-rules             Show the implemented classic gameplay policies.");
         Console.WriteLine("--inspect-frame <hex>     Inspect a candidate 5165 game envelope offline.");
         Console.WriteLine("--replay <path>           Decode a candidate 5165 stream offline.");
+        Console.WriteLine("--inspect-map-index <path>  Identify Twin City in an existing GameMap.dat; no geometry.");
         Console.WriteLine("--run [options]           Start the private local transport bootstrap.");
         Console.WriteLine("  --server-config <path>  Strict project profile (default: installation root).");
         Console.WriteLine("  --realm-config <path>   Strict private GMTest realm (default: installation root).");
@@ -34,6 +36,26 @@ try
     if (args[0] == "--run")
     {
         return await AuthoritativeServerBootstrap.RunAsync(args[1..]).ConfigureAwait(false);
+    }
+
+    if (args is ["--inspect-map-index", var mapIndexPath])
+    {
+        await using var stream = new FileStream(mapIndexPath, FileMode.Open,
+            FileAccess.Read, FileShare.Read);
+        if (stream.Length > 2 * 1024 * 1024)
+            throw new InvalidDataException("Map index exceeds 2 MiB.");
+        var maps = GameMapIndex.Read(stream);
+        var twin = GameMapIndex.RequireTwinCity(maps);
+        Console.WriteLine(JsonSerializer.Serialize(new
+        {
+            mapId = twin.MapId,
+            path = twin.RelativePath,
+            puzzleSize = twin.PuzzleSize,
+            indexedMaps = maps.Count,
+            collisionVerified = GameMapIndex.HasVerifiedCollisionData,
+            worldEntry = "not-integrated"
+        }));
+        return 0;
     }
 
     if (args[0] == "--check-config" && args.Length is 1 or 2)
