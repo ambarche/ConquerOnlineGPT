@@ -49,7 +49,7 @@ public sealed class DMapFloor
             // Legacy DMap format is observed with either an integer header
             // or an ASCII DMAP prefix; accept these without claiming a patch.
             bool dmapPrefix = (version & 0xffffffff) == 0x50414d44;
-            if (!dmapPrefix && version is not (1000 or 1001 or 1002 or 1003))
+            if (!dmapPrefix && version is not (1000 or 1001 or 1002 or 1003 or 1004))
                 throw new InvalidDataException("Unsupported DMap header.");
 
             byte[] pathBytes = reader.ReadBytes(260);
