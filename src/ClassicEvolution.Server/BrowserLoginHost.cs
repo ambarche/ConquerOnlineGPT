@@ -372,7 +372,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
             createCharacter.hidden = Boolean(character);
             details.hidden = !character;
             if (character) document.getElementById('character-description').textContent =
-              character.name + ' — ' + character.class + ' — Level ' + character.level;
+              character.name + ' — ' + ['Trojan', 'Warrior', 'Archer', 'Water Taoist', 'Fire Taoist', 'Ninja'][character.class] + ' — Level ' + character.level;
           }
           createCharacter.addEventListener('submit', (event) => {
             event.preventDefault();
