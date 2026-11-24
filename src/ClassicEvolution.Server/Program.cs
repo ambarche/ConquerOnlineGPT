@@ -1,5 +1,6 @@
 using System.Text.Json;
 using ClassicEvolution.Accounts;
+using ClassicEvolution.Characters;
 using ClassicEvolution.Authentication;
 using ClassicEvolution.Core;
 using ClassicEvolution.Protocol5165;
@@ -141,6 +142,8 @@ internal static class AuthoritativeServerBootstrap
             .GetRequiredAsync(realm.DatabaseCredential).ConfigureAwait(false);
         await using PostgresAccountStore accounts = await PostgresAccountStore.OpenAsync(
             databaseConnection, realm.RealmId).ConfigureAwait(false);
+        await using PostgresCharacterStore characters = await PostgresCharacterStore.OpenAsync(
+            databaseConnection, realm.RealmId).ConfigureAwait(false);
         var passwordHasher = new Pbkdf2PasswordHasher();
         var handoff = new HandoffTicketStore();
         var authentication = new AuthenticationService(accounts, passwordHasher,
@@ -166,7 +169,7 @@ internal static class AuthoritativeServerBootstrap
             new IPEndPoint(IPAddress.Loopback, bootstrap.ListenPort),
             transportOptions, new BootstrapSessionHandler(authentication));
         await using BrowserLoginHost? browser = bootstrap.BrowserLoginPort is int browserPort
-            ? await BrowserLoginHost.StartAsync(browserPort, authentication, handoff)
+            ? await BrowserLoginHost.StartAsync(browserPort, authentication, handoff, characters)
                 .ConfigureAwait(false)
             : null;
         var stopped = new TaskCompletionSource(
