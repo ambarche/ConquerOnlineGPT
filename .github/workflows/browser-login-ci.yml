@@ -12,6 +12,15 @@ on:
       - 'src/ClassicEvolution.Server/**'
       - 'src/ClassicEvolution.Characters/**'
       - 'tests/ClassicEvolution.Accounts.Tests/**'
+  pull_request:
+    branches:
+      - main
+    paths:
+      - '.github/workflows/browser-login-ci.yml'
+      - 'src/ClassicEvolution.Characters/**'
+      - 'src/ClassicEvolution.Server/**'
+      - 'tests/ClassicEvolution.Accounts.Tests/**'
+      - 'ClassicEvolution.sln'
   workflow_dispatch:
 
 permissions:
