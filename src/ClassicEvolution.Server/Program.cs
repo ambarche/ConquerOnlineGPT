@@ -28,6 +28,7 @@ try
         Console.WriteLine("--inspect-dmap <path>      Validate a local DMap base floor, no World entry.");
         Console.WriteLine("--verify-impulse-twin-city <GameMap.dat> <newplain.DMap>  Pin known source bytes and inspect floor.");
         Console.WriteLine("--verify-5517-twin-city <GameMap.dat> <newplain.DMap>  Validate physical 5517 client map pair offline.");
+        Console.WriteLine("--verify-5517-scene-collision <client-root>  Verify full local Twin City bridge overlays offline.");
         Console.WriteLine("--run [options]           Start the private local transport bootstrap.");
         Console.WriteLine("  --server-config <path>  Strict project profile (default: installation root).");
         Console.WriteLine("  --realm-config <path>   Strict private GMTest realm (default: installation root).");
@@ -39,6 +40,35 @@ try
     if (args[0] == "--run")
     {
         return await AuthoritativeServerBootstrap.RunAsync(args[1..]).ConfigureAwait(false);
+    }
+
+    if (args is ["--verify-5517-scene-collision", var clientRootPath])
+    {
+        string root = Path.GetFullPath(clientRootPath);
+        await using var indexFile = File.OpenRead(Path.Combine(root, "ini", "GameMap.dat"));
+        await using var dmapFile = File.OpenRead(
+            Path.Combine(root, "map", "map", "newplain.DMap"));
+        DMapCollisionEvidence collision = TwinCityAssetAttestation.Verify5517SceneCollision(
+            indexFile, dmapFile, relative => File.OpenRead(
+                Path.Combine(root, relative.Replace('/', Path.DirectorySeparatorChar))));
+        Console.WriteLine(JsonSerializer.Serialize(new
+        {
+            status = "Physical5517BridgeCollisionVerified",
+            mapId = GameMapIndex.TwinCityMapId,
+            collision.SceneCount,
+            collision.ScenePartCount,
+            collision.SceneTileCount,
+            collision.BecamePassable,
+            collision.BecameBlocked,
+            collision.Covers,
+            collision.Effects,
+            collision.Sounds,
+            collision.AuxiliaryRecords,
+            collision.ReadyForWorldEntry,
+            spawn = "not-verified",
+            nativeClientLogin = "not-verified"
+        }));
+        return 0;
     }
 
     if (args is ["--verify-5517-twin-city", var client5517IndexPath, var client5517DMapPath])

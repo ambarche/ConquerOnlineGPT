@@ -30,6 +30,64 @@ public static class TwinCityAssetAttestation
             ImpulseNewplainLength, ImpulseNewplainSha256,
             client5517Index: true);
 
+    // Physically hashed from the authorized 5517 client. The DMap references
+    // exactly these two bridge scene files. Both remain locally hosted assets.
+    public const long BridgeBLeftLength = 8900;
+    public const string BridgeBLeftSha256 =
+        "d8702e7f904d1ee303ea9f59ee778479f32fb563143d1bc470c78bb28d34d186";
+    public const long BridgeALength = 7788;
+    public const string BridgeASha256 =
+        "fd1f02d21b142107e576eb62cf144671c0c8f6855cbb34dd298b1d95849fb544";
+
+    public static DMapCollisionEvidence Verify5517SceneCollision(
+        Stream gameMapIndex, Stream newplainDMap, Func<string, Stream> openScene)
+    {
+        ArgumentNullException.ThrowIfNull(openScene);
+        // First verify the physical source pair before any scene is opened.
+        _ = Verify5517Client(gameMapIndex, newplainDMap);
+        newplainDMap.Position = 0;
+        DMapFloor floor = DMapFloor.Read(newplainDMap);
+        DMapLayerIndex layers = DMapOverlayReader.ReadIndex(newplainDMap);
+        if (layers.Scenes.Count != 2 || layers.Covers != 2151 ||
+            layers.Sounds != 2 || layers.Effects != 0 ||
+            layers.AuxiliaryRecords != 1)
+            throw new InvalidDataException("Twin City DMap layer inventory differs from verified source.");
+
+        return DMapOverlayReader.ApplyScenes(floor, layers, path =>
+        {
+            string name = path.Replace('\\', '/');
+            long expectedLength;
+            string expectedHash;
+            if (string.Equals(name, "map/Scene/bridgeB-L.scene",
+                    StringComparison.OrdinalIgnoreCase))
+            {
+                expectedLength = BridgeBLeftLength;
+                expectedHash = BridgeBLeftSha256;
+            }
+            else if (string.Equals(name, "map/Scene/bridgeA.scene",
+                         StringComparison.OrdinalIgnoreCase))
+            {
+                expectedLength = BridgeALength;
+                expectedHash = BridgeASha256;
+            }
+            else
+                throw new InvalidDataException("Twin City references an unpinned scene asset.");
+
+            Stream scene = openScene(name);
+            try
+            {
+                VerifyFingerprint(scene, expectedLength, expectedHash,
+                    16L * 1024 * 1024, name);
+                return scene;
+            }
+            catch
+            {
+                scene.Dispose();
+                throw;
+            }
+        });
+    }
+
     public static TwinCityAssetEvidence VerifyImpulseSource(
         Stream gameMapIndex, Stream newplainDMap) =>
         VerifyExpectedBytes(gameMapIndex, newplainDMap,

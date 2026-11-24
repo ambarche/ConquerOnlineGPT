@@ -554,6 +554,141 @@ public sealed class BrowserLoginHttpTests
                     Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(dmapBytes))));
     }
 
+
+    [Fact]
+    public void DMapSceneOverlayComposesWalkabilityAndRejectsInvalidLayersOrScenes()
+    {
+        static void FixedPath(BinaryWriter writer, string value, int width)
+        {
+            byte[] path = Encoding.ASCII.GetBytes(value);
+            Assert.True(path.Length < width);
+            writer.Write(path);
+            writer.Write(new byte[width - path.Length]);
+        }
+
+        static byte[] BuildMap()
+        {
+            using var output = new MemoryStream();
+            using (var writer = new BinaryWriter(output, Encoding.ASCII, leaveOpen: true))
+            {
+                writer.Write(1004UL);
+                writer.Write(new byte[260]);
+                writer.Write(4u);
+                writer.Write(4u);
+                for (int y = 0; y < 4; y++)
+                {
+                    uint checksum = 0;
+                    for (int x = 0; x < 4; x++)
+                    {
+                        writer.Write((ushort)1); // blocked base tile
+                        writer.Write((ushort)0);
+                        writer.Write((short)0);
+                        checksum += (uint)((y + 1) + 2 * (x + 1));
+                    }
+                    writer.Write(checksum);
+                }
+                writer.Write(0u); // passageways
+                writer.Write(2u); // layer count
+                writer.Write(4u); // cover layer
+                writer.Write(new byte[416]);
+                writer.Write(1u); // scene layer
+                FixedPath(writer, "map/Scene/fixture.scene", 260);
+                writer.Write(3u); // origin X
+                writer.Write(3u); // origin Y
+                writer.Write(1u); // auxiliary count
+                foreach (uint field in new uint[] { 0, 4, 20, 20, 1, 8 })
+                    writer.Write(field);
+                FixedPath(writer, "map/puzzle/skybg-move.pul", 260);
+            }
+            return output.ToArray();
+        }
+
+        static byte[] BuildScene()
+        {
+            using var output = new MemoryStream();
+            using (var writer = new BinaryWriter(output, Encoding.ASCII, leaveOpen: true))
+            {
+                writer.Write(1u); // scene part count
+                writer.Write(new byte[332]); // visual scene header
+                writer.Write(2u); // width
+                writer.Write(2u); // height
+                writer.Write(0u); // thickness
+                writer.Write(0);  // part start X
+                writer.Write(0);  // part start Y
+                writer.Write(0u); // visual offset
+                foreach (uint flag in new uint[] { 1, 0, 0, 1 })
+                {
+                    writer.Write(flag);
+                    writer.Write(0); // scene surface
+                    writer.Write(0); // scene elevation
+                }
+            }
+            return output.ToArray();
+        }
+
+        byte[] dmap = BuildMap();
+        byte[] scene = BuildScene();
+        using (var input = new MemoryStream(dmap))
+        {
+            DMapFloor floor = DMapFloor.Read(input);
+            DMapLayerIndex layers = DMapOverlayReader.ReadIndex(input);
+            Assert.Single(layers.Scenes);
+            Assert.Equal(1, layers.Covers);
+            Assert.Equal(1, layers.AuxiliaryRecords);
+            Assert.False(floor.IsTileAccessible(1, 1));
+            DMapCollisionEvidence evidence = DMapOverlayReader.ApplyScenes(
+                floor, layers, path =>
+                {
+                    Assert.Equal("map/Scene/fixture.scene", path);
+                    return new MemoryStream(scene);
+                });
+            Assert.True(floor.IsTileAccessible(1, 1));
+            Assert.False(floor.IsTileAccessible(2, 1));
+            Assert.False(floor.IsTileAccessible(1, 2));
+            Assert.True(floor.IsTileAccessible(2, 2));
+            Assert.Equal(4, evidence.SceneTileCount);
+            Assert.Equal(2, evidence.BecamePassable);
+            Assert.Equal(0, evidence.BecameBlocked);
+            Assert.False(evidence.ReadyForWorldEntry);
+        }
+
+        byte[] invalidScene = (byte[])scene.Clone();
+        BitConverter.GetBytes(2u).CopyTo(invalidScene, 360);
+        using (var input = new MemoryStream(dmap))
+        {
+            DMapFloor floor = DMapFloor.Read(input);
+            var layers = DMapOverlayReader.ReadIndex(input);
+            Assert.Throws<InvalidDataException>(() =>
+                DMapOverlayReader.ApplyScenes(floor, layers,
+                    _ => new MemoryStream(invalidScene)));
+            Assert.False(floor.IsTileAccessible(1, 1)); // no partial mutation
+        }
+
+        using (var input = new MemoryStream(dmap))
+        {
+            DMapFloor floor = DMapFloor.Read(input);
+            var layers = DMapOverlayReader.ReadIndex(input);
+            Assert.Throws<InvalidDataException>(() =>
+                DMapOverlayReader.ApplyScenes(floor, layers,
+                    _ => new MemoryStream(scene[..^1])));
+            Assert.False(floor.IsTileAccessible(1, 1));
+        }
+
+        byte[] invalidLayer = (byte[])dmap.Clone();
+        BitConverter.GetBytes(99u).CopyTo(invalidLayer, 396);
+        using (var input = new MemoryStream(invalidLayer))
+        {
+            _ = DMapFloor.Read(input);
+            Assert.Throws<InvalidDataException>(() => DMapOverlayReader.ReadIndex(input));
+        }
+
+        using (var input = new MemoryStream(dmap[..^1]))
+        {
+            _ = DMapFloor.Read(input);
+            Assert.Throws<InvalidDataException>(() => DMapOverlayReader.ReadIndex(input));
+        }
+    }
+
     private static async Task SendJsonAsync(ClientWebSocket socket, object value,
         CancellationToken cancellationToken)
     {

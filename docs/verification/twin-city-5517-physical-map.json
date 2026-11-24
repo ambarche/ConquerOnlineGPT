@@ -57,10 +57,86 @@
         "y": 971,
         "blocked": true
       }
-    ]
+    ],
+    "layer_catalog": {
+      "layer_count": 2155,
+      "covers": 2151,
+      "scene_layers": 2,
+      "sound_layers": 2,
+      "effect_layers": 0,
+      "layer_records_end_offset": 6577460,
+      "auxiliary_tail_bytes": 288,
+      "auxiliary_catalog_count": 1,
+      "auxiliary_path": "map/puzzle/skybg-move.pul",
+      "auxiliary_fields_interpretation": "UNKNOWN; does not grant movement",
+      "structural_bytes_unaccounted_for": 0
+    },
+    "scene_collision": {
+      "methodology": "Read physical 5517 DMap scene records; parse physical bridge scene part tile flags (UInt32) in row-major order; compute scene origin + part start + tile offset - part dimensions; compare with 972x972 original base floor. No Windows native gameplay test.",
+      "scene_records": [
+        {
+          "path": "map/Scene/bridgeB-L.scene",
+          "origin": [
+            196,
+            548
+          ],
+          "size_bytes": 8900,
+          "sha256": "d8702e7f904d1ee303ea9f59ee778479f32fb563143d1bc470c78bb28d34d186",
+          "parts": 8,
+          "cells": 504,
+          "accessible_flag_1": 120,
+          "blocked_flag_0": 384,
+          "base_blocked_to_accessible": 104,
+          "base_accessible_to_blocked": 53,
+          "bounds": [
+            140,
+            539,
+            195,
+            547
+          ]
+        },
+        {
+          "path": "map/Scene/bridgeA.scene",
+          "origin": [
+            648,
+            682
+          ],
+          "size_bytes": 7788,
+          "sha256": "fd1f02d21b142107e576eb62cf144671c0c8f6855cbb34dd298b1d95849fb544",
+          "parts": 7,
+          "cells": 441,
+          "accessible_flag_1": 107,
+          "blocked_flag_0": 334,
+          "base_blocked_to_accessible": 83,
+          "base_accessible_to_blocked": 96,
+          "bounds": [
+            599,
+            673,
+            647,
+            681
+          ]
+        }
+      ],
+      "scene_part_count": 15,
+      "scene_tiles": 945,
+      "unique_positions": 945,
+      "base_blocked_to_accessible": 187,
+      "base_accessible_to_blocked": 149,
+      "scene_files_consumed_exactly": true,
+      "scene_coordinate_mapping_status": "PHYSICALLY CONSISTENT; native client comparison still UNKNOWN",
+      "overlay_ready_for_live_world": false,
+      "csharp_ci": {
+        "run_id": 45513640192,
+        "job_id": 138867394798,
+        "release_build": "PASS 0 warnings 0 errors",
+        "targeted_tests": "9/9 PASS",
+        "physical_5517_cli_run": "NOT TESTED",
+        "live_world_entry": "NOT IMPLEMENTED"
+      }
+    }
   },
   "limits": {
-    "scene_overlays": "UNVERIFIED",
+    "scene_overlays": "PHYSICAL 5517 DMap and bridge scene bytes verified with independent Python; C# synthetic scene composition 9/9 targeted CI PASS; native Windows C# physical asset run NOT TESTED",
     "portal_semantics": "UNVERIFIED",
     "spawn": "UNVERIFIED",
     "native_5517_client_login": "UNVERIFIED",
