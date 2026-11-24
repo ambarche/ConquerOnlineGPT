@@ -30,9 +30,9 @@ future requirements.
   game session, and the UI explicitly says so.
 - **SECURITY LIMIT:** Only private loopback GMTest HTTP/WebSocket is enabled.
   No public listener, production-ready TLS or client compatibility is claimed.
-- **GITHUB:** Changes are staged and tested in
-  `feature/gmtest-authenticated-browser-session`; merge to main only
-  after successful locked restore, Release build and real DB integration.
+- **GITHUB:** Merged to private `main` through Pull Request #2,
+  merge commit `3ab7faa1e8cab634044f16fb70200b9e241ec01d`
+  (remote SHA independently verified). Source and test remain in GitHub.
 
 ## GMTest browser account login v1 — bounded development slice
 
