@@ -6,5 +6,9 @@
     <ProjectReference Include="../ClassicEvolution.Operations/ClassicEvolution.Operations.csproj" />
     <ProjectReference Include="../ClassicEvolution.Protocol5517/ClassicEvolution.Protocol5517.csproj" />
     <ProjectReference Include="../ClassicEvolution.Transport/ClassicEvolution.Transport.csproj" />
+    <None Include="../../config/realms/gmtest.json"
+          Link="config/realms/gmtest.json"
+          CopyToOutputDirectory="PreserveNewest"
+          CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

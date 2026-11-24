@@ -2,12 +2,20 @@
 import json
 import os
 from pathlib import Path
+import signal
+import socket
 import subprocess
 import tempfile
+import time
 
 root = Path(__file__).resolve().parents[1]
 host = root / 'src/ClassicEvolution.Server/bin/Release/net10.0/ClassicEvolution.Server.dll'
 command = [os.environ.get('DOTNET_EXECUTABLE', 'dotnet'), str(host)]
+gmtest_host = Path(os.environ.get(
+    'GMTEST_HOST',
+    root / 'src/ClassicEvolution.GMTest/bin/Release/net10.0/ClassicEvolution.GMTest.dll'))
+gmtest_command = ([os.environ.get('DOTNET_EXECUTABLE', 'dotnet'), str(gmtest_host)]
+                  if gmtest_host.suffix.lower() == '.dll' else [str(gmtest_host)])
 fixture = (root / 'tests/Fixtures/synthetic-game-frame.hex').read_text().strip()
 results = []
 
@@ -22,6 +30,47 @@ def check(name, args, expected, validate=None):
 
 def equal(actual, expected):
     assert actual == expected, (actual, expected)
+
+def unused_loopback_port():
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as listener:
+        listener.bind(('127.0.0.1', 0))
+        return listener.getsockname()[1]
+
+def connect_until_ready(port, process, timeout_seconds=5):
+    deadline = time.monotonic() + timeout_seconds
+    while time.monotonic() < deadline:
+        if process.poll() is not None:
+            stdout, stderr = process.communicate()
+            raise AssertionError(('gmtest exited before bind', process.returncode,
+                                  stdout, stderr))
+        try:
+            return socket.create_connection(('127.0.0.1', port), timeout=0.25)
+        except OSError:
+            time.sleep(0.025)
+    raise AssertionError(('gmtest did not bind loopback', port))
+
+def receive_exact(connection, length):
+    payload = bytearray()
+    while len(payload) < length:
+        chunk = connection.recv(length - len(payload))
+        if not chunk:
+            raise AssertionError(('unexpected gmtest EOF', len(payload), length))
+        payload.extend(chunk)
+    return bytes(payload)
+
+def request_console_shutdown(process):
+    if os.name == 'nt':
+        process.send_signal(signal.CTRL_C_EVENT)
+    else:
+        os.kill(process.pid, signal.SIGINT)
+
+def process_options():
+    if os.name == 'nt':
+        return {'creationflags': subprocess.CREATE_NEW_PROCESS_GROUP}
+    return {'start_new_session': True}
+
+def parse_json_lines(output):
+    return [json.loads(line) for line in output.splitlines() if line.strip()]
 
 with tempfile.TemporaryDirectory(prefix='classic-evolution-smoke-') as temp:
     temp = Path(temp)
@@ -69,5 +118,93 @@ with tempfile.TemporaryDirectory(prefix='classic-evolution-smoke-') as temp:
     check('empty-replay', ['--replay', str(empty)], 0,
           lambda output: equal(json.loads(output)['frames'], 0))
     check('reject-unknown-option', ['--listen'], 2)
+
+    unrelated_cwd = temp / 'unrelated-working-directory'
+    unrelated_cwd.mkdir()
+    gmtest_port = unused_loopback_port()
+    gmtest = subprocess.Popen(
+        gmtest_command + ['--login-port', str(gmtest_port)],
+        cwd=unrelated_cwd, text=True, stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE, **process_options())
+    with connect_until_ready(gmtest_port, gmtest) as connection:
+        connection.settimeout(2)
+        seed = receive_exact(connection, 8)
+        equal((int.from_bytes(seed[0:2], 'little'),
+               int.from_bytes(seed[2:4], 'little')), (8, 1059))
+        connection.shutdown(socket.SHUT_WR)
+    time.sleep(0.1)
+    request_console_shutdown(gmtest)
+    gmtest_stdout, gmtest_stderr = gmtest.communicate(timeout=7)
+    equal(gmtest.returncode, 0)
+    equal(gmtest_stderr, '')
+    events = parse_json_lines(gmtest_stdout)
+    started = [event for event in events
+               if event['eventName'] == 'gmtest_5517_probe_started']
+    equal(len(started), 1)
+    equal((started[0]['bindAddress'], started[0]['loginPort']),
+          ('127.0.0.1', gmtest_port))
+    event_names = [event['eventName'] for event in events]
+    equal('transport_session' in event_names, True)
+    equal('login_observation' in event_names, True)
+    equal(events[-1]['eventName'], 'gmtest_5517_probe_stopped')
+    equal(events[-1]['acceptedConnections'], 1)
+    try:
+        socket.create_connection(('127.0.0.1', gmtest_port), timeout=0.25)
+        raise AssertionError(('gmtest listener remained open', gmtest_port))
+    except OSError:
+        pass
+    results.append({'case': 'gmtest-published-default-config-loopback-and-shutdown',
+                    'exit_code': gmtest.returncode, 'passed': True})
+
+    public_realm = temp / 'public-gmtest.json'
+    public_realm.write_text(json.dumps({
+        'realmId': 'gmtest',
+        'environment': 'Development',
+        'isPublic': True,
+        'accessAllowlistRequired': True,
+        'resourceNamespace': 'classic-evolution-gmtest',
+        'databaseCredentialReference': 'env:CLASSIC_EVOLUTION_GMTEST_DATABASE',
+        'auditStore': 'gmtest-audit',
+        'configurationStore': 'gmtest-configuration'}))
+    rejected_port = unused_loopback_port()
+    rejected = subprocess.run(
+        gmtest_command + ['--realm-config', str(public_realm),
+                          '--login-port', str(rejected_port)],
+        cwd=unrelated_cwd, text=True, capture_output=True, timeout=5)
+    equal(rejected.returncode, 2)
+    equal('GMTest must be private' in rejected.stderr, True)
+    equal('gmtest_5517_probe_started' in rejected.stdout, False)
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as listener:
+        listener.bind(('127.0.0.1', rejected_port))
+    results.append({'case': 'gmtest-rejects-public-realm-before-bind',
+                    'exit_code': rejected.returncode, 'passed': True})
+
+    invalid_realm = temp / 'invalid-gmtest.json'
+    invalid_realm.write_text('{')
+    invalid_port = unused_loopback_port()
+    invalid = subprocess.run(
+        gmtest_command + ['--realm-config', str(invalid_realm),
+                          '--login-port', str(invalid_port)],
+        cwd=unrelated_cwd, text=True, capture_output=True, timeout=5)
+    equal(invalid.returncode, 2)
+    equal('configuration JSON is invalid' in invalid.stderr, True)
+    equal('gmtest_5517_probe_started' in invalid.stdout, False)
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as listener:
+        listener.bind(('127.0.0.1', invalid_port))
+    results.append({'case': 'gmtest-rejects-invalid-realm-before-bind',
+                    'exit_code': invalid.returncode, 'passed': True})
+
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as occupied:
+        occupied.bind(('127.0.0.1', 0))
+        occupied.listen(1)
+        occupied_port = occupied.getsockname()[1]
+        collision = subprocess.run(
+            gmtest_command + ['--login-port', str(occupied_port)],
+            cwd=unrelated_cwd, text=True, capture_output=True, timeout=5)
+    equal(collision.returncode, 2)
+    equal('GMTest probe failed:' in collision.stderr, True)
+    equal('gmtest_5517_probe_started' in collision.stdout, False)
+    results.append({'case': 'gmtest-rejects-port-collision',
+                    'exit_code': collision.returncode, 'passed': True})
 
 print(json.dumps({'checks_passed': len(results), 'checks': results}, indent=2))

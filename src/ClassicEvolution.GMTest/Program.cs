@@ -93,7 +93,8 @@ internal static class GmTestProgram
 
     private static (string RealmPath, int LoginPort) ParseArguments(string[] args)
     {
-        string realmPath = Path.Combine("config", "realms", "gmtest.json");
+        string realmPath = Path.Combine(AppContext.BaseDirectory,
+            "config", "realms", "gmtest.json");
         int loginPort = DefaultLoginPort;
         for (int index = 0; index < args.Length; index++)
         {
