@@ -227,7 +227,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                                 character = await characters.GetForAccountAsync(
                                     session.AccountId, context.RequestAborted);
                                 response = JsonSerializer.Serialize(new
-                                    { status = "CharacterList", character });
+                                    { status = "CharacterList", character = ToBrowserCharacter(character) });
                                 break;
                             case "createCharacter":
                                 string? name = root.TryGetProperty("name", out var n)
@@ -249,7 +249,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                                         ? JsonSerializer.Serialize(new { status = "Error",
                                             message = "Character name or account slot already in use." })
                                         : JsonSerializer.Serialize(new
-                                            { status = "CharacterCreated", character });
+                                            { status = "CharacterCreated", character = ToBrowserCharacter(character) });
                                 }
                                 catch (ArgumentException)
                                 {
@@ -269,7 +269,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                                     ? JsonSerializer.Serialize(new { status = "Error",
                                         message = "Character not found for this account." })
                                     : JsonSerializer.Serialize(new
-                                        { status = "CharacterSelected", character,
+                                        { status = "CharacterSelected", character = ToBrowserCharacter(character),
                                             world = "not-implemented" });
                                 break;
                             default:
