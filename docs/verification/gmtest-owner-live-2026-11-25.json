@@ -1,0 +1,73 @@
+{
+  "date": "2026-11-25",
+  "source": "e0e0275e07ec6e9c55f7a1d23dc2b455e51882ac",
+  "device": "Ambaroski",
+  "snapshot": "D:\\CQ GPT\\TwinCityEvidence\\LiveOwner-e0e0275",
+  "sourceHashes": {
+    "matched": 75,
+    "total": 75
+  },
+  "build": {
+    "configuration": "Release",
+    "warnings": 0,
+    "errors": 0
+  },
+  "realm": "gmtest",
+  "database": "isolated owner preview in private PostgreSQL",
+  "account": "random disposable account; credential note local only",
+  "listeners": [
+    {
+      "address": "127.0.0.1",
+      "port": 18080,
+      "role": "browser"
+    },
+    {
+      "address": "127.0.0.1",
+      "port": 15180,
+      "role": "transport"
+    },
+    {
+      "address": "127.0.0.1",
+      "port": 15432,
+      "role": "database"
+    }
+  ],
+  "http": [
+    {
+      "route": "/login",
+      "status": 200,
+      "bytes": 27886
+    },
+    {
+      "route": "/gmtest/terrain.png",
+      "status": 200,
+      "bytes": 1925939
+    },
+    {
+      "route": "/gmtest/character.png",
+      "status": 200,
+      "bytes": 5852
+    },
+    {
+      "route": "/gmtest/walk.png",
+      "status": 200,
+      "bytes": 73384
+    }
+  ],
+  "desktop": {
+    "session": 1,
+    "chromeWindow": "Classic Evolution - Development Login - Google Chrome",
+    "credentialNoteWindow": "GMTest-Login.txt - Notepad"
+  },
+  "testEntities": true,
+  "testCombat": true,
+  "serverStderrBytes": 0,
+  "launcher": "Direct executable start; Restricted execution policy unchanged; manual shutdown required",
+  "statusAtVerification": "RUNNING",
+  "limits": [
+    "Owner login and gameplay not yet independently observed",
+    "Physical-map NPC and combat interactions not tested this session",
+    "Native client unavailable; no public deployment",
+    "No proprietary assets or credentials committed"
+  ]
+}
