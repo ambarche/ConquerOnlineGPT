@@ -1,0 +1,156 @@
+{
+  "date": "2026-11-25",
+  "source": "a23ac19c3f02b0595ce2afc27b41348b3a64f9b5",
+  "merge": "324ff7c2ce73516b0a11ff0dc8731c67fd57c9e3",
+  "pr": 27,
+  "ci": {
+    "run": 45623724273,
+    "job": 139238303415,
+    "conclusion": "success"
+  },
+  "localRoot": "D:\\CQ GPT\\TwinCityEvidence\\Pheasant-13c6d7c",
+  "sourceHashes": "75/75",
+  "build": "0 errors, 0 warnings",
+  "reference": {
+    "repository": "deklol/Preservation-CO-Client",
+    "commit": "090541d10d8a7d001fe804dd1c23325c344f861d",
+    "license": "Apache-2.0",
+    "file": "crates/sandbox-data/src/c3/motion.rs",
+    "usage": "XKEY layout reference, independent local decoder; no raw code copied",
+    "modelMapping": "5517 local ini/3dobj.ini,3dtexture.ini,3dmotion.ini; model ID 104"
+  },
+  "assets": {
+    "mesh": {
+      "path": "c3/monster/104N/104000000.c3",
+      "sha256": "4105a11b4ec33ff967f0038d9b5ddd1b0ba80d865f74d411e7b7b3ba198b8a89",
+      "vertices": 420,
+      "triangles": 544
+    },
+    "texture": {
+      "path": "c3/texture/104000000.dds",
+      "sha256": "2c2c4003fd3f39e3d96889a6664ed0b803cb50533be297736e32d78b69aae837",
+      "dimensions": [
+        128,
+        128
+      ],
+      "format": "DXT3"
+    },
+    "motion": {
+      "path": "c3/monster/104N/100.c3",
+      "sha256": "41fa518033e10c2f264d608039760e5d2402e184006e2356f038c29e5f172e11",
+      "format": "XKEY",
+      "bones": 57,
+      "frames": 31,
+      "renderedKey": 0
+    },
+    "png": {
+      "file": "pheasant.png",
+      "bytes": 6961,
+      "sha256": "cea4c99eb6aa87a369073ef1c436bf061f99e3d12ab5725972c9cfcefdc32c9e",
+      "dimensions": [
+        128,
+        160
+      ],
+      "opaque": 3104
+    }
+  },
+  "test": {
+    "browser": "Chrome/158.0.8127.37",
+    "profiles": 2,
+    "mapId": 1002,
+    "spawn": [
+      430,
+      380
+    ],
+    "npc": [
+      432,
+      380
+    ],
+    "monster": [
+      430,
+      382
+    ],
+    "name": "Pheasant (Test)",
+    "canvasPixels": [
+      {
+        "opaque": 652,
+        "matched": 607
+      },
+      {
+        "opaque": 652,
+        "matched": 607
+      }
+    ],
+    "remoteNpcDenied": true,
+    "remoteAttackDenied": true,
+    "npcDialogue": true,
+    "sharedHealth": [
+      3,
+      2,
+      1,
+      0
+    ],
+    "deadTargetDisabledBoth": true,
+    "walkFrames": 20,
+    "peerLeave": true,
+    "exitCode": 0,
+    "ownerLoginHTTP": 200,
+    "ownerServerPid": 23812,
+    "isolatedTest": true
+  },
+  "video": {
+    "file": "walking-real-chrome.webm",
+    "bytes": 496646,
+    "sha256": "23413b970e12052f2dbfd6e93548c6529d72e3226e42013be18e369ee3a0e8f0"
+  },
+  "screenshots": [
+    {
+      "file": "pheasant-live.png",
+      "bytes": 639008,
+      "sha256": "bb6efb0d6da93d0dfebc30afa0d205cf0db04e1c08c11dc7a9a76948089363a0",
+      "visuallyInspected": true
+    },
+    {
+      "file": "npc-dialogue-real.png",
+      "bytes": 596355,
+      "sha256": "1d517f3780673c15a7570eb2355bd965a5bab5ce0a0f30ed68d90ad6c75f8345"
+    },
+    {
+      "file": "monster-hp-2.png",
+      "bytes": 598345,
+      "sha256": "465fc145df89cafad5080658f304621449b907a22a1a3b5e18e0df269cf30fdd"
+    },
+    {
+      "file": "monster-hp-1.png",
+      "bytes": 38251,
+      "sha256": "d54afc1ec265c90dcf06320c6f60cf76bb39c99ee6e2f87e6a74cca886083b61"
+    },
+    {
+      "file": "monster-hp-0.png",
+      "bytes": 597260,
+      "sha256": "badc94bddb3424c9f968a4e412f4bac934b48283e72d9731095ac874dca91d27"
+    }
+  ],
+  "scripts": [
+    {
+      "archive": "docs/verification/gmtest-pheasant-physical-probe.cjs.txt",
+      "sha256": "a41802c25ef2c6c8611dfb3d448665ecfd99165a4605d6c7f47cc64fe1d6e46f"
+    },
+    {
+      "archive": "docs/verification/gmtest-pheasant-renderer.cjs.txt",
+      "sha256": "37d3c3f5c0788c4dca2b1da5a3b8a1e46630cbc42fb1f1d32958328dcfda7fe2"
+    },
+    {
+      "archive": "docs/verification/gmtest-local-terrain-renderer.cjs.txt",
+      "sha256": "e37fff299e2011769bac9f8ddcfec79f05a4eae79beb4a3b1cb49ce62ed21114"
+    }
+  ],
+  "reproduce": "Restore archived renderer as Pheasant-13c6d7c/render-pheasant.cjs and local terrain helper as sibling Terrain-a0e0d1ad/build-terrain.cjs; Node 24.22.3 render-pheasant.cjs <local 5517 client root> <new output PNG>. Browser probe as chrome-movement-probe.cjs, existing physical process probe, opt-in PHEASANT_PNG plus verified terrain/idle/walk and TEST_ENTITIES/TEST_COMBAT.",
+  "limits": [
+    "not canonical spawn rectangle or production stats",
+    "local fixed pose only",
+    "no monster AI, attack animation, loot, respawn or native client",
+    "owner remains on prior running build, no restart",
+    "no game assets or credentials committed"
+  ]
+}
