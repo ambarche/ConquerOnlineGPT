@@ -41,7 +41,11 @@ internal sealed class LoginForm : Form
     private readonly Label _presentation = new() { Text = "Collision view (GMTest)", AutoSize = true };
     private bool _previewRequested;
     private readonly Dictionary<string, Button> _moves = new();
-    private bool _movementEnabled;
+    private bool _movementEnabled, _jumpEnabled;
+    private readonly NumericUpDown _jumpX = new() { Minimum=0, Maximum=65535, Width=72 };
+    private readonly NumericUpDown _jumpY = new() { Minimum=0, Maximum=65535, Width=72 };
+    private readonly Button _jump = new() { Text="Test Jump", AutoSize=true };
+    private readonly FlowLayoutPanel _jumpPanel = new() { AutoSize=true, WrapContents=false, Visible=false };
     private Guid? _characterId;
     private bool _selected, _inWorld;
     private static readonly string[] Classes = ["Trojan", "Warrior", "Archer", "WaterTaoist", "FireTaoist", "Ninja"];
@@ -87,6 +91,10 @@ internal sealed class LoginForm : Form
             directions.Controls.Add(button);
         }
         worldPanel.Controls.Add(directions);
+        _jumpPanel.Controls.AddRange([new Label {Text="Target X",AutoSize=true},_jumpX,
+            new Label {Text="Y",AutoSize=true},_jumpY,_jump]);
+        worldPanel.Controls.Add(_jumpPanel);
+        _jump.Click += async (_,_) => await CommandAsync("testJump",new {action="testJump",x=(int)_jumpX.Value,y=(int)_jumpY.Value});
         UpdateControls();
         Controls.Add(worldPanel);
         Controls.Add(panel);
@@ -159,7 +167,7 @@ internal sealed class LoginForm : Form
 
     private void ClearWorld()
     {
-        _movementEnabled = false; _map.Clear(); _terrain.Clear(); _scene.Text = ""; UpdatePresentation();
+        _movementEnabled = false; _jumpEnabled=false; _map.Clear(); _terrain.Clear(); _scene.Text = ""; UpdatePresentation();
     }
 
     private void ShowWorld(JsonElement value, bool animate = false)
@@ -170,6 +178,7 @@ internal sealed class LoginForm : Form
         if (_map.HasView && mapId == 1002) _terrain.SetPosition(_map.Player, animate);
         else _terrain.Clear();
         UpdatePresentation();
+        _jumpX.Value=Math.Clamp(x,0,65535); _jumpY.Value=Math.Clamp(y,0,65535);
         _scene.Text = value.GetProperty("scene").GetString() + " (" + x + ", " + y + ") — Map " + mapId;
     }
 
@@ -246,6 +255,8 @@ internal sealed class LoginForm : Form
         _select.Enabled = connected && _characterId.HasValue && !_selected && !_inWorld;
         _enter.Enabled = connected && _selected && !_inWorld;
         _leave.Enabled = connected && _inWorld;
+        _jumpPanel.Visible=_inWorld && _jumpEnabled;
+        _jump.Enabled=_jumpX.Enabled=_jumpY.Enabled=connected && _inWorld && _jumpEnabled && _map.HasView;
         foreach (var button in _moves.Values) button.Enabled = connected && _inWorld && _movementEnabled && _map.HasView;
     }
 
@@ -276,11 +287,14 @@ internal sealed class LoginForm : Form
                     ShowCharacter(value.GetProperty("character"));
                     ShowWorld(value);
                     _movementEnabled = value.GetProperty("movementEnabled").GetBoolean();
+                    _jumpEnabled = value.TryGetProperty("jumpEnabled",out var enabled) && enabled.ValueKind==JsonValueKind.True;
                     _inWorld = true;
                     if (_map.MapId == 1002 && _map.HasView) await LoadPreviewAsync(deadline.Token);
                     _status.Text = "Entered GMTest world."; break;
                 case ("move", "WorldMoved"):
                     ShowWorld(value, animate: true); _status.Text = "Moved."; break;
+                case ("testJump","WorldJumped"):
+                    ShowWorld(value); _status.Text="Test jump accepted."; break;
                 case ("leaveWorld", "WorldLeft"):
                     _inWorld = false; ClearWorld(); _status.Text = "Left GMTest world."; break;
                 default: throw new InvalidDataException("Unexpected response.");
@@ -321,10 +335,11 @@ internal sealed class LoginForm : Form
             _enter.PerformClick();
             await UntilAsync("Entered GMTest world.");
             if (!_leave.Enabled || _enter.Enabled || _scene.Text.Length == 0) throw new InvalidOperationException();
+            await ProbeJumpAsync();
             await ProbeTerrainAndMovementAsync(output);
             _leave.PerformClick();
             await UntilAsync("Left GMTest world.");
-            if (_scene.Text.Length != 0 || !_enter.Enabled || _map.HasView || _terrain.CanPresent || _terrain.Visible || _terrain.WalkFrame != -1 || _moves.Values.Any(b => b.Enabled)) throw new InvalidOperationException();
+            if (_scene.Text.Length != 0 || !_enter.Enabled || _map.HasView || _terrain.CanPresent || _terrain.Visible || _terrain.WalkFrame != -1 || _jumpPanel.Visible || _jump.Enabled || _moves.Values.Any(b => b.Enabled)) throw new InvalidOperationException();
             _disconnect.PerformClick();
             await UntilAsync("Disconnected.");
             _password.Text = Environment.GetEnvironmentVariable("CQ_NATIVE_PROBE_PASSWORD") ?? throw new InvalidOperationException();
@@ -348,7 +363,7 @@ internal sealed class LoginForm : Form
                 physicalMap = _probeMapId, acceptedSteps = _probeSteps, blockedStep = _probeBlocked, renderedMarker = true,
                 terrainRendered = true, characterRendered = true, terrainMoved = true, terrainCleared = true,
                 terrainBefore = _terrainBefore, terrainAfter = _terrainAfter,
-                walkRendered = true, walkDistinctFrames = _walkFrames, walkBlockedUnchanged = true, walkCleared = true }));
+                walkRendered = true, walkDistinctFrames = _walkFrames, walkBlockedUnchanged = true, walkCleared = true, testJumpAccepted=true, testJumpCooldownDenied=true, testJumpRangeDenied=true, testJumpBlockedDenied=_probeJumpBlocked }));
             ProbeExitCode = 0;
         }
         catch (Exception ex) { if (output is not null) File.WriteAllText(output,
@@ -362,6 +377,34 @@ internal sealed class LoginForm : Form
 
     private Point _terrainBefore, _terrainAfter;
     private int _walkFrames;
+    private bool _probeJumpBlocked;
+
+    private async Task ProbeJumpAsync()
+    {
+        if(!_jumpEnabled || !_jump.Enabled || !_jumpPanel.Visible || _map.MapId!=1002)
+            throw new InvalidDataException("Physical test jump fixture required.");
+        var start=_map.Player;
+        var target=new Point(start.X+2,start.Y);
+        int starts=_terrain.WalkStarts;
+        async Task Request(Point p,string expected)
+        {
+            _jumpX.Value=p.X; _jumpY.Value=p.Y;
+            _status.Text="Testing jump...";
+            _jump.PerformClick();
+            await UntilAsync(expected);
+        }
+        await Request(new Point(start.X+20,start.Y),"Test jump unavailable or blocked.");
+        if(_map.Player!=start) throw new InvalidDataException("Range denial changed position.");
+        await Request(target,"Test jump accepted.");
+        if(_map.Player!=target || _terrain.VisualAnchor!=TerrainView.Project(target) ||
+            _terrain.WalkStarts!=starts || _terrain.WalkFrame!=-1) throw new InvalidDataException("Jump landing mismatch.");
+        await Request(start,"Test jump unavailable or blocked.");
+        if(_map.Player!=target) throw new InvalidDataException("Cooldown denial changed position.");
+        await Task.Delay(1600);
+        await Request(start,"Test jump accepted.");
+        if(_map.Player!=start) throw new InvalidDataException("Return jump mismatch.");
+        await Task.Delay(1600);
+    }
 
     private async Task ProbeTerrainAndMovementAsync(string? output)
     {
@@ -426,6 +469,13 @@ internal sealed class LoginForm : Form
         if (_map.Player != before || _probeSteps == 0 || before == start) throw new InvalidDataException("Collision state mismatch.");
         if (_terrain.WalkStarts != startsBefore || _terrain.WalkFrame != -1 || _terrain.VisualAnchor != visualBefore)
             throw new InvalidDataException("Denied step started walk.");
+        _jumpX.Value=CollisionView.Step(before,denied).X;
+        _jumpY.Value=CollisionView.Step(before,denied).Y;
+        _status.Text="Testing blocked jump...";
+        _jump.PerformClick();
+        await UntilAsync("Test jump unavailable or blocked.");
+        if(_map.Player!=before || _terrain.VisualAnchor!=visualBefore) throw new InvalidDataException("Blocked jump moved.");
+        _probeJumpBlocked=true;
         _probeBlocked = true;
         _collisionOnly.Checked = true;
         using var bitmap = new Bitmap(_map.Width, _map.Height);
