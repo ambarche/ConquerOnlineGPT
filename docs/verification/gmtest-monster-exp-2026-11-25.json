@@ -1,0 +1,83 @@
+{
+  "date": "2026-11-25",
+  "source": "886f42c60b6ddeef66cd958f88d90ab094e9a3f2",
+  "merge": "247b9a4a7339ab1201fc67c4f18bf1a0ccb62cd9",
+  "reference": {
+    "source": "Albetros 1.1",
+    "kill": {
+      "path": "Albetros.Game/Calculations/Experience.cs",
+      "lines": "62–108",
+      "sha256": "b48e0cc88c20d11bd02256abc6ad2567cfeac78e38f57db37f832fc5b5c9b14b"
+    },
+    "accumulation": {
+      "path": "Albetros.Game/Objects/Player.cs",
+      "lines": "1616–1637",
+      "sha256": "cea096daa59ec4438bc6336b01eca979f09700eddeb01f4b9df5ea8a443d367e"
+    },
+    "reuse": "Behavior reference only; no copied legacy code or rates"
+  },
+  "ci": {
+    "run": 45637909192,
+    "job": 139288229262,
+    "result": "PASS",
+    "groups": [
+      25,
+      11,
+      3,
+      8
+    ],
+    "tests": [
+      "GmtestExperienceReceiptIsAtomicIdempotentAndDurable",
+      "GmtestKillExperienceReservesRecipientRetriesAndRotatesGrant"
+    ]
+  },
+  "windows": {
+    "build": "0 warnings/errors",
+    "serverPids": [
+      10020,
+      16948,
+      4684
+    ],
+    "clients": 2,
+    "transport": "HTTP+WebSocket",
+    "map": 1002,
+    "migration": "2 to 3",
+    "initialExp": [
+      0,
+      0
+    ],
+    "killRewards": [
+      7,
+      7
+    ],
+    "killerExperience": 14,
+    "otherExperience": 0,
+    "level": 1,
+    "receipts": 2,
+    "nonlethalNoReward": true,
+    "duplicateDenied": true,
+    "forgedRewardIgnored": true,
+    "staleTargetDenied": true,
+    "restartPersisted": true,
+    "ownerHTTP": 200,
+    "isolatedDatabase": true,
+    "serverProcessesStopped": true,
+    "runnerExit": 0,
+    "scriptSha256": "4cb0f0c9f728fc53478b2d170a3d674d03233789889a65b7de08d0f0fde20a79",
+    "verifiedChangedSourceGitBlobs": [
+      "33002072fb7eb0e565c3398c18f129744f0a41f6",
+      "19f4cb95917098c145f493561d3348777b77f303",
+      "cb2652d89a2f7d9a283bcd721a922305a23f2368",
+      "9d076ebbe6e50160b74a64b34090a82570e677a2"
+    ]
+  },
+  "limits": [
+    "test-only configured reward",
+    "no level up, production curve, or team EXP",
+    "synchronous DB settlement under World lock, may stall on DB failure/recipient departure",
+    "process-local monster and death state; no crash-atomic world recovery",
+    "no original client wire proof or independent browser UI test",
+    "owner unchanged",
+    "no full source snapshot hash audit"
+  ]
+}
