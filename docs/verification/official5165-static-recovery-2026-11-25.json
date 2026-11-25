@@ -1,0 +1,155 @@
+{
+  "date": "2026-11-25",
+  "device": "Ambaroski",
+  "localRoot": "D:\\CQ GPT\\TwinCityEvidence\\Official5165",
+  "publicSources": {
+    "publisherPatch": "https://co.99.com/content/2009-08-31/20090831170505699.shtml",
+    "archiveIndex": "https://tqarchive.org/",
+    "base": "https://archive.org/details/conquer-online-v5156",
+    "patchCollection": "https://archive.org/details/conquer-patches-5000-5999"
+  },
+  "base": {
+    "bytes": 515333361,
+    "sha1": "f26373a5c981c8aa127365d0db3b83e74506b900",
+    "sha256": "d0536933cdefb785271c760f476fc8daa399e1f0b3462e5b41da76b72267a025",
+    "archiveMetadataMatch": true,
+    "installerSignature": "NotSigned",
+    "format": "InstallShield 12"
+  },
+  "patchArchive": {
+    "size": 1392709743,
+    "prefixBytes": 268435456,
+    "fullArchiveHashVerified": false,
+    "unrarExit": 1,
+    "reason": "expected unexpected end on incomplete prefix; all 8 extracted patch data CRCs and header CRCs independently verified",
+    "patches": [
+      {
+        "version": "5157",
+        "bytes": 296891,
+        "crc32": "7828d65f",
+        "sha256": "05484ac446e960bab961d3e91354b7b23662a441288b964a72ccb5de549bfc16",
+        "headerAndPayloadCrcMatch": true,
+        "replacesConquerExe": false
+      },
+      {
+        "version": "5158",
+        "bytes": 1307568,
+        "crc32": "585b7bd4",
+        "sha256": "1dc5e70d037785e6ab991ed94e6f7334596a2669e48f88c52949067a7cbd3798",
+        "headerAndPayloadCrcMatch": true,
+        "replacesConquerExe": false
+      },
+      {
+        "version": "5159",
+        "bytes": 220532,
+        "crc32": "2152b929",
+        "sha256": "be1b21b79c30aab977bc2c6599b1b412fcaace73fd715b48dbcf6b0c10a39c5d",
+        "headerAndPayloadCrcMatch": true,
+        "replacesConquerExe": false
+      },
+      {
+        "version": "5160",
+        "bytes": 902000,
+        "crc32": "580973f2",
+        "sha256": "609b872da2fc663f10616926a5521f218afb8fd6274611233ff6b966a1f42907",
+        "headerAndPayloadCrcMatch": true,
+        "replacesConquerExe": false
+      },
+      {
+        "version": "5161",
+        "bytes": 136333,
+        "crc32": "cc855010",
+        "sha256": "d4a6a3101a1aa6f385bcc51a226ea84de99952d166441459e2d190bd0ea8689c",
+        "headerAndPayloadCrcMatch": true,
+        "replacesConquerExe": false
+      },
+      {
+        "version": "5162",
+        "bytes": 707878,
+        "crc32": "a965309b",
+        "sha256": "1b743719290ea4e424896501fd845ad84aa886e7b9624a2e546b292380ae3eee",
+        "headerAndPayloadCrcMatch": true,
+        "replacesConquerExe": false
+      },
+      {
+        "version": "5163",
+        "bytes": 107589,
+        "crc32": "2fc9d2c7",
+        "sha256": "adc991a22a76b0544f743864f70557fc4403fe0651bbfc47f0934de4a7a83c0c",
+        "headerAndPayloadCrcMatch": true,
+        "replacesConquerExe": false
+      },
+      {
+        "version": "5165",
+        "bytes": 214264,
+        "crc32": "76fc3a20",
+        "sha256": "32c2acdc8c8c07f85a48212693583495113da2dd211c7a1e8eb4e660d5091f2c",
+        "headerAndPayloadCrcMatch": true,
+        "replacesConquerExe": false
+      }
+    ],
+    "missing5164": "not present between 5163 and 5165 in archive; full chain not independently confirmed"
+  },
+  "extraction": {
+    "tool": "Unshield 1.6.2",
+    "license": "MIT (Scoop manifest)",
+    "packageSha256": "662fefefc6988a3744ddc6b5b8d2e96ac21876d532f7d23a597c4ca797764a6b",
+    "binaryRepositoryCommit": "bb9d1da20436e71c36b0de5c8d1fe248827b571b",
+    "toolTrust": "package SHA256 matched Scoop manifest; not independently built",
+    "cabinetFiles": [
+      [
+        "data1.cab",
+        6230768,
+        504530,
+        "c300c61d31e11c0f1a9f52f13175868a1f99e55a2228f8ef236cdfca57108fb4"
+      ],
+      [
+        "data1.hdr",
+        6735340,
+        1237249,
+        "8b12355a5fe84f06cf5e3fd51b217d9206770a7f2b02346afd4cd68cd271d01a"
+      ],
+      [
+        "data2.cab",
+        7972633,
+        505816491,
+        "abb71644a7c98f5214a505eba24b11635c24279ddbae2de9ded5a1e38362aa0a"
+      ]
+    ],
+    "exit": 0
+  },
+  "physical": {
+    "baseVersion": "5156",
+    "conquer": {
+      "bytes": 2841656,
+      "sha256": "e3a4570314a0e9c06cee62e41662cd745da811cfdc8c28a85fb626920155db5c",
+      "fileVersion": "2009, 105, 0, 124",
+      "signatureStatus": "UnknownError",
+      "statusMessage": "A certificate was explicitly revoked by its issuer",
+      "issuer": "Thawte Code Signing CA"
+    },
+    "play": {
+      "signature": "Valid",
+      "sha256": "010eb4246698abe7b86fd082649a29079f06a91f7ed3da156081c1481770b78a"
+    },
+    "baseServerDat": {
+      "bytes": 2560,
+      "sha256": "9f91f13a30d000fb83fdfab21b275a51922534a6818bc73bd94dd8775c70e30c"
+    },
+    "patch5163ServerDat": {
+      "bytes": 2560,
+      "sha256": "ada5f56dd8909a09b13a152df29295ba044e82135d75fa8a035c139f85935516"
+    },
+    "patch5165VersionDat": {
+      "value": "5165",
+      "sha256": "44898b43f6d5ea1c2b39daad4f4b043830318ecd3b54a348063f9c48cf99f0c4"
+    }
+  },
+  "limits": [
+    "public archive attribution, not independent publisher signature validation",
+    "Drive 5165 archive still unavailable, not proven identical",
+    "no installed/reconstructed full 5165 client, no endpoint revalidation or client launch",
+    "signer revocation blocks original-client launch; no proof of malware or compatibility",
+    "no server code or gameplay changes; owner HTTP 200"
+  ]
+}
