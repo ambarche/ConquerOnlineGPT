@@ -1,0 +1,49 @@
+{
+  "date": "2026-11-25",
+  "source": "c663db1a70d4f40740e3addb00e550a6974c25de",
+  "merge": "7a6e95c16c2ed972a09e344a1e62926a97f0011f",
+  "pr": 23,
+  "ci": {
+    "run": 45607490030,
+    "job": 139182029905,
+    "conclusion": "success",
+    "build": {
+      "warnings": 0,
+      "errors": 0
+    },
+    "browserLoginHttpTests": {
+      "passed": 16,
+      "total": 16
+    },
+    "regressionGroups": [
+      11,
+      3,
+      8
+    ],
+    "newTests": [
+      "TestEntitiesAreOptInCollisionValidatedAndFenced",
+      "TestEntitiesOutsideViewportAreNotSent",
+      "TwoAuthenticatedBrowserSessionsSeeActivePeersAndSharedTestEntities"
+    ],
+    "initialFailure": {
+      "run": 45607399379,
+      "reason": "Blocked-tile fixture conflicted with existing radius-three entry validation.",
+      "fix": "Separate synthetic entry validation from entity collision test; production checks unchanged."
+    }
+  },
+  "references": [
+    "docs/audit/ImpulseBase5165-inventory.csv",
+    "docs/audit/KOROLOS3_FINDINGS.md",
+    "docs/audit/SOURCE_FAMILY_A.md",
+    "docs/SOURCE_INVENTORY.md"
+  ],
+  "activation": "CLASSIC_EVOLUTION_GMTEST_TEST_ENTITIES=1 on verified Twin City GMTest only",
+  "proofType": "CI real PostgreSQL, two authenticated WebSockets, synthetic floor; unit fixtures",
+  "limits": [
+    "No original legacy code/data integrated; rights unknown",
+    "Two static test-only entities, not canonical spawns",
+    "Browser UI implemented but real Chrome and physical map untested",
+    "No dialogue, AI, combat, respawn, drops, or progression",
+    "Owner LIVE test still blocked"
+  ]
+}
