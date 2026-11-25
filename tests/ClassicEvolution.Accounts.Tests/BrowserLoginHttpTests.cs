@@ -2540,11 +2540,50 @@ public sealed class BrowserLoginHttpTests
             Assert.Equal(1, (await Command(reconnect, new { action = "rebornEligibility" }, "RebornEligibility"))
                 .GetProperty("completedRebirths").GetInt32());
             await reconnect.CloseAsync(WebSocketCloseStatus.NormalClosure, "fixture complete", ct);
+
+            // Exercise the served player UI against a separate disposable eligible character.
+            string? chrome = Environment.GetEnvironmentVariable("GMTEST_CHROME_BIN");
+            if (!string.IsNullOrEmpty(chrome))
+            {
+                string workspace = Environment.GetEnvironmentVariable("GITHUB_WORKSPACE")
+                    ?? throw new InvalidOperationException("Browser probe workspace required.");
+                string browserLogin = "rb-ui-" + suffix, browserPassword = Guid.NewGuid().ToString("N");
+                string browserOwner = await accounts.CreateAsync(browserLogin, hasher.Hash(browserPassword));
+                Guid browserId = (await characters.CreateAsync(browserOwner, "U" + suffix,
+                    ClassicEvolution.Gameplay.PlayableClass.WaterTaoist))!.Id;
+                await using (var db = new NpgsqlConnection(connection))
+                {
+                    await db.OpenAsync();
+                    await using var seed = new NpgsqlCommand(
+                        "UPDATE characters SET level=110, experience=7 WHERE realm_id='gmtest' AND character_id=$1", db);
+                    seed.Parameters.AddWithValue(browserId);
+                    Assert.Equal(1, await seed.ExecuteNonQueryAsync());
+                }
+                var start = new ProcessStartInfo("node")
+                {
+                    UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true
+                };
+                start.ArgumentList.Add(Path.Combine(workspace, "tests", "ClassicEvolution.Accounts.Tests", "npc-browser-probe.cjs"));
+                start.Environment["CQ_REBORN_URL"] = $"http://127.0.0.1:{port}/login";
+                start.Environment["CQ_REBORN_LOGIN"] = browserLogin;
+                start.Environment["CQ_REBORN_PASSWORD"] = browserPassword;
+                using var browser = Process.Start(start) ?? throw new InvalidOperationException("Browser probe did not start.");
+                var stdout = browser.StandardOutput.ReadToEndAsync();
+                var stderr = browser.StandardError.ReadToEndAsync();
+                using var browserTimeout = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+                try { await browser.WaitForExitAsync(browserTimeout.Token); }
+                finally { if (!browser.HasExited) browser.Kill(entireProcessTree: true); }
+                string output = await stdout, errors = await stderr;
+                Assert.True(browser.ExitCode == 0, "Chrome Reborn probe failed: " + errors);
+                Assert.Contains("REBORN_CHROME_PASS", output);
+                var durable = (await characters.SelectAsync(browserOwner, browserId))!;
+                Assert.Equal((ClassicEvolution.Gameplay.PlayableClass.Ninja, 15, 0L, 1),
+                    (durable.Class, durable.Level, durable.Experience, durable.CompletedRebirths));
+            }
         }
     }
 
     [Fact]
-    [Trait("Category", "RealDatabase")]
     public async Task OutOfWorldTransitionReservationBlocksEntryAndReleasesAfterFailure()
     {
         var world = new WorldSessionRegistry();
