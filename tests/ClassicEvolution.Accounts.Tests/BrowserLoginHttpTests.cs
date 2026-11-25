@@ -1550,6 +1550,36 @@ public sealed class BrowserLoginHttpTests
         await bad.CloseAsync(WebSocketCloseStatus.NormalClosure,"fixture complete",ct);
         await duplicate.CloseAsync(WebSocketCloseStatus.NormalClosure,"fixture complete",ct);
 
+        if(!string.IsNullOrEmpty(Environment.GetEnvironmentVariable("GMTEST_CHROME_BIN")))
+        {
+            var eligibleUi=await Create("ac-c-",true);
+            var unlearnedUi=await Create("ac-d-",false);
+            var uiClock=new RespawnTestClock();
+            var uiWorld=new WorldSessionRegistry(entry,floor,true,true,clock:uiClock,
+                testAttackInterval:interval,testSkillCooldown:cooldown,testStarOfAccuracyDuration:TimeSpan.FromSeconds(5));
+            int uiPort=FindAvailablePort();
+            await using var uiHost=await BrowserLoginHost.StartAsync(uiPort,auth,handoff,characters,worldRegistry:uiWorld);
+            string workspace=Environment.GetEnvironmentVariable("GITHUB_WORKSPACE")
+                ?? throw new InvalidOperationException("Browser probe workspace required.");
+            var start=new ProcessStartInfo("node")
+            {
+                UseShellExecute=false, RedirectStandardOutput=true, RedirectStandardError=true
+            };
+            start.ArgumentList.Add(Path.Combine(workspace,"tests","ClassicEvolution.Accounts.Tests","npc-browser-probe.cjs"));
+            start.Environment["CQ_ACCURACY_URL"]=$"http://127.0.0.1:{uiPort}/login";
+            start.Environment["CQ_ACCURACY_LOGIN"]=eligibleUi.Login;
+            start.Environment["CQ_ACCURACY_UNLEARNED_LOGIN"]=unlearnedUi.Login;
+            start.Environment["CQ_ACCURACY_PASSWORD"]=password;
+            using var browser=Process.Start(start) ?? throw new InvalidOperationException("Browser probe did not start.");
+            var stdout=browser.StandardOutput.ReadToEndAsync();
+            var stderr=browser.StandardError.ReadToEndAsync();
+            using var timeout=new CancellationTokenSource(TimeSpan.FromSeconds(75));
+            try { await browser.WaitForExitAsync(timeout.Token); }
+            finally { if(!browser.HasExited) browser.Kill(entireProcessTree:true); }
+            string output=await stdout, errors=await stderr;
+            Assert.True(browser.ExitCode==0,"Chrome retained StarOfAccuracy probe failed: "+errors);
+            Assert.Contains("RETAINED_ACCURACY_CHROME_PASS",output);
+        }
     }
 
     [Fact]
