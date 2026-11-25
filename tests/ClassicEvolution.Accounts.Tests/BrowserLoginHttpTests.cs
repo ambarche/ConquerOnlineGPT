@@ -1022,7 +1022,7 @@ public sealed class BrowserLoginHttpTests
                     characters.ApplyGmtestProgress(tx,intent.GrantId,intent.CharacterId,amount,[]),
                     tx=>browserSilver.ApplyCredit(tx,intent.GrantId,intent.CharacterId,11)));
             await using var browserHost = await BrowserLoginHost.StartAsync(browserPort, authentication, handoff, characters,
-                worldRegistry: browserWorld, items: browserItems, testInventoryCapacity: 1, testEquipment: true, silverLedger:browserSilver, warehouseCapacity:1, testTrade:true);
+                worldRegistry: browserWorld, items: browserItems, testInventoryCapacity: 1, testEquipment: true, silverLedger:browserSilver, warehouseCapacity:1, testTrade:true, testShopPrice:5);
             string suffix = Guid.NewGuid().ToString("N")[..12];
             string browserLogin = "npc-browser-" + suffix, browserPassword = Guid.NewGuid().ToString("N");
             await accounts.CreateAsync(browserLogin, hasher.Hash(browserPassword));
@@ -1061,6 +1061,7 @@ public sealed class BrowserLoginHttpTests
             Assert.Contains("SKILL_CHROME_PASS", output);
             Assert.Contains("WAREHOUSE_CHROME_PASS", output);
             Assert.Contains("TRADE_CHROME_PASS", output);
+            Assert.Contains("SHOP_CHROME_PASS", output);
             Assert.True(File.Exists(start.Environment["CQ_TRADE_SCREENSHOT"]));
             Assert.True(File.Exists(start.Environment["CQ_WAREHOUSE_SCREENSHOT"]));
             Assert.True(File.Exists(start.Environment["CQ_ITEMS_SCREENSHOT"]));
