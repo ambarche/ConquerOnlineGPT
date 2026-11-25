@@ -1022,7 +1022,7 @@ public sealed class BrowserLoginHttpTests
                     characters.ApplyGmtestProgress(tx,intent.GrantId,intent.CharacterId,amount,[]),
                     tx=>browserSilver.ApplyCredit(tx,intent.GrantId,intent.CharacterId,11)));
             await using var browserHost = await BrowserLoginHost.StartAsync(browserPort, authentication, handoff, characters,
-                worldRegistry: browserWorld, items: browserItems, testInventoryCapacity: 1, testEquipment: true, silverLedger:browserSilver);
+                worldRegistry: browserWorld, items: browserItems, testInventoryCapacity: 1, testEquipment: true, silverLedger:browserSilver, warehouseCapacity:1);
             string suffix = Guid.NewGuid().ToString("N")[..12];
             string browserLogin = "npc-browser-" + suffix, browserPassword = Guid.NewGuid().ToString("N");
             await accounts.CreateAsync(browserLogin, hasher.Hash(browserPassword));
@@ -1038,6 +1038,7 @@ public sealed class BrowserLoginHttpTests
             start.Environment["CQ_NPC_SCREENSHOT"] = Path.Combine(evidence, "npc-dialogue-proof.png");
             start.Environment["CQ_COMBAT_SCREENSHOT"] = Path.Combine(evidence, "monster-combat-proof.png");
             start.Environment["CQ_ITEMS_SCREENSHOT"] = Path.Combine(evidence, "item-equipment-proof.png");
+            start.Environment["CQ_WAREHOUSE_SCREENSHOT"] = Path.Combine(evidence, "warehouse-proof.png");
             using var browser = Process.Start(start) ?? throw new InvalidOperationException("Browser probe did not start.");
             var stdout = browser.StandardOutput.ReadToEndAsync();
             var stderr = browser.StandardError.ReadToEndAsync();
@@ -1052,6 +1053,8 @@ public sealed class BrowserLoginHttpTests
             Assert.Contains("ITEMS_CHROME_PASS", output);
             Assert.Contains("SILVER_CHROME_PASS", output);
             Assert.Contains("SKILL_CHROME_PASS", output);
+            Assert.Contains("WAREHOUSE_CHROME_PASS", output);
+            Assert.True(File.Exists(start.Environment["CQ_WAREHOUSE_SCREENSHOT"]));
             Assert.True(File.Exists(start.Environment["CQ_ITEMS_SCREENSHOT"]));
             // Browser proof additionally verifies server-confirmed re-entry; the existing DB tests cover durable reopen.
             Assert.True(File.Exists(start.Environment["CQ_COMBAT_SCREENSHOT"]));
