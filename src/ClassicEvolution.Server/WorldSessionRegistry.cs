@@ -307,6 +307,26 @@ public sealed class WorldSessionRegistry
         }
     }
 
+    // Same World lock protects current living lease and nearby interaction.
+    public T? TryTestStorageOperation<T>(WorldEntry? lease, Guid? nearbyPeer, bool atGuide,
+        Func<Guid,T?> operation) where T : class
+    {
+        lock (_gate)
+        {
+            if ((_createTestDrop is null && _settleCombined is null) || _collision is null || lease is null ||
+                !_byCharacter.TryGetValue(lease.CharacterId,out var current) ||
+                current.LeaseId != lease.LeaseId || current.TransportSessionId != lease.TransportSessionId ||
+                IsTestPlayerDefeated(current.CharacterId)) return null;
+            if (atGuide && GetTestNpcDialogue(current,1) is null) return null;
+            if (nearbyPeer is Guid peer &&
+                (peer == current.CharacterId || !_byCharacter.TryGetValue(peer,out var target) ||
+                 target.MapId != current.MapId || IsTestPlayerDefeated(peer) ||
+                 Distance(target.X,target.Y,current.X,current.Y)>1 ||
+                 _collision.Elevation(target.X,target.Y)!=_collision.Elevation(current.X,current.Y))) return null;
+            return operation(current.CharacterId);
+        }
+    }
+
     // Read-only GMTest interaction. Resolve the current position and the target
     // under the same World lock; never trust coordinates or identity from the browser.
     public GmtestNpcDialogue? GetTestNpcDialogue(WorldEntry? lease, uint entityId)

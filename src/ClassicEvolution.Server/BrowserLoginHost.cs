@@ -27,7 +27,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
         PostgresCharacterStore? characters = null,
         CancellationToken cancellationToken = default,
         WorldSessionRegistry? worldRegistry = null,
-        byte[]? terrainPng = null, byte[]? characterPreviewPng = null, byte[]? walkAtlasPng = null, byte[]? pheasantPreviewPng = null, PostgresItemStore? items = null, int? testInventoryCapacity = null, bool testEquipment = false, PostgresSilverLedger? silverLedger = null)
+        byte[]? terrainPng = null, byte[]? characterPreviewPng = null, byte[]? walkAtlasPng = null, byte[]? pheasantPreviewPng = null, PostgresItemStore? items = null, int? testInventoryCapacity = null, bool testEquipment = false, PostgresSilverLedger? silverLedger = null, int? warehouseCapacity = null, bool testTrade = false)
     {
         ArgumentNullException.ThrowIfNull(authentication);
         ArgumentNullException.ThrowIfNull(handoff);
@@ -475,6 +475,53 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                                     ? JsonSerializer.Serialize(new { status = "EquipmentDenied" })
                                     : JsonSerializer.Serialize(new { status = "Equipment", items = equipment.Select(ProjectEquipment) });
                                 break;
+                            case "depositWarehouse":
+                            case "withdrawWarehouse":
+                                bool deposit = action == "depositWarehouse";
+                                var stored = items is not null && testInventoryCapacity is int invCapacity &&
+                                    warehouseCapacity is int whCapacity
+                                    ? world.TryTestStorageOperation(activeWorld, null, true, owner =>
+                                        items.TryMoveWarehouse(owner, ReadGuid(root,"itemId"), ReadRevision(root),
+                                            deposit, invCapacity, whCapacity)) : null;
+                                response = stored is null
+                                    ? JsonSerializer.Serialize(new { status = "WarehouseDenied" })
+                                    : JsonSerializer.Serialize(new { status = deposit ? "ItemDeposited" : "ItemWithdrawn",
+                                        item = ProjectWarehouse(stored) });
+                                break;
+                            case "listWarehouse":
+                                var storedItems = items is not null && warehouseCapacity.HasValue &&
+                                    activeWorld is not null && world.IsCurrent(activeWorld)
+                                    ? items.ReadWarehouse(activeWorld.CharacterId) : null;
+                                response = storedItems is null ? JsonSerializer.Serialize(new { status = "WarehouseDenied" })
+                                    : JsonSerializer.Serialize(new { status = "Warehouse", items = storedItems.Select(ProjectWarehouse) });
+                                break;
+                            case "offerTrade":
+                                Guid peer = ReadGuid(root,"recipientId");
+                                var offer = testTrade && items is not null && peer != Guid.Empty
+                                    ? world.TryTestStorageOperation(activeWorld, peer, false, owner =>
+                                        items.TryOffer(owner,peer,ReadGuid(root,"itemId"),ReadRevision(root))) : null;
+                                response = offer is null ? JsonSerializer.Serialize(new { status = "TradeDenied" })
+                                    : JsonSerializer.Serialize(new { status = "TradeOffered", offer = ProjectTrade(offer) });
+                                break;
+                            case "acceptTrade":
+                                Guid sender = ReadGuid(root,"senderId");
+                                var accepted = testTrade && items is not null && testInventoryCapacity is int tradeCapacity && sender != Guid.Empty
+                                    ? world.TryTestStorageOperation(activeWorld,sender,false,owner =>
+                                        items.TryAccept(owner,sender,ReadGuid(root,"offerId"),tradeCapacity)) : null;
+                                response = accepted is null ? JsonSerializer.Serialize(new { status = "TradeDenied" })
+                                    : JsonSerializer.Serialize(new { status = "TradeAccepted", offer = ProjectTrade(accepted) });
+                                break;
+                            case "cancelTrade":
+                                bool cancelled = testTrade && items is not null && activeWorld is not null &&
+                                    world.IsCurrent(activeWorld) && items.CancelOffer(activeWorld.CharacterId,ReadGuid(root,"offerId"));
+                                response = JsonSerializer.Serialize(new { status = cancelled ? "TradeCancelled" : "TradeDenied" });
+                                break;
+                            case "listTradeOffers":
+                                var offers = testTrade && items is not null && activeWorld is not null && world.IsCurrent(activeWorld)
+                                    ? items.ReadOffers(activeWorld.CharacterId) : null;
+                                response = offers is null ? JsonSerializer.Serialize(new { status = "TradeDenied" })
+                                    : JsonSerializer.Serialize(new { status = "TradeOffers", offers = offers.Select(ProjectTrade) });
+                                break;
                             case "revive":
                                 Guid deathId = root.TryGetProperty("deathId", out var deathField) &&
                                     deathField.ValueKind == JsonValueKind.String &&
@@ -578,6 +625,25 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                     : new { health = vitals.Health, maxHealth = vitals.MaxHealth, defeated = vitals.Defeated } }
             : projection;
     }
+
+    private static Guid ReadGuid(JsonElement root,string property) =>
+        root.TryGetProperty(property,out var field) && field.ValueKind==JsonValueKind.String &&
+        field.TryGetGuid(out Guid id) ? id : Guid.Empty;
+
+    private static long ReadRevision(JsonElement root) =>
+        root.TryGetProperty("revision",out var field) && field.ValueKind==JsonValueKind.Number &&
+        field.TryGetInt64(out long revision) ? revision : -1;
+
+    private static object ProjectWarehouse(TestWarehouseItem item) => new
+    {
+        id=item.ItemId,name=TestGroundItem.Name,revision=item.Revision,deposited=item.Deposited,slot=item.Slot
+    };
+
+    private static object ProjectTrade(TestTradeOffer offer) => new
+    {
+        id=offer.OfferId,itemId=offer.ItemId,senderId=offer.SenderId,recipientId=offer.RecipientId,
+        revision=offer.ExpectedRevision,state=offer.State,resultSlot=offer.ResultSlot
+    };
 
     private static object ProjectInventoryItem(TestInventoryItem item) =>
         new { id = item.ItemId, name = TestGroundItem.Name, slot = item.Slot, revision = item.Revision };
