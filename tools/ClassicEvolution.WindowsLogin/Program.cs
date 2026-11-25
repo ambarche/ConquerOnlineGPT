@@ -34,6 +34,14 @@ internal sealed class LoginForm : Form
     private readonly Button _select = new() { Text = "Select Character", AutoSize = true };
     private readonly Button _enter = new() { Text = "Enter World", AutoSize = true };
     private readonly Button _leave = new() { Text = "Leave World", AutoSize = true };
+    private readonly FlowLayoutPanel _rebornPanel = new() { AutoSize=true, FlowDirection=FlowDirection.TopDown, WrapContents=false, Visible=false };
+    private readonly Label _rebornStatus = new() { AutoSize=true };
+    private readonly ComboBox _rebornClass = new() { DropDownStyle=ComboBoxStyle.DropDownList, Width=200 };
+    private readonly CheckBox _rebornConfirm = new() { Text="Confirm level 15 / zero EXP reset", AutoSize=true };
+    private readonly Button _rebornExecute = new() { Text="Confirm Test Reborn", AutoSize=true };
+    private readonly Button _rebornRefresh = new() { Text="Refresh Eligibility", AutoSize=true };
+    private bool _rebornAvailable, _rebornEligible;
+    private int? _rebornCount;
     private readonly Label _scene = new() { AutoSize = true };
     private readonly CollisionView _map = new() { Width = 420, Height = 420 };
     private readonly TerrainView _terrain = new() { Width = 768, Height = 512, Visible = false };
@@ -122,6 +130,17 @@ internal sealed class LoginForm : Form
             new Label { Text = "Character name", AutoSize = true }, _name,
             new Label { Text = "Class", AutoSize = true }, _class, _create, _select, _enter, _leave, _scene,
             new Label { Text = "GMTest Windows prototype. No original-client protocol.", AutoSize = true }]);
+        _rebornPanel.Controls.AddRange([new Label { Text="GMTest Reborn (character only)", AutoSize=true },
+            _rebornStatus, _rebornClass, _rebornConfirm, _rebornExecute, _rebornRefresh]);
+        panel.Controls.Add(_rebornPanel);
+        _rebornClass.SelectedIndexChanged += (_,_) => { _rebornConfirm.Checked=false; UpdateControls(); };
+        _rebornConfirm.CheckedChanged += (_,_) => UpdateControls();
+        _rebornRefresh.Click += async (_,_) => await CommandAsync("rebornEligibility",new {action="rebornEligibility"});
+        _rebornExecute.Click += async (_,_) =>
+        {
+            if (_rebornCount is int count && _rebornClass.SelectedItem is string choice && _rebornConfirm.Checked)
+                await CommandAsync("executeTestReborn",new {action="executeTestReborn",expectedRebirths=count,chosenClass=choice});
+        };
         _class.Items.AddRange(Classes); _class.SelectedIndex = 0;
         _create.Click += async (_, _) => await CommandAsync("createCharacter", new { action = "createCharacter", name = _name.Text, className = _class.SelectedItem as string });
         _select.Click += async (_, _) => await CommandAsync("selectCharacter", new { action = "selectCharacter", characterId = _characterId });
@@ -260,7 +279,7 @@ internal sealed class LoginForm : Form
         _socket?.Dispose(); _socket = null;
         _disconnect.Enabled = false; _connect.Enabled = !_busy;
         _characterId = null; _selected = false; _inWorld = false;
-        ClearWorld(); _character.Text = ""; _status.Text = message; UpdateControls();
+        ClearReborn(); ClearWorld(); _character.Text = ""; _status.Text = message; UpdateControls();
     }
 
     private void ShowCharacter(JsonElement value)
@@ -513,6 +532,41 @@ internal sealed class LoginForm : Form
             _warehouseList.SelectedIndex=Math.Max(0,_warehouseList.Items.Cast<WarehouseEntry>().ToList().FindIndex(i=>i.Id==selected));
     }
 
+    private void ClearReborn()
+    {
+        _rebornAvailable=false; _rebornEligible=false; _rebornCount=null;
+        _rebornConfirm.Checked=false; _rebornClass.Items.Clear(); _rebornStatus.Text="";
+    }
+
+    private void ApplyRebornEligibility(JsonElement value)
+    {
+        ClearReborn();
+        if (!value.GetProperty("mutationEnabled").GetBoolean()) return;
+        _rebornAvailable=true;
+        int count=value.GetProperty("completedRebirths").GetInt32();
+        if (count is <0 or >2) throw new InvalidDataException("Invalid Reborn count.");
+        _rebornCount=count;
+        _rebornEligible=value.GetProperty("eligible").GetBoolean();
+        foreach (var item in value.GetProperty("availableClasses").EnumerateArray())
+        {
+            string? choice=item.GetString();
+            if (choice is null || !Classes.Contains(choice)) throw new InvalidDataException("Invalid Reborn class.");
+            _rebornClass.Items.Add(choice);
+        }
+        if (_rebornClass.Items.Count>0) _rebornClass.SelectedIndex=0;
+        var minimum=value.GetProperty("minimumLevel");
+        _rebornStatus.Text=$"Reborn: {count}/2 — "+(_rebornEligible?"Eligible":
+            minimum.ValueKind==JsonValueKind.Null?"Maximum reached":$"Requires level {minimum.GetInt32()}");
+    }
+
+    private async Task ReadRebornAsync(ClientWebSocket socket,CancellationToken token)
+    {
+        ClearReborn();
+        await SendAsync(socket,new {action="rebornEligibility"},token);
+        using var response=await ReceiveAsync(socket,token);
+        if (Status(response)=="RebornEligibility") ApplyRebornEligibility(response.RootElement);
+    }
+
     private void UpdateControls()
     {
         bool connected = _socket is not null && !_busy;
@@ -522,6 +576,10 @@ internal sealed class LoginForm : Form
         _select.Enabled = connected && _characterId.HasValue && !_selected && !_inWorld;
         _enter.Enabled = connected && _selected && !_inWorld;
         _leave.Enabled = connected && _inWorld;
+        _rebornPanel.Visible=_selected && !_inWorld && _rebornAvailable;
+        _rebornRefresh.Enabled=connected && _rebornPanel.Visible;
+        _rebornClass.Enabled=_rebornConfirm.Enabled=_rebornRefresh.Enabled && _rebornEligible;
+        _rebornExecute.Enabled=_rebornClass.Enabled && _rebornCount.HasValue && _rebornConfirm.Checked && _rebornClass.SelectedItem is string;
         _combatPanel.Visible=_inWorld && _combatAvailable;
         _attack.Enabled=connected && _inWorld && _monster is { Health: >0 };
         _refreshCombat.Enabled=connected && _inWorld && _combatAvailable;
@@ -577,8 +635,11 @@ internal sealed class LoginForm : Form
                 case ("createCharacter", "CharacterCreated"):
                     ShowCharacter(value.GetProperty("character")); _status.Text = "Character created."; break;
                 case ("selectCharacter", "CharacterSelected"):
-                    ShowCharacter(value.GetProperty("character")); _selected = true; _status.Text = "Character selected."; break;
+                    ShowCharacter(value.GetProperty("character")); _selected = true;
+                    await ReadRebornAsync(socket,deadline.Token);
+                    _status.Text = "Character selected."; break;
                 case ("enterWorld", "WorldEntered"):
+                    ClearReborn();
                     ShowCharacter(value.GetProperty("character"));
                     ShowWorld(value);
                     _movementEnabled = value.GetProperty("movementEnabled").GetBoolean();
@@ -650,7 +711,22 @@ internal sealed class LoginForm : Form
                     await ReadCombatRewardsAsync(socket,deadline.Token);
                     _status.Text=status switch {"ShopPurchased"=>"Item purchased.","ShopSold"=>"Item sold.",_=>"Shop request denied."}; break;
                 case ("leaveWorld", "WorldLeft"):
-                    _inWorld = false; ClearWorld(); _status.Text = "Left GMTest world."; break;
+                    _inWorld = false; ClearWorld();
+                    await ReadRebornAsync(socket,deadline.Token);
+                    _status.Text = "Left GMTest world."; break;
+                case ("rebornEligibility", "RebornEligibility"):
+                    ApplyRebornEligibility(value); break;
+                case ("executeTestReborn", "RebornCompleted"):
+                    if(value.GetProperty("character").GetProperty("id").GetGuid()!=_characterId)
+                        throw new InvalidDataException("Unexpected Reborn identity.");
+                    ShowCharacter(value.GetProperty("character"));
+                    await ReadRebornAsync(socket,deadline.Token);
+                    _status.Text="Test Reborn completed."; break;
+                case ("rebornEligibility", "RebornDenied"):
+                case ("executeTestReborn", "RebornDenied"):
+                    ClearReborn();
+                    await ReadRebornAsync(socket,deadline.Token);
+                    _status.Text="Reborn denied."; break;
                 default: throw new InvalidDataException("Unexpected response.");
             }
         }
@@ -665,6 +741,11 @@ internal sealed class LoginForm : Form
         string? output = Environment.GetEnvironmentVariable("CQ_NATIVE_PROBE_OUTPUT");
         try
         {
+            if (Environment.GetEnvironmentVariable("CQ_NATIVE_REBORN_PROBE")=="1")
+            {
+                await ProbeRebornAsync(output);
+                return;
+            }
             _login.Text = Environment.GetEnvironmentVariable("CQ_NATIVE_PROBE_LOGIN")
                 ?? throw new InvalidOperationException();
             _password.Text = "intentionally-invalid-test-password";
@@ -730,6 +811,43 @@ internal sealed class LoginForm : Form
         catch (Exception ex) { if (output is not null) File.WriteAllText(output,
             JsonSerializer.Serialize(new { status = "FAIL", errorType = ex.GetType().Name, stage = _status.Text })); }
         finally { Close(); }
+    }
+
+    private async Task ProbeRebornAsync(string? output)
+    {
+        _login.Text=Environment.GetEnvironmentVariable("CQ_NATIVE_PROBE_LOGIN") ?? throw new InvalidOperationException();
+        string password=Environment.GetEnvironmentVariable("CQ_NATIVE_PROBE_PASSWORD") ?? throw new InvalidOperationException();
+        _password.Text=password; _connect.PerformClick();
+        await UntilAsync("Connected to GMTest.");
+        Guid id=_characterId ?? throw new InvalidDataException("Eligible fixture missing.");
+        if(!_character.Text.Contains("WaterTaoist — Level 110",StringComparison.Ordinal))
+            throw new InvalidDataException("Unexpected initial fixture.");
+        _select.PerformClick(); await UntilAsync("Character selected.");
+        if(!_rebornPanel.Visible || !_rebornEligible || _rebornCount!=0 || _rebornClass.Items.Count!=6 || _rebornExecute.Enabled)
+            throw new InvalidDataException("Eligibility/confirmation gate invalid.");
+        _rebornClass.SelectedItem="Ninja";
+        _rebornConfirm.Checked=true;
+        if(!_rebornExecute.Enabled) throw new InvalidDataException("Confirmation unavailable.");
+        _rebornExecute.PerformClick(); await UntilAsync("Test Reborn completed.");
+        if(_characterId!=id || !_character.Text.Contains("Ninja — Level 15",StringComparison.Ordinal) ||
+            _experience!=0 || _rebornCount!=1 || _rebornEligible || _rebornExecute.Enabled || _rebornConfirm.Checked)
+            throw new InvalidDataException("Authoritative reset mismatch.");
+        _enter.PerformClick(); await UntilAsync("Entered GMTest world.");
+        if(_rebornPanel.Visible || _rebornExecute.Enabled) throw new InvalidDataException("Reborn visible in world.");
+        _leave.PerformClick(); await UntilAsync("Left GMTest world.");
+        if(!_rebornPanel.Visible || _rebornCount!=1) throw new InvalidDataException("Eligibility not refreshed.");
+        _disconnect.PerformClick(); await UntilAsync("Disconnected.");
+        if(_rebornPanel.Visible || _rebornCount.HasValue) throw new InvalidDataException("Reborn state leaked.");
+        _password.Text=password; _connect.PerformClick(); await UntilAsync("Connected to GMTest.");
+        if(_characterId!=id || !_character.Text.Contains("Ninja — Level 15",StringComparison.Ordinal) || _experience!=0)
+            throw new InvalidDataException("Reconnect state mismatch.");
+        _select.PerformClick(); await UntilAsync("Character selected.");
+        if(_rebornCount!=1 || _rebornEligible || _rebornExecute.Enabled) throw new InvalidDataException("Reconnect eligibility mismatch.");
+        _disconnect.PerformClick(); await UntilAsync("Disconnected.");
+        if(output is null) throw new InvalidOperationException();
+        File.WriteAllText(output,JsonSerializer.Serialize(new {status="PASS",nativeWinForms=true,reborn=true,
+            confirmed=true,level=15,experience=0,count=1,characterIdentityPreserved=true,worldGate=true,reconnect=true}));
+        ProbeExitCode=0;
     }
 
     private readonly List<int> _combatHp=new();
