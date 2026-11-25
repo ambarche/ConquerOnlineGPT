@@ -114,7 +114,7 @@ public static class NativeClientPreflight5517
                 return new SignatureInspection("timeout", "signature_not_verified");
             }
             string[] lines = process.StandardOutput.ReadToEnd()
-                .Split(['\\r', '\\n'], StringSplitOptions.RemoveEmptyEntries);
+                .Split(Environment.NewLine.ToCharArray(), StringSplitOptions.RemoveEmptyEntries);
             string status = lines.FirstOrDefault() ?? "unavailable";
             if (process.ExitCode != 0 || status is not
                 ("Valid" or "NotSigned" or "HashMismatch" or "NotTrusted" or
