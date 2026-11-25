@@ -24,7 +24,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
         PostgresCharacterStore? characters = null,
         CancellationToken cancellationToken = default,
         WorldSessionRegistry? worldRegistry = null,
-        byte[]? terrainPng = null, byte[]? characterPreviewPng = null)
+        byte[]? terrainPng = null, byte[]? characterPreviewPng = null, byte[]? walkAtlasPng = null)
     {
         ArgumentNullException.ThrowIfNull(authentication);
         ArgumentNullException.ThrowIfNull(handoff);
@@ -47,6 +47,8 @@ public sealed class BrowserLoginHost : IAsyncDisposable
             throw new ArgumentException("Terrain requires a verified World view.");
         if (characterPreviewPng is not null && terrainPng is null)
             throw new ArgumentException("Character preview requires terrain.");
+        if (walkAtlasPng is not null && characterPreviewPng is null)
+            throw new ArgumentException("Walk preview requires character preview.");
         WebApplication application = builder.Build();
         application.Use(async (context, next) =>
         {
@@ -65,6 +67,8 @@ public sealed class BrowserLoginHost : IAsyncDisposable
             ? (IResult)Results.NotFound() : Results.File(terrainPng, "image/png"));
         application.MapGet("/gmtest/character.png", () => characterPreviewPng is null
             ? (IResult)Results.NotFound() : Results.File(characterPreviewPng, "image/png"));
+        application.MapGet("/gmtest/walk.png", () => walkAtlasPng is null
+            ? (IResult)Results.NotFound() : Results.File(walkAtlasPng, "image/png"));
         application.MapPost("/api/login", async (HttpContext context) =>
         {
             string suppliedOrigin = context.Request.Headers.Origin.ToString();
@@ -503,7 +507,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
               </div>
             </div>
           </section>
-          <small>Private GMTest only. Collision-map view and test steps. Local terrain art requires an opt-in verified image. Optional fixed C3 pose preview. Equipment, animations, Old Jump and combat are not available.</small>
+          <small>Private GMTest only. Collision-map view and test steps. Local terrain art requires an opt-in verified image. Optional local C3 idle and walk previews. Equipment, Old Jump and combat are not available.</small>
         </main>
         <script>
           const form = document.getElementById('login-form');
@@ -522,6 +526,11 @@ public sealed class BrowserLoginHost : IAsyncDisposable
           const terrainCtx = terrainMap.getContext('2d');
           const terrainImage = new Image();
           const characterImage = new Image();
+          const walkImage = new Image();
+          let walkRequested = false;
+          const presentation = new Map();
+          let walkRaf = 0;
+          const walkPreviewMs = 500; // presentation only; no server speed or gameplay rule
           let characterRequested = false;
           let terrainRequested = false;
           function projectTerrain(x, y) {
@@ -529,33 +538,67 @@ public sealed class BrowserLoginHost : IAsyncDisposable
             // in original PUZZLE2 image (14080,5888), extent 26368x17920.
             return [(32*(x-y)+13184-14080)/2, (16*(x+y-971)+8960-5888)/2];
           }
+          function terrainActors() {
+            const actors=(visibleWorld.view.peers || []).map(p=>({id:p.id,x:p.x,y:p.y,color:'#70bfff',name:p.name}));
+            actors.push({id:'self',x:visibleWorld.x,y:visibleWorld.y,color:'#f8c86a',name:currentCharacter?.name || 'You'});
+            return actors;
+          }
+          function updatePresentation() {
+            const now=performance.now(), actors=terrainActors(), ids=new Set(actors.map(a=>a.id));
+            for(const id of presentation.keys()) if(!ids.has(id)) presentation.delete(id);
+            for(const actor of actors) {
+              const prev=presentation.get(actor.id);
+              if(!prev) presentation.set(actor.id,{x:actor.x,y:actor.y,fromX:actor.x,fromY:actor.y,start:null});
+              else if(prev.x!==actor.x || prev.y!==actor.y) {
+                const adjacent=Math.abs(actor.x-prev.x)+Math.abs(actor.y-prev.y)===1;
+                presentation.set(actor.id,{x:actor.x,y:actor.y,fromX:adjacent?prev.x:actor.x,fromY:adjacent?prev.y:actor.y,start:adjacent?now:null});
+              }
+            }
+          }
           function drawTerrain() {
             if (!visibleWorld || !terrainImage.complete || terrainImage.naturalWidth !== 1536 || terrainImage.naturalHeight !== 1024) return;
             const [x,y] = projectTerrain(visibleWorld.x, visibleWorld.y);
             if (x < 0 || y < 0 || x >= 768 || y >= 512) { terrainMap.hidden=true; terrainStatus.hidden=true; return; }
             terrainCtx.drawImage(terrainImage,0,0,768,512);
             const modelReady=characterImage.complete && characterImage.naturalWidth===128 && characterImage.naturalHeight===160;
-            terrainStatus.textContent=modelReady ? 'Local C3 fixed-pose preview — same test body for all characters.' : 'Local terrain preview — character markers only.';
-            terrainMap.dataset.characterPreview=modelReady?'c3-fixed-pose':'markers';
-            function marker(mx,my,color,name) {
+            const walkReady=modelReady && walkImage.complete && walkImage.naturalWidth===640 && walkImage.naturalHeight===640;
+            terrainStatus.textContent=walkReady ? 'Local C3 walk preview — same test body, presentation timing only.' : modelReady ? 'Local C3 fixed-pose preview — same test body for all characters.' : 'Local terrain preview — character markers only.';
+            terrainMap.dataset.characterPreview=walkReady?'c3-walk':modelReady?'c3-fixed-pose':'markers';
+            let active=false;
+            const now=performance.now();
+            function marker(actor) {
+              const {color,name}=actor, state=presentation.get(actor.id);
+              const progress=walkReady && state?.start!==null && state?.start!==undefined ? Math.min(1,Math.max(0,(now-state.start)/walkPreviewMs)) : 1;
+              const frame=progress<1?Math.min(19,Math.floor(progress*20)):-1;
+              if(frame>=0) active=true;
+              const mx=frame>=0?state.fromX+(actor.x-state.fromX)*progress:actor.x;
+              const my=frame>=0?state.fromY+(actor.y-state.fromY)*progress:actor.y;
               const [px,py] = projectTerrain(mx,my);
+              if(actor.id==='self') terrainMap.dataset.walkFrame=String(frame);
               terrainCtx.strokeStyle='#101820'; terrainCtx.lineWidth=3;
               terrainCtx.fillStyle=color; terrainCtx.beginPath(); terrainCtx.arc(px,py,6,0,Math.PI*2); terrainCtx.fill(); terrainCtx.stroke();
-              if(modelReady) terrainCtx.drawImage(characterImage,px-32,py-79,64,80);
+              if(frame>=0) terrainCtx.drawImage(walkImage,(frame%5)*128,Math.floor(frame/5)*160,128,160,px-32,py-79,64,80);
+              else if(modelReady) terrainCtx.drawImage(characterImage,px-32,py-79,64,80);
               terrainCtx.font='12px sans-serif'; terrainCtx.textAlign='center'; terrainCtx.strokeStyle='#101820'; terrainCtx.lineWidth=3;
               terrainCtx.strokeText(name,px,py-(modelReady?84:12)); terrainCtx.fillStyle='#ffffff'; terrainCtx.fillText(name,px,py-(modelReady?84:12));
             }
-            const actors=(visibleWorld.view.peers || []).map(p=>({x:p.x,y:p.y,color:'#70bfff',name:p.name}));
-            actors.push({x:visibleWorld.x,y:visibleWorld.y,color:'#f8c86a',name:currentCharacter?.name || 'You'});
+            const actors=terrainActors();
             actors.sort((a,b)=>(a.x+a.y)-(b.x+b.y));
-            for(const actor of actors) marker(actor.x,actor.y,actor.color,actor.name);
+            for(const actor of actors) marker(actor);
+            terrainMap.dataset.animating=active?'true':'false';
+            if(active && !walkRaf) walkRaf=requestAnimationFrame(()=>{walkRaf=0;drawTerrain();});
             terrainMap.dataset.playerX=String(x); terrainMap.dataset.playerY=String(y);
             terrainMap.hidden=false; terrainStatus.hidden=false;
           }
           terrainImage.onload=drawTerrain;
           characterImage.onload=drawTerrain;
+          walkImage.onload=drawTerrain;
           function clearWorld() {
             visibleWorld = null;
+            presentation.clear();
+            if(walkRaf) cancelAnimationFrame(walkRaf);
+            walkRaf=0;
+            delete terrainMap.dataset.walkFrame; delete terrainMap.dataset.animating;
             terrainMap.hidden=true; terrainStatus.hidden=true;
             terrainCtx.clearRect(0,0,768,512);
             delete terrainMap.dataset.playerX; delete terrainMap.dataset.playerY; delete terrainMap.dataset.characterPreview;
@@ -579,6 +622,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
               clearWorld(); return;
             }
             visibleWorld = { x: result.x, y: result.y, view: v };
+            updatePresentation();
             const cell = worldMap.width / v.size;
             ctx.fillStyle = '#111827';
             ctx.fillRect(0, 0, worldMap.width, worldMap.height);
@@ -614,6 +658,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
             worldView.hidden = false;
             if (!terrainRequested) { terrainRequested=true; terrainImage.src='/gmtest/terrain.png'; }
             if (!characterRequested) { characterRequested=true; characterImage.src='/gmtest/character.png'; }
+            if (!walkRequested) { walkRequested=true; walkImage.src='/gmtest/walk.png'; }
             drawTerrain();
           }
           let movePending = false;
