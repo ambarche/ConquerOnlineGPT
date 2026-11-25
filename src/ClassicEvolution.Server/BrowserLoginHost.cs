@@ -72,7 +72,8 @@ public sealed class BrowserLoginHost : IAsyncDisposable
             .Replace("data-equipment=\"off\"", items is not null && testEquipment && testInventoryCapacity.HasValue ? "data-equipment=\"on\"" : "data-equipment=\"off\"")
             .Replace("data-silver=\"off\"", silverLedger is not null ? "data-silver=\"on\"" : "data-silver=\"off\"")
             .Replace("data-skill=\"off\"", world.TestSkillEnabled ? "data-skill=\"on\"" : "data-skill=\"off\"")
-            .Replace("data-warehouse=\"off\"", items is not null && testInventoryCapacity.HasValue && warehouseCapacity.HasValue ? "data-warehouse=\"on\"" : "data-warehouse=\"off\"");
+            .Replace("data-warehouse=\"off\"", items is not null && testInventoryCapacity.HasValue && warehouseCapacity.HasValue ? "data-warehouse=\"on\"" : "data-warehouse=\"off\"")
+            .Replace("data-trade=\"off\"", items is not null && testInventoryCapacity.HasValue && testTrade ? "data-trade=\"on\"" : "data-trade=\"off\"");
         application.MapGet("/login", () => Results.Content(page, "text/html; charset=utf-8"));
         application.MapGet("/gmtest/terrain.png", () => terrainPng is null
             ? (IResult)Results.NotFound() : Results.File(terrainPng, "image/png"));
@@ -778,13 +779,18 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                 <div id="monster-targets" data-skill="off" aria-label="Nearby test monsters"></div>
                 <p id="combat-result" role="status"></p>
                 <p id="silver-balance" data-silver="off" role="status" aria-live="polite" hidden></p>
-                <section id="item-panel" data-items="off" data-inventory="off" data-equipment="off" data-warehouse="off" data-state="idle" hidden aria-label="GMTest items">
+                <section id="item-panel" data-items="off" data-inventory="off" data-equipment="off" data-warehouse="off" data-trade="off" data-state="idle" hidden aria-label="GMTest items">
                   <div class="item-heading"><h2>Items</h2><button id="refresh-items" type="button">Refresh</button></div>
                   <p id="item-status" role="status" aria-live="polite"></p>
                   <h3>Nearby ground items</h3><ul id="ground-items"></ul>
                   <div id="inventory-section" hidden><h3 id="inventory-heading">Inventory</h3><ul id="inventory-items"></ul></div>
                   <div id="equipment-section" hidden><h3>Equipment</h3><ul id="equipment-items"></ul></div>
                   <div id="warehouse-section" hidden><h3>Warehouse</h3><small>Move next to the Test Guide to deposit or withdraw.</small><ul id="warehouse-items"></ul></div>
+                  <div id="trade-section" hidden><h3>Trade</h3>
+                    <label>Trade recipient<select id="trade-recipient"><option value="">Choose a nearby player</option></select></label>
+                    <small>Free GMTest token transfers only. Choose a nearby player and offer an inventory item. Refresh to check new offers.</small>
+                    <ul id="trade-offers"></ul>
+                  </div>
                   <small>GMTest tokens only. Item ownership and location are confirmed by the server. No equipment stat effects.</small>
                 </section>
                 <section id="npc-dialogue" hidden aria-label="NPC dialogue">
@@ -852,19 +858,69 @@ public sealed class BrowserLoginHost : IAsyncDisposable
           const equipmentItems=document.getElementById('equipment-items');
           const warehouseItems=document.getElementById('warehouse-items');
           const warehouseEnabled=itemPanel.dataset.warehouse==='on';
+          const tradeEnabled=itemPanel.dataset.trade==='on';
+          const tradeOffers=document.getElementById('trade-offers');
+          const tradeRecipient=document.getElementById('trade-recipient');
+          let tradePeerKey='';
+          function renderTradePeers(peers) {
+            if(!tradeEnabled) return;
+            const key=JSON.stringify(peers.map(p=>[p.id,p.name]));
+            if(key===tradePeerKey) return;
+            tradePeerKey=key;
+            const selected=tradeRecipient.value;
+            const placeholder=document.createElement('option');
+            placeholder.value=''; placeholder.textContent='Choose a nearby player';
+            tradeRecipient.replaceChildren(placeholder,...peers.map(p=>{
+              const option=document.createElement('option');
+              option.value=p.id; option.textContent=p.name; return option;
+            }));
+            if(peers.some(p=>p.id===selected)) tradeRecipient.value=selected;
+            itemBusy();
+          }
+          tradeRecipient.addEventListener('change',itemBusy);
+          function renderTradeOffers(rows, unavailable) {
+            tradeOffers.replaceChildren();
+            if(!Array.isArray(rows) || !rows.length) {
+              const li=document.createElement('li');
+              li.textContent=unavailable?'Trade offers unavailable.':'No pending offers.';
+              tradeOffers.append(li); return;
+            }
+            for(const offer of rows) {
+              if(!currentCharacter || offer.state!=='Pending' || typeof offer.id!=='string' || typeof offer.itemId!=='string') continue;
+              const outgoing=offer.senderId===currentCharacter.id;
+              const incoming=offer.recipientId===currentCharacter.id;
+              if(!outgoing && !incoming) continue;
+              const other=outgoing?offer.recipientId:offer.senderId;
+              const peer=(visibleWorld?.view.peers||[]).find(p=>p.id===other);
+              const li=document.createElement('li');
+              li.dataset.offerId=offer.id; li.dataset.itemId=offer.itemId;
+              const label=document.createElement('span');
+              label.textContent=(outgoing?'Outgoing offer to ':'Incoming offer from ')+(peer?.name||'another player')+' — GMTest token';
+              const detail=document.createElement('small'); detail.textContent='Item '+offer.itemId;
+              label.append(detail);
+              const button=document.createElement('button'); button.type='button';
+              button.dataset.itemAction=outgoing?'cancelTrade':'acceptTrade';
+              button.dataset.offerId=offer.id; button.dataset.senderId=offer.senderId;
+              button.dataset.allowed='yes'; button.textContent=outgoing?'Cancel':'Accept';
+              li.append(label,button); tradeOffers.append(li);
+            }
+            itemBusy();
+          }
           const itemEnabled=itemPanel.dataset.items==='on';
           const inventoryEnabled=itemPanel.dataset.inventory==='on';
           const equipmentEnabled=itemPanel.dataset.equipment==='on';
           let itemPending=null, itemQueue=[], itemRefreshAgain=false;
           function itemBusy() {
             itemPanel.dataset.state=itemPending===null?'idle':'busy';
-            itemPanel.querySelectorAll('button[data-item-action]').forEach(b=>b.disabled=itemPending!==null || b.dataset.allowed!=='yes');
+            itemPanel.querySelectorAll('button[data-item-action]').forEach(b=>b.disabled=itemPending!==null || b.dataset.allowed!=='yes' || (b.dataset.itemAction==='offerTrade' && !tradeRecipient.value));
+            tradeRecipient.disabled=itemPending!==null;
             document.getElementById('refresh-items').disabled=itemPending!==null;
           }
           function clearItems() {
             itemPending=null; itemQueue=[]; itemRefreshAgain=false;
             itemPanel.hidden=true; itemStatus.textContent='';
-            groundItems.replaceChildren(); inventoryItems.replaceChildren(); equipmentItems.replaceChildren(); warehouseItems.replaceChildren();
+            groundItems.replaceChildren(); inventoryItems.replaceChildren(); equipmentItems.replaceChildren(); warehouseItems.replaceChildren(); tradeOffers.replaceChildren();
+            renderTradePeers([]); tradeRecipient.value='';
             document.getElementById('inventory-heading').textContent='Inventory';
             itemBusy();
           }
@@ -886,7 +942,8 @@ public sealed class BrowserLoginHost : IAsyncDisposable
             document.getElementById('inventory-section').hidden=!inventoryEnabled;
             document.getElementById('equipment-section').hidden=!equipmentEnabled;
             document.getElementById('warehouse-section').hidden=!warehouseEnabled;
-            itemQueue=['listGroundDrops',...(inventoryEnabled?['listInventory']:[]),...(equipmentEnabled?['listEquipment']:[]),...(warehouseEnabled?['listWarehouse']:[])];
+            document.getElementById('trade-section').hidden=!tradeEnabled;
+            itemQueue=['listGroundDrops',...(inventoryEnabled?['listInventory']:[]),...(equipmentEnabled?['listEquipment']:[]),...(warehouseEnabled?['listWarehouse']:[]),...(tradeEnabled?['listTradeOffers']:[])];
             nextItemRead();
           }
           function renderItems(list, rows, kind, emptyText) {
@@ -925,6 +982,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
               }
               if(action) addAction(action,caption);
               if(kind==='inventory' && warehouseEnabled) addAction('depositWarehouse','Deposit');
+              if(kind==='inventory' && tradeEnabled) addAction('offerTrade','Offer');
               li.append(controls);
               list.append(li);
             }
@@ -933,7 +991,17 @@ public sealed class BrowserLoginHost : IAsyncDisposable
           itemPanel.addEventListener('click',event=>{
             const button=event.target.closest('button[data-item-action]');
             if(!button || button.disabled) return;
-            const command={action:button.dataset.itemAction,itemId:button.dataset.itemId};
+            const action=button.dataset.itemAction;
+            if(action==='acceptTrade' || action==='cancelTrade') {
+              if(!tradeEnabled || !button.dataset.offerId) return;
+              requestItem({action,offerId:button.dataset.offerId,...(action==='acceptTrade'?{senderId:button.dataset.senderId}:{})});
+              return;
+            }
+            const command={action,itemId:button.dataset.itemId};
+            if(action==='offerTrade') {
+              if(!tradeEnabled || !tradeRecipient.value) return;
+              command.recipientId=tradeRecipient.value;
+            }
             if(command.action!=='pickupItem') {
               const revision=Number(button.dataset.revision);
               if(!Number.isSafeInteger(revision) || revision<0) return;
@@ -949,11 +1017,13 @@ public sealed class BrowserLoginHost : IAsyncDisposable
               Equipment:'listEquipment',
               ItemPickedUp:'pickupItem',PickupDenied:'pickupItem',
               ItemEquipped:'equipItem',ItemUnequipped:'unequipItem',
-              Warehouse:'listWarehouse',ItemDeposited:'depositWarehouse',ItemWithdrawn:'withdrawWarehouse'
+              Warehouse:'listWarehouse',ItemDeposited:'depositWarehouse',ItemWithdrawn:'withdrawWarehouse',
+              TradeOffers:'listTradeOffers',TradeOffered:'offerTrade',TradeAccepted:'acceptTrade',TradeCancelled:'cancelTrade'
             };
             let action=expected[result.status];
             if(result.status==='EquipmentDenied' && ['listEquipment','equipItem','unequipItem'].includes(itemPending)) action=itemPending;
             if(result.status==='WarehouseDenied' && ['listWarehouse','depositWarehouse','withdrawWarehouse'].includes(itemPending)) action=itemPending;
+            if(result.status==='TradeDenied' && ['listTradeOffers','offerTrade','acceptTrade','cancelTrade'].includes(itemPending)) action=itemPending;
             if(!action) return false;
             if(!visibleWorld || itemPending!==action) return true;
             itemPending=null;
@@ -964,8 +1034,11 @@ public sealed class BrowserLoginHost : IAsyncDisposable
               renderItems(inventoryItems,result.items,'inventory',result.status==='Inventory'?'Inventory empty.':'Inventory unavailable.');
             } else if(action==='listEquipment') renderItems(equipmentItems,result.items,'equipment',result.status==='Equipment'?'No equipped item.':'Equipment unavailable.');
             else if(action==='listWarehouse') renderItems(warehouseItems,result.items,'warehouse',result.status==='Warehouse'?'Warehouse empty.':'Warehouse unavailable.');
+            else if(action==='listTradeOffers') renderTradeOffers(result.offers,result.status!=='TradeOffers');
             else {
-              const notices={ItemDeposited:'Item deposited.',ItemWithdrawn:'Item withdrawn.',
+              const notices={TradeOffered:'Trade offer created.',TradeAccepted:'Trade accepted.',TradeCancelled:'Trade offer cancelled.',
+                TradeDenied:'Trade denied: check nearby players, item revision and capacity.',
+                ItemDeposited:'Item deposited.',ItemWithdrawn:'Item withdrawn.',
                 WarehouseDenied:'Warehouse change denied: check Guide proximity, item revision and capacity.',
                 ItemPickedUp:'Item picked up.',ItemEquipped:'Item equipped.',ItemUnequipped:'Item unequipped.',
                 PickupDenied:'Pickup denied: item unavailable, out of reach, or inventory full.',
@@ -1246,6 +1319,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
             peerList.textContent = 'Nearby characters: ' +
               (peers.length ? peers.map(p => p.name + ' (' + p.x + ', ' + p.y + ')').join(' · ') : 'none') +
               (v.peersTruncated ? ' · Additional characters outside this display limit.' : '');
+            renderTradePeers(peers);
             const entities=Array.isArray(v.entities)?v.entities:[];
             for(const entity of entities) {
               drawEntity(ctx,entity,(entity.x-v.originX+0.5)*cell,(entity.y-v.originY+0.5)*cell,false);
