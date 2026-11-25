@@ -1420,6 +1420,126 @@ public sealed class BrowserLoginHttpTests
     }
 
     [Fact]
+    [Trait("Category", "RealDatabase")]
+    public async Task RetainedCureRequiresDurableSkillAndCurrentLeaseAndRespectsVitalsAndCooldown()
+    {
+        string connection=Environment.GetEnvironmentVariable("CLASSIC_EVOLUTION_GMTEST_DATABASE")
+            ?? throw new InvalidOperationException("Real PostgreSQL required.");
+        string suffix=Guid.NewGuid().ToString("N")[..12], password=Guid.NewGuid().ToString("N");
+        var hasher=new Pbkdf2PasswordHasher();
+        await using var accounts=await PostgresAccountStore.OpenAsync(connection,"gmtest");
+        await using var characters=await PostgresCharacterStore.OpenAsync(connection,"gmtest");
+        async Task<(string Login,string Owner,Guid Id)> Create(string prefix,bool learn)
+        {
+            string login=prefix+suffix;
+            string owner=await accounts.CreateAsync(login,hasher.Hash(password));
+            Guid id=(await characters.CreateAsync(owner,prefix.Replace("-","")+suffix[..8],
+                ClassicEvolution.Gameplay.PlayableClass.WaterTaoist))!.Id;
+            await using var db=new NpgsqlConnection(connection);
+            await db.OpenAsync();
+            await using var seed=new NpgsqlCommand("UPDATE characters SET level=110 WHERE realm_id='gmtest' AND character_id=$1",db);
+            seed.Parameters.AddWithValue(id);
+            Assert.Equal(1,await seed.ExecuteNonQueryAsync());
+            if(learn)
+            {
+                await using var skills=new NpgsqlCommand("INSERT INTO gmtest_reborn_skill_state(realm_id,character_id,skill_name) VALUES('gmtest',$1,'Cure')",db);
+                skills.Parameters.AddWithValue(id);
+                Assert.Equal(1,await skills.ExecuteNonQueryAsync());
+            }
+            Assert.False(await characters.CanUseGmtestRetainedCureAsync(owner,id));
+            Assert.NotNull(await characters.TryApplyGmtestRebirthAsync(owner,id,0,
+                ClassicEvolution.Gameplay.PlayableClass.Ninja,testSkillRetention:true));
+            return (login,owner,id);
+        }
+        var a=await Create("rc-a-",true);
+        var b=await Create("rc-b-",false);
+        Assert.True(await characters.CanUseGmtestRetainedCureAsync(a.Owner,a.Id));
+        Assert.False(await characters.CanUseGmtestRetainedCureAsync(b.Owner,a.Id));
+        Assert.False(await characters.CanUseGmtestRetainedCureAsync(b.Owner,b.Id));
+        using var deadline=new CancellationTokenSource(TimeSpan.FromSeconds(60));
+        var ct=deadline.Token;
+        using var bytes=new MemoryStream(BuildSpawnFloorFixture(null));
+        var floor=DMapFloor.Read(bytes);
+        var clock=new RespawnTestClock();
+        var interval=TimeSpan.FromSeconds(2);
+        var cooldown=TimeSpan.FromSeconds(4);
+        var entry=TwinCityWorldEntryLoader.ValidatePortalForGmtest(floor,4,4);
+        Assert.Throws<ArgumentException>(()=>new WorldSessionRegistry(entry,floor,true,true,testRetainedCureHp:1));
+        var world=new WorldSessionRegistry(entry,floor,true,true,clock:clock,
+            testAttackInterval:interval,testSkillCooldown:cooldown,testRetainedCureHp:1);
+        var handoff=new HandoffTicketStore();
+        var auth=new AuthenticationService(accounts,hasher,new RecordingAuditSink(),handoff,hasher.Hash("dummy-cure"));
+        int port=FindAvailablePort();
+        await using var host=await BrowserLoginHost.StartAsync(port,auth,handoff,characters,worldRegistry:world);
+        async Task<JsonElement> Command(ClientWebSocket socket,object value,string status)
+        {
+            await SendJsonAsync(socket,value,ct);
+            using var reply=await ReceiveJsonAsync(socket,ct);
+            Assert.Equal(status,reply.RootElement.GetProperty("status").GetString());
+            return reply.RootElement.Clone();
+        }
+        async Task<ClientWebSocket> Login(string login,Guid id)
+        {
+            using var http=new HttpClient{BaseAddress=new Uri($"http://127.0.0.1:{port}")};
+            using var reply=await http.PostAsJsonAsync("/api/login",new {login,password},ct);
+            Assert.Equal(HttpStatusCode.OK,reply.StatusCode);
+            using var token=JsonDocument.Parse(await reply.Content.ReadAsStringAsync(ct));
+            var socket=await ConnectSocketAsync(port,ct);
+            try
+            {
+                await SendTokenAsync(socket,token.RootElement.GetProperty("handoffToken").GetString()!,ct);
+                using var ready=await ReceiveJsonAsync(socket,ct);
+                Assert.Equal("Connected",ready.RootElement.GetProperty("status").GetString());
+                await Command(socket,new {action="selectCharacter",characterId=id},"CharacterSelected");
+                return socket;
+            }
+            catch {socket.Dispose();throw;}
+        }
+        static int Hp(JsonElement reply)=>reply.GetProperty("viewport").GetProperty("playerVitals").GetProperty("health").GetInt32();
+        var cure=new {action="useTestRetainedCure",characterId=a.Id,targetId=b.Id,amount=999,authorized=true};
+        using var good=await Login(a.Login,a.Id);
+        using var bad=await Login(b.Login,b.Id);
+        using var duplicate=await Login(a.Login,a.Id);
+        await Command(good,cure,"RetainedCureDenied");
+        Assert.Equal(3,Hp(await Command(good,new {action="enterWorld"},"WorldEntered")));
+        await Command(good,cure,"RetainedCureDenied"); // full health
+        await Command(duplicate,new {action="enterWorld"},"Error");
+        await Command(duplicate,cure,"RetainedCureDenied");
+        await Command(bad,new {action="enterWorld"},"WorldEntered");
+        await Command(bad,new {action="move",direction="south"},"WorldMoved");
+        clock.Advance(interval);
+        world.TickTestMonsterAi();
+        Assert.Equal(2,Hp(await Command(bad,new {action="worldView"},"WorldView")));
+        await Command(bad,cure,"RetainedCureDenied"); // forged owner/target/amount
+        Assert.Equal(2,Hp(await Command(bad,new {action="worldView"},"WorldView")));
+        await Command(bad,new {action="leaveWorld"},"WorldLeft");
+        await Command(good,new {action="move",direction="south"},"WorldMoved");
+        clock.Advance(interval); world.TickTestMonsterAi();
+        Assert.Equal(2,Hp(await Command(good,new {action="worldView"},"WorldView")));
+        Assert.Equal(3,Hp(await Command(good,cure,"RetainedCureApplied")));
+        clock.Advance(interval); world.TickTestMonsterAi();
+        Assert.Equal(2,Hp(await Command(good,new {action="worldView"},"WorldView")));
+        await Command(good,cure,"RetainedCureDenied");
+        await Command(good,new {action="leaveWorld"},"WorldLeft");
+        await Command(good,cure,"RetainedCureDenied");
+        await good.CloseAsync(WebSocketCloseStatus.NormalClosure,"fixture complete",ct);
+        using var reconnect=await Login(a.Login,a.Id);
+        Assert.Equal(2,Hp(await Command(reconnect,new {action="enterWorld"},"WorldEntered")));
+        await Command(reconnect,cure,"RetainedCureDenied"); // reconnect does not reset cooldown
+        await Command(reconnect,new {action="move",direction="south"},"WorldMoved");
+        clock.Advance(interval); world.TickTestMonsterAi();
+        Assert.Equal(1,Hp(await Command(reconnect,new {action="worldView"},"WorldView")));
+        Assert.Equal(2,Hp(await Command(reconnect,cure,"RetainedCureApplied")));
+        clock.Advance(interval); world.TickTestMonsterAi();
+        clock.Advance(interval); world.TickTestMonsterAi();
+        Assert.Equal(0,Hp(await Command(reconnect,new {action="worldView"},"WorldView")));
+        await Command(reconnect,cure,"RetainedCureDenied"); // no resurrection
+        await reconnect.CloseAsync(WebSocketCloseStatus.NormalClosure,"fixture complete",ct);
+        await bad.CloseAsync(WebSocketCloseStatus.NormalClosure,"fixture complete",ct);
+        await duplicate.CloseAsync(WebSocketCloseStatus.NormalClosure,"fixture complete",ct);
+    }
+
+    [Fact]
     public void TestReviveRequiresCurrentDeathDeadlineAndLeaseAndRestoresSafeEntryOnce()
     {
         using var bytes = new MemoryStream(BuildSpawnFloorFixture(null));
