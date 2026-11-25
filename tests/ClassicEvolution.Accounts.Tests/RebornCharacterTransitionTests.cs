@@ -43,7 +43,7 @@ public sealed class RebornCharacterTransitionTests
             var results = await Task.WhenAll(
                 store.TryApplyGmtestRebirthAsync(owner, id, 0, PlayableClass.Ninja),
                 store.TryApplyGmtestRebirthAsync(owner, id, 0, PlayableClass.Ninja));
-            var first = Assert.Single(results.Where(x => x is not null))!;
+            var first = Assert.Single(results, x => x is not null)!;
             Assert.Equal((id, PlayableClass.Ninja, 15, 0L, 1),
                 (first.Id, first.Class, first.Level, first.Experience, first.CompletedRebirths));
             Assert.Null(await store.TryApplyGmtestRebirthAsync(owner, id, 0, PlayableClass.Ninja));
