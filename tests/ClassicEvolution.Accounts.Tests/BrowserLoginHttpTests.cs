@@ -689,6 +689,141 @@ public sealed class BrowserLoginHttpTests
         }
     }
 
+
+    [Fact]
+    public void TwinCityGmtestSpawnValidationRejectsBlockedAndUnboundedTiles()
+    {
+        using var clear = new MemoryStream(BuildSpawnFloorFixture(null));
+        DMapFloor verifiedFixture = DMapFloor.Read(clear);
+        WorldEntryLocation location =
+            TwinCityWorldEntryLoader.ValidatePortalForGmtest(verifiedFixture, 4, 4);
+        Assert.Equal(1002u, location.MapId);
+        Assert.Equal("Twin City", location.Scene);
+        Assert.Equal("static-twin-city-gmtest", location.Mode);
+        Assert.Equal(4, location.X);
+        Assert.Equal(4, location.Y);
+
+        var registry = new WorldSessionRegistry(location);
+        Guid character = Guid.CreateVersion7(), transport = Guid.CreateVersion7();
+        Assert.True(registry.TryEnter(character, transport, out WorldEntry? entered));
+        Assert.NotNull(entered);
+        Assert.Equal(1002u, entered.MapId);
+        Assert.Equal("static-twin-city-gmtest", entered.Mode);
+        Assert.Equal(4, entered.X);
+        Assert.Equal(4, entered.Y);
+        Assert.False(registry.TryEnter(character, Guid.CreateVersion7(), out _));
+        Assert.True(registry.Leave(entered));
+
+        using var blocked = new MemoryStream(BuildSpawnFloorFixture((6, 6)));
+        var obstacle = DMapFloor.Read(blocked);
+        Assert.Throws<InvalidDataException>(() =>
+            TwinCityWorldEntryLoader.ValidatePortalForGmtest(obstacle, 4, 4));
+        Assert.Throws<InvalidDataException>(() =>
+            TwinCityWorldEntryLoader.ValidatePortalForGmtest(verifiedFixture, 1, 1));
+    }
+
+    [Fact]
+    [Trait("Category", "RealDatabase")]
+    public async Task BrowserSelectedCharacterEntersConfiguredTwinCityGmtestStaticWorld()
+    {
+        string connection = Environment.GetEnvironmentVariable(
+            "CLASSIC_EVOLUTION_GMTEST_DATABASE")
+            ?? throw new InvalidOperationException("Real PostgreSQL is required.");
+        string login = "twin-city-gmtest-" + Guid.NewGuid().ToString("N");
+        string characterName = "T" + Guid.NewGuid().ToString("N")[..12];
+        const string password = "twin-city-test-only";
+        await using var accounts = await PostgresAccountStore.OpenAsync(connection, "gmtest");
+        var hasher = new Pbkdf2PasswordHasher();
+        await accounts.CreateAsync(login, hasher.Hash(password));
+        await using var characters = await PostgresCharacterStore.OpenAsync(connection, "gmtest");
+        var handoff = new HandoffTicketStore();
+        var authentication = new AuthenticationService(accounts, hasher,
+            new RecordingAuditSink(), handoff, hasher.Hash("dummy-spawn-password"));
+
+        // A synthetic floor exercises the end-to-end adapter, not the physical
+        // Windows map loading gate (pinned real assets are not in GitHub).
+        using var gridBytes = new MemoryStream(BuildSpawnFloorFixture(null));
+        DMapFloor grid = DMapFloor.Read(gridBytes);
+        WorldEntryLocation testLocation =
+            TwinCityWorldEntryLoader.ValidatePortalForGmtest(grid, 4, 4);
+        var world = new WorldSessionRegistry(testLocation);
+
+        int port = FindAvailablePort();
+        await using var host = await BrowserLoginHost.StartAsync(
+            port, authentication, handoff, characters, worldRegistry: world);
+        using var http = new HttpClient { BaseAddress = new Uri($"http://127.0.0.1:{port}") };
+        using var loggedIn = await http.PostAsJsonAsync("/api/login", new { login, password });
+        Assert.Equal(HttpStatusCode.OK, loggedIn.StatusCode);
+        using JsonDocument credentials = JsonDocument.Parse(
+            await loggedIn.Content.ReadAsStringAsync());
+        string token = credentials.RootElement.GetProperty("handoffToken").GetString()!;
+
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+        using var socket = await ConnectSocketAsync(port, timeout.Token);
+        await SendTokenAsync(socket, token, timeout.Token);
+        using (JsonDocument connected = await ReceiveJsonAsync(socket, timeout.Token))
+            Assert.Equal("Connected", connected.RootElement.GetProperty("status").GetString());
+
+        await SendJsonAsync(socket, new
+            { action = "createCharacter", name = characterName, className = "Trojan" }, timeout.Token);
+        Guid characterId;
+        using (JsonDocument created = await ReceiveJsonAsync(socket, timeout.Token))
+        {
+            Assert.Equal("CharacterCreated", created.RootElement.GetProperty("status").GetString());
+            characterId = created.RootElement.GetProperty("character").GetProperty("id").GetGuid();
+        }
+        await SendJsonAsync(socket, new { action = "selectCharacter", characterId }, timeout.Token);
+        using (JsonDocument selected = await ReceiveJsonAsync(socket, timeout.Token))
+            Assert.Equal("CharacterSelected", selected.RootElement.GetProperty("status").GetString());
+
+        await SendJsonAsync(socket, new { action = "enterWorld" }, timeout.Token);
+        using (JsonDocument entered = await ReceiveJsonAsync(socket, timeout.Token))
+        {
+            Assert.Equal("WorldEntered", entered.RootElement.GetProperty("status").GetString());
+            Assert.Equal(1002u, entered.RootElement.GetProperty("mapId").GetUInt32());
+            Assert.Equal("Twin City", entered.RootElement.GetProperty("scene").GetString());
+            Assert.Equal("static-twin-city-gmtest", entered.RootElement.GetProperty("mode").GetString());
+            Assert.Equal(4, entered.RootElement.GetProperty("x").GetInt32());
+            Assert.Equal(4, entered.RootElement.GetProperty("y").GetInt32());
+        }
+        await SendJsonAsync(socket, new { action = "enterWorld" }, timeout.Token);
+        using (JsonDocument repeated = await ReceiveJsonAsync(socket, timeout.Token))
+            Assert.Equal("WorldEntered", repeated.RootElement.GetProperty("status").GetString());
+        await SendJsonAsync(socket, new { action = "leaveWorld" }, timeout.Token);
+        using (JsonDocument left = await ReceiveJsonAsync(socket, timeout.Token))
+            Assert.Equal("WorldLeft", left.RootElement.GetProperty("status").GetString());
+        await socket.CloseAsync(WebSocketCloseStatus.NormalClosure,
+            "GMTest complete", timeout.Token);
+    }
+
+    private static byte[] BuildSpawnFloorFixture((int X, int Y)? blocked)
+    {
+        using var stream = new MemoryStream();
+        using (var writer = new BinaryWriter(stream, Encoding.ASCII, leaveOpen: true))
+        {
+            writer.Write(1004UL);
+            writer.Write(new byte[260]);
+            writer.Write(9u);
+            writer.Write(9u);
+            for (int y = 0; y < 9; y++)
+            {
+                uint checksum = 0;
+                for (int x = 0; x < 9; x++)
+                {
+                    ushort invalid = blocked is { } point
+                        && point.X == x && point.Y == y ? (ushort)1 : (ushort)0;
+                    writer.Write(invalid);
+                    writer.Write((ushort)0);
+                    writer.Write((short)0);
+                    checksum += (uint)(invalid * (y + 1) + 2 * (x + 1));
+                }
+                writer.Write(checksum);
+            }
+            writer.Write(0u); // no portals
+        }
+        return stream.ToArray();
+    }
+
     private static async Task SendJsonAsync(ClientWebSocket socket, object value,
         CancellationToken cancellationToken)
     {
