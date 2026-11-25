@@ -11,6 +11,9 @@ public sealed record WorldEntry(Guid LeaseId, Guid CharacterId, Guid TransportSe
 /// <summary>Server-validated single entry point; not a mutable player position.</summary>
 public sealed record WorldEntryLocation(uint MapId, string Scene, int X, int Y, string Mode);
 
+/// <summary>Bounded read-only collision view for an authenticated world lease.</summary>
+public sealed record WorldViewport(int OriginX, int OriginY, int Size, string[] Rows);
+
 public sealed class WorldSessionRegistry
 {
     public const string TestScene = "GMTest Sandbox";
@@ -91,6 +94,36 @@ public sealed class WorldSessionRegistry
             moved = current with { X = x, Y = y };
             _byCharacter[current.CharacterId] = moved;
             return true;
+        }
+    }
+
+    // Project the existing collision owner, not a second map or movement engine.
+    // Align the window to eight-cell chunks so adjacent moves usually move the
+    // marker within the same view. This size is UI-only, not a gameplay radius.
+    public WorldViewport? GetViewport(WorldEntry? lease)
+    {
+        const int size = 21;
+        lock (_gate)
+        {
+            if (_collision is null || lease is null ||
+                !_byCharacter.TryGetValue(lease.CharacterId, out var current) ||
+                current.LeaseId != lease.LeaseId ||
+                current.TransportSessionId != lease.TransportSessionId)
+                return null;
+            int originX = current.X / 8 * 8 - 6, originY = current.Y / 8 * 8 - 6;
+            var rows = new string[size];
+            for (int y = 0; y < size; y++)
+            {
+                var row = new char[size];
+                for (int x = 0; x < size; x++)
+                {
+                    int tx = originX + x, ty = originY + y;
+                    row[x] = tx < 0 || ty < 0 || tx >= _collision.Width || ty >= _collision.Height
+                        ? ' ' : !_collision.IsTileAccessible(tx, ty) ? '#' : '.';
+                }
+                rows[y] = new string(row);
+            }
+            return new WorldViewport(originX, originY, size, rows);
         }
     }
 

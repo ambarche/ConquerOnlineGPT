@@ -786,6 +786,7 @@ public sealed class BrowserLoginHttpTests
             Assert.Equal(4, entered.RootElement.GetProperty("x").GetInt32());
             Assert.Equal(4, entered.RootElement.GetProperty("y").GetInt32());
             Assert.True(entered.RootElement.GetProperty("movementEnabled").GetBoolean());
+            AssertViewport(entered.RootElement, 4, 4, 8, 4);
         }
         for (int expectedX = 5; expectedX <= 7; expectedX++)
         {
@@ -794,6 +795,7 @@ public sealed class BrowserLoginHttpTests
             Assert.Equal("WorldMoved", moved.RootElement.GetProperty("status").GetString());
             Assert.Equal(expectedX, moved.RootElement.GetProperty("x").GetInt32());
             Assert.Equal(4, moved.RootElement.GetProperty("y").GetInt32());
+            AssertViewport(moved.RootElement, expectedX, 4, 8, 4);
         }
         await SendJsonAsync(socket, new { action = "move", direction = "east" }, timeout.Token);
         using (var blocked = await ReceiveJsonAsync(socket, timeout.Token))
@@ -806,6 +808,7 @@ public sealed class BrowserLoginHttpTests
         {
             Assert.Equal("WorldEntered", repeated.RootElement.GetProperty("status").GetString());
             Assert.Equal(7, repeated.RootElement.GetProperty("x").GetInt32());
+            AssertViewport(repeated.RootElement, 7, 4, 8, 4);
         }
         await SendJsonAsync(socket, new { action = "leaveWorld" }, timeout.Token);
         using (JsonDocument left = await ReceiveJsonAsync(socket, timeout.Token))
@@ -817,6 +820,19 @@ public sealed class BrowserLoginHttpTests
             "GMTest complete", timeout.Token);
     }
 
+    private static void AssertViewport(JsonElement root, int x, int y, int blockedX, int blockedY)
+    {
+        JsonElement v = root.GetProperty("viewport");
+        int ox = v.GetProperty("originX").GetInt32(), oy = v.GetProperty("originY").GetInt32();
+        Assert.Equal(21, v.GetProperty("size").GetInt32());
+        var rows = v.GetProperty("rows").EnumerateArray().Select(r => r.GetString()!).ToArray();
+        Assert.Equal(21, rows.Length);
+        Assert.All(rows, row => Assert.Equal(21, row.Length));
+        Assert.Equal('.', rows[y - oy][x - ox]);
+        Assert.Equal('#', rows[blockedY - oy][blockedX - ox]);
+        Assert.Equal(' ', rows[0][0]); // fixture outside map
+    }
+
     [Fact]
     public void WorldMovementIsFencedAndRejectsBlockedOutOfBoundsAndSandboxSteps()
     {
@@ -826,6 +842,7 @@ public sealed class BrowserLoginHttpTests
             TwinCityWorldEntryLoader.ValidatePortalForGmtest(floor, 4, 4), floor);
         Guid character = Guid.NewGuid(), transport = Guid.NewGuid();
         Assert.False(registry.TryMove(null, "east", out _));
+        Assert.Null(registry.GetViewport(null));
         Assert.True(registry.TryEnter(character, transport, out var lease));
         Assert.False(registry.TryMove(lease, "northeast", out _));
         for (int x = 5; x <= 7; x++)
@@ -843,11 +860,14 @@ public sealed class BrowserLoginHttpTests
         Assert.True(registry.Leave(lease));
         Assert.True(registry.TryEnter(character, Guid.NewGuid(), out var next));
         Assert.False(registry.TryMove(lease, "west", out _));
+        Assert.Null(registry.GetViewport(lease));
+        Assert.NotNull(registry.GetViewport(next));
         Assert.True(registry.TryMove(next, "west", out var fresh));
         Assert.Equal(3, fresh!.X);
         var sandbox = new WorldSessionRegistry();
         Assert.True(sandbox.TryEnter(character, transport, out var sandboxLease));
         Assert.False(sandbox.TryMove(sandboxLease, "east", out _));
+        Assert.Null(sandbox.GetViewport(sandboxLease));
     }
 
     private static byte[] BuildSpawnFloorFixture((int X, int Y)? blocked)
