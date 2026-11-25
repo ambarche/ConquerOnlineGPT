@@ -33,5 +33,43 @@
     "no original SQL/data/art uploaded",
     "no production spawn activation or stats",
     "5065-family reference not 5165 verification"
-  ]
+  ],
+  "ci": {
+    "run": 45614515275,
+    "job": 139206330971,
+    "conclusion": "success",
+    "source": "8a72280670def3b2c8cd2481755c690419767ec3",
+    "merge": "224138926d5b8b106e4f14a753622245c5cd0c1b",
+    "importerTests": 5,
+    "existingTargetedTests": 40,
+    "buildErrors": 0,
+    "buildWarnings": 0
+  },
+  "crossVersionBaseFloorCheck": {
+    "path": "map/map/newplain.DMap",
+    "bytes": 6577748,
+    "sha256": "68a19eefb77933cc82cec52ca83ebc4fff08c9acf5a8852c8744c594e7ffe121",
+    "header": 1004,
+    "width": 972,
+    "height": 972,
+    "validatedRows": 972,
+    "sourceSpawn": {
+      "id": 1,
+      "typeId": 1,
+      "name": "Pheasant",
+      "mesh": 104,
+      "mapId": 1002,
+      "minX": 377,
+      "minY": 451,
+      "maxX": 392,
+      "maxY": 466
+    },
+    "tiles": 256,
+    "baseAccessible": 252,
+    "accessibleElevation": [
+      0
+    ],
+    "proof": "independent static Python check using existing DMap checksum layout",
+    "limits": "5017 vs Reduxon 5065-family; no scene overlay or 5517 rectangle proof; no runtime spawn"
+  }
 }
