@@ -27,7 +27,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
         PostgresCharacterStore? characters = null,
         CancellationToken cancellationToken = default,
         WorldSessionRegistry? worldRegistry = null,
-        byte[]? terrainPng = null, byte[]? characterPreviewPng = null, byte[]? walkAtlasPng = null, byte[]? pheasantPreviewPng = null, PostgresItemStore? items = null, int? testInventoryCapacity = null, bool testEquipment = false, PostgresSilverLedger? silverLedger = null, int? warehouseCapacity = null, bool testTrade = false, long? testShopPrice = null, long? testSellPrice = null, byte[]? jumpAtlasPng = null, bool testReborn = false)
+        byte[]? terrainPng = null, byte[]? characterPreviewPng = null, byte[]? walkAtlasPng = null, byte[]? pheasantPreviewPng = null, PostgresItemStore? items = null, int? testInventoryCapacity = null, bool testEquipment = false, PostgresSilverLedger? silverLedger = null, int? warehouseCapacity = null, bool testTrade = false, long? testShopPrice = null, long? testSellPrice = null, byte[]? jumpAtlasPng = null, bool testReborn = false, bool testNpcReborn = false)
     {
         ArgumentNullException.ThrowIfNull(authentication);
         ArgumentNullException.ThrowIfNull(handoff);
@@ -52,6 +52,8 @@ public sealed class BrowserLoginHost : IAsyncDisposable
             options.Limits.MaxRequestBodySize = MaximumRequestBytes);
 
         var world = worldRegistry ?? new WorldSessionRegistry();
+        if (testNpcReborn && (!testReborn || !world.SupportsTestNpcReborn))
+            throw new ArgumentException("NPC Reborn requires an isolated character-only world with Test Guide and no combat.");
         if (terrainPng is not null && !world.MovementEnabled)
             throw new ArgumentException("Terrain requires a verified World view.");
         if (characterPreviewPng is not null && terrainPng is null)
@@ -79,6 +81,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
 
         application.MapGet("/", () => Results.Redirect("/login"));
         string page = LoginPage.Replace("data-reborn=\"off\"", testReborn ? "data-reborn=\"on\"" : "data-reborn=\"off\"")
+            .Replace("data-npc-reborn=\"off\"", testNpcReborn ? "data-npc-reborn=\"on\"" : "data-npc-reborn=\"off\"")
             .Replace("data-items=\"off\"", items is not null ? "data-items=\"on\"" : "data-items=\"off\"")
             .Replace("data-inventory=\"off\"", items is not null && testInventoryCapacity.HasValue ? "data-inventory=\"on\"" : "data-inventory=\"off\"")
             .Replace("data-equipment=\"off\"", items is not null && testEquipment && testInventoryCapacity.HasValue ? "data-equipment=\"on\"" : "data-equipment=\"off\"")
@@ -222,6 +225,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
             var session = new BrowserTransportSession(Guid.NewGuid(), grant.AccountId);
             Guid? selectedCharacterId = null;
             WorldEntry? activeWorld = null;
+            Guid? rebornGuideLease = null;
             string ready = JsonSerializer.Serialize(new
             {
                 status = "Connected",
@@ -308,6 +312,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                                 }
                                 break;
                             case "selectCharacter":
+                                rebornGuideLease = null;
                                 string? id = root.TryGetProperty("characterId", out var idField)
                                     && idField.ValueKind == JsonValueKind.String
                                     ? idField.GetString() : null;
@@ -325,6 +330,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                                             world = "not-entered" });
                                 break;
                             case "enterWorld":
+                                rebornGuideLease = null;
                                 if (selectedCharacterId is not Guid selectedId)
                                 {
                                     response = JsonSerializer.Serialize(new { status = "Error",
@@ -379,6 +385,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                                     viewport = ToBrowserViewport(world.GetViewport(entered)) });
                                 break;
                             case "move":
+                                rebornGuideLease = null;
                                 string? direction = root.TryGetProperty("direction", out var d)
                                     && d.ValueKind == JsonValueKind.String ? d.GetString() : null;
                                 if (world.TryMove(activeWorld, direction, out var moved) && moved is not null)
@@ -393,6 +400,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                                         { status = "Error", message = "Movement unavailable or blocked." });
                                 break;
                             case "testJump":
+                                rebornGuideLease = null;
                                 if (root.TryGetProperty("x", out var jx) && jx.ValueKind == JsonValueKind.Number && jx.TryGetInt32(out int targetX) &&
                                     root.TryGetProperty("y", out var jy) && jy.ValueKind == JsonValueKind.Number && jy.TryGetInt32(out int targetY) &&
                                     world.TryTestJump(activeWorld,targetX,targetY,out var jumped) && jumped is not null)
@@ -409,11 +417,15 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                                     && targetField.ValueKind == JsonValueKind.Number
                                     && targetField.TryGetUInt32(out uint parsedTarget) ? parsedTarget : 0;
                                 var dialogue = world.GetTestNpcDialogue(activeWorld, targetId);
+                                rebornGuideLease = testNpcReborn && targetId == 1 && dialogue is not null &&
+                                    activeWorld?.CharacterId == selectedCharacterId ? activeWorld?.LeaseId : null;
                                 response = dialogue is null
                                     ? JsonSerializer.Serialize(new { status = "NpcInteractionDenied",
                                         message = "NPC unavailable. Move next to a test NPC." })
                                     : JsonSerializer.Serialize(new { status = "NpcDialogue",
-                                        entityId = dialogue.EntityId, title = dialogue.Title, text = dialogue.Text });
+                                        entityId = dialogue.EntityId, title = dialogue.Title,
+                                        text = rebornGuideLease.HasValue ? "Choose a new class to perform a character-only Test Reborn. Successful Reborn returns you to character selection." : dialogue.Text,
+                                        rebornAvailable = rebornGuideLease.HasValue });
                                 break;
                             case "useTestSkill":
                             case "attackMonster":
@@ -485,11 +497,14 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                                     availableClasses = Enum.GetNames<PlayableClass>(),
                                     plan = plan is null ? null : new { chosenClass = plan.ChosenClass.ToString(),
                                         completedRebirthsAfter = plan.CompletedRebirthsAfter },
-                                    mutationEnabled = testReborn });
+                                    mutationEnabled = testReborn && (!testNpcReborn || (rebornGuideLease.HasValue &&
+                                        activeWorld is not null && activeWorld.LeaseId == rebornGuideLease && activeWorld.CharacterId == candidate.Id &&
+                                        world.GetTestNpcDialogue(activeWorld, 1) is not null)), npcRequired = testNpcReborn });
                                 break;
                             case "executeTestReborn":
                                 if (!testReborn || selectedCharacterId is not Guid transitionId ||
-                                    activeWorld is not null ||
+                                    (testNpcReborn ? !rebornGuideLease.HasValue || activeWorld is null ||
+                                        activeWorld.LeaseId != rebornGuideLease || activeWorld.CharacterId != transitionId : activeWorld is not null) ||
                                     !root.TryGetProperty("expectedRebirths", out var expectedField) ||
                                     expectedField.ValueKind != JsonValueKind.Number || !expectedField.TryGetInt32(out int expectedRebirths) ||
                                     !root.TryGetProperty("chosenClass", out var chosenField) ||
@@ -500,12 +515,16 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                                     response = JsonSerializer.Serialize(new { status = "RebornDenied" });
                                     break;
                                 }
+                                rebornGuideLease = null;
                                 var transformed = await ExecuteRebornAsync(world, characters, session.AccountId,
-                                    transitionId, expectedRebirths, transitionClass, context.RequestAborted);
+                                    transitionId, expectedRebirths, transitionClass, context.RequestAborted,
+                                    testNpcReborn ? activeWorld : null);
+                                if (transformed is not null && testNpcReborn) activeWorld = null;
                                 response = transformed is null
                                     ? JsonSerializer.Serialize(new { status = "RebornDenied" })
                                     : JsonSerializer.Serialize(new { status = "RebornCompleted",
-                                        character = ToBrowserCharacter(transformed), completedRebirths = transformed.CompletedRebirths });
+                                        character = ToBrowserCharacter(transformed), completedRebirths = transformed.CompletedRebirths,
+                                        worldLeft = testNpcReborn });
                                 break;
                             case "listGroundDrops":
                                 var dropView = world.GetViewport(activeWorld);
@@ -656,6 +675,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                                 });
                                 break;
                             case "leaveWorld":
+                                rebornGuideLease = null;
                                 bool wasTwinCity = activeWorld?.MapId == GameMapIndex.TwinCityMapId;
                                 bool left = world.Leave(activeWorld);
                                 activeWorld = null;
@@ -737,9 +757,13 @@ public sealed class BrowserLoginHost : IAsyncDisposable
 
     private static Task<GameCharacter?> ExecuteRebornAsync(WorldSessionRegistry world,
         PostgresCharacterStore characters, string accountId, Guid characterId, int expectedRebirths,
-        PlayableClass chosenClass, CancellationToken cancellationToken) =>
-        world.TryRunOutOfWorldAsync(characterId, () => characters.TryApplyGmtestRebirthAsync(
-            accountId, characterId, expectedRebirths, chosenClass, cancellationToken));
+        PlayableClass chosenClass, CancellationToken cancellationToken, WorldEntry? npcLease = null)
+    {
+        Task<GameCharacter?> Apply() => characters.TryApplyGmtestRebirthAsync(
+            accountId, characterId, expectedRebirths, chosenClass, cancellationToken);
+        return npcLease is null ? world.TryRunOutOfWorldAsync(characterId, Apply) :
+            world.TryRunAtTestGuideAsync(npcLease, Apply);
+    }
 
     private static Guid ReadGuid(JsonElement root,string property) =>
         root.TryGetProperty(property,out var field) && field.ValueKind==JsonValueKind.String &&
