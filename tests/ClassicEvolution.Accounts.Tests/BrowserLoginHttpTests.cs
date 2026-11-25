@@ -1022,10 +1022,12 @@ public sealed class BrowserLoginHttpTests
                     characters.ApplyGmtestProgress(tx,intent.GrantId,intent.CharacterId,amount,[]),
                     tx=>browserSilver.ApplyCredit(tx,intent.GrantId,intent.CharacterId,11)));
             await using var browserHost = await BrowserLoginHost.StartAsync(browserPort, authentication, handoff, characters,
-                worldRegistry: browserWorld, items: browserItems, testInventoryCapacity: 1, testEquipment: true, silverLedger:browserSilver, warehouseCapacity:1);
+                worldRegistry: browserWorld, items: browserItems, testInventoryCapacity: 1, testEquipment: true, silverLedger:browserSilver, warehouseCapacity:1, testTrade:true);
             string suffix = Guid.NewGuid().ToString("N")[..12];
             string browserLogin = "npc-browser-" + suffix, browserPassword = Guid.NewGuid().ToString("N");
             await accounts.CreateAsync(browserLogin, hasher.Hash(browserPassword));
+            string tradeLogin = "trade-browser-" + suffix, tradePassword = Guid.NewGuid().ToString("N");
+            await accounts.CreateAsync(tradeLogin, hasher.Hash(tradePassword));
             var start = new ProcessStartInfo("node")
             {
                 UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true
@@ -1035,6 +1037,10 @@ public sealed class BrowserLoginHttpTests
             start.Environment["CQ_NPC_LOGIN"] = browserLogin;
             start.Environment["CQ_NPC_PASSWORD"] = browserPassword;
             start.Environment["CQ_NPC_NAME"] = "N" + suffix;
+            start.Environment["CQ_TRADE_LOGIN"] = tradeLogin;
+            start.Environment["CQ_TRADE_PASSWORD"] = tradePassword;
+            start.Environment["CQ_TRADE_NAME"] = "T" + suffix;
+            start.Environment["CQ_TRADE_SCREENSHOT"] = Path.Combine(evidence, "trade-proof.png");
             start.Environment["CQ_NPC_SCREENSHOT"] = Path.Combine(evidence, "npc-dialogue-proof.png");
             start.Environment["CQ_COMBAT_SCREENSHOT"] = Path.Combine(evidence, "monster-combat-proof.png");
             start.Environment["CQ_ITEMS_SCREENSHOT"] = Path.Combine(evidence, "item-equipment-proof.png");
@@ -1042,7 +1048,7 @@ public sealed class BrowserLoginHttpTests
             using var browser = Process.Start(start) ?? throw new InvalidOperationException("Browser probe did not start.");
             var stdout = browser.StandardOutput.ReadToEndAsync();
             var stderr = browser.StandardError.ReadToEndAsync();
-            using var browserTimeout = new CancellationTokenSource(TimeSpan.FromSeconds(45));
+            using var browserTimeout = new CancellationTokenSource(TimeSpan.FromSeconds(75));
             try { await browser.WaitForExitAsync(browserTimeout.Token); }
             finally { if (!browser.HasExited) browser.Kill(entireProcessTree: true); }
             string output = await stdout;
@@ -1054,6 +1060,8 @@ public sealed class BrowserLoginHttpTests
             Assert.Contains("SILVER_CHROME_PASS", output);
             Assert.Contains("SKILL_CHROME_PASS", output);
             Assert.Contains("WAREHOUSE_CHROME_PASS", output);
+            Assert.Contains("TRADE_CHROME_PASS", output);
+            Assert.True(File.Exists(start.Environment["CQ_TRADE_SCREENSHOT"]));
             Assert.True(File.Exists(start.Environment["CQ_WAREHOUSE_SCREENSHOT"]));
             Assert.True(File.Exists(start.Environment["CQ_ITEMS_SCREENSHOT"]));
             // Browser proof additionally verifies server-confirmed re-entry; the existing DB tests cover durable reopen.
