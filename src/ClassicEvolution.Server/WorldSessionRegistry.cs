@@ -69,6 +69,10 @@ public sealed class WorldSessionRegistry
     private const int TestMonsterHealth = 3;
     private const int TestHitDamage = 1;
     public bool MovementEnabled => _collision is not null;
+    private readonly int? _testJumpRadius;
+    private readonly TimeSpan? _testJumpCooldown;
+    private readonly Dictionary<Guid,long> _testJumpUses = new();
+    public bool TestJumpEnabled => _testJumpRadius.HasValue;
 
     public WorldSessionRegistry(WorldEntryLocation? verifiedEntryPoint = null, DMapFloor? collision = null,
         bool enableTestEntities = false, bool enableTestCombat = false, bool enablePheasantPreview = false,
@@ -77,7 +81,7 @@ public sealed class WorldSessionRegistry
         TimeSpan? testReviveDelay = null, int? testChaseRadius = null,
         long? testKillExperience = null, Func<Guid, Guid, long, (int Level, long Experience)?>? settleTestExperience = null,
         Func<TestDropIntent, TestGroundItem?>? createTestDrop = null,
-        Func<TestDropIntent, long, TestCombinedReward?>? settleCombined = null, TimeSpan? testSkillCooldown = null)
+        Func<TestDropIntent, long, TestCombinedReward?>? settleCombined = null, TimeSpan? testSkillCooldown = null, int? testJumpRadius = null, TimeSpan? testJumpCooldown = null)
     {
         _entryPoint = verifiedEntryPoint ??
             new WorldEntryLocation(0, TestScene, 0, 0, "static-gmtest-sandbox");
@@ -90,6 +94,13 @@ public sealed class WorldSessionRegistry
             !collision.IsTileAccessible(_entryPoint.X, _entryPoint.Y)))
             throw new ArgumentException("Movement requires a valid Twin City entry.");
         _collision = collision;
+        // Explicit bounded diagnostic fixture, not historical 5165 balance.
+        if (testJumpRadius.HasValue != testJumpCooldown.HasValue ||
+            testJumpRadius is int jumpRadius && (collision is null || jumpRadius is < 1 or > 10 ||
+                testJumpCooldown < TimeSpan.FromMilliseconds(100) || testJumpCooldown > TimeSpan.FromSeconds(60)))
+            throw new ArgumentException("Test jump requires collision and explicit bounded radius/cooldown.");
+        _testJumpRadius = testJumpRadius;
+        _testJumpCooldown = testJumpCooldown;
         // GMTest fixtures only: content-table style map/identity/position records.
         // No NPC scripts, combat, loot, occupation or production spawn rules.
         if (enableTestCombat && !enableTestEntities)
@@ -224,6 +235,46 @@ public sealed class WorldSessionRegistry
                 return false;
             moved = current with { X = x, Y = y };
             _byCharacter[current.CharacterId] = moved;
+            return true;
+        }
+    }
+
+    // Test-only jump gate: server-owned origin and lease, safe same-elevation
+    // corridor and landing. Neither range metric nor timing claims 5165 parity.
+    public bool TryTestJump(WorldEntry? lease, int x, int y, out WorldEntry? jumped)
+    {
+        jumped = null;
+        lock (_gate)
+        {
+            if (_collision is null || _testJumpRadius is not int radius ||
+                _testJumpCooldown is not TimeSpan cooldown || lease is null ||
+                !_byCharacter.TryGetValue(lease.CharacterId, out var current) ||
+                current.LeaseId != lease.LeaseId || current.TransportSessionId != lease.TransportSessionId ||
+                IsTestPlayerDefeated(current.CharacterId) ||
+                x < 0 || y < 0 || x >= _collision.Width || y >= _collision.Height)
+                return false;
+            int dx = Math.Abs(x-current.X), dy = Math.Abs(y-current.Y);
+            if (Math.Max(dx,dy) > radius || dx+dy == 0) return false;
+            if (_testJumpUses.TryGetValue(current.CharacterId, out long last))
+            {
+                if (_clock.GetElapsedTime(last) < cooldown) return false;
+            }
+            else if (_testJumpUses.Count >= TestPlayerLimit) return false;
+            bool Open(int px, int py) => _collision.IsTileAccessible(px,py) &&
+                _collision.Elevation(px,py) == _collision.Elevation(current.X,current.Y);
+            // Conservative diagnostic corridor: no wall crossings or corner cutting.
+            int cx=current.X, cy=current.Y, sx=Math.Sign(x-cx), sy=Math.Sign(y-cy), error=dx-dy;
+            while(cx!=x || cy!=y)
+            {
+                int nx=cx, ny=cy, twice=2*error;
+                if(twice > -dy) { error-=dy; nx+=sx; }
+                if(twice < dx) { error+=dx; ny+=sy; }
+                if(!Open(nx,ny) || (nx!=cx && ny!=cy && (!Open(nx,cy) || !Open(cx,ny)))) return false;
+                cx=nx; cy=ny;
+            }
+            jumped=current with { X=x,Y=y };
+            _byCharacter[current.CharacterId]=jumped;
+            _testJumpUses[current.CharacterId]=_clock.GetTimestamp();
             return true;
         }
     }

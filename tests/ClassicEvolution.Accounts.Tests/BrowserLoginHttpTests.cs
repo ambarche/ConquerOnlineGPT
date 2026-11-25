@@ -850,7 +850,7 @@ public sealed class BrowserLoginHttpTests
         using var bytes = new MemoryStream(BuildSpawnFloorFixture((8, 4)));
         var floor = DMapFloor.Read(bytes);
         var world = new WorldSessionRegistry(TwinCityWorldEntryLoader.ValidatePortalForGmtest(floor, 4, 4), floor,
-            enableTestEntities: true, enableTestCombat: true);
+            enableTestEntities: true, enableTestCombat: true, testJumpRadius:3, testJumpCooldown:TimeSpan.FromSeconds(5));
         int port = FindAvailablePort();
         await using var host = await BrowserLoginHost.StartAsync(port, authentication, handoff, characters, worldRegistry: world);
         using var http = new HttpClient { BaseAddress = new Uri($"http://127.0.0.1:{port}") };
@@ -991,6 +991,19 @@ public sealed class BrowserLoginHttpTests
         }
         using (var entry = await Command(second, new { action = "enterWorld" }))
             Peer(entry, a.Id, a.Name, 4, 5);
+        using (var denied = await Command(first,new { action="testJump",x="6",y=5 }))
+            Assert.Equal("Error",denied.RootElement.GetProperty("status").GetString());
+        using (var jump = await Command(first,new { action="testJump",x=6,y=5 }))
+        {
+            Assert.Equal("WorldJumped",jump.RootElement.GetProperty("status").GetString());
+            Assert.Equal(6,jump.RootElement.GetProperty("x").GetInt32());
+        }
+        using (var seen = await Command(second,new { action="worldView" }))
+            Peer(seen,a.Id,a.Name,6,5);
+        using (var denied = await Command(first,new { action="testJump",x=4,y=5 }))
+            Assert.Equal("Error",denied.RootElement.GetProperty("status").GetString());
+        using (var seen = await Command(second,new { action="worldView" }))
+            Peer(seen,a.Id,a.Name,6,5);
         await second.CloseAsync(WebSocketCloseStatus.NormalClosure, "GMTest complete", ct);
         bool removed = false;
         for (int i = 0; i < 30 && !removed; i++)
@@ -1083,6 +1096,40 @@ public sealed class BrowserLoginHttpTests
         Assert.Equal('.', rows[y - oy][x - ox]);
         Assert.Equal('#', rows[blockedY - oy][blockedX - ox]);
         Assert.Equal(' ', rows[0][0]); // fixture outside map
+    }
+
+    [Fact]
+    public void TestJumpIsOptInFencedCollisionCheckedAndMonotonic()
+    {
+        using var bytes = new MemoryStream(BuildSpawnFloorFixture((8,4)));
+        var floor=DMapFloor.Read(bytes);
+        var entry=TwinCityWorldEntryLoader.ValidatePortalForGmtest(floor,4,4);
+        var clock=new RespawnTestClock();
+        var disabled=new WorldSessionRegistry(entry,floor);
+        Guid character=Guid.NewGuid(), transport=Guid.NewGuid();
+        Assert.True(disabled.TryEnter(character,transport,out var off));
+        Assert.False(disabled.TryTestJump(off,6,4,out _));
+        Assert.Throws<ArgumentException>(()=>new WorldSessionRegistry(entry,floor,testJumpRadius:3));
+        var world=new WorldSessionRegistry(entry,floor,clock:clock,testJumpRadius:3,testJumpCooldown:TimeSpan.FromSeconds(1));
+        Assert.True(world.TryEnter(character,transport,out var lease));
+        Assert.False(world.TryTestJump(null,6,4,out _));
+        Assert.False(world.TryTestJump(lease,4,4,out _));
+        Assert.False(world.TryTestJump(lease,int.MaxValue,4,out _));
+        Assert.False(world.TryTestJump(lease,8,4,out _));
+        Assert.True(world.TryTestJump(lease,6,4,out var jumped));
+        Assert.Equal(6,jumped!.X);
+        Assert.False(world.TryTestJump(lease,7,4,out _));
+        clock.Advance(TimeSpan.FromSeconds(1));
+        Assert.False(world.TryTestJump(lease,8,4,out _)); // blocked landing
+        Assert.False(world.TryTestJump(lease,9,4,out _)); // blocked corridor
+        Assert.True(world.TryTestJump(lease,7,5,out var diagonal));
+        Assert.Equal((7,5),(diagonal!.X,diagonal.Y));
+        Assert.True(world.Leave(lease));
+        Assert.True(world.TryEnter(character,Guid.NewGuid(),out var next));
+        Assert.False(world.TryTestJump(lease,6,4,out _));
+        Assert.False(world.TryTestJump(next,6,4,out _)); // reconnect cannot bypass cooldown
+        clock.Advance(TimeSpan.FromSeconds(1));
+        Assert.True(world.TryTestJump(next,6,4,out _));
     }
 
     [Fact]

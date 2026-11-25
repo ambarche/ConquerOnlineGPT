@@ -337,7 +337,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                                         scene = activeWorld!.Scene, x = activeWorld.X, y = activeWorld.Y,
                                         mapId = activeWorld.MapId,
                                         character = ToBrowserCharacter(character),
-                                        mode = activeWorld.Mode, movementEnabled = world.MovementEnabled,
+                                        mode = activeWorld.Mode, movementEnabled = world.MovementEnabled, jumpEnabled = world.TestJumpEnabled,
                                         viewport = ToBrowserViewport(world.GetViewport(activeWorld)) });
                                     break;
                                 }
@@ -352,7 +352,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                                     scene = entered!.Scene, x = entered.X, y = entered.Y,
                                     mapId = entered.MapId,
                                     character = ToBrowserCharacter(character),
-                                    mode = entered.Mode, movementEnabled = world.MovementEnabled,
+                                    mode = entered.Mode, movementEnabled = world.MovementEnabled, jumpEnabled = world.TestJumpEnabled,
                                     viewport = ToBrowserViewport(world.GetViewport(entered)) });
                                 break;
                             case "move":
@@ -368,6 +368,18 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                                 else
                                     response = JsonSerializer.Serialize(new
                                         { status = "Error", message = "Movement unavailable or blocked." });
+                                break;
+                            case "testJump":
+                                if (root.TryGetProperty("x", out var jx) && jx.ValueKind == JsonValueKind.Number && jx.TryGetInt32(out int targetX) &&
+                                    root.TryGetProperty("y", out var jy) && jy.ValueKind == JsonValueKind.Number && jy.TryGetInt32(out int targetY) &&
+                                    world.TryTestJump(activeWorld,targetX,targetY,out var jumped) && jumped is not null)
+                                {
+                                    activeWorld=jumped;
+                                    response=JsonSerializer.Serialize(new { status="WorldJumped",
+                                        scene=jumped.Scene,mapId=jumped.MapId,x=jumped.X,y=jumped.Y,
+                                        viewport=ToBrowserViewport(world.GetViewport(jumped)) });
+                                }
+                                else response=JsonSerializer.Serialize(new { status="Error",message="Test jump unavailable or blocked." });
                                 break;
                             case "interactNpc":
                                 uint targetId = root.TryGetProperty("entityId", out var targetField)
