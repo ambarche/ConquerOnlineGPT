@@ -5,7 +5,7 @@ using NpgsqlTypes;
 
 namespace ClassicEvolution.Economy;
 
-// GMTest credit-only ledger. One immutable source entry per kill grant.
+// GMTest signed ledger. One immutable entry per grant or purchase request.
 // Balance is derived from entries; no duplicate mutable wallet.
 public sealed class PostgresSilverLedger : IAsyncDisposable
 {
@@ -22,6 +22,11 @@ public sealed class PostgresSilverLedger : IAsyncDisposable
         );
         CREATE INDEX gmtest_silver_owner ON gmtest_silver_credits(realm_id,character_id);
         """;
+    // Additive migration: preserve the exact version-7 SQL and checksum.
+    private const string DebitSql = """
+        ALTER TABLE gmtest_silver_credits DROP CONSTRAINT gmtest_silver_credits_amount_check,
+            ADD CONSTRAINT gmtest_silver_signed_amount CHECK (amount BETWEEN -100000 AND 100000 AND amount <> 0);
+        """;
     private PostgresSilverLedger(NpgsqlDataSource source) => _source = source;
     public static async Task<PostgresSilverLedger> OpenAsync(string connectionString, string realm)
     {
@@ -33,22 +38,27 @@ public sealed class PostgresSilverLedger : IAsyncDisposable
             await using var tx = await connection.BeginTransactionAsync();
             await using (var gate = new NpgsqlCommand("SELECT pg_advisory_xact_lock(4343219001)", connection, tx))
                 await gate.ExecuteNonQueryAsync();
-            string checksum = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(Sql)));
-            await using var check = new NpgsqlCommand("SELECT checksum FROM classic_evolution_schema_migrations WHERE version=7", connection, tx);
+            foreach (var (version, sql) in new[] { (7, Sql), (10, DebitSql) })
+            {
+            string checksum = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(sql)));
+            await using var check = new NpgsqlCommand("SELECT checksum FROM classic_evolution_schema_migrations WHERE version=$1", connection, tx);
+            check.Parameters.AddWithValue(NpgsqlDbType.Integer, version);
             if (await check.ExecuteScalarAsync() is string old)
             {
                 if (old != checksum) throw new InvalidDataException("Silver migration checksum mismatch.");
             }
             else
             {
-                await using var ddl = new NpgsqlCommand(Sql, connection, tx);
+                await using var ddl = new NpgsqlCommand(sql, connection, tx);
                 await ddl.ExecuteNonQueryAsync();
                 await using var record = new NpgsqlCommand("""
                     INSERT INTO classic_evolution_schema_migrations(version,checksum,applied_at_utc)
-                    VALUES(7,$1,CURRENT_TIMESTAMP)
+                    VALUES($2,$1,CURRENT_TIMESTAMP)
                     """, connection, tx);
                 record.Parameters.AddWithValue(NpgsqlDbType.Char, checksum);
+                record.Parameters.AddWithValue(NpgsqlDbType.Integer, version);
                 await record.ExecuteNonQueryAsync();
+            }
             }
             await tx.CommitAsync();
             return new(source);
@@ -56,32 +66,53 @@ public sealed class PostgresSilverLedger : IAsyncDisposable
         catch { await source.DisposeAsync(); throw; }
     }
 
-    public (long Balance, bool Created)? ApplyCredit(NpgsqlTransaction tx, Guid grant, Guid character, long amount)
+    public (long Balance, bool Created)? ApplyCredit(NpgsqlTransaction tx, Guid grant, Guid character, long amount) =>
+        amount is >= 1 and <= 100000 ? ApplyEntry(tx, grant, character, amount) : null;
+
+    // No separate wallet. The caller must settle the item in the same transaction.
+    public (long Balance, bool Created)? ApplyDebit(NpgsqlTransaction tx, Guid request, Guid character, long amount) =>
+        amount is >= 1 and <= 100000 ? ApplyEntry(tx, request, character, -amount) : null;
+
+    private static (long Balance, bool Created)? ApplyEntry(NpgsqlTransaction tx, Guid grant, Guid character, long signedAmount)
     {
-        if (grant == Guid.Empty || character == Guid.Empty || amount is < 1 or > 100000 ||
-            tx.Connection is not NpgsqlConnection connection) return null;
+        if (grant == Guid.Empty || character == Guid.Empty || tx.Connection is not NpgsqlConnection connection) return null;
+        // Same owner lock used by the existing item/character settlement paths.
+        using (var gate = new NpgsqlCommand("""
+            SELECT character_id FROM characters WHERE realm_id='gmtest' AND character_id=$1 FOR NO KEY UPDATE
+            """, connection, tx) { CommandTimeout = 3 })
+        {
+            gate.Parameters.AddWithValue(NpgsqlDbType.Uuid, character);
+            if (gate.ExecuteScalar() is not Guid) return null;
+        }
+        using var balance = new NpgsqlCommand("""
+            SELECT COALESCE(sum(amount),0)::bigint FROM gmtest_silver_credits WHERE realm_id='gmtest' AND character_id=$1
+            """, connection, tx) { CommandTimeout = 3 };
+        balance.Parameters.AddWithValue(NpgsqlDbType.Uuid, character);
+        using var match = new NpgsqlCommand("""
+            SELECT character_id,amount FROM gmtest_silver_credits WHERE realm_id='gmtest' AND grant_id=$1
+            """, connection, tx) { CommandTimeout = 3 };
+        match.Parameters.AddWithValue(NpgsqlDbType.Uuid, grant);
+        bool existing;
+        using (var row = match.ExecuteReader())
+        {
+            existing = row.Read();
+            if (existing && (row.GetGuid(0) != character || row.GetInt64(1) != signedAmount)) return null;
+        }
+        if (balance.ExecuteScalar() is not long before || before < 0) return null;
+        if (existing) return (before, false);
+        long after = checked(before + signedAmount);
+        if (after < 0) return null;
         using var insert = new NpgsqlCommand("""
             INSERT INTO gmtest_silver_credits(realm_id,grant_id,character_id,amount)
             VALUES('gmtest',$1,$2,$3) ON CONFLICT DO NOTHING
             """, connection, tx) { CommandTimeout = 3 };
         insert.Parameters.AddWithValue(NpgsqlDbType.Uuid, grant);
         insert.Parameters.AddWithValue(NpgsqlDbType.Uuid, character);
-        insert.Parameters.AddWithValue(NpgsqlDbType.Bigint, amount);
-        bool created = insert.ExecuteNonQuery() == 1;
-        using var match = new NpgsqlCommand("""
-            SELECT EXISTS(SELECT 1 FROM gmtest_silver_credits WHERE realm_id='gmtest'
-                AND grant_id=$1 AND character_id=$2 AND amount=$3)
-            """, connection, tx) { CommandTimeout = 3 };
-        match.Parameters.AddWithValue(NpgsqlDbType.Uuid, grant);
-        match.Parameters.AddWithValue(NpgsqlDbType.Uuid, character);
-        match.Parameters.AddWithValue(NpgsqlDbType.Bigint, amount);
-        if (match.ExecuteScalar() is not true) return null;
-        using var balance = new NpgsqlCommand("""
-            SELECT COALESCE(sum(amount),0)::bigint FROM gmtest_silver_credits WHERE realm_id='gmtest' AND character_id=$1
-            """, connection, tx) { CommandTimeout = 3 };
-        balance.Parameters.AddWithValue(NpgsqlDbType.Uuid, character);
-        return balance.ExecuteScalar() is long value ? (value, created) : null;
+        insert.Parameters.AddWithValue(NpgsqlDbType.Bigint, signedAmount);
+        if (insert.ExecuteNonQuery() != 1) return null;
+        return (after, true);
     }
+
     public long? ReadBalance(Guid character)
     {
         if (character == Guid.Empty) return null;
