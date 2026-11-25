@@ -76,6 +76,15 @@ internal sealed class LoginForm : Form
     private readonly Button _equip=new() { Text="Equip",AutoSize=true };
     private readonly Button _unequip=new() { Text="Unequip",AutoSize=true };
     private bool _equipmentAvailable;
+    private sealed record WarehouseEntry(Guid Id,string Name,int Slot,long Revision)
+    { public override string ToString() => $"Slot {Slot+1}: {Name}"; }
+    private readonly FlowLayoutPanel _warehousePanel=new() { AutoSize=true,FlowDirection=FlowDirection.TopDown,WrapContents=false,Visible=false };
+    private readonly ListBox _warehouseList=new() { Width=300,Height=80 };
+    private readonly Label _warehouseGuide=new() { AutoSize=true };
+    private readonly Button _deposit=new() { Text="Deposit to Warehouse",AutoSize=true };
+    private readonly Button _withdraw=new() { Text="Withdraw from Warehouse",AutoSize=true };
+    private bool _warehouseAvailable;
+    private Point? _guidePosition;
     private Guid? _characterId;
     private bool _selected, _inWorld;
     private static readonly string[] Classes = ["Trojan", "Warrior", "Archer", "WaterTaoist", "FireTaoist", "Ninja"];
@@ -130,6 +139,20 @@ internal sealed class LoginForm : Form
             _inventoryStatus,_inventoryList,_refreshItems]);
         _equipmentPanel.Controls.AddRange([_equip,new Label {Text="Equipment (GMTest)",AutoSize=true},_equipmentList,_unequip]);
         _itemsPanel.Controls.Add(_equipmentPanel);
+        _warehousePanel.Controls.AddRange([new Label {Text="Warehouse (GMTest)",AutoSize=true},_warehouseGuide,
+            _deposit,_warehouseList,_withdraw]);
+        _itemsPanel.Controls.Add(_warehousePanel);
+        _warehouseList.SelectedIndexChanged += (_,_) => UpdateControls();
+        _deposit.Click += async (_,_) =>
+        {
+            if(_inventoryList.SelectedItem is InventoryEntry item)
+                await CommandAsync("depositWarehouse",new {action="depositWarehouse",itemId=item.Id,revision=item.Revision});
+        };
+        _withdraw.Click += async (_,_) =>
+        {
+            if(_warehouseList.SelectedItem is WarehouseEntry item)
+                await CommandAsync("withdrawWarehouse",new {action="withdrawWarehouse",itemId=item.Id,revision=item.Revision});
+        };
         panel.Controls.Add(_itemsPanel);
         _inventoryList.SelectedIndexChanged += (_,_) => UpdateControls();
         _equipmentList.SelectedIndexChanged += (_,_) => UpdateControls();
@@ -227,7 +250,7 @@ internal sealed class LoginForm : Form
     private void ClearWorld()
     {
         _combatAvailable=false; _monster=null; _silver=null; _lastDrop=null; _ownedDrops.Clear();
-        _inventoryCapacity=null; _equipmentAvailable=false; _groundChoice.Items.Clear(); _inventoryList.Items.Clear(); _equipmentList.Items.Clear(); UpdateCombatLabels();
+        _inventoryCapacity=null; _equipmentAvailable=false; _warehouseAvailable=false; _guidePosition=null; _warehouseList.Items.Clear(); _groundChoice.Items.Clear(); _inventoryList.Items.Clear(); _equipmentList.Items.Clear(); UpdateCombatLabels();
         _movementEnabled = false; _jumpEnabled=false; _map.Clear(); _terrain.Clear(); _scene.Text = ""; UpdatePresentation();
     }
 
@@ -317,18 +340,19 @@ internal sealed class LoginForm : Form
 
     private void ReadMonsters(JsonElement view)
     {
-        _monster=null;
+        _monster=null; _guidePosition=null;
         if(view.ValueKind==JsonValueKind.Object && view.TryGetProperty("entities",out var entities))
         {
             foreach(var e in entities.EnumerateArray())
             {
+                if(e.GetProperty("kind").GetString()=="npc" && e.GetProperty("id").GetUInt32()==1)
+                    _guidePosition=new Point(e.GetProperty("x").GetInt32(),e.GetProperty("y").GetInt32());
                 if(e.GetProperty("kind").GetString()!="monster" ||
                    e.GetProperty("health").ValueKind!=JsonValueKind.Number) continue;
                 _monster=new(e.GetProperty("id").GetUInt32(),e.GetProperty("name").GetString() ?? "Test Monster",
                     new Point(e.GetProperty("x").GetInt32(),e.GetProperty("y").GetInt32()),
                     e.GetProperty("health").GetInt32(),e.GetProperty("maxHealth").GetInt32());
                 _combatAvailable=true;
-                break;
             }
         }
         UpdateCombatLabels();
@@ -369,6 +393,8 @@ internal sealed class LoginForm : Form
         using(var reply=await ReceiveAsync(socket,token)) ReadInventory(reply.RootElement,Status(reply));
         await SendAsync(socket,new {action="listEquipment"},token);
         using(var reply=await ReceiveAsync(socket,token)) ReadEquipment(reply.RootElement,Status(reply));
+        await SendAsync(socket,new {action="listWarehouse"},token);
+        using(var reply=await ReceiveAsync(socket,token)) ReadWarehouse(reply.RootElement,Status(reply));
         UpdateCombatLabels();
     }
 
@@ -407,6 +433,23 @@ internal sealed class LoginForm : Form
             _equipmentList.SelectedIndex=Math.Max(0,_equipmentList.Items.Cast<EquippedEntry>().ToList().FindIndex(i=>i.Id==selected));
     }
 
+    private void ReadWarehouse(JsonElement value,string? status)
+    {
+        Guid? selected=(_warehouseList.SelectedItem as WarehouseEntry)?.Id;
+        _warehouseAvailable=status=="Warehouse";
+        _warehouseList.Items.Clear();
+        if(_warehouseAvailable)
+            foreach(var item in value.GetProperty("items").EnumerateArray())
+            {
+                if(!item.GetProperty("deposited").GetBoolean()) throw new InvalidDataException("Unexpected warehouse state.");
+                _warehouseList.Items.Add(new WarehouseEntry(item.GetProperty("id").GetGuid(),
+                    item.GetProperty("name").GetString() ?? "Test Item",
+                    item.GetProperty("slot").GetInt32(),item.GetProperty("revision").GetInt64()));
+            }
+        if(_warehouseList.Items.Count>0)
+            _warehouseList.SelectedIndex=Math.Max(0,_warehouseList.Items.Cast<WarehouseEntry>().ToList().FindIndex(i=>i.Id==selected));
+    }
+
     private void UpdateControls()
     {
         bool connected = _socket is not null && !_busy;
@@ -428,6 +471,11 @@ internal sealed class LoginForm : Form
         _equipmentList.Enabled=connected && _inWorld && _equipmentAvailable;
         _equip.Enabled=_inventoryList.Enabled && _equipmentAvailable && _inventoryList.SelectedItem is InventoryEntry;
         _unequip.Enabled=_equipmentList.Enabled && _equipmentList.SelectedItem is EquippedEntry;
+        _warehousePanel.Visible=_inWorld && _warehouseAvailable && _inventoryCapacity.HasValue;
+        _warehouseList.Enabled=connected && _inWorld && _warehouseAvailable;
+        _deposit.Enabled=_inventoryList.Enabled && _warehouseAvailable && _inventoryList.SelectedItem is InventoryEntry;
+        _withdraw.Enabled=_warehouseList.Enabled && _warehouseList.SelectedItem is WarehouseEntry;
+        _warehouseGuide.Text=_guidePosition is Point guide ? $"Visit Test Guide ({guide.X}, {guide.Y}) to move items." : "Visit Test Guide to move items.";
         _jumpPanel.Visible=_inWorld && _jumpEnabled;
         _jump.Enabled=_jumpX.Enabled=_jumpY.Enabled=connected && _inWorld && _jumpEnabled && _map.HasView;
         foreach (var button in _moves.Values) button.Enabled = connected && _inWorld && _movementEnabled && _map.HasView;
@@ -504,6 +552,14 @@ internal sealed class LoginForm : Form
                 case ("unequipItem","EquipmentDenied"):
                     await ReadCombatRewardsAsync(socket,deadline.Token);
                     _status.Text="Equipment move denied."; break;
+                case ("depositWarehouse","ItemDeposited"):
+                case ("withdrawWarehouse","ItemWithdrawn"):
+                    await ReadCombatRewardsAsync(socket,deadline.Token);
+                    _status.Text=status=="ItemDeposited"?"Item deposited.":"Item withdrawn."; break;
+                case ("depositWarehouse","WarehouseDenied"):
+                case ("withdrawWarehouse","WarehouseDenied"):
+                    await ReadCombatRewardsAsync(socket,deadline.Token);
+                    _status.Text="Warehouse move denied."; break;
                 case ("leaveWorld", "WorldLeft"):
                     _inWorld = false; ClearWorld(); _status.Text = "Left GMTest world."; break;
                 default: throw new InvalidDataException("Unexpected response.");
@@ -562,9 +618,10 @@ internal sealed class LoginForm : Form
             await ProbeCombatAsync(created);
             await ProbePickupAsync(created);
             await ProbeEquipmentAsync(created);
+            await ProbeWarehouseAsync(created);
             _leave.PerformClick();
             await UntilAsync("Left GMTest world.");
-            if(_combatPanel.Visible || _attack.Enabled || _ownedDrops.Count!=0 || _silver.HasValue || _itemsPanel.Visible || _pickup.Enabled || _inventoryList.Items.Count!=0 || _equipmentPanel.Visible || _equipmentList.Items.Count!=0 || _equip.Enabled || _unequip.Enabled)
+            if(_combatPanel.Visible || _attack.Enabled || _ownedDrops.Count!=0 || _silver.HasValue || _itemsPanel.Visible || _pickup.Enabled || _inventoryList.Items.Count!=0 || _equipmentPanel.Visible || _equipmentList.Items.Count!=0 || _equip.Enabled || _unequip.Enabled || _warehousePanel.Visible || _warehouseList.Items.Count!=0 || _deposit.Enabled || _withdraw.Enabled)
                 throw new InvalidDataException("Combat state leaked on leave.");
             _disconnect.PerformClick();
             await UntilAsync("Disconnected.");
@@ -577,7 +634,7 @@ internal sealed class LoginForm : Form
                 physicalMap = _probeMapId, acceptedSteps = _probeSteps, blockedStep = _probeBlocked, renderedMarker = true,
                 terrainRendered = true, characterRendered = true, terrainMoved = true, terrainCleared = true,
                 terrainBefore = _terrainBefore, terrainAfter = _terrainAfter,
-                walkRendered = true, walkDistinctFrames = _walkFrames, walkBlockedUnchanged = true, walkCleared = true, testJumpAccepted=true, testJumpCooldownDenied=true, testJumpRangeDenied=true, testJumpBlockedDenied=_probeJumpBlocked, jumpDistinctFrames=_jumpFrames, jumpFinalLanding=true, jumpCleared=true, combatHp=_combatHp, combatExperience=_combatExperience, combatSilver=_combatSilver, combatDropPersisted=true, combatRangeDenied=true, pickupRangeDenied=true, pickupSameIdentity=true, pickupReplayIdempotent=true, inventoryReconnect=true, equipmentSameIdentity=true, equipmentRevisionFenced=true, equipmentReconnect=true, unequipReconnect=true, equipmentRevisions=_equipmentRevisions }));
+                walkRendered = true, walkDistinctFrames = _walkFrames, walkBlockedUnchanged = true, walkCleared = true, testJumpAccepted=true, testJumpCooldownDenied=true, testJumpRangeDenied=true, testJumpBlockedDenied=_probeJumpBlocked, jumpDistinctFrames=_jumpFrames, jumpFinalLanding=true, jumpCleared=true, combatHp=_combatHp, combatExperience=_combatExperience, combatSilver=_combatSilver, combatDropPersisted=true, combatRangeDenied=true, pickupRangeDenied=true, pickupSameIdentity=true, pickupReplayIdempotent=true, inventoryReconnect=true, equipmentSameIdentity=true, equipmentRevisionFenced=true, equipmentReconnect=true, unequipReconnect=true, equipmentRevisions=_equipmentRevisions, warehouseRangeDenied=true, warehouseStaleDenied=true, warehouseReconnect=true, warehouseSameIdentity=true, warehouseRevisions=_warehouseRevisions }));
             ProbeExitCode = 0;
         }
         catch (Exception ex) { if (output is not null) File.WriteAllText(output,
@@ -743,6 +800,90 @@ internal sealed class LoginForm : Form
         var returned=CheckUnequipped(); _equipmentRevisions.Add(returned.Revision);
         await Reconnect();
         if(CheckUnequipped()!=returned) throw new InvalidDataException("Unequip not durable.");
+    }
+
+    private readonly List<long> _warehouseRevisions=new();
+
+    private async Task ProbeWarehouseAsync(Guid character)
+    {
+        if(!_warehouseAvailable || !_warehousePanel.Visible || !_deposit.Enabled || _withdraw.Enabled ||
+           _guidePosition is not Point guide || _inventoryList.Items.Count!=1 ||
+           _inventoryList.Items[0] is not InventoryEntry original || _warehouseList.Items.Count!=0)
+            throw new InvalidDataException("Warehouse fixture not ready.");
+        _warehouseRevisions.Add(original.Revision);
+        int Distance(Point p)=>Math.Abs(p.X-guide.X)+Math.Abs(p.Y-guide.Y);
+        if(Distance(_map.Player)<=1) throw new InvalidDataException("Expected distant guide.");
+        string[] Approach()
+        {
+            var q=new Queue<(Point p,string[] steps)>();
+            var seen=new HashSet<Point>{_map.Player}; q.Enqueue((_map.Player,[]));
+            while(q.TryDequeue(out var node))
+            {
+                if(Distance(node.p)<=1) return node.steps;
+                if(node.steps.Length>=8) continue;
+                foreach(string dir in new[]{"north","south","east","west"})
+                {
+                    Point p=CollisionView.Step(node.p,dir);
+                    if(_map.TileAt(p)=='.' && seen.Add(p)) q.Enqueue((p,[..node.steps,dir]));
+                }
+            }
+            throw new InvalidDataException("No guide approach.");
+        }
+        async Task WalkToGuide()
+        {
+            foreach(string dir in Approach())
+            {
+                _status.Text="Approaching guide...";
+                _moves[dir].PerformClick(); await UntilAsync("Moved.");
+            }
+        }
+        InventoryEntry CheckInventory(long revision)
+        {
+            if(_warehouseList.Items.Count!=0 || _equipmentList.Items.Count!=0 || _ownedDrops.Count!=0 ||
+               _inventoryList.Items.Count!=1 || _inventoryList.Items[0] is not InventoryEntry item ||
+               item.Id!=original.Id || item.Slot!=original.Slot || item.Revision!=revision ||
+               _experience!=7 || _silver!=11 || !_deposit.Enabled || _withdraw.Enabled)
+                throw new InvalidDataException("Warehouse inventory mismatch.");
+            return item;
+        }
+        WarehouseEntry CheckStored()
+        {
+            if(_inventoryList.Items.Count!=0 || _equipmentList.Items.Count!=0 || _ownedDrops.Count!=0 ||
+               _warehouseList.Items.Count!=1 || _warehouseList.Items[0] is not WarehouseEntry item ||
+               item.Id!=original.Id || item.Slot!=0 || item.Revision!=original.Revision+1 ||
+               _experience!=7 || _silver!=11 || _deposit.Enabled || !_withdraw.Enabled)
+                throw new InvalidDataException("Warehouse stored identity mismatch.");
+            return item;
+        }
+        async Task Reconnect()
+        {
+            _leave.PerformClick(); await UntilAsync("Left GMTest world.");
+            if(_warehousePanel.Visible || _warehouseList.Items.Count!=0 || _deposit.Enabled || _withdraw.Enabled)
+                throw new InvalidDataException("Warehouse leaked after leave.");
+            _disconnect.PerformClick(); await UntilAsync("Disconnected.");
+            _password.Text=Environment.GetEnvironmentVariable("CQ_NATIVE_PROBE_PASSWORD") ?? throw new InvalidOperationException();
+            _connect.PerformClick(); await UntilAsync("Connected to GMTest.");
+            if(_characterId!=character) throw new InvalidDataException("Reconnect identity mismatch.");
+            _select.PerformClick(); await UntilAsync("Character selected.");
+            _enter.PerformClick(); await UntilAsync("Entered GMTest world.");
+        }
+        _deposit.PerformClick(); await UntilAsync("Warehouse move denied.");
+        if(CheckInventory(original.Revision)!=original) throw new InvalidDataException("Distant deposit mutated item.");
+        await WalkToGuide();
+        _deposit.PerformClick(); await UntilAsync("Item deposited.");
+        var stored=CheckStored(); _warehouseRevisions.Add(stored.Revision);
+        await CommandAsync("withdrawWarehouse",new {action="withdrawWarehouse",itemId=stored.Id,revision=original.Revision});
+        await UntilAsync("Warehouse move denied.");
+        if(CheckStored()!=stored) throw new InvalidDataException("Stale withdraw mutated item.");
+        await Reconnect();
+        if(CheckStored()!=stored || Distance(_map.Player)<=1) throw new InvalidDataException("Warehouse not durable.");
+        _withdraw.PerformClick(); await UntilAsync("Warehouse move denied.");
+        if(CheckStored()!=stored) throw new InvalidDataException("Distant withdraw mutated item.");
+        await WalkToGuide();
+        _withdraw.PerformClick(); await UntilAsync("Item withdrawn.");
+        var returned=CheckInventory(original.Revision+2); _warehouseRevisions.Add(returned.Revision);
+        await Reconnect();
+        if(CheckInventory(original.Revision+2)!=returned) throw new InvalidDataException("Withdraw not durable.");
     }
 
     private uint _probeMapId;
