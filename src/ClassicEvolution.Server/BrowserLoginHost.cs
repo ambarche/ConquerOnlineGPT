@@ -358,6 +358,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                                         scene = activeWorld!.Scene, x = activeWorld.X, y = activeWorld.Y,
                                         mapId = activeWorld.MapId,
                                         character = ToBrowserCharacter(character),
+                                        retainedStigmaEnabled = world.TestRetainedStigmaEnabled && await characters.CanUseGmtestRetainedSkillAsync(session.AccountId, character.Id, GmtestWaterSkill.Stigma, context.RequestAborted),
                                         retainedMagicShieldEnabled = world.TestRetainedMagicShieldEnabled && await characters.CanUseGmtestRetainedSkillAsync(session.AccountId, character.Id, GmtestWaterSkill.MagicShield, context.RequestAborted),
                                         retainedCureEnabled = world.TestRetainedCureEnabled && await characters.CanUseGmtestRetainedCureAsync(session.AccountId, character.Id, context.RequestAborted),
                                         mode = activeWorld.Mode, movementEnabled = world.MovementEnabled, jumpEnabled = world.TestJumpEnabled,
@@ -388,6 +389,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                                     scene = entered!.Scene, x = entered.X, y = entered.Y,
                                     mapId = entered.MapId,
                                     character = ToBrowserCharacter(character),
+                                    retainedStigmaEnabled = world.TestRetainedStigmaEnabled && await characters.CanUseGmtestRetainedSkillAsync(session.AccountId, character.Id, GmtestWaterSkill.Stigma, context.RequestAborted),
                                     retainedMagicShieldEnabled = world.TestRetainedMagicShieldEnabled && await characters.CanUseGmtestRetainedSkillAsync(session.AccountId, character.Id, GmtestWaterSkill.MagicShield, context.RequestAborted),
                                     retainedCureEnabled = world.TestRetainedCureEnabled && await characters.CanUseGmtestRetainedCureAsync(session.AccountId, character.Id, context.RequestAborted),
                                     mode = entered.Mode, movementEnabled = world.MovementEnabled, jumpEnabled = world.TestJumpEnabled,
@@ -946,6 +948,8 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                <button id="retained-cure" type="button" hidden disabled>Use Retained Cure</button>
                <button id="retained-shield" type="button" hidden disabled>Use Retained Magic Shield</button>
                <p id="retained-shield-state" role="status" hidden></p>
+               <button id="retained-stigma" type="button" hidden disabled>Use Retained Stigma</button>
+               <p id="retained-stigma-state" role="status" hidden></p>
               <section id="world-view" hidden>
                 <h2>Twin City — World View</h2>
                 <canvas id="terrain-map" width="768" height="512" tabindex="0" hidden aria-label="Local Twin City terrain and server-confirmed positions"></canvas>
@@ -1444,6 +1448,21 @@ public sealed class BrowserLoginHost : IAsyncDisposable
           characterImage.onload=drawTerrain;
           walkImage.onload=drawTerrain;
           pheasantImage.onload=drawTerrain;
+          let stigmaAvailable=false, stigmaPending=false;
+          const stigmaButton=document.getElementById('retained-stigma');
+          const stigmaState=document.getElementById('retained-stigma-state');
+          function renderStigma() {
+            const v=visibleWorld?.view.playerVitals;
+            stigmaButton.hidden=!stigmaAvailable || !v;
+            stigmaState.hidden=stigmaButton.hidden;
+            stigmaState.textContent=stigmaButton.hidden?'':v.testStigmaActive===true?'Stigma: Active':'Stigma: Inactive';
+            stigmaButton.disabled=stigmaButton.hidden || stigmaPending || shieldPending || curePending || !v || v.defeated || v.testStigmaActive===true;
+          }
+          stigmaButton.addEventListener('click',()=>{
+            if(stigmaButton.disabled || gameConnection?.readyState!==WebSocket.OPEN) return;
+            stigmaPending=true; renderCure(); renderShield(); renderStigma();
+            gameConnection.send(JSON.stringify({action:'useTestRetainedStigma'}));
+          });
           let shieldAvailable=false, shieldPending=false;
           const shieldButton=document.getElementById('retained-shield');
           const shieldState=document.getElementById('retained-shield-state');
@@ -1452,11 +1471,11 @@ public sealed class BrowserLoginHost : IAsyncDisposable
             shieldButton.hidden=!shieldAvailable || !v;
             shieldState.hidden=shieldButton.hidden;
             shieldState.textContent=shieldButton.hidden?'':v.testMagicShieldActive===true?'Magic Shield: Active':'Magic Shield: Inactive';
-            shieldButton.disabled=shieldButton.hidden || shieldPending || curePending || !v || v.defeated || v.testMagicShieldActive===true;
+            shieldButton.disabled=shieldButton.hidden || shieldPending || curePending || stigmaPending || !v || v.defeated || v.testMagicShieldActive===true;
           }
           shieldButton.addEventListener('click',()=>{
             if(shieldButton.disabled || gameConnection?.readyState!==WebSocket.OPEN) return;
-            shieldPending=true; renderCure(); renderShield();
+            shieldPending=true; renderCure(); renderShield(); renderStigma();
             gameConnection.send(JSON.stringify({action:'useTestRetainedMagicShield'}));
           });
           let cureAvailable=false, curePending=false;
@@ -1464,11 +1483,11 @@ public sealed class BrowserLoginHost : IAsyncDisposable
           function renderCure() {
             const v=visibleWorld?.view.playerVitals;
             cureButton.hidden=!cureAvailable || !v;
-            cureButton.disabled=cureButton.hidden || curePending || shieldPending || !v || v.defeated || v.health>=v.maxHealth;
+            cureButton.disabled=cureButton.hidden || curePending || shieldPending || stigmaPending || !v || v.defeated || v.health>=v.maxHealth;
           }
           cureButton.addEventListener('click',()=>{
             if(cureButton.disabled || gameConnection?.readyState!==WebSocket.OPEN) return;
-            curePending=true; renderCure(); renderShield();
+            curePending=true; renderCure(); renderShield(); renderStigma();
             gameConnection.send(JSON.stringify({action:'useTestRetainedCure'}));
           });
           let revivePending = false;
@@ -1484,7 +1503,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
             revivePending=false; reviveButton.hidden=true; reviveButton.disabled=true;
             document.getElementById('player-vitals').hidden = true;
             visibleWorld = null;
-            cureAvailable=false; curePending=false; shieldAvailable=false; shieldPending=false; renderCure(); renderShield();
+            cureAvailable=false; curePending=false; shieldAvailable=false; shieldPending=false; stigmaAvailable=false; stigmaPending=false; renderCure(); renderShield(); renderStigma();
             closeNpc();
             npcTargetKey=''; npcTargets.replaceChildren();
             attackPending=null; pendingSkill=false; monsterTargetKey=''; monsterTargets.replaceChildren(); combatResult.textContent='';
@@ -1520,7 +1539,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
             }
             if(visibleWorld && (visibleWorld.x!==result.x || visibleWorld.y!==result.y)) closeNpc();
             visibleWorld = { x: result.x, y: result.y, view: v };
-            renderCure(); renderShield();
+            renderCure(); renderShield(); renderStigma();
             const vitals = document.getElementById('player-vitals');
             vitals.hidden = !v.playerVitals;
             reviveButton.hidden = !v.playerVitals?.deathId;
@@ -1816,23 +1835,31 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                     movement.hidden = result.movementEnabled !== true;
                     cureAvailable=result.retainedCureEnabled===true; curePending=false;
                     shieldAvailable=result.retainedMagicShieldEnabled===true; shieldPending=false;
+                    stigmaAvailable=result.retainedStigmaEnabled===true; stigmaPending=false;
                     drawWorld(result);
                     setMovePending(false);
                     if(result.character) showCharacter(result.character);
                     refreshItems(); refreshSilver();
                     status.textContent = result.mapId === 1002 ? 'Entered Twin City GMTest.' : 'Entered GMTest sandbox.';
+                  } else if (result.status === 'RetainedStigmaApplied' || result.status === 'RetainedStigmaDenied') {
+                    if(stigmaPending && visibleWorld) {
+                      stigmaPending=false;
+                      if(result.status==='RetainedStigmaApplied') drawWorld(result);
+                      renderCure(); renderShield(); renderStigma();
+                      status.textContent=result.status==='RetainedStigmaApplied'?'Retained Stigma applied.':result.message;
+                    }
                   } else if (result.status === 'RetainedMagicShieldApplied' || result.status === 'RetainedMagicShieldDenied') {
                     if(shieldPending && visibleWorld) {
                       shieldPending=false;
                       if(result.status==='RetainedMagicShieldApplied') drawWorld(result);
-                      renderCure(); renderShield();
+                      renderCure(); renderShield(); renderStigma();
                       status.textContent=result.status==='RetainedMagicShieldApplied'?'Retained Magic Shield applied.':result.message;
                     }
                   } else if (result.status === 'RetainedCureApplied' || result.status === 'RetainedCureDenied') {
                     if(curePending && visibleWorld) {
                       curePending=false;
                       if(result.status==='RetainedCureApplied') drawWorld(result);
-                      renderCure(); renderShield(); status.textContent=result.status==='RetainedCureApplied'?'Retained Cure applied.':result.message;
+                      renderCure(); renderShield(); renderStigma(); status.textContent=result.status==='RetainedCureApplied'?'Retained Cure applied.':result.message;
                     }
                   } else if (result.status === 'PlayerRevived') {
                     revivePending=false;
@@ -1893,7 +1920,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                     clearReborn(); rebornOutside=true; refreshReborn();
                     status.textContent = result.message;
                   } else if (result.status === 'Error') {
-                    if(curePending || shieldPending) { curePending=false; shieldPending=false; renderCure(); renderShield(); }
+                    if(curePending || shieldPending || stigmaPending) { curePending=false; shieldPending=false; stigmaPending=false; renderCure(); renderShield(); renderStigma(); }
                     if(rebornPending) { rebornPending=null; rebornState=null; rebornStatus.textContent='Reborn request interrupted. Refresh eligibility.'; renderReborn(); }
                     else if(rebornEnabled && rebornSelected && !rebornOutside && document.getElementById('leave-world').hidden) { rebornOutside=true; refreshReborn(); }
                     if(itemPending!==null) { itemPending=null; itemQueue=[]; itemRefreshAgain=false; itemStatus.textContent='Item request interrupted. Refresh to retry.'; itemBusy(); }

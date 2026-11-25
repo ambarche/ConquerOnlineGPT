@@ -36,6 +36,41 @@ async function main(){
       return {call,ev,until,click,mouse};
     }
     const {call,ev,until,click,mouse}=await connectPage(pages.find(p=>p.type==='page').webSocketDebuggerUrl);
+    if(process.env.CQ_STIGMA_URL){
+      async function login(account){
+        await call('Page.navigate',{url:process.env.CQ_STIGMA_URL});
+        await until("!!document.querySelector('#login-form')",'Stigma login');
+        await ev("document.querySelector('[name=login]').value="+JSON.stringify(account)+";document.querySelector('[name=password]').value="+JSON.stringify(process.env.CQ_STIGMA_PASSWORD));
+        await click('#login-form button');
+        await until("document.querySelector('#status').textContent==='Character ready to select.'",'Stigma authentication');
+        await click('#select-character');
+        await until("!document.querySelector('#enter-world').hidden",'Stigma character selected');
+        await click('#enter-world');
+        await until("!document.querySelector('#world-view').hidden",'Stigma world entry');
+      }
+      const hidden="document.querySelector('#retained-stigma').hidden";
+      await login(process.env.CQ_STIGMA_UNLEARNED_LOGIN);
+      assert(await ev(hidden),'Unlearned Stigma hidden');
+      await click('#leave-world');
+      await until("!document.querySelector('#enter-world').hidden",'Unlearned character left');
+      await login(process.env.CQ_STIGMA_LOGIN);
+      await until("!"+hidden+" && !document.querySelector('#retained-stigma').disabled && document.querySelector('#player-vitals').textContent==='HP 3/3'",'Stigma available');
+      await click('#retained-stigma');
+      await until("document.querySelector('#retained-stigma-state').textContent==='Stigma: Active' && document.querySelector('#retained-stigma').disabled",'Server Stigma active');
+      await click('[data-direction=south]');
+      await until("document.querySelector('#world-map').dataset.playerX==='4' && document.querySelector('#world-map').dataset.playerY==='5' && !document.querySelector('[data-direction=south]').disabled && !!document.querySelector('button[data-monster-id=\"2\"]') && !document.querySelector('button[data-monster-id=\"2\"]').disabled",'Authoritative move completed before attack');
+      await click('button[data-monster-id="2"]');
+      try {
+        await until("document.querySelector('#combat-result').textContent==='Hit: 2 damage. HP 1/3.' && document.querySelector('#retained-stigma-state').textContent==='Stigma: Active'",'Authoritative boosted damage');
+      } catch(error) {
+        const observed=await ev("JSON.stringify({combat:document.querySelector('#combat-result').textContent,status:document.querySelector('#status').textContent,buff:document.querySelector('#retained-stigma-state').textContent,x:document.querySelector('#world-map').dataset.playerX,y:document.querySelector('#world-map').dataset.playerY,moveDisabled:document.querySelector('[data-direction=south]').disabled})");
+        throw Error(error.message+'; observed '+observed);
+      }
+      await click('#leave-world');
+      await until(hidden+" && document.querySelector('#retained-stigma-state').hidden",'Stigma hidden on exit');
+      console.log('RETAINED_STIGMA_CHROME_PASS');
+      return;
+    }
     if(process.env.CQ_SHIELD_URL){
       async function login(account){
         await call('Page.navigate',{url:process.env.CQ_SHIELD_URL});
