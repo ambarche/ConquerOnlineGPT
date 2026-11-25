@@ -1,0 +1,90 @@
+{
+  "date": "2026-11-25",
+  "pr": 28,
+  "source": "9410303adb97323ca280d01380cf1f7be0da498f",
+  "merge": "5811ff50617c688e29cfd1fb35a9687070ce803c",
+  "ci": {
+    "failedRun": 45625994474,
+    "reason": "baseline entity field count",
+    "passedRun": 45626454441,
+    "job": 139247831201,
+    "tests": [
+      19,
+      11,
+      3,
+      8
+    ],
+    "build": "0 warnings/errors"
+  },
+  "windows": {
+    "root": "D:\\CQ GPT\\TwinCityEvidence\\PheasantResponse-a9f186dd",
+    "releaseBuild": "0 warnings/errors",
+    "browser": "Chrome/158.0.8127.37",
+    "profiles": 2,
+    "map": 1002,
+    "sharedHealth": [
+      3,
+      2,
+      1,
+      0
+    ],
+    "deniedNoResponse": true,
+    "lethalNoResponse": true,
+    "results": [
+      {
+        "client": "A",
+        "seq": 1,
+        "frames": 18,
+        "hashes": 75
+      },
+      {
+        "client": "B",
+        "seq": 1,
+        "frames": 20,
+        "hashes": 55
+      },
+      {
+        "client": "A",
+        "seq": 2,
+        "frames": 20,
+        "hashes": 59
+      },
+      {
+        "client": "B",
+        "seq": 2,
+        "frames": 20,
+        "hashes": 65
+      }
+    ],
+    "probeExit": 0,
+    "ownerHTTP": 200,
+    "ownerPid": 23812,
+    "testPid": 25156,
+    "testProcessStopped": true,
+    "isolatedDatabaseRetained": true,
+    "firstProbeFailure": "harness used first account password for second; corrected separate password selection",
+    "powershellScript": "execution policy rejected script; no policy change; normal Node runner used",
+    "screenshot": {
+      "file": "response-defeated.png",
+      "bytes": 37936,
+      "sha256": "406af1414b3ca941f6e126b54691ec5311b4961f95d32ef38fed48c0c7d5ba13"
+    },
+    "scripts": [
+      {
+        "file": "response-probe.cjs",
+        "sha256": "696bf04b8da24e1609cca88d45b33a8bd61f5c60e7101e7c4067fbd027369731"
+      },
+      {
+        "file": "run-response-probe.cjs",
+        "sha256": "f2e43fc577c81822f95d5415a3ba5a776ac942e1ccf7a1b0f2029e09086a3e31"
+      }
+    ]
+  },
+  "limits": [
+    "procedural model lunge/bob, not original C3 attack animation",
+    "no player damage, autonomous AI, loot, respawn, production combat balance or native client proof",
+    "owner server remains previous build; no restart",
+    "source snapshot reused prior verified source with three changed server files; no fresh full hash audit",
+    "latest cue only; rapid hits may coalesce between polls"
+  ]
+}

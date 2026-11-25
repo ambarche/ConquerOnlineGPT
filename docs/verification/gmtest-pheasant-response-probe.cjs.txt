@@ -1,0 +1,76 @@
+
+const {spawn}=require('node:child_process'),fs=require('node:fs/promises'),os=require('node:os'),path=require('node:path');
+const wait=ms=>new Promise(r=>setTimeout(r,ms));const clients=[];
+async function browser(){const profile=await fs.mkdtemp(path.join(os.tmpdir(),'cq-terrain-'));const process=spawn('C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',['--headless=new','--remote-debugging-port=0','--user-data-dir='+profile,'--no-first-run','--no-default-browser-check','--window-size=1000,1100','about:blank'],{stdio:'ignore'});const c={profile,process};clients.push(c);let port;for(let i=0;i<100;i++){try{port=Number((await fs.readFile(path.join(profile,'DevToolsActivePort'),'utf8')).split('\n')[0]);if(port)break;}catch{}await wait(100);}if(!port)throw Error('Chrome unavailable');const pages=await(await fetch('http://127.0.0.1:'+port+'/json/list')).json();const ws=new WebSocket(pages.find(p=>p.type==='page').webSocketDebuggerUrl);c.ws=ws;await new Promise((resolve,reject)=>{ws.onopen=resolve;ws.onerror=reject;});let id=0;const pending=new Map();ws.onmessage=e=>{const m=JSON.parse(e.data);if(pending.has(m.id)){const p=pending.get(m.id);pending.delete(m.id);m.error?p.reject(Error(m.error.message)):p.resolve(m.result);}};c.call=(method,params={})=>new Promise((resolve,reject)=>{const n=++id;pending.set(n,{resolve,reject});ws.send(JSON.stringify({id:n,method,params}));});c.ev=async expression=>{const r=await c.call('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true});if(r.exceptionDetails)throw Error('Browser JS exception');return r.result.value;};c.until=async(expression,label)=>{for(let i=0;i<90;i++){if(await c.ev(expression))return;await wait(100);}throw Error('Assertion failed: '+label);};return c;}
+async function enter(c,login,name){await c.call('Page.navigate',{url:process.env.CQ_PROBE_URL});await c.until("!!document.querySelector('#login-form')",'login');await c.ev("document.querySelector('[name=login]').value="+JSON.stringify(login)+";document.querySelector('[name=password]').value="+JSON.stringify(login===process.env.CQ_PROBE_LOGIN2?process.env.CQ_PROBE_PASSWORD2:process.env.CQ_PROBE_PASSWORD)+";document.querySelector('#login-form button').click()");await c.until("document.querySelector('#status').textContent==='Create your character.'",'auth');await c.ev("document.querySelector('[name=name]').value="+JSON.stringify(name)+";document.querySelector('#create-character button').click()");await c.until("document.querySelector('#status').textContent==='Character ready to select.'",'create');await c.ev("document.querySelector('#select-character').click()");await c.until("!document.querySelector('#enter-world').hidden",'select');await c.ev("document.querySelector('#enter-world').click()");await c.until("!document.querySelector('#terrain-map').hidden && document.querySelector('#terrain-map').dataset.characterPreview==='c3-walk'",'terrain and C3 walk loaded');}
+const pixel=(x,y,r,g,b)=>"(()=>{const p=document.querySelector('#terrain-map').getContext('2d').getImageData("+x+","+y+",1,1).data;return p[0]==="+r+"&&p[1]==="+g+"&&p[2]==="+b+"&&p[3]===255;})()";
+const gold=(x,y)=>pixel(x,y,248,200,106),blue=(x,y)=>pixel(x,y,112,191,255);
+const pos=(x,y)=>"document.querySelector('#terrain-map').dataset.playerX==='"+x+"'&&document.querySelector('#terrain-map').dataset.playerY==='"+y+"'";
+const none="document.querySelector('#world-peers').textContent==='Nearby characters: none'";
+
+async function watch(c){
+ await c.ev("(()=>{window.walkSamples=[];window.watchWalk=true;let last='';function observe(){if(!window.watchWalk)return;const canvas=document.querySelector('#terrain-map');const d=canvas.dataset;const key=d.walkFrame+'|'+d.animating+'|'+d.playerX+'|'+d.playerY;if(key!==last||d.animating==='true'){const data=canvas.getContext('2d').getImageData(270,130,170,170).data;let h=2166136261;for(let i=0;i<data.length;i+=4)h=Math.imul(h^data[i]^data[i+1]<<8^data[i+2]<<16,16777619);window.walkSamples.push({frame:Number(d.walkFrame),active:d.animating==='true',x:Number(d.playerX),y:Number(d.playerY),hash:h>>>0});last=key;}requestAnimationFrame(observe);}observe();})()");
+}
+async function samples(c){return await c.ev("window.watchWalk=false;window.walkSamples");}
+function check(ok,msg){if(!ok)throw Error(msg);}
+async function record(c){await c.ev("(()=>{const stream=document.querySelector('#terrain-map').captureStream(30);window.recordChunks=[];window.recording=new MediaRecorder(stream,{mimeType:'video/webm;codecs=vp8',videoBitsPerSecond:2000000});recording.ondataavailable=e=>{if(e.data.size)recordChunks.push(e.data)};recording.start(100);})()");}
+async function stopRecord(c){const b64=await c.ev("new Promise((resolve,reject)=>{recording.onstop=()=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result.split(',')[1]);reader.onerror=reject;reader.readAsDataURL(new Blob(recordChunks,{type:'video/webm'}));};recording.stop();})");const b=Buffer.from(b64,'base64');check(b.length>10000&&b.subarray(0,4).toString('hex')==='1a45dfa3','Invalid real video');await fs.writeFile(path.join(__dirname,'walking-real-chrome.webm'),b);return b.length;}
+async function move(c,d,x,y){await c.ev("document.querySelector('[data-direction="+d+"]').click()");await c.until(pos(x,y),'authoritative step');await c.until("document.querySelector('#terrain-map').dataset.animating==='false' && document.querySelector('#terrain-map').dataset.walkFrame==='-1'",'returns to idle');}
+
+async function click(c,selector){
+ const rect=await c.ev("(()=>{const e=document.querySelector("+JSON.stringify(selector)+");if(!e||e.disabled)return null;e.scrollIntoView({block:'center'});const r=e.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2};})()");
+ check(rect,'Clickable target unavailable: '+selector);
+ await c.call('Input.dispatchMouseEvent',{type:'mousePressed',x:rect.x,y:rect.y,button:'left',clickCount:1});
+ await c.call('Input.dispatchMouseEvent',{type:'mouseReleased',x:rect.x,y:rect.y,button:'left',clickCount:1});
+}
+async function world(c){return c.ev("JSON.parse(JSON.stringify(visibleWorld))");}
+function distance(a,b){return Math.abs(a.x-b.x)+Math.abs(a.y-b.y);}
+async function route(c,goal,label){
+ for(let n=0;n<40;n++){
+  const w=await world(c);if(goal(w))return;
+  const q=[{x:w.x,y:w.y,first:null}],seen=new Set([w.x+','+w.y]);let found=null;
+  while(q.length&&!found){const p=q.shift();if(p.first&&goal(p)){found=p;break;}for(const [d,dx,dy] of [['north',0,-1],['east',1,0],['south',0,1],['west',-1,0]]){const x=p.x+dx,y=p.y+dy,k=x+','+y;if(seen.has(k)||w.view.rows[y-w.view.originY]?.[x-w.view.originX]!=='.')continue;seen.add(k);q.push({x,y,first:p.first||{d,x,y}});}}
+  check(found,'No collision-grid route: '+label);
+  const f=found.first;
+  await click(c,'[data-direction='+f.d+']');
+  await c.until("visibleWorld && visibleWorld.x==="+f.x+" && visibleWorld.y==="+f.y,label+' step');
+  await c.until("document.querySelector('#terrain-map').dataset.animating==='false'",'idle');
+ }
+ throw Error('Route limit '+label);
+}
+async function shot(c,n){const x=await c.call('Page.captureScreenshot',{format:'png'});await fs.writeFile(path.join(__dirname,n+'.png'),Buffer.from(x.data,'base64'));}
+
+async function track(c,mon){
+ await c.ev(`(()=>{window.responseSamples=[];window.watchResponse=true;const [x,y]=projectTerrain(${mon.x},${mon.y});function tick(){if(!window.watchResponse)return;const d=terrainMap.dataset,frame=Number(d.pheasantResponseFrame),seq=Number(d.pheasantResponseSequence);const data=terrainCtx.getImageData(x-40,y-90,80,100).data;let hash=2166136261;for(let i=0;i<data.length;i+=4)hash=Math.imul(hash^data[i]^data[i+1]<<8^data[i+2]<<16,16777619);responseSamples.push({seq,frame,hash:hash>>>0});requestAnimationFrame(tick);}tick();})()`);
+}
+async function main(){
+ const a=await browser(),b=await browser();await enter(a,process.env.CQ_PROBE_LOGIN,process.env.CQ_PROBE_CHARACTER);await enter(b,process.env.CQ_PROBE_LOGIN2,process.env.CQ_PROBE_CHARACTER2);
+ const w=await world(a),mon=w.view.entities.find(e=>e.kind==='monster');
+ check(mon.name==='Pheasant (Test)'&&mon.health===3&&!mon.response,'fresh fixture');
+ for(const c of [a,b])await c.until("pheasantImage.complete && pheasantImage.naturalWidth===128",'model ready');
+ await click(a,'[data-monster-id="2"]');await a.until("document.querySelector('#combat-result').textContent.includes('Monster unavailable')",'out-of-range denied');
+ check(!(await world(b)).view.entities.find(e=>e.id===2).response,'no response for denied hit');
+ await route(a,p=>distance(p,mon)===1,'attacker approach');await route(b,p=>distance(p,mon)===1&&(p.x!== (mon.x)||p.y!==mon.y),'observer approach');
+ for(const c of [a,b]){await c.until("terrainMap.dataset.animating==='false'",'idle');await track(c,mon);}
+ const results=[];
+ for(const [attacker,seq] of [[a,1],[b,2]]){
+   const target=await world(attacker);
+   await click(attacker,'[data-monster-id="2"]');
+   for(const c of [a,b]){
+      await c.until(`visibleWorld.view.entities.some(e=>e.id===2&&e.health===${3-seq}&&e.response?.sequence===${seq}&&e.response.targetX===${target.x}&&e.response.targetY===${target.y})`,'authoritative shared response '+seq);
+      await c.until(`responseSamples.some(s=>s.seq===${seq}&&s.frame>=0)`,'actual animation '+seq);
+   }
+   await Promise.all([a,b].map(c=>c.until("terrainMap.dataset.pheasantResponseFrame==='-1'",'idle after response')));
+   for(const [c,client] of [[a,'A'],[b,'B']]){
+      const samples=await c.ev(`responseSamples.filter(s=>s.seq===${seq}&&s.frame>=0)`);
+      const frames=new Set(samples.map(s=>s.frame)).size,hashes=new Set(samples.map(s=>s.hash)).size;
+      check(frames>=3&&hashes>=2,'insufficient real canvas changes '+client+' '+seq);
+      results.push({client,seq,frames,hashes});
+   }
+ }
+ await click(a,'[data-monster-id="2"]');
+ for(const c of [a,b]){await c.until("visibleWorld.view.entities.some(e=>e.id===2&&e.health===0&&!e.response)&&terrainMap.dataset.pheasantResponseFrame==='-1'&&document.querySelector('[data-monster-id]').disabled",'lethal no response');await c.ev('window.watchResponse=false');}
+ await shot(a,'response-defeated');await click(b,'#leave-world');await click(a,'#leave-world');
+ console.log(JSON.stringify({status:'PASS',browser:(await a.call('Browser.getVersion')).product,profiles:2,map:1002,sharedHealth:[3,2,1,0],deniedNoResponse:true,lethalNoResponse:true,results}));
+}
+main().catch(e=>{console.error(e.message);process.exitCode=2;}).finally(async()=>{for(const c of clients){try{c.ws?.close();c.process.kill();}catch{}}await wait(500);for(const c of clients)try{await fs.rm(c.profile,{recursive:true,force:true,maxRetries:3,retryDelay:300});}catch{}});
