@@ -27,7 +27,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
         PostgresCharacterStore? characters = null,
         CancellationToken cancellationToken = default,
         WorldSessionRegistry? worldRegistry = null,
-        byte[]? terrainPng = null, byte[]? characterPreviewPng = null, byte[]? walkAtlasPng = null, byte[]? pheasantPreviewPng = null, PostgresItemStore? items = null, int? testInventoryCapacity = null, bool testEquipment = false, PostgresSilverLedger? silverLedger = null, int? warehouseCapacity = null, bool testTrade = false, long? testShopPrice = null, long? testSellPrice = null)
+        byte[]? terrainPng = null, byte[]? characterPreviewPng = null, byte[]? walkAtlasPng = null, byte[]? pheasantPreviewPng = null, PostgresItemStore? items = null, int? testInventoryCapacity = null, bool testEquipment = false, PostgresSilverLedger? silverLedger = null, int? warehouseCapacity = null, bool testTrade = false, long? testShopPrice = null, long? testSellPrice = null, byte[]? jumpAtlasPng = null)
     {
         ArgumentNullException.ThrowIfNull(authentication);
         ArgumentNullException.ThrowIfNull(handoff);
@@ -56,6 +56,11 @@ public sealed class BrowserLoginHost : IAsyncDisposable
             throw new ArgumentException("Character preview requires terrain.");
         if (walkAtlasPng is not null && characterPreviewPng is null)
             throw new ArgumentException("Walk preview requires character preview.");
+        if (jumpAtlasPng is not null && (characterPreviewPng is null || worldRegistry?.TestJumpEnabled != true ||
+            jumpAtlasPng.Length != 83022 ||
+            Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(jumpAtlasPng)) !=
+                "0C3D93BD710F0E513148FC17A0E60C76C7C8C84F10EA184186E129C249707DB6"))
+            throw new ArgumentException("Jump preview requires verified atlas, character preview and enabled test jump.");
         if (pheasantPreviewPng is not null && terrainPng is null)
             throw new ArgumentException("Pheasant preview requires terrain.");
         WebApplication application = builder.Build();
@@ -87,6 +92,8 @@ public sealed class BrowserLoginHost : IAsyncDisposable
             ? (IResult)Results.NotFound() : Results.File(characterPreviewPng, "image/png"));
         application.MapGet("/gmtest/walk.png", () => walkAtlasPng is null
             ? (IResult)Results.NotFound() : Results.File(walkAtlasPng, "image/png"));
+        application.MapGet("/gmtest/jump.png", () => jumpAtlasPng is null
+            ? (IResult)Results.NotFound() : Results.File(jumpAtlasPng, "image/png"));
         application.MapGet("/gmtest/pheasant.png", () => pheasantPreviewPng is null
             ? (IResult)Results.NotFound() : Results.File(pheasantPreviewPng, "image/png"));
         application.MapPost("/api/login", async (HttpContext context) =>
