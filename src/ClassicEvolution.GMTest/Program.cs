@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Sockets;
 using System.Text.Json;
+using ClassicEvolution.GMTest;
 using ClassicEvolution.Operations;
 using ClassicEvolution.Protocol5517;
 using ClassicEvolution.Transport;
@@ -126,8 +127,8 @@ internal static class GmTestProgram
     private static void WriteHelp()
     {
         Console.WriteLine("Classic Evolution 5517 GMTest evidence probe");
-        Console.WriteLine("Binds 127.0.0.1 by default; explicit verified Hyper-V internal link-local is opt-in.
-        Console.WriteLine("Sends the confirmed 1059 seed and counts reply bytes,");
+        Console.WriteLine("Binds 127.0.0.1 by default; verified Hyper-V internal link-local is opt-in.");
+                Console.WriteLine("Sends the confirmed 1059 seed and counts reply bytes,");
         Console.WriteLine("and never logs packet payloads or credentials. This is not authentication.");
         Console.WriteLine("--realm-config <path>   Strict private GMTest descriptor");
         Console.WriteLine("--login-port <1024..65535>   GMTest observer login port (default 9958)");
