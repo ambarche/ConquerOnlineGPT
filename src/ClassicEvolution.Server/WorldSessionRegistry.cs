@@ -36,6 +36,7 @@ public sealed class WorldSessionRegistry
     public const string TestScene = "GMTest Sandbox";
     private readonly object _gate = new();
     private readonly Dictionary<Guid, WorldEntry> _byCharacter = new();
+    private readonly HashSet<Guid> _outOfWorldTransitions = new();
     private readonly WorldEntryLocation _entryPoint;
     private readonly DMapFloor? _collision;
     private readonly WorldEntity[] _entities;
@@ -180,7 +181,7 @@ public sealed class WorldSessionRegistry
             throw new ArgumentException("Character and transport session IDs are required.");
         lock (_gate)
         {
-            if (_byCharacter.ContainsKey(characterId))
+            if (_byCharacter.ContainsKey(characterId) || _outOfWorldTransitions.Contains(characterId))
             {
                 entry = null;
                 return false;
@@ -195,6 +196,24 @@ public sealed class WorldSessionRegistry
                 _entryPoint.MapId, _entryPoint.Mode, name);
             _byCharacter.Add(characterId, entry);
             return true;
+        }
+    }
+
+    // Reserve an out-of-world transition across the asynchronous durable write.
+    // Entry and transitions share the same gate; no lock is held during database I/O.
+    public async Task<T?> TryRunOutOfWorldAsync<T>(Guid characterId, Func<Task<T?>> operation)
+        where T : class
+    {
+        lock (_gate)
+        {
+            if (characterId == Guid.Empty || _byCharacter.ContainsKey(characterId) ||
+                !_outOfWorldTransitions.Add(characterId))
+                return null;
+        }
+        try { return await operation(); }
+        finally
+        {
+            lock (_gate) _outOfWorldTransitions.Remove(characterId);
         }
     }
 
