@@ -93,6 +93,17 @@
           "xunit.extensibility.core": "[2.9.3]"
         }
       },
+      "classicevolution.gmtest": {
+        "type": "Project",
+        "dependencies": {
+          "ClassicEvolution.Operations": "[1.0.0, )",
+          "ClassicEvolution.Protocol5517": "[1.0.0, )",
+          "ClassicEvolution.Transport": "[1.0.0, )"
+        }
+      },
+      "classicevolution.operations": {
+        "type": "Project"
+      },
       "classicevolution.protocol5517": {
         "type": "Project",
         "dependencies": {
