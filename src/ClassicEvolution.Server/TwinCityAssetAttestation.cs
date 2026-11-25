@@ -123,7 +123,9 @@ public static class TwinCityAssetAttestation
         VerifyFingerprint(newplainDMap, expectedMapLength, expectedMapSha256,
             256L * 1024 * 1024, "newplain.DMap");
 
-        var entries = GameMapIndex.Read(gameMapIndex);
+        var entries = client5517Index
+            ? GameMapIndex.Read5517Client(gameMapIndex)
+            : GameMapIndex.Read(gameMapIndex);
         GameMapEntry twin = client5517Index
             ? GameMapIndex.RequireTwinCity5517(entries)
             : GameMapIndex.RequireTwinCity(entries);
