@@ -1,0 +1,43 @@
+{
+  "date": "2026-11-25",
+  "serverSource": "9410303adb97323ca280d01380cf1f7be0da498f",
+  "previousMain": "f25ae2ec14d1255e85ea6f18e1b759e8caa498a2",
+  "root": "D:\\CQ GPT\\TwinCityEvidence\\NativeLogin-v1",
+  "build": {
+    "sdk": "10.0.404",
+    "configuration": "Release",
+    "errors": 0,
+    "warnings": 0
+  },
+  "test": {
+    "clientPid": 24924,
+    "serverPid": 17344,
+    "clientExit": 0,
+    "runnerExit": 0,
+    "nativeWinForms": true,
+    "invalidLoginRejected": true,
+    "validLogin": true,
+    "handoffAccepted": true,
+    "characterList": true,
+    "passwordCleared": true,
+    "disconnect": true,
+    "isolatedDatabase": true,
+    "serverStopped": true,
+    "ownerPid": 23812,
+    "ownerHttp": 200
+  },
+  "files": {
+    "programSha256": "dbaca1371ff18bf82371873bc43ea55e5b2df4c4b2fd59b4de4a725035bab928",
+    "projectSha256": "3e828d2d0678de9fb11ecb8492677babfc708c74c83c62402e54ce1efb664464",
+    "lockSha256": "531d4cf71e5420c1c03da4c06778ba2a212c7058a3882e7a3a873ae2f811511e",
+    "runnerSha256": "a5421893a8bd6b7e9e854c0c1512bb34a4526fb935130b480d78b7e97d3a9d44",
+    "localExeSha256": "45fb9aac07a9950cfc56a219e2c8bf28742fd000ed3aef56cb6db487210773e3"
+  },
+  "limits": [
+    "fresh WinForms login probe, not original Conquer client or native game protocol",
+    "only character list, no create/select/world",
+    "no full source snapshot rehash, reused verified server",
+    "no browser, no user interaction or screenshot verification",
+    "no credentials, game assets or binaries committed"
+  ]
+}

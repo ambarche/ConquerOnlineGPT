@@ -83,3 +83,7 @@ complete. The smallest remaining practical operation is to establish a reviewed,
 reversible endpoint method for the exact hash-pinned 5517 artifact and then run
 the existing private Windows 11 seed-observation procedure. No C#, legacy build,
 source merge or gameplay phase starts from this roadmap alone.
+
+## Windows-first priority update — 2026-11-25
+
+Owner approved prioritizing the real Windows client. Preserve shared server and browser test evidence, defer browser-only presentation tasks. TD-1 original-client gate remains blocked; candidate selection remains open. The standalone fresh WinForms login probe is a tested fallback, not a selected game client, original-protocol adapter or TD-1 completion. Next: authorized access to actual 5165 files and read-only candidate preflight, then isolated real-client login only when trust and private endpoint gates pass.

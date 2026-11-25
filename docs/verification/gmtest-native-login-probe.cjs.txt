@@ -1,0 +1,26 @@
+const fs=require('fs'),path=require('path'),cp=require('child_process'),net=require('net'),crypto=require('crypto');
+const base=path.dirname(__dirname),root=__dirname,join=(...p)=>path.join(base,...p),dotnet=join('dotnet-portable','dotnet.exe');
+const env={...process.env},wait=ms=>new Promise(r=>setTimeout(r,ms));
+function run(exe,args){const r=cp.spawnSync(exe,args,{env,stdio:'inherit',windowsHide:true,timeout:60000});if(r.status!==0)throw Error('Subprocess failed: '+path.basename(exe)+' exit '+r.status);}
+function port(){return new Promise((resolve,reject)=>{const s=net.createServer();s.on('error',reject);s.listen(0,'127.0.0.1',()=>{const p=s.address().port;s.close(()=>resolve(p));});});}
+async function main(){let child;try{
+const db='classic_native_'+crypto.randomBytes(6).toString('hex');
+env.PGPASSWORD=fs.readFileSync(join('PrivateGMTestPostgres18_20261125','initdb-password.private'),'utf8').trim();
+run(join('postgres-core-portable','pgsql','bin','createdb.exe'),['-h','127.0.0.1','-p','15432','-U','postgres','-T','template0',db]);
+env.CLASSIC_EVOLUTION_GMTEST_DATABASE='Host=127.0.0.1;Port=15432;Database='+db+';Username=postgres;Password='+env.PGPASSWORD;
+console.log('Isolated database: '+db);
+const seed=join('Walking-19ad3f5','tools','OwnerPreviewSeed','bin','Release','net10.0','ClassicEvolution.GMTestPhysicalProcessProbe.dll'),note=path.join(root,'native-account-'+db+'.private');
+run(dotnet,[seed,note]);const lines=fs.readFileSync(note,'utf8').split(/\r?\n/);
+const clientEnv={...process.env,CQ_NATIVE_PROBE_LOGIN:lines.find(x=>x.startsWith('Login: ')).slice(7),CQ_NATIVE_PROBE_PASSWORD:lines.find(x=>x.startsWith('Password: ')).slice(10),CQ_NATIVE_PROBE_OUTPUT:path.join(root,'native-proof-'+db+'.json')};
+delete clientEnv.CLASSIC_EVOLUTION_GMTEST_DATABASE;delete clientEnv.PGPASSWORD;
+const browser=await port();let transport=await port();while(transport===browser)transport=await port();
+const source=join('PheasantResponse-a9f186dd');
+const log=fs.openSync(path.join(root,'server-'+db+'.log'),'w'),err=fs.openSync(path.join(root,'server-'+db+'.err'),'w');
+child=cp.spawn(dotnet,[path.join(source,'src','ClassicEvolution.Server','bin','Release','net10.0','ClassicEvolution.Server.dll'),'--run','--listen-port',String(transport),'--browser-login-port',String(browser),'--server-config',path.join(source,'config','server.json'),'--realm-config',path.join(source,'config','realms','gmtest.json')],{env,cwd:source,stdio:['ignore',log,err],windowsHide:true});
+fs.closeSync(log);fs.closeSync(err);let ready=false;for(let i=0;i<80;i++){if(child.exitCode!==null)throw Error('Server exited '+child.exitCode);try{if((await fetch('http://127.0.0.1:'+browser+'/login')).status===200){ready=true;break;}}catch{}await wait(150);}if(!ready)throw Error('Server not ready');
+console.log('Isolated server PID='+child.pid);
+const client=cp.spawn(dotnet,[path.join(root,'tools','ClassicEvolution.WindowsLogin','bin','Release','net10.0-windows','ClassicEvolution.WindowsLogin.dll'),'--probe',String(browser)],{env:clientEnv,stdio:'ignore'});
+const code=await new Promise((resolve,reject)=>{const t=setTimeout(()=>{client.kill();reject(Error('Native test timed out'));},45000);client.on('exit',c=>{clearTimeout(t);resolve(c);});client.on('error',e=>{clearTimeout(t);reject(e);});});
+const result=JSON.parse(fs.readFileSync(clientEnv.CQ_NATIVE_PROBE_OUTPUT,'utf8'));console.log(JSON.stringify({clientPid:client.pid,exit:code,...result}));if(code!==0||result.status!=='PASS')throw Error('Native login probe failed');
+}finally{if(child&&child.exitCode===null){child.kill();await new Promise(r=>child.once('exit',r));}console.log('Owner HTTP='+ (await fetch('http://127.0.0.1:18080/login')).status);}}
+main().catch(e=>{console.error(e.message);process.exitCode=2;});
