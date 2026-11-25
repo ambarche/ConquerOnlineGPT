@@ -1014,10 +1014,14 @@ public sealed class BrowserLoginHttpTests
             // Fresh isolated World fixture for the UI scenario; no reset of the defeated monster.
             int browserPort = FindAvailablePort();
             await using var browserItems = await PostgresItemStore.OpenAsync(connection, "gmtest");
+            await using var browserSilver = await PostgresSilverLedger.OpenAsync(connection, "gmtest");
             var browserWorld = new WorldSessionRegistry(TwinCityWorldEntryLoader.ValidatePortalForGmtest(floor, 4, 4), floor,
-                enableTestEntities: true, enableTestCombat: true, createTestDrop: browserItems.TryCreateDrop);
+                enableTestEntities: true, enableTestCombat: true, testKillExperience:7,
+                settleCombined:(intent,amount)=>browserItems.TrySettleCombined(intent,tx=>
+                    characters.ApplyGmtestProgress(tx,intent.GrantId,intent.CharacterId,amount,[]),
+                    tx=>browserSilver.ApplyCredit(tx,intent.GrantId,intent.CharacterId,11)));
             await using var browserHost = await BrowserLoginHost.StartAsync(browserPort, authentication, handoff, characters,
-                worldRegistry: browserWorld, items: browserItems, testInventoryCapacity: 1, testEquipment: true);
+                worldRegistry: browserWorld, items: browserItems, testInventoryCapacity: 1, testEquipment: true, silverLedger:browserSilver);
             string suffix = Guid.NewGuid().ToString("N")[..12];
             string browserLogin = "npc-browser-" + suffix, browserPassword = Guid.NewGuid().ToString("N");
             await accounts.CreateAsync(browserLogin, hasher.Hash(browserPassword));
@@ -1045,6 +1049,7 @@ public sealed class BrowserLoginHttpTests
             Assert.Contains("NPC_CHROME_PASS", output);
             Assert.Contains("COMBAT_CHROME_PASS", output);
             Assert.Contains("ITEMS_CHROME_PASS", output);
+            Assert.Contains("SILVER_CHROME_PASS", output);
             Assert.True(File.Exists(start.Environment["CQ_ITEMS_SCREENSHOT"]));
             // Browser proof additionally verifies server-confirmed re-entry; the existing DB tests cover durable reopen.
             Assert.True(File.Exists(start.Environment["CQ_COMBAT_SCREENSHOT"]));
