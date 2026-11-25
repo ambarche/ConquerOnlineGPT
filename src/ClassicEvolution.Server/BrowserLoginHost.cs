@@ -434,6 +434,17 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                                         text = rebornGuideLease.HasValue ? "Choose a new class to perform a Test Reborn. Successful Reborn returns you to character selection." : dialogue.Text,
                                         rebornAvailable = rebornGuideLease.HasValue });
                                 break;
+                            case "useTestRetainedMagicShield":
+                                bool shieldAuthorized = world.TestRetainedMagicShieldEnabled && activeWorld is not null &&
+                                    selectedCharacterId == activeWorld.CharacterId && world.IsCurrent(activeWorld) &&
+                                    await characters.CanUseGmtestRetainedSkillAsync(session.AccountId,
+                                        activeWorld.CharacterId, GmtestWaterSkill.MagicShield, context.RequestAborted);
+                                var shield = world.TryTestRetainedMagicShield(activeWorld, shieldAuthorized);
+                                response = shield is null
+                                    ? JsonSerializer.Serialize(new { status = "RetainedMagicShieldDenied", message = "Retained Magic Shield unavailable." })
+                                    : JsonSerializer.Serialize(new { status = "RetainedMagicShieldApplied", x = activeWorld!.X,
+                                        y = activeWorld.Y, viewport = ToBrowserViewport(world.GetViewport(activeWorld)) });
+                                break;
                             case "useTestRetainedCure":
                                 // Do not accept a client-supplied character, skill grant, amount or target.
                                 bool cureAuthorized = world.TestRetainedCureEnabled && activeWorld is not null &&
@@ -783,8 +794,8 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                 projection.peers, projection.peersTruncated, projection.entities, projection.entitiesTruncated,
                 playerVitals = vitals.DeathId is Guid deathId
                     ? (object)new { health = vitals.Health, maxHealth = vitals.MaxHealth, defeated = vitals.Defeated,
-                        deathId, reviveReady = vitals.ReviveReady }
-                    : new { health = vitals.Health, maxHealth = vitals.MaxHealth, defeated = vitals.Defeated } }
+                        deathId, reviveReady = vitals.ReviveReady, testMagicShieldActive = vitals.TestMagicShieldActive }
+                    : new { health = vitals.Health, maxHealth = vitals.MaxHealth, defeated = vitals.Defeated, testMagicShieldActive = vitals.TestMagicShieldActive } }
             : projection;
     }
 
