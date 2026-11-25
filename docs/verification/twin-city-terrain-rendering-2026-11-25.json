@@ -1,0 +1,89 @@
+{
+  "date": "2026-11-25",
+  "source": "e80d39de1d16516420c8ad5ceef330a7d0ac7d32",
+  "merge": "692b42a23c5f703e35d57fbb5824703ed83bf756",
+  "pr": 20,
+  "ci": {
+    "run": 45544129424,
+    "job": 138969501748,
+    "conclusion": "success"
+  },
+  "physical": {
+    "device": "authorized Windows Ambaroski",
+    "snapshot": "75/75 selected source hashes",
+    "build": "0 errors, 0 warnings",
+    "browser": "Chrome/158.0.8127.37",
+    "profiles": 2,
+    "mapId": 1002,
+    "distinctColors": 56164,
+    "opaquePixels": 390933,
+    "spawnPixel": [
+      352,
+      248
+    ],
+    "playerA": [
+      336,
+      256
+    ],
+    "playerB": [
+      368,
+      256
+    ],
+    "peerMarkers": "PASS",
+    "leave": "PASS",
+    "dbStopped": true,
+    "dbListening": false,
+    "screenshots": [
+      {
+        "file": "terrain-proof-a.png",
+        "bytes": 639429,
+        "sha256": "15fe0673334ca0cc73a54ad108c1504cdaf0698c42a0ec355151de51efe2b00e"
+      },
+      {
+        "file": "terrain-proof-b.png",
+        "bytes": 639619,
+        "sha256": "e52a7150fe1b626772e3df7b4a3cfaf2423133a660a7d0b40171d14b61b2fff6"
+      }
+    ],
+    "localRoot": "D:\\CQ GPT\\TwinCityEvidence\\Terrain-a0e0d1ad"
+  },
+  "terrain": {
+    "source": "local 5517 client",
+    "pulSha256": "8ad78f80809e97f20051d3169070895317cb7a1d5a4cffdab001ac54ab9e1fc5",
+    "aniSha256": "a68959b8ed7d70d85e728f9b737593ff253ab7a313326e8be9c4a0768a9b354e",
+    "wdfSha256": "fc628e4adeb7de48b0b7cde3c7793c7177a289a6defe9b90a33a1f683dcdb132",
+    "tiles": 24,
+    "uniqueTextures": 24,
+    "formats": [
+      "DXT1",
+      "DXT3"
+    ],
+    "dimensions": [
+      1536,
+      1024
+    ],
+    "origin": [
+      14080,
+      5888
+    ],
+    "pngSha256": "47a6a88fb0c0d390f3f264de8820b69cd8a9499526dfc8e91d3836973655c72e",
+    "pngBytes": 1925939,
+    "localExtractor": "build-terrain.cjs",
+    "extractorSha256": "e37fff299e2011769bac9f8ddcfec79f05a4eae79beb4a3b1cb49ce62ed21114",
+    "formatReference": "deklol/Preservation-CO-Client @ 090541d10d8a7d001fe804dd1c23325c344f861d (Apache-2.0); asset rights separate, no source copied into repo from reference",
+    "localTileManifest": "twin-city-terrain.png.json",
+    "tileManifestSha256": "00a0278d78164b30a4e6b3e0643e158a7390dbd3748942dd8240461b26083624"
+  },
+  "harness": {
+    "browser": "docs/verification/twin-city-chrome-terrain-probe.cjs.txt",
+    "process": "docs/verification/twin-city-chrome-visibility-process-probe.cs.txt",
+    "environment": "CLASSIC_EVOLUTION_GMTEST_TERRAIN_PNG points to local generated PNG; private database and physical root as prior test"
+  },
+  "limits": [
+    "fixed bounded base terrain crop",
+    "character markers only",
+    "no original character models or full map/cover occlusion",
+    "original/derived assets remain local",
+    "no native client or combat changes"
+  ]
+}
