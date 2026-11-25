@@ -70,7 +70,8 @@ public sealed class BrowserLoginHost : IAsyncDisposable
         string page = LoginPage.Replace("data-items=\"off\"", items is not null ? "data-items=\"on\"" : "data-items=\"off\"")
             .Replace("data-inventory=\"off\"", items is not null && testInventoryCapacity.HasValue ? "data-inventory=\"on\"" : "data-inventory=\"off\"")
             .Replace("data-equipment=\"off\"", items is not null && testEquipment && testInventoryCapacity.HasValue ? "data-equipment=\"on\"" : "data-equipment=\"off\"")
-            .Replace("data-silver=\"off\"", silverLedger is not null ? "data-silver=\"on\"" : "data-silver=\"off\"");
+            .Replace("data-silver=\"off\"", silverLedger is not null ? "data-silver=\"on\"" : "data-silver=\"off\"")
+            .Replace("data-skill=\"off\"", world.TestSkillEnabled ? "data-skill=\"on\"" : "data-skill=\"off\"");
         application.MapGet("/login", () => Results.Content(page, "text/html; charset=utf-8"));
         application.MapGet("/gmtest/terrain.png", () => terrainPng is null
             ? (IResult)Results.NotFound() : Results.File(terrainPng, "image/png"));
@@ -398,7 +399,9 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                                         viewport = ToBrowserViewport(world.GetViewport(activeWorld)) })
                                     : hit is null
                                     ? JsonSerializer.Serialize(new { status = "MonsterAttackDenied",
-                                        message = "Monster unavailable. Move next to a living test monster." })
+                                        message = action == "useTestSkill"
+                                             ? "Test skill unavailable. Check range, target and cooldown."
+                                             : "Monster unavailable. Move next to a living test monster." })
                                     : JsonSerializer.Serialize(new { status = "MonsterHit", entityId = hit.EntityId,
                                         damage = hit.Damage, health = hit.Health, maxHealth = hit.MaxHealth,
                                         defeated = hit.Defeated, x = activeWorld!.X, y = activeWorld.Y,
@@ -771,7 +774,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                 <p id="world-peers">Nearby characters: none</p>
                 <p id="world-entities">Nearby NPCs and monsters: none</p>
                 <div id="npc-targets" aria-label="Nearby NPCs"></div>
-                <div id="monster-targets" aria-label="Nearby test monsters"></div>
+                <div id="monster-targets" data-skill="off" aria-label="Nearby test monsters"></div>
                 <p id="combat-result" role="status"></p>
                 <p id="silver-balance" data-silver="off" role="status" aria-live="polite" hidden></p>
                 <section id="item-panel" data-items="off" data-inventory="off" data-equipment="off" data-state="idle" hidden aria-label="GMTest items">
@@ -957,17 +960,21 @@ public sealed class BrowserLoginHost : IAsyncDisposable
           }
           let attackPending=null;
           let monsterTargetKey='';
-          function requestAttack(id) {
-            if(!visibleWorld || attackPending!==null || movePending ||
+          const skillEnabled=monsterTargets.dataset.skill==='on';
+          let pendingSkill=false;
+          function requestAttack(id, useSkill=false) {
+            if((useSkill && !skillEnabled) || !visibleWorld || attackPending!==null || movePending ||
                 gameConnection?.readyState!==WebSocket.OPEN) return;
             if(!(visibleWorld.view.entities || []).some(e=>e.kind==='monster' && e.id===id && e.health>0)) return;
             closeNpc();
-            attackPending=id;
-            gameConnection.send(JSON.stringify({action:'attackMonster',entityId:id}));
+            attackPending=id; pendingSkill=useSkill;
+            gameConnection.send(JSON.stringify({action:useSkill?'useTestSkill':'attackMonster',entityId:id}));
           }
           monsterTargets.addEventListener('click',event=>{
+            const skill=event.target.closest('button[data-skill-target]');
+            if(skill && !skill.disabled) { requestAttack(Number(skill.dataset.skillTarget),true); return; }
             const button=event.target.closest('button[data-monster-id]');
-            if(button) requestAttack(Number(button.dataset.monsterId));
+            if(button && !button.disabled) requestAttack(Number(button.dataset.monsterId));
           });
           let npcPending = null;
           let npcTargetKey = '';
@@ -1149,7 +1156,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
             visibleWorld = null;
             closeNpc();
             npcTargetKey=''; npcTargets.replaceChildren();
-            attackPending=null; monsterTargetKey=''; monsterTargets.replaceChildren(); combatResult.textContent='';
+            attackPending=null; pendingSkill=false; monsterTargetKey=''; monsterTargets.replaceChildren(); combatResult.textContent='';
             presentation.clear();
             monsterPresentation.clear();
             delete terrainMap.dataset.pheasantResponseSequence;
@@ -1243,12 +1250,16 @@ public sealed class BrowserLoginHost : IAsyncDisposable
             const monsterKey=JSON.stringify(monsters);
             if(monsterKey!==monsterTargetKey) {
               monsterTargetKey=monsterKey;
-              monsterTargets.replaceChildren(...monsters.map(e=>{
+              monsterTargets.replaceChildren(...monsters.flatMap(e=>{
                 const button=document.createElement('button');
                 button.type='button'; button.dataset.monsterId=String(e.id);
                 button.disabled=e.health===0;
                 button.textContent=(e.health===0?'Defeated: ':'Attack ')+e.name+' (HP '+e.health+'/'+e.maxHealth+')';
-                return button;
+                if(!skillEnabled) return [button];
+                const skill=document.createElement('button');
+                skill.type='button'; skill.dataset.skillTarget=String(e.id);
+                skill.disabled=e.health===0; skill.textContent='Use Test Skill on '+e.name;
+                return [button,skill];
               }));
             }
             worldMap.dataset.playerX = String(result.x);
@@ -1409,18 +1420,19 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                     refreshItems();
                   } else if (result.status === 'MonsterHit') {
                     if(visibleWorld && attackPending===result.entityId) {
-                      attackPending=null;
+                      const usedSkill=pendingSkill;
+                      attackPending=null; pendingSkill=false;
                       drawWorld(result);
                       if(Number.isSafeInteger(result.totalExperience) && currentCharacter)
                         showCharacter({...currentCharacter, experience: result.totalExperience, level: result.level ?? currentCharacter.level});
                       if(result.defeated) { refreshItems(); refreshSilver(); }
                       combatResult.textContent=result.defeated ? 'Test Monster defeated.'+
                         (result.experienceAwarded ? ' EXP +'+result.experienceAwarded+'.' : '') :
-                        'Hit: '+result.damage+' damage. HP '+result.health+'/'+result.maxHealth+'.';
+                        (usedSkill?'Test skill hit: ':'Hit: ')+result.damage+' damage. HP '+result.health+'/'+result.maxHealth+'.';
                     }
                   } else if (result.status === 'MonsterAttackDenied') {
                     if(attackPending!==null) {
-                      attackPending=null;
+                      attackPending=null; pendingSkill=false;
                       combatResult.textContent=result.message;
                     }
                   } else if (result.status === 'NpcDialogue') {

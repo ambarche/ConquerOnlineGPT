@@ -354,6 +354,8 @@ public sealed class WorldSessionRegistry
     // World owns the shared entity state and its lock. The existing Gameplay
     // damage application owns the health transition. No client-supplied damage,
     // position, rewards or player health are accepted.
+    public bool TestSkillEnabled => _testSkillCooldown.HasValue;
+
     // Synthetic active skill exercises the same authoritative attack and reward path.
     // No classic skill ID, mana, damage formula or class rule is implied.
     public GmtestMonsterHit? TryTestSkill(WorldEntry? lease, uint entityId)

@@ -1017,6 +1017,7 @@ public sealed class BrowserLoginHttpTests
             await using var browserSilver = await PostgresSilverLedger.OpenAsync(connection, "gmtest");
             var browserWorld = new WorldSessionRegistry(TwinCityWorldEntryLoader.ValidatePortalForGmtest(floor, 4, 4), floor,
                 enableTestEntities: true, enableTestCombat: true, testKillExperience:7,
+                testSkillCooldown:TimeSpan.FromSeconds(5),
                 settleCombined:(intent,amount)=>browserItems.TrySettleCombined(intent,tx=>
                     characters.ApplyGmtestProgress(tx,intent.GrantId,intent.CharacterId,amount,[]),
                     tx=>browserSilver.ApplyCredit(tx,intent.GrantId,intent.CharacterId,11)));
@@ -1050,6 +1051,7 @@ public sealed class BrowserLoginHttpTests
             Assert.Contains("COMBAT_CHROME_PASS", output);
             Assert.Contains("ITEMS_CHROME_PASS", output);
             Assert.Contains("SILVER_CHROME_PASS", output);
+            Assert.Contains("SKILL_CHROME_PASS", output);
             Assert.True(File.Exists(start.Environment["CQ_ITEMS_SCREENSHOT"]));
             // Browser proof additionally verifies server-confirmed re-entry; the existing DB tests cover durable reopen.
             Assert.True(File.Exists(start.Environment["CQ_COMBAT_SCREENSHOT"]));
