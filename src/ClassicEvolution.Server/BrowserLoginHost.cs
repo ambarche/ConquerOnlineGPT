@@ -69,7 +69,8 @@ public sealed class BrowserLoginHost : IAsyncDisposable
         application.MapGet("/", () => Results.Redirect("/login"));
         string page = LoginPage.Replace("data-items=\"off\"", items is not null ? "data-items=\"on\"" : "data-items=\"off\"")
             .Replace("data-inventory=\"off\"", items is not null && testInventoryCapacity.HasValue ? "data-inventory=\"on\"" : "data-inventory=\"off\"")
-            .Replace("data-equipment=\"off\"", items is not null && testEquipment && testInventoryCapacity.HasValue ? "data-equipment=\"on\"" : "data-equipment=\"off\"");
+            .Replace("data-equipment=\"off\"", items is not null && testEquipment && testInventoryCapacity.HasValue ? "data-equipment=\"on\"" : "data-equipment=\"off\"")
+            .Replace("data-silver=\"off\"", silverLedger is not null ? "data-silver=\"on\"" : "data-silver=\"off\"");
         application.MapGet("/login", () => Results.Content(page, "text/html; charset=utf-8"));
         application.MapGet("/gmtest/terrain.png", () => terrainPng is null
             ? (IResult)Results.NotFound() : Results.File(terrainPng, "image/png"));
@@ -772,6 +773,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                 <div id="npc-targets" aria-label="Nearby NPCs"></div>
                 <div id="monster-targets" aria-label="Nearby test monsters"></div>
                 <p id="combat-result" role="status"></p>
+                <p id="silver-balance" data-silver="off" role="status" aria-live="polite" hidden></p>
                 <section id="item-panel" data-items="off" data-inventory="off" data-equipment="off" data-state="idle" hidden aria-label="GMTest items">
                   <div class="item-heading"><h2>Items</h2><button id="refresh-items" type="button">Refresh</button></div>
                   <p id="item-status" role="status" aria-live="polite"></p>
@@ -814,6 +816,30 @@ public sealed class BrowserLoginHost : IAsyncDisposable
           const npcText = document.getElementById('npc-text');
           const monsterTargets=document.getElementById('monster-targets');
           const combatResult=document.getElementById('combat-result');
+          const silverBalance=document.getElementById('silver-balance');
+          const silverEnabled=silverBalance.dataset.silver==='on';
+          let silverPending=false, silverRefreshAgain=false;
+          function clearSilver() {
+            silverPending=false; silverRefreshAgain=false;
+            silverBalance.hidden=true; silverBalance.textContent='';
+          }
+          function refreshSilver() {
+            if(!silverEnabled || !visibleWorld || gameConnection?.readyState!==WebSocket.OPEN) return;
+            if(silverPending) { silverRefreshAgain=true; return; }
+            silverPending=true;
+            silverBalance.hidden=false;
+            silverBalance.textContent='Silver: loading...';
+            gameConnection.send(JSON.stringify({action:'readSilver'}));
+          }
+          function receiveSilver(result) {
+            if(result.status!=='SilverBalance' && result.status!=='SilverDenied') return false;
+            if(!visibleWorld || !silverPending) return true;
+            silverPending=false;
+            silverBalance.textContent=result.status==='SilverBalance' && Number.isSafeInteger(result.silver) && result.silver>=0
+              ? 'Silver: '+result.silver : 'Silver unavailable.';
+            if(silverRefreshAgain) { silverRefreshAgain=false; refreshSilver(); }
+            return true;
+          }
           const itemPanel=document.getElementById('item-panel');
           const itemStatus=document.getElementById('item-status');
           const groundItems=document.getElementById('ground-items');
@@ -1117,7 +1143,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
             gameConnection.send(JSON.stringify({ action: 'revive', deathId: v.deathId }));
           });
           function clearWorld() {
-            clearItems();
+            clearItems(); clearSilver();
             revivePending=false; reviveButton.hidden=true; reviveButton.disabled=true;
             document.getElementById('player-vitals').hidden = true;
             visibleWorld = null;
@@ -1343,7 +1369,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                 socket.addEventListener('message', (message) => {
                   if (gameConnection !== socket) return;
                   const result = JSON.parse(message.data);
-                  if (receiveItems(result)) return;
+                  if (receiveItems(result) || receiveSilver(result)) return;
                   if (result.status === 'Connected') {
                     status.textContent = 'Account connected. Loading character...';
                     socket.send(JSON.stringify({ action: 'listCharacters' }));
@@ -1363,7 +1389,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                     drawWorld(result);
                     setMovePending(false);
                     if(result.character) showCharacter(result.character);
-                    refreshItems();
+                    refreshItems(); refreshSilver();
                     status.textContent = result.mapId === 1002 ? 'Entered Twin City GMTest.' : 'Entered GMTest sandbox.';
                   } else if (result.status === 'PlayerRevived') {
                     revivePending=false;
@@ -1387,7 +1413,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                       drawWorld(result);
                       if(Number.isSafeInteger(result.totalExperience) && currentCharacter)
                         showCharacter({...currentCharacter, experience: result.totalExperience, level: result.level ?? currentCharacter.level});
-                      if(result.defeated) refreshItems();
+                      if(result.defeated) { refreshItems(); refreshSilver(); }
                       combatResult.textContent=result.defeated ? 'Test Monster defeated.'+
                         (result.experienceAwarded ? ' EXP +'+result.experienceAwarded+'.' : '') :
                         'Hit: '+result.damage+' damage. HP '+result.health+'/'+result.maxHealth+'.';
