@@ -1,0 +1,44 @@
+{
+  "date": "2026-11-25",
+  "scope": "owner-approved bounded Old Jump reference validation, not gameplay implementation",
+  "baseline": "58ecebd4271d0fbf57d02e49d31e31c02f1a1216",
+  "official": [
+    {
+      "url": "https://co.99.com/content/2008-09-16/20080916180652547.shtml",
+      "date": "2008-09-16",
+      "finding": "Official release of patch 5065; no measured jump constants."
+    },
+    {
+      "url": "https://co.99.com/content/2009-01-07/20090107182907847.shtml",
+      "date": "2009-01-07",
+      "finding": "Publisher confirms new Ninja-era jump increased speed versus original, with player-reported class balance concerns; no measured original cadence."
+    }
+  ],
+  "static_comparison": {
+    "repo": "deklol/Preservation-CO-Client",
+    "commit": "090541d10d8a7d001fe804dd1c23325c344f861d",
+    "repository_license_metadata": "Apache-2.0; no code or assets copied; asset rights separate",
+    "files": [
+      "docs/movement.md",
+      "crates/sandbox/src/movement.rs",
+      "crates/sandbox/src/motion_math.rs"
+    ],
+    "observed": "Modern offline reconstruction uses motion action 130, Euclidean maximum 16 cells, elevation/path checks and animation-derived duration with 0.5 second floor. These are source observations, not approved or measured historical 5065 values.",
+    "legacy": "Existing SOURCE_FAMILY_B.md documents differing wire actions and CoFuture4267 distance 18 with an unsafe exception; no historical runtime validation."
+  },
+  "availability": {
+    "pc": "Online; bounded top-level check of project and known download roots did not find 5065 archive; not exhaustive",
+    "drive": "Exact name and keyword searches on both connected accounts returned no results; prior repository metadata had listed 5065.7z; current content access not verified.",
+    "native_execution": "None"
+  },
+  "acceptance": {
+    "historical_target": "confirmed qualitative speed distinction only",
+    "measured_distance": null,
+    "measured_duration": null,
+    "measured_animation": null,
+    "measured_collision": null,
+    "two_client_visibility": null
+  },
+  "result": "BLOCKED: historical quantitative reference not acquired; no production jump behavior or copied third-party content.",
+  "next": "Acquire exact 5065 reference artifact or provenance-backed pre-Ninja recording; measure frame-by-frame takeoff, landing and consecutive jumps at known map distances before approving constants. Do not launch unknown binaries or bypass trust."
+}
