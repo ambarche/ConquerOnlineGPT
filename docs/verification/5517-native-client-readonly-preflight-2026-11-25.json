@@ -1,0 +1,68 @@
+{
+  "date": "2026-11-25",
+  "scope": "Physical original 5517 Windows client preflight for approved native-client login gate",
+  "source": {
+    "private_github": "ambarche/ConquerOnlineGPT",
+    "baseline_remote_main_sha": "9114562d1d73c30aaf6e7a9229fa42e6b5a7c2ac",
+    "device": "Ambaroski, authorized Windows PC",
+    "client_root_hint": "D:/CQ GPT/5517 client"
+  },
+  "physical_artifacts": {
+    "Conquer.exe": {
+      "sha256": "b6ba5ab8573ec073ea271f57b16fa14de1c67bfb44efd5aa7cfbfc0d3b488a62",
+      "exact_match": true
+    },
+    "Server.dat": {
+      "sha256": "0b4d366786aa4498c7e470f10fd8bca716bc1d6cbda1eb3894666183f8327a90",
+      "exact_match": true
+    },
+    "version.dat": {
+      "sha256": "5078bca8d0b0f7f9d30f3c1883e2b42f6d616761d312331a6ca7dd5776d590a8",
+      "exact_match": true,
+      "version": "5517"
+    }
+  },
+  "real_windows_preflight": {
+    "command": "ClassicEvolution.GMTest.dll --preflight-5517-client <local-client-root>",
+    "release_build": "PASS: zero errors and zero warnings on Windows .NET 10.0.404",
+    "result_status": "BLOCKED",
+    "process_exit_code": 3,
+    "authenticode_status": "UnknownError",
+    "native_windows_signature_diagnostic": "An embedded signing certificate was explicitly revoked by its issuer",
+    "active_ipv4_default_gateway": true,
+    "endpoint_isolation": "NOT VERIFIED",
+    "native_client_executed": false,
+    "client_files_changed": false,
+    "network_configuration_changed": false
+  },
+  "existing_vm_prerequisites": {
+    "vm_artifact": "Conquer5517_test Hyper-V VHDX/checkpoint files present",
+    "remote_get_vm": "BLOCKED: current Desktop Commander user not authorized for Hyper-V management",
+    "network_redirect": "BLOCKED by authorized command runner; prohibited to bypass",
+    "prior_disconnected_vm_evidence": "Local 2026-11-22/23 evidence recorded disconnected guest NIC, but current guest state not accessible and cannot be assumed"
+  },
+  "security_boundaries": {
+    "no_exe_or_dll_execution": true,
+    "no_binary_patching": true,
+    "no_Server_dat_modification": true,
+    "no_firewall_or_route_mutation": true,
+    "no_credentials_or_packet_payloads_logged": true,
+    "no_public_game_server_contact": true
+  },
+  "compatibility_result": "NATIVE_CLIENT_LOGIN_NOT_TESTED",
+  "next_gate": "Authorized isolated VM and a permitted client-byte-preserving loopback endpoint test; evaluate revoked signature safety before any launch",
+  "delivery": {
+    "pull_request": 12,
+    "branch": "feature/5517-native-client-readonly-launch-gate-v1",
+    "source_manifest": "SOURCE_MANIFEST.sha256"
+  },
+  "ci": {
+    "run": 45519092434,
+    "job": 138886077880,
+    "release_solution_build": "PASS 0 warnings / 0 errors",
+    "postgresql_browser_regression": "12/12 PASS",
+    "physical_process_probe_build": "PASS 0 warnings / 0 errors",
+    "client_artifact_preflight_tests": "3/3 PASS",
+    "native_client_launch": "NOT RUN"
+  }
+}

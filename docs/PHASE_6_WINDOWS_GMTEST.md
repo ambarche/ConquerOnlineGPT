@@ -1,4 +1,6 @@
 # Phase 6 — Windows 11 private 5517 GMTest
+**2026-11-25 physical host preflight update:** The owner-authorized Windows PC has the exact SHA-256-matching 5517 `Conquer.exe`, `Server.dat` and `version.dat`. The original Windows signing certificate is reported revoked (`Get-AuthenticodeSignature`: `UnknownError`). The host has an active IPv4 default gateway, the existing isolated Hyper-V VM cannot be managed by the current Desktop Commander user, and the remote executor forbids the required `netsh` command. The new compiled GMTest `--preflight-5517-client <client-root>` performs a read-only gate and returned `BLOCKED` (exit 3) on Windows. **Do not start the client or work around a blocked command/security policy.** No native-client TCP/handshake has happened. Evidence: `docs/verification/5517-native-client-readonly-preflight-2026-11-25.json`.
+
 
 Updated 2026-11-17. This is the exact local procedure for the first physical
 client observation. It does not claim a successful login. The current probe
