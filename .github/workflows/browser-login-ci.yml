@@ -111,6 +111,12 @@ jobs:
           name: gmtest-warehouse-proof
           path: ${{ runner.temp }}/warehouse-proof.png
           if-no-files-found: error
+      - name: Preserve actual trade browser screenshot
+        uses: actions/upload-artifact@v4
+        with:
+          name: gmtest-trade-proof
+          path: ${{ runner.temp }}/trade-proof.png
+          if-no-files-found: error
       - name: Build external physical GMTest process probe (without client assets)
         run: |
           dotnet restore tools/ClassicEvolution.GMTestPhysicalProcessProbe/ClassicEvolution.GMTestPhysicalProcessProbe.csproj --locked-mode
