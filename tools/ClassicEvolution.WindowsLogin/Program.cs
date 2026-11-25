@@ -170,12 +170,12 @@ internal sealed class LoginForm : Form
         _movementEnabled = false; _jumpEnabled=false; _map.Clear(); _terrain.Clear(); _scene.Text = ""; UpdatePresentation();
     }
 
-    private void ShowWorld(JsonElement value, bool animate = false)
+    private void ShowWorld(JsonElement value, bool animate = false, bool jump = false)
     {
         int x = value.GetProperty("x").GetInt32(), y = value.GetProperty("y").GetInt32();
         uint mapId = value.GetProperty("mapId").GetUInt32();
         _map.SetViewport(value.GetProperty("viewport"), x, y, mapId);
-        if (_map.HasView && mapId == 1002) _terrain.SetPosition(_map.Player, animate);
+        if (_map.HasView && mapId == 1002) _terrain.SetPosition(_map.Player, animate, jump);
         else _terrain.Clear();
         UpdatePresentation();
         _jumpX.Value=Math.Clamp(x,0,65535); _jumpY.Value=Math.Clamp(y,0,65535);
@@ -190,7 +190,7 @@ internal sealed class LoginForm : Form
         _map.Visible = !showTerrain;
         _collisionOnly.Enabled = ready;
         _presentation.Text = showTerrain
-            ? (_terrain.HasWalk ? "Local Twin City — C3 walk preview (GMTest)" : "Local Twin City — fixed C3 test body (GMTest)")
+            ? (_terrain.HasJump ? "Local Twin City — C3 walk/jump preview (GMTest)" : _terrain.HasWalk ? "Local Twin City — C3 walk preview (GMTest)" : "Local Twin City — fixed C3 test body (GMTest)")
             : "Collision grid — green: open | purple: blocked | gold: you";
     }
 
@@ -234,6 +234,13 @@ internal sealed class LoginForm : Form
                 "2557D9AA14A7B771DF6ED332785EAA07E378239900C6FC277E0ABAB366083D2E", new Size(640,640), token);
             if (walk is not null && !IsDisposed && !_lifetime.IsCancellationRequested)
                 _terrain.SetWalkAtlas(new Bitmap(walk));
+            if (_jumpEnabled)
+            {
+                using var jump = await ReadPreviewAsync("gmtest/jump.png", 83022,
+                    "0C3D93BD710F0E513148FC17A0E60C76C7C8C84F10EA184186E129C249707DB6", new Size(800,768), token);
+                if (jump is not null && !IsDisposed && !_lifetime.IsCancellationRequested)
+                    _terrain.SetJumpAtlas(new Bitmap(jump));
+            }
         }
         catch (Exception ex) when (ex is HttpRequestException or IOException or ArgumentException or System.Runtime.InteropServices.ExternalException or OperationCanceledException)
         {
@@ -294,7 +301,7 @@ internal sealed class LoginForm : Form
                 case ("move", "WorldMoved"):
                     ShowWorld(value, animate: true); _status.Text = "Moved."; break;
                 case ("testJump","WorldJumped"):
-                    ShowWorld(value); _status.Text="Test jump accepted."; break;
+                    ShowWorld(value, jump: true); _status.Text="Test jump accepted."; break;
                 case ("leaveWorld", "WorldLeft"):
                     _inWorld = false; ClearWorld(); _status.Text = "Left GMTest world."; break;
                 default: throw new InvalidDataException("Unexpected response.");
@@ -335,11 +342,11 @@ internal sealed class LoginForm : Form
             _enter.PerformClick();
             await UntilAsync("Entered GMTest world.");
             if (!_leave.Enabled || _enter.Enabled || _scene.Text.Length == 0) throw new InvalidOperationException();
-            await ProbeJumpAsync();
+            await ProbeJumpAsync(output);
             await ProbeTerrainAndMovementAsync(output);
             _leave.PerformClick();
             await UntilAsync("Left GMTest world.");
-            if (_scene.Text.Length != 0 || !_enter.Enabled || _map.HasView || _terrain.CanPresent || _terrain.Visible || _terrain.WalkFrame != -1 || _jumpPanel.Visible || _jump.Enabled || _moves.Values.Any(b => b.Enabled)) throw new InvalidOperationException();
+            if (_scene.Text.Length != 0 || !_enter.Enabled || _map.HasView || _terrain.CanPresent || _terrain.Visible || _terrain.WalkFrame != -1 || _terrain.JumpFrame != -1 || _jumpPanel.Visible || _jump.Enabled || _moves.Values.Any(b => b.Enabled)) throw new InvalidOperationException();
             _disconnect.PerformClick();
             await UntilAsync("Disconnected.");
             _password.Text = Environment.GetEnvironmentVariable("CQ_NATIVE_PROBE_PASSWORD") ?? throw new InvalidOperationException();
@@ -363,7 +370,7 @@ internal sealed class LoginForm : Form
                 physicalMap = _probeMapId, acceptedSteps = _probeSteps, blockedStep = _probeBlocked, renderedMarker = true,
                 terrainRendered = true, characterRendered = true, terrainMoved = true, terrainCleared = true,
                 terrainBefore = _terrainBefore, terrainAfter = _terrainAfter,
-                walkRendered = true, walkDistinctFrames = _walkFrames, walkBlockedUnchanged = true, walkCleared = true, testJumpAccepted=true, testJumpCooldownDenied=true, testJumpRangeDenied=true, testJumpBlockedDenied=_probeJumpBlocked }));
+                walkRendered = true, walkDistinctFrames = _walkFrames, walkBlockedUnchanged = true, walkCleared = true, testJumpAccepted=true, testJumpCooldownDenied=true, testJumpRangeDenied=true, testJumpBlockedDenied=_probeJumpBlocked, jumpDistinctFrames=_jumpFrames, jumpFinalLanding=true, jumpCleared=true }));
             ProbeExitCode = 0;
         }
         catch (Exception ex) { if (output is not null) File.WriteAllText(output,
@@ -378,14 +385,15 @@ internal sealed class LoginForm : Form
     private Point _terrainBefore, _terrainAfter;
     private int _walkFrames;
     private bool _probeJumpBlocked;
+    private int _jumpFrames;
 
-    private async Task ProbeJumpAsync()
+    private async Task ProbeJumpAsync(string? output)
     {
-        if(!_jumpEnabled || !_jump.Enabled || !_jumpPanel.Visible || _map.MapId!=1002)
+        if(!_jumpEnabled || !_jump.Enabled || !_jumpPanel.Visible || _map.MapId!=1002 || !_terrain.HasJump)
             throw new InvalidDataException("Physical test jump fixture required.");
         var start=_map.Player;
         var target=new Point(start.X+2,start.Y);
-        int starts=_terrain.WalkStarts;
+        int starts=_terrain.WalkStarts, jumpStarts=_terrain.JumpStarts;
         async Task Request(Point p,string expected)
         {
             _jumpX.Value=p.X; _jumpY.Value=p.Y;
@@ -394,15 +402,44 @@ internal sealed class LoginForm : Form
             await UntilAsync(expected);
         }
         await Request(new Point(start.X+20,start.Y),"Test jump unavailable or blocked.");
-        if(_map.Player!=start) throw new InvalidDataException("Range denial changed position.");
+        if(_map.Player!=start || _terrain.JumpStarts!=jumpStarts) throw new InvalidDataException("Range denial changed position.");
         await Request(target,"Test jump accepted.");
-        if(_map.Player!=target || _terrain.VisualAnchor!=TerrainView.Project(target) ||
-            _terrain.WalkStarts!=starts || _terrain.WalkFrame!=-1) throw new InvalidDataException("Jump landing mismatch.");
+        if(_map.Player!=target || _terrain.SpriteAnchor!=TerrainView.Project(target) ||
+            _terrain.WalkStarts!=starts || _terrain.WalkFrame!=-1 ||
+            _terrain.JumpStarts!=jumpStarts+1 || _terrain.JumpFrame<0) throw new InvalidDataException("Jump animation not started.");
         await Request(start,"Test jump unavailable or blocked.");
-        if(_map.Player!=target) throw new InvalidDataException("Cooldown denial changed position.");
+        if(_map.Player!=target || _terrain.JumpStarts!=jumpStarts+1) throw new InvalidDataException("Cooldown denial changed position.");
+        var hashes=new HashSet<string>();
+        var frames=new HashSet<int>();
+        using(var deadline=new CancellationTokenSource(TimeSpan.FromSeconds(3)))
+        {
+            do
+            {
+                int frame=_terrain.JumpFrame;
+                if(frame>=0 && frames.Add(frame))
+                {
+                    using var bitmap=CaptureTerrain();
+                    using var memory=new MemoryStream();
+                    bitmap.Save(memory,System.Drawing.Imaging.ImageFormat.Png);
+                    hashes.Add(Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(memory.ToArray())));
+                    if(output is not null && frames.Count<=4) bitmap.Save(output+".jump-"+frame+".png",System.Drawing.Imaging.ImageFormat.Png);
+                }
+                await Task.Delay(15,deadline.Token);
+            } while(_terrain.JumpFrame>=0);
+        }
+        _jumpFrames=hashes.Count;
+        if(_jumpFrames<2 || _terrain.VisualAnchor!=TerrainView.Project(target) || _terrain.JumpFrame!=-1)
+            throw new InvalidDataException("Jump render or final landing mismatch.");
         await Task.Delay(1600);
         await Request(start,"Test jump accepted.");
-        if(_map.Player!=start) throw new InvalidDataException("Return jump mismatch.");
+        if(_map.Player!=start || _terrain.JumpStarts!=jumpStarts+2) throw new InvalidDataException("Return jump mismatch.");
+        // Leave while the animation is active, then enter the same session again.
+        _leave.PerformClick();
+        await UntilAsync("Left GMTest world.");
+        if(_terrain.JumpFrame!=-1 || _terrain.CanPresent) throw new InvalidDataException("Jump not cleared on leave.");
+        _enter.PerformClick();
+        await UntilAsync("Entered GMTest world.");
+        if(_map.Player!=start || _terrain.JumpFrame!=-1) throw new InvalidDataException("Jump restarted on entry.");
         await Task.Delay(1600);
     }
 
@@ -469,12 +506,13 @@ internal sealed class LoginForm : Form
         if (_map.Player != before || _probeSteps == 0 || before == start) throw new InvalidDataException("Collision state mismatch.");
         if (_terrain.WalkStarts != startsBefore || _terrain.WalkFrame != -1 || _terrain.VisualAnchor != visualBefore)
             throw new InvalidDataException("Denied step started walk.");
+        int jumpStartsBefore=_terrain.JumpStarts;
         _jumpX.Value=CollisionView.Step(before,denied).X;
         _jumpY.Value=CollisionView.Step(before,denied).Y;
         _status.Text="Testing blocked jump...";
         _jump.PerformClick();
         await UntilAsync("Test jump unavailable or blocked.");
-        if(_map.Player!=before || _terrain.VisualAnchor!=visualBefore) throw new InvalidDataException("Blocked jump moved.");
+        if(_map.Player!=before || _terrain.VisualAnchor!=visualBefore || _terrain.JumpStarts!=jumpStartsBefore || _terrain.JumpFrame!=-1) throw new InvalidDataException("Blocked jump moved.");
         _probeJumpBlocked=true;
         _probeBlocked = true;
         _collisionOnly.Checked = true;
@@ -624,7 +662,7 @@ internal sealed class CollisionView : Control
 
 internal sealed class TerrainView : Control
 {
-    private Bitmap? _terrain, _character, _walk;
+    private Bitmap? _terrain, _character, _walk, _jumpAtlas;
     private readonly System.Windows.Forms.Timer _walkTimer = new() { Interval = 15 };
     private Point _from;
     private long _walkStart;
@@ -638,7 +676,10 @@ internal sealed class TerrainView : Control
     public bool HasWalk => _walk is not null;
     public int WalkFrame { get; private set; } = -1;
     public int WalkStarts { get; private set; }
-    public Point VisualAnchor => WalkFrame < 0 ? SpriteAnchor :
+    public bool HasJump => _jumpAtlas is not null;
+    public int JumpFrame { get; private set; } = -1;
+    public int JumpStarts { get; private set; }
+    public Point VisualAnchor => WalkFrame < 0 && JumpFrame < 0 ? SpriteAnchor :
         new((int)Math.Round(_from.X+(SpriteAnchor.X-_from.X)*_progress),
             (int)Math.Round(_from.Y+(SpriteAnchor.Y-_from.Y)*_progress));
 
@@ -649,11 +690,12 @@ internal sealed class TerrainView : Control
         {
             _progress = Math.Clamp(System.Diagnostics.Stopwatch.GetElapsedTime(_walkStart).TotalMilliseconds/PreviewMs,0,1);
             if (_progress >= 1) StopWalk();
-            else { WalkFrame = Math.Min(19,(int)(_progress*20)); Invalidate(); }
+            else { if(JumpFrame>=0) JumpFrame=Math.Min(19,(int)(_progress*20)); else WalkFrame=Math.Min(19,(int)(_progress*20)); Invalidate(); }
         };
     }
-    private void StopWalk() { _walkTimer.Stop(); _progress=1; WalkFrame=-1; Invalidate(); }
+    private void StopWalk() { _walkTimer.Stop(); _progress=1; WalkFrame=-1; JumpFrame=-1; Invalidate(); }
     public void SetWalkAtlas(Bitmap atlas) { StopWalk(); _walk?.Dispose(); _walk=atlas; }
+    public void SetJumpAtlas(Bitmap atlas) { StopWalk(); _jumpAtlas?.Dispose(); _jumpAtlas=atlas; }
 
 
     // Same bounded map-1002 crop projection as the existing browser preview.
@@ -665,13 +707,23 @@ internal sealed class TerrainView : Control
         _terrain?.Dispose(); _character?.Dispose();
         _terrain=terrain; _character=character; Invalidate();
     }
-    public void SetPosition(Point position, bool animate)
+    public void SetPosition(Point position, bool animate, bool jump)
     {
         var previous = _position;
         Point from = VisualAnchor;
         StopWalk();
         _position=position;
-        if (animate && HasWalk && CanPresent && previous is Point p &&
+        // Motion is cosmetic; both endpoints come from accepted server replies.
+        // Padded sprite must fit both endpoints of the bounded crop.
+        static bool Fits(Point p) => p.X>=40 && p.X<728 && p.Y>=85 && p.Y<501;
+        if (jump && HasJump && CanPresent && previous.HasValue && previous.Value!=position &&
+            Fits(from) && Fits(SpriteAnchor))
+        {
+            _from=from; _progress=0; JumpFrame=0; JumpStarts++;
+            _walkStart=System.Diagnostics.Stopwatch.GetTimestamp();
+            _walkTimer.Start();
+        }
+        else if (animate && HasWalk && CanPresent && previous is Point p &&
             Math.Abs(p.X-position.X)+Math.Abs(p.Y-position.Y)==1)
         {
             _from=from; _progress=0; WalkFrame=0; WalkStarts++;
@@ -686,7 +738,9 @@ internal sealed class TerrainView : Control
     {
         g.DrawImage(_terrain!, new Rectangle(0,0,768,512));
     }
-    private Rectangle SpriteBounds => new(VisualAnchor.X-32,VisualAnchor.Y-79,64,80);
+    private Rectangle SpriteBounds => JumpFrame>=0
+        ? new(VisualAnchor.X-40,VisualAnchor.Y-85,80,96)
+        : new(VisualAnchor.X-32,VisualAnchor.Y-79,64,80);
     protected override void OnPaint(PaintEventArgs e)
     {
         base.OnPaint(e);
@@ -694,7 +748,9 @@ internal sealed class TerrainView : Control
         DrawTerrain(e.Graphics);
         using var shadow = new SolidBrush(Color.FromArgb(248,200,106));
         e.Graphics.FillEllipse(shadow,VisualAnchor.X-6,VisualAnchor.Y-6,12,12);
-        if(WalkFrame >= 0 && _walk is not null)
+        if(JumpFrame >= 0 && _jumpAtlas is not null)
+            e.Graphics.DrawImage(_jumpAtlas,SpriteBounds,new Rectangle((JumpFrame%5)*160,(JumpFrame/5)*192,160,192),GraphicsUnit.Pixel);
+        else if(WalkFrame >= 0 && _walk is not null)
             e.Graphics.DrawImage(_walk,SpriteBounds,new Rectangle((WalkFrame%5)*128,(WalkFrame/5)*160,128,160),GraphicsUnit.Pixel);
         else e.Graphics.DrawImage(_character!,SpriteBounds);
     }
@@ -718,7 +774,7 @@ internal sealed class TerrainView : Control
 
     protected override void Dispose(bool disposing)
     {
-        if(disposing) { _walkTimer.Stop(); _walkTimer.Dispose(); _walk?.Dispose(); _terrain?.Dispose(); _character?.Dispose(); }
+        if(disposing) { _walkTimer.Stop(); _walkTimer.Dispose(); _walk?.Dispose(); _jumpAtlas?.Dispose(); _terrain?.Dispose(); _character?.Dispose(); }
         base.Dispose(disposing);
     }
 }

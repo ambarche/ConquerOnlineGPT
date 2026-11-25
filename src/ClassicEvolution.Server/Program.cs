@@ -264,6 +264,7 @@ internal static class AuthoritativeServerBootstrap
         byte[]? terrain = null;
         byte[]? characterPreview = null;
         byte[]? walkAtlas = null;
+        byte[]? jumpAtlas = null;
         byte[]? pheasantPreview = null;
         string? pheasantPath = Environment.GetEnvironmentVariable("CLASSIC_EVOLUTION_GMTEST_PHEASANT_PNG");
         bool pheasantEnabled = !string.IsNullOrWhiteSpace(pheasantPath);
@@ -453,6 +454,19 @@ internal static class AuthoritativeServerBootstrap
                 "E89E64FB5E58424CFE7F3CF64FECB0D9E8A63A26969A31C9F88D3C6EF5987053", StringComparison.Ordinal))
                 throw new InvalidDataException("Unverified GMTest character preview.");
         }
+        string? jumpPath = Environment.GetEnvironmentVariable("CLASSIC_EVOLUTION_GMTEST_JUMP_PNG");
+        if (!string.IsNullOrWhiteSpace(jumpPath))
+        {
+            if (characterPreview is null || world?.TestJumpEnabled != true)
+                throw new InvalidDataException("Jump preview requires verified character preview and enabled test jump.");
+            using var image = File.OpenRead(jumpPath);
+            if (image.Length != 83022) throw new InvalidDataException("Unexpected GMTest jump atlas length.");
+            jumpAtlas = new byte[83022];
+            image.ReadExactly(jumpAtlas);
+            if (Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(jumpAtlas)) !=
+                "0C3D93BD710F0E513148FC17A0E60C76C7C8C84F10EA184186E129C249707DB6")
+                throw new InvalidDataException("Unverified GMTest jump atlas.");
+        }
         string? walkPath = Environment.GetEnvironmentVariable("CLASSIC_EVOLUTION_GMTEST_WALK_PNG");
         if (!string.IsNullOrWhiteSpace(walkPath))
         {
@@ -517,7 +531,7 @@ internal static class AuthoritativeServerBootstrap
             transportOptions, new BootstrapSessionHandler(authentication));
         await using BrowserLoginHost? browser = bootstrap.BrowserLoginPort is int browserPort
             ? await BrowserLoginHost.StartAsync(browserPort, authentication, handoff, characters,
-                worldRegistry: world, terrainPng: terrain, characterPreviewPng: characterPreview, walkAtlasPng: walkAtlas, pheasantPreviewPng: pheasantPreview, items: items, testInventoryCapacity: testInventoryCapacity, testEquipment: testEquipment, silverLedger: silverLedger, warehouseCapacity: warehouseCapacity, testTrade: testTrade).ConfigureAwait(false)
+                worldRegistry: world, terrainPng: terrain, characterPreviewPng: characterPreview, walkAtlasPng: walkAtlas, pheasantPreviewPng: pheasantPreview, items: items, testInventoryCapacity: testInventoryCapacity, testEquipment: testEquipment, silverLedger: silverLedger, warehouseCapacity: warehouseCapacity, testTrade: testTrade, jumpAtlasPng: jumpAtlas).ConfigureAwait(false)
             : null;
         var stopped = new TaskCompletionSource(
             TaskCreationOptions.RunContinuationsAsynchronously);
