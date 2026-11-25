@@ -42,7 +42,7 @@ async function main(){
     await click('#select-character');
     await until("!document.querySelector('#enter-world').hidden",'select');
     await click('#enter-world');
-    await until("!document.querySelector('#world-view').hidden && !!document.querySelector('[data-npc-id="1"]')",'entry and NPC');
+    await until("!document.querySelector('#world-view').hidden && !!document.querySelector('[data-npc-id]')",'entry and NPC');
     await clickNpc();
     await until("document.querySelector('#status').textContent.includes('NPC unavailable') && document.querySelector('#npc-dialogue').hidden",'far canvas click denied');
     await click('[data-direction=east]');
@@ -60,7 +60,7 @@ async function main(){
     await click('[data-direction=west]');
     await until("document.querySelector('#world-map').dataset.playerX==='4' && document.querySelector('#npc-dialogue').hidden",'move closes dialogue');
     await click('#leave-world');
-    await until("document.querySelector('#world-view').hidden && document.querySelector('#npc-dialogue').hidden && !document.querySelector('[data-npc-id="1"]')",'leave clears dialogue and target');
+    await until("document.querySelector('#world-view').hidden && document.querySelector('#npc-dialogue').hidden && !document.querySelector('[data-npc-id]')",'leave clears dialogue and target');
     const version=await call('Browser.getVersion');
     console.log('NPC_CHROME_PASS '+version.product+' canvas click denied/accepted, Talk, Close, movement and leave; PNG '+bytes.length+' bytes');
   }finally{
