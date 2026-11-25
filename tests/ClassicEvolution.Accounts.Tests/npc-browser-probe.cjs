@@ -5,7 +5,8 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
 const assert=(ok,label)=>{if(!ok)throw Error(label);};
 async function main(){
   const profile=await fs.mkdtemp(path.join(os.tmpdir(),'cq-npc-'));
-  let chrome,ws;
+  let chrome;
+  const sockets=[];
   try{
     chrome=spawn(process.env.GMTEST_CHROME_BIN,['--headless=new','--disable-dev-shm-usage',
       '--remote-debugging-port=0','--user-data-dir='+profile,'--no-first-run',
@@ -18,15 +19,19 @@ async function main(){
     }
     assert(port,'Chrome did not start');
     const pages=await(await fetch('http://127.0.0.1:'+port+'/json/list')).json();
-    ws=new WebSocket(pages.find(p=>p.type==='page').webSocketDebuggerUrl);
-    await new Promise((resolve,reject)=>{ws.onopen=resolve;ws.onerror=()=>reject(Error('DevTools connection failed'));});
-    let id=0;const pending=new Map();
-    ws.onmessage=e=>{const m=JSON.parse(e.data);if(pending.has(m.id)){const p=pending.get(m.id);pending.delete(m.id);m.error?p.reject(Error('DevTools command failed')):p.resolve(m.result);}};
-    const call=(method,params={})=>new Promise((resolve,reject)=>{const n=++id;pending.set(n,{resolve,reject});ws.send(JSON.stringify({id:n,method,params}));});
-    const ev=async expression=>{const r=await call('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true});if(r.exceptionDetails)throw Error('Browser JS exception');return r.result.value;};
-    const until=async(expression,label)=>{for(let i=0;i<80;i++){if(await ev(expression))return;await wait(75);}throw Error('Assertion failed: '+label);};
-    const click=async(selector)=>{const point=await ev("(()=>{const e=document.querySelector("+JSON.stringify(selector)+");e.scrollIntoView({block:'center'});const r=e.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2};})()");await mouse(point);};
-    async function mouse(point){for(const type of ['mousePressed','mouseReleased'])await call('Input.dispatchMouseEvent',{type,x:point.x,y:point.y,button:'left',clickCount:1});}
+    async function connectPage(url){
+      const ws=new WebSocket(url); sockets.push(ws);
+      await new Promise((resolve,reject)=>{ws.onopen=resolve;ws.onerror=()=>reject(Error('DevTools connection failed'));});
+      let id=0;const pending=new Map();
+      ws.onmessage=e=>{const m=JSON.parse(e.data);if(pending.has(m.id)){const p=pending.get(m.id);pending.delete(m.id);m.error?p.reject(Error('DevTools command failed')):p.resolve(m.result);}};
+      const call=(method,params={})=>new Promise((resolve,reject)=>{const n=++id;pending.set(n,{resolve,reject});ws.send(JSON.stringify({id:n,method,params}));});
+      const ev=async expression=>{const r=await call('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true});if(r.exceptionDetails)throw Error('Browser JS exception');return r.result.value;};
+      const until=async(expression,label)=>{for(let i=0;i<80;i++){if(await ev(expression))return;await wait(75);}throw Error('Assertion failed: '+label);};
+      async function mouse(point){for(const type of ['mousePressed','mouseReleased'])await call('Input.dispatchMouseEvent',{type,x:point.x,y:point.y,button:'left',clickCount:1});}
+      const click=async(selector)=>{await call('Page.bringToFront');const point=await ev("(()=>{const e=document.querySelector("+JSON.stringify(selector)+");e.scrollIntoView({block:'center'});const r=e.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2};})()");await mouse(point);};
+      return {call,ev,until,click,mouse};
+    }
+    const {call,ev,until,click,mouse}=await connectPage(pages.find(p=>p.type==='page').webSocketDebuggerUrl);
     async function clickNpc(){
       const point=await ev("(()=>{const c=document.querySelector('#world-map');c.scrollIntoView({block:'center'});const r=c.getBoundingClientRect();return {x:r.x+r.width*12.5/21,y:r.y+r.height*10.5/21};})()");
       await mouse(point);
@@ -145,12 +150,76 @@ async function main(){
     await until(idle+" && "+has(dep)+" && !"+has(wd),'exclusive withdraw');
     assert(await revisionOf(dep)===r0+2,'withdraw revision');
     console.log('WAREHOUSE_CHROME_PASS');
+    // Second independently authenticated browser tab, same live world.
+    const target=await(await fetch('http://127.0.0.1:'+port+'/json/new?about:blank',{method:'PUT'})).json();
+    const b=await connectPage(target.webSocketDebuggerUrl);
+    await b.call('Page.navigate',{url:process.env.CQ_NPC_URL});
+    await b.until("!!document.querySelector('#login-form')",'recipient login page');
+    await b.ev("document.querySelector('[name=login]').value="+JSON.stringify(process.env.CQ_TRADE_LOGIN)+";document.querySelector('[name=password]').value="+JSON.stringify(process.env.CQ_TRADE_PASSWORD));
+    await b.click('#login-form button');
+    await b.until("document.querySelector('#status').textContent==='Create your character.'",'recipient login');
+    await b.ev("document.querySelector('[name=name]').value="+JSON.stringify(process.env.CQ_TRADE_NAME));
+    await b.click('#create-character button');
+    await b.until("document.querySelector('#status').textContent==='Character ready to select.'",'recipient character');
+    await b.click('#select-character');
+    await b.until("!document.querySelector('#enter-world').hidden",'recipient selected');
+    await b.click('#enter-world');
+    await b.until(idle+" && !document.querySelector('#item-panel').hidden && document.querySelector('#world-map').dataset.playerX==='4'",'recipient world entry');
+    await b.click('[data-direction=west]');
+    await b.until(idle+" && document.querySelector('#world-map').dataset.playerX==='3'",'recipient far from sender');
+    await call('Page.bringToFront');
+    const peerOption="Array.from(document.querySelector('#trade-recipient').options).find(o=>o.textContent==="+JSON.stringify(process.env.CQ_TRADE_NAME)+")";
+    await until("!!("+peerOption+")",'recipient visible to sender');
+    await ev("(()=>{const select=document.querySelector('#trade-recipient'); select.value=("+peerOption+").value; select.dispatchEvent(new Event('change'));})()");
+    const offerButton=itemSelector('inventory-items','offerTrade');
+    const cancelButton='#trade-offers button[data-item-action=cancelTrade]';
+    const acceptButton='#trade-offers button[data-item-action=acceptTrade]';
+    const offerRow='#trade-offers li[data-item-id="'+itemId+'"]';
+    const owned=itemSelector('inventory-items','equipItem');
+    const transferRevision=await revisionOf(offerButton);
+    await until(idle+" && "+has(offerButton)+" && !document.querySelector("+JSON.stringify(offerButton)+").disabled",'offer enabled');
+    await click(offerButton);
+    await until(idle+" && document.querySelector('#item-status').textContent.includes('Trade denied') && !"+has(offerRow)+" && "+has(owned),'distant trade denied');
+    assert(await revisionOf(owned)===transferRevision,'denied trade revision unchanged');
+    await b.click('[data-direction=east]');
+    await b.until(idle+" && document.querySelector('#world-map').dataset.playerX==='4'",'recipient nearby');
+    await click(offerButton);
+    await until(idle+" && "+has(cancelButton)+" && "+has(offerRow)+" && "+has(owned),'outgoing offer retains item');
+    const firstOffer=await ev("document.querySelector("+JSON.stringify(offerRow)+").dataset.offerId");
+    await b.click('#refresh-items');
+    await b.until(idle+" && "+has(acceptButton)+" && "+has(offerRow)+" && !"+has(owned),'incoming offer before consent');
+    await click(cancelButton);
+    await until(idle+" && !"+has(offerRow)+" && "+has(owned),'sender cancels offer');
+    await b.click('#refresh-items');
+    await b.until(idle+" && !"+has(acceptButton)+" && !"+has(owned),'recipient reads cancellation');
+    await click(offerButton);
+    await until(idle+" && "+has(cancelButton)+" && "+has(offerRow),'new outgoing offer');
+    assert(await ev("document.querySelector("+JSON.stringify(offerRow)+").dataset.offerId")!==firstOffer,'new offer identity');
+    await b.click('#refresh-items');
+    await b.until(idle+" && "+has(acceptButton)+" && "+has(offerRow)+" && !"+has(owned),'new incoming offer');
+    await b.ev("document.querySelector('#trade-section').scrollIntoView({block:'center'})");
+    const tradeShot=Buffer.from((await b.call('Page.captureScreenshot',{format:'png'})).data,'base64');
+    assert(tradeShot.length>10000,'trade screenshot');
+    await fs.writeFile(process.env.CQ_TRADE_SCREENSHOT,tradeShot,{flag:'wx'});
+    await b.click(acceptButton);
+    await b.until(idle+" && "+has(owned)+" && !"+has(offerRow)+" && document.querySelector('#item-status').textContent==='Trade accepted.'",'recipient accepts original item');
+    assert(await b.ev("Number(document.querySelector("+JSON.stringify(owned)+").dataset.revision)")===transferRevision+1,'transfer revision');
+    await click('#refresh-items');
+    await until(idle+" && !"+has(owned)+" && !"+has(offerRow),'sender no longer owns item');
+    await b.click('#leave-world');
+    await b.until("document.querySelector('#item-panel').hidden && !document.querySelector('#trade-offers [data-item-id]')",'recipient leaves');
+    await b.click('#enter-world');
+    await b.until(idle+" && "+has(owned)+" && !"+has(offerRow),'recipient re-entry same ID');
+    assert(await b.ev("Number(document.querySelector("+JSON.stringify(owned)+").dataset.revision)")===transferRevision+1,'durable trade revision');
+    await b.click('#leave-world');
+    await b.until("document.querySelector('#world-view').hidden",'recipient leaves after persistence check');
+    console.log('TRADE_CHROME_PASS');
     await click('#leave-world');
     await until("document.querySelector('#world-view').hidden && document.querySelector('#npc-dialogue').hidden && !document.querySelector('[data-npc-id]')",'leave clears dialogue and target');
     const version=await call('Browser.getVersion');
     console.log('NPC_CHROME_PASS '+version.product+' canvas click denied/accepted, Talk, Close, movement and leave; PNG '+bytes.length+' bytes');
   }finally{
-    if(ws)ws.close();
+    for(const ws of sockets)ws.close();
     if(chrome&&chrome.exitCode===null){chrome.kill();await wait(500);}
     await fs.rm(profile,{recursive:true,force:true,maxRetries:3,retryDelay:200});
   }
