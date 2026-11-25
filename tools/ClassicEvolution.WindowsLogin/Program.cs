@@ -40,7 +40,8 @@ internal sealed class LoginForm : Form
     private readonly CheckBox _rebornConfirm = new() { Text="Confirm level 15 / zero EXP reset", AutoSize=true };
     private readonly Button _rebornExecute = new() { Text="Confirm Test Reborn", AutoSize=true };
     private readonly Button _rebornRefresh = new() { Text="Refresh Eligibility", AutoSize=true };
-    private bool _rebornAvailable, _rebornEligible;
+    private readonly Button _rebornTalk = new() { Text="Talk to Test Guide", AutoSize=true };
+    private bool _rebornAvailable, _rebornEligible, _rebornNpcMode;
     private int? _rebornCount;
     private readonly Label _scene = new() { AutoSize = true };
     private readonly CollisionView _map = new() { Width = 420, Height = 420 };
@@ -131,10 +132,11 @@ internal sealed class LoginForm : Form
             new Label { Text = "Class", AutoSize = true }, _class, _create, _select, _enter, _leave, _scene,
             new Label { Text = "GMTest Windows prototype. No original-client protocol.", AutoSize = true }]);
         _rebornPanel.Controls.AddRange([new Label { Text="GMTest Reborn (character only)", AutoSize=true },
-            _rebornStatus, _rebornClass, _rebornConfirm, _rebornExecute, _rebornRefresh]);
+            _rebornStatus, _rebornTalk, _rebornClass, _rebornConfirm, _rebornExecute, _rebornRefresh]);
         panel.Controls.Add(_rebornPanel);
         _rebornClass.SelectedIndexChanged += (_,_) => { _rebornConfirm.Checked=false; UpdateControls(); };
         _rebornConfirm.CheckedChanged += (_,_) => UpdateControls();
+        _rebornTalk.Click += async (_,_) => await CommandAsync("interactNpc",new {action="interactNpc",entityId=1});
         _rebornRefresh.Click += async (_,_) => await CommandAsync("rebornEligibility",new {action="rebornEligibility"});
         _rebornExecute.Click += async (_,_) =>
         {
@@ -279,7 +281,7 @@ internal sealed class LoginForm : Form
         _socket?.Dispose(); _socket = null;
         _disconnect.Enabled = false; _connect.Enabled = !_busy;
         _characterId = null; _selected = false; _inWorld = false;
-        ClearReborn(); ClearWorld(); _character.Text = ""; _status.Text = message; UpdateControls();
+        _rebornNpcMode=false; ClearReborn(); ClearWorld(); _character.Text = ""; _status.Text = message; UpdateControls();
     }
 
     private void ShowCharacter(JsonElement value)
@@ -541,7 +543,12 @@ internal sealed class LoginForm : Form
     private void ApplyRebornEligibility(JsonElement value)
     {
         ClearReborn();
-        if (!value.GetProperty("mutationEnabled").GetBoolean()) return;
+        _rebornNpcMode=value.TryGetProperty("npcRequired",out var npcRequired) && npcRequired.ValueKind==JsonValueKind.True;
+        if (!value.GetProperty("mutationEnabled").GetBoolean())
+        {
+            if(_rebornNpcMode) _rebornStatus.Text="Talk to Test Guide to begin Test Reborn.";
+            return;
+        }
         _rebornAvailable=true;
         int count=value.GetProperty("completedRebirths").GetInt32();
         if (count is <0 or >2) throw new InvalidDataException("Invalid Reborn count.");
@@ -576,8 +583,10 @@ internal sealed class LoginForm : Form
         _select.Enabled = connected && _characterId.HasValue && !_selected && !_inWorld;
         _enter.Enabled = connected && _selected && !_inWorld;
         _leave.Enabled = connected && _inWorld;
-        _rebornPanel.Visible=_selected && !_inWorld && _rebornAvailable;
-        _rebornRefresh.Enabled=connected && _rebornPanel.Visible;
+        _rebornPanel.Visible=_selected && (_rebornNpcMode ? _inWorld : !_inWorld && _rebornAvailable);
+        _rebornTalk.Visible=_rebornNpcMode && _inWorld;
+        _rebornTalk.Enabled=connected && _rebornTalk.Visible;
+        _rebornRefresh.Enabled=connected && _rebornPanel.Visible && _rebornAvailable;
         _rebornClass.Enabled=_rebornConfirm.Enabled=_rebornRefresh.Enabled && _rebornEligible;
         _rebornExecute.Enabled=_rebornClass.Enabled && _rebornCount.HasValue && _rebornConfirm.Checked && _rebornClass.SelectedItem is string;
         _combatPanel.Visible=_inWorld && _combatAvailable;
@@ -627,6 +636,7 @@ internal sealed class LoginForm : Form
             string? status = Status(reply);
             if (status == "Error")
             {
+                if(_rebornNpcMode && action is "move" or "testJump") { ClearReborn(); _rebornStatus.Text="Talk to Test Guide to begin Test Reborn."; }
                 _status.Text = value.GetProperty("message").GetString() ?? "Request denied.";
                 return;
             }
@@ -649,10 +659,12 @@ internal sealed class LoginForm : Form
                     await ReadCombatRewardsAsync(socket,deadline.Token);
                     _status.Text = "Entered GMTest world."; break;
                 case ("move", "WorldMoved"):
+                    if(_rebornNpcMode) { ClearReborn(); _rebornStatus.Text="Talk to Test Guide to begin Test Reborn."; }
                     ShowWorld(value, animate: true);
                     if(_inventoryCapacity.HasValue) await ReadCombatRewardsAsync(socket,deadline.Token);
                     _status.Text = "Moved."; break;
                 case ("testJump","WorldJumped"):
+                    if(_rebornNpcMode) { ClearReborn(); _rebornStatus.Text="Talk to Test Guide to begin Test Reborn."; }
                     ShowWorld(value, jump: true);
                     if(_inventoryCapacity.HasValue) await ReadCombatRewardsAsync(socket,deadline.Token);
                     _status.Text="Test jump accepted."; break;
@@ -714,12 +726,20 @@ internal sealed class LoginForm : Form
                     _inWorld = false; ClearWorld();
                     await ReadRebornAsync(socket,deadline.Token);
                     _status.Text = "Left GMTest world."; break;
+                case ("interactNpc", "NpcDialogue"):
+                    await ReadRebornAsync(socket,deadline.Token);
+                    _status.Text="Test Guide dialogue opened."; break;
+                case ("interactNpc", "NpcInteractionDenied"):
+                    ClearReborn(); _rebornStatus.Text="Move next to Test Guide.";
+                    _status.Text="NPC unavailable. Move next to a test NPC."; break;
                 case ("rebornEligibility", "RebornEligibility"):
                     ApplyRebornEligibility(value); break;
                 case ("executeTestReborn", "RebornCompleted"):
                     if(value.GetProperty("character").GetProperty("id").GetGuid()!=_characterId)
                         throw new InvalidDataException("Unexpected Reborn identity.");
                     ShowCharacter(value.GetProperty("character"));
+                    if(value.TryGetProperty("worldLeft",out var worldLeft) && worldLeft.ValueKind==JsonValueKind.True)
+                    { _inWorld=false; ClearWorld(); }
                     await ReadRebornAsync(socket,deadline.Token);
                     _status.Text="Test Reborn completed."; break;
                 case ("rebornEligibility", "RebornDenied"):
@@ -823,6 +843,37 @@ internal sealed class LoginForm : Form
         if(!_character.Text.Contains("WaterTaoist — Level 110",StringComparison.Ordinal))
             throw new InvalidDataException("Unexpected initial fixture.");
         _select.PerformClick(); await UntilAsync("Character selected.");
+        bool npcMode=Environment.GetEnvironmentVariable("CQ_NATIVE_NPC_REBORN_PROBE")=="1";
+        if(npcMode)
+        {
+            if(!_rebornNpcMode || _rebornPanel.Visible || _rebornExecute.Enabled)
+                throw new InvalidDataException("NPC selection bypass.");
+            _enter.PerformClick(); await UntilAsync("Entered GMTest world.");
+            if(!_rebornTalk.Enabled || _guidePosition is not Point guide)
+                throw new InvalidDataException("Guide unavailable.");
+            int Distance(Point p)=>Math.Abs(p.X-guide.X)+Math.Abs(p.Y-guide.Y);
+            if(Distance(_map.Player)>1)
+            {
+                _rebornTalk.PerformClick(); await UntilAsync("NPC unavailable. Move next to a test NPC.");
+                var queue=new Queue<(Point p,string[] steps)>();
+                var seen=new HashSet<Point>{_map.Player}; queue.Enqueue((_map.Player,[]));
+                string[]? route=null;
+                while(queue.TryDequeue(out var node))
+                {
+                    if(Distance(node.p)<=1){route=node.steps;break;}
+                    if(node.steps.Length>=8) continue;
+                    foreach(string direction in new[]{"north","south","east","west"})
+                    {
+                        Point next=CollisionView.Step(node.p,direction);
+                        if(_map.TileAt(next)=='.' && seen.Add(next)) queue.Enqueue((next,[..node.steps,direction]));
+                    }
+                }
+                if(route is null) throw new InvalidDataException("No guide approach.");
+                foreach(string direction in route)
+                { _moves[direction].PerformClick(); await UntilAsync("Moved."); }
+            }
+            _rebornTalk.PerformClick(); await UntilAsync("Test Guide dialogue opened.");
+        }
         if(!_rebornPanel.Visible || !_rebornEligible || _rebornCount!=0 || _rebornClass.Items.Count!=6 || _rebornExecute.Enabled)
             throw new InvalidDataException("Eligibility/confirmation gate invalid.");
         _rebornClass.SelectedItem="Ninja";
@@ -830,23 +881,26 @@ internal sealed class LoginForm : Form
         if(!_rebornExecute.Enabled) throw new InvalidDataException("Confirmation unavailable.");
         _rebornExecute.PerformClick(); await UntilAsync("Test Reborn completed.");
         if(_characterId!=id || !_character.Text.Contains("Ninja — Level 15",StringComparison.Ordinal) ||
-            _experience!=0 || _rebornCount!=1 || _rebornEligible || _rebornExecute.Enabled || _rebornConfirm.Checked)
+            _experience!=0 || (!npcMode && _rebornCount!=1) || _rebornEligible || _rebornExecute.Enabled || _rebornConfirm.Checked)
             throw new InvalidDataException("Authoritative reset mismatch.");
+        if(npcMode && (_inWorld || _map.HasView || _rebornPanel.Visible || !_enter.Enabled))
+            throw new InvalidDataException("NPC reset did not release world.");
         _enter.PerformClick(); await UntilAsync("Entered GMTest world.");
-        if(_rebornPanel.Visible || _rebornExecute.Enabled) throw new InvalidDataException("Reborn visible in world.");
+        if((!npcMode && _rebornPanel.Visible) || _rebornExecute.Enabled) throw new InvalidDataException("Reborn unexpectedly enabled in world.");
         _leave.PerformClick(); await UntilAsync("Left GMTest world.");
-        if(!_rebornPanel.Visible || _rebornCount!=1) throw new InvalidDataException("Eligibility not refreshed.");
+        if(npcMode ? _rebornPanel.Visible : !_rebornPanel.Visible || _rebornCount!=1)
+            throw new InvalidDataException("Eligibility not refreshed.");
         _disconnect.PerformClick(); await UntilAsync("Disconnected.");
         if(_rebornPanel.Visible || _rebornCount.HasValue) throw new InvalidDataException("Reborn state leaked.");
         _password.Text=password; _connect.PerformClick(); await UntilAsync("Connected to GMTest.");
         if(_characterId!=id || !_character.Text.Contains("Ninja — Level 15",StringComparison.Ordinal) || _experience!=0)
             throw new InvalidDataException("Reconnect state mismatch.");
         _select.PerformClick(); await UntilAsync("Character selected.");
-        if(_rebornCount!=1 || _rebornEligible || _rebornExecute.Enabled) throw new InvalidDataException("Reconnect eligibility mismatch.");
+        if((npcMode ? _rebornPanel.Visible : _rebornCount!=1) || _rebornEligible || _rebornExecute.Enabled) throw new InvalidDataException("Reconnect eligibility mismatch.");
         _disconnect.PerformClick(); await UntilAsync("Disconnected.");
         if(output is null) throw new InvalidOperationException();
         File.WriteAllText(output,JsonSerializer.Serialize(new {status="PASS",nativeWinForms=true,reborn=true,
-            confirmed=true,level=15,experience=0,count=1,characterIdentityPreserved=true,worldGate=true,reconnect=true}));
+            confirmed=true,level=15,experience=0,count=1,characterIdentityPreserved=true,worldGate=true,reconnect=true,npcMode}));
         ProbeExitCode=0;
     }
 

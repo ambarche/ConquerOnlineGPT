@@ -36,6 +36,44 @@ async function main(){
       return {call,ev,until,click,mouse};
     }
     const {call,ev,until,click,mouse}=await connectPage(pages.find(p=>p.type==='page').webSocketDebuggerUrl);
+    if(process.env.CQ_REBORN_NPC_MODE==='1'){
+      async function login(){
+        await call('Page.navigate',{url:process.env.CQ_REBORN_URL});
+        await until("!!document.querySelector('#login-form')",'NPC Reborn login page');
+        await ev("document.querySelector('[name=login]').value="+JSON.stringify(process.env.CQ_REBORN_LOGIN)+";document.querySelector('[name=password]').value="+JSON.stringify(process.env.CQ_REBORN_PASSWORD));
+        await click('#login-form button');
+        await until("document.querySelector('#status').textContent==='Character ready to select.'",'NPC Reborn authentication');
+        await click('#select-character');
+        await until("!document.querySelector('#enter-world').hidden",'character selected');
+      }
+      const hidden="document.querySelector('#reborn-panel').hidden";
+      await login();
+      assert(await ev(hidden),'NPC mode has no selection-screen bypass');
+      await click('#enter-world');
+      await until("!document.querySelector('#world-view').hidden && !!document.querySelector('[data-npc-id=\\\"1\\\"]')",'world with guide');
+      await click('[data-npc-id="1"]');
+      await until("document.querySelector('#status').textContent.includes('NPC unavailable') && "+hidden,'far dialogue denied');
+      await click('[data-direction=east]');
+      await until("document.querySelector('#world-map').dataset.playerX==='5'",'approach guide');
+      await click('[data-npc-id="1"]');
+      await until("!"+hidden+" && document.querySelector('#reborn-status').textContent==='Reborn: 0/2 — Eligible'",'guide opens eligible Reborn');
+      assert(await ev("document.querySelector('#reborn-execute').disabled && document.querySelector('#reborn-class').options.length===6"),'confirmation required');
+      await click('[data-direction=west]');
+      await until(hidden+" && document.querySelector('#world-map').dataset.playerX==='4'",'movement closes Reborn panel');
+      await click('[data-direction=east]');
+      await until("document.querySelector('#world-map').dataset.playerX==='5'",'return to guide');
+      await click('[data-npc-id="1"]');
+      await until("!"+hidden+" && document.querySelector('#reborn-status').textContent==='Reborn: 0/2 — Eligible'",'fresh dialogue');
+      await ev("document.querySelector('#reborn-class').value='Ninja';document.querySelector('#reborn-class').dispatchEvent(new Event('change'))");
+      await click('#reborn-confirm');
+      await until("!document.querySelector('#reborn-execute').disabled",'confirmation enables NPC Reborn');
+      await click('#reborn-execute');
+      await until("document.querySelector('#character-description').textContent.includes('Ninja — Level 15 — EXP 0') && "+hidden+" && document.querySelector('#world-view').hidden && !document.querySelector('#enter-world').hidden",'reset and world exit');
+      await login();
+      await until("document.querySelector('#character-description').textContent.includes('Ninja — Level 15 — EXP 0') && "+hidden,'durable fresh login');
+      console.log('NPC_REBORN_CHROME_PASS');
+      return;
+    }
     if(process.env.CQ_REBORN_URL){
       const login=async()=>{
         await call('Page.navigate',{url:process.env.CQ_REBORN_URL});

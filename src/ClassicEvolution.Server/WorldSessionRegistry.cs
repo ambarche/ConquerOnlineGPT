@@ -217,6 +217,42 @@ public sealed class WorldSessionRegistry
         }
     }
 
+    // Character-only NPC fixture: reserve the same lease gate across the database
+    // transaction. Temporarily removing the lease prevents all old world actions.
+    // A denied/failed transaction restores the exact lease; success leaves World.
+    public bool SupportsTestNpcReborn => _collision is not null && !_testCombat &&
+        _entities.Any(e => e.Id == 1 && e.Kind == WorldEntityKind.Npc);
+
+    public async Task<T?> TryRunAtTestGuideAsync<T>(WorldEntry? lease, Func<Task<T?>> operation)
+        where T : class
+    {
+        WorldEntry current;
+        lock (_gate)
+        {
+            if (!SupportsTestNpcReborn || lease is null ||
+                GetTestNpcDialogue(lease, 1) is null ||
+                !_byCharacter.TryGetValue(lease.CharacterId, out var resolved) ||
+                !_outOfWorldTransitions.Add(lease.CharacterId))
+                return null;
+            current = resolved;
+            _byCharacter.Remove(current.CharacterId);
+        }
+        T? result = null;
+        try
+        {
+            result = await operation();
+            return result;
+        }
+        finally
+        {
+            lock (_gate)
+            {
+                if (result is null) _byCharacter.Add(current.CharacterId, current);
+                _outOfWorldTransitions.Remove(current.CharacterId);
+            }
+        }
+    }
+
     public bool IsCurrent(WorldEntry? entry)
     {
         if (entry is null) return false;
