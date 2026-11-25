@@ -377,6 +377,20 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                                         defeated = hit.Defeated, x = activeWorld!.X, y = activeWorld.Y,
                                         viewport = ToBrowserViewport(world.GetViewport(activeWorld)) });
                                 break;
+                            case "revive":
+                                Guid deathId = root.TryGetProperty("deathId", out var deathField) &&
+                                    deathField.ValueKind == JsonValueKind.String &&
+                                    deathField.TryGetGuid(out Guid parsedDeath) ? parsedDeath : Guid.Empty;
+                                if (world.TryTestRevive(activeWorld, deathId, out var revived) && revived is not null)
+                                {
+                                    activeWorld = revived;
+                                    response = JsonSerializer.Serialize(new { status = "PlayerRevived",
+                                        scene = revived.Scene, x = revived.X, y = revived.Y,
+                                        mapId = revived.MapId, viewport = ToBrowserViewport(world.GetViewport(revived)) });
+                                }
+                                else response = JsonSerializer.Serialize(new { status = "ReviveDenied",
+                                    message = "Revive unavailable. Wait until your character is ready." });
+                                break;
                             case "worldView":
                                 // Request/response only, no unsolicited concurrent socket writes.
                                 // The browser permits one outstanding view request per session.
@@ -460,7 +474,10 @@ public sealed class BrowserLoginHost : IAsyncDisposable
         return view.PlayerVitals is { } vitals
             ? (object)new { projection.originX, projection.originY, projection.size, projection.rows,
                 projection.peers, projection.peersTruncated, projection.entities, projection.entitiesTruncated,
-                playerVitals = new { health = vitals.Health, maxHealth = vitals.MaxHealth, defeated = vitals.Defeated } }
+                playerVitals = vitals.DeathId is Guid deathId
+                    ? (object)new { health = vitals.Health, maxHealth = vitals.MaxHealth, defeated = vitals.Defeated,
+                        deathId, reviveReady = vitals.ReviveReady }
+                    : new { health = vitals.Health, maxHealth = vitals.MaxHealth, defeated = vitals.Defeated } }
             : projection;
     }
 
@@ -527,6 +544,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
               <button id="leave-world" type="button" hidden>Leave Sandbox</button>
               <p id="world-scene" role="status"></p>
               <p id="player-vitals" role="status" hidden></p>
+              <button id="revive-player" type="button" hidden disabled>Revive</button>
               <section id="world-view" hidden>
                 <h2>Twin City — World View</h2>
                 <canvas id="terrain-map" width="768" height="512" tabindex="0" hidden aria-label="Local Twin City terrain and server-confirmed positions"></canvas>
@@ -758,7 +776,16 @@ public sealed class BrowserLoginHost : IAsyncDisposable
           characterImage.onload=drawTerrain;
           walkImage.onload=drawTerrain;
           pheasantImage.onload=drawTerrain;
+          let revivePending = false;
+          const reviveButton = document.getElementById('revive-player');
+          reviveButton.addEventListener('click', () => {
+            const v = visibleWorld?.view.playerVitals;
+            if(revivePending || !v?.reviveReady || !v.deathId || gameConnection?.readyState !== WebSocket.OPEN) return;
+            revivePending = true; reviveButton.disabled = true;
+            gameConnection.send(JSON.stringify({ action: 'revive', deathId: v.deathId }));
+          });
           function clearWorld() {
+            revivePending=false; reviveButton.hidden=true; reviveButton.disabled=true;
             document.getElementById('player-vitals').hidden = true;
             visibleWorld = null;
             closeNpc();
@@ -798,6 +825,8 @@ public sealed class BrowserLoginHost : IAsyncDisposable
             visibleWorld = { x: result.x, y: result.y, view: v };
             const vitals = document.getElementById('player-vitals');
             vitals.hidden = !v.playerVitals;
+            reviveButton.hidden = !v.playerVitals?.deathId;
+            reviveButton.disabled = revivePending || v.playerVitals?.reviveReady !== true;
             if(v.playerVitals) {
               vitals.textContent = 'HP '+v.playerVitals.health+'/'+v.playerVitals.maxHealth+
                 (v.playerVitals.defeated?' — Defeated.':'');
@@ -1000,6 +1029,15 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                     drawWorld(result);
                     setMovePending(false);
                     status.textContent = result.mapId === 1002 ? 'Entered Twin City GMTest.' : 'Entered GMTest sandbox.';
+                  } else if (result.status === 'PlayerRevived') {
+                    revivePending=false;
+                    document.getElementById('world-scene').textContent =
+                      result.scene + ' (' + result.x + ', ' + result.y + ').';
+                    drawWorld(result);
+                    status.textContent = 'Revived.';
+                  } else if (result.status === 'ReviveDenied') {
+                    revivePending=false;
+                    status.textContent = result.message;
                   } else if (result.status === 'WorldMoved') {
                     document.getElementById('world-scene').textContent =
                       result.scene + ' (' + result.x + ', ' + result.y + ').';

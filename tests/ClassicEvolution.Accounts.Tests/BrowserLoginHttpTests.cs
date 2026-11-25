@@ -1341,6 +1341,56 @@ public sealed class BrowserLoginHttpTests
         Assert.Equal(3, Vitals(b).Health);
     }
 
+    [Fact]
+    public void TestReviveRequiresCurrentDeathDeadlineAndLeaseAndRestoresSafeEntryOnce()
+    {
+        using var bytes = new MemoryStream(BuildSpawnFloorFixture(null));
+        var floor = DMapFloor.Read(bytes);
+        var entry = TwinCityWorldEntryLoader.ValidatePortalForGmtest(floor, 4, 4);
+        var clock = new RespawnTestClock();
+        var interval = TimeSpan.FromSeconds(1);
+        var delay = TimeSpan.FromSeconds(2);
+        Assert.Throws<ArgumentException>(() => new WorldSessionRegistry(entry, floor, true, true,
+            clock: clock, testReviveDelay: delay));
+        var world = new WorldSessionRegistry(entry, floor, true, true,
+            clock: clock, testAttackInterval: interval, testReviveDelay: delay);
+        Guid id = Guid.NewGuid();
+        Assert.True(world.TryEnter(id, Guid.NewGuid(), out var a));
+        Assert.False(world.TryTestRevive(a, Guid.NewGuid(), out _));
+        Assert.True(world.TryMove(a, "south", out _));
+        for (int i = 0; i < 3; i++) { clock.Advance(interval); Assert.NotNull(world.TickTestMonsterAi()); }
+        var death = world.GetViewport(a)!.PlayerVitals!;
+        Assert.Equal(0, death.Health);
+        Assert.NotNull(death.DeathId);
+        Assert.False(death.ReviveReady);
+        Assert.False(world.TryTestRevive(a, death.DeathId!.Value, out _));
+        Assert.True(world.Leave(a));
+        Assert.True(world.TryEnter(id, Guid.NewGuid(), out var b));
+        clock.Advance(delay);
+        Assert.True(world.GetViewport(b)!.PlayerVitals!.ReviveReady);
+        Assert.False(world.TryTestRevive(a, death.DeathId.Value, out _));
+        Assert.False(world.TryTestRevive(b, Guid.NewGuid(), out _));
+        var results = new System.Collections.Concurrent.ConcurrentBag<WorldEntry>();
+        Parallel.For(0, 12, _ => { if (world.TryTestRevive(b, death.DeathId.Value, out var revived))
+            results.Add(revived!); });
+        var next = Assert.Single(results);
+        Assert.NotEqual(b!.LeaseId, next.LeaseId);
+        Assert.Equal((entry.X, entry.Y), (next.X, next.Y));
+        Assert.Equal(new GmtestPlayerVitals(3, 3, false), world.GetViewport(next)!.PlayerVitals);
+        Assert.False(world.TryMove(b, "south", out _));
+        Assert.False(world.Leave(b));
+        Assert.False(world.TryTestRevive(next, death.DeathId.Value, out _));
+        clock.Advance(interval);
+        Assert.Null(world.TickTestMonsterAi());
+        Assert.True(world.TryMove(next, "south", out _));
+        for (int i = 0; i < 3; i++) { clock.Advance(interval); Assert.NotNull(world.TickTestMonsterAi()); }
+        var second = world.GetViewport(next)!.PlayerVitals!;
+        Assert.NotEqual(death.DeathId, second.DeathId);
+        clock.Advance(delay);
+        Assert.False(world.TryTestRevive(next, death.DeathId.Value, out _));
+        Assert.True(world.TryTestRevive(next, second.DeathId!.Value, out _));
+    }
+
     private sealed class RespawnTestClock : TimeProvider
     {
         private long _timestamp;

@@ -289,6 +289,16 @@ internal static class AuthoritativeServerBootstrap
                 throw new InvalidDataException("GMTest monster AI requires verified Twin City and 1 to 600 test seconds.");
             testAttackInterval = TimeSpan.FromSeconds(seconds);
         }
+        TimeSpan? testReviveDelay = null;
+        string? reviveSeconds = Environment.GetEnvironmentVariable("CLASSIC_EVOLUTION_GMTEST_REVIVE_SECONDS");
+        if (reviveSeconds is not null)
+        {
+            if (bootstrap.Gmtest5517ClientRoot is null ||
+                !int.TryParse(reviveSeconds, System.Globalization.NumberStyles.None,
+                    System.Globalization.CultureInfo.InvariantCulture, out int seconds) || seconds is < 1 or > 600)
+                throw new InvalidDataException("GMTest revive requires verified Twin City and 1 to 600 test seconds.");
+            testReviveDelay = TimeSpan.FromSeconds(seconds);
+        }
         if (bootstrap.Gmtest5517ClientRoot is string clientRoot)
         {
             WorldEntryLocation entry = TwinCityWorldEntryLoader.LoadVerified5517Client(clientRoot, out var collision);
@@ -299,7 +309,7 @@ internal static class AuthoritativeServerBootstrap
             world = new WorldSessionRegistry(entry, collision, enableTestEntities: testEntities,
                 enableTestCombat: testCombat, enablePheasantPreview: pheasantEnabled,
                 enablePheasantResponse: pheasantResponse, testRespawnDelay: testRespawnDelay,
-                testAttackInterval: testAttackInterval);
+                testAttackInterval: testAttackInterval, testReviveDelay: testReviveDelay);
             string? terrainPath = Environment.GetEnvironmentVariable("CLASSIC_EVOLUTION_GMTEST_TERRAIN_PNG");
             if (!string.IsNullOrWhiteSpace(terrainPath))
             {

@@ -22,7 +22,8 @@ public sealed record WorldEntity(uint Id, WorldEntityKind Kind, string Name, uin
 public sealed record GmtestMonsterResponse(int Sequence, int TargetX, int TargetY);
 public sealed record GmtestMonsterHit(uint EntityId, int Damage, int Health, int MaxHealth, bool Defeated);
 public sealed record GmtestNpcDialogue(uint EntityId, string Title, string Text);
-public sealed record GmtestPlayerVitals(int Health, int MaxHealth, bool Defeated);
+public sealed record GmtestPlayerVitals(int Health, int MaxHealth, bool Defeated,
+    Guid? DeathId = null, bool ReviveReady = false);
 public sealed record GmtestMonsterAttack(uint EntityId, int Damage, int Health, bool Defeated);
 public sealed record WorldViewport(int OriginX, int OriginY, int Size, string[] Rows,
     WorldPeer[] Peers, bool PeersTruncated, WorldEntity[] Entities, bool EntitiesTruncated,
@@ -45,6 +46,8 @@ public sealed class WorldSessionRegistry
     private long _lastTestAttackTimestamp;
     // Test-only process lifetime health; disconnecting never restores HP.
     private readonly Dictionary<Guid, int> _testPlayerHealth = new();
+    private readonly TimeSpan? _testReviveDelay;
+    private readonly Dictionary<Guid, (Guid Id, long Timestamp)> _testDeaths = new();
     private const int TestPlayerHealth = 3;
     private const int TestMonsterDamage = 1;
     private const int TestPlayerLimit = 256;
@@ -56,7 +59,8 @@ public sealed class WorldSessionRegistry
     public WorldSessionRegistry(WorldEntryLocation? verifiedEntryPoint = null, DMapFloor? collision = null,
         bool enableTestEntities = false, bool enableTestCombat = false, bool enablePheasantPreview = false,
         bool enablePheasantResponse = false, TimeSpan? testRespawnDelay = null,
-        TimeProvider? clock = null, TimeSpan? testAttackInterval = null)
+        TimeProvider? clock = null, TimeSpan? testAttackInterval = null,
+        TimeSpan? testReviveDelay = null)
     {
         _entryPoint = verifiedEntryPoint ??
             new WorldEntryLocation(0, TestScene, 0, 0, "static-gmtest-sandbox");
@@ -89,6 +93,12 @@ public sealed class WorldSessionRegistry
         _testAttackInterval = testAttackInterval;
         _lastTestAttackTimestamp = _clock.GetTimestamp();
         _entities = enableTestEntities ? BuildTestEntities(enablePheasantPreview) : [];
+        if (testReviveDelay is { } revive && (!_testAttackInterval.HasValue ||
+            revive < TimeSpan.FromSeconds(1) || revive > TimeSpan.FromMinutes(10) ||
+            _entities.Any(e => e.Kind == WorldEntityKind.Monster &&
+                Math.Abs(e.X - _entryPoint.X) + Math.Abs(e.Y - _entryPoint.Y) <= 1)))
+            throw new ArgumentException("Test revive requires monster AI, 1 to 600 test seconds, and a safe entry tile.");
+        _testReviveDelay = testReviveDelay;
     }
 
     private WorldEntity[] BuildTestEntities(bool pheasantPreview)
@@ -227,7 +237,7 @@ public sealed class WorldSessionRegistry
                 peers.Take(peerLimit).ToArray(), peers.Length > peerLimit,
                 entities.Take(entityLimit).ToArray(), entities.Length > entityLimit,
                 _testPlayerHealth.TryGetValue(current.CharacterId, out int hp)
-                    ? new GmtestPlayerVitals(hp, TestPlayerHealth, hp == 0) : null);
+                    ? ProjectTestVitals(current.CharacterId, hp) : null);
         }
     }
 
@@ -332,7 +342,38 @@ public sealed class WorldSessionRegistry
             int hp = _testPlayerHealth[target.CharacterId];
             int remaining = DamageApplication.ApplyPrecomputedHit(hp, TestMonsterDamage);
             _testPlayerHealth[target.CharacterId] = remaining;
+            if (remaining == 0 && _testReviveDelay.HasValue)
+                _testDeaths[target.CharacterId] = (Guid.NewGuid(), _clock.GetTimestamp());
             return new GmtestMonsterAttack(monster.Id, hp - remaining, remaining, remaining == 0);
+        }
+    }
+
+    private GmtestPlayerVitals ProjectTestVitals(Guid characterId, int hp)
+    {
+        if (hp == 0 && _testReviveDelay is { } delay && _testDeaths.TryGetValue(characterId, out var death))
+            return new(hp, TestPlayerHealth, true, death.Id, _clock.GetElapsedTime(death.Timestamp) >= delay);
+        return new(hp, TestPlayerHealth, hp == 0);
+    }
+
+    // Adapt the historical dead-only, delayed, full-HP return-to-spawn behavior.
+    // The existing World owner chooses coordinates; no legacy packet, timer or code is imported.
+    public bool TryTestRevive(WorldEntry? lease, Guid deathId, out WorldEntry? revived)
+    {
+        revived = null;
+        lock (_gate)
+        {
+            if (_testReviveDelay is not { } delay || lease is null ||
+                !_byCharacter.TryGetValue(lease.CharacterId, out var current) ||
+                current.LeaseId != lease.LeaseId || current.TransportSessionId != lease.TransportSessionId ||
+                !IsTestPlayerDefeated(current.CharacterId) ||
+                !_testDeaths.TryGetValue(current.CharacterId, out var death) ||
+                death.Id != deathId || _clock.GetElapsedTime(death.Timestamp) < delay)
+                return false;
+            revived = current with { LeaseId = Guid.CreateVersion7(), X = _entryPoint.X, Y = _entryPoint.Y };
+            _testPlayerHealth[current.CharacterId] = TestPlayerHealth;
+            _testDeaths.Remove(current.CharacterId);
+            _byCharacter[current.CharacterId] = revived;
+            return true;
         }
     }
 
