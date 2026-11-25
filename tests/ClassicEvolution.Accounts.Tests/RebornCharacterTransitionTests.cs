@@ -150,4 +150,82 @@ public sealed class BrowserLoginHttpTestsRebornCharacterTransitionTests
         var durable=(await characters.SelectAsync(owner,id))!;
         Assert.Equal(transformed,durable);
     }
+
+    [Fact]
+    public void GmtestSkillPolicyRetainsOnlyLearnedSupportedSkills()
+    {
+        var learned = new[] { GmtestWaterSkill.Cure, GmtestWaterSkill.HealingRain,
+            GmtestWaterSkill.Stigma, GmtestWaterSkill.Cure };
+        Assert.Equal(new[] { GmtestWaterSkill.Cure, GmtestWaterSkill.Stigma },
+            GmtestRebornSkillPolicy.Retain(PlayableClass.WaterTaoist,PlayableClass.Ninja,0,learned));
+        Assert.Empty(GmtestRebornSkillPolicy.Retain(PlayableClass.WaterTaoist,PlayableClass.Ninja,0,[])!);
+        Assert.Null(GmtestRebornSkillPolicy.Retain(PlayableClass.WaterTaoist,PlayableClass.Ninja,1,learned));
+        Assert.Null(GmtestRebornSkillPolicy.Retain(PlayableClass.WaterTaoist,PlayableClass.Trojan,0,learned));
+        Assert.Null(GmtestRebornSkillPolicy.Retain(PlayableClass.FireTaoist,PlayableClass.Ninja,0,learned));
+        Assert.Null(GmtestRebornSkillPolicy.Retain(PlayableClass.WaterTaoist,PlayableClass.Ninja,0,[(GmtestWaterSkill)999]));
+        Assert.Equal(5,GmtestRebornSkillPolicy.Retain(PlayableClass.WaterTaoist,PlayableClass.Ninja,0,
+            Enum.GetValues<GmtestWaterSkill>())!.Length);
+    }
+
+    [Fact]
+    [Trait("Category", "RealDatabase")]
+    public async Task RebornSkillSnapshotIsAtomicOwnerScopedAndCannotBeBypassed()
+    {
+        string connection=Environment.GetEnvironmentVariable("CLASSIC_EVOLUTION_GMTEST_DATABASE")
+            ?? throw new InvalidOperationException("Real test PostgreSQL required.");
+        string suffix=Guid.NewGuid().ToString("N")[..12];
+        var hasher=new Pbkdf2PasswordHasher();
+        await using var accounts=await PostgresAccountStore.OpenAsync(connection,"gmtest");
+        string owner=await accounts.CreateAsync("rb-sk-"+suffix,hasher.Hash(Guid.NewGuid().ToString("N")));
+        string foreign=await accounts.CreateAsync("rb-sf-"+suffix,hasher.Hash(Guid.NewGuid().ToString("N")));
+        await using var characters=await PostgresCharacterStore.OpenAsync(connection,"gmtest");
+        Guid id=(await characters.CreateAsync(owner,"S"+suffix,PlayableClass.WaterTaoist))!.Id;
+        await using(var db=new NpgsqlConnection(connection))
+        {
+            await db.OpenAsync();
+            await using var seed=new NpgsqlCommand("UPDATE characters SET level=110,experience=7 WHERE realm_id='gmtest' AND character_id=$1",db);
+            seed.Parameters.AddWithValue(id);
+            Assert.Equal(1,await seed.ExecuteNonQueryAsync());
+            await using var skills=new NpgsqlCommand("""
+                INSERT INTO gmtest_reborn_skill_state(realm_id,character_id,skill_name)
+                SELECT 'gmtest',$1,skill FROM unnest(ARRAY['Cure','HealingRain','Stigma']) AS skill
+                """,db);
+            skills.Parameters.AddWithValue(id);
+            Assert.Equal(3,await skills.ExecuteNonQueryAsync());
+        }
+        var before=(await characters.ReadGmtestRebornSkillsAsync(owner,id))!;
+        Assert.Equal(3,before.Length);
+        Assert.All(before,state=>Assert.Null(state.Retained));
+        Assert.Null(await characters.ReadGmtestRebornSkillsAsync(foreign,id));
+        Assert.Null(await characters.TryApplyGmtestRebirthAsync(owner,id,0,PlayableClass.Ninja));
+        Assert.Null(await characters.TryApplyGmtestRebirthAsync(owner,id,0,PlayableClass.Trojan,testSkillRetention:true));
+        Assert.Null(await characters.TryApplyGmtestRebirthAsync(foreign,id,0,PlayableClass.Ninja,testSkillRetention:true));
+        Assert.Null(await characters.TryApplyGmtestRebirthAsync(owner,id,0,PlayableClass.Ninja,
+            applyEquipment:(_,_)=>false,testSkillRetention:true));
+        Assert.Equal(before,await characters.ReadGmtestRebornSkillsAsync(owner,id));
+        var unchanged=(await characters.SelectAsync(owner,id))!;
+        Assert.Equal((PlayableClass.WaterTaoist,110,7L,0),(unchanged.Class,unchanged.Level,unchanged.Experience,unchanged.CompletedRebirths));
+        var results=await Task.WhenAll(
+            characters.TryApplyGmtestRebirthAsync(owner,id,0,PlayableClass.Ninja,testSkillRetention:true),
+            characters.TryApplyGmtestRebirthAsync(owner,id,0,PlayableClass.Ninja,testSkillRetention:true));
+        var transformed=Assert.Single(results,x=>x is not null)!;
+        Assert.Equal((id,PlayableClass.Ninja,15,0L,1),(transformed.Id,transformed.Class,transformed.Level,transformed.Experience,transformed.CompletedRebirths));
+        GmtestRebornSkillState[] expected=[new("Cure",true),new("HealingRain",false),new("Stigma",true)];
+        Assert.Equal(expected,await characters.ReadGmtestRebornSkillsAsync(owner,id));
+        Assert.Null(await characters.TryApplyGmtestRebirthAsync(owner,id,0,PlayableClass.Ninja,testSkillRetention:true));
+        await using var reopened=await PostgresCharacterStore.OpenAsync(connection,"gmtest");
+        Assert.Equal(expected,await reopened.ReadGmtestRebornSkillsAsync(owner,id));
+        Assert.Equal(transformed,await reopened.SelectAsync(owner,id));
+        await using var verify=new NpgsqlConnection(connection);
+        await verify.OpenAsync();
+        await using var count=new NpgsqlCommand("SELECT count(*) FROM gmtest_rebirth_history WHERE realm_id='gmtest' AND character_id=$1",verify);
+        count.Parameters.AddWithValue(id);
+        Assert.Equal(1L,(long)(await count.ExecuteScalarAsync())!);
+        await using var seedSecond=new NpgsqlCommand("UPDATE characters SET level=130 WHERE realm_id='gmtest' AND character_id=$1",verify);
+        seedSecond.Parameters.AddWithValue(id);
+        Assert.Equal(1,await seedSecond.ExecuteNonQueryAsync());
+        Assert.Null(await reopened.TryApplyGmtestRebirthAsync(owner,id,1,PlayableClass.Trojan,testSkillRetention:true));
+        Assert.Null(await reopened.TryApplyGmtestRebirthAsync(owner,id,1,PlayableClass.Trojan));
+        Assert.Equal(expected,await reopened.ReadGmtestRebornSkillsAsync(owner,id));
+    }
 }

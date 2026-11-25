@@ -27,7 +27,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
         PostgresCharacterStore? characters = null,
         CancellationToken cancellationToken = default,
         WorldSessionRegistry? worldRegistry = null,
-        byte[]? terrainPng = null, byte[]? characterPreviewPng = null, byte[]? walkAtlasPng = null, byte[]? pheasantPreviewPng = null, PostgresItemStore? items = null, int? testInventoryCapacity = null, bool testEquipment = false, PostgresSilverLedger? silverLedger = null, int? warehouseCapacity = null, bool testTrade = false, long? testShopPrice = null, long? testSellPrice = null, byte[]? jumpAtlasPng = null, bool testReborn = false, bool testNpcReborn = false, PostgresItemStore? rebornEquipmentStore = null, int? rebornEquipmentCapacity = null)
+        byte[]? terrainPng = null, byte[]? characterPreviewPng = null, byte[]? walkAtlasPng = null, byte[]? pheasantPreviewPng = null, PostgresItemStore? items = null, int? testInventoryCapacity = null, bool testEquipment = false, PostgresSilverLedger? silverLedger = null, int? warehouseCapacity = null, bool testTrade = false, long? testShopPrice = null, long? testSellPrice = null, byte[]? jumpAtlasPng = null, bool testReborn = false, bool testNpcReborn = false, PostgresItemStore? rebornEquipmentStore = null, int? rebornEquipmentCapacity = null, bool testRebornSkillRetention = false)
     {
         ArgumentNullException.ThrowIfNull(authentication);
         ArgumentNullException.ThrowIfNull(handoff);
@@ -51,6 +51,8 @@ public sealed class BrowserLoginHost : IAsyncDisposable
         builder.WebHost.ConfigureKestrel(options =>
             options.Limits.MaxRequestBodySize = MaximumRequestBytes);
 
+        if (testRebornSkillRetention && !testNpcReborn)
+            throw new ArgumentException("Skill retention requires explicit NPC Reborn fixture.");
         if ((rebornEquipmentStore is not null) != rebornEquipmentCapacity.HasValue ||
             rebornEquipmentCapacity is int capacity && (!testNpcReborn || capacity is < 1 or > 16))
             throw new ArgumentException("Reborn equipment effect requires explicit NPC fixture and bounded inventory capacity.");
@@ -472,6 +474,15 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                                     ? JsonSerializer.Serialize(new { status = "SilverBalance", silver = value })
                                     : JsonSerializer.Serialize(new { status = "SilverDenied" });
                                 break;
+                            case "listTestRebornSkills":
+                                var learnedSkills = testRebornSkillRetention && selectedCharacterId is Guid skillCharacterId
+                                    ? await characters.ReadGmtestRebornSkillsAsync(session.AccountId, skillCharacterId, context.RequestAborted)
+                                    : null;
+                                response = learnedSkills is null
+                                    ? JsonSerializer.Serialize(new { status = "RebornSkillsDenied" })
+                                    : JsonSerializer.Serialize(new { status = "RebornSkills", skills = learnedSkills.Select(skill =>
+                                        new { skill = skill.Skill, retained = skill.Retained }) });
+                                break;
                             case "rebornEligibility":
                                 var candidate = selectedCharacterId is Guid rebornId
                                     ? await characters.SelectAsync(session.AccountId, rebornId, context.RequestAborted) : null;
@@ -482,6 +493,10 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                                 }
                                 var minimum = RebornPolicy.GetMinimumLevel(candidate.Class, candidate.CompletedRebirths);
                                 bool eligible = RebornPolicy.CanReborn(candidate.Class, candidate.Level, candidate.CompletedRebirths);
+                                string[] availableRebornClasses = testRebornSkillRetention
+                                    ? Enum.GetValues<PlayableClass>().Where(chosen => GmtestRebornSkillPolicy.Supports(candidate.Class, chosen, candidate.CompletedRebirths)).Select(chosen => chosen.ToString()).ToArray()
+                                    : Enum.GetNames<PlayableClass>();
+                                eligible &= availableRebornClasses.Length > 0;
                                 RebornPlan? plan = null;
                                 if (root.TryGetProperty("chosenClass",out var choice))
                                 {
@@ -492,12 +507,13 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                                         response = JsonSerializer.Serialize(new { status = "RebornDenied" });
                                         break;
                                     }
-                                    if (eligible) plan=RebornPolicy.PrepareRebirth(candidate.Class,candidate.Level,candidate.CompletedRebirths,chosen);
+                                    if (eligible && availableRebornClasses.Contains(chosenName)) plan=RebornPolicy.PrepareRebirth(candidate.Class,candidate.Level,candidate.CompletedRebirths,chosen);
                                 }
                                 response = JsonSerializer.Serialize(new { status = "RebornEligibility",
                                     level = candidate.Level, completedRebirths = candidate.CompletedRebirths,
                                     minimumLevel = minimum, eligible,
-                                    availableClasses = Enum.GetNames<PlayableClass>(),
+                                    availableClasses = availableRebornClasses,
+                                    skillRetentionFixture = testRebornSkillRetention,
                                     plan = plan is null ? null : new { chosenClass = plan.ChosenClass.ToString(),
                                         completedRebirthsAfter = plan.CompletedRebirthsAfter },
                                     mutationEnabled = testReborn && (!testNpcReborn || (rebornGuideLease.HasValue &&
@@ -521,7 +537,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                                 rebornGuideLease = null;
                                 var transformed = await ExecuteRebornAsync(world, characters, session.AccountId,
                                     transitionId, expectedRebirths, transitionClass, context.RequestAborted,
-                                    testNpcReborn ? activeWorld : null, rebornEquipmentStore, rebornEquipmentCapacity);
+                                    testNpcReborn ? activeWorld : null, rebornEquipmentStore, rebornEquipmentCapacity, testRebornSkillRetention);
                                 if (transformed is not null && testNpcReborn) activeWorld = null;
                                 response = transformed is null
                                     ? JsonSerializer.Serialize(new { status = "RebornDenied" })
@@ -761,12 +777,12 @@ public sealed class BrowserLoginHost : IAsyncDisposable
     private static Task<GameCharacter?> ExecuteRebornAsync(WorldSessionRegistry world,
         PostgresCharacterStore characters, string accountId, Guid characterId, int expectedRebirths,
         PlayableClass chosenClass, CancellationToken cancellationToken, WorldEntry? npcLease = null,
-        PostgresItemStore? equipmentStore = null, int? equipmentCapacity = null)
+        PostgresItemStore? equipmentStore = null, int? equipmentCapacity = null, bool testSkillRetention = false)
     {
         Task<GameCharacter?> Apply() => characters.TryApplyGmtestRebirthAsync(
             accountId, characterId, expectedRebirths, chosenClass, cancellationToken,
             equipmentStore is not null && equipmentCapacity is int capacity
-                ? (tx,id) => equipmentStore.ApplyGmtestRebornEquipment(tx,id,capacity) : null);
+                ? (tx,id) => equipmentStore.ApplyGmtestRebornEquipment(tx,id,capacity) : null, testSkillRetention);
         return npcLease is null ? world.TryRunOutOfWorldAsync(characterId, Apply) :
             world.TryRunAtTestGuideAsync(npcLease, Apply);
     }
