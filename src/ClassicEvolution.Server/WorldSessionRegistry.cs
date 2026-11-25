@@ -21,7 +21,7 @@ public sealed record WorldEntity(uint Id, WorldEntityKind Kind, string Name, uin
 // Presentation-only bounded counterattack cue; not player damage or production AI.
 public sealed record GmtestMonsterResponse(int Sequence, int TargetX, int TargetY);
 public sealed record GmtestMonsterHit(uint EntityId, int Damage, int Health, int MaxHealth, bool Defeated,
-    long? ExperienceAwarded = null, long? TotalExperience = null);
+    long? ExperienceAwarded = null, long? TotalExperience = null, int? Level = null);
 public sealed record GmtestNpcDialogue(uint EntityId, string Title, string Text);
 public sealed record GmtestPlayerVitals(int Health, int MaxHealth, bool Defeated,
     Guid? DeathId = null, bool ReviveReady = false);
@@ -40,7 +40,7 @@ public sealed class WorldSessionRegistry
     private readonly WorldEntity[] _entities;
     private readonly bool _testCombat;
     private readonly long? _testKillExperience;
-    private readonly Func<Guid, Guid, long, long?>? _settleTestExperience;
+    private readonly Func<Guid, Guid, long, (int Level, long Experience)?>? _settleTestExperience;
     private Guid _testKillGrant = Guid.NewGuid();
     private Guid? _testKillRecipient;
     private readonly bool _pheasantResponse;
@@ -69,7 +69,7 @@ public sealed class WorldSessionRegistry
         bool enablePheasantResponse = false, TimeSpan? testRespawnDelay = null,
         TimeProvider? clock = null, TimeSpan? testAttackInterval = null,
         TimeSpan? testReviveDelay = null, int? testChaseRadius = null,
-        long? testKillExperience = null, Func<Guid, Guid, long, long?>? settleTestExperience = null)
+        long? testKillExperience = null, Func<Guid, Guid, long, (int Level, long Experience)?>? settleTestExperience = null)
     {
         _entryPoint = verifiedEntryPoint ??
             new WorldEntryLocation(0, TestScene, 0, 0, "static-gmtest-sandbox");
@@ -307,15 +307,15 @@ public sealed class WorldSessionRegistry
                 _collision.Elevation(current.X, current.Y) != _collision.Elevation(monster.X, monster.Y))
                 return null;
             int remaining = DamageApplication.ApplyPrecomputedHit(hp, TestHitDamage);
-            long? totalExperience = null;
+            (int Level, long Experience)? progress = null;
             if (remaining == 0 && _testKillExperience is long amount)
             {
                 // Reserve one recipient before attempting persistence. On an ambiguous
                 // database failure retry the same identity, never grant to a second killer.
                 _testKillRecipient ??= current.CharacterId;
                 if (_testKillRecipient != current.CharacterId) return null;
-                totalExperience = _settleTestExperience!(_testKillGrant, current.CharacterId, amount);
-                if (!totalExperience.HasValue) return null; // fail closed; no death acknowledged
+                progress = _settleTestExperience!(_testKillGrant, current.CharacterId, amount);
+                if (!progress.HasValue) return null; // fail closed; no death acknowledged
             }
             // A surviving Pheasant responds once per accepted hit. The bounded sequence
             // is derived from authoritative HP; invalid or lethal hits emit no cue.
@@ -328,7 +328,7 @@ public sealed class WorldSessionRegistry
                 if (_testRespawnDelay.HasValue) _testMonsterDeathTimestamp = _clock.GetTimestamp();
             }
             return new GmtestMonsterHit(monster.Id, hp - remaining, remaining, max, remaining == 0,
-                totalExperience.HasValue ? _testKillExperience : null, totalExperience);
+                progress.HasValue ? _testKillExperience : null, progress?.Experience, progress?.Level);
         }
     }
 

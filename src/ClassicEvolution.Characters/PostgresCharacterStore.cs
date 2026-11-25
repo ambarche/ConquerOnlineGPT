@@ -172,8 +172,16 @@ public sealed class PostgresCharacterStore : IAsyncDisposable
     // GMTest-only, called with server-owned kill identity and recipient. The
     // receipt and balance change share one transaction; repeat of the same grant
     // returns the durable balance without incrementing it again.
-    public long? TryAwardGmtestExperience(Guid grantId, Guid characterId, long amount)
+    public long? TryAwardGmtestExperience(Guid grantId, Guid characterId, long amount) =>
+        TryAwardGmtestProgress(grantId, characterId, amount, [])?.Experience;
+
+    // Thresholds are a bounded, explicit GMTest fixture indexed by current level
+    // minus one. An absent next threshold retains EXP; it is not a level cap.
+    public (int Level, long Experience)? TryAwardGmtestProgress(Guid grantId, Guid characterId,
+        long amount, IReadOnlyList<long> thresholds)
     {
+        if (thresholds.Count > 8 || thresholds.Any(t => t is < 1 or > 1000000000))
+            return null;
         if (_realm != "gmtest" || grantId == Guid.Empty || characterId == Guid.Empty ||
             amount is < 1 or > 100000)
             return null;
@@ -192,20 +200,40 @@ public sealed class PostgresCharacterStore : IAsyncDisposable
                 insert.Parameters.AddWithValue(NpgsqlDbType.Bigint, amount);
                 if (insert.ExecuteNonQuery() == 1)
                 {
+                    int level;
+                    long experience;
+                    using (var read = new NpgsqlCommand("""
+                        SELECT level, experience FROM characters
+                        WHERE realm_id = $1 AND character_id = $2 FOR NO KEY UPDATE
+                        """, connection, transaction) { CommandTimeout = 3 })
+                    {
+                        read.Parameters.AddWithValue(NpgsqlDbType.Text, _realm);
+                        read.Parameters.AddWithValue(NpgsqlDbType.Uuid, characterId);
+                        using var row = read.ExecuteReader();
+                        if (!row.Read()) return null;
+                        level = row.GetInt32(0);
+                        experience = checked(row.GetInt64(1) + amount);
+                    }
+                    while (level <= thresholds.Count && experience >= thresholds[level - 1])
+                    {
+                        experience -= thresholds[level - 1];
+                        level++;
+                    }
                     using var update = new NpgsqlCommand("""
-                        UPDATE characters SET experience = experience + $3
-                        WHERE realm_id = $1 AND character_id = $2 RETURNING experience
+                        UPDATE characters SET level = $3, experience = $4
+                        WHERE realm_id = $1 AND character_id = $2
                         """, connection, transaction) { CommandTimeout = 3 };
                     update.Parameters.AddWithValue(NpgsqlDbType.Text, _realm);
                     update.Parameters.AddWithValue(NpgsqlDbType.Uuid, characterId);
-                    update.Parameters.AddWithValue(NpgsqlDbType.Bigint, amount);
-                    if (update.ExecuteScalar() is not long total) return null;
+                    update.Parameters.AddWithValue(NpgsqlDbType.Integer, level);
+                    update.Parameters.AddWithValue(NpgsqlDbType.Bigint, experience);
+                    if (update.ExecuteNonQuery() != 1) return null;
                     transaction.Commit();
-                    return total;
+                    return (level, experience);
                 }
             }
             using var existing = new NpgsqlCommand("""
-                SELECT c.experience FROM gmtest_experience_grants g
+                SELECT c.level, c.experience FROM gmtest_experience_grants g
                 JOIN characters c ON c.realm_id = g.realm_id AND c.character_id = g.character_id
                 WHERE g.realm_id = $1 AND g.grant_id = $2 AND g.character_id = $3 AND g.amount = $4
                 """, connection, transaction) { CommandTimeout = 3 };
@@ -213,12 +241,18 @@ public sealed class PostgresCharacterStore : IAsyncDisposable
             existing.Parameters.AddWithValue(NpgsqlDbType.Uuid, grantId);
             existing.Parameters.AddWithValue(NpgsqlDbType.Uuid, characterId);
             existing.Parameters.AddWithValue(NpgsqlDbType.Bigint, amount);
-            if (existing.ExecuteScalar() is not long balance) return null;
+            (int Level, long Experience) balance;
+            using (var row = existing.ExecuteReader())
+            {
+                if (!row.Read()) return null;
+                balance = (row.GetInt32(0), row.GetInt64(1));
+            }
             transaction.Commit();
             return balance;
         }
         catch (NpgsqlException) { return null; }
         catch (TimeoutException) { return null; }
+        catch (OverflowException) { return null; }
     }
 
     private static GameCharacter ReadCharacter(NpgsqlDataReader reader) =>

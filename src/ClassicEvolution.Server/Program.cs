@@ -319,6 +319,20 @@ internal static class AuthoritativeServerBootstrap
                 throw new InvalidDataException("GMTest kill EXP requires verified Twin City and 1 to 100000 test EXP.");
             testKillExperience = amount;
         }
+        long[] testLevelThresholds = [];
+        string? thresholdConfig = Environment.GetEnvironmentVariable("CLASSIC_EVOLUTION_GMTEST_LEVEL_THRESHOLDS");
+        if (thresholdConfig is not null)
+        {
+            string[] parts = thresholdConfig.Split(',');
+            if (!testKillExperience.HasValue || parts.Length is < 1 or > 8)
+                throw new InvalidDataException("GMTest level thresholds require kill EXP and 1 to 8 explicit thresholds.");
+            testLevelThresholds = new long[parts.Length];
+            for (int i = 0; i < parts.Length; i++)
+                if (!long.TryParse(parts[i], System.Globalization.NumberStyles.None,
+                    System.Globalization.CultureInfo.InvariantCulture, out testLevelThresholds[i]) ||
+                    testLevelThresholds[i] is < 1 or > 1000000000)
+                    throw new InvalidDataException("Invalid GMTest level threshold.");
+        }
         PostgresCharacterStore? rewardStore = null;
         if (bootstrap.Gmtest5517ClientRoot is string clientRoot)
         {
@@ -333,7 +347,7 @@ internal static class AuthoritativeServerBootstrap
                 testAttackInterval: testAttackInterval, testReviveDelay: testReviveDelay,
                 testChaseRadius: testChaseRadius, testKillExperience: testKillExperience,
                 settleTestExperience: testKillExperience.HasValue
-                    ? (grant, recipient, amount) => rewardStore!.TryAwardGmtestExperience(grant, recipient, amount)
+                    ? (grant, recipient, amount) => rewardStore!.TryAwardGmtestProgress(grant, recipient, amount, testLevelThresholds)
                     : null);
             string? terrainPath = Environment.GetEnvironmentVariable("CLASSIC_EVOLUTION_GMTEST_TERRAIN_PNG");
             if (!string.IsNullOrWhiteSpace(terrainPath))
