@@ -358,6 +358,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                                         scene = activeWorld!.Scene, x = activeWorld.X, y = activeWorld.Y,
                                         mapId = activeWorld.MapId,
                                         character = ToBrowserCharacter(character),
+                                        retainedCureEnabled = world.TestRetainedCureEnabled && await characters.CanUseGmtestRetainedCureAsync(session.AccountId, character.Id, context.RequestAborted),
                                         mode = activeWorld.Mode, movementEnabled = world.MovementEnabled, jumpEnabled = world.TestJumpEnabled,
                                         viewport = ToBrowserViewport(world.GetViewport(activeWorld)) });
                                     break;
@@ -386,6 +387,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                                     scene = entered!.Scene, x = entered.X, y = entered.Y,
                                     mapId = entered.MapId,
                                     character = ToBrowserCharacter(character),
+                                    retainedCureEnabled = world.TestRetainedCureEnabled && await characters.CanUseGmtestRetainedCureAsync(session.AccountId, character.Id, context.RequestAborted),
                                     mode = entered.Mode, movementEnabled = world.MovementEnabled, jumpEnabled = world.TestJumpEnabled,
                                     viewport = ToBrowserViewport(world.GetViewport(entered)) });
                                 break;
@@ -917,6 +919,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
               <p id="world-scene" role="status"></p>
               <p id="player-vitals" role="status" hidden></p>
               <button id="revive-player" type="button" hidden disabled>Revive</button>
+               <button id="retained-cure" type="button" hidden disabled>Use Retained Cure</button>
               <section id="world-view" hidden>
                 <h2>Twin City — World View</h2>
                 <canvas id="terrain-map" width="768" height="512" tabindex="0" hidden aria-label="Local Twin City terrain and server-confirmed positions"></canvas>
@@ -1415,6 +1418,18 @@ public sealed class BrowserLoginHost : IAsyncDisposable
           characterImage.onload=drawTerrain;
           walkImage.onload=drawTerrain;
           pheasantImage.onload=drawTerrain;
+          let cureAvailable=false, curePending=false;
+          const cureButton=document.getElementById('retained-cure');
+          function renderCure() {
+            const v=visibleWorld?.view.playerVitals;
+            cureButton.hidden=!cureAvailable || !v;
+            cureButton.disabled=cureButton.hidden || curePending || !v || v.defeated || v.health>=v.maxHealth;
+          }
+          cureButton.addEventListener('click',()=>{
+            if(cureButton.disabled || gameConnection?.readyState!==WebSocket.OPEN) return;
+            curePending=true; renderCure();
+            gameConnection.send(JSON.stringify({action:'useTestRetainedCure'}));
+          });
           let revivePending = false;
           const reviveButton = document.getElementById('revive-player');
           reviveButton.addEventListener('click', () => {
@@ -1428,6 +1443,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
             revivePending=false; reviveButton.hidden=true; reviveButton.disabled=true;
             document.getElementById('player-vitals').hidden = true;
             visibleWorld = null;
+            cureAvailable=false; curePending=false; renderCure();
             closeNpc();
             npcTargetKey=''; npcTargets.replaceChildren();
             attackPending=null; pendingSkill=false; monsterTargetKey=''; monsterTargets.replaceChildren(); combatResult.textContent='';
@@ -1463,6 +1479,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
             }
             if(visibleWorld && (visibleWorld.x!==result.x || visibleWorld.y!==result.y)) closeNpc();
             visibleWorld = { x: result.x, y: result.y, view: v };
+            renderCure();
             const vitals = document.getElementById('player-vitals');
             vitals.hidden = !v.playerVitals;
             reviveButton.hidden = !v.playerVitals?.deathId;
@@ -1756,11 +1773,18 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                       result.scene + ' (' + result.x + ', ' + result.y +
                       ').';
                     movement.hidden = result.movementEnabled !== true;
+                    cureAvailable=result.retainedCureEnabled===true; curePending=false;
                     drawWorld(result);
                     setMovePending(false);
                     if(result.character) showCharacter(result.character);
                     refreshItems(); refreshSilver();
                     status.textContent = result.mapId === 1002 ? 'Entered Twin City GMTest.' : 'Entered GMTest sandbox.';
+                  } else if (result.status === 'RetainedCureApplied' || result.status === 'RetainedCureDenied') {
+                    if(curePending && visibleWorld) {
+                      curePending=false;
+                      if(result.status==='RetainedCureApplied') drawWorld(result);
+                      renderCure(); status.textContent=result.status==='RetainedCureApplied'?'Retained Cure applied.':result.message;
+                    }
                   } else if (result.status === 'PlayerRevived') {
                     revivePending=false;
                     document.getElementById('world-scene').textContent =
@@ -1820,6 +1844,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                     clearReborn(); rebornOutside=true; refreshReborn();
                     status.textContent = result.message;
                   } else if (result.status === 'Error') {
+                    if(curePending) { curePending=false; renderCure(); }
                     if(rebornPending) { rebornPending=null; rebornState=null; rebornStatus.textContent='Reborn request interrupted. Refresh eligibility.'; renderReborn(); }
                     else if(rebornEnabled && rebornSelected && !rebornOutside && document.getElementById('leave-world').hidden) { rebornOutside=true; refreshReborn(); }
                     if(itemPending!==null) { itemPending=null; itemQueue=[]; itemRefreshAgain=false; itemStatus.textContent='Item request interrupted. Refresh to retry.'; itemBusy(); }
