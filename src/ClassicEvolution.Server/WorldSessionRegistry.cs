@@ -17,7 +17,9 @@ public sealed record WorldEntryLocation(uint MapId, string Scene, int X, int Y, 
 public sealed record WorldPeer(Guid CharacterId, string Name, int X, int Y);
 public enum WorldEntityKind { Npc, Monster }
 public sealed record WorldEntity(uint Id, WorldEntityKind Kind, string Name, uint MapId, int X, int Y,
-    int? Health = null, int? MaxHealth = null);
+    int? Health = null, int? MaxHealth = null, GmtestMonsterResponse? Response = null);
+// Presentation-only bounded counterattack cue; not player damage or production AI.
+public sealed record GmtestMonsterResponse(int Sequence, int TargetX, int TargetY);
 public sealed record GmtestMonsterHit(uint EntityId, int Damage, int Health, int MaxHealth, bool Defeated);
 public sealed record GmtestNpcDialogue(uint EntityId, string Title, string Text);
 public sealed record WorldViewport(int OriginX, int OriginY, int Size, string[] Rows,
@@ -32,13 +34,15 @@ public sealed class WorldSessionRegistry
     private readonly DMapFloor? _collision;
     private readonly WorldEntity[] _entities;
     private readonly bool _testCombat;
+    private readonly bool _pheasantResponse;
     // Deliberately synthetic fixture values, NOT classic damage or health balance.
     private const int TestMonsterHealth = 3;
     private const int TestHitDamage = 1;
     public bool MovementEnabled => _collision is not null;
 
     public WorldSessionRegistry(WorldEntryLocation? verifiedEntryPoint = null, DMapFloor? collision = null,
-        bool enableTestEntities = false, bool enableTestCombat = false, bool enablePheasantPreview = false)
+        bool enableTestEntities = false, bool enableTestCombat = false, bool enablePheasantPreview = false,
+        bool enablePheasantResponse = false)
     {
         _entryPoint = verifiedEntryPoint ??
             new WorldEntryLocation(0, TestScene, 0, 0, "static-gmtest-sandbox");
@@ -58,6 +62,9 @@ public sealed class WorldSessionRegistry
         _testCombat = enableTestCombat;
         if (enablePheasantPreview && (!enableTestEntities || !enableTestCombat))
             throw new ArgumentException("Pheasant preview requires enabled test combat and entities.");
+        if (enablePheasantResponse && !enablePheasantPreview)
+            throw new ArgumentException("Pheasant response requires the Pheasant preview.");
+        _pheasantResponse = enablePheasantResponse;
         _entities = enableTestEntities ? BuildTestEntities(enablePheasantPreview) : [];
     }
 
@@ -236,7 +243,11 @@ public sealed class WorldSessionRegistry
                 _collision.Elevation(current.X, current.Y) != _collision.Elevation(monster.X, monster.Y))
                 return null;
             int remaining = DamageApplication.ApplyPrecomputedHit(hp, TestHitDamage);
-            _entities[index] = monster with { Health = remaining };
+            // A surviving Pheasant responds once per accepted hit. The bounded sequence
+            // is derived from authoritative HP; invalid or lethal hits emit no cue.
+            var response = _pheasantResponse && remaining > 0
+                ? new GmtestMonsterResponse(max - remaining, current.X, current.Y) : null;
+            _entities[index] = monster with { Health = remaining, Response = response };
             return new GmtestMonsterHit(monster.Id, hp - remaining, remaining, max, remaining == 0);
         }
     }
