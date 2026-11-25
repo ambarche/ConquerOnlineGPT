@@ -1,3 +1,4 @@
+using ClassicEvolution.Economy;
 using ClassicEvolution.Items.Postgres;
 using ClassicEvolution.Gameplay.Items;
 using System.Net.WebSockets;
@@ -26,7 +27,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
         PostgresCharacterStore? characters = null,
         CancellationToken cancellationToken = default,
         WorldSessionRegistry? worldRegistry = null,
-        byte[]? terrainPng = null, byte[]? characterPreviewPng = null, byte[]? walkAtlasPng = null, byte[]? pheasantPreviewPng = null, PostgresItemStore? items = null, int? testInventoryCapacity = null, bool testEquipment = false)
+        byte[]? terrainPng = null, byte[]? characterPreviewPng = null, byte[]? walkAtlasPng = null, byte[]? pheasantPreviewPng = null, PostgresItemStore? items = null, int? testInventoryCapacity = null, bool testEquipment = false, PostgresSilverLedger? silverLedger = null)
     {
         ArgumentNullException.ThrowIfNull(authentication);
         ArgumentNullException.ThrowIfNull(handoff);
@@ -366,16 +367,17 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                                     : JsonSerializer.Serialize(new { status = "NpcDialogue",
                                         entityId = dialogue.EntityId, title = dialogue.Title, text = dialogue.Text });
                                 break;
+                            case "useTestSkill":
                             case "attackMonster":
                                 uint monsterId = root.TryGetProperty("entityId", out var monsterField)
                                     && monsterField.ValueKind == JsonValueKind.Number
                                     && monsterField.TryGetUInt32(out uint parsedMonster) ? parsedMonster : 0;
-                                var hit = world.TryTestMonsterHit(activeWorld, monsterId);
+                                var hit = action == "useTestSkill" ? world.TryTestSkill(activeWorld, monsterId) : world.TryTestMonsterHit(activeWorld, monsterId);
                                 response = hit is { Drop: { } combinedDrop, TotalExperience: long combinedTotal, ExperienceAwarded: long combinedAward }
                                     ? JsonSerializer.Serialize(new { status = "MonsterHit", entityId = hit.EntityId,
                                         damage = hit.Damage, health = hit.Health, maxHealth = hit.MaxHealth,
                                         defeated = hit.Defeated, x = activeWorld!.X, y = activeWorld.Y,
-                                        experienceAwarded = combinedAward, totalExperience = combinedTotal, level = hit.Level,
+                                        experienceAwarded = combinedAward, totalExperience = combinedTotal, level = hit.Level, silver = hit.Silver,
                                         drop = ProjectDrop(combinedDrop, activeWorld.CharacterId),
                                         viewport = ToBrowserViewport(world.GetViewport(activeWorld)) })
                                     : hit is { Drop: { } drop }
@@ -397,6 +399,28 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                                         damage = hit.Damage, health = hit.Health, maxHealth = hit.MaxHealth,
                                         defeated = hit.Defeated, x = activeWorld!.X, y = activeWorld.Y,
                                         viewport = ToBrowserViewport(world.GetViewport(activeWorld)) });
+                                break;
+                            case "readSilver":
+                                long? balance = silverLedger is not null && activeWorld is not null && world.IsCurrent(activeWorld)
+                                    ? silverLedger.ReadBalance(activeWorld.CharacterId) : null;
+                                response = balance is long value
+                                    ? JsonSerializer.Serialize(new { status = "SilverBalance", silver = value })
+                                    : JsonSerializer.Serialize(new { status = "SilverDenied" });
+                                break;
+                            case "rebornEligibility":
+                                var candidate = selectedCharacterId is Guid rebornId
+                                    ? await characters.SelectAsync(session.AccountId, rebornId, context.RequestAborted) : null;
+                                if (candidate is null)
+                                {
+                                    response = JsonSerializer.Serialize(new { status = "RebornDenied" });
+                                    break;
+                                }
+                                var minimum = RebornPolicy.GetMinimumLevel(candidate.Class, candidate.CompletedRebirths);
+                                response = JsonSerializer.Serialize(new { status = "RebornEligibility",
+                                    level = candidate.Level, completedRebirths = candidate.CompletedRebirths,
+                                    minimumLevel = minimum,
+                                    eligible = RebornPolicy.CanReborn(candidate.Class, candidate.Level, candidate.CompletedRebirths),
+                                    availableClasses = Enum.GetNames<PlayableClass>(), mutationEnabled = false });
                                 break;
                             case "listGroundDrops":
                                 var dropView = world.GetViewport(activeWorld);

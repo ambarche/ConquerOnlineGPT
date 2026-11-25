@@ -117,7 +117,8 @@ public sealed class PostgresItemStore : IAsyncDisposable
     // One unit of work: Characters owns progress SQL, Items owns item SQL.
     // If only one receipt already exists, fail closed and roll back the new half.
     public TestCombinedReward? TrySettleCombined(TestDropIntent intent,
-        Func<NpgsqlTransaction, (int Level, long Experience, bool Created)?> applyProgress)
+        Func<NpgsqlTransaction, (int Level, long Experience, bool Created)?> applyProgress,
+        Func<NpgsqlTransaction, (long Balance, bool Created)?>? applySilver = null)
     {
         try
         {
@@ -127,8 +128,15 @@ public sealed class PostgresItemStore : IAsyncDisposable
             if (progress is not { } p) return null;
             var drop = ApplyDrop(tx, intent);
             if (drop is not { } d || p.Created != d.Created) return null;
+            long? silver = null;
+            if (applySilver is not null)
+            {
+                var credit = applySilver(tx);
+                if (credit is not { } c || c.Created != p.Created) return null;
+                silver = c.Balance;
+            }
             tx.Commit();
-            return new TestCombinedReward(p.Level, p.Experience, d.Item);
+            return new TestCombinedReward(p.Level, p.Experience, d.Item, silver);
         }
         catch (NpgsqlException) { return null; }
         catch (TimeoutException) { return null; }

@@ -1,3 +1,4 @@
+using ClassicEvolution.Economy;
 using ClassicEvolution.Items.Postgres;
 using System.Text.Json;
 using ClassicEvolution.Accounts;
@@ -355,6 +356,27 @@ internal static class AuthoritativeServerBootstrap
         };
         if (testEquipment && !testInventoryCapacity.HasValue)
             throw new InvalidDataException("Test equipment requires explicit test inventory capacity.");
+        long? testSilver = null;
+        string? silverConfig = Environment.GetEnvironmentVariable("CLASSIC_EVOLUTION_GMTEST_KILL_SILVER");
+        if (silverConfig is not null)
+        {
+            if (!testDrop || !testKillExperience.HasValue ||
+                !long.TryParse(silverConfig, System.Globalization.NumberStyles.None,
+                    System.Globalization.CultureInfo.InvariantCulture, out long amount) || amount is < 1 or > 100000)
+                throw new InvalidDataException("Silver fixture requires combined rewards and 1 to 100000 explicit Silver.");
+            testSilver = amount;
+        }
+        TimeSpan? skillCooldown = null;
+        string? skillConfig = Environment.GetEnvironmentVariable("CLASSIC_EVOLUTION_GMTEST_SKILL_SECONDS");
+        if (skillConfig is not null)
+        {
+            if (bootstrap.Gmtest5517ClientRoot is null ||
+                !int.TryParse(skillConfig, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture,
+                    out int seconds) || seconds is < 1 or > 60)
+                throw new InvalidDataException("Skill fixture requires verified map and 1 to 60 test seconds.");
+            skillCooldown = TimeSpan.FromSeconds(seconds);
+        }
+        PostgresSilverLedger? silverLedger = null;
         PostgresItemStore? itemStore = null;
         PostgresCharacterStore? rewardStore = null;
         if (bootstrap.Gmtest5517ClientRoot is string clientRoot)
@@ -374,8 +396,9 @@ internal static class AuthoritativeServerBootstrap
                     : null, createTestDrop: testDrop && !testKillExperience.HasValue ? intent => itemStore!.TryCreateDrop(intent) : null,
                 settleCombined: testDrop && testKillExperience.HasValue
                     ? (intent, amount) => itemStore!.TrySettleCombined(intent, tx =>
-                        rewardStore!.ApplyGmtestProgress(tx, intent.GrantId, intent.CharacterId, amount, testLevelThresholds))
-                    : null);
+                        rewardStore!.ApplyGmtestProgress(tx, intent.GrantId, intent.CharacterId, amount, testLevelThresholds),
+                        testSilver.HasValue ? tx => silverLedger!.ApplyCredit(tx, intent.GrantId, intent.CharacterId, testSilver.Value) : null)
+                    : null, testSkillCooldown: skillCooldown);
             string? terrainPath = Environment.GetEnvironmentVariable("CLASSIC_EVOLUTION_GMTEST_TERRAIN_PNG");
             if (!string.IsNullOrWhiteSpace(terrainPath))
             {
@@ -439,6 +462,8 @@ internal static class AuthoritativeServerBootstrap
         rewardStore = characters;
         await using var items = testDrop ? await PostgresItemStore.OpenAsync(databaseConnection, realm.RealmId) : null;
         itemStore = items;
+        await using var silver = testSilver.HasValue ? await PostgresSilverLedger.OpenAsync(databaseConnection, realm.RealmId) : null;
+        silverLedger = silver;
         var passwordHasher = new Pbkdf2PasswordHasher();
         var handoff = new HandoffTicketStore();
         var authentication = new AuthenticationService(accounts, passwordHasher,
@@ -465,7 +490,7 @@ internal static class AuthoritativeServerBootstrap
             transportOptions, new BootstrapSessionHandler(authentication));
         await using BrowserLoginHost? browser = bootstrap.BrowserLoginPort is int browserPort
             ? await BrowserLoginHost.StartAsync(browserPort, authentication, handoff, characters,
-                worldRegistry: world, terrainPng: terrain, characterPreviewPng: characterPreview, walkAtlasPng: walkAtlas, pheasantPreviewPng: pheasantPreview, items: items, testInventoryCapacity: testInventoryCapacity, testEquipment: testEquipment).ConfigureAwait(false)
+                worldRegistry: world, terrainPng: terrain, characterPreviewPng: characterPreview, walkAtlasPng: walkAtlas, pheasantPreviewPng: pheasantPreview, items: items, testInventoryCapacity: testInventoryCapacity, testEquipment: testEquipment, silverLedger: silverLedger).ConfigureAwait(false)
             : null;
         var stopped = new TaskCompletionSource(
             TaskCreationOptions.RunContinuationsAsynchronously);

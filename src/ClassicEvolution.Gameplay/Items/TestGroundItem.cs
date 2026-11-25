@@ -9,6 +9,6 @@ public sealed record TestGroundItem(Guid ItemId, TestDropIntent Intent)
 
 public sealed record TestInventoryItem(Guid ItemId, int Slot, long Revision = 0);
 
-public sealed record TestCombinedReward(int Level, long Experience, TestGroundItem Drop);
+public sealed record TestCombinedReward(int Level, long Experience, TestGroundItem Drop, long? Silver = null);
 
 public sealed record TestEquipmentMove(Guid ItemId, long Revision, bool Equipped, int? InventorySlot);
