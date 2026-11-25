@@ -94,6 +94,14 @@ internal sealed class LoginForm : Form
     private readonly ListBox _offers=new() { Width=300,Height=80 };
     private readonly Button _offer=new() { Text="Offer Selected Item",AutoSize=true }, _accept=new() { Text="Accept Trade",AutoSize=true }, _cancel=new() { Text="Cancel Trade",AutoSize=true };
     private bool _tradeAvailable;
+    private sealed record TeamState(Guid Id,Guid Inviter,Guid Invitee,bool Accepted);
+    private TeamState? _team;
+    private bool _teamAvailable;
+    private readonly FlowLayoutPanel _teamPanel=new() {AutoSize=true,FlowDirection=FlowDirection.TopDown,WrapContents=false,Visible=false};
+    private readonly ComboBox _teamPeers=new() {Width=300,DropDownStyle=ComboBoxStyle.DropDownList};
+    private readonly Label _teamLabel=new() {AutoSize=true};
+    private readonly Button _teamInvite=new() {Text="Invite to Team",AutoSize=true}, _teamAccept=new() {Text="Accept Team",AutoSize=true},
+        _teamLeave=new() {Text="Leave / Decline Team",AutoSize=true}, _teamRefresh=new() {Text="Refresh Team",AutoSize=true};
     private readonly FlowLayoutPanel _shopPanel=new() { AutoSize=true,FlowDirection=FlowDirection.TopDown,WrapContents=false,Visible=false };
     private readonly Button _buy=new() { Text="Buy Test Token",AutoSize=true }, _sell=new() { Text="Sell Selected Item",AutoSize=true };
     private long? _buyPrice,_sellPrice;
@@ -157,6 +165,16 @@ internal sealed class LoginForm : Form
         _itemsPanel.Controls.Add(_warehousePanel);
         _tradePanel.Controls.AddRange([new Label { Text="Trade (GMTest)",AutoSize=true },_tradePeers,_offer,_offers,_accept,_cancel]);
         _itemsPanel.Controls.Add(_tradePanel);
+        _teamPanel.Controls.AddRange([new Label {Text="Team (GMTest)",AutoSize=true},_teamPeers,_teamLabel,_teamInvite,_teamAccept,_teamLeave,_teamRefresh]);
+        panel.Controls.Add(_teamPanel);
+        _teamPeers.SelectedIndexChanged+=(_,_)=>UpdateControls();
+        _teamInvite.Click+=async (_,_)=>{if(_teamPeers.SelectedItem is TradePeer peer)
+            await CommandAsync("inviteTeam",new {action="inviteTeam",recipientId=peer.Id});};
+        _teamAccept.Click+=async (_,_)=>{if(_team is { } team)
+            await CommandAsync("acceptTeam",new {action="acceptTeam",teamId=team.Id});};
+        _teamLeave.Click+=async (_,_)=>{if(_team is { } team)
+            await CommandAsync("leaveTeam",new {action="leaveTeam",teamId=team.Id});};
+        _teamRefresh.Click+=async (_,_)=>await CommandAsync("teamState",new {action="teamState"});
         _shopPanel.Controls.AddRange([new Label {Text="Test Guide Shop (GMTest)",AutoSize=true},_buy,_sell]);
         _itemsPanel.Controls.Add(_shopPanel);
         _tradePeers.SelectedIndexChanged+=(_,_)=>UpdateControls();
@@ -278,7 +296,7 @@ internal sealed class LoginForm : Form
     private void ClearWorld()
     {
         _combatAvailable=false; _monster=null; _silver=null; _lastDrop=null; _ownedDrops.Clear();
-        _inventoryCapacity=null; _equipmentAvailable=false; _warehouseAvailable=false; _guidePosition=null; _tradeAvailable=false; _tradePeers.Items.Clear(); _offers.Items.Clear(); _buyPrice=null; _sellPrice=null; _shopItem=null; _warehouseList.Items.Clear(); _groundChoice.Items.Clear(); _inventoryList.Items.Clear(); _equipmentList.Items.Clear(); UpdateCombatLabels();
+        _inventoryCapacity=null; _equipmentAvailable=false; _warehouseAvailable=false; _guidePosition=null; _tradeAvailable=false; _teamAvailable=false; _team=null; _teamPeers.Items.Clear(); _tradePeers.Items.Clear(); _offers.Items.Clear(); _buyPrice=null; _sellPrice=null; _shopItem=null; _warehouseList.Items.Clear(); _groundChoice.Items.Clear(); _inventoryList.Items.Clear(); _equipmentList.Items.Clear(); UpdateCombatLabels();
         _movementEnabled = false; _jumpEnabled=false; _map.Clear(); _terrain.Clear(); _scene.Text = ""; UpdatePresentation();
     }
 
@@ -377,6 +395,10 @@ internal sealed class LoginForm : Form
                     new Point(peer.GetProperty("x").GetInt32(),peer.GetProperty("y").GetInt32())));
         if(_tradePeers.Items.Count>0)
             _tradePeers.SelectedIndex=Math.Max(0,_tradePeers.Items.Cast<TradePeer>().ToList().FindIndex(p=>p.Id==peerId));
+        Guid? teamPeerId=(_teamPeers.SelectedItem as TradePeer)?.Id;
+        _teamPeers.Items.Clear(); _teamPeers.Items.AddRange(_tradePeers.Items.Cast<TradePeer>().ToArray());
+        if(_teamPeers.Items.Count>0)
+            _teamPeers.SelectedIndex=Math.Max(0,_teamPeers.Items.Cast<TradePeer>().ToList().FindIndex(p=>p.Id==teamPeerId));
         if(view.ValueKind==JsonValueKind.Object && view.TryGetProperty("entities",out var entities))
         {
             foreach(var e in entities.EnumerateArray())
@@ -513,6 +535,18 @@ internal sealed class LoginForm : Form
             _warehouseList.SelectedIndex=Math.Max(0,_warehouseList.Items.Cast<WarehouseEntry>().ToList().FindIndex(i=>i.Id==selected));
     }
 
+    private void ReadTeam(JsonElement value,string? status)
+    {
+        _teamAvailable=status=="TeamState"; _team=null;
+        if(_teamAvailable && value.GetProperty("team").ValueKind==JsonValueKind.Object)
+        {
+            var t=value.GetProperty("team");
+            _team=new(t.GetProperty("id").GetGuid(),t.GetProperty("inviter").GetGuid(),t.GetProperty("invitee").GetGuid(),t.GetProperty("accepted").GetBoolean());
+            if(_team.Inviter!=_characterId && _team.Invitee!=_characterId) throw new InvalidDataException("Unrelated team.");
+        }
+        _teamLabel.Text=_team is null?"No team.":_team.Accepted?"Team formed.":_team.Invitee==_characterId?"Incoming team invitation.":"Invitation sent.";
+    }
+
     private void UpdateControls()
     {
         bool connected = _socket is not null && !_busy;
@@ -538,6 +572,12 @@ internal sealed class LoginForm : Form
         _warehouseList.Enabled=connected && _inWorld && _warehouseAvailable;
         _deposit.Enabled=_inventoryList.Enabled && _warehouseAvailable && _inventoryList.SelectedItem is InventoryEntry;
         _withdraw.Enabled=_warehouseList.Enabled && _warehouseList.SelectedItem is WarehouseEntry;
+        _teamPanel.Visible=_inWorld && _teamAvailable;
+        _teamPeers.Enabled=connected && _inWorld && _teamAvailable;
+        _teamInvite.Enabled=_teamPeers.Enabled && _team is null && _teamPeers.SelectedItem is TradePeer;
+        _teamAccept.Enabled=_teamPeers.Enabled && _team is {Accepted:false} && _team.Invitee==_characterId;
+        _teamLeave.Enabled=_teamPeers.Enabled && _team is not null;
+        _teamRefresh.Enabled=_teamPeers.Enabled;
         _tradePanel.Visible=_inWorld && _tradeAvailable && _inventoryCapacity.HasValue;
         _tradePeers.Enabled=connected && _inWorld && _tradeAvailable;
         _offers.Enabled=_tradePeers.Enabled;
@@ -586,6 +626,8 @@ internal sealed class LoginForm : Form
                     _inWorld = true;
                     if (_map.MapId == 1002 && _map.HasView) await LoadPreviewAsync(deadline.Token);
                     await ReadCombatRewardsAsync(socket,deadline.Token);
+                    await SendAsync(socket,new {action="teamState"},deadline.Token);
+                    using(var teamReply=await ReceiveAsync(socket,deadline.Token)) ReadTeam(teamReply.RootElement,Status(teamReply));
                     _status.Text = "Entered GMTest world."; break;
                 case ("move", "WorldMoved"):
                     ShowWorld(value, animate: true);
@@ -649,6 +691,17 @@ internal sealed class LoginForm : Form
                     if(status is "ShopPurchased" or "ShopSold") _shopItem=value.GetProperty("itemId").GetGuid();
                     await ReadCombatRewardsAsync(socket,deadline.Token);
                     _status.Text=status switch {"ShopPurchased"=>"Item purchased.","ShopSold"=>"Item sold.",_=>"Shop request denied."}; break;
+                case ("teamState","TeamState"):
+                case ("inviteTeam","TeamState"):
+                case ("acceptTeam","TeamState"):
+                case ("leaveTeam","TeamState"):
+                    ReadTeam(value,status);
+                    _status.Text=value.GetProperty("success").GetBoolean()?"Team updated.":"Team request denied."; break;
+                case ("teamState","TeamUnavailable"):
+                case ("inviteTeam","TeamUnavailable"):
+                case ("acceptTeam","TeamUnavailable"):
+                case ("leaveTeam","TeamUnavailable"):
+                    ReadTeam(value,status); _status.Text="Team unavailable."; break;
                 case ("leaveWorld", "WorldLeft"):
                     _inWorld = false; ClearWorld(); _status.Text = "Left GMTest world."; break;
                 default: throw new InvalidDataException("Unexpected response.");
@@ -689,6 +742,13 @@ internal sealed class LoginForm : Form
             _enter.PerformClick();
             await UntilAsync("Entered GMTest world.");
             if (!_leave.Enabled || _enter.Enabled || _scene.Text.Length == 0) throw new InvalidOperationException();
+            if(Environment.GetEnvironmentVariable("CQ_NATIVE_TEAM_ONLY")=="1")
+            {
+                await ProbeTeamAsync();
+                if(output is null) throw new InvalidOperationException();
+                File.WriteAllText(output,JsonSerializer.Serialize(new {status="PASS",nativeWinForms=true,teamInvite=true,teamConsent=true,teamLeave=true,teamDisconnect=true}));
+                ProbeExitCode=0; return;
+            }
             await ProbeJumpAsync(output);
             await ProbeTerrainAndMovementAsync(output);
             _leave.PerformClick();
@@ -728,7 +788,7 @@ internal sealed class LoginForm : Form
             ProbeExitCode = 0;
         }
         catch (Exception ex) { if (output is not null) File.WriteAllText(output,
-            JsonSerializer.Serialize(new { status = "FAIL", errorType = ex.GetType().Name, stage = _status.Text })); }
+            JsonSerializer.Serialize(new { status = "FAIL", errorType = ex.GetType().Name, stage = _status.Text, teamProbeStage = _teamProbeStage })); }
         finally { Close(); }
     }
 
@@ -1060,6 +1120,52 @@ internal sealed class LoginForm : Form
         if(_tradePanel.Visible || _shopPanel.Visible || _offers.Items.Count!=0) throw new InvalidDataException("Trade/shop state leaked.");
         _enter.PerformClick(); await UntilAsync("Entered GMTest world.");
         if(_characterId!=character || _silver!=8 || _inventoryList.Items.Count!=0 || _ownedDrops.Count!=0) throw new InvalidDataException("Sale not durable.");
+    }
+
+    private string? _teamProbeStage;
+    private async Task ProbeTeamAsync()
+    {
+        if(!_teamPanel.Visible || !_teamAvailable || _team is not null) throw new InvalidDataException("Team fixture unavailable.");
+        using var peer=new LoginForm(_origin.Port,false);
+        peer.Show(this);
+        peer._login.Text=Environment.GetEnvironmentVariable("CQ_NATIVE_PEER_LOGIN") ?? throw new InvalidOperationException();
+        peer._password.Text=Environment.GetEnvironmentVariable("CQ_NATIVE_PEER_PASSWORD") ?? throw new InvalidOperationException();
+        peer._connect.PerformClick(); await peer.UntilAsync("Connected to GMTest.");
+        peer._name.Text="P"+Guid.NewGuid().ToString("N")[..12];peer._class.SelectedItem="Warrior";
+        peer._create.PerformClick();await peer.UntilAsync("Character created.");
+        peer._select.PerformClick();await peer.UntilAsync("Character selected.");
+        peer._enter.PerformClick();await peer.UntilAsync("Entered GMTest world.");
+        async Task Click(LoginForm form,Button button,string expected)
+        {
+            _teamProbeStage=button.Text;
+            if(!button.Enabled) throw new InvalidDataException("Team probe control disabled.");
+            form._status.Text="Testing "+button.Text+"...";
+            button.PerformClick(); await form.UntilAsync(expected);
+        }
+        async Task Refresh(LoginForm form) => await Click(form,form._teamRefresh,"Team updated.");
+        await Click(this,_refreshCombat,"Combat refreshed.");
+        await Click(this,_teamInvite,"Team updated.");
+        var pending=_team ?? throw new InvalidDataException("Invitation absent.");
+        if(pending.Accepted||_teamAccept.Enabled)throw new InvalidDataException("Consent missing.");
+        await Refresh(peer);
+        if(peer._team!=pending||!peer._teamAccept.Enabled)throw new InvalidDataException("Peer invitation mismatch.");
+        await Click(peer,peer._teamAccept,"Team updated.");
+        await Refresh(this);
+        if(_team is not {Accepted:true} || _team!=peer._team)throw new InvalidDataException("Team mismatch.");
+        await Click(peer,peer._teamLeave,"Team updated.");
+        await Refresh(this);
+        if(_team is not null||peer._team is not null)throw new InvalidDataException("Leave mismatch.");
+        await Click(this,_teamInvite,"Team updated.");await Refresh(peer);
+        await Click(peer,peer._teamAccept,"Team updated.");
+        await Refresh(this);
+        if(_team is not {Accepted:true} || _team!=peer._team)throw new InvalidDataException("Second team mismatch.");
+        await Click(peer,peer._disconnect,"Disconnected.");
+        // The server asynchronously releases the transport lease.
+        for(int i=0;i<20&&_team is not null;i++){await Task.Delay(100);await Refresh(this);}
+        if(_team is not null || peer._teamPanel.Visible)throw new InvalidDataException("Disconnect cleanup failed.");
+        _leave.PerformClick();await UntilAsync("Left GMTest world.");
+        if(_teamPanel.Visible||_team is not null)throw new InvalidDataException("Team leaked.");
+        _disconnect.PerformClick();await UntilAsync("Disconnected.");
     }
 
     private uint _probeMapId;

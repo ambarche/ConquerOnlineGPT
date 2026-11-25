@@ -850,7 +850,7 @@ public sealed class BrowserLoginHttpTests
         using var bytes = new MemoryStream(BuildSpawnFloorFixture((8, 4)));
         var floor = DMapFloor.Read(bytes);
         var world = new WorldSessionRegistry(TwinCityWorldEntryLoader.ValidatePortalForGmtest(floor, 4, 4), floor,
-            enableTestEntities: true, enableTestCombat: true, testJumpRadius:3, testJumpCooldown:TimeSpan.FromSeconds(5));
+            enableTestEntities: true, enableTestCombat: true, testJumpRadius:3, testJumpCooldown:TimeSpan.FromSeconds(5), enableTestTeam:true);
         int port = FindAvailablePort();
         await using var host = await BrowserLoginHost.StartAsync(port, authentication, handoff, characters, worldRegistry: world);
         using var http = new HttpClient { BaseAddress = new Uri($"http://127.0.0.1:{port}") };
@@ -947,6 +947,22 @@ public sealed class BrowserLoginHttpTests
         }
         using (var view = await Command(first, new { action = "worldView" }))
             Peer(view, b.Id, b.Name, 4, 4);
+        using var invited = await Command(first,new {action="inviteTeam",recipientId=b.Id});
+        Assert.Equal("TeamState",invited.RootElement.GetProperty("status").GetString());
+        Assert.True(invited.RootElement.GetProperty("success").GetBoolean());
+        Guid teamId=invited.RootElement.GetProperty("team").GetProperty("id").GetGuid();
+        using (var refused=await Command(first,new {action="acceptTeam",teamId}))
+            Assert.False(refused.RootElement.GetProperty("success").GetBoolean());
+        using (var received=await Command(second,new {action="teamState"}))
+            Assert.Equal(teamId,received.RootElement.GetProperty("team").GetProperty("id").GetGuid());
+        using (var accepted=await Command(second,new {action="acceptTeam",teamId}))
+            Assert.True(accepted.RootElement.GetProperty("team").GetProperty("accepted").GetBoolean());
+        using (var formed=await Command(first,new {action="teamState"}))
+            Assert.True(formed.RootElement.GetProperty("team").GetProperty("accepted").GetBoolean());
+        using (var left=await Command(second,new {action="leaveTeam",teamId}))
+            Assert.Equal(JsonValueKind.Null,left.RootElement.GetProperty("team").ValueKind);
+        using (var cleared=await Command(first,new {action="teamState"}))
+            Assert.Equal(JsonValueKind.Null,cleared.RootElement.GetProperty("team").ValueKind);
         using (var far = await Command(first, new { action = "interactNpc", entityId = 1, x = 6, y = 4 })) Denied(far);
         using (var moved = await Command(second, new { action = "move", direction = "east" }))
             Assert.Equal("WorldMoved", moved.RootElement.GetProperty("status").GetString());
@@ -1096,6 +1112,42 @@ public sealed class BrowserLoginHttpTests
         Assert.Equal('.', rows[y - oy][x - ox]);
         Assert.Equal('#', rows[blockedY - oy][blockedX - ox]);
         Assert.Equal(' ', rows[0][0]); // fixture outside map
+    }
+
+    [Fact]
+    public void TestTeamRequiresConsentAndFencedLiveLeases()
+    {
+        using var bytes=new MemoryStream(BuildSpawnFloorFixture(null));
+        var floor=DMapFloor.Read(bytes);
+        var entry=TwinCityWorldEntryLoader.ValidatePortalForGmtest(floor,4,4);
+        var world=new WorldSessionRegistry(entry,floor,enableTestTeam:true);
+        Guid a=Guid.NewGuid(),b=Guid.NewGuid(),c=Guid.NewGuid();
+        Assert.True(world.TryEnter(a,Guid.NewGuid(),out var first));
+        Assert.True(world.TryEnter(b,Guid.NewGuid(),out var second));
+        Assert.True(world.TryEnter(c,Guid.NewGuid(),out var third));
+        Assert.False(world.TryTeamCommand(first,"inviteTeam",a));
+        Assert.True(world.TryTeamCommand(first,"inviteTeam",b));
+        var pending=world.ReadTeam(first)!;
+        Assert.False(pending.Accepted);
+        Assert.Equal(pending,world.ReadTeam(second));
+        Assert.Null(world.ReadTeam(third));
+        Assert.False(world.TryTeamCommand(first,"acceptTeam",pending.Id));
+        Assert.False(world.TryTeamCommand(third,"acceptTeam",pending.Id));
+        Assert.False(world.TryTeamCommand(third,"inviteTeam",b));
+        Assert.True(world.TryTeamCommand(second,"acceptTeam",pending.Id));
+        Assert.True(world.ReadTeam(first)!.Accepted);
+        Assert.False(world.TryTeamCommand(second,"acceptTeam",pending.Id));
+        Assert.True(world.Leave(second));
+        Assert.Null(world.ReadTeam(first));
+        Assert.True(world.TryEnter(b,Guid.NewGuid(),out var next));
+        Assert.False(world.TryTeamCommand(second,"inviteTeam",a));
+        Assert.False(world.TryTeamCommand(next,"acceptTeam",pending.Id));
+        Assert.True(world.TryTeamCommand(next,"inviteTeam",a));
+        Assert.True(world.TryTeamCommand(first,"leaveTeam",world.ReadTeam(first)!.Id));
+        Assert.Null(world.ReadTeam(next));
+        var disabled=new WorldSessionRegistry(entry,floor);
+        Assert.True(disabled.TryEnter(a,Guid.NewGuid(),out var off));
+        Assert.False(disabled.TryTeamCommand(off,"inviteTeam",b));
     }
 
     [Fact]
