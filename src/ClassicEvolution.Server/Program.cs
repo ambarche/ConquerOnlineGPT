@@ -412,6 +412,11 @@ internal static class AuthoritativeServerBootstrap
         long? sellPrice=FixturePrice("CLASSIC_EVOLUTION_GMTEST_SELL_PRICE");
         if(sellPrice.HasValue && (!buyPrice.HasValue || sellPrice>buyPrice))
             throw new InvalidDataException("GMTest sale requires price no greater than purchase price.");
+        bool testTeam = Environment.GetEnvironmentVariable("CLASSIC_EVOLUTION_GMTEST_TEAM") switch
+        {
+            null => false, "1" => true, _ => throw new InvalidDataException("Invalid test team flag.")
+        };
+        if(testTeam && bootstrap.Gmtest5517ClientRoot is null) throw new InvalidDataException("Test team requires verified map.");
         bool testTrade = Environment.GetEnvironmentVariable("CLASSIC_EVOLUTION_GMTEST_TRADE") switch
         {
             null => false, "1" => true, _ => throw new InvalidDataException("Invalid test trade flag.")
@@ -439,7 +444,7 @@ internal static class AuthoritativeServerBootstrap
                     ? (intent, amount) => itemStore!.TrySettleCombined(intent, tx =>
                         rewardStore!.ApplyGmtestProgress(tx, intent.GrantId, intent.CharacterId, amount, testLevelThresholds),
                         testSilver.HasValue ? tx => silverLedger!.ApplyCredit(tx, intent.GrantId, intent.CharacterId, testSilver.Value) : null)
-                    : null, testSkillCooldown: skillCooldown, testJumpRadius: jumpRadius, testJumpCooldown: jumpCooldown);
+                    : null, testSkillCooldown: skillCooldown, testJumpRadius: jumpRadius, testJumpCooldown: jumpCooldown, enableTestTeam: testTeam);
             string? terrainPath = Environment.GetEnvironmentVariable("CLASSIC_EVOLUTION_GMTEST_TERRAIN_PNG");
             if (!string.IsNullOrWhiteSpace(terrainPath))
             {

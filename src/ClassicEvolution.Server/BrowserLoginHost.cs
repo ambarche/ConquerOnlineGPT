@@ -609,6 +609,17 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                                 else response = JsonSerializer.Serialize(new { status = "ReviveDenied",
                                     message = "Revive unavailable. Wait until your character is ready." });
                                 break;
+                            case "teamState":
+                            case "inviteTeam":
+                            case "acceptTeam":
+                            case "leaveTeam":
+                                bool teamAllowed=world.TestTeamEnabled && world.IsCurrent(activeWorld);
+                                bool teamSuccess=teamAllowed && (action=="teamState" ||
+                                    world.TryTeamCommand(activeWorld,action,ReadGuid(root,action=="inviteTeam"?"recipientId":"teamId")));
+                                var team=teamAllowed?world.ReadTeam(activeWorld):null;
+                                response=JsonSerializer.Serialize(new {status=teamAllowed?"TeamState":"TeamUnavailable",
+                                    success=teamSuccess,team=team is null?null:new {id=team.Id,inviter=team.Inviter,invitee=team.Invitee,accepted=team.Accepted}});
+                                break;
                             case "worldView":
                                 // Request/response only, no unsolicited concurrent socket writes.
                                 // The browser permits one outstanding view request per session.
@@ -841,6 +852,15 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                   </div>
                   <div id="shop-section" hidden><h3>Test Shop</h3><small>Move next to the Test Guide to buy a GMTest token.</small><button id="buy-test-token" type="button">Buy</button></div>
                   <small>GMTest tokens only. Item ownership and location are confirmed by the server. No equipment stat effects.</small>
+                </section>
+                <section id="team-section" hidden aria-label="GMTest team">
+                  <h3>Team (GMTest)</h3>
+                  <select id="team-peer" aria-label="Team recipient"></select>
+                  <button id="team-invite" type="button">Invite</button>
+                  <button id="team-accept" type="button">Accept</button>
+                  <button id="team-leave" type="button">Leave / Decline</button>
+                  <button id="team-refresh" type="button">Refresh Team</button>
+                  <p id="team-status">No team.</p>
                 </section>
                 <section id="npc-dialogue" hidden aria-label="NPC dialogue">
                   <h2 id="npc-title"></h2>
@@ -1313,7 +1333,42 @@ public sealed class BrowserLoginHost : IAsyncDisposable
             revivePending = true; reviveButton.disabled = true;
             gameConnection.send(JSON.stringify({ action: 'revive', deathId: v.deathId }));
           });
+          const teamPanel=document.getElementById('team-section'), teamPeer=document.getElementById('team-peer');
+          const teamInvite=document.getElementById('team-invite'), teamAccept=document.getElementById('team-accept'),
+            teamLeave=document.getElementById('team-leave'), teamRefresh=document.getElementById('team-refresh');
+          let teamState=null, teamPending=false, teamPeersKey='';
+          function teamButtons(){
+            teamInvite.disabled=teamPending||!!teamState||!teamPeer.value;
+            teamAccept.disabled=teamPending||!teamState||teamState.accepted||teamState.invitee!==currentCharacter?.id;
+            teamLeave.disabled=teamPending||!teamState;teamRefresh.disabled=teamPending;
+          }
+          function teamRequest(action,fields={}){
+            if(teamPending||!visibleWorld||gameConnection?.readyState!==WebSocket.OPEN)return;
+            teamPending=true;teamButtons();gameConnection.send(JSON.stringify({action,...fields}));
+          }
+          function updateTeamPeers(peers){
+            const key=JSON.stringify(peers.map(p=>[p.id,p.name]));
+            if(key===teamPeersKey)return;
+            teamPeersKey=key;const old=teamPeer.value;
+            teamPeer.replaceChildren(...peers.map(p=>{const o=document.createElement('option');o.value=p.id;o.textContent=p.name;return o;}));
+            if(peers.some(p=>p.id===old))teamPeer.value=old;
+            teamButtons();
+          }
+          teamPeer.addEventListener('change',teamButtons);
+          teamInvite.addEventListener('click',()=>teamRequest('inviteTeam',{recipientId:teamPeer.value}));
+          teamAccept.addEventListener('click',()=>teamRequest('acceptTeam',{teamId:teamState?.id}));
+          teamLeave.addEventListener('click',()=>teamRequest('leaveTeam',{teamId:teamState?.id}));
+          teamRefresh.addEventListener('click',()=>teamRequest('teamState'));
+          function renderTeam(result){
+            teamPending=false;
+            if(!visibleWorld||result.status==='TeamUnavailable'){teamPanel.hidden=true;teamState=null;return;}
+            teamPanel.hidden=false;teamState=result.team;
+            document.getElementById('team-status').textContent=(result.success?'':'Request denied. ')+
+              (!teamState?'No team.':teamState.accepted?'Team formed.':teamState.invitee===currentCharacter?.id?'Incoming team invitation.':'Invitation sent.');
+            teamButtons();
+          }
           function clearWorld() {
+            teamState=null;teamPending=false;teamPanel.hidden=true;teamPeersKey='';teamPeer.replaceChildren();
             clearItems(); clearSilver();
             revivePending=false; reviveButton.hidden=true; reviveButton.disabled=true;
             document.getElementById('player-vitals').hidden = true;
@@ -1393,7 +1448,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
             peerList.textContent = 'Nearby characters: ' +
               (peers.length ? peers.map(p => p.name + ' (' + p.x + ', ' + p.y + ')').join(' · ') : 'none') +
               (v.peersTruncated ? ' · Additional characters outside this display limit.' : '');
-            renderTradePeers(peers);
+            renderTradePeers(peers); updateTeamPeers(peers);
             const entities=Array.isArray(v.entities)?v.entities:[];
             for(const entity of entities) {
               drawEntity(ctx,entity,(entity.x-v.originX+0.5)*cell,(entity.y-v.originY+0.5)*cell,false);
@@ -1555,6 +1610,8 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                   } else if (result.status === 'CharacterSelected') {
                     status.textContent = 'Character selected. Enter the GMTest world.';
                     document.getElementById('enter-world').hidden = false;
+                  } else if (result.status === 'TeamState' || result.status === 'TeamUnavailable') {
+                    renderTeam(result);
                   } else if (result.status === 'WorldEntered') {
                     document.getElementById('enter-world').hidden = true;
                     document.getElementById('leave-world').hidden = false;
@@ -1562,7 +1619,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                       result.scene + ' (' + result.x + ', ' + result.y +
                       ').';
                     movement.hidden = result.movementEnabled !== true;
-                    drawWorld(result);
+                    drawWorld(result); teamRequest('teamState');
                     setMovePending(false);
                     if(result.character) showCharacter(result.character);
                     refreshItems(); refreshSilver();

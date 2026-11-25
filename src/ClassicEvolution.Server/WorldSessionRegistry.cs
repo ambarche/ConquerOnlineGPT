@@ -31,8 +31,65 @@ public sealed record WorldViewport(int OriginX, int OriginY, int Size, string[] 
     WorldPeer[] Peers, bool PeersTruncated, WorldEntity[] Entities, bool EntitiesTruncated,
     GmtestPlayerVitals? PlayerVitals = null);
 
+public sealed record GmtestTeam(Guid Id, Guid Inviter, Guid Invitee, bool Accepted);
+
 public sealed class WorldSessionRegistry
 {
+    // Two-person diagnostic fixture only; not a production team-size/reward rule.
+    private readonly bool _testTeam;
+    private readonly Dictionary<Guid,GmtestTeam> _teams = new();
+    public bool TestTeamEnabled => _testTeam;
+    public GmtestTeam? ReadTeam(WorldEntry? lease)
+    {
+        lock(_gate)
+            return _testTeam && IsCurrent(lease) && _teams.TryGetValue(lease!.CharacterId,out var team) ? team : null;
+    }
+
+    public bool TryTeamCommand(WorldEntry? lease,string action,Guid id)
+    {
+        lock(_gate)
+        {
+            if(!_testTeam || !IsCurrent(lease)) return false;
+            Guid self=lease!.CharacterId;
+            bool Nearby(Guid other)
+            {
+                var me=_byCharacter[self];
+                return other!=self && _byCharacter.TryGetValue(other,out var peer) &&
+                    me.MapId==peer.MapId && !IsTestPlayerDefeated(self) && !IsTestPlayerDefeated(other) &&
+                    Distance(me.X,me.Y,peer.X,peer.Y)<=1 &&
+                    _collision!.Elevation(me.X,me.Y)==_collision.Elevation(peer.X,peer.Y);
+            }
+            if(action=="inviteTeam")
+            {
+                if(!Nearby(id) || _teams.ContainsKey(self) || _teams.ContainsKey(id) ||
+                    _teams.Count>=TestPlayerLimit-1) return false;
+                var invited=new GmtestTeam(Guid.NewGuid(),self,id,false);
+                _teams.Add(self,invited); _teams.Add(id,invited);
+                return true;
+            }
+            if(!_teams.TryGetValue(self,out var existing) || existing.Id!=id) return false;
+            if(action=="leaveTeam")
+            {
+                RemoveTeamUnderLock(self);
+                return true;
+            }
+            if(action!="acceptTeam" || existing.Accepted || existing.Invitee!=self || !Nearby(existing.Inviter))
+                return false;
+            var accepted=existing with {Accepted=true};
+            _teams[existing.Inviter]=accepted; _teams[existing.Invitee]=accepted;
+            return true;
+        }
+    }
+
+    private void RemoveTeamUnderLock(Guid character)
+    {
+        if(_teams.TryGetValue(character,out var team))
+        {
+            _teams.Remove(team.Inviter);
+            _teams.Remove(team.Invitee);
+        }
+    }
+
     public const string TestScene = "GMTest Sandbox";
     private readonly object _gate = new();
     private readonly Dictionary<Guid, WorldEntry> _byCharacter = new();
@@ -81,7 +138,7 @@ public sealed class WorldSessionRegistry
         TimeSpan? testReviveDelay = null, int? testChaseRadius = null,
         long? testKillExperience = null, Func<Guid, Guid, long, (int Level, long Experience)?>? settleTestExperience = null,
         Func<TestDropIntent, TestGroundItem?>? createTestDrop = null,
-        Func<TestDropIntent, long, TestCombinedReward?>? settleCombined = null, TimeSpan? testSkillCooldown = null, int? testJumpRadius = null, TimeSpan? testJumpCooldown = null)
+        Func<TestDropIntent, long, TestCombinedReward?>? settleCombined = null, TimeSpan? testSkillCooldown = null, int? testJumpRadius = null, TimeSpan? testJumpCooldown = null, bool enableTestTeam = false)
     {
         _entryPoint = verifiedEntryPoint ??
             new WorldEntryLocation(0, TestScene, 0, 0, "static-gmtest-sandbox");
@@ -94,6 +151,8 @@ public sealed class WorldSessionRegistry
             !collision.IsTileAccessible(_entryPoint.X, _entryPoint.Y)))
             throw new ArgumentException("Movement requires a valid Twin City entry.");
         _collision = collision;
+        if(enableTestTeam && collision is null) throw new ArgumentException("Test team requires verified collision.");
+        _testTeam=enableTestTeam;
         // Explicit bounded diagnostic fixture, not historical 5165 balance.
         if (testJumpRadius.HasValue != testJumpCooldown.HasValue ||
             testJumpRadius is int jumpRadius && (collision is null || jumpRadius is < 1 or > 10 ||
@@ -661,6 +720,7 @@ public sealed class WorldSessionRegistry
                 || current.LeaseId != entry.LeaseId
                 || current.TransportSessionId != entry.TransportSessionId)
                 return false;
+            RemoveTeamUnderLock(entry.CharacterId);
             _byCharacter.Remove(entry.CharacterId);
             return true;
         }
