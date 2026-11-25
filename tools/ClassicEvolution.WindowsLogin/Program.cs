@@ -85,6 +85,19 @@ internal sealed class LoginForm : Form
     private readonly Button _withdraw=new() { Text="Withdraw from Warehouse",AutoSize=true };
     private bool _warehouseAvailable;
     private Point? _guidePosition;
+    private sealed record TradePeer(Guid Id,string Name,Point Position)
+    { public override string ToString() => $"{Name} ({Position.X}, {Position.Y})"; }
+    private sealed record TradeOffer(Guid Id,Guid ItemId,Guid Sender,Guid Recipient,long Revision,bool Incoming)
+    { public override string ToString() => (Incoming?"Incoming":"Outgoing")+" — Test Item "+ItemId.ToString("N")[..8]; }
+    private readonly FlowLayoutPanel _tradePanel=new() { AutoSize=true,FlowDirection=FlowDirection.TopDown,WrapContents=false,Visible=false };
+    private readonly ComboBox _tradePeers=new() { Width=300,DropDownStyle=ComboBoxStyle.DropDownList };
+    private readonly ListBox _offers=new() { Width=300,Height=80 };
+    private readonly Button _offer=new() { Text="Offer Selected Item",AutoSize=true }, _accept=new() { Text="Accept Trade",AutoSize=true }, _cancel=new() { Text="Cancel Trade",AutoSize=true };
+    private bool _tradeAvailable;
+    private readonly FlowLayoutPanel _shopPanel=new() { AutoSize=true,FlowDirection=FlowDirection.TopDown,WrapContents=false,Visible=false };
+    private readonly Button _buy=new() { Text="Buy Test Token",AutoSize=true }, _sell=new() { Text="Sell Selected Item",AutoSize=true };
+    private long? _buyPrice,_sellPrice;
+    private Guid? _shopItem;
     private Guid? _characterId;
     private bool _selected, _inWorld;
     private static readonly string[] Classes = ["Trojan", "Warrior", "Archer", "WaterTaoist", "FireTaoist", "Ninja"];
@@ -142,6 +155,21 @@ internal sealed class LoginForm : Form
         _warehousePanel.Controls.AddRange([new Label {Text="Warehouse (GMTest)",AutoSize=true},_warehouseGuide,
             _deposit,_warehouseList,_withdraw]);
         _itemsPanel.Controls.Add(_warehousePanel);
+        _tradePanel.Controls.AddRange([new Label { Text="Trade (GMTest)",AutoSize=true },_tradePeers,_offer,_offers,_accept,_cancel]);
+        _itemsPanel.Controls.Add(_tradePanel);
+        _shopPanel.Controls.AddRange([new Label {Text="Test Guide Shop (GMTest)",AutoSize=true},_buy,_sell]);
+        _itemsPanel.Controls.Add(_shopPanel);
+        _tradePeers.SelectedIndexChanged+=(_,_)=>UpdateControls();
+        _offers.SelectedIndexChanged+=(_,_)=>UpdateControls();
+        _offer.Click+=async (_,_)=>{if(_tradePeers.SelectedItem is TradePeer peer && _inventoryList.SelectedItem is InventoryEntry item)
+            await CommandAsync("offerTrade",new {action="offerTrade",recipientId=peer.Id,itemId=item.Id,revision=item.Revision});};
+        _accept.Click+=async (_,_)=>{if(_offers.SelectedItem is TradeOffer {Incoming:true} offer)
+            await CommandAsync("acceptTrade",new {action="acceptTrade",senderId=offer.Sender,offerId=offer.Id});};
+        _cancel.Click+=async (_,_)=>{if(_offers.SelectedItem is TradeOffer {Incoming:false} offer)
+            await CommandAsync("cancelTrade",new {action="cancelTrade",offerId=offer.Id});};
+        _buy.Click+=async (_,_)=>await CommandAsync("buyTestToken",new {action="buyTestToken",requestId=Guid.NewGuid()});
+        _sell.Click+=async (_,_)=>{if(_inventoryList.SelectedItem is InventoryEntry item)
+            await CommandAsync("sellTestToken",new {action="sellTestToken",itemId=item.Id,revision=item.Revision,requestId=Guid.NewGuid()});};
         _warehouseList.SelectedIndexChanged += (_,_) => UpdateControls();
         _deposit.Click += async (_,_) =>
         {
@@ -250,7 +278,7 @@ internal sealed class LoginForm : Form
     private void ClearWorld()
     {
         _combatAvailable=false; _monster=null; _silver=null; _lastDrop=null; _ownedDrops.Clear();
-        _inventoryCapacity=null; _equipmentAvailable=false; _warehouseAvailable=false; _guidePosition=null; _warehouseList.Items.Clear(); _groundChoice.Items.Clear(); _inventoryList.Items.Clear(); _equipmentList.Items.Clear(); UpdateCombatLabels();
+        _inventoryCapacity=null; _equipmentAvailable=false; _warehouseAvailable=false; _guidePosition=null; _tradeAvailable=false; _tradePeers.Items.Clear(); _offers.Items.Clear(); _buyPrice=null; _sellPrice=null; _shopItem=null; _warehouseList.Items.Clear(); _groundChoice.Items.Clear(); _inventoryList.Items.Clear(); _equipmentList.Items.Clear(); UpdateCombatLabels();
         _movementEnabled = false; _jumpEnabled=false; _map.Clear(); _terrain.Clear(); _scene.Text = ""; UpdatePresentation();
     }
 
@@ -341,6 +369,14 @@ internal sealed class LoginForm : Form
     private void ReadMonsters(JsonElement view)
     {
         _monster=null; _guidePosition=null;
+        Guid? peerId=(_tradePeers.SelectedItem as TradePeer)?.Id;
+        _tradePeers.Items.Clear();
+        if(view.ValueKind==JsonValueKind.Object && view.TryGetProperty("peers",out var peers))
+            foreach(var peer in peers.EnumerateArray())
+                _tradePeers.Items.Add(new TradePeer(peer.GetProperty("id").GetGuid(),peer.GetProperty("name").GetString() ?? "Player",
+                    new Point(peer.GetProperty("x").GetInt32(),peer.GetProperty("y").GetInt32())));
+        if(_tradePeers.Items.Count>0)
+            _tradePeers.SelectedIndex=Math.Max(0,_tradePeers.Items.Cast<TradePeer>().ToList().FindIndex(p=>p.Id==peerId));
         if(view.ValueKind==JsonValueKind.Object && view.TryGetProperty("entities",out var entities))
         {
             foreach(var e in entities.EnumerateArray())
@@ -395,6 +431,33 @@ internal sealed class LoginForm : Form
         using(var reply=await ReceiveAsync(socket,token)) ReadEquipment(reply.RootElement,Status(reply));
         await SendAsync(socket,new {action="listWarehouse"},token);
         using(var reply=await ReceiveAsync(socket,token)) ReadWarehouse(reply.RootElement,Status(reply));
+        await SendAsync(socket,new {action="listTradeOffers"},token);
+        using(var reply=await ReceiveAsync(socket,token))
+        {
+            Guid? selected=(_offers.SelectedItem as TradeOffer)?.Id;
+            _tradeAvailable=Status(reply)=="TradeOffers"; _offers.Items.Clear();
+            if(_tradeAvailable)
+                foreach(var offer in reply.RootElement.GetProperty("offers").EnumerateArray())
+                {
+                    if(offer.GetProperty("state").GetString()!="Pending") continue;
+                    Guid sender=offer.GetProperty("senderId").GetGuid(),recipient=offer.GetProperty("recipientId").GetGuid();
+                    if(sender!=_characterId && recipient!=_characterId) throw new InvalidDataException("Unrelated trade.");
+                    _offers.Items.Add(new TradeOffer(offer.GetProperty("id").GetGuid(),offer.GetProperty("itemId").GetGuid(),
+                        sender,recipient,offer.GetProperty("revision").GetInt64(),recipient==_characterId));
+                }
+            if(_offers.Items.Count>0) _offers.SelectedIndex=Math.Max(0,_offers.Items.Cast<TradeOffer>().ToList().FindIndex(o=>o.Id==selected));
+        }
+        await SendAsync(socket,new {action="shopInfo"},token);
+        using(var reply=await ReceiveAsync(socket,token))
+        {
+            _buyPrice=null; _sellPrice=null;
+            if(Status(reply)=="ShopInfo")
+            {
+                _buyPrice=reply.RootElement.GetProperty("buyPrice").GetInt64();
+                var sale=reply.RootElement.GetProperty("sellPrice");
+                if(sale.ValueKind==JsonValueKind.Number) _sellPrice=sale.GetInt64();
+            }
+        }
         UpdateCombatLabels();
     }
 
@@ -475,6 +538,17 @@ internal sealed class LoginForm : Form
         _warehouseList.Enabled=connected && _inWorld && _warehouseAvailable;
         _deposit.Enabled=_inventoryList.Enabled && _warehouseAvailable && _inventoryList.SelectedItem is InventoryEntry;
         _withdraw.Enabled=_warehouseList.Enabled && _warehouseList.SelectedItem is WarehouseEntry;
+        _tradePanel.Visible=_inWorld && _tradeAvailable && _inventoryCapacity.HasValue;
+        _tradePeers.Enabled=connected && _inWorld && _tradeAvailable;
+        _offers.Enabled=_tradePeers.Enabled;
+        _offer.Enabled=_tradePeers.Enabled && _tradePeers.SelectedItem is TradePeer && _inventoryList.SelectedItem is InventoryEntry;
+        _accept.Enabled=_offers.Enabled && _offers.SelectedItem is TradeOffer {Incoming:true};
+        _cancel.Enabled=_offers.Enabled && _offers.SelectedItem is TradeOffer {Incoming:false};
+        _shopPanel.Visible=_inWorld && _buyPrice.HasValue && _inventoryCapacity.HasValue;
+        _buy.Enabled=connected && _inWorld && _buyPrice.HasValue;
+        _sell.Enabled=connected && _inWorld && _sellPrice.HasValue && _inventoryList.SelectedItem is InventoryEntry;
+        _buy.Text=_buyPrice is long price?$"Buy Test Token ({price} Silver)":"Buy Test Token";
+        _sell.Text=_sellPrice is long sale?$"Sell Selected Item ({sale} Silver)":"Sell Selected Item";
         _warehouseGuide.Text=_guidePosition is Point guide ? $"Visit Test Guide ({guide.X}, {guide.Y}) to move items." : "Visit Test Guide to move items.";
         _jumpPanel.Visible=_inWorld && _jumpEnabled;
         _jump.Enabled=_jumpX.Enabled=_jumpY.Enabled=connected && _inWorld && _jumpEnabled && _map.HasView;
@@ -560,6 +634,21 @@ internal sealed class LoginForm : Form
                 case ("withdrawWarehouse","WarehouseDenied"):
                     await ReadCombatRewardsAsync(socket,deadline.Token);
                     _status.Text="Warehouse move denied."; break;
+                case ("offerTrade","TradeOffered"):
+                case ("acceptTrade","TradeAccepted"):
+                case ("cancelTrade","TradeCancelled"):
+                case ("offerTrade","TradeDenied"):
+                case ("acceptTrade","TradeDenied"):
+                case ("cancelTrade","TradeDenied"):
+                    await ReadCombatRewardsAsync(socket,deadline.Token);
+                    _status.Text=status switch {"TradeOffered"=>"Trade offered.","TradeAccepted"=>"Trade accepted.","TradeCancelled"=>"Trade cancelled.",_=>"Trade denied."}; break;
+                case ("buyTestToken","ShopPurchased"):
+                case ("sellTestToken","ShopSold"):
+                case ("buyTestToken","ShopDenied"):
+                case ("sellTestToken","SaleDenied"):
+                    if(status is "ShopPurchased" or "ShopSold") _shopItem=value.GetProperty("itemId").GetGuid();
+                    await ReadCombatRewardsAsync(socket,deadline.Token);
+                    _status.Text=status switch {"ShopPurchased"=>"Item purchased.","ShopSold"=>"Item sold.",_=>"Shop request denied."}; break;
                 case ("leaveWorld", "WorldLeft"):
                     _inWorld = false; ClearWorld(); _status.Text = "Left GMTest world."; break;
                 default: throw new InvalidDataException("Unexpected response.");
@@ -619,6 +708,7 @@ internal sealed class LoginForm : Form
             await ProbePickupAsync(created);
             await ProbeEquipmentAsync(created);
             await ProbeWarehouseAsync(created);
+            await ProbeTradeAndShopAsync(created);
             _leave.PerformClick();
             await UntilAsync("Left GMTest world.");
             if(_combatPanel.Visible || _attack.Enabled || _ownedDrops.Count!=0 || _silver.HasValue || _itemsPanel.Visible || _pickup.Enabled || _inventoryList.Items.Count!=0 || _equipmentPanel.Visible || _equipmentList.Items.Count!=0 || _equip.Enabled || _unequip.Enabled || _warehousePanel.Visible || _warehouseList.Items.Count!=0 || _deposit.Enabled || _withdraw.Enabled)
@@ -634,7 +724,7 @@ internal sealed class LoginForm : Form
                 physicalMap = _probeMapId, acceptedSteps = _probeSteps, blockedStep = _probeBlocked, renderedMarker = true,
                 terrainRendered = true, characterRendered = true, terrainMoved = true, terrainCleared = true,
                 terrainBefore = _terrainBefore, terrainAfter = _terrainAfter,
-                walkRendered = true, walkDistinctFrames = _walkFrames, walkBlockedUnchanged = true, walkCleared = true, testJumpAccepted=true, testJumpCooldownDenied=true, testJumpRangeDenied=true, testJumpBlockedDenied=_probeJumpBlocked, jumpDistinctFrames=_jumpFrames, jumpFinalLanding=true, jumpCleared=true, combatHp=_combatHp, combatExperience=_combatExperience, combatSilver=_combatSilver, combatDropPersisted=true, combatRangeDenied=true, pickupRangeDenied=true, pickupSameIdentity=true, pickupReplayIdempotent=true, inventoryReconnect=true, equipmentSameIdentity=true, equipmentRevisionFenced=true, equipmentReconnect=true, unequipReconnect=true, equipmentRevisions=_equipmentRevisions, warehouseRangeDenied=true, warehouseStaleDenied=true, warehouseReconnect=true, warehouseSameIdentity=true, warehouseRevisions=_warehouseRevisions }));
+                walkRendered = true, walkDistinctFrames = _walkFrames, walkBlockedUnchanged = true, walkCleared = true, testJumpAccepted=true, testJumpCooldownDenied=true, testJumpRangeDenied=true, testJumpBlockedDenied=_probeJumpBlocked, jumpDistinctFrames=_jumpFrames, jumpFinalLanding=true, jumpCleared=true, combatHp=_combatHp, combatExperience=_combatExperience, combatSilver=_combatSilver, combatDropPersisted=true, combatRangeDenied=true, pickupRangeDenied=true, pickupSameIdentity=true, pickupReplayIdempotent=true, inventoryReconnect=true, equipmentSameIdentity=true, equipmentRevisionFenced=true, equipmentReconnect=true, unequipReconnect=true, equipmentRevisions=_equipmentRevisions, warehouseRangeDenied=true, warehouseStaleDenied=true, warehouseReconnect=true, warehouseSameIdentity=true, warehouseRevisions=_warehouseRevisions, tradeCancel=true, tradeSameIdentity=true, tradeReconnect=true, shopBuy=true, shopSell=true, shopSilver=_shopSilver }));
             ProbeExitCode = 0;
         }
         catch (Exception ex) { if (output is not null) File.WriteAllText(output,
@@ -884,6 +974,92 @@ internal sealed class LoginForm : Form
         var returned=CheckInventory(original.Revision+2); _warehouseRevisions.Add(returned.Revision);
         await Reconnect();
         if(CheckInventory(original.Revision+2)!=returned) throw new InvalidDataException("Withdraw not durable.");
+    }
+
+    private readonly List<long> _shopSilver=new();
+    private async Task ProbeTradeAndShopAsync(Guid character)
+    {
+        if(!_tradeAvailable || !_shopPanel.Visible || _buyPrice!=5 || _sellPrice!=2 ||
+            _inventoryList.Items.Count!=1 || _inventoryList.Items[0] is not InventoryEntry original ||
+            _silver!=11) throw new InvalidDataException("Trade/shop fixture not ready.");
+        using var peer=new LoginForm(_origin.Port,false);
+        peer.Show(this);
+        string login=Environment.GetEnvironmentVariable("CQ_NATIVE_PEER_LOGIN") ?? throw new InvalidOperationException();
+        string password=Environment.GetEnvironmentVariable("CQ_NATIVE_PEER_PASSWORD") ?? throw new InvalidOperationException();
+        async Task ConnectPeer()
+        {
+            peer._login.Text=login; peer._password.Text=password;
+            peer._connect.PerformClick(); await peer.UntilAsync("Connected to GMTest.");
+        }
+        async Task Refresh(LoginForm form)
+        {
+            form._status.Text="Refreshing...";
+            form._refreshCombat.PerformClick(); await form.UntilAsync("Combat refreshed.");
+        }
+        await ConnectPeer();
+        peer._name.Text="P"+Guid.NewGuid().ToString("N")[..12];
+        peer._class.SelectedItem="Warrior";
+        peer._create.PerformClick(); await peer.UntilAsync("Character created.");
+        Guid peerId=peer._characterId ?? throw new InvalidOperationException();
+        peer._select.PerformClick(); await peer.UntilAsync("Character selected.");
+        peer._enter.PerformClick(); await peer.UntilAsync("Entered GMTest world.");
+        await Refresh(this);
+        if(!_offer.Enabled || (_tradePeers.SelectedItem as TradePeer)?.Id!=peerId) throw new InvalidDataException("Peer unavailable.");
+        _offer.PerformClick(); await UntilAsync("Trade offered.");
+        if(_offers.SelectedItem is not TradeOffer first || first.ItemId!=original.Id || _inventoryList.Items.Count!=1) throw new InvalidDataException("Offer mismatch.");
+        await Refresh(peer);
+        if(!peer._accept.Enabled || (peer._offers.SelectedItem as TradeOffer)?.Id!=first.Id) throw new InvalidDataException("Incoming offer mismatch.");
+        _cancel.PerformClick(); await UntilAsync("Trade cancelled.");
+        await Refresh(peer);
+        if(peer._offers.Items.Count!=0 || _offers.Items.Count!=0 || _inventoryList.Items.Count!=1) throw new InvalidDataException("Cancel mismatch.");
+        _offer.PerformClick(); await UntilAsync("Trade offered.");
+        if(_offers.SelectedItem is not TradeOffer second || second.Id==first.Id) throw new InvalidDataException("Offer identity mismatch.");
+        await Refresh(peer);
+        peer._accept.PerformClick(); await peer.UntilAsync("Trade accepted.");
+        await Refresh(this);
+        if(_inventoryList.Items.Count!=0 || _offers.Items.Count!=0 || peer._inventoryList.Items.Count!=1 ||
+           peer._inventoryList.Items[0] is not InventoryEntry received || received.Id!=original.Id ||
+           received.Revision!=original.Revision+1 || peer._offers.Items.Count!=0) throw new InvalidDataException("Trade ownership mismatch.");
+        peer._leave.PerformClick(); await peer.UntilAsync("Left GMTest world.");
+        peer._disconnect.PerformClick(); await peer.UntilAsync("Disconnected.");
+        await ConnectPeer();
+        if(peer._characterId!=peerId) throw new InvalidDataException("Peer identity mismatch.");
+        peer._select.PerformClick(); await peer.UntilAsync("Character selected.");
+        peer._enter.PerformClick(); await peer.UntilAsync("Entered GMTest world.");
+        if(peer._inventoryList.Items.Count!=1 || !Equals(peer._inventoryList.Items[0],received)) throw new InvalidDataException("Trade not durable.");
+        peer._leave.PerformClick(); await peer.UntilAsync("Left GMTest world.");
+        peer._disconnect.PerformClick(); await peer.UntilAsync("Disconnected.");
+        peer.Close();
+        _shopSilver.Add(_silver!.Value);
+        _buy.PerformClick(); await UntilAsync("Shop request denied.");
+        if(_silver!=11 || _inventoryList.Items.Count!=0 || _guidePosition is not Point guide) throw new InvalidDataException("Far shop mutated state.");
+        var q=new Queue<(Point p,string[] steps)>(); var seen=new HashSet<Point>{_map.Player}; q.Enqueue((_map.Player,[]));
+        string[]? approach=null;
+        while(q.TryDequeue(out var node))
+        {
+            if(Math.Abs(node.p.X-guide.X)+Math.Abs(node.p.Y-guide.Y)<=1){approach=node.steps;break;}
+            if(node.steps.Length>=8) continue;
+            foreach(string dir in new[]{"north","south","east","west"})
+            {
+                Point p=CollisionView.Step(node.p,dir);
+                if(_map.TileAt(p)=='.' && seen.Add(p)) q.Enqueue((p,[..node.steps,dir]));
+            }
+        }
+        if(approach is null || approach.Length==0) throw new InvalidDataException("Shop approach missing.");
+        foreach(string dir in approach){_status.Text="Approaching shop...";_moves[dir].PerformClick();await UntilAsync("Moved.");}
+        _buy.PerformClick(); await UntilAsync("Item purchased.");
+        if(_silver!=6 || _inventoryList.Items.Count!=1 || _inventoryList.Items[0] is not InventoryEntry purchased ||
+           purchased.Id!=_shopItem || purchased.Id==original.Id) throw new InvalidDataException("Purchase mismatch.");
+        _shopSilver.Add(_silver.Value);
+        _buy.PerformClick(); await UntilAsync("Shop request denied.");
+        if(_silver!=6 || _inventoryList.Items.Count!=1 || !Equals(_inventoryList.Items[0],purchased)) throw new InvalidDataException("Full inventory charged.");
+        _sell.PerformClick(); await UntilAsync("Item sold.");
+        if(_silver!=8 || _shopItem!=purchased.Id || _inventoryList.Items.Count!=0 || _ownedDrops.Count!=0) throw new InvalidDataException("Sale mismatch.");
+        _shopSilver.Add(_silver.Value);
+        _leave.PerformClick(); await UntilAsync("Left GMTest world.");
+        if(_tradePanel.Visible || _shopPanel.Visible || _offers.Items.Count!=0) throw new InvalidDataException("Trade/shop state leaked.");
+        _enter.PerformClick(); await UntilAsync("Entered GMTest world.");
+        if(_characterId!=character || _silver!=8 || _inventoryList.Items.Count!=0 || _ownedDrops.Count!=0) throw new InvalidDataException("Sale not durable.");
     }
 
     private uint _probeMapId;

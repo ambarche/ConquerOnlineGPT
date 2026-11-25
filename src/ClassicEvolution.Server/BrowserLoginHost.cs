@@ -524,6 +524,11 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                                     ? JsonSerializer.Serialize(new { status = "EquipmentDenied" })
                                     : JsonSerializer.Serialize(new { status = "Equipment", items = equipment.Select(ProjectEquipment) });
                                 break;
+                            case "shopInfo":
+                                response = testShopPrice.HasValue && activeWorld is not null && world.IsCurrent(activeWorld)
+                                    ? JsonSerializer.Serialize(new { status="ShopInfo", buyPrice=testShopPrice, sellPrice=testSellPrice })
+                                    : JsonSerializer.Serialize(new { status="ShopDenied" });
+                                break;
                             case "buyTestToken":
                                 var purchase = items is not null && silverLedger is not null && testInventoryCapacity is int shopCapacity &&
                                     testShopPrice is long shopPrice && activeWorld is not null
