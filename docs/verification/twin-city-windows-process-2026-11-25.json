@@ -1,0 +1,103 @@
+{
+  "task": "Physical Windows GMTest server process, private real PostgreSQL, HTTP/WebSocket account and character entry to Twin City",
+  "date": "2026-11-25",
+  "environment": {
+    "device": "Authorized Ambaroski Windows PC",
+    "network": "127.0.0.1 only",
+    "realm": "gmtest",
+    "test_db": "classic_evolution_win_probe",
+    "database": "PostgreSQL 18.6 / Windows ZIP, private non-service test cluster; stopped after test",
+    "credentials": "ephemeral local private file, NOT committed or printed"
+  },
+  "repo": {
+    "private": "ambarche/ConquerOnlineGPT",
+    "source_main_before_fix": "65cf3a9bb07074f5006a52ab9c5cfb767ee3ea47",
+    "source_snapshot_files": 73,
+    "source_snapshot_verified_sha256": 73,
+    "baseline_windows_release_build": "PASS, 0 errors, 0 warnings",
+    "source_fix": "5517-only quarantined conflicting duplicate map ID 1067; all other duplicate IDs rejected; legacy reader unchanged"
+  },
+  "official_dependencies": [
+    {
+      "software": ".NET SDK 10.0.404",
+      "vendor": "Microsoft",
+      "method": "official ZIP isolated test folder, no execution policy bypass",
+      "sha512": "330ddd2665b43cd2e428216a0d8ea1ac7bb19b5434fdc530e62010dc3b52823a620bf95489d628e1ed6f5122401793ee4887cca4a019122361a1231497f632ee",
+      "hash_check": "PASS"
+    },
+    {
+      "software": "PostgreSQL 18.6-5 Windows binaries",
+      "vendor": "EnterpriseDB via PostgreSQL community download page",
+      "method": "official ZIP, isolated loopback-only process, no Windows service",
+      "sha256": "e2246ba91d22345bc3d017586c09ede52d9df180b1eeb480f050445f1cad84e2",
+      "hash_check": "PASS"
+    }
+  ],
+  "source_asset_evidence": {
+    "client_map_index": "ini/GameMap.dat",
+    "client_map_index_sha256": "0676b7d6969dd8277438704a289b1f57e8debb89fe5d3f912819c3a7880686a0",
+    "declared_records": 262,
+    "unique_map_ids": 261,
+    "ambiguous_map_id": 1067,
+    "ambiguous_entries": [
+      {
+        "path": "map/map/qiling-z.7z",
+        "trailing_uint32": 256
+      },
+      {
+        "path": "map/map/09Christmas02.7z",
+        "trailing_uint32": 128
+      }
+    ],
+    "excluded_from_resolver": 1067,
+    "twin_city": {
+      "map_id": 1002,
+      "path": "map/map/newplain.7z"
+    },
+    "dmap_sha256": "68a19eefb77933cc82cec52ca83ebc4fff08c9acf5a8852c8744c594e7ffe121",
+    "physical_csharp_scene_collision": {
+      "status": "PASS exit 0",
+      "scenes": 2,
+      "scene_parts": 15,
+      "scene_tiles": 945,
+      "became_passable": 187,
+      "became_blocked": 149,
+      "covers": 2151,
+      "sounds": 2
+    }
+  },
+  "windows_process_proof": {
+    "status": "PASS",
+    "exit_code": 0,
+    "probe": "tools/ClassicEvolution.GMTestPhysicalProcessProbe",
+    "probe_executable": "compiled original C# against existing Accounts/Authentication project libraries",
+    "game_server": "separate Windows .NET process running --run, --browser-login-port and --gmtest-5517-client-root",
+    "account_creation": "existing PostgresAccountStore + Pbkdf2PasswordHasher, real dedicated PostgreSQL",
+    "http_login": "PASS",
+    "websocket_handoff": "PASS",
+    "character_create": "PASS",
+    "character_select": "PASS",
+    "world_entered": {
+      "status": "WorldEntered",
+      "mapId": 1002,
+      "scene": "Twin City",
+      "x": 430,
+      "y": 380,
+      "mode": "static-twin-city-gmtest"
+    },
+    "repeated_entry": "PASS",
+    "leave_world": "PASS",
+    "private_postgresql_stopped_exit_0": true,
+    "private_db_port_15432_closed": true
+  },
+  "limitations": {
+    "native_5517_windows_client_login": "NOT TESTED",
+    "visible_world_rendering": "NOT IMPLEMENTED",
+    "movement": "NOT IMPLEMENTED",
+    "old_jump": "NOT IMPLEMENTED",
+    "gameplay_runtime": "NOT PROVEN",
+    "map_entry": "static GMTest portal only",
+    "client_assets_committed": false,
+    "third_party_binaries_committed": false
+  }
+}
