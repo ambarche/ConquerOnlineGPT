@@ -1501,11 +1501,13 @@ public sealed class BrowserLoginHttpTests
         using var bad=await Login(b.Login,b.Id);
         using var duplicate=await Login(a.Login,a.Id);
         await Command(good,cure,"RetainedCureDenied");
-        Assert.Equal(3,Hp(await Command(good,new {action="enterWorld"},"WorldEntered")));
+        var entryReply=await Command(good,new {action="enterWorld"},"WorldEntered");
+        Assert.Equal(3,Hp(entryReply));
+        Assert.True(entryReply.GetProperty("retainedCureEnabled").GetBoolean());
         await Command(good,cure,"RetainedCureDenied"); // full health
         await Command(duplicate,new {action="enterWorld"},"Error");
         await Command(duplicate,cure,"RetainedCureDenied");
-        await Command(bad,new {action="enterWorld"},"WorldEntered");
+        Assert.False((await Command(bad,new {action="enterWorld"},"WorldEntered")).GetProperty("retainedCureEnabled").GetBoolean());
         await Command(bad,new {action="move",direction="south"},"WorldMoved");
         clock.Advance(interval);
         world.TickTestMonsterAi();
@@ -1537,6 +1539,44 @@ public sealed class BrowserLoginHttpTests
         await reconnect.CloseAsync(WebSocketCloseStatus.NormalClosure,"fixture complete",ct);
         await bad.CloseAsync(WebSocketCloseStatus.NormalClosure,"fixture complete",ct);
         await duplicate.CloseAsync(WebSocketCloseStatus.NormalClosure,"fixture complete",ct);
+
+        if(!string.IsNullOrEmpty(Environment.GetEnvironmentVariable("GMTEST_CHROME_BIN")))
+        {
+            var eligibleUi=await Create("rc-c-",true);
+            var unlearnedUi=await Create("rc-d-",false);
+            string workspace=Environment.GetEnvironmentVariable("GITHUB_WORKSPACE")
+                ?? throw new InvalidOperationException("Browser probe workspace required.");
+            var start=new ProcessStartInfo("node")
+            {
+                UseShellExecute=false, RedirectStandardOutput=true, RedirectStandardError=true
+            };
+            start.ArgumentList.Add(Path.Combine(workspace,"tests","ClassicEvolution.Accounts.Tests","npc-browser-probe.cjs"));
+            start.Environment["CQ_CURE_URL"]=$"http://127.0.0.1:{port}/login";
+            start.Environment["CQ_CURE_LOGIN"]=eligibleUi.Login;
+            start.Environment["CQ_CURE_UNLEARNED_LOGIN"]=unlearnedUi.Login;
+            start.Environment["CQ_CURE_PASSWORD"]=password;
+            using var browser=Process.Start(start) ?? throw new InvalidOperationException("Chrome probe did not start.");
+            var stdout=browser.StandardOutput.ReadToEndAsync();
+            var stderr=browser.StandardError.ReadToEndAsync();
+            using var timeout=new CancellationTokenSource(TimeSpan.FromSeconds(75));
+            try
+            {
+                // Only one deterministic AI hit: stop advancing once the player approaches.
+                bool injured=false;
+                while(!browser.HasExited && !injured)
+                {
+                    clock.Advance(interval);
+                    injured=world.TickTestMonsterAi() is not null;
+                    if(!injured) await Task.Delay(100,timeout.Token);
+                }
+                await browser.WaitForExitAsync(timeout.Token);
+                Assert.True(injured,"Chrome character never reached the monster.");
+            }
+            finally { if(!browser.HasExited) browser.Kill(entireProcessTree:true); }
+            string output=await stdout, errors=await stderr;
+            Assert.True(browser.ExitCode==0,"Chrome retained Cure probe failed: "+errors);
+            Assert.Contains("RETAINED_CURE_CHROME_PASS",output);
+        }
     }
 
     [Fact]

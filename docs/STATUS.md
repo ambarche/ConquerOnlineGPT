@@ -1,3 +1,8 @@
+## GMTest retained Cure client controls — IMPLEMENTED / ACCEPTANCE PENDING (2026-11-25)
+- Both existing clients display owner-scoped retained Cure capability from WorldEntered, show server HP, hide the button outside World or without learned retention, disable on full HP/death and serialize requests. No new combat owner, formula, item, rank, mana or asset. Server still validates every invocation against durable lineage/current lease and existing cooldown.
+- Real Chrome probe covers unlearned denial visibility, full HP, controlled monster hit, successful click/readback, and world exit; Windows native probe covers injured self-heal and world exit. Existing real DB/network test additionally checks capability response. Tests authored; runtime acceptance pending.
+- Next exact action: verify Windows build, native probe and Chrome CI before merge. No live deployment or VM clean-machine test.
+
 ## GMTest retained Cure combat gate — REAL DATABASE / NETWORK TESTED / MERGED (2026-11-25)
 - Existing Characters owner authorizes Cure from durable learned/retained state, current Ninja class, first Water Taoist -> Ninja history and authenticated account. Existing World combat owner uses current lease, living injured self, existing vitals and shared skill cooldown; no client target, amount or grant authority. No new schema, damage, rewards or resurrection.
 - Explicit CLASSIC_EVOLUTION_GMTEST_RETAINED_CURE_HP=1..3 requires verified map, combat monster attacks and existing explicit skill cooldown. Amount is fixture-only, not a classic formula; no mana/rank/cast-animation/production balance approval. The NPC retention fixture remains isolated from combat; prepared character can be used in a separate combat process. No client button yet.
