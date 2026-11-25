@@ -10,14 +10,18 @@ async function main(){
   try{
     chrome=spawn(process.env.GMTEST_CHROME_BIN,['--headless=new','--disable-dev-shm-usage',
       '--remote-debugging-port=0','--user-data-dir='+profile,'--no-first-run',
-      '--no-default-browser-check','--window-size=1000,1100','about:blank'],{stdio:'ignore'});
-    let port;
-    for(let i=0;i<100;i++){
+      '--no-default-browser-check','--window-size=1000,1100','about:blank'],{stdio:['ignore','ignore','pipe']});
+    let port, launchError, startupLog='';
+    chrome.on('error',e=>{launchError=e.code||e.name;});
+    chrome.stderr.on('data',bytes=>{if(!port)startupLog=(startupLog+bytes.toString('utf8')).slice(-1600);});
+    const startupDeadline=Date.now()+30000;
+    while(Date.now()<startupDeadline){
+      if(launchError)throw Error('Chrome launch failed: '+launchError);
+      if(chrome.exitCode!==null)throw Error('Chrome exited before DevTools startup: '+chrome.exitCode+' '+startupLog);
       try{port=Number((await fs.readFile(path.join(profile,'DevToolsActivePort'),'utf8')).split('\n')[0]);if(port)break;}catch{}
-      if(chrome.exitCode!==null)throw Error('Chrome exited before DevTools startup');
       await wait(100);
     }
-    assert(port,'Chrome did not start');
+    assert(port,'Chrome DevTools startup timed out after 30s: '+startupLog);
     const pages=await(await fetch('http://127.0.0.1:'+port+'/json/list')).json();
     async function connectPage(url){
       const ws=new WebSocket(url); sockets.push(ws);
@@ -32,6 +36,36 @@ async function main(){
       return {call,ev,until,click,mouse};
     }
     const {call,ev,until,click,mouse}=await connectPage(pages.find(p=>p.type==='page').webSocketDebuggerUrl);
+    if(process.env.CQ_REBORN_URL){
+      const login=async()=>{
+        await call('Page.navigate',{url:process.env.CQ_REBORN_URL});
+        await until("!!document.querySelector('#login-form')",'Reborn login page');
+        await ev("document.querySelector('[name=login]').value="+JSON.stringify(process.env.CQ_REBORN_LOGIN)+";document.querySelector('[name=password]').value="+JSON.stringify(process.env.CQ_REBORN_PASSWORD));
+        await click('#login-form button');
+        await until("document.querySelector('#status').textContent==='Character ready to select.'",'Reborn authentication');
+        await click('#select-character');
+        await until("!document.querySelector('#reborn-panel').hidden && !document.querySelector('#reborn-refresh').disabled",'Reborn eligibility response');
+      };
+      const desc=part=>"document.querySelector('#character-description').textContent.includes("+JSON.stringify(part)+")";
+      await login();
+      await until(desc('Water Taoist — Level 110')+" && document.querySelector('#reborn-status').textContent==='Reborn: 0/2 — Eligible'",'initial authoritative eligibility');
+      assert(await ev("document.querySelector('#reborn-class').options.length===6 && document.querySelector('#reborn-execute').disabled"),'six choices and confirmation required');
+      await ev("document.querySelector('#reborn-class').value='Ninja';document.querySelector('#reborn-class').dispatchEvent(new Event('change'))");
+      await click('#reborn-confirm');
+      await until("!document.querySelector('#reborn-execute').disabled",'confirmation enables execution');
+      await click('#reborn-execute');
+      await until(desc('Ninja — Level 15 — EXP 0')+" && document.querySelector('#reborn-status').textContent.startsWith('Test Reborn completed') && document.querySelector('#reborn-execute').disabled",'server-confirmed reset');
+      await click('#reborn-refresh');
+      await until("document.querySelector('#reborn-status').textContent==='Reborn: 1/2 — Requires level 130' && document.querySelector('#reborn-execute').disabled",'repeat denied by eligibility');
+      await click('#enter-world');
+      await until("document.querySelector('#reborn-panel').hidden && !document.querySelector('#leave-world').hidden",'hidden in world');
+      await click('#leave-world');
+      await until("!document.querySelector('#reborn-panel').hidden && document.querySelector('#reborn-status').textContent==='Reborn: 1/2 — Requires level 130'",'leave refreshes eligibility');
+      await login();
+      await until(desc('Ninja — Level 15 — EXP 0')+" && document.querySelector('#reborn-status').textContent==='Reborn: 1/2 — Requires level 130'",'fresh login durable state');
+      console.log('REBORN_CHROME_PASS confirmation, class choice, reset, world gating, reconnect');
+      return;
+    }
     async function clickNpc(){
       const point=await ev("(()=>{const c=document.querySelector('#world-map');c.scrollIntoView({block:'center'});const r=c.getBoundingClientRect();return {x:r.x+r.width*12.5/21,y:r.y+r.height*10.5/21};})()");
       await mouse(point);
