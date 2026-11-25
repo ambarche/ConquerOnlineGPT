@@ -51,6 +51,22 @@ public sealed class PostgresCharacterStore : IAsyncDisposable
         ALTER TABLE characters ADD COLUMN completed_rebirths integer NOT NULL DEFAULT 0
             CHECK (completed_rebirths BETWEEN 0 AND 2);
         """;
+    // GMTest character transition history, independent of not-yet-integrated skill/item effects.
+    private const string RebornHistorySql = """
+        CREATE TABLE gmtest_rebirth_history (
+            realm_id text NOT NULL,
+            character_id uuid NOT NULL,
+            rebirth_number integer NOT NULL CHECK (rebirth_number BETWEEN 1 AND 2),
+            previous_class varchar(32) NOT NULL,
+            previous_level integer NOT NULL CHECK (previous_level >= 1),
+            previous_experience bigint NOT NULL CHECK (previous_experience >= 0),
+            chosen_class varchar(32) NOT NULL,
+            completed_at_utc timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            PRIMARY KEY (realm_id, character_id, rebirth_number),
+            FOREIGN KEY (realm_id, character_id)
+                REFERENCES characters(realm_id, character_id) ON DELETE RESTRICT
+        );
+        """;
     private readonly NpgsqlDataSource _source;
     private readonly string _realm;
 
@@ -77,7 +93,7 @@ public sealed class PostgresCharacterStore : IAsyncDisposable
             await using (var command = new NpgsqlCommand(
                 $"SELECT pg_advisory_xact_lock({MigrationLockId})", connection, transaction))
                 await command.ExecuteNonQueryAsync(cancellationToken);
-            foreach (var (version, sql) in new[] { (MigrationVersion, MigrationSql), (3, ExperienceMigrationSql), (9, RebornStateSql) })
+            foreach (var (version, sql) in new[] { (MigrationVersion, MigrationSql), (3, ExperienceMigrationSql), (9, RebornStateSql), (13, RebornHistorySql) })
             {
             string checksum = Convert.ToHexStringLower(
                 SHA256.HashData(Encoding.UTF8.GetBytes(sql)));
@@ -265,6 +281,73 @@ public sealed class PostgresCharacterStore : IAsyncDisposable
             balance = (row.GetInt32(0), row.GetInt64(1));
         }
         return (balance.Level, balance.Experience, false);
+    }
+
+    // Isolated GMTest character-only transition. Not exposed by either client:
+    // skills, item transformations, quests and stat awards require their owners.
+    // The expected count fences stale/replayed requests across concurrent calls.
+    public async Task<GameCharacter?> TryApplyGmtestRebirthAsync(
+        string accountId, Guid characterId, int expectedRebirths, PlayableClass chosenClass,
+        CancellationToken cancellationToken = default)
+    {
+        if (_realm != "gmtest" || characterId == Guid.Empty ||
+            expectedRebirths is < 0 or >= RebornPolicy.MaximumRebirths ||
+            !Enum.IsDefined(chosenClass))
+            return null;
+        Guid owner = ParseAccount(accountId);
+        await using var connection = await _source.OpenConnectionAsync(cancellationToken);
+        await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
+        GameCharacter? current;
+        await using (var read = new NpgsqlCommand("""
+            SELECT character_id, name, class_name, level, experience, completed_rebirths
+            FROM characters WHERE realm_id = $1 AND account_id = $2 AND character_id = $3
+            FOR NO KEY UPDATE
+            """, connection, transaction))
+        {
+            read.Parameters.AddWithValue(NpgsqlDbType.Text, _realm);
+            read.Parameters.AddWithValue(NpgsqlDbType.Uuid, owner);
+            read.Parameters.AddWithValue(NpgsqlDbType.Uuid, characterId);
+            await using var row = await read.ExecuteReaderAsync(cancellationToken);
+            current = await row.ReadAsync(cancellationToken) ? ReadCharacter(row) : null;
+        }
+        if (current is null || current.CompletedRebirths != expectedRebirths ||
+            !RebornPolicy.CanReborn(current.Class, current.Level, current.CompletedRebirths))
+            return null;
+        var plan = RebornPolicy.PrepareRebirth(current.Class, current.Level,
+            current.CompletedRebirths, chosenClass);
+        const int resetLevel = 15; // Classic rebirth reference; GMTest slice only.
+        await using (var history = new NpgsqlCommand("""
+            INSERT INTO gmtest_rebirth_history
+                (realm_id, character_id, rebirth_number, previous_class, previous_level,
+                 previous_experience, chosen_class)
+            VALUES ($1, $2, $3, $4, $5, $6, $7)
+            """, connection, transaction))
+        {
+            history.Parameters.AddWithValue(NpgsqlDbType.Text, _realm);
+            history.Parameters.AddWithValue(NpgsqlDbType.Uuid, characterId);
+            history.Parameters.AddWithValue(NpgsqlDbType.Integer, plan.CompletedRebirthsAfter);
+            history.Parameters.AddWithValue(NpgsqlDbType.Varchar, current.Class.ToString());
+            history.Parameters.AddWithValue(NpgsqlDbType.Integer, current.Level);
+            history.Parameters.AddWithValue(NpgsqlDbType.Bigint, current.Experience);
+            history.Parameters.AddWithValue(NpgsqlDbType.Varchar, plan.ChosenClass.ToString());
+            if (await history.ExecuteNonQueryAsync(cancellationToken) != 1) return null;
+        }
+        await using (var update = new NpgsqlCommand("""
+            UPDATE characters SET class_name = $4, level = $5, experience = 0, completed_rebirths = $6
+            WHERE realm_id = $1 AND account_id = $2 AND character_id = $3
+            """, connection, transaction))
+        {
+            update.Parameters.AddWithValue(NpgsqlDbType.Text, _realm);
+            update.Parameters.AddWithValue(NpgsqlDbType.Uuid, owner);
+            update.Parameters.AddWithValue(NpgsqlDbType.Uuid, characterId);
+            update.Parameters.AddWithValue(NpgsqlDbType.Varchar, plan.ChosenClass.ToString());
+            update.Parameters.AddWithValue(NpgsqlDbType.Integer, resetLevel);
+            update.Parameters.AddWithValue(NpgsqlDbType.Integer, plan.CompletedRebirthsAfter);
+            if (await update.ExecuteNonQueryAsync(cancellationToken) != 1) return null;
+        }
+        await transaction.CommitAsync(cancellationToken);
+        return current with { Class = plan.ChosenClass, Level = resetLevel, Experience = 0,
+            CompletedRebirths = plan.CompletedRebirthsAfter };
     }
 
     private static GameCharacter ReadCharacter(NpgsqlDataReader reader) =>
