@@ -131,6 +131,23 @@
       "original_executable_safety": "UNTRUSTED: Windows OS reports revoked signature; not proof by itself of malware",
       "authorization_to_bypass_signature_checks": false,
       "client_byte_preserving_private_endpoint_redirection": "NOT AVAILABLE"
+    },
+    "ci": {
+      "run_id": 45529415963,
+      "job_id": 138920713719,
+      "result": "SUCCESS",
+      "locked_restore": "PASS",
+      "release_solution_build": "PASS: 0 errors / 0 warnings",
+      "postgresql_browser_regressions": "12/12 PASS",
+      "external_process_probe_build": "PASS: 0 errors / 0 warnings",
+      "private_hyperv_bind_tests": "11/11 PASS",
+      "original_file_attestation_tests": "3/3 PASS",
+      "revoked_signer_diagnostic_tests": "8/8 PASS"
+    },
+    "delivery": {
+      "pull_request": 16,
+      "branch": "feature/5517-native-signer-endpoint-gate-v1",
+      "main_verified_after_merge": false
     }
   }
 }
