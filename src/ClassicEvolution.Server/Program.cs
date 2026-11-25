@@ -262,6 +262,9 @@ internal static class AuthoritativeServerBootstrap
         byte[]? terrain = null;
         byte[]? characterPreview = null;
         byte[]? walkAtlas = null;
+        byte[]? pheasantPreview = null;
+        string? pheasantPath = Environment.GetEnvironmentVariable("CLASSIC_EVOLUTION_GMTEST_PHEASANT_PNG");
+        bool pheasantEnabled = !string.IsNullOrWhiteSpace(pheasantPath);
         if (bootstrap.Gmtest5517ClientRoot is string clientRoot)
         {
             WorldEntryLocation entry = TwinCityWorldEntryLoader.LoadVerified5517Client(clientRoot, out var collision);
@@ -270,7 +273,7 @@ internal static class AuthoritativeServerBootstrap
             bool testCombat = string.Equals(Environment.GetEnvironmentVariable(
                 "CLASSIC_EVOLUTION_GMTEST_TEST_COMBAT"), "1", StringComparison.Ordinal);
             world = new WorldSessionRegistry(entry, collision, enableTestEntities: testEntities,
-                enableTestCombat: testCombat);
+                enableTestCombat: testCombat, enablePheasantPreview: pheasantEnabled);
             string? terrainPath = Environment.GetEnvironmentVariable("CLASSIC_EVOLUTION_GMTEST_TERRAIN_PNG");
             if (!string.IsNullOrWhiteSpace(terrainPath))
             {
@@ -312,6 +315,19 @@ internal static class AuthoritativeServerBootstrap
                 "2557D9AA14A7B771DF6ED332785EAA07E378239900C6FC277E0ABAB366083D2E", StringComparison.Ordinal))
                 throw new InvalidDataException("Unverified GMTest walk atlas.");
         }
+        if (pheasantEnabled)
+        {
+            if (terrain is null)
+                throw new InvalidDataException("Pheasant preview requires verified GMTest terrain.");
+            using var image = File.OpenRead(pheasantPath!);
+            if (image.Length != 6961)
+                throw new InvalidDataException("Unexpected GMTest Pheasant image length.");
+            pheasantPreview = new byte[6961];
+            image.ReadExactly(pheasantPreview);
+            if (!string.Equals(Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(pheasantPreview)),
+                "CEA4C99EB6AA87A369073EF1C436BF061F99E3D12AB5725972C9CFCEFDC32C9E", StringComparison.Ordinal))
+                throw new InvalidDataException("Unverified GMTest Pheasant image.");
+        }
         string databaseConnection = await new EnvironmentSecretProvider()
             .GetRequiredAsync(realm.DatabaseCredential).ConfigureAwait(false);
         await using PostgresAccountStore accounts = await PostgresAccountStore.OpenAsync(
@@ -344,7 +360,7 @@ internal static class AuthoritativeServerBootstrap
             transportOptions, new BootstrapSessionHandler(authentication));
         await using BrowserLoginHost? browser = bootstrap.BrowserLoginPort is int browserPort
             ? await BrowserLoginHost.StartAsync(browserPort, authentication, handoff, characters,
-                worldRegistry: world, terrainPng: terrain, characterPreviewPng: characterPreview, walkAtlasPng: walkAtlas).ConfigureAwait(false)
+                worldRegistry: world, terrainPng: terrain, characterPreviewPng: characterPreview, walkAtlasPng: walkAtlas, pheasantPreviewPng: pheasantPreview).ConfigureAwait(false)
             : null;
         var stopped = new TaskCompletionSource(
             TaskCreationOptions.RunContinuationsAsynchronously);
