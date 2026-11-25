@@ -288,7 +288,8 @@ public sealed class PostgresCharacterStore : IAsyncDisposable
     // The expected count fences stale/replayed requests across concurrent calls.
     public async Task<GameCharacter?> TryApplyGmtestRebirthAsync(
         string accountId, Guid characterId, int expectedRebirths, PlayableClass chosenClass,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        Func<NpgsqlTransaction, Guid, bool>? applyEquipment = null)
     {
         if (_realm != "gmtest" || characterId == Guid.Empty ||
             expectedRebirths is < 0 or >= RebornPolicy.MaximumRebirths ||
@@ -345,6 +346,9 @@ public sealed class PostgresCharacterStore : IAsyncDisposable
             update.Parameters.AddWithValue(NpgsqlDbType.Integer, plan.CompletedRebirthsAfter);
             if (await update.ExecuteNonQueryAsync(cancellationToken) != 1) return null;
         }
+        // Items owns its SQL and enlists in this transaction, never commits it.
+        // A denied effect rolls back the character update and history as well.
+        if (applyEquipment is not null && !applyEquipment(transaction, characterId)) return null;
         await transaction.CommitAsync(cancellationToken);
         return current with { Class = plan.ChosenClass, Level = resetLevel, Experience = 0,
             CompletedRebirths = plan.CompletedRebirthsAfter };
