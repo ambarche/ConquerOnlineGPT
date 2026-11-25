@@ -19,7 +19,10 @@ or the client and did not establish physical TCP.
 - Use a Windows 11 VM or dedicated local test account as a standard user. Keep
   the VM NIC disconnected or host-only; do not bridge it to a public network.
 - Do not open/forward a router or Windows Firewall port. The fresh host has no
-  bind-address option and binds only `127.0.0.1`.
+  default bind is still `127.0.0.1`. The explicitly selected,
+  verified `--private-bind-ip <169.254.x.y>` option now supports only a
+  gateway-free non-Default Hyper-V internal adapter. It is not an endpoint
+  redirect for the unchanged original client.
 - Use a copy of the 5517 client. Do not run its launcher, patcher, archived
   server, DLL or any third-party `Server.dat` editor.
 - The scripts never launch `Conquer.exe`. Launching the audited client remains
@@ -69,6 +72,28 @@ check and do not replace a mismatched file.
 An authorized read-only host check found the `Conquer5517_test` VM config and disk/checkpoint files, but not management authorization. The current Desktop Commander token is **medium-integrity**, with built-in Administrators **deny-only**; the local `Hyper-V Administrators` group currently lists no members. `Get-VM` rejects the session with **required permission** denied. The `vmms` and `vmcompute` services are running, but guest power state and network isolation remain **UNKNOWN**.
 
 Stop before Step 2 or any client launch. Only a user already authorized to manage the Windows host can approve standard UAC elevation or narrowly grant Hyper-V management permissions and provide a refreshed authorized connection. This document does **not** authorize changing security policy, manually editing Hyper-V VM configuration files, running unknown binaries, bypassing `netsh` policy, disabling certificate checks or substituting a physical network adapter. Retest VM management and guest isolation read-only after the authorization is legitimately resolved. Evidence: `docs/verification/5517-native-client-readonly-preflight-2026-11-25.json`.
+
+## 2026-11-25 private Hyper-V switch/TCP proof and GMTest binding
+
+With owner-controlled Hyper-V UI, the existing VM `Conquer5517_test` was
+connected to an **Internal** switch (`New Virtual Switch`, its current
+persisted name; the attempted rename failed). Guest `169.254.11.86` had no
+shown default gateway or default IPv4 route. Host `169.254.68.168/16` has
+forwarding disabled and no IPv4 default gateway on that internal interface.
+A temporary host TCP listener accepted a connection from the VM
+`169.254.11.86:49680` and was stopped, proving private TCP connectivity.
+The existing GMTest seed observer was independently rebuilt on Windows and
+verified bound to `169.254.68.168:15117`, sending an 8-byte seed to a
+**host-origin** probe connection; a public bind request was rejected.
+
+The existing observer now supports:
+`ClassicEvolution.GMTest --realm-config <gmtest.json> --login-port <port> --private-bind-ip 169.254.68.168`
+
+Do **not** infer original-client TCP or login success: no genuine 5517 client
+was launched, and the original encrypted `Server.dat` still names an external
+endpoint. The revoked signing certificate is also still unresolved. No route,
+portproxy, NAT, firewall or binary changes were made. Evidence:
+`docs/verification/5517-internal-vm-tcp-2026-11-25.json`.
 
 ## Step 2 — endpoint prerequisite (`PROPOSED / NOT TESTED` on Windows)
 
