@@ -28,6 +28,16 @@ internal sealed class LoginForm : Form
     private readonly Button _disconnect = new() { Text = "Disconnect", AutoSize = true, Enabled = false };
     private readonly Label _status = new() { Text = "Enter your GMTest account.", AutoSize = true };
     private readonly Label _character = new() { AutoSize = true };
+    private readonly TextBox _name = new() { MaxLength = 16, Width = 200 };
+    private readonly ComboBox _class = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 200 };
+    private readonly Button _create = new() { Text = "Create Character", AutoSize = true };
+    private readonly Button _select = new() { Text = "Select Character", AutoSize = true };
+    private readonly Button _enter = new() { Text = "Enter World", AutoSize = true };
+    private readonly Button _leave = new() { Text = "Leave World", AutoSize = true };
+    private readonly Label _scene = new() { AutoSize = true };
+    private Guid? _characterId;
+    private bool _selected, _inWorld;
+    private static readonly string[] Classes = ["Trojan", "Warrior", "Archer", "WaterTaoist", "FireTaoist", "Ninja"];
     private readonly Uri _origin;
     private readonly HttpClient _http = new(new HttpClientHandler { AllowAutoRedirect = false, UseProxy = false, UseCookies = false });
     private readonly CancellationTokenSource _lifetime = new();
@@ -39,14 +49,22 @@ internal sealed class LoginForm : Form
     {
         _origin = new Uri($"http://127.0.0.1:{port}/");
         Text = "Classic Evolution | Private GMTest";
-        ClientSize = new Size(460, 310);
+        ClientSize = new Size(500, 590);
         StartPosition = FormStartPosition.CenterScreen;
         var panel = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown,
             WrapContents = false, Padding = new Padding(20), AutoScroll = true };
         panel.Controls.AddRange([new Label { Text = "Classic Evolution", AutoSize = true,
             Font = new Font(Font, FontStyle.Bold) }, new Label { Text = "Account", AutoSize = true }, _login,
             new Label { Text = "Password", AutoSize = true }, _password, _connect, _disconnect, _status, _character,
-            new Label { Text = "Native Windows login prototype. No original-client protocol.", AutoSize = true }]);
+            new Label { Text = "Character name", AutoSize = true }, _name,
+            new Label { Text = "Class", AutoSize = true }, _class, _create, _select, _enter, _leave, _scene,
+            new Label { Text = "GMTest Windows prototype. No original-client protocol.", AutoSize = true }]);
+        _class.Items.AddRange(Classes); _class.SelectedIndex = 0;
+        _create.Click += async (_, _) => await CommandAsync("createCharacter", new { action = "createCharacter", name = _name.Text, className = _class.SelectedItem as string });
+        _select.Click += async (_, _) => await CommandAsync("selectCharacter", new { action = "selectCharacter", characterId = _characterId });
+        _enter.Click += async (_, _) => await CommandAsync("enterWorld", new { action = "enterWorld" });
+        _leave.Click += async (_, _) => await CommandAsync("leaveWorld", new { action = "leaveWorld" });
+        UpdateControls();
         Controls.Add(panel);
         AcceptButton = _connect;
         _connect.Click += async (_, _) => await ConnectAsync();
@@ -85,8 +103,7 @@ internal sealed class LoginForm : Form
             using var list = await ReceiveAsync(pending, deadline.Token);
             if (Status(list) != "CharacterList") throw new InvalidDataException("Character list refused.");
             var character = list.RootElement.GetProperty("character");
-            _character.Text = character.ValueKind == JsonValueKind.Null ? "No character yet."
-                : "Character: " + character.GetProperty("name").GetString();
+            ShowCharacter(character);
             _socket = pending; pending = null;
             _disconnect.Enabled = true;
             _status.Text = "Connected to GMTest.";
@@ -94,14 +111,76 @@ internal sealed class LoginForm : Form
         catch (Exception ex) when (ex is HttpRequestException or WebSocketException or OperationCanceledException
             or JsonException or InvalidDataException or InvalidOperationException or KeyNotFoundException)
         { if (!IsDisposed && !_lifetime.IsCancellationRequested) _status.Text = "Connection unavailable."; }
-        finally { pending?.Dispose(); _busy = false; if (!IsDisposed) _connect.Enabled = _socket is null; }
+        finally { pending?.Dispose(); _busy = false; if (!IsDisposed) UpdateControls(); }
     }
 
     private void ResetSession(string message)
     {
         _socket?.Dispose(); _socket = null;
         _disconnect.Enabled = false; _connect.Enabled = !_busy;
-        _character.Text = ""; _status.Text = message;
+        _characterId = null; _selected = false; _inWorld = false;
+        _scene.Text = ""; _character.Text = ""; _status.Text = message; UpdateControls();
+    }
+
+    private void ShowCharacter(JsonElement value)
+    {
+        _characterId = null;
+        if (value.ValueKind == JsonValueKind.Null) { _character.Text = "No character yet."; return; }
+        _characterId = value.GetProperty("id").GetGuid();
+        int kind = value.GetProperty("class").GetInt32();
+        if (kind < 0 || kind >= Classes.Length) throw new InvalidDataException("Invalid character class.");
+        _character.Text = "Character: " + value.GetProperty("name").GetString() + " — " +
+            Classes[kind] + " — Level " + value.GetProperty("level").GetInt32();
+    }
+
+    private void UpdateControls()
+    {
+        bool connected = _socket is not null && !_busy;
+        _connect.Enabled = _socket is null && !_busy;
+        _disconnect.Enabled = connected;
+        _name.Enabled = _class.Enabled = _create.Enabled = connected && _characterId is null;
+        _select.Enabled = connected && _characterId.HasValue && !_selected && !_inWorld;
+        _enter.Enabled = connected && _selected && !_inWorld;
+        _leave.Enabled = connected && _inWorld;
+    }
+
+    private async Task CommandAsync(string action, object command)
+    {
+        if (_busy || _socket is not { } socket) return;
+        _busy = true; UpdateControls();
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token);
+        deadline.CancelAfter(TimeSpan.FromSeconds(12));
+        try
+        {
+            await SendAsync(socket, command, deadline.Token);
+            using var reply = await ReceiveAsync(socket, deadline.Token);
+            var value = reply.RootElement;
+            string? status = Status(reply);
+            if (status == "Error")
+            {
+                _status.Text = value.GetProperty("message").GetString() ?? "Request denied.";
+                return;
+            }
+            switch (action, status)
+            {
+                case ("createCharacter", "CharacterCreated"):
+                    ShowCharacter(value.GetProperty("character")); _status.Text = "Character created."; break;
+                case ("selectCharacter", "CharacterSelected"):
+                    ShowCharacter(value.GetProperty("character")); _selected = true; _status.Text = "Character selected."; break;
+                case ("enterWorld", "WorldEntered"):
+                    ShowCharacter(value.GetProperty("character"));
+                    _scene.Text = value.GetProperty("scene").GetString() + " (" + value.GetProperty("x").GetInt32() +
+                        ", " + value.GetProperty("y").GetInt32() + ") — Map " + value.GetProperty("mapId").GetUInt32();
+                    _inWorld = true; _status.Text = "Entered GMTest world."; break;
+                case ("leaveWorld", "WorldLeft"):
+                    _inWorld = false; _scene.Text = ""; _status.Text = "Left GMTest world."; break;
+                default: throw new InvalidDataException("Unexpected response.");
+            }
+        }
+        catch (Exception ex) when (ex is WebSocketException or OperationCanceledException or JsonException
+            or InvalidDataException or InvalidOperationException or KeyNotFoundException or FormatException)
+        { if (!IsDisposed && !_lifetime.IsCancellationRequested) ResetSession("Connection unavailable."); }
+        finally { _busy = false; if (!IsDisposed) UpdateControls(); }
     }
 
     private async Task ProbeAsync()
@@ -121,13 +200,41 @@ internal sealed class LoginForm : Form
             await UntilAsync("Connected to GMTest.");
             if (_character.Text != "No character yet." || !_disconnect.Enabled || _password.Text.Length != 0)
                 throw new InvalidOperationException();
+            _name.Text = "N" + Guid.NewGuid().ToString("N")[..12];
+            _class.SelectedItem = "Ninja";
+            _create.PerformClick();
+            await UntilAsync("Character created.");
+            Guid created = _characterId ?? throw new InvalidOperationException();
+            string description = _character.Text;
+            if (!description.Contains("Ninja") || !_select.Enabled || _enter.Enabled) throw new InvalidOperationException();
+            _select.PerformClick();
+            await UntilAsync("Character selected.");
+            _enter.PerformClick();
+            await UntilAsync("Entered GMTest world.");
+            if (!_leave.Enabled || _enter.Enabled || _scene.Text.Length == 0) throw new InvalidOperationException();
+            _leave.PerformClick();
+            await UntilAsync("Left GMTest world.");
+            if (_scene.Text.Length != 0 || !_enter.Enabled) throw new InvalidOperationException();
+            _disconnect.PerformClick();
+            await UntilAsync("Disconnected.");
+            _password.Text = Environment.GetEnvironmentVariable("CQ_NATIVE_PROBE_PASSWORD") ?? throw new InvalidOperationException();
+            _connect.PerformClick();
+            await UntilAsync("Connected to GMTest.");
+            if (_characterId != created || _character.Text != description || !_select.Enabled) throw new InvalidOperationException();
+            _select.PerformClick();
+            await UntilAsync("Character selected.");
+            _enter.PerformClick();
+            await UntilAsync("Entered GMTest world.");
+            _leave.PerformClick();
+            await UntilAsync("Left GMTest world.");
             _disconnect.PerformClick();
             await UntilAsync("Disconnected.");
             if (!_connect.Enabled || _disconnect.Enabled) throw new InvalidOperationException();
             if (output is null) throw new InvalidOperationException();
             File.WriteAllText(output, JsonSerializer.Serialize(new { status = "PASS", nativeWinForms = true,
                 invalidLoginRejected = true, validLogin = true, handoffAccepted = true, characterList = true,
-                passwordCleared = true, disconnect = true }));
+                passwordCleared = true, disconnect = true, characterCreate = true, characterSelect = true,
+                worldEntry = true, worldLeave = true, reconnectSameCharacter = true }));
             ProbeExitCode = 0;
         }
         catch (Exception ex) { if (output is not null) File.WriteAllText(output,
