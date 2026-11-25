@@ -35,6 +35,9 @@ internal sealed class LoginForm : Form
     private readonly Button _enter = new() { Text = "Enter World", AutoSize = true };
     private readonly Button _leave = new() { Text = "Leave World", AutoSize = true };
     private readonly Label _scene = new() { AutoSize = true };
+    private readonly CollisionView _map = new() { Width = 420, Height = 420 };
+    private readonly Dictionary<string, Button> _moves = new();
+    private bool _movementEnabled;
     private Guid? _characterId;
     private bool _selected, _inWorld;
     private static readonly string[] Classes = ["Trojan", "Warrior", "Archer", "WaterTaoist", "FireTaoist", "Ninja"];
@@ -49,9 +52,9 @@ internal sealed class LoginForm : Form
     {
         _origin = new Uri($"http://127.0.0.1:{port}/");
         Text = "Classic Evolution | Private GMTest";
-        ClientSize = new Size(500, 590);
+        ClientSize = new Size(960, 620);
         StartPosition = FormStartPosition.CenterScreen;
-        var panel = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown,
+        var panel = new FlowLayoutPanel { Dock = DockStyle.Left, Width = 370, FlowDirection = FlowDirection.TopDown,
             WrapContents = false, Padding = new Padding(20), AutoScroll = true };
         panel.Controls.AddRange([new Label { Text = "Classic Evolution", AutoSize = true,
             Font = new Font(Font, FontStyle.Bold) }, new Label { Text = "Account", AutoSize = true }, _login,
@@ -64,7 +67,22 @@ internal sealed class LoginForm : Form
         _select.Click += async (_, _) => await CommandAsync("selectCharacter", new { action = "selectCharacter", characterId = _characterId });
         _enter.Click += async (_, _) => await CommandAsync("enterWorld", new { action = "enterWorld" });
         _leave.Click += async (_, _) => await CommandAsync("leaveWorld", new { action = "leaveWorld" });
+        var worldPanel = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown,
+            WrapContents = false, AutoScroll = true, Padding = new Padding(12) };
+        worldPanel.Controls.Add(new Label { Text = "World collision view (GMTest)", AutoSize = true });
+        worldPanel.Controls.Add(_map);
+        worldPanel.Controls.Add(new Label { Text = "Green: open | Purple: blocked | Gold: you | Blue: peer", AutoSize = true });
+        var directions = new FlowLayoutPanel { AutoSize = true, WrapContents = false };
+        foreach (string direction in new[] { "north", "west", "south", "east" })
+        {
+            var button = new Button { Text = char.ToUpperInvariant(direction[0]) + direction[1..], AutoSize = true };
+            button.Click += async (_, _) => await CommandAsync("move", new { action = "move", direction });
+            _moves.Add(direction, button);
+            directions.Controls.Add(button);
+        }
+        worldPanel.Controls.Add(directions);
         UpdateControls();
+        Controls.Add(worldPanel);
         Controls.Add(panel);
         AcceptButton = _connect;
         _connect.Click += async (_, _) => await ConnectAsync();
@@ -119,7 +137,7 @@ internal sealed class LoginForm : Form
         _socket?.Dispose(); _socket = null;
         _disconnect.Enabled = false; _connect.Enabled = !_busy;
         _characterId = null; _selected = false; _inWorld = false;
-        _scene.Text = ""; _character.Text = ""; _status.Text = message; UpdateControls();
+        ClearWorld(); _character.Text = ""; _status.Text = message; UpdateControls();
     }
 
     private void ShowCharacter(JsonElement value)
@@ -133,6 +151,20 @@ internal sealed class LoginForm : Form
             Classes[kind] + " — Level " + value.GetProperty("level").GetInt32();
     }
 
+    private void ClearWorld()
+    {
+        _movementEnabled = false; _map.Clear(); _scene.Text = "";
+    }
+
+    private void ShowWorld(JsonElement value)
+    {
+        int x = value.GetProperty("x").GetInt32(), y = value.GetProperty("y").GetInt32();
+        uint mapId = value.GetProperty("mapId").GetUInt32();
+        _map.SetViewport(value.GetProperty("viewport"), x, y);
+        _scene.Text = value.GetProperty("scene").GetString() + " (" + x + ", " + y + ") — Map " + mapId;
+        _map.MapId = mapId;
+    }
+
     private void UpdateControls()
     {
         bool connected = _socket is not null && !_busy;
@@ -142,6 +174,7 @@ internal sealed class LoginForm : Form
         _select.Enabled = connected && _characterId.HasValue && !_selected && !_inWorld;
         _enter.Enabled = connected && _selected && !_inWorld;
         _leave.Enabled = connected && _inWorld;
+        foreach (var button in _moves.Values) button.Enabled = connected && _inWorld && _movementEnabled && _map.HasView;
     }
 
     private async Task CommandAsync(string action, object command)
@@ -169,11 +202,13 @@ internal sealed class LoginForm : Form
                     ShowCharacter(value.GetProperty("character")); _selected = true; _status.Text = "Character selected."; break;
                 case ("enterWorld", "WorldEntered"):
                     ShowCharacter(value.GetProperty("character"));
-                    _scene.Text = value.GetProperty("scene").GetString() + " (" + value.GetProperty("x").GetInt32() +
-                        ", " + value.GetProperty("y").GetInt32() + ") — Map " + value.GetProperty("mapId").GetUInt32();
+                    ShowWorld(value);
+                    _movementEnabled = value.GetProperty("movementEnabled").GetBoolean();
                     _inWorld = true; _status.Text = "Entered GMTest world."; break;
+                case ("move", "WorldMoved"):
+                    ShowWorld(value); _status.Text = "Moved."; break;
                 case ("leaveWorld", "WorldLeft"):
-                    _inWorld = false; _scene.Text = ""; _status.Text = "Left GMTest world."; break;
+                    _inWorld = false; ClearWorld(); _status.Text = "Left GMTest world."; break;
                 default: throw new InvalidDataException("Unexpected response.");
             }
         }
@@ -212,9 +247,10 @@ internal sealed class LoginForm : Form
             _enter.PerformClick();
             await UntilAsync("Entered GMTest world.");
             if (!_leave.Enabled || _enter.Enabled || _scene.Text.Length == 0) throw new InvalidOperationException();
+            await ProbeMovementAsync(output);
             _leave.PerformClick();
             await UntilAsync("Left GMTest world.");
-            if (_scene.Text.Length != 0 || !_enter.Enabled) throw new InvalidOperationException();
+            if (_scene.Text.Length != 0 || !_enter.Enabled || _map.HasView || _moves.Values.Any(b => b.Enabled)) throw new InvalidOperationException();
             _disconnect.PerformClick();
             await UntilAsync("Disconnected.");
             _password.Text = Environment.GetEnvironmentVariable("CQ_NATIVE_PROBE_PASSWORD") ?? throw new InvalidOperationException();
@@ -234,12 +270,51 @@ internal sealed class LoginForm : Form
             File.WriteAllText(output, JsonSerializer.Serialize(new { status = "PASS", nativeWinForms = true,
                 invalidLoginRejected = true, validLogin = true, handoffAccepted = true, characterList = true,
                 passwordCleared = true, disconnect = true, characterCreate = true, characterSelect = true,
-                worldEntry = true, worldLeave = true, reconnectSameCharacter = true }));
+                worldEntry = true, worldLeave = true, reconnectSameCharacter = true,
+                physicalMap = _probeMapId, acceptedSteps = _probeSteps, blockedStep = _probeBlocked, renderedMarker = true }));
             ProbeExitCode = 0;
         }
         catch (Exception ex) { if (output is not null) File.WriteAllText(output,
             JsonSerializer.Serialize(new { status = "FAIL", errorType = ex.GetType().Name, stage = _status.Text })); }
         finally { Close(); }
+    }
+
+    private uint _probeMapId;
+    private int _probeSteps;
+    private bool _probeBlocked;
+
+    private async Task ProbeMovementAsync(string? output)
+    {
+        if (_map.MapId != 1002 || !_map.HasView || !_movementEnabled) throw new InvalidDataException("Physical Twin City required.");
+        _probeMapId = _map.MapId;
+        var start = _map.Player;
+        string[] path = _map.PathToBlockedNeighbor();
+        if (path.Length < 2 || path.Length > 40) throw new InvalidDataException("No bounded path to a blocked tile.");
+        foreach (string direction in path[..^1])
+        {
+            Point expected = CollisionView.Step(_map.Player, direction);
+            _status.Text = "Testing movement...";
+            _moves[direction].PerformClick();
+            await UntilAsync("Moved.");
+            if (_map.Player != expected) throw new InvalidDataException("Movement coordinate mismatch.");
+            _probeSteps++;
+        }
+        var before = _map.Player;
+        string denied = path[^1];
+        if (_map.TileAt(CollisionView.Step(before, denied)) != '#') throw new InvalidDataException("Blocked tile missing.");
+        _status.Text = "Testing collision...";
+        _moves[denied].PerformClick();
+        await UntilAsync("Movement unavailable or blocked.");
+        if (_map.Player != before || _probeSteps == 0 || before == start) throw new InvalidDataException("Collision state mismatch.");
+        _probeBlocked = true;
+        using var bitmap = new Bitmap(_map.Width, _map.Height);
+        _map.DrawToBitmap(bitmap, _map.ClientRectangle);
+        Point center = _map.CellCenter(before);
+        Point blocked = _map.CellCenter(CollisionView.Step(before, denied));
+        if (bitmap.GetPixel(center.X, center.Y).ToArgb() != CollisionView.PlayerColor.ToArgb() ||
+            bitmap.GetPixel(blocked.X, blocked.Y).ToArgb() != CollisionView.BlockedColor.ToArgb())
+            throw new InvalidDataException("Rendered marker or blocked tile mismatch.");
+        if (output is not null) bitmap.Save(output + ".png", System.Drawing.Imaging.ImageFormat.Png);
     }
 
     private async Task UntilAsync(string expected)
@@ -271,5 +346,84 @@ internal sealed class LoginForm : Form
     {
         _lifetime.Cancel(); _socket?.Dispose(); _http.Dispose();
         base.OnFormClosing(e);
+    }
+}
+
+internal sealed class CollisionView : Control
+{
+    private string[] _rows = [];
+    private Point _origin;
+    private Point[] _peers = [];
+    public Point Player { get; private set; }
+    public uint MapId { get; set; }
+    public bool HasView => _rows.Length == 21;
+    public static readonly Color PlayerColor = Color.FromArgb(248, 200, 106);
+    public static readonly Color BlockedColor = Color.FromArgb(85, 67, 84);
+    private static readonly string[] Directions = ["north", "south", "west", "east"];
+    public CollisionView() { DoubleBuffered = true; BackColor = Color.FromArgb(17, 24, 39); }
+    public void Clear() { _rows = []; _peers = []; MapId = 0; Invalidate(); }
+    public void SetViewport(JsonElement view, int x, int y)
+    {
+        if (view.ValueKind == JsonValueKind.Null) { Clear(); return; }
+        if (view.GetProperty("size").GetInt32() != 21) throw new InvalidDataException("Invalid viewport.");
+        var rows = view.GetProperty("rows").EnumerateArray().Select(r => r.GetString() ?? "").ToArray();
+        if (rows.Length != 21 || rows.Any(r => r.Length != 21 || r.Any(c => c is not ('.' or '#' or ' '))))
+            throw new InvalidDataException("Invalid collision rows.");
+        var origin = new Point(view.GetProperty("originX").GetInt32(), view.GetProperty("originY").GetInt32());
+        int px = x - origin.X, py = y - origin.Y;
+        if (px is < 0 or >= 21 || py is < 0 or >= 21 || rows[py][px] != '.')
+            throw new InvalidDataException("Invalid player position.");
+        _rows = rows; _origin = origin; Player = new Point(x,y);
+        _peers = view.GetProperty("peers").EnumerateArray().Take(16)
+            .Select(p => new Point(p.GetProperty("x").GetInt32(),p.GetProperty("y").GetInt32())).ToArray();
+        Invalidate();
+    }
+    public char TileAt(Point p)
+    {
+        int x=p.X-_origin.X,y=p.Y-_origin.Y;
+        return HasView && x is >=0 and <21 && y is >=0 and <21 ? _rows[y][x] : ' ';
+    }
+    public static Point Step(Point p,string d) => d switch
+    {
+        "north" => new(p.X,p.Y-1), "south" => new(p.X,p.Y+1), "west" => new(p.X-1,p.Y),
+        "east" => new(p.X+1,p.Y), _ => throw new ArgumentException("Invalid direction.")
+    };
+    public string[] PathToBlockedNeighbor()
+    {
+        var queue = new Queue<(Point Position, string[] Path)>();
+        var seen = new HashSet<Point> { Player };
+        queue.Enqueue((Player, []));
+        while(queue.TryDequeue(out var node))
+        {
+            foreach(string d in Directions)
+            {
+                Point target=Step(node.Position,d);
+                char tile=TileAt(target);
+                if(tile=='#' && node.Path.Length>0) return [..node.Path,d];
+                if(tile=='.' && seen.Add(target)) queue.Enqueue((target,[..node.Path,d]));
+            }
+        }
+        return [];
+    }
+    private int Cell => Math.Min(ClientSize.Width,ClientSize.Height)/21;
+    public Point CellCenter(Point p) => new((p.X-_origin.X)*Cell+Cell/2,(p.Y-_origin.Y)*Cell+Cell/2);
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        base.OnPaint(e);
+        if(!HasView || Cell<2) return;
+        using var open = new SolidBrush(Color.FromArgb(72,97,78));
+        using var blocked = new SolidBrush(BlockedColor);
+        using var player = new SolidBrush(PlayerColor);
+        using var peer = new Pen(Color.FromArgb(112,191,255),2);
+        for(int y=0;y<21;y++) for(int x=0;x<21;x++)
+            if(_rows[y][x]!=' ') e.Graphics.FillRectangle(_rows[y][x]=='.'?open:blocked,x*Cell,y*Cell,Cell-1,Cell-1);
+        foreach(Point p in _peers)
+        {
+            if(TileAt(p)!='.') continue;
+            Point c=CellCenter(p);
+            e.Graphics.DrawEllipse(peer,c.X-Cell/2+2,c.Y-Cell/2+2,Cell-4,Cell-4);
+        }
+        Point center=CellCenter(Player);
+        e.Graphics.FillEllipse(player,center.X-Cell/3,center.Y-Cell/3,Cell*2/3,Cell*2/3);
     }
 }
