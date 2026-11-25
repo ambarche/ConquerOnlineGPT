@@ -58,6 +58,17 @@ internal sealed class LoginForm : Form
     private long? _silver;
     private Guid? _lastDrop;
     private readonly HashSet<Guid> _ownedDrops = new();
+    private sealed record GroundChoice(Guid Id,string Name,int X,int Y)
+    { public override string ToString() => $"{Name} ({X}, {Y})"; }
+    private sealed record InventoryEntry(Guid Id,string Name,int Slot,long Revision)
+    { public override string ToString() => $"Slot {Slot+1}: {Name}"; }
+    private readonly FlowLayoutPanel _itemsPanel=new() { AutoSize=true, FlowDirection=FlowDirection.TopDown, WrapContents=false, Visible=false };
+    private readonly ComboBox _groundChoice=new() { DropDownStyle=ComboBoxStyle.DropDownList, Width=300 };
+    private readonly ListBox _inventoryList=new() { Width=300, Height=100 };
+    private readonly Label _inventoryStatus=new() { AutoSize=true };
+    private readonly Button _pickup=new() { Text="Pick Up", AutoSize=true };
+    private readonly Button _refreshItems=new() { Text="Refresh Items", AutoSize=true };
+    private int? _inventoryCapacity;
     private Guid? _characterId;
     private bool _selected, _inWorld;
     private static readonly string[] Classes = ["Trojan", "Warrior", "Archer", "WaterTaoist", "FireTaoist", "Ninja"];
@@ -108,6 +119,16 @@ internal sealed class LoginForm : Form
         worldPanel.Controls.Add(_jumpPanel);
         _combatPanel.Controls.AddRange([_monsterLabel,_rewardLabel,_attack,_refreshCombat]);
         panel.Controls.Add(_combatPanel);
+        _itemsPanel.Controls.AddRange([new Label { Text="Reserved ground items",AutoSize=true },_groundChoice,_pickup,
+            _inventoryStatus,_inventoryList,_refreshItems]);
+        panel.Controls.Add(_itemsPanel);
+        _groundChoice.SelectedIndexChanged += (_,_) => UpdateControls();
+        _pickup.Click += async (_,_) =>
+        {
+            if(_groundChoice.SelectedItem is GroundChoice choice)
+                await CommandAsync("pickupItem",new {action="pickupItem",itemId=choice.Id});
+        };
+        _refreshItems.Click += async (_,_) => await CommandAsync("listInventory",new {action="listInventory"});
         _attack.Click += async (_,_) => { if(_monster is { Health: >0 } m) await CommandAsync("attackMonster",new {action="attackMonster",entityId=m.Id}); };
         _refreshCombat.Click += async (_,_) => await CommandAsync("worldView",new {action="worldView"});
         _jump.Click += async (_,_) => await CommandAsync("testJump",new {action="testJump",x=(int)_jumpX.Value,y=(int)_jumpY.Value});
@@ -184,7 +205,8 @@ internal sealed class LoginForm : Form
 
     private void ClearWorld()
     {
-        _combatAvailable=false; _monster=null; _silver=null; _lastDrop=null; _ownedDrops.Clear(); UpdateCombatLabels();
+        _combatAvailable=false; _monster=null; _silver=null; _lastDrop=null; _ownedDrops.Clear();
+        _inventoryCapacity=null; _groundChoice.Items.Clear(); _inventoryList.Items.Clear(); UpdateCombatLabels();
         _movementEnabled = false; _jumpEnabled=false; _map.Clear(); _terrain.Clear(); _scene.Text = ""; UpdatePresentation();
     }
 
@@ -299,19 +321,46 @@ internal sealed class LoginForm : Form
 
     private async Task ReadCombatRewardsAsync(ClientWebSocket socket,CancellationToken token)
     {
-        if(!_combatAvailable) return;
         await SendAsync(socket,new {action="readSilver"},token);
         using(var reply=await ReceiveAsync(socket,token))
             _silver=Status(reply)=="SilverBalance"?reply.RootElement.GetProperty("silver").GetInt64():null;
         await SendAsync(socket,new {action="listGroundDrops"},token);
         using(var reply=await ReceiveAsync(socket,token))
         {
-            _ownedDrops.Clear();
+            Guid? selected=(_groundChoice.SelectedItem as GroundChoice)?.Id;
+            _ownedDrops.Clear(); _groundChoice.Items.Clear();
             if(Status(reply)=="GroundDrops")
                 foreach(var drop in reply.RootElement.GetProperty("drops").EnumerateArray())
-                    if(drop.GetProperty("reservedForYou").GetBoolean()) _ownedDrops.Add(drop.GetProperty("id").GetGuid());
+                    if(drop.GetProperty("reservedForYou").GetBoolean())
+                    {
+                        Guid id=drop.GetProperty("id").GetGuid();
+                        if(_ownedDrops.Add(id)) _groundChoice.Items.Add(new GroundChoice(id,
+                            drop.GetProperty("name").GetString() ?? "Test Item",
+                            drop.GetProperty("x").GetInt32(),drop.GetProperty("y").GetInt32()));
+                    }
+            if(_groundChoice.Items.Count>0)
+            {
+                int index=_groundChoice.Items.Cast<GroundChoice>().ToList().FindIndex(x=>x.Id==selected);
+                _groundChoice.SelectedIndex=Math.Max(0,index);
+            }
         }
+        await SendAsync(socket,new {action="listInventory"},token);
+        using(var reply=await ReceiveAsync(socket,token)) ReadInventory(reply.RootElement,Status(reply));
         UpdateCombatLabels();
+    }
+
+    private void ReadInventory(JsonElement value,string? status)
+    {
+        _inventoryList.Items.Clear(); _inventoryCapacity=null;
+        if(status=="Inventory")
+        {
+            _inventoryCapacity=value.GetProperty("capacity").GetInt32();
+            foreach(var item in value.GetProperty("items").EnumerateArray())
+                _inventoryList.Items.Add(new InventoryEntry(item.GetProperty("id").GetGuid(),
+                    item.GetProperty("name").GetString() ?? "Test Item",item.GetProperty("slot").GetInt32(),
+                    item.GetProperty("revision").GetInt64()));
+        }
+        _inventoryStatus.Text=_inventoryCapacity is int cap ? $"Inventory: {_inventoryList.Items.Count}/{cap}" : "Inventory unavailable.";
     }
 
     private void UpdateControls()
@@ -326,6 +375,10 @@ internal sealed class LoginForm : Form
         _combatPanel.Visible=_inWorld && _combatAvailable;
         _attack.Enabled=connected && _inWorld && _monster is { Health: >0 };
         _refreshCombat.Enabled=connected && _inWorld && _combatAvailable;
+        _itemsPanel.Visible=_inWorld && _inventoryCapacity.HasValue;
+        _groundChoice.Enabled=connected && _inWorld && _inventoryCapacity.HasValue;
+        _pickup.Enabled=_groundChoice.Enabled && _groundChoice.SelectedItem is GroundChoice;
+        _refreshItems.Enabled=connected && _inWorld && _inventoryCapacity.HasValue;
         _jumpPanel.Visible=_inWorld && _jumpEnabled;
         _jump.Enabled=_jumpX.Enabled=_jumpY.Enabled=connected && _inWorld && _jumpEnabled && _map.HasView;
         foreach (var button in _moves.Values) button.Enabled = connected && _inWorld && _movementEnabled && _map.HasView;
@@ -364,9 +417,13 @@ internal sealed class LoginForm : Form
                     await ReadCombatRewardsAsync(socket,deadline.Token);
                     _status.Text = "Entered GMTest world."; break;
                 case ("move", "WorldMoved"):
-                    ShowWorld(value, animate: true); _status.Text = "Moved."; break;
+                    ShowWorld(value, animate: true);
+                    if(_inventoryCapacity.HasValue) await ReadCombatRewardsAsync(socket,deadline.Token);
+                    _status.Text = "Moved."; break;
                 case ("testJump","WorldJumped"):
-                    ShowWorld(value, jump: true); _status.Text="Test jump accepted."; break;
+                    ShowWorld(value, jump: true);
+                    if(_inventoryCapacity.HasValue) await ReadCombatRewardsAsync(socket,deadline.Token);
+                    _status.Text="Test jump accepted."; break;
                 case ("attackMonster","MonsterAttackDenied"):
                     _status.Text=value.GetProperty("message").GetString() ?? "Attack denied."; break;
                 case ("attackMonster","MonsterHit"):
@@ -380,6 +437,16 @@ internal sealed class LoginForm : Form
                     ReadMonsters(value.GetProperty("viewport"));
                     await ReadCombatRewardsAsync(socket,deadline.Token);
                     _status.Text="Combat refreshed."; break;
+                case ("pickupItem","ItemPickedUp"):
+                    await ReadCombatRewardsAsync(socket,deadline.Token);
+                    _status.Text="Item picked up."; break;
+                case ("pickupItem","PickupDenied"):
+                    await ReadCombatRewardsAsync(socket,deadline.Token);
+                    _status.Text=value.GetProperty("message").GetString() ?? "Pickup denied."; break;
+                case ("listInventory","Inventory"):
+                case ("listInventory","InventoryDenied"):
+                    await ReadCombatRewardsAsync(socket,deadline.Token);
+                    _status.Text="Items refreshed."; break;
                 case ("leaveWorld", "WorldLeft"):
                     _inWorld = false; ClearWorld(); _status.Text = "Left GMTest world."; break;
                 default: throw new InvalidDataException("Unexpected response.");
@@ -436,9 +503,10 @@ internal sealed class LoginForm : Form
             _enter.PerformClick();
             await UntilAsync("Entered GMTest world.");
             await ProbeCombatAsync(created);
+            await ProbePickupAsync(created);
             _leave.PerformClick();
             await UntilAsync("Left GMTest world.");
-            if(_combatPanel.Visible || _attack.Enabled || _ownedDrops.Count!=0 || _silver.HasValue)
+            if(_combatPanel.Visible || _attack.Enabled || _ownedDrops.Count!=0 || _silver.HasValue || _itemsPanel.Visible || _pickup.Enabled || _inventoryList.Items.Count!=0)
                 throw new InvalidDataException("Combat state leaked on leave.");
             _disconnect.PerformClick();
             await UntilAsync("Disconnected.");
@@ -451,7 +519,7 @@ internal sealed class LoginForm : Form
                 physicalMap = _probeMapId, acceptedSteps = _probeSteps, blockedStep = _probeBlocked, renderedMarker = true,
                 terrainRendered = true, characterRendered = true, terrainMoved = true, terrainCleared = true,
                 terrainBefore = _terrainBefore, terrainAfter = _terrainAfter,
-                walkRendered = true, walkDistinctFrames = _walkFrames, walkBlockedUnchanged = true, walkCleared = true, testJumpAccepted=true, testJumpCooldownDenied=true, testJumpRangeDenied=true, testJumpBlockedDenied=_probeJumpBlocked, jumpDistinctFrames=_jumpFrames, jumpFinalLanding=true, jumpCleared=true, combatHp=_combatHp, combatExperience=_combatExperience, combatSilver=_combatSilver, combatDropPersisted=true, combatRangeDenied=true }));
+                walkRendered = true, walkDistinctFrames = _walkFrames, walkBlockedUnchanged = true, walkCleared = true, testJumpAccepted=true, testJumpCooldownDenied=true, testJumpRangeDenied=true, testJumpBlockedDenied=_probeJumpBlocked, jumpDistinctFrames=_jumpFrames, jumpFinalLanding=true, jumpCleared=true, combatHp=_combatHp, combatExperience=_combatExperience, combatSilver=_combatSilver, combatDropPersisted=true, combatRangeDenied=true, pickupRangeDenied=true, pickupSameIdentity=true, pickupReplayIdempotent=true, inventoryReconnect=true }));
             ProbeExitCode = 0;
         }
         catch (Exception ex) { if (output is not null) File.WriteAllText(output,
@@ -510,6 +578,64 @@ internal sealed class LoginForm : Form
         if(_characterId!=character || _experience!=7 || _silver!=11 || !_ownedDrops.Contains(item) ||
             _ownedDrops.Count!=1 || _monster?.Health!=0 || _attack.Enabled)
             throw new InvalidDataException("Reward re-entry mismatch.");
+    }
+
+    private async Task ProbePickupAsync(Guid character)
+    {
+        if(!_itemsPanel.Visible || !_pickup.Enabled || _inventoryCapacity!=1 || _inventoryList.Items.Count!=0 ||
+            _groundChoice.SelectedItem is not GroundChoice item || _ownedDrops.Count!=1)
+            throw new InvalidDataException("Pickup fixture not ready.");
+        int Distance(Point p)=>Math.Abs(p.X-item.X)+Math.Abs(p.Y-item.Y);
+        if(Distance(_map.Player)<=1) throw new InvalidDataException("Expected distant pickup.");
+        _pickup.PerformClick();
+        await UntilAsync("Item unavailable, out of reach, or inventory full.");
+        if(!_ownedDrops.Contains(item.Id) || _inventoryList.Items.Count!=0) throw new InvalidDataException("Distant pickup mutated state.");
+        var queue=new Queue<(Point p,string[] steps)>();
+        var seen=new HashSet<Point>{_map.Player}; queue.Enqueue((_map.Player,[]));
+        string[]? path=null;
+        while(queue.TryDequeue(out var node))
+        {
+            if(Distance(node.p)<=1){path=node.steps;break;}
+            if(node.steps.Length>=8) continue;
+            foreach(string dir in new[]{"north","south","east","west"})
+            {
+                Point p=CollisionView.Step(node.p,dir);
+                if(_map.TileAt(p)=='.' && seen.Add(p)) queue.Enqueue((p,[..node.steps,dir]));
+            }
+        }
+        if(path is null || path.Length==0) throw new InvalidDataException("No pickup approach.");
+        foreach(string dir in path)
+        {
+            _status.Text="Approaching item...";
+            _moves[dir].PerformClick(); await UntilAsync("Moved.");
+        }
+        if(!_pickup.Enabled || (_groundChoice.SelectedItem as GroundChoice)?.Id!=item.Id) throw new InvalidDataException("Item missing.");
+        _pickup.PerformClick(); await UntilAsync("Item picked up.");
+        InventoryEntry Check()
+        {
+            if(_ownedDrops.Count!=0 || _groundChoice.Items.Count!=0 || _pickup.Enabled ||
+               _inventoryList.Items.Count!=1 || _inventoryList.Items[0] is not InventoryEntry entry ||
+               entry.Id!=item.Id || entry.Slot!=0 || _experience!=7 || _silver!=11)
+                throw new InvalidDataException("Pickup exclusivity mismatch.");
+            return entry;
+        }
+        var before=Check();
+        // The existing owner returns the same receipt on an already-picked item.
+        _status.Text="Testing pickup replay...";
+        await CommandAsync("pickupItem",new {action="pickupItem",itemId=item.Id});
+        await UntilAsync("Item picked up.");
+        if(Check()!=before) throw new InvalidDataException("Replay mutated inventory.");
+        _leave.PerformClick(); await UntilAsync("Left GMTest world.");
+        if(_inventoryList.Items.Count!=0 || _itemsPanel.Visible) throw new InvalidDataException("Inventory leaked after leave.");
+        _disconnect.PerformClick(); await UntilAsync("Disconnected.");
+        _password.Text=Environment.GetEnvironmentVariable("CQ_NATIVE_PROBE_PASSWORD") ?? throw new InvalidOperationException();
+        _connect.PerformClick(); await UntilAsync("Connected to GMTest.");
+        if(_characterId!=character) throw new InvalidDataException("Reconnect identity mismatch.");
+        _select.PerformClick(); await UntilAsync("Character selected.");
+        _enter.PerformClick(); await UntilAsync("Entered GMTest world.");
+        if(Check()!=before) throw new InvalidDataException("Inventory not durable.");
+        _refreshItems.PerformClick(); await UntilAsync("Items refreshed.");
+        if(Check()!=before) throw new InvalidDataException("Refresh mismatch.");
     }
 
     private uint _probeMapId;
