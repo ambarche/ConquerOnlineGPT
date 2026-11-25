@@ -416,11 +416,26 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                                     break;
                                 }
                                 var minimum = RebornPolicy.GetMinimumLevel(candidate.Class, candidate.CompletedRebirths);
+                                bool eligible = RebornPolicy.CanReborn(candidate.Class, candidate.Level, candidate.CompletedRebirths);
+                                RebornPlan? plan = null;
+                                if (root.TryGetProperty("chosenClass",out var choice))
+                                {
+                                    string? chosenName = choice.ValueKind == JsonValueKind.String ? choice.GetString() : null;
+                                    if (chosenName is null || !Enum.GetNames<PlayableClass>().Contains(chosenName) ||
+                                        !Enum.TryParse<PlayableClass>(chosenName,out var chosen))
+                                    {
+                                        response = JsonSerializer.Serialize(new { status = "RebornDenied" });
+                                        break;
+                                    }
+                                    if (eligible) plan=RebornPolicy.PrepareRebirth(candidate.Class,candidate.Level,candidate.CompletedRebirths,chosen);
+                                }
                                 response = JsonSerializer.Serialize(new { status = "RebornEligibility",
                                     level = candidate.Level, completedRebirths = candidate.CompletedRebirths,
-                                    minimumLevel = minimum,
-                                    eligible = RebornPolicy.CanReborn(candidate.Class, candidate.Level, candidate.CompletedRebirths),
-                                    availableClasses = Enum.GetNames<PlayableClass>(), mutationEnabled = false });
+                                    minimumLevel = minimum, eligible,
+                                    availableClasses = Enum.GetNames<PlayableClass>(),
+                                    plan = plan is null ? null : new { chosenClass = plan.ChosenClass.ToString(),
+                                        completedRebirthsAfter = plan.CompletedRebirthsAfter },
+                                    mutationEnabled = false });
                                 break;
                             case "listGroundDrops":
                                 var dropView = world.GetViewport(activeWorld);
@@ -512,8 +527,9 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                                     : JsonSerializer.Serialize(new { status = "TradeAccepted", offer = ProjectTrade(accepted) });
                                 break;
                             case "cancelTrade":
-                                bool cancelled = testTrade && items is not null && activeWorld is not null &&
-                                    world.IsCurrent(activeWorld) && items.CancelOffer(activeWorld.CharacterId,ReadGuid(root,"offerId"));
+                                bool cancelled = testTrade && items is not null &&
+                                    world.TryTestStorageOperation(activeWorld,null,false,owner =>
+                                        items.CancelOffer(owner,ReadGuid(root,"offerId")) ? new object() : null) is not null;
                                 response = JsonSerializer.Serialize(new { status = cancelled ? "TradeCancelled" : "TradeDenied" });
                                 break;
                             case "listTradeOffers":

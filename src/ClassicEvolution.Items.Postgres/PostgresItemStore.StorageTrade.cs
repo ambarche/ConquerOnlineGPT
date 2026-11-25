@@ -175,7 +175,19 @@ public sealed partial class PostgresItemStore
             insert.Parameters.AddWithValue(NpgsqlDbType.Bigint,revision);
             insert.Parameters.AddWithValue(NpgsqlDbType.Uuid,sender);
             insert.Parameters.AddWithValue(NpgsqlDbType.Uuid,recipient);
-            if(insert.ExecuteNonQuery()!=1)return null;
+            if(insert.ExecuteNonQuery()!=1)
+            {
+                using var existing=new NpgsqlCommand("""
+                    SELECT offer_id FROM gmtest_trade_offers WHERE item_id=$1 AND sender_id=$2
+                      AND recipient_id=$3 AND expected_revision=$4 AND state='Pending'
+                    """,c,tx){CommandTimeout=3};
+                existing.Parameters.AddWithValue(NpgsqlDbType.Uuid,item);
+                existing.Parameters.AddWithValue(NpgsqlDbType.Uuid,sender);
+                existing.Parameters.AddWithValue(NpgsqlDbType.Uuid,recipient);
+                existing.Parameters.AddWithValue(NpgsqlDbType.Bigint,revision);
+                if(existing.ExecuteScalar() is not Guid existingId)return null;
+                offer=existingId;
+            }
             tx.Commit();return new(offer,item,sender,recipient,revision,"Pending",null);
         }
         catch(NpgsqlException){return null;}catch(TimeoutException){return null;}
@@ -230,8 +242,8 @@ public sealed partial class PostgresItemStore
         try
         {
             using var cmd=_source.CreateCommand("""
-                UPDATE gmtest_trade_offers SET state='Cancelled',settled_at_utc=CURRENT_TIMESTAMP
-                WHERE offer_id=$1 AND sender_id=$2 AND state='Pending'
+                UPDATE gmtest_trade_offers SET state='Cancelled',settled_at_utc=COALESCE(settled_at_utc,CURRENT_TIMESTAMP)
+                WHERE offer_id=$1 AND sender_id=$2 AND state IN ('Pending','Cancelled')
                 """);
             cmd.CommandTimeout=3;cmd.Parameters.AddWithValue(NpgsqlDbType.Uuid,offer);
             cmd.Parameters.AddWithValue(NpgsqlDbType.Uuid,sender);

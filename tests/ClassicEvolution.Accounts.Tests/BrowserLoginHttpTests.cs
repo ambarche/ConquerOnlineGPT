@@ -2065,6 +2065,8 @@ public sealed class BrowserLoginHttpTests
             await Command(a,new{action="depositWarehouse",itemId,revision=0},"WarehouseDenied");
             var offer=(await Command(a,new{action="offerTrade",recipientId=bId,itemId,revision=2},"TradeOffered")).GetProperty("offer");
             offerId=offer.GetProperty("id").GetGuid();
+            var repeat=(await Command(a,new{action="offerTrade",recipientId=bId,itemId,revision=2},"TradeOffered")).GetProperty("offer");
+            Assert.Equal(offerId,repeat.GetProperty("id").GetGuid());
             await Command(a,new{action="acceptTrade",senderId=bId,offerId},"TradeDenied");
             var listed=await Command(b,new{action="listTradeOffers"},"TradeOffers");
             Assert.Equal(offerId,Assert.Single(listed.GetProperty("offers").EnumerateArray()).GetProperty("id").GetGuid());
@@ -2083,7 +2085,26 @@ public sealed class BrowserLoginHttpTests
             Assert.Equal(11L,await Silver(a));Assert.Equal(0L,await Silver(b));
             Assert.Empty((await Command(b,new{action="listTradeOffers"},"TradeOffers")).GetProperty("offers").EnumerateArray());
         });
-        // Seed only this disposable test character, never a production Reborn mutation.
+        // Seed only these disposable test characters, never a production Reborn mutation.
+        await using(var db=new NpgsqlConnection(connection))
+        {
+            await db.OpenAsync(ct);
+            await using var update=new NpgsqlCommand("UPDATE characters SET level=110 WHERE realm_id='gmtest' AND character_id=$1",db);
+            update.Parameters.AddWithValue(bId);Assert.Equal(1,await update.ExecuteNonQueryAsync(ct));
+        }
+        await Phase(async(a,b,clock)=>
+        {
+            foreach(string choice in Enum.GetNames<ClassicEvolution.Gameplay.PlayableClass>())
+            {
+                var reborn=await Command(b,new{action="rebornEligibility",chosenClass=choice},"RebornEligibility");
+                Assert.True(reborn.GetProperty("eligible").GetBoolean());
+                Assert.Equal(choice,reborn.GetProperty("plan").GetProperty("chosenClass").GetString());
+                Assert.Equal(1,reborn.GetProperty("plan").GetProperty("completedRebirthsAfter").GetInt32());
+                Assert.Equal(0,reborn.GetProperty("completedRebirths").GetInt32());
+                Assert.False(reborn.GetProperty("mutationEnabled").GetBoolean());
+            }
+            await Command(b,new{action="rebornEligibility",chosenClass="999"},"RebornDenied");
+        });
         await using(var db=new NpgsqlConnection(connection))
         {
             await db.OpenAsync(ct);
@@ -2120,6 +2141,46 @@ public sealed class BrowserLoginHttpTests
         var first=Assert.IsType<TestCombinedReward>(results[0]);Assert.Equal(11L,first.Silver);
         Assert.All(results,x=>Assert.Equal(first,x));Assert.Null(Settle(12));Assert.Equal(11L,silver.ReadBalance(a.Id));
         Assert.Equal(7L,(await characters.SelectAsync(account,a.Id))!.Experience);
+    }
+
+    [Fact]
+    [Trait("Category", "RealDatabase")]
+    public async Task WarehouseAndTradePreserveOriginRejectFullCapacityAndSerializeAcceptance()
+    {
+        string connection=Environment.GetEnvironmentVariable("CLASSIC_EVOLUTION_GMTEST_DATABASE")
+            ?? throw new InvalidOperationException("Real test PostgreSQL required.");
+        await using var accounts=await PostgresAccountStore.OpenAsync(connection,"gmtest");
+        var hasher=new Pbkdf2PasswordHasher();
+        string aAccount=await accounts.CreateAsync("trade-"+Guid.NewGuid().ToString("N"),hasher.Hash("fixture-only"));
+        string bAccount=await accounts.CreateAsync("trade-"+Guid.NewGuid().ToString("N"),hasher.Hash("fixture-only"));
+        await using var characters=await PostgresCharacterStore.OpenAsync(connection,"gmtest");
+        var a=(await characters.CreateAsync(aAccount,"U"+Guid.NewGuid().ToString("N")[..12],ClassicEvolution.Gameplay.PlayableClass.Trojan))!;
+        var b=(await characters.CreateAsync(bAccount,"U"+Guid.NewGuid().ToString("N")[..12],ClassicEvolution.Gameplay.PlayableClass.Trojan))!;
+        await using var items=await PostgresItemStore.OpenAsync(connection,"gmtest");
+        var intent=new TestDropIntent(Guid.NewGuid(),a.Id,1002,4,6);
+        var token=items.TryCreateDrop(intent)!;
+        var blocker=items.TryCreateDrop(new TestDropIntent(Guid.NewGuid(),b.Id,1002,4,6))!;
+        Assert.NotNull(items.TryPickup(a.Id,token.ItemId,1002,1,(_,_)=>true));
+        Assert.NotNull(items.TryPickup(b.Id,blocker.ItemId,1002,1,(_,_)=>true));
+        var cancelled=items.TryOffer(a.Id,b.Id,token.ItemId,0)!;
+        Assert.False(items.CancelOffer(b.Id,cancelled.OfferId));
+        Assert.True(items.CancelOffer(a.Id,cancelled.OfferId));
+        Assert.True(items.CancelOffer(a.Id,cancelled.OfferId));
+        Assert.Null(items.TryAccept(b.Id,a.Id,cancelled.OfferId,1));
+        var offer=items.TryOffer(a.Id,b.Id,token.ItemId,0)!;
+        Assert.Null(items.TryAccept(b.Id,a.Id,offer.OfferId,1));
+        Assert.Equal(token.ItemId,Assert.Single(items.ReadInventory(a.Id)!).ItemId);
+        Assert.NotNull(items.TryMoveWarehouse(b.Id,blocker.ItemId,0,true,1,1));
+        Assert.Null(items.TryMoveWarehouse(a.Id,blocker.ItemId,1,false,1,1));
+        var result=await Task.WhenAll(Enumerable.Range(0,8).Select(_=>Task.Run(()=>items.TryAccept(b.Id,a.Id,offer.OfferId,1))));
+        var accepted=Assert.IsType<TestTradeOffer>(result[0]);
+        Assert.All(result,x=>Assert.Equal(accepted,x));
+        Assert.Empty(items.ReadInventory(a.Id)!);
+        Assert.Equal(token.ItemId,Assert.Single(items.ReadInventory(b.Id)!).ItemId);
+        Assert.Null(items.TryMoveWarehouse(b.Id,blocker.ItemId,1,false,1,1));
+        Assert.Equal(blocker.ItemId,Assert.Single(items.ReadWarehouse(b.Id)!).ItemId);
+        Assert.Equal(token.ItemId,items.TryCreateDrop(intent)!.ItemId);
+        Assert.DoesNotContain(items.ReadGround(1002,4,6,1)!,x=>x.ItemId==token.ItemId);
     }
 
     private sealed class RespawnTestClock : TimeProvider
