@@ -1,3 +1,8 @@
+## GMTest NPC Shop sale — IMPLEMENTED / validation pending (2026-11-25)
+- Existing Items and CurrencyLedger: additive migration 12 retains sold item provenance with an explicit retired location and immutable sale receipt. One inventory token, trusted fixture price, owner/revision/Guide proximity, pending-trade denial; retirement and Silver credit in one transaction. Sold items fenced from pickup/equip/warehouse/trade. Same-request replay returns receipt, no double credit. No production prices, dependencies or assets.
+- Real DB test checks ownership, stale revisions, pending offer, warehouse/equipment denial, eight concurrent identical requests, all mutation paths after retirement and reopen. Chrome fixture adds out-of-range sale denial, 6 -> 8 test Silver, inventory removal and re-entry. Build/CI pending.
+- Next: validate sale, merge; then native Windows client login checkpoint.
+
 ## GMTest NPC Shop purchase — CHROME TESTED / MERGED (2026-11-25)
 - PR #46 source d661b87797e3b81179a0a4bb3db327bdd28908da, merge 94e2b59f37130ac8bdbeadb84369678d6e8445f1; CI 45652071486/job 139338934502 PASS 58/58 (36+11+3+8). Real PostgreSQL ShopPurchaseIsAtomicAndReplaySafe and actual Chrome regression passed; insufficient Silver/full inventory/distance denial, eight concurrent identical requests, conflicting owner/price and durable reopen; test balance 11 -> 6.
 - Existing CurrencyLedger and Items, additive migrations 10/11, explicit fixture price only. Windows isolated Release build 0 errors/warnings, all four changed runtime blobs match, inline JS and probe syntax PASS. No production values, dependencies, assets or secrets. No owner restart or native client test.
