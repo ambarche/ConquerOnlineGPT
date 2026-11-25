@@ -259,10 +259,23 @@ internal static class AuthoritativeServerBootstrap
             !string.Equals(realm.RealmId, "gmtest", StringComparison.OrdinalIgnoreCase))
             throw new InvalidDataException("Physical Twin City static entry is GMTest-only.");
         WorldSessionRegistry? world = null;
+        byte[]? terrain = null;
         if (bootstrap.Gmtest5517ClientRoot is string clientRoot)
         {
             WorldEntryLocation entry = TwinCityWorldEntryLoader.LoadVerified5517Client(clientRoot, out var collision);
             world = new WorldSessionRegistry(entry, collision);
+            string? terrainPath = Environment.GetEnvironmentVariable("CLASSIC_EVOLUTION_GMTEST_TERRAIN_PNG");
+            if (!string.IsNullOrWhiteSpace(terrainPath))
+            {
+                using var image = File.OpenRead(terrainPath);
+                if (image.Length != 1925939)
+                    throw new InvalidDataException("Unexpected GMTest terrain image length.");
+                terrain = new byte[1925939];
+                image.ReadExactly(terrain);
+                if (!string.Equals(Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(terrain)),
+                    "47A6A88FB0C0D390F3F264DE8820B69CD8A9499526DFC8E91D3836973655C72E", StringComparison.Ordinal))
+                    throw new InvalidDataException("Unverified GMTest terrain image.");
+            }
         }
         string databaseConnection = await new EnvironmentSecretProvider()
             .GetRequiredAsync(realm.DatabaseCredential).ConfigureAwait(false);
@@ -296,7 +309,7 @@ internal static class AuthoritativeServerBootstrap
             transportOptions, new BootstrapSessionHandler(authentication));
         await using BrowserLoginHost? browser = bootstrap.BrowserLoginPort is int browserPort
             ? await BrowserLoginHost.StartAsync(browserPort, authentication, handoff, characters,
-                worldRegistry: world).ConfigureAwait(false)
+                worldRegistry: world, terrainPng: terrain).ConfigureAwait(false)
             : null;
         var stopped = new TaskCompletionSource(
             TaskCreationOptions.RunContinuationsAsynchronously);

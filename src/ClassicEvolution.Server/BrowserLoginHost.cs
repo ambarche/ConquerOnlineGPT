@@ -23,7 +23,8 @@ public sealed class BrowserLoginHost : IAsyncDisposable
         AuthenticationService authentication, HandoffTicketStore handoff,
         PostgresCharacterStore? characters = null,
         CancellationToken cancellationToken = default,
-        WorldSessionRegistry? worldRegistry = null)
+        WorldSessionRegistry? worldRegistry = null,
+        byte[]? terrainPng = null)
     {
         ArgumentNullException.ThrowIfNull(authentication);
         ArgumentNullException.ThrowIfNull(handoff);
@@ -42,6 +43,8 @@ public sealed class BrowserLoginHost : IAsyncDisposable
             options.Limits.MaxRequestBodySize = MaximumRequestBytes);
 
         var world = worldRegistry ?? new WorldSessionRegistry();
+        if (terrainPng is not null && !world.MovementEnabled)
+            throw new ArgumentException("Terrain requires a verified World view.");
         WebApplication application = builder.Build();
         application.Use(async (context, next) =>
         {
@@ -50,12 +53,14 @@ public sealed class BrowserLoginHost : IAsyncDisposable
             context.Response.Headers["Referrer-Policy"] = "no-referrer";
             context.Response.Headers["Content-Security-Policy"] =
                 "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; " +
-                "connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'";
+                "connect-src 'self'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'";
             await next();
         });
 
         application.MapGet("/", () => Results.Redirect("/login"));
         application.MapGet("/login", () => Results.Content(LoginPage, "text/html; charset=utf-8"));
+        application.MapGet("/gmtest/terrain.png", () => terrainPng is null
+            ? (IResult)Results.NotFound() : Results.File(terrainPng, "image/png"));
         application.MapPost("/api/login", async (HttpContext context) =>
         {
             string suppliedOrigin = context.Request.Headers.Origin.ToString();
@@ -436,6 +441,8 @@ public sealed class BrowserLoginHost : IAsyncDisposable
             #status { min-height: 2em; }
             small { color: #b6c0d0; }
             #world-view { margin: 16px 0; }
+            #terrain-map { display: block; width: 100%; height: auto; border: 1px solid #64748b; border-radius: 5px; }
+            #terrain-map[hidden] { display: none; }
             #world-map { display: block; width: 100%; max-width: 504px; height: auto; background: #111827; border: 1px solid #64748b; border-radius: 5px; touch-action: manipulation; }
             #map-legend { display: flex; flex-wrap: wrap; gap: 12px; font-size: 13px; margin: 10px 0; }
             .swatch { display: inline-block; width: 12px; height: 12px; margin-right: 5px; border: 1px solid #8996a8; }
@@ -470,6 +477,9 @@ public sealed class BrowserLoginHost : IAsyncDisposable
               <p id="world-scene" role="status"></p>
               <section id="world-view" hidden>
                 <h2>Twin City — World View</h2>
+                <canvas id="terrain-map" width="768" height="512" tabindex="0" hidden aria-label="Local Twin City terrain and server-confirmed positions"></canvas>
+                <p id="terrain-status" hidden>Local terrain preview — character markers only.</p>
+                <details id="collision-details" open><summary>Collision view (debug)</summary>
                 <canvas id="world-map" width="504" height="504" tabindex="0" aria-label="Twin City collision map and your character"></canvas>
                 <div id="map-legend">
                   <span><i class="swatch" style="background:#48614e"></i>Open tile</span>
@@ -477,6 +487,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                   <span><i class="swatch" style="background:#f8c86a"></i>Your character</span>
                   <span><i class="swatch" style="background:#70bfff"></i>Other character</span>
                 </div>
+                </details>
                 <p id="world-peers">Nearby characters: none</p>
                 <small>Click an adjacent tile or use arrow keys. Server-confirmed position only. Development collision view, not original terrain art.</small>
               </section>
@@ -488,7 +499,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
               </div>
             </div>
           </section>
-          <small>Private GMTest only. Collision-map view and test steps. Original terrain art, Old Jump and combat are not available.</small>
+          <small>Private GMTest only. Collision-map view and test steps. Local terrain art requires an opt-in verified image. Character models, Old Jump and combat are not available.</small>
         </main>
         <script>
           const form = document.getElementById('login-form');
@@ -502,8 +513,39 @@ public sealed class BrowserLoginHost : IAsyncDisposable
           const peerList = document.getElementById('world-peers');
           let visibleWorld = null;
           let viewPending = false;
+          const terrainMap = document.getElementById('terrain-map');
+          const terrainStatus = document.getElementById('terrain-status');
+          const terrainCtx = terrainMap.getContext('2d');
+          const terrainImage = new Image();
+          let terrainRequested = false;
+          function projectTerrain(x, y) {
+            // Bounded 5517 map-1002 crop. 32x16 isometric projection; origin
+            // in original PUZZLE2 image (14080,5888), extent 26368x17920.
+            return [(32*(x-y)+13184-14080)/2, (16*(x+y-971)+8960-5888)/2];
+          }
+          function drawTerrain() {
+            if (!visibleWorld || !terrainImage.complete || terrainImage.naturalWidth !== 1536 || terrainImage.naturalHeight !== 1024) return;
+            const [x,y] = projectTerrain(visibleWorld.x, visibleWorld.y);
+            if (x < 0 || y < 0 || x >= 768 || y >= 512) { terrainMap.hidden=true; terrainStatus.hidden=true; return; }
+            terrainCtx.drawImage(terrainImage,0,0,768,512);
+            function marker(mx,my,color,name) {
+              const [px,py] = projectTerrain(mx,my);
+              terrainCtx.strokeStyle='#101820'; terrainCtx.lineWidth=3;
+              terrainCtx.fillStyle=color; terrainCtx.beginPath(); terrainCtx.arc(px,py,6,0,Math.PI*2); terrainCtx.fill(); terrainCtx.stroke();
+              terrainCtx.font='12px sans-serif'; terrainCtx.textAlign='center'; terrainCtx.strokeStyle='#101820'; terrainCtx.lineWidth=3;
+              terrainCtx.strokeText(name,px,py-12); terrainCtx.fillStyle='#ffffff'; terrainCtx.fillText(name,px,py-12);
+            }
+            for (const peer of visibleWorld.view.peers || []) marker(peer.x,peer.y,'#70bfff',peer.name);
+            marker(visibleWorld.x,visibleWorld.y,'#f8c86a',currentCharacter?.name || 'You');
+            terrainMap.dataset.playerX=String(x); terrainMap.dataset.playerY=String(y);
+            terrainMap.hidden=false; terrainStatus.hidden=false;
+          }
+          terrainImage.onload=drawTerrain;
           function clearWorld() {
             visibleWorld = null;
+            terrainMap.hidden=true; terrainStatus.hidden=true;
+            terrainCtx.clearRect(0,0,768,512);
+            delete terrainMap.dataset.playerX; delete terrainMap.dataset.playerY;
             viewPending = false;
             peerList.textContent = 'Nearby characters: none';
             worldView.hidden = true;
@@ -557,6 +599,8 @@ public sealed class BrowserLoginHost : IAsyncDisposable
             worldMap.dataset.playerX = String(result.x);
             worldMap.dataset.playerY = String(result.y);
             worldView.hidden = false;
+            if (!terrainRequested) { terrainRequested=true; terrainImage.src='/gmtest/terrain.png'; }
+            drawTerrain();
           }
           let movePending = false;
           function setMovePending(pending) {
@@ -576,6 +620,10 @@ public sealed class BrowserLoginHost : IAsyncDisposable
           }, 500);
           movement.addEventListener('click', event => requestMove(event.target.dataset.direction));
           worldMap.addEventListener('keydown', event => {
+            const direction = {ArrowUp:'north',ArrowDown:'south',ArrowLeft:'west',ArrowRight:'east'}[event.key];
+            if (direction) { event.preventDefault(); requestMove(direction); }
+          });
+          terrainMap.addEventListener('keydown', event => {
             const direction = {ArrowUp:'north',ArrowDown:'south',ArrowLeft:'west',ArrowRight:'east'}[event.key];
             if (direction) { event.preventDefault(); requestMove(direction); }
           });
