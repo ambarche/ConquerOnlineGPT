@@ -1495,7 +1495,7 @@ public sealed class BrowserLoginHttpTests
             settleTestExperience: (grant, recipient, amount) =>
             {
                 receipts.Add((grant, recipient, amount));
-                return available ? 7L : null;
+                return available ? (1, 7L) : null;
             });
         Assert.True(world.TryEnter(Guid.NewGuid(), Guid.NewGuid(), out var a));
         Assert.True(world.TryEnter(Guid.NewGuid(), Guid.NewGuid(), out var b));
@@ -1520,6 +1520,42 @@ public sealed class BrowserLoginHttpTests
         Assert.True(world.TryTestMonsterHit(b, 3)!.Defeated);
         Assert.NotEqual(receipts[0].Grant, receipts[2].Grant);
         Assert.NotEqual(receipts[0].Recipient, receipts[2].Recipient);
+    }
+
+    [Fact]
+    [Trait("Category", "RealDatabase")]
+    public async Task GmtestLevelThresholdsConsumeExpAtomicallyAndPreserveRemainder()
+    {
+        string connection = Environment.GetEnvironmentVariable("CLASSIC_EVOLUTION_GMTEST_DATABASE")
+            ?? throw new InvalidOperationException("Real test PostgreSQL is required.");
+        await using var accounts = await PostgresAccountStore.OpenAsync(connection, "gmtest");
+        var hasher = new Pbkdf2PasswordHasher();
+        string account = await accounts.CreateAsync("level-" + Guid.NewGuid().ToString("N"), hasher.Hash("fixture-only"));
+        Guid id;
+        Guid first = Guid.NewGuid();
+        long[] thresholds = [120, 180];
+        await using (var characters = await PostgresCharacterStore.OpenAsync(connection, "gmtest"))
+        {
+            var a = (await characters.CreateAsync(account, "L" + Guid.NewGuid().ToString("N")[..12],
+                ClassicEvolution.Gameplay.PlayableClass.Trojan))!;
+            id = a.Id;
+            Assert.Equal((1, 119L), characters.TryAwardGmtestProgress(Guid.NewGuid(), id, 119, thresholds));
+            var results = await Task.WhenAll(Enumerable.Range(0, 8).Select(_ =>
+                Task.Run(() => characters.TryAwardGmtestProgress(first, id, 1, thresholds))));
+            Assert.All(results, value => Assert.Equal((2, 0L), value));
+            Assert.Null(characters.TryAwardGmtestProgress(first, id, 2, thresholds));
+            Assert.Equal((3, 25L), characters.TryAwardGmtestProgress(Guid.NewGuid(), id, 205, thresholds));
+            Assert.Equal((3, 25L), characters.TryAwardGmtestProgress(first, id, 1, thresholds));
+            Assert.Equal((3, 125L), characters.TryAwardGmtestProgress(Guid.NewGuid(), id, 100, thresholds));
+        }
+        await using var reopened = await PostgresCharacterStore.OpenAsync(connection, "gmtest");
+        var persisted = (await reopened.SelectAsync(account, id))!;
+        Assert.Equal(3, persisted.Level);
+        Assert.Equal(125L, persisted.Experience);
+        var b = (await reopened.CreateAsync(await accounts.CreateAsync("level-" + Guid.NewGuid().ToString("N"),
+            hasher.Hash("fixture-only")), "L" + Guid.NewGuid().ToString("N")[..12],
+            ClassicEvolution.Gameplay.PlayableClass.Trojan))!;
+        Assert.Equal((3, 1L), reopened.TryAwardGmtestProgress(Guid.NewGuid(), b.Id, 301, thresholds));
     }
 
     private sealed class RespawnTestClock : TimeProvider

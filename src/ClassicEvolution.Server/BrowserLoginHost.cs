@@ -373,7 +373,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                                     ? JsonSerializer.Serialize(new { status = "MonsterHit", entityId = hit.EntityId,
                                         damage = hit.Damage, health = hit.Health, maxHealth = hit.MaxHealth,
                                         defeated = hit.Defeated, x = activeWorld!.X, y = activeWorld.Y,
-                                        experienceAwarded = award, totalExperience = total,
+                                        experienceAwarded = award, totalExperience = total, level = hit.Level,
                                         viewport = ToBrowserViewport(world.GetViewport(activeWorld)) })
                                     : hit is null
                                     ? JsonSerializer.Serialize(new { status = "MonsterAttackDenied",
@@ -1057,7 +1057,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                       attackPending=null;
                       drawWorld(result);
                       if(Number.isSafeInteger(result.totalExperience) && currentCharacter)
-                        showCharacter({...currentCharacter, experience: result.totalExperience});
+                        showCharacter({...currentCharacter, experience: result.totalExperience, level: result.level ?? currentCharacter.level});
                       combatResult.textContent=result.defeated ? 'Test Monster defeated.'+
                         (result.experienceAwarded ? ' EXP +'+result.experienceAwarded+'.' : '') :
                         'Hit: '+result.damage+' damage. HP '+result.health+'/'+result.maxHealth+'.';
