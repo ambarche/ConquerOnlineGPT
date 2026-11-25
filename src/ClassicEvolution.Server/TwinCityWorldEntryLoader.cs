@@ -14,7 +14,10 @@ public static class TwinCityWorldEntryLoader
     public const int PortalY = 380;
     private const int NeighborRadius = 3;
 
-    public static WorldEntryLocation LoadVerified5517Client(string clientRoot)
+    public static WorldEntryLocation LoadVerified5517Client(string clientRoot) =>
+        LoadVerified5517Client(clientRoot, out _);
+
+    public static WorldEntryLocation LoadVerified5517Client(string clientRoot, out DMapFloor collision)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(clientRoot);
         string root = Path.GetFullPath(clientRoot);
@@ -29,7 +32,9 @@ public static class TwinCityWorldEntryLoader
             verified.Evidence.BecamePassable != 187 ||
             verified.Evidence.BecameBlocked != 149)
             throw new InvalidDataException("Twin City scene collision differs from physical evidence.");
-        return ValidatePortalForGmtest(verified.Floor, PortalX, PortalY);
+        WorldEntryLocation entry = ValidatePortalForGmtest(verified.Floor, PortalX, PortalY);
+        collision = verified.Floor;
+        return entry;
     }
 
     /// <summary>

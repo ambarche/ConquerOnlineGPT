@@ -258,9 +258,12 @@ internal static class AuthoritativeServerBootstrap
         if (bootstrap.Gmtest5517ClientRoot is not null &&
             !string.Equals(realm.RealmId, "gmtest", StringComparison.OrdinalIgnoreCase))
             throw new InvalidDataException("Physical Twin City static entry is GMTest-only.");
-        WorldSessionRegistry? world = bootstrap.Gmtest5517ClientRoot is string clientRoot
-            ? new WorldSessionRegistry(TwinCityWorldEntryLoader.LoadVerified5517Client(clientRoot))
-            : null;
+        WorldSessionRegistry? world = null;
+        if (bootstrap.Gmtest5517ClientRoot is string clientRoot)
+        {
+            WorldEntryLocation entry = TwinCityWorldEntryLoader.LoadVerified5517Client(clientRoot, out var collision);
+            world = new WorldSessionRegistry(entry, collision);
+        }
         string databaseConnection = await new EnvironmentSecretProvider()
             .GetRequiredAsync(realm.DatabaseCredential).ConfigureAwait(false);
         await using PostgresAccountStore accounts = await PostgresAccountStore.OpenAsync(

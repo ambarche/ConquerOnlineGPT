@@ -304,7 +304,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                                         scene = activeWorld!.Scene, x = activeWorld.X, y = activeWorld.Y,
                                         mapId = activeWorld.MapId,
                                         character = ToBrowserCharacter(character),
-                                        mode = activeWorld.Mode });
+                                        mode = activeWorld.Mode, movementEnabled = world.MovementEnabled });
                                     break;
                                 }
                                 if (!world.TryEnter(character.Id, session.Id, out var entered))
@@ -318,7 +318,20 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                                     scene = entered!.Scene, x = entered.X, y = entered.Y,
                                     mapId = entered.MapId,
                                     character = ToBrowserCharacter(character),
-                                    mode = entered.Mode });
+                                    mode = entered.Mode, movementEnabled = world.MovementEnabled });
+                                break;
+                            case "move":
+                                string? direction = root.TryGetProperty("direction", out var d)
+                                    && d.ValueKind == JsonValueKind.String ? d.GetString() : null;
+                                if (world.TryMove(activeWorld, direction, out var moved) && moved is not null)
+                                {
+                                    activeWorld = moved;
+                                    response = JsonSerializer.Serialize(new { status = "WorldMoved",
+                                        scene = moved.Scene, mapId = moved.MapId, x = moved.X, y = moved.Y });
+                                }
+                                else
+                                    response = JsonSerializer.Serialize(new
+                                        { status = "Error", message = "Movement unavailable or blocked." });
                                 break;
                             case "leaveWorld":
                                 bool wasTwinCity = activeWorld?.MapId == GameMapIndex.TwinCityMapId;
@@ -345,7 +358,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                         WebSocketMessageType.Text, true, context.RequestAborted);
                     continue;
                 }
-                // No movement, chat or gameplay until the authoritative World owner exists.
+                // Reject unsupported or incomplete frames.
                 await socket.CloseOutputAsync(WebSocketCloseStatus.PolicyViolation,
                     "Game commands are not available.", CancellationToken.None);
                 break;
@@ -430,15 +443,33 @@ public sealed class BrowserLoginHost : IAsyncDisposable
               <button id="enter-world" type="button" hidden>Enter GMTest Sandbox</button>
               <button id="leave-world" type="button" hidden>Leave Sandbox</button>
               <p id="world-scene" role="status"></p>
+              <div id="movement" hidden aria-label="GMTest movement">
+                <button type="button" data-direction="north">North</button>
+                <button type="button" data-direction="west">West</button>
+                <button type="button" data-direction="east">East</button>
+                <button type="button" data-direction="south">South</button>
+              </div>
             </div>
           </section>
-          <small>Private GMTest static sandbox only. No real map assets, movement or gameplay.</small>
+          <small>Private GMTest only. Validated Twin City supports test steps. No rendered map, Old Jump or combat.</small>
         </main>
         <script>
           const form = document.getElementById('login-form');
           const status = document.getElementById('status');
           let gameConnection;
           let currentCharacter;
+          const movement = document.getElementById('movement');
+          let movePending = false;
+          function setMovePending(pending) {
+            movePending = pending;
+            movement.querySelectorAll('button').forEach(button => button.disabled = pending);
+          }
+          movement.addEventListener('click', event => {
+            const direction = event.target.dataset.direction;
+            if (!direction || movement.hidden || movePending || gameConnection?.readyState !== WebSocket.OPEN) return;
+            setMovePending(true);
+            gameConnection.send(JSON.stringify({ action: 'move', direction }));
+          });
           const panel = document.getElementById('character-panel');
           const createCharacter = document.getElementById('create-character');
           const details = document.getElementById('character-details');
@@ -488,10 +519,13 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                 const scheme = location.protocol === 'https:' ? 'wss:' : 'ws:';
                 const socket = new WebSocket(scheme + '//' + location.host + '/session');
                 gameConnection = socket;
+                movement.hidden = true;
+                setMovePending(false);
                 socket.addEventListener('open', () => {
                   socket.send(JSON.stringify({ handoffToken: ticket.handoffToken }));
                 });
                 socket.addEventListener('message', (message) => {
+                  if (gameConnection !== socket) return;
                   const result = JSON.parse(message.data);
                   if (result.status === 'Connected') {
                     status.textContent = 'Account connected. Loading character...';
@@ -507,19 +541,33 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                     document.getElementById('leave-world').hidden = false;
                     document.getElementById('world-scene').textContent =
                       result.scene + ' (' + result.x + ', ' + result.y +
-                      '). Static GMTest entry — movement and gameplay are not available.';
+                      ').';
+                    movement.hidden = result.movementEnabled !== true;
+                    setMovePending(false);
                     status.textContent = result.mapId === 1002 ? 'Entered Twin City GMTest.' : 'Entered GMTest sandbox.';
+                  } else if (result.status === 'WorldMoved') {
+                    document.getElementById('world-scene').textContent =
+                      result.scene + ' (' + result.x + ', ' + result.y + ').';
+                    setMovePending(false);
+                    status.textContent = 'Moved.';
                   } else if (result.status === 'WorldLeft') {
+                    movement.hidden = true;
+                    setMovePending(false);
                     document.getElementById('enter-world').hidden = false;
                     document.getElementById('leave-world').hidden = true;
                     document.getElementById('world-scene').textContent = '';
                     status.textContent = result.message;
                   } else if (result.status === 'Error') {
+                    setMovePending(false);
                     status.textContent = result.message;
                   }
                 });
                 socket.addEventListener('close', () => {
-                  if (gameConnection === socket) status.textContent = 'Game session disconnected.';
+                  if (gameConnection === socket) {
+                    movement.hidden = true;
+                    setMovePending(false);
+                    status.textContent = 'Game session disconnected.';
+                  }
                 });
                 socket.addEventListener('error', () => {
                   if (gameConnection === socket) status.textContent = 'Cannot establish game session.';
