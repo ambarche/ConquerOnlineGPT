@@ -1231,6 +1231,69 @@ public sealed class BrowserLoginHttpTests
         Assert.Null(Monster(a).Response);
     }
 
+    [Fact]
+    public void TestMonsterRespawnIsOptInTimedSharedAndFencesOldTarget()
+    {
+        using var bytes = new MemoryStream(BuildSpawnFloorFixture(null));
+        var floor = DMapFloor.Read(bytes);
+        var entry = TwinCityWorldEntryLoader.ValidatePortalForGmtest(floor, 4, 4);
+        var clock = new RespawnTestClock();
+        var delay = TimeSpan.FromSeconds(5);
+        Assert.Throws<ArgumentException>(() => new WorldSessionRegistry(entry, floor,
+            enableTestEntities: true, testRespawnDelay: delay));
+        Assert.Throws<ArgumentException>(() => new WorldSessionRegistry(entry, floor,
+            true, true, testRespawnDelay: TimeSpan.Zero));
+        var world = new WorldSessionRegistry(entry, floor, true, true, true, true, delay, clock);
+        Assert.True(world.TryEnter(Guid.NewGuid(), Guid.NewGuid(), out var a));
+        Assert.True(world.TryEnter(Guid.NewGuid(), Guid.NewGuid(), out var b));
+        Assert.True(world.TryMove(a, "south", out _));
+        Assert.True(world.TryMove(b, "south", out _));
+        WorldEntity Monster(WorldEntry? lease) => Assert.Single(world.GetViewport(lease)!.Entities,
+            e => e.Kind == WorldEntityKind.Monster);
+        var initial = Monster(a);
+        for (int i = 0; i < 3; i++) Assert.NotNull(world.TryTestMonsterHit(a, initial.Id));
+        Assert.Equal(0, Monster(b).Health);
+        clock.Advance(TimeSpan.FromMilliseconds(4999));
+        Assert.Null(world.TryTestMonsterHit(b, initial.Id));
+        Assert.Equal(initial.Id, Monster(a).Id);
+        clock.Advance(TimeSpan.FromMilliseconds(1));
+        var views = new System.Collections.Concurrent.ConcurrentBag<WorldEntity>();
+        Parallel.For(0, 12, i => views.Add(Monster(i % 2 == 0 ? a : b)));
+        Assert.All(views, e => {
+            Assert.Equal(initial.Id + 1, e.Id);
+            Assert.Equal(initial.MaxHealth, e.Health);
+            Assert.Equal((initial.X, initial.Y), (e.X, e.Y));
+            Assert.Null(e.Response);
+        });
+        Assert.Null(world.TryTestMonsterHit(a, initial.Id));
+        Assert.Equal(initial.MaxHealth, Monster(b).Health);
+        Assert.NotNull(world.TryTestMonsterHit(b, initial.Id + 1));
+        Assert.Equal(2, Monster(a).Health);
+        Assert.Equal(1, Monster(a).Response!.Sequence);
+        Assert.True(world.Leave(a));
+        Assert.Null(world.TryTestMonsterHit(a, initial.Id + 1));
+        Assert.NotNull(world.TryTestMonsterHit(b, initial.Id + 1));
+        Assert.True(world.TryTestMonsterHit(b, initial.Id + 1)!.Defeated);
+        clock.Advance(delay);
+        Assert.Equal(initial.Id + 2, Monster(b).Id);
+        Assert.Equal(initial.MaxHealth, Monster(b).Health);
+        var disabled = new WorldSessionRegistry(entry, floor, true, true, clock: clock);
+        Assert.True(disabled.TryEnter(Guid.NewGuid(), Guid.NewGuid(), out var c));
+        Assert.True(disabled.TryMove(c, "south", out _));
+        for (int i = 0; i < 3; i++) Assert.NotNull(disabled.TryTestMonsterHit(c, 2));
+        clock.Advance(delay);
+        Assert.Equal(0, Assert.Single(disabled.GetViewport(c)!.Entities,
+            e => e.Kind == WorldEntityKind.Monster).Health);
+    }
+
+    private sealed class RespawnTestClock : TimeProvider
+    {
+        private long _timestamp;
+        public override long TimestampFrequency => TimeSpan.TicksPerSecond;
+        public override long GetTimestamp() => Interlocked.Read(ref _timestamp);
+        public void Advance(TimeSpan elapsed) => Interlocked.Add(ref _timestamp, elapsed.Ticks);
+    }
+
     private static byte[] BuildSpawnFloorFixture((int X, int Y)? blocked, uint size = 9)
     {
         using var stream = new MemoryStream();

@@ -269,6 +269,16 @@ internal static class AuthoritativeServerBootstrap
             "CLASSIC_EVOLUTION_GMTEST_PHEASANT_RESPONSE"), "1", StringComparison.Ordinal);
         if (pheasantResponse && (!pheasantEnabled || bootstrap.Gmtest5517ClientRoot is null))
             throw new InvalidDataException("Pheasant response requires verified GMTest Pheasant preview.");
+        TimeSpan? testRespawnDelay = null;
+        string? respawnSeconds = Environment.GetEnvironmentVariable("CLASSIC_EVOLUTION_GMTEST_RESPAWN_SECONDS");
+        if (respawnSeconds is not null)
+        {
+            if (bootstrap.Gmtest5517ClientRoot is null ||
+                !int.TryParse(respawnSeconds, System.Globalization.NumberStyles.None,
+                    System.Globalization.CultureInfo.InvariantCulture, out int seconds) || seconds is < 1 or > 600)
+                throw new InvalidDataException("GMTest respawn requires verified Twin City and 1 to 600 test seconds.");
+            testRespawnDelay = TimeSpan.FromSeconds(seconds);
+        }
         if (bootstrap.Gmtest5517ClientRoot is string clientRoot)
         {
             WorldEntryLocation entry = TwinCityWorldEntryLoader.LoadVerified5517Client(clientRoot, out var collision);
@@ -278,7 +288,7 @@ internal static class AuthoritativeServerBootstrap
                 "CLASSIC_EVOLUTION_GMTEST_TEST_COMBAT"), "1", StringComparison.Ordinal);
             world = new WorldSessionRegistry(entry, collision, enableTestEntities: testEntities,
                 enableTestCombat: testCombat, enablePheasantPreview: pheasantEnabled,
-                enablePheasantResponse: pheasantResponse);
+                enablePheasantResponse: pheasantResponse, testRespawnDelay: testRespawnDelay);
             string? terrainPath = Environment.GetEnvironmentVariable("CLASSIC_EVOLUTION_GMTEST_TERRAIN_PNG");
             if (!string.IsNullOrWhiteSpace(terrainPath))
             {
