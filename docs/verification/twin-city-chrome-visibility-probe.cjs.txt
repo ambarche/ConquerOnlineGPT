@@ -1,0 +1,57 @@
+
+const {spawn}=require('node:child_process');
+const fs=require('node:fs/promises'),os=require('node:os'),path=require('node:path');
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+const clients=[];
+async function browser(){
+ const profile=await fs.mkdtemp(path.join(os.tmpdir(),'cq-visibility-'));
+ const process=spawn('C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',['--headless=new','--remote-debugging-port=0','--user-data-dir='+profile,'--no-first-run','--no-default-browser-check','--window-size=900,1100','about:blank'],{stdio:'ignore'});
+ const c={profile,process};clients.push(c);
+ let port;
+ for(let i=0;i<100;i++){try{port=Number((await fs.readFile(path.join(profile,'DevToolsActivePort'),'utf8')).split('\n')[0]);if(port)break;}catch{}await wait(100);}
+ if(!port)throw Error('Chrome unavailable');
+ const pages=await(await fetch('http://127.0.0.1:'+port+'/json/list')).json();
+ const ws=new WebSocket(pages.find(p=>p.type==='page').webSocketDebuggerUrl);c.ws=ws;
+ await new Promise((resolve,reject)=>{ws.onopen=resolve;ws.onerror=reject;});
+ let id=0;const pending=new Map();
+ ws.onmessage=e=>{const m=JSON.parse(e.data);if(pending.has(m.id)){const p=pending.get(m.id);pending.delete(m.id);m.error?p.reject(Error(m.error.message)):p.resolve(m.result);}};
+ c.call=(method,params={})=>new Promise((resolve,reject)=>{const n=++id;pending.set(n,{resolve,reject});ws.send(JSON.stringify({id:n,method,params}));});
+ c.ev=async expression=>{const r=await c.call('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true});if(r.exceptionDetails)throw Error('Browser JS exception');return r.result.value;};
+ c.until=async(expression,label)=>{for(let i=0;i<90;i++){if(await c.ev(expression))return;await wait(100);}throw Error('Assertion failed: '+label);};
+ return c;
+}
+async function enter(c,login,name){
+ await c.call('Page.navigate',{url:process.env.CQ_PROBE_URL});
+ await c.until("!!document.querySelector('#login-form')",'login');
+ await c.ev("document.querySelector('[name=login]').value="+JSON.stringify(login)+";document.querySelector('[name=password]').value="+JSON.stringify(process.env.CQ_PROBE_PASSWORD)+";document.querySelector('#login-form button').click()");
+ await c.until("document.querySelector('#status').textContent==='Create your character.'",'auth');
+ await c.ev("document.querySelector('[name=name]').value="+JSON.stringify(name)+";document.querySelector('#create-character button').click()");
+ await c.until("document.querySelector('#status').textContent==='Character ready to select.'",'create');
+ await c.ev("document.querySelector('#select-character').click()");
+ await c.until("!document.querySelector('#enter-world').hidden",'select');
+ await c.ev("document.querySelector('#enter-world').click()");
+ await c.until("!document.querySelector('#world-view').hidden",'entry');
+}
+const peer=(name,x,y)=>"document.querySelector('#world-peers').textContent.includes("+JSON.stringify(name+' ('+x+', '+y+')')+")";
+const none="document.querySelector('#world-peers').textContent==='Nearby characters: none'";
+const blue=(x,y)=>"(()=>{const d=document.querySelector('#world-map').getContext('2d').getImageData("+x+","+y+",1,1).data;return d[0]===112&&d[1]===191&&d[2]===255;})()";
+async function main(){
+ const a=await browser(),b=await browser(),an=process.env.CQ_PROBE_CHARACTER,bn=process.env.CQ_PROBE_CHARACTER2;
+ await enter(a,process.env.CQ_PROBE_LOGIN,an);await a.until(none,'initial empty');
+ await enter(b,process.env.CQ_PROBE_LOGIN2,bn);
+ await a.until(peer(bn,430,380),'A sees B');await b.until(peer(an,430,380),'B sees A');
+ await b.ev("document.querySelector('[data-direction=east]').click()");
+ await a.until(peer(bn,431,380)+' && '+blue(334,252),'B moved on A canvas');
+ await a.ev("document.querySelector('[data-direction=south]').click()");
+ await b.until(peer(an,430,381)+' && '+blue(310,276),'A moved on B canvas');
+ for(const [c,n] of [[a,'a'],[b,'b']]){await c.ev("document.querySelector('#world-map').scrollIntoView({block:'center'})");const shot=await c.call('Page.captureScreenshot',{format:'png'});await fs.writeFile(path.join(__dirname,'visibility-'+n+'.png'),Buffer.from(shot.data,'base64'));}
+ await b.ev("document.querySelector('#leave-world').click()");
+ await a.until(none,'B removed after leave');
+ await b.ev("document.querySelector('#enter-world').click()");
+ await a.until(peer(bn,430,380),'B reentered');await b.until(peer(an,430,381),'B sees A after reentry');
+ b.ws.close();b.process.kill();
+ await a.until(none,'B removed after disconnect');
+ const version=await a.call('Browser.getVersion');
+ console.log(JSON.stringify({status:'PASS',browser:version.product,independentProfiles:2,mapId:1002,mutualEntry:'PASS',movementAtoB:[430,381],movementBtoA:[431,380],peerCanvasPixels:'PASS',leave:'PASS',reentry:'PASS',disconnect:'PASS',screenshots:['visibility-a.png','visibility-b.png']}));
+}
+main().catch(e=>{console.error(e.message);process.exitCode=2;}).finally(async()=>{for(const c of clients){try{c.ws?.close();c.process.kill();}catch{}}await wait(500);for(const c of clients)try{await fs.rm(c.profile,{recursive:true,force:true,maxRetries:3,retryDelay:300});}catch{}});

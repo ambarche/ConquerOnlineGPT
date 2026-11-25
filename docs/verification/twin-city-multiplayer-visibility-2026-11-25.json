@@ -1,0 +1,65 @@
+{
+  "date": "2026-11-25",
+  "source": "99180cee461f19ec4177cd97d3527626d2a91f8e",
+  "merge": "f13044c36e7af93965c30335d397f37113da0aa2",
+  "pr": 19,
+  "ci": {
+    "run": 45537449254,
+    "job": 138947433048,
+    "conclusion": "success",
+    "coverage": "real PostgreSQL and two WebSocket sessions with synthetic collision grid"
+  },
+  "physical": {
+    "device": "authorized Windows Ambaroski",
+    "snapshot": "75/75 selected source SHA256 match",
+    "build": "server and local harness 0 errors, 0 warnings",
+    "browser": "Chrome/158.0.8127.37",
+    "independentProfiles": 2,
+    "distinctTestAccounts": 2,
+    "mapId": 1002,
+    "assets": "attested physical 5517 map",
+    "database": "private PostgreSQL 18.6 loopback only",
+    "spawn": [
+      430,
+      380
+    ],
+    "mutualEntry": "PASS",
+    "movementAtoB": [
+      430,
+      381
+    ],
+    "movementBtoA": [
+      431,
+      380
+    ],
+    "peerCanvasPixels": "PASS",
+    "leave": "PASS",
+    "reentry": "PASS",
+    "disconnect": "PASS",
+    "processExit": 0,
+    "privateDbStopped": true,
+    "privateDbListening": false,
+    "screenshots": [
+      {
+        "path": "D:\\CQ GPT\\TwinCityEvidence\\Visibility-99180cee\\visibility-a.png",
+        "bytes": 34105,
+        "sha256": "7851dc424a80378995799de8a163c271bf44e082d11e656d23d66a96eecaebc3"
+      },
+      {
+        "path": "D:\\CQ GPT\\TwinCityEvidence\\Visibility-99180cee\\visibility-b.png",
+        "bytes": 34131,
+        "sha256": "412da5b7a4fa7a2d9e49baa6944c29aa0f3276f5861e1bccdad775c0c41cbd7b"
+      }
+    ]
+  },
+  "harness": {
+    "browser": "docs/verification/twin-city-chrome-visibility-probe.cjs.txt",
+    "process": "docs/verification/twin-city-chrome-visibility-process-probe.cs.txt",
+    "notes": "Exact local test-only harness sources, archived as text; browser helper at snapshot root named chrome-movement-probe.cjs, C# helper replaces Program.cs only in isolated copy. Random test credentials generated at runtime, not recorded."
+  },
+  "limits": [
+    "500 ms snapshot polling not push",
+    "16 peers max display, 21x21 view",
+    "no load, final gameplay visibility, combat, original models, native client or Old Jump test"
+  ]
+}
