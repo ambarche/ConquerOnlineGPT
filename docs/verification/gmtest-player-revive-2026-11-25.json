@@ -1,0 +1,77 @@
+{
+  "date": "2026-11-25",
+  "source": "54ef16b268f754bb840a820d6f88a7236050438b",
+  "merge": "cdf9eaa5e2b3d431c21387d2d957431895d9e955",
+  "reference": {
+    "source": "Albetros 1.1",
+    "death": "Albetros.Game/Objects/Player.cs:2019-2043",
+    "deathSha256": "cea096daa59ec4438bc6336b01eca979f09700eddeb01f4b9df5ea8a443d367e",
+    "revive": "Albetros.Game/Packet/PacketHandler.cs:2424-2487",
+    "reviveSha256": "930d8032d8e7e91c321aa1eb0fd92b8873030da6ab05a391c63b1ac31ccd1aa9",
+    "reuse": "Observed behavior independently adapted; no legacy code copied; general grant not located"
+  },
+  "ci": {
+    "run": 45634528572,
+    "firstAttempt": {
+      "job": 139276312956,
+      "conclusion": "FAIL",
+      "newReviveTest": "PASS",
+      "passed": 21,
+      "total": 22,
+      "failure": "Existing Chrome NPC probe: Chrome did not start"
+    },
+    "secondAttempt": {
+      "job": 139277544364,
+      "conclusion": "PASS",
+      "groups": [
+        22,
+        11,
+        3,
+        8
+      ]
+    }
+  },
+  "windows": {
+    "sdk": "10.0.404",
+    "build": "0 warnings/errors",
+    "serverPid": 1940,
+    "clients": 2,
+    "transport": "HTTP+WebSocket",
+    "map": 1002,
+    "reviveDelaySeconds": 3,
+    "deathHealth": 0,
+    "earlyDenied": true,
+    "livingDenied": true,
+    "foreignDeathDenied": true,
+    "reconnectDeathPreserved": true,
+    "wrongDeathDenied": true,
+    "revivedHp": 3,
+    "safeReturn": {
+      "x": 430,
+      "y": 380
+    },
+    "peerReturnVisible": true,
+    "duplicateDenied": true,
+    "safeFromMonster": true,
+    "movementRestored": true,
+    "combatRestored": true,
+    "ownerHTTP": 200,
+    "isolatedDatabase": true,
+    "serverStopped": true,
+    "scriptSha256": "96c6dd8ffadcc5e882b5ebc6da408501840187341b9644cc8152cee658a6e8fe",
+    "verifiedChangedSourceGitBlobs": [
+      "9833b0f3394fb609b05f037b91a395f0cc8d21c5",
+      "9f121ebecaec8b50f7a3c82eebe375ab27715684",
+      "de33eca57410193b0ab7b2ce948236c65304007c"
+    ]
+  },
+  "limits": [
+    "test-only delay and HP",
+    "process-local state",
+    "stationary monster safe-point gate",
+    "browser button not independently UI-tested",
+    "no original client wire proof",
+    "owner instance unchanged",
+    "not a full snapshot hash audit"
+  ]
+}
