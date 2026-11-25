@@ -7,7 +7,7 @@ using Xunit;
 
 namespace ClassicEvolution.Accounts.Tests;
 
-public sealed class RebornCharacterTransitionTests
+public sealed class BrowserLoginHttpTestsRebornCharacterTransitionTests
 {
     [Fact]
     [Trait("Category", "RealDatabase")]
