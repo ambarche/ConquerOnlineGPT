@@ -30,7 +30,7 @@ public sealed class PostgresItemStore : IAsyncDisposable
             ADD COLUMN picked_at_utc timestamptz,
             ADD CONSTRAINT gmtest_item_location CHECK (
                 (inventory_slot IS NULL AND picked_at_utc IS NULL) OR
-                (inventory_slot BETWEEN 0 AND 15 AND picked_at_utc IS NOT NULL));
+                (inventory_slot IS NOT NULL AND inventory_slot BETWEEN 0 AND 15 AND picked_at_utc IS NOT NULL));
         CREATE UNIQUE INDEX gmtest_inventory_unique_slot ON gmtest_ground_items
             (realm_id, character_id, inventory_slot) WHERE inventory_slot IS NOT NULL;
         """;
