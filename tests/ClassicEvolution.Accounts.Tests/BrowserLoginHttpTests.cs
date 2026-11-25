@@ -754,6 +754,8 @@ public sealed class BrowserLoginHttpTests
         using var http = new HttpClient { BaseAddress = new Uri($"http://127.0.0.1:{port}") };
         using var missingTerrain = await http.GetAsync("/gmtest/terrain.png");
         Assert.Equal(HttpStatusCode.NotFound, missingTerrain.StatusCode);
+        using var missingCharacter = await http.GetAsync("/gmtest/character.png");
+        Assert.Equal(HttpStatusCode.NotFound, missingCharacter.StatusCode);
         using var loggedIn = await http.PostAsJsonAsync("/api/login", new { login, password });
         Assert.Equal(HttpStatusCode.OK, loggedIn.StatusCode);
         using JsonDocument credentials = JsonDocument.Parse(
