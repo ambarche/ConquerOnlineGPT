@@ -36,14 +36,14 @@
     "negative_public_bind": "8.8.8.8 REJECTED, process exit code 2",
     "positive_private_bind": "PASS, TCP connected, seed length 8 bytes, audit: gmtest_5517_probe_started + SeedSent + NoClientResponse + completed transport",
     "actual_observer_connection_source": "169.254.68.168 (host self-connect to own internal adapter, NOT the VM)",
-    "actual_observer_from_VM": "NOT YET TESTED",
+    "actual_observer_from_VM": "CONFIRMED: 2026-11-25 01:50:07 UTC; source 169.254.11.86; SeedSent 8 bytes and NoClientResponse; PowerShell TCP client, NOT Conquer.exe",
     "observer_terminated": true,
     "port_15117_no_longer_listening": true,
     "windows_focused_tests": "11/11 PASS (locked restore)"
   },
   "limitations": {
     "native_5517_client_executed": false,
-    "actual_5517_client_handshake": "NOT TESTED",
+    "actual_5517_client_handshake": "NOT TESTED: VM PowerShell 8-byte seed read only",
     "native_5517_login": "NOT TESTED",
     "revoked_client_signer": "UNRESOLVED",
     "Server_dat_external_endpoint": "UNMODIFIED",
@@ -71,5 +71,61 @@
     "internal_bind_policy_tests": "11/11 PASS",
     "legacy_client_preflight_tests": "3/3 PASS",
     "native_client_protocol_test": "NOT RUN"
+  },
+  "real_vm_to_gmtest_seed_observer": {
+    "evidence_level": "CONFIRMED: real VM-to-host seed exchange against compiled GMTest observer",
+    "date_utc": "2026-11-25",
+    "real_client_process": "Windows PowerShell 5.1 TCP client inside Conquer5517_test VM, not Conquer.exe",
+    "source_address": "169.254.11.86",
+    "server_listen_address": "169.254.68.168",
+    "server_port": 15117,
+    "server_stdout_log": "D:/CQ GPT/TwinCityEvidence/5517_vm_observer_tcp_stdout.jsonl (private host file, redacted event metadata only)",
+    "host_events": [
+      {
+        "event": "gmtest_5517_probe_started",
+        "timestamp_utc": "2026-11-25T01:47:30.9843437Z",
+        "bind_address": "169.254.68.168",
+        "port": 15117
+      },
+      {
+        "event": "transport_session",
+        "outcome": "Started",
+        "timestamp_utc": "2026-11-25T01:50:07.5797108Z",
+        "remote_address": "169.254.11.86",
+        "session_id": 1
+      },
+      {
+        "event": "login_observation",
+        "outcome": "SeedSent",
+        "timestamp_utc": "2026-11-25T01:50:07.5928912Z",
+        "remote_address": "169.254.11.86",
+        "session_id": 1,
+        "completion_reason": "seed_sent"
+      },
+      {
+        "event": "login_observation",
+        "outcome": "NoClientResponse",
+        "timestamp_utc": "2026-11-25T01:50:12.6073557Z",
+        "remote_address": "169.254.11.86",
+        "session_id": 1,
+        "observed_byte_count": 0,
+        "completion_reason": "receive_timeout"
+      },
+      {
+        "event": "transport_session",
+        "outcome": "Completed",
+        "timestamp_utc": "2026-11-25T01:50:12.6161983Z",
+        "remote_address": "169.254.11.86",
+        "session_id": 1
+      }
+    ],
+    "vm_powershell_observation": "Connected=True; SeedBytes=8",
+    "vm_powershell_warning": "The `finally` block was entered as a separate command and produced CommandNotFoundException; it occurred after the successful seed read and did not negate the observed 8 bytes.",
+    "observed_reply_bytes": 0,
+    "observer_shutdown": "CONFIRMED: only matching GMTest dotnet process stopped; port 15117 not listening afterward",
+    "verification_result": "PASS — TCP connection and 8-byte 5517 seed from real VM",
+    "limitations": "NOT native 5517 Conquer.exe, NOT encrypted client handshake, NOT login, NOT Character Select or playable game",
+    "no_client_binary_execution": true,
+    "no_network_configuration_changes": true
   }
 }
