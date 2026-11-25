@@ -38,7 +38,7 @@ public sealed class WorldSessionRegistry
     public bool MovementEnabled => _collision is not null;
 
     public WorldSessionRegistry(WorldEntryLocation? verifiedEntryPoint = null, DMapFloor? collision = null,
-        bool enableTestEntities = false, bool enableTestCombat = false)
+        bool enableTestEntities = false, bool enableTestCombat = false, bool enablePheasantPreview = false)
     {
         _entryPoint = verifiedEntryPoint ??
             new WorldEntryLocation(0, TestScene, 0, 0, "static-gmtest-sandbox");
@@ -56,10 +56,12 @@ public sealed class WorldSessionRegistry
         if (enableTestCombat && !enableTestEntities)
             throw new ArgumentException("Test combat requires enabled test entities.");
         _testCombat = enableTestCombat;
-        _entities = enableTestEntities ? BuildTestEntities() : [];
+        if (enablePheasantPreview && (!enableTestEntities || !enableTestCombat))
+            throw new ArgumentException("Pheasant preview requires enabled test combat and entities.");
+        _entities = enableTestEntities ? BuildTestEntities(enablePheasantPreview) : [];
     }
 
-    private WorldEntity[] BuildTestEntities()
+    private WorldEntity[] BuildTestEntities(bool pheasantPreview)
     {
         if (_collision is null)
             throw new ArgumentException("Test entities require verified Twin City collision.");
@@ -79,7 +81,7 @@ public sealed class WorldSessionRegistry
             throw new InvalidOperationException("No two accessible GMTest entity positions.");
         return [
             new(1, WorldEntityKind.Npc, "Test Guide", _entryPoint.MapId, positions[0].X, positions[0].Y),
-            new(2, WorldEntityKind.Monster, "Test Monster", _entryPoint.MapId, positions[1].X, positions[1].Y,
+            new(2, WorldEntityKind.Monster, pheasantPreview ? "Pheasant (Test)" : "Test Monster", _entryPoint.MapId, positions[1].X, positions[1].Y,
                 _testCombat ? TestMonsterHealth : null, _testCombat ? TestMonsterHealth : null)
         ];
     }

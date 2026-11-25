@@ -759,6 +759,8 @@ public sealed class BrowserLoginHttpTests
         Assert.Equal(HttpStatusCode.NotFound, missingCharacter.StatusCode);
         using var missingWalk = await http.GetAsync("/gmtest/walk.png");
         Assert.Equal(HttpStatusCode.NotFound, missingWalk.StatusCode);
+        using var missingPheasant = await http.GetAsync("/gmtest/pheasant.png");
+        Assert.Equal(HttpStatusCode.NotFound, missingPheasant.StatusCode);
         using var loggedIn = await http.PostAsJsonAsync("/api/login", new { login, password });
         Assert.Equal(HttpStatusCode.OK, loggedIn.StatusCode);
         using JsonDocument credentials = JsonDocument.Parse(
@@ -1102,6 +1104,7 @@ public sealed class BrowserLoginHttpTests
         Assert.True(disabled.TryEnter(Guid.NewGuid(), Guid.NewGuid(), out var noEntities));
         Assert.Empty(disabled.GetViewport(noEntities)!.Entities);
         Assert.Throws<ArgumentException>(() => new WorldSessionRegistry(enableTestEntities: true));
+        Assert.Throws<ArgumentException>(() => new WorldSessionRegistry(entry, floor, enablePheasantPreview: true));
         var enabled = new WorldSessionRegistry(entry, floor, enableTestEntities: true);
         Assert.Null(enabled.GetViewport(null));
         Assert.True(enabled.TryEnter(Guid.NewGuid(), Guid.NewGuid(), out var lease));

@@ -24,7 +24,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
         PostgresCharacterStore? characters = null,
         CancellationToken cancellationToken = default,
         WorldSessionRegistry? worldRegistry = null,
-        byte[]? terrainPng = null, byte[]? characterPreviewPng = null, byte[]? walkAtlasPng = null)
+        byte[]? terrainPng = null, byte[]? characterPreviewPng = null, byte[]? walkAtlasPng = null, byte[]? pheasantPreviewPng = null)
     {
         ArgumentNullException.ThrowIfNull(authentication);
         ArgumentNullException.ThrowIfNull(handoff);
@@ -49,6 +49,8 @@ public sealed class BrowserLoginHost : IAsyncDisposable
             throw new ArgumentException("Character preview requires terrain.");
         if (walkAtlasPng is not null && characterPreviewPng is null)
             throw new ArgumentException("Walk preview requires character preview.");
+        if (pheasantPreviewPng is not null && terrainPng is null)
+            throw new ArgumentException("Pheasant preview requires terrain.");
         WebApplication application = builder.Build();
         application.Use(async (context, next) =>
         {
@@ -69,6 +71,8 @@ public sealed class BrowserLoginHost : IAsyncDisposable
             ? (IResult)Results.NotFound() : Results.File(characterPreviewPng, "image/png"));
         application.MapGet("/gmtest/walk.png", () => walkAtlasPng is null
             ? (IResult)Results.NotFound() : Results.File(walkAtlasPng, "image/png"));
+        application.MapGet("/gmtest/pheasant.png", () => pheasantPreviewPng is null
+            ? (IResult)Results.NotFound() : Results.File(pheasantPreviewPng, "image/png"));
         application.MapPost("/api/login", async (HttpContext context) =>
         {
             string suppliedOrigin = context.Request.Headers.Origin.ToString();
@@ -606,6 +610,8 @@ public sealed class BrowserLoginHost : IAsyncDisposable
           const terrainImage = new Image();
           const characterImage = new Image();
           const walkImage = new Image();
+          const pheasantImage = new Image();
+          let pheasantRequested = false;
           let walkRequested = false;
           const presentation = new Map();
           let walkRaf = 0;
@@ -636,16 +642,22 @@ public sealed class BrowserLoginHost : IAsyncDisposable
           }
           function drawEntity(context, entity, px, py, showName) {
             context.save();
+            const pheasantReady=showName && entity.kind==='monster' && entity.name==='Pheasant (Test)' &&
+              pheasantImage.complete && pheasantImage.naturalWidth===128 && pheasantImage.naturalHeight===160;
+            if(pheasantReady && entity.health>0) {
+              context.drawImage(pheasantImage,px-32,py-79,64,80);
+            } else {
             context.fillStyle=entity.kind==='npc'?'#b49aff':entity.health===0?'#68717e':'#e77567';
             context.strokeStyle='#101820'; context.lineWidth=2;
             context.beginPath();
             if(entity.kind==='npc') context.rect(px-6,py-6,12,12);
             else { context.moveTo(px,py-8); context.lineTo(px+8,py+6); context.lineTo(px-8,py+6); context.closePath(); }
             context.fill(); context.stroke();
+            }
             if(showName) {
               context.font='12px sans-serif'; context.textAlign='center';
-              context.lineWidth=3; context.strokeText(entity.name,px,py-12);
-              context.fillStyle='#ffffff'; context.fillText(entity.name,px,py-12);
+              context.lineWidth=3; context.strokeText(entity.name,px,py-(pheasantReady&&entity.health>0?60:12));
+              context.fillStyle='#ffffff'; context.fillText(entity.name,px,py-(pheasantReady&&entity.health>0?60:12));
             }
             if(entity.kind==='monster' && Number.isInteger(entity.health) && entity.maxHealth>0) {
               context.fillStyle='#101820'; context.fillRect(px-11,py+10,22,5);
@@ -695,6 +707,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
           terrainImage.onload=drawTerrain;
           characterImage.onload=drawTerrain;
           walkImage.onload=drawTerrain;
+          pheasantImage.onload=drawTerrain;
           function clearWorld() {
             visibleWorld = null;
             closeNpc();
@@ -795,6 +808,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
             if (!terrainRequested) { terrainRequested=true; terrainImage.src='/gmtest/terrain.png'; }
             if (!characterRequested) { characterRequested=true; characterImage.src='/gmtest/character.png'; }
             if (!walkRequested) { walkRequested=true; walkImage.src='/gmtest/walk.png'; }
+            if (!pheasantRequested && (v.entities || []).some(e=>e.name==='Pheasant (Test)')) { pheasantRequested=true; pheasantImage.src='/gmtest/pheasant.png'; }
             drawTerrain();
           }
           let movePending = false;
