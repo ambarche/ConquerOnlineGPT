@@ -1,0 +1,52 @@
+{
+  "date": "2026-11-25",
+  "source": "0037fd80c39abc48eec441d03d182478390e205c",
+  "merge": "f08afaa5521d7f4fe926d591dca36656519cd421",
+  "ci": {
+    "run": 45630279135,
+    "job": 139261279907,
+    "status": "PASS",
+    "groups": [
+      21,
+      11,
+      3,
+      8
+    ],
+    "test": "TestMonsterAiIsClockDrivenFencedAndCannotDamageDefeatedOrDistantPlayers"
+  },
+  "windows": {
+    "sdk": "10.0.404",
+    "build": "0 warnings/errors",
+    "serverPid": 16728,
+    "clients": 2,
+    "transport": "HTTP+WebSocket",
+    "map": 1002,
+    "attackIntervalSeconds": 2,
+    "autonomousIdleMs": 6600,
+    "serverLogAttackHealth": [
+      2,
+      1,
+      0
+    ],
+    "distantUnaffected": true,
+    "defeatedMovementDenied": true,
+    "defeatedAttackDenied": true,
+    "reconnectHp": 0,
+    "deadMonsterNoAttack": true,
+    "killerRemainingHp": 3,
+    "probeResult": "PASS",
+    "serverStopped": true,
+    "ownerHTTP": 200,
+    "isolatedDatabase": true,
+    "scriptSha256": "42a17769915304d4f12bbbc3df830baa7e3d4af47f5d0b8affc1d5d265a0cc28"
+  },
+  "limits": [
+    "stationary opt-in GMTest monster only",
+    "test HP 3 damage 1, interval explicitly configured to 2 seconds; no production balance",
+    "process-local HP, not durable, no revive",
+    "browser label not separately UI-tested",
+    "no native Conquer protocol or gameplay proof",
+    "owner process not restarted",
+    "earlier verified source snapshot plus three changed server files, no full snapshot hash audit"
+  ]
+}
