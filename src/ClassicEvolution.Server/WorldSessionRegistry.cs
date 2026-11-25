@@ -2,17 +2,19 @@ namespace ClassicEvolution.World;
 
 /// <summary>
 /// Single-process GMTest world/session owner. Optional validated Twin City
-/// collision supports cardinal steps; no visibility, combat or persistent location.
+/// collision supports cardinal steps and bounded peer views; no combat or persistent location.
 /// A successful entry owns one fenced character lease until that transport exits.
 /// </summary>
 public sealed record WorldEntry(Guid LeaseId, Guid CharacterId, Guid TransportSessionId,
-    string Scene, int X, int Y, uint MapId = 0, string Mode = "static-gmtest-sandbox");
+    string Scene, int X, int Y, uint MapId = 0, string Mode = "static-gmtest-sandbox", string Name = "");
 
 /// <summary>Server-validated single entry point; not a mutable player position.</summary>
 public sealed record WorldEntryLocation(uint MapId, string Scene, int X, int Y, string Mode);
 
 /// <summary>Bounded read-only collision view for an authenticated world lease.</summary>
-public sealed record WorldViewport(int OriginX, int OriginY, int Size, string[] Rows);
+public sealed record WorldPeer(Guid CharacterId, string Name, int X, int Y);
+public sealed record WorldViewport(int OriginX, int OriginY, int Size, string[] Rows,
+    WorldPeer[] Peers, bool PeersTruncated);
 
 public sealed class WorldSessionRegistry
 {
@@ -38,7 +40,8 @@ public sealed class WorldSessionRegistry
         _collision = collision;
     }
 
-    public bool TryEnter(Guid characterId, Guid transportSessionId, out WorldEntry? entry)
+    public bool TryEnter(Guid characterId, Guid transportSessionId, out WorldEntry? entry,
+        string name = "")
     {
         if (characterId == Guid.Empty || transportSessionId == Guid.Empty)
             throw new ArgumentException("Character and transport session IDs are required.");
@@ -51,7 +54,7 @@ public sealed class WorldSessionRegistry
             }
             entry = new WorldEntry(Guid.CreateVersion7(), characterId,
                 transportSessionId, _entryPoint.Scene, _entryPoint.X, _entryPoint.Y,
-                _entryPoint.MapId, _entryPoint.Mode);
+                _entryPoint.MapId, _entryPoint.Mode, name);
             _byCharacter.Add(characterId, entry);
             return true;
         }
@@ -123,7 +126,17 @@ public sealed class WorldSessionRegistry
                 }
                 rows[y] = new string(row);
             }
-            return new WorldViewport(originX, originY, size, rows);
+            // Only active leases within the existing UI viewport; no account IDs,
+            // transport IDs, or off-screen characters. The cap bounds response size.
+            const int peerLimit = 16;
+            var peers = _byCharacter.Values
+                .Where(p => p.CharacterId != current.CharacterId && p.MapId == current.MapId &&
+                    p.X >= originX && p.X < originX + size &&
+                    p.Y >= originY && p.Y < originY + size)
+                .OrderBy(p => p.CharacterId).Take(peerLimit + 1)
+                .Select(p => new WorldPeer(p.CharacterId, p.Name, p.X, p.Y)).ToArray();
+            return new WorldViewport(originX, originY, size, rows,
+                peers.Take(peerLimit).ToArray(), peers.Length > peerLimit);
         }
     }
 
