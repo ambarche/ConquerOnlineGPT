@@ -304,7 +304,8 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                                         scene = activeWorld!.Scene, x = activeWorld.X, y = activeWorld.Y,
                                         mapId = activeWorld.MapId,
                                         character = ToBrowserCharacter(character),
-                                        mode = activeWorld.Mode, movementEnabled = world.MovementEnabled });
+                                        mode = activeWorld.Mode, movementEnabled = world.MovementEnabled,
+                                        viewport = ToBrowserViewport(world.GetViewport(activeWorld)) });
                                     break;
                                 }
                                 if (!world.TryEnter(character.Id, session.Id, out var entered))
@@ -318,7 +319,8 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                                     scene = entered!.Scene, x = entered.X, y = entered.Y,
                                     mapId = entered.MapId,
                                     character = ToBrowserCharacter(character),
-                                    mode = entered.Mode, movementEnabled = world.MovementEnabled });
+                                    mode = entered.Mode, movementEnabled = world.MovementEnabled,
+                                    viewport = ToBrowserViewport(world.GetViewport(entered)) });
                                 break;
                             case "move":
                                 string? direction = root.TryGetProperty("direction", out var d)
@@ -327,7 +329,8 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                                 {
                                     activeWorld = moved;
                                     response = JsonSerializer.Serialize(new { status = "WorldMoved",
-                                        scene = moved.Scene, mapId = moved.MapId, x = moved.X, y = moved.Y });
+                                        scene = moved.Scene, mapId = moved.MapId, x = moved.X, y = moved.Y,
+                                        viewport = ToBrowserViewport(world.GetViewport(moved)) });
                                 }
                                 else
                                     response = JsonSerializer.Serialize(new
@@ -389,6 +392,10 @@ public sealed class BrowserLoginHost : IAsyncDisposable
         await _application.DisposeAsync();
     }
 
+    private static object? ToBrowserViewport(WorldViewport? view) =>
+        view is null ? null : new { originX = view.OriginX, originY = view.OriginY,
+            size = view.Size, rows = view.Rows };
+
     private static object? ToBrowserCharacter(GameCharacter? value) =>
         value is null ? null : new
         {
@@ -410,12 +417,18 @@ public sealed class BrowserLoginHost : IAsyncDisposable
           <title>Classic Evolution — Development Login</title>
           <style>
             body { font: 16px system-ui, sans-serif; background: #141824; color: #f0f3f8; margin: 0; }
-            main { max-width: 380px; margin: 12vh auto; padding: 28px; background: #252b3a; border-radius: 12px; }
+            main { max-width: 660px; margin: 4vh auto; padding: 24px; background: #252b3a; border-radius: 12px; }
             label { display: block; margin-top: 16px; }
             input { width: 100%; box-sizing: border-box; padding: 12px; margin-top: 6px; }
             button { margin-top: 20px; padding: 12px 20px; cursor: pointer; }
             #status { min-height: 2em; }
             small { color: #b6c0d0; }
+            #world-view { margin: 16px 0; }
+            #world-map { display: block; width: 100%; max-width: 504px; height: auto; background: #111827; border: 1px solid #64748b; border-radius: 5px; touch-action: manipulation; }
+            #map-legend { display: flex; flex-wrap: wrap; gap: 12px; font-size: 13px; margin: 10px 0; }
+            .swatch { display: inline-block; width: 12px; height: 12px; margin-right: 5px; border: 1px solid #8996a8; }
+            #movement button { margin: 4px 3px; padding: 10px 14px; }
+            #world-map:focus-visible { outline: 2px solid #f8c86a; }
           </style>
         </head>
         <body>
@@ -443,6 +456,16 @@ public sealed class BrowserLoginHost : IAsyncDisposable
               <button id="enter-world" type="button" hidden>Enter GMTest Sandbox</button>
               <button id="leave-world" type="button" hidden>Leave Sandbox</button>
               <p id="world-scene" role="status"></p>
+              <section id="world-view" hidden>
+                <h2>Twin City — World View</h2>
+                <canvas id="world-map" width="504" height="504" tabindex="0" aria-label="Twin City collision map and your character"></canvas>
+                <div id="map-legend">
+                  <span><i class="swatch" style="background:#48614e"></i>Open tile</span>
+                  <span><i class="swatch" style="background:#554354"></i>Blocked tile</span>
+                  <span><i class="swatch" style="background:#f8c86a"></i>Your character</span>
+                </div>
+                <small>Click an adjacent tile or use arrow keys. Server-confirmed position only. Development collision view, not original terrain art.</small>
+              </section>
               <div id="movement" hidden aria-label="GMTest movement">
                 <button type="button" data-direction="north">North</button>
                 <button type="button" data-direction="west">West</button>
@@ -451,7 +474,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
               </div>
             </div>
           </section>
-          <small>Private GMTest only. Validated Twin City supports test steps. No rendered map, Old Jump or combat.</small>
+          <small>Private GMTest only. Collision-map view and test steps. Original terrain art, Old Jump and combat are not available.</small>
         </main>
         <script>
           const form = document.getElementById('login-form');
@@ -459,16 +482,73 @@ public sealed class BrowserLoginHost : IAsyncDisposable
           let gameConnection;
           let currentCharacter;
           const movement = document.getElementById('movement');
+          const worldView = document.getElementById('world-view');
+          const worldMap = document.getElementById('world-map');
+          const ctx = worldMap.getContext('2d');
+          let visibleWorld = null;
+          function clearWorld() {
+            visibleWorld = null;
+            worldView.hidden = true;
+            ctx.clearRect(0, 0, worldMap.width, worldMap.height);
+            delete worldMap.dataset.playerX;
+            delete worldMap.dataset.playerY;
+          }
+          function drawWorld(result) {
+            const v = result.viewport;
+            if (!v || v.size !== 21 || !Array.isArray(v.rows) || v.rows.length !== v.size ||
+                v.rows.some(row => typeof row !== 'string' || row.length !== v.size) ||
+                !Number.isInteger(v.originX) || !Number.isInteger(v.originY) ||
+                !Number.isInteger(result.x) || !Number.isInteger(result.y)) {
+              clearWorld(); return;
+            }
+            const px = result.x - v.originX, py = result.y - v.originY;
+            if (px < 0 || py < 0 || px >= v.size || py >= v.size || v.rows[py][px] !== '.') {
+              clearWorld(); return;
+            }
+            visibleWorld = { x: result.x, y: result.y, view: v };
+            const cell = worldMap.width / v.size;
+            ctx.fillStyle = '#111827';
+            ctx.fillRect(0, 0, worldMap.width, worldMap.height);
+            for (let y = 0; y < v.size; y++) {
+              for (let x = 0; x < v.size; x++) {
+                const tile = v.rows[y][x];
+                if (tile === ' ') continue;
+                ctx.fillStyle = tile === '.' ? ((x + y) % 2 ? '#48614e' : '#405747') : '#554354';
+                ctx.fillRect(x * cell, y * cell, cell - 1, cell - 1);
+              }
+            }
+            const cx = (px + 0.5) * cell, cy = (py + 0.5) * cell;
+            ctx.fillStyle = '#101820';
+            ctx.beginPath(); ctx.arc(cx, cy, cell * 0.43, 0, 2 * Math.PI); ctx.fill();
+            ctx.fillStyle = '#f8c86a';
+            ctx.beginPath(); ctx.arc(cx, cy, cell * 0.33, 0, 2 * Math.PI); ctx.fill();
+            worldMap.dataset.playerX = String(result.x);
+            worldMap.dataset.playerY = String(result.y);
+            worldView.hidden = false;
+          }
           let movePending = false;
           function setMovePending(pending) {
             movePending = pending;
             movement.querySelectorAll('button').forEach(button => button.disabled = pending);
           }
-          movement.addEventListener('click', event => {
-            const direction = event.target.dataset.direction;
+          function requestMove(direction) {
             if (!direction || movement.hidden || movePending || gameConnection?.readyState !== WebSocket.OPEN) return;
             setMovePending(true);
             gameConnection.send(JSON.stringify({ action: 'move', direction }));
+          }
+          movement.addEventListener('click', event => requestMove(event.target.dataset.direction));
+          worldMap.addEventListener('keydown', event => {
+            const direction = {ArrowUp:'north',ArrowDown:'south',ArrowLeft:'west',ArrowRight:'east'}[event.key];
+            if (direction) { event.preventDefault(); requestMove(direction); }
+          });
+          worldMap.addEventListener('click', event => {
+            if (!visibleWorld) return;
+            const rect = worldMap.getBoundingClientRect(), v = visibleWorld.view;
+            const x = v.originX + Math.floor((event.clientX - rect.left) / rect.width * v.size);
+            const y = v.originY + Math.floor((event.clientY - rect.top) / rect.height * v.size);
+            const dx = x - visibleWorld.x, dy = y - visibleWorld.y;
+            if (Math.abs(dx) + Math.abs(dy) !== 1) return;
+            requestMove(dx === 1 ? 'east' : dx === -1 ? 'west' : dy === 1 ? 'south' : 'north');
           });
           const panel = document.getElementById('character-panel');
           const createCharacter = document.getElementById('create-character');
@@ -519,6 +599,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                 const scheme = location.protocol === 'https:' ? 'wss:' : 'ws:';
                 const socket = new WebSocket(scheme + '//' + location.host + '/session');
                 gameConnection = socket;
+                clearWorld();
                 movement.hidden = true;
                 setMovePending(false);
                 socket.addEventListener('open', () => {
@@ -543,14 +624,17 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                       result.scene + ' (' + result.x + ', ' + result.y +
                       ').';
                     movement.hidden = result.movementEnabled !== true;
+                    drawWorld(result);
                     setMovePending(false);
                     status.textContent = result.mapId === 1002 ? 'Entered Twin City GMTest.' : 'Entered GMTest sandbox.';
                   } else if (result.status === 'WorldMoved') {
                     document.getElementById('world-scene').textContent =
                       result.scene + ' (' + result.x + ', ' + result.y + ').';
+                    drawWorld(result);
                     setMovePending(false);
                     status.textContent = 'Moved.';
                   } else if (result.status === 'WorldLeft') {
+                    clearWorld();
                     movement.hidden = true;
                     setMovePending(false);
                     document.getElementById('enter-world').hidden = false;
@@ -564,6 +648,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                 });
                 socket.addEventListener('close', () => {
                   if (gameConnection === socket) {
+                    clearWorld();
                     movement.hidden = true;
                     setMovePending(false);
                     status.textContent = 'Game session disconnected.';
