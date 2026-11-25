@@ -261,6 +261,7 @@ internal static class AuthoritativeServerBootstrap
         WorldSessionRegistry? world = null;
         byte[]? terrain = null;
         byte[]? characterPreview = null;
+        byte[]? walkAtlas = null;
         if (bootstrap.Gmtest5517ClientRoot is string clientRoot)
         {
             WorldEntryLocation entry = TwinCityWorldEntryLoader.LoadVerified5517Client(clientRoot, out var collision);
@@ -291,6 +292,20 @@ internal static class AuthoritativeServerBootstrap
             if (!string.Equals(Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(characterPreview)),
                 "E89E64FB5E58424CFE7F3CF64FECB0D9E8A63A26969A31C9F88D3C6EF5987053", StringComparison.Ordinal))
                 throw new InvalidDataException("Unverified GMTest character preview.");
+        }
+        string? walkPath = Environment.GetEnvironmentVariable("CLASSIC_EVOLUTION_GMTEST_WALK_PNG");
+        if (!string.IsNullOrWhiteSpace(walkPath))
+        {
+            if (characterPreview is null)
+                throw new InvalidDataException("Walk preview requires verified character preview.");
+            using var image = File.OpenRead(walkPath);
+            if (image.Length != 73384)
+                throw new InvalidDataException("Unexpected GMTest walk atlas length.");
+            walkAtlas = new byte[73384];
+            image.ReadExactly(walkAtlas);
+            if (!string.Equals(Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(walkAtlas)),
+                "2557D9AA14A7B771DF6ED332785EAA07E378239900C6FC277E0ABAB366083D2E", StringComparison.Ordinal))
+                throw new InvalidDataException("Unverified GMTest walk atlas.");
         }
         string databaseConnection = await new EnvironmentSecretProvider()
             .GetRequiredAsync(realm.DatabaseCredential).ConfigureAwait(false);
@@ -324,7 +339,7 @@ internal static class AuthoritativeServerBootstrap
             transportOptions, new BootstrapSessionHandler(authentication));
         await using BrowserLoginHost? browser = bootstrap.BrowserLoginPort is int browserPort
             ? await BrowserLoginHost.StartAsync(browserPort, authentication, handoff, characters,
-                worldRegistry: world, terrainPng: terrain, characterPreviewPng: characterPreview).ConfigureAwait(false)
+                worldRegistry: world, terrainPng: terrain, characterPreviewPng: characterPreview, walkAtlasPng: walkAtlas).ConfigureAwait(false)
             : null;
         var stopped = new TaskCompletionSource(
             TaskCreationOptions.RunContinuationsAsynchronously);

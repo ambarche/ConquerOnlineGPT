@@ -756,6 +756,8 @@ public sealed class BrowserLoginHttpTests
         Assert.Equal(HttpStatusCode.NotFound, missingTerrain.StatusCode);
         using var missingCharacter = await http.GetAsync("/gmtest/character.png");
         Assert.Equal(HttpStatusCode.NotFound, missingCharacter.StatusCode);
+        using var missingWalk = await http.GetAsync("/gmtest/walk.png");
+        Assert.Equal(HttpStatusCode.NotFound, missingWalk.StatusCode);
         using var loggedIn = await http.PostAsJsonAsync("/api/login", new { login, password });
         Assert.Equal(HttpStatusCode.OK, loggedIn.StatusCode);
         using JsonDocument credentials = JsonDocument.Parse(
