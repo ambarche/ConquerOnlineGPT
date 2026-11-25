@@ -146,8 +146,7 @@
     },
     "delivery": {
       "pull_request": 16,
-      "branch": "feature/5517-native-signer-endpoint-gate-v1",
-      "main_verified_after_merge": false
+      "branch": "feature/5517-native-signer-endpoint-gate-v1"
     }
   }
 }
