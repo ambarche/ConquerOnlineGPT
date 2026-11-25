@@ -27,7 +27,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
         PostgresCharacterStore? characters = null,
         CancellationToken cancellationToken = default,
         WorldSessionRegistry? worldRegistry = null,
-        byte[]? terrainPng = null, byte[]? characterPreviewPng = null, byte[]? walkAtlasPng = null, byte[]? pheasantPreviewPng = null, PostgresItemStore? items = null, int? testInventoryCapacity = null, bool testEquipment = false, PostgresSilverLedger? silverLedger = null, int? warehouseCapacity = null, bool testTrade = false, long? testShopPrice = null, long? testSellPrice = null, byte[]? jumpAtlasPng = null)
+        byte[]? terrainPng = null, byte[]? characterPreviewPng = null, byte[]? walkAtlasPng = null, byte[]? pheasantPreviewPng = null, PostgresItemStore? items = null, int? testInventoryCapacity = null, bool testEquipment = false, PostgresSilverLedger? silverLedger = null, int? warehouseCapacity = null, bool testTrade = false, long? testShopPrice = null, long? testSellPrice = null, byte[]? jumpAtlasPng = null, bool testReborn = false)
     {
         ArgumentNullException.ThrowIfNull(authentication);
         ArgumentNullException.ThrowIfNull(handoff);
@@ -35,6 +35,8 @@ public sealed class BrowserLoginHost : IAsyncDisposable
             throw new ArgumentException("GMTest shop requires explicit price, items, Silver and inventory capacity.");
         if (testSellPrice.HasValue && (!testShopPrice.HasValue || testSellPrice is < 1 or > 100000 || testSellPrice > testShopPrice))
             throw new ArgumentException("GMTest sale requires an explicit fixture price no greater than purchase price.");
+        if (testReborn && (characters is null || items is not null || silverLedger is not null))
+            throw new ArgumentException("GMTest Reborn requires an isolated character-only fixture.");
         if (port is < 1024 or > 65535)
             throw new ArgumentOutOfRangeException(nameof(port));
 
@@ -355,6 +357,19 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                                     break;
                                 }
                                 activeWorld = entered;
+                                // Re-read after obtaining the lease: another session may have
+                                // completed a character transition between selection and entry.
+                                if (testReborn)
+                                {
+                                    character = await characters.SelectAsync(session.AccountId, selectedId, context.RequestAborted);
+                                    if (character is null)
+                                    {
+                                        world.Leave(activeWorld);
+                                        activeWorld = null;
+                                        response = JsonSerializer.Serialize(new { status = "Error", message = "Character is unavailable." });
+                                        break;
+                                    }
+                                }
                                 response = JsonSerializer.Serialize(new { status = "WorldEntered",
                                     scene = entered!.Scene, x = entered.X, y = entered.Y,
                                     mapId = entered.MapId,
@@ -469,7 +484,27 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                                     availableClasses = Enum.GetNames<PlayableClass>(),
                                     plan = plan is null ? null : new { chosenClass = plan.ChosenClass.ToString(),
                                         completedRebirthsAfter = plan.CompletedRebirthsAfter },
-                                    mutationEnabled = false });
+                                    mutationEnabled = testReborn });
+                                break;
+                            case "executeTestReborn":
+                                if (!testReborn || selectedCharacterId is not Guid transitionId ||
+                                    activeWorld is not null ||
+                                    !root.TryGetProperty("expectedRebirths", out var expectedField) ||
+                                    expectedField.ValueKind != JsonValueKind.Number || !expectedField.TryGetInt32(out int expectedRebirths) ||
+                                    !root.TryGetProperty("chosenClass", out var chosenField) ||
+                                    chosenField.ValueKind != JsonValueKind.String ||
+                                    !Enum.GetNames<PlayableClass>().Contains(chosenField.GetString() ?? "") ||
+                                    !Enum.TryParse<PlayableClass>(chosenField.GetString(), out var transitionClass))
+                                {
+                                    response = JsonSerializer.Serialize(new { status = "RebornDenied" });
+                                    break;
+                                }
+                                var transformed = await ExecuteRebornAsync(world, characters, session.AccountId,
+                                    transitionId, expectedRebirths, transitionClass, context.RequestAborted);
+                                response = transformed is null
+                                    ? JsonSerializer.Serialize(new { status = "RebornDenied" })
+                                    : JsonSerializer.Serialize(new { status = "RebornCompleted",
+                                        character = ToBrowserCharacter(transformed), completedRebirths = transformed.CompletedRebirths });
                                 break;
                             case "listGroundDrops":
                                 var dropView = world.GetViewport(activeWorld);
@@ -698,6 +733,12 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                     : new { health = vitals.Health, maxHealth = vitals.MaxHealth, defeated = vitals.Defeated } }
             : projection;
     }
+
+    private static Task<GameCharacter?> ExecuteRebornAsync(WorldSessionRegistry world,
+        PostgresCharacterStore characters, string accountId, Guid characterId, int expectedRebirths,
+        PlayableClass chosenClass, CancellationToken cancellationToken) =>
+        world.TryRunOutOfWorldAsync(characterId, () => characters.TryApplyGmtestRebirthAsync(
+            accountId, characterId, expectedRebirths, chosenClass, cancellationToken));
 
     private static Guid ReadGuid(JsonElement root,string property) =>
         root.TryGetProperty(property,out var field) && field.ValueKind==JsonValueKind.String &&

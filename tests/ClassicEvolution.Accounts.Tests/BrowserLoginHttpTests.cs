@@ -2447,6 +2447,122 @@ public sealed class BrowserLoginHttpTests
             Assert.Throws<InvalidDataException>(() => GameMapIndex.Read5517Client(duplicateTwin));
     }
 
+    [Fact]
+    [Trait("Category", "RealDatabase")]
+    public async Task GmtestRebornNetworkGateRejectsDisabledAndActiveWorldAndPersists()
+    {
+        string connection = Environment.GetEnvironmentVariable("CLASSIC_EVOLUTION_GMTEST_DATABASE")
+            ?? throw new InvalidOperationException("Real test PostgreSQL required.");
+        string suffix = Guid.NewGuid().ToString("N")[..12], login = "rb-net-" + suffix;
+        const string password = "rb-network-fixture-only";
+        var hasher = new Pbkdf2PasswordHasher();
+        await using var accounts = await PostgresAccountStore.OpenAsync(connection, "gmtest");
+        await using var characters = await PostgresCharacterStore.OpenAsync(connection, "gmtest");
+        string owner = await accounts.CreateAsync(login, hasher.Hash(password));
+        Guid id = (await characters.CreateAsync(owner, "R" + suffix,
+            ClassicEvolution.Gameplay.PlayableClass.WaterTaoist))!.Id;
+        await using (var db = new NpgsqlConnection(connection))
+        {
+            await db.OpenAsync();
+            await using var seed = new NpgsqlCommand(
+                "UPDATE characters SET level=110, experience=7 WHERE realm_id='gmtest' AND character_id=$1", db);
+            seed.Parameters.AddWithValue(id);
+            Assert.Equal(1, await seed.ExecuteNonQueryAsync());
+        }
+        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+        var ct = deadline.Token;
+        async Task<JsonElement> Command(ClientWebSocket socket, object value, string status)
+        {
+            await SendJsonAsync(socket, value, ct);
+            using var result = await ReceiveJsonAsync(socket, ct);
+            Assert.Equal(status, result.RootElement.GetProperty("status").GetString());
+            return result.RootElement.Clone();
+        }
+        async Task<ClientWebSocket> Login(int port)
+        {
+            using var http = new HttpClient { BaseAddress = new Uri($"http://127.0.0.1:{port}") };
+            using var reply = await http.PostAsJsonAsync("/api/login", new { login, password }, ct);
+            Assert.Equal(HttpStatusCode.OK, reply.StatusCode);
+            using var credentials = JsonDocument.Parse(await reply.Content.ReadAsStringAsync(ct));
+            var socket = await ConnectSocketAsync(port, ct);
+            try
+            {
+                await SendTokenAsync(socket, credentials.RootElement.GetProperty("handoffToken").GetString()!, ct);
+                using var connected = await ReceiveJsonAsync(socket, ct);
+                Assert.Equal("Connected", connected.RootElement.GetProperty("status").GetString());
+                return socket;
+            }
+            catch { socket.Dispose(); throw; }
+        }
+        var request = new { action = "executeTestReborn", expectedRebirths = 0, chosenClass = "Ninja" };
+        var handoff = new HandoffTicketStore();
+        var auth = new AuthenticationService(accounts, hasher, new RecordingAuditSink(), handoff, hasher.Hash("dummy-rb-network"));
+        int port = FindAvailablePort();
+        await using (var host = await BrowserLoginHost.StartAsync(port, auth, handoff, characters))
+        {
+            using var socket = await Login(port);
+            await Command(socket, new { action = "selectCharacter", characterId = id }, "CharacterSelected");
+            Assert.False((await Command(socket, new { action = "rebornEligibility" }, "RebornEligibility"))
+                .GetProperty("mutationEnabled").GetBoolean());
+            await Command(socket, request, "RebornDenied");
+            await socket.CloseAsync(WebSocketCloseStatus.NormalClosure, "fixture complete", ct);
+        }
+        port = FindAvailablePort();
+        await using (var host = await BrowserLoginHost.StartAsync(port, auth, handoff, characters, testReborn: true))
+        {
+            using var a = await Login(port);
+            using var b = await Login(port);
+            await Command(a, request, "RebornDenied");
+            await Command(a, new { action = "selectCharacter", characterId = id }, "CharacterSelected");
+            await Command(b, new { action = "selectCharacter", characterId = id }, "CharacterSelected");
+            Assert.True((await Command(a, new { action = "rebornEligibility" }, "RebornEligibility"))
+                .GetProperty("mutationEnabled").GetBoolean());
+            await Command(a, new { action = "enterWorld" }, "WorldEntered");
+            await Command(a, request, "RebornDenied");
+            await Command(b, request, "RebornDenied");
+            await Command(a, new { action = "leaveWorld" }, "WorldLeft");
+            await Command(b, new { action = "executeTestReborn", expectedRebirths = 0, chosenClass = "999" }, "RebornDenied");
+            var completed = await Command(b, request, "RebornCompleted");
+            Assert.Equal(1, completed.GetProperty("completedRebirths").GetInt32());
+            Assert.Equal(15, completed.GetProperty("character").GetProperty("level").GetInt32());
+            Assert.Equal(id, completed.GetProperty("character").GetProperty("id").GetGuid());
+            await Command(a, request, "RebornDenied");
+            var entered = await Command(a, new { action = "enterWorld" }, "WorldEntered");
+            Assert.Equal(15, entered.GetProperty("character").GetProperty("level").GetInt32());
+            Assert.Equal((int)ClassicEvolution.Gameplay.PlayableClass.Ninja,
+                entered.GetProperty("character").GetProperty("class").GetInt32());
+            await Command(a, new { action = "leaveWorld" }, "WorldLeft");
+            await a.CloseAsync(WebSocketCloseStatus.NormalClosure, "fixture complete", ct);
+            await b.CloseAsync(WebSocketCloseStatus.NormalClosure, "fixture complete", ct);
+            using var reconnect = await Login(port);
+            var selected = await Command(reconnect, new { action = "selectCharacter", characterId = id }, "CharacterSelected");
+            Assert.Equal(15, selected.GetProperty("character").GetProperty("level").GetInt32());
+            Assert.Equal(1, (await Command(reconnect, new { action = "rebornEligibility" }, "RebornEligibility"))
+                .GetProperty("completedRebirths").GetInt32());
+            await reconnect.CloseAsync(WebSocketCloseStatus.NormalClosure, "fixture complete", ct);
+        }
+    }
+
+    [Fact]
+    [Trait("Category", "RealDatabase")]
+    public async Task OutOfWorldTransitionReservationBlocksEntryAndReleasesAfterFailure()
+    {
+        var world = new WorldSessionRegistry();
+        Guid character = Guid.NewGuid(), session = Guid.NewGuid();
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var transition = world.TryRunOutOfWorldAsync<string>(character, async () =>
+        {
+            await release.Task;
+            throw new InvalidOperationException("fixture failure");
+        });
+        Assert.False(world.TryEnter(character, session, out _));
+        Assert.Null(await world.TryRunOutOfWorldAsync<string>(character, () => Task.FromResult<string?>("unexpected")));
+        release.SetResult();
+        await Assert.ThrowsAsync<InvalidOperationException>(async () => { await transition; });
+        Assert.True(world.TryEnter(character, session, out var entry));
+        Assert.True(world.Leave(entry));
+    }
+
     private static async Task SendJsonAsync(ClientWebSocket socket, object value,
         CancellationToken cancellationToken)
     {
