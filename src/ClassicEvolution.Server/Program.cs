@@ -397,6 +397,16 @@ internal static class AuthoritativeServerBootstrap
                 throw new InvalidDataException("Retained Shield requires verified map, skill cooldown, monster attacks and explicit duration.");
             magicShieldDuration = TimeSpan.FromSeconds(shieldSeconds);
         }
+        TimeSpan? stigmaDuration = null;
+        string? stigmaConfig = Environment.GetEnvironmentVariable("CLASSIC_EVOLUTION_GMTEST_RETAINED_STIGMA_SECONDS");
+        if (stigmaConfig is not null)
+        {
+            if (bootstrap.Gmtest5517ClientRoot is null || !skillCooldown.HasValue || !testAttackInterval.HasValue ||
+                !int.TryParse(stigmaConfig,System.Globalization.NumberStyles.None,
+                    System.Globalization.CultureInfo.InvariantCulture,out int stigmaSeconds) || stigmaSeconds is <1 or >60)
+                throw new InvalidDataException("Retained Stigma requires verified map, cooldown, monster attacks and explicit duration.");
+            stigmaDuration=TimeSpan.FromSeconds(stigmaSeconds);
+        }
         int? jumpRadius = null;
         TimeSpan? jumpCooldown = null;
         string? jumpRadiusConfig = Environment.GetEnvironmentVariable("CLASSIC_EVOLUTION_GMTEST_JUMP_RADIUS");
@@ -488,7 +498,7 @@ internal static class AuthoritativeServerBootstrap
                     ? (intent, amount) => itemStore!.TrySettleCombined(intent, tx =>
                         rewardStore!.ApplyGmtestProgress(tx, intent.GrantId, intent.CharacterId, amount, testLevelThresholds),
                         testSilver.HasValue ? tx => silverLedger!.ApplyCredit(tx, intent.GrantId, intent.CharacterId, testSilver.Value) : null)
-                    : null, testSkillCooldown: skillCooldown, testJumpRadius: jumpRadius, testJumpCooldown: jumpCooldown, testRetainedCureHp: retainedCureHp, testMagicShieldDuration: magicShieldDuration);
+                    : null, testSkillCooldown: skillCooldown, testJumpRadius: jumpRadius, testJumpCooldown: jumpCooldown, testRetainedCureHp: retainedCureHp, testMagicShieldDuration: magicShieldDuration, testStigmaDuration: stigmaDuration);
             string? terrainPath = Environment.GetEnvironmentVariable("CLASSIC_EVOLUTION_GMTEST_TERRAIN_PNG");
             if (!string.IsNullOrWhiteSpace(terrainPath))
             {
