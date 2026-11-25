@@ -824,6 +824,54 @@ public sealed class BrowserLoginHttpTests
         return stream.ToArray();
     }
 
+
+    [Fact]
+    public void Pinned5517MapIndexExcludesOnlyItsObservedAmbiguous1067()
+    {
+        static byte[] MakeIndex(params (uint Id, string Path, uint Puzzle)[] entries)
+        {
+            using var stream = new MemoryStream();
+            using (var writer = new BinaryWriter(stream, Encoding.ASCII, leaveOpen: true))
+            {
+                writer.Write((uint)entries.Length);
+                foreach (var entry in entries)
+                {
+                    writer.Write(entry.Id);
+                    byte[] path = Encoding.ASCII.GetBytes(entry.Path);
+                    writer.Write((uint)path.Length);
+                    writer.Write(path);
+                    writer.Write(entry.Puzzle);
+                }
+            }
+            return stream.ToArray();
+        }
+
+        var twin = (1002u, "map/map/newplain.7z", 256u);
+        var first1067 = (1067u, "map/map/qiling-z.7z", 256u);
+        var second1067 = (1067u, "map/map/09Christmas02.7z", 128u);
+        byte[] physicalPattern = MakeIndex(twin, first1067, second1067);
+        using (var tolerant = new MemoryStream(physicalPattern))
+        {
+            var index = GameMapIndex.Read5517Client(tolerant);
+            Assert.Single(index);
+            Assert.False(index.ContainsKey(1067));
+            Assert.Equal(1002u, GameMapIndex.RequireTwinCity5517(index).MapId);
+        }
+        using (var strict = new MemoryStream(physicalPattern))
+            Assert.Throws<InvalidDataException>(() => GameMapIndex.Read(strict));
+
+        using (var wrongOrder = new MemoryStream(MakeIndex(twin, second1067, first1067)))
+            Assert.Throws<InvalidDataException>(() => GameMapIndex.Read5517Client(wrongOrder));
+        using (var wrongAlias = new MemoryStream(MakeIndex(twin, first1067,
+            (1067u, "map/map/surprise.7z", 128u))))
+            Assert.Throws<InvalidDataException>(() => GameMapIndex.Read5517Client(wrongAlias));
+        using (var triple = new MemoryStream(MakeIndex(twin, first1067,
+            second1067, first1067)))
+            Assert.Throws<InvalidDataException>(() => GameMapIndex.Read5517Client(triple));
+        using (var duplicateTwin = new MemoryStream(MakeIndex(twin, twin)))
+            Assert.Throws<InvalidDataException>(() => GameMapIndex.Read5517Client(duplicateTwin));
+    }
+
     private static async Task SendJsonAsync(ClientWebSocket socket, object value,
         CancellationToken cancellationToken)
     {

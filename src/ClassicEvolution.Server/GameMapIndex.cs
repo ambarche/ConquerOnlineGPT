@@ -14,7 +14,20 @@ public static class GameMapIndex
     private const int MaximumPathBytes = 256;
     public const uint TwinCityMapId = 1002;
 
-    public static IReadOnlyDictionary<uint, GameMapEntry> Read(Stream source)
+    public static IReadOnlyDictionary<uint, GameMapEntry> Read(Stream source) =>
+        ReadCore(source, physical5517Index: false);
+
+    /// <summary>
+    /// Exact 5517 index evidence has one conflicting duplicate map ID 1067:
+    /// qiling-z.7z (puzzle 256) followed by 09Christmas02.7z (puzzle 128).
+    /// Exclude that ambiguous ID entirely. No other duplicate is accepted.
+    /// This mode is called only AFTER the whole 5517 file SHA256 is pinned.
+    /// </summary>
+    public static IReadOnlyDictionary<uint, GameMapEntry> Read5517Client(Stream source) =>
+        ReadCore(source, physical5517Index: true);
+
+    private static IReadOnlyDictionary<uint, GameMapEntry> ReadCore(
+        Stream source, bool physical5517Index)
     {
         ArgumentNullException.ThrowIfNull(source);
         using var reader = new BinaryReader(source, Encoding.ASCII, leaveOpen: true);
@@ -24,6 +37,7 @@ public static class GameMapIndex
             if (count is 0 or > MaximumEntries)
                 throw new InvalidDataException("Invalid map index entry count.");
             var maps = new Dictionary<uint, GameMapEntry>((int)count);
+            var excludedAmbiguousIds = new HashSet<uint>();
             for (uint index = 0; index < count; index++)
             {
                 uint id = reader.ReadUInt32();
@@ -39,8 +53,22 @@ public static class GameMapIndex
                     || !path.StartsWith("map/map/", StringComparison.OrdinalIgnoreCase))
                     throw new InvalidDataException("Unsafe map index path.");
                 uint puzzle = reader.ReadUInt32();
-                if (!maps.TryAdd(id, new GameMapEntry(id, path, puzzle)))
-                    throw new InvalidDataException("Duplicate map ID.");
+                if (excludedAmbiguousIds.Contains(id))
+                    throw new InvalidDataException("Map ID has more than two conflicting entries.");
+                var candidate = new GameMapEntry(id, path, puzzle);
+                if (maps.TryGetValue(id, out GameMapEntry? existing))
+                {
+                    if (!physical5517Index || id != 1067 ||
+                        !string.Equals(existing.RelativePath, "map/map/qiling-z.7z",
+                            StringComparison.Ordinal) || existing.PuzzleSize != 256 ||
+                        !string.Equals(candidate.RelativePath, "map/map/09Christmas02.7z",
+                            StringComparison.Ordinal) || candidate.PuzzleSize != 128)
+                        throw new InvalidDataException("Duplicate map ID.");
+                    maps.Remove(id);
+                    excludedAmbiguousIds.Add(id);
+                }
+                else
+                    maps.Add(id, candidate);
             }
             if (source.ReadByte() != -1)
                 throw new InvalidDataException("Unexpected trailing map index data.");
