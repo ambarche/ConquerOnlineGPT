@@ -2584,10 +2584,12 @@ public sealed class BrowserLoginHttpTests
     }
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
+    [InlineData(false,false)]
+    [InlineData(true,false)]
+    [InlineData(false,true)]
+    [InlineData(true,true)]
     [Trait("Category", "RealDatabase")]
-    public async Task NpcRebornRequiresCurrentGuideDialogueAndReturnsToSelection(bool equipmentEffect)
+    public async Task NpcRebornRequiresCurrentGuideDialogueAndReturnsToSelection(bool equipmentEffect,bool skillEffect)
     {
         string connection = Environment.GetEnvironmentVariable("CLASSIC_EVOLUTION_GMTEST_DATABASE")
             ?? throw new InvalidOperationException("Real test PostgreSQL required.");
@@ -2606,6 +2608,12 @@ public sealed class BrowserLoginHttpTests
                 "UPDATE characters SET level=110, experience=7 WHERE realm_id='gmtest' AND character_id=$1", db);
             seed.Parameters.AddWithValue(id);
             Assert.Equal(1, await seed.ExecuteNonQueryAsync());
+            if(skillEffect)
+            {
+                await using var skills=new NpgsqlCommand("INSERT INTO gmtest_reborn_skill_state(realm_id,character_id,skill_name) SELECT 'gmtest',$1,skill FROM unnest(ARRAY['Cure','Stigma','HealingRain']) AS skill",db);
+                skills.Parameters.AddWithValue(id);
+                Assert.Equal(3,await skills.ExecuteNonQueryAsync());
+            }
         }
         await using var equipmentStore = equipmentEffect ? await PostgresItemStore.OpenAsync(connection,"gmtest") : null;
         Guid equippedId=Guid.Empty, blockerId=Guid.Empty;
@@ -2628,7 +2636,7 @@ public sealed class BrowserLoginHttpTests
         int port = FindAvailablePort();
         await using var host = await BrowserLoginHost.StartAsync(port,auth,handoff,characters,
             worldRegistry:world,testReborn:true,testNpcReborn:true,
-            rebornEquipmentStore:equipmentStore,rebornEquipmentCapacity:equipmentEffect?1:null);
+            rebornEquipmentStore:equipmentStore,rebornEquipmentCapacity:equipmentEffect?1:null,testRebornSkillRetention:skillEffect);
         async Task<JsonElement> Command(ClientWebSocket socket,object request,string status)
         {
             await SendJsonAsync(socket,request,ct);
@@ -2657,6 +2665,15 @@ public sealed class BrowserLoginHttpTests
         var guide=new {action="interactNpc",entityId=1};
         using var a=await Login();
         using var b=await Login();
+        var readSkills=new {action="listTestRebornSkills",skill="Meditation",retained=true};
+        if(skillEffect)
+        {
+            var initial=(await Command(a,readSkills,"RebornSkills")).GetProperty("skills").EnumerateArray().ToArray();
+            Assert.Equal(3,initial.Length);
+            Assert.All(initial,skill=>Assert.Equal(JsonValueKind.Null,skill.GetProperty("retained").ValueKind));
+            Assert.DoesNotContain(initial,skill=>skill.GetProperty("skill").GetString()=="Meditation");
+        }
+        else await Command(a,readSkills,"RebornSkillsDenied");
         Assert.False((await Command(a,new {action="rebornEligibility"},"RebornEligibility")).GetProperty("mutationEnabled").GetBoolean());
         await Command(a,request,"RebornDenied");
         await Command(a,new {action="enterWorld"},"WorldEntered");
@@ -2665,7 +2682,16 @@ public sealed class BrowserLoginHttpTests
         await Command(a,new {action="move",direction="east"},"WorldMoved");
         await Command(a,request,"RebornDenied");
         Assert.True((await Command(a,guide,"NpcDialogue")).GetProperty("rebornAvailable").GetBoolean());
-        Assert.True((await Command(a,new {action="rebornEligibility"},"RebornEligibility")).GetProperty("mutationEnabled").GetBoolean());
+        var eligibility=await Command(a,new {action="rebornEligibility"},"RebornEligibility");
+        Assert.True(eligibility.GetProperty("mutationEnabled").GetBoolean());
+        Assert.Equal(skillEffect,eligibility.GetProperty("skillRetentionFixture").GetBoolean());
+        Assert.Equal(skillEffect?1:6,eligibility.GetProperty("availableClasses").GetArrayLength());
+        if(skillEffect)
+        {
+            Assert.Equal("Ninja",eligibility.GetProperty("availableClasses")[0].GetString());
+            await Command(a,new {action="executeTestReborn",expectedRebirths=0,chosenClass="Trojan"},"RebornDenied");
+            await Command(a,guide,"NpcDialogue");
+        }
         await Command(b,request,"RebornDenied");
         await Command(a,new {action="move",direction="west"},"WorldMoved");
         await Command(a,request,"RebornDenied");
@@ -2681,6 +2707,7 @@ public sealed class BrowserLoginHttpTests
             await Command(b,new {action="enterWorld"},"Error");
             var unchanged=(await characters.SelectAsync(owner,id))!;
             Assert.Equal((110,7L,0),(unchanged.Level,unchanged.Experience,unchanged.CompletedRebirths));
+            if(skillEffect) Assert.All((await characters.ReadGmtestRebornSkillsAsync(owner,id))!,skill=>Assert.Null(skill.Retained));
             Assert.Equal(equippedId,Assert.Single(equipmentStore.ReadEquipment(id)!).ItemId);
             Assert.Equal(blockerId,Assert.Single(equipmentStore.ReadInventory(id)!).ItemId);
             Assert.NotNull(equipmentStore.TryMoveWarehouse(id,blockerId,0,true,1,1));
@@ -2709,9 +2736,17 @@ public sealed class BrowserLoginHttpTests
         var durable=(await characters.SelectAsync(owner,id))!;
         Assert.Equal((ClassicEvolution.Gameplay.PlayableClass.Ninja,15,0L,1),
             (durable.Class,durable.Level,durable.Experience,durable.CompletedRebirths));
+        if(skillEffect)
+        {
+            var after=(await Command(reconnect,readSkills,"RebornSkills")).GetProperty("skills").EnumerateArray().ToArray();
+            Assert.Equal(new[]{"Cure","HealingRain","Stigma"},after.Select(skill=>skill.GetProperty("skill").GetString()));
+            Assert.Equal(new[]{true,false,true},after.Select(skill=>skill.GetProperty("retained").GetBoolean()));
+            var post=await Command(reconnect,new {action="rebornEligibility"},"RebornEligibility");
+            Assert.Empty(post.GetProperty("availableClasses").EnumerateArray());
+        }
         await reconnect.CloseAsync(WebSocketCloseStatus.NormalClosure,"fixture complete",ct);
 
-        if (!equipmentEffect && !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("GMTEST_CHROME_BIN")))
+        if (!equipmentEffect && !skillEffect && !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("GMTEST_CHROME_BIN")))
         {
             string workspace=Environment.GetEnvironmentVariable("GITHUB_WORKSPACE")
                 ?? throw new InvalidOperationException("Browser probe workspace required.");
