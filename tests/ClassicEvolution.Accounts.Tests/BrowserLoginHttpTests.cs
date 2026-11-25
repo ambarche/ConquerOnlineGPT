@@ -1286,6 +1286,61 @@ public sealed class BrowserLoginHttpTests
             e => e.Kind == WorldEntityKind.Monster).Health);
     }
 
+    [Fact]
+    public void TestMonsterAiIsClockDrivenFencedAndCannotDamageDefeatedOrDistantPlayers()
+    {
+        using var bytes = new MemoryStream(BuildSpawnFloorFixture(null));
+        var floor = DMapFloor.Read(bytes);
+        var entry = TwinCityWorldEntryLoader.ValidatePortalForGmtest(floor, 4, 4);
+        var clock = new RespawnTestClock();
+        var interval = TimeSpan.FromSeconds(2);
+        Assert.Throws<ArgumentException>(() => new WorldSessionRegistry(entry, floor,
+            testAttackInterval: interval));
+        var off = new WorldSessionRegistry(entry, floor, true, true, clock: clock);
+        Assert.True(off.TryEnter(Guid.NewGuid(), Guid.NewGuid(), out var disabled));
+        Assert.Null(off.GetViewport(disabled)!.PlayerVitals);
+        Assert.Null(off.TickTestMonsterAi());
+
+        var world = new WorldSessionRegistry(entry, floor, true, true,
+            clock: clock, testAttackInterval: interval);
+        Guid id = Guid.NewGuid();
+        Assert.True(world.TryEnter(id, Guid.NewGuid(), out var a));
+        Assert.True(world.TryEnter(Guid.NewGuid(), Guid.NewGuid(), out var b));
+        GmtestPlayerVitals Vitals(WorldEntry? lease) => world.GetViewport(lease)!.PlayerVitals!;
+        clock.Advance(interval);
+        Assert.Null(world.TickTestMonsterAi()); // both distant
+        Assert.True(world.TryMove(a, "south", out _));
+        Assert.Equal(3, Vitals(a).Health);
+        clock.Advance(TimeSpan.FromMilliseconds(1999));
+        Assert.Null(world.TickTestMonsterAi());
+        clock.Advance(TimeSpan.FromMilliseconds(1));
+        var hits = new System.Collections.Concurrent.ConcurrentBag<GmtestMonsterAttack>();
+        Parallel.For(0, 12, _ => { if (world.TickTestMonsterAi() is { } hit) hits.Add(hit); });
+        Assert.Single(hits);
+        Assert.Equal(2, Vitals(a).Health);
+        clock.Advance(TimeSpan.FromSeconds(20));
+        Assert.Equal(1, world.TickTestMonsterAi()!.Health);
+        Assert.Null(world.TickTestMonsterAi()); // no catch-up burst
+        clock.Advance(interval);
+        Assert.True(world.TickTestMonsterAi()!.Defeated);
+        Assert.Equal(new GmtestPlayerVitals(0, 3, true), Vitals(a));
+        Assert.Equal(3, Vitals(b).Health);
+        Assert.False(world.TryMove(a, "north", out _));
+        Assert.Null(world.TryTestMonsterHit(a, 2));
+        clock.Advance(interval);
+        Assert.Null(world.TickTestMonsterAi());
+        Assert.True(world.Leave(a));
+        Assert.True(world.TryEnter(id, Guid.NewGuid(), out var reentered));
+        Assert.Equal(0, Vitals(reentered).Health);
+        Assert.Null(world.GetViewport(a));
+        Assert.False(world.TryMove(reentered, "south", out _));
+        Assert.True(world.TryMove(b, "south", out _));
+        for (int i = 0; i < 3; i++) Assert.NotNull(world.TryTestMonsterHit(b, 2));
+        clock.Advance(interval);
+        Assert.Null(world.TickTestMonsterAi()); // dead monster cannot attack
+        Assert.Equal(3, Vitals(b).Health);
+    }
+
     private sealed class RespawnTestClock : TimeProvider
     {
         private long _timestamp;

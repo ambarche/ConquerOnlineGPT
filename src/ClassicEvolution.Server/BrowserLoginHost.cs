@@ -443,8 +443,10 @@ public sealed class BrowserLoginHost : IAsyncDisposable
         await _application.DisposeAsync();
     }
 
-    private static object? ToBrowserViewport(WorldViewport? view) =>
-        view is null ? null : new { originX = view.OriginX, originY = view.OriginY,
+    private static object? ToBrowserViewport(WorldViewport? view)
+    {
+        if (view is null) return null;
+        var projection = new { originX = view.OriginX, originY = view.OriginY,
             size = view.Size, rows = view.Rows,
             peers = view.Peers.Select(p => new { id = p.CharacterId, name = p.Name, x = p.X, y = p.Y }),
             peersTruncated = view.PeersTruncated,
@@ -455,6 +457,12 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                 : new { id = e.Id, kind = e.Kind == WorldEntityKind.Npc ? "npc" : "monster",
                     name = e.Name, x = e.X, y = e.Y, health = e.Health, maxHealth = e.MaxHealth }),
             entitiesTruncated = view.EntitiesTruncated };
+        return view.PlayerVitals is { } vitals
+            ? (object)new { projection.originX, projection.originY, projection.size, projection.rows,
+                projection.peers, projection.peersTruncated, projection.entities, projection.entitiesTruncated,
+                playerVitals = new { health = vitals.Health, maxHealth = vitals.MaxHealth, defeated = vitals.Defeated } }
+            : projection;
+    }
 
     private static object? ToBrowserCharacter(GameCharacter? value) =>
         value is null ? null : new
@@ -518,6 +526,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
               <button id="enter-world" type="button" hidden>Enter GMTest Sandbox</button>
               <button id="leave-world" type="button" hidden>Leave Sandbox</button>
               <p id="world-scene" role="status"></p>
+              <p id="player-vitals" role="status" hidden></p>
               <section id="world-view" hidden>
                 <h2>Twin City — World View</h2>
                 <canvas id="terrain-map" width="768" height="512" tabindex="0" hidden aria-label="Local Twin City terrain and server-confirmed positions"></canvas>
@@ -750,6 +759,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
           walkImage.onload=drawTerrain;
           pheasantImage.onload=drawTerrain;
           function clearWorld() {
+            document.getElementById('player-vitals').hidden = true;
             visibleWorld = null;
             closeNpc();
             npcTargetKey=''; npcTargets.replaceChildren();
@@ -786,6 +796,12 @@ public sealed class BrowserLoginHost : IAsyncDisposable
             }
             if(visibleWorld && (visibleWorld.x!==result.x || visibleWorld.y!==result.y)) closeNpc();
             visibleWorld = { x: result.x, y: result.y, view: v };
+            const vitals = document.getElementById('player-vitals');
+            vitals.hidden = !v.playerVitals;
+            if(v.playerVitals) {
+              vitals.textContent = 'HP '+v.playerVitals.health+'/'+v.playerVitals.maxHealth+
+                (v.playerVitals.defeated?' — Defeated.':'');
+            }
             updatePresentation();
             updateMonsterPresentation(Array.isArray(v.entities)?v.entities:[]);
             const cell = worldMap.width / v.size;
