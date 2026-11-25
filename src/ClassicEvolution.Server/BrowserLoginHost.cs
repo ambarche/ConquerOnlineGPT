@@ -448,11 +448,12 @@ public sealed class BrowserLoginHost : IAsyncDisposable
             size = view.Size, rows = view.Rows,
             peers = view.Peers.Select(p => new { id = p.CharacterId, name = p.Name, x = p.X, y = p.Y }),
             peersTruncated = view.PeersTruncated,
-            entities = view.Entities.Select(e => new { id = e.Id,
-                kind = e.Kind == WorldEntityKind.Npc ? "npc" : "monster",
-                name = e.Name, x = e.X, y = e.Y, health = e.Health, maxHealth = e.MaxHealth,
-                response = e.Response is { } cue ? new { sequence = cue.Sequence,
-                    targetX = cue.TargetX, targetY = cue.TargetY } : null }),
+            entities = view.Entities.Select(e => e.Response is { } cue
+                ? (object)new { id = e.Id, kind = "monster", name = e.Name, x = e.X, y = e.Y,
+                    health = e.Health, maxHealth = e.MaxHealth,
+                    response = new { sequence = cue.Sequence, targetX = cue.TargetX, targetY = cue.TargetY } }
+                : new { id = e.Id, kind = e.Kind == WorldEntityKind.Npc ? "npc" : "monster",
+                    name = e.Name, x = e.X, y = e.Y, health = e.Health, maxHealth = e.MaxHealth }),
             entitiesTruncated = view.EntitiesTruncated };
 
     private static object? ToBrowserCharacter(GameCharacter? value) =>
