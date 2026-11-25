@@ -1,3 +1,8 @@
+## GMTest retained Stigma client controls — IMPLEMENTED / ACCEPTANCE PENDING (2026-11-25)
+- Browser and Windows reuse existing authenticated Stigma contract, server capability and active status; controls hidden without authorization or outside World, disabled while active/dead. Shared pending control fence; server continues to enforce cooldown and authorization.
+- Real Chrome scenario and Windows native probe authored for activation, boosted hit (monster HP 3->1), and world exit; Chrome also checks unlearned capability. Diagnostic self-buff only, not approved Classic balance. No dependencies, assets or deployment.
+- Next exact action: verify builds, native/Chrome probes and CI before merge. VM clean-machine test deferred.
+
 ## GMTest retained Stigma combat gate — REAL DATABASE / NETWORK TESTED / MERGED (2026-11-25)
 - Existing Characters owner authorizes retained Stigma from durable first Water Taoist -> Ninja lineage. Existing World combat owner applies an expiring, nonstacking self-buff and existing shared cooldown. Client-supplied target, amount and duration have no authority. Buff survives reconnect only until original expiry and clears on death/revive.
 - Explicit CLASSIC_EVOLUTION_GMTEST_RETAINED_STIGMA_SECONDS=1..60 requires existing verified map, monster attacks, combat and skill cooldown. Diagnostic +1 damage applies to existing synthetic monster hit path, including synthetic active skill, with existing lethal damage cap and reward settlement. This is an isolated test choice, NOT approved Classic 5165 damage or party-buff formula.
