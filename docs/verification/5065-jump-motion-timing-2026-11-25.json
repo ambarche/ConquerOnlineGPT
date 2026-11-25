@@ -1,0 +1,150 @@
+{
+  "date": "2026-11-25",
+  "scope": "Read-only physical 5065 WDF motion headers and binary Action.dat timing/checksums",
+  "baseline": "647ee626921726de87097245e8207baab985fefd",
+  "archiveSha256": "7bdf983f65893653840d55755342b1b0794563f93462d0d9fd6940d5e75d87cc",
+  "wdf": {
+    "bytes": 359069116,
+    "sha256": "ab68f57cc24ae10052031583ce7aa4676247fe8dde5a7bdd98e572adcf7b7243",
+    "entries": 10274,
+    "directoryOffset": 358904732,
+    "pathHashKnownVector": "PASS",
+    "directoryBoundsAndUniqueIds": "PASS",
+    "selectedC3HeaderAndChunkBounds": "16/16 PASS",
+    "localProbe": "D:\\CQ GPT\\TwinCityEvidence\\OldJump5065\\inspect-motion.cjs",
+    "jump": [
+      {
+        "body": 1,
+        "bytes": 59128,
+        "sha256": "ce60d1c3b4e9d789297518f63f609a6ff46c9ddc2a0024fd6ebc15e398ed7482",
+        "frames": [
+          25,
+          25,
+          25,
+          25
+        ],
+        "bones": [
+          1,
+          1,
+          1,
+          81
+        ]
+      },
+      {
+        "body": 2,
+        "bytes": 61228,
+        "sha256": "3f0f6e0bd16153688b7d23e28f5f3754380543dcf377c65d78a346a80c1fb12f",
+        "frames": [
+          25,
+          25,
+          25,
+          25
+        ],
+        "bones": [
+          84,
+          1,
+          1,
+          1
+        ]
+      },
+      {
+        "body": 3,
+        "bytes": 61228,
+        "sha256": "8b920817466da98ed6e21e3c9a007f936cf1d56df83b81665bd81ebebc087f65",
+        "frames": [
+          25,
+          25,
+          25,
+          25
+        ],
+        "bones": [
+          1,
+          1,
+          1,
+          84
+        ]
+      },
+      {
+        "body": 4,
+        "bytes": 61228,
+        "sha256": "54eff9396f865e8adb9452c21167cf085201b66a00060d5c1439f53cccbf841f",
+        "frames": [
+          25,
+          25,
+          25,
+          25
+        ],
+        "bones": [
+          1,
+          1,
+          1,
+          84
+        ]
+      }
+    ],
+    "encoding": "ZKEY",
+    "comparisonFrameCounts": {
+      "idle": [
+        20,
+        16,
+        21,
+        20
+      ],
+      "walk": [
+        20,
+        20,
+        21,
+        20
+      ],
+      "run": [
+        8,
+        8,
+        8,
+        8
+      ],
+      "jump": [
+        25,
+        25,
+        25,
+        25
+      ]
+    }
+  },
+  "actionDat": {
+    "sha256": "21d582f2ebad31bff12e368330e083955db3ee5bf42038858bacb5d1763df165",
+    "bytes": 1064,
+    "records": 53,
+    "checksumFailures": 0,
+    "selectedIntervalsMs": {
+      "999999100": 66,
+      "999999110": 25,
+      "999999120": 25,
+      "999999130": 33
+    },
+    "nominalJump25FramesTimes33Ms": 825,
+    "runtimeUse": "UNKNOWN; community wiki warns Action.dat is a remnant in Conquer 2.0. Neither the nominal product nor the interval is an approved or measured runtime duration."
+  },
+  "references": [
+    {
+      "url": "https://github.com/deklol/Preservation-CO-Client/tree/090541d10d8a7d001fe804dd1c23325c344f861d",
+      "paths": [
+        "crates/sandbox-data/src/wdf.rs",
+        "crates/sandbox-data/src/tq_archive_hash.rs",
+        "crates/sandbox-data/src/c3/mod.rs",
+        "crates/sandbox-data/src/c3/motion.rs"
+      ],
+      "use": "Format reference for local inspection only; no third-party source or assets added to repository."
+    },
+    {
+      "url": "https://conquer-online.github.io/wiki/files/content/action.dat.html",
+      "use": "Published record layout/checksums; warns Conquer 2.0 may not consume this table."
+    }
+  ],
+  "limits": [
+    "C3 chunk headers inspected, full skeletal keyframe payload/visual playback not validated",
+    "Unsigned native EXE not executed",
+    "No measured runtime cadence, jump distance, collision or historical visual comparison",
+    "No production gameplay code changed"
+  ],
+  "next": "Provenance-backed pre-Ninja gameplay recording or safe independent offline rendering of selected C3 frames, with measured frame transitions and separately validated distance/cadence. Do not promote nominal 825ms to server rule."
+}
