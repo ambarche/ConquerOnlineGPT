@@ -7,6 +7,8 @@ public sealed record TestGroundItem(Guid ItemId, TestDropIntent Intent)
     public const string Name = "GMTest Loot Token";
 }
 
-public sealed record TestInventoryItem(Guid ItemId, int Slot);
+public sealed record TestInventoryItem(Guid ItemId, int Slot, long Revision = 0);
 
 public sealed record TestCombinedReward(int Level, long Experience, TestGroundItem Drop);
+
+public sealed record TestEquipmentMove(Guid ItemId, long Revision, bool Equipped, int? InventorySlot);
