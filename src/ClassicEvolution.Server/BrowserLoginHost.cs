@@ -27,7 +27,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
         PostgresCharacterStore? characters = null,
         CancellationToken cancellationToken = default,
         WorldSessionRegistry? worldRegistry = null,
-        byte[]? terrainPng = null, byte[]? characterPreviewPng = null, byte[]? walkAtlasPng = null, byte[]? pheasantPreviewPng = null, PostgresItemStore? items = null, int? testInventoryCapacity = null, bool testEquipment = false, PostgresSilverLedger? silverLedger = null, int? warehouseCapacity = null, bool testTrade = false, long? testShopPrice = null, long? testSellPrice = null, byte[]? jumpAtlasPng = null, bool testReborn = false, bool testNpcReborn = false)
+        byte[]? terrainPng = null, byte[]? characterPreviewPng = null, byte[]? walkAtlasPng = null, byte[]? pheasantPreviewPng = null, PostgresItemStore? items = null, int? testInventoryCapacity = null, bool testEquipment = false, PostgresSilverLedger? silverLedger = null, int? warehouseCapacity = null, bool testTrade = false, long? testShopPrice = null, long? testSellPrice = null, byte[]? jumpAtlasPng = null, bool testReborn = false, bool testNpcReborn = false, PostgresItemStore? rebornEquipmentStore = null, int? rebornEquipmentCapacity = null)
     {
         ArgumentNullException.ThrowIfNull(authentication);
         ArgumentNullException.ThrowIfNull(handoff);
@@ -51,6 +51,9 @@ public sealed class BrowserLoginHost : IAsyncDisposable
         builder.WebHost.ConfigureKestrel(options =>
             options.Limits.MaxRequestBodySize = MaximumRequestBytes);
 
+        if ((rebornEquipmentStore is not null) != rebornEquipmentCapacity.HasValue ||
+            rebornEquipmentCapacity is int capacity && (!testNpcReborn || capacity is < 1 or > 16))
+            throw new ArgumentException("Reborn equipment effect requires explicit NPC fixture and bounded inventory capacity.");
         var world = worldRegistry ?? new WorldSessionRegistry();
         if (testNpcReborn && (!testReborn || !world.SupportsTestNpcReborn))
             throw new ArgumentException("NPC Reborn requires an isolated character-only world with Test Guide and no combat.");
@@ -424,7 +427,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                                         message = "NPC unavailable. Move next to a test NPC." })
                                     : JsonSerializer.Serialize(new { status = "NpcDialogue",
                                         entityId = dialogue.EntityId, title = dialogue.Title,
-                                        text = rebornGuideLease.HasValue ? "Choose a new class to perform a character-only Test Reborn. Successful Reborn returns you to character selection." : dialogue.Text,
+                                        text = rebornGuideLease.HasValue ? "Choose a new class to perform a Test Reborn. Successful Reborn returns you to character selection." : dialogue.Text,
                                         rebornAvailable = rebornGuideLease.HasValue });
                                 break;
                             case "useTestSkill":
@@ -518,13 +521,13 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                                 rebornGuideLease = null;
                                 var transformed = await ExecuteRebornAsync(world, characters, session.AccountId,
                                     transitionId, expectedRebirths, transitionClass, context.RequestAborted,
-                                    testNpcReborn ? activeWorld : null);
+                                    testNpcReborn ? activeWorld : null, rebornEquipmentStore, rebornEquipmentCapacity);
                                 if (transformed is not null && testNpcReborn) activeWorld = null;
                                 response = transformed is null
                                     ? JsonSerializer.Serialize(new { status = "RebornDenied" })
                                     : JsonSerializer.Serialize(new { status = "RebornCompleted",
                                         character = ToBrowserCharacter(transformed), completedRebirths = transformed.CompletedRebirths,
-                                        worldLeft = testNpcReborn });
+                                        worldLeft = testNpcReborn, testEquipmentEffect = rebornEquipmentCapacity.HasValue });
                                 break;
                             case "listGroundDrops":
                                 var dropView = world.GetViewport(activeWorld);
@@ -757,10 +760,13 @@ public sealed class BrowserLoginHost : IAsyncDisposable
 
     private static Task<GameCharacter?> ExecuteRebornAsync(WorldSessionRegistry world,
         PostgresCharacterStore characters, string accountId, Guid characterId, int expectedRebirths,
-        PlayableClass chosenClass, CancellationToken cancellationToken, WorldEntry? npcLease = null)
+        PlayableClass chosenClass, CancellationToken cancellationToken, WorldEntry? npcLease = null,
+        PostgresItemStore? equipmentStore = null, int? equipmentCapacity = null)
     {
         Task<GameCharacter?> Apply() => characters.TryApplyGmtestRebirthAsync(
-            accountId, characterId, expectedRebirths, chosenClass, cancellationToken);
+            accountId, characterId, expectedRebirths, chosenClass, cancellationToken,
+            equipmentStore is not null && equipmentCapacity is int capacity
+                ? (tx,id) => equipmentStore.ApplyGmtestRebornEquipment(tx,id,capacity) : null);
         return npcLease is null ? world.TryRunOutOfWorldAsync(characterId, Apply) :
             world.TryRunAtTestGuideAsync(npcLease, Apply);
     }
