@@ -1,0 +1,102 @@
+{
+  "date": "2026-11-25",
+  "runtimeSource": "8e32d8885e57bb08355058143c0cb117e8a751d0",
+  "correctedSource": "31eda02d299828fcec83a3d4b88d03134d56b80f",
+  "merge": "7b1636a5ff185c733295ad21ebc5dc4313f685ec",
+  "reference": {
+    "source": "Albetros 1.1",
+    "path": "Albetros.Game/Threads/Monster.cs",
+    "lines": "150–255",
+    "sha256": "dfb1ee31c4754829e267f97985227dc7a00d99481101b119390d61b6aa24af69",
+    "reuse": "Behavior reference; no direct code/assets copied"
+  },
+  "ci": {
+    "first": {
+      "run": 45636785041,
+      "job": 139284275406,
+      "result": "FAIL",
+      "reasons": [
+        "Blocked tile inside portal validation neighborhood",
+        "Chrome NPC probe did not start"
+      ]
+    },
+    "second": {
+      "run": 45637185726,
+      "job": 139285697225,
+      "result": "PASS",
+      "groups": [
+        23,
+        11,
+        3,
+        8
+      ],
+      "fixture": "TestMonsterChaseRoutesAroundCollisionRespectsSanctuaryAndReturnsHome"
+    }
+  },
+  "windows": {
+    "build": "0 warnings/errors",
+    "serverPid": 24196,
+    "clients": 2,
+    "transport": "HTTP+WebSocket",
+    "map": 1002,
+    "radius": 5,
+    "intervalSeconds": 2,
+    "home": {
+      "x": 430,
+      "y": 382
+    },
+    "target": {
+      "x": 428,
+      "y": 380
+    },
+    "chaseSteps": [
+      {
+        "x": 429,
+        "y": 382
+      },
+      {
+        "x": 429,
+        "y": 381
+      },
+      {
+        "x": 428,
+        "y": 381
+      }
+    ],
+    "returnSteps": [
+      {
+        "x": 429,
+        "y": 381
+      },
+      {
+        "x": 429,
+        "y": 382
+      },
+      {
+        "x": 430,
+        "y": 382
+      }
+    ],
+    "playerDefeated": true,
+    "sharedPosition": true,
+    "collisionAndLeash": true,
+    "spawnSafe": true,
+    "reviveSafe": true,
+    "ownerHTTP": 200,
+    "isolatedDatabase": true,
+    "serverStopped": true,
+    "scriptSha256": "280870e62ab4bbd474f8e33c3d66eab63fe53f073b7da332ff855e057d709d4c",
+    "verifiedChangedSourceGitBlobs": [
+      "c8fde9a082a78ee6a5626c21e4b6ef72cab00bac",
+      "282fd7a472d89ff864dd5c8b2966f125192dee5d"
+    ]
+  },
+  "limits": [
+    "single GMTest monster, test parameters",
+    "no native protocol or visual test",
+    "no durable player HP",
+    "owner unchanged",
+    "no full snapshot hash audit",
+    "unreachable targets may be reconsidered"
+  ]
+}
