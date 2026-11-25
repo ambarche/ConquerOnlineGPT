@@ -1,0 +1,80 @@
+{
+  "date": "2026-11-25",
+  "source": "e0e0275e07ec6e9c55f7a1d23dc2b455e51882ac",
+  "remoteAtStart": "bc73cb87085d29536a28cfd24fa222ea3c0bce5f",
+  "device": "Ambaroski",
+  "browser": "Chrome/158.0.8127.37",
+  "profiles": 2,
+  "physicalMap": 1002,
+  "spawn": [
+    430,
+    380
+  ],
+  "npc": [
+    432,
+    380
+  ],
+  "monster": [
+    430,
+    382
+  ],
+  "remoteNpcDenied": true,
+  "remoteAttackDenied": true,
+  "npcDialogue": true,
+  "sharedHealth": [
+    3,
+    2,
+    1,
+    0
+  ],
+  "deadTargetDisabledBoth": true,
+  "walkFrames": 20,
+  "peerLeave": true,
+  "exitCode": 0,
+  "isolation": "separate server and database within existing private PostgreSQL cluster; two fresh probe accounts; owner server untouched",
+  "ownerLoginHTTP": 200,
+  "ownerServerPid": 23812,
+  "localRoot": "D:\\CQ GPT\\TwinCityEvidence\\PhysicalCombat-bc73cb8",
+  "video": {
+    "file": "walking-real-chrome.webm",
+    "bytes": 520461,
+    "sha256": "aaf09216fd65786facf12da5c33094af580e9b0ff8dec2d914100bd17acb1c26",
+    "source": "actual Chrome canvas captureStream and MediaRecorder"
+  },
+  "screenshots": [
+    {
+      "file": "npc-dialogue-real.png",
+      "bytes": 35802,
+      "sha256": "30db73cc02fa15ef8ca739d37283652d641f64070cc8266136083adce7dc2775"
+    },
+    {
+      "file": "monster-hp-2.png",
+      "bytes": 38425,
+      "sha256": "e208e68561b69c88a46ba3dc910577596d335d508159f20cbebb0319a3b44802"
+    },
+    {
+      "file": "monster-hp-1.png",
+      "bytes": 38250,
+      "sha256": "90ddf74c38513120dbb3ab1f16f15184ad9d7f4f9f9d486f31e541150481fd15"
+    },
+    {
+      "file": "monster-hp-0.png",
+      "bytes": 38639,
+      "sha256": "ff860cdcee5e5d5c45bb70fddb35dfa300558d9d8acccd3b9d2eb8d959ee7678",
+      "visuallyInspected": true
+    }
+  ],
+  "harness": {
+    "file": "docs/verification/gmtest-physical-npc-combat-probe.cjs.txt",
+    "sha256": "ba7f049b196b7670c100948efa6f4e129a6f0e340c410a8606c2e67febd18509",
+    "process": "docs/verification/twin-city-chrome-visibility-process-probe.cs.txt",
+    "environment": "verified local asset opt-ins, TEST_ENTITIES=1 and TEST_COMBAT=1"
+  },
+  "limits": [
+    "synthetic test fixtures, no final gameplay balance",
+    "no AI, loot, respawn or native login",
+    "owner manual play not independently observed",
+    "test database retained, no wipe",
+    "no public deployment; proprietary assets and video remain local"
+  ]
+}
