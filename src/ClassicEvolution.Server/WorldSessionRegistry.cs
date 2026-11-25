@@ -25,7 +25,7 @@ public sealed record GmtestMonsterHit(uint EntityId, int Damage, int Health, int
     long? ExperienceAwarded = null, long? TotalExperience = null, int? Level = null, TestGroundItem? Drop = null, long? Silver = null);
 public sealed record GmtestNpcDialogue(uint EntityId, string Title, string Text);
 public sealed record GmtestPlayerVitals(int Health, int MaxHealth, bool Defeated,
-    Guid? DeathId = null, bool ReviveReady = false, bool TestMagicShieldActive = false, bool TestStigmaActive = false);
+    Guid? DeathId = null, bool ReviveReady = false, bool TestMagicShieldActive = false, bool TestStigmaActive = false, bool TestStarOfAccuracyActive = false);
 public sealed record GmtestMonsterAttack(uint EntityId, int Damage, int Health, bool Defeated);
 public sealed record WorldViewport(int OriginX, int OriginY, int Size, string[] Rows,
     WorldPeer[] Peers, bool PeersTruncated, WorldEntity[] Entities, bool EntitiesTruncated,
@@ -47,6 +47,8 @@ public sealed class WorldSessionRegistry
     private readonly Dictionary<Guid, long> _testMagicShields = new();
     private readonly TimeSpan? _testStigmaDuration;
     private readonly Dictionary<Guid,long> _testStigmas = new();
+    private readonly TimeSpan? _testStarOfAccuracyDuration;
+    private readonly Dictionary<Guid,long> _testAccuracyBuffs = new();
     private readonly Dictionary<Guid, long> _testSkillUses = new();
     private readonly long? _testKillExperience;
     private readonly Func<Guid, Guid, long, (int Level, long Experience)?>? _settleTestExperience;
@@ -87,7 +89,7 @@ public sealed class WorldSessionRegistry
         TimeSpan? testReviveDelay = null, int? testChaseRadius = null,
         long? testKillExperience = null, Func<Guid, Guid, long, (int Level, long Experience)?>? settleTestExperience = null,
         Func<TestDropIntent, TestGroundItem?>? createTestDrop = null,
-        Func<TestDropIntent, long, TestCombinedReward?>? settleCombined = null, TimeSpan? testSkillCooldown = null, int? testJumpRadius = null, TimeSpan? testJumpCooldown = null, int? testRetainedCureHp = null, TimeSpan? testMagicShieldDuration = null, TimeSpan? testStigmaDuration = null)
+        Func<TestDropIntent, long, TestCombinedReward?>? settleCombined = null, TimeSpan? testSkillCooldown = null, int? testJumpRadius = null, TimeSpan? testJumpCooldown = null, int? testRetainedCureHp = null, TimeSpan? testMagicShieldDuration = null, TimeSpan? testStigmaDuration = null, TimeSpan? testStarOfAccuracyDuration = null)
     {
         _entryPoint = verifiedEntryPoint ??
             new WorldEntryLocation(0, TestScene, 0, 0, "static-gmtest-sandbox");
@@ -127,6 +129,10 @@ public sealed class WorldSessionRegistry
             !testSkillCooldown.HasValue || !testAttackInterval.HasValue || collision is null || !enableTestCombat))
             throw new ArgumentException("Test Stigma requires explicit duration, skill cooldown, collision and monster attacks.");
         _testStigmaDuration = testStigmaDuration;
+        if (testStarOfAccuracyDuration is { } accuracy && (accuracy < TimeSpan.FromSeconds(1) || accuracy > TimeSpan.FromSeconds(60) ||
+            !testSkillCooldown.HasValue || !testAttackInterval.HasValue || collision is null || !enableTestCombat))
+            throw new ArgumentException("Test Star of Accuracy requires explicit duration, skill cooldown, collision and monster attacks.");
+        _testStarOfAccuracyDuration = testStarOfAccuracyDuration;
         if (testKillExperience.HasValue != (settleTestExperience is not null || settleCombined is not null) ||
             (testKillExperience is long amount && (!enableTestCombat || amount is < 1 or > 100000)))
             throw new ArgumentException("Test kill EXP requires combat, an explicit amount, and a durable settlement owner.");
@@ -511,6 +517,37 @@ public sealed class WorldSessionRegistry
         }
     }
 
+    public bool TestRetainedStarOfAccuracyEnabled => _testStarOfAccuracyDuration.HasValue;
+
+    // Diagnostic accuracy buff only; production hit probability remains under review.
+    private bool HasTestStarOfAccuracy(Guid characterId)
+    {
+        if (_testStarOfAccuracyDuration is not { } duration || !_testAccuracyBuffs.TryGetValue(characterId,out long start)) return false;
+        if (_clock.GetElapsedTime(start) < duration) return true;
+        _testAccuracyBuffs.Remove(characterId);
+        return false;
+    }
+
+    public GmtestPlayerVitals? TryTestRetainedStarOfAccuracy(WorldEntry? lease,bool authorized)
+    {
+        lock (_gate)
+        {
+            if (!authorized || !TestRetainedStarOfAccuracyEnabled || _testSkillCooldown is not { } cooldown ||
+                lease is null || !IsCurrent(lease) ||
+                !_testPlayerHealth.TryGetValue(lease.CharacterId,out int hp) || hp<=0 ||
+                HasTestStarOfAccuracy(lease.CharacterId)) return null;
+            if (_testSkillUses.TryGetValue(lease.CharacterId,out long last))
+            {
+                if (_clock.GetElapsedTime(last)<cooldown) return null;
+            }
+            else if (_testSkillUses.Count>=TestPlayerLimit) return null;
+            long now=_clock.GetTimestamp();
+            _testAccuracyBuffs[lease.CharacterId]=now;
+            _testSkillUses[lease.CharacterId]=now;
+            return ProjectTestVitals(lease.CharacterId,hp);
+        }
+    }
+
     // Diagnostic one-hit shield only, not a historical defense formula.
     // Duration and cooldown use the existing authoritative monotonic clock.
     private bool HasTestMagicShield(Guid characterId)
@@ -576,13 +613,16 @@ public sealed class WorldSessionRegistry
                 if (_clock.GetElapsedTime(last) < cooldown) return null;
             }
             else if (_testSkillUses.Count >= TestPlayerLimit) return null;
-            var hit = TryTestMonsterHit(lease, entityId);
+            var hit = TryTestMonsterHit(lease, entityId, isBasicAttack: false);
             if (hit is not null) _testSkillUses[lease.CharacterId] = _clock.GetTimestamp();
             return hit;
         }
     }
 
-    public GmtestMonsterHit? TryTestMonsterHit(WorldEntry? lease, uint entityId)
+    public GmtestMonsterHit? TryTestMonsterHit(WorldEntry? lease, uint entityId) =>
+        TryTestMonsterHit(lease, entityId, isBasicAttack: true);
+
+    private GmtestMonsterHit? TryTestMonsterHit(WorldEntry? lease, uint entityId, bool isBasicAttack)
     {
         lock (_gate)
         {
@@ -601,6 +641,10 @@ public sealed class WorldSessionRegistry
                 Math.Abs(current.X - monster.X) + Math.Abs(current.Y - monster.Y) > 1 ||
                 _collision.Elevation(current.X, current.Y) != _collision.Elevation(monster.X, monster.Y))
                 return null;
+            // Explicit opt-in fixture: a valid unbuffed basic attack misses without mutation or rewards.
+            // Never alters range, elevation, skill attacks or the default combat path.
+            if (isBasicAttack && TestRetainedStarOfAccuracyEnabled && !HasTestStarOfAccuracy(current.CharacterId))
+                return new GmtestMonsterHit(monster.Id, 0, hp, max, false);
             int remaining = DamageApplication.ApplyPrecomputedHit(hp, TestHitDamage + (HasTestStigma(current.CharacterId) ? 1 : 0));
             (int Level, long Experience)? progress = null;
             TestGroundItem? drop = null;
@@ -712,7 +756,11 @@ public sealed class WorldSessionRegistry
             if (absorbed) _testMagicShields.Remove(target.CharacterId);
             int remaining = absorbed ? hp : DamageApplication.ApplyPrecomputedHit(hp, TestMonsterDamage);
             _testPlayerHealth[target.CharacterId] = remaining;
-            if (remaining == 0) _testStigmas.Remove(target.CharacterId);
+            if (remaining == 0)
+            {
+                _testStigmas.Remove(target.CharacterId);
+                _testAccuracyBuffs.Remove(target.CharacterId);
+            }
             if (remaining == 0 && _testReviveDelay.HasValue)
                 _testDeaths[target.CharacterId] = (Guid.NewGuid(), _clock.GetTimestamp());
             return new GmtestMonsterAttack(monster.Id, hp - remaining, remaining, remaining == 0);
@@ -787,7 +835,7 @@ public sealed class WorldSessionRegistry
     {
         if (hp == 0 && _testReviveDelay is { } delay && _testDeaths.TryGetValue(characterId, out var death))
             return new(hp, TestPlayerHealth, true, death.Id, _clock.GetElapsedTime(death.Timestamp) >= delay);
-        return new(hp, TestPlayerHealth, hp == 0, TestMagicShieldActive: hp > 0 && HasTestMagicShield(characterId), TestStigmaActive: hp > 0 && HasTestStigma(characterId));
+        return new(hp, TestPlayerHealth, hp == 0, TestMagicShieldActive: hp > 0 && HasTestMagicShield(characterId), TestStigmaActive: hp > 0 && HasTestStigma(characterId), TestStarOfAccuracyActive: hp > 0 && HasTestStarOfAccuracy(characterId));
     }
 
     // Adapt the historical dead-only, delayed, full-HP return-to-spawn behavior.
@@ -809,6 +857,7 @@ public sealed class WorldSessionRegistry
             _testDeaths.Remove(current.CharacterId);
             _testMagicShields.Remove(current.CharacterId);
             _testStigmas.Remove(current.CharacterId);
+            _testAccuracyBuffs.Remove(current.CharacterId);
             _byCharacter[current.CharacterId] = revived;
             return true;
         }

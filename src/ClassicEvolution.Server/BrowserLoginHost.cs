@@ -359,6 +359,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                                         mapId = activeWorld.MapId,
                                         character = ToBrowserCharacter(character),
                                         retainedStigmaEnabled = world.TestRetainedStigmaEnabled && await characters.CanUseGmtestRetainedSkillAsync(session.AccountId, character.Id, GmtestWaterSkill.Stigma, context.RequestAborted),
+                                        retainedStarOfAccuracyEnabled = world.TestRetainedStarOfAccuracyEnabled && await characters.CanUseGmtestRetainedSkillAsync(session.AccountId, character.Id, GmtestWaterSkill.StarOfAccuracy, context.RequestAborted),
                                         retainedMagicShieldEnabled = world.TestRetainedMagicShieldEnabled && await characters.CanUseGmtestRetainedSkillAsync(session.AccountId, character.Id, GmtestWaterSkill.MagicShield, context.RequestAborted),
                                         retainedCureEnabled = world.TestRetainedCureEnabled && await characters.CanUseGmtestRetainedCureAsync(session.AccountId, character.Id, context.RequestAborted),
                                         mode = activeWorld.Mode, movementEnabled = world.MovementEnabled, jumpEnabled = world.TestJumpEnabled,
@@ -390,6 +391,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                                     mapId = entered.MapId,
                                     character = ToBrowserCharacter(character),
                                     retainedStigmaEnabled = world.TestRetainedStigmaEnabled && await characters.CanUseGmtestRetainedSkillAsync(session.AccountId, character.Id, GmtestWaterSkill.Stigma, context.RequestAborted),
+                                    retainedStarOfAccuracyEnabled = world.TestRetainedStarOfAccuracyEnabled && await characters.CanUseGmtestRetainedSkillAsync(session.AccountId, character.Id, GmtestWaterSkill.StarOfAccuracy, context.RequestAborted),
                                     retainedMagicShieldEnabled = world.TestRetainedMagicShieldEnabled && await characters.CanUseGmtestRetainedSkillAsync(session.AccountId, character.Id, GmtestWaterSkill.MagicShield, context.RequestAborted),
                                     retainedCureEnabled = world.TestRetainedCureEnabled && await characters.CanUseGmtestRetainedCureAsync(session.AccountId, character.Id, context.RequestAborted),
                                     mode = entered.Mode, movementEnabled = world.MovementEnabled, jumpEnabled = world.TestJumpEnabled,
@@ -447,6 +449,17 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                                 response = stigma is null
                                     ? JsonSerializer.Serialize(new {status="RetainedStigmaDenied",message="Retained Stigma unavailable."})
                                     : JsonSerializer.Serialize(new {status="RetainedStigmaApplied",x=activeWorld!.X,
+                                        y=activeWorld.Y,viewport=ToBrowserViewport(world.GetViewport(activeWorld))});
+                                break;
+                            case "useTestRetainedStarOfAccuracy":
+                                bool accuracyAuthorized = world.TestRetainedStarOfAccuracyEnabled && activeWorld is not null &&
+                                    selectedCharacterId == activeWorld.CharacterId && world.IsCurrent(activeWorld) &&
+                                    await characters.CanUseGmtestRetainedSkillAsync(session.AccountId,
+                                        activeWorld.CharacterId,GmtestWaterSkill.StarOfAccuracy,context.RequestAborted);
+                                var accuracy = world.TryTestRetainedStarOfAccuracy(activeWorld,accuracyAuthorized);
+                                response = accuracy is null
+                                    ? JsonSerializer.Serialize(new {status="RetainedStarOfAccuracyDenied",message="Retained Star of Accuracy unavailable."})
+                                    : JsonSerializer.Serialize(new {status="RetainedStarOfAccuracyApplied",x=activeWorld!.X,
                                         y=activeWorld.Y,viewport=ToBrowserViewport(world.GetViewport(activeWorld))});
                                 break;
                             case "useTestRetainedMagicShield":
@@ -809,8 +822,8 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                 projection.peers, projection.peersTruncated, projection.entities, projection.entitiesTruncated,
                 playerVitals = vitals.DeathId is Guid deathId
                     ? (object)new { health = vitals.Health, maxHealth = vitals.MaxHealth, defeated = vitals.Defeated,
-                        deathId, reviveReady = vitals.ReviveReady, testMagicShieldActive = vitals.TestMagicShieldActive, testStigmaActive = vitals.TestStigmaActive }
-                    : new { health = vitals.Health, maxHealth = vitals.MaxHealth, defeated = vitals.Defeated, testMagicShieldActive = vitals.TestMagicShieldActive, testStigmaActive = vitals.TestStigmaActive } }
+                        deathId, reviveReady = vitals.ReviveReady, testMagicShieldActive = vitals.TestMagicShieldActive, testStigmaActive = vitals.TestStigmaActive, testStarOfAccuracyActive = vitals.TestStarOfAccuracyActive }
+                    : new { health = vitals.Health, maxHealth = vitals.MaxHealth, defeated = vitals.Defeated, testMagicShieldActive = vitals.TestMagicShieldActive, testStigmaActive = vitals.TestStigmaActive, testStarOfAccuracyActive = vitals.TestStarOfAccuracyActive } }
             : projection;
     }
 

@@ -407,6 +407,16 @@ internal static class AuthoritativeServerBootstrap
                 throw new InvalidDataException("Retained Stigma requires verified map, cooldown, monster attacks and explicit duration.");
             stigmaDuration=TimeSpan.FromSeconds(stigmaSeconds);
         }
+        TimeSpan? accuracyDuration = null;
+        string? accuracyConfig = Environment.GetEnvironmentVariable("CLASSIC_EVOLUTION_GMTEST_RETAINED_ACCURACY_SECONDS");
+        if (accuracyConfig is not null)
+        {
+            if (bootstrap.Gmtest5517ClientRoot is null || !skillCooldown.HasValue || !testAttackInterval.HasValue ||
+                !int.TryParse(accuracyConfig,System.Globalization.NumberStyles.None,
+                    System.Globalization.CultureInfo.InvariantCulture,out int accuracySeconds) || accuracySeconds is <1 or >60)
+                throw new InvalidDataException("Retained Star of Accuracy requires verified map, cooldown, monster attacks and explicit duration.");
+            accuracyDuration=TimeSpan.FromSeconds(accuracySeconds);
+        }
         int? jumpRadius = null;
         TimeSpan? jumpCooldown = null;
         string? jumpRadiusConfig = Environment.GetEnvironmentVariable("CLASSIC_EVOLUTION_GMTEST_JUMP_RADIUS");
@@ -498,7 +508,7 @@ internal static class AuthoritativeServerBootstrap
                     ? (intent, amount) => itemStore!.TrySettleCombined(intent, tx =>
                         rewardStore!.ApplyGmtestProgress(tx, intent.GrantId, intent.CharacterId, amount, testLevelThresholds),
                         testSilver.HasValue ? tx => silverLedger!.ApplyCredit(tx, intent.GrantId, intent.CharacterId, testSilver.Value) : null)
-                    : null, testSkillCooldown: skillCooldown, testJumpRadius: jumpRadius, testJumpCooldown: jumpCooldown, testRetainedCureHp: retainedCureHp, testMagicShieldDuration: magicShieldDuration, testStigmaDuration: stigmaDuration);
+                    : null, testSkillCooldown: skillCooldown, testJumpRadius: jumpRadius, testJumpCooldown: jumpCooldown, testRetainedCureHp: retainedCureHp, testMagicShieldDuration: magicShieldDuration, testStigmaDuration: stigmaDuration, testStarOfAccuracyDuration: accuracyDuration);
             string? terrainPath = Environment.GetEnvironmentVariable("CLASSIC_EVOLUTION_GMTEST_TERRAIN_PNG");
             if (!string.IsNullOrWhiteSpace(terrainPath))
             {
