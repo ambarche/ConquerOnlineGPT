@@ -1188,7 +1188,7 @@ public sealed class BrowserLoginHttpTests
             if (world.TryTestMonsterHit(next, 2) is { } hit) hits.Add(hit);
         });
         Assert.Equal(3, hits.Count);
-        Assert.Single(hits.Where(h => h.Defeated));
+        Assert.Single(hits, h => h.Defeated);
         Assert.Equal(new[] { 0, 1, 2 }, hits.Select(h => h.Health).OrderBy(h => h).ToArray());
         Assert.Null(world.TryTestMonsterHit(next, 2));
     }
