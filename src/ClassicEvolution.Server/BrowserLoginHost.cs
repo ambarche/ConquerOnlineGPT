@@ -26,7 +26,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
         PostgresCharacterStore? characters = null,
         CancellationToken cancellationToken = default,
         WorldSessionRegistry? worldRegistry = null,
-        byte[]? terrainPng = null, byte[]? characterPreviewPng = null, byte[]? walkAtlasPng = null, byte[]? pheasantPreviewPng = null, PostgresItemStore? items = null)
+        byte[]? terrainPng = null, byte[]? characterPreviewPng = null, byte[]? walkAtlasPng = null, byte[]? pheasantPreviewPng = null, PostgresItemStore? items = null, int? testInventoryCapacity = null)
     {
         ArgumentNullException.ThrowIfNull(authentication);
         ArgumentNullException.ThrowIfNull(handoff);
@@ -400,6 +400,26 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                                     : JsonSerializer.Serialize(new { status = "GroundDrops",
                                         drops = drops.Select(d => ProjectDrop(d, activeWorld!.CharacterId)) });
                                 break;
+                            case "pickupItem":
+                                Guid itemId = root.TryGetProperty("itemId", out var itemField) &&
+                                    itemField.ValueKind == JsonValueKind.String && itemField.TryGetGuid(out Guid parsedItem)
+                                    ? parsedItem : Guid.Empty;
+                                var picked = items is not null && testInventoryCapacity is int capacity
+                                    ? world.TryTestPickup(activeWorld, itemId, (owner, item, map, reachable) =>
+                                        items.TryPickup(owner, item, map, capacity, reachable)) : null;
+                                response = picked is null
+                                    ? JsonSerializer.Serialize(new { status = "PickupDenied", message = "Item unavailable, out of reach, or inventory full." })
+                                    : JsonSerializer.Serialize(new { status = "ItemPickedUp", item = ProjectInventoryItem(picked) });
+                                break;
+                            case "listInventory":
+                                var inventory = items is not null && testInventoryCapacity.HasValue &&
+                                    activeWorld is not null && world.IsCurrent(activeWorld)
+                                    ? items.ReadInventory(activeWorld.CharacterId) : null;
+                                response = inventory is null
+                                    ? JsonSerializer.Serialize(new { status = "InventoryDenied" })
+                                    : JsonSerializer.Serialize(new { status = "Inventory", capacity = testInventoryCapacity,
+                                        items = inventory.Select(ProjectInventoryItem) });
+                                break;
                             case "revive":
                                 Guid deathId = root.TryGetProperty("deathId", out var deathField) &&
                                     deathField.ValueKind == JsonValueKind.String &&
@@ -503,6 +523,9 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                     : new { health = vitals.Health, maxHealth = vitals.MaxHealth, defeated = vitals.Defeated } }
             : projection;
     }
+
+    private static object ProjectInventoryItem(TestInventoryItem item) =>
+        new { id = item.ItemId, name = TestGroundItem.Name, slot = item.Slot };
 
     private static object ProjectDrop(TestGroundItem drop, Guid viewer) => new
     {
