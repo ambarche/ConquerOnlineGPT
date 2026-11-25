@@ -788,7 +788,7 @@ internal sealed class LoginForm : Form
             ProbeExitCode = 0;
         }
         catch (Exception ex) { if (output is not null) File.WriteAllText(output,
-            JsonSerializer.Serialize(new { status = "FAIL", errorType = ex.GetType().Name, stage = _status.Text })); }
+            JsonSerializer.Serialize(new { status = "FAIL", errorType = ex.GetType().Name, stage = _status.Text, teamProbeStage = _teamProbeStage })); }
         finally { Close(); }
     }
 
@@ -1122,6 +1122,7 @@ internal sealed class LoginForm : Form
         if(_characterId!=character || _silver!=8 || _inventoryList.Items.Count!=0 || _ownedDrops.Count!=0) throw new InvalidDataException("Sale not durable.");
     }
 
+    private string? _teamProbeStage;
     private async Task ProbeTeamAsync()
     {
         if(!_teamPanel.Visible || !_teamAvailable || _team is not null) throw new InvalidDataException("Team fixture unavailable.");
@@ -1134,27 +1135,31 @@ internal sealed class LoginForm : Form
         peer._create.PerformClick();await peer.UntilAsync("Character created.");
         peer._select.PerformClick();await peer.UntilAsync("Character selected.");
         peer._enter.PerformClick();await peer.UntilAsync("Entered GMTest world.");
-        async Task Refresh(LoginForm form)
+        async Task Click(LoginForm form,Button button,string expected)
         {
-            form._status.Text="Refreshing team...";
-            form._teamRefresh.PerformClick();await form.UntilAsync("Team updated.");
+            _teamProbeStage=button.Text;
+            if(!button.Enabled) throw new InvalidDataException("Team probe control disabled.");
+            form._status.Text="Testing "+button.Text+"...";
+            button.PerformClick(); await form.UntilAsync(expected);
         }
-        _refreshCombat.PerformClick();await UntilAsync("Combat refreshed.");
-        if(!_teamInvite.Enabled)throw new InvalidDataException("Peer unavailable.");
-        _teamInvite.PerformClick();await UntilAsync("Team updated.");
+        async Task Refresh(LoginForm form) => await Click(form,form._teamRefresh,"Team updated.");
+        await Click(this,_refreshCombat,"Combat refreshed.");
+        await Click(this,_teamInvite,"Team updated.");
         var pending=_team ?? throw new InvalidDataException("Invitation absent.");
         if(pending.Accepted||_teamAccept.Enabled)throw new InvalidDataException("Consent missing.");
         await Refresh(peer);
         if(peer._team!=pending||!peer._teamAccept.Enabled)throw new InvalidDataException("Peer invitation mismatch.");
-        peer._teamAccept.PerformClick();await peer.UntilAsync("Team updated.");
+        await Click(peer,peer._teamAccept,"Team updated.");
         await Refresh(this);
         if(_team is not {Accepted:true} || _team!=peer._team)throw new InvalidDataException("Team mismatch.");
-        peer._teamLeave.PerformClick();await peer.UntilAsync("Team updated.");
+        await Click(peer,peer._teamLeave,"Team updated.");
         await Refresh(this);
         if(_team is not null||peer._team is not null)throw new InvalidDataException("Leave mismatch.");
-        _teamInvite.PerformClick();await UntilAsync("Team updated.");await Refresh(peer);
-        peer._teamAccept.PerformClick();await peer.UntilAsync("Team updated.");
-        peer._disconnect.PerformClick();await peer.UntilAsync("Disconnected.");
+        await Click(this,_teamInvite,"Team updated.");await Refresh(peer);
+        await Click(peer,peer._teamAccept,"Team updated.");
+        await Refresh(this);
+        if(_team is not {Accepted:true} || _team!=peer._team)throw new InvalidDataException("Second team mismatch.");
+        await Click(peer,peer._disconnect,"Disconnected.");
         // The server asynchronously releases the transport lease.
         for(int i=0;i<20&&_team is not null;i++){await Task.Delay(100);await Refresh(this);}
         if(_team is not null || peer._teamPanel.Visible)throw new InvalidDataException("Disconnect cleanup failed.");
