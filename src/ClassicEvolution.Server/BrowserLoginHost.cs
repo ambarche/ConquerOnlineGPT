@@ -1752,6 +1752,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                     status.textContent = result.message;
                   } else if (result.status === 'Error') {
                     if(rebornPending) { rebornPending=null; rebornState=null; rebornStatus.textContent='Reborn request interrupted. Refresh eligibility.'; renderReborn(); }
+                    else if(rebornEnabled && rebornSelected && !rebornOutside && document.getElementById('leave-world').hidden) { rebornOutside=true; refreshReborn(); }
                     if(itemPending!==null) { itemPending=null; itemQueue=[]; itemRefreshAgain=false; itemStatus.textContent='Item request interrupted. Refresh to retry.'; itemBusy(); }
                     setMovePending(false);
                     status.textContent = result.message;
