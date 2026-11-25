@@ -1671,6 +1671,50 @@ public sealed class BrowserLoginHttpTests
         Assert.DoesNotContain(reopened.ReadGround(1002, 430, 382, 1)!, d => d.ItemId == winnerId);
     }
 
+    [Fact]
+    [Trait("Category", "RealDatabase")]
+    public async Task CombinedRewardCommitsBothOrRollsBackAndReplaysOnce()
+    {
+        string connection = Environment.GetEnvironmentVariable("CLASSIC_EVOLUTION_GMTEST_DATABASE")
+            ?? throw new InvalidOperationException("Real test PostgreSQL required.");
+        await using var accounts = await PostgresAccountStore.OpenAsync(connection, "gmtest");
+        var hasher = new Pbkdf2PasswordHasher();
+        string account = await accounts.CreateAsync("both-" + Guid.NewGuid().ToString("N"), hasher.Hash("fixture-only"));
+        await using var characters = await PostgresCharacterStore.OpenAsync(connection, "gmtest");
+        var a = (await characters.CreateAsync(account, "B" + Guid.NewGuid().ToString("N")[..12],
+            ClassicEvolution.Gameplay.PlayableClass.Trojan))!;
+        await using var store = await PostgresItemStore.OpenAsync(connection, "gmtest");
+        var intent = new TestDropIntent(Guid.NewGuid(), a.Id, 1002, 430, 382);
+        TestCombinedReward? Settle(TestDropIntent d) => store.TrySettleCombined(d, tx =>
+            characters.ApplyGmtestProgress(tx, d.GrantId, d.CharacterId, 130, [120]));
+        // The EXP update precedes item creation. Invalid map forces rollback.
+        Assert.Null(Settle(intent with { MapId = 0 }));
+        Assert.Equal(0L, (await characters.SelectAsync(account, a.Id))!.Experience);
+        Assert.Equal(1, (await characters.SelectAsync(account, a.Id))!.Level);
+        var results = await Task.WhenAll(Enumerable.Range(0, 8).Select(_ => Task.Run(() => Settle(intent))));
+        var first = Assert.IsType<TestCombinedReward>(results[0]);
+        Assert.Equal(2, first.Level);
+        Assert.Equal(10L, first.Experience);
+        Assert.All(results, x => Assert.Equal(first, x));
+        Assert.Equal(10L, (await characters.SelectAsync(account, a.Id))!.Experience);
+        Assert.Null(Settle(intent with { X = 431 }));
+        var itemOnly = intent with { GrantId = Guid.NewGuid() };
+        Assert.NotNull(store.TryCreateDrop(itemOnly));
+        Assert.Null(Settle(itemOnly)); // existing item without EXP receipt
+        Assert.Equal(10L, (await characters.SelectAsync(account, a.Id))!.Experience);
+        var expOnly = intent with { GrantId = Guid.NewGuid() };
+        Assert.Equal(11L, characters.TryAwardGmtestExperience(expOnly.GrantId, a.Id, 1));
+        Assert.Null(store.TrySettleCombined(expOnly, tx =>
+            characters.ApplyGmtestProgress(tx, expOnly.GrantId, a.Id, 1, [])));
+        Assert.DoesNotContain(store.ReadGround(1002, 430, 382, 1)!, d => d.Intent.GrantId == expOnly.GrantId);
+        Assert.Equal(11L, (await characters.SelectAsync(account, a.Id))!.Experience);
+        await using var reopened = await PostgresItemStore.OpenAsync(connection, "gmtest");
+        var replay = reopened.TrySettleCombined(intent, tx =>
+            characters.ApplyGmtestProgress(tx, intent.GrantId, a.Id, 130, [120]));
+        Assert.Equal(first.Drop.ItemId, replay!.Drop.ItemId);
+        Assert.Equal(11L, replay.Experience);
+    }
+
     private sealed class RespawnTestClock : TimeProvider
     {
         private long _timestamp;

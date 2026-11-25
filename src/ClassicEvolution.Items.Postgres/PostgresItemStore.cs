@@ -78,38 +78,67 @@ public sealed class PostgresItemStore : IAsyncDisposable
 
     public TestGroundItem? TryCreateDrop(TestDropIntent intent)
     {
-        if (intent.GrantId == Guid.Empty || intent.CharacterId == Guid.Empty ||
-            intent.MapId != 1002 || intent.X < 0 || intent.Y < 0) return null;
         try
         {
             using var connection = _source.OpenConnection();
             using var tx = connection.BeginTransaction();
-            using var insert = new NpgsqlCommand("""
-                INSERT INTO gmtest_ground_items (realm_id,item_id,grant_id,character_id,map_id,x,y)
-                VALUES ('gmtest',$1,$2,$3,$4,$5,$6) ON CONFLICT (realm_id,grant_id) DO NOTHING
-                """, connection, tx) { CommandTimeout = 3 };
-            insert.Parameters.AddWithValue(NpgsqlDbType.Uuid, Guid.CreateVersion7());
-            insert.Parameters.AddWithValue(NpgsqlDbType.Uuid, intent.GrantId);
-            insert.Parameters.AddWithValue(NpgsqlDbType.Uuid, intent.CharacterId);
-            insert.Parameters.AddWithValue(NpgsqlDbType.Integer, (int)intent.MapId);
-            insert.Parameters.AddWithValue(NpgsqlDbType.Integer, intent.X);
-            insert.Parameters.AddWithValue(NpgsqlDbType.Integer, intent.Y);
-            insert.ExecuteNonQuery();
-            using var read = new NpgsqlCommand("""
-                SELECT item_id FROM gmtest_ground_items WHERE realm_id='gmtest'
-                  AND grant_id=$1 AND character_id=$2 AND map_id=$3 AND x=$4 AND y=$5
-                """, connection, tx) { CommandTimeout = 3 };
-            read.Parameters.AddWithValue(NpgsqlDbType.Uuid, intent.GrantId);
-            read.Parameters.AddWithValue(NpgsqlDbType.Uuid, intent.CharacterId);
-            read.Parameters.AddWithValue(NpgsqlDbType.Integer, (int)intent.MapId);
-            read.Parameters.AddWithValue(NpgsqlDbType.Integer, intent.X);
-            read.Parameters.AddWithValue(NpgsqlDbType.Integer, intent.Y);
-            if (read.ExecuteScalar() is not Guid itemId) return null;
+            var result = ApplyDrop(tx, intent);
+            if (result is not { } value) return null;
             tx.Commit();
-            return new(itemId, intent);
+            return value.Item;
         }
         catch (NpgsqlException) { return null; }
         catch (TimeoutException) { return null; }
+    }
+
+    // One unit of work: Characters owns progress SQL, Items owns item SQL.
+    // If only one receipt already exists, fail closed and roll back the new half.
+    public TestCombinedReward? TrySettleCombined(TestDropIntent intent,
+        Func<NpgsqlTransaction, (int Level, long Experience, bool Created)?> applyProgress)
+    {
+        try
+        {
+            using var connection = _source.OpenConnection();
+            using var tx = connection.BeginTransaction();
+            var progress = applyProgress(tx);
+            if (progress is not { } p) return null;
+            var drop = ApplyDrop(tx, intent);
+            if (drop is not { } d || p.Created != d.Created) return null;
+            tx.Commit();
+            return new TestCombinedReward(p.Level, p.Experience, d.Item);
+        }
+        catch (NpgsqlException) { return null; }
+        catch (TimeoutException) { return null; }
+        catch (OverflowException) { return null; }
+    }
+
+    private static (TestGroundItem Item, bool Created)? ApplyDrop(NpgsqlTransaction tx, TestDropIntent intent)
+    {
+        if (intent.GrantId == Guid.Empty || intent.CharacterId == Guid.Empty ||
+            intent.MapId != 1002 || intent.X < 0 || intent.Y < 0 ||
+            tx.Connection is not NpgsqlConnection connection) return null;
+        using var insert = new NpgsqlCommand("""
+            INSERT INTO gmtest_ground_items (realm_id,item_id,grant_id,character_id,map_id,x,y)
+            VALUES ('gmtest',$1,$2,$3,$4,$5,$6) ON CONFLICT (realm_id,grant_id) DO NOTHING
+            """, connection, tx) { CommandTimeout = 3 };
+        insert.Parameters.AddWithValue(NpgsqlDbType.Uuid, Guid.CreateVersion7());
+        insert.Parameters.AddWithValue(NpgsqlDbType.Uuid, intent.GrantId);
+        insert.Parameters.AddWithValue(NpgsqlDbType.Uuid, intent.CharacterId);
+        insert.Parameters.AddWithValue(NpgsqlDbType.Integer, (int)intent.MapId);
+        insert.Parameters.AddWithValue(NpgsqlDbType.Integer, intent.X);
+        insert.Parameters.AddWithValue(NpgsqlDbType.Integer, intent.Y);
+        bool created = insert.ExecuteNonQuery() == 1;
+        using var read = new NpgsqlCommand("""
+            SELECT item_id FROM gmtest_ground_items WHERE realm_id='gmtest'
+              AND grant_id=$1 AND character_id=$2 AND map_id=$3 AND x=$4 AND y=$5
+            """, connection, tx) { CommandTimeout = 3 };
+        read.Parameters.AddWithValue(NpgsqlDbType.Uuid, intent.GrantId);
+        read.Parameters.AddWithValue(NpgsqlDbType.Uuid, intent.CharacterId);
+        read.Parameters.AddWithValue(NpgsqlDbType.Integer, (int)intent.MapId);
+        read.Parameters.AddWithValue(NpgsqlDbType.Integer, intent.X);
+        read.Parameters.AddWithValue(NpgsqlDbType.Integer, intent.Y);
+        if (read.ExecuteScalar() is not Guid itemId) return null;
+        return (new TestGroundItem(itemId, intent), created);
     }
 
     public TestGroundItem[]? ReadGround(uint mapId, int x, int y, int size)

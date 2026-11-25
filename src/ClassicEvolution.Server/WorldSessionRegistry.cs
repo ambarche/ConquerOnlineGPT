@@ -46,6 +46,7 @@ public sealed class WorldSessionRegistry
     private Guid? _testKillRecipient;
     private readonly Func<TestDropIntent, TestGroundItem?>? _createTestDrop;
     private TestDropIntent? _pendingDrop;
+    private readonly Func<TestDropIntent, long, TestCombinedReward?>? _settleCombined;
     private readonly bool _pheasantResponse;
     private readonly TimeSpan? _testRespawnDelay;
     private readonly TimeProvider _clock;
@@ -73,7 +74,8 @@ public sealed class WorldSessionRegistry
         TimeProvider? clock = null, TimeSpan? testAttackInterval = null,
         TimeSpan? testReviveDelay = null, int? testChaseRadius = null,
         long? testKillExperience = null, Func<Guid, Guid, long, (int Level, long Experience)?>? settleTestExperience = null,
-        Func<TestDropIntent, TestGroundItem?>? createTestDrop = null)
+        Func<TestDropIntent, TestGroundItem?>? createTestDrop = null,
+        Func<TestDropIntent, long, TestCombinedReward?>? settleCombined = null)
     {
         _entryPoint = verifiedEntryPoint ??
             new WorldEntryLocation(0, TestScene, 0, 0, "static-gmtest-sandbox");
@@ -91,13 +93,16 @@ public sealed class WorldSessionRegistry
         if (enableTestCombat && !enableTestEntities)
             throw new ArgumentException("Test combat requires enabled test entities.");
         _testCombat = enableTestCombat;
-        if (testKillExperience.HasValue != (settleTestExperience is not null) ||
+        if (testKillExperience.HasValue != (settleTestExperience is not null || settleCombined is not null) ||
             (testKillExperience is long amount && (!enableTestCombat || amount is < 1 or > 100000)))
             throw new ArgumentException("Test kill EXP requires combat, an explicit amount, and a durable settlement owner.");
         _testKillExperience = testKillExperience;
         _settleTestExperience = settleTestExperience;
         if (createTestDrop is not null && (!enableTestCombat || testKillExperience.HasValue))
             throw new ArgumentException("Test drop requires combat and isolated loot-only settlement.");
+        if (settleCombined is not null && (settleTestExperience is not null || createTestDrop is not null))
+            throw new ArgumentException("Combined settlement cannot use separate reward writers.");
+        _settleCombined = settleCombined;
         _createTestDrop = createTestDrop;
         if (enablePheasantPreview && (!enableTestEntities || !enableTestCombat))
             throw new ArgumentException("Pheasant preview requires enabled test combat and entities.");
@@ -274,7 +279,7 @@ public sealed class WorldSessionRegistry
     {
         lock (_gate)
         {
-            if (_createTestDrop is null || _collision is null || itemId == Guid.Empty || lease is null ||
+            if ((_createTestDrop is null && _settleCombined is null) || _collision is null || itemId == Guid.Empty || lease is null ||
                 !_byCharacter.TryGetValue(lease.CharacterId, out var current) ||
                 current.LeaseId != lease.LeaseId || current.TransportSessionId != lease.TransportSessionId ||
                 IsTestPlayerDefeated(current.CharacterId)) return null;
@@ -332,7 +337,17 @@ public sealed class WorldSessionRegistry
                 return null;
             int remaining = DamageApplication.ApplyPrecomputedHit(hp, TestHitDamage);
             (int Level, long Experience)? progress = null;
-            if (remaining == 0 && _testKillExperience is long amount)
+            TestGroundItem? drop = null;
+            if (remaining == 0 && _settleCombined is not null && _testKillExperience is long combinedAmount)
+            {
+                _pendingDrop ??= new TestDropIntent(_testKillGrant, current.CharacterId, monster.MapId, monster.X, monster.Y);
+                if (_pendingDrop.CharacterId != current.CharacterId) return null;
+                var settled = _settleCombined(_pendingDrop, combinedAmount);
+                if (settled is null) return null;
+                progress = (settled.Level, settled.Experience);
+                drop = settled.Drop;
+            }
+            else if (remaining == 0 && _testKillExperience is long amount)
             {
                 // Reserve one recipient before attempting persistence. On an ambiguous
                 // database failure retry the same identity, never grant to a second killer.
@@ -341,7 +356,6 @@ public sealed class WorldSessionRegistry
                 progress = _settleTestExperience!(_testKillGrant, current.CharacterId, amount);
                 if (!progress.HasValue) return null; // fail closed; no death acknowledged
             }
-            TestGroundItem? drop = null;
             if (remaining == 0 && _createTestDrop is not null)
             {
                 _pendingDrop ??= new TestDropIntent(_testKillGrant, current.CharacterId, monster.MapId, monster.X, monster.Y);
