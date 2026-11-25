@@ -67,7 +67,10 @@ public sealed class BrowserLoginHost : IAsyncDisposable
         });
 
         application.MapGet("/", () => Results.Redirect("/login"));
-        application.MapGet("/login", () => Results.Content(LoginPage, "text/html; charset=utf-8"));
+        string page = LoginPage.Replace("data-items=\"off\"", items is not null ? "data-items=\"on\"" : "data-items=\"off\"")
+            .Replace("data-inventory=\"off\"", items is not null && testInventoryCapacity.HasValue ? "data-inventory=\"on\"" : "data-inventory=\"off\"")
+            .Replace("data-equipment=\"off\"", items is not null && testEquipment && testInventoryCapacity.HasValue ? "data-equipment=\"on\"" : "data-equipment=\"off\"");
+        application.MapGet("/login", () => Results.Content(page, "text/html; charset=utf-8"));
         application.MapGet("/gmtest/terrain.png", () => terrainPng is null
             ? (IResult)Results.NotFound() : Results.File(terrainPng, "image/png"));
         application.MapGet("/gmtest/character.png", () => characterPreviewPng is null
@@ -712,6 +715,16 @@ public sealed class BrowserLoginHost : IAsyncDisposable
             .swatch { display: inline-block; width: 12px; height: 12px; margin-right: 5px; border: 1px solid #8996a8; }
             #movement button { margin: 4px 3px; padding: 10px 14px; }
             #world-map:focus-visible { outline: 2px solid #f8c86a; }
+            #item-panel { margin: 16px 0; padding: 14px; border: 1px solid #536176; border-radius: 7px; background: #1b2230; }
+            #item-panel h2 { margin: 0; font-size: 19px; color: #f8c86a; }
+            #item-panel h3 { font-size: 14px; margin: 14px 0 6px; }
+            #item-panel button { margin: 0; padding: 7px 12px; font-size: 13px; }
+            #item-panel button:disabled { cursor: default; opacity: .55; }
+            #item-panel ul { list-style: none; padding: 0; margin: 0; }
+            #item-panel li { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 7px 8px; border: 1px solid #394558; border-radius: 4px; margin: 4px 0; }
+            #item-panel .item-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+            #item-status { min-height: 1.4em; margin: 8px 0; font-size: 13px; color: #d8e1ee; }
+            #item-panel small { display: block; font-size: 12px; }
           </style>
         </head>
         <body>
@@ -759,6 +772,14 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                 <div id="npc-targets" aria-label="Nearby NPCs"></div>
                 <div id="monster-targets" aria-label="Nearby test monsters"></div>
                 <p id="combat-result" role="status"></p>
+                <section id="item-panel" data-items="off" data-inventory="off" data-equipment="off" data-state="idle" hidden aria-label="GMTest items">
+                  <div class="item-heading"><h2>Items</h2><button id="refresh-items" type="button">Refresh</button></div>
+                  <p id="item-status" role="status" aria-live="polite"></p>
+                  <h3>Nearby ground items</h3><ul id="ground-items"></ul>
+                  <div id="inventory-section" hidden><h3 id="inventory-heading">Inventory</h3><ul id="inventory-items"></ul></div>
+                  <div id="equipment-section" hidden><h3>Equipment</h3><ul id="equipment-items"></ul></div>
+                  <small>GMTest tokens only. Item ownership and location are confirmed by the server. No equipment stat effects.</small>
+                </section>
                 <section id="npc-dialogue" hidden aria-label="NPC dialogue">
                   <h2 id="npc-title"></h2>
                   <p id="npc-text"></p>
@@ -774,7 +795,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
               </div>
             </div>
           </section>
-          <small>Private GMTest only. Collision-map view and test steps. Local terrain art requires an opt-in verified image. Optional local C3 idle and walk previews. Equipment, Old Jump and production combat are not available. Optional test-monster hits are not gameplay balance.</small>
+          <small>Private GMTest only. Collision-map view and test steps. Local terrain art requires an opt-in verified image. Optional local C3 idle and walk previews. Production equipment, Old Jump and production combat are not available. Optional test-monster hits are not gameplay balance.</small>
         </main>
         <script>
           const form = document.getElementById('login-form');
@@ -793,6 +814,121 @@ public sealed class BrowserLoginHost : IAsyncDisposable
           const npcText = document.getElementById('npc-text');
           const monsterTargets=document.getElementById('monster-targets');
           const combatResult=document.getElementById('combat-result');
+          const itemPanel=document.getElementById('item-panel');
+          const itemStatus=document.getElementById('item-status');
+          const groundItems=document.getElementById('ground-items');
+          const inventoryItems=document.getElementById('inventory-items');
+          const equipmentItems=document.getElementById('equipment-items');
+          const itemEnabled=itemPanel.dataset.items==='on';
+          const inventoryEnabled=itemPanel.dataset.inventory==='on';
+          const equipmentEnabled=itemPanel.dataset.equipment==='on';
+          let itemPending=null, itemQueue=[], itemRefreshAgain=false;
+          function itemBusy() {
+            itemPanel.dataset.state=itemPending===null?'idle':'busy';
+            itemPanel.querySelectorAll('button[data-item-action]').forEach(b=>b.disabled=itemPending!==null || b.dataset.allowed!=='yes');
+            document.getElementById('refresh-items').disabled=itemPending!==null;
+          }
+          function clearItems() {
+            itemPending=null; itemQueue=[]; itemRefreshAgain=false;
+            itemPanel.hidden=true; itemStatus.textContent='';
+            groundItems.replaceChildren(); inventoryItems.replaceChildren(); equipmentItems.replaceChildren();
+            document.getElementById('inventory-heading').textContent='Inventory';
+            itemBusy();
+          }
+          function requestItem(command) {
+            if(!itemEnabled || !visibleWorld || itemPending!==null ||
+                gameConnection?.readyState!==WebSocket.OPEN) return false;
+            itemPending=command.action; itemBusy();
+            gameConnection.send(JSON.stringify(command)); return true;
+          }
+          function nextItemRead() {
+            if(itemPending!==null || !visibleWorld) return;
+            if(itemQueue.length) { requestItem({action:itemQueue.shift()}); return; }
+            if(itemRefreshAgain) { itemRefreshAgain=false; refreshItems(); }
+          }
+          function refreshItems() {
+            if(!itemEnabled || !visibleWorld || gameConnection?.readyState!==WebSocket.OPEN) return;
+            if(itemPending!==null) { itemRefreshAgain=true; return; }
+            itemPanel.hidden=false;
+            document.getElementById('inventory-section').hidden=!inventoryEnabled;
+            document.getElementById('equipment-section').hidden=!equipmentEnabled;
+            itemQueue=['listGroundDrops',...(inventoryEnabled?['listInventory']:[]),...(equipmentEnabled?['listEquipment']:[])];
+            nextItemRead();
+          }
+          function renderItems(list, rows, kind, emptyText) {
+            list.replaceChildren();
+            if(!Array.isArray(rows) || !rows.length) {
+              const li=document.createElement('li'); li.textContent=emptyText; list.append(li); return;
+            }
+            for(const item of rows) {
+              if(typeof item.id!=='string' || typeof item.name!=='string') continue;
+              const li=document.createElement('li'); li.dataset.itemId=item.id;
+              const label=document.createElement('span');
+              const name=document.createElement('strong'); name.textContent=item.name;
+              const detail=document.createElement('small'); label.append(name,detail);
+              let action=null, caption='', allowed=true;
+              if(kind==='ground') {
+                detail.textContent='('+item.x+', '+item.y+') · '+(item.reservedForYou?'Reserved for you':'Reserved for another player');
+                if(inventoryEnabled) { action='pickupItem'; caption='Pick up'; allowed=item.reservedForYou===true; }
+              } else if(kind==='inventory') {
+                detail.textContent='Slot '+(item.slot+1);
+                if(equipmentEnabled) { action='equipItem'; caption='Equip'; }
+              } else {
+                detail.textContent=item.equipmentSlot==='TestAccessory'?'Test accessory':String(item.equipmentSlot);
+                action='unequipItem'; caption='Unequip';
+              }
+              li.append(label);
+              if(action) {
+                const button=document.createElement('button'); button.type='button';
+                button.dataset.itemAction=action; button.dataset.itemId=item.id;
+                button.dataset.allowed=allowed?'yes':'no'; button.textContent=caption;
+                if(kind!=='ground') button.dataset.revision=String(item.revision);
+                li.append(button);
+              }
+              list.append(li);
+            }
+            itemBusy();
+          }
+          itemPanel.addEventListener('click',event=>{
+            const button=event.target.closest('button[data-item-action]');
+            if(!button || button.disabled) return;
+            const command={action:button.dataset.itemAction,itemId:button.dataset.itemId};
+            if(command.action!=='pickupItem') {
+              const revision=Number(button.dataset.revision);
+              if(!Number.isSafeInteger(revision) || revision<0) return;
+              command.revision=revision;
+            }
+            requestItem(command);
+          });
+          document.getElementById('refresh-items').addEventListener('click',refreshItems);
+          function receiveItems(result) {
+            const expected={
+              GroundDrops:'listGroundDrops',GroundDropsDenied:'listGroundDrops',
+              Inventory:'listInventory',InventoryDenied:'listInventory',
+              Equipment:'listEquipment',
+              ItemPickedUp:'pickupItem',PickupDenied:'pickupItem',
+              ItemEquipped:'equipItem',ItemUnequipped:'unequipItem'
+            };
+            let action=expected[result.status];
+            if(result.status==='EquipmentDenied' && ['listEquipment','equipItem','unequipItem'].includes(itemPending)) action=itemPending;
+            if(!action) return false;
+            if(!visibleWorld || itemPending!==action) return true;
+            itemPending=null;
+            if(action==='listGroundDrops') renderItems(groundItems,result.drops,'ground',result.status==='GroundDrops'?'No nearby drops.':'Ground items unavailable.');
+            else if(action==='listInventory') {
+              document.getElementById('inventory-heading').textContent=result.status==='Inventory'?
+                'Inventory ('+result.items.length+'/'+result.capacity+')':'Inventory';
+              renderItems(inventoryItems,result.items,'inventory',result.status==='Inventory'?'Inventory empty.':'Inventory unavailable.');
+            } else if(action==='listEquipment') renderItems(equipmentItems,result.items,'equipment',result.status==='Equipment'?'No equipped item.':'Equipment unavailable.');
+            else {
+              const notices={ItemPickedUp:'Item picked up.',ItemEquipped:'Item equipped.',ItemUnequipped:'Item unequipped.',
+                PickupDenied:'Pickup denied: item unavailable, out of reach, or inventory full.',
+                EquipmentDenied:'Equipment change denied: item or slot unavailable, inventory full, or stale revision.'};
+              itemStatus.textContent=notices[result.status]||'Item operation denied.';
+              itemQueue=[]; itemRefreshAgain=false; refreshItems();
+            }
+            itemBusy(); nextItemRead(); return true;
+          }
           let attackPending=null;
           let monsterTargetKey='';
           function requestAttack(id) {
@@ -981,6 +1117,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
             gameConnection.send(JSON.stringify({ action: 'revive', deathId: v.deathId }));
           });
           function clearWorld() {
+            clearItems();
             revivePending=false; reviveButton.hidden=true; reviveButton.disabled=true;
             document.getElementById('player-vitals').hidden = true;
             visibleWorld = null;
@@ -1206,6 +1343,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                 socket.addEventListener('message', (message) => {
                   if (gameConnection !== socket) return;
                   const result = JSON.parse(message.data);
+                  if (receiveItems(result)) return;
                   if (result.status === 'Connected') {
                     status.textContent = 'Account connected. Loading character...';
                     socket.send(JSON.stringify({ action: 'listCharacters' }));
@@ -1225,6 +1363,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                     drawWorld(result);
                     setMovePending(false);
                     if(result.character) showCharacter(result.character);
+                    refreshItems();
                     status.textContent = result.mapId === 1002 ? 'Entered Twin City GMTest.' : 'Entered GMTest sandbox.';
                   } else if (result.status === 'PlayerRevived') {
                     revivePending=false;
@@ -1241,12 +1380,14 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                     drawWorld(result);
                     setMovePending(false);
                     status.textContent = 'Moved.';
+                    refreshItems();
                   } else if (result.status === 'MonsterHit') {
                     if(visibleWorld && attackPending===result.entityId) {
                       attackPending=null;
                       drawWorld(result);
                       if(Number.isSafeInteger(result.totalExperience) && currentCharacter)
                         showCharacter({...currentCharacter, experience: result.totalExperience, level: result.level ?? currentCharacter.level});
+                      if(result.defeated) refreshItems();
                       combatResult.textContent=result.defeated ? 'Test Monster defeated.'+
                         (result.experienceAwarded ? ' EXP +'+result.experienceAwarded+'.' : '') :
                         'Hit: '+result.damage+' damage. HP '+result.health+'/'+result.maxHealth+'.';
@@ -1280,6 +1421,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                     document.getElementById('world-scene').textContent = '';
                     status.textContent = result.message;
                   } else if (result.status === 'Error') {
+                    if(itemPending!==null) { itemPending=null; itemQueue=[]; itemRefreshAgain=false; itemStatus.textContent='Item request interrupted. Refresh to retry.'; itemBusy(); }
                     setMovePending(false);
                     status.textContent = result.message;
                   }
