@@ -64,5 +64,34 @@
     "physical_process_probe_build": "PASS 0 warnings / 0 errors",
     "client_artifact_preflight_tests": "3/3 PASS",
     "native_client_launch": "NOT RUN"
+  },
+  "hyperv_authorization_followup": {
+    "date": "2026-11-25",
+    "access_type": "Windows host current Desktop Commander process; read-only inquiries",
+    "hyperv_role_services": {
+      "vmms": "Running",
+      "vmcompute": "Running"
+    },
+    "existing_vm_artifacts": {
+      "name": "Conquer5517_test",
+      "vmcx_files_present": true,
+      "vhdx_and_differencing_avhdx_present": true,
+      "checkpoint_files_present": true,
+      "vm_power_state": "UNKNOWN: no management authorization"
+    },
+    "effective_process_token": {
+      "integrity": "Medium Mandatory Level",
+      "built_in_administrators_sid": "present but deny-only, not effective",
+      "hyperv_administrators_sid": "S-1-5-32-578",
+      "hyperv_administrators_local_group_members_visible": 0
+    },
+    "get_vm": "BLOCKED: You do not have the required permission to complete this task",
+    "get_process_include_username": "BLOCKED: IncludeUserName requires elevated user rights",
+    "native_client_started": false,
+    "native_game_tcp_observed": false,
+    "host_network_changed": false,
+    "privilege_changes_performed": false,
+    "clarification": "No elevated token or authorized Hyper-V management was available through current remote connection; VM status/guest isolation cannot be inferred from disk files or historical logs.",
+    "prerequisite": "Local owner-approved Windows UAC elevation or specific authorized Hyper-V Administrators access for the remote management account. Refresh token/reconnect and recheck read-only Get-VM/guest isolation before considering any native client."
   }
 }

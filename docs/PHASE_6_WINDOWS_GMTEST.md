@@ -47,7 +47,8 @@ or the client and did not establish physical TCP.
 Open PowerShell as the standard test user:
 
 ```powershell
-Set-ExecutionPolicy -Scope Process RemoteSigned
+# Run only if the account's existing Windows policy allows reviewed scripts.
+# Do not change ExecutionPolicy to bypass a restriction.
 Set-Location C:\ClassicEvolution
 .\scripts\phase6\Prepare-GMTest.ps1 -ClientDirectory 'C:\GMTest\Client5517'
 ```
@@ -62,6 +63,12 @@ tests. Expected final JSON contains:
 
 Any hash/version/build/test error is a stop condition. Do not bypass the hash
 check and do not replace a mismatched file.
+
+## 2026-11-25 Hyper-V access gate — authorized management required
+
+An authorized read-only host check found the `Conquer5517_test` VM config and disk/checkpoint files, but not management authorization. The current Desktop Commander token is **medium-integrity**, with built-in Administrators **deny-only**; the local `Hyper-V Administrators` group currently lists no members. `Get-VM` rejects the session with **required permission** denied. The `vmms` and `vmcompute` services are running, but guest power state and network isolation remain **UNKNOWN**.
+
+Stop before Step 2 or any client launch. Only a user already authorized to manage the Windows host can approve standard UAC elevation or narrowly grant Hyper-V management permissions and provide a refreshed authorized connection. This document does **not** authorize changing security policy, manually editing Hyper-V VM configuration files, running unknown binaries, bypassing `netsh` policy, disabling certificate checks or substituting a physical network adapter. Retest VM management and guest isolation read-only after the authorization is legitimately resolved. Evidence: `docs/verification/5517-native-client-readonly-preflight-2026-11-25.json`.
 
 ## Step 2 — endpoint prerequisite (`PROPOSED / NOT TESTED` on Windows)
 
