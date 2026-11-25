@@ -820,6 +820,104 @@ public sealed class BrowserLoginHttpTests
             "GMTest complete", timeout.Token);
     }
 
+    [Fact]
+    [Trait("Category", "RealDatabase")]
+    public async Task TwoAuthenticatedBrowserSessionsSeeOnlyActiveWorldPeers()
+    {
+        string connection = Environment.GetEnvironmentVariable("CLASSIC_EVOLUTION_GMTEST_DATABASE")
+            ?? throw new InvalidOperationException("Real PostgreSQL is required.");
+        const string password = "visibility-test-only";
+        var hasher = new Pbkdf2PasswordHasher();
+        await using var accounts = await PostgresAccountStore.OpenAsync(connection, "gmtest");
+        await using var characters = await PostgresCharacterStore.OpenAsync(connection, "gmtest");
+        var handoff = new HandoffTicketStore();
+        var authentication = new AuthenticationService(accounts, hasher,
+            new RecordingAuditSink(), handoff, hasher.Hash("dummy-visibility-password"));
+        using var bytes = new MemoryStream(BuildSpawnFloorFixture((8, 4)));
+        var floor = DMapFloor.Read(bytes);
+        var world = new WorldSessionRegistry(TwinCityWorldEntryLoader.ValidatePortalForGmtest(floor, 4, 4), floor);
+        int port = FindAvailablePort();
+        await using var host = await BrowserLoginHost.StartAsync(port, authentication, handoff, characters, worldRegistry: world);
+        using var http = new HttpClient { BaseAddress = new Uri($"http://127.0.0.1:{port}") };
+        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        var ct = deadline.Token;
+        async Task<(ClientWebSocket Socket, string Name, Guid Id)> CreateAsync()
+        {
+            string suffix = Guid.NewGuid().ToString("N")[..12];
+            string login = "visibility-" + suffix, name = "V" + suffix;
+            await accounts.CreateAsync(login, hasher.Hash(password));
+            using var result = await http.PostAsJsonAsync("/api/login", new { login, password }, ct);
+            Assert.Equal(HttpStatusCode.OK, result.StatusCode);
+            using var credentials = JsonDocument.Parse(await result.Content.ReadAsStringAsync(ct));
+            var socket = await ConnectSocketAsync(port, ct);
+            try
+            {
+                await SendTokenAsync(socket, credentials.RootElement.GetProperty("handoffToken").GetString()!, ct);
+                using var connected = await ReceiveJsonAsync(socket, ct);
+                Assert.Equal("Connected", connected.RootElement.GetProperty("status").GetString());
+                await SendJsonAsync(socket, new { action = "createCharacter", name, className = "Trojan" }, ct);
+                using var created = await ReceiveJsonAsync(socket, ct);
+                Assert.Equal("CharacterCreated", created.RootElement.GetProperty("status").GetString());
+                Guid id = created.RootElement.GetProperty("character").GetProperty("id").GetGuid();
+                await SendJsonAsync(socket, new { action = "selectCharacter", characterId = id }, ct);
+                using var selected = await ReceiveJsonAsync(socket, ct);
+                Assert.Equal("CharacterSelected", selected.RootElement.GetProperty("status").GetString());
+                return (socket, name, id);
+            }
+            catch { socket.Dispose(); throw; }
+        }
+        async Task<JsonDocument> Command(ClientWebSocket s, object cmd)
+        {
+            await SendJsonAsync(s, cmd, ct);
+            return await ReceiveJsonAsync(s, ct);
+        }
+        static void Peer(JsonDocument doc, Guid id, string name, int x, int y)
+        {
+            var peer = Assert.Single(doc.RootElement.GetProperty("viewport").GetProperty("peers").EnumerateArray());
+            Assert.Equal(id, peer.GetProperty("id").GetGuid());
+            Assert.Equal(name, peer.GetProperty("name").GetString());
+            Assert.Equal(x, peer.GetProperty("x").GetInt32());
+            Assert.Equal(y, peer.GetProperty("y").GetInt32());
+            Assert.Equal(4, peer.EnumerateObject().Count());
+        }
+        var a = await CreateAsync();
+        using var first = a.Socket;
+        var b = await CreateAsync();
+        using var second = b.Socket;
+        using (var before = await Command(first, new { action = "worldView" }))
+            Assert.Equal(JsonValueKind.Null, before.RootElement.GetProperty("viewport").ValueKind);
+        using (var entry = await Command(first, new { action = "enterWorld" }))
+            Assert.Empty(entry.RootElement.GetProperty("viewport").GetProperty("peers").EnumerateArray());
+        using (var entry = await Command(second, new { action = "enterWorld" }))
+            Peer(entry, a.Id, a.Name, 4, 4);
+        using (var view = await Command(first, new { action = "worldView" }))
+            Peer(view, b.Id, b.Name, 4, 4);
+        using (var moved = await Command(second, new { action = "move", direction = "east" }))
+            Assert.Equal("WorldMoved", moved.RootElement.GetProperty("status").GetString());
+        using (var view = await Command(first, new { action = "worldView" }))
+            Peer(view, b.Id, b.Name, 5, 4);
+        using (var moved = await Command(first, new { action = "move", direction = "south" }))
+            Assert.Equal("WorldMoved", moved.RootElement.GetProperty("status").GetString());
+        using (var view = await Command(second, new { action = "worldView" }))
+            Peer(view, a.Id, a.Name, 4, 5);
+        using (var left = await Command(second, new { action = "leaveWorld" }))
+            Assert.Equal("WorldLeft", left.RootElement.GetProperty("status").GetString());
+        using (var view = await Command(first, new { action = "worldView" }))
+            Assert.Empty(view.RootElement.GetProperty("viewport").GetProperty("peers").EnumerateArray());
+        using (var entry = await Command(second, new { action = "enterWorld" }))
+            Peer(entry, a.Id, a.Name, 4, 5);
+        await second.CloseAsync(WebSocketCloseStatus.NormalClosure, "GMTest complete", ct);
+        bool removed = false;
+        for (int i = 0; i < 30 && !removed; i++)
+        {
+            using var view = await Command(first, new { action = "worldView" });
+            removed = view.RootElement.GetProperty("viewport").GetProperty("peers").GetArrayLength() == 0;
+            if (!removed) await Task.Delay(50, ct);
+        }
+        Assert.True(removed);
+        await first.CloseAsync(WebSocketCloseStatus.NormalClosure, "GMTest complete", ct);
+    }
+
     private static void AssertViewport(JsonElement root, int x, int y, int blockedX, int blockedY)
     {
         JsonElement v = root.GetProperty("viewport");
@@ -958,11 +1056,16 @@ public sealed class BrowserLoginHttpTests
         CancellationToken cancellationToken)
     {
         byte[] buffer = new byte[2048];
-        WebSocketReceiveResult result = await socket.ReceiveAsync(
-            new ArraySegment<byte>(buffer), cancellationToken);
-        Assert.Equal(WebSocketMessageType.Text, result.MessageType);
-        Assert.True(result.EndOfMessage);
-        return JsonDocument.Parse(buffer.AsMemory(0, result.Count));
+        using var payload = new MemoryStream();
+        WebSocketReceiveResult result;
+        do
+        {
+            result = await socket.ReceiveAsync(new ArraySegment<byte>(buffer), cancellationToken);
+            Assert.Equal(WebSocketMessageType.Text, result.MessageType);
+            payload.Write(buffer, 0, result.Count);
+            Assert.True(payload.Length <= 16384);
+        } while (!result.EndOfMessage);
+        return JsonDocument.Parse(payload.ToArray());
     }
 
     private static async Task<ClientWebSocket> ConnectSocketAsync(

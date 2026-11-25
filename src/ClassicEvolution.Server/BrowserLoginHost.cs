@@ -308,7 +308,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                                         viewport = ToBrowserViewport(world.GetViewport(activeWorld)) });
                                     break;
                                 }
-                                if (!world.TryEnter(character.Id, session.Id, out var entered))
+                                if (!world.TryEnter(character.Id, session.Id, out var entered, character.Name))
                                 {
                                     response = JsonSerializer.Serialize(new { status = "Error",
                                         message = "Character is already in a session." });
@@ -335,6 +335,16 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                                 else
                                     response = JsonSerializer.Serialize(new
                                         { status = "Error", message = "Movement unavailable or blocked." });
+                                break;
+                            case "worldView":
+                                // Request/response only, no unsolicited concurrent socket writes.
+                                // The browser permits one outstanding view request per session.
+                                var view = world.GetViewport(activeWorld);
+                                response = JsonSerializer.Serialize(new
+                                {
+                                    status = "WorldView", viewport = ToBrowserViewport(view),
+                                    x = activeWorld?.X, y = activeWorld?.Y
+                                });
                                 break;
                             case "leaveWorld":
                                 bool wasTwinCity = activeWorld?.MapId == GameMapIndex.TwinCityMapId;
@@ -394,7 +404,9 @@ public sealed class BrowserLoginHost : IAsyncDisposable
 
     private static object? ToBrowserViewport(WorldViewport? view) =>
         view is null ? null : new { originX = view.OriginX, originY = view.OriginY,
-            size = view.Size, rows = view.Rows };
+            size = view.Size, rows = view.Rows,
+            peers = view.Peers.Select(p => new { id = p.CharacterId, name = p.Name, x = p.X, y = p.Y }),
+            peersTruncated = view.PeersTruncated };
 
     private static object? ToBrowserCharacter(GameCharacter? value) =>
         value is null ? null : new
@@ -463,7 +475,9 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                   <span><i class="swatch" style="background:#48614e"></i>Open tile</span>
                   <span><i class="swatch" style="background:#554354"></i>Blocked tile</span>
                   <span><i class="swatch" style="background:#f8c86a"></i>Your character</span>
+                  <span><i class="swatch" style="background:#70bfff"></i>Other character</span>
                 </div>
+                <p id="world-peers">Nearby characters: none</p>
                 <small>Click an adjacent tile or use arrow keys. Server-confirmed position only. Development collision view, not original terrain art.</small>
               </section>
               <div id="movement" hidden aria-label="GMTest movement">
@@ -485,9 +499,13 @@ public sealed class BrowserLoginHost : IAsyncDisposable
           const worldView = document.getElementById('world-view');
           const worldMap = document.getElementById('world-map');
           const ctx = worldMap.getContext('2d');
+          const peerList = document.getElementById('world-peers');
           let visibleWorld = null;
+          let viewPending = false;
           function clearWorld() {
             visibleWorld = null;
+            viewPending = false;
+            peerList.textContent = 'Nearby characters: none';
             worldView.hidden = true;
             ctx.clearRect(0, 0, worldMap.width, worldMap.height);
             delete worldMap.dataset.playerX;
@@ -522,6 +540,20 @@ public sealed class BrowserLoginHost : IAsyncDisposable
             ctx.beginPath(); ctx.arc(cx, cy, cell * 0.43, 0, 2 * Math.PI); ctx.fill();
             ctx.fillStyle = '#f8c86a';
             ctx.beginPath(); ctx.arc(cx, cy, cell * 0.33, 0, 2 * Math.PI); ctx.fill();
+            const peers = Array.isArray(v.peers) ? v.peers.filter(p =>
+              p && typeof p.name === 'string' && Number.isInteger(p.x) && Number.isInteger(p.y) &&
+              p.x >= v.originX && p.x < v.originX + v.size &&
+              p.y >= v.originY && p.y < v.originY + v.size) : [];
+            // A blue ring remains visible even when two characters share a tile.
+            for (const peer of peers) {
+              const x = (peer.x - v.originX + 0.5) * cell;
+              const y = (peer.y - v.originY + 0.5) * cell;
+              ctx.strokeStyle = '#70bfff'; ctx.lineWidth = 3;
+              ctx.beginPath(); ctx.arc(x, y, cell * 0.43, 0, 2 * Math.PI); ctx.stroke();
+            }
+            peerList.textContent = 'Nearby characters: ' +
+              (peers.length ? peers.map(p => p.name + ' (' + p.x + ', ' + p.y + ')').join(' · ') : 'none') +
+              (v.peersTruncated ? ' · Additional characters outside this display limit.' : '');
             worldMap.dataset.playerX = String(result.x);
             worldMap.dataset.playerY = String(result.y);
             worldView.hidden = false;
@@ -536,6 +568,12 @@ public sealed class BrowserLoginHost : IAsyncDisposable
             setMovePending(true);
             gameConnection.send(JSON.stringify({ action: 'move', direction }));
           }
+          // Private GMTest presentation refresh, not a gameplay tick or speed rule.
+          setInterval(() => {
+            if (!visibleWorld || viewPending || movePending || gameConnection?.readyState !== WebSocket.OPEN) return;
+            viewPending = true;
+            gameConnection.send(JSON.stringify({ action: 'worldView' }));
+          }, 500);
           movement.addEventListener('click', event => requestMove(event.target.dataset.direction));
           worldMap.addEventListener('keydown', event => {
             const direction = {ArrowUp:'north',ArrowDown:'south',ArrowLeft:'west',ArrowRight:'east'}[event.key];
@@ -633,6 +671,9 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                     drawWorld(result);
                     setMovePending(false);
                     status.textContent = 'Moved.';
+                  } else if (result.status === 'WorldView') {
+                    viewPending = false;
+                    if (visibleWorld) drawWorld(result);
                   } else if (result.status === 'WorldLeft') {
                     clearWorld();
                     movement.hidden = true;
