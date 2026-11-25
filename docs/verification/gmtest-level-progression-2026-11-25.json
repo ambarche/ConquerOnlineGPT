@@ -1,0 +1,91 @@
+{
+  "date": "2026-11-25",
+  "source": "a606bf0f9d78fe9ce7da6e51eab1f44894cca620",
+  "merge": "8a64b6b82e83e7cf1ef081836fc889db9c74ad2e",
+  "reference": {
+    "source": "Albetros 1.1",
+    "path": "sql/FullBackup.sql",
+    "lines": "40709–40726",
+    "sha256": "a33b6cf29ee566f5f8bd3742c14a56b73cc6f0016fe66d9a9924c940e9e3b542",
+    "sort": 0,
+    "referenceThresholds": [
+      120,
+      180
+    ],
+    "reuse": "Behavior and two historical values as explicit test inputs only; no full table/source copied"
+  },
+  "ci": {
+    "run": 45638576294,
+    "job": 139290598762,
+    "result": "PASS",
+    "groups": [
+      26,
+      11,
+      3,
+      8
+    ],
+    "test": "GmtestLevelThresholdsConsumeExpAtomicallyAndPreserveRemainder"
+  },
+  "windows": {
+    "build": "0 warnings/errors",
+    "serverPids": [
+      9940,
+      6236,
+      19524
+    ],
+    "clients": 2,
+    "transport": "HTTP+WebSocket",
+    "map": 1002,
+    "thresholds": [
+      120,
+      180
+    ],
+    "killReward": 110,
+    "states": [
+      {
+        "level": 1,
+        "experience": 110
+      },
+      {
+        "level": 2,
+        "experience": 100
+      },
+      {
+        "level": 3,
+        "experience": 30
+      }
+    ],
+    "afterRestart": {
+      "level": 3,
+      "experience": 30
+    },
+    "other": {
+      "level": 1,
+      "experience": 0
+    },
+    "receipts": 3,
+    "nonlethalNoReward": true,
+    "duplicateDenied": true,
+    "forgedRewardIgnored": true,
+    "staleTargetDenied": true,
+    "restartPersisted": true,
+    "ownerHTTP": 200,
+    "isolatedDatabase": true,
+    "serverProcessesStopped": true,
+    "scriptSha256": "e67c408a7f92b586733c90d574537c50b4cbc5f384a968eab06a067a4d7c962c",
+    "verifiedChangedSourceGitBlobs": [
+      "39826f64b5be41f5cd2dcfe5b10e6eb6d999b7e9",
+      "551228642b76f7d9711cdccc4fb04e22523ad626",
+      "2b460d2827d0e6dae55c4e474198ba21a4e91a44",
+      "6f267ccb7775d2ce8884ef90cd47d44d78859104"
+    ]
+  },
+  "limits": [
+    "explicit test thresholds and kill reward only",
+    "no production curve, stats or class advancement",
+    "inherited synchronous DB settlement and process-local monsters",
+    "no native client proof or separate browser UI test",
+    "owner unchanged",
+    "no full source snapshot hash audit"
+  ]
+}
