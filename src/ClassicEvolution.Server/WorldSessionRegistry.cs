@@ -35,6 +35,9 @@ public sealed class WorldSessionRegistry
     private readonly WorldEntity[] _entities;
     private readonly bool _testCombat;
     private readonly bool _pheasantResponse;
+    private readonly TimeSpan? _testRespawnDelay;
+    private readonly TimeProvider _clock;
+    private long? _testMonsterDeathTimestamp;
     // Deliberately synthetic fixture values, NOT classic damage or health balance.
     private const int TestMonsterHealth = 3;
     private const int TestHitDamage = 1;
@@ -42,7 +45,8 @@ public sealed class WorldSessionRegistry
 
     public WorldSessionRegistry(WorldEntryLocation? verifiedEntryPoint = null, DMapFloor? collision = null,
         bool enableTestEntities = false, bool enableTestCombat = false, bool enablePheasantPreview = false,
-        bool enablePheasantResponse = false)
+        bool enablePheasantResponse = false, TimeSpan? testRespawnDelay = null,
+        TimeProvider? clock = null)
     {
         _entryPoint = verifiedEntryPoint ??
             new WorldEntryLocation(0, TestScene, 0, 0, "static-gmtest-sandbox");
@@ -65,6 +69,10 @@ public sealed class WorldSessionRegistry
         if (enablePheasantResponse && !enablePheasantPreview)
             throw new ArgumentException("Pheasant response requires the Pheasant preview.");
         _pheasantResponse = enablePheasantResponse;
+        if (testRespawnDelay is { } delay && (!enableTestCombat || delay < TimeSpan.FromSeconds(1) || delay > TimeSpan.FromMinutes(10)))
+            throw new ArgumentException("Test respawn requires combat and an explicit delay of 1 to 600 seconds.");
+        _testRespawnDelay = testRespawnDelay;
+        _clock = clock ?? TimeProvider.System;
         _entities = enableTestEntities ? BuildTestEntities(enablePheasantPreview) : [];
     }
 
@@ -188,6 +196,7 @@ public sealed class WorldSessionRegistry
                     p.Y >= originY && p.Y < originY + size)
                 .OrderBy(p => p.CharacterId).Take(peerLimit + 1)
                 .Select(p => new WorldPeer(p.CharacterId, p.Name, p.X, p.Y)).ToArray();
+            RefreshTestMonsterUnderLock();
             const int entityLimit = 16;
             var entities = _entities.Where(e => e.MapId == current.MapId &&
                 e.X >= originX && e.X < originX + size &&
@@ -234,6 +243,7 @@ public sealed class WorldSessionRegistry
                 current.LeaseId != lease.LeaseId ||
                 current.TransportSessionId != lease.TransportSessionId)
                 return null;
+            RefreshTestMonsterUnderLock();
             int index = Array.FindIndex(_entities, e => e.Id == entityId &&
                 e.Kind == WorldEntityKind.Monster && e.MapId == current.MapId);
             if (index < 0) return null;
@@ -248,8 +258,27 @@ public sealed class WorldSessionRegistry
             var response = _pheasantResponse && remaining > 0
                 ? new GmtestMonsterResponse(max - remaining, current.X, current.Y) : null;
             _entities[index] = monster with { Health = remaining, Response = response };
+            if (remaining == 0 && _testRespawnDelay.HasValue)
+                _testMonsterDeathTimestamp = _clock.GetTimestamp();
             return new GmtestMonsterHit(monster.Id, hp - remaining, remaining, max, remaining == 0);
         }
+    }
+
+    // Materialize a due respawn only on authoritative world access, under the
+    // existing lock. No client clock or client command can shorten the delay.
+    // A fresh entity ID fences delayed attacks against the previous incarnation.
+    private void RefreshTestMonsterUnderLock()
+    {
+        if (_testRespawnDelay is not { } delay || _testMonsterDeathTimestamp is not long death ||
+            _clock.GetElapsedTime(death) < delay)
+            return;
+        int index = Array.FindIndex(_entities, e => e.Kind == WorldEntityKind.Monster && e.Health == 0);
+        if (index < 0) return;
+        var dead = _entities[index];
+        // Fail closed rather than wrap and reuse an old ID.
+        if (dead.Id == uint.MaxValue || dead.MaxHealth is not int maximum) return;
+        _entities[index] = dead with { Id = dead.Id + 1, Health = maximum, Response = null };
+        _testMonsterDeathTimestamp = null;
     }
 
     public bool Leave(WorldEntry? entry)
