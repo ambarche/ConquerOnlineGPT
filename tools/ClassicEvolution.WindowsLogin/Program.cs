@@ -359,12 +359,12 @@ internal sealed class LoginForm : Form
     private async Task ProbeTerrainAndMovementAsync(string? output)
     {
         if (!_terrain.CanPresent || !_terrain.Visible) throw new InvalidDataException("Verified terrain and character required.");
-        _terrainBefore = _terrain.Anchor;
+        _terrainBefore = _terrain.SpriteAnchor;
         using var first = CaptureTerrain();
         _collisionOnly.Checked = true;
         await ProbeMovementAsync(output);
         _collisionOnly.Checked = false;
-        _terrainAfter = _terrain.Anchor;
+        _terrainAfter = _terrain.SpriteAnchor;
         if (!_terrain.Visible || _terrainAfter == _terrainBefore || _terrainAfter != TerrainView.Project(_map.Player))
             throw new InvalidDataException("Terrain position mismatch.");
         using var second = CaptureTerrain();
@@ -540,9 +540,9 @@ internal sealed class TerrainView : Control
 {
     private Bitmap? _terrain, _character;
     private Point? _position;
-    public Point Anchor => _position is Point p ? Project(p) : Point.Empty;
+    public Point SpriteAnchor => _position is Point p ? Project(p) : Point.Empty;
     public bool CanPresent => _terrain is not null && _character is not null &&
-        _position.HasValue && Anchor.X is >=32 and <736 && Anchor.Y is >=80 and <512;
+        _position.HasValue && SpriteAnchor.X is >=32 and <736 && SpriteAnchor.Y is >=80 and <512;
 
     public TerrainView() { DoubleBuffered = true; BackColor = Color.FromArgb(17,24,39); }
 
@@ -562,14 +562,14 @@ internal sealed class TerrainView : Control
     {
         g.DrawImage(_terrain!, new Rectangle(0,0,768,512));
     }
-    private Rectangle SpriteBounds => new(Anchor.X-32,Anchor.Y-79,64,80);
+    private Rectangle SpriteBounds => new(SpriteAnchor.X-32,SpriteAnchor.Y-79,64,80);
     protected override void OnPaint(PaintEventArgs e)
     {
         base.OnPaint(e);
         if (!CanPresent) return;
         DrawTerrain(e.Graphics);
         using var shadow = new SolidBrush(Color.FromArgb(248,200,106));
-        e.Graphics.FillEllipse(shadow,Anchor.X-6,Anchor.Y-6,12,12);
+        e.Graphics.FillEllipse(shadow,SpriteAnchor.X-6,SpriteAnchor.Y-6,12,12);
         e.Graphics.DrawImage(_character!,SpriteBounds);
     }
 
@@ -583,7 +583,7 @@ internal sealed class TerrainView : Control
         var bounds=SpriteBounds;
         int matching=0, changed=0;
         for(int y=0;y<512;y+=8) for(int x=0;x<768;x+=8)
-            if(!bounds.Contains(x,y) && Math.Abs(x-Anchor.X)>7 && Math.Abs(y-Anchor.Y)>7 &&
+            if(!bounds.Contains(x,y) && Math.Abs(x-SpriteAnchor.X)>7 && Math.Abs(y-SpriteAnchor.Y)>7 &&
                 rendered.GetPixel(x,y).ToArgb()==background.GetPixel(x,y).ToArgb()) matching++;
         for(int y=bounds.Top;y<bounds.Bottom-12;y++) for(int x=bounds.Left;x<bounds.Right;x++)
             if(rendered.GetPixel(x,y).ToArgb()!=background.GetPixel(x,y).ToArgb()) changed++;
