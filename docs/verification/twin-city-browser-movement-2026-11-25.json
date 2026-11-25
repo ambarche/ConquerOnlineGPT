@@ -1,0 +1,61 @@
+{
+  "date": "2026-11-25",
+  "source_commit": "0cf74986cdf388c0b6694924a22d6733847d4af2",
+  "merge_commit": "6e044a1886f3fc9d34d2f613f8b0448a52f25dc1",
+  "pr": 17,
+  "ci": {
+    "run": 45530511225,
+    "job": 138924338931,
+    "conclusion": "success",
+    "collision": "synthetic fixtures"
+  },
+  "windows": {
+    "device": "authorized Ambaroski",
+    "snapshot_selected_sha256": "78/78 PASS before local harness changes",
+    "server_release_build": "PASS, 0 warnings, 0 errors",
+    "local_harness_build": "PASS, 0 warnings, 0 errors",
+    "database": "private PostgreSQL 18.6 loopback",
+    "browser": "Chrome/158.0.8127.37 headless",
+    "map": "attested physical 5517 assets",
+    "mapId": 1002,
+    "spawn": [
+      430,
+      380
+    ],
+    "steps": [
+      [
+        431,
+        380
+      ],
+      [
+        431,
+        381
+      ],
+      [
+        430,
+        381
+      ],
+      [
+        430,
+        380
+      ]
+    ],
+    "leave": "PASS",
+    "ui": "actual Chrome DOM buttons + real server responses",
+    "process_exit": 0,
+    "private_db_stopped": true,
+    "postmaster_pid_exists": false,
+    "private_db_listening": false
+  },
+  "harness": {
+    "chrome": "docs/verification/twin-city-chrome-movement-probe.cjs.txt",
+    "process": "docs/verification/twin-city-chrome-process-probe.cs.txt",
+    "notes": "Archived exact local test helper sources as text; C# helper replaces Program.cs only in isolated copy of existing physical probe tool; JS helper placed at snapshot root. Credentials generated at runtime and not recorded. Not production code."
+  },
+  "limitations": [
+    "native 5517 not tested",
+    "no graphical world rendering",
+    "physical collision rejection not tested in browser",
+    "no final speed/Old Jump/combat/persistent location"
+  ]
+}
