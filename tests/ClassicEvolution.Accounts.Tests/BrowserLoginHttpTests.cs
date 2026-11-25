@@ -2169,6 +2169,57 @@ public sealed class BrowserLoginHttpTests
 
     [Fact]
     [Trait("Category", "RealDatabase")]
+    public async Task ShopPurchaseIsAtomicAndReplaySafe()
+    {
+        string connection=Environment.GetEnvironmentVariable("CLASSIC_EVOLUTION_GMTEST_DATABASE")
+            ?? throw new InvalidOperationException("Real test PostgreSQL required.");
+        await using var accounts=await PostgresAccountStore.OpenAsync(connection,"gmtest");
+        var hasher=new Pbkdf2PasswordHasher();
+        string aAccount=await accounts.CreateAsync("shop-"+Guid.NewGuid().ToString("N"),hasher.Hash("fixture-only"));
+        string bAccount=await accounts.CreateAsync("shop-"+Guid.NewGuid().ToString("N"),hasher.Hash("fixture-only"));
+        await using var characters=await PostgresCharacterStore.OpenAsync(connection,"gmtest");
+        var a=(await characters.CreateAsync(aAccount,"B"+Guid.NewGuid().ToString("N")[..12],ClassicEvolution.Gameplay.PlayableClass.Trojan))!;
+        var b=(await characters.CreateAsync(bAccount,"B"+Guid.NewGuid().ToString("N")[..12],ClassicEvolution.Gameplay.PlayableClass.Trojan))!;
+        await using var items=await PostgresItemStore.OpenAsync(connection,"gmtest");
+        await using var silver=await PostgresSilverLedger.OpenAsync(connection,"gmtest");
+        TestDropIntent Intent(Guid owner)=>new(Guid.NewGuid(),owner,1002,4,4);
+        var purchase=Intent(a.Id);
+        Assert.Null(items.TryPurchaseTestToken(purchase,1,5,silver));
+        Assert.Empty(items.ReadInventory(a.Id)!);
+        Assert.Equal(0L,silver.ReadBalance(a.Id));
+        var reward=Intent(a.Id);
+        Assert.NotNull(items.TrySettleCombined(reward,tx=>
+            characters.ApplyGmtestProgress(tx,reward.GrantId,a.Id,7,[]),
+            tx=>silver.ApplyCredit(tx,reward.GrantId,a.Id,11)));
+        // Existing drop grant cannot be reused as a purchase; debit rolls back.
+        Assert.Null(items.TryPurchaseTestToken(reward,1,5,silver));
+        Assert.Equal(11L,silver.ReadBalance(a.Id));
+        var occupied=items.TryCreateDrop(Intent(a.Id))!;
+        Assert.NotNull(items.TryPickup(a.Id,occupied.ItemId,1002,1,(_,_)=>true));
+        Assert.Null(items.TryPurchaseTestToken(purchase,1,5,silver));
+        Assert.Equal(11L,silver.ReadBalance(a.Id));
+        Assert.NotNull(items.TryMoveWarehouse(a.Id,occupied.ItemId,0,true,1,1));
+        var results=await Task.WhenAll(Enumerable.Range(0,8).Select(_=>Task.Run(()=>items.TryPurchaseTestToken(purchase,1,5,silver))));
+        var receipt=Assert.IsType<TestPurchaseReceipt>(results[0]);
+        Assert.All(results,x=>Assert.Equal(receipt,x));
+        Assert.Equal(6L,silver.ReadBalance(a.Id));
+        Assert.Equal(receipt.ItemId,Assert.Single(items.ReadInventory(a.Id)!).ItemId);
+        Assert.Null(items.TryPurchaseTestToken(purchase,1,6,silver));
+        Assert.Null(items.TryPurchaseTestToken(purchase with { CharacterId=b.Id },1,5,silver));
+        Assert.Null(items.TryPurchaseTestToken(Intent(a.Id),1,5,silver));
+        Assert.Equal(6L,silver.ReadBalance(a.Id));
+        Assert.Equal(0L,silver.ReadBalance(b.Id));
+        Assert.Empty(items.ReadInventory(b.Id)!);
+        Assert.DoesNotContain(items.ReadGround(1002,4,4,1)!,x=>x.ItemId==receipt.ItemId);
+        await using var reopenedItems=await PostgresItemStore.OpenAsync(connection,"gmtest");
+        await using var reopenedSilver=await PostgresSilverLedger.OpenAsync(connection,"gmtest");
+        Assert.Equal(receipt,reopenedItems.TryPurchaseTestToken(purchase,1,5,reopenedSilver));
+        Assert.Equal(receipt.ItemId,Assert.Single(reopenedItems.ReadInventory(a.Id)!).ItemId);
+        Assert.Equal(6L,reopenedSilver.ReadBalance(a.Id));
+    }
+
+    [Fact]
+    [Trait("Category", "RealDatabase")]
     public async Task WarehouseAndTradePreserveOriginRejectFullCapacityAndSerializeAcceptance()
     {
         string connection=Environment.GetEnvironmentVariable("CLASSIC_EVOLUTION_GMTEST_DATABASE")
