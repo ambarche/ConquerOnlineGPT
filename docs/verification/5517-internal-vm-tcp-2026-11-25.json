@@ -38,7 +38,8 @@
     "actual_observer_connection_source": "169.254.68.168 (host self-connect to own internal adapter, NOT the VM)",
     "actual_observer_from_VM": "NOT YET TESTED",
     "observer_terminated": true,
-    "port_15117_no_longer_listening": true
+    "port_15117_no_longer_listening": true,
+    "windows_focused_tests": "11/11 PASS (locked restore)"
   },
   "limitations": {
     "native_5517_client_executed": false,
@@ -53,5 +54,22 @@
     "network_forwarding_changed": false,
     "vm_native_client_launch_approved": false,
     "game_playable": false
+  },
+  "delivery": {
+    "pull_request_number": 14,
+    "feature_branch": "feature/5517-internal-gmtest-bind-v1",
+    "private_source_manifest": "SOURCE_MANIFEST.sha256"
+  },
+  "ci": {
+    "run_id": 45527923686,
+    "job_id": 138915764884,
+    "status": "SUCCESS",
+    "locked_solution_restore": "PASS",
+    "release_solution_build": "PASS 0 warnings / 0 errors",
+    "real_postgresql_browser_regression": "12/12 PASS",
+    "external_physical_process_probe_build": "PASS 0 warnings / 0 errors",
+    "internal_bind_policy_tests": "11/11 PASS",
+    "legacy_client_preflight_tests": "3/3 PASS",
+    "native_client_protocol_test": "NOT RUN"
   }
 }
