@@ -1,0 +1,57 @@
+{
+  "date": "2026-11-25",
+  "phase": "5517 private Hyper-V GMTest network binding, no client execution",
+  "source_main": "6879862a89d770d81ffdd464f2e819abcc44fd82",
+  "environment": "Owner-authorized Ambaroski Windows host and running Conquer5517_test VM",
+  "network": {
+    "host_internal_switch": "New Virtual Switch",
+    "switch_type": "Internal network (confirmed in Hyper-V Manager)",
+    "host_interface": "vEthernet (New Virtual Switch)",
+    "host_ip": "169.254.68.168",
+    "host_default_gateway": null,
+    "host_ip_forwarding": "Disabled",
+    "hyperv_nat_for_switch": "none observed",
+    "guest_ip": "169.254.11.86",
+    "guest_gateway": null,
+    "guest_default_ipv4_route": "none observed",
+    "arp_guest_sees_host": "00-15-5D-64-7A-01 (Probe)",
+    "arp_host_sees_guest": "00-15-5D-64-7A-00",
+    "icmp": "timed out; ICMP is not the TCP acceptance gate"
+  },
+  "private_vm_to_host_tcp": {
+    "listener": "temporary test-only TcpListener bound to 169.254.68.168:15117",
+    "vm_client": "PowerShell Test-NetConnection",
+    "tcp_test_succeeded": true,
+    "vm_source_ip": "169.254.11.86",
+    "host_accepted": "GMTEST_INTERNAL_TCP_CONNECTION_ACCEPTED_FROM 169.254.11.86:49680",
+    "listener_exit_code": 0,
+    "listener_stopped": true,
+    "interpretation": "Real VM-to-host TCP transport succeeded; not a Conquer client login"
+  },
+  "gmtest_seed_observer": {
+    "feature": "--private-bind-ip 169.254.68.168 --login-port 15117",
+    "source_module": "existing ClassicEvolution.GMTest, using existing ClassicEvolution.Protocol5517 observer and Transport listener",
+    "security": "Only explicitly requested 169.254/16 IPv4 on an active gateway-free Windows Hyper-V vEthernet adapter, excluding Default Switch. Default remains 127.0.0.1.",
+    "windows_release_build": "PASS 0 warnings / 0 errors",
+    "negative_public_bind": "8.8.8.8 REJECTED, process exit code 2",
+    "positive_private_bind": "PASS, TCP connected, seed length 8 bytes, audit: gmtest_5517_probe_started + SeedSent + NoClientResponse + completed transport",
+    "actual_observer_connection_source": "169.254.68.168 (host self-connect to own internal adapter, NOT the VM)",
+    "actual_observer_from_VM": "NOT YET TESTED",
+    "observer_terminated": true,
+    "port_15117_no_longer_listening": true
+  },
+  "limitations": {
+    "native_5517_client_executed": false,
+    "actual_5517_client_handshake": "NOT TESTED",
+    "native_5517_login": "NOT TESTED",
+    "revoked_client_signer": "UNRESOLVED",
+    "Server_dat_external_endpoint": "UNMODIFIED",
+    "client_binary_patching": false,
+    "firewall_changed": false,
+    "portproxy_changed": false,
+    "nat_changed": false,
+    "network_forwarding_changed": false,
+    "vm_native_client_launch_approved": false,
+    "game_playable": false
+  }
+}
