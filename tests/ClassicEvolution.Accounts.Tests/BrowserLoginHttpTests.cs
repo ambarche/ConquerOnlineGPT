@@ -1,3 +1,4 @@
+using ClassicEvolution.Economy;
 using Npgsql;
 using System.Security.Cryptography;
 using ClassicEvolution.Items.Postgres;
@@ -1953,6 +1954,172 @@ public sealed class BrowserLoginHttpTests
         Assert.Equal(1L, (long)(await migration.ExecuteScalarAsync())!);
         await using var receipts = new NpgsqlCommand("SELECT count(*) FROM gmtest_equipment_moves", verify);
         Assert.Equal(2L, (long)(await receipts.ExecuteScalarAsync())!);
+    }
+
+    [Fact]
+    [Trait("Category", "RealDatabase")]
+    public async Task SilverSkillWarehouseTradeAndRebornUseAuthenticatedNetworkAndDurableState()
+    {
+        string connection = Environment.GetEnvironmentVariable("CLASSIC_EVOLUTION_GMTEST_DATABASE")
+            ?? throw new InvalidOperationException("Real test PostgreSQL required.");
+        string suffix=Guid.NewGuid().ToString("N")[..12], loginA="slices-a-"+suffix, loginB="slices-b-"+suffix;
+        const string password="slices-fixture-only";
+        var hasher=new Pbkdf2PasswordHasher();
+        Guid aId,bId,itemId=Guid.Empty,offerId=Guid.Empty;
+        await using(var accounts=await PostgresAccountStore.OpenAsync(connection,"gmtest"))
+        await using(var characters=await PostgresCharacterStore.OpenAsync(connection,"gmtest"))
+        {
+            string a=await accounts.CreateAsync(loginA,hasher.Hash(password)), b=await accounts.CreateAsync(loginB,hasher.Hash(password));
+            aId=(await characters.CreateAsync(a,"A"+suffix,ClassicEvolution.Gameplay.PlayableClass.Trojan))!.Id;
+            bId=(await characters.CreateAsync(b,"B"+suffix,ClassicEvolution.Gameplay.PlayableClass.WaterTaoist))!.Id;
+        }
+        using var deadline=new CancellationTokenSource(TimeSpan.FromSeconds(60));var ct=deadline.Token;
+        async Task<JsonElement> Command(ClientWebSocket socket,object cmd,string status)
+        {
+            await SendJsonAsync(socket,cmd,ct);using var reply=await ReceiveJsonAsync(socket,ct);
+            Assert.Equal(status,reply.RootElement.GetProperty("status").GetString());
+            return reply.RootElement.Clone();
+        }
+        async Task<ClientWebSocket> Enter(int port,string login,Guid id)
+        {
+            using var http=new HttpClient{BaseAddress=new Uri($"http://127.0.0.1:{port}")};
+            using var result=await http.PostAsJsonAsync("/api/login",new{login,password},ct);
+            Assert.Equal(HttpStatusCode.OK,result.StatusCode);
+            using var credentials=JsonDocument.Parse(await result.Content.ReadAsStringAsync(ct));
+            var socket=await ConnectSocketAsync(port,ct);
+            try
+            {
+                await SendTokenAsync(socket,credentials.RootElement.GetProperty("handoffToken").GetString()!,ct);
+                using var connected=await ReceiveJsonAsync(socket,ct);
+                Assert.Equal("Connected",connected.RootElement.GetProperty("status").GetString());
+                await Command(socket,new{action="selectCharacter",characterId=id},"CharacterSelected");
+                await Command(socket,new{action="enterWorld"},"WorldEntered");return socket;
+            }
+            catch{socket.Dispose();throw;}
+        }
+        async Task Phase(Func<ClientWebSocket,ClientWebSocket,RespawnTestClock,Task> scenario)
+        {
+            await using var accounts=await PostgresAccountStore.OpenAsync(connection,"gmtest");
+            await using var characters=await PostgresCharacterStore.OpenAsync(connection,"gmtest");
+            await using var items=await PostgresItemStore.OpenAsync(connection,"gmtest");
+            await using var silver=await PostgresSilverLedger.OpenAsync(connection,"gmtest");
+            var handoff=new HandoffTicketStore();var auth=new AuthenticationService(accounts,hasher,new RecordingAuditSink(),handoff,hasher.Hash("dummy-slices"));
+            using var bytes=new MemoryStream(BuildSpawnFloorFixture(null));var floor=DMapFloor.Read(bytes);var clock=new RespawnTestClock();
+            var world=new WorldSessionRegistry(TwinCityWorldEntryLoader.ValidatePortalForGmtest(floor,4,4),floor,
+                enableTestEntities:true,enableTestCombat:true,clock:clock,testSkillCooldown:TimeSpan.FromSeconds(2),
+                testKillExperience:7,settleCombined:(intent,amount)=>items.TrySettleCombined(intent,tx=>
+                    characters.ApplyGmtestProgress(tx,intent.GrantId,intent.CharacterId,amount,[]),
+                    tx=>silver.ApplyCredit(tx,intent.GrantId,intent.CharacterId,11)));
+            int port=FindAvailablePort();
+            await using var host=await BrowserLoginHost.StartAsync(port,auth,handoff,characters,worldRegistry:world,
+                items:items,testInventoryCapacity:1,testEquipment:true,silverLedger:silver,warehouseCapacity:1,testTrade:true);
+            using var a=await Enter(port,loginA,aId);using var b=await Enter(port,loginB,bId);
+            await scenario(a,b,clock);
+            await a.CloseAsync(WebSocketCloseStatus.NormalClosure,"fixture complete",ct);
+            await b.CloseAsync(WebSocketCloseStatus.NormalClosure,"fixture complete",ct);
+        }
+        async Task<long> Silver(ClientWebSocket socket)=>
+            (await Command(socket,new{action="readSilver",characterId=aId},"SilverBalance")).GetProperty("silver").GetInt64();
+        async Task<JsonElement[]> Items(ClientWebSocket socket,string action,string status)=>
+            (await Command(socket,new{action,characterId=aId},status)).GetProperty("items").EnumerateArray().ToArray();
+        await Phase(async(a,b,clock)=>
+        {
+            Assert.Equal(0L,await Silver(a));Assert.Equal(0L,await Silver(b));
+            var reborn=await Command(a,new{action="rebornEligibility",level=130,completedRebirths=0,characterId=bId},"RebornEligibility");
+            Assert.False(reborn.GetProperty("eligible").GetBoolean());Assert.Equal(120,reborn.GetProperty("minimumLevel").GetInt32());
+            Assert.False(reborn.GetProperty("mutationEnabled").GetBoolean());Assert.Equal(6,reborn.GetProperty("availableClasses").GetArrayLength());
+            Assert.Equal(110,(await Command(b,new{action="rebornEligibility"},"RebornEligibility")).GetProperty("minimumLevel").GetInt32());
+            await Command(a,new{action="useTestSkill",entityId=2},"MonsterAttackDenied");
+            await Command(a,new{action="move",direction="south"},"WorldMoved");
+            var hit=await Command(a,new{action="useTestSkill",entityId=2,damage=99999},"MonsterHit");
+            Assert.Equal(2,hit.GetProperty("health").GetInt32());
+            await Command(a,new{action="useTestSkill",entityId=2},"MonsterAttackDenied");
+            clock.Advance(TimeSpan.FromSeconds(2));
+            await Command(a,new{action="useTestSkill",entityId=2},"MonsterHit");
+            clock.Advance(TimeSpan.FromSeconds(2));
+            var killed=await Command(a,new{action="useTestSkill",entityId=2,silver=999999},"MonsterHit");
+            Assert.Equal(11L,killed.GetProperty("silver").GetInt64());Assert.Equal(7L,killed.GetProperty("totalExperience").GetInt64());
+            itemId=killed.GetProperty("drop").GetProperty("id").GetGuid();
+            await Command(a,new{action="attackMonster",entityId=2},"MonsterAttackDenied");
+            Assert.Equal(11L,await Silver(a));Assert.Equal(0L,await Silver(b));
+            await Command(a,new{action="pickupItem",itemId},"ItemPickedUp");
+            await Command(a,new{action="depositWarehouse",itemId,revision=0},"WarehouseDenied");
+            await Command(a,new{action="move",direction="north"},"WorldMoved");
+            await Command(a,new{action="move",direction="east"},"WorldMoved");
+            var deposit=(await Command(a,new{action="depositWarehouse",itemId,revision=0},"ItemDeposited")).GetProperty("item");
+            Assert.Equal(1L,deposit.GetProperty("revision").GetInt64());
+            Assert.Empty(await Items(a,"listInventory","Inventory"));
+            Assert.Equal(itemId,Assert.Single(await Items(a,"listWarehouse","Warehouse")).GetProperty("id").GetGuid());
+            Assert.Empty(await Items(b,"listWarehouse","Warehouse"));
+            await Command(a,new{action="equipItem",itemId,revision=1},"EquipmentDenied");
+            await Command(a,new{action="pickupItem",itemId},"PickupDenied");
+            await Command(a,new{action="offerTrade",recipientId=bId,itemId,revision=1},"TradeDenied");
+        });
+        await Phase(async(a,b,clock)=>
+        {
+            Assert.Equal(11L,await Silver(a));Assert.Equal(itemId,Assert.Single(await Items(a,"listWarehouse","Warehouse")).GetProperty("id").GetGuid());
+            await Command(a,new{action="move",direction="east"},"WorldMoved");
+            var withdrawn=(await Command(a,new{action="withdrawWarehouse",itemId,revision=1},"ItemWithdrawn")).GetProperty("item");
+            Assert.Equal(2L,withdrawn.GetProperty("revision").GetInt64());
+            await Command(a,new{action="withdrawWarehouse",itemId,revision=1},"ItemWithdrawn");
+            await Command(a,new{action="depositWarehouse",itemId,revision=0},"WarehouseDenied");
+            var offer=(await Command(a,new{action="offerTrade",recipientId=bId,itemId,revision=2},"TradeOffered")).GetProperty("offer");
+            offerId=offer.GetProperty("id").GetGuid();
+            await Command(a,new{action="acceptTrade",senderId=bId,offerId},"TradeDenied");
+            var listed=await Command(b,new{action="listTradeOffers"},"TradeOffers");
+            Assert.Equal(offerId,Assert.Single(listed.GetProperty("offers").EnumerateArray()).GetProperty("id").GetGuid());
+            await Command(b,new{action="acceptTrade",senderId=aId,offerId},"TradeAccepted");
+            await Command(b,new{action="acceptTrade",senderId=aId,offerId},"TradeAccepted");
+            Assert.Empty(await Items(a,"listInventory","Inventory"));
+            Assert.Equal(itemId,Assert.Single(await Items(b,"listInventory","Inventory")).GetProperty("id").GetGuid());
+            await Command(a,new{action="cancelTrade",offerId},"TradeDenied");
+            Assert.Equal(11L,await Silver(a));Assert.Equal(0L,await Silver(b));
+        });
+        await Phase(async(a,b,clock)=>
+        {
+            Assert.Empty(await Items(a,"listInventory","Inventory"));Assert.Empty(await Items(a,"listWarehouse","Warehouse"));
+            var item=Assert.Single(await Items(b,"listInventory","Inventory"));
+            Assert.Equal(itemId,item.GetProperty("id").GetGuid());Assert.Equal(3L,item.GetProperty("revision").GetInt64());
+            Assert.Equal(11L,await Silver(a));Assert.Equal(0L,await Silver(b));
+            Assert.Empty((await Command(b,new{action="listTradeOffers"},"TradeOffers")).GetProperty("offers").EnumerateArray());
+        });
+        // Seed only this disposable test character, never a production Reborn mutation.
+        await using(var db=new NpgsqlConnection(connection))
+        {
+            await db.OpenAsync(ct);
+            await using var update=new NpgsqlCommand("UPDATE characters SET level=130,completed_rebirths=2 WHERE realm_id='gmtest' AND character_id=$1",db);
+            update.Parameters.AddWithValue(aId);Assert.Equal(1,await update.ExecuteNonQueryAsync(ct));
+        }
+        await Phase(async(a,b,clock)=>
+        {
+            var reborn=await Command(a,new{action="rebornEligibility",completedRebirths=0},"RebornEligibility");
+            Assert.Equal(2,reborn.GetProperty("completedRebirths").GetInt32());
+            Assert.False(reborn.GetProperty("eligible").GetBoolean());Assert.Equal(JsonValueKind.Null,reborn.GetProperty("minimumLevel").ValueKind);
+        });
+    }
+
+    [Fact]
+    [Trait("Category", "RealDatabase")]
+    public async Task SilverCreditSharesKillTransactionAndIsIdempotent()
+    {
+        string connection=Environment.GetEnvironmentVariable("CLASSIC_EVOLUTION_GMTEST_DATABASE")
+            ?? throw new InvalidOperationException("Real test PostgreSQL required.");
+        await using var accounts=await PostgresAccountStore.OpenAsync(connection,"gmtest");
+        var hasher=new Pbkdf2PasswordHasher();
+        string account=await accounts.CreateAsync("silver-"+Guid.NewGuid().ToString("N"),hasher.Hash("fixture-only"));
+        await using var characters=await PostgresCharacterStore.OpenAsync(connection,"gmtest");
+        var a=(await characters.CreateAsync(account,"S"+Guid.NewGuid().ToString("N")[..12],ClassicEvolution.Gameplay.PlayableClass.Trojan))!;
+        await using var items=await PostgresItemStore.OpenAsync(connection,"gmtest");
+        await using var silver=await PostgresSilverLedger.OpenAsync(connection,"gmtest");
+        var intent=new TestDropIntent(Guid.NewGuid(),a.Id,1002,4,6);
+        TestCombinedReward? Settle(long amount)=>items.TrySettleCombined(intent,tx=>
+            characters.ApplyGmtestProgress(tx,intent.GrantId,a.Id,7,[]),tx=>silver.ApplyCredit(tx,intent.GrantId,a.Id,amount));
+        Assert.Null(Settle(0));Assert.Equal(0L,silver.ReadBalance(a.Id));Assert.Equal(0L,(await characters.SelectAsync(account,a.Id))!.Experience);
+        Assert.DoesNotContain(items.ReadGround(1002,4,6,1)!,x=>x.Intent.GrantId==intent.GrantId);
+        var results=await Task.WhenAll(Enumerable.Range(0,8).Select(_=>Task.Run(()=>Settle(11))));
+        var first=Assert.IsType<TestCombinedReward>(results[0]);Assert.Equal(11L,first.Silver);
+        Assert.All(results,x=>Assert.Equal(first,x));Assert.Null(Settle(12));Assert.Equal(11L,silver.ReadBalance(a.Id));
+        Assert.Equal(7L,(await characters.SelectAsync(account,a.Id))!.Experience);
     }
 
     private sealed class RespawnTestClock : TimeProvider
