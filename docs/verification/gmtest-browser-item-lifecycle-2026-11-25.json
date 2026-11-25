@@ -1,0 +1,54 @@
+{
+  "date": "2026-11-25",
+  "source": "0bfa64208395fcf3b2e5ea4546d018b7d54d94fb",
+  "merge": "662bc8029cfb8c4e040ee25dc5d5a77dd5451235",
+  "pr": 40,
+  "ci": {
+    "run": 45645732019,
+    "job": 139316124518,
+    "result": "PASS",
+    "groups": [
+      35,
+      11,
+      3,
+      8
+    ],
+    "test": "TwoAuthenticatedBrowserSessionsSeeActivePeersAndSharedTestEntities",
+    "durationSeconds": 13,
+    "chromeProbe": "tests/ClassicEvolution.Accounts.Tests/npc-browser-probe.cjs",
+    "artifact": {
+      "id": 15036284590,
+      "name": "gmtest-item-equipment-proof",
+      "zipBytes": 87826
+    }
+  },
+  "scenario": {
+    "realChrome": true,
+    "realHttpWebSocket": true,
+    "realPostgres": true,
+    "syntheticMap": true,
+    "syntheticToken": true,
+    "kill": true,
+    "pickupSameId": true,
+    "groundRemoved": true,
+    "equipExclusive": true,
+    "reentryEquipment": true,
+    "unequipSameId": true,
+    "refresh": true,
+    "leaveClearsUI": true
+  },
+  "windows": {
+    "build": "0 errors / 0 warnings",
+    "exit": 0,
+    "verifiedChangedGitBlob": "d21183f4e2bf1683240a99429d050e36910408c7",
+    "ownerHTTP": 200
+  },
+  "limits": [
+    "no physical Windows browser run",
+    "no full OS process restart in new UI test",
+    "no original native client or production equipment",
+    "screenshot captured and uploaded, not independently visually reviewed",
+    "owner unchanged",
+    "no full snapshot hash audit"
+  ]
+}
