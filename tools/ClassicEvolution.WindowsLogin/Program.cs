@@ -519,7 +519,7 @@ internal sealed class LoginForm : Form
                 physicalMap = _probeMapId, acceptedSteps = _probeSteps, blockedStep = _probeBlocked, renderedMarker = true,
                 terrainRendered = true, characterRendered = true, terrainMoved = true, terrainCleared = true,
                 terrainBefore = _terrainBefore, terrainAfter = _terrainAfter,
-                walkRendered = true, walkDistinctFrames = _walkFrames, walkBlockedUnchanged = true, walkCleared = true, testJumpAccepted=true, testJumpCooldownDenied=true, testJumpRangeDenied=true, testJumpBlockedDenied=_probeJumpBlocked, jumpDistinctFrames=_jumpFrames, jumpFinalLanding=true, jumpCleared=true, combatHp=_combatHp, combatExperience=_combatExperience, combatSilver=_combatSilver, combatDropPersisted=true, combatRangeDenied=true, pickupRangeDenied=true, pickupSameIdentity=true, pickupReplayDenied=true, inventoryReconnect=true }));
+                walkRendered = true, walkDistinctFrames = _walkFrames, walkBlockedUnchanged = true, walkCleared = true, testJumpAccepted=true, testJumpCooldownDenied=true, testJumpRangeDenied=true, testJumpBlockedDenied=_probeJumpBlocked, jumpDistinctFrames=_jumpFrames, jumpFinalLanding=true, jumpCleared=true, combatHp=_combatHp, combatExperience=_combatExperience, combatSilver=_combatSilver, combatDropPersisted=true, combatRangeDenied=true, pickupRangeDenied=true, pickupSameIdentity=true, pickupReplayIdempotent=true, inventoryReconnect=true }));
             ProbeExitCode = 0;
         }
         catch (Exception ex) { if (output is not null) File.WriteAllText(output,
@@ -620,8 +620,10 @@ internal sealed class LoginForm : Form
             return entry;
         }
         var before=Check();
+        // The existing owner returns the same receipt on an already-picked item.
+        _status.Text="Testing pickup replay...";
         await CommandAsync("pickupItem",new {action="pickupItem",itemId=item.Id});
-        await UntilAsync("Item unavailable, out of reach, or inventory full.");
+        await UntilAsync("Item picked up.");
         if(Check()!=before) throw new InvalidDataException("Replay mutated inventory.");
         _leave.PerformClick(); await UntilAsync("Left GMTest world.");
         if(_inventoryList.Items.Count!=0 || _itemsPanel.Visible) throw new InvalidDataException("Inventory leaked after leave.");
