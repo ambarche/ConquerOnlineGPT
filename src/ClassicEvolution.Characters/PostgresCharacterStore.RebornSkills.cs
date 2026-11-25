@@ -57,7 +57,7 @@ public sealed partial class PostgresCharacterStore
         GmtestWaterSkill skill, CancellationToken cancellationToken = default)
     {
         if (_realm != "gmtest" || characterId == Guid.Empty ||
-            skill is not (GmtestWaterSkill.Cure or GmtestWaterSkill.MagicShield)) return false;
+            skill is not (GmtestWaterSkill.Cure or GmtestWaterSkill.MagicShield or GmtestWaterSkill.Stigma)) return false;
         Guid owner = ParseAccount(accountId);
         await using var cmd = _source.CreateCommand("""
             SELECT EXISTS (
