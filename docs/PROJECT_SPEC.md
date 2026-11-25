@@ -8,7 +8,7 @@ values live in their dedicated documents and are not silently promoted here.
 
 Build a stable, modular and maintainable C# Conquer Online private server intended
 for eventual public use. The identity is Classic 5165 gameplay and atmosphere with
-5065-style Old Jump, controlled long-term progression, a valuable player economy,
+5165-style Jump, controlled long-term progression, a valuable player economy,
 active PvP/PvE/Boss/Guild content and persistent characters without routine wipes.
 It is not a copied legacy server and must not depend on blind source merging.
 
@@ -79,7 +79,7 @@ during endpoint research.
 | Current confirmed item cap | Plus +9 and Minus -5 (damage-reduction magnitude 0..5) |
 | Potency | Display only; no damage, attack, defense, hit/avoid, PvP/PvE, skill or eligibility effect |
 | VIP | None, VIP1, VIP2, VIP3; only VIP1..3 may use Auto Hunt |
-| Old Jump | 5065-style behavior and appearance; exact timing/animation/collision require measured reference evidence |
+| Jump | 5165-style behavior and appearance; exact timing/animation/collision require measured reference evidence |
 
 The +9/-5 values are the current confirmed system maxima, not a promise that they
 are available from launch. Evolution-stage availability is `PROPOSED`. Do not

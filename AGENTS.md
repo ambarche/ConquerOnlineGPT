@@ -25,7 +25,7 @@ tests or analyses without cause. After a verified logical slice, update
 `STATUS.md`, record the next exact action and create a Git checkpoint; do not
 start the following phase without explicit approval.
 
-- Build Classic 5165 gameplay with 5065-style Old Jump. Client/wire version is a
+- Build Classic 5165 gameplay with 5165-style Jump. Client/wire version is a
   separate evidence-based decision; it remains open until runtime validation.
 - The final server foundation is `UNDER REVIEW`. Preserve the fresh modular core
   and its tested contracts, but do not call it the approved final core. Evaluate

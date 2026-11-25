@@ -16,7 +16,7 @@ Status meanings:
 
 | ID | Decision | Status | Evidence / consequence |
 | --- | --- | --- | --- |
-| D-001 | Classic 5165 gameplay and atmosphere; 5065-style Old Jump | CONFIRMED | Client/wire remains independent; Old Jump constants still need measurement |
+| D-001 | Classic 5165 gameplay and atmosphere; 5165-style Jump | CONFIRMED | Owner correction 2026-11-25 supersedes the earlier 5065 jump target. Client/wire remains independent; 5165 jump constants still need measurement |
 | D-002 | Six classes, Taoist level 40 branch, max 2 Reborn, free Reborn class choice, +9/-5, display-only potency | CONFIRMED / IMPLEMENTED / TESTED | Pure domain rules covered in the 48 Gameplay tests |
 | D-003 | Final server foundation: legacy adaptation, fresh-core transfer or evidence-backed hybrid | UNDER REVIEW; fresh foundation IMPLEMENTED / TESTED | Earlier fresh-core selection was reopened by the owner. Preserve the 20 projects; compare reuse before further implementation |
 | D-004 | No blind wholesale legacy merge or duplicate gameplay engines | CONFIRMED | Reuse is encouraged only after static/runtime, dependency, license, data-model and protocol verification |
