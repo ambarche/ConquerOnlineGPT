@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Net;
 using System.Net.Http.Json;
 using System.Net.WebSockets;
@@ -904,12 +905,25 @@ public sealed class BrowserLoginHttpTests
             Assert.Equal(6, entities[1].GetProperty("y").GetInt32());
             Assert.All(entities, e => Assert.Equal(5, e.EnumerateObject().Count()));
         }
+        static void Denied(JsonDocument doc)
+        {
+            Assert.Equal("NpcInteractionDenied", doc.RootElement.GetProperty("status").GetString());
+            Assert.False(doc.RootElement.TryGetProperty("text", out _));
+        }
+        static void Dialogue(JsonDocument doc)
+        {
+            Assert.Equal("NpcDialogue", doc.RootElement.GetProperty("status").GetString());
+            Assert.Equal(1u, doc.RootElement.GetProperty("entityId").GetUInt32());
+            Assert.Equal("Test Guide", doc.RootElement.GetProperty("title").GetString());
+            Assert.Contains("Welcome to Twin City!", doc.RootElement.GetProperty("text").GetString()!);
+        }
         var a = await CreateAsync();
         using var first = a.Socket;
         var b = await CreateAsync();
         using var second = b.Socket;
         using (var before = await Command(first, new { action = "worldView" }))
             Assert.Equal(JsonValueKind.Null, before.RootElement.GetProperty("viewport").ValueKind);
+        using (var before = await Command(first, new { action = "interactNpc", entityId = 1 })) Denied(before);
         using (var entry = await Command(first, new { action = "enterWorld" }))
         {
             Assert.Empty(entry.RootElement.GetProperty("viewport").GetProperty("peers").EnumerateArray());
@@ -922,8 +936,14 @@ public sealed class BrowserLoginHttpTests
         }
         using (var view = await Command(first, new { action = "worldView" }))
             Peer(view, b.Id, b.Name, 4, 4);
+        using (var far = await Command(first, new { action = "interactNpc", entityId = 1, x = 6, y = 4 })) Denied(far);
         using (var moved = await Command(second, new { action = "move", direction = "east" }))
             Assert.Equal("WorldMoved", moved.RootElement.GetProperty("status").GetString());
+        using (var reply = await Command(second, new { action = "interactNpc", entityId = 1 })) Dialogue(reply);
+        using (var reply = await Command(first, new { action = "interactNpc", entityId = 1, characterId = b.Id })) Denied(reply);
+        using (var reply = await Command(second, new { action = "interactNpc", entityId = 2 })) Denied(reply);
+        using (var reply = await Command(second, new { action = "interactNpc", entityId = 999 })) Denied(reply);
+        using (var reply = await Command(second, new { action = "interactNpc", entityId = "1" })) Denied(reply);
         using (var view = await Command(first, new { action = "worldView" }))
         {
             Peer(view, b.Id, b.Name, 5, 4);
@@ -935,6 +955,7 @@ public sealed class BrowserLoginHttpTests
             Peer(view, a.Id, a.Name, 4, 5);
         using (var left = await Command(second, new { action = "leaveWorld" }))
             Assert.Equal("WorldLeft", left.RootElement.GetProperty("status").GetString());
+        using (var reply = await Command(second, new { action = "interactNpc", entityId = 1 })) Denied(reply);
         using (var view = await Command(first, new { action = "worldView" }))
         {
             Assert.Empty(view.RootElement.GetProperty("viewport").GetProperty("peers").EnumerateArray());
@@ -952,6 +973,41 @@ public sealed class BrowserLoginHttpTests
         }
         Assert.True(removed);
         await first.CloseAsync(WebSocketCloseStatus.NormalClosure, "GMTest complete", ct);
+
+        // The CI runner additionally executes the served UI in real Chrome.
+        // Local test invocations without Chrome retain the protocol checks above.
+        string? chrome = Environment.GetEnvironmentVariable("GMTEST_CHROME_BIN");
+        if (!string.IsNullOrEmpty(chrome))
+        {
+            string workspace = Environment.GetEnvironmentVariable("GITHUB_WORKSPACE")
+                ?? throw new InvalidOperationException("Browser probe workspace required.");
+            string evidence = Environment.GetEnvironmentVariable("RUNNER_TEMP")
+                ?? throw new InvalidOperationException("Browser probe evidence path required.");
+            string suffix = Guid.NewGuid().ToString("N")[..12];
+            string browserLogin = "npc-browser-" + suffix, browserPassword = Guid.NewGuid().ToString("N");
+            await accounts.CreateAsync(browserLogin, hasher.Hash(browserPassword));
+            var start = new ProcessStartInfo("node")
+            {
+                UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true
+            };
+            start.ArgumentList.Add(Path.Combine(workspace, "tests", "ClassicEvolution.Accounts.Tests", "npc-browser-probe.cjs"));
+            start.Environment["CQ_NPC_URL"] = $"http://127.0.0.1:{port}/login";
+            start.Environment["CQ_NPC_LOGIN"] = browserLogin;
+            start.Environment["CQ_NPC_PASSWORD"] = browserPassword;
+            start.Environment["CQ_NPC_NAME"] = "N" + suffix;
+            start.Environment["CQ_NPC_SCREENSHOT"] = Path.Combine(evidence, "npc-dialogue-proof.png");
+            using var browser = Process.Start(start) ?? throw new InvalidOperationException("Browser probe did not start.");
+            var stdout = browser.StandardOutput.ReadToEndAsync();
+            var stderr = browser.StandardError.ReadToEndAsync();
+            using var browserTimeout = new CancellationTokenSource(TimeSpan.FromSeconds(45));
+            try { await browser.WaitForExitAsync(browserTimeout.Token); }
+            finally { if (!browser.HasExited) browser.Kill(entireProcessTree: true); }
+            string output = await stdout;
+            string errors = await stderr;
+            Assert.True(browser.ExitCode == 0, "Chrome NPC probe failed: " + errors);
+            Assert.Contains("NPC_CHROME_PASS", output);
+            Assert.True(File.Exists(start.Environment["CQ_NPC_SCREENSHOT"]));
+        }
     }
 
     private static void AssertViewport(JsonElement root, int x, int y, int blockedX, int blockedY)
@@ -1044,6 +1100,36 @@ public sealed class BrowserLoginHttpTests
         Assert.Equal(2, world.GetViewport(lease)!.Entities.Length);
         for (int x = 4; x < 24; x++) Assert.True(world.TryMove(lease, "east", out _));
         Assert.Empty(world.GetViewport(lease)!.Entities);
+    }
+
+    [Fact]
+    public void TestNpcDialogueUsesCurrentFencedPositionAndRejectsNonNpcTargets()
+    {
+        using var bytes = new MemoryStream(BuildSpawnFloorFixture(null));
+        var floor = DMapFloor.Read(bytes);
+        var entry = TwinCityWorldEntryLoader.ValidatePortalForGmtest(floor, 4, 4);
+        var world = new WorldSessionRegistry(entry, floor, enableTestEntities: true);
+        var character = Guid.NewGuid();
+        Assert.Null(world.GetTestNpcDialogue(null, 1));
+        Assert.True(world.TryEnter(character, Guid.NewGuid(), out var lease));
+        Assert.Null(world.GetTestNpcDialogue(lease, 1));
+        Assert.True(world.TryMove(lease, "east", out var moved));
+        var dialogue = world.GetTestNpcDialogue(lease, 1);
+        Assert.NotNull(dialogue);
+        Assert.Equal(1u, dialogue.EntityId);
+        Assert.Null(world.GetTestNpcDialogue(moved, 2));
+        Assert.Null(world.GetTestNpcDialogue(moved, 999));
+        Assert.True(world.TryMove(lease, "west", out _));
+        Assert.Null(world.GetTestNpcDialogue(moved, 1));
+        Assert.True(world.Leave(lease));
+        Assert.True(world.TryEnter(character, Guid.NewGuid(), out var next));
+        Assert.True(world.TryMove(next, "east", out _));
+        Assert.Null(world.GetTestNpcDialogue(lease, 1));
+        Assert.NotNull(world.GetTestNpcDialogue(next, 1));
+        var disabled = new WorldSessionRegistry(entry, floor);
+        Assert.True(disabled.TryEnter(character, Guid.NewGuid(), out var off));
+        Assert.True(disabled.TryMove(off, "east", out _));
+        Assert.Null(disabled.GetTestNpcDialogue(off, 1));
     }
 
     private static byte[] BuildSpawnFloorFixture((int X, int Y)? blocked, uint size = 9)

@@ -349,6 +349,17 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                                     response = JsonSerializer.Serialize(new
                                         { status = "Error", message = "Movement unavailable or blocked." });
                                 break;
+                            case "interactNpc":
+                                uint targetId = root.TryGetProperty("entityId", out var targetField)
+                                    && targetField.ValueKind == JsonValueKind.Number
+                                    && targetField.TryGetUInt32(out uint parsedTarget) ? parsedTarget : 0;
+                                var dialogue = world.GetTestNpcDialogue(activeWorld, targetId);
+                                response = dialogue is null
+                                    ? JsonSerializer.Serialize(new { status = "NpcInteractionDenied",
+                                        message = "NPC unavailable. Move next to a test NPC." })
+                                    : JsonSerializer.Serialize(new { status = "NpcDialogue",
+                                        entityId = dialogue.EntityId, title = dialogue.Title, text = dialogue.Text });
+                                break;
                             case "worldView":
                                 // Request/response only, no unsolicited concurrent socket writes.
                                 // The browser permits one outstanding view request per session.
@@ -502,6 +513,12 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                 </details>
                 <p id="world-peers">Nearby characters: none</p>
                 <p id="world-entities">Nearby NPCs and monsters: none</p>
+                <div id="npc-targets" aria-label="Nearby NPCs"></div>
+                <section id="npc-dialogue" hidden aria-label="NPC dialogue">
+                  <h2 id="npc-title"></h2>
+                  <p id="npc-text"></p>
+                  <button id="npc-close" type="button">Close</button>
+                </section>
                 <small>Click an adjacent tile or use arrow keys. Server-confirmed position only. Development collision view, not original terrain art.</small>
               </section>
               <div id="movement" hidden aria-label="GMTest movement">
@@ -525,6 +542,31 @@ public sealed class BrowserLoginHost : IAsyncDisposable
           const ctx = worldMap.getContext('2d');
           const peerList = document.getElementById('world-peers');
           const entityList = document.getElementById('world-entities');
+          const npcTargets = document.getElementById('npc-targets');
+          const npcDialogue = document.getElementById('npc-dialogue');
+          const npcTitle = document.getElementById('npc-title');
+          const npcText = document.getElementById('npc-text');
+          let npcPending = null;
+          let npcTargetKey = '';
+          function closeNpc() {
+            npcPending=null;
+            npcDialogue.hidden=true;
+            npcTitle.textContent='';
+            npcText.textContent='';
+          }
+          document.getElementById('npc-close').addEventListener('click',closeNpc);
+          function requestNpc(id) {
+            if(!visibleWorld || npcPending!==null || movePending ||
+                gameConnection?.readyState!==WebSocket.OPEN) return;
+            if(!(visibleWorld.view.entities || []).some(e=>e.kind==='npc' && e.id===id)) return;
+            closeNpc();
+            npcPending=id;
+            gameConnection.send(JSON.stringify({action:'interactNpc',entityId:id}));
+          }
+          npcTargets.addEventListener('click',event=>{
+            const button=event.target.closest('button[data-npc-id]');
+            if(button) requestNpc(Number(button.dataset.npcId));
+          });
           let visibleWorld = null;
           let viewPending = false;
           const terrainMap = document.getElementById('terrain-map');
@@ -620,6 +662,8 @@ public sealed class BrowserLoginHost : IAsyncDisposable
           walkImage.onload=drawTerrain;
           function clearWorld() {
             visibleWorld = null;
+            closeNpc();
+            npcTargetKey=''; npcTargets.replaceChildren();
             presentation.clear();
             if(walkRaf) cancelAnimationFrame(walkRaf);
             walkRaf=0;
@@ -647,6 +691,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
             if (px < 0 || py < 0 || px >= v.size || py >= v.size || v.rows[py][px] !== '.') {
               clearWorld(); return;
             }
+            if(visibleWorld && (visibleWorld.x!==result.x || visibleWorld.y!==result.y)) closeNpc();
             visibleWorld = { x: result.x, y: result.y, view: v };
             updatePresentation();
             const cell = worldMap.width / v.size;
@@ -686,6 +731,16 @@ public sealed class BrowserLoginHost : IAsyncDisposable
             entityList.textContent='Nearby NPCs and monsters: '+
               (entities.length?entities.map(e=>e.name+' ['+e.kind+'] ('+e.x+', '+e.y+')').join(' · '):'none')+
               (v.entitiesTruncated?' · Additional entities outside this display limit.':'');
+            const npcs=entities.filter(e=>e.kind==='npc');
+            const key=JSON.stringify(npcs);
+            if(key!==npcTargetKey) {
+              npcTargetKey=key;
+              npcTargets.replaceChildren(...npcs.map(e=>{
+                const button=document.createElement('button');
+                button.type='button'; button.dataset.npcId=String(e.id);
+                button.textContent='Talk to '+e.name; return button;
+              }));
+            }
             worldMap.dataset.playerX = String(result.x);
             worldMap.dataset.playerY = String(result.y);
             worldView.hidden = false;
@@ -701,6 +756,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
           }
           function requestMove(direction) {
             if (!direction || movement.hidden || movePending || gameConnection?.readyState !== WebSocket.OPEN) return;
+            closeNpc();
             setMovePending(true);
             gameConnection.send(JSON.stringify({ action: 'move', direction }));
           }
@@ -719,11 +775,25 @@ public sealed class BrowserLoginHost : IAsyncDisposable
             const direction = {ArrowUp:'north',ArrowDown:'south',ArrowLeft:'west',ArrowRight:'east'}[event.key];
             if (direction) { event.preventDefault(); requestMove(direction); }
           });
+          terrainMap.addEventListener('click',event=>{
+            if(!visibleWorld) return;
+            const rect=terrainMap.getBoundingClientRect();
+            const px=(event.clientX-rect.left)*terrainMap.width/rect.width;
+            const py=(event.clientY-rect.top)*terrainMap.height/rect.height;
+            const target=(visibleWorld.view.entities || []).find(e=>{
+              if(e.kind!=='npc') return false;
+              const [x,y]=projectTerrain(e.x,e.y);
+              return Math.abs(px-x)<=10 && Math.abs(py-y)<=10;
+            });
+            if(target) requestNpc(target.id);
+          });
           worldMap.addEventListener('click', event => {
             if (!visibleWorld) return;
             const rect = worldMap.getBoundingClientRect(), v = visibleWorld.view;
             const x = v.originX + Math.floor((event.clientX - rect.left) / rect.width * v.size);
             const y = v.originY + Math.floor((event.clientY - rect.top) / rect.height * v.size);
+            const npc=(v.entities || []).find(e=>e.kind==='npc' && e.x===x && e.y===y);
+            if(npc) { requestNpc(npc.id); return; }
             const dx = x - visibleWorld.x, dy = y - visibleWorld.y;
             if (Math.abs(dx) + Math.abs(dy) !== 1) return;
             requestMove(dx === 1 ? 'east' : dx === -1 ? 'west' : dy === 1 ? 'south' : 'north');
@@ -811,6 +881,18 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                     drawWorld(result);
                     setMovePending(false);
                     status.textContent = 'Moved.';
+                  } else if (result.status === 'NpcDialogue') {
+                    if(visibleWorld && npcPending===result.entityId) {
+                      npcPending=null;
+                      npcTitle.textContent=result.title;
+                      npcText.textContent=result.text;
+                      npcDialogue.hidden=false;
+                    }
+                  } else if (result.status === 'NpcInteractionDenied') {
+                    if(npcPending!==null) {
+                      closeNpc();
+                      status.textContent=result.message;
+                    }
                   } else if (result.status === 'WorldView') {
                     viewPending = false;
                     if (visibleWorld) drawWorld(result);

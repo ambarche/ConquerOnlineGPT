@@ -1,0 +1,72 @@
+// Actual Chrome UI probe; no game artwork, only the synthetic collision fixture.
+const {spawn}=require('node:child_process');
+const fs=require('node:fs/promises'),os=require('node:os'),path=require('node:path');
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+const assert=(ok,label)=>{if(!ok)throw Error(label);};
+async function main(){
+  const profile=await fs.mkdtemp(path.join(os.tmpdir(),'cq-npc-'));
+  let chrome,ws;
+  try{
+    chrome=spawn(process.env.GMTEST_CHROME_BIN,['--headless=new','--disable-dev-shm-usage',
+      '--remote-debugging-port=0','--user-data-dir='+profile,'--no-first-run',
+      '--no-default-browser-check','--window-size=1000,1100','about:blank'],{stdio:'ignore'});
+    let port;
+    for(let i=0;i<100;i++){
+      try{port=Number((await fs.readFile(path.join(profile,'DevToolsActivePort'),'utf8')).split('\n')[0]);if(port)break;}catch{}
+      if(chrome.exitCode!==null)throw Error('Chrome exited before DevTools startup');
+      await wait(100);
+    }
+    assert(port,'Chrome did not start');
+    const pages=await(await fetch('http://127.0.0.1:'+port+'/json/list')).json();
+    ws=new WebSocket(pages.find(p=>p.type==='page').webSocketDebuggerUrl);
+    await new Promise((resolve,reject)=>{ws.onopen=resolve;ws.onerror=()=>reject(Error('DevTools connection failed'));});
+    let id=0;const pending=new Map();
+    ws.onmessage=e=>{const m=JSON.parse(e.data);if(pending.has(m.id)){const p=pending.get(m.id);pending.delete(m.id);m.error?p.reject(Error('DevTools command failed')):p.resolve(m.result);}};
+    const call=(method,params={})=>new Promise((resolve,reject)=>{const n=++id;pending.set(n,{resolve,reject});ws.send(JSON.stringify({id:n,method,params}));});
+    const ev=async expression=>{const r=await call('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true});if(r.exceptionDetails)throw Error('Browser JS exception');return r.result.value;};
+    const until=async(expression,label)=>{for(let i=0;i<80;i++){if(await ev(expression))return;await wait(75);}throw Error('Assertion failed: '+label);};
+    const click=async(selector)=>{const point=await ev("(()=>{const e=document.querySelector("+JSON.stringify(selector)+");e.scrollIntoView({block:'center'});const r=e.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2};})()");await mouse(point);};
+    async function mouse(point){for(const type of ['mousePressed','mouseReleased'])await call('Input.dispatchMouseEvent',{type,x:point.x,y:point.y,button:'left',clickCount:1});}
+    async function clickNpc(){
+      const point=await ev("(()=>{const c=document.querySelector('#world-map');c.scrollIntoView({block:'center'});const r=c.getBoundingClientRect();return {x:r.x+r.width*12.5/21,y:r.y+r.height*10.5/21};})()");
+      await mouse(point);
+    }
+    await call('Page.navigate',{url:process.env.CQ_NPC_URL});
+    await until("!!document.querySelector('#login-form')",'login page');
+    await ev("document.querySelector('[name=login]').value="+JSON.stringify(process.env.CQ_NPC_LOGIN)+";document.querySelector('[name=password]').value="+JSON.stringify(process.env.CQ_NPC_PASSWORD));
+    await click('#login-form button');
+    await until("document.querySelector('#status').textContent==='Create your character.'",'authentication');
+    await ev("document.querySelector('[name=name]').value="+JSON.stringify(process.env.CQ_NPC_NAME));
+    await click('#create-character button');
+    await until("document.querySelector('#status').textContent==='Character ready to select.'",'create');
+    await click('#select-character');
+    await until("!document.querySelector('#enter-world').hidden",'select');
+    await click('#enter-world');
+    await until("!document.querySelector('#world-view').hidden && !!document.querySelector('[data-npc-id]')",'entry and NPC');
+    await clickNpc();
+    await until("document.querySelector('#status').textContent.includes('NPC unavailable') && document.querySelector('#npc-dialogue').hidden",'far canvas click denied');
+    await click('[data-direction=east]');
+    await until("document.querySelector('#world-map').dataset.playerX==='5'",'server-confirmed adjacent step');
+    await clickNpc();
+    await until("!document.querySelector('#npc-dialogue').hidden && document.querySelector('#npc-title').textContent==='Test Guide' && document.querySelector('#npc-text').textContent.includes('Welcome to Twin City!')",'near canvas click opens server dialogue');
+    await ev("document.querySelector('#npc-dialogue').scrollIntoView({block:'center'})");
+    const screenshot=await call('Page.captureScreenshot',{format:'png'});
+    const bytes=Buffer.from(screenshot.data,'base64');assert(bytes.length>10000,'screenshot missing');
+    await fs.writeFile(process.env.CQ_NPC_SCREENSHOT,bytes,{flag:'wx'});
+    await click('#npc-close');
+    await until("document.querySelector('#npc-dialogue').hidden",'close');
+    await click('[data-npc-id="1"]');
+    await until("!document.querySelector('#npc-dialogue').hidden",'accessible Talk button');
+    await click('[data-direction=west]');
+    await until("document.querySelector('#world-map').dataset.playerX==='4' && document.querySelector('#npc-dialogue').hidden",'move closes dialogue');
+    await click('#leave-world');
+    await until("document.querySelector('#world-view').hidden && document.querySelector('#npc-dialogue').hidden && !document.querySelector('[data-npc-id]')",'leave clears dialogue and target');
+    const version=await call('Browser.getVersion');
+    console.log('NPC_CHROME_PASS '+version.product+' canvas click denied/accepted, Talk, Close, movement and leave; PNG '+bytes.length+' bytes');
+  }finally{
+    if(ws)ws.close();
+    if(chrome&&chrome.exitCode===null){chrome.kill();await wait(500);}
+    await fs.rm(profile,{recursive:true,force:true,maxRetries:3,retryDelay:200});
+  }
+}
+main().catch(e=>{console.error(e.message);process.exitCode=2;});
