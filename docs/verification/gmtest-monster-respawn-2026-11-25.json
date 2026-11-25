@@ -1,0 +1,53 @@
+{
+  "date": "2026-11-25",
+  "source": "75f0b3f7d72d5f2d20dc1e5bcb2f92e9d376bff0",
+  "merge": "3ddb43f9f0fe8e13ec322ae6d6623b3adf57649d",
+  "ci": {
+    "run": 45629604314,
+    "job": 139258915226,
+    "groups": [
+      20,
+      11,
+      3,
+      8
+    ],
+    "newTest": "TestMonsterRespawnIsOptInTimedSharedAndFencesOldTarget",
+    "status": "PASS"
+  },
+  "windows": {
+    "sdk": "10.0.404",
+    "build": "0 warnings/errors",
+    "node": "24.22.3",
+    "serverPid": 24756,
+    "clients": 2,
+    "transport": "HTTP+WebSocket",
+    "map": 1002,
+    "sharedHealth": [
+      3,
+      2,
+      1,
+      0
+    ],
+    "oldId": 2,
+    "newId": 3,
+    "respawnHealth": 3,
+    "elapsedMs": 3213,
+    "noEarlyRespawn": true,
+    "staleTargetDenied": true,
+    "newTargetAccepted": true,
+    "staleLeaseDenied": true,
+    "runnerExit": 0,
+    "serverStopped": true,
+    "ownerHTTP": 200,
+    "isolatedDatabase": true,
+    "scriptSha256": "21b003bf9ede0f6895a0a9af794ce4cad0342d7be3a686b6552ad43969dc726f"
+  },
+  "limits": [
+    "opt-in 3-second test configuration only",
+    "lazy on valid world access, not autonomous world tick",
+    "in-memory fixture, no production balance, player HP, loot or EXP",
+    "no native Conquer login proof",
+    "owner process not restarted",
+    "reused earlier tested source snapshot with two changed server files; no full snapshot hash audit"
+  ]
+}
