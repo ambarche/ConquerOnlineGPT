@@ -20,6 +20,8 @@ internal static class GmTestProgram
                 WriteHelp();
                 return 0;
             }
+            if (args is ["--preflight-5517-client", var clientDirectory])
+                return NativeClientPreflight5517.Run(clientDirectory);
 
             (string realmPath, int loginPort) = ParseArguments(args);
             RealmConfiguration realm = RealmConfigurationLoader.Load(realmPath);
@@ -122,6 +124,7 @@ internal static class GmTestProgram
         Console.WriteLine("and never logs packet payloads or credentials. This is not authentication.");
         Console.WriteLine("--realm-config <path>   Strict private GMTest descriptor");
         Console.WriteLine("--login-port <1024..65535>   Loopback login port (default 9958)");
+        Console.WriteLine("--preflight-5517-client <path>  Read-only client fingerprint and signer/network safety gate; never launches client.");
     }
 }
 
