@@ -1196,6 +1196,41 @@ public sealed class BrowserLoginHttpTests
         Assert.Null(world.TryTestMonsterHit(next, 2));
     }
 
+    [Fact]
+    public void PheasantResponseIsOptInSharedBoundedAndNeverEmittedAfterDeath()
+    {
+        using var bytes = new MemoryStream(BuildSpawnFloorFixture(null));
+        var floor = DMapFloor.Read(bytes);
+        var entry = TwinCityWorldEntryLoader.ValidatePortalForGmtest(floor, 4, 4);
+        Assert.Throws<ArgumentException>(() => new WorldSessionRegistry(entry, floor,
+            enableTestEntities: true, enableTestCombat: true, enablePheasantResponse: true));
+        var off = new WorldSessionRegistry(entry, floor, true, true, true);
+        Assert.True(off.TryEnter(Guid.NewGuid(), Guid.NewGuid(), out var disabled));
+        Assert.True(off.TryMove(disabled, "south", out _));
+        Assert.NotNull(off.TryTestMonsterHit(disabled, 2));
+        Assert.Null(off.GetViewport(disabled)!.Entities.Single(e => e.Id == 2).Response);
+        var world = new WorldSessionRegistry(entry, floor, true, true, true, true);
+        Assert.True(world.TryEnter(Guid.NewGuid(), Guid.NewGuid(), out var a));
+        Assert.True(world.TryEnter(Guid.NewGuid(), Guid.NewGuid(), out var b));
+        WorldEntity Monster(WorldEntry? lease) => world.GetViewport(lease)!.Entities.Single(e => e.Id == 2);
+        Assert.Null(world.TryTestMonsterHit(a, 2));
+        Assert.Null(Monster(b).Response);
+        Assert.True(world.TryMove(a, "south", out var moved));
+        Assert.NotNull(world.TryTestMonsterHit(a, 2));
+        Assert.Equal(new GmtestMonsterResponse(1, moved!.X, moved.Y), Monster(b).Response);
+        Assert.Equal(Monster(a), Monster(b));
+        Assert.Null(world.TryTestMonsterHit(b, 2));
+        Assert.Equal(1, Monster(b).Response!.Sequence);
+        Assert.True(world.TryMove(b, "south", out var movedB));
+        Assert.NotNull(world.TryTestMonsterHit(b, 2));
+        Assert.Equal(new GmtestMonsterResponse(2, movedB!.X, movedB.Y), Monster(a).Response);
+        Assert.True(world.TryTestMonsterHit(a, 2)!.Defeated);
+        Assert.Null(Monster(b).Response);
+        Assert.Equal(0, Monster(a).Health);
+        Assert.Null(world.TryTestMonsterHit(a, 2));
+        Assert.Null(Monster(a).Response);
+    }
+
     private static byte[] BuildSpawnFloorFixture((int X, int Y)? blocked, uint size = 9)
     {
         using var stream = new MemoryStream();

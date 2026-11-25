@@ -448,9 +448,12 @@ public sealed class BrowserLoginHost : IAsyncDisposable
             size = view.Size, rows = view.Rows,
             peers = view.Peers.Select(p => new { id = p.CharacterId, name = p.Name, x = p.X, y = p.Y }),
             peersTruncated = view.PeersTruncated,
-            entities = view.Entities.Select(e => new { id = e.Id,
-                kind = e.Kind == WorldEntityKind.Npc ? "npc" : "monster",
-                name = e.Name, x = e.X, y = e.Y, health = e.Health, maxHealth = e.MaxHealth }),
+            entities = view.Entities.Select(e => e.Response is { } cue
+                ? (object)new { id = e.Id, kind = "monster", name = e.Name, x = e.X, y = e.Y,
+                    health = e.Health, maxHealth = e.MaxHealth,
+                    response = new { sequence = cue.Sequence, targetX = cue.TargetX, targetY = cue.TargetY } }
+                : new { id = e.Id, kind = e.Kind == WorldEntityKind.Npc ? "npc" : "monster",
+                    name = e.Name, x = e.X, y = e.Y, health = e.Health, maxHealth = e.MaxHealth }),
             entitiesTruncated = view.EntitiesTruncated };
 
     private static object? ToBrowserCharacter(GameCharacter? value) =>
@@ -614,6 +617,8 @@ public sealed class BrowserLoginHost : IAsyncDisposable
           let pheasantRequested = false;
           let walkRequested = false;
           const presentation = new Map();
+          const monsterPresentation = new Map();
+          const monsterResponseMs=700; // procedural visual cue only, not attack cadence
           let walkRaf = 0;
           const walkPreviewMs = 500; // presentation only; no server speed or gameplay rule
           let characterRequested = false;
@@ -640,12 +645,30 @@ public sealed class BrowserLoginHost : IAsyncDisposable
               }
             }
           }
-          function drawEntity(context, entity, px, py, showName) {
+          function updateMonsterPresentation(entities) {
+            const ids=new Set(entities.map(e=>e.id)), now=performance.now();
+            for(const id of monsterPresentation.keys()) if(!ids.has(id)) monsterPresentation.delete(id);
+            for(const e of entities) {
+              const cue=e.response;
+              if(e.kind!=='monster' || e.health<=0 || !cue || !Number.isInteger(cue.sequence) ||
+                !Number.isInteger(cue.targetX) || !Number.isInteger(cue.targetY)) {
+                if(e.kind==='monster') monsterPresentation.set(e.id,{sequence:0,start:null});
+                continue;
+              }
+              const old=monsterPresentation.get(e.id);
+              // Initial/re-entry snapshots establish a baseline, never replay an old response.
+              if(!old || cue.sequence!==old.sequence) {
+                monsterPresentation.set(e.id,{sequence:cue.sequence,start:old&&cue.sequence>old.sequence?now:null,
+                  targetX:cue.targetX,targetY:cue.targetY});
+              }
+            }
+          }
+          function drawEntity(context, entity, px, py, showName, offsetX=0, offsetY=0) {
             context.save();
             const pheasantReady=showName && entity.kind==='monster' && entity.name==='Pheasant (Test)' &&
               pheasantImage.complete && pheasantImage.naturalWidth===128 && pheasantImage.naturalHeight===160;
             if(pheasantReady && entity.health>0) {
-              context.drawImage(pheasantImage,px-32,py-79,64,80);
+              context.drawImage(pheasantImage,px-32+offsetX,py-79+offsetY,64,80);
             } else {
             context.fillStyle=entity.kind==='npc'?'#b49aff':entity.health===0?'#68717e':'#e77567';
             context.strokeStyle='#101820'; context.lineWidth=2;
@@ -692,10 +715,28 @@ public sealed class BrowserLoginHost : IAsyncDisposable
               terrainCtx.font='12px sans-serif'; terrainCtx.textAlign='center'; terrainCtx.strokeStyle='#101820'; terrainCtx.lineWidth=3;
               terrainCtx.strokeText(name,px,py-(modelReady?84:12)); terrainCtx.fillStyle='#ffffff'; terrainCtx.fillText(name,px,py-(modelReady?84:12));
             }
+            let responseFrame=-1, responseSequence=0;
             for(const entity of visibleWorld.view.entities || []) {
               const [ex,ey]=projectTerrain(entity.x,entity.y);
-              drawEntity(terrainCtx,entity,ex,ey,true);
+              const state=monsterPresentation.get(entity.id);
+              let ox=0,oy=0;
+              if(entity.name==='Pheasant (Test)' && entity.health>0 && state) {
+                responseSequence=state.sequence;
+                const t=state.start===null?1:Math.min(1,Math.max(0,(now-state.start)/monsterResponseMs));
+                if(t<1) {
+                  active=true;
+                  responseFrame=Math.min(19,Math.floor(t*20));
+                  const [tx,ty]=projectTerrain(state.targetX,state.targetY);
+                  const amount=Math.sin(Math.PI*t)*0.6;
+                  ox=(tx-ex)*amount; oy=(ty-ey)*amount;
+                  // Same-tile hits still show a short presentation-only bob.
+                  if(tx===ex && ty===ey) oy=-8*Math.sin(Math.PI*t);
+                }
+              }
+              drawEntity(terrainCtx,entity,ex,ey,true,ox,oy);
             }
+            terrainMap.dataset.pheasantResponseSequence=String(responseSequence);
+            terrainMap.dataset.pheasantResponseFrame=String(responseFrame);
             const actors=terrainActors();
             actors.sort((a,b)=>(a.x+a.y)-(b.x+b.y));
             for(const actor of actors) marker(actor);
@@ -714,6 +755,9 @@ public sealed class BrowserLoginHost : IAsyncDisposable
             npcTargetKey=''; npcTargets.replaceChildren();
             attackPending=null; monsterTargetKey=''; monsterTargets.replaceChildren(); combatResult.textContent='';
             presentation.clear();
+            monsterPresentation.clear();
+            delete terrainMap.dataset.pheasantResponseSequence;
+            delete terrainMap.dataset.pheasantResponseFrame;
             if(walkRaf) cancelAnimationFrame(walkRaf);
             walkRaf=0;
             delete terrainMap.dataset.walkFrame; delete terrainMap.dataset.animating;
@@ -743,6 +787,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
             if(visibleWorld && (visibleWorld.x!==result.x || visibleWorld.y!==result.y)) closeNpc();
             visibleWorld = { x: result.x, y: result.y, view: v };
             updatePresentation();
+            updateMonsterPresentation(Array.isArray(v.entities)?v.entities:[]);
             const cell = worldMap.width / v.size;
             ctx.fillStyle = '#111827';
             ctx.fillRect(0, 0, worldMap.width, worldMap.height);
