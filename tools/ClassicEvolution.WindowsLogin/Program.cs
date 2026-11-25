@@ -36,6 +36,10 @@ internal sealed class LoginForm : Form
     private readonly Button _leave = new() { Text = "Leave World", AutoSize = true };
     private readonly Label _scene = new() { AutoSize = true };
     private readonly CollisionView _map = new() { Width = 420, Height = 420 };
+    private readonly TerrainView _terrain = new() { Width = 768, Height = 512, Visible = false };
+    private readonly CheckBox _collisionOnly = new() { Text = "Show collision grid", AutoSize = true, Checked = true };
+    private readonly Label _presentation = new() { Text = "Collision view (GMTest)", AutoSize = true };
+    private bool _previewRequested;
     private readonly Dictionary<string, Button> _moves = new();
     private bool _movementEnabled;
     private Guid? _characterId;
@@ -52,7 +56,7 @@ internal sealed class LoginForm : Form
     {
         _origin = new Uri($"http://127.0.0.1:{port}/");
         Text = "Classic Evolution | Private GMTest";
-        ClientSize = new Size(960, 620);
+        ClientSize = new Size(1190, 665);
         StartPosition = FormStartPosition.CenterScreen;
         var panel = new FlowLayoutPanel { Dock = DockStyle.Left, Width = 370, FlowDirection = FlowDirection.TopDown,
             WrapContents = false, Padding = new Padding(20), AutoScroll = true };
@@ -69,9 +73,11 @@ internal sealed class LoginForm : Form
         _leave.Click += async (_, _) => await CommandAsync("leaveWorld", new { action = "leaveWorld" });
         var worldPanel = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown,
             WrapContents = false, AutoScroll = true, Padding = new Padding(12) };
-        worldPanel.Controls.Add(new Label { Text = "World collision view (GMTest)", AutoSize = true });
+        worldPanel.Controls.Add(_presentation);
+        worldPanel.Controls.Add(_collisionOnly);
         worldPanel.Controls.Add(_map);
-        worldPanel.Controls.Add(new Label { Text = "Green: open | Purple: blocked | Gold: you | Blue: peer", AutoSize = true });
+        worldPanel.Controls.Add(_terrain);
+        _collisionOnly.CheckedChanged += (_, _) => UpdatePresentation();
         var directions = new FlowLayoutPanel { AutoSize = true, WrapContents = false };
         foreach (string direction in new[] { "north", "west", "south", "east" })
         {
@@ -153,7 +159,7 @@ internal sealed class LoginForm : Form
 
     private void ClearWorld()
     {
-        _movementEnabled = false; _map.Clear(); _scene.Text = "";
+        _movementEnabled = false; _map.Clear(); _terrain.Clear(); _scene.Text = ""; UpdatePresentation();
     }
 
     private void ShowWorld(JsonElement value)
@@ -161,7 +167,69 @@ internal sealed class LoginForm : Form
         int x = value.GetProperty("x").GetInt32(), y = value.GetProperty("y").GetInt32();
         uint mapId = value.GetProperty("mapId").GetUInt32();
         _map.SetViewport(value.GetProperty("viewport"), x, y, mapId);
+        if (_map.HasView && mapId == 1002) _terrain.SetPosition(_map.Player);
+        else _terrain.Clear();
+        UpdatePresentation();
         _scene.Text = value.GetProperty("scene").GetString() + " (" + x + ", " + y + ") — Map " + mapId;
+    }
+
+    private void UpdatePresentation()
+    {
+        bool ready = _terrain.CanPresent;
+        bool showTerrain = ready && !_collisionOnly.Checked;
+        _terrain.Visible = showTerrain;
+        _map.Visible = !showTerrain;
+        _collisionOnly.Enabled = ready;
+        _presentation.Text = showTerrain
+            ? "Local Twin City — fixed C3 test body (GMTest)"
+            : "Collision grid — green: open | purple: blocked | gold: you";
+    }
+
+    // The existing loopback server owns opt-in asset verification and serving.
+    // Limit each response and pin the already-attested bytes before image decoding.
+    private async Task<Bitmap?> ReadPreviewAsync(string path, int length, string sha, Size size, CancellationToken token)
+    {
+        using var response = await _http.GetAsync(new Uri(_origin, path), HttpCompletionOption.ResponseHeadersRead, token);
+        if (response.StatusCode == HttpStatusCode.NotFound) return null;
+        if (!response.IsSuccessStatusCode || response.Content.Headers.ContentType?.MediaType != "image/png" ||
+            response.Content.Headers.ContentLength is long count && count != length) return null;
+        using var stream = await response.Content.ReadAsStreamAsync(token);
+        byte[] bytes = new byte[length];
+        await stream.ReadExactlyAsync(bytes, token);
+        byte[] extra = new byte[1];
+        if (await stream.ReadAsync(extra, token) != 0 ||
+            Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(bytes)) != sha) return null;
+        using var memory = new MemoryStream(bytes);
+        using var image = Image.FromStream(memory, false, true);
+        return image.Size == size ? new Bitmap(image) : null;
+    }
+
+    private async Task LoadPreviewAsync(CancellationToken token)
+    {
+        if (_previewRequested) return;
+        _previewRequested = true;
+        Bitmap? terrain = null, character = null;
+        try
+        {
+            terrain = await ReadPreviewAsync("gmtest/terrain.png", 1925939,
+                "47A6A88FB0C0D390F3F264DE8820B69CD8A9499526DFC8E91D3836973655C72E", new Size(1536, 1024), token);
+            if (terrain is null) return;
+            character = await ReadPreviewAsync("gmtest/character.png", 5852,
+                "E89E64FB5E58424CFE7F3CF64FECB0D9E8A63A26969A31C9F88D3C6EF5987053", new Size(128, 160), token);
+            if (character is null || IsDisposed || _lifetime.IsCancellationRequested) return;
+            _terrain.SetImages(terrain, character);
+            terrain = character = null;
+            _collisionOnly.Checked = false;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or IOException or ArgumentException or System.Runtime.InteropServices.ExternalException or OperationCanceledException)
+        {
+            // A missing or invalid optional image does not change world authority.
+        }
+        finally
+        {
+            terrain?.Dispose(); character?.Dispose();
+            if (!IsDisposed && !_lifetime.IsCancellationRequested) UpdatePresentation();
+        }
     }
 
     private void UpdateControls()
@@ -203,7 +271,9 @@ internal sealed class LoginForm : Form
                     ShowCharacter(value.GetProperty("character"));
                     ShowWorld(value);
                     _movementEnabled = value.GetProperty("movementEnabled").GetBoolean();
-                    _inWorld = true; _status.Text = "Entered GMTest world."; break;
+                    _inWorld = true;
+                    if (_map.MapId == 1002 && _map.HasView) await LoadPreviewAsync(deadline.Token);
+                    _status.Text = "Entered GMTest world."; break;
                 case ("move", "WorldMoved"):
                     ShowWorld(value); _status.Text = "Moved."; break;
                 case ("leaveWorld", "WorldLeft"):
@@ -246,10 +316,10 @@ internal sealed class LoginForm : Form
             _enter.PerformClick();
             await UntilAsync("Entered GMTest world.");
             if (!_leave.Enabled || _enter.Enabled || _scene.Text.Length == 0) throw new InvalidOperationException();
-            await ProbeMovementAsync(output);
+            await ProbeTerrainAndMovementAsync(output);
             _leave.PerformClick();
             await UntilAsync("Left GMTest world.");
-            if (_scene.Text.Length != 0 || !_enter.Enabled || _map.HasView || _moves.Values.Any(b => b.Enabled)) throw new InvalidOperationException();
+            if (_scene.Text.Length != 0 || !_enter.Enabled || _map.HasView || _terrain.CanPresent || _terrain.Visible || _moves.Values.Any(b => b.Enabled)) throw new InvalidOperationException();
             _disconnect.PerformClick();
             await UntilAsync("Disconnected.");
             _password.Text = Environment.GetEnvironmentVariable("CQ_NATIVE_PROBE_PASSWORD") ?? throw new InvalidOperationException();
@@ -270,7 +340,9 @@ internal sealed class LoginForm : Form
                 invalidLoginRejected = true, validLogin = true, handoffAccepted = true, characterList = true,
                 passwordCleared = true, disconnect = true, characterCreate = true, characterSelect = true,
                 worldEntry = true, worldLeave = true, reconnectSameCharacter = true,
-                physicalMap = _probeMapId, acceptedSteps = _probeSteps, blockedStep = _probeBlocked, renderedMarker = true }));
+                physicalMap = _probeMapId, acceptedSteps = _probeSteps, blockedStep = _probeBlocked, renderedMarker = true,
+                terrainRendered = true, characterRendered = true, terrainMoved = true, terrainCleared = true,
+                terrainBefore = _terrainBefore, terrainAfter = _terrainAfter }));
             ProbeExitCode = 0;
         }
         catch (Exception ex) { if (output is not null) File.WriteAllText(output,
@@ -281,6 +353,43 @@ internal sealed class LoginForm : Form
     private uint _probeMapId;
     private int _probeSteps;
     private bool _probeBlocked;
+
+    private Point _terrainBefore, _terrainAfter;
+
+    private async Task ProbeTerrainAndMovementAsync(string? output)
+    {
+        if (!_terrain.CanPresent || !_terrain.Visible) throw new InvalidDataException("Verified terrain and character required.");
+        _terrainBefore = _terrain.Anchor;
+        using var first = CaptureTerrain();
+        _collisionOnly.Checked = true;
+        await ProbeMovementAsync(output);
+        _collisionOnly.Checked = false;
+        _terrainAfter = _terrain.Anchor;
+        if (!_terrain.Visible || _terrainAfter == _terrainBefore || _terrainAfter != TerrainView.Project(_map.Player))
+            throw new InvalidDataException("Terrain position mismatch.");
+        using var second = CaptureTerrain();
+        int changed = 0;
+        for(int y=0;y<second.Height;y++) for(int x=0;x<second.Width;x++)
+            if(first.GetPixel(x,y).ToArgb()!=second.GetPixel(x,y).ToArgb()) changed++;
+        if (changed < 100) throw new InvalidDataException("Terrain frame did not change.");
+        if (output is not null)
+        {
+            first.Save(output + ".terrain-before.png", System.Drawing.Imaging.ImageFormat.Png);
+            second.Save(output + ".terrain-after.png", System.Drawing.Imaging.ImageFormat.Png);
+        }
+    }
+
+    private Bitmap CaptureTerrain()
+    {
+        var bitmap = new Bitmap(_terrain.Width, _terrain.Height);
+        _terrain.DrawToBitmap(bitmap, _terrain.ClientRectangle);
+        if (!_terrain.VerifyComposition(bitmap))
+        {
+            bitmap.Dispose();
+            throw new InvalidDataException("Terrain or character pixel mismatch.");
+        }
+        return bitmap;
+    }
 
     private async Task ProbeMovementAsync(string? output)
     {
@@ -424,5 +533,66 @@ internal sealed class CollisionView : Control
         }
         Point center=CellCenter(Player);
         e.Graphics.FillEllipse(player,center.X-Cell/3,center.Y-Cell/3,Cell*2/3,Cell*2/3);
+    }
+}
+
+internal sealed class TerrainView : Control
+{
+    private Bitmap? _terrain, _character;
+    private Point? _position;
+    public Point Anchor => _position is Point p ? Project(p) : Point.Empty;
+    public bool CanPresent => _terrain is not null && _character is not null &&
+        _position.HasValue && Anchor.X is >=32 and <736 && Anchor.Y is >=80 and <512;
+
+    public TerrainView() { DoubleBuffered = true; BackColor = Color.FromArgb(17,24,39); }
+
+    // Same bounded map-1002 crop projection as the existing browser preview.
+    public static Point Project(Point p) => new((32*(p.X-p.Y)+13184-14080)/2,
+        (16*(p.X+p.Y-971)+8960-5888)/2);
+
+    public void SetImages(Bitmap terrain, Bitmap character)
+    {
+        _terrain?.Dispose(); _character?.Dispose();
+        _terrain=terrain; _character=character; Invalidate();
+    }
+    public void SetPosition(Point position) { _position=position; Invalidate(); }
+    public void Clear() { _position=null; Invalidate(); }
+
+    private void DrawTerrain(Graphics g)
+    {
+        g.DrawImage(_terrain!, new Rectangle(0,0,768,512));
+    }
+    private Rectangle SpriteBounds => new(Anchor.X-32,Anchor.Y-79,64,80);
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        base.OnPaint(e);
+        if (!CanPresent) return;
+        DrawTerrain(e.Graphics);
+        using var shadow = new SolidBrush(Color.FromArgb(248,200,106));
+        e.Graphics.FillEllipse(shadow,Anchor.X-6,Anchor.Y-6,12,12);
+        e.Graphics.DrawImage(_character!,SpriteBounds);
+    }
+
+    // Pixel evidence: untouched terrain agrees with the original resampled crop;
+    // visible character pixels differ from terrain in the projected sprite region.
+    public bool VerifyComposition(Bitmap rendered)
+    {
+        if (!CanPresent || rendered.Width!=768 || rendered.Height!=512) return false;
+        using var background = new Bitmap(768,512);
+        using (var g=Graphics.FromImage(background)) DrawTerrain(g);
+        var bounds=SpriteBounds;
+        int matching=0, changed=0;
+        for(int y=0;y<512;y+=8) for(int x=0;x<768;x+=8)
+            if(!bounds.Contains(x,y) && Math.Abs(x-Anchor.X)>7 && Math.Abs(y-Anchor.Y)>7 &&
+                rendered.GetPixel(x,y).ToArgb()==background.GetPixel(x,y).ToArgb()) matching++;
+        for(int y=bounds.Top;y<bounds.Bottom-12;y++) for(int x=bounds.Left;x<bounds.Right;x++)
+            if(rendered.GetPixel(x,y).ToArgb()!=background.GetPixel(x,y).ToArgb()) changed++;
+        return matching>3000 && changed>100;
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        if(disposing) { _terrain?.Dispose(); _character?.Dispose(); }
+        base.Dispose(disposing);
     }
 }
