@@ -183,13 +183,15 @@ public sealed class BrowserLoginHttpTestsRebornCharacterTransitionTests
         await using(var db=new NpgsqlConnection(connection))
         {
             await db.OpenAsync();
-            await using var seed=new NpgsqlCommand("""
-                UPDATE characters SET level=110,experience=7 WHERE realm_id='gmtest' AND character_id=$1;
+            await using var seed=new NpgsqlCommand("UPDATE characters SET level=110,experience=7 WHERE realm_id='gmtest' AND character_id=$1",db);
+            seed.Parameters.AddWithValue(id);
+            Assert.Equal(1,await seed.ExecuteNonQueryAsync());
+            await using var skills=new NpgsqlCommand("""
                 INSERT INTO gmtest_reborn_skill_state(realm_id,character_id,skill_name)
                 SELECT 'gmtest',$1,skill FROM unnest(ARRAY['Cure','HealingRain','Stigma']) AS skill
                 """,db);
-            seed.Parameters.AddWithValue(id);
-            await seed.ExecuteNonQueryAsync();
+            skills.Parameters.AddWithValue(id);
+            Assert.Equal(3,await skills.ExecuteNonQueryAsync());
         }
         var before=(await characters.ReadGmtestRebornSkillsAsync(owner,id))!;
         Assert.Equal(3,before.Length);
