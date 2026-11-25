@@ -1,0 +1,75 @@
+using ClassicEvolution.Economy;
+using ClassicEvolution.Gameplay.Items;
+using Npgsql;
+using NpgsqlTypes;
+
+namespace ClassicEvolution.Items.Postgres;
+
+public sealed record TestPurchaseReceipt(Guid RequestId, Guid ItemId, long Price);
+
+public sealed partial class PostgresItemStore
+{
+    private const string ShopPurchaseSql = """
+        CREATE TABLE gmtest_shop_purchases (
+            request_id uuid PRIMARY KEY,
+            item_id uuid NOT NULL UNIQUE REFERENCES gmtest_ground_items(item_id) ON DELETE RESTRICT,
+            character_id uuid NOT NULL,
+            price bigint NOT NULL CHECK(price BETWEEN 1 AND 100000),
+            created_at_utc timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP
+        );
+        """;
+
+    // One synthetic token only; caller supplies the trusted fixture price.
+    public TestPurchaseReceipt? TryPurchaseTestToken(TestDropIntent intent, int capacity,
+        long price, PostgresSilverLedger silver)
+    {
+        if (intent.GrantId == Guid.Empty || intent.CharacterId == Guid.Empty ||
+            intent.MapId != 1002 || intent.X < 0 || intent.Y < 0 ||
+            capacity is < 1 or > 16 || price is < 1 or > 100000) return null;
+        try
+        {
+            using var c = _source.OpenConnection();
+            using var tx = c.BeginTransaction();
+            Guid owner = intent.CharacterId;
+            if (!LockOwners(c, tx, owner, owner)) return null;
+            using (var read = new NpgsqlCommand("""
+                SELECT item_id,character_id,price FROM gmtest_shop_purchases WHERE request_id=$1
+                """, c, tx) { CommandTimeout = 3 })
+            {
+                read.Parameters.AddWithValue(NpgsqlDbType.Uuid, intent.GrantId);
+                using var row = read.ExecuteReader();
+                if (row.Read())
+                    return row.GetGuid(1) == owner && row.GetInt64(2) == price
+                        ? new(intent.GrantId, row.GetGuid(0), price) : null;
+            }
+            if (FreeSlot(c, tx, owner, capacity, false) is not int slot) return null;
+            var debit = silver.ApplyDebit(tx, intent.GrantId, owner, price);
+            if (debit is not { Created: true }) return null;
+            var drop = ApplyDrop(tx, intent);
+            if (drop is not { Created: true } created) return null;
+            Guid item = created.Item.ItemId;
+            using var move = new NpgsqlCommand("""
+                UPDATE gmtest_ground_items SET inventory_slot=$3,picked_at_utc=CURRENT_TIMESTAMP
+                WHERE item_id=$1 AND character_id=$2 AND picked_at_utc IS NULL
+                """, c, tx) { CommandTimeout = 3 };
+            move.Parameters.AddWithValue(NpgsqlDbType.Uuid, item);
+            move.Parameters.AddWithValue(NpgsqlDbType.Uuid, owner);
+            move.Parameters.AddWithValue(NpgsqlDbType.Integer, slot);
+            if (move.ExecuteNonQuery() != 1) return null;
+            using var receipt = new NpgsqlCommand("""
+                INSERT INTO gmtest_shop_purchases(request_id,item_id,character_id,price)
+                VALUES($1,$2,$3,$4)
+                """, c, tx) { CommandTimeout = 3 };
+            receipt.Parameters.AddWithValue(NpgsqlDbType.Uuid, intent.GrantId);
+            receipt.Parameters.AddWithValue(NpgsqlDbType.Uuid, item);
+            receipt.Parameters.AddWithValue(NpgsqlDbType.Uuid, owner);
+            receipt.Parameters.AddWithValue(NpgsqlDbType.Bigint, price);
+            if (receipt.ExecuteNonQuery() != 1) return null;
+            tx.Commit();
+            return new(intent.GrantId, item, price);
+        }
+        catch (NpgsqlException) { return null; }
+        catch (TimeoutException) { return null; }
+        catch (OverflowException) { return null; }
+    }
+}
