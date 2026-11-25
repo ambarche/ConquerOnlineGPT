@@ -33,7 +33,11 @@
     "endpoint_isolation": "NOT VERIFIED",
     "native_client_executed": false,
     "client_files_changed": false,
-    "network_configuration_changed": false
+    "network_configuration_changed": false,
+    "authenticode_diagnostic": "certificate_revoked",
+    "pinned_Server_dat_external_IPv4": "208.96.34.46",
+    "original_client_endpoint_is_private_gmtest": false,
+    "new_preflight_result": "BLOCKED, exit code 3 (compiled native Windows .NET process)"
   },
   "existing_vm_prerequisites": {
     "vm_artifact": "Conquer5517_test Hyper-V VHDX/checkpoint files present",
@@ -93,5 +97,56 @@
     "privilege_changes_performed": false,
     "clarification": "No elevated token or authorized Hyper-V management was available through current remote connection; VM status/guest isolation cannot be inferred from disk files or historical logs.",
     "prerequisite": "Local owner-approved Windows UAC elevation or specific authorized Hyper-V Administrators access for the remote management account. Refresh token/reconnect and recheck read-only Get-VM/guest isolation before considering any native client."
+  },
+  "signer_endpoint_followup": {
+    "date": "2026-11-25",
+    "source_main_sha": "50c573ad1587598fac5a49018d17ae43914160d6",
+    "physical_host": "Ambaroski, Windows host (not VM PowerShell)",
+    "client_original_triplet_sha256": "all match pinned reference; no binaries edited",
+    "authenticode": {
+      "status": "UnknownError",
+      "status_message": "A certificate was explicitly revoked by its issuer",
+      "issuer": "Thawte Code Signing CA",
+      "certificate_not_before": "2010-07-07",
+      "certificate_not_after": "2012-08-06",
+      "timestamp_certificate_present": false,
+      "diagnostic": "certificate_revoked"
+    },
+    "server_dat": {
+      "sha256": "0b4d366786aa4498c7e470f10fd8bca716bc1d6cbda1eb3894666183f8327a90",
+      "original_encrypted_server_list_literal_endpoint": "208.96.34.46",
+      "private_gmtest_endpoint": "169.254.68.168",
+      "matches_private_gmtest": false
+    },
+    "windows_test": {
+      "gmtest_release_build": "PASS, 0 errors and 0 warnings",
+      "focused_signature_diagnostic_tests": "8/8 PASS",
+      "original_client_readonly_preflight": "BLOCKED, exit code 3",
+      "native_exe_launched": false,
+      "guest_network_modified": false,
+      "client_files_modified": false
+    },
+    "limitations": {
+      "native_5517_login": "NOT TESTED",
+      "original_executable_safety": "UNTRUSTED: Windows OS reports revoked signature; not proof by itself of malware",
+      "authorization_to_bypass_signature_checks": false,
+      "client_byte_preserving_private_endpoint_redirection": "NOT AVAILABLE"
+    },
+    "ci": {
+      "run_id": 45529415963,
+      "job_id": 138920713719,
+      "result": "SUCCESS",
+      "locked_restore": "PASS",
+      "release_solution_build": "PASS: 0 errors / 0 warnings",
+      "postgresql_browser_regressions": "12/12 PASS",
+      "external_process_probe_build": "PASS: 0 errors / 0 warnings",
+      "private_hyperv_bind_tests": "11/11 PASS",
+      "original_file_attestation_tests": "3/3 PASS",
+      "revoked_signer_diagnostic_tests": "8/8 PASS"
+    },
+    "delivery": {
+      "pull_request": 16,
+      "branch": "feature/5517-native-signer-endpoint-gate-v1"
+    }
   }
 }

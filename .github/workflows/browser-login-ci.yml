@@ -16,6 +16,7 @@ on:
       - feature/windows-physical-gmtest-asset-probe-v1
       - feature/5517-native-client-readonly-launch-gate-v1
       - feature/5517-internal-gmtest-bind-v1
+      - feature/5517-native-signer-endpoint-gate-v1
       - main
     paths:
       - '.github/workflows/browser-login-ci.yml'
@@ -86,4 +87,6 @@ jobs:
         run: dotnet test tests/ClassicEvolution.Protocol5517.Tests/ClassicEvolution.Protocol5517.Tests.csproj -c Release --no-build --no-restore --filter FullyQualifiedName~InternalGmTestBindPolicy5517Tests --logger "console;verbosity=normal"
       - name: Test audited 5517 client preflight fail-closed artifact validation
         run: dotnet test tests/ClassicEvolution.Protocol5517.Tests/ClassicEvolution.Protocol5517.Tests.csproj -c Release --no-build --no-restore --filter FullyQualifiedName~ClientArtifactAttestation5517Tests --logger "console;verbosity=normal"
+      - name: Test fail-closed native client signer revocation diagnostics
+        run: dotnet test tests/ClassicEvolution.Protocol5517.Tests/ClassicEvolution.Protocol5517.Tests.csproj -c Release --no-build --no-restore --filter FullyQualifiedName~NativeClientSignerGate5517Tests --logger "console;verbosity=normal"
 
