@@ -6,13 +6,28 @@ namespace ClassicEvolution.World;
 /// A successful entry owns one fenced character lease until that transport exits.
 /// </summary>
 public sealed record WorldEntry(Guid LeaseId, Guid CharacterId, Guid TransportSessionId,
-    string Scene, int X, int Y);
+    string Scene, int X, int Y, uint MapId = 0, string Mode = "static-gmtest-sandbox");
+
+/// <summary>Server-validated single entry point; not a mutable player position.</summary>
+public sealed record WorldEntryLocation(uint MapId, string Scene, int X, int Y, string Mode);
 
 public sealed class WorldSessionRegistry
 {
     public const string TestScene = "GMTest Sandbox";
     private readonly object _gate = new();
     private readonly Dictionary<Guid, WorldEntry> _byCharacter = new();
+    private readonly WorldEntryLocation _entryPoint;
+
+    public WorldSessionRegistry(WorldEntryLocation? verifiedEntryPoint = null)
+    {
+        _entryPoint = verifiedEntryPoint ??
+            new WorldEntryLocation(0, TestScene, 0, 0, "static-gmtest-sandbox");
+        if (_entryPoint.MapId == 0 && _entryPoint.Scene != TestScene)
+            throw new ArgumentException("Unknown world entry scene.");
+        if (_entryPoint.X < 0 || _entryPoint.Y < 0 ||
+            _entryPoint.MapId != 0 && _entryPoint.MapId != GameMapIndex.TwinCityMapId)
+            throw new ArgumentException("Invalid GMTest map entry point.");
+    }
 
     public bool TryEnter(Guid characterId, Guid transportSessionId, out WorldEntry? entry)
     {
@@ -26,7 +41,8 @@ public sealed class WorldSessionRegistry
                 return false;
             }
             entry = new WorldEntry(Guid.CreateVersion7(), characterId,
-                transportSessionId, TestScene, 0, 0);
+                transportSessionId, _entryPoint.Scene, _entryPoint.X, _entryPoint.Y,
+                _entryPoint.MapId, _entryPoint.Mode);
             _byCharacter.Add(characterId, entry);
             return true;
         }

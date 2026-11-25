@@ -133,6 +133,34 @@
         "physical_5517_cli_run": "NOT TESTED",
         "live_world_entry": "NOT IMPLEMENTED"
       }
+    },
+    "gmtest_portal_entry": {
+      "source": "Physical Albetros 1.1 source/sql/FullBackup.sql; cq_map schema portal0_x/portal0_y, record id=1002 TwinCity",
+      "source_backup_sha256": "a33b6cf29ee566f5f8bd3742c14a56b73cc6f0016fe66d9a9924c940e9e3b542",
+      "source_line": 175,
+      "map_id": 1002,
+      "x": 430,
+      "y": 380,
+      "physical_5517_dmap_sha256": "68a19eefb77933cc82cec52ca83ebc4fff08c9acf5a8852c8744c594e7ffe121",
+      "base_tile_accessible": true,
+      "base_elevation": 0,
+      "base_surface": 0,
+      "radius_3_area": "49/49 base floor tiles accessible, all elevation 0",
+      "intersects_verified_bridge_overlays": false,
+      "semantic_limit": "legacy cq_map portal0 coordinates, not proven first character creation spawn",
+      "gmt_only": "static entry until real login/render/movement evidence",
+      "automated_server_integration": {
+        "source": "GitHub Actions GMTest CI",
+        "run_id": 45514683619,
+        "job_id": 138870948924,
+        "release_build": "PASS 0 warnings / 0 errors",
+        "targeted_tests": "11/11 PASS",
+        "database": "real PostgreSQL",
+        "client": "browser WebSocket",
+        "world_entry": "mapId 1002 / scene Twin City / synthetic collision fixture",
+        "physical_5517_startup_run": "NOT TESTED",
+        "native_windows_client": "NOT TESTED"
+      }
     }
   },
   "limits": {

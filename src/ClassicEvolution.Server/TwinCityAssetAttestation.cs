@@ -40,6 +40,12 @@ public static class TwinCityAssetAttestation
         "fd1f02d21b142107e576eb62cf144671c0c8f6855cbb34dd298b1d95849fb544";
 
     public static DMapCollisionEvidence Verify5517SceneCollision(
+        Stream gameMapIndex, Stream newplainDMap, Func<string, Stream> openScene) =>
+        Load5517SceneCollision(gameMapIndex, newplainDMap, openScene).Evidence;
+
+    // Validated floor stays inside the single World owner. Never hand out a
+    // map before all source fingerprints and scene records pass validation.
+    public static TwinCityValidatedCollision Load5517SceneCollision(
         Stream gameMapIndex, Stream newplainDMap, Func<string, Stream> openScene)
     {
         ArgumentNullException.ThrowIfNull(openScene);
@@ -53,7 +59,7 @@ public static class TwinCityAssetAttestation
             layers.AuxiliaryRecords != 1)
             throw new InvalidDataException("Twin City DMap layer inventory differs from verified source.");
 
-        return DMapOverlayReader.ApplyScenes(floor, layers, path =>
+        DMapCollisionEvidence collision = DMapOverlayReader.ApplyScenes(floor, layers, path =>
         {
             string name = path.Replace('\\', '/');
             long expectedLength;
@@ -86,6 +92,7 @@ public static class TwinCityAssetAttestation
                 throw;
             }
         });
+        return new TwinCityValidatedCollision(floor, collision);
     }
 
     public static TwinCityAssetEvidence VerifyImpulseSource(
@@ -164,3 +171,5 @@ public sealed record TwinCityAssetEvidence(
     bool BaseFloorChecksumsVerified,
     bool OverlayCollisionVerified,
     bool ReadyForWorldEntry);
+
+public sealed record TwinCityValidatedCollision(DMapFloor Floor, DMapCollisionEvidence Evidence);

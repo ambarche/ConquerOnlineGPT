@@ -12,6 +12,7 @@ on:
       - feature/twin-city-source-attestation-v1
       - feature/twin-city-5517-physical-map-v1
       - feature/twin-city-scene-collision-v1
+      - feature/twin-city-gmtest-world-entry-v1
       - main
     paths:
       - '.github/workflows/browser-login-ci.yml'
@@ -63,5 +64,5 @@ jobs:
         run: dotnet restore ClassicEvolution.sln --locked-mode
       - name: Build solution
         run: dotnet build ClassicEvolution.sln -c Release --no-restore
-      - name: Test PostgreSQL, sandbox and Twin City scene collision
+      - name: Test PostgreSQL, sandbox and GMTest Twin City World Entry
         run: dotnet test tests/ClassicEvolution.Accounts.Tests/ClassicEvolution.Accounts.Tests.csproj -c Release --no-build --no-restore --filter FullyQualifiedName~BrowserLoginHttpTests --logger "console;verbosity=normal"
