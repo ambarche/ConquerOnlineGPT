@@ -69,7 +69,7 @@ public sealed partial class PostgresItemStore : IAsyncDisposable
             await using var tx = await connection.BeginTransactionAsync();
             await using (var gate = new NpgsqlCommand("SELECT pg_advisory_xact_lock(4343219001)", connection, tx))
                 await gate.ExecuteNonQueryAsync();
-            foreach (var (version, sql) in new[] { (4, Sql), (5, PickupSql), (6, EquipmentSql), (8, StorageTradeSql), (11, ShopPurchaseSql) })
+            foreach (var (version, sql) in new[] { (4, Sql), (5, PickupSql), (6, EquipmentSql), (8, StorageTradeSql), (11, ShopPurchaseSql), (12, ShopSaleSql) })
             {
             string checksum = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(sql)));
             await using var check = new NpgsqlCommand(
@@ -224,7 +224,7 @@ public sealed partial class PostgresItemStore : IAsyncDisposable
             long revision;
             using (var read = new NpgsqlCommand("""
                 SELECT x,y,inventory_slot,equipment_slot,revision,warehouse_slot FROM gmtest_ground_items
-                WHERE realm_id='gmtest' AND character_id=$1 AND item_id=$2 AND map_id=$3
+                WHERE realm_id='gmtest' AND character_id=$1 AND item_id=$2 AND map_id=$3 AND sold_at_utc IS NULL
                 FOR UPDATE
                 """, connection, tx) { CommandTimeout = 3 })
             {
@@ -311,7 +311,7 @@ public sealed partial class PostgresItemStore : IAsyncDisposable
             bool currentlyEquipped;
             using (var read = new NpgsqlCommand("""
                 SELECT revision,equipment_slot FROM gmtest_ground_items
-                WHERE realm_id='gmtest' AND character_id=$1 AND item_id=$2 AND picked_at_utc IS NOT NULL AND warehouse_slot IS NULL
+                WHERE realm_id='gmtest' AND character_id=$1 AND item_id=$2 AND picked_at_utc IS NOT NULL AND warehouse_slot IS NULL AND sold_at_utc IS NULL
                 FOR UPDATE
                 """, connection, tx) { CommandTimeout = 3 })
             {

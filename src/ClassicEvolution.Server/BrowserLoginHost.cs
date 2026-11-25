@@ -27,12 +27,14 @@ public sealed class BrowserLoginHost : IAsyncDisposable
         PostgresCharacterStore? characters = null,
         CancellationToken cancellationToken = default,
         WorldSessionRegistry? worldRegistry = null,
-        byte[]? terrainPng = null, byte[]? characterPreviewPng = null, byte[]? walkAtlasPng = null, byte[]? pheasantPreviewPng = null, PostgresItemStore? items = null, int? testInventoryCapacity = null, bool testEquipment = false, PostgresSilverLedger? silverLedger = null, int? warehouseCapacity = null, bool testTrade = false, long? testShopPrice = null)
+        byte[]? terrainPng = null, byte[]? characterPreviewPng = null, byte[]? walkAtlasPng = null, byte[]? pheasantPreviewPng = null, PostgresItemStore? items = null, int? testInventoryCapacity = null, bool testEquipment = false, PostgresSilverLedger? silverLedger = null, int? warehouseCapacity = null, bool testTrade = false, long? testShopPrice = null, long? testSellPrice = null)
     {
         ArgumentNullException.ThrowIfNull(authentication);
         ArgumentNullException.ThrowIfNull(handoff);
         if (testShopPrice.HasValue && (testShopPrice is < 1 or > 100000 || items is null || silverLedger is null || !testInventoryCapacity.HasValue))
             throw new ArgumentException("GMTest shop requires explicit price, items, Silver and inventory capacity.");
+        if (testSellPrice.HasValue && (!testShopPrice.HasValue || testSellPrice is < 1 or > 100000 || testSellPrice > testShopPrice))
+            throw new ArgumentException("GMTest sale requires an explicit fixture price no greater than purchase price.");
         if (port is < 1024 or > 65535)
             throw new ArgumentOutOfRangeException(nameof(port));
 
@@ -76,7 +78,8 @@ public sealed class BrowserLoginHost : IAsyncDisposable
             .Replace("data-skill=\"off\"", world.TestSkillEnabled ? "data-skill=\"on\"" : "data-skill=\"off\"")
             .Replace("data-warehouse=\"off\"", items is not null && testInventoryCapacity.HasValue && warehouseCapacity.HasValue ? "data-warehouse=\"on\"" : "data-warehouse=\"off\"")
             .Replace("data-trade=\"off\"", items is not null && testInventoryCapacity.HasValue && testTrade ? "data-trade=\"on\"" : "data-trade=\"off\"")
-            .Replace("data-shop-price=\"off\"", testShopPrice is long price ? "data-shop-price=\""+price.ToString(System.Globalization.CultureInfo.InvariantCulture)+"\"" : "data-shop-price=\"off\"");
+            .Replace("data-shop-price=\"off\"", testShopPrice is long price ? "data-shop-price=\""+price.ToString(System.Globalization.CultureInfo.InvariantCulture)+"\"" : "data-shop-price=\"off\"")
+            .Replace("data-sell-price=\"off\"", testSellPrice is long sellPrice ? "data-sell-price=\""+sellPrice.ToString(System.Globalization.CultureInfo.InvariantCulture)+"\"" : "data-sell-price=\"off\"");
         application.MapGet("/login", () => Results.Content(page, "text/html; charset=utf-8"));
         application.MapGet("/gmtest/terrain.png", () => terrainPng is null
             ? (IResult)Results.NotFound() : Results.File(terrainPng, "image/png"));
@@ -512,6 +515,14 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                                     ? JsonSerializer.Serialize(new { status = "ShopDenied" })
                                     : JsonSerializer.Serialize(new { status = "ShopPurchased", itemId=purchase.ItemId });
                                 break;
+                            case "sellTestToken":
+                                var sale = items is not null && silverLedger is not null && testSellPrice is long salePrice
+                                    ? world.TryTestStorageOperation(activeWorld,null,true,owner =>
+                                        items.TrySellTestToken(owner,ReadGuid(root,"itemId"),ReadRevision(root),ReadGuid(root,"requestId"),salePrice,silverLedger)) : null;
+                                response = sale is null
+                                    ? JsonSerializer.Serialize(new { status = "SaleDenied" })
+                                    : JsonSerializer.Serialize(new { status = "ShopSold", itemId=sale.ItemId });
+                                break;
                             case "depositWarehouse":
                             case "withdrawWarehouse":
                                 bool deposit = action == "depositWarehouse";
@@ -792,7 +803,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                 <div id="monster-targets" data-skill="off" aria-label="Nearby test monsters"></div>
                 <p id="combat-result" role="status"></p>
                 <p id="silver-balance" data-silver="off" role="status" aria-live="polite" hidden></p>
-                <section id="item-panel" data-items="off" data-inventory="off" data-equipment="off" data-warehouse="off" data-trade="off" data-shop-price="off" data-state="idle" hidden aria-label="GMTest items">
+                <section id="item-panel" data-items="off" data-inventory="off" data-equipment="off" data-warehouse="off" data-trade="off" data-shop-price="off" data-sell-price="off" data-state="idle" hidden aria-label="GMTest items">
                   <div class="item-heading"><h2>Items</h2><button id="refresh-items" type="button">Refresh</button></div>
                   <p id="item-status" role="status" aria-live="polite"></p>
                   <h3>Nearby ground items</h3><ul id="ground-items"></ul>
@@ -875,10 +886,18 @@ public sealed class BrowserLoginHost : IAsyncDisposable
           const tradeEnabled=itemPanel.dataset.trade==='on';
           const shopPrice=Number(itemPanel.dataset.shopPrice);
           const shopEnabled=Number.isSafeInteger(shopPrice) && shopPrice>0;
+          const sellPrice=Number(itemPanel.dataset.sellPrice);
+          const sellEnabled=shopEnabled && Number.isSafeInteger(sellPrice) && sellPrice>0;
+          function shopRequestId() {
+            const bytes=crypto.getRandomValues(new Uint8Array(16));
+            bytes[6]=(bytes[6]&15)|64; bytes[8]=(bytes[8]&63)|128;
+            const hex=Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('');
+            return hex.slice(0,8)+'-'+hex.slice(8,12)+'-'+hex.slice(12,16)+'-'+hex.slice(16,20)+'-'+hex.slice(20);
+          }
           const shopButton=document.getElementById('buy-test-token');
           if(shopEnabled) shopButton.textContent='Buy GMTest token ('+shopPrice+' Silver)';
           shopButton.addEventListener('click',()=>{
-            if(shopEnabled && !shopButton.disabled) requestItem({action:'buyTestToken',requestId:crypto.randomUUID()});
+            if(shopEnabled && !shopButton.disabled) requestItem({action:'buyTestToken',requestId:shopRequestId()});
           });
           const tradeOffers=document.getElementById('trade-offers');
           const tradeRecipient=document.getElementById('trade-recipient');
@@ -1006,6 +1025,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
               if(action) addAction(action,caption);
               if(kind==='inventory' && warehouseEnabled) addAction('depositWarehouse','Deposit');
               if(kind==='inventory' && tradeEnabled) addAction('offerTrade','Offer');
+              if(kind==='inventory' && sellEnabled) addAction('sellTestToken','Sell ('+sellPrice+' Silver)');
               li.append(controls);
               list.append(li);
             }
@@ -1021,6 +1041,10 @@ public sealed class BrowserLoginHost : IAsyncDisposable
               return;
             }
             const command={action,itemId:button.dataset.itemId};
+            if(action==='sellTestToken') {
+              if(!sellEnabled) return;
+              command.requestId=shopRequestId();
+            }
             if(action==='offerTrade') {
               if(!tradeEnabled || !tradeRecipient.value) return;
               command.recipientId=tradeRecipient.value;
@@ -1042,7 +1066,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
               ItemEquipped:'equipItem',ItemUnequipped:'unequipItem',
               Warehouse:'listWarehouse',ItemDeposited:'depositWarehouse',ItemWithdrawn:'withdrawWarehouse',
               TradeOffers:'listTradeOffers',TradeOffered:'offerTrade',TradeAccepted:'acceptTrade',TradeCancelled:'cancelTrade',
-              ShopPurchased:'buyTestToken',ShopDenied:'buyTestToken'
+              ShopPurchased:'buyTestToken',ShopDenied:'buyTestToken',ShopSold:'sellTestToken',SaleDenied:'sellTestToken'
             };
             let action=expected[result.status];
             if(result.status==='EquipmentDenied' && ['listEquipment','equipItem','unequipItem'].includes(itemPending)) action=itemPending;
@@ -1060,8 +1084,8 @@ public sealed class BrowserLoginHost : IAsyncDisposable
             else if(action==='listWarehouse') renderItems(warehouseItems,result.items,'warehouse',result.status==='Warehouse'?'Warehouse empty.':'Warehouse unavailable.');
             else if(action==='listTradeOffers') renderTradeOffers(result.offers,result.status!=='TradeOffers');
             else {
-              if(action==='buyTestToken') refreshSilver();
-              const notices={ShopPurchased:'Item purchased.',ShopDenied:'Purchase denied: check Guide proximity, Silver and inventory capacity.',
+              if(action==='buyTestToken' || action==='sellTestToken') refreshSilver();
+              const notices={ShopSold:'Item sold.',SaleDenied:'Sale denied: check Guide proximity, ownership, revision and pending offers.',ShopPurchased:'Item purchased.',ShopDenied:'Purchase denied: check Guide proximity, Silver and inventory capacity.',
                 TradeOffered:'Trade offer created.',TradeAccepted:'Trade accepted.',TradeCancelled:'Trade offer cancelled.',
                 TradeDenied:'Trade denied: check nearby players, item revision and capacity.',
                 ItemDeposited:'Item deposited.',ItemWithdrawn:'Item withdrawn.',

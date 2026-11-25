@@ -1022,7 +1022,7 @@ public sealed class BrowserLoginHttpTests
                     characters.ApplyGmtestProgress(tx,intent.GrantId,intent.CharacterId,amount,[]),
                     tx=>browserSilver.ApplyCredit(tx,intent.GrantId,intent.CharacterId,11)));
             await using var browserHost = await BrowserLoginHost.StartAsync(browserPort, authentication, handoff, characters,
-                worldRegistry: browserWorld, items: browserItems, testInventoryCapacity: 1, testEquipment: true, silverLedger:browserSilver, warehouseCapacity:1, testTrade:true, testShopPrice:5);
+                worldRegistry: browserWorld, items: browserItems, testInventoryCapacity: 1, testEquipment: true, silverLedger:browserSilver, warehouseCapacity:1, testTrade:true, testShopPrice:5, testSellPrice:2);
             string suffix = Guid.NewGuid().ToString("N")[..12];
             string browserLogin = "npc-browser-" + suffix, browserPassword = Guid.NewGuid().ToString("N");
             await accounts.CreateAsync(browserLogin, hasher.Hash(browserPassword));
@@ -1062,6 +1062,7 @@ public sealed class BrowserLoginHttpTests
             Assert.Contains("WAREHOUSE_CHROME_PASS", output);
             Assert.Contains("TRADE_CHROME_PASS", output);
             Assert.Contains("SHOP_CHROME_PASS", output);
+            Assert.Contains("SALE_CHROME_PASS", output);
             Assert.True(File.Exists(start.Environment["CQ_TRADE_SCREENSHOT"]));
             Assert.True(File.Exists(start.Environment["CQ_WAREHOUSE_SCREENSHOT"]));
             Assert.True(File.Exists(start.Environment["CQ_ITEMS_SCREENSHOT"]));
@@ -2166,6 +2167,62 @@ public sealed class BrowserLoginHttpTests
         var first=Assert.IsType<TestCombinedReward>(results[0]);Assert.Equal(11L,first.Silver);
         Assert.All(results,x=>Assert.Equal(first,x));Assert.Null(Settle(12));Assert.Equal(11L,silver.ReadBalance(a.Id));
         Assert.Equal(7L,(await characters.SelectAsync(account,a.Id))!.Experience);
+    }
+
+    [Fact]
+    [Trait("Category", "RealDatabase")]
+    public async Task ShopSaleRetiresItemAndCreditsExactlyOnce()
+    {
+        string connection=Environment.GetEnvironmentVariable("CLASSIC_EVOLUTION_GMTEST_DATABASE")
+            ?? throw new InvalidOperationException("Real test PostgreSQL required.");
+        await using var accounts=await PostgresAccountStore.OpenAsync(connection,"gmtest");
+        var hasher=new Pbkdf2PasswordHasher();
+        string aAccount=await accounts.CreateAsync("sale-"+Guid.NewGuid().ToString("N"),hasher.Hash("fixture-only"));
+        string bAccount=await accounts.CreateAsync("sale-"+Guid.NewGuid().ToString("N"),hasher.Hash("fixture-only"));
+        await using var characters=await PostgresCharacterStore.OpenAsync(connection,"gmtest");
+        var a=(await characters.CreateAsync(aAccount,"S"+Guid.NewGuid().ToString("N")[..12],ClassicEvolution.Gameplay.PlayableClass.Trojan))!;
+        var b=(await characters.CreateAsync(bAccount,"S"+Guid.NewGuid().ToString("N")[..12],ClassicEvolution.Gameplay.PlayableClass.Trojan))!;
+        await using var items=await PostgresItemStore.OpenAsync(connection,"gmtest");
+        await using var silver=await PostgresSilverLedger.OpenAsync(connection,"gmtest");
+        var intent=new TestDropIntent(Guid.NewGuid(),a.Id,1002,4,4);
+        var item=items.TryCreateDrop(intent)!.ItemId;
+        Assert.NotNull(items.TryPickup(a.Id,item,1002,1,(_,_)=>true));
+        Guid request=Guid.NewGuid();
+        Assert.Null(items.TrySellTestToken(b.Id,item,0,request,2,silver));
+        Assert.Null(items.TrySellTestToken(a.Id,item,1,request,2,silver));
+        var offer=items.TryOffer(a.Id,b.Id,item,0)!;
+        Assert.Null(items.TrySellTestToken(a.Id,item,0,request,2,silver));
+        Assert.True(items.CancelOffer(a.Id,offer.OfferId));
+        Assert.NotNull(items.TryMoveWarehouse(a.Id,item,0,true,1,1));
+        Assert.Null(items.TrySellTestToken(a.Id,item,1,request,2,silver));
+        Assert.NotNull(items.TryMoveWarehouse(a.Id,item,1,false,1,1));
+        Assert.NotNull(items.TryMoveEquipment(a.Id,item,2,true,1));
+        Assert.Null(items.TrySellTestToken(a.Id,item,3,request,2,silver));
+        Assert.NotNull(items.TryMoveEquipment(a.Id,item,3,false,1));
+        Assert.Equal(0L,silver.ReadBalance(a.Id));
+        var results=await Task.WhenAll(Enumerable.Range(0,8).Select(_=>Task.Run(()=>items.TrySellTestToken(a.Id,item,4,request,2,silver))));
+        var receipt=Assert.IsType<TestSaleReceipt>(results[0]);
+        Assert.All(results,x=>Assert.Equal(receipt,x));
+        Assert.Equal(5L,receipt.Revision);
+        Assert.Equal(2L,silver.ReadBalance(a.Id));
+        Assert.Empty(items.ReadInventory(a.Id)!);
+        Assert.Empty(items.ReadEquipment(a.Id)!);
+        Assert.Empty(items.ReadWarehouse(a.Id)!);
+        Assert.Null(items.TrySellTestToken(a.Id,item,4,Guid.NewGuid(),2,silver));
+        Assert.Null(items.TrySellTestToken(a.Id,item,4,request,3,silver));
+        Assert.Null(items.TrySellTestToken(b.Id,item,4,request,2,silver));
+        Assert.Null(items.TryPickup(a.Id,item,1002,1,(_,_)=>true));
+        Assert.Null(items.TryMoveEquipment(a.Id,item,5,true,1));
+        Assert.Null(items.TryMoveWarehouse(a.Id,item,5,true,1,1));
+        Assert.Null(items.TryOffer(a.Id,b.Id,item,5));
+        Assert.Equal(item,items.TryCreateDrop(intent)!.ItemId);
+        Assert.DoesNotContain(items.ReadGround(1002,4,4,1)!,x=>x.ItemId==item);
+        await using var reopenedItems=await PostgresItemStore.OpenAsync(connection,"gmtest");
+        await using var reopenedSilver=await PostgresSilverLedger.OpenAsync(connection,"gmtest");
+        Assert.Equal(receipt,reopenedItems.TrySellTestToken(a.Id,item,4,request,2,reopenedSilver));
+        Assert.Empty(reopenedItems.ReadInventory(a.Id)!);
+        Assert.Equal(2L,reopenedSilver.ReadBalance(a.Id));
+        Assert.Equal(0L,reopenedSilver.ReadBalance(b.Id));
     }
 
     [Fact]
