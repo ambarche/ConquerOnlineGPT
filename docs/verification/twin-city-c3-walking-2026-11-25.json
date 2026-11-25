@@ -1,0 +1,77 @@
+{
+  "date": "2026-11-25",
+  "source": "9656dd36d46554035aa65cb565fbacceaf07d06d",
+  "merge": "35807d21b308e71437dee226ebf834b5d97ce695",
+  "pr": 22,
+  "ci": {
+    "run": 45545575392,
+    "job": 138974247898,
+    "conclusion": "success"
+  },
+  "physical": {
+    "device": "authorized Windows Ambaroski",
+    "snapshot": "75/75 source hashes",
+    "build": "0 errors, 0 warnings",
+    "browser": "Chrome/158.0.8127.37",
+    "profiles": 2,
+    "mapId": 1002,
+    "selfFramesA": 20,
+    "selfFramesB": 20,
+    "distinctAnimatedPixelHashesA": 292,
+    "distinctAnimatedPixelHashesB": 124,
+    "peerAnimation": "PASS",
+    "idle": "PASS",
+    "leave": "PASS",
+    "exitCode": 0,
+    "dbStopped": true,
+    "dbListening": false,
+    "localRoot": "D:\\CQ GPT\\TwinCityEvidence\\Walking-19ad3f5",
+    "video": {
+      "file": "walking-real-chrome.webm",
+      "bytes": 663402,
+      "sha256": "033c6ba47377aa574501d73ce5ea6be7c31b7682614470eba834f36c744857a9",
+      "source": "actual Chrome canvas captureStream and MediaRecorder VP8",
+      "playback": "Chrome launch requested; actual foreground playback not independently confirmed"
+    },
+    "screenshots": [
+      {
+        "file": "walk-proof-a.png",
+        "bytes": 643638,
+        "sha256": "f9eef1fc742d604af634cd082d7b101228ff901e8728b3df4c0b8912aa282c9a"
+      },
+      {
+        "file": "walk-proof-b.png",
+        "bytes": 643773,
+        "sha256": "279264815d89d5cea61b0a25f5b36a4d57e929f87f69cfb9fa19a4e93b4b2f17"
+      }
+    ]
+  },
+  "walk": {
+    "motion": "c3/0001/000/110.c3",
+    "motionSha256": "4b7d8682fef311d9d1e140a0236908c97142a48d2b2e16fd65fdab688872311d",
+    "frames": 20,
+    "uniqueFrameHashes": 20,
+    "bodyMesh": "c3/mesh/001130000.c3",
+    "dimensions": [
+      640,
+      640
+    ],
+    "atlasBytes": 73384,
+    "atlasSha256": "2557d9aa14a7b771df6ed332785eaa07e378239900c6fc277e0abab366083d2e",
+    "extractor": "render-walk.cjs",
+    "extractorSha256": "e255fad8288ef0ba944bef10e59f4d26c84ab8b25ae42f20d22f62450578797a",
+    "previewMs": 500
+  },
+  "harness": {
+    "browser": "docs/verification/twin-city-chrome-walking-probe.cjs.txt",
+    "process": "docs/verification/twin-city-chrome-visibility-process-probe.cs.txt",
+    "environment": "CLASSIC_EVOLUTION_GMTEST_WALK_PNG=local atlas; verified existing terrain and character previews required",
+    "initialFailure": "Node helper require shadowed module loader; local harness renamed, retest PASS"
+  },
+  "limits": [
+    "local-only fixed body/facing, bounded crop",
+    "500ms presentation-only timing; not final gameplay speed",
+    "no native client, Old Jump, full 3D, or combat",
+    "artwork/video not uploaded; rights UNKNOWN"
+  ]
+}
