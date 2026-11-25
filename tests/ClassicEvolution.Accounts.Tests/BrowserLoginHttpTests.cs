@@ -828,7 +828,7 @@ public sealed class BrowserLoginHttpTests
 
     [Fact]
     [Trait("Category", "RealDatabase")]
-    public async Task TwoAuthenticatedBrowserSessionsSeeOnlyActiveWorldPeers()
+    public async Task TwoAuthenticatedBrowserSessionsSeeActivePeersAndSharedTestEntities()
     {
         string connection = Environment.GetEnvironmentVariable("CLASSIC_EVOLUTION_GMTEST_DATABASE")
             ?? throw new InvalidOperationException("Real PostgreSQL is required.");
@@ -841,7 +841,8 @@ public sealed class BrowserLoginHttpTests
             new RecordingAuditSink(), handoff, hasher.Hash("dummy-visibility-password"));
         using var bytes = new MemoryStream(BuildSpawnFloorFixture((8, 4)));
         var floor = DMapFloor.Read(bytes);
-        var world = new WorldSessionRegistry(TwinCityWorldEntryLoader.ValidatePortalForGmtest(floor, 4, 4), floor);
+        var world = new WorldSessionRegistry(TwinCityWorldEntryLoader.ValidatePortalForGmtest(floor, 4, 4), floor,
+            enableTestEntities: true);
         int port = FindAvailablePort();
         await using var host = await BrowserLoginHost.StartAsync(port, authentication, handoff, characters, worldRegistry: world);
         using var http = new HttpClient { BaseAddress = new Uri($"http://127.0.0.1:{port}") };
@@ -886,6 +887,23 @@ public sealed class BrowserLoginHttpTests
             Assert.Equal(y, peer.GetProperty("y").GetInt32());
             Assert.Equal(4, peer.EnumerateObject().Count());
         }
+        static void Entities(JsonDocument doc)
+        {
+            var viewport = doc.RootElement.GetProperty("viewport");
+            Assert.False(viewport.GetProperty("entitiesTruncated").GetBoolean());
+            var entities = viewport.GetProperty("entities").EnumerateArray().ToArray();
+            Assert.Equal(2, entities.Length);
+            Assert.Equal(1u, entities[0].GetProperty("id").GetUInt32());
+            Assert.Equal("npc", entities[0].GetProperty("kind").GetString());
+            Assert.Equal("Test Guide", entities[0].GetProperty("name").GetString());
+            Assert.Equal(6, entities[0].GetProperty("x").GetInt32());
+            Assert.Equal(4, entities[0].GetProperty("y").GetInt32());
+            Assert.Equal(2u, entities[1].GetProperty("id").GetUInt32());
+            Assert.Equal("monster", entities[1].GetProperty("kind").GetString());
+            Assert.Equal(4, entities[1].GetProperty("x").GetInt32());
+            Assert.Equal(6, entities[1].GetProperty("y").GetInt32());
+            Assert.All(entities, e => Assert.Equal(5, e.EnumerateObject().Count()));
+        }
         var a = await CreateAsync();
         using var first = a.Socket;
         var b = await CreateAsync();
@@ -893,15 +911,24 @@ public sealed class BrowserLoginHttpTests
         using (var before = await Command(first, new { action = "worldView" }))
             Assert.Equal(JsonValueKind.Null, before.RootElement.GetProperty("viewport").ValueKind);
         using (var entry = await Command(first, new { action = "enterWorld" }))
+        {
             Assert.Empty(entry.RootElement.GetProperty("viewport").GetProperty("peers").EnumerateArray());
+            Entities(entry);
+        }
         using (var entry = await Command(second, new { action = "enterWorld" }))
+        {
             Peer(entry, a.Id, a.Name, 4, 4);
+            Entities(entry);
+        }
         using (var view = await Command(first, new { action = "worldView" }))
             Peer(view, b.Id, b.Name, 4, 4);
         using (var moved = await Command(second, new { action = "move", direction = "east" }))
             Assert.Equal("WorldMoved", moved.RootElement.GetProperty("status").GetString());
         using (var view = await Command(first, new { action = "worldView" }))
+        {
             Peer(view, b.Id, b.Name, 5, 4);
+            Entities(view);
+        }
         using (var moved = await Command(first, new { action = "move", direction = "south" }))
             Assert.Equal("WorldMoved", moved.RootElement.GetProperty("status").GetString());
         using (var view = await Command(second, new { action = "worldView" }))
@@ -909,7 +936,10 @@ public sealed class BrowserLoginHttpTests
         using (var left = await Command(second, new { action = "leaveWorld" }))
             Assert.Equal("WorldLeft", left.RootElement.GetProperty("status").GetString());
         using (var view = await Command(first, new { action = "worldView" }))
+        {
             Assert.Empty(view.RootElement.GetProperty("viewport").GetProperty("peers").EnumerateArray());
+            Entities(view);
+        }
         using (var entry = await Command(second, new { action = "enterWorld" }))
             Peer(entry, a.Id, a.Name, 4, 5);
         await second.CloseAsync(WebSocketCloseStatus.NormalClosure, "GMTest complete", ct);
@@ -974,19 +1004,58 @@ public sealed class BrowserLoginHttpTests
         Assert.Null(sandbox.GetViewport(sandboxLease));
     }
 
-    private static byte[] BuildSpawnFloorFixture((int X, int Y)? blocked)
+    [Fact]
+    public void TestEntitiesAreOptInCollisionValidatedAndFenced()
+    {
+        using var bytes = new MemoryStream(BuildSpawnFloorFixture((6, 4)));
+        var floor = DMapFloor.Read(bytes);
+        var entry = TwinCityWorldEntryLoader.ValidatePortalForGmtest(floor, 4, 4);
+        var disabled = new WorldSessionRegistry(entry, floor);
+        Assert.True(disabled.TryEnter(Guid.NewGuid(), Guid.NewGuid(), out var noEntities));
+        Assert.Empty(disabled.GetViewport(noEntities)!.Entities);
+        Assert.Throws<ArgumentException>(() => new WorldSessionRegistry(enableTestEntities: true));
+        var enabled = new WorldSessionRegistry(entry, floor, enableTestEntities: true);
+        Assert.Null(enabled.GetViewport(null));
+        Assert.True(enabled.TryEnter(Guid.NewGuid(), Guid.NewGuid(), out var lease));
+        var entities = enabled.GetViewport(lease)!.Entities;
+        Assert.Equal(2, entities.Length);
+        Assert.Equal(2, entities.Select(e => e.Id).Distinct().Count());
+        Assert.Equal(2, entities.Select(e => (e.X, e.Y)).Distinct().Count());
+        Assert.All(entities, e => {
+            Assert.Equal(entry.MapId, e.MapId);
+            Assert.True(floor.IsTileAccessible(e.X, e.Y));
+            Assert.NotEqual((6, 4), (e.X, e.Y));
+        });
+        Assert.True(enabled.Leave(lease));
+        Assert.Null(enabled.GetViewport(lease));
+    }
+
+    [Fact]
+    public void TestEntitiesOutsideViewportAreNotSent()
+    {
+        using var bytes = new MemoryStream(BuildSpawnFloorFixture(null, 40));
+        var floor = DMapFloor.Read(bytes);
+        var world = new WorldSessionRegistry(TwinCityWorldEntryLoader.ValidatePortalForGmtest(floor, 4, 4), floor,
+            enableTestEntities: true);
+        Assert.True(world.TryEnter(Guid.NewGuid(), Guid.NewGuid(), out var lease));
+        Assert.Equal(2, world.GetViewport(lease)!.Entities.Length);
+        for (int x = 4; x < 24; x++) Assert.True(world.TryMove(lease, "east", out _));
+        Assert.Empty(world.GetViewport(lease)!.Entities);
+    }
+
+    private static byte[] BuildSpawnFloorFixture((int X, int Y)? blocked, uint size = 9)
     {
         using var stream = new MemoryStream();
         using (var writer = new BinaryWriter(stream, Encoding.ASCII, leaveOpen: true))
         {
             writer.Write(1004UL);
             writer.Write(new byte[260]);
-            writer.Write(9u);
-            writer.Write(9u);
-            for (int y = 0; y < 9; y++)
+            writer.Write(size);
+            writer.Write(size);
+            for (int y = 0; y < size; y++)
             {
                 uint checksum = 0;
-                for (int x = 0; x < 9; x++)
+                for (int x = 0; x < size; x++)
                 {
                     ushort invalid = blocked is { } point
                         && point.X == x && point.Y == y ? (ushort)1 : (ushort)0;

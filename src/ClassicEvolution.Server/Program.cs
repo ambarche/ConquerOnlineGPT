@@ -265,7 +265,9 @@ internal static class AuthoritativeServerBootstrap
         if (bootstrap.Gmtest5517ClientRoot is string clientRoot)
         {
             WorldEntryLocation entry = TwinCityWorldEntryLoader.LoadVerified5517Client(clientRoot, out var collision);
-            world = new WorldSessionRegistry(entry, collision);
+            bool testEntities = string.Equals(Environment.GetEnvironmentVariable(
+                "CLASSIC_EVOLUTION_GMTEST_TEST_ENTITIES"), "1", StringComparison.Ordinal);
+            world = new WorldSessionRegistry(entry, collision, enableTestEntities: testEntities);
             string? terrainPath = Environment.GetEnvironmentVariable("CLASSIC_EVOLUTION_GMTEST_TERRAIN_PNG");
             if (!string.IsNullOrWhiteSpace(terrainPath))
             {

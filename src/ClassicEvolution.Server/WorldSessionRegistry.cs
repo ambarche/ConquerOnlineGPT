@@ -13,8 +13,10 @@ public sealed record WorldEntryLocation(uint MapId, string Scene, int X, int Y, 
 
 /// <summary>Bounded read-only collision view for an authenticated world lease.</summary>
 public sealed record WorldPeer(Guid CharacterId, string Name, int X, int Y);
+public enum WorldEntityKind { Npc, Monster }
+public sealed record WorldEntity(uint Id, WorldEntityKind Kind, string Name, uint MapId, int X, int Y);
 public sealed record WorldViewport(int OriginX, int OriginY, int Size, string[] Rows,
-    WorldPeer[] Peers, bool PeersTruncated);
+    WorldPeer[] Peers, bool PeersTruncated, WorldEntity[] Entities, bool EntitiesTruncated);
 
 public sealed class WorldSessionRegistry
 {
@@ -23,9 +25,11 @@ public sealed class WorldSessionRegistry
     private readonly Dictionary<Guid, WorldEntry> _byCharacter = new();
     private readonly WorldEntryLocation _entryPoint;
     private readonly DMapFloor? _collision;
+    private readonly WorldEntity[] _entities;
     public bool MovementEnabled => _collision is not null;
 
-    public WorldSessionRegistry(WorldEntryLocation? verifiedEntryPoint = null, DMapFloor? collision = null)
+    public WorldSessionRegistry(WorldEntryLocation? verifiedEntryPoint = null, DMapFloor? collision = null,
+        bool enableTestEntities = false)
     {
         _entryPoint = verifiedEntryPoint ??
             new WorldEntryLocation(0, TestScene, 0, 0, "static-gmtest-sandbox");
@@ -38,6 +42,33 @@ public sealed class WorldSessionRegistry
             !collision.IsTileAccessible(_entryPoint.X, _entryPoint.Y)))
             throw new ArgumentException("Movement requires a valid Twin City entry.");
         _collision = collision;
+        // GMTest fixtures only: content-table style map/identity/position records.
+        // No NPC scripts, combat, loot, occupation or production spawn rules.
+        _entities = enableTestEntities ? BuildTestEntities() : [];
+    }
+
+    private WorldEntity[] BuildTestEntities()
+    {
+        if (_collision is null)
+            throw new ArgumentException("Test entities require verified Twin City collision.");
+        var positions = new List<(int X, int Y)>();
+        // Pick two distinct accessible positions near the attested entry. These
+        // are test-fixture positions, not canonical Conquer spawn coordinates.
+        foreach (var offset in new (int X, int Y)[] { (2, 0), (0, 2), (-2, 0), (0, -2),
+            (2, 2), (-2, 2), (2, -2), (-2, -2), (1, 0), (0, 1), (-1, 0), (0, -1) })
+        {
+            int x = _entryPoint.X + offset.X, y = _entryPoint.Y + offset.Y;
+            if (_collision.IsTileAccessible(x, y) &&
+                _collision.Elevation(x, y) == _collision.Elevation(_entryPoint.X, _entryPoint.Y))
+                positions.Add((x, y));
+            if (positions.Count == 2) break;
+        }
+        if (positions.Count != 2)
+            throw new InvalidOperationException("No two accessible GMTest entity positions.");
+        return [
+            new(1, WorldEntityKind.Npc, "Test Guide", _entryPoint.MapId, positions[0].X, positions[0].Y),
+            new(2, WorldEntityKind.Monster, "Test Monster", _entryPoint.MapId, positions[1].X, positions[1].Y)
+        ];
     }
 
     public bool TryEnter(Guid characterId, Guid transportSessionId, out WorldEntry? entry,
@@ -135,8 +166,14 @@ public sealed class WorldSessionRegistry
                     p.Y >= originY && p.Y < originY + size)
                 .OrderBy(p => p.CharacterId).Take(peerLimit + 1)
                 .Select(p => new WorldPeer(p.CharacterId, p.Name, p.X, p.Y)).ToArray();
+            const int entityLimit = 16;
+            var entities = _entities.Where(e => e.MapId == current.MapId &&
+                e.X >= originX && e.X < originX + size &&
+                e.Y >= originY && e.Y < originY + size)
+                .OrderBy(e => e.Id).Take(entityLimit + 1).ToArray();
             return new WorldViewport(originX, originY, size, rows,
-                peers.Take(peerLimit).ToArray(), peers.Length > peerLimit);
+                peers.Take(peerLimit).ToArray(), peers.Length > peerLimit,
+                entities.Take(entityLimit).ToArray(), entities.Length > entityLimit);
         }
     }
 

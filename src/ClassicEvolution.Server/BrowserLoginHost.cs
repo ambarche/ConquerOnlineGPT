@@ -419,7 +419,11 @@ public sealed class BrowserLoginHost : IAsyncDisposable
         view is null ? null : new { originX = view.OriginX, originY = view.OriginY,
             size = view.Size, rows = view.Rows,
             peers = view.Peers.Select(p => new { id = p.CharacterId, name = p.Name, x = p.X, y = p.Y }),
-            peersTruncated = view.PeersTruncated };
+            peersTruncated = view.PeersTruncated,
+            entities = view.Entities.Select(e => new { id = e.Id,
+                kind = e.Kind == WorldEntityKind.Npc ? "npc" : "monster",
+                name = e.Name, x = e.X, y = e.Y }),
+            entitiesTruncated = view.EntitiesTruncated };
 
     private static object? ToBrowserCharacter(GameCharacter? value) =>
         value is null ? null : new
@@ -497,6 +501,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                 </div>
                 </details>
                 <p id="world-peers">Nearby characters: none</p>
+                <p id="world-entities">Nearby NPCs and monsters: none</p>
                 <small>Click an adjacent tile or use arrow keys. Server-confirmed position only. Development collision view, not original terrain art.</small>
               </section>
               <div id="movement" hidden aria-label="GMTest movement">
@@ -519,6 +524,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
           const worldMap = document.getElementById('world-map');
           const ctx = worldMap.getContext('2d');
           const peerList = document.getElementById('world-peers');
+          const entityList = document.getElementById('world-entities');
           let visibleWorld = null;
           let viewPending = false;
           const terrainMap = document.getElementById('terrain-map');
@@ -555,6 +561,21 @@ public sealed class BrowserLoginHost : IAsyncDisposable
               }
             }
           }
+          function drawEntity(context, entity, px, py, showName) {
+            context.save();
+            context.fillStyle=entity.kind==='npc'?'#b49aff':'#e77567';
+            context.strokeStyle='#101820'; context.lineWidth=2;
+            context.beginPath();
+            if(entity.kind==='npc') context.rect(px-6,py-6,12,12);
+            else { context.moveTo(px,py-8); context.lineTo(px+8,py+6); context.lineTo(px-8,py+6); context.closePath(); }
+            context.fill(); context.stroke();
+            if(showName) {
+              context.font='12px sans-serif'; context.textAlign='center';
+              context.lineWidth=3; context.strokeText(entity.name,px,py-12);
+              context.fillStyle='#ffffff'; context.fillText(entity.name,px,py-12);
+            }
+            context.restore();
+          }
           function drawTerrain() {
             if (!visibleWorld || !terrainImage.complete || terrainImage.naturalWidth !== 1536 || terrainImage.naturalHeight !== 1024) return;
             const [x,y] = projectTerrain(visibleWorld.x, visibleWorld.y);
@@ -582,6 +603,10 @@ public sealed class BrowserLoginHost : IAsyncDisposable
               terrainCtx.font='12px sans-serif'; terrainCtx.textAlign='center'; terrainCtx.strokeStyle='#101820'; terrainCtx.lineWidth=3;
               terrainCtx.strokeText(name,px,py-(modelReady?84:12)); terrainCtx.fillStyle='#ffffff'; terrainCtx.fillText(name,px,py-(modelReady?84:12));
             }
+            for(const entity of visibleWorld.view.entities || []) {
+              const [ex,ey]=projectTerrain(entity.x,entity.y);
+              drawEntity(terrainCtx,entity,ex,ey,true);
+            }
             const actors=terrainActors();
             actors.sort((a,b)=>(a.x+a.y)-(b.x+b.y));
             for(const actor of actors) marker(actor);
@@ -604,6 +629,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
             delete terrainMap.dataset.playerX; delete terrainMap.dataset.playerY; delete terrainMap.dataset.characterPreview;
             viewPending = false;
             peerList.textContent = 'Nearby characters: none';
+            entityList.textContent = 'Nearby NPCs and monsters: none';
             worldView.hidden = true;
             ctx.clearRect(0, 0, worldMap.width, worldMap.height);
             delete worldMap.dataset.playerX;
@@ -653,6 +679,13 @@ public sealed class BrowserLoginHost : IAsyncDisposable
             peerList.textContent = 'Nearby characters: ' +
               (peers.length ? peers.map(p => p.name + ' (' + p.x + ', ' + p.y + ')').join(' · ') : 'none') +
               (v.peersTruncated ? ' · Additional characters outside this display limit.' : '');
+            const entities=Array.isArray(v.entities)?v.entities:[];
+            for(const entity of entities) {
+              drawEntity(ctx,entity,(entity.x-v.originX+0.5)*cell,(entity.y-v.originY+0.5)*cell,false);
+            }
+            entityList.textContent='Nearby NPCs and monsters: '+
+              (entities.length?entities.map(e=>e.name+' ['+e.kind+'] ('+e.x+', '+e.y+')').join(' · '):'none')+
+              (v.entitiesTruncated?' · Additional entities outside this display limit.':'');
             worldMap.dataset.playerX = String(result.x);
             worldMap.dataset.playerY = String(result.y);
             worldView.hidden = false;
