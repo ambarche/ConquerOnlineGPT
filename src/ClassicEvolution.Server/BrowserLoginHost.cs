@@ -24,7 +24,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
         PostgresCharacterStore? characters = null,
         CancellationToken cancellationToken = default,
         WorldSessionRegistry? worldRegistry = null,
-        byte[]? terrainPng = null)
+        byte[]? terrainPng = null, byte[]? characterPreviewPng = null)
     {
         ArgumentNullException.ThrowIfNull(authentication);
         ArgumentNullException.ThrowIfNull(handoff);
@@ -45,6 +45,8 @@ public sealed class BrowserLoginHost : IAsyncDisposable
         var world = worldRegistry ?? new WorldSessionRegistry();
         if (terrainPng is not null && !world.MovementEnabled)
             throw new ArgumentException("Terrain requires a verified World view.");
+        if (characterPreviewPng is not null && terrainPng is null)
+            throw new ArgumentException("Character preview requires terrain.");
         WebApplication application = builder.Build();
         application.Use(async (context, next) =>
         {
@@ -61,6 +63,8 @@ public sealed class BrowserLoginHost : IAsyncDisposable
         application.MapGet("/login", () => Results.Content(LoginPage, "text/html; charset=utf-8"));
         application.MapGet("/gmtest/terrain.png", () => terrainPng is null
             ? (IResult)Results.NotFound() : Results.File(terrainPng, "image/png"));
+        application.MapGet("/gmtest/character.png", () => characterPreviewPng is null
+            ? (IResult)Results.NotFound() : Results.File(characterPreviewPng, "image/png"));
         application.MapPost("/api/login", async (HttpContext context) =>
         {
             string suppliedOrigin = context.Request.Headers.Origin.ToString();
@@ -499,7 +503,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
               </div>
             </div>
           </section>
-          <small>Private GMTest only. Collision-map view and test steps. Local terrain art requires an opt-in verified image. Character models, Old Jump and combat are not available.</small>
+          <small>Private GMTest only. Collision-map view and test steps. Local terrain art requires an opt-in verified image. Optional fixed C3 pose preview. Equipment, animations, Old Jump and combat are not available.</small>
         </main>
         <script>
           const form = document.getElementById('login-form');
@@ -517,6 +521,8 @@ public sealed class BrowserLoginHost : IAsyncDisposable
           const terrainStatus = document.getElementById('terrain-status');
           const terrainCtx = terrainMap.getContext('2d');
           const terrainImage = new Image();
+          const characterImage = new Image();
+          let characterRequested = false;
           let terrainRequested = false;
           function projectTerrain(x, y) {
             // Bounded 5517 map-1002 crop. 32x16 isometric projection; origin
@@ -528,24 +534,31 @@ public sealed class BrowserLoginHost : IAsyncDisposable
             const [x,y] = projectTerrain(visibleWorld.x, visibleWorld.y);
             if (x < 0 || y < 0 || x >= 768 || y >= 512) { terrainMap.hidden=true; terrainStatus.hidden=true; return; }
             terrainCtx.drawImage(terrainImage,0,0,768,512);
+            const modelReady=characterImage.complete && characterImage.naturalWidth===128 && characterImage.naturalHeight===160;
+            terrainStatus.textContent=modelReady ? 'Local C3 fixed-pose preview — same test body for all characters.' : 'Local terrain preview — character markers only.';
+            terrainMap.dataset.characterPreview=modelReady?'c3-fixed-pose':'markers';
             function marker(mx,my,color,name) {
               const [px,py] = projectTerrain(mx,my);
               terrainCtx.strokeStyle='#101820'; terrainCtx.lineWidth=3;
               terrainCtx.fillStyle=color; terrainCtx.beginPath(); terrainCtx.arc(px,py,6,0,Math.PI*2); terrainCtx.fill(); terrainCtx.stroke();
+              if(modelReady) terrainCtx.drawImage(characterImage,px-32,py-79,64,80);
               terrainCtx.font='12px sans-serif'; terrainCtx.textAlign='center'; terrainCtx.strokeStyle='#101820'; terrainCtx.lineWidth=3;
-              terrainCtx.strokeText(name,px,py-12); terrainCtx.fillStyle='#ffffff'; terrainCtx.fillText(name,px,py-12);
+              terrainCtx.strokeText(name,px,py-(modelReady?84:12)); terrainCtx.fillStyle='#ffffff'; terrainCtx.fillText(name,px,py-(modelReady?84:12));
             }
-            for (const peer of visibleWorld.view.peers || []) marker(peer.x,peer.y,'#70bfff',peer.name);
-            marker(visibleWorld.x,visibleWorld.y,'#f8c86a',currentCharacter?.name || 'You');
+            const actors=(visibleWorld.view.peers || []).map(p=>({x:p.x,y:p.y,color:'#70bfff',name:p.name}));
+            actors.push({x:visibleWorld.x,y:visibleWorld.y,color:'#f8c86a',name:currentCharacter?.name || 'You'});
+            actors.sort((a,b)=>(a.x+a.y)-(b.x+b.y));
+            for(const actor of actors) marker(actor.x,actor.y,actor.color,actor.name);
             terrainMap.dataset.playerX=String(x); terrainMap.dataset.playerY=String(y);
             terrainMap.hidden=false; terrainStatus.hidden=false;
           }
           terrainImage.onload=drawTerrain;
+          characterImage.onload=drawTerrain;
           function clearWorld() {
             visibleWorld = null;
             terrainMap.hidden=true; terrainStatus.hidden=true;
             terrainCtx.clearRect(0,0,768,512);
-            delete terrainMap.dataset.playerX; delete terrainMap.dataset.playerY;
+            delete terrainMap.dataset.playerX; delete terrainMap.dataset.playerY; delete terrainMap.dataset.characterPreview;
             viewPending = false;
             peerList.textContent = 'Nearby characters: none';
             worldView.hidden = true;
@@ -600,6 +613,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
             worldMap.dataset.playerY = String(result.y);
             worldView.hidden = false;
             if (!terrainRequested) { terrainRequested=true; terrainImage.src='/gmtest/terrain.png'; }
+            if (!characterRequested) { characterRequested=true; characterImage.src='/gmtest/character.png'; }
             drawTerrain();
           }
           let movePending = false;
