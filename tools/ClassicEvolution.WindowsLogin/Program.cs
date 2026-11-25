@@ -59,6 +59,9 @@ internal sealed class LoginForm : Form
     private readonly Label _monsterLabel = new() { AutoSize=true };
     private readonly Label _playerVitals = new() { AutoSize=true, Visible=false };
     private readonly Button _retainedCure = new() { Text="Use Retained Cure", AutoSize=true, Visible=false };
+    private readonly Button _retainedShield = new() { Text="Use Retained Magic Shield", AutoSize=true, Visible=false };
+    private readonly Label _shieldState = new() { AutoSize=true, Visible=false };
+    private bool _retainedShieldAvailable,_shieldActive;
     private bool _retainedCureAvailable;
     private int? _playerHp,_playerMaxHp;
     private readonly Label _rewardLabel = new() { AutoSize=true };
@@ -171,7 +174,8 @@ internal sealed class LoginForm : Form
         _jumpPanel.Controls.AddRange([new Label {Text="Target X",AutoSize=true},_jumpX,
             new Label {Text="Y",AutoSize=true},_jumpY,_jump]);
         worldPanel.Controls.Add(_jumpPanel);
-        _combatPanel.Controls.AddRange([_monsterLabel,_rewardLabel,_playerVitals,_retainedCure,_attack,_refreshCombat]);
+        _combatPanel.Controls.AddRange([_monsterLabel,_rewardLabel,_playerVitals,_retainedCure,_retainedShield,_shieldState,_attack,_refreshCombat]);
+        _retainedShield.Click += async (_,_) => await CommandAsync("useTestRetainedMagicShield",new {action="useTestRetainedMagicShield"});
         _retainedCure.Click += async (_,_) => await CommandAsync("useTestRetainedCure",new {action="useTestRetainedCure"});
         panel.Controls.Add(_combatPanel);
         _itemsPanel.Controls.AddRange([new Label { Text="Reserved ground items",AutoSize=true },_groundChoice,_pickup,
@@ -303,6 +307,7 @@ internal sealed class LoginForm : Form
 
     private void ClearWorld()
     {
+        _retainedShieldAvailable=_shieldActive=false; _shieldState.Text="";
         _retainedCureAvailable=false; _playerHp=_playerMaxHp=null; _playerVitals.Text="";
         _combatAvailable=false; _monster=null; _silver=null; _lastDrop=null; _ownedDrops.Clear();
         _inventoryCapacity=null; _equipmentAvailable=false; _warehouseAvailable=false; _guidePosition=null; _tradeAvailable=false; _tradePeers.Items.Clear(); _offers.Items.Clear(); _buyPrice=null; _sellPrice=null; _shopItem=null; _warehouseList.Items.Clear(); _groundChoice.Items.Clear(); _inventoryList.Items.Clear(); _equipmentList.Items.Clear(); UpdateCombatLabels();
@@ -396,9 +401,11 @@ internal sealed class LoginForm : Form
     private void ReadMonsters(JsonElement view)
     {
         _monster=null; _guidePosition=null;
-        _playerHp=_playerMaxHp=null;
+        _playerHp=_playerMaxHp=null; _shieldActive=false;
         if(view.ValueKind==JsonValueKind.Object && view.TryGetProperty("playerVitals",out var vitals))
         {
+            _shieldActive=vitals.TryGetProperty("testMagicShieldActive",out var shield) && shield.ValueKind==JsonValueKind.True;
+            _shieldState.Text=_shieldActive?"Magic Shield: Active":"Magic Shield: Inactive";
             _playerHp=vitals.GetProperty("health").GetInt32(); _playerMaxHp=vitals.GetProperty("maxHealth").GetInt32();
             _playerVitals.Text=$"HP {_playerHp}/{_playerMaxHp}"+(_playerHp==0?" — Defeated.":"");
         }
@@ -605,6 +612,8 @@ internal sealed class LoginForm : Form
         _playerVitals.Visible=_inWorld && _playerHp.HasValue;
         _retainedCure.Visible=_inWorld && _retainedCureAvailable && _playerHp.HasValue;
         _retainedCure.Enabled=connected && _retainedCure.Visible && _playerHp>0 && _playerHp<_playerMaxHp;
+        _retainedShield.Visible=_shieldState.Visible=_inWorld && _retainedShieldAvailable && _playerHp.HasValue;
+        _retainedShield.Enabled=connected && _retainedShield.Visible && _playerHp>0 && !_shieldActive;
         _attack.Enabled=connected && _inWorld && _monster is { Health: >0 };
         _refreshCombat.Enabled=connected && _inWorld && (_combatAvailable || _playerHp.HasValue);
         _itemsPanel.Visible=_inWorld && _inventoryCapacity.HasValue;
@@ -670,6 +679,7 @@ internal sealed class LoginForm : Form
                     _movementEnabled = value.GetProperty("movementEnabled").GetBoolean();
                     _jumpEnabled = value.TryGetProperty("jumpEnabled",out var enabled) && enabled.ValueKind==JsonValueKind.True;
                     _inWorld = true;
+                    _retainedShieldAvailable=value.TryGetProperty("retainedMagicShieldEnabled",out var shieldEnabled) && shieldEnabled.ValueKind==JsonValueKind.True;
                     _retainedCureAvailable=value.TryGetProperty("retainedCureEnabled",out var cureEnabled) && cureEnabled.ValueKind==JsonValueKind.True;
                     if (_map.MapId == 1002 && _map.HasView) await LoadPreviewAsync(deadline.Token);
                     await ReadCombatRewardsAsync(socket,deadline.Token);
@@ -693,6 +703,11 @@ internal sealed class LoginForm : Form
                     await ReadCombatRewardsAsync(socket,deadline.Token);
                     _status.Text=value.GetProperty("defeated").GetBoolean()?"Test monster defeated.":"Test monster hit.";
                     break;
+                case ("useTestRetainedMagicShield","RetainedMagicShieldApplied"):
+                    ReadMonsters(value.GetProperty("viewport"));
+                    _status.Text="Retained Magic Shield applied."; break;
+                case ("useTestRetainedMagicShield","RetainedMagicShieldDenied"):
+                    _status.Text="Retained Magic Shield unavailable."; break;
                 case ("useTestRetainedCure","RetainedCureApplied"):
                     ReadMonsters(value.GetProperty("viewport"));
                     _status.Text="Retained Cure applied."; break;
@@ -782,6 +797,11 @@ internal sealed class LoginForm : Form
         string? output = Environment.GetEnvironmentVariable("CQ_NATIVE_PROBE_OUTPUT");
         try
         {
+            if (Environment.GetEnvironmentVariable("CQ_NATIVE_SHIELD_PROBE")=="1")
+            {
+                await ProbeShieldAsync(output);
+                return;
+            }
             if (Environment.GetEnvironmentVariable("CQ_NATIVE_CURE_PROBE")=="1")
             {
                 await ProbeCureAsync(output);
@@ -857,6 +877,48 @@ internal sealed class LoginForm : Form
         catch (Exception ex) { if (output is not null) File.WriteAllText(output,
             JsonSerializer.Serialize(new { status = "FAIL", errorType = ex.GetType().Name, stage = _status.Text })); }
         finally { Close(); }
+    }
+
+    private async Task ProbeShieldAsync(string? output)
+    {
+        _login.Text=Environment.GetEnvironmentVariable("CQ_NATIVE_PROBE_LOGIN") ?? throw new InvalidOperationException();
+        _password.Text=Environment.GetEnvironmentVariable("CQ_NATIVE_PROBE_PASSWORD") ?? throw new InvalidOperationException();
+        _connect.PerformClick(); await UntilAsync("Connected to GMTest.");
+        _select.PerformClick(); await UntilAsync("Character selected.");
+        _enter.PerformClick(); await UntilAsync("Entered GMTest world.");
+        if(!_retainedShield.Visible || !_retainedShield.Enabled || _shieldActive || _playerHp!=3 || _monster is not { } monster)
+            throw new InvalidDataException("Retained Shield entry state invalid.");
+        _retainedShield.PerformClick(); await UntilAsync("Retained Magic Shield applied.");
+        if(!_shieldActive || _retainedShield.Enabled || _shieldState.Text!="Magic Shield: Active")
+            throw new InvalidDataException("Shield activation not projected.");
+        var queue=new Queue<(Point p,string[] steps)>();
+        var seen=new HashSet<Point>{_map.Player}; queue.Enqueue((_map.Player,[]));
+        string[]? route=null;
+        while(queue.TryDequeue(out var node))
+        {
+            if(Math.Abs(node.p.X-monster.Position.X)+Math.Abs(node.p.Y-monster.Position.Y)<=1){route=node.steps;break;}
+            if(node.steps.Length>=8) continue;
+            foreach(string direction in new[]{"north","south","east","west"})
+            {
+                Point next=CollisionView.Step(node.p,direction);
+                if(_map.TileAt(next)=='.' && seen.Add(next))queue.Enqueue((next,[..node.steps,direction]));
+            }
+        }
+        if(route is null)throw new InvalidDataException("No monster approach.");
+        foreach(string direction in route){_moves[direction].PerformClick();await UntilAsync("Moved.");}
+        using var deadline=new CancellationTokenSource(TimeSpan.FromSeconds(12));
+        while(_shieldActive)
+        {
+            await CommandAsync("worldView",new {action="worldView"});
+            await Task.Delay(100,deadline.Token);
+        }
+        if(_playerHp!=3 || _shieldState.Text!="Magic Shield: Inactive")throw new InvalidDataException("Shield absorption mismatch.");
+        _leave.PerformClick(); await UntilAsync("Left GMTest world.");
+        if(_retainedShield.Visible || _shieldState.Visible)throw new InvalidDataException("Shield control leaked outside World.");
+        _disconnect.PerformClick(); await UntilAsync("Disconnected.");
+        if(output is null)throw new InvalidOperationException();
+        File.WriteAllText(output,JsonSerializer.Serialize(new {status="PASS",nativeWinForms=true,retainedShield=true,health=3,absorbed=true,worldGate=true}));
+        ProbeExitCode=0;
     }
 
     private async Task ProbeCureAsync(string? output)

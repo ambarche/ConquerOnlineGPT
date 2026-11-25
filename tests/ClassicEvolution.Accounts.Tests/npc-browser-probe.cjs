@@ -36,6 +36,34 @@ async function main(){
       return {call,ev,until,click,mouse};
     }
     const {call,ev,until,click,mouse}=await connectPage(pages.find(p=>p.type==='page').webSocketDebuggerUrl);
+    if(process.env.CQ_SHIELD_URL){
+      async function login(account){
+        await call('Page.navigate',{url:process.env.CQ_SHIELD_URL});
+        await until("!!document.querySelector('#login-form')",'Shield login');
+        await ev("document.querySelector('[name=login]').value="+JSON.stringify(account)+";document.querySelector('[name=password]').value="+JSON.stringify(process.env.CQ_SHIELD_PASSWORD));
+        await click('#login-form button');
+        await until("document.querySelector('#status').textContent==='Character ready to select.'",'Shield authentication');
+        await click('#select-character');
+        await until("!document.querySelector('#enter-world').hidden",'Shield character selected');
+        await click('#enter-world');
+        await until("!document.querySelector('#world-view').hidden",'Shield world entry');
+      }
+      const hidden="document.querySelector('#retained-shield').hidden";
+      await login(process.env.CQ_SHIELD_UNLEARNED_LOGIN);
+      assert(await ev(hidden),'Unlearned Shield hidden');
+      await click('#leave-world');
+      await until("!document.querySelector('#enter-world').hidden",'Unlearned character left');
+      await login(process.env.CQ_SHIELD_LOGIN);
+      await until("!"+hidden+" && !document.querySelector('#retained-shield').disabled && document.querySelector('#player-vitals').textContent==='HP 3/3'",'Shield available');
+      await click('#retained-shield');
+      await until("document.querySelector('#retained-shield-state').textContent==='Magic Shield: Active' && document.querySelector('#retained-shield').disabled",'Server shield active');
+      await click('[data-direction=south]');
+      await until("document.querySelector('#retained-shield-state').textContent==='Magic Shield: Inactive' && document.querySelector('#player-vitals').textContent==='HP 3/3'",'Hit consumed shield without HP loss');
+      await click('#leave-world');
+      await until(hidden+" && document.querySelector('#retained-shield-state').hidden",'Shield hidden on exit');
+      console.log('RETAINED_SHIELD_CHROME_PASS');
+      return;
+    }
     if(process.env.CQ_CURE_URL){
       async function login(account){
         await call('Page.navigate',{url:process.env.CQ_CURE_URL});
