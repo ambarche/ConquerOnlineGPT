@@ -9,7 +9,7 @@ namespace ClassicEvolution.Characters;
 public sealed record GameCharacter(Guid Id, string Name, PlayableClass Class, int Level, long Experience = 0, int CompletedRebirths = 0);
 
 /// <summary>Only writer of durable Character identity; strictly realm/account scoped.</summary>
-public sealed class PostgresCharacterStore : IAsyncDisposable
+public sealed partial class PostgresCharacterStore : IAsyncDisposable
 {
     private const int MigrationVersion = 2;
     private const long MigrationLockId = 4_343_219_001;
@@ -93,7 +93,7 @@ public sealed class PostgresCharacterStore : IAsyncDisposable
             await using (var command = new NpgsqlCommand(
                 $"SELECT pg_advisory_xact_lock({MigrationLockId})", connection, transaction))
                 await command.ExecuteNonQueryAsync(cancellationToken);
-            foreach (var (version, sql) in new[] { (MigrationVersion, MigrationSql), (3, ExperienceMigrationSql), (9, RebornStateSql), (13, RebornHistorySql) })
+            foreach (var (version, sql) in new[] { (MigrationVersion, MigrationSql), (3, ExperienceMigrationSql), (9, RebornStateSql), (13, RebornHistorySql), (14, RebornSkillStateSql) })
             {
             string checksum = Convert.ToHexStringLower(
                 SHA256.HashData(Encoding.UTF8.GetBytes(sql)));
@@ -289,7 +289,8 @@ public sealed class PostgresCharacterStore : IAsyncDisposable
     public async Task<GameCharacter?> TryApplyGmtestRebirthAsync(
         string accountId, Guid characterId, int expectedRebirths, PlayableClass chosenClass,
         CancellationToken cancellationToken = default,
-        Func<NpgsqlTransaction, Guid, bool>? applyEquipment = null)
+        Func<NpgsqlTransaction, Guid, bool>? applyEquipment = null,
+        bool testSkillRetention = false)
     {
         if (_realm != "gmtest" || characterId == Guid.Empty ||
             expectedRebirths is < 0 or >= RebornPolicy.MaximumRebirths ||
@@ -316,6 +317,10 @@ public sealed class PostgresCharacterStore : IAsyncDisposable
             return null;
         var plan = RebornPolicy.PrepareRebirth(current.Class, current.Level,
             current.CompletedRebirths, chosenClass);
+        // Apply the bounded learned-skill snapshot under the same character lock.
+        // Existing fixture state cannot be bypassed by restarting without the flag.
+        if (!await ApplyGmtestRebornSkillsAsync(transaction, current, plan, testSkillRetention, cancellationToken))
+            return null;
         const int resetLevel = 15; // Classic rebirth reference; GMTest slice only.
         await using (var history = new NpgsqlCommand("""
             INSERT INTO gmtest_rebirth_history
