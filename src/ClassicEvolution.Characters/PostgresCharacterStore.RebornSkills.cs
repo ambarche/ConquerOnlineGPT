@@ -49,10 +49,15 @@ public sealed partial class PostgresCharacterStore
 
     // The server supplies the authenticated owner and the current world character.
     // A learned or denied snapshot is not a cast authorization.
-    public async Task<bool> CanUseGmtestRetainedCureAsync(string accountId, Guid characterId,
-        CancellationToken cancellationToken = default)
+    public Task<bool> CanUseGmtestRetainedCureAsync(string accountId, Guid characterId,
+        CancellationToken cancellationToken = default) =>
+        CanUseGmtestRetainedSkillAsync(accountId, characterId, GmtestWaterSkill.Cure, cancellationToken);
+
+    public async Task<bool> CanUseGmtestRetainedSkillAsync(string accountId, Guid characterId,
+        GmtestWaterSkill skill, CancellationToken cancellationToken = default)
     {
-        if (_realm != "gmtest" || characterId == Guid.Empty) return false;
+        if (_realm != "gmtest" || characterId == Guid.Empty ||
+            skill is not (GmtestWaterSkill.Cure or GmtestWaterSkill.MagicShield)) return false;
         Guid owner = ParseAccount(accountId);
         await using var cmd = _source.CreateCommand("""
             SELECT EXISTS (
@@ -61,13 +66,14 @@ public sealed partial class PostgresCharacterStore
                 JOIN gmtest_rebirth_history h ON h.realm_id=c.realm_id AND h.character_id=c.character_id
                 WHERE c.realm_id=$1 AND c.account_id=$2 AND c.character_id=$3
                 AND c.class_name='Ninja' AND c.completed_rebirths=1
-                AND s.skill_name='Cure' AND s.retained IS TRUE
+                AND s.skill_name=$4 AND s.retained IS TRUE
                 AND h.rebirth_number=1 AND h.previous_class='WaterTaoist' AND h.chosen_class='Ninja'
             )
             """);
         cmd.Parameters.AddWithValue(NpgsqlDbType.Text,_realm);
         cmd.Parameters.AddWithValue(NpgsqlDbType.Uuid,owner);
         cmd.Parameters.AddWithValue(NpgsqlDbType.Uuid,characterId);
+        cmd.Parameters.AddWithValue(NpgsqlDbType.Text,skill.ToString());
         return await cmd.ExecuteScalarAsync(cancellationToken) is true;
     }
 

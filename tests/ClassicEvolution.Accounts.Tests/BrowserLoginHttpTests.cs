@@ -1421,6 +1421,126 @@ public sealed class BrowserLoginHttpTests
 
     [Fact]
     [Trait("Category", "RealDatabase")]
+    public async Task RetainedMagicShieldUsesDurableAuthorizationAndExpiresOrAbsorbsOneHit()
+    {
+        string connection=Environment.GetEnvironmentVariable("CLASSIC_EVOLUTION_GMTEST_DATABASE")
+            ?? throw new InvalidOperationException("Real PostgreSQL required.");
+        string suffix=Guid.NewGuid().ToString("N")[..12], password=Guid.NewGuid().ToString("N");
+        var hasher=new Pbkdf2PasswordHasher();
+        await using var accounts=await PostgresAccountStore.OpenAsync(connection,"gmtest");
+        await using var characters=await PostgresCharacterStore.OpenAsync(connection,"gmtest");
+        async Task<(string Login,string Owner,Guid Id)> Create(string prefix,bool learn)
+        {
+            string login=prefix+suffix;
+            string owner=await accounts.CreateAsync(login,hasher.Hash(password));
+            Guid id=(await characters.CreateAsync(owner,prefix.Replace("-","")+suffix[..8],
+                ClassicEvolution.Gameplay.PlayableClass.WaterTaoist))!.Id;
+            await using var db=new NpgsqlConnection(connection);
+            await db.OpenAsync();
+            await using var seed=new NpgsqlCommand("UPDATE characters SET level=110 WHERE realm_id='gmtest' AND character_id=$1",db);
+            seed.Parameters.AddWithValue(id);
+            Assert.Equal(1,await seed.ExecuteNonQueryAsync());
+            if(learn)
+            {
+                await using var skills=new NpgsqlCommand("INSERT INTO gmtest_reborn_skill_state(realm_id,character_id,skill_name) VALUES('gmtest',$1,'Cure'),('gmtest',$1,'MagicShield')",db);
+                skills.Parameters.AddWithValue(id);
+                Assert.Equal(2,await skills.ExecuteNonQueryAsync());
+            }
+            Assert.False(await characters.CanUseGmtestRetainedSkillAsync(owner,id,ClassicEvolution.Gameplay.GmtestWaterSkill.MagicShield));
+            Assert.NotNull(await characters.TryApplyGmtestRebirthAsync(owner,id,0,
+                ClassicEvolution.Gameplay.PlayableClass.Ninja,testSkillRetention:true));
+            return (login,owner,id);
+        }
+        var a=await Create("rc-a-",true);
+        var b=await Create("rc-b-",false);
+        Assert.True(await characters.CanUseGmtestRetainedSkillAsync(a.Owner,a.Id,ClassicEvolution.Gameplay.GmtestWaterSkill.MagicShield));
+        Assert.False(await characters.CanUseGmtestRetainedSkillAsync(b.Owner,a.Id,ClassicEvolution.Gameplay.GmtestWaterSkill.MagicShield));
+        Assert.False(await characters.CanUseGmtestRetainedSkillAsync(b.Owner,b.Id,ClassicEvolution.Gameplay.GmtestWaterSkill.MagicShield));
+        using var deadline=new CancellationTokenSource(TimeSpan.FromSeconds(60));
+        var ct=deadline.Token;
+        using var bytes=new MemoryStream(BuildSpawnFloorFixture(null));
+        var floor=DMapFloor.Read(bytes);
+        var clock=new RespawnTestClock();
+        var interval=TimeSpan.FromSeconds(2);
+        var cooldown=TimeSpan.FromSeconds(4);
+        var entry=TwinCityWorldEntryLoader.ValidatePortalForGmtest(floor,4,4);
+        Assert.Throws<ArgumentException>(()=>new WorldSessionRegistry(entry,floor,true,true,testMagicShieldDuration:TimeSpan.FromSeconds(5)));
+        var world=new WorldSessionRegistry(entry,floor,true,true,clock:clock,
+            testAttackInterval:interval,testSkillCooldown:cooldown,testRetainedCureHp:1,testMagicShieldDuration:TimeSpan.FromSeconds(5));
+        var handoff=new HandoffTicketStore();
+        var auth=new AuthenticationService(accounts,hasher,new RecordingAuditSink(),handoff,hasher.Hash("dummy-cure"));
+        int port=FindAvailablePort();
+        await using var host=await BrowserLoginHost.StartAsync(port,auth,handoff,characters,worldRegistry:world);
+        async Task<JsonElement> Command(ClientWebSocket socket,object value,string status)
+        {
+            await SendJsonAsync(socket,value,ct);
+            using var reply=await ReceiveJsonAsync(socket,ct);
+            Assert.Equal(status,reply.RootElement.GetProperty("status").GetString());
+            return reply.RootElement.Clone();
+        }
+        async Task<ClientWebSocket> Login(string login,Guid id)
+        {
+            using var http=new HttpClient{BaseAddress=new Uri($"http://127.0.0.1:{port}")};
+            using var reply=await http.PostAsJsonAsync("/api/login",new {login,password},ct);
+            Assert.Equal(HttpStatusCode.OK,reply.StatusCode);
+            using var token=JsonDocument.Parse(await reply.Content.ReadAsStringAsync(ct));
+            var socket=await ConnectSocketAsync(port,ct);
+            try
+            {
+                await SendTokenAsync(socket,token.RootElement.GetProperty("handoffToken").GetString()!,ct);
+                using var ready=await ReceiveJsonAsync(socket,ct);
+                Assert.Equal("Connected",ready.RootElement.GetProperty("status").GetString());
+                await Command(socket,new {action="selectCharacter",characterId=id},"CharacterSelected");
+                return socket;
+            }
+            catch {socket.Dispose();throw;}
+        }
+        static int Hp(JsonElement reply)=>reply.GetProperty("viewport").GetProperty("playerVitals").GetProperty("health").GetInt32();
+        static bool Active(JsonElement reply)=>reply.GetProperty("viewport").GetProperty("playerVitals").GetProperty("testMagicShieldActive").GetBoolean();
+        var shield=new {action="useTestRetainedMagicShield",characterId=a.Id,targetId=b.Id,duration=999,authorized=true};
+        using var good=await Login(a.Login,a.Id);
+        using var bad=await Login(b.Login,b.Id);
+        using var duplicate=await Login(a.Login,a.Id);
+        await Command(good,shield,"RetainedMagicShieldDenied");
+        await Command(good,new {action="enterWorld"},"WorldEntered");
+        await Command(bad,new {action="enterWorld"},"WorldEntered");
+        await Command(bad,shield,"RetainedMagicShieldDenied");
+        await Command(duplicate,new {action="enterWorld"},"Error");
+        await Command(duplicate,shield,"RetainedMagicShieldDenied");
+        Assert.True(Active(await Command(good,shield,"RetainedMagicShieldApplied")));
+        await Command(good,shield,"RetainedMagicShieldDenied");
+        await Command(good,new {action="move",direction="south"},"WorldMoved");
+        clock.Advance(interval);
+        Assert.Equal(0,world.TickTestMonsterAi()!.Damage);
+        var absorbed=await Command(good,new {action="worldView"},"WorldView");
+        Assert.Equal(3,Hp(absorbed)); Assert.False(Active(absorbed));
+        await Command(good,shield,"RetainedMagicShieldDenied");
+        clock.Advance(interval);
+        Assert.Equal(1,world.TickTestMonsterAi()!.Damage);
+        Assert.Equal(2,Hp(await Command(good,new {action="worldView"},"WorldView")));
+        Assert.True(Active(await Command(good,shield,"RetainedMagicShieldApplied")));
+        await Command(good,new {action="useTestRetainedCure"},"RetainedCureDenied");
+        await Command(good,new {action="leaveWorld"},"WorldLeft");
+        await good.CloseAsync(WebSocketCloseStatus.NormalClosure,"fixture complete",ct);
+        using var reconnect=await Login(a.Login,a.Id);
+        Assert.True(Active(await Command(reconnect,new {action="enterWorld"},"WorldEntered")));
+        await Command(reconnect,shield,"RetainedMagicShieldDenied");
+        clock.Advance(TimeSpan.FromSeconds(5));
+        var expired=await Command(reconnect,new {action="worldView"},"WorldView");
+        Assert.False(Active(expired)); Assert.Equal(2,Hp(expired));
+        await Command(reconnect,new {action="move",direction="south"},"WorldMoved");
+        Assert.Equal(1,world.TickTestMonsterAi()!.Damage);
+        Assert.Equal(1,Hp(await Command(reconnect,new {action="worldView"},"WorldView")));
+        clock.Advance(interval);
+        Assert.True(world.TickTestMonsterAi()!.Defeated);
+        await Command(reconnect,shield,"RetainedMagicShieldDenied");
+        await reconnect.CloseAsync(WebSocketCloseStatus.NormalClosure,"fixture complete",ct);
+        await bad.CloseAsync(WebSocketCloseStatus.NormalClosure,"fixture complete",ct);
+        await duplicate.CloseAsync(WebSocketCloseStatus.NormalClosure,"fixture complete",ct);
+    }
+
+    [Fact]
+    [Trait("Category", "RealDatabase")]
     public async Task RetainedCureRequiresDurableSkillAndCurrentLeaseAndRespectsVitalsAndCooldown()
     {
         string connection=Environment.GetEnvironmentVariable("CLASSIC_EVOLUTION_GMTEST_DATABASE")

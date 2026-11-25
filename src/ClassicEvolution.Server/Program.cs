@@ -387,6 +387,16 @@ internal static class AuthoritativeServerBootstrap
                 throw new InvalidDataException("Retained Cure requires verified map, skill cooldown and 1 to 3 explicit test HP.");
             retainedCureHp = heal;
         }
+        TimeSpan? magicShieldDuration = null;
+        string? shieldConfig = Environment.GetEnvironmentVariable("CLASSIC_EVOLUTION_GMTEST_RETAINED_SHIELD_SECONDS");
+        if (shieldConfig is not null)
+        {
+            if (bootstrap.Gmtest5517ClientRoot is null || !skillCooldown.HasValue || !testAttackInterval.HasValue ||
+                !int.TryParse(shieldConfig, System.Globalization.NumberStyles.None,
+                    System.Globalization.CultureInfo.InvariantCulture, out int shieldSeconds) || shieldSeconds is < 1 or > 60)
+                throw new InvalidDataException("Retained Shield requires verified map, skill cooldown, monster attacks and explicit duration.");
+            magicShieldDuration = TimeSpan.FromSeconds(shieldSeconds);
+        }
         int? jumpRadius = null;
         TimeSpan? jumpCooldown = null;
         string? jumpRadiusConfig = Environment.GetEnvironmentVariable("CLASSIC_EVOLUTION_GMTEST_JUMP_RADIUS");
@@ -478,7 +488,7 @@ internal static class AuthoritativeServerBootstrap
                     ? (intent, amount) => itemStore!.TrySettleCombined(intent, tx =>
                         rewardStore!.ApplyGmtestProgress(tx, intent.GrantId, intent.CharacterId, amount, testLevelThresholds),
                         testSilver.HasValue ? tx => silverLedger!.ApplyCredit(tx, intent.GrantId, intent.CharacterId, testSilver.Value) : null)
-                    : null, testSkillCooldown: skillCooldown, testJumpRadius: jumpRadius, testJumpCooldown: jumpCooldown, testRetainedCureHp: retainedCureHp);
+                    : null, testSkillCooldown: skillCooldown, testJumpRadius: jumpRadius, testJumpCooldown: jumpCooldown, testRetainedCureHp: retainedCureHp, testMagicShieldDuration: magicShieldDuration);
             string? terrainPath = Environment.GetEnvironmentVariable("CLASSIC_EVOLUTION_GMTEST_TERRAIN_PNG");
             if (!string.IsNullOrWhiteSpace(terrainPath))
             {
