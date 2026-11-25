@@ -6,7 +6,7 @@ using NpgsqlTypes;
 
 namespace ClassicEvolution.Characters;
 
-public sealed record GameCharacter(Guid Id, string Name, PlayableClass Class, int Level);
+public sealed record GameCharacter(Guid Id, string Name, PlayableClass Class, int Level, long Experience = 0);
 
 /// <summary>Only writer of durable Character identity; strictly realm/account scoped.</summary>
 public sealed class PostgresCharacterStore : IAsyncDisposable
@@ -30,6 +30,21 @@ public sealed class PostgresCharacterStore : IAsyncDisposable
                 REFERENCES accounts(realm_id, account_id) ON DELETE RESTRICT,
             CONSTRAINT characters_level_positive CHECK (level >= 1),
             CONSTRAINT characters_name_normalized CHECK (normalized_name = lower(name))
+        );
+        """;
+    // Additive migration: retain the exact version-2 SQL/checksum.
+    private const string ExperienceMigrationSql = """
+        ALTER TABLE characters ADD COLUMN experience bigint NOT NULL DEFAULT 0
+            CHECK (experience >= 0);
+        CREATE TABLE gmtest_experience_grants (
+            realm_id text NOT NULL,
+            grant_id uuid NOT NULL,
+            character_id uuid NOT NULL,
+            amount bigint NOT NULL CHECK (amount BETWEEN 1 AND 100000),
+            granted_at_utc timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            PRIMARY KEY (realm_id, grant_id),
+            FOREIGN KEY (realm_id, character_id)
+                REFERENCES characters(realm_id, character_id) ON DELETE RESTRICT
         );
         """;
     private readonly NpgsqlDataSource _source;
@@ -58,13 +73,15 @@ public sealed class PostgresCharacterStore : IAsyncDisposable
             await using (var command = new NpgsqlCommand(
                 $"SELECT pg_advisory_xact_lock({MigrationLockId})", connection, transaction))
                 await command.ExecuteNonQueryAsync(cancellationToken);
+            foreach (var (version, sql) in new[] { (MigrationVersion, MigrationSql), (3, ExperienceMigrationSql) })
+            {
             string checksum = Convert.ToHexStringLower(
-                SHA256.HashData(Encoding.UTF8.GetBytes(MigrationSql)));
+                SHA256.HashData(Encoding.UTF8.GetBytes(sql)));
             await using (var command = new NpgsqlCommand("""
                 SELECT checksum FROM classic_evolution_schema_migrations WHERE version = $1
                 """, connection, transaction))
             {
-                command.Parameters.AddWithValue(NpgsqlDbType.Integer, MigrationVersion);
+                command.Parameters.AddWithValue(NpgsqlDbType.Integer, version);
                 object? actual = await command.ExecuteScalarAsync(cancellationToken);
                 if (actual is string recorded)
                 {
@@ -73,16 +90,17 @@ public sealed class PostgresCharacterStore : IAsyncDisposable
                 }
                 else
                 {
-                    await using (var create = new NpgsqlCommand(MigrationSql, connection, transaction))
+                    await using (var create = new NpgsqlCommand(sql, connection, transaction))
                         await create.ExecuteNonQueryAsync(cancellationToken);
                     await using var record = new NpgsqlCommand("""
                         INSERT INTO classic_evolution_schema_migrations
                             (version, checksum, applied_at_utc) VALUES ($1, $2, CURRENT_TIMESTAMP)
                         """, connection, transaction);
-                    record.Parameters.AddWithValue(NpgsqlDbType.Integer, MigrationVersion);
+                    record.Parameters.AddWithValue(NpgsqlDbType.Integer, version);
                     record.Parameters.AddWithValue(NpgsqlDbType.Char, checksum);
                     await record.ExecuteNonQueryAsync(cancellationToken);
                 }
+            }
             }
             await transaction.CommitAsync(cancellationToken);
             return new PostgresCharacterStore(source, realm);
@@ -127,7 +145,7 @@ public sealed class PostgresCharacterStore : IAsyncDisposable
     {
         Guid owner = ParseAccount(accountId);
         await using NpgsqlCommand command = _source.CreateCommand("""
-            SELECT character_id, name, class_name, level
+            SELECT character_id, name, class_name, level, experience
             FROM characters WHERE realm_id = $1 AND account_id = $2
             """);
         command.Parameters.AddWithValue(NpgsqlDbType.Text, _realm);
@@ -141,7 +159,7 @@ public sealed class PostgresCharacterStore : IAsyncDisposable
     {
         Guid owner = ParseAccount(accountId);
         await using NpgsqlCommand command = _source.CreateCommand("""
-            SELECT character_id, name, class_name, level
+            SELECT character_id, name, class_name, level, experience
             FROM characters WHERE realm_id = $1 AND account_id = $2 AND character_id = $3
             """);
         command.Parameters.AddWithValue(NpgsqlDbType.Text, _realm);
@@ -151,9 +169,61 @@ public sealed class PostgresCharacterStore : IAsyncDisposable
         return await reader.ReadAsync(cancellationToken) ? ReadCharacter(reader) : null;
     }
 
+    // GMTest-only, called with server-owned kill identity and recipient. The
+    // receipt and balance change share one transaction; repeat of the same grant
+    // returns the durable balance without incrementing it again.
+    public long? TryAwardGmtestExperience(Guid grantId, Guid characterId, long amount)
+    {
+        if (_realm != "gmtest" || grantId == Guid.Empty || characterId == Guid.Empty ||
+            amount is < 1 or > 100000)
+            return null;
+        try
+        {
+            using var connection = _source.OpenConnection();
+            using var transaction = connection.BeginTransaction();
+            using (var insert = new NpgsqlCommand("""
+                INSERT INTO gmtest_experience_grants (realm_id, grant_id, character_id, amount)
+                VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING
+                """, connection, transaction) { CommandTimeout = 3 })
+            {
+                insert.Parameters.AddWithValue(NpgsqlDbType.Text, _realm);
+                insert.Parameters.AddWithValue(NpgsqlDbType.Uuid, grantId);
+                insert.Parameters.AddWithValue(NpgsqlDbType.Uuid, characterId);
+                insert.Parameters.AddWithValue(NpgsqlDbType.Bigint, amount);
+                if (insert.ExecuteNonQuery() == 1)
+                {
+                    using var update = new NpgsqlCommand("""
+                        UPDATE characters SET experience = experience + $3
+                        WHERE realm_id = $1 AND character_id = $2 RETURNING experience
+                        """, connection, transaction) { CommandTimeout = 3 };
+                    update.Parameters.AddWithValue(NpgsqlDbType.Text, _realm);
+                    update.Parameters.AddWithValue(NpgsqlDbType.Uuid, characterId);
+                    update.Parameters.AddWithValue(NpgsqlDbType.Bigint, amount);
+                    if (update.ExecuteScalar() is not long total) return null;
+                    transaction.Commit();
+                    return total;
+                }
+            }
+            using var existing = new NpgsqlCommand("""
+                SELECT c.experience FROM gmtest_experience_grants g
+                JOIN characters c ON c.realm_id = g.realm_id AND c.character_id = g.character_id
+                WHERE g.realm_id = $1 AND g.grant_id = $2 AND g.character_id = $3 AND g.amount = $4
+                """, connection, transaction) { CommandTimeout = 3 };
+            existing.Parameters.AddWithValue(NpgsqlDbType.Text, _realm);
+            existing.Parameters.AddWithValue(NpgsqlDbType.Uuid, grantId);
+            existing.Parameters.AddWithValue(NpgsqlDbType.Uuid, characterId);
+            existing.Parameters.AddWithValue(NpgsqlDbType.Bigint, amount);
+            if (existing.ExecuteScalar() is not long balance) return null;
+            transaction.Commit();
+            return balance;
+        }
+        catch (NpgsqlException) { return null; }
+        catch (TimeoutException) { return null; }
+    }
+
     private static GameCharacter ReadCharacter(NpgsqlDataReader reader) =>
         new(reader.GetGuid(0), reader.GetString(1),
-            Enum.Parse<PlayableClass>(reader.GetString(2), ignoreCase: false), reader.GetInt32(3));
+            Enum.Parse<PlayableClass>(reader.GetString(2), ignoreCase: false), reader.GetInt32(3), reader.GetInt64(4));
 
     private static Guid ParseAccount(string id) =>
         Guid.TryParseExact(id, "D", out Guid parsed) ? parsed :

@@ -369,7 +369,13 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                                     && monsterField.ValueKind == JsonValueKind.Number
                                     && monsterField.TryGetUInt32(out uint parsedMonster) ? parsedMonster : 0;
                                 var hit = world.TryTestMonsterHit(activeWorld, monsterId);
-                                response = hit is null
+                                response = hit is { TotalExperience: long total, ExperienceAwarded: long award }
+                                    ? JsonSerializer.Serialize(new { status = "MonsterHit", entityId = hit.EntityId,
+                                        damage = hit.Damage, health = hit.Health, maxHealth = hit.MaxHealth,
+                                        defeated = hit.Defeated, x = activeWorld!.X, y = activeWorld.Y,
+                                        experienceAwarded = award, totalExperience = total,
+                                        viewport = ToBrowserViewport(world.GetViewport(activeWorld)) })
+                                    : hit is null
                                     ? JsonSerializer.Serialize(new { status = "MonsterAttackDenied",
                                         message = "Monster unavailable. Move next to a living test monster." })
                                     : JsonSerializer.Serialize(new { status = "MonsterHit", entityId = hit.EntityId,
@@ -487,7 +493,8 @@ public sealed class BrowserLoginHost : IAsyncDisposable
             id = value.Id,
             name = value.Name,
             @class = (int)value.Class,
-            level = value.Level
+            level = value.Level,
+            experience = value.Experience
         };
 
     private sealed record BrowserCredentials(string? Login, string? Password);
@@ -961,7 +968,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
             createCharacter.hidden = Boolean(character);
             details.hidden = !character;
             if (character) document.getElementById('character-description').textContent =
-              character.name + ' — ' + ['Trojan', 'Warrior', 'Archer', 'Water Taoist', 'Fire Taoist', 'Ninja'][character.class] + ' — Level ' + character.level;
+              character.name + ' — ' + ['Trojan', 'Warrior', 'Archer', 'Water Taoist', 'Fire Taoist', 'Ninja'][character.class] + ' — Level ' + character.level + ' — EXP ' + (character.experience ?? 0);
           }
           createCharacter.addEventListener('submit', (event) => {
             event.preventDefault();
@@ -1028,6 +1035,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                     movement.hidden = result.movementEnabled !== true;
                     drawWorld(result);
                     setMovePending(false);
+                    if(result.character) showCharacter(result.character);
                     status.textContent = result.mapId === 1002 ? 'Entered Twin City GMTest.' : 'Entered GMTest sandbox.';
                   } else if (result.status === 'PlayerRevived') {
                     revivePending=false;
@@ -1048,7 +1056,10 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                     if(visibleWorld && attackPending===result.entityId) {
                       attackPending=null;
                       drawWorld(result);
-                      combatResult.textContent=result.defeated ? 'Test Monster defeated.' :
+                      if(Number.isSafeInteger(result.totalExperience) && currentCharacter)
+                        showCharacter({...currentCharacter, experience: result.totalExperience});
+                      combatResult.textContent=result.defeated ? 'Test Monster defeated.'+
+                        (result.experienceAwarded ? ' EXP +'+result.experienceAwarded+'.' : '') :
                         'Hit: '+result.damage+' damage. HP '+result.health+'/'+result.maxHealth+'.';
                     }
                   } else if (result.status === 'MonsterAttackDenied') {
