@@ -1,5 +1,7 @@
-## GMTest browser Warehouse — IMPLEMENTED / validation pending (2026-11-25)
-- Existing Items owner commands only: opt-in deposit/withdraw/list, serialized readback, item identity/revision, clear on leave. Chrome fixture checks distance denial, exclusive same-ID transfer, revision and re-entry; screenshot artifact. CI/Windows build pending. No schema, dependencies or production values added. Next: validate and merge, then Trade.
+## GMTest browser Warehouse — CHROME TESTED / MERGED (2026-11-25)
+- PR #43 source 2f103d1ef388e6e30fc6e7ced1550906a2034c8f; merge 02f23a051340bb85efd28d0a57c6e2665c97ce87; CI 45650030876/job 139332967076 PASS 57/57. Chrome 19 s, PostgreSQL/WebSocket: same-ID deposit/withdraw, distance denial, revision and re-entry. Screenshot 15040086145 uploaded, not visually reviewed. First CI attempt Chrome startup failure; successful retry without weakened tests.
+- Windows isolated Release build 0 errors/warnings; changed Git blob matches, JS syntax PASS, owner HTTP 200, no restart. No new schema, secrets, dependencies, imported assets or production values. No physical Windows Chrome/native client proof.
+- Next: validate Trade candidate PR #44 with two authenticated Chrome clients, then merge. Merge API delay resolved for Warehouse.
 
 ## GMTest browser synthetic skill — CHROME TESTED / MERGED (2026-11-25)
 - PR #42 merge `8ac1c6941154c859b3ae7b2fb72724f844cde892`; CI 45648293308/job 139325183758 PASS 57/57. Actual Chrome/HTTP/WebSocket/PostgreSQL: distant denial HP 3, valid skill HP 2, cooldown denial HP 2, retry HP 1, normal attack defeat HP 0; reward/items/Silver regressions PASS.
