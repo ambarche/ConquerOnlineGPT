@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Net;
 using System.Net.Http.Json;
 using System.Net.WebSockets;
@@ -972,6 +973,41 @@ public sealed class BrowserLoginHttpTests
         }
         Assert.True(removed);
         await first.CloseAsync(WebSocketCloseStatus.NormalClosure, "GMTest complete", ct);
+
+        // The CI runner additionally executes the served UI in real Chrome.
+        // Local test invocations without Chrome retain the protocol checks above.
+        string? chrome = Environment.GetEnvironmentVariable("GMTEST_CHROME_BIN");
+        if (!string.IsNullOrEmpty(chrome))
+        {
+            string workspace = Environment.GetEnvironmentVariable("GITHUB_WORKSPACE")
+                ?? throw new InvalidOperationException("Browser probe workspace required.");
+            string evidence = Environment.GetEnvironmentVariable("RUNNER_TEMP")
+                ?? throw new InvalidOperationException("Browser probe evidence path required.");
+            string suffix = Guid.NewGuid().ToString("N")[..12];
+            string browserLogin = "npc-browser-" + suffix, browserPassword = Guid.NewGuid().ToString("N");
+            await accounts.CreateAsync(browserLogin, hasher.Hash(browserPassword));
+            var start = new ProcessStartInfo("node")
+            {
+                UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true
+            };
+            start.ArgumentList.Add(Path.Combine(workspace, "tests", "ClassicEvolution.Accounts.Tests", "npc-browser-probe.cjs"));
+            start.Environment["CQ_NPC_URL"] = $"http://127.0.0.1:{port}/login";
+            start.Environment["CQ_NPC_LOGIN"] = browserLogin;
+            start.Environment["CQ_NPC_PASSWORD"] = browserPassword;
+            start.Environment["CQ_NPC_NAME"] = "N" + suffix;
+            start.Environment["CQ_NPC_SCREENSHOT"] = Path.Combine(evidence, "npc-dialogue-proof.png");
+            using var browser = Process.Start(start) ?? throw new InvalidOperationException("Browser probe did not start.");
+            var stdout = browser.StandardOutput.ReadToEndAsync();
+            var stderr = browser.StandardError.ReadToEndAsync();
+            using var browserTimeout = new CancellationTokenSource(TimeSpan.FromSeconds(45));
+            try { await browser.WaitForExitAsync(browserTimeout.Token); }
+            finally { if (!browser.HasExited) browser.Kill(entireProcessTree: true); }
+            string output = await stdout;
+            string errors = await stderr;
+            Assert.True(browser.ExitCode == 0, "Chrome NPC probe failed: " + errors);
+            Assert.Contains("NPC_CHROME_PASS", output);
+            Assert.True(File.Exists(start.Environment["CQ_NPC_SCREENSHOT"]));
+        }
     }
 
     private static void AssertViewport(JsonElement root, int x, int y, int blockedX, int blockedY)

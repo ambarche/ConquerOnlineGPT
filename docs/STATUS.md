@@ -1,5 +1,6 @@
 ## GMTest NPC Interaction v1 — IMPLEMENTED / CI pending (2026-11-25)
 - Existing World owner resolves read-only test NPC dialogue under its existing lease lock using authoritative current map, target kind and position. Same tile or one cardinal step and equal elevation are test-only eligibility constraints, not approved production NPC range. No scripts, quests, Guide AI, inventory, economy or gameplay mutations. ImpulseBase5165 NPC request/reply and dialogue inventory is reference evidence only; raw legacy code and canonical dialogue not integrated.
+- CI also runs the served UI in actual headless Chrome on a synthetic collision map, with a real PostgreSQL account, real mouse clicks and a screenshot artifact. No proprietary assets required. Windows/physical-map validation remains separate.
 - Existing Browser host supports `interactNpc` with numeric entity ID, explicit denial and English dialogue. Canvas clicks and accessible Talk button; closes on movement/leave/disconnect. Tests extend existing real PostgreSQL two-session flow (before entry, out-of-range/spoofed position or character, valid response, wrong type/unknown ID/malformed ID, after leave) plus unit fencing and opt-in. Actual browser rendering pending PC availability.
 
 ## GMTest NPC & Monster World Presence v1 — TESTED / MERGED (2026-11-25)
