@@ -57,6 +57,10 @@ internal sealed class LoginForm : Form
     private readonly FlowLayoutPanel _jumpPanel = new() { AutoSize=true, WrapContents=false, Visible=false };
     private readonly FlowLayoutPanel _combatPanel = new() { AutoSize=true, FlowDirection=FlowDirection.TopDown, WrapContents=false, Visible=false };
     private readonly Label _monsterLabel = new() { AutoSize=true };
+    private readonly Label _playerVitals = new() { AutoSize=true, Visible=false };
+    private readonly Button _retainedCure = new() { Text="Use Retained Cure", AutoSize=true, Visible=false };
+    private bool _retainedCureAvailable;
+    private int? _playerHp,_playerMaxHp;
     private readonly Label _rewardLabel = new() { AutoSize=true };
     private readonly Button _attack = new() { Text="Attack Test Monster", AutoSize=true };
     private readonly Button _refreshCombat = new() { Text="Refresh Combat", AutoSize=true };
@@ -167,7 +171,8 @@ internal sealed class LoginForm : Form
         _jumpPanel.Controls.AddRange([new Label {Text="Target X",AutoSize=true},_jumpX,
             new Label {Text="Y",AutoSize=true},_jumpY,_jump]);
         worldPanel.Controls.Add(_jumpPanel);
-        _combatPanel.Controls.AddRange([_monsterLabel,_rewardLabel,_attack,_refreshCombat]);
+        _combatPanel.Controls.AddRange([_monsterLabel,_rewardLabel,_playerVitals,_retainedCure,_attack,_refreshCombat]);
+        _retainedCure.Click += async (_,_) => await CommandAsync("useTestRetainedCure",new {action="useTestRetainedCure"});
         panel.Controls.Add(_combatPanel);
         _itemsPanel.Controls.AddRange([new Label { Text="Reserved ground items",AutoSize=true },_groundChoice,_pickup,
             _inventoryStatus,_inventoryList,_refreshItems]);
@@ -298,6 +303,7 @@ internal sealed class LoginForm : Form
 
     private void ClearWorld()
     {
+        _retainedCureAvailable=false; _playerHp=_playerMaxHp=null; _playerVitals.Text="";
         _combatAvailable=false; _monster=null; _silver=null; _lastDrop=null; _ownedDrops.Clear();
         _inventoryCapacity=null; _equipmentAvailable=false; _warehouseAvailable=false; _guidePosition=null; _tradeAvailable=false; _tradePeers.Items.Clear(); _offers.Items.Clear(); _buyPrice=null; _sellPrice=null; _shopItem=null; _warehouseList.Items.Clear(); _groundChoice.Items.Clear(); _inventoryList.Items.Clear(); _equipmentList.Items.Clear(); UpdateCombatLabels();
         _movementEnabled = false; _jumpEnabled=false; _map.Clear(); _terrain.Clear(); _scene.Text = ""; UpdatePresentation();
@@ -390,6 +396,12 @@ internal sealed class LoginForm : Form
     private void ReadMonsters(JsonElement view)
     {
         _monster=null; _guidePosition=null;
+        _playerHp=_playerMaxHp=null;
+        if(view.ValueKind==JsonValueKind.Object && view.TryGetProperty("playerVitals",out var vitals))
+        {
+            _playerHp=vitals.GetProperty("health").GetInt32(); _playerMaxHp=vitals.GetProperty("maxHealth").GetInt32();
+            _playerVitals.Text=$"HP {_playerHp}/{_playerMaxHp}"+(_playerHp==0?" — Defeated.":"");
+        }
         Guid? peerId=(_tradePeers.SelectedItem as TradePeer)?.Id;
         _tradePeers.Items.Clear();
         if(view.ValueKind==JsonValueKind.Object && view.TryGetProperty("peers",out var peers))
@@ -589,9 +601,12 @@ internal sealed class LoginForm : Form
         _rebornRefresh.Enabled=connected && _rebornPanel.Visible && _rebornAvailable;
         _rebornClass.Enabled=_rebornConfirm.Enabled=_rebornRefresh.Enabled && _rebornEligible;
         _rebornExecute.Enabled=_rebornClass.Enabled && _rebornCount.HasValue && _rebornConfirm.Checked && _rebornClass.SelectedItem is string;
-        _combatPanel.Visible=_inWorld && _combatAvailable;
+        _combatPanel.Visible=_inWorld && (_combatAvailable || _playerHp.HasValue);
+        _playerVitals.Visible=_inWorld && _playerHp.HasValue;
+        _retainedCure.Visible=_inWorld && _retainedCureAvailable && _playerHp.HasValue;
+        _retainedCure.Enabled=connected && _retainedCure.Visible && _playerHp>0 && _playerHp<_playerMaxHp;
         _attack.Enabled=connected && _inWorld && _monster is { Health: >0 };
-        _refreshCombat.Enabled=connected && _inWorld && _combatAvailable;
+        _refreshCombat.Enabled=connected && _inWorld && (_combatAvailable || _playerHp.HasValue);
         _itemsPanel.Visible=_inWorld && _inventoryCapacity.HasValue;
         _groundChoice.Enabled=connected && _inWorld && _inventoryCapacity.HasValue;
         _pickup.Enabled=_groundChoice.Enabled && _groundChoice.SelectedItem is GroundChoice;
@@ -655,6 +670,7 @@ internal sealed class LoginForm : Form
                     _movementEnabled = value.GetProperty("movementEnabled").GetBoolean();
                     _jumpEnabled = value.TryGetProperty("jumpEnabled",out var enabled) && enabled.ValueKind==JsonValueKind.True;
                     _inWorld = true;
+                    _retainedCureAvailable=value.TryGetProperty("retainedCureEnabled",out var cureEnabled) && cureEnabled.ValueKind==JsonValueKind.True;
                     if (_map.MapId == 1002 && _map.HasView) await LoadPreviewAsync(deadline.Token);
                     await ReadCombatRewardsAsync(socket,deadline.Token);
                     _status.Text = "Entered GMTest world."; break;
@@ -677,6 +693,11 @@ internal sealed class LoginForm : Form
                     await ReadCombatRewardsAsync(socket,deadline.Token);
                     _status.Text=value.GetProperty("defeated").GetBoolean()?"Test monster defeated.":"Test monster hit.";
                     break;
+                case ("useTestRetainedCure","RetainedCureApplied"):
+                    ReadMonsters(value.GetProperty("viewport"));
+                    _status.Text="Retained Cure applied."; break;
+                case ("useTestRetainedCure","RetainedCureDenied"):
+                    _status.Text="Retained Cure unavailable."; break;
                 case ("worldView","WorldView"):
                     ReadMonsters(value.GetProperty("viewport"));
                     await ReadCombatRewardsAsync(socket,deadline.Token);
@@ -761,6 +782,11 @@ internal sealed class LoginForm : Form
         string? output = Environment.GetEnvironmentVariable("CQ_NATIVE_PROBE_OUTPUT");
         try
         {
+            if (Environment.GetEnvironmentVariable("CQ_NATIVE_CURE_PROBE")=="1")
+            {
+                await ProbeCureAsync(output);
+                return;
+            }
             if (Environment.GetEnvironmentVariable("CQ_NATIVE_REBORN_PROBE")=="1")
             {
                 await ProbeRebornAsync(output);
@@ -831,6 +857,50 @@ internal sealed class LoginForm : Form
         catch (Exception ex) { if (output is not null) File.WriteAllText(output,
             JsonSerializer.Serialize(new { status = "FAIL", errorType = ex.GetType().Name, stage = _status.Text })); }
         finally { Close(); }
+    }
+
+    private async Task ProbeCureAsync(string? output)
+    {
+        _login.Text=Environment.GetEnvironmentVariable("CQ_NATIVE_PROBE_LOGIN") ?? throw new InvalidOperationException();
+        _password.Text=Environment.GetEnvironmentVariable("CQ_NATIVE_PROBE_PASSWORD") ?? throw new InvalidOperationException();
+        _connect.PerformClick(); await UntilAsync("Connected to GMTest.");
+        _select.PerformClick(); await UntilAsync("Character selected.");
+        _enter.PerformClick(); await UntilAsync("Entered GMTest world.");
+        if(!_retainedCure.Visible || _retainedCure.Enabled || _playerHp!=_playerMaxHp || _monster is not { } monster)
+            throw new InvalidDataException("Retained Cure entry state invalid.");
+        var queue=new Queue<(Point p,string[] steps)>();
+        var seen=new HashSet<Point>{_map.Player}; queue.Enqueue((_map.Player,[]));
+        string[]? route=null;
+        while(queue.TryDequeue(out var node))
+        {
+            if(Math.Abs(node.p.X-monster.Position.X)+Math.Abs(node.p.Y-monster.Position.Y)<=1){route=node.steps;break;}
+            if(node.steps.Length>=8) continue;
+            foreach(string direction in new[]{"north","south","east","west"})
+            {
+                Point next=CollisionView.Step(node.p,direction);
+                if(_map.TileAt(next)=='.' && seen.Add(next))queue.Enqueue((next,[..node.steps,direction]));
+            }
+        }
+        if(route is null)throw new InvalidDataException("No monster approach.");
+        foreach(string direction in route){_moves[direction].PerformClick();await UntilAsync("Moved.");}
+        using var deadline=new CancellationTokenSource(TimeSpan.FromSeconds(20));
+        while(!_retainedCure.Enabled)
+        {
+            deadline.Token.ThrowIfCancellationRequested();
+            if(_playerHp==0)throw new InvalidDataException("Defeated before Cure.");
+            await CommandAsync("worldView",new {action="worldView"});
+            await Task.Delay(100,deadline.Token);
+        }
+        int before=_playerHp!.Value;
+        _retainedCure.PerformClick(); await UntilAsync("Retained Cure applied.");
+        if(_playerHp!=before+1 || _playerHp>_playerMaxHp)
+            throw new InvalidDataException("Authoritative healing mismatch.");
+        _leave.PerformClick(); await UntilAsync("Left GMTest world.");
+        if(_retainedCure.Visible)throw new InvalidDataException("Cure control leaked outside World.");
+        _disconnect.PerformClick(); await UntilAsync("Disconnected.");
+        if(output is null)throw new InvalidOperationException();
+        File.WriteAllText(output,JsonSerializer.Serialize(new {status="PASS",nativeWinForms=true,retainedCure=true,before,after=before+1,worldGate=true}));
+        ProbeExitCode=0;
     }
 
     private async Task ProbeRebornAsync(string? output)
