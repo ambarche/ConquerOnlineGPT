@@ -289,6 +289,19 @@ public sealed class WorldSessionRegistry
         }
     }
 
+    public TestEquipmentMove? TryTestEquipmentMove(WorldEntry? lease, Guid itemId,
+        Func<Guid, Guid, TestEquipmentMove?> move)
+    {
+        lock (_gate)
+        {
+            if ((_createTestDrop is null && _settleCombined is null) || itemId == Guid.Empty || lease is null ||
+                !_byCharacter.TryGetValue(lease.CharacterId, out var current) ||
+                current.LeaseId != lease.LeaseId || current.TransportSessionId != lease.TransportSessionId ||
+                IsTestPlayerDefeated(current.CharacterId)) return null;
+            return move(current.CharacterId, itemId);
+        }
+    }
+
     // Read-only GMTest interaction. Resolve the current position and the target
     // under the same World lock; never trust coordinates or identity from the browser.
     public GmtestNpcDialogue? GetTestNpcDialogue(WorldEntry? lease, uint entityId)

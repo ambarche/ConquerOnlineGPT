@@ -349,6 +349,12 @@ internal static class AuthoritativeServerBootstrap
                 throw new InvalidDataException("GMTest pickup requires loot mode and 1 to 16 explicit test slots.");
             testInventoryCapacity = capacity;
         }
+        bool testEquipment = Environment.GetEnvironmentVariable("CLASSIC_EVOLUTION_GMTEST_EQUIPMENT") switch
+        {
+            null => false, "1" => true, _ => throw new InvalidDataException("Invalid test equipment flag.")
+        };
+        if (testEquipment && !testInventoryCapacity.HasValue)
+            throw new InvalidDataException("Test equipment requires explicit test inventory capacity.");
         PostgresItemStore? itemStore = null;
         PostgresCharacterStore? rewardStore = null;
         if (bootstrap.Gmtest5517ClientRoot is string clientRoot)
@@ -459,7 +465,7 @@ internal static class AuthoritativeServerBootstrap
             transportOptions, new BootstrapSessionHandler(authentication));
         await using BrowserLoginHost? browser = bootstrap.BrowserLoginPort is int browserPort
             ? await BrowserLoginHost.StartAsync(browserPort, authentication, handoff, characters,
-                worldRegistry: world, terrainPng: terrain, characterPreviewPng: characterPreview, walkAtlasPng: walkAtlas, pheasantPreviewPng: pheasantPreview, items: items, testInventoryCapacity: testInventoryCapacity).ConfigureAwait(false)
+                worldRegistry: world, terrainPng: terrain, characterPreviewPng: characterPreview, walkAtlasPng: walkAtlas, pheasantPreviewPng: pheasantPreview, items: items, testInventoryCapacity: testInventoryCapacity, testEquipment: testEquipment).ConfigureAwait(false)
             : null;
         var stopped = new TaskCompletionSource(
             TaskCreationOptions.RunContinuationsAsynchronously);

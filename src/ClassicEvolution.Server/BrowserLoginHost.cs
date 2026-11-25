@@ -26,7 +26,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
         PostgresCharacterStore? characters = null,
         CancellationToken cancellationToken = default,
         WorldSessionRegistry? worldRegistry = null,
-        byte[]? terrainPng = null, byte[]? characterPreviewPng = null, byte[]? walkAtlasPng = null, byte[]? pheasantPreviewPng = null, PostgresItemStore? items = null, int? testInventoryCapacity = null)
+        byte[]? terrainPng = null, byte[]? characterPreviewPng = null, byte[]? walkAtlasPng = null, byte[]? pheasantPreviewPng = null, PostgresItemStore? items = null, int? testInventoryCapacity = null, bool testEquipment = false)
     {
         ArgumentNullException.ThrowIfNull(authentication);
         ArgumentNullException.ThrowIfNull(handoff);
@@ -427,6 +427,30 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                                     : JsonSerializer.Serialize(new { status = "Inventory", capacity = testInventoryCapacity,
                                         items = inventory.Select(ProjectInventoryItem) });
                                 break;
+                            case "equipItem":
+                            case "unequipItem":
+                                bool equip = action == "equipItem";
+                                Guid equipmentId = root.TryGetProperty("itemId", out var equipmentField) &&
+                                    equipmentField.ValueKind == JsonValueKind.String && equipmentField.TryGetGuid(out Guid parsedEquipment)
+                                    ? parsedEquipment : Guid.Empty;
+                                long expectedRevision = root.TryGetProperty("revision", out var revisionField) &&
+                                    revisionField.ValueKind == JsonValueKind.Number && revisionField.TryGetInt64(out long parsedRevision)
+                                    ? parsedRevision : -1;
+                                var movedEquipment = testEquipment && items is not null && testInventoryCapacity is int equipCapacity
+                                    ? world.TryTestEquipmentMove(activeWorld, equipmentId, (owner, item) =>
+                                        items.TryMoveEquipment(owner, item, expectedRevision, equip, equipCapacity)) : null;
+                                response = movedEquipment is null
+                                    ? JsonSerializer.Serialize(new { status = "EquipmentDenied" })
+                                    : JsonSerializer.Serialize(new { status = equip ? "ItemEquipped" : "ItemUnequipped",
+                                        item = ProjectEquipment(movedEquipment) });
+                                break;
+                            case "listEquipment":
+                                var equipment = testEquipment && items is not null && activeWorld is not null && world.IsCurrent(activeWorld)
+                                    ? items.ReadEquipment(activeWorld.CharacterId) : null;
+                                response = equipment is null
+                                    ? JsonSerializer.Serialize(new { status = "EquipmentDenied" })
+                                    : JsonSerializer.Serialize(new { status = "Equipment", items = equipment.Select(ProjectEquipment) });
+                                break;
                             case "revive":
                                 Guid deathId = root.TryGetProperty("deathId", out var deathField) &&
                                     deathField.ValueKind == JsonValueKind.String &&
@@ -532,7 +556,13 @@ public sealed class BrowserLoginHost : IAsyncDisposable
     }
 
     private static object ProjectInventoryItem(TestInventoryItem item) =>
-        new { id = item.ItemId, name = TestGroundItem.Name, slot = item.Slot };
+        new { id = item.ItemId, name = TestGroundItem.Name, slot = item.Slot, revision = item.Revision };
+
+    private static object ProjectEquipment(TestEquipmentMove item) => new
+    {
+        id = item.ItemId, name = TestGroundItem.Name, revision = item.Revision, equipped = item.Equipped,
+        equipmentSlot = item.Equipped ? "TestAccessory" : null, inventorySlot = item.InventorySlot
+    };
 
     private static object ProjectDrop(TestGroundItem drop, Guid viewer) => new
     {

@@ -1,0 +1,49 @@
+{
+  "date": "2026-11-25",
+  "runtimeSource": "a09a832c814b9472779aaf44278f30dfcad67e56",
+  "pr": 38,
+  "reference": {
+    "source": "Albetros 1.1",
+    "packet": {
+      "path": "Albetros.Game/Packet/PacketHandler.cs",
+      "lines": "659–703",
+      "sha256": "930d8032d8e7e91c321aa1eb0fd92b8873030da6ab05a391c63b1ac31ccd1aa9"
+    },
+    "equipment": {
+      "path": "Albetros.Game/Structures/Equipment.cs",
+      "lines": "341–385",
+      "sha256": "b91dd060f8743f5af9167e6eee25b0dd31569ade82dafcf4a666083c92606d37"
+    }
+  },
+  "ci": {
+    "run": 45642288738,
+    "job": 139303869104,
+    "status": "PASS",
+    "groups": [
+      31,
+      11,
+      3,
+      8
+    ],
+    "test": "EquipmentMovesAreExclusiveRevisionFencedAndDurable"
+  },
+  "windows": {
+    "build": "0 warnings/errors",
+    "sourceBlobsVerified": [
+      "65a1160b63eda848fdf4729a4957f96b4b824e0b",
+      "fe5702256c7d26f8495ffd6bfe335db443b71b61",
+      "ffe30839b297f62980b22455fa7198806678133c",
+      "400459671733399a06b564456604e19a01df89cb",
+      "8c3399e4895da2153b0e2e7d8e2b6ad7adff801e"
+    ],
+    "networkProbe": "BLOCKED before execution",
+    "ownerHTTP": 200
+  },
+  "limits": [
+    "synthetic accessory only",
+    "database reopen not full server restart",
+    "no physical equipment wire or existing-v5 upgrade proof",
+    "main merge pending",
+    "owner instance unchanged"
+  ]
+}

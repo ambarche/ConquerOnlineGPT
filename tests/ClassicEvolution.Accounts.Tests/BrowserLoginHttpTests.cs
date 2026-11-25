@@ -1,3 +1,5 @@
+using Npgsql;
+using System.Security.Cryptography;
 using ClassicEvolution.Items.Postgres;
 using ClassicEvolution.Gameplay.Items;
 using System.Diagnostics;
@@ -1713,6 +1715,244 @@ public sealed class BrowserLoginHttpTests
             characters.ApplyGmtestProgress(tx, intent.GrantId, a.Id, 130, [120]));
         Assert.Equal(first.Drop.ItemId, replay!.Drop.ItemId);
         Assert.Equal(11L, replay.Experience);
+    }
+
+    [Fact]
+    [Trait("Category", "RealDatabase")]
+    public async Task EquipmentMovesAreExclusiveRevisionFencedAndDurable()
+    {
+        string connection = Environment.GetEnvironmentVariable("CLASSIC_EVOLUTION_GMTEST_DATABASE")
+            ?? throw new InvalidOperationException("Real test PostgreSQL required.");
+        await using var accounts = await PostgresAccountStore.OpenAsync(connection, "gmtest");
+        var hasher = new Pbkdf2PasswordHasher();
+        string account = await accounts.CreateAsync("equip-" + Guid.NewGuid().ToString("N"), hasher.Hash("fixture-only"));
+        await using var characters = await PostgresCharacterStore.OpenAsync(connection, "gmtest");
+        var a = (await characters.CreateAsync(account, "Q" + Guid.NewGuid().ToString("N")[..12],
+            ClassicEvolution.Gameplay.PlayableClass.Trojan))!;
+        Guid equippedId;
+        await using (var store = await PostgresItemStore.OpenAsync(connection, "gmtest"))
+        {
+            var ids = Enumerable.Range(0, 2).Select(_ => store.TryCreateDrop(
+                new TestDropIntent(Guid.NewGuid(), a.Id, 1002, 430, 382))!.ItemId).ToArray();
+            Assert.Null(store.TryMoveEquipment(a.Id, ids[0], 0, true, 2));
+            foreach (Guid id in ids) Assert.NotNull(store.TryPickup(a.Id, id, 1002, 2, (_, _) => true));
+            var attempts = await Task.WhenAll(ids.Select(id => Task.Run(() => store.TryMoveEquipment(a.Id, id, 0, true, 2))));
+            var winner = Assert.Single(attempts.OfType<TestEquipmentMove>());
+            equippedId = winner.ItemId;
+            Assert.Equal(1L, winner.Revision);
+            Assert.Equal(winner, store.TryMoveEquipment(a.Id, equippedId, 0, true, 2));
+            Assert.Null(store.TryPickup(a.Id, equippedId, 1002, 2, (_, _) => true));
+            Assert.DoesNotContain(store.ReadGround(1002, 430, 382, 1)!, d => d.ItemId == equippedId);
+            Assert.Null(store.TryMoveEquipment(Guid.NewGuid(), equippedId, 1, false, 2));
+            Assert.Equal(winner, Assert.Single(store.ReadEquipment(a.Id)!));
+            var third = store.TryCreateDrop(new TestDropIntent(Guid.NewGuid(), a.Id, 1002, 430, 382))!;
+            Assert.NotNull(store.TryPickup(a.Id, third.ItemId, 1002, 2, (_, _) => true));
+            Assert.Null(store.TryMoveEquipment(a.Id, equippedId, 1, false, 2));
+            Assert.Equal(winner, Assert.Single(store.ReadEquipment(a.Id)!));
+            var removed = store.TryMoveEquipment(a.Id, equippedId, 1, false, 3)!;
+            Assert.Equal(2L, removed.Revision);
+            Assert.False(removed.Equipped);
+            Assert.Null(store.TryMoveEquipment(a.Id, equippedId, 0, true, 3));
+            Assert.Equal(removed, store.TryMoveEquipment(a.Id, equippedId, 1, false, 3));
+            Assert.Equal(3L, store.TryMoveEquipment(a.Id, equippedId, 2, true, 3)!.Revision);
+        }
+        await using var reopened = await PostgresItemStore.OpenAsync(connection, "gmtest");
+        Assert.Equal(equippedId, Assert.Single(reopened.ReadEquipment(a.Id)!).ItemId);
+        Assert.Equal(2, reopened.ReadInventory(a.Id)!.Length);
+    }
+
+    [Fact]
+    [Trait("Category", "RealDatabase")]
+    public async Task EquipmentWebSocketPreservesV5ItemAcrossHostRestarts()
+    {
+        string baseConnection = Environment.GetEnvironmentVariable("CLASSIC_EVOLUTION_GMTEST_DATABASE")
+            ?? throw new InvalidOperationException("Real test PostgreSQL required.");
+        // Each run owns a fresh schema in the test database. Never downgrade or
+        // modify the shared fixture's migration history. CI DB is disposable.
+        string schema = "equip_wire_" + Guid.NewGuid().ToString("N");
+        await using (var root = new NpgsqlConnection(baseConnection))
+        {
+            await root.OpenAsync();
+            await using var create = new NpgsqlCommand("CREATE SCHEMA " + schema, root);
+            await create.ExecuteNonQueryAsync();
+        }
+        string connection = new NpgsqlConnectionStringBuilder(baseConnection) { SearchPath = schema }.ConnectionString;
+        string suffix = Guid.NewGuid().ToString("N")[..12];
+        string loginA = "equip-a-" + suffix, loginB = "equip-b-" + suffix;
+        const string password = "equipment-integration-fixture";
+        var hasher = new Pbkdf2PasswordHasher();
+        Guid aId, bId, firstId = Guid.NewGuid(), secondId = Guid.Empty;
+        // Exact historical migrations from main 1203659fc867, applied only
+        // inside this independent schema as an upgrade fixture.
+        const string v4 = """
+            CREATE TABLE gmtest_ground_items (
+                realm_id text NOT NULL CHECK (realm_id = 'gmtest'),
+                item_id uuid PRIMARY KEY,
+                grant_id uuid NOT NULL,
+                character_id uuid NOT NULL,
+                map_id integer NOT NULL CHECK (map_id = 1002),
+                x integer NOT NULL CHECK (x >= 0),
+                y integer NOT NULL CHECK (y >= 0),
+                created_at_utc timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                UNIQUE (realm_id, grant_id),
+                FOREIGN KEY (realm_id, character_id)
+                    REFERENCES characters(realm_id, character_id) ON DELETE RESTRICT
+            );
+            """;
+        const string v5 = """
+            ALTER TABLE gmtest_ground_items ADD COLUMN inventory_slot integer,
+                ADD COLUMN picked_at_utc timestamptz,
+                ADD CONSTRAINT gmtest_item_location CHECK (
+                    (inventory_slot IS NULL AND picked_at_utc IS NULL) OR
+                    (inventory_slot IS NOT NULL AND inventory_slot BETWEEN 0 AND 15 AND picked_at_utc IS NOT NULL));
+            CREATE UNIQUE INDEX gmtest_inventory_unique_slot ON gmtest_ground_items
+                (realm_id, character_id, inventory_slot) WHERE inventory_slot IS NOT NULL;
+            """;
+        await using (var accounts = await PostgresAccountStore.OpenAsync(connection, "gmtest"))
+        await using (var characters = await PostgresCharacterStore.OpenAsync(connection, "gmtest"))
+        {
+            string a = await accounts.CreateAsync(loginA, hasher.Hash(password));
+            string b = await accounts.CreateAsync(loginB, hasher.Hash(password));
+            aId = (await characters.CreateAsync(a, "A" + suffix, ClassicEvolution.Gameplay.PlayableClass.Trojan))!.Id;
+            bId = (await characters.CreateAsync(b, "B" + suffix, ClassicEvolution.Gameplay.PlayableClass.Trojan))!.Id;
+            await using var db = new NpgsqlConnection(connection);
+            await db.OpenAsync();
+            await using var tx = await db.BeginTransactionAsync();
+            foreach (var (version, sql) in new[] { (4, v4), (5, v5) })
+            {
+                await using var ddl = new NpgsqlCommand(sql, db, tx);
+                await ddl.ExecuteNonQueryAsync();
+                await using var record = new NpgsqlCommand("""
+                    INSERT INTO classic_evolution_schema_migrations(version,checksum,applied_at_utc)
+                    VALUES ($1,$2,CURRENT_TIMESTAMP)
+                    """, db, tx);
+                record.Parameters.AddWithValue(version);
+                record.Parameters.AddWithValue(Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(sql))));
+                await record.ExecuteNonQueryAsync();
+            }
+            await using var seed = new NpgsqlCommand("""
+                INSERT INTO gmtest_ground_items(realm_id,item_id,grant_id,character_id,map_id,x,y,inventory_slot,picked_at_utc)
+                VALUES ('gmtest',$1,$2,$3,1002,4,6,0,CURRENT_TIMESTAMP)
+                """, db, tx);
+            seed.Parameters.AddWithValue(firstId);
+            seed.Parameters.AddWithValue(Guid.NewGuid());
+            seed.Parameters.AddWithValue(aId);
+            await seed.ExecuteNonQueryAsync();
+            await tx.CommitAsync();
+        }
+
+        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+        var ct = deadline.Token;
+        async Task<JsonElement> Command(ClientWebSocket socket, object cmd, string expected)
+        {
+            await SendJsonAsync(socket, cmd, ct);
+            using var reply = await ReceiveJsonAsync(socket, ct);
+            Assert.Equal(expected, reply.RootElement.GetProperty("status").GetString());
+            return reply.RootElement.Clone();
+        }
+        async Task<ClientWebSocket> Enter(int port, string login, Guid id)
+        {
+            using var http = new HttpClient { BaseAddress = new Uri($"http://127.0.0.1:{port}") };
+            using var result = await http.PostAsJsonAsync("/api/login", new { login, password }, ct);
+            Assert.Equal(HttpStatusCode.OK, result.StatusCode);
+            using var credentials = JsonDocument.Parse(await result.Content.ReadAsStringAsync(ct));
+            var socket = await ConnectSocketAsync(port, ct);
+            try
+            {
+                await SendTokenAsync(socket, credentials.RootElement.GetProperty("handoffToken").GetString()!, ct);
+                using var connected = await ReceiveJsonAsync(socket, ct);
+                Assert.Equal("Connected", connected.RootElement.GetProperty("status").GetString());
+                await Command(socket, new { action = "selectCharacter", characterId = id }, "CharacterSelected");
+                await Command(socket, new { action = "enterWorld" }, "WorldEntered");
+                return socket;
+            }
+            catch { socket.Dispose(); throw; }
+        }
+        Task<JsonElement> Move(ClientWebSocket s, Guid id, long revision, bool equip, string status) =>
+            Command(s, new { action = equip ? "equipItem" : "unequipItem", itemId = id, revision,
+                slot = "WeaponR", characterId = aId }, status);
+        async Task<JsonElement[]> List(ClientWebSocket socket, string action, string status) =>
+            (await Command(socket, new { action, characterId = aId }, status)).GetProperty("items").EnumerateArray().ToArray();
+        async Task Phase(int capacity, Func<ClientWebSocket, ClientWebSocket, Task> scenario)
+        {
+            await using var accounts = await PostgresAccountStore.OpenAsync(connection, "gmtest");
+            await using var characters = await PostgresCharacterStore.OpenAsync(connection, "gmtest");
+            await using var items = await PostgresItemStore.OpenAsync(connection, "gmtest");
+            var handoff = new HandoffTicketStore();
+            var auth = new AuthenticationService(accounts, hasher, new RecordingAuditSink(), handoff,
+                hasher.Hash("dummy-equipment-fixture"));
+            using var bytes = new MemoryStream(BuildSpawnFloorFixture(null));
+            var floor = DMapFloor.Read(bytes);
+            var world = new WorldSessionRegistry(TwinCityWorldEntryLoader.ValidatePortalForGmtest(floor, 4, 4), floor,
+                enableTestEntities: true, enableTestCombat: true, createTestDrop: items.TryCreateDrop);
+            int port = FindAvailablePort();
+            await using var host = await BrowserLoginHost.StartAsync(port, auth, handoff, characters,
+                worldRegistry: world, items: items, testInventoryCapacity: capacity, testEquipment: true);
+            using var a = await Enter(port, loginA, aId);
+            using var b = await Enter(port, loginB, bId);
+            await scenario(a, b);
+            await a.CloseAsync(WebSocketCloseStatus.NormalClosure, "fixture complete", ct);
+            await b.CloseAsync(WebSocketCloseStatus.NormalClosure, "fixture complete", ct);
+        }
+
+        await Phase(1, async (a, b) =>
+        {
+            var inventory = Assert.Single(await List(a, "listInventory", "Inventory"));
+            Assert.Equal(firstId, inventory.GetProperty("id").GetGuid());
+            Assert.Equal(0L, inventory.GetProperty("revision").GetInt64());
+            await Move(b, firstId, 0, true, "EquipmentDenied");
+            var equip = (await Move(a, firstId, 0, true, "ItemEquipped")).GetProperty("item");
+            Assert.Equal(firstId, equip.GetProperty("id").GetGuid());
+            Assert.Equal("TestAccessory", equip.GetProperty("equipmentSlot").GetString());
+            Assert.Equal(1L, equip.GetProperty("revision").GetInt64());
+            Assert.Empty(await List(a, "listInventory", "Inventory"));
+            Assert.Empty(await List(b, "listEquipment", "Equipment"));
+            Assert.Equal(1L, (await Move(a, firstId, 0, true, "ItemEquipped")).GetProperty("item").GetProperty("revision").GetInt64());
+            await Command(a, new { action = "pickupItem", itemId = firstId }, "PickupDenied");
+            Assert.Empty((await Command(b, new { action = "listGroundDrops" }, "GroundDrops")).GetProperty("drops").EnumerateArray());
+            await Command(a, new { action = "move", direction = "south" }, "WorldMoved");
+            await Command(a, new { action = "attackMonster", entityId = 2 }, "MonsterHit");
+            await Command(a, new { action = "attackMonster", entityId = 2 }, "MonsterHit");
+            var killed = await Command(a, new { action = "attackMonster", entityId = 2 }, "MonsterHit");
+            secondId = killed.GetProperty("drop").GetProperty("id").GetGuid();
+            Assert.NotEqual(firstId, secondId);
+            await Move(a, secondId, 0, true, "EquipmentDenied");
+            await Command(a, new { action = "pickupItem", itemId = secondId }, "ItemPickedUp");
+            await Move(a, secondId, 0, true, "EquipmentDenied");
+            await Move(a, firstId, 1, false, "EquipmentDenied");
+            Assert.Equal(firstId, Assert.Single(await List(a, "listEquipment", "Equipment")).GetProperty("id").GetGuid());
+            Assert.Equal(secondId, Assert.Single(await List(a, "listInventory", "Inventory")).GetProperty("id").GetGuid());
+            await Command(a, new { action = "leaveWorld" }, "WorldLeft");
+            await Move(a, firstId, 1, false, "EquipmentDenied");
+        });
+        await Phase(2, async (a, b) =>
+        {
+            Assert.Equal(firstId, Assert.Single(await List(a, "listEquipment", "Equipment")).GetProperty("id").GetGuid());
+            Assert.Equal(secondId, Assert.Single(await List(a, "listInventory", "Inventory")).GetProperty("id").GetGuid());
+            var removed = (await Move(a, firstId, 1, false, "ItemUnequipped")).GetProperty("item");
+            Assert.Equal(firstId, removed.GetProperty("id").GetGuid());
+            Assert.Equal(2L, removed.GetProperty("revision").GetInt64());
+            Assert.Equal(1, removed.GetProperty("inventorySlot").GetInt32());
+            await Move(a, firstId, 1, false, "ItemUnequipped");
+            await Move(a, firstId, 0, true, "EquipmentDenied");
+            Assert.Empty(await List(a, "listEquipment", "Equipment"));
+            Assert.Empty(await List(b, "listInventory", "Inventory"));
+        });
+        await Phase(2, async (a, b) =>
+        {
+            Assert.Empty(await List(a, "listEquipment", "Equipment"));
+            var inventory = await List(a, "listInventory", "Inventory");
+            Assert.Equal(2, inventory.Length);
+            Assert.Equal(2L, inventory.Single(x => x.GetProperty("id").GetGuid() == firstId).GetProperty("revision").GetInt64());
+            Assert.Contains(inventory, x => x.GetProperty("id").GetGuid() == secondId);
+            Assert.Empty(await List(b, "listEquipment", "Equipment"));
+        });
+        await using var verify = new NpgsqlConnection(connection);
+        await verify.OpenAsync();
+        await using var migration = new NpgsqlCommand("SELECT count(*) FROM classic_evolution_schema_migrations WHERE version=6", verify);
+        Assert.Equal(1L, (long)(await migration.ExecuteScalarAsync())!);
+        await using var receipts = new NpgsqlCommand("SELECT count(*) FROM gmtest_equipment_moves", verify);
+        Assert.Equal(2L, (long)(await receipts.ExecuteScalarAsync())!);
     }
 
     private sealed class RespawnTestClock : TimeProvider
