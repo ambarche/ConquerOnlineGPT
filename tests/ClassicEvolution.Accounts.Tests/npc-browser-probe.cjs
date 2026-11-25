@@ -43,6 +43,7 @@ async function main(){
     await until("!document.querySelector('#enter-world').hidden",'select');
     await click('#enter-world');
     await until("!document.querySelector('#world-view').hidden && !!document.querySelector('[data-npc-id]')",'entry and NPC');
+    await until("!document.querySelector('#silver-balance').hidden && document.querySelector('#silver-balance').textContent==='Silver: 0'",'initial authoritative Silver');
     await clickNpc();
     await until("document.querySelector('#status').textContent.includes('NPC unavailable') && document.querySelector('#npc-dialogue').hidden",'far canvas click denied');
     await click('[data-direction=east]');
@@ -67,7 +68,8 @@ async function main(){
       await click('[data-monster-id]');
       await until("document.querySelector('[data-monster-id]').textContent.includes('HP "+hp+"/3')",'server-confirmed monster HP '+hp);
     }
-    await until("document.querySelector('[data-monster-id]').disabled && document.querySelector('#combat-result').textContent==='Test Monster defeated.'",'death shown');
+    await until("document.querySelector('[data-monster-id]').disabled && document.querySelector('#combat-result').textContent==='Test Monster defeated. EXP +7.'",'death shown');
+    await until("document.querySelector('#silver-balance').textContent==='Silver: 11'",'kill ledger readback');
     await ev("document.querySelector('#monster-targets').scrollIntoView({block:'center'})");
     const combatShot=await call('Page.captureScreenshot',{format:'png'});
     const combatBytes=Buffer.from(combatShot.data,'base64');assert(combatBytes.length>10000,'combat screenshot missing');
@@ -89,7 +91,10 @@ async function main(){
     await fs.writeFile(process.env.CQ_ITEMS_SCREENSHOT,equipmentBytes,{flag:'wx'});
     await click('#leave-world');
     await until("document.querySelector('#item-panel').hidden && !document.querySelector('#equipment-items [data-item-id]')",'leave clears item UI');
+    await until("document.querySelector('#silver-balance').hidden && document.querySelector('#silver-balance').textContent===''",'leave clears Silver');
     await click('#enter-world');
+    await until("!document.querySelector('#silver-balance').hidden && document.querySelector('#silver-balance').textContent==='Silver: 11'",'re-entry Silver readback');
+    console.log('SILVER_CHROME_PASS zero, awarded, cleared, durable re-entry');
     await until(idle+" && !document.querySelector('#item-panel').hidden && "+has(itemSelector('equipment-items','unequipItem')),'re-entry reads equipped item');
     await click(itemSelector('equipment-items','unequipItem'));
     await until(idle+" && "+has(itemSelector('inventory-items','equipItem'))+" && !"+has(itemSelector('equipment-items','unequipItem')),'unequip same ID');
