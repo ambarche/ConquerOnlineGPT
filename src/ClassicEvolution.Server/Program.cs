@@ -399,6 +399,19 @@ internal static class AuthoritativeServerBootstrap
                 throw new InvalidDataException("Warehouse fixture requires inventory and 1 to 16 test slots.");
             warehouseCapacity = slots;
         }
+        long? FixturePrice(string name)
+        {
+            string? setting=Environment.GetEnvironmentVariable(name);
+            if(setting is null) return null;
+            if(!testInventoryCapacity.HasValue || !testSilver.HasValue ||
+               !long.TryParse(setting,System.Globalization.NumberStyles.None,System.Globalization.CultureInfo.InvariantCulture,out long price) ||
+               price is <1 or >100000) throw new InvalidDataException("GMTest shop requires inventory, Silver and explicit fixture price.");
+            return price;
+        }
+        long? buyPrice=FixturePrice("CLASSIC_EVOLUTION_GMTEST_SHOP_PRICE");
+        long? sellPrice=FixturePrice("CLASSIC_EVOLUTION_GMTEST_SELL_PRICE");
+        if(sellPrice.HasValue && (!buyPrice.HasValue || sellPrice>buyPrice))
+            throw new InvalidDataException("GMTest sale requires price no greater than purchase price.");
         bool testTrade = Environment.GetEnvironmentVariable("CLASSIC_EVOLUTION_GMTEST_TRADE") switch
         {
             null => false, "1" => true, _ => throw new InvalidDataException("Invalid test trade flag.")
@@ -531,7 +544,7 @@ internal static class AuthoritativeServerBootstrap
             transportOptions, new BootstrapSessionHandler(authentication));
         await using BrowserLoginHost? browser = bootstrap.BrowserLoginPort is int browserPort
             ? await BrowserLoginHost.StartAsync(browserPort, authentication, handoff, characters,
-                worldRegistry: world, terrainPng: terrain, characterPreviewPng: characterPreview, walkAtlasPng: walkAtlas, pheasantPreviewPng: pheasantPreview, items: items, testInventoryCapacity: testInventoryCapacity, testEquipment: testEquipment, silverLedger: silverLedger, warehouseCapacity: warehouseCapacity, testTrade: testTrade, jumpAtlasPng: jumpAtlas).ConfigureAwait(false)
+                worldRegistry: world, terrainPng: terrain, characterPreviewPng: characterPreview, walkAtlasPng: walkAtlas, pheasantPreviewPng: pheasantPreview, items: items, testInventoryCapacity: testInventoryCapacity, testEquipment: testEquipment, silverLedger: silverLedger, warehouseCapacity: warehouseCapacity, testTrade: testTrade, testShopPrice: buyPrice, testSellPrice: sellPrice, jumpAtlasPng: jumpAtlas).ConfigureAwait(false)
             : null;
         var stopped = new TaskCompletionSource(
             TaskCreationOptions.RunContinuationsAsynchronously);
