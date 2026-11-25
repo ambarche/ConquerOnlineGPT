@@ -742,11 +742,11 @@ public sealed class BrowserLoginHttpTests
 
         // A synthetic floor exercises the end-to-end adapter, not the physical
         // Windows map loading gate (pinned real assets are not in GitHub).
-        using var gridBytes = new MemoryStream(BuildSpawnFloorFixture(null));
+        using var gridBytes = new MemoryStream(BuildSpawnFloorFixture((8, 4)));
         DMapFloor grid = DMapFloor.Read(gridBytes);
         WorldEntryLocation testLocation =
             TwinCityWorldEntryLoader.ValidatePortalForGmtest(grid, 4, 4);
-        var world = new WorldSessionRegistry(testLocation);
+        var world = new WorldSessionRegistry(testLocation, grid);
 
         int port = FindAvailablePort();
         await using var host = await BrowserLoginHost.StartAsync(
@@ -785,15 +785,69 @@ public sealed class BrowserLoginHttpTests
             Assert.Equal("static-twin-city-gmtest", entered.RootElement.GetProperty("mode").GetString());
             Assert.Equal(4, entered.RootElement.GetProperty("x").GetInt32());
             Assert.Equal(4, entered.RootElement.GetProperty("y").GetInt32());
+            Assert.True(entered.RootElement.GetProperty("movementEnabled").GetBoolean());
         }
+        for (int expectedX = 5; expectedX <= 7; expectedX++)
+        {
+            await SendJsonAsync(socket, new { action = "move", direction = "east" }, timeout.Token);
+            using var moved = await ReceiveJsonAsync(socket, timeout.Token);
+            Assert.Equal("WorldMoved", moved.RootElement.GetProperty("status").GetString());
+            Assert.Equal(expectedX, moved.RootElement.GetProperty("x").GetInt32());
+            Assert.Equal(4, moved.RootElement.GetProperty("y").GetInt32());
+        }
+        await SendJsonAsync(socket, new { action = "move", direction = "east" }, timeout.Token);
+        using (var blocked = await ReceiveJsonAsync(socket, timeout.Token))
+            Assert.Equal("Error", blocked.RootElement.GetProperty("status").GetString());
+        await SendJsonAsync(socket, new { action = "move", direction = "teleport", x = 0, y = 0 }, timeout.Token);
+        using (var invalid = await ReceiveJsonAsync(socket, timeout.Token))
+            Assert.Equal("Error", invalid.RootElement.GetProperty("status").GetString());
         await SendJsonAsync(socket, new { action = "enterWorld" }, timeout.Token);
         using (JsonDocument repeated = await ReceiveJsonAsync(socket, timeout.Token))
+        {
             Assert.Equal("WorldEntered", repeated.RootElement.GetProperty("status").GetString());
+            Assert.Equal(7, repeated.RootElement.GetProperty("x").GetInt32());
+        }
         await SendJsonAsync(socket, new { action = "leaveWorld" }, timeout.Token);
         using (JsonDocument left = await ReceiveJsonAsync(socket, timeout.Token))
             Assert.Equal("WorldLeft", left.RootElement.GetProperty("status").GetString());
+        await SendJsonAsync(socket, new { action = "move", direction = "west" }, timeout.Token);
+        using (var afterLeave = await ReceiveJsonAsync(socket, timeout.Token))
+            Assert.Equal("Error", afterLeave.RootElement.GetProperty("status").GetString());
         await socket.CloseAsync(WebSocketCloseStatus.NormalClosure,
             "GMTest complete", timeout.Token);
+    }
+
+    [Fact]
+    public void WorldMovementIsFencedAndRejectsBlockedOutOfBoundsAndSandboxSteps()
+    {
+        using var bytes = new MemoryStream(BuildSpawnFloorFixture((8, 4)));
+        var floor = DMapFloor.Read(bytes);
+        var registry = new WorldSessionRegistry(
+            TwinCityWorldEntryLoader.ValidatePortalForGmtest(floor, 4, 4), floor);
+        Guid character = Guid.NewGuid(), transport = Guid.NewGuid();
+        Assert.False(registry.TryMove(null, "east", out _));
+        Assert.True(registry.TryEnter(character, transport, out var lease));
+        Assert.False(registry.TryMove(lease, "northeast", out _));
+        for (int x = 5; x <= 7; x++)
+        {
+            Assert.True(registry.TryMove(lease, "east", out var moved));
+            Assert.Equal(x, moved!.X);
+        }
+        Assert.False(registry.TryMove(lease, "east", out _));
+        for (int y = 3; y >= 0; y--)
+        {
+            Assert.True(registry.TryMove(lease, "north", out var moved));
+            Assert.Equal(y, moved!.Y);
+        }
+        Assert.False(registry.TryMove(lease, "north", out _));
+        Assert.True(registry.Leave(lease));
+        Assert.True(registry.TryEnter(character, Guid.NewGuid(), out var next));
+        Assert.False(registry.TryMove(lease, "west", out _));
+        Assert.True(registry.TryMove(next, "west", out var fresh));
+        Assert.Equal(3, fresh!.X);
+        var sandbox = new WorldSessionRegistry();
+        Assert.True(sandbox.TryEnter(character, transport, out var sandboxLease));
+        Assert.False(sandbox.TryMove(sandboxLease, "east", out _));
     }
 
     private static byte[] BuildSpawnFloorFixture((int X, int Y)? blocked)
