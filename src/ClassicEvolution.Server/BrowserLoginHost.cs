@@ -359,8 +359,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                                         mapId = activeWorld.MapId,
                                         character = ToBrowserCharacter(character),
                                         retainedMagicShieldEnabled = world.TestRetainedMagicShieldEnabled && await characters.CanUseGmtestRetainedSkillAsync(session.AccountId, character.Id, GmtestWaterSkill.MagicShield, context.RequestAborted),
-                                        retainedMagicShieldEnabled = world.TestRetainedMagicShieldEnabled && await characters.CanUseGmtestRetainedSkillAsync(session.AccountId, character.Id, GmtestWaterSkill.MagicShield, context.RequestAborted),
-                                    retainedCureEnabled = world.TestRetainedCureEnabled && await characters.CanUseGmtestRetainedCureAsync(session.AccountId, character.Id, context.RequestAborted),
+                                        retainedCureEnabled = world.TestRetainedCureEnabled && await characters.CanUseGmtestRetainedCureAsync(session.AccountId, character.Id, context.RequestAborted),
                                         mode = activeWorld.Mode, movementEnabled = world.MovementEnabled, jumpEnabled = world.TestJumpEnabled,
                                         viewport = ToBrowserViewport(world.GetViewport(activeWorld)) });
                                     break;
@@ -389,6 +388,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                                     scene = entered!.Scene, x = entered.X, y = entered.Y,
                                     mapId = entered.MapId,
                                     character = ToBrowserCharacter(character),
+                                    retainedMagicShieldEnabled = world.TestRetainedMagicShieldEnabled && await characters.CanUseGmtestRetainedSkillAsync(session.AccountId, character.Id, GmtestWaterSkill.MagicShield, context.RequestAborted),
                                     retainedCureEnabled = world.TestRetainedCureEnabled && await characters.CanUseGmtestRetainedCureAsync(session.AccountId, character.Id, context.RequestAborted),
                                     mode = entered.Mode, movementEnabled = world.MovementEnabled, jumpEnabled = world.TestJumpEnabled,
                                     viewport = ToBrowserViewport(world.GetViewport(entered)) });
