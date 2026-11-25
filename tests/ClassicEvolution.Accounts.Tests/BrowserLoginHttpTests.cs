@@ -1447,6 +1447,81 @@ public sealed class BrowserLoginHttpTests
         Assert.Equal(3, Monster().Health);
     }
 
+    [Fact]
+    [Trait("Category", "RealDatabase")]
+    public async Task GmtestExperienceReceiptIsAtomicIdempotentAndDurable()
+    {
+        string connection = Environment.GetEnvironmentVariable("CLASSIC_EVOLUTION_GMTEST_DATABASE")
+            ?? throw new InvalidOperationException("Real test PostgreSQL is required.");
+        await using var accounts = await PostgresAccountStore.OpenAsync(connection, "gmtest");
+        var hasher = new Pbkdf2PasswordHasher();
+        string account = await accounts.CreateAsync("exp-" + Guid.NewGuid().ToString("N"), hasher.Hash("fixture-only"));
+        string other = await accounts.CreateAsync("exp-" + Guid.NewGuid().ToString("N"), hasher.Hash("fixture-only"));
+        Guid id;
+        Guid grant = Guid.NewGuid();
+        await using (var characters = await PostgresCharacterStore.OpenAsync(connection, "gmtest"))
+        {
+            var a = (await characters.CreateAsync(account, "E" + Guid.NewGuid().ToString("N")[..12],
+                ClassicEvolution.Gameplay.PlayableClass.Trojan))!;
+            var b = (await characters.CreateAsync(other, "E" + Guid.NewGuid().ToString("N")[..12],
+                ClassicEvolution.Gameplay.PlayableClass.Trojan))!;
+            id = a.Id;
+            var results = await Task.WhenAll(Enumerable.Range(0, 8)
+                .Select(_ => Task.Run(() => characters.TryAwardGmtestExperience(grant, a.Id, 7))));
+            Assert.All(results, value => Assert.Equal(7L, value));
+            Assert.Null(characters.TryAwardGmtestExperience(grant, b.Id, 7));
+            Assert.Null(characters.TryAwardGmtestExperience(grant, a.Id, 8));
+            Assert.Equal(0L, (await characters.GetForAccountAsync(other))!.Experience);
+            Assert.Equal(14L, characters.TryAwardGmtestExperience(Guid.NewGuid(), a.Id, 7));
+        }
+        await using var reopened = await PostgresCharacterStore.OpenAsync(connection, "gmtest");
+        var persisted = (await reopened.SelectAsync(account, id))!;
+        Assert.Equal(14L, persisted.Experience);
+        Assert.Equal(1, persisted.Level);
+        Assert.Equal(14L, reopened.TryAwardGmtestExperience(grant, id, 7));
+    }
+
+    [Fact]
+    public void GmtestKillExperienceReservesRecipientRetriesAndRotatesGrant()
+    {
+        using var bytes = new MemoryStream(BuildSpawnFloorFixture(null));
+        var floor = DMapFloor.Read(bytes);
+        var entry = TwinCityWorldEntryLoader.ValidatePortalForGmtest(floor, 4, 4);
+        var clock = new RespawnTestClock();
+        var receipts = new List<(Guid Grant, Guid Recipient, long Amount)>();
+        bool available = false;
+        var world = new WorldSessionRegistry(entry, floor, true, true,
+            testRespawnDelay: TimeSpan.FromSeconds(1), clock: clock, testKillExperience: 7,
+            settleTestExperience: (grant, recipient, amount) =>
+            {
+                receipts.Add((grant, recipient, amount));
+                return available ? 7L : null;
+            });
+        Assert.True(world.TryEnter(Guid.NewGuid(), Guid.NewGuid(), out var a));
+        Assert.True(world.TryEnter(Guid.NewGuid(), Guid.NewGuid(), out var b));
+        Assert.True(world.TryMove(a, "south", out _));
+        Assert.True(world.TryMove(b, "south", out _));
+        Assert.Null(world.TryTestMonsterHit(a, 2)!.ExperienceAwarded);
+        Assert.Null(world.TryTestMonsterHit(b, 2)!.ExperienceAwarded);
+        Assert.Empty(receipts);
+        Assert.Null(world.TryTestMonsterHit(a, 2));
+        Assert.Single(receipts);
+        Assert.Null(world.TryTestMonsterHit(b, 2));
+        Assert.Single(receipts);
+        available = true;
+        var kill = world.TryTestMonsterHit(a, 2)!;
+        Assert.True(kill.Defeated);
+        Assert.Equal(7L, kill.TotalExperience);
+        Assert.Equal(receipts[0], receipts[1]);
+        Assert.Null(world.TryTestMonsterHit(a, 2));
+        clock.Advance(TimeSpan.FromSeconds(1));
+        Assert.NotNull(world.TryTestMonsterHit(b, 3));
+        Assert.NotNull(world.TryTestMonsterHit(b, 3));
+        Assert.True(world.TryTestMonsterHit(b, 3)!.Defeated);
+        Assert.NotEqual(receipts[0].Grant, receipts[2].Grant);
+        Assert.NotEqual(receipts[0].Recipient, receipts[2].Recipient);
+    }
+
     private sealed class RespawnTestClock : TimeProvider
     {
         private long _timestamp;

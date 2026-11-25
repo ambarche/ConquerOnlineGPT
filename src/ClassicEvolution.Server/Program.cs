@@ -309,6 +309,17 @@ internal static class AuthoritativeServerBootstrap
                 throw new InvalidDataException("GMTest monster chase requires verified Twin City and 2 to 8 test tiles.");
             testChaseRadius = radius;
         }
+        long? testKillExperience = null;
+        string? killExperience = Environment.GetEnvironmentVariable("CLASSIC_EVOLUTION_GMTEST_KILL_EXP");
+        if (killExperience is not null)
+        {
+            if (bootstrap.Gmtest5517ClientRoot is null ||
+                !long.TryParse(killExperience, System.Globalization.NumberStyles.None,
+                    System.Globalization.CultureInfo.InvariantCulture, out long amount) || amount is < 1 or > 100000)
+                throw new InvalidDataException("GMTest kill EXP requires verified Twin City and 1 to 100000 test EXP.");
+            testKillExperience = amount;
+        }
+        PostgresCharacterStore? rewardStore = null;
         if (bootstrap.Gmtest5517ClientRoot is string clientRoot)
         {
             WorldEntryLocation entry = TwinCityWorldEntryLoader.LoadVerified5517Client(clientRoot, out var collision);
@@ -320,7 +331,10 @@ internal static class AuthoritativeServerBootstrap
                 enableTestCombat: testCombat, enablePheasantPreview: pheasantEnabled,
                 enablePheasantResponse: pheasantResponse, testRespawnDelay: testRespawnDelay,
                 testAttackInterval: testAttackInterval, testReviveDelay: testReviveDelay,
-                testChaseRadius: testChaseRadius);
+                testChaseRadius: testChaseRadius, testKillExperience: testKillExperience,
+                settleTestExperience: testKillExperience.HasValue
+                    ? (grant, recipient, amount) => rewardStore!.TryAwardGmtestExperience(grant, recipient, amount)
+                    : null);
             string? terrainPath = Environment.GetEnvironmentVariable("CLASSIC_EVOLUTION_GMTEST_TERRAIN_PNG");
             if (!string.IsNullOrWhiteSpace(terrainPath))
             {
@@ -381,6 +395,7 @@ internal static class AuthoritativeServerBootstrap
             databaseConnection, realm.RealmId).ConfigureAwait(false);
         await using PostgresCharacterStore characters = await PostgresCharacterStore.OpenAsync(
             databaseConnection, realm.RealmId).ConfigureAwait(false);
+        rewardStore = characters;
         var passwordHasher = new Pbkdf2PasswordHasher();
         var handoff = new HandoffTicketStore();
         var authentication = new AuthenticationService(accounts, passwordHasher,
