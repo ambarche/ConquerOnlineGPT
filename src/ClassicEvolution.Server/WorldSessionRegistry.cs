@@ -43,6 +43,9 @@ public sealed class WorldSessionRegistry
     private readonly TimeProvider _clock;
     private long? _testMonsterDeathTimestamp;
     private readonly TimeSpan? _testAttackInterval;
+    private readonly int? _testChaseRadius;
+    private readonly WorldEntity? _testMonsterHome;
+    private Guid? _testMonsterTarget;
     private long _lastTestAttackTimestamp;
     // Test-only process lifetime health; disconnecting never restores HP.
     private readonly Dictionary<Guid, int> _testPlayerHealth = new();
@@ -60,7 +63,7 @@ public sealed class WorldSessionRegistry
         bool enableTestEntities = false, bool enableTestCombat = false, bool enablePheasantPreview = false,
         bool enablePheasantResponse = false, TimeSpan? testRespawnDelay = null,
         TimeProvider? clock = null, TimeSpan? testAttackInterval = null,
-        TimeSpan? testReviveDelay = null)
+        TimeSpan? testReviveDelay = null, int? testChaseRadius = null)
     {
         _entryPoint = verifiedEntryPoint ??
             new WorldEntryLocation(0, TestScene, 0, 0, "static-gmtest-sandbox");
@@ -99,6 +102,11 @@ public sealed class WorldSessionRegistry
                 Math.Abs(e.X - _entryPoint.X) + Math.Abs(e.Y - _entryPoint.Y) <= 1)))
             throw new ArgumentException("Test revive requires monster AI, 1 to 600 test seconds, and a safe entry tile.");
         _testReviveDelay = testReviveDelay;
+        _testMonsterHome = _entities.FirstOrDefault(e => e.Kind == WorldEntityKind.Monster);
+        if (testChaseRadius is int radius && (!_testAttackInterval.HasValue || _testMonsterHome is null ||
+            radius is < 2 or > 8 || Distance(_testMonsterHome.X, _testMonsterHome.Y, _entryPoint.X, _entryPoint.Y) <= 1))
+            throw new ArgumentException("Test chase requires monster AI, safe home, and a radius of 2 to 8 tiles.");
+        _testChaseRadius = testChaseRadius;
     }
 
     private WorldEntity[] BuildTestEntities(bool pheasantPreview)
@@ -293,8 +301,11 @@ public sealed class WorldSessionRegistry
             var response = _pheasantResponse && remaining > 0
                 ? new GmtestMonsterResponse(max - remaining, current.X, current.Y) : null;
             _entities[index] = monster with { Health = remaining, Response = response };
-            if (remaining == 0 && _testRespawnDelay.HasValue)
-                _testMonsterDeathTimestamp = _clock.GetTimestamp();
+            if (remaining == 0)
+            {
+                _testMonsterTarget = null;
+                if (_testRespawnDelay.HasValue) _testMonsterDeathTimestamp = _clock.GetTimestamp();
+            }
             return new GmtestMonsterHit(monster.Id, hp - remaining, remaining, max, remaining == 0);
         }
     }
@@ -312,7 +323,9 @@ public sealed class WorldSessionRegistry
         var dead = _entities[index];
         // Fail closed rather than wrap and reuse an old ID.
         if (dead.Id == uint.MaxValue || dead.MaxHealth is not int maximum) return;
-        _entities[index] = dead with { Id = dead.Id + 1, Health = maximum, Response = null };
+        _entities[index] = dead with { Id = dead.Id + 1, Health = maximum, Response = null,
+            X = _testMonsterHome!.X, Y = _testMonsterHome.Y };
+        _testMonsterTarget = null;
         _testMonsterDeathTimestamp = null;
         _lastTestAttackTimestamp = _clock.GetTimestamp();
     }
@@ -320,8 +333,8 @@ public sealed class WorldSessionRegistry
     private bool IsTestPlayerDefeated(Guid characterId) =>
         _testPlayerHealth.TryGetValue(characterId, out int hp) && hp == 0;
 
-    // Called by the server clock, never by a client message. One stationary
-    // fixture monster, one nearest living eligible target per interval.
+    // Called by the existing server clock. One attack or cardinal move per interval;
+    // chase is opt-in, and the original stationary fixture stays unchanged.
     public GmtestMonsterAttack? TickTestMonsterAi()
     {
         lock (_gate)
@@ -332,12 +345,27 @@ public sealed class WorldSessionRegistry
             _lastTestAttackTimestamp = _clock.GetTimestamp(); // no catch-up burst
             var monster = _entities.FirstOrDefault(e => e.Kind == WorldEntityKind.Monster && e.Health > 0);
             if (monster is null) return null;
-            var target = _byCharacter.Values
-                .Where(p => p.MapId == monster.MapId && !IsTestPlayerDefeated(p.CharacterId) &&
-                    Math.Abs(p.X - monster.X) + Math.Abs(p.Y - monster.Y) <= 1 &&
-                    _collision.Elevation(p.X, p.Y) == _collision.Elevation(monster.X, monster.Y))
-                .OrderBy(p => Math.Abs(p.X - monster.X) + Math.Abs(p.Y - monster.Y))
-                .ThenBy(p => p.CharacterId).FirstOrDefault();
+            var target = _testChaseRadius is int radius
+                ? SelectTestChaseTarget(monster, radius)
+                : _byCharacter.Values
+                    .Where(p => p.MapId == monster.MapId && !IsTestPlayerDefeated(p.CharacterId) &&
+                        Distance(p.X, p.Y, monster.X, monster.Y) <= 1 &&
+                        _collision.Elevation(p.X, p.Y) == _collision.Elevation(monster.X, monster.Y))
+                    .OrderBy(p => Distance(p.X, p.Y, monster.X, monster.Y))
+                    .ThenBy(p => p.CharacterId).FirstOrDefault();
+            if (_testChaseRadius is int leash)
+            {
+                if (target is null)
+                {
+                    StepTestMonster(monster, null, leash);
+                    return null;
+                }
+                if (Distance(target.X, target.Y, monster.X, monster.Y) > 1)
+                {
+                    StepTestMonster(monster, target, leash);
+                    return null;
+                }
+            }
             if (target is null) return null;
             int hp = _testPlayerHealth[target.CharacterId];
             int remaining = DamageApplication.ApplyPrecomputedHit(hp, TestMonsterDamage);
@@ -346,6 +374,70 @@ public sealed class WorldSessionRegistry
                 _testDeaths[target.CharacterId] = (Guid.NewGuid(), _clock.GetTimestamp());
             return new GmtestMonsterAttack(monster.Id, hp - remaining, remaining, remaining == 0);
         }
+    }
+
+    private static int Distance(int ax, int ay, int bx, int by) =>
+        Math.Abs(ax - bx) + Math.Abs(ay - by);
+
+    // Reference behavior: retain a living in-range target; clear it on invalidation.
+    // The entry tile is a test sanctuary, not an approved production safe zone.
+    private WorldEntry? SelectTestChaseTarget(WorldEntity monster, int radius)
+    {
+        var home = _testMonsterHome!;
+        bool Eligible(WorldEntry p) => p.MapId == monster.MapId && !IsTestPlayerDefeated(p.CharacterId) &&
+            (p.X != _entryPoint.X || p.Y != _entryPoint.Y) &&
+            Distance(p.X, p.Y, home.X, home.Y) <= radius &&
+            Distance(p.X, p.Y, monster.X, monster.Y) <= radius &&
+            _collision!.Elevation(p.X, p.Y) == _collision.Elevation(monster.X, monster.Y);
+        if (_testMonsterTarget is Guid id && _byCharacter.TryGetValue(id, out var current) && Eligible(current))
+            return current;
+        var target = _byCharacter.Values.Where(Eligible)
+            .OrderBy(p => Distance(p.X, p.Y, monster.X, monster.Y))
+            .ThenBy(p => p.CharacterId).FirstOrDefault();
+        _testMonsterTarget = target?.CharacterId;
+        return target;
+    }
+
+    // Bounded local search, at most the home-radius diamond (radius <= 8).
+    // Only one step is committed; blocked tiles, elevation, occupied tiles,
+    // NPCs and the revive sanctuary cannot be crossed.
+    private void StepTestMonster(WorldEntity monster, WorldEntry? target, int radius)
+    {
+        var home = _testMonsterHome!;
+        var start = (X: monster.X, Y: monster.Y);
+        bool Goal((int X, int Y) p) => target is null ? p == (home.X, home.Y)
+            : Distance(p.X, p.Y, target.X, target.Y) <= 1;
+        if (Goal(start)) return;
+        var occupied = _byCharacter.Values.Where(p => p.MapId == monster.MapId)
+            .Select(p => (p.X, p.Y)).ToHashSet();
+        foreach (var npc in _entities.Where(e => e.Kind == WorldEntityKind.Npc && e.MapId == monster.MapId))
+            occupied.Add((npc.X, npc.Y));
+        bool Allowed((int X, int Y) p) => Distance(p.X, p.Y, home.X, home.Y) <= radius &&
+            Distance(p.X, p.Y, _entryPoint.X, _entryPoint.Y) > 1 &&
+            !occupied.Contains(p) && _collision!.IsTileAccessible(p.X, p.Y) &&
+            _collision.Elevation(p.X, p.Y) == _collision.Elevation(monster.X, monster.Y);
+        var queue = new Queue<((int X, int Y) Tile, (int X, int Y) First)>();
+        var seen = new HashSet<(int X, int Y)> { start };
+        queue.Enqueue((start, start));
+        (int X, int Y)[] offsets = [(0, -1), (1, 0), (0, 1), (-1, 0)];
+        while (queue.TryDequeue(out var node))
+        {
+            foreach (var offset in offsets)
+            {
+                var next = (X: node.Tile.X + offset.X, Y: node.Tile.Y + offset.Y);
+                if (!seen.Add(next) || !Allowed(next)) continue;
+                var first = node.Tile == start ? next : node.First;
+                if (Goal(next))
+                {
+                    int index = Array.FindIndex(_entities, e => e.Id == monster.Id);
+                    _entities[index] = monster with { X = first.X, Y = first.Y, Response = null };
+                    return;
+                }
+                queue.Enqueue((next, first));
+            }
+        }
+        // No legal route: release an unreachable target, never teleport or cross collision.
+        _testMonsterTarget = null;
     }
 
     private GmtestPlayerVitals ProjectTestVitals(Guid characterId, int hp)

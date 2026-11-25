@@ -1391,6 +1391,62 @@ public sealed class BrowserLoginHttpTests
         Assert.True(world.TryTestRevive(next, second.DeathId!.Value, out _));
     }
 
+    [Fact]
+    public void TestMonsterChaseRoutesAroundCollisionRespectsSanctuaryAndReturnsHome()
+    {
+        using var bytes = new MemoryStream(BuildSpawnFloorFixture((4, 8), size: 13));
+        var floor = DMapFloor.Read(bytes);
+        var entry = TwinCityWorldEntryLoader.ValidatePortalForGmtest(floor, 4, 4);
+        var clock = new RespawnTestClock();
+        var interval = TimeSpan.FromSeconds(1);
+        Assert.Throws<ArgumentException>(() => new WorldSessionRegistry(entry, floor, true, true,
+            clock: clock, testChaseRadius: 5));
+        var world = new WorldSessionRegistry(entry, floor, true, true,
+            testRespawnDelay: interval, clock: clock, testAttackInterval: interval,
+            testReviveDelay: interval, testChaseRadius: 5);
+        Assert.True(world.TryEnter(Guid.NewGuid(), Guid.NewGuid(), out var a));
+        Assert.True(world.TryEnter(Guid.NewGuid(), Guid.NewGuid(), out var b));
+        WorldEntity Monster() => Assert.Single(world.GetViewport(b)!.Entities, e => e.Kind == WorldEntityKind.Monster);
+        var home = Monster();
+        Assert.Equal((4, 6), (home.X, home.Y));
+        clock.Advance(interval);
+        Assert.Null(world.TickTestMonsterAi());
+        Assert.Equal(home, Monster());
+        foreach (var direction in new[] { "east", "south", "south", "south", "south", "south", "south", "west" })
+            Assert.True(world.TryMove(a, direction, out _));
+        clock.Advance(interval);
+        Assert.Null(world.TickTestMonsterAi());
+        var moved = Monster();
+        Assert.Equal((5, 6), (moved.X, moved.Y)); // route around blocked (4, 8)
+        Assert.Null(world.TickTestMonsterAi());
+        Assert.Equal(moved, Monster());
+        Assert.True(world.Leave(a));
+        clock.Advance(interval);
+        Assert.Null(world.TickTestMonsterAi());
+        Assert.Equal(home, Monster());
+        Assert.Equal(3, world.GetViewport(b)!.PlayerVitals!.Health);
+        Assert.True(world.TryEnter(Guid.NewGuid(), Guid.NewGuid(), out var c));
+        foreach (var direction in new[] { "east", "south", "south", "south", "south", "south", "south", "west" })
+            Assert.True(world.TryMove(c, direction, out _));
+        for (int i = 0; i < 5; i++)
+        {
+            clock.Advance(interval);
+            Assert.Null(world.TickTestMonsterAi());
+            var m = Monster();
+            Assert.True(floor.IsTileAccessible(m.X, m.Y));
+            Assert.True(Math.Abs(m.X - entry.X) + Math.Abs(m.Y - entry.Y) > 1);
+            Assert.True(Math.Abs(m.X - home.X) + Math.Abs(m.Y - home.Y) <= 5);
+        }
+        var near = Monster();
+        Assert.Equal(1, Math.Abs(near.X - 4) + Math.Abs(near.Y - 10));
+        for (int i = 0; i < 3; i++) Assert.NotNull(world.TryTestMonsterHit(c, near.Id));
+        clock.Advance(interval);
+        Assert.Null(world.TickTestMonsterAi());
+        Assert.Equal((home.X, home.Y), (Monster().X, Monster().Y));
+        Assert.Equal(home.Id + 1, Monster().Id);
+        Assert.Equal(3, Monster().Health);
+    }
+
     private sealed class RespawnTestClock : TimeProvider
     {
         private long _timestamp;
