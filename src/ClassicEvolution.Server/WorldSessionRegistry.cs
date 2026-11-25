@@ -22,8 +22,11 @@ public sealed record WorldEntity(uint Id, WorldEntityKind Kind, string Name, uin
 public sealed record GmtestMonsterResponse(int Sequence, int TargetX, int TargetY);
 public sealed record GmtestMonsterHit(uint EntityId, int Damage, int Health, int MaxHealth, bool Defeated);
 public sealed record GmtestNpcDialogue(uint EntityId, string Title, string Text);
+public sealed record GmtestPlayerVitals(int Health, int MaxHealth, bool Defeated);
+public sealed record GmtestMonsterAttack(uint EntityId, int Damage, int Health, bool Defeated);
 public sealed record WorldViewport(int OriginX, int OriginY, int Size, string[] Rows,
-    WorldPeer[] Peers, bool PeersTruncated, WorldEntity[] Entities, bool EntitiesTruncated);
+    WorldPeer[] Peers, bool PeersTruncated, WorldEntity[] Entities, bool EntitiesTruncated,
+    GmtestPlayerVitals? PlayerVitals = null);
 
 public sealed class WorldSessionRegistry
 {
@@ -38,6 +41,13 @@ public sealed class WorldSessionRegistry
     private readonly TimeSpan? _testRespawnDelay;
     private readonly TimeProvider _clock;
     private long? _testMonsterDeathTimestamp;
+    private readonly TimeSpan? _testAttackInterval;
+    private long _lastTestAttackTimestamp;
+    // Test-only process lifetime health; disconnecting never restores HP.
+    private readonly Dictionary<Guid, int> _testPlayerHealth = new();
+    private const int TestPlayerHealth = 3;
+    private const int TestMonsterDamage = 1;
+    private const int TestPlayerLimit = 256;
     // Deliberately synthetic fixture values, NOT classic damage or health balance.
     private const int TestMonsterHealth = 3;
     private const int TestHitDamage = 1;
@@ -46,7 +56,7 @@ public sealed class WorldSessionRegistry
     public WorldSessionRegistry(WorldEntryLocation? verifiedEntryPoint = null, DMapFloor? collision = null,
         bool enableTestEntities = false, bool enableTestCombat = false, bool enablePheasantPreview = false,
         bool enablePheasantResponse = false, TimeSpan? testRespawnDelay = null,
-        TimeProvider? clock = null)
+        TimeProvider? clock = null, TimeSpan? testAttackInterval = null)
     {
         _entryPoint = verifiedEntryPoint ??
             new WorldEntryLocation(0, TestScene, 0, 0, "static-gmtest-sandbox");
@@ -73,6 +83,11 @@ public sealed class WorldSessionRegistry
             throw new ArgumentException("Test respawn requires combat and an explicit delay of 1 to 600 seconds.");
         _testRespawnDelay = testRespawnDelay;
         _clock = clock ?? TimeProvider.System;
+        if (testAttackInterval is { } interval && (!enableTestCombat ||
+            interval < TimeSpan.FromSeconds(1) || interval > TimeSpan.FromMinutes(10)))
+            throw new ArgumentException("Test monster attacks require combat and an explicit interval of 1 to 600 seconds.");
+        _testAttackInterval = testAttackInterval;
+        _lastTestAttackTimestamp = _clock.GetTimestamp();
         _entities = enableTestEntities ? BuildTestEntities(enablePheasantPreview) : [];
     }
 
@@ -113,6 +128,11 @@ public sealed class WorldSessionRegistry
                 entry = null;
                 return false;
             }
+            if (_testAttackInterval.HasValue && !_testPlayerHealth.ContainsKey(characterId))
+            {
+                if (_testPlayerHealth.Count >= TestPlayerLimit) { entry = null; return false; }
+                _testPlayerHealth.Add(characterId, TestPlayerHealth);
+            }
             entry = new WorldEntry(Guid.CreateVersion7(), characterId,
                 transportSessionId, _entryPoint.Scene, _entryPoint.X, _entryPoint.Y,
                 _entryPoint.MapId, _entryPoint.Mode, name);
@@ -142,6 +162,7 @@ public sealed class WorldSessionRegistry
                 current.LeaseId != lease.LeaseId ||
                 current.TransportSessionId != lease.TransportSessionId)
                 return false;
+            if (IsTestPlayerDefeated(current.CharacterId)) return false;
             (int dx, int dy) = direction switch
             {
                 "north" => (0, -1), "south" => (0, 1),
@@ -204,7 +225,9 @@ public sealed class WorldSessionRegistry
                 .OrderBy(e => e.Id).Take(entityLimit + 1).ToArray();
             return new WorldViewport(originX, originY, size, rows,
                 peers.Take(peerLimit).ToArray(), peers.Length > peerLimit,
-                entities.Take(entityLimit).ToArray(), entities.Length > entityLimit);
+                entities.Take(entityLimit).ToArray(), entities.Length > entityLimit,
+                _testPlayerHealth.TryGetValue(current.CharacterId, out int hp)
+                    ? new GmtestPlayerVitals(hp, TestPlayerHealth, hp == 0) : null);
         }
     }
 
@@ -219,6 +242,7 @@ public sealed class WorldSessionRegistry
                 current.LeaseId != lease.LeaseId ||
                 current.TransportSessionId != lease.TransportSessionId)
                 return null;
+            if (IsTestPlayerDefeated(current.CharacterId)) return null;
             var npc = _entities.FirstOrDefault(e => e.Id == entityId &&
                 e.Kind == WorldEntityKind.Npc && e.MapId == current.MapId);
             // Same tile or one cardinal step only, for this test fixture.
@@ -243,6 +267,7 @@ public sealed class WorldSessionRegistry
                 current.LeaseId != lease.LeaseId ||
                 current.TransportSessionId != lease.TransportSessionId)
                 return null;
+            if (IsTestPlayerDefeated(current.CharacterId)) return null;
             RefreshTestMonsterUnderLock();
             int index = Array.FindIndex(_entities, e => e.Id == entityId &&
                 e.Kind == WorldEntityKind.Monster && e.MapId == current.MapId);
@@ -279,6 +304,36 @@ public sealed class WorldSessionRegistry
         if (dead.Id == uint.MaxValue || dead.MaxHealth is not int maximum) return;
         _entities[index] = dead with { Id = dead.Id + 1, Health = maximum, Response = null };
         _testMonsterDeathTimestamp = null;
+        _lastTestAttackTimestamp = _clock.GetTimestamp();
+    }
+
+    private bool IsTestPlayerDefeated(Guid characterId) =>
+        _testPlayerHealth.TryGetValue(characterId, out int hp) && hp == 0;
+
+    // Called by the server clock, never by a client message. One stationary
+    // fixture monster, one nearest living eligible target per interval.
+    public GmtestMonsterAttack? TickTestMonsterAi()
+    {
+        lock (_gate)
+        {
+            if (_testAttackInterval is not { } interval || _collision is null) return null;
+            RefreshTestMonsterUnderLock();
+            if (_clock.GetElapsedTime(_lastTestAttackTimestamp) < interval) return null;
+            _lastTestAttackTimestamp = _clock.GetTimestamp(); // no catch-up burst
+            var monster = _entities.FirstOrDefault(e => e.Kind == WorldEntityKind.Monster && e.Health > 0);
+            if (monster is null) return null;
+            var target = _byCharacter.Values
+                .Where(p => p.MapId == monster.MapId && !IsTestPlayerDefeated(p.CharacterId) &&
+                    Math.Abs(p.X - monster.X) + Math.Abs(p.Y - monster.Y) <= 1 &&
+                    _collision.Elevation(p.X, p.Y) == _collision.Elevation(monster.X, monster.Y))
+                .OrderBy(p => Math.Abs(p.X - monster.X) + Math.Abs(p.Y - monster.Y))
+                .ThenBy(p => p.CharacterId).FirstOrDefault();
+            if (target is null) return null;
+            int hp = _testPlayerHealth[target.CharacterId];
+            int remaining = DamageApplication.ApplyPrecomputedHit(hp, TestMonsterDamage);
+            _testPlayerHealth[target.CharacterId] = remaining;
+            return new GmtestMonsterAttack(monster.Id, hp - remaining, remaining, remaining == 0);
+        }
     }
 
     public bool Leave(WorldEntry? entry)

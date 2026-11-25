@@ -279,6 +279,16 @@ internal static class AuthoritativeServerBootstrap
                 throw new InvalidDataException("GMTest respawn requires verified Twin City and 1 to 600 test seconds.");
             testRespawnDelay = TimeSpan.FromSeconds(seconds);
         }
+        TimeSpan? testAttackInterval = null;
+        string? attackSeconds = Environment.GetEnvironmentVariable("CLASSIC_EVOLUTION_GMTEST_MONSTER_ATTACK_SECONDS");
+        if (attackSeconds is not null)
+        {
+            if (bootstrap.Gmtest5517ClientRoot is null ||
+                !int.TryParse(attackSeconds, System.Globalization.NumberStyles.None,
+                    System.Globalization.CultureInfo.InvariantCulture, out int seconds) || seconds is < 1 or > 600)
+                throw new InvalidDataException("GMTest monster AI requires verified Twin City and 1 to 600 test seconds.");
+            testAttackInterval = TimeSpan.FromSeconds(seconds);
+        }
         if (bootstrap.Gmtest5517ClientRoot is string clientRoot)
         {
             WorldEntryLocation entry = TwinCityWorldEntryLoader.LoadVerified5517Client(clientRoot, out var collision);
@@ -288,7 +298,8 @@ internal static class AuthoritativeServerBootstrap
                 "CLASSIC_EVOLUTION_GMTEST_TEST_COMBAT"), "1", StringComparison.Ordinal);
             world = new WorldSessionRegistry(entry, collision, enableTestEntities: testEntities,
                 enableTestCombat: testCombat, enablePheasantPreview: pheasantEnabled,
-                enablePheasantResponse: pheasantResponse, testRespawnDelay: testRespawnDelay);
+                enablePheasantResponse: pheasantResponse, testRespawnDelay: testRespawnDelay,
+                testAttackInterval: testAttackInterval);
             string? terrainPath = Environment.GetEnvironmentVariable("CLASSIC_EVOLUTION_GMTEST_TERRAIN_PNG");
             if (!string.IsNullOrWhiteSpace(terrainPath))
             {
@@ -385,6 +396,8 @@ internal static class AuthoritativeServerBootstrap
             stopped.TrySetResult();
         };
         Console.CancelKeyPress += cancelHandler;
+        using var aiCancellation = new CancellationTokenSource();
+        Task? aiTask = null;
         try
         {
             await server.StartAsync().ConfigureAwait(false);
@@ -404,12 +417,21 @@ internal static class AuthoritativeServerBootstrap
                 browserLogin = bootstrap.BrowserLoginPort is null ? "disabled" : "loopback-account-auth-only",
                 gmtestWorld = world is null ? "sandbox" : "verified-twin-city-static-entry"
             });
-            await stopped.Task.ConfigureAwait(false);
+            if (testAttackInterval.HasValue && world is not null)
+            {
+                aiTask = RunTestMonsterAiAsync(world, aiCancellation.Token);
+                if (await Task.WhenAny(stopped.Task, aiTask).ConfigureAwait(false) == aiTask)
+                    await aiTask.ConfigureAwait(false);
+            }
+            else await stopped.Task.ConfigureAwait(false);
         }
         finally
         {
             Console.CancelKeyPress -= cancelHandler;
-            await server.StopAsync().ConfigureAwait(false);
+            aiCancellation.Cancel();
+            try { if (aiTask is not null) await aiTask.ConfigureAwait(false); }
+            catch (OperationCanceledException) when (aiCancellation.IsCancellationRequested) { }
+            finally { await server.StopAsync().ConfigureAwait(false); }
         }
 
         WriteEvent(new
@@ -420,6 +442,15 @@ internal static class AuthoritativeServerBootstrap
             rejectedConnections = server.RejectedConnections
         });
         return 0;
+    }
+
+    private static async Task RunTestMonsterAiAsync(WorldSessionRegistry world, CancellationToken cancellationToken)
+    {
+        using var timer = new PeriodicTimer(TimeSpan.FromMilliseconds(100));
+        while (await timer.WaitForNextTickAsync(cancellationToken).ConfigureAwait(false))
+            if (world.TickTestMonsterAi() is { } hit)
+                WriteEvent(new { eventName = "gmtest_monster_attack", entityId = hit.EntityId,
+                    damage = hit.Damage, health = hit.Health, defeated = hit.Defeated });
     }
 
     private static BootstrapOptions ParseArguments(string[] args)
