@@ -1,0 +1,71 @@
+{
+  "date": "2026-11-25",
+  "source": "67cfa8f8995c176ca18c3929b4eb7e585d2329c5",
+  "merge": "94222cfe983e5c7f7f2b583b601c6cfc6d3b5dae",
+  "ci": {
+    "run": 45641223789,
+    "job": 139300074917,
+    "result": "PASS",
+    "groups": [
+      30,
+      11,
+      3,
+      8
+    ],
+    "test": "CombinedRewardCommitsBothOrRollsBackAndReplaysOnce"
+  },
+  "windows": {
+    "build": "0 warnings/errors",
+    "serverPids": [
+      832,
+      23244
+    ],
+    "clients": 2,
+    "map": 1002,
+    "transport": "HTTP+WebSocket",
+    "killReward": 160,
+    "thresholds": [
+      120,
+      180
+    ],
+    "states": [
+      {
+        "level": 2,
+        "experience": 40
+      },
+      {
+        "level": 3,
+        "experience": 20
+      }
+    ],
+    "pairedReceipts": 2,
+    "rollbackRealTrigger": true,
+    "recipientFenced": true,
+    "duplicateDenied": true,
+    "pickupSameId": true,
+    "fullInventoryPreservedDrop": true,
+    "restartPersisted": true,
+    "ownerHTTP": 200,
+    "isolatedDatabase": true,
+    "serverProcessesStopped": true,
+    "runnerExit": 0,
+    "scriptSha256": "981101a02930c948d14cb848ab704d3a753c5df8f4550410624198f963c0a21e",
+    "verifiedChangedSourceGitBlobs": [
+      "c0cb6818ca7735e4ed6bcd0225900bba743a502e",
+      "05e3fc08929da7cd213924a0c9e5209120e1ac06",
+      "86bd76c2555befab89bbfaef1c4a095579df251e",
+      "eb3a9f6a83c0b5c09c39f21e080dcd3447f22fc3",
+      "66388afa241a8045e68dc944ce1de7aa592031e2",
+      "b16ea481a744610982df8b75df76810bbb250245"
+    ]
+  },
+  "limits": [
+    "single fixture, explicit test values",
+    "synchronous settlement and process-local monster incarnation, not crash-atomic world recovery",
+    "pending recipient departure can stall settlement",
+    "no production catalogue/curve, equipment or full item kernel",
+    "no separate graphical inventory/native client validation",
+    "owner unchanged",
+    "no full source snapshot hash audit"
+  ]
+}
