@@ -14,10 +14,17 @@ on:
       - feature/twin-city-scene-collision-v1
       - feature/twin-city-gmtest-world-entry-v1
       - feature/windows-physical-gmtest-asset-probe-v1
+      - feature/5517-native-client-readonly-launch-gate-v1
       - main
     paths:
       - '.github/workflows/browser-login-ci.yml'
       - 'src/ClassicEvolution.Server/**'
+      - 'src/ClassicEvolution.GMTest/**'
+      - 'src/ClassicEvolution.Protocol5517/**'
+      - 'tests/ClassicEvolution.Protocol5517.Tests/**'
+      - 'src/ClassicEvolution.GMTest/**'
+      - 'src/ClassicEvolution.Protocol5517/**'
+      - 'tests/ClassicEvolution.Protocol5517.Tests/**'
       - 'src/ClassicEvolution.Characters/**'
       - 'docs/STATUS.md'
       - 'tests/ClassicEvolution.Accounts.Tests/**'
@@ -71,4 +78,6 @@ jobs:
         run: |
           dotnet restore tools/ClassicEvolution.GMTestPhysicalProcessProbe/ClassicEvolution.GMTestPhysicalProcessProbe.csproj --locked-mode
           dotnet build tools/ClassicEvolution.GMTestPhysicalProcessProbe/ClassicEvolution.GMTestPhysicalProcessProbe.csproj -c Release --no-restore
+      - name: Test audited 5517 client preflight fail-closed artifact validation
+        run: dotnet test tests/ClassicEvolution.Protocol5517.Tests/ClassicEvolution.Protocol5517.Tests.csproj -c Release --no-build --no-restore --filter FullyQualifiedName~ClientArtifactAttestation5517Tests --logger "console;verbosity=normal"
 
