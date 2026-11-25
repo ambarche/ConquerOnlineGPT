@@ -436,6 +436,17 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                                         text = rebornGuideLease.HasValue ? "Choose a new class to perform a Test Reborn. Successful Reborn returns you to character selection." : dialogue.Text,
                                         rebornAvailable = rebornGuideLease.HasValue });
                                 break;
+                            case "useTestRetainedStigma":
+                                bool stigmaAuthorized = world.TestRetainedStigmaEnabled && activeWorld is not null &&
+                                    selectedCharacterId == activeWorld.CharacterId && world.IsCurrent(activeWorld) &&
+                                    await characters.CanUseGmtestRetainedSkillAsync(session.AccountId,
+                                        activeWorld.CharacterId,GmtestWaterSkill.Stigma,context.RequestAborted);
+                                var stigma = world.TryTestRetainedStigma(activeWorld,stigmaAuthorized);
+                                response = stigma is null
+                                    ? JsonSerializer.Serialize(new {status="RetainedStigmaDenied",message="Retained Stigma unavailable."})
+                                    : JsonSerializer.Serialize(new {status="RetainedStigmaApplied",x=activeWorld!.X,
+                                        y=activeWorld.Y,viewport=ToBrowserViewport(world.GetViewport(activeWorld))});
+                                break;
                             case "useTestRetainedMagicShield":
                                 bool shieldAuthorized = world.TestRetainedMagicShieldEnabled && activeWorld is not null &&
                                     selectedCharacterId == activeWorld.CharacterId && world.IsCurrent(activeWorld) &&
@@ -796,8 +807,8 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                 projection.peers, projection.peersTruncated, projection.entities, projection.entitiesTruncated,
                 playerVitals = vitals.DeathId is Guid deathId
                     ? (object)new { health = vitals.Health, maxHealth = vitals.MaxHealth, defeated = vitals.Defeated,
-                        deathId, reviveReady = vitals.ReviveReady, testMagicShieldActive = vitals.TestMagicShieldActive }
-                    : new { health = vitals.Health, maxHealth = vitals.MaxHealth, defeated = vitals.Defeated, testMagicShieldActive = vitals.TestMagicShieldActive } }
+                        deathId, reviveReady = vitals.ReviveReady, testMagicShieldActive = vitals.TestMagicShieldActive, testStigmaActive = vitals.TestStigmaActive }
+                    : new { health = vitals.Health, maxHealth = vitals.MaxHealth, defeated = vitals.Defeated, testMagicShieldActive = vitals.TestMagicShieldActive, testStigmaActive = vitals.TestStigmaActive } }
             : projection;
     }
 
