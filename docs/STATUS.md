@@ -1,3 +1,8 @@
+## GMTest retained Magic Shield client controls — IMPLEMENTED / ACCEPTANCE PENDING (2026-11-25)
+- Existing Browser and Windows clients project server-owned learned Shield capability on entry and active state from authoritative vitals. Hidden without permission/outside world, disabled when active/dead; Cure and Shield share pending-control fence in browser and existing busy state on Windows. No new combat owner or balance formula.
+- Real Chrome probe exercises unlearned visibility, activation, one controlled monster hit absorbed with HP unchanged and world exit. Windows native probe uses actual UI and reads server state. Acceptance pending. Existing one-hit diagnostic design only, not historical defense formula; no production skill ranks, mana, assets or deployment.
+- Next exact action: verify targeted Windows/Chrome acceptance and CI before merge. VM clean-machine test deferred.
+
 ## GMTest retained Magic Shield combat gate — REAL DATABASE / NETWORK TESTED / MERGED (2026-11-25)
 - Reuses Characters durable first Water Taoist -> Ninja learned-skill authorization for Cure and MagicShield; explicit server allowlist and parameterized query. Existing World combat owner handles shield state and shared skill cooldown. Authenticated current living self only; no client duration/target/amount authority.
 - Explicit CLASSIC_EVOLUTION_GMTEST_RETAINED_SHIELD_SECONDS=1..60 requires verified map, existing monster attack and skill cooldown fixture. A single synthetic test monster hit is absorbed before expiry; no stacking/refresh while active, no reconnect reset, no resurrection. One-hit absorption is a diagnostic design choice, NOT historical Classic 5165 defense balance. No rank, mana, PvP, animation, production formula or new schema.
