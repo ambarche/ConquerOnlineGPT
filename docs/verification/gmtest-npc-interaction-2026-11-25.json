@@ -1,0 +1,37 @@
+{
+  "date": "2026-11-25",
+  "source": "3c391527cee6459bc6ab3b3a3751d9ba5725df92",
+  "merge": "15c758ec821a45835ad34a78c3faf5d8041b0ebe",
+  "pr": 24,
+  "ci": {
+    "run": 45608528624,
+    "job": 139185651979,
+    "conclusion": "success",
+    "browserTests": 17,
+    "regressionTests": 22,
+    "buildErrors": 0,
+    "buildWarnings": 0,
+    "previousBrowserFailure": "JS selector quoting; corrected in final source"
+  },
+  "proof": {
+    "type": "real headless Chrome + real PostgreSQL + two authenticated WebSockets, synthetic collision floor",
+    "browserAssertions": [
+      "remote click denied",
+      "adjacent step accepted",
+      "near NPC click opens English dialogue",
+      "Close",
+      "Talk button",
+      "movement clears",
+      "leave clears"
+    ],
+    "screenshot": {
+      "artifactId": 15018088059,
+      "zipDigest": "sha256:56f847f7aa1786a5a43be43d9890e5aea50ba84f0b237315da65f7db2184cb4e"
+    }
+  },
+  "limits": [
+    "no physical Windows or original assets",
+    "test-only NPC content and range",
+    "no production combat or economy mutation"
+  ]
+}
