@@ -36,6 +36,34 @@ async function main(){
       return {call,ev,until,click,mouse};
     }
     const {call,ev,until,click,mouse}=await connectPage(pages.find(p=>p.type==='page').webSocketDebuggerUrl);
+    if(process.env.CQ_CURE_URL){
+      async function login(account){
+        await call('Page.navigate',{url:process.env.CQ_CURE_URL});
+        await until("!!document.querySelector('#login-form')",'Cure login');
+        await ev("document.querySelector('[name=login]').value="+JSON.stringify(account)+";document.querySelector('[name=password]').value="+JSON.stringify(process.env.CQ_CURE_PASSWORD));
+        await click('#login-form button');
+        await until("document.querySelector('#status').textContent==='Character ready to select.'",'Cure authentication');
+        await click('#select-character');
+        await until("!document.querySelector('#enter-world').hidden",'Cure character selected');
+        await click('#enter-world');
+        await until("!document.querySelector('#world-view').hidden",'Cure world entry');
+      }
+      const hidden="document.querySelector('#retained-cure').hidden";
+      await login(process.env.CQ_CURE_UNLEARNED_LOGIN);
+      assert(await ev(hidden),'Unlearned Cure hidden');
+      await click('#leave-world');
+      await until("!document.querySelector('#enter-world').hidden",'Unlearned character left');
+      await login(process.env.CQ_CURE_LOGIN);
+      await until("!"+hidden+" && document.querySelector('#retained-cure').disabled && document.querySelector('#player-vitals').textContent==='HP 3/3'",'Full HP gate');
+      await click('[data-direction=south]');
+      await until("document.querySelector('#player-vitals').textContent==='HP 2/3' && !document.querySelector('#retained-cure').disabled",'Server damage enables Cure');
+      await click('#retained-cure');
+      await until("document.querySelector('#status').textContent==='Retained Cure applied.' && document.querySelector('#player-vitals').textContent==='HP 3/3' && document.querySelector('#retained-cure').disabled",'Authoritative healed HP');
+      await click('#leave-world');
+      await until(hidden,'Cure hidden on exit');
+      console.log('RETAINED_CURE_CHROME_PASS');
+      return;
+    }
     if(process.env.CQ_REBORN_NPC_MODE==='1'){
       async function login(){
         await call('Page.navigate',{url:process.env.CQ_REBORN_URL});
