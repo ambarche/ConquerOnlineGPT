@@ -22,7 +22,7 @@ public sealed record WorldEntity(uint Id, WorldEntityKind Kind, string Name, uin
 // Presentation-only bounded counterattack cue; not player damage or production AI.
 public sealed record GmtestMonsterResponse(int Sequence, int TargetX, int TargetY);
 public sealed record GmtestMonsterHit(uint EntityId, int Damage, int Health, int MaxHealth, bool Defeated,
-    long? ExperienceAwarded = null, long? TotalExperience = null, int? Level = null, TestGroundItem? Drop = null);
+    long? ExperienceAwarded = null, long? TotalExperience = null, int? Level = null, TestGroundItem? Drop = null, long? Silver = null);
 public sealed record GmtestNpcDialogue(uint EntityId, string Title, string Text);
 public sealed record GmtestPlayerVitals(int Health, int MaxHealth, bool Defeated,
     Guid? DeathId = null, bool ReviveReady = false);
@@ -40,6 +40,8 @@ public sealed class WorldSessionRegistry
     private readonly DMapFloor? _collision;
     private readonly WorldEntity[] _entities;
     private readonly bool _testCombat;
+    private readonly TimeSpan? _testSkillCooldown;
+    private readonly Dictionary<Guid, long> _testSkillUses = new();
     private readonly long? _testKillExperience;
     private readonly Func<Guid, Guid, long, (int Level, long Experience)?>? _settleTestExperience;
     private Guid _testKillGrant = Guid.NewGuid();
@@ -75,7 +77,7 @@ public sealed class WorldSessionRegistry
         TimeSpan? testReviveDelay = null, int? testChaseRadius = null,
         long? testKillExperience = null, Func<Guid, Guid, long, (int Level, long Experience)?>? settleTestExperience = null,
         Func<TestDropIntent, TestGroundItem?>? createTestDrop = null,
-        Func<TestDropIntent, long, TestCombinedReward?>? settleCombined = null)
+        Func<TestDropIntent, long, TestCombinedReward?>? settleCombined = null, TimeSpan? testSkillCooldown = null)
     {
         _entryPoint = verifiedEntryPoint ??
             new WorldEntryLocation(0, TestScene, 0, 0, "static-gmtest-sandbox");
@@ -93,6 +95,9 @@ public sealed class WorldSessionRegistry
         if (enableTestCombat && !enableTestEntities)
             throw new ArgumentException("Test combat requires enabled test entities.");
         _testCombat = enableTestCombat;
+        if (testSkillCooldown is { } cooldown && (!enableTestCombat || cooldown < TimeSpan.FromSeconds(1) || cooldown > TimeSpan.FromSeconds(60)))
+            throw new ArgumentException("Skill fixture requires combat and explicit cooldown.");
+        _testSkillCooldown = testSkillCooldown;
         if (testKillExperience.HasValue != (settleTestExperience is not null || settleCombined is not null) ||
             (testKillExperience is long amount && (!enableTestCombat || amount is < 1 or > 100000)))
             throw new ArgumentException("Test kill EXP requires combat, an explicit amount, and a durable settlement owner.");
@@ -302,6 +307,26 @@ public sealed class WorldSessionRegistry
         }
     }
 
+    // Same World lock protects current living lease and nearby interaction.
+    public T? TryTestStorageOperation<T>(WorldEntry? lease, Guid? nearbyPeer, bool atGuide,
+        Func<Guid,T?> operation) where T : class
+    {
+        lock (_gate)
+        {
+            if ((_createTestDrop is null && _settleCombined is null) || _collision is null || lease is null ||
+                !_byCharacter.TryGetValue(lease.CharacterId,out var current) ||
+                current.LeaseId != lease.LeaseId || current.TransportSessionId != lease.TransportSessionId ||
+                IsTestPlayerDefeated(current.CharacterId)) return null;
+            if (atGuide && GetTestNpcDialogue(current,1) is null) return null;
+            if (nearbyPeer is Guid peer &&
+                (peer == current.CharacterId || !_byCharacter.TryGetValue(peer,out var target) ||
+                 target.MapId != current.MapId || IsTestPlayerDefeated(peer) ||
+                 Distance(target.X,target.Y,current.X,current.Y)>1 ||
+                 _collision.Elevation(target.X,target.Y)!=_collision.Elevation(current.X,current.Y))) return null;
+            return operation(current.CharacterId);
+        }
+    }
+
     // Read-only GMTest interaction. Resolve the current position and the target
     // under the same World lock; never trust coordinates or identity from the browser.
     public GmtestNpcDialogue? GetTestNpcDialogue(WorldEntry? lease, uint entityId)
@@ -329,6 +354,24 @@ public sealed class WorldSessionRegistry
     // World owns the shared entity state and its lock. The existing Gameplay
     // damage application owns the health transition. No client-supplied damage,
     // position, rewards or player health are accepted.
+    // Synthetic active skill exercises the same authoritative attack and reward path.
+    // No classic skill ID, mana, damage formula or class rule is implied.
+    public GmtestMonsterHit? TryTestSkill(WorldEntry? lease, uint entityId)
+    {
+        lock (_gate)
+        {
+            if (_testSkillCooldown is not { } cooldown || lease is null) return null;
+            if (_testSkillUses.TryGetValue(lease.CharacterId, out long last))
+            {
+                if (_clock.GetElapsedTime(last) < cooldown) return null;
+            }
+            else if (_testSkillUses.Count >= TestPlayerLimit) return null;
+            var hit = TryTestMonsterHit(lease, entityId);
+            if (hit is not null) _testSkillUses[lease.CharacterId] = _clock.GetTimestamp();
+            return hit;
+        }
+    }
+
     public GmtestMonsterHit? TryTestMonsterHit(WorldEntry? lease, uint entityId)
     {
         lock (_gate)
@@ -351,6 +394,7 @@ public sealed class WorldSessionRegistry
             int remaining = DamageApplication.ApplyPrecomputedHit(hp, TestHitDamage);
             (int Level, long Experience)? progress = null;
             TestGroundItem? drop = null;
+            long? silver = null;
             if (remaining == 0 && _settleCombined is not null && _testKillExperience is long combinedAmount)
             {
                 _pendingDrop ??= new TestDropIntent(_testKillGrant, current.CharacterId, monster.MapId, monster.X, monster.Y);
@@ -359,6 +403,7 @@ public sealed class WorldSessionRegistry
                 if (settled is null) return null;
                 progress = (settled.Level, settled.Experience);
                 drop = settled.Drop;
+                silver = settled.Silver;
             }
             else if (remaining == 0 && _testKillExperience is long amount)
             {
@@ -387,7 +432,7 @@ public sealed class WorldSessionRegistry
                 if (_testRespawnDelay.HasValue) _testMonsterDeathTimestamp = _clock.GetTimestamp();
             }
             return new GmtestMonsterHit(monster.Id, hp - remaining, remaining, max, remaining == 0,
-                progress.HasValue ? _testKillExperience : null, progress?.Experience, progress?.Level, drop);
+                progress.HasValue ? _testKillExperience : null, progress?.Experience, progress?.Level, drop, silver);
         }
     }
 

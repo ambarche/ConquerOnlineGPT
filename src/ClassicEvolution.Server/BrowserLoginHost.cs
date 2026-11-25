@@ -1,3 +1,4 @@
+using ClassicEvolution.Economy;
 using ClassicEvolution.Items.Postgres;
 using ClassicEvolution.Gameplay.Items;
 using System.Net.WebSockets;
@@ -26,7 +27,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
         PostgresCharacterStore? characters = null,
         CancellationToken cancellationToken = default,
         WorldSessionRegistry? worldRegistry = null,
-        byte[]? terrainPng = null, byte[]? characterPreviewPng = null, byte[]? walkAtlasPng = null, byte[]? pheasantPreviewPng = null, PostgresItemStore? items = null, int? testInventoryCapacity = null, bool testEquipment = false)
+        byte[]? terrainPng = null, byte[]? characterPreviewPng = null, byte[]? walkAtlasPng = null, byte[]? pheasantPreviewPng = null, PostgresItemStore? items = null, int? testInventoryCapacity = null, bool testEquipment = false, PostgresSilverLedger? silverLedger = null, int? warehouseCapacity = null, bool testTrade = false)
     {
         ArgumentNullException.ThrowIfNull(authentication);
         ArgumentNullException.ThrowIfNull(handoff);
@@ -366,16 +367,17 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                                     : JsonSerializer.Serialize(new { status = "NpcDialogue",
                                         entityId = dialogue.EntityId, title = dialogue.Title, text = dialogue.Text });
                                 break;
+                            case "useTestSkill":
                             case "attackMonster":
                                 uint monsterId = root.TryGetProperty("entityId", out var monsterField)
                                     && monsterField.ValueKind == JsonValueKind.Number
                                     && monsterField.TryGetUInt32(out uint parsedMonster) ? parsedMonster : 0;
-                                var hit = world.TryTestMonsterHit(activeWorld, monsterId);
+                                var hit = action == "useTestSkill" ? world.TryTestSkill(activeWorld, monsterId) : world.TryTestMonsterHit(activeWorld, monsterId);
                                 response = hit is { Drop: { } combinedDrop, TotalExperience: long combinedTotal, ExperienceAwarded: long combinedAward }
                                     ? JsonSerializer.Serialize(new { status = "MonsterHit", entityId = hit.EntityId,
                                         damage = hit.Damage, health = hit.Health, maxHealth = hit.MaxHealth,
                                         defeated = hit.Defeated, x = activeWorld!.X, y = activeWorld.Y,
-                                        experienceAwarded = combinedAward, totalExperience = combinedTotal, level = hit.Level,
+                                        experienceAwarded = combinedAward, totalExperience = combinedTotal, level = hit.Level, silver = hit.Silver,
                                         drop = ProjectDrop(combinedDrop, activeWorld.CharacterId),
                                         viewport = ToBrowserViewport(world.GetViewport(activeWorld)) })
                                     : hit is { Drop: { } drop }
@@ -397,6 +399,43 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                                         damage = hit.Damage, health = hit.Health, maxHealth = hit.MaxHealth,
                                         defeated = hit.Defeated, x = activeWorld!.X, y = activeWorld.Y,
                                         viewport = ToBrowserViewport(world.GetViewport(activeWorld)) });
+                                break;
+                            case "readSilver":
+                                long? balance = silverLedger is not null && activeWorld is not null && world.IsCurrent(activeWorld)
+                                    ? silverLedger.ReadBalance(activeWorld.CharacterId) : null;
+                                response = balance is long value
+                                    ? JsonSerializer.Serialize(new { status = "SilverBalance", silver = value })
+                                    : JsonSerializer.Serialize(new { status = "SilverDenied" });
+                                break;
+                            case "rebornEligibility":
+                                var candidate = selectedCharacterId is Guid rebornId
+                                    ? await characters.SelectAsync(session.AccountId, rebornId, context.RequestAborted) : null;
+                                if (candidate is null)
+                                {
+                                    response = JsonSerializer.Serialize(new { status = "RebornDenied" });
+                                    break;
+                                }
+                                var minimum = RebornPolicy.GetMinimumLevel(candidate.Class, candidate.CompletedRebirths);
+                                bool eligible = RebornPolicy.CanReborn(candidate.Class, candidate.Level, candidate.CompletedRebirths);
+                                RebornPlan? plan = null;
+                                if (root.TryGetProperty("chosenClass",out var choice))
+                                {
+                                    string? chosenName = choice.ValueKind == JsonValueKind.String ? choice.GetString() : null;
+                                    if (chosenName is null || !Enum.GetNames<PlayableClass>().Contains(chosenName) ||
+                                        !Enum.TryParse<PlayableClass>(chosenName,out var chosen))
+                                    {
+                                        response = JsonSerializer.Serialize(new { status = "RebornDenied" });
+                                        break;
+                                    }
+                                    if (eligible) plan=RebornPolicy.PrepareRebirth(candidate.Class,candidate.Level,candidate.CompletedRebirths,chosen);
+                                }
+                                response = JsonSerializer.Serialize(new { status = "RebornEligibility",
+                                    level = candidate.Level, completedRebirths = candidate.CompletedRebirths,
+                                    minimumLevel = minimum, eligible,
+                                    availableClasses = Enum.GetNames<PlayableClass>(),
+                                    plan = plan is null ? null : new { chosenClass = plan.ChosenClass.ToString(),
+                                        completedRebirthsAfter = plan.CompletedRebirthsAfter },
+                                    mutationEnabled = false });
                                 break;
                             case "listGroundDrops":
                                 var dropView = world.GetViewport(activeWorld);
@@ -450,6 +489,54 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                                 response = equipment is null
                                     ? JsonSerializer.Serialize(new { status = "EquipmentDenied" })
                                     : JsonSerializer.Serialize(new { status = "Equipment", items = equipment.Select(ProjectEquipment) });
+                                break;
+                            case "depositWarehouse":
+                            case "withdrawWarehouse":
+                                bool deposit = action == "depositWarehouse";
+                                var stored = items is not null && testInventoryCapacity is int invCapacity &&
+                                    warehouseCapacity is int whCapacity
+                                    ? world.TryTestStorageOperation(activeWorld, null, true, owner =>
+                                        items.TryMoveWarehouse(owner, ReadGuid(root,"itemId"), ReadRevision(root),
+                                            deposit, invCapacity, whCapacity)) : null;
+                                response = stored is null
+                                    ? JsonSerializer.Serialize(new { status = "WarehouseDenied" })
+                                    : JsonSerializer.Serialize(new { status = deposit ? "ItemDeposited" : "ItemWithdrawn",
+                                        item = ProjectWarehouse(stored) });
+                                break;
+                            case "listWarehouse":
+                                var storedItems = items is not null && warehouseCapacity.HasValue &&
+                                    activeWorld is not null && world.IsCurrent(activeWorld)
+                                    ? items.ReadWarehouse(activeWorld.CharacterId) : null;
+                                response = storedItems is null ? JsonSerializer.Serialize(new { status = "WarehouseDenied" })
+                                    : JsonSerializer.Serialize(new { status = "Warehouse", items = storedItems.Select(ProjectWarehouse) });
+                                break;
+                            case "offerTrade":
+                                Guid peer = ReadGuid(root,"recipientId");
+                                var offer = testTrade && items is not null && peer != Guid.Empty
+                                    ? world.TryTestStorageOperation(activeWorld, peer, false, owner =>
+                                        items.TryOffer(owner,peer,ReadGuid(root,"itemId"),ReadRevision(root))) : null;
+                                response = offer is null ? JsonSerializer.Serialize(new { status = "TradeDenied" })
+                                    : JsonSerializer.Serialize(new { status = "TradeOffered", offer = ProjectTrade(offer) });
+                                break;
+                            case "acceptTrade":
+                                Guid sender = ReadGuid(root,"senderId");
+                                var accepted = testTrade && items is not null && testInventoryCapacity is int tradeCapacity && sender != Guid.Empty
+                                    ? world.TryTestStorageOperation(activeWorld,sender,false,owner =>
+                                        items.TryAccept(owner,sender,ReadGuid(root,"offerId"),tradeCapacity)) : null;
+                                response = accepted is null ? JsonSerializer.Serialize(new { status = "TradeDenied" })
+                                    : JsonSerializer.Serialize(new { status = "TradeAccepted", offer = ProjectTrade(accepted) });
+                                break;
+                            case "cancelTrade":
+                                bool cancelled = testTrade && items is not null &&
+                                    world.TryTestStorageOperation(activeWorld,null,false,owner =>
+                                        items.CancelOffer(owner,ReadGuid(root,"offerId")) ? new object() : null) is not null;
+                                response = JsonSerializer.Serialize(new { status = cancelled ? "TradeCancelled" : "TradeDenied" });
+                                break;
+                            case "listTradeOffers":
+                                var offers = testTrade && items is not null && activeWorld is not null && world.IsCurrent(activeWorld)
+                                    ? items.ReadOffers(activeWorld.CharacterId) : null;
+                                response = offers is null ? JsonSerializer.Serialize(new { status = "TradeDenied" })
+                                    : JsonSerializer.Serialize(new { status = "TradeOffers", offers = offers.Select(ProjectTrade) });
                                 break;
                             case "revive":
                                 Guid deathId = root.TryGetProperty("deathId", out var deathField) &&
@@ -554,6 +641,25 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                     : new { health = vitals.Health, maxHealth = vitals.MaxHealth, defeated = vitals.Defeated } }
             : projection;
     }
+
+    private static Guid ReadGuid(JsonElement root,string property) =>
+        root.TryGetProperty(property,out var field) && field.ValueKind==JsonValueKind.String &&
+        field.TryGetGuid(out Guid id) ? id : Guid.Empty;
+
+    private static long ReadRevision(JsonElement root) =>
+        root.TryGetProperty("revision",out var field) && field.ValueKind==JsonValueKind.Number &&
+        field.TryGetInt64(out long revision) ? revision : -1;
+
+    private static object ProjectWarehouse(TestWarehouseItem item) => new
+    {
+        id=item.ItemId,name=TestGroundItem.Name,revision=item.Revision,deposited=item.Deposited,slot=item.Slot
+    };
+
+    private static object ProjectTrade(TestTradeOffer offer) => new
+    {
+        id=offer.OfferId,itemId=offer.ItemId,senderId=offer.SenderId,recipientId=offer.RecipientId,
+        revision=offer.ExpectedRevision,state=offer.State,resultSlot=offer.ResultSlot
+    };
 
     private static object ProjectInventoryItem(TestInventoryItem item) =>
         new { id = item.ItemId, name = TestGroundItem.Name, slot = item.Slot, revision = item.Revision };

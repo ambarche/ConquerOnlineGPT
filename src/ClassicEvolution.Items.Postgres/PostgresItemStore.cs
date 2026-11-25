@@ -7,7 +7,7 @@ using NpgsqlTypes;
 namespace ClassicEvolution.Items.Postgres;
 
 // The single item materialization owner; no writes from World or protocol.
-public sealed class PostgresItemStore : IAsyncDisposable
+public sealed partial class PostgresItemStore : IAsyncDisposable
 {
     private readonly NpgsqlDataSource _source;
     private const string Sql = """
@@ -69,7 +69,7 @@ public sealed class PostgresItemStore : IAsyncDisposable
             await using var tx = await connection.BeginTransactionAsync();
             await using (var gate = new NpgsqlCommand("SELECT pg_advisory_xact_lock(4343219001)", connection, tx))
                 await gate.ExecuteNonQueryAsync();
-            foreach (var (version, sql) in new[] { (4, Sql), (5, PickupSql), (6, EquipmentSql) })
+            foreach (var (version, sql) in new[] { (4, Sql), (5, PickupSql), (6, EquipmentSql), (8, StorageTradeSql) })
             {
             string checksum = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(sql)));
             await using var check = new NpgsqlCommand(
@@ -117,7 +117,8 @@ public sealed class PostgresItemStore : IAsyncDisposable
     // One unit of work: Characters owns progress SQL, Items owns item SQL.
     // If only one receipt already exists, fail closed and roll back the new half.
     public TestCombinedReward? TrySettleCombined(TestDropIntent intent,
-        Func<NpgsqlTransaction, (int Level, long Experience, bool Created)?> applyProgress)
+        Func<NpgsqlTransaction, (int Level, long Experience, bool Created)?> applyProgress,
+        Func<NpgsqlTransaction, (long Balance, bool Created)?>? applySilver = null)
     {
         try
         {
@@ -127,8 +128,15 @@ public sealed class PostgresItemStore : IAsyncDisposable
             if (progress is not { } p) return null;
             var drop = ApplyDrop(tx, intent);
             if (drop is not { } d || p.Created != d.Created) return null;
+            long? silver = null;
+            if (applySilver is not null)
+            {
+                var credit = applySilver(tx);
+                if (credit is not { } c || c.Created != p.Created) return null;
+                silver = c.Balance;
+            }
             tx.Commit();
-            return new TestCombinedReward(p.Level, p.Experience, d.Item);
+            return new TestCombinedReward(p.Level, p.Experience, d.Item, silver);
         }
         catch (NpgsqlException) { return null; }
         catch (TimeoutException) { return null; }
@@ -141,8 +149,8 @@ public sealed class PostgresItemStore : IAsyncDisposable
             intent.MapId != 1002 || intent.X < 0 || intent.Y < 0 ||
             tx.Connection is not NpgsqlConnection connection) return null;
         using var insert = new NpgsqlCommand("""
-            INSERT INTO gmtest_ground_items (realm_id,item_id,grant_id,character_id,map_id,x,y)
-            VALUES ('gmtest',$1,$2,$3,$4,$5,$6) ON CONFLICT (realm_id,grant_id) DO NOTHING
+            INSERT INTO gmtest_ground_items (realm_id,item_id,grant_id,character_id,origin_character_id,map_id,x,y)
+            VALUES ('gmtest',$1,$2,$3,$3,$4,$5,$6) ON CONFLICT (realm_id,grant_id) DO NOTHING
             """, connection, tx) { CommandTimeout = 3 };
         insert.Parameters.AddWithValue(NpgsqlDbType.Uuid, Guid.CreateVersion7());
         insert.Parameters.AddWithValue(NpgsqlDbType.Uuid, intent.GrantId);
@@ -153,7 +161,7 @@ public sealed class PostgresItemStore : IAsyncDisposable
         bool created = insert.ExecuteNonQuery() == 1;
         using var read = new NpgsqlCommand("""
             SELECT item_id FROM gmtest_ground_items WHERE realm_id='gmtest'
-              AND grant_id=$1 AND character_id=$2 AND map_id=$3 AND x=$4 AND y=$5
+              AND grant_id=$1 AND origin_character_id=$2 AND map_id=$3 AND x=$4 AND y=$5
             """, connection, tx) { CommandTimeout = 3 };
         read.Parameters.AddWithValue(NpgsqlDbType.Uuid, intent.GrantId);
         read.Parameters.AddWithValue(NpgsqlDbType.Uuid, intent.CharacterId);
@@ -215,7 +223,7 @@ public sealed class PostgresItemStore : IAsyncDisposable
             bool equipped;
             long revision;
             using (var read = new NpgsqlCommand("""
-                SELECT x,y,inventory_slot,equipment_slot,revision FROM gmtest_ground_items
+                SELECT x,y,inventory_slot,equipment_slot,revision,warehouse_slot FROM gmtest_ground_items
                 WHERE realm_id='gmtest' AND character_id=$1 AND item_id=$2 AND map_id=$3
                 FOR UPDATE
                 """, connection, tx) { CommandTimeout = 3 })
@@ -227,7 +235,7 @@ public sealed class PostgresItemStore : IAsyncDisposable
                 if (!row.Read()) return null;
                 x = row.GetInt32(0); y = row.GetInt32(1);
                 previousSlot = row.IsDBNull(2) ? null : row.GetInt32(2);
-                equipped = !row.IsDBNull(3);
+                equipped = !row.IsDBNull(3) || !row.IsDBNull(5);
                 revision = row.GetInt64(4);
             }
             if (equipped) return null;
@@ -303,7 +311,7 @@ public sealed class PostgresItemStore : IAsyncDisposable
             bool currentlyEquipped;
             using (var read = new NpgsqlCommand("""
                 SELECT revision,equipment_slot FROM gmtest_ground_items
-                WHERE realm_id='gmtest' AND character_id=$1 AND item_id=$2 AND picked_at_utc IS NOT NULL
+                WHERE realm_id='gmtest' AND character_id=$1 AND item_id=$2 AND picked_at_utc IS NOT NULL AND warehouse_slot IS NULL
                 FOR UPDATE
                 """, connection, tx) { CommandTimeout = 3 })
             {

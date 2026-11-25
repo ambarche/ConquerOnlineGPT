@@ -6,7 +6,7 @@ using NpgsqlTypes;
 
 namespace ClassicEvolution.Characters;
 
-public sealed record GameCharacter(Guid Id, string Name, PlayableClass Class, int Level, long Experience = 0);
+public sealed record GameCharacter(Guid Id, string Name, PlayableClass Class, int Level, long Experience = 0, int CompletedRebirths = 0);
 
 /// <summary>Only writer of durable Character identity; strictly realm/account scoped.</summary>
 public sealed class PostgresCharacterStore : IAsyncDisposable
@@ -47,6 +47,10 @@ public sealed class PostgresCharacterStore : IAsyncDisposable
                 REFERENCES characters(realm_id, character_id) ON DELETE RESTRICT
         );
         """;
+    private const string RebornStateSql = """
+        ALTER TABLE characters ADD COLUMN completed_rebirths integer NOT NULL DEFAULT 0
+            CHECK (completed_rebirths BETWEEN 0 AND 2);
+        """;
     private readonly NpgsqlDataSource _source;
     private readonly string _realm;
 
@@ -73,7 +77,7 @@ public sealed class PostgresCharacterStore : IAsyncDisposable
             await using (var command = new NpgsqlCommand(
                 $"SELECT pg_advisory_xact_lock({MigrationLockId})", connection, transaction))
                 await command.ExecuteNonQueryAsync(cancellationToken);
-            foreach (var (version, sql) in new[] { (MigrationVersion, MigrationSql), (3, ExperienceMigrationSql) })
+            foreach (var (version, sql) in new[] { (MigrationVersion, MigrationSql), (3, ExperienceMigrationSql), (9, RebornStateSql) })
             {
             string checksum = Convert.ToHexStringLower(
                 SHA256.HashData(Encoding.UTF8.GetBytes(sql)));
@@ -145,7 +149,7 @@ public sealed class PostgresCharacterStore : IAsyncDisposable
     {
         Guid owner = ParseAccount(accountId);
         await using NpgsqlCommand command = _source.CreateCommand("""
-            SELECT character_id, name, class_name, level, experience
+            SELECT character_id, name, class_name, level, experience, completed_rebirths
             FROM characters WHERE realm_id = $1 AND account_id = $2
             """);
         command.Parameters.AddWithValue(NpgsqlDbType.Text, _realm);
@@ -159,7 +163,7 @@ public sealed class PostgresCharacterStore : IAsyncDisposable
     {
         Guid owner = ParseAccount(accountId);
         await using NpgsqlCommand command = _source.CreateCommand("""
-            SELECT character_id, name, class_name, level, experience
+            SELECT character_id, name, class_name, level, experience, completed_rebirths
             FROM characters WHERE realm_id = $1 AND account_id = $2 AND character_id = $3
             """);
         command.Parameters.AddWithValue(NpgsqlDbType.Text, _realm);
@@ -265,7 +269,7 @@ public sealed class PostgresCharacterStore : IAsyncDisposable
 
     private static GameCharacter ReadCharacter(NpgsqlDataReader reader) =>
         new(reader.GetGuid(0), reader.GetString(1),
-            Enum.Parse<PlayableClass>(reader.GetString(2), ignoreCase: false), reader.GetInt32(3), reader.GetInt64(4));
+            Enum.Parse<PlayableClass>(reader.GetString(2), ignoreCase: false), reader.GetInt32(3), reader.GetInt64(4), reader.GetInt32(5));
 
     private static Guid ParseAccount(string id) =>
         Guid.TryParseExact(id, "D", out Guid parsed) ? parsed :
