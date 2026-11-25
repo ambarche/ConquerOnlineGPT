@@ -1,5 +1,7 @@
 # Classic Evolution — client compatibility matrix
 
+**2026-11-25 native 5517 preflight evidence:** Exact original Windows client EXE/DAT/version hashes MATCH; compiled GMTest read-only `--preflight-5517-client` returned `BLOCKED` (exit 3). Windows Authenticode reported `UnknownError` with a revoked-signing-certificate diagnostic. Host still has an active IPv4 gateway; existing isolated Hyper-V VM is inaccessible to this user, and endpoint redirection remains unavailable under the authorized remote command policy. **Native 5517 launch/handshake/login is still NOT TESTED**; this does not invalidate the separate real Windows Browser GMTest PostgreSQL World Entry proof. Source: `docs/verification/5517-native-client-readonly-preflight-2026-11-25.json`.
+
 Updated 2026-11-24. This is static evidence, not a successful login claim. No
 client executable, launcher, DLL or patcher was run. `version.dat`, archive
 directories, selected configuration text, PE headers and hashes were inspected as
