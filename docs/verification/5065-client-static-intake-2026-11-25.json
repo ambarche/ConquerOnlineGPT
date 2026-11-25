@@ -1,0 +1,74 @@
+{
+  "date": "2026-11-25",
+  "scope": "Read-only physical 5065 candidate intake for Old Jump",
+  "baseline": "03287176913414746793f42f25dcd5b85bc16708",
+  "source": {
+    "repository": "deklol/Preservation-CO-Client",
+    "ref": "090541d10d8a7d001fe804dd1c23325c344f861d",
+    "path": "README.md",
+    "public_archive_id": "lVwQyJBZ",
+    "archive_name": "5065.7z",
+    "provenance": "Community mirror; publisher authenticity and reuse rights not established"
+  },
+  "local": {
+    "device": "Ambaroski",
+    "archive": "D:\\CQ GPT\\TwinCityEvidence\\OldJump5065\\5065-reference.7z",
+    "bytes": 276741160,
+    "sha256": "7bdf983f65893653840d55755342b1b0794563f93462d0d9fd6940d5e75d87cc",
+    "signature": "7z",
+    "archive_entries": 8247,
+    "inventory_exit": 0,
+    "full_libarchive_stream_read_exit": 0,
+    "version_dat": "5065",
+    "native_exe_signature": "NotSigned",
+    "executed_client": false
+  },
+  "static_files": [
+    {
+      "path": "Conquer.exe",
+      "bytes": 1593344,
+      "sha256": "97ccc3276d46d46bb91ad62e758d1fb622c036f6224eed5ea7c121a80e550a89"
+    },
+    {
+      "path": "version.dat",
+      "bytes": 4,
+      "sha256": "09c8798b150c5a2e68b678431f10dd92509346c6325f447fc04ef85cd41fab26"
+    },
+    {
+      "path": "ini/3dmotion.ini",
+      "bytes": 1807005,
+      "sha256": "e72c594c634ac6b2710901d8eae7597bfa4d869138a8e0315759795521a8ee19"
+    },
+    {
+      "path": "ini/Action.dat",
+      "bytes": 1064,
+      "sha256": "21d582f2ebad31bff12e368330e083955db3ee5bf42038858bacb5d1763df165"
+    },
+    {
+      "path": "ini/ActionSound.ini",
+      "bytes": 126650,
+      "sha256": "82acc97be63cd89ae8cd048d9f92513a93ef5fa1880067cad0790b5c0f2b2132"
+    }
+  ],
+  "motion": {
+    "action_130_mapping_count": 664,
+    "distinct_paths": 93,
+    "unarmed_candidate_paths": [
+      "c3/0001/000/130.c3",
+      "c3/0002/000/130.c3",
+      "c3/0003/000/130.c3",
+      "c3/0004/000/130.c3"
+    ],
+    "source_container": "c3.wdf listed; motion payloads not yet extracted",
+    "action_dat": "binary; timing records not decoded",
+    "interpretation": "Action 130 corresponds to jump in pinned external reconstruction; static mapping is not runtime speed/cadence evidence."
+  },
+  "result": "STATIC CANDIDATE INTAKE PASS; runtime Old Jump unmeasured",
+  "limitations": [
+    "No original executable launched or modified",
+    "No historical publisher hash available",
+    "No assets or third-party code committed",
+    "No measured jump radius, duration, collision or cadence"
+  ],
+  "next": "Read-only extract selected action 130 C3 records from c3.wdf and verify frame counts and Action.dat timing with independently checked format; distinguish asset timing from gameplay timing."
+}
