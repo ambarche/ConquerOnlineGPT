@@ -160,9 +160,8 @@ internal sealed class LoginForm : Form
     {
         int x = value.GetProperty("x").GetInt32(), y = value.GetProperty("y").GetInt32();
         uint mapId = value.GetProperty("mapId").GetUInt32();
-        _map.SetViewport(value.GetProperty("viewport"), x, y);
+        _map.SetViewport(value.GetProperty("viewport"), x, y, mapId);
         _scene.Text = value.GetProperty("scene").GetString() + " (" + x + ", " + y + ") — Map " + mapId;
-        _map.MapId = mapId;
     }
 
     private void UpdateControls()
@@ -355,14 +354,14 @@ internal sealed class CollisionView : Control
     private Point _origin;
     private Point[] _peers = [];
     public Point Player { get; private set; }
-    public uint MapId { get; set; }
+    public uint MapId { get; private set; }
     public bool HasView => _rows.Length == 21;
     public static readonly Color PlayerColor = Color.FromArgb(248, 200, 106);
     public static readonly Color BlockedColor = Color.FromArgb(85, 67, 84);
     private static readonly string[] Directions = ["north", "south", "west", "east"];
     public CollisionView() { DoubleBuffered = true; BackColor = Color.FromArgb(17, 24, 39); }
     public void Clear() { _rows = []; _peers = []; MapId = 0; Invalidate(); }
-    public void SetViewport(JsonElement view, int x, int y)
+    public void SetViewport(JsonElement view, int x, int y, uint mapId)
     {
         if (view.ValueKind == JsonValueKind.Null) { Clear(); return; }
         if (view.GetProperty("size").GetInt32() != 21) throw new InvalidDataException("Invalid viewport.");
@@ -373,7 +372,7 @@ internal sealed class CollisionView : Control
         int px = x - origin.X, py = y - origin.Y;
         if (px is < 0 or >= 21 || py is < 0 or >= 21 || rows[py][px] != '.')
             throw new InvalidDataException("Invalid player position.");
-        _rows = rows; _origin = origin; Player = new Point(x,y);
+        _rows = rows; _origin = origin; Player = new Point(x,y); MapId = mapId;
         _peers = view.GetProperty("peers").EnumerateArray().Take(16)
             .Select(p => new Point(p.GetProperty("x").GetInt32(),p.GetProperty("y").GetInt32())).ToArray();
         Invalidate();
