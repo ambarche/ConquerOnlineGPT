@@ -2584,6 +2584,104 @@ public sealed class BrowserLoginHttpTests
     }
 
     [Fact]
+    [Trait("Category", "RealDatabase")]
+    public async Task NpcRebornRequiresCurrentGuideDialogueAndReturnsToSelection()
+    {
+        string connection = Environment.GetEnvironmentVariable("CLASSIC_EVOLUTION_GMTEST_DATABASE")
+            ?? throw new InvalidOperationException("Real test PostgreSQL required.");
+        string suffix = Guid.NewGuid().ToString("N")[..12], login = "rb-npc-" + suffix;
+        string password = Guid.NewGuid().ToString("N");
+        var hasher = new Pbkdf2PasswordHasher();
+        await using var accounts = await PostgresAccountStore.OpenAsync(connection, "gmtest");
+        await using var characters = await PostgresCharacterStore.OpenAsync(connection, "gmtest");
+        string owner = await accounts.CreateAsync(login, hasher.Hash(password));
+        Guid id = (await characters.CreateAsync(owner, "G" + suffix,
+            ClassicEvolution.Gameplay.PlayableClass.WaterTaoist))!.Id;
+        await using (var db = new NpgsqlConnection(connection))
+        {
+            await db.OpenAsync();
+            await using var seed = new NpgsqlCommand(
+                "UPDATE characters SET level=110, experience=7 WHERE realm_id='gmtest' AND character_id=$1", db);
+            seed.Parameters.AddWithValue(id);
+            Assert.Equal(1, await seed.ExecuteNonQueryAsync());
+        }
+        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+        var ct = deadline.Token;
+        using var bytes = new MemoryStream(BuildSpawnFloorFixture(null));
+        var floor = DMapFloor.Read(bytes);
+        var world = new WorldSessionRegistry(TwinCityWorldEntryLoader.ValidatePortalForGmtest(floor,4,4),floor,
+            enableTestEntities:true);
+        var handoff = new HandoffTicketStore();
+        var auth = new AuthenticationService(accounts,hasher,new RecordingAuditSink(),handoff,hasher.Hash("dummy-npc-reborn"));
+        int port = FindAvailablePort();
+        await using var host = await BrowserLoginHost.StartAsync(port,auth,handoff,characters,
+            worldRegistry:world,testReborn:true,testNpcReborn:true);
+        async Task<JsonElement> Command(ClientWebSocket socket,object request,string status)
+        {
+            await SendJsonAsync(socket,request,ct);
+            using var reply=await ReceiveJsonAsync(socket,ct);
+            Assert.Equal(status,reply.RootElement.GetProperty("status").GetString());
+            return reply.RootElement.Clone();
+        }
+        async Task<ClientWebSocket> Login()
+        {
+            using var http=new HttpClient{BaseAddress=new Uri($"http://127.0.0.1:{port}")};
+            using var reply=await http.PostAsJsonAsync("/api/login",new {login,password},ct);
+            Assert.Equal(HttpStatusCode.OK,reply.StatusCode);
+            using var token=JsonDocument.Parse(await reply.Content.ReadAsStringAsync(ct));
+            var socket=await ConnectSocketAsync(port,ct);
+            try
+            {
+                await SendTokenAsync(socket,token.RootElement.GetProperty("handoffToken").GetString()!,ct);
+                using var ready=await ReceiveJsonAsync(socket,ct);
+                Assert.Equal("Connected",ready.RootElement.GetProperty("status").GetString());
+                await Command(socket,new {action="selectCharacter",characterId=id},"CharacterSelected");
+                return socket;
+            }
+            catch { socket.Dispose(); throw; }
+        }
+        var request=new {action="executeTestReborn",expectedRebirths=0,chosenClass="Ninja"};
+        var guide=new {action="interactNpc",entityId=1};
+        using var a=await Login();
+        using var b=await Login();
+        Assert.False((await Command(a,new {action="rebornEligibility"},"RebornEligibility")).GetProperty("mutationEnabled").GetBoolean());
+        await Command(a,request,"RebornDenied");
+        await Command(a,new {action="enterWorld"},"WorldEntered");
+        await Command(a,guide,"NpcInteractionDenied");
+        await Command(a,request,"RebornDenied");
+        await Command(a,new {action="move",direction="east"},"WorldMoved");
+        await Command(a,request,"RebornDenied");
+        Assert.True((await Command(a,guide,"NpcDialogue")).GetProperty("rebornAvailable").GetBoolean());
+        Assert.True((await Command(a,new {action="rebornEligibility"},"RebornEligibility")).GetProperty("mutationEnabled").GetBoolean());
+        await Command(b,request,"RebornDenied");
+        await Command(a,new {action="move",direction="west"},"WorldMoved");
+        await Command(a,request,"RebornDenied");
+        await Command(a,new {action="move",direction="east"},"WorldMoved");
+        await Command(a,guide,"NpcDialogue");
+        await Command(a,new {action="executeTestReborn",expectedRebirths=1,chosenClass="Ninja"},"RebornDenied");
+        await Command(b,new {action="enterWorld"},"Error");
+        await Command(a,request,"RebornDenied");
+        await Command(a,guide,"NpcDialogue");
+        var completed=await Command(a,request,"RebornCompleted");
+        Assert.True(completed.GetProperty("worldLeft").GetBoolean());
+        Assert.Equal(id,completed.GetProperty("character").GetProperty("id").GetGuid());
+        Assert.Equal(1,completed.GetProperty("completedRebirths").GetInt32());
+        Assert.Equal(15,completed.GetProperty("character").GetProperty("level").GetInt32());
+        await Command(a,request,"RebornDenied");
+        var entered=await Command(b,new {action="enterWorld"},"WorldEntered");
+        Assert.Equal(15,entered.GetProperty("character").GetProperty("level").GetInt32());
+        Assert.Equal((int)ClassicEvolution.Gameplay.PlayableClass.Ninja,entered.GetProperty("character").GetProperty("class").GetInt32());
+        await Command(b,new {action="leaveWorld"},"WorldLeft");
+        await a.CloseAsync(WebSocketCloseStatus.NormalClosure,"fixture complete",ct);
+        await b.CloseAsync(WebSocketCloseStatus.NormalClosure,"fixture complete",ct);
+        using var reconnect=await Login();
+        var durable=(await characters.SelectAsync(owner,id))!;
+        Assert.Equal((ClassicEvolution.Gameplay.PlayableClass.Ninja,15,0L,1),
+            (durable.Class,durable.Level,durable.Experience,durable.CompletedRebirths));
+        await reconnect.CloseAsync(WebSocketCloseStatus.NormalClosure,"fixture complete",ct);
+    }
+
+    [Fact]
     public async Task OutOfWorldTransitionReservationBlocksEntryAndReleasesAfterFailure()
     {
         var world = new WorldSessionRegistry();
