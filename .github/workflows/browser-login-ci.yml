@@ -99,6 +99,12 @@ jobs:
           name: gmtest-monster-combat-proof
           path: ${{ runner.temp }}/monster-combat-proof.png
           if-no-files-found: error
+      - name: Preserve actual item equipment browser screenshot
+        uses: actions/upload-artifact@v4
+        with:
+          name: gmtest-item-equipment-proof
+          path: ${{ runner.temp }}/item-equipment-proof.png
+          if-no-files-found: error
       - name: Build external physical GMTest process probe (without client assets)
         run: |
           dotnet restore tools/ClassicEvolution.GMTestPhysicalProcessProbe/ClassicEvolution.GMTestPhysicalProcessProbe.csproj --locked-mode

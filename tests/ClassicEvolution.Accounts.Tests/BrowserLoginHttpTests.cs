@@ -1013,9 +1013,11 @@ public sealed class BrowserLoginHttpTests
                 ?? throw new InvalidOperationException("Browser probe evidence path required.");
             // Fresh isolated World fixture for the UI scenario; no reset of the defeated monster.
             int browserPort = FindAvailablePort();
+            await using var browserItems = await PostgresItemStore.OpenAsync(connection, "gmtest");
             var browserWorld = new WorldSessionRegistry(TwinCityWorldEntryLoader.ValidatePortalForGmtest(floor, 4, 4), floor,
-                enableTestEntities: true, enableTestCombat: true);
-            await using var browserHost = await BrowserLoginHost.StartAsync(browserPort, authentication, handoff, characters, worldRegistry: browserWorld);
+                enableTestEntities: true, enableTestCombat: true, createTestDrop: browserItems.TryCreateDrop);
+            await using var browserHost = await BrowserLoginHost.StartAsync(browserPort, authentication, handoff, characters,
+                worldRegistry: browserWorld, items: browserItems, testInventoryCapacity: 1, testEquipment: true);
             string suffix = Guid.NewGuid().ToString("N")[..12];
             string browserLogin = "npc-browser-" + suffix, browserPassword = Guid.NewGuid().ToString("N");
             await accounts.CreateAsync(browserLogin, hasher.Hash(browserPassword));
@@ -1030,6 +1032,7 @@ public sealed class BrowserLoginHttpTests
             start.Environment["CQ_NPC_NAME"] = "N" + suffix;
             start.Environment["CQ_NPC_SCREENSHOT"] = Path.Combine(evidence, "npc-dialogue-proof.png");
             start.Environment["CQ_COMBAT_SCREENSHOT"] = Path.Combine(evidence, "monster-combat-proof.png");
+            start.Environment["CQ_ITEMS_SCREENSHOT"] = Path.Combine(evidence, "item-equipment-proof.png");
             using var browser = Process.Start(start) ?? throw new InvalidOperationException("Browser probe did not start.");
             var stdout = browser.StandardOutput.ReadToEndAsync();
             var stderr = browser.StandardError.ReadToEndAsync();
@@ -1041,6 +1044,9 @@ public sealed class BrowserLoginHttpTests
             Assert.True(browser.ExitCode == 0, "Chrome NPC probe failed: " + errors);
             Assert.Contains("NPC_CHROME_PASS", output);
             Assert.Contains("COMBAT_CHROME_PASS", output);
+            Assert.Contains("ITEMS_CHROME_PASS", output);
+            Assert.True(File.Exists(start.Environment["CQ_ITEMS_SCREENSHOT"]));
+            // Browser proof additionally verifies server-confirmed re-entry; the existing DB tests cover durable reopen.
             Assert.True(File.Exists(start.Environment["CQ_COMBAT_SCREENSHOT"]));
             Assert.True(File.Exists(start.Environment["CQ_NPC_SCREENSHOT"]));
         }
