@@ -338,8 +338,8 @@ internal static class AuthoritativeServerBootstrap
         {
             null => false, "1" => true, _ => throw new InvalidDataException("Invalid test drop flag.")
         };
-        if (testDrop && (bootstrap.Gmtest5517ClientRoot is null || testKillExperience.HasValue))
-            throw new InvalidDataException("Test drop requires verified Twin City and loot-only settlement.");
+        if (testDrop && bootstrap.Gmtest5517ClientRoot is null)
+            throw new InvalidDataException("Test drop requires verified Twin City.");
         int? testInventoryCapacity = null;
         string? capacityConfig = Environment.GetEnvironmentVariable("CLASSIC_EVOLUTION_GMTEST_INVENTORY_SLOTS");
         if (capacityConfig is not null)
@@ -363,9 +363,13 @@ internal static class AuthoritativeServerBootstrap
                 enablePheasantResponse: pheasantResponse, testRespawnDelay: testRespawnDelay,
                 testAttackInterval: testAttackInterval, testReviveDelay: testReviveDelay,
                 testChaseRadius: testChaseRadius, testKillExperience: testKillExperience,
-                settleTestExperience: testKillExperience.HasValue
+                settleTestExperience: testKillExperience.HasValue && !testDrop
                     ? (grant, recipient, amount) => rewardStore!.TryAwardGmtestProgress(grant, recipient, amount, testLevelThresholds)
-                    : null, createTestDrop: testDrop ? intent => itemStore!.TryCreateDrop(intent) : null);
+                    : null, createTestDrop: testDrop && !testKillExperience.HasValue ? intent => itemStore!.TryCreateDrop(intent) : null,
+                settleCombined: testDrop && testKillExperience.HasValue
+                    ? (intent, amount) => itemStore!.TrySettleCombined(intent, tx =>
+                        rewardStore!.ApplyGmtestProgress(tx, intent.GrantId, intent.CharacterId, amount, testLevelThresholds))
+                    : null);
             string? terrainPath = Environment.GetEnvironmentVariable("CLASSIC_EVOLUTION_GMTEST_TERRAIN_PNG");
             if (!string.IsNullOrWhiteSpace(terrainPath))
             {

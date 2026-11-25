@@ -180,79 +180,87 @@ public sealed class PostgresCharacterStore : IAsyncDisposable
     public (int Level, long Experience)? TryAwardGmtestProgress(Guid grantId, Guid characterId,
         long amount, IReadOnlyList<long> thresholds)
     {
-        if (thresholds.Count > 8 || thresholds.Any(t => t is < 1 or > 1000000000))
-            return null;
-        if (_realm != "gmtest" || grantId == Guid.Empty || characterId == Guid.Empty ||
-            amount is < 1 or > 100000)
-            return null;
         try
         {
             using var connection = _source.OpenConnection();
             using var transaction = connection.BeginTransaction();
-            using (var insert = new NpgsqlCommand("""
-                INSERT INTO gmtest_experience_grants (realm_id, grant_id, character_id, amount)
-                VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING
-                """, connection, transaction) { CommandTimeout = 3 })
-            {
-                insert.Parameters.AddWithValue(NpgsqlDbType.Text, _realm);
-                insert.Parameters.AddWithValue(NpgsqlDbType.Uuid, grantId);
-                insert.Parameters.AddWithValue(NpgsqlDbType.Uuid, characterId);
-                insert.Parameters.AddWithValue(NpgsqlDbType.Bigint, amount);
-                if (insert.ExecuteNonQuery() == 1)
-                {
-                    int level;
-                    long experience;
-                    using (var read = new NpgsqlCommand("""
-                        SELECT level, experience FROM characters
-                        WHERE realm_id = $1 AND character_id = $2 FOR NO KEY UPDATE
-                        """, connection, transaction) { CommandTimeout = 3 })
-                    {
-                        read.Parameters.AddWithValue(NpgsqlDbType.Text, _realm);
-                        read.Parameters.AddWithValue(NpgsqlDbType.Uuid, characterId);
-                        using var row = read.ExecuteReader();
-                        if (!row.Read()) return null;
-                        level = row.GetInt32(0);
-                        experience = checked(row.GetInt64(1) + amount);
-                    }
-                    while (level <= thresholds.Count && experience >= thresholds[level - 1])
-                    {
-                        experience -= thresholds[level - 1];
-                        level++;
-                    }
-                    using var update = new NpgsqlCommand("""
-                        UPDATE characters SET level = $3, experience = $4
-                        WHERE realm_id = $1 AND character_id = $2
-                        """, connection, transaction) { CommandTimeout = 3 };
-                    update.Parameters.AddWithValue(NpgsqlDbType.Text, _realm);
-                    update.Parameters.AddWithValue(NpgsqlDbType.Uuid, characterId);
-                    update.Parameters.AddWithValue(NpgsqlDbType.Integer, level);
-                    update.Parameters.AddWithValue(NpgsqlDbType.Bigint, experience);
-                    if (update.ExecuteNonQuery() != 1) return null;
-                    transaction.Commit();
-                    return (level, experience);
-                }
-            }
-            using var existing = new NpgsqlCommand("""
-                SELECT c.level, c.experience FROM gmtest_experience_grants g
-                JOIN characters c ON c.realm_id = g.realm_id AND c.character_id = g.character_id
-                WHERE g.realm_id = $1 AND g.grant_id = $2 AND g.character_id = $3 AND g.amount = $4
-                """, connection, transaction) { CommandTimeout = 3 };
-            existing.Parameters.AddWithValue(NpgsqlDbType.Text, _realm);
-            existing.Parameters.AddWithValue(NpgsqlDbType.Uuid, grantId);
-            existing.Parameters.AddWithValue(NpgsqlDbType.Uuid, characterId);
-            existing.Parameters.AddWithValue(NpgsqlDbType.Bigint, amount);
-            (int Level, long Experience) balance;
-            using (var row = existing.ExecuteReader())
-            {
-                if (!row.Read()) return null;
-                balance = (row.GetInt32(0), row.GetInt64(1));
-            }
+            var result = ApplyGmtestProgress(transaction, grantId, characterId, amount, thresholds);
+            if (result is not { } value) return null;
             transaction.Commit();
-            return balance;
+            return (value.Level, value.Experience);
         }
         catch (NpgsqlException) { return null; }
         catch (TimeoutException) { return null; }
         catch (OverflowException) { return null; }
+    }
+
+    // Server composition uses the same realm database and transaction as Items.
+    // This owner never commits an enlisted transaction; only the caller can.
+    public (int Level, long Experience, bool Created)? ApplyGmtestProgress(NpgsqlTransaction transaction,
+        Guid grantId, Guid characterId, long amount, IReadOnlyList<long> thresholds)
+    {
+        if (thresholds.Count > 8 || thresholds.Any(t => t is < 1 or > 1000000000) ||
+            _realm != "gmtest" || grantId == Guid.Empty || characterId == Guid.Empty ||
+            amount is < 1 or > 100000 || transaction.Connection is not NpgsqlConnection connection)
+            return null;
+        using (var insert = new NpgsqlCommand("""
+            INSERT INTO gmtest_experience_grants (realm_id, grant_id, character_id, amount)
+            VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING
+            """, connection, transaction) { CommandTimeout = 3 })
+        {
+            insert.Parameters.AddWithValue(NpgsqlDbType.Text, _realm);
+            insert.Parameters.AddWithValue(NpgsqlDbType.Uuid, grantId);
+            insert.Parameters.AddWithValue(NpgsqlDbType.Uuid, characterId);
+            insert.Parameters.AddWithValue(NpgsqlDbType.Bigint, amount);
+            if (insert.ExecuteNonQuery() == 1)
+            {
+                int level;
+                long experience;
+                using (var read = new NpgsqlCommand("""
+                    SELECT level, experience FROM characters
+                    WHERE realm_id = $1 AND character_id = $2 FOR NO KEY UPDATE
+                    """, connection, transaction) { CommandTimeout = 3 })
+                {
+                    read.Parameters.AddWithValue(NpgsqlDbType.Text, _realm);
+                    read.Parameters.AddWithValue(NpgsqlDbType.Uuid, characterId);
+                    using var row = read.ExecuteReader();
+                    if (!row.Read()) return null;
+                    level = row.GetInt32(0);
+                    experience = checked(row.GetInt64(1) + amount);
+                }
+                while (level <= thresholds.Count && experience >= thresholds[level - 1])
+                {
+                    experience -= thresholds[level - 1];
+                    level++;
+                }
+                using var update = new NpgsqlCommand("""
+                    UPDATE characters SET level = $3, experience = $4
+                    WHERE realm_id = $1 AND character_id = $2
+                    """, connection, transaction) { CommandTimeout = 3 };
+                update.Parameters.AddWithValue(NpgsqlDbType.Text, _realm);
+                update.Parameters.AddWithValue(NpgsqlDbType.Uuid, characterId);
+                update.Parameters.AddWithValue(NpgsqlDbType.Integer, level);
+                update.Parameters.AddWithValue(NpgsqlDbType.Bigint, experience);
+                if (update.ExecuteNonQuery() != 1) return null;
+                return (level, experience, true);
+            }
+        }
+        using var existing = new NpgsqlCommand("""
+            SELECT c.level, c.experience FROM gmtest_experience_grants g
+            JOIN characters c ON c.realm_id = g.realm_id AND c.character_id = g.character_id
+            WHERE g.realm_id = $1 AND g.grant_id = $2 AND g.character_id = $3 AND g.amount = $4
+            """, connection, transaction) { CommandTimeout = 3 };
+        existing.Parameters.AddWithValue(NpgsqlDbType.Text, _realm);
+        existing.Parameters.AddWithValue(NpgsqlDbType.Uuid, grantId);
+        existing.Parameters.AddWithValue(NpgsqlDbType.Uuid, characterId);
+        existing.Parameters.AddWithValue(NpgsqlDbType.Bigint, amount);
+        (int Level, long Experience) balance;
+        using (var row = existing.ExecuteReader())
+        {
+            if (!row.Read()) return null;
+            balance = (row.GetInt32(0), row.GetInt64(1));
+        }
+        return (balance.Level, balance.Experience, false);
     }
 
     private static GameCharacter ReadCharacter(NpgsqlDataReader reader) =>

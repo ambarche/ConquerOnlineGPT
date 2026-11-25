@@ -371,7 +371,14 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                                     && monsterField.ValueKind == JsonValueKind.Number
                                     && monsterField.TryGetUInt32(out uint parsedMonster) ? parsedMonster : 0;
                                 var hit = world.TryTestMonsterHit(activeWorld, monsterId);
-                                response = hit is { Drop: { } drop }
+                                response = hit is { Drop: { } combinedDrop, TotalExperience: long combinedTotal, ExperienceAwarded: long combinedAward }
+                                    ? JsonSerializer.Serialize(new { status = "MonsterHit", entityId = hit.EntityId,
+                                        damage = hit.Damage, health = hit.Health, maxHealth = hit.MaxHealth,
+                                        defeated = hit.Defeated, x = activeWorld!.X, y = activeWorld.Y,
+                                        experienceAwarded = combinedAward, totalExperience = combinedTotal, level = hit.Level,
+                                        drop = ProjectDrop(combinedDrop, activeWorld.CharacterId),
+                                        viewport = ToBrowserViewport(world.GetViewport(activeWorld)) })
+                                    : hit is { Drop: { } drop }
                                     ? JsonSerializer.Serialize(new { status = "MonsterHit", entityId = hit.EntityId,
                                         damage = hit.Damage, health = hit.Health, maxHealth = hit.MaxHealth,
                                         defeated = hit.Defeated, x = activeWorld!.X, y = activeWorld.Y,
