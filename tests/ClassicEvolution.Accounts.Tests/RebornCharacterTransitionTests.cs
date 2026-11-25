@@ -2,6 +2,8 @@ using ClassicEvolution.Accounts;
 using ClassicEvolution.Authentication;
 using ClassicEvolution.Characters;
 using ClassicEvolution.Gameplay;
+using ClassicEvolution.Gameplay.Items;
+using ClassicEvolution.Items.Postgres;
 using Npgsql;
 using Xunit;
 
@@ -85,5 +87,67 @@ public sealed class BrowserLoginHttpTestsRebornCharacterTransitionTests
         Assert.Equal((2, "Ninja", 130, 456L, "FireTaoist"),
             (rows.GetInt32(0), rows.GetString(1), rows.GetInt32(2), rows.GetInt64(3), rows.GetString(4)));
         Assert.False(await rows.ReadAsync());
+    }
+
+    [Fact]
+    [Trait("Category", "RealDatabase")]
+    public async Task RebornEquipmentEffectIsAtomicAndPreservesItemIdentity()
+    {
+        string connection=Environment.GetEnvironmentVariable("CLASSIC_EVOLUTION_GMTEST_DATABASE")
+            ?? throw new InvalidOperationException("Real test PostgreSQL required.");
+        string suffix=Guid.NewGuid().ToString("N")[..12];
+        var hasher=new Pbkdf2PasswordHasher();
+        await using var accounts=await PostgresAccountStore.OpenAsync(connection,"gmtest");
+        string owner=await accounts.CreateAsync("rb-eq-"+suffix,hasher.Hash(Guid.NewGuid().ToString("N")));
+        await using var characters=await PostgresCharacterStore.OpenAsync(connection,"gmtest");
+        await using var items=await PostgresItemStore.OpenAsync(connection,"gmtest");
+        Guid id=(await characters.CreateAsync(owner,"E"+suffix,PlayableClass.WaterTaoist))!.Id;
+        await using(var db=new NpgsqlConnection(connection))
+        {
+            await db.OpenAsync();
+            await using var seed=new NpgsqlCommand("UPDATE characters SET level=110,experience=7 WHERE realm_id='gmtest' AND character_id=$1",db);
+            seed.Parameters.AddWithValue(id);
+            Assert.Equal(1,await seed.ExecuteNonQueryAsync());
+        }
+        var token=items.TryCreateDrop(new TestDropIntent(Guid.NewGuid(),id,1002,4,4))!;
+        Assert.NotNull(token);
+        Assert.NotNull(items.TryPickup(id,token.ItemId,1002,1,(_,_)=>true));
+        var equipped=items.TryMoveEquipment(id,token.ItemId,0,true,1)!;
+        Assert.Equal(1,equipped.Revision);
+        var blocker=items.TryCreateDrop(new TestDropIntent(Guid.NewGuid(),id,1002,4,4))!;
+        Assert.NotNull(items.TryPickup(id,blocker.ItemId,1002,1,(_,_)=>true));
+        Task<GameCharacter?> Reborn(Func<NpgsqlTransaction,Guid,bool> effect)=>
+            characters.TryApplyGmtestRebirthAsync(owner,id,0,PlayableClass.Ninja,applyEquipment:effect);
+        async Task AssertUnchanged()
+        {
+            var current=(await characters.SelectAsync(owner,id))!;
+            Assert.Equal((PlayableClass.WaterTaoist,110,7L,0),(current.Class,current.Level,current.Experience,current.CompletedRebirths));
+            Assert.Equal(equipped,Assert.Single(items.ReadEquipment(id)!));
+            await using var db=new NpgsqlConnection(connection);
+            await db.OpenAsync();
+            await using var check=new NpgsqlCommand("SELECT count(*) FROM gmtest_rebirth_history WHERE realm_id='gmtest' AND character_id=$1",db);
+            check.Parameters.AddWithValue(id);
+            Assert.Equal(0L,(long)(await check.ExecuteScalarAsync())!);
+        }
+        Assert.Null(await Reborn((tx,c)=>items.ApplyGmtestRebornEquipment(tx,c,1)));
+        await AssertUnchanged();
+        Assert.Equal(blocker.ItemId,Assert.Single(items.ReadInventory(id)!).ItemId);
+        // An injected failure after the actual item move must roll back both owners.
+        Assert.Null(await Reborn((tx,c)=>{Assert.True(items.ApplyGmtestRebornEquipment(tx,c,2));return false;}));
+        await AssertUnchanged();
+        Assert.Equal(blocker.ItemId,Assert.Single(items.ReadInventory(id)!).ItemId);
+        var transformed=(await Reborn((tx,c)=>items.ApplyGmtestRebornEquipment(tx,c,2)))!;
+        Assert.Equal((id,PlayableClass.Ninja,15,0L,1),(transformed.Id,transformed.Class,transformed.Level,transformed.Experience,transformed.CompletedRebirths));
+        Assert.Empty(items.ReadEquipment(id)!);
+        var inventory=items.ReadInventory(id)!;
+        Assert.Equal(2,inventory.Length);
+        Assert.Equal(new TestInventoryItem(token.ItemId,1,2),inventory[1]);
+        Assert.Equal(blocker.ItemId,inventory[0].ItemId);
+        Assert.Null(await Reborn((tx,c)=>items.ApplyGmtestRebornEquipment(tx,c,2)));
+        await using var reopened=await PostgresItemStore.OpenAsync(connection,"gmtest");
+        Assert.Equal(inventory,reopened.ReadInventory(id)!);
+        Assert.Empty(reopened.ReadEquipment(id)!);
+        var durable=(await characters.SelectAsync(owner,id))!;
+        Assert.Equal(transformed,durable);
     }
 }

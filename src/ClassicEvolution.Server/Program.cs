@@ -432,6 +432,15 @@ internal static class AuthoritativeServerBootstrap
             !string.Equals(Environment.GetEnvironmentVariable("CLASSIC_EVOLUTION_GMTEST_TEST_ENTITIES"), "1", StringComparison.Ordinal) ||
             string.Equals(Environment.GetEnvironmentVariable("CLASSIC_EVOLUTION_GMTEST_TEST_COMBAT"), "1", StringComparison.Ordinal)))
             throw new InvalidDataException("NPC Reborn requires explicit Reborn, verified Twin City, test entities and no combat.");
+        int? rebornEquipmentCapacity = null;
+        string? rebornEquipmentConfig = Environment.GetEnvironmentVariable("CLASSIC_EVOLUTION_GMTEST_REBORN_EQUIPMENT_SLOTS");
+        if (rebornEquipmentConfig is not null)
+        {
+            if (!testNpcReborn || !int.TryParse(rebornEquipmentConfig, System.Globalization.NumberStyles.None,
+                System.Globalization.CultureInfo.InvariantCulture, out int slots) || slots is < 1 or > 16)
+                throw new InvalidDataException("Reborn equipment effect requires NPC Reborn and 1 to 16 explicit test slots.");
+            rebornEquipmentCapacity = slots;
+        }
         PostgresItemStore? itemStore = null;
         PostgresCharacterStore? rewardStore = null;
         if (bootstrap.Gmtest5517ClientRoot is string clientRoot)
@@ -530,6 +539,7 @@ internal static class AuthoritativeServerBootstrap
         rewardStore = characters;
         await using var items = testDrop ? await PostgresItemStore.OpenAsync(databaseConnection, realm.RealmId) : null;
         itemStore = items;
+        await using var rebornEquipmentStore = rebornEquipmentCapacity.HasValue ? await PostgresItemStore.OpenAsync(databaseConnection, realm.RealmId) : null;
         await using var silver = testSilver.HasValue ? await PostgresSilverLedger.OpenAsync(databaseConnection, realm.RealmId) : null;
         silverLedger = silver;
         var passwordHasher = new Pbkdf2PasswordHasher();
@@ -558,7 +568,7 @@ internal static class AuthoritativeServerBootstrap
             transportOptions, new BootstrapSessionHandler(authentication));
         await using BrowserLoginHost? browser = bootstrap.BrowserLoginPort is int browserPort
             ? await BrowserLoginHost.StartAsync(browserPort, authentication, handoff, characters,
-                worldRegistry: world, terrainPng: terrain, characterPreviewPng: characterPreview, walkAtlasPng: walkAtlas, pheasantPreviewPng: pheasantPreview, items: items, testInventoryCapacity: testInventoryCapacity, testEquipment: testEquipment, silverLedger: silverLedger, warehouseCapacity: warehouseCapacity, testTrade: testTrade, testShopPrice: buyPrice, testSellPrice: sellPrice, jumpAtlasPng: jumpAtlas, testReborn: testReborn, testNpcReborn: testNpcReborn).ConfigureAwait(false)
+                worldRegistry: world, terrainPng: terrain, characterPreviewPng: characterPreview, walkAtlasPng: walkAtlas, pheasantPreviewPng: pheasantPreview, items: items, testInventoryCapacity: testInventoryCapacity, testEquipment: testEquipment, silverLedger: silverLedger, warehouseCapacity: warehouseCapacity, testTrade: testTrade, testShopPrice: buyPrice, testSellPrice: sellPrice, jumpAtlasPng: jumpAtlas, testReborn: testReborn, testNpcReborn: testNpcReborn, rebornEquipmentStore: rebornEquipmentStore, rebornEquipmentCapacity: rebornEquipmentCapacity).ConfigureAwait(false)
             : null;
         var stopped = new TaskCompletionSource(
             TaskCreationOptions.RunContinuationsAsynchronously);

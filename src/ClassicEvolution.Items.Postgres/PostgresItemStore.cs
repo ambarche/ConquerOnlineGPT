@@ -307,82 +307,114 @@ public sealed partial class PostgresItemStore : IAsyncDisposable
                 gate.Parameters.AddWithValue(NpgsqlDbType.Uuid, characterId);
                 if (gate.ExecuteScalar() is not Guid) return null;
             }
-            long revision;
-            bool currentlyEquipped;
-            using (var read = new NpgsqlCommand("""
-                SELECT revision,equipment_slot FROM gmtest_ground_items
-                WHERE realm_id='gmtest' AND character_id=$1 AND item_id=$2 AND picked_at_utc IS NOT NULL AND warehouse_slot IS NULL AND sold_at_utc IS NULL
-                FOR UPDATE
-                """, connection, tx) { CommandTimeout = 3 })
-            {
-                read.Parameters.AddWithValue(NpgsqlDbType.Uuid, characterId);
-                read.Parameters.AddWithValue(NpgsqlDbType.Uuid, itemId);
-                using var row = read.ExecuteReader();
-                if (!row.Read()) return null;
-                revision = row.GetInt64(0);
-                currentlyEquipped = !row.IsDBNull(1);
-            }
-            if (revision != expectedRevision)
-            {
-                if (revision != expectedRevision + 1) return null;
-                using var replay = new NpgsqlCommand("""
-                    SELECT equipped,inventory_slot FROM gmtest_equipment_moves
-                    WHERE item_id=$1 AND expected_revision=$2
-                    """, connection, tx) { CommandTimeout = 3 };
-                replay.Parameters.AddWithValue(NpgsqlDbType.Uuid, itemId);
-                replay.Parameters.AddWithValue(NpgsqlDbType.Bigint, expectedRevision);
-                using var row = replay.ExecuteReader();
-                if (!row.Read() || row.GetBoolean(0) != equip) return null;
-                return new(itemId, revision, equip, row.IsDBNull(1) ? null : row.GetInt32(1));
-            }
-            if (currentlyEquipped == equip) return null;
-            int? slot = null;
-            if (equip)
-            {
-                using var occupied = new NpgsqlCommand("""
-                    SELECT EXISTS (SELECT 1 FROM gmtest_ground_items
-                    WHERE realm_id='gmtest' AND character_id=$1 AND equipment_slot='TestAccessory')
-                    """, connection, tx) { CommandTimeout = 3 };
-                occupied.Parameters.AddWithValue(NpgsqlDbType.Uuid, characterId);
-                if (occupied.ExecuteScalar() is not false) return null;
-            }
-            else
-            {
-                using var free = new NpgsqlCommand("""
-                    SELECT s FROM generate_series(0,$2-1) AS s
-                    WHERE NOT EXISTS (SELECT 1 FROM gmtest_ground_items i
-                        WHERE i.realm_id='gmtest' AND i.character_id=$1 AND i.inventory_slot=s)
-                    ORDER BY s LIMIT 1
-                    """, connection, tx) { CommandTimeout = 3 };
-                free.Parameters.AddWithValue(NpgsqlDbType.Uuid, characterId);
-                free.Parameters.AddWithValue(NpgsqlDbType.Integer, capacity);
-                if (free.ExecuteScalar() is not int available) return null;
-                slot = available;
-            }
-            using var update = new NpgsqlCommand("""
-                UPDATE gmtest_ground_items SET inventory_slot=$3,equipment_slot=$4,revision=revision+1
-                WHERE realm_id='gmtest' AND character_id=$1 AND item_id=$2 AND revision=$5
-                """, connection, tx) { CommandTimeout = 3 };
-            update.Parameters.AddWithValue(NpgsqlDbType.Uuid, characterId);
-            update.Parameters.AddWithValue(NpgsqlDbType.Uuid, itemId);
-            update.Parameters.AddWithValue(NpgsqlDbType.Integer, (object?)slot ?? DBNull.Value);
-            update.Parameters.AddWithValue(NpgsqlDbType.Text, equip ? "TestAccessory" : (object)DBNull.Value);
-            update.Parameters.AddWithValue(NpgsqlDbType.Bigint, expectedRevision);
-            if (update.ExecuteNonQuery() != 1) return null;
-            using var receipt = new NpgsqlCommand("""
-                INSERT INTO gmtest_equipment_moves(item_id,expected_revision,equipped,inventory_slot)
-                VALUES ($1,$2,$3,$4)
-                """, connection, tx) { CommandTimeout = 3 };
-            receipt.Parameters.AddWithValue(NpgsqlDbType.Uuid, itemId);
-            receipt.Parameters.AddWithValue(NpgsqlDbType.Bigint, expectedRevision);
-            receipt.Parameters.AddWithValue(NpgsqlDbType.Boolean, equip);
-            receipt.Parameters.AddWithValue(NpgsqlDbType.Integer, (object?)slot ?? DBNull.Value);
-            receipt.ExecuteNonQuery();
+            var result=ApplyEquipmentMove(tx,characterId,itemId,expectedRevision,equip,capacity);
+            if(result is null) return null;
             tx.Commit();
-            return new(itemId, revision + 1, equip, slot);
+            return result;
         }
         catch (NpgsqlException) { return null; }
         catch (TimeoutException) { return null; }
+    }
+
+    // Enlisted item-owner effect. The caller owns commit/rollback. This only
+    // relocates the synthetic TestAccessory; no historical gear downgrade policy.
+    public bool ApplyGmtestRebornEquipment(NpgsqlTransaction tx, Guid characterId, int capacity)
+    {
+        if(characterId==Guid.Empty || capacity is <1 or >16 ||
+            tx.Connection is not NpgsqlConnection connection ||
+            !LockOwners(connection,tx,characterId,characterId)) return false;
+        Guid itemId;
+        long revision;
+        using(var read=new NpgsqlCommand("""
+            SELECT item_id,revision FROM gmtest_ground_items
+            WHERE realm_id='gmtest' AND character_id=$1 AND equipment_slot='TestAccessory' AND sold_at_utc IS NULL
+            FOR UPDATE
+            """,connection,tx){CommandTimeout=3})
+        {
+            read.Parameters.AddWithValue(NpgsqlDbType.Uuid,characterId);
+            using var row=read.ExecuteReader();
+            if(!row.Read()) return true;
+            itemId=row.GetGuid(0); revision=row.GetInt64(1);
+        }
+        return revision<long.MaxValue && ApplyEquipmentMove(tx,characterId,itemId,revision,false,capacity) is not null;
+    }
+
+    private static TestEquipmentMove? ApplyEquipmentMove(NpgsqlTransaction tx, Guid characterId,
+        Guid itemId,long expectedRevision,bool equip,int capacity)
+    {
+        if(tx.Connection is not NpgsqlConnection connection) return null;
+        long revision;
+        bool currentlyEquipped;
+        using (var read = new NpgsqlCommand("""
+            SELECT revision,equipment_slot FROM gmtest_ground_items
+            WHERE realm_id='gmtest' AND character_id=$1 AND item_id=$2 AND picked_at_utc IS NOT NULL AND warehouse_slot IS NULL AND sold_at_utc IS NULL
+            FOR UPDATE
+            """, connection, tx) { CommandTimeout = 3 })
+        {
+            read.Parameters.AddWithValue(NpgsqlDbType.Uuid, characterId);
+            read.Parameters.AddWithValue(NpgsqlDbType.Uuid, itemId);
+            using var row = read.ExecuteReader();
+            if (!row.Read()) return null;
+            revision = row.GetInt64(0);
+            currentlyEquipped = !row.IsDBNull(1);
+        }
+        if (revision != expectedRevision)
+        {
+            if (revision != expectedRevision + 1) return null;
+            using var replay = new NpgsqlCommand("""
+                SELECT equipped,inventory_slot FROM gmtest_equipment_moves
+                WHERE item_id=$1 AND expected_revision=$2
+                """, connection, tx) { CommandTimeout = 3 };
+            replay.Parameters.AddWithValue(NpgsqlDbType.Uuid, itemId);
+            replay.Parameters.AddWithValue(NpgsqlDbType.Bigint, expectedRevision);
+            using var row = replay.ExecuteReader();
+            if (!row.Read() || row.GetBoolean(0) != equip) return null;
+            return new(itemId, revision, equip, row.IsDBNull(1) ? null : row.GetInt32(1));
+        }
+        if (currentlyEquipped == equip) return null;
+        int? slot = null;
+        if (equip)
+        {
+            using var occupied = new NpgsqlCommand("""
+                SELECT EXISTS (SELECT 1 FROM gmtest_ground_items
+                WHERE realm_id='gmtest' AND character_id=$1 AND equipment_slot='TestAccessory')
+                """, connection, tx) { CommandTimeout = 3 };
+            occupied.Parameters.AddWithValue(NpgsqlDbType.Uuid, characterId);
+            if (occupied.ExecuteScalar() is not false) return null;
+        }
+        else
+        {
+            using var free = new NpgsqlCommand("""
+                SELECT s FROM generate_series(0,$2-1) AS s
+                WHERE NOT EXISTS (SELECT 1 FROM gmtest_ground_items i
+                    WHERE i.realm_id='gmtest' AND i.character_id=$1 AND i.inventory_slot=s)
+                ORDER BY s LIMIT 1
+                """, connection, tx) { CommandTimeout = 3 };
+            free.Parameters.AddWithValue(NpgsqlDbType.Uuid, characterId);
+            free.Parameters.AddWithValue(NpgsqlDbType.Integer, capacity);
+            if (free.ExecuteScalar() is not int available) return null;
+            slot = available;
+        }
+        using var update = new NpgsqlCommand("""
+            UPDATE gmtest_ground_items SET inventory_slot=$3,equipment_slot=$4,revision=revision+1
+            WHERE realm_id='gmtest' AND character_id=$1 AND item_id=$2 AND revision=$5
+            """, connection, tx) { CommandTimeout = 3 };
+        update.Parameters.AddWithValue(NpgsqlDbType.Uuid, characterId);
+        update.Parameters.AddWithValue(NpgsqlDbType.Uuid, itemId);
+        update.Parameters.AddWithValue(NpgsqlDbType.Integer, (object?)slot ?? DBNull.Value);
+        update.Parameters.AddWithValue(NpgsqlDbType.Text, equip ? "TestAccessory" : (object)DBNull.Value);
+        update.Parameters.AddWithValue(NpgsqlDbType.Bigint, expectedRevision);
+        if (update.ExecuteNonQuery() != 1) return null;
+        using var receipt = new NpgsqlCommand("""
+            INSERT INTO gmtest_equipment_moves(item_id,expected_revision,equipped,inventory_slot)
+            VALUES ($1,$2,$3,$4)
+            """, connection, tx) { CommandTimeout = 3 };
+        receipt.Parameters.AddWithValue(NpgsqlDbType.Uuid, itemId);
+        receipt.Parameters.AddWithValue(NpgsqlDbType.Bigint, expectedRevision);
+        receipt.Parameters.AddWithValue(NpgsqlDbType.Boolean, equip);
+        receipt.Parameters.AddWithValue(NpgsqlDbType.Integer, (object?)slot ?? DBNull.Value);
+        receipt.ExecuteNonQuery();
+        return new(itemId, revision + 1, equip, slot);
     }
 
     public TestEquipmentMove[]? ReadEquipment(Guid characterId)

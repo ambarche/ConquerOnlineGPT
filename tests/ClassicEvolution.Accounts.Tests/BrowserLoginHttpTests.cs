@@ -2583,9 +2583,11 @@ public sealed class BrowserLoginHttpTests
         }
     }
 
-    [Fact]
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
     [Trait("Category", "RealDatabase")]
-    public async Task NpcRebornRequiresCurrentGuideDialogueAndReturnsToSelection()
+    public async Task NpcRebornRequiresCurrentGuideDialogueAndReturnsToSelection(bool equipmentEffect)
     {
         string connection = Environment.GetEnvironmentVariable("CLASSIC_EVOLUTION_GMTEST_DATABASE")
             ?? throw new InvalidOperationException("Real test PostgreSQL required.");
@@ -2605,6 +2607,16 @@ public sealed class BrowserLoginHttpTests
             seed.Parameters.AddWithValue(id);
             Assert.Equal(1, await seed.ExecuteNonQueryAsync());
         }
+        await using var equipmentStore = equipmentEffect ? await PostgresItemStore.OpenAsync(connection,"gmtest") : null;
+        Guid equippedId=Guid.Empty, blockerId=Guid.Empty;
+        if(equipmentStore is not null)
+        {
+            equippedId=equipmentStore.TryCreateDrop(new TestDropIntent(Guid.NewGuid(),id,1002,4,4))!.ItemId;
+            Assert.NotNull(equipmentStore.TryPickup(id,equippedId,1002,1,(_,_)=>true));
+            Assert.NotNull(equipmentStore.TryMoveEquipment(id,equippedId,0,true,1));
+            blockerId=equipmentStore.TryCreateDrop(new TestDropIntent(Guid.NewGuid(),id,1002,4,4))!.ItemId;
+            Assert.NotNull(equipmentStore.TryPickup(id,blockerId,1002,1,(_,_)=>true));
+        }
         using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(60));
         var ct = deadline.Token;
         using var bytes = new MemoryStream(BuildSpawnFloorFixture(null));
@@ -2615,7 +2627,8 @@ public sealed class BrowserLoginHttpTests
         var auth = new AuthenticationService(accounts,hasher,new RecordingAuditSink(),handoff,hasher.Hash("dummy-npc-reborn"));
         int port = FindAvailablePort();
         await using var host = await BrowserLoginHost.StartAsync(port,auth,handoff,characters,
-            worldRegistry:world,testReborn:true,testNpcReborn:true);
+            worldRegistry:world,testReborn:true,testNpcReborn:true,
+            rebornEquipmentStore:equipmentStore,rebornEquipmentCapacity:equipmentEffect?1:null);
         async Task<JsonElement> Command(ClientWebSocket socket,object request,string status)
         {
             await SendJsonAsync(socket,request,ct);
@@ -2662,7 +2675,25 @@ public sealed class BrowserLoginHttpTests
         await Command(b,new {action="enterWorld"},"Error");
         await Command(a,request,"RebornDenied");
         await Command(a,guide,"NpcDialogue");
+        if(equipmentStore is not null)
+        {
+            await Command(a,request,"RebornDenied");
+            await Command(b,new {action="enterWorld"},"Error");
+            var unchanged=(await characters.SelectAsync(owner,id))!;
+            Assert.Equal((110,7L,0),(unchanged.Level,unchanged.Experience,unchanged.CompletedRebirths));
+            Assert.Equal(equippedId,Assert.Single(equipmentStore.ReadEquipment(id)!).ItemId);
+            Assert.Equal(blockerId,Assert.Single(equipmentStore.ReadInventory(id)!).ItemId);
+            Assert.NotNull(equipmentStore.TryMoveWarehouse(id,blockerId,0,true,1,1));
+            await Command(a,request,"RebornDenied");
+            await Command(a,guide,"NpcDialogue");
+        }
         var completed=await Command(a,request,"RebornCompleted");
+        Assert.Equal(equipmentEffect,completed.GetProperty("testEquipmentEffect").GetBoolean());
+        if(equipmentStore is not null)
+        {
+            Assert.Empty(equipmentStore.ReadEquipment(id)!);
+            Assert.Equal(new TestInventoryItem(equippedId,0,2),Assert.Single(equipmentStore.ReadInventory(id)!));
+        }
         Assert.True(completed.GetProperty("worldLeft").GetBoolean());
         Assert.Equal(id,completed.GetProperty("character").GetProperty("id").GetGuid());
         Assert.Equal(1,completed.GetProperty("completedRebirths").GetInt32());
@@ -2680,7 +2711,7 @@ public sealed class BrowserLoginHttpTests
             (durable.Class,durable.Level,durable.Experience,durable.CompletedRebirths));
         await reconnect.CloseAsync(WebSocketCloseStatus.NormalClosure,"fixture complete",ct);
 
-        if (!string.IsNullOrEmpty(Environment.GetEnvironmentVariable("GMTEST_CHROME_BIN")))
+        if (!equipmentEffect && !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("GMTEST_CHROME_BIN")))
         {
             string workspace=Environment.GetEnvironmentVariable("GITHUB_WORKSPACE")
                 ?? throw new InvalidOperationException("Browser probe workspace required.");
