@@ -62,12 +62,24 @@ async function main(){
     await until("document.querySelector('#world-map').dataset.playerX==='4' && document.querySelector('#npc-dialogue').hidden",'move closes dialogue');
     await click('[data-monster-id]');
     await until("document.querySelector('#combat-result').textContent.includes('Monster unavailable')",'far attack denied');
+    const skill='[data-skill-target]';
+    const hpIs=hp=>"document.querySelector('[data-monster-id]').textContent.includes('HP "+hp+"/3')";
+    const skillDenied="document.querySelector('#combat-result').textContent.includes('Test skill unavailable')";
+    await click(skill);
+    await until(skillDenied+" && "+hpIs(3),'far skill denied without damage');
     await click('[data-direction=south]');
     await until("document.querySelector('#world-map').dataset.playerY==='5'",'adjacent monster step');
-    for(const hp of [2,1,0]){
-      await click('[data-monster-id]');
-      await until("document.querySelector('[data-monster-id]').textContent.includes('HP "+hp+"/3')",'server-confirmed monster HP '+hp);
-    }
+    await click(skill);
+    await until(hpIs(2)+" && document.querySelector('#combat-result').textContent==='Test skill hit: 1 damage. HP 2/3.'",'skill accepted');
+    await click(skill);
+    await until(skillDenied+" && "+hpIs(2),'early cooldown denied without damage');
+    await wait(5200);
+    await click(skill);
+    await until(hpIs(1)+" && document.querySelector('#combat-result').textContent==='Test skill hit: 1 damage. HP 1/3.'",'skill accepted after cooldown');
+    await click('[data-monster-id]');
+    await until(hpIs(0),'normal attack finishes shared monster');
+    await until("document.querySelector('[data-skill-target]').disabled",'dead target skill disabled');
+    console.log('SKILL_CHROME_PASS distance denial, accepted hit, cooldown denial, recovery, shared monster defeat');
     await until("document.querySelector('[data-monster-id]').disabled && document.querySelector('#combat-result').textContent==='Test Monster defeated. EXP +7.'",'death shown');
     await until("document.querySelector('#silver-balance').textContent==='Silver: 11'",'kill ledger readback');
     await ev("document.querySelector('#monster-targets').scrollIntoView({block:'center'})");
