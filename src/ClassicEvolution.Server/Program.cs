@@ -340,6 +340,15 @@ internal static class AuthoritativeServerBootstrap
         };
         if (testDrop && (bootstrap.Gmtest5517ClientRoot is null || testKillExperience.HasValue))
             throw new InvalidDataException("Test drop requires verified Twin City and loot-only settlement.");
+        int? testInventoryCapacity = null;
+        string? capacityConfig = Environment.GetEnvironmentVariable("CLASSIC_EVOLUTION_GMTEST_INVENTORY_SLOTS");
+        if (capacityConfig is not null)
+        {
+            if (!testDrop || !int.TryParse(capacityConfig, System.Globalization.NumberStyles.None,
+                System.Globalization.CultureInfo.InvariantCulture, out int capacity) || capacity is < 1 or > 16)
+                throw new InvalidDataException("GMTest pickup requires loot mode and 1 to 16 explicit test slots.");
+            testInventoryCapacity = capacity;
+        }
         PostgresItemStore? itemStore = null;
         PostgresCharacterStore? rewardStore = null;
         if (bootstrap.Gmtest5517ClientRoot is string clientRoot)
@@ -446,7 +455,7 @@ internal static class AuthoritativeServerBootstrap
             transportOptions, new BootstrapSessionHandler(authentication));
         await using BrowserLoginHost? browser = bootstrap.BrowserLoginPort is int browserPort
             ? await BrowserLoginHost.StartAsync(browserPort, authentication, handoff, characters,
-                worldRegistry: world, terrainPng: terrain, characterPreviewPng: characterPreview, walkAtlasPng: walkAtlas, pheasantPreviewPng: pheasantPreview, items: items).ConfigureAwait(false)
+                worldRegistry: world, terrainPng: terrain, characterPreviewPng: characterPreview, walkAtlasPng: walkAtlas, pheasantPreviewPng: pheasantPreview, items: items, testInventoryCapacity: testInventoryCapacity).ConfigureAwait(false)
             : null;
         var stopped = new TaskCompletionSource(
             TaskCreationOptions.RunContinuationsAsynchronously);

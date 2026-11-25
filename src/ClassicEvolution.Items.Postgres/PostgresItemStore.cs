@@ -25,6 +25,15 @@ public sealed class PostgresItemStore : IAsyncDisposable
                 REFERENCES characters(realm_id, character_id) ON DELETE RESTRICT
         );
         """;
+    private const string PickupSql = """
+        ALTER TABLE gmtest_ground_items ADD COLUMN inventory_slot integer,
+            ADD COLUMN picked_at_utc timestamptz,
+            ADD CONSTRAINT gmtest_item_location CHECK (
+                (inventory_slot IS NULL AND picked_at_utc IS NULL) OR
+                (inventory_slot BETWEEN 0 AND 15 AND picked_at_utc IS NOT NULL));
+        CREATE UNIQUE INDEX gmtest_inventory_unique_slot ON gmtest_ground_items
+            (realm_id, character_id, inventory_slot) WHERE inventory_slot IS NOT NULL;
+        """;
     private PostgresItemStore(NpgsqlDataSource source) => _source = source;
 
     public static async Task<PostgresItemStore> OpenAsync(string connectionString, string realm)
@@ -37,9 +46,12 @@ public sealed class PostgresItemStore : IAsyncDisposable
             await using var tx = await connection.BeginTransactionAsync();
             await using (var gate = new NpgsqlCommand("SELECT pg_advisory_xact_lock(4343219001)", connection, tx))
                 await gate.ExecuteNonQueryAsync();
-            string checksum = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(Sql)));
+            foreach (var (version, sql) in new[] { (4, Sql), (5, PickupSql) })
+            {
+            string checksum = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(sql)));
             await using var check = new NpgsqlCommand(
-                "SELECT checksum FROM classic_evolution_schema_migrations WHERE version = 4", connection, tx);
+                "SELECT checksum FROM classic_evolution_schema_migrations WHERE version = $1", connection, tx);
+            check.Parameters.AddWithValue(NpgsqlDbType.Integer, version);
             var recorded = await check.ExecuteScalarAsync();
             if (recorded is string value)
             {
@@ -47,14 +59,16 @@ public sealed class PostgresItemStore : IAsyncDisposable
             }
             else
             {
-                await using var create = new NpgsqlCommand(Sql, connection, tx);
+                await using var create = new NpgsqlCommand(sql, connection, tx);
                 await create.ExecuteNonQueryAsync();
                 await using var migration = new NpgsqlCommand("""
                     INSERT INTO classic_evolution_schema_migrations (version, checksum, applied_at_utc)
-                    VALUES (4, $1, CURRENT_TIMESTAMP)
+                    VALUES ($2, $1, CURRENT_TIMESTAMP)
                     """, connection, tx);
                 migration.Parameters.AddWithValue(NpgsqlDbType.Char, checksum);
+                migration.Parameters.AddWithValue(NpgsqlDbType.Integer, version);
                 await migration.ExecuteNonQueryAsync();
+            }
             }
             await tx.CommitAsync();
             return new(source);
@@ -105,7 +119,7 @@ public sealed class PostgresItemStore : IAsyncDisposable
         {
             using var command = _source.CreateCommand("""
                 SELECT item_id,grant_id,character_id,map_id,x,y FROM gmtest_ground_items
-                WHERE realm_id='gmtest' AND map_id=$1 AND x >= $2 AND x < $2+$4 AND y >= $3 AND y < $3+$4
+                WHERE realm_id='gmtest' AND inventory_slot IS NULL AND map_id=$1 AND x >= $2 AND x < $2+$4 AND y >= $3 AND y < $3+$4
                 ORDER BY item_id DESC LIMIT 16
                 """);
             command.CommandTimeout = 3;
@@ -118,6 +132,94 @@ public sealed class PostgresItemStore : IAsyncDisposable
             while (reader.Read()) rows.Add(new(reader.GetGuid(0), new(reader.GetGuid(1),
                 reader.GetGuid(2), (uint)reader.GetInt32(3), reader.GetInt32(4), reader.GetInt32(5))));
             return rows.ToArray();
+        }
+        catch (NpgsqlException) { return null; }
+        catch (TimeoutException) { return null; }
+    }
+
+    // The original row is the item, creation receipt and ground provenance.
+    // A non-null slot changes its sole logical location to Inventory. Pickup is
+    // a one-way operation in this fixture; the item ID is its idempotency key.
+    public TestInventoryItem? TryPickup(Guid characterId, Guid itemId, uint mapId,
+        int capacity, Func<int, int, bool> canReach)
+    {
+        if (characterId == Guid.Empty || itemId == Guid.Empty || mapId != 1002 ||
+            capacity is < 1 or > 16) return null;
+        try
+        {
+            using var connection = _source.OpenConnection();
+            using var tx = connection.BeginTransaction();
+            // Serialize slot allocation per character, including concurrent distinct items.
+            using (var gate = new NpgsqlCommand("""
+                SELECT character_id FROM characters WHERE realm_id='gmtest' AND character_id=$1
+                FOR NO KEY UPDATE
+                """, connection, tx) { CommandTimeout = 3 })
+            {
+                gate.Parameters.AddWithValue(NpgsqlDbType.Uuid, characterId);
+                if (gate.ExecuteScalar() is not Guid) return null;
+            }
+            int x, y;
+            int? previousSlot;
+            using (var read = new NpgsqlCommand("""
+                SELECT x,y,inventory_slot FROM gmtest_ground_items
+                WHERE realm_id='gmtest' AND character_id=$1 AND item_id=$2 AND map_id=$3
+                FOR UPDATE
+                """, connection, tx) { CommandTimeout = 3 })
+            {
+                read.Parameters.AddWithValue(NpgsqlDbType.Uuid, characterId);
+                read.Parameters.AddWithValue(NpgsqlDbType.Uuid, itemId);
+                read.Parameters.AddWithValue(NpgsqlDbType.Integer, (int)mapId);
+                using var row = read.ExecuteReader();
+                if (!row.Read()) return null;
+                x = row.GetInt32(0); y = row.GetInt32(1);
+                previousSlot = row.IsDBNull(2) ? null : row.GetInt32(2);
+            }
+            if (previousSlot is int prior) { tx.Commit(); return new(itemId, prior); }
+            if (!canReach(x, y)) return null;
+            int slot;
+            using (var free = new NpgsqlCommand("""
+                SELECT s FROM generate_series(0,$2-1) AS s
+                WHERE NOT EXISTS (SELECT 1 FROM gmtest_ground_items i
+                    WHERE i.realm_id='gmtest' AND i.character_id=$1 AND i.inventory_slot=s)
+                ORDER BY s LIMIT 1
+                """, connection, tx) { CommandTimeout = 3 })
+            {
+                free.Parameters.AddWithValue(NpgsqlDbType.Uuid, characterId);
+                free.Parameters.AddWithValue(NpgsqlDbType.Integer, capacity);
+                if (free.ExecuteScalar() is not int available) return null;
+                slot = available;
+            }
+            using var update = new NpgsqlCommand("""
+                UPDATE gmtest_ground_items SET inventory_slot=$3,picked_at_utc=CURRENT_TIMESTAMP
+                WHERE realm_id='gmtest' AND character_id=$1 AND item_id=$2 AND inventory_slot IS NULL
+                """, connection, tx) { CommandTimeout = 3 };
+            update.Parameters.AddWithValue(NpgsqlDbType.Uuid, characterId);
+            update.Parameters.AddWithValue(NpgsqlDbType.Uuid, itemId);
+            update.Parameters.AddWithValue(NpgsqlDbType.Integer, slot);
+            if (update.ExecuteNonQuery() != 1) return null;
+            tx.Commit();
+            return new(itemId, slot);
+        }
+        catch (NpgsqlException) { return null; }
+        catch (TimeoutException) { return null; }
+    }
+
+    public TestInventoryItem[]? ReadInventory(Guid characterId)
+    {
+        if (characterId == Guid.Empty) return null;
+        try
+        {
+            using var command = _source.CreateCommand("""
+                SELECT item_id,inventory_slot FROM gmtest_ground_items
+                WHERE realm_id='gmtest' AND character_id=$1 AND inventory_slot IS NOT NULL
+                ORDER BY inventory_slot
+                """);
+            command.CommandTimeout = 3;
+            command.Parameters.AddWithValue(NpgsqlDbType.Uuid, characterId);
+            using var reader = command.ExecuteReader();
+            var result = new List<TestInventoryItem>();
+            while (reader.Read()) result.Add(new(reader.GetGuid(0), reader.GetInt32(1)));
+            return result.ToArray();
         }
         catch (NpgsqlException) { return null; }
         catch (TimeoutException) { return null; }

@@ -267,6 +267,23 @@ public sealed class WorldSessionRegistry
         }
     }
 
+    // Keep the authoritative lease, alive state, distance and elevation gate
+    // stable until the central item owner has completed the transaction.
+    public TestInventoryItem? TryTestPickup(WorldEntry? lease, Guid itemId,
+        Func<Guid, Guid, uint, Func<int, int, bool>, TestInventoryItem?> pickup)
+    {
+        lock (_gate)
+        {
+            if (_createTestDrop is null || _collision is null || itemId == Guid.Empty || lease is null ||
+                !_byCharacter.TryGetValue(lease.CharacterId, out var current) ||
+                current.LeaseId != lease.LeaseId || current.TransportSessionId != lease.TransportSessionId ||
+                IsTestPlayerDefeated(current.CharacterId)) return null;
+            return pickup(current.CharacterId, itemId, current.MapId, (x, y) =>
+                _collision.IsTileAccessible(x, y) && Distance(current.X, current.Y, x, y) <= 1 &&
+                _collision.Elevation(x, y) == _collision.Elevation(current.X, current.Y));
+        }
+    }
+
     // Read-only GMTest interaction. Resolve the current position and the target
     // under the same World lock; never trust coordinates or identity from the browser.
     public GmtestNpcDialogue? GetTestNpcDialogue(WorldEntry? lease, uint entityId)

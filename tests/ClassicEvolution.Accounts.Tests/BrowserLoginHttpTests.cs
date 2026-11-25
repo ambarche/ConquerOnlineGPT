@@ -1629,6 +1629,48 @@ public sealed class BrowserLoginHttpTests
         Assert.NotEqual(calls[0].GrantId, calls[2].GrantId);
     }
 
+    [Fact]
+    [Trait("Category", "RealDatabase")]
+    public async Task PickupPreservesIdentityAndSerializesSlotsWithDurableReplay()
+    {
+        string connection = Environment.GetEnvironmentVariable("CLASSIC_EVOLUTION_GMTEST_DATABASE")
+            ?? throw new InvalidOperationException("Real test PostgreSQL required.");
+        await using var accounts = await PostgresAccountStore.OpenAsync(connection, "gmtest");
+        var hasher = new Pbkdf2PasswordHasher();
+        string account = await accounts.CreateAsync("pick-" + Guid.NewGuid().ToString("N"), hasher.Hash("fixture-only"));
+        string other = await accounts.CreateAsync("pick-" + Guid.NewGuid().ToString("N"), hasher.Hash("fixture-only"));
+        await using var characters = await PostgresCharacterStore.OpenAsync(connection, "gmtest");
+        var a = (await characters.CreateAsync(account, "P" + Guid.NewGuid().ToString("N")[..12],
+            ClassicEvolution.Gameplay.PlayableClass.Trojan))!;
+        var b = (await characters.CreateAsync(other, "P" + Guid.NewGuid().ToString("N")[..12],
+            ClassicEvolution.Gameplay.PlayableClass.Trojan))!;
+        Guid winnerId;
+        await using (var store = await PostgresItemStore.OpenAsync(connection, "gmtest"))
+        {
+            var drops = Enumerable.Range(0, 2).Select(_ => store.TryCreateDrop(
+                new TestDropIntent(Guid.NewGuid(), a.Id, 1002, 430, 382))!).ToArray();
+            Assert.Null(store.TryPickup(b.Id, drops[0].ItemId, 1002, 1, (_, _) => true));
+            Assert.Null(store.TryPickup(a.Id, drops[0].ItemId, 1002, 1, (_, _) => false));
+            var results = await Task.WhenAll(drops.Select(d => Task.Run(() =>
+                store.TryPickup(a.Id, d.ItemId, 1002, 1, (_, _) => true))));
+            var winner = Assert.Single(results.OfType<TestInventoryItem>());
+            winnerId = winner.ItemId;
+            Assert.Equal(0, winner.Slot);
+            var replays = await Task.WhenAll(Enumerable.Range(0, 8).Select(_ => Task.Run(() =>
+                store.TryPickup(a.Id, winnerId, 1002, 1, (_, _) => false))));
+            Assert.All(replays, result => Assert.Equal(winner, result));
+            Assert.Equal(winnerId, Assert.Single(store.ReadInventory(a.Id)!).ItemId);
+            Assert.Empty(store.ReadInventory(b.Id)!);
+            Assert.DoesNotContain(store.ReadGround(1002, 430, 382, 1)!, d => d.ItemId == winnerId);
+            var original = drops.Single(d => d.ItemId == winnerId);
+            Assert.Equal(winnerId, store.TryCreateDrop(original.Intent)!.ItemId);
+            Assert.Equal(winnerId, Assert.Single(store.ReadInventory(a.Id)!).ItemId);
+        }
+        await using var reopened = await PostgresItemStore.OpenAsync(connection, "gmtest");
+        Assert.Equal(winnerId, Assert.Single(reopened.ReadInventory(a.Id)!).ItemId);
+        Assert.DoesNotContain(reopened.ReadGround(1002, 430, 382, 1)!, d => d.ItemId == winnerId);
+    }
+
     private sealed class RespawnTestClock : TimeProvider
     {
         private long _timestamp;

@@ -6,3 +6,5 @@ public sealed record TestGroundItem(Guid ItemId, TestDropIntent Intent)
 {
     public const string Name = "GMTest Loot Token";
 }
+
+public sealed record TestInventoryItem(Guid ItemId, int Slot);
