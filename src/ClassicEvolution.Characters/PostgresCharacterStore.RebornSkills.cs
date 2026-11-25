@@ -47,6 +47,30 @@ public sealed partial class PostgresCharacterStore
         return states.ToArray();
     }
 
+    // The server supplies the authenticated owner and the current world character.
+    // A learned or denied snapshot is not a cast authorization.
+    public async Task<bool> CanUseGmtestRetainedCureAsync(string accountId, Guid characterId,
+        CancellationToken cancellationToken = default)
+    {
+        if (_realm != "gmtest" || characterId == Guid.Empty) return false;
+        Guid owner = ParseAccount(accountId);
+        await using var cmd = _source.CreateCommand("""
+            SELECT EXISTS (
+                SELECT 1 FROM characters c
+                JOIN gmtest_reborn_skill_state s ON s.realm_id=c.realm_id AND s.character_id=c.character_id
+                JOIN gmtest_rebirth_history h ON h.realm_id=c.realm_id AND h.character_id=c.character_id
+                WHERE c.realm_id=$1 AND c.account_id=$2 AND c.character_id=$3
+                AND c.class_name='Ninja' AND c.completed_rebirths=1
+                AND s.skill_name='Cure' AND s.retained IS TRUE
+                AND h.rebirth_number=1 AND h.previous_class='WaterTaoist' AND h.chosen_class='Ninja'
+            )
+            """);
+        cmd.Parameters.AddWithValue(NpgsqlDbType.Text,_realm);
+        cmd.Parameters.AddWithValue(NpgsqlDbType.Uuid,owner);
+        cmd.Parameters.AddWithValue(NpgsqlDbType.Uuid,characterId);
+        return await cmd.ExecuteScalarAsync(cancellationToken) is true;
+    }
+
     private async Task<bool> ApplyGmtestRebornSkillsAsync(NpgsqlTransaction tx, GameCharacter current,
         RebornPlan plan,bool enabled,CancellationToken ct)
     {

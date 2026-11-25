@@ -42,6 +42,7 @@ public sealed class WorldSessionRegistry
     private readonly WorldEntity[] _entities;
     private readonly bool _testCombat;
     private readonly TimeSpan? _testSkillCooldown;
+    private readonly int? _testRetainedCureHp;
     private readonly Dictionary<Guid, long> _testSkillUses = new();
     private readonly long? _testKillExperience;
     private readonly Func<Guid, Guid, long, (int Level, long Experience)?>? _settleTestExperience;
@@ -82,7 +83,7 @@ public sealed class WorldSessionRegistry
         TimeSpan? testReviveDelay = null, int? testChaseRadius = null,
         long? testKillExperience = null, Func<Guid, Guid, long, (int Level, long Experience)?>? settleTestExperience = null,
         Func<TestDropIntent, TestGroundItem?>? createTestDrop = null,
-        Func<TestDropIntent, long, TestCombinedReward?>? settleCombined = null, TimeSpan? testSkillCooldown = null, int? testJumpRadius = null, TimeSpan? testJumpCooldown = null)
+        Func<TestDropIntent, long, TestCombinedReward?>? settleCombined = null, TimeSpan? testSkillCooldown = null, int? testJumpRadius = null, TimeSpan? testJumpCooldown = null, int? testRetainedCureHp = null)
     {
         _entryPoint = verifiedEntryPoint ??
             new WorldEntryLocation(0, TestScene, 0, 0, "static-gmtest-sandbox");
@@ -110,6 +111,10 @@ public sealed class WorldSessionRegistry
         if (testSkillCooldown is { } cooldown && (!enableTestCombat || cooldown < TimeSpan.FromSeconds(1) || cooldown > TimeSpan.FromSeconds(60)))
             throw new ArgumentException("Skill fixture requires combat and explicit cooldown.");
         _testSkillCooldown = testSkillCooldown;
+        if (testRetainedCureHp is int heal && (heal is < 1 or > TestPlayerHealth ||
+            !testSkillCooldown.HasValue || !testAttackInterval.HasValue || collision is null))
+            throw new ArgumentException("Retained Cure fixture requires explicit HP, skill cooldown, collision and monster attacks.");
+        _testRetainedCureHp = testRetainedCureHp;
         if (testKillExperience.HasValue != (settleTestExperience is not null || settleCombined is not null) ||
             (testKillExperience is long amount && (!enableTestCombat || amount is < 1 or > 100000)))
             throw new ArgumentException("Test kill EXP requires combat, an explicit amount, and a durable settlement owner.");
@@ -461,6 +466,29 @@ public sealed class WorldSessionRegistry
     // damage application owns the health transition. No client-supplied damage,
     // position, rewards or player health are accepted.
     public bool TestSkillEnabled => _testSkillCooldown.HasValue;
+    public bool TestRetainedCureEnabled => _testRetainedCureHp.HasValue;
+
+    // Same vitals and cooldown owner as existing GMTest combat. Authorization
+    // is a server-side durable read, never a request field. Self target only.
+    public GmtestPlayerVitals? TryTestRetainedCure(WorldEntry? lease, bool authorized)
+    {
+        lock (_gate)
+        {
+            if (!authorized || _testRetainedCureHp is not int heal ||
+                _testSkillCooldown is not { } cooldown || !IsCurrent(lease) ||
+                lease is null || !_testPlayerHealth.TryGetValue(lease.CharacterId, out int hp) ||
+                hp <= 0 || hp >= TestPlayerHealth) return null;
+            if (_testSkillUses.TryGetValue(lease.CharacterId, out long last))
+            {
+                if (_clock.GetElapsedTime(last) < cooldown) return null;
+            }
+            else if (_testSkillUses.Count >= TestPlayerLimit) return null;
+            int restored = Math.Min(TestPlayerHealth, hp + heal);
+            _testPlayerHealth[lease.CharacterId] = restored;
+            _testSkillUses[lease.CharacterId] = _clock.GetTimestamp();
+            return ProjectTestVitals(lease.CharacterId, restored);
+        }
+    }
 
     // Synthetic active skill exercises the same authoritative attack and reward path.
     // No classic skill ID, mana, damage formula or class rule is implied.

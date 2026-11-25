@@ -432,6 +432,18 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                                         text = rebornGuideLease.HasValue ? "Choose a new class to perform a Test Reborn. Successful Reborn returns you to character selection." : dialogue.Text,
                                         rebornAvailable = rebornGuideLease.HasValue });
                                 break;
+                            case "useTestRetainedCure":
+                                // Do not accept a client-supplied character, skill grant, amount or target.
+                                bool cureAuthorized = world.TestRetainedCureEnabled && activeWorld is not null &&
+                                    selectedCharacterId == activeWorld.CharacterId && world.IsCurrent(activeWorld) &&
+                                    await characters.CanUseGmtestRetainedCureAsync(session.AccountId,
+                                        activeWorld.CharacterId, context.RequestAborted);
+                                var cure = world.TryTestRetainedCure(activeWorld, cureAuthorized);
+                                response = cure is null
+                                    ? JsonSerializer.Serialize(new { status = "RetainedCureDenied", message = "Retained Cure unavailable." })
+                                    : JsonSerializer.Serialize(new { status = "RetainedCureApplied", x = activeWorld!.X,
+                                        y = activeWorld.Y, viewport = ToBrowserViewport(world.GetViewport(activeWorld)) });
+                                break;
                             case "useTestSkill":
                             case "attackMonster":
                                 uint monsterId = root.TryGetProperty("entityId", out var monsterField)
