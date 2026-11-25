@@ -46,6 +46,18 @@ internal sealed class LoginForm : Form
     private readonly NumericUpDown _jumpY = new() { Minimum=0, Maximum=65535, Width=72 };
     private readonly Button _jump = new() { Text="Test Jump", AutoSize=true };
     private readonly FlowLayoutPanel _jumpPanel = new() { AutoSize=true, WrapContents=false, Visible=false };
+    private readonly FlowLayoutPanel _combatPanel = new() { AutoSize=true, FlowDirection=FlowDirection.TopDown, WrapContents=false, Visible=false };
+    private readonly Label _monsterLabel = new() { AutoSize=true };
+    private readonly Label _rewardLabel = new() { AutoSize=true };
+    private readonly Button _attack = new() { Text="Attack Test Monster", AutoSize=true };
+    private readonly Button _refreshCombat = new() { Text="Refresh Combat", AutoSize=true };
+    private sealed record Monster(uint Id,string Name,Point Position,int Health,int MaxHealth);
+    private Monster? _monster;
+    private bool _combatAvailable;
+    private long _experience;
+    private long? _silver;
+    private Guid? _lastDrop;
+    private readonly HashSet<Guid> _ownedDrops = new();
     private Guid? _characterId;
     private bool _selected, _inWorld;
     private static readonly string[] Classes = ["Trojan", "Warrior", "Archer", "WaterTaoist", "FireTaoist", "Ninja"];
@@ -94,6 +106,10 @@ internal sealed class LoginForm : Form
         _jumpPanel.Controls.AddRange([new Label {Text="Target X",AutoSize=true},_jumpX,
             new Label {Text="Y",AutoSize=true},_jumpY,_jump]);
         worldPanel.Controls.Add(_jumpPanel);
+        _combatPanel.Controls.AddRange([_monsterLabel,_rewardLabel,_attack,_refreshCombat]);
+        panel.Controls.Add(_combatPanel);
+        _attack.Click += async (_,_) => { if(_monster is { Health: >0 } m) await CommandAsync("attackMonster",new {action="attackMonster",entityId=m.Id}); };
+        _refreshCombat.Click += async (_,_) => await CommandAsync("worldView",new {action="worldView"});
         _jump.Click += async (_,_) => await CommandAsync("testJump",new {action="testJump",x=(int)_jumpX.Value,y=(int)_jumpY.Value});
         UpdateControls();
         Controls.Add(worldPanel);
@@ -156,9 +172,10 @@ internal sealed class LoginForm : Form
 
     private void ShowCharacter(JsonElement value)
     {
-        _characterId = null;
+        _characterId = null; _experience=0;
         if (value.ValueKind == JsonValueKind.Null) { _character.Text = "No character yet."; return; }
         _characterId = value.GetProperty("id").GetGuid();
+        _experience=value.GetProperty("experience").GetInt64();
         int kind = value.GetProperty("class").GetInt32();
         if (kind < 0 || kind >= Classes.Length) throw new InvalidDataException("Invalid character class.");
         _character.Text = "Character: " + value.GetProperty("name").GetString() + " — " +
@@ -167,6 +184,7 @@ internal sealed class LoginForm : Form
 
     private void ClearWorld()
     {
+        _combatAvailable=false; _monster=null; _silver=null; _lastDrop=null; _ownedDrops.Clear(); UpdateCombatLabels();
         _movementEnabled = false; _jumpEnabled=false; _map.Clear(); _terrain.Clear(); _scene.Text = ""; UpdatePresentation();
     }
 
@@ -175,6 +193,7 @@ internal sealed class LoginForm : Form
         int x = value.GetProperty("x").GetInt32(), y = value.GetProperty("y").GetInt32();
         uint mapId = value.GetProperty("mapId").GetUInt32();
         _map.SetViewport(value.GetProperty("viewport"), x, y, mapId);
+        ReadMonsters(value.GetProperty("viewport"));
         if (_map.HasView && mapId == 1002) _terrain.SetPosition(_map.Player, animate, jump);
         else _terrain.Clear();
         UpdatePresentation();
@@ -253,6 +272,48 @@ internal sealed class LoginForm : Form
         }
     }
 
+    private void ReadMonsters(JsonElement view)
+    {
+        _monster=null;
+        if(view.ValueKind==JsonValueKind.Object && view.TryGetProperty("entities",out var entities))
+        {
+            foreach(var e in entities.EnumerateArray())
+            {
+                if(e.GetProperty("kind").GetString()!="monster" ||
+                   e.GetProperty("health").ValueKind!=JsonValueKind.Number) continue;
+                _monster=new(e.GetProperty("id").GetUInt32(),e.GetProperty("name").GetString() ?? "Test Monster",
+                    new Point(e.GetProperty("x").GetInt32(),e.GetProperty("y").GetInt32()),
+                    e.GetProperty("health").GetInt32(),e.GetProperty("maxHealth").GetInt32());
+                _combatAvailable=true;
+                break;
+            }
+        }
+        UpdateCombatLabels();
+    }
+
+    private void UpdateCombatLabels()
+    {
+        _monsterLabel.Text=_monster is { } m ? $"{m.Name} ({m.Position.X}, {m.Position.Y}) — HP {m.Health}/{m.MaxHealth}" : "No visible test monster.";
+        _rewardLabel.Text=$"EXP: {_experience} | Silver: {(_silver?.ToString() ?? "Unavailable")}\nReserved ground items: {_ownedDrops.Count}";
+    }
+
+    private async Task ReadCombatRewardsAsync(ClientWebSocket socket,CancellationToken token)
+    {
+        if(!_combatAvailable) return;
+        await SendAsync(socket,new {action="readSilver"},token);
+        using(var reply=await ReceiveAsync(socket,token))
+            _silver=Status(reply)=="SilverBalance"?reply.RootElement.GetProperty("silver").GetInt64():null;
+        await SendAsync(socket,new {action="listGroundDrops"},token);
+        using(var reply=await ReceiveAsync(socket,token))
+        {
+            _ownedDrops.Clear();
+            if(Status(reply)=="GroundDrops")
+                foreach(var drop in reply.RootElement.GetProperty("drops").EnumerateArray())
+                    if(drop.GetProperty("reservedForYou").GetBoolean()) _ownedDrops.Add(drop.GetProperty("id").GetGuid());
+        }
+        UpdateCombatLabels();
+    }
+
     private void UpdateControls()
     {
         bool connected = _socket is not null && !_busy;
@@ -262,6 +323,9 @@ internal sealed class LoginForm : Form
         _select.Enabled = connected && _characterId.HasValue && !_selected && !_inWorld;
         _enter.Enabled = connected && _selected && !_inWorld;
         _leave.Enabled = connected && _inWorld;
+        _combatPanel.Visible=_inWorld && _combatAvailable;
+        _attack.Enabled=connected && _inWorld && _monster is { Health: >0 };
+        _refreshCombat.Enabled=connected && _inWorld && _combatAvailable;
         _jumpPanel.Visible=_inWorld && _jumpEnabled;
         _jump.Enabled=_jumpX.Enabled=_jumpY.Enabled=connected && _inWorld && _jumpEnabled && _map.HasView;
         foreach (var button in _moves.Values) button.Enabled = connected && _inWorld && _movementEnabled && _map.HasView;
@@ -297,11 +361,25 @@ internal sealed class LoginForm : Form
                     _jumpEnabled = value.TryGetProperty("jumpEnabled",out var enabled) && enabled.ValueKind==JsonValueKind.True;
                     _inWorld = true;
                     if (_map.MapId == 1002 && _map.HasView) await LoadPreviewAsync(deadline.Token);
+                    await ReadCombatRewardsAsync(socket,deadline.Token);
                     _status.Text = "Entered GMTest world."; break;
                 case ("move", "WorldMoved"):
                     ShowWorld(value, animate: true); _status.Text = "Moved."; break;
                 case ("testJump","WorldJumped"):
                     ShowWorld(value, jump: true); _status.Text="Test jump accepted."; break;
+                case ("attackMonster","MonsterAttackDenied"):
+                    _status.Text=value.GetProperty("message").GetString() ?? "Attack denied."; break;
+                case ("attackMonster","MonsterHit"):
+                    ReadMonsters(value.GetProperty("viewport"));
+                    if(value.TryGetProperty("totalExperience",out var total)) _experience=total.GetInt64();
+                    if(value.TryGetProperty("drop",out var drop)) _lastDrop=drop.GetProperty("id").GetGuid();
+                    await ReadCombatRewardsAsync(socket,deadline.Token);
+                    _status.Text=value.GetProperty("defeated").GetBoolean()?"Test monster defeated.":"Test monster hit.";
+                    break;
+                case ("worldView","WorldView"):
+                    ReadMonsters(value.GetProperty("viewport"));
+                    await ReadCombatRewardsAsync(socket,deadline.Token);
+                    _status.Text="Combat refreshed."; break;
                 case ("leaveWorld", "WorldLeft"):
                     _inWorld = false; ClearWorld(); _status.Text = "Left GMTest world."; break;
                 default: throw new InvalidDataException("Unexpected response.");
@@ -357,8 +435,11 @@ internal sealed class LoginForm : Form
             await UntilAsync("Character selected.");
             _enter.PerformClick();
             await UntilAsync("Entered GMTest world.");
+            await ProbeCombatAsync(created);
             _leave.PerformClick();
             await UntilAsync("Left GMTest world.");
+            if(_combatPanel.Visible || _attack.Enabled || _ownedDrops.Count!=0 || _silver.HasValue)
+                throw new InvalidDataException("Combat state leaked on leave.");
             _disconnect.PerformClick();
             await UntilAsync("Disconnected.");
             if (!_connect.Enabled || _disconnect.Enabled) throw new InvalidOperationException();
@@ -370,12 +451,65 @@ internal sealed class LoginForm : Form
                 physicalMap = _probeMapId, acceptedSteps = _probeSteps, blockedStep = _probeBlocked, renderedMarker = true,
                 terrainRendered = true, characterRendered = true, terrainMoved = true, terrainCleared = true,
                 terrainBefore = _terrainBefore, terrainAfter = _terrainAfter,
-                walkRendered = true, walkDistinctFrames = _walkFrames, walkBlockedUnchanged = true, walkCleared = true, testJumpAccepted=true, testJumpCooldownDenied=true, testJumpRangeDenied=true, testJumpBlockedDenied=_probeJumpBlocked, jumpDistinctFrames=_jumpFrames, jumpFinalLanding=true, jumpCleared=true }));
+                walkRendered = true, walkDistinctFrames = _walkFrames, walkBlockedUnchanged = true, walkCleared = true, testJumpAccepted=true, testJumpCooldownDenied=true, testJumpRangeDenied=true, testJumpBlockedDenied=_probeJumpBlocked, jumpDistinctFrames=_jumpFrames, jumpFinalLanding=true, jumpCleared=true, combatHp=_combatHp, combatExperience=_combatExperience, combatSilver=_combatSilver, combatDropPersisted=true, combatRangeDenied=true }));
             ProbeExitCode = 0;
         }
         catch (Exception ex) { if (output is not null) File.WriteAllText(output,
             JsonSerializer.Serialize(new { status = "FAIL", errorType = ex.GetType().Name, stage = _status.Text })); }
         finally { Close(); }
+    }
+
+    private readonly List<int> _combatHp=new();
+    private long _combatExperience,_combatSilver;
+
+    private async Task ProbeCombatAsync(Guid character)
+    {
+        if(!_combatPanel.Visible || !_attack.Enabled || _monster is not { Health:3,MaxHealth:3 } target ||
+            _experience!=0 || _silver!=0 || _ownedDrops.Count!=0) throw new InvalidDataException("Combat fixture not ready.");
+        _combatHp.Add(target.Health);
+        _attack.PerformClick();
+        await UntilAsync("Monster unavailable. Move next to a living test monster.");
+        if(_monster?.Health!=3 || _experience!=0 || _silver!=0) throw new InvalidDataException("Distant attack mutated state.");
+        int Distance(Point p)=>Math.Abs(p.X-target.Position.X)+Math.Abs(p.Y-target.Position.Y);
+        var queue=new Queue<(Point p,string[] steps)>();
+        var seen=new HashSet<Point>{_map.Player}; queue.Enqueue((_map.Player,[]));
+        string[]? path=null;
+        while(queue.TryDequeue(out var node))
+        {
+            if(Distance(node.p)<=1){path=node.steps;break;}
+            if(node.steps.Length>=8) continue;
+            foreach(string dir in new[]{"north","south","east","west"})
+            {
+                Point p=CollisionView.Step(node.p,dir);
+                if(_map.TileAt(p)=='.' && seen.Add(p)) queue.Enqueue((p,[..node.steps,dir]));
+            }
+        }
+        if(path is null || path.Length==0) throw new InvalidDataException("No combat approach.");
+        foreach(string dir in path)
+        {
+            _status.Text="Approaching monster...";
+            _moves[dir].PerformClick(); await UntilAsync("Moved.");
+        }
+        for(int hp=2;hp>=0;hp--)
+        {
+            _status.Text="Testing attack...";
+            _attack.PerformClick();
+            await UntilAsync(hp==0?"Test monster defeated.":"Test monster hit.");
+            if(_monster?.Health!=hp) throw new InvalidDataException("Health mismatch.");
+            if(hp>0 && (_experience!=0 || _silver!=0 || _ownedDrops.Count!=0)) throw new InvalidDataException("Early reward.");
+            _combatHp.Add(hp);
+        }
+        if(_attack.Enabled || _experience!=7 || _silver!=11 || _lastDrop is not Guid item ||
+           _ownedDrops.Count!=1 || !_ownedDrops.Contains(item)) throw new InvalidDataException("Kill reward mismatch.");
+        _combatExperience=_experience; _combatSilver=_silver.Value;
+        _refreshCombat.PerformClick(); await UntilAsync("Combat refreshed.");
+        if(_attack.Enabled || _monster?.Health!=0 || _experience!=7 || _silver!=11 || !_ownedDrops.Contains(item))
+            throw new InvalidDataException("Reward readback mismatch.");
+        _leave.PerformClick(); await UntilAsync("Left GMTest world.");
+        _enter.PerformClick(); await UntilAsync("Entered GMTest world.");
+        if(_characterId!=character || _experience!=7 || _silver!=11 || !_ownedDrops.Contains(item) ||
+            _ownedDrops.Count!=1 || _monster?.Health!=0 || _attack.Enabled)
+            throw new InvalidDataException("Reward re-entry mismatch.");
     }
 
     private uint _probeMapId;
