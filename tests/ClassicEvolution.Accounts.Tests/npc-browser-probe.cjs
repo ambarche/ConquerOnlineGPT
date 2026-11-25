@@ -59,6 +59,20 @@ async function main(){
     await until("!document.querySelector('#npc-dialogue').hidden",'accessible Talk button');
     await click('[data-direction=west]');
     await until("document.querySelector('#world-map').dataset.playerX==='4' && document.querySelector('#npc-dialogue').hidden",'move closes dialogue');
+    await click('[data-monster-id]');
+    await until("document.querySelector('#combat-result').textContent.includes('Monster unavailable')",'far attack denied');
+    await click('[data-direction=south]');
+    await until("document.querySelector('#world-map').dataset.playerY==='5'",'adjacent monster step');
+    for(const hp of [2,1,0]){
+      await click('[data-monster-id]');
+      await until("document.querySelector('[data-monster-id]').textContent.includes('HP "+hp+"/3')",'server-confirmed monster HP '+hp);
+    }
+    await until("document.querySelector('[data-monster-id]').disabled && document.querySelector('#combat-result').textContent==='Test Monster defeated.'",'death shown');
+    await ev("document.querySelector('#monster-targets').scrollIntoView({block:'center'})");
+    const combatShot=await call('Page.captureScreenshot',{format:'png'});
+    const combatBytes=Buffer.from(combatShot.data,'base64');assert(combatBytes.length>10000,'combat screenshot missing');
+    await fs.writeFile(process.env.CQ_COMBAT_SCREENSHOT,combatBytes,{flag:'wx'});
+    console.log('COMBAT_CHROME_PASS HP 3 to 0, distant denial and death; PNG '+combatBytes.length+' bytes');
     await click('#leave-world');
     await until("document.querySelector('#world-view').hidden && document.querySelector('#npc-dialogue').hidden && !document.querySelector('[data-npc-id]')",'leave clears dialogue and target');
     const version=await call('Browser.getVersion');

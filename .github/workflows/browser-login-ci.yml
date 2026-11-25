@@ -91,6 +91,12 @@ jobs:
           name: gmtest-npc-dialogue-proof
           path: ${{ runner.temp }}/npc-dialogue-proof.png
           if-no-files-found: error
+      - name: Preserve actual monster combat browser screenshot
+        uses: actions/upload-artifact@v4
+        with:
+          name: gmtest-monster-combat-proof
+          path: ${{ runner.temp }}/monster-combat-proof.png
+          if-no-files-found: error
       - name: Build external physical GMTest process probe (without client assets)
         run: |
           dotnet restore tools/ClassicEvolution.GMTestPhysicalProcessProbe/ClassicEvolution.GMTestPhysicalProcessProbe.csproj --locked-mode

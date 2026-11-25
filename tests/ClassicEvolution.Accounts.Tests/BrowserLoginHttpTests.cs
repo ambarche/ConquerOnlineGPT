@@ -843,7 +843,7 @@ public sealed class BrowserLoginHttpTests
         using var bytes = new MemoryStream(BuildSpawnFloorFixture((8, 4)));
         var floor = DMapFloor.Read(bytes);
         var world = new WorldSessionRegistry(TwinCityWorldEntryLoader.ValidatePortalForGmtest(floor, 4, 4), floor,
-            enableTestEntities: true);
+            enableTestEntities: true, enableTestCombat: true);
         int port = FindAvailablePort();
         await using var host = await BrowserLoginHost.StartAsync(port, authentication, handoff, characters, worldRegistry: world);
         using var http = new HttpClient { BaseAddress = new Uri($"http://127.0.0.1:{port}") };
@@ -903,7 +903,9 @@ public sealed class BrowserLoginHttpTests
             Assert.Equal("monster", entities[1].GetProperty("kind").GetString());
             Assert.Equal(4, entities[1].GetProperty("x").GetInt32());
             Assert.Equal(6, entities[1].GetProperty("y").GetInt32());
-            Assert.All(entities, e => Assert.Equal(5, e.EnumerateObject().Count()));
+            Assert.All(entities, e => Assert.Equal(7, e.EnumerateObject().Count()));
+            Assert.Equal(JsonValueKind.Null, entities[0].GetProperty("health").ValueKind);
+            Assert.Equal(3, entities[1].GetProperty("maxHealth").GetInt32());
         }
         static void Denied(JsonDocument doc)
         {
@@ -924,6 +926,8 @@ public sealed class BrowserLoginHttpTests
         using (var before = await Command(first, new { action = "worldView" }))
             Assert.Equal(JsonValueKind.Null, before.RootElement.GetProperty("viewport").ValueKind);
         using (var before = await Command(first, new { action = "interactNpc", entityId = 1 })) Denied(before);
+        using (var before = await Command(first, new { action = "attackMonster", entityId = 2 }))
+            Assert.Equal("MonsterAttackDenied", before.RootElement.GetProperty("status").GetString());
         using (var entry = await Command(first, new { action = "enterWorld" }))
         {
             Assert.Empty(entry.RootElement.GetProperty("viewport").GetProperty("peers").EnumerateArray());
@@ -953,6 +957,23 @@ public sealed class BrowserLoginHttpTests
             Assert.Equal("WorldMoved", moved.RootElement.GetProperty("status").GetString());
         using (var view = await Command(second, new { action = "worldView" }))
             Peer(view, a.Id, a.Name, 4, 5);
+        using (var denied = await Command(second, new { action = "attackMonster", entityId = 2, x = 4, y = 5, characterId = a.Id }))
+            Assert.Equal("MonsterAttackDenied", denied.RootElement.GetProperty("status").GetString());
+        using (var denied = await Command(first, new { action = "attackMonster", entityId = 1 }))
+            Assert.Equal("MonsterAttackDenied", denied.RootElement.GetProperty("status").GetString());
+        for (int hp = 2; hp >= 0; hp--)
+        {
+            using var hit = await Command(first, new { action = "attackMonster", entityId = 2, damage = 9999 });
+            Assert.Equal("MonsterHit", hit.RootElement.GetProperty("status").GetString());
+            Assert.Equal(1, hit.RootElement.GetProperty("damage").GetInt32());
+            Assert.Equal(hp, hit.RootElement.GetProperty("health").GetInt32());
+            Assert.Equal(hp == 0, hit.RootElement.GetProperty("defeated").GetBoolean());
+            using var observed = await Command(second, new { action = "worldView" });
+            var monster = observed.RootElement.GetProperty("viewport").GetProperty("entities").EnumerateArray().Single(e => e.GetProperty("id").GetUInt32() == 2);
+            Assert.Equal(hp, monster.GetProperty("health").GetInt32());
+        }
+        using (var denied = await Command(first, new { action = "attackMonster", entityId = 2 }))
+            Assert.Equal("MonsterAttackDenied", denied.RootElement.GetProperty("status").GetString());
         using (var left = await Command(second, new { action = "leaveWorld" }))
             Assert.Equal("WorldLeft", left.RootElement.GetProperty("status").GetString());
         using (var reply = await Command(second, new { action = "interactNpc", entityId = 1 })) Denied(reply);
@@ -983,6 +1004,11 @@ public sealed class BrowserLoginHttpTests
                 ?? throw new InvalidOperationException("Browser probe workspace required.");
             string evidence = Environment.GetEnvironmentVariable("RUNNER_TEMP")
                 ?? throw new InvalidOperationException("Browser probe evidence path required.");
+            // Fresh isolated World fixture for the UI scenario; no reset of the defeated monster.
+            int browserPort = FindAvailablePort();
+            var browserWorld = new WorldSessionRegistry(TwinCityWorldEntryLoader.ValidatePortalForGmtest(floor, 4, 4), floor,
+                enableTestEntities: true, enableTestCombat: true);
+            await using var browserHost = await BrowserLoginHost.StartAsync(browserPort, authentication, handoff, characters, worldRegistry: browserWorld);
             string suffix = Guid.NewGuid().ToString("N")[..12];
             string browserLogin = "npc-browser-" + suffix, browserPassword = Guid.NewGuid().ToString("N");
             await accounts.CreateAsync(browserLogin, hasher.Hash(browserPassword));
@@ -991,11 +1017,12 @@ public sealed class BrowserLoginHttpTests
                 UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true
             };
             start.ArgumentList.Add(Path.Combine(workspace, "tests", "ClassicEvolution.Accounts.Tests", "npc-browser-probe.cjs"));
-            start.Environment["CQ_NPC_URL"] = $"http://127.0.0.1:{port}/login";
+            start.Environment["CQ_NPC_URL"] = $"http://127.0.0.1:{browserPort}/login";
             start.Environment["CQ_NPC_LOGIN"] = browserLogin;
             start.Environment["CQ_NPC_PASSWORD"] = browserPassword;
             start.Environment["CQ_NPC_NAME"] = "N" + suffix;
             start.Environment["CQ_NPC_SCREENSHOT"] = Path.Combine(evidence, "npc-dialogue-proof.png");
+            start.Environment["CQ_COMBAT_SCREENSHOT"] = Path.Combine(evidence, "monster-combat-proof.png");
             using var browser = Process.Start(start) ?? throw new InvalidOperationException("Browser probe did not start.");
             var stdout = browser.StandardOutput.ReadToEndAsync();
             var stderr = browser.StandardError.ReadToEndAsync();
@@ -1006,6 +1033,8 @@ public sealed class BrowserLoginHttpTests
             string errors = await stderr;
             Assert.True(browser.ExitCode == 0, "Chrome NPC probe failed: " + errors);
             Assert.Contains("NPC_CHROME_PASS", output);
+            Assert.Contains("COMBAT_CHROME_PASS", output);
+            Assert.True(File.Exists(start.Environment["CQ_COMBAT_SCREENSHOT"]));
             Assert.True(File.Exists(start.Environment["CQ_NPC_SCREENSHOT"]));
         }
     }
@@ -1130,6 +1159,38 @@ public sealed class BrowserLoginHttpTests
         Assert.True(disabled.TryEnter(character, Guid.NewGuid(), out var off));
         Assert.True(disabled.TryMove(off, "east", out _));
         Assert.Null(disabled.GetTestNpcDialogue(off, 1));
+    }
+
+    [Fact]
+    public void TestMonsterHitsAreOptInFencedAndSharedWithoutNegativeHealth()
+    {
+        using var bytes = new MemoryStream(BuildSpawnFloorFixture(null));
+        var floor = DMapFloor.Read(bytes);
+        var entry = TwinCityWorldEntryLoader.ValidatePortalForGmtest(floor, 4, 4);
+        Assert.Throws<ArgumentException>(() => new WorldSessionRegistry(entry, floor, enableTestCombat: true));
+        var disabled = new WorldSessionRegistry(entry, floor, enableTestEntities: true);
+        Assert.True(disabled.TryEnter(Guid.NewGuid(), Guid.NewGuid(), out var off));
+        Assert.True(disabled.TryMove(off, "south", out _));
+        Assert.Null(disabled.TryTestMonsterHit(off, 2));
+        var world = new WorldSessionRegistry(entry, floor, enableTestEntities: true, enableTestCombat: true);
+        Guid id = Guid.NewGuid();
+        Assert.True(world.TryEnter(id, Guid.NewGuid(), out var lease));
+        Assert.Null(world.TryTestMonsterHit(lease, 2));
+        Assert.True(world.TryMove(lease, "south", out _));
+        Assert.Null(world.TryTestMonsterHit(lease, 999));
+        Assert.True(world.Leave(lease));
+        Assert.True(world.TryEnter(id, Guid.NewGuid(), out var next));
+        Assert.True(world.TryMove(next, "south", out _));
+        Assert.Null(world.TryTestMonsterHit(lease, 2));
+        var hits = new System.Collections.Concurrent.ConcurrentBag<GmtestMonsterHit>();
+        Parallel.For(0, 12, _ =>
+        {
+            if (world.TryTestMonsterHit(next, 2) is { } hit) hits.Add(hit);
+        });
+        Assert.Equal(3, hits.Count);
+        Assert.Single(hits.Where(h => h.Defeated));
+        Assert.Equal(new[] { 0, 1, 2 }, hits.Select(h => h.Health).OrderBy(h => h).ToArray());
+        Assert.Null(world.TryTestMonsterHit(next, 2));
     }
 
     private static byte[] BuildSpawnFloorFixture((int X, int Y)? blocked, uint size = 9)
