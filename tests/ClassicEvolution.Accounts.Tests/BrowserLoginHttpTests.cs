@@ -1,3 +1,5 @@
+using ClassicEvolution.Items.Postgres;
+using ClassicEvolution.Gameplay.Items;
 using System.Diagnostics;
 using System.Net;
 using System.Net.Http.Json;
@@ -1556,6 +1558,75 @@ public sealed class BrowserLoginHttpTests
             hasher.Hash("fixture-only")), "L" + Guid.NewGuid().ToString("N")[..12],
             ClassicEvolution.Gameplay.PlayableClass.Trojan))!;
         Assert.Equal((3, 1L), reopened.TryAwardGmtestProgress(Guid.NewGuid(), b.Id, 301, thresholds));
+    }
+
+    [Fact]
+    [Trait("Category", "RealDatabase")]
+    public async Task GroundDropGrantIsUniqueReservedAndDurable()
+    {
+        string connection = Environment.GetEnvironmentVariable("CLASSIC_EVOLUTION_GMTEST_DATABASE")
+            ?? throw new InvalidOperationException("Real test PostgreSQL required.");
+        await using var accounts = await PostgresAccountStore.OpenAsync(connection, "gmtest");
+        var hasher = new Pbkdf2PasswordHasher();
+        string account = await accounts.CreateAsync("drop-" + Guid.NewGuid().ToString("N"), hasher.Hash("fixture-only"));
+        await using var characters = await PostgresCharacterStore.OpenAsync(connection, "gmtest");
+        var a = (await characters.CreateAsync(account, "D" + Guid.NewGuid().ToString("N")[..12],
+            ClassicEvolution.Gameplay.PlayableClass.Trojan))!;
+        var intent = new TestDropIntent(Guid.NewGuid(), a.Id, 1002, 430, 382);
+        Guid id;
+        await using (var store = await PostgresItemStore.OpenAsync(connection, "gmtest"))
+        {
+            var results = await Task.WhenAll(Enumerable.Range(0, 8)
+                .Select(_ => Task.Run(() => store.TryCreateDrop(intent))));
+            id = Assert.IsType<TestGroundItem>(results[0]).ItemId;
+            Assert.All(results, item => Assert.Equal(id, item!.ItemId));
+            Assert.Null(store.TryCreateDrop(intent with { CharacterId = Guid.NewGuid() }));
+            Assert.Null(store.TryCreateDrop(intent with { X = 431 }));
+            Assert.Equal(intent, Assert.Single(store.ReadGround(1002, 430, 382, 1)!, i => i.ItemId == id).Intent);
+        }
+        await using var reopened = await PostgresItemStore.OpenAsync(connection, "gmtest");
+        Assert.Equal(id, reopened.TryCreateDrop(intent)!.ItemId);
+        Assert.Contains(reopened.ReadGround(1002, 430, 382, 1)!, i => i.ItemId == id);
+        Assert.DoesNotContain(reopened.ReadGround(1002, 431, 382, 1)!, i => i.ItemId == id);
+    }
+
+    [Fact]
+    public void GroundDropIsOnlyCreatedOnLethalHitAndFencesRetryRecipient()
+    {
+        using var bytes = new MemoryStream(BuildSpawnFloorFixture(null));
+        var floor = DMapFloor.Read(bytes);
+        var entry = TwinCityWorldEntryLoader.ValidatePortalForGmtest(floor, 4, 4);
+        var clock = new RespawnTestClock();
+        var calls = new List<TestDropIntent>();
+        bool available = false;
+        var world = new WorldSessionRegistry(entry, floor, true, true,
+            testRespawnDelay: TimeSpan.FromSeconds(1), clock: clock,
+            createTestDrop: intent =>
+            {
+                calls.Add(intent);
+                return available ? new TestGroundItem(Guid.NewGuid(), intent) : null;
+            });
+        Assert.True(world.TryEnter(Guid.NewGuid(), Guid.NewGuid(), out var a));
+        Assert.True(world.TryEnter(Guid.NewGuid(), Guid.NewGuid(), out var b));
+        Assert.True(world.TryMove(a, "south", out _));
+        Assert.True(world.TryMove(b, "south", out _));
+        Assert.Null(world.TryTestMonsterHit(a, 2)!.Drop);
+        Assert.Null(world.TryTestMonsterHit(b, 2)!.Drop);
+        Assert.Empty(calls);
+        Assert.Null(world.TryTestMonsterHit(a, 2));
+        Assert.Null(world.TryTestMonsterHit(b, 2));
+        Assert.Single(calls);
+        available = true;
+        var hit = world.TryTestMonsterHit(a, 2)!;
+        Assert.True(hit.Defeated);
+        Assert.Equal(calls[0], calls[1]);
+        Assert.Equal(a!.CharacterId, hit.Drop!.Intent.CharacterId);
+        Assert.Null(world.TryTestMonsterHit(a, 2));
+        clock.Advance(TimeSpan.FromSeconds(1));
+        Assert.NotNull(world.TryTestMonsterHit(b, 3));
+        Assert.NotNull(world.TryTestMonsterHit(b, 3));
+        Assert.NotNull(world.TryTestMonsterHit(b, 3)!.Drop);
+        Assert.NotEqual(calls[0].GrantId, calls[2].GrantId);
     }
 
     private sealed class RespawnTestClock : TimeProvider
