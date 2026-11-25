@@ -1561,8 +1561,8 @@ public sealed class BrowserLoginHttpTests
             {
                 // Wait for the actual UI movement before advancing time. Otherwise
                 // startup time could expire the shield before the controlled hit.
-                bool absorbed=false;
-                while(!browser.HasExited && !absorbed)
+                bool uiAbsorbed=false;
+                while(!browser.HasExited && !uiAbsorbed)
                 {
                     // A real hit is possible only for the newly entered adjacent character.
                     // Advance in small increments, below the five-second shield duration.
@@ -1571,12 +1571,12 @@ public sealed class BrowserLoginHttpTests
                     if(hit is not null)
                     {
                         Assert.Equal(0,hit.Damage);
-                        absorbed=true;
+                        uiAbsorbed=true;
                     }
-                    if(!absorbed) await Task.Delay(100,timeout.Token);
+                    if(!uiAbsorbed) await Task.Delay(100,timeout.Token);
                 }
                 await browser.WaitForExitAsync(timeout.Token);
-                Assert.True(absorbed,"Chrome character never absorbed a hit.");
+                Assert.True(uiAbsorbed,"Chrome character never absorbed a hit.");
             }
             finally { if(!browser.HasExited) browser.Kill(entireProcessTree:true); }
             string output=await stdout, errors=await stderr;
