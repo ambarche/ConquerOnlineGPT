@@ -871,7 +871,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
               <button id="select-character" type="button">Select Character</button>
               <button id="enter-world" type="button" hidden>Enter GMTest Sandbox</button>
               <button id="leave-world" type="button" hidden>Leave Sandbox</button>
-              <section id="reborn-panel" data-reborn="off" hidden aria-label="GMTest Reborn">
+              <section id="reborn-panel" data-reborn="off" data-npc-reborn="off" hidden aria-label="GMTest Reborn">
                 <h2>GMTest Reborn</h2>
                 <p id="reborn-status" role="status" aria-live="polite"></p>
                 <label>New class<select id="reborn-class" disabled></select></label>
@@ -1219,13 +1219,14 @@ public sealed class BrowserLoginHost : IAsyncDisposable
           let npcTargetKey = '';
           function closeNpc() {
             npcPending=null;
+            if(rebornNpcMode && rebornAtGuide && rebornPending!=='execute') { clearReborn(); }
             npcDialogue.hidden=true;
             npcTitle.textContent='';
             npcText.textContent='';
           }
           document.getElementById('npc-close').addEventListener('click',closeNpc);
           function requestNpc(id) {
-            if(!visibleWorld || npcPending!==null || movePending ||
+            if(!visibleWorld || npcPending!==null || movePending || (rebornNpcMode && rebornPending) ||
                 gameConnection?.readyState!==WebSocket.OPEN) return;
             if(!(visibleWorld.view.entities || []).some(e=>e.kind==='npc' && e.id===id)) return;
             closeNpc();
@@ -1517,7 +1518,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
             movement.querySelectorAll('button').forEach(button => button.disabled = pending);
           }
           function requestMove(direction) {
-            if (!direction || movement.hidden || movePending || gameConnection?.readyState !== WebSocket.OPEN) return;
+            if (!direction || movement.hidden || movePending || (rebornNpcMode && rebornPending) || gameConnection?.readyState !== WebSocket.OPEN) return;
             closeNpc();
             setMovePending(true);
             gameConnection.send(JSON.stringify({ action: 'move', direction }));
@@ -1572,9 +1573,11 @@ public sealed class BrowserLoginHost : IAsyncDisposable
           const rebornExecute=document.getElementById('reborn-execute');
           const rebornRefresh=document.getElementById('reborn-refresh');
           const rebornEnabled=rebornPanel.dataset.reborn==='on';
-          let rebornPending=null, rebornState=null, rebornSelected=false, rebornOutside=false;
+          const rebornNpcMode=rebornPanel.dataset.npcReborn==='on';
+          let rebornPending=null, rebornState=null, rebornSelected=false, rebornOutside=false, rebornAtGuide=false;
+          const canShowReborn=()=>rebornEnabled && rebornSelected && (rebornNpcMode ? rebornAtGuide && !rebornOutside : rebornOutside);
           function renderReborn() {
-            const available=rebornEnabled && rebornSelected && rebornOutside;
+            const available=canShowReborn();
             rebornPanel.hidden=!available;
             const ready=available && !rebornPending && rebornState?.eligible===true;
             rebornClass.disabled=!ready;
@@ -1584,16 +1587,17 @@ public sealed class BrowserLoginHost : IAsyncDisposable
             if(rebornEnabled) {
               document.getElementById('select-character').disabled=Boolean(rebornPending) || (rebornSelected && !rebornOutside);
               document.getElementById('enter-world').disabled=Boolean(rebornPending);
+              if(rebornNpcMode) document.getElementById('leave-world').disabled=Boolean(rebornPending);
             }
           }
           function clearReborn(resetSelection=false) {
-            rebornPending=null; rebornState=null; rebornOutside=false;
+            rebornPending=null; rebornState=null; rebornOutside=false; rebornAtGuide=false;
             if(resetSelection) rebornSelected=false;
             rebornConfirm.checked=false; rebornClass.replaceChildren(); rebornStatus.textContent='';
             renderReborn();
           }
           function refreshReborn() {
-            if(!rebornEnabled || !rebornSelected || !rebornOutside || rebornPending ||
+            if(!canShowReborn() || rebornPending ||
                 gameConnection?.readyState!==WebSocket.OPEN) return;
             rebornState=null; rebornConfirm.checked=false; rebornClass.replaceChildren();
             rebornPending='eligibility'; rebornStatus.textContent='Checking eligibility...'; renderReborn();
@@ -1601,7 +1605,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
           }
           function receiveReborn(result) {
             if(!['RebornEligibility','RebornDenied','RebornCompleted'].includes(result.status)) return false;
-            if(!rebornPending || !rebornSelected || !rebornOutside) return true;
+            if(!rebornPending || !canShowReborn()) return true;
             const pending=rebornPending;
             rebornPending=null; rebornState=null; rebornConfirm.checked=false; rebornClass.replaceChildren();
             if(result.status==='RebornEligibility' && pending==='eligibility' && result.mutationEnabled===true &&
@@ -1617,7 +1621,13 @@ public sealed class BrowserLoginHost : IAsyncDisposable
             } else if(result.status==='RebornCompleted' && pending==='execute' &&
                 result.character?.id===currentCharacter?.id) {
               showCharacter(result.character);
-              rebornStatus.textContent='Test Reborn completed. Refresh eligibility before another request.';
+              if(rebornNpcMode && result.worldLeft===true) {
+                clearWorld(); movement.hidden=true; setMovePending(false); clearReborn(); rebornOutside=true;
+                document.getElementById('enter-world').hidden=false;
+                document.getElementById('leave-world').hidden=true;
+                document.getElementById('world-scene').textContent='';
+                status.textContent='Test Reborn completed. Enter the GMTest world.';
+              } else rebornStatus.textContent='Test Reborn completed. Refresh eligibility before another request.';
             } else {
               rebornStatus.textContent='Reborn denied or unavailable. Refresh eligibility.';
             }
@@ -1661,7 +1671,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
             }
           });
           document.getElementById('leave-world').addEventListener('click', () => {
-            if (gameConnection?.readyState === WebSocket.OPEN)
+            if (gameConnection?.readyState === WebSocket.OPEN && !(rebornNpcMode && rebornPending))
               gameConnection.send(JSON.stringify({ action: 'leaveWorld' }));
           });
           form.addEventListener('submit', async (event) => {
@@ -1756,6 +1766,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                       npcTitle.textContent=result.title;
                       npcText.textContent=result.text;
                       npcDialogue.hidden=false;
+                      if(rebornNpcMode && result.rebornAvailable===true) { rebornAtGuide=true; refreshReborn(); }
                     }
                   } else if (result.status === 'NpcInteractionDenied') {
                     if(npcPending!==null) {
@@ -1772,7 +1783,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                     document.getElementById('enter-world').hidden = false;
                     document.getElementById('leave-world').hidden = true;
                     document.getElementById('world-scene').textContent = '';
-                    rebornOutside=true; refreshReborn();
+                    clearReborn(); rebornOutside=true; refreshReborn();
                     status.textContent = result.message;
                   } else if (result.status === 'Error') {
                     if(rebornPending) { rebornPending=null; rebornState=null; rebornStatus.textContent='Reborn request interrupted. Refresh eligibility.'; renderReborn(); }
