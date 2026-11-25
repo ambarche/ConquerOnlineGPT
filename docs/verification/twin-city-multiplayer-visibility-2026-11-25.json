@@ -43,12 +43,14 @@
       {
         "path": "D:\\CQ GPT\\TwinCityEvidence\\Visibility-99180cee\\visibility-a.png",
         "bytes": 34105,
-        "sha256": "7851dc424a80378995799de8a163c271bf44e082d11e656d23d66a96eecaebc3"
+        "sha256": "7851dc424a80378995799de8a163c271bf44e082d11e656d23d66a96eecaebc3",
+        "repositoryPath": "docs/verification/twin-city-visibility-a.png"
       },
       {
         "path": "D:\\CQ GPT\\TwinCityEvidence\\Visibility-99180cee\\visibility-b.png",
         "bytes": 34131,
-        "sha256": "412da5b7a4fa7a2d9e49baa6944c29aa0f3276f5861e1bccdad775c0c41cbd7b"
+        "sha256": "412da5b7a4fa7a2d9e49baa6944c29aa0f3276f5861e1bccdad775c0c41cbd7b",
+        "repositoryPath": "docs/verification/twin-city-visibility-b.png"
       }
     ]
   },
