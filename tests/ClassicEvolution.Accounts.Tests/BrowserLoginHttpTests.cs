@@ -1007,9 +1007,12 @@ public sealed class BrowserLoginHttpTests
     [Fact]
     public void TestEntitiesAreOptInCollisionValidatedAndFenced()
     {
+        // Validate the entry on a clean floor, then use a separate synthetic
+        // collision fixture to exercise the entity-specific blocked-tile gate.
+        using var clear = new MemoryStream(BuildSpawnFloorFixture(null));
+        var entry = TwinCityWorldEntryLoader.ValidatePortalForGmtest(DMapFloor.Read(clear), 4, 4);
         using var bytes = new MemoryStream(BuildSpawnFloorFixture((6, 4)));
         var floor = DMapFloor.Read(bytes);
-        var entry = TwinCityWorldEntryLoader.ValidatePortalForGmtest(floor, 4, 4);
         var disabled = new WorldSessionRegistry(entry, floor);
         Assert.True(disabled.TryEnter(Guid.NewGuid(), Guid.NewGuid(), out var noEntities));
         Assert.Empty(disabled.GetViewport(noEntities)!.Entities);
