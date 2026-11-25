@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Sockets;
 using System.Text.Json;
+using ClassicEvolution.GMTest;
 using ClassicEvolution.Operations;
 using ClassicEvolution.Protocol5517;
 using ClassicEvolution.Transport;
@@ -23,7 +24,8 @@ internal static class GmTestProgram
             if (args is ["--preflight-5517-client", var clientDirectory])
                 return NativeClientPreflight5517.Run(clientDirectory);
 
-            (string realmPath, int loginPort) = ParseArguments(args);
+            var (realmPath, loginPort, requestedBindIp) = ParseArguments(args);
+            IPAddress bindAddress = InternalGmTestBindPolicy5517.Resolve(requestedBindIp);
             RealmConfiguration realm = RealmConfigurationLoader.Load(realmPath);
             var audit = new JsonLineAuditSink();
             var handler = new LoginObservationSessionHandler(audit);
@@ -44,14 +46,14 @@ internal static class GmTestProgram
             };
 
             await using var server = new TcpSessionServer(
-                new IPEndPoint(IPAddress.Loopback, loginPort), options, handler, audit);
+                new IPEndPoint(bindAddress, loginPort), options, handler, audit);
             await server.StartAsync().ConfigureAwait(false);
             await audit.WriteAsync(new
             {
                 occurredAtUtc = DateTimeOffset.UtcNow,
                 eventName = "gmtest_5517_probe_started",
                 realm = realm.RealmId,
-                bindAddress = IPAddress.Loopback.ToString(),
+                bindAddress = bindAddress.ToString(),
                 loginPort,
                 mode = "seed-and-count-only",
                 compatibility = "unverified"
@@ -93,15 +95,20 @@ internal static class GmTestProgram
         }
     }
 
-    private static (string RealmPath, int LoginPort) ParseArguments(string[] args)
+    private static (string RealmPath, int LoginPort, string? RequestedBindIp) ParseArguments(string[] args)
     {
         string realmPath = Path.Combine(AppContext.BaseDirectory,
             "config", "realms", "gmtest.json");
         int loginPort = DefaultLoginPort;
+        string? requestedBindIp = null;
         for (int index = 0; index < args.Length; index++)
         {
             switch (args[index])
             {
+                case "--private-bind-ip" when index + 1 < args.Length
+                    && requestedBindIp is null:
+                    requestedBindIp = args[++index];
+                    break;
                 case "--realm-config" when index + 1 < args.Length:
                     realmPath = args[++index];
                     break;
@@ -114,16 +121,18 @@ internal static class GmTestProgram
                     throw new ArgumentException("Unsupported or invalid arguments. Use --help.");
             }
         }
-        return (realmPath, loginPort);
+        return (realmPath, loginPort, requestedBindIp);
     }
 
     private static void WriteHelp()
     {
         Console.WriteLine("Classic Evolution 5517 GMTest evidence probe");
-        Console.WriteLine("Binds only 127.0.0.1, sends the confirmed 1059 seed, counts reply bytes,");
+        Console.WriteLine("Binds 127.0.0.1 by default; verified Hyper-V internal link-local is opt-in.");
+                Console.WriteLine("Sends the confirmed 1059 seed and counts reply bytes,");
         Console.WriteLine("and never logs packet payloads or credentials. This is not authentication.");
         Console.WriteLine("--realm-config <path>   Strict private GMTest descriptor");
-        Console.WriteLine("--login-port <1024..65535>   Loopback login port (default 9958)");
+        Console.WriteLine("--login-port <1024..65535>   GMTest observer login port (default 9958)");
+        Console.WriteLine("--private-bind-ip <169.254.x.y>  Optional verified Hyper-V internal adapter only; no public bind.");
         Console.WriteLine("--preflight-5517-client <path>  Read-only client fingerprint and signer/network safety gate; never launches client.");
     }
 }

@@ -6,5 +6,6 @@
     <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4"><PrivateAssets>all</PrivateAssets></PackageReference>
     <ProjectReference Include="../../src/ClassicEvolution.Protocol5517/ClassicEvolution.Protocol5517.csproj" />
     <ProjectReference Include="../../src/ClassicEvolution.Transport/ClassicEvolution.Transport.csproj" />
+    <ProjectReference Include="../../src/ClassicEvolution.GMTest/ClassicEvolution.GMTest.csproj" />
   </ItemGroup>
 </Project>
