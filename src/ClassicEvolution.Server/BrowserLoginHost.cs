@@ -1558,7 +1558,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
             rebornExecute.disabled=!ready || !rebornConfirm.checked || !rebornState?.availableClasses.includes(rebornClass.value);
             rebornRefresh.disabled=!available || Boolean(rebornPending);
             if(rebornEnabled) {
-              document.getElementById('select-character').disabled=Boolean(rebornPending);
+              document.getElementById('select-character').disabled=Boolean(rebornPending) || (rebornSelected && !rebornOutside);
               document.getElementById('enter-world').disabled=Boolean(rebornPending);
             }
           }
@@ -1625,7 +1625,8 @@ public sealed class BrowserLoginHost : IAsyncDisposable
               name: data.get('name'), className: data.get('className') }));
           });
           document.getElementById('select-character').addEventListener('click', () => {
-            if (gameConnection?.readyState === WebSocket.OPEN && currentCharacter && !rebornPending)
+            if (gameConnection?.readyState === WebSocket.OPEN && currentCharacter && !rebornPending &&
+                (!rebornEnabled || document.getElementById('leave-world').hidden))
               gameConnection.send(JSON.stringify({ action: 'selectCharacter',
                 characterId: currentCharacter.id }));
           });
