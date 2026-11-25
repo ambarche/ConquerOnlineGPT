@@ -148,7 +148,19 @@
       "radius_3_area": "49/49 base floor tiles accessible, all elevation 0",
       "intersects_verified_bridge_overlays": false,
       "semantic_limit": "legacy cq_map portal0 coordinates, not proven first character creation spawn",
-      "gmt_only": "static entry until real login/render/movement evidence"
+      "gmt_only": "static entry until real login/render/movement evidence",
+      "automated_server_integration": {
+        "source": "GitHub Actions GMTest CI",
+        "run_id": 45514683619,
+        "job_id": 138870948924,
+        "release_build": "PASS 0 warnings / 0 errors",
+        "targeted_tests": "11/11 PASS",
+        "database": "real PostgreSQL",
+        "client": "browser WebSocket",
+        "world_entry": "mapId 1002 / scene Twin City / synthetic collision fixture",
+        "physical_5517_startup_run": "NOT TESTED",
+        "native_windows_client": "NOT TESTED"
+      }
     }
   },
   "limits": {
