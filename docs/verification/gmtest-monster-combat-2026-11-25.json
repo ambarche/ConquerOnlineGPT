@@ -1,0 +1,45 @@
+{
+  "date": "2026-11-25",
+  "source": "5ce6288a10b0b1879e5a31d663fcce84cb7a956d",
+  "merge": "ce2392ce142a66fd46445037b56dcb92433f4edc",
+  "pr": 25,
+  "ci": {
+    "run": 45609267853,
+    "job": 139188230955,
+    "conclusion": "success",
+    "initialFailure": "xUnit2031 assertion analyzer; corrected test",
+    "counts": [
+      "2026-11-25T11:58:46.6406180Z     0 Warning(s)",
+      "2026-11-25T11:58:46.6406699Z     0 Error(s)",
+      "2026-11-25T11:59:07.6089533Z Total tests: 18",
+      "2026-11-25T11:59:07.6089953Z      Passed: 18",
+      "2026-11-25T11:59:12.5306170Z     0 Warning(s)",
+      "2026-11-25T11:59:12.5306386Z     0 Error(s)",
+      "2026-11-25T11:59:14.3151141Z Total tests: 11",
+      "2026-11-25T11:59:14.3155869Z      Passed: 11",
+      "2026-11-25T11:59:16.3124522Z Total tests: 3",
+      "2026-11-25T11:59:16.3128657Z      Passed: 3",
+      "2026-11-25T11:59:17.7855313Z Total tests: 8",
+      "2026-11-25T11:59:17.7855595Z      Passed: 8"
+    ]
+  },
+  "proof": {
+    "type": "real PostgreSQL, two authenticated WebSockets, real headless Chrome, synthetic collision fixture",
+    "assertions": [
+      "authoritative targeting",
+      "shared HP",
+      "client damage ignored",
+      "single defeat under concurrent requests",
+      "defeated target rejected"
+    ],
+    "screenshot": {
+      "artifactId": 15017998778,
+      "zipDigest": "sha256:a8a11a8a6525773cf1a7e730c09f445950f6088f66780782b3fb29d86b0853ed"
+    }
+  },
+  "limits": [
+    "test-only HP and damage",
+    "no original assets or physical map test",
+    "no reward, AI, respawn or production formulas"
+  ]
+}
