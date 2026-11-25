@@ -1,0 +1,108 @@
+{
+  "date": "2026-11-25",
+  "source": "dc1d2ddc47fbdf75da8042e33ca141a313b35250",
+  "merge": "4a507187112872320ff3f43b29ad798e3b963b44",
+  "pr": 39,
+  "ci": {
+    "initial": {
+      "run": 45644544136,
+      "job": 139311864409,
+      "result": "PASS",
+      "groups": [
+        34,
+        11,
+        3,
+        8
+      ]
+    },
+    "final": {
+      "run": 45644726295,
+      "job": 139312517209,
+      "result": "PASS",
+      "groups": [
+        35,
+        11,
+        3,
+        8
+      ],
+      "tests": [
+        {
+          "name": "SilverCreditSharesKillTransactionAndIsIdempotent",
+          "durationMs": 435
+        },
+        {
+          "name": "WarehouseAndTradePreserveOriginRejectFullCapacityAndSerializeAcceptance",
+          "durationMs": 663
+        },
+        {
+          "name": "SilverSkillWarehouseTradeAndRebornUseAuthenticatedNetworkAndDurableState",
+          "durationSeconds": 3
+        }
+      ]
+    }
+  },
+  "references": {
+    "silver": {
+      "path": "Albetros.Game/Objects/Monster.cs",
+      "lines": "198–219",
+      "sha256": "0f1692e3e7e4a30a928c6b195f2018205ace8fe75aa9246d0793d825b76f1c05"
+    },
+    "skill": {
+      "path": "Albetros.Game/Handlers/Old Attack/Magic.cs",
+      "sha256": "d0cad86f1130d8ced39d331fb162a54cce0a5b06cf12510947f8dfaaeb0f6180"
+    },
+    "warehouse": {
+      "path": "Albetros.Game/Structures/Warehouse.cs",
+      "sha256": "fe40b46eae013f8e8cfbef778dd1a44a70f8c409ce5d0c6b04f62cd21509566"
+    },
+    "trade": {
+      "path": "Albetros.Game/Handlers/Items/Trade.cs",
+      "sha256": "e08bc58f8ef3b8d4143c90491526bbf8772de83e5df21e386a6ecb73d040757c"
+    },
+    "reborn": "Existing confirmed RebornPolicy/PROJECT_SPEC; no reset mutation"
+  },
+  "integration": {
+    "transport": "real HTTP/WebSocket, PostgreSQL, synthetic DMap",
+    "hostInstances": 5,
+    "clientsPerHost": 2,
+    "killExp": 7,
+    "killSilver": 11,
+    "skillCooldownSeconds": 2,
+    "invalidCreditRollback": true,
+    "concurrentCreditReplay": 8,
+    "warehouseHostRestart": true,
+    "concurrentTradeAcceptance": 8,
+    "recipientConsent": true,
+    "fullCapacityDenied": true,
+    "originalGrantReplay": true,
+    "transferredItemPreserved": true,
+    "rebornReadOnlySixChoices": true,
+    "rebornCountTwoDenied": true
+  },
+  "windows": {
+    "build": "0 errors / 0 warnings",
+    "exit": 0,
+    "ownerHTTP": 200,
+    "verifiedSourceGitBlobs": [
+      "cf420ef53048a7bd01e14be4f3ac97125edbc7a0",
+      "0e44403895205b6782642398c5a94d05ba5ab801",
+      "fa71d53c0c7b534c0b58bf8d5b59ebaf4bfa607e",
+      "bf512674740f39deddc35417761e408e6e026887",
+      "380afc5a6093ceb96731218be3c2136eda5ed306",
+      "f62556234b66d182bac1c9bd783432213f45927e",
+      "46f0c7bc3111b7c4c9aa8ce3afc6a0bfcbf49a62",
+      "face2e2974373a6993cf57b0add0b6504dce5e18"
+    ]
+  },
+  "limits": [
+    "credit-only Silver, no production economy",
+    "one synthetic skill; process-local cooldown",
+    "one free test-token transfer, no paid trade/escrow/expiry",
+    "Reborn eligibility and count only, no reset",
+    "real sockets and database, in-process host recreation not OS restart",
+    "Windows build only, no physical Windows wire or native-client validation",
+    "no graphical UI verification",
+    "owner unchanged",
+    "no full snapshot hash audit"
+  ]
+}
