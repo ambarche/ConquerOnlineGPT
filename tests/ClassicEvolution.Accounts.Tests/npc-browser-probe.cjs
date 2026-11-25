@@ -71,6 +71,43 @@ async function main(){
       console.log('RETAINED_STIGMA_CHROME_PASS');
       return;
     }
+    if(process.env.CQ_ACCURACY_URL){
+      async function login(account){
+        await call('Page.navigate',{url:process.env.CQ_ACCURACY_URL});
+        await until("!!document.querySelector('#login-form')",'StarOfAccuracy login');
+        await ev("document.querySelector('[name=login]').value="+JSON.stringify(account)+";document.querySelector('[name=password]').value="+JSON.stringify(process.env.CQ_ACCURACY_PASSWORD));
+        await click('#login-form button');
+        await until("document.querySelector('#status').textContent==='Character ready to select.'",'StarOfAccuracy authentication');
+        await click('#select-character');
+        await until("!document.querySelector('#enter-world').hidden",'StarOfAccuracy character selected');
+        await click('#enter-world');
+        await until("!document.querySelector('#world-view').hidden",'StarOfAccuracy world entry');
+      }
+      const hidden="document.querySelector('#retained-accuracy').hidden";
+      await login(process.env.CQ_ACCURACY_UNLEARNED_LOGIN);
+      assert(await ev(hidden),'Unlearned StarOfAccuracy hidden');
+      await click('#leave-world');
+      await until("!document.querySelector('#enter-world').hidden",'Unlearned character left');
+      await login(process.env.CQ_ACCURACY_LOGIN);
+      await until("!"+hidden+" && !document.querySelector('#retained-accuracy').disabled && document.querySelector('#player-vitals').textContent==='HP 3/3'",'StarOfAccuracy available');
+      await click('[data-direction=south]');
+      await until("document.querySelector('#world-map').dataset.playerX==='4' && document.querySelector('#world-map').dataset.playerY==='5' && !document.querySelector('[data-direction=south]').disabled && !!document.querySelector('button[data-monster-id=\"2\"]') && !document.querySelector('button[data-monster-id=\"2\"]').disabled",'Authoritative move completed before attack');
+      await click('button[data-monster-id="2"]');
+      await until("document.querySelector('#combat-result').textContent==='Miss: 0 damage. HP 3/3.'",'Unbuffed basic attack missed');
+      await click('#retained-accuracy');
+      await until("document.querySelector('#retained-accuracy-state').textContent==='Star of Accuracy: Active' && document.querySelector('#retained-accuracy').disabled",'Server StarOfAccuracy active');
+      await click('button[data-monster-id="2"]');
+      try {
+        await until("document.querySelector('#combat-result').textContent==='Hit: 1 damage. HP 2/3.' && document.querySelector('#retained-accuracy-state').textContent==='Star of Accuracy: Active'",'Authoritative accuracy hit');
+      } catch(error) {
+        const observed=await ev("JSON.stringify({combat:document.querySelector('#combat-result').textContent,status:document.querySelector('#status').textContent,buff:document.querySelector('#retained-accuracy-state').textContent,x:document.querySelector('#world-map').dataset.playerX,y:document.querySelector('#world-map').dataset.playerY,moveDisabled:document.querySelector('[data-direction=south]').disabled})");
+        throw Error(error.message+'; observed '+observed);
+      }
+      await click('#leave-world');
+      await until(hidden+" && document.querySelector('#retained-accuracy-state').hidden",'StarOfAccuracy hidden on exit');
+      console.log('RETAINED_ACCURACY_CHROME_PASS');
+      return;
+    }
     if(process.env.CQ_SHIELD_URL){
       async function login(account){
         await call('Page.navigate',{url:process.env.CQ_SHIELD_URL});

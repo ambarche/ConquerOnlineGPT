@@ -962,7 +962,9 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                <button id="retained-shield" type="button" hidden disabled>Use Retained Magic Shield</button>
                <p id="retained-shield-state" role="status" hidden></p>
                <button id="retained-stigma" type="button" hidden disabled>Use Retained Stigma</button>
+               <button id="retained-accuracy" type="button" hidden disabled>Use Retained Star of Accuracy</button>
                <p id="retained-stigma-state" role="status" hidden></p>
+               <p id="retained-accuracy-state" role="status" hidden></p>
               <section id="world-view" hidden>
                 <h2>Twin City — World View</h2>
                 <canvas id="terrain-map" width="768" height="512" tabindex="0" hidden aria-label="Local Twin City terrain and server-confirmed positions"></canvas>
@@ -1469,12 +1471,27 @@ public sealed class BrowserLoginHost : IAsyncDisposable
             stigmaButton.hidden=!stigmaAvailable || !v;
             stigmaState.hidden=stigmaButton.hidden;
             stigmaState.textContent=stigmaButton.hidden?'':v.testStigmaActive===true?'Stigma: Active':'Stigma: Inactive';
-            stigmaButton.disabled=stigmaButton.hidden || stigmaPending || shieldPending || curePending || !v || v.defeated || v.testStigmaActive===true;
+            stigmaButton.disabled=stigmaButton.hidden || stigmaPending || accuracyPending || stigmaPending || shieldPending || curePending || !v || v.defeated || v.testStigmaActive===true;
           }
           stigmaButton.addEventListener('click',()=>{
             if(stigmaButton.disabled || gameConnection?.readyState!==WebSocket.OPEN) return;
-            stigmaPending=true; renderCure(); renderShield(); renderStigma();
+            stigmaPending=true; renderCure(); renderShield(); renderStigma(); renderStarOfAccuracy();
             gameConnection.send(JSON.stringify({action:'useTestRetainedStigma'}));
+          });
+          let accuracyAvailable=false, accuracyPending=false;
+          const accuracyButton=document.getElementById('retained-accuracy');
+          const accuracyState=document.getElementById('retained-accuracy-state');
+          function renderStarOfAccuracy() {
+            const v=visibleWorld?.view.playerVitals;
+            accuracyButton.hidden=!accuracyAvailable || !v;
+            accuracyState.hidden=accuracyButton.hidden;
+            accuracyState.textContent=accuracyButton.hidden?'':v.testStarOfAccuracyActive===true?'Star of Accuracy: Active':'Star of Accuracy: Inactive';
+            accuracyButton.disabled=accuracyButton.hidden || accuracyPending || stigmaPending || shieldPending || curePending || !v || v.defeated || v.testStarOfAccuracyActive===true;
+          }
+          accuracyButton.addEventListener('click',()=>{
+            if(accuracyButton.disabled || gameConnection?.readyState!==WebSocket.OPEN) return;
+            accuracyPending=true; renderCure(); renderShield(); renderStigma(); renderStarOfAccuracy();
+            gameConnection.send(JSON.stringify({action:'useTestRetainedStarOfAccuracy'}));
           });
           let shieldAvailable=false, shieldPending=false;
           const shieldButton=document.getElementById('retained-shield');
@@ -1484,11 +1501,11 @@ public sealed class BrowserLoginHost : IAsyncDisposable
             shieldButton.hidden=!shieldAvailable || !v;
             shieldState.hidden=shieldButton.hidden;
             shieldState.textContent=shieldButton.hidden?'':v.testMagicShieldActive===true?'Magic Shield: Active':'Magic Shield: Inactive';
-            shieldButton.disabled=shieldButton.hidden || shieldPending || curePending || stigmaPending || !v || v.defeated || v.testMagicShieldActive===true;
+            shieldButton.disabled=shieldButton.hidden || shieldPending || curePending || stigmaPending || accuracyPending || !v || v.defeated || v.testMagicShieldActive===true;
           }
           shieldButton.addEventListener('click',()=>{
             if(shieldButton.disabled || gameConnection?.readyState!==WebSocket.OPEN) return;
-            shieldPending=true; renderCure(); renderShield(); renderStigma();
+            shieldPending=true; renderCure(); renderShield(); renderStigma(); renderStarOfAccuracy();
             gameConnection.send(JSON.stringify({action:'useTestRetainedMagicShield'}));
           });
           let cureAvailable=false, curePending=false;
@@ -1496,11 +1513,11 @@ public sealed class BrowserLoginHost : IAsyncDisposable
           function renderCure() {
             const v=visibleWorld?.view.playerVitals;
             cureButton.hidden=!cureAvailable || !v;
-            cureButton.disabled=cureButton.hidden || curePending || shieldPending || stigmaPending || !v || v.defeated || v.health>=v.maxHealth;
+            cureButton.disabled=cureButton.hidden || curePending || shieldPending || stigmaPending || accuracyPending || !v || v.defeated || v.health>=v.maxHealth;
           }
           cureButton.addEventListener('click',()=>{
             if(cureButton.disabled || gameConnection?.readyState!==WebSocket.OPEN) return;
-            curePending=true; renderCure(); renderShield(); renderStigma();
+            curePending=true; renderCure(); renderShield(); renderStigma(); renderStarOfAccuracy();
             gameConnection.send(JSON.stringify({action:'useTestRetainedCure'}));
           });
           let revivePending = false;
@@ -1516,7 +1533,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
             revivePending=false; reviveButton.hidden=true; reviveButton.disabled=true;
             document.getElementById('player-vitals').hidden = true;
             visibleWorld = null;
-            cureAvailable=false; curePending=false; shieldAvailable=false; shieldPending=false; stigmaAvailable=false; stigmaPending=false; renderCure(); renderShield(); renderStigma();
+            cureAvailable=false; curePending=false; shieldAvailable=false; shieldPending=false; stigmaAvailable=false; stigmaPending=false; accuracyAvailable=false; accuracyPending=false; renderCure(); renderShield(); renderStigma(); renderStarOfAccuracy();
             closeNpc();
             npcTargetKey=''; npcTargets.replaceChildren();
             attackPending=null; pendingSkill=false; monsterTargetKey=''; monsterTargets.replaceChildren(); combatResult.textContent='';
@@ -1552,7 +1569,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
             }
             if(visibleWorld && (visibleWorld.x!==result.x || visibleWorld.y!==result.y)) closeNpc();
             visibleWorld = { x: result.x, y: result.y, view: v };
-            renderCure(); renderShield(); renderStigma();
+            renderCure(); renderShield(); renderStigma(); renderStarOfAccuracy();
             const vitals = document.getElementById('player-vitals');
             vitals.hidden = !v.playerVitals;
             reviveButton.hidden = !v.playerVitals?.deathId;
@@ -1849,6 +1866,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                     cureAvailable=result.retainedCureEnabled===true; curePending=false;
                     shieldAvailable=result.retainedMagicShieldEnabled===true; shieldPending=false;
                     stigmaAvailable=result.retainedStigmaEnabled===true; stigmaPending=false;
+                    accuracyAvailable=result.retainedStarOfAccuracyEnabled===true; accuracyPending=false;
                     drawWorld(result);
                     setMovePending(false);
                     if(result.character) showCharacter(result.character);
@@ -1858,21 +1876,28 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                     if(stigmaPending && visibleWorld) {
                       stigmaPending=false;
                       if(result.status==='RetainedStigmaApplied') drawWorld(result);
-                      renderCure(); renderShield(); renderStigma();
+                      renderCure(); renderShield(); renderStigma(); renderStarOfAccuracy();
                       status.textContent=result.status==='RetainedStigmaApplied'?'Retained Stigma applied.':result.message;
+                    }
+                  } else if (result.status === 'RetainedStarOfAccuracyApplied' || result.status === 'RetainedStarOfAccuracyDenied') {
+                    if(accuracyPending && visibleWorld) {
+                      accuracyPending=false;
+                      if(result.status==='RetainedStarOfAccuracyApplied') drawWorld(result);
+                      renderCure(); renderShield(); renderStigma(); renderStarOfAccuracy();
+                      status.textContent=result.status==='RetainedStarOfAccuracyApplied'?'Retained Star of Accuracy applied.':result.message;
                     }
                   } else if (result.status === 'RetainedMagicShieldApplied' || result.status === 'RetainedMagicShieldDenied') {
                     if(shieldPending && visibleWorld) {
                       shieldPending=false;
                       if(result.status==='RetainedMagicShieldApplied') drawWorld(result);
-                      renderCure(); renderShield(); renderStigma();
+                      renderCure(); renderShield(); renderStigma(); renderStarOfAccuracy();
                       status.textContent=result.status==='RetainedMagicShieldApplied'?'Retained Magic Shield applied.':result.message;
                     }
                   } else if (result.status === 'RetainedCureApplied' || result.status === 'RetainedCureDenied') {
                     if(curePending && visibleWorld) {
                       curePending=false;
                       if(result.status==='RetainedCureApplied') drawWorld(result);
-                      renderCure(); renderShield(); renderStigma(); status.textContent=result.status==='RetainedCureApplied'?'Retained Cure applied.':result.message;
+                      renderCure(); renderShield(); renderStigma(); renderStarOfAccuracy(); status.textContent=result.status==='RetainedCureApplied'?'Retained Cure applied.':result.message;
                     }
                   } else if (result.status === 'PlayerRevived') {
                     revivePending=false;
@@ -1900,7 +1925,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                       if(result.defeated) { refreshItems(); refreshSilver(); }
                       combatResult.textContent=result.defeated ? 'Test Monster defeated.'+
                         (result.experienceAwarded ? ' EXP +'+result.experienceAwarded+'.' : '') :
-                        (usedSkill?'Test skill hit: ':'Hit: ')+result.damage+' damage. HP '+result.health+'/'+result.maxHealth+'.';
+                        (result.damage===0?'Miss: ':usedSkill?'Test skill hit: ':'Hit: ')+result.damage+' damage. HP '+result.health+'/'+result.maxHealth+'.';
                     }
                   } else if (result.status === 'MonsterAttackDenied') {
                     if(attackPending!==null) {
@@ -1933,7 +1958,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                     clearReborn(); rebornOutside=true; refreshReborn();
                     status.textContent = result.message;
                   } else if (result.status === 'Error') {
-                    if(curePending || shieldPending || stigmaPending) { curePending=false; shieldPending=false; stigmaPending=false; renderCure(); renderShield(); renderStigma(); }
+                    if(curePending || shieldPending || stigmaPending || accuracyPending) { curePending=false; shieldPending=false; stigmaPending=false; accuracyPending=false; renderCure(); renderShield(); renderStigma(); renderStarOfAccuracy(); }
                     if(rebornPending) { rebornPending=null; rebornState=null; rebornStatus.textContent='Reborn request interrupted. Refresh eligibility.'; renderReborn(); }
                     else if(rebornEnabled && rebornSelected && !rebornOutside && document.getElementById('leave-world').hidden) { rebornOutside=true; refreshReborn(); }
                     if(itemPending!==null) { itemPending=null; itemQueue=[]; itemRefreshAgain=false; itemStatus.textContent='Item request interrupted. Refresh to retry.'; itemBusy(); }

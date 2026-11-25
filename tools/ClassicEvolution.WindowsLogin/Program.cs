@@ -62,8 +62,11 @@ internal sealed class LoginForm : Form
     private readonly Button _retainedShield = new() { Text="Use Retained Magic Shield", AutoSize=true, Visible=false };
     private readonly Label _shieldState = new() { AutoSize=true, Visible=false };
     private readonly Button _retainedStigma = new() { Text="Use Retained Stigma", AutoSize=true, Visible=false };
+    private readonly Button _retainedStarOfAccuracy = new() { Text="Use Retained Star of Accuracy", AutoSize=true, Visible=false };
     private readonly Label _stigmaState = new() { AutoSize=true, Visible=false };
+    private readonly Label _accuracyState = new() { AutoSize=true, Visible=false };
     private bool _retainedStigmaAvailable,_stigmaActive;
+    private bool _retainedStarOfAccuracyAvailable,_accuracyActive;
     private bool _retainedShieldAvailable,_shieldActive;
     private bool _retainedCureAvailable;
     private int? _playerHp,_playerMaxHp;
@@ -177,8 +180,9 @@ internal sealed class LoginForm : Form
         _jumpPanel.Controls.AddRange([new Label {Text="Target X",AutoSize=true},_jumpX,
             new Label {Text="Y",AutoSize=true},_jumpY,_jump]);
         worldPanel.Controls.Add(_jumpPanel);
-        _combatPanel.Controls.AddRange([_monsterLabel,_rewardLabel,_playerVitals,_retainedCure,_retainedShield,_shieldState,_retainedStigma,_stigmaState,_attack,_refreshCombat]);
+        _combatPanel.Controls.AddRange([_monsterLabel,_rewardLabel,_playerVitals,_retainedCure,_retainedShield,_shieldState,_retainedStigma,_stigmaState,_retainedStarOfAccuracy,_accuracyState,_attack,_refreshCombat]);
         _retainedStigma.Click += async (_,_) => await CommandAsync("useTestRetainedStigma",new {action="useTestRetainedStigma"});
+        _retainedStarOfAccuracy.Click += async (_,_) => await CommandAsync("useTestRetainedStarOfAccuracy",new {action="useTestRetainedStarOfAccuracy"});
         _retainedShield.Click += async (_,_) => await CommandAsync("useTestRetainedMagicShield",new {action="useTestRetainedMagicShield"});
         _retainedCure.Click += async (_,_) => await CommandAsync("useTestRetainedCure",new {action="useTestRetainedCure"});
         panel.Controls.Add(_combatPanel);
@@ -312,6 +316,7 @@ internal sealed class LoginForm : Form
     private void ClearWorld()
     {
         _retainedStigmaAvailable=_stigmaActive=false; _stigmaState.Text="";
+        _retainedStarOfAccuracyAvailable=_accuracyActive=false; _accuracyState.Text="";
         _retainedShieldAvailable=_shieldActive=false; _shieldState.Text="";
         _retainedCureAvailable=false; _playerHp=_playerMaxHp=null; _playerVitals.Text="";
         _combatAvailable=false; _monster=null; _silver=null; _lastDrop=null; _ownedDrops.Clear();
@@ -406,11 +411,13 @@ internal sealed class LoginForm : Form
     private void ReadMonsters(JsonElement view)
     {
         _monster=null; _guidePosition=null;
-        _playerHp=_playerMaxHp=null; _shieldActive=false; _stigmaActive=false;
+        _playerHp=_playerMaxHp=null; _shieldActive=false; _stigmaActive=false; _accuracyActive=false;
         if(view.ValueKind==JsonValueKind.Object && view.TryGetProperty("playerVitals",out var vitals))
         {
             _stigmaActive=vitals.TryGetProperty("testStigmaActive",out var stigma) && stigma.ValueKind==JsonValueKind.True;
+            _accuracyActive=vitals.TryGetProperty("testStarOfAccuracyActive",out var accuracy) && accuracy.ValueKind==JsonValueKind.True;
             _stigmaState.Text=_stigmaActive?"Stigma: Active":"Stigma: Inactive";
+            _accuracyState.Text=_accuracyActive?"Star of Accuracy: Active":"Star of Accuracy: Inactive";
             _shieldActive=vitals.TryGetProperty("testMagicShieldActive",out var shield) && shield.ValueKind==JsonValueKind.True;
             _shieldState.Text=_shieldActive?"Magic Shield: Active":"Magic Shield: Inactive";
             _playerHp=vitals.GetProperty("health").GetInt32(); _playerMaxHp=vitals.GetProperty("maxHealth").GetInt32();
@@ -622,7 +629,9 @@ internal sealed class LoginForm : Form
         _retainedShield.Visible=_shieldState.Visible=_inWorld && _retainedShieldAvailable && _playerHp.HasValue;
         _retainedShield.Enabled=connected && _retainedShield.Visible && _playerHp>0 && !_shieldActive;
         _retainedStigma.Visible=_stigmaState.Visible=_inWorld && _retainedStigmaAvailable && _playerHp.HasValue;
+        _retainedStarOfAccuracy.Visible=_accuracyState.Visible=_inWorld && _retainedStarOfAccuracyAvailable && _playerHp.HasValue;
         _retainedStigma.Enabled=connected && _retainedStigma.Visible && _playerHp>0 && !_stigmaActive;
+        _retainedStarOfAccuracy.Enabled=connected && _retainedStarOfAccuracy.Visible && _playerHp>0 && !_accuracyActive;
         _attack.Enabled=connected && _inWorld && _monster is { Health: >0 };
         _refreshCombat.Enabled=connected && _inWorld && (_combatAvailable || _playerHp.HasValue);
         _itemsPanel.Visible=_inWorld && _inventoryCapacity.HasValue;
@@ -689,6 +698,7 @@ internal sealed class LoginForm : Form
                     _jumpEnabled = value.TryGetProperty("jumpEnabled",out var enabled) && enabled.ValueKind==JsonValueKind.True;
                     _inWorld = true;
                     _retainedStigmaAvailable=value.TryGetProperty("retainedStigmaEnabled",out var stigmaEnabled) && stigmaEnabled.ValueKind==JsonValueKind.True;
+                    _retainedStarOfAccuracyAvailable=value.TryGetProperty("retainedStarOfAccuracyEnabled",out var accuracyEnabled) && accuracyEnabled.ValueKind==JsonValueKind.True;
                     _retainedShieldAvailable=value.TryGetProperty("retainedMagicShieldEnabled",out var shieldEnabled) && shieldEnabled.ValueKind==JsonValueKind.True;
                     _retainedCureAvailable=value.TryGetProperty("retainedCureEnabled",out var cureEnabled) && cureEnabled.ValueKind==JsonValueKind.True;
                     if (_map.MapId == 1002 && _map.HasView) await LoadPreviewAsync(deadline.Token);
@@ -711,13 +721,18 @@ internal sealed class LoginForm : Form
                     if(value.TryGetProperty("totalExperience",out var total)) _experience=total.GetInt64();
                     if(value.TryGetProperty("drop",out var drop)) _lastDrop=drop.GetProperty("id").GetGuid();
                     await ReadCombatRewardsAsync(socket,deadline.Token);
-                    _status.Text=value.GetProperty("defeated").GetBoolean()?"Test monster defeated.":"Test monster hit.";
+                    _status.Text=value.GetProperty("defeated").GetBoolean()?"Test monster defeated.":value.GetProperty("damage").GetInt32()==0?"Test monster missed.":"Test monster hit.";
                     break;
                 case ("useTestRetainedStigma","RetainedStigmaApplied"):
                     ReadMonsters(value.GetProperty("viewport"));
                     _status.Text="Retained Stigma applied."; break;
                 case ("useTestRetainedStigma","RetainedStigmaDenied"):
                     _status.Text="Retained Stigma unavailable."; break;
+                case ("useTestRetainedStarOfAccuracy","RetainedStarOfAccuracyApplied"):
+                    ReadMonsters(value.GetProperty("viewport"));
+                    _status.Text="Retained Star of Accuracy applied."; break;
+                case ("useTestRetainedStarOfAccuracy","RetainedStarOfAccuracyDenied"):
+                    _status.Text="Retained Star of Accuracy unavailable."; break;
                 case ("useTestRetainedMagicShield","RetainedMagicShieldApplied"):
                     ReadMonsters(value.GetProperty("viewport"));
                     _status.Text="Retained Magic Shield applied."; break;
@@ -815,6 +830,11 @@ internal sealed class LoginForm : Form
             if (Environment.GetEnvironmentVariable("CQ_NATIVE_STIGMA_PROBE")=="1")
             {
                 await ProbeStigmaAsync(output);
+                return;
+            }
+            if (Environment.GetEnvironmentVariable("CQ_NATIVE_ACCURACY_PROBE")=="1")
+            {
+                await ProbeStarOfAccuracyAsync(output);
                 return;
             }
             if (Environment.GetEnvironmentVariable("CQ_NATIVE_SHIELD_PROBE")=="1")
@@ -933,6 +953,45 @@ internal sealed class LoginForm : Form
         _disconnect.PerformClick(); await UntilAsync("Disconnected.");
         if(output is null)throw new InvalidOperationException();
         File.WriteAllText(output,JsonSerializer.Serialize(new {status="PASS",nativeWinForms=true,retainedStigma=true,monsterBefore=3,monsterAfter=1,damage=2,worldGate=true}));
+        ProbeExitCode=0;
+    }
+
+    private async Task ProbeStarOfAccuracyAsync(string? output)
+    {
+        _login.Text=Environment.GetEnvironmentVariable("CQ_NATIVE_PROBE_LOGIN") ?? throw new InvalidOperationException();
+        _password.Text=Environment.GetEnvironmentVariable("CQ_NATIVE_PROBE_PASSWORD") ?? throw new InvalidOperationException();
+        _connect.PerformClick(); await UntilAsync("Connected to GMTest.");
+        _select.PerformClick(); await UntilAsync("Character selected.");
+        _enter.PerformClick(); await UntilAsync("Entered GMTest world.");
+        if(!_retainedStarOfAccuracy.Visible || !_retainedStarOfAccuracy.Enabled || _accuracyActive || _monster is not { Health:3 } monster)
+            throw new InvalidDataException("Retained Star of Accuracy entry state invalid.");
+        var queue=new Queue<(Point p,string[] steps)>();
+        var seen=new HashSet<Point>{_map.Player}; queue.Enqueue((_map.Player,[]));
+        string[]? route=null;
+        while(queue.TryDequeue(out var node))
+        {
+            if(Math.Abs(node.p.X-monster.Position.X)+Math.Abs(node.p.Y-monster.Position.Y)<=1){route=node.steps;break;}
+            if(node.steps.Length>=8) continue;
+            foreach(string direction in new[]{"north","south","east","west"})
+            {
+                Point next=CollisionView.Step(node.p,direction);
+                if(_map.TileAt(next)=='.' && seen.Add(next))queue.Enqueue((next,[..node.steps,direction]));
+            }
+        }
+        if(route is null)throw new InvalidDataException("No monster approach.");
+        foreach(string direction in route){_moves[direction].PerformClick();await UntilAsync("Moved.");}
+        _attack.PerformClick(); await UntilAsync("Test monster missed.");
+        if(_monster?.Health!=3)throw new InvalidDataException("Unbuffed miss mutated monster HP.");
+        _retainedStarOfAccuracy.PerformClick(); await UntilAsync("Retained Star of Accuracy applied.");
+        if(!_accuracyActive || _retainedStarOfAccuracy.Enabled || _accuracyState.Text!="Star of Accuracy: Active")
+            throw new InvalidDataException("StarOfAccuracy activation not projected.");
+        _attack.PerformClick(); await UntilAsync("Test monster hit.");
+        if(_monster?.Health!=2 || !_accuracyActive)throw new InvalidDataException("Star of Accuracy hit mismatch.");
+        _leave.PerformClick(); await UntilAsync("Left GMTest world.");
+        if(_retainedStarOfAccuracy.Visible || _accuracyState.Visible)throw new InvalidDataException("StarOfAccuracy control leaked outside World.");
+        _disconnect.PerformClick(); await UntilAsync("Disconnected.");
+        if(output is null)throw new InvalidOperationException();
+        File.WriteAllText(output,JsonSerializer.Serialize(new {status="PASS",nativeWinForms=true,retainedStarOfAccuracy=true,monsterBefore=3,missDamage=0,monsterAfter=2,damage=1,worldGate=true}));
         ProbeExitCode=0;
     }
 
