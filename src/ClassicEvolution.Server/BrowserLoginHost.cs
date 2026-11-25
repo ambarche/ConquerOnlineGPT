@@ -1456,7 +1456,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
             stigmaButton.hidden=!stigmaAvailable || !v;
             stigmaState.hidden=stigmaButton.hidden;
             stigmaState.textContent=stigmaButton.hidden?'':v.testStigmaActive===true?'Stigma: Active':'Stigma: Inactive';
-            stigmaButton.disabled=stigmaButton.hidden || stigmaPending || shieldPending || curePending || stigmaPending || !v || v.defeated || v.testStigmaActive===true;
+            stigmaButton.disabled=stigmaButton.hidden || stigmaPending || shieldPending || curePending || !v || v.defeated || v.testStigmaActive===true;
           }
           stigmaButton.addEventListener('click',()=>{
             if(stigmaButton.disabled || gameConnection?.readyState!==WebSocket.OPEN) return;
