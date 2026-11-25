@@ -1,8 +1,10 @@
+using ClassicEvolution.Gameplay;
+
 namespace ClassicEvolution.World;
 
 /// <summary>
 /// Single-process GMTest world/session owner. Optional validated Twin City
-/// collision supports cardinal steps and bounded peer views; no combat or persistent location.
+/// collision supports cardinal steps, bounded peer views and opt-in test hits; no production combat or persistent location.
 /// A successful entry owns one fenced character lease until that transport exits.
 /// </summary>
 public sealed record WorldEntry(Guid LeaseId, Guid CharacterId, Guid TransportSessionId,
@@ -14,7 +16,9 @@ public sealed record WorldEntryLocation(uint MapId, string Scene, int X, int Y, 
 /// <summary>Bounded read-only collision view for an authenticated world lease.</summary>
 public sealed record WorldPeer(Guid CharacterId, string Name, int X, int Y);
 public enum WorldEntityKind { Npc, Monster }
-public sealed record WorldEntity(uint Id, WorldEntityKind Kind, string Name, uint MapId, int X, int Y);
+public sealed record WorldEntity(uint Id, WorldEntityKind Kind, string Name, uint MapId, int X, int Y,
+    int? Health = null, int? MaxHealth = null);
+public sealed record GmtestMonsterHit(uint EntityId, int Damage, int Health, int MaxHealth, bool Defeated);
 public sealed record GmtestNpcDialogue(uint EntityId, string Title, string Text);
 public sealed record WorldViewport(int OriginX, int OriginY, int Size, string[] Rows,
     WorldPeer[] Peers, bool PeersTruncated, WorldEntity[] Entities, bool EntitiesTruncated);
@@ -27,10 +31,14 @@ public sealed class WorldSessionRegistry
     private readonly WorldEntryLocation _entryPoint;
     private readonly DMapFloor? _collision;
     private readonly WorldEntity[] _entities;
+    private readonly bool _testCombat;
+    // Deliberately synthetic fixture values, NOT classic damage or health balance.
+    private const int TestMonsterHealth = 3;
+    private const int TestHitDamage = 1;
     public bool MovementEnabled => _collision is not null;
 
     public WorldSessionRegistry(WorldEntryLocation? verifiedEntryPoint = null, DMapFloor? collision = null,
-        bool enableTestEntities = false)
+        bool enableTestEntities = false, bool enableTestCombat = false)
     {
         _entryPoint = verifiedEntryPoint ??
             new WorldEntryLocation(0, TestScene, 0, 0, "static-gmtest-sandbox");
@@ -45,6 +53,9 @@ public sealed class WorldSessionRegistry
         _collision = collision;
         // GMTest fixtures only: content-table style map/identity/position records.
         // No NPC scripts, combat, loot, occupation or production spawn rules.
+        if (enableTestCombat && !enableTestEntities)
+            throw new ArgumentException("Test combat requires enabled test entities.");
+        _testCombat = enableTestCombat;
         _entities = enableTestEntities ? BuildTestEntities() : [];
     }
 
@@ -68,7 +79,8 @@ public sealed class WorldSessionRegistry
             throw new InvalidOperationException("No two accessible GMTest entity positions.");
         return [
             new(1, WorldEntityKind.Npc, "Test Guide", _entryPoint.MapId, positions[0].X, positions[0].Y),
-            new(2, WorldEntityKind.Monster, "Test Monster", _entryPoint.MapId, positions[1].X, positions[1].Y)
+            new(2, WorldEntityKind.Monster, "Test Monster", _entryPoint.MapId, positions[1].X, positions[1].Y,
+                _testCombat ? TestMonsterHealth : null, _testCombat ? TestMonsterHealth : null)
         ];
     }
 
@@ -198,6 +210,32 @@ public sealed class WorldSessionRegistry
                 return null;
             return new GmtestNpcDialogue(npc.Id, npc.Name,
                 "Welcome to Twin City! This is a private GMTest dialogue. Move around and explore the test area.");
+        }
+    }
+
+    // World owns the shared entity state and its lock. The existing Gameplay
+    // damage application owns the health transition. No client-supplied damage,
+    // position, rewards or player health are accepted.
+    public GmtestMonsterHit? TryTestMonsterHit(WorldEntry? lease, uint entityId)
+    {
+        lock (_gate)
+        {
+            if (!_testCombat || _collision is null || lease is null ||
+                !_byCharacter.TryGetValue(lease.CharacterId, out var current) ||
+                current.LeaseId != lease.LeaseId ||
+                current.TransportSessionId != lease.TransportSessionId)
+                return null;
+            int index = Array.FindIndex(_entities, e => e.Id == entityId &&
+                e.Kind == WorldEntityKind.Monster && e.MapId == current.MapId);
+            if (index < 0) return null;
+            var monster = _entities[index];
+            if (monster.Health is not int hp || hp <= 0 || monster.MaxHealth is not int max ||
+                Math.Abs(current.X - monster.X) + Math.Abs(current.Y - monster.Y) > 1 ||
+                _collision.Elevation(current.X, current.Y) != _collision.Elevation(monster.X, monster.Y))
+                return null;
+            int remaining = DamageApplication.ApplyPrecomputedHit(hp, TestHitDamage);
+            _entities[index] = monster with { Health = remaining };
+            return new GmtestMonsterHit(monster.Id, hp - remaining, remaining, max, remaining == 0);
         }
     }
 

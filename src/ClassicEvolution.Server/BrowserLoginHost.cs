@@ -360,6 +360,19 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                                     : JsonSerializer.Serialize(new { status = "NpcDialogue",
                                         entityId = dialogue.EntityId, title = dialogue.Title, text = dialogue.Text });
                                 break;
+                            case "attackMonster":
+                                uint monsterId = root.TryGetProperty("entityId", out var monsterField)
+                                    && monsterField.ValueKind == JsonValueKind.Number
+                                    && monsterField.TryGetUInt32(out uint parsedMonster) ? parsedMonster : 0;
+                                var hit = world.TryTestMonsterHit(activeWorld, monsterId);
+                                response = hit is null
+                                    ? JsonSerializer.Serialize(new { status = "MonsterAttackDenied",
+                                        message = "Monster unavailable. Move next to a living test monster." })
+                                    : JsonSerializer.Serialize(new { status = "MonsterHit", entityId = hit.EntityId,
+                                        damage = hit.Damage, health = hit.Health, maxHealth = hit.MaxHealth,
+                                        defeated = hit.Defeated, x = activeWorld!.X, y = activeWorld.Y,
+                                        viewport = ToBrowserViewport(world.GetViewport(activeWorld)) });
+                                break;
                             case "worldView":
                                 // Request/response only, no unsolicited concurrent socket writes.
                                 // The browser permits one outstanding view request per session.
@@ -433,7 +446,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
             peersTruncated = view.PeersTruncated,
             entities = view.Entities.Select(e => new { id = e.Id,
                 kind = e.Kind == WorldEntityKind.Npc ? "npc" : "monster",
-                name = e.Name, x = e.X, y = e.Y }),
+                name = e.Name, x = e.X, y = e.Y, health = e.Health, maxHealth = e.MaxHealth }),
             entitiesTruncated = view.EntitiesTruncated };
 
     private static object? ToBrowserCharacter(GameCharacter? value) =>
@@ -514,6 +527,8 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                 <p id="world-peers">Nearby characters: none</p>
                 <p id="world-entities">Nearby NPCs and monsters: none</p>
                 <div id="npc-targets" aria-label="Nearby NPCs"></div>
+                <div id="monster-targets" aria-label="Nearby test monsters"></div>
+                <p id="combat-result" role="status"></p>
                 <section id="npc-dialogue" hidden aria-label="NPC dialogue">
                   <h2 id="npc-title"></h2>
                   <p id="npc-text"></p>
@@ -529,7 +544,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
               </div>
             </div>
           </section>
-          <small>Private GMTest only. Collision-map view and test steps. Local terrain art requires an opt-in verified image. Optional local C3 idle and walk previews. Equipment, Old Jump and combat are not available.</small>
+          <small>Private GMTest only. Collision-map view and test steps. Local terrain art requires an opt-in verified image. Optional local C3 idle and walk previews. Equipment, Old Jump and production combat are not available. Optional test-monster hits are not gameplay balance.</small>
         </main>
         <script>
           const form = document.getElementById('login-form');
@@ -546,6 +561,22 @@ public sealed class BrowserLoginHost : IAsyncDisposable
           const npcDialogue = document.getElementById('npc-dialogue');
           const npcTitle = document.getElementById('npc-title');
           const npcText = document.getElementById('npc-text');
+          const monsterTargets=document.getElementById('monster-targets');
+          const combatResult=document.getElementById('combat-result');
+          let attackPending=null;
+          let monsterTargetKey='';
+          function requestAttack(id) {
+            if(!visibleWorld || attackPending!==null || movePending ||
+                gameConnection?.readyState!==WebSocket.OPEN) return;
+            if(!(visibleWorld.view.entities || []).some(e=>e.kind==='monster' && e.id===id && e.health>0)) return;
+            closeNpc();
+            attackPending=id;
+            gameConnection.send(JSON.stringify({action:'attackMonster',entityId:id}));
+          }
+          monsterTargets.addEventListener('click',event=>{
+            const button=event.target.closest('button[data-monster-id]');
+            if(button) requestAttack(Number(button.dataset.monsterId));
+          });
           let npcPending = null;
           let npcTargetKey = '';
           function closeNpc() {
@@ -605,7 +636,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
           }
           function drawEntity(context, entity, px, py, showName) {
             context.save();
-            context.fillStyle=entity.kind==='npc'?'#b49aff':'#e77567';
+            context.fillStyle=entity.kind==='npc'?'#b49aff':entity.health===0?'#68717e':'#e77567';
             context.strokeStyle='#101820'; context.lineWidth=2;
             context.beginPath();
             if(entity.kind==='npc') context.rect(px-6,py-6,12,12);
@@ -615,6 +646,10 @@ public sealed class BrowserLoginHost : IAsyncDisposable
               context.font='12px sans-serif'; context.textAlign='center';
               context.lineWidth=3; context.strokeText(entity.name,px,py-12);
               context.fillStyle='#ffffff'; context.fillText(entity.name,px,py-12);
+            }
+            if(entity.kind==='monster' && Number.isInteger(entity.health) && entity.maxHealth>0) {
+              context.fillStyle='#101820'; context.fillRect(px-11,py+10,22,5);
+              context.fillStyle='#e77567'; context.fillRect(px-10,py+11,20*entity.health/entity.maxHealth,3);
             }
             context.restore();
           }
@@ -664,6 +699,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
             visibleWorld = null;
             closeNpc();
             npcTargetKey=''; npcTargets.replaceChildren();
+            attackPending=null; monsterTargetKey=''; monsterTargets.replaceChildren(); combatResult.textContent='';
             presentation.clear();
             if(walkRaf) cancelAnimationFrame(walkRaf);
             walkRaf=0;
@@ -729,7 +765,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
               drawEntity(ctx,entity,(entity.x-v.originX+0.5)*cell,(entity.y-v.originY+0.5)*cell,false);
             }
             entityList.textContent='Nearby NPCs and monsters: '+
-              (entities.length?entities.map(e=>e.name+' ['+e.kind+'] ('+e.x+', '+e.y+')').join(' · '):'none')+
+              (entities.length?entities.map(e=>e.name+' ['+e.kind+'] ('+e.x+', '+e.y+')'+(e.health===null||e.health===undefined?'':' HP '+e.health+'/'+e.maxHealth)).join(' · '):'none')+
               (v.entitiesTruncated?' · Additional entities outside this display limit.':'');
             const npcs=entities.filter(e=>e.kind==='npc');
             const key=JSON.stringify(npcs);
@@ -739,6 +775,18 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                 const button=document.createElement('button');
                 button.type='button'; button.dataset.npcId=String(e.id);
                 button.textContent='Talk to '+e.name; return button;
+              }));
+            }
+            const monsters=entities.filter(e=>e.kind==='monster' && Number.isInteger(e.health));
+            const monsterKey=JSON.stringify(monsters);
+            if(monsterKey!==monsterTargetKey) {
+              monsterTargetKey=monsterKey;
+              monsterTargets.replaceChildren(...monsters.map(e=>{
+                const button=document.createElement('button');
+                button.type='button'; button.dataset.monsterId=String(e.id);
+                button.disabled=e.health===0;
+                button.textContent=(e.health===0?'Defeated: ':'Attack ')+e.name+' (HP '+e.health+'/'+e.maxHealth+')';
+                return button;
               }));
             }
             worldMap.dataset.playerX = String(result.x);
@@ -781,11 +829,11 @@ public sealed class BrowserLoginHost : IAsyncDisposable
             const px=(event.clientX-rect.left)*terrainMap.width/rect.width;
             const py=(event.clientY-rect.top)*terrainMap.height/rect.height;
             const target=(visibleWorld.view.entities || []).find(e=>{
-              if(e.kind!=='npc') return false;
+              if(e.kind!=='npc' && !(e.kind==='monster' && e.health>0)) return false;
               const [x,y]=projectTerrain(e.x,e.y);
               return Math.abs(px-x)<=10 && Math.abs(py-y)<=10;
             });
-            if(target) requestNpc(target.id);
+            if(target) { if(target.kind==='npc') requestNpc(target.id); else requestAttack(target.id); }
           });
           worldMap.addEventListener('click', event => {
             if (!visibleWorld) return;
@@ -794,6 +842,8 @@ public sealed class BrowserLoginHost : IAsyncDisposable
             const y = v.originY + Math.floor((event.clientY - rect.top) / rect.height * v.size);
             const npc=(v.entities || []).find(e=>e.kind==='npc' && e.x===x && e.y===y);
             if(npc) { requestNpc(npc.id); return; }
+            const monster=(v.entities || []).find(e=>e.kind==='monster' && e.health>0 && e.x===x && e.y===y);
+            if(monster) { requestAttack(monster.id); return; }
             const dx = x - visibleWorld.x, dy = y - visibleWorld.y;
             if (Math.abs(dx) + Math.abs(dy) !== 1) return;
             requestMove(dx === 1 ? 'east' : dx === -1 ? 'west' : dy === 1 ? 'south' : 'north');
@@ -881,6 +931,18 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                     drawWorld(result);
                     setMovePending(false);
                     status.textContent = 'Moved.';
+                  } else if (result.status === 'MonsterHit') {
+                    if(visibleWorld && attackPending===result.entityId) {
+                      attackPending=null;
+                      drawWorld(result);
+                      combatResult.textContent=result.defeated ? 'Test Monster defeated.' :
+                        'Hit: '+result.damage+' damage. HP '+result.health+'/'+result.maxHealth+'.';
+                    }
+                  } else if (result.status === 'MonsterAttackDenied') {
+                    if(attackPending!==null) {
+                      attackPending=null;
+                      combatResult.textContent=result.message;
+                    }
                   } else if (result.status === 'NpcDialogue') {
                     if(visibleWorld && npcPending===result.entityId) {
                       npcPending=null;
