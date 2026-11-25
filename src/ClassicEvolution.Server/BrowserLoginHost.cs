@@ -499,9 +499,8 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                                     response = JsonSerializer.Serialize(new { status = "RebornDenied" });
                                     break;
                                 }
-                                var transformed = await world.TryRunOutOfWorldAsync(transitionId, () =>
-                                    characters.TryApplyGmtestRebirthAsync(session.AccountId, transitionId,
-                                        expectedRebirths, transitionClass, context.RequestAborted));
+                                var transformed = await ExecuteRebornAsync(world, characters, session.AccountId,
+                                    transitionId, expectedRebirths, transitionClass, context.RequestAborted);
                                 response = transformed is null
                                     ? JsonSerializer.Serialize(new { status = "RebornDenied" })
                                     : JsonSerializer.Serialize(new { status = "RebornCompleted",
@@ -734,6 +733,12 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                     : new { health = vitals.Health, maxHealth = vitals.MaxHealth, defeated = vitals.Defeated } }
             : projection;
     }
+
+    private static Task<GameCharacter?> ExecuteRebornAsync(WorldSessionRegistry world,
+        PostgresCharacterStore characters, string accountId, Guid characterId, int expectedRebirths,
+        PlayableClass chosenClass, CancellationToken cancellationToken) =>
+        world.TryRunOutOfWorldAsync(characterId, () => characters.TryApplyGmtestRebirthAsync(
+            accountId, characterId, expectedRebirths, chosenClass, cancellationToken));
 
     private static Guid ReadGuid(JsonElement root,string property) =>
         root.TryGetProperty(property,out var field) && field.ValueKind==JsonValueKind.String &&
