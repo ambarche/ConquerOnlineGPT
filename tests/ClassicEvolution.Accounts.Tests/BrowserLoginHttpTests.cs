@@ -1502,8 +1502,8 @@ public sealed class BrowserLoginHttpTests
         using var bad=await Login(b.Login,b.Id);
         using var duplicate=await Login(a.Login,a.Id);
         await Command(good,shield,"RetainedMagicShieldDenied");
-        await Command(good,new {action="enterWorld"},"WorldEntered");
-        await Command(bad,new {action="enterWorld"},"WorldEntered");
+        Assert.True((await Command(good,new {action="enterWorld"},"WorldEntered")).GetProperty("retainedMagicShieldEnabled").GetBoolean());
+        Assert.False((await Command(bad,new {action="enterWorld"},"WorldEntered")).GetProperty("retainedMagicShieldEnabled").GetBoolean());
         await Command(bad,shield,"RetainedMagicShieldDenied");
         await Command(duplicate,new {action="enterWorld"},"Error");
         await Command(duplicate,shield,"RetainedMagicShieldDenied");
@@ -1537,6 +1537,52 @@ public sealed class BrowserLoginHttpTests
         await reconnect.CloseAsync(WebSocketCloseStatus.NormalClosure,"fixture complete",ct);
         await bad.CloseAsync(WebSocketCloseStatus.NormalClosure,"fixture complete",ct);
         await duplicate.CloseAsync(WebSocketCloseStatus.NormalClosure,"fixture complete",ct);
+
+        if(!string.IsNullOrEmpty(Environment.GetEnvironmentVariable("GMTEST_CHROME_BIN")))
+        {
+            var eligibleUi=await Create("rs-c-",true);
+            var unlearnedUi=await Create("rs-d-",false);
+            string workspace=Environment.GetEnvironmentVariable("GITHUB_WORKSPACE")
+                ?? throw new InvalidOperationException("Browser probe workspace required.");
+            var start=new ProcessStartInfo("node")
+            {
+                UseShellExecute=false, RedirectStandardOutput=true, RedirectStandardError=true
+            };
+            start.ArgumentList.Add(Path.Combine(workspace,"tests","ClassicEvolution.Accounts.Tests","npc-browser-probe.cjs"));
+            start.Environment["CQ_SHIELD_URL"]=$"http://127.0.0.1:{port}/login";
+            start.Environment["CQ_SHIELD_LOGIN"]=eligibleUi.Login;
+            start.Environment["CQ_SHIELD_UNLEARNED_LOGIN"]=unlearnedUi.Login;
+            start.Environment["CQ_SHIELD_PASSWORD"]=password;
+            using var browser=Process.Start(start) ?? throw new InvalidOperationException("Chrome probe did not start.");
+            var stdout=browser.StandardOutput.ReadToEndAsync();
+            var stderr=browser.StandardError.ReadToEndAsync();
+            using var timeout=new CancellationTokenSource(TimeSpan.FromSeconds(75));
+            try
+            {
+                // Wait for the actual UI movement before advancing time. Otherwise
+                // startup time could expire the shield before the controlled hit.
+                bool absorbed=false;
+                while(!browser.HasExited && !absorbed)
+                {
+                    // A real hit is possible only for the newly entered adjacent character.
+                    // Advance in small increments, below the five-second shield duration.
+                    clock.Advance(TimeSpan.FromMilliseconds(100));
+                    var hit=world.TickTestMonsterAi();
+                    if(hit is not null)
+                    {
+                        Assert.Equal(0,hit.Damage);
+                        absorbed=true;
+                    }
+                    if(!absorbed) await Task.Delay(100,timeout.Token);
+                }
+                await browser.WaitForExitAsync(timeout.Token);
+                Assert.True(absorbed,"Chrome character never absorbed a hit.");
+            }
+            finally { if(!browser.HasExited) browser.Kill(entireProcessTree:true); }
+            string output=await stdout, errors=await stderr;
+            Assert.True(browser.ExitCode==0,"Chrome retained Shield probe failed: "+errors);
+            Assert.Contains("RETAINED_SHIELD_CHROME_PASS",output);
+        }
     }
 
     [Fact]
