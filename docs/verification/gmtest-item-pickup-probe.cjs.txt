@@ -1,0 +1,67 @@
+const fs=require('fs'),path=require('path'),cp=require('child_process'),net=require('net'),crypto=require('crypto');
+const base=path.dirname(__dirname),root=__dirname,join=(...p)=>path.join(base,...p),dotnet=join('dotnet-portable','dotnet.exe');
+const env={...process.env},wait=ms=>new Promise(r=>setTimeout(r,ms));const sockets=[];
+function check(x,m){if(!x)throw Error(m);}
+function run(exe,args){const r=cp.spawnSync(exe,args,{env,stdio:'inherit',windowsHide:true,timeout:60000});check(r.status===0,'Subprocess failed '+path.basename(exe)+' exit '+r.status);}
+function port(){return new Promise((resolve,reject)=>{const s=net.createServer();s.on('error',reject);s.listen(0,'127.0.0.1',()=>{const p=s.address().port;s.close(()=>resolve(p));});});}
+function receive(ws){return new Promise((resolve,reject)=>{const t=setTimeout(()=>{clean();reject(Error('WebSocket reply timeout'));},5000);const clean=()=>{clearTimeout(t);ws.removeEventListener('message',msg);ws.removeEventListener('close',closed);ws.removeEventListener('error',closed);};const msg=e=>{clean();try{resolve(JSON.parse(e.data));}catch(err){reject(err);}};const closed=()=>{clean();reject(Error('WebSocket closed'));};ws.addEventListener('message',msg);ws.addEventListener('close',closed);ws.addEventListener('error',closed);});}
+async function send(ws,msg,status){const reply=receive(ws);ws.send(JSON.stringify(msg));const r=await reply;check(r.status===status,'Expected '+status+' received '+r.status);return r;}
+async function enter(origin,account,existingId=null){
+ const res=await fetch(origin+'/api/login',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({login:account.login,password:account.pass})});check(res.ok,'Login failed');const {handoffToken}=await res.json();const ws=new WebSocket(origin.replace('http:','ws:')+'/session',{headers:{Origin:origin}});sockets.push(ws);
+ await new Promise((resolve,reject)=>{const t=setTimeout(()=>reject(Error('open timeout')),5000);ws.addEventListener('open',()=>{clearTimeout(t);resolve();},{once:true});ws.addEventListener('error',()=>{clearTimeout(t);reject(Error('open refused'));},{once:true});});
+ await send(ws,{handoffToken},'Connected');const characterId=existingId??(await send(ws,{action:'createCharacter',name:'R'+crypto.randomBytes(5).toString('hex'),className:'Trojan'},'CharacterCreated')).character.id;await send(ws,{action:'selectCharacter',characterId},'CharacterSelected');const w=await send(ws,{action:'enterWorld'},'WorldEntered');check(w.mapId===1002,'Wrong map');return {ws,w,characterId};
+}
+const monster=v=>v.viewport.entities.find(e=>e.kind==='monster');
+async function view(c){return send(c.ws,{action:'worldView'},'WorldView');}
+async function move(c,dir){c.w=await send(c.ws,{action:'move',direction:dir},'WorldMoved');}
+async function hit(c,id,ok=true){return send(c.ws,{action:'attackMonster',entityId:id},ok?'MonsterHit':'MonsterAttackDenied');}
+async function main(){let child;try{
+ const db='classic_pickup_'+crypto.randomBytes(6).toString('hex');env.PGPASSWORD=fs.readFileSync(join('PrivateGMTestPostgres18_20261125','initdb-password.private'),'utf8').trim();
+ run(join('postgres-core-portable','pgsql','bin','createdb.exe'),['-h','127.0.0.1','-p','15432','-U','postgres','-T','template0',db]);
+ env.CLASSIC_EVOLUTION_GMTEST_DATABASE='Host=127.0.0.1;Port=15432;Database='+db+';Username=postgres;Password='+env.PGPASSWORD;
+ const seed=join('Walking-19ad3f5','tools','OwnerPreviewSeed','bin','Release','net10.0','ClassicEvolution.GMTestPhysicalProcessProbe.dll'),accounts=[];
+ for(let i=0;i<2;i++){const note=path.join(root,'account-'+i+'-'+db+'.private');run(dotnet,[seed,note]);const lines=fs.readFileSync(note,'utf8').split(/\r?\n/);accounts.push({login:lines.find(x=>x.startsWith('Login: ')).slice(7),pass:lines.find(x=>x.startsWith('Password: ')).slice(10)});}
+ for(const flag of ['TEST_ENTITIES','TEST_COMBAT'])env['CLASSIC_EVOLUTION_GMTEST_'+flag]='1';
+ for(const flag of ['MONSTER_ATTACK_SECONDS','REVIVE_SECONDS','MONSTER_CHASE_RADIUS'])delete env['CLASSIC_EVOLUTION_GMTEST_'+flag];
+ env.CLASSIC_EVOLUTION_GMTEST_RESPAWN_SECONDS='3';
+ const pids=[];
+ async function launch(source,tag){
+  const browser=await port();let transport=await port();while(transport===browser)transport=await port();
+  const origin='http://127.0.0.1:'+browser,log=fs.openSync(path.join(root,'server-'+db+'-'+tag+'.log'),'w'),err=fs.openSync(path.join(root,'server-'+db+'-'+tag+'.err'),'w');
+  child=cp.spawn(dotnet,[path.join(source,'src','ClassicEvolution.Server','bin','Release','net10.0','ClassicEvolution.Server.dll'),'--run','--listen-port',String(transport),'--browser-login-port',String(browser),'--server-config',path.join(source,'config','server.json'),'--realm-config',path.join(source,'config','realms','gmtest.json'),'--gmtest-5517-client-root','D:\\CQ GPT\\5517 client'],{env,cwd:source,stdio:['ignore',log,err],windowsHide:true});fs.closeSync(log);fs.closeSync(err);
+  let ready=false;for(let i=0;i<80;i++){if(child.exitCode!==null)throw Error('Server exited '+child.exitCode);try{if((await fetch(origin+'/login')).status===200){ready=true;break;}}catch{}await wait(150);}check(ready,'Server not ready '+tag);pids.push(child.pid);return origin;
+ }
+ async function stop(){for(const s of sockets)s.close();if(child&&child.exitCode===null){child.kill();await new Promise(r=>child.once('exit',r));}child=null;}
+ function sql(query){const p=cp.spawnSync(join('postgres-core-portable','pgsql','bin','psql.exe'),['-X','-h','127.0.0.1','-p','15432','-U','postgres','-d',db,'-At','-c',query],{env,encoding:'utf8',windowsHide:true,timeout:10000});check(p.status===0,'SQL verification failed');return p.stdout.trim();}
+ delete env.CLASSIC_EVOLUTION_GMTEST_KILL_EXP;delete env.CLASSIC_EVOLUTION_GMTEST_LEVEL_THRESHOLDS;env.CLASSIC_EVOLUTION_GMTEST_DROP_TOKEN='1';
+ delete env.CLASSIC_EVOLUTION_GMTEST_INVENTORY_SLOTS;
+ const old=await launch(join('GroundDrop-8658863'),'old');
+ const oa=await enter(old,accounts[0]),ob=await enter(old,accounts[1]);const m=monster(oa.w),dx=m.x-oa.w.x,dy=m.y-oa.w.y;
+ const near=dx===2?'east':dx===-2?'west':dy===2?'south':'north',away=({north:'south',south:'north',east:'west',west:'east'})[near];
+ await move(oa,near);await hit(oa,m.id);await hit(oa,m.id);const oldDrop=(await hit(oa,m.id)).drop;
+ check(sql("SELECT count(*) FROM classic_evolution_schema_migrations WHERE version=5")==='0','old schema');
+ await stop();env.CLASSIC_EVOLUTION_GMTEST_INVENTORY_SLOTS='1';
+ const origin=await launch(root,'pickup');
+ const a=await enter(origin,accounts[0],oa.characterId),b=await enter(origin,accounts[1],ob.characterId);
+ const list=async c=>(await send(c.ws,{action:'listGroundDrops'},'GroundDrops')).drops;
+ const inv=async c=>(await send(c.ws,{action:'listInventory',characterId:a.characterId},'Inventory')).items;
+ const pick=(c,id,status)=>send(c.ws,{action:'pickupItem',itemId:id,characterId:a.characterId,x:m.x,y:m.y,slot:15},status);
+ check((await list(a)).some(d=>d.id===oldDrop.id),'migration retained ground identity');check((await inv(a)).length===0,'empty initial inventory');
+ await pick(a,oldDrop.id,'PickupDenied');await move(b,near);await pick(b,oldDrop.id,'PickupDenied');
+ await move(a,near);const picked=(await pick(a,oldDrop.id,'ItemPickedUp')).item;
+ check(picked.id===oldDrop.id&&picked.slot===0,'same id slot 0');
+ check(!(await list(b)).some(d=>d.id===oldDrop.id),'removed from ground');
+ check((await pick(a,oldDrop.id,'ItemPickedUp')).item.id===oldDrop.id,'replay same item');
+ check((await inv(a)).length===1&&(await inv(b)).length===0,'isolated inventory');
+ const current=monster(await view(a));await hit(a,current.id);await hit(a,current.id);const nextDrop=(await hit(a,current.id)).drop;
+ await pick(a,nextDrop.id,'PickupDenied');check((await list(b)).some(d=>d.id===nextDrop.id),'full inventory preserves drop');
+ check(sql("SELECT count(*)||':'||count(inventory_slot)||':'||count(DISTINCT item_id) FROM gmtest_ground_items")==='2:1:2','exclusive location');
+ await send(a.ws,{action:'leaveWorld'},'WorldLeft');await pick(a,oldDrop.id,'PickupDenied');await send(a.ws,{action:'listInventory'},'InventoryDenied');
+ await stop();const restarted=await launch(root,'restart');
+ const ra=await enter(restarted,accounts[0],a.characterId),rb=await enter(restarted,accounts[1],b.characterId);
+ check((await inv(ra)).length===1&&(await inv(ra))[0].id===oldDrop.id&&(await inv(rb)).length===0,'restart inventory');
+ const ground=await list(rb);check(ground.length===1&&ground[0].id===nextDrop.id,'restart ground');
+ check((await pick(ra,oldDrop.id,'ItemPickedUp')).item.slot===0,'durable replay');
+ const result={status:'PASS',serverPids:pids,clients:2,map:1002,transport:'HTTP+WebSocket',migration:'4 to 5',capacity:1,groundCount:1,inventoryCount:1,uniqueItems:2,sameId:true,distantDenied:true,foreignDenied:true,duplicateIdempotent:true,fullInventoryPreservedDrop:true,staleLeaseDenied:true,restartPersisted:true,forgedFieldsIgnored:true};fs.writeFileSync(path.join(root,'pickup-proof.json'),JSON.stringify(result,null,2));console.log(JSON.stringify(result));
+ }finally{for(const s of sockets)s.close();if(child&&child.exitCode===null){child.kill();await new Promise(r=>child.once('exit',r));}console.log('Owner HTTP='+(await fetch('http://127.0.0.1:18080/login')).status);}}
+main().catch(e=>{console.error(e.message);process.exitCode=2;});

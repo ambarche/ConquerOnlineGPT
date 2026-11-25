@@ -1,0 +1,68 @@
+{
+  "date": "2026-11-25",
+  "initialSource": "dfaf4e83b0bd993d76e52d20ddd3442f36b11932",
+  "testedSource": "d9cf8f45f5d2c74378a0ed85c459b9454221d0df",
+  "merge": "6cc7b11d36cf000c977474a7d8d986eff44727be",
+  "reference": {
+    "source": "Albetros 1.1",
+    "path": "Albetros.Game/Packet/PacketHandler.cs",
+    "lines": "1377–1423",
+    "sha256": "930d8032d8e7e91c321aa1eb0fd92b8873030da6ab05a391c63b1ac31ccd1aa9",
+    "reuse": "Behavior only, no legacy code/assets or capacity copied"
+  },
+  "ci": {
+    "run": 45640458118,
+    "job": 139297305071,
+    "result": "PASS",
+    "groups": [
+      29,
+      11,
+      3,
+      8
+    ],
+    "test": "PickupPreservesIdentityAndSerializesSlotsWithDurableReplay"
+  },
+  "windows": {
+    "build": "0 warnings/errors",
+    "serverPids": [
+      24912,
+      5768,
+      23792
+    ],
+    "clients": 2,
+    "map": 1002,
+    "transport": "HTTP+WebSocket",
+    "migration": "4 to 5",
+    "capacity": 1,
+    "groundCount": 1,
+    "inventoryCount": 1,
+    "uniqueItems": 2,
+    "sameId": true,
+    "distantDenied": true,
+    "foreignDenied": true,
+    "duplicateIdempotent": true,
+    "fullInventoryPreservedDrop": true,
+    "staleLeaseDenied": true,
+    "restartPersisted": true,
+    "forgedFieldsIgnored": true,
+    "ownerHTTP": 200,
+    "isolatedDatabase": true,
+    "serverProcessesStopped": true,
+    "scriptSha256": "30c765d7db4066c19aedd3e70a048dfeb06725540a14e381b17e825f33de9e5c",
+    "verifiedChangedSourceGitBlobs": [
+      "000f541323ce48e425a85b030c2cb94fc405bbcc",
+      "d6af3032ac5f5139775c9b099523ce06f85322b9",
+      "b5e73b6a40833b919f90dd97892c65b3a6e75308",
+      "5c32f850ba4ff9c75a17d1c9db8e0d79ecc6e7c4",
+      "cc683810ca969d4431be65549d1ca011e7caedcf"
+    ]
+  },
+  "limits": [
+    "one-way test pickup and readback only",
+    "no full kernel, production capacity policy or graphical inventory",
+    "combined EXP/loot disabled",
+    "synchronous settlement, process-local monster",
+    "owner unchanged",
+    "no full snapshot hash audit"
+  ]
+}
