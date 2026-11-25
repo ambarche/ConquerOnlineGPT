@@ -1,3 +1,4 @@
+using ClassicEvolution.Gameplay.Items;
 using ClassicEvolution.Gameplay;
 
 namespace ClassicEvolution.World;
@@ -21,7 +22,7 @@ public sealed record WorldEntity(uint Id, WorldEntityKind Kind, string Name, uin
 // Presentation-only bounded counterattack cue; not player damage or production AI.
 public sealed record GmtestMonsterResponse(int Sequence, int TargetX, int TargetY);
 public sealed record GmtestMonsterHit(uint EntityId, int Damage, int Health, int MaxHealth, bool Defeated,
-    long? ExperienceAwarded = null, long? TotalExperience = null, int? Level = null);
+    long? ExperienceAwarded = null, long? TotalExperience = null, int? Level = null, TestGroundItem? Drop = null);
 public sealed record GmtestNpcDialogue(uint EntityId, string Title, string Text);
 public sealed record GmtestPlayerVitals(int Health, int MaxHealth, bool Defeated,
     Guid? DeathId = null, bool ReviveReady = false);
@@ -43,6 +44,8 @@ public sealed class WorldSessionRegistry
     private readonly Func<Guid, Guid, long, (int Level, long Experience)?>? _settleTestExperience;
     private Guid _testKillGrant = Guid.NewGuid();
     private Guid? _testKillRecipient;
+    private readonly Func<TestDropIntent, TestGroundItem?>? _createTestDrop;
+    private TestDropIntent? _pendingDrop;
     private readonly bool _pheasantResponse;
     private readonly TimeSpan? _testRespawnDelay;
     private readonly TimeProvider _clock;
@@ -69,7 +72,8 @@ public sealed class WorldSessionRegistry
         bool enablePheasantResponse = false, TimeSpan? testRespawnDelay = null,
         TimeProvider? clock = null, TimeSpan? testAttackInterval = null,
         TimeSpan? testReviveDelay = null, int? testChaseRadius = null,
-        long? testKillExperience = null, Func<Guid, Guid, long, (int Level, long Experience)?>? settleTestExperience = null)
+        long? testKillExperience = null, Func<Guid, Guid, long, (int Level, long Experience)?>? settleTestExperience = null,
+        Func<TestDropIntent, TestGroundItem?>? createTestDrop = null)
     {
         _entryPoint = verifiedEntryPoint ??
             new WorldEntryLocation(0, TestScene, 0, 0, "static-gmtest-sandbox");
@@ -92,6 +96,9 @@ public sealed class WorldSessionRegistry
             throw new ArgumentException("Test kill EXP requires combat, an explicit amount, and a durable settlement owner.");
         _testKillExperience = testKillExperience;
         _settleTestExperience = settleTestExperience;
+        if (createTestDrop is not null && (!enableTestCombat || testKillExperience.HasValue))
+            throw new ArgumentException("Test drop requires combat and isolated loot-only settlement.");
+        _createTestDrop = createTestDrop;
         if (enablePheasantPreview && (!enableTestEntities || !enableTestCombat))
             throw new ArgumentException("Pheasant preview requires enabled test combat and entities.");
         if (enablePheasantResponse && !enablePheasantPreview)
@@ -317,6 +324,14 @@ public sealed class WorldSessionRegistry
                 progress = _settleTestExperience!(_testKillGrant, current.CharacterId, amount);
                 if (!progress.HasValue) return null; // fail closed; no death acknowledged
             }
+            TestGroundItem? drop = null;
+            if (remaining == 0 && _createTestDrop is not null)
+            {
+                _pendingDrop ??= new TestDropIntent(_testKillGrant, current.CharacterId, monster.MapId, monster.X, monster.Y);
+                if (_pendingDrop.CharacterId != current.CharacterId) return null;
+                drop = _createTestDrop(_pendingDrop);
+                if (drop is null) return null;
+            }
             // A surviving Pheasant responds once per accepted hit. The bounded sequence
             // is derived from authoritative HP; invalid or lethal hits emit no cue.
             var response = _pheasantResponse && remaining > 0
@@ -328,7 +343,7 @@ public sealed class WorldSessionRegistry
                 if (_testRespawnDelay.HasValue) _testMonsterDeathTimestamp = _clock.GetTimestamp();
             }
             return new GmtestMonsterHit(monster.Id, hp - remaining, remaining, max, remaining == 0,
-                progress.HasValue ? _testKillExperience : null, progress?.Experience, progress?.Level);
+                progress.HasValue ? _testKillExperience : null, progress?.Experience, progress?.Level, drop);
         }
     }
 
@@ -351,6 +366,7 @@ public sealed class WorldSessionRegistry
         _testMonsterDeathTimestamp = null;
         _testKillGrant = Guid.NewGuid();
         _testKillRecipient = null;
+        _pendingDrop = null;
         _lastTestAttackTimestamp = _clock.GetTimestamp();
     }
 
@@ -369,6 +385,7 @@ public sealed class WorldSessionRegistry
             _lastTestAttackTimestamp = _clock.GetTimestamp(); // no catch-up burst
             var monster = _entities.FirstOrDefault(e => e.Kind == WorldEntityKind.Monster && e.Health > 0);
             if (monster is null) return null;
+            if (_pendingDrop is not null) return null; // freeze until reserved lethal settlement succeeds
             var target = _testChaseRadius is int radius
                 ? SelectTestChaseTarget(monster, radius)
                 : _byCharacter.Values

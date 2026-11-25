@@ -1,0 +1,8 @@
+namespace ClassicEvolution.Gameplay.Items;
+
+// GMTest-only ground location, reserved character and server-issued kill operation.
+public sealed record TestDropIntent(Guid GrantId, Guid CharacterId, uint MapId, int X, int Y);
+public sealed record TestGroundItem(Guid ItemId, TestDropIntent Intent)
+{
+    public const string Name = "GMTest Loot Token";
+}
