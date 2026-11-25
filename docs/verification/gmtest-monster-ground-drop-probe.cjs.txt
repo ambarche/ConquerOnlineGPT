@@ -1,0 +1,61 @@
+const fs=require('fs'),path=require('path'),cp=require('child_process'),net=require('net'),crypto=require('crypto');
+const base=path.dirname(__dirname),root=__dirname,join=(...p)=>path.join(base,...p),dotnet=join('dotnet-portable','dotnet.exe');
+const env={...process.env},wait=ms=>new Promise(r=>setTimeout(r,ms));const sockets=[];
+function check(x,m){if(!x)throw Error(m);}
+function run(exe,args){const r=cp.spawnSync(exe,args,{env,stdio:'inherit',windowsHide:true,timeout:60000});check(r.status===0,'Subprocess failed '+path.basename(exe)+' exit '+r.status);}
+function port(){return new Promise((resolve,reject)=>{const s=net.createServer();s.on('error',reject);s.listen(0,'127.0.0.1',()=>{const p=s.address().port;s.close(()=>resolve(p));});});}
+function receive(ws){return new Promise((resolve,reject)=>{const t=setTimeout(()=>{clean();reject(Error('WebSocket reply timeout'));},5000);const clean=()=>{clearTimeout(t);ws.removeEventListener('message',msg);ws.removeEventListener('close',closed);ws.removeEventListener('error',closed);};const msg=e=>{clean();try{resolve(JSON.parse(e.data));}catch(err){reject(err);}};const closed=()=>{clean();reject(Error('WebSocket closed'));};ws.addEventListener('message',msg);ws.addEventListener('close',closed);ws.addEventListener('error',closed);});}
+async function send(ws,msg,status){const reply=receive(ws);ws.send(JSON.stringify(msg));const r=await reply;check(r.status===status,'Expected '+status+' received '+r.status);return r;}
+async function enter(origin,account,existingId=null){
+ const res=await fetch(origin+'/api/login',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({login:account.login,password:account.pass})});check(res.ok,'Login failed');const {handoffToken}=await res.json();const ws=new WebSocket(origin.replace('http:','ws:')+'/session',{headers:{Origin:origin}});sockets.push(ws);
+ await new Promise((resolve,reject)=>{const t=setTimeout(()=>reject(Error('open timeout')),5000);ws.addEventListener('open',()=>{clearTimeout(t);resolve();},{once:true});ws.addEventListener('error',()=>{clearTimeout(t);reject(Error('open refused'));},{once:true});});
+ await send(ws,{handoffToken},'Connected');const characterId=existingId??(await send(ws,{action:'createCharacter',name:'R'+crypto.randomBytes(5).toString('hex'),className:'Trojan'},'CharacterCreated')).character.id;await send(ws,{action:'selectCharacter',characterId},'CharacterSelected');const w=await send(ws,{action:'enterWorld'},'WorldEntered');check(w.mapId===1002,'Wrong map');return {ws,w,characterId};
+}
+const monster=v=>v.viewport.entities.find(e=>e.kind==='monster');
+async function view(c){return send(c.ws,{action:'worldView'},'WorldView');}
+async function move(c,dir){c.w=await send(c.ws,{action:'move',direction:dir},'WorldMoved');}
+async function hit(c,id,ok=true){return send(c.ws,{action:'attackMonster',entityId:id},ok?'MonsterHit':'MonsterAttackDenied');}
+async function main(){let child;try{
+ const db='classic_drop_'+crypto.randomBytes(6).toString('hex');env.PGPASSWORD=fs.readFileSync(join('PrivateGMTestPostgres18_20261125','initdb-password.private'),'utf8').trim();
+ run(join('postgres-core-portable','pgsql','bin','createdb.exe'),['-h','127.0.0.1','-p','15432','-U','postgres','-T','template0',db]);
+ env.CLASSIC_EVOLUTION_GMTEST_DATABASE='Host=127.0.0.1;Port=15432;Database='+db+';Username=postgres;Password='+env.PGPASSWORD;
+ const seed=join('Walking-19ad3f5','tools','OwnerPreviewSeed','bin','Release','net10.0','ClassicEvolution.GMTestPhysicalProcessProbe.dll'),accounts=[];
+ for(let i=0;i<2;i++){const note=path.join(root,'account-'+i+'-'+db+'.private');run(dotnet,[seed,note]);const lines=fs.readFileSync(note,'utf8').split(/\r?\n/);accounts.push({login:lines.find(x=>x.startsWith('Login: ')).slice(7),pass:lines.find(x=>x.startsWith('Password: ')).slice(10)});}
+ for(const flag of ['TEST_ENTITIES','TEST_COMBAT'])env['CLASSIC_EVOLUTION_GMTEST_'+flag]='1';
+ for(const flag of ['MONSTER_ATTACK_SECONDS','REVIVE_SECONDS','MONSTER_CHASE_RADIUS'])delete env['CLASSIC_EVOLUTION_GMTEST_'+flag];
+ env.CLASSIC_EVOLUTION_GMTEST_RESPAWN_SECONDS='3';
+ const pids=[];
+ async function launch(source,tag){
+  const browser=await port();let transport=await port();while(transport===browser)transport=await port();
+  const origin='http://127.0.0.1:'+browser,log=fs.openSync(path.join(root,'server-'+db+'-'+tag+'.log'),'w'),err=fs.openSync(path.join(root,'server-'+db+'-'+tag+'.err'),'w');
+  child=cp.spawn(dotnet,[path.join(source,'src','ClassicEvolution.Server','bin','Release','net10.0','ClassicEvolution.Server.dll'),'--run','--listen-port',String(transport),'--browser-login-port',String(browser),'--server-config',path.join(source,'config','server.json'),'--realm-config',path.join(source,'config','realms','gmtest.json'),'--gmtest-5517-client-root','D:\\CQ GPT\\5517 client'],{env,cwd:source,stdio:['ignore',log,err],windowsHide:true});fs.closeSync(log);fs.closeSync(err);
+  let ready=false;for(let i=0;i<80;i++){if(child.exitCode!==null)throw Error('Server exited '+child.exitCode);try{if((await fetch(origin+'/login')).status===200){ready=true;break;}}catch{}await wait(150);}check(ready,'Server not ready '+tag);pids.push(child.pid);return origin;
+ }
+ async function stop(){for(const s of sockets)s.close();if(child&&child.exitCode===null){child.kill();await new Promise(r=>child.once('exit',r));}child=null;}
+ function sql(query){const p=cp.spawnSync(join('postgres-core-portable','pgsql','bin','psql.exe'),['-X','-h','127.0.0.1','-p','15432','-U','postgres','-d',db,'-At','-c',query],{env,encoding:'utf8',windowsHide:true,timeout:10000});check(p.status===0,'SQL verification failed');return p.stdout.trim();}
+ delete env.CLASSIC_EVOLUTION_GMTEST_KILL_EXP;delete env.CLASSIC_EVOLUTION_GMTEST_LEVEL_THRESHOLDS;env.CLASSIC_EVOLUTION_GMTEST_DROP_TOKEN='1';
+ const origin=await launch(root,'drop');
+ const a=await enter(origin,accounts[0]),b=await enter(origin,accounts[1]);const m=monster(a.w);
+ const list=async c=>(await send(c.ws,{action:'listGroundDrops',x:99999,characterId:a.characterId},'GroundDrops')).drops;
+ check((await list(a)).length===0,'initial ground empty');await hit(a,m.id,false);
+ for(const c of [a,b]){const dx=m.x-c.w.x,dy=m.y-c.w.y;check(Math.abs(dx)+Math.abs(dy)===2,'expected near spawn');await move(c,dx===2?'east':dx===-2?'west':dy===2?'south':'north');}
+ const first=await hit(a,m.id),second=await hit(b,m.id);
+ check(!first.drop&&!second.drop&&(await list(b)).length===0,'nonlethal no drop');
+ const killed=await send(a.ws,{action:'attackMonster',entityId:m.id,itemId:crypto.randomUUID(),characterId:b.characterId,x:99999,y:99999},'MonsterHit');
+ check(killed.defeated&&killed.drop.reservedForYou&&killed.drop.x===m.x&&killed.drop.y===m.y,'server drop');
+ const id=killed.drop.id;
+ const observed=(await list(b)).find(x=>x.id===id);check(observed&&!observed.reservedForYou&&!('characterId' in observed),'peer visible not owner');
+ await hit(b,m.id,false);await hit(a,m.id,false);
+ check(sql("SELECT count(*) FROM gmtest_ground_items")==='1','exactly one drop');
+ await wait(3200);const next=monster(await view(b));check(next.id===m.id+1&&next.health===3,'respawn');await hit(a,m.id,false);
+ await hit(a,next.id);await hit(a,next.id);const secondKill=await hit(b,next.id);
+ check(secondKill.drop.id!==id&&secondKill.drop.reservedForYou,'new item identity');
+ check(sql("SELECT count(*)||':'||count(DISTINCT item_id)||':'||count(DISTINCT grant_id) FROM gmtest_ground_items")==='2:2:2','unique items and grants');
+ await send(a.ws,{action:'leaveWorld'},'WorldLeft');await send(a.ws,{action:'listGroundDrops'},'GroundDropsDenied');
+ await stop();const restarted=await launch(root,'restart');
+ const ra=await enter(restarted,accounts[0],a.characterId),rb=await enter(restarted,accounts[1],b.characterId);
+ const aa=await list(ra),bb=await list(rb);
+ check(aa.length===2&&bb.length===2&&aa.find(x=>x.id===id).reservedForYou&&!bb.find(x=>x.id===id).reservedForYou&&bb.find(x=>x.id===secondKill.drop.id).reservedForYou,'durable reservation and visibility');
+ const result={status:'PASS',serverPids:pids,clients:2,map:1002,transport:'HTTP+WebSocket',items:2,uniqueIds:2,uniqueGrants:2,dropPosition:{x:m.x,y:m.y},nonlethalNoDrop:true,duplicateDenied:true,forgedFieldsIgnored:true,peerVisible:true,reservationsPreserved:true,staleLeaseDenied:true,restartPersisted:true};fs.writeFileSync(path.join(root,'drop-proof.json'),JSON.stringify(result,null,2));console.log(JSON.stringify(result));
+ }finally{for(const s of sockets)s.close();if(child&&child.exitCode===null){child.kill();await new Promise(r=>child.once('exit',r));}console.log('Owner HTTP='+(await fetch('http://127.0.0.1:18080/login')).status);}}
+main().catch(e=>{console.error(e.message);process.exitCode=2;});

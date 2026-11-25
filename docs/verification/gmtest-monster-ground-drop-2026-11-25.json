@@ -1,0 +1,75 @@
+{
+  "date": "2026-11-25",
+  "runtimeSource": "86588634fbce65ed89a7dd4d403caaee02010943",
+  "testedSource": "e830f4c18dda9017b5bf972fb621b97fcba2c589",
+  "merge": "bcb7ae1aee46fba807684c1ae0c04b7517bd56e0",
+  "reference": {
+    "source": "Albetros 1.1",
+    "path": "Albetros.Game/Objects/Monster.cs",
+    "lines": [
+      "137–155",
+      "273–288"
+    ],
+    "sha256": "0f1692e3e7e4a30a928c6b195f2018205ace8fe75aa9246d0793d825b76f1c05",
+    "reuse": "Behavior only; no direct legacy source/assets or rates"
+  },
+  "ci": {
+    "run": 45639486520,
+    "job": 139293824311,
+    "result": "PASS",
+    "groups": [
+      28,
+      11,
+      3,
+      8
+    ],
+    "tests": [
+      "GroundDropGrantIsUniqueReservedAndDurable",
+      "GroundDropIsOnlyCreatedOnLethalHitAndFencesRetryRecipient"
+    ]
+  },
+  "windows": {
+    "build": "0 warnings/errors; locked restore",
+    "serverPids": [
+      25096,
+      17556
+    ],
+    "clients": 2,
+    "map": 1002,
+    "transport": "HTTP+WebSocket",
+    "items": 2,
+    "uniqueIds": 2,
+    "uniqueGrants": 2,
+    "dropPosition": {
+      "x": 430,
+      "y": 382
+    },
+    "nonlethalNoDrop": true,
+    "duplicateDenied": true,
+    "forgedFieldsIgnored": true,
+    "peerVisible": true,
+    "reservationsPreserved": true,
+    "staleLeaseDenied": true,
+    "restartPersisted": true,
+    "ownerHTTP": 200,
+    "isolatedDatabase": true,
+    "serverProcessesStopped": true,
+    "runnerExit": 0,
+    "scriptSha256": "f60d2571e0a063bf4c41a50c543ed242bff78792cbedd486a376c69348596954",
+    "verifiedChangedSourceGitBlobs": [
+      "006519d25748c776974f1fdc4f29e57a658cfef1",
+      "3a779f04b997de7798bdbfe639e3533eb361420e",
+      "20c094d0dbdc685a10835a2706f4329924a467f8",
+      "62d53417871de621d2b1e8f66bddbd08a4ff915d",
+      "f8e376dd51c115a03d03f01a66c6d395359a1e3c"
+    ]
+  },
+  "limits": [
+    "loot-only fixture, mutually exclusive with EXP",
+    "no pickup/inventory or full production item kernel",
+    "no production rate/catalogue or graphical drop test",
+    "synchronous settlement; process-local monster death",
+    "owner unchanged",
+    "no full source snapshot hash audit"
+  ]
+}
