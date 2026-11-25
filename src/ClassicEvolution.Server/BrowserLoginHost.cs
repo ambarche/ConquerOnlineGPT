@@ -71,7 +71,8 @@ public sealed class BrowserLoginHost : IAsyncDisposable
             .Replace("data-inventory=\"off\"", items is not null && testInventoryCapacity.HasValue ? "data-inventory=\"on\"" : "data-inventory=\"off\"")
             .Replace("data-equipment=\"off\"", items is not null && testEquipment && testInventoryCapacity.HasValue ? "data-equipment=\"on\"" : "data-equipment=\"off\"")
             .Replace("data-silver=\"off\"", silverLedger is not null ? "data-silver=\"on\"" : "data-silver=\"off\"")
-            .Replace("data-skill=\"off\"", world.TestSkillEnabled ? "data-skill=\"on\"" : "data-skill=\"off\"");
+            .Replace("data-skill=\"off\"", world.TestSkillEnabled ? "data-skill=\"on\"" : "data-skill=\"off\"")
+            .Replace("data-warehouse=\"off\"", items is not null && testInventoryCapacity.HasValue && warehouseCapacity.HasValue ? "data-warehouse=\"on\"" : "data-warehouse=\"off\"");
         application.MapGet("/login", () => Results.Content(page, "text/html; charset=utf-8"));
         application.MapGet("/gmtest/terrain.png", () => terrainPng is null
             ? (IResult)Results.NotFound() : Results.File(terrainPng, "image/png"));
@@ -777,12 +778,13 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                 <div id="monster-targets" data-skill="off" aria-label="Nearby test monsters"></div>
                 <p id="combat-result" role="status"></p>
                 <p id="silver-balance" data-silver="off" role="status" aria-live="polite" hidden></p>
-                <section id="item-panel" data-items="off" data-inventory="off" data-equipment="off" data-state="idle" hidden aria-label="GMTest items">
+                <section id="item-panel" data-items="off" data-inventory="off" data-equipment="off" data-warehouse="off" data-state="idle" hidden aria-label="GMTest items">
                   <div class="item-heading"><h2>Items</h2><button id="refresh-items" type="button">Refresh</button></div>
                   <p id="item-status" role="status" aria-live="polite"></p>
                   <h3>Nearby ground items</h3><ul id="ground-items"></ul>
                   <div id="inventory-section" hidden><h3 id="inventory-heading">Inventory</h3><ul id="inventory-items"></ul></div>
                   <div id="equipment-section" hidden><h3>Equipment</h3><ul id="equipment-items"></ul></div>
+                  <div id="warehouse-section" hidden><h3>Warehouse</h3><small>Move next to the Test Guide to deposit or withdraw.</small><ul id="warehouse-items"></ul></div>
                   <small>GMTest tokens only. Item ownership and location are confirmed by the server. No equipment stat effects.</small>
                 </section>
                 <section id="npc-dialogue" hidden aria-label="NPC dialogue">
@@ -848,6 +850,8 @@ public sealed class BrowserLoginHost : IAsyncDisposable
           const groundItems=document.getElementById('ground-items');
           const inventoryItems=document.getElementById('inventory-items');
           const equipmentItems=document.getElementById('equipment-items');
+          const warehouseItems=document.getElementById('warehouse-items');
+          const warehouseEnabled=itemPanel.dataset.warehouse==='on';
           const itemEnabled=itemPanel.dataset.items==='on';
           const inventoryEnabled=itemPanel.dataset.inventory==='on';
           const equipmentEnabled=itemPanel.dataset.equipment==='on';
@@ -860,7 +864,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
           function clearItems() {
             itemPending=null; itemQueue=[]; itemRefreshAgain=false;
             itemPanel.hidden=true; itemStatus.textContent='';
-            groundItems.replaceChildren(); inventoryItems.replaceChildren(); equipmentItems.replaceChildren();
+            groundItems.replaceChildren(); inventoryItems.replaceChildren(); equipmentItems.replaceChildren(); warehouseItems.replaceChildren();
             document.getElementById('inventory-heading').textContent='Inventory';
             itemBusy();
           }
@@ -881,7 +885,8 @@ public sealed class BrowserLoginHost : IAsyncDisposable
             itemPanel.hidden=false;
             document.getElementById('inventory-section').hidden=!inventoryEnabled;
             document.getElementById('equipment-section').hidden=!equipmentEnabled;
-            itemQueue=['listGroundDrops',...(inventoryEnabled?['listInventory']:[]),...(equipmentEnabled?['listEquipment']:[])];
+            document.getElementById('warehouse-section').hidden=!warehouseEnabled;
+            itemQueue=['listGroundDrops',...(inventoryEnabled?['listInventory']:[]),...(equipmentEnabled?['listEquipment']:[]),...(warehouseEnabled?['listWarehouse']:[])];
             nextItemRead();
           }
           function renderItems(list, rows, kind, emptyText) {
@@ -902,18 +907,25 @@ public sealed class BrowserLoginHost : IAsyncDisposable
               } else if(kind==='inventory') {
                 detail.textContent='Slot '+(item.slot+1);
                 if(equipmentEnabled) { action='equipItem'; caption='Equip'; }
+              } else if(kind==='warehouse') {
+                detail.textContent='Stored slot '+(item.slot+1);
+                action='withdrawWarehouse'; caption='Withdraw';
               } else {
                 detail.textContent=item.equipmentSlot==='TestAccessory'?'Test accessory':String(item.equipmentSlot);
                 action='unequipItem'; caption='Unequip';
               }
               li.append(label);
-              if(action) {
+              const controls=document.createElement('span');
+              function addAction(command,text) {
                 const button=document.createElement('button'); button.type='button';
-                button.dataset.itemAction=action; button.dataset.itemId=item.id;
-                button.dataset.allowed=allowed?'yes':'no'; button.textContent=caption;
+                button.dataset.itemAction=command; button.dataset.itemId=item.id;
+                button.dataset.allowed=allowed?'yes':'no'; button.textContent=text;
                 if(kind!=='ground') button.dataset.revision=String(item.revision);
-                li.append(button);
+                controls.append(button);
               }
+              if(action) addAction(action,caption);
+              if(kind==='inventory' && warehouseEnabled) addAction('depositWarehouse','Deposit');
+              li.append(controls);
               list.append(li);
             }
             itemBusy();
@@ -936,10 +948,12 @@ public sealed class BrowserLoginHost : IAsyncDisposable
               Inventory:'listInventory',InventoryDenied:'listInventory',
               Equipment:'listEquipment',
               ItemPickedUp:'pickupItem',PickupDenied:'pickupItem',
-              ItemEquipped:'equipItem',ItemUnequipped:'unequipItem'
+              ItemEquipped:'equipItem',ItemUnequipped:'unequipItem',
+              Warehouse:'listWarehouse',ItemDeposited:'depositWarehouse',ItemWithdrawn:'withdrawWarehouse'
             };
             let action=expected[result.status];
             if(result.status==='EquipmentDenied' && ['listEquipment','equipItem','unequipItem'].includes(itemPending)) action=itemPending;
+            if(result.status==='WarehouseDenied' && ['listWarehouse','depositWarehouse','withdrawWarehouse'].includes(itemPending)) action=itemPending;
             if(!action) return false;
             if(!visibleWorld || itemPending!==action) return true;
             itemPending=null;
@@ -949,8 +963,11 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                 'Inventory ('+result.items.length+'/'+result.capacity+')':'Inventory';
               renderItems(inventoryItems,result.items,'inventory',result.status==='Inventory'?'Inventory empty.':'Inventory unavailable.');
             } else if(action==='listEquipment') renderItems(equipmentItems,result.items,'equipment',result.status==='Equipment'?'No equipped item.':'Equipment unavailable.');
+            else if(action==='listWarehouse') renderItems(warehouseItems,result.items,'warehouse',result.status==='Warehouse'?'Warehouse empty.':'Warehouse unavailable.');
             else {
-              const notices={ItemPickedUp:'Item picked up.',ItemEquipped:'Item equipped.',ItemUnequipped:'Item unequipped.',
+              const notices={ItemDeposited:'Item deposited.',ItemWithdrawn:'Item withdrawn.',
+                WarehouseDenied:'Warehouse change denied: check Guide proximity, item revision and capacity.',
+                ItemPickedUp:'Item picked up.',ItemEquipped:'Item equipped.',ItemUnequipped:'Item unequipped.',
                 PickupDenied:'Pickup denied: item unavailable, out of reach, or inventory full.',
                 EquipmentDenied:'Equipment change denied: item or slot unavailable, inventory full, or stale revision.'};
               itemStatus.textContent=notices[result.status]||'Item operation denied.';
