@@ -15,7 +15,9 @@
     "source_snapshot_files": 73,
     "source_snapshot_verified_sha256": 73,
     "baseline_windows_release_build": "PASS, 0 errors, 0 warnings",
-    "source_fix": "5517-only quarantined conflicting duplicate map ID 1067; all other duplicate IDs rejected; legacy reader unchanged"
+    "source_fix": "5517-only quarantined conflicting duplicate map ID 1067; all other duplicate IDs rejected; legacy reader unchanged",
+    "feature_branch": "feature/windows-physical-gmtest-asset-probe-v1",
+    "pull_request_number": 11
   },
   "official_dependencies": [
     {
@@ -99,5 +101,16 @@
     "map_entry": "static GMTest portal only",
     "client_assets_committed": false,
     "third_party_binaries_committed": false
+  },
+  "automated_ci": {
+    "run_id": 45517609068,
+    "job_id": 138880991673,
+    "locked_restore": "PASS",
+    "release_solution_build": "PASS: 0 warnings / 0 errors",
+    "targeted_browser_tests": "12/12 PASS",
+    "external_process_probe_locked_restore": "PASS",
+    "external_probe_release_build": "PASS: 0 warnings / 0 errors",
+    "ci_map_data": "synthetic fixtures",
+    "windows_real_map_data": "physical original 5517 client files"
   }
 }
