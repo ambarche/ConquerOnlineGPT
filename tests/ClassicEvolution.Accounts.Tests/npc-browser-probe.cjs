@@ -56,11 +56,16 @@ async function main(){
       await login(process.env.CQ_STIGMA_LOGIN);
       await until("!"+hidden+" && !document.querySelector('#retained-stigma').disabled && document.querySelector('#player-vitals').textContent==='HP 3/3'",'Stigma available');
       await click('#retained-stigma');
-      await until("document.querySelector('#retained-stigma-state').textContent==='Stigma: Active' && document.querySelector('#retained-stigma').disabled",'Server shield active');
+      await until("document.querySelector('#retained-stigma-state').textContent==='Stigma: Active' && document.querySelector('#retained-stigma').disabled",'Server Stigma active');
       await click('[data-direction=south]');
-      await until("!!document.querySelector('button[data-monster-id=\"2\"]') && !document.querySelector('button[data-monster-id=\"2\"]').disabled",'Adjacent monster');
+      await until("document.querySelector('#world-map').dataset.playerX==='4' && document.querySelector('#world-map').dataset.playerY==='5' && !document.querySelector('[data-direction=south]').disabled && !!document.querySelector('button[data-monster-id=\"2\"]') && !document.querySelector('button[data-monster-id=\"2\"]').disabled",'Authoritative move completed before attack');
       await click('button[data-monster-id="2"]');
-      await until("document.querySelector('#combat-result').textContent==='Hit: 2 damage. HP 1/3.' && document.querySelector('#retained-stigma-state').textContent==='Stigma: Active'",'Authoritative boosted damage');
+      try {
+        await until("document.querySelector('#combat-result').textContent==='Hit: 2 damage. HP 1/3.' && document.querySelector('#retained-stigma-state').textContent==='Stigma: Active'",'Authoritative boosted damage');
+      } catch(error) {
+        const observed=await ev("JSON.stringify({combat:document.querySelector('#combat-result').textContent,status:document.querySelector('#status').textContent,buff:document.querySelector('#retained-stigma-state').textContent,x:document.querySelector('#world-map').dataset.playerX,y:document.querySelector('#world-map').dataset.playerY,moveDisabled:document.querySelector('[data-direction=south]').disabled})");
+        throw Error(error.message+'; observed '+observed);
+      }
       await click('#leave-world');
       await until(hidden+" && document.querySelector('#retained-stigma-state').hidden",'Stigma hidden on exit');
       console.log('RETAINED_STIGMA_CHROME_PASS');
