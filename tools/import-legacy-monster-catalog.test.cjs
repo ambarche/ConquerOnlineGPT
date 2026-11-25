@@ -1,0 +1,14 @@
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict');
+const {parseLegacyMonsterCatalog}=require('./import-legacy-monster-catalog.cjs');
+const tc=["ID","Name","Mesh","Life","AttackMax","AttackMin","AttackRange","ViewRange","Accuracy","Defence","Dodge","SkillType","SkillAccuracy","MagicDefence","AttackSpeed","MoveSpeed","Level","AttackMode","AIType","SizeAdd","DropHelmet","DropNecklace","DropArmor","DropRing","DropWeapon","DropShield","DropBoots","DropHP","DropMP","BonusExp"],sc=["UID","Map","X1","Y1","X2","Y2","MonsterType","AmountPer","AmountMax","Frequency"];
+const schema=(n,c)=>'CREATE TABLE `'+n+'` (\n'+c.map(x=>'`'+x+'` int NOT NULL,').join('\n')+'\n);\n';
+const row=(n,v)=>'INSERT INTO `'+n+'` VALUES ('+v.map(x=>"'"+x+"'").join(', ')+');\n';
+const type=['0007','Fixture Creature','0014','0010',...Array(12).fill('0'),'1',...Array(13).fill('0')];
+const spawn=['9','1002','10','20','12','22','7','1','2','5'];
+const fixture=(t=type,s=spawn)=>schema('monstertype',tc)+row('monstertype',t)+schema('spawns',sc)+row('spawns',s);
+test('joins real-format records and preserves reference-only mode',()=>{const r=parseLegacyMonsterCatalog(fixture());assert.deepEqual(r.counts,{types:1,spawns:1,twinCitySpawns:1,inactiveReferenceSpawns:0});assert.equal(r.mode,'reference-only-not-runtime');assert.equal(r.types[0].id,7);assert.equal(r.types[0].referenceLife,10);assert.equal(r.spawns[0].typeId,7);assert.equal(r.spawns[0].minX,10);});
+test('does not execute other SQL or include unrelated records',()=>{const r=parseLegacyMonsterCatalog('DROP TABLE accounts;\n'+fixture()+"INSERT INTO `accounts` VALUES ('private');\n");assert.equal(r.types.length,1);assert.ok(!JSON.stringify(r).includes('private'));});
+test('rejects wrong schema, malformed rows and duplicate IDs',()=>{assert.throws(()=>parseLegacyMonsterCatalog(fixture().replace('`Mesh`','`Changed`')),/column order/);assert.throws(()=>parseLegacyMonsterCatalog(fixture()+row('monstertype',type)),/Duplicate/);assert.throws(()=>parseLegacyMonsterCatalog(fixture().replace("'0007'","7")),/encoding/);});
+test('rejects orphan references, reversed bounds and amount inversion',()=>{for(const [i,v] of [[6,'8'],[4,'9'],[7,'3']]){const s=[...spawn];s[i]=v;assert.throws(()=>parseLegacyMonsterCatalog(fixture(type,s)));}});
+test('keeps zero-frequency source row as inactive reference, not a live spawn',()=>{const s=[...spawn];s[9]='0';const r=parseLegacyMonsterCatalog(fixture(type,s));assert.equal(r.counts.inactiveReferenceSpawns,1);assert.equal(r.spawns[0].referenceInactive,true);});

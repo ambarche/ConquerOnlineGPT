@@ -76,6 +76,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Test read-only legacy monster catalog importer
+        run: node --test tools/import-legacy-monster-catalog.test.cjs
       - name: Restore locked dependencies
         run: dotnet restore ClassicEvolution.sln --locked-mode
       - name: Build solution

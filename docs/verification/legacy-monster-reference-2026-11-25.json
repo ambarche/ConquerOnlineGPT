@@ -1,0 +1,37 @@
+{
+  "date": "2026-11-25",
+  "drive": {
+    "archive": "5017.7z",
+    "fileId": "1q8A2EDOaZ9V3wmg_Trn3oa371eOYlKLy",
+    "bytes": 262225748,
+    "sha256": "a2815cc521cfd789f7a59943da3a4ae780b2b77cfe2d5af15451ae74e5ec6fef",
+    "version": "5017",
+    "entries": 5794,
+    "npcTypeSections": 503,
+    "monsterModelPaths": 73,
+    "monsterDatSha256": "d7ce7416ce068f9f88c2e0188f78f0b7525039d55e8eb94b21d5f08b8eb4ab2d",
+    "npcIniSha256": "737d20bc0be59118512f88fecc7a7d807da240a538c89efae128f5fb484612c7",
+    "mapDatSha256": "71465411e2a5f74c24741e2855085518b091b6423f47837ff968f463b5d351f5",
+    "limit": "5165.7z exceeds connector cap"
+  },
+  "source": {
+    "repository": "dmgciubotaru/Reduxon",
+    "commit": "84d54ee754ca1449b72c5ac330b193000ee03bda",
+    "path": "SQL/Nov_16_Backup.sql",
+    "gitBlob": "c8bd705cc4abe3c046d63abf8183ad49497de431",
+    "forkLicense": "MIT",
+    "upstreamRights": "UNKNOWN",
+    "proof": "exact parser executed against connector-returned source text",
+    "counts": {
+      "types": 405,
+      "spawns": 1250,
+      "twinCitySpawns": 85,
+      "inactiveReferenceSpawns": 1
+    }
+  },
+  "limits": [
+    "no original SQL/data/art uploaded",
+    "no production spawn activation or stats",
+    "5065-family reference not 5165 verification"
+  ]
+}
