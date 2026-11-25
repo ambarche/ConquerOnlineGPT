@@ -1,0 +1,101 @@
+{
+  "date": "2026-11-25",
+  "source": "5907d839b3d65445410448e44e43c371b72db1df",
+  "merge": "bec87f0373d8340a64dde6c2bd8fccc125660737",
+  "pr": 21,
+  "ci": {
+    "run": 45545138572,
+    "job": 138972821620,
+    "conclusion": "success"
+  },
+  "physical": {
+    "device": "authorized Windows Ambaroski",
+    "snapshot": "75/75 source hashes",
+    "build": "0 errors, 0 warnings",
+    "browser": "Chrome/158.0.8127.37",
+    "profiles": 2,
+    "mapId": 1002,
+    "spritePixels": {
+      "opaque": 899,
+      "matched": 899
+    },
+    "distinctColors": 56991,
+    "opaquePixels": 391010,
+    "spawnPixel": [
+      352,
+      248
+    ],
+    "playerA": [
+      336,
+      256
+    ],
+    "playerB": [
+      368,
+      256
+    ],
+    "peerCoordinates": "PASS",
+    "leave": "PASS",
+    "exitCode": 0,
+    "dbStopped": true,
+    "dbListening": false,
+    "localRoot": "D:\\CQ GPT\\TwinCityEvidence\\Character-c4e6995",
+    "screenshots": [
+      {
+        "file": "character-proof-a.png",
+        "bytes": 643455,
+        "sha256": "c60b899d3e3d81cb1cd5809f83a972d8a51abd351b377ea3f0cf0e246200b708"
+      },
+      {
+        "file": "character-proof-b.png",
+        "bytes": 643590,
+        "sha256": "f2ed57417933bf879ff620e1eb470306a7ce31280f8cd23937ed919b80e3ba23"
+      }
+    ]
+  },
+  "model": {
+    "path": "c3/mesh/001130000.c3",
+    "sha256": "36494e4815c2b849a4c05e58aa855178ada36c4bed3944cd21c79607089b043c",
+    "vertices": 567,
+    "triangles": 762,
+    "mesh": "v_body",
+    "texture": "c3/texture/001130300.dds",
+    "textureSha256": "73933b12c18ec82220b2085b5a3d9194d0e569f573aa1740f9c2bd13df2b44cc",
+    "textureDimensions": [
+      128,
+      128
+    ],
+    "format": "DXT3",
+    "motion": "c3/0001/000/100.c3",
+    "motionSha256": "e8afcce66b02aaf73a55625786d6716352e2c052fd7369ffb98c46f42126d59c",
+    "bones": 81,
+    "idleFrames": 20,
+    "selectedFrame": 0,
+    "nonUnitQuaternionRecords": [
+      0,
+      1
+    ],
+    "spriteDimensions": [
+      128,
+      160
+    ],
+    "nontransparent": 3974,
+    "pngBytes": 5852,
+    "pngSha256": "e89e64fb5e58424cfe7f3cf64fecb0d9e8a63a26969a31c9f88d3c6ef5987053",
+    "localExtractor": "render-character.cjs",
+    "extractorSha256": "0f6f90818ad46ee5a7dd77908f713d32da5002e76c8141a7ced8bba659bf690f",
+    "formatReference": "deklol/Preservation-CO-Client @ 090541d10d8a7d001fe804dd1c23325c344f861d; Apache-2.0 code license, separate asset rights; read-only format reference"
+  },
+  "harness": {
+    "browser": "docs/verification/twin-city-chrome-character-probe.cjs.txt",
+    "process": "docs/verification/twin-city-chrome-visibility-process-probe.cs.txt",
+    "environment": "CLASSIC_EVOLUTION_GMTEST_CHARACTER_PNG points to local character-upright.png; existing verified terrain required"
+  },
+  "limits": [
+    "fixed pose raster, not live 3D",
+    "same body both players",
+    "not native client parity",
+    "no hair, equipment or animation",
+    "original artwork remains local",
+    "non-unit quaternion records not independently validated"
+  ]
+}
