@@ -15,6 +15,7 @@ public sealed record WorldEntryLocation(uint MapId, string Scene, int X, int Y, 
 public sealed record WorldPeer(Guid CharacterId, string Name, int X, int Y);
 public enum WorldEntityKind { Npc, Monster }
 public sealed record WorldEntity(uint Id, WorldEntityKind Kind, string Name, uint MapId, int X, int Y);
+public sealed record GmtestNpcDialogue(uint EntityId, string Title, string Text);
 public sealed record WorldViewport(int OriginX, int OriginY, int Size, string[] Rows,
     WorldPeer[] Peers, bool PeersTruncated, WorldEntity[] Entities, bool EntitiesTruncated);
 
@@ -174,6 +175,29 @@ public sealed class WorldSessionRegistry
             return new WorldViewport(originX, originY, size, rows,
                 peers.Take(peerLimit).ToArray(), peers.Length > peerLimit,
                 entities.Take(entityLimit).ToArray(), entities.Length > entityLimit);
+        }
+    }
+
+    // Read-only GMTest interaction. Resolve the current position and the target
+    // under the same World lock; never trust coordinates or identity from the browser.
+    public GmtestNpcDialogue? GetTestNpcDialogue(WorldEntry? lease, uint entityId)
+    {
+        lock (_gate)
+        {
+            if (_collision is null || lease is null ||
+                !_byCharacter.TryGetValue(lease.CharacterId, out var current) ||
+                current.LeaseId != lease.LeaseId ||
+                current.TransportSessionId != lease.TransportSessionId)
+                return null;
+            var npc = _entities.FirstOrDefault(e => e.Id == entityId &&
+                e.Kind == WorldEntityKind.Npc && e.MapId == current.MapId);
+            // Same tile or one cardinal step only, for this test fixture.
+            // This is not an approved production NPC interaction distance.
+            if (npc is null || Math.Abs(current.X - npc.X) + Math.Abs(current.Y - npc.Y) > 1 ||
+                _collision.Elevation(current.X, current.Y) != _collision.Elevation(npc.X, npc.Y))
+                return null;
+            return new GmtestNpcDialogue(npc.Id, npc.Name,
+                "Welcome to Twin City! This is a private GMTest dialogue. Move around and explore the test area.");
         }
     }
 
