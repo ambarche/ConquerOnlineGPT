@@ -962,8 +962,8 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                <button id="retained-shield" type="button" hidden disabled>Use Retained Magic Shield</button>
                <p id="retained-shield-state" role="status" hidden></p>
                <button id="retained-stigma" type="button" hidden disabled>Use Retained Stigma</button>
-               <button id="retained-accuracy" type="button" hidden disabled>Use Retained Star of Accuracy</button>
                <p id="retained-stigma-state" role="status" hidden></p>
+               <button id="retained-accuracy" type="button" hidden disabled>Use Retained Star of Accuracy</button>
                <p id="retained-accuracy-state" role="status" hidden></p>
               <section id="world-view" hidden>
                 <h2>Twin City — World View</h2>
@@ -1471,7 +1471,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
             stigmaButton.hidden=!stigmaAvailable || !v;
             stigmaState.hidden=stigmaButton.hidden;
             stigmaState.textContent=stigmaButton.hidden?'':v.testStigmaActive===true?'Stigma: Active':'Stigma: Inactive';
-            stigmaButton.disabled=stigmaButton.hidden || stigmaPending || accuracyPending || stigmaPending || shieldPending || curePending || !v || v.defeated || v.testStigmaActive===true;
+            stigmaButton.disabled=stigmaButton.hidden || stigmaPending || accuracyPending || shieldPending || curePending || !v || v.defeated || v.testStigmaActive===true;
           }
           stigmaButton.addEventListener('click',()=>{
             if(stigmaButton.disabled || gameConnection?.readyState!==WebSocket.OPEN) return;
