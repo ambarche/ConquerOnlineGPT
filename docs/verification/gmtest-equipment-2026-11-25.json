@@ -41,9 +41,45 @@
   },
   "limits": [
     "synthetic accessory only",
-    "database reopen not full server restart",
-    "no physical equipment wire or existing-v5 upgrade proof",
-    "main merge pending",
+    "in-process host recreation, not full OS process restart",
+    "Windows network probe blocked before execution",
+    "no original client/production catalogue or stats",
     "owner instance unchanged"
-  ]
+  ],
+  "integrationSource": "cb0903ad2424a3b02c9c902db4250bcd6ac5c56e",
+  "merge": "1a848f4f56db48ef856021add19a58713b3fbf6b",
+  "integration": {
+    "run": 45643138452,
+    "job": 139306864232,
+    "result": "PASS",
+    "groups": [
+      32,
+      11,
+      3,
+      8
+    ],
+    "test": "EquipmentWebSocketPreservesV5ItemAcrossHostRestarts",
+    "durationSeconds": 4,
+    "transport": "HTTP+WebSocket",
+    "clientsPerHost": 2,
+    "hostInstances": 3,
+    "mapFixture": "synthetic DMap fixture, map 1002",
+    "migration": "exact historical v4/v5 fixture to v6 in isolated schema",
+    "originalItemPreserved": true,
+    "foreignDenied": true,
+    "groundEquipDenied": true,
+    "occupiedDenied": true,
+    "fullUnequipDenied": true,
+    "replayIdempotent": true,
+    "staleRevisionDenied": true,
+    "staleLeaseDenied": true,
+    "equippedHostRestart": true,
+    "unequippedHostRestart": true,
+    "receipts": 2,
+    "capacityPhases": [
+      1,
+      2,
+      2
+    ]
+  }
 }
