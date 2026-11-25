@@ -1,3 +1,5 @@
+using ClassicEvolution.Items.Postgres;
+using ClassicEvolution.Gameplay.Items;
 using System.Net.WebSockets;
 using System.Text;
 using System.Text.Json;
@@ -24,7 +26,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
         PostgresCharacterStore? characters = null,
         CancellationToken cancellationToken = default,
         WorldSessionRegistry? worldRegistry = null,
-        byte[]? terrainPng = null, byte[]? characterPreviewPng = null, byte[]? walkAtlasPng = null, byte[]? pheasantPreviewPng = null)
+        byte[]? terrainPng = null, byte[]? characterPreviewPng = null, byte[]? walkAtlasPng = null, byte[]? pheasantPreviewPng = null, PostgresItemStore? items = null)
     {
         ArgumentNullException.ThrowIfNull(authentication);
         ArgumentNullException.ThrowIfNull(handoff);
@@ -369,7 +371,13 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                                     && monsterField.ValueKind == JsonValueKind.Number
                                     && monsterField.TryGetUInt32(out uint parsedMonster) ? parsedMonster : 0;
                                 var hit = world.TryTestMonsterHit(activeWorld, monsterId);
-                                response = hit is { TotalExperience: long total, ExperienceAwarded: long award }
+                                response = hit is { Drop: { } drop }
+                                    ? JsonSerializer.Serialize(new { status = "MonsterHit", entityId = hit.EntityId,
+                                        damage = hit.Damage, health = hit.Health, maxHealth = hit.MaxHealth,
+                                        defeated = hit.Defeated, x = activeWorld!.X, y = activeWorld.Y,
+                                        drop = ProjectDrop(drop, activeWorld.CharacterId),
+                                        viewport = ToBrowserViewport(world.GetViewport(activeWorld)) })
+                                    : hit is { TotalExperience: long total, ExperienceAwarded: long award }
                                     ? JsonSerializer.Serialize(new { status = "MonsterHit", entityId = hit.EntityId,
                                         damage = hit.Damage, health = hit.Health, maxHealth = hit.MaxHealth,
                                         defeated = hit.Defeated, x = activeWorld!.X, y = activeWorld.Y,
@@ -382,6 +390,15 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                                         damage = hit.Damage, health = hit.Health, maxHealth = hit.MaxHealth,
                                         defeated = hit.Defeated, x = activeWorld!.X, y = activeWorld.Y,
                                         viewport = ToBrowserViewport(world.GetViewport(activeWorld)) });
+                                break;
+                            case "listGroundDrops":
+                                var dropView = world.GetViewport(activeWorld);
+                                var drops = items is null || dropView is null || activeWorld is null ? null :
+                                    items.ReadGround(activeWorld.MapId, dropView.OriginX, dropView.OriginY, dropView.Size);
+                                response = drops is null
+                                    ? JsonSerializer.Serialize(new { status = "GroundDropsDenied" })
+                                    : JsonSerializer.Serialize(new { status = "GroundDrops",
+                                        drops = drops.Select(d => ProjectDrop(d, activeWorld!.CharacterId)) });
                                 break;
                             case "revive":
                                 Guid deathId = root.TryGetProperty("deathId", out var deathField) &&
@@ -486,6 +503,12 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                     : new { health = vitals.Health, maxHealth = vitals.MaxHealth, defeated = vitals.Defeated } }
             : projection;
     }
+
+    private static object ProjectDrop(TestGroundItem drop, Guid viewer) => new
+    {
+        id = drop.ItemId, name = TestGroundItem.Name, x = drop.Intent.X, y = drop.Intent.Y,
+        reservedForYou = drop.Intent.CharacterId == viewer
+    };
 
     private static object? ToBrowserCharacter(GameCharacter? value) =>
         value is null ? null : new

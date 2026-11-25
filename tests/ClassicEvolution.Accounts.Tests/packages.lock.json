@@ -153,13 +153,21 @@
           "ClassicEvolution.Operations": "[1.0.0, )",
           "ClassicEvolution.Protocol5165": "[1.0.0, )",
           "ClassicEvolution.Transport": "[1.0.0, )",
-          "ClassicEvolution.Characters": "[1.0.0, )"
+          "ClassicEvolution.Characters": "[1.0.0, )",
+          "ClassicEvolution.Items.Postgres": "[1.0.0, )"
         }
       },
       "classicevolution.transport": {
         "type": "Project"
       },
       "classicevolution.characters": {
+        "type": "Project",
+        "dependencies": {
+          "ClassicEvolution.Gameplay": "[1.0.0, )",
+          "Npgsql": "[10.0.4, )"
+        }
+      },
+      "classicevolution.items.postgres": {
         "type": "Project",
         "dependencies": {
           "ClassicEvolution.Gameplay": "[1.0.0, )",

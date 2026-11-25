@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <PackageReference Include="Npgsql" Version="10.0.4" />
+    <ProjectReference Include="../ClassicEvolution.Gameplay/ClassicEvolution.Gameplay.csproj" />
+  </ItemGroup>
+</Project>

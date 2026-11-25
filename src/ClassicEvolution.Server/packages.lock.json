@@ -60,6 +60,13 @@
           "ClassicEvolution.Gameplay": "[1.0.0, )",
           "Npgsql": "[10.0.4, )"
         }
+      },
+      "classicevolution.items.postgres": {
+        "type": "Project",
+        "dependencies": {
+          "ClassicEvolution.Gameplay": "[1.0.0, )",
+          "Npgsql": "[10.0.4, )"
+        }
       }
     }
   }

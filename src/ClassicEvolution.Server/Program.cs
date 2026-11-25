@@ -1,3 +1,4 @@
+using ClassicEvolution.Items.Postgres;
 using System.Text.Json;
 using ClassicEvolution.Accounts;
 using ClassicEvolution.Characters;
@@ -333,6 +334,13 @@ internal static class AuthoritativeServerBootstrap
                     testLevelThresholds[i] is < 1 or > 1000000000)
                     throw new InvalidDataException("Invalid GMTest level threshold.");
         }
+        bool testDrop = Environment.GetEnvironmentVariable("CLASSIC_EVOLUTION_GMTEST_DROP_TOKEN") switch
+        {
+            null => false, "1" => true, _ => throw new InvalidDataException("Invalid test drop flag.")
+        };
+        if (testDrop && (bootstrap.Gmtest5517ClientRoot is null || testKillExperience.HasValue))
+            throw new InvalidDataException("Test drop requires verified Twin City and loot-only settlement.");
+        PostgresItemStore? itemStore = null;
         PostgresCharacterStore? rewardStore = null;
         if (bootstrap.Gmtest5517ClientRoot is string clientRoot)
         {
@@ -348,7 +356,7 @@ internal static class AuthoritativeServerBootstrap
                 testChaseRadius: testChaseRadius, testKillExperience: testKillExperience,
                 settleTestExperience: testKillExperience.HasValue
                     ? (grant, recipient, amount) => rewardStore!.TryAwardGmtestProgress(grant, recipient, amount, testLevelThresholds)
-                    : null);
+                    : null, createTestDrop: testDrop ? intent => itemStore!.TryCreateDrop(intent) : null);
             string? terrainPath = Environment.GetEnvironmentVariable("CLASSIC_EVOLUTION_GMTEST_TERRAIN_PNG");
             if (!string.IsNullOrWhiteSpace(terrainPath))
             {
@@ -410,6 +418,8 @@ internal static class AuthoritativeServerBootstrap
         await using PostgresCharacterStore characters = await PostgresCharacterStore.OpenAsync(
             databaseConnection, realm.RealmId).ConfigureAwait(false);
         rewardStore = characters;
+        await using var items = testDrop ? await PostgresItemStore.OpenAsync(databaseConnection, realm.RealmId) : null;
+        itemStore = items;
         var passwordHasher = new Pbkdf2PasswordHasher();
         var handoff = new HandoffTicketStore();
         var authentication = new AuthenticationService(accounts, passwordHasher,
@@ -436,7 +446,7 @@ internal static class AuthoritativeServerBootstrap
             transportOptions, new BootstrapSessionHandler(authentication));
         await using BrowserLoginHost? browser = bootstrap.BrowserLoginPort is int browserPort
             ? await BrowserLoginHost.StartAsync(browserPort, authentication, handoff, characters,
-                worldRegistry: world, terrainPng: terrain, characterPreviewPng: characterPreview, walkAtlasPng: walkAtlas, pheasantPreviewPng: pheasantPreview).ConfigureAwait(false)
+                worldRegistry: world, terrainPng: terrain, characterPreviewPng: characterPreview, walkAtlasPng: walkAtlas, pheasantPreviewPng: pheasantPreview, items: items).ConfigureAwait(false)
             : null;
         var stopped = new TaskCompletionSource(
             TaskCreationOptions.RunContinuationsAsynchronously);
