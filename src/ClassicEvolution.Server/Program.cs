@@ -376,6 +376,19 @@ internal static class AuthoritativeServerBootstrap
                 throw new InvalidDataException("Skill fixture requires verified map and 1 to 60 test seconds.");
             skillCooldown = TimeSpan.FromSeconds(seconds);
         }
+        int? jumpRadius = null;
+        TimeSpan? jumpCooldown = null;
+        string? jumpRadiusConfig = Environment.GetEnvironmentVariable("CLASSIC_EVOLUTION_GMTEST_JUMP_RADIUS");
+        string? jumpCooldownConfig = Environment.GetEnvironmentVariable("CLASSIC_EVOLUTION_GMTEST_JUMP_COOLDOWN_MS");
+        if (jumpRadiusConfig is not null || jumpCooldownConfig is not null)
+        {
+            if (bootstrap.Gmtest5517ClientRoot is null ||
+                !int.TryParse(jumpRadiusConfig, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out int radius) ||
+                !int.TryParse(jumpCooldownConfig, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out int milliseconds) ||
+                radius is < 1 or > 10 || milliseconds is < 100 or > 60000)
+                throw new InvalidDataException("Test jump requires verified map and explicit bounded fixture radius/cooldown.");
+            jumpRadius=radius; jumpCooldown=TimeSpan.FromMilliseconds(milliseconds);
+        }
         int? warehouseCapacity = null;
         string? warehouseConfig = Environment.GetEnvironmentVariable("CLASSIC_EVOLUTION_GMTEST_WAREHOUSE_SLOTS");
         if (warehouseConfig is not null)
@@ -412,7 +425,7 @@ internal static class AuthoritativeServerBootstrap
                     ? (intent, amount) => itemStore!.TrySettleCombined(intent, tx =>
                         rewardStore!.ApplyGmtestProgress(tx, intent.GrantId, intent.CharacterId, amount, testLevelThresholds),
                         testSilver.HasValue ? tx => silverLedger!.ApplyCredit(tx, intent.GrantId, intent.CharacterId, testSilver.Value) : null)
-                    : null, testSkillCooldown: skillCooldown);
+                    : null, testSkillCooldown: skillCooldown, testJumpRadius: jumpRadius, testJumpCooldown: jumpCooldown);
             string? terrainPath = Environment.GetEnvironmentVariable("CLASSIC_EVOLUTION_GMTEST_TERRAIN_PNG");
             if (!string.IsNullOrWhiteSpace(terrainPath))
             {
