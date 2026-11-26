@@ -1,0 +1,73 @@
+{
+  "status": "PASS",
+  "scope": "isolated GMTest test database only",
+  "tables": [
+    {
+      "table": "accounts",
+      "count": 2
+    },
+    {
+      "table": "characters",
+      "count": 2
+    },
+    {
+      "table": "classic_evolution_schema_migrations",
+      "count": 14
+    },
+    {
+      "table": "gmtest_equipment_moves",
+      "count": 0
+    },
+    {
+      "table": "gmtest_experience_grants",
+      "count": 1
+    },
+    {
+      "table": "gmtest_ground_items",
+      "count": 1
+    },
+    {
+      "table": "gmtest_rebirth_history",
+      "count": 0
+    },
+    {
+      "table": "gmtest_reborn_skill_state",
+      "count": 0
+    },
+    {
+      "table": "gmtest_shop_purchases",
+      "count": 0
+    },
+    {
+      "table": "gmtest_shop_sales",
+      "count": 0
+    },
+    {
+      "table": "gmtest_silver_credits",
+      "count": 1
+    },
+    {
+      "table": "gmtest_trade_offers",
+      "count": 1
+    },
+    {
+      "table": "gmtest_warehouse_moves",
+      "count": 0
+    }
+  ],
+  "matchedTables": 13,
+  "matchedRows": 22,
+  "archiveBytes": 33517,
+  "archiveSha256": "12c571e968f76516131966a280a97f22ebabbcd8f10e089b74663f5066179d24",
+  "sourceUnchanged": true,
+  "restoreTarget": "classic_restore_97882c83492b",
+  "source": "classic_cross_trade_1acefc01cb28",
+  "exit": 0,
+  "runtimeSeconds": 7.8,
+  "limits": [
+    "isolated fixture database only",
+    "no owner VM backup or activation",
+    "no client execution against restored target",
+    "no PITR or production recovery claim"
+  ]
+}
