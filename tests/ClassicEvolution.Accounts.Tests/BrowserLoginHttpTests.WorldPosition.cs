@@ -51,7 +51,20 @@ public sealed partial class BrowserLoginHttpTests
                 RedirectStandardError = true,
                 UseShellExecute = false
             };
-            foreach (string arg in new[] { typeof(BrowserLoginHost).Assembly.Location, "--run",
+            // CI supplies the extracted, manifest-verified publish output.
+            // Local development retains the existing source-build test path.
+            string? packaged = Environment.GetEnvironmentVariable("CCE_GMTEST_PACKAGE_SERVER");
+            string serverAssembly = packaged is null ? typeof(BrowserLoginHost).Assembly.Location
+                : Path.GetFullPath(packaged);
+            Assert.True(File.Exists(serverAssembly), "Selected GMTest server DLL does not exist.");
+            if (packaged is not null)
+            {
+                Assert.NotEqual(Path.GetFullPath(typeof(BrowserLoginHost).Assembly.Location), serverAssembly);
+                string directory = Path.GetDirectoryName(serverAssembly)!;
+                Assert.True(File.Exists(Path.Combine(directory, "config", "server.json")));
+                Assert.True(File.Exists(Path.Combine(directory, "config", "realms", "gmtest.json")));
+            }
+            foreach (string arg in new[] { serverAssembly, "--run",
                 "--listen-port", transportPort.ToString(), "--browser-login-port", port.ToString() })
                 start.ArgumentList.Add(arg);
             foreach (var (name, value) in new (string, string)[]
