@@ -18,6 +18,37 @@ same authoritative Game Server, World, gameplay systems and realm database
 item continuity. The original Windows client compatibility gate remains required;
 GMTest browser and WinForms diagnostics are interim evidence, not final clients.
 
+## Complete classic baseline plus Evolution extensions — CONFIRMED (D-067)
+
+The final product is a full Classic 5165 Conquer Online server, not a custom
+feature subset. All standard, applicable baseline functionality belongs in
+the deliverable even when it was not individually enumerated by the owner.
+The owner's named additions supplement existing functionality; if a feature
+already exists and satisfies the specification, preserve and integrate it
+rather than recreate it. Explicit owner changes take precedence over the
+original behavior; explicit exclusions (D-012, D-037 and other confirmed
+decisions) remain excluded.
+
+Coverage must include the standard character/class/progression and combat
+systems, maps/cities/travel/portals, NPCs/dialogue/quests/promotions, monsters
+and bosses, skills/spells/weapon proficiencies, equipment/items/quality,
+sockets/gems/durability/repair, currency/shops/market/vending/trade/storage,
+social/chat/teams/friends/enemies, guilds/alliances/Guild War, PK/PvP and
+death/revive/jail, and applicable classic events and supporting game
+operations. These are scope families, not verified exact 5165 content lists
+or claims of implementation. Establish exact baseline behavior from lawful
+version-specific evidence; do not silently add later-version mechanics or
+invent unapproved numeric balance, rewards or content. Preserve six final
+classes, two Reborns, +9/-5, display-only Potency, play-to-win and no routine
+wipes. All player-facing text remains English.
+
+Use the existing roadmap and evidence matrix to record baseline and Evolution
+coverage as preserved/reused, implemented, tested, missing or blocked. Both
+playable clients must access the same authoritative server systems. A small
+GMTest slice, build, or source-code presence is not proof of complete baseline
+coverage. This scope requirement does not itself approve a specific legacy
+source/client, unlicensed copying, unsafe execution, or public deployment.
+
 ## Client and source policy — CONFIRMED / UNDER REVIEW
 
 Classic 5165 is the gameplay target. The client/wire version is **UNDER REVIEW**.

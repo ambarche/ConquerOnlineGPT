@@ -1,5 +1,7 @@
 > **2026-11-26 priority update:** Owner restored reuse-first priority. Pause additional independent Windows renderer/animation work, preserve completed checkpoints, and evaluate the reserve 5987 artifact under existing qualification gates. TD-0A/TD-1 remain the active selection gates; no final selection, source merge or public release. See current STATUS and DECISIONS.
 
+> **2026-11-26 scope clarification (D-067):** Full standard Classic 5165 functionality is required in addition to the owner's approved Evolution features. The named custom requirements and existing GMTest milestones are not an exhaustive feature list. Use the existing evidence matrix to track standard baseline coverage by existing logical owner, identify missing/blocked functionality and reuse verified lawful implementations; explicit exclusions and modifications take precedence. A final release requires baseline and Evolution acceptance on the shared authoritative server, not only selected test slices. This clarification does not restart prior audits or authorize unsafe legacy execution/public deployment.
+
 # Classic Evolution — corrected dual-track roadmap
 
 Updated 2026-11-16 after the project audit. This roadmap separates technical

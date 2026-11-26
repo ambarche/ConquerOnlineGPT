@@ -25,6 +25,17 @@ tests or analyses without cause. After a verified logical slice, update
 `STATUS.md`, record the next exact action and create a Git checkpoint; do not
 start the following phase without explicit approval.
 
+- D-067: Deliver the complete standard Classic 5165 Conquer gameplay baseline,
+  not merely the features the owner has explicitly named. Owner-approved
+  Evolution features are additive where absent, or explicit modifications where
+  they conflict. Preserve verified compatible standard functionality; reuse
+  lawful existing implementations, fix/adapt missing or broken behavior, and
+  extend the existing logical owners. Silence in the custom feature list is
+  not a reason to omit baseline functionality. Explicit exclusions and overrides
+  (including D-012 and D-037) remain authoritative. Do not infer later-version
+  systems, unapproved balance values or rights from this requirement. Track
+  baseline coverage in the existing roadmap/evidence matrix and require
+  functional acceptance, not just source presence.
 - Build Classic 5165 gameplay with 5165-style Jump. Client/wire version is a
   separate evidence-based decision; it remains open until runtime validation.
 - The final server foundation is `UNDER REVIEW`. Preserve the fresh modular core
