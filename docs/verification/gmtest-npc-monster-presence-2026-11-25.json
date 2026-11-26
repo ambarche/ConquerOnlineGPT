@@ -124,5 +124,74 @@
       "reason": "WorldSessionRegistry currently accepts only GmtestMaps.SupportsGroundItems (1002/32001), builds Test Guide id 1; BrowserLoginHost scroll access and proximity hard-code guide role. Legacy code/data/art reuse rights not verified. Preserve current tested transaction.",
       "next": "Adapt existing map readers and World/NPC authorization to an isolated opt-in Market 1036 fixture with independently authored English dialogue, reference identity and pinned local map, no new ground-item producer, no production rates or asset distribution. Test real PostgreSQL and Chrome Pack/Unpack with NPC proximity and wrong-NPC denial before any production activation."
     }
+  },
+  "marketScrollNpcRuntime20261126": {
+    "status": "TESTED / MERGED",
+    "source": "c1c7b702b9c16be404fd55c3d21b5dcbec592e38",
+    "testedTree": "3b2e196f47b07a6fa75d9ab081511acfde06aca3",
+    "merge": "d9a92a0df79877d2c7f0656e67f514e4894587d7",
+    "pr": 98,
+    "map": 1036,
+    "npc": 5004,
+    "entry": [
+      240,
+      242
+    ],
+    "npcPosition": [
+      242,
+      242
+    ],
+    "ci": {
+      "run": 45869366626,
+      "job": 140080456839,
+      "conclusion": "success",
+      "dotnetTests": 193,
+      "scrollCases": 4,
+      "syntheticCollision": true,
+      "checkout": "a8abc6d78beb0c6655dc27bf4342c3c67594b2d4",
+      "artifact": 15141522586,
+      "artifactBytes": 1067198,
+      "artifactDigest": "a5771c6ce30e0c0b7b264c5b663c0b62eb2654b3aa2571bde74f13d3f257bb4b",
+      "archiveEntries": 34,
+      "archiveSha256": "9ede0df61d1472aca2ec197b0b40cb0772ba5235822cd717b38c560108e60379"
+    },
+    "windows": {
+      "status": "PASS",
+      "device": "Ambaroski",
+      "sourceFilesVerified": 92,
+      "sourceFilesExpected": 92,
+      "buildWarnings": 0,
+      "buildErrors": 0,
+      "actualServerProcess": true,
+      "actualPostgreSQL": true,
+      "actualHeadlessChrome": true,
+      "localPinned5517StreetDMap": true,
+      "chromeFamilies": [
+        "Meteor",
+        "DragonBall"
+      ],
+      "seededItems": 32,
+      "inventoryBefore": 16,
+      "inventoryPacked": 7,
+      "inventoryAfter": 16,
+      "newUnits": 10,
+      "unchangedFillers": 6,
+      "loginPersistence": true,
+      "exitCode": 0,
+      "elapsedSeconds": 103.65,
+      "serverSha256": "cc38eda749670ddc6f73d9f1174449adb1d1a45482f9f66388d9d8ab1e8527df",
+      "proofSha256": "403d22c0acf2e5202513845c67db68bc70c42f7ce1f5a681e7b3edcd6aaf47a3",
+      "probeSha256": "f9f8de785e1e3b0092152eccadc42b5008f3dd8caf606e6106a19ae95c878719",
+      "seedSha256": "cf6d8b3635443af539a6d3806b4827c998378510820079677099ff11ac063d83",
+      "chromeProbeSha256": "672b14275b02a705deb112c56679e8b3135abd81e59046b436b616794d525cd8",
+      "sourceManifestSha256": "58ddf3b0e45b63f6da4d27cfa9b51019cd26366e967ecc8737c10d91ad81fd61",
+      "cleanup": "Isolated server and PostgreSQL stopped; owner server unchanged."
+    },
+    "limits": [
+      "Static opt-in Market entry only, no Twin City to Market portal or return travel.",
+      "GMTest item templates and capacity, not production item catalogue.",
+      "No graphical native Windows client or original client login, no Market artwork or legacy dialogue redistribution.",
+      "No live deployment or production activation."
+    ]
   }
 }
