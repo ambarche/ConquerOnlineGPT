@@ -303,5 +303,84 @@
       "routesSha256": "6484578eeb332a19f7af319442e3b7412ebc4559105f327370d777cc6434d8e5",
       "cleanup": "Both initial failed and corrected isolated server/database processes stopped; owner server unchanged."
     }
+  },
+  "combinedHuntingMarketRuntime20261126": {
+    "status": "TESTED / MERGED",
+    "pr": 100,
+    "source": "9ae6d89c880db3bed57ba2e1f58181d20202252a",
+    "merge": "4f059042daf8115e7b02cab7c6382b357ef0e39e",
+    "testedTree": "4ab131484309c3675927351685732af3111b8685",
+    "scope": "Explicit bounded GMTest stationary monster, combined reward and NPC travel; no production drop rates, canonical 5165 travel, artwork or native client execution.",
+    "ci": {
+      "run": 45872774047,
+      "job": 140092154279,
+      "conclusion": "success",
+      "checkout": "e2c24765394500da44e3261132e980e8e4bbde02",
+      "dotnetTests": 193,
+      "scrollCases": 4,
+      "combinedChromeFamily": "Meteor",
+      "syntheticCollision": true,
+      "artifact": 15144395269,
+      "artifactBytes": 1070093,
+      "artifactDigest": "ecbd336fb6e4e285e0d3055289da007b27979f45999256942c84d860dad29022",
+      "archiveEntries": 34,
+      "archiveSha256": "0e5e823e6041e3629dd2cccbc461dbdd477752b503def51b98a4d449b83371bc",
+      "initialFailures": [
+        {
+          "run": 45872381139,
+          "reason": "Missing existing Economy namespace in test."
+        },
+        {
+          "run": 45872608207,
+          "reason": "xUnit2031 assertion style in test."
+        }
+      ],
+      "crossMapAttackAndPickupDenied": true
+    },
+    "windows": {
+      "status": "PASS",
+      "source": "be20803b4bccf07c1c6a63610f17b3a74f1acb63",
+      "finalChangesTestOnly": true,
+      "sourceFilesVerified": 92,
+      "sourceFilesExpected": 92,
+      "buildWarnings": 0,
+      "buildErrors": 0,
+      "actualServerProcess": true,
+      "actualPostgreSQL": true,
+      "realHeadlessChrome": true,
+      "pinnedLocal5517Maps": true,
+      "mapRoute": [
+        1002,
+        1036,
+        1002
+      ],
+      "family": "Meteor",
+      "seededUnits": 10,
+      "seededFillers": 5,
+      "inventoryInitial": 15,
+      "inventoryAfterHunt": 16,
+      "inventoryPacked": 7,
+      "inventoryFinal": 16,
+      "newUnits": 10,
+      "unchangedFillers": 5,
+      "huntLoot": 1,
+      "expFixture": 7,
+      "silverFixture": 11,
+      "loginPersistence": true,
+      "returnPosition": [
+        429,
+        378
+      ],
+      "exitCode": 0,
+      "elapsedSeconds": 177.15,
+      "serverSha256": "060dbf4d5e034d1665c4d4f4b1f2e24a3401b28e23726fe9b4e58c16542154d9",
+      "proofSha256": "2e45f74f712c0564f9b0a80a5431cda36b300001f42fa7fbb28bee083d711bba",
+      "probeSha256": "e8d9a97affff6f4fbdf79b1dec74abfa6753df082382230a261c116db0c70ad0",
+      "seedSha256": "62e4a06a45539b9756e99ba1d4fd0aa92f92370bd631f64a6bee21feca90b9d2",
+      "chromeProbeSha256": "190c91af6582a41c0ccae90b5ee555d6f679521390662a6db4842d9cb0e36151",
+      "manifestSha256": "49f27b1397ebc7538773cc90a822c3368ce2b0afd3f03c92cf69b1205c681ccc",
+      "routesSha256": "76d1ffd68d0a7a4d4b6bd98224179a911fabe619e1f0c67ce91fbd29dfcafb53",
+      "cleanup": "Isolated processes stopped; owner server unchanged."
+    }
   }
 }
