@@ -1,5 +1,7 @@
 # Classic Evolution — project audit matrix
 
+> **2026-11-26 cross-client composed trade follow-up:** Exact PR #104 runtime verified on Windows and Chrome with real PostgreSQL. An earned +1 item transferred through existing Trade after cross-map acceptance denial and same-map consent, revision 0→1→2, same ID, exclusive recipient ownership after both reconnect. No runtime changes or redundant CI rerun. Native Reborn/Market Jump and original client login remain open. See STATUS and native verification record.
+
 > **2026-11-26 PR #104 Windows composition follow-up:** Native GMTest Composition target/donor controls now pass earned item +1, consumption confirmation, out-of-range denial and same-ID/revision persistence on actual Windows with PostgreSQL. 193 CI checks pass. No production points or Plus Stone issuance added. Native combined cross-client trade, Reborn and Market Jump acceptance remain open; original Conquer login remains BLOCKED. See STATUS and native verification record.
 
 > **2026-11-26 PR #103 Windows travel follow-up:** Native GMTest NPC Talk/Close/Travel and Market scroll controls now pass both Meteor and DragonBall round trips on actual Windows and local pinned maps with PostgreSQL persistence. 193 CI checks pass. Existing World and Items owners unchanged; Windows composition control remains missing, native trade/Reborn in latest combined batch and Market-side Jump not yet accepted, original client login remains BLOCKED. See STATUS and native verification record.

@@ -1,0 +1,116 @@
+// Actual Chrome UI probe; no game artwork, only the synthetic collision fixture.
+const {spawn}=require('node:child_process');
+const fs=require('node:fs/promises'),os=require('node:os'),path=require('node:path');
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+const assert=(ok,label)=>{if(!ok)throw Error(label);};
+async function main(){
+  const profile=await fs.mkdtemp(path.join(os.tmpdir(),'cq-npc-'));
+  let chrome;
+  const sockets=[];
+  try{
+    chrome=spawn(process.env.GMTEST_CHROME_BIN,['--headless=new','--disable-dev-shm-usage',
+      '--remote-debugging-port=0','--user-data-dir='+profile,'--no-first-run',
+      '--no-default-browser-check','--window-size=1000,1100','about:blank'],{stdio:['ignore','ignore','pipe']});
+    let port, launchError, startupLog='';
+    chrome.on('error',e=>{launchError=e.code||e.name;});
+    chrome.stderr.on('data',bytes=>{if(!port)startupLog=(startupLog+bytes.toString('utf8')).slice(-1600);});
+    const startupDeadline=Date.now()+30000;
+    while(Date.now()<startupDeadline){
+      if(launchError)throw Error('Chrome launch failed: '+launchError);
+      if(chrome.exitCode!==null)throw Error('Chrome exited before DevTools startup: '+chrome.exitCode+' '+startupLog);
+      try{port=Number((await fs.readFile(path.join(profile,'DevToolsActivePort'),'utf8')).split('\n')[0]);if(port)break;}catch{}
+      await wait(100);
+    }
+    assert(port,'Chrome DevTools startup timed out after 30s: '+startupLog);
+    const pages=await(await fetch('http://127.0.0.1:'+port+'/json/list')).json();
+    async function connectPage(url){
+      const ws=new WebSocket(url); sockets.push(ws);
+      await new Promise((resolve,reject)=>{ws.onopen=resolve;ws.onerror=()=>reject(Error('DevTools connection failed'));});
+      let id=0;const pending=new Map();
+      ws.onmessage=e=>{const m=JSON.parse(e.data);if(pending.has(m.id)){const p=pending.get(m.id);pending.delete(m.id);m.error?p.reject(Error('DevTools command failed')):p.resolve(m.result);}};
+      const call=(method,params={})=>new Promise((resolve,reject)=>{const n=++id;pending.set(n,{resolve,reject});ws.send(JSON.stringify({id:n,method,params}));});
+      const ev=async expression=>{const r=await call('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true});if(r.exceptionDetails)throw Error('Browser JS exception');return r.result.value;};
+      const until=async(expression,label)=>{for(let i=0;i<80;i++){if(await ev(expression))return;await wait(75);}throw Error('Assertion failed: '+label);};
+      async function mouse(point){for(const type of ['mousePressed','mouseReleased'])await call('Input.dispatchMouseEvent',{type,x:point.x,y:point.y,button:'left',clickCount:1});}
+      const click=async(selector)=>{await call('Page.bringToFront');const point=await ev("(()=>{const e=document.querySelector("+JSON.stringify(selector)+");e.scrollIntoView({block:'center'});const r=e.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2};})()");await mouse(point);};
+      return {call,ev,until,click,mouse};
+    }
+    const {call,ev,until,click,mouse}=await connectPage(pages.find(p=>p.type==='page').webSocketDebuggerUrl);
+    const root=process.env.CQ_CROSS_ROOT;
+    const mark=async name=>fs.writeFile(path.join(root,name),'ready',{flag:'wx'});
+    async function awaitMark(name){for(let i=0;i<1200;i++){try{await fs.access(path.join(root,name));return;}catch{}await wait(100)}throw Error('Marker timeout '+name)}
+    const routes=JSON.parse(await fs.readFile(path.join(root,'routes.json'),'utf8'));
+    const idle="document.querySelector('#item-panel').dataset.state==='idle'";
+    const mapIs=id=>"document.querySelector('#world-map').dataset.mapId==="+JSON.stringify(String(id));
+    const coords=()=>ev("[Number(document.querySelector('#world-map').dataset.playerX),Number(document.querySelector('#world-map').dataset.playerY)]");
+    const has=s=>"!!document.querySelector("+JSON.stringify(s)+")";
+    const invCount=n=>"document.querySelector('#inventory-heading').textContent==='Inventory ("+n+"/16)'";
+    async function login(create){
+      await call('Page.navigate',{url:process.env.CQ_CROSS_URL});
+      await until("!!document.querySelector('#login-form')",'login');
+      await ev("document.querySelector('[name=login]').value="+JSON.stringify(process.env.CQ_TRADE_LOGIN)+";document.querySelector('[name=password]').value="+JSON.stringify(process.env.CQ_TRADE_PASSWORD));
+      await click('#login-form button');
+      if(create){
+        await until("document.querySelector('#status').textContent==='Create your character.'",'create ready');
+        await ev("document.querySelector('[name=name]').value='CrossPeer'");
+        await click('#create-character button');
+      }
+      await until("document.querySelector('#status').textContent==='Character ready to select.'",'character ready');
+      await click('#select-character');
+      await until("!document.querySelector('#enter-world').hidden",'selected');
+      await click('#enter-world');
+      await until(idle+" && !document.querySelector('#world-view').hidden",'entered');
+    }
+    async function walk(steps){
+      const delta={east:[1,0],west:[-1,0],south:[0,1],north:[0,-1]};
+      let [x,y]=await coords();
+      for(const direction of steps){
+        const [dx,dy]=delta[direction];x+=dx;y+=dy;
+        await click('[data-direction='+direction+']');
+        await until("document.querySelector('#world-map').dataset.playerX==="+JSON.stringify(String(x))+" && document.querySelector('#world-map').dataset.playerY==="+JSON.stringify(String(y))+" && !document.querySelector('[data-direction="+direction+"]').disabled && "+idle,'walk '+direction+' '+x+','+y);
+      }
+    }
+    async function travel(id,target,map){
+      await click('[data-npc-id="'+id+'"]');
+      await until("!document.querySelector('#npc-travel').hidden && document.querySelector('#npc-travel').textContent==="+JSON.stringify('Travel to '+target),'travel dialogue '+target);
+      await click('#npc-travel');
+      await until(mapIs(map)+' && '+idle+" && !document.querySelector('[data-direction=east]').disabled",'arrived '+target);
+    }
+    await login(true);
+    assert(await ev(mapIs(1002)+' && '+invCount(0)),'empty recipient');
+    assert(JSON.stringify(await coords())==='[430,380]','recipient spawn');
+    await mark('browser-ready');await awaitMark('native-offered');
+    const item=JSON.parse(await fs.readFile(path.join(root,'item.json'),'utf8'));
+    const row='#trade-offers li[data-item-id="'+item.id+'"]';
+    const accept=row+' button[data-item-action=acceptTrade]';
+    const owned='#inventory-items li[data-item-id="'+item.id+'"]';
+    async function refreshOffer(){await click('#refresh-items');await until(idle+' && '+has(accept)+' && !'+has(owned),'pending incoming offer');}
+    await refreshOffer();
+    assert(await ev("document.querySelector("+JSON.stringify(row)+").textContent.includes('Plus +1 · Minus 0')"),'upgrade displayed before consent');
+    await walk(routes.toConductress);
+    await travel(10050,'Market',1036);
+    await refreshOffer();
+    await click(accept);
+    await until(idle+" && document.querySelector('#item-status').textContent.includes('Trade denied') && !"+has(owned)+' && '+has(row),'cross-map accept denied');
+    await mark('browser-crossmap-denied');
+    await walk(routes.toLee);await walk(routes.toController);
+    await travel(45,'Twin City',1002);
+    assert(JSON.stringify(await coords())==='[429,378]','return position');
+    await mark('browser-returned');await awaitMark('native-near-return');
+    await refreshOffer();await click(accept);
+    await until(idle+' && '+has(owned)+' && !'+has(row)+" && document.querySelector('#item-status').textContent==='Trade accepted.'",'accept near sender');
+    const checkItem=async()=>{assert(await ev("document.querySelector("+JSON.stringify(owned)+").textContent.includes('Plus +1 · Minus 0')"),'preserved +1');assert(await ev("Number(document.querySelector("+JSON.stringify(owned+' button[data-item-action=equipItem]')+").dataset.revision)")===item.revision+1,'transfer revision')};
+    await checkItem();await mark('browser-accepted');
+    await click('#leave-world');await until("document.querySelector('#world-view').hidden",'leave');
+    await click('#sign-out');await until("document.body.dataset.screen==='login'",'sign out');
+    await login(false);await until(idle+' && '+has(owned)+' && '+invCount(1),'recipient reconnect');await checkItem();
+    await mark('browser-reconnected');await awaitMark('native-reconnected');
+    await click('#leave-world');await until("document.querySelector('#world-view').hidden",'final leave');await click('#sign-out');
+    console.log('CROSS_COMPOSITION_CHROME_PASS '+JSON.stringify({itemId:item.id,revision:item.revision+1,plus:1,crossMapDenied:true,reconnect:true}));
+  }finally{
+    for(const ws of sockets)ws.close();
+    if(chrome&&chrome.exitCode===null){chrome.kill();await wait(500);}
+    await fs.rm(profile,{recursive:true,force:true,maxRetries:3,retryDelay:200});
+  }
+}
+main().catch(e=>{console.error(e.message);process.exitCode=2;});

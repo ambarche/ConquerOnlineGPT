@@ -302,5 +302,80 @@
       "Native trade/Reborn in the combined batch and Market Jump not accepted in this test."
     ],
     "reproductionNote": "Archived test-only sources reuse existing project, disposable PostgreSQL and local pinned map data; no credentials or original assets committed."
+  },
+  "crossCompositionTradeWindowsBrowser20261126": {
+    "status": "TESTED (bounded cross-client GMTest)",
+    "source": "c6f6c60ed8ef027b5f867dcdc085e4dc425c35fb",
+    "sourceTree": "84579556bbce95a742d922ec2af0d947e09036a5",
+    "priorCi": {
+      "run": 45884883111,
+      "job": 140132997962,
+      "checkout": "0c6669ad1b12881ae3f863b12126c1d70b4b90a0",
+      "conclusion": "success",
+      "dotnetTests": 193,
+      "reasonNotRerun": "96 runtime/config blob identities unchanged; evidence-only checkpoint"
+    },
+    "windows": {
+      "device": "Ambaroski",
+      "sourceFilesVerified": 96,
+      "expected": 96,
+      "buildWarnings": 0,
+      "buildErrors": 0,
+      "actualWinFormsControlEvents": true,
+      "actualChromeCdpClicks": true,
+      "realPostgreSQL": true,
+      "realServerProcess": true,
+      "pinnedLocal5517Collision": true,
+      "separateAccounts": true,
+      "sameRealm": true,
+      "earnedTarget": true,
+      "purchasedDonor": true,
+      "compositionPlus": 1,
+      "revisions": [
+        0,
+        1,
+        2
+      ],
+      "offerRetainsOwnership": true,
+      "crossMapAcceptDenied": true,
+      "denialPreservesPendingOfferAndOwnership": true,
+      "recipientMarketRoundTrip": true,
+      "sameMapAccept": true,
+      "senderEmptyAfterAccept": true,
+      "senderEmptyAfterReconnect": true,
+      "recipientExclusiveAfterReconnect": true,
+      "recipientPosition": {
+        "map": 1002,
+        "x": 429,
+        "y": 378
+      },
+      "independentPostgresReadback": true,
+      "exitCode": 0,
+      "runtimeSeconds": 185.76,
+      "serverStopped": true,
+      "postgresStopped": true,
+      "ownerServerUnchanged": true,
+      "localSnapshotGitCheckout": false
+    },
+    "fingerprints": {
+      "serverDll": "1707a9d3452ec1be79f2b6eaa1ac9819ed47390f07b5c8baf59f6f240db81297",
+      "clientDll": "364e1d24156e24b8589ff8d41c3ab6d20df626bf9a7987acbc084d9925f99341",
+      "proof": "731b38bea71425e6dd31e0aa123ee29a499d28f43ddf673f75a03bde7a578808",
+      "snapshotManifest": "1885610e82001f8c52b3b8b53ac9873b986b96be435efcc49041a0744a28f111",
+      "routes": "6484578eeb332a19f7af319442e3b7412ebc4559105f327370d777cc6434d8e5",
+      "reproductionSources": {
+        "docs/verification/gmtest-cross-composition-native-probe.cs.txt": "4da6785263503483041c3e7996863a1f4b82ae840fce5d958d927836015f3cf7",
+        "docs/verification/gmtest-cross-composition-seed.cs.txt": "d4baf39242c23d112eebb05fdb6ec259b2d3adb78494e287aba574f91b2fcaf1",
+        "docs/verification/gmtest-cross-composition-browser.cjs.txt": "5f1b3afb44164b7c2dbb6107655beb68737612df9084c88f4166e0dee89ab82e",
+        "docs/verification/gmtest-cross-composition-runner.cjs.txt": "4e1d8f5d5245cb7a3068c74cda133c113511f6dbc9156709a6f1841c9f65021c"
+      },
+      "existingProbeProject": "docs/verification/gmtest-combined-native-probe.csproj.txt"
+    },
+    "limits": [
+      "Existing GMTest composition threshold 1 and test shop/reward values; no production rates or issuance.",
+      "WinForms and Chrome GMTest clients, not original Conquer binary.",
+      "Native Reborn and Market Jump not part of this acceptance."
+    ],
+    "reproductionNote": "Adapted existing native composition and Chrome CDP/trade probes using local pinned map routes and disposable database. No product runtime changes, credentials, original assets or new gameplay owner."
   }
 }

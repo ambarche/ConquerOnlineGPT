@@ -1,0 +1,32 @@
+using ClassicEvolution.Accounts;
+using ClassicEvolution.Authentication;
+using ClassicEvolution.Characters;
+using ClassicEvolution.Economy;
+using ClassicEvolution.Items.Postgres;
+using System.Text.Json;
+var conn=Environment.GetEnvironmentVariable("CLASSIC_EVOLUTION_GMTEST_DATABASE")??throw new Exception("Missing DB");
+await using var accounts=await PostgresAccountStore.OpenAsync(conn,"gmtest");
+await using var chars=await PostgresCharacterStore.OpenAsync(conn,"gmtest");
+await using var items=await PostgresItemStore.OpenAsync(conn,"gmtest");
+await using var silver=await PostgresSilverLedger.OpenAsync(conn,"gmtest");
+if(args[0]=="seed"){
+ var token=Guid.NewGuid().ToString("N");var login="native-"+token[..12];var password=Guid.NewGuid().ToString("N");
+ var owner=await accounts.CreateAsync(login,new Pbkdf2PasswordHasher().Hash(password));
+ File.WriteAllText(args[1],JsonSerializer.Serialize(new Fixture(login,password,owner)));Console.WriteLine("NATIVE_ACCOUNT_SEEDED");
+}else{
+ var f=JsonSerializer.Deserialize<Fixture>(File.ReadAllText(args[1]))!;
+ using var doc=JsonDocument.Parse(File.ReadAllText(args[2]));var p=doc.RootElement;var id=p.GetProperty("characterId").GetGuid();
+ var character=await chars.SelectAsync(f.AccountId,id)??throw new Exception("Missing character");
+ var peer=JsonSerializer.Deserialize<Fixture>(File.ReadAllText(args[3]))!;
+ var recipientId=p.GetProperty("recipientId").GetGuid();
+ var recipient=await chars.SelectAsync(peer.AccountId,recipientId)??throw new Exception("Missing recipient");
+ var inv=items.ReadInventory(id)!;var received=items.ReadInventory(recipientId)!;
+ if(character.Level!=2||character.Experience!=0||silver.ReadBalance(id)!=6||inv.Length!=0||
+ received.Length!=1||received[0].ItemId!=p.GetProperty("lootId").GetGuid()||
+ received[0].Revision!=p.GetProperty("revisions")[2].GetInt64()||received[0].Plus!=1||
+ items.ReadEquipment(id)!.Length!=0||items.ReadEquipment(recipientId)!.Length!=0||
+ items.ReadWarehouse(id)!.Length!=0||items.ReadWarehouse(recipientId)!.Length!=0||
+ chars.ReadGmtestPosition(recipientId)!=new CharacterWorldPosition(1002,429,378))throw new Exception("Durability failed");
+ Console.WriteLine("CROSS_COMPOSITION_POSTGRES_PASS senderEmpty=true recipientExclusive=true plus=1 revision=2 donorConsumed=true recipientPositionPersisted=true");
+}
+record Fixture(string Login,string Password,string AccountId);

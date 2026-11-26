@@ -1,0 +1,122 @@
+using System.Reflection;
+using System.Text.Json;
+using System.Collections;
+using System.Drawing;
+using System.Windows.Forms;
+internal static class NativeAcceptance {
+ static readonly BindingFlags Flags=BindingFlags.Instance|BindingFlags.Public|BindingFlags.NonPublic;
+ static Form form=null!;
+ static object? Field(string name)=>form.GetType().GetField(name,Flags)!.GetValue(form);
+ static T F<T>(string name)=>(T)Field(name)!;
+ static T P<T>(object obj,string name)=>(T)obj.GetType().GetProperty(name,Flags)!.GetValue(obj)!;
+ static void Check(bool ok,string reason){if(!ok)throw new InvalidDataException(reason);}
+ static async Task Wait(Func<bool> predicate,string description){for(int i=0;i<400;i++){if(predicate())return;await Task.Delay(25);}throw new TimeoutException(description+" | status="+F<Label>("_status").Text);}
+ static async Task Click(string name,string expected){var b=F<Button>(name);await Wait(()=>!F<bool>("_busy")&&b.Enabled&&b.Visible,name+" enabled");F<Label>("_status").Text="Awaiting action.";b.PerformClick();await Wait(()=>!F<bool>("_busy")&&F<Label>("_status").Text==expected,name+" "+expected);}
+ static Point Position()=>P<Point>(Field("_map")!,"Player");
+ static char Tile(Point p)=>(char)Field("_map")!.GetType().GetMethod("TileAt",Flags)!.Invoke(Field("_map"),[p])!;
+ static int Distance(Point a,Point b)=>Math.Abs(a.X-b.X)+Math.Abs(a.Y-b.Y);
+ static readonly (string Name,int X,int Y)[] Directions=[("east",1,0),("west",-1,0),("south",0,1),("north",0,-1)];
+ static async Task Approach(Point target){
+  var q=new Queue<(Point P,string[] Steps)>();var seen=new HashSet<Point>{Position()};q.Enqueue((Position(),[]));
+  while(q.TryDequeue(out var node)){
+   if(Distance(node.P,target)<=1){foreach(var dir in node.Steps){var b=F<Dictionary<string,Button>>("_moves")[dir];await Wait(()=>!F<bool>("_busy")&&b.Enabled,"walk");F<Label>("_status").Text="Walking";b.PerformClick();await Wait(()=>!F<bool>("_busy")&&F<Label>("_status").Text=="Moved.","walking "+dir);}return;}
+   if(node.Steps.Length>=8)continue;
+   foreach(var (name,x,y) in Directions){var p=new Point(node.P.X+x,node.P.Y+y);if(Tile(p)=='.'&&seen.Add(p))q.Enqueue((p,[..node.Steps,name]));}
+  }throw new InvalidOperationException("No local route");
+ }
+ static (Guid Id,long Revision) Item(string list,int index=0){var obj=F<ListBox>(list).Items[index]!;return(P<Guid>(obj,"Id"),P<long>(obj,"Revision"));}
+ static async Task Login(bool create){
+  F<TextBox>("_login").Text=Environment.GetEnvironmentVariable("CQ_NATIVE_PROBE_LOGIN")!;
+  F<TextBox>("_password").Text=Environment.GetEnvironmentVariable("CQ_NATIVE_PROBE_PASSWORD")!;
+  await Click("_connect","Connected to GMTest.");
+  if(create){F<TextBox>("_name").Text="Native"+Guid.NewGuid().ToString("N")[..8];F<ComboBox>("_class").SelectedItem="Trojan";await Click("_create","Character created.");}
+  await Click("_select","Character selected.");await Click("_enter","Entered GMTest world.");
+ }
+ static async Task Reconnect(){await Click("_leave","Left GMTest world.");await Click("_disconnect","Disconnected.");await Login(false);}
+ [STAThread] static int Main(string[] args){
+  Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);
+  var assembly=Assembly.Load("ClassicEvolution.WindowsLogin");var type=assembly.GetType("ClassicEvolution.WindowsLogin.LoginForm",true)!;
+  form=(Form)Activator.CreateInstance(type,Flags,null,[int.Parse(args[0]),false],null)!;
+  int code=1;form.Shown+=async (_,_)=>{try{
+   await Login(true);
+   var character=F<Guid?>("_characterId")!.Value;
+   Check(P<uint>(Field("_map")!,"MapId")==1002,"Twin City map");
+   Check(F<ListBox>("_inventoryList").Items.Count==0,"empty inventory");
+   var controls=AllControls(form).OfType<Button>().Select(b=>b.Text).ToArray();
+   var monster=Field("_monster")??throw new Exception("No monster");
+   await Approach(P<Point>(monster,"Position"));
+   for(int i=0;i<3;i++)await Click("_attack",i<2?"Test monster hit.":"Test monster defeated.");
+   Check(F<long>("_experience")==0&&F<long?>("_silver")==11,"combined rewards: XP="+F<long>("_experience")+" silver="+F<long?>("_silver"));
+   await Click("_pickup","Item picked up.");var original=Item("_inventoryList");
+   var guide=F<Point?>("_guidePosition")??throw new Exception("Guide missing");
+   await Approach(guide);
+   await Click("_buy","Item purchased.");
+   var donor=F<Guid?>("_shopItem")!.Value;
+   Check(F<long?>("_silver")==6&&F<ListBox>("_inventoryList").Items.Count==2,"purchase balance");
+   var inventory=F<ListBox>("_inventoryList");var donors=F<ComboBox>("_compositionDonor");
+   var confirm=F<CheckBox>("_compositionConfirm");var compose=F<Button>("_compose");
+   void Select(Guid id){inventory.SelectedIndex=Enumerable.Range(0,inventory.Items.Count).Single(i=>Item("_inventoryList",i).Id==original.Id);
+    donors.SelectedIndex=Enumerable.Range(0,donors.Items.Count).Single(i=>P<Guid>(donors.Items[i]!,"Id")==id);}
+   Select(original.Id);
+   Check(!confirm.Enabled&&!compose.Enabled,"self donor must be disabled");
+   Select(donor);
+   Check(confirm.Enabled&&!compose.Enabled,"explicit confirmation required");
+   // Walk away from the guide using the same existing movement controls.
+   for(int i=0;i<3&&Distance(Position(),guide)<=1;i++){
+    var oldPos=Position();
+    var step=Directions.First(d=>{var p=new Point(oldPos.X+d.X,oldPos.Y+d.Y);return Tile(p)=='.'&&Distance(p,guide)>Distance(oldPos,guide);});
+    var button=F<Dictionary<string,Button>>("_moves")[step.Name];
+    await Wait(()=>!F<bool>("_busy")&&button.Enabled,"away");
+    F<Label>("_status").Text="Walking";button.PerformClick();
+    await Wait(()=>!F<bool>("_busy")&&F<Label>("_status").Text=="Moved.","walk away");
+   }
+   Check(Distance(Position(),guide)>1,"outside NPC range");
+   Select(donor);confirm.Checked=true;
+   await Click("_compose","Composition denied: check Test Guide proximity and item compatibility.");
+   Check(inventory.Items.Count==2&&Item("_inventoryList",inventory.SelectedIndex)==original&&!confirm.Checked,"denial preserves target and donor");
+   await Approach(guide);
+   Select(donor);confirm.Checked=true;
+   await Click("_compose","Composition completed.");
+   var composed=Item("_inventoryList");
+   Check(inventory.Items.Count==1&&composed.Id==original.Id&&composed.Revision==original.Revision+1,"target identity/revision and donor consumption");
+   Check(P<string>(inventory.Items[0]!,"UpgradeText").Contains("+1 /"),"server plus projection");
+   Check(donors.Items.Count==1&&!compose.Enabled&&!confirm.Checked,"consumed donor removed and repeat disabled");
+   var pos=Position();
+   await Reconnect();
+   Check(Item("_inventoryList")==composed&&inventory.Items.Count==1&&P<string>(inventory.Items[0]!,"UpgradeText").Contains("+1 /")&&Position()==pos&&F<long?>("_silver")==6,"durable composition");
+   var sync=Path.GetDirectoryName(args[1])!;
+   void Mark(string marker)=>File.WriteAllText(Path.Combine(sync,marker),"ready");
+   async Task Await(string marker){for(int i=0;i<1200;i++){if(File.Exists(Path.Combine(sync,marker)))return;await Task.Delay(100);}throw new TimeoutException(marker);}
+   await Approach(new Point(430,380));
+   Check(Distance(Position(),new Point(430,380))<=1,"sender near spawn");
+   File.WriteAllText(Path.Combine(sync,"item.json"),JsonSerializer.Serialize(new{id=composed.Id,revision=composed.Revision}));
+   await Await("browser-ready");
+   var peers=F<ComboBox>("_tradePeers");
+   await Wait(()=>peers.Items.Cast<object>().Any(o=>P<string>(o,"Name")=="CrossPeer"),"browser peer");
+   peers.SelectedIndex=Enumerable.Range(0,peers.Items.Count).Single(i=>P<string>(peers.Items[i]!,"Name")=="CrossPeer");
+   var recipient=P<Guid>(peers.SelectedItem!,"Id");
+   inventory.SelectedIndex=0;
+   await Click("_offer","Trade offered.");
+   Check(Item("_inventoryList")==composed&&F<ListBox>("_offers").Items.Count==1,"offer retains ownership");
+   Mark("native-offered");
+   await Await("browser-crossmap-denied");
+   await Click("_refreshItems","Items refreshed.");
+   Check(Item("_inventoryList")==composed&&F<ListBox>("_offers").Items.Count==1,"cross-map denial preserves ownership and pending offer");
+   await Await("browser-returned");
+   await Approach(new Point(429,378));
+   Mark("native-near-return");
+   await Await("browser-accepted");
+   await Click("_refreshItems","Items refreshed.");
+   Check(inventory.Items.Count==0&&F<ListBox>("_offers").Items.Count==0,"sender empty after consent");
+   await Reconnect();
+   Check(F<Guid?>("_characterId")==character&&inventory.Items.Count==0&&F<ListBox>("_offers").Items.Count==0&&F<long?>("_silver")==6,"sender durable empty");
+   Mark("native-reconnected");
+   await Await("browser-reconnected");
+   var proof=new{status="PASS",nativeWinForms=true,actualControlEvents=true,characterId=character,recipientId=recipient,lootId=original.Id,donorId=donor,revisions=new[]{original.Revision,composed.Revision,composed.Revision+1},plus=1,experience=0,level=2,silver=6,map=1002,crossMapDenied=true,senderEmpty=true,senderReconnect=true,recipientReconnect=true};
+   File.WriteAllText(args[1],JsonSerializer.Serialize(proof));Console.WriteLine(JsonSerializer.Serialize(proof));
+   await Click("_leave","Left GMTest world.");await Click("_disconnect","Disconnected.");code=0;
+  }catch(Exception ex){Console.Error.WriteLine(ex.Message);Console.Error.WriteLine(ex.StackTrace);}finally{form.Close();}};
+  Application.Run(form);return code;
+ }
+ static IEnumerable<Control> AllControls(Control root){yield return root;foreach(Control c in root.Controls)foreach(var x in AllControls(c))yield return x;}
+}
