@@ -108,6 +108,21 @@ internal sealed partial class LoginForm : Form
     private readonly Button _pickup=new() { Text="Pick Up", AutoSize=true };
     private readonly Button _refreshItems=new() { Text="Refresh Items", AutoSize=true };
     private int? _inventoryCapacity;
+    private bool _compositionAvailable;
+    private readonly FlowLayoutPanel _compositionPanel=new() {AutoSize=true,FlowDirection=FlowDirection.TopDown,WrapContents=false,Visible=false};
+    private readonly ComboBox _compositionDonor=new() {Width=300,DropDownStyle=ComboBoxStyle.DropDownList};
+    private readonly CheckBox _compositionConfirm=new() {Text="Consume the selected donor item",AutoSize=true};
+    private readonly Button _compose=new() {Text="Compose Selected Item",AutoSize=true};
+    private void ReadCompositionDonors()
+    {
+        Guid? selected=(_compositionDonor.SelectedItem as InventoryEntry)?.Id;
+        _compositionDonor.Items.Clear();
+        if(_compositionAvailable)
+            _compositionDonor.Items.AddRange(_inventoryList.Items.Cast<InventoryEntry>().ToArray());
+        _compositionDonor.SelectedIndex=Enumerable.Range(0,_compositionDonor.Items.Count)
+            .Where(i=>((InventoryEntry)_compositionDonor.Items[i]!).Id==selected).DefaultIfEmpty(-1).First();
+        _compositionConfirm.Checked=false;
+    }
     private bool _scrollAvailable,_scrollAtGuide;
     private sealed record VisibleNpc(uint Id,string Name,Point Position)
     { public override string ToString() => $"{Name} ({Position.X}, {Position.Y})"; }
@@ -280,6 +295,16 @@ internal sealed partial class LoginForm : Form
         _itemsPanel.Controls.Add(_tradePanel);
         _shopPanel.Controls.AddRange([new Label {Text="Test Guide Shop (GMTest)",AutoSize=true},_buy,_sell]);
         _itemsPanel.Controls.Add(_shopPanel);
+        _compositionPanel.Controls.AddRange([new Label {Text="Test Guide Composition (GMTest): select target in Inventory and donor below.",AutoSize=true,MaximumSize=new Size(320,0)},_compositionDonor,_compositionConfirm,_compose]);
+        _itemsPanel.Controls.Add(_compositionPanel);
+        _compositionDonor.SelectedIndexChanged+=(_,_)=>{_compositionConfirm.Checked=false;UpdateControls();};
+        _compositionConfirm.CheckedChanged+=(_,_)=>UpdateControls();
+        _compose.Click+=async (_,_)=>{
+            if(_compositionConfirm.Checked && _inventoryList.SelectedItem is InventoryEntry target &&
+                _compositionDonor.SelectedItem is InventoryEntry donor && target.Id!=donor.Id)
+                await CommandAsync("composeTestItem",new {action="composeTestItem",operationId=Guid.NewGuid(),
+                    itemId=target.Id,revision=target.Revision,donors=new[]{new {itemId=donor.Id,revision=donor.Revision}}});
+        };
         _tradePeers.SelectedIndexChanged+=(_,_)=>UpdateControls();
         _offers.SelectedIndexChanged+=(_,_)=>UpdateControls();
         _offer.Click+=async (_,_)=>{if(_tradePeers.SelectedItem is TradePeer peer && _inventoryList.SelectedItem is InventoryEntry item)
@@ -303,7 +328,7 @@ internal sealed partial class LoginForm : Form
                 await CommandAsync("withdrawWarehouse",new {action="withdrawWarehouse",itemId=item.Id,revision=item.Revision});
         };
         panel.Controls.Add(_itemsPanel);
-        _inventoryList.SelectedIndexChanged += (_,_) => UpdateControls();
+        _inventoryList.SelectedIndexChanged += (_,_) => { _compositionConfirm.Checked=false; UpdateControls(); };
         _equipmentList.SelectedIndexChanged += (_,_) => UpdateControls();
         _equip.Click += async (_,_) =>
         {
@@ -417,6 +442,7 @@ internal sealed partial class LoginForm : Form
         _retainedCureAvailable=false; _playerHp=_playerMaxHp=null; _playerVitals.Text="";
         _combatAvailable=false; _monster=null; _silver=null; _lastDrop=null; _ownedDrops.Clear();
         ClearNpcDialogue(); _npcChoice.Items.Clear();
+        _compositionAvailable=false; _compositionDonor.Items.Clear(); _compositionConfirm.Checked=false;
         _inventoryCapacity=null; _scrollAvailable=false; _scrollAtGuide=false; _equipmentAvailable=false; _warehouseAvailable=false; _guidePosition=null; _tradeAvailable=false; _tradePeers.Items.Clear(); _offers.Items.Clear(); _buyPrice=null; _sellPrice=null; _shopItem=null; _warehouseList.Items.Clear(); _groundChoice.Items.Clear(); _inventoryList.Items.Clear(); _equipmentList.Items.Clear(); UpdateCombatLabels();
         _movementEnabled = false; _jumpEnabled=false; _map.Clear(); _terrain.Clear(); _scene.Text = ""; _nearby.Text="Nearby characters: none"; UpdatePresentation();
     }
@@ -665,10 +691,11 @@ internal sealed partial class LoginForm : Form
     private void ReadInventory(JsonElement value,string? status)
     {
         Guid? selected=(_inventoryList.SelectedItem as InventoryEntry)?.Id;
-        _inventoryList.Items.Clear(); _inventoryCapacity=null; _scrollAvailable=false;
+        _inventoryList.Items.Clear(); _inventoryCapacity=null; _scrollAvailable=false; _compositionAvailable=false;
         if(status=="Inventory")
         {
             _inventoryCapacity=value.GetProperty("capacity").GetInt32();
+            _compositionAvailable=value.TryGetProperty("compositionEnabled",out var composition)&&composition.ValueKind==JsonValueKind.True;
             _scrollAvailable=value.TryGetProperty("scrollConversionEnabled",out var enabled) && enabled.ValueKind==JsonValueKind.True;
             foreach(var item in value.GetProperty("items").EnumerateArray())
                 _inventoryList.Items.Add(new InventoryEntry(item.GetProperty("id").GetGuid(),
@@ -678,6 +705,7 @@ internal sealed partial class LoginForm : Form
         }
         if(_inventoryList.Items.Count>0)
             _inventoryList.SelectedIndex=Math.Max(0,_inventoryList.Items.Cast<InventoryEntry>().ToList().FindIndex(i=>i.Id==selected));
+        ReadCompositionDonors();
         _inventoryStatus.Text=_inventoryCapacity is int cap ? $"Inventory: {_inventoryList.Items.Count}/{cap}" : "Inventory unavailable.";
     }
 
@@ -818,6 +846,12 @@ internal sealed partial class LoginForm : Form
         _offer.Enabled=_tradePeers.Enabled && _tradePeers.SelectedItem is TradePeer && _inventoryList.SelectedItem is InventoryEntry;
         _accept.Enabled=_offers.Enabled && _offers.SelectedItem is TradeOffer {Incoming:true,Available:true};
         _cancel.Enabled=_offers.Enabled && _offers.SelectedItem is TradeOffer {Incoming:false};
+        _compositionPanel.Visible=_inWorld && _compositionAvailable && _inventoryCapacity.HasValue;
+        _compositionDonor.Enabled=connected && _compositionPanel.Visible;
+        bool distinctCompositionItems=_inventoryList.SelectedItem is InventoryEntry target &&
+            _compositionDonor.SelectedItem is InventoryEntry donor && target.Id!=donor.Id;
+        _compositionConfirm.Enabled=_compositionDonor.Enabled && distinctCompositionItems;
+        _compose.Enabled=_compositionConfirm.Enabled && _compositionConfirm.Checked;
         _shopPanel.Visible=_inWorld && _buyPrice.HasValue && _inventoryCapacity.HasValue;
         _buy.Enabled=connected && _inWorld && _buyPrice.HasValue;
         _sell.Enabled=connected && _inWorld && _sellPrice.HasValue && _inventoryList.SelectedItem is InventoryEntry;
@@ -941,6 +975,11 @@ internal sealed partial class LoginForm : Form
                 case ("unequipItem","EquipmentDenied"):
                     await ReadCombatRewardsAsync(socket,deadline.Token);
                     _status.Text="Equipment move denied."; break;
+                case ("composeTestItem","ItemComposed"):
+                case ("composeTestItem","CompositionDenied"):
+                    _compositionConfirm.Checked=false;
+                    await ReadCombatRewardsAsync(socket,deadline.Token);
+                    _status.Text=status=="ItemComposed"?"Composition completed.":"Composition denied: check Test Guide proximity and item compatibility."; break;
                 case ("convertScroll","ScrollConverted"):
                 case ("convertScroll","ScrollConversionDenied"):
                     await ReadCombatRewardsAsync(socket,deadline.Token);
