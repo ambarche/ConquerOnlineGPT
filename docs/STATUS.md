@@ -1,3 +1,10 @@
+## GMTest Market-route scroll conversion adapter — IMPLEMENTED / CI PENDING (2026-11-26)
+
+- Owner deferred real Windows GUI acceptance until further notice and requested continued gameplay work. D-073: reuse existing Test Guide dialogue/World lock, ScrollConversionPolicy and sole Items transaction, inventory and shared WebSocket controls. Prior Albetros/Impulse inventory has no verified source reuse grant. Explicit opt-in GMTest Test Guide stands in for Market NPC; no production Market location, VIP entitlement, prices, stack rules, drop rates or new item owner. No live deployment.
+- Both clients offer Pack/Unpack for existing Meteor/DragonBall fixture keys from open dialogue, selecting first matching inventory slots and supplying exact item IDs/revisions plus operation ID. Server revalidates selected character, living lease, NPC proximity, dialogue, exact typed inputs and existing transaction; denies spoofed privilege/unknown request fields. Movement/new entry/leave/close invalidates dialogue. Existing 512-byte authentication limit unchanged; opt-in authenticated requests limited to 2048 bytes for ten explicit inputs. No automated conversion or bank fallback.
+- Extended existing real PostgreSQL two-family test with authenticated WebSocket denial before dialogue/after close/move, fake VIP rejection, exact replay, 10:1:10 conservation and existing inventory checks. Windows cross-target compile, browser client controls implemented; real GUI test deferred. CI pending.
+- Next: exact-head CI and merge; real Market NPC content/production item data and VIP scope remain unresolved. No new production feature implied.
+
 ## Private package runtime acceptance — TESTED / MERGED (2026-11-26)
 
 - D-073: reuse the existing CI publish/manifest workflow, existing private package and existing WalkingAndJumpingResumeAtLastAcceptedTileAcrossHostRestart process regression. No new server, launcher, installer, dependency, schema, gameplay or public release. Move staging before the same existing test suite; only upload after all checks pass.
