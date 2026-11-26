@@ -73,7 +73,7 @@ public sealed partial class PostgresItemStore : IAsyncDisposable
             await using var tx = await connection.BeginTransactionAsync();
             await using (var gate = new NpgsqlCommand("SELECT pg_advisory_xact_lock(4343219001)", connection, tx))
                 await gate.ExecuteNonQueryAsync();
-            foreach (var (version, sql) in new[] { (4, Sql), (5, PickupSql), (6, EquipmentSql), (8, StorageTradeSql), (11, ShopPurchaseSql), (12, ShopSaleSql), (16, TrainingGroundSql), (18, CompositionSql), (19, CompositionCatalogueSql), (20, ScrollConversionSql) })
+            foreach (var (version, sql) in new[] { (4, Sql), (5, PickupSql), (6, EquipmentSql), (8, StorageTradeSql), (11, ShopPurchaseSql), (12, ShopSaleSql), (16, TrainingGroundSql), (18, CompositionSql), (19, CompositionCatalogueSql), (20, ScrollConversionSql), (21, CompositionProgressSql) })
             {
             string checksum = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(sql)));
             await using var check = new NpgsqlCommand(

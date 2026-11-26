@@ -6,7 +6,9 @@ using NpgsqlTypes;
 namespace ClassicEvolution.Items.Postgres;
 
 public sealed record GmtestCompositionInput(Guid ItemId, long ExpectedRevision);
-public sealed record GmtestCompositionReceipt(Guid OperationId, Guid TargetId, long Revision, int Plus);
+public sealed record GmtestCompositionReceipt(Guid OperationId, Guid TargetId, long Revision, int Plus,
+    int Progress = 0, int Threshold = 0);
+public sealed record GmtestCompositionProgress(int Plus, int Progress, int Threshold);
 
 public sealed partial class PostgresItemStore
 {
@@ -49,16 +51,60 @@ public sealed partial class PostgresItemStore
             CHECK(template_key BETWEEN 0 AND 6);
         """;
 
+    // Additive migration: existing migration checksums and legacy receipts stay intact.
+    private const string CompositionProgressSql = """
+        ALTER TABLE gmtest_ground_items ADD COLUMN composition_progress integer NOT NULL DEFAULT 0,
+            ADD COLUMN composition_threshold integer NOT NULL DEFAULT 0,
+            ADD CONSTRAINT gmtest_item_composition_progress CHECK (
+                (composition_progress=0 AND composition_threshold=0) OR
+                (plus<9 AND composition_progress>0 AND composition_threshold>composition_progress));
+        DO $
+        DECLARE old_check text;
+        BEGIN
+            SELECT conname INTO STRICT old_check FROM pg_constraint
+            WHERE conrelid='gmtest_composition_receipts'::regclass AND contype='c'
+              AND conkey @> ARRAY[(SELECT attnum FROM pg_attribute
+                WHERE attrelid='gmtest_composition_receipts'::regclass AND attname='result_plus')];
+            EXECUTE format('ALTER TABLE gmtest_composition_receipts DROP CONSTRAINT %I',old_check);
+        END $;
+        ALTER TABLE gmtest_composition_receipts
+            ADD COLUMN previous_progress integer NOT NULL DEFAULT 0,
+            ADD COLUMN result_progress integer NOT NULL DEFAULT 0,
+            ADD COLUMN progress_threshold integer NOT NULL DEFAULT 0,
+            ADD CONSTRAINT gmtest_composition_receipt_progress CHECK (
+                result_plus BETWEEN 0 AND 9 AND (
+                    (progress_threshold=0 AND previous_progress=0 AND result_progress=0 AND result_plus>previous_plus) OR
+                    (progress_threshold>0 AND previous_progress>=0 AND previous_progress<progress_threshold AND (
+                        (result_plus=previous_plus AND result_progress>previous_progress AND result_progress<progress_threshold) OR
+                        (result_plus=previous_plus+1 AND result_progress=0)
+                    ))
+                ));
+        """;
+
     // Private transaction fixture only. Catalogue metadata is resolved from the
     // persisted template key, not the command. Trusted caller supplies the explicit
     // outcome; no production recipe, chance, costs or client mutation implied.
     public GmtestCompositionReceipt? TryApplyGmtestComposition(Guid owner, Guid operation,
-        GmtestCompositionInput target, IReadOnlyList<GmtestCompositionInput> donors, int resultPlus)
+        GmtestCompositionInput target, IReadOnlyList<GmtestCompositionInput> donors, int resultPlus) =>
+        ApplyGmtestComposition(owner, operation, target, donors, resultPlus, 0);
+
+    // Test-only policy: each compatible equipment donor contributes one fixture
+    // point. The trusted caller provides the next-level threshold, not the client.
+    // Exact fit only; overfill fails without consuming materials until approved
+    // overflow semantics exist. Production points, Plus Stones and stages pending.
+    public GmtestCompositionReceipt? TryAccumulateGmtestComposition(Guid owner, Guid operation,
+        GmtestCompositionInput target, IReadOnlyList<GmtestCompositionInput> donors, int fixtureThreshold) =>
+        fixtureThreshold > 0 ? ApplyGmtestComposition(owner, operation, target, donors, null, fixtureThreshold) : null;
+
+    private GmtestCompositionReceipt? ApplyGmtestComposition(Guid owner, Guid operation,
+        GmtestCompositionInput target, IReadOnlyList<GmtestCompositionInput> donors, int? fixtureResultPlus,
+        int threshold)
     {
         static bool Valid(GmtestCompositionInput input) =>
             input.ItemId != Guid.Empty && input.ExpectedRevision >= 0 && input.ExpectedRevision < long.MaxValue;
         if (owner == Guid.Empty || operation == Guid.Empty || !Valid(target) ||
-            donors.Count is < 1 or > 15 || resultPlus is < 1 or > ItemUpgrades.MaximumPlus) return null;
+            donors.Count is < 1 or > 15 ||
+            (threshold == 0 && fixtureResultPlus is not (>= 1 and <= ItemUpgrades.MaximumPlus))) return null;
         var ordered = donors.OrderBy(d => d.ItemId).ToArray();
         if (ordered.Any(d => !Valid(d) || d.ItemId == target.ItemId) ||
             ordered.Select(d => d.ItemId).Distinct().Count() != ordered.Length) return null;
@@ -70,7 +116,8 @@ public sealed partial class PostgresItemStore
             using var tx = c.BeginTransaction();
             if (!LockOwners(c, tx, owner, owner)) return null;
             using (var replay = new NpgsqlCommand("""
-                SELECT character_id,target_id,expected_revision,result_plus,donor_ids,donor_revisions
+                SELECT character_id,target_id,expected_revision,result_plus,donor_ids,donor_revisions,
+                    result_progress,progress_threshold
                 FROM gmtest_composition_receipts WHERE operation_id=$1
                 """, c, tx) { CommandTimeout=3 })
             {
@@ -78,14 +125,16 @@ public sealed partial class PostgresItemStore
                 using var row = replay.ExecuteReader();
                 if (row.Read())
                     return row.GetGuid(0)==owner && row.GetGuid(1)==target.ItemId &&
-                        row.GetInt64(2)==target.ExpectedRevision && row.GetInt32(3)==resultPlus &&
+                        row.GetInt64(2)==target.ExpectedRevision && row.GetInt32(7)==threshold &&
+                        (threshold>0 || row.GetInt32(3)==fixtureResultPlus) &&
                         row.GetFieldValue<Guid[]>(4).SequenceEqual(ids) && row.GetFieldValue<long[]>(5).SequenceEqual(revisions)
-                        ? new(operation,target.ItemId,target.ExpectedRevision+1,resultPlus) : null;
+                        ? new(operation,target.ItemId,target.ExpectedRevision+1,row.GetInt32(3),row.GetInt32(6),
+                            row.GetInt32(6)>0 ? threshold : 0) : null;
             }
-            (int Plus, CompositionMetadata? Metadata)? ReadOwnedInventory(GmtestCompositionInput input)
+            (int Plus, CompositionMetadata? Metadata, int Progress, int Threshold)? ReadOwnedInventory(GmtestCompositionInput input)
             {
                 using var read = new NpgsqlCommand("""
-                    SELECT plus,template_key FROM gmtest_ground_items i
+                    SELECT plus,template_key,composition_progress,composition_threshold FROM gmtest_ground_items i
                     WHERE realm_id='gmtest' AND character_id=$1 AND item_id=$2 AND revision=$3
                       AND inventory_slot IS NOT NULL AND sold_at_utc IS NULL AND consumed_at_utc IS NULL
                       AND NOT EXISTS (SELECT 1 FROM gmtest_trade_offers o WHERE o.item_id=i.item_id AND o.state='Pending')
@@ -95,16 +144,33 @@ public sealed partial class PostgresItemStore
                 read.Parameters.AddWithValue(NpgsqlDbType.Uuid,input.ItemId);
                 read.Parameters.AddWithValue(NpgsqlDbType.Bigint,input.ExpectedRevision);
                 using var row=read.ExecuteReader();
-                return row.Read() ? (row.GetInt32(0), GmtestItemCatalogue.GetCompositionMetadata((GmtestItemTemplate)row.GetInt32(1))) : null;
+                return row.Read() ? (row.GetInt32(0), GmtestItemCatalogue.GetCompositionMetadata((GmtestItemTemplate)row.GetInt32(1)),
+                    row.GetInt32(2),row.GetInt32(3)) : null;
             }
-            if (ReadOwnedInventory(target) is not { } current || resultPlus <= current.Plus) return null;
+            if (ReadOwnedInventory(target) is not { } current || current.Plus>=ItemUpgrades.MaximumPlus) return null;
             int previous=current.Plus;
+            int resultPlus, resultProgress=0;
+            if (threshold==0)
+            {
+                // Historical direct-outcome fixture must not overwrite unfinished progress.
+                if (current.Progress!=0 || fixtureResultPlus is not int requested || requested<=previous) return null;
+                resultPlus=requested;
+            }
+            else
+            {
+                if (current.Progress>0 && current.Threshold!=threshold) return null;
+                long total=(long)current.Progress+ordered.Length;
+                if(total>threshold) return null;
+                resultPlus=total==threshold ? previous+1 : previous;
+                resultProgress=total==threshold ? 0 : (int)total;
+            }
             foreach (var donor in ordered)
                 if (ReadOwnedInventory(donor) is not { } input || !CompositionCompatibility.Allows(current.Metadata,input.Metadata)) return null;
             using (var receipt = new NpgsqlCommand("""
                 INSERT INTO gmtest_composition_receipts
-                    (operation_id,character_id,target_id,expected_revision,previous_plus,result_plus,donor_ids,donor_revisions)
-                VALUES($1,$2,$3,$4,$5,$6,$7,$8)
+                    (operation_id,character_id,target_id,expected_revision,previous_plus,result_plus,donor_ids,donor_revisions,
+                     previous_progress,result_progress,progress_threshold)
+                VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
                 """,c,tx){CommandTimeout=3})
             {
                 receipt.Parameters.AddWithValue(NpgsqlDbType.Uuid,operation);
@@ -115,6 +181,9 @@ public sealed partial class PostgresItemStore
                 receipt.Parameters.AddWithValue(NpgsqlDbType.Integer,resultPlus);
                 receipt.Parameters.AddWithValue(NpgsqlDbType.Array|NpgsqlDbType.Uuid,ids);
                 receipt.Parameters.AddWithValue(NpgsqlDbType.Array|NpgsqlDbType.Bigint,revisions);
+                receipt.Parameters.AddWithValue(NpgsqlDbType.Integer,current.Progress);
+                receipt.Parameters.AddWithValue(NpgsqlDbType.Integer,resultProgress);
+                receipt.Parameters.AddWithValue(NpgsqlDbType.Integer,threshold);
                 if(receipt.ExecuteNonQuery()!=1) return null;
             }
             foreach (var donor in ordered)
@@ -137,7 +206,8 @@ public sealed partial class PostgresItemStore
                 if(audit.ExecuteNonQuery()!=1) return null;
             }
             using var upgrade = new NpgsqlCommand("""
-                UPDATE gmtest_ground_items SET plus=$4,revision=revision+1
+                UPDATE gmtest_ground_items SET plus=$4,revision=revision+1,
+                    composition_progress=$5,composition_threshold=$6
                 WHERE realm_id='gmtest' AND character_id=$1 AND item_id=$2 AND revision=$3
                   AND inventory_slot IS NOT NULL AND sold_at_utc IS NULL AND consumed_at_utc IS NULL
                 """,c,tx){CommandTimeout=3};
@@ -145,9 +215,32 @@ public sealed partial class PostgresItemStore
             upgrade.Parameters.AddWithValue(NpgsqlDbType.Uuid,target.ItemId);
             upgrade.Parameters.AddWithValue(NpgsqlDbType.Bigint,target.ExpectedRevision);
             upgrade.Parameters.AddWithValue(NpgsqlDbType.Integer,resultPlus);
+            upgrade.Parameters.AddWithValue(NpgsqlDbType.Integer,resultProgress);
+            upgrade.Parameters.AddWithValue(NpgsqlDbType.Integer,resultProgress>0 ? threshold : 0);
             if(upgrade.ExecuteNonQuery()!=1) return null;
             tx.Commit();
-            return new(operation,target.ItemId,target.ExpectedRevision+1,resultPlus);
+            return new(operation,target.ItemId,target.ExpectedRevision+1,resultPlus,resultProgress,
+                resultProgress>0 ? threshold : 0);
+        }
+        catch(NpgsqlException){return null;}
+        catch(TimeoutException){return null;}
+    }
+
+    public GmtestCompositionProgress? ReadGmtestCompositionProgress(Guid owner, Guid item)
+    {
+        if(owner==Guid.Empty || item==Guid.Empty) return null;
+        try
+        {
+            using var cmd=_source.CreateCommand("""
+                SELECT plus,composition_progress,composition_threshold FROM gmtest_ground_items
+                WHERE realm_id='gmtest' AND character_id=$1 AND item_id=$2 AND picked_at_utc IS NOT NULL
+                  AND sold_at_utc IS NULL AND consumed_at_utc IS NULL
+                """);
+            cmd.CommandTimeout=3;
+            cmd.Parameters.AddWithValue(NpgsqlDbType.Uuid,owner);
+            cmd.Parameters.AddWithValue(NpgsqlDbType.Uuid,item);
+            using var row=cmd.ExecuteReader();
+            return row.Read()?new(row.GetInt32(0),row.GetInt32(1),row.GetInt32(2)):null;
         }
         catch(NpgsqlException){return null;}
         catch(TimeoutException){return null;}
