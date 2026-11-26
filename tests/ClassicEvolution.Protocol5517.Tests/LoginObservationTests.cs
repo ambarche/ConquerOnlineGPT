@@ -139,6 +139,74 @@ public sealed class LoginObservationTests
         await server.StopAsync(timeout.Token);
     }
 
+    [Fact]
+    public async Task ProbeBoundsTotalObservationAfterPartialReply()
+    {
+        await using var connection = new WaitingConnection();
+        var audit = new RecordingObservationAudit();
+        var handler = new LoginObservationSessionHandler(audit, seedFactory: () => 1,
+            maximumObservationDuration: TimeSpan.FromMilliseconds(150));
+
+        using var failSafe = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+        await handler.HandleAsync(new(12, "127.0.0.1", DateTimeOffset.UtcNow),
+            connection, failSafe.Token);
+
+        LoginObservationEvent final = Assert.Single(audit.Events,
+            item => item.Outcome == LoginObservationOutcome.ClientBytesObserved);
+        Assert.Equal(1, final.ObservedByteCount);
+        Assert.Equal("observation_deadline", final.CompletionReason);
+    }
+
+    [Fact]
+    public async Task CallerCancellationIsNotMisreportedAsObservationDeadline()
+    {
+        await using var connection = new WaitingConnection();
+        var audit = new RecordingObservationAudit();
+        var handler = new LoginObservationSessionHandler(audit, seedFactory: () => 1);
+        using var stop = new CancellationTokenSource();
+        Task running = handler.HandleAsync(new(13, "127.0.0.1", DateTimeOffset.UtcNow),
+            connection, stop.Token).AsTask();
+        await connection.Waiting.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        stop.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => running);
+        Assert.Single(audit.Events);
+        Assert.Equal(LoginObservationOutcome.SeedSent, audit.Events[0].Outcome);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-1)]
+    [InlineData(61)]
+    public void RejectsInvalidTotalObservationDuration(int seconds)
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() => new LoginObservationSessionHandler(
+            maximumObservationDuration: TimeSpan.FromSeconds(seconds)));
+    }
+
+    private sealed class WaitingConnection : ITransportConnection
+    {
+        private bool _sentFirstByte;
+        public TaskCompletionSource Waiting { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public async ValueTask<int> ReceiveAsync(Memory<byte> buffer, CancellationToken cancellationToken)
+        {
+            if (!_sentFirstByte)
+            {
+                buffer.Span[0] = 0x42;
+                _sentFirstByte = true;
+                return 1;
+            }
+            Waiting.TrySetResult();
+            await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
+            return 0;
+        }
+
+        public ValueTask<int> SendAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken)
+            => ValueTask.FromResult(buffer.Length);
+
+        public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+    }
+
     private sealed class RecordingObservationAudit : ILoginObservationAuditSink
     {
         private readonly object _gate = new();
