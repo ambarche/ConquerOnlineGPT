@@ -48,6 +48,7 @@ internal sealed partial class LoginForm : Form
     private readonly System.Windows.Forms.Timer _peerRefresh = new() { Interval = 500 };
     private readonly CollisionView _map = new() { Width = 420, Height = 420 };
     private readonly TerrainView _terrain = new() { Width = 768, Height = 512, Visible = false };
+    private readonly CheckBox _followCamera = new() { Text = "Follow character", AutoSize = true, Checked = true };
     private readonly CheckBox _collisionOnly = new() { Text = "Show collision grid", AutoSize = true, Checked = true };
     private readonly Label _presentation = new() { Text = "Collision view (GMTest)", AutoSize = true };
     private bool _previewRequested;
@@ -164,6 +165,10 @@ internal sealed partial class LoginForm : Form
             WrapContents = false, AutoScroll = true, Padding = new Padding(12) };
         worldPanel.Controls.Add(_presentation);
         worldPanel.Controls.Add(_collisionOnly);
+        worldPanel.Controls.Add(_followCamera);
+        _followCamera.Checked = !probe;
+        _terrain.FollowCamera = _followCamera.Checked;
+        _followCamera.CheckedChanged += (_,_) => { _terrain.FollowCamera=_followCamera.Checked; UpdatePresentation(); };
         worldPanel.Controls.Add(_nearby);
         worldPanel.Controls.Add(new Label { Text = "Click a visible tile to walk. Arrow keys move; Esc stops walking.", AutoSize = true });
         BindWalkInput();
@@ -350,6 +355,7 @@ internal sealed partial class LoginForm : Form
         _terrain.Visible = showTerrain;
         _map.Visible = !showTerrain;
         _collisionOnly.Enabled = ready;
+        _followCamera.Enabled = showTerrain;
         _presentation.Text = showTerrain
             ? (_terrain.HasJump ? "Local Twin City — C3 walk/jump preview (GMTest)" : _terrain.HasWalk ? "Local Twin City — C3 walk preview (GMTest)" : "Local Twin City — fixed C3 test body (GMTest)")
             : "Collision grid — green: open | purple: blocked | gold: you";
@@ -1903,15 +1909,15 @@ internal sealed class CollisionView : WalkInputView
         return [];
     }
     private int Cell => Math.Min(ClientSize.Width,ClientSize.Height)/21;
-    public Point? PickTile(Point click, bool terrain)
+    public Point? PickTile(Point click, bool terrain, Func<Point,Point>? projection=null,int scale=1)
     {
         if (!HasView) return null;
         for (int y=0;y<21;y++) for (int x=0;x<21;x++)
         {
             Point tile=new(_origin.X+x,_origin.Y+y);
             if (TileAt(tile)==' ') continue;
-            Point center=terrain?TerrainView.Project(tile):CellCenter(tile);
-            bool hit=terrain?Math.Abs(click.X-center.X)*8+Math.Abs(click.Y-center.Y)*16<128
+            Point center=terrain?(projection??TerrainView.Project)(tile):CellCenter(tile);
+            bool hit=terrain?Math.Abs(click.X-center.X)*8+Math.Abs(click.Y-center.Y)*16<128*scale
                 :Math.Abs(click.X-center.X)<Cell/2 && Math.Abs(click.Y-center.Y)<Cell/2;
             if(hit) return tile;
         }
@@ -1942,6 +1948,16 @@ internal sealed class CollisionView : WalkInputView
 internal sealed class TerrainView : WalkInputView
 {
     private Bitmap? _terrain, _character, _walk, _jumpAtlas;
+    private bool _followCamera;
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+    internal bool FollowCamera { get => _followCamera; set { _followCamera=value; Invalidate(); } }
+    public int CameraScale => FollowCamera?2:1;
+    // View the existing verified crop at native resolution; never invent terrain outside it.
+    public static Point ClampCamera(Point projected) => new(Math.Clamp(projected.X*2-384,0,768),Math.Clamp(projected.Y*2-256,0,512));
+    public Point CameraOrigin => FollowCamera && _position.HasValue?ClampCamera(VisualAnchor):Point.Empty;
+    private Point ToScreen(Point p) { Point origin=CameraOrigin; return new(p.X*CameraScale-origin.X,p.Y*CameraScale-origin.Y); }
+    public Point ScreenProject(Point tile) => ToScreen(Project(tile));
+    public Point ScreenVisualAnchor => ToScreen(VisualAnchor);
     private readonly System.Windows.Forms.Timer _walkTimer = new() { Interval = 15 };
     private Point _from;
     private long _walkStart;
@@ -2017,11 +2033,22 @@ internal sealed class TerrainView : WalkInputView
 
     private void DrawTerrain(Graphics g)
     {
-        g.DrawImage(_terrain!, new Rectangle(0,0,768,512));
+        if(FollowCamera)
+        {
+            Point origin=CameraOrigin;
+            g.DrawImage(_terrain!,new Rectangle(0,0,768,512),new Rectangle(origin.X,origin.Y,768,512),GraphicsUnit.Pixel);
+        }
+        else g.DrawImage(_terrain!, new Rectangle(0,0,768,512));
     }
-    private Rectangle SpriteBounds => JumpFrame>=0
-        ? new(VisualAnchor.X-40,VisualAnchor.Y-85,80,96)
-        : new(VisualAnchor.X-32,VisualAnchor.Y-79,64,80);
+    private Rectangle SpriteBounds
+    {
+        get
+        {
+            Point p=ScreenVisualAnchor; int scale=CameraScale;
+            return JumpFrame>=0 ? new(p.X-40*scale,p.Y-85*scale,80*scale,96*scale)
+                : new(p.X-32*scale,p.Y-79*scale,64*scale,80*scale);
+        }
+    }
     protected override void OnPaint(PaintEventArgs e)
     {
         base.OnPaint(e);
@@ -2030,12 +2057,13 @@ internal sealed class TerrainView : WalkInputView
         using var peer = new Pen(Color.FromArgb(112,191,255), 2);
         foreach (Point position in _peers)
         {
-            Point p = Project(position);
+            Point p = ScreenProject(position);
             if (p.X is >= 9 and < 759 && p.Y is >= 9 and < 503)
-                e.Graphics.DrawEllipse(peer, p.X-8, p.Y-8, 16, 16);
+                e.Graphics.DrawEllipse(peer, p.X-8*CameraScale, p.Y-8*CameraScale, 16*CameraScale, 16*CameraScale);
         }
         using var shadow = new SolidBrush(Color.FromArgb(248,200,106));
-        e.Graphics.FillEllipse(shadow,VisualAnchor.X-6,VisualAnchor.Y-6,12,12);
+        Point anchor=ScreenVisualAnchor; int scale=CameraScale;
+        e.Graphics.FillEllipse(shadow,anchor.X-6*scale,anchor.Y-6*scale,12*scale,12*scale);
         if(JumpFrame >= 0 && _jumpAtlas is not null)
             e.Graphics.DrawImage(_jumpAtlas,SpriteBounds,new Rectangle((JumpFrame%5)*160,(JumpFrame/5)*192,160,192),GraphicsUnit.Pixel);
         else if(WalkFrame >= 0 && _walk is not null)
@@ -2050,12 +2078,13 @@ internal sealed class TerrainView : WalkInputView
         if (!CanPresent || rendered.Width!=768 || rendered.Height!=512) return false;
         using var background = new Bitmap(768,512);
         using (var g=Graphics.FromImage(background)) DrawTerrain(g);
-        var bounds=SpriteBounds;
+        var bounds=Rectangle.Intersect(SpriteBounds,new Rectangle(0,0,768,512));
+        Point anchor=ScreenVisualAnchor;
         int matching=0, changed=0;
         for(int y=0;y<512;y+=8) for(int x=0;x<768;x+=8)
-            if(!bounds.Contains(x,y) && Math.Abs(x-VisualAnchor.X)>7 && Math.Abs(y-VisualAnchor.Y)>7 &&
+            if(!bounds.Contains(x,y) && Math.Abs(x-anchor.X)>7*CameraScale && Math.Abs(y-anchor.Y)>7*CameraScale &&
                 rendered.GetPixel(x,y).ToArgb()==background.GetPixel(x,y).ToArgb()) matching++;
-        for(int y=bounds.Top;y<bounds.Bottom-12;y++) for(int x=bounds.Left;x<bounds.Right;x++)
+        for(int y=bounds.Top;y<bounds.Bottom-12*CameraScale;y++) for(int x=bounds.Left;x<bounds.Right;x++)
             if(rendered.GetPixel(x,y).ToArgb()!=background.GetPixel(x,y).ToArgb()) changed++;
         return matching>3000 && changed>100;
     }

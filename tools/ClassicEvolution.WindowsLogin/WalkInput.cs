@@ -108,7 +108,7 @@ internal sealed partial class LoginForm
     private async Task WalkFromPointerAsync(Point click,bool terrain)
     {
         bool replacing=_routeActive;
-        Point? picked=_map.PickTile(click,terrain);
+        Point? picked=_map.PickTile(click,terrain,terrain?_terrain.ScreenProject:null,terrain?_terrain.CameraScale:1);
         StopRoute();
         if(!_inWorld || !_movementEnabled || !_map.HasView || picked is not Point target ||
             (_busy && !replacing)) return;
@@ -198,7 +198,7 @@ internal sealed partial class LoginForm
         {
             _collisionOnly.Checked = false;
             _status.Text = "Terrain pending";
-            _terrain.ProbeClick(TerrainView.Project(target));
+            _terrain.ProbeClick(_terrain.ScreenProject(target));
             await Expect("Moved.");
             await Ready();
             if (_map.Player != target) throw new InvalidDataException("Terrain coordinate mismatch.");
@@ -208,6 +208,50 @@ internal sealed partial class LoginForm
             await Ready();
             if (_map.Player != start) throw new InvalidDataException("Terrain return mismatch.");
             terrainTested = true;
+        }
+        bool cameraTested=false;
+        if(terrainTested && Environment.GetEnvironmentVariable("CQ_NATIVE_CAMERA_PROBE")=="1")
+        {
+            _walkProbeStage="Follow camera";
+            async Task WaitAnimation()
+            {
+                using var deadline=new CancellationTokenSource(TimeSpan.FromSeconds(3));
+                while(_terrain.WalkFrame>=0) await Task.Delay(20,deadline.Token);
+                await Ready();
+            }
+            await WaitAnimation();
+            _followCamera.Checked=true;
+            _collisionOnly.Checked=false;
+            if(_terrain.CameraScale!=2 || _terrain.CameraOrigin==Point.Empty ||
+                TerrainView.ClampCamera(new(-100,-100))!=Point.Empty ||
+                TerrainView.ClampCamera(new(1000,1000))!=new Point(768,512))
+                throw new InvalidDataException("Camera bounds mismatch.");
+            Point originBefore=_terrain.CameraOrigin, centerBefore=_terrain.ScreenVisualAnchor;
+            using(var beforeImage=CaptureTerrain())
+                if(output is not null) beforeImage.Save(output+".camera-before.png",System.Drawing.Imaging.ImageFormat.Png);
+            Point screenTarget=_terrain.ScreenProject(target);
+            if(screenTarget==TerrainView.Project(target) || _map.PickTile(screenTarget,true,_terrain.ScreenProject,2)!=target)
+                throw new InvalidDataException("Camera hit test mismatch.");
+            _status.Text="Camera move pending";
+            _terrain.ProbeClick(screenTarget);
+            await Expect("Moved.");
+            await WaitAnimation();
+            if(_map.Player!=target || _terrain.CameraOrigin==originBefore || _terrain.ScreenVisualAnchor!=centerBefore)
+                throw new InvalidDataException("Camera did not follow accepted movement.");
+            using(var afterImage=CaptureTerrain())
+                if(output is not null) afterImage.Save(output+".camera-after.png",System.Drawing.Imaging.ImageFormat.Png);
+            Point shiftedReturn=_terrain.ScreenProject(start);
+            if(_map.PickTile(shiftedReturn,true,_terrain.ScreenProject,2)!=start)
+                throw new InvalidDataException("Scrolled camera hit test mismatch.");
+            _status.Text="Camera return pending";
+            _terrain.ProbeClick(shiftedReturn);
+            await Expect("Moved.");
+            await WaitAnimation();
+            if(_map.Player!=start || _terrain.CameraOrigin!=originBefore) throw new InvalidDataException("Camera return mismatch.");
+            _followCamera.Checked=false;
+            if(_terrain.CameraOrigin!=Point.Empty || _terrain.ScreenProject(start)!=TerrainView.Project(start))
+                throw new InvalidDataException("Fixed view toggle mismatch.");
+            cameraTested=true;
         }
         var open=new HashSet<Point>{new(0,0),new(0,1),new(1,1),new(2,1),new(2,0)};
         char Tile(Point p)=>open.Contains(p)?'.':'#';
@@ -230,7 +274,7 @@ internal sealed partial class LoginForm
         if(selectedPath.Length<2) throw new InvalidDataException("No live route fixture.");
         _collisionOnly.Checked=!terrainTested;
         _status.Text="Route pending";
-        if(terrainTested) _terrain.ProbeClick(TerrainView.Project(destination));
+        if(terrainTested) _terrain.ProbeClick(_terrain.ScreenProject(destination));
         else _map.ProbeClick(_map.CellCenter(destination));
         await Expect("Destination reached.");
         await Ready();
@@ -333,6 +377,7 @@ internal sealed partial class LoginForm
             realServer=true, map=1002, gridClick=true, arrowKey=true,
             ignoredInput=true, serverBlocked=true, worldGate=true, terrainClick=terrainTested,
             detourPlanner=true, multiStepClick=true, routeSteps=selectedPath.Length,
+            cameraFollow=cameraTested, cameraClick=cameraTested, cameraClamp=cameraTested, cameraFixedToggle=cameraTested,
             escapeStops=true, replacementDuringRequest=true, replacementAcceptedSteps=_terrain.HasWalk?2:0, liveMidRouteDenialStops=true, staleClientCollisionFixture=true, deniedRouteAcceptedSteps=denialRoute.Length-1
         }));
         ProbeExitCode=0;
