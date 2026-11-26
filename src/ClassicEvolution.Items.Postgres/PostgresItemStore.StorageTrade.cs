@@ -160,14 +160,21 @@ public sealed partial class PostgresItemStore
         {
             using var c=_source.OpenConnection();using var tx=c.BeginTransaction();
             if(!LockOwners(c,tx,sender,recipient))return null;
-            using var check=new NpgsqlCommand("""
-                SELECT EXISTS(SELECT 1 FROM gmtest_ground_items WHERE realm_id='gmtest'
-                  AND character_id=$1 AND item_id=$2 AND revision=$3 AND inventory_slot IS NOT NULL)
-                """,c,tx){CommandTimeout=3};
-            check.Parameters.AddWithValue(NpgsqlDbType.Uuid,sender);
-            check.Parameters.AddWithValue(NpgsqlDbType.Uuid,item);
-            check.Parameters.AddWithValue(NpgsqlDbType.Bigint,revision);
-            if(check.ExecuteScalar() is not true)return null;
+            int plus,minus,progress,threshold;
+            using(var check=new NpgsqlCommand("""
+                SELECT plus,damage_reduction_magnitude,composition_progress,composition_threshold
+                FROM gmtest_ground_items WHERE realm_id='gmtest'
+                  AND character_id=$1 AND item_id=$2 AND revision=$3 AND inventory_slot IS NOT NULL
+                  AND sold_at_utc IS NULL AND consumed_at_utc IS NULL FOR UPDATE
+                """,c,tx){CommandTimeout=3})
+            {
+                check.Parameters.AddWithValue(NpgsqlDbType.Uuid,sender);
+                check.Parameters.AddWithValue(NpgsqlDbType.Uuid,item);
+                check.Parameters.AddWithValue(NpgsqlDbType.Bigint,revision);
+                using var row=check.ExecuteReader();
+                if(!row.Read())return null;
+                plus=row.GetInt32(0);minus=row.GetInt32(1);progress=row.GetInt32(2);threshold=row.GetInt32(3);
+            }
             Guid offer=Guid.NewGuid();
             using var insert=new NpgsqlCommand("""
                 INSERT INTO gmtest_trade_offers(offer_id,item_id,expected_revision,sender_id,recipient_id,state)
@@ -191,7 +198,7 @@ public sealed partial class PostgresItemStore
                 if(existing.ExecuteScalar() is not Guid existingId)return null;
                 offer=existingId;
             }
-            tx.Commit();return new(offer,item,sender,recipient,revision,"Pending",null);
+            tx.Commit();return new(offer,item,sender,recipient,revision,"Pending",null,true,plus,minus,progress,threshold);
         }
         catch(NpgsqlException){return null;}catch(TimeoutException){return null;}
     }
@@ -261,14 +268,21 @@ public sealed partial class PostgresItemStore
         try
         {
             using var cmd=_source.CreateCommand("""
-                SELECT offer_id,item_id,sender_id,recipient_id,expected_revision,state,result_slot
-                FROM gmtest_trade_offers WHERE state='Pending' AND (sender_id=$1 OR recipient_id=$1)
-                ORDER BY created_at_utc DESC LIMIT 16
+                SELECT o.offer_id,o.item_id,o.sender_id,o.recipient_id,o.expected_revision,o.state,o.result_slot,
+                    i.item_id IS NOT NULL,i.plus,i.damage_reduction_magnitude,i.composition_progress,i.composition_threshold
+                FROM gmtest_trade_offers o
+                LEFT JOIN gmtest_ground_items i ON i.item_id=o.item_id AND i.realm_id='gmtest'
+                  AND i.character_id=o.sender_id AND i.revision=o.expected_revision
+                  AND i.inventory_slot IS NOT NULL AND i.sold_at_utc IS NULL AND i.consumed_at_utc IS NULL
+                WHERE o.state='Pending' AND (o.sender_id=$1 OR o.recipient_id=$1)
+                ORDER BY o.created_at_utc DESC LIMIT 16
                 """);
             cmd.CommandTimeout=3;cmd.Parameters.AddWithValue(NpgsqlDbType.Uuid,owner);
             using var row=cmd.ExecuteReader();var result=new List<TestTradeOffer>();
             while(row.Read())result.Add(new(row.GetGuid(0),row.GetGuid(1),row.GetGuid(2),row.GetGuid(3),
-                row.GetInt64(4),row.GetString(5),row.IsDBNull(6)?null:row.GetInt32(6)));
+                row.GetInt64(4),row.GetString(5),row.IsDBNull(6)?null:row.GetInt32(6),row.GetBoolean(7),
+                row.IsDBNull(8)?null:row.GetInt32(8),row.IsDBNull(9)?null:row.GetInt32(9),
+                row.IsDBNull(10)?null:row.GetInt32(10),row.IsDBNull(11)?null:row.GetInt32(11)));
             return result.ToArray();
         }
         catch(NpgsqlException){return null;}catch(TimeoutException){return null;}

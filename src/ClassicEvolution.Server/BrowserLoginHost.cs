@@ -909,7 +909,9 @@ public sealed class BrowserLoginHost : IAsyncDisposable
     private static object ProjectTrade(TestTradeOffer offer) => new
     {
         id=offer.OfferId,itemId=offer.ItemId,senderId=offer.SenderId,recipientId=offer.RecipientId,
-        revision=offer.ExpectedRevision,state=offer.State,resultSlot=offer.ResultSlot
+        revision=offer.ExpectedRevision,state=offer.State,resultSlot=offer.ResultSlot,
+        itemAvailable=offer.ItemAvailable,plus=offer.Plus,minusMagnitude=offer.MinusMagnitude,
+        compositionProgress=offer.CompositionProgress,compositionThreshold=offer.CompositionThreshold
     };
 
     private static object ProjectInventoryItem(TestInventoryItem item) =>
@@ -1233,12 +1235,13 @@ public sealed class BrowserLoginHost : IAsyncDisposable
               li.dataset.offerId=offer.id; li.dataset.itemId=offer.itemId;
               const label=document.createElement('span');
               label.textContent=(outgoing?'Outgoing offer to ':'Incoming offer from ')+(peer?.name||'another player')+' — GMTest token';
-              const detail=document.createElement('small'); detail.textContent='Item '+offer.itemId;
+              const detail=document.createElement('small'); detail.textContent='Item '+offer.itemId+
+                (offer.itemAvailable===false?' · Item changed — offer unavailable':upgradeText(offer));
               label.append(detail);
               const button=document.createElement('button'); button.type='button';
               button.dataset.itemAction=outgoing?'cancelTrade':'acceptTrade';
               button.dataset.offerId=offer.id; button.dataset.senderId=offer.senderId;
-              button.dataset.allowed='yes'; button.textContent=outgoing?'Cancel':'Accept';
+              button.dataset.allowed=outgoing || offer.itemAvailable!==false?'yes':'no'; button.textContent=outgoing?'Cancel':'Accept';
               li.append(label,button); tradeOffers.append(li);
             }
             itemBusy();
@@ -1285,6 +1288,15 @@ public sealed class BrowserLoginHost : IAsyncDisposable
             itemQueue=['listGroundDrops',...(inventoryEnabled?['listInventory']:[]),...(equipmentEnabled?['listEquipment']:[]),...(warehouseEnabled?['listWarehouse']:[]),...(tradeEnabled?['listTradeOffers']:[])];
             nextItemRead();
           }
+          function upgradeText(item) {
+            let text='';
+            if(Number.isInteger(item.plus) && Number.isInteger(item.minusMagnitude)) {
+              text+=' · Plus +'+item.plus+' · Minus '+(item.minusMagnitude===0?'0':'-'+item.minusMagnitude);
+              if(Number.isInteger(item.compositionProgress) && Number.isInteger(item.compositionThreshold) && item.compositionThreshold>0)
+                text+=' · Composition '+item.compositionProgress+'/'+item.compositionThreshold;
+            }
+            return text;
+          }
           function renderItems(list, rows, kind, emptyText) {
             list.replaceChildren();
             if(!Array.isArray(rows) || !rows.length) {
@@ -1310,11 +1322,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                 detail.textContent=item.equipmentSlot==='TestAccessory'?'Test accessory':String(item.equipmentSlot);
                 action='unequipItem'; caption='Unequip';
               }
-              if(kind!=='ground' && Number.isInteger(item.plus) && Number.isInteger(item.minusMagnitude)) {
-                detail.textContent+=' · Plus +'+item.plus+' · Minus '+(item.minusMagnitude===0?'0':'-'+item.minusMagnitude);
-                if(Number.isInteger(item.compositionProgress) && Number.isInteger(item.compositionThreshold) && item.compositionThreshold>0)
-                  detail.textContent+=' · Composition '+item.compositionProgress+'/'+item.compositionThreshold;
-              }
+              if(kind!=='ground') detail.textContent+=upgradeText(item);
               li.append(label);
               const controls=document.createElement('span');
               function addAction(command,text) {

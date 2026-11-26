@@ -1,9 +1,16 @@
-## Shared equipment and warehouse upgrade readback — IMPLEMENTED / CI PENDING (2026-11-26)
+## Revision-bound Trade upgrade preview and transfer readback — IMPLEMENTED / CI PENDING (2026-11-26)
+
+- D-073: extend existing sole item writer, pending trade query, revision fences, inventory readback and client controls. Prior verified source-reuse evidence applies; no new trade system, migration, dependency, legacy code or pricing/escrow policy.
+- Offer/list responses show upgrade fields only when the same offered item revision remains in sender inventory. Stale offers retain cancellation access but suppress item stats and disable recipient acceptance in both clients; server revision/ownership checks remain authoritative. Accepted receipt/replay does not read or reveal a recipient's later item state. No automatic cancellation or new trade mechanics.
+- Extend existing authenticated PostgreSQL/WebSocket restart scenario for upgraded item preview, stale rejection, cancel, re-offer, accepted replay, exclusive ownership, and same upgrades after recipient reconnect. Chrome default preview before consent and Windows cross-target build in existing CI; no actual Windows GUI or live deployment.
+- Next: verify exact-head CI and merge. Production composition recipes and event issuance remain unapproved/blocked. Do not infer full gameplay readiness from these GMTest fixtures.
+
+## Shared equipment and warehouse upgrade readback — TESTED / MERGED (2026-11-26)
 
 - D-073: extend the existing inventory readback pattern in the same Items owner, existing equipment/warehouse move receipts and list queries, authenticated WebSocket projections and existing client controls. No new module, protocol command, source import, migration, dependency or gameplay value. Prior reuse evidence remains valid.
 - Read Plus, Minus and composition progress/threshold together with identity/revision inside existing locked move transactions and location lists; replay still revision-fenced. Both clients use the same display formatter for inventory/equipment/warehouse, Windows lists allow horizontal scrolling. Old-server responses without the fields retain previous labels.
-- Extend the existing authenticated V5 migration/restart test using the existing upgraded item fixture: equip/replay, host restart, unequip, warehouse deposit/replay, host restart, withdraw/replay, exclusive location and foreign-owner denial. Chrome probe verifies visible default upgrade fields in both locations. Windows cross-target compile only. No live DB/deployment; exact-head CI pending.
-- Next: verify CI and merge; actual player-facing composition requires approved recipe/points/access rules, not a synthetic fixture exposed to players.
+- Extend the existing authenticated V5 migration/restart test using the existing upgraded item fixture: equip/replay, host restart, unequip, warehouse deposit/replay, host restart, withdraw/replay, exclusive location and foreign-owner denial. Chrome probe verifies visible default upgrade fields in both locations. Windows cross-target compile only. No live DB/deployment. CI 45854021439 / job 140027526852 succeeded for 991928388775ea1299df44854aff0940e8c08bdb: 190 .NET checks, Windows cross-target build, Chrome location display and extended EquipmentWebSocketPreservesV5ItemAcrossHostRestarts passed. PR #91 merged 15a39c30c95d2ce360d7a61cc6a4ce87cd674bcc.
+- Next: extend existing Trade offer/readback with revision-bound upgrade details. Actual player-facing composition requires approved recipe/points/access rules, not a synthetic fixture exposed to players.
 
 ## Shared inventory upgrade readback — TESTED / MERGED (2026-11-26)
 
