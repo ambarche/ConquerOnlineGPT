@@ -49,6 +49,7 @@ public sealed class WorldSessionRegistry
     private readonly bool _testCombat;
     public bool MarketScrollFixture { get; }
     public bool MarketTravelFixture { get; }
+    public bool MarketHuntingFixture { get; }
     private readonly TimeSpan? _testSkillCooldown;
     private readonly int? _testRetainedCureHp;
     private readonly TimeSpan? _testMagicShieldDuration;
@@ -99,11 +100,18 @@ public sealed class WorldSessionRegistry
         Func<TestDropIntent, TestGroundItem?>? createTestDrop = null,
         Func<TestDropIntent, long, TestCombinedReward?>? settleCombined = null, TimeSpan? testSkillCooldown = null, int? testJumpRadius = null, TimeSpan? testJumpCooldown = null, int? testRetainedCureHp = null, TimeSpan? testMagicShieldDuration = null, TimeSpan? testStigmaDuration = null, TimeSpan? testStarOfAccuracyDuration = null,
         Func<Guid, CharacterWorldPosition?>? readPosition = null,
-        Action<Guid, CharacterWorldPosition>? savePosition = null, bool enableTrainingPortal = false, bool enableMarketScrollNpc = false, DMapFloor? marketTravelCollision = null)
+        Action<Guid, CharacterWorldPosition>? savePosition = null, bool enableTrainingPortal = false, bool enableMarketScrollNpc = false, DMapFloor? marketTravelCollision = null, bool enableMarketHunting = false)
     {
         _entryPoint = verifiedEntryPoint ??
             new WorldEntryLocation(0, TestScene, 0, 0, "static-gmtest-sandbox");
         MarketTravelFixture = marketTravelCollision is not null;
+        MarketHuntingFixture = enableMarketHunting;
+        if (enableMarketHunting && (!MarketTravelFixture || !enableTestEntities || !enableTestCombat ||
+            !testKillExperience.HasValue || settleCombined is null || createTestDrop is not null || settleTestExperience is not null ||
+            enablePheasantPreview || enablePheasantResponse || testRespawnDelay.HasValue || testAttackInterval.HasValue ||
+            testReviveDelay.HasValue || testChaseRadius.HasValue || testSkillCooldown.HasValue || testRetainedCureHp.HasValue ||
+            testMagicShieldDuration.HasValue || testStigmaDuration.HasValue || testStarOfAccuracyDuration.HasValue))
+            throw new ArgumentException("Market hunting requires the existing stationary combined reward fixture.");
         MarketScrollFixture = enableMarketScrollNpc || MarketTravelFixture;
         if (enableMarketScrollNpc && (collision is null ||
             _entryPoint != TwinCityWorldEntryLoader.ValidateMarketForGmtest(collision) ||
@@ -112,7 +120,7 @@ public sealed class WorldSessionRegistry
             throw new ArgumentException("Market requires its isolated scroll-only GMTest fixture.");
         if (MarketTravelFixture && (enableMarketScrollNpc || collision is null ||
             _entryPoint != TwinCityWorldEntryLoader.ValidatePortalForGmtest(collision,TwinCityWorldEntryLoader.PortalX,TwinCityWorldEntryLoader.PortalY) ||
-            enableTestEntities || enableTestCombat || createTestDrop is not null || settleCombined is not null ||
+            (!MarketHuntingFixture && (enableTestEntities || enableTestCombat || createTestDrop is not null || settleCombined is not null)) ||
             readPosition is null || savePosition is null || enableTrainingPortal || testJumpRadius.HasValue))
             throw new ArgumentException("Market travel requires its isolated persistent two-map fixture.");
         bool supportedMap = GmtestMaps.SupportsGroundItems(_entryPoint.MapId) || enableMarketScrollNpc;
@@ -214,6 +222,8 @@ public sealed class WorldSessionRegistry
             ? [new(TwinCityWorldEntryLoader.MarketScrollNpcId,WorldEntityKind.Npc,"Millionaire Lee",
                 TwinCityWorldEntryLoader.MarketMapId,TwinCityWorldEntryLoader.MarketNpcX,TwinCityWorldEntryLoader.MarketNpcY)]
             : enableTestEntities ? BuildTestEntities(enablePheasantPreview) : [];
+        if (MarketHuntingFixture)
+            _entities = _entities.Concat(BuildTestEntities(false).Where(e=>e.Kind==WorldEntityKind.Monster)).ToArray();
         if (testReviveDelay is { } revive && (!_testAttackInterval.HasValue ||
             revive < TimeSpan.FromSeconds(1) || revive > TimeSpan.FromMinutes(10) ||
             _entities.Any(e => e.Kind == WorldEntityKind.Monster &&
