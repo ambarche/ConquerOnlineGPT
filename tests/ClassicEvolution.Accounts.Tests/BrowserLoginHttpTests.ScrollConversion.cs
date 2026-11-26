@@ -216,5 +216,157 @@ public sealed partial class BrowserLoginHttpTests
             Assert.Empty(after.Select(i=>i.ItemId).Intersect(beforeUnits));
             Assert.Equal(unchanged,after.Where(i=>i.Template!=rule.Input).OrderBy(i=>i.ItemId).ToArray());
         }
+
+        // Reuse the already verified Meteor inventory for a complete two-map
+        // route, rather than introduce another item issuance or balance path.
+        if(market && family==ScrollFamily.Meteor)
+        {
+            using var twinBytes=new MemoryStream(BuildSpawnFloorFixture(null,972u));
+            using var marketBytes=new MemoryStream(BuildSpawnFloorFixture(null,384u));
+            var twinFloor=DMapFloor.Read(twinBytes);
+            var marketFloor=DMapFloor.Read(marketBytes);
+            var twinEntry=TwinCityWorldEntryLoader.ValidatePortalForGmtest(twinFloor,430,380);
+            if(!string.IsNullOrEmpty(localRoot))
+            {
+                twinEntry=TwinCityWorldEntryLoader.LoadVerified5517Client(localRoot,out twinFloor);
+                _=TwinCityWorldEntryLoader.LoadVerifiedMarket5517Client(localRoot,out marketFloor);
+            }
+            var arrival=TwinCityWorldEntryLoader.ValidateMarketTravelForGmtest(twinFloor,marketFloor);
+            static (string[] Steps,(int X,int Y) End) Route(DMapFloor floor,(int X,int Y) from,(int X,int Y) npc)
+            {
+                var queue=new Queue<(int X,int Y)>();
+                var previous=new Dictionary<(int X,int Y),((int X,int Y) Parent,string Direction)>{{from,(from,"")}};
+                queue.Enqueue(from);
+                while(queue.TryDequeue(out var p))
+                {
+                    if(Math.Abs(p.X-npc.X)+Math.Abs(p.Y-npc.Y)<=1 && floor.Elevation(p.X,p.Y)==floor.Elevation(npc.X,npc.Y))
+                    {
+                        var end=p;
+                        var steps=new List<string>();
+                        while(p!=from){var prev=previous[p];steps.Add(prev.Direction);p=prev.Parent;}
+                        steps.Reverse();
+                        return (steps.ToArray(),end);
+                    }
+                    foreach(var (dx,dy,direction) in new (int,int,string)[]{(1,0,"east"),(-1,0,"west"),(0,1,"south"),(0,-1,"north")})
+                    {
+                        var next=(X:p.X+dx,Y:p.Y+dy);
+                        if(floor.IsTileAccessible(next.X,next.Y) && floor.Elevation(next.X,next.Y)==floor.Elevation(p.X,p.Y)
+                            && previous.TryAdd(next,(p,direction))) queue.Enqueue(next);
+                    }
+                }
+                throw new InvalidDataException("No walkable NPC route.");
+            }
+            var conductress=Route(twinFloor,(twinEntry.X,twinEntry.Y),(435,440));
+            var lee=Route(marketFloor,(arrival.X,arrival.Y),(182,183));
+            var controller=Route(marketFloor,lee.End,(215,220));
+            characters.SaveGmtestPosition(owner,new(1002,twinEntry.X,twinEntry.Y));
+            WorldSessionRegistry TravelWorld()=>new(twinEntry,twinFloor,
+                readPosition:characters.ReadGmtestPosition,savePosition:characters.SaveGmtestPosition,
+                marketTravelCollision:marketFloor);
+            var travelWorld=TravelWorld();
+            // World-level stale-lease and wrong-map checks before the network/UI acceptance.
+            Assert.True(travelWorld.TryEnter(owner,Guid.NewGuid(),out var initial));
+            Assert.False(travelWorld.TryTravelNpc(initial,10050,out _));
+            var current=initial!;
+            foreach(string direction in conductress.Steps)
+            {
+                Assert.True(travelWorld.TryMove(current,direction,out var next));
+                current=next!;
+            }
+            Assert.False(travelWorld.TryTravelNpc(current,45,out _));
+            Assert.True(travelWorld.TryTravelNpc(current,10050,out var crossed));
+            Assert.Equal(1036u,crossed!.MapId);
+            Assert.NotEqual(current.LeaseId,crossed.LeaseId);
+            Assert.False(travelWorld.TryMove(current,"east",out _));
+            Assert.False(travelWorld.TryTravelNpc(current,10050,out _));
+            Assert.Equal(new CharacterWorldPosition(1036,211,196),characters.ReadGmtestPosition(owner));
+            // A fresh World owner simulates a restart. No duplicate writer.
+            travelWorld=TravelWorld();
+            Assert.True(travelWorld.TryEnter(owner,Guid.NewGuid(),out var resumed));
+            Assert.Equal(1036u,resumed!.MapId);
+            Assert.Equal(211,resumed.X); Assert.Equal(196,resumed.Y);
+            // Use a new independent host/lease and the exact current inventory.
+            characters.SaveGmtestPosition(owner,new(1002,twinEntry.X,twinEntry.Y));
+            int travelPort=FindAvailablePort();
+            await using var travelHost=await BrowserLoginHost.StartAsync(travelPort,auth,tickets,characters,
+                worldRegistry:TravelWorld(),items:wireItems,testInventoryCapacity:16,testScrollConversion:true);
+            using var travelDeadline=new CancellationTokenSource(TimeSpan.FromSeconds(90));
+            var travelCt=travelDeadline.Token;
+            using var travelHttp=new HttpClient{BaseAddress=new Uri($"http://127.0.0.1:{travelPort}")};
+            using var travelLogin=await travelHttp.PostAsJsonAsync("/api/login",new{login,password},travelCt);
+            Assert.Equal(HttpStatusCode.OK,travelLogin.StatusCode);
+            using var travelToken=JsonDocument.Parse(await travelLogin.Content.ReadAsStringAsync(travelCt));
+            using var travelSocket=await ConnectSocketAsync(travelPort,travelCt);
+            await SendTokenAsync(travelSocket,travelToken.RootElement.GetProperty("handoffToken").GetString()!,travelCt);
+            using(var connected=await ReceiveJsonAsync(travelSocket,travelCt))
+                Assert.Equal("Connected",connected.RootElement.GetProperty("status").GetString());
+            async Task<JsonElement> TravelCommand(object command,string status)
+            {
+                await SendJsonAsync(travelSocket,command,travelCt);
+                using var reply=await ReceiveJsonAsync(travelSocket,travelCt);
+                Assert.Equal(status,reply.RootElement.GetProperty("status").GetString());
+                return reply.RootElement.Clone();
+            }
+            await TravelCommand(new{action="selectCharacter",characterId=owner},"CharacterSelected");
+            Assert.Equal(1002u,(await TravelCommand(new{action="enterWorld"},"WorldEntered")).GetProperty("mapId").GetUInt32());
+            await TravelCommand(new{action="travelNpc"},"Error");
+            foreach(var direction in conductress.Steps) await TravelCommand(new{action="move",direction},"WorldMoved");
+            Assert.Equal("Market",(await TravelCommand(new{action="interactNpc",entityId=10050},"NpcDialogue")).GetProperty("travelDestination").GetString());
+            await TravelCommand(new{action="closeNpc"},"NpcClosed");
+            await TravelCommand(new{action="travelNpc"},"Error");
+            await TravelCommand(new{action="interactNpc",entityId=10050},"NpcDialogue");
+            await TravelCommand(new{action="travelNpc",mapId=1036,x=1,y=1},"Error");
+            await TravelCommand(new{action="interactNpc",entityId=10050},"NpcDialogue");
+            await TravelCommand(new{action="move",direction="invalid"},"Error");
+            await TravelCommand(new{action="travelNpc"},"Error");
+            await TravelCommand(new{action="interactNpc",entityId=10050},"NpcDialogue");
+            var marketEntry=await TravelCommand(new{action="travelNpc"},"WorldTraveled");
+            Assert.Equal(1036u,marketEntry.GetProperty("mapId").GetUInt32());
+            Assert.Equal(new CharacterWorldPosition(1036,211,196),characters.ReadGmtestPosition(owner));
+            await TravelCommand(new{action="travelNpc"},"Error");
+            await TravelCommand(new{action="interactNpc",entityId=10050},"NpcInteractionDenied");
+            foreach(var direction in lee.Steps) await TravelCommand(new{action="move",direction},"WorldMoved");
+            var leeDialog=await TravelCommand(new{action="interactNpc",entityId=5004},"NpcDialogue");
+            Assert.True(leeDialog.GetProperty("scrollConversionAvailable").GetBoolean());
+            await TravelCommand(new{action="travelNpc"},"Error");
+            await TravelCommand(new{action="interactNpc",entityId=5004},"NpcDialogue");
+            var travelBefore=wireItems.ReadInventory(owner)!;
+            var travelPack=await TravelCommand(new{action="convertScroll",operationId=Guid.NewGuid(),family="Meteor",direction="Pack",
+                inputs=travelBefore.Where(i=>i.Template==rule.Input).Select(i=>new{itemId=i.ItemId,revision=i.Revision}).ToArray()},"ScrollConverted");
+            var travelScroll=Assert.Single(travelPack.GetProperty("outputIds").EnumerateArray()).GetGuid();
+            await TravelCommand(new{action="convertScroll",operationId=Guid.NewGuid(),family="Meteor",direction="Unpack",
+                inputs=new[]{new{itemId=travelScroll,revision=0}}},"ScrollConverted");
+            Assert.Equal(16,wireItems.ReadInventory(owner)!.Length);
+            foreach(var direction in controller.Steps) await TravelCommand(new{action="move",direction},"WorldMoved");
+            var returnDialog=await TravelCommand(new{action="interactNpc",entityId=45},"NpcDialogue");
+            Assert.Equal("Twin City",returnDialog.GetProperty("travelDestination").GetString());
+            Assert.False(returnDialog.GetProperty("scrollConversionAvailable").GetBoolean());
+            var returned=await TravelCommand(new{action="travelNpc"},"WorldTraveled");
+            Assert.Equal(1002u,returned.GetProperty("mapId").GetUInt32());
+            Assert.Equal(new CharacterWorldPosition(1002,429,378),characters.ReadGmtestPosition(owner));
+            await travelSocket.CloseAsync(WebSocketCloseStatus.NormalClosure,"travel complete",travelCt);
+            if(!string.IsNullOrEmpty(Environment.GetEnvironmentVariable("GMTEST_CHROME_BIN")))
+            {
+                characters.SaveGmtestPosition(owner,new(1002,twinEntry.X,twinEntry.Y));
+                string workspace=Environment.GetEnvironmentVariable("GITHUB_WORKSPACE")??throw new InvalidOperationException("Browser probe workspace required.");
+                var start=new System.Diagnostics.ProcessStartInfo("node"){UseShellExecute=false,RedirectStandardOutput=true,RedirectStandardError=true};
+                start.ArgumentList.Add(Path.Combine(workspace,"tests","ClassicEvolution.Accounts.Tests","npc-browser-probe.cjs"));
+                start.Environment["CQ_SCROLL_URL"]=$"http://127.0.0.1:{travelPort}/login";
+                start.Environment["CQ_SCROLL_LOGIN"]=login;
+                start.Environment["CQ_SCROLL_PASSWORD"]=password;
+                start.Environment["CQ_SCROLL_FAMILY"]="Meteor";
+                start.Environment["CQ_SCROLL_MARKET"]="1";
+                start.Environment["CQ_SCROLL_TRAVEL_ROUTES"]=JsonSerializer.Serialize(new{toConductress=conductress.Steps,toLee=lee.Steps,toController=controller.Steps});
+                using var browser=System.Diagnostics.Process.Start(start)??throw new InvalidOperationException("Browser probe did not start.");
+                var stdout=browser.StandardOutput.ReadToEndAsync();var stderr=browser.StandardError.ReadToEndAsync();
+                using var timeout=new CancellationTokenSource(TimeSpan.FromSeconds(150));
+                try{await browser.WaitForExitAsync(timeout.Token);}finally{if(!browser.HasExited)browser.Kill(entireProcessTree:true);}
+                string output=await stdout,errors=await stderr;
+                Assert.True(browser.ExitCode==0,"Chrome Market travel failed: "+errors);
+                Assert.Contains("MARKET_TRAVEL_CHROME_PASS",output);
+                Assert.Equal(new CharacterWorldPosition(1002,429,378),characters.ReadGmtestPosition(owner));
+                Assert.Equal(16,wireItems.ReadInventory(owner)!.Length);
+            }
+        }
     }
 }

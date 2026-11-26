@@ -48,6 +48,7 @@ public sealed class WorldSessionRegistry
     private readonly WorldEntity[] _entities;
     private readonly bool _testCombat;
     public bool MarketScrollFixture { get; }
+    public bool MarketTravelFixture { get; }
     private readonly TimeSpan? _testSkillCooldown;
     private readonly int? _testRetainedCureHp;
     private readonly TimeSpan? _testMagicShieldDuration;
@@ -98,17 +99,23 @@ public sealed class WorldSessionRegistry
         Func<TestDropIntent, TestGroundItem?>? createTestDrop = null,
         Func<TestDropIntent, long, TestCombinedReward?>? settleCombined = null, TimeSpan? testSkillCooldown = null, int? testJumpRadius = null, TimeSpan? testJumpCooldown = null, int? testRetainedCureHp = null, TimeSpan? testMagicShieldDuration = null, TimeSpan? testStigmaDuration = null, TimeSpan? testStarOfAccuracyDuration = null,
         Func<Guid, CharacterWorldPosition?>? readPosition = null,
-        Action<Guid, CharacterWorldPosition>? savePosition = null, bool enableTrainingPortal = false, bool enableMarketScrollNpc = false)
+        Action<Guid, CharacterWorldPosition>? savePosition = null, bool enableTrainingPortal = false, bool enableMarketScrollNpc = false, DMapFloor? marketTravelCollision = null)
     {
         _entryPoint = verifiedEntryPoint ??
             new WorldEntryLocation(0, TestScene, 0, 0, "static-gmtest-sandbox");
-        MarketScrollFixture = enableMarketScrollNpc;
+        MarketTravelFixture = marketTravelCollision is not null;
+        MarketScrollFixture = enableMarketScrollNpc || MarketTravelFixture;
         if (enableMarketScrollNpc && (collision is null ||
             _entryPoint != TwinCityWorldEntryLoader.ValidateMarketForGmtest(collision) ||
             enableTestEntities || enableTestCombat || createTestDrop is not null || settleCombined is not null ||
             readPosition is not null || savePosition is not null || enableTrainingPortal || testJumpRadius.HasValue))
             throw new ArgumentException("Market requires its isolated scroll-only GMTest fixture.");
-        bool supportedMap = GmtestMaps.SupportsGroundItems(_entryPoint.MapId) || MarketScrollFixture;
+        if (MarketTravelFixture && (enableMarketScrollNpc || collision is null ||
+            _entryPoint != TwinCityWorldEntryLoader.ValidatePortalForGmtest(collision,TwinCityWorldEntryLoader.PortalX,TwinCityWorldEntryLoader.PortalY) ||
+            enableTestEntities || enableTestCombat || createTestDrop is not null || settleCombined is not null ||
+            readPosition is null || savePosition is null || enableTrainingPortal || testJumpRadius.HasValue))
+            throw new ArgumentException("Market travel requires its isolated persistent two-map fixture.");
+        bool supportedMap = GmtestMaps.SupportsGroundItems(_entryPoint.MapId) || enableMarketScrollNpc;
         if (_entryPoint.MapId == 0 && _entryPoint.Scene != TestScene)
             throw new ArgumentException("Unknown world entry scene.");
         if (_entryPoint.X < 0 || _entryPoint.Y < 0 ||
@@ -134,6 +141,11 @@ public sealed class WorldSessionRegistry
             if (!_annexCollision.IsTileAccessible(8, 7) || !_annexCollision.IsTileAccessible(8, 8) ||
                 _annexCollision.Elevation(8, 7) != _annexCollision.Elevation(8, 8))
                 throw new InvalidDataException("Invalid Training Annex portal geometry.");
+        }
+        if (marketTravelCollision is not null)
+        {
+            _annexCollision = marketTravelCollision;
+            _annexEntry = TwinCityWorldEntryLoader.ValidateMarketTravelForGmtest(collision!,marketTravelCollision);
         }
         // Explicit bounded diagnostic fixture, not historical 5165 balance.
         if (testJumpRadius.HasValue != testJumpCooldown.HasValue ||
@@ -191,7 +203,14 @@ public sealed class WorldSessionRegistry
             throw new ArgumentException("Test monster attacks require combat and an explicit interval of 1 to 600 seconds.");
         _testAttackInterval = testAttackInterval;
         _lastTestAttackTimestamp = _clock.GetTimestamp();
-        _entities = MarketScrollFixture
+        _entities = MarketTravelFixture
+            ? [new(TwinCityWorldEntryLoader.ConductressId,WorldEntityKind.Npc,"Conductress",GmtestMaps.TwinCity,
+                    TwinCityWorldEntryLoader.ConductressX,TwinCityWorldEntryLoader.ConductressY),
+                new(TwinCityWorldEntryLoader.MarketControllerId,WorldEntityKind.Npc,"Market Controller",TwinCityWorldEntryLoader.MarketMapId,
+                    TwinCityWorldEntryLoader.MarketControllerX,TwinCityWorldEntryLoader.MarketControllerY),
+                new(TwinCityWorldEntryLoader.MarketScrollNpcId,WorldEntityKind.Npc,"Millionaire Lee",TwinCityWorldEntryLoader.MarketMapId,
+                    TwinCityWorldEntryLoader.MarketTravelLeeX,TwinCityWorldEntryLoader.MarketTravelLeeY)]
+            : MarketScrollFixture
             ? [new(TwinCityWorldEntryLoader.MarketScrollNpcId,WorldEntityKind.Npc,"Millionaire Lee",
                 TwinCityWorldEntryLoader.MarketMapId,TwinCityWorldEntryLoader.MarketNpcX,TwinCityWorldEntryLoader.MarketNpcY)]
             : enableTestEntities ? BuildTestEntities(enablePheasantPreview) : [];
@@ -375,12 +394,46 @@ public sealed class WorldSessionRegistry
             if (PortalFor(current.MapId) is { } portal && portal.X == x && portal.Y == y)
             {
                 var destination = LocationFor(portal.DestinationMapId);
-                if (destination is null || CollisionFor(destination.MapId)?.IsTileAccessible(destination.X, destination.Y) != true)
+                if (destination is null || !TryBuildMapTransition(current,destination,destination.X,destination.Y,out moved))
                 { moved = null; return false; }
-                moved = current with { LeaseId = Guid.CreateVersion7(), MapId = destination.MapId,
-                    Scene = destination.Scene, Mode = destination.Mode, X = destination.X, Y = destination.Y };
             }
-            SaveAndPublishPosition(moved);
+            SaveAndPublishPosition(moved!);
+            return true;
+        }
+    }
+
+    // Reuse the same fenced map transition for existing walking portals and
+    // the explicit NPC-authorized route. Coordinates never come from a client.
+    private bool TryBuildMapTransition(WorldEntry current,WorldEntryLocation destination,int x,int y,out WorldEntry? moved)
+    {
+        moved=null;
+        if(CollisionFor(destination.MapId)?.IsTileAccessible(x,y)!=true) return false;
+        moved=current with { LeaseId=Guid.CreateVersion7(),MapId=destination.MapId,
+            Scene=destination.Scene,Mode=destination.Mode,X=x,Y=y };
+        return true;
+    }
+
+    public string? TravelDestination(uint npcId) => !MarketTravelFixture ? null : npcId switch
+    {
+        TwinCityWorldEntryLoader.ConductressId => "Market",
+        TwinCityWorldEntryLoader.MarketControllerId => "Twin City",
+        _ => null
+    };
+
+    public bool TryTravelNpc(WorldEntry? lease,uint npcId,out WorldEntry? moved)
+    {
+        moved=null;
+        lock(_gate)
+        {
+            if(TravelDestination(npcId) is null || lease is null ||
+                !_byCharacter.TryGetValue(lease.CharacterId,out var current) ||
+                GetTestNpcDialogue(lease,npcId) is null) return false;
+            bool toMarket=npcId==TwinCityWorldEntryLoader.ConductressId;
+            var target=toMarket?_annexEntry:_entryPoint;
+            if(target is null || !TryBuildMapTransition(current,target,
+                toMarket?target.X:TwinCityWorldEntryLoader.TwinReturnX,
+                toMarket?target.Y:TwinCityWorldEntryLoader.TwinReturnY,out moved)) return false;
+            SaveAndPublishPosition(moved!);
             return true;
         }
     }
@@ -559,12 +612,16 @@ public sealed class WorldSessionRegistry
                 e.Kind == WorldEntityKind.Npc && e.MapId == current.MapId);
             // Same tile or one cardinal step only, for this test fixture.
             // This is not an approved production NPC interaction distance.
-            if (npc is null || Math.Abs(current.X - npc.X) + Math.Abs(current.Y - npc.Y) > 1 ||
-                _collision.Elevation(current.X, current.Y) != _collision.Elevation(npc.X, npc.Y))
+            var floor=CollisionFor(current.MapId);
+            if (npc is null || floor is null || Math.Abs(current.X - npc.X) + Math.Abs(current.Y - npc.Y) > 1 ||
+                floor.Elevation(current.X, current.Y) != floor.Elevation(npc.X, npc.Y))
                 return null;
-            return new GmtestNpcDialogue(npc.Id, npc.Name, MarketScrollFixture
-                ? "Pack ten Meteors or DragonBalls into a scroll, or unpack a scroll into ten items. Inventory only."
-                : $"Welcome to {current.Scene}! This is a private GMTest dialogue. Move around and explore the test area.");
+            string? destination=TravelDestination(npc.Id);
+            return new GmtestNpcDialogue(npc.Id,npc.Name,destination is not null
+                ? $"Travel to {destination}. Private GMTest route; no production travel fee is configured."
+                : MarketScrollFixture && npc.Id==ScrollNpcId
+                    ? "Pack ten Meteors or DragonBalls into a scroll, or unpack a scroll into ten items. Inventory only."
+                    : $"Welcome to {current.Scene}! This is a private GMTest dialogue. Move around and explore the test area.");
         }
     }
 

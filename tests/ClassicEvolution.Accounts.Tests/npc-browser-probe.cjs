@@ -38,6 +38,7 @@ async function main(){
     const {call,ev,until,click,mouse}=await connectPage(pages.find(p=>p.type==='page').webSocketDebuggerUrl);
     if(process.env.CQ_SCROLL_URL){
       const family=process.env.CQ_SCROLL_FAMILY;
+      const routes=process.env.CQ_SCROLL_TRAVEL_ROUTES?JSON.parse(process.env.CQ_SCROLL_TRAVEL_ROUTES):null;
       const market=process.env.CQ_SCROLL_MARKET==='1';
       const npc='[data-npc-id="'+(market?5004:1)+'"]';
       const xIs=x=>"document.querySelector('#world-map').dataset.playerX==="+JSON.stringify(String(x));
@@ -59,7 +60,56 @@ async function main(){
         await click('#select-character');
         await until("!document.querySelector('#enter-world').hidden",'scroll character selected');
         await click('#enter-world');
-        await until("!document.querySelector('#world-view').hidden && !!document.querySelector('[data-npc-id]')",'scroll world entry');
+        await until("!document.querySelector('#world-view').hidden && document.querySelector('#world-map').dataset.playerX!==undefined"+(routes?'':" && !!document.querySelector('[data-npc-id]')"),'scroll world entry');
+      }
+      if(routes){
+        const mapIs=id=>"document.querySelector('#world-map').dataset.mapId==="+JSON.stringify(String(id));
+        const travelHidden="document.querySelector('#npc-travel').hidden";
+        const coords=()=>ev("[Number(document.querySelector('#world-map').dataset.playerX),Number(document.querySelector('#world-map').dataset.playerY)]");
+        async function walk(steps){
+          const delta={east:[1,0],west:[-1,0],south:[0,1],north:[0,-1]};
+          let [x,y]=await coords();
+          for(const direction of steps){
+            const [dx,dy]=delta[direction]; x+=dx;y+=dy;
+            await click('[data-direction='+direction+']');
+            await until(xIs(x)+" && document.querySelector('#world-map').dataset.playerY==="+JSON.stringify(String(y))+" && !document.querySelector('[data-direction="+direction+"]').disabled",'travel step '+direction+' '+x+','+y);
+          }
+        }
+        async function talk(id,destination){
+          await click('[data-npc-id="'+id+'"]');
+          await until('!'+travelHidden+" && document.querySelector('#npc-travel').textContent==="+JSON.stringify('Travel to '+destination),'travel dialogue '+destination);
+          assert(await ev(hidden),'travel NPC cannot convert scrolls');
+        }
+        await login(); await until(mapIs(1002)+' && '+count(16),'Twin City travel start');
+        const before=await ids();
+        await walk(routes.toConductress);
+        await talk(10050,'Market');
+        await click('#npc-close');await until(travelHidden,'closing travel dialogue');
+        await talk(10050,'Market');await click('#npc-travel');
+        await until(mapIs(1036)+' && '+travelHidden+" && !document.querySelector('[data-direction=east]').disabled",'arrived Market');
+        assert(JSON.stringify(await coords())==='[211,196]','Market arrival');
+        await walk(routes.toLee);
+        await click('[data-npc-id="5004"]');
+        await until('!'+hidden+' && !'+disabled(family,'Pack'),'Market Lee pack enabled');
+        assert(await ev(travelHidden),'Lee is not a travel NPC');
+        await click(button(family,'Pack'));await until(count(7),'travel pack');
+        const packed=await ids();assert(packed.filter(id=>before.includes(id)).length===6,'travel pack conservation');
+        await click(button(family,'Unpack'));await until(count(16),'travel unpack');
+        const restored=await ids();assert(restored.filter(id=>before.includes(id)).length===6,'travel unpack conservation');
+        const marketPosition=await coords();
+        await click('#leave-world');await until("document.querySelector('#world-view').hidden",'leave Market');
+        await login();await until(mapIs(1036)+' && '+count(16),'resume Market');
+        assert(JSON.stringify(await coords())===JSON.stringify(marketPosition),'Market position persisted');
+        assert(JSON.stringify(await ids())===JSON.stringify(restored),'Market inventory persisted');
+        await walk(routes.toController);
+        await talk(45,'Twin City');await click('#npc-travel');
+        await until(mapIs(1002)+" && !document.querySelector('[data-direction=east]').disabled",'returned Twin City');
+        assert(JSON.stringify(await coords())==='[429,378]','Twin City return');
+        await click('#leave-world');await until("document.querySelector('#world-view').hidden",'leave Twin City');
+        await login();await until(mapIs(1002)+' && '+count(16),'resume Twin City');
+        assert(JSON.stringify(await coords())==='[429,378]' && JSON.stringify(await ids())===JSON.stringify(restored),'return and inventory persisted');
+        await click('#leave-world');await until("document.querySelector('#world-view').hidden",'travel probe exits');
+        console.log('MARKET_TRAVEL_CHROME_PASS '+family+' Twin City->Market->Lee->Twin City, durable position and inventory');return;
       }
       await login();
       await until(count(16)+' && '+hidden,'initial inventory and hidden conversion');
