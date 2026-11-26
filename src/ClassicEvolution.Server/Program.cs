@@ -546,7 +546,7 @@ internal static class AuthoritativeServerBootstrap
         };
         if (trainingPortal && (!trainingMap || !persistPosition))
             throw new InvalidDataException("Training portal requires the persistent Training Ground.");
-        if (marketMap && (!testScrollConversion || testEquipment || testTrade || warehouseCapacity.HasValue ||
+        if (marketMap && (!testScrollConversion || (testEquipment || testTrade) && !marketHunting || warehouseCapacity.HasValue ||
             buyPrice.HasValue || testReborn || taoistTraining || persistPosition!=marketTravel || trainingPortal || jumpRadius.HasValue ||
             (!marketHunting && (testDrop ||
              Environment.GetEnvironmentVariable("CLASSIC_EVOLUTION_GMTEST_TEST_ENTITIES")=="1" ||

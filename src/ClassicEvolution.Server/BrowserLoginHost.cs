@@ -67,7 +67,10 @@ public sealed class BrowserLoginHost : IAsyncDisposable
         var world = worldRegistry ?? new WorldSessionRegistry();
         if (testScrollConversion && (items is null || testInventoryCapacity is < 10 or > 16 || !testInventoryCapacity.HasValue || !world.SupportsTestScrollConversion))
             throw new ArgumentException("GMTest scroll conversion requires inventory of 10 to 16 slots and an authorized NPC.");
-        if (world.MarketScrollFixture && (!testScrollConversion || testEquipment || warehouseCapacity.HasValue || testTrade || testShopPrice.HasValue || testReborn || enableTaoistTraining || terrainPng is not null || (silverLedger is not null)!=world.MarketHuntingFixture))
+        if (world.MarketScrollFixture && (!testScrollConversion ||
+            ((testEquipment || testTrade) && !world.MarketHuntingFixture) ||
+            warehouseCapacity.HasValue || testShopPrice.HasValue || testReborn || enableTaoistTraining ||
+            terrainPng is not null || (silverLedger is not null) != world.MarketHuntingFixture))
             throw new ArgumentException("Market requires its bounded scroll or hunting fixture.");
         if (testNpcReborn && (!testReborn || !world.SupportsTestNpcReborn))
             throw new ArgumentException("NPC Reborn requires a world with Test Guide.");

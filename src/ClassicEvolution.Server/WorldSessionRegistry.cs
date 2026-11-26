@@ -108,8 +108,8 @@ public sealed class WorldSessionRegistry
         MarketHuntingFixture = enableMarketHunting;
         if (enableMarketHunting && (!MarketTravelFixture || !enableTestEntities || !enableTestCombat ||
             !testKillExperience.HasValue || settleCombined is null || createTestDrop is not null || settleTestExperience is not null ||
-            enablePheasantPreview || enablePheasantResponse || testRespawnDelay.HasValue || testAttackInterval.HasValue ||
-            testReviveDelay.HasValue || testChaseRadius.HasValue || testSkillCooldown.HasValue || testRetainedCureHp.HasValue ||
+            enablePheasantPreview || enablePheasantResponse || testAttackInterval.HasValue ||
+            testReviveDelay.HasValue || testChaseRadius.HasValue || testRetainedCureHp.HasValue ||
             testMagicShieldDuration.HasValue || testStigmaDuration.HasValue || testStarOfAccuracyDuration.HasValue))
             throw new ArgumentException("Market hunting requires the existing stationary combined reward fixture.");
         MarketScrollFixture = enableMarketScrollNpc || MarketTravelFixture;
