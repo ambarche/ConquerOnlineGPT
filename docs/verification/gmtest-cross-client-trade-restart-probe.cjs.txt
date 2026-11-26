@@ -1,0 +1,90 @@
+const {spawn}=require('node:child_process');
+const fs=require('node:fs/promises'),os=require('node:os'),path=require('node:path');
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+const clients=[];
+async function browser(){
+ const profile=await fs.mkdtemp(path.join(os.tmpdir(),'cq-visibility-'));
+ const process=spawn('C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',['--headless=new','--remote-debugging-port=0','--user-data-dir='+profile,'--no-first-run','--no-default-browser-check','--window-size=900,1100','about:blank'],{stdio:'ignore'});
+ const c={profile,process};clients.push(c);
+ let port;
+ for(let i=0;i<100;i++){try{port=Number((await fs.readFile(path.join(profile,'DevToolsActivePort'),'utf8')).split('\n')[0]);if(port)break;}catch{}await wait(100);}
+ if(!port)throw Error('Chrome unavailable');
+ const pages=await(await fetch('http://127.0.0.1:'+port+'/json/list')).json();
+ const ws=new WebSocket(pages.find(p=>p.type==='page').webSocketDebuggerUrl);c.ws=ws;
+ await new Promise((resolve,reject)=>{ws.onopen=resolve;ws.onerror=reject;});
+ let id=0;const pending=new Map();
+ ws.onmessage=e=>{const m=JSON.parse(e.data);if(pending.has(m.id)){const p=pending.get(m.id);pending.delete(m.id);m.error?p.reject(Error(m.error.message)):p.resolve(m.result);}};
+ c.call=(method,params={})=>new Promise((resolve,reject)=>{const n=++id;pending.set(n,{resolve,reject});ws.send(JSON.stringify({id:n,method,params}));});
+ c.ev=async expression=>{const r=await c.call('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true});if(r.exceptionDetails)throw Error('Browser JS exception');return r.result.value;};
+ c.until=async(expression,label)=>{for(let i=0;i<90;i++){if(await c.ev(expression))return;await wait(100);}throw Error('Assertion failed: '+label);};
+ return c;
+}
+
+const osfs=require('node:fs'),cp=require('node:child_process'),net=require('node:net'),crypto=require('node:crypto');
+const base=path.dirname(__dirname),j=(...p)=>path.join(base,...p),dotnet=j('dotnet-portable','dotnet.exe');
+function run(exe,args,env){const r=cp.spawnSync(exe,args,{env,stdio:'ignore',windowsHide:true,timeout:60000});if(r.status!==0)throw Error('Setup subprocess failed: '+path.basename(exe)+' '+r.status);}
+async function port(){return new Promise((resolve,reject)=>{const s=net.createServer();s.on('error',reject);s.listen(0,'127.0.0.1',()=>{const p=s.address().port;s.close(()=>resolve(p));});});}
+async function marker(name){for(let i=0;i<300;i++){if(osfs.existsSync(path.join(__dirname,name)))return;await wait(100)}throw Error('Marker missing: '+name)}
+const mark=name=>osfs.writeFileSync(path.join(__dirname,name),'ready',{flag:'wx'});
+const peer=(name,x,y)=>"document.querySelector('#world-peers').textContent.includes("+JSON.stringify(name+' ('+x+', '+y+')')+")";
+const none="document.querySelector('#world-peers').textContent==='Nearby characters: none'";
+const pos=(x,y)=>"document.querySelector('#world-map').dataset.playerX==='"+x+"'&&document.querySelector('#world-map').dataset.playerY==='"+y+"'";
+const check=(ok,stage)=>{if(!ok)throw Error(stage)};
+async function click(c,selector){const p=await c.ev("(()=>{const e=document.querySelector("+JSON.stringify(selector)+");e.scrollIntoView({block:'center'});const r=e.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}})()");for(const type of ['mousePressed','mouseReleased'])await c.call('Input.dispatchMouseEvent',{type,x:p.x,y:p.y,button:'left',clickCount:1})}
+async function terrainClick(c,x,y){const p=await c.ev("(()=>{const e=document.querySelector('#terrain-map');e.scrollIntoView({block:'center'});const r=e.getBoundingClientRect();return {x:r.x+r.width*"+x+"/768,y:r.y+r.height*"+y+"/512}})()");for(const type of ['mousePressed','mouseReleased'])await c.call('Input.dispatchMouseEvent',{type,x:p.x,y:p.y,button:'left',clickCount:1})}
+async function main(){
+ const db='classic_cross_trade_1acefc01cb28';
+ if(db!=='classic_cross_trade_1acefc01cb28')throw Error('fixture name mismatch');
+ const fixture=j('CrossClientTrade-v1'),item=JSON.parse(osfs.readFileSync(path.join(fixture,'item.json'),'utf8'));
+ check(item.id==='01a215d3-893a-7665-b34b-2a18097d8032' && item.revision===0,'expected trade fixture');
+ const env={...process.env};
+ env.PGPASSWORD=osfs.readFileSync(j('PrivateGMTestPostgres18_20261125','initdb-password.private'),'utf8').trim();
+ env.CLASSIC_EVOLUTION_GMTEST_DATABASE='Host=127.0.0.1;Port=15432;Database='+db+';Username=postgres;Password='+env.PGPASSWORD;
+ Object.assign(env,{CLASSIC_EVOLUTION_GMTEST_TEST_ENTITIES:'1',CLASSIC_EVOLUTION_GMTEST_TEST_COMBAT:'1',CLASSIC_EVOLUTION_GMTEST_KILL_EXP:'7',CLASSIC_EVOLUTION_GMTEST_DROP_TOKEN:'1',CLASSIC_EVOLUTION_GMTEST_INVENTORY_SLOTS:'1',CLASSIC_EVOLUTION_GMTEST_KILL_SILVER:'11',CLASSIC_EVOLUTION_GMTEST_TRADE:'1'});
+ const bin=j('postgres-core-portable','pgsql','bin');
+ function sql(q){const x=cp.spawnSync(path.join(bin,'psql.exe'),['-X','-w','-h','127.0.0.1','-p','15432','-U','postgres','-d',db,'-At','-v','ON_ERROR_STOP=1','-c',q],{env,encoding:'utf8',windowsHide:true,timeout:10000});check(x.status===0,'SQL readback');return x.stdout.trim();}
+ const query="SELECT count(*)||'|'||min(revision)||'|'||min(inventory_slot) FROM gmtest_ground_items WHERE item_id='"+item.id+"'";
+ const before=sql(query);check(before==='1|1|0','pre-restart SQL item mismatch');
+ const ownerBefore=sql("SELECT character_id::text FROM gmtest_ground_items WHERE item_id='"+item.id+"'");
+ check(/^[a-f0-9-]{36}$/.test(ownerBefore),'owner identity');
+ const dump=path.join(__dirname,'cross-client-trade-before-restart.dump');
+ check(!osfs.existsSync(dump),'backup already exists');
+ run(path.join(bin,'pg_dump.exe'),['-w','-h','127.0.0.1','-p','15432','-U','postgres','-Fc','-f',dump,db],env);
+ run(path.join(bin,'pg_restore.exe'),['-l',dump],env);
+ const backup={bytes:osfs.statSync(dump).size,sha256:crypto.createHash('sha256').update(osfs.readFileSync(dump)).digest('hex'),archiveListable:true};
+ console.log(JSON.stringify({checkpoint:'isolated PostgreSQL backup',...backup,oneItem:true,revision:1}));
+ function account(file){const v=osfs.readFileSync(path.join(fixture,file),'utf8');const login=v.match(/^Login: (.+)$/m)?.[1].trim(),password=v.match(/^Password: (.+)$/m)?.[1].trim();check(login&&password,'fixture account missing');return {login,password}}
+ const A=account('native.private'),B=account('browser.private'),src=j('BrowserGameplayShell-v1');
+ let server;const results=[];
+ async function stop(){if(server&&server.exitCode===null){const done=new Promise(res=>server.once('exit',res));server.kill();await done;}server=null;}
+ async function phase(n){
+  const p=await port();let t=await port();while(t===p)t=await port();
+  const url='http://127.0.0.1:'+p+'/login';
+  const log=osfs.openSync(path.join(__dirname,'restart-'+n+'.log'),'wx'),err=osfs.openSync(path.join(__dirname,'restart-'+n+'.err'),'wx');
+  server=cp.spawn(dotnet,[path.join(src,'src','ClassicEvolution.Server','bin','Release','net10.0','ClassicEvolution.Server.dll'),'--run','--listen-port',String(t),'--browser-login-port',String(p),'--server-config',path.join(src,'config','server.json'),'--realm-config',path.join(src,'config','realms','gmtest.json'),'--gmtest-5517-client-root',path.join(path.dirname(base),'5517 client')],{env,cwd:src,stdio:['ignore',log,err],windowsHide:true});
+  osfs.closeSync(log);osfs.closeSync(err);let ready=false;for(let i=0;i<100;i++){if(server.exitCode!==null)throw Error('Server exited');try{if((await fetch(url)).status===200){ready=true;break}}catch{}await wait(150)}check(ready,'server start failed');
+  for(const [label,acct] of [['sender',A],['recipient',B]]){
+   const c=await browser();await c.call('Page.navigate',{url});
+   await c.until("document.body.dataset.screen==='login' && !!document.querySelector('#login-form')",'login screen');
+   await c.ev("document.querySelector('[name=login]').value="+JSON.stringify(acct.login)+";document.querySelector('[name=password]').value="+JSON.stringify(acct.password));await click(c,'#login-form button');
+   await c.until("document.querySelector('#status').textContent==='Character ready to select.'",'authenticated persisted character');
+   await click(c,'#select-character');await c.until("!document.querySelector('#enter-world').hidden",'select');await click(c,'#enter-world');
+   await c.until("document.body.dataset.screen==='world' && "+pos(430,380),'entered Twin City');
+   await c.until("document.querySelector('#item-panel').dataset.state==='idle' && !document.querySelector('#trade-section').hidden",'inventory ready');
+   const sel="#inventory-items li[data-item-id]",count="document.querySelectorAll("+JSON.stringify(sel)+").length";
+   const receipt=count+"===1 && document.querySelector("+JSON.stringify(sel)+")?.dataset.itemId==="+JSON.stringify(item.id)+" && document.querySelector("+JSON.stringify(sel+" button[data-item-action=offerTrade]")+")?.dataset.revision==='1'";
+   await c.until(label==='sender'?count+"===0":receipt,label+' persisted inventory');
+   await c.until("!document.querySelector('#trade-offers li[data-item-id]')",'no pending offer');
+   await click(c,'#leave-world');await c.until("document.body.dataset.screen==='character'",'left');
+   await click(c,'#sign-out');await c.until("document.body.dataset.screen==='login'",'signed out');
+   c.ws.close();c.process.kill();
+  }
+  const readback=sql(query),owner=sql("SELECT character_id::text FROM gmtest_ground_items WHERE item_id='"+item.id+"'");
+  check(readback===before&&owner===ownerBefore,'database changed across process lifetime');
+  results.push({phase:n,pid:server.pid,senderEmpty:true,recipientSameItem:true,revision:1,sqlSingleRow:true,sqlOwnerUnchanged:true});
+  console.log(JSON.stringify(results.at(-1)));await stop();
+ }
+ try{await phase(1);await phase(2);check(results[0].pid!==results[1].pid,'distinct server processes');const result={status:'PASS',scope:'existing isolated cross-client trade fixture on Ambaroski; not owner VM',backup,processes:results,ownerHttp:(await fetch('http://127.0.0.1:18080/login')).status};osfs.writeFileSync(path.join(__dirname,'restart-proof.json'),JSON.stringify(result,null,2),{flag:'wx'});console.log(JSON.stringify(result));}
+ finally{await stop();for(const c of clients){try{c.ws?.close();c.process.kill()}catch{}}await wait(500);for(const c of clients)try{await fs.rm(c.profile,{recursive:true,force:true,maxRetries:3,retryDelay:300})}catch{}}
+}
+main().catch(e=>{console.error(e.message);process.exitCode=2});

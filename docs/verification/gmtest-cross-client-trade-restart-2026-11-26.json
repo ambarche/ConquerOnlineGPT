@@ -1,0 +1,38 @@
+{
+  "status": "PASS",
+  "scope": "existing isolated cross-client trade fixture on Ambaroski; not owner VM",
+  "backup": {
+    "bytes": 33517,
+    "sha256": "12c571e968f76516131966a280a97f22ebabbcd8f10e089b74663f5066179d24",
+    "archiveListable": true
+  },
+  "processes": [
+    {
+      "phase": 1,
+      "pid": 5760,
+      "senderEmpty": true,
+      "recipientSameItem": true,
+      "revision": 1,
+      "sqlSingleRow": true,
+      "sqlOwnerUnchanged": true
+    },
+    {
+      "phase": 2,
+      "pid": 27484,
+      "senderEmpty": true,
+      "recipientSameItem": true,
+      "revision": 1,
+      "sqlSingleRow": true,
+      "sqlOwnerUnchanged": true
+    }
+  ],
+  "ownerHttp": 200,
+  "harnessExit": 0,
+  "runtimeSeconds": 9.24,
+  "limits": [
+    "same isolated PostgreSQL service, server process restart only",
+    "archive listable, not restored",
+    "VM activation and owner database backup blocked",
+    "original 5517 unverified"
+  ]
+}
