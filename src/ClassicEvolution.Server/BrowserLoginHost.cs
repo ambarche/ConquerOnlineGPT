@@ -920,12 +920,42 @@ public sealed class BrowserLoginHost : IAsyncDisposable
             #item-panel .item-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
             #item-status { min-height: 1.4em; margin: 8px 0; font-size: 13px; color: #d8e1ee; }
             #item-panel small { display: block; font-size: 12px; }
+            [hidden] { display: none !important; }
+            #sign-out, #debug-toggle { display: none; }
+            body[data-screen="character"] #sign-out, body[data-screen="world"] #sign-out,
+            body[data-screen="world"] #debug-toggle { display: inline-block; }
+            body:not([data-screen="login"]) #login-form, body:not([data-screen="login"]) #login-heading { display: none; }
+            body[data-screen="world"] main { max-width: none; margin: 0; min-height: 100vh; box-sizing: border-box; padding: 12px clamp(12px,2vw,28px); border-radius: 0; background: #151b27; }
+            body[data-screen="world"] h1 { font-size: 18px; margin: 0; }
+            body[data-screen="world"] #status { min-height: 1.3em; margin: 6px 0; font-size: 13px; }
+            body[data-screen="world"] #select-character, body[data-screen="world"] #login-footer { display: none; }
+            body[data-screen="world"] #character-description, body[data-screen="world"] #world-scene,
+            body[data-screen="world"] #player-vitals { display: inline-block; margin: 4px 12px 4px 0; font-size: 14px; }
+            body[data-screen="world"] #world-view { margin: 8px 0; }
+            body[data-screen="world"] #world-view > h2 { font-size: 15px; margin: 6px 0; color: #d8e1ee; }
+            body[data-screen="world"] #terrain-map { width: min(100%, max(280px, calc((100vh - 210px) * 1.5))); margin: 0 auto; cursor: crosshair; }
+            body[data-screen="world"] button { margin-top: 6px; padding: 8px 12px; }
+            body[data-screen="world"] #terrain-status { font-size: 12px; color: #b6c0d0; text-align: center; }
+            body[data-screen="world"][data-debug="off"][data-terrain="on"] #collision-details,
+            body[data-screen="world"][data-debug="off"][data-terrain="on"] #movement,
+            body[data-screen="world"][data-debug="off"][data-terrain="on"] #npc-targets,
+            body[data-screen="world"][data-debug="off"][data-terrain="on"] #monster-targets button[data-monster-id],
+            body[data-screen="world"][data-debug="off"] #world-peers,
+            body[data-screen="world"][data-debug="off"] #world-entities,
+            body[data-screen="world"][data-debug="off"] #terrain-status,
+            body[data-screen="world"][data-debug="off"] #debug-help { display: none; }
+            #world-help { display: none; }
+            body[data-screen="world"] #world-help { display: block; margin: 8px 0; font-size: 13px; }
+            body[data-screen="world"] #npc-dialogue { border: 1px solid #64748b; padding: 12px; background: #252b3a; }
+            body[data-screen="world"] #combat-result { min-height: 1.3em; margin: 6px 0; }
           </style>
         </head>
-        <body>
+        <body data-screen="login" data-debug="off" data-terrain="off">
         <main>
           <h1>Classic Evolution</h1>
-          <p>Development Login</p>
+          <p id="login-heading">Development Login</p>
+          <button id="sign-out" type="button">Sign out</button>
+          <button id="debug-toggle" type="button" aria-pressed="false">Show diagnostics</button>
           <form id="login-form">
             <label>Username<input name="login" autocomplete="username" maxlength="128" required></label>
             <label>Password<input name="password" type="password" autocomplete="current-password" maxlength="1024" required></label>
@@ -1002,7 +1032,8 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                   <p id="npc-text"></p>
                   <button id="npc-close" type="button">Close</button>
                 </section>
-                <small>Click an adjacent tile or use arrow keys. Server-confirmed position only. Development collision view, not original terrain art.</small>
+                <small id="world-help">Click an adjacent tile to move. Click a monster to attack or a guide to talk. Arrow keys also move.</small>
+                <small id="debug-help">Server-confirmed position only. Development collision view, not original terrain art.</small>
               </section>
               <div id="movement" hidden aria-label="GMTest movement">
                 <button type="button" data-direction="north">North</button>
@@ -1012,13 +1043,36 @@ public sealed class BrowserLoginHost : IAsyncDisposable
               </div>
             </div>
           </section>
-          <small>Private GMTest only. Collision-map view and test steps. Local terrain art requires an opt-in verified image. Optional local C3 idle and walk previews. Production equipment, Old Jump and production combat are not available. Optional test-monster hits are not gameplay balance.</small>
+          <small id="login-footer">Private GMTest only. Collision-map view and test steps. Local terrain art requires an opt-in verified image. Optional local C3 idle and walk previews. Production equipment, Old Jump and production combat are not available. Optional test-monster hits are not gameplay balance.</small>
         </main>
         <script>
           const form = document.getElementById('login-form');
           const status = document.getElementById('status');
           let gameConnection;
           let currentCharacter;
+          const screen = document.body.dataset;
+          const collisionDetails = document.getElementById('collision-details');
+          const debugToggle = document.getElementById('debug-toggle');
+          function setScreen(value) {
+            screen.screen = value;
+            if(value !== 'world') setTerrainAvailable(false);
+          }
+          function setTerrainAvailable(available) {
+            const next = available ? 'on' : 'off';
+            if(screen.terrain === next) return;
+            screen.terrain = next;
+            collisionDetails.open = !available || screen.debug === 'on';
+          }
+          function setDiagnostics(enabled) {
+            screen.debug=enabled?'on':'off';
+            debugToggle.setAttribute('aria-pressed',String(enabled));
+            debugToggle.textContent=enabled?'Hide diagnostics':'Show diagnostics';
+            collisionDetails.open=enabled || screen.terrain==='off';
+          }
+          debugToggle.addEventListener('click',()=>setDiagnostics(screen.debug!=='on'));
+          document.getElementById('sign-out').addEventListener('click',()=>{
+            gameConnection?.close();
+          });
           const movement = document.getElementById('movement');
           const worldView = document.getElementById('world-view');
           const worldMap = document.getElementById('world-map');
@@ -1403,7 +1457,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
           function drawTerrain() {
             if (!visibleWorld || !terrainImage.complete || terrainImage.naturalWidth !== 1536 || terrainImage.naturalHeight !== 1024) return;
             const [x,y] = projectTerrain(visibleWorld.x, visibleWorld.y);
-            if (x < 0 || y < 0 || x >= 768 || y >= 512) { terrainMap.hidden=true; terrainStatus.hidden=true; return; }
+            if (x < 0 || y < 0 || x >= 768 || y >= 512) { terrainMap.hidden=true; terrainStatus.hidden=true; setTerrainAvailable(false); return; }
             terrainCtx.drawImage(terrainImage,0,0,768,512);
             const modelReady=characterImage.complete && characterImage.naturalWidth===128 && characterImage.naturalHeight===160;
             const walkReady=modelReady && walkImage.complete && walkImage.naturalWidth===640 && walkImage.naturalHeight===640;
@@ -1456,6 +1510,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
             if(active && !walkRaf) walkRaf=requestAnimationFrame(()=>{walkRaf=0;drawTerrain();});
             terrainMap.dataset.playerX=String(x); terrainMap.dataset.playerY=String(y);
             terrainMap.hidden=false; terrainStatus.hidden=false;
+            setTerrainAvailable(true);
           }
           terrainImage.onload=drawTerrain;
           characterImage.onload=drawTerrain;
@@ -1534,6 +1589,8 @@ public sealed class BrowserLoginHost : IAsyncDisposable
             peerList.textContent = 'Nearby characters: none';
             entityList.textContent = 'Nearby NPCs and monsters: none';
             worldView.hidden = true;
+            setTerrainAvailable(false);
+            if(screen.screen==='world') setScreen('character');
             ctx.clearRect(0, 0, worldMap.width, worldMap.height);
             delete worldMap.dataset.playerX;
             delete worldMap.dataset.playerY;
@@ -1630,6 +1687,10 @@ public sealed class BrowserLoginHost : IAsyncDisposable
             worldMap.dataset.playerX = String(result.x);
             worldMap.dataset.playerY = String(result.y);
             worldView.hidden = false;
+            if(screen.screen!=='world') {
+              setScreen('world');
+              setDiagnostics(false);
+            }
             if (!terrainRequested) { terrainRequested=true; terrainImage.src='/gmtest/terrain.png'; }
             if (!characterRequested) { characterRequested=true; characterImage.src='/gmtest/character.png'; }
             if (!walkRequested) { walkRequested=true; walkImage.src='/gmtest/walk.png'; }
@@ -1672,7 +1733,14 @@ public sealed class BrowserLoginHost : IAsyncDisposable
               const [x,y]=projectTerrain(e.x,e.y);
               return Math.abs(px-x)<=10 && Math.abs(py-y)<=10;
             });
-            if(target) { if(target.kind==='npc') requestNpc(target.id); else requestAttack(target.id); }
+            if(target) { if(target.kind==='npc') requestNpc(target.id); else requestAttack(target.id); return; }
+            // Inverse of the existing bounded isometric projection. One adjacent
+            // step only; the server remains authoritative for collision and range.
+            const [cx,cy]=projectTerrain(visibleWorld.x,visibleWorld.y);
+            const dx=Math.round(((px-cx)/16+(py-cy)/8)/2);
+            const dy=Math.round(((py-cy)/8-(px-cx)/16)/2);
+            if(Math.abs(dx)+Math.abs(dy)!==1) return;
+            requestMove(dx===1?'east':dx===-1?'west':dy===1?'south':'north');
           });
           worldMap.addEventListener('click', event => {
             if (!visibleWorld) return;
@@ -1770,6 +1838,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
           function showCharacter(character) {
             currentCharacter = character;
             panel.hidden = false;
+            if(screen.screen!=='world') setScreen('character');
             createCharacter.hidden = Boolean(character);
             details.hidden = !character;
             if (character) document.getElementById('character-description').textContent =
@@ -1947,6 +2016,9 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                     clearWorld();
                     movement.hidden = true;
                     setMovePending(false);
+                    panel.hidden = true;
+                    currentCharacter = null;
+                    setScreen('login');
                     status.textContent = 'Game session disconnected.';
                   }
                 });
