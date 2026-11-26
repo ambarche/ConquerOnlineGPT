@@ -279,3 +279,9 @@ Phase 6 adds a loopback-only seed observation host and Windows hash/setup script
 It does not parse or retain client reply bytes. The physical client still cannot
 be run here, and a safe method to redirect its encrypted `Server.dat` to loopback
 is not yet verified. See `../PHASE_6_WINDOWS_GMTEST.md`.
+
+## Physical 5517 account packet follow-up — 2026-11-26
+
+Read-only inspection of the exact pinned PE32 artifact on Ambaroski (SHA-256 above, image base 0x400000) establishes an additional static **1060**, not 1086, message builder. At VA 0x7491e2 a function prepares a packet body, writing the 16-bit little-endian length 0x0114 at VA 0x74927c and type 0x0424 at VA 0x749289. Destination offsets are +4, +132 and +260; the first and last bounded copies call MSVCRT.dll strncpy (IAT VA 0x8447f4), with bounds 128 and 16. The middle helper is passed destination +132 and bound 128; its data semantics are unknown. Thus 276 is a declared static body length for type 1060 only, not a confirmed encrypted network length. No credential fields, transforms or padding behavior inferred. This partially narrows the prior unresolved account-message evidence, without validating runtime selection of 1060.
+
+The exact 1086 immediate appears in an executable-section branch starting at VA 0x6fffcb, pushing 0x043e at VA 0x6fffcc and jumping to shared target VA 0x6fff2b. That establishes a type reference, not a 1086 builder or length. The 5165 source's 276-byte 1086 shape must not be transferred to 5517. No encoder, parser, password decoding or authentication integration was added. No client launch, credential handling, private endpoint change or native runtime capture. Next: trace this branch to establish whether a separate 1086 builder is reachable.
