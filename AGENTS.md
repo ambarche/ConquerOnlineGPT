@@ -32,7 +32,7 @@ start the following phase without explicit approval.
   lawful existing implementations, fix/adapt missing or broken behavior, and
   extend the existing logical owners. Silence in the custom feature list is
   not a reason to omit baseline functionality. Explicit exclusions and overrides
-  (including D-012 and D-037) remain authoritative. Do not infer later-version
+  (including D-012 and D-037 as amended by D-068–D-070) remain authoritative. Do not infer later-version
   systems, unapproved balance values or rights from this requirement. Track
   baseline coverage in the existing roadmap/evidence matrix and require
   functional acceptance, not just source presence.
@@ -103,10 +103,18 @@ start the following phase without explicit approval.
 - Evolution activation uses community progress plus readiness evidence, with no
   mandatory fixed calendar interval. Each activation needs a balance review and
   public community/individual progress overview; exact stages, thresholds and
-  caps remain proposals. The current confirmed maximum is +9/-5. Stage 6+ and
-  +10/+11/+12 or Minus beyond -5 may be evaluated later but are not approved,
-  designed or implemented. Chi, Jiang/JiangHu and any other permanent-power
-  system still require explicit approval.
+  exact caps remain proposals. The initial Evolution envelope ends at +9/-5;
+  later stages may progressively unlock +10, +11, +12 and Minus -6/-7, with
+  absolute future maximum +12/-7 (D-070). Never activate all higher caps at once.
+  Existing compiled/storage +9/-5 guards remain until a tested staged-cap
+  migration replaces them. Chi, Jiang/JiangHu and unrelated permanent-power
+  systems still require explicit approval.
+- D-068/D-069: include in-game Lottery and Plus Stones. Composition accumulates
+  persistent per-item progress from same-type compatible equipment and Plus
+  Stones, with atomic consumption and automatic level advancement when the
+  approved threshold is met. Preserve class/type and handedness compatibility.
+  No player-controlled progress or stage caps, no real-money-funded combat-power
+  lottery rewards, no invented prices, odds, point values or reward tables.
 - An event currently requires at least two legitimate players with different
   public IP addresses plus account/session checks. Different IPs are one required
   signal, not proof of different humans; do not settle automatic rewards when the
@@ -152,7 +160,7 @@ start the following phase without explicit approval.
   shell/process execution, filesystem access or secrets as admin commands.
 - Game configuration uses validated immutable versions, preview, audit, activation
   and rollback. Hot reload only settings explicitly classified safe; confirmed
-  class/Reborn/+9/-5/potency rules remain compiled hard guards.
+  class/Reborn/potency and absolute item bounds remain compiled hard guards; active stage limits must be server-owned and validated.
 - Structured logs must never contain passwords, hashes, handoff/session tokens,
   crypto keys, connection strings or MFA/secret material. Audit-grade economy,
   sanction, staff and configuration records cannot be disabled.

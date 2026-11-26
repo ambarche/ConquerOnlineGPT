@@ -1,9 +1,10 @@
 # Classic Evolution — staged progression proposal
 
 Updated 2026-11-16. Status: stage values and content are **PROPOSED**; community-
-progress/readiness governance is a **CONFIRMED direction**. Nothing here changes
-the current confirmed +9/-5 and maximum-two-Reborn rules. Exact caps, targets and
-content bundles require owner approval before implementation.
+progress/readiness governance is a **CONFIRMED direction**. D-070 confirms the
+initial envelope +9/-5 and later staged progression to +12/-7. Max two Reborn
+unchanged. Exact intermediate rows, targets and content bundles require approval;
+existing runtime caps have not been migrated.
 
 ## Proposed stage envelope
 
@@ -14,6 +15,15 @@ content bundles require owner approval before implementation.
 | 3 — Mastery | +7 | -3 | First Reborn | PROPOSED |
 | 4 — Evolution | +8 | -3 | Second Reborn | PROPOSED |
 | 5 — Current Classic Cap | +9 | -5 | Second Reborn | PROPOSED |
+
+### Later extension — CONFIRMED scope / exact rows UNDER REVIEW
+
+After Stage 5, unlock +10, then +11, then +12 in separate readiness-gated steps.
+Minus -6 and -7 must also unlock progressively, not simultaneously at the first
+extension. The exact association of each Minus unlock with later Plus stages is
+not approved. Absolute future ceiling: +12/-7. No additional Reborn is implied.
+The original five rows above remain the previous proposal, not an approved
+numeric activation schedule.
 
 An unlock only raises the legal ceiling. It never grants equipment, Reborn or
 materials. Existing characters/items remain; no routine wipe accompanies a stage.
@@ -92,10 +102,9 @@ Publish median, 25th/75th percentile and worst reasonable path for each cohort.
   days are not permanently lost and 10-hour daily play is not mandatory.
 - First-kill and rank rewards favor prestige/cosmetics over permanent combat power.
 - Guild objectives have per-account contribution and collusion/alt controls.
-- Stage 5 is only the end of the current proposed envelope. Stage 6+ and any
-  +10/+11/+12 or Minus beyond -5 are future review topics, not approved design or
-  implementation. The current confirmed maximum remains +9/-5 until a new
-  explicit decision changes it.
+- Stage 5 ends the initial +9/-5 envelope, not the full progression. D-070
+  permits sequential later unlocks through +12/-7. Keep locked values inaccessible
+  until their explicit readiness-gated activation; no all-at-once unlock.
 
 ## Decisions required
 
@@ -107,5 +116,4 @@ Publish median, 25th/75th percentile and worst reasonable path for each cohort.
    only through separate cosmetic/ranking tracks. Recommendation: permanent global
    progression with non-power seasonal competition.
 5. Approve one small content bundle per stage before implementation.
-6. Consider Stage 6+ only in a future explicit decision; no extension is implied
-   by this document.
+6. Approve exact later-stage Minus association and activation gates for the confirmed +10/+11/+12 and -6/-7 scope.

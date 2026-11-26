@@ -7,16 +7,19 @@ Rates, prices, probabilities, rewards and time targets remain `UNDER REVIEW`.
 
 - Silver, Meteors, DragonBalls, compatible equipment used for composition, Gems,
   Tortoise Gems and event currencies remain useful and tradeable where their
-  eventual item policy allows. Plus Stones do not exist.
+  eventual item policy allows. Plus Stones are retained as composition materials (D-069).
 - Player trade, market and offline stalls are desired.
 - Sources are controlled and paired with meaningful sinks.
 - Boss rewards must not flood the economy; contribution matters, not only last hit.
 - Catch-up rewards effort without automatically granting maximum equipment.
 - PvP primarily rewards prestige, cosmetics, titles and bounded seasonal rewards.
 - Persistent characters and no routine wipes.
-- Current power cap +9/-5. Stage 6+, +10/+11/+12 and Minus beyond -5 are possible
-  future review only; no extension, Chi, Jiang/JiangHu or new permanent-power
-  system may be designed/implemented without explicit approval.
+- Initial staged envelope +9/-5; future progressive unlocks to +12/-7 confirmed
+  by D-070. Actual activation requires approved stage gates. Chi, Jiang/JiangHu
+  and unrelated permanent-power systems remain excluded.
+- Lottery (D-068) requires auditable server-authoritative odds, entry costs and
+  reward settlement; no real-money-funded direct combat power. Currency, odds,
+  rewards, limits and budget remain UNDER REVIEW.
 - Play-to-win: real money does not buy direct combat power. VIP/Auto Hunt is
   bounded convenience, not a combat or manual-drop advantage.
 
@@ -27,6 +30,7 @@ Rates, prices, probabilities, rewards and time targets remain `UNDER REVIEW`.
 | Silver | Monsters, quests, trade, bounded event awards | NPC services, repairs, market fees, guild services, crafting attempts | Created/destroyed, holdings distribution, price index |
 | Meteors | Hunting, classic quests, contracts, boss contribution | Upgrade attempts, progression quests, controlled exchanges | Per-hour earn, sink ratio, upgrade demand |
 | DragonBalls | Rare drops, long quests, boss/event milestone budget | High-tier upgrade/refinement operations, prestige services where appropriate | Source by system, concentration, weekly velocity |
+| Plus Stones | Controlled loot/content sources (UNDER REVIEW) | Persistent composition progress | Supply, demand, progress per tier |
 | Compatible equipment inputs | Item drops and approved content | Equipment composition after compatibility/formula approval | Completion time per + level, market price, variance |
 | Gems | Hunting, mining/content, bosses | Socket/gem operations and transformations | Tier/type supply and equipment attachment |
 | Tortoise Gems | Rare controlled sources | Minus progression up to current stage cap | -level completion, PvP distribution, concentration |
@@ -40,7 +44,7 @@ Before choosing rates, define each operation as data:
 
 - allowed stage and equipment slot;
 - required materials and Silver;
-- success model, pity/guarantee behavior and maximum variance;
+- persistent per-item progress, approved point contribution per stone/donor, required points per Plus tier, and overflow handling;
 - bound/trade status of inputs and output;
 - atomic transaction and idempotency key;
 - audit event with pre/post item state;
@@ -128,4 +132,4 @@ bands, EXP rates and drop rates remain `UNDER REVIEW`. See
 - VIP account scope, duration, Auto Hunt time limits and final drop penalty after
   total-yield simulation (`90%` is only a proposed test input).
 - EXP/drop rates and per-class farming/leveling target bands.
-- Stage 6+ remains future review; no higher equipment cap is approved.
+- Exact later-stage cap rows and readiness gates; D-070 approves future scope up to +12/-7.

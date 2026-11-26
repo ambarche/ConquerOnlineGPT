@@ -26,7 +26,7 @@ the deliverable even when it was not individually enumerated by the owner.
 The owner's named additions supplement existing functionality; if a feature
 already exists and satisfies the specification, preserve and integrate it
 rather than recreate it. Explicit owner changes take precedence over the
-original behavior; explicit exclusions (D-012, D-037 and other confirmed
+original behavior; explicit exclusions (D-012, D-037 as amended by D-068–D-070, and other confirmed
 decisions) remain excluded.
 
 Coverage must include the standard character/class/progression and combat
@@ -39,7 +39,7 @@ operations. These are scope families, not verified exact 5165 content lists
 or claims of implementation. Establish exact baseline behavior from lawful
 version-specific evidence; do not silently add later-version mechanics or
 invent unapproved numeric balance, rewards or content. Preserve six final
-classes, two Reborns, +9/-5, display-only Potency, play-to-win and no routine
+classes, two Reborns, staged item caps (initial envelope +9/-5, future +12/-7), display-only Potency, play-to-win and no routine
 wipes. All player-facing text remains English.
 
 Use the existing roadmap and evidence matrix to record baseline and Evolution
@@ -115,13 +115,15 @@ during endpoint research.
 | First Reborn | Current Water Taoist at level 110; every other final class at level 120 |
 | Second Reborn | Every class at level 130 |
 | Reborn class choice | Free choice among all six final classes at every eligible Reborn, including Ninja |
-| Current confirmed item cap | Plus +9 and Minus -5 (damage-reduction magnitude 0..5) |
+| Equipment caps | Initial stage envelope up to +9/-5; progressive later unlocks up to absolute +12/-7 (D-070). Existing runtime remains +9/-5 until migrated |
 | Potency | Display only; no damage, attack, defense, hit/avoid, PvP/PvE, skill or eligibility effect |
 | VIP | None, VIP1, VIP2, VIP3; only VIP1..3 may use Auto Hunt |
 | Jump | 5165-style behavior and appearance; exact timing/animation/collision require measured reference evidence |
 
-The +9/-5 values are the current confirmed system maxima, not a promise that they
-are available from launch. Evolution-stage availability is `PROPOSED`. Do not
+The initial +9/-5 envelope is not available in full at launch: progressive
+stage unlocks apply. Later +10/+11/+12 and Minus -6/-7 are confirmed future
+scope, not active availability. Exact stage rows and readiness gates remain
+`PROPOSED`/`UNDER REVIEW`. Do not
 invent a player level cap, Reborn reset level, jump constants, drop rates or
 reward formulas.
 Until reset behavior is separately approved, Reborn policy reports eligibility
@@ -183,16 +185,22 @@ are not yet implemented or live-tested.
 Characters and earned progress persist; routine wipes are not a progression tool.
 The economy should preserve meaningful Silver, Meteors, DragonBalls, compatible
 equipment used as composition input, Gems, Tortoise Gems and event currencies
-through controlled sources, trade and sinks. **Plus Stones do not exist.**
-Reaching +9/-5 must leave goals in Guild War, PvP rank, bosses, achievements,
+through controlled sources, trade and sinks. Plus Stones are retained as
+composition materials (D-069). Lottery is required in-game content (D-068):
+server-authoritative odds, entry costs, eligibility and reward settlement;
+no real-money-funded direct combat power. Exact entry currency, odds, prizes,
+limits and economic budget remain UNDER REVIEW.
+Reaching each cap must leave goals in Guild War, PvP rank, bosses, achievements,
 garments, titles and seasonal competition.
 
-The current approved equipment limit is +9/-5. Stage 6+ and future +10/+11/+12
-or Minus beyond -5 may be evaluated later, but they are not approved, planned or
-implemented. They require a new explicit decision. Chi, Jiang/JiangHu and every
-other permanent-power system also require explicit approval. Catch-up must reward
-play without automatically granting endgame gear. Exact rates, costs, stage gates
-and rewards remain `UNDER REVIEW`.
+The initial Evolution envelope ends at +9/-5. Later stages may gradually unlock
++10, +11, +12 and Minus -6/-7, never simultaneously all the way to the future
+absolute +12/-7 ceiling (D-070). Active limits require a server-owned stage
+snapshot across every item/reward/admin path. No automatic calendar unlock or
+free equipment grant; existing runtime caps remain until safe implementation.
+Chi, Jiang/JiangHu and unrelated permanent-power systems remain excluded unless
+explicitly approved. Catch-up rewards play without free endgame gear. Exact
+rates, costs, stage gates and rewards remain `UNDER REVIEW`.
 
 ## Items, banking and conversion — CONFIRMED boundaries
 
@@ -204,9 +212,14 @@ and rewards remain `UNDER REVIEW`.
   same selected concrete city-bank state. One bank may be open per game session;
   switching closes the previous one. Deposit/withdrawal are manual, and Auto Hunt
   never stores items automatically.
-- Composition uses compatible equipment, not Plus Stones. Class-specific gear
-  requires the same class and same type; one-handed and two-handed weapon families
-  cannot cross. Formulas/costs and unclear categories remain `UNDER REVIEW`.
+- Composition uses Plus Stones and same-type compatible equipment. Class-specific
+  gear requires the same class and type; one-handed and two-handed families
+  cannot cross. Each target has persistent server-owned progress tied to its
+  item identity. Consume donors/stones and update progress/Plus atomically;
+  advance when the approved threshold is met, subject to the active stage.
+  Progress survives reconnect, restart and ownership transfer. Material point
+  values, per-level thresholds, overflow handling, costs and exact catalogue
+  mapping remain UNDER REVIEW. Both clients display authoritative progress.
 - Meteor Scroll is exactly 10 Meteors and DragonBall Scroll exactly 10
   DragonBalls. VIP uses right-click anywhere; non-VIP uses the Market NPC. Both
   call the same central conversion transaction and may not create/lose value.
@@ -221,9 +234,9 @@ the community and individual players. It raises an availability ceiling only,
 never grants equipment or Reborn, and does not cause a routine character wipe.
 
 The exact Stage 1–5 cap table, targets, readiness thresholds and content bundles
-remain `PROPOSED`/`UNDER REVIEW`. Stage 5 is the end of the current proposal, not
-a declaration that no future stage may ever be considered. See
-`EVOLUTION_STAGES.md`.
+remain `PROPOSED`/`UNDER REVIEW`. Stage 5 is the end of the initial +9/-5
+envelope. Further sequential +10/+11/+12 and Minus -6/-7 unlocks are confirmed
+scope; exact later stage rows are not yet approved. See `EVOLUTION_STAGES.md`.
 
 ## Event and community governance — CONFIRMED direction
 

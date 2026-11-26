@@ -367,9 +367,10 @@ alternative because it intentionally creates a cross-character transfer path.
 
 ## Equipment Composition contract — CONFIRMED boundary
 
-Plus Stones do not exist and are never accepted as a template or command input.
-Composition consumes compatible equipment through the central item transaction.
-No formula, cost, success chance or donor count is approved here.
+D-069 permits Plus Stones and same-type compatible equipment as composition inputs.
+The central item transaction consumes each input once and persists target progress;
+advancement occurs only at an approved threshold and within active stage caps.
+No material points, threshold table, cost, overflow rule or donor count is approved here.
 
 The versioned item catalogue must classify `EquipmentCategory`, exact
 `EquipmentType/Family`, allowed class set/class restriction, `Handedness`

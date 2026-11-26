@@ -209,7 +209,7 @@ These are architecture boundaries, not claims that the modules exist today.
 | World/Session | Fenced character presence, maps, instances, visibility, movement/collision/portals | TCP lifetime as character authority or client-specific bytes |
 | Combat | Targeting, skills, damage/heal/status decisions | Potency combat effect, persistence implementation |
 | Items & Transactions | Unique item identity, one owner/location, containers, reservations, lineage and atomic/idempotent mutation | Feature-specific Bank/Event/NPC copies of item state |
-| Equipment/Composition | Slot and compatibility policy using compatible equipment; no Plus Stones | Independent item consumption, formulas/costs not approved |
+| Equipment/Composition | Slot and compatibility policy using same-type equipment, Plus Stones, and persistent per-item progress under active Stage limits | Independent item consumption, formulas/costs not approved |
 | Banking | Per-city bank access and one bank lease per game session | A VIP shadow/global bank or direct item writes |
 | Economy/Trade/Market | Currency ledger, negotiation/listing/escrow and atomic settlement intent | Independent item ownership or client-calculated settlement |
 | Progression | Reborn policy/application coordination and Evolution Stage capability/readiness | Copied thresholds/caps in NPC, event or adapter code |

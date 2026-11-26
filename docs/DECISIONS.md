@@ -17,7 +17,7 @@ Status meanings:
 | ID | Decision | Status | Evidence / consequence |
 | --- | --- | --- | --- |
 | D-001 | Classic 5165 gameplay and atmosphere; 5165-style Jump | CONFIRMED | Owner correction 2026-11-25 supersedes the earlier 5065 jump target. Client/wire remains independent; 5165 jump constants still need measurement |
-| D-002 | Six classes, Taoist level 40 branch, max 2 Reborn, free Reborn class choice, +9/-5, display-only potency | CONFIRMED / IMPLEMENTED / TESTED | Pure domain rules covered in the 48 Gameplay tests |
+| D-002 | Six classes, Taoist level 40 branch, max 2 Reborn, free Reborn class choice, display-only potency; original +9/-5 equipment envelope amended by D-070 | CONFIRMED / IMPLEMENTED / TESTED bounded rules | Existing domain/runtime +9/-5 guards remain tested; future stage extension not implemented |
 | D-003 | Final server foundation: legacy adaptation, fresh-core transfer or evidence-backed hybrid | UNDER REVIEW; fresh foundation IMPLEMENTED / TESTED | Earlier fresh-core selection was reopened by the owner. Preserve the 20 projects; compare reuse before further implementation |
 | D-004 | No blind wholesale legacy merge or duplicate gameplay engines | CONFIRMED | Reuse is encouraged only after static/runtime, dependency, license, data-model and protocol verification |
 | D-005 | Client evaluation order: 5517 primary practical candidate, modified 5987 reserve; final client remains open | CONFIRMED order / final selection UNDER REVIEW | Owner approved 2026-11-16; no real-client handshake/login |
@@ -27,7 +27,7 @@ Status meanings:
 | D-009 | Anti-cheat warning/block/restart/recheck/5-minute/repeat-ban policy | CONFIRMED; policy IMPLEMENTED / TESTED | Detector, audit repository, correction workflow and live effects remain planned |
 | D-010 | Central Event Engine before broad event content | PROPOSED | Scheduler, registration, instances, scoring, rewards, logs and abuse gates form P0 engine |
 | D-011 | Economy sources, sinks and target pace | UNDER REVIEW | Currencies/guardrails confirmed; numeric rates and upgrade time targets open |
-| D-012 | Current scope excludes +10/+11/+12, Minus beyond -5, Chi, Jiang/JiangHu and other new permanent-power systems | CONFIRMED CURRENT EXCLUSION | Future feasibility may be considered, but a new explicit approval is required before design or implementation |
+| D-012 | Chi, Jiang/JiangHu and unrelated new permanent-power systems remain excluded; prior permanent exclusion of +10/+11/+12 and Minus beyond -5 superseded by D-070 | CONFIRMED / AMENDED | Future equipment ceiling +12/-7 is approved scope, not active availability |
 | D-013 | Original 134-concept Idea Atlas availability | BLOCKED | Only the master-handoff summary exists; do not claim the full atlas was read |
 | D-014 | Unknown legacy executables/libraries/builds are never run | CONFIRMED | Static inspection only; fresh reviewed code is the only code built/tested |
 | D-015 | Current environment is GMTest/Development only; Main stays inactive | CONFIRMED | No public listener or production deployment without explicit Owner approval |
@@ -43,7 +43,7 @@ Status meanings:
 | D-025 | All six classes require meaningful strengths, weaknesses and counterplay; Archer Fly cannot dominate PvP and Archer keeps hunting/structure utility | CONFIRMED direction | Damage/defense/agility/dodge/skills/shields/healing/Stigma/range/cooldowns/Reborn-combination formulas remain UNDER REVIEW |
 | D-026 | Play-to-win; real-money purchase cannot grant direct combat power | CONFIRMED | VIP may provide approved convenience only; economy/reward designs must preserve this boundary |
 | D-027 | Evolution unlocks use community progress plus readiness, no mandatory fixed interval, balance review and public community/individual overview; no routine wipes | CONFIRMED direction | Exact caps, targets, evidence bands and activation procedure remain UNDER REVIEW |
-| D-028 | Stage 5 need not be the last stage forever | UNDER REVIEW future scope | Current confirmed cap remains +9/-5; Stage 6+, +10/+11/+12 and Minus beyond -5 are not approved or planned |
+| D-028 | Stage 5 is not terminal; future staged +10/+11/+12 and Minus -6/-7 approved under D-070 | CONFIRMED direction / exact stage values UNDER REVIEW | Initial envelope +9/-5; later limits cannot activate at once |
 | D-029 | Manual hunting has normal drops regardless of VIP; active Auto Hunt has a small drop penalty | CONFIRMED direction / PROPOSED value | `90%` is a test scenario only; final multiplier, time wallet and total-yield balance remain UNDER REVIEW |
 | D-030 | Class hunting/leveling validation measures EXP/hour, monsters/minute, damage, drops, Silver and Reborn progress | CONFIRMED process | Target bands, maps, cohorts and rates remain UNDER REVIEW |
 | D-031 | Event start/reward integrity requires at least two legitimate players with different public IPs plus account/session checks; IP alone is not identity proof | CONFIRMED current design | No automatic reward below the gate; privacy, proxy/shared-network and collusion details remain UNDER REVIEW |
@@ -52,7 +52,7 @@ Status meanings:
 | D-034 | One logical owner and typed contract per rule/aggregate; adapters and other modules never write its repository directly | CONFIRMED architecture constraint | Current projects remain; no project is added/split only for naming |
 | D-035 | Every live item has a unique ID, one owner/location and moves through one atomic, idempotent, concurrency-safe, crash-safe, audited transaction boundary | CONFIRMED architecture invariant | Applies to Inventory, Bank, Equipment, Trade, Market, Loot, Composition, Scrolls and Rewards; runtime not implemented |
 | D-036 | Every city has a separate bank; VIP remote and local Banker NPC use the same selected city-bank state; one bank open per game session; switching closes the previous lease; manual deposit/withdrawal only; no Auto Hunt banking | CONFIRMED | Bank owner scope, city list/capacities and UI remain UNDER REVIEW |
-| D-037 | Plus Stones do not exist; composition consumes compatible equipment, with same class/type for class-specific gear and matching handedness (one-hand never crosses with two-hand) | CONFIRMED boundary | Formulas, costs, donor count, exact compatible groups and ambiguous categories remain UNDER REVIEW; supersedes old Plus-Stone references |
+| D-037 | Composition consumes same-type compatible equipment; same class/type for class-specific gear and matching handedness; prior Plus Stone exclusion superseded by D-069 | CONFIRMED / AMENDED | Plus Stones and persistent progress approved; exact points, recipes, costs and catalogue groups remain UNDER REVIEW |
 | D-038 | Meteor Scroll is exactly 10 Meteors and DragonBall Scroll exactly 10 DragonBalls; VIP right-click and non-VIP Market NPC use one central conversion transaction | CONFIRMED | Stack/bind/slot/client details and any fee/cooldown remain UNDER REVIEW; no loss/creation is mandatory. Automatic/Auto-Hunt/bank fallback remains unavailable by fail-closed architecture unless separately approved |
 | D-039 | Playable Windows and playable Browser Conquer clients use the same authoritative Game Server, World, gameplay contracts and realm database | CONFIRMED | Owner reaffirmed 2026-11-26: both are product deliverables, not development-only tools. Browser GMTest adapter and bounded interactions TESTED; original Windows-client compatibility, complete gameplay parity and cross-client acceptance remain unverified. No duplicate gameplay engine or realm database |
 | D-040 | Gameplay values have one typed/versioned configuration source with validation, preview, activation and rollback; Evolution is readiness/community-driven and Stage 5 is not hard-coded terminal | CONFIRMED direction | Exact schemas/values/authority and later Stages remain UNDER REVIEW; compiled hard guards still win |
@@ -82,7 +82,10 @@ Status meanings:
 | D-064 | Automatic Client Patch System is mandatory before first public release | CONFIRMED release requirement | Launcher integrity-checks and downloads only required files; server blocks login/reconnect for a mandatory stale version and returns an English restart-Launcher instruction; patches are isolated-tested before distribution; no implementation is authorized now |
 | D-065 | Real Game Server Foundation Iteration 1 makes the existing `ClassicEvolution.Server` the authoritative private composition root using existing Core/Operations/Transport and one loopback listener | CONFIRMED / IMPLEMENTED / PROCESS-LEVEL TESTED | Protocol-neutral bootstrap only; no packet parsing, Authentication, Accounts persistence, Character, World or gameplay implementation is authorized by this decision |
 | D-066 | Real Game Server Foundation Iteration 2 uses one PostgreSQL-backed Accounts owner, Npgsql 10.0.4 and versioned PBKDF2-SHA256 credentials; `ClassicEvolution.Server` composes it through the existing Authentication contracts | CONFIRMED / IMPLEMENTED / REAL-DATABASE TESTED | Private GMTest only; connection string resolves through the existing environment secret reference. No client packet adapter, Character, World or gameplay is included |
-| D-067 | Full standard Classic 5165 Conquer functionality is the baseline; owner-approved Evolution features are additive or explicit overrides, not the entire scope | CONFIRMED | Owner clarification 2026-11-26. Preserve/reuse verified lawful baseline features; fill missing functionality in existing owners, track baseline coverage and test it. D-012/D-037 and other explicit exclusions remain; no later-version feature, unapproved value, source/client selection or public deployment inferred |
+| D-067 | Full standard Classic 5165 Conquer functionality is the baseline; owner-approved Evolution features are additive or explicit overrides, not the entire scope | CONFIRMED | Owner clarification 2026-11-26. Preserve/reuse verified lawful baseline features; fill missing functionality in existing owners, track baseline coverage and test it. D-012/D-037 as amended by D-068–D-070 and other explicit exclusions remain; no later-version feature, unapproved value, source/client selection or public deployment inferred |
+| D-068 | In-game Lottery is required | CONFIRMED | Server-owned auditable settlement; reward/cost/odds/currency/eligibility and budget UNDER REVIEW; D-026 play-to-win remains binding |
+| D-069 | Plus Stones remain; composition uses same-type compatible equipment or Plus Stones and persistent per-item progress toward the next Plus level | CONFIRMED; implementation pending | Supersedes no-Plus-Stones rule; use existing Items transaction owner, exact material points/thresholds/overflow/costs/catalogue UNDER REVIEW; both clients show server progress |
+| D-070 | Initial staged envelope ends at +9/-5; later progressively unlock +10, +11, +12 and Minus -6/-7, absolute future cap +12/-7 | CONFIRMED direction; exact stage table UNDER REVIEW | Supersedes permanent +9/-5 exclusion. D-027 readiness/community governance; no all-at-once activation, no wipe, no free item grants. Existing runtime hard caps remain until tested migration |
 
 ## Recorded owner decisions
 
@@ -152,8 +155,7 @@ reward types and values. The D-031/D-032/D-033 process boundaries remain fixed.
 
 ### O-009 — client and future Evolution scope
 
-Final client/protocol adapter remains open pending runtime gates. Stage 6+ and any
-power above +9/-5 are future review topics only, not approved roadmap scope.
+Final client/protocol adapter remains open pending runtime gates. D-070 confirms future staged expansion to +12/-7; exact intermediate cap rows, readiness criteria and activation authority remain open.
 
 ### O-010 — database, transactions and recovery
 
@@ -186,7 +188,7 @@ future discriminator remains closed until approval.
 Approve exact compatibility groups for Bow, Backsword, Shield/off-hand, Ninja
 weapons, accessories, Boots, class-neutral gear and any later-client slot; decide
 equipped-item eligibility, binding result, donors, formula, cost and success model.
-No Plus Stone may be introduced by this decision.
+D-069 permits Plus Stones and persistent per-item progress. Exact stone/donor points, level thresholds, overflow at cap, and costs remain open.
 
 ### O-013 — Trade, Market, Loot and reward delivery
 

@@ -21,7 +21,7 @@ history is never erased.
 | Safe live | announcement cooldown, non-economic UI text | Atomic snapshot swap after validation |
 | Boundary live | future spawn/loot table version, event schedule | New encounters/transactions only; existing work retains prior version |
 | Restart required | listener ports, crypto adapter, database provider | Staged in GMTest; explicit controlled restart |
-| Never configurable beyond invariant | six-class set, Reborn max 2, current confirmed +9/-5, potency no-combat, no Plus Stones | Code/domain guard rejects invalid snapshots |
+| Never configurable beyond invariant | six-class set, Reborn max 2, absolute future +12/-7 (existing runtime +9/-5 until migrated), active stage limits, potency no-combat; Plus Stones permitted | Code/domain guard rejects invalid snapshots |
 
 ## Planned setting families
 

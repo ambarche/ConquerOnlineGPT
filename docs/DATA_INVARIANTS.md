@@ -48,7 +48,7 @@ state or persistence layer is implemented.
 | IT-07 | Item-owner and, where applicable, Currency-owner mutations, idempotent result and required outbox/audit fact commit atomically in one coordinated unit-of-work | Neither owner writes the other's records; dependency/audit failure rolls back |
 | IT-08 | Crash before commit exposes no result; crash after commit/before reply is safe to retry | Durable operation result; same key returns committed outcome |
 | IT-09 | Permissions, ownership, security gate and destination capacity are server-validated for every move | A packet/NPC/UI check alone never passes the invariant |
-| IT-10 | Current confirmed maximum +9/-5 and active Stage capability are enforced on every gameplay/admin/import path | Central policy plus compiled hard maximum |
+| IT-10 | Initial staged envelope +9/-5, future absolute maximum +12/-7 and active Stage capability are enforced on every gameplay/admin/import path (existing hard guards until migrated) | Central policy plus compiled hard maximum |
 
 ## Banking
 
@@ -65,11 +65,11 @@ state or persistence layer is implemented.
 
 | ID | Invariant | Enforced by / failure behavior |
 | --- | --- | --- |
-| CP-01 | Plus Stones do not exist as a valid item/template/composition input | Catalogue/command validation rejects or omits them |
+| CP-01 | Plus Stones are valid approved composition materials; only known catalogue templates and same-type compatible equipment accepted | Server-side catalogue/command validation |
 | CP-02 | Composition uses compatible equipment under one versioned catalogue classifier | Unknown or incompatible category fails closed |
 | CP-03 | Class-specific gear requires same class restriction and same equipment type | Equipment/Composition policy, shared by every entry point |
 | CP-04 | One-handed and two-handed families never cross; exact compatibility group is also required | Handedness + approved compatibility-group validation |
-| CP-05 | Successful composition preserves target `ItemId`, consumes each donor once and commits target/lineage/audit atomically | Any failure consumes nothing; duplicate returns original result |
+| CP-05 | Successful composition preserves target `ItemId`, persists progress, consumes each donor or stone once and commits target/lineage/audit atomically | Any failure consumes nothing; duplicate returns original result |
 | SC-01 | Meteor conversion is exactly `10 Meteors ↔ 1 Meteor Scroll` | Quantity/lineage conservation inside one transaction |
 | SC-02 | DragonBall conversion is exactly `10 DragonBalls ↔ 1 DragonBall Scroll` | Quantity/lineage conservation inside one transaction |
 | SC-03 | VIP right-click and Market NPC are access adapters to the same conversion command | No adapter/NPC-specific conversion logic |
