@@ -155,13 +155,14 @@ async function main(){
             await until("document.querySelector('#combat-result').textContent.includes('HP "+hp+"/3')"+(hp===2?" && document.querySelector('#combat-result').textContent.startsWith('Test skill hit:')":''),'respawned monster hit '+hp);
           }
           await click(monster);
-          await until(silverIs(22)+' && '+expIs(14),'second kill awards once');
+          await until(silverIs(22)+' && '+expIs(4)+" && document.querySelector('#character-details').textContent.includes('Level 2')",'second kill awards once and advances level');
           const drop='#ground-items button[data-item-action=pickupItem][data-allowed=yes]';
           await until("!!document.querySelector("+JSON.stringify(drop)+") && "+idle,'second kill loot');
           const nextLoot=await ev("document.querySelector("+JSON.stringify(drop)+").dataset.itemId");
           assert(nextLoot!==lootId,'distinct item identity after respawn');
           await click(drop);
           await until(count(inventorySize+1)+' && '+equipped(lootId),'second loot and original equipment');
+          assert(await ev("!document.querySelector('#composition-section').hidden && document.querySelector('#composition-donor').options.length===17"),'composition reuses populated inventory');
           await walk(routes.fromSecondMonster);
         }
         await click('#leave-world');await until("document.querySelector('#world-view').hidden",'travel probe exits');

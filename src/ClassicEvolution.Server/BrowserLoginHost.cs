@@ -28,7 +28,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
         PostgresCharacterStore? characters = null,
         CancellationToken cancellationToken = default,
         WorldSessionRegistry? worldRegistry = null,
-        byte[]? terrainPng = null, byte[]? characterPreviewPng = null, byte[]? walkAtlasPng = null, byte[]? pheasantPreviewPng = null, PostgresItemStore? items = null, int? testInventoryCapacity = null, bool testEquipment = false, PostgresSilverLedger? silverLedger = null, int? warehouseCapacity = null, bool testTrade = false, long? testShopPrice = null, long? testSellPrice = null, byte[]? jumpAtlasPng = null, bool testReborn = false, bool testNpcReborn = false, PostgresItemStore? rebornEquipmentStore = null, int? rebornEquipmentCapacity = null, bool testRebornSkillRetention = false, byte[]? expandedTerrainPng = null, bool enableTaoistTraining = false, bool testScrollConversion = false)
+        byte[]? terrainPng = null, byte[]? characterPreviewPng = null, byte[]? walkAtlasPng = null, byte[]? pheasantPreviewPng = null, PostgresItemStore? items = null, int? testInventoryCapacity = null, bool testEquipment = false, PostgresSilverLedger? silverLedger = null, int? warehouseCapacity = null, bool testTrade = false, long? testShopPrice = null, long? testSellPrice = null, byte[]? jumpAtlasPng = null, bool testReborn = false, bool testNpcReborn = false, PostgresItemStore? rebornEquipmentStore = null, int? rebornEquipmentCapacity = null, bool testRebornSkillRetention = false, byte[]? expandedTerrainPng = null, bool enableTaoistTraining = false, bool testScrollConversion = false, int? testCompositionThreshold = null)
     {
         ArgumentNullException.ThrowIfNull(authentication);
         ArgumentNullException.ThrowIfNull(handoff);
@@ -65,14 +65,18 @@ public sealed class BrowserLoginHost : IAsyncDisposable
             testInventoryCapacity != rebornEquipmentCapacity))
             throw new ArgumentException("Combined NPC Reborn and equipment require the same item store and inventory capacity.");
         var world = worldRegistry ?? new WorldSessionRegistry();
+        if (testCompositionThreshold is int threshold && (threshold is < 1 or > 15 ||
+            !world.MarketHuntingFixture || !world.SupportsTestGuide || items is null || !testInventoryCapacity.HasValue))
+            throw new ArgumentException("GMTest composition requires the Market hunting Test Guide, inventory and a bounded test threshold.");
         if (testScrollConversion && (items is null || testInventoryCapacity is < 10 or > 16 || !testInventoryCapacity.HasValue || !world.SupportsTestScrollConversion))
             throw new ArgumentException("GMTest scroll conversion requires inventory of 10 to 16 slots and an authorized NPC.");
         if (world.MarketScrollFixture && (!testScrollConversion ||
-            ((testEquipment || testTrade) && !world.MarketHuntingFixture) ||
-            warehouseCapacity.HasValue || testShopPrice.HasValue || testReborn || enableTaoistTraining ||
+            (!world.MarketHuntingFixture &&
+                (testEquipment || testTrade || warehouseCapacity.HasValue || testShopPrice.HasValue || testReborn || enableTaoistTraining)) ||
+            ((warehouseCapacity.HasValue || testShopPrice.HasValue) && !world.SupportsTestGuide) ||
             terrainPng is not null || (silverLedger is not null) != world.MarketHuntingFixture))
             throw new ArgumentException("Market requires its bounded scroll or hunting fixture.");
-        if (testNpcReborn && (!testReborn || !world.SupportsTestNpcReborn))
+        if (testNpcReborn && (!testReborn || !world.SupportsTestGuide))
             throw new ArgumentException("NPC Reborn requires a world with Test Guide.");
         if (terrainPng is not null && !world.MovementEnabled)
             throw new ArgumentException("Terrain requires a verified World view.");
@@ -113,6 +117,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
             .Replace("data-skill=\"off\"", world.TestSkillEnabled ? "data-skill=\"on\"" : "data-skill=\"off\"")
             .Replace("data-warehouse=\"off\"", items is not null && testInventoryCapacity.HasValue && warehouseCapacity.HasValue ? "data-warehouse=\"on\"" : "data-warehouse=\"off\"")
             .Replace("data-trade=\"off\"", items is not null && testInventoryCapacity.HasValue && testTrade ? "data-trade=\"on\"" : "data-trade=\"off\"")
+            .Replace("data-composition=\"off\"", testCompositionThreshold.HasValue ? "data-composition=\"on\"" : "data-composition=\"off\"")
             .Replace("data-shop-price=\"off\"", testShopPrice is long price ? "data-shop-price=\""+price.ToString(System.Globalization.CultureInfo.InvariantCulture)+"\"" : "data-shop-price=\"off\"")
             .Replace("data-sell-price=\"off\"", testSellPrice is long sellPrice ? "data-sell-price=\""+sellPrice.ToString(System.Globalization.CultureInfo.InvariantCulture)+"\"" : "data-sell-price=\"off\"");
         application.MapGet("/login", () => Results.Content(page, "text/html; charset=utf-8"));
@@ -719,6 +724,18 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                                     : JsonSerializer.Serialize(new { status = "Inventory", capacity = testInventoryCapacity, scrollConversionEnabled = testScrollConversion,
                                         items = inventory.Select(ProjectInventoryItem) });
                                 break;
+                            case "composeTestItem":
+                                var composition = items is not null && testCompositionThreshold is int compositionThreshold &&
+                                    ReadCompositionRequest(root) is { } compositionRequest
+                                    ? world.TryTestStorageOperation(activeWorld, null, true, owner =>
+                                        items.TryAccumulateGmtestComposition(owner, compositionRequest.Operation,
+                                            compositionRequest.Target, compositionRequest.Donors, compositionThreshold)) : null;
+                                response = composition is null
+                                    ? JsonSerializer.Serialize(new { status = "CompositionDenied" })
+                                    : JsonSerializer.Serialize(new { status = "ItemComposed", operationId = composition.OperationId,
+                                        itemId = composition.TargetId, revision = composition.Revision, plus = composition.Plus,
+                                        progress = composition.Progress, threshold = composition.Threshold });
+                                break;
                             case "equipItem":
                             case "unequipItem":
                                 bool equip = action == "equipItem";
@@ -782,7 +799,10 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                             case "listWarehouse":
                                 var storedItems = items is not null && warehouseCapacity.HasValue &&
                                     activeWorld is not null && world.IsCurrent(activeWorld)
-                                    ? items.ReadWarehouse(activeWorld.CharacterId) : null;
+                                    ? world.MarketHuntingFixture
+                                        ? world.TryTestStorageOperation(activeWorld, null, true, items.ReadWarehouse)
+                                        : items.ReadWarehouse(activeWorld.CharacterId)
+                                    : null;
                                 response = storedItems is null ? JsonSerializer.Serialize(new { status = "WarehouseDenied" })
                                     : JsonSerializer.Serialize(new { status = "Warehouse", items = storedItems.Select(ProjectWarehouse) });
                                 break;
@@ -974,6 +994,26 @@ public sealed class BrowserLoginHost : IAsyncDisposable
             inputs.Add(new(id,revision));
         }
         return (ReadGuid(root,"operationId"),family,direction,inputs.ToArray());
+    }
+
+    private static (Guid Operation, GmtestCompositionInput Target, GmtestCompositionInput[] Donors)?
+        ReadCompositionRequest(JsonElement root)
+    {
+        if (root.EnumerateObject().Count() != 5 ||
+            root.EnumerateObject().Any(p => p.Name is not ("action" or "operationId" or "itemId" or "revision" or "donors")) ||
+            root.EnumerateObject().Select(p => p.Name).Distinct().Count() != 5 ||
+            !root.TryGetProperty("donors", out var donorField) || donorField.ValueKind != JsonValueKind.Array ||
+            donorField.GetArrayLength() is < 1 or > 15)
+            return null;
+        var donors = new List<GmtestCompositionInput>();
+        foreach (var donor in donorField.EnumerateArray())
+        {
+            if (donor.ValueKind != JsonValueKind.Object || donor.EnumerateObject().Count() != 2 ||
+                donor.EnumerateObject().Any(p => p.Name is not ("itemId" or "revision")))
+                return null;
+            donors.Add(new(ReadGuid(donor, "itemId"), ReadRevision(donor)));
+        }
+        return (ReadGuid(root, "operationId"), new(ReadGuid(root, "itemId"), ReadRevision(root)), donors.ToArray());
     }
 
     private static Guid ReadGuid(JsonElement root,string property) =>
@@ -1174,7 +1214,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                 <div id="monster-targets" data-skill="off" aria-label="Nearby test monsters"></div>
                 <p id="combat-result" role="status"></p>
                 <p id="silver-balance" data-silver="off" role="status" aria-live="polite" hidden></p>
-                <section id="item-panel" data-items="off" data-inventory="off" data-equipment="off" data-warehouse="off" data-trade="off" data-shop-price="off" data-sell-price="off" data-state="idle" hidden aria-label="GMTest items">
+                <section id="item-panel" data-items="off" data-inventory="off" data-equipment="off" data-warehouse="off" data-trade="off" data-composition="off" data-shop-price="off" data-sell-price="off" data-state="idle" hidden aria-label="GMTest items">
                   <div class="item-heading"><h2>Items</h2><button id="refresh-items" type="button">Refresh</button></div>
                   <p id="item-status" role="status" aria-live="polite"></p>
                   <h3>Nearby ground items</h3><ul id="ground-items"></ul>
@@ -1187,6 +1227,10 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                     <ul id="trade-offers"></ul>
                   </div>
                   <div id="shop-section" hidden><h3>Test Shop</h3><small>Move next to the Test Guide to buy a GMTest token.</small><button id="buy-test-token" type="button">Buy</button></div>
+                  <div id="composition-section" hidden><h3>Test Composition</h3>
+                    <label>Donor to consume <select id="composition-donor"></select></label>
+                    <small>At the Test Guide, choose a donor and select Compose on a different inventory item.</small>
+                  </div>
                   <small>GMTest items only. Item ownership and location are confirmed by the server. No equipment stat effects.</small>
                 </section>
                 <section id="npc-dialogue" hidden aria-label="NPC dialogue">
@@ -1290,6 +1334,16 @@ public sealed class BrowserLoginHost : IAsyncDisposable
           const warehouseItems=document.getElementById('warehouse-items');
           const warehouseEnabled=itemPanel.dataset.warehouse==='on';
           const tradeEnabled=itemPanel.dataset.trade==='on';
+          const compositionEnabled=itemPanel.dataset.composition==='on';
+          const compositionDonor=document.getElementById('composition-donor');
+          function renderCompositionDonors(items) {
+            const selected=compositionDonor.value;
+            compositionDonor.replaceChildren(new Option('Choose an inventory item',''));
+            if(!compositionEnabled) return;
+            for(const item of items) compositionDonor.add(new Option(item.name+' (slot '+(item.slot+1)+')',item.id));
+            if(items.some(item=>item.id===selected)) compositionDonor.value=selected;
+          }
+          compositionDonor.addEventListener('change',itemBusy);
           const shopPrice=Number(itemPanel.dataset.shopPrice);
           const shopEnabled=Number.isSafeInteger(shopPrice) && shopPrice>0;
           const sellPrice=Number(itemPanel.dataset.sellPrice);
@@ -1377,15 +1431,19 @@ public sealed class BrowserLoginHost : IAsyncDisposable
           });
           function itemBusy() {
             itemPanel.dataset.state=itemPending===null?'idle':'busy';
-            itemPanel.querySelectorAll('button[data-item-action]').forEach(b=>b.disabled=itemPending!==null || b.dataset.allowed!=='yes' || (b.dataset.itemAction==='offerTrade' && !tradeRecipient.value));
+            itemPanel.querySelectorAll('button[data-item-action]').forEach(b=>b.disabled=itemPending!==null || b.dataset.allowed!=='yes' ||
+              (b.dataset.itemAction==='offerTrade' && !tradeRecipient.value) ||
+              (b.dataset.itemAction==='composeTestItem' && (!compositionDonor.value || compositionDonor.value===b.dataset.itemId)));
             updateScrollButtons();
             tradeRecipient.disabled=itemPending!==null;
+            compositionDonor.disabled=itemPending!==null;
             shopButton.disabled=itemPending!==null || !shopEnabled;
             document.getElementById('refresh-items').disabled=itemPending!==null;
           }
           function clearItems() {
             itemPending=null; itemQueue=[]; itemRefreshAgain=false;
             scrollRows=[]; scrollPanel.hidden=true;
+            renderCompositionDonors([]);
             itemPanel.hidden=true; itemStatus.textContent='';
             groundItems.replaceChildren(); inventoryItems.replaceChildren(); equipmentItems.replaceChildren(); warehouseItems.replaceChildren(); tradeOffers.replaceChildren();
             renderTradePeers([]); tradeRecipient.value='';
@@ -1412,6 +1470,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
             document.getElementById('warehouse-section').hidden=!warehouseEnabled;
             document.getElementById('trade-section').hidden=!tradeEnabled;
             document.getElementById('shop-section').hidden=!shopEnabled;
+            document.getElementById('composition-section').hidden=!compositionEnabled;
             itemQueue=['listGroundDrops',...(inventoryEnabled?['listInventory']:[]),...(equipmentEnabled?['listEquipment']:[]),...(warehouseEnabled?['listWarehouse']:[]),...(tradeEnabled?['listTradeOffers']:[])];
             nextItemRead();
           }
@@ -1463,6 +1522,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
               if(kind==='inventory' && warehouseEnabled) addAction('depositWarehouse','Deposit');
               if(kind==='inventory' && tradeEnabled) addAction('offerTrade','Offer');
               if(kind==='inventory' && sellEnabled) addAction('sellTestToken','Sell ('+sellPrice+' Silver)');
+              if(kind==='inventory' && compositionEnabled) addAction('composeTestItem','Compose');
               li.append(controls);
               list.append(li);
             }
@@ -1486,6 +1546,13 @@ public sealed class BrowserLoginHost : IAsyncDisposable
               if(!tradeEnabled || !tradeRecipient.value) return;
               command.recipientId=tradeRecipient.value;
             }
+            if(action==='composeTestItem') {
+              const donor=scrollRows.find(item=>item.id===compositionDonor.value);
+              if(!compositionEnabled || !donor || donor.id===command.itemId ||
+                !Number.isSafeInteger(donor.revision) || donor.revision<0) return;
+              command.operationId=shopRequestId();
+              command.donors=[{itemId:donor.id,revision:donor.revision}];
+            }
             if(command.action!=='pickupItem') {
               const revision=Number(button.dataset.revision);
               if(!Number.isSafeInteger(revision) || revision<0) return;
@@ -1504,6 +1571,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
               Warehouse:'listWarehouse',ItemDeposited:'depositWarehouse',ItemWithdrawn:'withdrawWarehouse',
               TradeOffers:'listTradeOffers',TradeOffered:'offerTrade',TradeAccepted:'acceptTrade',TradeCancelled:'cancelTrade',
               ShopPurchased:'buyTestToken',ShopDenied:'buyTestToken',ShopSold:'sellTestToken',SaleDenied:'sellTestToken',
+              ItemComposed:'composeTestItem',CompositionDenied:'composeTestItem',
               ScrollConverted:'convertScroll',ScrollConversionDenied:'convertScroll'
             };
             let action=expected[result.status];
@@ -1518,9 +1586,11 @@ public sealed class BrowserLoginHost : IAsyncDisposable
               document.getElementById('inventory-heading').textContent=result.status==='Inventory'?
                 'Inventory ('+result.items.length+'/'+result.capacity+')':'Inventory';
               scrollRows=result.status==='Inventory' && Array.isArray(result.items)?result.items:[];
+              renderCompositionDonors(scrollRows);
               renderItems(inventoryItems,result.items,'inventory',result.status==='Inventory'?'Inventory empty.':'Inventory unavailable.');
             } else if(action==='listEquipment') renderItems(equipmentItems,result.items,'equipment',result.status==='Equipment'?'No equipped item.':'Equipment unavailable.');
-            else if(action==='listWarehouse') renderItems(warehouseItems,result.items,'warehouse',result.status==='Warehouse'?'Warehouse empty.':'Warehouse unavailable.');
+            else if(action==='listWarehouse') renderItems(warehouseItems,result.items,'warehouse',result.status==='Warehouse'?
+              'Warehouse empty.':'Move next to the Test Guide and refresh the warehouse.');
             else if(action==='listTradeOffers') renderTradeOffers(result.offers,result.status!=='TradeOffers');
             else {
               if(action==='buyTestToken' || action==='sellTestToken') refreshSilver();
@@ -1528,6 +1598,8 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                 TradeOffered:'Trade offer created.',TradeAccepted:'Trade accepted.',TradeCancelled:'Trade offer cancelled.',
                 TradeDenied:'Trade denied: check nearby players, item revision and capacity.',
                 ItemDeposited:'Item deposited.',ItemWithdrawn:'Item withdrawn.',
+                ItemComposed:'Composition applied.',
+                CompositionDenied:'Composition denied: check Guide proximity, item compatibility and revisions.',
                 WarehouseDenied:'Warehouse change denied: check Guide proximity, item revision and capacity.',
                 ItemPickedUp:'Item picked up.',ItemEquipped:'Item equipped.',ItemUnequipped:'Item unequipped.',
                 PickupDenied:'Pickup denied: item unavailable, out of reach, or inventory full.',

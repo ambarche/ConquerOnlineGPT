@@ -7,6 +7,7 @@ using ClassicEvolution.Economy;
 using ClassicEvolution.Items.Postgres;
 using ClassicEvolution.Handoff;
 using ClassicEvolution.World;
+using Npgsql;
 using System.Net;
 using System.Net.Http.Json;
 using System.Net.WebSockets;
@@ -33,7 +34,8 @@ public sealed partial class BrowserLoginHttpTests
         string login="scroll-"+suffix, password=Guid.NewGuid().ToString("N");
         string account=await accounts.CreateAsync(login,hasher.Hash(password));
         await using var characters=await PostgresCharacterStore.OpenAsync(connection,"gmtest");
-        Guid owner=(await characters.CreateAsync(account,"S"+suffix,PlayableClass.Trojan))!.Id;
+        var startingClass = market && family == ScrollFamily.Meteor ? PlayableClass.WaterTaoist : PlayableClass.Trojan;
+        Guid owner=(await characters.CreateAsync(account,"S"+suffix,startingClass))!.Id;
         var rule=ScrollConversionPolicy.Recipe(family,ScrollDirection.Pack)!.Value;
         var npc=new ScrollAccess(VipLevel.None,ScrollAccessRoute.MarketNpc,true,false);
         var vip=new ScrollAccess(VipLevel.Level1,ScrollAccessRoute.VipRightClick,false,false);
@@ -360,10 +362,11 @@ public sealed partial class BrowserLoginHttpTests
                     enableTestEntities:true,enableTestCombat:true,testKillExperience:7,
                     testRespawnDelay:TimeSpan.FromSeconds(2),testSkillCooldown:TimeSpan.FromSeconds(1),
                     settleCombined:(intent,amount)=>wireItems.TrySettleCombined(intent,tx=>
-                        characters.ApplyGmtestProgress(tx,intent.GrantId,intent.CharacterId,amount,[]),
+                        characters.ApplyGmtestProgress(tx,intent.GrantId,intent.CharacterId,amount,[10]),
                         tx=>huntSilver.ApplyCredit(tx,intent.GrantId,intent.CharacterId,11)),
                     readPosition:characters.ReadGmtestPosition,savePosition:characters.SaveGmtestPosition,
-                    marketTravelCollision:marketFloor,enableMarketHunting:true);
+                    testJumpRadius:3,testJumpCooldown:TimeSpan.FromMilliseconds(100),
+                    marketTravelCollision:marketFloor,enableMarketHunting:true,enableMarketTestGuide:true);
                 var hunting=HuntWorld();
                 // Market must reject an alive Twin City monster and any
                 // pickup before calling the enabled combined item owner.
@@ -376,6 +379,7 @@ public sealed partial class BrowserLoginHttpTests
                 characters.SaveGmtestPosition(owner,new(1002,twinEntry.X,twinEntry.Y));
                 Assert.True(hunting.TryEnter(owner,Guid.NewGuid(),out var huntEntry));
                 var monster=Assert.Single(hunting.GetViewport(huntEntry)!.Entities,e=>e.Kind==WorldEntityKind.Monster);
+                var guide=Assert.Single(hunting.GetViewport(huntEntry)!.Entities,e=>e.Id==1);
                 var huntRoute=Route(twinFloor,(twinEntry.X,twinEntry.Y),(monster.X,monster.Y));
                 Assert.True(hunting.Leave(huntEntry));
                 var reverse=huntRoute.Steps.Reverse().Select(d=>d switch {"east"=>"west","west"=>"east","north"=>"south",_=>"north"}).ToArray();
@@ -384,7 +388,10 @@ public sealed partial class BrowserLoginHttpTests
                 int huntPort=FindAvailablePort();
                 await using var huntHost=await BrowserLoginHost.StartAsync(huntPort,auth,tickets,characters,
                     worldRegistry:hunting,items:wireItems,testInventoryCapacity:16,testScrollConversion:true,
-                    silverLedger:huntSilver,testEquipment:true,testTrade:true);
+                    silverLedger:huntSilver,testEquipment:true,testTrade:true,warehouseCapacity:3,
+                    testShopPrice:5,testSellPrice:2,testCompositionThreshold:1,
+                    testReborn:true,testNpcReborn:true,rebornEquipmentStore:wireItems,
+                    rebornEquipmentCapacity:16,testRebornSkillRetention:true,enableTaoistTraining:true);
                 string workspace=Environment.GetEnvironmentVariable("GITHUB_WORKSPACE")??throw new InvalidOperationException("Browser probe workspace required.");
                 var start=new System.Diagnostics.ProcessStartInfo("node"){UseShellExecute=false,RedirectStandardOutput=true,RedirectStandardError=true};
                 start.ArgumentList.Add(Path.Combine(workspace,"tests","ClassicEvolution.Accounts.Tests","npc-browser-probe.cjs"));
@@ -408,7 +415,8 @@ public sealed partial class BrowserLoginHttpTests
                 Assert.True(browser.ExitCode==0,"Chrome Market travel failed: "+errors);
                 Assert.Contains("MARKET_HUNT_TRAVEL_CHROME_PASS",output);
                 Assert.Equal(new CharacterWorldPosition(1002,429,378),characters.ReadGmtestPosition(owner));
-                Assert.Equal(14L,(await characters.SelectAsync(account,owner))!.Experience);
+                var progressed=Assert.IsType<GameCharacter>(await characters.SelectAsync(account,owner));
+                Assert.Equal((2,4L),(progressed.Level,progressed.Experience));
                 Assert.Equal(22L,huntSilver.ReadBalance(owner));
                 await using var reopenedItems=await PostgresItemStore.OpenAsync(connection,"gmtest");
                 var afterHunt=reopenedItems.ReadInventory(owner)!;
@@ -429,7 +437,7 @@ public sealed partial class BrowserLoginHttpTests
                 string peerAccount=await accounts.CreateAsync(peerLogin,hasher.Hash(password));
                 Guid peerId=(await characters.CreateAsync(peerAccount,"T"+suffix,PlayableClass.Archer))!.Id;
                 characters.SaveGmtestPosition(peerId,new(1036,211,196));
-                using var tradeDeadline=new CancellationTokenSource(TimeSpan.FromSeconds(25));
+                using var tradeDeadline=new CancellationTokenSource(TimeSpan.FromSeconds(60));
                 var tradeCt=tradeDeadline.Token;
                 using var huntHttp=new HttpClient{BaseAddress=new Uri($"http://127.0.0.1:{huntPort}")};
                 async Task<JsonElement> TradeCommand(ClientWebSocket wire,object command,string status)
@@ -456,13 +464,71 @@ public sealed partial class BrowserLoginHttpTests
                     }
                     catch { wire.Dispose(); throw; }
                 }
+                using var firstSession=await OpenTradeSession(login,owner,1002);
+                var purchase=new{action="buyTestToken",requestId=Guid.NewGuid()};
+                await TradeCommand(firstSession,purchase,"ShopDenied");
+                await TradeCommand(firstSession,new{action="listWarehouse"},"WarehouseDenied");
+                await TradeCommand(firstSession,new{action="testJump",x=435,y=378},"Error");
+                Assert.Equal(new CharacterWorldPosition(1002,429,378),characters.ReadGmtestPosition(owner));
+                await TradeCommand(firstSession,new{action="testJump",x=430,y=378},"WorldJumped");
+                Assert.Equal(new CharacterWorldPosition(1002,430,378),characters.ReadGmtestPosition(owner));
+                var guideRoute=Route(twinFloor,(430,378),(guide.X,guide.Y));
+                foreach(string direction in guideRoute.Steps)
+                    await TradeCommand(firstSession,new{action="move",direction},"WorldMoved");
+                var initialWarehouse=await TradeCommand(firstSession,new{action="listWarehouse"},"Warehouse");
+                Assert.Equal(2,initialWarehouse.GetProperty("items").GetArrayLength());
+                await TradeCommand(firstSession,purchase,"ShopDenied");
+                Assert.Equal(22L,huntSilver.ReadBalance(owner));
+                var deposit=new{action="depositWarehouse",itemId=secondLoot.ItemId,revision=secondLoot.Revision};
+                var deposited=await TradeCommand(firstSession,deposit,"ItemDeposited");
+                var depositReplay=await TradeCommand(firstSession,deposit,"ItemDeposited");
+                Assert.Equal(deposited.GetProperty("item").GetProperty("revision").GetInt64(),
+                    depositReplay.GetProperty("item").GetProperty("revision").GetInt64());
+                var saleItem=afterHunt.First(i=>preserved.Contains(i.ItemId));
+                await TradeCommand(firstSession,new{action="depositWarehouse",itemId=saleItem.ItemId,revision=saleItem.Revision},"WarehouseDenied");
+                Assert.DoesNotContain(reopenedItems.ReadInventory(owner)!,i=>i.ItemId==secondLoot.ItemId);
+                await firstSession.CloseAsync(WebSocketCloseStatus.NormalClosure,"reconnect to warehouse",tradeCt);
+
                 using var hunter=await OpenTradeSession(login,owner,1002);
+                var warehouse=await TradeCommand(hunter,new{action="listWarehouse"},"Warehouse");
+                Assert.Equal(3,warehouse.GetProperty("items").GetArrayLength());
+                var stored=Assert.Single(warehouse.GetProperty("items").EnumerateArray(),i=>i.GetProperty("id").GetGuid()==secondLoot.ItemId);
+                var withdraw=new{action="withdrawWarehouse",itemId=secondLoot.ItemId,revision=stored.GetProperty("revision").GetInt64()};
+                var bought=await TradeCommand(hunter,purchase,"ShopPurchased");
+                Guid donorId=bought.GetProperty("itemId").GetGuid();
+                Assert.Equal(donorId,(await TradeCommand(hunter,purchase,"ShopPurchased")).GetProperty("itemId").GetGuid());
+                Assert.Equal(17L,huntSilver.ReadBalance(owner));
+                await TradeCommand(hunter,withdraw,"WarehouseDenied");
+                var sale=new{action="sellTestToken",itemId=saleItem.ItemId,revision=saleItem.Revision,requestId=Guid.NewGuid()};
+                await TradeCommand(hunter,sale,"ShopSold");
+                await TradeCommand(hunter,sale,"ShopSold");
+                Assert.Equal(19L,huntSilver.ReadBalance(owner));
+                var withdrawn=await TradeCommand(hunter,withdraw,"ItemWithdrawn");
+                Assert.Equal(secondLoot.ItemId,withdrawn.GetProperty("item").GetProperty("id").GetGuid());
+                var target=Assert.Single(reopenedItems.ReadInventory(owner)!,i=>i.ItemId==secondLoot.ItemId);
+                var donor=Assert.Single(reopenedItems.ReadInventory(owner)!,i=>i.ItemId==donorId);
+                var donors=new[]{new{itemId=donorId,revision=donor.Revision}};
+                Guid operation=Guid.NewGuid();
+                await TradeCommand(hunter,new{action="composeTestItem",operationId=operation,itemId=target.ItemId,
+                    revision=target.Revision,donors,plus=9},"CompositionDenied");
+                var compose=new{action="composeTestItem",operationId=operation,itemId=target.ItemId,revision=target.Revision,donors};
+                var composed=await TradeCommand(hunter,compose,"ItemComposed");
+                Assert.Equal(1,composed.GetProperty("plus").GetInt32());
+                long composedRevision=composed.GetProperty("revision").GetInt64();
+                Assert.Equal(composedRevision,(await TradeCommand(hunter,compose,"ItemComposed")).GetProperty("revision").GetInt64());
+                Assert.DoesNotContain(reopenedItems.ReadInventory(owner)!,i=>i.ItemId==donorId);
+                Assert.DoesNotContain(reopenedItems.ReadWarehouse(owner)!,i=>i.ItemId==target.ItemId);
                 using var peer=await OpenTradeSession(peerLogin,peerId,1036);
-                var offer=new{action="offerTrade",recipientId=peerId,itemId=secondLoot.ItemId,revision=secondLoot.Revision};
+                await TradeCommand(peer,new{action="testJump",x=212,y=196},"WorldJumped");
+                Assert.Equal(new CharacterWorldPosition(1036,212,196),characters.ReadGmtestPosition(peerId));
+                await TradeCommand(peer,new{action="listWarehouse"},"WarehouseDenied");
+                var offer=new{action="offerTrade",recipientId=peerId,itemId=secondLoot.ItemId,revision=composedRevision};
                 await TradeCommand(hunter,offer,"TradeDenied");
                 await TradeCommand(peer,new{action="leaveWorld"},"WorldLeft");
-                characters.SaveGmtestPosition(peerId,new(1002,429,378));
+                characters.SaveGmtestPosition(peerId,characters.ReadGmtestPosition(owner)!);
                 await TradeCommand(peer,new{action="enterWorld"},"WorldEntered");
+                await TradeCommand(peer,new{action="buyTestToken",requestId=Guid.NewGuid()},"ShopDenied");
+                Assert.Equal(0L,huntSilver.ReadBalance(peerId));
                 var offered=await TradeCommand(hunter,offer,"TradeOffered");
                 Guid offerId=offered.GetProperty("offer").GetProperty("id").GetGuid();
                 Assert.Empty(reopenedItems.ReadInventory(peerId)!);
@@ -473,10 +539,49 @@ public sealed partial class BrowserLoginHttpTests
                 var recipientInventory=await TradeCommand(reconnectedPeer,new{action="listInventory"},"Inventory");
                 var received=Assert.Single(recipientInventory.GetProperty("items").EnumerateArray());
                 Assert.Equal(secondLoot.ItemId,received.GetProperty("id").GetGuid());
-                Assert.Equal(secondLoot.Revision+1,received.GetProperty("revision").GetInt64());
+                Assert.Equal(composedRevision+1,received.GetProperty("revision").GetInt64());
+                Assert.Equal(1,received.GetProperty("plus").GetInt32());
                 Assert.DoesNotContain(secondLoot.ItemId,reopenedItems.ReadInventory(owner)!.Select(i=>i.ItemId));
                 Assert.Equal(equipped.ItemId,Assert.Single(reopenedItems.ReadEquipment(owner)!).ItemId);
-                await hunter.CloseAsync(WebSocketCloseStatus.NormalClosure,"trade complete",tradeCt);
+                var reborn=new{action="executeTestReborn",expectedRebirths=0,chosenClass="Ninja"};
+                await TradeCommand(hunter,new{action="interactNpc",entityId=1},"NpcDialogue");
+                await TradeCommand(hunter,reborn,"RebornDenied");
+                Assert.Equal(equipped.ItemId,Assert.Single(reopenedItems.ReadEquipment(owner)!).ItemId);
+                // Reach the already-approved first Water Taoist prerequisite in the
+                // disposable test database without grinding or enabling production rates.
+                await using(var db=new NpgsqlConnection(connection))
+                {
+                    await db.OpenAsync(tradeCt);
+                    await using var seed=new NpgsqlCommand("UPDATE characters SET level=110 WHERE realm_id='gmtest' AND character_id=$1",db);
+                    seed.Parameters.AddWithValue(owner);
+                    Assert.Equal(1,await seed.ExecuteNonQueryAsync(tradeCt));
+                    await using var skills=new NpgsqlCommand("""
+                        INSERT INTO gmtest_reborn_skill_state(realm_id,character_id,skill_name)
+                        SELECT 'gmtest',$1,skill FROM unnest(ARRAY['Cure','HealingRain','Stigma']) AS skill
+                        """,db);
+                    skills.Parameters.AddWithValue(owner);
+                    Assert.Equal(3,await skills.ExecuteNonQueryAsync(tradeCt));
+                }
+                await TradeCommand(hunter,new{action="interactNpc",entityId=1},"NpcDialogue");
+                var rebornResult=await TradeCommand(hunter,reborn,"RebornCompleted");
+                Assert.True(rebornResult.GetProperty("worldLeft").GetBoolean());
+                Assert.Empty(reopenedItems.ReadEquipment(owner)!);
+                var returnedEquipment=Assert.Single(reopenedItems.ReadInventory(owner)!,i=>i.ItemId==equipped.ItemId);
+                Assert.Equal(equipped.Revision+1,returnedEquipment.Revision);
+                await hunter.CloseAsync(WebSocketCloseStatus.NormalClosure,"reborn complete",tradeCt);
+                using var rebornSession=await OpenTradeSession(login,owner,1002);
+                var retained=await TradeCommand(rebornSession,new{action="listTestRebornSkills"},"RebornSkills");
+                Assert.Equal(3,retained.GetProperty("skills").GetArrayLength());
+                var retainedByName=retained.GetProperty("skills").EnumerateArray().ToDictionary(
+                    skill=>skill.GetProperty("skill").GetString()!,skill=>skill.GetProperty("retained").GetBoolean());
+                Assert.True(retainedByName["Cure"]);
+                Assert.True(retainedByName["Stigma"]);
+                Assert.False(retainedByName["HealingRain"]);
+                var rebornCharacter=Assert.IsType<GameCharacter>(await characters.SelectAsync(account,owner));
+                Assert.Equal((PlayableClass.Ninja,15,0L,1),
+                    (rebornCharacter.Class,rebornCharacter.Level,rebornCharacter.Experience,rebornCharacter.CompletedRebirths));
+                Assert.Equal(19L,huntSilver.ReadBalance(owner));
+                await rebornSession.CloseAsync(WebSocketCloseStatus.NormalClosure,"integrated gameplay complete",tradeCt);
                 await reconnectedPeer.CloseAsync(WebSocketCloseStatus.NormalClosure,"trade complete",tradeCt);
             }
         }

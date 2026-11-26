@@ -100,12 +100,14 @@ public sealed class WorldSessionRegistry
         Func<TestDropIntent, TestGroundItem?>? createTestDrop = null,
         Func<TestDropIntent, long, TestCombinedReward?>? settleCombined = null, TimeSpan? testSkillCooldown = null, int? testJumpRadius = null, TimeSpan? testJumpCooldown = null, int? testRetainedCureHp = null, TimeSpan? testMagicShieldDuration = null, TimeSpan? testStigmaDuration = null, TimeSpan? testStarOfAccuracyDuration = null,
         Func<Guid, CharacterWorldPosition?>? readPosition = null,
-        Action<Guid, CharacterWorldPosition>? savePosition = null, bool enableTrainingPortal = false, bool enableMarketScrollNpc = false, DMapFloor? marketTravelCollision = null, bool enableMarketHunting = false)
+        Action<Guid, CharacterWorldPosition>? savePosition = null, bool enableTrainingPortal = false, bool enableMarketScrollNpc = false, DMapFloor? marketTravelCollision = null, bool enableMarketHunting = false, bool enableMarketTestGuide = false)
     {
         _entryPoint = verifiedEntryPoint ??
             new WorldEntryLocation(0, TestScene, 0, 0, "static-gmtest-sandbox");
         MarketTravelFixture = marketTravelCollision is not null;
         MarketHuntingFixture = enableMarketHunting;
+        if (enableMarketTestGuide && !MarketHuntingFixture)
+            throw new ArgumentException("The Market travel Test Guide requires the combined hunting fixture.");
         if (enableMarketHunting && (!MarketTravelFixture || !enableTestEntities || !enableTestCombat ||
             !testKillExperience.HasValue || settleCombined is null || createTestDrop is not null || settleTestExperience is not null ||
             enablePheasantPreview || enablePheasantResponse || testAttackInterval.HasValue ||
@@ -120,8 +122,9 @@ public sealed class WorldSessionRegistry
             throw new ArgumentException("Market requires its isolated scroll-only GMTest fixture.");
         if (MarketTravelFixture && (enableMarketScrollNpc || collision is null ||
             _entryPoint != TwinCityWorldEntryLoader.ValidatePortalForGmtest(collision,TwinCityWorldEntryLoader.PortalX,TwinCityWorldEntryLoader.PortalY) ||
-            (!MarketHuntingFixture && (enableTestEntities || enableTestCombat || createTestDrop is not null || settleCombined is not null)) ||
-            readPosition is null || savePosition is null || enableTrainingPortal || testJumpRadius.HasValue))
+            (!MarketHuntingFixture && (enableTestEntities || enableTestCombat || createTestDrop is not null ||
+                settleCombined is not null || testJumpRadius.HasValue)) ||
+            readPosition is null || savePosition is null || enableTrainingPortal))
             throw new ArgumentException("Market travel requires its isolated persistent two-map fixture.");
         bool supportedMap = GmtestMaps.SupportsGroundItems(_entryPoint.MapId) || enableMarketScrollNpc;
         if (_entryPoint.MapId == 0 && _entryPoint.Scene != TestScene)
@@ -223,7 +226,8 @@ public sealed class WorldSessionRegistry
                 TwinCityWorldEntryLoader.MarketMapId,TwinCityWorldEntryLoader.MarketNpcX,TwinCityWorldEntryLoader.MarketNpcY)]
             : enableTestEntities ? BuildTestEntities(enablePheasantPreview) : [];
         if (MarketHuntingFixture)
-            _entities = _entities.Concat(BuildTestEntities(false).Where(e=>e.Kind==WorldEntityKind.Monster)).ToArray();
+            _entities = _entities.Concat(BuildTestEntities(false)
+                .Where(e => enableMarketTestGuide || e.Kind == WorldEntityKind.Monster)).ToArray();
         if (testReviveDelay is { } revive && (!_testAttackInterval.HasValue ||
             revive < TimeSpan.FromSeconds(1) || revive > TimeSpan.FromMinutes(10) ||
             _entities.Any(e => e.Kind == WorldEntityKind.Monster &&
@@ -329,7 +333,7 @@ public sealed class WorldSessionRegistry
     public uint ScrollNpcId => MarketScrollFixture ? TwinCityWorldEntryLoader.MarketScrollNpcId : 1u;
     public bool SupportsTestScrollConversion => _collision is not null &&
         _entities.Any(e=>e.Id==ScrollNpcId && e.Kind==WorldEntityKind.Npc);
-    public bool SupportsTestNpcReborn => _collision is not null &&
+    public bool SupportsTestGuide => _collision is not null &&
         _entities.Any(e => e.Id == 1 && e.Kind == WorldEntityKind.Npc);
 
     public async Task<T?> TryRunAtTestGuideAsync<T>(WorldEntry? lease, Func<Task<T?>> operation)
@@ -338,7 +342,7 @@ public sealed class WorldSessionRegistry
         WorldEntry current;
         lock (_gate)
         {
-            if (!SupportsTestNpcReborn || lease is null ||
+            if (!SupportsTestGuide || lease is null ||
                 GetTestNpcDialogue(lease, 1) is null ||
                 !_byCharacter.TryGetValue(lease.CharacterId, out var resolved) ||
                 !_outOfWorldTransitions.Add(lease.CharacterId))
