@@ -219,7 +219,7 @@ public sealed partial class PostgresCharacterStore : IAsyncDisposable
     public (int Level, long Experience, bool Created)? ApplyGmtestProgress(NpgsqlTransaction transaction,
         Guid grantId, Guid characterId, long amount, IReadOnlyList<long> thresholds)
     {
-        if (thresholds.Count > 8 || thresholds.Any(t => t is < 1 or > 1000000000) ||
+        if (!GmtestLevelProgression.IsValid(thresholds) ||
             _realm != "gmtest" || grantId == Guid.Empty || characterId == Guid.Empty ||
             amount is < 1 or > 100000 || transaction.Connection is not NpgsqlConnection connection)
             return null;
@@ -246,13 +246,9 @@ public sealed partial class PostgresCharacterStore : IAsyncDisposable
                     using var row = read.ExecuteReader();
                     if (!row.Read()) return null;
                     level = row.GetInt32(0);
-                    experience = checked(row.GetInt64(1) + amount);
+                    experience = row.GetInt64(1);
                 }
-                while (level <= thresholds.Count && experience >= thresholds[level - 1])
-                {
-                    experience -= thresholds[level - 1];
-                    level++;
-                }
+                (level, experience) = GmtestLevelProgression.Advance(level, experience, amount, thresholds);
                 using var update = new NpgsqlCommand("""
                     UPDATE characters SET level = $3, experience = $4
                     WHERE realm_id = $1 AND character_id = $2

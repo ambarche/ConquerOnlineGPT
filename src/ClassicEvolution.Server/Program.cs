@@ -338,13 +338,13 @@ internal static class AuthoritativeServerBootstrap
         if (thresholdConfig is not null)
         {
             string[] parts = thresholdConfig.Split(',');
-            if (!testKillExperience.HasValue || parts.Length is < 1 or > 8)
-                throw new InvalidDataException("GMTest level thresholds require kill EXP and 1 to 8 explicit thresholds.");
+            if (!testKillExperience.HasValue || parts.Length < 1 || parts.Length > GmtestLevelProgression.MaximumThresholdCount)
+                throw new InvalidDataException($"GMTest level thresholds require kill EXP and 1 to {GmtestLevelProgression.MaximumThresholdCount} explicit thresholds.");
             testLevelThresholds = new long[parts.Length];
             for (int i = 0; i < parts.Length; i++)
                 if (!long.TryParse(parts[i], System.Globalization.NumberStyles.None,
                     System.Globalization.CultureInfo.InvariantCulture, out testLevelThresholds[i]) ||
-                    testLevelThresholds[i] is < 1 or > 1000000000)
+                    testLevelThresholds[i] is < 1 or > GmtestLevelProgression.MaximumThreshold)
                     throw new InvalidDataException("Invalid GMTest level threshold.");
         }
         bool testDrop = Environment.GetEnvironmentVariable("CLASSIC_EVOLUTION_GMTEST_DROP_TOKEN") switch
