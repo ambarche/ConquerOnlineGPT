@@ -33,7 +33,11 @@ public enum GmtestItemTemplate
     OtherClassTypeA = 3,
     OneHanded = 4,
     TwoHanded = 5,
-    Unclassified = 6
+    Unclassified = 6,
+    Meteor = 7,
+    MeteorScroll = 8,
+    DragonBall = 9,
+    DragonBallScroll = 10
 }
 
 public static class GmtestItemCatalogue

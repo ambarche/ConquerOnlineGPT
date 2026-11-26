@@ -47,7 +47,13 @@ async function main(){
       await click('#enter-world');
       await until("document.querySelector('#status').textContent==='Entered Training Ground.' && !document.querySelector('#jump-target').hidden",'training entry and jump control');
       assert(await ev("document.querySelector('#world-map').dataset.playerX==='7'"),'restored jump position');
-      await click('#jump-target');
+      // Entry triggers asynchronous inventory/silver refreshes which can shift layout.
+      // Wait for a stable, enabled and actually hit-testable control before real CDP input.
+      await until("!document.querySelector('#jump-target').disabled && !document.querySelector('#jump-target').hidden",'jump control ready');
+      await call('Page.bringToFront');
+      const jumpPoint=await ev("new Promise(resolve=>{const e=document.querySelector('#jump-target');e.scrollIntoView({block:'center'});let prev='';let stable=0,frames=0;function frame(){const r=e.getBoundingClientRect(),x=r.x+r.width/2,y=r.y+r.height/2,key=[r.x,r.y,r.width,r.height].join(',');stable=key===prev&&!e.disabled&&e.contains(document.elementFromPoint(x,y))?stable+1:0;prev=key;if(stable>=3)resolve({x,y});else if(++frames>=180)resolve(null);else requestAnimationFrame(frame);}requestAnimationFrame(frame);})");
+      assert(jumpPoint,'jump control stable and hit-testable');
+      await mouse(jumpPoint);
       await until("document.querySelector('#jump-target').getAttribute('aria-pressed')==='true'",'jump targeting armed');
       const landing=await ev("(()=>{const map=document.querySelector('#world-map');map.scrollIntoView({block:'center'});const r=map.getBoundingClientRect();return {x:r.x+r.width*14.5/21,y:r.y+r.height*11.5/21};})()");
       await mouse(landing);

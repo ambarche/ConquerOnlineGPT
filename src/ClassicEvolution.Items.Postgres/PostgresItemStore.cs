@@ -73,7 +73,7 @@ public sealed partial class PostgresItemStore : IAsyncDisposable
             await using var tx = await connection.BeginTransactionAsync();
             await using (var gate = new NpgsqlCommand("SELECT pg_advisory_xact_lock(4343219001)", connection, tx))
                 await gate.ExecuteNonQueryAsync();
-            foreach (var (version, sql) in new[] { (4, Sql), (5, PickupSql), (6, EquipmentSql), (8, StorageTradeSql), (11, ShopPurchaseSql), (12, ShopSaleSql), (16, TrainingGroundSql), (18, CompositionSql), (19, CompositionCatalogueSql) })
+            foreach (var (version, sql) in new[] { (4, Sql), (5, PickupSql), (6, EquipmentSql), (8, StorageTradeSql), (11, ShopPurchaseSql), (12, ShopSaleSql), (16, TrainingGroundSql), (18, CompositionSql), (19, CompositionCatalogueSql), (20, ScrollConversionSql) })
             {
             string checksum = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(sql)));
             await using var check = new NpgsqlCommand(
@@ -229,8 +229,9 @@ public sealed partial class PostgresItemStore : IAsyncDisposable
             int? previousSlot;
             bool equipped;
             long revision;
+            GmtestItemTemplate template;
             using (var read = new NpgsqlCommand("""
-                SELECT x,y,inventory_slot,equipment_slot,revision,warehouse_slot FROM gmtest_ground_items
+                SELECT x,y,inventory_slot,equipment_slot,revision,warehouse_slot,template_key FROM gmtest_ground_items
                 WHERE realm_id='gmtest' AND character_id=$1 AND item_id=$2 AND map_id=$3 AND sold_at_utc IS NULL AND consumed_at_utc IS NULL
                 FOR UPDATE
                 """, connection, tx) { CommandTimeout = 3 })
@@ -244,9 +245,10 @@ public sealed partial class PostgresItemStore : IAsyncDisposable
                 previousSlot = row.IsDBNull(2) ? null : row.GetInt32(2);
                 equipped = !row.IsDBNull(3) || !row.IsDBNull(5);
                 revision = row.GetInt64(4);
+                template = (GmtestItemTemplate)row.GetInt32(6);
             }
             if (equipped) return null;
-            if (previousSlot is int prior) { tx.Commit(); return new(itemId, prior, revision); }
+            if (previousSlot is int prior) { tx.Commit(); return new(itemId, prior, revision, template); }
             if (!canReach(x, y)) return null;
             int slot;
             using (var free = new NpgsqlCommand("""
@@ -270,7 +272,7 @@ public sealed partial class PostgresItemStore : IAsyncDisposable
             update.Parameters.AddWithValue(NpgsqlDbType.Integer, slot);
             if (update.ExecuteNonQuery() != 1) return null;
             tx.Commit();
-            return new(itemId, slot);
+            return new(itemId, slot, Template: template);
         }
         catch (NpgsqlException) { return null; }
         catch (TimeoutException) { return null; }
@@ -282,7 +284,7 @@ public sealed partial class PostgresItemStore : IAsyncDisposable
         try
         {
             using var command = _source.CreateCommand("""
-                SELECT item_id,inventory_slot,revision FROM gmtest_ground_items
+                SELECT item_id,inventory_slot,revision,template_key FROM gmtest_ground_items
                 WHERE realm_id='gmtest' AND character_id=$1 AND inventory_slot IS NOT NULL
                 ORDER BY inventory_slot
                 """);
@@ -290,7 +292,7 @@ public sealed partial class PostgresItemStore : IAsyncDisposable
             command.Parameters.AddWithValue(NpgsqlDbType.Uuid, characterId);
             using var reader = command.ExecuteReader();
             var result = new List<TestInventoryItem>();
-            while (reader.Read()) result.Add(new(reader.GetGuid(0), reader.GetInt32(1), reader.GetInt64(2)));
+            while (reader.Read()) result.Add(new(reader.GetGuid(0), reader.GetInt32(1), reader.GetInt64(2), (GmtestItemTemplate)reader.GetInt32(3)));
             return result.ToArray();
         }
         catch (NpgsqlException) { return null; }

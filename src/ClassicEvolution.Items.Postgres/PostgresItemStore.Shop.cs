@@ -48,6 +48,7 @@ public sealed partial class PostgresItemStore
     {
         if (intent.GrantId == Guid.Empty || intent.CharacterId == Guid.Empty ||
             !GmtestMaps.SupportsGroundItems(intent.MapId) || intent.X < 0 || intent.Y < 0 ||
+            intent.Template != GmtestItemTemplate.TestAccessory ||
             capacity is < 1 or > 16 || price is < 1 or > 100000) return null;
         try
         {
@@ -122,7 +123,7 @@ public sealed partial class PostgresItemStore
             using var move = new NpgsqlCommand("""
                 UPDATE gmtest_ground_items i SET inventory_slot=NULL,sold_at_utc=CURRENT_TIMESTAMP,revision=revision+1
                 WHERE i.realm_id='gmtest' AND i.item_id=$1 AND i.character_id=$2 AND i.revision=$3
-                  AND i.inventory_slot IS NOT NULL AND i.sold_at_utc IS NULL
+                  AND i.inventory_slot IS NOT NULL AND i.sold_at_utc IS NULL AND i.consumed_at_utc IS NULL AND i.template_key=0
                   AND NOT EXISTS (SELECT 1 FROM gmtest_trade_offers o WHERE o.item_id=i.item_id AND o.state='Pending')
                 """, c, tx) { CommandTimeout = 3 };
             move.Parameters.AddWithValue(NpgsqlDbType.Uuid, item);
