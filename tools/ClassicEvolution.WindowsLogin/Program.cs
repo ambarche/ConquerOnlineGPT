@@ -992,6 +992,81 @@ internal sealed class LoginForm : Form
         Guid character = _characterId ?? throw new InvalidOperationException();
         await Click(_select,"Character selected.");
         await Click(_enter,"Entered GMTest world.");
+        if (Environment.GetEnvironmentVariable("CQ_NATIVE_CROSS_CLIENT_TRADE")=="1")
+        {
+        if (_map.MapId!=1002 || !_terrain.Visible || !_tradeAvailable ||
+            _monster is not {Health:3} monster || _inventoryList.Items.Count!=0)
+            throw new InvalidDataException("Trade fixture not ready.");
+        async Task Approach(Point target)
+        {
+            var queue=new Queue<(Point p,string[] steps)>();
+            var seen=new HashSet<Point>{_map.Player}; queue.Enqueue((_map.Player,[]));
+            while(queue.TryDequeue(out var node))
+            {
+                if(Math.Abs(node.p.X-target.X)+Math.Abs(node.p.Y-target.Y)<=1)
+                {
+                    foreach(string dir in node.steps) await Click(_moves[dir],"Moved.");
+                    return;
+                }
+                if(node.steps.Length>=8) continue;
+                foreach(string dir in new[]{"north","south","east","west"})
+                {
+                    Point p=CollisionView.Step(node.p,dir);
+                    if(_map.TileAt(p)=='.' && seen.Add(p)) queue.Enqueue((p,[..node.steps,dir]));
+                }
+            }
+            throw new InvalidDataException("No approach.");
+        }
+        await Approach(monster.Position);
+        for(int hp=2;hp>=0;hp--)
+        {
+            await Click(_attack,hp==0?"Test monster defeated.":"Test monster hit.");
+            if(_monster?.Health!=hp) throw new InvalidDataException("Monster health mismatch.");
+        }
+        if(_groundChoice.SelectedItem is not GroundChoice drop || _ownedDrops.Count!=1)
+            throw new InvalidDataException("No earned drop.");
+        await Approach(new Point(drop.X,drop.Y));
+        await Click(_pickup,"Item picked up.");
+        if(_inventoryList.Items.Count!=1 || _inventoryList.Items[0] is not InventoryEntry original ||
+            original.Id!=drop.Id || _ownedDrops.Count!=0)
+            throw new InvalidDataException("Pickup mismatch.");
+        await Click(_leave,"Left GMTest world.");
+        await Click(_enter,"Entered GMTest world.");
+        if(_map.Player!=new Point(430,380) || !Equals(_inventoryList.Items[0],original))
+            throw new InvalidDataException("Reentry mismatch.");
+        File.WriteAllText(Path.Combine(root,"item.json"),JsonSerializer.Serialize(new {id=original.Id,revision=original.Revision}));
+        Mark("native-ready");
+        await Await("browser-ready");
+        await Wait(()=>_tradePeers.Items.Cast<TradePeer>().Any(p=>p.Name==other),"Browser peer unavailable.");
+        _tradePeers.SelectedItem=_tradePeers.Items.Cast<TradePeer>().Single(p=>p.Name==other);
+        _inventoryList.SelectedItem=original;
+        await Click(_offer,"Trade offered.");
+        if(_offers.SelectedItem is not TradeOffer offer || offer.ItemId!=original.Id ||
+            _inventoryList.Items.Count!=1 || !Equals(_inventoryList.Items[0],original))
+            throw new InvalidDataException("Offer ownership mismatch.");
+        Mark("native-offered");
+        await Await("browser-accepted");
+        await Click(_refreshCombat,"Combat refreshed.");
+        if(_inventoryList.Items.Count!=0 || _offers.Items.Count!=0)
+            throw new InvalidDataException("Sender still owns item or offer.");
+        await Click(_leave,"Left GMTest world.");
+        await Click(_disconnect,"Disconnected.");
+        await SignIn();
+        if(_characterId!=character) throw new InvalidDataException("Sender identity mismatch.");
+        await Click(_select,"Character selected.");
+        await Click(_enter,"Entered GMTest world.");
+        if(_inventoryList.Items.Count!=0 || _offers.Items.Count!=0)
+            throw new InvalidDataException("Sender ownership returned.");
+        Mark("native-reconnected");
+        await Await("browser-reconnected");
+        await Click(_leave,"Left GMTest world.");
+        await Click(_disconnect,"Disconnected.");
+        File.WriteAllText(output ?? throw new InvalidOperationException(),JsonSerializer.Serialize(new {
+            status="PASS", nativeWinForms=true, mapId=1002, earnedDrop=true, sameItemId=original.Id,
+            originalRevision=original.Revision, senderEmptyAfterAccept=true, senderEmptyAfterReconnect=true }));
+        ProbeExitCode=0;
+            return;
+        }
         if (_map.MapId!=1002 || _map.Player!=new Point(430,380) || !_terrain.Visible)
             throw new InvalidDataException("Physical map unavailable.");
         Mark("native-ready");
