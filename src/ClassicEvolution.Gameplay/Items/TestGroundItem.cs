@@ -1,7 +1,7 @@
 namespace ClassicEvolution.Gameplay.Items;
 
 // GMTest-only ground location, reserved character and server-issued kill operation.
-public sealed record TestDropIntent(Guid GrantId, Guid CharacterId, uint MapId, int X, int Y);
+public sealed record TestDropIntent(Guid GrantId, Guid CharacterId, uint MapId, int X, int Y, GmtestItemTemplate Template = GmtestItemTemplate.TestAccessory);
 public static class GmtestMaps
 {
     public const uint TwinCity = 1002;
@@ -16,7 +16,8 @@ public sealed record TestGroundItem(Guid ItemId, TestDropIntent Intent)
     public const string Name = "GMTest Loot Token";
 }
 
-public sealed record TestInventoryItem(Guid ItemId, int Slot, long Revision = 0);
+public sealed record TestInventoryItem(Guid ItemId, int Slot, long Revision = 0,
+    GmtestItemTemplate Template = GmtestItemTemplate.TestAccessory);
 
 public sealed record TestCombinedReward(int Level, long Experience, TestGroundItem Drop, long? Silver = null);
 

@@ -9,8 +9,88 @@ using Xunit;
 
 namespace ClassicEvolution.Accounts.Tests;
 
-public sealed class ItemCompositionTransactionTests
+public sealed partial class BrowserLoginHttpTests
 {
+    [Theory]
+    [InlineData(GmtestItemTemplate.ClassTypeA,GmtestItemTemplate.ClassTypeA,true)]
+    [InlineData(GmtestItemTemplate.ClassTypeA,GmtestItemTemplate.ClassTypeB,false)]
+    [InlineData(GmtestItemTemplate.ClassTypeA,GmtestItemTemplate.OtherClassTypeA,false)]
+    [InlineData(GmtestItemTemplate.OtherClassTypeA,GmtestItemTemplate.ClassTypeA,false)]
+    [InlineData(GmtestItemTemplate.OneHanded,GmtestItemTemplate.TwoHanded,false)]
+    [InlineData(GmtestItemTemplate.TwoHanded,GmtestItemTemplate.OneHanded,false)]
+    [InlineData(GmtestItemTemplate.OneHanded,GmtestItemTemplate.OneHanded,true)]
+    [InlineData(GmtestItemTemplate.TwoHanded,GmtestItemTemplate.TwoHanded,true)]
+    [InlineData(GmtestItemTemplate.TestAccessory,GmtestItemTemplate.OneHanded,false)]
+    [InlineData(GmtestItemTemplate.Unclassified,GmtestItemTemplate.Unclassified,false)]
+    public void CompositionCompatibilityUsesExplicitGroupsAndFailsClosed(GmtestItemTemplate target,
+        GmtestItemTemplate donor, bool expected)
+    {
+        Assert.Equal(expected,CompositionCompatibility.Allows(GmtestItemCatalogue.GetCompositionMetadata(target),
+            GmtestItemCatalogue.GetCompositionMetadata(donor)));
+        Assert.False(CompositionCompatibility.Allows(new("", "type", null, EquipmentHandedness.None),
+            new("", "type", null, EquipmentHandedness.None)));
+        Assert.False(CompositionCompatibility.Allows(null,null));
+    }
+
+    [Fact]
+    [Trait("Category", "RealDatabase")]
+    public async Task CompositionRejectsIncompatiblePersistedTemplatesWithoutMutation()
+    {
+        string connection=Environment.GetEnvironmentVariable("CLASSIC_EVOLUTION_GMTEST_DATABASE")
+            ?? throw new InvalidOperationException("Real test PostgreSQL required.");
+        string suffix=Guid.NewGuid().ToString("N")[..12];
+        var hasher=new Pbkdf2PasswordHasher();
+        await using var accounts=await PostgresAccountStore.OpenAsync(connection,"gmtest");
+        string account=await accounts.CreateAsync("compat-"+suffix,hasher.Hash(Guid.NewGuid().ToString("N")));
+        await using var characters=await PostgresCharacterStore.OpenAsync(connection,"gmtest");
+        Guid owner=(await characters.CreateAsync(account,"K"+suffix,PlayableClass.Trojan))!.Id;
+        Guid classTarget,classMatch,classMismatch,typeMismatch,oneHand,twoHand,unknown,oneMatch;
+        await using(var store=await PostgresItemStore.OpenAsync(connection,"gmtest"))
+        {
+            Guid Create(GmtestItemTemplate template)
+            {
+                var intent=new TestDropIntent(Guid.NewGuid(),owner,GmtestMaps.TrainingGround,5,5,template);
+                var drop=store.TryCreateDrop(intent)!;
+                Assert.NotNull(drop);
+                Assert.Equal(drop,store.TryCreateDrop(intent));
+                Assert.Null(store.TryCreateDrop(intent with { Template=template==GmtestItemTemplate.OneHanded?
+                    GmtestItemTemplate.TwoHanded:GmtestItemTemplate.OneHanded }));
+                Assert.NotNull(store.TryPickup(owner,drop.ItemId,GmtestMaps.TrainingGround,16,(_,_)=>true));
+                return drop.ItemId;
+            }
+            classTarget=Create(GmtestItemTemplate.ClassTypeA); classMatch=Create(GmtestItemTemplate.ClassTypeA);
+            classMismatch=Create(GmtestItemTemplate.OtherClassTypeA); typeMismatch=Create(GmtestItemTemplate.ClassTypeB);
+            oneHand=Create(GmtestItemTemplate.OneHanded); twoHand=Create(GmtestItemTemplate.TwoHanded);
+            unknown=Create(GmtestItemTemplate.Unclassified); oneMatch=Create(GmtestItemTemplate.OneHanded);
+        }
+        // Reload from the authoritative row, never infer metadata from input IDs.
+        await using(var store=await PostgresItemStore.OpenAsync(connection,"gmtest"))
+        {
+            GmtestCompositionReceipt? Apply(Guid target, params Guid[] donors) =>
+                store.TryApplyGmtestComposition(owner,Guid.NewGuid(),new(target,0),
+                    donors.Select(id=>new GmtestCompositionInput(id,0)).ToArray(),1);
+            Assert.Null(Apply(classTarget,classMatch,classMismatch));
+            Assert.Null(Apply(classTarget,typeMismatch));
+            Assert.Null(Apply(oneHand,twoHand));
+            Assert.Null(Apply(twoHand,oneHand));
+            Assert.Null(Apply(oneHand,unknown));
+            Assert.Null(store.TryMoveEquipment(owner,oneHand,0,true,16));
+            Assert.Equal(8,store.ReadInventory(owner)!.Length);
+            Assert.All(store.ReadInventory(owner)!, item=>
+            {
+                Assert.Equal(0L,item.Revision);
+                Assert.Equal(new ItemUpgrades(0,0),store.ReadGmtestUpgrades(owner,item.ItemId));
+            });
+            Assert.NotNull(Apply(classTarget,classMatch));
+            Assert.NotNull(Apply(oneHand,oneMatch));
+            Assert.Equal(6,store.ReadInventory(owner)!.Length);
+            Assert.Equal(new ItemUpgrades(1,0),store.ReadGmtestUpgrades(owner,classTarget));
+            Assert.Equal(new ItemUpgrades(1,0),store.ReadGmtestUpgrades(owner,oneHand));
+            Assert.Null(store.ReadGmtestUpgrades(owner,classMatch));
+            Assert.Null(store.ReadGmtestUpgrades(owner,oneMatch));
+        }
+    }
+
     [Fact]
     [Trait("Category", "RealDatabase")]
     public async Task CompositionConsumesOnlyOwnedInventoryOnceAndPreservesTargetAcrossRestart()

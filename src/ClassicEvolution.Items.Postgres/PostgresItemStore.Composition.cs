@@ -1,4 +1,5 @@
 using ClassicEvolution.Gameplay;
+using ClassicEvolution.Gameplay.Items;
 using Npgsql;
 using NpgsqlTypes;
 
@@ -43,10 +44,14 @@ public sealed partial class PostgresItemStore
         );
         """;
 
-    // Private transaction fixture only. All rows in this owner currently describe the
-    // same synthetic TestAccessory. The trusted caller supplies the already-approved
-    // outcome and selected compatible donor set. No production recipe, chance, donor
-    // count, Plus Stone or client-facing mutation is implied.
+    private const string CompositionCatalogueSql = """
+        ALTER TABLE gmtest_ground_items ADD COLUMN template_key integer NOT NULL DEFAULT 0
+            CHECK(template_key BETWEEN 0 AND 6);
+        """;
+
+    // Private transaction fixture only. Catalogue metadata is resolved from the
+    // persisted template key, not the command. Trusted caller supplies the explicit
+    // outcome; no production recipe, chance, costs or client mutation implied.
     public GmtestCompositionReceipt? TryApplyGmtestComposition(Guid owner, Guid operation,
         GmtestCompositionInput target, IReadOnlyList<GmtestCompositionInput> donors, int resultPlus)
     {
@@ -77,10 +82,10 @@ public sealed partial class PostgresItemStore
                         row.GetFieldValue<Guid[]>(4).SequenceEqual(ids) && row.GetFieldValue<long[]>(5).SequenceEqual(revisions)
                         ? new(operation,target.ItemId,target.ExpectedRevision+1,resultPlus) : null;
             }
-            int? ReadOwnedInventory(GmtestCompositionInput input)
+            (int Plus, CompositionMetadata? Metadata)? ReadOwnedInventory(GmtestCompositionInput input)
             {
                 using var read = new NpgsqlCommand("""
-                    SELECT plus FROM gmtest_ground_items i
+                    SELECT plus,template_key FROM gmtest_ground_items i
                     WHERE realm_id='gmtest' AND character_id=$1 AND item_id=$2 AND revision=$3
                       AND inventory_slot IS NOT NULL AND sold_at_utc IS NULL AND consumed_at_utc IS NULL
                       AND NOT EXISTS (SELECT 1 FROM gmtest_trade_offers o WHERE o.item_id=i.item_id AND o.state='Pending')
@@ -89,11 +94,13 @@ public sealed partial class PostgresItemStore
                 read.Parameters.AddWithValue(NpgsqlDbType.Uuid,owner);
                 read.Parameters.AddWithValue(NpgsqlDbType.Uuid,input.ItemId);
                 read.Parameters.AddWithValue(NpgsqlDbType.Bigint,input.ExpectedRevision);
-                return read.ExecuteScalar() is int plus ? plus : null;
+                using var row=read.ExecuteReader();
+                return row.Read() ? (row.GetInt32(0), GmtestItemCatalogue.GetCompositionMetadata((GmtestItemTemplate)row.GetInt32(1))) : null;
             }
-            if (ReadOwnedInventory(target) is not int previous || resultPlus <= previous) return null;
+            if (ReadOwnedInventory(target) is not { } current || resultPlus <= current.Plus) return null;
+            int previous=current.Plus;
             foreach (var donor in ordered)
-                if (ReadOwnedInventory(donor) is null) return null;
+                if (ReadOwnedInventory(donor) is not { } input || !CompositionCompatibility.Allows(current.Metadata,input.Metadata)) return null;
             using (var receipt = new NpgsqlCommand("""
                 INSERT INTO gmtest_composition_receipts
                     (operation_id,character_id,target_id,expected_revision,previous_plus,result_plus,donor_ids,donor_revisions)
