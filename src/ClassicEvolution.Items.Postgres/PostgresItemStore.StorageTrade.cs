@@ -80,8 +80,9 @@ public sealed partial class PostgresItemStore
             using var tx=c.BeginTransaction();
             if(!LockOwners(c,tx,owner,owner)) return null;
             long revision; bool inInventory,inWarehouse;
+            int plus,minus,progress,threshold;
             using(var read=new NpgsqlCommand("""
-                SELECT revision,inventory_slot,warehouse_slot FROM gmtest_ground_items
+                SELECT revision,inventory_slot,warehouse_slot,plus,damage_reduction_magnitude,composition_progress,composition_threshold FROM gmtest_ground_items
                 WHERE realm_id='gmtest' AND character_id=$1 AND item_id=$2 AND sold_at_utc IS NULL AND consumed_at_utc IS NULL FOR UPDATE
                 """,c,tx){CommandTimeout=3})
             {
@@ -90,6 +91,7 @@ public sealed partial class PostgresItemStore
                 using var row=read.ExecuteReader();
                 if(!row.Read()) return null;
                 revision=row.GetInt64(0);inInventory=!row.IsDBNull(1);inWarehouse=!row.IsDBNull(2);
+                plus=row.GetInt32(3);minus=row.GetInt32(4);progress=row.GetInt32(5);threshold=row.GetInt32(6);
             }
             if(revision!=expected)
             {
@@ -102,7 +104,7 @@ public sealed partial class PostgresItemStore
                 replay.Parameters.AddWithValue(NpgsqlDbType.Bigint,expected);
                 replay.Parameters.AddWithValue(NpgsqlDbType.Uuid,owner);
                 replay.Parameters.AddWithValue(NpgsqlDbType.Boolean,deposit);
-                return replay.ExecuteScalar() is int oldSlot ? new(item,revision,deposit,oldSlot) : null;
+                return replay.ExecuteScalar() is int oldSlot ? new(item,revision,deposit,oldSlot,plus,minus,progress,threshold) : null;
             }
             if(deposit ? !inInventory : !inWarehouse) return null;
             if(FreeSlot(c,tx,owner,deposit?warehouseCapacity:inventoryCapacity,deposit) is not int slot) return null;
@@ -126,7 +128,7 @@ public sealed partial class PostgresItemStore
             receipt.Parameters.AddWithValue(NpgsqlDbType.Boolean,deposit);
             receipt.Parameters.AddWithValue(NpgsqlDbType.Integer,slot);
             receipt.ExecuteNonQuery();tx.Commit();
-            return new(item,revision+1,deposit,slot);
+            return new(item,revision+1,deposit,slot,plus,minus,progress,threshold);
         }
         catch(NpgsqlException){return null;} catch(TimeoutException){return null;}
     }
@@ -137,12 +139,13 @@ public sealed partial class PostgresItemStore
         try
         {
             using var cmd=_source.CreateCommand("""
-                SELECT item_id,revision,warehouse_slot FROM gmtest_ground_items
+                SELECT item_id,revision,warehouse_slot,plus,damage_reduction_magnitude,composition_progress,composition_threshold FROM gmtest_ground_items
                 WHERE realm_id='gmtest' AND character_id=$1 AND warehouse_slot IS NOT NULL ORDER BY warehouse_slot
                 """);
             cmd.CommandTimeout=3;cmd.Parameters.AddWithValue(NpgsqlDbType.Uuid,owner);
             using var row=cmd.ExecuteReader();var result=new List<TestWarehouseItem>();
-            while(row.Read())result.Add(new(row.GetGuid(0),row.GetInt64(1),true,row.GetInt32(2)));
+            while(row.Read())result.Add(new(row.GetGuid(0),row.GetInt64(1),true,row.GetInt32(2),
+                row.GetInt32(3),row.GetInt32(4),row.GetInt32(5),row.GetInt32(6)));
             return result.ToArray();
         }
         catch(NpgsqlException){return null;}catch(TimeoutException){return null;}

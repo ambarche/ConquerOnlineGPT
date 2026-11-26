@@ -1,3 +1,10 @@
+## Shared equipment and warehouse upgrade readback — IMPLEMENTED / CI PENDING (2026-11-26)
+
+- D-073: extend the existing inventory readback pattern in the same Items owner, existing equipment/warehouse move receipts and list queries, authenticated WebSocket projections and existing client controls. No new module, protocol command, source import, migration, dependency or gameplay value. Prior reuse evidence remains valid.
+- Read Plus, Minus and composition progress/threshold together with identity/revision inside existing locked move transactions and location lists; replay still revision-fenced. Both clients use the same display formatter for inventory/equipment/warehouse, Windows lists allow horizontal scrolling. Old-server responses without the fields retain previous labels.
+- Extend the existing authenticated V5 migration/restart test using the existing upgraded item fixture: equip/replay, host restart, unequip, warehouse deposit/replay, host restart, withdraw/replay, exclusive location and foreign-owner denial. Chrome probe verifies visible default upgrade fields in both locations. Windows cross-target compile only. No live DB/deployment; exact-head CI pending.
+- Next: verify CI and merge; actual player-facing composition requires approved recipe/points/access rules, not a synthetic fixture exposed to players.
+
 ## Shared inventory upgrade readback — TESTED / MERGED (2026-11-26)
 
 - D-073: adapt existing TestInventoryItem, sole Items reader, authenticated BrowserLoginHost inventory projection and existing browser/Windows inventory controls. No new inventory owner, command, protocol, legacy asset/source import, schema, dependency or production balance. Saved source candidates do not supply verified lawful compatible adapters for the independent clients.

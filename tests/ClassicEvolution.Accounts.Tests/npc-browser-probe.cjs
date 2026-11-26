@@ -300,6 +300,7 @@ async function main(){
     assert(await ev("document.querySelector('#inventory-items').textContent.includes('Plus +0 · Minus 0')"),'inventory upgrade readback is visible in Chrome');
     await click(itemSelector('inventory-items','equipItem'));
     await until(idle+" && "+has(itemSelector('equipment-items','unequipItem'))+" && !"+has(itemSelector('inventory-items','equipItem')),'equip exclusive same ID');
+    assert(await ev("document.querySelector('#equipment-items').textContent.includes('Plus +0 · Minus 0')"),'equipment upgrade readback visible in Chrome');
     await ev("document.querySelector('#item-panel').scrollIntoView({block:'center'})");
     const equipmentShot=await call('Page.captureScreenshot',{format:'png'});
     const equipmentBytes=Buffer.from(equipmentShot.data,'base64');assert(equipmentBytes.length>10000,'item screenshot missing');
@@ -328,6 +329,7 @@ async function main(){
     await click(dep);
     await until(idle+" && "+has(wd)+" && !"+has(dep)+" && !"+has(itemSelector('inventory-items','equipItem')),'exclusive deposit');
     assert(await revisionOf(wd)===r0+1,'deposit revision');
+    assert(await ev("document.querySelector('#warehouse-items').textContent.includes('Plus +0 · Minus 0')"),'warehouse upgrade readback visible in Chrome');
     await ev("document.querySelector('#warehouse-section').scrollIntoView({block:'center'})");
     const wh=Buffer.from((await call('Page.captureScreenshot',{format:'png'})).data,'base64');
     assert(wh.length>10000,'warehouse screenshot');
