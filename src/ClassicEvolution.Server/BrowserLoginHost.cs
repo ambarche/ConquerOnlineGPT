@@ -1665,6 +1665,8 @@ public sealed class BrowserLoginHost : IAsyncDisposable
           const terrainImage = new Image();
           const characterImage = new Image();
           const walkImage = new Image();
+          const jumpImage = new Image();
+          let jumpRequested=false;
           const pheasantImage = new Image();
           let pheasantRequested = false;
           let walkRequested = false;
@@ -1685,15 +1687,25 @@ public sealed class BrowserLoginHost : IAsyncDisposable
             actors.push({id:'self',x:visibleWorld.x,y:visibleWorld.y,color:'#f8c86a',name:currentCharacter?.name || 'You'});
             return actors;
           }
-          function updatePresentation() {
+          function motionProgress(state,now) {
+            return state?.start!=null ? Math.min(1,Math.max(0,(now-state.start)/walkPreviewMs)) : 1;
+          }
+          function motionAnchor(state,now) {
+            const t=motionProgress(state,now);
+            return [state.fromX+(state.x-state.fromX)*t,state.fromY+(state.y-state.fromY)*t];
+          }
+          function updatePresentation(resultStatus) {
             const now=performance.now(), actors=terrainActors(), ids=new Set(actors.map(a=>a.id));
             for(const id of presentation.keys()) if(!ids.has(id)) presentation.delete(id);
             for(const actor of actors) {
               const prev=presentation.get(actor.id);
               if(!prev) presentation.set(actor.id,{x:actor.x,y:actor.y,fromX:actor.x,fromY:actor.y,start:null});
               else if(prev.x!==actor.x || prev.y!==actor.y) {
+                const jump=actor.id==='self' && resultStatus==='WorldJumped';
                 const adjacent=Math.abs(actor.x-prev.x)+Math.abs(actor.y-prev.y)===1;
-                presentation.set(actor.id,{x:actor.x,y:actor.y,fromX:adjacent?prev.x:actor.x,fromY:adjacent?prev.y:actor.y,start:adjacent?now:null});
+                const animate=jump || adjacent;
+                const [fromX,fromY]=animate?motionAnchor(prev,now):[actor.x,actor.y];
+                presentation.set(actor.id,{x:actor.x,y:actor.y,fromX,fromY,start:animate?now:null,jump});
               }
             }
           }
@@ -1747,22 +1759,28 @@ public sealed class BrowserLoginHost : IAsyncDisposable
             terrainCtx.drawImage(terrainImage,0,0,768,512);
             const modelReady=characterImage.complete && characterImage.naturalWidth===128 && characterImage.naturalHeight===160;
             const walkReady=modelReady && walkImage.complete && walkImage.naturalWidth===640 && walkImage.naturalHeight===640;
+            const jumpReady=modelReady && jumpImage.complete && jumpImage.naturalWidth===800 && jumpImage.naturalHeight===768;
             terrainStatus.textContent=walkReady ? 'Local C3 walk preview — same test body, presentation timing only.' : modelReady ? 'Local C3 fixed-pose preview — same test body for all characters.' : 'Local terrain preview — character markers only.';
             terrainMap.dataset.characterPreview=walkReady?'c3-walk':modelReady?'c3-fixed-pose':'markers';
             let active=false;
             const now=performance.now();
             function marker(actor) {
               const {color,name}=actor, state=presentation.get(actor.id);
-              const progress=walkReady && state?.start!==null && state?.start!==undefined ? Math.min(1,Math.max(0,(now-state.start)/walkPreviewMs)) : 1;
-              const frame=progress<1?Math.min(19,Math.floor(progress*20)):-1;
-              if(frame>=0) active=true;
-              const mx=frame>=0?state.fromX+(actor.x-state.fromX)*progress:actor.x;
-              const my=frame>=0?state.fromY+(actor.y-state.fromY)*progress:actor.y;
+              const progress=motionProgress(state,now);
+              const moving=progress<1, jumping=moving && state?.jump===true;
+              const frame=moving?Math.min(19,Math.floor(progress*20)):-1;
+              if(moving) active=true;
+              const [mx,my]=moving?motionAnchor(state,now):[actor.x,actor.y];
               const [px,py] = projectTerrain(mx,my);
-              if(actor.id==='self') terrainMap.dataset.walkFrame=String(frame);
+              if(actor.id==='self') {
+                terrainMap.dataset.walkFrame=String(jumping?-1:frame);
+                terrainMap.dataset.jumpFrame=String(jumping?frame:-1);
+                terrainMap.dataset.visualX=String(mx); terrainMap.dataset.visualY=String(my);
+              }
               terrainCtx.strokeStyle='#101820'; terrainCtx.lineWidth=3;
               terrainCtx.fillStyle=color; terrainCtx.beginPath(); terrainCtx.arc(px,py,6,0,Math.PI*2); terrainCtx.fill(); terrainCtx.stroke();
-              if(frame>=0) terrainCtx.drawImage(walkImage,(frame%5)*128,Math.floor(frame/5)*160,128,160,px-32,py-79,64,80);
+              if(jumping && jumpReady) terrainCtx.drawImage(jumpImage,(frame%5)*160,Math.floor(frame/5)*192,160,192,px-40,py-85,80,96);
+              else if(frame>=0 && !jumping && walkReady) terrainCtx.drawImage(walkImage,(frame%5)*128,Math.floor(frame/5)*160,128,160,px-32,py-79,64,80);
               else if(modelReady) terrainCtx.drawImage(characterImage,px-32,py-79,64,80);
               terrainCtx.font='12px sans-serif'; terrainCtx.textAlign='center'; terrainCtx.strokeStyle='#101820'; terrainCtx.lineWidth=3;
               terrainCtx.strokeText(name,px,py-(modelReady?84:12)); terrainCtx.fillStyle='#ffffff'; terrainCtx.fillText(name,px,py-(modelReady?84:12));
@@ -1801,6 +1819,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
           terrainImage.onload=drawTerrain;
           characterImage.onload=drawTerrain;
           walkImage.onload=drawTerrain;
+          jumpImage.onload=drawTerrain;
           pheasantImage.onload=drawTerrain;
           let stigmaAvailable=false, stigmaPending=false;
           const stigmaButton=document.getElementById('retained-stigma');
@@ -1869,7 +1888,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
             delete terrainMap.dataset.pheasantResponseFrame;
             if(walkRaf) cancelAnimationFrame(walkRaf);
             walkRaf=0;
-            delete terrainMap.dataset.walkFrame; delete terrainMap.dataset.animating;
+            delete terrainMap.dataset.walkFrame; delete terrainMap.dataset.jumpFrame; delete terrainMap.dataset.visualX; delete terrainMap.dataset.visualY; delete terrainMap.dataset.animating;
             terrainMap.hidden=true; terrainStatus.hidden=true;
             terrainCtx.clearRect(0,0,768,512);
             delete terrainMap.dataset.playerX; delete terrainMap.dataset.playerY; delete terrainMap.dataset.characterPreview;
@@ -1907,7 +1926,8 @@ public sealed class BrowserLoginHost : IAsyncDisposable
               vitals.textContent = 'HP '+v.playerVitals.health+'/'+v.playerVitals.maxHealth+
                 (v.playerVitals.defeated?' — Defeated.':'');
             }
-            updatePresentation();
+            if(result.status==='WorldTraveled' || result.status==='PlayerRevived') presentation.clear();
+            updatePresentation(result.status);
             updateMonsterPresentation(Array.isArray(v.entities)?v.entities:[]);
             const cell = worldMap.width / v.size;
             ctx.fillStyle = '#111827';
@@ -1992,12 +2012,14 @@ public sealed class BrowserLoginHost : IAsyncDisposable
             if (!terrainRequested) { terrainRequested=true; terrainImage.src='/gmtest/terrain.png'; }
             if (!characterRequested) { characterRequested=true; characterImage.src='/gmtest/character.png'; }
             if (!walkRequested) { walkRequested=true; walkImage.src='/gmtest/walk.png'; }
+            if (!jumpRequested && (result.jumpEnabled===true || !jumpButton.hidden)) { jumpRequested=true; jumpImage.src='/gmtest/jump.png'; }
             if (!pheasantRequested && (v.entities || []).some(e=>e.name==='Pheasant (Test)')) { pheasantRequested=true; pheasantImage.src='/gmtest/pheasant.png'; }
             drawTerrain();
           }
           let movePending = false;
           let pointerRoute=null;
-          function stopPointerRoute(){ pointerRoute=null; }
+          let pointerRouteTimer=0;
+          function stopPointerRoute(){ pointerRoute=null; clearTimeout(pointerRouteTimer); pointerRouteTimer=0; }
           // Same bounded visible-tile BFS as Windows WalkInput.FindWalkPath.
           // Only one server-authoritative cardinal request is in flight.
           const walkDeltas={north:[0,-1],south:[0,1],west:[-1,0],east:[1,0]};
@@ -2025,6 +2047,11 @@ public sealed class BrowserLoginHost : IAsyncDisposable
             const route=pointerRoute;
             if(!route || movePending) return;
             if(!visibleWorld || visibleWorld.view.playerVitals?.defeated || worldMap.dataset.mapId!==route.map || movement.hidden){stopPointerRoute();return;}
+            // Match the existing Windows preview cadence: do not restart a step's
+            // visual motion before it reaches the authoritative endpoint.
+            const state=presentation.get('self');
+            const remaining=!terrainMap.hidden && state?.start!=null ? Math.max(0,walkPreviewMs-(performance.now()-state.start)) : 0;
+            if(remaining>0){ clearTimeout(pointerRouteTimer); pointerRouteTimer=setTimeout(()=>{pointerRouteTimer=0;if(pointerRoute===route)advancePointerRoute();},Math.ceil(remaining)); return; }
             if(!route.steps.length){stopPointerRoute(); status.textContent='Destination reached.'; return;}
             const direction=route.steps.shift(),[dx,dy]=walkDeltas[direction];
             route.expected=[visibleWorld.x+dx,visibleWorld.y+dy];
@@ -2035,7 +2062,13 @@ public sealed class BrowserLoginHost : IAsyncDisposable
             if(!visibleWorld || movePending || visibleWorld.view.playerVitals?.defeated) return;
             stopPointerRoute();
             const dx=x-visibleWorld.x,dy=y-visibleWorld.y;
-            if(Math.abs(dx)+Math.abs(dy)===1){requestMove(dx===1?'east':dx===-1?'west':dy===1?'south':'north');return;}
+            if(Math.abs(dx)+Math.abs(dy)===1){
+              pointerRoute={map:worldMap.dataset.mapId,steps:[dx===1?'east':dx===-1?'west':dy===1?'south':'north'],expected:null};
+              // Keep the existing adjacent-click status used by diagnostics.
+              if(terrainMap.hidden || motionProgress(presentation.get('self'),performance.now())>=1){stopPointerRoute();requestMove(dx===1?'east':dx===-1?'west':dy===1?'south':'north');}
+              else advancePointerRoute();
+              return;
+            }
             if(!dx&&!dy) return;
             const steps=walkPath(x,y);
             if(!steps.length){status.textContent='No visible path.';return;}
@@ -2100,14 +2133,16 @@ public sealed class BrowserLoginHost : IAsyncDisposable
             const [cx,cy]=projectTerrain(visibleWorld.x,visibleWorld.y);
             const dx=Math.round(((px-cx)/16+(py-cy)/8)/2);
             const dy=Math.round(((py-cy)/8-(px-cx)/16)/2);
-            if(event.ctrlKey || jumpTargeting) { requestJump(visibleWorld.x+dx,visibleWorld.y+dy); return; }
-            const target=(visibleWorld.view.entities || []).find(e=>{
-              if(e.kind!=='npc' && !(e.kind==='monster' && e.health>0)) return false;
-              const [x,y]=projectTerrain(e.x,e.y);
-              return Math.abs(px-x)<=10 && Math.abs(py-y)<=10;
-            });
+            const tx=visibleWorld.x+dx,ty=visibleWorld.y+dy,v=visibleWorld.view;
+            const tile=v.rows[ty-v.originY]?.[tx-v.originX];
+            if(event.ctrlKey || jumpTargeting) {
+              if(tile===undefined || tile===' '){status.textContent='Jump target outside visible collision area.';return;}
+              requestJump(tx,ty); return;
+            }
+            const target=(v.entities || []).find(e=>(e.kind==='npc' || e.kind==='monster' && e.health>0) && e.x===tx && e.y===ty);
             if(target) { if(target.kind==='npc') requestNpc(target.id); else requestAttack(target.id); return; }
-            requestWalkTo(visibleWorld.x+dx,visibleWorld.y+dy);
+            if(tile===undefined || tile===' '){status.textContent='Walk target outside visible collision area.';return;}
+            requestWalkTo(tx,ty);
           });
           worldMap.addEventListener('click', event => {
             if (!visibleWorld) return;
