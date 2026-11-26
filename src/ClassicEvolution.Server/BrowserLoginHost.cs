@@ -721,7 +721,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                                     ? items.ReadInventory(activeWorld.CharacterId) : null;
                                 response = inventory is null
                                     ? JsonSerializer.Serialize(new { status = "InventoryDenied" })
-                                    : JsonSerializer.Serialize(new { status = "Inventory", capacity = testInventoryCapacity, scrollConversionEnabled = testScrollConversion,
+                                    : JsonSerializer.Serialize(new { status = "Inventory", capacity = testInventoryCapacity, scrollConversionEnabled = testScrollConversion, compositionEnabled = testCompositionThreshold.HasValue,
                                         items = inventory.Select(ProjectInventoryItem) });
                                 break;
                             case "composeTestItem":
