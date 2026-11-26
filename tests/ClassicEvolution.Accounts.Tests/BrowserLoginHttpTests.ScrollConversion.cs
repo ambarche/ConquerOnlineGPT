@@ -364,8 +364,16 @@ public sealed partial class BrowserLoginHttpTests
                     readPosition:characters.ReadGmtestPosition,savePosition:characters.SaveGmtestPosition,
                     marketTravelCollision:marketFloor,enableMarketHunting:true);
                 var hunting=HuntWorld();
+                // Market must reject an alive Twin City monster and any
+                // pickup before calling the enabled combined item owner.
+                characters.SaveGmtestPosition(owner,new(1036,211,196));
+                Assert.True(hunting.TryEnter(owner,Guid.NewGuid(),out var marketLease));
+                Assert.Null(hunting.TryTestMonsterHit(marketLease,2));
+                Assert.Null(hunting.TryTestPickup(marketLease,Guid.NewGuid(),(_,_,_,_)=>throw new InvalidOperationException("Market must not invoke pickup")));
+                Assert.True(hunting.Leave(marketLease));
+                characters.SaveGmtestPosition(owner,new(1002,twinEntry.X,twinEntry.Y));
                 Assert.True(hunting.TryEnter(owner,Guid.NewGuid(),out var huntEntry));
-                var monster=Assert.Single(hunting.GetViewport(huntEntry)!.Entities.Where(e=>e.Kind==WorldEntityKind.Monster));
+                var monster=Assert.Single(hunting.GetViewport(huntEntry)!.Entities,e=>e.Kind==WorldEntityKind.Monster);
                 var huntRoute=Route(twinFloor,(twinEntry.X,twinEntry.Y),(monster.X,monster.Y));
                 Assert.True(hunting.Leave(huntEntry));
                 var reverse=huntRoute.Steps.Reverse().Select(d=>d switch {"east"=>"west","west"=>"east","north"=>"south",_=>"north"}).ToArray();
@@ -396,7 +404,7 @@ public sealed partial class BrowserLoginHttpTests
                 Assert.Equal(10,afterHunt.Count(i=>i.Template==rule.Input));
                 var preserved=beforeHunt.Where(i=>i.Template!=rule.Input).Select(i=>i.ItemId).ToArray();
                 Assert.All(preserved,id=>Assert.Contains(afterHunt,i=>i.ItemId==id));
-                Assert.Single(afterHunt.Where(i=>i.Template!=rule.Input && !preserved.Contains(i.ItemId)));
+                Assert.Single(afterHunt,i=>i.Template!=rule.Input && !preserved.Contains(i.ItemId));
                 Assert.Empty(afterHunt.Select(i=>i.ItemId).Intersect(beforeHunt.Where(i=>i.Template==rule.Input).Select(i=>i.ItemId)));
             }
         }
