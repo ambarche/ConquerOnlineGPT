@@ -75,7 +75,9 @@ public sealed class ItemCompositionTransactionTests
         await using(var reopened=await PostgresItemStore.OpenAsync(connection,"gmtest"))
         {
             Assert.Equal(new ItemUpgrades(9,0),reopened.ReadGmtestUpgrades(owner,targetId));
-            Assert.Equal(targetId,Assert.Single(reopened.ReadEquipment(owner)!).ItemId);
+            var equipped=Assert.Single(reopened.ReadEquipment(owner)!);
+            Assert.Equal((targetId,2L),(equipped.ItemId,equipped.Revision));
+            Assert.Null(reopened.ReadGmtestUpgrades(foreign,targetId));
             Assert.Equal(spare,Assert.Single(reopened.ReadInventory(owner)!).ItemId);
             Assert.Equal(receipt,reopened.TryApplyGmtestComposition(owner,operation,new(targetId,0),[new(donorA,0),new(donorB,0)],9));
         }
