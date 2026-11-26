@@ -11,6 +11,18 @@ namespace ClassicEvolution.Accounts.Tests;
 
 public sealed partial class BrowserLoginHttpTests
 {
+    [Fact]
+    public void ExistingFixtureCatalogueHasDistinctEnglishNamesAndTypes()
+    {
+        var descriptors=Enum.GetValues<GmtestItemTemplate>().Select(GmtestItemCatalogue.Describe).ToArray();
+        Assert.Equal(12,descriptors.Length);
+        Assert.Equal(12,descriptors.Select(x=>x.Name).Distinct().Count());
+        Assert.All(descriptors,d=>Assert.StartsWith("GMTest ",d.Name));
+        Assert.Equal(("GMTest Event Plus Stone","Material"),GmtestItemCatalogue.Describe(GmtestItemTemplate.EventPlusStoneFixture));
+        Assert.Equal(("GMTest DragonBall Scroll","Scroll"),GmtestItemCatalogue.Describe(GmtestItemTemplate.DragonBallScroll));
+        Assert.Equal(("Unknown GMTest Item","Unknown"),GmtestItemCatalogue.Describe((GmtestItemTemplate)999));
+    }
+
     [Theory]
     [InlineData(GmtestItemTemplate.ClassTypeA,GmtestItemTemplate.ClassTypeA,true)]
     [InlineData(GmtestItemTemplate.ClassTypeA,GmtestItemTemplate.ClassTypeB,false)]
@@ -176,6 +188,8 @@ public sealed partial class BrowserLoginHttpTests
             Assert.Null(store.TryCreateDrop(forbidden));
             Assert.Null(store.TryMoveEquipment(owner,stone,0,true,16));
             var offer=Assert.IsType<TestTradeOffer>(store.TryOffer(owner,recipient,stone,0));
+            Assert.Equal(GmtestItemTemplate.EventPlusStoneFixture,offer.Template);
+            Assert.Equal(GmtestItemTemplate.EventPlusStoneFixture,Assert.Single(store.ReadOffers(recipient)!).Template);
             Assert.NotNull(store.TryAccept(recipient,owner,offer.OfferId,16));
             Assert.Empty(store.ReadInventory(owner)!);
             Guid Create()

@@ -901,7 +901,9 @@ public sealed class BrowserLoginHost : IAsyncDisposable
 
     private static object ProjectWarehouse(TestWarehouseItem item) => new
     {
-        id=item.ItemId,name=TestGroundItem.Name,revision=item.Revision,deposited=item.Deposited,slot=item.Slot,
+        id=item.ItemId,name=GmtestItemCatalogue.Describe(item.Template).Name,
+        templateKey=(int)item.Template,itemType=GmtestItemCatalogue.Describe(item.Template).Type,
+        revision=item.Revision,deposited=item.Deposited,slot=item.Slot,
         plus=item.Plus,minusMagnitude=item.MinusMagnitude,
         compositionProgress=item.CompositionProgress,compositionThreshold=item.CompositionThreshold
     };
@@ -911,17 +913,25 @@ public sealed class BrowserLoginHost : IAsyncDisposable
         id=offer.OfferId,itemId=offer.ItemId,senderId=offer.SenderId,recipientId=offer.RecipientId,
         revision=offer.ExpectedRevision,state=offer.State,resultSlot=offer.ResultSlot,
         itemAvailable=offer.ItemAvailable,plus=offer.Plus,minusMagnitude=offer.MinusMagnitude,
+        templateKey=offer.Template is { } template ? (int?)template : null,
+        name=offer.Template is { } named ? GmtestItemCatalogue.Describe(named).Name : null,
+        itemType=offer.Template is { } typed ? GmtestItemCatalogue.Describe(typed).Type : null,
         compositionProgress=offer.CompositionProgress,compositionThreshold=offer.CompositionThreshold
     };
 
     private static object ProjectInventoryItem(TestInventoryItem item) =>
-        new { id = item.ItemId, name = TestGroundItem.Name, slot = item.Slot, revision = item.Revision,
+        new { id = item.ItemId, name = GmtestItemCatalogue.Describe(item.Template).Name,
+            templateKey=(int)item.Template,itemType=GmtestItemCatalogue.Describe(item.Template).Type,
+            slot = item.Slot, revision = item.Revision,
             plus = item.Plus, minusMagnitude = item.MinusMagnitude,
             compositionProgress = item.CompositionProgress, compositionThreshold = item.CompositionThreshold };
 
     private static object ProjectEquipment(TestEquipmentMove item) => new
     {
-        id = item.ItemId, name = TestGroundItem.Name, revision = item.Revision, equipped = item.Equipped,
+        // The existing equipment transaction only permits template 0.
+        id = item.ItemId, name = GmtestItemCatalogue.Describe(GmtestItemTemplate.TestAccessory).Name,
+        templateKey=(int)GmtestItemTemplate.TestAccessory,itemType=GmtestItemCatalogue.Describe(GmtestItemTemplate.TestAccessory).Type,
+        revision = item.Revision, equipped = item.Equipped,
         equipmentSlot = item.Equipped ? "TestAccessory" : null, inventorySlot = item.InventorySlot,
         plus=item.Plus,minusMagnitude=item.MinusMagnitude,
         compositionProgress=item.CompositionProgress,compositionThreshold=item.CompositionThreshold
@@ -929,7 +939,9 @@ public sealed class BrowserLoginHost : IAsyncDisposable
 
     private static object ProjectDrop(TestGroundItem drop, Guid viewer) => new
     {
-        id = drop.ItemId, name = TestGroundItem.Name, x = drop.Intent.X, y = drop.Intent.Y,
+        id = drop.ItemId, name = GmtestItemCatalogue.Describe(drop.Intent.Template).Name,
+        templateKey=(int)drop.Intent.Template,itemType=GmtestItemCatalogue.Describe(drop.Intent.Template).Type,
+        x = drop.Intent.X, y = drop.Intent.Y,
         reservedForYou = drop.Intent.CharacterId == viewer
     };
 
@@ -1086,11 +1098,11 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                   <div id="warehouse-section" hidden><h3>Warehouse</h3><small>Move next to the Test Guide to deposit or withdraw.</small><ul id="warehouse-items"></ul></div>
                   <div id="trade-section" hidden><h3>Trade</h3>
                     <label>Trade recipient<select id="trade-recipient"><option value="">Choose a nearby player</option></select></label>
-                    <small>Free GMTest token transfers only. Choose a nearby player and offer an inventory item. Refresh to check new offers.</small>
+                    <small>Free GMTest item transfers only. Choose a nearby player and offer an inventory item. Refresh to check new offers.</small>
                     <ul id="trade-offers"></ul>
                   </div>
                   <div id="shop-section" hidden><h3>Test Shop</h3><small>Move next to the Test Guide to buy a GMTest token.</small><button id="buy-test-token" type="button">Buy</button></div>
-                  <small>GMTest tokens only. Item ownership and location are confirmed by the server. No equipment stat effects.</small>
+                  <small>GMTest items only. Item ownership and location are confirmed by the server. No equipment stat effects.</small>
                 </section>
                 <section id="npc-dialogue" hidden aria-label="NPC dialogue">
                   <h2 id="npc-title"></h2>
@@ -1234,7 +1246,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
               const li=document.createElement('li');
               li.dataset.offerId=offer.id; li.dataset.itemId=offer.itemId;
               const label=document.createElement('span');
-              label.textContent=(outgoing?'Outgoing offer to ':'Incoming offer from ')+(peer?.name||'another player')+' — GMTest token';
+              label.textContent=(outgoing?'Outgoing offer to ':'Incoming offer from ')+(peer?.name||'another player')+' — '+(typeof offer.name==='string'?offer.name:'GMTest item');
               const detail=document.createElement('small'); detail.textContent='Item '+offer.itemId+
                 (offer.itemAvailable===false?' · Item changed — offer unavailable':upgradeText(offer));
               label.append(detail);

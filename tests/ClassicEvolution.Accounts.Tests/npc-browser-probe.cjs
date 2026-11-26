@@ -389,6 +389,7 @@ async function main(){
     await b.click('#refresh-items');
     await b.until(idle+" && "+has(acceptButton)+" && "+has(offerRow)+" && !"+has(owned),'incoming offer before consent');
     assert(await b.ev("document.querySelector('#trade-offers').textContent.includes('Plus +0 · Minus 0')"),'trade upgrade readback visible before consent');
+    assert(await b.ev("document.querySelector('#trade-offers').textContent.includes('GMTest Loot Token')"),'trade uses catalogue item name');
     await click(cancelButton);
     await until(idle+" && !"+has(offerRow)+" && "+has(owned),'sender cancels offer');
     await b.click('#refresh-items');
