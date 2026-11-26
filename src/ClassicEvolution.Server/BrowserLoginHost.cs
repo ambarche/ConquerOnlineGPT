@@ -250,6 +250,8 @@ public sealed class BrowserLoginHost : IAsyncDisposable
             WorldEntry? activeWorld = null;
             Guid? rebornGuideLease = null;
             Guid? scrollGuideLease = null;
+            Guid? travelGuideLease = null;
+            uint travelNpcId = 0;
             // Keep the original authentication limit; only the opt-in authenticated
             // fixture needs room for ten explicit item IDs and revisions.
             if (testScrollConversion) buffer = new byte[2048];
@@ -303,7 +305,8 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                             && requested.ValueKind == JsonValueKind.String
                             ? requested.GetString() : null;
                         GameCharacter? character;
-                        if (action is "move" or "testJump" or "enterWorld" or "leaveWorld" or "selectCharacter" or "executeTestReborn" or "revive" or "attackMonster" or "useTestSkill") scrollGuideLease = null;
+                        if (action is "move" or "testJump" or "enterWorld" or "leaveWorld" or "selectCharacter" or "executeTestReborn" or "revive" or "attackMonster" or "useTestSkill")
+                        { scrollGuideLease=null; travelGuideLease=null; travelNpcId=0; }
                         switch (action)
                         {
                             case "listCharacters":
@@ -477,13 +480,17 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                                     activeWorld?.CharacterId == selectedCharacterId ? activeWorld?.LeaseId : null;
                                 scrollGuideLease = testScrollConversion && targetId == world.ScrollNpcId && dialogue is not null &&
                                     activeWorld?.CharacterId == selectedCharacterId ? activeWorld?.LeaseId : null;
+                                string? travelDestination=dialogue is not null && activeWorld?.CharacterId==selectedCharacterId
+                                    ? world.TravelDestination(targetId) : null;
+                                travelGuideLease=travelDestination is not null?activeWorld?.LeaseId:null;
+                                travelNpcId=travelGuideLease.HasValue?targetId:0;
                                 response = dialogue is null
                                     ? JsonSerializer.Serialize(new { status = "NpcInteractionDenied",
                                         message = "NPC unavailable. Move next to a test NPC." })
                                     : JsonSerializer.Serialize(new { status = "NpcDialogue",
                                         entityId = dialogue.EntityId, title = dialogue.Title,
                                         text = rebornGuideLease.HasValue ? "Choose a new class to perform a Test Reborn. Successful Reborn returns you to character selection." : dialogue.Text,
-                                        rebornAvailable = rebornGuideLease.HasValue, scrollConversionAvailable = scrollGuideLease.HasValue });
+                                        rebornAvailable = rebornGuideLease.HasValue, scrollConversionAvailable = scrollGuideLease.HasValue, travelDestination });
                                 break;
                             case "useTestRetainedStigma":
                                 bool stigmaAuthorized = world.TestRetainedStigmaEnabled && activeWorld is not null &&
@@ -664,7 +671,21 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                                     ? JsonSerializer.Serialize(new { status = "PickupDenied", message = "Item unavailable, out of reach, or inventory full." })
                                     : JsonSerializer.Serialize(new { status = "ItemPickedUp", item = ProjectInventoryItem(picked) });
                                 break;
+                            case "travelNpc":
+                                bool authorizedTravel=activeWorld is not null && activeWorld.LeaseId==travelGuideLease &&
+                                    activeWorld.CharacterId==selectedCharacterId && root.EnumerateObject().Count()==1;
+                                uint routeNpc=travelNpcId;
+                                travelGuideLease=null; travelNpcId=0; scrollGuideLease=null; rebornGuideLease=null;
+                                if(authorizedTravel && world.TryTravelNpc(activeWorld,routeNpc,out var traveled) && traveled is not null)
+                                {
+                                    activeWorld=traveled;
+                                    response=JsonSerializer.Serialize(new { status="WorldTraveled",scene=traveled.Scene,mapId=traveled.MapId,
+                                        x=traveled.X,y=traveled.Y,viewport=ToBrowserViewport(world.GetViewport(traveled)) });
+                                }
+                                else response=JsonSerializer.Serialize(new { status="Error",message="Travel unavailable. Open the travel NPC dialogue nearby." });
+                                break;
                             case "closeNpc":
+                                travelGuideLease=null; travelNpcId=0;
                                 scrollGuideLease = null;
                                 response = JsonSerializer.Serialize(new { status = "NpcClosed" });
                                 break;
@@ -1176,6 +1197,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                     <button type="button" data-scroll-family="DragonBall" data-scroll-direction="Pack">Pack DragonBalls</button>
                     <button type="button" data-scroll-family="DragonBall" data-scroll-direction="Unpack">Unpack DragonBall Scroll</button>
                   </div>
+                  <button id="npc-travel" type="button" hidden>Travel</button>
                   <button id="npc-close" type="button">Close</button>
                 </section>
                 <small id="world-help">Click an adjacent tile to move. Click a monster to attack or a guide to talk. Arrow keys also move.</small>
@@ -1230,6 +1252,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
           const npcDialogue = document.getElementById('npc-dialogue');
           const npcTitle = document.getElementById('npc-title');
           const npcText = document.getElementById('npc-text');
+          const npcTravel = document.getElementById('npc-travel');
           const monsterTargets=document.getElementById('monster-targets');
           const combatResult=document.getElementById('combat-result');
           const silverBalance=document.getElementById('silver-balance');
@@ -1533,15 +1556,20 @@ public sealed class BrowserLoginHost : IAsyncDisposable
           let npcTargetKey = '';
           function closeNpc() {
             npcPending=null;
-            if(!scrollPanel.hidden && gameConnection?.readyState===WebSocket.OPEN)
+            if((!scrollPanel.hidden || !npcTravel.hidden) && gameConnection?.readyState===WebSocket.OPEN)
               gameConnection.send(JSON.stringify({action:'closeNpc'}));
-            scrollPanel.hidden=true; updateScrollButtons();
+            scrollPanel.hidden=true; npcTravel.hidden=true; updateScrollButtons();
             if(rebornNpcMode && rebornAtGuide && rebornPending!=='execute') { clearReborn(); }
             npcDialogue.hidden=true;
             npcTitle.textContent='';
             npcText.textContent='';
           }
           document.getElementById('npc-close').addEventListener('click',closeNpc);
+          npcTravel.addEventListener('click',()=>{
+            if(npcTravel.hidden || movePending || gameConnection?.readyState!==WebSocket.OPEN) return;
+            npcTravel.hidden=true; closeNpc(); setMovePending(true);
+            gameConnection.send(JSON.stringify({action:'travelNpc'}));
+          });
           function requestNpc(id) {
             if(!visibleWorld || npcPending!==null || movePending || (rebornNpcMode && rebornPending) ||
                 gameConnection?.readyState!==WebSocket.OPEN) return;
@@ -1876,6 +1904,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                 return [button,skill];
               }));
             }
+            worldMap.dataset.mapId = String(result.mapId);
             worldMap.dataset.playerX = String(result.x);
             worldMap.dataset.playerY = String(result.y);
             worldView.hidden = false;
@@ -2165,6 +2194,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                     if(result.character) showCharacter(result.character);
                     refreshItems(); refreshSilver();
                     status.textContent = result.mapId === 1002 ? 'Entered Twin City GMTest.' :
+                      result.mapId === 1036 ? 'Entered Market GMTest.' :
                       result.mode === 'gmtest-training-ground' ? 'Entered Training Ground.' : 'Entered GMTest sandbox.';
                   } else if (result.status === 'RetainedStigmaApplied' || result.status === 'RetainedStigmaDenied') {
                     if(stigmaPending && visibleWorld) {
@@ -2195,12 +2225,12 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                   } else if (result.status === 'ReviveDenied') {
                     revivePending=false;
                     status.textContent = result.message;
-                  } else if (result.status === 'WorldMoved' || result.status === 'WorldJumped') {
+                  } else if (result.status === 'WorldMoved' || result.status === 'WorldJumped' || result.status === 'WorldTraveled') {
                     document.getElementById('world-scene').textContent =
                       result.scene + ' (' + result.x + ', ' + result.y + ').';
                     drawWorld(result);
                     setMovePending(false);
-                    status.textContent = result.status === 'WorldJumped' ? 'Jumped.' : 'Moved.';
+                    status.textContent = result.status === 'WorldTraveled' ? 'Travel completed.' : result.status === 'WorldJumped' ? 'Jumped.' : 'Moved.';
                     refreshItems();
                   } else if (result.status === 'MonsterHit') {
                     if(visibleWorld && attackPending===result.entityId) {
@@ -2226,6 +2256,8 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                       npcText.textContent=result.text;
                       npcDialogue.hidden=false;
                       scrollPanel.hidden=result.scrollConversionAvailable!==true; updateScrollButtons();
+                      npcTravel.hidden=typeof result.travelDestination!=='string';
+                      npcTravel.textContent=npcTravel.hidden?'Travel':'Travel to '+result.travelDestination;
                       if(rebornNpcMode && result.rebornAvailable===true) { rebornAtGuide=true; refreshReborn(); }
                     }
                   } else if (result.status === 'NpcInteractionDenied') {

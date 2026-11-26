@@ -49,6 +49,48 @@ public static class TwinCityWorldEntryLoader
         return new(MarketMapId,"Market",MarketEntryX,MarketEntryY,MarketMode);
     }
 
+    // Version-specific GMTest travel references: Redux/Albetros routes and
+    // official patch 5511 NPC relocation. Not a canonical 5165 travel rule.
+    public const uint ConductressId = 10050, MarketControllerId = 45;
+    public const int ConductressX = 435, ConductressY = 440;
+    public const int MarketArrivalX = 211, MarketArrivalY = 196;
+    public const int MarketTravelLeeX = 182, MarketTravelLeeY = 183;
+    public const int MarketControllerX = 215, MarketControllerY = 220;
+    public const int TwinReturnX = 429, TwinReturnY = 378;
+    public const string MarketTravelMode = "market-travel-gmtest";
+
+    public static WorldEntryLocation ValidateMarketTravelForGmtest(DMapFloor twin, DMapFloor market)
+    {
+        ArgumentNullException.ThrowIfNull(twin);
+        ArgumentNullException.ThrowIfNull(market);
+        if (twin.Width!=972 || twin.Height!=972 || market.Width!=384 || market.Height!=384)
+            throw new InvalidDataException("Market travel requires the expected map dimensions.");
+        static bool Reachable(DMapFloor floor,int x,int y,int tx,int ty)
+        {
+            if(!floor.IsTileAccessible(x,y) || tx<0 || ty<0 || tx>=floor.Width || ty>=floor.Height) return false;
+            var seen=new HashSet<(int,int)>{(x,y)};
+            var queue=new Queue<(int X,int Y)>();
+            queue.Enqueue((x,y));
+            while(queue.TryDequeue(out var p))
+            {
+                if(Math.Abs(p.X-tx)+Math.Abs(p.Y-ty)<=1 && floor.Elevation(p.X,p.Y)==floor.Elevation(tx,ty)) return true;
+                foreach(var (dx,dy) in new (int,int)[]{(1,0),(-1,0),(0,1),(0,-1)})
+                {
+                    int nx=p.X+dx,ny=p.Y+dy;
+                    if(floor.IsTileAccessible(nx,ny) && floor.Elevation(nx,ny)==floor.Elevation(p.X,p.Y) && seen.Add((nx,ny)))
+                        queue.Enqueue((nx,ny));
+                }
+            }
+            return false;
+        }
+        if(!Reachable(twin,PortalX,PortalY,ConductressX,ConductressY) ||
+            !Reachable(twin,TwinReturnX,TwinReturnY,ConductressX,ConductressY) ||
+            !Reachable(market,MarketArrivalX,MarketArrivalY,MarketTravelLeeX,MarketTravelLeeY) ||
+            !Reachable(market,MarketArrivalX,MarketArrivalY,MarketControllerX,MarketControllerY))
+            throw new InvalidDataException("Market travel NPC approach is inaccessible.");
+        return new(MarketMapId,"Market",MarketArrivalX,MarketArrivalY,MarketTravelMode);
+    }
+
     public const int PortalX = 430;
     public const int PortalY = 380;
     private const int NeighborRadius = 3;

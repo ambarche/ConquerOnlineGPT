@@ -39,6 +39,7 @@ try
         Console.WriteLine("  --browser-login-port <port>  Optional loopback browser account login (GMTest only).");
         Console.WriteLine("  --gmtest-5517-client-root <path>  Opt-in read-only verified Twin City static entry; requires browser login.");
         Console.WriteLine("  CLASSIC_EVOLUTION_GMTEST_MARKET_MAP=1  Use pinned local Market collision and scroll-only NPC with the 5517 root.");
+        Console.WriteLine("  CLASSIC_EVOLUTION_GMTEST_MARKET_TRAVEL=1  Enable isolated two-map NPC travel with Market mode and position persistence.");
         Console.WriteLine("  CLASSIC_EVOLUTION_GMTEST_TRAINING_MAP=1  Use the GMTest Training Ground with browser login.");
         Console.WriteLine("  CLASSIC_EVOLUTION_GMTEST_TRAINING_PORTAL=1  Enable the persistent private Training Annex portal.");
         return 0;
@@ -283,6 +284,11 @@ internal static class AuthoritativeServerBootstrap
         };
         if (marketMap && (trainingMap || bootstrap.Gmtest5517ClientRoot is null || bootstrap.BrowserLoginPort is null))
             throw new InvalidDataException("Market requires the GMTest browser host and pinned local 5517 map files.");
+        bool marketTravel = Environment.GetEnvironmentVariable("CLASSIC_EVOLUTION_GMTEST_MARKET_TRAVEL") switch
+        {
+            null => false, "1" => true, _ => throw new InvalidDataException("Invalid GMTest Market travel flag.")
+        };
+        if(marketTravel && !marketMap) throw new InvalidDataException("Market travel requires Market mode.");
         bool worldMapConfigured = trainingMap || bootstrap.Gmtest5517ClientRoot is not null;
         string? pheasantPath = Environment.GetEnvironmentVariable("CLASSIC_EVOLUTION_GMTEST_PHEASANT_PNG");
         bool pheasantEnabled = !string.IsNullOrWhiteSpace(pheasantPath);
@@ -535,7 +541,7 @@ internal static class AuthoritativeServerBootstrap
         if (trainingPortal && (!trainingMap || !persistPosition))
             throw new InvalidDataException("Training portal requires the persistent Training Ground.");
         if (marketMap && (!testScrollConversion || testDrop || testEquipment || testTrade || warehouseCapacity.HasValue ||
-            buyPrice.HasValue || testReborn || taoistTraining || persistPosition || trainingPortal || jumpRadius.HasValue ||
+            buyPrice.HasValue || testReborn || taoistTraining || persistPosition!=marketTravel || trainingPortal || jumpRadius.HasValue ||
             Environment.GetEnvironmentVariable("CLASSIC_EVOLUTION_GMTEST_TEST_ENTITIES")=="1" ||
             Environment.GetEnvironmentVariable("CLASSIC_EVOLUTION_GMTEST_TEST_COMBAT")=="1"))
             throw new InvalidDataException("Market requires scroll-only GMTest settings.");
@@ -544,9 +550,13 @@ internal static class AuthoritativeServerBootstrap
         if (worldMapConfigured)
         {
             DMapFloor collision;
+            DMapFloor? marketTravelCollision=null;
             WorldEntryLocation entry;
             if (bootstrap.Gmtest5517ClientRoot is string clientRoot)
-                entry = marketMap ? TwinCityWorldEntryLoader.LoadVerifiedMarket5517Client(clientRoot,out collision) : TwinCityWorldEntryLoader.LoadVerified5517Client(clientRoot, out collision);
+            {
+                entry = marketMap && !marketTravel ? TwinCityWorldEntryLoader.LoadVerifiedMarket5517Client(clientRoot,out collision) : TwinCityWorldEntryLoader.LoadVerified5517Client(clientRoot, out collision);
+                if(marketTravel) _=TwinCityWorldEntryLoader.LoadVerifiedMarket5517Client(clientRoot,out marketTravelCollision);
+            }
             else
             {
                 collision = DMapFloor.CreateGmtestTrainingGround();
@@ -571,7 +581,7 @@ internal static class AuthoritativeServerBootstrap
                     : null, testSkillCooldown: skillCooldown, testJumpRadius: jumpRadius, testJumpCooldown: jumpCooldown, testRetainedCureHp: retainedCureHp, testMagicShieldDuration: magicShieldDuration, testStigmaDuration: stigmaDuration, testStarOfAccuracyDuration: accuracyDuration,
                 readPosition: persistPosition ? id => rewardStore!.ReadGmtestPosition(id) : null,
                 savePosition: persistPosition ? (id, position) => rewardStore!.SaveGmtestPosition(id, position) : null,
-                enableTrainingPortal: trainingPortal, enableMarketScrollNpc: marketMap);
+                enableTrainingPortal: trainingPortal, enableMarketScrollNpc: marketMap && !marketTravel, marketTravelCollision:marketTravelCollision);
             string? terrainPath = Environment.GetEnvironmentVariable("CLASSIC_EVOLUTION_GMTEST_TERRAIN_PNG");
             if (!string.IsNullOrWhiteSpace(terrainPath))
             {
