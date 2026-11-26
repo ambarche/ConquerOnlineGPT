@@ -1247,7 +1247,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                   <button id="npc-travel" type="button" hidden>Travel</button>
                   <button id="npc-close" type="button">Close</button>
                 </section>
-                <small id="world-help">Click an adjacent tile to move. Click a monster to attack or a guide to talk. Arrow keys also move.</small>
+                <small id="world-help">Click terrain to walk. Hold Ctrl and click terrain to jump when enabled. Click a monster to attack or a guide to talk.</small>
                 <button type="button" id="jump-target" aria-pressed="false" hidden>Choose jump tile</button>
                 <small id="debug-help">Server-confirmed position only. Development collision view, not original terrain art.</small>
               </section>
@@ -1853,6 +1853,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
             gameConnection.send(JSON.stringify({ action: 'revive', deathId: v.deathId }));
           });
           function clearWorld() {
+            stopPointerRoute();
             jumpButton.hidden=true; setJumpTargeting(false);
             clearItems(); clearSilver();
             revivePending=false; reviveButton.hidden=true; reviveButton.disabled=true;
@@ -1995,6 +1996,52 @@ public sealed class BrowserLoginHost : IAsyncDisposable
             drawTerrain();
           }
           let movePending = false;
+          let pointerRoute=null;
+          function stopPointerRoute(){ pointerRoute=null; }
+          // Same bounded visible-tile BFS as Windows WalkInput.FindWalkPath.
+          // Only one server-authoritative cardinal request is in flight.
+          const walkDeltas={north:[0,-1],south:[0,1],west:[-1,0],east:[1,0]};
+          function walkPath(x,y){
+            const v=visibleWorld?.view;
+            if(!v) return [];
+            const tile=(a,b)=>v.rows[b-v.originY]?.[a-v.originX];
+            const startX=visibleWorld.x,startY=visibleWorld.y;
+            if(x===startX && y===startY || tile(x,y)!=='.') return [];
+            const queue=[[startX,startY,[]]], seen=new Set([startX+','+startY]);
+            for(let i=0;i<queue.length;i++){
+              const [a,b,steps]=queue[i]; if(steps.length>=40) continue;
+              for(const [direction,[dx,dy]] of Object.entries(walkDeltas)){
+                const nx=a+dx,ny=b+dy,key=nx+','+ny;
+                if(tile(nx,ny)!=='.' || seen.has(key)) continue;
+                seen.add(key); const path=[...steps,direction];
+                if(nx===x && ny===y) return path;
+                if(seen.size>=441) return [];
+                queue.push([nx,ny,path]);
+              }
+            }
+            return [];
+          }
+          function advancePointerRoute(){
+            const route=pointerRoute;
+            if(!route || movePending) return;
+            if(!visibleWorld || visibleWorld.view.playerVitals?.defeated || worldMap.dataset.mapId!==route.map || movement.hidden){stopPointerRoute();return;}
+            if(!route.steps.length){stopPointerRoute(); status.textContent='Destination reached.'; return;}
+            const direction=route.steps.shift(),[dx,dy]=walkDeltas[direction];
+            route.expected=[visibleWorld.x+dx,visibleWorld.y+dy];
+            requestMove(direction,true);
+            if(!movePending) stopPointerRoute();
+          }
+          function requestWalkTo(x,y){
+            if(!visibleWorld || movePending || visibleWorld.view.playerVitals?.defeated) return;
+            stopPointerRoute();
+            const dx=x-visibleWorld.x,dy=y-visibleWorld.y;
+            if(Math.abs(dx)+Math.abs(dy)===1){requestMove(dx===1?'east':dx===-1?'west':dy===1?'south':'north');return;}
+            if(!dx&&!dy) return;
+            const steps=walkPath(x,y);
+            if(!steps.length){status.textContent='No visible path.';return;}
+            pointerRoute={map:worldMap.dataset.mapId,steps,expected:null};
+            advancePointerRoute();
+          }
           const jumpButton = document.getElementById('jump-target');
           let jumpTargeting = false;
           function setJumpTargeting(active) {
@@ -2013,7 +2060,8 @@ public sealed class BrowserLoginHost : IAsyncDisposable
             movement.querySelectorAll('button').forEach(button => button.disabled = pending);
             jumpButton.disabled = pending;
           }
-          function requestMove(direction) {
+          function requestMove(direction,routeStep=false) {
+            if(!routeStep) stopPointerRoute();
             if (!direction || movement.hidden || movePending || (rebornNpcMode && rebornPending) || gameConnection?.readyState !== WebSocket.OPEN) return;
             setJumpTargeting(false);
             closeNpc();
@@ -2021,6 +2069,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
             gameConnection.send(JSON.stringify({ action: 'move', direction }));
           }
           function requestJump(x,y) {
+            stopPointerRoute();
             if (jumpButton.hidden || movePending || (rebornNpcMode && rebornPending) ||
                 gameConnection?.readyState !== WebSocket.OPEN) return;
             setJumpTargeting(false);
@@ -2051,31 +2100,26 @@ public sealed class BrowserLoginHost : IAsyncDisposable
             const [cx,cy]=projectTerrain(visibleWorld.x,visibleWorld.y);
             const dx=Math.round(((px-cx)/16+(py-cy)/8)/2);
             const dy=Math.round(((py-cy)/8-(px-cx)/16)/2);
-            if(jumpTargeting) { requestJump(visibleWorld.x+dx,visibleWorld.y+dy); return; }
+            if(event.ctrlKey || jumpTargeting) { requestJump(visibleWorld.x+dx,visibleWorld.y+dy); return; }
             const target=(visibleWorld.view.entities || []).find(e=>{
               if(e.kind!=='npc' && !(e.kind==='monster' && e.health>0)) return false;
               const [x,y]=projectTerrain(e.x,e.y);
               return Math.abs(px-x)<=10 && Math.abs(py-y)<=10;
             });
             if(target) { if(target.kind==='npc') requestNpc(target.id); else requestAttack(target.id); return; }
-            // Inverse of the existing bounded isometric projection. One adjacent
-            // step only; the server remains authoritative for collision and range.
-            if(Math.abs(dx)+Math.abs(dy)!==1) return;
-            requestMove(dx===1?'east':dx===-1?'west':dy===1?'south':'north');
+            requestWalkTo(visibleWorld.x+dx,visibleWorld.y+dy);
           });
           worldMap.addEventListener('click', event => {
             if (!visibleWorld) return;
             const rect = worldMap.getBoundingClientRect(), v = visibleWorld.view;
             const x = v.originX + Math.floor((event.clientX - rect.left) / rect.width * v.size);
             const y = v.originY + Math.floor((event.clientY - rect.top) / rect.height * v.size);
-            if (jumpTargeting) { requestJump(x,y); return; }
+            if (event.ctrlKey || jumpTargeting) { requestJump(x,y); return; }
             const npc=(v.entities || []).find(e=>e.kind==='npc' && e.x===x && e.y===y);
             if(npc) { requestNpc(npc.id); return; }
             const monster=(v.entities || []).find(e=>e.kind==='monster' && e.health>0 && e.x===x && e.y===y);
             if(monster) { requestAttack(monster.id); return; }
-            const dx = x - visibleWorld.x, dy = y - visibleWorld.y;
-            if (Math.abs(dx) + Math.abs(dy) !== 1) return;
-            requestMove(dx === 1 ? 'east' : dx === -1 ? 'west' : dy === 1 ? 'south' : 'north');
+            requestWalkTo(x,y);
           });
           const panel = document.getElementById('character-panel');
           const createCharacter = document.getElementById('create-character');
@@ -2308,6 +2352,11 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                     setMovePending(false);
                     status.textContent = result.status === 'WorldTraveled' ? 'Travel completed.' : result.status === 'WorldJumped' ? 'Jumped.' : 'Moved.';
                     refreshItems();
+                    if(pointerRoute){
+                      const expected=pointerRoute.expected;
+                      if(result.status!=='WorldMoved' || String(result.mapId)!==pointerRoute.map || !expected || result.x!==expected[0] || result.y!==expected[1]) stopPointerRoute();
+                      else advancePointerRoute();
+                    }
                   } else if (result.status === 'MonsterHit') {
                     if(visibleWorld && attackPending===result.entityId) {
                       const usedSkill=pendingSkill;
@@ -2355,6 +2404,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                     if(currentCharacter?.taoistTraining) { taoistSelected=false; socket.send(JSON.stringify({action:'selectCharacter',characterId:currentCharacter.id})); }
                     renderTaoist(); status.textContent = result.message;
                   } else if (result.status === 'Error') {
+                    stopPointerRoute();
                     taoistPending=false; renderTaoist();
                     if(curePending || shieldPending || stigmaPending) { curePending=false; shieldPending=false; stigmaPending=false; renderCure(); renderShield(); renderStigma(); }
                     if(rebornPending) { rebornPending=null; rebornState=null; rebornStatus.textContent='Reborn request interrupted. Refresh eligibility.'; renderReborn(); }

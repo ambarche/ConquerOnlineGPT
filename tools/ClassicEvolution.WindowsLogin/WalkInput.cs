@@ -49,12 +49,12 @@ internal sealed partial class LoginForm
         _map.MouseClick += async (_, e) =>
         {
             if (e.Button == MouseButtons.Left && _map.Visible && _map.HasView)
-                await WalkFromPointerAsync(e.Location, false);
+                await WalkFromPointerAsync(e.Location, false, (Control.ModifierKeys & Keys.Control)!=0);
         };
         _terrain.MouseClick += async (_, e) =>
         {
             if (e.Button == MouseButtons.Left && _terrain.Visible && _terrain.CanPresent)
-                await WalkFromPointerAsync(e.Location, true);
+                await WalkFromPointerAsync(e.Location, true, (Control.ModifierKeys & Keys.Control)!=0);
         };
         void Key(object? sender, KeyEventArgs e)
         {
@@ -105,7 +105,7 @@ internal sealed partial class LoginForm
         version==_routeVersion && _inWorld && _movementEnabled && _map.HasView &&
         !IsDisposed && !_lifetime.IsCancellationRequested;
 
-    private async Task WalkFromPointerAsync(Point click,bool terrain)
+    private async Task WalkFromPointerAsync(Point click,bool terrain,bool jump)
     {
         bool replacing=_routeActive;
         Point? picked=_map.PickTile(click,terrain,terrain?_terrain.ScreenProject:null,terrain?_terrain.CameraScale:1);
@@ -121,7 +121,12 @@ internal sealed partial class LoginForm
             // authoritative reply. Plan from the new accepted position, never
             // the predicted one. Newer clicks invalidate this wait.
             while(_busy && OwnsRoute(version)) await Task.Delay(20);
-            if(!OwnsRoute(version) || target==_map.Player) return;
+            if(!OwnsRoute(version) || target==_map.Player || _playerHp==0) return;
+            if(jump)
+            {
+                if(_jumpEnabled) await CommandAsync("testJump",new {action="testJump",x=target.X,y=target.Y},routeStep:true);
+                return; // Never fall back to walking on a Ctrl click.
+            }
             string? adjacent=WalkDirections.FirstOrDefault(d=>CollisionView.Step(_map.Player,d)==target);
             if(adjacent is not null)
             {

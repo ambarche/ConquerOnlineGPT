@@ -475,6 +475,7 @@ internal sealed partial class LoginForm : Form
         _presentation.Text = showTerrain
             ? (_terrain.HasJump ? "Local Twin City — C3 walk/jump preview (GMTest)" : _terrain.HasWalk ? "Local Twin City — C3 walk preview (GMTest)" : "Local Twin City — fixed C3 test body (GMTest)")
             : "Collision grid — green: open | purple: blocked | gold: you" + _map.PortalHint;
+        if(_map.HasView) _presentation.Text += " | Click to walk; Ctrl+click to jump when enabled.";
     }
 
     // The existing loopback server owns opt-in asset verification and serving.

@@ -1,3 +1,7 @@
+## Classic pointer input correction — IMPLEMENTED / TEST PENDING (2026-11-26)
+
+- D-073 FIND: saved source inventory contains no verified lawful runnable replacement; use existing Windows WalkInput and BrowserLoginHost plus World.TryTestJump. ADAPT: native mouse modifier selects the existing testJump operation; Browser uses Ctrl-click and ports the existing bounded visible-tile route algorithm, one authoritative step at a time. No new server movement owner, wire shape, speed, range, cooldown, collision policy, legacy files or assets. Existing diagnostic controls retained for compatibility. Chrome training probe uses actual CDP Ctrl-click instead of jump mode. Native Ctrl modifier, browser multi-step and real runtime acceptance pending; not a release claim.
+
 ## Owner correction: classic pointer controls, reuse first (2026-11-26)
 
 - CONFIRMED: preserve standard Conquer controls. Left click terrain to walk to selected destination; hold Ctrl and left click terrain to jump; click monster/NPC for the existing interaction. WASD, arrow controls, coordinate jump controls and debug panels are not the player-facing gameplay contract. Do not replace Classic movement or create a second movement/jump owner. Check lawful existing client/source first under D-073; preserve prior test-only controls as diagnostics where needed, not the default. D-001 5165-style jump timing and balance remain unmeasured.
