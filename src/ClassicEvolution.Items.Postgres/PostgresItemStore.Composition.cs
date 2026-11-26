@@ -58,7 +58,7 @@ public sealed partial class PostgresItemStore
             ADD CONSTRAINT gmtest_item_composition_progress CHECK (
                 (composition_progress=0 AND composition_threshold=0) OR
                 (plus<9 AND composition_progress>0 AND composition_threshold>composition_progress));
-        DO $
+        DO $migration$
         DECLARE old_check text;
         BEGIN
             SELECT conname INTO STRICT old_check FROM pg_constraint
@@ -66,7 +66,8 @@ public sealed partial class PostgresItemStore
               AND conkey @> ARRAY[(SELECT attnum FROM pg_attribute
                 WHERE attrelid='gmtest_composition_receipts'::regclass AND attname='result_plus')];
             EXECUTE format('ALTER TABLE gmtest_composition_receipts DROP CONSTRAINT %I',old_check);
-        END $;
+        END;
+        $migration$;
         ALTER TABLE gmtest_composition_receipts
             ADD COLUMN previous_progress integer NOT NULL DEFAULT 0,
             ADD COLUMN result_progress integer NOT NULL DEFAULT 0,
