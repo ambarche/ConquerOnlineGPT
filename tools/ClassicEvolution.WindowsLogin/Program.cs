@@ -358,7 +358,7 @@ internal sealed partial class LoginForm : Form
         _followCamera.Enabled = _map.HasView && (_terrain.HasExpandedTerrain || ready);
         _presentation.Text = showTerrain
             ? (_terrain.HasJump ? "Local Twin City — C3 walk/jump preview (GMTest)" : _terrain.HasWalk ? "Local Twin City — C3 walk preview (GMTest)" : "Local Twin City — fixed C3 test body (GMTest)")
-            : "Collision grid — green: open | purple: blocked | gold: you";
+            : "Collision grid — green: open | purple: blocked | gold: you" + _map.PortalHint;
     }
 
     // The existing loopback server owns opt-in asset verification and serving.
@@ -1861,6 +1861,8 @@ internal sealed class CollisionView : WalkInputView
     private string[] _rows = [];
     private Point _origin;
     private Point[] _peers = [];
+    private Point? _portal;
+    public string PortalHint { get; private set; } = "";
     public Point Player { get; private set; }
     public uint MapId { get; private set; }
     public bool HasView => _rows.Length == 21;
@@ -1869,7 +1871,7 @@ internal sealed class CollisionView : WalkInputView
     public static readonly Color BlockedColor = Color.FromArgb(85, 67, 84);
     private static readonly string[] Directions = ["north", "south", "west", "east"];
     public CollisionView() { DoubleBuffered = true; BackColor = Color.FromArgb(17, 24, 39); }
-    public void Clear() { _rows = []; _peers = []; MapId = 0; Invalidate(); }
+    public void Clear() { _rows = []; _peers = []; _portal=null; PortalHint=""; MapId = 0; Invalidate(); }
     public void SetViewport(JsonElement view, int x, int y, uint mapId)
     {
         if (view.ValueKind == JsonValueKind.Null) { Clear(); return; }
@@ -1882,6 +1884,12 @@ internal sealed class CollisionView : WalkInputView
         if (px is < 0 or >= 21 || py is < 0 or >= 21 || rows[py][px] != '.')
             throw new InvalidDataException("Invalid player position.");
         _rows = rows; _origin = origin; Player = new Point(x,y); MapId = mapId;
+        _portal=null; PortalHint="";
+        if(view.TryGetProperty("portal",out var portal) && portal.ValueKind==JsonValueKind.Object)
+        {
+            var tile=new Point(portal.GetProperty("x").GetInt32(),portal.GetProperty("y").GetInt32());
+            if(TileAt(tile)=='.') { _portal=tile; PortalHint=" | Walk onto the outlined portal to "+portal.GetProperty("destinationScene").GetString()+"."; }
+        }
         _peers = view.GetProperty("peers").EnumerateArray().Take(16)
             .Select(p => new Point(p.GetProperty("x").GetInt32(),p.GetProperty("y").GetInt32())).ToArray();
         Invalidate();
@@ -1939,6 +1947,12 @@ internal sealed class CollisionView : WalkInputView
         using var peer = new Pen(Color.FromArgb(112,191,255),2);
         for(int y=0;y<21;y++) for(int x=0;x<21;x++)
             if(_rows[y][x]!=' ') e.Graphics.FillRectangle(_rows[y][x]=='.'?open:blocked,x*Cell,y*Cell,Cell-1,Cell-1);
+        if(_portal is Point portalTile)
+        {
+            using var outline=new Pen(Color.FromArgb(229,182,255),3);
+            Point c=CellCenter(portalTile);
+            e.Graphics.DrawRectangle(outline,c.X-Cell/2+2,c.Y-Cell/2+2,Cell-5,Cell-5);
+        }
         foreach(Point p in _peers)
         {
             if(TileAt(p)!='.') continue;

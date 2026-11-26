@@ -28,9 +28,10 @@ public sealed record GmtestNpcDialogue(uint EntityId, string Title, string Text)
 public sealed record GmtestPlayerVitals(int Health, int MaxHealth, bool Defeated,
     Guid? DeathId = null, bool ReviveReady = false, bool TestMagicShieldActive = false, bool TestStigmaActive = false, bool TestStarOfAccuracyActive = false);
 public sealed record GmtestMonsterAttack(uint EntityId, int Damage, int Health, bool Defeated);
+public sealed record WorldPortal(int X, int Y, uint DestinationMapId, string DestinationScene);
 public sealed record WorldViewport(int OriginX, int OriginY, int Size, string[] Rows,
     WorldPeer[] Peers, bool PeersTruncated, WorldEntity[] Entities, bool EntitiesTruncated,
-    GmtestPlayerVitals? PlayerVitals = null);
+    GmtestPlayerVitals? PlayerVitals = null, WorldPortal? Portal = null);
 
 public sealed class WorldSessionRegistry
 {
@@ -40,6 +41,8 @@ public sealed class WorldSessionRegistry
     private readonly HashSet<Guid> _outOfWorldTransitions = new();
     private readonly WorldEntryLocation _entryPoint;
     private readonly DMapFloor? _collision;
+    private readonly DMapFloor? _annexCollision;
+    private readonly WorldEntryLocation? _annexEntry;
     private readonly Func<Guid, CharacterWorldPosition?>? _readPosition;
     private readonly Action<Guid, CharacterWorldPosition>? _savePosition;
     private readonly WorldEntity[] _entities;
@@ -94,7 +97,7 @@ public sealed class WorldSessionRegistry
         Func<TestDropIntent, TestGroundItem?>? createTestDrop = null,
         Func<TestDropIntent, long, TestCombinedReward?>? settleCombined = null, TimeSpan? testSkillCooldown = null, int? testJumpRadius = null, TimeSpan? testJumpCooldown = null, int? testRetainedCureHp = null, TimeSpan? testMagicShieldDuration = null, TimeSpan? testStigmaDuration = null, TimeSpan? testStarOfAccuracyDuration = null,
         Func<Guid, CharacterWorldPosition?>? readPosition = null,
-        Action<Guid, CharacterWorldPosition>? savePosition = null)
+        Action<Guid, CharacterWorldPosition>? savePosition = null, bool enableTrainingPortal = false)
     {
         _entryPoint = verifiedEntryPoint ??
             new WorldEntryLocation(0, TestScene, 0, 0, "static-gmtest-sandbox");
@@ -111,6 +114,19 @@ public sealed class WorldSessionRegistry
             throw new ArgumentException("Position persistence requires both operations and verified collision.");
         _readPosition = readPosition;
         _savePosition = savePosition;
+        if (enableTrainingPortal)
+        {
+            if (_entryPoint.MapId != GmtestMaps.TrainingGround || collision is null || savePosition is null ||
+                _entryPoint.X != 5 || _entryPoint.Y != 5 ||
+                !collision.IsTileAccessible(5, 4) || !collision.IsTileAccessible(5, 5) ||
+                collision.Elevation(5, 4) != collision.Elevation(5, 5))
+                throw new ArgumentException("Training portal requires the persistent Training Ground fixture.");
+            _annexCollision = DMapFloor.CreateGmtestTrainingAnnex();
+            _annexEntry = new(GmtestMaps.TrainingAnnex, "Training Annex", 8, 8, "gmtest-training-annex");
+            if (!_annexCollision.IsTileAccessible(8, 7) || !_annexCollision.IsTileAccessible(8, 8) ||
+                _annexCollision.Elevation(8, 7) != _annexCollision.Elevation(8, 8))
+                throw new InvalidDataException("Invalid Training Annex portal geometry.");
+        }
         // Explicit bounded diagnostic fixture, not historical 5165 balance.
         if (testJumpRadius.HasValue != testJumpCooldown.HasValue ||
             testJumpRadius is int jumpRadius && (collision is null || jumpRadius is < 1 or > 10 ||
@@ -181,6 +197,19 @@ public sealed class WorldSessionRegistry
         _testChaseRadius = testChaseRadius;
     }
 
+    private WorldEntryLocation? LocationFor(uint mapId) =>
+        mapId == _entryPoint.MapId ? _entryPoint : _annexEntry?.MapId == mapId ? _annexEntry : null;
+
+    private DMapFloor? CollisionFor(uint mapId) =>
+        mapId == _entryPoint.MapId ? _collision : _annexEntry?.MapId == mapId ? _annexCollision : null;
+
+    private WorldPortal? PortalFor(uint mapId) => _annexEntry is null ? null : mapId switch
+    {
+        GmtestMaps.TrainingGround => new(5, 4, _annexEntry.MapId, _annexEntry.Scene),
+        GmtestMaps.TrainingAnnex => new(8, 7, _entryPoint.MapId, _entryPoint.Scene),
+        _ => null
+    };
+
     private WorldEntity[] BuildTestEntities(bool pheasantPreview)
     {
         if (_collision is null)
@@ -219,16 +248,18 @@ public sealed class WorldSessionRegistry
                 return false;
             }
             var saved = _readPosition?.Invoke(characterId);
-            bool usable = saved is not null && saved.MapId == _entryPoint.MapId &&
-                _collision!.IsTileAccessible(saved.X, saved.Y);
+            var savedLocation = saved is null ? null : LocationFor(saved.MapId);
+            bool usable = saved is not null && savedLocation is not null &&
+                CollisionFor(saved.MapId)?.IsTileAccessible(saved.X, saved.Y) == true;
+            var location = usable ? savedLocation! : _entryPoint;
             if (_testAttackInterval.HasValue && !_testPlayerHealth.ContainsKey(characterId))
             {
                 if (_testPlayerHealth.Count >= TestPlayerLimit) { entry = null; return false; }
                 _testPlayerHealth.Add(characterId, TestPlayerHealth);
             }
             entry = new WorldEntry(Guid.CreateVersion7(), characterId,
-                transportSessionId, _entryPoint.Scene, usable ? saved!.X : _entryPoint.X, usable ? saved!.Y : _entryPoint.Y,
-                _entryPoint.MapId, _entryPoint.Mode, name);
+                transportSessionId, location.Scene, usable ? saved!.X : location.X, usable ? saved!.Y : location.Y,
+                location.MapId, location.Mode, name);
             _byCharacter.Add(characterId, entry);
             return true;
         }
@@ -320,10 +351,21 @@ public sealed class WorldSessionRegistry
             int x = current.X + dx, y = current.Y + dy;
             // Conservative GMTest-only gate: no diagonal, elevation change,
             // teleport or speed/Old Jump balance claim.
-            if (!_collision.IsTileAccessible(x, y) ||
-                _collision.Elevation(x, y) != _collision.Elevation(current.X, current.Y))
+            var floor = CollisionFor(current.MapId);
+            if (floor is null || !floor.IsTileAccessible(x, y) ||
+                floor.Elevation(x, y) != floor.Elevation(current.X, current.Y))
                 return false;
             moved = current with { X = x, Y = y };
+            // A portal is activated by an accepted cardinal step onto its
+            // server-owned source tile, never by client-supplied coordinates.
+            if (PortalFor(current.MapId) is { } portal && portal.X == x && portal.Y == y)
+            {
+                var destination = LocationFor(portal.DestinationMapId);
+                if (destination is null || CollisionFor(destination.MapId)?.IsTileAccessible(destination.X, destination.Y) != true)
+                { moved = null; return false; }
+                moved = current with { LeaseId = Guid.CreateVersion7(), MapId = destination.MapId,
+                    Scene = destination.Scene, Mode = destination.Mode, X = destination.X, Y = destination.Y };
+            }
             SaveAndPublishPosition(moved);
             return true;
         }
@@ -340,8 +382,11 @@ public sealed class WorldSessionRegistry
                 _testJumpCooldown is not TimeSpan cooldown || lease is null ||
                 !_byCharacter.TryGetValue(lease.CharacterId, out var current) ||
                 current.LeaseId != lease.LeaseId || current.TransportSessionId != lease.TransportSessionId ||
-                IsTestPlayerDefeated(current.CharacterId) ||
-                x < 0 || y < 0 || x >= _collision.Width || y >= _collision.Height)
+                IsTestPlayerDefeated(current.CharacterId))
+                return false;
+            var floor = CollisionFor(current.MapId);
+            if (floor is null || x < 0 || y < 0 || x >= floor.Width || y >= floor.Height ||
+                PortalFor(current.MapId) is { } portal && portal.X == x && portal.Y == y)
                 return false;
             int dx = Math.Abs(x-current.X), dy = Math.Abs(y-current.Y);
             if (Math.Max(dx,dy) > radius || dx+dy == 0) return false;
@@ -350,8 +395,8 @@ public sealed class WorldSessionRegistry
                 if (_clock.GetElapsedTime(last) < cooldown) return false;
             }
             else if (_testJumpUses.Count >= TestPlayerLimit) return false;
-            bool Open(int px, int py) => _collision.IsTileAccessible(px,py) &&
-                _collision.Elevation(px,py) == _collision.Elevation(current.X,current.Y);
+            bool Open(int px, int py) => floor.IsTileAccessible(px,py) &&
+                floor.Elevation(px,py) == floor.Elevation(current.X,current.Y);
             // Conservative diagnostic corridor: no wall crossings or corner cutting.
             int cx=current.X, cy=current.Y, sx=Math.Sign(x-cx), sy=Math.Sign(y-cy), error=dx-dy;
             while(cx!=x || cy!=y)
@@ -390,6 +435,8 @@ public sealed class WorldSessionRegistry
                 current.LeaseId != lease.LeaseId ||
                 current.TransportSessionId != lease.TransportSessionId)
                 return null;
+            var floor = CollisionFor(current.MapId);
+            if (floor is null) return null;
             int originX = current.X / 8 * 8 - 6, originY = current.Y / 8 * 8 - 6;
             var rows = new string[size];
             for (int y = 0; y < size; y++)
@@ -398,8 +445,8 @@ public sealed class WorldSessionRegistry
                 for (int x = 0; x < size; x++)
                 {
                     int tx = originX + x, ty = originY + y;
-                    row[x] = tx < 0 || ty < 0 || tx >= _collision.Width || ty >= _collision.Height
-                        ? ' ' : !_collision.IsTileAccessible(tx, ty) ? '#' : '.';
+                    row[x] = tx < 0 || ty < 0 || tx >= floor.Width || ty >= floor.Height
+                        ? ' ' : !floor.IsTileAccessible(tx, ty) ? '#' : '.';
                 }
                 rows[y] = new string(row);
             }
@@ -422,7 +469,9 @@ public sealed class WorldSessionRegistry
                 peers.Take(peerLimit).ToArray(), peers.Length > peerLimit,
                 entities.Take(entityLimit).ToArray(), entities.Length > entityLimit,
                 _testPlayerHealth.TryGetValue(current.CharacterId, out int hp)
-                    ? ProjectTestVitals(current.CharacterId, hp) : null);
+                    ? ProjectTestVitals(current.CharacterId, hp) : null,
+                PortalFor(current.MapId) is { } portal && portal.X >= originX && portal.X < originX + size &&
+                    portal.Y >= originY && portal.Y < originY + size ? portal : null);
         }
     }
 
@@ -437,9 +486,11 @@ public sealed class WorldSessionRegistry
                 !_byCharacter.TryGetValue(lease.CharacterId, out var current) ||
                 current.LeaseId != lease.LeaseId || current.TransportSessionId != lease.TransportSessionId ||
                 IsTestPlayerDefeated(current.CharacterId)) return null;
+            var floor = CollisionFor(current.MapId);
+            if (floor is null || !GmtestMaps.SupportsGroundItems(current.MapId)) return null;
             return pickup(current.CharacterId, itemId, current.MapId, (x, y) =>
-                _collision.IsTileAccessible(x, y) && Distance(current.X, current.Y, x, y) <= 1 &&
-                _collision.Elevation(x, y) == _collision.Elevation(current.X, current.Y));
+                floor.IsTileAccessible(x, y) && Distance(current.X, current.Y, x, y) <= 1 &&
+                floor.Elevation(x, y) == floor.Elevation(current.X, current.Y));
         }
     }
 
@@ -466,12 +517,13 @@ public sealed class WorldSessionRegistry
                 !_byCharacter.TryGetValue(lease.CharacterId,out var current) ||
                 current.LeaseId != lease.LeaseId || current.TransportSessionId != lease.TransportSessionId ||
                 IsTestPlayerDefeated(current.CharacterId)) return null;
-            if (atGuide && GetTestNpcDialogue(current,1) is null) return null;
+            var floor = CollisionFor(current.MapId);
+            if (floor is null || atGuide && GetTestNpcDialogue(current,1) is null) return null;
             if (nearbyPeer is Guid peer &&
                 (peer == current.CharacterId || !_byCharacter.TryGetValue(peer,out var target) ||
                  target.MapId != current.MapId || IsTestPlayerDefeated(peer) ||
                  Distance(target.X,target.Y,current.X,current.Y)>1 ||
-                 _collision.Elevation(target.X,target.Y)!=_collision.Elevation(current.X,current.Y))) return null;
+                 floor.Elevation(target.X,target.Y)!=floor.Elevation(current.X,current.Y))) return null;
             return operation(current.CharacterId);
         }
     }
@@ -872,7 +924,9 @@ public sealed class WorldSessionRegistry
                 !_testDeaths.TryGetValue(current.CharacterId, out var death) ||
                 death.Id != deathId || _clock.GetElapsedTime(death.Timestamp) < delay)
                 return false;
-            revived = current with { LeaseId = Guid.CreateVersion7(), X = _entryPoint.X, Y = _entryPoint.Y };
+            var location = LocationFor(current.MapId);
+            if (location is null || CollisionFor(location.MapId)?.IsTileAccessible(location.X, location.Y) != true) return false;
+            revived = current with { LeaseId = Guid.CreateVersion7(), X = location.X, Y = location.Y };
             SaveAndPublishPosition(revived);
             _testPlayerHealth[current.CharacterId] = TestPlayerHealth;
             _testDeaths.Remove(current.CharacterId);

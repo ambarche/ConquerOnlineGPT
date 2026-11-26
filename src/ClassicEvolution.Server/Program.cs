@@ -39,6 +39,7 @@ try
         Console.WriteLine("  --browser-login-port <port>  Optional loopback browser account login (GMTest only).");
         Console.WriteLine("  --gmtest-5517-client-root <path>  Opt-in read-only verified Twin City static entry; requires browser login.");
         Console.WriteLine("  CLASSIC_EVOLUTION_GMTEST_TRAINING_MAP=1  Use the GMTest Training Ground with browser login.");
+        Console.WriteLine("  CLASSIC_EVOLUTION_GMTEST_TRAINING_PORTAL=1  Enable the persistent private Training Annex portal.");
         return 0;
     }
 
@@ -506,6 +507,12 @@ internal static class AuthoritativeServerBootstrap
         };
         if (persistPosition && (!worldMapConfigured || bootstrap.BrowserLoginPort is null))
             throw new InvalidDataException("Position persistence requires a GMTest map and the GMTest browser host.");
+        bool trainingPortal = Environment.GetEnvironmentVariable("CLASSIC_EVOLUTION_GMTEST_TRAINING_PORTAL") switch
+        {
+            null => false, "1" => true, _ => throw new InvalidDataException("Invalid GMTest training portal flag.")
+        };
+        if (trainingPortal && (!trainingMap || !persistPosition))
+            throw new InvalidDataException("Training portal requires the persistent Training Ground.");
         PostgresItemStore? itemStore = null;
         PostgresCharacterStore? rewardStore = null;
         if (worldMapConfigured)
@@ -537,7 +544,8 @@ internal static class AuthoritativeServerBootstrap
                         testSilver.HasValue ? tx => silverLedger!.ApplyCredit(tx, intent.GrantId, intent.CharacterId, testSilver.Value) : null)
                     : null, testSkillCooldown: skillCooldown, testJumpRadius: jumpRadius, testJumpCooldown: jumpCooldown, testRetainedCureHp: retainedCureHp, testMagicShieldDuration: magicShieldDuration, testStigmaDuration: stigmaDuration, testStarOfAccuracyDuration: accuracyDuration,
                 readPosition: persistPosition ? id => rewardStore!.ReadGmtestPosition(id) : null,
-                savePosition: persistPosition ? (id, position) => rewardStore!.SaveGmtestPosition(id, position) : null);
+                savePosition: persistPosition ? (id, position) => rewardStore!.SaveGmtestPosition(id, position) : null,
+                enableTrainingPortal: trainingPortal);
             string? terrainPath = Environment.GetEnvironmentVariable("CLASSIC_EVOLUTION_GMTEST_TERRAIN_PNG");
             if (!string.IsNullOrWhiteSpace(terrainPath))
             {

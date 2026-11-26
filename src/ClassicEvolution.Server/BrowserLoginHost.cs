@@ -613,6 +613,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                             case "listGroundDrops":
                                 var dropView = world.GetViewport(activeWorld);
                                 var drops = items is null || dropView is null || activeWorld is null ? null :
+                                    activeWorld.MapId == GmtestMaps.TrainingAnnex ? Array.Empty<TestGroundItem>() :
                                     items.ReadGround(activeWorld.MapId, dropView.OriginX, dropView.OriginY, dropView.Size);
                                 response = drops is null
                                     ? JsonSerializer.Serialize(new { status = "GroundDropsDenied" })
@@ -836,10 +837,12 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                     response = new { sequence = cue.Sequence, targetX = cue.TargetX, targetY = cue.TargetY } }
                 : new { id = e.Id, kind = e.Kind == WorldEntityKind.Npc ? "npc" : "monster",
                     name = e.Name, x = e.X, y = e.Y, health = e.Health, maxHealth = e.MaxHealth }),
-            entitiesTruncated = view.EntitiesTruncated };
+            entitiesTruncated = view.EntitiesTruncated,
+            portal = view.Portal is { } portal ? new { x = portal.X, y = portal.Y,
+                destinationMapId = portal.DestinationMapId, destinationScene = portal.DestinationScene } : null };
         return view.PlayerVitals is { } vitals
             ? (object)new { projection.originX, projection.originY, projection.size, projection.rows,
-                projection.peers, projection.peersTruncated, projection.entities, projection.entitiesTruncated,
+                projection.peers, projection.peersTruncated, projection.entities, projection.entitiesTruncated, projection.portal,
                 playerVitals = vitals.DeathId is Guid deathId
                     ? (object)new { health = vitals.Health, maxHealth = vitals.MaxHealth, defeated = vitals.Defeated,
                         deathId, reviveReady = vitals.ReviveReady, testMagicShieldActive = vitals.TestMagicShieldActive, testStigmaActive = vitals.TestStigmaActive, testStarOfAccuracyActive = vitals.TestStarOfAccuracyActive }
@@ -1653,6 +1656,13 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                 ctx.fillRect(x * cell, y * cell, cell - 1, cell - 1);
               }
             }
+            if (v.portal) {
+              const portalX=v.portal.x-v.originX, portalY=v.portal.y-v.originY;
+              if(portalX>=0 && portalX<v.size && portalY>=0 && portalY<v.size) {
+                ctx.strokeStyle='#e5b6ff'; ctx.lineWidth=3;
+                ctx.strokeRect(portalX*cell+2,portalY*cell+2,cell-5,cell-5);
+              }
+            }
             const cx = (px + 0.5) * cell, cy = (py + 0.5) * cell;
             ctx.fillStyle = '#101820';
             ctx.beginPath(); ctx.arc(cx, cy, cell * 0.43, 0, 2 * Math.PI); ctx.fill();
@@ -1679,7 +1689,8 @@ public sealed class BrowserLoginHost : IAsyncDisposable
             }
             entityList.textContent='Nearby NPCs and monsters: '+
               (entities.length?entities.map(e=>e.name+' ['+e.kind+'] ('+e.x+', '+e.y+')'+(e.health===null||e.health===undefined?'':' HP '+e.health+'/'+e.maxHealth)).join(' · '):'none')+
-              (v.entitiesTruncated?' · Additional entities outside this display limit.':'');
+              (v.entitiesTruncated?' · Additional entities outside this display limit.':'')+
+              (v.portal ? ' · Walk onto the outlined portal to '+v.portal.destinationScene+'.' : '');
             const npcs=entities.filter(e=>e.kind==='npc');
             const key=JSON.stringify(npcs);
             if(key!==npcTargetKey) {
