@@ -80,7 +80,30 @@ async function main(){
           await until('!'+travelHidden+" && document.querySelector('#npc-travel').textContent==="+JSON.stringify('Travel to '+destination),'travel dialogue '+destination);
           assert(await ev(hidden),'travel NPC cannot convert scrolls');
         }
-        await login(); await until(mapIs(1002)+' && '+count(16),'Twin City travel start');
+        const hunt=Array.isArray(routes.toMonster);
+        const silverIs=n=>"document.querySelector('#silver-balance').textContent==="+JSON.stringify('Silver: '+n);
+        const expIs=n=>"document.querySelector('#character-details').textContent.includes("+JSON.stringify('EXP '+n)+")";
+        await login(); await until(mapIs(1002)+' && '+count(hunt?15:16),'Twin City travel start');
+        let lootId=null;
+        if(hunt){
+          await until(silverIs(0)+' && '+expIs(0),'initial hunting rewards');
+          await click('[data-monster-id="2"]');
+          await until("document.querySelector('#combat-result').textContent.includes('Monster unavailable')",'far attack denied');
+          await walk(routes.toMonster);
+          for(const hp of [2,1]){
+            await click('[data-monster-id="2"]');
+            await until("document.querySelector('#combat-result').textContent.includes('HP "+hp+"/3')",'nonlethal attack '+hp);
+            assert(await ev(silverIs(0)+' && '+expIs(0)),'no premature reward');
+          }
+          await click('[data-monster-id="2"]');
+          await until("document.querySelector('#combat-result').textContent==='Test Monster defeated. EXP +7.' && "+silverIs(11)+' && '+expIs(7),'combined kill rewards');
+          const drop='#ground-items button[data-item-action=pickupItem][data-allowed=yes]';
+          await until("!!document.querySelector("+JSON.stringify(drop)+") && "+idle,'owned loot');
+          lootId=await ev("document.querySelector("+JSON.stringify(drop)+").dataset.itemId");
+          await click(drop);await until(count(16),'hunting pickup');
+          assert((await ids()).includes(lootId),'same loot identity');
+          await walk(routes.fromMonster);
+        }
         const before=await ids();
         await walk(routes.toConductress);
         await talk(10050,'Market');
@@ -88,6 +111,10 @@ async function main(){
         await talk(10050,'Market');await click('#npc-travel');
         await until(mapIs(1036)+' && '+travelHidden+" && !document.querySelector('[data-direction=east]').disabled",'arrived Market');
         assert(JSON.stringify(await coords())==='[211,196]','Market arrival');
+        if(hunt){
+          await until(silverIs(11)+' && '+expIs(7)+' && '+count(16),'rewards survive map switch');
+          assert(await ev("!document.querySelector('[data-monster-id]') && !document.querySelector('#ground-items button[data-item-action=pickupItem]')"),'Market has no hunting or ground loot');
+        }
         await walk(routes.toLee);
         await click('[data-npc-id="5004"]');
         await until('!'+hidden+' && !'+disabled(family,'Pack'),'Market Lee pack enabled');
@@ -108,8 +135,9 @@ async function main(){
         await click('#leave-world');await until("document.querySelector('#world-view').hidden",'leave Twin City');
         await login();await until(mapIs(1002)+' && '+count(16),'resume Twin City');
         assert(JSON.stringify(await coords())==='[429,378]' && JSON.stringify(await ids())===JSON.stringify(restored),'return and inventory persisted');
+        if(hunt){await until(silverIs(11)+' && '+expIs(7),'durable hunting rewards');assert(restored.includes(lootId),'original kill loot survived round trip');}
         await click('#leave-world');await until("document.querySelector('#world-view').hidden",'travel probe exits');
-        console.log('MARKET_TRAVEL_CHROME_PASS '+family+' Twin City->Market->Lee->Twin City, durable position and inventory');return;
+        console.log((hunt?'MARKET_HUNT_TRAVEL_CHROME_PASS':'MARKET_TRAVEL_CHROME_PASS')+' '+family+' Twin City->Market->Lee->Twin City, durable position and inventory');return;
       }
       await login();
       await until(count(16)+' && '+hidden,'initial inventory and hidden conversion');

@@ -347,25 +347,56 @@ public sealed partial class BrowserLoginHttpTests
             await travelSocket.CloseAsync(WebSocketCloseStatus.NormalClosure,"travel complete",travelCt);
             if(!string.IsNullOrEmpty(Environment.GetEnvironmentVariable("GMTEST_CHROME_BIN")))
             {
+                // The previous network-only travel test remains unchanged.
+                // Free one fixture slot via the existing owner for a real kill drop.
+                var filler=wireItems.ReadInventory(owner)!.First(i=>i.Template!=rule.Input);
+                Assert.NotNull(wireItems.TryMoveWarehouse(owner,filler.ItemId,filler.Revision,true,16,16));
+                var beforeHunt=wireItems.ReadInventory(owner)!;
+                Assert.Equal(15,beforeHunt.Length);
+                await using var huntSilver=await PostgresSilverLedger.OpenAsync(connection,"gmtest");
                 characters.SaveGmtestPosition(owner,new(1002,twinEntry.X,twinEntry.Y));
+                WorldSessionRegistry HuntWorld()=>new(twinEntry,twinFloor,
+                    enableTestEntities:true,enableTestCombat:true,testKillExperience:7,
+                    settleCombined:(intent,amount)=>wireItems.TrySettleCombined(intent,tx=>
+                        characters.ApplyGmtestProgress(tx,intent.GrantId,intent.CharacterId,amount,[]),
+                        tx=>huntSilver.ApplyCredit(tx,intent.GrantId,intent.CharacterId,11)),
+                    readPosition:characters.ReadGmtestPosition,savePosition:characters.SaveGmtestPosition,
+                    marketTravelCollision:marketFloor,enableMarketHunting:true);
+                var hunting=HuntWorld();
+                Assert.True(hunting.TryEnter(owner,Guid.NewGuid(),out var huntEntry));
+                var monster=Assert.Single(hunting.GetViewport(huntEntry)!.Entities.Where(e=>e.Kind==WorldEntityKind.Monster));
+                var huntRoute=Route(twinFloor,(twinEntry.X,twinEntry.Y),(monster.X,monster.Y));
+                Assert.True(hunting.Leave(huntEntry));
+                var reverse=huntRoute.Steps.Reverse().Select(d=>d switch {"east"=>"west","west"=>"east","north"=>"south",_=>"north"}).ToArray();
+                int huntPort=FindAvailablePort();
+                await using var huntHost=await BrowserLoginHost.StartAsync(huntPort,auth,tickets,characters,
+                    worldRegistry:hunting,items:wireItems,testInventoryCapacity:16,testScrollConversion:true,silverLedger:huntSilver);
                 string workspace=Environment.GetEnvironmentVariable("GITHUB_WORKSPACE")??throw new InvalidOperationException("Browser probe workspace required.");
                 var start=new System.Diagnostics.ProcessStartInfo("node"){UseShellExecute=false,RedirectStandardOutput=true,RedirectStandardError=true};
                 start.ArgumentList.Add(Path.Combine(workspace,"tests","ClassicEvolution.Accounts.Tests","npc-browser-probe.cjs"));
-                start.Environment["CQ_SCROLL_URL"]=$"http://127.0.0.1:{travelPort}/login";
+                start.Environment["CQ_SCROLL_URL"]=$"http://127.0.0.1:{huntPort}/login";
                 start.Environment["CQ_SCROLL_LOGIN"]=login;
                 start.Environment["CQ_SCROLL_PASSWORD"]=password;
                 start.Environment["CQ_SCROLL_FAMILY"]="Meteor";
                 start.Environment["CQ_SCROLL_MARKET"]="1";
-                start.Environment["CQ_SCROLL_TRAVEL_ROUTES"]=JsonSerializer.Serialize(new{toConductress=conductress.Steps,toLee=lee.Steps,toController=controller.Steps});
+                start.Environment["CQ_SCROLL_TRAVEL_ROUTES"]=JsonSerializer.Serialize(new{toConductress=conductress.Steps,toLee=lee.Steps,toController=controller.Steps,toMonster=huntRoute.Steps,fromMonster=reverse});
                 using var browser=System.Diagnostics.Process.Start(start)??throw new InvalidOperationException("Browser probe did not start.");
                 var stdout=browser.StandardOutput.ReadToEndAsync();var stderr=browser.StandardError.ReadToEndAsync();
                 using var timeout=new CancellationTokenSource(TimeSpan.FromSeconds(150));
                 try{await browser.WaitForExitAsync(timeout.Token);}finally{if(!browser.HasExited)browser.Kill(entireProcessTree:true);}
                 string output=await stdout,errors=await stderr;
                 Assert.True(browser.ExitCode==0,"Chrome Market travel failed: "+errors);
-                Assert.Contains("MARKET_TRAVEL_CHROME_PASS",output);
+                Assert.Contains("MARKET_HUNT_TRAVEL_CHROME_PASS",output);
                 Assert.Equal(new CharacterWorldPosition(1002,429,378),characters.ReadGmtestPosition(owner));
-                Assert.Equal(16,wireItems.ReadInventory(owner)!.Length);
+                Assert.Equal(7L,(await characters.SelectAsync(account,owner))!.Experience);
+                Assert.Equal(11L,huntSilver.ReadBalance(owner));
+                var afterHunt=wireItems.ReadInventory(owner)!;
+                Assert.Equal(16,afterHunt.Length);
+                Assert.Equal(10,afterHunt.Count(i=>i.Template==rule.Input));
+                var preserved=beforeHunt.Where(i=>i.Template!=rule.Input).Select(i=>i.ItemId).ToArray();
+                Assert.All(preserved,id=>Assert.Contains(afterHunt,i=>i.ItemId==id));
+                Assert.Single(afterHunt.Where(i=>i.Template!=rule.Input && !preserved.Contains(i.ItemId)));
+                Assert.Empty(afterHunt.Select(i=>i.ItemId).Intersect(beforeHunt.Where(i=>i.Template==rule.Input).Select(i=>i.ItemId)));
             }
         }
     }
