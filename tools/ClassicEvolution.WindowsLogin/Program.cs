@@ -101,7 +101,7 @@ internal sealed partial class LoginForm : Form
     }
     private readonly FlowLayoutPanel _itemsPanel=new() { AutoSize=true, FlowDirection=FlowDirection.TopDown, WrapContents=false, Visible=false };
     private readonly ComboBox _groundChoice=new() { DropDownStyle=ComboBoxStyle.DropDownList, Width=300 };
-    private readonly ListBox _inventoryList=new() { Width=300, Height=100 };
+    private readonly ListBox _inventoryList=new() { Width=300, Height=100, HorizontalScrollbar=true };
     private readonly Label _inventoryStatus=new() { AutoSize=true };
     private readonly Button _pickup=new() { Text="Pick Up", AutoSize=true };
     private readonly Button _refreshItems=new() { Text="Refresh Items", AutoSize=true };

@@ -297,6 +297,7 @@ async function main(){
     const has=selector=>"!!document.querySelector("+JSON.stringify(selector)+")";
     await click(itemSelector('ground-items','pickupItem'));
     await until(idle+" && "+has(itemSelector('inventory-items','equipItem'))+" && !"+has(itemSelector('ground-items','pickupItem')),'pickup same ID, ground removed');
+    assert(await ev("document.querySelector('#inventory-items').textContent.includes('Plus +0 · Minus 0')"),'inventory upgrade readback is visible in Chrome');
     await click(itemSelector('inventory-items','equipItem'));
     await until(idle+" && "+has(itemSelector('equipment-items','unequipItem'))+" && !"+has(itemSelector('inventory-items','equipItem')),'equip exclusive same ID');
     await ev("document.querySelector('#item-panel').scrollIntoView({block:'center'})");
