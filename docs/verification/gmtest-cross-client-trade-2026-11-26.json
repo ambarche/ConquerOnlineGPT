@@ -1,0 +1,29 @@
+{
+  "status": "PASS",
+  "baseCommit": "ca130f587fee7a04e1b016e6ebedf7d903996551",
+  "windowsSourceBlob": "7fd60ddb4683b4a59e106627baabb9ffa0b0788b",
+  "environment": "Ambaroski WinForms + Chrome 158.0.8127.37, separate loopback GMTest server and isolated PostgreSQL, physical Twin City 1002",
+  "itemId": "01a215d3-893a-7665-b34b-2a18097d8032",
+  "earnedDrop": true,
+  "revisionBefore": 0,
+  "revisionAfter": 1,
+  "senderEmptyAfterAccept": true,
+  "senderEmptyAfterReconnect": true,
+  "recipientSameItemAfterReconnect": true,
+  "buildWarnings": 0,
+  "buildErrors": 0,
+  "harnessExit": 0,
+  "runtimeSeconds": 14.6,
+  "ownerHttp": 200,
+  "localScreenshot": {
+    "name": "browser-trade.png",
+    "bytes": 765997,
+    "sha256": "0BD45177499D33E88D01CDB92CA91F443CA33C9538946FBAE6B8E19EBDCD7B2B"
+  },
+  "localHarnessSha256": "C3680B41436EEF292A7C1B418324322260CB8BACC684A2BBD5809077CA9C085F",
+  "limits": [
+    "one free GMTest token, not production economy",
+    "same server reconnect, not restart/crash recovery",
+    "no original 5517 login or new VM deployment"
+  ]
+}

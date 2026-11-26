@@ -1,0 +1,103 @@
+const {spawn}=require('node:child_process');
+const fs=require('node:fs/promises'),os=require('node:os'),path=require('node:path');
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+const clients=[];
+async function browser(){
+ const profile=await fs.mkdtemp(path.join(os.tmpdir(),'cq-visibility-'));
+ const process=spawn('C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',['--headless=new','--remote-debugging-port=0','--user-data-dir='+profile,'--no-first-run','--no-default-browser-check','--window-size=900,1100','about:blank'],{stdio:'ignore'});
+ const c={profile,process};clients.push(c);
+ let port;
+ for(let i=0;i<100;i++){try{port=Number((await fs.readFile(path.join(profile,'DevToolsActivePort'),'utf8')).split('\n')[0]);if(port)break;}catch{}await wait(100);}
+ if(!port)throw Error('Chrome unavailable');
+ const pages=await(await fetch('http://127.0.0.1:'+port+'/json/list')).json();
+ const ws=new WebSocket(pages.find(p=>p.type==='page').webSocketDebuggerUrl);c.ws=ws;
+ await new Promise((resolve,reject)=>{ws.onopen=resolve;ws.onerror=reject;});
+ let id=0;const pending=new Map();
+ ws.onmessage=e=>{const m=JSON.parse(e.data);if(pending.has(m.id)){const p=pending.get(m.id);pending.delete(m.id);m.error?p.reject(Error(m.error.message)):p.resolve(m.result);}};
+ c.call=(method,params={})=>new Promise((resolve,reject)=>{const n=++id;pending.set(n,{resolve,reject});ws.send(JSON.stringify({id:n,method,params}));});
+ c.ev=async expression=>{const r=await c.call('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true});if(r.exceptionDetails)throw Error('Browser JS exception');return r.result.value;};
+ c.until=async(expression,label)=>{for(let i=0;i<90;i++){if(await c.ev(expression))return;await wait(100);}throw Error('Assertion failed: '+label);};
+ return c;
+}
+
+const osfs=require('node:fs'),cp=require('node:child_process'),net=require('node:net'),crypto=require('node:crypto');
+const base=path.dirname(__dirname),j=(...p)=>path.join(base,...p),dotnet=j('dotnet-portable','dotnet.exe');
+function run(exe,args,env){const r=cp.spawnSync(exe,args,{env,stdio:'ignore',windowsHide:true,timeout:60000});if(r.status!==0)throw Error('Setup subprocess failed: '+path.basename(exe)+' '+r.status);}
+async function port(){return new Promise((resolve,reject)=>{const s=net.createServer();s.on('error',reject);s.listen(0,'127.0.0.1',()=>{const p=s.address().port;s.close(()=>resolve(p));});});}
+async function marker(name){for(let i=0;i<300;i++){if(osfs.existsSync(path.join(__dirname,name)))return;await wait(100)}throw Error('Marker missing: '+name)}
+const mark=name=>osfs.writeFileSync(path.join(__dirname,name),'ready',{flag:'wx'});
+const peer=(name,x,y)=>"document.querySelector('#world-peers').textContent.includes("+JSON.stringify(name+' ('+x+', '+y+')')+")";
+const none="document.querySelector('#world-peers').textContent==='Nearby characters: none'";
+const pos=(x,y)=>"document.querySelector('#world-map').dataset.playerX==='"+x+"'&&document.querySelector('#world-map').dataset.playerY==='"+y+"'";
+const check=(ok,stage)=>{if(!ok)throw Error(stage)};
+async function click(c,selector){const p=await c.ev("(()=>{const e=document.querySelector("+JSON.stringify(selector)+");e.scrollIntoView({block:'center'});const r=e.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}})()");for(const type of ['mousePressed','mouseReleased'])await c.call('Input.dispatchMouseEvent',{type,x:p.x,y:p.y,button:'left',clickCount:1})}
+async function terrainClick(c,x,y){const p=await c.ev("(()=>{const e=document.querySelector('#terrain-map');e.scrollIntoView({block:'center'});const r=e.getBoundingClientRect();return {x:r.x+r.width*"+x+"/768,y:r.y+r.height*"+y+"/512}})()");for(const type of ['mousePressed','mouseReleased'])await c.call('Input.dispatchMouseEvent',{type,x:p.x,y:p.y,button:'left',clickCount:1})}
+async function main(){
+ let server,native;const env={...process.env};
+ try{
+ const db='classic_cross_trade_'+crypto.randomBytes(6).toString('hex');
+ env.PGPASSWORD=osfs.readFileSync(j('PrivateGMTestPostgres18_20261125','initdb-password.private'),'utf8').trim();
+ run(j('postgres-core-portable','pgsql','bin','createdb.exe'),['-h','127.0.0.1','-p','15432','-U','postgres','-T','template0',db],env);
+ env.CLASSIC_EVOLUTION_GMTEST_DATABASE='Host=127.0.0.1;Port=15432;Database='+db+';Username=postgres;Password='+env.PGPASSWORD;
+ env.CLASSIC_EVOLUTION_GMTEST_TERRAIN_PNG=j('Terrain-a0e0d1ad','twin-city-terrain.png');
+ env.CLASSIC_EVOLUTION_GMTEST_CHARACTER_PNG=j('Character-c4e6995','character-upright.png');
+ env.CLASSIC_EVOLUTION_GMTEST_WALK_PNG=j('Walking-19ad3f5','walk-atlas.png');
+ Object.assign(env,{CLASSIC_EVOLUTION_GMTEST_TEST_ENTITIES:'1',CLASSIC_EVOLUTION_GMTEST_TEST_COMBAT:'1',CLASSIC_EVOLUTION_GMTEST_KILL_EXP:'7',CLASSIC_EVOLUTION_GMTEST_DROP_TOKEN:'1',CLASSIC_EVOLUTION_GMTEST_INVENTORY_SLOTS:'1',CLASSIC_EVOLUTION_GMTEST_KILL_SILVER:'11',CLASSIC_EVOLUTION_GMTEST_TRADE:'1'});
+ const seed=j('Walking-19ad3f5','tools','OwnerPreviewSeed','bin','Release','net10.0','ClassicEvolution.GMTestPhysicalProcessProbe.dll');
+ const notes=['native.private','browser.private'].map(f=>path.join(__dirname,f));
+ for(const note of notes)run(dotnet,[seed,note],env);
+ function account(note){const v=osfs.readFileSync(note,'utf8');const login=v.match(/^Login: (.+)$/m)?.[1].trim(),password=v.match(/^Password: (.+)$/m)?.[1].trim();check(login&&password,'Account seed failed');return {login,password}}
+ const A=account(notes[0]),B=account(notes[1]),an='Native'+crypto.randomBytes(3).toString('hex'),bn='Browser'+crypto.randomBytes(3).toString('hex');
+ const p=await port();let t=await port();while(t===p)t=await port();
+ const src=j('BrowserGameplayShell-v1'),url='http://127.0.0.1:'+p+'/login';
+ const log=osfs.openSync(path.join(__dirname,'server.log'),'wx'),err=osfs.openSync(path.join(__dirname,'server.err'),'wx');
+ server=cp.spawn(dotnet,[path.join(src,'src','ClassicEvolution.Server','bin','Release','net10.0','ClassicEvolution.Server.dll'),'--run','--listen-port',String(t),'--browser-login-port',String(p),'--server-config',path.join(src,'config','server.json'),'--realm-config',path.join(src,'config','realms','gmtest.json'),'--gmtest-5517-client-root',path.join(path.dirname(base),'5517 client')],{env,cwd:src,stdio:['ignore',log,err],windowsHide:true});
+ osfs.closeSync(log);osfs.closeSync(err);let ready=false;for(let i=0;i<100;i++){if(server.exitCode!==null)throw Error('Server exited '+server.exitCode);try{if((await fetch(url)).status===200){ready=true;break}}catch{}await wait(150)}check(ready,'Server not ready');
+ const nenv={...process.env,CQ_NATIVE_CROSS_CLIENT_PROBE:'1',CQ_NATIVE_CROSS_CLIENT_TRADE:'1',CQ_NATIVE_CROSS_CLIENT_DIR:__dirname,CQ_NATIVE_CROSS_CLIENT_NAME:an,CQ_NATIVE_CROSS_CLIENT_PEER:bn,CQ_NATIVE_PROBE_LOGIN:A.login,CQ_NATIVE_PROBE_PASSWORD:A.password,CQ_NATIVE_PROBE_OUTPUT:path.join(__dirname,'native-proof.json')};
+ delete nenv.PGPASSWORD;delete nenv.CLASSIC_EVOLUTION_GMTEST_DATABASE;
+ native=cp.spawn(dotnet,[path.join(__dirname,'ClassicEvolution.WindowsLogin','bin','Release','net10.0-windows','ClassicEvolution.WindowsLogin.dll'),'--probe',String(p)],{env:nenv,stdio:'ignore'});
+ await marker('native-ready'); console.log('Windows earned and picked up one token in Twin City.');
+ const item=JSON.parse(osfs.readFileSync(path.join(__dirname,'item.json'),'utf8'));
+ const c=await browser();
+ async function login(create){
+ await c.call('Page.navigate',{url});
+ await c.until("document.body.dataset.screen==='login' && !!document.querySelector('#login-form')",'login screen');
+ await c.ev("document.querySelector('[name=login]').value="+JSON.stringify(B.login)+";document.querySelector('[name=password]').value="+JSON.stringify(B.password));await click(c,'#login-form button');
+ if(create){
+ await c.until("document.querySelector('#status').textContent==='Create your character.'",'auth');
+ await c.ev("document.querySelector('[name=name]').value="+JSON.stringify(bn));await click(c,'#create-character button');
+ }
+ await c.until("document.querySelector('#status').textContent==='Character ready to select.'",'character ready');
+ await click(c,'#select-character');await c.until("!document.querySelector('#enter-world').hidden",'select');await click(c,'#enter-world');
+ await c.until("document.body.dataset.screen==='world' && "+pos(430,380),'browser world');
+ await c.until("document.querySelector('#item-panel').dataset.state==='idle' && !document.querySelector('#trade-section').hidden",'item reads');
+ }
+ const inventory="#inventory-items li[data-item-id]";
+ const receipt="document.querySelector("+JSON.stringify(inventory)+")?.dataset.itemId==="+JSON.stringify(item.id)+" && document.querySelector("+JSON.stringify(inventory+" button[data-item-action=offerTrade]")+")?.dataset.revision==="+JSON.stringify(String(item.revision+1))+" && document.querySelectorAll("+JSON.stringify(inventory)+").length===1";
+ await login(true);
+ await c.until(peer(an,430,380),'browser sees sender');await c.until("document.querySelectorAll("+JSON.stringify(inventory)+").length===0",'recipient empty');
+ mark('browser-ready');await marker('native-offered');
+ await click(c,'#refresh-items');
+ await c.until("document.querySelector('#item-panel').dataset.state==='idle' && document.querySelector('#trade-offers li[data-item-id]')?.dataset.itemId==="+JSON.stringify(item.id),'incoming same item');
+ const accept='#trade-offers button[data-item-action=acceptTrade]';
+ await click(c,accept);
+ await c.until(receipt+" && document.querySelector('#item-panel').dataset.state==='idle' && !document.querySelector('#trade-offers li[data-item-id]')",'received same item revision+1');
+ const screenshot=await c.call('Page.captureScreenshot',{format:'png'});await fs.writeFile(path.join(__dirname,'browser-trade.png'),Buffer.from(screenshot.data,'base64'),{flag:'wx'});
+ mark('browser-accepted');console.log('Browser accepted same item ID and next revision.');
+ await marker('native-reconnected');
+ await click(c,'#leave-world');await c.until("document.body.dataset.screen==='character'",'browser left');
+ await click(c,'#sign-out');await c.until("document.body.dataset.screen==='login'",'browser disconnected');
+ await login(false);await c.until(receipt,'recipient retained same item after reconnect');mark('browser-reconnected');
+ let code=native.exitCode;if(code===null)code=await new Promise((res,rej)=>{const timer=setTimeout(()=>rej(Error('Native completion timeout')),15000);native.once('exit',c=>{clearTimeout(timer);res(c)});});
+ const result=JSON.parse(osfs.readFileSync(path.join(__dirname,'native-proof.json'),'utf8'));check(code===0&&result.status==='PASS','Native cross-client assertion failed');
+ const ver=await c.call('Browser.getVersion');
+ console.log(JSON.stringify({status:'PASS',browser:ver.product,sharedMap:1002,recipientSameItemAfterReconnect:true,recipientRevision:item.revision+1,...result}));
+ }finally{
+ for(const c of clients){try{c.ws?.close();c.process.kill()}catch{}}
+ if(native&&native.exitCode===null){native.kill();await new Promise(r=>native.once('exit',r))}
+ if(server&&server.exitCode===null){server.kill();await new Promise(r=>server.once('exit',r))}
+ await wait(500);for(const c of clients)try{await fs.rm(c.profile,{recursive:true,force:true,maxRetries:3,retryDelay:300})}catch{}
+ console.log('Owner HTTP='+(await fetch('http://127.0.0.1:18080/login')).status);
+ }
+}
+main().catch(e=>{console.error(e.message);process.exitCode=2});
