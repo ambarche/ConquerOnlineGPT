@@ -82,6 +82,8 @@ jobs:
         run: dotnet restore ClassicEvolution.sln --locked-mode
       - name: Build solution
         run: dotnet build ClassicEvolution.sln -c Release --no-restore
+      - name: Test gameplay upgrade and source rules
+        run: dotnet test tests/ClassicEvolution.Gameplay.Tests/ClassicEvolution.Gameplay.Tests.csproj -c Release --no-build --no-restore --filter FullyQualifiedName~UpgradeVipAndPotencyTests --logger "console;verbosity=normal"
       - name: Test PostgreSQL, sandbox and GMTest Twin City World Entry
         run: |
           export GMTEST_CHROME_BIN="$(command -v google-chrome)"

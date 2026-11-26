@@ -98,6 +98,13 @@ public sealed partial class PostgresItemStore
                     AND plus=0 AND damage_reduction_magnitude=0 AND composition_progress=0));
         """;
 
+    // D-072: enforce active tiers on persisted items. Do not rewrite legacy
+    // rows; validation must fail atomically if a previous invalid tier exists.
+    private const string DiscreteMinusSql = """
+        ALTER TABLE gmtest_ground_items
+            ADD CONSTRAINT gmtest_item_active_minus_tier CHECK (damage_reduction_magnitude IN (0,1,3,5));
+        """;
+
     // Private transaction fixture only. Catalogue metadata is resolved from the
     // persisted template key, not the command. Trusted caller supplies the explicit
     // outcome; no production recipe, chance, costs or client mutation implied.
