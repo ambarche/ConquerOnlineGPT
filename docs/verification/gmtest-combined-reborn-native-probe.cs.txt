@@ -1,0 +1,75 @@
+using System.Reflection;
+using System.Text.Json;
+using System.Collections;
+using System.Drawing;
+using System.Windows.Forms;
+internal static class NativeAcceptance {
+ static readonly BindingFlags Flags=BindingFlags.Instance|BindingFlags.Public|BindingFlags.NonPublic;
+ static Form form=null!;
+ static object? Field(string name)=>form.GetType().GetField(name,Flags)!.GetValue(form);
+ static T F<T>(string name)=>(T)Field(name)!;
+ static T P<T>(object obj,string name)=>(T)obj.GetType().GetProperty(name,Flags)!.GetValue(obj)!;
+ static void Check(bool ok,string reason){if(!ok)throw new InvalidDataException(reason);}
+ static async Task Wait(Func<bool> predicate,string description){for(int i=0;i<400;i++){if(predicate())return;await Task.Delay(25);}throw new TimeoutException(description+" | status="+F<Label>("_status").Text);}
+ static async Task Click(string name,string expected){var b=F<Button>(name);await Wait(()=>!F<bool>("_busy")&&b.Enabled&&b.Visible,name+" enabled");F<Label>("_status").Text="Awaiting action.";b.PerformClick();await Wait(()=>!F<bool>("_busy")&&F<Label>("_status").Text==expected,name+" "+expected);}
+ static Point Position()=>P<Point>(Field("_map")!,"Player");
+ static char Tile(Point p)=>(char)Field("_map")!.GetType().GetMethod("TileAt",Flags)!.Invoke(Field("_map"),[p])!;
+ static int Distance(Point a,Point b)=>Math.Abs(a.X-b.X)+Math.Abs(a.Y-b.Y);
+ static readonly (string Name,int X,int Y)[] Directions=[("east",1,0),("west",-1,0),("south",0,1),("north",0,-1)];
+ static async Task Approach(Point target){
+  var q=new Queue<(Point P,string[] Steps)>();var seen=new HashSet<Point>{Position()};q.Enqueue((Position(),[]));
+  while(q.TryDequeue(out var node)){
+   if(Distance(node.P,target)<=1){foreach(var dir in node.Steps){var b=F<Dictionary<string,Button>>("_moves")[dir];await Wait(()=>!F<bool>("_busy")&&b.Enabled,"walk");F<Label>("_status").Text="Walking";b.PerformClick();await Wait(()=>!F<bool>("_busy")&&F<Label>("_status").Text=="Moved.","walking "+dir);}return;}
+   if(node.Steps.Length>=8)continue;
+   foreach(var (name,x,y) in Directions){var p=new Point(node.P.X+x,node.P.Y+y);if(Tile(p)=='.'&&seen.Add(p))q.Enqueue((p,[..node.Steps,name]));}
+  }throw new InvalidOperationException("No local route");
+ }
+ static (Guid Id,long Revision) Item(string list,int index=0){var obj=F<ListBox>(list).Items[index]!;return(P<Guid>(obj,"Id"),P<long>(obj,"Revision"));}
+ static async Task Login(bool create){
+  F<TextBox>("_login").Text=Environment.GetEnvironmentVariable("CQ_NATIVE_PROBE_LOGIN")!;
+  F<TextBox>("_password").Text=Environment.GetEnvironmentVariable("CQ_NATIVE_PROBE_PASSWORD")!;
+  await Click("_connect","Connected to GMTest.");
+  if(create){F<TextBox>("_name").Text="Native"+Guid.NewGuid().ToString("N")[..8];F<ComboBox>("_class").SelectedItem="Trojan";await Click("_create","Character created.");}
+  await Click("_select","Character selected.");await Click("_enter","Entered GMTest world.");
+ }
+ static async Task Reconnect(){await Click("_leave","Left GMTest world.");await Click("_disconnect","Disconnected.");await Login(false);}
+ [STAThread] static int Main(string[] args){
+  Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);
+  var assembly=Assembly.Load("ClassicEvolution.WindowsLogin");var type=assembly.GetType("ClassicEvolution.WindowsLogin.LoginForm",true)!;
+  form=(Form)Activator.CreateInstance(type,Flags,null,[int.Parse(args[0]),false],null)!;
+  int code=1;form.Shown+=async (_,_)=>{try{
+   await Login(false);
+   var character=F<Guid?>("_characterId")!.Value;
+   Check(F<Label>("_character").Text.Contains("WaterTaoist — Level 110")&&F<long>("_experience")==0,"eligible fixture");
+   Check(F<ListBox>("_inventoryList").Items.Count==0&&F<ListBox>("_equipmentList").Items.Count==1,"initial equipped item");
+   var equipped=Item("_equipmentList");
+   var guide=F<Point?>("_guidePosition")??throw new Exception("Guide unavailable");
+   if(Distance(Position(),guide)>1){
+    await Click("_rebornTalk","NPC unavailable. Move next to a test NPC.");
+    Check(!F<Button>("_rebornExecute").Enabled,"far reborn blocked");
+   }
+   await Approach(guide);
+   await Click("_rebornTalk","Test Guide dialogue opened.");
+   Check(F<bool>("_rebornEligible")&&F<int?>("_rebornCount")==0&&F<ComboBox>("_rebornClass").Items.Count==1&&Equals(F<ComboBox>("_rebornClass").Items[0],"Ninja")&&!F<Button>("_rebornExecute").Enabled,"eligibility and confirmation");
+   F<ComboBox>("_rebornClass").SelectedItem="Ninja";
+   F<CheckBox>("_rebornConfirm").Checked=true;
+   await Click("_rebornExecute","Test Reborn completed.");
+   Check(F<Guid?>("_characterId")==character&&F<Label>("_character").Text.Contains("Ninja — Level 15")&&F<long>("_experience")==0,"authoritative reset");
+   Check(!F<bool>("_inWorld")&&!F<Button>("_rebornExecute").Enabled&&!F<CheckBox>("_rebornConfirm").Checked,"world lease and confirmation cleared");
+   await Click("_enter","Entered GMTest world.");
+   var returned=Item("_inventoryList");
+   Check(F<ListBox>("_inventoryList").Items.Count==1&&F<ListBox>("_equipmentList").Items.Count==0&&returned.Id==equipped.Id&&returned.Revision==equipped.Revision+1,"returned equipment identity");
+   await Reconnect();
+   Check(F<Guid?>("_characterId")==character&&F<Label>("_character").Text.Contains("Ninja — Level 15")&&Item("_inventoryList")==returned&&F<ListBox>("_equipmentList").Items.Count==0,"native reconnect");
+   await Approach(F<Point?>("_guidePosition")??throw new Exception("Guide missing on reconnect"));
+   await Click("_rebornTalk","Test Guide dialogue opened.");
+   Check(F<int?>("_rebornCount")==1&&!F<bool>("_rebornEligible")&&!F<Button>("_rebornExecute").Enabled&&F<Label>("_rebornStatus").Text.Contains("Requires level 130"),"second Reborn level gate");
+   var pos=Position();
+   var proof=new{status="PASS",nativeWinForms=true,actualControlEvents=true,characterId=character,itemId=returned.Id,revisions=new[]{equipped.Revision,returned.Revision},level=15,experience=0,rebirths=1,map=1002,x=pos.X,y=pos.Y,confirmationRequired=true,worldLeaseReleased=true,nativeReconnect=true,secondRebornDeniedByEligibility=true};
+   File.WriteAllText(args[1],JsonSerializer.Serialize(proof));Console.WriteLine(JsonSerializer.Serialize(proof));
+   await Click("_leave","Left GMTest world.");await Click("_disconnect","Disconnected.");code=0;
+  }catch(Exception ex){Console.Error.WriteLine(ex.Message);Console.Error.WriteLine(ex.StackTrace);}finally{form.Close();}};
+  Application.Run(form);return code;
+ }
+ static IEnumerable<Control> AllControls(Control root){yield return root;foreach(Control c in root.Controls)foreach(var x in AllControls(c))yield return x;}
+}

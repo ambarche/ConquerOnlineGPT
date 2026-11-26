@@ -1,0 +1,43 @@
+using ClassicEvolution.Accounts;
+using ClassicEvolution.Authentication;
+using ClassicEvolution.Characters;
+using ClassicEvolution.Gameplay;
+using ClassicEvolution.Gameplay.Items;
+using ClassicEvolution.Items.Postgres;
+using Npgsql;
+using System.Text.Json;
+var conn=Environment.GetEnvironmentVariable("CLASSIC_EVOLUTION_GMTEST_DATABASE")??throw new Exception("Missing disposable DB");
+await using var accounts=await PostgresAccountStore.OpenAsync(conn,"gmtest");
+await using var chars=await PostgresCharacterStore.OpenAsync(conn,"gmtest");
+await using var items=await PostgresItemStore.OpenAsync(conn,"gmtest");
+if(args[0]=="seed"){
+ var token=Guid.NewGuid().ToString("N");var login="native-"+token[..12];var password=Guid.NewGuid().ToString("N");
+ var owner=await accounts.CreateAsync(login,new Pbkdf2PasswordHasher().Hash(password));
+ var character=await chars.CreateAsync(owner,"Reborn"+token[..7],PlayableClass.WaterTaoist)??throw new Exception("character seed");
+ await using(var db=new NpgsqlConnection(conn)){
+  await db.OpenAsync();
+  await using var level=new NpgsqlCommand("UPDATE characters SET level=110 WHERE realm_id='gmtest' AND character_id=$1",db);
+  level.Parameters.AddWithValue(character.Id);if(await level.ExecuteNonQueryAsync()!=1)throw new Exception("level seed");
+  await using var skills=new NpgsqlCommand("INSERT INTO gmtest_reborn_skill_state(realm_id,character_id,skill_name) SELECT 'gmtest',$1,skill FROM unnest(ARRAY['Cure','HealingRain','Stigma']) AS skill",db);
+  skills.Parameters.AddWithValue(character.Id);if(await skills.ExecuteNonQueryAsync()!=3)throw new Exception("skills seed");
+ }
+ var drop=items.TryCreateDrop(new TestDropIntent(Guid.NewGuid(),character.Id,GmtestMaps.TrainingGround,5,5))??throw new Exception("fixture item");
+ var pickup=items.TryPickup(character.Id,drop.ItemId,GmtestMaps.TrainingGround,16,(_,_)=>true)??throw new Exception("fixture pickup");
+ var equipped=items.TryMoveEquipment(character.Id,pickup.ItemId,pickup.Revision,true,16)??throw new Exception("fixture equip");
+ File.WriteAllText(args[1],JsonSerializer.Serialize(new Fixture(login,password,owner,character.Id,equipped.ItemId,equipped.Revision)));
+ Console.WriteLine("REBORN_FIXTURE_SEEDED level=110 equipment=1 skills=3");
+}else{
+ var f=JsonSerializer.Deserialize<Fixture>(File.ReadAllText(args[1]))!;
+ using var doc=JsonDocument.Parse(File.ReadAllText(args[2]));var p=doc.RootElement;
+ var character=await chars.SelectAsync(f.AccountId,f.CharacterId)??throw new Exception("character missing");
+ var inventory=items.ReadInventory(f.CharacterId)!;
+ var skills=(await chars.ReadGmtestRebornSkillsAsync(f.AccountId,f.CharacterId))!.ToDictionary(s=>s.Skill,s=>s.Retained);
+ if(p.GetProperty("characterId").GetGuid()!=f.CharacterId||p.GetProperty("itemId").GetGuid()!=f.ItemId||
+ character.Class!=PlayableClass.Ninja||character.Level!=15||character.Experience!=0||character.CompletedRebirths!=1||
+ inventory.Length!=1||inventory[0].ItemId!=f.ItemId||inventory[0].Revision!=f.Revision+1||
+ items.ReadEquipment(f.CharacterId)!.Length!=0||items.ReadWarehouse(f.CharacterId)!.Length!=0||
+ skills.Count!=3||skills["Cure"]!=true||skills["Stigma"]!=true||skills["HealingRain"]!=false||
+ chars.ReadGmtestPosition(f.CharacterId)!=new CharacterWorldPosition(1002,p.GetProperty("x").GetInt32(),p.GetProperty("y").GetInt32()))throw new Exception("durability mismatch");
+ Console.WriteLine("REBORN_POSTGRES_PASS sameCharacter=true count=1 level=15 exp=0 sameEquipmentId=true revision="+inventory[0].Revision+" Cure=true Stigma=true HealingRain=false");
+}
+record Fixture(string Login,string Password,string AccountId,Guid CharacterId,Guid ItemId,long Revision);

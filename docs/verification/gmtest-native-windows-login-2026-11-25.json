@@ -377,5 +377,99 @@
       "Native Reborn and Market Jump not part of this acceptance."
     ],
     "reproductionNote": "Adapted existing native composition and Chrome CDP/trade probes using local pinned map routes and disposable database. No product runtime changes, credentials, original assets or new gameplay owner."
+  },
+  "combinedRebornWindowsBrowser20261126": {
+    "status": "TESTED (bounded first-Reborn cross-client GMTest)",
+    "source": "8fdbf857c7a521025082f1b22aa1138f023f2d60",
+    "sourceTree": "f7b320c28cc39dd9e9a3b58cfa6db0ce18e7eb9d",
+    "priorCi": {
+      "run": 45884883111,
+      "job": 140132997962,
+      "conclusion": "success",
+      "dotnetTests": 193,
+      "reasonNotRerun": "Evidence-only checkpoint, same 96 runtime/config source blobs"
+    },
+    "windows": {
+      "device": "Ambaroski",
+      "sourceFilesVerified": 96,
+      "expected": 96,
+      "buildWarnings": 0,
+      "buildErrors": 0,
+      "actualWinFormsControlEvents": true,
+      "actualChromeCdpClicks": true,
+      "realPostgreSQL": true,
+      "realServerProcess": true,
+      "pinnedLocal5517Collision": true,
+      "initialFixture": {
+        "class": "WaterTaoist",
+        "level": 110,
+        "skills": [
+          "Cure",
+          "HealingRain",
+          "Stigma"
+        ],
+        "equippedItems": 1
+      },
+      "firstAttempt": {
+        "status": "FAIL",
+        "reason": "Test incorrectly expected six available classes with bounded skill retention enabled; policy only supports WaterTaoist to Ninja first Reborn. Corrected test only."
+      },
+      "result": {
+        "class": "Ninja",
+        "level": 15,
+        "experience": 0,
+        "rebirths": 1,
+        "sameCharacterId": true,
+        "sameEquipmentId": true,
+        "revisions": [
+          1,
+          2
+        ],
+        "equipmentEmpty": true,
+        "inventoryExclusive": true,
+        "confirmationRequired": true,
+        "worldLeaseReleased": true,
+        "nativeReconnect": true,
+        "browserReconnect": true,
+        "secondRebornEligibilityDenied": true,
+        "position": [
+          1002,
+          431,
+          380
+        ],
+        "retained": {
+          "Cure": true,
+          "Stigma": true,
+          "HealingRain": false
+        },
+        "independentPostgresReadback": true,
+        "exitCode": 0,
+        "runtimeSeconds": 8.58
+      },
+      "isolatedProcessesStopped": true,
+      "ownerServerUnchanged": true,
+      "localSnapshotGitCheckout": false
+    },
+    "fingerprints": {
+      "serverDll": "abdd005189ce79f2da3cb5291d155c84cdab3c10b4719140bc84bb670e95afac",
+      "clientDll": "a701b69008a55941be8fdd2866dc12c9a4c66ed52c0d4fd7234650aab6ccf616",
+      "proof": "22dd6aadb99198d793a87d06ff79dcfba7117bf3b313f149ef4bef0971010be3",
+      "snapshotManifest": "1885610e82001f8c52b3b8b53ac9873b986b96be435efcc49041a0744a28f111",
+      "reproductionSources": {
+        "docs/verification/gmtest-combined-reborn-native-probe.cs.txt": "3827db98a1172c8a6ddee000fd67c6de604e7159ea9e1bf47ee5fa4a324c0f27",
+        "docs/verification/gmtest-combined-reborn-seed.cs.txt": "1a4e9c8438ca55a6877e9634f3cd4ca123fd69d2fddcddef04b2a1a53e04c288",
+        "docs/verification/gmtest-combined-reborn-browser.cjs.txt": "1b7d7b41dafef0d9f07bafdf1f58639a6719edcc17990629068784dcf8cd9467",
+        "docs/verification/gmtest-combined-reborn-runner.cjs.txt": "659810db92f3c04fbbfa7cf770c8d6313d047f9836b1ed32df1b32bc25a99f0b"
+      },
+      "existingProbeProject": "docs/verification/gmtest-combined-native-probe.csproj.txt"
+    },
+    "limits": [
+      "Seeded level and learned skills in disposable fixture; no production leveling or Reborn equipment/skill formulas.",
+      "Retained skill records verified by Characters owner, not active casting in combined realm. Combined market hunting currently disallows retained skill casting configuration.",
+      "Only first Water Taoist to Ninja with skill-retention fixture; second Reborn eligibility checked, not executed.",
+      "Existing Reborn UI wording 'character-only' does not describe optional equipment/skill effects accurately.",
+      "Original Conquer client login and native Market Jump not tested here."
+    ],
+    "reproductionNote": "Retry runner expects its own stopped disposable PostgreSQL cluster and private password file; fresh database/account each retry. No credentials or owner data archived."
   }
 }

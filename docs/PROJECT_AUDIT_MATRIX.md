@@ -1,5 +1,7 @@
 # Classic Evolution — project audit matrix
 
+> **2026-11-26 combined first Reborn follow-up:** Physical Windows and Chrome acceptance passed Water Taoist level 110→Ninja level 15, first Reborn count 1, same equipment ID revision 1→2 returned to inventory, retained Cure/Stigma and excluded HealingRain confirmed by PostgreSQL. Both GUIs show second-Reborn level 130 requirement. No runtime changes; active retained skill casting, complete lineage support, second-Reborn execution, native Market Jump and original client login remain open. See STATUS and native verification record.
+
 > **2026-11-26 cross-client composed trade follow-up:** Exact PR #104 runtime verified on Windows and Chrome with real PostgreSQL. An earned +1 item transferred through existing Trade after cross-map acceptance denial and same-map consent, revision 0→1→2, same ID, exclusive recipient ownership after both reconnect. No runtime changes or redundant CI rerun. Native Reborn/Market Jump and original client login remain open. See STATUS and native verification record.
 
 > **2026-11-26 PR #104 Windows composition follow-up:** Native GMTest Composition target/donor controls now pass earned item +1, consumption confirmation, out-of-range denial and same-ID/revision persistence on actual Windows with PostgreSQL. 193 CI checks pass. No production points or Plus Stone issuance added. Native combined cross-client trade, Reborn and Market Jump acceptance remain open; original Conquer login remains BLOCKED. See STATUS and native verification record.
