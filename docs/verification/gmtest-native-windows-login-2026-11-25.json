@@ -140,5 +140,89 @@
       }
     },
     "reproductionNote": "Archived test-only sources retain their original isolated local fixture paths. Runner is the corrected retry using an already initialized, stopped, isolated test cluster; do not point it at owner data. Account and DB credentials are generated/read only in private local files and never committed. No new project added to solution."
+  },
+  "marketTravelWindows20261126": {
+    "status": "TESTED / MERGED (bounded native GUI)",
+    "pr": 103,
+    "source": "e38535c2291ff1b28c174f5b868fe6ce70279675",
+    "finalSource": "8c9a35cf5a458099df2056dbdff34f11d9a8bef9",
+    "merge": "9f2060b69c6ce3b3773c017e8f7ef395f0605a12",
+    "tree": "ee4813303083db228c95f35396b68cca674df2f3",
+    "ci": {
+      "run": 45884057086,
+      "job": 140130264154,
+      "checkout": "00034f97a303bf2269fe20e2b7c74be5c6541bfe",
+      "conclusion": "success",
+      "dotnetTests": 193,
+      "windowsBuild": true,
+      "artifact": 15148328078,
+      "artifactBytes": 1076055,
+      "artifactDigest": "9b55a4a220d5d2d90e41eb90c0cd2ed0af4e20adfbeba4a074c7241db0760d0f",
+      "archiveEntries": 34,
+      "archiveSha256": "528b640cbd230cdee0acf20e52b8cc7213dd6073ccb14e0beb13ad52759bec4d"
+    },
+    "windows": {
+      "device": "Ambaroski",
+      "sourceFilesVerified": 96,
+      "expected": 96,
+      "buildWarnings": 0,
+      "buildErrors": 0,
+      "actualWinForms": true,
+      "actualControlEvents": true,
+      "realPostgreSQL": true,
+      "realServerProcess": true,
+      "pinnedLocal5517Collision": true,
+      "families": [
+        "Meteor",
+        "DragonBall"
+      ],
+      "route": [
+        1002,
+        1036,
+        1002
+      ],
+      "walkingSteps": [
+        70,
+        41,
+        68
+      ],
+      "inventoryBefore": 16,
+      "inventoryPacked": 7,
+      "inventoryAfter": 16,
+      "newUnits": 10,
+      "unchangedFillers": 6,
+      "closedDialogueCleared": true,
+      "marketReconnect": true,
+      "returnReconnect": true,
+      "returnPosition": [
+        429,
+        378
+      ],
+      "exitCode": 0,
+      "runtimeSeconds": 178.02,
+      "serverStopped": true,
+      "postgresStopped": true,
+      "ownerServerUnchanged": true
+    },
+    "fingerprints": {
+      "serverDll": "95e15f1962a838e2394a3513b083ea12a7b79f8b4a80e3496540f1926008f335",
+      "clientDll": "68c117e5051fb952f3b45c1c104c1be74cdad35f08da1696c5d69b53d387daa0",
+      "meteorProof": "367aadb5234ee5286ace1230de6110d59e42b3bc0606023be11ed590f232ce91",
+      "dragonBallProof": "a14cf6d79a37858281d98f34a8daee5965025146dd21b2633ca17d5e02e97630",
+      "snapshotManifest": "97752ca120f8ea218323826224c370b42d1aeb95476faf2c436c3654921bf3ef",
+      "routes": "6484578eeb332a19f7af319442e3b7412ebc4559105f327370d777cc6434d8e5",
+      "reproductionSources": {
+        "docs/verification/gmtest-native-market-probe.cs.txt": "c3d957a4cc08b641647fce73aa0d51f2c27754a3b813da67a2664348953f64a6",
+        "docs/verification/gmtest-native-market-seed.cs.txt": "0c182d594b7c34e19aa916ea07c1ed44b1882631c38cdab57d6421bbb0b4c8fb",
+        "docs/verification/gmtest-native-market-runner.cjs.txt": "28581c0974a5e9c64edd5c083bb87411cde34b634f643d2442d424893040d787"
+      },
+      "existingProbeProject": "docs/verification/gmtest-combined-native-probe.csproj.txt"
+    },
+    "limits": [
+      "Seeded units; not production drops or prices.",
+      "Existing native GMTest WinForms control events, not manual mouse gameplay or original Conquer binary.",
+      "No Market artwork, canonical 5165 travel layout, composition GUI, native trade/Reborn reacceptance or live deployment claimed."
+    ],
+    "reproductionNote": "Archived test-only sources use separate disposable cluster and local pinned map data. Reuse the existing probe project and regenerate routes through the existing seed routes mode; no credentials or assets committed."
   }
 }

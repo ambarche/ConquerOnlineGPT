@@ -1,0 +1,65 @@
+﻿using ClassicEvolution.Accounts;
+using ClassicEvolution.Authentication;
+using ClassicEvolution.Characters;
+using ClassicEvolution.Gameplay;
+using ClassicEvolution.Gameplay.Items;
+using ClassicEvolution.Items.Postgres;
+using System.Text.Json;
+using ClassicEvolution.World;
+if(args[0]=="routes"){
+ var root=@"D:\CQ GPT\5517 client";
+ var entry=TwinCityWorldEntryLoader.LoadVerified5517Client(root,out var twin);
+ _=TwinCityWorldEntryLoader.LoadVerifiedMarket5517Client(root,out var market);
+ var arrival=TwinCityWorldEntryLoader.ValidateMarketTravelForGmtest(twin,market);
+ static (string[] Steps,(int X,int Y) End) Route(DMapFloor floor,(int X,int Y) from,(int X,int Y) npc){
+ var queue=new Queue<(int X,int Y)>();
+ var previous=new Dictionary<(int X,int Y),((int X,int Y) Parent,string Direction)>{{from,(from,"")}};
+ queue.Enqueue(from);
+ while(queue.TryDequeue(out var p)){
+ if(Math.Abs(p.X-npc.X)+Math.Abs(p.Y-npc.Y)<=1 && floor.Elevation(p.X,p.Y)==floor.Elevation(npc.X,npc.Y)){
+ var end=p;var steps=new List<string>();
+ while(p!=from){var prev=previous[p];steps.Add(prev.Direction);p=prev.Parent;}
+ steps.Reverse();return(steps.ToArray(),end);
+ }
+ foreach(var(dx,dy,direction)in new(int,int,string)[]{(1,0,"east"),(-1,0,"west"),(0,1,"south"),(0,-1,"north")}){
+ var next=(X:p.X+dx,Y:p.Y+dy);
+ if(floor.IsTileAccessible(next.X,next.Y)&&floor.Elevation(next.X,next.Y)==floor.Elevation(p.X,p.Y)&&previous.TryAdd(next,(p,direction)))queue.Enqueue(next);
+ }}
+ throw new InvalidDataException("No route");
+ }
+ var c=Route(twin,(entry.X,entry.Y),(435,440));var l=Route(market,(arrival.X,arrival.Y),(182,183));var r=Route(market,l.End,(215,220));
+ File.WriteAllText(args[1],JsonSerializer.Serialize(new{toConductress=c.Steps,toLee=l.Steps,toController=r.Steps}));
+ Console.WriteLine($"ROUTES_PASS {c.Steps.Length}/{l.Steps.Length}/{r.Steps.Length}");return;
+}
+var connection=Environment.GetEnvironmentVariable("CLASSIC_EVOLUTION_GMTEST_DATABASE") ?? throw new Exception("Missing isolated DB");
+var mode=args[0]; var path=args[1];
+await using var accounts=await PostgresAccountStore.OpenAsync(connection,"gmtest");
+await using var chars=await PostgresCharacterStore.OpenAsync(connection,"gmtest");
+await using var items=await PostgresItemStore.OpenAsync(connection,"gmtest");
+if(mode=="seed"){
+ var records=new List<Fixture>();
+ foreach(var family in new[]{ScrollFamily.Meteor,ScrollFamily.DragonBall}){
+  var token=Guid.NewGuid().ToString("N"); var login="market-"+token[..12];var password=Guid.NewGuid().ToString("N");
+  var owner=await accounts.CreateAsync(login,new Pbkdf2PasswordHasher().Hash(password));
+  var id=(await chars.CreateAsync(owner,"M"+token[..12],PlayableClass.Trojan))!.Id;
+  var rule=ScrollConversionPolicy.Recipe(family,ScrollDirection.Pack)!.Value;
+  for(int i=0;i<16;i++){
+   var item=items.TryCreateDrop(new TestDropIntent(Guid.NewGuid(),id,GmtestMaps.TrainingGround,5,5,i<10?rule.Input:GmtestItemTemplate.TestAccessory)) ?? throw new Exception("Seed failed");
+   _=items.TryPickup(id,item.ItemId,GmtestMaps.TrainingGround,16,(_,_)=>true) ?? throw new Exception("Pickup failed");
+  }
+  var inv=items.ReadInventory(id)!;
+  if(inv.Length!=16) throw new Exception("Seed count");
+  records.Add(new(login,password,id,family,inv.Where(i=>i.Template==rule.Input).Select(i=>i.ItemId).ToArray(),inv.Where(i=>i.Template!=rule.Input).Select(i=>i.ItemId).Order().ToArray()));
+ }
+ File.WriteAllText(path,JsonSerializer.Serialize(records));Console.WriteLine("MARKET_SEED_PASS families=2 items=32");
+}else if(mode=="verify"){
+ foreach(var f in JsonSerializer.Deserialize<Fixture[]>(File.ReadAllText(path))!){
+  var rule=ScrollConversionPolicy.Recipe(f.Family,ScrollDirection.Pack)!.Value;
+  var inv=items.ReadInventory(f.Id)!;
+  if(inv.Length!=16 || inv.Count(i=>i.Template==rule.Input)!=10 || inv.Any(i=>f.Inputs.Contains(i.ItemId)) ||
+     !inv.Where(i=>i.Template!=rule.Input).Select(i=>i.ItemId).Order().SequenceEqual(f.Fillers))throw new Exception("Conservation failed");
+  if(chars.ReadGmtestPosition(f.Id)!=new CharacterWorldPosition(1002,429,378))throw new Exception("Return position not durable"); Console.WriteLine("MARKET_TRAVEL_DATABASE_PASS "+f.Family+" count=16 newUnits=10 unchangedFillers=6 map=1002 position=429,378");
+ }
+}else throw new Exception("Unknown mode");
+record Fixture(string Login,string Password,Guid Id,ScrollFamily Family,Guid[] Inputs,Guid[] Fillers);
+
