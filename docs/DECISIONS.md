@@ -19,7 +19,7 @@ Status meanings:
 | D-001 | Classic 5165 gameplay and atmosphere; 5165-style Jump | CONFIRMED | Owner correction 2026-11-25 supersedes the earlier 5065 jump target. Client/wire remains independent; 5165 jump constants still need measurement |
 | D-002 | Six classes, Taoist level 40 branch, max 2 Reborn, free Reborn class choice, display-only potency; original +9/-5 equipment envelope amended by D-070 | CONFIRMED / IMPLEMENTED / TESTED bounded rules | Existing domain/runtime +9/-5 guards remain tested; future stage extension not implemented |
 | D-003 | Final server foundation: legacy adaptation, fresh-core transfer or evidence-backed hybrid | UNDER REVIEW; fresh foundation IMPLEMENTED / TESTED | Earlier fresh-core selection was reopened by the owner. Preserve the 20 projects; compare reuse before further implementation |
-| D-004 | No blind wholesale legacy merge or duplicate gameplay engines | CONFIRMED | Reuse is encouraged only after static/runtime, dependency, license, data-model and protocol verification |
+| D-004 | No blind wholesale legacy merge or duplicate gameplay engines | CONFIRMED | Reuse-first is mandatory under D-073; static/runtime, dependency, license, data-model and protocol verification remain required |
 | D-005 | Client evaluation order: 5517 primary practical candidate, modified 5987 reserve; final client remains open | CONFIRMED order / final selection UNDER REVIEW | Owner approved 2026-11-16; no real-client handshake/login |
 | D-006 | Evolution Stage 1–5 cap/Reborn table | PROPOSED | Values remain unapproved; community/readiness governance is separately confirmed in D-027 |
 | D-007 | Persistent characters; no routine wipes | CONFIRMED | Migrations/rollback/backup must replace wipe-based operations |
@@ -88,6 +88,8 @@ Status meanings:
 | D-070 | Initial staged envelope ends at +9/-5; later progressively unlock +10, +11, +12 and Minus -7 (legal Minus tiers 0/-1/-3/-5/-7 under D-072), absolute future cap +12/-7 | CONFIRMED direction; exact stage table UNDER REVIEW | Supersedes permanent +9/-5 exclusion. D-027 readiness/community governance; no all-at-once activation, no wipe, no free item grants. Existing runtime hard caps remain until tested migration |
 | D-071 | Plus Stones are issued only as approved event rewards, never from hunting or Auto Hunt; event reward tier is stage-configurable | CONFIRMED; implementation pending | Initial +1 Stone is an example; exact tiers, quantities, eligible events and reward budget UNDER REVIEW. No other issuance source authorized; legitimate items follow approved trade policy |
 | D-072 | Legal Minus magnitudes 0/1/3/5/7 only; -1 via eligible Reborn, Super Tortoise Gem or very rare applicable equipment hunting; -3/-5 via Super Tortoise Gem or very rare weapon-only hunting; -7 gem-only | CONFIRMED; implementation pending | -5 weapons rarest Minus hunting category. No -2/-4/-6; all sources obey active stage. Exact gem quantities, probabilities, eligible Reborn items and classic mechanics UNDER REVIEW |
+
+| D-073 | Mandatory existing-source-first gate for every feature and defect | CONFIRMED | Check current implementation and relevant saved sources/clients; reuse, repair, check alternatives, adapt. If no usable lawful compatible solution remains, report evidence and obtain explicit owner approval before fresh feature implementation. Preserve existing owners, prior specific approvals, trust/rights and functional acceptance gates. General continue approval is not a waiver. |
 
 ## Recorded owner decisions
 

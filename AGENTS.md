@@ -25,6 +25,25 @@ tests or analyses without cause. After a verified logical slice, update
 `STATUS.md`, record the next exact action and create a Git checkpoint; do not
 start the following phase without explicit approval.
 
+- D-073 — Mandatory existing-source-first gate for every feature, defect and
+  integration (server, clients, launcher, patcher, data and assets). Before
+  writing replacement or new functionality, check the current repository,
+  existing module owner, saved evidence and relevant available source/client
+  candidates. Reuse a working lawful implementation first; if broken, attempt
+  a focused repair; if repair is impractical, check alternative existing
+  candidates; then adapt compatible verified parts within the existing owner.
+  Do not restart inventories or repeat successful checks without cause.
+  If no usable solution remains (missing, incompatible, unsafe, unlicensed
+  or not reasonably repairable), stop before fresh feature implementation.
+  Report the feature, candidates/files checked, concrete gap/blocker, proposed
+  minimal build and acceptance test; obtain explicit owner approval for that
+  specific fresh-build scope. General permission to continue does not waive
+  this gate. Existing specific approvals remain valid only within their scope.
+  Record the reuse/repair/alternative/adapt/build decision and evidence in
+  the existing STATUS/evidence matrix; do not create parallel owners or
+  duplicate tracking documents. License, trust, protocol, gameplay, database,
+  security and runtime gates remain mandatory. No blind merge, untrusted
+  execution, binary bypass, or unapproved third-party distribution.
 - D-067: Deliver the complete standard Classic 5165 Conquer gameplay baseline,
   not merely the features the owner has explicitly named. Owner-approved
   Evolution features are additive where absent, or explicit modifications where

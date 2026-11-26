@@ -67,6 +67,19 @@ main core. Existing sources must be evaluated for safe reuse before more server
 behavior is recreated. No blind folder merge is allowed: version labels, shared
 packet IDs, code presence and author claims are not runtime or license proof.
 
+### Mandatory existing-source-first development — CONFIRMED (D-073)
+
+For each feature or defect, inspect the current owner and relevant saved
+source/client evidence before creating code. Prefer working reuse, focused
+repair, alternative existing implementations, then adaptation of compatible
+parts. If none is usable, report the concrete gap, candidates checked, reason
+for rejection, minimal proposed build and acceptance test. Obtain explicit
+owner approval for that fresh feature before implementing it. Prior specific
+approvals remain bounded; general continuation does not waive the gate.
+Use the existing STATUS and evidence matrix to record decisions without
+repeating completed audits. No duplicate owners, unsafe execution, copying
+without rights, security bypass or change to approved gameplay.
+
 ## Player-facing language — CONFIRMED
 
 All player-visible content and interfaces use English: Windows and future Browser

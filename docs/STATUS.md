@@ -1,3 +1,10 @@
+## Mandatory reuse-first implementation gate — CONFIRMED (2026-11-26)
+
+- Owner clarified D-073: existing functional code/client/source first, repair broken functionality, seek existing alternatives if repair is impractical, then adapt compatible verified components. Where no usable solution exists, explain the concrete gap and seek specific approval before new feature implementation. This applies to all project surfaces; prior specific authorizations remain bounded.
+- Remote read-only directory check on Ambaroski confirmed existing 5517 client, Albetros1.1 source and ClientCandidates directories. Directory presence alone does not prove compatibility, safety, completeness or rights.
+- Updated AGENTS, DECISIONS, PROJECT_SPEC and ROADMAP; existing module ownership and all gameplay decisions preserved. Documentation-only change; no runtime code, dependencies, assets, secrets, database changes, build or test claims.
+- Next exact action: for the pending active Stage/discrete Minus/composition progress/event-only Plus Stone slice, inspect the existing Items/Progression owners and relevant saved composition/reward references; identify reusable/repairable parts and report any actual fresh-build gap for approval before implementation. Original-client selection remains unresolved; no new candidate or deployment approved.
+
 ## Plus Stone event sourcing and discrete Minus progression — CONFIRMED (2026-11-26)
 
 - Owner clarified D-071: Plus Stones are event rewards only, never manual or Auto Hunt drops. Initial +1 Stone is an example; later event rewards may be changed via validated versioned stage-aware configuration. No rates, quantities or reward table invented.
