@@ -204,6 +204,7 @@ async function main(){
     await ev("document.querySelector('[name=login]').value="+JSON.stringify(process.env.CQ_NPC_LOGIN)+";document.querySelector('[name=password]').value="+JSON.stringify(process.env.CQ_NPC_PASSWORD));
     await click('#login-form button');
     await until("document.querySelector('#status').textContent==='Create your character.'",'authentication');
+    assert(await ev("document.body.dataset.screen==='character' && getComputedStyle(document.querySelector('#login-form')).display==='none'"),'login hidden on character screen');
     await ev("document.querySelector('[name=name]').value="+JSON.stringify(process.env.CQ_NPC_NAME));
     await click('#create-character button');
     await until("document.querySelector('#status').textContent==='Character ready to select.'",'create');
@@ -211,6 +212,12 @@ async function main(){
     await until("!document.querySelector('#enter-world').hidden",'select');
     await click('#enter-world');
     await until("!document.querySelector('#world-view').hidden && !!document.querySelector('[data-npc-id]')",'entry and NPC');
+    assert(await ev("document.body.dataset.screen==='world' && document.body.dataset.debug==='off' && getComputedStyle(document.querySelector('#login-form')).display==='none' && getComputedStyle(document.querySelector('#select-character')).display==='none' && document.querySelector('#collision-details').open"),'gameplay shell and collision-only fallback');
+    await click('#debug-toggle');
+    assert(await ev("document.body.dataset.debug==='on' && document.querySelector('#debug-toggle').getAttribute('aria-pressed')==='true'"),'diagnostics opt-in');
+    await click('#debug-toggle');
+    assert(await ev("document.body.dataset.debug==='off' && document.querySelector('#collision-details').open"),'fallback remains usable without art');
+    console.log('GAMEPLAY_SHELL_CHROME_PASS login/character/world separation, debug toggle, no-art fallback');
     await until("!document.querySelector('#silver-balance').hidden && document.querySelector('#silver-balance').textContent==='Silver: 0'",'initial authoritative Silver');
     await clickNpc();
     await until("document.querySelector('#status').textContent.includes('NPC unavailable') && document.querySelector('#npc-dialogue').hidden",'far canvas click denied');
@@ -417,6 +424,9 @@ async function main(){
     console.log('SALE_CHROME_PASS');
     await click('#leave-world');
     await until("document.querySelector('#world-view').hidden && document.querySelector('#npc-dialogue').hidden && !document.querySelector('[data-npc-id]')",'leave clears dialogue and target');
+    assert(await ev("document.body.dataset.screen==='character' && getComputedStyle(document.querySelector('#login-form')).display==='none'"),'leave returns to selection');
+    await click('#sign-out');
+    await until("document.body.dataset.screen==='login' && getComputedStyle(document.querySelector('#login-form')).display!=='none' && document.querySelector('#character-panel').hidden",'sign out returns to login');
     const version=await call('Browser.getVersion');
     console.log('NPC_CHROME_PASS '+version.product+' canvas click denied/accepted, Talk, Close, movement and leave; PNG '+bytes.length+' bytes');
   }finally{
