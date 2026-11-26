@@ -172,7 +172,7 @@ public sealed partial class PostgresItemStore
                     row.GetInt32(2),row.GetInt32(3),
                     row.GetInt32(1)==(int)GmtestItemTemplate.EventPlusStoneFixture && !row.IsDBNull(4)) : null;
             }
-            if (ReadOwnedInventory(target) is not { } current || current.Metadata is null || current.Plus>=ItemUpgrades.MaximumPlus) return null;
+            if (ReadOwnedInventory(target) is not { } current || current.Metadata is null || current.Plus>=_upgradeStage.PlusCap) return null;
             int previous=current.Plus;
             int resultPlus, resultProgress=0;
             if (threshold==0)
@@ -189,6 +189,7 @@ public sealed partial class PostgresItemStore
                 resultPlus=total==threshold ? previous+1 : previous;
                 resultProgress=total==threshold ? 0 : (int)total;
             }
+            if (!_upgradeStage.AllowsPlus(resultPlus)) return null;
             foreach (var donor in ordered)
                 if (ReadOwnedInventory(donor) is not { } input ||
                     !(threshold>0 && input.EventStone || CompositionCompatibility.Allows(current.Metadata,input.Metadata))) return null;

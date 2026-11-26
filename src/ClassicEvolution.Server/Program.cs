@@ -639,10 +639,13 @@ internal static class AuthoritativeServerBootstrap
         await using PostgresCharacterStore characters = await PostgresCharacterStore.OpenAsync(
             databaseConnection, realm.RealmId).ConfigureAwait(false);
         rewardStore = characters;
-        await using var items = testDrop ? await PostgresItemStore.OpenAsync(databaseConnection, realm.RealmId) : null;
+        // Reuse the existing versioned configuration owner; the bootstrap
+        // exposes no activation endpoint and keeps the current tested envelope.
+        var upgradeStage = CreateBootstrapUpgradeStage();
+        await using var items = testDrop ? await PostgresItemStore.OpenAsync(databaseConnection, realm.RealmId, upgradeStage) : null;
         itemStore = items;
         await using var rebornOnlyItems = rebornEquipmentCapacity.HasValue && items is null
-            ? await PostgresItemStore.OpenAsync(databaseConnection, realm.RealmId) : null;
+            ? await PostgresItemStore.OpenAsync(databaseConnection, realm.RealmId, upgradeStage) : null;
         var rebornEquipmentStore = rebornEquipmentCapacity.HasValue ? items ?? rebornOnlyItems : null;
         await using var silver = testSilver.HasValue ? await PostgresSilverLedger.OpenAsync(databaseConnection, realm.RealmId) : null;
         silverLedger = silver;
@@ -805,6 +808,31 @@ internal static class AuthoritativeServerBootstrap
             GC.KeepAlive(_authentication);
             return ValueTask.CompletedTask;
         }
+    }
+
+    private static UpgradeStageLimits CreateBootstrapUpgradeStage()
+    {
+        var manager = new VersionedConfigurationManager(
+            [
+                new("equipment.plusCap", 0, ItemUpgrades.MaximumPlus, ConfigurationReloadMode.RestartRequired),
+                new("equipment.minusCap", 0, ItemUpgrades.MaximumDamageReductionMagnitude, ConfigurationReloadMode.RestartRequired)
+            ],
+            new Dictionary<string, int>
+            {
+                ["equipment.plusCap"] = ItemUpgrades.MaximumPlus,
+                ["equipment.minusCap"] = ItemUpgrades.MaximumDamageReductionMagnitude
+            },
+            new BootstrapReadOnlyConfigurationAuditSink());
+        var snapshot = manager.Current;
+        return new UpgradeStageLimits(snapshot.Version,
+            snapshot.Values["equipment.plusCap"], snapshot.Values["equipment.minusCap"]);
+    }
+
+    // Until persistent approval/readiness/audit activation exists, fail closed.
+    private sealed class BootstrapReadOnlyConfigurationAuditSink : IConfigurationAuditSink
+    {
+        public ValueTask AppendAsync(ConfigurationAuditEvent auditEvent, CancellationToken cancellationToken = default) =>
+            throw new InvalidOperationException("GMTest bootstrap configuration activation is not enabled.");
     }
 
     private sealed class BootstrapAuthenticationAuditSink : IAuthenticationAuditSink

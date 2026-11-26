@@ -2,6 +2,33 @@ namespace ClassicEvolution.Gameplay;
 
 public enum MinusAcquisitionSource { Reborn, SuperTortoiseGem, ManualHunt, AutoHunt }
 
+// Immutable server-owned limits for one configuration version. The current
+// storage ceiling still wins; no future-stage activation is implied.
+public sealed class UpgradeStageLimits
+{
+    public static UpgradeStageLimits CurrentEnvelope { get; } =
+        new(1, ItemUpgrades.MaximumPlus, ItemUpgrades.MaximumDamageReductionMagnitude);
+
+    public UpgradeStageLimits(long version, int plusCap, int minusCap)
+    {
+        if (version < 1) throw new ArgumentOutOfRangeException(nameof(version));
+        if (plusCap is < 0 or > ItemUpgrades.MaximumPlus)
+            throw new ArgumentOutOfRangeException(nameof(plusCap));
+        if (!ItemUpgrades.IsActiveDamageReductionMagnitude(minusCap))
+            throw new ArgumentOutOfRangeException(nameof(minusCap));
+        Version = version;
+        PlusCap = plusCap;
+        MinusCap = minusCap;
+    }
+
+    public long Version { get; }
+    public int PlusCap { get; }
+    public int MinusCap { get; }
+    public bool AllowsPlus(int plus) => plus >= 0 && plus <= PlusCap;
+    public bool AllowsMinus(int magnitude) =>
+        ItemUpgrades.IsActiveDamageReductionMagnitude(magnitude) && magnitude <= MinusCap;
+}
+
 /// <summary>
 /// Validated upgrade bounds. A displayed '-5' is reduction magnitude 5;
 /// it is not a negative Plus value. Damage formulas and client encoding are unspecified.
@@ -21,9 +48,10 @@ public readonly record struct ItemUpgrades
     // a reward roll, gem recipe, Reborn eligibility evaluator or grant authority.
     // Future -7 is intentionally inactive until the approved stage migration.
     public static bool AllowsMinusAcquisition(int magnitude, MinusAcquisitionSource source,
-        bool applicableEquipment, bool weapon, bool eligibleReborn = false)
+        bool applicableEquipment, bool weapon, bool eligibleReborn = false, UpgradeStageLimits? stage = null)
     {
-        if (!applicableEquipment || magnitude == 0 || !IsActiveDamageReductionMagnitude(magnitude)) return false;
+        var limits = stage ?? UpgradeStageLimits.CurrentEnvelope;
+        if (!applicableEquipment || magnitude == 0 || !limits.AllowsMinus(magnitude)) return false;
         return source switch
         {
             MinusAcquisitionSource.Reborn => magnitude == 1 && eligibleReborn,

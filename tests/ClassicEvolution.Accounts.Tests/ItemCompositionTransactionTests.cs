@@ -34,6 +34,49 @@ public sealed partial class BrowserLoginHttpTests
 
     [Fact]
     [Trait("Category", "RealDatabase")]
+    public async Task CompositionUsesServerStageSnapshotAndPreservesReplayUnderLowerCap()
+    {
+        string connection=Environment.GetEnvironmentVariable("CLASSIC_EVOLUTION_GMTEST_DATABASE")
+            ?? throw new InvalidOperationException("Real test PostgreSQL required.");
+        string suffix=Guid.NewGuid().ToString("N")[..12];
+        var hasher=new Pbkdf2PasswordHasher();
+        await using var accounts=await PostgresAccountStore.OpenAsync(connection,"gmtest");
+        string account=await accounts.CreateAsync("stage-"+suffix,hasher.Hash(Guid.NewGuid().ToString("N")));
+        await using var characters=await PostgresCharacterStore.OpenAsync(connection,"gmtest");
+        Guid owner=(await characters.CreateAsync(account,"U"+suffix,PlayableClass.Trojan))!.Id;
+        Guid target, first, second, spare;
+        Guid completedOperation=Guid.NewGuid();
+        GmtestCompositionReceipt completed;
+        // Lower values are isolated test fixtures only, not approved Evolution rows.
+        await using(var store=await PostgresItemStore.OpenAsync(connection,"gmtest",new UpgradeStageLimits(2,1,1)))
+        {
+            Guid Create()
+            {
+                var drop=store.TryCreateDrop(new TestDropIntent(Guid.NewGuid(),owner,GmtestMaps.TrainingGround,5,5))!;
+                Assert.NotNull(store.TryPickup(owner,drop.ItemId,GmtestMaps.TrainingGround,16,(_,_)=>true));
+                return drop.ItemId;
+            }
+            target=Create(); first=Create(); second=Create(); spare=Create();
+            Assert.Null(store.TryApplyGmtestComposition(owner,Guid.NewGuid(),new(target,0),[new(first,0)],2));
+            Assert.Equal(4,store.ReadInventory(owner)!.Length);
+            Assert.NotNull(store.TryAccumulateGmtestComposition(owner,Guid.NewGuid(),new(target,0),[new(first,0)],2));
+            completed=Assert.IsType<GmtestCompositionReceipt>(store.TryAccumulateGmtestComposition(
+                owner,completedOperation,new(target,1),[new(second,0)],2));
+            Assert.Equal((1,0,2L),(completed.Plus,completed.Progress,completed.Revision));
+            Assert.Null(store.TryAccumulateGmtestComposition(owner,Guid.NewGuid(),new(target,2),[new(spare,0)],1));
+            Assert.Equal(2,store.ReadInventory(owner)!.Length);
+        }
+        await using(var store=await PostgresItemStore.OpenAsync(connection,"gmtest",new UpgradeStageLimits(3,0,0)))
+        {
+            Assert.Equal(new ItemUpgrades(1,0),store.ReadGmtestUpgrades(owner,target));
+            Assert.Equal(completed,store.TryAccumulateGmtestComposition(owner,completedOperation,new(target,1),[new(second,0)],2));
+            Assert.Null(store.TryApplyGmtestComposition(owner,Guid.NewGuid(),new(spare,0),[new(target,2)],1));
+            Assert.Equal(2,store.ReadInventory(owner)!.Length);
+        }
+    }
+
+    [Fact]
+    [Trait("Category", "RealDatabase")]
     public async Task MinusTiersAreEnforcedInPersistedItemsWithoutChangingPlus()
     {
         string connection=Environment.GetEnvironmentVariable("CLASSIC_EVOLUTION_GMTEST_DATABASE")
