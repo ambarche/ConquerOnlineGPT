@@ -1,0 +1,42 @@
+{
+  "status": "CONFIRMED_ACTIVATED",
+  "scope": "private Conquer5517test VM, loopback only",
+  "baseCommit": "cc3a102b7c41d452a0ad7fde374b5d4a1ed34fbc",
+  "stagedPackage": "SharedWorld-f1c6b969",
+  "serverSha256": "8A46A32BFF6587A887D4F3017D711AD292CA96E5946820DD3723F98CB0A38E26",
+  "backup": {
+    "file": "gmtest_vm-before-sharedworld-20261125-194908.dump",
+    "bytes": 13742,
+    "sha256": "45403E775DB16D70C568607BBBCE8A787DFF620ECB22BC803C902CCBCA95CEED",
+    "catalogueLines": 40,
+    "listExit": 0
+  },
+  "serverBefore": 5992,
+  "serverAfter": 692,
+  "postgresPid": 10884,
+  "activationExit": 0,
+  "activationSeconds": 19.74,
+  "rollbackUsed": false,
+  "http": 200,
+  "terrainHttp": 200,
+  "characterHttp": 200,
+  "walkHttp": 200,
+  "inventoryEnabled": true,
+  "tradeEnabled": true,
+  "accountsBefore": 2,
+  "accountsAfter": 2,
+  "charactersBefore": 2,
+  "charactersAfter": 2,
+  "migrationsAfter": 14,
+  "loopbackPorts": [
+    18080,
+    9959,
+    15432
+  ],
+  "limits": [
+    "private fixture flags, not production gameplay balance",
+    "no new post-activation authenticated client UI proof",
+    "backup catalogue verified, not restored",
+    "original 5517 compatibility blocked"
+  ]
+}
