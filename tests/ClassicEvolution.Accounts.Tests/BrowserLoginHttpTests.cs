@@ -1068,6 +1068,7 @@ public sealed class BrowserLoginHttpTests
             string errors = await stderr;
             Assert.True(browser.ExitCode == 0, "Chrome NPC probe failed: " + errors);
             Assert.Contains("NPC_CHROME_PASS", output);
+            Assert.Contains("GAMEPLAY_SHELL_CHROME_PASS", output);
             Assert.Contains("COMBAT_CHROME_PASS", output);
             Assert.Contains("ITEMS_CHROME_PASS", output);
             Assert.Contains("SILVER_CHROME_PASS", output);
