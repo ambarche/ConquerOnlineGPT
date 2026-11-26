@@ -20,6 +20,7 @@ on:
       - main
     paths:
       - '.github/workflows/browser-login-ci.yml'
+      - 'tools/ClassicEvolution.WindowsLogin/**'
       - 'src/ClassicEvolution.Server/**'
       - 'src/ClassicEvolution.GMTest/**'
       - 'src/ClassicEvolution.Protocol5517/**'
@@ -35,6 +36,7 @@ on:
       - main
     paths:
       - '.github/workflows/browser-login-ci.yml'
+      - 'tools/ClassicEvolution.WindowsLogin/**'
       - 'src/ClassicEvolution.GMTest/**'
       - 'src/ClassicEvolution.Protocol5517/**'
       - 'tests/ClassicEvolution.Protocol5517.Tests/**'
