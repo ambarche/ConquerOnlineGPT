@@ -82,7 +82,7 @@ public sealed partial class PostgresItemStore
             long revision; bool inInventory,inWarehouse;
             using(var read=new NpgsqlCommand("""
                 SELECT revision,inventory_slot,warehouse_slot FROM gmtest_ground_items
-                WHERE realm_id='gmtest' AND character_id=$1 AND item_id=$2 AND sold_at_utc IS NULL FOR UPDATE
+                WHERE realm_id='gmtest' AND character_id=$1 AND item_id=$2 AND sold_at_utc IS NULL AND consumed_at_utc IS NULL FOR UPDATE
                 """,c,tx){CommandTimeout=3})
             {
                 read.Parameters.AddWithValue(NpgsqlDbType.Uuid,owner);

@@ -1,0 +1,168 @@
+using ClassicEvolution.Gameplay;
+using Npgsql;
+using NpgsqlTypes;
+
+namespace ClassicEvolution.Items.Postgres;
+
+public sealed record GmtestCompositionInput(Guid ItemId, long ExpectedRevision);
+public sealed record GmtestCompositionReceipt(Guid OperationId, Guid TargetId, long Revision, int Plus);
+
+public sealed partial class PostgresItemStore
+{
+    private const string CompositionSql = """
+        ALTER TABLE gmtest_ground_items ADD COLUMN plus integer NOT NULL DEFAULT 0 CHECK (plus BETWEEN 0 AND 9),
+            ADD COLUMN damage_reduction_magnitude integer NOT NULL DEFAULT 0 CHECK (damage_reduction_magnitude BETWEEN 0 AND 5),
+            ADD COLUMN consumed_at_utc timestamptz,
+            DROP CONSTRAINT gmtest_item_location,
+            ADD CONSTRAINT gmtest_item_location CHECK (
+                (sold_at_utc IS NULL AND consumed_at_utc IS NULL AND (
+                    (inventory_slot IS NULL AND equipment_slot IS NULL AND warehouse_slot IS NULL AND picked_at_utc IS NULL) OR
+                    (inventory_slot IS NOT NULL AND inventory_slot BETWEEN 0 AND 15 AND equipment_slot IS NULL AND warehouse_slot IS NULL AND picked_at_utc IS NOT NULL) OR
+                    (inventory_slot IS NULL AND equipment_slot='TestAccessory' AND equipment_slot IS NOT NULL AND warehouse_slot IS NULL AND picked_at_utc IS NOT NULL) OR
+                    (inventory_slot IS NULL AND equipment_slot IS NULL AND warehouse_slot IS NOT NULL AND warehouse_slot BETWEEN 0 AND 15 AND picked_at_utc IS NOT NULL)
+                )) OR
+                (((sold_at_utc IS NOT NULL AND consumed_at_utc IS NULL) OR
+                  (sold_at_utc IS NULL AND consumed_at_utc IS NOT NULL)) AND
+                    inventory_slot IS NULL AND equipment_slot IS NULL AND warehouse_slot IS NULL AND picked_at_utc IS NOT NULL));
+        CREATE TABLE gmtest_composition_receipts (
+            operation_id uuid PRIMARY KEY,
+            character_id uuid NOT NULL,
+            target_id uuid NOT NULL REFERENCES gmtest_ground_items(item_id) ON DELETE RESTRICT,
+            expected_revision bigint NOT NULL CHECK(expected_revision >= 0),
+            previous_plus integer NOT NULL CHECK(previous_plus BETWEEN 0 AND 8),
+            result_plus integer NOT NULL CHECK(result_plus BETWEEN 1 AND 9 AND result_plus > previous_plus),
+            donor_ids uuid[] NOT NULL,
+            donor_revisions bigint[] NOT NULL,
+            occurred_at_utc timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            CHECK(cardinality(donor_ids) BETWEEN 1 AND 15 AND cardinality(donor_ids)=cardinality(donor_revisions))
+        );
+        CREATE TABLE gmtest_composition_consumed (
+            item_id uuid PRIMARY KEY REFERENCES gmtest_ground_items(item_id) ON DELETE RESTRICT,
+            operation_id uuid NOT NULL REFERENCES gmtest_composition_receipts(operation_id) ON DELETE RESTRICT,
+            expected_revision bigint NOT NULL CHECK(expected_revision >= 0)
+        );
+        """;
+
+    // Private transaction fixture only. All rows in this owner currently describe the
+    // same synthetic TestAccessory. The trusted caller supplies the already-approved
+    // outcome and selected compatible donor set. No production recipe, chance, donor
+    // count, Plus Stone or client-facing mutation is implied.
+    public GmtestCompositionReceipt? TryApplyGmtestComposition(Guid owner, Guid operation,
+        GmtestCompositionInput target, IReadOnlyList<GmtestCompositionInput> donors, int resultPlus)
+    {
+        static bool Valid(GmtestCompositionInput input) =>
+            input.ItemId != Guid.Empty && input.ExpectedRevision >= 0 && input.ExpectedRevision < long.MaxValue;
+        if (owner == Guid.Empty || operation == Guid.Empty || !Valid(target) ||
+            donors.Count is < 1 or > 15 || resultPlus is < 1 or > ItemUpgrades.MaximumPlus) return null;
+        var ordered = donors.OrderBy(d => d.ItemId).ToArray();
+        if (ordered.Any(d => !Valid(d) || d.ItemId == target.ItemId) ||
+            ordered.Select(d => d.ItemId).Distinct().Count() != ordered.Length) return null;
+        Guid[] ids = ordered.Select(d => d.ItemId).ToArray();
+        long[] revisions = ordered.Select(d => d.ExpectedRevision).ToArray();
+        try
+        {
+            using var c = _source.OpenConnection();
+            using var tx = c.BeginTransaction();
+            if (!LockOwners(c, tx, owner, owner)) return null;
+            using (var replay = new NpgsqlCommand("""
+                SELECT character_id,target_id,expected_revision,result_plus,donor_ids,donor_revisions
+                FROM gmtest_composition_receipts WHERE operation_id=$1
+                """, c, tx) { CommandTimeout=3 })
+            {
+                replay.Parameters.AddWithValue(NpgsqlDbType.Uuid, operation);
+                using var row = replay.ExecuteReader();
+                if (row.Read())
+                    return row.GetGuid(0)==owner && row.GetGuid(1)==target.ItemId &&
+                        row.GetInt64(2)==target.ExpectedRevision && row.GetInt32(3)==resultPlus &&
+                        row.GetFieldValue<Guid[]>(4).SequenceEqual(ids) && row.GetFieldValue<long[]>(5).SequenceEqual(revisions)
+                        ? new(operation,target.ItemId,target.ExpectedRevision+1,resultPlus) : null;
+            }
+            int? ReadOwnedInventory(GmtestCompositionInput input)
+            {
+                using var read = new NpgsqlCommand("""
+                    SELECT plus FROM gmtest_ground_items i
+                    WHERE realm_id='gmtest' AND character_id=$1 AND item_id=$2 AND revision=$3
+                      AND inventory_slot IS NOT NULL AND sold_at_utc IS NULL AND consumed_at_utc IS NULL
+                      AND NOT EXISTS (SELECT 1 FROM gmtest_trade_offers o WHERE o.item_id=i.item_id AND o.state='Pending')
+                    FOR UPDATE
+                    """,c,tx){CommandTimeout=3};
+                read.Parameters.AddWithValue(NpgsqlDbType.Uuid,owner);
+                read.Parameters.AddWithValue(NpgsqlDbType.Uuid,input.ItemId);
+                read.Parameters.AddWithValue(NpgsqlDbType.Bigint,input.ExpectedRevision);
+                return read.ExecuteScalar() is int plus ? plus : null;
+            }
+            if (ReadOwnedInventory(target) is not int previous || resultPlus <= previous) return null;
+            foreach (var donor in ordered)
+                if (ReadOwnedInventory(donor) is null) return null;
+            using (var receipt = new NpgsqlCommand("""
+                INSERT INTO gmtest_composition_receipts
+                    (operation_id,character_id,target_id,expected_revision,previous_plus,result_plus,donor_ids,donor_revisions)
+                VALUES($1,$2,$3,$4,$5,$6,$7,$8)
+                """,c,tx){CommandTimeout=3})
+            {
+                receipt.Parameters.AddWithValue(NpgsqlDbType.Uuid,operation);
+                receipt.Parameters.AddWithValue(NpgsqlDbType.Uuid,owner);
+                receipt.Parameters.AddWithValue(NpgsqlDbType.Uuid,target.ItemId);
+                receipt.Parameters.AddWithValue(NpgsqlDbType.Bigint,target.ExpectedRevision);
+                receipt.Parameters.AddWithValue(NpgsqlDbType.Integer,previous);
+                receipt.Parameters.AddWithValue(NpgsqlDbType.Integer,resultPlus);
+                receipt.Parameters.AddWithValue(NpgsqlDbType.Array|NpgsqlDbType.Uuid,ids);
+                receipt.Parameters.AddWithValue(NpgsqlDbType.Array|NpgsqlDbType.Bigint,revisions);
+                if(receipt.ExecuteNonQuery()!=1) return null;
+            }
+            foreach (var donor in ordered)
+            {
+                using var consume = new NpgsqlCommand("""
+                    UPDATE gmtest_ground_items SET inventory_slot=NULL,consumed_at_utc=CURRENT_TIMESTAMP,revision=revision+1
+                    WHERE realm_id='gmtest' AND character_id=$1 AND item_id=$2 AND revision=$3
+                      AND inventory_slot IS NOT NULL AND sold_at_utc IS NULL AND consumed_at_utc IS NULL
+                    """,c,tx){CommandTimeout=3};
+                consume.Parameters.AddWithValue(NpgsqlDbType.Uuid,owner);
+                consume.Parameters.AddWithValue(NpgsqlDbType.Uuid,donor.ItemId);
+                consume.Parameters.AddWithValue(NpgsqlDbType.Bigint,donor.ExpectedRevision);
+                if(consume.ExecuteNonQuery()!=1) return null;
+                using var audit = new NpgsqlCommand("""
+                    INSERT INTO gmtest_composition_consumed(item_id,operation_id,expected_revision) VALUES($1,$2,$3)
+                    """,c,tx){CommandTimeout=3};
+                audit.Parameters.AddWithValue(NpgsqlDbType.Uuid,donor.ItemId);
+                audit.Parameters.AddWithValue(NpgsqlDbType.Uuid,operation);
+                audit.Parameters.AddWithValue(NpgsqlDbType.Bigint,donor.ExpectedRevision);
+                if(audit.ExecuteNonQuery()!=1) return null;
+            }
+            using var upgrade = new NpgsqlCommand("""
+                UPDATE gmtest_ground_items SET plus=$4,revision=revision+1
+                WHERE realm_id='gmtest' AND character_id=$1 AND item_id=$2 AND revision=$3
+                  AND inventory_slot IS NOT NULL AND sold_at_utc IS NULL AND consumed_at_utc IS NULL
+                """,c,tx){CommandTimeout=3};
+            upgrade.Parameters.AddWithValue(NpgsqlDbType.Uuid,owner);
+            upgrade.Parameters.AddWithValue(NpgsqlDbType.Uuid,target.ItemId);
+            upgrade.Parameters.AddWithValue(NpgsqlDbType.Bigint,target.ExpectedRevision);
+            upgrade.Parameters.AddWithValue(NpgsqlDbType.Integer,resultPlus);
+            if(upgrade.ExecuteNonQuery()!=1) return null;
+            tx.Commit();
+            return new(operation,target.ItemId,target.ExpectedRevision+1,resultPlus);
+        }
+        catch(NpgsqlException){return null;}
+        catch(TimeoutException){return null;}
+    }
+
+    public ItemUpgrades? ReadGmtestUpgrades(Guid owner, Guid item)
+    {
+        if(owner==Guid.Empty || item==Guid.Empty) return null;
+        try
+        {
+            using var cmd=_source.CreateCommand("""
+                SELECT plus,damage_reduction_magnitude FROM gmtest_ground_items
+                WHERE realm_id='gmtest' AND character_id=$1 AND item_id=$2 AND picked_at_utc IS NOT NULL
+                  AND sold_at_utc IS NULL AND consumed_at_utc IS NULL
+                """);
+            cmd.CommandTimeout=3;
+            cmd.Parameters.AddWithValue(NpgsqlDbType.Uuid,owner);
+            cmd.Parameters.AddWithValue(NpgsqlDbType.Uuid,item);
+            using var row=cmd.ExecuteReader();
+            return row.Read()?new ItemUpgrades(row.GetInt32(0),row.GetInt32(1)):null;
+        }
+        catch(NpgsqlException){return null;}
+        catch(TimeoutException){return null;}
+    }
+}
