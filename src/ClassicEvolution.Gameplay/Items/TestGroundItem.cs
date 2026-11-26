@@ -17,7 +17,8 @@ public sealed record TestGroundItem(Guid ItemId, TestDropIntent Intent)
 }
 
 public sealed record TestInventoryItem(Guid ItemId, int Slot, long Revision = 0,
-    GmtestItemTemplate Template = GmtestItemTemplate.TestAccessory);
+    GmtestItemTemplate Template = GmtestItemTemplate.TestAccessory,
+    int Plus = 0, int MinusMagnitude = 0, int CompositionProgress = 0, int CompositionThreshold = 0);
 
 public sealed record TestCombinedReward(int Level, long Experience, TestGroundItem Drop, long? Silver = null);
 

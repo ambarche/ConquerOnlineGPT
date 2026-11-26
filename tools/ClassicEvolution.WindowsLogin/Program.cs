@@ -86,8 +86,19 @@ internal sealed partial class LoginForm : Form
     private readonly HashSet<Guid> _ownedDrops = new();
     private sealed record GroundChoice(Guid Id,string Name,int X,int Y)
     { public override string ToString() => $"{Name} ({X}, {Y})"; }
-    private sealed record InventoryEntry(Guid Id,string Name,int Slot,long Revision)
-    { public override string ToString() => $"Slot {Slot+1}: {Name}"; }
+    private sealed record InventoryEntry(Guid Id,string Name,int Slot,long Revision,
+        int? Plus,int? MinusMagnitude,int? CompositionProgress,int? CompositionThreshold)
+    {
+        public override string ToString()
+        {
+            string label=$"Slot {Slot+1}: {Name}";
+            if(Plus is int plus && MinusMagnitude is int minus)
+                label+=$" | +{plus} / {(minus==0?"0":$"-{minus}")}";
+            if(CompositionProgress is int progress && CompositionThreshold is int threshold && threshold>0)
+                label+=$" | Composition {progress}/{threshold}";
+            return label;
+        }
+    }
     private readonly FlowLayoutPanel _itemsPanel=new() { AutoSize=true, FlowDirection=FlowDirection.TopDown, WrapContents=false, Visible=false };
     private readonly ComboBox _groundChoice=new() { DropDownStyle=ComboBoxStyle.DropDownList, Width=300 };
     private readonly ListBox _inventoryList=new() { Width=300, Height=100 };
@@ -595,10 +606,14 @@ internal sealed partial class LoginForm : Form
         if(status=="Inventory")
         {
             _inventoryCapacity=value.GetProperty("capacity").GetInt32();
+            static int? ReadInt(JsonElement item,string name) =>
+                item.TryGetProperty(name,out var field) && field.ValueKind==JsonValueKind.Number && field.TryGetInt32(out int result)
+                    ? result : null;
             foreach(var item in value.GetProperty("items").EnumerateArray())
                 _inventoryList.Items.Add(new InventoryEntry(item.GetProperty("id").GetGuid(),
                     item.GetProperty("name").GetString() ?? "Test Item",item.GetProperty("slot").GetInt32(),
-                    item.GetProperty("revision").GetInt64()));
+                    item.GetProperty("revision").GetInt64(),ReadInt(item,"plus"),ReadInt(item,"minusMagnitude"),
+                    ReadInt(item,"compositionProgress"),ReadInt(item,"compositionThreshold")));
         }
         if(_inventoryList.Items.Count>0)
             _inventoryList.SelectedIndex=Math.Max(0,_inventoryList.Items.Cast<InventoryEntry>().ToList().FindIndex(i=>i.Id==selected));
