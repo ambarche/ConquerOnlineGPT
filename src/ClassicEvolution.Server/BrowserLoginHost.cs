@@ -27,7 +27,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
         PostgresCharacterStore? characters = null,
         CancellationToken cancellationToken = default,
         WorldSessionRegistry? worldRegistry = null,
-        byte[]? terrainPng = null, byte[]? characterPreviewPng = null, byte[]? walkAtlasPng = null, byte[]? pheasantPreviewPng = null, PostgresItemStore? items = null, int? testInventoryCapacity = null, bool testEquipment = false, PostgresSilverLedger? silverLedger = null, int? warehouseCapacity = null, bool testTrade = false, long? testShopPrice = null, long? testSellPrice = null, byte[]? jumpAtlasPng = null, bool testReborn = false, bool testNpcReborn = false, PostgresItemStore? rebornEquipmentStore = null, int? rebornEquipmentCapacity = null, bool testRebornSkillRetention = false)
+        byte[]? terrainPng = null, byte[]? characterPreviewPng = null, byte[]? walkAtlasPng = null, byte[]? pheasantPreviewPng = null, PostgresItemStore? items = null, int? testInventoryCapacity = null, bool testEquipment = false, PostgresSilverLedger? silverLedger = null, int? warehouseCapacity = null, bool testTrade = false, long? testShopPrice = null, long? testSellPrice = null, byte[]? jumpAtlasPng = null, bool testReborn = false, bool testNpcReborn = false, PostgresItemStore? rebornEquipmentStore = null, int? rebornEquipmentCapacity = null, bool testRebornSkillRetention = false, byte[]? expandedTerrainPng = null)
     {
         ArgumentNullException.ThrowIfNull(authentication);
         ArgumentNullException.ThrowIfNull(handoff);
@@ -61,6 +61,10 @@ public sealed class BrowserLoginHost : IAsyncDisposable
             throw new ArgumentException("NPC Reborn requires an isolated character-only world with Test Guide and no combat.");
         if (terrainPng is not null && !world.MovementEnabled)
             throw new ArgumentException("Terrain requires a verified World view.");
+        if (expandedTerrainPng is not null && (terrainPng is null || expandedTerrainPng.Length != 6487467 ||
+            Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(expandedTerrainPng)) !=
+                "966EB8F58F4506F642A69C21FBA37BBED6A06D406D2EBC2BE5EB1652CC30FBF1"))
+            throw new ArgumentException("Expanded terrain requires verified base terrain and exact expanded image.");
         if (characterPreviewPng is not null && terrainPng is null)
             throw new ArgumentException("Character preview requires terrain.");
         if (walkAtlasPng is not null && characterPreviewPng is null)
@@ -99,6 +103,8 @@ public sealed class BrowserLoginHost : IAsyncDisposable
         application.MapGet("/login", () => Results.Content(page, "text/html; charset=utf-8"));
         application.MapGet("/gmtest/terrain.png", () => terrainPng is null
             ? (IResult)Results.NotFound() : Results.File(terrainPng, "image/png"));
+        application.MapGet("/gmtest/terrain-expanded.png", () => expandedTerrainPng is null
+            ? (IResult)Results.NotFound() : Results.File(expandedTerrainPng, "image/png"));
         application.MapGet("/gmtest/character.png", () => characterPreviewPng is null
             ? (IResult)Results.NotFound() : Results.File(characterPreviewPng, "image/png"));
         application.MapGet("/gmtest/walk.png", () => walkAtlasPng is null

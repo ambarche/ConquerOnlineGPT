@@ -355,7 +355,7 @@ internal sealed partial class LoginForm : Form
         _terrain.Visible = showTerrain;
         _map.Visible = !showTerrain;
         _collisionOnly.Enabled = ready;
-        _followCamera.Enabled = showTerrain;
+        _followCamera.Enabled = _map.HasView && (_terrain.HasExpandedTerrain || ready);
         _presentation.Text = showTerrain
             ? (_terrain.HasJump ? "Local Twin City — C3 walk/jump preview (GMTest)" : _terrain.HasWalk ? "Local Twin City — C3 walk preview (GMTest)" : "Local Twin City — fixed C3 test body (GMTest)")
             : "Collision grid — green: open | purple: blocked | gold: you";
@@ -396,6 +396,11 @@ internal sealed partial class LoginForm : Form
             _terrain.SetImages(terrain, character);
             terrain = character = null;
             _collisionOnly.Checked = false;
+            using var expanded = await ReadPreviewAsync("gmtest/terrain-expanded.png", 6487467,
+                "966EB8F58F4506F642A69C21FBA37BBED6A06D406D2EBC2BE5EB1652CC30FBF1", new Size(2560,2048), token);
+            if(expanded is not null && !IsDisposed && !_lifetime.IsCancellationRequested)
+                _terrain.SetExpandedTerrain(new Bitmap(expanded));
+            UpdatePresentation();
             // Optional animation must not prevent the verified fixed-pose fallback.
             using var walk = await ReadPreviewAsync("gmtest/walk.png", 73384,
                 "2557D9AA14A7B771DF6ED332785EAA07E378239900C6FC277E0ABAB366083D2E", new Size(640,640), token);
@@ -1947,15 +1952,30 @@ internal sealed class CollisionView : WalkInputView
 
 internal sealed class TerrainView : WalkInputView
 {
-    private Bitmap? _terrain, _character, _walk, _jumpAtlas;
+    private Bitmap? _terrain, _character, _walk, _jumpAtlas, _expandedTerrain;
     private bool _followCamera;
     [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
     internal bool FollowCamera { get => _followCamera; set { _followCamera=value; Invalidate(); } }
     public int CameraScale => FollowCamera?2:1;
     // View the existing verified crop at native resolution; never invent terrain outside it.
     public static Point ClampCamera(Point projected) => new(Math.Clamp(projected.X*2-384,0,768),Math.Clamp(projected.Y*2-256,0,512));
-    public Point CameraOrigin => FollowCamera && _position.HasValue?ClampCamera(VisualAnchor):Point.Empty;
-    private Point ToScreen(Point p) { Point origin=CameraOrigin; return new(p.X*CameraScale-origin.X,p.Y*CameraScale-origin.Y); }
+    public bool HasExpandedTerrain => _expandedTerrain is not null;
+    private bool ExpandedView => FollowCamera && HasExpandedTerrain;
+    private Point CropOffset => ExpandedView?new Point(512,512):Point.Empty;
+    public Point CameraOrigin
+    {
+        get
+        {
+            if(!FollowCamera || !_position.HasValue) return Point.Empty;
+            Point p=VisualAnchor;
+            if(!ExpandedView) return ClampCamera(p);
+            return new(Math.Clamp(p.X*2+512-384,0,2560-768),Math.Clamp(p.Y*2+512-256,0,2048-512));
+        }
+    }
+    public bool ShowsBeyondBase => ExpandedView && (CameraOrigin.X<512 || CameraOrigin.Y<512 ||
+        CameraOrigin.X+768>512+1536 || CameraOrigin.Y+512>512+1024);
+    private Point ToScreen(Point p) { Point origin=CameraOrigin,offset=CropOffset; return new(p.X*CameraScale+offset.X-origin.X,p.Y*CameraScale+offset.Y-origin.Y); }
+    public void SetExpandedTerrain(Bitmap terrain) { _expandedTerrain?.Dispose(); _expandedTerrain=terrain; Invalidate(); }
     public Point ScreenProject(Point tile) => ToScreen(Project(tile));
     public Point ScreenVisualAnchor => ToScreen(VisualAnchor);
     private readonly System.Windows.Forms.Timer _walkTimer = new() { Interval = 15 };
@@ -1967,8 +1987,12 @@ internal sealed class TerrainView : WalkInputView
     private Point[] _peers = [];
     public void SetPeers(IReadOnlyList<Point> peers) { _peers = peers.Take(16).ToArray(); Invalidate(); }
     public Point SpriteAnchor => _position is Point p ? Project(p) : Point.Empty;
+    private bool FitsBase(Point p) => p.X is >=32 and <736 && p.Y is >=80 and <512;
+    private bool FitsView(Point p) => ExpandedView
+        ? p.X*2+512 is >=64 and <2496 && p.Y*2+512 is >=160 and <2048
+        : FitsBase(p);
     public bool CanPresent => _terrain is not null && _character is not null &&
-        _position.HasValue && SpriteAnchor.X is >=32 and <736 && SpriteAnchor.Y is >=80 and <512;
+        _position.HasValue && FitsView(SpriteAnchor);
 
     public bool HasWalk => _walk is not null;
     public int WalkFrame { get; private set; } = -1;
@@ -2012,7 +2036,7 @@ internal sealed class TerrainView : WalkInputView
         _position=position;
         // Motion is cosmetic; both endpoints come from accepted server replies.
         // Padded sprite must fit both endpoints of the bounded crop.
-        static bool Fits(Point p) => p.X>=40 && p.X<728 && p.Y>=85 && p.Y<501;
+        bool Fits(Point p) => ExpandedView?FitsView(p):p.X>=40 && p.X<728 && p.Y>=85 && p.Y<501;
         if (jump && HasJump && CanPresent && previous.HasValue && previous.Value!=position &&
             Fits(from) && Fits(SpriteAnchor))
         {
@@ -2036,7 +2060,7 @@ internal sealed class TerrainView : WalkInputView
         if(FollowCamera)
         {
             Point origin=CameraOrigin;
-            g.DrawImage(_terrain!,new Rectangle(0,0,768,512),new Rectangle(origin.X,origin.Y,768,512),GraphicsUnit.Pixel);
+            g.DrawImage(ExpandedView?_expandedTerrain!:_terrain!,new Rectangle(0,0,768,512),new Rectangle(origin.X,origin.Y,768,512),GraphicsUnit.Pixel);
         }
         else g.DrawImage(_terrain!, new Rectangle(0,0,768,512));
     }
@@ -2091,7 +2115,7 @@ internal sealed class TerrainView : WalkInputView
 
     protected override void Dispose(bool disposing)
     {
-        if(disposing) { _walkTimer.Stop(); _walkTimer.Dispose(); _walk?.Dispose(); _jumpAtlas?.Dispose(); _terrain?.Dispose(); _character?.Dispose(); }
+        if(disposing) { _walkTimer.Stop(); _walkTimer.Dispose(); _walk?.Dispose(); _jumpAtlas?.Dispose(); _terrain?.Dispose(); _character?.Dispose(); _expandedTerrain?.Dispose(); }
         base.Dispose(disposing);
     }
 }

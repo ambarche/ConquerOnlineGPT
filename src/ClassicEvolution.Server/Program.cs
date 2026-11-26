@@ -262,6 +262,7 @@ internal static class AuthoritativeServerBootstrap
             throw new InvalidDataException("Physical Twin City static entry is GMTest-only.");
         WorldSessionRegistry? world = null;
         byte[]? terrain = null;
+        byte[]? expandedTerrain = null;
         byte[]? characterPreview = null;
         byte[]? walkAtlas = null;
         byte[]? jumpAtlas = null;
@@ -522,6 +523,18 @@ internal static class AuthoritativeServerBootstrap
                     throw new InvalidDataException("Unverified GMTest terrain image.");
             }
         }
+        string? expandedTerrainPath = Environment.GetEnvironmentVariable("CLASSIC_EVOLUTION_GMTEST_EXPANDED_TERRAIN_PNG");
+        if (!string.IsNullOrWhiteSpace(expandedTerrainPath))
+        {
+            if (terrain is null) throw new InvalidDataException("Expanded terrain requires verified base terrain.");
+            using var image = File.OpenRead(expandedTerrainPath);
+            if (image.Length != 6487467) throw new InvalidDataException("Unexpected expanded terrain length.");
+            expandedTerrain = new byte[6487467];
+            image.ReadExactly(expandedTerrain);
+            if (Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(expandedTerrain)) !=
+                "966EB8F58F4506F642A69C21FBA37BBED6A06D406D2EBC2BE5EB1652CC30FBF1")
+                throw new InvalidDataException("Unverified expanded terrain image.");
+        }
         string? characterPath = Environment.GetEnvironmentVariable("CLASSIC_EVOLUTION_GMTEST_CHARACTER_PNG");
         if (!string.IsNullOrWhiteSpace(characterPath))
         {
@@ -614,7 +627,7 @@ internal static class AuthoritativeServerBootstrap
             transportOptions, new BootstrapSessionHandler(authentication));
         await using BrowserLoginHost? browser = bootstrap.BrowserLoginPort is int browserPort
             ? await BrowserLoginHost.StartAsync(browserPort, authentication, handoff, characters,
-                worldRegistry: world, terrainPng: terrain, characterPreviewPng: characterPreview, walkAtlasPng: walkAtlas, pheasantPreviewPng: pheasantPreview, items: items, testInventoryCapacity: testInventoryCapacity, testEquipment: testEquipment, silverLedger: silverLedger, warehouseCapacity: warehouseCapacity, testTrade: testTrade, testShopPrice: buyPrice, testSellPrice: sellPrice, jumpAtlasPng: jumpAtlas, testReborn: testReborn, testNpcReborn: testNpcReborn, rebornEquipmentStore: rebornEquipmentStore, rebornEquipmentCapacity: rebornEquipmentCapacity, testRebornSkillRetention: testRebornSkillRetention).ConfigureAwait(false)
+                worldRegistry: world, terrainPng: terrain, characterPreviewPng: characterPreview, walkAtlasPng: walkAtlas, pheasantPreviewPng: pheasantPreview, items: items, testInventoryCapacity: testInventoryCapacity, testEquipment: testEquipment, silverLedger: silverLedger, warehouseCapacity: warehouseCapacity, testTrade: testTrade, testShopPrice: buyPrice, testSellPrice: sellPrice, jumpAtlasPng: jumpAtlas, testReborn: testReborn, testNpcReborn: testNpcReborn, rebornEquipmentStore: rebornEquipmentStore, rebornEquipmentCapacity: rebornEquipmentCapacity, testRebornSkillRetention: testRebornSkillRetention, expandedTerrainPng: expandedTerrain).ConfigureAwait(false)
             : null;
         var stopped = new TaskCompletionSource(
             TaskCreationOptions.RunContinuationsAsynchronously);

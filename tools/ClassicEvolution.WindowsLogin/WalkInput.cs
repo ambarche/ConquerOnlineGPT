@@ -209,7 +209,7 @@ internal sealed partial class LoginForm
             if (_map.Player != start) throw new InvalidDataException("Terrain return mismatch.");
             terrainTested = true;
         }
-        bool cameraTested=false;
+        bool cameraTested=false, expandedTested=false; int expandedSteps=0;
         if(terrainTested && Environment.GetEnvironmentVariable("CQ_NATIVE_CAMERA_PROBE")=="1")
         {
             _walkProbeStage="Follow camera";
@@ -248,6 +248,52 @@ internal sealed partial class LoginForm
             await Expect("Moved.");
             await WaitAnimation();
             if(_map.Player!=start || _terrain.CameraOrigin!=originBefore) throw new InvalidDataException("Camera return mismatch.");
+            if(Environment.GetEnvironmentVariable("CQ_NATIVE_EXPANDED_TERRAIN_PROBE")=="1")
+            {
+                _walkProbeStage="Expanded asset";
+                if(!_terrain.HasExpandedTerrain) throw new InvalidDataException("Expanded asset missing.");
+                var checkpoints=new List<Point>{start};
+                static int EdgeDistance(Point p) => Math.Min(Math.Min(p.X-192,576-p.X),Math.Min(p.Y-128,384-p.Y)*2);
+                for(int leg=0;leg<4 && !_terrain.ShowsBeyondBase;leg++)
+                {
+                    Point here=_map.Player,far=here;
+                    string[] farPath=[];
+                    int best=EdgeDistance(TerrainView.Project(here));
+                    for(int dy=-9;dy<=9;dy++) for(int dx=-9;dx<=9;dx++)
+                    {
+                        Point candidate=new(here.X+dx,here.Y+dy);
+                        Point screen=_terrain.ScreenProject(candidate);
+                        if(screen.X<24 || screen.X>=744 || screen.Y<24 || screen.Y>=488) continue;
+                        int score=EdgeDistance(TerrainView.Project(candidate));
+                        if(score>=best) continue;
+                        string[] steps=FindWalkPath(here,candidate,_map.TileAt);
+                        if(steps.Length is >=2 and <=8) {far=candidate;farPath=steps;best=score;}
+                    }
+                    _walkProbeStage="Expanded route target";
+                    if(farPath.Length<2) throw new InvalidDataException("Expanded movement target missing.");
+                    _status.Text="Expanded route pending";
+                    _terrain.ProbeClick(_terrain.ScreenProject(far));
+                    await Expect("Destination reached.");
+                    await WaitAnimation();
+                    if(_map.Player!=far || !_terrain.CanPresent) throw new InvalidDataException("Expanded position mismatch.");
+                    expandedSteps+=farPath.Length;
+                    checkpoints.Add(far);
+                }
+                _walkProbeStage="Expanded render";
+                if(!_terrain.ShowsBeyondBase) throw new InvalidDataException("Expanded terrain not reached.");
+                using(var expandedImage=CaptureTerrain())
+                    if(output is not null) expandedImage.Save(output+".expanded.png",System.Drawing.Imaging.ImageFormat.Png);
+                for(int i=checkpoints.Count-2;i>=0;i--)
+                {
+                    _status.Text="Expanded return pending";
+                    _terrain.ProbeClick(_terrain.ScreenProject(checkpoints[i]));
+                    await Expect("Destination reached.");
+                    await WaitAnimation();
+                    if(_map.Player!=checkpoints[i]) throw new InvalidDataException("Expanded return position mismatch.");
+                }
+                if(_map.Player!=start || _terrain.CameraOrigin!=originBefore) throw new InvalidDataException("Expanded return mismatch.");
+                expandedTested=true;
+            }
             _followCamera.Checked=false;
             if(_terrain.CameraOrigin!=Point.Empty || _terrain.ScreenProject(start)!=TerrainView.Project(start))
                 throw new InvalidDataException("Fixed view toggle mismatch.");
@@ -377,7 +423,7 @@ internal sealed partial class LoginForm
             realServer=true, map=1002, gridClick=true, arrowKey=true,
             ignoredInput=true, serverBlocked=true, worldGate=true, terrainClick=terrainTested,
             detourPlanner=true, multiStepClick=true, routeSteps=selectedPath.Length,
-            cameraFollow=cameraTested, cameraClick=cameraTested, cameraClamp=cameraTested, cameraFixedToggle=cameraTested,
+            cameraFollow=cameraTested, cameraClick=cameraTested, cameraClamp=cameraTested, cameraFixedToggle=cameraTested, expandedTerrain=expandedTested, expandedRouteSteps=expandedSteps,
             escapeStops=true, replacementDuringRequest=true, replacementAcceptedSteps=_terrain.HasWalk?2:0, liveMidRouteDenialStops=true, staleClientCollisionFixture=true, deniedRouteAcceptedSteps=denialRoute.Length-1
         }));
         ProbeExitCode=0;
