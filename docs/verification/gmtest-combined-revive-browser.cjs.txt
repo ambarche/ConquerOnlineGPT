@@ -1,0 +1,94 @@
+// Actual Chrome UI probe; no game artwork, only the synthetic collision fixture.
+const {spawn}=require('node:child_process');
+const fs=require('node:fs/promises'),os=require('node:os'),path=require('node:path');
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+const assert=(ok,label)=>{if(!ok)throw Error(label);};
+async function main(){
+  const profile=await fs.mkdtemp(path.join(os.tmpdir(),'cq-npc-'));
+  let chrome;
+  const sockets=[];
+  try{
+    chrome=spawn(process.env.GMTEST_CHROME_BIN,['--headless=new','--disable-dev-shm-usage',
+      '--remote-debugging-port=0','--user-data-dir='+profile,'--no-first-run',
+      '--no-default-browser-check','--window-size=1000,1100','about:blank'],{stdio:['ignore','ignore','pipe']});
+    let port, launchError, startupLog='';
+    chrome.on('error',e=>{launchError=e.code||e.name;});
+    chrome.stderr.on('data',bytes=>{if(!port)startupLog=(startupLog+bytes.toString('utf8')).slice(-1600);});
+    const startupDeadline=Date.now()+30000;
+    while(Date.now()<startupDeadline){
+      if(launchError)throw Error('Chrome launch failed: '+launchError);
+      if(chrome.exitCode!==null)throw Error('Chrome exited before DevTools startup: '+chrome.exitCode+' '+startupLog);
+      try{port=Number((await fs.readFile(path.join(profile,'DevToolsActivePort'),'utf8')).split('\n')[0]);if(port)break;}catch{}
+      await wait(100);
+    }
+    assert(port,'Chrome DevTools startup timed out after 30s: '+startupLog);
+    const pages=await(await fetch('http://127.0.0.1:'+port+'/json/list')).json();
+    async function connectPage(url){
+      const ws=new WebSocket(url); sockets.push(ws);
+      await new Promise((resolve,reject)=>{ws.onopen=resolve;ws.onerror=()=>reject(Error('DevTools connection failed'));});
+      let id=0;const pending=new Map();
+      ws.onmessage=e=>{const m=JSON.parse(e.data);if(pending.has(m.id)){const p=pending.get(m.id);pending.delete(m.id);m.error?p.reject(Error('DevTools command failed')):p.resolve(m.result);}};
+      const call=(method,params={})=>new Promise((resolve,reject)=>{const n=++id;pending.set(n,{resolve,reject});ws.send(JSON.stringify({id:n,method,params}));});
+      const ev=async expression=>{const r=await call('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true});if(r.exceptionDetails)throw Error('Browser JS exception');return r.result.value;};
+      const until=async(expression,label)=>{for(let i=0;i<80;i++){if(await ev(expression))return;await wait(75);}throw Error('Assertion failed: '+label);};
+      async function mouse(point){for(const type of ['mousePressed','mouseReleased'])await call('Input.dispatchMouseEvent',{type,x:point.x,y:point.y,button:'left',clickCount:1});}
+      const click=async(selector)=>{await call('Page.bringToFront');const point=await ev("(()=>{const e=document.querySelector("+JSON.stringify(selector)+");e.scrollIntoView({block:'center'});const r=e.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2};})()");await mouse(point);};
+      return {call,ev,until,click,mouse};
+    }
+    const {call,ev,until,click,mouse}=await connectPage(pages.find(p=>p.type==='page').webSocketDebuggerUrl);
+    const proof=JSON.parse(await fs.readFile(path.join(process.env.CQ_CROSS_ROOT,'native-proof.json'),'utf8'));
+    const idle="document.querySelector('#item-panel').dataset.state==='idle'";
+    await call('Page.navigate',{url:process.env.CQ_CROSS_URL});
+    await until("!!document.querySelector('#login-form')",'login');
+    await ev("document.querySelector('[name=login]').value="+JSON.stringify(process.env.CQ_TRADE_LOGIN)+";document.querySelector('[name=password]').value="+JSON.stringify(process.env.CQ_TRADE_PASSWORD));
+    await click('#login-form button');
+    await until("document.querySelector('#status').textContent==='Character ready to select.'",'character ready');
+    assert(await ev("document.querySelector('#character-description').textContent.includes('Ninja — Level 15 — EXP 0')"),'class level experience after native Reborn');
+    await click('#select-character');
+    await until("!document.querySelector('#enter-world').hidden",'selected');
+    await click('#enter-world');
+    await until(idle+" && !document.querySelector('#world-view').hidden",'entered');
+    const coords=()=>ev("[Number(document.querySelector('#world-map').dataset.playerX),Number(document.querySelector('#world-map').dataset.playerY)]");
+    const mapIs=id=>"document.querySelector('#world-map').dataset.mapId==="+JSON.stringify(String(id));
+    const hp=()=>ev("visibleWorld?.view.playerVitals?.health ?? null");
+    assert(await hp()===2 && JSON.stringify(await coords())==='[430,380]','injured native state after reconnect');
+    const routes=JSON.parse(await fs.readFile(path.join(process.env.CQ_CROSS_ROOT,'routes.json'),'utf8'));
+    // Actual Chrome WebSocket, server responses captured independently of UI state.
+    async function wire(command,accepted){
+      const expression="new Promise((resolve,reject)=>{const socket=gameConnection;const h=e=>{const m=JSON.parse(e.data);if("+JSON.stringify(accepted)+".includes(m.status)){socket.removeEventListener('message',h);clearTimeout(t);resolve(m)}};const t=setTimeout(()=>{socket.removeEventListener('message',h);reject(Error('response timeout'))},5000);socket.addEventListener('message',h);socket.send("+JSON.stringify(JSON.stringify(command))+")})";
+      return await ev(expression);
+    }
+    async function walk(steps){
+      for(const direction of steps){const result=await wire({action:'move',direction},['WorldMoved','WorldMoveDenied','MovementDenied','Error']);assert(result.status==='WorldMoved','walk '+direction+' '+result.status);}
+    }
+    async function travel(id,dest){
+      await click('[data-npc-id="'+id+'"]');await until("!document.querySelector('#npc-travel').hidden && document.querySelector('#npc-travel').textContent==="+JSON.stringify('Travel to '+dest),'travel dialogue '+dest);
+      await click('#npc-travel');await until(mapIs(dest==='Market'?1036:1002)+' && '+idle,'arrival '+dest);
+    }
+    await walk(routes.toConductress);await travel(10050,'Market');
+    assert(await hp()===null && await ev("document.querySelector('#retained-cure').hidden && document.querySelector('#retained-stigma').hidden && document.querySelector('#revive-player').hidden"),'Market hides combat controls');
+    const cure=await wire({action:'useTestRetainedCure',amount:999,authorized:true},['RetainedCureApplied','RetainedCureDenied']);
+    const stigma=await wire({action:'useTestRetainedStigma',duration:999,authorized:true},['RetainedStigmaApplied','RetainedStigmaDenied']);
+    assert(cure.status==='RetainedCureDenied'&&stigma.status==='RetainedStigmaDenied','server denies casts in Market');
+    await walk([...routes.toLee,...routes.toController]);await travel(45,'Twin City');
+    assert(await hp()===2,'injured HP unchanged after Market denial');
+    const localRoute=await ev("(()=>{const v=visibleWorld.view,m=v.entities.find(e=>e.kind==='monster'&&e.health>0);if(!m)throw Error('monster missing');const q=[[visibleWorld.x,visibleWorld.y,[]]],seen=new Set([visibleWorld.x+','+visibleWorld.y]);for(let i=0;i<q.length;i++){const [x,y,steps]=q[i];if(Math.abs(x-m.x)+Math.abs(y-m.y)<=1)return steps;for(const [d,dx,dy] of [['east',1,0],['west',-1,0],['north',0,-1],['south',0,1]]){const nx=x+dx,ny=y+dy,k=nx+','+ny;if(v.rows[ny-v.originY]?.[nx-v.originX]==='.'&&!seen.has(k)){seen.add(k);q.push([nx,ny,[...steps,d]])}}}throw Error('no route')})()");
+    await walk(localRoute);
+    for(let i=0;i<180 && await hp()!==0;i++)await wait(100);
+    assert(await hp()===0,'actual monster death');
+    const death=await ev('visibleWorld.view.playerVitals.deathId');
+    assert(typeof death==='string'&&death.length===36,'server death identity');
+    assert(await ev("!document.querySelector('#revive-player').hidden && document.querySelector('#retained-cure').disabled && document.querySelector('#retained-stigma').disabled"),'defeated controls');
+    const bad=await wire({action:'revive',deathId:'00000000-0000-0000-0000-000000000001'},['ReviveDenied','PlayerRevived']);
+    assert(bad.status==='ReviveDenied','wrong death id denied');
+    const early=await wire({action:'revive',deathId:death},['ReviveDenied','PlayerRevived']);
+    assert(early.status==='ReviveDenied','early revive denied');
+    await click('#leave-world');await until("document.querySelector('#world-view').hidden",'leave dead');await click('#sign-out');
+    console.log('MARKET_DEATH_CHROME_PASS '+JSON.stringify({injuredStartHp:2,marketCureDenied:true,marketStigmaDenied:true,marketControlsHidden:true,returnHp:2,death:true,wrongDeathIdDenied:true,earlyReviveDenied:true,leftDefeated:true}));
+  }finally{
+    for(const ws of sockets)ws.close();
+    if(chrome&&chrome.exitCode===null){chrome.kill();await wait(500);}
+    await fs.rm(profile,{recursive:true,force:true,maxRetries:3,retryDelay:200});
+  }
+}
+main().catch(e=>{console.error(e.message);process.exitCode=2;});

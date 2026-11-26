@@ -665,5 +665,77 @@
       "HP/buffs live in World memory, not proven across server restart."
     ],
     "reproductionNote": "Adapted existing test-only Reborn probes and runner. Runner requires its own initialized stopped disposable cluster with private password file; no credentials, player IDs, original assets or database archived."
+  },
+  "combinedReviveWindowsBrowser20261126": {
+    "status": "TESTED / MERGED (bounded cross-client GMTest)",
+    "source": "9c7966762f7b8821d91ec1c315187711be604f63",
+    "merge": "8fec1f584f27bc515da3c47d147f5720b3b95549",
+    "sourceTree": "d42dcb9489ec757446b46ee86cb14094ea5b03ca",
+    "ci": {
+      "run": 45893307916,
+      "job": 140160999910,
+      "conclusion": "success",
+      "dotnetChecks": 194
+    },
+    "windows": {
+      "device": "Ambaroski",
+      "sourceAndConfigBlobMatches": 96,
+      "expected": 96,
+      "buildWarnings": 0,
+      "buildErrors": 0,
+      "actualWinFormsControlEvents": true,
+      "actualChromeCdpClicks": true,
+      "realPostgreSQL": true,
+      "realServerProcess": true,
+      "pinnedLocal5517Collision": true,
+      "injuredStartHp": 2,
+      "marketControlsHidden": true,
+      "marketCureDenied": true,
+      "marketStigmaDenied": true,
+      "twinReturnHp": 2,
+      "death": true,
+      "wrongDeathIdDenied": true,
+      "earlyReviveDenied": true,
+      "leftDefeated": true,
+      "nativeDeadReentry": true,
+      "nativeDefeatedControlsFenced": true,
+      "nativeRevive": true,
+      "revivedHp": 3,
+      "finalPosition": [
+        1002,
+        430,
+        380
+      ],
+      "nativePostReviveReconnect": true,
+      "retained": {
+        "Cure": true,
+        "Stigma": true,
+        "HealingRain": false
+      },
+      "independentPostgresReadback": true,
+      "exitCode": 0,
+      "setupBuildAndRuntimeSeconds": 37.28,
+      "isolatedProcessesStopped": true,
+      "ownerServerUnchanged": true
+    },
+    "fingerprints": {
+      "serverDll": "50145f0b41fcb99b57f955fc788dc6af867fab7d62079c452eea145d64b468c5",
+      "clientDll": "e68f4a898ec5dceb454c1ff96d5ea9e2b827fdcbe13bf686baa78656632ec6",
+      "proof": "8a61e8e4c87d6eeefa6f7404e36cb7a58c1b7ada4f2624228179b806c2ef6597",
+      "snapshotManifest": "b493f3c4725646f1fc7733c9fb822824c932f2336de26e2037a39f2502665a28",
+      "routes": "6484578eeb332a19f7af319442e3b7412ebc4559105f327370d777cc6434d8e5",
+      "reproductionSources": {
+        "docs/verification/gmtest-combined-revive-native-probe.cs.txt": "7ab054e875a9c35e5cb340dcc4ff9eaad1f28f78d5fa061fad11c31bb3f41d76",
+        "docs/verification/gmtest-combined-revive-browser.cjs.txt": "48c6b4e7ef372929ecb558e0e27bc16e3ac11619eef4c560bff35403e271ab91",
+        "docs/verification/gmtest-combined-revive-runner.cjs.txt": "c433a8a5c58373178b7828cb6e5c20930220b486c9b0f0ca165224ab2285e093"
+      },
+      "existingSeed": "docs/verification/gmtest-combined-reborn-seed.cs.txt",
+      "existingProbeProject": "docs/verification/gmtest-combined-native-probe.csproj.txt"
+    },
+    "limits": [
+      "Direct authenticated browser socket for negative and movement probes; Chrome travel and WinForms revive use UI controls.",
+      "GMTest values only, not original client or production gameplay.",
+      "No durable HP assertion across server restart."
+    ]
   }
 }
