@@ -145,8 +145,9 @@ internal sealed partial class LoginForm
             if(!OwnsRoute(version) || _busy) return;
             Point next=CollisionView.Step(_map.Player,direction);
             if(tileAt(next)!='.') { _status.Text="Path blocked."; return; }
+            uint sourceMap=_map.MapId;
             await CommandAsync("move",new {action="move",direction},routeStep:true);
-            if(!OwnsRoute(version) || _map.Player!=next || _status.Text!="Moved.") return;
+            if(!OwnsRoute(version) || _map.MapId!=sourceMap || _map.Player!=next || _status.Text!="Moved.") return;
             while(_terrain.WalkFrame>=0 && OwnsRoute(version)) await Task.Delay(25);
         }
         if(OwnsRoute(version) && _map.Player==target) _status.Text="Destination reached.";

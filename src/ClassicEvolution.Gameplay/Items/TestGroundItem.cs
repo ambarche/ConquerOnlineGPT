@@ -6,6 +6,7 @@ public static class GmtestMaps
 {
     public const uint TwinCity = 1002;
     public const uint TrainingGround = 32001;
+    public const uint TrainingAnnex = 32002; // Private map-transition fixture; no ground-item producer.
 
     public static bool SupportsGroundItems(uint mapId) => mapId is TwinCity or TrainingGround;
 }

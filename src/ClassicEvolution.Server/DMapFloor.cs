@@ -68,6 +68,15 @@ public sealed class DMapFloor
         return floor;
     }
 
+    internal static DMapFloor CreateGmtestTrainingAnnex()
+    {
+        var floor = CreateGmtestTrainingGround();
+        // Distinct collision proves that World uses the destination map, not
+        // the primary floor. This is original test geometry, not classic content.
+        floor.SetSceneAccessibility(9, 8, false);
+        return floor;
+    }
+
     public static DMapFloor Read(Stream stream)
     {
         ArgumentNullException.ThrowIfNull(stream);

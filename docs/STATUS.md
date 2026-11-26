@@ -1,3 +1,10 @@
+## Private GMTest training portal — IMPLEMENTED / verification pending (2026-11-26)
+
+- Continued from Codex main `2d92f4ca79a4d54192abb68f8299adc12f7cf748` (existing CI run 45812386586 completed successfully). Owner requested continued GPT implementation; no repeated original-client audit.
+- Opt-in `CLASSIC_EVOLUTION_GMTEST_TRAINING_PORTAL=1` requires persistent Training Ground. One server-owned bidirectional walking portal connects original private Training Ground (32001) and Training Annex (32002), both using existing World owner and character-position store. Arrival is checked before durable publication; lease changes on transition, collision/view and peer filters are map-specific. Portal tiles are marked in existing browser/WinForms collision views. Jump onto portal denied in this fixture; no canonical production map or gameplay rules. Annex has no NPCs, monsters or ground-item producer. Windows pathfinding stops on map transition; existing other map modes unchanged.
+- Added isolated PostgreSQL/process WebSocket acceptance test for valid arrivals, distinct destination collision, ignored forged target, cross-map peer disappearance/reappearance, rejected jump to portal, both directions, and saved destination after process restart. Tests not yet executed for this commit; branch CI must pass before promotion to main. No deployment, active DB change, third-party asset/code import or original-client compatibility claimed.
+- Next exact action: validate branch CI and merge only if successful; then native Windows acceptance of the integrated sprint.
+
 ## Integrated GMTest sprint — training, durable movement and NPC Reborn (2026-11-26)
 
 - Continued from the verified private `main` checkpoint `9a65016276d2620e0c7b84c44069715209cb5958`. Reused the existing Accounts, Authentication, Handoff, Characters, World, Items, Silver, Browser and WinForms implementations.
