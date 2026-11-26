@@ -32,7 +32,7 @@ start the following phase without explicit approval.
   lawful existing implementations, fix/adapt missing or broken behavior, and
   extend the existing logical owners. Silence in the custom feature list is
   not a reason to omit baseline functionality. Explicit exclusions and overrides
-  (including D-012 and D-037 as amended by D-068–D-070) remain authoritative. Do not infer later-version
+  (including D-012 and D-037 as amended by D-068–D-072) remain authoritative. Do not infer later-version
   systems, unapproved balance values or rights from this requirement. Track
   baseline coverage in the existing roadmap/evidence matrix and require
   functional acceptance, not just source presence.
@@ -104,7 +104,7 @@ start the following phase without explicit approval.
   mandatory fixed calendar interval. Each activation needs a balance review and
   public community/individual progress overview; exact stages, thresholds and
   exact caps remain proposals. The initial Evolution envelope ends at +9/-5;
-  later stages may progressively unlock +10, +11, +12 and Minus -6/-7, with
+  later stages may progressively unlock +10, +11, +12 and Minus -7, with
   absolute future maximum +12/-7 (D-070). Never activate all higher caps at once.
   Existing compiled/storage +9/-5 guards remain until a tested staged-cap
   migration replaces them. Chi, Jiang/JiangHu and unrelated permanent-power
@@ -113,6 +113,15 @@ start the following phase without explicit approval.
   persistent per-item progress from same-type compatible equipment and Plus
   Stones, with atomic consumption and automatic level advancement when the
   approved threshold is met. Preserve class/type and handedness compatibility.
+  D-071: Plus Stones originate only from approved event rewards, never manual
+  or Auto Hunt drops. Initial +1 Stone is an example; event reward tier and
+  quantity are versioned, stage-aware configuration, not fixed rates.
+  D-072: legal Minus magnitudes are 0, 1, 3, 5, 7; never 2, 4 or 6. Minus -1
+  may arise through eligible Reborn, Super Tortoise Gem, or very rare hunting
+  equipment drops. -3/-5 arise via Super Tortoise Gem; only weapons may drop
+  at -3/-5, with -5 weapons the rarest Minus hunting category. -7 is gem-only.
+  Every source obeys the active stage; exact odds, eligible Reborn equipment,
+  gem quantities and classic application details remain open pending evidence.
   No player-controlled progress or stage caps, no real-money-funded combat-power
   lottery rewards, no invented prices, odds, point values or reward tables.
 - An event currently requires at least two legitimate players with different

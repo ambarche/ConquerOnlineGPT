@@ -1,3 +1,10 @@
+## Plus Stone event sourcing and discrete Minus progression — CONFIRMED (2026-11-26)
+
+- Owner clarified D-071: Plus Stones are event rewards only, never manual or Auto Hunt drops. Initial +1 Stone is an example; later event rewards may be changed via validated versioned stage-aware configuration. No rates, quantities or reward table invented.
+- D-072: legal Minus magnitudes 0/1/3/5/7 only, no -2/-4/-6. -1 from eligible Reborn, Super Tortoise Gem or very rare applicable equipment hunting. -3/-5 from Super Tortoise Gem or very rare weapon-only hunting, -5 weapons rarest. -7 Super Tortoise Gem only. Active Evolution stage limits every acquisition/upgrade path; exact probabilities, gem amounts, Reborn eligibility and classic application evidence remain open.
+- D-070 amended to remove -6. Exact later-stage -7 placement not approved. Updated existing specifications, decisions, agent instructions, stage/economy design, roadmap, contracts and invariants. Historical records below remain historical; this entry supersedes their conflicting rules. Documentation-only checkpoint: no runtime code, schema, live database, builds or tests changed. Existing ItemUpgrades and SQL still have 0..5 range, not yet discrete tiers.
+- Next exact action: implement the server-owned active Stage and discrete Minus/source guards together with durable composition progress and event-only Plus Stone issuance in existing owners, retaining current active caps until validated migration.
+
 ## Owner-approved Lottery, progress composition and staged future caps — CONFIRMED (2026-11-26)
 
 - D-068: add in-game Lottery. Entry currency/cost, odds, prizes, limits and budget remain open; D-026 play-to-win remains binding. D-069: retain Plus Stones; same-type compatible gear and stones contribute to persistent per-item composition progress, with server-owned thresholds, atomic consumption and active stage gates. D-070: initial staged envelope up to +9/-5, later sequential +10/+11/+12 and Minus -6/-7 unlocks, absolute future +12/-7. Prior prohibitions amended; exact first five proposed rows preserved and later Minus association/readiness thresholds not invented.

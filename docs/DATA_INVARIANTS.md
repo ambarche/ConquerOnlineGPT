@@ -65,6 +65,10 @@ state or persistence layer is implemented.
 
 | ID | Invariant | Enforced by / failure behavior |
 | --- | --- | --- |
+| IT-11 | Minus magnitude is one of 0, 1, 3, 5, 7; every grant and mutation obeys active stage | Reject invalid levels, including 2/4/6; no silent clamp |
+| IT-12 | Plus Stone issuance is approved event rewards only, with versioned stage-aware reward definitions | Reject manual/Auto Hunt and all unapproved grant sources |
+| IT-13 | Hunting Minus -1 allowed for applicable equipment; -3/-5 weapons only; -7 never | Server catalogue category and active stage gate; -5 weapons rarest, probabilities pending |
+| IT-14 | Minus gem application uses Super Tortoise Gem; eligible Reborn may apply -1 only under D-072 | Validate source, eligibility, legal tier and active stage; atomic item transaction |
 | CP-01 | Plus Stones are valid approved composition materials; only known catalogue templates and same-type compatible equipment accepted | Server-side catalogue/command validation |
 | CP-02 | Composition uses compatible equipment under one versioned catalogue classifier | Unknown or incompatible category fails closed |
 | CP-03 | Class-specific gear requires same class restriction and same equipment type | Equipment/Composition policy, shared by every entry point |

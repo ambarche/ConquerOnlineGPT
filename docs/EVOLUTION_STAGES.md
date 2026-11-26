@@ -19,11 +19,17 @@ existing runtime caps have not been migrated.
 ### Later extension — CONFIRMED scope / exact rows UNDER REVIEW
 
 After Stage 5, unlock +10, then +11, then +12 in separate readiness-gated steps.
-Minus -6 and -7 must also unlock progressively, not simultaneously at the first
-extension. The exact association of each Minus unlock with later Plus stages is
-not approved. Absolute future ceiling: +12/-7. No additional Reborn is implied.
+Minus tiers are exactly -1, -3, -5 and -7 (D-072); there is no -6.
+After the initial -5 envelope, only -7 is a further Minus unlock.
+The exact association of -7 with a later Plus stage is not approved. Absolute future ceiling: +12/-7. No additional Reborn is implied.
 The original five rows above remain the previous proposal, not an approved
 numeric activation schedule.
+
+D-071: Plus Stone event reward tiers may change through approved, versioned
+stage-aware configuration. Initial +1 Stone is an example only. No stone
+hunting drops. D-072: every Minus drop, gem or Reborn application respects
+the active cap and the discrete legal levels; -3/-5 hunting is weapon-only
+and -5 weapons are rarest; -7 never drops.
 
 An unlock only raises the legal ceiling. It never grants equipment, Reborn or
 materials. Existing characters/items remain; no routine wipe accompanies a stage.
@@ -116,4 +122,4 @@ Publish median, 25th/75th percentile and worst reasonable path for each cohort.
    only through separate cosmetic/ranking tracks. Recommendation: permanent global
    progression with non-power seasonal competition.
 5. Approve one small content bundle per stage before implementation.
-6. Approve exact later-stage Minus association and activation gates for the confirmed +10/+11/+12 and -6/-7 scope.
+6. Approve exact later-stage Minus association and activation gates for the confirmed +10/+11/+12 and -7 scope.

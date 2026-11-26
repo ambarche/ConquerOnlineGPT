@@ -371,6 +371,11 @@ D-069 permits Plus Stones and same-type compatible equipment as composition inpu
 The central item transaction consumes each input once and persists target progress;
 advancement occurs only at an approved threshold and within active stage caps.
 No material points, threshold table, cost, overflow rule or donor count is approved here.
+D-071: create Plus Stones only through approved event settlement, using the
+active stage's versioned reward definition; never in hunting drops. D-072:
+Minus levels 0/1/3/5/7 only; -1 from eligible Reborn, Super Tortoise Gem or rare
+applicable equipment hunting; -3/-5 gem or rare weapon-only hunting (-5 rarest);
+-7 gem-only. All creation and mutation paths check the active stage and source.
 
 The versioned item catalogue must classify `EquipmentCategory`, exact
 `EquipmentType/Family`, allowed class set/class restriction, `Handedness`

@@ -26,7 +26,7 @@ the deliverable even when it was not individually enumerated by the owner.
 The owner's named additions supplement existing functionality; if a feature
 already exists and satisfies the specification, preserve and integrate it
 rather than recreate it. Explicit owner changes take precedence over the
-original behavior; explicit exclusions (D-012, D-037 as amended by D-068–D-070, and other confirmed
+original behavior; explicit exclusions (D-012, D-037 as amended by D-068–D-072, and other confirmed
 decisions) remain excluded.
 
 Coverage must include the standard character/class/progression and combat
@@ -121,7 +121,7 @@ during endpoint research.
 | Jump | 5165-style behavior and appearance; exact timing/animation/collision require measured reference evidence |
 
 The initial +9/-5 envelope is not available in full at launch: progressive
-stage unlocks apply. Later +10/+11/+12 and Minus -6/-7 are confirmed future
+stage unlocks apply. Later +10/+11/+12 and Minus -7 are confirmed future
 scope, not active availability. Exact stage rows and readiness gates remain
 `PROPOSED`/`UNDER REVIEW`. Do not
 invent a player level cap, Reborn reset level, jump constants, drop rates or
@@ -186,7 +186,13 @@ Characters and earned progress persist; routine wipes are not a progression tool
 The economy should preserve meaningful Silver, Meteors, DragonBalls, compatible
 equipment used as composition input, Gems, Tortoise Gems and event currencies
 through controlled sources, trade and sinks. Plus Stones are retained as
-composition materials (D-069). Lottery is required in-game content (D-068):
+composition materials (D-069). D-071 permits their creation only as approved
+Event rewards, never manual or Auto Hunt drops. An initial +1 Stone reward is an
+example, not a fixed reward table; stone tiers and quantities may change through
+validated, versioned stage-aware reward configuration. No ordinary loot, shop,
+lottery or other issuance route is authorized by this rule. Existing legally
+issued stones may be consumed in Composition and follow the approved trade policy.
+Lottery is required in-game content (D-068):
 server-authoritative odds, entry costs, eligibility and reward settlement;
 no real-money-funded direct combat power. Exact entry currency, odds, prizes,
 limits and economic budget remain UNDER REVIEW.
@@ -194,13 +200,33 @@ Reaching each cap must leave goals in Guild War, PvP rank, bosses, achievements,
 garments, titles and seasonal competition.
 
 The initial Evolution envelope ends at +9/-5. Later stages may gradually unlock
-+10, +11, +12 and Minus -6/-7, never simultaneously all the way to the future
++10, +11, +12 and Minus -7, never simultaneously all the way to the future
 absolute +12/-7 ceiling (D-070). Active limits require a server-owned stage
 snapshot across every item/reward/admin path. No automatic calendar unlock or
 free equipment grant; existing runtime caps remain until safe implementation.
 Chi, Jiang/JiangHu and unrelated permanent-power systems remain excluded unless
 explicitly approved. Catch-up rewards play without free endgame gear. Exact
 rates, costs, stage gates and rewards remain `UNDER REVIEW`.
+
+## Minus sources and hunting restrictions — CONFIRMED (D-072)
+
+Only reduction magnitudes 0, 1, 3, 5 and 7 are legal. Zero means no Minus;
+-2, -4 and -6 are not valid item levels. All acquisition and upgrade paths
+must enforce the active Evolution stage, without silently bypassing it.
+
+| Minus | Approved acquisition routes | Hunting eligibility |
+| --- | --- | --- |
+| -1 | Eligible Reborn application, Super Tortoise Gem, hunting | Any applicable equipment type, very rare |
+| -3 | Super Tortoise Gem; hunting exception for weapons only | Very rare weapons only |
+| -5 | Super Tortoise Gem; hunting exception for weapons only | Weapons only; rarest Minus hunting category |
+| -7 | Super Tortoise Gem only | Never |
+
+No hunting drop may grant -3/-5 to armor, accessories or other non-weapon
+equipment, nor -7 to any equipment. Manual and Auto Hunt share these source
+restrictions; existing Auto Hunt penalty remains separate. Classic gem and
+Reborn application details require version-specific evidence; gem quantities,
+exact drop probabilities, eligible item catalogue and stage reward values
+remain UNDER REVIEW. No free upgrades or retroactive item changes implied.
 
 ## Items, banking and conversion — CONFIRMED boundaries
 
@@ -235,7 +261,7 @@ never grants equipment or Reborn, and does not cause a routine character wipe.
 
 The exact Stage 1–5 cap table, targets, readiness thresholds and content bundles
 remain `PROPOSED`/`UNDER REVIEW`. Stage 5 is the end of the initial +9/-5
-envelope. Further sequential +10/+11/+12 and Minus -6/-7 unlocks are confirmed
+envelope. Further sequential +10/+11/+12 and Minus -7 unlocks are confirmed
 scope; exact later stage rows are not yet approved. See `EVOLUTION_STAGES.md`.
 
 ## Event and community governance — CONFIRMED direction

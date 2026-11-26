@@ -30,10 +30,11 @@ Rates, prices, probabilities, rewards and time targets remain `UNDER REVIEW`.
 | Silver | Monsters, quests, trade, bounded event awards | NPC services, repairs, market fees, guild services, crafting attempts | Created/destroyed, holdings distribution, price index |
 | Meteors | Hunting, classic quests, contracts, boss contribution | Upgrade attempts, progression quests, controlled exchanges | Per-hour earn, sink ratio, upgrade demand |
 | DragonBalls | Rare drops, long quests, boss/event milestone budget | High-tier upgrade/refinement operations, prestige services where appropriate | Source by system, concentration, weekly velocity |
-| Plus Stones | Controlled loot/content sources (UNDER REVIEW) | Persistent composition progress | Supply, demand, progress per tier |
+| Plus Stones | Approved event rewards only; stage-configurable tier/quantity, no hunting (D-071) | Persistent composition progress | Supply by event and stage, demand, progress per tier |
 | Compatible equipment inputs | Item drops and approved content | Equipment composition after compatibility/formula approval | Completion time per + level, market price, variance |
 | Gems | Hunting, mining/content, bosses | Socket/gem operations and transformations | Tier/type supply and equipment attachment |
-| Tortoise Gems | Rare controlled sources | Minus progression up to current stage cap | -level completion, PvP distribution, concentration |
+| Tortoise Gems | Rare controlled sources | Super Tortoise Gem application to legal Minus tiers under active cap | Minus completion, PvP distribution, concentration |
+| Minus equipment drops | -1 very rare applicable equipment; -3/-5 weapons only; -5 weapons rarest; no -7 drops (D-072) | Equipment progression and trade | Drops by type, Minus tier, stage and source |
 | Event tokens | Specific participation/contribution | Event shop with bounded materials and cosmetics | Issuance per event/account, unspent balance, abuse flags |
 
 No source or sink above is implemented or numerically approved.
@@ -53,7 +54,11 @@ Before choosing rates, define each operation as data:
 
 The system must reject +/Minus values above the active stage and final cap through
 one authoritative policy used by drops, NPCs, events, shops, admin tools and data
-imports. A UI limit alone is insufficient.
+imports. A UI limit alone is insufficient. Legal reduction magnitudes are
+0/1/3/5/7 only. Plus Stone source is approved event rewards only. Minus -1
+may also come from eligible Reborn or Super Tortoise Gem; -3/-5 gem or rare
+weapon-only hunting; -7 gem-only. No exact drop probabilities, gem quantities,
+stone rewards or stage timing are approved by these restrictions.
 
 ## Drop and reward budgeting
 
