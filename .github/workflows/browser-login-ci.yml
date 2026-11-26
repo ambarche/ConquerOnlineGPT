@@ -127,4 +127,5 @@ jobs:
         run: dotnet test tests/ClassicEvolution.Protocol5517.Tests/ClassicEvolution.Protocol5517.Tests.csproj -c Release --no-build --no-restore --filter FullyQualifiedName~ClientArtifactAttestation5517Tests --logger "console;verbosity=normal"
       - name: Test fail-closed native client signer revocation diagnostics
         run: dotnet test tests/ClassicEvolution.Protocol5517.Tests/ClassicEvolution.Protocol5517.Tests.csproj -c Release --no-build --no-restore --filter FullyQualifiedName~NativeClientSignerGate5517Tests --logger "console;verbosity=normal"
-
+      - name: Test confirmed 5517 packet shapes and bounded login observation
+        run: dotnet test tests/ClassicEvolution.Protocol5517.Tests/ClassicEvolution.Protocol5517.Tests.csproj -c Release --no-build --no-restore --filter 'FullyQualifiedName~VerifiedMessageTests|FullyQualifiedName~LoginObservationTests' --logger "console;verbosity=normal"

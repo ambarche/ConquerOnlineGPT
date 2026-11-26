@@ -48,17 +48,20 @@ public sealed class LoginObservationSessionHandler : ITransportSessionHandler
 {
     public const int DefaultMaximumObservedBytes = 4096;
     private const int ReceiveBufferSize = 512;
+    public static readonly TimeSpan DefaultMaximumObservationDuration = TimeSpan.FromSeconds(15);
 
     private readonly ILoginObservationAuditSink _audit;
     private readonly int _maximumObservedBytes;
     private readonly Func<uint> _seedFactory;
     private readonly TimeProvider _timeProvider;
+    private readonly TimeSpan _maximumObservationDuration;
 
     public LoginObservationSessionHandler(
         ILoginObservationAuditSink? audit = null,
         int maximumObservedBytes = DefaultMaximumObservedBytes,
         Func<uint>? seedFactory = null,
-        TimeProvider? timeProvider = null)
+        TimeProvider? timeProvider = null,
+        TimeSpan? maximumObservationDuration = null)
     {
         if (maximumObservedBytes is < 1 or > 64 * 1024)
             throw new ArgumentOutOfRangeException(nameof(maximumObservedBytes));
@@ -66,6 +69,9 @@ public sealed class LoginObservationSessionHandler : ITransportSessionHandler
         _maximumObservedBytes = maximumObservedBytes;
         _seedFactory = seedFactory ?? CreateSeed;
         _timeProvider = timeProvider ?? TimeProvider.System;
+        _maximumObservationDuration = maximumObservationDuration ?? DefaultMaximumObservationDuration;
+        if (_maximumObservationDuration <= TimeSpan.Zero || _maximumObservationDuration > TimeSpan.FromMinutes(1))
+            throw new ArgumentOutOfRangeException(nameof(maximumObservationDuration));
     }
 
     public async ValueTask HandleAsync(TransportSessionContext context,
@@ -88,6 +94,9 @@ public sealed class LoginObservationSessionHandler : ITransportSessionHandler
             cancellationToken).ConfigureAwait(false);
 
         int observed = 0;
+        using var deadline = new CancellationTokenSource(_maximumObservationDuration, _timeProvider);
+        using var receiveCancellation = CancellationTokenSource.CreateLinkedTokenSource(
+            cancellationToken, deadline.Token);
         byte[] buffer = ArrayPool<byte>.Shared.Rent(ReceiveBufferSize);
         try
         {
@@ -97,8 +106,16 @@ public sealed class LoginObservationSessionHandler : ITransportSessionHandler
                 int read;
                 try
                 {
+                    receiveCancellation.Token.ThrowIfCancellationRequested();
                     read = await connection.ReceiveAsync(buffer.AsMemory(0, requested),
+                        receiveCancellation.Token).ConfigureAwait(false);
+                }
+                catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested
+                    && deadline.IsCancellationRequested)
+                {
+                    await AppendFinalAsync(context, observed, "observation_deadline",
                         cancellationToken).ConfigureAwait(false);
+                    return;
                 }
                 catch (TimeoutException)
                 {
