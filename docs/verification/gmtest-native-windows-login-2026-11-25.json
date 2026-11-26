@@ -827,5 +827,75 @@
       "Owner manual Ctrl-click not independently confirmed",
       "Original client not verified"
     ]
+  },
+  "browserMotionContinuity20261126": {
+    "status": "TESTED / MERGED",
+    "source": "8154a78c00470b49db586d48a39a4d243a2d6224",
+    "merge": "7e00ed0a8a367561b61872d2ba5b29172c43b1e1",
+    "ci": {
+      "run": 45898747929,
+      "job": 140179057070,
+      "conclusion": "success",
+      "dotnetChecks": 194
+    },
+    "physical": {
+      "device": "Ambaroski",
+      "sourceConfigBlobs": 96,
+      "expected": 96,
+      "serverBuildErrors": 0,
+      "serverBuildWarnings": 0,
+      "actualChromeTerrainCdpClicks": true,
+      "walkTiles": 3,
+      "walkElapsedMs": 1559,
+      "jumpFrames": 15,
+      "intermediateJump": true,
+      "blockedJumpDenied": true,
+      "postgresPosition": [
+        1002,
+        430,
+        380
+      ],
+      "exitCode": 0,
+      "nativeClientChanged": false
+    },
+    "fingerprints": {
+      "serverDll": "561b442987e3c5037035d4fd8e67afcb287a5b3649e48e91fe85f2c5ab53d296",
+      "browserProbe": "d938449a568f66d5992a3074228dac97c3b696a401a8a9e75982ea88e6b334f4",
+      "runner": "9a499eca675fc69897f5e6eecbd4b0c1b041802c38713dcc2dae5b7ef41180b4",
+      "seed": "35333682b36eedeb1b8cf122fab6968ba98e4c80549cf5c09c9bb651768d773e",
+      "previewRunner": "6b2df37c2878000f6bbca0a3e70231baa1bc56b22495aa30a9a6ba8198a37df4",
+      "snapshotManifest": "41095fa1a75b98814e5eeb8e1762452378ea675d1538e7d9e03543a2da1226c7"
+    },
+    "ownerPreview": {
+      "status": "STARTED / HTTP VERIFIED",
+      "loopbackOnly": true,
+      "postgresPid": 3932,
+      "postgresPort": 15433,
+      "visual": {
+        "pid": 4468,
+        "httpPort": 18081,
+        "tcpPort": 15181,
+        "http": 200,
+        "pinnedAssets": true,
+        "marketComposition": false
+      },
+      "combined": {
+        "pid": 22624,
+        "httpPort": 18082,
+        "tcpPort": 15182,
+        "http": 200,
+        "terrainPreview": false
+      },
+      "distinctDatabases": true,
+      "priorOwnerUnchanged": true,
+      "ownerGameplayVerified": false,
+      "sessionMaxHours": 2
+    },
+    "limits": [
+      "GMTest fixture values only",
+      "Original client unverified",
+      "Native probe timed out in initial harness; browser-only correction verified",
+      "Visual and combined profiles separate; new owner gameplay pending"
+    ]
   }
 }
