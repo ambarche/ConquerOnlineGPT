@@ -28,7 +28,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
         PostgresCharacterStore? characters = null,
         CancellationToken cancellationToken = default,
         WorldSessionRegistry? worldRegistry = null,
-        byte[]? terrainPng = null, byte[]? characterPreviewPng = null, byte[]? walkAtlasPng = null, byte[]? pheasantPreviewPng = null, PostgresItemStore? items = null, int? testInventoryCapacity = null, bool testEquipment = false, PostgresSilverLedger? silverLedger = null, int? warehouseCapacity = null, bool testTrade = false, long? testShopPrice = null, long? testSellPrice = null, byte[]? jumpAtlasPng = null, bool testReborn = false, bool testNpcReborn = false, PostgresItemStore? rebornEquipmentStore = null, int? rebornEquipmentCapacity = null, bool testRebornSkillRetention = false, byte[]? expandedTerrainPng = null, bool enableTaoistTraining = false)
+        byte[]? terrainPng = null, byte[]? characterPreviewPng = null, byte[]? walkAtlasPng = null, byte[]? pheasantPreviewPng = null, PostgresItemStore? items = null, int? testInventoryCapacity = null, bool testEquipment = false, PostgresSilverLedger? silverLedger = null, int? warehouseCapacity = null, bool testTrade = false, long? testShopPrice = null, long? testSellPrice = null, byte[]? jumpAtlasPng = null, bool testReborn = false, bool testNpcReborn = false, PostgresItemStore? rebornEquipmentStore = null, int? rebornEquipmentCapacity = null, bool testRebornSkillRetention = false, byte[]? expandedTerrainPng = null, bool enableTaoistTraining = false, bool testScrollConversion = false)
     {
         ArgumentNullException.ThrowIfNull(authentication);
         ArgumentNullException.ThrowIfNull(handoff);
@@ -65,6 +65,8 @@ public sealed class BrowserLoginHost : IAsyncDisposable
             testInventoryCapacity != rebornEquipmentCapacity))
             throw new ArgumentException("Combined NPC Reborn and equipment require the same item store and inventory capacity.");
         var world = worldRegistry ?? new WorldSessionRegistry();
+        if (testScrollConversion && (items is null || testInventoryCapacity is < 10 or > 16 || !testInventoryCapacity.HasValue || !world.SupportsTestNpcReborn))
+            throw new ArgumentException("GMTest scroll conversion requires inventory of 10 to 16 slots and a Test Guide.");
         if (testNpcReborn && (!testReborn || !world.SupportsTestNpcReborn))
             throw new ArgumentException("NPC Reborn requires a world with Test Guide.");
         if (terrainPng is not null && !world.MovementEnabled)
@@ -245,6 +247,10 @@ public sealed class BrowserLoginHost : IAsyncDisposable
             Guid? selectedCharacterId = null;
             WorldEntry? activeWorld = null;
             Guid? rebornGuideLease = null;
+            Guid? scrollGuideLease = null;
+            // Keep the original authentication limit; only the opt-in authenticated
+            // fixture needs room for ten explicit item IDs and revisions.
+            if (testScrollConversion) buffer = new byte[2048];
             string ready = JsonSerializer.Serialize(new
             {
                 status = "Connected",
@@ -295,6 +301,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                             && requested.ValueKind == JsonValueKind.String
                             ? requested.GetString() : null;
                         GameCharacter? character;
+                        if (action is "move" or "testJump" or "enterWorld" or "leaveWorld" or "selectCharacter" or "executeTestReborn" or "revive" or "attackMonster" or "useTestSkill") scrollGuideLease = null;
                         switch (action)
                         {
                             case "listCharacters":
@@ -466,13 +473,15 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                                 var dialogue = world.GetTestNpcDialogue(activeWorld, targetId);
                                 rebornGuideLease = testNpcReborn && targetId == 1 && dialogue is not null &&
                                     activeWorld?.CharacterId == selectedCharacterId ? activeWorld?.LeaseId : null;
+                                scrollGuideLease = testScrollConversion && targetId == 1 && dialogue is not null &&
+                                    activeWorld?.CharacterId == selectedCharacterId ? activeWorld?.LeaseId : null;
                                 response = dialogue is null
                                     ? JsonSerializer.Serialize(new { status = "NpcInteractionDenied",
                                         message = "NPC unavailable. Move next to a test NPC." })
                                     : JsonSerializer.Serialize(new { status = "NpcDialogue",
                                         entityId = dialogue.EntityId, title = dialogue.Title,
                                         text = rebornGuideLease.HasValue ? "Choose a new class to perform a Test Reborn. Successful Reborn returns you to character selection." : dialogue.Text,
-                                        rebornAvailable = rebornGuideLease.HasValue });
+                                        rebornAvailable = rebornGuideLease.HasValue, scrollConversionAvailable = scrollGuideLease.HasValue });
                                 break;
                             case "useTestRetainedStigma":
                                 bool stigmaAuthorized = world.TestRetainedStigmaEnabled && activeWorld is not null &&
@@ -653,13 +662,35 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                                     ? JsonSerializer.Serialize(new { status = "PickupDenied", message = "Item unavailable, out of reach, or inventory full." })
                                     : JsonSerializer.Serialize(new { status = "ItemPickedUp", item = ProjectInventoryItem(picked) });
                                 break;
+                            case "closeNpc":
+                                scrollGuideLease = null;
+                                response = JsonSerializer.Serialize(new { status = "NpcClosed" });
+                                break;
+                            case "convertScroll":
+                                ScrollConversionReceipt? converted = null;
+                                if (testScrollConversion && items is not null && testInventoryCapacity is int scrollCapacity &&
+                                    activeWorld is not null && activeWorld.LeaseId == scrollGuideLease &&
+                                    activeWorld.CharacterId == selectedCharacterId &&
+                                    ReadScrollRequest(root) is { } request)
+                                {
+                                    // The existing World lock revalidates living lease and proximity.
+                                    // Test Guide is the explicit private Market-route stand-in only.
+                                    converted = world.TryTestStorageOperation(activeWorld,null,true,owner =>
+                                        items.TryConvertGmtestScroll(owner,request.Operation,request.Family,request.Direction,
+                                            request.Inputs,scrollCapacity,new ScrollAccess(VipLevel.None,ScrollAccessRoute.MarketNpc,true,false)));
+                                }
+                                response = converted is null
+                                    ? JsonSerializer.Serialize(new { status = "ScrollConversionDenied" })
+                                    : JsonSerializer.Serialize(new { status = "ScrollConverted", operationId = converted.OperationId,
+                                        outputIds = converted.OutputIds });
+                                break;
                             case "listInventory":
                                 var inventory = items is not null && testInventoryCapacity.HasValue &&
                                     activeWorld is not null && world.IsCurrent(activeWorld)
                                     ? items.ReadInventory(activeWorld.CharacterId) : null;
                                 response = inventory is null
                                     ? JsonSerializer.Serialize(new { status = "InventoryDenied" })
-                                    : JsonSerializer.Serialize(new { status = "Inventory", capacity = testInventoryCapacity,
+                                    : JsonSerializer.Serialize(new { status = "Inventory", capacity = testInventoryCapacity, scrollConversionEnabled = testScrollConversion,
                                         items = inventory.Select(ProjectInventoryItem) });
                                 break;
                             case "equipItem":
@@ -891,6 +922,34 @@ public sealed class BrowserLoginHost : IAsyncDisposable
             world.TryRunAtTestGuideAsync(npcLease, Apply);
     }
 
+    private static (Guid Operation,ScrollFamily Family,ScrollDirection Direction,ScrollConversionInput[] Inputs)?
+        ReadScrollRequest(JsonElement root)
+    {
+        if (root.EnumerateObject().Any(p=>p.Name is not ("action" or "operationId" or "family" or "direction" or "inputs")) ||
+            root.EnumerateObject().GroupBy(p=>p.Name).Any(g=>g.Count()!=1) ||
+            ReadGuid(root,"operationId")==Guid.Empty ||
+            !root.TryGetProperty("family",out var familyField) || familyField.ValueKind!=JsonValueKind.String ||
+            !Enum.GetNames<ScrollFamily>().Contains(familyField.GetString()) ||
+            !Enum.TryParse<ScrollFamily>(familyField.GetString(),out var family) ||
+            !root.TryGetProperty("direction",out var directionField) || directionField.ValueKind!=JsonValueKind.String ||
+            !Enum.GetNames<ScrollDirection>().Contains(directionField.GetString()) ||
+            !Enum.TryParse<ScrollDirection>(directionField.GetString(),out var direction) ||
+            !root.TryGetProperty("inputs",out var inputField) || inputField.ValueKind!=JsonValueKind.Array ||
+            ScrollConversionPolicy.Recipe(family,direction) is not { } recipe ||
+            inputField.GetArrayLength()!=recipe.InputCount) return null;
+        var inputs=new List<ScrollConversionInput>();
+        foreach(var input in inputField.EnumerateArray())
+        {
+            if(input.ValueKind!=JsonValueKind.Object || input.EnumerateObject().Count()!=2 ||
+                input.EnumerateObject().Any(p=>p.Name is not ("itemId" or "revision"))) return null;
+            Guid id=ReadGuid(input,"itemId");
+            long revision=ReadRevision(input);
+            if(id==Guid.Empty || revision<0) return null;
+            inputs.Add(new(id,revision));
+        }
+        return (ReadGuid(root,"operationId"),family,direction,inputs.ToArray());
+    }
+
     private static Guid ReadGuid(JsonElement root,string property) =>
         root.TryGetProperty(property,out var field) && field.ValueKind==JsonValueKind.String &&
         field.TryGetGuid(out Guid id) ? id : Guid.Empty;
@@ -1107,6 +1166,14 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                 <section id="npc-dialogue" hidden aria-label="NPC dialogue">
                   <h2 id="npc-title"></h2>
                   <p id="npc-text"></p>
+                  <div id="scroll-conversion" hidden>
+                    <p>GMTest Market Scroll Conversion (Test Guide)</p>
+                    <small>Pack the first ten matching inventory items, or unpack the first matching scroll. Inventory only.</small>
+                    <button type="button" data-scroll-family="Meteor" data-scroll-direction="Pack">Pack Meteors</button>
+                    <button type="button" data-scroll-family="Meteor" data-scroll-direction="Unpack">Unpack Meteor Scroll</button>
+                    <button type="button" data-scroll-family="DragonBall" data-scroll-direction="Pack">Pack DragonBalls</button>
+                    <button type="button" data-scroll-family="DragonBall" data-scroll-direction="Unpack">Unpack DragonBall Scroll</button>
+                  </div>
                   <button id="npc-close" type="button">Close</button>
                 </section>
                 <small id="world-help">Click an adjacent tile to move. Click a monster to attack or a guide to talk. Arrow keys also move.</small>
@@ -1262,15 +1329,35 @@ public sealed class BrowserLoginHost : IAsyncDisposable
           const inventoryEnabled=itemPanel.dataset.inventory==='on';
           const equipmentEnabled=itemPanel.dataset.equipment==='on';
           let itemPending=null, itemQueue=[], itemRefreshAgain=false;
+          const scrollPanel=document.getElementById('scroll-conversion');
+          let scrollRows=[];
+          function scrollInputs(button) {
+            const meteor=button.dataset.scrollFamily==='Meteor', pack=button.dataset.scrollDirection==='Pack';
+            const key=meteor?(pack?7:8):(pack?9:10);
+            return scrollRows.filter(i=>i.templateKey===key).sort((a,b)=>a.slot-b.slot).slice(0,pack?10:1)
+              .map(i=>({itemId:i.id,revision:i.revision}));
+          }
+          function updateScrollButtons() {
+            scrollPanel.querySelectorAll('button').forEach(b=>b.disabled=scrollPanel.hidden || itemPending!==null ||
+              scrollInputs(b).length!==(b.dataset.scrollDirection==='Pack'?10:1));
+          }
+          scrollPanel.addEventListener('click',event=>{
+            const b=event.target.closest('button[data-scroll-family]');
+            if(!b || b.disabled || scrollPanel.hidden) return;
+            requestItem({action:'convertScroll',operationId:shopRequestId(),family:b.dataset.scrollFamily,
+              direction:b.dataset.scrollDirection,inputs:scrollInputs(b)});
+          });
           function itemBusy() {
             itemPanel.dataset.state=itemPending===null?'idle':'busy';
             itemPanel.querySelectorAll('button[data-item-action]').forEach(b=>b.disabled=itemPending!==null || b.dataset.allowed!=='yes' || (b.dataset.itemAction==='offerTrade' && !tradeRecipient.value));
+            updateScrollButtons();
             tradeRecipient.disabled=itemPending!==null;
             shopButton.disabled=itemPending!==null || !shopEnabled;
             document.getElementById('refresh-items').disabled=itemPending!==null;
           }
           function clearItems() {
             itemPending=null; itemQueue=[]; itemRefreshAgain=false;
+            scrollRows=[]; scrollPanel.hidden=true;
             itemPanel.hidden=true; itemStatus.textContent='';
             groundItems.replaceChildren(); inventoryItems.replaceChildren(); equipmentItems.replaceChildren(); warehouseItems.replaceChildren(); tradeOffers.replaceChildren();
             renderTradePeers([]); tradeRecipient.value='';
@@ -1388,7 +1475,8 @@ public sealed class BrowserLoginHost : IAsyncDisposable
               ItemEquipped:'equipItem',ItemUnequipped:'unequipItem',
               Warehouse:'listWarehouse',ItemDeposited:'depositWarehouse',ItemWithdrawn:'withdrawWarehouse',
               TradeOffers:'listTradeOffers',TradeOffered:'offerTrade',TradeAccepted:'acceptTrade',TradeCancelled:'cancelTrade',
-              ShopPurchased:'buyTestToken',ShopDenied:'buyTestToken',ShopSold:'sellTestToken',SaleDenied:'sellTestToken'
+              ShopPurchased:'buyTestToken',ShopDenied:'buyTestToken',ShopSold:'sellTestToken',SaleDenied:'sellTestToken',
+              ScrollConverted:'convertScroll',ScrollConversionDenied:'convertScroll'
             };
             let action=expected[result.status];
             if(result.status==='EquipmentDenied' && ['listEquipment','equipItem','unequipItem'].includes(itemPending)) action=itemPending;
@@ -1401,13 +1489,14 @@ public sealed class BrowserLoginHost : IAsyncDisposable
             else if(action==='listInventory') {
               document.getElementById('inventory-heading').textContent=result.status==='Inventory'?
                 'Inventory ('+result.items.length+'/'+result.capacity+')':'Inventory';
+              scrollRows=result.status==='Inventory' && Array.isArray(result.items)?result.items:[];
               renderItems(inventoryItems,result.items,'inventory',result.status==='Inventory'?'Inventory empty.':'Inventory unavailable.');
             } else if(action==='listEquipment') renderItems(equipmentItems,result.items,'equipment',result.status==='Equipment'?'No equipped item.':'Equipment unavailable.');
             else if(action==='listWarehouse') renderItems(warehouseItems,result.items,'warehouse',result.status==='Warehouse'?'Warehouse empty.':'Warehouse unavailable.');
             else if(action==='listTradeOffers') renderTradeOffers(result.offers,result.status!=='TradeOffers');
             else {
               if(action==='buyTestToken' || action==='sellTestToken') refreshSilver();
-              const notices={ShopSold:'Item sold.',SaleDenied:'Sale denied: check Guide proximity, ownership, revision and pending offers.',ShopPurchased:'Item purchased.',ShopDenied:'Purchase denied: check Guide proximity, Silver and inventory capacity.',
+              const notices={ScrollConverted:'Scroll conversion completed.',ScrollConversionDenied:'Scroll conversion denied: check dialogue, materials and inventory space.',ShopSold:'Item sold.',SaleDenied:'Sale denied: check Guide proximity, ownership, revision and pending offers.',ShopPurchased:'Item purchased.',ShopDenied:'Purchase denied: check Guide proximity, Silver and inventory capacity.',
                 TradeOffered:'Trade offer created.',TradeAccepted:'Trade accepted.',TradeCancelled:'Trade offer cancelled.',
                 TradeDenied:'Trade denied: check nearby players, item revision and capacity.',
                 ItemDeposited:'Item deposited.',ItemWithdrawn:'Item withdrawn.',
@@ -1442,6 +1531,9 @@ public sealed class BrowserLoginHost : IAsyncDisposable
           let npcTargetKey = '';
           function closeNpc() {
             npcPending=null;
+            if(!scrollPanel.hidden && gameConnection?.readyState===WebSocket.OPEN)
+              gameConnection.send(JSON.stringify({action:'closeNpc'}));
+            scrollPanel.hidden=true; updateScrollButtons();
             if(rebornNpcMode && rebornAtGuide && rebornPending!=='execute') { clearReborn(); }
             npcDialogue.hidden=true;
             npcTitle.textContent='';
@@ -2131,6 +2223,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                       npcTitle.textContent=result.title;
                       npcText.textContent=result.text;
                       npcDialogue.hidden=false;
+                      scrollPanel.hidden=result.scrollConversionAvailable!==true; updateScrollButtons();
                       if(rebornNpcMode && result.rebornAvailable===true) { rebornAtGuide=true; refreshReborn(); }
                     }
                   } else if (result.status === 'NpcInteractionDenied') {

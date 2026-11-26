@@ -468,6 +468,14 @@ internal static class AuthoritativeServerBootstrap
             null => false, "1" => true, _ => throw new InvalidDataException("Invalid test trade flag.")
         };
         if (testTrade && !testInventoryCapacity.HasValue) throw new InvalidDataException("Trade fixture requires inventory.");
+        bool testScrollConversion = Environment.GetEnvironmentVariable("CLASSIC_EVOLUTION_GMTEST_SCROLL_CONVERSION") switch
+        {
+            null => false, "1" => true, _ => throw new InvalidDataException("Invalid GMTest scroll conversion flag.")
+        };
+        if(testScrollConversion && (bootstrap.BrowserLoginPort is null || testInventoryCapacity is not int scrollSlots ||
+            scrollSlots<10 || !worldMapConfigured ||
+            Environment.GetEnvironmentVariable("CLASSIC_EVOLUTION_GMTEST_TEST_ENTITIES")!="1"))
+            throw new InvalidDataException("GMTest scroll conversion requires a test map, Test Guide and at least ten inventory slots.");
         PostgresSilverLedger? silverLedger = null;
         bool taoistTraining = Environment.GetEnvironmentVariable("CLASSIC_EVOLUTION_GMTEST_TAOIST_TRAINING") switch
         {
@@ -675,7 +683,7 @@ internal static class AuthoritativeServerBootstrap
             transportOptions, new BootstrapSessionHandler(authentication));
         await using BrowserLoginHost? browser = bootstrap.BrowserLoginPort is int browserPort
             ? await BrowserLoginHost.StartAsync(browserPort, authentication, handoff, characters,
-                worldRegistry: world, terrainPng: terrain, characterPreviewPng: characterPreview, walkAtlasPng: walkAtlas, pheasantPreviewPng: pheasantPreview, items: items, testInventoryCapacity: testInventoryCapacity, testEquipment: testEquipment, silverLedger: silverLedger, warehouseCapacity: warehouseCapacity, testTrade: testTrade, testShopPrice: buyPrice, testSellPrice: sellPrice, jumpAtlasPng: jumpAtlas, testReborn: testReborn, testNpcReborn: testNpcReborn, rebornEquipmentStore: rebornEquipmentStore, rebornEquipmentCapacity: rebornEquipmentCapacity, testRebornSkillRetention: testRebornSkillRetention, expandedTerrainPng: expandedTerrain, enableTaoistTraining: taoistTraining).ConfigureAwait(false)
+                worldRegistry: world, terrainPng: terrain, characterPreviewPng: characterPreview, walkAtlasPng: walkAtlas, pheasantPreviewPng: pheasantPreview, items: items, testInventoryCapacity: testInventoryCapacity, testEquipment: testEquipment, silverLedger: silverLedger, warehouseCapacity: warehouseCapacity, testTrade: testTrade, testShopPrice: buyPrice, testSellPrice: sellPrice, jumpAtlasPng: jumpAtlas, testReborn: testReborn, testNpcReborn: testNpcReborn, rebornEquipmentStore: rebornEquipmentStore, rebornEquipmentCapacity: rebornEquipmentCapacity, testRebornSkillRetention: testRebornSkillRetention, expandedTerrainPng: expandedTerrain, enableTaoistTraining: taoistTraining, testScrollConversion: testScrollConversion).ConfigureAwait(false)
             : null;
         var stopped = new TaskCompletionSource(
             TaskCreationOptions.RunContinuationsAsynchronously);

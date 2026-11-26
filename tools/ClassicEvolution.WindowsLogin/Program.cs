@@ -99,7 +99,7 @@ internal sealed partial class LoginForm : Form
             label+=$" | Composition {progress}/{threshold}";
         return label;
     }
-    private sealed record InventoryEntry(Guid Id,string Name,int Slot,long Revision,string UpgradeText)
+    private sealed record InventoryEntry(Guid Id,string Name,int Slot,long Revision,string UpgradeText,int TemplateKey)
     { public override string ToString() => $"Slot {Slot+1}: {Name}{UpgradeText}"; }
     private readonly FlowLayoutPanel _itemsPanel=new() { AutoSize=true, FlowDirection=FlowDirection.TopDown, WrapContents=false, Visible=false };
     private readonly ComboBox _groundChoice=new() { DropDownStyle=ComboBoxStyle.DropDownList, Width=300 };
@@ -108,6 +108,21 @@ internal sealed partial class LoginForm : Form
     private readonly Button _pickup=new() { Text="Pick Up", AutoSize=true };
     private readonly Button _refreshItems=new() { Text="Refresh Items", AutoSize=true };
     private int? _inventoryCapacity;
+    private bool _scrollAvailable,_scrollAtGuide;
+    private readonly Button _scrollTalk=new() {Text="Talk to Test Guide (Scrolls)",AutoSize=true};
+    private readonly Button _packMeteor=new() {Text="Pack Meteors",AutoSize=true};
+    private readonly Button _unpackMeteor=new() {Text="Unpack Meteor Scroll",AutoSize=true};
+    private readonly Button _packDb=new() {Text="Pack DragonBalls",AutoSize=true};
+    private readonly Button _unpackDb=new() {Text="Unpack DragonBall Scroll",AutoSize=true};
+    private InventoryEntry[] ScrollInputs(int key,int count)=>_inventoryList.Items.Cast<InventoryEntry>()
+        .Where(i=>i.TemplateKey==key).OrderBy(i=>i.Slot).Take(count).ToArray();
+    private async Task ConvertScrollAsync(string family,string direction,int key,int count)
+    {
+        var inputs=ScrollInputs(key,count);
+        if(!_scrollAtGuide || inputs.Length!=count)return;
+        await CommandAsync("convertScroll",new {action="convertScroll",operationId=Guid.NewGuid(),family,direction,
+            inputs=inputs.Select(i=>new {itemId=i.Id,revision=i.Revision}).ToArray()});
+    }
     private sealed record EquippedEntry(Guid Id,string Name,string Slot,long Revision,string UpgradeText)
     { public override string ToString() => $"{Slot}: {Name}{UpgradeText}"; }
     private readonly FlowLayoutPanel _equipmentPanel=new() { AutoSize=true, FlowDirection=FlowDirection.TopDown, WrapContents=false, Visible=false };
@@ -215,7 +230,12 @@ internal sealed partial class LoginForm : Form
         _retainedCure.Click += async (_,_) => await CommandAsync("useTestRetainedCure",new {action="useTestRetainedCure"});
         panel.Controls.Add(_combatPanel);
         _itemsPanel.Controls.AddRange([new Label { Text="Reserved ground items",AutoSize=true },_groundChoice,_pickup,
-            _inventoryStatus,_inventoryList,_refreshItems]);
+            _inventoryStatus,_inventoryList,_refreshItems,_scrollTalk,_packMeteor,_unpackMeteor,_packDb,_unpackDb]);
+        _scrollTalk.Click+=async (_,_)=>await CommandAsync("interactNpc",new {action="interactNpc",entityId=1});
+        _packMeteor.Click+=async (_,_)=>await ConvertScrollAsync("Meteor","Pack",7,10);
+        _unpackMeteor.Click+=async (_,_)=>await ConvertScrollAsync("Meteor","Unpack",8,1);
+        _packDb.Click+=async (_,_)=>await ConvertScrollAsync("DragonBall","Pack",9,10);
+        _unpackDb.Click+=async (_,_)=>await ConvertScrollAsync("DragonBall","Unpack",10,1);
         _equipmentPanel.Controls.AddRange([_equip,new Label {Text="Equipment (GMTest)",AutoSize=true},_equipmentList,_unequip]);
         _itemsPanel.Controls.Add(_equipmentPanel);
         _warehousePanel.Controls.AddRange([new Label {Text="Warehouse (GMTest)",AutoSize=true},_warehouseGuide,
@@ -361,7 +381,7 @@ internal sealed partial class LoginForm : Form
         _retainedShieldAvailable=_shieldActive=false; _shieldState.Text="";
         _retainedCureAvailable=false; _playerHp=_playerMaxHp=null; _playerVitals.Text="";
         _combatAvailable=false; _monster=null; _silver=null; _lastDrop=null; _ownedDrops.Clear();
-        _inventoryCapacity=null; _equipmentAvailable=false; _warehouseAvailable=false; _guidePosition=null; _tradeAvailable=false; _tradePeers.Items.Clear(); _offers.Items.Clear(); _buyPrice=null; _sellPrice=null; _shopItem=null; _warehouseList.Items.Clear(); _groundChoice.Items.Clear(); _inventoryList.Items.Clear(); _equipmentList.Items.Clear(); UpdateCombatLabels();
+        _inventoryCapacity=null; _scrollAvailable=false; _scrollAtGuide=false; _equipmentAvailable=false; _warehouseAvailable=false; _guidePosition=null; _tradeAvailable=false; _tradePeers.Items.Clear(); _offers.Items.Clear(); _buyPrice=null; _sellPrice=null; _shopItem=null; _warehouseList.Items.Clear(); _groundChoice.Items.Clear(); _inventoryList.Items.Clear(); _equipmentList.Items.Clear(); UpdateCombatLabels();
         _movementEnabled = false; _jumpEnabled=false; _map.Clear(); _terrain.Clear(); _scene.Text = ""; _nearby.Text="Nearby characters: none"; UpdatePresentation();
     }
 
@@ -607,14 +627,16 @@ internal sealed partial class LoginForm : Form
     private void ReadInventory(JsonElement value,string? status)
     {
         Guid? selected=(_inventoryList.SelectedItem as InventoryEntry)?.Id;
-        _inventoryList.Items.Clear(); _inventoryCapacity=null;
+        _inventoryList.Items.Clear(); _inventoryCapacity=null; _scrollAvailable=false;
         if(status=="Inventory")
         {
             _inventoryCapacity=value.GetProperty("capacity").GetInt32();
+            _scrollAvailable=value.TryGetProperty("scrollConversionEnabled",out var enabled) && enabled.ValueKind==JsonValueKind.True;
             foreach(var item in value.GetProperty("items").EnumerateArray())
                 _inventoryList.Items.Add(new InventoryEntry(item.GetProperty("id").GetGuid(),
                     item.GetProperty("name").GetString() ?? "Test Item",item.GetProperty("slot").GetInt32(),
-                    item.GetProperty("revision").GetInt64(),UpgradeLabel(item)));
+                    item.GetProperty("revision").GetInt64(),UpgradeLabel(item),
+                    item.TryGetProperty("templateKey",out var key)&&key.TryGetInt32(out int template)?template:-1));
         }
         if(_inventoryList.Items.Count>0)
             _inventoryList.SelectedIndex=Math.Max(0,_inventoryList.Items.Cast<InventoryEntry>().ToList().FindIndex(i=>i.Id==selected));
@@ -729,6 +751,13 @@ internal sealed partial class LoginForm : Form
         _refreshItems.Enabled=connected && _inWorld && _inventoryCapacity.HasValue;
         _equipmentPanel.Visible=_inWorld && _equipmentAvailable && _inventoryCapacity.HasValue;
         _inventoryList.Enabled=connected && _inWorld && _inventoryCapacity.HasValue;
+        _scrollTalk.Visible=_inWorld && _scrollAvailable;
+        _scrollTalk.Enabled=connected && _scrollTalk.Visible;
+        foreach(var (button,key,count) in new[]{(_packMeteor,7,10),(_unpackMeteor,8,1),(_packDb,9,10),(_unpackDb,10,1)})
+        {
+            button.Visible=_scrollTalk.Visible && _scrollAtGuide;
+            button.Enabled=connected && button.Visible && ScrollInputs(key,count).Length==count;
+        }
         _equipmentList.Enabled=connected && _inWorld && _equipmentAvailable;
         _equip.Enabled=_inventoryList.Enabled && _equipmentAvailable && _inventoryList.SelectedItem is InventoryEntry;
         _unequip.Enabled=_equipmentList.Enabled && _equipmentList.SelectedItem is EquippedEntry;
@@ -757,6 +786,7 @@ internal sealed partial class LoginForm : Form
     {
         if (!routeStep) StopRoute();
         if (_busy || _socket is not { } socket) return;
+        if(action is "move" or "testJump" or "enterWorld" or "leaveWorld" or "selectCharacter" or "executeTestReborn" or "revive" or "attackMonster" or "useTestSkill") _scrollAtGuide=false;
         _busy = true; UpdateControls();
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token);
         deadline.CancelAfter(TimeSpan.FromSeconds(12));
@@ -854,6 +884,10 @@ internal sealed partial class LoginForm : Form
                 case ("unequipItem","EquipmentDenied"):
                     await ReadCombatRewardsAsync(socket,deadline.Token);
                     _status.Text="Equipment move denied."; break;
+                case ("convertScroll","ScrollConverted"):
+                case ("convertScroll","ScrollConversionDenied"):
+                    await ReadCombatRewardsAsync(socket,deadline.Token);
+                    _status.Text=status=="ScrollConverted"?"Scroll conversion completed.":"Scroll conversion denied: check dialogue, materials and space."; break;
                 case ("depositWarehouse","ItemDeposited"):
                 case ("withdrawWarehouse","ItemWithdrawn"):
                     await ReadCombatRewardsAsync(socket,deadline.Token);
@@ -889,9 +923,11 @@ internal sealed partial class LoginForm : Form
                     await ReadRebornAsync(socket,deadline.Token);
                     _status.Text = "Left GMTest world."; break;
                 case ("interactNpc", "NpcDialogue"):
+                    _scrollAtGuide=value.TryGetProperty("scrollConversionAvailable",out var scroll)&&scroll.ValueKind==JsonValueKind.True;
                     await ReadRebornAsync(socket,deadline.Token);
                     _status.Text="Test Guide dialogue opened."; break;
                 case ("interactNpc", "NpcInteractionDenied"):
+                    _scrollAtGuide=false;
                     ClearReborn(); _rebornStatus.Text="Move next to Test Guide.";
                     _status.Text="NPC unavailable. Move next to a test NPC."; break;
                 case ("rebornEligibility", "RebornEligibility"):

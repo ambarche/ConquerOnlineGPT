@@ -4,6 +4,12 @@ using ClassicEvolution.Characters;
 using ClassicEvolution.Gameplay;
 using ClassicEvolution.Gameplay.Items;
 using ClassicEvolution.Items.Postgres;
+using ClassicEvolution.Handoff;
+using ClassicEvolution.World;
+using System.Net;
+using System.Net.Http.Json;
+using System.Net.WebSockets;
+using System.Text.Json;
 using Xunit;
 
 namespace ClassicEvolution.Accounts.Tests;
@@ -21,7 +27,8 @@ public sealed partial class BrowserLoginHttpTests
         var hasher=new Pbkdf2PasswordHasher();
         string suffix=Guid.NewGuid().ToString("N")[..12];
         await using var accounts=await PostgresAccountStore.OpenAsync(connection,"gmtest");
-        string account=await accounts.CreateAsync("scroll-"+suffix,hasher.Hash(Guid.NewGuid().ToString("N")));
+        string login="scroll-"+suffix, password=Guid.NewGuid().ToString("N");
+        string account=await accounts.CreateAsync(login,hasher.Hash(password));
         await using var characters=await PostgresCharacterStore.OpenAsync(connection,"gmtest");
         Guid owner=(await characters.CreateAsync(account,"S"+suffix,PlayableClass.Trojan))!.Id;
         var rule=ScrollConversionPolicy.Recipe(family,ScrollDirection.Pack)!.Value;
@@ -84,5 +91,63 @@ public sealed partial class BrowserLoginHttpTests
                 family,ScrollDirection.Unpack,[new(scroll,0)],16,vip)).OutputIds.ToArray());
             Assert.Null(reopened.TryConvertGmtestScroll(owner,Guid.NewGuid(),family,ScrollDirection.Unpack,[new(scroll,0)],16,vip));
         }
+        // Reuse the exact durable outputs of the transaction test in an
+        // authenticated network scenario; no new item issuance path.
+        using var deadline=new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        var ct=deadline.Token;
+        await using var wireItems=await PostgresItemStore.OpenAsync(connection,"gmtest");
+        var tickets=new HandoffTicketStore();
+        var auth=new AuthenticationService(accounts,hasher,new RecordingAuditSink(),tickets,hasher.Hash("scroll-dummy"));
+        using var bytes=new MemoryStream(BuildSpawnFloorFixture(null));
+        var floor=DMapFloor.Read(bytes);
+        var world=new WorldSessionRegistry(TwinCityWorldEntryLoader.ValidatePortalForGmtest(floor,4,4),floor,
+            enableTestEntities:true,createTestDrop:wireItems.TryCreateDrop);
+        int port=FindAvailablePort();
+        await using var host=await BrowserLoginHost.StartAsync(port,auth,tickets,characters,worldRegistry:world,
+            items:wireItems,testInventoryCapacity:16,testScrollConversion:true);
+        using var http=new HttpClient {BaseAddress=new Uri($"http://127.0.0.1:{port}")};
+        using var loginResult=await http.PostAsJsonAsync("/api/login",new{login,password},ct);
+        Assert.Equal(HttpStatusCode.OK,loginResult.StatusCode);
+        using var token=JsonDocument.Parse(await loginResult.Content.ReadAsStringAsync(ct));
+        using var socket=await ConnectSocketAsync(port,ct);
+        await SendTokenAsync(socket,token.RootElement.GetProperty("handoffToken").GetString()!,ct);
+        using(var connected=await ReceiveJsonAsync(socket,ct))
+            Assert.Equal("Connected",connected.RootElement.GetProperty("status").GetString());
+        async Task<JsonElement> Command(object command,string status)
+        {
+            await SendJsonAsync(socket,command,ct);
+            using var reply=await ReceiveJsonAsync(socket,ct);
+            Assert.Equal(status,reply.RootElement.GetProperty("status").GetString());
+            return reply.RootElement.Clone();
+        }
+        await Command(new{action="selectCharacter",characterId=owner},"CharacterSelected");
+        await Command(new{action="enterWorld"},"WorldEntered");
+        var inv=await Command(new{action="listInventory"},"Inventory");
+        Assert.True(inv.GetProperty("scrollConversionEnabled").GetBoolean());
+        var inputs=unpacked.Select(id=>new{itemId=id,revision=0}).ToArray();
+        var pack=new{action="convertScroll",operationId=Guid.NewGuid(),family=family.ToString(),direction="Pack",inputs};
+        await Command(pack,"ScrollConversionDenied");
+        await Command(new{action="move",direction="east"},"WorldMoved");
+        var dialog=await Command(new{action="interactNpc",entityId=1},"NpcDialogue");
+        Assert.True(dialog.GetProperty("scrollConversionAvailable").GetBoolean());
+        await Command(new{action="convertScroll",operationId=Guid.NewGuid(),family=family.ToString(),direction="Pack",inputs,vip=3},"ScrollConversionDenied");
+        await Command(new{action="closeNpc"},"NpcClosed");
+        await Command(pack,"ScrollConversionDenied");
+        await Command(new{action="interactNpc",entityId=1},"NpcDialogue");
+        await Command(new{action="move",direction="west"},"WorldMoved");
+        await Command(pack,"ScrollConversionDenied");
+        await Command(new{action="move",direction="east"},"WorldMoved");
+        await Command(new{action="interactNpc",entityId=1},"NpcDialogue");
+        var packed=await Command(pack,"ScrollConverted");
+        Guid packedId=Assert.Single(packed.GetProperty("outputIds").EnumerateArray()).GetGuid();
+        Assert.Equal(packedId,Assert.Single((await Command(pack,"ScrollConverted")).GetProperty("outputIds").EnumerateArray()).GetGuid());
+        Assert.Equal(7,wireItems.ReadInventory(owner)!.Length);
+        var unpack=new{action="convertScroll",operationId=Guid.NewGuid(),family=family.ToString(),direction="Unpack",
+            inputs=new[]{new{itemId=packedId,revision=0}}};
+        var restored=await Command(unpack,"ScrollConverted");
+        Assert.Equal(10,restored.GetProperty("outputIds").GetArrayLength());
+        Assert.Equal(16,wireItems.ReadInventory(owner)!.Length);
+        Assert.Equal(10,wireItems.ReadInventory(owner)!.Count(i=>i.Template==rule.Input));
+        await socket.CloseAsync(WebSocketCloseStatus.NormalClosure,"fixture complete",ct);
     }
 }
