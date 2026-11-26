@@ -737,5 +737,76 @@
       "GMTest values only, not original client or production gameplay.",
       "No durable HP assertion across server restart."
     ]
+  },
+  "classicPointerWindowsBrowser20261126": {
+    "status": "TESTED / MERGED",
+    "source": "a00a20b9df7d312a43d088e1efe5a838334f4206",
+    "merge": "ad650983fad30e7c7a29ae1d6835bfec267d256c",
+    "sourceTree": "5baece0a08b97748da56ae52916fb276bd7899e9",
+    "ci": {
+      "run": 45897773619,
+      "job": 140175832777,
+      "conclusion": "success",
+      "dotnetChecks": 194
+    },
+    "physical": {
+      "device": "Ambaroski",
+      "sourceAndConfigBlobMatches": 96,
+      "expected": 96,
+      "buildErrors": 0,
+      "buildWarnings": 0,
+      "realServer": true,
+      "realPostgres": true,
+      "windowsMouseEvent": true,
+      "windowsCtrlHandlerModifierInjected": true,
+      "windowsPhysicalCtrlKey": false,
+      "walkTiles": 3,
+      "blockedJumpDenied": true,
+      "jumpAccepted": true,
+      "chromeActualCdpCtrlClick": true,
+      "browserMultiTileWalk": true,
+      "browserBlockedJumpDenied": true,
+      "browserJumpAccepted": true,
+      "postgresReadback": [
+        1002,
+        430,
+        380
+      ],
+      "exitCode": 0,
+      "setupBuildAndRuntimeSeconds": 31.66
+    },
+    "fingerprints": {
+      "serverDll": "3d1fbc27692d033ba594f76dc3ca59f96c76e266516502a63833e010338dc8a6",
+      "clientDll": "ac2d253564cea96b55331fdf5fee6a22ebff0f6f14d9909ba827e619801aad4a",
+      "proof": "9b1df0c627da0fafcfea2bd2dbd3be14b96df85c52a16125182a47ce927938cb",
+      "nativeProbe": "c1c149d99809bd014513a4b9692bad6b78a32fec84ff89ef8c7a9cc942e0a3e9",
+      "browserProbe": "bdc761cce2383a0cfb82daeeb9659e5139f3eaa497d5e84443e859e8a214bf57",
+      "runner": "c87264c996726f7ceceae104b1e9af4c711627f8b925a974a6023a0aae1eeb04",
+      "seed": "43b9db6cae2547710897e74db1632c2bcb0f0d52053c18dfa72e0d86c05be3f2",
+      "snapshotManifest": "98ce515e1851475a21373af30b8c47e9784a35a4cf9f8cfcaa326101c3541bc9"
+    },
+    "ownerPreview": {
+      "device": "Ambaroski",
+      "serverPid": 26928,
+      "postgresPid": 404,
+      "loopbackPorts": [
+        18080,
+        15180,
+        15432
+      ],
+      "pheasantHttp": 200,
+      "pheasantBytes": 6961,
+      "pheasantSha256": "cea4c99eb6aa87a369073ef1c436bf061f99e3d12ab5725972c9cfcefdc32c9e",
+      "chromeAndNotepadWindowSession": 1,
+      "ownerGameplayVerified": false,
+      "sessionMaxHours": 2,
+      "vmUnchanged": true
+    },
+    "limits": [
+      "GMTest only",
+      "Windows Ctrl modifier injected, not physical keyboard",
+      "Pheasant route verified, current owner screenshot pending; native sprite not implemented",
+      "Original client not verified"
+    ]
   }
 }
