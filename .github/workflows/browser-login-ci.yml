@@ -88,54 +88,7 @@ jobs:
           dotnet build tools/ClassicEvolution.WindowsLogin/ClassicEvolution.WindowsLogin.csproj -c Release --no-restore
       - name: Test gameplay upgrade and source rules
         run: dotnet test tests/ClassicEvolution.Gameplay.Tests/ClassicEvolution.Gameplay.Tests.csproj -c Release --no-build --no-restore --filter FullyQualifiedName~UpgradeVipAndPotencyTests --logger "console;verbosity=normal"
-      - name: Test PostgreSQL, sandbox and GMTest Twin City World Entry
-        run: |
-          export GMTEST_CHROME_BIN="$(command -v google-chrome)"
-          test -x "$GMTEST_CHROME_BIN"
-          dotnet test tests/ClassicEvolution.Accounts.Tests/ClassicEvolution.Accounts.Tests.csproj -c Release --no-build --no-restore --filter FullyQualifiedName~BrowserLoginHttpTests --logger "console;verbosity=normal"
-      - name: Preserve actual NPC dialogue browser screenshot
-        uses: actions/upload-artifact@v4
-        with:
-          name: gmtest-npc-dialogue-proof
-          path: ${{ runner.temp }}/npc-dialogue-proof.png
-          if-no-files-found: error
-      - name: Preserve actual monster combat browser screenshot
-        uses: actions/upload-artifact@v4
-        with:
-          name: gmtest-monster-combat-proof
-          path: ${{ runner.temp }}/monster-combat-proof.png
-          if-no-files-found: error
-      - name: Preserve actual item equipment browser screenshot
-        uses: actions/upload-artifact@v4
-        with:
-          name: gmtest-item-equipment-proof
-          path: ${{ runner.temp }}/item-equipment-proof.png
-          if-no-files-found: error
-      - name: Preserve actual warehouse browser screenshot
-        uses: actions/upload-artifact@v4
-        with:
-          name: gmtest-warehouse-proof
-          path: ${{ runner.temp }}/warehouse-proof.png
-          if-no-files-found: error
-      - name: Preserve actual trade browser screenshot
-        uses: actions/upload-artifact@v4
-        with:
-          name: gmtest-trade-proof
-          path: ${{ runner.temp }}/trade-proof.png
-          if-no-files-found: error
-      - name: Build external physical GMTest process probe (without client assets)
-        run: |
-          dotnet restore tools/ClassicEvolution.GMTestPhysicalProcessProbe/ClassicEvolution.GMTestPhysicalProcessProbe.csproj --locked-mode
-          dotnet build tools/ClassicEvolution.GMTestPhysicalProcessProbe/ClassicEvolution.GMTestPhysicalProcessProbe.csproj -c Release --no-restore
-      - name: Test GMTest internal Hyper-V link-local bind policy
-        run: dotnet test tests/ClassicEvolution.Protocol5517.Tests/ClassicEvolution.Protocol5517.Tests.csproj -c Release --no-build --no-restore --filter FullyQualifiedName~InternalGmTestBindPolicy5517Tests --logger "console;verbosity=normal"
-      - name: Test audited 5517 client preflight fail-closed artifact validation
-        run: dotnet test tests/ClassicEvolution.Protocol5517.Tests/ClassicEvolution.Protocol5517.Tests.csproj -c Release --no-build --no-restore --filter FullyQualifiedName~ClientArtifactAttestation5517Tests --logger "console;verbosity=normal"
-      - name: Test fail-closed native client signer revocation diagnostics
-        run: dotnet test tests/ClassicEvolution.Protocol5517.Tests/ClassicEvolution.Protocol5517.Tests.csproj -c Release --no-build --no-restore --filter FullyQualifiedName~NativeClientSignerGate5517Tests --logger "console;verbosity=normal"
-      - name: Test confirmed 5517 packet shapes and bounded login observation
-        run: dotnet test tests/ClassicEvolution.Protocol5517.Tests/ClassicEvolution.Protocol5517.Tests.csproj -c Release --no-build --no-restore --filter 'FullyQualifiedName~VerifiedMessageTests|FullyQualifiedName~LoginObservationTests' --logger "console;verbosity=normal"
-      - name: Publish private GMTest package from tested checkout
+      - name: Stage private GMTest package before process acceptance
         run: |
           set -euo pipefail
           package="$RUNNER_TEMP/cce-gmtest-package"
@@ -149,7 +102,7 @@ jobs:
           git diff --exit-code --quiet
           export CCE_PACKAGE="$package"
           python3 - <<'PY'
-          import hashlib, json, os, pathlib, shutil, subprocess, xml.etree.ElementTree as ET
+          import hashlib, json, os, pathlib, shutil, subprocess, zipfile, xml.etree.ElementTree as ET
           root = pathlib.Path(os.environ['CCE_PACKAGE'])
           required = ['Server/ClassicEvolution.Server.dll','Server/ClassicEvolution.Server.deps.json','Server/ClassicEvolution.Server.runtimeconfig.json','Server/config/server.json','Server/config/realms/gmtest.json','WindowsClient/ClassicEvolution.WindowsLogin.dll','WindowsClient/ClassicEvolution.WindowsLogin.deps.json','WindowsClient/ClassicEvolution.WindowsLogin.runtimeconfig.json']
           assert all((root / p).is_file() for p in required), 'Missing published component'
@@ -197,6 +150,93 @@ jobs:
           for f in files:
               assert hashlib.sha256((root/f['path']).read_bytes()).hexdigest()==f['sha256']
           print(f'GMTEST_PACKAGE_PASS checkout={checkout} files={len(files)} bytes={sum(f["bytes"] for f in files)}')
+          # Test an archive round-trip before uploading the release candidate.
+          # Only manifest-listed paths plus the manifest may enter the archive.
+          archive = root.parent/'cce-gmtest-runtime.zip'
+          extracted = root.parent/'cce-gmtest-runtime'
+          assert not archive.exists() and not extracted.exists()
+          expected = {f['path'] for f in files} | {'manifest.json'}
+          with zipfile.ZipFile(archive,'x',compression=zipfile.ZIP_DEFLATED) as z:
+              for name in sorted(expected):
+                  z.write(root/name,name)
+          with zipfile.ZipFile(archive) as z:
+              assert len(z.namelist())==len(expected) and set(z.namelist())==expected
+              assert z.testzip() is None
+              z.extractall(extracted)
+          assert (extracted/'manifest.json').read_bytes()==(root/'manifest.json').read_bytes()
+          for f in files:
+              p=extracted/f['path']
+              assert p.stat().st_size==f['bytes'] and hashlib.sha256(p.read_bytes()).hexdigest()==f['sha256']
+          print(f'GMTEST_ARCHIVE_ROUNDTRIP_PASS files={len(expected)} sha256={hashlib.sha256(archive.read_bytes()).hexdigest()}')
+          PY
+      - name: Test PostgreSQL, sandbox and GMTest Twin City World Entry
+        run: |
+          export GMTEST_CHROME_BIN="$(command -v google-chrome)"
+          test -x "$GMTEST_CHROME_BIN"
+          export CCE_GMTEST_PACKAGE_SERVER="$RUNNER_TEMP/cce-gmtest-runtime/Server/ClassicEvolution.Server.dll"
+          test -f "$CCE_GMTEST_PACKAGE_SERVER"
+          echo "Existing process restart regression targets extracted package DLL: $CCE_GMTEST_PACKAGE_SERVER"
+          dotnet test tests/ClassicEvolution.Accounts.Tests/ClassicEvolution.Accounts.Tests.csproj -c Release --no-build --no-restore --filter FullyQualifiedName~BrowserLoginHttpTests --logger "console;verbosity=normal"
+      - name: Preserve actual NPC dialogue browser screenshot
+        uses: actions/upload-artifact@v4
+        with:
+          name: gmtest-npc-dialogue-proof
+          path: ${{ runner.temp }}/npc-dialogue-proof.png
+          if-no-files-found: error
+      - name: Preserve actual monster combat browser screenshot
+        uses: actions/upload-artifact@v4
+        with:
+          name: gmtest-monster-combat-proof
+          path: ${{ runner.temp }}/monster-combat-proof.png
+          if-no-files-found: error
+      - name: Preserve actual item equipment browser screenshot
+        uses: actions/upload-artifact@v4
+        with:
+          name: gmtest-item-equipment-proof
+          path: ${{ runner.temp }}/item-equipment-proof.png
+          if-no-files-found: error
+      - name: Preserve actual warehouse browser screenshot
+        uses: actions/upload-artifact@v4
+        with:
+          name: gmtest-warehouse-proof
+          path: ${{ runner.temp }}/warehouse-proof.png
+          if-no-files-found: error
+      - name: Preserve actual trade browser screenshot
+        uses: actions/upload-artifact@v4
+        with:
+          name: gmtest-trade-proof
+          path: ${{ runner.temp }}/trade-proof.png
+          if-no-files-found: error
+      - name: Build external physical GMTest process probe (without client assets)
+        run: |
+          dotnet restore tools/ClassicEvolution.GMTestPhysicalProcessProbe/ClassicEvolution.GMTestPhysicalProcessProbe.csproj --locked-mode
+          dotnet build tools/ClassicEvolution.GMTestPhysicalProcessProbe/ClassicEvolution.GMTestPhysicalProcessProbe.csproj -c Release --no-restore
+      - name: Test GMTest internal Hyper-V link-local bind policy
+        run: dotnet test tests/ClassicEvolution.Protocol5517.Tests/ClassicEvolution.Protocol5517.Tests.csproj -c Release --no-build --no-restore --filter FullyQualifiedName~InternalGmTestBindPolicy5517Tests --logger "console;verbosity=normal"
+      - name: Test audited 5517 client preflight fail-closed artifact validation
+        run: dotnet test tests/ClassicEvolution.Protocol5517.Tests/ClassicEvolution.Protocol5517.Tests.csproj -c Release --no-build --no-restore --filter FullyQualifiedName~ClientArtifactAttestation5517Tests --logger "console;verbosity=normal"
+      - name: Test fail-closed native client signer revocation diagnostics
+        run: dotnet test tests/ClassicEvolution.Protocol5517.Tests/ClassicEvolution.Protocol5517.Tests.csproj -c Release --no-build --no-restore --filter FullyQualifiedName~NativeClientSignerGate5517Tests --logger "console;verbosity=normal"
+      - name: Test confirmed 5517 packet shapes and bounded login observation
+        run: dotnet test tests/ClassicEvolution.Protocol5517.Tests/ClassicEvolution.Protocol5517.Tests.csproj -c Release --no-build --no-restore --filter 'FullyQualifiedName~VerifiedMessageTests|FullyQualifiedName~LoginObservationTests' --logger "console;verbosity=normal"
+      - name: Verify tested archive bytes before upload
+        run: |
+          python3 - <<'PY'
+          import hashlib,json,os,pathlib
+          temp=pathlib.Path(os.environ['RUNNER_TEMP'])
+          root=temp/'cce-gmtest-package'
+          tested=temp/'cce-gmtest-runtime'
+          manifest=json.loads((root/'manifest.json').read_text())
+          assert (root/'manifest.json').read_bytes()==(tested/'manifest.json').read_bytes()
+          expected={f['path'] for f in manifest['files']} | {'manifest.json'}
+          for directory in [root,tested]:
+              actual={p.relative_to(directory).as_posix() for p in directory.rglob('*') if p.is_file()}
+              assert actual==expected, 'Unexpected or missing package file'
+              for f in manifest['files']:
+                  p=directory/f['path']
+                  assert not p.is_symlink() and p.stat().st_size==f['bytes']
+                  assert hashlib.sha256(p.read_bytes()).hexdigest()==f['sha256'], f['path']
+          print('GMTEST_PACKAGE_RUNTIME_BYTES_PASS: staged and exercised package files match manifest')
           PY
       - name: Preserve private GMTest package
         uses: actions/upload-artifact@v4

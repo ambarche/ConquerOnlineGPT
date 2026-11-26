@@ -1,3 +1,10 @@
+## Private package runtime acceptance — IMPLEMENTED / CI PENDING (2026-11-26)
+
+- D-073: reuse the existing CI publish/manifest workflow, existing private package and existing WalkingAndJumpingResumeAtLastAcceptedTileAcrossHostRestart process regression. No new server, launcher, installer, dependency, schema, gameplay or public release. Move staging before the same existing test suite; only upload after all checks pass.
+- Create a temporary ZIP from manifest-listed files and manifest; extract into a separate directory, verify exact entries/CRC/size/SHA-256. The existing process test starts the extracted server DLL (no fallback when configured), uses its packaged configs, real disposable PostgreSQL and actual HTTP/WebSocket/Chrome actions: login, character, combat, EXP/Silver, pickup/equip, jump, restart, preserved state and browser jump. Keep the existing local source-output test mode. No duplicate runtime test.
+- After acceptance, verify staged and exercised package files remain identical to the manifest, then upload using the existing artifact step. CI pending. This exercises server/browser on Linux runner; Windows cross-target build only, no real Windows GUI, clean-machine installer, independent download validation or live deployment. Existing artifact remains available.
+- Next: verify exact-head CI, package upload and tested merge tree. Final launcher/patcher/install setup remain separate approval gates under D-062/D-064.
+
 ## Private exact-checkout GMTest build artifact — TESTED / MERGED (2026-11-26)
 
 - D-073: reuse the existing Server/WindowsLogin projects, locked restore, existing Release publish pattern and existing CI artifact upload. Prior local integrated package was verified but not available through GitHub. Adapt the existing CI workflow, not a new launcher/installer, runtime engine or separate release pipeline.
