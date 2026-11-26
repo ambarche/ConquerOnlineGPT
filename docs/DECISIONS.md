@@ -239,3 +239,7 @@ of being silently deleted.
 ## Owner-approved independent Windows client development (2026-11-26)
 
 Owner explicitly approved upgrading the existing independently implemented Windows GMTest client toward playable delivery, retaining the shared server, World and realm database (D-039). This authorizes bounded Windows client development without waiting for the blocked original 5517 launch. Original-client compatibility under D-005/D-063 remains blocked and is not claimed or silently waived as a final release requirement. Distribution rights for assets and final client selection remain open. No new gameplay owner or public deployment authorized.
+
+## Owner-approved reuse-first priority restoration (2026-11-26)
+
+Owner explicitly directed that unnecessary independent Windows client reconstruction stop and practical evaluation of existing client/source candidates resume, preserving the functional Classic Evolution server and shared database. The earlier independent Windows development authorization remains preserved as completed checkpoint history, but additional renderer/animation feature work is paused. Qualify reserve 5987 under the existing evidence, trust, authorized endpoint and rights gates; no final core/client selection, wholesale merge, execution of untrusted binaries or security bypass. D-003/D-004/D-005/D-039 remain in force. D-063's prior 5517-only evaluation scope is expanded solely for controlled reserve qualification, not legacy integration. Existing browser and Windows clients remain intact.
