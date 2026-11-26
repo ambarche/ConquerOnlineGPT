@@ -78,6 +78,26 @@ public sealed class UpgradeVipAndPotencyTests
         Assert.Equal(expected,ItemUpgrades.AllowsMinusAcquisition(magnitude,source,applicable,weapon,eligibleReborn));
     }
 
+    [Fact]
+    public void UpgradeStageLimitsNeverExceedStorageAndGateMinusSources()
+    {
+        var defaults=UpgradeStageLimits.CurrentEnvelope;
+        Assert.Equal((1L,9,5),(defaults.Version,defaults.PlusCap,defaults.MinusCap));
+        var fixture=new UpgradeStageLimits(2,3,1);
+        Assert.True(fixture.AllowsPlus(3));
+        Assert.False(fixture.AllowsPlus(4));
+        Assert.False(fixture.AllowsPlus(-1));
+        Assert.True(fixture.AllowsMinus(1));
+        Assert.False(fixture.AllowsMinus(2));
+        Assert.False(fixture.AllowsMinus(3));
+        Assert.True(ItemUpgrades.AllowsMinusAcquisition(1,MinusAcquisitionSource.AutoHunt,true,false,stage:fixture));
+        Assert.False(ItemUpgrades.AllowsMinusAcquisition(3,MinusAcquisitionSource.SuperTortoiseGem,true,true,stage:fixture));
+        Assert.Throws<ArgumentOutOfRangeException>(()=>new UpgradeStageLimits(0,9,5));
+        Assert.Throws<ArgumentOutOfRangeException>(()=>new UpgradeStageLimits(2,10,5));
+        Assert.Throws<ArgumentOutOfRangeException>(()=>new UpgradeStageLimits(2,9,2));
+        Assert.Throws<ArgumentOutOfRangeException>(()=>new UpgradeStageLimits(2,9,7));
+    }
+
     [Theory]
     [InlineData(VipLevel.None, false)]
     [InlineData(VipLevel.Level1, true)]

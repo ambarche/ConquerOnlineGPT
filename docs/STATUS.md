@@ -1,9 +1,16 @@
-## Discrete Minus tiers and source guard — IMPLEMENTED / CI PENDING (2026-11-26)
+## Server-owned upgrade stage snapshot — IMPLEMENTED / CI PENDING (2026-11-26)
+
+- D-073: adapt existing ItemUpgrades, Items composition transaction and Operations VersionedConfigurationManager; saved source inventory shows no verified reuse grant for Albetros/Impulse or approved stage rows. No alternative stage manager, legacy import, schema or dependency change.
+- Immutable UpgradeStageLimits bounds version/Plus/discrete Minus against existing compiled and PostgreSQL ceilings. Existing Server bootstrap reads its current versioned configuration snapshot and shares it with Items; no activation endpoint, restart-based future configuration and persistent approval/readiness/audit still pending. Defaults remain exactly +9/-5. No stage number, lower production cap or future +10/+11/+12/-7 activation invented. Existing Minus source eligibility can evaluate the same trusted snapshot; no actual Minus issuer exists.
+- Composition rejects new work at/above stage limit or exceeding it, before consumption, but previously committed exact replay and item readback remain intact. Existing transactions, item IDs and receipt semantics preserved. Added unit and real PostgreSQL regression for lower synthetic caps, no consumption on denied upgrades and unchanged replay/readback after a different snapshot. CI pending; no live migration/deployment or real UI claim.
+- Next: verify exact-head CI before merge. Persistent readiness-based activation and real acquisition/reward integration remain separate gaps requiring approved stage rows and source policy; no client-provided caps.
+
+## Discrete Minus tiers and source guard — TESTED / MERGED (2026-11-26)
 
 - D-073 reuse decision: adapt existing Gameplay ItemUpgrades, existing Items migration owner and existing upgrade/real PostgreSQL tests. Saved Albetros/Impulse source references lack verified reuse rights and approved gem/loot values; no import, replacement owner or new acquisition engine.
 - D-072: active persisted/constructed magnitudes restricted to 0/1/3/5; legal future 7 remains inactive. Migration 23 adds validated CHECK without modifying existing rows or migration checksums; any legacy invalid row aborts migration rather than silently changing gear. Existing +9/-5 cap unchanged. Existing loot still grants zero Minus; source guard checks trusted applicable equipment/weapon/Reborn eligibility facts, identical Manual/Auto Hunt restrictions, denies unknown sources and inactive tiers. No new grant path, rarity, gem cost, combat formula or stage activation.
-- Extended existing Gameplay tests and CI workflow plus real PostgreSQL regression for legal/illegal stored tiers and durable Plus independence. Exact-head CI pending, no live database migration or deployment.
-- Next: verify CI before merge; then adapt server-owned active upgrade-stage snapshot using existing versioned configuration and ownership, with no higher-cap activation. Actual Minus acquisition remains blocked on approved gem/Reborn/loot rules and eligible catalogue.
+- Extended existing Gameplay tests and CI workflow plus real PostgreSQL regression for legal/illegal stored tiers and durable Plus independence. Exact-head CI 45848266016 / job 140007503757 passed for b6326d3825f0e85635fe4bf2bbd95c9cc15a567c: 188 .NET checks (60+73+11+3+8+33), including MinusTiersAreEnforcedInPersistedItemsWithoutChangingPlus. PR #88 merged 556ccbd6d5d23e919e2b2543c6abd5a98973928b. No live database migration or deployment.
+- Next: adapt server-owned active upgrade-stage snapshot using existing versioned configuration and ownership, with no higher-cap activation. Actual Minus acquisition remains blocked on approved gem/Reborn/loot rules and eligible catalogue.
 
 ## Event-only Plus Stone material boundary — TESTED / MERGED (2026-11-26)
 

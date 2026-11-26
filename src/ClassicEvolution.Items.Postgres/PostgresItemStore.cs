@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
+using ClassicEvolution.Gameplay;
 using ClassicEvolution.Gameplay.Items;
 using Npgsql;
 using NpgsqlTypes;
@@ -10,6 +11,7 @@ namespace ClassicEvolution.Items.Postgres;
 public sealed partial class PostgresItemStore : IAsyncDisposable
 {
     private readonly NpgsqlDataSource _source;
+    private readonly UpgradeStageLimits _upgradeStage;
     private const string Sql = """
         CREATE TABLE gmtest_ground_items (
             realm_id text NOT NULL CHECK (realm_id = 'gmtest'),
@@ -61,9 +63,14 @@ public sealed partial class PostgresItemStore : IAsyncDisposable
         ALTER TABLE gmtest_ground_items DROP CONSTRAINT gmtest_ground_items_map_id_check,
             ADD CONSTRAINT gmtest_ground_items_map_id_check CHECK (map_id IN (1002, 32001));
         """;
-    private PostgresItemStore(NpgsqlDataSource source) => _source = source;
+    private PostgresItemStore(NpgsqlDataSource source, UpgradeStageLimits upgradeStage)
+    {
+        _source = source;
+        _upgradeStage = upgradeStage;
+    }
 
-    public static async Task<PostgresItemStore> OpenAsync(string connectionString, string realm)
+    public static async Task<PostgresItemStore> OpenAsync(string connectionString, string realm,
+        UpgradeStageLimits? upgradeStage = null)
     {
         if (realm != "gmtest") throw new ArgumentException("GMTest only.");
         var source = NpgsqlDataSource.Create(connectionString);
@@ -98,7 +105,7 @@ public sealed partial class PostgresItemStore : IAsyncDisposable
             }
             }
             await tx.CommitAsync();
-            return new(source);
+            return new(source, upgradeStage ?? UpgradeStageLimits.CurrentEnvelope);
         }
         catch { await source.DisposeAsync(); throw; }
     }
