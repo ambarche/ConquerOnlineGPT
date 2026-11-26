@@ -61,4 +61,58 @@ public sealed class VerifiedMessageTests
 
         Assert.False(GameConnectMessage5517.TryParseDecryptedBody(body, out _));
     }
+    [Fact]
+    public void AccountShapeAcceptsConfirmedHeaderWithOpaqueSyntheticPayload()
+    {
+        byte[] body = new byte[276];
+        body[0] = 0x14;
+        body[1] = 0x01;
+        body[2] = 0x24;
+        body[3] = 0x04;
+        body.AsSpan(4).Fill(0xa5);
+        byte[] original = body.ToArray();
+
+        Assert.True(AccountMessageShape5517.IsValidDecryptedBodyShape(body));
+        Assert.Equal(original, body);
+        body.AsSpan(4).Clear();
+        Assert.True(AccountMessageShape5517.IsValidDecryptedBodyShape(body));
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(3)]
+    [InlineData(4)]
+    [InlineData(275)]
+    [InlineData(277)]
+    [InlineData(552)]
+    public void AccountShapeRejectsWrongActualLength(int length)
+    {
+        byte[] body = new byte[length];
+        if (length >= 4)
+        {
+            BinaryPrimitives.WriteUInt16LittleEndian(body, 276);
+            BinaryPrimitives.WriteUInt16LittleEndian(body.AsSpan(2), 1060);
+        }
+
+        Assert.False(AccountMessageShape5517.IsValidDecryptedBodyShape(body));
+    }
+
+    [Theory]
+    [InlineData(0, 1060)]
+    [InlineData(275, 1060)]
+    [InlineData(277, 1060)]
+    [InlineData(0x1401, 1060)]
+    [InlineData(276, 1086)]
+    [InlineData(276, 1059)]
+    [InlineData(276, 0x2404)]
+    public void AccountShapeRejectsUnconfirmedHeader(ushort declaredSize, ushort type)
+    {
+        byte[] body = new byte[276];
+        BinaryPrimitives.WriteUInt16LittleEndian(body, declaredSize);
+        BinaryPrimitives.WriteUInt16LittleEndian(body.AsSpan(2), type);
+
+        Assert.False(AccountMessageShape5517.IsValidDecryptedBodyShape(body));
+    }
+
 }
