@@ -12,6 +12,12 @@ for eventual public use. The identity is Classic 5165 gameplay and atmosphere wi
 active PvP/PvE/Boss/Guild content and persistent characters without routine wipes.
 It is not a copied legacy server and must not depend on blind source merging.
 
+Both Windows and Browser are required playable Conquer Online clients, using the
+same authoritative Game Server, World, gameplay systems and realm database
+(D-039). They must support shared-world interaction and durable character and
+item continuity. The original Windows client compatibility gate remains required;
+GMTest browser and WinForms diagnostics are interim evidence, not final clients.
+
 ## Client and source policy — CONFIRMED / UNDER REVIEW
 
 Classic 5165 is the gameplay target. The client/wire version is **UNDER REVIEW**.
@@ -46,7 +52,9 @@ versioned **Download-and-Run** release. The owner is not required to compile C#,
 edit source/configuration manually or run development commands. Final release
 acceptance requires:
 
-- a ready Game Server plus Windows Client and Launcher;
+- a ready Game Server plus playable Windows Client and Launcher;
+- a playable Browser Client connected to the same authoritative Game Server and
+  realm, with cross-client gameplay acceptance;
 - automatic safe first-run configuration and database initialization/migrations;
 - a graphical Server Manager providing Start, Stop, Status, Backup and Logs;
 - clear, least-privilege administrator controls;

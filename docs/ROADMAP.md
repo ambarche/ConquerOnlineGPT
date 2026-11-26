@@ -91,3 +91,17 @@ Owner approved prioritizing the real Windows client. Preserve shared server and 
 ## Server-first clarification — 2026-11-25
 
 Owner clarified real server functionality is the primary objective, with browser and Windows clients both legitimate testing surfaces. Continue bounded shared-domain/runtime work while original-client validation is blocked; neither test client alone proves a playable release. GMTest monster respawn is a tested bounded lifecycle, not production combat or TD-8 completion.
+
+## Dual playable-client clarification — 2026-11-26
+
+The owner reaffirmed D-039: both Windows and Browser are playable product
+clients on one authoritative server and realm database. Browser work is not
+merely a development harness. Preserve tested shared systems and browser
+presentation; do not mistake diagnostic client coverage for original-client
+compatibility or final gameplay. TD-1 remains the next priority gate: reuse the
+existing original-client inventory and preflight evidence to identify a safe,
+legitimately configurable candidate; then verify actual original-client login,
+handoff and World Entry. Later shared-world acceptance must exercise both
+clients together against the same server and durable character/item state.
+No new implementation phase or candidate selection is authorized by this
+clarification alone.

@@ -38,6 +38,11 @@ start the following phase without explicit approval.
   and Drive metadata are not static inspection or compatibility evidence. 5517
   remains the primary GMTest candidate and 5987 the reserve; neither is finally
   selected or compatible yet.
+- Both original-compatible Windows and Browser clients are required playable
+  product surfaces, not development-only tools. They must share one authoritative
+  Game Server, World, gameplay owners and realm database (D-039). Cross-client
+  visibility, interaction and durable character/item continuity are acceptance
+  gates; a diagnostic WinForms or browser GMTest preview does not satisfy them.
 - Keep domain rules independent of protocol adapters, transport, crypto and storage.
   Never blend version-dependent IDs, field widths, layouts or assets blindly.
 - Preserve all supplied archives locally. Reuse the inventories and extracted
@@ -51,7 +56,8 @@ start the following phase without explicit approval.
 - The assistant owns coding, builds, tests and technical troubleshooting. Do not
   make C# knowledge or manual test execution a requirement for the user.
 - The final release must be a compiled, tested, versioned Download-and-Run
-  package. It must include the Game Server, Windows Client and Launcher,
+  package. It must include the Game Server, playable Windows Client and Launcher,
+  and playable Browser Client served from the same game environment,
   automatic initial configuration, database initialization/migrations and a GUI
   Server Manager for Start, Stop, Status, Backup and Logs. Safe administrator
   controls plus a clean-machine installation/startup test are release gates.
