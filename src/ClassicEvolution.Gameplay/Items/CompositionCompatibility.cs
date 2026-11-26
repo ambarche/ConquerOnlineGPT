@@ -37,11 +37,16 @@ public enum GmtestItemTemplate
     Meteor = 7,
     MeteorScroll = 8,
     DragonBall = 9,
-    DragonBallScroll = 10
+    DragonBallScroll = 10,
+    EventPlusStoneFixture = 11
 }
 
 public static class GmtestItemCatalogue
 {
+    // Reserved for the event-settlement owner; never an ordinary loot template.
+    public static bool AllowsOrdinaryDrop(GmtestItemTemplate template) =>
+        Enum.IsDefined(template) && template != GmtestItemTemplate.EventPlusStoneFixture;
+
     public static CompositionMetadata? GetCompositionMetadata(GmtestItemTemplate template) => template switch
     {
         GmtestItemTemplate.TestAccessory => new("fixture-accessory","accessory",null,EquipmentHandedness.None),

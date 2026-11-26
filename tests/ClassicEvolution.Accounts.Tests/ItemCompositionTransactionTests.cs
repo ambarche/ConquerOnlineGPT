@@ -34,6 +34,95 @@ public sealed partial class BrowserLoginHttpTests
 
     [Fact]
     [Trait("Category", "RealDatabase")]
+    public async Task EventStoneFixtureCannotBeHuntedAndUsesExistingCompositionAndTrade()
+    {
+        string connection=Environment.GetEnvironmentVariable("CLASSIC_EVOLUTION_GMTEST_DATABASE")
+            ?? throw new InvalidOperationException("Real test PostgreSQL required.");
+        string suffix=Guid.NewGuid().ToString("N")[..12];
+        var hasher=new Pbkdf2PasswordHasher();
+        await using var accounts=await PostgresAccountStore.OpenAsync(connection,"gmtest");
+        string account=await accounts.CreateAsync("stone-a-"+suffix,hasher.Hash(Guid.NewGuid().ToString("N")));
+        string other=await accounts.CreateAsync("stone-b-"+suffix,hasher.Hash(Guid.NewGuid().ToString("N")));
+        await using var characters=await PostgresCharacterStore.OpenAsync(connection,"gmtest");
+        Guid owner=(await characters.CreateAsync(account,"S"+suffix,PlayableClass.Trojan))!.Id;
+        Guid recipient=(await characters.CreateAsync(other,"T"+suffix,PlayableClass.Warrior))!.Id;
+        Guid stone=Guid.NewGuid(), reward=Guid.NewGuid(), target, donor;
+        Guid operation=Guid.NewGuid();
+        GmtestCompositionReceipt receipt;
+        await using(var store=await PostgresItemStore.OpenAsync(connection,"gmtest"))
+        {
+            var forbidden=new TestDropIntent(reward,owner,GmtestMaps.TrainingGround,5,5,GmtestItemTemplate.EventPlusStoneFixture);
+            Assert.False(GmtestItemCatalogue.AllowsOrdinaryDrop(forbidden.Template));
+            Assert.Null(store.TryCreateDrop(forbidden));
+            bool progressCalled=false;
+            Assert.Null(store.TrySettleCombined(forbidden,_=>{progressCalled=true;return (1,1L,true);}));
+            Assert.False(progressCalled);
+            Assert.Empty(store.ReadInventory(owner)!);
+
+            // Isolated test data ONLY: stand in for a future approved event grant.
+            // This is not a runtime issuer or event eligibility assertion.
+            await using(var db=new NpgsqlConnection(connection))
+            {
+                await db.OpenAsync();
+                await using var insert=new NpgsqlCommand("""
+                    INSERT INTO gmtest_ground_items
+                        (realm_id,item_id,grant_id,character_id,origin_character_id,map_id,x,y,
+                         template_key,inventory_slot,picked_at_utc,event_reward_id)
+                    VALUES('gmtest',$1,$2,$3,$3,32001,5,5,11,0,CURRENT_TIMESTAMP,$4)
+                    """,db);
+                insert.Parameters.AddWithValue(stone);
+                insert.Parameters.AddWithValue(reward);
+                insert.Parameters.AddWithValue(owner);
+                insert.Parameters.AddWithValue(NpgsqlTypes.NpgsqlDbType.Uuid,DBNull.Value);
+                var missing=await Assert.ThrowsAsync<PostgresException>(async()=>{await insert.ExecuteNonQueryAsync();});
+                Assert.Equal(PostgresErrorCodes.CheckViolation,missing.SqlState);
+                insert.Parameters[3].Value=reward;
+                Assert.Equal(1,await insert.ExecuteNonQueryAsync());
+            }
+            Assert.Null(store.TryCreateDrop(forbidden));
+            Assert.Null(store.TryMoveEquipment(owner,stone,0,true,16));
+            var offer=Assert.IsType<TestTradeOffer>(store.TryOffer(owner,recipient,stone,0));
+            Assert.NotNull(store.TryAccept(recipient,owner,offer.OfferId,16));
+            Assert.Empty(store.ReadInventory(owner)!);
+            Guid Create()
+            {
+                var drop=store.TryCreateDrop(new TestDropIntent(Guid.NewGuid(),recipient,GmtestMaps.TrainingGround,5,5))!;
+                Assert.NotNull(store.TryPickup(recipient,drop.ItemId,GmtestMaps.TrainingGround,16,(_,_)=>true));
+                return drop.ItemId;
+            }
+            target=Create();donor=Create();
+            Assert.Null(store.TryAccumulateGmtestComposition(owner,Guid.NewGuid(),new(target,0),[new(stone,1)],2));
+            Assert.Null(store.TryAccumulateGmtestComposition(recipient,Guid.NewGuid(),new(stone,1),[new(donor,0)],2));
+            Assert.Null(store.TryApplyGmtestComposition(recipient,Guid.NewGuid(),new(target,0),[new(stone,1)],1));
+            var pending=Assert.IsType<TestTradeOffer>(store.TryOffer(recipient,owner,stone,1));
+            Assert.Null(store.TryAccumulateGmtestComposition(recipient,operation,new(target,0),[new(stone,1)],2));
+            Assert.True(store.CancelOffer(recipient,pending.OfferId));
+            receipt=Assert.IsType<GmtestCompositionReceipt>(store.TryAccumulateGmtestComposition(
+                recipient,operation,new(target,0),[new(stone,1)],2));
+            Assert.Equal((0,1,2,1L),(receipt.Plus,receipt.Progress,receipt.Threshold,receipt.Revision));
+            Assert.Null(store.ReadGmtestUpgrades(recipient,stone));
+        }
+        await using(var store=await PostgresItemStore.OpenAsync(connection,"gmtest"))
+        {
+            Assert.Equal(receipt,store.TryAccumulateGmtestComposition(recipient,operation,new(target,0),[new(stone,1)],2));
+            Assert.Equal(new GmtestCompositionProgress(0,1,2),store.ReadGmtestCompositionProgress(recipient,target));
+            var completed=Assert.IsType<GmtestCompositionReceipt>(store.TryAccumulateGmtestComposition(
+                recipient,Guid.NewGuid(),new(target,1),[new(donor,0)],2));
+            Assert.Equal((1,0,0,2L),(completed.Plus,completed.Progress,completed.Threshold,completed.Revision));
+            Assert.Single(store.ReadInventory(recipient)!);
+        }
+        await using var verify=new NpgsqlConnection(connection);
+        await verify.OpenAsync();
+        await using var check=new NpgsqlCommand("""
+            SELECT event_reward_id FROM gmtest_ground_items
+            WHERE item_id=$1 AND consumed_at_utc IS NOT NULL
+            """,verify);
+        check.Parameters.AddWithValue(stone);
+        Assert.Equal(reward,(Guid)(await check.ExecuteScalarAsync())!);
+    }
+
+    [Fact]
+    [Trait("Category", "RealDatabase")]
     public async Task CompositionProgressIsDurableAtomicAndReplaySafe()
     {
         string connection=Environment.GetEnvironmentVariable("CLASSIC_EVOLUTION_GMTEST_DATABASE")
