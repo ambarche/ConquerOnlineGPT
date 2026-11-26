@@ -109,6 +109,35 @@ internal sealed partial class LoginForm : Form
     private readonly Button _refreshItems=new() { Text="Refresh Items", AutoSize=true };
     private int? _inventoryCapacity;
     private bool _scrollAvailable,_scrollAtGuide;
+    private sealed record VisibleNpc(uint Id,string Name,Point Position)
+    { public override string ToString() => $"{Name} ({Position.X}, {Position.Y})"; }
+    private readonly FlowLayoutPanel _npcPanel=new() {AutoSize=true,FlowDirection=FlowDirection.TopDown,WrapContents=false,Visible=false};
+    private readonly ComboBox _npcChoice=new() {Width=300,DropDownStyle=ComboBoxStyle.DropDownList};
+    private readonly Button _npcTalk=new() {Text="Talk to NPC",AutoSize=true};
+    private readonly Label _npcDialogue=new() {AutoSize=true,MaximumSize=new Size(320,0)};
+    private readonly Button _npcTravel=new() {Text="Travel",AutoSize=true,Visible=false};
+    private readonly Button _npcClose=new() {Text="Close NPC",AutoSize=true,Visible=false};
+    private string? _travelDestination;
+    private uint? _dialogueNpcId;
+    private VisibleNpc? ScrollNpc => _npcChoice.Items.Cast<VisibleNpc>().FirstOrDefault(n=>n.Id==(_map.MapId==1036?5004u:1u));
+    private void ClearNpcDialogue()
+    {
+        _scrollAtGuide=false; _travelDestination=null; _dialogueNpcId=null; _npcDialogue.Text="";
+    }
+    private void ReadNpcs(JsonElement view)
+    {
+        uint? selected=(_npcChoice.SelectedItem as VisibleNpc)?.Id;
+        VisibleNpc[] npcs=view.ValueKind==JsonValueKind.Object && view.TryGetProperty("entities",out var entities)
+            ? entities.EnumerateArray().Where(e=>e.GetProperty("kind").GetString()=="npc")
+                .Select(e=>new VisibleNpc(e.GetProperty("id").GetUInt32(),e.GetProperty("name").GetString()??"NPC",
+                    new Point(e.GetProperty("x").GetInt32(),e.GetProperty("y").GetInt32()))).ToArray() : [];
+        if(!_npcChoice.Items.Cast<VisibleNpc>().SequenceEqual(npcs))
+        {
+            _npcChoice.Items.Clear(); _npcChoice.Items.AddRange(npcs);
+            if(npcs.Length>0) _npcChoice.SelectedIndex=Math.Max(0,Array.FindIndex(npcs,n=>n.Id==selected));
+        }
+        if(_dialogueNpcId is uint id && !npcs.Any(n=>n.Id==id)) ClearNpcDialogue();
+    }
     private readonly Button _scrollTalk=new() {Text="Talk to Test Guide (Scrolls)",AutoSize=true};
     private readonly Button _packMeteor=new() {Text="Pack Meteors",AutoSize=true};
     private readonly Button _unpackMeteor=new() {Text="Unpack Meteor Scroll",AutoSize=true};
@@ -224,6 +253,12 @@ internal sealed partial class LoginForm : Form
         _jumpPanel.Controls.AddRange([new Label {Text="Target X",AutoSize=true},_jumpX,
             new Label {Text="Y",AutoSize=true},_jumpY,_jump]);
         worldPanel.Controls.Add(_jumpPanel);
+        _npcPanel.Controls.AddRange([new Label {Text="Nearby NPCs (GMTest)",AutoSize=true},_npcChoice,_npcTalk,_npcDialogue,_npcTravel,_npcClose]);
+        panel.Controls.Add(_npcPanel);
+        _npcChoice.SelectedIndexChanged+=(_,_)=>UpdateControls();
+        _npcTalk.Click+=async (_,_)=>{if(_npcChoice.SelectedItem is VisibleNpc npc) await CommandAsync("interactNpc",new {action="interactNpc",entityId=npc.Id});};
+        _npcTravel.Click+=async (_,_)=>{if(_travelDestination is not null) await CommandAsync("travelNpc",new {action="travelNpc"});};
+        _npcClose.Click+=async (_,_)=>await CommandAsync("closeNpc",new {action="closeNpc"});
         _combatPanel.Controls.AddRange([_monsterLabel,_rewardLabel,_playerVitals,_retainedCure,_retainedShield,_shieldState,_retainedStigma,_stigmaState,_attack,_refreshCombat]);
         _retainedStigma.Click += async (_,_) => await CommandAsync("useTestRetainedStigma",new {action="useTestRetainedStigma"});
         _retainedShield.Click += async (_,_) => await CommandAsync("useTestRetainedMagicShield",new {action="useTestRetainedMagicShield"});
@@ -231,7 +266,7 @@ internal sealed partial class LoginForm : Form
         panel.Controls.Add(_combatPanel);
         _itemsPanel.Controls.AddRange([new Label { Text="Reserved ground items",AutoSize=true },_groundChoice,_pickup,
             _inventoryStatus,_inventoryList,_refreshItems,_scrollTalk,_packMeteor,_unpackMeteor,_packDb,_unpackDb]);
-        _scrollTalk.Click+=async (_,_)=>await CommandAsync("interactNpc",new {action="interactNpc",entityId=1});
+        _scrollTalk.Click+=async (_,_)=>{if(ScrollNpc is VisibleNpc npc) await CommandAsync("interactNpc",new {action="interactNpc",entityId=npc.Id});};
         _packMeteor.Click+=async (_,_)=>await ConvertScrollAsync("Meteor","Pack",7,10);
         _unpackMeteor.Click+=async (_,_)=>await ConvertScrollAsync("Meteor","Unpack",8,1);
         _packDb.Click+=async (_,_)=>await ConvertScrollAsync("DragonBall","Pack",9,10);
@@ -381,6 +416,7 @@ internal sealed partial class LoginForm : Form
         _retainedShieldAvailable=_shieldActive=false; _shieldState.Text="";
         _retainedCureAvailable=false; _playerHp=_playerMaxHp=null; _playerVitals.Text="";
         _combatAvailable=false; _monster=null; _silver=null; _lastDrop=null; _ownedDrops.Clear();
+        ClearNpcDialogue(); _npcChoice.Items.Clear();
         _inventoryCapacity=null; _scrollAvailable=false; _scrollAtGuide=false; _equipmentAvailable=false; _warehouseAvailable=false; _guidePosition=null; _tradeAvailable=false; _tradePeers.Items.Clear(); _offers.Items.Clear(); _buyPrice=null; _sellPrice=null; _shopItem=null; _warehouseList.Items.Clear(); _groundChoice.Items.Clear(); _inventoryList.Items.Clear(); _equipmentList.Items.Clear(); UpdateCombatLabels();
         _movementEnabled = false; _jumpEnabled=false; _map.Clear(); _terrain.Clear(); _scene.Text = ""; _nearby.Text="Nearby characters: none"; UpdatePresentation();
     }
@@ -478,6 +514,7 @@ internal sealed partial class LoginForm : Form
     private void ReadMonsters(JsonElement view)
     {
         _monster=null; _guidePosition=null;
+        ReadNpcs(view);
         _playerHp=_playerMaxHp=null; _shieldActive=false; _stigmaActive=false;
         if(view.ValueKind==JsonValueKind.Object && view.TryGetProperty("playerVitals",out var vitals))
         {
@@ -548,11 +585,12 @@ internal sealed partial class LoginForm : Form
     {
         var view = value.GetProperty("viewport");
         int x = value.GetProperty("x").GetInt32(), y = value.GetProperty("y").GetInt32();
-        if (!_map.HasView || _map.Player != new Point(x,y))
+        if (!_map.HasView || _map.Player != new Point(x,y) ||
+            (value.TryGetProperty("mapId",out var map) && map.GetUInt32()!=_map.MapId))
             throw new InvalidDataException("Unexpected world position.");
         _map.SetViewport(view, x, y, _map.MapId);
         if (_map.MapId == 1002) _terrain.SetPeers(_map.PeerPositions);
-        ReadPeers(view);
+        ReadPeers(view); ReadNpcs(view);
     }
 
     private void UpdateCombatLabels()
@@ -751,7 +789,16 @@ internal sealed partial class LoginForm : Form
         _refreshItems.Enabled=connected && _inWorld && _inventoryCapacity.HasValue;
         _equipmentPanel.Visible=_inWorld && _equipmentAvailable && _inventoryCapacity.HasValue;
         _inventoryList.Enabled=connected && _inWorld && _inventoryCapacity.HasValue;
-        _scrollTalk.Visible=_inWorld && _scrollAvailable;
+        _npcPanel.Visible=_inWorld && (_npcChoice.Items.Count>0 || _dialogueNpcId.HasValue);
+        _npcChoice.Enabled=connected && _npcPanel.Visible;
+        _npcTalk.Enabled=connected && _npcPanel.Visible && _npcChoice.SelectedItem is VisibleNpc;
+        _npcTravel.Visible=_inWorld && _travelDestination is not null;
+        _npcTravel.Enabled=connected && _npcTravel.Visible;
+        _npcTravel.Text=_travelDestination is string dest?"Travel to "+dest:"Travel";
+        _npcClose.Visible=_inWorld && _dialogueNpcId.HasValue;
+        _npcClose.Enabled=connected && _npcClose.Visible;
+        _scrollTalk.Visible=_inWorld && _scrollAvailable && ScrollNpc is not null;
+        _scrollTalk.Text=ScrollNpc is VisibleNpc scrollNpc?$"Talk to {scrollNpc.Name} (Scrolls)":"Talk to NPC (Scrolls)";
         _scrollTalk.Enabled=connected && _scrollTalk.Visible;
         foreach(var (button,key,count) in new[]{(_packMeteor,7,10),(_unpackMeteor,8,1),(_packDb,9,10),(_unpackDb,10,1)})
         {
@@ -786,7 +833,7 @@ internal sealed partial class LoginForm : Form
     {
         if (!routeStep) StopRoute();
         if (_busy || _socket is not { } socket) return;
-        if(action is "move" or "testJump" or "enterWorld" or "leaveWorld" or "selectCharacter" or "executeTestReborn" or "revive" or "attackMonster" or "useTestSkill") _scrollAtGuide=false;
+        if(action is "move" or "testJump" or "enterWorld" or "leaveWorld" or "selectCharacter" or "executeTestReborn" or "revive" or "attackMonster" or "useTestSkill" or "interactNpc" or "travelNpc" or "closeNpc") ClearNpcDialogue();
         _busy = true; UpdateControls();
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token);
         deadline.CancelAfter(TimeSpan.FromSeconds(12));
@@ -827,6 +874,16 @@ internal sealed partial class LoginForm : Form
                     if (_map.MapId == 1002 && _map.HasView) await LoadPreviewAsync(deadline.Token);
                     await ReadCombatRewardsAsync(socket,deadline.Token);
                     _status.Text = "Entered GMTest world."; break;
+                case ("travelNpc","WorldTraveled"):
+                    // The server owns destinations and rotates the World lease.
+                    // Do not carry the previous map's NPC, monster or presentation state.
+                    ClearNpcDialogue(); ClearReborn(); _combatAvailable=false; _lastDrop=null;
+                    ShowWorld(value);
+                    if(_map.MapId==1002 && _map.HasView) await LoadPreviewAsync(deadline.Token);
+                    await ReadCombatRewardsAsync(socket,deadline.Token);
+                    _status.Text="Travel completed."; break;
+                case ("closeNpc","NpcClosed"):
+                    ClearNpcDialogue(); ClearReborn(); _status.Text="NPC dialogue closed."; break;
                 case ("move", "WorldMoved"):
                     if(_rebornNpcMode) { ClearReborn(); _rebornStatus.Text="Talk to Test Guide to begin Test Reborn."; }
                     ShowWorld(value, animate: true);
@@ -923,11 +980,16 @@ internal sealed partial class LoginForm : Form
                     await ReadRebornAsync(socket,deadline.Token);
                     _status.Text = "Left GMTest world."; break;
                 case ("interactNpc", "NpcDialogue"):
+                    _dialogueNpcId=value.GetProperty("entityId").GetUInt32();
                     _scrollAtGuide=value.TryGetProperty("scrollConversionAvailable",out var scroll)&&scroll.ValueKind==JsonValueKind.True;
+                    _travelDestination=value.TryGetProperty("travelDestination",out var destination)&&destination.ValueKind==JsonValueKind.String
+                        ? destination.GetString():null;
+                    string title=value.GetProperty("title").GetString()??"NPC";
+                    _npcDialogue.Text=title+": "+value.GetProperty("text").GetString();
                     await ReadRebornAsync(socket,deadline.Token);
-                    _status.Text="Test Guide dialogue opened."; break;
+                    _status.Text=title+" dialogue opened."; break;
                 case ("interactNpc", "NpcInteractionDenied"):
-                    _scrollAtGuide=false;
+                    ClearNpcDialogue();
                     ClearReborn(); _rebornStatus.Text="Move next to Test Guide.";
                     _status.Text="NPC unavailable. Move next to a test NPC."; break;
                 case ("rebornEligibility", "RebornEligibility"):
