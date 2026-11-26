@@ -28,7 +28,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
         PostgresCharacterStore? characters = null,
         CancellationToken cancellationToken = default,
         WorldSessionRegistry? worldRegistry = null,
-        byte[]? terrainPng = null, byte[]? characterPreviewPng = null, byte[]? walkAtlasPng = null, byte[]? pheasantPreviewPng = null, PostgresItemStore? items = null, int? testInventoryCapacity = null, bool testEquipment = false, PostgresSilverLedger? silverLedger = null, int? warehouseCapacity = null, bool testTrade = false, long? testShopPrice = null, long? testSellPrice = null, byte[]? jumpAtlasPng = null, bool testReborn = false, bool testNpcReborn = false, PostgresItemStore? rebornEquipmentStore = null, int? rebornEquipmentCapacity = null, bool testRebornSkillRetention = false, byte[]? expandedTerrainPng = null)
+        byte[]? terrainPng = null, byte[]? characterPreviewPng = null, byte[]? walkAtlasPng = null, byte[]? pheasantPreviewPng = null, PostgresItemStore? items = null, int? testInventoryCapacity = null, bool testEquipment = false, PostgresSilverLedger? silverLedger = null, int? warehouseCapacity = null, bool testTrade = false, long? testShopPrice = null, long? testSellPrice = null, byte[]? jumpAtlasPng = null, bool testReborn = false, bool testNpcReborn = false, PostgresItemStore? rebornEquipmentStore = null, int? rebornEquipmentCapacity = null, bool testRebornSkillRetention = false, byte[]? expandedTerrainPng = null, bool enableTaoistTraining = false)
     {
         ArgumentNullException.ThrowIfNull(authentication);
         ArgumentNullException.ThrowIfNull(handoff);
@@ -36,6 +36,8 @@ public sealed class BrowserLoginHost : IAsyncDisposable
             throw new ArgumentException("GMTest shop requires explicit price, items, Silver and inventory capacity.");
         if (testSellPrice.HasValue && (!testShopPrice.HasValue || testSellPrice is < 1 or > 100000 || testSellPrice > testShopPrice))
             throw new ArgumentException("GMTest sale requires an explicit fixture price no greater than purchase price.");
+        if (enableTaoistTraining && characters is null)
+            throw new ArgumentException("Taoist training requires Characters.");
         if (testReborn && (characters is null || !testNpcReborn &&
             (items is not null || silverLedger is not null)))
             throw new ArgumentException("GMTest Reborn requires Characters and a Test Guide when combined with items or Silver.");
@@ -247,7 +249,8 @@ public sealed class BrowserLoginHost : IAsyncDisposable
             {
                 status = "Connected",
                 sessionId = session.Id,
-                world = "not-implemented"
+                world = "not-implemented",
+                taoistTrainingEnabled = enableTaoistTraining
             });
             await socket.SendAsync(new ArraySegment<byte>(Encoding.UTF8.GetBytes(ready)),
                 WebSocketMessageType.Text, true, context.RequestAborted);
@@ -305,8 +308,11 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                                     && n.ValueKind == JsonValueKind.String ? n.GetString() : null;
                                 string? className = root.TryGetProperty("className", out var c)
                                     && c.ValueKind == JsonValueKind.String ? c.GetString() : null;
-                                if (!Enum.TryParse<PlayableClass>(className, false, out var selectedClass)
-                                    || !Enum.IsDefined(selectedClass))
+                                bool training = enableTaoistTraining && className == "Taoist";
+                                var selectedClass = PlayableClass.WaterTaoist; // Storage sentinel, not a granted final class.
+                                if (!training && (className is null || !Enum.GetNames<PlayableClass>().Contains(className) ||
+                                    !Enum.TryParse<PlayableClass>(className, false, out selectedClass) ||
+                                    enableTaoistTraining && selectedClass is (PlayableClass.WaterTaoist or PlayableClass.FireTaoist)))
                                 {
                                     response = JsonSerializer.Serialize(new
                                         { status = "Error", message = "Invalid class." });
@@ -315,7 +321,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                                 try
                                 {
                                     character = await characters.CreateAsync(
-                                        session.AccountId, name, selectedClass, context.RequestAborted);
+                                        session.AccountId, name, selectedClass, context.RequestAborted, taoistTraining: training);
                                     response = character is null
                                         ? JsonSerializer.Serialize(new { status = "Error",
                                             message = "Character name or account slot already in use." })
@@ -327,6 +333,22 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                                     response = JsonSerializer.Serialize(new { status = "Error",
                                         message = "Name must be 3-16 letters or digits." });
                                 }
+                                break;
+                            case "specializeTaoist":
+                                if (selectedCharacterId is not Guid trainingId || activeWorld is not null ||
+                                    !root.TryGetProperty("chosenClass", out var specializationField) ||
+                                    specializationField.ValueKind != JsonValueKind.String ||
+                                    specializationField.GetString() is not ("WaterTaoist" or "FireTaoist") ||
+                                    !Enum.TryParse<PlayableClass>(specializationField.GetString(), out var specialization))
+                                {
+                                    response = JsonSerializer.Serialize(new { status = "Error", message = "Select a training Taoist outside the world." });
+                                    break;
+                                }
+                                var specialized = await ExecuteTaoistSpecializationAsync(world, characters,
+                                    session.AccountId, trainingId, specialization, context.RequestAborted);
+                                response = specialized is null
+                                    ? JsonSerializer.Serialize(new { status = "Error", message = "Taoist specialization requires level 40 and an unadvanced training Taoist." })
+                                    : JsonSerializer.Serialize(new { status = "TaoistSpecialized", character = ToBrowserCharacter(specialized) });
                                 break;
                             case "selectCharacter":
                                 rebornGuideLease = null;
@@ -551,7 +573,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                             case "rebornEligibility":
                                 var candidate = selectedCharacterId is Guid rebornId
                                     ? await characters.SelectAsync(session.AccountId, rebornId, context.RequestAborted) : null;
-                                if (candidate is null)
+                                if (candidate is null || candidate.IsTaoistTraining)
                                 {
                                     response = JsonSerializer.Serialize(new { status = "RebornDenied" });
                                     break;
@@ -850,6 +872,12 @@ public sealed class BrowserLoginHost : IAsyncDisposable
             : projection;
     }
 
+    private static Task<GameCharacter?> ExecuteTaoistSpecializationAsync(WorldSessionRegistry world,
+        PostgresCharacterStore characters, string accountId, Guid characterId, PlayableClass chosenClass,
+        CancellationToken cancellationToken) =>
+        world.TryRunOutOfWorldAsync(characterId, () =>
+            characters.TrySpecializeTaoistAsync(accountId, characterId, chosenClass, cancellationToken));
+
     private static Task<GameCharacter?> ExecuteRebornAsync(WorldSessionRegistry world,
         PostgresCharacterStore characters, string accountId, Guid characterId, int expectedRebirths,
         PlayableClass chosenClass, CancellationToken cancellationToken, WorldEntry? npcLease = null,
@@ -902,7 +930,8 @@ public sealed class BrowserLoginHost : IAsyncDisposable
         {
             id = value.Id,
             name = value.Name,
-            @class = (int)value.Class,
+            @class = value.IsTaoistTraining ? -1 : (int)value.Class,
+            taoistTraining = value.IsTaoistTraining,
             level = value.Level,
             experience = value.Experience
         };
@@ -997,6 +1026,11 @@ public sealed class BrowserLoginHost : IAsyncDisposable
             <div id="character-details" hidden>
               <p id="character-description"></p>
               <button id="select-character" type="button">Select Character</button>
+              <section id="taoist-training-panel" hidden>
+                <p>Choose your Taoist specialization at level 40.</p>
+                <label>Specialization<select id="taoist-choice"><option value="WaterTaoist">Water Taoist</option><option value="FireTaoist">Fire Taoist</option></select></label>
+                <button id="taoist-specialize" type="button">Confirm Specialization</button>
+              </section>
               <button id="enter-world" type="button" hidden>Enter GMTest Sandbox</button>
               <button id="leave-world" type="button" hidden>Leave Sandbox</button>
               <section id="reborn-panel" data-reborn="off" data-npc-reborn="off" hidden aria-label="GMTest Reborn">
@@ -1893,6 +1927,19 @@ public sealed class BrowserLoginHost : IAsyncDisposable
             rebornStatus.textContent='Submitting test Reborn...'; renderReborn();
             gameConnection.send(JSON.stringify(request));
           });
+          const taoistPanel=document.getElementById('taoist-training-panel');
+          const taoistButton=document.getElementById('taoist-specialize');
+          let taoistSelected=false;
+          let taoistPending=false;
+          function renderTaoist() {
+            taoistPanel.hidden=!(taoistSelected && currentCharacter?.taoistTraining && document.getElementById('leave-world').hidden);
+            taoistButton.disabled=taoistPending || taoistPanel.hidden || currentCharacter.level<40;
+          }
+          taoistButton.addEventListener('click',()=>{
+            if(taoistButton.disabled || gameConnection?.readyState!==WebSocket.OPEN) return;
+            taoistPending=true; renderTaoist();
+            gameConnection.send(JSON.stringify({action:'specializeTaoist',chosenClass:document.getElementById('taoist-choice').value}));
+          });
           function showCharacter(character) {
             currentCharacter = character;
             panel.hidden = false;
@@ -1900,7 +1947,8 @@ public sealed class BrowserLoginHost : IAsyncDisposable
             createCharacter.hidden = Boolean(character);
             details.hidden = !character;
             if (character) document.getElementById('character-description').textContent =
-              character.name + ' — ' + ['Trojan', 'Warrior', 'Archer', 'Water Taoist', 'Fire Taoist', 'Ninja'][character.class] + ' — Level ' + character.level + ' — EXP ' + (character.experience ?? 0);
+              character.name + ' — ' + (character.taoistTraining?'Taoist (Training)':['Trojan', 'Warrior', 'Archer', 'Water Taoist', 'Fire Taoist', 'Ninja'][character.class]) + ' — Level ' + character.level + ' — EXP ' + (character.experience ?? 0);
+            renderTaoist();
           }
           createCharacter.addEventListener('submit', (event) => {
             event.preventDefault();
@@ -1955,20 +2003,30 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                   const result = JSON.parse(message.data);
                   if (receiveItems(result) || receiveSilver(result) || receiveReborn(result)) return;
                   if (result.status === 'Connected') {
+                    taoistSelected=false; taoistPending=false;
+                    const classes=createCharacter.elements.className;
+                    classes.replaceChildren();
+                    for(const name of (result.taoistTrainingEnabled===true?['Trojan','Warrior','Archer','Taoist','Ninja']:['Trojan','Warrior','Archer','WaterTaoist','FireTaoist','Ninja'])) {
+                      const option=document.createElement('option');option.value=name;option.textContent=name.replace('Taoist',' Taoist').trim();classes.append(option);
+                    }
                     status.textContent = 'Account connected. Loading character...';
                     socket.send(JSON.stringify({ action: 'listCharacters' }));
                   } else if (result.status === 'CharacterList' || result.status === 'CharacterCreated') {
                     showCharacter(result.character);
                     status.textContent = result.character ? 'Character ready to select.' : 'Create your character.';
                   } else if (result.status === 'CharacterSelected') {
+                    taoistSelected=true;
                     showCharacter(result.character);
                     rebornSelected=true; rebornOutside=true; refreshReborn();
                     status.textContent = 'Character selected. Enter the GMTest world.';
                     document.getElementById('enter-world').hidden = false;
+                  } else if (result.status === 'TaoistSpecialized') {
+                    taoistPending=false; showCharacter(result.character); refreshReborn(); status.textContent='Taoist specialization completed.';
                   } else if (result.status === 'WorldEntered') {
                     clearReborn();
                     document.getElementById('enter-world').hidden = true;
                     document.getElementById('leave-world').hidden = false;
+                    renderTaoist();
                     document.getElementById('world-scene').textContent =
                       result.scene + ' (' + result.x + ', ' + result.y +
                       ').';
@@ -2060,8 +2118,10 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                     document.getElementById('leave-world').hidden = true;
                     document.getElementById('world-scene').textContent = '';
                     clearReborn(); rebornOutside=true; refreshReborn();
-                    status.textContent = result.message;
+                    if(currentCharacter?.taoistTraining) { taoistSelected=false; socket.send(JSON.stringify({action:'selectCharacter',characterId:currentCharacter.id})); }
+                    renderTaoist(); status.textContent = result.message;
                   } else if (result.status === 'Error') {
+                    taoistPending=false; renderTaoist();
                     if(curePending || shieldPending || stigmaPending) { curePending=false; shieldPending=false; stigmaPending=false; renderCure(); renderShield(); renderStigma(); }
                     if(rebornPending) { rebornPending=null; rebornState=null; rebornStatus.textContent='Reborn request interrupted. Refresh eligibility.'; renderReborn(); }
                     else if(rebornEnabled && rebornSelected && !rebornOutside && document.getElementById('leave-world').hidden) { rebornOutside=true; refreshReborn(); }
@@ -2077,7 +2137,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                     movement.hidden = true;
                     setMovePending(false);
                     panel.hidden = true;
-                    currentCharacter = null;
+                    currentCharacter = null; taoistSelected=false; taoistPending=false; renderTaoist();
                     setScreen('login');
                     status.textContent = 'Game session disconnected.';
                   }

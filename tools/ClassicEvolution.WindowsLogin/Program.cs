@@ -30,6 +30,10 @@ internal sealed partial class LoginForm : Form
     private readonly Label _character = new() { AutoSize = true };
     private readonly TextBox _name = new() { MaxLength = 16, Width = 200 };
     private readonly ComboBox _class = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 200 };
+    private readonly FlowLayoutPanel _taoistPanel = new() { AutoSize=true, FlowDirection=FlowDirection.TopDown, WrapContents=false, Visible=false };
+    private readonly ComboBox _taoistChoice = new() { DropDownStyle=ComboBoxStyle.DropDownList, Width=200 };
+    private readonly Button _taoistSpecialize = new() { Text="Confirm Specialization", AutoSize=true };
+    private bool _taoistTraining; private int _characterLevel;
     private readonly Button _create = new() { Text = "Create Character", AutoSize = true };
     private readonly Button _select = new() { Text = "Select Character", AutoSize = true };
     private readonly Button _enter = new() { Text = "Enter World", AutoSize = true };
@@ -147,6 +151,10 @@ internal sealed partial class LoginForm : Form
         _rebornPanel.Controls.AddRange([new Label { Text="GMTest Reborn (character only)", AutoSize=true },
             _rebornStatus, _rebornTalk, _rebornClass, _rebornConfirm, _rebornExecute, _rebornRefresh]);
         panel.Controls.Add(_rebornPanel);
+        _taoistChoice.Items.AddRange(new object[]{"WaterTaoist","FireTaoist"}); _taoistChoice.SelectedIndex=0;
+        _taoistPanel.Controls.AddRange([new Label { Text="Taoist specialization (level 40)", AutoSize=true },_taoistChoice,_taoistSpecialize]);
+        panel.Controls.Add(_taoistPanel);
+        _taoistSpecialize.Click += async (_,_) => await CommandAsync("specializeTaoist",new {action="specializeTaoist",chosenClass=_taoistChoice.SelectedItem as string});
         _rebornClass.SelectedIndexChanged += (_,_) => { _rebornConfirm.Checked=false; UpdateControls(); };
         _rebornConfirm.CheckedChanged += (_,_) => UpdateControls();
         _rebornTalk.Click += async (_,_) => await CommandAsync("interactNpc",new {action="interactNpc",entityId=1});
@@ -288,7 +296,13 @@ internal sealed partial class LoginForm : Form
             await pending.ConnectAsync(new UriBuilder(_origin) { Scheme = "ws", Path = "/session" }.Uri, deadline.Token);
             await SendAsync(pending, new { handoffToken = ticket }, deadline.Token);
             using (var ready = await ReceiveAsync(pending, deadline.Token))
+            {
                 if (Status(ready) != "Connected") throw new InvalidDataException("Session refused.");
+                bool training=ready.RootElement.TryGetProperty("taoistTrainingEnabled",out var flag) && flag.ValueKind==JsonValueKind.True;
+                _class.Items.Clear();
+                _class.Items.AddRange(training?new object[]{"Trojan","Warrior","Archer","Taoist","Ninja"}:Classes);
+                _class.SelectedIndex=0;
+            }
             await SendAsync(pending, new { action = "listCharacters" }, deadline.Token);
             using var list = await ReceiveAsync(pending, deadline.Token);
             if (Status(list) != "CharacterList") throw new InvalidDataException("Character list refused.");
@@ -314,14 +328,16 @@ internal sealed partial class LoginForm : Form
 
     private void ShowCharacter(JsonElement value)
     {
-        _characterId = null; _experience=0;
+        _characterId = null; _experience=0; _taoistTraining=false; _characterLevel=0;
         if (value.ValueKind == JsonValueKind.Null) { _character.Text = "No character yet."; return; }
         _characterId = value.GetProperty("id").GetGuid();
         _experience=value.GetProperty("experience").GetInt64();
+        _taoistTraining=value.TryGetProperty("taoistTraining",out var training) && training.ValueKind==JsonValueKind.True;
+        _characterLevel=value.GetProperty("level").GetInt32();
         int kind = value.GetProperty("class").GetInt32();
-        if (kind < 0 || kind >= Classes.Length) throw new InvalidDataException("Invalid character class.");
+        if (_taoistTraining ? kind != -1 : kind < 0 || kind >= Classes.Length) throw new InvalidDataException("Invalid character class.");
         _character.Text = "Character: " + value.GetProperty("name").GetString() + " — " +
-            Classes[kind] + " — Level " + value.GetProperty("level").GetInt32();
+            (_taoistTraining?"Taoist (Training)":Classes[kind]) + " — Level " + _characterLevel;
     }
 
     private void ClearWorld()
@@ -673,6 +689,8 @@ internal sealed partial class LoginForm : Form
         _select.Enabled = connected && _characterId.HasValue && !_selected && !_inWorld;
         _enter.Enabled = connected && _selected && !_inWorld;
         _leave.Enabled = connected && _inWorld;
+        _taoistPanel.Visible=_selected && !_inWorld && _taoistTraining;
+        _taoistSpecialize.Enabled=connected && _taoistPanel.Visible && _characterLevel>=40;
         _rebornPanel.Visible=_selected && (_rebornNpcMode ? _inWorld : !_inWorld && _rebornAvailable);
         _rebornTalk.Visible=_rebornNpcMode && _inWorld;
         _rebornTalk.Enabled=connected && _rebornTalk.Visible;
@@ -746,6 +764,10 @@ internal sealed partial class LoginForm : Form
                     ShowCharacter(value.GetProperty("character")); _selected = true;
                     await ReadRebornAsync(socket,deadline.Token);
                     _status.Text = "Character selected."; break;
+                case ("specializeTaoist", "TaoistSpecialized"):
+                    ShowCharacter(value.GetProperty("character"));
+                    await ReadRebornAsync(socket,deadline.Token);
+                    _status.Text="Taoist specialization completed."; break;
                 case ("enterWorld", "WorldEntered"):
                     ClearReborn();
                     ShowCharacter(value.GetProperty("character"));
@@ -841,6 +863,13 @@ internal sealed partial class LoginForm : Form
                     _status.Text=status switch {"ShopPurchased"=>"Item purchased.","ShopSold"=>"Item sold.",_=>"Shop request denied."}; break;
                 case ("leaveWorld", "WorldLeft"):
                     _inWorld = false; ClearWorld();
+                    if(_taoistTraining)
+                    {
+                        await SendAsync(socket,new {action="selectCharacter",characterId=_characterId},deadline.Token);
+                        using var fresh=await ReceiveAsync(socket,deadline.Token);
+                        if(Status(fresh)!="CharacterSelected") throw new InvalidDataException("Character refresh failed.");
+                        ShowCharacter(fresh.RootElement.GetProperty("character"));
+                    }
                     await ReadRebornAsync(socket,deadline.Token);
                     _status.Text = "Left GMTest world."; break;
                 case ("interactNpc", "NpcDialogue"):

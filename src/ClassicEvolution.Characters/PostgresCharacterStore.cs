@@ -6,7 +6,7 @@ using NpgsqlTypes;
 
 namespace ClassicEvolution.Characters;
 
-public sealed record GameCharacter(Guid Id, string Name, PlayableClass Class, int Level, long Experience = 0, int CompletedRebirths = 0);
+public sealed record GameCharacter(Guid Id, string Name, PlayableClass Class, int Level, long Experience = 0, int CompletedRebirths = 0, bool IsTaoistTraining = false);
 
 /// <summary>Only writer of durable Character identity; strictly realm/account scoped.</summary>
 public sealed partial class PostgresCharacterStore : IAsyncDisposable
@@ -93,7 +93,7 @@ public sealed partial class PostgresCharacterStore : IAsyncDisposable
             await using (var command = new NpgsqlCommand(
                 $"SELECT pg_advisory_xact_lock({MigrationLockId})", connection, transaction))
                 await command.ExecuteNonQueryAsync(cancellationToken);
-            foreach (var (version, sql) in new[] { (MigrationVersion, MigrationSql), (3, ExperienceMigrationSql), (9, RebornStateSql), (13, RebornHistorySql), (14, RebornSkillStateSql), (15, WorldPositionSql) })
+            foreach (var (version, sql) in new[] { (MigrationVersion, MigrationSql), (3, ExperienceMigrationSql), (9, RebornStateSql), (13, RebornHistorySql), (14, RebornSkillStateSql), (15, WorldPositionSql), (17, TaoistTrainingSql) })
             {
             string checksum = Convert.ToHexStringLower(
                 SHA256.HashData(Encoding.UTF8.GetBytes(sql)));
@@ -134,9 +134,11 @@ public sealed partial class PostgresCharacterStore : IAsyncDisposable
 
     public async Task<GameCharacter?> CreateAsync(
         string accountId, string? name, PlayableClass playerClass,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default, bool taoistTraining = false)
     {
         Guid owner = ParseAccount(accountId);
+        if (taoistTraining && (_realm != "gmtest" || playerClass != PlayableClass.WaterTaoist))
+            throw new ArgumentException("Invalid initial Taoist training route.", nameof(taoistTraining));
         if (!Enum.IsDefined(playerClass))
             throw new ArgumentException("Invalid class.", nameof(playerClass));
         if (name is null || name.Length is < 3 or > 16 ||
@@ -145,8 +147,8 @@ public sealed partial class PostgresCharacterStore : IAsyncDisposable
         Guid id = Guid.CreateVersion7();
         await using NpgsqlCommand command = _source.CreateCommand("""
             INSERT INTO characters (realm_id, character_id, account_id, name,
-                normalized_name, class_name, level)
-            VALUES ($1, $2, $3, $4, $5, $6, 1)
+                normalized_name, class_name, level, taoist_training)
+            VALUES ($1, $2, $3, $4, $5, $6, 1, $7)
             ON CONFLICT DO NOTHING
             RETURNING character_id
             """);
@@ -156,8 +158,9 @@ public sealed partial class PostgresCharacterStore : IAsyncDisposable
         command.Parameters.AddWithValue(NpgsqlDbType.Varchar, name);
         command.Parameters.AddWithValue(NpgsqlDbType.Varchar, name.ToLowerInvariant());
         command.Parameters.AddWithValue(NpgsqlDbType.Varchar, playerClass.ToString());
+        command.Parameters.AddWithValue(NpgsqlDbType.Boolean, taoistTraining);
         object? inserted = await command.ExecuteScalarAsync(cancellationToken);
-        return inserted is Guid ? new GameCharacter(id, name, playerClass, 1) : null;
+        return inserted is Guid ? new GameCharacter(id, name, playerClass, 1, IsTaoistTraining: taoistTraining) : null;
     }
 
     public async Task<GameCharacter?> GetForAccountAsync(
@@ -165,7 +168,7 @@ public sealed partial class PostgresCharacterStore : IAsyncDisposable
     {
         Guid owner = ParseAccount(accountId);
         await using NpgsqlCommand command = _source.CreateCommand("""
-            SELECT character_id, name, class_name, level, experience, completed_rebirths
+            SELECT character_id, name, class_name, level, experience, completed_rebirths, taoist_training
             FROM characters WHERE realm_id = $1 AND account_id = $2
             """);
         command.Parameters.AddWithValue(NpgsqlDbType.Text, _realm);
@@ -179,7 +182,7 @@ public sealed partial class PostgresCharacterStore : IAsyncDisposable
     {
         Guid owner = ParseAccount(accountId);
         await using NpgsqlCommand command = _source.CreateCommand("""
-            SELECT character_id, name, class_name, level, experience, completed_rebirths
+            SELECT character_id, name, class_name, level, experience, completed_rebirths, taoist_training
             FROM characters WHERE realm_id = $1 AND account_id = $2 AND character_id = $3
             """);
         command.Parameters.AddWithValue(NpgsqlDbType.Text, _realm);
@@ -297,7 +300,7 @@ public sealed partial class PostgresCharacterStore : IAsyncDisposable
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
         GameCharacter? current;
         await using (var read = new NpgsqlCommand("""
-            SELECT character_id, name, class_name, level, experience, completed_rebirths
+            SELECT character_id, name, class_name, level, experience, completed_rebirths, taoist_training
             FROM characters WHERE realm_id = $1 AND account_id = $2 AND character_id = $3
             FOR NO KEY UPDATE
             """, connection, transaction))
@@ -308,7 +311,7 @@ public sealed partial class PostgresCharacterStore : IAsyncDisposable
             await using var row = await read.ExecuteReaderAsync(cancellationToken);
             current = await row.ReadAsync(cancellationToken) ? ReadCharacter(row) : null;
         }
-        if (current is null || current.CompletedRebirths != expectedRebirths ||
+        if (current is null || current.IsTaoistTraining || current.CompletedRebirths != expectedRebirths ||
             !RebornPolicy.CanReborn(current.Class, current.Level, current.CompletedRebirths))
             return null;
         var plan = RebornPolicy.PrepareRebirth(current.Class, current.Level,
@@ -357,7 +360,7 @@ public sealed partial class PostgresCharacterStore : IAsyncDisposable
 
     private static GameCharacter ReadCharacter(NpgsqlDataReader reader) =>
         new(reader.GetGuid(0), reader.GetString(1),
-            Enum.Parse<PlayableClass>(reader.GetString(2), ignoreCase: false), reader.GetInt32(3), reader.GetInt64(4), reader.GetInt32(5));
+            Enum.Parse<PlayableClass>(reader.GetString(2), ignoreCase: false), reader.GetInt32(3), reader.GetInt64(4), reader.GetInt32(5), reader.GetBoolean(6));
 
     private static Guid ParseAccount(string id) =>
         Guid.TryParseExact(id, "D", out Guid parsed) ? parsed :
