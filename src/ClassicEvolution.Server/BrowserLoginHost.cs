@@ -831,7 +831,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                                 var view = world.GetViewport(activeWorld);
                                 response = JsonSerializer.Serialize(new
                                 {
-                                    status = "WorldView", viewport = ToBrowserViewport(view),
+                                    status = "WorldView", viewport = ToBrowserViewport(view), mapId=activeWorld?.MapId,
                                     x = activeWorld?.X, y = activeWorld?.Y
                                 });
                                 break;
@@ -1804,6 +1804,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
             setTerrainAvailable(false);
             if(screen.screen==='world') setScreen('character');
             ctx.clearRect(0, 0, worldMap.width, worldMap.height);
+            delete worldMap.dataset.mapId;
             delete worldMap.dataset.playerX;
             delete worldMap.dataset.playerY;
           }
@@ -1904,7 +1905,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                 return [button,skill];
               }));
             }
-            worldMap.dataset.mapId = String(result.mapId);
+            if(Number.isInteger(result.mapId)) worldMap.dataset.mapId = String(result.mapId);
             worldMap.dataset.playerX = String(result.x);
             worldMap.dataset.playerY = String(result.y);
             worldView.hidden = false;
