@@ -2591,6 +2591,10 @@ public sealed partial class BrowserLoginHttpTests
             var inventory = Assert.Single(await List(a, "listInventory", "Inventory"));
             Assert.Equal(firstId, inventory.GetProperty("id").GetGuid());
             Assert.Equal(0L, inventory.GetProperty("revision").GetInt64());
+            Assert.Equal(0, inventory.GetProperty("plus").GetInt32());
+            Assert.Equal(0, inventory.GetProperty("minusMagnitude").GetInt32());
+            Assert.Equal(0, inventory.GetProperty("compositionProgress").GetInt32());
+            Assert.Equal(0, inventory.GetProperty("compositionThreshold").GetInt32());
             await Move(b, firstId, 0, true, "EquipmentDenied");
             var equip = (await Move(a, firstId, 0, true, "ItemEquipped")).GetProperty("item");
             Assert.Equal(firstId, equip.GetProperty("id").GetGuid());
@@ -2637,6 +2641,36 @@ public sealed partial class BrowserLoginHttpTests
             Assert.Equal(2L, inventory.Single(x => x.GetProperty("id").GetGuid() == firstId).GetProperty("revision").GetInt64());
             Assert.Contains(inventory, x => x.GetProperty("id").GetGuid() == secondId);
             Assert.Empty(await List(b, "listEquipment", "Equipment"));
+        });
+        // Adapt the same authenticated inventory scenario to read back a real
+        // Composition transaction, then restart the host. No new client command.
+        await using(var items=await PostgresItemStore.OpenAsync(connection,"gmtest"))
+        {
+            var extra=items.TryCreateDrop(new TestDropIntent(Guid.NewGuid(),aId,1002,4,6))!;
+            Assert.NotNull(items.TryPickup(aId,extra.ItemId,1002,3,(_,_)=>true));
+            Assert.NotNull(items.TryApplyGmtestComposition(aId,Guid.NewGuid(),new(firstId,2),[new(extra.ItemId,0)],1));
+            var partial=Assert.IsType<GmtestCompositionReceipt>(items.TryAccumulateGmtestComposition(
+                aId,Guid.NewGuid(),new(firstId,3),[new(secondId,0)],2));
+            Assert.Equal((1,1,2,4L),(partial.Plus,partial.Progress,partial.Threshold,partial.Revision));
+            // Minus acquisition is not implemented. Seed only the approved
+            // legal magnitude in this disposable schema to exercise wire readback.
+            await using var db=new NpgsqlConnection(connection);
+            await db.OpenAsync();
+            await using var setMinus=new NpgsqlCommand(
+                "UPDATE gmtest_ground_items SET damage_reduction_magnitude=3 WHERE item_id=$1",db);
+            setMinus.Parameters.AddWithValue(firstId);
+            Assert.Equal(1,await setMinus.ExecuteNonQueryAsync());
+        }
+        await Phase(2,async(a,b)=>
+        {
+            var item=Assert.Single(await List(a,"listInventory","Inventory"));
+            Assert.Equal(firstId,item.GetProperty("id").GetGuid());
+            Assert.Equal(4L,item.GetProperty("revision").GetInt64());
+            Assert.Equal(1,item.GetProperty("plus").GetInt32());
+            Assert.Equal(3,item.GetProperty("minusMagnitude").GetInt32());
+            Assert.Equal(1,item.GetProperty("compositionProgress").GetInt32());
+            Assert.Equal(2,item.GetProperty("compositionThreshold").GetInt32());
+            Assert.Empty(await List(b,"listInventory","Inventory"));
         });
         await using var verify = new NpgsqlConnection(connection);
         await verify.OpenAsync();

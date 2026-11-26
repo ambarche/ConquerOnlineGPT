@@ -911,7 +911,9 @@ public sealed class BrowserLoginHost : IAsyncDisposable
     };
 
     private static object ProjectInventoryItem(TestInventoryItem item) =>
-        new { id = item.ItemId, name = TestGroundItem.Name, slot = item.Slot, revision = item.Revision };
+        new { id = item.ItemId, name = TestGroundItem.Name, slot = item.Slot, revision = item.Revision,
+            plus = item.Plus, minusMagnitude = item.MinusMagnitude,
+            compositionProgress = item.CompositionProgress, compositionThreshold = item.CompositionThreshold };
 
     private static object ProjectEquipment(TestEquipmentMove item) => new
     {
@@ -1296,6 +1298,11 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                 if(inventoryEnabled) { action='pickupItem'; caption='Pick up'; allowed=item.reservedForYou===true; }
               } else if(kind==='inventory') {
                 detail.textContent='Slot '+(item.slot+1);
+                if(Number.isInteger(item.plus) && Number.isInteger(item.minusMagnitude)) {
+                  detail.textContent+=' · Plus +'+item.plus+' · Minus '+(item.minusMagnitude===0?'0':'-'+item.minusMagnitude);
+                  if(Number.isInteger(item.compositionProgress) && Number.isInteger(item.compositionThreshold) && item.compositionThreshold>0)
+                    detail.textContent+=' · Composition '+item.compositionProgress+'/'+item.compositionThreshold;
+                }
                 if(equipmentEnabled) { action='equipItem'; caption='Equip'; }
               } else if(kind==='warehouse') {
                 detail.textContent='Stored slot '+(item.slot+1);
