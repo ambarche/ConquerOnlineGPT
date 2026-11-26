@@ -12,7 +12,7 @@ public static class GameMapIndex
 {
     private const int MaximumEntries = 8192;
     private const int MaximumPathBytes = 256;
-    public const uint TwinCityMapId = 1002;
+    public const uint TwinCityMapId = ClassicEvolution.Gameplay.Items.GmtestMaps.TwinCity;
 
     public static IReadOnlyDictionary<uint, GameMapEntry> Read(Stream source) =>
         ReadCore(source, physical5517Index: false);

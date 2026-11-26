@@ -47,7 +47,7 @@ public sealed partial class PostgresItemStore
         long price, PostgresSilverLedger silver)
     {
         if (intent.GrantId == Guid.Empty || intent.CharacterId == Guid.Empty ||
-            intent.MapId != 1002 || intent.X < 0 || intent.Y < 0 ||
+            !GmtestMaps.SupportsGroundItems(intent.MapId) || intent.X < 0 || intent.Y < 0 ||
             capacity is < 1 or > 16 || price is < 1 or > 100000) return null;
         try
         {

@@ -2,6 +2,14 @@ namespace ClassicEvolution.Gameplay.Items;
 
 // GMTest-only ground location, reserved character and server-issued kill operation.
 public sealed record TestDropIntent(Guid GrantId, Guid CharacterId, uint MapId, int X, int Y);
+public static class GmtestMaps
+{
+    public const uint TwinCity = 1002;
+    public const uint TrainingGround = 32001;
+
+    public static bool SupportsGroundItems(uint mapId) => mapId is TwinCity or TrainingGround;
+}
+
 public sealed record TestGroundItem(Guid ItemId, TestDropIntent Intent)
 {
     public const string Name = "GMTest Loot Token";

@@ -57,6 +57,10 @@ public sealed partial class PostgresItemStore : IAsyncDisposable
                 (NOT equipped AND inventory_slot IS NOT NULL AND inventory_slot BETWEEN 0 AND 15))
         );
         """;
+    private const string TrainingGroundSql = """
+        ALTER TABLE gmtest_ground_items DROP CONSTRAINT gmtest_ground_items_map_id_check,
+            ADD CONSTRAINT gmtest_ground_items_map_id_check CHECK (map_id IN (1002, 32001));
+        """;
     private PostgresItemStore(NpgsqlDataSource source) => _source = source;
 
     public static async Task<PostgresItemStore> OpenAsync(string connectionString, string realm)
@@ -69,7 +73,7 @@ public sealed partial class PostgresItemStore : IAsyncDisposable
             await using var tx = await connection.BeginTransactionAsync();
             await using (var gate = new NpgsqlCommand("SELECT pg_advisory_xact_lock(4343219001)", connection, tx))
                 await gate.ExecuteNonQueryAsync();
-            foreach (var (version, sql) in new[] { (4, Sql), (5, PickupSql), (6, EquipmentSql), (8, StorageTradeSql), (11, ShopPurchaseSql), (12, ShopSaleSql) })
+            foreach (var (version, sql) in new[] { (4, Sql), (5, PickupSql), (6, EquipmentSql), (8, StorageTradeSql), (11, ShopPurchaseSql), (12, ShopSaleSql), (16, TrainingGroundSql) })
             {
             string checksum = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(sql)));
             await using var check = new NpgsqlCommand(
@@ -146,7 +150,7 @@ public sealed partial class PostgresItemStore : IAsyncDisposable
     private static (TestGroundItem Item, bool Created)? ApplyDrop(NpgsqlTransaction tx, TestDropIntent intent)
     {
         if (intent.GrantId == Guid.Empty || intent.CharacterId == Guid.Empty ||
-            intent.MapId != 1002 || intent.X < 0 || intent.Y < 0 ||
+            !GmtestMaps.SupportsGroundItems(intent.MapId) || intent.X < 0 || intent.Y < 0 ||
             tx.Connection is not NpgsqlConnection connection) return null;
         using var insert = new NpgsqlCommand("""
             INSERT INTO gmtest_ground_items (realm_id,item_id,grant_id,character_id,origin_character_id,map_id,x,y)
@@ -174,7 +178,7 @@ public sealed partial class PostgresItemStore : IAsyncDisposable
 
     public TestGroundItem[]? ReadGround(uint mapId, int x, int y, int size)
     {
-        if (mapId != 1002 || size is < 1 or > 21) return null;
+        if (!GmtestMaps.SupportsGroundItems(mapId) || size is < 1 or > 21) return null;
         try
         {
             using var command = _source.CreateCommand("""
@@ -203,7 +207,7 @@ public sealed partial class PostgresItemStore : IAsyncDisposable
     public TestInventoryItem? TryPickup(Guid characterId, Guid itemId, uint mapId,
         int capacity, Func<int, int, bool> canReach)
     {
-        if (characterId == Guid.Empty || itemId == Guid.Empty || mapId != 1002 ||
+        if (characterId == Guid.Empty || itemId == Guid.Empty || !GmtestMaps.SupportsGroundItems(mapId) ||
             capacity is < 1 or > 16) return null;
         try
         {

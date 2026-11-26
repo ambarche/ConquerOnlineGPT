@@ -36,6 +36,27 @@ async function main(){
       return {call,ev,until,click,mouse};
     }
     const {call,ev,until,click,mouse}=await connectPage(pages.find(p=>p.type==='page').webSocketDebuggerUrl);
+    if(process.env.CQ_TRAINING_URL){
+      await call('Page.navigate',{url:process.env.CQ_TRAINING_URL});
+      await until("!!document.querySelector('#login-form')",'Training Ground login');
+      await ev("document.querySelector('[name=login]').value="+JSON.stringify(process.env.CQ_TRAINING_LOGIN)+";document.querySelector('[name=password]').value="+JSON.stringify(process.env.CQ_TRAINING_PASSWORD));
+      await click('#login-form button');
+      await until("document.querySelector('#status').textContent==='Character ready to select.'",'training authentication');
+      await click('#select-character');
+      await until("!document.querySelector('#enter-world').hidden",'training character selected');
+      await click('#enter-world');
+      await until("document.querySelector('#status').textContent==='Entered Training Ground.' && !document.querySelector('#jump-target').hidden",'training entry and jump control');
+      assert(await ev("document.querySelector('#world-map').dataset.playerX==='7'"),'restored jump position');
+      await click('#jump-target');
+      await until("document.querySelector('#jump-target').getAttribute('aria-pressed')==='true'",'jump targeting armed');
+      const landing=await ev("(()=>{const map=document.querySelector('#world-map');map.scrollIntoView({block:'center'});const r=map.getBoundingClientRect();return {x:r.x+r.width*14.5/21,y:r.y+r.height*11.5/21};})()");
+      await mouse(landing);
+      await until("document.querySelector('#world-map').dataset.playerX==='8' && document.querySelector('#world-map').dataset.playerY==='5' && document.querySelector('#status').textContent==='Jumped.'",'server acknowledged selected jump tile');
+      await click('#leave-world');
+      await until("document.querySelector('#jump-target').hidden",'jump control hidden after leaving');
+      console.log('TRAINING_JUMP_CHROME_PASS');
+      return;
+    }
     if(process.env.CQ_STIGMA_URL){
       async function login(account){
         await call('Page.navigate',{url:process.env.CQ_STIGMA_URL});

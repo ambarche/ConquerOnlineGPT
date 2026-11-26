@@ -2,6 +2,7 @@ using ClassicEvolution.Economy;
 using ClassicEvolution.Items.Postgres;
 using ClassicEvolution.Gameplay.Items;
 using System.Net.WebSockets;
+using System.Data.Common;
 using System.Text;
 using System.Text.Json;
 using ClassicEvolution.Authentication;
@@ -35,8 +36,9 @@ public sealed class BrowserLoginHost : IAsyncDisposable
             throw new ArgumentException("GMTest shop requires explicit price, items, Silver and inventory capacity.");
         if (testSellPrice.HasValue && (!testShopPrice.HasValue || testSellPrice is < 1 or > 100000 || testSellPrice > testShopPrice))
             throw new ArgumentException("GMTest sale requires an explicit fixture price no greater than purchase price.");
-        if (testReborn && (characters is null || items is not null || silverLedger is not null))
-            throw new ArgumentException("GMTest Reborn requires an isolated character-only fixture.");
+        if (testReborn && (characters is null || !testNpcReborn &&
+            (items is not null || silverLedger is not null)))
+            throw new ArgumentException("GMTest Reborn requires Characters and a Test Guide when combined with items or Silver.");
         if (port is < 1024 or > 65535)
             throw new ArgumentOutOfRangeException(nameof(port));
 
@@ -56,9 +58,13 @@ public sealed class BrowserLoginHost : IAsyncDisposable
         if ((rebornEquipmentStore is not null) != rebornEquipmentCapacity.HasValue ||
             rebornEquipmentCapacity is int capacity && (!testNpcReborn || capacity is < 1 or > 16))
             throw new ArgumentException("Reborn equipment effect requires explicit NPC fixture and bounded inventory capacity.");
+        if (testNpcReborn && testEquipment && (items is null ||
+            !ReferenceEquals(items, rebornEquipmentStore) || !testInventoryCapacity.HasValue ||
+            testInventoryCapacity != rebornEquipmentCapacity))
+            throw new ArgumentException("Combined NPC Reborn and equipment require the same item store and inventory capacity.");
         var world = worldRegistry ?? new WorldSessionRegistry();
         if (testNpcReborn && (!testReborn || !world.SupportsTestNpcReborn))
-            throw new ArgumentException("NPC Reborn requires an isolated character-only world with Test Guide and no combat.");
+            throw new ArgumentException("NPC Reborn requires a world with Test Guide.");
         if (terrainPng is not null && !world.MovementEnabled)
             throw new ArgumentException("Terrain requires a verified World view.");
         if (expandedTerrainPng is not null && (terrainPng is null || expandedTerrainPng.Length != 6487467 ||
@@ -774,6 +780,14 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                         response = JsonSerializer.Serialize(new
                             { status = "Error", message = "Invalid request." });
                     }
+                    catch (Exception error) when (error is DbException or TimeoutException)
+                    {
+                        // A storage operation can fail after commit. Reconnect reads
+                        // durable state instead of retrying a possibly applied action.
+                        await socket.CloseOutputAsync(WebSocketCloseStatus.InternalServerError,
+                            "Character storage unavailable. Reconnect to continue.", context.RequestAborted);
+                        break;
+                    }
                     await socket.SendAsync(new ArraySegment<byte>(Encoding.UTF8.GetBytes(response)),
                         WebSocketMessageType.Text, true, context.RequestAborted);
                     continue;
@@ -1046,6 +1060,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                 <button type="button" data-direction="west">West</button>
                 <button type="button" data-direction="east">East</button>
                 <button type="button" data-direction="south">South</button>
+                <button type="button" id="jump-target" aria-pressed="false" hidden>Choose jump tile</button>
               </div>
             </div>
           </section>
@@ -1573,6 +1588,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
             gameConnection.send(JSON.stringify({ action: 'revive', deathId: v.deathId }));
           });
           function clearWorld() {
+            jumpButton.hidden=true; setJumpTargeting(false);
             clearItems(); clearSilver();
             revivePending=false; reviveButton.hidden=true; reviveButton.disabled=true;
             document.getElementById('player-vitals').hidden = true;
@@ -1704,15 +1720,37 @@ public sealed class BrowserLoginHost : IAsyncDisposable
             drawTerrain();
           }
           let movePending = false;
+          const jumpButton = document.getElementById('jump-target');
+          let jumpTargeting = false;
+          function setJumpTargeting(active) {
+            jumpTargeting = active;
+            jumpButton.setAttribute('aria-pressed', String(active));
+            jumpButton.textContent = active ? 'Cancel jump' : 'Choose jump tile';
+          }
+          jumpButton.addEventListener('click', () => {
+            if (!jumpButton.disabled && visibleWorld) {
+              setJumpTargeting(!jumpTargeting);
+              if (jumpTargeting) status.textContent = 'Choose a destination tile.';
+            }
+          });
           function setMovePending(pending) {
             movePending = pending;
             movement.querySelectorAll('button').forEach(button => button.disabled = pending);
           }
           function requestMove(direction) {
             if (!direction || movement.hidden || movePending || (rebornNpcMode && rebornPending) || gameConnection?.readyState !== WebSocket.OPEN) return;
+            setJumpTargeting(false);
             closeNpc();
             setMovePending(true);
             gameConnection.send(JSON.stringify({ action: 'move', direction }));
+          }
+          function requestJump(x,y) {
+            if (jumpButton.hidden || movePending || (rebornNpcMode && rebornPending) ||
+                gameConnection?.readyState !== WebSocket.OPEN) return;
+            setJumpTargeting(false);
+            closeNpc();
+            setMovePending(true);
+            gameConnection.send(JSON.stringify({ action: 'testJump', x, y }));
           }
           // Private GMTest presentation refresh, not a gameplay tick or speed rule.
           setInterval(() => {
@@ -1734,6 +1772,10 @@ public sealed class BrowserLoginHost : IAsyncDisposable
             const rect=terrainMap.getBoundingClientRect();
             const px=(event.clientX-rect.left)*terrainMap.width/rect.width;
             const py=(event.clientY-rect.top)*terrainMap.height/rect.height;
+            const [cx,cy]=projectTerrain(visibleWorld.x,visibleWorld.y);
+            const dx=Math.round(((px-cx)/16+(py-cy)/8)/2);
+            const dy=Math.round(((py-cy)/8-(px-cx)/16)/2);
+            if(jumpTargeting) { requestJump(visibleWorld.x+dx,visibleWorld.y+dy); return; }
             const target=(visibleWorld.view.entities || []).find(e=>{
               if(e.kind!=='npc' && !(e.kind==='monster' && e.health>0)) return false;
               const [x,y]=projectTerrain(e.x,e.y);
@@ -1742,9 +1784,6 @@ public sealed class BrowserLoginHost : IAsyncDisposable
             if(target) { if(target.kind==='npc') requestNpc(target.id); else requestAttack(target.id); return; }
             // Inverse of the existing bounded isometric projection. One adjacent
             // step only; the server remains authoritative for collision and range.
-            const [cx,cy]=projectTerrain(visibleWorld.x,visibleWorld.y);
-            const dx=Math.round(((px-cx)/16+(py-cy)/8)/2);
-            const dy=Math.round(((py-cy)/8-(px-cx)/16)/2);
             if(Math.abs(dx)+Math.abs(dy)!==1) return;
             requestMove(dx===1?'east':dx===-1?'west':dy===1?'south':'north');
           });
@@ -1753,6 +1792,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
             const rect = worldMap.getBoundingClientRect(), v = visibleWorld.view;
             const x = v.originX + Math.floor((event.clientX - rect.left) / rect.width * v.size);
             const y = v.originY + Math.floor((event.clientY - rect.top) / rect.height * v.size);
+            if (jumpTargeting) { requestJump(x,y); return; }
             const npc=(v.entities || []).find(e=>e.kind==='npc' && e.x===x && e.y===y);
             if(npc) { requestNpc(npc.id); return; }
             const monster=(v.entities || []).find(e=>e.kind==='monster' && e.health>0 && e.x===x && e.y===y);
@@ -1925,10 +1965,12 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                     shieldAvailable=result.retainedMagicShieldEnabled===true; shieldPending=false;
                     stigmaAvailable=result.retainedStigmaEnabled===true; stigmaPending=false;
                     drawWorld(result);
+                    jumpButton.hidden = !visibleWorld || result.jumpEnabled !== true;
                     setMovePending(false);
                     if(result.character) showCharacter(result.character);
                     refreshItems(); refreshSilver();
-                    status.textContent = result.mapId === 1002 ? 'Entered Twin City GMTest.' : 'Entered GMTest sandbox.';
+                    status.textContent = result.mapId === 1002 ? 'Entered Twin City GMTest.' :
+                      result.mode === 'gmtest-training-ground' ? 'Entered Training Ground.' : 'Entered GMTest sandbox.';
                   } else if (result.status === 'RetainedStigmaApplied' || result.status === 'RetainedStigmaDenied') {
                     if(stigmaPending && visibleWorld) {
                       stigmaPending=false;
@@ -1958,12 +2000,12 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                   } else if (result.status === 'ReviveDenied') {
                     revivePending=false;
                     status.textContent = result.message;
-                  } else if (result.status === 'WorldMoved') {
+                  } else if (result.status === 'WorldMoved' || result.status === 'WorldJumped') {
                     document.getElementById('world-scene').textContent =
                       result.scene + ' (' + result.x + ', ' + result.y + ').';
                     drawWorld(result);
                     setMovePending(false);
-                    status.textContent = 'Moved.';
+                    status.textContent = result.status === 'WorldJumped' ? 'Jumped.' : 'Moved.';
                     refreshItems();
                   } else if (result.status === 'MonsterHit') {
                     if(visibleWorld && attackPending===result.entityId) {

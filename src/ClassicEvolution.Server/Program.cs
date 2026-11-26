@@ -8,6 +8,7 @@ using ClassicEvolution.Authentication;
 using ClassicEvolution.Core;
 using ClassicEvolution.Protocol5165;
 using ClassicEvolution.Gameplay;
+using ClassicEvolution.Gameplay.Items;
 using ClassicEvolution.Handoff;
 using ClassicEvolution.Operations;
 using ClassicEvolution.Transport;
@@ -21,7 +22,7 @@ try
     {
         Console.WriteLine("Classic Evolution — Classic 5165 gameplay bootstrap (offline)");
         Console.WriteLine("Client/wire version: UNDECIDED; 5518 is a candidate only.");
-        Console.WriteLine("Client compatibility: UNVERIFIED; Old Jump 5065 style: pending validation.");
+        Console.WriteLine("Client compatibility: UNVERIFIED; 5165 jump parity: pending validation.");
         Console.WriteLine("--check-config [path]     Validate gameplay profile and candidate metadata.");
         Console.WriteLine("--show-rules             Show the implemented classic gameplay policies.");
         Console.WriteLine("--inspect-frame <hex>     Inspect a candidate 5165 game envelope offline.");
@@ -37,6 +38,7 @@ try
         Console.WriteLine("  --listen-port <port>    Loopback TCP port, 1024..65535 (default: 9959).");
         Console.WriteLine("  --browser-login-port <port>  Optional loopback browser account login (GMTest only).");
         Console.WriteLine("  --gmtest-5517-client-root <path>  Opt-in read-only verified Twin City static entry; requires browser login.");
+        Console.WriteLine("  CLASSIC_EVOLUTION_GMTEST_TRAINING_MAP=1  Use the GMTest Training Ground with browser login.");
         return 0;
     }
 
@@ -267,6 +269,13 @@ internal static class AuthoritativeServerBootstrap
         byte[]? walkAtlas = null;
         byte[]? jumpAtlas = null;
         byte[]? pheasantPreview = null;
+        bool trainingMap = Environment.GetEnvironmentVariable("CLASSIC_EVOLUTION_GMTEST_TRAINING_MAP") switch
+        {
+            null => false, "1" => true, _ => throw new InvalidDataException("Invalid GMTest training map flag.")
+        };
+        if (trainingMap && (bootstrap.Gmtest5517ClientRoot is not null || bootstrap.BrowserLoginPort is null))
+            throw new InvalidDataException("Training Ground requires the GMTest browser host and its own collision map.");
+        bool worldMapConfigured = trainingMap || bootstrap.Gmtest5517ClientRoot is not null;
         string? pheasantPath = Environment.GetEnvironmentVariable("CLASSIC_EVOLUTION_GMTEST_PHEASANT_PNG");
         bool pheasantEnabled = !string.IsNullOrWhiteSpace(pheasantPath);
         bool pheasantResponse = string.Equals(Environment.GetEnvironmentVariable(
@@ -277,50 +286,50 @@ internal static class AuthoritativeServerBootstrap
         string? respawnSeconds = Environment.GetEnvironmentVariable("CLASSIC_EVOLUTION_GMTEST_RESPAWN_SECONDS");
         if (respawnSeconds is not null)
         {
-            if (bootstrap.Gmtest5517ClientRoot is null ||
+            if (!worldMapConfigured ||
                 !int.TryParse(respawnSeconds, System.Globalization.NumberStyles.None,
                     System.Globalization.CultureInfo.InvariantCulture, out int seconds) || seconds is < 1 or > 600)
-                throw new InvalidDataException("GMTest respawn requires verified Twin City and 1 to 600 test seconds.");
+                throw new InvalidDataException("GMTest respawn requires a GMTest map and 1 to 600 test seconds.");
             testRespawnDelay = TimeSpan.FromSeconds(seconds);
         }
         TimeSpan? testAttackInterval = null;
         string? attackSeconds = Environment.GetEnvironmentVariable("CLASSIC_EVOLUTION_GMTEST_MONSTER_ATTACK_SECONDS");
         if (attackSeconds is not null)
         {
-            if (bootstrap.Gmtest5517ClientRoot is null ||
+            if (!worldMapConfigured ||
                 !int.TryParse(attackSeconds, System.Globalization.NumberStyles.None,
                     System.Globalization.CultureInfo.InvariantCulture, out int seconds) || seconds is < 1 or > 600)
-                throw new InvalidDataException("GMTest monster AI requires verified Twin City and 1 to 600 test seconds.");
+                throw new InvalidDataException("GMTest monster AI requires a GMTest map and 1 to 600 test seconds.");
             testAttackInterval = TimeSpan.FromSeconds(seconds);
         }
         TimeSpan? testReviveDelay = null;
         string? reviveSeconds = Environment.GetEnvironmentVariable("CLASSIC_EVOLUTION_GMTEST_REVIVE_SECONDS");
         if (reviveSeconds is not null)
         {
-            if (bootstrap.Gmtest5517ClientRoot is null ||
+            if (!worldMapConfigured ||
                 !int.TryParse(reviveSeconds, System.Globalization.NumberStyles.None,
                     System.Globalization.CultureInfo.InvariantCulture, out int seconds) || seconds is < 1 or > 600)
-                throw new InvalidDataException("GMTest revive requires verified Twin City and 1 to 600 test seconds.");
+                throw new InvalidDataException("GMTest revive requires a GMTest map and 1 to 600 test seconds.");
             testReviveDelay = TimeSpan.FromSeconds(seconds);
         }
         int? testChaseRadius = null;
         string? chaseRadius = Environment.GetEnvironmentVariable("CLASSIC_EVOLUTION_GMTEST_MONSTER_CHASE_RADIUS");
         if (chaseRadius is not null)
         {
-            if (bootstrap.Gmtest5517ClientRoot is null ||
+            if (!worldMapConfigured ||
                 !int.TryParse(chaseRadius, System.Globalization.NumberStyles.None,
                     System.Globalization.CultureInfo.InvariantCulture, out int radius) || radius is < 2 or > 8)
-                throw new InvalidDataException("GMTest monster chase requires verified Twin City and 2 to 8 test tiles.");
+                throw new InvalidDataException("GMTest monster chase requires a GMTest map and 2 to 8 test tiles.");
             testChaseRadius = radius;
         }
         long? testKillExperience = null;
         string? killExperience = Environment.GetEnvironmentVariable("CLASSIC_EVOLUTION_GMTEST_KILL_EXP");
         if (killExperience is not null)
         {
-            if (bootstrap.Gmtest5517ClientRoot is null ||
+            if (!worldMapConfigured ||
                 !long.TryParse(killExperience, System.Globalization.NumberStyles.None,
                     System.Globalization.CultureInfo.InvariantCulture, out long amount) || amount is < 1 or > 100000)
-                throw new InvalidDataException("GMTest kill EXP requires verified Twin City and 1 to 100000 test EXP.");
+                throw new InvalidDataException("GMTest kill EXP requires a GMTest map and 1 to 100000 test EXP.");
             testKillExperience = amount;
         }
         long[] testLevelThresholds = [];
@@ -341,8 +350,8 @@ internal static class AuthoritativeServerBootstrap
         {
             null => false, "1" => true, _ => throw new InvalidDataException("Invalid test drop flag.")
         };
-        if (testDrop && bootstrap.Gmtest5517ClientRoot is null)
-            throw new InvalidDataException("Test drop requires verified Twin City.");
+        if (testDrop && !worldMapConfigured)
+            throw new InvalidDataException("Test drop requires a GMTest map.");
         int? testInventoryCapacity = null;
         string? capacityConfig = Environment.GetEnvironmentVariable("CLASSIC_EVOLUTION_GMTEST_INVENTORY_SLOTS");
         if (capacityConfig is not null)
@@ -372,7 +381,7 @@ internal static class AuthoritativeServerBootstrap
         string? skillConfig = Environment.GetEnvironmentVariable("CLASSIC_EVOLUTION_GMTEST_SKILL_SECONDS");
         if (skillConfig is not null)
         {
-            if (bootstrap.Gmtest5517ClientRoot is null ||
+            if (!worldMapConfigured ||
                 !int.TryParse(skillConfig, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture,
                     out int seconds) || seconds is < 1 or > 60)
                 throw new InvalidDataException("Skill fixture requires verified map and 1 to 60 test seconds.");
@@ -382,7 +391,7 @@ internal static class AuthoritativeServerBootstrap
         string? cureConfig = Environment.GetEnvironmentVariable("CLASSIC_EVOLUTION_GMTEST_RETAINED_CURE_HP");
         if (cureConfig is not null)
         {
-            if (bootstrap.Gmtest5517ClientRoot is null || !skillCooldown.HasValue ||
+            if (!worldMapConfigured || !skillCooldown.HasValue ||
                 !int.TryParse(cureConfig, System.Globalization.NumberStyles.None,
                     System.Globalization.CultureInfo.InvariantCulture, out int heal) || heal is < 1 or > 3)
                 throw new InvalidDataException("Retained Cure requires verified map, skill cooldown and 1 to 3 explicit test HP.");
@@ -392,7 +401,7 @@ internal static class AuthoritativeServerBootstrap
         string? shieldConfig = Environment.GetEnvironmentVariable("CLASSIC_EVOLUTION_GMTEST_RETAINED_SHIELD_SECONDS");
         if (shieldConfig is not null)
         {
-            if (bootstrap.Gmtest5517ClientRoot is null || !skillCooldown.HasValue || !testAttackInterval.HasValue ||
+            if (!worldMapConfigured || !skillCooldown.HasValue || !testAttackInterval.HasValue ||
                 !int.TryParse(shieldConfig, System.Globalization.NumberStyles.None,
                     System.Globalization.CultureInfo.InvariantCulture, out int shieldSeconds) || shieldSeconds is < 1 or > 60)
                 throw new InvalidDataException("Retained Shield requires verified map, skill cooldown, monster attacks and explicit duration.");
@@ -402,7 +411,7 @@ internal static class AuthoritativeServerBootstrap
         string? stigmaConfig = Environment.GetEnvironmentVariable("CLASSIC_EVOLUTION_GMTEST_RETAINED_STIGMA_SECONDS");
         if (stigmaConfig is not null)
         {
-            if (bootstrap.Gmtest5517ClientRoot is null || !skillCooldown.HasValue || !testAttackInterval.HasValue ||
+            if (!worldMapConfigured || !skillCooldown.HasValue || !testAttackInterval.HasValue ||
                 !int.TryParse(stigmaConfig,System.Globalization.NumberStyles.None,
                     System.Globalization.CultureInfo.InvariantCulture,out int stigmaSeconds) || stigmaSeconds is <1 or >60)
                 throw new InvalidDataException("Retained Stigma requires verified map, cooldown, monster attacks and explicit duration.");
@@ -412,7 +421,7 @@ internal static class AuthoritativeServerBootstrap
         string? accuracyConfig = Environment.GetEnvironmentVariable("CLASSIC_EVOLUTION_GMTEST_RETAINED_ACCURACY_SECONDS");
         if (accuracyConfig is not null)
         {
-            if (bootstrap.Gmtest5517ClientRoot is null || !skillCooldown.HasValue || !testAttackInterval.HasValue ||
+            if (!worldMapConfigured || !skillCooldown.HasValue || !testAttackInterval.HasValue ||
                 !int.TryParse(accuracyConfig,System.Globalization.NumberStyles.None,
                     System.Globalization.CultureInfo.InvariantCulture,out int accuracySeconds) || accuracySeconds is <1 or >60)
                 throw new InvalidDataException("Retained Star of Accuracy requires verified map, cooldown, monster attacks and explicit duration.");
@@ -424,7 +433,7 @@ internal static class AuthoritativeServerBootstrap
         string? jumpCooldownConfig = Environment.GetEnvironmentVariable("CLASSIC_EVOLUTION_GMTEST_JUMP_COOLDOWN_MS");
         if (jumpRadiusConfig is not null || jumpCooldownConfig is not null)
         {
-            if (bootstrap.Gmtest5517ClientRoot is null ||
+            if (!worldMapConfigured ||
                 !int.TryParse(jumpRadiusConfig, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out int radius) ||
                 !int.TryParse(jumpCooldownConfig, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out int milliseconds) ||
                 radius is < 1 or > 10 || milliseconds is < 100 or > 60000)
@@ -463,16 +472,16 @@ internal static class AuthoritativeServerBootstrap
         {
             null => false, "1" => true, _ => throw new InvalidDataException("Invalid GMTest Reborn flag.")
         };
-        if (testReborn && (bootstrap.BrowserLoginPort is null || testDrop || testKillExperience.HasValue))
-            throw new InvalidDataException("GMTest Reborn requires an isolated character-only browser host.");
         bool testNpcReborn = Environment.GetEnvironmentVariable("CLASSIC_EVOLUTION_GMTEST_NPC_REBORN") switch
         {
             null => false, "1" => true, _ => throw new InvalidDataException("Invalid GMTest NPC Reborn flag.")
         };
-        if (testNpcReborn && (!testReborn || bootstrap.Gmtest5517ClientRoot is null ||
-            !string.Equals(Environment.GetEnvironmentVariable("CLASSIC_EVOLUTION_GMTEST_TEST_ENTITIES"), "1", StringComparison.Ordinal) ||
-            string.Equals(Environment.GetEnvironmentVariable("CLASSIC_EVOLUTION_GMTEST_TEST_COMBAT"), "1", StringComparison.Ordinal)))
-            throw new InvalidDataException("NPC Reborn requires explicit Reborn, verified Twin City, test entities and no combat.");
+        if (testReborn && (bootstrap.BrowserLoginPort is null ||
+            !testNpcReborn && (testDrop || testKillExperience.HasValue)))
+            throw new InvalidDataException("GMTest Reborn requires a browser host and Test Guide when combined with hunting.");
+        if (testNpcReborn && (!testReborn || !worldMapConfigured ||
+            !string.Equals(Environment.GetEnvironmentVariable("CLASSIC_EVOLUTION_GMTEST_TEST_ENTITIES"), "1", StringComparison.Ordinal)))
+            throw new InvalidDataException("NPC Reborn requires explicit Reborn, a GMTest map and test entities.");
         bool testRebornSkillRetention = Environment.GetEnvironmentVariable("CLASSIC_EVOLUTION_GMTEST_REBORN_SKILL_RETENTION") switch
         {
             null => false, "1" => true, _ => throw new InvalidDataException("Invalid GMTest Reborn skill flag.")
@@ -488,11 +497,28 @@ internal static class AuthoritativeServerBootstrap
                 throw new InvalidDataException("Reborn equipment effect requires NPC Reborn and 1 to 16 explicit test slots.");
             rebornEquipmentCapacity = slots;
         }
+        if ((testNpcReborn && testEquipment || testDrop && rebornEquipmentCapacity.HasValue) &&
+            rebornEquipmentCapacity != testInventoryCapacity)
+            throw new InvalidDataException("Combined NPC Reborn and equipment require the same inventory capacity.");
+        bool persistPosition = Environment.GetEnvironmentVariable("CLASSIC_EVOLUTION_GMTEST_PERSIST_POSITION") switch
+        {
+            null => false, "1" => true, _ => throw new InvalidDataException("Invalid GMTest position persistence flag.")
+        };
+        if (persistPosition && (!worldMapConfigured || bootstrap.BrowserLoginPort is null))
+            throw new InvalidDataException("Position persistence requires a GMTest map and the GMTest browser host.");
         PostgresItemStore? itemStore = null;
         PostgresCharacterStore? rewardStore = null;
-        if (bootstrap.Gmtest5517ClientRoot is string clientRoot)
+        if (worldMapConfigured)
         {
-            WorldEntryLocation entry = TwinCityWorldEntryLoader.LoadVerified5517Client(clientRoot, out var collision);
+            DMapFloor collision;
+            WorldEntryLocation entry;
+            if (bootstrap.Gmtest5517ClientRoot is string clientRoot)
+                entry = TwinCityWorldEntryLoader.LoadVerified5517Client(clientRoot, out collision);
+            else
+            {
+                collision = DMapFloor.CreateGmtestTrainingGround();
+                entry = new(GmtestMaps.TrainingGround, "Training Ground", 5, 5, "gmtest-training-ground");
+            }
             bool testEntities = string.Equals(Environment.GetEnvironmentVariable(
                 "CLASSIC_EVOLUTION_GMTEST_TEST_ENTITIES"), "1", StringComparison.Ordinal);
             bool testCombat = string.Equals(Environment.GetEnvironmentVariable(
@@ -509,10 +535,13 @@ internal static class AuthoritativeServerBootstrap
                     ? (intent, amount) => itemStore!.TrySettleCombined(intent, tx =>
                         rewardStore!.ApplyGmtestProgress(tx, intent.GrantId, intent.CharacterId, amount, testLevelThresholds),
                         testSilver.HasValue ? tx => silverLedger!.ApplyCredit(tx, intent.GrantId, intent.CharacterId, testSilver.Value) : null)
-                    : null, testSkillCooldown: skillCooldown, testJumpRadius: jumpRadius, testJumpCooldown: jumpCooldown, testRetainedCureHp: retainedCureHp, testMagicShieldDuration: magicShieldDuration, testStigmaDuration: stigmaDuration, testStarOfAccuracyDuration: accuracyDuration);
+                    : null, testSkillCooldown: skillCooldown, testJumpRadius: jumpRadius, testJumpCooldown: jumpCooldown, testRetainedCureHp: retainedCureHp, testMagicShieldDuration: magicShieldDuration, testStigmaDuration: stigmaDuration, testStarOfAccuracyDuration: accuracyDuration,
+                readPosition: persistPosition ? id => rewardStore!.ReadGmtestPosition(id) : null,
+                savePosition: persistPosition ? (id, position) => rewardStore!.SaveGmtestPosition(id, position) : null);
             string? terrainPath = Environment.GetEnvironmentVariable("CLASSIC_EVOLUTION_GMTEST_TERRAIN_PNG");
             if (!string.IsNullOrWhiteSpace(terrainPath))
             {
+                if (trainingMap) throw new InvalidDataException("Twin City images require the verified Twin City map.");
                 using var image = File.OpenRead(terrainPath);
                 if (image.Length != 1925939)
                     throw new InvalidDataException("Unexpected GMTest terrain image length.");
@@ -598,7 +627,9 @@ internal static class AuthoritativeServerBootstrap
         rewardStore = characters;
         await using var items = testDrop ? await PostgresItemStore.OpenAsync(databaseConnection, realm.RealmId) : null;
         itemStore = items;
-        await using var rebornEquipmentStore = rebornEquipmentCapacity.HasValue ? await PostgresItemStore.OpenAsync(databaseConnection, realm.RealmId) : null;
+        await using var rebornOnlyItems = rebornEquipmentCapacity.HasValue && items is null
+            ? await PostgresItemStore.OpenAsync(databaseConnection, realm.RealmId) : null;
+        var rebornEquipmentStore = rebornEquipmentCapacity.HasValue ? items ?? rebornOnlyItems : null;
         await using var silver = testSilver.HasValue ? await PostgresSilverLedger.OpenAsync(databaseConnection, realm.RealmId) : null;
         silverLedger = silver;
         var passwordHasher = new Pbkdf2PasswordHasher();
@@ -656,7 +687,7 @@ internal static class AuthoritativeServerBootstrap
                 authentication = "composed-no-packet-adapter",
                 gameplayRuntime = "not-implemented",
                 browserLogin = bootstrap.BrowserLoginPort is null ? "disabled" : "loopback-account-auth-only",
-                gmtestWorld = world is null ? "sandbox" : "verified-twin-city-static-entry"
+                gmtestWorld = trainingMap ? "training-ground" : world is null ? "sandbox" : "verified-twin-city-static-entry"
             });
             if (testAttackInterval.HasValue && world is not null)
             {

@@ -48,6 +48,26 @@ public sealed class DMapFloor
         return _elevations[checked(y * Width + x)];
     }
 
+    internal static DMapFloor CreateGmtestTrainingGround()
+    {
+        const int width = 24, height = 20;
+        var floor = new DMapFloor(width, height, "", new byte[width * height], new short[width * height]);
+        for (int x = 0; x < width; x++)
+        {
+            floor.SetSceneAccessibility(x, 0, false);
+            floor.SetSceneAccessibility(x, height - 1, false);
+        }
+        for (int y = 1; y < height - 1; y++)
+        {
+            floor.SetSceneAccessibility(0, y, false);
+            floor.SetSceneAccessibility(width - 1, y, false);
+        }
+        for (int y = 3; y <= 16; y++)
+            if (y != 10)
+                floor.SetSceneAccessibility(12, y, false);
+        return floor;
+    }
+
     public static DMapFloor Read(Stream stream)
     {
         ArgumentNullException.ThrowIfNull(stream);

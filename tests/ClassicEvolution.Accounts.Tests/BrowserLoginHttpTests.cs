@@ -19,7 +19,7 @@ using Xunit;
 
 namespace ClassicEvolution.Accounts.Tests;
 
-public sealed class BrowserLoginHttpTests
+public sealed partial class BrowserLoginHttpTests
 {
     [Fact]
     [Trait("Category", "RealDatabase")]
@@ -2702,7 +2702,8 @@ public sealed class BrowserLoginHttpTests
                     tx=>silver.ApplyCredit(tx,intent.GrantId,intent.CharacterId,11)));
             int port=FindAvailablePort();
             await using var host=await BrowserLoginHost.StartAsync(port,auth,handoff,characters,worldRegistry:world,
-                items:items,testInventoryCapacity:1,testEquipment:true,silverLedger:silver,warehouseCapacity:1,testTrade:true);
+                items:items,testInventoryCapacity:1,testEquipment:true,silverLedger:silver,warehouseCapacity:1,testTrade:true,
+                testReborn:true,testNpcReborn:true,rebornEquipmentStore:items,rebornEquipmentCapacity:1);
             using var a=await Enter(port,loginA,aId);using var b=await Enter(port,loginB,bId);
             await scenario(a,b,clock);
             await a.CloseAsync(WebSocketCloseStatus.NormalClosure,"fixture complete",ct);
@@ -2794,18 +2795,46 @@ public sealed class BrowserLoginHttpTests
                 Assert.False(reborn.GetProperty("mutationEnabled").GetBoolean());
             }
             await Command(b,new{action="rebornEligibility",chosenClass="999"},"RebornDenied");
+            await Command(b,new{action="executeTestReborn",expectedRebirths=0,chosenClass="Ninja"},"RebornDenied");
+            await Command(b,new{action="equipItem",itemId,revision=3},"ItemEquipped");
+            await Command(b,new{action="move",direction="south"},"WorldMoved");
+            for (int hit = 0; hit < 3; hit++)
+                await Command(b,new{action="attackMonster",entityId=2},"MonsterHit");
+            Assert.Equal(11L,await Silver(b));
+            await Command(b,new{action="move",direction="north"},"WorldMoved");
+            await Command(b,new{action="move",direction="east"},"WorldMoved");
+            await Command(b,new{action="interactNpc",entityId=1},"NpcDialogue");
+            var first = await Command(b,new{action="executeTestReborn",expectedRebirths=0,chosenClass="Ninja"},"RebornCompleted");
+            Assert.Equal(1,first.GetProperty("completedRebirths").GetInt32());
+            Assert.True(first.GetProperty("worldLeft").GetBoolean());
+            await Command(b,new{action="enterWorld"},"WorldEntered");
+            Assert.Empty(await Items(b,"listEquipment","Equipment"));
+            Assert.Equal(itemId,Assert.Single(await Items(b,"listInventory","Inventory")).GetProperty("id").GetGuid());
+            Assert.Equal(11L,await Silver(b));
         });
         await using(var db=new NpgsqlConnection(connection))
         {
             await db.OpenAsync(ct);
             await using var update=new NpgsqlCommand("UPDATE characters SET level=130,completed_rebirths=2 WHERE realm_id='gmtest' AND character_id=$1",db);
             update.Parameters.AddWithValue(aId);Assert.Equal(1,await update.ExecuteNonQueryAsync(ct));
+            update.Parameters[0].Value=bId;
+            update.CommandText="UPDATE characters SET level=130 WHERE realm_id='gmtest' AND character_id=$1 AND completed_rebirths=1";
+            Assert.Equal(1,await update.ExecuteNonQueryAsync(ct));
         }
         await Phase(async(a,b,clock)=>
         {
             var reborn=await Command(a,new{action="rebornEligibility",completedRebirths=0},"RebornEligibility");
             Assert.Equal(2,reborn.GetProperty("completedRebirths").GetInt32());
             Assert.False(reborn.GetProperty("eligible").GetBoolean());Assert.Equal(JsonValueKind.Null,reborn.GetProperty("minimumLevel").ValueKind);
+            await Command(b,new{action="move",direction="east"},"WorldMoved");
+            await Command(b,new{action="interactNpc",entityId=1},"NpcDialogue");
+            var second = await Command(b,new{action="executeTestReborn",expectedRebirths=1,chosenClass="Archer"},"RebornCompleted");
+            Assert.Equal(2,second.GetProperty("completedRebirths").GetInt32());
+            await Command(b,new{action="enterWorld"},"WorldEntered");
+            await Command(b,new{action="move",direction="east"},"WorldMoved");
+            await Command(b,new{action="interactNpc",entityId=1},"NpcDialogue");
+            await Command(b,new{action="executeTestReborn",expectedRebirths=2,chosenClass="Trojan"},"RebornDenied");
+            Assert.Equal(11L,await Silver(b));
         });
     }
 

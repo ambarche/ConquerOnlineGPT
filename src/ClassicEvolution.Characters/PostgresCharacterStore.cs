@@ -93,7 +93,7 @@ public sealed partial class PostgresCharacterStore : IAsyncDisposable
             await using (var command = new NpgsqlCommand(
                 $"SELECT pg_advisory_xact_lock({MigrationLockId})", connection, transaction))
                 await command.ExecuteNonQueryAsync(cancellationToken);
-            foreach (var (version, sql) in new[] { (MigrationVersion, MigrationSql), (3, ExperienceMigrationSql), (9, RebornStateSql), (13, RebornHistorySql), (14, RebornSkillStateSql) })
+            foreach (var (version, sql) in new[] { (MigrationVersion, MigrationSql), (3, ExperienceMigrationSql), (9, RebornStateSql), (13, RebornHistorySql), (14, RebornSkillStateSql), (15, WorldPositionSql) })
             {
             string checksum = Convert.ToHexStringLower(
                 SHA256.HashData(Encoding.UTF8.GetBytes(sql)));

@@ -1,11 +1,12 @@
 using ClassicEvolution.Gameplay.Items;
 using ClassicEvolution.Gameplay;
+using ClassicEvolution.Characters;
 
 namespace ClassicEvolution.World;
 
 /// <summary>
 /// Single-process GMTest world/session owner. Optional validated Twin City
-/// collision supports cardinal steps, bounded peer views and opt-in test hits; no production combat or persistent location.
+/// collision supports cardinal steps, bounded peer views and opt-in test hits.
 /// A successful entry owns one fenced character lease until that transport exits.
 /// </summary>
 public sealed record WorldEntry(Guid LeaseId, Guid CharacterId, Guid TransportSessionId,
@@ -39,6 +40,8 @@ public sealed class WorldSessionRegistry
     private readonly HashSet<Guid> _outOfWorldTransitions = new();
     private readonly WorldEntryLocation _entryPoint;
     private readonly DMapFloor? _collision;
+    private readonly Func<Guid, CharacterWorldPosition?>? _readPosition;
+    private readonly Action<Guid, CharacterWorldPosition>? _savePosition;
     private readonly WorldEntity[] _entities;
     private readonly bool _testCombat;
     private readonly TimeSpan? _testSkillCooldown;
@@ -89,19 +92,25 @@ public sealed class WorldSessionRegistry
         TimeSpan? testReviveDelay = null, int? testChaseRadius = null,
         long? testKillExperience = null, Func<Guid, Guid, long, (int Level, long Experience)?>? settleTestExperience = null,
         Func<TestDropIntent, TestGroundItem?>? createTestDrop = null,
-        Func<TestDropIntent, long, TestCombinedReward?>? settleCombined = null, TimeSpan? testSkillCooldown = null, int? testJumpRadius = null, TimeSpan? testJumpCooldown = null, int? testRetainedCureHp = null, TimeSpan? testMagicShieldDuration = null, TimeSpan? testStigmaDuration = null, TimeSpan? testStarOfAccuracyDuration = null)
+        Func<TestDropIntent, long, TestCombinedReward?>? settleCombined = null, TimeSpan? testSkillCooldown = null, int? testJumpRadius = null, TimeSpan? testJumpCooldown = null, int? testRetainedCureHp = null, TimeSpan? testMagicShieldDuration = null, TimeSpan? testStigmaDuration = null, TimeSpan? testStarOfAccuracyDuration = null,
+        Func<Guid, CharacterWorldPosition?>? readPosition = null,
+        Action<Guid, CharacterWorldPosition>? savePosition = null)
     {
         _entryPoint = verifiedEntryPoint ??
             new WorldEntryLocation(0, TestScene, 0, 0, "static-gmtest-sandbox");
         if (_entryPoint.MapId == 0 && _entryPoint.Scene != TestScene)
             throw new ArgumentException("Unknown world entry scene.");
         if (_entryPoint.X < 0 || _entryPoint.Y < 0 ||
-            _entryPoint.MapId != 0 && _entryPoint.MapId != GameMapIndex.TwinCityMapId)
+            _entryPoint.MapId != 0 && !GmtestMaps.SupportsGroundItems(_entryPoint.MapId))
             throw new ArgumentException("Invalid GMTest map entry point.");
-        if (collision is not null && (_entryPoint.MapId != GameMapIndex.TwinCityMapId ||
+        if (collision is not null && (!GmtestMaps.SupportsGroundItems(_entryPoint.MapId) ||
             !collision.IsTileAccessible(_entryPoint.X, _entryPoint.Y)))
-            throw new ArgumentException("Movement requires a valid Twin City entry.");
+            throw new ArgumentException("Movement requires a valid GMTest map entry.");
         _collision = collision;
+        if ((readPosition is null) != (savePosition is null) || (savePosition is not null && collision is null))
+            throw new ArgumentException("Position persistence requires both operations and verified collision.");
+        _readPosition = readPosition;
+        _savePosition = savePosition;
         // Explicit bounded diagnostic fixture, not historical 5165 balance.
         if (testJumpRadius.HasValue != testJumpCooldown.HasValue ||
             testJumpRadius is int jumpRadius && (collision is null || jumpRadius is < 1 or > 10 ||
@@ -175,7 +184,7 @@ public sealed class WorldSessionRegistry
     private WorldEntity[] BuildTestEntities(bool pheasantPreview)
     {
         if (_collision is null)
-            throw new ArgumentException("Test entities require verified Twin City collision.");
+            throw new ArgumentException("Test entities require GMTest map collision.");
         var positions = new List<(int X, int Y)>();
         // Pick two distinct accessible positions near the attested entry. These
         // are test-fixture positions, not canonical Conquer spawn coordinates.
@@ -209,13 +218,16 @@ public sealed class WorldSessionRegistry
                 entry = null;
                 return false;
             }
+            var saved = _readPosition?.Invoke(characterId);
+            bool usable = saved is not null && saved.MapId == _entryPoint.MapId &&
+                _collision!.IsTileAccessible(saved.X, saved.Y);
             if (_testAttackInterval.HasValue && !_testPlayerHealth.ContainsKey(characterId))
             {
                 if (_testPlayerHealth.Count >= TestPlayerLimit) { entry = null; return false; }
                 _testPlayerHealth.Add(characterId, TestPlayerHealth);
             }
             entry = new WorldEntry(Guid.CreateVersion7(), characterId,
-                transportSessionId, _entryPoint.Scene, _entryPoint.X, _entryPoint.Y,
+                transportSessionId, _entryPoint.Scene, usable ? saved!.X : _entryPoint.X, usable ? saved!.Y : _entryPoint.Y,
                 _entryPoint.MapId, _entryPoint.Mode, name);
             _byCharacter.Add(characterId, entry);
             return true;
@@ -240,10 +252,10 @@ public sealed class WorldSessionRegistry
         }
     }
 
-    // Character-only NPC fixture: reserve the same lease gate across the database
+    // Reserve the same lease gate across the database
     // transaction. Temporarily removing the lease prevents all old world actions.
     // A denied/failed transaction restores the exact lease; success leaves World.
-    public bool SupportsTestNpcReborn => _collision is not null && !_testCombat &&
+    public bool SupportsTestNpcReborn => _collision is not null &&
         _entities.Any(e => e.Id == 1 && e.Kind == WorldEntityKind.Npc);
 
     public async Task<T?> TryRunAtTestGuideAsync<T>(WorldEntry? lease, Func<Task<T?>> operation)
@@ -312,7 +324,7 @@ public sealed class WorldSessionRegistry
                 _collision.Elevation(x, y) != _collision.Elevation(current.X, current.Y))
                 return false;
             moved = current with { X = x, Y = y };
-            _byCharacter[current.CharacterId] = moved;
+            SaveAndPublishPosition(moved);
             return true;
         }
     }
@@ -351,10 +363,18 @@ public sealed class WorldSessionRegistry
                 cx=nx; cy=ny;
             }
             jumped=current with { X=x,Y=y };
-            _byCharacter[current.CharacterId]=jumped;
+            SaveAndPublishPosition(jumped);
             _testJumpUses[current.CharacterId]=_clock.GetTimestamp();
             return true;
         }
+    }
+
+    // The existing World lock fences disconnect and concurrent commands until
+    // the character owner commits. A failed write leaves the published tile intact.
+    private void SaveAndPublishPosition(WorldEntry entry)
+    {
+        _savePosition?.Invoke(entry.CharacterId, new(entry.MapId, entry.X, entry.Y));
+        _byCharacter[entry.CharacterId] = entry;
     }
 
     // Project the existing collision owner, not a second map or movement engine.
@@ -476,7 +496,7 @@ public sealed class WorldSessionRegistry
                 _collision.Elevation(current.X, current.Y) != _collision.Elevation(npc.X, npc.Y))
                 return null;
             return new GmtestNpcDialogue(npc.Id, npc.Name,
-                "Welcome to Twin City! This is a private GMTest dialogue. Move around and explore the test area.");
+                $"Welcome to {current.Scene}! This is a private GMTest dialogue. Move around and explore the test area.");
         }
     }
 
@@ -853,12 +873,12 @@ public sealed class WorldSessionRegistry
                 death.Id != deathId || _clock.GetElapsedTime(death.Timestamp) < delay)
                 return false;
             revived = current with { LeaseId = Guid.CreateVersion7(), X = _entryPoint.X, Y = _entryPoint.Y };
+            SaveAndPublishPosition(revived);
             _testPlayerHealth[current.CharacterId] = TestPlayerHealth;
             _testDeaths.Remove(current.CharacterId);
             _testMagicShields.Remove(current.CharacterId);
             _testStigmas.Remove(current.CharacterId);
             _testAccuracyBuffs.Remove(current.CharacterId);
-            _byCharacter[current.CharacterId] = revived;
             return true;
         }
     }
