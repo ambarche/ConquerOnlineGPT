@@ -101,7 +101,7 @@ public sealed partial class BrowserLoginHttpTests
         using var bytes=new MemoryStream(BuildSpawnFloorFixture(null));
         var floor=DMapFloor.Read(bytes);
         var world=new WorldSessionRegistry(TwinCityWorldEntryLoader.ValidatePortalForGmtest(floor,4,4),floor,
-            enableTestEntities:true,createTestDrop:wireItems.TryCreateDrop);
+            enableTestEntities:true,enableTestCombat:true,createTestDrop:wireItems.TryCreateDrop);
         int port=FindAvailablePort();
         await using var host=await BrowserLoginHost.StartAsync(port,auth,tickets,characters,worldRegistry:world,
             items:wireItems,testInventoryCapacity:16,testScrollConversion:true);
