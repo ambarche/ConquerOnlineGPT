@@ -77,7 +77,14 @@ public sealed partial class BrowserLoginHttpTests
                     {
                         using var page = await http.GetAsync("/login", ct);
                         ready = page.IsSuccessStatusCode;
-                        if (ready) break;
+                        if (ready)
+                        {
+                            string html = await page.Content.ReadAsStringAsync(ct);
+                            int jumpControl = html.IndexOf("id=\"jump-target\"", StringComparison.Ordinal);
+                            int debugMovement = html.IndexOf("id=\"movement\"", StringComparison.Ordinal);
+                            Assert.True(jumpControl >= 0 && jumpControl < debugMovement);
+                            break;
+                        }
                     }
                     catch (HttpRequestException) { }
                     await Task.Delay(100, ct);

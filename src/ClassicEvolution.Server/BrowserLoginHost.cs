@@ -1053,6 +1053,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                   <button id="npc-close" type="button">Close</button>
                 </section>
                 <small id="world-help">Click an adjacent tile to move. Click a monster to attack or a guide to talk. Arrow keys also move.</small>
+                <button type="button" id="jump-target" aria-pressed="false" hidden>Choose jump tile</button>
                 <small id="debug-help">Server-confirmed position only. Development collision view, not original terrain art.</small>
               </section>
               <div id="movement" hidden aria-label="GMTest movement">
@@ -1060,7 +1061,6 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                 <button type="button" data-direction="west">West</button>
                 <button type="button" data-direction="east">East</button>
                 <button type="button" data-direction="south">South</button>
-                <button type="button" id="jump-target" aria-pressed="false" hidden>Choose jump tile</button>
               </div>
             </div>
           </section>
@@ -1736,6 +1736,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
           function setMovePending(pending) {
             movePending = pending;
             movement.querySelectorAll('button').forEach(button => button.disabled = pending);
+            jumpButton.disabled = pending;
           }
           function requestMove(direction) {
             if (!direction || movement.hidden || movePending || (rebornNpcMode && rebornPending) || gameConnection?.readyState !== WebSocket.OPEN) return;
