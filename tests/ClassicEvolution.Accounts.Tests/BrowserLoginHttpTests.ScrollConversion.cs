@@ -17,10 +17,12 @@ namespace ClassicEvolution.Accounts.Tests;
 public sealed partial class BrowserLoginHttpTests
 {
     [Theory]
-    [InlineData(ScrollFamily.Meteor)]
-    [InlineData(ScrollFamily.DragonBall)]
+    [InlineData(ScrollFamily.Meteor,false)]
+    [InlineData(ScrollFamily.DragonBall,false)]
+    [InlineData(ScrollFamily.Meteor,true)]
+    [InlineData(ScrollFamily.DragonBall,true)]
     [Trait("Category","RealDatabase")]
-    public async Task ScrollConversionPreservesExactlyTenUnitsAndRollsBackWhenInventoryFull(ScrollFamily family)
+    public async Task ScrollConversionPreservesExactlyTenUnitsAndRollsBackWhenInventoryFull(ScrollFamily family,bool market)
     {
         string connection=Environment.GetEnvironmentVariable("CLASSIC_EVOLUTION_GMTEST_DATABASE")
             ?? throw new InvalidOperationException("Real test PostgreSQL required.");
@@ -98,10 +100,19 @@ public sealed partial class BrowserLoginHttpTests
         await using var wireItems=await PostgresItemStore.OpenAsync(connection,"gmtest");
         var tickets=new HandoffTicketStore();
         var auth=new AuthenticationService(accounts,hasher,new RecordingAuditSink(),tickets,hasher.Hash("scroll-dummy"));
-        using var bytes=new MemoryStream(BuildSpawnFloorFixture(null));
+        using var bytes=new MemoryStream(BuildSpawnFloorFixture(null,market?384u:9u));
         var floor=DMapFloor.Read(bytes);
-        var world=new WorldSessionRegistry(TwinCityWorldEntryLoader.ValidatePortalForGmtest(floor,4,4),floor,
-            enableTestEntities:true,enableTestCombat:true,createTestDrop:wireItems.TryCreateDrop);
+        WorldEntryLocation entry;
+        string? localRoot=Environment.GetEnvironmentVariable("GMTEST_MARKET_CLIENT_ROOT");
+        if(market && !string.IsNullOrEmpty(localRoot))
+            entry=TwinCityWorldEntryLoader.LoadVerifiedMarket5517Client(localRoot,out floor);
+        else
+            entry=market?TwinCityWorldEntryLoader.ValidateMarketForGmtest(floor):TwinCityWorldEntryLoader.ValidatePortalForGmtest(floor,4,4);
+        uint npcId=market?TwinCityWorldEntryLoader.MarketScrollNpcId:1u;
+        WorldSessionRegistry CreateWorld()=>new(entry,floor,
+            enableTestEntities:!market,enableTestCombat:!market,
+            createTestDrop:market?null:wireItems.TryCreateDrop,enableMarketScrollNpc:market);
+        var world=CreateWorld();
         int port=FindAvailablePort();
         await using var host=await BrowserLoginHost.StartAsync(port,auth,tickets,characters,worldRegistry:world,
             items:wireItems,testInventoryCapacity:16,testScrollConversion:true);
@@ -121,23 +132,39 @@ public sealed partial class BrowserLoginHttpTests
             return reply.RootElement.Clone();
         }
         await Command(new{action="selectCharacter",characterId=owner},"CharacterSelected");
-        await Command(new{action="enterWorld"},"WorldEntered");
+        var entered=await Command(new{action="enterWorld"},"WorldEntered");
+        Assert.Equal(entry.MapId,entered.GetProperty("mapId").GetUInt32());
+        if(market)
+        {
+            Assert.False(GmtestMaps.SupportsGroundItems(entry.MapId));
+            await Command(new{action="interactNpc",entityId=npcId},"NpcInteractionDenied");
+            await Command(new{action="interactNpc",entityId=1},"NpcInteractionDenied");
+            await Command(new{action="attackMonster",entityId=2},"MonsterAttackDenied");
+            Assert.Empty((await Command(new{action="listGroundDrops"},"GroundDrops")).GetProperty("drops").EnumerateArray());
+        }
         var inv=await Command(new{action="listInventory"},"Inventory");
         Assert.True(inv.GetProperty("scrollConversionEnabled").GetBoolean());
         var inputs=unpacked.Select(id=>new{itemId=id,revision=0}).ToArray();
         var pack=new{action="convertScroll",operationId=Guid.NewGuid(),family=family.ToString(),direction="Pack",inputs};
         await Command(pack,"ScrollConversionDenied");
         await Command(new{action="move",direction="east"},"WorldMoved");
-        var dialog=await Command(new{action="interactNpc",entityId=1},"NpcDialogue");
+        var dialog=await Command(new{action="interactNpc",entityId=npcId},"NpcDialogue");
         Assert.True(dialog.GetProperty("scrollConversionAvailable").GetBoolean());
+        if(market)
+        {
+            Assert.Equal("Millionaire Lee",dialog.GetProperty("title").GetString());
+            await Command(new{action="interactNpc",entityId=1},"NpcInteractionDenied");
+            await Command(pack,"ScrollConversionDenied");
+            await Command(new{action="interactNpc",entityId=npcId},"NpcDialogue");
+        }
         await Command(new{action="convertScroll",operationId=Guid.NewGuid(),family=family.ToString(),direction="Pack",inputs,vip=3},"ScrollConversionDenied");
         await Command(new{action="closeNpc"},"NpcClosed");
         await Command(pack,"ScrollConversionDenied");
-        await Command(new{action="interactNpc",entityId=1},"NpcDialogue");
+        await Command(new{action="interactNpc",entityId=npcId},"NpcDialogue");
         await Command(new{action="move",direction="west"},"WorldMoved");
         await Command(pack,"ScrollConversionDenied");
         await Command(new{action="move",direction="east"},"WorldMoved");
-        await Command(new{action="interactNpc",entityId=1},"NpcDialogue");
+        await Command(new{action="interactNpc",entityId=npcId},"NpcDialogue");
         var packed=await Command(pack,"ScrollConverted");
         Guid packedId=Assert.Single(packed.GetProperty("outputIds").EnumerateArray()).GetGuid();
         Assert.Equal(packedId,Assert.Single((await Command(pack,"ScrollConverted")).GetProperty("outputIds").EnumerateArray()).GetGuid());
@@ -157,8 +184,7 @@ public sealed partial class BrowserLoginHttpTests
             var before=wireItems.ReadInventory(owner)!;
             var beforeUnits=before.Where(i=>i.Template==rule.Input).Select(i=>i.ItemId).ToArray();
             var unchanged=before.Where(i=>i.Template!=rule.Input).OrderBy(i=>i.ItemId).ToArray();
-            var uiWorld=new WorldSessionRegistry(TwinCityWorldEntryLoader.ValidatePortalForGmtest(floor,4,4),floor,
-                enableTestEntities:true,enableTestCombat:true,createTestDrop:wireItems.TryCreateDrop);
+            var uiWorld=CreateWorld();
             int uiPort=FindAvailablePort();
             await using var uiHost=await BrowserLoginHost.StartAsync(uiPort,auth,tickets,characters,worldRegistry:uiWorld,
                 items:wireItems,testInventoryCapacity:16,testScrollConversion:true);
@@ -173,6 +199,7 @@ public sealed partial class BrowserLoginHttpTests
             start.Environment["CQ_SCROLL_LOGIN"]=login;
             start.Environment["CQ_SCROLL_PASSWORD"]=password;
             start.Environment["CQ_SCROLL_FAMILY"]=family.ToString();
+            start.Environment["CQ_SCROLL_MARKET"]=market?"1":"0";
             using var browser=System.Diagnostics.Process.Start(start) ?? throw new InvalidOperationException("Browser probe did not start.");
             var stdout=browser.StandardOutput.ReadToEndAsync();
             var stderr=browser.StandardError.ReadToEndAsync();
@@ -181,7 +208,7 @@ public sealed partial class BrowserLoginHttpTests
             finally { if(!browser.HasExited) browser.Kill(entireProcessTree:true); }
             string output=await stdout, errors=await stderr;
             Assert.True(browser.ExitCode==0,"Chrome scroll conversion probe failed: "+errors);
-            Assert.Contains("SCROLL_CHROME_PASS "+family,output);
+            Assert.Contains("SCROLL_CHROME_PASS "+family+(market?" Market":" Guide"),output);
             await using var reopened=await PostgresItemStore.OpenAsync(connection,"gmtest");
             var after=reopened.ReadInventory(owner)!;
             Assert.Equal(16,after.Length);

@@ -136,7 +136,7 @@ public static class TwinCityAssetAttestation
             floor.Width, floor.Height, entries.Count, true, false, false);
     }
 
-    private static void VerifyFingerprint(Stream source, long expectedLength,
+    internal static void VerifyFingerprint(Stream source, long expectedLength,
         string expectedHex, long maximumLength, string label)
     {
         ArgumentNullException.ThrowIfNull(source);

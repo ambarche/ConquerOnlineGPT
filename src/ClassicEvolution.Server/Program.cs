@@ -38,6 +38,7 @@ try
         Console.WriteLine("  --listen-port <port>    Loopback TCP port, 1024..65535 (default: 9959).");
         Console.WriteLine("  --browser-login-port <port>  Optional loopback browser account login (GMTest only).");
         Console.WriteLine("  --gmtest-5517-client-root <path>  Opt-in read-only verified Twin City static entry; requires browser login.");
+        Console.WriteLine("  CLASSIC_EVOLUTION_GMTEST_MARKET_MAP=1  Use pinned local Market collision and scroll-only NPC with the 5517 root.");
         Console.WriteLine("  CLASSIC_EVOLUTION_GMTEST_TRAINING_MAP=1  Use the GMTest Training Ground with browser login.");
         Console.WriteLine("  CLASSIC_EVOLUTION_GMTEST_TRAINING_PORTAL=1  Enable the persistent private Training Annex portal.");
         return 0;
@@ -276,6 +277,12 @@ internal static class AuthoritativeServerBootstrap
         };
         if (trainingMap && (bootstrap.Gmtest5517ClientRoot is not null || bootstrap.BrowserLoginPort is null))
             throw new InvalidDataException("Training Ground requires the GMTest browser host and its own collision map.");
+        bool marketMap = Environment.GetEnvironmentVariable("CLASSIC_EVOLUTION_GMTEST_MARKET_MAP") switch
+        {
+            null => false, "1" => true, _ => throw new InvalidDataException("Invalid GMTest Market map flag.")
+        };
+        if (marketMap && (trainingMap || bootstrap.Gmtest5517ClientRoot is null || bootstrap.BrowserLoginPort is null))
+            throw new InvalidDataException("Market requires the GMTest browser host and pinned local 5517 map files.");
         bool worldMapConfigured = trainingMap || bootstrap.Gmtest5517ClientRoot is not null;
         string? pheasantPath = Environment.GetEnvironmentVariable("CLASSIC_EVOLUTION_GMTEST_PHEASANT_PNG");
         bool pheasantEnabled = !string.IsNullOrWhiteSpace(pheasantPath);
@@ -357,7 +364,7 @@ internal static class AuthoritativeServerBootstrap
         string? capacityConfig = Environment.GetEnvironmentVariable("CLASSIC_EVOLUTION_GMTEST_INVENTORY_SLOTS");
         if (capacityConfig is not null)
         {
-            if (!testDrop || !int.TryParse(capacityConfig, System.Globalization.NumberStyles.None,
+            if ((!testDrop && !marketMap) || !int.TryParse(capacityConfig, System.Globalization.NumberStyles.None,
                 System.Globalization.CultureInfo.InvariantCulture, out int capacity) || capacity is < 1 or > 16)
                 throw new InvalidDataException("GMTest pickup requires loot mode and 1 to 16 explicit test slots.");
             testInventoryCapacity = capacity;
@@ -474,7 +481,7 @@ internal static class AuthoritativeServerBootstrap
         };
         if(testScrollConversion && (bootstrap.BrowserLoginPort is null || testInventoryCapacity is not int scrollSlots ||
             scrollSlots<10 || !worldMapConfigured ||
-            Environment.GetEnvironmentVariable("CLASSIC_EVOLUTION_GMTEST_TEST_ENTITIES")!="1"))
+            (!marketMap && Environment.GetEnvironmentVariable("CLASSIC_EVOLUTION_GMTEST_TEST_ENTITIES")!="1")))
             throw new InvalidDataException("GMTest scroll conversion requires a test map, Test Guide and at least ten inventory slots.");
         PostgresSilverLedger? silverLedger = null;
         bool taoistTraining = Environment.GetEnvironmentVariable("CLASSIC_EVOLUTION_GMTEST_TAOIST_TRAINING") switch
@@ -527,6 +534,11 @@ internal static class AuthoritativeServerBootstrap
         };
         if (trainingPortal && (!trainingMap || !persistPosition))
             throw new InvalidDataException("Training portal requires the persistent Training Ground.");
+        if (marketMap && (!testScrollConversion || testDrop || testEquipment || testTrade || warehouseCapacity.HasValue ||
+            buyPrice.HasValue || testReborn || taoistTraining || persistPosition || trainingPortal || jumpRadius.HasValue ||
+            Environment.GetEnvironmentVariable("CLASSIC_EVOLUTION_GMTEST_TEST_ENTITIES")=="1" ||
+            Environment.GetEnvironmentVariable("CLASSIC_EVOLUTION_GMTEST_TEST_COMBAT")=="1"))
+            throw new InvalidDataException("Market requires scroll-only GMTest settings.");
         PostgresItemStore? itemStore = null;
         PostgresCharacterStore? rewardStore = null;
         if (worldMapConfigured)
@@ -534,7 +546,7 @@ internal static class AuthoritativeServerBootstrap
             DMapFloor collision;
             WorldEntryLocation entry;
             if (bootstrap.Gmtest5517ClientRoot is string clientRoot)
-                entry = TwinCityWorldEntryLoader.LoadVerified5517Client(clientRoot, out collision);
+                entry = marketMap ? TwinCityWorldEntryLoader.LoadVerifiedMarket5517Client(clientRoot,out collision) : TwinCityWorldEntryLoader.LoadVerified5517Client(clientRoot, out collision);
             else
             {
                 collision = DMapFloor.CreateGmtestTrainingGround();
@@ -559,11 +571,11 @@ internal static class AuthoritativeServerBootstrap
                     : null, testSkillCooldown: skillCooldown, testJumpRadius: jumpRadius, testJumpCooldown: jumpCooldown, testRetainedCureHp: retainedCureHp, testMagicShieldDuration: magicShieldDuration, testStigmaDuration: stigmaDuration, testStarOfAccuracyDuration: accuracyDuration,
                 readPosition: persistPosition ? id => rewardStore!.ReadGmtestPosition(id) : null,
                 savePosition: persistPosition ? (id, position) => rewardStore!.SaveGmtestPosition(id, position) : null,
-                enableTrainingPortal: trainingPortal);
+                enableTrainingPortal: trainingPortal, enableMarketScrollNpc: marketMap);
             string? terrainPath = Environment.GetEnvironmentVariable("CLASSIC_EVOLUTION_GMTEST_TERRAIN_PNG");
             if (!string.IsNullOrWhiteSpace(terrainPath))
             {
-                if (trainingMap) throw new InvalidDataException("Twin City images require the verified Twin City map.");
+                if (trainingMap || marketMap) throw new InvalidDataException("Twin City images require the verified Twin City map.");
                 using var image = File.OpenRead(terrainPath);
                 if (image.Length != 1925939)
                     throw new InvalidDataException("Unexpected GMTest terrain image length.");
@@ -650,7 +662,7 @@ internal static class AuthoritativeServerBootstrap
         // Reuse the existing versioned configuration owner; the bootstrap
         // exposes no activation endpoint and keeps the current tested envelope.
         var upgradeStage = CreateBootstrapUpgradeStage();
-        await using var items = testDrop ? await PostgresItemStore.OpenAsync(databaseConnection, realm.RealmId, upgradeStage) : null;
+        await using var items = (testDrop || marketMap) ? await PostgresItemStore.OpenAsync(databaseConnection, realm.RealmId, upgradeStage) : null;
         itemStore = items;
         await using var rebornOnlyItems = rebornEquipmentCapacity.HasValue && items is null
             ? await PostgresItemStore.OpenAsync(databaseConnection, realm.RealmId, upgradeStage) : null;
