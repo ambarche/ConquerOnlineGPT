@@ -2,7 +2,7 @@ using System.Text.Json;
 
 namespace ClassicEvolution.WindowsLogin;
 
-// The controls only select an adjacent destination. The existing server remains
+// Input selects a bounded route through the current viewport. The existing server remains
 // the sole authority for walk legality, position and collision.
 internal abstract class WalkInputView : Control
 {
@@ -13,7 +13,7 @@ internal abstract class WalkInputView : Control
     }
 
     protected override bool IsInputKey(Keys keyData) =>
-        keyData is Keys.Up or Keys.Down or Keys.Left or Keys.Right || base.IsInputKey(keyData);
+        keyData is Keys.Up or Keys.Down or Keys.Left or Keys.Right or Keys.Escape || base.IsInputKey(keyData);
 
     protected override void OnMouseDown(MouseEventArgs e)
     {
@@ -24,7 +24,7 @@ internal abstract class WalkInputView : Control
     protected override void OnKeyDown(KeyEventArgs e)
     {
         base.OnKeyDown(e);
-        if (e.KeyData is Keys.Up or Keys.Down or Keys.Left or Keys.Right)
+        if (e.KeyData is Keys.Up or Keys.Down or Keys.Left or Keys.Right or Keys.Escape)
         {
             e.Handled = true;
             e.SuppressKeyPress = true;
@@ -40,21 +40,25 @@ internal abstract class WalkInputView : Control
 internal sealed partial class LoginForm
 {
     private static readonly string[] WalkDirections = ["north", "south", "west", "east"];
+    private bool _routeActive;
+    private long _routeVersion;
+    private void StopRoute() { _routeVersion++; _routeActive=false; }
 
     private void BindWalkInput()
     {
-        _map.MouseClick += (_, e) =>
+        _map.MouseClick += async (_, e) =>
         {
             if (e.Button == MouseButtons.Left && _map.Visible && _map.HasView)
-                WalkFromPointer(e.Location, false);
+                await WalkFromPointerAsync(e.Location, false);
         };
-        _terrain.MouseClick += (_, e) =>
+        _terrain.MouseClick += async (_, e) =>
         {
             if (e.Button == MouseButtons.Left && _terrain.Visible && _terrain.CanPresent)
-                WalkFromPointer(e.Location, true);
+                await WalkFromPointerAsync(e.Location, true);
         };
         void Key(object? sender, KeyEventArgs e)
         {
+            if(e.KeyData==Keys.Escape) { StopRoute(); return; }
             string? direction = e.KeyData switch
             {
                 Keys.Up => "north", Keys.Down => "south",
@@ -68,24 +72,64 @@ internal sealed partial class LoginForm
 
     private void WalkFromInput(string direction)
     {
+        StopRoute();
         if (_inWorld && _movementEnabled && !_busy && _map.HasView &&
             _moves.TryGetValue(direction, out var button) && button.Enabled)
             button.PerformClick();
     }
 
-    private void WalkFromPointer(Point click, bool terrain)
+    // Only visible open tiles are considered. Every step is server-authoritative.
+    internal static string[] FindWalkPath(Point start,Point target,Func<Point,char> tileAt)
     {
-        if (!_inWorld || !_movementEnabled || _busy || !_map.HasView) return;
-        foreach (string direction in WalkDirections)
+        if(start==target || tileAt(target)!='.') return [];
+        var queue=new Queue<(Point Position,string[] Steps)>();
+        var seen=new HashSet<Point>{start};
+        queue.Enqueue((start,[]));
+        while(queue.TryDequeue(out var node))
         {
-            Point target = CollisionView.Step(_map.Player, direction);
-            Point center = terrain ? TerrainView.Project(target) : _map.CellCenter(target);
-            // One diamond (isometric preview) or one square (collision grid).
-            bool hit = terrain
-                ? Math.Abs(click.X-center.X)*8 + Math.Abs(click.Y-center.Y)*16 < 128
-                : Math.Abs(click.X-center.X)<10 && Math.Abs(click.Y-center.Y)<10;
-            if (hit) { WalkFromInput(direction); return; }
+            if(node.Steps.Length>=40) continue;
+            foreach(string direction in WalkDirections)
+            {
+                Point next=CollisionView.Step(node.Position,direction);
+                if(tileAt(next)!='.' || !seen.Add(next)) continue;
+                string[] steps=[..node.Steps,direction];
+                if(next==target) return steps;
+                if(seen.Count>=441) return [];
+                queue.Enqueue((next,steps));
+            }
         }
+        return [];
+    }
+
+    private async Task WalkFromPointerAsync(Point click,bool terrain)
+    {
+        StopRoute();
+        if(!_inWorld || !_movementEnabled || _busy || !_map.HasView) return;
+        if(_map.PickTile(click,terrain) is not Point target || target==_map.Player) return;
+        foreach(string direction in WalkDirections)
+            if(CollisionView.Step(_map.Player,direction)==target)
+            { WalkFromInput(direction); return; }
+        string[] route=FindWalkPath(_map.Player,target,_map.TileAt);
+        if(route.Length==0) { _status.Text="No visible path."; return; }
+        long version=_routeVersion;
+        _routeActive=true;
+        try
+        {
+            foreach(string direction in route)
+            {
+                if(version!=_routeVersion || !_inWorld || !_movementEnabled || _busy ||
+                    IsDisposed || _lifetime.IsCancellationRequested) return;
+                Point next=CollisionView.Step(_map.Player,direction);
+                if(_map.TileAt(next)!='.') { _status.Text="Path blocked."; return; }
+                await CommandAsync("move",new {action="move",direction},routeStep:true);
+                if(version!=_routeVersion || !_inWorld || _map.Player!=next ||
+                    _status.Text!="Moved.") return;
+                while(_terrain.WalkFrame>=0 && version==_routeVersion && !IsDisposed)
+                    await Task.Delay(25);
+            }
+            if(version==_routeVersion && _map.Player==target) _status.Text="Destination reached.";
+        }
+        finally { if(version==_routeVersion) _routeActive=false; }
     }
 
     private async Task ProbeWalkInputAsync(string? output)
@@ -143,6 +187,32 @@ internal sealed partial class LoginForm
             if (_map.Player != start) throw new InvalidDataException("Terrain return mismatch.");
             terrainTested = true;
         }
+        var open=new HashSet<Point>{new(0,0),new(0,1),new(1,1),new(2,1),new(2,0)};
+        char Tile(Point p)=>open.Contains(p)?'.':'#';
+        var detour=FindWalkPath(new(0,0),new(2,0),Tile);
+        if(detour.Length!=4 || FindWalkPath(new(0,0),new(1,0),Tile).Length!=0)
+            throw new InvalidDataException("Detour planner mismatch.");
+        Point destination=start;
+        string[] selectedPath=[];
+        for(int dy=-4;dy<=4 && selectedPath.Length==0;dy++)
+            for(int dx=-4;dx<=4 && selectedPath.Length==0;dx++)
+            {
+                var candidate=new Point(start.X+dx,start.Y+dy);
+                if(Math.Abs(dx)+Math.Abs(dy)<2) continue;
+                var candidatePath=FindWalkPath(start,candidate,_map.TileAt);
+                Point anchor=TerrainView.Project(candidate);
+                if(candidatePath.Length is >=2 and <=8 && (!terrainTested ||
+                    anchor.X is >=40 and <728 && anchor.Y is >=85 and <501))
+                {destination=candidate;selectedPath=candidatePath;}
+            }
+        if(selectedPath.Length<2) throw new InvalidDataException("No live route fixture.");
+        _collisionOnly.Checked=!terrainTested;
+        _status.Text="Route pending";
+        if(terrainTested) _terrain.ProbeClick(TerrainView.Project(destination));
+        else _map.ProbeClick(_map.CellCenter(destination));
+        await UntilAsync("Destination reached.");
+        await Ready();
+        if(_map.Player!=destination || _routeActive) throw new InvalidDataException("Route did not land.");
         _collisionOnly.Checked = true;
         string[] path = _map.PathToBlockedNeighbor();
         if (path.Length == 0 || path.Length > 40) throw new InvalidDataException("Blocked tile not found.");
@@ -169,7 +239,8 @@ internal sealed partial class LoginForm
         File.WriteAllText(output,JsonSerializer.Serialize(new {
             status="PASS", nativeWinForms=true, syntheticControlEvents=true,
             realServer=true, map=1002, gridClick=true, arrowKey=true,
-            ignoredInput=true, serverBlocked=true, worldGate=true, terrainClick=terrainTested
+            ignoredInput=true, serverBlocked=true, worldGate=true, terrainClick=terrainTested,
+            detourPlanner=true, multiStepClick=true, routeSteps=selectedPath.Length
         }));
         ProbeExitCode=0;
     }

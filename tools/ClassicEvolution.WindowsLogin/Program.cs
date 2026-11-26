@@ -165,7 +165,7 @@ internal sealed partial class LoginForm : Form
         worldPanel.Controls.Add(_presentation);
         worldPanel.Controls.Add(_collisionOnly);
         worldPanel.Controls.Add(_nearby);
-        worldPanel.Controls.Add(new Label { Text = "Click an adjacent tile or focus the map and use arrow keys.", AutoSize = true });
+        worldPanel.Controls.Add(new Label { Text = "Click a visible tile to walk. Arrow keys move; Esc stops walking.", AutoSize = true });
         BindWalkInput();
         worldPanel.Controls.Add(_map);
         worldPanel.Controls.Add(_terrain);
@@ -321,6 +321,7 @@ internal sealed partial class LoginForm : Form
 
     private void ClearWorld()
     {
+        StopRoute();
         _retainedStigmaAvailable=_stigmaActive=false; _stigmaState.Text="";
         _retainedShieldAvailable=_shieldActive=false; _shieldState.Text="";
         _retainedCureAvailable=false; _playerHp=_playerMaxHp=null; _playerVitals.Text="";
@@ -464,7 +465,7 @@ internal sealed partial class LoginForm : Form
     // One outstanding request per socket. Polling is presentation-only.
     private async Task RefreshPeersAsync()
     {
-        if (_busy || !_inWorld || !_map.HasView || _socket is not { } socket || IsDisposed) return;
+        if (_routeActive || _busy || !_inWorld || !_map.HasView || _socket is not { } socket || IsDisposed) return;
         _busy = true;
         UpdateControls();
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token);
@@ -707,8 +708,9 @@ internal sealed partial class LoginForm : Form
         foreach (var button in _moves.Values) button.Enabled = connected && _inWorld && _movementEnabled && _map.HasView;
     }
 
-    private async Task CommandAsync(string action, object command)
+    private async Task CommandAsync(string action, object command, bool routeStep = false)
     {
+        if (!routeStep) StopRoute();
         if (_busy || _socket is not { } socket) return;
         _busy = true; UpdateControls();
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token);
@@ -1836,6 +1838,7 @@ internal sealed partial class LoginForm : Form
 
     protected override void OnFormClosing(FormClosingEventArgs e)
     {
+        StopRoute();
         _peerRefresh.Stop(); _peerRefresh.Dispose();
         _lifetime.Cancel(); _socket?.Dispose(); _http.Dispose();
         base.OnFormClosing(e);
@@ -1900,6 +1903,20 @@ internal sealed class CollisionView : WalkInputView
         return [];
     }
     private int Cell => Math.Min(ClientSize.Width,ClientSize.Height)/21;
+    public Point? PickTile(Point click, bool terrain)
+    {
+        if (!HasView) return null;
+        for (int y=0;y<21;y++) for (int x=0;x<21;x++)
+        {
+            Point tile=new(_origin.X+x,_origin.Y+y);
+            if (TileAt(tile)==' ') continue;
+            Point center=terrain?TerrainView.Project(tile):CellCenter(tile);
+            bool hit=terrain?Math.Abs(click.X-center.X)*8+Math.Abs(click.Y-center.Y)*16<128
+                :Math.Abs(click.X-center.X)<Cell/2 && Math.Abs(click.Y-center.Y)<Cell/2;
+            if(hit) return tile;
+        }
+        return null;
+    }
     public Point CellCenter(Point p) => new((p.X-_origin.X)*Cell+Cell/2,(p.Y-_origin.Y)*Cell+Cell/2);
     protected override void OnPaint(PaintEventArgs e)
     {
