@@ -20,7 +20,7 @@ internal static class Program
     }
 }
 
-internal sealed class LoginForm : Form
+internal sealed partial class LoginForm : Form
 {
     private readonly TextBox _login = new() { MaxLength = 64, Width = 260 };
     private readonly TextBox _password = new() { MaxLength = 128, UseSystemPasswordChar = true, Width = 260 };
@@ -165,6 +165,8 @@ internal sealed class LoginForm : Form
         worldPanel.Controls.Add(_presentation);
         worldPanel.Controls.Add(_collisionOnly);
         worldPanel.Controls.Add(_nearby);
+        worldPanel.Controls.Add(new Label { Text = "Click an adjacent tile or focus the map and use arrow keys.", AutoSize = true });
+        BindWalkInput();
         worldPanel.Controls.Add(_map);
         worldPanel.Controls.Add(_terrain);
         _collisionOnly.CheckedChanged += (_, _) => UpdatePresentation();
@@ -863,6 +865,11 @@ internal sealed class LoginForm : Form
         string? output = Environment.GetEnvironmentVariable("CQ_NATIVE_PROBE_OUTPUT");
         try
         {
+            if (Environment.GetEnvironmentVariable("CQ_NATIVE_WALK_INPUT_PROBE")=="1")
+            {
+                await ProbeWalkInputAsync(output);
+                return;
+            }
             if (Environment.GetEnvironmentVariable("CQ_NATIVE_CROSS_CLIENT_PROBE")=="1")
             {
                 await ProbeCrossClientAsync(output);
@@ -1835,7 +1842,7 @@ internal sealed class LoginForm : Form
     }
 }
 
-internal sealed class CollisionView : Control
+internal sealed class CollisionView : WalkInputView
 {
     private string[] _rows = [];
     private Point _origin;
@@ -1915,7 +1922,7 @@ internal sealed class CollisionView : Control
     }
 }
 
-internal sealed class TerrainView : Control
+internal sealed class TerrainView : WalkInputView
 {
     private Bitmap? _terrain, _character, _walk, _jumpAtlas;
     private readonly System.Windows.Forms.Timer _walkTimer = new() { Interval = 15 };

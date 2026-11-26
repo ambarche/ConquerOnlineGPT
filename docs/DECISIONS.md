@@ -235,3 +235,7 @@ existing Operations/Security/Audit/Test owners; do not create a second engine.
 Every final decision records date, approver, affected documents, migration impact
 and whether code/tests must change. Superseded decisions remain visible instead
 of being silently deleted.
+
+## Owner-approved independent Windows client development (2026-11-26)
+
+Owner explicitly approved upgrading the existing independently implemented Windows GMTest client toward playable delivery, retaining the shared server, World and realm database (D-039). This authorizes bounded Windows client development without waiting for the blocked original 5517 launch. Original-client compatibility under D-005/D-063 remains blocked and is not claimed or silently waived as a final release requirement. Distribution rights for assets and final client selection remain open. No new gameplay owner or public deployment authorized.
