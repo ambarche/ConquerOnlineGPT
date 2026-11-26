@@ -71,5 +71,55 @@
     ],
     "proof": "independent static Python check using existing DMap checksum layout",
     "limits": "5017 vs Reduxon 5065-family; no scene overlay or 5517 rectangle proof; no runtime spawn"
+  },
+  "followup20261126": {
+    "sourceCheckpoint": "3ff376706bdd1cae766c1f7d4c46256ccc8f36c0",
+    "geometry": {
+      "status": "PASS",
+      "exitCode": 0,
+      "environment": "Ambaroski Windows, .NET SDK 10.0.404",
+      "method": "Existing compiled C# World reader; cross-version byte comparisons and reference-rectangle walkability",
+      "matched5165And5517": [
+        "newplain.DMap",
+        "bridgeA.scene",
+        "bridgeB-L.scene"
+      ],
+      "width": 972,
+      "height": 972,
+      "rectangleTiles": 256,
+      "walkableTiles": 252,
+      "reachableWalkableTiles": 252,
+      "shortestSteps": 125,
+      "probeSha256": "7bf09b74eacb2bf426c3ab6acb9f45c3d4b417daf4c1063616bfc8b2fc4d17ae",
+      "limits": "Map evidence only; not native client login, canonical monster spawn or gameplay rule verification."
+    },
+    "runtime": {
+      "status": "PASS",
+      "exitCode": 0,
+      "elapsedSeconds": 68.28,
+      "environment": "Ambaroski Windows, isolated C# GMTest server process and PostgreSQL",
+      "map": 1002,
+      "httpWebSocketClients": 2,
+      "pinnedPheasantArt": true,
+      "sharedHp": [
+        3,
+        2,
+        1,
+        0
+      ],
+      "killExpFixture": 7,
+      "killSilverFixture": 11,
+      "nonlethalRewardDenied": true,
+      "duplicateAttackDenied": true,
+      "foreignPickupDenied": true,
+      "pickupReplayIdempotent": true,
+      "serverRestartPersisted": true,
+      "exclusiveInventory": true,
+      "probeSha256": "fb26a30efed2934ba67e1b7d429efdaa849115f68d40db927681c48290ee2e01",
+      "proofSha256": "abad2de9b27ccea4ee32ecad39f40c315e09a72f9f7e53243fff64268125b38b",
+      "initialAttempt": "FAIL: probe incorrectly expected PickupDenied on the rightful owner's repeated pickup; existing contract returns the same inventory receipt. Corrected probe only; no gameplay change.",
+      "cleanup": "Isolated processes stopped; owner process unchanged.",
+      "limits": "Existing Pheasant test fixture; original classic stats, spawn and rights remain unverified. Two network clients, no graphical-client interaction in this run. Does not certify the later main HEAD."
+    }
   }
 }
