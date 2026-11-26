@@ -126,11 +126,12 @@ internal sealed partial class LoginForm : Form
     private Point? _guidePosition;
     private sealed record TradePeer(Guid Id,string Name,Point Position)
     { public override string ToString() => $"{Name} ({Position.X}, {Position.Y})"; }
-    private sealed record TradeOffer(Guid Id,Guid ItemId,Guid Sender,Guid Recipient,long Revision,bool Incoming)
-    { public override string ToString() => (Incoming?"Incoming":"Outgoing")+" — Test Item "+ItemId.ToString("N")[..8]; }
+    private sealed record TradeOffer(Guid Id,Guid ItemId,Guid Sender,Guid Recipient,long Revision,bool Incoming,bool Available,string UpgradeText)
+    { public override string ToString() => (Incoming?"Incoming":"Outgoing")+" — Test Item "+ItemId.ToString("N")[..8]+
+        (Available?UpgradeText:" | Item changed — offer unavailable"); }
     private readonly FlowLayoutPanel _tradePanel=new() { AutoSize=true,FlowDirection=FlowDirection.TopDown,WrapContents=false,Visible=false };
     private readonly ComboBox _tradePeers=new() { Width=300,DropDownStyle=ComboBoxStyle.DropDownList };
-    private readonly ListBox _offers=new() { Width=300,Height=80 };
+    private readonly ListBox _offers=new() { Width=300,Height=80,HorizontalScrollbar=true };
     private readonly Button _offer=new() { Text="Offer Selected Item",AutoSize=true }, _accept=new() { Text="Accept Trade",AutoSize=true }, _cancel=new() { Text="Cancel Trade",AutoSize=true };
     private bool _tradeAvailable;
     private readonly FlowLayoutPanel _shopPanel=new() { AutoSize=true,FlowDirection=FlowDirection.TopDown,WrapContents=false,Visible=false };
@@ -228,7 +229,7 @@ internal sealed partial class LoginForm : Form
         _offers.SelectedIndexChanged+=(_,_)=>UpdateControls();
         _offer.Click+=async (_,_)=>{if(_tradePeers.SelectedItem is TradePeer peer && _inventoryList.SelectedItem is InventoryEntry item)
             await CommandAsync("offerTrade",new {action="offerTrade",recipientId=peer.Id,itemId=item.Id,revision=item.Revision});};
-        _accept.Click+=async (_,_)=>{if(_offers.SelectedItem is TradeOffer {Incoming:true} offer)
+        _accept.Click+=async (_,_)=>{if(_offers.SelectedItem is TradeOffer {Incoming:true,Available:true} offer)
             await CommandAsync("acceptTrade",new {action="acceptTrade",senderId=offer.Sender,offerId=offer.Id});};
         _cancel.Click+=async (_,_)=>{if(_offers.SelectedItem is TradeOffer {Incoming:false} offer)
             await CommandAsync("cancelTrade",new {action="cancelTrade",offerId=offer.Id});};
@@ -583,7 +584,8 @@ internal sealed partial class LoginForm : Form
                     Guid sender=offer.GetProperty("senderId").GetGuid(),recipient=offer.GetProperty("recipientId").GetGuid();
                     if(sender!=_characterId && recipient!=_characterId) throw new InvalidDataException("Unrelated trade.");
                     _offers.Items.Add(new TradeOffer(offer.GetProperty("id").GetGuid(),offer.GetProperty("itemId").GetGuid(),
-                        sender,recipient,offer.GetProperty("revision").GetInt64(),recipient==_characterId));
+                        sender,recipient,offer.GetProperty("revision").GetInt64(),recipient==_characterId,
+                        !offer.TryGetProperty("itemAvailable",out var available) || available.ValueKind!=JsonValueKind.False,UpgradeLabel(offer)));
                 }
             if(_offers.Items.Count>0) _offers.SelectedIndex=Math.Max(0,_offers.Items.Cast<TradeOffer>().ToList().FindIndex(o=>o.Id==selected));
         }
@@ -737,7 +739,7 @@ internal sealed partial class LoginForm : Form
         _tradePeers.Enabled=connected && _inWorld && _tradeAvailable;
         _offers.Enabled=_tradePeers.Enabled;
         _offer.Enabled=_tradePeers.Enabled && _tradePeers.SelectedItem is TradePeer && _inventoryList.SelectedItem is InventoryEntry;
-        _accept.Enabled=_offers.Enabled && _offers.SelectedItem is TradeOffer {Incoming:true};
+        _accept.Enabled=_offers.Enabled && _offers.SelectedItem is TradeOffer {Incoming:true,Available:true};
         _cancel.Enabled=_offers.Enabled && _offers.SelectedItem is TradeOffer {Incoming:false};
         _shopPanel.Visible=_inWorld && _buyPrice.HasValue && _inventoryCapacity.HasValue;
         _buy.Enabled=connected && _inWorld && _buyPrice.HasValue;

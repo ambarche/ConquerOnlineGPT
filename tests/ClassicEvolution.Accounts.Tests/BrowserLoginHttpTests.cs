@@ -2578,7 +2578,7 @@ public sealed partial class BrowserLoginHttpTests
                 enableTestEntities: true, enableTestCombat: true, createTestDrop: items.TryCreateDrop);
             int port = FindAvailablePort();
             await using var host = await BrowserLoginHost.StartAsync(port, auth, handoff, characters,
-                worldRegistry: world, items: items, testInventoryCapacity: capacity, testEquipment: true, warehouseCapacity: 2);
+                worldRegistry: world, items: items, testInventoryCapacity: capacity, testEquipment: true, warehouseCapacity: 2, testTrade: true);
             using var a = await Enter(port, loginA, aId);
             using var b = await Enter(port, loginB, bId);
             await scenario(a, b);
@@ -2707,13 +2707,55 @@ public sealed partial class BrowserLoginHttpTests
             AssertUpgraded((await Command(a,withdraw,"ItemWithdrawn")).GetProperty("item"),8);
             Assert.Empty(await List(a,"listWarehouse","Warehouse"));
             AssertUpgraded(Assert.Single(await List(a,"listInventory","Inventory")),8);
+            var pending=(await Command(a,new{action="offerTrade",recipientId=bId,itemId=firstId,revision=8},"TradeOffered")).GetProperty("offer");
+            Guid staleId=pending.GetProperty("id").GetGuid();
+            void AssertPreview(JsonElement offer,long revision)
+            {
+                Assert.Equal(firstId,offer.GetProperty("itemId").GetGuid());
+                Assert.Equal(revision,offer.GetProperty("revision").GetInt64());
+                Assert.True(offer.GetProperty("itemAvailable").GetBoolean());
+                Assert.Equal(1,offer.GetProperty("plus").GetInt32());
+                Assert.Equal(3,offer.GetProperty("minusMagnitude").GetInt32());
+                Assert.Equal(1,offer.GetProperty("compositionProgress").GetInt32());
+                Assert.Equal(2,offer.GetProperty("compositionThreshold").GetInt32());
+            }
+            AssertPreview(pending,8);
+            var incoming=Assert.Single((await Command(b,new{action="listTradeOffers"},"TradeOffers")).GetProperty("offers").EnumerateArray());
+            AssertPreview(incoming,8);
+            Assert.Empty(await List(b,"listInventory","Inventory"));
+            // Existing equip path changes the offered revision; a stale offer
+            // must not reveal a later revision or transfer the item.
+            AssertUpgraded((await Move(a,firstId,8,true,"ItemEquipped")).GetProperty("item"),9);
+            var stale=Assert.Single((await Command(b,new{action="listTradeOffers"},"TradeOffers")).GetProperty("offers").EnumerateArray());
+            Assert.False(stale.GetProperty("itemAvailable").GetBoolean());
+            Assert.Equal(JsonValueKind.Null,stale.GetProperty("plus").ValueKind);
+            Assert.Equal(JsonValueKind.Null,stale.GetProperty("compositionProgress").ValueKind);
+            await Command(b,new{action="acceptTrade",senderId=aId,offerId=staleId},"TradeDenied");
+            await Command(a,new{action="cancelTrade",offerId=staleId},"TradeCancelled");
+            AssertUpgraded((await Move(a,firstId,9,false,"ItemUnequipped")).GetProperty("item"),10);
+            pending=(await Command(a,new{action="offerTrade",recipientId=bId,itemId=firstId,revision=10},"TradeOffered")).GetProperty("offer");
+            AssertPreview(pending,10);
+            Guid offerId=pending.GetProperty("id").GetGuid();
+            AssertPreview(Assert.Single((await Command(b,new{action="listTradeOffers"},"TradeOffers")).GetProperty("offers").EnumerateArray()),10);
+            await Command(b,new{action="acceptTrade",senderId=aId,offerId},"TradeAccepted");
+            await Command(b,new{action="acceptTrade",senderId=aId,offerId},"TradeAccepted");
+            Assert.Empty(await List(a,"listInventory","Inventory"));
+            AssertUpgraded(Assert.Single(await List(b,"listInventory","Inventory")),11);
+        });
+        await Phase(2,async(a,b)=>
+        {
+            Assert.Empty(await List(a,"listInventory","Inventory"));
+            Assert.Empty(await List(a,"listEquipment","Equipment"));
+            Assert.Empty(await List(a,"listWarehouse","Warehouse"));
+            AssertUpgraded(Assert.Single(await List(b,"listInventory","Inventory")),11);
+            Assert.Empty((await Command(b,new{action="listTradeOffers"},"TradeOffers")).GetProperty("offers").EnumerateArray());
         });
         await using var verify = new NpgsqlConnection(connection);
         await verify.OpenAsync();
         await using var migration = new NpgsqlCommand("SELECT count(*) FROM classic_evolution_schema_migrations WHERE version=6", verify);
         Assert.Equal(1L, (long)(await migration.ExecuteScalarAsync())!);
         await using var receipts = new NpgsqlCommand("SELECT count(*) FROM gmtest_equipment_moves", verify);
-        Assert.Equal(4L, (long)(await receipts.ExecuteScalarAsync())!);
+        Assert.Equal(6L, (long)(await receipts.ExecuteScalarAsync())!);
     }
 
     [Fact]

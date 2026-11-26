@@ -388,6 +388,7 @@ async function main(){
     const firstOffer=await ev("document.querySelector("+JSON.stringify(offerRow)+").dataset.offerId");
     await b.click('#refresh-items');
     await b.until(idle+" && "+has(acceptButton)+" && "+has(offerRow)+" && !"+has(owned),'incoming offer before consent');
+    assert(await b.ev("document.querySelector('#trade-offers').textContent.includes('Plus +0 · Minus 0')"),'trade upgrade readback visible before consent');
     await click(cancelButton);
     await until(idle+" && !"+has(offerRow)+" && "+has(owned),'sender cancels offer');
     await b.click('#refresh-items');
