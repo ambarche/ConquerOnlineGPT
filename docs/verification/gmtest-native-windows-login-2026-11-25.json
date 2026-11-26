@@ -578,5 +578,92 @@
       "No product runtime changes; local original collision data not distributed."
     ],
     "reproductionNote": "Retry runner uses its own stopped disposable cluster and private password file; fresh database/account. Routes from existing Market travel seed. No credentials or third-party files archived."
+  },
+  "combinedRetainedCureStigmaWindowsBrowser20261126": {
+    "status": "TESTED / MERGED (bounded cross-client GMTest)",
+    "source": "da48c9e4ca54f4f1088a83a04b3e51fa25d6df99",
+    "merge": "0b96349cf99ae0ddeccd01fb252cdef767a891e4",
+    "sourceTree": "ea2314f6d88ac6052d989fddba3f2574dc47e955",
+    "ci": {
+      "run": 45890647743,
+      "job": 140152182780,
+      "conclusion": "success",
+      "dotnetChecks": 194,
+      "counts": [
+        61,
+        78,
+        11,
+        3,
+        8,
+        33
+      ],
+      "newRegression": "CombinedMarketRetainedSkillsReuseVitalsCooldownAndMapFence"
+    },
+    "windows": {
+      "device": "Ambaroski",
+      "sourceAndConfigBlobMatches": 96,
+      "expected": 96,
+      "buildWarnings": 0,
+      "buildErrors": 0,
+      "actualWinFormsControlEvents": true,
+      "actualChromeCdpClicks": true,
+      "realPostgreSQL": true,
+      "realServerProcess": true,
+      "pinnedLocal5517Collision": true,
+      "localSnapshotGitCheckout": false,
+      "firstReborn": "WaterTaoist to Ninja",
+      "level": 15,
+      "experience": 0,
+      "rebirths": 1,
+      "sameCharacter": true,
+      "equipmentRevisions": [
+        1,
+        2
+      ],
+      "retained": {
+        "Cure": true,
+        "Stigma": true,
+        "HealingRain": false
+      },
+      "nativeReconnect": true,
+      "cureBefore": 2,
+      "cureAfter": 3,
+      "stigmaDamage": 2,
+      "monsterAfter": 1,
+      "browserStartHp": 2,
+      "browserCureApplied": true,
+      "browserStigmaApplied": true,
+      "secondRebornDeniedByEligibility": true,
+      "finalPosition": [
+        1002,
+        432,
+        381
+      ],
+      "independentPostgresReadback": true,
+      "exitCode": 0,
+      "setupBuildAndRuntimeSeconds": 29.96,
+      "isolatedProcessesStopped": true,
+      "ownerServerUnchanged": true
+    },
+    "fingerprints": {
+      "serverDll": "8494f72378627fb81b12c42ade1884e60cac59ba4c244c4ddbfc05259dcf647b",
+      "clientDll": "79ca1cd6974cff9277b0b8f3da5568259484d40e11140e6b8600620bed631ac7",
+      "proof": "eaa46abdac6c19bf88199a0bfe8b20556d0ba415385fff636a7a309ecd0b6347",
+      "snapshotManifest": "07af8e3d86952ae81a4322ac7755bf7e369123fc54d5ad6616de2fcabe834948",
+      "reproductionSources": {
+        "docs/verification/gmtest-combined-retained-native-probe.cs.txt": "60342972cefb1226b1a30e831b648b1109c9b5c1ceb3c473c3af96769aa8addf",
+        "docs/verification/gmtest-combined-retained-browser.cjs.txt": "93b71b1a9f4e5a7f5de6c102cd492afa481180f5822b2906a331ee3886dff6b2",
+        "docs/verification/gmtest-combined-retained-runner.cjs.txt": "b2b109521a213c9b7499509b06a513ef347f4d94acaa2c28f838a8db8b37d94f"
+      },
+      "existingSeed": "docs/verification/gmtest-combined-reborn-seed.cs.txt",
+      "existingSeedSha256": "1a4e9c8438ca55a6877e9634f3cd4ca123fd69d2fddcddef04b2a1a53e04c288",
+      "existingProbeProject": "docs/verification/gmtest-combined-native-probe.csproj.txt"
+    },
+    "limits": [
+      "Diagnostic fixture only; not production formulas or original client.",
+      "Market/lease/cooldown deterministic regression; injured-Market Cure and physical Market and combined revive not separately exercised.",
+      "HP/buffs live in World memory, not proven across server restart."
+    ],
+    "reproductionNote": "Adapted existing test-only Reborn probes and runner. Runner requires its own initialized stopped disposable cluster with private password file; no credentials, player IDs, original assets or database archived."
   }
 }
