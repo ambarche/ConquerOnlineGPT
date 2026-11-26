@@ -1,0 +1,50 @@
+{
+  "status": "PASS",
+  "sourceCommit": "73e1e7adf53c1cce07e1941dbbef79ed64edffa3",
+  "mergeCommit": "e11ef4a90ce497822bd180b896cdf6beef535767",
+  "windowsSourceBlob": "eae5f21cdc660bc4ee3d05157525235f354ba489",
+  "environment": "Ambaroski isolated loopback GMTest server + PostgreSQL, actual Windows WinForms and Chrome",
+  "browser": "Chrome/158.0.8127.37",
+  "sharedMap": 1002,
+  "browserToWindows": [
+    431,
+    380
+  ],
+  "windowsToBrowser": [
+    430,
+    381
+  ],
+  "nativePeerTerrainPixels": true,
+  "nativeLeaveAndReentry": true,
+  "sameCharacterAfterReconnect": true,
+  "browserLeaveCleared": true,
+  "harnessExit": 0,
+  "runtimeSeconds": 10.56,
+  "ownerHttp": 200,
+  "localEvidence": [
+    {
+      "name": "native-peer.png",
+      "bytes": 921180,
+      "sha256": "83B67DEBCCDC856AECB7BD7964CA81886DA7F33E4682BC7317CF1D0ACAB83BF9"
+    },
+    {
+      "name": "browser-peer.png",
+      "bytes": 920715,
+      "sha256": "6A1C55A7C348D55E44B408D3D4933532594245749DE323BEB1D76235FFD2E5C1"
+    },
+    {
+      "name": "native-proof.json",
+      "sha256": "87F15C0A0D19FD6CDFA3897DD49938B5472CA61094A435CF5D76F5AB67123EC0"
+    },
+    {
+      "name": "cross-client-probe.cjs",
+      "sha256": "38BFC11128C78722A12FE573805F48606229E0BB1BF18A5971A82B1C82A75173"
+    }
+  ],
+  "limits": [
+    "GMTest diagnostic clients, not original native 5517",
+    "peer rings rather than full remote animation",
+    "identity continuity, not durable map coordinates",
+    "no public/owner VM deployment"
+  ]
+}
