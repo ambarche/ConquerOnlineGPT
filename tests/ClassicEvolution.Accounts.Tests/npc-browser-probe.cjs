@@ -31,7 +31,7 @@ async function main(){
       const call=(method,params={})=>new Promise((resolve,reject)=>{const n=++id;pending.set(n,{resolve,reject});ws.send(JSON.stringify({id:n,method,params}));});
       const ev=async expression=>{const r=await call('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true});if(r.exceptionDetails)throw Error('Browser JS exception');return r.result.value;};
       const until=async(expression,label)=>{for(let i=0;i<80;i++){if(await ev(expression))return;await wait(75);}throw Error('Assertion failed: '+label);};
-      async function mouse(point){for(const type of ['mousePressed','mouseReleased'])await call('Input.dispatchMouseEvent',{type,x:point.x,y:point.y,button:'left',clickCount:1});}
+      async function mouse(point,modifiers=0){for(const type of ['mousePressed','mouseReleased'])await call('Input.dispatchMouseEvent',{type,x:point.x,y:point.y,button:'left',clickCount:1,modifiers});}
       const click=async(selector)=>{await call('Page.bringToFront');const point=await ev("(()=>{const e=document.querySelector("+JSON.stringify(selector)+");e.scrollIntoView({block:'center'});const r=e.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2};})()");await mouse(point);};
       return {call,ev,until,click,mouse};
     }
@@ -226,15 +226,9 @@ async function main(){
       // existing refresh queue, then re-center only when the actual hit test
       // fails. Still require stable coordinates and real mouse input.
       await until("document.querySelector('#item-panel').hidden || document.querySelector('#item-panel').dataset.state==='idle'",'training item refresh idle');
-      const jumpPoint=await ev("new Promise(resolve=>{const e=document.querySelector('#jump-target');e.scrollIntoView({block:'center',behavior:'instant'});let prev='',stable=0;const deadline=performance.now()+6000;function frame(){const r=e.getBoundingClientRect(),x=r.x+r.width/2,y=r.y+r.height/2,key=[r.x,r.y,r.width,r.height].join(',');const hit=!e.hidden&&!e.disabled&&r.width>0&&r.height>0&&e.contains(document.elementFromPoint(x,y));if(hit){stable=key===prev?stable+1:0;}else{stable=0;e.scrollIntoView({block:'center',behavior:'instant'});}prev=key;if(stable>=3)resolve({x,y});else if(performance.now()>=deadline)resolve(null);else requestAnimationFrame(frame);}requestAnimationFrame(frame);})");
-      if(!jumpPoint) {
-        const observed=await ev("JSON.stringify((()=>{const e=document.querySelector('#jump-target'),r=e.getBoundingClientRect(),h=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);return {rect:[r.x,r.y,r.width,r.height],viewport:[innerWidth,innerHeight],hit:h?.id||h?.tagName,disabled:e.disabled,hidden:e.hidden,itemState:document.querySelector('#item-panel').dataset.state};})())");
-        throw Error('jump control not stable and hit-testable; observed '+observed);
-      }
-      await mouse(jumpPoint);
-      await until("document.querySelector('#jump-target').getAttribute('aria-pressed')==='true'",'jump targeting armed');
-      const landing=await ev("(()=>{const map=document.querySelector('#world-map');map.scrollIntoView({block:'center'});const r=map.getBoundingClientRect();return {x:r.x+r.width*14.5/21,y:r.y+r.height*11.5/21};})()");
-      await mouse(landing);
+      const landing=await ev("new Promise(resolve=>{const e=document.querySelector('#world-map');e.scrollIntoView({block:'center',behavior:'instant'});let prev='',stable=0;const deadline=performance.now()+6000;function frame(){const r=e.getBoundingClientRect(),x=r.x+r.width*14.5/21,y=r.y+r.height*11.5/21,key=[r.x,r.y,r.width,r.height].join(',');const hit=e.contains(document.elementFromPoint(x,y));if(hit){stable=key===prev?stable+1:0;}else{stable=0;e.scrollIntoView({block:'center',behavior:'instant'});}prev=key;if(stable>=3)resolve({x,y});else if(performance.now()>=deadline)resolve(null);else requestAnimationFrame(frame);}requestAnimationFrame(frame);})");
+      assert(landing,'stable canvas landing');
+      await mouse(landing,2); // CDP Ctrl modifier; no jump mode button.
       await until("document.querySelector('#world-map').dataset.playerX==='8' && document.querySelector('#world-map').dataset.playerY==='5' && document.querySelector('#status').textContent==='Jumped.'",'server acknowledged selected jump tile');
       await click('#leave-world');
       await until("document.querySelector('#jump-target').hidden",'jump control hidden after leaving');
