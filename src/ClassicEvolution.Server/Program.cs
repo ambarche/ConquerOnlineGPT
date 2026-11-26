@@ -482,6 +482,16 @@ internal static class AuthoritativeServerBootstrap
         long? sellPrice=FixturePrice("CLASSIC_EVOLUTION_GMTEST_SELL_PRICE");
         if(sellPrice.HasValue && (!buyPrice.HasValue || sellPrice>buyPrice))
             throw new InvalidDataException("GMTest sale requires price no greater than purchase price.");
+        int? compositionThreshold = null;
+        string? compositionConfig = Environment.GetEnvironmentVariable("CLASSIC_EVOLUTION_GMTEST_COMPOSITION_THRESHOLD");
+        if (compositionConfig is not null)
+        {
+            if (!marketHunting || !testInventoryCapacity.HasValue ||
+                !int.TryParse(compositionConfig, System.Globalization.NumberStyles.None,
+                    System.Globalization.CultureInfo.InvariantCulture, out int threshold) || threshold is < 1 or > 15)
+                throw new InvalidDataException("GMTest composition requires Market hunting, inventory and an explicit test threshold of 1 to 15.");
+            compositionThreshold = threshold;
+        }
         bool testTrade = Environment.GetEnvironmentVariable("CLASSIC_EVOLUTION_GMTEST_TRADE") switch
         {
             null => false, "1" => true, _ => throw new InvalidDataException("Invalid test trade flag.")
@@ -546,9 +556,9 @@ internal static class AuthoritativeServerBootstrap
         };
         if (trainingPortal && (!trainingMap || !persistPosition))
             throw new InvalidDataException("Training portal requires the persistent Training Ground.");
-        if (marketMap && (!testScrollConversion || (testEquipment || testTrade) && !marketHunting || warehouseCapacity.HasValue ||
-            buyPrice.HasValue || testReborn || taoistTraining || persistPosition!=marketTravel || trainingPortal || jumpRadius.HasValue ||
-            (!marketHunting && (testDrop ||
+        if (marketMap && (!testScrollConversion || persistPosition != marketTravel || trainingPortal ||
+            (!marketHunting && (testEquipment || testTrade || warehouseCapacity.HasValue ||
+             buyPrice.HasValue || testReborn || taoistTraining || jumpRadius.HasValue || testDrop ||
              Environment.GetEnvironmentVariable("CLASSIC_EVOLUTION_GMTEST_TEST_ENTITIES")=="1" ||
              Environment.GetEnvironmentVariable("CLASSIC_EVOLUTION_GMTEST_TEST_COMBAT")=="1"))))
             throw new InvalidDataException("Market requires bounded GMTest settings.");
@@ -592,7 +602,10 @@ internal static class AuthoritativeServerBootstrap
                     : null, testSkillCooldown: skillCooldown, testJumpRadius: jumpRadius, testJumpCooldown: jumpCooldown, testRetainedCureHp: retainedCureHp, testMagicShieldDuration: magicShieldDuration, testStigmaDuration: stigmaDuration, testStarOfAccuracyDuration: accuracyDuration,
                 readPosition: persistPosition ? id => rewardStore!.ReadGmtestPosition(id) : null,
                 savePosition: persistPosition ? (id, position) => rewardStore!.SaveGmtestPosition(id, position) : null,
-                enableTrainingPortal: trainingPortal, enableMarketScrollNpc: marketMap && !marketTravel, marketTravelCollision:marketTravelCollision, enableMarketHunting:marketHunting);
+                enableTrainingPortal: trainingPortal, enableMarketScrollNpc: marketMap && !marketTravel,
+                marketTravelCollision: marketTravelCollision, enableMarketHunting: marketHunting,
+                enableMarketTestGuide: marketHunting && (warehouseCapacity.HasValue || buyPrice.HasValue ||
+                    testNpcReborn || compositionThreshold.HasValue));
             string? terrainPath = Environment.GetEnvironmentVariable("CLASSIC_EVOLUTION_GMTEST_TERRAIN_PNG");
             if (!string.IsNullOrWhiteSpace(terrainPath))
             {
@@ -716,7 +729,7 @@ internal static class AuthoritativeServerBootstrap
             transportOptions, new BootstrapSessionHandler(authentication));
         await using BrowserLoginHost? browser = bootstrap.BrowserLoginPort is int browserPort
             ? await BrowserLoginHost.StartAsync(browserPort, authentication, handoff, characters,
-                worldRegistry: world, terrainPng: terrain, characterPreviewPng: characterPreview, walkAtlasPng: walkAtlas, pheasantPreviewPng: pheasantPreview, items: items, testInventoryCapacity: testInventoryCapacity, testEquipment: testEquipment, silverLedger: silverLedger, warehouseCapacity: warehouseCapacity, testTrade: testTrade, testShopPrice: buyPrice, testSellPrice: sellPrice, jumpAtlasPng: jumpAtlas, testReborn: testReborn, testNpcReborn: testNpcReborn, rebornEquipmentStore: rebornEquipmentStore, rebornEquipmentCapacity: rebornEquipmentCapacity, testRebornSkillRetention: testRebornSkillRetention, expandedTerrainPng: expandedTerrain, enableTaoistTraining: taoistTraining, testScrollConversion: testScrollConversion).ConfigureAwait(false)
+                worldRegistry: world, terrainPng: terrain, characterPreviewPng: characterPreview, walkAtlasPng: walkAtlas, pheasantPreviewPng: pheasantPreview, items: items, testInventoryCapacity: testInventoryCapacity, testEquipment: testEquipment, silverLedger: silverLedger, warehouseCapacity: warehouseCapacity, testTrade: testTrade, testShopPrice: buyPrice, testSellPrice: sellPrice, jumpAtlasPng: jumpAtlas, testReborn: testReborn, testNpcReborn: testNpcReborn, rebornEquipmentStore: rebornEquipmentStore, rebornEquipmentCapacity: rebornEquipmentCapacity, testRebornSkillRetention: testRebornSkillRetention, expandedTerrainPng: expandedTerrain, enableTaoistTraining: taoistTraining, testScrollConversion: testScrollConversion, testCompositionThreshold: compositionThreshold).ConfigureAwait(false)
             : null;
         var stopped = new TaskCompletionSource(
             TaskCreationOptions.RunContinuationsAsynchronously);
