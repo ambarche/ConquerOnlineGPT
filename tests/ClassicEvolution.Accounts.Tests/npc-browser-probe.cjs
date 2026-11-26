@@ -81,6 +81,9 @@ async function main(){
           assert(await ev(hidden),'travel NPC cannot convert scrolls');
         }
         const hunt=Array.isArray(routes.toMonster);
+        const equipHunt=hunt && process.env.CQ_SCROLL_HUNT_EQUIPMENT==='1';
+        const huntInventory=equipHunt?15:16;
+        const equipped=id=>"!!document.querySelector("+JSON.stringify('#equipment-items li[data-item-id="'+id+'"]')+")";
         const silverIs=n=>"document.querySelector('#silver-balance').textContent==="+JSON.stringify('Silver: '+n);
         const expIs=n=>"document.querySelector('#character-details').textContent.includes("+JSON.stringify('EXP '+n)+")";
         await login(); await until(mapIs(1002)+' && '+count(hunt?15:16),'Twin City travel start');
@@ -102,6 +105,12 @@ async function main(){
           lootId=await ev("document.querySelector("+JSON.stringify(drop)+").dataset.itemId");
           await click(drop);await until(count(16),'hunting pickup');
           assert((await ids()).includes(lootId),'same loot identity');
+          if(equipHunt){
+            const equip='#inventory-items button[data-item-action=equipItem][data-item-id="'+lootId+'"]';
+            await click(equip);
+            await until(count(huntInventory)+' && '+equipped(lootId),'equip earned accessory');
+            assert(!(await ids()).includes(lootId),'equipped item leaves inventory');
+          }
           await walk(routes.fromMonster);
         }
         const before=await ids();
@@ -112,20 +121,21 @@ async function main(){
         await until(mapIs(1036)+' && '+travelHidden+" && !document.querySelector('[data-direction=east]').disabled",'arrived Market');
         assert(JSON.stringify(await coords())==='[211,196]','Market arrival');
         if(hunt){
-          await until(silverIs(11)+' && '+expIs(7)+' && '+count(16),'rewards survive map switch');
+          await until(silverIs(11)+' && '+expIs(7)+' && '+count(huntInventory)+(equipHunt?' && '+equipped(lootId):''),'rewards and equipment survive map switch');
           assert(await ev("!document.querySelector('[data-monster-id]') && !document.querySelector('#ground-items button[data-item-action=pickupItem]')"),'Market has no hunting or ground loot');
         }
         await walk(routes.toLee);
         await click('[data-npc-id="5004"]');
         await until('!'+hidden+' && !'+disabled(family,'Pack'),'Market Lee pack enabled');
         assert(await ev(travelHidden),'Lee is not a travel NPC');
-        await click(button(family,'Pack'));await until(count(7),'travel pack');
-        const packed=await ids();assert(packed.filter(id=>before.includes(id)).length===6,'travel pack conservation');
-        await click(button(family,'Unpack'));await until(count(16),'travel unpack');
-        const restored=await ids();assert(restored.filter(id=>before.includes(id)).length===6,'travel unpack conservation');
+        const inventorySize=hunt?huntInventory:16;
+        await click(button(family,'Pack'));await until(count(inventorySize-9),'travel pack');
+        const packed=await ids();assert(packed.filter(id=>before.includes(id)).length===inventorySize-10,'travel pack conservation');
+        await click(button(family,'Unpack'));await until(count(inventorySize),'travel unpack');
+        const restored=await ids();assert(restored.filter(id=>before.includes(id)).length===inventorySize-10,'travel unpack conservation');
         const marketPosition=await coords();
         await click('#leave-world');await until("document.querySelector('#world-view').hidden",'leave Market');
-        await login();await until(mapIs(1036)+' && '+count(16),'resume Market');
+        await login();await until(mapIs(1036)+' && '+count(inventorySize)+(equipHunt?' && '+equipped(lootId):''),'resume Market with equipment');
         assert(JSON.stringify(await coords())===JSON.stringify(marketPosition),'Market position persisted');
         assert(JSON.stringify(await ids())===JSON.stringify(restored),'Market inventory persisted');
         await walk(routes.toController);
@@ -133,9 +143,27 @@ async function main(){
         await until(mapIs(1002)+" && !document.querySelector('[data-direction=east]').disabled",'returned Twin City');
         assert(JSON.stringify(await coords())==='[429,378]','Twin City return');
         await click('#leave-world');await until("document.querySelector('#world-view').hidden",'leave Twin City');
-        await login();await until(mapIs(1002)+' && '+count(16),'resume Twin City');
+        await login();await until(mapIs(1002)+' && '+count(inventorySize)+(equipHunt?' && '+equipped(lootId):''),'resume Twin City with equipment');
         assert(JSON.stringify(await coords())==='[429,378]' && JSON.stringify(await ids())===JSON.stringify(restored),'return and inventory persisted');
-        if(hunt){await until(silverIs(11)+' && '+expIs(7),'durable hunting rewards');assert(restored.includes(lootId),'original kill loot survived round trip');}
+        if(hunt){await until(silverIs(11)+' && '+expIs(7),'durable hunting rewards');assert(equipHunt?!restored.includes(lootId):restored.includes(lootId),'loot survives in exactly its expected location');}
+        if(Array.isArray(routes.returnToMonster)){
+          await walk(routes.returnToMonster);
+          const monster='#monster-targets button[data-monster-id="3"]:not(:disabled)';
+          await until("!!document.querySelector("+JSON.stringify(monster)+")",'fresh monster after respawn');
+          for(const hp of [2,1]){
+            await click(hp===2?'#monster-targets button[data-skill-target="3"]':monster);
+            await until("document.querySelector('#combat-result').textContent.includes('HP "+hp+"/3')"+(hp===2?" && document.querySelector('#combat-result').textContent.startsWith('Test skill hit:')":''),'respawned monster hit '+hp);
+          }
+          await click(monster);
+          await until(silverIs(22)+' && '+expIs(14),'second kill awards once');
+          const drop='#ground-items button[data-item-action=pickupItem][data-allowed=yes]';
+          await until("!!document.querySelector("+JSON.stringify(drop)+") && "+idle,'second kill loot');
+          const nextLoot=await ev("document.querySelector("+JSON.stringify(drop)+").dataset.itemId");
+          assert(nextLoot!==lootId,'distinct item identity after respawn');
+          await click(drop);
+          await until(count(inventorySize+1)+' && '+equipped(lootId),'second loot and original equipment');
+          await walk(routes.fromSecondMonster);
+        }
         await click('#leave-world');await until("document.querySelector('#world-view').hidden",'travel probe exits');
         console.log((hunt?'MARKET_HUNT_TRAVEL_CHROME_PASS':'MARKET_TRAVEL_CHROME_PASS')+' '+family+' Twin City->Market->Lee->Twin City, durable position and inventory');return;
       }
