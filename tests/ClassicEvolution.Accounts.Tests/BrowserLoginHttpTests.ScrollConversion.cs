@@ -388,7 +388,7 @@ public sealed partial class BrowserLoginHttpTests
                 int huntPort=FindAvailablePort();
                 await using var huntHost=await BrowserLoginHost.StartAsync(huntPort,auth,tickets,characters,
                     worldRegistry:hunting,items:wireItems,testInventoryCapacity:16,testScrollConversion:true,
-                    silverLedger:huntSilver,testEquipment:true,testTrade:true,warehouseCapacity:2,
+                    silverLedger:huntSilver,testEquipment:true,testTrade:true,warehouseCapacity:3,
                     testShopPrice:5,testSellPrice:2,testCompositionThreshold:1,
                     testReborn:true,testNpcReborn:true,rebornEquipmentStore:wireItems,
                     rebornEquipmentCapacity:16,testRebornSkillRetention:true,enableTaoistTraining:true);
@@ -475,11 +475,15 @@ public sealed partial class BrowserLoginHttpTests
                 var guideRoute=Route(twinFloor,(430,378),(guide.X,guide.Y));
                 foreach(string direction in guideRoute.Steps)
                     await TradeCommand(firstSession,new{action="move",direction},"WorldMoved");
+                var initialWarehouse=await TradeCommand(firstSession,new{action="listWarehouse"},"Warehouse");
+                Assert.Equal(2,initialWarehouse.GetProperty("items").GetArrayLength());
                 await TradeCommand(firstSession,purchase,"ShopDenied");
                 Assert.Equal(22L,huntSilver.ReadBalance(owner));
                 var deposit=new{action="depositWarehouse",itemId=secondLoot.ItemId,revision=secondLoot.Revision};
-                await TradeCommand(firstSession,deposit,"ItemDeposited");
-                await TradeCommand(firstSession,deposit,"WarehouseDenied");
+                var deposited=await TradeCommand(firstSession,deposit,"ItemDeposited");
+                var depositReplay=await TradeCommand(firstSession,deposit,"ItemDeposited");
+                Assert.Equal(deposited.GetProperty("item").GetProperty("revision").GetInt64(),
+                    depositReplay.GetProperty("item").GetProperty("revision").GetInt64());
                 var saleItem=afterHunt.First(i=>preserved.Contains(i.ItemId));
                 await TradeCommand(firstSession,new{action="depositWarehouse",itemId=saleItem.ItemId,revision=saleItem.Revision},"WarehouseDenied");
                 Assert.DoesNotContain(reopenedItems.ReadInventory(owner)!,i=>i.ItemId==secondLoot.ItemId);
@@ -487,7 +491,7 @@ public sealed partial class BrowserLoginHttpTests
 
                 using var hunter=await OpenTradeSession(login,owner,1002);
                 var warehouse=await TradeCommand(hunter,new{action="listWarehouse"},"Warehouse");
-                Assert.Equal(2,warehouse.GetProperty("items").GetArrayLength());
+                Assert.Equal(3,warehouse.GetProperty("items").GetArrayLength());
                 var stored=Assert.Single(warehouse.GetProperty("items").EnumerateArray(),i=>i.GetProperty("id").GetGuid()==secondLoot.ItemId);
                 var withdraw=new{action="withdrawWarehouse",itemId=secondLoot.ItemId,revision=stored.GetProperty("revision").GetInt64()};
                 var bought=await TradeCommand(hunter,purchase,"ShopPurchased");
@@ -568,7 +572,11 @@ public sealed partial class BrowserLoginHttpTests
                 using var rebornSession=await OpenTradeSession(login,owner,1002);
                 var retained=await TradeCommand(rebornSession,new{action="listTestRebornSkills"},"RebornSkills");
                 Assert.Equal(3,retained.GetProperty("skills").GetArrayLength());
-                Assert.All(retained.GetProperty("skills").EnumerateArray(),skill=>Assert.True(skill.GetProperty("retained").GetBoolean()));
+                var retainedByName=retained.GetProperty("skills").EnumerateArray().ToDictionary(
+                    skill=>skill.GetProperty("skill").GetString()!,skill=>skill.GetProperty("retained").GetBoolean());
+                Assert.True(retainedByName["Cure"]);
+                Assert.True(retainedByName["Stigma"]);
+                Assert.False(retainedByName["HealingRain"]);
                 var rebornCharacter=Assert.IsType<GameCharacter>(await characters.SelectAsync(account,owner));
                 Assert.Equal((PlayableClass.Ninja,15,0L,1),
                     (rebornCharacter.Class,rebornCharacter.Level,rebornCharacter.Experience,rebornCharacter.CompletedRebirths));
