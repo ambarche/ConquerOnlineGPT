@@ -1,0 +1,49 @@
+{
+  "status": "PASS",
+  "scope": "active private Conquer5517test GMTest realm",
+  "baseCommit": "e4b266a46ed354546691cd8d27af0fc961eb7a2c",
+  "serverPid": 692,
+  "postgresPid": 10884,
+  "browser": "Edg/157.0.4341.60",
+  "nativeWinForms": true,
+  "mapId": 1002,
+  "earnedDrop": true,
+  "itemId": "01a215fc-245e-7e77-840d-1e44a170e3d7",
+  "originalRevision": 0,
+  "recipientRevision": 1,
+  "senderEmptyAfterAccept": true,
+  "senderEmptyAfterReconnect": true,
+  "recipientSameItemAfterReconnect": true,
+  "distinctTestAccounts": true,
+  "ownerAccountUsed": false,
+  "harnessExit": 0,
+  "runtimeSeconds": 8.56,
+  "httpAfter": 200,
+  "loopbackPorts": [
+    18080,
+    9959,
+    15432
+  ],
+  "evidence": [
+    {
+      "file": "live-trade.cjs",
+      "bytes": 9713,
+      "sha256": "66AAC7A3CEA60554FCA0877F44CA4D6B453FE0D4D0493697C3031E74A80DF2B9"
+    },
+    {
+      "file": "native-proof.json",
+      "bytes": 206,
+      "sha256": "B01F0BD7FD2BCB9A17C5CD52F499E8496B3B01275493829612C5DA7C5BEE3DE1"
+    },
+    {
+      "file": "browser-trade.png",
+      "bytes": 766757,
+      "sha256": "EAC60F83B5F9EE20214224581E86A7585EBC45474F8BF16929A02D976EAC4BF2"
+    }
+  ],
+  "limits": [
+    "GMTest fixture, not production gameplay",
+    "test accounts and item remain in active private GMTest",
+    "no original 5517 client acceptance"
+  ]
+}
