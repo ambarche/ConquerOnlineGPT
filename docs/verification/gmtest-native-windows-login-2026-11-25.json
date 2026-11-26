@@ -39,5 +39,106 @@
     "no full source snapshot rehash, reused verified server",
     "no browser, no user interaction or screenshot verification",
     "no credentials, game assets or binaries committed"
-  ]
+  ],
+  "combinedServicesWindows20261126": {
+    "status": "TESTED (bounded native GUI)",
+    "source": "ed3ed8c1e28b18ca931ee65c781cdc5b42bb0069",
+    "sourceTree": "c35d5b990f4e9c1eb9c810e84849e28d40579841",
+    "ci": {
+      "run": 45877414142,
+      "job": 140107895078,
+      "checkout": "0d2baf67fb6a3f38cbbf9d4da1b7c967d66d92b2",
+      "sameTree": true,
+      "dotnetTests": 193,
+      "conclusion": "success"
+    },
+    "environment": {
+      "device": "Ambaroski",
+      "sdk": "10.0.404",
+      "configuration": "Release",
+      "sourceAndConfigBlobMatches": 96,
+      "expected": 96,
+      "serverAndClientBuildWarnings": 0,
+      "serverAndClientBuildErrors": 0,
+      "actualWindowsForms": true,
+      "actualControlEvents": "PerformClick in the existing unmodified form on Windows; not manual mouse input or original Conquer client.",
+      "realPostgreSQL": true,
+      "isolatedServer": true,
+      "originalLocal5517Collision": true,
+      "map": 1002
+    },
+    "firstAttempt": {
+      "status": "FAIL",
+      "reason": "Probe expected 7 residual EXP after a configured 7 EXP threshold; existing progression correctly spends the threshold. Corrected only the probe and verifier, no runtime code changes."
+    },
+    "result": {
+      "exitCode": 0,
+      "runtimeSeconds": 10.13,
+      "actions": [
+        "login",
+        "create",
+        "select",
+        "enter",
+        "walk",
+        "attack",
+        "pickup",
+        "equip",
+        "unequip",
+        "deposit",
+        "withdraw",
+        "buy",
+        "sell",
+        "jump",
+        "reconnect"
+      ],
+      "lootRevisions": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "level": 2,
+      "residualExperience": 0,
+      "fixtureKillExp": 7,
+      "fixtureKillSilver": 11,
+      "fixtureBuyPrice": 5,
+      "fixtureSellPrice": 2,
+      "finalSilver": 8,
+      "finalPosition": {
+        "map": 1002,
+        "x": 433,
+        "y": 381
+      },
+      "sameLootId": true,
+      "exclusiveInventory": true,
+      "equipmentEmpty": true,
+      "independentPostgresReadback": true,
+      "serverStopped": true,
+      "postgresStopped": true,
+      "ownerServerUnchanged": true
+    },
+    "gaps": {
+      "nativeNpcTravelControl": "MISSING",
+      "nativeCompositionControl": "MISSING",
+      "nativeScrollNpc": "Existing UI always uses Test Guide id 1; combined realm requires Millionaire Lee id 5004.",
+      "tradeAndRebornControls": "Present; not exercised in this run.",
+      "nativeMarketJump": "NOT TESTED in this run",
+      "originalConquerLogin": "BLOCKED",
+      "productionParity": "NOT TESTED"
+    },
+    "fingerprints": {
+      "serverDll": "8ef11841f357bb471f90792f41f306b560fca7111026c6d35371be2550ac0d53",
+      "clientDll": "15682cee3c09dc880570464c1042db291b13a9ec61ccb8752d565eff43b5e156",
+      "proof": "0a23895e586935fbbc989bd06ca8f73de128a32efee6d790d2cc4ac8466eae1a",
+      "snapshotManifest": "97d9325e2cad98b24c149e73c18fbc83a620cb515ddd06069e9c3a09a788c448",
+      "reproductionSources": {
+        "docs/verification/gmtest-combined-native-probe.cs.txt": "d5c1029ef38a905250fee3b72243b36fb3153060727e8ba3c9caff8a1ee600d8",
+        "docs/verification/gmtest-combined-native-probe.csproj.txt": "e93f40d2dee86f9de1b8271b1ab5cef8b2ed6d44a7e5defa84c7437843f65945",
+        "docs/verification/gmtest-combined-native-seed.cs.txt": "13c28101ce2bbc4ed36c11467b2cbbb743dda672c34a0afb0c378e8ff04f3088",
+        "docs/verification/gmtest-combined-native-runner.cjs.txt": "7142eae24a0b895ea438109ae1933efe01d5e38532f72c7ea4faa64c831c405b"
+      }
+    },
+    "reproductionNote": "Archived test-only sources retain their original isolated local fixture paths. Runner is the corrected retry using an already initialized, stopped, isolated test cluster; do not point it at owner data. Account and DB credentials are generated/read only in private local files and never committed. No new project added to solution."
+  }
 }
