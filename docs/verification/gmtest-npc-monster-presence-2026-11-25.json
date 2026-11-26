@@ -193,5 +193,115 @@
       "No graphical native Windows client or original client login, no Market artwork or legacy dialogue redistribution.",
       "No live deployment or production activation."
     ]
+  },
+  "marketTravelRuntime20261126": {
+    "status": "TESTED / MERGED",
+    "scope": "isolated 5517-compatible GMTest; not canonical 5165 placement, original native login or production travel",
+    "source": "f95316a59b1ce6a47ddc7f5b12895b336dfa019b",
+    "merge": "1697440f56664ac64c5aa08e67a3bdc1f921fb26",
+    "testedTree": "726c8fef60cfe84efb65305b436fac29aee7feb0",
+    "pr": 99,
+    "sourceIntake": {
+      "albetrosSqlSha256": "a33b6cf29ee566f5f8bd3742c14a56b73cc6f0016fe66d9a9924c940e9e3b542",
+      "conductress": {
+        "id": 10050,
+        "map": 1002,
+        "x": 435,
+        "y": 440
+      },
+      "controller": {
+        "id": 45,
+        "map": 1036,
+        "x": 215,
+        "y": 220
+      },
+      "reduxReference": {
+        "repo": "dmgciubotaru/Reduxon",
+        "commit": "84d54ee754ca1449b72c5ac330b193000ee03bda",
+        "marketArrival": [
+          211,
+          196
+        ],
+        "twinReturn": [
+          429,
+          378
+        ],
+        "rights": "Fork MIT; upstream rights unresolved. No code/dialogue copied."
+      },
+      "officialPatch5511": "https://co.99.com/content/2011-07-13/20110713214609181.shtml",
+      "officialMarketGuide": "https://co.99.com/guide/guides/market.shtml",
+      "officialController": "https://co.99.com/guide/npcs/marketnpc.shtml",
+      "oldLee": [
+        242,
+        242
+      ],
+      "travelLee": [
+        182,
+        183
+      ],
+      "oldLeeReachable": false,
+      "oldLeeToControllerReachable": false,
+      "altMaps": "newmarket.DMap did not fix old-coordinate route; market.DMap overlay parser rejected scene bounds. Neither indexed for 1036. No parser relaxation.",
+      "physicalCardinalSteps": [
+        70,
+        41,
+        68
+      ],
+      "physicalRoute": "Twin City entry→Conductress→Market arrival→Lee approach→Controller approach→Twin City return."
+    },
+    "ci": {
+      "run": 45871525271,
+      "job": 140087872128,
+      "conclusion": "success",
+      "checkout": "d222467c426a47b83b8fc3a55f5e06d8e6e5bba9",
+      "dotnetTests": 193,
+      "scrollCases": 4,
+      "syntheticCollision": true,
+      "artifact": 15141574924,
+      "artifactBytes": 1069619,
+      "artifactDigest": "f2734ed7ec7d5833f20c5ac555a2a9c1ab66aba6da1e9d45b13afccdb79f37c2",
+      "archiveEntries": 34,
+      "archiveSha256": "4ff321d255e1db94b925ceaebfb46ca7b72415a4033f78a20f5ecfed5f2dde83",
+      "initialFailureRun": 45871227792,
+      "initialFailure": "Chrome Twin City travel start; WorldView omitted mapId. Fixed projection and refresh, not collision or item rules."
+    },
+    "windows": {
+      "status": "PASS",
+      "sourceFilesVerified": 92,
+      "sourceFilesExpected": 92,
+      "buildWarnings": 0,
+      "buildErrors": 0,
+      "physicalMapRoute": [
+        1002,
+        1036,
+        1002
+      ],
+      "chromeFamilies": [
+        "Meteor",
+        "DragonBall"
+      ],
+      "serverProcess": true,
+      "actualPostgreSQL": true,
+      "realHeadlessChrome": true,
+      "inventoryBeforeAfter": 16,
+      "packCount": 7,
+      "newUnits": 10,
+      "unchangedFillers": 6,
+      "loginPersistence": true,
+      "returnPosition": [
+        429,
+        378
+      ],
+      "elapsedSeconds": 197.62,
+      "exitCode": 0,
+      "serverSha256": "18b6a44803f8ba688f233ba2162b406992cd1cbe13f1168c5aedcc7493cfe53d",
+      "proofSha256": "7b24154180f5e97e693444af04a03ec3fd3717655772c5206bd5101016f76295",
+      "probeSha256": "48d773124790f38059fc2643275b940a6429ade7edf5a81684fe1742802b8e55",
+      "seedSha256": "0c182d594b7c34e19aa916ea07c1ed44b1882631c38cdab57d6421bbb0b4c8fb",
+      "chromeProbeSha256": "8d888c0d9d3bd0fb7a0a25d9f4d4cc716297aa5bd1cfe21534957dac25d62a60",
+      "manifestSha256": "90da985458908f96ccbc7ed56805a57d4fd05f8bbd0cc2b16c748c01937dda37",
+      "routesSha256": "6484578eeb332a19f7af319442e3b7412ebc4559105f327370d777cc6434d8e5",
+      "cleanup": "Both initial failed and corrected isolated server/database processes stopped; owner server unchanged."
+    }
   }
 }
