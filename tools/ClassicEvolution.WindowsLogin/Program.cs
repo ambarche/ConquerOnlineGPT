@@ -74,6 +74,9 @@ internal sealed partial class LoginForm : Form
     private bool _retainedShieldAvailable,_shieldActive;
     private bool _retainedCureAvailable;
     private int? _playerHp,_playerMaxHp;
+    private Guid? _deathId;
+    private bool _reviveReady;
+    private readonly Button _revive = new() { Text="Revive", AutoSize=true, Visible=false };
     private readonly Label _rewardLabel = new() { AutoSize=true };
     private readonly Button _attack = new() { Text="Attack Test Monster", AutoSize=true };
     private readonly Button _refreshCombat = new() { Text="Refresh Combat", AutoSize=true };
@@ -274,10 +277,11 @@ internal sealed partial class LoginForm : Form
         _npcTalk.Click+=async (_,_)=>{if(_npcChoice.SelectedItem is VisibleNpc npc) await CommandAsync("interactNpc",new {action="interactNpc",entityId=npc.Id});};
         _npcTravel.Click+=async (_,_)=>{if(_travelDestination is not null) await CommandAsync("travelNpc",new {action="travelNpc"});};
         _npcClose.Click+=async (_,_)=>await CommandAsync("closeNpc",new {action="closeNpc"});
-        _combatPanel.Controls.AddRange([_monsterLabel,_rewardLabel,_playerVitals,_retainedCure,_retainedShield,_shieldState,_retainedStigma,_stigmaState,_attack,_refreshCombat]);
+        _combatPanel.Controls.AddRange([_monsterLabel,_rewardLabel,_playerVitals,_revive,_retainedCure,_retainedShield,_shieldState,_retainedStigma,_stigmaState,_attack,_refreshCombat]);
         _retainedStigma.Click += async (_,_) => await CommandAsync("useTestRetainedStigma",new {action="useTestRetainedStigma"});
         _retainedShield.Click += async (_,_) => await CommandAsync("useTestRetainedMagicShield",new {action="useTestRetainedMagicShield"});
         _retainedCure.Click += async (_,_) => await CommandAsync("useTestRetainedCure",new {action="useTestRetainedCure"});
+        _revive.Click += async (_,_) => { if (_reviveReady && _deathId is Guid deathId) await CommandAsync("revive",new {action="revive",deathId}); };
         panel.Controls.Add(_combatPanel);
         _itemsPanel.Controls.AddRange([new Label { Text="Reserved ground items",AutoSize=true },_groundChoice,_pickup,
             _inventoryStatus,_inventoryList,_refreshItems,_scrollTalk,_packMeteor,_unpackMeteor,_packDb,_unpackDb]);
@@ -439,7 +443,7 @@ internal sealed partial class LoginForm : Form
         StopRoute();
         _retainedStigmaAvailable=_stigmaActive=false; _stigmaState.Text="";
         _retainedShieldAvailable=_shieldActive=false; _shieldState.Text="";
-        _retainedCureAvailable=false; _playerHp=_playerMaxHp=null; _playerVitals.Text="";
+        _retainedCureAvailable=false; _playerHp=_playerMaxHp=null; _playerVitals.Text=""; _deathId=null; _reviveReady=false;
         _combatAvailable=false; _monster=null; _silver=null; _lastDrop=null; _ownedDrops.Clear();
         ClearNpcDialogue(); _npcChoice.Items.Clear();
         _compositionAvailable=false; _compositionDonor.Items.Clear(); _compositionConfirm.Checked=false;
@@ -541,7 +545,7 @@ internal sealed partial class LoginForm : Form
     {
         _monster=null; _guidePosition=null;
         ReadNpcs(view);
-        _playerHp=_playerMaxHp=null; _shieldActive=false; _stigmaActive=false;
+        _playerHp=_playerMaxHp=null; _shieldActive=false; _stigmaActive=false; _deathId=null; _reviveReady=false;
         if(view.ValueKind==JsonValueKind.Object && view.TryGetProperty("playerVitals",out var vitals))
         {
             _stigmaActive=vitals.TryGetProperty("testStigmaActive",out var stigma) && stigma.ValueKind==JsonValueKind.True;
@@ -549,6 +553,11 @@ internal sealed partial class LoginForm : Form
             _shieldActive=vitals.TryGetProperty("testMagicShieldActive",out var shield) && shield.ValueKind==JsonValueKind.True;
             _shieldState.Text=_shieldActive?"Magic Shield: Active":"Magic Shield: Inactive";
             _playerHp=vitals.GetProperty("health").GetInt32(); _playerMaxHp=vitals.GetProperty("maxHealth").GetInt32();
+            if (_playerHp==0 && vitals.TryGetProperty("deathId",out var death) && death.ValueKind==JsonValueKind.String && death.TryGetGuid(out Guid deathId))
+            {
+                _deathId=deathId;
+                _reviveReady=vitals.TryGetProperty("reviveReady",out var ready) && ready.ValueKind==JsonValueKind.True;
+            }
             _playerVitals.Text=$"HP {_playerHp}/{_playerMaxHp}"+(_playerHp==0?" — Defeated.":"");
         }
         ReadPeers(view);
@@ -616,7 +625,7 @@ internal sealed partial class LoginForm : Form
             throw new InvalidDataException("Unexpected world position.");
         _map.SetViewport(view, x, y, _map.MapId);
         if (_map.MapId == 1002) _terrain.SetPeers(_map.PeerPositions);
-        ReadPeers(view); ReadNpcs(view);
+        ReadMonsters(view);
     }
 
     private void UpdateCombatLabels()
@@ -803,13 +812,15 @@ internal sealed partial class LoginForm : Form
         _rebornExecute.Enabled=_rebornClass.Enabled && _rebornCount.HasValue && _rebornConfirm.Checked && _rebornClass.SelectedItem is string;
         _combatPanel.Visible=_inWorld && (_combatAvailable || _playerHp.HasValue);
         _playerVitals.Visible=_inWorld && _playerHp.HasValue;
+        _revive.Visible=_inWorld && _playerHp==0 && _deathId.HasValue;
+        _revive.Enabled=connected && _revive.Visible && _reviveReady;
         _retainedCure.Visible=_inWorld && _retainedCureAvailable && _playerHp.HasValue;
         _retainedCure.Enabled=connected && _retainedCure.Visible && _playerHp>0 && _playerHp<_playerMaxHp;
         _retainedShield.Visible=_shieldState.Visible=_inWorld && _retainedShieldAvailable && _playerHp.HasValue;
         _retainedShield.Enabled=connected && _retainedShield.Visible && _playerHp>0 && !_shieldActive;
         _retainedStigma.Visible=_stigmaState.Visible=_inWorld && _retainedStigmaAvailable && _playerHp.HasValue;
         _retainedStigma.Enabled=connected && _retainedStigma.Visible && _playerHp>0 && !_stigmaActive;
-        _attack.Enabled=connected && _inWorld && _monster is { Health: >0 };
+        _attack.Enabled=connected && _inWorld && _playerHp!=0 && _monster is { Health: >0 };
         _refreshCombat.Enabled=connected && _inWorld && (_combatAvailable || _playerHp.HasValue);
         _itemsPanel.Visible=_inWorld && _inventoryCapacity.HasValue;
         _groundChoice.Enabled=connected && _inWorld && _inventoryCapacity.HasValue;
@@ -859,8 +870,8 @@ internal sealed partial class LoginForm : Form
         _sell.Text=_sellPrice is long sale?$"Sell Selected Item ({sale} Silver)":"Sell Selected Item";
         _warehouseGuide.Text=_guidePosition is Point guide ? $"Visit Test Guide ({guide.X}, {guide.Y}) to move items." : "Visit Test Guide to move items.";
         _jumpPanel.Visible=_inWorld && _jumpEnabled;
-        _jump.Enabled=_jumpX.Enabled=_jumpY.Enabled=connected && _inWorld && _jumpEnabled && _map.HasView;
-        foreach (var button in _moves.Values) button.Enabled = connected && _inWorld && _movementEnabled && _map.HasView;
+        _jump.Enabled=_jumpX.Enabled=_jumpY.Enabled=connected && _inWorld && _jumpEnabled && _map.HasView && _playerHp!=0;
+        foreach (var button in _moves.Values) button.Enabled = connected && _inWorld && _movementEnabled && _map.HasView && _playerHp!=0;
     }
 
     private async Task CommandAsync(string action, object command, bool routeStep = false)
@@ -952,9 +963,15 @@ internal sealed partial class LoginForm : Form
                     _status.Text="Retained Cure applied."; break;
                 case ("useTestRetainedCure","RetainedCureDenied"):
                     _status.Text="Retained Cure unavailable."; break;
+                case ("revive","PlayerRevived"):
+                    ClearNpcDialogue(); ClearReborn();
+                    ShowWorld(value);
+                    await ReadCombatRewardsAsync(socket,deadline.Token);
+                    _status.Text="Revived."; break;
+                case ("revive","ReviveDenied"):
+                    _status.Text=value.GetProperty("message").GetString() ?? "Revive unavailable."; break;
                 case ("worldView","WorldView"):
                     ApplyPeerViewport(value);
-                    ReadMonsters(value.GetProperty("viewport"));
                     await ReadCombatRewardsAsync(socket,deadline.Token);
                     _status.Text="Combat refreshed."; break;
                 case ("pickupItem","ItemPickedUp"):

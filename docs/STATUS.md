@@ -1,3 +1,7 @@
+## Combined realm native revive — IMPLEMENTED, TEST PENDING (2026-11-26)
+
+- D-073 reuse existing World death ID, delay, lease rotation, revive destination and Browser `revive` operation. Windows lacked a Revive control; now consumes the existing authoritative viewport and exposes a gated button, updates vitals through existing polling, and disables walking/jumping/attack while defeated. No new gameplay owner or rules. Physical injured-Market denial and death/revive/reentry still require acceptance before merge.
+
 ## GMTest combined retained Cure/Stigma — TESTED / MERGED (2026-11-26)
 
 - D-073 FIND/REUSE/FIX/ADAPT: existing World vitals, stationary monster attacks, Cure/Stigma shared cooldown, and revive are reused. Combined hunting accepts only explicitly configured attack/revive and Cure/Stigma (other retained effects/chase remain blocked). Twin City-only retained casts and vitals projection; durable Characters authorization remains unchanged. Both clients' Reborn wording now describes optional skill/equipment effects. No new gameplay owner, production values, dependencies, legacy code or assets.
