@@ -1,3 +1,7 @@
+## Browser motion continuity correction — IMPLEMENTED / TEST PENDING (2026-11-26)
+
+- Owner reports walk snapping, fast Jump and inconsistent click targeting. D-073: reuse existing native 500 ms presentation-only animation and already verified local jump atlas, do not change World movement legality, timing or range. Browser pointer routes now wait for the preceding visual step, interpolate accepted endpoints including Jump, and resolve entity hits by projected tile rather than overlapping hit boxes. Visible collision bounds explicit. No claim of measured original 5165 cadence; current radius/cooldown remain diagnostic. Real browser terrain probe and CI pending before merge; existing owner session unchanged.
+
 ## Owner screenshot acceptance — Pheasant browser preview (2026-11-26)
 
 - Owner supplied screenshot of live Ambaroski GMTest: authenticated Water Taoist level 1, EXP 0, Twin City (432,381), status "Moved.", visible terrain, player preview, Pheasant (Test) model and HP bar, "Test Monster defeated." combat message, open Test Guide dialogue. Confirms visible owner world entry, changed position, monster presentation and interaction outputs; screenshot alone does not establish which input produced movement or manually verify Ctrl-click. No image or account data committed.
