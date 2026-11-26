@@ -149,5 +149,45 @@ public sealed partial class BrowserLoginHttpTests
         Assert.Equal(16,wireItems.ReadInventory(owner)!.Length);
         Assert.Equal(10,wireItems.ReadInventory(owner)!.Count(i=>i.Template==rule.Input));
         await socket.CloseAsync(WebSocketCloseStatus.NormalClosure,"fixture complete",ct);
+
+        // Reuse the exact wire outputs and the existing Chrome probe. No
+        // additional seed, transaction or gameplay path is introduced.
+        if(!string.IsNullOrEmpty(Environment.GetEnvironmentVariable("GMTEST_CHROME_BIN")))
+        {
+            var before=wireItems.ReadInventory(owner)!;
+            var beforeUnits=before.Where(i=>i.Template==rule.Input).Select(i=>i.ItemId).ToArray();
+            var unchanged=before.Where(i=>i.Template!=rule.Input).OrderBy(i=>i.ItemId).ToArray();
+            var uiWorld=new WorldSessionRegistry(TwinCityWorldEntryLoader.ValidatePortalForGmtest(floor,4,4),floor,
+                enableTestEntities:true,enableTestCombat:true,createTestDrop:wireItems.TryCreateDrop);
+            int uiPort=FindAvailablePort();
+            await using var uiHost=await BrowserLoginHost.StartAsync(uiPort,auth,tickets,characters,worldRegistry:uiWorld,
+                items:wireItems,testInventoryCapacity:16,testScrollConversion:true);
+            string workspace=Environment.GetEnvironmentVariable("GITHUB_WORKSPACE")
+                ?? throw new InvalidOperationException("Browser probe workspace required.");
+            var start=new System.Diagnostics.ProcessStartInfo("node")
+            {
+                UseShellExecute=false, RedirectStandardOutput=true, RedirectStandardError=true
+            };
+            start.ArgumentList.Add(Path.Combine(workspace,"tests","ClassicEvolution.Accounts.Tests","npc-browser-probe.cjs"));
+            start.Environment["CQ_SCROLL_URL"]=$"http://127.0.0.1:{uiPort}/login";
+            start.Environment["CQ_SCROLL_LOGIN"]=login;
+            start.Environment["CQ_SCROLL_PASSWORD"]=password;
+            start.Environment["CQ_SCROLL_FAMILY"]=family.ToString();
+            using var browser=System.Diagnostics.Process.Start(start) ?? throw new InvalidOperationException("Browser probe did not start.");
+            var stdout=browser.StandardOutput.ReadToEndAsync();
+            var stderr=browser.StandardError.ReadToEndAsync();
+            using var timeout=new CancellationTokenSource(TimeSpan.FromSeconds(75));
+            try { await browser.WaitForExitAsync(timeout.Token); }
+            finally { if(!browser.HasExited) browser.Kill(entireProcessTree:true); }
+            string output=await stdout, errors=await stderr;
+            Assert.True(browser.ExitCode==0,"Chrome scroll conversion probe failed: "+errors);
+            Assert.Contains("SCROLL_CHROME_PASS "+family,output);
+            await using var reopened=await PostgresItemStore.OpenAsync(connection,"gmtest");
+            var after=reopened.ReadInventory(owner)!;
+            Assert.Equal(16,after.Length);
+            Assert.Equal(10,after.Count(i=>i.Template==rule.Input));
+            Assert.Empty(after.Select(i=>i.ItemId).Intersect(beforeUnits));
+            Assert.Equal(unchanged,after.Where(i=>i.Template!=rule.Input).OrderBy(i=>i.ItemId).ToArray());
+        }
     }
 }

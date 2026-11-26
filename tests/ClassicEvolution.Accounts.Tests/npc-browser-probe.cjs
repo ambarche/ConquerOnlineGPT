@@ -36,6 +36,65 @@ async function main(){
       return {call,ev,until,click,mouse};
     }
     const {call,ev,until,click,mouse}=await connectPage(pages.find(p=>p.type==='page').webSocketDebuggerUrl);
+    if(process.env.CQ_SCROLL_URL){
+      const family=process.env.CQ_SCROLL_FAMILY;
+      assert(['Meteor','DragonBall'].includes(family),'valid scroll fixture family');
+      const other=family==='Meteor'?'DragonBall':'Meteor';
+      const hidden="document.querySelector('#scroll-conversion').hidden";
+      const idle="document.querySelector('#item-panel').dataset.state==='idle'";
+      const button=(f,d)=>'button[data-scroll-family="'+f+'"][data-scroll-direction="'+d+'"]';
+      const disabled=(f,d)=>"document.querySelector("+JSON.stringify(button(f,d))+").disabled";
+      const count=n=>idle+" && document.querySelector('#inventory-heading').textContent==='Inventory ("+n+"/16)'";
+      const ids=()=>ev("Array.from(document.querySelectorAll('#inventory-items li[data-item-id]'),e=>e.dataset.itemId).sort()");
+      async function login(){
+        await call('Page.navigate',{url:process.env.CQ_SCROLL_URL});
+        await until("!!document.querySelector('#login-form')",'scroll login page');
+        await ev("document.querySelector('[name=login]').value="+JSON.stringify(process.env.CQ_SCROLL_LOGIN)+";document.querySelector('[name=password]').value="+JSON.stringify(process.env.CQ_SCROLL_PASSWORD));
+        await click('#login-form button');
+        await until("document.querySelector('#status').textContent==='Character ready to select.'",'scroll authentication');
+        await click('#select-character');
+        await until("!document.querySelector('#enter-world').hidden",'scroll character selected');
+        await click('#enter-world');
+        await until("!document.querySelector('#world-view').hidden && !!document.querySelector('[data-npc-id]')",'scroll world entry');
+      }
+      await login();
+      await until(count(16)+' && '+hidden,'initial inventory and hidden conversion');
+      const before=await ids();
+      await click('[data-npc-id="1"]');
+      await until("document.querySelector('#status').textContent.includes('NPC unavailable') && "+hidden,'far dialogue denied');
+      await click('[data-direction=east]');
+      await until("document.querySelector('#world-map').dataset.playerX==='5' && !document.querySelector('[data-direction=east]').disabled",'approach guide');
+      await click('[data-npc-id="1"]');
+      await until('!'+hidden+' && !'+disabled(family,'Pack')+' && '+disabled(family,'Unpack'),'only pack enabled');
+      assert(await ev(disabled(other,'Pack')+' && '+disabled(other,'Unpack')),'wrong family controls disabled');
+      await click('#npc-close');
+      await until(hidden,'closing hides conversion');
+      await click('[data-npc-id="1"]');
+      await until('!'+hidden+' && !'+disabled(family,'Pack'),'reopen guide');
+      await click(button(family,'Pack'));
+      await until(count(7)+' && '+disabled(family,'Pack')+' && !'+disabled(family,'Unpack')+" && document.querySelector('#item-status').textContent==='Scroll conversion completed.'",'pack reduces 16 to 7');
+      const packed=await ids();
+      assert(packed.length===7 && packed.filter(id=>before.includes(id)).length===6,'ten inputs consumed, six fillers unchanged');
+      await click('[data-direction=west]');
+      await until(hidden+" && document.querySelector('#world-map').dataset.playerX==='4' && !document.querySelector('[data-direction=west]').disabled",'movement closes conversion');
+      await click('[data-direction=east]');
+      await until("document.querySelector('#world-map').dataset.playerX==='5' && !document.querySelector('[data-direction=east]').disabled",'return to guide');
+      await click('[data-npc-id="1"]');
+      await until('!'+hidden+' && !'+disabled(family,'Unpack'),'unpack available only after fresh dialogue');
+      await click(button(family,'Unpack'));
+      await until(count(16)+' && !'+disabled(family,'Pack')+' && '+disabled(family,'Unpack')+" && document.querySelector('#item-status').textContent==='Scroll conversion completed.'",'unpack restores 16');
+      const restored=await ids();
+      assert(restored.length===16 && restored.filter(id=>packed.includes(id)).length===6 && restored.filter(id=>before.includes(id)).length===6,'ten fresh units, six unchanged fillers');
+      await click('#leave-world');
+      await until(hidden+" && document.querySelector('#world-view').hidden",'leave hides conversion');
+      await login();
+      await until(count(16)+' && '+hidden,'fresh login reads durable inventory');
+      assert(JSON.stringify(await ids())===JSON.stringify(restored),'restored identities persist');
+      await click('#leave-world');
+      await until("document.querySelector('#world-view').hidden",'scroll probe exits world');
+      console.log('SCROLL_CHROME_PASS '+family+' 10:1:10, dialogue gates, inventory identity and fresh login');
+      return;
+    }
     if(process.env.CQ_TRAINING_URL){
       await call('Page.navigate',{url:process.env.CQ_TRAINING_URL});
       await until("!!document.querySelector('#login-form')",'Training Ground login');
