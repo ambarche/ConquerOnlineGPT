@@ -1,3 +1,8 @@
+## GMTest combined retained Cure/Stigma — IMPLEMENTED / NOT YET TESTED (2026-11-26)
+
+- D-073 FIND/REUSE/FIX/ADAPT: existing World vitals, stationary monster attacks, Cure/Stigma shared cooldown and existing revive are reused. Combined hunting accepts only explicitly configured attack/revive and Cure/Stigma (other retained effects/chase remain blocked). Twin City-only retained casts and vitals projection; existing durable Characters authorization remains unchanged. Reborn wording now describes optional skill/equipment effects. Added deterministic map/lease/cooldown regression; no new gameplay values, data, dependencies or owners. No runtime or GUI acceptance yet; do not merge/promote before testing.
+- Next exact task: run targeted regression/CI and real PostgreSQL, WinForms and Chrome acceptance of active retained Cure/Stigma after first Reborn; verify recovery, cooldown, denied unlearned skills/Market and reconnect. Original client and production gameplay remain separate gates.
+
 ## GMTest Windows and Browser Market Jump — TESTED (2026-11-26)
 
 - D-073 FIND/REUSE/FIX/ADAPT: reused existing World.TryTestJump, Characters position persistence, Windows Jump controls, NPC travel and Chrome collision-canvas click path. No runtime changes, no new gameplay engine or params. Exact 96/96 source/config blob matches; server and Windows Release builds 0 warnings/errors after removing unused scroll-probe local functions (test-only build failure). Prior PR #104 CI 45884883111 (193 checks) still applies to unchanged runtime, not rerun for evidence-only checkpoint.

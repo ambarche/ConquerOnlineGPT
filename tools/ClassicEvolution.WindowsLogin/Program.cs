@@ -221,7 +221,7 @@ internal sealed partial class LoginForm : Form
             new Label { Text = "Character name", AutoSize = true }, _name,
             new Label { Text = "Class", AutoSize = true }, _class, _create, _select, _enter, _leave, _scene,
             new Label { Text = "GMTest Windows prototype. No original-client protocol.", AutoSize = true }]);
-        _rebornPanel.Controls.AddRange([new Label { Text="GMTest Reborn (character only)", AutoSize=true },
+        _rebornPanel.Controls.AddRange([new Label { Text="GMTest Reborn (enabled fixtures may return equipment and retain eligible skills)", AutoSize=true },
             _rebornStatus, _rebornTalk, _rebornClass, _rebornConfirm, _rebornExecute, _rebornRefresh]);
         panel.Controls.Add(_rebornPanel);
         _taoistChoice.Items.AddRange(new object[]{"WaterTaoist","FireTaoist"}); _taoistChoice.SelectedIndex=0;

@@ -18,6 +18,60 @@ namespace ClassicEvolution.Accounts.Tests;
 
 public sealed partial class BrowserLoginHttpTests
 {
+    [Fact]
+    public void CombinedMarketRetainedSkillsReuseVitalsCooldownAndMapFence()
+    {
+        using var twinBytes=new MemoryStream(BuildSpawnFloorFixture(null,972u));
+        using var marketBytes=new MemoryStream(BuildSpawnFloorFixture(null,384u));
+        var twin=DMapFloor.Read(twinBytes);
+        var market=DMapFloor.Read(marketBytes);
+        var entry=TwinCityWorldEntryLoader.ValidatePortalForGmtest(twin,430,380);
+        var arrival=TwinCityWorldEntryLoader.ValidateMarketTravelForGmtest(twin,market);
+        var positions=new Dictionary<Guid,CharacterWorldPosition>();
+        var clock=new RespawnTestClock();
+        var interval=TimeSpan.FromSeconds(2);
+        var cooldown=TimeSpan.FromSeconds(4);
+        WorldSessionRegistry Create(TimeSpan? revive)=>new(entry,twin,true,true,
+            testKillExperience:7,settleCombined:(_,_)=>throw new InvalidOperationException("Nonlethal test must not settle rewards."),
+            clock:clock,testAttackInterval:interval,testReviveDelay:revive,
+            testSkillCooldown:cooldown,testRetainedCureHp:1,testStigmaDuration:TimeSpan.FromSeconds(5),
+            readPosition:id=>positions.GetValueOrDefault(id),savePosition:(id,pos)=>positions[id]=pos,
+            marketTravelCollision:market,enableMarketHunting:true,enableMarketTestGuide:true);
+        Assert.Throws<ArgumentException>(()=>Create(null));
+        var world=Create(interval);
+        Guid id=Guid.NewGuid();
+        Assert.True(world.TryEnter(id,Guid.NewGuid(),out var lease));
+        var monster=Assert.Single(world.GetViewport(lease)!.Entities,e=>e.Kind==WorldEntityKind.Monster);
+        Assert.Null(world.TryTestRetainedCure(lease,true)); // full HP
+        Assert.Null(world.TryTestRetainedStigma(lease,false)); // unauthorized
+        Assert.True(world.TryMove(lease,"south",out lease));
+        clock.Advance(interval);
+        Assert.NotNull(world.TickTestMonsterAi());
+        Assert.Equal(2,world.GetViewport(lease)!.PlayerVitals!.Health);
+        Assert.Null(world.TryTestRetainedCure(lease,false));
+        Assert.Equal(3,world.TryTestRetainedCure(lease,true)!.Health);
+        Assert.Null(world.TryTestRetainedStigma(lease,true)); // shared cooldown
+        clock.Advance(cooldown);
+        Assert.True(world.TryTestRetainedStigma(lease,true)!.TestStigmaActive);
+        Assert.Null(world.TryTestRetainedStigma(lease,true));
+        Assert.Equal(2,world.TryTestMonsterHit(lease,monster.Id)!.Damage);
+        Assert.True(world.Leave(lease));
+        positions[id]=new(arrival.MapId,arrival.X,arrival.Y);
+        Assert.True(world.TryEnter(id,Guid.NewGuid(),out var marketLease));
+        Assert.Null(world.GetViewport(marketLease)!.PlayerVitals);
+        Assert.Null(world.TryTestRetainedStigma(lease,true)); // stale lease
+        clock.Advance(TimeSpan.FromSeconds(5));
+        Assert.Null(world.TryTestRetainedStigma(marketLease,true));
+        Assert.Null(world.TryTestRetainedCure(marketLease,true));
+        Assert.Null(world.TryTestMonsterHit(marketLease,monster.Id));
+        Assert.Null(world.TickTestMonsterAi());
+        Assert.True(world.Leave(marketLease));
+        positions[id]=new(entry.MapId,entry.X,entry.Y);
+        Assert.True(world.TryEnter(id,Guid.NewGuid(),out var returned));
+        Assert.False(world.GetViewport(returned)!.PlayerVitals!.TestStigmaActive);
+        Assert.NotNull(world.TryTestRetainedStigma(returned,true));
+    }
+
     [Theory]
     [InlineData(ScrollFamily.Meteor,false)]
     [InlineData(ScrollFamily.DragonBall,false)]
