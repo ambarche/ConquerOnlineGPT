@@ -344,8 +344,8 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                                     response = JsonSerializer.Serialize(new { status = "Error", message = "Select a training Taoist outside the world." });
                                     break;
                                 }
-                                var specialized = await world.TryRunOutOfWorldAsync(trainingId, () =>
-                                    characters.TrySpecializeTaoistAsync(session.AccountId, trainingId, specialization, context.RequestAborted));
+                                var specialized = await ExecuteTaoistSpecializationAsync(world, characters,
+                                    session.AccountId, trainingId, specialization, context.RequestAborted);
                                 response = specialized is null
                                     ? JsonSerializer.Serialize(new { status = "Error", message = "Taoist specialization requires level 40 and an unadvanced training Taoist." })
                                     : JsonSerializer.Serialize(new { status = "TaoistSpecialized", character = ToBrowserCharacter(specialized) });
@@ -871,6 +871,12 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                     : new { health = vitals.Health, maxHealth = vitals.MaxHealth, defeated = vitals.Defeated, testMagicShieldActive = vitals.TestMagicShieldActive, testStigmaActive = vitals.TestStigmaActive, testStarOfAccuracyActive = vitals.TestStarOfAccuracyActive } }
             : projection;
     }
+
+    private static Task<GameCharacter?> ExecuteTaoistSpecializationAsync(WorldSessionRegistry world,
+        PostgresCharacterStore characters, string accountId, Guid characterId, PlayableClass chosenClass,
+        CancellationToken cancellationToken) =>
+        world.TryRunOutOfWorldAsync(characterId, () =>
+            characters.TrySpecializeTaoistAsync(accountId, characterId, chosenClass, cancellationToken));
 
     private static Task<GameCharacter?> ExecuteRebornAsync(WorldSessionRegistry world,
         PostgresCharacterStore characters, string accountId, Guid characterId, int expectedRebirths,
