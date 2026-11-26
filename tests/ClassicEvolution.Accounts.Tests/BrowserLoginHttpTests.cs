@@ -2771,7 +2771,7 @@ public sealed partial class BrowserLoginHttpTests
         await Phase(2,async(a,b)=>
         {
             var ground=(await Command(a,new{action="listGroundDrops"},"GroundDrops")).GetProperty("drops").EnumerateArray();
-            AssertScroll(Assert.Single(ground.Where(x=>x.GetProperty("id").GetGuid()==scroll)));
+            AssertScroll(Assert.Single(ground,x=>x.GetProperty("id").GetGuid()==scroll));
             AssertScroll((await Command(a,new{action="pickupItem",itemId=scroll},"ItemPickedUp")).GetProperty("item"));
             AssertScroll(Assert.Single(await List(a,"listInventory","Inventory")));
             await Move(a,scroll,0,true,"EquipmentDenied");
@@ -2794,8 +2794,8 @@ public sealed partial class BrowserLoginHttpTests
         {
             var received=await List(b,"listInventory","Inventory");
             Assert.Equal(2,received.Length);
-            AssertScroll(Assert.Single(received.Where(x=>x.GetProperty("id").GetGuid()==scroll)));
-            AssertUpgraded(Assert.Single(received.Where(x=>x.GetProperty("id").GetGuid()==firstId)),11);
+            AssertScroll(Assert.Single(received,x=>x.GetProperty("id").GetGuid()==scroll));
+            AssertUpgraded(Assert.Single(received,x=>x.GetProperty("id").GetGuid()==firstId),11);
             Assert.Empty(await List(a,"listInventory","Inventory"));
         });
         await using var verify = new NpgsqlConnection(connection);
