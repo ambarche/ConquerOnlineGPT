@@ -1,0 +1,26 @@
+using ClassicEvolution.Accounts;
+using ClassicEvolution.Authentication;
+using ClassicEvolution.Characters;
+using ClassicEvolution.Economy;
+using ClassicEvolution.Items.Postgres;
+using System.Text.Json;
+var conn=Environment.GetEnvironmentVariable("CLASSIC_EVOLUTION_GMTEST_DATABASE")??throw new Exception("Missing DB");
+await using var accounts=await PostgresAccountStore.OpenAsync(conn,"gmtest");
+await using var chars=await PostgresCharacterStore.OpenAsync(conn,"gmtest");
+await using var items=await PostgresItemStore.OpenAsync(conn,"gmtest");
+await using var silver=await PostgresSilverLedger.OpenAsync(conn,"gmtest");
+if(args[0]=="seed"){
+ var token=Guid.NewGuid().ToString("N");var login="native-"+token[..12];var password=Guid.NewGuid().ToString("N");
+ var owner=await accounts.CreateAsync(login,new Pbkdf2PasswordHasher().Hash(password));
+ File.WriteAllText(args[1],JsonSerializer.Serialize(new Fixture(login,password,owner)));Console.WriteLine("NATIVE_ACCOUNT_SEEDED");
+}else{
+ var f=JsonSerializer.Deserialize<Fixture>(File.ReadAllText(args[1]))!;
+ using var doc=JsonDocument.Parse(File.ReadAllText(args[2]));var p=doc.RootElement;var id=p.GetProperty("characterId").GetGuid();
+ var character=await chars.SelectAsync(f.AccountId,id)??throw new Exception("Missing character");
+ var inv=items.ReadInventory(id)!;var position=chars.ReadGmtestPosition(id);
+ if(character.Level!=2||character.Experience!=0||silver.ReadBalance(id)!=6||inv.Length!=1||inv[0].ItemId!=p.GetProperty("lootId").GetGuid()||
+ inv[0].Revision!=p.GetProperty("revisions")[1].GetInt64()||inv[0].Plus!=1||inv.Any(i=>i.ItemId==p.GetProperty("donorId").GetGuid())||items.ReadEquipment(id)!.Length!=0||
+ position!=new CharacterWorldPosition(1002,p.GetProperty("x").GetInt32(),p.GetProperty("y").GetInt32()))throw new Exception("Durability failed");
+ Console.WriteLine("NATIVE_POSTGRES_PASS sameLoot=true equipmentEmpty=true level=2 exp=0 silver=6 plus=1 donorConsumed=true positionPersisted=true");
+}
+record Fixture(string Login,string Password,string AccountId);

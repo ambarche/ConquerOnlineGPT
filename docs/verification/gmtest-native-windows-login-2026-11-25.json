@@ -224,5 +224,83 @@
       "No Market artwork, canonical 5165 travel layout, composition GUI, native trade/Reborn reacceptance or live deployment claimed."
     ],
     "reproductionNote": "Archived test-only sources use separate disposable cluster and local pinned map data. Reuse the existing probe project and regenerate routes through the existing seed routes mode; no credentials or assets committed."
+  },
+  "compositionWindows20261126": {
+    "status": "TESTED / MERGED (bounded native GUI)",
+    "pr": 104,
+    "source": "11d0412862322eb61a52ae77a349f56082b73985",
+    "finalSource": "c5f7064c99aa457652148952e7adaa1e9e674a4a",
+    "merge": "e2b6e98da538fa428cb247910a8dd9bb7b15012e",
+    "tree": "45e222b7d9784a4180f3a5e8b0cbbe71841876dd",
+    "ci": {
+      "run": 45884883111,
+      "job": 140132997962,
+      "checkout": "0c6669ad1b12881ae3f863b12126c1d70b4b90a0",
+      "conclusion": "success",
+      "dotnetTests": 193,
+      "windowsBuild": true,
+      "artifact": 15149270747,
+      "artifactBytes": 1077781,
+      "artifactDigest": "fd1d837e842b199ca88ee765fadadb2403fce72e62b5857c1075a0a4aa895a29",
+      "archiveEntries": 34,
+      "archiveSha256": "e45d3703be20b292c5f6133469c5fab9fc619cdc75e7668a83c1c0a4af1189ae"
+    },
+    "windows": {
+      "device": "Ambaroski",
+      "sourceFilesVerified": 96,
+      "expected": 96,
+      "buildWarnings": 0,
+      "buildErrors": 0,
+      "actualWinForms": true,
+      "actualControlEvents": true,
+      "realPostgreSQL": true,
+      "realServerProcess": true,
+      "pinnedLocal5517Collision": true,
+      "map": 1002,
+      "earnedTarget": true,
+      "purchasedDonor": true,
+      "inventoryBefore": 2,
+      "inventoryAfter": 1,
+      "revisionBefore": 0,
+      "revisionAfter": 1,
+      "plus": 1,
+      "selfDonorDisabled": true,
+      "confirmationRequired": true,
+      "farDenied": true,
+      "denialPreservedBothItems": true,
+      "donorConsumed": true,
+      "reconnect": true,
+      "independentPostgresReadback": true,
+      "level": 2,
+      "residualExperience": 0,
+      "silver": 6,
+      "position": [
+        432,
+        381
+      ],
+      "exitCode": 0,
+      "runtimeSeconds": 166.99,
+      "serverStopped": true,
+      "postgresStopped": true,
+      "ownerServerUnchanged": true
+    },
+    "fingerprints": {
+      "serverDll": "92a37d42e4f2142ff61183776b4a0500d2ebfada97b8f6be4d3cd4921ba06b49",
+      "clientDll": "5d87f8bee2df5a4ad532ec8ee444116c63932567e251b1e3a465562c3499a242",
+      "proof": "f97ce743ef76fdbc912cac4fdec715449cade81fd8c70f4807bd6f7fb17ce6f4",
+      "snapshotManifest": "1885610e82001f8c52b3b8b53ac9873b986b96be435efcc49041a0744a28f111",
+      "reproductionSources": {
+        "docs/verification/gmtest-native-composition-probe.cs.txt": "01cf8357788983a6afc080604e040c5146b5cad5f7a2b72f5c36af0061a822ef",
+        "docs/verification/gmtest-native-composition-seed.cs.txt": "766718ac976828899cd910bb6577adca8413cb3dce0252d8df3ae71b4350b8df",
+        "docs/verification/gmtest-native-composition-runner.cjs.txt": "7eeb405d295199634e90bea67e0bc663feda4f6b28160f4755a41a288b273bb6"
+      },
+      "existingProbeProject": "docs/verification/gmtest-combined-native-probe.csproj.txt"
+    },
+    "limits": [
+      "One donor, existing explicit GMTest threshold 1; no production composition points, Plus Stone issuance or cap activation.",
+      "WinForms control events, not original Conquer binary or manual mouse gameplay.",
+      "Native trade/Reborn in the combined batch and Market Jump not accepted in this test."
+    ],
+    "reproductionNote": "Archived test-only sources reuse existing project, disposable PostgreSQL and local pinned map data; no credentials or original assets committed."
   }
 }
