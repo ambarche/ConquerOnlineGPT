@@ -2578,7 +2578,7 @@ public sealed partial class BrowserLoginHttpTests
                 enableTestEntities: true, enableTestCombat: true, createTestDrop: items.TryCreateDrop);
             int port = FindAvailablePort();
             await using var host = await BrowserLoginHost.StartAsync(port, auth, handoff, characters,
-                worldRegistry: world, items: items, testInventoryCapacity: capacity, testEquipment: true);
+                worldRegistry: world, items: items, testInventoryCapacity: capacity, testEquipment: true, warehouseCapacity: 2);
             using var a = await Enter(port, loginA, aId);
             using var b = await Enter(port, loginB, bId);
             await scenario(a, b);
@@ -2671,13 +2671,49 @@ public sealed partial class BrowserLoginHttpTests
             Assert.Equal(1,item.GetProperty("compositionProgress").GetInt32());
             Assert.Equal(2,item.GetProperty("compositionThreshold").GetInt32());
             Assert.Empty(await List(b,"listInventory","Inventory"));
+            AssertUpgraded((await Move(a,firstId,4,true,"ItemEquipped")).GetProperty("item"),5);
+            AssertUpgraded((await Move(a,firstId,4,true,"ItemEquipped")).GetProperty("item"),5);
+            Assert.Empty(await List(a,"listInventory","Inventory"));
+        });
+        void AssertUpgraded(JsonElement item,long revision)
+        {
+            Assert.Equal(firstId,item.GetProperty("id").GetGuid());
+            Assert.Equal(revision,item.GetProperty("revision").GetInt64());
+            Assert.Equal(1,item.GetProperty("plus").GetInt32());
+            Assert.Equal(3,item.GetProperty("minusMagnitude").GetInt32());
+            Assert.Equal(1,item.GetProperty("compositionProgress").GetInt32());
+            Assert.Equal(2,item.GetProperty("compositionThreshold").GetInt32());
+        }
+        await Phase(2,async(a,b)=>
+        {
+            AssertUpgraded(Assert.Single(await List(a,"listEquipment","Equipment")),5);
+            Assert.Empty(await List(b,"listEquipment","Equipment"));
+            AssertUpgraded((await Move(a,firstId,5,false,"ItemUnequipped")).GetProperty("item"),6);
+            Assert.Empty(await List(a,"listEquipment","Equipment"));
+            await Command(a,new{action="move",direction="east"},"WorldMoved");
+            var deposit=new{action="depositWarehouse",itemId=firstId,revision=6};
+            AssertUpgraded((await Command(a,deposit,"ItemDeposited")).GetProperty("item"),7);
+            AssertUpgraded((await Command(a,deposit,"ItemDeposited")).GetProperty("item"),7);
+            Assert.Empty(await List(a,"listInventory","Inventory"));
+            Assert.Empty(await List(b,"listWarehouse","Warehouse"));
+        });
+        await Phase(2,async(a,b)=>
+        {
+            AssertUpgraded(Assert.Single(await List(a,"listWarehouse","Warehouse")),7);
+            Assert.Empty(await List(b,"listWarehouse","Warehouse"));
+            await Command(a,new{action="move",direction="east"},"WorldMoved");
+            var withdraw=new{action="withdrawWarehouse",itemId=firstId,revision=7};
+            AssertUpgraded((await Command(a,withdraw,"ItemWithdrawn")).GetProperty("item"),8);
+            AssertUpgraded((await Command(a,withdraw,"ItemWithdrawn")).GetProperty("item"),8);
+            Assert.Empty(await List(a,"listWarehouse","Warehouse"));
+            AssertUpgraded(Assert.Single(await List(a,"listInventory","Inventory")),8);
         });
         await using var verify = new NpgsqlConnection(connection);
         await verify.OpenAsync();
         await using var migration = new NpgsqlCommand("SELECT count(*) FROM classic_evolution_schema_migrations WHERE version=6", verify);
         Assert.Equal(1L, (long)(await migration.ExecuteScalarAsync())!);
         await using var receipts = new NpgsqlCommand("SELECT count(*) FROM gmtest_equipment_moves", verify);
-        Assert.Equal(2L, (long)(await receipts.ExecuteScalarAsync())!);
+        Assert.Equal(4L, (long)(await receipts.ExecuteScalarAsync())!);
     }
 
     [Fact]

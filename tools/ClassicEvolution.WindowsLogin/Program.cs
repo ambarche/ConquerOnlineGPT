@@ -86,19 +86,21 @@ internal sealed partial class LoginForm : Form
     private readonly HashSet<Guid> _ownedDrops = new();
     private sealed record GroundChoice(Guid Id,string Name,int X,int Y)
     { public override string ToString() => $"{Name} ({X}, {Y})"; }
-    private sealed record InventoryEntry(Guid Id,string Name,int Slot,long Revision,
-        int? Plus,int? MinusMagnitude,int? CompositionProgress,int? CompositionThreshold)
+    private static string UpgradeLabel(JsonElement item)
     {
-        public override string ToString()
-        {
-            string label=$"Slot {Slot+1}: {Name}";
-            if(Plus is int plus && MinusMagnitude is int minus)
-                label+=$" | +{plus} / {(minus==0?"0":$"-{minus}")}";
-            if(CompositionProgress is int progress && CompositionThreshold is int threshold && threshold>0)
-                label+=$" | Composition {progress}/{threshold}";
-            return label;
-        }
+        static int? ReadInt(JsonElement item,string name) =>
+            item.TryGetProperty(name,out var field) && field.ValueKind==JsonValueKind.Number && field.TryGetInt32(out int result)
+                ? result : null;
+        string label="";
+        if(ReadInt(item,"plus") is int plus && ReadInt(item,"minusMagnitude") is int minus)
+            label+=$" | +{plus} / {(minus==0?"0":$"-{minus}")}";
+        if(ReadInt(item,"compositionProgress") is int progress &&
+            ReadInt(item,"compositionThreshold") is int threshold && threshold>0)
+            label+=$" | Composition {progress}/{threshold}";
+        return label;
     }
+    private sealed record InventoryEntry(Guid Id,string Name,int Slot,long Revision,string UpgradeText)
+    { public override string ToString() => $"Slot {Slot+1}: {Name}{UpgradeText}"; }
     private readonly FlowLayoutPanel _itemsPanel=new() { AutoSize=true, FlowDirection=FlowDirection.TopDown, WrapContents=false, Visible=false };
     private readonly ComboBox _groundChoice=new() { DropDownStyle=ComboBoxStyle.DropDownList, Width=300 };
     private readonly ListBox _inventoryList=new() { Width=300, Height=100, HorizontalScrollbar=true };
@@ -106,17 +108,17 @@ internal sealed partial class LoginForm : Form
     private readonly Button _pickup=new() { Text="Pick Up", AutoSize=true };
     private readonly Button _refreshItems=new() { Text="Refresh Items", AutoSize=true };
     private int? _inventoryCapacity;
-    private sealed record EquippedEntry(Guid Id,string Name,string Slot,long Revision)
-    { public override string ToString() => $"{Slot}: {Name}"; }
+    private sealed record EquippedEntry(Guid Id,string Name,string Slot,long Revision,string UpgradeText)
+    { public override string ToString() => $"{Slot}: {Name}{UpgradeText}"; }
     private readonly FlowLayoutPanel _equipmentPanel=new() { AutoSize=true, FlowDirection=FlowDirection.TopDown, WrapContents=false, Visible=false };
-    private readonly ListBox _equipmentList=new() { Width=300, Height=60 };
+    private readonly ListBox _equipmentList=new() { Width=300, Height=60, HorizontalScrollbar=true };
     private readonly Button _equip=new() { Text="Equip",AutoSize=true };
     private readonly Button _unequip=new() { Text="Unequip",AutoSize=true };
     private bool _equipmentAvailable;
-    private sealed record WarehouseEntry(Guid Id,string Name,int Slot,long Revision)
-    { public override string ToString() => $"Slot {Slot+1}: {Name}"; }
+    private sealed record WarehouseEntry(Guid Id,string Name,int Slot,long Revision,string UpgradeText)
+    { public override string ToString() => $"Slot {Slot+1}: {Name}{UpgradeText}"; }
     private readonly FlowLayoutPanel _warehousePanel=new() { AutoSize=true,FlowDirection=FlowDirection.TopDown,WrapContents=false,Visible=false };
-    private readonly ListBox _warehouseList=new() { Width=300,Height=80 };
+    private readonly ListBox _warehouseList=new() { Width=300,Height=80,HorizontalScrollbar=true };
     private readonly Label _warehouseGuide=new() { AutoSize=true };
     private readonly Button _deposit=new() { Text="Deposit to Warehouse",AutoSize=true };
     private readonly Button _withdraw=new() { Text="Withdraw from Warehouse",AutoSize=true };
@@ -606,14 +608,10 @@ internal sealed partial class LoginForm : Form
         if(status=="Inventory")
         {
             _inventoryCapacity=value.GetProperty("capacity").GetInt32();
-            static int? ReadInt(JsonElement item,string name) =>
-                item.TryGetProperty(name,out var field) && field.ValueKind==JsonValueKind.Number && field.TryGetInt32(out int result)
-                    ? result : null;
             foreach(var item in value.GetProperty("items").EnumerateArray())
                 _inventoryList.Items.Add(new InventoryEntry(item.GetProperty("id").GetGuid(),
                     item.GetProperty("name").GetString() ?? "Test Item",item.GetProperty("slot").GetInt32(),
-                    item.GetProperty("revision").GetInt64(),ReadInt(item,"plus"),ReadInt(item,"minusMagnitude"),
-                    ReadInt(item,"compositionProgress"),ReadInt(item,"compositionThreshold")));
+                    item.GetProperty("revision").GetInt64(),UpgradeLabel(item)));
         }
         if(_inventoryList.Items.Count>0)
             _inventoryList.SelectedIndex=Math.Max(0,_inventoryList.Items.Cast<InventoryEntry>().ToList().FindIndex(i=>i.Id==selected));
@@ -632,7 +630,7 @@ internal sealed partial class LoginForm : Form
                 _equipmentList.Items.Add(new EquippedEntry(item.GetProperty("id").GetGuid(),
                     item.GetProperty("name").GetString() ?? "Test Item",
                     item.GetProperty("equipmentSlot").GetString() ?? throw new InvalidDataException("Missing equipment slot."),
-                    item.GetProperty("revision").GetInt64()));
+                    item.GetProperty("revision").GetInt64(),UpgradeLabel(item)));
             }
         if(_equipmentList.Items.Count>0)
             _equipmentList.SelectedIndex=Math.Max(0,_equipmentList.Items.Cast<EquippedEntry>().ToList().FindIndex(i=>i.Id==selected));
@@ -649,7 +647,7 @@ internal sealed partial class LoginForm : Form
                 if(!item.GetProperty("deposited").GetBoolean()) throw new InvalidDataException("Unexpected warehouse state.");
                 _warehouseList.Items.Add(new WarehouseEntry(item.GetProperty("id").GetGuid(),
                     item.GetProperty("name").GetString() ?? "Test Item",
-                    item.GetProperty("slot").GetInt32(),item.GetProperty("revision").GetInt64()));
+                    item.GetProperty("slot").GetInt32(),item.GetProperty("revision").GetInt64(),UpgradeLabel(item)));
             }
         if(_warehouseList.Items.Count>0)
             _warehouseList.SelectedIndex=Math.Max(0,_warehouseList.Items.Cast<WarehouseEntry>().ToList().FindIndex(i=>i.Id==selected));

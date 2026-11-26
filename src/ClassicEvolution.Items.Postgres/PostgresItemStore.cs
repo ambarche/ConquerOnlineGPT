@@ -368,8 +368,9 @@ public sealed partial class PostgresItemStore : IAsyncDisposable
         if(tx.Connection is not NpgsqlConnection connection) return null;
         long revision;
         bool currentlyEquipped;
+        int plus, minus, progress, threshold;
         using (var read = new NpgsqlCommand("""
-            SELECT revision,equipment_slot FROM gmtest_ground_items
+            SELECT revision,equipment_slot,plus,damage_reduction_magnitude,composition_progress,composition_threshold FROM gmtest_ground_items
             WHERE realm_id='gmtest' AND character_id=$1 AND item_id=$2 AND picked_at_utc IS NOT NULL AND warehouse_slot IS NULL AND sold_at_utc IS NULL AND consumed_at_utc IS NULL AND template_key=0
             FOR UPDATE
             """, connection, tx) { CommandTimeout = 3 })
@@ -380,6 +381,7 @@ public sealed partial class PostgresItemStore : IAsyncDisposable
             if (!row.Read()) return null;
             revision = row.GetInt64(0);
             currentlyEquipped = !row.IsDBNull(1);
+            plus=row.GetInt32(2); minus=row.GetInt32(3); progress=row.GetInt32(4); threshold=row.GetInt32(5);
         }
         if (revision != expectedRevision)
         {
@@ -392,7 +394,7 @@ public sealed partial class PostgresItemStore : IAsyncDisposable
             replay.Parameters.AddWithValue(NpgsqlDbType.Bigint, expectedRevision);
             using var row = replay.ExecuteReader();
             if (!row.Read() || row.GetBoolean(0) != equip) return null;
-            return new(itemId, revision, equip, row.IsDBNull(1) ? null : row.GetInt32(1));
+            return new(itemId, revision, equip, row.IsDBNull(1) ? null : row.GetInt32(1), plus, minus, progress, threshold);
         }
         if (currentlyEquipped == equip) return null;
         int? slot = null;
@@ -437,7 +439,7 @@ public sealed partial class PostgresItemStore : IAsyncDisposable
         receipt.Parameters.AddWithValue(NpgsqlDbType.Boolean, equip);
         receipt.Parameters.AddWithValue(NpgsqlDbType.Integer, (object?)slot ?? DBNull.Value);
         receipt.ExecuteNonQuery();
-        return new(itemId, revision + 1, equip, slot);
+        return new(itemId, revision + 1, equip, slot, plus, minus, progress, threshold);
     }
 
     public TestEquipmentMove[]? ReadEquipment(Guid characterId)
@@ -446,14 +448,15 @@ public sealed partial class PostgresItemStore : IAsyncDisposable
         try
         {
             using var command = _source.CreateCommand("""
-                SELECT item_id,revision FROM gmtest_ground_items
+                SELECT item_id,revision,plus,damage_reduction_magnitude,composition_progress,composition_threshold FROM gmtest_ground_items
                 WHERE realm_id='gmtest' AND character_id=$1 AND equipment_slot='TestAccessory'
                 """);
             command.CommandTimeout = 3;
             command.Parameters.AddWithValue(NpgsqlDbType.Uuid, characterId);
             using var reader = command.ExecuteReader();
             var items = new List<TestEquipmentMove>();
-            while (reader.Read()) items.Add(new(reader.GetGuid(0), reader.GetInt64(1), true, null));
+            while (reader.Read()) items.Add(new(reader.GetGuid(0), reader.GetInt64(1), true, null,
+                reader.GetInt32(2), reader.GetInt32(3), reader.GetInt32(4), reader.GetInt32(5)));
             return items.ToArray();
         }
         catch (NpgsqlException) { return null; }

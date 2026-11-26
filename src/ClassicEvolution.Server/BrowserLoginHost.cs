@@ -901,7 +901,9 @@ public sealed class BrowserLoginHost : IAsyncDisposable
 
     private static object ProjectWarehouse(TestWarehouseItem item) => new
     {
-        id=item.ItemId,name=TestGroundItem.Name,revision=item.Revision,deposited=item.Deposited,slot=item.Slot
+        id=item.ItemId,name=TestGroundItem.Name,revision=item.Revision,deposited=item.Deposited,slot=item.Slot,
+        plus=item.Plus,minusMagnitude=item.MinusMagnitude,
+        compositionProgress=item.CompositionProgress,compositionThreshold=item.CompositionThreshold
     };
 
     private static object ProjectTrade(TestTradeOffer offer) => new
@@ -918,7 +920,9 @@ public sealed class BrowserLoginHost : IAsyncDisposable
     private static object ProjectEquipment(TestEquipmentMove item) => new
     {
         id = item.ItemId, name = TestGroundItem.Name, revision = item.Revision, equipped = item.Equipped,
-        equipmentSlot = item.Equipped ? "TestAccessory" : null, inventorySlot = item.InventorySlot
+        equipmentSlot = item.Equipped ? "TestAccessory" : null, inventorySlot = item.InventorySlot,
+        plus=item.Plus,minusMagnitude=item.MinusMagnitude,
+        compositionProgress=item.CompositionProgress,compositionThreshold=item.CompositionThreshold
     };
 
     private static object ProjectDrop(TestGroundItem drop, Guid viewer) => new
@@ -1298,11 +1302,6 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                 if(inventoryEnabled) { action='pickupItem'; caption='Pick up'; allowed=item.reservedForYou===true; }
               } else if(kind==='inventory') {
                 detail.textContent='Slot '+(item.slot+1);
-                if(Number.isInteger(item.plus) && Number.isInteger(item.minusMagnitude)) {
-                  detail.textContent+=' · Plus +'+item.plus+' · Minus '+(item.minusMagnitude===0?'0':'-'+item.minusMagnitude);
-                  if(Number.isInteger(item.compositionProgress) && Number.isInteger(item.compositionThreshold) && item.compositionThreshold>0)
-                    detail.textContent+=' · Composition '+item.compositionProgress+'/'+item.compositionThreshold;
-                }
                 if(equipmentEnabled) { action='equipItem'; caption='Equip'; }
               } else if(kind==='warehouse') {
                 detail.textContent='Stored slot '+(item.slot+1);
@@ -1310,6 +1309,11 @@ public sealed class BrowserLoginHost : IAsyncDisposable
               } else {
                 detail.textContent=item.equipmentSlot==='TestAccessory'?'Test accessory':String(item.equipmentSlot);
                 action='unequipItem'; caption='Unequip';
+              }
+              if(kind!=='ground' && Number.isInteger(item.plus) && Number.isInteger(item.minusMagnitude)) {
+                detail.textContent+=' · Plus +'+item.plus+' · Minus '+(item.minusMagnitude===0?'0':'-'+item.minusMagnitude);
+                if(Number.isInteger(item.compositionProgress) && Number.isInteger(item.compositionThreshold) && item.compositionThreshold>0)
+                  detail.textContent+=' · Composition '+item.compositionProgress+'/'+item.compositionThreshold;
               }
               li.append(label);
               const controls=document.createElement('span');
