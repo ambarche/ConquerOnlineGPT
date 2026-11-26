@@ -73,7 +73,7 @@ public sealed partial class PostgresItemStore : IAsyncDisposable
             await using var tx = await connection.BeginTransactionAsync();
             await using (var gate = new NpgsqlCommand("SELECT pg_advisory_xact_lock(4343219001)", connection, tx))
                 await gate.ExecuteNonQueryAsync();
-            foreach (var (version, sql) in new[] { (4, Sql), (5, PickupSql), (6, EquipmentSql), (8, StorageTradeSql), (11, ShopPurchaseSql), (12, ShopSaleSql), (16, TrainingGroundSql), (18, CompositionSql), (19, CompositionCatalogueSql), (20, ScrollConversionSql), (21, CompositionProgressSql) })
+            foreach (var (version, sql) in new[] { (4, Sql), (5, PickupSql), (6, EquipmentSql), (8, StorageTradeSql), (11, ShopPurchaseSql), (12, ShopSaleSql), (16, TrainingGroundSql), (18, CompositionSql), (19, CompositionCatalogueSql), (20, ScrollConversionSql), (21, CompositionProgressSql), (22, EventPlusStoneSql) })
             {
             string checksum = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(sql)));
             await using var check = new NpgsqlCommand(
@@ -124,6 +124,7 @@ public sealed partial class PostgresItemStore : IAsyncDisposable
         Func<NpgsqlTransaction, (int Level, long Experience, bool Created)?> applyProgress,
         Func<NpgsqlTransaction, (long Balance, bool Created)?>? applySilver = null)
     {
+        if (!GmtestItemCatalogue.AllowsOrdinaryDrop(intent.Template)) return null;
         try
         {
             using var connection = _source.OpenConnection();
@@ -151,7 +152,7 @@ public sealed partial class PostgresItemStore : IAsyncDisposable
     {
         if (intent.GrantId == Guid.Empty || intent.CharacterId == Guid.Empty ||
             !GmtestMaps.SupportsGroundItems(intent.MapId) || intent.X < 0 || intent.Y < 0 ||
-            !Enum.IsDefined(intent.Template) ||
+            !GmtestItemCatalogue.AllowsOrdinaryDrop(intent.Template) ||
             tx.Connection is not NpgsqlConnection connection) return null;
         using var insert = new NpgsqlCommand("""
             INSERT INTO gmtest_ground_items (realm_id,item_id,grant_id,character_id,origin_character_id,map_id,x,y,template_key)

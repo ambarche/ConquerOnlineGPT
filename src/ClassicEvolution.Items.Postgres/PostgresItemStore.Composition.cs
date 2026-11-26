@@ -82,6 +82,22 @@ public sealed partial class PostgresItemStore
                 ));
         """;
 
+    // Reserved material-only template. No runtime event issuer is enabled.
+    // The settlement ID is a provenance placeholder, not proof of event eligibility.
+    // Only the isolated database regression seeds it until an approved event owner exists.
+    private const string EventPlusStoneSql = """
+        ALTER TABLE gmtest_ground_items
+            DROP CONSTRAINT gmtest_ground_items_template_key_check,
+            ADD CONSTRAINT gmtest_ground_items_template_key_check CHECK(template_key BETWEEN 0 AND 11),
+            ADD COLUMN event_reward_id uuid,
+            ADD CONSTRAINT gmtest_item_event_stone CHECK (
+                (template_key<>11 AND event_reward_id IS NULL) OR
+                (template_key=11 AND event_reward_id IS NOT NULL AND event_reward_id=grant_id
+                    AND event_reward_id<>'00000000-0000-0000-0000-000000000000'::uuid
+                    AND picked_at_utc IS NOT NULL AND equipment_slot IS NULL AND sold_at_utc IS NULL
+                    AND plus=0 AND damage_reduction_magnitude=0 AND composition_progress=0));
+        """;
+
     // Private transaction fixture only. Catalogue metadata is resolved from the
     // persisted template key, not the command. Trusted caller supplies the explicit
     // outcome; no production recipe, chance, costs or client mutation implied.
@@ -89,10 +105,10 @@ public sealed partial class PostgresItemStore
         GmtestCompositionInput target, IReadOnlyList<GmtestCompositionInput> donors, int resultPlus) =>
         ApplyGmtestComposition(owner, operation, target, donors, resultPlus, 0);
 
-    // Test-only policy: each compatible equipment donor contributes one fixture
-    // point. The trusted caller provides the next-level threshold, not the client.
-    // Exact fit only; overfill fails without consuming materials until approved
-    // overflow semantics exist. Production points, Plus Stones and stages pending.
+    // Test-only policy: each compatible equipment donor or provenance-bound
+    // stone fixture contributes one fixture point. The trusted caller provides
+    // the threshold; no client-provided points, real event issuance or production
+    // recipe is enabled. Exact fit only, pending approved overflow semantics.
     public GmtestCompositionReceipt? TryAccumulateGmtestComposition(Guid owner, Guid operation,
         GmtestCompositionInput target, IReadOnlyList<GmtestCompositionInput> donors, int fixtureThreshold) =>
         fixtureThreshold > 0 ? ApplyGmtestComposition(owner, operation, target, donors, null, fixtureThreshold) : null;
@@ -132,10 +148,10 @@ public sealed partial class PostgresItemStore
                         ? new(operation,target.ItemId,target.ExpectedRevision+1,row.GetInt32(3),row.GetInt32(6),
                             row.GetInt32(6)>0 ? threshold : 0) : null;
             }
-            (int Plus, CompositionMetadata? Metadata, int Progress, int Threshold)? ReadOwnedInventory(GmtestCompositionInput input)
+            (int Plus, CompositionMetadata? Metadata, int Progress, int Threshold, bool EventStone)? ReadOwnedInventory(GmtestCompositionInput input)
             {
                 using var read = new NpgsqlCommand("""
-                    SELECT plus,template_key,composition_progress,composition_threshold FROM gmtest_ground_items i
+                    SELECT plus,template_key,composition_progress,composition_threshold,event_reward_id FROM gmtest_ground_items i
                     WHERE realm_id='gmtest' AND character_id=$1 AND item_id=$2 AND revision=$3
                       AND inventory_slot IS NOT NULL AND sold_at_utc IS NULL AND consumed_at_utc IS NULL
                       AND NOT EXISTS (SELECT 1 FROM gmtest_trade_offers o WHERE o.item_id=i.item_id AND o.state='Pending')
@@ -146,9 +162,10 @@ public sealed partial class PostgresItemStore
                 read.Parameters.AddWithValue(NpgsqlDbType.Bigint,input.ExpectedRevision);
                 using var row=read.ExecuteReader();
                 return row.Read() ? (row.GetInt32(0), GmtestItemCatalogue.GetCompositionMetadata((GmtestItemTemplate)row.GetInt32(1)),
-                    row.GetInt32(2),row.GetInt32(3)) : null;
+                    row.GetInt32(2),row.GetInt32(3),
+                    row.GetInt32(1)==(int)GmtestItemTemplate.EventPlusStoneFixture && !row.IsDBNull(4)) : null;
             }
-            if (ReadOwnedInventory(target) is not { } current || current.Plus>=ItemUpgrades.MaximumPlus) return null;
+            if (ReadOwnedInventory(target) is not { } current || current.Metadata is null || current.Plus>=ItemUpgrades.MaximumPlus) return null;
             int previous=current.Plus;
             int resultPlus, resultProgress=0;
             if (threshold==0)
@@ -166,7 +183,8 @@ public sealed partial class PostgresItemStore
                 resultProgress=total==threshold ? 0 : (int)total;
             }
             foreach (var donor in ordered)
-                if (ReadOwnedInventory(donor) is not { } input || !CompositionCompatibility.Allows(current.Metadata,input.Metadata)) return null;
+                if (ReadOwnedInventory(donor) is not { } input ||
+                    !(threshold>0 && input.EventStone || CompositionCompatibility.Allows(current.Metadata,input.Metadata))) return null;
             using (var receipt = new NpgsqlCommand("""
                 INSERT INTO gmtest_composition_receipts
                     (operation_id,character_id,target_id,expected_revision,previous_plus,result_plus,donor_ids,donor_revisions,
