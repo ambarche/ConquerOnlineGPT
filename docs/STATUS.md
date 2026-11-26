@@ -1,9 +1,10 @@
-## GMTest combined Hunting + Market — equipment, respawn and active skill (2026-11-26)
+## GMTest combined Hunting + Market — equipment, repeat hunting and trade (2026-11-26)
 
 - Continued from verified `8ef4ddc7d0ddc7be9dd3ae22018c86f911844d3c`. D-073 REUSE/ADAPT: enabled the existing revision-fenced equipment owner and client controls in the opt-in combined realm. Reused the existing monotonic World respawn and test skill, available through explicit existing flags. The World renews the monster identity and reward grant after respawn. Combat and ground pickup remain Twin City-only. Standalone Market and travel-only profiles keep their earlier restrictions. No migration, production values, legacy code/assets, or parallel owner.
 - Browser/DB acceptance in the existing Meteor travel test equips the actual kill drop, verifies the same ID after Market travel and reconnect, packs/unpacks around the equipped item, returns to Twin City, and kills a fresh monster using the existing test skill and basic attacks. Fresh PostgreSQL readback checks distinct loot, exclusive equipment ownership/revision, durable position, and exact combined rewards. GMTest fixture only. No new Windows-native/original client or owner realm deployment.
+- Consented trade reuses the existing World same-map proximity check and Items ownership/revision transaction. The same acceptance transfers the second earned item over authenticated WebSockets after cross-map denial. Recipient reconnect checks the same item ID and the next revision; the first drop stays equipped on the sender.
 - Local baseline validation: locked restore and Release build (0 warnings/errors), JavaScript syntax, six selected tests including both scroll families across Guide/Market, PostgreSQL equipment durability and deterministic respawn fencing. The combined real-browser branch is exercised by the PR workflow.
-- Next exact task: integrate consented trade in the combined realm with existing nearby-peer and revision fences. Verify successful same-map transfer, cross-map denial, and durable ownership on reconnect before enabling it.
+- Next exact task: integrate the existing warehouse owner and service access into the combined realm. Verify authorized NPC access, withdraw of the same earned item after reconnect, and exclusive slot/ownership through the existing PostgreSQL writer.
 
 ## GMTest combined Hunting + Market world integration — TESTED / MERGED (2026-11-26)
 

@@ -383,7 +383,8 @@ public sealed partial class BrowserLoginHttpTests
                 var secondReturn=secondHunt.Steps.Reverse().Select(d=>d switch {"east"=>"west","west"=>"east","north"=>"south",_=>"north"}).ToArray();
                 int huntPort=FindAvailablePort();
                 await using var huntHost=await BrowserLoginHost.StartAsync(huntPort,auth,tickets,characters,
-                    worldRegistry:hunting,items:wireItems,testInventoryCapacity:16,testScrollConversion:true,silverLedger:huntSilver,testEquipment:true);
+                    worldRegistry:hunting,items:wireItems,testInventoryCapacity:16,testScrollConversion:true,
+                    silverLedger:huntSilver,testEquipment:true,testTrade:true);
                 string workspace=Environment.GetEnvironmentVariable("GITHUB_WORKSPACE")??throw new InvalidOperationException("Browser probe workspace required.");
                 var start=new System.Diagnostics.ProcessStartInfo("node"){UseShellExecute=false,RedirectStandardOutput=true,RedirectStandardError=true};
                 start.ArgumentList.Add(Path.Combine(workspace,"tests","ClassicEvolution.Accounts.Tests","npc-browser-probe.cjs"));
@@ -422,6 +423,61 @@ public sealed partial class BrowserLoginHttpTests
                 Assert.NotEqual(secondLoot.ItemId,equipped.ItemId);
                 Assert.DoesNotContain(equipped.ItemId,afterHunt.Select(i=>i.ItemId));
                 Assert.Empty(afterHunt.Select(i=>i.ItemId).Intersect(beforeHunt.Where(i=>i.Template==rule.Input).Select(i=>i.ItemId)));
+
+                // Reuse the same realm and second earned item for consented trade.
+                string peerLogin="market-trade-"+suffix;
+                string peerAccount=await accounts.CreateAsync(peerLogin,hasher.Hash(password));
+                Guid peerId=(await characters.CreateAsync(peerAccount,"T"+suffix,PlayableClass.Archer))!.Id;
+                characters.SaveGmtestPosition(peerId,new(1036,211,196));
+                using var tradeDeadline=new CancellationTokenSource(TimeSpan.FromSeconds(25));
+                var tradeCt=tradeDeadline.Token;
+                using var huntHttp=new HttpClient{BaseAddress=new Uri($"http://127.0.0.1:{huntPort}")};
+                async Task<JsonElement> TradeCommand(ClientWebSocket wire,object command,string status)
+                {
+                    await SendJsonAsync(wire,command,tradeCt);
+                    using var reply=await ReceiveJsonAsync(wire,tradeCt);
+                    Assert.Equal(status,reply.RootElement.GetProperty("status").GetString());
+                    return reply.RootElement.Clone();
+                }
+                async Task<ClientWebSocket> OpenTradeSession(string loginName,Guid characterId,uint expectedMap)
+                {
+                    using var reply=await huntHttp.PostAsJsonAsync("/api/login",new{login=loginName,password},tradeCt);
+                    Assert.Equal(HttpStatusCode.OK,reply.StatusCode);
+                    using var token=JsonDocument.Parse(await reply.Content.ReadAsStringAsync(tradeCt));
+                    var wire=await ConnectSocketAsync(huntPort,tradeCt);
+                    try
+                    {
+                        await SendTokenAsync(wire,token.RootElement.GetProperty("handoffToken").GetString()!,tradeCt);
+                        using var connected=await ReceiveJsonAsync(wire,tradeCt);
+                        Assert.Equal("Connected",connected.RootElement.GetProperty("status").GetString());
+                        await TradeCommand(wire,new{action="selectCharacter",characterId},"CharacterSelected");
+                        Assert.Equal(expectedMap,(await TradeCommand(wire,new{action="enterWorld"},"WorldEntered")).GetProperty("mapId").GetUInt32());
+                        return wire;
+                    }
+                    catch { wire.Dispose(); throw; }
+                }
+                using var hunter=await OpenTradeSession(login,owner,1002);
+                using var peer=await OpenTradeSession(peerLogin,peerId,1036);
+                var offer=new{action="offerTrade",recipientId=peerId,itemId=secondLoot.ItemId,revision=secondLoot.Revision};
+                await TradeCommand(hunter,offer,"TradeDenied");
+                await TradeCommand(peer,new{action="leaveWorld"},"WorldLeft");
+                characters.SaveGmtestPosition(peerId,new(1002,429,378));
+                await TradeCommand(peer,new{action="enterWorld"},"WorldEntered");
+                var offered=await TradeCommand(hunter,offer,"TradeOffered");
+                Guid offerId=offered.GetProperty("offer").GetProperty("id").GetGuid();
+                Assert.Empty(reopenedItems.ReadInventory(peerId)!);
+                var accept=new{action="acceptTrade",senderId=owner,offerId};
+                await TradeCommand(peer,accept,"TradeAccepted");
+                await peer.CloseAsync(WebSocketCloseStatus.NormalClosure,"trade complete",tradeCt);
+                using var reconnectedPeer=await OpenTradeSession(peerLogin,peerId,1002);
+                var recipientInventory=await TradeCommand(reconnectedPeer,new{action="listInventory"},"Inventory");
+                var received=Assert.Single(recipientInventory.GetProperty("items").EnumerateArray());
+                Assert.Equal(secondLoot.ItemId,received.GetProperty("id").GetGuid());
+                Assert.Equal(secondLoot.Revision+1,received.GetProperty("revision").GetInt64());
+                Assert.DoesNotContain(secondLoot.ItemId,reopenedItems.ReadInventory(owner)!.Select(i=>i.ItemId));
+                Assert.Equal(equipped.ItemId,Assert.Single(reopenedItems.ReadEquipment(owner)!).ItemId);
+                await hunter.CloseAsync(WebSocketCloseStatus.NormalClosure,"trade complete",tradeCt);
+                await reconnectedPeer.CloseAsync(WebSocketCloseStatus.NormalClosure,"trade complete",tradeCt);
             }
         }
     }

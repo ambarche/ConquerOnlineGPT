@@ -35,7 +35,7 @@ previous 214 tests were not repeated. Recorded evidence is cited from
 | Authentication | Protocol-neutral service/contracts, uniform credential failures, audit port and handoff issue through test doubles | No persistent account store, selected password algorithm, client packet adapter or durable lockout |
 | Operations | Strict private GMTest descriptor, secret references/provider boundary, realm-scoped deny-by-default RBAC, audited command boundary and versioned in-memory integer configuration | No provisioned realm, durable identity/config/audit store, panel or production deployment |
 | GMTest observation | Loopback host pieces send the seed and record only a sanitized reply-byte count; one real loopback connection test passed | Synthetic loopback is not a physical 5517 connection or login |
-| Combined GMTest Hunting + Market equipment | Existing equipment owner and UI enabled for the combined realm; local PostgreSQL equipment regression and scroll/travel checks passed. See the current `STATUS.md` checkpoint and its PR checks for the integrated Chrome scenario. | Production catalogue, native Windows runtime, production combat or rates |
+| Combined GMTest Hunting + Market equipment and trade | Existing equipment and trade owners enabled in the combined realm. Local PostgreSQL equipment and scroll/travel checks passed. The current `STATUS.md` checkpoint and its PR checks track combined Chrome and same-map WebSocket trade acceptance. | Production catalogue, native Windows runtime, production combat or rates |
 
 Recorded last full verification: locked restore and Release build for 20 projects,
 0 warnings/errors, and 214/214 automated tests passed with 0 failed or skipped on
