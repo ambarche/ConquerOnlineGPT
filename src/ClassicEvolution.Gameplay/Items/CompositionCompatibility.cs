@@ -1,0 +1,51 @@
+namespace ClassicEvolution.Gameplay.Items;
+
+// Metadata is catalogue-owned, never supplied by a player. A nonempty group
+// represents an explicitly approved compatibility group, not an inferred match.
+public enum EquipmentHandedness { None, OneHanded, TwoHanded }
+public sealed record CompositionMetadata(string Group, string Type, PlayableClass? RequiredClass,
+    EquipmentHandedness Handedness);
+
+public static class CompositionCompatibility
+{
+    public static bool Allows(CompositionMetadata? target, CompositionMetadata? donor)
+    {
+        static bool Known(CompositionMetadata? item) => item is not null &&
+            !string.IsNullOrWhiteSpace(item.Group) && !string.IsNullOrWhiteSpace(item.Type) &&
+            Enum.IsDefined(item.Handedness) &&
+            (item.RequiredClass is null || Enum.IsDefined(item.RequiredClass.Value));
+        if (!Known(target) || !Known(donor)) return false;
+        return string.Equals(target!.Group, donor!.Group, StringComparison.Ordinal) &&
+            target.Handedness == donor.Handedness &&
+            (target.RequiredClass is null && donor.RequiredClass is null ||
+                target.RequiredClass is not null && target.RequiredClass == donor.RequiredClass &&
+                string.Equals(target.Type, donor.Type, StringComparison.Ordinal));
+    }
+}
+
+// Original synthetic metadata for command tests only, not classic item IDs,
+// real class restrictions, real weapon families or approved production recipes.
+public enum GmtestItemTemplate
+{
+    TestAccessory = 0,
+    ClassTypeA = 1,
+    ClassTypeB = 2,
+    OtherClassTypeA = 3,
+    OneHanded = 4,
+    TwoHanded = 5,
+    Unclassified = 6
+}
+
+public static class GmtestItemCatalogue
+{
+    public static CompositionMetadata? GetCompositionMetadata(GmtestItemTemplate template) => template switch
+    {
+        GmtestItemTemplate.TestAccessory => new("fixture-accessory","accessory",null,EquipmentHandedness.None),
+        GmtestItemTemplate.ClassTypeA => new("fixture-class","type-a",PlayableClass.Trojan,EquipmentHandedness.None),
+        GmtestItemTemplate.ClassTypeB => new("fixture-class","type-b",PlayableClass.Trojan,EquipmentHandedness.None),
+        GmtestItemTemplate.OtherClassTypeA => new("fixture-class","type-a",PlayableClass.Warrior,EquipmentHandedness.None),
+        GmtestItemTemplate.OneHanded => new("fixture-weapon","weapon",null,EquipmentHandedness.OneHanded),
+        GmtestItemTemplate.TwoHanded => new("fixture-weapon","weapon",null,EquipmentHandedness.TwoHanded),
+        _ => null
+    };
+}

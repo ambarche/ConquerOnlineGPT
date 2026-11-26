@@ -1,7 +1,7 @@
 namespace ClassicEvolution.Gameplay.Items;
 
 // GMTest-only ground location, reserved character and server-issued kill operation.
-public sealed record TestDropIntent(Guid GrantId, Guid CharacterId, uint MapId, int X, int Y);
+public sealed record TestDropIntent(Guid GrantId, Guid CharacterId, uint MapId, int X, int Y, GmtestItemTemplate Template = GmtestItemTemplate.TestAccessory);
 public static class GmtestMaps
 {
     public const uint TwinCity = 1002;
