@@ -798,14 +798,33 @@
       "pheasantBytes": 6961,
       "pheasantSha256": "cea4c99eb6aa87a369073ef1c436bf061f99e3d12ab5725972c9cfcefdc32c9e",
       "chromeAndNotepadWindowSession": 1,
-      "ownerGameplayVerified": false,
+      "ownerGameplayVerified": "partial screenshot evidence; manual input sequence not observed",
       "sessionMaxHours": 2,
-      "vmUnchanged": true
+      "vmUnchanged": true,
+      "ownerScreenshot": {
+        "worldEntryVisible": true,
+        "map": 1002,
+        "position": [
+          432,
+          381
+        ],
+        "class": "Water Taoist",
+        "level": 1,
+        "exp": 0,
+        "movedStatus": true,
+        "pheasantVisible": true,
+        "hpBarVisible": true,
+        "defeatedMessageVisible": true,
+        "npcDialogueVisible": true,
+        "manualCtrlClickVerified": false,
+        "rawImageCommitted": false
+      }
     },
     "limits": [
       "GMTest only",
       "Windows Ctrl modifier injected, not physical keyboard",
-      "Pheasant route verified, current owner screenshot pending; native sprite not implemented",
+      "Pheasant appearance confirmed in owner browser screenshot; native sprite not implemented",
+      "Owner manual Ctrl-click not independently confirmed",
       "Original client not verified"
     ]
   }
