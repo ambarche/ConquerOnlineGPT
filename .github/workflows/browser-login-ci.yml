@@ -145,7 +145,7 @@ jobs:
           dotnet publish tools/ClassicEvolution.WindowsLogin/ClassicEvolution.WindowsLogin.csproj -c Release --no-restore --self-contained false -p:UseAppHost=false -o "$package/WindowsClient"
           cmp config/server.json "$package/Server/config/server.json"
           cmp config/realms/gmtest.json "$package/Server/config/realms/gmtest.json"
-          dotnet "$package/Server/ClassicEvolution.Server.dll" --check-config --server-config "$package/Server/config/server.json" --realm-config "$package/Server/config/realms/gmtest.json"
+          dotnet "$package/Server/ClassicEvolution.Server.dll" --check-config "$package/Server/config/server.json"
           git diff --exit-code --quiet
           export CCE_PACKAGE="$package"
           python3 - <<'PY'
