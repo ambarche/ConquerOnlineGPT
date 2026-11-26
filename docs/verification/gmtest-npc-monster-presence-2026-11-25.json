@@ -45,5 +45,84 @@
     "Browser UI implemented but real Chrome and physical map untested",
     "No dialogue, AI, combat, respawn, drops, or progression",
     "Owner LIVE test still blocked"
-  ]
+  ],
+  "marketScrollNpcIntake20261126": {
+    "date": "2026-11-26",
+    "currentSourceCheckpoint": "6f355abb3119187f6f33fee4cf4463533c297f64",
+    "verifiedExistingConversion": {
+      "status": "TESTED",
+      "ciRun": 45866251526,
+      "merged": "8b1540e7b3a195a4f99d9d5a397daba7f926b246"
+    },
+    "referenceIdentity": {
+      "name": "Millionaire Lee",
+      "legacyId": 5004,
+      "clientNpcType": 429,
+      "legacyMesh": 4294,
+      "mapId": 1036,
+      "x": 242,
+      "y": 242,
+      "source": "Albetros 1.1 sql/FullBackup.sql",
+      "sourceSha256": "a33b6cf29ee566f5f8bd3742c14a56b73cc6f0016fe66d9a9924c940e9e3b542",
+      "inventoryMatch": true,
+      "sourceRights": "UNKNOWN",
+      "officialHistoricalCoordinates": "https://co.99.com/guide/npcs/newcoordinatew.shtml",
+      "historicalPatchReference": "https://conquer.wiki/PC_Patch_4294",
+      "limits": "Reference identity and historical location, not certified exact 5165 server distribution or licensed dialogue."
+    },
+    "clientIdentity": {
+      "npcType": 429,
+      "name": "MillionaireLee",
+      "simpleObjectId": 30015,
+      "client5165NpcIniSha256": "0573ff88b7540324965217eef98807b8d7e1e61e62ee0d8f345a946036ad1552",
+      "client5517NpcIniSha256": "0813a51f0929dcaca7fdb9376ac54cdea862790ff8471ca3aeed304161e8d318",
+      "limits": "Client definitions alone do not supply server spawn or executable compatibility."
+    },
+    "mapGeometry": {
+      "status": "PASS",
+      "exitCode": 0,
+      "environment": "Ambaroski Windows, existing compiled C# map reader from checkpoint 3ff376706bdd1cae766c1f7d4c46256ccc8f36c0",
+      "runtimeSeconds": 3.55,
+      "mapId": 1036,
+      "client5165IndexPath": "map/map/street.DMap",
+      "client5517IndexPath": "map/map/street.7z",
+      "localDMap": "map/map/street.DMap",
+      "bytes": 966092,
+      "sha256": "fe2330854206213051830478f5156de44dc8083b48a61dd025c7ea97b1da610b",
+      "matchesImpulse5165Inventory": true,
+      "width": 384,
+      "height": 384,
+      "baseAndOverlayReadBothClients": true,
+      "sceneCount": 0,
+      "covers": 189,
+      "effects": 2,
+      "sounds": 0,
+      "auxiliaryRecords": 0,
+      "walkableReferenceAndCardinalTiles": 5,
+      "totalCheckedTiles": 5,
+      "elevation": 0,
+      "probeSha256": "3085ec5e76ed06408628f498c8fee9f896551b43a18399abf3028ecbc07289e5",
+      "limits": "Offline parser and geometry only; no runtime entry, rendered map, portal or NPC spawn."
+    },
+    "alternatives": {
+      "reduxon": {
+        "repository": "dmgciubotaru/Reduxon",
+        "commit": "84d54ee754ca1449b72c5ac330b193000ee03bda",
+        "path": "Redux/Npcs/Market/[5004] MillionareLee.cs",
+        "blob": "8a66c2a3cc0c0d636ee4d656297df658056bff46",
+        "forkLicense": "MIT",
+        "upstreamRights": "UNKNOWN",
+        "scope": "5065-family reference; pack only, sequential deletion and creation; no atomic settlement evidence. Reject reuse of mutation logic and dialogue."
+      },
+      "impulse": {
+        "source": "docs/audit/ImpulseBase5165-inventory.csv",
+        "scope": "Identical street.DMap fingerprint; archived source dialogue not verified in this intake."
+      }
+    },
+    "integrationGate": {
+      "status": "BLOCKED",
+      "reason": "WorldSessionRegistry currently accepts only GmtestMaps.SupportsGroundItems (1002/32001), builds Test Guide id 1; BrowserLoginHost scroll access and proximity hard-code guide role. Legacy code/data/art reuse rights not verified. Preserve current tested transaction.",
+      "next": "Adapt existing map readers and World/NPC authorization to an isolated opt-in Market 1036 fixture with independently authored English dialogue, reference identity and pinned local map, no new ground-item producer, no production rates or asset distribution. Test real PostgreSQL and Chrome Pack/Unpack with NPC proximity and wrong-NPC denial before any production activation."
+    }
+  }
 }
