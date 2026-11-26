@@ -471,5 +471,112 @@
       "Original Conquer client login and native Market Jump not tested here."
     ],
     "reproductionNote": "Retry runner expects its own stopped disposable PostgreSQL cluster and private password file; fresh database/account each retry. No credentials or owner data archived."
+  },
+  "marketJumpWindowsBrowser20261126": {
+    "status": "TESTED (bounded GMTest cross-client jump)",
+    "source": "17de047307dbb29fa0c58806ce2b229ca518edaf",
+    "sourceTree": "09c1eced73488654da73ca828c00705a9d9261ef",
+    "priorCi": {
+      "run": 45884883111,
+      "job": 140132997962,
+      "conclusion": "success",
+      "dotnetTests": 193,
+      "reasonNotRerun": "Evidence-only checkpoint, same 96 runtime/config source blobs"
+    },
+    "windows": {
+      "device": "Ambaroski",
+      "sourceFilesVerified": 96,
+      "expected": 96,
+      "buildWarnings": 0,
+      "buildErrors": 0,
+      "actualWinFormsControlEvents": true,
+      "actualChromeCdpClicks": true,
+      "realPostgreSQL": true,
+      "realServerProcess": true,
+      "pinnedLocal5517Collision": true,
+      "localSnapshotGitCheckout": false,
+      "firstBuildFailure": "Unused local scroll-probe helper functions; removed test-only",
+      "firstRuntime": {
+        "exitCode": 0,
+        "runtimeSeconds": 35,
+        "limit": "No blocked adjacent tiles at either spawn, so conditional collision assertion not exercised."
+      },
+      "finalRuntime": {
+        "exitCode": 0,
+        "runtimeSeconds": 28.84,
+        "fixtureRadius": 3,
+        "fixtureCooldownMs": 1000,
+        "twinJump": [
+          431,
+          380
+        ],
+        "marketJump": [
+          212,
+          196
+        ],
+        "rangeDeniedBothMaps": true,
+        "cooldownDeniedBothMaps": true,
+        "acceptedAfterCooldownBothMaps": true,
+        "twinCollision": {
+          "from": [
+            433,
+            380
+          ],
+          "blocked": [
+            434,
+            380
+          ],
+          "denied": true,
+          "positionUnchanged": true
+        },
+        "marketCollision": {
+          "from": [
+            200,
+            193
+          ],
+          "blocked": [
+            199,
+            193
+          ],
+          "denied": true,
+          "positionUnchanged": true,
+          "client": "Chrome"
+        },
+        "nativeMarketReconnect": true,
+        "browserMarketReadback": true,
+        "browserMarketJump": true,
+        "browserSameTileDenied": true,
+        "npcReturn": true,
+        "finalPosition": [
+          1002,
+          429,
+          378
+        ],
+        "independentPostgresReadback": true
+      },
+      "isolatedProcessesStopped": true,
+      "ownerServerUnchanged": true
+    },
+    "fingerprints": {
+      "serverDll": "a1b80e930f15fbf563b17b316322022c71cfe19f7e50e3d233b29ad927b3460a",
+      "clientDll": "68f83e6779d81636ce773c6f8697f95098dc5752f7c50ae55d6cb22fd81a3ffe",
+      "proof": "94016a03d8bd72e6a1f0797e49b3e3458b38238b9066377e4d0420c1bf4a890f",
+      "snapshotManifest": "1885610e82001f8c52b3b8b53ac9873b986b96be435efcc49041a0744a28f111",
+      "routes": "6484578eeb332a19f7af319442e3b7412ebc4559105f327370d777cc6434d8e5",
+      "reproductionSources": {
+        "docs/verification/gmtest-native-market-jump-probe.cs.txt": "a8551691ddc0f241af946837590dd023b83649eb7f0706758637b9b55c27d17b",
+        "docs/verification/gmtest-native-market-jump-seed.cs.txt": "ed2019c55df4e3852f9dfc3eff0413e3be04ba92686fb8bb79b794254cc27637",
+        "docs/verification/gmtest-native-market-jump-browser.cjs.txt": "2c0b337fa9dafdeb41d9cd2078477d4b568d0b29a75ff8fc3a2816b4fce74f4d",
+        "docs/verification/gmtest-native-market-jump-runner.cjs.txt": "659b823663ff07a0eb5bcd76931c3bf380934a5e4c8e2f5ca327e42b0b5eac36",
+        "docs/verification/gmtest-native-market-jump-collision-readback.cs.txt": "f3a18b0a4a510e40e0e321016a92787e68db5ab9e5d44bae7e20102e3a94b2a1"
+      },
+      "existingProbeProject": "docs/verification/gmtest-combined-native-probe.csproj.txt"
+    },
+    "limits": [
+      "GMTest diagnostic radius/cooldown and conservative collision corridor only; no measured Classic 5165 timing, distance, visual parity or production values.",
+      "WinForms control events and Chrome CDP clicks, not original Conquer binary.",
+      "No product runtime changes; local original collision data not distributed."
+    ],
+    "reproductionNote": "Retry runner uses its own stopped disposable cluster and private password file; fresh database/account. Routes from existing Market travel seed. No credentials or third-party files archived."
   }
 }

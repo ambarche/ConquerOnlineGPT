@@ -1,0 +1,104 @@
+using System.Reflection;
+using System.Text.Json;
+using System.Collections;
+using System.Drawing;
+using System.Windows.Forms;
+internal static class NativeAcceptance {
+ static readonly BindingFlags Flags=BindingFlags.Instance|BindingFlags.Public|BindingFlags.NonPublic;
+ static Form form=null!;
+ static object? Field(string name)=>form.GetType().GetField(name,Flags)!.GetValue(form);
+ static T F<T>(string name)=>(T)Field(name)!;
+ static T P<T>(object obj,string name)=>(T)obj.GetType().GetProperty(name,Flags)!.GetValue(obj)!;
+ static void Check(bool ok,string reason){if(!ok)throw new InvalidDataException(reason);}
+ static async Task Wait(Func<bool> predicate,string description){for(int i=0;i<400;i++){if(predicate())return;await Task.Delay(25);}throw new TimeoutException(description+" | status="+F<Label>("_status").Text);}
+ static async Task Click(string name,string expected){var b=F<Button>(name);await Wait(()=>!F<bool>("_busy")&&b.Enabled&&b.Visible,name+" enabled");F<Label>("_status").Text="Awaiting action.";b.PerformClick();await Wait(()=>!F<bool>("_busy")&&F<Label>("_status").Text==expected,name+" "+expected);}
+ static Point Position()=>P<Point>(Field("_map")!,"Player");
+ static char Tile(Point p)=>(char)Field("_map")!.GetType().GetMethod("TileAt",Flags)!.Invoke(Field("_map"),[p])!;
+ static int Distance(Point a,Point b)=>Math.Abs(a.X-b.X)+Math.Abs(a.Y-b.Y);
+ static readonly (string Name,int X,int Y)[] Directions=[("east",1,0),("west",-1,0),("south",0,1),("north",0,-1)];
+ static async Task Approach(Point target){
+  var q=new Queue<(Point P,string[] Steps)>();var seen=new HashSet<Point>{Position()};q.Enqueue((Position(),[]));
+  while(q.TryDequeue(out var node)){
+   if(Distance(node.P,target)<=1){foreach(var dir in node.Steps){var b=F<Dictionary<string,Button>>("_moves")[dir];await Wait(()=>!F<bool>("_busy")&&b.Enabled,"walk");F<Label>("_status").Text="Walking";b.PerformClick();await Wait(()=>!F<bool>("_busy")&&F<Label>("_status").Text=="Moved.","walking "+dir);}return;}
+   if(node.Steps.Length>=8)continue;
+   foreach(var (name,x,y) in Directions){var p=new Point(node.P.X+x,node.P.Y+y);if(Tile(p)=='.'&&seen.Add(p))q.Enqueue((p,[..node.Steps,name]));}
+  }throw new InvalidOperationException("No local route");
+ }
+ static (Guid Id,long Revision) Item(string list,int index=0){var obj=F<ListBox>(list).Items[index]!;return(P<Guid>(obj,"Id"),P<long>(obj,"Revision"));}
+ static async Task Login(bool create){
+  F<TextBox>("_login").Text=Environment.GetEnvironmentVariable("CQ_NATIVE_PROBE_LOGIN")!;
+  F<TextBox>("_password").Text=Environment.GetEnvironmentVariable("CQ_NATIVE_PROBE_PASSWORD")!;
+  await Click("_connect","Connected to GMTest.");
+  if(create){F<TextBox>("_name").Text="Native"+Guid.NewGuid().ToString("N")[..8];F<ComboBox>("_class").SelectedItem="Trojan";await Click("_create","Character created.");}
+  await Click("_select","Character selected.");await Click("_enter","Entered GMTest world.");
+ }
+ static async Task Reconnect(){await Click("_leave","Left GMTest world.");await Click("_disconnect","Disconnected.");await Login(false);}
+ [STAThread] static int Main(string[] args){
+  Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);
+  var assembly=Assembly.Load("ClassicEvolution.WindowsLogin");var type=assembly.GetType("ClassicEvolution.WindowsLogin.LoginForm",true)!;
+  form=(Form)Activator.CreateInstance(type,Flags,null,[int.Parse(args[0]),false],null)!;
+  int code=1;form.Shown+=async (_,_)=>{try{
+   using var routes=JsonDocument.Parse(File.ReadAllText(args[2]));
+   uint Map()=>P<uint>(Field("_map")!,"MapId");
+   bool twinCollisionDenied=false;
+   async Task Walk(string route){
+    foreach(var step in routes.RootElement.GetProperty(route).EnumerateArray()){
+     string dir=step.GetString()!;var b=F<Dictionary<string,Button>>("_moves")[dir];
+     var delta=Directions.Single(d=>d.Name==dir);var old=Position();
+     await Wait(()=>!F<bool>("_busy")&&b.Enabled,"walk "+route);
+     F<Label>("_status").Text="Walking";b.PerformClick();
+     await Wait(()=>!F<bool>("_busy")&&F<Label>("_status").Text=="Moved.","walk "+route+" "+dir);
+     Check(Position()==new Point(old.X+delta.X,old.Y+delta.Y),"walking position");
+     if(route=="toConductress" && Position()==new Point(433,380)){
+      Check(Tile(new Point(434,380))=='#',"Twin City collision evidence");
+      await Task.Delay(1150);
+      await Jump(new Point(434,380),"Test jump unavailable or blocked.");
+      Check(Position()==new Point(433,380),"Twin City blocked landing");
+      twinCollisionDenied=true;
+     }
+    }
+   }
+   async Task Talk(uint id,string title){
+    var choice=F<ComboBox>("_npcChoice");
+    await Wait(()=>choice.Items.Cast<object>().Any(o=>P<uint>(o,"Id")==id),"visible NPC "+title);
+    choice.SelectedIndex=Enumerable.Range(0,choice.Items.Count).Single(i=>P<uint>(choice.Items[i]!,"Id")==id);
+    await Click("_npcTalk",title+" dialogue opened.");
+    Check(F<uint?>("_dialogueNpcId")==id,"authoritative NPC id");
+   }
+   async Task Jump(Point target,string result){
+    F<NumericUpDown>("_jumpX").Value=target.X;F<NumericUpDown>("_jumpY").Value=target.Y;
+    await Click("_jump",result);
+   }
+   async Task<Point> CheckJump(){
+    var origin=Position();
+    await Jump(new Point(origin.X+20,origin.Y),"Test jump unavailable or blocked.");
+    Check(Position()==origin,"range denial preserves position");
+    var blocked=Directions.Select(d=>new Point(origin.X+d.X,origin.Y+d.Y)).FirstOrDefault(p=>Tile(p)=='#');
+    if(blocked!=default){await Jump(blocked,"Test jump unavailable or blocked.");Check(Position()==origin,"collision denial preserves position");}
+    var target=Directions.Select(d=>new Point(origin.X+d.X,origin.Y+d.Y)).First(p=>Tile(p)=='.');
+    await Jump(target,"Test jump accepted.");Check(Position()==target,"accepted landing");
+    await Jump(origin,"Test jump unavailable or blocked.");Check(Position()==target,"cooldown denial");
+    await Task.Delay(1150);
+    await Jump(origin,"Test jump accepted.");Check(Position()==origin,"return after cooldown");
+    await Task.Delay(1150);
+    return target;
+   }
+   await Login(true);
+   var character=F<Guid?>("_characterId")!.Value;
+   Check(Map()==1002&&Position()==new Point(430,380),"Twin City start");
+   var twin=await CheckJump();
+   await Walk("toConductress");await Talk(10050,"Conductress");await Click("_npcTravel","Travel completed.");
+   Check(Map()==1036&&Position()==new Point(211,196),"Market arrival");
+   var target=await CheckJump();
+   await Jump(target,"Test jump accepted.");Check(Position()==target,"Market final landing");
+   await Reconnect();
+   Check(Map()==1036&&Position()==target,"Market jump reconnect");
+   Check(twinCollisionDenied,"Twin City collision check executed");
+   var proof=new{status="PASS",nativeWinForms=true,actualControlEvents=true,characterId=character,twinJump=new[]{twin.X,twin.Y},map=1036,x=target.X,y=target.Y,rangeDenied=true,cooldownDenied=true,twinCollisionDenied=true,reconnect=true};
+   File.WriteAllText(args[1],JsonSerializer.Serialize(proof));Console.WriteLine(JsonSerializer.Serialize(proof));
+   await Click("_leave","Left GMTest world.");await Click("_disconnect","Disconnected.");code=0;
+  }catch(Exception ex){Console.Error.WriteLine(ex.Message);Console.Error.WriteLine(ex.StackTrace);}finally{form.Close();}};
+  Application.Run(form);return code;
+ }
+ static IEnumerable<Control> AllControls(Control root){yield return root;foreach(Control c in root.Controls)foreach(var x in AllControls(c))yield return x;}
+}

@@ -1,0 +1,16 @@
+using ClassicEvolution.World;
+using System.Text.Json;
+var root=@"D:\CQ GPT\5517 client";
+var entry=TwinCityWorldEntryLoader.LoadVerified5517Client(root,out var twin);
+_=TwinCityWorldEntryLoader.LoadVerifiedMarket5517Client(root,out var market);
+var arrival=TwinCityWorldEntryLoader.ValidateMarketTravelForGmtest(twin,market);
+using var routes=JsonDocument.Parse(File.ReadAllText(args[0]));
+foreach(var (id,floor,x,y,route) in new[]{(1002,twin,entry.X,entry.Y,"toConductress"),(1036,market,arrival.X,arrival.Y,"toLee")}){
+ int px=x,py=y,index=0;
+ foreach(var step in routes.RootElement.GetProperty(route).EnumerateArray()){
+  var (dx,dy)=step.GetString() switch {"east"=>(1,0),"west"=>(-1,0),"south"=>(0,1),_=>(0,-1)};
+  px+=dx;py+=dy;index++;
+  var blocked=new[]{(1,0),(-1,0),(0,1),(0,-1)}.Where(d=>!floor.IsTileAccessible(px+d.Item1,py+d.Item2)).ToArray();
+  if(blocked.Length>0){Console.WriteLine($"MAP={id} STEP={index} AT={px},{py} BLOCKED={px+blocked[0].Item1},{py+blocked[0].Item2}");break;}
+ }
+}

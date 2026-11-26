@@ -1,5 +1,7 @@
 # Classic Evolution — project audit matrix
 
+> **2026-11-26 Market Jump follow-up:** Native WinForms Jump passes Twin City and Market, range/cooldown denial, native reconnect; Chrome same-account Market readback, jump, return and PostgreSQL position persistence pass. Explicit blocked-tile denial on both maps verified after first run lacked blocked adjacent spawn tiles. No runtime changes, no measured 5165 parity or original-client login. See STATUS and native verification record.
+
 > **2026-11-26 combined first Reborn follow-up:** Physical Windows and Chrome acceptance passed Water Taoist level 110→Ninja level 15, first Reborn count 1, same equipment ID revision 1→2 returned to inventory, retained Cure/Stigma and excluded HealingRain confirmed by PostgreSQL. Both GUIs show second-Reborn level 130 requirement. No runtime changes; active retained skill casting, complete lineage support, second-Reborn execution, native Market Jump and original client login remain open. See STATUS and native verification record.
 
 > **2026-11-26 cross-client composed trade follow-up:** Exact PR #104 runtime verified on Windows and Chrome with real PostgreSQL. An earned +1 item transferred through existing Trade after cross-map acceptance denial and same-map consent, revision 0→1→2, same ID, exclusive recipient ownership after both reconnect. No runtime changes or redundant CI rerun. Native Reborn/Market Jump and original client login remain open. See STATUS and native verification record.
