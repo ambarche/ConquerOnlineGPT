@@ -1185,7 +1185,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                 <label><input id="reborn-confirm" type="checkbox" disabled> I confirm the test character reset to level 15 and zero EXP.</label>
                 <button id="reborn-execute" type="button" disabled>Confirm Test Reborn</button>
                 <button id="reborn-refresh" type="button">Refresh Eligibility</button>
-                <small>Character-only test. No skill, stat, item or quest effects.</small>
+                <small>Test Reborn resets class, level and EXP. Enabled fixtures may return equipment to inventory and retain eligible learned skills. No production stat or quest effects.</small>
               </section>
               <p id="world-scene" role="status"></p>
               <p id="player-vitals" role="status" hidden></p>

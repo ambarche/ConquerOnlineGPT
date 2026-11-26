@@ -110,10 +110,12 @@ public sealed class WorldSessionRegistry
             throw new ArgumentException("The Market travel Test Guide requires the combined hunting fixture.");
         if (enableMarketHunting && (!MarketTravelFixture || !enableTestEntities || !enableTestCombat ||
             !testKillExperience.HasValue || settleCombined is null || createTestDrop is not null || settleTestExperience is not null ||
-            enablePheasantPreview || enablePheasantResponse || testAttackInterval.HasValue ||
-            testReviveDelay.HasValue || testChaseRadius.HasValue || testRetainedCureHp.HasValue ||
-            testMagicShieldDuration.HasValue || testStigmaDuration.HasValue || testStarOfAccuracyDuration.HasValue))
-            throw new ArgumentException("Market hunting requires the existing stationary combined reward fixture.");
+            enablePheasantPreview || enablePheasantResponse || testChaseRadius.HasValue ||
+            testMagicShieldDuration.HasValue || testStarOfAccuracyDuration.HasValue ||
+            (testAttackInterval.HasValue || testReviveDelay.HasValue || testRetainedCureHp.HasValue || testStigmaDuration.HasValue) &&
+            (!testAttackInterval.HasValue || !testReviveDelay.HasValue ||
+             (!testRetainedCureHp.HasValue && !testStigmaDuration.HasValue))))
+            throw new ArgumentException("Market hunting requires the existing stationary combined reward fixture; retained Cure/Stigma require explicit monster attacks and revive.");
         MarketScrollFixture = enableMarketScrollNpc || MarketTravelFixture;
         if (enableMarketScrollNpc && (collision is null ||
             _entryPoint != TwinCityWorldEntryLoader.ValidateMarketForGmtest(collision) ||
@@ -549,6 +551,7 @@ public sealed class WorldSessionRegistry
             return new WorldViewport(originX, originY, size, rows,
                 peers.Take(peerLimit).ToArray(), peers.Length > peerLimit,
                 entities.Take(entityLimit).ToArray(), entities.Length > entityLimit,
+                (!MarketHuntingFixture || current.MapId == GmtestMaps.TwinCity) &&
                 _testPlayerHealth.TryGetValue(current.CharacterId, out int hp)
                     ? ProjectTestVitals(current.CharacterId, hp) : null,
                 PortalFor(current.MapId) is { } portal && portal.X >= originX && portal.X < originX + size &&
@@ -662,6 +665,7 @@ public sealed class WorldSessionRegistry
         {
             if (!authorized || !TestRetainedStigmaEnabled || _testSkillCooldown is not { } cooldown ||
                 lease is null || !IsCurrent(lease) ||
+                (MarketHuntingFixture && _byCharacter[lease.CharacterId].MapId != GmtestMaps.TwinCity) ||
                 !_testPlayerHealth.TryGetValue(lease.CharacterId,out int hp) || hp<=0 ||
                 HasTestStigma(lease.CharacterId)) return null;
             if (_testSkillUses.TryGetValue(lease.CharacterId,out long last))
@@ -746,7 +750,8 @@ public sealed class WorldSessionRegistry
         {
             if (!authorized || _testRetainedCureHp is not int heal ||
                 _testSkillCooldown is not { } cooldown || !IsCurrent(lease) ||
-                lease is null || !_testPlayerHealth.TryGetValue(lease.CharacterId, out int hp) ||
+                lease is null || (MarketHuntingFixture && _byCharacter[lease.CharacterId].MapId != GmtestMaps.TwinCity) ||
+                !_testPlayerHealth.TryGetValue(lease.CharacterId, out int hp) ||
                 hp <= 0 || hp >= TestPlayerHealth) return null;
             if (_testSkillUses.TryGetValue(lease.CharacterId, out long last))
             {
