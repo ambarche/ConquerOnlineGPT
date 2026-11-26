@@ -1,3 +1,11 @@
+## Initial Taoist advancement — IMPLEMENTED / branch verification pending (2026-11-26)
+
+- Owner authorized assistant-operated command tests, with manual native/VM acceptance unavailable. Continue development; no public listener or external network exposure. Ambaroski responded; targeted Tailscale/WireGuard command/service check found neither. Remote private access remains a separate setup task.
+- Reuses Characters, TaoistTrainingPolicy and World transition fence. Additive migration 16 stores an explicit GMTest training state; existing rows default false. The storage placeholder WaterTaoist is not a final class grant; wire projection uses -1 plus taoistTraining=true, and Reborn is denied before specialization. Six final classes and direct eligible Reborn choices unchanged. Explicit GMTest flag CLASSIC_EVOLUTION_GMTEST_TAOIST_TRAINING=1 replaces direct initial Water/Fire creation with the Taoist training route, preserving previous fixtures when flag absent. Existing training characters can finish advancement even if flag is later disabled.
+- Server validates selected owner, level >=40, both permitted choices, no active World lease, one-time transition in locked Characters transaction; no level/EXP reset. Both existing clients expose the command outside World; player UI English. Outside-World advancement is a private test slice, not final NPC/promotion design. No production EXP, combat, skill, stat or equipment formulas added.
+- New real-DB/WebSocket test covers both choices, forged/invalid choices, pre-40 denial, earning EXP to 40 through existing progression, wrong owner, Reborn denial, active-world denial, replay denial and durable readback. Branch CI pending; no manual acceptance or active database migration performed. No legacy code/assets, credentials or binaries committed.
+- Next action: verify command CI, preserve main until green, then implement next bounded server gameplay slice.
+
 ## Full-range GMTest EXP progression and server publish — IMPLEMENTED / BUILD PASS (2026-11-26)
 
 - Owner explicitly parked functional tests and requested continued server implementation. Native Windows/browser/VM acceptance and original-client qualification remain parked; no runtime test or deployment was performed in this checkpoint. Existing private GitHub CI may run automatically on main pushes; no manual test run requested or claimed.
