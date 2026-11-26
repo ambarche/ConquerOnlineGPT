@@ -44,6 +44,8 @@ internal sealed class LoginForm : Form
     private bool _rebornAvailable, _rebornEligible, _rebornNpcMode;
     private int? _rebornCount;
     private readonly Label _scene = new() { AutoSize = true };
+    private readonly Label _nearby = new() { AutoSize = true, Text = "Nearby characters: none" };
+    private readonly System.Windows.Forms.Timer _peerRefresh = new() { Interval = 500 };
     private readonly CollisionView _map = new() { Width = 420, Height = 420 };
     private readonly TerrainView _terrain = new() { Width = 768, Height = 512, Visible = false };
     private readonly CheckBox _collisionOnly = new() { Text = "Show collision grid", AutoSize = true, Checked = true };
@@ -162,6 +164,7 @@ internal sealed class LoginForm : Form
             WrapContents = false, AutoScroll = true, Padding = new Padding(12) };
         worldPanel.Controls.Add(_presentation);
         worldPanel.Controls.Add(_collisionOnly);
+        worldPanel.Controls.Add(_nearby);
         worldPanel.Controls.Add(_map);
         worldPanel.Controls.Add(_terrain);
         _collisionOnly.CheckedChanged += (_, _) => UpdatePresentation();
@@ -244,6 +247,11 @@ internal sealed class LoginForm : Form
         AcceptButton = _connect;
         _connect.Click += async (_, _) => await ConnectAsync();
         _disconnect.Click += (_, _) => ResetSession("Disconnected.");
+        if (!probe || Environment.GetEnvironmentVariable("CQ_NATIVE_CROSS_CLIENT_PROBE")=="1")
+        {
+            _peerRefresh.Tick += async (_, _) => await RefreshPeersAsync();
+            _peerRefresh.Start();
+        }
         if (probe) { ProbeExitCode = 2; Shown += async (_, _) => await ProbeAsync(); }
     }
 
@@ -316,7 +324,7 @@ internal sealed class LoginForm : Form
         _retainedCureAvailable=false; _playerHp=_playerMaxHp=null; _playerVitals.Text="";
         _combatAvailable=false; _monster=null; _silver=null; _lastDrop=null; _ownedDrops.Clear();
         _inventoryCapacity=null; _equipmentAvailable=false; _warehouseAvailable=false; _guidePosition=null; _tradeAvailable=false; _tradePeers.Items.Clear(); _offers.Items.Clear(); _buyPrice=null; _sellPrice=null; _shopItem=null; _warehouseList.Items.Clear(); _groundChoice.Items.Clear(); _inventoryList.Items.Clear(); _equipmentList.Items.Clear(); UpdateCombatLabels();
-        _movementEnabled = false; _jumpEnabled=false; _map.Clear(); _terrain.Clear(); _scene.Text = ""; UpdatePresentation();
+        _movementEnabled = false; _jumpEnabled=false; _map.Clear(); _terrain.Clear(); _scene.Text = ""; _nearby.Text="Nearby characters: none"; UpdatePresentation();
     }
 
     private void ShowWorld(JsonElement value, bool animate = false, bool jump = false)
@@ -325,7 +333,7 @@ internal sealed class LoginForm : Form
         uint mapId = value.GetProperty("mapId").GetUInt32();
         _map.SetViewport(value.GetProperty("viewport"), x, y, mapId);
         ReadMonsters(value.GetProperty("viewport"));
-        if (_map.HasView && mapId == 1002) _terrain.SetPosition(_map.Player, animate, jump);
+        if (_map.HasView && mapId == 1002) { _terrain.SetPosition(_map.Player, animate, jump); _terrain.SetPeers(_map.PeerPositions); }
         else _terrain.Clear();
         UpdatePresentation();
         _jumpX.Value=Math.Clamp(x,0,65535); _jumpY.Value=Math.Clamp(y,0,65535);
@@ -416,14 +424,7 @@ internal sealed class LoginForm : Form
             _playerHp=vitals.GetProperty("health").GetInt32(); _playerMaxHp=vitals.GetProperty("maxHealth").GetInt32();
             _playerVitals.Text=$"HP {_playerHp}/{_playerMaxHp}"+(_playerHp==0?" — Defeated.":"");
         }
-        Guid? peerId=(_tradePeers.SelectedItem as TradePeer)?.Id;
-        _tradePeers.Items.Clear();
-        if(view.ValueKind==JsonValueKind.Object && view.TryGetProperty("peers",out var peers))
-            foreach(var peer in peers.EnumerateArray())
-                _tradePeers.Items.Add(new TradePeer(peer.GetProperty("id").GetGuid(),peer.GetProperty("name").GetString() ?? "Player",
-                    new Point(peer.GetProperty("x").GetInt32(),peer.GetProperty("y").GetInt32())));
-        if(_tradePeers.Items.Count>0)
-            _tradePeers.SelectedIndex=Math.Max(0,_tradePeers.Items.Cast<TradePeer>().ToList().FindIndex(p=>p.Id==peerId));
+        ReadPeers(view);
         if(view.ValueKind==JsonValueKind.Object && view.TryGetProperty("entities",out var entities))
         {
             foreach(var e in entities.EnumerateArray())
@@ -439,6 +440,55 @@ internal sealed class LoginForm : Form
             }
         }
         UpdateCombatLabels();
+    }
+
+    private void ReadPeers(JsonElement view)
+    {
+        TradePeer[] current = view.ValueKind == JsonValueKind.Object && view.TryGetProperty("peers", out var peers)
+            ? peers.EnumerateArray().Take(16).Select(peer => new TradePeer(peer.GetProperty("id").GetGuid(),
+                peer.GetProperty("name").GetString() ?? "Player",
+                new Point(peer.GetProperty("x").GetInt32(), peer.GetProperty("y").GetInt32()))).ToArray()
+            : [];
+        _nearby.Text = current.Length == 0 ? "Nearby characters: none" :
+            "Nearby characters: " + string.Join(", ", current.Select(p => p.ToString()));
+        if (_tradePeers.Items.Cast<TradePeer>().SequenceEqual(current)) return;
+        Guid? selected = (_tradePeers.SelectedItem as TradePeer)?.Id;
+        _tradePeers.Items.Clear();
+        _tradePeers.Items.AddRange(current);
+        if (current.Length > 0)
+            _tradePeers.SelectedIndex = Math.Max(0, Array.FindIndex(current, p => p.Id == selected));
+    }
+
+    // One outstanding request per socket. Polling is presentation-only.
+    private async Task RefreshPeersAsync()
+    {
+        if (_busy || !_inWorld || !_map.HasView || _socket is not { } socket || IsDisposed) return;
+        _busy = true;
+        UpdateControls();
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token);
+        deadline.CancelAfter(TimeSpan.FromSeconds(5));
+        try
+        {
+            await SendAsync(socket, new { action = "worldView" }, deadline.Token);
+            using var reply = await ReceiveAsync(socket, deadline.Token);
+            if (Status(reply) != "WorldView") throw new InvalidDataException("Unexpected world view.");
+            ApplyPeerViewport(reply.RootElement);
+        }
+        catch (Exception ex) when (ex is WebSocketException or OperationCanceledException or JsonException
+            or InvalidDataException or InvalidOperationException or KeyNotFoundException or FormatException)
+        { if (!IsDisposed && !_lifetime.IsCancellationRequested) ResetSession("Connection unavailable."); }
+        finally { _busy = false; if (!IsDisposed) UpdateControls(); }
+    }
+
+    private void ApplyPeerViewport(JsonElement value)
+    {
+        var view = value.GetProperty("viewport");
+        int x = value.GetProperty("x").GetInt32(), y = value.GetProperty("y").GetInt32();
+        if (!_map.HasView || _map.Player != new Point(x,y))
+            throw new InvalidDataException("Unexpected world position.");
+        _map.SetViewport(view, x, y, _map.MapId);
+        if (_map.MapId == 1002) _terrain.SetPeers(_map.PeerPositions);
+        ReadPeers(view);
     }
 
     private void UpdateCombatLabels()
@@ -729,6 +779,7 @@ internal sealed class LoginForm : Form
                 case ("useTestRetainedCure","RetainedCureDenied"):
                     _status.Text="Retained Cure unavailable."; break;
                 case ("worldView","WorldView"):
+                    ApplyPeerViewport(value);
                     ReadMonsters(value.GetProperty("viewport"));
                     await ReadCombatRewardsAsync(socket,deadline.Token);
                     _status.Text="Combat refreshed."; break;
@@ -812,6 +863,11 @@ internal sealed class LoginForm : Form
         string? output = Environment.GetEnvironmentVariable("CQ_NATIVE_PROBE_OUTPUT");
         try
         {
+            if (Environment.GetEnvironmentVariable("CQ_NATIVE_CROSS_CLIENT_PROBE")=="1")
+            {
+                await ProbeCrossClientAsync(output);
+                return;
+            }
             if (Environment.GetEnvironmentVariable("CQ_NATIVE_STIGMA_PROBE")=="1")
             {
                 await ProbeStigmaAsync(output);
@@ -897,6 +953,83 @@ internal sealed class LoginForm : Form
         catch (Exception ex) { if (output is not null) File.WriteAllText(output,
             JsonSerializer.Serialize(new { status = "FAIL", errorType = ex.GetType().Name, stage = _status.Text })); }
         finally { Close(); }
+    }
+
+    private async Task ProbeCrossClientAsync(string? output)
+    {
+        string root = Environment.GetEnvironmentVariable("CQ_NATIVE_CROSS_CLIENT_DIR") ?? throw new InvalidOperationException();
+        string name = Environment.GetEnvironmentVariable("CQ_NATIVE_CROSS_CLIENT_NAME") ?? throw new InvalidOperationException();
+        string other = Environment.GetEnvironmentVariable("CQ_NATIVE_CROSS_CLIENT_PEER") ?? throw new InvalidOperationException();
+        async Task Wait(Func<bool> ready, string stage)
+        {
+            var until = DateTime.UtcNow.AddSeconds(25);
+            while (!ready())
+            {
+                if (DateTime.UtcNow >= until) throw new InvalidDataException(stage);
+                await Task.Delay(50);
+            }
+        }
+        void Mark(string marker) => File.WriteAllText(Path.Combine(root,marker), "ready");
+        async Task Await(string marker) => await Wait(() => File.Exists(Path.Combine(root,marker)),marker);
+        async Task Click(Button button, string status)
+        {
+            await Wait(() => !_busy && button.Enabled, status+" control");
+            _status.Text="Working...";
+            button.PerformClick();
+            await UntilAsync(status);
+        }
+        async Task SignIn()
+        {
+            _login.Text = Environment.GetEnvironmentVariable("CQ_NATIVE_PROBE_LOGIN") ?? throw new InvalidOperationException();
+            _password.Text = Environment.GetEnvironmentVariable("CQ_NATIVE_PROBE_PASSWORD") ?? throw new InvalidOperationException();
+            await Click(_connect,"Connected to GMTest.");
+        }
+        bool Sees(int x,int y) => _nearby.Text.Contains(other+$" ({x}, {y})",StringComparison.Ordinal)
+            && _map.PeerPositions.Contains(new Point(x,y));
+        await SignIn();
+        _name.Text=name; _class.SelectedItem="Warrior";
+        await Click(_create,"Character created.");
+        Guid character = _characterId ?? throw new InvalidOperationException();
+        await Click(_select,"Character selected.");
+        await Click(_enter,"Entered GMTest world.");
+        if (_map.MapId!=1002 || _map.Player!=new Point(430,380) || !_terrain.Visible)
+            throw new InvalidDataException("Physical map unavailable.");
+        Mark("native-ready");
+        await Await("browser-moved");
+        await Wait(() => Sees(431,380),"Browser peer movement");
+        using (var bitmap = new Bitmap(_terrain.Width,_terrain.Height))
+        {
+            _terrain.DrawToBitmap(bitmap,new Rectangle(Point.Empty,bitmap.Size));
+            Point p=TerrainView.Project(new Point(431,380));
+            int blue=0;
+            for(int y=p.Y-10;y<=p.Y+10;y++) for(int x=p.X-10;x<=p.X+10;x++)
+                if(bitmap.GetPixel(x,y).ToArgb()==Color.FromArgb(112,191,255).ToArgb()) blue++;
+            if(blue<5) throw new InvalidDataException("Peer terrain marker not rendered.");
+            bitmap.Save(Path.Combine(root,"native-peer.png"));
+        }
+        await Click(_moves["south"],"Moved.");
+        if (_map.Player!=new Point(430,381)) throw new InvalidDataException("Native move missing.");
+        Mark("native-moved");
+        await Await("browser-saw");
+        await Click(_leave,"Left GMTest world.");
+        await Click(_disconnect,"Disconnected.");
+        if (_map.HasView || _nearby.Text!="Nearby characters: none") throw new InvalidDataException("Stale peers.");
+        Mark("native-left");
+        await Await("browser-saw-leave");
+        await SignIn();
+        if(_characterId!=character) throw new InvalidDataException("Identity not persisted.");
+        await Click(_select,"Character selected.");
+        await Click(_enter,"Entered GMTest world.");
+        Mark("native-reentered");
+        await Await("browser-left");
+        await Wait(() => _map.PeerPositions.Count==0 && _nearby.Text=="Nearby characters: none","Browser peer removal");
+        await Click(_leave,"Left GMTest world.");
+        await Click(_disconnect,"Disconnected.");
+        File.WriteAllText(output ?? throw new InvalidOperationException(),JsonSerializer.Serialize(new {
+            status="PASS", nativeWinForms=true, mapId=1002, browserPeerMoved=true,
+            nativePeerTerrainPixels=true, nativeMovement=true, sameCharacterAfterReconnect=true,
+            browserLeaveCleared=true }));
+        ProbeExitCode=0;
     }
 
     private async Task ProbeStigmaAsync(string? output)
@@ -1621,6 +1754,7 @@ internal sealed class LoginForm : Form
 
     protected override void OnFormClosing(FormClosingEventArgs e)
     {
+        _peerRefresh.Stop(); _peerRefresh.Dispose();
         _lifetime.Cancel(); _socket?.Dispose(); _http.Dispose();
         base.OnFormClosing(e);
     }
@@ -1634,6 +1768,7 @@ internal sealed class CollisionView : Control
     public Point Player { get; private set; }
     public uint MapId { get; private set; }
     public bool HasView => _rows.Length == 21;
+    public IReadOnlyList<Point> PeerPositions => _peers;
     public static readonly Color PlayerColor = Color.FromArgb(248, 200, 106);
     public static readonly Color BlockedColor = Color.FromArgb(85, 67, 84);
     private static readonly string[] Directions = ["north", "south", "west", "east"];
@@ -1714,6 +1849,8 @@ internal sealed class TerrainView : Control
     private double _progress = 1;
     private const double PreviewMs = 500; // Presentation only, not gameplay speed.
     private Point? _position;
+    private Point[] _peers = [];
+    public void SetPeers(IReadOnlyList<Point> peers) { _peers = peers.Take(16).ToArray(); Invalidate(); }
     public Point SpriteAnchor => _position is Point p ? Project(p) : Point.Empty;
     public bool CanPresent => _terrain is not null && _character is not null &&
         _position.HasValue && SpriteAnchor.X is >=32 and <736 && SpriteAnchor.Y is >=80 and <512;
@@ -1777,7 +1914,7 @@ internal sealed class TerrainView : Control
         }
         Invalidate();
     }
-    public void Clear() { StopWalk(); _position=null; Invalidate(); }
+    public void Clear() { StopWalk(); _position=null; _peers=[]; Invalidate(); }
 
     private void DrawTerrain(Graphics g)
     {
@@ -1791,6 +1928,13 @@ internal sealed class TerrainView : Control
         base.OnPaint(e);
         if (!CanPresent) return;
         DrawTerrain(e.Graphics);
+        using var peer = new Pen(Color.FromArgb(112,191,255), 2);
+        foreach (Point position in _peers)
+        {
+            Point p = Project(position);
+            if (p.X is >= 9 and < 759 && p.Y is >= 9 and < 503)
+                e.Graphics.DrawEllipse(peer, p.X-8, p.Y-8, 16, 16);
+        }
         using var shadow = new SolidBrush(Color.FromArgb(248,200,106));
         e.Graphics.FillEllipse(shadow,VisualAnchor.X-6,VisualAnchor.Y-6,12,12);
         if(JumpFrame >= 0 && _jumpAtlas is not null)
