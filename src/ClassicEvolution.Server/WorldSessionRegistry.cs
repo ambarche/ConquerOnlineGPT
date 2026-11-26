@@ -47,6 +47,7 @@ public sealed class WorldSessionRegistry
     private readonly Action<Guid, CharacterWorldPosition>? _savePosition;
     private readonly WorldEntity[] _entities;
     private readonly bool _testCombat;
+    public bool MarketScrollFixture { get; }
     private readonly TimeSpan? _testSkillCooldown;
     private readonly int? _testRetainedCureHp;
     private readonly TimeSpan? _testMagicShieldDuration;
@@ -97,16 +98,23 @@ public sealed class WorldSessionRegistry
         Func<TestDropIntent, TestGroundItem?>? createTestDrop = null,
         Func<TestDropIntent, long, TestCombinedReward?>? settleCombined = null, TimeSpan? testSkillCooldown = null, int? testJumpRadius = null, TimeSpan? testJumpCooldown = null, int? testRetainedCureHp = null, TimeSpan? testMagicShieldDuration = null, TimeSpan? testStigmaDuration = null, TimeSpan? testStarOfAccuracyDuration = null,
         Func<Guid, CharacterWorldPosition?>? readPosition = null,
-        Action<Guid, CharacterWorldPosition>? savePosition = null, bool enableTrainingPortal = false)
+        Action<Guid, CharacterWorldPosition>? savePosition = null, bool enableTrainingPortal = false, bool enableMarketScrollNpc = false)
     {
         _entryPoint = verifiedEntryPoint ??
             new WorldEntryLocation(0, TestScene, 0, 0, "static-gmtest-sandbox");
+        MarketScrollFixture = enableMarketScrollNpc;
+        if (enableMarketScrollNpc && (collision is null ||
+            _entryPoint != TwinCityWorldEntryLoader.ValidateMarketForGmtest(collision) ||
+            enableTestEntities || enableTestCombat || createTestDrop is not null || settleCombined is not null ||
+            readPosition is not null || savePosition is not null || enableTrainingPortal || testJumpRadius.HasValue))
+            throw new ArgumentException("Market requires its isolated scroll-only GMTest fixture.");
+        bool supportedMap = GmtestMaps.SupportsGroundItems(_entryPoint.MapId) || MarketScrollFixture;
         if (_entryPoint.MapId == 0 && _entryPoint.Scene != TestScene)
             throw new ArgumentException("Unknown world entry scene.");
         if (_entryPoint.X < 0 || _entryPoint.Y < 0 ||
-            _entryPoint.MapId != 0 && !GmtestMaps.SupportsGroundItems(_entryPoint.MapId))
+            _entryPoint.MapId != 0 && !supportedMap)
             throw new ArgumentException("Invalid GMTest map entry point.");
-        if (collision is not null && (!GmtestMaps.SupportsGroundItems(_entryPoint.MapId) ||
+        if (collision is not null && (!supportedMap ||
             !collision.IsTileAccessible(_entryPoint.X, _entryPoint.Y)))
             throw new ArgumentException("Movement requires a valid GMTest map entry.");
         _collision = collision;
@@ -183,7 +191,10 @@ public sealed class WorldSessionRegistry
             throw new ArgumentException("Test monster attacks require combat and an explicit interval of 1 to 600 seconds.");
         _testAttackInterval = testAttackInterval;
         _lastTestAttackTimestamp = _clock.GetTimestamp();
-        _entities = enableTestEntities ? BuildTestEntities(enablePheasantPreview) : [];
+        _entities = MarketScrollFixture
+            ? [new(TwinCityWorldEntryLoader.MarketScrollNpcId,WorldEntityKind.Npc,"Millionaire Lee",
+                TwinCityWorldEntryLoader.MarketMapId,TwinCityWorldEntryLoader.MarketNpcX,TwinCityWorldEntryLoader.MarketNpcY)]
+            : enableTestEntities ? BuildTestEntities(enablePheasantPreview) : [];
         if (testReviveDelay is { } revive && (!_testAttackInterval.HasValue ||
             revive < TimeSpan.FromSeconds(1) || revive > TimeSpan.FromMinutes(10) ||
             _entities.Any(e => e.Kind == WorldEntityKind.Monster &&
@@ -286,6 +297,9 @@ public sealed class WorldSessionRegistry
     // Reserve the same lease gate across the database
     // transaction. Temporarily removing the lease prevents all old world actions.
     // A denied/failed transaction restores the exact lease; success leaves World.
+    public uint ScrollNpcId => MarketScrollFixture ? TwinCityWorldEntryLoader.MarketScrollNpcId : 1u;
+    public bool SupportsTestScrollConversion => _collision is not null &&
+        _entities.Any(e=>e.Id==ScrollNpcId && e.Kind==WorldEntityKind.Npc);
     public bool SupportsTestNpcReborn => _collision is not null &&
         _entities.Any(e => e.Id == 1 && e.Kind == WorldEntityKind.Npc);
 
@@ -509,16 +523,17 @@ public sealed class WorldSessionRegistry
 
     // Same World lock protects current living lease and nearby interaction.
     public T? TryTestStorageOperation<T>(WorldEntry? lease, Guid? nearbyPeer, bool atGuide,
-        Func<Guid,T?> operation) where T : class
+        Func<Guid,T?> operation, bool scrollConversion = false) where T : class
     {
         lock (_gate)
         {
-            if ((_createTestDrop is null && _settleCombined is null) || _collision is null || lease is null ||
+            if ((scrollConversion ? !SupportsTestScrollConversion :
+                (_createTestDrop is null && _settleCombined is null)) || _collision is null || lease is null ||
                 !_byCharacter.TryGetValue(lease.CharacterId,out var current) ||
                 current.LeaseId != lease.LeaseId || current.TransportSessionId != lease.TransportSessionId ||
                 IsTestPlayerDefeated(current.CharacterId)) return null;
             var floor = CollisionFor(current.MapId);
-            if (floor is null || atGuide && GetTestNpcDialogue(current,1) is null) return null;
+            if (floor is null || (scrollConversion || atGuide) && GetTestNpcDialogue(current,scrollConversion ? ScrollNpcId : 1u) is null) return null;
             if (nearbyPeer is Guid peer &&
                 (peer == current.CharacterId || !_byCharacter.TryGetValue(peer,out var target) ||
                  target.MapId != current.MapId || IsTestPlayerDefeated(peer) ||
@@ -547,8 +562,9 @@ public sealed class WorldSessionRegistry
             if (npc is null || Math.Abs(current.X - npc.X) + Math.Abs(current.Y - npc.Y) > 1 ||
                 _collision.Elevation(current.X, current.Y) != _collision.Elevation(npc.X, npc.Y))
                 return null;
-            return new GmtestNpcDialogue(npc.Id, npc.Name,
-                $"Welcome to {current.Scene}! This is a private GMTest dialogue. Move around and explore the test area.");
+            return new GmtestNpcDialogue(npc.Id, npc.Name, MarketScrollFixture
+                ? "Pack ten Meteors or DragonBalls into a scroll, or unpack a scroll into ten items. Inventory only."
+                : $"Welcome to {current.Scene}! This is a private GMTest dialogue. Move around and explore the test area.");
         }
     }
 

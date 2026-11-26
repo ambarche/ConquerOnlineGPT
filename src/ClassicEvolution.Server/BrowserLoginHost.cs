@@ -65,8 +65,10 @@ public sealed class BrowserLoginHost : IAsyncDisposable
             testInventoryCapacity != rebornEquipmentCapacity))
             throw new ArgumentException("Combined NPC Reborn and equipment require the same item store and inventory capacity.");
         var world = worldRegistry ?? new WorldSessionRegistry();
-        if (testScrollConversion && (items is null || testInventoryCapacity is < 10 or > 16 || !testInventoryCapacity.HasValue || !world.SupportsTestNpcReborn))
-            throw new ArgumentException("GMTest scroll conversion requires inventory of 10 to 16 slots and a Test Guide.");
+        if (testScrollConversion && (items is null || testInventoryCapacity is < 10 or > 16 || !testInventoryCapacity.HasValue || !world.SupportsTestScrollConversion))
+            throw new ArgumentException("GMTest scroll conversion requires inventory of 10 to 16 slots and an authorized NPC.");
+        if (world.MarketScrollFixture && (!testScrollConversion || testEquipment || warehouseCapacity.HasValue || testTrade || testShopPrice.HasValue || testReborn || enableTaoistTraining || terrainPng is not null || silverLedger is not null))
+            throw new ArgumentException("Market is an isolated scroll-only fixture.");
         if (testNpcReborn && (!testReborn || !world.SupportsTestNpcReborn))
             throw new ArgumentException("NPC Reborn requires a world with Test Guide.");
         if (terrainPng is not null && !world.MovementEnabled)
@@ -99,7 +101,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
         });
 
         application.MapGet("/", () => Results.Redirect("/login"));
-        string page = LoginPage.Replace("data-reborn=\"off\"", testReborn ? "data-reborn=\"on\"" : "data-reborn=\"off\"")
+        string page = LoginPage.Replace("GMTest Market Scroll Conversion (Test Guide)", world.MarketScrollFixture ? "GMTest Market Scroll Conversion" : "GMTest Market Scroll Conversion (Test Guide)").Replace("data-reborn=\"off\"", testReborn ? "data-reborn=\"on\"" : "data-reborn=\"off\"")
             .Replace("data-npc-reborn=\"off\"", testNpcReborn ? "data-npc-reborn=\"on\"" : "data-npc-reborn=\"off\"")
             .Replace("data-items=\"off\"", items is not null ? "data-items=\"on\"" : "data-items=\"off\"")
             .Replace("data-inventory=\"off\"", items is not null && testInventoryCapacity.HasValue ? "data-inventory=\"on\"" : "data-inventory=\"off\"")
@@ -473,7 +475,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                                 var dialogue = world.GetTestNpcDialogue(activeWorld, targetId);
                                 rebornGuideLease = testNpcReborn && targetId == 1 && dialogue is not null &&
                                     activeWorld?.CharacterId == selectedCharacterId ? activeWorld?.LeaseId : null;
-                                scrollGuideLease = testScrollConversion && targetId == 1 && dialogue is not null &&
+                                scrollGuideLease = testScrollConversion && targetId == world.ScrollNpcId && dialogue is not null &&
                                     activeWorld?.CharacterId == selectedCharacterId ? activeWorld?.LeaseId : null;
                                 response = dialogue is null
                                     ? JsonSerializer.Serialize(new { status = "NpcInteractionDenied",
@@ -644,7 +646,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                             case "listGroundDrops":
                                 var dropView = world.GetViewport(activeWorld);
                                 var drops = items is null || dropView is null || activeWorld is null ? null :
-                                    activeWorld.MapId == GmtestMaps.TrainingAnnex ? Array.Empty<TestGroundItem>() :
+                                    !GmtestMaps.SupportsGroundItems(activeWorld.MapId) ? Array.Empty<TestGroundItem>() :
                                     items.ReadGround(activeWorld.MapId, dropView.OriginX, dropView.OriginY, dropView.Size);
                                 response = drops is null
                                     ? JsonSerializer.Serialize(new { status = "GroundDropsDenied" })
@@ -674,10 +676,10 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                                     ReadScrollRequest(root) is { } request)
                                 {
                                     // The existing World lock revalidates living lease and proximity.
-                                    // Test Guide is the explicit private Market-route stand-in only.
+                                    // The configured NPC is the only scroll authority for this fixture.
                                     converted = world.TryTestStorageOperation(activeWorld,null,true,owner =>
                                         items.TryConvertGmtestScroll(owner,request.Operation,request.Family,request.Direction,
-                                            request.Inputs,scrollCapacity,new ScrollAccess(VipLevel.None,ScrollAccessRoute.MarketNpc,true,false)));
+                                            request.Inputs,scrollCapacity,new ScrollAccess(VipLevel.None,ScrollAccessRoute.MarketNpc,true,false)), scrollConversion:true);
                                 }
                                 response = converted is null
                                     ? JsonSerializer.Serialize(new { status = "ScrollConversionDenied" })
