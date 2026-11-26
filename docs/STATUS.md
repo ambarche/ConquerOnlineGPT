@@ -1,9 +1,9 @@
-## Revision-bound Trade upgrade preview and transfer readback — IMPLEMENTED / CI PENDING (2026-11-26)
+## Revision-bound Trade upgrade preview and transfer readback — TESTED / MERGED (2026-11-26)
 
 - D-073: extend existing sole item writer, pending trade query, revision fences, inventory readback and client controls. Prior verified source-reuse evidence applies; no new trade system, migration, dependency, legacy code or pricing/escrow policy.
 - Offer/list responses show upgrade fields only when the same offered item revision remains in sender inventory. Stale offers retain cancellation access but suppress item stats and disable recipient acceptance in both clients; server revision/ownership checks remain authoritative. Accepted receipt/replay does not read or reveal a recipient's later item state. No automatic cancellation or new trade mechanics.
-- Extend existing authenticated PostgreSQL/WebSocket restart scenario for upgraded item preview, stale rejection, cancel, re-offer, accepted replay, exclusive ownership, and same upgrades after recipient reconnect. Chrome default preview before consent and Windows cross-target build in existing CI; no actual Windows GUI or live deployment.
-- Next: verify exact-head CI and merge. Production composition recipes and event issuance remain unapproved/blocked. Do not infer full gameplay readiness from these GMTest fixtures.
+- Extend existing authenticated PostgreSQL/WebSocket restart scenario for upgraded item preview, stale rejection, cancel, re-offer, accepted replay, exclusive ownership, and same upgrades after recipient reconnect. Chrome default preview before consent and Windows cross-target build in existing CI. Exact-head CI 45855138290 / job 140031410807 succeeded for 8b1f351a5a96cc897821d1ebcb03f942f540881d: 190 .NET checks (61+74+11+3+8+33), including extended authenticated PostgreSQL/WebSocket restart scenario. PR #92 merged b1c16486c287f196aae1c98b618230bb48012345. No actual Windows GUI or live deployment.
+- Next: adapt existing server-owned item catalogue display so distinct existing fixture templates (equipment, scroll, event stone) retain their identity in inventory and trade instead of every item being labelled GMTest Loot Token. Production composition recipes and event issuance remain unapproved/blocked. Do not infer full gameplay readiness from these GMTest fixtures.
 
 ## Shared equipment and warehouse upgrade readback — TESTED / MERGED (2026-11-26)
 
