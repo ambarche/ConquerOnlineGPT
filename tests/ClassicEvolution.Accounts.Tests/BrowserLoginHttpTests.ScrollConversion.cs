@@ -3,6 +3,7 @@ using ClassicEvolution.Authentication;
 using ClassicEvolution.Characters;
 using ClassicEvolution.Gameplay;
 using ClassicEvolution.Gameplay.Items;
+using ClassicEvolution.Economy;
 using ClassicEvolution.Items.Postgres;
 using ClassicEvolution.Handoff;
 using ClassicEvolution.World;
