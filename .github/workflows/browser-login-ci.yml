@@ -135,3 +135,73 @@ jobs:
         run: dotnet test tests/ClassicEvolution.Protocol5517.Tests/ClassicEvolution.Protocol5517.Tests.csproj -c Release --no-build --no-restore --filter FullyQualifiedName~NativeClientSignerGate5517Tests --logger "console;verbosity=normal"
       - name: Test confirmed 5517 packet shapes and bounded login observation
         run: dotnet test tests/ClassicEvolution.Protocol5517.Tests/ClassicEvolution.Protocol5517.Tests.csproj -c Release --no-build --no-restore --filter 'FullyQualifiedName~VerifiedMessageTests|FullyQualifiedName~LoginObservationTests' --logger "console;verbosity=normal"
+      - name: Publish private GMTest package from tested checkout
+        run: |
+          set -euo pipefail
+          package="$RUNNER_TEMP/cce-gmtest-package"
+          test ! -e "$package"
+          mkdir -p "$package/Server" "$package/WindowsClient"
+          dotnet publish src/ClassicEvolution.Server/ClassicEvolution.Server.csproj -c Release --no-restore --self-contained false -p:UseAppHost=false -o "$package/Server"
+          dotnet publish tools/ClassicEvolution.WindowsLogin/ClassicEvolution.WindowsLogin.csproj -c Release --no-restore --self-contained false -p:UseAppHost=false -o "$package/WindowsClient"
+          cmp config/server.json "$package/Server/config/server.json"
+          cmp config/realms/gmtest.json "$package/Server/config/realms/gmtest.json"
+          dotnet "$package/Server/ClassicEvolution.Server.dll" --check-config --server-config "$package/Server/config/server.json" --realm-config "$package/Server/config/realms/gmtest.json"
+          git diff --exit-code --quiet
+          export CCE_PACKAGE="$package"
+          python3 - <<'PY'
+          import hashlib, json, os, pathlib, shutil, subprocess, xml.etree.ElementTree as ET
+          root = pathlib.Path(os.environ['CCE_PACKAGE'])
+          required = ['Server/ClassicEvolution.Server.dll','Server/ClassicEvolution.Server.deps.json','Server/ClassicEvolution.Server.runtimeconfig.json','Server/config/server.json','Server/config/realms/gmtest.json','WindowsClient/ClassicEvolution.WindowsLogin.dll','WindowsClient/ClassicEvolution.WindowsLogin.deps.json','WindowsClient/ClassicEvolution.WindowsLogin.runtimeconfig.json']
+          assert all((root / p).is_file() for p in required), 'Missing published component'
+          configs = {'Server/config/server.json','Server/config/realms/gmtest.json'}
+          for p in root.rglob('*'):
+              assert not p.is_symlink(), 'Unexpected link'
+              if not p.is_file(): continue
+              rel = p.relative_to(root).as_posix()
+              assert rel in configs or (len(p.relative_to(root).parts)==2 and (p.suffix in {'.dll','.pdb'} or p.name.endswith(('.deps.json','.runtimeconfig.json')))), f'Unexpected publish file: {rel}'
+              assert b'browser_ci_only_password' not in p.read_bytes(), f'CI credential marker in {rel}'
+          # Inventory only actual shipped NuGet binaries using locked restore metadata.
+          licenses = []
+          packages = pathlib.Path(os.environ.get('NUGET_PACKAGES', str(pathlib.Path.home()/'.nuget/packages')))
+          for component in ['Server','WindowsClient']:
+              deps = json.loads(next((root/component).glob('*.deps.json')).read_text())
+              for target in deps['targets'].values():
+                  for key, value in target.items():
+                      if deps['libraries'][key]['type'] != 'package': continue
+                      files = sorted({pathlib.Path(f).name for f in value.get('runtime',{}) if (root/component/pathlib.Path(f).name).is_file()})
+                      if not files: continue
+                      name, version = key.split('/',1)
+                      package = packages/name.lower()/version.lower()
+                      meta = ET.parse(package/(name.lower()+'.nuspec')).getroot().find('.//{*}metadata')
+                      license = meta.find('{*}license')
+                      assert license is not None and license.text, f'No NuGet license metadata: {key}'
+                      kind, detail = license.attrib.get('type'), license.text
+                      assert kind in {'file','expression'}, f'Unknown license metadata: {key}'
+                      entry = {'component':component,'package':key,'files':files,'licenseType':kind,'license':detail}
+                      if kind == 'file':
+                          src = (package/detail).resolve()
+                          assert src.is_relative_to(package.resolve()) and src.is_file(), 'Invalid package license path'
+                          dest = root/'licenses'/name/version/src.name
+                          dest.parent.mkdir(parents=True, exist_ok=True)
+                          shutil.copyfile(src,dest)
+                          entry['licenseFile'] = dest.relative_to(root).as_posix()
+                      licenses.append(entry)
+          assert any(x['package'].lower().startswith('npgsql/') for x in licenses), 'Npgsql license metadata missing'
+          (root/'dependency-licenses.json').write_text(json.dumps(licenses, indent=2)+'\n')
+          (root/'README.txt').write_text('Private GMTest candidate only. Not a public release or installer.\nRequires .NET 10 ASP.NET Core Runtime on the server and .NET 10 Desktop Runtime on Windows, plus a separately configured disposable PostgreSQL GMTest database.\nServer and WindowsClient contain framework-dependent DLLs; start with dotnet, not an executable bundled from an original client.\nServer browser UI is served by the existing login host. No credentials, runtime, database, terrain, original client or game assets are bundled.\nDo not connect to a live database. Windows GUI and clean-machine acceptance are still required.\n')
+          files = [{'path':p.relative_to(root).as_posix(),'bytes':p.stat().st_size,'sha256':hashlib.sha256(p.read_bytes()).hexdigest()} for p in sorted(root.rglob('*')) if p.is_file()]
+          checkout = subprocess.check_output(['git','rev-parse','HEAD'],text=True).strip()
+          tree = subprocess.check_output(['git','rev-parse','HEAD^{tree}'],text=True).strip()
+          manifest = {'kind':'Private framework-dependent GMTest candidate','sourceCommit':checkout,'sourceTree':tree,'workflowRun':os.environ['GITHUB_RUN_ID'],'files':files}
+          (root/'manifest.json').write_text(json.dumps(manifest,indent=2)+'\n')
+          for f in files:
+              assert hashlib.sha256((root/f['path']).read_bytes()).hexdigest()==f['sha256']
+          print(f'GMTEST_PACKAGE_PASS checkout={checkout} files={len(files)} bytes={sum(f["bytes"] for f in files)}')
+          PY
+      - name: Preserve private GMTest package
+        uses: actions/upload-artifact@v4
+        with:
+          name: CCE-GMTest-${{ github.sha }}
+          path: ${{ runner.temp }}/cce-gmtest-package
+          if-no-files-found: error
+          retention-days: 14

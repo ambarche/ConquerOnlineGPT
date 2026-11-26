@@ -1,3 +1,10 @@
+## Private exact-checkout GMTest build artifact — IMPLEMENTED / CI PENDING (2026-11-26)
+
+- D-073: reuse the existing Server/WindowsLogin projects, locked restore, existing Release publish pattern and existing CI artifact upload. Prior local integrated package was verified but not available through GitHub. Adapt the existing CI workflow, not a new launcher/installer, runtime engine or separate release pipeline.
+- After all existing acceptance steps pass, publish framework-dependent DLLs from the same checkout (no platform-specific apphost), validate both tracked private GMTest configs, run existing server config check, enforce package file allowlist and reject CI credential marker. Record checkout/tree, file hashes and actual shipped NuGet license metadata, include packaged license files when declared; no legacy assets, original executable, database, secrets, new dependencies or public release.
+- Private Actions artifact retained 14 days; CI pending. Requires installed .NET runtimes and separate disposable PostgreSQL configuration. Not a self-contained Download & Run release or real Windows GUI proof. No live deployment.
+- D-038 server transaction already exists; runtime conversion remains blocked on authoritative VIP/Market access and O-005 entitlement scope, not another synthetic grant. Next: validate artifact and exact CI before merge; verify final main artifact independently if needed.
+
 ## Existing fixture item catalogue display — TESTED / MERGED (2026-11-26)
 
 - D-073: adapt existing GmtestItemCatalogue and existing persisted template_key. Saved Albetros/Impulse catalogue rights and production mappings remain unverified; no legacy import, new template keys, gameplay balance or source owner. Twelve existing fixture templates get distinct English names and display types; template 0 retains the established label.
