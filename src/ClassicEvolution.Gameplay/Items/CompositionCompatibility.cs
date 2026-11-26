@@ -47,6 +47,25 @@ public static class GmtestItemCatalogue
     public static bool AllowsOrdinaryDrop(GmtestItemTemplate template) =>
         Enum.IsDefined(template) && template != GmtestItemTemplate.EventPlusStoneFixture;
 
+    // Display-only descriptors for existing synthetic keys. These are not
+    // classic item IDs, production stats, equip permissions or reward rules.
+    public static (string Name, string Type) Describe(GmtestItemTemplate template) => template switch
+    {
+        GmtestItemTemplate.TestAccessory => (TestGroundItem.Name,"Equipment"),
+        GmtestItemTemplate.ClassTypeA => ("GMTest Trojan Type A","Equipment"),
+        GmtestItemTemplate.ClassTypeB => ("GMTest Trojan Type B","Equipment"),
+        GmtestItemTemplate.OtherClassTypeA => ("GMTest Warrior Type A","Equipment"),
+        GmtestItemTemplate.OneHanded => ("GMTest One-Handed Weapon","Equipment"),
+        GmtestItemTemplate.TwoHanded => ("GMTest Two-Handed Weapon","Equipment"),
+        GmtestItemTemplate.Unclassified => ("GMTest Unclassified Item","Unclassified"),
+        GmtestItemTemplate.Meteor => ("GMTest Meteor","Material"),
+        GmtestItemTemplate.MeteorScroll => ("GMTest Meteor Scroll","Scroll"),
+        GmtestItemTemplate.DragonBall => ("GMTest DragonBall","Material"),
+        GmtestItemTemplate.DragonBallScroll => ("GMTest DragonBall Scroll","Scroll"),
+        GmtestItemTemplate.EventPlusStoneFixture => ("GMTest Event Plus Stone","Material"),
+        _ => ("Unknown GMTest Item","Unknown")
+    };
+
     public static CompositionMetadata? GetCompositionMetadata(GmtestItemTemplate template) => template switch
     {
         GmtestItemTemplate.TestAccessory => new("fixture-accessory","accessory",null,EquipmentHandedness.None),

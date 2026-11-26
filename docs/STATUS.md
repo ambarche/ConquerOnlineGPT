@@ -1,3 +1,11 @@
+## Existing fixture item catalogue display — IMPLEMENTED / CI PENDING (2026-11-26)
+
+- D-073: adapt existing GmtestItemCatalogue and existing persisted template_key. Saved Albetros/Impulse catalogue rights and production mappings remain unverified; no legacy import, new template keys, gameplay balance or source owner. Twelve existing fixture templates get distinct English names and display types; template 0 retains the established label.
+- Existing ground/pickup/inventory/warehouse and revision-bound trade projections now expose catalogue name/type/key. Equipment is still template 0 only. Stale and accepted trade receipts do not disclose current item metadata. Browser and Windows reuse server names, including trade previews. No change to eligibility, recipes, issuance, prices, inventory capacity or schema.
+- Extended existing authenticated PostgreSQL/WebSocket restart scenario with a seeded Meteor Scroll fixture, identity through ground/pickup/storage/trade/recipient reconnect and unchanged equipment denial. Catalogue uniqueness/unknown-key and event stone preview checks, Chrome name assertion, Windows cross-target compile. CI pending, no live deployment or GUI proof.
+- CI attempts: 45856490871 failed on three xUnit2031 assertions (corrected in e37ea22); 45856704245 built server/Windows and passed catalogue uniqueness, event stone and extended scroll network/restart tests, but failed the existing Training Ground Chrome button hit-test. Probe now waits for item refresh idle and re-centers on failed hit tests, still requiring stable real mouse input and server acknowledgement. Root cause suspected asynchronous layout displacement, not yet confirmed; no jump rule or production UI change. Exact-head rerun required.
+- Next: exact-head CI and merge. Production catalogue/import and player-facing recipe/issuance rules still require verified lawful existing candidates and explicit approvals; no synthetic template is a production classic item.
+
 ## Revision-bound Trade upgrade preview and transfer readback — TESTED / MERGED (2026-11-26)
 
 - D-073: extend existing sole item writer, pending trade query, revision fences, inventory readback and client controls. Prior verified source-reuse evidence applies; no new trade system, migration, dependency, legacy code or pricing/escrow policy.

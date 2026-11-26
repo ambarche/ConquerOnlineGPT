@@ -126,8 +126,8 @@ internal sealed partial class LoginForm : Form
     private Point? _guidePosition;
     private sealed record TradePeer(Guid Id,string Name,Point Position)
     { public override string ToString() => $"{Name} ({Position.X}, {Position.Y})"; }
-    private sealed record TradeOffer(Guid Id,Guid ItemId,Guid Sender,Guid Recipient,long Revision,bool Incoming,bool Available,string UpgradeText)
-    { public override string ToString() => (Incoming?"Incoming":"Outgoing")+" — Test Item "+ItemId.ToString("N")[..8]+
+    private sealed record TradeOffer(Guid Id,Guid ItemId,Guid Sender,Guid Recipient,long Revision,bool Incoming,bool Available,string UpgradeText,string Name)
+    { public override string ToString() => (Incoming?"Incoming":"Outgoing")+" — "+Name+" "+ItemId.ToString("N")[..8]+
         (Available?UpgradeText:" | Item changed — offer unavailable"); }
     private readonly FlowLayoutPanel _tradePanel=new() { AutoSize=true,FlowDirection=FlowDirection.TopDown,WrapContents=false,Visible=false };
     private readonly ComboBox _tradePeers=new() { Width=300,DropDownStyle=ComboBoxStyle.DropDownList };
@@ -585,7 +585,8 @@ internal sealed partial class LoginForm : Form
                     if(sender!=_characterId && recipient!=_characterId) throw new InvalidDataException("Unrelated trade.");
                     _offers.Items.Add(new TradeOffer(offer.GetProperty("id").GetGuid(),offer.GetProperty("itemId").GetGuid(),
                         sender,recipient,offer.GetProperty("revision").GetInt64(),recipient==_characterId,
-                        !offer.TryGetProperty("itemAvailable",out var available) || available.ValueKind!=JsonValueKind.False,UpgradeLabel(offer)));
+                        !offer.TryGetProperty("itemAvailable",out var available) || available.ValueKind!=JsonValueKind.False,UpgradeLabel(offer),
+                        offer.TryGetProperty("name",out var name) && name.ValueKind==JsonValueKind.String ? name.GetString()! : "GMTest item"));
                 }
             if(_offers.Items.Count>0) _offers.SelectedIndex=Math.Max(0,_offers.Items.Cast<TradeOffer>().ToList().FindIndex(o=>o.Id==selected));
         }

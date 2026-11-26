@@ -2683,6 +2683,9 @@ public sealed partial class BrowserLoginHttpTests
             Assert.Equal(3,item.GetProperty("minusMagnitude").GetInt32());
             Assert.Equal(1,item.GetProperty("compositionProgress").GetInt32());
             Assert.Equal(2,item.GetProperty("compositionThreshold").GetInt32());
+            Assert.Equal(0,item.GetProperty("templateKey").GetInt32());
+            Assert.Equal(TestGroundItem.Name,item.GetProperty("name").GetString());
+            Assert.Equal("Equipment",item.GetProperty("itemType").GetString());
         }
         await Phase(2,async(a,b)=>
         {
@@ -2730,6 +2733,9 @@ public sealed partial class BrowserLoginHttpTests
             Assert.False(stale.GetProperty("itemAvailable").GetBoolean());
             Assert.Equal(JsonValueKind.Null,stale.GetProperty("plus").ValueKind);
             Assert.Equal(JsonValueKind.Null,stale.GetProperty("compositionProgress").ValueKind);
+            Assert.Equal(JsonValueKind.Null,stale.GetProperty("templateKey").ValueKind);
+            Assert.Equal(JsonValueKind.Null,stale.GetProperty("name").ValueKind);
+            Assert.Equal(JsonValueKind.Null,stale.GetProperty("itemType").ValueKind);
             await Command(b,new{action="acceptTrade",senderId=aId,offerId=staleId},"TradeDenied");
             await Command(a,new{action="cancelTrade",offerId=staleId},"TradeCancelled");
             AssertUpgraded((await Move(a,firstId,9,false,"ItemUnequipped")).GetProperty("item"),10);
@@ -2749,6 +2755,48 @@ public sealed partial class BrowserLoginHttpTests
             Assert.Empty(await List(a,"listWarehouse","Warehouse"));
             AssertUpgraded(Assert.Single(await List(b,"listInventory","Inventory")),11);
             Assert.Empty((await Command(b,new{action="listTradeOffers"},"TradeOffers")).GetProperty("offers").EnumerateArray());
+        });
+        // Existing non-default scroll template through the same authenticated
+        // location/transfer path. This is an isolated fixture, not new loot.
+        Guid scroll;
+        await using(var store=await PostgresItemStore.OpenAsync(connection,"gmtest"))
+            scroll=store.TryCreateDrop(new TestDropIntent(Guid.NewGuid(),aId,1002,4,4,GmtestItemTemplate.MeteorScroll))!.ItemId;
+        void AssertScroll(JsonElement item,string idField="id")
+        {
+            Assert.Equal(scroll,item.GetProperty(idField).GetGuid());
+            Assert.Equal((int)GmtestItemTemplate.MeteorScroll,item.GetProperty("templateKey").GetInt32());
+            Assert.Equal("GMTest Meteor Scroll",item.GetProperty("name").GetString());
+            Assert.Equal("Scroll",item.GetProperty("itemType").GetString());
+        }
+        await Phase(2,async(a,b)=>
+        {
+            var ground=(await Command(a,new{action="listGroundDrops"},"GroundDrops")).GetProperty("drops").EnumerateArray();
+            AssertScroll(Assert.Single(ground,x=>x.GetProperty("id").GetGuid()==scroll));
+            AssertScroll((await Command(a,new{action="pickupItem",itemId=scroll},"ItemPickedUp")).GetProperty("item"));
+            AssertScroll(Assert.Single(await List(a,"listInventory","Inventory")));
+            await Move(a,scroll,0,true,"EquipmentDenied");
+            await Command(a,new{action="move",direction="east"},"WorldMoved");
+            AssertScroll((await Command(a,new{action="depositWarehouse",itemId=scroll,revision=0},"ItemDeposited")).GetProperty("item"));
+            AssertScroll(Assert.Single(await List(a,"listWarehouse","Warehouse")));
+        });
+        await Phase(2,async(a,b)=>
+        {
+            AssertScroll(Assert.Single(await List(a,"listWarehouse","Warehouse")));
+            await Command(a,new{action="move",direction="east"},"WorldMoved");
+            AssertScroll((await Command(a,new{action="withdrawWarehouse",itemId=scroll,revision=1},"ItemWithdrawn")).GetProperty("item"));
+            var offered=(await Command(a,new{action="offerTrade",recipientId=bId,itemId=scroll,revision=2},"TradeOffered")).GetProperty("offer");
+            AssertScroll(offered,"itemId");
+            AssertScroll(Assert.Single((await Command(b,new{action="listTradeOffers"},"TradeOffers")).GetProperty("offers").EnumerateArray()),"itemId");
+            await Command(b,new{action="acceptTrade",senderId=aId,offerId=offered.GetProperty("id").GetGuid()},"TradeAccepted");
+            Assert.Empty(await List(a,"listInventory","Inventory"));
+        });
+        await Phase(2,async(a,b)=>
+        {
+            var received=await List(b,"listInventory","Inventory");
+            Assert.Equal(2,received.Length);
+            AssertScroll(Assert.Single(received,x=>x.GetProperty("id").GetGuid()==scroll));
+            AssertUpgraded(Assert.Single(received,x=>x.GetProperty("id").GetGuid()==firstId),11);
+            Assert.Empty(await List(a,"listInventory","Inventory"));
         });
         await using var verify = new NpgsqlConnection(connection);
         await verify.OpenAsync();

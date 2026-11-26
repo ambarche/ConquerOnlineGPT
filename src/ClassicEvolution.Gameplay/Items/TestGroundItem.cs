@@ -26,7 +26,8 @@ public sealed record TestEquipmentMove(Guid ItemId, long Revision, bool Equipped
     int Plus = 0, int MinusMagnitude = 0, int CompositionProgress = 0, int CompositionThreshold = 0);
 
 public sealed record TestWarehouseItem(Guid ItemId, long Revision, bool Deposited, int Slot,
-    int Plus = 0, int MinusMagnitude = 0, int CompositionProgress = 0, int CompositionThreshold = 0);
+    int Plus = 0, int MinusMagnitude = 0, int CompositionProgress = 0, int CompositionThreshold = 0,
+    GmtestItemTemplate Template = GmtestItemTemplate.TestAccessory);
 public sealed record TestTradeOffer(Guid OfferId, Guid ItemId, Guid SenderId, Guid RecipientId, long ExpectedRevision, string State, int? ResultSlot,
     bool? ItemAvailable = null, int? Plus = null, int? MinusMagnitude = null,
-    int? CompositionProgress = null, int? CompositionThreshold = null);
+    int? CompositionProgress = null, int? CompositionThreshold = null, GmtestItemTemplate? Template = null);

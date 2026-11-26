@@ -81,8 +81,9 @@ public sealed partial class PostgresItemStore
             if(!LockOwners(c,tx,owner,owner)) return null;
             long revision; bool inInventory,inWarehouse;
             int plus,minus,progress,threshold;
+            GmtestItemTemplate template;
             using(var read=new NpgsqlCommand("""
-                SELECT revision,inventory_slot,warehouse_slot,plus,damage_reduction_magnitude,composition_progress,composition_threshold FROM gmtest_ground_items
+                SELECT revision,inventory_slot,warehouse_slot,plus,damage_reduction_magnitude,composition_progress,composition_threshold,template_key FROM gmtest_ground_items
                 WHERE realm_id='gmtest' AND character_id=$1 AND item_id=$2 AND sold_at_utc IS NULL AND consumed_at_utc IS NULL FOR UPDATE
                 """,c,tx){CommandTimeout=3})
             {
@@ -92,6 +93,7 @@ public sealed partial class PostgresItemStore
                 if(!row.Read()) return null;
                 revision=row.GetInt64(0);inInventory=!row.IsDBNull(1);inWarehouse=!row.IsDBNull(2);
                 plus=row.GetInt32(3);minus=row.GetInt32(4);progress=row.GetInt32(5);threshold=row.GetInt32(6);
+                template=(GmtestItemTemplate)row.GetInt32(7);
             }
             if(revision!=expected)
             {
@@ -104,7 +106,7 @@ public sealed partial class PostgresItemStore
                 replay.Parameters.AddWithValue(NpgsqlDbType.Bigint,expected);
                 replay.Parameters.AddWithValue(NpgsqlDbType.Uuid,owner);
                 replay.Parameters.AddWithValue(NpgsqlDbType.Boolean,deposit);
-                return replay.ExecuteScalar() is int oldSlot ? new(item,revision,deposit,oldSlot,plus,minus,progress,threshold) : null;
+                return replay.ExecuteScalar() is int oldSlot ? new(item,revision,deposit,oldSlot,plus,minus,progress,threshold,template) : null;
             }
             if(deposit ? !inInventory : !inWarehouse) return null;
             if(FreeSlot(c,tx,owner,deposit?warehouseCapacity:inventoryCapacity,deposit) is not int slot) return null;
@@ -128,7 +130,7 @@ public sealed partial class PostgresItemStore
             receipt.Parameters.AddWithValue(NpgsqlDbType.Boolean,deposit);
             receipt.Parameters.AddWithValue(NpgsqlDbType.Integer,slot);
             receipt.ExecuteNonQuery();tx.Commit();
-            return new(item,revision+1,deposit,slot,plus,minus,progress,threshold);
+            return new(item,revision+1,deposit,slot,plus,minus,progress,threshold,template);
         }
         catch(NpgsqlException){return null;} catch(TimeoutException){return null;}
     }
@@ -139,13 +141,13 @@ public sealed partial class PostgresItemStore
         try
         {
             using var cmd=_source.CreateCommand("""
-                SELECT item_id,revision,warehouse_slot,plus,damage_reduction_magnitude,composition_progress,composition_threshold FROM gmtest_ground_items
+                SELECT item_id,revision,warehouse_slot,plus,damage_reduction_magnitude,composition_progress,composition_threshold,template_key FROM gmtest_ground_items
                 WHERE realm_id='gmtest' AND character_id=$1 AND warehouse_slot IS NOT NULL ORDER BY warehouse_slot
                 """);
             cmd.CommandTimeout=3;cmd.Parameters.AddWithValue(NpgsqlDbType.Uuid,owner);
             using var row=cmd.ExecuteReader();var result=new List<TestWarehouseItem>();
             while(row.Read())result.Add(new(row.GetGuid(0),row.GetInt64(1),true,row.GetInt32(2),
-                row.GetInt32(3),row.GetInt32(4),row.GetInt32(5),row.GetInt32(6)));
+                row.GetInt32(3),row.GetInt32(4),row.GetInt32(5),row.GetInt32(6),(GmtestItemTemplate)row.GetInt32(7)));
             return result.ToArray();
         }
         catch(NpgsqlException){return null;}catch(TimeoutException){return null;}
@@ -161,8 +163,9 @@ public sealed partial class PostgresItemStore
             using var c=_source.OpenConnection();using var tx=c.BeginTransaction();
             if(!LockOwners(c,tx,sender,recipient))return null;
             int plus,minus,progress,threshold;
+            GmtestItemTemplate template;
             using(var check=new NpgsqlCommand("""
-                SELECT plus,damage_reduction_magnitude,composition_progress,composition_threshold
+                SELECT plus,damage_reduction_magnitude,composition_progress,composition_threshold,template_key
                 FROM gmtest_ground_items WHERE realm_id='gmtest'
                   AND character_id=$1 AND item_id=$2 AND revision=$3 AND inventory_slot IS NOT NULL
                   AND sold_at_utc IS NULL AND consumed_at_utc IS NULL FOR UPDATE
@@ -174,6 +177,7 @@ public sealed partial class PostgresItemStore
                 using var row=check.ExecuteReader();
                 if(!row.Read())return null;
                 plus=row.GetInt32(0);minus=row.GetInt32(1);progress=row.GetInt32(2);threshold=row.GetInt32(3);
+                template=(GmtestItemTemplate)row.GetInt32(4);
             }
             Guid offer=Guid.NewGuid();
             using var insert=new NpgsqlCommand("""
@@ -198,7 +202,7 @@ public sealed partial class PostgresItemStore
                 if(existing.ExecuteScalar() is not Guid existingId)return null;
                 offer=existingId;
             }
-            tx.Commit();return new(offer,item,sender,recipient,revision,"Pending",null,true,plus,minus,progress,threshold);
+            tx.Commit();return new(offer,item,sender,recipient,revision,"Pending",null,true,plus,minus,progress,threshold,template);
         }
         catch(NpgsqlException){return null;}catch(TimeoutException){return null;}
     }
@@ -269,7 +273,7 @@ public sealed partial class PostgresItemStore
         {
             using var cmd=_source.CreateCommand("""
                 SELECT o.offer_id,o.item_id,o.sender_id,o.recipient_id,o.expected_revision,o.state,o.result_slot,
-                    i.item_id IS NOT NULL,i.plus,i.damage_reduction_magnitude,i.composition_progress,i.composition_threshold
+                    i.item_id IS NOT NULL,i.plus,i.damage_reduction_magnitude,i.composition_progress,i.composition_threshold,i.template_key
                 FROM gmtest_trade_offers o
                 LEFT JOIN gmtest_ground_items i ON i.item_id=o.item_id AND i.realm_id='gmtest'
                   AND i.character_id=o.sender_id AND i.revision=o.expected_revision
@@ -282,7 +286,8 @@ public sealed partial class PostgresItemStore
             while(row.Read())result.Add(new(row.GetGuid(0),row.GetGuid(1),row.GetGuid(2),row.GetGuid(3),
                 row.GetInt64(4),row.GetString(5),row.IsDBNull(6)?null:row.GetInt32(6),row.GetBoolean(7),
                 row.IsDBNull(8)?null:row.GetInt32(8),row.IsDBNull(9)?null:row.GetInt32(9),
-                row.IsDBNull(10)?null:row.GetInt32(10),row.IsDBNull(11)?null:row.GetInt32(11)));
+                row.IsDBNull(10)?null:row.GetInt32(10),row.IsDBNull(11)?null:row.GetInt32(11),
+                row.IsDBNull(12)?null:(GmtestItemTemplate)row.GetInt32(12)));
             return result.ToArray();
         }
         catch(NpgsqlException){return null;}catch(TimeoutException){return null;}
