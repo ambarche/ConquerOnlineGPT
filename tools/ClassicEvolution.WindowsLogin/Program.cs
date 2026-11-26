@@ -960,7 +960,7 @@ internal sealed partial class LoginForm : Form
             ProbeExitCode = 0;
         }
         catch (Exception ex) { if (output is not null) File.WriteAllText(output,
-            JsonSerializer.Serialize(new { status = "FAIL", errorType = ex.GetType().Name, stage = _status.Text })); }
+            JsonSerializer.Serialize(new { status = "FAIL", errorType = ex.GetType().Name, stage = _status.Text, walkProbeStage = _walkProbeStage, routeActive = _routeActive, busy = _busy, playerX = _map.Player.X, playerY = _map.Player.Y })); }
         finally { Close(); }
     }
 

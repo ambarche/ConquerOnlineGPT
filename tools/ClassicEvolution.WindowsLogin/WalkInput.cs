@@ -101,39 +101,61 @@ internal sealed partial class LoginForm
         return [];
     }
 
+    private bool OwnsRoute(long version) =>
+        version==_routeVersion && _inWorld && _movementEnabled && _map.HasView &&
+        !IsDisposed && !_lifetime.IsCancellationRequested;
+
     private async Task WalkFromPointerAsync(Point click,bool terrain)
     {
+        bool replacing=_routeActive;
+        Point? picked=_map.PickTile(click,terrain);
         StopRoute();
-        if(!_inWorld || !_movementEnabled || _busy || !_map.HasView) return;
-        if(_map.PickTile(click,terrain) is not Point target || target==_map.Player) return;
-        foreach(string direction in WalkDirections)
-            if(CollisionView.Step(_map.Player,direction)==target)
-            { WalkFromInput(direction); return; }
-        string[] route=FindWalkPath(_map.Player,target,_map.TileAt);
-        if(route.Length==0) { _status.Text="No visible path."; return; }
+        if(!_inWorld || !_movementEnabled || !_map.HasView || picked is not Point target ||
+            (_busy && !replacing)) return;
+
         long version=_routeVersion;
         _routeActive=true;
         try
         {
-            foreach(string direction in route)
+            // A replacement clicked during a pending command waits for its
+            // authoritative reply. Plan from the new accepted position, never
+            // the predicted one. Newer clicks invalidate this wait.
+            while(_busy && OwnsRoute(version)) await Task.Delay(20);
+            if(!OwnsRoute(version) || target==_map.Player) return;
+            string? adjacent=WalkDirections.FirstOrDefault(d=>CollisionView.Step(_map.Player,d)==target);
+            if(adjacent is not null)
             {
-                if(version!=_routeVersion || !_inWorld || !_movementEnabled || _busy ||
-                    IsDisposed || _lifetime.IsCancellationRequested) return;
-                Point next=CollisionView.Step(_map.Player,direction);
-                if(_map.TileAt(next)!='.') { _status.Text="Path blocked."; return; }
-                await CommandAsync("move",new {action="move",direction},routeStep:true);
-                if(version!=_routeVersion || !_inWorld || _map.Player!=next ||
-                    _status.Text!="Moved.") return;
-                while(_terrain.WalkFrame>=0 && version==_routeVersion && !IsDisposed)
-                    await Task.Delay(25);
+                // Preserve the existing adjacent collision request and reply.
+                await CommandAsync("move",new {action="move",direction=adjacent},routeStep:true);
+                return;
             }
-            if(version==_routeVersion && _map.Player==target) _status.Text="Destination reached.";
+            string[] route=FindWalkPath(_map.Player,target,_map.TileAt);
+            if(route.Length==0) { _status.Text="No visible path."; return; }
+            await ExecuteRouteAsync(version,target,route,_map.TileAt);
         }
         finally { if(version==_routeVersion) _routeActive=false; }
     }
 
+    // The supplied lookup is the client's collision snapshot, not authority.
+    // Probes can supply a deliberately stale snapshot to exercise real denial.
+    private async Task ExecuteRouteAsync(long version,Point target,string[] route,Func<Point,char> tileAt)
+    {
+        foreach(string direction in route)
+        {
+            if(!OwnsRoute(version) || _busy) return;
+            Point next=CollisionView.Step(_map.Player,direction);
+            if(tileAt(next)!='.') { _status.Text="Path blocked."; return; }
+            await CommandAsync("move",new {action="move",direction},routeStep:true);
+            if(!OwnsRoute(version) || _map.Player!=next || _status.Text!="Moved.") return;
+            while(_terrain.WalkFrame>=0 && OwnsRoute(version)) await Task.Delay(25);
+        }
+        if(OwnsRoute(version) && _map.Player==target) _status.Text="Destination reached.";
+    }
+
+    private string _walkProbeStage="Start";
     private async Task ProbeWalkInputAsync(string? output)
     {
+        async Task Expect(string expected) { _walkProbeStage=expected; await UntilAsync(expected); }
         async Task Click(Button button, string expected)
         {
             _status.Text = "Working...";
@@ -162,13 +184,13 @@ internal sealed partial class LoginForm
         await Task.Delay(100);
         if (_busy || _map.Player != start || _status.Text != "Pointer pending") throw new InvalidDataException("Ignored input moved.");
         _map.ProbeClick(_map.CellCenter(target));
-        await UntilAsync("Moved.");
+        await Expect("Moved.");
         await Ready();
         if (_map.Player != target) throw new InvalidDataException("Pointer coordinate mismatch.");
         Keys back = direction switch { "north"=>Keys.Down, "south"=>Keys.Up, "west"=>Keys.Right, _=>Keys.Left };
         _status.Text = "Keyboard pending";
         _map.ProbeKey(back);
-        await UntilAsync("Moved.");
+        await Expect("Moved.");
         await Ready();
         if (_map.Player != start) throw new InvalidDataException("Keyboard coordinate mismatch.");
         bool terrainTested = false;
@@ -177,12 +199,12 @@ internal sealed partial class LoginForm
             _collisionOnly.Checked = false;
             _status.Text = "Terrain pending";
             _terrain.ProbeClick(TerrainView.Project(target));
-            await UntilAsync("Moved.");
+            await Expect("Moved.");
             await Ready();
             if (_map.Player != target) throw new InvalidDataException("Terrain coordinate mismatch.");
             _status.Text = "Return pending";
             _terrain.ProbeKey(back);
-            await UntilAsync("Moved.");
+            await Expect("Moved.");
             await Ready();
             if (_map.Player != start) throw new InvalidDataException("Terrain return mismatch.");
             terrainTested = true;
@@ -210,10 +232,80 @@ internal sealed partial class LoginForm
         _status.Text="Route pending";
         if(terrainTested) _terrain.ProbeClick(TerrainView.Project(destination));
         else _map.ProbeClick(_map.CellCenter(destination));
-        await UntilAsync("Destination reached.");
+        await Expect("Destination reached.");
         await Ready();
         if(_map.Player!=destination || _routeActive) throw new InvalidDataException("Route did not land.");
         _collisionOnly.Checked = true;
+        _walkProbeStage="Cancel active route";
+        // Cancel an active route after the first accepted step, then prove
+        // the remaining steps do not execute. Use the same rendered map events.
+        async Task WaitFor(Func<bool> condition,string failure)
+        {
+            using var deadline=new CancellationTokenSource(TimeSpan.FromSeconds(15));
+            while(!condition())
+            {
+                if(deadline.IsCancellationRequested) throw new InvalidDataException(failure);
+                await Task.Delay(10);
+            }
+        }
+        async Task SettledAt(Point expected,string failure)
+        {
+            await WaitFor(()=>!_busy && !_routeActive,failure);
+            await Task.Delay(650);
+            if(_busy || _routeActive || _map.Player!=expected) throw new InvalidDataException(failure);
+        }
+        if(!terrainTested || !_terrain.HasWalk) throw new InvalidDataException("Walk presentation needed for cancellation fixture.");
+        string[] returnRoute=FindWalkPath(destination,start,_map.TileAt);
+        if(returnRoute.Length<2) throw new InvalidDataException("Return route missing.");
+        Point firstReturn=CollisionView.Step(destination,returnRoute[0]);
+        _status.Text="Cancel pending";
+        _map.ProbeClick(_map.CellCenter(start));
+        await WaitFor(()=>_map.Player==firstReturn && !_busy && _routeActive,"First step not observed.");
+        _map.ProbeKey(Keys.Escape);
+        await SettledAt(firstReturn,"Escape did not stop route.");
+
+        _walkProbeStage="Replace active route";
+        // Return to the old destination (one step), then change the target
+        // while a real WebSocket movement command is still awaiting its reply.
+        _status.Text="Reset pending";
+        _map.ProbeClick(_map.CellCenter(destination));
+        await Expect("Moved.");
+        await SettledAt(destination,"Reset route mismatch.");
+        int replacementWalkStarts=_terrain.WalkStarts;
+        _status.Text="Replace pending";
+        _map.ProbeClick(_map.CellCenter(start));
+        if(!_busy || !_routeActive) throw new InvalidDataException("No in-flight route.");
+        _map.ProbeClick(_map.CellCenter(destination));
+        await SettledAt(destination,"Replacement did not return to latest destination.");
+        if(_terrain.WalkStarts!=replacementWalkStarts+2 || _status.Text!="Moved.") throw new InvalidDataException("Replacement must acknowledge both steps.");
+
+        _walkProbeStage="Mid-route denial";
+        // Prepare a path to an actual blocked tile. The test-only lookup
+        // represents stale client collision; the live server is unchanged.
+        string[] denialRoute=_map.PathToBlockedNeighbor();
+        if(denialRoute.Length<2 || denialRoute.Length>40) throw new InvalidDataException("Mid-route denial fixture missing.");
+        Point beforeDenied=destination;
+        foreach(string step in denialRoute[..^1]) beforeDenied=CollisionView.Step(beforeDenied,step);
+        Point blockedTile=CollisionView.Step(beforeDenied,denialRoute[^1]);
+        if(_map.TileAt(blockedTile)!='#') throw new InvalidDataException("Expected real blocked tile.");
+        // The trailing reverse step would move if the route continued after denial.
+        string reverse=denialRoute[^2] switch {"north"=>"south","south"=>"north","west"=>"east",_=>"west"};
+        Point forbiddenContinuation=CollisionView.Step(beforeDenied,reverse);
+        if(forbiddenContinuation==beforeDenied || _map.TileAt(forbiddenContinuation)!='.')
+            throw new InvalidDataException("Denial sentinel missing.");
+        StopRoute();
+        long deniedVersion=_routeVersion;
+        _routeActive=true;
+        try
+        {
+            await ExecuteRouteAsync(deniedVersion,forbiddenContinuation,[..denialRoute,reverse],
+                p=>p==blockedTile?'.':_map.TileAt(p));
+        }
+        finally { if(deniedVersion==_routeVersion) _routeActive=false; }
+        if(_status.Text!="Movement unavailable or blocked.") throw new InvalidDataException("Expected live denial.");
+        await SettledAt(beforeDenied,"Route continued after server denial.");
+
+        _walkProbeStage="Adjacent collision regression";
         string[] path = _map.PathToBlockedNeighbor();
         if (path.Length == 0 || path.Length > 40) throw new InvalidDataException("Blocked tile not found.");
         foreach (string step in path[..^1])
@@ -221,14 +313,14 @@ internal sealed partial class LoginForm
             Point next = CollisionView.Step(_map.Player,step);
             _status.Text = "Approach pending";
             _map.ProbeClick(_map.CellCenter(next));
-            await UntilAsync("Moved.");
+            await Expect("Moved.");
             await Ready();
             if (_map.Player != next) throw new InvalidDataException("Approach mismatch.");
         }
         Point before = _map.Player;
         _status.Text = "Blocked pending";
         _map.ProbeClick(_map.CellCenter(CollisionView.Step(before,path[^1])));
-        await UntilAsync("Movement unavailable or blocked.");
+        await Expect("Movement unavailable or blocked.");
         await Ready();
         if (_map.Player != before) throw new InvalidDataException("Blocked input changed position.");
         await Click(_leave,"Left GMTest world.");
@@ -240,7 +332,8 @@ internal sealed partial class LoginForm
             status="PASS", nativeWinForms=true, syntheticControlEvents=true,
             realServer=true, map=1002, gridClick=true, arrowKey=true,
             ignoredInput=true, serverBlocked=true, worldGate=true, terrainClick=terrainTested,
-            detourPlanner=true, multiStepClick=true, routeSteps=selectedPath.Length
+            detourPlanner=true, multiStepClick=true, routeSteps=selectedPath.Length,
+            escapeStops=true, replacementDuringRequest=true, replacementAcceptedSteps=_terrain.HasWalk?2:0, liveMidRouteDenialStops=true, staleClientCollisionFixture=true, deniedRouteAcceptedSteps=denialRoute.Length-1
         }));
         ProbeExitCode=0;
     }
