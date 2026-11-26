@@ -51,8 +51,15 @@ async function main(){
       // Wait for a stable, enabled and actually hit-testable control before real CDP input.
       await until("!document.querySelector('#jump-target').disabled && !document.querySelector('#jump-target').hidden",'jump control ready');
       await call('Page.bringToFront');
-      const jumpPoint=await ev("new Promise(resolve=>{const e=document.querySelector('#jump-target');e.scrollIntoView({block:'center'});let prev='';let stable=0,frames=0;function frame(){const r=e.getBoundingClientRect(),x=r.x+r.width/2,y=r.y+r.height/2,key=[r.x,r.y,r.width,r.height].join(',');stable=key===prev&&!e.disabled&&e.contains(document.elementFromPoint(x,y))?stable+1:0;prev=key;if(stable>=3)resolve({x,y});else if(++frames>=180)resolve(null);else requestAnimationFrame(frame);}requestAnimationFrame(frame);})");
-      assert(jumpPoint,'jump control stable and hit-testable');
+      // Item refresh may move the button after the first scroll. Wait for the
+      // existing refresh queue, then re-center only when the actual hit test
+      // fails. Still require stable coordinates and real mouse input.
+      await until("document.querySelector('#item-panel').hidden || document.querySelector('#item-panel').dataset.state==='idle'",'training item refresh idle');
+      const jumpPoint=await ev("new Promise(resolve=>{const e=document.querySelector('#jump-target');e.scrollIntoView({block:'center',behavior:'instant'});let prev='',stable=0;const deadline=performance.now()+6000;function frame(){const r=e.getBoundingClientRect(),x=r.x+r.width/2,y=r.y+r.height/2,key=[r.x,r.y,r.width,r.height].join(',');const hit=!e.hidden&&!e.disabled&&r.width>0&&r.height>0&&e.contains(document.elementFromPoint(x,y));if(hit){stable=key===prev?stable+1:0;}else{stable=0;e.scrollIntoView({block:'center',behavior:'instant'});}prev=key;if(stable>=3)resolve({x,y});else if(performance.now()>=deadline)resolve(null);else requestAnimationFrame(frame);}requestAnimationFrame(frame);})");
+      if(!jumpPoint) {
+        const observed=await ev("JSON.stringify((()=>{const e=document.querySelector('#jump-target'),r=e.getBoundingClientRect(),h=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);return {rect:[r.x,r.y,r.width,r.height],viewport:[innerWidth,innerHeight],hit:h?.id||h?.tagName,disabled:e.disabled,hidden:e.hidden,itemState:document.querySelector('#item-panel').dataset.state};})())");
+        throw Error('jump control not stable and hit-testable; observed '+observed);
+      }
       await mouse(jumpPoint);
       await until("document.querySelector('#jump-target').getAttribute('aria-pressed')==='true'",'jump targeting armed');
       const landing=await ev("(()=>{const map=document.querySelector('#world-map');map.scrollIntoView({block:'center'});const r=map.getBoundingClientRect();return {x:r.x+r.width*14.5/21,y:r.y+r.height*11.5/21};})()");
