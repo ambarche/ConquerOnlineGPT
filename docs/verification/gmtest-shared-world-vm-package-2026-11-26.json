@@ -1,0 +1,202 @@
+{
+  "kind": "Private GMTest shared-world candidate",
+  "sourceHead": "f1c6b969582f590bcd05e586c727674a568088b9",
+  "serverSource": "c41642861c1b21ac040e592d71883c9e4cce87c1",
+  "windowsSource": "cc3dcb500d750e99840d85e0bed68418a27ac579",
+  "files": [
+    {
+      "path": "Server/ClassicEvolution.Accounts.dll",
+      "bytes": 23552,
+      "sha256": "3FCBA4F5849FB3EF67C802AB4E1382A3BF0FE9AA6DA0F50A037E2E2C16931D86"
+    },
+    {
+      "path": "Server/ClassicEvolution.Accounts.pdb",
+      "bytes": 13440,
+      "sha256": "6E0DDC62A1FE76D274D6F5BA8C82A2422192B743E600291C6DF926AE6EA40F23"
+    },
+    {
+      "path": "Server/ClassicEvolution.Authentication.dll",
+      "bytes": 18944,
+      "sha256": "E85DB293B5FB80988EB2F19F7F607A8BA919CEAC51C297143D2F7339B3FF508A"
+    },
+    {
+      "path": "Server/ClassicEvolution.Authentication.pdb",
+      "bytes": 13180,
+      "sha256": "4F6BC43474D026E718E2755BFEE345124C298705F81F320E5BA39E1369350B23"
+    },
+    {
+      "path": "Server/ClassicEvolution.Characters.dll",
+      "bytes": 53248,
+      "sha256": "D5752A84165CB3A0AA3E6EA3FBAE3C1CCB5C63ED1AD809D16360E4CEBB6861BD"
+    },
+    {
+      "path": "Server/ClassicEvolution.Characters.pdb",
+      "bytes": 16440,
+      "sha256": "F9BCFADEC84AF805CF4345729E568F4CD630CF9C218E65810C94D66A32FD632A"
+    },
+    {
+      "path": "Server/ClassicEvolution.Core.dll",
+      "bytes": 9728,
+      "sha256": "B1DF02DE235589CA1951ECDAFDBE0545F241782A4C53E5AAE4F7DFB89129CF56"
+    },
+    {
+      "path": "Server/ClassicEvolution.Core.pdb",
+      "bytes": 11668,
+      "sha256": "D7F9B433745A10FBB29AE41BFA1F31D1BA7E89583EC2DDF211AC3D8449C04693"
+    },
+    {
+      "path": "Server/ClassicEvolution.Gameplay.dll",
+      "bytes": 25088,
+      "sha256": "4DF4F38A7C5344ACFC2D918A37EA0E0BE791E6476D614AF2C8D8A2F8B44793E6"
+    },
+    {
+      "path": "Server/ClassicEvolution.Gameplay.pdb",
+      "bytes": 14572,
+      "sha256": "6798A91D8D0CC09D9A86D35F7B31B40A7C0D7E761F7162C296C93FA3D08F6D5F"
+    },
+    {
+      "path": "Server/ClassicEvolution.Handoff.dll",
+      "bytes": 12800,
+      "sha256": "DA0FCCBCADB2A7EACD2BF07605CA03AD594441E4DFD27C242E8964B0F749CFE1"
+    },
+    {
+      "path": "Server/ClassicEvolution.Handoff.pdb",
+      "bytes": 12580,
+      "sha256": "DB31A11C49301741E9B0E36A0D1B8B5BA8A2E6463F02455880F2055BF8ACD688"
+    },
+    {
+      "path": "Server/ClassicEvolution.Items.Postgres.dll",
+      "bytes": 76800,
+      "sha256": "EA011A8909572F9FDA10FF5AAA7C4C2B72EEC6A62F62D270FA201F1CF0914B23"
+    },
+    {
+      "path": "Server/ClassicEvolution.Items.Postgres.pdb",
+      "bytes": 19776,
+      "sha256": "97A6E7134E060C17C0D0B1D922CA8766ADAD7C591171323FF5D02AD2B03336A1"
+    },
+    {
+      "path": "Server/ClassicEvolution.Operations.dll",
+      "bytes": 52224,
+      "sha256": "2D6EDAC823F42385CF13EAEA3044D7212C309198388976356B67635927B643BB"
+    },
+    {
+      "path": "Server/ClassicEvolution.Operations.pdb",
+      "bytes": 18780,
+      "sha256": "0B8601A7AC0E87783F6C3AA668BABDFB3235318FCBE06A2702D593E82CD48E35"
+    },
+    {
+      "path": "Server/ClassicEvolution.Protocol5165.dll",
+      "bytes": 7680,
+      "sha256": "2993E93D3404F534F7C5725A3C9B80655618B342FF3D6F945CD13BDF092920FA"
+    },
+    {
+      "path": "Server/ClassicEvolution.Protocol5165.pdb",
+      "bytes": 11892,
+      "sha256": "A47B0004BD934471E2F8037EB321EAB3DF342CFB6D9BB62C900C721F07841D4F"
+    },
+    {
+      "path": "Server/ClassicEvolution.Server.deps.json",
+      "bytes": 5507,
+      "sha256": "75C0A5B7ADD0C61E8856438DFC7300EE1A345E644463DBB5CA7150EBE09C13C9"
+    },
+    {
+      "path": "Server/ClassicEvolution.Server.dll",
+      "bytes": 558080,
+      "sha256": "8A46A32BFF6587A887D4F3017D711AD292CA96E5946820DD3723F98CB0A38E26"
+    },
+    {
+      "path": "Server/ClassicEvolution.Server.exe",
+      "bytes": 162304,
+      "sha256": "98EB7D44BBB291643E364FE4A162688801FC4764938AC4991D80A89312FF621E"
+    },
+    {
+      "path": "Server/ClassicEvolution.Server.pdb",
+      "bytes": 55468,
+      "sha256": "57776214B8B4100CD1B856BC817D9EA84B90CF6B83D65A1B323F271DFF5CD747"
+    },
+    {
+      "path": "Server/ClassicEvolution.Server.runtimeconfig.json",
+      "bytes": 458,
+      "sha256": "B4AAD84277C120C025A443649C4E09CA20B08725ACC12EF60940786BFB8C024F"
+    },
+    {
+      "path": "Server/ClassicEvolution.Transport.dll",
+      "bytes": 38400,
+      "sha256": "75A381C2B63108B6F0CBAA1E4CEFA2C2F6EB1B570E3FE5DB48EE989712F18FA4"
+    },
+    {
+      "path": "Server/ClassicEvolution.Transport.pdb",
+      "bytes": 17304,
+      "sha256": "1AE44EAA69F28190A128922063931E16A225BB55FCEB7A87D970BB08AEB3B489"
+    },
+    {
+      "path": "Server/config/realms/gmtest.json",
+      "bytes": 319,
+      "sha256": "DD2C03D61234193FAB69F5E42C00A846F0A326716739A6650DBB02D0C0A884A3"
+    },
+    {
+      "path": "Server/config/server.json",
+      "bytes": 165,
+      "sha256": "EEAECA4EA71384E6E8D3514DDF367A478F921AE3393862662E61B44412992EE2"
+    },
+    {
+      "path": "Server/Npgsql.dll",
+      "bytes": 1478656,
+      "sha256": "8E8E3AB73FBB8A424BE58647427F82172D7894A75B7EA12E374CDE5C38D71BEB"
+    },
+    {
+      "path": "WindowsClient/ClassicEvolution.WindowsLogin.deps.json",
+      "bytes": 481,
+      "sha256": "7F44C9BD0F80AC060ED3FD8A05099C64A014278C4D21B99179AD017A45B1DCAC"
+    },
+    {
+      "path": "WindowsClient/ClassicEvolution.WindowsLogin.dll",
+      "bytes": 223232,
+      "sha256": "2AB0CD9F243C57439ADEC8F458D5F9E7D3719FD903456E357F305A169787D5C5"
+    },
+    {
+      "path": "WindowsClient/ClassicEvolution.WindowsLogin.exe",
+      "bytes": 162816,
+      "sha256": "45FB9AAC07A9950CFC56A219E2C8BF28742FD000ED3AEF56CB6DB487210773E3"
+    },
+    {
+      "path": "WindowsClient/ClassicEvolution.WindowsLogin.pdb",
+      "bytes": 44292,
+      "sha256": "F919D66DB149BB05E64E01243EE013368F39512AFF1EB900A9AC357C747DEC36"
+    },
+    {
+      "path": "WindowsClient/ClassicEvolution.WindowsLogin.runtimeconfig.json",
+      "bytes": 519,
+      "sha256": "96BC2946DFF8790400D652EC7F8DE7BB043E954980D59470C112788B68A1FBD3"
+    }
+  ],
+  "hostArchive": {
+    "bytes": 1124147,
+    "sha256": "D921508EE59E6CFA2F2B0A9A93A8C3758E072F3727A6A3FC14FA3C6C67781915"
+  },
+  "clientArchive": {
+    "bytes": 171746,
+    "sha256": "3C327E53DF7AD1050A2FE9753BE0356F37AF1A6A33544B688D578EC801042B6F"
+  },
+  "vm": {
+    "directory": "C:/CCE-GMTest-faf9d558/SharedWorld-f1c6b969",
+    "verifiedFiles": 33,
+    "configExit": 0,
+    "windowsClientPid": 8600,
+    "windowTitle": "Classic Evolution | Private GMTest",
+    "windowHandle": 263246,
+    "sessionId": 1,
+    "responding": true,
+    "activeServerPid": 5992,
+    "postgresPid": 10884,
+    "activeServerHttp": 200,
+    "updatedServerActivated": false
+  },
+  "limits": [
+    "mixed verified checkpoint package, not full HEAD build",
+    "uses pre-existing VM runtime, database and private local assets",
+    "original 5517 executable not included or launched",
+    "no new interactive login or new server activation",
+    "not final Download-and-Run release"
+  ]
+}
