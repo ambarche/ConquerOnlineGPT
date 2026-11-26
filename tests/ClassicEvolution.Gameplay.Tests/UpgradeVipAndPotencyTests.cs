@@ -10,6 +10,8 @@ public sealed class UpgradeVipAndPotencyTests
     [InlineData(9, 0)]
     [InlineData(0, 5)]
     [InlineData(9, 5)]
+    [InlineData(9, 1)]
+    [InlineData(9, 3)]
     public void UpgradeBoundsAreIndependentAndInclusive(int plus, int reductionMagnitude)
     {
         var upgrades = new ItemUpgrades(plus, reductionMagnitude);
@@ -22,10 +24,58 @@ public sealed class UpgradeVipAndPotencyTests
     [InlineData(-1, 0)]
     [InlineData(10, 0)]
     [InlineData(9, -5)]
+    [InlineData(9, 2)]
+    [InlineData(9, 4)]
     [InlineData(9, 6)]
+    [InlineData(9, 7)]
     public void UpgradeValuesOutsidePlusNineAndMinusFiveMagnitudeAreRejected(int plus, int reductionMagnitude)
     {
         Assert.Throws<ArgumentOutOfRangeException>(() => new ItemUpgrades(plus, reductionMagnitude));
+    }
+
+    [Theory]
+    [InlineData(0,true,true)]
+    [InlineData(1,true,true)]
+    [InlineData(2,false,false)]
+    [InlineData(3,true,true)]
+    [InlineData(4,false,false)]
+    [InlineData(5,true,true)]
+    [InlineData(6,false,false)]
+    [InlineData(7,true,false)]
+    [InlineData(8,false,false)]
+    [InlineData(-1,false,false)]
+    public void MinusLegalAndActiveTiersAreDistinct(int magnitude,bool legal,bool active)
+    {
+        Assert.Equal(legal,ItemUpgrades.IsLegalDamageReductionMagnitude(magnitude));
+        Assert.Equal(active,ItemUpgrades.IsActiveDamageReductionMagnitude(magnitude));
+    }
+
+    [Theory]
+    [InlineData(1,MinusAcquisitionSource.Reborn,true,false,true,true)]
+    [InlineData(1,MinusAcquisitionSource.Reborn,true,true,false,false)]
+    [InlineData(3,MinusAcquisitionSource.Reborn,true,true,true,false)]
+    [InlineData(5,MinusAcquisitionSource.Reborn,true,true,true,false)]
+    [InlineData(1,MinusAcquisitionSource.SuperTortoiseGem,true,false,false,true)]
+    [InlineData(3,MinusAcquisitionSource.SuperTortoiseGem,true,false,false,true)]
+    [InlineData(5,MinusAcquisitionSource.SuperTortoiseGem,true,false,false,true)]
+    [InlineData(7,MinusAcquisitionSource.SuperTortoiseGem,true,true,false,false)]
+    [InlineData(1,MinusAcquisitionSource.ManualHunt,true,false,false,true)]
+    [InlineData(1,MinusAcquisitionSource.AutoHunt,true,false,false,true)]
+    [InlineData(3,MinusAcquisitionSource.ManualHunt,true,true,false,true)]
+    [InlineData(3,MinusAcquisitionSource.AutoHunt,true,false,false,false)]
+    [InlineData(5,MinusAcquisitionSource.ManualHunt,true,false,false,false)]
+    [InlineData(5,MinusAcquisitionSource.AutoHunt,true,true,false,true)]
+    [InlineData(7,MinusAcquisitionSource.ManualHunt,true,true,false,false)]
+    [InlineData(7,MinusAcquisitionSource.AutoHunt,true,true,false,false)]
+    [InlineData(2,MinusAcquisitionSource.SuperTortoiseGem,true,true,false,false)]
+    [InlineData(4,MinusAcquisitionSource.ManualHunt,true,true,false,false)]
+    [InlineData(0,MinusAcquisitionSource.AutoHunt,true,true,false,false)]
+    [InlineData(1,MinusAcquisitionSource.SuperTortoiseGem,false,true,false,false)]
+    [InlineData(1,(MinusAcquisitionSource)99,true,true,true,false)]
+    public void MinusAcquisitionGateRejectsInvalidSourcesAndInactiveTiers(int magnitude,
+        MinusAcquisitionSource source,bool applicable,bool weapon,bool eligibleReborn,bool expected)
+    {
+        Assert.Equal(expected,ItemUpgrades.AllowsMinusAcquisition(magnitude,source,applicable,weapon,eligibleReborn));
     }
 
     [Theory]

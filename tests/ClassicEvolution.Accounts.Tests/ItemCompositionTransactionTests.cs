@@ -34,6 +34,57 @@ public sealed partial class BrowserLoginHttpTests
 
     [Fact]
     [Trait("Category", "RealDatabase")]
+    public async Task MinusTiersAreEnforcedInPersistedItemsWithoutChangingPlus()
+    {
+        string connection=Environment.GetEnvironmentVariable("CLASSIC_EVOLUTION_GMTEST_DATABASE")
+            ?? throw new InvalidOperationException("Real test PostgreSQL required.");
+        string suffix=Guid.NewGuid().ToString("N")[..12];
+        var hasher=new Pbkdf2PasswordHasher();
+        await using var accounts=await PostgresAccountStore.OpenAsync(connection,"gmtest");
+        string account=await accounts.CreateAsync("minus-"+suffix,hasher.Hash(Guid.NewGuid().ToString("N")));
+        await using var characters=await PostgresCharacterStore.OpenAsync(connection,"gmtest");
+        Guid owner=(await characters.CreateAsync(account,"M"+suffix,PlayableClass.Trojan))!.Id;
+        Guid target;
+        await using(var store=await PostgresItemStore.OpenAsync(connection,"gmtest"))
+        {
+            Guid Create()
+            {
+                var drop=store.TryCreateDrop(new TestDropIntent(Guid.NewGuid(),owner,GmtestMaps.TrainingGround,5,5))!;
+                Assert.NotNull(store.TryPickup(owner,drop.ItemId,GmtestMaps.TrainingGround,16,(_,_)=>true));
+                return drop.ItemId;
+            }
+            target=Create();
+            Guid donor=Create();
+            Assert.Equal(new ItemUpgrades(0,0),store.ReadGmtestUpgrades(owner,target));
+            Assert.NotNull(store.TryApplyGmtestComposition(owner,Guid.NewGuid(),new(target,0),[new(donor,0)],1));
+            await using var db=new NpgsqlConnection(connection);
+            await db.OpenAsync();
+            // Isolated SQL fixture only: test storage invariants, not reward issuance.
+            await using var change=new NpgsqlCommand("""
+                UPDATE gmtest_ground_items SET damage_reduction_magnitude=$1 WHERE item_id=$2
+                """,db);
+            change.Parameters.AddWithValue(0);
+            change.Parameters.AddWithValue(target);
+            foreach(int magnitude in new[]{0,1,3,5})
+            {
+                change.Parameters[0].Value=magnitude;
+                Assert.Equal(1,await change.ExecuteNonQueryAsync());
+                Assert.Equal(new ItemUpgrades(1,magnitude),store.ReadGmtestUpgrades(owner,target));
+            }
+            foreach(int magnitude in new[]{2,4,6,7,-1})
+            {
+                change.Parameters[0].Value=magnitude;
+                var rejected=await Assert.ThrowsAsync<PostgresException>(async()=>{await change.ExecuteNonQueryAsync();});
+                Assert.Equal(PostgresErrorCodes.CheckViolation,rejected.SqlState);
+                Assert.Equal(new ItemUpgrades(1,5),store.ReadGmtestUpgrades(owner,target));
+            }
+        }
+        await using(var reopened=await PostgresItemStore.OpenAsync(connection,"gmtest"))
+            Assert.Equal(new ItemUpgrades(1,5),reopened.ReadGmtestUpgrades(owner,target));
+    }
+
+    [Fact]
+    [Trait("Category", "RealDatabase")]
     public async Task EventStoneFixtureCannotBeHuntedAndUsesExistingCompositionAndTrade()
     {
         string connection=Environment.GetEnvironmentVariable("CLASSIC_EVOLUTION_GMTEST_DATABASE")

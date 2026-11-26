@@ -1,3 +1,10 @@
+## Discrete Minus tiers and source guard — IMPLEMENTED / CI PENDING (2026-11-26)
+
+- D-073 reuse decision: adapt existing Gameplay ItemUpgrades, existing Items migration owner and existing upgrade/real PostgreSQL tests. Saved Albetros/Impulse source references lack verified reuse rights and approved gem/loot values; no import, replacement owner or new acquisition engine.
+- D-072: active persisted/constructed magnitudes restricted to 0/1/3/5; legal future 7 remains inactive. Migration 23 adds validated CHECK without modifying existing rows or migration checksums; any legacy invalid row aborts migration rather than silently changing gear. Existing +9/-5 cap unchanged. Existing loot still grants zero Minus; source guard checks trusted applicable equipment/weapon/Reborn eligibility facts, identical Manual/Auto Hunt restrictions, denies unknown sources and inactive tiers. No new grant path, rarity, gem cost, combat formula or stage activation.
+- Extended existing Gameplay tests and CI workflow plus real PostgreSQL regression for legal/illegal stored tiers and durable Plus independence. Exact-head CI pending, no live database migration or deployment.
+- Next: verify CI before merge; then adapt server-owned active upgrade-stage snapshot using existing versioned configuration and ownership, with no higher-cap activation. Actual Minus acquisition remains blocked on approved gem/Reborn/loot rules and eligible catalogue.
+
 ## Event-only Plus Stone material boundary — TESTED / MERGED (2026-11-26)
 
 - D-073: reuse existing catalogue, item writer, ownership/revision fences, trade and composition transaction. Existing ordinary loot/combined rewards and shop/scroll paths are not event issuers. Saved Albetros/Impulse reference rights and production material values remain unverified; no legacy import. Event Engine remains design-only, so no runtime event settlement or issuer fabricated.
