@@ -8,45 +8,112 @@ using System.Threading;
 using System.Windows.Forms;
 
 // Independently authored local preview launcher for the existing WindowsLogin client.
-// The local manifest is an integrity baseline, not a signed update authority.
+// Local patch source is authenticated by a manifest hash pinned into this build.
+// This is a private preview, not a remotely signed release channel.
 internal static class Launcher {
     static readonly string Root=AppDomain.CurrentDomain.BaseDirectory;
     static readonly string Client=Path.Combine(Root,"WindowsClient");
+    static readonly string Cache=Path.Combine(Root,"PatchCache");
+    static readonly string Installed=Path.Combine(Root,"client-manifest.txt");
     static readonly string[] Required={"ClassicEvolution.WindowsLogin.deps.json","ClassicEvolution.WindowsLogin.dll","ClassicEvolution.WindowsLogin.exe","ClassicEvolution.WindowsLogin.runtimeconfig.json"};
     static string Hash(string path) { using(var sha=SHA256.Create())using(var f=File.OpenRead(path))return BitConverter.ToString(sha.ComputeHash(f)).Replace("-",""); }
     static void Require(bool valid,string message){if(!valid)throw new InvalidDataException(message);}
     static bool IsHash(string value){if(value==null||value.Length!=64)return false;foreach(char c in value)if(!Uri.IsHexDigit(c))return false;return true;}
     static void Ordinary(string path){Require((File.GetAttributes(path)&FileAttributes.ReparsePoint)==0,"Unexpected link: "+Path.GetFileName(path));}
     static void Log(string text){File.AppendAllText(Path.Combine(Root,"launcher-result.log"),DateTime.UtcNow.ToString("o")+" "+text+Environment.NewLine);}
-    static string Verify(out string runtime){
-        Ordinary(Root);Ordinary(Client);
-        string[] lines=File.ReadAllLines(Path.Combine(Root,"client-manifest.txt"));
+    static Dictionary<string,string> ReadManifest(string path,out string version){
+        Ordinary(path);
+        string[] lines=File.ReadAllLines(path);
         Require(lines.Length==Required.Length+1&&lines[0].StartsWith("version="),"Invalid client manifest.");
-        string version=lines[0].Substring(8);
+        version=lines[0].Substring(8);
         Require(version.Length==7,"Invalid snapshot version.");
         foreach(char c in version)Require(Uri.IsHexDigit(c),"Invalid snapshot version.");
         var expected=new HashSet<string>(Required,StringComparer.Ordinal);
-        Require(Directory.GetFileSystemEntries(Client).Length==Required.Length,"Unexpected client files. Restore the approved package.");
+        var files=new Dictionary<string,string>(StringComparer.Ordinal);
         for(int i=1;i<lines.Length;i++){
             string[] fields=lines[i].Split(new[]{' '},2);
             Require(fields.Length==2&&IsHash(fields[0])&&expected.Remove(fields[1]),"Invalid manifest entry.");
-            string path=Path.Combine(Client,fields[1]);Ordinary(path);
-            Require(String.Equals(Hash(path),fields[0],StringComparison.OrdinalIgnoreCase),"Integrity check failed: "+fields[1]);
+            files.Add(fields[1],fields[0]);
         }
         Require(expected.Count==0,"Incomplete client manifest.");
-        string[] runtimeConfig=File.ReadAllLines(Path.Combine(Root,"runtime-local.txt"));
-        Require(runtimeConfig.Length==2&&Path.IsPathRooted(runtimeConfig[0])&&IsHash(runtimeConfig[1]),"Invalid local runtime configuration.");
-        runtime=Path.GetFullPath(runtimeConfig[0]);Require(Path.GetFileName(runtime).Equals("dotnet.exe",StringComparison.OrdinalIgnoreCase),"Expected .NET host.");
-        Ordinary(runtime);Require(String.Equals(Hash(runtime),runtimeConfig[1],StringComparison.OrdinalIgnoreCase),"Runtime host integrity check failed.");
-        return version;
+        return files;
+    }
+    static bool Matches(string path,string hash){
+        if(!File.Exists(path))return false;
+        Ordinary(path);
+        return String.Equals(Hash(path),hash,StringComparison.OrdinalIgnoreCase);
+    }
+    static string Runtime(){
+        string cfg=Path.Combine(Root,"runtime-local.txt");Ordinary(cfg);
+        string[] lines=File.ReadAllLines(cfg);
+        Require(lines.Length==2&&Path.IsPathRooted(lines[0])&&String.Equals(lines[1],ReleasePin.RuntimeHash,StringComparison.OrdinalIgnoreCase),"Invalid local runtime configuration.");
+        string runtime=Path.GetFullPath(lines[0]);
+        Require(Path.GetFileName(runtime).Equals("dotnet.exe",StringComparison.OrdinalIgnoreCase),"Expected .NET host.");
+        Require(Matches(runtime,ReleasePin.RuntimeHash),"Runtime host integrity check failed.");
+        return runtime;
+    }
+    static void CheckClientDirectory(){
+        Ordinary(Root);Ordinary(Client);
+        var allowed=new HashSet<string>(Required,StringComparer.OrdinalIgnoreCase);
+        foreach(string path in Directory.GetFileSystemEntries(Client)){
+            Ordinary(path);Require(File.Exists(path)&&allowed.Remove(Path.GetFileName(path)),"Unexpected client file or directory.");
+        }
+    }
+    static string Verify(out string runtime){
+        CheckClientDirectory();
+        Require(Matches(Installed,ReleasePin.ManifestHash),"Installed version needs an update.");
+        string version;var files=ReadManifest(Installed,out version);
+        foreach(var f in files)Require(Matches(Path.Combine(Client,f.Key),f.Value),"Integrity check failed: "+f.Key);
+        runtime=Runtime();return version;
+    }
+    static void CheckNotRunning(){
+        string marker=Path.Combine(Root,"client-process.txt");
+        if(!File.Exists(marker))return;
+        Ordinary(marker);
+        var lines=File.ReadAllLines(marker);
+        int pid=0;long ticks=0;
+        Require(lines.Length==2&&int.TryParse(lines[0],out pid)&&long.TryParse(lines[1],out ticks),"Invalid client process record.");
+        // A reused PID is not the original process.
+        try{using(var p=Process.GetProcessById(pid)){Require(p.HasExited||p.StartTime.ToUniversalTime().Ticks!=ticks,"Close the running client before patching.");}}catch(ArgumentException){}
+    }
+    static void AtomicCopy(string source,string destination,string expected){
+        // Stage beside destination, verify, then replace. A failed or interrupted
+        // multi-file update never permits launch before the full manifest verifies.
+        string temp=Path.Combine(Root,".patch-"+Guid.NewGuid().ToString("N")+".tmp");
+        try{
+            File.Copy(source,temp,false);Require(Matches(temp,expected),"Staged patch hash mismatch.");
+            if(File.Exists(destination)){Ordinary(destination);File.Replace(temp,destination,null);}
+            else File.Move(temp,destination);
+        }finally{if(File.Exists(temp))File.Delete(temp);}
+    }
+    static string ApplyPatch(){
+        Ordinary(Root);CheckNotRunning();CheckClientDirectory();Runtime();
+        string manifest=Path.Combine(Cache,"client-manifest.txt");
+        Ordinary(Cache);Require(Matches(manifest,ReleasePin.ManifestHash),"Patch manifest is not approved for this launcher.");
+        string version;var files=ReadManifest(manifest,out version);
+        // Validate every needed source before altering the installation.
+        var changes=new List<KeyValuePair<string,string>>();
+        foreach(var f in files){
+            if(!Matches(Path.Combine(Client,f.Key),f.Value)){
+                Require(Matches(Path.Combine(Cache,f.Key),f.Value),"Patch source failed verification: "+f.Key);
+                changes.Add(f);
+            }
+        }
+        foreach(var f in changes)AtomicCopy(Path.Combine(Cache,f.Key),Path.Combine(Client,f.Key),f.Value);
+        if(!Matches(Installed,ReleasePin.ManifestHash))AtomicCopy(manifest,Installed,ReleasePin.ManifestHash);
+        string runtime;string actual=Verify(out runtime);
+        Log("PATCH PASS version="+actual+" files_changed="+changes.Count);
+        return actual;
     }
     static Process StartClient(){
+        CheckNotRunning();
         string runtime;string version=Verify(out runtime);
         string dll=Path.Combine(Client,"ClassicEvolution.WindowsLogin.dll");
         var info=new ProcessStartInfo(runtime,"\""+dll+"\" --port 18080"){
             WorkingDirectory=Client,UseShellExecute=false,CreateNoWindow=true};
         var p=Process.Start(info);Require(p!=null,"Client could not be started.");
         try{
+            File.WriteAllLines(Path.Combine(Root,"client-process.txt"),new[]{p.Id.ToString(),p.StartTime.ToUniversalTime().Ticks.ToString()});
             var timer=Stopwatch.StartNew();
             while(timer.ElapsedMilliseconds<10000){
                 p.Refresh();
@@ -66,10 +133,13 @@ internal static class Launcher {
     }
     [STAThread] static int Main(string[] args){
         try{
+            using(var guard=new FileStream(Path.Combine(Root,"launcher.lock"),FileMode.OpenOrCreate,FileAccess.ReadWrite,FileShare.None)){
+            if(args.Length==1&&args[0]=="--patch"){ApplyPatch();return 0;}
             if(args.Length==1&&args[0]=="--check"){
                 string runtime;Log("INTEGRITY PASS version="+Verify(out runtime));return 0;
             }
             if(args.Length==1&&args[0]=="--startup-test"){
+                ApplyPatch();
                 using(var p=StartClient()){
                     Require(p.CloseMainWindow()&&p.WaitForExit(5000),"Test client did not close normally.");
                     Log("STARTUP_TEST PASS normal close exit="+p.ExitCode);
@@ -83,13 +153,14 @@ internal static class Launcher {
                 var heading=new Label{Text="CONQUER CLASSIC EVOLUTION",Font=new Font("Segoe UI",15,FontStyle.Bold),AutoSize=true,Location=new Point(22,22)};
                 var note=new Label{Text="Private GMTest client • Local server only",AutoSize=true,Location=new Point(24,58)};
                 var status=new Label{Text="Checking installed files...",AutoSize=false,Size=new Size(440,62),Location=new Point(24,86)};
-                var verify=new Button{Text="Verify files",Size=new Size(140,38),Location=new Point(24,155)};
+                var verify=new Button{Text="Repair / Update",Size=new Size(140,38),Location=new Point(24,155)};
                 var play=new Button{Text="Play",Size=new Size(140,38),Location=new Point(324,155),Enabled=false};
-                Action check=delegate{try{string runtime;string version=Verify(out runtime);status.Text="Version "+version+" | Files verified.\nReady to open the existing Windows client.";play.Enabled=true;Log("INTEGRITY PASS version="+version);}catch(Exception ex){status.Text=ex.Message;play.Enabled=false;Log("INTEGRITY FAIL "+ex.GetType().Name);}};
+                Action check=delegate{try{play.Enabled=false;string version=ApplyPatch();status.Text="Version "+version+" | Files verified.\nReady to open the existing Windows client.";play.Enabled=true;}catch(Exception ex){status.Text=ex.Message;play.Enabled=false;Log("INTEGRITY FAIL "+ex.GetType().Name);}};
                 verify.Click+=delegate{check();};
                 play.Click+=delegate{play.Enabled=false;verify.Enabled=false;status.Text="Starting client...";status.Refresh();try{using(var p=StartClient()){}form.Close();}catch(Exception ex){status.Text=ex.Message;verify.Enabled=true;Log("STARTUP FAIL "+ex.GetType().Name);}};
                 form.Controls.AddRange(new Control[]{heading,note,status,verify,play});
                 form.Shown+=delegate{check();};Application.Run(form);return 0;
+            }
             }
         }catch(Exception ex){try{Log("FAIL "+ex.GetType().Name+" "+ex.Message);}catch{}return 1;}
     }
