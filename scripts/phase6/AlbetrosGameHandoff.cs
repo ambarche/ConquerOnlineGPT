@@ -1,0 +1,89 @@
+using System;
+using System.IO;
+using System.Net.Sockets;
+using System.Text;
+using System.Threading;
+using Albetros.Encryption;
+
+internal static class AlbetrosGameHandoff
+{
+    static void Check(bool ok,string why){if(!ok)throw new InvalidDataException(why);}
+    static byte[] ReadExact(Stream s,int n){
+        Check(n>=0&&n<=4096,"Invalid read length");
+        var b=new byte[n];for(int i=0;i<n;){int k=s.Read(b,i,n-i);if(k==0)throw new EndOfStreamException();i+=k;}return b;
+    }
+    static byte[] ReadField(BinaryReader r,int max){
+        int n=r.ReadInt32();Check(n>=0&&n<=max,"Invalid exchange field length");
+        byte[] b=r.ReadBytes(n);Check(b.Length==n,"Truncated exchange field");return b;
+    }
+    static string Hex(byte[] b){
+        string s=Encoding.ASCII.GetString(b);
+        Check(s.Length>0,"Empty DH field");foreach(char c in s)Check(Uri.IsHexDigit(c),"Invalid DH field");return s;
+    }
+    static void Put16(byte[] b,int p,ushort v){b[p]=(byte)v;b[p+1]=(byte)(v>>8);}
+    static void Put32(byte[] b,int p,uint v){Buffer.BlockCopy(BitConverter.GetBytes(v),0,b,p,4);}
+    internal static void Accept(byte[] loginResponse){
+        Check(loginResponse.Length==54&&BitConverter.ToUInt16(loginResponse,2)==1055,"Invalid auth response");
+        uint handoff=BitConverter.ToUInt32(loginResponse,4);
+        uint account=BitConverter.ToUInt32(loginResponse,8);
+        Check(handoff!=0&&account>=1000000&&BitConverter.ToUInt32(loginResponse,12)==5816&&Encoding.ASCII.GetString(loginResponse,20,16).TrimEnd('\0')=="127.0.0.1","Unexpected handoff endpoint");
+        using(var tcp=new TcpClient()){
+            tcp.ReceiveTimeout=4000;tcp.SendTimeout=4000;tcp.NoDelay=true;tcp.Connect("127.0.0.1",5816);
+            using(var stream=tcp.GetStream()){
+                var crypto=new GameCryptography(Encoding.ASCII.GetBytes(Albetros.Core.Common.GameKey));
+                try{
+                    byte[] prefix=ReadExact(stream,15);crypto.Decrypt(prefix);
+                    int declared=BitConverter.ToInt32(prefix,11);
+                    Check(declared>=64&&declared<=1024,"Invalid server exchange length");
+                    var body=ReadExact(stream,declared-4);crypto.Decrypt(body);
+                    byte[] txIv,rxIv;string p,g,serverPublic;
+                    using(var br=new BinaryReader(new MemoryStream(body))){
+                        ReadField(br,64);
+                        txIv=ReadField(br,8);rxIv=ReadField(br,8);
+                        Check(txIv.Length==8&&rxIv.Length==8,"Invalid IV size");
+                        p=Hex(ReadField(br,256));g=Hex(ReadField(br,16));serverPublic=Hex(ReadField(br,256));
+                        Check(p.Length>=120&&p.Length<=128&&g=="05"&&serverPublic.Length<=p.Length,"Unexpected DH parameters");
+                        Check(Encoding.ASCII.GetString(br.ReadBytes(8))=="TQServer"&&br.BaseStream.Position==br.BaseStream.Length,"Invalid server exchange footer");
+                    }
+                    Console.WriteLine("GAME_GREETING PASS");
+                    var dh=new OpenSSL.DH(OpenSSL.BigNumber.FromHexString(p),OpenSSL.BigNumber.FromHexString(g));
+                    dh.GenerateKeys();
+                    byte[] pub=Encoding.ASCII.GetBytes(dh.PublicKey.ToHexString());
+                    byte[] secret=dh.ComputeKey(OpenSSL.BigNumber.FromHexString(serverPublic));
+                    Check(secret.Length>0,"DH secret missing");
+                    using(var ms=new MemoryStream()){
+                        using(var w=new BinaryWriter(ms)){
+                            w.Write(new byte[7]);w.Write(4+4+12+4+pub.Length+8);
+                            w.Write(12);w.Write(new byte[12]);w.Write(pub.Length);w.Write(pub);w.Write(Encoding.ASCII.GetBytes("TQClient"));
+                            w.Flush();var keyPacket=ms.ToArray();crypto.Encrypt(keyPacket);stream.Write(keyPacket,0,keyPacket.Length);
+                        }
+                    }
+                    crypto.SetKey(secret);crypto.SetIvs(rxIv,txIv);Array.Clear(secret,0,secret.Length);
+                    // Legacy server processes the exchange and first game frame separately.
+                    Thread.Sleep(200);
+                    byte[] connect=new byte[36];Put16(connect,0,28);Put16(connect,2,1052);
+                    Put32(connect,4,handoff);Put32(connect,8,account);
+                    Encoding.ASCII.GetBytes("TQClient").CopyTo(connect,28);
+                    crypto.Encrypt(connect);stream.Write(connect,0,connect.Length);Array.Clear(connect,0,connect.Length);
+                    for(int i=0;i<12;i++){
+                        var header=ReadExact(stream,4);crypto.Decrypt(header);
+                        int n=BitConverter.ToUInt16(header,0);ushort type=BitConverter.ToUInt16(header,2);
+                        Check(n>=4&&n<=2048,"Invalid game frame length");
+                        var frame=ReadExact(stream,n+4);crypto.Decrypt(frame);
+                        Check(Encoding.ASCII.GetString(frame,frame.Length-8,8)=="TQServer","Invalid game footer");
+                        Console.WriteLine("GAME_FRAME type="+type+" size="+n);
+                        if(type==1004){
+                            string text=Encoding.ASCII.GetString(frame);
+                            if(text.Contains("NEW_ROLE")){
+                                Console.WriteLine("GAME_HANDOFF PASS; NEW_ROLE received; character creation NOT TESTED");
+                                return;
+                            }
+                            if(text.Contains("ANSWER_OK"))throw new InvalidDataException("Unexpected existing character; stop");
+                        }
+                    }
+                    throw new InvalidDataException("NEW_ROLE not received");
+                }finally{crypto.Blowfish.Dispose();}
+            }
+        }
+    }
+}

@@ -40,7 +40,7 @@ internal static class LoginAdapterProbe
         }finally{Array.Clear(b,0,b.Length);}
     }
     static int Main(string[] args){
-        bool interactive=args.Length==1&&args[0]=="--player";
+        bool game=args.Length==1&&args[0]=="--player-game"; bool interactive=game||(args.Length==1&&args[0]=="--player");
         byte[] password=null,key=null,request=null,plain=null,encoded=null,block=null,reply=null;
         string result="NOT_TESTED";
         int exit=1;
@@ -87,7 +87,7 @@ internal static class LoginAdapterProbe
                         string ip=Encoding.ASCII.GetString(reply,20,16).TrimEnd('\0');
                         bool accepted=status>=1000000&&BitConverter.ToUInt32(reply,4)!=0&&port==5816&&ip=="127.0.0.1";
                         result=accepted?"PLAYER_LOGIN PASS; handoff received; world entry NOT TESTED":"PLAYER_LOGIN REJECTED";
-                        exit=accepted?0:1;
+                        if(accepted&&game){AlbetrosGameHandoff.Accept(reply);result="GAME_HANDOFF PASS";} exit=accepted?0:1;
                     }
                 }
             }
