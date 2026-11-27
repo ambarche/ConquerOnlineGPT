@@ -1,3 +1,7 @@
+## Albetros corrected Game activation — executable replaced; startup pending (2026-11-27)
+
+- Owner requested opening the activation/launcher. Previous launcher and activation windows were no longer running; verified the exact orphaned Game PID 12692 and Login PID 28852 paths, activation preflight and original rollback hash, stopped only those two validation processes. Activation process 29620 replaced the live Game executable; subsequent SHA256 readback B852F2E2B717CE116245A0272659CCCB25171F2EC277CD4D27DC58FFE7CC783A matches the staged build. Activation process had exited and neither server was running at readback; original launcher then explicitly opened in interactive session 1, PID 29716. Owner must enter MySQL root password locally and approve dedicated runtime account rotation. No credentials collected, no database reset, original backup retained. Live startup and character creation/reconnect NOT TESTED. Next: verify startup after local credential entry and run character lifecycle probe.
+
 ## Albetros Character Lifecycle diagnostic — Windows BUILD / layout TESTED (2026-11-27)
 
 - Activation remains pending: actual Ambaroski Game PID 12692, Login PID 28852, launcher 30136 and activation 8924 observed; live Game SHA256 9779e98e8290321375ad05fd1b410272bdeb64625030d75672dc8415a269fa2f, loopback listeners 5816/9959/9960. Existing server left untouched. No restart or credential extraction.
