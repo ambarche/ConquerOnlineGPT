@@ -8,6 +8,11 @@ using ClassicEvolution.Authentication;
 using ClassicEvolution.Handoff;
 using ClassicEvolution.World;
 
+if (args.Length > 0 && args[0] == "--native-world")
+{
+    await NativeWorldAcceptance.RunAsync(args);
+    return;
+}
 string version = args.Length == 1 ? args[0] : "0000004";
 if (args.Length > 1 || version.Length != 7 || !version.All(Uri.IsHexDigit))
     throw new ArgumentException("Expected seven-digit hexadecimal release version.");
