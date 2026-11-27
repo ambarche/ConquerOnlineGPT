@@ -1,4 +1,5 @@
 using System.Net;
+using System.Reflection;
 using System.Net.Http.Json;
 using System.Net.WebSockets;
 using System.Text.Json;
@@ -10,11 +11,15 @@ internal static class Program
     [STAThread]
     private static int Main(string[] args)
     {
-        if (args.Length != 2 || args[0] is not ("--port" or "--probe") ||
-            !int.TryParse(args[1], out int port) || port is < 1024 or > 65535)
+        if (args.Length is not (2 or 4) || args[0] is not ("--port" or "--probe") ||
+            !int.TryParse(args[1], out int port) || port is < 1024 or > 65535 ||
+            args.Length == 4 && (args[0] != "--port" || args[2] != "--display" ||
+                args[3] is not ("windowed" or "maximized")))
             return 2;
         ApplicationConfiguration.Initialize();
         using var form = new LoginForm(port, args[0] == "--probe");
+        if (args.Length == 4 && args[3] == "maximized")
+            form.WindowState = FormWindowState.Maximized;
         Application.Run(form);
         return form.ProbeExitCode;
     }
@@ -203,6 +208,8 @@ internal sealed partial class LoginForm : Form
     private Guid? _characterId;
     private bool _selected, _inWorld;
     private static readonly string[] Classes = ["Trojan", "Warrior", "Archer", "WaterTaoist", "FireTaoist", "Ninja"];
+    private static readonly string ClientVersion = typeof(LoginForm).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>()
+        .Single(a => a.Key == "ClientReleaseVersion").Value ?? throw new InvalidDataException("Missing release version.");
     private readonly Uri _origin;
     private readonly HttpClient _http = new(new HttpClientHandler { AllowAutoRedirect = false, UseProxy = false, UseCookies = false });
     private readonly CancellationTokenSource _lifetime = new();
@@ -380,9 +387,11 @@ internal sealed partial class LoginForm : Form
         try
         {
             using var response = await _http.PostAsJsonAsync(new Uri(_origin, "api/login"),
-                new { login = _login.Text, password }, deadline.Token);
+                new { login = _login.Text, password, clientVersion = ClientVersion }, deadline.Token);
             if (response.StatusCode == HttpStatusCode.Unauthorized)
             { _status.Text = "Invalid username or password."; return; }
+            if ((int)response.StatusCode == 426)
+            { _status.Text = "Client update required. Restart the Launcher to update."; return; }
             if (!response.IsSuccessStatusCode) { _status.Text = "Sign in unavailable."; return; }
             using var login = JsonDocument.Parse(await response.Content.ReadAsStringAsync(deadline.Token));
             string ticket = login.RootElement.GetProperty("handoffToken").GetString()
@@ -392,7 +401,7 @@ internal sealed partial class LoginForm : Form
             pending.Options.Proxy = null;
             pending.Options.SetRequestHeader("Origin", _origin.GetLeftPart(UriPartial.Authority));
             await pending.ConnectAsync(new UriBuilder(_origin) { Scheme = "ws", Path = "/session" }.Uri, deadline.Token);
-            await SendAsync(pending, new { handoffToken = ticket }, deadline.Token);
+            await SendAsync(pending, new { handoffToken = ticket, clientVersion = ClientVersion }, deadline.Token);
             using (var ready = await ReceiveAsync(pending, deadline.Token))
             {
                 if (Status(ready) != "Connected") throw new InvalidDataException("Session refused.");

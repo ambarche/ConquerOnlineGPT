@@ -28,8 +28,12 @@ public sealed class BrowserLoginHost : IAsyncDisposable
         PostgresCharacterStore? characters = null,
         CancellationToken cancellationToken = default,
         WorldSessionRegistry? worldRegistry = null,
-        byte[]? terrainPng = null, byte[]? characterPreviewPng = null, byte[]? walkAtlasPng = null, byte[]? pheasantPreviewPng = null, PostgresItemStore? items = null, int? testInventoryCapacity = null, bool testEquipment = false, PostgresSilverLedger? silverLedger = null, int? warehouseCapacity = null, bool testTrade = false, long? testShopPrice = null, long? testSellPrice = null, byte[]? jumpAtlasPng = null, bool testReborn = false, bool testNpcReborn = false, PostgresItemStore? rebornEquipmentStore = null, int? rebornEquipmentCapacity = null, bool testRebornSkillRetention = false, byte[]? expandedTerrainPng = null, bool enableTaoistTraining = false, bool testScrollConversion = false, int? testCompositionThreshold = null)
+        byte[]? terrainPng = null, byte[]? characterPreviewPng = null, byte[]? walkAtlasPng = null, byte[]? pheasantPreviewPng = null, PostgresItemStore? items = null, int? testInventoryCapacity = null, bool testEquipment = false, PostgresSilverLedger? silverLedger = null, int? warehouseCapacity = null, bool testTrade = false, long? testShopPrice = null, long? testSellPrice = null, byte[]? jumpAtlasPng = null, bool testReborn = false, bool testNpcReborn = false, PostgresItemStore? rebornEquipmentStore = null, int? rebornEquipmentCapacity = null, bool testRebornSkillRetention = false, byte[]? expandedTerrainPng = null, bool enableTaoistTraining = false, bool testScrollConversion = false, int? testCompositionThreshold = null, string? requiredClientVersion = null)
     {
+        if (requiredClientVersion is not null && (requiredClientVersion.Length != 7 || !requiredClientVersion.All(Uri.IsHexDigit)))
+            throw new ArgumentException("The required client version must be a seven-digit hexadecimal release identifier.", nameof(requiredClientVersion));
+        const string patchRequiredMessage = "Client update required. Restart the Launcher to update.";
+        bool VersionAccepted(string? supplied) => requiredClientVersion is null || string.Equals(supplied, requiredClientVersion, StringComparison.Ordinal);
         ArgumentNullException.ThrowIfNull(authentication);
         ArgumentNullException.ThrowIfNull(handoff);
         if (testShopPrice.HasValue && (testShopPrice is < 1 or > 100000 || items is null || silverLedger is null || !testInventoryCapacity.HasValue))
@@ -120,6 +124,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
             .Replace("data-composition=\"off\"", testCompositionThreshold.HasValue ? "data-composition=\"on\"" : "data-composition=\"off\"")
             .Replace("data-shop-price=\"off\"", testShopPrice is long price ? "data-shop-price=\""+price.ToString(System.Globalization.CultureInfo.InvariantCulture)+"\"" : "data-shop-price=\"off\"")
             .Replace("data-sell-price=\"off\"", testSellPrice is long sellPrice ? "data-sell-price=\""+sellPrice.ToString(System.Globalization.CultureInfo.InvariantCulture)+"\"" : "data-sell-price=\"off\"");
+        page = page.Replace("__CCE_RELEASE_VERSION__", requiredClientVersion ?? string.Empty, StringComparison.Ordinal);
         application.MapGet("/login", () => Results.Content(page, "text/html; charset=utf-8"));
         application.MapGet("/gmtest/terrain.png", () => terrainPng is null
             ? (IResult)Results.NotFound() : Results.File(terrainPng, "image/png"));
@@ -160,6 +165,9 @@ public sealed class BrowserLoginHost : IAsyncDisposable
             }
             if (credentials is null)
                 return Results.BadRequest(new { message = "Invalid login request." });
+
+            if (!VersionAccepted(credentials.ClientVersion))
+                return Results.Json(new { message = patchRequiredMessage }, statusCode: StatusCodes.Status426UpgradeRequired);
 
             AuthenticationResult result = await authentication.AuthenticateAsync(
                 new AuthenticationRequest(credentials.Login ?? string.Empty,
@@ -223,6 +231,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
             }
 
             string? token = null;
+            string? clientVersion = null;
             if (first.MessageType == WebSocketMessageType.Text && first.EndOfMessage)
             {
                 try
@@ -233,11 +242,22 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                         && message.RootElement.TryGetProperty("handoffToken", out var field)
                         && field.ValueKind == JsonValueKind.String)
                         token = field.GetString();
+                    if (message.RootElement.ValueKind == JsonValueKind.Object &&
+                        message.RootElement.TryGetProperty("clientVersion", out var versionField) &&
+                        versionField.ValueKind == JsonValueKind.String)
+                        clientVersion = versionField.GetString();
                 }
                 catch (JsonException)
                 {
                     // Invalid payload is rejected uniformly without logging secrets.
                 }
+            }
+
+            if (!VersionAccepted(clientVersion))
+            {
+                await socket.CloseOutputAsync(WebSocketCloseStatus.PolicyViolation,
+                    patchRequiredMessage, context.RequestAborted);
+                return;
             }
 
             HandoffGrant? grant = null;
@@ -1081,7 +1101,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
             experience = value.Experience
         };
 
-    private sealed record BrowserCredentials(string? Login, string? Password);
+    private sealed record BrowserCredentials(string? Login, string? Password, string? ClientVersion);
     private sealed record BrowserTransportSession(Guid Id, string AccountId);
 
     private const string LoginPage = """
@@ -1262,6 +1282,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
           <small id="login-footer">Private GMTest only. Collision-map view and test steps. Local terrain art requires an opt-in verified image. Optional local C3 idle and walk previews. Production equipment, Old Jump and production combat are not available. Optional test-monster hits are not gameplay balance.</small>
         </main>
         <script>
+          const clientVersion = '__CCE_RELEASE_VERSION__';
           const form = document.getElementById('login-form');
           const status = document.getElementById('status');
           let gameConnection;
@@ -2290,7 +2311,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
               const response = await fetch('/api/login', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ login: fields.get('login'), password: fields.get('password') }),
+                body: JSON.stringify({ login: fields.get('login'), password: fields.get('password'), clientVersion }),
                 credentials: 'omit', cache: 'no-store'
               });
               if (response.ok) {
@@ -2305,7 +2326,7 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                 movement.hidden = true;
                 setMovePending(false);
                 socket.addEventListener('open', () => {
-                  socket.send(JSON.stringify({ handoffToken: ticket.handoffToken }));
+                  socket.send(JSON.stringify({ handoffToken: ticket.handoffToken, clientVersion }));
                 });
                 socket.addEventListener('message', (message) => {
                   if (gameConnection !== socket) return;
@@ -2464,6 +2485,8 @@ public sealed class BrowserLoginHost : IAsyncDisposable
                 socket.addEventListener('error', () => {
                   if (gameConnection === socket) status.textContent = 'Cannot establish game session.';
                 });
+              } else if (response.status === 426) {
+                status.textContent = 'Client update required. Refresh this page or restart the Launcher.';
               } else if (response.status === 401) {
                 status.textContent = 'Invalid username or password.';
               } else {

@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.Drawing;
 using System.IO;
 using System.Net;
+using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Threading;
 using System.Windows.Forms;
@@ -18,6 +19,13 @@ internal static class Launcher {
     static readonly string Installed=Path.Combine(Root,"client-manifest.txt");
     static Action<string,int> Progress=delegate{};
     static int Downloaded;
+    [DllImport("user32.dll")] static extern bool IsZoomed(IntPtr hwnd);
+    static string ReadDisplay(){
+        string path=Path.Combine(Root,"display.txt");
+        if(!File.Exists(path))return "windowed";
+        Ordinary(path);string mode=File.ReadAllText(path).Trim();
+        Require(mode=="windowed"||mode=="maximized","Invalid display setting.");return mode;
+    }
     static readonly string[] Required={"ClassicEvolution.WindowsLogin.deps.json","ClassicEvolution.WindowsLogin.dll","ClassicEvolution.WindowsLogin.exe","ClassicEvolution.WindowsLogin.runtimeconfig.json"};
     static string Hash(string path) { using(var sha=SHA256.Create())using(var f=File.OpenRead(path))return BitConverter.ToString(sha.ComputeHash(f)).Replace("-",""); }
     static void Require(bool valid,string message){if(!valid)throw new InvalidDataException(message);}
@@ -155,11 +163,12 @@ internal static class Launcher {
         Log("PATCH PASS version="+actual+" files_changed="+changes.Count+" downloaded="+Downloaded);
         return actual;
     }
-    static Process StartClient(){
+    static Process StartClient(string display){
+        Require(display=="windowed"||display=="maximized","Invalid display mode.");
         CheckNotRunning();
         string runtime;string version=Verify(out runtime);
         string dll=Path.Combine(Client,"ClassicEvolution.WindowsLogin.dll");
-        var info=new ProcessStartInfo(runtime,"\""+dll+"\" --port 18080"){
+        var info=new ProcessStartInfo(runtime,"\""+dll+"\" --port 18080 --display "+display){
             WorkingDirectory=Client,UseShellExecute=false,CreateNoWindow=true};
         var p=Process.Start(info);Require(p!=null,"Client could not be started.");
         try{
@@ -168,8 +177,8 @@ internal static class Launcher {
             while(timer.ElapsedMilliseconds<10000){
                 p.Refresh();
                 Require(!p.HasExited,"Client exited during startup.");
-                if(p.MainWindowHandle!=IntPtr.Zero&&p.Responding){
-                    Log("CLIENT_WINDOW PASS version="+version+" pid="+p.Id);
+                if(p.MainWindowHandle!=IntPtr.Zero&&p.Responding&&IsZoomed(p.MainWindowHandle)==(display=="maximized")){
+                    Log("CLIENT_WINDOW PASS version="+version+" display="+display+" pid="+p.Id);
                     return p;
                 }
                 Thread.Sleep(150);
@@ -188,9 +197,9 @@ internal static class Launcher {
             if(args.Length==1&&args[0]=="--check"){
                 string runtime;Log("INTEGRITY PASS version="+Verify(out runtime));return 0;
             }
-            if(args.Length==1&&args[0]=="--startup-test"){
+            if(args.Length==1&&(args[0]=="--startup-test"||args[0]=="--startup-test-maximized")){
                 ApplyPatch();
-                using(var p=StartClient()){
+                using(var p=StartClient(args[0]=="--startup-test-maximized"?"maximized":"windowed")){
                     Require(p.CloseMainWindow()&&p.WaitForExit(5000),"Test client did not close normally.");
                     Log("STARTUP_TEST PASS normal close exit="+p.ExitCode);
                     return p.ExitCode==0?0:1;
@@ -199,18 +208,25 @@ internal static class Launcher {
             Require(args.Length==0,"Unsupported arguments.");
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
-            using(var form=new Form{Text="Classic Evolution | Launcher Preview",ClientSize=new Size(490,250),FormBorderStyle=FormBorderStyle.FixedDialog,MaximizeBox=false,StartPosition=FormStartPosition.CenterScreen}){
+            using(var form=new Form{Text="Classic Evolution | Launcher Preview",ClientSize=new Size(490,300),FormBorderStyle=FormBorderStyle.FixedDialog,MaximizeBox=false,StartPosition=FormStartPosition.CenterScreen}){
                 var heading=new Label{Text="CONQUER CLASSIC EVOLUTION",Font=new Font("Segoe UI",15,FontStyle.Bold),AutoSize=true,Location=new Point(22,22)};
                 var note=new Label{Text="Private GMTest client • Local server only",AutoSize=true,Location=new Point(24,58)};
                 var status=new Label{Text="Checking installed files...",AutoSize=false,Size=new Size(440,62),Location=new Point(24,86)};
                 var progress=new ProgressBar{Location=new Point(24,145),Size=new Size(440,16)};
                 Progress=delegate(string message,int percent){status.Text=message;progress.Value=Math.Max(0,Math.Min(100,percent));status.Refresh();progress.Refresh();};
-                var verify=new Button{Text="Repair / Update",Size=new Size(140,38),Location=new Point(24,181)};
-                var play=new Button{Text="Play",Size=new Size(140,38),Location=new Point(324,181),Enabled=false};
+                var displayLabel=new Label{Text="Display mode",AutoSize=true,Location=new Point(24,181)};
+                var displayBox=new ComboBox{DropDownStyle=ComboBoxStyle.DropDownList,Location=new Point(135,177),Width=160};
+                displayBox.Items.AddRange(new object[]{"Windowed","Maximized"});
+                displayBox.SelectedIndex=ReadDisplay()=="maximized"?1:0;
+                displayBox.SelectedIndexChanged+=delegate{
+                    File.WriteAllText(Path.Combine(Root,"display.txt"),displayBox.SelectedIndex==1?"maximized":"windowed");
+                };
+                var verify=new Button{Text="Repair / Update",Size=new Size(140,38),Location=new Point(24,235)};
+                var play=new Button{Text="Play",Size=new Size(140,38),Location=new Point(324,235),Enabled=false};
                 Action check=delegate{verify.Enabled=false;try{play.Enabled=false;string version=ApplyPatch();status.Text="Version "+version+" | Files verified.\nReady to open the existing Windows client.";play.Enabled=true;}catch(Exception ex){status.Text=ex.Message;play.Enabled=false;Log("INTEGRITY FAIL "+ex.GetType().Name);}finally{verify.Enabled=true;}};
                 verify.Click+=delegate{check();};
-                play.Click+=delegate{play.Enabled=false;verify.Enabled=false;status.Text="Starting client...";status.Refresh();try{using(var p=StartClient()){}form.Close();}catch(Exception ex){status.Text=ex.Message;verify.Enabled=true;Log("STARTUP FAIL "+ex.GetType().Name);}};
-                form.Controls.AddRange(new Control[]{heading,note,status,progress,verify,play});
+                play.Click+=delegate{play.Enabled=false;verify.Enabled=false;status.Text="Starting client...";status.Refresh();try{using(var p=StartClient(displayBox.SelectedIndex==1?"maximized":"windowed")){}form.Close();}catch(Exception ex){status.Text=ex.Message;verify.Enabled=true;Log("STARTUP FAIL "+ex.GetType().Name);}};
+                form.Controls.AddRange(new Control[]{heading,note,status,progress,displayLabel,displayBox,verify,play});
                 form.Shown+=delegate{check();};Application.Run(form);return 0;
             }
             }

@@ -1,23 +1,9 @@
-# Classic Evolution private launcher
+# Classic Evolution private launcher v4
 
-Single launcher owner for the existing WindowsLogin GMTest client.
+The existing WindowsLogin GMTest client is the only supported client of this private kit. Start Classic Evolution.exe is the stable bootstrap; Classic Evolution Launcher.exe is the replaceable signed launcher. The existing local patch host serves only allowed release files on port 18765. The launcher verifies a compiled manifest pin before installing the four first-party client files; unchanged files are retained. The bootstrap verifies signed launcher descriptors and the exact launcher hash/length, rejects a lower or conflicting recorded release sequence, and permits offline start only with a verified installed release.
 
-- First run installs or repairs the four approved files from a verified local cache or the private HTTP patch host (127.0.0.1:18765).
-- The launcher build pins the exact release manifest SHA-256 and runtime host SHA-256. Files are allowlisted, downloaded with bounded size/time and retry, verified before replacement, and the installation is verified before launch.
-- The optional runtime bundle includes the local reviewed Microsoft .NET host, required shared runtimes and accompanying notices. The launcher supports a relative runtime path.
-- PatchHost.exe takes the approved release directory; the `--test-interrupt` flag deliberately interrupts the first DLL transfer for private acceptance testing only. Do not expose this host publicly.
-- The preview client connects to the existing GMTest server at port 18080. It is not the original Conquer client and cannot be used to claim Albetros compatibility.
+The release signer is a Windows .NET 10 console tool in ReleaseSigner. Its named current-user CNG RSA signing key is nonexportable and is not placed in Windows trusted roots. Keep the signing ledger and private key on the signing machine; never package them or upload them. Signer arguments: release-directory sequence signing-ledger public-key-source [--initialize]. Initialize only once. The build must compile Bootstrap.cs with the generated public-key source, and Launcher.cs with the generated ReleasePin.cs containing manifest hash, runtime host hash and fixed loopback patch origin. PatchHost.cs is compiled separately. The previous Build-LauncherPreview.ps1 remains a preview build helper, not the signed release pipeline. The tested signed build/package was produced by direct local build commands, not an executed PowerShell script (local execution policy blocks scripts). Do not change execution policy.
 
-## Modes
+Build the WindowsLogin project with ClientReleaseVersion=0000004 for this private release and use the matching version in the manifest. The existing server can opt in via CLASSIC_EVOLUTION_REQUIRED_CLIENT_VERSION=0000004. The actual HTTP login and WebSocket handoff validate the supplied version before authentication or ticket consumption; the browser receives the configured version on its current login page. This is a release compatibility gate, not cryptographic client attestation or a legacy Conquer protocol gate. Run the standalone VersionAcceptance project from the repository root to exercise the host with an in-memory synthetic authentication fixture; no owner credentials or database required.
 
-`--patch`: install/update/repair without opening a window.
-
-`--check`: verify the installed target only.
-
-`--startup-test`: patch, open the actual Windows client, verify responsive window and close normally.
-
-No arguments: graphical launcher with progress display, automatic update, Repair / Update and Play.
-
-## Release boundaries
-
-This is a fixed-build private distribution, not a signed rolling production channel. A new target release requires a rebuilt launcher with a new manifest pin. Production self-update, authenticated public HTTPS distribution, mandatory version enforcement in the game server, final graphics/runtime compatibility, full game packaging, clean-machine validation and original-client login/world are not delivered. The runtime host pin does not verify every runtime DLL. No third-party Conquer binaries or assets may be added to the package.
+Bootstrap modes: --update-only, --startup-test, --startup-test-maximized. Launcher GUI includes Play, Repair / Update, download progress and Windowed / Maximized selection. The private portable archive includes the verified first-party cache, signed launcher descriptor, bootstrap, and reviewed .NET runtime with notices. No public distribution, TLS deployment, original Conquer client, DX8/DX9 renderer or full playable game is provided. Local rollback record and key must be protected; key recovery/rotation, clean-machine acceptance, public release and actual original-client compatibility remain release gates.

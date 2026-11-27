@@ -4,5 +4,9 @@
     <TargetFramework>net10.0-windows</TargetFramework>
     <UseWindowsForms>true</UseWindowsForms>
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <ClientReleaseVersion Condition="'$(ClientReleaseVersion)' == ''">0000000</ClientReleaseVersion>
   </PropertyGroup>
+  <ItemGroup>
+    <AssemblyMetadata Include="ClientReleaseVersion" Value="$(ClientReleaseVersion)" />
+  </ItemGroup>
 </Project>
