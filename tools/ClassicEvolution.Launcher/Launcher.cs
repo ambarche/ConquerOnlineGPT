@@ -21,7 +21,7 @@ internal static partial class Launcher {
     static int Downloaded;
     [DllImport("user32.dll")] static extern bool IsZoomed(IntPtr hwnd);
     static string ReadDisplay(){
-#if LOCAL_ALBETROS_EVALUATION
+#if LOCAL_ALBETROS_EVALUATION || ORIGINAL_CLIENT_BASELINE
         return "windowed";
 #else
         string path=Path.Combine(Root,"display.txt");
@@ -75,7 +75,9 @@ internal static partial class Launcher {
         }
     }
     static string Verify(out string runtime){
-#if LOCAL_ALBETROS_EVALUATION
+#if ORIGINAL_CLIENT_BASELINE
+        return VerifyOriginal(out runtime);
+#elif LOCAL_ALBETROS_EVALUATION
         return VerifyLocal(out runtime);
 #else
         CheckClientDirectory();
@@ -145,7 +147,7 @@ internal static partial class Launcher {
         Fetch(name,path,expected,limit);
     }
     static string ApplyPatch(){
-#if LOCAL_ALBETROS_EVALUATION
+#if LOCAL_ALBETROS_EVALUATION || ORIGINAL_CLIENT_BASELINE
         CheckNotRunning();
         string host;string localVersion=Verify(out host);
         Progress("Local client files verified.",100);
@@ -183,7 +185,10 @@ internal static partial class Launcher {
         Require(display=="windowed"||display=="maximized","Invalid display mode.");
         CheckNotRunning();
         string runtime;string version=Verify(out runtime);
-#if LOCAL_ALBETROS_EVALUATION
+ #if ORIGINAL_CLIENT_BASELINE
+        Require(display=="windowed","Original baseline supports windowed mode only.");
+        var info=OriginalStartInfo(runtime);
+#elif LOCAL_ALBETROS_EVALUATION
         Require(display=="windowed","Local evaluation supports windowed mode only.");
         var info=LocalStartInfo(runtime);
 #else
@@ -247,7 +252,12 @@ internal static partial class Launcher {
                 Action check=delegate{verify.Enabled=false;try{play.Enabled=false;string version=ApplyPatch();status.Text="Version "+version+" | Files verified.\nReady to open the existing Windows client.";play.Enabled=true;}catch(Exception ex){status.Text=ex.Message;play.Enabled=false;Log("INTEGRITY FAIL "+ex.GetType().Name);}finally{verify.Enabled=true;}};
                 verify.Click+=delegate{check();};
                 play.Click+=delegate{play.Enabled=false;verify.Enabled=false;status.Text="Starting client...";status.Refresh();try{using(var p=StartClient(displayBox.SelectedIndex==1?"maximized":"windowed")){}form.Close();}catch(Exception ex){status.Text=ex.Message;verify.Enabled=true;Log("STARTUP FAIL "+ex.GetType().Name);}};
-#if LOCAL_ALBETROS_EVALUATION
+#if ORIGINAL_CLIENT_BASELINE
+                form.Text="Classic Evolution | Original Client Baseline";
+                note.Text="Original client | Verified local installation";
+                verify.Text="Verify files";
+                displayBox.Enabled=false;
+#elif LOCAL_ALBETROS_EVALUATION
                 form.Text="Classic Evolution | Albetros Local Evaluation";
                 note.Text="Existing 5517 evaluation client | Local Albetros";
                 verify.Text="Verify files";
