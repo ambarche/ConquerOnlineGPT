@@ -3,18 +3,21 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
 using System.IO;
+using System.Net;
 using System.Security.Cryptography;
 using System.Threading;
 using System.Windows.Forms;
 
 // Independently authored local preview launcher for the existing WindowsLogin client.
-// Local patch source is authenticated by a manifest hash pinned into this build.
-// This is a private preview, not a remotely signed release channel.
+// Downloaded patch content is authenticated by a manifest hash pinned into this build.
+// Private loopback distribution only; not a remotely signed release channel.
 internal static class Launcher {
     static readonly string Root=AppDomain.CurrentDomain.BaseDirectory;
     static readonly string Client=Path.Combine(Root,"WindowsClient");
     static readonly string Cache=Path.Combine(Root,"PatchCache");
     static readonly string Installed=Path.Combine(Root,"client-manifest.txt");
+    static Action<string,int> Progress=delegate{};
+    static int Downloaded;
     static readonly string[] Required={"ClassicEvolution.WindowsLogin.deps.json","ClassicEvolution.WindowsLogin.dll","ClassicEvolution.WindowsLogin.exe","ClassicEvolution.WindowsLogin.runtimeconfig.json"};
     static string Hash(string path) { using(var sha=SHA256.Create())using(var f=File.OpenRead(path))return BitConverter.ToString(sha.ComputeHash(f)).Replace("-",""); }
     static void Require(bool valid,string message){if(!valid)throw new InvalidDataException(message);}
@@ -46,8 +49,8 @@ internal static class Launcher {
     static string Runtime(){
         string cfg=Path.Combine(Root,"runtime-local.txt");Ordinary(cfg);
         string[] lines=File.ReadAllLines(cfg);
-        Require(lines.Length==2&&Path.IsPathRooted(lines[0])&&String.Equals(lines[1],ReleasePin.RuntimeHash,StringComparison.OrdinalIgnoreCase),"Invalid local runtime configuration.");
-        string runtime=Path.GetFullPath(lines[0]);
+        Require(lines.Length==2&&String.Equals(lines[1],ReleasePin.RuntimeHash,StringComparison.OrdinalIgnoreCase),"Invalid local runtime configuration.");
+        string runtime=Path.GetFullPath(Path.IsPathRooted(lines[0])?lines[0]:Path.Combine(Root,lines[0]));
         Require(Path.GetFileName(runtime).Equals("dotnet.exe",StringComparison.OrdinalIgnoreCase),"Expected .NET host.");
         Require(Matches(runtime,ReleasePin.RuntimeHash),"Runtime host integrity check failed.");
         return runtime;
@@ -86,23 +89,70 @@ internal static class Launcher {
             else File.Move(temp,destination);
         }finally{if(File.Exists(temp))File.Delete(temp);}
     }
+    static void Fetch(string name,string destination,string expected,long limit){
+        // Fixed loopback origin, fixed filenames, no redirects, no proxy, bounded transfer.
+        if(File.Exists(destination))Ordinary(destination);
+        string temp=Path.Combine(Root,".download-"+Guid.NewGuid().ToString("N")+".tmp");
+        Exception last=null;
+        for(int attempt=1;attempt<=2;attempt++){
+            try{
+                var request=(HttpWebRequest)WebRequest.Create(new Uri(new Uri(ReleasePin.PatchOrigin),name));
+                request.AllowAutoRedirect=false;request.Proxy=null;request.Timeout=4000;request.ReadWriteTimeout=4000;
+                using(var response=(HttpWebResponse)request.GetResponse()){
+                    Require(response.StatusCode==HttpStatusCode.OK,"Patch server returned an error.");
+                    long size=response.ContentLength;
+                    Require(size>0&&size<=limit,"Invalid patch length.");
+                    using(var input=response.GetResponseStream())
+                    using(var output=new FileStream(temp,FileMode.CreateNew,FileAccess.Write,FileShare.None)){
+                        var buffer=new byte[32768];long done=0;var clock=Stopwatch.StartNew();
+                        while(done<size){
+                            Require(clock.ElapsedMilliseconds<20000,"Patch download timed out.");
+                            int n=input.Read(buffer,0,(int)Math.Min(buffer.Length,size-done));
+                            Require(n>0,"Patch download incomplete.");
+                            output.Write(buffer,0,n);done+=n;
+                            Progress("Downloading "+name+" ("+done+" / "+size+" bytes)",(int)(done*100/size));
+                        }
+                        Require(input.ReadByte()==-1,"Patch length mismatch.");output.Flush(true);
+                    }
+                }
+                Require(Matches(temp,expected),"Downloaded patch hash mismatch.");
+                AtomicCopy(temp,destination,expected);
+                Downloaded++;Log("DOWNLOAD PASS "+name);return;
+            }catch(Exception e){last=e;Log("DOWNLOAD RETRY "+name+" attempt="+attempt+" "+e.GetType().Name);}
+            finally{if(File.Exists(temp))File.Delete(temp);}
+        }
+        throw new IOException("Download failed for "+name+". Repair / Update to retry.",last);
+    }
+    static void EnsureCached(string name,string expected,long limit){
+        string path=Path.Combine(Cache,name);
+        if(Matches(path,expected))return;
+        Fetch(name,path,expected,limit);
+    }
     static string ApplyPatch(){
-        Ordinary(Root);CheckNotRunning();CheckClientDirectory();Runtime();
+        Downloaded=0;Progress("Checking files...",0);
+        Ordinary(Root);CheckNotRunning();Runtime();
+        if(!Directory.Exists(Client))Directory.CreateDirectory(Client);
+        if(!Directory.Exists(Cache))Directory.CreateDirectory(Cache);
+        CheckClientDirectory();Ordinary(Cache);
         string manifest=Path.Combine(Cache,"client-manifest.txt");
-        Ordinary(Cache);Require(Matches(manifest,ReleasePin.ManifestHash),"Patch manifest is not approved for this launcher.");
+        EnsureCached("client-manifest.txt",ReleasePin.ManifestHash,65536);
+        Require(Matches(manifest,ReleasePin.ManifestHash),"Patch manifest is not approved for this launcher.");
         string version;var files=ReadManifest(manifest,out version);
         // Validate every needed source before altering the installation.
         var changes=new List<KeyValuePair<string,string>>();
         foreach(var f in files){
             if(!Matches(Path.Combine(Client,f.Key),f.Value)){
+                EnsureCached(f.Key,f.Value,16777216);
                 Require(Matches(Path.Combine(Cache,f.Key),f.Value),"Patch source failed verification: "+f.Key);
                 changes.Add(f);
             }
         }
-        foreach(var f in changes)AtomicCopy(Path.Combine(Cache,f.Key),Path.Combine(Client,f.Key),f.Value);
+        int applied=0;
+        foreach(var f in changes){Progress("Installing "+f.Key,(int)(applied*100/changes.Count));AtomicCopy(Path.Combine(Cache,f.Key),Path.Combine(Client,f.Key),f.Value);applied++;}
         if(!Matches(Installed,ReleasePin.ManifestHash))AtomicCopy(manifest,Installed,ReleasePin.ManifestHash);
         string runtime;string actual=Verify(out runtime);
-        Log("PATCH PASS version="+actual+" files_changed="+changes.Count);
+        Progress("Files verified.",100);
+        Log("PATCH PASS version="+actual+" files_changed="+changes.Count+" downloaded="+Downloaded);
         return actual;
     }
     static Process StartClient(){
@@ -149,16 +199,18 @@ internal static class Launcher {
             Require(args.Length==0,"Unsupported arguments.");
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
-            using(var form=new Form{Text="Classic Evolution | Launcher Preview",ClientSize=new Size(490,220),FormBorderStyle=FormBorderStyle.FixedDialog,MaximizeBox=false,StartPosition=FormStartPosition.CenterScreen}){
+            using(var form=new Form{Text="Classic Evolution | Launcher Preview",ClientSize=new Size(490,250),FormBorderStyle=FormBorderStyle.FixedDialog,MaximizeBox=false,StartPosition=FormStartPosition.CenterScreen}){
                 var heading=new Label{Text="CONQUER CLASSIC EVOLUTION",Font=new Font("Segoe UI",15,FontStyle.Bold),AutoSize=true,Location=new Point(22,22)};
                 var note=new Label{Text="Private GMTest client • Local server only",AutoSize=true,Location=new Point(24,58)};
                 var status=new Label{Text="Checking installed files...",AutoSize=false,Size=new Size(440,62),Location=new Point(24,86)};
-                var verify=new Button{Text="Repair / Update",Size=new Size(140,38),Location=new Point(24,155)};
-                var play=new Button{Text="Play",Size=new Size(140,38),Location=new Point(324,155),Enabled=false};
-                Action check=delegate{try{play.Enabled=false;string version=ApplyPatch();status.Text="Version "+version+" | Files verified.\nReady to open the existing Windows client.";play.Enabled=true;}catch(Exception ex){status.Text=ex.Message;play.Enabled=false;Log("INTEGRITY FAIL "+ex.GetType().Name);}};
+                var progress=new ProgressBar{Location=new Point(24,145),Size=new Size(440,16)};
+                Progress=delegate(string message,int percent){status.Text=message;progress.Value=Math.Max(0,Math.Min(100,percent));status.Refresh();progress.Refresh();};
+                var verify=new Button{Text="Repair / Update",Size=new Size(140,38),Location=new Point(24,181)};
+                var play=new Button{Text="Play",Size=new Size(140,38),Location=new Point(324,181),Enabled=false};
+                Action check=delegate{verify.Enabled=false;try{play.Enabled=false;string version=ApplyPatch();status.Text="Version "+version+" | Files verified.\nReady to open the existing Windows client.";play.Enabled=true;}catch(Exception ex){status.Text=ex.Message;play.Enabled=false;Log("INTEGRITY FAIL "+ex.GetType().Name);}finally{verify.Enabled=true;}};
                 verify.Click+=delegate{check();};
                 play.Click+=delegate{play.Enabled=false;verify.Enabled=false;status.Text="Starting client...";status.Refresh();try{using(var p=StartClient()){}form.Close();}catch(Exception ex){status.Text=ex.Message;verify.Enabled=true;Log("STARTUP FAIL "+ex.GetType().Name);}};
-                form.Controls.AddRange(new Control[]{heading,note,status,verify,play});
+                form.Controls.AddRange(new Control[]{heading,note,status,progress,verify,play});
                 form.Shown+=delegate{check();};Application.Run(form);return 0;
             }
             }
