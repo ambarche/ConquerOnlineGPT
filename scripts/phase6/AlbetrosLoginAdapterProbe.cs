@@ -42,7 +42,9 @@ internal static class LoginAdapterProbe
     static int Main(string[] args){
         if(args.Length==1&&args[0]=="--character-layout-test"){AlbetrosGameHandoff.TestCreationLayout();return 0;}
         if(args.Length==1&&args[0]=="--world-layout-test"){AlbetrosGameHandoff.TestWorldLayout();return 0;}
-        bool world=args.Length==1&&args[0]=="--world";
+        bool regression=args.Length==1&&args[0]=="--session-regression";
+        bool world=regression||(args.Length==1&&args[0]=="--world");
+        int cycles=regression?3:1;
         bool character=args.Length==1&&args[0]=="--character";
         bool game=world||character||(args.Length==1&&args[0]=="--player-game"); bool interactive=game||(args.Length==1&&args[0]=="--player");
         string characterName=null;
@@ -66,7 +68,7 @@ internal static class LoginAdapterProbe
                 string live=Path.GetFullPath(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,@"..\Runtime-Local\Albetros.Game\bin\Debug\Albetros.Game.exe"));
                 using(var sha=System.Security.Cryptography.SHA256.Create())
                 using(var f=File.OpenRead(live))
-                    Require(BitConverter.ToString(sha.ComputeHash(f)).Replace("-","")=="B852F2E2B717CE116245A0272659CCCB25171F2EC277CD4D27DC58FFE7CC783A","Corrected Game EXE is not active on disk.");
+                    Require(BitConverter.ToString(sha.ComputeHash(f)).Replace("-","")==(regression?"66487F5DA8D9E5200D5AC431B5468B911D88F5D242AF6FFDF6E0B0BEBD9A5AD3":"B852F2E2B717CE116245A0272659CCCB25171F2EC277CD4D27DC58FFE7CC783A"),"Expected Game EXE is not active on disk.");
                 var processes=System.Diagnostics.Process.GetProcessesByName("Albetros.Game");
                 Require(processes.Length==1&&String.Equals(processes[0].MainModule.FileName,live,StringComparison.OrdinalIgnoreCase),"Unexpected running Game process");
                 if(world){characterName="test1";}
@@ -77,7 +79,8 @@ internal static class LoginAdapterProbe
                     Require(Console.ReadLine()=="YES","Cancelled");
                 }
             }
-            for(int attempt=0;attempt<(character?2:1);attempt++){
+            for(int attempt=0;attempt<(character?2:cycles);attempt++){
+            if(regression)Console.WriteLine("SESSION_CYCLE "+(attempt+1)+"/"+cycles);
             using(var tcp=new TcpClient()){
                 tcp.ReceiveTimeout=4000;tcp.SendTimeout=4000;tcp.NoDelay=true;
                 tcp.Connect("127.0.0.1",9959);
@@ -111,7 +114,11 @@ internal static class LoginAdapterProbe
                         if(world){
                             Require(accepted&&status==10000042,"Unexpected disposable account or rejected login");
                             AlbetrosGameHandoff.Accept(reply,characterName,true,true);
-                            result="WORLD_INITIALIZATION PASS; rendering NOT TESTED";exit=0;
+                            if(regression){
+                                Console.WriteLine("SESSION_CYCLE "+(attempt+1)+" PASS");
+                                result="SESSION_REGRESSION "+(attempt+1)+"/"+cycles+" PASS; rendering NOT TESTED";
+                                exit=attempt+1==cycles?0:1;
+                            }else{result="WORLD_INITIALIZATION PASS; rendering NOT TESTED";exit=0;}
                         }else if(character){
                             Require(accepted&&status==10000042,"Unexpected disposable account or rejected login");
                             AlbetrosGameHandoff.Accept(reply,characterName,attempt==1);
@@ -123,14 +130,15 @@ internal static class LoginAdapterProbe
                     }
                 }
             }
-            if(character&&attempt==0){System.Threading.Thread.Sleep(1000);}
+            foreach(var b in new[]{key,request,plain,encoded,block,reply})if(b!=null)Array.Clear(b,0,b.Length);
+            if((character&&attempt==0)||(regression&&attempt+1<cycles)){System.Threading.Thread.Sleep(1500);}
             }
-        }catch(Exception e){exit=1;Console.WriteLine("Test stopped: "+e.GetType().Name);result="TEST_FAILED";}
+        }catch(Exception e){exit=1;Console.WriteLine("Test stopped: "+e.GetType().Name);if(e is InvalidDataException)Console.WriteLine(e.Message);result="TEST_FAILED";}
         finally{
             foreach(var b in new[]{password,key,request,plain,encoded,block,reply})if(b!=null)Array.Clear(b,0,b.Length);
             Console.WriteLine(result);
             if(interactive){
-                File.WriteAllText(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"player-login-result.log"),DateTime.UtcNow.ToString("o")+" "+result+Environment.NewLine);
+                File.WriteAllText(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,regression?"session-regression-result.log":"player-login-result.log"),DateTime.UtcNow.ToString("o")+" "+result+Environment.NewLine);
                 Console.WriteLine("Press Enter to close.");Console.ReadLine();
             }
         }

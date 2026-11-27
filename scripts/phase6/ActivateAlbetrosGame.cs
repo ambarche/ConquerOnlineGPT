@@ -10,19 +10,24 @@ class ActivateAlbetrosGame {
     static bool Busy(){foreach(var p in IPGlobalProperties.GetIPGlobalProperties().GetActiveTcpListeners())if(p.Port==9959||p.Port==9960||p.Port==5816)return true;return Process.GetProcessesByName("StartAlbetros").Length>0||Process.GetProcessesByName("Albetros.Login").Length>0||Process.GetProcessesByName("Albetros.Game").Length>0;}
     static void Require(bool ok,string message){if(!ok)throw new InvalidOperationException(message);}
     static int Main(string[] args){
-        bool check=args.Length==1&&args[0]=="--check";
+        bool check=Array.IndexOf(args,"--check")>=0;
+        bool lifecycle=Array.IndexOf(args,"--session-lifecycle")>=0;
+        if(args.Length!=(check?1:0)+(lifecycle?1:0)){Console.WriteLine("Unsupported arguments.");return 1;}
+        string oldHash=lifecycle?NewHash:OldHash;
+        string newHash=lifecycle?"66487F5DA8D9E5200D5AC431B5468B911D88F5D242AF6FFDF6E0B0BEBD9A5AD3":NewHash;
+        string stage=lifecycle?"SessionLifecycle-Stage":"CharacterCreation-Stage";
         try{
             var root=Path.GetFullPath(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,".."));
             var live=Path.Combine(root,@"Runtime-Local\Albetros.Game\bin\Debug\Albetros.Game.exe");
-            var staged=Path.Combine(root,@"CharacterCreation-Stage\Albetros.Game.exe");
+            var staged=Path.Combine(root,stage,"Albetros.Game.exe");
             var launcher=Path.Combine(root,@"RuntimeLauncher\bin\Release\net48\StartAlbetros.exe");
-            var backup=Path.Combine(root,@"CharacterCreation-Stage\Albetros.Game.previous.exe");
+            var backup=Path.Combine(root,stage,"Albetros.Game.previous.exe");
             Require(File.Exists(launcher),"Original launcher missing");
-            Require(Hash(staged)==NewHash,"Staged executable hash mismatch");
+            Require(Hash(staged)==newHash,"Staged executable hash mismatch");
             var current=Hash(live);
-            Require(current==OldHash||current==NewHash,"Unexpected current Game executable; no changes made.");
-            if(current==NewHash)Require(File.Exists(backup)&&Hash(backup)==OldHash,"Rollback backup missing");
-            else if(File.Exists(backup))Require(Hash(backup)==OldHash,"Rollback backup hash mismatch");
+            Require(current==oldHash||current==newHash,"Unexpected current Game executable; no changes made.");
+            if(current==newHash)Require(File.Exists(backup)&&Hash(backup)==oldHash,"Rollback backup missing");
+            else if(File.Exists(backup))Require(Hash(backup)==oldHash,"Rollback backup hash mismatch");
             if(check){Console.WriteLine("PREFLIGHT PASS; server busy="+Busy()+"; no files changed.");return 0;}
             Console.Title="Albetros - Activate corrected Game";
             Console.WriteLine("Corrected Game Server is ready.");
@@ -32,15 +37,16 @@ class ActivateAlbetrosGame {
                 Console.ReadLine();
             }
             Require(!Busy(),"Albetros is still running. No files changed.");
-            if(current==OldHash){
+            Require(Hash(live)==current&&Hash(staged)==newHash,"Executable changed during confirmation.");
+            if(current==oldHash){
                 if(!File.Exists(backup))File.Copy(live,backup,false);
-                Require(Hash(backup)==OldHash,"Rollback backup verification failed");
+                Require(Hash(backup)==oldHash,"Rollback backup verification failed");
                 var temp=live+".staged";
                 Require(!File.Exists(temp),"Staged temp already exists; no overwrite");
                 File.Copy(staged,temp,false);
-                Require(Hash(temp)==NewHash,"Temporary file hash mismatch");
+                Require(Hash(temp)==newHash,"Temporary file hash mismatch");
                 File.Replace(temp,live,null);
-                Require(Hash(live)==NewHash,"Activation verification failed");
+                Require(Hash(live)==newHash,"Activation verification failed");
             }
             Console.WriteLine("Corrected Game activated. Enter the MySQL password in the original launcher.");
             var info=new ProcessStartInfo(launcher){WorkingDirectory=Path.GetDirectoryName(launcher),UseShellExecute=false};
