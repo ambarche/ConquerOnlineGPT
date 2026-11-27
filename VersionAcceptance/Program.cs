@@ -8,8 +8,10 @@ using ClassicEvolution.Authentication;
 using ClassicEvolution.Handoff;
 using ClassicEvolution.World;
 
-const string version = "0000004";
-const string stale = "0000003";
+string version = args.Length == 1 ? args[0] : "0000004";
+if (args.Length > 1 || version.Length != 7 || !version.All(Uri.IsHexDigit))
+    throw new ArgumentException("Expected seven-digit hexadecimal release version.");
+string stale = version == "0000000" ? "0000001" : "0000000";
 const string fixture = "synthetic-version-fixture";
 const string notice = "Client update required. Restart the Launcher to update.";
 var store = new FixtureStore();
