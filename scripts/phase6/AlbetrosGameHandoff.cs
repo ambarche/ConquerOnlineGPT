@@ -45,14 +45,18 @@ internal static class AlbetrosGameHandoff
     }
     static void EnterWorld(Stream stream,GameCryptography crypto,uint account){
         var request=WorldRequest(account,74);crypto.Encrypt(request);stream.Write(request,0,request.Length);
-        bool mapReply=false,mapInfo=false,itemSetSent=false,itemAck=false,completion=false;
-        for(int i=0;i<256;i++){
+        bool mapReply=false,mapInfo=false,itemSetSent=false,itemAck=false;
+        int staminaUpdates=0,frames=0;
+        var clock=System.Diagnostics.Stopwatch.StartNew();
+        long lastStamina=-1000;
+        for(int i=0;i<256&&clock.ElapsedMilliseconds<20000;i++){
             var header=ReadExact(stream,4);crypto.Decrypt(header);
             int n=BitConverter.ToUInt16(header,0);ushort type=BitConverter.ToUInt16(header,2);
             Check(n>=4&&n<=2048,"Invalid world frame length");
             var frame=ReadExact(stream,n+4);crypto.Decrypt(frame);
             Check(Encoding.ASCII.GetString(frame,frame.Length-8,8)=="TQServer","Invalid world footer");
-            Console.WriteLine("WORLD_FRAME type="+type+" size="+n);
+            frames++;
+            if(type!=10017)Console.WriteLine("WORLD_FRAME type="+type+" size="+n);
             if(type==10010&&n>=37){
                 ushort action=BitConverter.ToUInt16(frame,16);
                 if(action==74){
@@ -66,11 +70,28 @@ internal static class AlbetrosGameHandoff
                 Console.WriteLine("MAP_ENTRY_RESPONSE PASS; map=1010 x=89 y=38");
                 request=WorldRequest(account,75);crypto.Encrypt(request);stream.Write(request,0,request.Length);itemSetSent=true;
             }
-            // Existing GetItemSet handler emits this final message only after its map insertion,
-            // gear loading, FinishedLogin, online update and surroundings broadcast.
-            if(itemAck&&type==1004&&Encoding.ASCII.GetString(frame).Contains("All users gain 3x exp for the next day!"))completion=true;
-            if(completion){Console.WriteLine("WORLD_INITIALIZATION PASS; map and item-set completion verified; rendering NOT TESTED");return;}
+            // The old chat marker can be rate-limited. UpStam is scheduled by
+            // GetItemSet after map insertion, FinishedLogin and DB online update.
+            if(itemAck&&type==10017&&n>=32&&BitConverter.ToUInt32(frame,0)==account){
+                uint count=BitConverter.ToUInt32(frame,4);
+                if(count<=100&&12L+20L*count==n){
+                    for(int k=0;k<(int)count;k++){
+                        if(BitConverter.ToUInt32(frame,8+20*k)!=8)continue;
+                        ulong value=BitConverter.ToUInt64(frame,12+20*k);
+                        Check(value<=150,"Invalid stamina");
+                        long now=clock.ElapsedMilliseconds;
+                        if(now-lastStamina>=400){
+                            staminaUpdates++;lastStamina=now;
+                            Console.WriteLine("WORLD_STAMINA_UPDATE "+staminaUpdates+" value="+value);
+                        }
+                    }
+                }
+            }
+            if(mapReply&&mapInfo&&itemAck&&staminaUpdates>=2){
+                Console.WriteLine("WORLD_INITIALIZATION PASS; map, item-set and scheduled stamina verified; rendering NOT TESTED");return;
+            }
         }
+        Console.WriteLine("WORLD_INCOMPLETE map="+mapReply+" info="+mapInfo+" items="+itemAck+" stamina="+staminaUpdates+" frames="+frames);
         throw new InvalidDataException("World initialization completion not observed");
     }
     internal static void Accept(byte[] loginResponse){Accept(loginResponse,null,false);}
