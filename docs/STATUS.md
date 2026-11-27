@@ -1,3 +1,9 @@
+## Albetros session lifecycle executable activated — local startup pending (2026-11-27)
+
+- Owner requested reopening activation. Observed prior launcher and activation window closed, orphaned Game PID 17812 and Login PID 28296; verified exact paths, no established game connections at check, activation preflight PASS and previous working EXE rollback SHA256 b852f2e2b717ce116245a0272659cccb25171f2ec277cd4d27dc58ffe7cc783a. Stopped only those two orphaned validation processes.
+- Existing activation utility started with --session-lifecycle, PID 24284. Independent readback of live executable SHA256 66487f5da8d9e5200d5ac431b5468b911d88f5d242af6ffdf6e0b0bebd9a5ad3 confirms replacement with staged lifecycle build. Original launcher PID 27056 opened in session 1. No Game/Login process running at verification; owner local MySQL credential entry is pending. No database reset or secret collection. Backup retained.
+- Next: confirm server startup and run existing SessionRegressionProbe.exe --session-regression (three authenticated world reconnect cycles); live lifecycle behavior and regression remain NOT TESTED.
+
 ## Albetros session lifecycle activation and reconnect regression — prepared Windows BUILD/PREFLIGHT PASS (2026-11-27)
 
 - Remote parent 7259d0c verified. Existing live Game PID 17812, Login 28296, launcher 29716 on prior working build; no established Game TCP connections observed at initial check. Live SHA256 b852f2e2b717ce116245a0272659cccb25171f2ec277cd4d27dc58ffe7cc783a and staged lifecycle SHA256 66487f5da8d9e5200d5ac431b5468b911d88f5d242af6ffdf6e0b0bebd9a5ad3 verified. Previous working Game EXE copied to SessionLifecycle-Stage/Albetros.Game.previous.exe and verified against prior live SHA. No running process or database changed.
