@@ -12,7 +12,7 @@ using System.Windows.Forms;
 // Independently authored local preview launcher for the existing WindowsLogin client.
 // Downloaded patch content is authenticated by a manifest hash pinned into this build.
 // Private loopback distribution only; not a remotely signed release channel.
-internal static class Launcher {
+internal static partial class Launcher {
     static readonly string Root=AppDomain.CurrentDomain.BaseDirectory;
     static readonly string Client=Path.Combine(Root,"WindowsClient");
     static readonly string Cache=Path.Combine(Root,"PatchCache");
@@ -21,10 +21,14 @@ internal static class Launcher {
     static int Downloaded;
     [DllImport("user32.dll")] static extern bool IsZoomed(IntPtr hwnd);
     static string ReadDisplay(){
+#if LOCAL_ALBETROS_EVALUATION
+        return "windowed";
+#else
         string path=Path.Combine(Root,"display.txt");
         if(!File.Exists(path))return "windowed";
         Ordinary(path);string mode=File.ReadAllText(path).Trim();
         Require(mode=="windowed"||mode=="maximized","Invalid display setting.");return mode;
+#endif
     }
     static readonly string[] Required={"ClassicEvolution.WindowsLogin.deps.json","ClassicEvolution.WindowsLogin.dll","ClassicEvolution.WindowsLogin.exe","ClassicEvolution.WindowsLogin.runtimeconfig.json"};
     static string Hash(string path) { using(var sha=SHA256.Create())using(var f=File.OpenRead(path))return BitConverter.ToString(sha.ComputeHash(f)).Replace("-",""); }
@@ -71,11 +75,15 @@ internal static class Launcher {
         }
     }
     static string Verify(out string runtime){
+#if LOCAL_ALBETROS_EVALUATION
+        return VerifyLocal(out runtime);
+#else
         CheckClientDirectory();
         Require(Matches(Installed,ReleasePin.ManifestHash),"Installed version needs an update.");
         string version;var files=ReadManifest(Installed,out version);
         foreach(var f in files)Require(Matches(Path.Combine(Client,f.Key),f.Value),"Integrity check failed: "+f.Key);
         runtime=Runtime();return version;
+#endif
     }
     static void CheckNotRunning(){
         string marker=Path.Combine(Root,"client-process.txt");
@@ -137,6 +145,13 @@ internal static class Launcher {
         Fetch(name,path,expected,limit);
     }
     static string ApplyPatch(){
+#if LOCAL_ALBETROS_EVALUATION
+        CheckNotRunning();
+        string host;string localVersion=Verify(out host);
+        Progress("Local client files verified.",100);
+        Log("LOCAL VERIFY PASS version="+localVersion);
+        return localVersion;
+#else
         Downloaded=0;Progress("Checking files...",0);
         Ordinary(Root);CheckNotRunning();Runtime();
         if(!Directory.Exists(Client))Directory.CreateDirectory(Client);
@@ -162,14 +177,20 @@ internal static class Launcher {
         Progress("Files verified.",100);
         Log("PATCH PASS version="+actual+" files_changed="+changes.Count+" downloaded="+Downloaded);
         return actual;
+#endif
     }
     static Process StartClient(string display){
         Require(display=="windowed"||display=="maximized","Invalid display mode.");
         CheckNotRunning();
         string runtime;string version=Verify(out runtime);
+#if LOCAL_ALBETROS_EVALUATION
+        Require(display=="windowed","Local evaluation supports windowed mode only.");
+        var info=LocalStartInfo(runtime);
+#else
         string dll=Path.Combine(Client,"ClassicEvolution.WindowsLogin.dll");
         var info=new ProcessStartInfo(runtime,"\""+dll+"\" --port 18080 --display "+display){
             WorkingDirectory=Client,UseShellExecute=false,CreateNoWindow=true};
+#endif
         var p=Process.Start(info);Require(p!=null,"Client could not be started.");
         try{
             File.WriteAllLines(Path.Combine(Root,"client-process.txt"),new[]{p.Id.ToString(),p.StartTime.ToUniversalTime().Ticks.ToString()});
@@ -226,6 +247,12 @@ internal static class Launcher {
                 Action check=delegate{verify.Enabled=false;try{play.Enabled=false;string version=ApplyPatch();status.Text="Version "+version+" | Files verified.\nReady to open the existing Windows client.";play.Enabled=true;}catch(Exception ex){status.Text=ex.Message;play.Enabled=false;Log("INTEGRITY FAIL "+ex.GetType().Name);}finally{verify.Enabled=true;}};
                 verify.Click+=delegate{check();};
                 play.Click+=delegate{play.Enabled=false;verify.Enabled=false;status.Text="Starting client...";status.Refresh();try{using(var p=StartClient(displayBox.SelectedIndex==1?"maximized":"windowed")){}form.Close();}catch(Exception ex){status.Text=ex.Message;verify.Enabled=true;Log("STARTUP FAIL "+ex.GetType().Name);}};
+#if LOCAL_ALBETROS_EVALUATION
+                form.Text="Classic Evolution | Albetros Local Evaluation";
+                note.Text="Existing 5517 evaluation client | Local Albetros";
+                verify.Text="Verify files";
+                displayBox.Enabled=false;
+#endif
                 form.Controls.AddRange(new Control[]{heading,note,status,progress,displayLabel,displayBox,verify,play});
                 form.Shown+=delegate{check();};Application.Run(form);return 0;
             }
