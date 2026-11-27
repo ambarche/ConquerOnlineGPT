@@ -1,0 +1,134 @@
+[
+    {
+        "file":  "UserManager.cs",
+        "old":  "        public static bool LoginUser(Player user)\n        {\n            if (user == null) return false;\n\n            _userList.Add(user.UID, user);",
+        "replacement":  "        // Kernel.Clients remains the authoritative account reservation.\n        public static bool Owns(Player user)\n        {\n            if (user == null || user.UID == 0) return false;\n            lock (Kernel.Clients)\n            {\n                Player owner;\n                return Kernel.Clients.TryGetValue(user.UID, out owner) \u0026\u0026 ReferenceEquals(owner, user);\n            }\n        }\n\n        public static bool TryReserve(Player user)\n        {\n            if (user == null || user.UID == 0) return false;\n            lock (Kernel.Clients)\n            {\n                if (user.IsDisconnecting || Kernel.Clients.ContainsKey(user.UID)) return false;\n                Kernel.Clients.Add(user.UID, user);\n                return true;\n            }\n        }\n\n        public static bool Release(Player user)\n        {\n            lock (Kernel.Clients)\n            {\n                if (!Owns(user)) return false;\n                return Kernel.Clients.Remove(user.UID);\n            }\n        }\n\n        public static bool LoginUser(Player user)\n        {\n            lock (Kernel.Clients)\n            {\n                if (!Owns(user) || user.IsDisconnecting) return false;\n                Player registered;\n                if (_userList.TryGetValue(user.UID, out registered) \u0026\u0026 ReferenceEquals(registered, user))\n                    return true;\n                _userList[user.UID] = user;\n            }",
+        "count":  1
+    },
+    {
+        "file":  "UserManager.cs",
+        "old":  "            if (user != null)\n            {\n                if (offline)",
+        "replacement":  "            if (user != null)\n            {\n                lock (Kernel.Clients)\n                {\n                    Player registered;\n                    if (!_userList.TryGetValue(user.UID, out registered) || !ReferenceEquals(registered, user))\n                        return false;\n                    _userList.Remove(user.UID);\n                }\n                if (offline)",
+        "count":  1
+    },
+    {
+        "file":  "UserManager.cs",
+        "old":  "                _userList.Remove(user.UID);\n            }\n\n            return true;",
+        "replacement":  "            }\n\n            return true;",
+        "count":  1
+    },
+    {
+        "file":  "UserManager.cs",
+        "old":  "            if (!_userList.ContainsKey(id)) return null;\n            return _userList[id];",
+        "replacement":  "            lock (Kernel.Clients)\n            {\n                Player user;\n                return _userList.TryGetValue(id, out user) ? user : null;\n            }",
+        "count":  1
+    },
+    {
+        "file":  "UserManager.cs",
+        "old":  "            return _userList.Values.FirstOrDefault(user =\u003e user.Name == name);",
+        "replacement":  "            return Select().FirstOrDefault(user =\u003e user.Name == name);",
+        "count":  1
+    },
+    {
+        "file":  "UserManager.cs",
+        "old":  "            return _userList.Values;",
+        "replacement":  "            lock (Kernel.Clients)\n                return _userList.Values.ToArray();",
+        "count":  1
+    },
+    {
+        "file":  "UserManager.cs",
+        "old":  "            return _userList.Values.Where(predicate);",
+        "replacement":  "            return Select().Where(predicate);",
+        "count":  1
+    },
+    {
+        "file":  "UserManager.cs",
+        "old":  "            foreach (var user in _userList.Values)",
+        "replacement":  "            foreach (var user in Select())",
+        "count":  2
+    },
+    {
+        "file":  "UserManager.cs",
+        "old":  "                if (user.Map.ID == mapId \u0026\u0026 (excludeSender == null || excludeSender.UID != user.UID))",
+        "replacement":  "                if (user.Map != null \u0026\u0026 user.Map.ID == mapId \u0026\u0026 (excludeSender == null || excludeSender.UID != user.UID))",
+        "count":  1
+    },
+    {
+        "file":  "Player.cs",
+        "old":  "        bool alreadyDcd = false;\n        public void Disconnect(bool save)\n        {\n            if (alreadyDcd)\n                return;\n            try\n            {\n                if (save)",
+        "replacement":  "        private int disconnectStarted;\n        internal bool IsDisconnecting { get { return System.Threading.Interlocked.CompareExchange(ref disconnectStarted, 0, 0) != 0; } }\n        public void Disconnect(bool save)\n        {\n            if (System.Threading.Interlocked.Exchange(ref disconnectStarted, 1) != 0)\n                return;\n            bool ownsSession = UserManager.Owns(this);\n            try\n            {\n                if (!ownsSession) return;\n                if (save \u0026\u0026 FinishedLogin)",
+        "count":  1
+    },
+    {
+        "file":  "Player.cs",
+        "old":  "                UserManager.LogoutUser(this);\n                alreadyDcd = true;",
+        "replacement":  "                // Session registry cleanup is guaranteed in finally.",
+        "count":  1
+    },
+    {
+        "file":  "Player.cs",
+        "old":  "                DelayedActions = null;\n                if (Map != null \u0026\u0026 Map.Objects != null)\n                    if (Map.Objects.Contains(this))\n                        Map.Remove(this, true);\n                if (Kernel.Clients.ContainsKey(this.UID))\n                    Kernel.Clients.Remove(this.UID);\n                Database.UpdateOnline();\n                if (Client.Connected)\n                    Client.Disconnect(false);",
+        "replacement":  "                DelayedActions = null;\n                try\n                {\n                    if (ownsSession \u0026\u0026 Map != null \u0026\u0026 Map.Objects != null \u0026\u0026 Map.Objects.Contains(this))\n                        Map.Remove(this, true);\n                }\n                catch (Exception ex) { Kernel.WriteLine(ex); }\n                if (ownsSession)\n                {\n                    try { UserManager.LogoutUser(this); }\n                    catch (Exception ex) { Kernel.WriteLine(ex); }\n                    if (UserManager.Release(this))\n                    {\n                        try { Database.UpdateOnline(); }\n                        catch (Exception ex) { Kernel.WriteLine(ex); }\n                    }\n                }\n                try { if (Client.Connected) Client.Disconnect(false); }\n                catch (Exception ex) { Kernel.WriteLine(ex); }",
+        "count":  1
+    },
+    {
+        "file":  "Player.cs",
+        "old":  "                Kernel.Clients.Add(this.UID, this);\n                Database.UpdateOnline();",
+        "replacement":  "                if (!UserManager.TryReserve(this)) { Disconnect(false); return; }\n                Database.UpdateOnline();",
+        "count":  1
+    },
+    {
+        "file":  "Entity.cs",
+        "old":  "                {\n                    try\n                    {\n                        if (Kernel.Clients.ContainsKey(UID))\n                            Kernel.Clients.Remove(UID);\n                        if (Map.Objects.Contains(this))\n                            Map.Remove(this, false);\n                    }\n                    catch { }\n                    return;\n                }",
+        "replacement":  "                {\n                    // Only the owning Player.Disconnect may remove a session from the registries.\n                    return;\n                }",
+        "count":  1
+    },
+    {
+        "file":  "PacketHandler.cs",
+        "old":  "                    var type = *((ushort*)(ptr + 2));\n                    switch (type)",
+        "replacement":  "                    var type = *((ushort*)(ptr + 2));\n                    if (user.IsDisconnecting) return;\n                    if (type != 1001 \u0026\u0026 type != 1052 \u0026\u0026 !UserManager.Owns(user)) return;\n                    switch (type)",
+        "count":  1
+    },
+    {
+        "file":  "PacketHandler.cs",
+        "old":  "                                            if (Kernel.Clients.ContainsKey(user.UID)) { Kernel.Clients[user.UID].Disconnect(true); user.Client.Disconnect(false); return; }",
+        "replacement":  "                                            user.Disconnect(false);",
+        "count":  1
+    },
+    {
+        "file":  "PacketHandler.cs",
+        "old":  "                                pendingCharacterCreation = false;\n                                // right now",
+        "replacement":  "                                if (UserManager.Owns(user)) return;\n                                pendingCharacterCreation = false;\n                                try\n                                {\n                                // right now",
+        "count":  1
+    },
+    {
+        "file":  "PacketHandler.cs",
+        "old":  "                                if (Kernel.Clients.ContainsKey(user.UID)) { Kernel.Clients[user.UID].Disconnect(true); user.Client.Disconnect(false); return; }\n                                if (user.UID == 0 || user.Permission == PlayerPermission.Banned)",
+        "replacement":  "                                if (user.UID == 0 || user.Permission == PlayerPermission.Banned)",
+        "count":  1
+    },
+    {
+        "file":  "PacketHandler.cs",
+        "old":  "                                user.Send(Unknown2079Packet.Create(0));",
+        "replacement":  "                                bool duplicate;\n                                lock (Kernel.Clients) duplicate = Kernel.Clients.ContainsKey(user.UID);\n                                if (duplicate) { user.Disconnect(false); return; }\n\n                                user.Send(Unknown2079Packet.Create(0));",
+        "count":  1
+    },
+    {
+        "file":  "PacketHandler.cs",
+        "old":  "                                    if (Kernel.Clients.ContainsKey(user.UID))\n                                        Kernel.Clients.Remove(user.UID);\n                                    Kernel.Clients.Add(user.UID, user);",
+        "replacement":  "                                    if (!UserManager.TryReserve(user)) { user.Disconnect(false); return; }",
+        "count":  2
+    },
+    {
+        "file":  "PacketHandler.cs",
+        "old":  "                                    UserManager.LoginUser(user);\n                                    user.GuildAttribute.Create();",
+        "replacement":  "                                    if (!UserManager.LoginUser(user)) { user.Disconnect(false); return; }\n                                    user.GuildAttribute.Create();",
+        "count":  2
+    },
+    {
+        "file":  "PacketHandler.cs",
+        "old":  "                                break;\n                            }\n                        //case 1052://login request",
+        "replacement":  "                                }\n                                catch (Exception ex)\n                                {\n                                    Kernel.WriteLine(ex);\n                                    user.Disconnect(false);\n                                    return;\n                                }\n                                break;\n                            }\n                        //case 1052://login request",
+        "count":  1
+    }
+]
