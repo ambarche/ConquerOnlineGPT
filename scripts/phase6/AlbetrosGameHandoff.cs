@@ -43,8 +43,55 @@ internal static class AlbetrosGameHandoff
         rejected=false;try{CreationFrame("abcdefghijklmnop",10000042);}catch(InvalidDataException){rejected=true;}Check(rejected,"Name guard");
         Console.WriteLine("CHARACTER_LAYOUT PASS");
     }
+    static void EnterWorld(Stream stream,GameCryptography crypto,uint account){
+        var request=WorldRequest(account,74);crypto.Encrypt(request);stream.Write(request,0,request.Length);
+        bool mapReply=false,mapInfo=false,itemSetSent=false,itemAck=false,completion=false;
+        for(int i=0;i<256;i++){
+            var header=ReadExact(stream,4);crypto.Decrypt(header);
+            int n=BitConverter.ToUInt16(header,0);ushort type=BitConverter.ToUInt16(header,2);
+            Check(n>=4&&n<=2048,"Invalid world frame length");
+            var frame=ReadExact(stream,n+4);crypto.Decrypt(frame);
+            Check(Encoding.ASCII.GetString(frame,frame.Length-8,8)=="TQServer","Invalid world footer");
+            Console.WriteLine("WORLD_FRAME type="+type+" size="+n);
+            if(type==10010&&n>=37){
+                ushort action=BitConverter.ToUInt16(frame,16);
+                if(action==74){
+                    Check(BitConverter.ToUInt32(frame,0)==1010&&BitConverter.ToUInt32(frame,4)==1010&&BitConverter.ToUInt16(frame,20)==89&&BitConverter.ToUInt16(frame,22)==38,"Unexpected map or coordinates");
+                    mapReply=true;
+                }
+                if(action==75&&itemSetSent){Check(BitConverter.ToUInt32(frame,0)==account,"Item-set identity mismatch");itemAck=true;}
+            }
+            if(type==1110&&n>=20){Check(BitConverter.ToUInt32(frame,0)==1010,"Unexpected map info");mapInfo=true;}
+            if(mapReply&&mapInfo&&!itemSetSent){
+                Console.WriteLine("MAP_ENTRY_RESPONSE PASS; map=1010 x=89 y=38");
+                request=WorldRequest(account,75);crypto.Encrypt(request);stream.Write(request,0,request.Length);itemSetSent=true;
+            }
+            // Existing GetItemSet handler emits this final message only after its map insertion,
+            // gear loading, FinishedLogin, online update and surroundings broadcast.
+            if(itemAck&&type==1004&&Encoding.ASCII.GetString(frame).Contains("All users gain 3x exp for the next day!"))completion=true;
+            if(completion){Console.WriteLine("WORLD_INITIALIZATION PASS; map and item-set completion verified; rendering NOT TESTED");return;}
+        }
+        throw new InvalidDataException("World initialization completion not observed");
+    }
     internal static void Accept(byte[] loginResponse){Accept(loginResponse,null,false);}
-    internal static void Accept(byte[] loginResponse,string characterName,bool reconnect){
+    internal static void Accept(byte[] loginResponse,string characterName,bool reconnect){Accept(loginResponse,characterName,reconnect,false);}
+    static byte[] WorldRequest(uint account,ushort action){
+        Check(account==10000042&&(action==74||action==75),"Unexpected world request");
+        var packet=new byte[45];
+        Put16(packet,0,37);Put16(packet,2,10010);Put32(packet,4,account);
+        Put32(packet,16,unchecked((uint)Environment.TickCount));Put16(packet,20,action);
+        Encoding.ASCII.GetBytes("TQClient").CopyTo(packet,37);
+        return packet;
+    }
+    internal static void TestWorldLayout(){
+        foreach(ushort action in new ushort[]{74,75}){
+            var p=WorldRequest(10000042,action);
+            Check(p.Length==45&&BitConverter.ToUInt16(p,0)==37&&BitConverter.ToUInt16(p,2)==10010&&BitConverter.ToUInt32(p,4)==10000042&&BitConverter.ToUInt16(p,20)==action&&Encoding.ASCII.GetString(p,37,8)=="TQClient","World layout");
+        }
+        bool rejected=false;try{WorldRequest(10000042,95);}catch(InvalidDataException){rejected=true;}Check(rejected,"Action guard");
+        Console.WriteLine("WORLD_LAYOUT PASS");
+    }
+    internal static void Accept(byte[] loginResponse,string characterName,bool reconnect,bool world){
         Check(loginResponse.Length==54&&BitConverter.ToUInt16(loginResponse,2)==1055,"Invalid auth response");
         uint handoff=BitConverter.ToUInt32(loginResponse,4);
         uint account=BitConverter.ToUInt32(loginResponse,8);
@@ -122,6 +169,7 @@ internal static class AlbetrosGameHandoff
                             Check(frame[106]>=1&&nameLength>0&&108+nameLength<=n-4,"Invalid name field");
                             Check(Encoding.ASCII.GetString(frame,108,nameLength)==characterName,"Character name mismatch");
                             Console.WriteLine("CHARACTER_RECONNECT PASS; player identity and name verified");
+                            if(world)EnterWorld(stream,crypto,account);
                             return;
                         }
                     }
