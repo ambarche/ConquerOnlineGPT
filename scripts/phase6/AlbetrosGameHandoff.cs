@@ -22,11 +22,34 @@ internal static class AlbetrosGameHandoff
     }
     static void Put16(byte[] b,int p,ushort v){b[p]=(byte)v;b[p+1]=(byte)(v>>8);}
     static void Put32(byte[] b,int p,uint v){Buffer.BlockCopy(BitConverter.GetBytes(v),0,b,p,4);}
-    internal static void Accept(byte[] loginResponse){
+    internal static byte[] CreationFrame(string name,uint account){
+        Check(account==10000042,"Only the provisioned disposable account is allowed");
+        Check(name!=null&&name.Length>=3&&name.Length<=15,"Invalid test character name");
+        foreach(char c in name)Check((c>='A'&&c<='Z')||(c>='a'&&c<='z')||(c>='0'&&c<='9'),"Invalid name character");
+        // Candidate wire shape derived from the existing case 1001 decoder.
+        byte[] packet=new byte[132];
+        Put16(packet,0,124);Put16(packet,2,1001);
+        Encoding.ASCII.GetBytes(name).CopyTo(packet,24);
+        Put16(packet,72,1003);Put16(packet,74,10);Put32(packet,76,account);
+        Encoding.ASCII.GetBytes("TQClient").CopyTo(packet,124);
+        return packet;
+    }
+    internal static void TestCreationLayout(){
+        var p=CreationFrame("LayoutProbe",10000042);
+        Check(p.Length==132&&BitConverter.ToUInt16(p,0)==124&&BitConverter.ToUInt16(p,2)==1001&&p[4]==0,"Header");
+        Check(Encoding.ASCII.GetString(p,24,16).TrimEnd('\0')=="LayoutProbe"&&BitConverter.ToUInt16(p,72)==1003&&BitConverter.ToUInt16(p,74)==10&&BitConverter.ToUInt32(p,76)==10000042,"Fields");
+        Check(Encoding.ASCII.GetString(p,124,8)=="TQClient","Footer");
+        bool rejected=false;try{CreationFrame("LayoutProbe",10000043);}catch(InvalidDataException){rejected=true;}Check(rejected,"Account guard");
+        rejected=false;try{CreationFrame("abcdefghijklmnop",10000042);}catch(InvalidDataException){rejected=true;}Check(rejected,"Name guard");
+        Console.WriteLine("CHARACTER_LAYOUT PASS");
+    }
+    internal static void Accept(byte[] loginResponse){Accept(loginResponse,null,false);}
+    internal static void Accept(byte[] loginResponse,string characterName,bool reconnect){
         Check(loginResponse.Length==54&&BitConverter.ToUInt16(loginResponse,2)==1055,"Invalid auth response");
         uint handoff=BitConverter.ToUInt32(loginResponse,4);
         uint account=BitConverter.ToUInt32(loginResponse,8);
         Check(handoff!=0&&account>=1000000&&BitConverter.ToUInt32(loginResponse,12)==5816&&Encoding.ASCII.GetString(loginResponse,20,16).TrimEnd('\0')=="127.0.0.1","Unexpected handoff endpoint");
+        if(characterName!=null)Check(account==10000042,"Unexpected disposable account");
         using(var tcp=new TcpClient()){
             tcp.ReceiveTimeout=4000;tcp.SendTimeout=4000;tcp.NoDelay=true;tcp.Connect("127.0.0.1",5816);
             using(var stream=tcp.GetStream()){
@@ -65,7 +88,8 @@ internal static class AlbetrosGameHandoff
                     Put32(connect,4,handoff);Put32(connect,8,account);
                     Encoding.ASCII.GetBytes("TQClient").CopyTo(connect,28);
                     crypto.Encrypt(connect);stream.Write(connect,0,connect.Length);Array.Clear(connect,0,connect.Length);
-                    for(int i=0;i<12;i++){
+                    bool creationSent=false, entranceAccepted=false;
+                    for(int i=0;i<32;i++){
                         var header=ReadExact(stream,4);crypto.Decrypt(header);
                         int n=BitConverter.ToUInt16(header,0);ushort type=BitConverter.ToUInt16(header,2);
                         Check(n>=4&&n<=2048,"Invalid game frame length");
@@ -75,13 +99,33 @@ internal static class AlbetrosGameHandoff
                         if(type==1004){
                             string text=Encoding.ASCII.GetString(frame);
                             if(text.Contains("NEW_ROLE")){
-                                Console.WriteLine("GAME_HANDOFF PASS; NEW_ROLE received; character creation NOT TESTED");
-                                return;
+                                Check(!reconnect&&!creationSent,"Unexpected NEW_ROLE");
+                                if(characterName==null){
+                                    Console.WriteLine("GAME_HANDOFF PASS; NEW_ROLE received; character creation NOT TESTED");
+                                    return;
+                                }
+                                var create=CreationFrame(characterName,account);
+                                crypto.Encrypt(create);stream.Write(create,0,create.Length);
+                                creationSent=true;
                             }
-                            if(text.Contains("ANSWER_OK"))throw new InvalidDataException("Unexpected existing character; stop");
+                            if(text.Contains("ANSWER_OK")){
+                                if(creationSent&&!reconnect){Console.WriteLine("CHARACTER_REGISTER PASS; database readback not yet verified");return;}
+                                Check(reconnect&&characterName!=null,"Unexpected existing character; stop");
+                                entranceAccepted=true;
+                            }
+                        }
+                        if(type==1006&&reconnect&&entranceAccepted){
+                            // frame contains bytes after the 4-byte header.
+                            Check(n>=112&&BitConverter.ToUInt32(frame,0)==account,"Unexpected player identity");
+                            Check(frame[65]==10,"Unexpected profession");
+                            int nameLength=frame[107];
+                            Check(frame[106]>=1&&nameLength>0&&108+nameLength<=n-4,"Invalid name field");
+                            Check(Encoding.ASCII.GetString(frame,108,nameLength)==characterName,"Character name mismatch");
+                            Console.WriteLine("CHARACTER_RECONNECT PASS; player identity and name verified");
+                            return;
                         }
                     }
-                    throw new InvalidDataException("NEW_ROLE not received");
+                    throw new InvalidDataException("Expected game response not received");
                 }finally{crypto.Blowfish.Dispose();}
             }
         }

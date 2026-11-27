@@ -40,7 +40,10 @@ internal static class LoginAdapterProbe
         }finally{Array.Clear(b,0,b.Length);}
     }
     static int Main(string[] args){
-        bool game=args.Length==1&&args[0]=="--player-game"; bool interactive=game||(args.Length==1&&args[0]=="--player");
+        if(args.Length==1&&args[0]=="--character-layout-test"){AlbetrosGameHandoff.TestCreationLayout();return 0;}
+        bool character=args.Length==1&&args[0]=="--character";
+        bool game=character||(args.Length==1&&args[0]=="--player-game"); bool interactive=game||(args.Length==1&&args[0]=="--player");
+        string characterName=null;
         byte[] password=null,key=null,request=null,plain=null,encoded=null,block=null,reply=null;
         string result="NOT_TESTED";
         int exit=1;
@@ -57,6 +60,19 @@ internal static class LoginAdapterProbe
                 account="probe"+Guid.NewGuid().ToString("N").Substring(0,10);
                 password=Encoding.ASCII.GetBytes("test");
             }
+            if(character){
+                string live=Path.GetFullPath(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,@"..\Runtime-Local\Albetros.Game\bin\Debug\Albetros.Game.exe"));
+                using(var sha=System.Security.Cryptography.SHA256.Create())
+                using(var f=File.OpenRead(live))
+                    Require(BitConverter.ToString(sha.ComputeHash(f)).Replace("-","")=="B852F2E2B717CE116245A0272659CCCB25171F2EC277CD4D27DC58FFE7CC783A","Corrected Game EXE is not active on disk.");
+                var processes=System.Diagnostics.Process.GetProcessesByName("Albetros.Game");
+                Require(processes.Length==1&&String.Equals(processes[0].MainModule.FileName,live,StringComparison.OrdinalIgnoreCase),"Unexpected running Game process");
+                Console.Write("New disposable character name: ");characterName=Console.ReadLine();
+                AlbetrosGameHandoff.CreationFrame(characterName,10000042);
+                Console.WriteLine("Create one persistent test character on the disposable account? Type YES:");
+                Require(Console.ReadLine()=="YES","Cancelled");
+            }
+            for(int attempt=0;attempt<(character?2:1);attempt++){
             using(var tcp=new TcpClient()){
                 tcp.ReceiveTimeout=4000;tcp.SendTimeout=4000;tcp.NoDelay=true;
                 tcp.Connect("127.0.0.1",9959);
@@ -87,11 +103,20 @@ internal static class LoginAdapterProbe
                         string ip=Encoding.ASCII.GetString(reply,20,16).TrimEnd('\0');
                         bool accepted=status>=1000000&&BitConverter.ToUInt32(reply,4)!=0&&port==5816&&ip=="127.0.0.1";
                         result=accepted?"PLAYER_LOGIN PASS; handoff received; world entry NOT TESTED":"PLAYER_LOGIN REJECTED";
-                        if(accepted&&game){AlbetrosGameHandoff.Accept(reply);result="GAME_HANDOFF PASS";} exit=accepted?0:1;
+                        if(character){
+                            Require(accepted&&status==10000042,"Unexpected disposable account or rejected login");
+                            AlbetrosGameHandoff.Accept(reply,characterName,attempt==1);
+                            result=attempt==0?"CHARACTER_REGISTER PASS; reconnect pending":"CHARACTER_RECONNECT PASS; DB direct readback NOT TESTED";
+                            exit=attempt==1?0:1;
+                        }else{
+                            if(accepted&&game){AlbetrosGameHandoff.Accept(reply);result="GAME_HANDOFF PASS";} exit=accepted?0:1;
+                        }
                     }
                 }
             }
-        }catch(Exception e){Console.WriteLine("Test stopped: "+e.GetType().Name);result="TEST_FAILED";}
+            if(character&&attempt==0){System.Threading.Thread.Sleep(1000);}
+            }
+        }catch(Exception e){exit=1;Console.WriteLine("Test stopped: "+e.GetType().Name);result="TEST_FAILED";}
         finally{
             foreach(var b in new[]{password,key,request,plain,encoded,block,reply})if(b!=null)Array.Clear(b,0,b.Length);
             Console.WriteLine(result);
