@@ -11,9 +11,23 @@ internal static class PatchHost {
     static int Main(string[] args){
         if(args.Length!=1&&args.Length!=2)return 2;
         string root=Path.GetFullPath(args[0]);bool interrupt=args.Length==2&&args[1]=="--test-interrupt";
-        if(args.Length==2&&!interrupt)return 2;
+        bool original=args.Length==2&&args[1]=="--original-repair";
+        if(args.Length==2&&!interrupt&&!original)return 2;
         if((File.GetAttributes(root)&FileAttributes.ReparsePoint)!=0)return 2;
         var files=new Dictionary<string,string>(StringComparer.Ordinal);
+        if(original){
+            // Explicitly staged, content-addressed objects only. No recursive tree serving.
+            string list=Path.Combine(root,"original-repair-objects.txt");
+            if(!File.Exists(list)||(File.GetAttributes(list)&FileAttributes.ReparsePoint)!=0)return 2;
+            foreach(string n in File.ReadLines(list)){
+                if(n.Length!=77||!n.StartsWith("original-",StringComparison.Ordinal)||!n.EndsWith(".bin",StringComparison.Ordinal))return 2;
+                foreach(char ch in n.Substring(9,64))if(!Uri.IsHexDigit(ch))return 2;
+                string p=Path.Combine(root,n);
+                if(!File.Exists(p)||(File.GetAttributes(p)&FileAttributes.ReparsePoint)!=0||files.ContainsKey("/"+n))return 2;
+                files.Add("/"+n,p);
+            }
+            if(files.Count==0)return 2;
+        }else{
         foreach(string n in Names){
             string p=Path.Combine(root,n);
             if(!File.Exists(p)||(File.GetAttributes(p)&FileAttributes.ReparsePoint)!=0)return 2;
@@ -30,6 +44,7 @@ internal static class PatchHost {
             }
         }
         if(present!=0&&present!=updates.Length)return 2;
+        }
         using(var listener=new HttpListener()){
             listener.Prefixes.Add("http://127.0.0.1:18765/");
             listener.Start();Console.WriteLine("PATCH_HOST_READY");
