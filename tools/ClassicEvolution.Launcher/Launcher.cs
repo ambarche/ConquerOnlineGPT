@@ -97,13 +97,13 @@ internal static partial class Launcher {
         // A reused PID is not the original process.
         try{using(var p=Process.GetProcessById(pid)){Require(p.HasExited||p.StartTime.ToUniversalTime().Ticks!=ticks,"Close the running client before patching.");}}catch(ArgumentException){}
     }
-    static void AtomicCopy(string source,string destination,string expected){
+    static void AtomicCopy(string source,string destination,string expected,string backup=null){
         // Stage beside destination, verify, then replace. A failed or interrupted
         // multi-file update never permits launch before the full manifest verifies.
         string temp=Path.Combine(Root,".patch-"+Guid.NewGuid().ToString("N")+".tmp");
         try{
             File.Copy(source,temp,false);Require(Matches(temp,expected),"Staged patch hash mismatch.");
-            if(File.Exists(destination)){Ordinary(destination);File.Replace(temp,destination,null);}
+            if(File.Exists(destination)){Ordinary(destination);File.Replace(temp,destination,backup);}
             else File.Move(temp,destination);
         }finally{if(File.Exists(temp))File.Delete(temp);}
     }
@@ -147,7 +147,9 @@ internal static partial class Launcher {
         Fetch(name,path,expected,limit);
     }
     static string ApplyPatch(){
-#if LOCAL_ALBETROS_EVALUATION || ORIGINAL_CLIENT_BASELINE
+#if ORIGINAL_CLIENT_REPAIR
+        return ApplyOriginalRepair();
+#elif LOCAL_ALBETROS_EVALUATION || ORIGINAL_CLIENT_BASELINE
         CheckNotRunning();
         string host;string localVersion=Verify(out host);
         Progress("Local client files verified.",100);
@@ -259,7 +261,11 @@ internal static partial class Launcher {
 #if ORIGINAL_CLIENT_BASELINE
                 form.Text="Classic Evolution | Original Client Baseline";
                 note.Text="Original client | Verified local installation";
+#if ORIGINAL_CLIENT_REPAIR
+                verify.Text="Repair / Update";
+#else
                 verify.Text="Verify files";
+#endif
                 displayBox.Enabled=false;
                 form.ClientSize=new Size(600,455);
                 status.Size=new Size(550,62);progress.Width=550;
