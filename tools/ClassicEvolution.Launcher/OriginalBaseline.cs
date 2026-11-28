@@ -1,3 +1,6 @@
+#if ORIGINAL_CLIENT_REPAIR && !ORIGINAL_CLIENT_BASELINE
+#error Original repair requires the original client profile.
+#endif
 #if ORIGINAL_CLIENT_BASELINE && LOCAL_ALBETROS_EVALUATION
 #error Select exactly one launcher target.
 #endif
@@ -18,11 +21,9 @@ internal static partial class Launcher
     // Build-time pin must be generated from an independently qualified original
     // installation with a documented, authorized launch/endpoint contract.
     // A matching manifest alone is not a malware or compatibility assessment.
-    static string VerifyOriginal(out string executable)
+    static Dictionary<string,string> ReadOriginalManifest()
     {
         Ordinary(Root);
-        string root=Path.Combine(Root,"OriginalClient");
-        Ordinary(root);
         string manifest=Path.Combine(Root,"original-client-manifest.txt");
         Require(Matches(manifest,OriginalClientPin.ManifestHash),"Original client manifest integrity check failed.");
         Require(OriginalClientPin.EntryFile=="play.exe"||OriginalClientPin.EntryFile=="Conquer.exe","Invalid original entry point.");
@@ -33,12 +34,24 @@ internal static partial class Launcher
             string relative=line.Substring(i+1);
             Require(relative.Length>0&&!Path.IsPathRooted(relative)&&relative.IndexOf(':')<0&&relative.IndexOf('/')<0,"Invalid original file path.");
             foreach(string segment in relative.Split('\\')){
-                Require(segment.Length>0&&segment!="."&&segment!=".."&&segment.TrimEnd(' ','.')==segment,"Invalid original file path.");
+                Require(segment.Length>0&&segment!="."&&segment!=".."&&segment.TrimEnd(' ','.')==segment&&segment.IndexOfAny(Path.GetInvalidFileNameChars())<0,"Invalid original file path.");
             }
             Require(!expected.ContainsKey(relative),"Duplicate original file.");
             expected.Add(relative,line.Substring(0,i));
         }
         Require(expected.ContainsKey(OriginalClientPin.EntryFile)&&expected.ContainsKey("version.dat"),"Original entry or version missing.");
+        return expected;
+    }
+
+    static bool IsOriginalEntry(string relative)
+    {
+        return String.Equals(relative,OriginalClientPin.EntryFile,StringComparison.OrdinalIgnoreCase)||
+            String.Equals(Path.GetFileName(relative),"Conquer.exe",StringComparison.OrdinalIgnoreCase);
+    }
+    static void CheckOriginalTree(string root,Dictionary<string,string> manifest,HashSet<string> repairable)
+    {
+        Ordinary(root);
+        var expected=new Dictionary<string,string>(manifest,StringComparer.OrdinalIgnoreCase);
         var pending=new Stack<string>();pending.Push(root);
         while(pending.Count>0){
             string dir=pending.Pop();Ordinary(dir);
@@ -47,17 +60,24 @@ internal static partial class Launcher
                 if(Directory.Exists(item)){pending.Push(item);continue;}
                 string relative=item.Substring(root.Length+1), hash;
                 Require(expected.TryGetValue(relative,out hash),"Unexpected original client file: "+relative);
-                Require(Matches(item,hash),"Original client integrity check failed: "+relative);
+                if(!repairable.Contains(relative))
+                    Require(Matches(item,hash),"Original client integrity check failed: "+relative);
                 // Hash pinning does not establish publisher trust. Check launchable game
                 // entry points even when every byte matches the approved manifest.
-                if(String.Equals(relative,OriginalClientPin.EntryFile,StringComparison.OrdinalIgnoreCase)||
-                    String.Equals(Path.GetFileName(relative),"Conquer.exe",StringComparison.OrdinalIgnoreCase))
+                if(IsOriginalEntry(relative))
                     VerifyOriginalExecutableTrust(item,relative);
                 expected.Remove(relative);
             }
         }
-        Require(expected.Count==0,"Original client files missing.");
+        foreach(string relative in expected.Keys)
+            Require(repairable.Contains(relative),"Original client file missing: "+relative);
         Require(File.ReadAllText(Path.Combine(root,"version.dat")).Trim()==OriginalClientPin.Version,"Original client version mismatch.");
+    }
+
+    static string VerifyOriginal(out string executable)
+    {
+        string root=Path.Combine(Root,"OriginalClient");
+        CheckOriginalTree(root,ReadOriginalManifest(),new HashSet<string>(StringComparer.OrdinalIgnoreCase));
         executable=Path.Combine(root,OriginalClientPin.EntryFile);
         return OriginalClientPin.Version+"-original";
     }
