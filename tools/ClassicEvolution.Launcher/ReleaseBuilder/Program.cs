@@ -7,7 +7,7 @@ using System.Text;
 
 // Operator-side builder, not installed on player machines. Uses reviewed source,
 // reviewed local runtime, and the existing nonexportable release signer only.
-internal static class Program
+internal static partial class Program
 {
     private static readonly string[] ClientNames = {
         "ClassicEvolution.WindowsLogin.deps.json", "ClassicEvolution.WindowsLogin.dll",
@@ -145,7 +145,7 @@ internal static class Program
     }
     static int Main(string[] args)
     {
-        try { MainBuild(args); return 0; }
+        try { if (args.Length > 0 && args[0] == "--original-fixture") OriginalFixture(args); else MainBuild(args); return 0; }
         catch(Exception e) { Console.Error.WriteLine(e.GetType().Name+": "+e.Message); return 1; }
     }
 }

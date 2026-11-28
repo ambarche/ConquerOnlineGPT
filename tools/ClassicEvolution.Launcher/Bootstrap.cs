@@ -120,7 +120,7 @@ internal static class Bootstrap {
     }
     [STAThread] static int Main(string[] args){
         try{
-            Require(args.Length==0||args.Length==1&&(args[0]=="--update-only"||args[0]=="--check"||args[0]=="--startup-test"||args[0]=="--startup-test-maximized"),"Unsupported arguments.");
+            Require(args.Length==0||args.Length==1&&(args[0]=="--update-only"||args[0]=="--check"||args[0]=="--patch"||args[0]=="--startup-test"||args[0]=="--startup-test-maximized"),"Unsupported arguments.");
             using(var gate=new FileStream(Path.Combine(Root,"bootstrap.lock"),FileMode.OpenOrCreate,FileAccess.ReadWrite,FileShare.None)){
                 using(var launcherGate=new FileStream(Path.Combine(Root,"launcher.lock"),FileMode.OpenOrCreate,FileAccess.ReadWrite,FileShare.None))Update();
                 if(args.Length==1&&args[0]=="--update-only")return 0;

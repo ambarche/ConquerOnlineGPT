@@ -184,6 +184,9 @@ internal static partial class Launcher {
 #endif
     }
     static Process StartClient(string display){
+#if ORIGINAL_FIXTURE_ONLY
+        throw new InvalidOperationException("Fixture package: game launch disabled.");
+#else
         Require(display=="windowed"||display=="maximized","Invalid display mode.");
         CheckNotRunning();
         string runtime;string version=Verify(out runtime);
@@ -217,6 +220,7 @@ internal static partial class Launcher {
             try{if(!p.HasExited&&p.CloseMainWindow())p.WaitForExit(2000);}catch{}
             p.Dispose();throw;
         }
+ #endif
     }
     [STAThread] static int Main(string[] args){
         try{
@@ -255,12 +259,19 @@ internal static partial class Launcher {
                 var verify=new Button{Text="Repair / Update",Size=new Size(140,38),Location=new Point(24,235)};
                 var play=new Button{Text="Play",Size=new Size(140,38),Location=new Point(324,235),Enabled=false};
                 bool keepOpen=false;
-                Action check=delegate{verify.Enabled=false;try{play.Enabled=false;string version=ApplyPatch();status.Text="Version "+version+" | Files verified.\nReady to open the existing Windows client.";play.Enabled=true;}catch(Exception ex){status.Text=ex.Message;play.Enabled=false;Log("INTEGRITY FAIL "+ex.GetType().Name);}finally{verify.Enabled=true;}};
+                Action check=delegate{verify.Enabled=false;try{play.Enabled=false;string version=ApplyPatch();status.Text="Version "+version+" | Files verified.\nReady to open the existing Windows client.";play.Enabled=true;
+#if ORIGINAL_FIXTURE_ONLY
+                    play.Enabled=false;status.Text="Fixture files verified. Game launch disabled.";
+#endif
+                }catch(Exception ex){status.Text=ex.Message;play.Enabled=false;Log("INTEGRITY FAIL "+ex.GetType().Name);}finally{verify.Enabled=true;}};
                 verify.Click+=delegate{check();};
                 play.Click+=delegate{play.Enabled=false;verify.Enabled=false;status.Text="Starting client...";status.Refresh();try{using(var p=StartClient(displayBox.SelectedIndex==1?"maximized":"windowed")){}if(!keepOpen)form.Close();else{status.Text="Client started. Close it before verifying or playing again.";verify.Enabled=true;}}catch(Exception ex){status.Text=ex.Message;verify.Enabled=true;Log("STARTUP FAIL "+ex.GetType().Name);}};
 #if ORIGINAL_CLIENT_BASELINE
                 form.Text="Classic Evolution | Original Client Baseline";
                 note.Text="Original client | Verified local installation";
+#if ORIGINAL_FIXTURE_ONLY
+                note.Text="Test fixture only | Game launch disabled";
+#endif
 #if ORIGINAL_CLIENT_REPAIR
                 verify.Text="Repair / Update";
 #else
