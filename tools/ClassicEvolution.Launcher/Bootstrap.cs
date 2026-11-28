@@ -13,7 +13,9 @@ internal static class Bootstrap {
     static readonly string Exe=Path.Combine(Root,"Classic Evolution Launcher.exe");
     static readonly string Installed=Path.Combine(Root,"launcher-installed.signed");
     const string Origin="http://127.0.0.1:18765/";
-#if ORIGINAL_CLIENT_BASELINE
+#if ORIGINAL_NEW_GENERATION
+    const string ReleaseFormat="CCE-private-new-generation-launcher-v1";
+#elif ORIGINAL_CLIENT_BASELINE
     const string ReleaseFormat="CCE-private-original-launcher-v1";
 #else
     const string ReleaseFormat="CCE-private-launcher-v1";

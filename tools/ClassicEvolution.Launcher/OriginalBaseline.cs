@@ -4,6 +4,9 @@
 #if ORIGINAL_CLIENT_BASELINE && LOCAL_ALBETROS_EVALUATION
 #error Select exactly one launcher target.
 #endif
+#if ORIGINAL_NEW_GENERATION && (!ORIGINAL_CLIENT_BASELINE || ORIGINAL_CLIENT_REPAIR)
+#error New Generation requires the original client baseline and a fully pinned installation.
+#endif
 #if ORIGINAL_CLIENT_BASELINE
 using System;
 using System.Collections.Generic;
@@ -64,20 +67,56 @@ internal static partial class Launcher
                     Require(Matches(item,hash),"Original client integrity check failed: "+relative);
                 // Hash pinning does not establish publisher trust. Check launchable game
                 // entry points even when every byte matches the approved manifest.
-                if(IsOriginalEntry(relative))
+                if(IsOriginalEntry(relative)
+#if ORIGINAL_NEW_GENERATION
+                    || IsNewGenerationDependency(relative)
+#endif
+                )
                     VerifyOriginalExecutableTrust(item,relative);
                 expected.Remove(relative);
             }
         }
         foreach(string relative in expected.Keys)
             Require(repairable.Contains(relative),"Original client file missing: "+relative);
-        Require(File.ReadAllText(Path.Combine(root,"version.dat")).Trim()==OriginalClientPin.Version,"Original client version mismatch.");
+        string version=Path.Combine(root,"version.dat");
+#if ORIGINAL_NEW_GENERATION
+        VerifyNewGenerationVersion(version);
+#else
+        Require(File.ReadAllText(version).Trim()==OriginalClientPin.Version,"Original client version mismatch.");
+#endif
+    }
+
+    static string OriginalClientDirectory()
+    {
+#if ORIGINAL_NEW_GENERATION
+        return NewGenerationDirectory();
+#else
+        return Path.Combine(Root,"OriginalClient");
+#endif
     }
 
     static string VerifyOriginal(out string executable)
     {
-        string root=Path.Combine(Root,"OriginalClient");
-        CheckOriginalTree(root,ReadOriginalManifest(),new HashSet<string>(StringComparer.OrdinalIgnoreCase));
+        string root=OriginalClientDirectory();
+#if ORIGINAL_NEW_GENERATION
+        Require(OriginalClientPin.EntryFile=="Conquer.exe"&&OriginalClientPin.Version=="5987",
+            "Invalid New Generation launcher profile.");
+        if(!File.Exists(Path.Combine(Root,"original-client-manifest.txt")))
+        {
+            // The Windows trust verdict is useful before a package can be approved.
+            // A standalone file can never satisfy the launch checks below.
+            string entry=Path.Combine(root,OriginalClientPin.EntryFile);
+            Require(File.Exists(entry),"Conquer.exe is missing from the selected New Generation installation.");
+            Ordinary(entry);
+            VerifyOriginalExecutableTrust(entry,OriginalClientPin.EntryFile);
+            throw new InvalidDataException("An approved New Generation executable, dependency and endpoint manifest is required.");
+        }
+#endif
+        var manifest=ReadOriginalManifest();
+        CheckOriginalTree(root,manifest,new HashSet<string>(StringComparer.OrdinalIgnoreCase));
+#if ORIGINAL_NEW_GENERATION
+        VerifyNewGenerationEndpoint(root,manifest);
+#endif
         executable=Path.Combine(root,OriginalClientPin.EntryFile);
         return OriginalClientPin.Version+"-original";
     }
@@ -181,7 +220,12 @@ internal static partial class Launcher
     static string OriginalRealmAddress(string mode)
     {
         if(mode=="local")return "127.0.0.1";
-        if(mode=="private")return "169.254.68.168";
+        if(mode=="private")
+#if ORIGINAL_NEW_GENERATION
+            return NewGenerationPrivateAddress().ToString();
+#else
+            return "169.254.68.168";
+#endif
         throw new InvalidDataException("Unsupported diagnostic realm.");
     }
     static bool OriginalPortReachable(string address,int port)
@@ -201,7 +245,11 @@ internal static partial class Launcher
     static string OriginalRealmStatus(string mode,out bool ready)
     {
         string address=OriginalRealmAddress(mode);
+#if ORIGINAL_NEW_GENERATION
+        int[] ports=NewGenerationPorts();
+#else
         int[] ports={9959,9960,5816};
+#endif
         var tasks=new Task<bool>[ports.Length];
         for(int i=0;i<ports.Length;i++){
             int port=ports[i];
@@ -226,7 +274,7 @@ internal static partial class Launcher
     static void OpenOriginalLocation(bool log)
     {
         Ordinary(Root);
-        string path=Path.Combine(Root,log?"launcher-result.log":"OriginalClient");
+        string path=log?Path.Combine(Root,"launcher-result.log"):OriginalClientDirectory();
         Ordinary(path);
         if(log)Process.Start(new ProcessStartInfo(Path.Combine(Environment.SystemDirectory,"notepad.exe"),"\""+path+"\""){UseShellExecute=false});
         else Process.Start(new ProcessStartInfo(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows),"explorer.exe"),"\""+path+"\""){UseShellExecute=false});
@@ -240,7 +288,7 @@ internal static partial class Launcher
         Require(lines.Length==2&&Int32.TryParse(lines[0],out pid)&&Int64.TryParse(lines[1],out ticks),"Invalid client process record.");
         using(var child=Process.GetProcessById(Int32.Parse(lines[0]))){
             Require(!child.HasExited&&child.StartTime.ToUniversalTime().Ticks==Int64.Parse(lines[1]),"Tracked client is no longer running.");
-            string expected=Path.Combine(Root,"OriginalClient",OriginalClientPin.EntryFile);
+            string expected=Path.Combine(OriginalClientDirectory(),OriginalClientPin.EntryFile);
             Require(String.Equals(child.MainModule.FileName,expected,StringComparison.OrdinalIgnoreCase),"Tracked process is not the approved client.");
             Require(child.CloseMainWindow(),"Client has no closable window.");
             Require(child.WaitForExit(5000),"Client did not close normally. Close it from the game window.");

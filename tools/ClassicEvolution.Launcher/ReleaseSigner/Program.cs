@@ -16,14 +16,18 @@ internal static class Program
     {
         try
         {
-            Require(args.Length is >= 4 and <= 6, "Usage: ReleaseSigner release-directory sequence signing-ledger public-key-source [--initialize] [--original-profile]");
-            bool initialize = false, original = false;
+            Require(args.Length is >= 4 and <= 6, "Usage: ReleaseSigner release-directory sequence signing-ledger public-key-source [--initialize] [--original-profile|--new-generation-profile]");
+            bool initialize = false;
+            string releaseFormat = "CCE-private-launcher-v1";
+            bool profileSelected = false;
             foreach(string option in args.Skip(4)){
                 if(option=="--initialize"&&!initialize)initialize=true;
-                else if(option=="--original-profile"&&!original)original=true;
+                else if(!profileSelected&&option is "--original-profile" or "--new-generation-profile"){
+                    releaseFormat=option=="--original-profile"?"CCE-private-original-launcher-v1":"CCE-private-new-generation-launcher-v1";
+                    profileSelected=true;
+                }
                 else throw new InvalidOperationException("Invalid argument.");
             }
-            string releaseFormat=original?"CCE-private-original-launcher-v1":"CCE-private-launcher-v1";
             int sequence = int.Parse(args[1], System.Globalization.CultureInfo.InvariantCulture);
             Require(sequence > 0, "Invalid release sequence.");
             string release = Path.GetFullPath(args[0]);

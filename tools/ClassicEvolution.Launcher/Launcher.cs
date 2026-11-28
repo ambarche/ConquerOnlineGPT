@@ -207,7 +207,7 @@ internal static partial class Launcher {
             var timer=Stopwatch.StartNew();
             while(timer.ElapsedMilliseconds<10000){
                 p.Refresh();
-                Require(!p.HasExited,"Client exited during startup.");
+                if(p.HasExited)throw new InvalidOperationException("Client exited during startup (0x"+unchecked((uint)p.ExitCode).ToString("X8")+").");
                 if(p.MainWindowHandle!=IntPtr.Zero&&p.Responding&&IsZoomed(p.MainWindowHandle)==(display=="maximized")){
                     Log("CLIENT_WINDOW PASS version="+version+" display="+display+" pid="+p.Id);
                     return p;
@@ -267,8 +267,13 @@ internal static partial class Launcher {
                 verify.Click+=delegate{check();};
                 play.Click+=delegate{play.Enabled=false;verify.Enabled=false;status.Text="Starting client...";status.Refresh();try{using(var p=StartClient(displayBox.SelectedIndex==1?"maximized":"windowed")){}if(!keepOpen)form.Close();else{status.Text="Client started. Close it before verifying or playing again.";verify.Enabled=true;}}catch(Exception ex){status.Text=ex.Message;verify.Enabled=true;Log("STARTUP FAIL "+ex.GetType().Name);}};
 #if ORIGINAL_CLIENT_BASELINE
+#if ORIGINAL_NEW_GENERATION
+                form.Text="Classic Evolution | New Generation 5987";
+                note.Text="New Generation 5987 | Private Albetros profile";
+#else
                 form.Text="Classic Evolution | Original Client Baseline";
                 note.Text="Original client | Verified local installation";
+#endif
 #if ORIGINAL_FIXTURE_ONLY
                 note.Text="Test fixture only | Game launch disabled";
 #endif
