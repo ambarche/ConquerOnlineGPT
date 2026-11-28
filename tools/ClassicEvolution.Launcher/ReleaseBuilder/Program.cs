@@ -145,7 +145,16 @@ internal static partial class Program
     }
     static int Main(string[] args)
     {
-        try { if (args.Length > 0 && args[0] == "--original-fixture") OriginalFixture(args); else MainBuild(args); return 0; }
+        try
+        {
+            switch (args.FirstOrDefault())
+            {
+                case "--original-fixture": OriginalFixture(args); break;
+                case "--stage-newgeneration-data": StageNewGenerationData(args); break;
+                default: MainBuild(args); break;
+            }
+            return 0;
+        }
         catch(Exception e) { Console.Error.WriteLine(e.GetType().Name+": "+e.Message); return 1; }
     }
 }
