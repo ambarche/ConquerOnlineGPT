@@ -267,23 +267,53 @@ internal static partial class Launcher {
                 verify.Text="Verify files";
 #endif
                 displayBox.Enabled=false;
-                form.ClientSize=new Size(600,455);
+                form.ClientSize=new Size(600,495);
                 status.Size=new Size(550,62);progress.Width=550;
                 play.Location=new Point(436,235);
-                var keep=new CheckBox{Text="Keep launcher open after Play",AutoSize=true,Location=new Point(24,211)};
-                keep.CheckedChanged+=delegate{keepOpen=keep.Checked;};
+                bool recovered;
+                var prefs=ReadOriginalPreferences(out recovered);
+                var keep=new CheckBox{Text="Keep launcher open after Play",AutoSize=true,Location=new Point(24,211),Checked=prefs.KeepOpen};
+                keepOpen=prefs.KeepOpen;
                 var closeClient=new Button{Text="Close client",Size=new Size(124,38),Location=new Point(180,235)};
                 closeClient.Click+=delegate{try{CloseTrackedOriginal();status.Text="Client closed.";check();}catch(Exception ex){status.Text=ex.Message;}};
                 var realm=new ComboBox{DropDownStyle=ComboBoxStyle.DropDownList,Location=new Point(24,293),Width=180};
-                realm.Items.AddRange(new object[]{"Local server","Private test server"});realm.SelectedIndex=0;
+                realm.Items.AddRange(new object[]{"Local server","Private test server"});realm.SelectedIndex=prefs.Realm=="private"?1:0;
                 var refresh=new Button{Text="Check server status",Location=new Point(215,291),Size=new Size(160,27)};
                 var result=new Label{Text="Check TCP reachability (does not change game endpoint).",Location=new Point(24,325),Size=new Size(552,48)};
                 refresh.Click+=delegate{refresh.Enabled=false;try{bool ready;result.Text=OriginalRealmStatus(realm.SelectedIndex==0?"local":"private",out ready);Log("REALM_STATUS "+result.Text.Replace("\n"," "));}catch(Exception ex){result.Text=ex.Message;}finally{refresh.Enabled=true;}};
-                var folder=new Button{Text="Open client folder",Location=new Point(24,392),Size=new Size(160,32)};
-                var log=new Button{Text="Open launcher log",Location=new Point(195,392),Size=new Size(160,32)};
+                var autoStatus=new CheckBox{Text="Check server status on startup",AutoSize=true,Location=new Point(24,376),Checked=prefs.AutoStatus};
+                var settingsStatus=new Label{Text=recovered?"Invalid preferences; safe defaults loaded.":"Preferences saved locally; diagnostic realm only.",Location=new Point(24,405),Size=new Size(552,25)};
+                bool restoring=false;
+                Action savePrefs=delegate{
+                    if(restoring)return;
+                    try{
+                        var next=new OriginalPreferences{KeepOpen=keep.Checked,Realm=realm.SelectedIndex==1?"private":"local",AutoStatus=autoStatus.Checked};
+                        SaveOriginalPreferences(next);
+                        prefs=next;keepOpen=next.KeepOpen;
+                        settingsStatus.Text="Preferences saved.";
+                    }catch(Exception ex){
+                        restoring=true;
+                        try{keep.Checked=prefs.KeepOpen;realm.SelectedIndex=prefs.Realm=="private"?1:0;autoStatus.Checked=prefs.AutoStatus;keepOpen=prefs.KeepOpen;}
+                        finally{restoring=false;}
+                        settingsStatus.Text="Preferences not saved: "+ex.GetType().Name;
+                    }
+                };
+                keep.CheckedChanged+=delegate{savePrefs();};
+                realm.SelectedIndexChanged+=delegate{savePrefs();result.Text="Check TCP reachability (does not change game endpoint).";};
+                autoStatus.CheckedChanged+=delegate{savePrefs();};
+                var reset=new Button{Text="Reset preferences",Location=new Point(366,442),Size=new Size(160,32)};
+                reset.Click+=delegate{
+                    restoring=true;
+                    try{keep.Checked=false;realm.SelectedIndex=0;autoStatus.Checked=false;}
+                    finally{restoring=false;}
+                    savePrefs();
+                };
+                form.Shown+=delegate{if(prefs.AutoStatus)refresh.PerformClick();};
+                var folder=new Button{Text="Open client folder",Location=new Point(24,442),Size=new Size(160,32)};
+                var log=new Button{Text="Open launcher log",Location=new Point(195,442),Size=new Size(160,32)};
                 folder.Click+=delegate{try{OpenOriginalLocation(false);}catch(Exception ex){status.Text=ex.Message;}};
                 log.Click+=delegate{try{OpenOriginalLocation(true);}catch(Exception ex){status.Text=ex.Message;}};
-                form.Controls.AddRange(new Control[]{keep,closeClient,realm,refresh,result,folder,log});
+                form.Controls.AddRange(new Control[]{keep,closeClient,realm,refresh,result,autoStatus,settingsStatus,reset,folder,log});
 #elif LOCAL_ALBETROS_EVALUATION
                 form.Text="Classic Evolution | Albetros Local Evaluation";
                 note.Text="Existing 5517 evaluation client | Local Albetros";
