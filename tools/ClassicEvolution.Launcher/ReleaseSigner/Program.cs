@@ -16,9 +16,14 @@ internal static class Program
     {
         try
         {
-            Require(args.Length is 4 or 5, "Usage: ReleaseSigner release-directory sequence signing-ledger public-key-source [--initialize]");
-            bool initialize = args.Length == 5 && args[4] == "--initialize";
-            Require(args.Length == 4 || initialize, "Invalid argument.");
+            Require(args.Length is >= 4 and <= 6, "Usage: ReleaseSigner release-directory sequence signing-ledger public-key-source [--initialize] [--original-profile]");
+            bool initialize = false, original = false;
+            foreach(string option in args.Skip(4)){
+                if(option=="--initialize"&&!initialize)initialize=true;
+                else if(option=="--original-profile"&&!original)original=true;
+                else throw new InvalidOperationException("Invalid argument.");
+            }
+            string releaseFormat=original?"CCE-private-original-launcher-v1":"CCE-private-launcher-v1";
             int sequence = int.Parse(args[1], System.Globalization.CultureInfo.InvariantCulture);
             Require(sequence > 0, "Invalid release sequence.");
             string release = Path.GetFullPath(args[0]);
@@ -54,7 +59,7 @@ internal static class Program
                 Convert.ToBase64String(pub.Modulus!) + "\"; public const string Exponent=\"" +
                 Convert.ToBase64String(pub.Exponent!) + "\"; }";
             if (File.Exists(publicSource)) { Ordinary(publicSource); Require(File.ReadAllText(publicSource).Trim() == source, "Existing bootstrap trust key mismatch."); }
-            byte[] payload = Encoding.ASCII.GetBytes($"CCE-private-launcher-v1\nsequence={sequence}\nlength={info.Length}\nsha256={hash}");
+            byte[] payload = Encoding.ASCII.GetBytes($"{releaseFormat}\nsequence={sequence}\nlength={info.Length}\nsha256={hash}");
             byte[] signature = rsa.SignData(payload, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
             Require(rsa.VerifyData(payload, signature, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1), "Signature verification failed.");
             // The ledger reserves the sequence before publication. Retry the same bytes if interrupted.
