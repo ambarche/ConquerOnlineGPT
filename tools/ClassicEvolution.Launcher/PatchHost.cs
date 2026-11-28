@@ -33,6 +33,7 @@ internal static class PatchHost {
             if(!File.Exists(p)||(File.GetAttributes(p)&FileAttributes.ReparsePoint)!=0)return 2;
             files.Add("/"+n,p);
         }
+        }
         // Optional signed bootstrap release pair; never expose arbitrary files.
         string[] updates={"launcher-release.signed","launcher-next.exe"};
         int present=0;
@@ -44,7 +45,6 @@ internal static class PatchHost {
             }
         }
         if(present!=0&&present!=updates.Length)return 2;
-        }
         using(var listener=new HttpListener()){
             listener.Prefixes.Add("http://127.0.0.1:18765/");
             listener.Start();Console.WriteLine("PATCH_HOST_READY");
