@@ -5,7 +5,18 @@ using System.Text.Json;
 using System.Globalization;
 
 // Local evaluation only. Private keys stay in Windows key stores.
-if (!OperatingSystem.IsWindows() || args.Length != 1) return 2;
+if (!OperatingSystem.IsWindows() || args.Length is < 1 or > 2) return 2;
+string accountHost = "127.0.0.1";
+if (args.Length == 2) {
+    if (!IPAddress.TryParse(args[1], out var address) || address.AddressFamily != System.Net.Sockets.AddressFamily.InterNetwork) return 2;
+    byte[] octets = address.GetAddressBytes();
+    if (octets[0] != 169 || octets[1] != 254) return 2;
+    bool assigned = System.Net.NetworkInformation.NetworkInterface.GetAllNetworkInterfaces()
+        .Any(n => n.OperationalStatus == System.Net.NetworkInformation.OperationalStatus.Up
+            && n.GetIPProperties().UnicastAddresses.Any(u => u.Address.Equals(address)));
+    if (!assigned) return 2;
+    accountHost = address.ToString();
+}
 string output = Path.GetFullPath(args[0]);
 Directory.CreateDirectory(output);
 using var owner = new FileStream(Path.Combine(output,"host.lock"),FileMode.OpenOrCreate,FileAccess.ReadWrite,FileShare.None);
@@ -48,7 +59,7 @@ Snapshot Publish() {
     byte[] catalog=JsonSerializer.SerializeToUtf8Bytes(new {
         schemaVersion=2,productId="OpenConquer",sequence,issuedAt=Format(now),expiresAt=Format(now.AddHours(8)),
         regions=new[]{new {id="local",name="Local",servers=new[]{new {
-            id="albetros",name="Classic Evolution",protocolServerName="Albetros",accountHost="127.0.0.1",accountPort=9959,iconId="g01s01"
+            id="albetros",name="Classic Evolution",protocolServerName="Albetros",accountHost,accountPort=9959,iconId="g01s01"
         }}}}
     });
     byte[] signature=signer.SignData(catalog,HashAlgorithmName.SHA256,DSASignatureFormat.IeeeP1363FixedFieldConcatenation);
