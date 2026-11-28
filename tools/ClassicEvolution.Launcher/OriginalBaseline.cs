@@ -7,6 +7,11 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
+using System.Net;
+using System.Net.Sockets;
+using System.Threading.Tasks;
+using System.Windows.Forms;
+using System.Drawing;
 
 internal static partial class Launcher
 {
@@ -104,6 +109,77 @@ internal static partial class Launcher
         } finally { Marshal.FreeHGlobal(ptr); }
     }
 
+    // Diagnostic endpoints only: selecting a realm here never rewrites
+    // the approved game's launch contract, Server.dat or authentication.
+    static string OriginalRealmAddress(string mode)
+    {
+        if(mode=="local")return "127.0.0.1";
+        if(mode=="private")return "169.254.68.168";
+        throw new InvalidDataException("Unsupported diagnostic realm.");
+    }
+    static bool OriginalPortReachable(string address,int port)
+    {
+        try{
+            using(var client=new TcpClient(AddressFamily.InterNetwork)){
+                var result=client.BeginConnect(IPAddress.Parse(address),port,null,null);
+                using(var wait=result.AsyncWaitHandle){
+                    if(!wait.WaitOne(1200))return false;
+                    client.EndConnect(result);
+                    return client.Connected;
+                }
+            }
+        }catch(SocketException){return false;}
+        catch(TimeoutException){return false;}
+    }
+    static string OriginalRealmStatus(string mode,out bool ready)
+    {
+        string address=OriginalRealmAddress(mode);
+        int[] ports={9959,9960,5816};
+        var tasks=new Task<bool>[ports.Length];
+        for(int i=0;i<ports.Length;i++){
+            int port=ports[i];
+            tasks[i]=Task.Factory.StartNew(()=>OriginalPortReachable(address,port),
+                System.Threading.CancellationToken.None,TaskCreationOptions.None,TaskScheduler.Default);
+        }
+        Task.WaitAll(tasks);
+        ready=true;
+        var parts=new List<string>();
+        for(int i=0;i<ports.Length;i++){
+            bool up=tasks[i].Result;ready&=up;
+            parts.Add(ports[i]+": "+(up?"Reachable":"Unavailable"));
+        }
+        return address+" | "+String.Join(" | ",parts)+"\nTCP only; login and gameplay not verified.";
+    }
+    static int OriginalRealmCommand(string mode)
+    {
+        bool ready;string status=OriginalRealmStatus(mode,out ready);
+        Log("REALM_STATUS "+status.Replace("\n"," "));
+        return ready?0:1;
+    }
+    static void OpenOriginalLocation(bool log)
+    {
+        Ordinary(Root);
+        string path=Path.Combine(Root,log?"launcher-result.log":"OriginalClient");
+        Ordinary(path);
+        if(log)Process.Start(new ProcessStartInfo(Path.Combine(Environment.SystemDirectory,"notepad.exe"),"\""+path+"\""){UseShellExecute=false});
+        else Process.Start(new ProcessStartInfo(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows),"explorer.exe"),"\""+path+"\""){UseShellExecute=false});
+    }
+    static void CloseTrackedOriginal()
+    {
+        string marker=Path.Combine(Root,"client-process.txt");
+        if(!File.Exists(marker))throw new InvalidOperationException("No client started by this launcher.");
+        Ordinary(marker);var lines=File.ReadAllLines(marker);
+        int pid;long ticks;
+        Require(lines.Length==2&&Int32.TryParse(lines[0],out pid)&&Int64.TryParse(lines[1],out ticks),"Invalid client process record.");
+        using(var child=Process.GetProcessById(Int32.Parse(lines[0]))){
+            Require(!child.HasExited&&child.StartTime.ToUniversalTime().Ticks==Int64.Parse(lines[1]),"Tracked client is no longer running.");
+            string expected=Path.Combine(Root,"OriginalClient",OriginalClientPin.EntryFile);
+            Require(String.Equals(child.MainModule.FileName,expected,StringComparison.OrdinalIgnoreCase),"Tracked process is not the approved client.");
+            Require(child.CloseMainWindow(),"Client has no closable window.");
+            Require(child.WaitForExit(5000),"Client did not close normally. Close it from the game window.");
+            Log("CLIENT_CLOSE PASS pid="+child.Id);
+        }
+    }
     static ProcessStartInfo OriginalStartInfo(string executable)
     {
         // Never inject a DLL, patch an executable, rewrite authentication, or
