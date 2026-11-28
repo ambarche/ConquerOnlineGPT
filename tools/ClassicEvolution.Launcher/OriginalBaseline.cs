@@ -6,6 +6,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.Runtime.InteropServices;
 
 internal static partial class Launcher
 {
@@ -42,6 +43,11 @@ internal static partial class Launcher
                 string relative=item.Substring(root.Length+1), hash;
                 Require(expected.TryGetValue(relative,out hash),"Unexpected original client file: "+relative);
                 Require(Matches(item,hash),"Original client integrity check failed: "+relative);
+                // Hash pinning does not establish publisher trust. Check launchable game
+                // entry points even when every byte matches the approved manifest.
+                if(String.Equals(relative,OriginalClientPin.EntryFile,StringComparison.OrdinalIgnoreCase)||
+                    String.Equals(Path.GetFileName(relative),"Conquer.exe",StringComparison.OrdinalIgnoreCase))
+                    VerifyOriginalExecutableTrust(item,relative);
                 expected.Remove(relative);
             }
         }
@@ -49,6 +55,53 @@ internal static partial class Launcher
         Require(File.ReadAllText(Path.Combine(root,"version.dat")).Trim()==OriginalClientPin.Version,"Original client version mismatch.");
         executable=Path.Combine(root,OriginalClientPin.EntryFile);
         return OriginalClientPin.Version+"-original";
+    }
+
+    // Windows Authenticode policy, including certificate revocation. Fail closed
+    // on any nonzero result; never change the Windows trust store or policy.
+    [StructLayout(LayoutKind.Sequential, CharSet=CharSet.Unicode)]
+    struct OriginalTrustFile {
+        public uint Size;
+        [MarshalAs(UnmanagedType.LPWStr)] public string Path;
+        public IntPtr FileHandle, KnownSubject;
+    }
+    [StructLayout(LayoutKind.Sequential)]
+    struct OriginalTrustData {
+        public uint Size;
+        public IntPtr PolicyData, SipData;
+        public uint UIChoice, RevocationChecks, UnionChoice;
+        public IntPtr FileInfo;
+        public uint StateAction;
+        public IntPtr StateData, UrlReference;
+        public uint ProviderFlags, UIContext;
+        public IntPtr SignatureSettings;
+    }
+    [DllImport("wintrust.dll", ExactSpelling=true)]
+    static extern int WinVerifyTrust(IntPtr window,ref Guid action,ref OriginalTrustData data);
+
+    static void VerifyOriginalExecutableTrust(string path,string relative)
+    {
+        var info=new OriginalTrustFile{Size=(uint)Marshal.SizeOf(typeof(OriginalTrustFile)),Path=path};
+        IntPtr ptr=Marshal.AllocHGlobal(Marshal.SizeOf(typeof(OriginalTrustFile)));
+        try {
+            Marshal.StructureToPtr(info,ptr,false);
+            try {
+                var action=new Guid("00AAC56B-CD44-11d0-8CC2-00C04FC295EE");
+                var data=new OriginalTrustData{
+                    Size=(uint)Marshal.SizeOf(typeof(OriginalTrustData)),
+                    UIChoice=2, RevocationChecks=1, UnionChoice=1, FileInfo=ptr,
+                    StateAction=1, ProviderFlags=0x80
+                };
+                int result;
+                try { result=WinVerifyTrust(new IntPtr(-1),ref action,ref data); }
+                finally {
+                    data.StateAction=2;
+                    WinVerifyTrust(new IntPtr(-1),ref action,ref data);
+                }
+                Require(result==0,"Original executable trust check failed: "+relative+
+                    " (0x"+unchecked((uint)result).ToString("X8")+").");
+            } finally { Marshal.DestroyStructure(ptr,typeof(OriginalTrustFile)); }
+        } finally { Marshal.FreeHGlobal(ptr); }
     }
 
     static ProcessStartInfo OriginalStartInfo(string executable)
