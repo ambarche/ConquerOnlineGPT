@@ -219,6 +219,9 @@ internal static partial class Launcher {
     [STAThread] static int Main(string[] args){
         try{
             using(var guard=new FileStream(Path.Combine(Root,"launcher.lock"),FileMode.OpenOrCreate,FileAccess.ReadWrite,FileShare.None)){
+#if ORIGINAL_CLIENT_BASELINE
+            if(args.Length==2&&args[0]=="--realm-status")return OriginalRealmCommand(args[1]);
+#endif
             if(args.Length==1&&args[0]=="--patch"){ApplyPatch();return 0;}
             if(args.Length==1&&args[0]=="--check"){
                 string runtime;Log("INTEGRITY PASS version="+Verify(out runtime));return 0;
@@ -249,14 +252,32 @@ internal static partial class Launcher {
                 };
                 var verify=new Button{Text="Repair / Update",Size=new Size(140,38),Location=new Point(24,235)};
                 var play=new Button{Text="Play",Size=new Size(140,38),Location=new Point(324,235),Enabled=false};
+                bool keepOpen=false;
                 Action check=delegate{verify.Enabled=false;try{play.Enabled=false;string version=ApplyPatch();status.Text="Version "+version+" | Files verified.\nReady to open the existing Windows client.";play.Enabled=true;}catch(Exception ex){status.Text=ex.Message;play.Enabled=false;Log("INTEGRITY FAIL "+ex.GetType().Name);}finally{verify.Enabled=true;}};
                 verify.Click+=delegate{check();};
-                play.Click+=delegate{play.Enabled=false;verify.Enabled=false;status.Text="Starting client...";status.Refresh();try{using(var p=StartClient(displayBox.SelectedIndex==1?"maximized":"windowed")){}form.Close();}catch(Exception ex){status.Text=ex.Message;verify.Enabled=true;Log("STARTUP FAIL "+ex.GetType().Name);}};
+                play.Click+=delegate{play.Enabled=false;verify.Enabled=false;status.Text="Starting client...";status.Refresh();try{using(var p=StartClient(displayBox.SelectedIndex==1?"maximized":"windowed")){}if(!keepOpen)form.Close();else{status.Text="Client started. Close it before verifying or playing again.";verify.Enabled=true;}}catch(Exception ex){status.Text=ex.Message;verify.Enabled=true;Log("STARTUP FAIL "+ex.GetType().Name);}};
 #if ORIGINAL_CLIENT_BASELINE
                 form.Text="Classic Evolution | Original Client Baseline";
                 note.Text="Original client | Verified local installation";
                 verify.Text="Verify files";
                 displayBox.Enabled=false;
+                form.ClientSize=new Size(600,455);
+                status.Size=new Size(550,62);progress.Width=550;
+                play.Location=new Point(436,235);
+                var keep=new CheckBox{Text="Keep launcher open after Play",AutoSize=true,Location=new Point(24,211)};
+                keep.CheckedChanged+=delegate{keepOpen=keep.Checked;};
+                var closeClient=new Button{Text="Close client",Size=new Size(124,38),Location=new Point(180,235)};
+                closeClient.Click+=delegate{try{CloseTrackedOriginal();status.Text="Client closed.";check();}catch(Exception ex){status.Text=ex.Message;}};
+                var realm=new ComboBox{DropDownStyle=ComboBoxStyle.DropDownList,Location=new Point(24,293),Width=180};
+                realm.Items.AddRange(new object[]{"Local server","Private test server"});realm.SelectedIndex=0;
+                var refresh=new Button{Text="Check server status",Location=new Point(215,291),Size=new Size(160,27)};
+                var result=new Label{Text="Check TCP reachability (does not change game endpoint).",Location=new Point(24,325),Size=new Size(552,48)};
+                refresh.Click+=delegate{refresh.Enabled=false;try{bool ready;result.Text=OriginalRealmStatus(realm.SelectedIndex==0?"local":"private",out ready);Log("REALM_STATUS "+result.Text.Replace("\n"," "));}catch(Exception ex){result.Text=ex.Message;}finally{refresh.Enabled=true;}};
+                var folder=new Button{Text="Open client folder",Location=new Point(24,392),Size=new Size(160,32)};
+                var log=new Button{Text="Open launcher log",Location=new Point(195,392),Size=new Size(160,32)};
+                folder.Click+=delegate{try{OpenOriginalLocation(false);}catch(Exception ex){status.Text=ex.Message;}};
+                log.Click+=delegate{try{OpenOriginalLocation(true);}catch(Exception ex){status.Text=ex.Message;}};
+                form.Controls.AddRange(new Control[]{keep,closeClient,realm,refresh,result,folder,log});
 #elif LOCAL_ALBETROS_EVALUATION
                 form.Text="Classic Evolution | Albetros Local Evaluation";
                 note.Text="Existing 5517 evaluation client | Local Albetros";
