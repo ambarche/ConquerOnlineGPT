@@ -13,6 +13,11 @@ internal static class Bootstrap {
     static readonly string Exe=Path.Combine(Root,"Classic Evolution Launcher.exe");
     static readonly string Installed=Path.Combine(Root,"launcher-installed.signed");
     const string Origin="http://127.0.0.1:18765/";
+#if ORIGINAL_CLIENT_BASELINE
+    const string ReleaseFormat="CCE-private-original-launcher-v1";
+#else
+    const string ReleaseFormat="CCE-private-launcher-v1";
+#endif
     sealed class Release {
         public int Sequence;
         public int Length;
@@ -39,7 +44,7 @@ internal static class Bootstrap {
             Require(rsa.VerifyData(payload,CryptoConfig.MapNameToOID("SHA256"),sig),"Launcher release signature is invalid.");
         }
         string[] fields=Encoding.ASCII.GetString(payload).Split('\n');
-        Require(fields.Length==4&&fields[0]=="CCE-private-launcher-v1"&&fields[1].StartsWith("sequence=")&&fields[2].StartsWith("length=")&&fields[3].StartsWith("sha256="),"Invalid signed release format.");
+        Require(fields.Length==4&&fields[0]==ReleaseFormat&&fields[1].StartsWith("sequence=")&&fields[2].StartsWith("length=")&&fields[3].StartsWith("sha256="),"Invalid signed release format.");
         int seq=0,len=0;string hash=fields[3].Substring(7);
         Require(int.TryParse(fields[1].Substring(9),out seq)&&seq>=1&&int.TryParse(fields[2].Substring(7),out len)&&len>0&&len<=16777216,"Invalid signed release range.");
         Require(hash.Length==64,"Invalid signed release hash.");foreach(char c in hash)Require(Uri.IsHexDigit(c),"Invalid signed release hash.");
@@ -62,11 +67,11 @@ internal static class Bootstrap {
         Ordinary(Exe);var info=new FileInfo(Exe);
         return info.Length==release.Length&&String.Equals(Hash(Local(Exe,16777216)),release.Hash,StringComparison.OrdinalIgnoreCase);
     }
-    static void Replace(string path,byte[] content){
+    static void Replace(string path,byte[] content,string backup=null){
         string temp=Path.Combine(Root,".bootstrap-"+Guid.NewGuid().ToString("N")+".tmp");
         try{
             using(var file=new FileStream(temp,FileMode.CreateNew,FileAccess.Write,FileShare.None)){file.Write(content,0,content.Length);file.Flush(true);}
-            if(File.Exists(path)){Ordinary(path);File.Replace(temp,path,null);}else File.Move(temp,path);
+            if(File.Exists(path)){Ordinary(path);File.Replace(temp,path,backup);}else File.Move(temp,path);
         }finally{if(File.Exists(temp))File.Delete(temp);}
     }
     static void Update(){
@@ -83,18 +88,39 @@ internal static class Bootstrap {
             Require(target.Sequence!=old.Sequence||String.Equals(target.Hash,old.Hash,StringComparison.OrdinalIgnoreCase)&&target.Length==old.Length,"Conflicting signed launcher sequence.");
         }
         bool changed=!Matches(target);
-        if(changed){
-            byte[] bytes=Download("launcher-next.exe",16777216);
-            Require(bytes.Length==target.Length&&String.Equals(Hash(bytes),target.Hash,StringComparison.OrdinalIgnoreCase),"Downloaded launcher does not match signed release.");
-            Replace(Exe,bytes);
+        string backup=null;bool replaced=false;
+        try{
+            if(changed){
+                byte[] bytes=Download("launcher-next.exe",16777216);
+                Require(bytes.Length==target.Length&&String.Equals(Hash(bytes),target.Hash,StringComparison.OrdinalIgnoreCase),"Downloaded launcher does not match signed release.");
+                if(File.Exists(Exe)){Ordinary(Exe);backup=Path.Combine(Root,".launcher-backup-"+Guid.NewGuid().ToString("N")+".tmp");}
+                Replace(Exe,bytes,backup);replaced=true;
+            }
+            Require(Matches(target),"Launcher verification failed.");
+            if(old==null||old.Sequence!=target.Sequence)Replace(Installed,target.Envelope);
+        }catch{
+            if(replaced){
+                try{
+                    Require(Matches(target),"Updated launcher changed before rollback.");
+                    if(backup!=null){
+                        Ordinary(backup);File.Replace(backup,Exe,null);
+                    }else File.Delete(Exe);
+                    Require(old==null||Matches(old),"Previous signed launcher could not be verified.");
+                    Log("LAUNCHER_ROLLBACK PASS");
+                }catch(Exception ex){Log("LAUNCHER_ROLLBACK FAIL "+ex.GetType().Name);}
+            }
+            throw;
         }
-        Require(Matches(target),"Launcher verification failed.");
-        if(old==null||old.Sequence!=target.Sequence)Replace(Installed,target.Envelope);
+        // After descriptor commit, cleanup is not part of rollback.
+        if(backup!=null&&File.Exists(backup)){
+            try{File.Delete(backup);}catch(IOException){Log("LAUNCHER_BACKUP_RETAINED");}
+            catch(UnauthorizedAccessException){Log("LAUNCHER_BACKUP_RETAINED");}
+        }
         Log("SIGNED LAUNCHER PASS sequence="+target.Sequence+" changed="+(changed?1:0));
     }
     [STAThread] static int Main(string[] args){
         try{
-            Require(args.Length==0||args.Length==1&&(args[0]=="--update-only"||args[0]=="--startup-test"||args[0]=="--startup-test-maximized"),"Unsupported arguments.");
+            Require(args.Length==0||args.Length==1&&(args[0]=="--update-only"||args[0]=="--check"||args[0]=="--startup-test"||args[0]=="--startup-test-maximized"),"Unsupported arguments.");
             using(var gate=new FileStream(Path.Combine(Root,"bootstrap.lock"),FileMode.OpenOrCreate,FileAccess.ReadWrite,FileShare.None)){
                 using(var launcherGate=new FileStream(Path.Combine(Root,"launcher.lock"),FileMode.OpenOrCreate,FileAccess.ReadWrite,FileShare.None))Update();
                 if(args.Length==1&&args[0]=="--update-only")return 0;
