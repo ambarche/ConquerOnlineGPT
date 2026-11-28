@@ -131,6 +131,53 @@ internal static partial class Launcher
 
     // Diagnostic endpoints only: selecting a realm here never rewrites
     // the approved game's launch contract, Server.dat or authentication.
+    sealed class OriginalPreferences
+    {
+        internal bool KeepOpen, AutoStatus;
+        internal string Realm="local";
+    }
+    static string OriginalPreferencesPath { get { return Path.Combine(Root,"launcher-preferences.txt"); } }
+    static OriginalPreferences ReadOriginalPreferences(out bool recovered)
+    {
+        recovered=false;
+        try{
+            Ordinary(Root);
+            string path=OriginalPreferencesPath;
+            if(!File.Exists(path)&&!Directory.Exists(path))return new OriginalPreferences();
+            Ordinary(path);
+            Require(new FileInfo(path).Length<=256,"Invalid preferences size.");
+            string[] lines=File.ReadAllLines(path);
+            Require(lines.Length==4&&lines[0]=="format=1"&&
+                (lines[1]=="keepOpen=0"||lines[1]=="keepOpen=1")&&
+                (lines[2]=="realm=local"||lines[2]=="realm=private")&&
+                (lines[3]=="autoStatus=0"||lines[3]=="autoStatus=1"),"Invalid launcher preferences.");
+            return new OriginalPreferences{KeepOpen=lines[1]=="keepOpen=1",
+                Realm=lines[2].Substring(6),AutoStatus=lines[3]=="autoStatus=1"};
+        }catch(IOException){recovered=true;return new OriginalPreferences();}
+        catch(UnauthorizedAccessException){recovered=true;return new OriginalPreferences();}
+        catch(InvalidDataException){recovered=true;return new OriginalPreferences();}
+    }
+    static void SaveOriginalPreferences(OriginalPreferences prefs)
+    {
+        Ordinary(Root);
+        Require(prefs.Realm=="local"||prefs.Realm=="private","Invalid diagnostic realm.");
+        string path=OriginalPreferencesPath;
+        string temp=Path.Combine(Root,".preferences-"+Guid.NewGuid().ToString("N")+".tmp");
+        try{
+            using(var stream=new FileStream(temp,FileMode.CreateNew,FileAccess.Write,FileShare.None)){
+                using(var writer=new StreamWriter(stream)){
+                    writer.WriteLine("format=1");
+                    writer.WriteLine("keepOpen="+(prefs.KeepOpen?"1":"0"));
+                    writer.WriteLine("realm="+prefs.Realm);
+                    writer.WriteLine("autoStatus="+(prefs.AutoStatus?"1":"0"));
+                    writer.Flush();stream.Flush(true);
+                }
+            }
+            if(File.Exists(path)){Ordinary(path);File.Replace(temp,path,null);}
+            else{Require(!Directory.Exists(path),"Invalid preferences path.");File.Move(temp,path);}
+        }finally{if(File.Exists(temp))File.Delete(temp);}
+    }
+
     static string OriginalRealmAddress(string mode)
     {
         if(mode=="local")return "127.0.0.1";
