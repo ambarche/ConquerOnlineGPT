@@ -1,0 +1,53 @@
+PORT-12 private evaluation source candidate; not promoted to active runtime. Live lifecycle and DB actions remain disabled.
+
+using System;
+using System.Diagnostics;
+using System.IO;
+using System.Net;
+using System.Net.Sockets;
+using System.Reflection;
+using System.Threading;
+using System.Windows.Forms;
+internal static class IntegratedManagerFixture {
+ static int passed;
+ static void Check(bool ok,string name){if(!ok)throw new Exception(name);passed++;Console.WriteLine("PASS "+name);}
+ static void Click(Form form,string name){
+   var button=(Button)form.Controls[name];
+   button.PerformClick();
+   var watch=Stopwatch.StartNew();
+   while(!button.Enabled&&watch.ElapsedMilliseconds<60000){Application.DoEvents();Thread.Sleep(25);}
+   Application.DoEvents();
+   if(!button.Enabled)throw new TimeoutException(name);
+ }
+ [STAThread] static int Main(string[] args){try{
+   var type=Assembly.LoadFrom(args[0]).GetType("Program",true);
+   var method=type.GetMethod("CreateManager",BindingFlags.Static|BindingFlags.NonPublic);
+   Application.EnableVisualStyles();
+   using(var form=(Form)method.Invoke(null,null)){
+     form.Show();Application.DoEvents();
+     var status=(TextBox)form.Controls["StatusResult"];var log=(TextBox)form.Controls["OperationLog"];
+     Check(status.ReadOnly&&log.ReadOnly,"read-only diagnostics");
+     foreach(var name in new[]{"Start","Stop","Restart","Backup","Restore"})Check(!form.Controls[name].Enabled,name+" blocked without live authorization");
+     Click(form,"RefreshStatus");
+     Check(status.Text.Contains("Login: no matching process")&&status.Text.Contains("Game: no matching process"),"real process path and listener status");
+     Click(form,"CheckReadiness");
+     Check(status.Text.StartsWith("PREFLIGHT PASS"),"host and package preflight");
+     Check(status.Text.Contains("42 tables / 19 routines verified")&&status.Text.Contains("Database action: Block"),"database artifacts verified but live action blocked");
+     var listener=new TcpListener(IPAddress.Loopback,5816);
+     try{listener.Start();Click(form,"CheckReadiness");Check(status.Text.StartsWith("BLOCKED: target port occupied")&&status.Text.Contains("port occupied elsewhere"),"foreign port owner detected");}
+     finally{listener.Stop();}
+     Click(form,"CheckReadiness");Check(status.Text.StartsWith("PREFLIGHT PASS"),"conflict cleared");
+     var target=(TextBox)form.Controls["InstallDestination"];
+     target.Text=args[1];
+     Click(form,"InstallPackage");
+     Check(status.Text.StartsWith("PACKAGE INSTALL PASS")&&File.Exists(Path.Combine(args[1],@"LocalStartup\StartAlbetros.exe")),"actual GUI installation");
+     string marker=Path.Combine(args[1],"Preserve.fixture");File.WriteAllText(marker,"keep");
+     Click(form,"InstallPackage");
+     Check(status.Text.StartsWith("BLOCKED:")&&File.ReadAllText(marker)=="keep","GUI reinstall preserves existing copy");
+     File.Delete(marker);
+     Check(log.Text.Contains("Status:")&&log.Text.Contains("Preflight:")&&log.Text.Contains("Install:"),"bounded operation diagnostics");
+     form.Close();
+   }
+   Console.WriteLine("INTEGRATED_MANAGER_PASS "+passed);return 0;
+ }catch(Exception e){Console.WriteLine("FAIL "+e.GetBaseException().GetType().Name+" "+e.GetBaseException().Message);return 1;}}
+}
