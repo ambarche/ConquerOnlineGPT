@@ -269,7 +269,11 @@ internal static partial class Launcher {
                 var verify=new Button{Text="Repair / Update",Size=new Size(140,38),Location=new Point(24,235)};
                 var play=new Button{Text="Play",Size=new Size(140,38),Location=new Point(324,235),Enabled=false};
                 bool keepOpen=false;
-                Action check=delegate{verify.Enabled=false;try{play.Enabled=false;string version=ApplyPatch();status.Text="Version "+version+" | Files verified.\nReady to open the existing Windows client.";play.Enabled=true;
+                Action check=delegate{verify.Enabled=false;try{play.Enabled=false;string version=ApplyPatch();
+#if ORIGINAL_NEW_GENERATION && !ORIGINAL_FIXTURE_ONLY
+                    RequireNewGenerationRealmReady();
+#endif
+                    status.Text="Version "+version+" | Files verified.\nReady to open the existing Windows client.";play.Enabled=true;
 #if ORIGINAL_FIXTURE_ONLY
                     play.Enabled=false;status.Text="Fixture files verified. Game launch disabled.";
 #endif

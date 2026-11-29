@@ -300,10 +300,21 @@ internal static partial class Launcher
             Log("CLIENT_CLOSE PASS pid="+child.Id);
         }
     }
+#if ORIGINAL_NEW_GENERATION
+    static void RequireNewGenerationRealmReady()
+    {
+        bool ready;
+        string status=OriginalRealmStatus("private",out ready);
+        Require(ready,"Albetros Login and Game servers must both be reachable before Play. "+status);
+    }
+#endif
     static ProcessStartInfo OriginalStartInfo(string executable)
     {
         // Never inject a DLL, patch an executable, rewrite authentication, or
         // redirect a connection. Entry and arguments are fixed at build time.
+#if ORIGINAL_NEW_GENERATION
+        RequireNewGenerationRealmReady();
+#endif
         return new ProcessStartInfo(executable,OriginalClientPin.Arguments){
             WorkingDirectory=Path.GetDirectoryName(executable),
             UseShellExecute=false,
