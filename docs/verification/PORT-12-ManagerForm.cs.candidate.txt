@@ -1,0 +1,96 @@
+PORT-12 private evaluation source candidate; not promoted to active runtime. Live lifecycle and DB actions remain disabled.
+
+using System;
+using System.Diagnostics;
+using System.Drawing;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using System.Threading.Tasks;
+using System.Windows.Forms;
+
+partial class Program {
+ static string RoleStatus(string role,string endpoint,int[] ports) {
+   string expected=Path.GetFullPath(PrivateExe(role));
+   var candidates=Process.GetProcessesByName("Albetros."+role);
+   int matched=0,ready=0;bool uncertain=false;
+   foreach(var child in candidates)using(child){
+     try{
+       if(child.HasExited)continue;
+       if(!String.Equals(Path.GetFullPath(child.MainModule.FileName),expected,StringComparison.OrdinalIgnoreCase))continue;
+       matched++;
+       if(OwnedListener.Ready(child,endpoint,ports))ready++;
+     }catch(InvalidOperationException){uncertain=true;}
+      catch(System.ComponentModel.Win32Exception){uncertain=true;}
+   }
+   if(uncertain)return role+": process inspection incomplete";
+   if(matched==1&&ready==1)return role+": matching process / owned listeners present (not manager-owned)";
+   if(matched>0)return role+": matching process present / readiness incomplete or ambiguous";
+   return role+": no matching process"+(ports.Any(Port)?" / port occupied elsewhere":" / ports free");
+ }
+ static string ManagerCheck(bool preflight) {
+   try {
+     string endpoint=PrivateEndpoint.Discover();
+     string roles=RoleStatus("Login",endpoint,new[]{9959,9960})+"\r\n"+RoleStatus("Game",endpoint,new[]{5816});
+     if(!preflight)return "Adapter: "+endpoint+"\r\n"+roles+"\r\nStatus is diagnostic, not gameplay acceptance.";
+     VerifyPrivateFiles();
+     var db=InstallDatabaseManifest.Read(Runtime);
+     PrivateEndpoint.LegacyAdvertisedAddress(endpoint,endpoint);
+     string readiness=new[]{9959,9960,5816}.Any(Port)?"BLOCKED: target port occupied":"PREFLIGHT PASS (files and ports only)";
+     return readiness+"\r\nAdapter: "+endpoint+"\r\n"+roles+
+       "\r\nDatabase artifacts: "+db.Tables.Length+" tables / "+db.Routines.Length+" routines verified"+
+       "\r\nDatabase action: "+db.Plan(false,false,new string[0],new string[0],0)+" (no authorized inspection)"+
+       "\r\nRuntime start and database state not verified.";
+   }catch(Exception e){return "BLOCKED: "+e.GetType().Name+". Check isolated adapter and package files.";}
+ }
+ static Form CreateManager() {
+   var form=new Form{Text="Classic Evolution | Integrated Server Manager (Private Evaluation)",ClientSize=new Size(760,530),MinimumSize=new Size(776,569),StartPosition=FormStartPosition.CenterScreen,Font=new Font("Segoe UI",10)};
+   var heading=new Label{Text="CLASSIC EVOLUTION",Font=new Font("Segoe UI",16,FontStyle.Bold),Location=new Point(20,16),AutoSize=true};
+   var note=new Label{Text="Private evaluation | Installation and diagnostic controls",Location=new Point(22,55),AutoSize=true};
+   var status=new TextBox{Name="StatusResult",ReadOnly=true,Multiline=true,ScrollBars=ScrollBars.Vertical,Location=new Point(22,88),Size=new Size(716,150),Text="Use Refresh status or Check readiness."};
+   var refresh=new Button{Name="RefreshStatus",Text="Refresh status",Location=new Point(22,248),Size=new Size(145,34)};
+   var check=new Button{Name="CheckReadiness",Text="Check readiness",Location=new Point(177,248),Size=new Size(145,34)};
+   var target=new TextBox{Name="InstallDestination",Location=new Point(22,320),Size=new Size(445,28)};
+   var browse=new Button{Name="BrowseInstall",Text="Browse...",Location=new Point(477,318),Size=new Size(95,32)};
+   var install=new Button{Name="InstallPackage",Text="Install new copy",Location=new Point(582,318),Size=new Size(156,32)};
+   var installLabel=new Label{Text="New installation directory (never overwrite)",Location=new Point(22,294),AutoSize=true};
+   var log=new TextBox{Name="OperationLog",ReadOnly=true,Multiline=true,ScrollBars=ScrollBars.Vertical,Location=new Point(22,409),Size=new Size(716,85),Text="Manager opened. No changes made."};
+   var details=new Label{Text="Runtime operations and database Backup / Restore require live authorization.",Location=new Point(22,503),AutoSize=true,Font=new Font("Segoe UI",8)};
+   bool busy=false;
+   Action<bool> setBusy=delegate(bool value){
+       busy=value;refresh.Enabled=check.Enabled=target.Enabled=browse.Enabled=install.Enabled=!value;
+   };
+   Action<string,string> report=delegate(string action,string result){
+       status.Text=result;
+       if(log.TextLength>8192)log.Clear();
+       log.AppendText(Environment.NewLine+DateTime.UtcNow.ToString("HH:mm:ss")+" UTC "+action+": "+result.Split('\r','\n')[0]);
+   };
+   Func<string,Func<string>,Task> run=async delegate(string name,Func<string> work){
+       if(busy)return;
+       setBusy(true);status.Text=name+" in progress...";
+       try{var result=await Task.Run(work);if(!form.IsDisposed)report(name,result);}
+       catch(Exception e){if(!form.IsDisposed)report(name,"BLOCKED: "+e.GetType().Name);}
+       finally{if(!form.IsDisposed)setBusy(false);}
+   };
+   refresh.Click+=async delegate{await run("Status",()=>ManagerCheck(false));};
+   check.Click+=async delegate{await run("Preflight",()=>ManagerCheck(true));};
+   browse.Click+=delegate{
+       using(var dialog=new FolderBrowserDialog{Description="Select the parent directory for a new private evaluation installation"}){
+           if(dialog.ShowDialog(form)==DialogResult.OK)target.Text=Path.Combine(dialog.SelectedPath,"ClassicEvolution-Private");
+       }
+   };
+   install.Click+=async delegate{
+       string destination=target.Text.Trim();
+       await run("Install",delegate{
+           InstallIntegration.InstallTo(Runtime,destination,typeof(Program).Assembly.Location);
+           return "PACKAGE INSTALL PASS (new directory only; database unchanged)";
+       });
+   };
+   form.FormClosing+=delegate(object sender,FormClosingEventArgs e){if(busy)e.Cancel=true;};
+   form.Controls.AddRange(new Control[]{heading,note,status,refresh,check,installLabel,target,browse,install,log,details});
+   string[] names={"Start","Stop","Restart","Backup","Restore"};
+   for(int i=0;i<names.Length;i++)form.Controls.Add(new Button{Name=names[i],Text=names[i],Enabled=false,Location=new Point(22+i*145,363),Size=new Size(136,34)});
+   return form;
+ }
+ static int ShowManager(){Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);using(var form=CreateManager()){Application.Run(form);}return 0;}
+}
