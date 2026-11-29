@@ -35,7 +35,14 @@ internal static partial class Launcher {
     static void Require(bool valid,string message){if(!valid)throw new InvalidDataException(message);}
     static bool IsHash(string value){if(value==null||value.Length!=64)return false;foreach(char c in value)if(!Uri.IsHexDigit(c))return false;return true;}
     static void Ordinary(string path){Require((File.GetAttributes(path)&FileAttributes.ReparsePoint)==0,"Unexpected link: "+Path.GetFileName(path));}
-    static void Log(string text){File.AppendAllText(Path.Combine(Root,"launcher-result.log"),DateTime.UtcNow.ToString("o")+" "+text+Environment.NewLine);}
+    static void Log(string text){
+        string path=Path.Combine(Root,"launcher-result.log");
+#if ORIGINAL_NEW_GENERATION_PORTABLE
+        NewGenerationInstallation.GameDirectory(Root);
+        if(File.Exists(path))Ordinary(path);
+#endif
+        File.AppendAllText(path,DateTime.UtcNow.ToString("o")+" "+text+Environment.NewLine);
+    }
     static Dictionary<string,string> ReadManifest(string path,out string version){
         Ordinary(path);
         string[] lines=File.ReadAllLines(path);
@@ -224,6 +231,9 @@ internal static partial class Launcher {
     }
     [STAThread] static int Main(string[] args){
         try{
+#if ORIGINAL_NEW_GENERATION_PORTABLE
+            NewGenerationInstallation.VerifyStateDirectory(Root);
+#endif
             using(var guard=new FileStream(Path.Combine(Root,"launcher.lock"),FileMode.OpenOrCreate,FileAccess.ReadWrite,FileShare.None)){
 #if ORIGINAL_CLIENT_BASELINE
             if(args.Length==2&&args[0]=="--realm-status")return OriginalRealmCommand(args[1]);

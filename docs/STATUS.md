@@ -1,3 +1,9 @@
+## New Generation portable Launcher V4 — Windows fixture passed (2026-11-29)
+
+- The public `Classic Evolution Launcher.exe` runs from the game directory. Signed launcher files, logs and the repair cache live in `.classic-evolution`. The game manifest reserves those paths, the signed launcher pins the bootstrap, and the existing repair flow validates the endpoint and other files before restoring an approved asset.
+- On Windows, the signed fixture opened and closed normally from a different working directory and passed again after moving the installation. Tests verified the game working directory, offline asset repair, and rejection of altered endpoint data, launcher executables and unapproved files. The fixture launcher reached `169.254.68.168:9959` and `:5816` over TCP. Portable and existing Original profile builds passed.
+- Deployment into the active game directory and real gameplay are blocked by the existing executable qualification result and the missing verified native 5987 Albetros endpoint and authentication contract. The fixture remains isolated under Launcher V4.
+
 ## New Generation Launcher V4 profile — Windows verified, game startup BLOCKED (2026-11-28)
 
 - Implemented install-relative or configured local roots, the actual 5987 version label, manifest and Windows trust checks for executable dependencies, explicit hook/Flash rejection, and English startup errors. The existing signed updater uses a separate New Generation release format. Play requires an independently approved native endpoint configuration pinned in the manifest.

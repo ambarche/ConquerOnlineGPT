@@ -9,7 +9,11 @@ using System.Windows.Forms;
 // Stable private bootstrap. Trust root is compiled in; the HTTP host is untrusted.
 // A signed release authorizes only the exact launcher bytes and release sequence.
 internal static class Bootstrap {
+#if ORIGINAL_NEW_GENERATION_PORTABLE
+    static readonly string Root=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,NewGenerationInstallation.StateDirectory);
+#else
     static readonly string Root=AppDomain.CurrentDomain.BaseDirectory;
+#endif
     static readonly string Exe=Path.Combine(Root,"Classic Evolution Launcher.exe");
     static readonly string Installed=Path.Combine(Root,"launcher-installed.signed");
     const string Origin="http://127.0.0.1:18765/";
@@ -29,7 +33,14 @@ internal static class Bootstrap {
     static void Require(bool ok,string message){if(!ok)throw new InvalidDataException(message);}
     static void Ordinary(string p){Require((File.GetAttributes(p)&FileAttributes.ReparsePoint)==0,"Unexpected file link.");}
     static string Hash(byte[] b){using(var sha=SHA256.Create())return BitConverter.ToString(sha.ComputeHash(b)).Replace("-","");}
-    static void Log(string text){File.AppendAllText(Path.Combine(Root,"bootstrap.log"),DateTime.UtcNow.ToString("o")+" "+text+Environment.NewLine);}
+    static void Log(string text){
+        string path=Path.Combine(Root,"bootstrap.log");
+#if ORIGINAL_NEW_GENERATION_PORTABLE
+        NewGenerationInstallation.GameDirectory(Root);
+        if(File.Exists(path))Ordinary(path);
+#endif
+        File.AppendAllText(path,DateTime.UtcNow.ToString("o")+" "+text+Environment.NewLine);
+    }
     static byte[] Local(string path,int max){
         Ordinary(path);var f=new FileInfo(path);Require(f.Length>0&&f.Length<=max,"Invalid file length.");
         return File.ReadAllBytes(path);
@@ -122,14 +133,19 @@ internal static class Bootstrap {
     }
     [STAThread] static int Main(string[] args){
         try{
-            Require(args.Length==0||args.Length==1&&(args[0]=="--update-only"||args[0]=="--check"||args[0]=="--patch"||args[0]=="--startup-test"||args[0]=="--startup-test-maximized"),"Unsupported arguments.");
+            bool valid=args.Length==0||args.Length==1&&(args[0]=="--update-only"||args[0]=="--check"||args[0]=="--patch"||args[0]=="--startup-test"||args[0]=="--startup-test-maximized");
+#if ORIGINAL_NEW_GENERATION_PORTABLE
+            valid=valid||args.Length==2&&args[0]=="--realm-status"&&(args[1]=="local"||args[1]=="private");
+            NewGenerationInstallation.VerifyStateDirectory(Root);
+#endif
+            Require(valid,"Unsupported arguments.");
             using(var gate=new FileStream(Path.Combine(Root,"bootstrap.lock"),FileMode.OpenOrCreate,FileAccess.ReadWrite,FileShare.None)){
                 using(var launcherGate=new FileStream(Path.Combine(Root,"launcher.lock"),FileMode.OpenOrCreate,FileAccess.ReadWrite,FileShare.None))Update();
                 if(args.Length==1&&args[0]=="--update-only")return 0;
-                var info=new ProcessStartInfo(Exe,args.Length==0?"":args[0]){WorkingDirectory=Root,UseShellExecute=false};
+                var info=new ProcessStartInfo(Exe,String.Join(" ",args)){WorkingDirectory=Root,UseShellExecute=false};
                 using(var p=Process.Start(info)){
                     Require(p!=null,"Could not start the verified launcher.");
-                    if(args.Length==1){p.WaitForExit();return p.ExitCode;}
+                    if(args.Length>0){p.WaitForExit();return p.ExitCode;}
                 }
                 return 0;
             }

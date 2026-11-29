@@ -9,6 +9,12 @@ internal static partial class Launcher
 {
     static string NewGenerationDirectory()
     {
+#if ORIGINAL_NEW_GENERATION_PORTABLE
+        string game=NewGenerationInstallation.GameDirectory(Root);
+        Require(Matches(Path.Combine(game,NewGenerationInstallation.EntryFile),OriginalClientPin.BootstrapHash),
+            "The installed Classic Evolution bootstrap failed its integrity check.");
+        return game;
+#else
         string locator=Path.Combine(Root,"new-generation-local.txt");
         string path="OriginalClient";
         if(File.Exists(locator))
@@ -26,6 +32,7 @@ internal static partial class Launcher
         Require(directory.Exists&&directory.Parent!=null,"The New Generation installation folder could not be found.");
         for(DirectoryInfo current=directory;current!=null;current=current.Parent) Ordinary(current.FullName);
         return directory.FullName.TrimEnd(Path.DirectorySeparatorChar);
+#endif
     }
 
     static bool IsNewGenerationDependency(string relative)

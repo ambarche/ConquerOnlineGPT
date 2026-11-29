@@ -4,8 +4,8 @@
 #if ORIGINAL_CLIENT_BASELINE && LOCAL_ALBETROS_EVALUATION
 #error Select exactly one launcher target.
 #endif
-#if ORIGINAL_NEW_GENERATION && (!ORIGINAL_CLIENT_BASELINE || ORIGINAL_CLIENT_REPAIR)
-#error New Generation requires the original client baseline and a fully pinned installation.
+#if ORIGINAL_NEW_GENERATION && (!ORIGINAL_CLIENT_BASELINE || (ORIGINAL_CLIENT_REPAIR && !ORIGINAL_NEW_GENERATION_PORTABLE))
+#error New Generation requires the original client baseline and uses repair only in portable installations.
 #endif
 #if ORIGINAL_CLIENT_BASELINE
 using System;
@@ -39,6 +39,9 @@ internal static partial class Launcher
             foreach(string segment in relative.Split('\\')){
                 Require(segment.Length>0&&segment!="."&&segment!=".."&&segment.TrimEnd(' ','.')==segment&&segment.IndexOfAny(Path.GetInvalidFileNameChars())<0,"Invalid original file path.");
             }
+#if ORIGINAL_NEW_GENERATION_PORTABLE
+            Require(!NewGenerationInstallation.IsLauncherPath(relative),"The game manifest includes a launcher-owned path.");
+#endif
             Require(!expected.ContainsKey(relative),"Duplicate original file.");
             expected.Add(relative,line.Substring(0,i));
         }
@@ -60,8 +63,12 @@ internal static partial class Launcher
             string dir=pending.Pop();Ordinary(dir);
             foreach(string item in Directory.GetFileSystemEntries(dir)){
                 Ordinary(item);
+                string relative=item.Substring(root.Length+1);
+#if ORIGINAL_NEW_GENERATION_PORTABLE
+                if(NewGenerationInstallation.IsLauncherPath(relative))continue;
+#endif
                 if(Directory.Exists(item)){pending.Push(item);continue;}
-                string relative=item.Substring(root.Length+1), hash;
+                string hash;
                 Require(expected.TryGetValue(relative,out hash),"Unexpected original client file: "+relative);
                 if(!repairable.Contains(relative))
                     Require(Matches(item,hash),"Original client integrity check failed: "+relative);
@@ -81,6 +88,7 @@ internal static partial class Launcher
         string version=Path.Combine(root,"version.dat");
 #if ORIGINAL_NEW_GENERATION
         VerifyNewGenerationVersion(version);
+        VerifyNewGenerationEndpoint(root,manifest);
 #else
         Require(File.ReadAllText(version).Trim()==OriginalClientPin.Version,"Original client version mismatch.");
 #endif
@@ -114,9 +122,6 @@ internal static partial class Launcher
 #endif
         var manifest=ReadOriginalManifest();
         CheckOriginalTree(root,manifest,new HashSet<string>(StringComparer.OrdinalIgnoreCase));
-#if ORIGINAL_NEW_GENERATION
-        VerifyNewGenerationEndpoint(root,manifest);
-#endif
         executable=Path.Combine(root,OriginalClientPin.EntryFile);
         return OriginalClientPin.Version+"-original";
     }

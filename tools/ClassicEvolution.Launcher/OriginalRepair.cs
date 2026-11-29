@@ -24,10 +24,13 @@ internal static partial class Launcher
         foreach(string path in OriginalRepairPin.Files){
             Require(manifest.ContainsKey(path)&&allowed.Add(path)&&!IsOriginalEntry(path)&&
                 OriginalAssetExtensions.Contains(Path.GetExtension(path))&&
+#if ORIGINAL_NEW_GENERATION_PORTABLE
+                !String.Equals(path,OriginalClientPin.EndpointConfiguration,StringComparison.OrdinalIgnoreCase)&&
+#endif
                 !String.Equals(Path.GetFileName(path),"Server.dat",StringComparison.OrdinalIgnoreCase),
                 "Invalid original repair permission: "+path);
         }
-        string root=Path.Combine(Root,"OriginalClient");
+        string root=OriginalClientDirectory();
         // No network or installation changes if a nonrepairable file is wrong.
         CheckOriginalTree(root,manifest,allowed);
         var changes=new List<OriginalRepairChange>();
