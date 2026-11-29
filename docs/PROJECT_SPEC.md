@@ -105,6 +105,26 @@ acceptance requires:
 - a versioned release archive; and
 - a successful clean-machine installation and startup test.
 
+### Deployment portability and remote login — CONFIRMED (2026-11-29)
+
+The server must not depend on the owner's development PC, its drive paths, machine
+name, local network, or ChatGPT/Codex. A versioned release must support installation
+on a different suitable PC, VM or hosted server, with environment-specific settings
+managed through supported setup/administration rather than source edits or rebuilds.
+Separate listener bind addresses from the externally advertised realm endpoint.
+Support administrator-configured LAN/public IP or DNS endpoints as appropriate to
+the deployment, with authenticated transport and network/firewall configuration.
+The same supported client and launcher must connect from different networks without
+per-player manual file edits; endpoint changes use the supported realm configuration
+or discovery/update mechanism. Preserve persistent character/account/item data through
+documented backup/restore and migration. After authorized initial database setup,
+routine startup uses least-privilege runtime authorization, not repeated root entry.
+Acceptance includes clean installation on a second machine, endpoint reconfiguration
+without recompilation, remote client login from another network, and restored character
+continuity. Ambaroski and the isolated link-local endpoint are test-only.
+This clarifies D-062; it does not authorize public exposure, security bypass, a new
+implementation phase or premature Main deployment.
+
 All player-facing release text remains English. This is a future release gate,
 not authorization to implement an installer, launcher or Server Manager during
 client-compatibility validation.
