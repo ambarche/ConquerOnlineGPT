@@ -13,6 +13,20 @@ Owner requested eight separate tasks, one at a time on each “prodolzhi”. Thi
 | PORT-07 | Remote Player Login: perform actual qualified client login from second machine and separate network with authorized isolated endpoint; character/world entry, reconnect and durable DB readback; Windows/browser shared realm gates retained. | Real remote login-to-world, movement and reconnect, progress restored after restart; no public Main exposure until explicit approval. | UNVERIFIED |
 | PORT-08 | Automatic Patch System and final package: reuse existing launcher patch owners; integrity-checked differential downloads, signed/versioned manifests, atomic update/rollback and server mandatory-version enforcement. | Clean-machine Download→Install→Start→Play, same client from second machine/network, old-version refusal and successful update, failed patch recovery, backup/restore. Final distribution also requires existing rights/trust/gameplay/production gates. | PARTIAL |
 
+
+### Owner clarification — mandatory scope within the same eight tasks
+
+The six owner-highlighted priorities are explicit acceptance requirements within PORT-01–08, not additional tasks:
+
+- PORT-01: remove dependency on Ambaroski (machine name, drive paths, local adapter, development tools and remote assistant access). The supported release runs independently on another suitable host.
+- PORT-02: automatic first-run installation of required dependencies and safe database preparation, initialization/migrations and backup/restore, with existing data preserved. No manual SQL imports as a normal installation step.
+- PORT-03 + PORT-06: automatic server and client configuration through their existing configuration and launcher owners; no routine manual config-file edits, per-player endpoint changes or recompilation when moving the server. Administrator-only network/DNS/firewall prerequisites remain explicit where needed.
+- PORT-04 + PORT-05: automatic startup after authorized first-run setup; GUI Server Manager includes Start, Stop, Restart, Backup and Logs, as well as Status and Restore. No recurring root password entry.
+- PORT-07: prove actual login and world entry from another machine and another network, followed by reconnect and persistence verification.
+- PORT-08: deliver a complete versioned Download-and-Run package, including automated installation, setup, startup, client configuration and patching. Acceptance is Download → Install → Start → Play on a clean supported machine without developer intervention.
+
+Keep the existing eight task IDs, ordering, acceptance gates and statuses; this clarification adds no ninth task and does not mark work complete. Next remains PORT-01. Public deployment and new implementation scopes remain subject to existing approval and trust gates.
+
 Execution protocol: Each “prodolzhi” resumes first incomplete actionable operation in this queue, inspect real files and prior evidence first, perform bounded repair/adaptation and actual verification, checkpoint locally and in GitHub STATUS, report test results and exact blockers. Do not repeat passed tests without a relevant change, claim completion from plans/builds alone, or silently skip blocked work. If external access/authorization/trust is missing, record blocker and advance independent tasks where possible, then return; never bypass security or fetch/persist administrative secrets. New feature scope without reusable qualified owner and public deployment require separate explicit approval per AGENTS.md. Existing deployed Task12 remains preserved; earlier live acceptance and 5987/Kunlun/native trust/automatic startup blockers remain open. No implementation or service change in this queue registration turn.
 
 Next exact action on continuation: PORT-01 — inspect actual existing packaging/release builder and startup hardcoded path/machine-name dependencies, identify reusable owner and stage a bounded portable candidate without replacing working runtime. Use second-host test if available, otherwise distinguish path-relocation test from clean-machine acceptance.
