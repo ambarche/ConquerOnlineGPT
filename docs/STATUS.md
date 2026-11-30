@@ -1,3 +1,7 @@
+## Original-client recovery alternative 5528 — BLOCKED (2026-11-30)
+
+- Owner requires original client only; no OpenConquer or Launcher V4 substitution. Original Albetros FAQ notes 5518 tested and later versions through approximately 5550 theoretical only. Examined 12 present original patch archives in 5519–5531 with trusted UnRAR; only 5528 contains Conquer.exe. Extracted just executable into ClientCandidates/5528-PatchQualification, no SFX execution. SHA256 972FB9571F408C8AFD9A4DE266CFFA301E1A9B3FBC7F3C4D7AA3465C95E11509; Authenticode explicitly revoked, no timestamp. Archive SHA256 929EA3015D4F8D838466230272F8733FB997D7604FB90BBBC004A820E752D049. Not deployed; 5528 protocol compatibility unverified. No change to original 5518, current server, client process or trust configuration. Next required input qualified original executable and compatible audited loader; no substitute or bypass.
+
 ## Owner rejects OpenConquerClient as original-client substitute (2026-11-30)
 
 - Owner screenshot shows graphical world entry using OpenConquerClient, with missing NPC models and incomplete rendering. Owner explicitly requires original Conquer Online client, not our launcher or reconstructed OpenConquerClient. Preserve alternative as diagnostic evidence only; do not launch it again as a substitute.
