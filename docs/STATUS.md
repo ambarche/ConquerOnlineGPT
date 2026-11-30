@@ -1,3 +1,8 @@
+## Original 5518 local loader configuration — APPLIED (2026-11-30)
+
+- Original Albetros release and FAQ page 6 document the LoaderSet.ini endpoint fields. Created D:/CQ GPT/Conquer Online 2.0/LoaderSet.ini with IPAddress=169.254.68.168, LoginPort=9959, GamePort=5816; verified actual listener ownership against current Albetros role paths. Corrected initial PowerShell readback expression precedence, verified exact file SHA256 FBCCB91B31A31637153537205DF1DC2D451B2BA1D827D528F2C669F626611EB1. No unverified Force option.
+- Stock play.exe starts historical external TQ AutoPatch. No patcher change or binary replacement; client signer explicitly revoked and CoLoader.exe absent. Existing modern ConquerLoader unsigned and uses different config contract. No client execution, auth bypass, server/database change. Config ready, actual startup/login pending qualified compatible loader and client.
+
 ## Original 5517 installation → 5518 data patch — APPLIED / VERIFIED (2026-11-30)
 
 - Owner supplied D:/CQ GPT/Conquer Online 2.0 and authorized continuation. Original 5517 Conquer.exe and play.exe match earlier archived originals; Windows reports explicitly revoked signer, no timestamp. Existing DLL and selected DAT hashes match prior installation. Original Albetros author confirms 5518 target and 5517 client with compatible loader in release/FAQ. Local 5518 SFX archive listed with signed UnRAR, seven data files only.
