@@ -1,3 +1,8 @@
+## Existing OpenConquer 5517 graphical startup restored against current Albetros — TESTED (2026-11-30)
+
+- Original 5518 executable/bootstrap remain unqualified; author FAQ and OpenConquerLoader documentation reviewed. No original executable, hook, AutoPatch, Windows trust or database modifications. Reused previously evaluated OpenConquerClient alternative, not original Conquer.exe or new foundation selection; original client remains blocked.
+- Existing RealmRecovery-20261128 launcher integrity check exit0; prior pinned client DLL SHA256 594AF33A8E4082437A1402EB0F863FABAC5E8056BD8FADA095DE7B0C6EE33CE7 and existing publisher PrivateEndpointBuild DLL SHA256 C841A11A665B20953980C4B2CB33FECFEB1EE9A91C4F3D440BCC3936B421DE3C verified. Microsoft dotnet host Valid. Started existing publisher PID28012 on loopback HTTPS 443 with existing authority unchanged, signed sequence1796003559, advertised 169.254.68.168:9959. Started existing client directly PID23276, responsive main window OpenConquer Client, stderr 0 bytes. Actual catalog/signature GET HTTP200 (335/64 bytes). Current Login4080 Game18320 MySQL6388 unchanged. No actual account login or game connection observed in this turn; next owner login in open client and check handoff/world. No distribution or third-party upload; license clearance remains pending.
+
 ## 5518 NewGeneration loader configuration — DATA APPLIED (2026-11-30)
 
 - Owner identified existing -NewGeneration-.exe as renamed loader and approved compatibility evaluation. Actual file has no version metadata, NotSigned; CSV1Hook.dll and CSV3Hook.dll also NotSigned. Static PE inspection confirms loader, both hooks and original 5518 game executable are x86; this alone does not establish compatibility or provenance.
