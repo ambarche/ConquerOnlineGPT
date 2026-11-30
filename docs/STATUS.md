@@ -1,3 +1,8 @@
+## 5518 NewGeneration loader configuration — DATA APPLIED (2026-11-30)
+
+- Owner identified existing -NewGeneration-.exe as renamed loader and approved compatibility evaluation. Actual file has no version metadata, NotSigned; CSV1Hook.dll and CSV3Hook.dll also NotSigned. Static PE inspection confirms loader, both hooks and original 5518 game executable are x86; this alone does not establish compatibility or provenance.
+- Copied existing pinned csv3config.ini only to D:/CQ GPT/Conquer Online 2.0, verified SHA256 13A986854139F03DB29A8CC4E1C5CF960BA3C51F6ADA14EAE495AF894636ACDF and exact private endpoint 169.254.68.168:9959. Existing LoaderSet.ini retained. Original 5987 folder unchanged; no executable/hook deployed or executed per mandatory AGENTS trust gates. Current Albetros listeners unchanged. Actual 5518 loader compatibility and native login remain unverified.
+
 ## Original 5518 local loader configuration — APPLIED (2026-11-30)
 
 - Original Albetros release and FAQ page 6 document the LoaderSet.ini endpoint fields. Created D:/CQ GPT/Conquer Online 2.0/LoaderSet.ini with IPAddress=169.254.68.168, LoginPort=9959, GamePort=5816; verified actual listener ownership against current Albetros role paths. Corrected initial PowerShell readback expression precedence, verified exact file SHA256 FBCCB91B31A31637153537205DF1DC2D451B2BA1D827D528F2C669F626611EB1. No unverified Force option.
