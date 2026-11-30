@@ -1,3 +1,8 @@
+## Owner rejects OpenConquerClient as original-client substitute (2026-11-30)
+
+- Owner screenshot shows graphical world entry using OpenConquerClient, with missing NPC models and incomplete rendering. Owner explicitly requires original Conquer Online client, not our launcher or reconstructed OpenConquerClient. Preserve alternative as diagnostic evidence only; do not launch it again as a substitute.
+- Target original client D:/CQ GPT/Conquer Online 2.0 (5517 executable, applied 5518 data). Existing -NewGeneration-.exe loader compatibility and trust remain unverified. Do not treat successful alternative-client login as original-client acceptance. No binary trust bypass or unapproved client substitution. Next scope: original client startup and compatible qualified loader only.
+
 ## Loopback startup machine-specific configuration correction — APPLIED (2026-11-30)
 
 - Owner completed interactive loopback startup; actual Login PID10404/Game23056 listened on old 169.254.68.168 despite default config loopback. Startup correctly failed exact BoundPort check. Both config_AMBAROSKI.cfg files overrode default Game.IP. Backed up both under LocalStartup/LoopbackConfigRollback-20261130, changed only Game.IP to 127.0.0.1, verified readback and all four default/machine config IP fields. No runtime executable or database changes by assistant. Owner startup rotated dedicated runtime password as designed.
