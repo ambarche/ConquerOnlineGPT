@@ -1,3 +1,8 @@
+## Loopback startup machine-specific configuration correction — APPLIED (2026-11-30)
+
+- Owner completed interactive loopback startup; actual Login PID10404/Game23056 listened on old 169.254.68.168 despite default config loopback. Startup correctly failed exact BoundPort check. Both config_AMBAROSKI.cfg files overrode default Game.IP. Backed up both under LocalStartup/LoopbackConfigRollback-20261130, changed only Game.IP to 127.0.0.1, verified readback and all four default/machine config IP fields. No runtime executable or database changes by assistant. Owner startup rotated dedicated runtime password as designed.
+- Verified no established game/login sockets; stopped exact Login10404/Game23056 and failed launcher5952. Ports9959/9960/5816 free; MySQL6388 and loopback realm publisher3084 retained. Existing StartAlbetros.Loopback.exe --loopback-check PASS. Next action owner reruns existing --loopback startup with local root input and YES; verify actual listeners and login. Permanent launcher synchronization of machine-specific IP across future mode changes remains pending; current config correction does not prove login.
+
 ## OpenConquer 5517 misleading Server.dat error — ROOT CAUSE / LOOPBACK STARTUP STAGED (2026-11-30)
 
 - Owner screenshot shows resource10012. Actual LoginAttemptCoordinator.TryStart rejects signed endpoint.Host != "127.0.0.1" before credential exchange and maps to resource10012; LoginSignedAccountExchange also restricts unauthenticated legacy transport to loopback. Actual ini/strres.ini maps 10012 to Failed to open the Server.dat file. Current private endpoint 169.254.68.168 causes this preflight; no account login request or client stderr. No auth gate weakened.
