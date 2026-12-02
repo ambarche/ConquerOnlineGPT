@@ -1,0 +1,11 @@
+--- Program.cs (ShutdownRepair-20261130)
++++ Program.StartupFailure.cs
+@@ replace unique Run declaration @@
+- static bool Run(string verifiedRoot=null){Console.Title="Albetros - Start Login and Game";try{
++ static bool Run(string verifiedRoot=null){return StartupLifecycle.Run(()=>RunCore(verifiedRoot),StopChildren,e=>{Log("STARTUP_FAIL "+e.GetType().Name);Console.WriteLine("Startup stopped; launched processes cleaned up.");});}
++ static bool RunCore(string verifiedRoot){Console.Title="Albetros - Start Login and Game";
+@@ replace unique failure/cleanup tail @@
+- }catch(Exception e){Log("STARTUP_FAIL "+e.GetType().Name);Console.WriteLine("Startup stopped. Press Enter.");Console.ReadLine();return false;}
+- finally{foreach(var child in Children){try{if(!child.HasExited){child.Kill();child.WaitForExit(5000);}}catch{}}Log("Launcher finished; database preserved.");}}
++ }
++ static void StopChildren(){foreach(var child in Children){try{if(!child.HasExited){child.Kill();child.WaitForExit(5000);}}catch{}}Log("Launcher finished; database preserved.");}
