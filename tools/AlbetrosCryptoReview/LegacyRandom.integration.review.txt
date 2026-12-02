@@ -1,0 +1,20 @@
+# Apply only in isolated LoginClosure-20261202 workspace.
+# Original legacy sources and current runtime remain unchanged.
+--- Albetros.Encryption/PasswordCryptorgraphy.cs
++++ isolated candidate
+@@ exact substitutions @@
+-msvcrt.msvcrt.srand(seed);
++var legacyRandom = new LegacyRandom(seed);
+-(byte)msvcrt.msvcrt.rand()
++(byte)legacyRandom.Next()
+
+--- Albetros.Login/LoginServer.cs
++++ isolated candidate
+@@ exact substitutions @@
+-using msvcrt;
+-msvcrt.msvcrt.srand(user.PasswordSeed);
++var legacyRandom = new Encryption.LegacyRandom(user.PasswordSeed);
+-(byte)msvcrt.msvcrt.rand()
++(byte)legacyRandom.Next()
+
+Add LegacyRandom.cs to Encryption compiler inputs. Omit the managed msvcrt assembly reference for Encryption and Login. Do not change legacy password validation, native gate, or packet encoding. This is compatibility-only pseudo-randomness.

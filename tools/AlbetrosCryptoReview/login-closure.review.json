@@ -1,0 +1,204 @@
+{
+  "state": "COMPILE_ONLY_SET_NOT_RUNTIME_QUALIFIED",
+  "runtimeAllowed": false,
+  "localCompilerManifestSha256": "D03846D7BE63A9B87CD0356A83C9C7F1DBEE21E5447DBAE72F0BD2A48DF2B893",
+  "localCandidateSetSha256": "6F7A752403CC7C6B31D82DED4A4E8BFD7CD672E28F68F6C9459A28FB6710C86D",
+  "compilerSha256": "350DB33BC41F37D768C4E2392231402F9BBA596F1761FBA350B2068B78E75DA1",
+  "files": [
+    {
+      "path": "<NET48Reference>/Microsoft.CSharp.dll",
+      "sha256": "CD5767FEF2AB0069042BB0C09F9095AFCF29D2CEEE82213728448D64E14EDDD7"
+    },
+    {
+      "path": "<NET48Reference>/mscorlib.dll",
+      "sha256": "6B35530467B914B0B195146CA1D1485DDD219AFAAD6461103F16F54E952F75A9"
+    },
+    {
+      "path": "<NET48Reference>/System.Configuration.dll",
+      "sha256": "39E64B50E018DD4A3B770DC4F8EB12FB8118061FA73FC77D5E95C33F5B37F0CD"
+    },
+    {
+      "path": "<NET48Reference>/System.Core.dll",
+      "sha256": "94A1FC97EB0D36F13ACD209BB7207DA504C8BE10CAF7E5096B2C46E671DC6FE2"
+    },
+    {
+      "path": "<NET48Reference>/System.Data.DataSetExtensions.dll",
+      "sha256": "F7C59B2C715EA18118CFAE8A439A0D4EBFCFAA3BE64D11A5CA48183AE5A65010"
+    },
+    {
+      "path": "<NET48Reference>/System.Data.dll",
+      "sha256": "31812365198B0707AD98005E19E38A3D354B13FB5CDC272D5000BFE4B82A9B97"
+    },
+    {
+      "path": "<NET48Reference>/System.dll",
+      "sha256": "2FE343569F794F2CA92EE14A41875571A9F21BF92637B8F8EE86306534209CCA"
+    },
+    {
+      "path": "<NET48Reference>/System.Drawing.dll",
+      "sha256": "65A42D3E5BD4508E3C75133CD1967301A84B5DAE6698F300CD831FF79C54B611"
+    },
+    {
+      "path": "<NET48Reference>/System.Numerics.dll",
+      "sha256": "795BB8521F5FC76D64DEB55AB3E608CF177E67217F16A10E825E3E6544862EBB"
+    },
+    {
+      "path": "<NET48Reference>/System.Runtime.Serialization.dll",
+      "sha256": "1077172F8D9D1356B162C1407C8D4EEDA4EDF698B247311B06FED63E8C314FCD"
+    },
+    {
+      "path": "<NET48Reference>/System.Windows.Forms.dll",
+      "sha256": "0B0BC1F2EBFEFE0CF827B2E2A0CAA3FB8C772D84DF26AB8E40ABE98E0F2EB300"
+    },
+    {
+      "path": "<NET48Reference>/System.Xml.dll",
+      "sha256": "00208E20E3D1D520C233E7FFC10E4E56F9E6B3920BF4A971FAEE864268C7E5A5"
+    },
+    {
+      "path": "<NET48Reference>/System.Xml.Linq.dll",
+      "sha256": "39E51B600362A070FBC231272D167072ECF74B2BBF0FD80BB8B37287683B29AC"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/Build/Albetros.Core.dll",
+      "sha256": "039CE0925E2B49C3B93003420F7D78B460356E24379025A3C2618662CA2B5394"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/Build/Liberate.Cryptography.PasswordCryptography.dll",
+      "sha256": "9E0D001595D20FE0FCABD6C9930ECFC3ECCFCC433F648F37BEBE94EE45330D87"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/Build/MySql.Data.dll",
+      "sha256": "C7BF74F07C7C9411B630B793F19572C0276B04DD3423AE5BC32204AE539D977A"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/Build/MySqlHandler.dll",
+      "sha256": "5F4A5FAF8DEC0B676DA0A6162F928B0EDAEE5480C3AE6570AA2A321B51DA3903"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/Build/NHibernate.dll",
+      "sha256": "02BD62E230056DF895A9DC0CC278A4FF5C9D226CA4AD713AE3D8035C4DBDC533"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/BouncyCastle.Cryptography.dll",
+      "sha256": "F5C53A364C60B4376A692373B61965A969689349F967E522C7C29D9F7128D5BB"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/CompileOnlyWorkspace/Output/Albetros.Game.exe",
+      "sha256": "88B2BD74F0EB31BBE210131ABB64C65372615C7A42910F72FA21B8A65BFC5211"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/LoginClosure-20261202/Albetros.Encryption/AuthCrypt.cs",
+      "sha256": "D869047F3DED5E91C3539867A4EC4367F25773CB18209C981EC494D0B6BF034C"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/LoginClosure-20261202/Albetros.Encryption/Blowfish.cs",
+      "sha256": "12FE9864232DE0584F3337E76BD3AA866D257A611AC33A84974B77FCBA87B54B"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/LoginClosure-20261202/Albetros.Encryption/IConquerCipher.cs",
+      "sha256": "1973B8E0CDD1085ADB7B6B100D3EB0204BEF94AD588E96E2C68F0B34C3C9F420"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/LoginClosure-20261202/Albetros.Encryption/ISecureClient.cs",
+      "sha256": "7805B609EBADBB5C5C51FADFAA3251D07DB5C32A06A04B464E74BB4065D72620"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/LoginClosure-20261202/Albetros.Encryption/LegacyRandom.cs",
+      "sha256": "992FDB65C6C12645B4279EBC1EF8A64C090558CA741A397298295A94A25D6A91"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/LoginClosure-20261202/Albetros.Encryption/ManagedCastCfb64.cs",
+      "sha256": "865F2D34828B746518910D3CA120CE1C675AA73756EEC74A6D322C18BC573A0C"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/LoginClosure-20261202/Albetros.Encryption/PasswordCryptorgraphy.cs",
+      "sha256": "754C78CCA30E26A10F80598A14E80F83AD2EF6743B1CFC972C4509F426FFD071"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/LoginClosure-20261202/Albetros.Encryption/Properties/AssemblyInfo.cs",
+      "sha256": "4FF099E2C119EB5E8AC9BAB5E783FB9F1723BD7CB8C165D2C150F48EEB735712"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/LoginClosure-20261202/Albetros.Encryption/rc5.cs",
+      "sha256": "D923639440824C777150FBB3E03A8F12B6A9BBAF960ACD8E8B8FE4DF7B46C57D"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/LoginClosure-20261202/Albetros.Login/Account.cs",
+      "sha256": "ABE4FA8EED5F394739BEE40322A074EDAF44DF7BF96D573C16138C5ED80B2283"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/LoginClosure-20261202/Albetros.Login/Database.cs",
+      "sha256": "5E35743A46FE1F382A9B54E25985D1264FF77564C2A0C0AF930D2F5CA4FA33F2"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/LoginClosure-20261202/Albetros.Login/Kernel.cs",
+      "sha256": "30B8A8508B1EB571A59A486F5A0862C2D6051F4FFA9C7F6952F045963B1FEDD1"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/LoginClosure-20261202/Albetros.Login/LoginServer.cs",
+      "sha256": "F2F0155680BAAD2E1E238BC37D2631D45364E7FCF587548F975EF2087825381D"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/LoginClosure-20261202/Albetros.Login/Player.cs",
+      "sha256": "301E6472444ED90AC2A58B53DFA0A9A7A5F9BB56A472E96E838AB8D85965AF4D"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/LoginClosure-20261202/Albetros.Login/Properties/AssemblyInfo.cs",
+      "sha256": "FF87E4042B4C3FCC1C461DC86746308CC2AE9731B3CDF8DE516E0B1B0EBEA472"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/LoginClosure-20261202/LegacyRandomFixture.cs",
+      "sha256": "4070097E175FD04AC87ED567D95CAC87E90F311C13304899DCC8C8C0F054AFDA"
+    }
+  ],
+  "artifacts": [
+    {
+      "name": "Albetros.Game.exe",
+      "file": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/CompileOnlyWorkspace/Output/Albetros.Game.exe",
+      "sha256": "88B2BD74F0EB31BBE210131ABB64C65372615C7A42910F72FA21B8A65BFC5211"
+    },
+    {
+      "name": "Albetros.Encryption.dll",
+      "file": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/LoginClosure-20261202/Output/Albetros.Encryption.dll",
+      "sha256": "D27AA4C94633B8BF4853A70F0DF865A31DE9C0F7E17412E3355A89596ADF0DDC"
+    },
+    {
+      "name": "Albetros.Login.exe",
+      "file": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/LoginClosure-20261202/Output/Albetros.Login.exe",
+      "sha256": "142F508AAAD5D30774655065F7CCC6999C5C093B8E0F2420907CA27DED36E97C"
+    },
+    {
+      "name": "Albetros.Core.dll",
+      "file": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/Build/Albetros.Core.dll",
+      "sha256": "039CE0925E2B49C3B93003420F7D78B460356E24379025A3C2618662CA2B5394"
+    }
+  ],
+  "newBuilds": {
+    "Encryption": 0,
+    "Login": 0,
+    "Fixture": 0
+  },
+  "fixture": {
+    "exit": 0,
+    "assertions": 7,
+    "sha256": "331A4C413A94D760509784B3E57E59D1263ED43A97C55C2EF52DF65FD95AC50E"
+  },
+  "publicMethodSignatureCounts": {
+    "GameCryptography": 6,
+    "IConquerCipher": 2,
+    "LoginCipher": 7,
+    "ConquerPasswordCryptographer": 3,
+    "RC5": 3
+  },
+  "legacyManagedWrapperMarkers": {
+    "Encryption": 0,
+    "Login": 0
+  },
+  "remaining": [
+    "DMapLoader",
+    "MySqlHandler",
+    "Core native msvcrt imports",
+    "remaining managed dependency closure",
+    "database isolation",
+    "native client protocol"
+  ]
+}
