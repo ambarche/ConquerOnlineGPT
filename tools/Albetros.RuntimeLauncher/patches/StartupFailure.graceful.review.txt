@@ -1,0 +1,12 @@
+--- Program.StartupFailure.Readiness.cs
++++ Program.StartupFailure.Graceful.cs
+@@ exact replacement 1 @@
+-RedirectStandardError=true,CreateNoWindow=true
++RedirectStandardError=true,RedirectStandardInput=true,CreateNoWindow=true
+@@ exact replacement 2 @@
+- static bool Run(string verifiedRoot=null){return StartupLifecycle.Run(()=>RunCore(verifiedRoot),StopChildren,e=>{Log("STARTUP_FAIL "+e.GetType().Name);Console.WriteLine("Startup stopped; launched processes cleaned up.");});}
++ static bool Run(string verifiedRoot=null){bool stopped=false;bool result=StartupLifecycle.Run(()=>RunCore(verifiedRoot),()=>stopped=StopChildren(20000),e=>ShutdownLog("STARTUP_FAIL "+e.GetType().Name));return result&&stopped;}
+@@ exact replacement 3 @@
+- static void StopChildren(){foreach(var child in Children){try{if(!child.HasExited){child.Kill();child.WaitForExit(5000);}}catch{}}Log("Launcher finished; database preserved.");}
++ static void ShutdownLog(string message){try{Log(message);}catch(Exception){try{Console.Error.WriteLine(message);}catch(Exception){}}}
++ static bool StopChildren(int timeoutMs){return ControlledShutdown.Stop(Children,timeoutMs,ShutdownLog);}

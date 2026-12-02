@@ -1,0 +1,64 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+
+// Keep the caller's kill-on-close Job Object alive throughout this method.
+// A grace timeout is a failed shutdown, not permission to terminate Game.
+internal static class ControlledShutdown
+{
+    private static void Report(Action<string> log, string message)
+    {
+        try { log(message); } catch (Exception) { /* logging cannot interrupt retention */ }
+    }
+
+    internal static bool Stop(IList<Process> children, int timeoutMs, Action<string> log)
+    {
+        if (timeoutMs < 1) throw new ArgumentOutOfRangeException("timeoutMs");
+        bool ok = true;
+        // Launch order is Game, then Login. Stop admission before saving Game.
+        for (int i = children.Count - 1; i >= 1; --i)
+        {
+            var login = children[i];
+            try
+            {
+                if (!login.HasExited) login.Kill();
+                if (!login.WaitForExit(5000))
+                {
+                    ok = false;
+                    Report(log, "LOGIN_STOP_TIMEOUT: retaining supervisor until exit");
+                    login.WaitForExit();
+                }
+                Report(log, "LOGIN_EXIT_OBSERVED");
+            }
+            catch (Exception e)
+            {
+                ok = false;
+                Report(log, "LOGIN_STOP_FAIL " + e.GetType().Name + ": retaining supervisor until exit");
+                login.WaitForExit();
+            }
+        }
+        if (children.Count == 0) return ok;
+        var game = children[0];
+        if (game.HasExited)
+        {
+            Report(log, "GAME_ALREADY_EXITED: persistence unverified");
+            return false;
+        }
+        bool exited = false;
+        try { exited = OwnedListener.RequestGameStop(game, timeoutMs); }
+        catch (Exception e) { Report(log, "GAME_STOP_REQUEST_FAIL " + e.GetType().Name); }
+        if (!exited)
+        {
+            Report(log, "GAME_GRACE_TIMEOUT_OR_REQUEST_FAILURE: supervisor retained; do not close launcher");
+            // Intentionally no automatic force-kill and no return while Game is alive.
+            // Explicit external launcher termination still triggers emergency job cleanup.
+            game.WaitForExit();
+            Report(log, "GAME_EXIT_AFTER_GRACE_FAILURE: persistence unverified");
+            return false;
+        }
+        int exitCode = game.ExitCode;
+        Report(log, "GAME_EXIT_OBSERVED_AFTER_REQUEST: persistence unverified; exit=" + exitCode);
+        // The reviewed legacy Kernel /exit ends with Environment.Exit(-1).
+        return ok && exitCode == -1;
+    }
+}
