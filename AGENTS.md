@@ -87,6 +87,8 @@ start the following phase without explicit approval.
   data only. This does not authorize executing Dragon or any client, changing
   protections, deploying, changing live server/DB state, or distributing third-party
   binaries. All other legacy build restrictions remain in force.
+  This one-build authorization was consumed on 2026-12-02 (partial build,
+  Flash linker failure); any repair/rebuild requires a new bounded approval.
 - Check license evidence before copying code. Missing license is not permission.
   Keep author claims, filename labels and verified runtime facts distinct.
 - The assistant owns coding, builds, tests and technical troubleshooting. Do not
