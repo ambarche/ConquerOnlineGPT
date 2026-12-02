@@ -1,3 +1,8 @@
+## CoEmu 5095 Ambaroski token launcher V2 — Windows authentication rejected (2026-12-02)
+
+- Owner screenshot shows V2 Process.Start now returns "The user name or password is incorrect", distinct from prior invalid parameter error. Actual token test did not execute. Direct AMBAROSKI readback confirms CE5095Runtime exists, enabled, not locked, not expired, PasswordRequired=False (not evidence of a blank password), PasswordLastSet 2026-12-02, LastLogon blank; restricted-runtime-token-evidence.json absent. No password attempts or reset by assistant.
+- Next owner action: if existing password is unknown, authorized local administrator sets a new strong password only for CE5095Runtime using Set-LocalUser and a local SecureString prompt; then rerun the existing V2 launcher with that password. No new launcher, build, database change, VM operation or firewall change required. RuntimeAllowed=false; startup NOT_RUN.
+
 ## CoEmu 5095 Ambaroski token launcher — command length defect repaired (2026-12-02)
 
 - Owner screenshot shows Process.Start Win32Exception "The parameter is incorrect" before test execution. Exact prior test body length 2201 characters (before wrapper), whereas Microsoft CreateProcessWithLogonW documents a 1024-character command-line limit (https://learn.microsoft.com/en-us/windows/win32/api/winbase/nf-winbase-createprocesswithlogonw). This is a concrete defect and likely explanation of the launch error, not proof of successful password authentication.
