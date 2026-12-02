@@ -1,3 +1,10 @@
+## Dragon x86 compiler and JSON preflight — TESTED (2026-12-02)
+
+- On Ambaroski, static solution inspection confirms all five Release|x86 solution mappings resolve to Release|Win32 v143. No ancestor Directory.Build.props/targets, Directory.Packages.props, NuGet.Config or MSBuild.rsp found in inspected paths; no Win32 user props found in inspected LocalAppData MSBuild path. Original launcher manifest requires administrator. Module output directories differ from launcher defaults; original full solution remains unbuilt.
+- First-party independent compiler_probe.cpp built using installed vcvars32 and cl /std:c++20 /EHsc /W4 /WX, static_assert(sizeof(void*) == 4), std::filesystem; actual execution printed probe x86 C++20 OK, exit 0. SHA256 400887113D13B376C3DCD06837CB47F45D1D880D7BAD64BAF171C53D16799357. Local directory D:/CQ GPT/ClientCandidates/DragonDependencyReview-20261202/CompilerPreflight.
+- Verified exact signed dependency archive entries: Detours x86 and x64 .lib and header present (not linked/executed); extracted only JSON headers to independent preflight directory. First-party json_probe.cpp compiled with C++20 x86 and parsed synthetic version 5615; actual output JSON 3.10.4 x86 OK, exit 0. No third-party build targets imported. This establishes compiler and JSON compatibility, not Dragon or injection runtime compatibility.
+- Original 5615 revoked-signature blocker unchanged; VM offline. No original source/client changes, legacy project build, loader execution, protection change, server or DB change, third-party upload. Next acceptance: qualified native client artifact and separately scoped reviewed build under AGENTS.md gates. Do not repeat successful compiler/package checks.
+
 ## Dragon dependency and 5615 trust preflight — VERIFIED / NATIVE LAUNCH BLOCKED (2026-12-02)
 
 - Ambaroski actual vswhere: VS Build Tools 2022 17.14.45, installed MSVC 14.44.35207, SDK 10.0.26100.0. All five original Dragon projects Release|Win32 use v143; Debug|Win32 uses v145 (not installed). Original project/source not edited. Reviewed project imports and build events; package folders absent.
