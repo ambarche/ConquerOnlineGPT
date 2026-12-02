@@ -96,6 +96,15 @@ start the following phase without explicit approval.
   deployment, server/DB changes or third-party distribution.
   Flash repair/rebuild authorization was consumed successfully on 2026-12-02;
   subsequent builds or runtime qualification require their own bounded approval.
+  Owner-approved bounded CoEmu 5095 compile-only scope (2026-12-02): one
+  direct Microsoft Roslyn csc invocation per LoginServer and GameServer from
+  the isolated RepairWorkspace, with the exact 108 source hashes and 133
+  reference hashes recorded in BuildPlan, no legacy MSBuild, scripts, analyzers,
+  generators or third-party assembly execution. Original crypto DLL is metadata
+  only; author credits preserved. Outputs are quarantined evaluation artifacts,
+  not a runtime approval or distribution license. No server/client launch, DB
+  changes, protection changes, live deployment, or third-party uploads. All
+  runtime trust, rights, protocol and isolation gates remain mandatory.
 - Check license evidence before copying code. Missing license is not permission.
   Keep author claims, filename labels and verified runtime facts distinct.
 - The assistant owns coding, builds, tests and technical troubleshooting. Do not
