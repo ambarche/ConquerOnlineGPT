@@ -1,3 +1,8 @@
+## Dragon static project-reference preflight — PASS / LEGACY BUILD GATE (2026-12-02)
+
+- On Ambaroski inspected the prepared Release-x86-Workspace project XML as data only. All 34 explicit file references exist: Launch 6, Module 4, Connect 8, Flash 8, Websites 8. Zero missing or dynamic references among inspected ClCompile/ClInclude/ResourceCompile/None/ProjectReference/Image/Text Include nodes. Resource scripts reference resource.h and SDK winres.h; no MSBuild evaluation. Detailed results saved locally as project-reference-preflight.json.
+- Prepared workspace/source/dependency/compiler evidence retained; no duplicate probes. The remaining full compilation is not authorized under current AGENTS.md prohibition on legacy builds, even with no client launch. No further static checks are required by this bounded preparation task. Do not label this a successful solution build. Owner decision on project build policy required before proceeding; native trust qualification remains separate. No client/loader execution, live server/DB changes, protection changes, or third-party upload.
+
 ## Dragon Release x86 isolated build workspace — PREPARED (2026-12-02)
 
 - Owner explicitly requested build preparation separately from client launch. On Ambaroski created D:/CQ GPT/ClientCandidates/DragonDependencyReview-20261202/Release-x86-Workspace; copied 55 original source/config/document files, verified 55/55 SHA256 equality and generated source-manifest.json. Original Dragon source remains untouched. No client files staged.
