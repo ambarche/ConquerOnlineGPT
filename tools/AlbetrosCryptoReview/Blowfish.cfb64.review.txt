@@ -1,0 +1,49 @@
+Apply to the isolated copy of Albetros.Encryption/Blowfish.cs only.
+Remove the unused using System.Runtime.InteropServices; directive.
+Preserve GameCryptography and BlowfishAlgorithm declarations; replace the original Blowfish class through the namespace's closing brace with the following review implementation.
+
+    // Existing managed CFB64 API retained; unused native entrypoints are removed.
+    // Other legacy modes are not qualified by this candidate.
+    public class Blowfish : IDisposable
+    {
+        private Albetros.Compatibility.ManagedCastCfb64 cipher =
+            new Albetros.Compatibility.ManagedCastCfb64();
+
+        public Blowfish(BlowfishAlgorithm algorithm)
+        {
+            if (algorithm != BlowfishAlgorithm.CFB64)
+                throw new NotSupportedException("Only the reviewed CAST CFB64 path is supported.");
+        }
+
+        private Albetros.Compatibility.ManagedCastCfb64 Cipher
+        {
+            get
+            {
+                if (cipher == null) throw new ObjectDisposedException("Blowfish");
+                return cipher;
+            }
+        }
+
+        public void Dispose() { cipher = null; }
+        public void SetKey(byte[] data) { Cipher.SetKey(data); }
+        public byte[] Encrypt(byte[] buffer) { return Cipher.Encrypt(buffer); }
+        public byte[] Decrypt(byte[] buffer) { return Cipher.Decrypt(buffer); }
+        public byte[] EncryptIV
+        {
+            get { return Cipher.EncryptIV; }
+            set { Cipher.EncryptIV = FirstEight(value); }
+        }
+        public byte[] DecryptIV
+        {
+            get { return Cipher.DecryptIV; }
+            set { Cipher.DecryptIV = FirstEight(value); }
+        }
+        private static byte[] FirstEight(byte[] value)
+        {
+            if (value == null || value.Length < 8) throw new ArgumentException("Expected at least 8 IV bytes.");
+            var result = new byte[8];
+            Buffer.BlockCopy(value, 0, result, 0, 8);
+            return result;
+        }
+    }
+}

@@ -1,0 +1,16 @@
+--- isolated Albetros.Game/BlowfishExchange.cs
++++ managed DH candidate
+@@ exact substitution 1 @@
+-OpenSSL.DH _keyExchange;
++Albetros.Compatibility.ManagedAlbetrosDh _keyExchange;
+@@ exact substitution 2 @@
+-_keyExchange = new OpenSSL.DH(OpenSSL.BigNumber.FromHexString(P), OpenSSL.BigNumber.FromHexString(G));
++_keyExchange = new Albetros.Compatibility.ManagedAlbetrosDh();
+@@ exact substitution 3 @@
+-_keyExchange.PublicKey.ToHexString()
++_keyExchange.PublicKeyHex
+@@ exact substitution 4 @@
+-_keyExchange.ComputeKey(OpenSSL.BigNumber.FromHexString(PublicKey))
++_keyExchange.ComputeKey(PublicKey)
+
+Retain GeneratePacket unchanged (normalized text verified).
