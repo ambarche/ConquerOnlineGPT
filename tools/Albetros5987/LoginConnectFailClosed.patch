@@ -1,0 +1,15 @@
+--- a/LoginServer.cs
++++ b/LoginServer.cs
+@@ -30,5 +30,9 @@
+-                // return false to deny
++                return true;
+             }
+-            catch (Exception E) { Console.WriteLine(E); }
+-            return true;
++            catch (Exception error)
++            {
++                // Let AsyncServer close the accepted socket; never receive after failed seed setup.
++                Console.WriteLine("LOGIN_CONNECT_ERROR " + error.GetType().Name);
++                return false;
++            }
+         }
