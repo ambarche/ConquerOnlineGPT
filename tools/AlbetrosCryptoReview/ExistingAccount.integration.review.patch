@@ -1,0 +1,61 @@
+--- a/LocalStartup/Program.cs
++++ b/LocalStartup/Program.cs
+@@ -20,8 +20,6 @@ partial class Program {
+  static readonly List<Process> Children=new List<Process>();
+  static string ReadSecret(){var b=new StringBuilder();while(true){var k=Console.ReadKey(true);if(k.Key==ConsoleKey.Enter){Console.WriteLine();return b.ToString();}if(k.Key==ConsoleKey.Backspace){if(b.Length>0)b.Length--;continue;}if(!char.IsControl(k.KeyChar))b.Append(k.KeyChar);}}
+- static string RandomHex(){var b=new byte[24];using(var r=RandomNumberGenerator.Create())r.GetBytes(b);return BitConverter.ToString(b).Replace("-","").ToLowerInvariant();}
+  static string Conn(string user,string password){return new MySqlConnectionStringBuilder{Server="127.0.0.1",Port=3306,UserID=user,Password=password,Database=Db,SslMode=MySqlSslMode.Required,Pooling=false,ConnectionTimeout=5}.ConnectionString;}
+  static object Query(MySqlConnection c,string sql){using(var q=new MySqlCommand(sql,c))return q.ExecuteScalar();}
+- static void Exec(MySqlConnection c,string sql){using(var q=new MySqlCommand(sql,c))q.ExecuteNonQuery();}
+  static void Log(string line){lock(Gate){Console.WriteLine(line);File.AppendAllText(Path.Combine(BaseDir,"launch-status.log"),DateTime.UtcNow.ToString("o")+" "+line+Environment.NewLine);}}
+  static bool Port(int port){return IPGlobalProperties.GetIPGlobalProperties().GetActiveTcpListeners().Any(x=>x.Port==port);}
+@@ -68,21 +66,39 @@ partial class Program {
+      }else throw new InvalidOperationException("Use --private or --private-check with the assigned private IP.");
+      if(new[]{9959,9960,5816}.Any(Port))throw new InvalidOperationException("A target port is already occupied. Existing services untouched.");
+-     if(PrivateMode)PreparePrivateFiles();
++     Console.WriteLine("REVIEW_ONLY: runtime authorization and containment not established."); return 1;
+    }catch(Exception e){Console.WriteLine("PREFLIGHT_FAIL "+e.Message);return 1;}
+-   return Run()?0:1;
++   // No reachable runtime startup entry point in this review version.
+  }
+  static bool Run(string verifiedRoot=null){Console.Title="Albetros - Start Login and Game";try{
+  if(new[]{9959,9960,5816}.Any(Port))throw new Exception("A target port is already occupied. Existing services untouched.");
+  Console.WriteLine("Local Albetros startup. Existing database and probe account remain unchanged.");
+- var root=verifiedRoot; if(root==null){Console.Write("Enter MySQL root password locally: ");root=ReadSecret();}var password=RandomHex();
++ // Retain the original root authorization and read-only schema checks.
++ var root=verifiedRoot;
++ if(root==null){Console.Write("Enter MySQL root password locally: ");root=ReadSecret();}
+  using(var c=new MySqlConnection(Conn("root",root))){c.Open();
+  if(Convert.ToInt32(Query(c,"SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE()"))!=42||Convert.ToInt32(Query(c,"SELECT COUNT(*) FROM information_schema.routines WHERE routine_schema=DATABASE()"))!=19)throw new Exception("Database validation mismatch");
+- var exists=Convert.ToInt32(Query(c,"SELECT COUNT(*) FROM mysql.user WHERE User='albetros_recovery_local' AND Host='127.0.0.1'"));
+- if(exists!=0){Console.Write("Existing dedicated runtime account found. Rotate ONLY its password for this launch? Type YES: ");if(Console.ReadLine()!="YES")return false;
+- Exec(c,"ALTER USER 'albetros_recovery_local'@'127.0.0.1' IDENTIFIED WITH caching_sha2_password BY '"+password+"' REQUIRE SSL");
+- }else{Exec(c,"CREATE USER 'albetros_recovery_local'@'127.0.0.1' IDENTIFIED WITH caching_sha2_password BY '"+password+"' REQUIRE SSL");
+- Exec(c,"GRANT SELECT, INSERT, UPDATE, DELETE, EXECUTE ON "+Db+".* TO 'albetros_recovery_local'@'127.0.0.1'");}
+- }root=null;
+- using(var c=new MySqlConnection(Conn(User,password))){c.Open();Query(c,"SELECT COUNT(*) FROM accounts");Query(c,"CALL GetNobilityPageMax()");using(var q=new MySqlCommand("SHOW SESSION STATUS LIKE 'Ssl_cipher'",c))using(var r=q.ExecuteReader()){if(!r.Read()||String.IsNullOrEmpty(r.GetString(1)))throw new Exception("TLS not negotiated");}}
++ if(Convert.ToInt32(Query(c,"SELECT COUNT(*) FROM mysql.user WHERE User='albetros_recovery_local' AND Host='127.0.0.1' AND account_locked='N' AND password_expired='N' AND plugin='caching_sha2_password' AND ssl_type='ANY'"))!=1)
++   throw new InvalidOperationException("Existing recovery account prerequisites failed.");
++ }
++ root=null;
++ Console.Write("Use existing dedicated recovery account without changing credentials? Type YES: ");
++ if(Console.ReadLine()!="YES")return false;
++ Console.Write("Enter existing recovery password locally: ");
++ var password=ReadSecret();
++ if(String.IsNullOrEmpty(password))throw new InvalidOperationException("Existing credential required.");
++ using(var c=new MySqlConnection(Conn(User,password))){
++   c.Open();
++   if(!String.Equals(Convert.ToString(Query(c,"SELECT CURRENT_USER()")),User+"@127.0.0.1",StringComparison.Ordinal)||
++      !String.Equals(Convert.ToString(Query(c,"SELECT DATABASE()")),Db,StringComparison.Ordinal)||
++      !String.Equals(Convert.ToString(Query(c,"SELECT CURRENT_ROLE()")),"NONE",StringComparison.Ordinal))
++     throw new InvalidOperationException("Unexpected recovery session scope.");
++   if(Convert.ToInt32(Query(c,"SELECT COUNT(DISTINCT PRIVILEGE_TYPE) FROM information_schema.SCHEMA_PRIVILEGES WHERE GRANTEE=CONCAT(QUOTE('albetros_recovery_local'),'@',QUOTE('127.0.0.1')) AND TABLE_SCHEMA=DATABASE() AND PRIVILEGE_TYPE IN ('SELECT','INSERT','UPDATE','DELETE','EXECUTE') AND IS_GRANTABLE='NO'"))!=5 ||
++      Convert.ToInt32(Query(c,"SELECT COUNT(*) FROM information_schema.SCHEMA_PRIVILEGES WHERE GRANTEE=CONCAT(QUOTE('albetros_recovery_local'),'@',QUOTE('127.0.0.1')) AND (TABLE_SCHEMA<>DATABASE() OR PRIVILEGE_TYPE NOT IN ('SELECT','INSERT','UPDATE','DELETE','EXECUTE') OR IS_GRANTABLE='YES')"))!=0 ||
++      Convert.ToInt32(Query(c,"SELECT COUNT(*) FROM information_schema.USER_PRIVILEGES WHERE GRANTEE=CONCAT(QUOTE('albetros_recovery_local'),'@',QUOTE('127.0.0.1')) AND (PRIVILEGE_TYPE<>'USAGE' OR IS_GRANTABLE='YES')"))!=0)
++     throw new InvalidOperationException("Unexpected visible recovery grants.");
++   using(var q=new MySqlCommand("SHOW SESSION STATUS LIKE 'Ssl_cipher'",c))using(var r=q.ExecuteReader()){if(!r.Read()||String.IsNullOrEmpty(r.GetString(1)))throw new Exception("TLS not negotiated");}
++   Query(c,"SELECT COUNT(*) FROM accounts");
++   Query(c,"CALL GetNobilityPageMax()");
++ }
+  Log("RUNTIME_DATABASE_PASS");var game=Launch("Game",password);Thread.Sleep(2500);var login=Launch("Login",password);Thread.Sleep(2500);
+  Log("Game alive="+!game.HasExited+" port5816="+Port(5816));Log("Login alive="+!login.HasExited+" port9959="+Port(9959)+" port9960="+Port(9960));
