@@ -1,0 +1,8 @@
+--- Program.StartupFailure.Preflight.cs
++++ Program.StartupFailure.Readiness.cs
+@@ unique startup sequence @@
+-Log("RUNTIME_DATABASE_PASS");var game=Launch("Game",password);Thread.Sleep(2500);var login=Launch("Login",password);Thread.Sleep(2500);
++Log("RUNTIME_DATABASE_PASS");var game=Launch("Game",password);if(!WaitOwnedPorts(game,5816))throw new InvalidOperationException("Game readiness timeout or child exit");var login=Launch("Login",password);if(!WaitOwnedPorts(login,9959,9960))throw new InvalidOperationException("Login readiness timeout or child exit");
+@@ unique final readiness gate @@
+-if(game.HasExited||login.HasExited||!BoundPort(5816)||!BoundPort(9959)||!BoundPort(9960))
++if(!OwnedListener.Ready(game,BindAddress,new[]{5816})||!OwnedListener.Ready(login,BindAddress,new[]{9959,9960}))

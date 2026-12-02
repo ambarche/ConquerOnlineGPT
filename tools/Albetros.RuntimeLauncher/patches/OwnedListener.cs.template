@@ -1,0 +1,84 @@
+using System;
+using System.Diagnostics;
+using System.Net;
+using System.Runtime.InteropServices;
+using System.Threading;
+
+internal static class OwnedListener
+{
+    // Windows MIB_TCPTABLE_OWNER_PID, IPv4, listening sockets only.
+    [DllImport("iphlpapi.dll")]
+    private static extern uint GetExtendedTcpTable(IntPtr table, ref uint size,
+        [MarshalAs(UnmanagedType.Bool)] bool order, uint family, int tableClass, uint reserved);
+    internal static bool HasListener(int pid, string address, int port)
+    {
+        IPAddress ip;
+        if (pid <= 0 || port < 1 || port > 65535 ||
+            !IPAddress.TryParse(address, out ip) ||
+            ip.AddressFamily != System.Net.Sockets.AddressFamily.InterNetwork) return false;
+        uint expected = BitConverter.ToUInt32(ip.GetAddressBytes(),0);
+        uint size = 0;
+        uint status = GetExtendedTcpTable(IntPtr.Zero, ref size, false, 2, 3, 0);
+        if (status != 122) throw new InvalidOperationException("TCP ownership query unavailable.");
+        for (int attempt = 0; attempt < 3; attempt++)
+        {
+            if (size < 4 || size > 16 * 1024 * 1024) throw new InvalidOperationException("TCP table size invalid.");
+            uint capacity = size;
+            IntPtr buffer = Marshal.AllocHGlobal((int)capacity);
+            try
+            {
+                status = GetExtendedTcpTable(buffer, ref size, false, 2, 3, 0);
+                if (status == 122) continue;
+                if (status != 0) throw new InvalidOperationException("TCP ownership query failed.");
+                int count = Marshal.ReadInt32(buffer);
+                if (count < 0 || 4L + 24L * count > capacity) throw new InvalidOperationException("TCP table invalid.");
+                for (int i=0; i<count; i++)
+                {
+                    int off = 4 + i * 24;
+                    int state = Marshal.ReadInt32(buffer,off);
+                    uint local = unchecked((uint)Marshal.ReadInt32(buffer,off+4));
+                    int localPort = (Marshal.ReadByte(buffer,off+8)<<8) | Marshal.ReadByte(buffer,off+9);
+                    int owner = Marshal.ReadInt32(buffer,off+20);
+                    if (state==2 && local==expected && localPort==port && owner==pid) return true;
+                }
+                return false;
+            }
+            finally { Marshal.FreeHGlobal(buffer); }
+        }
+        throw new InvalidOperationException("TCP ownership table changed repeatedly.");
+    }
+    internal static bool Ready(Process child,string address,int[] ports)
+    {
+        if (child == null || child.HasExited || ports == null || ports.Length == 0) return false;
+        int pid = child.Id;
+        foreach (int port in ports) if (!HasListener(pid,address,port)) return false;
+        return !child.HasExited;
+    }
+    internal static bool WaitReady(Process child,string address,int[] ports,int timeoutMs,int pollMs)
+    {
+        if (timeoutMs < 1 || pollMs < 1) throw new ArgumentOutOfRangeException();
+        var clock = Stopwatch.StartNew();
+        do {
+            if (child == null || child.HasExited) return false;
+            if (Ready(child,address,ports)) return true;
+            long remaining = timeoutMs-clock.ElapsedMilliseconds;
+            if (remaining <= 0) break;
+            Thread.Sleep((int)Math.Min(pollMs,remaining));
+        } while (clock.ElapsedMilliseconds < timeoutMs);
+        return false;
+    }
+    internal static bool RequestGameStop(Process child,int timeoutMs)
+    {
+        if (child == null || child.HasExited) return true;
+        try {
+            child.StandardInput.WriteLine("/exit");
+            child.StandardInput.Flush();
+            return child.WaitForExit(timeoutMs);
+        } catch (InvalidOperationException) { return child.HasExited; }
+          catch (System.IO.IOException) { return child.HasExited; }
+    }
+}
+partial class Program {
+    static bool WaitOwnedPorts(Process child, params int[] ports)
+    { return OwnedListener.WaitReady(child,BindAddress,ports,120000,250); }
+}
