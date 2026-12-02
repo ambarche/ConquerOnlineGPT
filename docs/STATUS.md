@@ -1,3 +1,8 @@
+## Dragon 5095 private switch follow-up — HOST ADMIN ACTION REQUIRED (2026-12-02)
+
+- Both management connectors online and existing Hyper-V Connect window confirmed. Previous switch script exists (1300 bytes), but neither result JSON nor transcript exists. Non-elevated read-only CIM switch inventory returned no records, not proof of absence. Current host Administrators SID is deny-only; no Hyper-V administrators SID returned by targeted token check. No execution policy overrides configured; script failure cause not established.
+- No retry, elevation bypass, adapter attachment, disconnect or firewall changes. Switch creation remains UNVERIFIED and guest containment remains blocked. Owner action: in elevated Hyper-V Manager Virtual Switch Manager verify Dragon5095-PrivateTest, create as Private if absent, leave existing VM adapter untouched. Private switch alone does not isolate a dual-connected guest. Require actual elevated inventory and verified independent console/management path before further network configuration. No binary transfer/runtime or production changes.
+
 ## Dragon 5095 private switch preparation — ELEVATION RESULT UNVERIFIED (2026-12-02)
 
 - Owner confirmed direct Hyper-V Connect console access and authorized controlled isolation preserving remote management. Both connectors online at check. Host vmconnect process title confirms Conquer5517_test on AMBAROSKI. Host PowerShell non-elevated; Hyper-V adapter inventory denied.
