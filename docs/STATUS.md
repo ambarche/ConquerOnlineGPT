@@ -1,3 +1,9 @@
+## Dragon guest official VC++ x86 runtime — INSTALLED / VERIFIED (2026-12-02)
+
+- Owner approved existing UAC prompt. On Conquer5517test official installer log ends Exit code 0x0, restarting No; no installer or consent process remains. Registry HKLM/SOFTWARE/WOW6432Node/Microsoft/VisualStudio/14.0/VC/Runtimes/x86 Installed=1, Version=v14.52.37029.00. SysWOW64 MSVCP140.dll and VCRUNTIME140.dll both version 14.52.37029.0, ucrtbase.dll 10.0.26100.9711; all three PE machine 0x014C, Authenticode Valid. No reinstall or reboot needed.
+- Saved Evidence/x86-runtime-verification.json with signatures, versions and SHA256. Updated Evidence/staging-readiness.json SHA256 D9C3A51B03CD36A62C535CBE6D3F1CF93563D45CF7A46AF79AE3706940C48534; MissingRuntime empty, RuntimeDependenciesVerified=true, RuntimeVersion=14.52.37029.0. Client and Dragon staging directories remain empty. GuestIsolationQualified, ClientTrustQualified, BinaryTransferAuthorized, RuntimeAuthorized remain false. Previous outbound Allow / Internet evidence retained, not retested.
+- Next: establish approved containment with preserved management access and independent exact client security qualification before legacy executable transfer or runtime authorization. No client/loader execution, new builds, network/protection changes, live server/DB changes or third-party upload.
+
 ## Dragon guest official VC++ x86 redistributable — VERIFIED / UAC PENDING (2026-12-02)
 
 - Owner explicitly authorized official Microsoft x86 redistributable download/signature/install in Conquer5517test. Official Microsoft Learn latest supported redistributable page identifies https://aka.ms/vc14/vc_redist.x86.exe. Downloaded directly into C:/Conquer5095Qualification/Runtime/vc_redist.x86.exe, 6919464 bytes, version 14.52.37029.0, SHA256 7B0117E6E20E9E349029C000A8A2715A52CF37C15B6BB697B2908E8BC7066CDF. Authenticode Valid, Microsoft Corporation signer, verified before execution.
