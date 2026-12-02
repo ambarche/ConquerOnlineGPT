@@ -1,3 +1,9 @@
+## CoEmu 5095 Ambaroski — runtime execution support review (2026-12-02)
+
+- Owner clarified that actual in-game client login will be performed personally after server readiness. Server startup/containment acceptance remains mandatory; this is not a waiver of any gate.
+- Desktop Commander official Help Center confirms that an OpenAI safety-check rejection occurs before reaching the computer; a Windows Administrator token does not resolve that independent block. Official article: https://desktopcommander.app/help/troubleshooting/tool-call-blocked-by-safety-checks . The article describes a reviewed call flow still subject to ChatGPT safety checks and reporting suspected false positives. Separate support searches did not establish an official scoped Windows elevation workflow. Support entry: https://desktopcommander.app/help/support/ . Prior blocked wrapper not retried or routed around. No credentials requested, policy changes, builds, tests, imports, VM or startup performed.
+- Next prerequisite: resolve supported authorized execution access through support or obtain independently established authorized V4 runtime acceptance evidence. Preserve 39fd441 and V4 executable; do not produce more speculative builds/checkpoints while unchanged. HostContainmentQualified=false; RuntimeAllowed=false; startup NOT_RUN. Documentation and support clarification only, not functional progress.
+
 ## CoEmu 5095 Ambaroski — V4 runtime gate blocked; WFP evidence archived (2026-12-02)
 
 - Resumed a51a8fb, Ambaroski online, no VM. Read-only host inspection: protected supervisor SHA256 remains 6D8CE6DC6D53755632FF132091CC177438571B924ABD95C416404DBF0320CBDC (V3), V4 source/executable and build logs remain in evaluation workspace, Administrator=False, no GameServer/LoginServer/HostContainmentSupervisor process returned. No AppContainer acceptance evidence or previously blocked wrapper found.
