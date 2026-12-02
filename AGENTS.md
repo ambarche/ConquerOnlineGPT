@@ -125,6 +125,14 @@ start the following phase without explicit approval.
   exclude ManagedOpenSsl/libeay32 and legacy MSBuild. Output is compile-only,
   not permission to launch, transfer legacy binaries, or bypass guest and
   client trust or native protocol qualification. Preserve previous artifacts.
+  Owner-approved 2026-12-02 map expansion: one direct Roslyn x86 net48
+  GameServer compilation in isolated MapExpansionWorkspace, using the pinned
+  ManagedCrypto-CompileOnly source/reference manifest with only Structs/Map.cs
+  replaced by the reviewed 27-entry expansion (68 unique map IDs).
+  Preserve the 41-map GameServer and LoginServer binaries. Verify exact hashes,
+  no legacy MSBuild, analyzers, generators or target execution. Compile-only;
+  no server/client launch, legacy binary transfer, DB initialization/import,
+  protection/network changes or third-party distribution.
 - Check license evidence before copying code. Missing license is not permission.
   Keep author claims, filename labels and verified runtime facts distinct.
 - The assistant owns coding, builds, tests and technical troubleshooting. Do not
