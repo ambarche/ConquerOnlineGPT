@@ -1,3 +1,9 @@
+## Albetros + NewGeneration — owner direction / historical pairing recovery (2026-12-02)
+
+- Owner reports personally running Albetros Server with New Generation Conquer Client previously. Historical owner report, not independent evidence of the current 5987 artifact or native wire contract. Prioritize reconstructing the working combination from existing local source/client backups, endpoint/config and saved logs; no request to official Conquer Online as an engineering prerequisite for lawful local compatibility work. Existing trust, rights, platform, isolation and phase gates retained.
+- Baseline checkpoint 2a8dcbe: LoginServer compile PASS and isolated 5/5 fixture PASS; prior 44/44 synthetic results retained. No rebuild, runtime, network, database or protection changes in this documentation checkpoint. Native5987LiveEnabled=false; current native challenge/auth/redirect/world entry [UNVERIFIED]. CoEmu and modular core preserved.
+- Next exact action: read-only review of existing historical/current pairing evidence on Ambaroski (exact executable/source versions, config, endpoint and relevant handler/log differences), reuse the prior inventory, identify the first concrete discrepancy and smallest permitted repair/qualification; no speculation or repeated passing tests. Continue control required at checkpoint.
+
 ## Parallel Albetros + NewGeneration 5987 — fail-closed LoginServer COMPILE + isolated fixture PASS (2026-12-02)
 
 - Owner approved the single bounded compile-only integration of the staged connection repair. On Ambaroski reused the existing ServerIntegration-20261130 candidate sources and dependencies, copying only the selected build inputs to `ConnectFailClosed-CompileOnly-20261202`. Reviewed patched LoginServer.cs SHA256 B1E614D223644921742E1F41B8A2359F8505F1A7DB87DB18D08C95710AB8C020; previous candidate untouched. The existing native 5987 live gate remains false.

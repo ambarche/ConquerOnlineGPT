@@ -25,6 +25,26 @@ tests or analyses without cause. After a verified logical slice, update
 `STATUS.md`, record the next exact action and create a Git checkpoint; do not
 start the following phase without explicit approval.
 
+## Owner direction: restore Albetros + NewGeneration compatibility (2026-12-02)
+
+The owner reports personally running Albetros Server with New Generation Conquer
+Client successfully in the past. Treat this as owner-reported historical evidence,
+not a verified match to today's binaries or a completed current login. Prioritize
+reconstructing the known working pair from existing local source/client backups,
+configuration, inventories and saved logs. Do not require a message, request or
+confirmation from official Conquer Online as an engineering prerequisite for
+lawful local compatibility work. This does not waive applicable rights, trust,
+platform restrictions, isolation, authorized endpoints or phase gates. Do not
+repeat completed builds/fixtures, contact third parties, bypass protections or
+guess packet contracts. Current native 5987 challenge/auth/redirect and world
+entry remain [UNVERIFIED]; Native5987LiveEnabled stays false until qualified.
+Next: read-only comparison of the existing historical pair evidence against the
+current candidate (exact versions, config, endpoint, source handlers and saved
+logs); identify the first concrete discrepancy and the smallest permitted repair
+or qualification step. Keep CoEmu 5095 and the fresh modular core preserved; no
+final foundation or client selection. End each checkpoint with a working Continue
+control in chat, resuming from the first incomplete action.
+
 ## Owner-approved GPT + Owner Manual Execution (2026-12-02)
 
 For the CoEmu 5095 evaluation on Ambaroski, the owner explicitly approves
