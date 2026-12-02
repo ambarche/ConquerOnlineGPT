@@ -1,0 +1,24 @@
+# Scoped substitutions in prior compile-only Game inputs
+# The original Game/Login sources remain unchanged.
+--- Albetros.Game/Database/Database.cs
++++ SqlClosure-20261202/Database.cs
+@@ exact legacy LAST_INSERT_ID helper (no in-tree caller found) @@
+- var cmd = new MySqlCommand(MySqlCommandType.SELECT);
+- cmd.Command = "SELECT LAST_INSERT_ID() AS `last_id` FROM `" + tableName + "` LIMIT 1";
++ var cmd = MySqlCommand.LastInsertId(tableName);
+@@ title cleanup @@
+- var sql = string.Format("DELETE FROM title WHERE owner_id={0} AND (end_time!=0 AND UNIX_TIMESTAMP() > end_time)", entity.UID);
+- new MySqlCommand(MySqlCommandType.COMMAND).CMD(sql).Execute();
++ MySqlCommand.ExpireTitles(entity.UID).Execute();
+@@ title expiry @@
+- .Insert("end_time", time == 0 ? "0" : "UNIX_TIMESTAMP() + " + time)
++ .InsertTitleExpiry(time)
+--- Albetros.Game/Kernel.cs
++++ SqlClosure-20261202/Kernel.cs
+@@ both shutdown paths (two exact occurrences) @@
+- Kernel.WriteLine("Saved " + Clients.Count + " characters successfully");
++ MySqlHandler.Connections.RequireWritesSucceeded(); Kernel.WriteLine("Handler writes completed; character persistence not independently verified.");
+# Build Game and Login against newly built MySqlHandler.dll, actual pinned
+# active MySql.Data.dll, retained Core/Encryption, and new Game reference.
+# LAST_INSERT_ID helper deliberately rejects execution: original connection
+# scope is not established, no in-tree caller found. No arbitrary SQL API.
