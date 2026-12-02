@@ -108,6 +108,15 @@ start the following phase without explicit approval.
   not a runtime approval or distribution license. No server/client launch, DB
   changes, protection changes, live deployment, or third-party uploads. All
   runtime trust, rights, protocol and isolation gates remain mandatory.
+  Owner-directed 2026-12-02 CoEmu SQL/auth repair follow-up: compile the
+  revised RuntimeRepairWorkspace only, using the previously reviewed direct
+  Roslyn csc compiler and pinned references; preserve prior EXE outputs, no
+  legacy MSBuild, analyzers, generators or scripts. One compilation per server
+  after source manifest and zero-error metadata review; runtime remains gated.
+  The original compile-only authorization is consumed. This new bounded build
+  is the necessary consequence of the requested SQL/auth repair, not approval
+  to load unsigned legacy crypto or launch the server/client, create a database
+  on an existing server, change protections, or distribute third-party files.
 - Check license evidence before copying code. Missing license is not permission.
   Keep author claims, filename labels and verified runtime facts distinct.
 - The assistant owns coding, builds, tests and technical troubleshooting. Do not
