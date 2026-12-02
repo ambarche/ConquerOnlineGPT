@@ -117,6 +117,14 @@ start the following phase without explicit approval.
   is the necessary consequence of the requested SQL/auth repair, not approval
   to load unsigned legacy crypto or launch the server/client, create a database
   on an existing server, change protections, or distribute third-party files.
+  Owner-directed 2026-12-02 CoEmu managed crypto qualification: one direct
+  Roslyn x86 net48 compilation of ManagedCryptoWorkspace GameServer only,
+  after zero-error semantic review and independent reference/streaming tests.
+  Reuse prior LoginServer artifact unchanged. Use the exact MIT BouncyCastle
+  2.3.1 reference and isolated 64-byte compatibility adaptation with notice;
+  exclude ManagedOpenSsl/libeay32 and legacy MSBuild. Output is compile-only,
+  not permission to launch, transfer legacy binaries, or bypass guest and
+  client trust or native protocol qualification. Preserve previous artifacts.
 - Check license evidence before copying code. Missing license is not permission.
   Keep author claims, filename labels and verified runtime facts distinct.
 - The assistant owns coding, builds, tests and technical troubleshooting. Do not
