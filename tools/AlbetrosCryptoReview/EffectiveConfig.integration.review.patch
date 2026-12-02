@@ -1,0 +1,37 @@
+--- a/Program.cs
++++ b/Program.cs
+@@ -50,6 +50,27 @@ partial class Program {
+    VerifyPrivateFiles();
+  }
++ static void VerifyEffectiveConfig(string role){
++   var dir=RuntimeDir(role);
++   var cfg=Path.Combine(dir,"config_"+Environment.MachineName+".cfg");
++   if(!File.Exists(cfg))cfg=Path.Combine(dir,"config_default.cfg");
++   var expected=new Dictionary<string,string>(StringComparer.Ordinal){
++     {"Database.Host","127.0.0.1"},{"Database.User",User},{"Database.Name",Db},{"Game.IP",BindAddress}};
++   var seen=new HashSet<string>(StringComparer.Ordinal);
++   foreach(var line in File.ReadLines(cfg)){
++     if(line.Length==0||line.StartsWith("//",StringComparison.Ordinal))continue;
++     int delimiter=line.IndexOf(" = ",StringComparison.Ordinal);
++     if(delimiter<0)continue;
++     var prefix=line.Substring(0,delimiter).Split(':');
++     if(prefix.Length<2)throw new InvalidOperationException("Malformed effective configuration: "+role);
++     string value;
++     if(!expected.TryGetValue(prefix[1],out value))continue;
++     if(prefix.Length!=2||!String.Equals(prefix[0],"String",StringComparison.OrdinalIgnoreCase)||
++        !seen.Add(prefix[1])||!String.Equals(line.Substring(delimiter+3).Trim(),value,StringComparison.Ordinal))
++       throw new InvalidOperationException("Effective configuration mismatch: "+role+" "+prefix[1]);
++   }
++   if(seen.Count!=expected.Count)throw new InvalidOperationException("Incomplete effective configuration: "+role);
++ }
+  static Process Launch(string role,string password){var dir=Path.Combine(Runtime,"Albetros."+role,@"bin\Debug");var exe=PrivateMode?PrivateExe(role):Path.Combine(dir,"Albetros."+role+".exe");if(!File.Exists(exe)||!File.Exists(Path.Combine(dir,Environment.MachineName+".cfg.xml"))||!File.Exists(exe+".config"))throw new Exception("Missing runtime configuration: "+role);
+- var cfg=Path.Combine(dir,"config_default.cfg");File.WriteAllLines(cfg,new[]{"String:Database.Host = 127.0.0.1","String:Database.User = "+User,"String:Database.Pass = local-environment","String:Database.Name = "+Db,"String:Game.IP = "+BindAddress},new UTF8Encoding(false));
++ VerifyEffectiveConfig(role);
+  var info=new ProcessStartInfo(exe){WorkingDirectory=dir,UseShellExecute=false,RedirectStandardOutput=true,RedirectStandardError=true,CreateNoWindow=true};
+  if(PrivateMode)info.EnvironmentVariables["ALBETROS_PRIVATE_BIND_IP"]=BindAddress;else info.EnvironmentVariables.Remove("ALBETROS_PRIVATE_BIND_IP");
+@@ -72,4 +93,5 @@ partial class Program {
+  static bool Run(string verifiedRoot=null){Console.Title="Albetros - Start Login and Game";try{
+  if(new[]{9959,9960,5816}.Any(Port))throw new Exception("A target port is already occupied. Existing services untouched.");
++ VerifyEffectiveConfig("Game");VerifyEffectiveConfig("Login");
+  Console.WriteLine("Local Albetros startup. Existing database and probe account remain unchanged.");
+  // Retain the original root authorization and read-only schema checks.
