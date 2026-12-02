@@ -1,3 +1,7 @@
+## Active owner priority — ORIGINAL FIRST – PLAYABLE SERVER (2026-12-02)
+
+The owner explicitly redirects the current Albetros/New Generation evaluation to actual Game/Login startup, account login, character creation/selection and world entry. Reuse the existing original startup owner, source, configurations and historical runtime evidence first. Stop additional shutdown improvements, synthetic fixtures, compile-only rebuilds and manifest expansion unless necessary to resolve a specific evidenced blocker on this path. Do not count builds or documentation as playable progress. Do not select a final foundation/client, discard the modular core, or authorize deployment by this priority change. Existing trust, rights, containment, database, endpoint and protocol gates remain mandatory; Support case #21716599 stays open. Never reproduce or circumvent a blocked operation. RuntimeAllowed=false and Native5987LiveEnabled=false until independently qualified and specifically authorized.
+
 # Classic Evolution — persistent project instructions
 
 The current user-approved gameplay specification is `docs/PROJECT_SPEC.md`.
