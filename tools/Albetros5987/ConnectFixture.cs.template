@@ -1,0 +1,87 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+
+internal interface IClientWrapper { object Client { get; } }
+internal sealed class InitialWrapper : IClientWrapper
+{
+    public object Client { get; } = new object();
+}
+internal struct PasswordSeedPacket
+{
+    private int value;
+    public PasswordSeedPacket(int seed) { value = seed; }
+    // Synthetic test value only; no native packet serialization.
+    public int Size { get { return sizeof(int); } }
+}
+internal sealed unsafe class Player : IClientWrapper
+{
+    public static string Fault;
+    public static int Sends, Attempts;
+    public static readonly List<string> Phases = new List<string>();
+    public object Client { get; private set; }
+    public int PasswordSeed;
+    public Player(object client)
+    {
+        if (Fault == "constructor") throw new InvalidOperationException("fixture private detail");
+        Client = client;
+    }
+    public void TraceLogin(string phase, int a, int b)
+    {
+        if (Fault == phase) throw new IOException("fixture private detail");
+        Phases.Add(phase);
+    }
+    public void Send(PasswordSeedPacket* seed, int length)
+    {
+        Attempts++;
+        if (Fault == "send") throw new IOException("fixture private detail");
+        if (seed == null || length != sizeof(int)) throw new InvalidOperationException("stub contract");
+        Sends++;
+    }
+    public static void Reset(string fault)
+    {
+        Fault = fault; Sends = 0; Attempts = 0; Phases.Clear();
+    }
+}
+internal abstract class AsyncServer
+{
+    public abstract bool OnClientConnect(ref IClientWrapper client);
+}
+internal sealed unsafe class LoginServer : AsyncServer
+{
+// INSERT_EXACT_METHOD
+}
+internal static class ConnectFixture
+{
+    private static int failures;
+    private static void Run(string label, string fault, bool expected, int attempts, int sends, string phases, bool originalRetained)
+    {
+        Player.Reset(fault);
+        IClientWrapper client = new InitialWrapper();
+        IClientWrapper original = client;
+        TextWriter output = Console.Out;
+        var log = new StringWriter();
+        bool actual;
+        try { Console.SetOut(log); actual = new LoginServer().OnClientConnect(ref client); }
+        finally { Console.SetOut(output); }
+        string text = log.ToString();
+        bool diagnostics = expected ? text.Length == 0 : text.StartsWith("LOGIN_CONNECT_ERROR ", StringComparison.Ordinal)
+            && !text.Contains("fixture private detail");
+        bool seed = !(client is Player) || (((Player)client).PasswordSeed >= 100000 && ((Player)client).PasswordSeed < 90000000);
+        bool pass = actual == expected && Player.Attempts == attempts && Player.Sends == sends
+            && String.Join(",", Player.Phases) == phases && Object.ReferenceEquals(client, original) == originalRetained
+            && diagnostics && seed;
+        Console.WriteLine(label + "=" + (pass ? "PASS" : "FAIL"));
+        if (!pass) failures++;
+    }
+    public static int Main()
+    {
+        Run("success", null, true, 1, 1, "connect,seed_sent", false);
+        Run("constructor_failure", "constructor", false, 0, 0, "", true);
+        Run("pre_send_trace_failure", "connect", false, 0, 0, "", false);
+        Run("seed_send_failure", "send", false, 1, 0, "connect", false);
+        Run("post_send_trace_failure", "seed_sent", false, 1, 1, "connect", false);
+        Console.WriteLine("TOTAL=" + (5 - failures) + "/5");
+        return failures == 0 ? 0 : 1;
+    }
+}
