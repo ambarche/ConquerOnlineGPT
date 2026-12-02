@@ -303,7 +303,25 @@ static void appFixture(size_t roleIndex){
     const auto& role=roles[roleIndex];
     Sid sid;HRESULT hr=CreateAppContainerProfile(role.name,role.name,L"Classic Evolution local qualification",nullptr,0,&sid.p);
     check(SUCCEEDED(hr),"profile creation failed or profile already exists");
-    struct Profile { const wchar_t* name; ~Profile(){DeleteAppContainerProfile(name);} } profile{role.name};
+    // Only remove a profile created by this invocation, after worker exit is observed.
+    struct Profile {
+        const wchar_t* name;
+        bool owned=true, workerStopped=true;
+        HRESULT remove() {
+            owned=false;
+            HRESULT result=DeleteAppContainerProfile(name);
+            if(result!=S_OK)fprintf(stderr,"APP_PROFILE_DELETE_FAILED hr=0x%08lX\n",static_cast<unsigned long>(result));
+            return result;
+        }
+        ~Profile() {
+            if(!owned)return;
+            if(workerStopped) {
+                HRESULT result=remove();
+                if(result==S_OK)fprintf(stderr,"APP_PROFILE_CLEANUP_ON_FAILURE_OK\n");
+            }else fprintf(stderr,"APP_PROFILE_RETAINED_WORKER_EXIT_UNCONFIRMED\n");
+        }
+    } profile{role.name};
+    {
     SECURITY_CAPABILITIES caps={};caps.AppContainerSid=sid.p;
     Handle job;job.h=CreateJobObjectW(nullptr,nullptr);check(job.h!=nullptr,"job create");
     JOBOBJECT_EXTENDED_LIMIT_INFORMATION lim={};lim.BasicLimitInformation.LimitFlags=JOB_OBJECT_LIMIT_ACTIVE_PROCESS|JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;lim.BasicLimitInformation.ActiveProcessLimit=1;
@@ -316,14 +334,27 @@ static void appFixture(size_t roleIndex){
     // Empty environment prevents inheritance of operator/DB credentials.
     wchar_t environment[2]={0,0};
     check(CreateProcessW(image,cmd,nullptr,nullptr,FALSE,EXTENDED_STARTUPINFO_PRESENT|CREATE_SUSPENDED|CREATE_UNICODE_ENVIRONMENT|CREATE_NO_WINDOW,environment,L"C:\\Program Files\\ClassicEvolution-GMTest5095-Probe",&si.StartupInfo,&pi)!=FALSE,"app worker creation");
+    profile.workerStopped=false;
     Handle child;child.h=pi.hProcess;Handle thread;thread.h=pi.hThread;
-    BOOL inJob=FALSE;check(IsProcessInJob(child.h,job.h,&inJob)&&inJob,"app job membership");
-    verifyAppToken(child.h,sid.p);
-    check(ResumeThread(thread.h)==1,"worker resume");
-    if(WaitForSingleObject(child.h,5000)!=WAIT_OBJECT_0){
-        CloseHandle(job.h);job.h=nullptr;WaitForSingleObject(child.h,5000);throw std::runtime_error("fixture timeout");
+    try {
+        BOOL inJob=FALSE;check(IsProcessInJob(child.h,job.h,&inJob)&&inJob,"app job membership");
+        verifyAppToken(child.h,sid.p);
+        check(ResumeThread(thread.h)==1,"worker resume");
+        check(WaitForSingleObject(child.h,5000)==WAIT_OBJECT_0,"fixture wait failed or timed out");
+        profile.workerStopped=true;
+        DWORD exit=0;check(GetExitCodeProcess(child.h,&exit)&&exit==90,"app fixture exit");
+    }catch(...) {
+        if(!profile.workerStopped){
+            // Kill-on-close is already configured. Keep the process handle as the exit witness.
+            if(CloseHandle(job.h))job.h=nullptr;
+            else fprintf(stderr,"APP_JOB_CLOSE_FAILED code=%lu\n",GetLastError());
+            profile.workerStopped=WaitForSingleObject(child.h,5000)==WAIT_OBJECT_0;
+        }
+        throw;
     }
-    DWORD exit=0;check(GetExitCodeProcess(child.h,&exit)&&exit==90,"app fixture exit");
+    } // close thread, process and job handles before profile removal
+    check(profile.remove()==S_OK,"app profile cleanup not accepted");
+    wprintf(L"APP_PROFILE_DELETE_API_OK role=%zu\n",roleIndex);
     wprintf(L"APP_TOKEN_JOB_FIXTURE_PASS role=%zu\n",roleIndex);
 }
 
