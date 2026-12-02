@@ -1,0 +1,24 @@
+# Candidate preflight / rollback / startup qualification — REVIEW ONLY
+Parent: 29fc562. Support case #21716599 open. RuntimeAllowed=false; Native5987LiveEnabled=false.
+
+## Current evidence and hard blockers
+- Local candidate manifest SHA256 D869A44F499129AE982F25F643CBB802202EE28DBD82401FC9C1909CA10B9463; 26/26 offline hash verification passed. Static metadata: 133 unchanged edges; this is not complete dynamic closure.
+- Both existing handler machine configuration profiles match the candidate's required recovery host/schema/user. Existing Game.IP is not loopback. NHibernate connection string generic parsing does not resolve required endpoint/schema/user/TLS fields. No values or credentials exported; no config copied.
+- Existing NHibernate machine configs request NHibernate.ByteCode.LinFu.ProxyFactoryFactory, NHibernate.ByteCode.LinFu. The candidate excludes both NHibernate.ByteCode.LinFu.dll and its LinFu.DynamicProxy.dll dependency. Existing local metadata identity of NHibernate reference matches candidate 3.0.0.4000. Local LinFu.DynamicProxy identity 1.0.4.18998, token 62a6874124340d6e, SHA256 4CE1AEEE7D072A48E5983D5A87ED7E7B4FC4140FBB864C06C4A79512812ECB6D; only mscorlib 2.0 reference observed. Existing NHibernate.ByteCode.LinFu SHA256 D041C9E7F7BC1A35A2E4CCEEF991C536CCC2C4163E119A9AFC80D8E0F05EA222. No copying, binding, execution, trust or distribution approval.
+- Actual DB account plugin/grants/TLS negotiation, recovery data fingerprint, CLR binding, NPC engine/thread safety, executable trust, containment and native 5987 wire contracts remain unverified.
+
+## Offline acceptance sequence
+1. Preserve previous candidate and active directory unchanged. Use the review-only verifier with independently pinned manifest, ordinary non-reparse files and exact artifact count. Review-only hash pass does not authorize execution.
+2. Resolve dynamic proxy provenance, license, trust, exact identities and transitive dependencies under the existing owner. Qualify all required resources/scripts and supported configuration schema. Rebuild the complete candidate manifest only if a dependency/source/config changes. Do not copy unqualified binaries.
+3. Verify both ORM and handler target the same dedicated recovery schema/user/loopback endpoint, supported TLS and allowed auth plugin; scope and credentials kept local. Obtain read-only evidence of grants and auth only in a separately authorized environment. No database changes or connection in this checkpoint.
+4. Before any startup: independently qualify approved containment, executable trust, endpoint restrictions, database rollback/restore evidence, and supervisor ownership. The open Support case does not confer an exception. No workaround or reproduction of the blocked operation.
+5. Only after all gates pass and owner gives separate explicit authorization: prepare a new disposable isolated runtime directory and recovery DB snapshot; validate ports and process ownership; use existing approved launcher/supervisor path. No Main or public listener. Start Game then Login as required by existing owner, verify startup logs, binding and DB identity, then native client trust/handshake, character round trip and world entry. Port readiness is not acceptance. This is a future gated plan, not an instruction to execute now.
+6. For shutdown, stop Login admission first, then Game, and require nonce/role/PID receipt plus successful exit. Receipt reports completed calls, not independent durability. Read back state in authorized recovery test; record failure if receipt absent, timeout, persistence barrier failure, or state mismatch.
+
+## Rollback and stop conditions
+- Current checkpoint has no deployment to roll back. Preserve all previous candidate directories, active launcher pins, original binaries and live DB.
+- Future authorized startup must use disposable candidate files and separate recovery database snapshot. Stop only owned processes with verified identities. No success on missing receipt or unconfirmed save. No forced kill as a successful persistence path; if drain fails, record state and seek approved recovery procedure.
+- Restore prior approved file set/config pins from verified snapshot; restore only isolated recovery data via the existing authorized backup/restore procedure when separately approved. Never overwrite or wipe Main/live DB. Record before/after hashes, DB identity, actual test results and residuals.
+- Stop on a trust/rights/containment/endpoint mismatch, unexpected DB identity, port conflict, missing dynamic dependency, missing receipt, failure or uncertainty. Do not relax controls.
+
+Next bounded work: qualify the two existing proxy assemblies and resolve actual NHibernate configuration contract using read-only source and supported local configuration; no activation. Independently review NPC engine scope/thread lifetime and shutdown receipt limitations. Support #21716599 remains open.

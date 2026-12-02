@@ -1,0 +1,98 @@
+﻿{
+    "handlerRequired":  {
+                            "host":  "127.0.0.1",
+                            "schema":  "albetros_recovery_task02_20261129",
+                            "tls":  "Required",
+                            "user":  "albetros_recovery_local"
+                        },
+    "roles":  [
+                  {
+                      "handlerScope":  {
+                                           "userMatches":  true,
+                                           "gameIpLoopback":  false,
+                                           "databaseMatches":  true,
+                                           "hostMatches":  true
+                                       },
+                      "nhibernate":  {
+                                         "propertyNames":  [
+                                                               "connection.connection_string",
+                                                               "connection.driver_class",
+                                                               "dialect",
+                                                               "proxyfactory.factory_class"
+                                                           ],
+                                         "explicitRequiredTls":  false,
+                                         "loopback":  false,
+                                         "recoveryDb":  false,
+                                         "dialect":  "NHibernate.Dialect.MySQLDialect",
+                                         "driver":  "NHibernate.Driver.MySqlDataDriver",
+                                         "recoveryUser":  false,
+                                         "genericParse":  "EXPECTED_FIELDS_NOT_RESOLVED",
+                                         "proxy":  "NHibernate.ByteCode.LinFu.ProxyFactoryFactory, NHibernate.ByteCode.LinFu"
+                                     },
+                      "configurationCopied":  false,
+                      "existingRoleExeConfigSha256":  "4CF8ADD051822226E6750F3630BBAA48403530E97F6D79728CA47DEB0B2F2B2C",
+                      "role":  "Game"
+                  },
+                  {
+                      "handlerScope":  {
+                                           "userMatches":  true,
+                                           "gameIpLoopback":  false,
+                                           "databaseMatches":  true,
+                                           "hostMatches":  true
+                                       },
+                      "nhibernate":  {
+                                         "propertyNames":  [
+                                                               "connection.connection_string",
+                                                               "connection.driver_class",
+                                                               "dialect",
+                                                               "proxyfactory.factory_class"
+                                                           ],
+                                         "explicitRequiredTls":  false,
+                                         "loopback":  false,
+                                         "recoveryDb":  false,
+                                         "dialect":  "NHibernate.Dialect.MySQLDialect",
+                                         "driver":  "NHibernate.Driver.MySqlDataDriver",
+                                         "recoveryUser":  false,
+                                         "genericParse":  "EXPECTED_FIELDS_NOT_RESOLVED",
+                                         "proxy":  "NHibernate.ByteCode.LinFu.ProxyFactoryFactory, NHibernate.ByteCode.LinFu"
+                                     },
+                      "configurationCopied":  false,
+                      "existingRoleExeConfigSha256":  "4CF8ADD051822226E6750F3630BBAA48403530E97F6D79728CA47DEB0B2F2B2C",
+                      "role":  "Login"
+                  }
+              ],
+    "actualGrants":  "UNVERIFIED_NO_DB",
+    "actualAccountAuthPlugin":  "UNVERIFIED_NO_DB",
+    "supportCase":  "21716599 OPEN",
+    "state":  "BLOCKED_CONFIGURATION_AND_DYNAMIC_DEPENDENCY",
+    "runtimeAllowed":  false,
+    "noCredentialsExported":  true,
+    "native5987LiveEnabled":  false,
+    "proxy":  {
+                  "identity":  "NHibernate.ByteCode.LinFu, Version=3.0.0.4000, Culture=neutral, PublicKeyToken=aa95f207798dfdb4",
+                  "inCandidate":  false,
+                  "sha256":  "D041C9E7F7BC1A35A2E4CCEEF991C536CCC2C4163E119A9AFC80D8E0F05EA222",
+                  "rightsAndTrust":  "UNVERIFIED",
+                  "references":  [
+                                     {
+                                         "reference":  "NHibernate, Version=3.0.0.4000, Culture=neutral, PublicKeyToken=aa95f207798dfdb4",
+                                         "name":  "NHibernate",
+                                         "stagedFilePresent":  true,
+                                         "localFilePresent":  true
+                                     },
+                                     {
+                                         "reference":  "LinFu.DynamicProxy, Version=1.0.4.18998, Culture=neutral, PublicKeyToken=62a6874124340d6e",
+                                         "name":  "LinFu.DynamicProxy",
+                                         "stagedFilePresent":  false,
+                                         "localFilePresent":  true
+                                     },
+                                     {
+                                         "reference":  "mscorlib, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+                                         "name":  "mscorlib",
+                                         "stagedFilePresent":  false,
+                                         "localFilePresent":  false
+                                     }
+                                 ],
+                  "staged":  false
+              }
+}

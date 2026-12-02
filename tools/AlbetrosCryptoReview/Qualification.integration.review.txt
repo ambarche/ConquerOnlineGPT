@@ -1,0 +1,63 @@
+Review-only integration delta. Parent 29fc562. No activation; original files untouched.
+--- prior/Game/Kernel.cs
++++ candidate/Game/Kernel.cs
+@@ -188 +188,7 @@ namespace Albetros.Game
+-                    if (line == null) continue;
++                    if (line == null) { HandleConsoleCommand(new[]{"/quit"}); return; }
++                    string nonce;
++                    if (ShutdownAck.TryRequest(line, out nonce))
++                    {
++                        try { ShutdownAndSave(); ShutdownAck.Emit("Game", nonce); Environment.Exit(0); }
++                        catch (Exception error) { Environment.ExitCode = 1; Kernel.WriteLine(error); return; }
++                    }
+@@ -476,0 +483 @@ namespace Albetros.Game
++                        try { if (Handler.runtime != null) Handler.runtime.Shutdown(); } catch (Exception e) { errors.Add(e); }
+--- prior/Game/Handlers/Npc.cs
++++ candidate/Game/Handlers/Npc.cs
+@@ -1 +1 @@
+-´╗┐using System;
++using System;
+@@ -28 +28 @@ namespace Albetros.Game
+-        public static ScriptScope scope = null;
++        
+@@ -942 +942 @@ namespace Albetros.Game
+-                    scope = engine.CreateScope();
++                    var scope = engine.CreateScope();
+@@ -1257 +1257 @@ namespace Albetros.Game
+-                    catch { }
++                    catch (Exception error) { Kernel.WriteLine(error); return; }
+@@ -1262 +1262 @@ namespace Albetros.Game
+-                        runtime.Shutdown();
++                        
+@@ -1267 +1267 @@ namespace Albetros.Game
+-                        runtime.Shutdown();
++                        
+--- prior/Login/Kernel.cs
++++ candidate/Login/Kernel.cs
+@@ -44 +44,2 @@ namespace Albetros.Login
+-                if (line == null || line.Trim().Equals("/quit", StringComparison.OrdinalIgnoreCase))
++                string nonce; bool requested = ShutdownAck.TryRequest(line, out nonce);
++                if (requested || line == null || line.Trim().Equals("/quit", StringComparison.OrdinalIgnoreCase))
+@@ -55 +56 @@ namespace Albetros.Login
+-                        Environment.ExitCode = 0;
++                        if (requested) ShutdownAck.Emit("Login", nonce); Environment.ExitCode = 0;
+--- prior/Launcher/Program.cs
++++ candidate/Launcher/Program.cs
+@@ -20 +20 @@ class Program {
+- static readonly List<Process> Children=new List<Process>(); static readonly Dictionary<string,Process> RoleChildren=new Dictionary<string,Process>(StringComparer.Ordinal);
++ static readonly List<Process> Children=new List<Process>(); static readonly Dictionary<string,Process> RoleChildren=new Dictionary<string,Process>(StringComparer.Ordinal); static readonly Dictionary<string,Albetros.Core.ShutdownReceipt> Receipts=new Dictionary<string,Albetros.Core.ShutdownReceipt>(StringComparer.Ordinal);
+@@ -59 +59 @@ class Program {
+- if(!proc.Start())throw new Exception(role+" could not start");Children.Add(proc);RoleChildren.Add(role,proc);proc.BeginOutputReadLine();proc.BeginErrorReadLine();Log(role+" PID "+proc.Id);return proc;}
++ if(!proc.Start())throw new Exception(role+" could not start");Children.Add(proc);RoleChildren.Add(role,proc);var receipt=new Albetros.Core.ShutdownReceipt();Receipts.Add(role,receipt);proc.OutputDataReceived+=(sender,eventArgs)=>receipt.Observe(eventArgs.Data);proc.BeginOutputReadLine();proc.BeginErrorReadLine();Log(role+" PID "+proc.Id);return proc;}
+@@ -67 +67 @@ class Program {
+-     int count=OfflineCandidateManifest.Verify(args[1],args[2],"5F71DB91C330B406F87D5A59DC97D0D9555DF4AFF5B60B6E5F39E40836B182C1",26);
++     int count=OfflineCandidateManifest.Verify(args[1],args[2],"D869A44F499129AE982F25F643CBB802202EE28DBD82401FC9C1909CA10B9463",26);
+@@ -77 +77 @@ class Program {
+-       child.StandardInput.WriteLine("/quit");
++       child.StandardInput.WriteLine(Receipts[role].Begin(role,child.Id));
+@@ -79 +79 @@ class Program {
+-       if(!child.WaitForExit(45000)){Log(role+" SHUTDOWN_TIMEOUT; no forced kill");return false;}
++       if(!Receipts[role].WaitForExitAndReceipt(child,45000)){Log(role+" SHUTDOWN_UNCONFIRMED; no forced kill");return false;} return true;
+@@ -81 +81 @@ class Program {
+-     return child.ExitCode==0;
++     return false; // Exit without a receipt for this request is unconfirmed.
