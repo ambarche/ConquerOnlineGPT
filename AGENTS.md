@@ -98,8 +98,9 @@ start the following phase without explicit approval.
   subsequent builds or runtime qualification require their own bounded approval.
   Owner-approved bounded CoEmu 5095 compile-only scope (2026-12-02): one
   direct Microsoft Roslyn csc compilation per LoginServer and GameServer
-  (one response-file formatting correction permitted after CS2021, before
-  compilation; no source or reference changes) from
+  (CS2021 response-file formatting correction and one CS8357 correction
+  to /deterministic- for original wildcard AssemblyVersion attributes are
+  within this compile-only scope; no source or reference changes) from
   the isolated RepairWorkspace, with the exact 108 source hashes and 133
   reference hashes recorded in BuildPlan, no legacy MSBuild, scripts, analyzers,
   generators or third-party assembly execution. Original crypto DLL is metadata
