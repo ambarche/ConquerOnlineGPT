@@ -1,3 +1,9 @@
+## Dragon Release x86 isolated build workspace — PREPARED (2026-12-02)
+
+- Owner explicitly requested build preparation separately from client launch. On Ambaroski created D:/CQ GPT/ClientCandidates/DragonDependencyReview-20261202/Release-x86-Workspace; copied 55 original source/config/document files, verified 55/55 SHA256 equality and generated source-manifest.json. Original Dragon source remains untouched. No client files staged.
+- Reused previously verified exact NuGet archives; checked staging integrity against recorded hashes, screened archive paths and executable/script extensions, extracted as data into workspace src/packages. Detours.4.0.1: 15 entries; nlohmann.json.3.10.4: 7 entries. All four expected targets/header/x86 library checks PASS. Existing MSBuild.exe path confirmed. No package targets imported or legacy compilation executed.
+- Preparation completed only. Prior AGENTS.md legacy build restriction and 5615 revoked certificate remain; isolated workspace is not a compiled or qualified launcher. No loader/client execution, server/DB changes, protection changes, source/dependency upload, or V4 integration. Next action: resolve authorization for a reviewed isolated compile under the project build gate; do not repeat source staging/compiler/package qualification. VM offline.
+
 ## Dragon original 5615 executable provenance — VERIFIED MATCH / TRUST BLOCKED (2026-12-02)
 
 - Reused earlier 5615 qualification and local patch archive; no repeat compiler/dependency tests or client downloads. Ambaroski online, VM offline. Preserved read-only 5615 executable hashes match active copy and prior STATUS evidence. TQArchive historical installer list has 5611 then 5639, no standalone 5615; official archived download page lists 5611. Community guide lists 5615 but not independent trusted binary evidence.
