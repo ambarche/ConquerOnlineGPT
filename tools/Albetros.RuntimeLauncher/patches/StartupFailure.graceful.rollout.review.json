@@ -1,0 +1,13 @@
+{
+  "state": "GRACEFUL_SIDE_BY_SIDE_STAGED_NOT_ACTIVATED",
+  "candidate": "StartAlbetros.StartupFailure.Graceful.exe",
+  "candidateSha256": "90C6CF0A8ADD079828CB533D97029195F25603C5AD6FD15EB56FA8D4E64F221A",
+  "configSha256": "ED69094506A7B578347CAB3129148D7C546B9464A7BB98A0E857D02053C47F6E",
+  "originalSha256": "B5B39B0C4D752229258AD72A7DBF8AA744731A88F46699252FD5F5FC7D5904CC",
+  "baseManifestSha256": "8C132B833CDCFEA894A1AD328F13120801F3954712F3B99E4530F7447B7ABEC6",
+  "launcherDependencyPinsMatched": 14,
+  "legacyDependencyTrustQualified": false,
+  "databaseIsolationQualified": false,
+  "startupAllowed": false,
+  "rollback": "Original launcher and config retained; no overwrite."
+}
