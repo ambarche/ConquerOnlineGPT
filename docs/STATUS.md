@@ -1,3 +1,8 @@
+## CoEmu 5095 host DB provisioning — OWNER AUTHENTICATION REQUIRED (2026-12-02)
+
+- Owner approved 4004-row import on Ambaroski dedicated 3307 instance only. Direct read-only check confirms 127.0.0.1:3307 PID 1768, existing ::3306 PID 6620 unchanged; application data/coemu5095_gmtest absent. Secure initialization preserved, startup-evidence.json present. No existing admin credential/session available for authorized automated import; no credential log content read or exported, no retry/bypass of earlier blocked provisioning automation.
+- Standard owner interactive login to installed Oracle mysql.exe with --no-defaults --protocol=TCP --host=127.0.0.1 --port=3307 --user=root --password --connect-expired-password; use only dedicated Host68-DBReview initialization log privately, not VM or live DB credentials. Rotate expired password locally, verify @@port and @@datadir before any schema/account changes. MySQL official initial account docs https://dev.mysql.com/doc/refman/8.4/en/default-privileges.html. Application provisioning/import remains NOT_RUN; exact reviewed Runtime68-PackageReview/Database files ready. No new builds, database changes, existing service changes or game runtime execution.
+
 ## CoEmu 5095 independent Ambaroski MySQL review instance — INITIALIZED / LOOPBACK STARTED (2026-12-02)
 
 - Owner explicitly requested switching database work to Ambaroski after guest manual administrator login failures (1130 TCP and 2038 Shared Memory, owner screenshots). New independent host DB review instance, not a retry or bypass of blocked guest account-provisioning operation. Guest DB/data and 68-map SQL staging untouched. Host existing MySQL port 3306 listener PID 6620 observed unchanged throughout; no existing service/DB/account/config changed.
