@@ -1,3 +1,9 @@
+## Dragon 5095 guest access restored — ONLINE / ISOLATION UNVERIFIED (2026-12-02)
+
+- Owner reported VM online; Desktop Commander confirms Ambaroski and Conquer5517test online, two actual guest read-only PowerShell commands completed exit 0. Guest hostname Conquer5517test, Microsoft Virtual Machine, Defender antivirus and real-time protection enabled, signature update 2026-12-01, all three firewall profiles enabled. Ethernet active with IPv4 default route through 172.19.224.1; containment and effective outbound policy not verified.
+- Existing C:/Conquer5987Qualification contains Probe; C:/CCE-GMTest-faf9d558 contains prior first-party GMTest staging. No C:/Conquer5095Qualification or matching Dragon/5095/5087/5615 desktop/downloads entry found in inspected paths. No exhaustive disk search claimed.
+- Existing verified host Dragon package and 5095 archive dependency comparisons retained. Windows Sandbox alternative parked while VM accessible. Next: verify approved isolated guest configuration and safe staging plan; complete independent client security/rights qualification before runtime approval. No client/loader transfer or execution, no firewall/network/protection change, no server/DB changes or third-party upload.
+
 ## Dragon 5095 alternate isolation environment discovery — HOST FEATURES VERIFIED (2026-12-02)
 
 - Ambaroski online, Conquer5517test connector remains offline. Reused prior package, dependency archive equality and host protection evidence; no repeated client or compiler tests. Read-only Win32_OptionalFeature query confirms Microsoft-Hyper-V-All and Containers-DisposableClientVM InstallState=1 (enabled). WindowsSandbox.exe exists and Authenticode Valid. Host services vmms, vmcompute and hns running; one vmwp and one vmmem process observed, identity of guest not established. VirtualBox/VMware tools not found at checked standard paths.
