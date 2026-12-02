@@ -1,0 +1,753 @@
+{
+  "state": "COMPILE_ONLY_SMAP_BUILD_PASS_NOT_ACTIVATED",
+  "runtimeAllowed": false,
+  "localCompilerManifestSha256": "DDE8B0A71E0372C1B302331A0A791D9EF3C0DF44ED4C7E02E2FD4E22AA6A4674",
+  "compilerSha256": "350DB33BC41F37D768C4E2392231402F9BBA596F1761FBA350B2068B78E75DA1",
+  "sourceCount": 147,
+  "referenceCount": 26,
+  "files": [
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/CompileOnlyWorkspace/Albetros.Game/BlowfishExchange.cs",
+      "sha256": "11893F6FB56CD41AC4699FB9F737DCDEC0CDFEF41CDB8002F44435123D294BA6"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/CompileOnlyWorkspace/Albetros.Game/Calculations/Attack/AIPlayers.cs",
+      "sha256": "9B1839BF990028946780DD6BA7330A44F633DBB5EBB7D32CE2F3DBCE5F4810E5"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/CompileOnlyWorkspace/Albetros.Game/Calculations/Attack/Costs.cs",
+      "sha256": "B4408BF26E91200558453D7823EECEF364109C4477787E51F084F616BD499B22"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/CompileOnlyWorkspace/Albetros.Game/Calculations/Attack/MonsterToMonster.cs",
+      "sha256": "702540D2A29FEDE8DFD29DC2CB01C70ED8E2F4E459ACFEA1B1B4A40A203A3AB3"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/CompileOnlyWorkspace/Albetros.Game/Calculations/Attack/MonsterToPlayer.cs",
+      "sha256": "7306E5CA86A82FA577F00FB810999377CBB8BF7CF6B9129BDF2598DC52FA91F4"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/CompileOnlyWorkspace/Albetros.Game/Calculations/Attack/PlayerToMonster.cs",
+      "sha256": "97327FD668289E48E957A953BA6A7A85E10EC1BB0F95AD2C0F07AF4AF4ADE9C2"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/CompileOnlyWorkspace/Albetros.Game/Calculations/Attack/PlayerToPlayer.cs",
+      "sha256": "0AA15C6FB16E1AEF8BCB512847461101F98D2C9A0F07DAF33AD05B48D7F18AED"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/CompileOnlyWorkspace/Albetros.Game/Calculations/Attack/PlayerToSob.cs",
+      "sha256": "A835DFD2DFC57A8D2855A7411C8E825B2BA5984AD97E64557A9E190C387D393F"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/CompileOnlyWorkspace/Albetros.Game/Calculations/Attack/Sort.cs",
+      "sha256": "F3E5FEAC2DC97CDC79DCD13B8130FEB03D0C9C4C83F16FB794862A4A7D0C8550"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/CompileOnlyWorkspace/Albetros.Game/Calculations/Attack/Targeting.cs",
+      "sha256": "95AD075455D60841180E96D033165E2BD5C374166FF3B1C4D3FC2C613C8DDE06"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/CompileOnlyWorkspace/Albetros.Game/Calculations/Items.cs",
+      "sha256": "0DF7A2F0A8E79250C99B3AEED59102A4EBB3CFB797FF673C031A9013459EE120"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/CompileOnlyWorkspace/Albetros.Game/Calculations/Experience.cs",
+      "sha256": "B48E0CC88C20D11BD02256ABC6AD2567CFEAC78E38F57DB37F832FC5B5C9B14B"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/CompileOnlyWorkspace/Albetros.Game/Calculations/Movement.cs",
+      "sha256": "FF07981AC2068C8196BA24D47FB15D703AE3EDC9B71F5A20D1B1620790E5E241"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/CompileOnlyWorkspace/Albetros.Game/Database/Database.cs",
+      "sha256": "EF61D3544936F43BC2A532D6BE033037BDE3FA750082777F190EB003BF352B2F"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/CompileOnlyWorkspace/Albetros.Game/Database/ShopFile.cs",
+      "sha256": "6E36EE68809C33BF005A37BEC14F3F3ECC72B238549ADC512D1DD8CDA214A67C"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/CompileOnlyWorkspace/Albetros.Game/Dictionary.cs",
+      "sha256": "54880C9F637064D9E8B5953EDF88DC00B3F0ABFEFECAFCC46EA50F9A8C518EC1"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/CompileOnlyWorkspace/Albetros.Game/GameServer.cs",
+      "sha256": "23DAE545719A019F94EF8E1F430EDB800CD3CED357A80AC2184D8F4421F63D73"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/CompileOnlyWorkspace/Albetros.Game/Handlers/Arena.cs",
+      "sha256": "2B45F57070A40215EBD174258D9F3768F0A32E47F4931B2A1013B7CF22D2E71C"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/CompileOnlyWorkspace/Albetros.Game/Handlers/Events/Freeze War/Handler.cs",
+      "sha256": "FDE79C3BD5FB7B3C271FE914FAE6969154151C7B76B2CF1920A088B4709021E5"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/CompileOnlyWorkspace/Albetros.Game/Handlers/Events/Freeze War/Team.cs",
+      "sha256": "8D9342897538F77FECA9BB60B05F30D2C25F7B0B6258E0BD31292F11649AB472"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/CompileOnlyWorkspace/Albetros.Game/Handlers/Events/GuildWar.cs",
+      "sha256": "293B2A83A50A1C7AB8D39661291578A10CC68B1994C8C42A6FEA8F5D4B6AC663"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/CompileOnlyWorkspace/Albetros.Game/Handlers/Events/IEvent.cs",
+      "sha256": "B4D4A8AAF9597A200314738B91CA12927693CBE9CEB456FC500151E8E4C9DAC0"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/CompileOnlyWorkspace/Albetros.Game/Handlers/Events/Infection/Handler.cs",
+      "sha256": "0B9201897F63AA894F85416B73D857CAA0D45BFDC872BF184AD6642DFD4E19A0"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/CompileOnlyWorkspace/Albetros.Game/Handlers/Events/Infection/Team.cs",
+      "sha256": "EC78D798ED7B3AECEA5D650252D8C7CF4A31DFE5D6DF7AB364DACE01FEB7506E"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/CompileOnlyWorkspace/Albetros.Game/Handlers/Events/ITeam.cs",
+      "sha256": "46662557EEF4D261F9875F61399A6D8F8A297B0C6027890E3A4466758140DC11"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/CompileOnlyWorkspace/Albetros.Game/Handlers/Events/SkillTournament.cs",
+      "sha256": "5BDF5A10BBD8C4077CA3D47B79D6EA6C2E20F6FA86FCD0E8E3BAEC780ACE52A3"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/CompileOnlyWorkspace/Albetros.Game/Handlers/Events/ArenaQualifier.cs",
+      "sha256": "42C5EF058FFBE772C3044DA08DE21B3B1B6D6AB0814B36A64B170E92403D4823"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/CompileOnlyWorkspace/Albetros.Game/Handlers/Attack/Handler.cs",
+      "sha256": "34B1DE7DF2E0826F8FEB10AF4EAF916DC60DABEFE9DD27883DEE7AC3DC9E12DB"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/CompileOnlyWorkspace/Albetros.Game/Handlers/Events/Capture The Flag/Handler.cs",
+      "sha256": "649AF8D357A80351A5B3AE4538A534AAD88AD179808A926BD24DB852DA769DC2"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/CompileOnlyWorkspace/Albetros.Game/Handlers/Events/Capture The Flag/Team.cs",
+      "sha256": "EC92EA67D3E8D6961E4DD8FBA59FCB96A1583EF1915A0BEB1F1860AA8CD3E496"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/CompileOnlyWorkspace/Albetros.Game/Handlers/Commands.cs",
+      "sha256": "76A94CD2D4F424B00E3BA9C077C3BE76B6C533ECEC50E75209B0173495BD2620"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/CompileOnlyWorkspace/Albetros.Game/Handlers/Events/TDM/Handler.cs",
+      "sha256": "79448F1FBFEE6DCA1EB3EEF18EC459890396FC3CC251794B71D98D015B4DB8E7"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/CompileOnlyWorkspace/Albetros.Game/Handlers/Events/TDM/Team.cs",
+      "sha256": "BF8E02884B63904FFE8744629548C06247E2FC814FD272EA92058FF24888B4F1"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/CompileOnlyWorkspace/Albetros.Game/Handlers/Items/Composition.cs",
+      "sha256": "99035AA28611E2C69F63B18C7E2A24CA17E3CAF3952BB10F7F331C08BF87816D"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/CompileOnlyWorkspace/Albetros.Game/Handlers/Items/LowerItems.cs",
+      "sha256": "C2567BC9BF7DFBC885277C4FB53EE757C283863D634DA2907F4D5E44EC3CF2E1"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/CompileOnlyWorkspace/Albetros.Game/Handlers/Npc.cs",
+      "sha256": "840E108B92944E3B4A94197EEE3CE2B91A0421B3FF4E4D82D4CB53D6D5CE08B6"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/CompileOnlyWorkspace/Albetros.Game/Handlers/Portal.cs",
+      "sha256": "CB272C44D93F23CE5822DB96F256DBA5602E628EA72B7E159BC5B53E4E300E0F"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/CompileOnlyWorkspace/Albetros.Game/Handlers/Items/Shops.cs",
+      "sha256": "0BEFEE03D1A667D5484EFF1AA6DE1F50C33071C4892056C6EA3F1912B45D23BE"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/CompileOnlyWorkspace/Albetros.Game/Handlers/Team.cs",
+      "sha256": "BF636D19AEED299A7ABF4A0CAA75AA0A6E32260E911112452B66E2A349844943"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/CompileOnlyWorkspace/Albetros.Game/Handlers/Items/Trade.cs",
+      "sha256": "E08BC58F8EF3B8D4143C90491526BBF8772DE83E5DF21E386A6ECB73D040757C"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/CompileOnlyWorkspace/Albetros.Game/Handlers/Items/UseItem.cs",
+      "sha256": "C52ED637F00056B0E41C2B32C7D6A62E7736F7B2D9BF446042FE35E7F9B44536"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/CompileOnlyWorkspace/Albetros.Game/Kernel.cs",
+      "sha256": "631F817BB76753A03FF0E4CE46AA13F143EF100968EAAAB33D7F3C90F0328447"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/CompileOnlyWorkspace/Albetros.Game/Managers/GuildManager.cs",
+      "sha256": "2A90B22B340495D53B314B2CB53CBED6A229359DC3BF1B25B67A66A73388AB1F"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/CompileOnlyWorkspace/Albetros.Game/Managers/NobilityManager.cs",
+      "sha256": "66E781D290EE2CB387D3B997E4177889FAF33A134BD4FF0DF7022831083EE3F9"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/CompileOnlyWorkspace/Albetros.Game/Managers/UserManager.cs",
+      "sha256": "F344E7D4E200D0CDC633950973749E5A0161BF2891FE807C10A8ED05B3A5BFF0"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/CompileOnlyWorkspace/Albetros.Game/Map.cs",
+      "sha256": "729823216E710491649E77264F373A9D973ED72DF049E5361F029C385E03CCAE"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/CompileOnlyWorkspace/Albetros.Game/Objects/AI.cs",
+      "sha256": "878C38DF0ED4EF2AFAE349A8F619DFECCD64A3CD65C641A8A630CA33DE172A8E"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/CompileOnlyWorkspace/Albetros.Game/Objects/Companion.cs",
+      "sha256": "600E9B86FA80FB3D192FA5A4343FA88F40558406518E78F54B746E7F872976A9"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/CompileOnlyWorkspace/Albetros.Game/Objects/GroundItem.cs",
+      "sha256": "0E8FD312ED7D94AA6D4BE4F1E1356170AA15A22894EAE0C0A8EC8771570857DF"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/CompileOnlyWorkspace/Albetros.Game/Objects/PlayerShop.cs",
+      "sha256": "D8D662E756BB596D4041EF8C4BE2324281BA278B8FE8CDB02F026D0E3F952A3E"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/CompileOnlyWorkspace/Albetros.Game/Objects/PokerTable.cs",
+      "sha256": "E5BD30F1DBB9D8D30F998338F36C3985F0D7BC6AA2462B719401B5AC3E59C4E4"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/CompileOnlyWorkspace/Albetros.Game/Objects/SOB.cs",
+      "sha256": "65E81C9EB13A5FF6FAEB100135B01FAD077DAA35D1283409D9977B70F75E538F"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/CompileOnlyWorkspace/Albetros.Game/Objects/Table.cs",
+      "sha256": "2A66178A0DB5DE0B333F2E450B8617EE31077C4FB9E0B23CD9FD1CCCBDE68786"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/CompileOnlyWorkspace/Albetros.Game/Packet/Arena/[2205] ArenaAction.cs",
+      "sha256": "B22C2F3592C5003AFFD4BF3026F2F22B921751CFD1A8DB054873BC6FD866BE7B"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/CompileOnlyWorkspace/Albetros.Game/Packet/Arena/[2206] RequestGroupList.cs",
+      "sha256": "B1BC80B295B7AD944DC4901450FE5F60B73FFD0CC440543A22572E52B8A41EEF"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/CompileOnlyWorkspace/Albetros.Game/Packet/Arena/[2208] Winners.cs",
+      "sha256": "02D0539C81D263E25C592B56079A9C3B0D1F1831EEBAACA8F30C6EC656E74609"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/CompileOnlyWorkspace/Albetros.Game/Packet/Arena/[2209] ArenaStatistics.cs",
+      "sha256": "C228129A5B5A43A1A6B2D67D73B039AC77F9E143BD19398ED2E51337D9B9C5DB"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/CompileOnlyWorkspace/Albetros.Game/Packet/Guilds/[1058] GuildDonation.cs",
+      "sha256": "D40962A9BA039F34990660118947445BCE5226F080CC76A8905810D6418C7C91"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/CompileOnlyWorkspace/Albetros.Game/Packet/Guilds/[1106] GuildAttrInfo.cs",
+      "sha256": "BDD46E800D0B55286FB3B3D45D562B8A3949351A3CBC5A1E58218C29FE0A644C"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/CompileOnlyWorkspace/Albetros.Game/Packet/Guilds/[1107] Guild.cs",
+      "sha256": "A666ABDE51FCB4452F92F8D3041C6260A83713F06A91E6AF10248DF4675A2E5A"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/CompileOnlyWorkspace/Albetros.Game/Packet/Guilds/[2102] GuildMemberInfo.cs",
+      "sha256": "D1316659139D2F20CC3F3BB36CAA5EC081AF03897F718951E30312653487E09D"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/CompileOnlyWorkspace/Albetros.Game/Packet/Items/[1056] Trade.cs",
+      "sha256": "E1430073502C437B4C9F4CE35C086FEE05AD6398A837F77EAA6C6A20C410BA05"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/CompileOnlyWorkspace/Albetros.Game/Packet/Items/[1102] Warehouse.cs",
+      "sha256": "C64A12EBF925FE26BF8544A2E3F6E5149A478FC096B1CF5E85B8D690C5B7594A"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/CompileOnlyWorkspace/Albetros.Game/Packet/Items/[1108] ViewItem.cs",
+      "sha256": "CADF86C087A9CAC7153A8EF703975132BD56D95F7C74F7836A223135D887A684"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/CompileOnlyWorkspace/Albetros.Game/Packet/Poker/[1012] PokerCard.cs",
+      "sha256": "8EF803B7AD5AE65E22914EC4942C70F16150B7A36A8436479785485A95560870"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/CompileOnlyWorkspace/Albetros.Game/Packet/Poker/[2090] PokerScreen.cs",
+      "sha256": "72730ABED58583A5747049C34B395F9A1F1DB063CEF8A6E2C8EBCC12050F449B"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/CompileOnlyWorkspace/Albetros.Game/Packet/Poker/[2091] Poker2091.cs",
+      "sha256": "6D30011AE58E0A9ED75764CFFE2B8F475553E1D7B7DF64FE910BA0996086491E"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/CompileOnlyWorkspace/Albetros.Game/Packet/Poker/[2092] Poker2092.cs",
+      "sha256": "C58C66AA85B980C3FB0870A168D1C6365061545054E2C54695C91F2C1D7220C6"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/CompileOnlyWorkspace/Albetros.Game/Packet/Poker/[2096] Poker2096.cs",
+      "sha256": "E9FD7C439DB1952306F7DFD49B53B6393F8A2BEB4C3FFD6608EF76BEAFE7B2BB"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/CompileOnlyWorkspace/Albetros.Game/Packet/Poker/[2171] PokerAction.cs",
+      "sha256": "415BC9A7F719E0B1B0299D33E225F28CDF9586B06F7059B8A7563E7C17CFF225"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/CompileOnlyWorkspace/Albetros.Game/Packet/Poker/[2172] SpawnTable.cs",
+      "sha256": "B7FB74D37BBA0818237CF544D4FF58D21062E50103DF9065FA417C863C5572C3"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/CompileOnlyWorkspace/Albetros.Game/Packet/Strings/[2050] Broadcast.cs",
+      "sha256": "9C3E1BF29BF27071FDAE7E907C07E5D53C01A058F44C7742AA942D86DD4E6201"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/CompileOnlyWorkspace/Albetros.Game/Packet/[1019] Friend.cs",
+      "sha256": "10A6B7A4A9B7F277B3CC76750899A795730E5700BB373252D222AD5C9C7739B7"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/CompileOnlyWorkspace/Albetros.Game/Packet/[1023] TeamAction.cs",
+      "sha256": "B2677FE6CCE3A6E9A7F7A39CC14C7C0161C65ED8951EB7524987793560FB3C61"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/CompileOnlyWorkspace/Albetros.Game/Packet/[1026] TeamMember.cs",
+      "sha256": "0165170605F0FEC5EFB05303788DFBCDD1E5C02E3FA88FD7CAB47B20487A1D28"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/CompileOnlyWorkspace/Albetros.Game/Packet/[1033] SteedVigor.cs",
+      "sha256": "C3148B40DA4BA8A0514ABF320748B965FCBDFC7721E64F2ED47251760218E24A"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/CompileOnlyWorkspace/Albetros.Game/Packet/[1040] StatWindow.cs",
+      "sha256": "771547A4E002C1223E353B12C8CAC9AA20B5FA9AD429659E4AAAFA86CFF2DAB8"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/CompileOnlyWorkspace/Albetros.Game/Packet/[1104] SkillExperience.cs",
+      "sha256": "07E8534310EC112307D6D7FEF696C4620D4C3256BB28BCCEFC560006170CCCA3"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/CompileOnlyWorkspace/Albetros.Game/Packet/[1109] Sob Spawn.cs",
+      "sha256": "32A69D46B7D54E7189219803BBE2200A35C284A05A12F3D297A9673BA9B64037"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/CompileOnlyWorkspace/Albetros.Game/Packet/[1130] Title.cs",
+      "sha256": "993403715AA88B57B1B8E3A931B46E252CD198639FDAC950EB6B194C0E4BF663"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/CompileOnlyWorkspace/Albetros.Game/Packet/[1312] Clan.cs",
+      "sha256": "83A078933A5A854485F679420AFBB0F2C750E2645AE769BE82358528D93E3885"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/CompileOnlyWorkspace/Albetros.Game/Packet/[2033] FriendInfo.cs",
+      "sha256": "E157D51668CB2CDA3D16631EF19D2DE7C6DCDD37F0B36FA75778BE67D0B0FE4E"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/CompileOnlyWorkspace/Albetros.Game/Packet/[2064] Nobility.cs",
+      "sha256": "B9E30EC98B2AAE560B8A15AEDA90CBF076C8F1D58C9C1E965A1C2C3835BAA853"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/CompileOnlyWorkspace/Albetros.Game/Packet/[2064] Nobility2.cs",
+      "sha256": "915B56C9FD9B7BA842FC14677F38D855C601E0B2FD2CA360121A0FC7D5031E62"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/CompileOnlyWorkspace/Albetros.Game/Packet/[2078] Unknown2078.cs",
+      "sha256": "942AD5D816120AA14B0F50CCF283253AA3E25A22D46F8F3E250134719572851E"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/CompileOnlyWorkspace/Albetros.Game/Packet/[2079] Unknown2079.cs",
+      "sha256": "8C6D6FDA1EE7C9D4E92B8EB2733B58C65BD2E73A11A24F448825B744B8387E7C"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/CompileOnlyWorkspace/Albetros.Game/Structures/CQ_Map.cs",
+      "sha256": "212EE5E77299C83EE823AF7BF0817959706B56BF855D38DA1529B152A510BEF3"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/CompileOnlyWorkspace/Albetros.Game/Structures/Equipment.cs",
+      "sha256": "B91DD060F8743F5AF9167E6EEE25B0DD31569ADE82DAFCF4A666083C92606D37"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/CompileOnlyWorkspace/Albetros.Game/Structures/Friend.cs",
+      "sha256": "35EBCD45B36FA7EF4D3E8EAD90EFAC0B7DF73ED83920574971185AD94B8D595C"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/CompileOnlyWorkspace/Albetros.Game/Structures/Guild.cs",
+      "sha256": "5510F6FF80D0C2E15095AB3A57C7A10EA9B433B8AE6E71AE00B27BDE9DEF17E5"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/CompileOnlyWorkspace/Albetros.Game/Structures/GuildAttr.cs",
+      "sha256": "4501E8073410EF23705FF69521B9DD563FAEE54548D7372496DB7C468BDAAC1B"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/CompileOnlyWorkspace/Albetros.Game/Structures/IFriendData.cs",
+      "sha256": "3C346C765BDF6A84024EA1C79B8A6A86B65AF6A4DE0323928CF9E0788C80F2CA"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/CompileOnlyWorkspace/Albetros.Game/Structures/IStatus.cs",
+      "sha256": "E763F7FD9DEAD58DC3A9B107808D1A38C6580DDA3966897770F47DC613086672"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/CompileOnlyWorkspace/Albetros.Game/Structures/ItemRefinery.cs",
+      "sha256": "78E6603F0D5389737C5B89989975604012E15EF3D4424EF5FDAEC34811FD390D"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/CompileOnlyWorkspace/Albetros.Game/Structures/NobilityRecord.cs",
+      "sha256": "FF871B08428A90239FA1E316CF411EECCBC1A12EE8BA28483FBE827771C27057"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/CompileOnlyWorkspace/Albetros.Game/Structures/StatusInfo.cs",
+      "sha256": "C9C3F8E3035893C0D4A16361BAA0E2D6B5244CEAA9FA54EA3FE922640EB09B49"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/CompileOnlyWorkspace/Albetros.Game/Structures/StatusMore.cs",
+      "sha256": "F4EBC8268B669451BA8BC15AA2C0491D039C6155AD398248EA092A02F9B78C2A"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/CompileOnlyWorkspace/Albetros.Game/Structures/StatusOnce.cs",
+      "sha256": "049BD83FC225832A89D094F22D277A057E326520330B4BF81F8299C0A0EC1E78"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/CompileOnlyWorkspace/Albetros.Game/Structures/Warehouse.cs",
+      "sha256": "FE40B46EAE013F8EE8CFBEF778DD1A44A70F8C409CE5D0C6B04F62CD21509566"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/CompileOnlyWorkspace/Albetros.Game/Threads/Attack.cs",
+      "sha256": "0B46207D0F12A7C1186357D68B4454F0661CB58ECF875A1E3F325413F9B932AD"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/CompileOnlyWorkspace/Albetros.Game/Threads/Broadcast.cs",
+      "sha256": "A8F28B729A016A6C5025BBE61A9C5BEA21DDD81E6020AC1EBD4C6C3D1DE58537"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/CompileOnlyWorkspace/Albetros.Game/Threads/Floor.cs",
+      "sha256": "12B2E42C8EEBDE6F50E63790DD79457E250F8247A0DB6BC1EEF29449C337179E"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/CompileOnlyWorkspace/Albetros.Game/Threads/Monster.cs",
+      "sha256": "DFB1EE31C4754829E267F97985227DC7A00D99481101B119390D61B6AA24AF69"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/CompileOnlyWorkspace/Albetros.Game/Objects/Entity.cs",
+      "sha256": "8FEB5F80E48FE3E7EF4DA1FA5B4A86BF4F803AF845F590E29D9CD71829FF3228"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/CompileOnlyWorkspace/Albetros.Game/Objects/Monster.cs",
+      "sha256": "0F1692E3E7E4A30A928C6B195F2018205ACE8FE75AA9246D0793D825B76F1C05"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/CompileOnlyWorkspace/Albetros.Game/Objects/Npc.cs",
+      "sha256": "AE569753CE7E3B96FE5848649DB0E2F53516795D08EA6CC71898ACCFD3B9575C"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/CompileOnlyWorkspace/Albetros.Game/Packet/Items/[1101] GroundItem.cs",
+      "sha256": "DF1895D85FA4E41D4BCC579C541C51807A8DADEC21397809962F1421AD72923E"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/CompileOnlyWorkspace/Albetros.Game/Packet/Items/[2077] RefineryArtifact.cs",
+      "sha256": "C2A9DCC28D916807163C30519825D5BB58CFAA40D6C93872E2491A7D72C8C3BA"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/CompileOnlyWorkspace/Albetros.Game/Packet/Npcs/[2030] SpawnNpc.cs",
+      "sha256": "F70FE155DED8E9FC40D34E91D65AACCA8F026F4DEA9FADCF61F1A4959EF54A99"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/CompileOnlyWorkspace/Albetros.Game/Packet/Npcs/[2031] RequestNpc.cs",
+      "sha256": "2B63005FCAE60AADCA2FDD1B9F3E340FC94927E25AF35388F208ECC30D6E3CA9"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/CompileOnlyWorkspace/Albetros.Game/Packet/Npcs/[2032] NpcReply.cs",
+      "sha256": "2FEBF978918E09CAA4ACD031B242B3A2D2C418D3381FF953C3D158220163F931"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/CompileOnlyWorkspace/Albetros.Game/Packet/Strings/NetStringPacker.cs",
+      "sha256": "3B51E1FE1699BB660E7B6C7246B2007A8B1BCAFADB7BF63E474B5B8C45620616"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/CompileOnlyWorkspace/Albetros.Game/Packet/PacketBuilder.cs",
+      "sha256": "2B0B71FA77468EFA94EC2B8CD2761C284F773E2B8FD866A92680476560473AB8"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/CompileOnlyWorkspace/Albetros.Game/Packet/PacketHandler.cs",
+      "sha256": "50C61307A73DC674F4C86D1B8AFFE33280345469D1B5FD4AE49CD409D4DB6731"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/CompileOnlyWorkspace/Albetros.Game/Packet/ReadWrite.cs",
+      "sha256": "79844490F7FD37700E90DFD7D2A7757BA0AFBC134FEE6E12EBE68BD8107E8A35"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/CompileOnlyWorkspace/Albetros.Game/Objects/Player.cs",
+      "sha256": "7FC5CDEDD597DCC08AD6E3E2A9353210FF4F10A1F1997EEF4727A577F3EA6B73"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/CompileOnlyWorkspace/Albetros.Game/Packet/Strings/[1015] Strings.cs",
+      "sha256": "4B8E5E32194A8E23CCBFDF72777B2B9DF875B85465D0259F9AE53BDB1D445C60"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/CompileOnlyWorkspace/Albetros.Game/Packet/[10005] Walk.cs",
+      "sha256": "984D1A6840DE4C22562783C0EDACB0458E9232F8A5EEAE6807C6D3A3DC87748F"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/CompileOnlyWorkspace/Albetros.Game/Packet/[10010] Data.cs",
+      "sha256": "C0086840B9D7CF4D625B94ADDCB287DB71964F336DAE256B4961146B3EC5387A"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/CompileOnlyWorkspace/Albetros.Game/Packet/[10014] SpawnPlayer.cs",
+      "sha256": "B288030A0377077CDCABA4681C5BE4208D8F34FB1FBE856B05DE639B922423F8"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/CompileOnlyWorkspace/Albetros.Game/Packet/[10017] Update.cs",
+      "sha256": "6991DAAAFE3A8D48B641D4341B045FC4517959541D172DCA94475CE35743E728"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/CompileOnlyWorkspace/Albetros.Game/Packet/[1001] CreatePlayer.cs",
+      "sha256": "463741C8536DA74F645E1FE02E49834ECAA1FB8F90E03F25E3C93934615F0B68"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/CompileOnlyWorkspace/Albetros.Game/Packet/Strings/[1004] Talk.cs",
+      "sha256": "BC8C0E646F0157B06C0E521D5D9661D7AE664814875CC2882EEA4DE288ED0B95"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/CompileOnlyWorkspace/Albetros.Game/Packet/[1006] PlayerInfo.cs",
+      "sha256": "D81C733466978525D2617FED5E0685E2132E712CDBED1AE8FD0014150687C226"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/CompileOnlyWorkspace/Albetros.Game/Packet/Items/[1009] Item.cs",
+      "sha256": "8E9FA80E504E9290918BBE0FACC4AA3E9F9A89BBA56433F2A77401CC48253643"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/CompileOnlyWorkspace/Albetros.Game/Packet/Items/[1008] ItemInfo.cs",
+      "sha256": "7F5C0ED8A0BAA771EF7F58836FEA5CF85AB5E9B60853CC29D9292CFBC5F40E0C"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/CompileOnlyWorkspace/Albetros.Game/Packet/[1022] Interact.cs",
+      "sha256": "13CDCFE3BCF262C0E0C44D4A9B4678223119C4F573E07D750D32741AD8BBE20C"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/CompileOnlyWorkspace/Albetros.Game/Packet/[1025] SendProf.cs",
+      "sha256": "8837D7880C9F2E03C3DA19D6403C0831D2A913E39F9012070E207D3AB2512CB5"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/CompileOnlyWorkspace/Albetros.Game/Packet/[1033] DateTime.cs",
+      "sha256": "EF1539E5B90360903B8E517BB1A7F5ED53CB7798F0BBCD39D63F22646AAFF42D"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/CompileOnlyWorkspace/Albetros.Game/Packet/[1052] Connect.cs",
+      "sha256": "65F962177BB6787E9484D7D9DDFFA126606D2C6AE67CC2F1AE2FF3FC78601306"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/CompileOnlyWorkspace/Albetros.Game/Packet/[1103] SendSpell.cs",
+      "sha256": "4677976A5E0EFDB5D2700B725B84444632A8E70CCE6AE6939B349EE0FF21285B"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/CompileOnlyWorkspace/Albetros.Game/Packet/[1105] UseSpell.cs",
+      "sha256": "478B5A8A13C7834C1AD4EF851244DEE2B032A0BD90CEE71A5453DFFDE443F395"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/CompileOnlyWorkspace/Albetros.Game/Packet/[1110] MapInfo.cs",
+      "sha256": "80F3769B0BFB189CCF5009AEB1AF57B2B17840814E93E07975DD28FEC49471E4"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/CompileOnlyWorkspace/Albetros.Game/Packet/[1134] Quest.cs",
+      "sha256": "AA348F5BE8FA50B39E7B40155ABC5E0D77230F91E66B33B1388C3E2FD96EFB70"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/CompileOnlyWorkspace/Albetros.Game/Packet/[2080] NameChange.cs",
+      "sha256": "E10D74F8CAF02CDBED9B92A852935CFDDF7C018B377902A3C2D050C67C24E2A8"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/CompileOnlyWorkspace/Albetros.Game/Properties/AssemblyInfo.cs",
+      "sha256": "B4C1A3001088384B9B0FBC368D7D58FD56672FBCB1B6DB68C3C1B358887ED6BC"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/CompileOnlyWorkspace/Albetros.Game/Spawn.cs",
+      "sha256": "EFB5812D8CD2275B46FB97DAC9A009FFC81CDD357C0D42BF872992CE5D77DE5D"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/CompileOnlyWorkspace/Albetros.Game/Database/SpellDatabase.cs",
+      "sha256": "CEFC2D575A1F5F2167833CD90A913589E42FF29D746BD29F9E7A06794A304600"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/CompileOnlyWorkspace/Albetros.Game/Structures/ItemAddition.cs",
+      "sha256": "744E456BFC33EF4A87BD4F6CB2DF91FED74687699E6BE778FB85F65ABC8386D6"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/CompileOnlyWorkspace/Albetros.Game/Structures/Items.cs",
+      "sha256": "8F4AFE6C373A3BEE9EB7EBE6C7B04513050004D47C188AA05E423D56FF95179D"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/CompileOnlyWorkspace/Albetros.Game/Structures/Itemtype.cs",
+      "sha256": "A91DB7A4F8800092D4DEB4BF3B598973F406049B70D3FD0D6FC57BB48CB2EBA7"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/CompileOnlyWorkspace/Albetros.Game/Structures/MonsterInfo.cs",
+      "sha256": "BA384FE63C1B3C7CC0E8B357A3B20D29C41BE39AE847EEE65254EA9B466515CE"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/CompileOnlyWorkspace/Albetros.Game/Structures/Proficiency.cs",
+      "sha256": "12CFC5E156375DD127D1A17510DF5A3B465D6E766144190FF68C0611373632EA"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/CompileOnlyWorkspace/Albetros.Game/Threads/Effects.cs",
+      "sha256": "D651D6A545527B02ACBF263B89302258200D55F1A9D7A37208B3143B06FD7728"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/CompileOnlyWorkspace/Albetros.Game/Threads/StaminaXP.cs",
+      "sha256": "2171E5FB0EC05C64AB636AB820DEB1BC64021D766470D241CEABCAE001DE39B5"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/CompileOnlyWorkspace/Albetros.Game/ManagedAlbetrosDh.cs",
+      "sha256": "2ECA093FC2DA94974C9265F294CF6F17693CC0C2907374F97C63A58CB4DC1811"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/SMapClosure-20261202/ManagedSMap.cs",
+      "sha256": "6EB6C0A75D4F99B043C43E01394C07DBE48BC2309D12E280F0AE0252371753D1"
+    },
+    {
+      "path": "<NET48Reference>/mscorlib.dll",
+      "sha256": "6B35530467B914B0B195146CA1D1485DDD219AFAAD6461103F16F54E952F75A9"
+    },
+    {
+      "path": "<NET48Reference>/System.dll",
+      "sha256": "2FE343569F794F2CA92EE14A41875571A9F21BF92637B8F8EE86306534209CCA"
+    },
+    {
+      "path": "<NET48Reference>/System.Core.dll",
+      "sha256": "94A1FC97EB0D36F13ACD209BB7207DA504C8BE10CAF7E5096B2C46E671DC6FE2"
+    },
+    {
+      "path": "<NET48Reference>/System.Data.dll",
+      "sha256": "31812365198B0707AD98005E19E38A3D354B13FB5CDC272D5000BFE4B82A9B97"
+    },
+    {
+      "path": "<NET48Reference>/System.Xml.dll",
+      "sha256": "00208E20E3D1D520C233E7FFC10E4E56F9E6B3920BF4A971FAEE864268C7E5A5"
+    },
+    {
+      "path": "<NET48Reference>/System.Xml.Linq.dll",
+      "sha256": "39E51B600362A070FBC231272D167072ECF74B2BBF0FD80BB8B37287683B29AC"
+    },
+    {
+      "path": "<NET48Reference>/System.Data.DataSetExtensions.dll",
+      "sha256": "F7C59B2C715EA18118CFAE8A439A0D4EBFCFAA3BE64D11A5CA48183AE5A65010"
+    },
+    {
+      "path": "<NET48Reference>/Microsoft.CSharp.dll",
+      "sha256": "CD5767FEF2AB0069042BB0C09F9095AFCF29D2CEEE82213728448D64E14EDDD7"
+    },
+    {
+      "path": "<NET48Reference>/System.Numerics.dll",
+      "sha256": "795BB8521F5FC76D64DEB55AB3E608CF177E67217F16A10E825E3E6544862EBB"
+    },
+    {
+      "path": "<NET48Reference>/System.Drawing.dll",
+      "sha256": "65A42D3E5BD4508E3C75133CD1967301A84B5DAE6698F300CD831FF79C54B611"
+    },
+    {
+      "path": "<NET48Reference>/System.Windows.Forms.dll",
+      "sha256": "0B0BC1F2EBFEFE0CF827B2E2A0CAA3FB8C772D84DF26AB8E40ABE98E0F2EB300"
+    },
+    {
+      "path": "<NET48Reference>/System.Configuration.dll",
+      "sha256": "39E64B50E018DD4A3B770DC4F8EB12FB8118061FA73FC77D5E95C33F5B37F0CD"
+    },
+    {
+      "path": "<NET48Reference>/System.Runtime.Serialization.dll",
+      "sha256": "1077172F8D9D1356B162C1407C8D4EEDA4EDF698B247311B06FED63E8C314FCD"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/BouncyCastle.Cryptography.dll",
+      "sha256": "F5C53A364C60B4376A692373B61965A969689349F967E522C7C29D9F7128D5BB"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/Build/Albetros.Core.dll",
+      "sha256": "039CE0925E2B49C3B93003420F7D78B460356E24379025A3C2618662CA2B5394"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/Build/BenchmarkTool.dll",
+      "sha256": "F841A7774B021E468517047E6765F66A9B58296749DDBF579D9DFFDF2D999576"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/Build/IronPython.dll",
+      "sha256": "65E1568769DAE6FBF9F9CA5B47F255F16838AFCA90BAF1449646C8B98AA45CFD"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/Build/Microsoft.Scripting.dll",
+      "sha256": "5A862A2DB36535C8F56CED13AF42FCC35CB6DBA18A48F477C6822C4A21F84D4E"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/Build/Microsoft.Dynamic.dll",
+      "sha256": "70E5AA2D417590A78E8E9A951CE7C338801B088BC4963036A987B2AFB9F0162A"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/Build/Microsoft.Scripting.Debugging.dll",
+      "sha256": "AFAF31A77ECC6BDF1BCB8AB19A5DA5DA11B29CD98308F5F0917E7FA7D95A22D2"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/Build/MySqlHandler.dll",
+      "sha256": "5F4A5FAF8DEC0B676DA0A6162F928B0EDAEE5480C3AE6570AA2A321B51DA3903"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/Build/MySql.Data.dll",
+      "sha256": "C7BF74F07C7C9411B630B793F19572C0276B04DD3423AE5BC32204AE539D977A"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/Build/NHibernate.dll",
+      "sha256": "02BD62E230056DF895A9DC0CC278A4FF5C9D226CA4AD713AE3D8035C4DBDC533"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/Build/Iesi.Collections.dll",
+      "sha256": "208FB2C3A3ABB333F52C4916DF808867667054BDB8913CC6C0B93F9175040229"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/Build/Remotion.Data.Linq.dll",
+      "sha256": "EEDAD358E48CBE62CEFB7902420E8197DD8358D7C1F5135B643C184ECD49CCE2"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/LoginClosure-20261202/Output/Albetros.Encryption.dll",
+      "sha256": "D27AA4C94633B8BF4853A70F0DF865A31DE9C0F7E17412E3355A89596ADF0DDC"
+    }
+  ],
+  "artifacts": [
+    {
+      "name": "Albetros.Game.exe",
+      "workspace": "SMapClosure-20261202/Output",
+      "sha256": "76B9F2758E08929CE597897C68AC2053C0467FAF450554C4FC257DEC18C1335E"
+    },
+    {
+      "name": "Albetros.Login.exe",
+      "workspace": "LoginClosure-20261202/Output",
+      "sha256": "142F508AAAD5D30774655065F7CCC6999C5C093B8E0F2420907CA27DED36E97C"
+    },
+    {
+      "name": "Albetros.Encryption.dll",
+      "workspace": "LoginClosure-20261202/Output",
+      "sha256": "D27AA4C94633B8BF4853A70F0DF865A31DE9C0F7E17412E3355A89596ADF0DDC"
+    },
+    {
+      "name": "Albetros.Core.dll",
+      "workspace": "Task12-SessionPersistence/Build",
+      "sha256": "039CE0925E2B49C3B93003420F7D78B460356E24379025A3C2618662CA2B5394"
+    }
+  ],
+  "fixture": {
+    "buildExit": 0,
+    "testExit": 0,
+    "assertions": 12,
+    "resources": 168,
+    "cells": 56765608,
+    "sha256": "31149B63581BAC972DD7E157BA83530632FFBB82F2147EE5D1E39E03F16A8577"
+  },
+  "externalDMapMarkers": 0,
+  "integratedTypes": 2,
+  "missingMaps": [
+    1712,
+    1713,
+    1714,
+    1715,
+    1716,
+    1717,
+    1718,
+    1719,
+    1720
+  ],
+  "remaining": [
+    "MySqlHandler",
+    "Core native memory imports",
+    "managed dependency closure",
+    "database isolation",
+    "native protocol",
+    "live persistence"
+  ]
+}
