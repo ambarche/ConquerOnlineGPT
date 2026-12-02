@@ -94,6 +94,8 @@ start the following phase without explicit approval.
   Dragon.Module.Flash, reusing the existing Dragon.Module library. Verify all
   five artifacts as data. No client/loader execution, protection changes,
   deployment, server/DB changes or third-party distribution.
+  Flash repair/rebuild authorization was consumed successfully on 2026-12-02;
+  subsequent builds or runtime qualification require their own bounded approval.
 - Check license evidence before copying code. Missing license is not permission.
   Keep author claims, filename labels and verified runtime facts distinct.
 - The assistant owns coding, builds, tests and technical troubleshooting. Do not
