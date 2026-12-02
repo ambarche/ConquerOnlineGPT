@@ -1,0 +1,30 @@
+# PersistenceClosure-20261202 — isolated compile-only integration
+# Original runtime sources/binaries remain unchanged.
+# Core/Native.cs: replace the two MSVCRT_DLL P/Invoke declarations:
+public static void* memcpy(void* dst, void* src, int length) { return ManagedMemory.Copy(dst,src,length); }
+public static void* memset(void* dst, byte fill, int length) { return ManagedMemory.Fill(dst,fill,length); }
+# Core/Util/IniFile.cs: replace MSVCRT class only, retaining in-tree API:
+public unsafe class MSVCRT
+{
+    public static void* memcpy(void* dst,void* src,int length) { return Native.memcpy(dst,src,length); }
+    public static void* memset(void* dst,byte fill,int length) { return Native.memset(dst,fill,length); }
+}
+# No in-tree consumer found for removed unused CRT allocation/file/comparison declarations.
+# Retain Windows kernel32/winmm declarations and 15 embedded mapping resources.
+# Add ManagedMemory.cs and PersistenceFailures.cs to Core compilation.
+# Game/Objects/Player.cs from CompileOnlyWorkspace, exact substitutions:
+- private readonly object persistenceGate = new object();
++ private readonly object persistenceGate = new object(); internal static readonly PersistenceFailures SaveFailures = new PersistenceFailures();
+- CleanupStep("save", SaveCore);
++ SaveFailures.Run(SaveCore);
+- if (save) CleanupStep("final_save", SaveCore);
++ if (save) CleanupStep("final_save", () => SaveFailures.Run(SaveCore));
+# Add before existing public void Save():
+internal void SaveForShutdown() { lock (persistenceGate) { if (System.Threading.Volatile.Read(ref disconnectStarted) != 0 || !OwnsSession()) throw new InvalidOperationException("Session changed during shutdown save."); if (!JustCreated && FinishedLogin) SaveFailures.Run(SaveCore); } }
+# Game/Kernel.cs from SqlClosure-20261202: two occurrences each:
+- user.Save();//saves and removes from maps
++ user.SaveForShutdown();
+- MySqlHandler.Connections.RequireWritesSucceeded();
++ Player.SaveFailures.RequireSuccess(); MySqlHandler.Connections.RequireWritesSucceeded();
+# Keep NHibernate transaction owner/commit calls unchanged. This does not quiesce
+# all workers, establish an atomic cross-provider save, or prove durable persistence.

@@ -1,0 +1,973 @@
+{
+  "state": "STATIC_METADATA_ONLY_NOT_RUNTIME_QUALIFIED",
+  "runtimeAllowed": false,
+  "nodes": [
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/PersistenceClosure-20261202/Output/Albetros.Login.exe",
+      "identity": "Albetros.Login, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null",
+      "sha256": "8B278B3E96067E2536086D6CA18F7A6ADCB2F5D2BD4A72F8623A13CC6D28268F"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/PersistenceClosure-20261202/Output/Albetros.Core.dll",
+      "identity": "Albetros.Core, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null",
+      "sha256": "1165B703836FD2DBF9F6933BC76FF4C41EEE3477B2056A9EE8A1E38E6B6B85D3"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/BouncyCastle.Cryptography.dll",
+      "identity": "BouncyCastle.Cryptography, Version=2.0.0.0, Culture=neutral, PublicKeyToken=072edcf4a5328938",
+      "sha256": "F5C53A364C60B4376A692373B61965A969689349F967E522C7C29D9F7128D5BB"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/PersistenceClosure-20261202/Output/Albetros.Game.exe",
+      "identity": "Albetros.Game, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null",
+      "sha256": "7F2EF565175C2CA3001441F90FCFBE475B79496D3F19F978BF6001AEA9F6E7B7"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/LoginClosure-20261202/Output/Albetros.Encryption.dll",
+      "identity": "Albetros.Encryption, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null",
+      "sha256": "D27AA4C94633B8BF4853A70F0DF865A31DE9C0F7E17412E3355A89596ADF0DDC"
+    },
+    {
+      "path": "<AlbetrosRoot>/Albetros.Game/bin/Debug/MySql.Data.dll",
+      "identity": "MySql.Data, Version=26.10.0.0, Culture=neutral, PublicKeyToken=c5687fc88969c44d",
+      "sha256": "5A2B1859C64F4DB13705705E97F8437556C354A1C5FFD58A1CAFBCB56B22F347"
+    },
+    {
+      "path": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/SqlClosure-20261202/Output/MySqlHandler.dll",
+      "identity": "MySqlHandler, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null",
+      "sha256": "FF398F194D6D36C02391EF8F22E05BFE06FB63258A3218AD397F21ACFB16C429"
+    },
+    {
+      "path": "<AlbetrosRoot>/Albetros.Game/bin/Debug/NHibernate.dll",
+      "identity": "NHibernate, Version=3.0.0.4000, Culture=neutral, PublicKeyToken=aa95f207798dfdb4",
+      "sha256": "02BD62E230056DF895A9DC0CC278A4FF5C9D226CA4AD713AE3D8035C4DBDC533"
+    },
+    {
+      "path": "<AlbetrosRoot>/Albetros.Game/bin/Debug/Microsoft.Scripting.dll",
+      "identity": "Microsoft.Scripting, Version=1.0.0.0, Culture=neutral, PublicKeyToken=31bf3856ad364e35",
+      "sha256": "5A862A2DB36535C8F56CED13AF42FCC35CB6DBA18A48F477C6822C4A21F84D4E"
+    },
+    {
+      "path": "<AlbetrosRoot>/Albetros.Game/bin/Debug/IronPython.dll",
+      "identity": "IronPython, Version=2.6.10920.0, Culture=neutral, PublicKeyToken=31bf3856ad364e35",
+      "sha256": "65E1568769DAE6FBF9F9CA5B47F255F16838AFCA90BAF1449646C8B98AA45CFD"
+    },
+    {
+      "path": "<AlbetrosRoot>/Albetros.Game/bin/Debug/Google.Protobuf.dll",
+      "identity": "Google.Protobuf, Version=3.35.0.0, Culture=neutral, PublicKeyToken=a7d26565bac4d604",
+      "sha256": "EF3CF1B50FBFF40128FD98FDB3AD3B8EA594A106A7D24858F7BA90A5A94EF6FD"
+    },
+    {
+      "path": "<AlbetrosRoot>/Albetros.Game/bin/Debug/ZstdSharp.dll",
+      "identity": "ZstdSharp, Version=0.8.8.0, Culture=neutral, PublicKeyToken=8d151af33a4ad5cf",
+      "sha256": "78DA40F95AAD314A666E52324FEB3F5D102B71003B2A33B132566B1EBBCE94D3"
+    },
+    {
+      "path": "<AlbetrosRoot>/Albetros.Game/bin/Debug/K4os.Compression.LZ4.Streams.dll",
+      "identity": "K4os.Compression.LZ4.Streams, Version=1.3.8.0, Culture=neutral, PublicKeyToken=2186fa9121ef231d",
+      "sha256": "36F1CA01F12522A0C50F8FE48CD06ADC24571EE2A0FF248315B388B8BD00F484"
+    },
+    {
+      "path": "<AlbetrosRoot>/Albetros.Game/bin/Debug/System.Memory.dll",
+      "identity": "System.Memory, Version=4.0.2.0, Culture=neutral, PublicKeyToken=cc7b13ffcd2ddd51",
+      "sha256": "B8FE216AFF0F6D162F8EEFE7BE1712162B7D8199E20CE2E70FFAC36C7CE20A4C"
+    },
+    {
+      "path": "<AlbetrosRoot>/Albetros.Game/bin/Debug/System.Threading.Tasks.Extensions.dll",
+      "identity": "System.Threading.Tasks.Extensions, Version=4.2.0.1, Culture=neutral, PublicKeyToken=cc7b13ffcd2ddd51",
+      "sha256": "4F81FFD0DC7204DB75AFC35EA4291769B07C440592F28894260EEA76626A23C6"
+    },
+    {
+      "path": "<AlbetrosRoot>/Albetros.Game/bin/Debug/Iesi.Collections.dll",
+      "identity": "Iesi.Collections, Version=1.0.1.0, Culture=neutral, PublicKeyToken=aa95f207798dfdb4",
+      "sha256": "208FB2C3A3ABB333F52C4916DF808867667054BDB8913CC6C0B93F9175040229"
+    },
+    {
+      "path": "<AlbetrosRoot>/Albetros.Game/bin/Debug/Antlr3.Runtime.dll",
+      "identity": "Antlr3.Runtime, Version=3.1.3.42154, Culture=neutral, PublicKeyToken=3a9cab8f8d22bfb7",
+      "sha256": "FFEBF362BFCBAB0C00C211D57B3B5EBFF92A1BAEE58ACB66925E7B156EE4411B"
+    },
+    {
+      "path": "<AlbetrosRoot>/Albetros.Game/bin/Debug/Remotion.Data.Linq.dll",
+      "identity": "Remotion.Data.Linq, Version=1.13.41.2, Culture=neutral, PublicKeyToken=cab60358ab4081ea",
+      "sha256": "EEDAD358E48CBE62CEFB7902420E8197DD8358D7C1F5135B643C184ECD49CCE2"
+    },
+    {
+      "path": "<AlbetrosRoot>/Albetros.Game/bin/Debug/Microsoft.Dynamic.dll",
+      "identity": "Microsoft.Dynamic, Version=1.0.0.0, Culture=neutral, PublicKeyToken=31bf3856ad364e35",
+      "sha256": "70E5AA2D417590A78E8E9A951CE7C338801B088BC4963036A987B2AFB9F0162A"
+    },
+    {
+      "path": "<AlbetrosRoot>/Albetros.Game/bin/Debug/Microsoft.Scripting.Debugging.dll",
+      "identity": "Microsoft.Scripting.Debugging, Version=1.0.0.0, Culture=neutral, PublicKeyToken=31bf3856ad364e35",
+      "sha256": "AFAF31A77ECC6BDF1BCB8AB19A5DA5DA11B29CD98308F5F0917E7FA7D95A22D2"
+    },
+    {
+      "path": "<AlbetrosRoot>/Albetros.Game/bin/Debug/System.Runtime.CompilerServices.Unsafe.dll",
+      "identity": "System.Runtime.CompilerServices.Unsafe, Version=6.0.1.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a",
+      "sha256": "2D6F419D641682D8EFC4A40E850D2E85DE519D6823B93DAF2AEEE63206D4E32D"
+    },
+    {
+      "path": "<AlbetrosRoot>/Albetros.Game/bin/Debug/System.Buffers.dll",
+      "identity": "System.Buffers, Version=4.0.4.0, Culture=neutral, PublicKeyToken=cc7b13ffcd2ddd51",
+      "sha256": "3AF1E07305BED0ABE0CF32D9854E0A7F5F470216ADEE1B87D02350BE09D31B35"
+    },
+    {
+      "path": "<AlbetrosRoot>/Albetros.Game/bin/Debug/K4os.Compression.LZ4.dll",
+      "identity": "K4os.Compression.LZ4, Version=1.3.8.0, Culture=neutral, PublicKeyToken=2186fa9121ef231d",
+      "sha256": "6DADE79664F48A163D6864C84A0A6C5C55B856BDFAF34BA187C87F18F9167238"
+    },
+    {
+      "path": "<AlbetrosRoot>/Albetros.Game/bin/Debug/System.IO.Pipelines.dll",
+      "identity": "System.IO.Pipelines, Version=5.0.0.2, Culture=neutral, PublicKeyToken=cc7b13ffcd2ddd51",
+      "sha256": "91D6404AA214AA4BA21E066180A88CBE9565E52316491111CB7F239FC4982F82"
+    },
+    {
+      "path": "<AlbetrosRoot>/Albetros.Game/bin/Debug/K4os.Hash.xxHash.dll",
+      "identity": "K4os.Hash.xxHash, Version=1.0.8.0, Culture=neutral, PublicKeyToken=32cd54395057cec3",
+      "sha256": "FD5FBEAFB3AE59B45DBC6AC6B867ECDBEB4B4B715ADEBC5D1766E155E639CAF3"
+    },
+    {
+      "path": "<AlbetrosRoot>/Albetros.Game/bin/Debug/System.Numerics.Vectors.dll",
+      "identity": "System.Numerics.Vectors, Version=4.1.5.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a",
+      "sha256": "22C84BE385FE8BA6D0E0138952748F28D781FCE36078B5A7AED91A6104BCD99B"
+    }
+  ],
+  "edges": [
+    {
+      "from": "Albetros.Login",
+      "reference": "mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+      "state": "FRAMEWORK_REFERENCE",
+      "resolved": "<NET48Reference>/mscorlib.dll"
+    },
+    {
+      "from": "Albetros.Login",
+      "reference": "Albetros.Core, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null",
+      "state": "EXACT",
+      "resolved": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/PersistenceClosure-20261202/Output/Albetros.Core.dll"
+    },
+    {
+      "from": "Albetros.Login",
+      "reference": "MySqlHandler, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null",
+      "state": "EXACT",
+      "resolved": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/SqlClosure-20261202/Output/MySqlHandler.dll"
+    },
+    {
+      "from": "Albetros.Login",
+      "reference": "Albetros.Encryption, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null",
+      "state": "EXACT",
+      "resolved": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/LoginClosure-20261202/Output/Albetros.Encryption.dll"
+    },
+    {
+      "from": "Albetros.Login",
+      "reference": "System, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+      "state": "FRAMEWORK_REFERENCE",
+      "resolved": "<NET48Reference>/System.dll"
+    },
+    {
+      "from": "Albetros.Login",
+      "reference": "System.Core, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+      "state": "FRAMEWORK_REFERENCE",
+      "resolved": "<NET48Reference>/System.Core.dll"
+    },
+    {
+      "from": "Albetros.Login",
+      "reference": "Microsoft.CSharp, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a",
+      "state": "FRAMEWORK_REFERENCE",
+      "resolved": "<NET48Reference>/Microsoft.CSharp.dll"
+    },
+    {
+      "from": "Albetros.Login",
+      "reference": "Albetros.Game, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null",
+      "state": "EXACT",
+      "resolved": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/PersistenceClosure-20261202/Output/Albetros.Game.exe"
+    },
+    {
+      "from": "Albetros.Core",
+      "reference": "mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+      "state": "FRAMEWORK_REFERENCE",
+      "resolved": "<NET48Reference>/mscorlib.dll"
+    },
+    {
+      "from": "Albetros.Core",
+      "reference": "System.Core, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+      "state": "FRAMEWORK_REFERENCE",
+      "resolved": "<NET48Reference>/System.Core.dll"
+    },
+    {
+      "from": "Albetros.Core",
+      "reference": "System, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+      "state": "FRAMEWORK_REFERENCE",
+      "resolved": "<NET48Reference>/System.dll"
+    },
+    {
+      "from": "Albetros.Core",
+      "reference": "NHibernate, Version=3.0.0.4000, Culture=neutral, PublicKeyToken=aa95f207798dfdb4",
+      "state": "EXACT",
+      "resolved": "<AlbetrosRoot>/Albetros.Game/bin/Debug/NHibernate.dll"
+    },
+    {
+      "from": "BouncyCastle.Cryptography",
+      "reference": "mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+      "state": "FRAMEWORK_REFERENCE",
+      "resolved": "<NET48Reference>/mscorlib.dll"
+    },
+    {
+      "from": "BouncyCastle.Cryptography",
+      "reference": "System, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+      "state": "FRAMEWORK_REFERENCE",
+      "resolved": "<NET48Reference>/System.dll"
+    },
+    {
+      "from": "BouncyCastle.Cryptography",
+      "reference": "System.Core, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+      "state": "FRAMEWORK_REFERENCE",
+      "resolved": "<NET48Reference>/System.Core.dll"
+    },
+    {
+      "from": "Albetros.Game",
+      "reference": "mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+      "state": "FRAMEWORK_REFERENCE",
+      "resolved": "<NET48Reference>/mscorlib.dll"
+    },
+    {
+      "from": "Albetros.Game",
+      "reference": "System.Core, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+      "state": "FRAMEWORK_REFERENCE",
+      "resolved": "<NET48Reference>/System.Core.dll"
+    },
+    {
+      "from": "Albetros.Game",
+      "reference": "BouncyCastle.Cryptography, Version=2.0.0.0, Culture=neutral, PublicKeyToken=072edcf4a5328938",
+      "state": "EXACT",
+      "resolved": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/BouncyCastle.Cryptography.dll"
+    },
+    {
+      "from": "Albetros.Game",
+      "reference": "Albetros.Encryption, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null",
+      "state": "EXACT",
+      "resolved": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/LoginClosure-20261202/Output/Albetros.Encryption.dll"
+    },
+    {
+      "from": "Albetros.Game",
+      "reference": "MySqlHandler, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null",
+      "state": "EXACT",
+      "resolved": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/SqlClosure-20261202/Output/MySqlHandler.dll"
+    },
+    {
+      "from": "Albetros.Game",
+      "reference": "Albetros.Core, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null",
+      "state": "EXACT",
+      "resolved": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/PersistenceClosure-20261202/Output/Albetros.Core.dll"
+    },
+    {
+      "from": "Albetros.Game",
+      "reference": "Microsoft.Scripting, Version=1.0.0.0, Culture=neutral, PublicKeyToken=31bf3856ad364e35",
+      "state": "EXACT",
+      "resolved": "<AlbetrosRoot>/Albetros.Game/bin/Debug/Microsoft.Scripting.dll"
+    },
+    {
+      "from": "Albetros.Game",
+      "reference": "System, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+      "state": "FRAMEWORK_REFERENCE",
+      "resolved": "<NET48Reference>/System.dll"
+    },
+    {
+      "from": "Albetros.Game",
+      "reference": "System.Drawing, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a",
+      "state": "FRAMEWORK_REFERENCE",
+      "resolved": "<NET48Reference>/System.Drawing.dll"
+    },
+    {
+      "from": "Albetros.Game",
+      "reference": "System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+      "state": "FRAMEWORK_REFERENCE",
+      "resolved": "<NET48Reference>/System.Windows.Forms.dll"
+    },
+    {
+      "from": "Albetros.Game",
+      "reference": "Microsoft.CSharp, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a",
+      "state": "FRAMEWORK_REFERENCE",
+      "resolved": "<NET48Reference>/Microsoft.CSharp.dll"
+    },
+    {
+      "from": "Albetros.Game",
+      "reference": "IronPython, Version=2.6.10920.0, Culture=neutral, PublicKeyToken=31bf3856ad364e35",
+      "state": "EXACT",
+      "resolved": "<AlbetrosRoot>/Albetros.Game/bin/Debug/IronPython.dll"
+    },
+    {
+      "from": "Albetros.Encryption",
+      "reference": "mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+      "state": "FRAMEWORK_REFERENCE",
+      "resolved": "<NET48Reference>/mscorlib.dll"
+    },
+    {
+      "from": "Albetros.Encryption",
+      "reference": "BouncyCastle.Cryptography, Version=2.0.0.0, Culture=neutral, PublicKeyToken=072edcf4a5328938",
+      "state": "EXACT",
+      "resolved": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/BouncyCastle.Cryptography.dll"
+    },
+    {
+      "from": "MySql.Data",
+      "reference": "mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+      "state": "FRAMEWORK_REFERENCE",
+      "resolved": "<NET48Reference>/mscorlib.dll"
+    },
+    {
+      "from": "MySql.Data",
+      "reference": "Google.Protobuf, Version=3.35.0.0, Culture=neutral, PublicKeyToken=a7d26565bac4d604",
+      "state": "EXACT",
+      "resolved": "<AlbetrosRoot>/Albetros.Game/bin/Debug/Google.Protobuf.dll"
+    },
+    {
+      "from": "MySql.Data",
+      "reference": "System, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+      "state": "FRAMEWORK_REFERENCE",
+      "resolved": "<NET48Reference>/System.dll"
+    },
+    {
+      "from": "MySql.Data",
+      "reference": "System.Core, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+      "state": "FRAMEWORK_REFERENCE",
+      "resolved": "<NET48Reference>/System.Core.dll"
+    },
+    {
+      "from": "MySql.Data",
+      "reference": "ZstdSharp, Version=0.8.8.0, Culture=neutral, PublicKeyToken=8d151af33a4ad5cf",
+      "state": "EXACT",
+      "resolved": "<AlbetrosRoot>/Albetros.Game/bin/Debug/ZstdSharp.dll"
+    },
+    {
+      "from": "MySql.Data",
+      "reference": "K4os.Compression.LZ4.Streams, Version=1.3.8.0, Culture=neutral, PublicKeyToken=2186fa9121ef231d",
+      "state": "EXACT",
+      "resolved": "<AlbetrosRoot>/Albetros.Game/bin/Debug/K4os.Compression.LZ4.Streams.dll"
+    },
+    {
+      "from": "MySql.Data",
+      "reference": "BouncyCastle.Cryptography, Version=2.0.0.0, Culture=neutral, PublicKeyToken=072edcf4a5328938",
+      "state": "EXACT",
+      "resolved": "<AlbetrosRoot>/OriginalLocalBuild-20261129/Task12-SessionPersistence/ManagedCastReview-20261202/BouncyCastle.Cryptography.dll"
+    },
+    {
+      "from": "MySql.Data",
+      "reference": "System.Data, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+      "state": "FRAMEWORK_REFERENCE",
+      "resolved": "<NET48Reference>/System.Data.dll"
+    },
+    {
+      "from": "MySql.Data",
+      "reference": "System.Memory, Version=4.0.2.0, Culture=neutral, PublicKeyToken=cc7b13ffcd2ddd51",
+      "state": "EXACT",
+      "resolved": "<AlbetrosRoot>/Albetros.Game/bin/Debug/System.Memory.dll"
+    },
+    {
+      "from": "MySql.Data",
+      "reference": "System.Configuration, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a",
+      "state": "FRAMEWORK_REFERENCE",
+      "resolved": "<NET48Reference>/System.Configuration.dll"
+    },
+    {
+      "from": "MySql.Data",
+      "reference": "System.Transactions, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+      "state": "FRAMEWORK_REFERENCE",
+      "resolved": "<NET48Reference>/System.Transactions.dll"
+    },
+    {
+      "from": "MySql.Data",
+      "reference": "System.Threading.Tasks.Extensions, Version=4.2.0.1, Culture=neutral, PublicKeyToken=cc7b13ffcd2ddd51",
+      "state": "EXACT",
+      "resolved": "<AlbetrosRoot>/Albetros.Game/bin/Debug/System.Threading.Tasks.Extensions.dll"
+    },
+    {
+      "from": "MySqlHandler",
+      "reference": "mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+      "state": "FRAMEWORK_REFERENCE",
+      "resolved": "<NET48Reference>/mscorlib.dll"
+    },
+    {
+      "from": "MySqlHandler",
+      "reference": "System.Data, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+      "state": "FRAMEWORK_REFERENCE",
+      "resolved": "<NET48Reference>/System.Data.dll"
+    },
+    {
+      "from": "MySqlHandler",
+      "reference": "MySql.Data, Version=26.10.0.0, Culture=neutral, PublicKeyToken=c5687fc88969c44d",
+      "state": "EXACT",
+      "resolved": "<AlbetrosRoot>/Albetros.Game/bin/Debug/MySql.Data.dll"
+    },
+    {
+      "from": "MySqlHandler",
+      "reference": "System, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+      "state": "FRAMEWORK_REFERENCE",
+      "resolved": "<NET48Reference>/System.dll"
+    },
+    {
+      "from": "MySqlHandler",
+      "reference": "System.Core, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+      "state": "FRAMEWORK_REFERENCE",
+      "resolved": "<NET48Reference>/System.Core.dll"
+    },
+    {
+      "from": "NHibernate",
+      "reference": "mscorlib, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+      "state": "IDENTITY_MISMATCH",
+      "resolved": null
+    },
+    {
+      "from": "NHibernate",
+      "reference": "System.Data, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+      "state": "IDENTITY_MISMATCH",
+      "resolved": null
+    },
+    {
+      "from": "NHibernate",
+      "reference": "System, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+      "state": "IDENTITY_MISMATCH",
+      "resolved": null
+    },
+    {
+      "from": "NHibernate",
+      "reference": "Iesi.Collections, Version=1.0.1.0, Culture=neutral, PublicKeyToken=aa95f207798dfdb4",
+      "state": "EXACT",
+      "resolved": "<AlbetrosRoot>/Albetros.Game/bin/Debug/Iesi.Collections.dll"
+    },
+    {
+      "from": "NHibernate",
+      "reference": "System.ServiceModel, Version=3.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+      "state": "IDENTITY_MISMATCH",
+      "resolved": null
+    },
+    {
+      "from": "NHibernate",
+      "reference": "Antlr3.Runtime, Version=3.1.3.42154, Culture=neutral, PublicKeyToken=3a9cab8f8d22bfb7",
+      "state": "EXACT",
+      "resolved": "<AlbetrosRoot>/Albetros.Game/bin/Debug/Antlr3.Runtime.dll"
+    },
+    {
+      "from": "NHibernate",
+      "reference": "Remotion.Data.Linq, Version=1.13.41.2, Culture=neutral, PublicKeyToken=cab60358ab4081ea",
+      "state": "EXACT",
+      "resolved": "<AlbetrosRoot>/Albetros.Game/bin/Debug/Remotion.Data.Linq.dll"
+    },
+    {
+      "from": "NHibernate",
+      "reference": "System.Core, Version=3.5.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+      "state": "IDENTITY_MISMATCH",
+      "resolved": null
+    },
+    {
+      "from": "NHibernate",
+      "reference": "System.Transactions, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+      "state": "IDENTITY_MISMATCH",
+      "resolved": null
+    },
+    {
+      "from": "NHibernate",
+      "reference": "System.Xml, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+      "state": "IDENTITY_MISMATCH",
+      "resolved": null
+    },
+    {
+      "from": "NHibernate",
+      "reference": "System.Configuration, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a",
+      "state": "IDENTITY_MISMATCH",
+      "resolved": null
+    },
+    {
+      "from": "NHibernate",
+      "reference": "System.Xml.Linq, Version=3.5.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+      "state": "IDENTITY_MISMATCH",
+      "resolved": null
+    },
+    {
+      "from": "Microsoft.Scripting",
+      "reference": "mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+      "state": "FRAMEWORK_REFERENCE",
+      "resolved": "<NET48Reference>/mscorlib.dll"
+    },
+    {
+      "from": "Microsoft.Scripting",
+      "reference": "System.Configuration, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a",
+      "state": "FRAMEWORK_REFERENCE",
+      "resolved": "<NET48Reference>/System.Configuration.dll"
+    },
+    {
+      "from": "Microsoft.Scripting",
+      "reference": "System.Core, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+      "state": "FRAMEWORK_REFERENCE",
+      "resolved": "<NET48Reference>/System.Core.dll"
+    },
+    {
+      "from": "Microsoft.Scripting",
+      "reference": "System, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+      "state": "FRAMEWORK_REFERENCE",
+      "resolved": "<NET48Reference>/System.dll"
+    },
+    {
+      "from": "Microsoft.Scripting",
+      "reference": "System.Xml, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+      "state": "FRAMEWORK_REFERENCE",
+      "resolved": "<NET48Reference>/System.Xml.dll"
+    },
+    {
+      "from": "IronPython",
+      "reference": "System.Core, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+      "state": "FRAMEWORK_REFERENCE",
+      "resolved": "<NET48Reference>/System.Core.dll"
+    },
+    {
+      "from": "IronPython",
+      "reference": "Microsoft.Dynamic, Version=1.0.0.0, Culture=neutral, PublicKeyToken=31bf3856ad364e35",
+      "state": "EXACT",
+      "resolved": "<AlbetrosRoot>/Albetros.Game/bin/Debug/Microsoft.Dynamic.dll"
+    },
+    {
+      "from": "IronPython",
+      "reference": "mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+      "state": "FRAMEWORK_REFERENCE",
+      "resolved": "<NET48Reference>/mscorlib.dll"
+    },
+    {
+      "from": "IronPython",
+      "reference": "Microsoft.Scripting, Version=1.0.0.0, Culture=neutral, PublicKeyToken=31bf3856ad364e35",
+      "state": "EXACT",
+      "resolved": "<AlbetrosRoot>/Albetros.Game/bin/Debug/Microsoft.Scripting.dll"
+    },
+    {
+      "from": "IronPython",
+      "reference": "System, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+      "state": "FRAMEWORK_REFERENCE",
+      "resolved": "<NET48Reference>/System.dll"
+    },
+    {
+      "from": "IronPython",
+      "reference": "Microsoft.Scripting.Debugging, Version=1.0.0.0, Culture=neutral, PublicKeyToken=31bf3856ad364e35",
+      "state": "EXACT",
+      "resolved": "<AlbetrosRoot>/Albetros.Game/bin/Debug/Microsoft.Scripting.Debugging.dll"
+    },
+    {
+      "from": "IronPython",
+      "reference": "System.Numerics, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+      "state": "FRAMEWORK_REFERENCE",
+      "resolved": "<NET48Reference>/System.Numerics.dll"
+    },
+    {
+      "from": "IronPython",
+      "reference": "System.Xml, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+      "state": "FRAMEWORK_REFERENCE",
+      "resolved": "<NET48Reference>/System.Xml.dll"
+    },
+    {
+      "from": "Google.Protobuf",
+      "reference": "mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+      "state": "FRAMEWORK_REFERENCE",
+      "resolved": "<NET48Reference>/mscorlib.dll"
+    },
+    {
+      "from": "Google.Protobuf",
+      "reference": "System.Memory, Version=4.0.1.1, Culture=neutral, PublicKeyToken=cc7b13ffcd2ddd51",
+      "state": "IDENTITY_MISMATCH",
+      "resolved": null
+    },
+    {
+      "from": "Google.Protobuf",
+      "reference": "System, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+      "state": "FRAMEWORK_REFERENCE",
+      "resolved": "<NET48Reference>/System.dll"
+    },
+    {
+      "from": "Google.Protobuf",
+      "reference": "System.Core, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+      "state": "FRAMEWORK_REFERENCE",
+      "resolved": "<NET48Reference>/System.Core.dll"
+    },
+    {
+      "from": "Google.Protobuf",
+      "reference": "System.Runtime.CompilerServices.Unsafe, Version=4.0.4.1, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a",
+      "state": "IDENTITY_MISMATCH",
+      "resolved": null
+    },
+    {
+      "from": "ZstdSharp",
+      "reference": "mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+      "state": "FRAMEWORK_REFERENCE",
+      "resolved": "<NET48Reference>/mscorlib.dll"
+    },
+    {
+      "from": "ZstdSharp",
+      "reference": "System.Threading.Tasks.Extensions, Version=4.2.0.1, Culture=neutral, PublicKeyToken=cc7b13ffcd2ddd51",
+      "state": "EXACT",
+      "resolved": "<AlbetrosRoot>/Albetros.Game/bin/Debug/System.Threading.Tasks.Extensions.dll"
+    },
+    {
+      "from": "ZstdSharp",
+      "reference": "System.Memory, Version=4.0.2.0, Culture=neutral, PublicKeyToken=cc7b13ffcd2ddd51",
+      "state": "EXACT",
+      "resolved": "<AlbetrosRoot>/Albetros.Game/bin/Debug/System.Memory.dll"
+    },
+    {
+      "from": "ZstdSharp",
+      "reference": "System, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+      "state": "FRAMEWORK_REFERENCE",
+      "resolved": "<NET48Reference>/System.dll"
+    },
+    {
+      "from": "ZstdSharp",
+      "reference": "System.Runtime.CompilerServices.Unsafe, Version=6.0.1.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a",
+      "state": "EXACT",
+      "resolved": "<AlbetrosRoot>/Albetros.Game/bin/Debug/System.Runtime.CompilerServices.Unsafe.dll"
+    },
+    {
+      "from": "ZstdSharp",
+      "reference": "System.Buffers, Version=4.0.4.0, Culture=neutral, PublicKeyToken=cc7b13ffcd2ddd51",
+      "state": "EXACT",
+      "resolved": "<AlbetrosRoot>/Albetros.Game/bin/Debug/System.Buffers.dll"
+    },
+    {
+      "from": "ZstdSharp",
+      "reference": "System.Core, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+      "state": "FRAMEWORK_REFERENCE",
+      "resolved": "<NET48Reference>/System.Core.dll"
+    },
+    {
+      "from": "K4os.Compression.LZ4.Streams",
+      "reference": "mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+      "state": "FRAMEWORK_REFERENCE",
+      "resolved": "<NET48Reference>/mscorlib.dll"
+    },
+    {
+      "from": "K4os.Compression.LZ4.Streams",
+      "reference": "System, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+      "state": "FRAMEWORK_REFERENCE",
+      "resolved": "<NET48Reference>/System.dll"
+    },
+    {
+      "from": "K4os.Compression.LZ4.Streams",
+      "reference": "System.Memory, Version=4.0.1.2, Culture=neutral, PublicKeyToken=cc7b13ffcd2ddd51",
+      "state": "IDENTITY_MISMATCH",
+      "resolved": null
+    },
+    {
+      "from": "K4os.Compression.LZ4.Streams",
+      "reference": "K4os.Compression.LZ4, Version=1.3.8.0, Culture=neutral, PublicKeyToken=2186fa9121ef231d",
+      "state": "EXACT",
+      "resolved": "<AlbetrosRoot>/Albetros.Game/bin/Debug/K4os.Compression.LZ4.dll"
+    },
+    {
+      "from": "K4os.Compression.LZ4.Streams",
+      "reference": "System.IO.Pipelines, Version=5.0.0.2, Culture=neutral, PublicKeyToken=cc7b13ffcd2ddd51",
+      "state": "EXACT",
+      "resolved": "<AlbetrosRoot>/Albetros.Game/bin/Debug/System.IO.Pipelines.dll"
+    },
+    {
+      "from": "K4os.Compression.LZ4.Streams",
+      "reference": "System.Threading.Tasks.Extensions, Version=4.2.0.1, Culture=neutral, PublicKeyToken=cc7b13ffcd2ddd51",
+      "state": "EXACT",
+      "resolved": "<AlbetrosRoot>/Albetros.Game/bin/Debug/System.Threading.Tasks.Extensions.dll"
+    },
+    {
+      "from": "K4os.Compression.LZ4.Streams",
+      "reference": "K4os.Hash.xxHash, Version=1.0.8.0, Culture=neutral, PublicKeyToken=32cd54395057cec3",
+      "state": "EXACT",
+      "resolved": "<AlbetrosRoot>/Albetros.Game/bin/Debug/K4os.Hash.xxHash.dll"
+    },
+    {
+      "from": "K4os.Compression.LZ4.Streams",
+      "reference": "System.Runtime.CompilerServices.Unsafe, Version=6.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a",
+      "state": "IDENTITY_MISMATCH",
+      "resolved": null
+    },
+    {
+      "from": "System.Memory",
+      "reference": "mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+      "state": "FRAMEWORK_REFERENCE",
+      "resolved": "<NET48Reference>/mscorlib.dll"
+    },
+    {
+      "from": "System.Memory",
+      "reference": "System, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+      "state": "FRAMEWORK_REFERENCE",
+      "resolved": "<NET48Reference>/System.dll"
+    },
+    {
+      "from": "System.Memory",
+      "reference": "System.Numerics.Vectors, Version=4.1.5.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a",
+      "state": "EXACT",
+      "resolved": "<AlbetrosRoot>/Albetros.Game/bin/Debug/System.Numerics.Vectors.dll"
+    },
+    {
+      "from": "System.Memory",
+      "reference": "System.Runtime.CompilerServices.Unsafe, Version=6.0.1.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a",
+      "state": "EXACT",
+      "resolved": "<AlbetrosRoot>/Albetros.Game/bin/Debug/System.Runtime.CompilerServices.Unsafe.dll"
+    },
+    {
+      "from": "System.Memory",
+      "reference": "System.Buffers, Version=4.0.4.0, Culture=neutral, PublicKeyToken=cc7b13ffcd2ddd51",
+      "state": "EXACT",
+      "resolved": "<AlbetrosRoot>/Albetros.Game/bin/Debug/System.Buffers.dll"
+    },
+    {
+      "from": "System.Threading.Tasks.Extensions",
+      "reference": "mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+      "state": "FRAMEWORK_REFERENCE",
+      "resolved": "<NET48Reference>/mscorlib.dll"
+    },
+    {
+      "from": "System.Threading.Tasks.Extensions",
+      "reference": "System.Runtime.CompilerServices.Unsafe, Version=4.0.4.1, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a",
+      "state": "IDENTITY_MISMATCH",
+      "resolved": null
+    },
+    {
+      "from": "Iesi.Collections",
+      "reference": "mscorlib, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+      "state": "IDENTITY_MISMATCH",
+      "resolved": null
+    },
+    {
+      "from": "Iesi.Collections",
+      "reference": "System, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+      "state": "IDENTITY_MISMATCH",
+      "resolved": null
+    },
+    {
+      "from": "Antlr3.Runtime",
+      "reference": "mscorlib, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+      "state": "IDENTITY_MISMATCH",
+      "resolved": null
+    },
+    {
+      "from": "Antlr3.Runtime",
+      "reference": "System, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+      "state": "IDENTITY_MISMATCH",
+      "resolved": null
+    },
+    {
+      "from": "Remotion.Data.Linq",
+      "reference": "mscorlib, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+      "state": "IDENTITY_MISMATCH",
+      "resolved": null
+    },
+    {
+      "from": "Remotion.Data.Linq",
+      "reference": "System.Core, Version=3.5.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+      "state": "IDENTITY_MISMATCH",
+      "resolved": null
+    },
+    {
+      "from": "Remotion.Data.Linq",
+      "reference": "System, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+      "state": "IDENTITY_MISMATCH",
+      "resolved": null
+    },
+    {
+      "from": "Remotion.Data.Linq",
+      "reference": "System.Data, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+      "state": "IDENTITY_MISMATCH",
+      "resolved": null
+    },
+    {
+      "from": "Microsoft.Dynamic",
+      "reference": "mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+      "state": "FRAMEWORK_REFERENCE",
+      "resolved": "<NET48Reference>/mscorlib.dll"
+    },
+    {
+      "from": "Microsoft.Dynamic",
+      "reference": "System.Core, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+      "state": "FRAMEWORK_REFERENCE",
+      "resolved": "<NET48Reference>/System.Core.dll"
+    },
+    {
+      "from": "Microsoft.Dynamic",
+      "reference": "Microsoft.Scripting, Version=1.0.0.0, Culture=neutral, PublicKeyToken=31bf3856ad364e35",
+      "state": "EXACT",
+      "resolved": "<AlbetrosRoot>/Albetros.Game/bin/Debug/Microsoft.Scripting.dll"
+    },
+    {
+      "from": "Microsoft.Dynamic",
+      "reference": "System.Numerics, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+      "state": "FRAMEWORK_REFERENCE",
+      "resolved": "<NET48Reference>/System.Numerics.dll"
+    },
+    {
+      "from": "Microsoft.Dynamic",
+      "reference": "System, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+      "state": "FRAMEWORK_REFERENCE",
+      "resolved": "<NET48Reference>/System.dll"
+    },
+    {
+      "from": "Microsoft.Dynamic",
+      "reference": "System.Runtime.Remoting, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+      "state": "FRAMEWORK_REFERENCE",
+      "resolved": "<NET48Reference>/System.Runtime.Remoting.dll"
+    },
+    {
+      "from": "Microsoft.Scripting.Debugging",
+      "reference": "mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+      "state": "FRAMEWORK_REFERENCE",
+      "resolved": "<NET48Reference>/mscorlib.dll"
+    },
+    {
+      "from": "Microsoft.Scripting.Debugging",
+      "reference": "System.Core, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+      "state": "FRAMEWORK_REFERENCE",
+      "resolved": "<NET48Reference>/System.Core.dll"
+    },
+    {
+      "from": "Microsoft.Scripting.Debugging",
+      "reference": "Microsoft.Scripting, Version=1.0.0.0, Culture=neutral, PublicKeyToken=31bf3856ad364e35",
+      "state": "EXACT",
+      "resolved": "<AlbetrosRoot>/Albetros.Game/bin/Debug/Microsoft.Scripting.dll"
+    },
+    {
+      "from": "Microsoft.Scripting.Debugging",
+      "reference": "System, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+      "state": "FRAMEWORK_REFERENCE",
+      "resolved": "<NET48Reference>/System.dll"
+    },
+    {
+      "from": "Microsoft.Scripting.Debugging",
+      "reference": "Microsoft.Dynamic, Version=1.0.0.0, Culture=neutral, PublicKeyToken=31bf3856ad364e35",
+      "state": "EXACT",
+      "resolved": "<AlbetrosRoot>/Albetros.Game/bin/Debug/Microsoft.Dynamic.dll"
+    },
+    {
+      "from": "System.Runtime.CompilerServices.Unsafe",
+      "reference": "mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+      "state": "FRAMEWORK_REFERENCE",
+      "resolved": "<NET48Reference>/mscorlib.dll"
+    },
+    {
+      "from": "System.Buffers",
+      "reference": "mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+      "state": "FRAMEWORK_REFERENCE",
+      "resolved": "<NET48Reference>/mscorlib.dll"
+    },
+    {
+      "from": "K4os.Compression.LZ4",
+      "reference": "mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+      "state": "FRAMEWORK_REFERENCE",
+      "resolved": "<NET48Reference>/mscorlib.dll"
+    },
+    {
+      "from": "K4os.Compression.LZ4",
+      "reference": "System, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+      "state": "FRAMEWORK_REFERENCE",
+      "resolved": "<NET48Reference>/System.dll"
+    },
+    {
+      "from": "K4os.Compression.LZ4",
+      "reference": "System.Memory, Version=4.0.1.2, Culture=neutral, PublicKeyToken=cc7b13ffcd2ddd51",
+      "state": "IDENTITY_MISMATCH",
+      "resolved": null
+    },
+    {
+      "from": "K4os.Compression.LZ4",
+      "reference": "System.Runtime.CompilerServices.Unsafe, Version=6.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a",
+      "state": "IDENTITY_MISMATCH",
+      "resolved": null
+    },
+    {
+      "from": "K4os.Compression.LZ4",
+      "reference": "System.Buffers, Version=4.0.3.0, Culture=neutral, PublicKeyToken=cc7b13ffcd2ddd51",
+      "state": "IDENTITY_MISMATCH",
+      "resolved": null
+    },
+    {
+      "from": "System.IO.Pipelines",
+      "reference": "mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+      "state": "FRAMEWORK_REFERENCE",
+      "resolved": "<NET48Reference>/mscorlib.dll"
+    },
+    {
+      "from": "System.IO.Pipelines",
+      "reference": "System.Memory, Version=4.0.1.1, Culture=neutral, PublicKeyToken=cc7b13ffcd2ddd51",
+      "state": "IDENTITY_MISMATCH",
+      "resolved": null
+    },
+    {
+      "from": "System.IO.Pipelines",
+      "reference": "System.Threading.Tasks.Extensions, Version=4.2.0.1, Culture=neutral, PublicKeyToken=cc7b13ffcd2ddd51",
+      "state": "EXACT",
+      "resolved": "<AlbetrosRoot>/Albetros.Game/bin/Debug/System.Threading.Tasks.Extensions.dll"
+    },
+    {
+      "from": "System.IO.Pipelines",
+      "reference": "System.Buffers, Version=4.0.3.0, Culture=neutral, PublicKeyToken=cc7b13ffcd2ddd51",
+      "state": "IDENTITY_MISMATCH",
+      "resolved": null
+    },
+    {
+      "from": "K4os.Hash.xxHash",
+      "reference": "mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+      "state": "FRAMEWORK_REFERENCE",
+      "resolved": "<NET48Reference>/mscorlib.dll"
+    },
+    {
+      "from": "K4os.Hash.xxHash",
+      "reference": "System.Memory, Version=4.0.1.2, Culture=neutral, PublicKeyToken=cc7b13ffcd2ddd51",
+      "state": "IDENTITY_MISMATCH",
+      "resolved": null
+    },
+    {
+      "from": "K4os.Hash.xxHash",
+      "reference": "System.Runtime.CompilerServices.Unsafe, Version=6.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a",
+      "state": "IDENTITY_MISMATCH",
+      "resolved": null
+    },
+    {
+      "from": "System.Numerics.Vectors",
+      "reference": "mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+      "state": "FRAMEWORK_REFERENCE",
+      "resolved": "<NET48Reference>/mscorlib.dll"
+    },
+    {
+      "from": "System.Numerics.Vectors",
+      "reference": "System.Numerics, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+      "state": "FRAMEWORK_REFERENCE",
+      "resolved": "<NET48Reference>/System.Numerics.dll"
+    }
+  ],
+  "unresolved": [
+    "NHibernate -> mscorlib, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089 IDENTITY_MISMATCH",
+    "NHibernate -> System.Data, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089 IDENTITY_MISMATCH",
+    "NHibernate -> System, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089 IDENTITY_MISMATCH",
+    "NHibernate -> System.ServiceModel, Version=3.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089 IDENTITY_MISMATCH",
+    "NHibernate -> System.Core, Version=3.5.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089 IDENTITY_MISMATCH",
+    "NHibernate -> System.Transactions, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089 IDENTITY_MISMATCH",
+    "NHibernate -> System.Xml, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089 IDENTITY_MISMATCH",
+    "NHibernate -> System.Configuration, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a IDENTITY_MISMATCH",
+    "NHibernate -> System.Xml.Linq, Version=3.5.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089 IDENTITY_MISMATCH",
+    "Google.Protobuf -> System.Memory, Version=4.0.1.1, Culture=neutral, PublicKeyToken=cc7b13ffcd2ddd51 IDENTITY_MISMATCH",
+    "Google.Protobuf -> System.Runtime.CompilerServices.Unsafe, Version=4.0.4.1, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a IDENTITY_MISMATCH",
+    "K4os.Compression.LZ4.Streams -> System.Memory, Version=4.0.1.2, Culture=neutral, PublicKeyToken=cc7b13ffcd2ddd51 IDENTITY_MISMATCH",
+    "K4os.Compression.LZ4.Streams -> System.Runtime.CompilerServices.Unsafe, Version=6.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a IDENTITY_MISMATCH",
+    "System.Threading.Tasks.Extensions -> System.Runtime.CompilerServices.Unsafe, Version=4.0.4.1, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a IDENTITY_MISMATCH",
+    "Iesi.Collections -> mscorlib, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089 IDENTITY_MISMATCH",
+    "Iesi.Collections -> System, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089 IDENTITY_MISMATCH",
+    "Antlr3.Runtime -> mscorlib, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089 IDENTITY_MISMATCH",
+    "Antlr3.Runtime -> System, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089 IDENTITY_MISMATCH",
+    "Remotion.Data.Linq -> mscorlib, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089 IDENTITY_MISMATCH",
+    "Remotion.Data.Linq -> System.Core, Version=3.5.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089 IDENTITY_MISMATCH",
+    "Remotion.Data.Linq -> System, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089 IDENTITY_MISMATCH",
+    "Remotion.Data.Linq -> System.Data, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089 IDENTITY_MISMATCH",
+    "K4os.Compression.LZ4 -> System.Memory, Version=4.0.1.2, Culture=neutral, PublicKeyToken=cc7b13ffcd2ddd51 IDENTITY_MISMATCH",
+    "K4os.Compression.LZ4 -> System.Runtime.CompilerServices.Unsafe, Version=6.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a IDENTITY_MISMATCH",
+    "K4os.Compression.LZ4 -> System.Buffers, Version=4.0.3.0, Culture=neutral, PublicKeyToken=cc7b13ffcd2ddd51 IDENTITY_MISMATCH",
+    "System.IO.Pipelines -> System.Memory, Version=4.0.1.1, Culture=neutral, PublicKeyToken=cc7b13ffcd2ddd51 IDENTITY_MISMATCH",
+    "System.IO.Pipelines -> System.Buffers, Version=4.0.3.0, Culture=neutral, PublicKeyToken=cc7b13ffcd2ddd51 IDENTITY_MISMATCH",
+    "K4os.Hash.xxHash -> System.Memory, Version=4.0.1.2, Culture=neutral, PublicKeyToken=cc7b13ffcd2ddd51 IDENTITY_MISMATCH",
+    "K4os.Hash.xxHash -> System.Runtime.CompilerServices.Unsafe, Version=6.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a IDENTITY_MISMATCH"
+  ],
+  "limitations": [
+    "Reflection-only metadata; no dynamic or native closure claim",
+    "Framework references are metadata only",
+    "Existing MySql.Data redirect is not runtime binding proof",
+    "No assets/configs/secrets copied"
+  ]
+}
