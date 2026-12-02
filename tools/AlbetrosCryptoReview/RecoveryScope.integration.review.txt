@@ -1,0 +1,38 @@
+Review-only source integration delta. Parent 129c418. No deployment or activation.
+--- prior/Core/NHibernateHelper.cs
++++ candidate/Core/NHibernateHelper.cs
+@@ -13,0 +14,18 @@ namespace Albetros.Core.Database.Repositories
++            var localConnection = Environment.GetEnvironmentVariable("ALBETROS_LOCAL_DB_CONNECTION");
++            var handlerSecret = Environment.GetEnvironmentVariable("ALBETROS_LOCAL_DB_PASSWORD");
++            if (String.IsNullOrEmpty(localConnection))
++                throw new InvalidOperationException("Local runtime database authorization required.");
++            MySql.Data.MySqlClient.MySqlConnectionStringBuilder supplied;
++            try { supplied = new MySql.Data.MySqlClient.MySqlConnectionStringBuilder(localConnection); }
++            catch (Exception) { throw new InvalidOperationException("Invalid recovery ORM connection settings."); }
++            RecoveryDbScope.Require(supplied.Server, supplied.Database, supplied.UserID,
++                supplied.Port, supplied.SslMode == MySql.Data.MySqlClient.MySqlSslMode.Required,
++                supplied.Password, handlerSecret);
++            // Reconstruct only the qualified options; do not forward unreviewed options.
++            var canonical = new MySql.Data.MySqlClient.MySqlConnectionStringBuilder
++            {
++                Server = RecoveryDbScope.Host, Database = RecoveryDbScope.Schema,
++                UserID = RecoveryDbScope.User, Password = handlerSecret, Port = RecoveryDbScope.Port,
++                SslMode = MySql.Data.MySqlClient.MySqlSslMode.Required,
++                ConnectionTimeout = 10, DefaultCommandTimeout = 30
++            };
+@@ -16 +34,2 @@ namespace Albetros.Core.Database.Repositories
+-            var localConnection = Environment.GetEnvironmentVariable("ALBETROS_LOCAL_DB_CONNECTION"); if (String.IsNullOrEmpty(localConnection)) throw new InvalidOperationException("Local runtime database authorization required"); configuration.SetProperty("connection.connection_string", localConnection); configuration.AddAssembly(System.Reflection.Assembly.GetExecutingAssembly());
++            configuration.SetProperty("connection.connection_string", canonical.ConnectionString);
++            configuration.AddAssembly(System.Reflection.Assembly.GetExecutingAssembly());
+--- prior/Game/Kernel.cs
++++ candidate/Game/Kernel.cs
+@@ -119 +118,0 @@ namespace Albetros.Game
+-                ServerDatabase.ConnectToSql();
+@@ -127,0 +127 @@ namespace Albetros.Game
++                ServerDatabase.ConnectToSql();
+--- prior/Login/Kernel.cs
++++ candidate/Login/Kernel.cs
+@@ -20 +19,0 @@ namespace Albetros.Login
+-            ServerDatabase.ConnectToSql(); // creates the ConquerDataContext
+@@ -28,0 +28 @@ namespace Albetros.Login
++            ServerDatabase.ConnectToSql();
