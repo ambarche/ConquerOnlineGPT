@@ -1,0 +1,232 @@
+{
+  "version": 1,
+  "status": "REVIEW_ONLY_NOT_ENFORCED",
+  "host": "AMBAROSKI",
+  "root": "C:\\Program Files\\ClassicEvolution-GMTest5095",
+  "account": "CE5095Runtime",
+  "packageManifestSHA256": "A4CEF9345F221ED7ADB459C991CBDEF038A093CF1C3F070384BACD621B7FA32F",
+  "defaultNetwork": "deny",
+  "network": {
+    "protocol": "TCP",
+    "family": "IPv4",
+    "address": "127.0.0.1",
+    "otherAddresses": "deny",
+    "ipv6": "deny",
+    "otherProtocols": "deny",
+    "listenDefault": "deny"
+  },
+  "roles": [
+    {
+      "name": "Game",
+      "exe": "GameServer\\GameServer.exe",
+      "sha256": "B414704A5C2606A6716B17829243F9CDE2CC07AFC381B74809EC3A3D84628B6E",
+      "proposedAppContainer": "ClassicEvolution.GMTest5095.Game",
+      "outboundRemotePorts": [
+        3307
+      ],
+      "inboundLocalPorts": [
+        5816,
+        5817
+      ],
+      "childProcessLimit": 1
+    },
+    {
+      "name": "Login",
+      "exe": "LoginServer\\LoginServer.exe",
+      "sha256": "B02BCA905126A060BD682095FD77485421BEDE0185D1707D1BD800E847614F4B",
+      "proposedAppContainer": "ClassicEvolution.GMTest5095.Login",
+      "outboundRemotePorts": [
+        3307,
+        5817
+      ],
+      "inboundLocalPorts": [
+        9958
+      ],
+      "childProcessLimit": 1
+    }
+  ],
+  "implementation": {
+    "identity": "Separate AppContainer SID per role with no general Internet or private-network capabilities; no existing policy disabled. Scoped loopback compatibility subject to explicit owner approval and effective policy acceptance; do not install general loopback exemptions.",
+    "filesystem": "Grant exact read/execute payload access to respective AppContainer SID, limited per-container scratch only; keep host DB directory and operator secrets inaccessible; verify effective token including inherited grants.",
+    "filter": "WFP ALE package identity and exact endpoint conditions at connect/receive/accept; qualify resource assignment and listen enforcement separately. Compile deny complement; do not introduce hard permits overriding existing protections. Preserve existing firewall rules. Review policy lifetime; deny rules must remain if supervisor dies until all scoped workers are confirmed stopped.",
+    "job": "Separate job per role, active process limit one, no breakaway, kill on close; create suspended and attach atomically or abort before resume. Verify actual job/token membership and handle lifecycle.",
+    "secrets": "Operator DPAPI to process-local environment only; fresh shared handoff secret; no secrets written in policy/logs.",
+    "startup": "No legacy launch until native helper and first-party fixtures demonstrate exact accepted policy; no client execution; bounded Game then Login; actual console semantics and stop/rollback; preserve database and package."
+  },
+  "residual": "Same-host network path to handoff does not authenticate calling identity; retain reviewed HMAC handoff, no real native login until protocol verified. AppContainer compatibility, WFP effective arbitration, inbound/outbound loopback support, rights/trust, actual resource isolation and supervisor failure cleanup remain unverified.",
+  "gates": {
+    "nativeHelperBuilt": false,
+    "appContainerQualified": false,
+    "wfpEnforced": false,
+    "jobQualified": false,
+    "runtimeAllowed": false
+  },
+  "modelAcceptance": {
+    "type": "static policy model, not Windows enforcement",
+    "casesPassed": 18,
+    "cases": [
+      {
+        "role": "Game",
+        "direction": "out",
+        "protocol": "TCP",
+        "family": "IPv4",
+        "address": "127.0.0.1",
+        "port": 3307,
+        "expected": true
+      },
+      {
+        "role": "Game",
+        "direction": "out",
+        "protocol": "TCP",
+        "family": "IPv4",
+        "address": "127.0.0.1",
+        "port": 3306,
+        "expected": false
+      },
+      {
+        "role": "Game",
+        "direction": "out",
+        "protocol": "TCP",
+        "family": "IPv4",
+        "address": "127.0.0.1",
+        "port": 5817,
+        "expected": false
+      },
+      {
+        "role": "Game",
+        "direction": "in",
+        "protocol": "TCP",
+        "family": "IPv4",
+        "address": "127.0.0.1",
+        "port": 5816,
+        "expected": true
+      },
+      {
+        "role": "Game",
+        "direction": "in",
+        "protocol": "TCP",
+        "family": "IPv4",
+        "address": "127.0.0.1",
+        "port": 5817,
+        "expected": true
+      },
+      {
+        "role": "Game",
+        "direction": "in",
+        "protocol": "TCP",
+        "family": "IPv4",
+        "address": "127.0.0.1",
+        "port": 9958,
+        "expected": false
+      },
+      {
+        "role": "Login",
+        "direction": "out",
+        "protocol": "TCP",
+        "family": "IPv4",
+        "address": "127.0.0.1",
+        "port": 3307,
+        "expected": true
+      },
+      {
+        "role": "Login",
+        "direction": "out",
+        "protocol": "TCP",
+        "family": "IPv4",
+        "address": "127.0.0.1",
+        "port": 5817,
+        "expected": true
+      },
+      {
+        "role": "Login",
+        "direction": "out",
+        "protocol": "TCP",
+        "family": "IPv4",
+        "address": "127.0.0.1",
+        "port": 5816,
+        "expected": false
+      },
+      {
+        "role": "Login",
+        "direction": "in",
+        "protocol": "TCP",
+        "family": "IPv4",
+        "address": "127.0.0.1",
+        "port": 9958,
+        "expected": true
+      },
+      {
+        "role": "Login",
+        "direction": "in",
+        "protocol": "TCP",
+        "family": "IPv4",
+        "address": "127.0.0.1",
+        "port": 5817,
+        "expected": false
+      },
+      {
+        "role": "Login",
+        "direction": "out",
+        "protocol": "UDP",
+        "family": "IPv4",
+        "address": "127.0.0.1",
+        "port": 3307,
+        "expected": false
+      },
+      {
+        "role": "Game",
+        "direction": "out",
+        "protocol": "TCP",
+        "family": "IPv6",
+        "address": "::1",
+        "port": 3307,
+        "expected": false
+      },
+      {
+        "role": "Login",
+        "direction": "out",
+        "protocol": "TCP",
+        "family": "IPv4",
+        "address": "192.0.2.1",
+        "port": 3307,
+        "expected": false
+      },
+      {
+        "role": "Game",
+        "direction": "in",
+        "protocol": "TCP",
+        "family": "IPv4",
+        "address": "192.0.2.1",
+        "port": 5816,
+        "expected": false
+      },
+      {
+        "role": "Game",
+        "direction": "out",
+        "protocol": "TCP",
+        "family": "IPv4",
+        "address": "127.0.0.2",
+        "port": 3307,
+        "expected": false
+      },
+      {
+        "role": "Unknown",
+        "direction": "out",
+        "protocol": "TCP",
+        "family": "IPv4",
+        "address": "127.0.0.1",
+        "port": 3307,
+        "expected": false
+      },
+      {
+        "role": "Login",
+        "direction": "other",
+        "protocol": "TCP",
+        "family": "IPv4",
+        "address": "127.0.0.1",
+        "port": 3307,
+        "expected": false
+      }
+    ]
+  }
+}
