@@ -1,3 +1,8 @@
+## CoEmu 5095 Ambaroski — protected Supervisor V4 deployment PASS (2026-12-02)
+
+- Owner reports AnyDesk access restored and local Administrator V4 deployment completed. Direct Ambaroski readback confirms C:/Program Files/ClassicEvolution-GMTest5095-Probe/HostContainmentSupervisor.exe SHA256 7A09CF7A347F262B5675A4D82082FC98FCCCB6857E89D01D7FBDCD364B543E6A, matching compiled V4. Directory and file attributes show no reparse point. Both owners BUILTIN/Administrators; root DACL protected, file inherits root DACL. SYSTEM and Administrators FullControl, operator and CE5095Runtime RX only, matching previously reviewed permissions. Both icacls inspections succeeded. No GameServer/LoginServer/HostContainmentSupervisor process returned. Remote Administrator=False remains independent of owner's local elevated session.
+- V4 deployment gate PASS. No repeat compilation, WFP transaction, database import, VM or Windows protection changes by assistant. WFP prior PASS preserved; persistent policy not activated. AppContainer token/job/profile cleanup, exact package access, effective network/filesystem/process isolation and trust/rights remain unqualified. No actual worker evidence yet; prior blocked execution wrapper not retried or bypassed. Supported authorized execution or independently obtained acceptance evidence remains necessary. HostContainmentQualified=false; RuntimeAllowed=false; startup NOT_RUN.
+
 ## CoEmu 5095 Ambaroski — runtime execution support review (2026-12-02)
 
 - Owner clarified that actual in-game client login will be performed personally after server readiness. Server startup/containment acceptance remains mandatory; this is not a waiver of any gate.
