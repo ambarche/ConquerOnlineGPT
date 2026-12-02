@@ -25,6 +25,36 @@ tests or analyses without cause. After a verified logical slice, update
 `STATUS.md`, record the next exact action and create a Git checkpoint; do not
 start the following phase without explicit approval.
 
+## Owner-approved GPT + Owner Manual Execution (2026-12-02)
+
+For the CoEmu 5095 evaluation on Ambaroski, the owner explicitly approves
+a combined workflow: GPT owns local source/repository inspection, authorized
+reverse engineering, scoped repairs, builds, tests, exact permitted operation
+instructions, evidence verification and Git checkpoints. The owner personally
+performs permitted operations that require local Windows Administrator access,
+UAC confirmation, private credential entry, authorized deployment/startup and
+original client/gameplay testing. This is a narrow exception to the general
+preference not to assign technical execution to the owner; no C# expertise is
+required and no credentials are to be shared in chat or stored in Git.
+
+For each permitted owner-executed operation provide the exact file/location,
+command, execution environment, elevation requirement, expected outcome,
+verification and rollback. After execution, inspect actual evidence via the
+authorized connector and continue within the approved phase. End each operation
+with a Continue control in the conversation. Do not repeat broad approval
+requests or completed checks without cause. Keep specific approvals, trust,
+rights, protocol, containment and phase gates intact. Owner execution is not
+an alternative route for a tool-safety-rejected operation; use official
+supported resolution for independent restrictions. Do not disable protections,
+delegate a rejected operation, or treat owner consent as platform authorization.
+
+Priority: existing Supervisor V4 runtime qualification; bounded CoEmu 5095
+Game/Login startup; scoped MySQL integration; original 5095 authentication;
+character creation/selection/world entry; standard Classic gameplay baseline;
+then Classic Evolution customization. ORIGINAL FIRST — CUSTOM LATER.
+This workflow does not change the final server/client foundation decision,
+authorize VM work, or establish that a runtime gate has passed.
+
 - D-073 — Mandatory existing-source-first gate for every feature, defect and
   integration (server, clients, launcher, patcher, data and assets). Before
   writing replacement or new functionality, check the current repository,
