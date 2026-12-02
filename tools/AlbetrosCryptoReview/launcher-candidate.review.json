@@ -1,0 +1,89 @@
+﻿{
+    "smapFilesAtExpectedPath":  168,
+    "blockers":  [
+                     "Existing runtime launcher uses older hardcoded role pins, not this manifest",
+                     "NewGeneration client trust and endpoint gate unchanged",
+                     "No production or recovery DB connection or credential validation",
+                     "NHibernate machine config and grants not qualified; configuration not copied",
+                     "NPC IronPython code and dynamic dependencies not qualified",
+                     "Native import markers are not proof of required or optional invocation",
+                     "No runtime resource load or durable save",
+                     "No distribution rights qualification"
+                 ],
+    "npcScriptCount":  357,
+    "state":  "REVIEW_ONLY_DO_NOT_ACTIVATE",
+    "launcherClientGateSourceSha256":  "F868A337341B0BEAF4914426D8A39995FB420F4AE101108966CC98AD6AEF0A12",
+    "resources":  [
+                      {
+                          "sha256":  "753E69BCE4C883EC55693060D91DA531A250C935CD61771D040CB95E6944303B",
+                          "name":  "Misc/Shop.dat",
+                          "bytes":  32220
+                      },
+                      {
+                          "sha256":  "5A656967B9F698C70E4305F6056C926D2333B6AB6F1D1527CE8E230C5380D005",
+                          "name":  "Misc/emoneyshop.ini",
+                          "bytes":  2171
+                      },
+                      {
+                          "sha256":  "378992B5A24563F19DA82F3746C95217F9E1A1F6207F1FFE834E4252711A29E4",
+                          "name":  "Misc/SystemMsg.txt",
+                          "bytes":  261
+                      },
+                      {
+                          "sha256":  "E869EC94D4B7F509F0BD484165723909BD9BF1F03B925713AFCCC5302ECB8B79",
+                          "name":  "Map/ini/GameMap.Dat",
+                          "bytes":  8592
+                      }
+                  ],
+    "rolePins":  [
+                     {
+                         "existingLauncherWouldReject":  true,
+                         "candidateSha256":  "F2699CA240451A4C47F5C767F3AF78A13B21C7F2C78F0479121B6386E2DD8EE0",
+                         "candidateName":  "Albetros.Game.exe",
+                         "existingLauncherPin":  "9DE9620C287E0C2743482932C9CB7E5B2D03AA33F0132D57E4224E28DE9A7936",
+                         "role":  "Game"
+                     },
+                     {
+                         "existingLauncherWouldReject":  true,
+                         "candidateSha256":  "D053B791490597A3BED73C3174B1BEA29B3926FEA786A74C2C3C18A0D1936AD5",
+                         "candidateName":  "Albetros.Login.exe",
+                         "existingLauncherPin":  "9E604011523D1F3C9A6BAFF6FBBCB2A3EE0EF4BFB09179BCB0FA6995F6DACC35",
+                         "role":  "Login"
+                     }
+                 ],
+    "mysqlNativeImportModules":  [
+                                     "fido2",
+                                     "gssapi64.dll",
+                                     "Kernel32",
+                                     "kernel32.dll",
+                                     "libgssapi_krb5.so.2",
+                                     "secur32.dll",
+                                     "ws2_32.dll"
+                                 ],
+    "launcherProfileSourceSha256":  "1D4C9BCC9AB248582275495927D3634DFAF39CE81D325DF8BFC3E52FC11E313E",
+    "runtimeAllowed":  false,
+    "launcherRuntimeSourceSha256":  "85CA36A45F46770019A0D5DC7B4FAB76BA896D66D2E0E2C1DD03012355770A84",
+    "mysqlOptionalNativeNamesNotStaged":  [
+                                              "fido2",
+                                              "gssapi64.dll"
+                                          ],
+    "dynamicNativeManifestSha256":  "CA65D36DB7AA10B638C94267B37B9A5868943D6F6CA456D1BBCAD25D53A3DF2B",
+    "roleConfig":  [
+                       {
+                           "exeConfigSha256":  "4CF8ADD051822226E6750F3630BBAA48403530E97F6D79728CA47DEB0B2F2B2C",
+                           "machineNhConfigPresent":  true,
+                           "defaultGameConfigPresent":  true,
+                           "machineGameConfigPresent":  true,
+                           "role":  "Game"
+                       },
+                       {
+                           "exeConfigSha256":  "4CF8ADD051822226E6750F3630BBAA48403530E97F6D79728CA47DEB0B2F2B2C",
+                           "machineNhConfigPresent":  true,
+                           "defaultGameConfigPresent":  true,
+                           "machineGameConfigPresent":  true,
+                           "role":  "Login"
+                       }
+                   ],
+    "candidateManifestSha256":  "D8BD99A5B946B4B826417A7D016400ECB5322C0BC58834AD5F8C3906AA9A2A28",
+    "native5987LiveEnabled":  false
+}

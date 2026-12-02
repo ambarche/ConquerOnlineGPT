@@ -1,0 +1,282 @@
+Review-only source integration delta; do not apply to active source or activate runtime. Parent cc205a9.
+--- prior/Core/GenericActionList.cs
++++ candidate/Core/GenericActionList.cs
+@@ -1 +1 @@
+-´╗┐using System;
++using System;
+@@ -45 +45 @@ namespace Albetros.Core
+-                                          action();
++                                          ShutdownWork.Gate.Run(action);
+@@ -64 +64 @@ namespace Albetros.Core
+-            var timer = new Timer(state => action(), null, delay, period);
++            var timer = new Timer(state => ShutdownWork.Gate.Run(action), null, delay, period);
+--- prior/Core/Database/Repositories/AccountRepository.cs
++++ candidate/Core/Database/Repositories/AccountRepository.cs
+@@ -37,0 +38 @@ namespace Albetros.Core.Database.Repositories
++            try {
+@@ -54,0 +56 @@ namespace Albetros.Core.Database.Repositories
++            } catch (Exception error) { PersistenceFailures.RepositoryWrites.Record(error); throw; }
+@@ -60,0 +63 @@ namespace Albetros.Core.Database.Repositories
++            try {
+@@ -74,0 +78 @@ namespace Albetros.Core.Database.Repositories
++            } catch (Exception error) { PersistenceFailures.RepositoryWrites.Record(error); throw; }
+--- prior/Core/Database/Repositories/Repository.cs
++++ candidate/Core/Database/Repositories/Repository.cs
+@@ -1 +1 @@
+-´╗┐using System.Collections.Generic;
++using System.Collections.Generic;
+@@ -18,0 +19 @@ namespace Albetros.Core.Database.Repositories
++            PersistenceFailures.RepositoryWrites.Run(() => {
+@@ -26,0 +28 @@ namespace Albetros.Core.Database.Repositories
++            });
+@@ -30,0 +33 @@ namespace Albetros.Core.Database.Repositories
++            PersistenceFailures.RepositoryWrites.Run(() => {
+@@ -38,0 +42 @@ namespace Albetros.Core.Database.Repositories
++            });
+@@ -42,0 +47 @@ namespace Albetros.Core.Database.Repositories
++            PersistenceFailures.RepositoryWrites.Run(() => {
+@@ -50,0 +56 @@ namespace Albetros.Core.Database.Repositories
++            });
+@@ -54,0 +61 @@ namespace Albetros.Core.Database.Repositories
++            PersistenceFailures.RepositoryWrites.Run(() => {
+@@ -62,0 +70 @@ namespace Albetros.Core.Database.Repositories
++            });
+--- prior/Core/Network/AsyncServer.cs
++++ candidate/Core/Network/AsyncServer.cs
+@@ -24,0 +25 @@ namespace Albetros.Core.Network
++        public void StopAccepting() { CloseSocket(Server); }
+@@ -27 +28 @@ namespace Albetros.Core.Network
+-            Server.BeginAccept(new AsyncCallback(HandleAsyncAccept), null);
++            if (!ShutdownWork.Gate.IsStopping) { try { Server.BeginAccept(new AsyncCallback(HandleAsyncAccept), null); } catch (ObjectDisposedException) { if (!ShutdownWork.Gate.IsStopping) throw; } }
+@@ -30 +31,2 @@ namespace Albetros.Core.Network
+-        private void HandleAsyncAccept(IAsyncResult res)
++        private void HandleAsyncAccept(IAsyncResult res) { if (!ShutdownWork.Gate.Run(() => AcceptCore(res))) { try { CloseSocket(Server.EndAccept(res)); } catch (ObjectDisposedException) {} catch (SocketException) {} } }
++        private void AcceptCore(IAsyncResult res)
+@@ -54 +56 @@ namespace Albetros.Core.Network
+-                Server.BeginAccept(new AsyncCallback(HandleAsyncAccept), null);
++                if (!ShutdownWork.Gate.IsStopping) { try { Server.BeginAccept(new AsyncCallback(HandleAsyncAccept), null); } catch (ObjectDisposedException) { if (!ShutdownWork.Gate.IsStopping) throw; } }
+@@ -79 +81,2 @@ namespace Albetros.Core.Network
+-        private void HandleAsyncReceive(IAsyncResult res)
++        private void HandleAsyncReceive(IAsyncResult res) { if (!ShutdownWork.Gate.Run(() => ReceiveCore(res))) { var client = res.AsyncState as IClientWrapper; if (client != null) { try { client.Client.EndReceive(res); } catch (ObjectDisposedException) {} catch (SocketException) {} finally { CloseSocket(client.Client); } } } }
++        private void ReceiveCore(IAsyncResult res)
+@@ -98,3 +101,2 @@ namespace Albetros.Core.Network
+-                            OnPacketReceive(client, buffer);
+-                            ManualResetEvent reset = (ManualResetEvent)o;
+-                            reset.Set();
++                            try { ShutdownWork.Gate.Run(() => { try { OnPacketReceive(client, buffer); } catch (Exception error) { EndClient(client, error); } }); }
++                            finally { var completed = o as ManualResetEvent; if (completed != null) completed.Set(); }
+@@ -102,3 +104 @@ namespace Albetros.Core.Network
+-                        ManualResetEvent[] manual = new ManualResetEvent[] { new ManualResetEvent(false) };
+-                        ThreadPool.QueueUserWorkItem(callback, manual[0]);
+-                        if (!client.UseThreading)
++                        if (client.UseThreading)
+@@ -106 +106 @@ namespace Albetros.Core.Network
+-                            WaitHandle.WaitAll(manual);
++                            if (!ThreadPool.QueueUserWorkItem(callback, null)) throw new InvalidOperationException("Packet queue rejected.");
+@@ -108 +108,9 @@ namespace Albetros.Core.Network
+-                        if (client.Client.Connected)
++                        else
++                        {
++                            using (var completed = new ManualResetEvent(false))
++                            {
++                                if (!ThreadPool.QueueUserWorkItem(callback, completed)) throw new InvalidOperationException("Packet queue rejected.");
++                                completed.WaitOne();
++                            }
++                        }
++                        if (!ShutdownWork.Gate.IsStopping && client.Client.Connected)
+@@ -109,0 +118 @@ namespace Albetros.Core.Network
++                        else if (ShutdownWork.Gate.IsStopping) CloseSocket(client.Client);
+@@ -113,6 +121,0 @@ namespace Albetros.Core.Network
+-                /*
+-                else
+-                {
+-                    byte[] buffer = new byte[len];
+-                    Buffer.BlockCopy(client.ReceiveBuffer, 0, buffer, 0, len);
+-
+@@ -120,8 +122,0 @@ namespace Albetros.Core.Network
+-                   // WaitCallback callback = (o) =>
+-                   // {
+-                        OnPacketReceive(client, buffer);
+-                   // };
+-                    //ThreadPool.QueueUserWorkItem(callback);
+-                    if(client.Client.Connected)
+-                        client.Client.BeginReceive(client.ReceiveBuffer, 0, client.ReceiveBuffer.Length, SocketFlags.None, new AsyncCallback(HandleAsyncReceive), client);
+-                }*/
+--- prior/Game/Kernel.cs
++++ candidate/Game/Kernel.cs
+@@ -99,0 +100,3 @@ namespace Albetros.Game
++        private static GameServer gameServer;
++        private static readonly object shutdownSync = new object();
++        private static bool shutdownCompleted;
+@@ -111 +114 @@ namespace Albetros.Game
+-                Native.SetConsoleCtrlHandler(_handler, true);
++                
+@@ -159 +162 @@ namespace Albetros.Game
+-                 FloorThread = new Thread(new Threads.FloorThread().Run);
++                 FloorThread = new Thread(() => ShutdownWork.Gate.Run(new Threads.FloorThread().Run));
+@@ -162 +165 @@ namespace Albetros.Game
+-                 AttackThread = new Thread(Threads.AttackThread.ProcessAutoAttack);
++                 AttackThread = new Thread(() => ShutdownWork.Gate.Run(() => Threads.AttackThread.ProcessAutoAttack(null)));
+@@ -164 +167 @@ namespace Albetros.Game
+-                 EffectThread = new Thread(new Threads.EffectsThread().Run);
++                 EffectThread = new Thread(() => ShutdownWork.Gate.Run(new Threads.EffectsThread().Run));
+@@ -166 +169 @@ namespace Albetros.Game
+-                 BroadcastThread = new Thread(new Threads.Broadcast().Run);
++                 BroadcastThread = new Thread(() => ShutdownWork.Gate.Run(new Threads.Broadcast().Run));
+@@ -172 +175 @@ namespace Albetros.Game
+-                GameServer gameServer = new GameServer();  
++                gameServer = new GameServer();  
+@@ -180,0 +184 @@ namespace Albetros.Game
++                Native.SetConsoleCtrlHandler(_handler, true);
+@@ -192,0 +197 @@ namespace Albetros.Game
++            if (ShutdownWork.Gate.IsStopping) return;
+@@ -228 +233,2 @@ namespace Albetros.Game
+-        private static void IrcBot_ChannelMessage(string sender, string message)
++        private static void IrcBot_ChannelMessage(string sender, string message) { ShutdownWork.Gate.Run(() => IrcChannelCore(sender, message)); }
++        private static void IrcChannelCore(string sender, string message)
+@@ -378,10 +384,2 @@ namespace Albetros.Game
+-                        Database.SetAllOffline();
+-                        foreach (Player user in Clients.Values)
+-                        {
+-                            user.SaveForShutdown();
+-                            //any other code such as printing out that server is shutting down and then delaying before closing server down fully?
+-                        }
+-                        Player.SaveFailures.RequireSuccess(); MySqlHandler.Connections.RequireWritesSucceeded(); Kernel.WriteLine("Handler writes completed; character persistence not independently verified.");
+-                        IrcBot.Stop("Server is shutting down");
+-                        Thread.Sleep(1000);
+-                        System.Environment.Exit(-1);
++                        try { ShutdownAndSave(); System.Environment.Exit(0); }
++                        catch (Exception error) { Environment.ExitCode = 1; Kernel.WriteLine(error); }
+@@ -467 +465 @@ namespace Albetros.Game
+-        private static bool Console_CloseEvent(CtrlType sig)
++        private static void ShutdownAndSave()
+@@ -469 +467 @@ namespace Albetros.Game
+-            try
++            lock (shutdownSync)
+@@ -471,2 +469,7 @@ namespace Albetros.Game
+-                Database.SetAllOffline();
+-                foreach (Player user in Clients.Values)
++                if (shutdownCompleted) return;
++                ShutdownWork.Gate.Stop();
++                if (gameServer != null) gameServer.StopAccepting();
++                if (!ShutdownWork.Gate.WaitForDrain(30000))
++                    throw new TimeoutException("Gameplay work failed to drain; final save not started.");
++                var failures = new List<Exception>();
++                foreach (Player user in Clients.Values.ToArray())
+@@ -474,3 +477,2 @@ namespace Albetros.Game
+-                    user.SendMessage("SYSTEM", user.Name, "Server is shutting down! Please be patient while it is maintained.", 0xffffff, ChatType.Talk);
+-                    user.SaveForShutdown();
+-                    //any other code such as printing out that server is shutting down and then delaying before closing server down fully?
++                    try { user.SaveForShutdown(); }
++                    catch (Exception error) { failures.Add(error); }
+@@ -478,4 +480,8 @@ namespace Albetros.Game
+-                Player.SaveFailures.RequireSuccess(); MySqlHandler.Connections.RequireWritesSucceeded(); Kernel.WriteLine("Handler writes completed; character persistence not independently verified.");
+-                IrcBot.Stop("Server is shutting down");
+-                Thread.Sleep(1000);
+-                return true;
++                try { Player.SaveFailures.RequireSuccess(); } catch (Exception error) { failures.Add(error); }
++                try { PersistenceFailures.RepositoryWrites.RequireSuccess(); } catch (Exception error) { failures.Add(error); }
++                try { MySqlHandler.Connections.RequireWritesSucceeded(); } catch (Exception error) { failures.Add(error); }
++                if (failures.Count != 0) throw new AggregateException("Shutdown persistence failed.", failures);
++                Database.SetAllOffline();
++                MySqlHandler.Connections.RequireWritesSucceeded();
++                shutdownCompleted = true;
++                Kernel.WriteLine("Tracked work drained and save calls completed; durable persistence unverified.");
+@@ -483 +489,5 @@ namespace Albetros.Game
+-            catch (Exception P) { Kernel.WriteLine(P); return false; }
++        }
++        private static bool Console_CloseEvent(CtrlType sig)
++        {
++            try { ShutdownAndSave(); Environment.ExitCode = 0; return true; }
++            catch (Exception error) { Environment.ExitCode = 1; Kernel.WriteLine(error); return false; }
+--- prior/Game/Structures/ItemRefinery.cs
++++ candidate/Game/Structures/ItemRefinery.cs
+@@ -1 +1 @@
+-´╗┐using System;
++using System;
+@@ -40 +40 @@ namespace Albetros.Game
+-                    _deleteTimer = new Timer(Timer_Delete, null, 1000 * (_data.Time - Common.UnixTimestamp), Timeout.Infinite);
++                    _deleteTimer = new Timer(state => Albetros.Core.ShutdownWork.Gate.Run(() => Timer_Delete(state)), null, 1000 * (_data.Time - Common.UnixTimestamp), Timeout.Infinite);
+@@ -64 +64 @@ namespace Albetros.Game
+-                    _deleteTimer = new Timer(Timer_Delete, null, time * 1000, Timeout.Infinite);
++                    _deleteTimer = new Timer(state => Albetros.Core.ShutdownWork.Gate.Run(() => Timer_Delete(state)), null, time * 1000, Timeout.Infinite);
+@@ -89 +89 @@ namespace Albetros.Game
+-                    _deleteTimer = new Timer(Timer_Delete, null, time * 1000, Timeout.Infinite);
++                    _deleteTimer = new Timer(state => Albetros.Core.ShutdownWork.Gate.Run(() => Timer_Delete(state)), null, time * 1000, Timeout.Infinite);
+--- prior/Game/Structures/StatusMore.cs
++++ candidate/Game/Structures/StatusMore.cs
+@@ -1 +1 @@
+-´╗┐using System;
++using System;
+@@ -49 +49 @@ namespace Albetros.Game
+-                _timer = new Timer(ProcessTimer, null, _secs, _secs);
++                _timer = new Timer(state => Albetros.Core.ShutdownWork.Gate.Run(() => ProcessTimer(state)), null, _secs, _secs);
+--- prior/Game/Structures/StatusOnce.cs
++++ candidate/Game/Structures/StatusOnce.cs
+@@ -1 +1 @@
+-´╗┐using System;
++using System;
+@@ -33 +33 @@ namespace Albetros.Game
+-                _timer = new Timer(ProcessTimer, null, _secs, Timeout.Infinite);
++                _timer = new Timer(state => Albetros.Core.ShutdownWork.Gate.Run(() => ProcessTimer(state)), null, _secs, Timeout.Infinite);
+--- prior/Game/Threads/Attack.cs
++++ candidate/Game/Threads/Attack.cs
+@@ -1 +1 @@
+-´╗┐using System;
++using System;
+@@ -14 +14 @@ namespace Albetros.Game.Threads
+-            while (true)
++            while (!Albetros.Core.ShutdownWork.Gate.IsStopping)
+--- prior/Game/Threads/Broadcast.cs
++++ candidate/Game/Threads/Broadcast.cs
+@@ -1 +1 @@
+-´╗┐using System;
++using System;
+@@ -18 +18 @@ namespace Albetros.Game.Threads
+-          while (true)
++          while (!Albetros.Core.ShutdownWork.Gate.IsStopping)
+--- prior/Game/Threads/Effects.cs
++++ candidate/Game/Threads/Effects.cs
+@@ -1 +1 @@
+-´╗┐using System;
++using System;
+@@ -13 +13 @@ namespace Albetros.Game.Threads
+-            while (true)
++            while (!Albetros.Core.ShutdownWork.Gate.IsStopping)
+--- prior/Game/Threads/Floor.cs
++++ candidate/Game/Threads/Floor.cs
+@@ -1 +1 @@
+-´╗┐using System;
++using System;
+@@ -14 +14 @@ namespace Albetros.Game.Threads
+-            while (true)
++            while (!Albetros.Core.ShutdownWork.Gate.IsStopping)
+--- prior/Game/Threads/Monster.cs
++++ candidate/Game/Threads/Monster.cs
+@@ -1 +1 @@
+-´╗┐using System;
++using System;
+@@ -22,2 +22,2 @@ namespace Albetros.Game
+-            ThreadPool.QueueUserWorkItem(ProcessGuards);
+-            ThreadPool.QueueUserWorkItem(ProcessMonsters);
++            ThreadPool.QueueUserWorkItem(state => Albetros.Core.ShutdownWork.Gate.Run(() => ProcessGuards(state)));
++            ThreadPool.QueueUserWorkItem(state => Albetros.Core.ShutdownWork.Gate.Run(() => ProcessMonsters(state)));
+@@ -31,2 +31,2 @@ namespace Albetros.Game
+-                ThreadPool.QueueUserWorkItem(ProcessGuards);
+-                ThreadPool.QueueUserWorkItem(ProcessMonsters);
++                ThreadPool.QueueUserWorkItem(state => Albetros.Core.ShutdownWork.Gate.Run(() => ProcessGuards(state)));
++                ThreadPool.QueueUserWorkItem(state => Albetros.Core.ShutdownWork.Gate.Run(() => ProcessMonsters(state)));
+@@ -40 +40 @@ namespace Albetros.Game
+-            while (true)
++            while (!Albetros.Core.ShutdownWork.Gate.IsStopping)
+@@ -134 +134 @@ namespace Albetros.Game
+-            while (true)
++            while (!Albetros.Core.ShutdownWork.Gate.IsStopping)
+--- prior/Game/Threads/StaminaXP.cs
++++ candidate/Game/Threads/StaminaXP.cs
+@@ -1 +1 @@
+-´╗┐using System;
++using System;
+@@ -14 +14 @@ namespace Albetros.Game.Threads
+-            while (true)
++            while (!Albetros.Core.ShutdownWork.Gate.IsStopping)

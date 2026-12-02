@@ -1,0 +1,410 @@
+﻿{
+    "runtimeAllowed":  false,
+    "limitations":  [
+                        "Marker matches do not prove invocation or full dynamic closure",
+                        "No assembly code executed",
+                        "Operating system and third-party native modules need qualification"
+                    ],
+    "assemblies":  [
+                       {
+                           "nativeImportModules":  [
+
+                                                   ],
+                           "name":  "Albetros.Login.exe",
+                           "dynamicCallMarkers":  [
+                                                      {
+                                                          "count":  1,
+                                                          "marker":  "::Execute("
+                                                      },
+                                                      {
+                                                          "count":  1,
+                                                          "marker":  "::GetType("
+                                                      }
+                                                  ]
+                       },
+                       {
+                           "nativeImportModules":  [
+                                                       "kernel32.dll",
+                                                       "winmm.dll"
+                                                   ],
+                           "name":  "Albetros.Core.dll",
+                           "dynamicCallMarkers":  [
+                                                      {
+                                                          "count":  1,
+                                                          "marker":  "::GetType("
+                                                      }
+                                                  ]
+                       },
+                       {
+                           "nativeImportModules":  [
+
+                                                   ],
+                           "name":  "BouncyCastle.Cryptography.dll",
+                           "dynamicCallMarkers":  [
+                                                      {
+                                                          "count":  6,
+                                                          "marker":  "::GetType("
+                                                      },
+                                                      {
+                                                          "count":  24,
+                                                          "marker":  "::CreateEngine("
+                                                      }
+                                                  ]
+                       },
+                       {
+                           "nativeImportModules":  [
+
+                                                   ],
+                           "name":  "Albetros.Game.exe",
+                           "dynamicCallMarkers":  [
+                                                      {
+                                                          "count":  1,
+                                                          "marker":  "::CreateEngine("
+                                                      },
+                                                      {
+                                                          "count":  33,
+                                                          "marker":  "::Execute("
+                                                      },
+                                                      {
+                                                          "count":  2,
+                                                          "marker":  "::GetType("
+                                                      }
+                                                  ]
+                       },
+                       {
+                           "nativeImportModules":  [
+
+                                                   ],
+                           "name":  "Albetros.Encryption.dll",
+                           "dynamicCallMarkers":  [
+
+                                                  ]
+                       },
+                       {
+                           "nativeImportModules":  [
+                                                       "fido2",
+                                                       "gssapi64.dll",
+                                                       "Kernel32",
+                                                       "kernel32.dll",
+                                                       "libgssapi_krb5.so.2",
+                                                       "secur32.dll",
+                                                       "ws2_32.dll"
+                                                   ],
+                           "name":  "MySql.Data.dll",
+                           "dynamicCallMarkers":  [
+                                                      {
+                                                          "count":  45,
+                                                          "marker":  "::GetType("
+                                                      },
+                                                      {
+                                                          "count":  15,
+                                                          "marker":  "::Execute("
+                                                      },
+                                                      {
+                                                          "count":  4,
+                                                          "marker":  "::CreateInstance("
+                                                      }
+                                                  ]
+                       },
+                       {
+                           "nativeImportModules":  [
+
+                                                   ],
+                           "name":  "MySqlHandler.dll",
+                           "dynamicCallMarkers":  [
+                                                      {
+                                                          "count":  2,
+                                                          "marker":  "::GetType("
+                                                      }
+                                                  ]
+                       },
+                       {
+                           "nativeImportModules":  [
+
+                                                   ],
+                           "name":  "NHibernate.dll",
+                           "dynamicCallMarkers":  [
+                                                      {
+                                                          "count":  178,
+                                                          "marker":  "::GetType("
+                                                      },
+                                                      {
+                                                          "count":  51,
+                                                          "marker":  "::CreateInstance("
+                                                      },
+                                                      {
+                                                          "count":  19,
+                                                          "marker":  "::Execute("
+                                                      }
+                                                  ]
+                       },
+                       {
+                           "nativeImportModules":  [
+                                                       "kernel32.dll"
+                                                   ],
+                           "name":  "Microsoft.Scripting.dll",
+                           "dynamicCallMarkers":  [
+                                                      {
+                                                          "count":  23,
+                                                          "marker":  "::Execute("
+                                                      },
+                                                      {
+                                                          "count":  5,
+                                                          "marker":  "::CreateInstance("
+                                                      },
+                                                      {
+                                                          "count":  1,
+                                                          "marker":  "::LoadFile("
+                                                      },
+                                                      {
+                                                          "count":  10,
+                                                          "marker":  "::GetType("
+                                                      }
+                                                  ]
+                       },
+                       {
+                           "nativeImportModules":  [
+
+                                                   ],
+                           "name":  "IronPython.dll",
+                           "dynamicCallMarkers":  [
+                                                      {
+                                                          "count":  561,
+                                                          "marker":  "::GetType("
+                                                      },
+                                                      {
+                                                          "count":  87,
+                                                          "marker":  "::CreateInstance("
+                                                      },
+                                                      {
+                                                          "count":  1,
+                                                          "marker":  "::LoadWithPartialName("
+                                                      },
+                                                      {
+                                                          "count":  1,
+                                                          "marker":  "::LoadFile("
+                                                      },
+                                                      {
+                                                          "count":  1,
+                                                          "marker":  "::Execute("
+                                                      },
+                                                      {
+                                                          "count":  1,
+                                                          "marker":  "::CreateEngine("
+                                                      }
+                                                  ]
+                       },
+                       {
+                           "nativeImportModules":  [
+
+                                                   ],
+                           "name":  "Google.Protobuf.dll",
+                           "dynamicCallMarkers":  [
+                                                      {
+                                                          "count":  9,
+                                                          "marker":  "::GetType("
+                                                      },
+                                                      {
+                                                          "count":  3,
+                                                          "marker":  "::CreateInstance("
+                                                      }
+                                                  ]
+                       },
+                       {
+                           "nativeImportModules":  [
+
+                                                   ],
+                           "name":  "ZstdSharp.dll",
+                           "dynamicCallMarkers":  [
+
+                                                  ]
+                       },
+                       {
+                           "nativeImportModules":  [
+
+                                                   ],
+                           "name":  "K4os.Compression.LZ4.Streams.dll",
+                           "dynamicCallMarkers":  [
+                                                      {
+                                                          "count":  4,
+                                                          "marker":  "::GetType("
+                                                      }
+                                                  ]
+                       },
+                       {
+                           "nativeImportModules":  [
+
+                                                   ],
+                           "name":  "System.Memory.dll",
+                           "dynamicCallMarkers":  [
+                                                      {
+                                                          "count":  7,
+                                                          "marker":  "::GetType("
+                                                      }
+                                                  ]
+                       },
+                       {
+                           "nativeImportModules":  [
+
+                                                   ],
+                           "name":  "System.Threading.Tasks.Extensions.dll",
+                           "dynamicCallMarkers":  [
+
+                                                  ]
+                       },
+                       {
+                           "nativeImportModules":  [
+
+                                                   ],
+                           "name":  "Iesi.Collections.dll",
+                           "dynamicCallMarkers":  [
+                                                      {
+                                                          "count":  2,
+                                                          "marker":  "::GetType("
+                                                      },
+                                                      {
+                                                          "count":  2,
+                                                          "marker":  "::CreateInstance("
+                                                      }
+                                                  ]
+                       },
+                       {
+                           "nativeImportModules":  [
+
+                                                   ],
+                           "name":  "Antlr3.Runtime.dll",
+                           "dynamicCallMarkers":  [
+                                                      {
+                                                          "count":  11,
+                                                          "marker":  "::GetType("
+                                                      },
+                                                      {
+                                                          "count":  1,
+                                                          "marker":  "::CreateInstance("
+                                                      },
+                                                      {
+                                                          "count":  1,
+                                                          "marker":  "::Execute("
+                                                      }
+                                                  ]
+                       },
+                       {
+                           "nativeImportModules":  [
+
+                                                   ],
+                           "name":  "Remotion.Data.Linq.dll",
+                           "dynamicCallMarkers":  [
+                                                      {
+                                                          "count":  25,
+                                                          "marker":  "::GetType("
+                                                      },
+                                                      {
+                                                          "count":  2,
+                                                          "marker":  "::Execute("
+                                                      },
+                                                      {
+                                                          "count":  1,
+                                                          "marker":  "::CreateInstance("
+                                                      }
+                                                  ]
+                       },
+                       {
+                           "nativeImportModules":  [
+                                                       "oleaut32.dll"
+                                                   ],
+                           "name":  "Microsoft.Dynamic.dll",
+                           "dynamicCallMarkers":  [
+                                                      {
+                                                          "count":  111,
+                                                          "marker":  "::GetType("
+                                                      },
+                                                      {
+                                                          "count":  15,
+                                                          "marker":  "::CreateInstance("
+                                                      },
+                                                      {
+                                                          "count":  6,
+                                                          "marker":  "::Execute("
+                                                      }
+                                                  ]
+                       },
+                       {
+                           "nativeImportModules":  [
+
+                                                   ],
+                           "name":  "Microsoft.Scripting.Debugging.dll",
+                           "dynamicCallMarkers":  [
+                                                      {
+                                                          "count":  1,
+                                                          "marker":  "::GetType("
+                                                      }
+                                                  ]
+                       },
+                       {
+                           "nativeImportModules":  [
+
+                                                   ],
+                           "name":  "System.Runtime.CompilerServices.Unsafe.dll",
+                           "dynamicCallMarkers":  [
+
+                                                  ]
+                       },
+                       {
+                           "nativeImportModules":  [
+
+                                                   ],
+                           "name":  "System.Buffers.dll",
+                           "dynamicCallMarkers":  [
+
+                                                  ]
+                       },
+                       {
+                           "nativeImportModules":  [
+
+                                                   ],
+                           "name":  "K4os.Compression.LZ4.dll",
+                           "dynamicCallMarkers":  [
+                                                      {
+                                                          "count":  1,
+                                                          "marker":  "::GetType("
+                                                      }
+                                                  ]
+                       },
+                       {
+                           "nativeImportModules":  [
+
+                                                   ],
+                           "name":  "System.IO.Pipelines.dll",
+                           "dynamicCallMarkers":  [
+                                                      {
+                                                          "count":  3,
+                                                          "marker":  "::Execute("
+                                                      },
+                                                      {
+                                                          "count":  1,
+                                                          "marker":  "::GetType("
+                                                      }
+                                                  ]
+                       },
+                       {
+                           "nativeImportModules":  [
+
+                                                   ],
+                           "name":  "K4os.Hash.xxHash.dll",
+                           "dynamicCallMarkers":  [
+
+                                                  ]
+                       },
+                       {
+                           "nativeImportModules":  [
+
+                                                   ],
+                           "name":  "System.Numerics.Vectors.dll",
+                           "dynamicCallMarkers":  [
+
+                                                  ]
+                       }
+                   ],
+    "ildasmSha256":  "8A9BDFC5F3B8234309D1A4FDA44298F9CCD64CB5D72E6E5EB546F3D76A528A22",
+    "state":  "STATIC_MARKERS_ONLY_NOT_RUNTIME_QUALIFIED"
+}

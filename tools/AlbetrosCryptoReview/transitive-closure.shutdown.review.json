@@ -1,0 +1,274 @@
+﻿{
+    "runtimeAllowed":  false,
+    "nodes":  [
+                  {
+                      "sha256":  "D053B791490597A3BED73C3174B1BEA29B3926FEA786A74C2C3C18A0D1936AD5",
+                      "name":  "Albetros.Login.exe",
+                      "identity":  "Albetros.Login, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null"
+                  },
+                  {
+                      "sha256":  "3F2B55CA5C0731FF5854188E29682B2EDC69DB37C9798C3E6FAE25E9A2150EA7",
+                      "name":  "Albetros.Core.dll",
+                      "identity":  "Albetros.Core, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null"
+                  },
+                  {
+                      "sha256":  "F5C53A364C60B4376A692373B61965A969689349F967E522C7C29D9F7128D5BB",
+                      "name":  "BouncyCastle.Cryptography.dll",
+                      "identity":  "BouncyCastle.Cryptography, Version=2.0.0.0, Culture=neutral, PublicKeyToken=072edcf4a5328938"
+                  },
+                  {
+                      "sha256":  "F2699CA240451A4C47F5C767F3AF78A13B21C7F2C78F0479121B6386E2DD8EE0",
+                      "name":  "Albetros.Game.exe",
+                      "identity":  "Albetros.Game, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null"
+                  },
+                  {
+                      "sha256":  "D27AA4C94633B8BF4853A70F0DF865A31DE9C0F7E17412E3355A89596ADF0DDC",
+                      "name":  "Albetros.Encryption.dll",
+                      "identity":  "Albetros.Encryption, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null"
+                  },
+                  {
+                      "sha256":  "5A2B1859C64F4DB13705705E97F8437556C354A1C5FFD58A1CAFBCB56B22F347",
+                      "name":  "MySql.Data.dll",
+                      "identity":  "MySql.Data, Version=26.10.0.0, Culture=neutral, PublicKeyToken=c5687fc88969c44d"
+                  },
+                  {
+                      "sha256":  "FF398F194D6D36C02391EF8F22E05BFE06FB63258A3218AD397F21ACFB16C429",
+                      "name":  "MySqlHandler.dll",
+                      "identity":  "MySqlHandler, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null"
+                  },
+                  {
+                      "sha256":  "02BD62E230056DF895A9DC0CC278A4FF5C9D226CA4AD713AE3D8035C4DBDC533",
+                      "name":  "NHibernate.dll",
+                      "identity":  "NHibernate, Version=3.0.0.4000, Culture=neutral, PublicKeyToken=aa95f207798dfdb4"
+                  },
+                  {
+                      "sha256":  "5A862A2DB36535C8F56CED13AF42FCC35CB6DBA18A48F477C6822C4A21F84D4E",
+                      "name":  "Microsoft.Scripting.dll",
+                      "identity":  "Microsoft.Scripting, Version=1.0.0.0, Culture=neutral, PublicKeyToken=31bf3856ad364e35"
+                  },
+                  {
+                      "sha256":  "65E1568769DAE6FBF9F9CA5B47F255F16838AFCA90BAF1449646C8B98AA45CFD",
+                      "name":  "IronPython.dll",
+                      "identity":  "IronPython, Version=2.6.10920.0, Culture=neutral, PublicKeyToken=31bf3856ad364e35"
+                  },
+                  {
+                      "sha256":  "EF3CF1B50FBFF40128FD98FDB3AD3B8EA594A106A7D24858F7BA90A5A94EF6FD",
+                      "name":  "Google.Protobuf.dll",
+                      "identity":  "Google.Protobuf, Version=3.35.0.0, Culture=neutral, PublicKeyToken=a7d26565bac4d604"
+                  },
+                  {
+                      "sha256":  "78DA40F95AAD314A666E52324FEB3F5D102B71003B2A33B132566B1EBBCE94D3",
+                      "name":  "ZstdSharp.dll",
+                      "identity":  "ZstdSharp, Version=0.8.8.0, Culture=neutral, PublicKeyToken=8d151af33a4ad5cf"
+                  },
+                  {
+                      "sha256":  "36F1CA01F12522A0C50F8FE48CD06ADC24571EE2A0FF248315B388B8BD00F484",
+                      "name":  "K4os.Compression.LZ4.Streams.dll",
+                      "identity":  "K4os.Compression.LZ4.Streams, Version=1.3.8.0, Culture=neutral, PublicKeyToken=2186fa9121ef231d"
+                  },
+                  {
+                      "sha256":  "B8FE216AFF0F6D162F8EEFE7BE1712162B7D8199E20CE2E70FFAC36C7CE20A4C",
+                      "name":  "System.Memory.dll",
+                      "identity":  "System.Memory, Version=4.0.2.0, Culture=neutral, PublicKeyToken=cc7b13ffcd2ddd51"
+                  },
+                  {
+                      "sha256":  "4F81FFD0DC7204DB75AFC35EA4291769B07C440592F28894260EEA76626A23C6",
+                      "name":  "System.Threading.Tasks.Extensions.dll",
+                      "identity":  "System.Threading.Tasks.Extensions, Version=4.2.0.1, Culture=neutral, PublicKeyToken=cc7b13ffcd2ddd51"
+                  },
+                  {
+                      "sha256":  "208FB2C3A3ABB333F52C4916DF808867667054BDB8913CC6C0B93F9175040229",
+                      "name":  "Iesi.Collections.dll",
+                      "identity":  "Iesi.Collections, Version=1.0.1.0, Culture=neutral, PublicKeyToken=aa95f207798dfdb4"
+                  },
+                  {
+                      "sha256":  "FFEBF362BFCBAB0C00C211D57B3B5EBFF92A1BAEE58ACB66925E7B156EE4411B",
+                      "name":  "Antlr3.Runtime.dll",
+                      "identity":  "Antlr3.Runtime, Version=3.1.3.42154, Culture=neutral, PublicKeyToken=3a9cab8f8d22bfb7"
+                  },
+                  {
+                      "sha256":  "EEDAD358E48CBE62CEFB7902420E8197DD8358D7C1F5135B643C184ECD49CCE2",
+                      "name":  "Remotion.Data.Linq.dll",
+                      "identity":  "Remotion.Data.Linq, Version=1.13.41.2, Culture=neutral, PublicKeyToken=cab60358ab4081ea"
+                  },
+                  {
+                      "sha256":  "70E5AA2D417590A78E8E9A951CE7C338801B088BC4963036A987B2AFB9F0162A",
+                      "name":  "Microsoft.Dynamic.dll",
+                      "identity":  "Microsoft.Dynamic, Version=1.0.0.0, Culture=neutral, PublicKeyToken=31bf3856ad364e35"
+                  },
+                  {
+                      "sha256":  "AFAF31A77ECC6BDF1BCB8AB19A5DA5DA11B29CD98308F5F0917E7FA7D95A22D2",
+                      "name":  "Microsoft.Scripting.Debugging.dll",
+                      "identity":  "Microsoft.Scripting.Debugging, Version=1.0.0.0, Culture=neutral, PublicKeyToken=31bf3856ad364e35"
+                  },
+                  {
+                      "sha256":  "2D6F419D641682D8EFC4A40E850D2E85DE519D6823B93DAF2AEEE63206D4E32D",
+                      "name":  "System.Runtime.CompilerServices.Unsafe.dll",
+                      "identity":  "System.Runtime.CompilerServices.Unsafe, Version=6.0.1.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a"
+                  },
+                  {
+                      "sha256":  "3AF1E07305BED0ABE0CF32D9854E0A7F5F470216ADEE1B87D02350BE09D31B35",
+                      "name":  "System.Buffers.dll",
+                      "identity":  "System.Buffers, Version=4.0.4.0, Culture=neutral, PublicKeyToken=cc7b13ffcd2ddd51"
+                  },
+                  {
+                      "sha256":  "6DADE79664F48A163D6864C84A0A6C5C55B856BDFAF34BA187C87F18F9167238",
+                      "name":  "K4os.Compression.LZ4.dll",
+                      "identity":  "K4os.Compression.LZ4, Version=1.3.8.0, Culture=neutral, PublicKeyToken=2186fa9121ef231d"
+                  },
+                  {
+                      "sha256":  "91D6404AA214AA4BA21E066180A88CBE9565E52316491111CB7F239FC4982F82",
+                      "name":  "System.IO.Pipelines.dll",
+                      "identity":  "System.IO.Pipelines, Version=5.0.0.2, Culture=neutral, PublicKeyToken=cc7b13ffcd2ddd51"
+                  },
+                  {
+                      "sha256":  "FD5FBEAFB3AE59B45DBC6AC6B867ECDBEB4B4B715ADEBC5D1766E155E639CAF3",
+                      "name":  "K4os.Hash.xxHash.dll",
+                      "identity":  "K4os.Hash.xxHash, Version=1.0.8.0, Culture=neutral, PublicKeyToken=32cd54395057cec3"
+                  },
+                  {
+                      "sha256":  "22C84BE385FE8BA6D0E0138952748F28D781FCE36078B5A7AED91A6104BCD99B",
+                      "name":  "System.Numerics.Vectors.dll",
+                      "identity":  "System.Numerics.Vectors, Version=4.1.5.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a"
+                  }
+              ],
+    "edges":  [
+                  "Albetros.Login -\u003e mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+                  "Albetros.Login -\u003e Albetros.Core, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null",
+                  "Albetros.Login -\u003e MySqlHandler, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null",
+                  "Albetros.Login -\u003e System.Core, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+                  "Albetros.Login -\u003e Albetros.Encryption, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null",
+                  "Albetros.Login -\u003e System, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+                  "Albetros.Login -\u003e Microsoft.CSharp, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a",
+                  "Albetros.Login -\u003e Albetros.Game, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null",
+                  "Albetros.Core -\u003e mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+                  "Albetros.Core -\u003e System.Core, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+                  "Albetros.Core -\u003e System, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+                  "Albetros.Core -\u003e NHibernate, Version=3.0.0.4000, Culture=neutral, PublicKeyToken=aa95f207798dfdb4",
+                  "BouncyCastle.Cryptography -\u003e mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+                  "BouncyCastle.Cryptography -\u003e System, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+                  "BouncyCastle.Cryptography -\u003e System.Core, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+                  "Albetros.Game -\u003e mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+                  "Albetros.Game -\u003e System.Core, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+                  "Albetros.Game -\u003e BouncyCastle.Cryptography, Version=2.0.0.0, Culture=neutral, PublicKeyToken=072edcf4a5328938",
+                  "Albetros.Game -\u003e Albetros.Encryption, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null",
+                  "Albetros.Game -\u003e Albetros.Core, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null",
+                  "Albetros.Game -\u003e MySqlHandler, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null",
+                  "Albetros.Game -\u003e Microsoft.Scripting, Version=1.0.0.0, Culture=neutral, PublicKeyToken=31bf3856ad364e35",
+                  "Albetros.Game -\u003e System, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+                  "Albetros.Game -\u003e System.Drawing, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a",
+                  "Albetros.Game -\u003e System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+                  "Albetros.Game -\u003e Microsoft.CSharp, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a",
+                  "Albetros.Game -\u003e IronPython, Version=2.6.10920.0, Culture=neutral, PublicKeyToken=31bf3856ad364e35",
+                  "Albetros.Encryption -\u003e mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+                  "Albetros.Encryption -\u003e BouncyCastle.Cryptography, Version=2.0.0.0, Culture=neutral, PublicKeyToken=072edcf4a5328938",
+                  "MySql.Data -\u003e mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+                  "MySql.Data -\u003e Google.Protobuf, Version=3.35.0.0, Culture=neutral, PublicKeyToken=a7d26565bac4d604",
+                  "MySql.Data -\u003e System, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+                  "MySql.Data -\u003e System.Core, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+                  "MySql.Data -\u003e ZstdSharp, Version=0.8.8.0, Culture=neutral, PublicKeyToken=8d151af33a4ad5cf",
+                  "MySql.Data -\u003e K4os.Compression.LZ4.Streams, Version=1.3.8.0, Culture=neutral, PublicKeyToken=2186fa9121ef231d",
+                  "MySql.Data -\u003e BouncyCastle.Cryptography, Version=2.0.0.0, Culture=neutral, PublicKeyToken=072edcf4a5328938",
+                  "MySql.Data -\u003e System.Data, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+                  "MySql.Data -\u003e System.Memory, Version=4.0.2.0, Culture=neutral, PublicKeyToken=cc7b13ffcd2ddd51",
+                  "MySql.Data -\u003e System.Configuration, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a",
+                  "MySql.Data -\u003e System.Transactions, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+                  "MySql.Data -\u003e System.Threading.Tasks.Extensions, Version=4.2.0.1, Culture=neutral, PublicKeyToken=cc7b13ffcd2ddd51",
+                  "MySqlHandler -\u003e mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+                  "MySqlHandler -\u003e System.Data, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+                  "MySqlHandler -\u003e MySql.Data, Version=26.10.0.0, Culture=neutral, PublicKeyToken=c5687fc88969c44d",
+                  "MySqlHandler -\u003e System, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+                  "MySqlHandler -\u003e System.Core, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+                  "NHibernate -\u003e mscorlib, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+                  "NHibernate -\u003e System.Data, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+                  "NHibernate -\u003e System, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+                  "NHibernate -\u003e Iesi.Collections, Version=1.0.1.0, Culture=neutral, PublicKeyToken=aa95f207798dfdb4",
+                  "NHibernate -\u003e System.ServiceModel, Version=3.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+                  "NHibernate -\u003e Antlr3.Runtime, Version=3.1.3.42154, Culture=neutral, PublicKeyToken=3a9cab8f8d22bfb7",
+                  "NHibernate -\u003e Remotion.Data.Linq, Version=1.13.41.2, Culture=neutral, PublicKeyToken=cab60358ab4081ea",
+                  "NHibernate -\u003e System.Core, Version=3.5.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+                  "NHibernate -\u003e System.Transactions, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+                  "NHibernate -\u003e System.Xml, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+                  "NHibernate -\u003e System.Configuration, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a",
+                  "NHibernate -\u003e System.Xml.Linq, Version=3.5.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+                  "Microsoft.Scripting -\u003e mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+                  "Microsoft.Scripting -\u003e System.Configuration, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a",
+                  "Microsoft.Scripting -\u003e System.Core, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+                  "Microsoft.Scripting -\u003e System, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+                  "Microsoft.Scripting -\u003e System.Xml, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+                  "IronPython -\u003e System.Core, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+                  "IronPython -\u003e Microsoft.Dynamic, Version=1.0.0.0, Culture=neutral, PublicKeyToken=31bf3856ad364e35",
+                  "IronPython -\u003e mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+                  "IronPython -\u003e Microsoft.Scripting, Version=1.0.0.0, Culture=neutral, PublicKeyToken=31bf3856ad364e35",
+                  "IronPython -\u003e System, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+                  "IronPython -\u003e Microsoft.Scripting.Debugging, Version=1.0.0.0, Culture=neutral, PublicKeyToken=31bf3856ad364e35",
+                  "IronPython -\u003e System.Numerics, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+                  "IronPython -\u003e System.Xml, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+                  "Google.Protobuf -\u003e mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+                  "Google.Protobuf -\u003e System.Memory, Version=4.0.1.1, Culture=neutral, PublicKeyToken=cc7b13ffcd2ddd51",
+                  "Google.Protobuf -\u003e System, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+                  "Google.Protobuf -\u003e System.Core, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+                  "Google.Protobuf -\u003e System.Runtime.CompilerServices.Unsafe, Version=4.0.4.1, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a",
+                  "ZstdSharp -\u003e mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+                  "ZstdSharp -\u003e System.Threading.Tasks.Extensions, Version=4.2.0.1, Culture=neutral, PublicKeyToken=cc7b13ffcd2ddd51",
+                  "ZstdSharp -\u003e System.Memory, Version=4.0.2.0, Culture=neutral, PublicKeyToken=cc7b13ffcd2ddd51",
+                  "ZstdSharp -\u003e System, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+                  "ZstdSharp -\u003e System.Runtime.CompilerServices.Unsafe, Version=6.0.1.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a",
+                  "ZstdSharp -\u003e System.Buffers, Version=4.0.4.0, Culture=neutral, PublicKeyToken=cc7b13ffcd2ddd51",
+                  "ZstdSharp -\u003e System.Core, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+                  "K4os.Compression.LZ4.Streams -\u003e mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+                  "K4os.Compression.LZ4.Streams -\u003e System, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+                  "K4os.Compression.LZ4.Streams -\u003e System.Memory, Version=4.0.1.2, Culture=neutral, PublicKeyToken=cc7b13ffcd2ddd51",
+                  "K4os.Compression.LZ4.Streams -\u003e K4os.Compression.LZ4, Version=1.3.8.0, Culture=neutral, PublicKeyToken=2186fa9121ef231d",
+                  "K4os.Compression.LZ4.Streams -\u003e System.IO.Pipelines, Version=5.0.0.2, Culture=neutral, PublicKeyToken=cc7b13ffcd2ddd51",
+                  "K4os.Compression.LZ4.Streams -\u003e System.Threading.Tasks.Extensions, Version=4.2.0.1, Culture=neutral, PublicKeyToken=cc7b13ffcd2ddd51",
+                  "K4os.Compression.LZ4.Streams -\u003e K4os.Hash.xxHash, Version=1.0.8.0, Culture=neutral, PublicKeyToken=32cd54395057cec3",
+                  "K4os.Compression.LZ4.Streams -\u003e System.Runtime.CompilerServices.Unsafe, Version=6.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a",
+                  "System.Memory -\u003e mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+                  "System.Memory -\u003e System, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+                  "System.Memory -\u003e System.Numerics.Vectors, Version=4.1.5.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a",
+                  "System.Memory -\u003e System.Runtime.CompilerServices.Unsafe, Version=6.0.1.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a",
+                  "System.Memory -\u003e System.Buffers, Version=4.0.4.0, Culture=neutral, PublicKeyToken=cc7b13ffcd2ddd51",
+                  "System.Threading.Tasks.Extensions -\u003e mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+                  "System.Threading.Tasks.Extensions -\u003e System.Runtime.CompilerServices.Unsafe, Version=4.0.4.1, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a",
+                  "Iesi.Collections -\u003e mscorlib, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+                  "Iesi.Collections -\u003e System, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+                  "Antlr3.Runtime -\u003e mscorlib, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+                  "Antlr3.Runtime -\u003e System, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+                  "Remotion.Data.Linq -\u003e mscorlib, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+                  "Remotion.Data.Linq -\u003e System.Core, Version=3.5.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+                  "Remotion.Data.Linq -\u003e System, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+                  "Remotion.Data.Linq -\u003e System.Data, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+                  "Microsoft.Dynamic -\u003e mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+                  "Microsoft.Dynamic -\u003e System.Core, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+                  "Microsoft.Dynamic -\u003e Microsoft.Scripting, Version=1.0.0.0, Culture=neutral, PublicKeyToken=31bf3856ad364e35",
+                  "Microsoft.Dynamic -\u003e System.Numerics, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+                  "Microsoft.Dynamic -\u003e System, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+                  "Microsoft.Dynamic -\u003e System.Runtime.Remoting, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+                  "Microsoft.Scripting.Debugging -\u003e mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+                  "Microsoft.Scripting.Debugging -\u003e System.Core, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+                  "Microsoft.Scripting.Debugging -\u003e Microsoft.Scripting, Version=1.0.0.0, Culture=neutral, PublicKeyToken=31bf3856ad364e35",
+                  "Microsoft.Scripting.Debugging -\u003e System, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+                  "Microsoft.Scripting.Debugging -\u003e Microsoft.Dynamic, Version=1.0.0.0, Culture=neutral, PublicKeyToken=31bf3856ad364e35",
+                  "System.Runtime.CompilerServices.Unsafe -\u003e mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+                  "System.Buffers -\u003e mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+                  "K4os.Compression.LZ4 -\u003e mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+                  "K4os.Compression.LZ4 -\u003e System, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+                  "K4os.Compression.LZ4 -\u003e System.Memory, Version=4.0.1.2, Culture=neutral, PublicKeyToken=cc7b13ffcd2ddd51",
+                  "K4os.Compression.LZ4 -\u003e System.Runtime.CompilerServices.Unsafe, Version=6.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a",
+                  "K4os.Compression.LZ4 -\u003e System.Buffers, Version=4.0.3.0, Culture=neutral, PublicKeyToken=cc7b13ffcd2ddd51",
+                  "System.IO.Pipelines -\u003e mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+                  "System.IO.Pipelines -\u003e System.Memory, Version=4.0.1.1, Culture=neutral, PublicKeyToken=cc7b13ffcd2ddd51",
+                  "System.IO.Pipelines -\u003e System.Threading.Tasks.Extensions, Version=4.2.0.1, Culture=neutral, PublicKeyToken=cc7b13ffcd2ddd51",
+                  "System.IO.Pipelines -\u003e System.Buffers, Version=4.0.3.0, Culture=neutral, PublicKeyToken=cc7b13ffcd2ddd51",
+                  "K4os.Hash.xxHash -\u003e mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+                  "K4os.Hash.xxHash -\u003e System.Memory, Version=4.0.1.2, Culture=neutral, PublicKeyToken=cc7b13ffcd2ddd51",
+                  "K4os.Hash.xxHash -\u003e System.Runtime.CompilerServices.Unsafe, Version=6.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a",
+                  "System.Numerics.Vectors -\u003e mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+                  "System.Numerics.Vectors -\u003e System.Numerics, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089"
+              ],
+    "priorEdgeDiff":  [
+
+                      ],
+    "state":  "STATIC_METADATA_ONLY_NOT_RUNTIME_QUALIFIED"
+}
