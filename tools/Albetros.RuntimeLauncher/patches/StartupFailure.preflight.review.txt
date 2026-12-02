@@ -1,0 +1,5 @@
+--- Program.StartupFailure.cs
++++ Program.StartupFailure.Preflight.cs
+@@ unique Login Game dependency comparison @@
+-FileHash(Path.Combine(RuntimeDir(role),"Albetros.Game.exe"))!=FileHash(PrivateExe("Game"))
++FileHash(Path.Combine(RuntimeDir(role),"Albetros.Game.exe"))!=FileHash(Path.Combine(Stage,"Albetros.Game.exe"))
