@@ -1,3 +1,8 @@
+## CoEmu 5095 owner attachment intake check — WAITING FOR FILE (2026-12-02)
+
+- Continued 393e9fa at owner's request. Direct Ambaroski directory listing and recursive exact-name pattern check under D:/CQ GPT/ClientCandidates/CoEmu5095-Evaluation completed; no data-db-backup.rar or data-db-backup.sql found. Current conversation file search returned no match; mounted attachments contain only existing repository URL text file. No broad download search or previous builds repeated. Original author attachment remains at https://www.elitepvpers.com/forum/co2-pserver-guides-releases/254190-awesome-release-coemuv2-nano-5095-source-code-3.html post #37.
+- No new seed data available to qualify; six world table counts remain UNVERIFIED. No import, database initialization, account creation, startup, or live changes. Next action upon receipt: data-only archive inspection and six-table allowlisted validation; existing DB authorization and VM containment gates remain mandatory.
+
 ## Dragon 5095 native x86 runtime smoke — EXECUTED PASS / LEGACY RUNTIME GATED (2026-12-02)
 
 - Fresh standalone first-party C++17 fixture source committed at tools/NativeRuntimeSmoke/runtime_smoke.cpp (01284c2aa317f0ef48839899413596476a07c05c). Initial guest PowerShell script probe was rejected by execution policy (exit 1); no policy change or script execution retry. Independent native fixture uses standard C++ vector, string, exception handling and iostream only; no Dragon or client source, hooks, networking or process manipulation.
