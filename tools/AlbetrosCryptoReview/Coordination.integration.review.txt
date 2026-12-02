@@ -1,0 +1,178 @@
+Review-only integration delta. Parent 3287364. No activation; existing legacy originals untouched.
+--- prior/Core/Network/AsyncServer.cs
++++ candidate/Core/Network/AsyncServer.cs
+@@ -12,0 +13,2 @@ namespace Albetros.Core.Network
++        private readonly object socketsSync = new object();
++        private readonly HashSet<Socket> sockets = new HashSet<Socket>();        
+@@ -25,0 +28,6 @@ namespace Albetros.Core.Network
++        public void CloseClients()
++        {
++            Socket[] snapshot;
++            lock (socketsSync) { snapshot = new List<Socket>(sockets).ToArray(); }
++            foreach (var client in snapshot) CloseSocket(client);
++        }
+@@ -44,0 +53 @@ namespace Albetros.Core.Network
++            lock (socketsSync) sockets.Add(client);
+@@ -59 +68 @@ namespace Albetros.Core.Network
+-        private static void CloseSocket(Socket socket)
++        private void CloseSocket(Socket socket)
+@@ -63,0 +73 @@ namespace Albetros.Core.Network
++            finally { lock (socketsSync) sockets.Remove(socket); }
+--- prior/Core/GenericActionList.cs
++++ candidate/Core/GenericActionList.cs
+@@ -43 +43 @@ namespace Albetros.Core
+-                timer = new Timer(state =>
++                timer = ShutdownTimers.Create(state =>
+@@ -64 +64 @@ namespace Albetros.Core
+-            var timer = new Timer(state => ShutdownWork.Gate.Run(action), null, delay, period);
++            var timer = ShutdownTimers.Create(state => ShutdownWork.Gate.Run(action), null, delay, period);
+--- prior/Core/Irc/IrcClient.cs
++++ candidate/Core/Irc/IrcClient.cs
+@@ -1 +1 @@
+-´╗┐using System;
++using System;
+@@ -350,0 +351,6 @@ namespace Albetros.Core.Irc
++        public bool CloseForShutdown(int timeoutMilliseconds)
++        {
++            _socket.Close();
++            return !_thread.IsAlive || (_thread != Thread.CurrentThread && _thread.Join(timeoutMilliseconds));
++        }
++
+--- prior/Game/Kernel.cs
++++ candidate/Game/Kernel.cs
+@@ -470,16 +470,13 @@ namespace Albetros.Game
+-                ShutdownWork.Gate.Stop();
+-                if (gameServer != null) gameServer.StopAccepting();
+-                if (!ShutdownWork.Gate.WaitForDrain(30000))
+-                    throw new TimeoutException("Gameplay work failed to drain; final save not started.");
+-                var failures = new List<Exception>();
+-                foreach (Player user in Clients.Values.ToArray())
+-                {
+-                    try { user.SaveForShutdown(); }
+-                    catch (Exception error) { failures.Add(error); }
+-                }
+-                try { Player.SaveFailures.RequireSuccess(); } catch (Exception error) { failures.Add(error); }
+-                try { PersistenceFailures.RepositoryWrites.RequireSuccess(); } catch (Exception error) { failures.Add(error); }
+-                try { MySqlHandler.Connections.RequireWritesSucceeded(); } catch (Exception error) { failures.Add(error); }
+-                if (failures.Count != 0) throw new AggregateException("Shutdown persistence failed.", failures);
+-                Database.SetAllOffline();
+-                MySqlHandler.Connections.RequireWritesSucceeded();
++                ShutdownSequence.Run(
++                    () => { ShutdownWork.Gate.Stop(); if (gameServer != null) gameServer.StopAccepting(); },
++                    () => ShutdownWork.Gate.WaitForDrain(30000),
++                    () => {
++                        var errors = new List<Exception>();
++                        try { if (gameServer != null) gameServer.CloseClients(); } catch (Exception e) { errors.Add(e); }
++                        try { ShutdownTimers.DisposeAll(); } catch (Exception e) { errors.Add(e); }
++                        try { if (!IrcBot.CloseForShutdown(5000)) throw new TimeoutException("IRC thread did not stop."); } catch (Exception e) { errors.Add(e); }
++                        if (errors.Count != 0) throw new AggregateException(errors);
++                    },
++                    ShutdownPlayerSaves(),
++                    new Action[]{ Player.SaveFailures.RequireSuccess, PersistenceFailures.RepositoryWrites.RequireSuccess, MySqlHandler.Connections.RequireWritesSucceeded },
++                    () => { Database.SetAllOffline(); MySqlHandler.Connections.RequireWritesSucceeded(); });
+@@ -489,0 +487,8 @@ namespace Albetros.Game
++        private static IEnumerable<Action> ShutdownPlayerSaves()
++        {
++            foreach (var player in Clients.Values.ToArray())
++            {
++                var owned = player;
++                yield return owned.SaveForShutdown;
++            }
++        }
+--- prior/Game/Structures/StatusMore.cs
++++ candidate/Game/Structures/StatusMore.cs
+@@ -49 +49 @@ namespace Albetros.Game
+-                _timer = new Timer(state => Albetros.Core.ShutdownWork.Gate.Run(() => ProcessTimer(state)), null, _secs, _secs);
++                _timer = Albetros.Core.ShutdownTimers.Create(state => Albetros.Core.ShutdownWork.Gate.Run(() => ProcessTimer(state)), null, _secs, _secs);
+--- prior/Game/Structures/StatusOnce.cs
++++ candidate/Game/Structures/StatusOnce.cs
+@@ -33 +33 @@ namespace Albetros.Game
+-                _timer = new Timer(state => Albetros.Core.ShutdownWork.Gate.Run(() => ProcessTimer(state)), null, _secs, Timeout.Infinite);
++                _timer = Albetros.Core.ShutdownTimers.Create(state => Albetros.Core.ShutdownWork.Gate.Run(() => ProcessTimer(state)), null, _secs, Timeout.Infinite);
+--- prior/Game/Structures/ItemRefinery.cs
++++ candidate/Game/Structures/ItemRefinery.cs
+@@ -40 +40 @@ namespace Albetros.Game
+-                    _deleteTimer = new Timer(state => Albetros.Core.ShutdownWork.Gate.Run(() => Timer_Delete(state)), null, 1000 * (_data.Time - Common.UnixTimestamp), Timeout.Infinite);
++                    _deleteTimer = Albetros.Core.ShutdownTimers.Create(state => Albetros.Core.ShutdownWork.Gate.Run(() => Timer_Delete(state)), null, 1000 * (_data.Time - Common.UnixTimestamp), Timeout.Infinite);
+@@ -64 +64 @@ namespace Albetros.Game
+-                    _deleteTimer = new Timer(state => Albetros.Core.ShutdownWork.Gate.Run(() => Timer_Delete(state)), null, time * 1000, Timeout.Infinite);
++                    _deleteTimer = Albetros.Core.ShutdownTimers.Create(state => Albetros.Core.ShutdownWork.Gate.Run(() => Timer_Delete(state)), null, time * 1000, Timeout.Infinite);
+@@ -89 +89 @@ namespace Albetros.Game
+-                    _deleteTimer = new Timer(state => Albetros.Core.ShutdownWork.Gate.Run(() => Timer_Delete(state)), null, time * 1000, Timeout.Infinite);
++                    _deleteTimer = Albetros.Core.ShutdownTimers.Create(state => Albetros.Core.ShutdownWork.Gate.Run(() => Timer_Delete(state)), null, time * 1000, Timeout.Infinite);
+--- prior/Login/Kernel.cs
++++ candidate/Login/Kernel.cs
+@@ -42 +42,24 @@ namespace Albetros.Login
+-                Console.ReadLine();
++            {
++                var line = Console.ReadLine();
++                if (line == null || line.Trim().Equals("/quit", StringComparison.OrdinalIgnoreCase))
++                {
++                    try
++                    {
++                        ShutdownSequence.Run(
++                            () => { ShutdownWork.Gate.Stop(); loginListener1.StopAccepting(); loginListener2.StopAccepting(); },
++                            () => ShutdownWork.Gate.WaitForDrain(30000),
++                            () => { loginListener1.CloseClients(); loginListener2.CloseClients(); ShutdownTimers.DisposeAll(); },
++                            new Action[0],
++                            new Action[]{ PersistenceFailures.RepositoryWrites.RequireSuccess, MySqlHandler.Connections.RequireWritesSucceeded },
++                            () => {});
++                        Environment.ExitCode = 0;
++                        return;
++                    }
++                    catch (Exception e)
++                    {
++                        Console.Error.WriteLine("LOGIN_SHUTDOWN_FAILED " + e.GetType().Name);
++                        Environment.ExitCode = 1;
++                        return;
++                    }
++                }
++            }
+--- prior/Launcher/Program.cs
++++ candidate/Launcher/Program.cs
+@@ -20 +20 @@ class Program {
+- static readonly List<Process> Children=new List<Process>();
++ static readonly List<Process> Children=new List<Process>(); static readonly Dictionary<string,Process> RoleChildren=new Dictionary<string,Process>(StringComparer.Ordinal);
+@@ -55 +55 @@ class Program {
+- var info=new ProcessStartInfo(exe){WorkingDirectory=dir,UseShellExecute=false,RedirectStandardOutput=true,RedirectStandardError=true,CreateNoWindow=true};
++ var info=new ProcessStartInfo(exe){WorkingDirectory=dir,UseShellExecute=false,RedirectStandardOutput=true,RedirectStandardError=true,RedirectStandardInput=true,CreateNoWindow=true};
+@@ -59 +59,2 @@ class Program {
+- if(!proc.Start())throw new Exception(role+" could not start");Children.Add(proc);proc.BeginOutputReadLine();proc.BeginErrorReadLine();Log(role+" PID "+proc.Id);return proc;}
++ if(!proc.Start())throw new Exception(role+" could not start");Children.Add(proc);RoleChildren.Add(role,proc);proc.BeginOutputReadLine();proc.BeginErrorReadLine();Log(role+" PID "+proc.Id);return proc;}
++ // This isolated candidate has no runtime entry point. Legacy Run remains unreachable.
+@@ -60,0 +62,13 @@ class Program {
++   if(args.Length!=3 || args[0]!="--offline-candidate-check"){
++     Console.Error.WriteLine("REVIEW_ONLY_NO_RUNTIME");
++     return 2;
++   }
++   try{
++     int count=OfflineCandidateManifest.Verify(args[1],args[2],"5F71DB91C330B406F87D5A59DC97D0D9555DF4AFF5B60B6E5F39E40836B182C1",26);
++     Console.WriteLine("OFFLINE_CANDIDATE_HASH_PASS "+count+"; RUNTIME_ALLOWED=false");
++     return 0;
++   }catch(Exception e){Console.Error.WriteLine("OFFLINE_CANDIDATE_FAIL "+e.GetType().Name);return 1;}
++ }
++ static bool StopChild(string role){
++   Process child;
++   if(!RoleChildren.TryGetValue(role,out child))return true;
+@@ -62,11 +76,7 @@ class Program {
+-     if(args.Length==2&&(args[0]=="--private-check"||args[0]=="--private")){
+-       PrivateMode=true;BindAddress=PrivateEndpoint.Resolve(args[1]);
+-       if(BindAddress=="127.0.0.1")throw new InvalidOperationException("Private mode requires an assigned isolated endpoint.");
+-       VerifyPrivateFiles();
+-       if(args[0]=="--private-check"){Console.WriteLine("PRIVATE_CHECK PASS "+BindAddress+" (files and adapter only; no service changes)");return 0;}
+-     }else if(args.Length!=0)throw new InvalidOperationException("Unsupported arguments.");
+-     if(new[]{9959,9960,5816}.Any(Port))throw new InvalidOperationException("A target port is already occupied. Existing services untouched.");
+-     if(PrivateMode)PreparePrivateFiles();
+-   }catch(Exception e){Console.WriteLine("PREFLIGHT_FAIL "+e.Message);return 1;}
+-   Run();
+-   return 0;
++     if(!child.HasExited){
++       child.StandardInput.WriteLine("/quit");
++       child.StandardInput.Flush();
++       if(!child.WaitForExit(45000)){Log(role+" SHUTDOWN_TIMEOUT; no forced kill");return false;}
++     }
++     return child.ExitCode==0;
++   }catch(Exception e){Log(role+" SHUTDOWN_FAILED "+e.GetType().Name);return false;}
+@@ -91 +101 @@ class Program {
+- finally{foreach(var child in Children){try{if(!child.HasExited){child.Kill();child.WaitForExit(5000);}}catch{}}Log("Launcher finished; database preserved.");}}
++ finally{try{Albetros.Core.ShutdownSequence.StopPair(()=>StopChild("Login"),()=>StopChild("Game"));Log("Coordinated shutdown reported success; durability unverified.");}catch(Exception e){Environment.ExitCode=1;Log("COORDINATED_SHUTDOWN_FAILED "+e.GetType().Name);}}}

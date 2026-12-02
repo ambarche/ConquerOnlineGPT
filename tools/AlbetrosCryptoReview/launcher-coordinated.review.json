@@ -1,0 +1,27 @@
+﻿{
+    "childTimeoutMilliseconds":  45000,
+    "coordinatedShutdownOrder":  [
+                                     "Login",
+                                     "Game"
+                                 ],
+    "nativeAndScriptReviewSha256":  "49748D5B292AAC948B91CF20A9382A8430B048DCB52D03ED541DD589D4B5C2B0",
+    "offlineLauncherSha256":  "06E1D06C3A591F12EA998159159C615D84C3CCD31A57D2E5D4077C5322F9CCCE",
+    "state":  "REVIEW_ONLY_DO_NOT_ACTIVATE",
+    "actualCandidateFixtureExit":  0,
+    "offlineEntryPoint":  "--offline-candidate-check \u003cmanifest\u003e \u003cartifact-root\u003e",
+    "candidateCount":  26,
+    "runtimeAllowed":  false,
+    "legacyRunReachableFromMain":  false,
+    "actualCandidateHashMatches":  26,
+    "limitations":  [
+                        "Actual process pair not launched",
+                        "No durable database round trip",
+                        "Hash checks not runtime trust or rights qualification",
+                        "RuntimeLauncher prior deployment/pins unchanged",
+                        "Offline Main only; runtime integration requires separate gated promotion"
+                    ],
+    "priorLauncherSourceSha256":  "85CA36A45F46770019A0D5DC7B4FAB76BA896D66D2E0E2C1DD03012355770A84",
+    "candidateManifestSha256":  "5F71DB91C330B406F87D5A59DC97D0D9555DF4AFF5B60B6E5F39E40836B182C1",
+    "native5987LiveEnabled":  false,
+    "activeLauncherPinsChanged":  false
+}
