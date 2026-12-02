@@ -1,0 +1,25 @@
+{
+  "Host": "AMBAROSKI",
+  "Time": "2026-12-02T12:16:49.8923182+01:00",
+  "BinarySHA256": "6D8CE6DC6D53755632FF132091CC177438571B924ABD95C416404DBF0320CBDC",
+  "Checks": [
+    {
+      "Output": [
+        "WFP_LAYER_FIELDS_PASS count=35"
+      ],
+      "ExitCode": 0,
+      "Mode": "--inspect-wfp"
+    },
+    {
+      "Output": [
+        "TRANSACTION_VALIDATED_AND_ABORTED; NO FILTERS REMAIN"
+      ],
+      "ExitCode": 0,
+      "Mode": "--validate-wfp-transaction"
+    }
+  ],
+  "Passed": true,
+  "PersistentCommitRequested": false,
+  "RuntimeAllowed": false,
+  "Error": null
+}
