@@ -89,6 +89,11 @@ start the following phase without explicit approval.
   binaries. All other legacy build restrictions remain in force.
   This one-build authorization was consumed on 2026-12-02 (partial build,
   Flash linker failure); any repair/rebuild requires a new bounded approval.
+  Owner-approved follow-up (2026-12-02): repair only the Flash Release|Win32
+  precompiled-header build setting in that isolated workspace and rebuild only
+  Dragon.Module.Flash, reusing the existing Dragon.Module library. Verify all
+  five artifacts as data. No client/loader execution, protection changes,
+  deployment, server/DB changes or third-party distribution.
 - Check license evidence before copying code. Missing license is not permission.
   Keep author claims, filename labels and verified runtime facts distinct.
 - The assistant owns coding, builds, tests and technical troubleshooting. Do not
