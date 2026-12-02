@@ -1,0 +1,65 @@
+--- a/Core/NHibernateHelper.cs
++++ b/Core/NHibernateHelper.cs
+@@ -8,8 +8,6 @@ namespace Albetros.Core.Database.Repositories
+         private static ISessionFactory _sessionFactory;
+ 
+-        public static bool BuildSessionFactory()
++        private static MySql.Data.MySqlClient.MySqlConnectionStringBuilder ReadQualifiedConnection()
+         {
+-            if (_sessionFactory != null) return false;
+-
+             var localConnection = Environment.GetEnvironmentVariable("ALBETROS_LOCAL_DB_CONNECTION");
+             var handlerSecret = Environment.GetEnvironmentVariable("ALBETROS_LOCAL_DB_PASSWORD");
+@@ -30,4 +28,21 @@ namespace Albetros.Core.Database.Repositories
+                 ConnectionTimeout = 10, DefaultCommandTimeout = 30
+             };
++            return canonical;
++        }
++
++        public static string RequireLocalDatabasePassword(string host, string schema, string user)
++        {
++            var canonical = ReadQualifiedConnection();
++            RecoveryDbScope.Require(host, schema, user, canonical.Port,
++                canonical.SslMode == MySql.Data.MySqlClient.MySqlSslMode.Required,
++                canonical.Password, canonical.Password);
++            return canonical.Password;
++        }
++
++        public static bool BuildSessionFactory()
++        {
++            if (_sessionFactory != null) return false;
++
++            var canonical = ReadQualifiedConnection();
+             var configuration = new NHibernate.Cfg.Configuration();
+             configuration.Configure(Environment.MachineName + ".cfg.xml");
+--- a/Game/Kernel.cs
++++ b/Game/Kernel.cs
+@@ -114,4 +114,6 @@ namespace Albetros.Game
+                 
+                 LoadConfig();
++                var localDatabasePassword = Albetros.Core.Database.Repositories.NHibernateHelper.RequireLocalDatabasePassword(
++                    (string)Config["Database.Host"], (string)Config["Database.Name"], (string)Config["Database.User"]);
+                 DmapHandler.ConquerPath = Application.StartupPath + @"\map\";
+                 DmapHandler.Load(true);
+@@ -121,5 +123,5 @@ namespace Albetros.Game
+                                         Host = Config["Database.Host"],
+                                         User = Config["Database.User"],
+-                                        Password = Environment.GetEnvironmentVariable("ALBETROS_LOCAL_DB_PASSWORD"),
++                                        Password = localDatabasePassword,
+                                         Database = Config["Database.Name"]
+                                     };
+--- a/Login/Kernel.cs
++++ b/Login/Kernel.cs
+@@ -18,9 +18,11 @@ namespace Albetros.Login
+             Console.Title = ProgramTitle;
+             LoadConfig();
++            var localDatabasePassword = Albetros.Core.Database.Repositories.NHibernateHelper.RequireLocalDatabasePassword(
++                (string)Config["Database.Host"], (string)Config["Database.Name"], (string)Config["Database.User"]);
+             var sqlSystem = new MySqlArgument
+                                 {
+                                     Host = Config["Database.Host"],
+                                     User = Config["Database.User"],
+-                                    Password = Environment.GetEnvironmentVariable("ALBETROS_LOCAL_DB_PASSWORD"),
++                                    Password = localDatabasePassword,
+                                     Database = Config["Database.Name"]
+                                 };
