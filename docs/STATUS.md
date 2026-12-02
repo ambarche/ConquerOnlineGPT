@@ -1,3 +1,8 @@
+## CoEmu 5095 Ambaroski firewall apply — PowerShell script policy blocked (2026-12-02)
+
+- Owner screenshot shows Prepare-HostOnlyFirewall.ps1 failed with PSSecurityException / UnauthorizedAccess because script execution is disabled. No successful application of the four rules established. Preserve existing Windows execution policy and global firewall settings; do not use Bypass or disable protections.
+- Next owner action: use ordinary interactive elevated PowerShell NetSecurity commands (not loading or executing the blocked script), with the same pinned Game/Login SHA256 checks, exact program paths, four named inbound/outbound Block rules for non-loopback addresses, no changes to existing rules or global settings. Then independently verify actual ActiveStore rules from Ambaroski. If partial rules exist, inspect rather than blindly duplicate or remove them. Existing least-privilege filesystem/process containment, trust/rights and runtime gates remain open. No VM work, no DB import/build/reset, no server startup claimed.
+
 ## CoEmu 5095 Ambaroski-only containment verification — ADMIN ACTION REQUIRED (2026-12-02)
 
 - Continued ed49ce9 and preserved intervening scoped firewall preparation checkpoint. Ambaroski only; no VM connector call or modification. Current effective profiles all enabled, inbound Block/outbound Allow, local rules permitted; dedicated 3307 PID15688 and unrelated 3306 PID6620 unchanged, no game listener. Connector token Administrator=False. Existing Prepare-HostOnlyFirewall.ps1 SHA256 0BD74B83021891BD9596045AAF63A153C2BFD5335E6CE4F985BC894CF4CBFC51 verified. Previous RunAs process absent and host-firewall-evidence.json absent. No blind elevation retry or global firewall changes.
