@@ -133,6 +133,8 @@ start the following phase without explicit approval.
   no legacy MSBuild, analyzers, generators or target execution. Compile-only;
   no server/client launch, legacy binary transfer, DB initialization/import,
   protection/network changes or third-party distribution.
+  Map expansion compile-only authorization consumed successfully 2026-12-02;
+  any later compilation or runtime phase requires its own bounded scope.
 - Check license evidence before copying code. Missing license is not permission.
   Keep author claims, filename labels and verified runtime facts distinct.
 - The assistant owns coding, builds, tests and technical troubleshooting. Do not
