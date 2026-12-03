@@ -1,0 +1,50 @@
+{
+  "state": "RESOURCE_REVIEW_ONLY_NOT_ACTIVATED",
+  "priorCheckpoint": "885982d50b36be21392279a9af0a7ae72abc1a19",
+  "runtimeAllowed": false,
+  "hostContainmentQualified": false,
+  "native5987LiveEnabled": false,
+  "artifactManifestSha256": "0582E7AE47AE3D7A5A3D7FCB9F47D70AF70A360F4D01ECE350F73CD08D78C5DC",
+  "localResourceManifestSha256": "0B5809A30556B740B1356E2D4AB563D545B1CD0B5A5B603ECA0061C4AF00441C",
+  "resourceDirectory": "RuntimeResources-Crypto262-ReviewOnly",
+  "artifactDirectory": "CandidateArtifacts-Crypto262-ReviewOnly",
+  "resourceCount": 1098,
+  "resourceBytes": 23728033,
+  "hashMatches": 1098,
+  "counts": {
+    "binding-config-review": 2,
+    "map-index": 1,
+    "map-legacy-data": 1,
+    "map-puzzle": 199,
+    "map-scene": 233,
+    "map-scenepart": 127,
+    "map-smap": 168,
+    "misc": 6,
+    "npc-source-review": 357,
+    "sanitized-config-review": 4
+  },
+  "mapIndex": {
+    "entries": 260,
+    "uniqueLoaderEntries": 177,
+    "found": 168,
+    "missing": [
+      1712,
+      1713,
+      1714,
+      1715,
+      1716,
+      1717,
+      1718,
+      1719,
+      1720
+    ],
+    "oldMapCandidateCount": 9,
+    "oldMapCandidateHeaderId": 1002,
+    "oldMapCandidateSha256": "1C9424610343D4CC80A620C42DE14AB397EF686CDD7688488E53E66135085E3C",
+    "oldMapCandidatesStaged": false
+  },
+  "credentialsCopied": false,
+  "executablesCopied": false,
+  "configsActivationReady": false,
+  "gameLoginProcesses": 0
+}

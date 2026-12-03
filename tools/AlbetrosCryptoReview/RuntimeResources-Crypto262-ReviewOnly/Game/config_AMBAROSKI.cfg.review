@@ -1,0 +1,5 @@
+String:Database.Host = 127.0.0.1
+String:Database.User = albetros_recovery_local
+String:Database.Pass = [NOT_STAGED]
+String:Database.Name = albetros_recovery_task02_20261129
+String:Game.IP = 169.254.68.168
