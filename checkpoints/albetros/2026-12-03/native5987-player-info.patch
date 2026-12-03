@@ -1,0 +1,144 @@
+diff --git a/Albetros.Game/Objects/Player.cs b/Albetros.Game/Objects/Player.cs
+index 8ea1591..5623a75 100644
+--- a/Albetros.Game/Objects/Player.cs
++++ b/Albetros.Game/Objects/Player.cs
+@@ -2759,7 +2759,7 @@ namespace Albetros.Game
+                 if (!Kernel.Clients.TryAdd(this.UID, this)) { Client.Close(); return; }
+                 Database.UpdateOnline();
+                 if (this.Health < 1) this.Health = 1;
+-                this.Send(PlayerInfoPacket.Create(this));
++                this.Send(PlayerInfoPacket.CreateForClient(this));
+                 DataPacket mapEnter = new DataPacket(DataAction.EnterMap)
+                 {
+                     Id = this.MapID,
+diff --git a/Albetros.Game/Packet/PacketHandler.cs b/Albetros.Game/Packet/PacketHandler.cs
+index 0f3bc4d..cb80a67 100644
+--- a/Albetros.Game/Packet/PacketHandler.cs
++++ b/Albetros.Game/Packet/PacketHandler.cs
+@@ -1299,7 +1299,7 @@ namespace Albetros.Game
+                                     var response = new TalkPacket("SYSTEM", "ALLUSERS", "ANSWER_OK", string.Empty, 0xffffff, ChatType.Entrance);
+                                     user.Send(response);
+                                     if (user.Health < 1) user.Health = 1;
+-                                    user.Send(PlayerInfoPacket.Create(user));
++                                    user.Send(PlayerInfoPacket.CreateForClient(user));
+                                     DataPacket mapEnter = new DataPacket(DataAction.EnterMap)
+                                     {
+                                         Id = user.MapID,
+@@ -1322,7 +1322,7 @@ namespace Albetros.Game
+                                     user.Send(response);
+                                     Database.UpdateOnline();
+                                     if (user.Health < 1) user.Health = 1;
+-                                    user.Send(PlayerInfoPacket.Create(user));
++                                    user.Send(PlayerInfoPacket.CreateForClient(user));
+                                     DataPacket mapEnter = new DataPacket(DataAction.EnterMap)
+                                     {
+                                         Id = user.MapID,
+@@ -1372,7 +1372,7 @@ namespace Albetros.Game
+                         //            Kernel.Clients.Add(user.UID, user);
+                         //            Database.UpdateOnline();
+                         //            if (user.Health < 1) user.Health = 1;
+-                        //            user.Send(PlayerInfoPacket.Create(user));
++                        //            user.Send(PlayerInfoPacket.CreateForClient(user));
+                         //            DataPacket mapEnter = new DataPacket(DataAction.EnterMap)
+                         //                                      {
+                         //                                          Id = user.MapID,
+diff --git a/Albetros.Game/Packet/[10010] Data.cs b/Albetros.Game/Packet/[10010] Data.cs
+index d3218fd..094225d 100644
+--- a/Albetros.Game/Packet/[10010] Data.cs	
++++ b/Albetros.Game/Packet/[10010] Data.cs	
+@@ -200,7 +200,8 @@ namespace Albetros.Game.Packet
+                 BitConverter.ToUInt16(frame, 0) != 42 || BitConverter.ToUInt16(frame, 2) != 10010 ||
+                 frame[41] != 0) return false;
+             ushort action = BitConverter.ToUInt16(frame, 24);
+-            if (action < 74 || action > 78) return false;
++            if ((action < 74 || action > 78) && action != 96) return false;
++            if (action == 96 && BitConverter.ToUInt32(frame, 12) > 3) return false;
+             result.Id = authenticatedUid;
+             result.Data1 = BitConverter.ToUInt32(frame, 12);
+             result.Data2 = BitConverter.ToUInt32(frame, 16);
+diff --git a/Albetros.Game/Packet/[1006] PlayerInfo.cs b/Albetros.Game/Packet/[1006] PlayerInfo.cs
+index 511fb8a..e07d8b7 100644
+--- a/Albetros.Game/Packet/[1006] PlayerInfo.cs	
++++ b/Albetros.Game/Packet/[1006] PlayerInfo.cs	
+@@ -1,4 +1,4 @@
+-﻿using System.Text;
++using System.Text;
+ using Albetros.Core.Enum;
+ 
+ namespace Albetros.Game.Packet
+@@ -76,6 +76,49 @@ namespace Albetros.Game.Packet
+             return packet;
+         }
+ 
++        internal static byte[] CreateForClient(Player player)
++        {
++            var info = Create(player);
++            if (!player.UsesNative5987Game) return (byte[])info;
++            info.Metempsychosis = player.Reborn;
++            info.Pk = player.PkPoints;
++            return EncodeNative(info, (uint)System.Math.Max(0, player.Health));
++        }
++
++        // Native 5987 MsgUserInfo parser: 0x7D7011, string list starts at 0x7A.
++        // Only verified base character fields are populated. Optional fields
++        // without a confirmed mapping remain zero, never invented privileges.
++        internal static byte[] EncodeNative(PlayerInfoPacket p, uint health)
++        {
++            var strings = p.StringPacker.ToArray();
++            var b = new byte[122 + strings.Length + 8];
++            fixed (byte* ptr = b)
++            {
++                PacketBuilder.AppendHeader(ptr, b.Length, 1006);
++                *((uint*)(ptr + 4)) = (uint)System.Environment.TickCount;
++                *((uint*)(ptr + 8)) = p.Id;
++                *((uint*)(ptr + 14)) = p.Lookface;
++                *((ushort*)(ptr + 18)) = p.Hair;
++                *((uint*)(ptr + 20)) = p.Money;
++                *((uint*)(ptr + 24)) = p.EMoney;
++                *((ulong*)(ptr + 28)) = p.Experience;
++                *((ushort*)(ptr + 56)) = p.Strength;
++                *((ushort*)(ptr + 58)) = p.Agility;
++                *((ushort*)(ptr + 60)) = p.Vitality;
++                *((ushort*)(ptr + 62)) = p.Spirit;
++                *((ushort*)(ptr + 64)) = p.AdditionalPoint;
++                *((uint*)(ptr + 66)) = health;
++                *((ushort*)(ptr + 70)) = p.Mana;
++                *((short*)(ptr + 72)) = p.Pk;
++                *(ptr + 74) = p.Level;
++                *(ptr + 75) = p.Profession;
++                *(ptr + 79) = p.Metempsychosis;
++                *(ptr + 80) = p.NamesDisplayed;
++            }
++            System.Buffer.BlockCopy(strings, 0, b, 122, strings.Length);
++            return b;
++        }
++
+         public static implicit operator PlayerInfoPacket(byte* ptr)
+         {
+             var packet = new PlayerInfoPacket();
+diff --git a/LocalStartup/Deploy-Native5987-PlayerInfo.cmd b/LocalStartup/Deploy-Native5987-PlayerInfo.cmd
+new file mode 100644
+index 0000000..96c26a0
+--- /dev/null
++++ b/LocalStartup/Deploy-Native5987-PlayerInfo.cmd
+@@ -0,0 +1,7 @@
++@echo off
++setlocal
++cd /d "D:\CQ GPT\Albetros1.1 source\LocalStartup"
++powershell.exe -NoProfile -Command "$ErrorActionPreference='Stop'; $r='D:\CQ GPT\Albetros1.1 source'; $b=Join-Path $r 'Albetros.Game\Native5987-PlayerInfo-20261203'; $src=Join-Path $b 'Build\Albetros.Game.exe'; $dst=Join-Path $r 'Albetros.Game\bin\Debug\Albetros.Game.exe'; $old='DE97335C7936E12D69703F4050CF7FC109BFD458D60049A37F8098DF8672C8E0'; $new='3E59547A32F09DFBDA5E510B77CD2910D4CB3FC6F65B35F075D8B045C8CD578A'; if((Get-Process -Name 'Albetros.Game','Albetros.Login','StartAlbetros*' -ErrorAction SilentlyContinue) -or (Get-NetTCPConnection -State Listen -LocalPort 5816,9959,9960 -ErrorAction SilentlyContinue)){throw 'Stop existing Albetros launcher with Enter before deploying.'}; if((Get-FileHash -LiteralPath $src).Hash -ne $new -or (Get-FileHash -LiteralPath (Join-Path $b 'Albetros.Game.exe')).Hash -ne $old){throw 'Artifact or backup hash mismatch'}; $current=(Get-FileHash -LiteralPath $dst).Hash; if($current -ne $old -and $current -ne $new){throw 'Unexpected installed executable'}; try {if($current -eq $old){Copy-Item -LiteralPath $src -Destination $dst -Force}; if((Get-FileHash -LiteralPath $dst).Hash -ne $new){throw 'Deployment hash mismatch'}; & '.\StartAlbetros.Native5987.PlayerInfo.exe' --private-check 169.254.68.168 --native5987 Champions_EU 520; if($LASTEXITCODE -ne 0){throw 'Private preflight failed'}; Write-Host 'DEPLOYMENT_PASS'} catch {if($current -eq $old){Copy-Item -LiteralPath (Join-Path $b 'Albetros.Game.exe') -Destination $dst -Force}; throw}"
++if errorlevel 1 exit /b 1
++StartAlbetros.Native5987.PlayerInfo.exe --private 169.254.68.168 --native5987 Champions_EU 520
++exit /b %errorlevel%
+diff --git a/LocalStartup/Program.Native5987.cs b/LocalStartup/Program.Native5987.cs
+index c69c68e..5c58f4c 100644
+--- a/LocalStartup/Program.Native5987.cs
++++ b/LocalStartup/Program.Native5987.cs
+@@ -12,7 +12,7 @@ using MySql.Data.MySqlClient;
+ partial class Program {
+  const string Db="albetros_recovery_task02_20261129", User="albetros_recovery_local";
+  const string Runtime=@"D:\CQ GPT\Albetros1.1 source";
+- const string GameHash="DE97335C7936E12D69703F4050CF7FC109BFD458D60049A37F8098DF8672C8E0";
++ const string GameHash="3E59547A32F09DFBDA5E510B77CD2910D4CB3FC6F65B35F075D8B045C8CD578A";
+  const string LoginHash="C70758B6BF2749F0EFBE90A7B7D4CD6AC7372CDBE817C0FE7E3A240F94B719C0";
+  const string CoreHash="039CE0925E2B49C3B93003420F7D78B460356E24379025A3C2618662CA2B5394";
+  const string ConfigHash="633A3C821F418DEC30E17C889818185D4E233C91A634ACAA4C76AA34AE0D868A";
