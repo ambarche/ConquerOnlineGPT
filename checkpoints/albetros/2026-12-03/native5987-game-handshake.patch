@@ -1,0 +1,212 @@
+diff --git a/Albetros.Game/Albetros.Game.csproj b/Albetros.Game/Albetros.Game.csproj
+index 540d733..3c118a6 100644
+--- a/Albetros.Game/Albetros.Game.csproj
++++ b/Albetros.Game/Albetros.Game.csproj
+@@ -220,7 +220,7 @@
+     <Compile Include="Threads\Effects.cs" />
+     <Compile Include="Threads\StaminaXP.cs" />
+   </ItemGroup>
+-  <ItemGroup>
++  <ItemGroup Condition="'$(HandshakeIsolatedBuild)' != 'true'">
+     <ProjectReference Include="..\Albetros.Encryption\Albetros.Encryption.csproj">
+       <Project>{1B2E986F-C617-4C22-946C-FE6A520FE627}</Project>
+       <Name>Albetros.Encryption</Name>
+@@ -231,6 +231,20 @@
+     </ProjectReference>
+   </ItemGroup>
+   <ItemGroup />
++  <ItemGroup Condition="'$(HandshakeIsolatedBuild)' == 'true'">
++    <Reference Include="Albetros.Core">
++      <HintPath>bin\Debug\Albetros.Core.dll</HintPath>
++    </Reference>
++    <Reference Include="Albetros.Encryption">
++      <HintPath>bin\Debug\Albetros.Encryption.dll</HintPath>
++    </Reference>
++    <Reference Include="MySql.Data">
++      <HintPath>bin\Debug\MySql.Data.dll</HintPath>
++    </Reference>
++    <Reference Include="Iesi.Collections">
++      <HintPath>bin\Debug\Iesi.Collections.dll</HintPath>
++    </Reference>
++  </ItemGroup>
+   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
+   <!-- To modify your build process, add your task inside one of the targets below and uncomment it. 
+        Other similar extension points exist, see Microsoft.Common.targets.
+diff --git a/Albetros.Game/BlowfishExchange.cs b/Albetros.Game/BlowfishExchange.cs
+index 9dc47c2..cc5ae63 100644
+--- a/Albetros.Game/BlowfishExchange.cs
++++ b/Albetros.Game/BlowfishExchange.cs
+@@ -1,4 +1,4 @@
+-﻿using System;
++using System;
+ using System.IO;
+ using Albetros.Encryption;
+ 
+@@ -26,6 +26,7 @@ namespace Albetros.Game
+             public GameCryptography HandleClientKeyPacket(string PublicKey, GameCryptography cryptographer)
+             {
+                 byte[] key = _keyExchange.ComputeKey(OpenSSL.BigNumber.FromHexString(PublicKey));
++                // Diagnostic metadata only: never print key material or IV bytes.
+                 cryptographer.SetKey(key);
+                 cryptographer.SetIvs(_clientIv, _serverIv);
+                 return cryptographer;
+diff --git a/Albetros.Game/Database/Database.cs b/Albetros.Game/Database/Database.cs
+index c2e1b72..9bd5022 100644
+--- a/Albetros.Game/Database/Database.cs
++++ b/Albetros.Game/Database/Database.cs
+@@ -332,8 +332,10 @@ namespace Albetros.Game
+         public static uint pullKey(Player user, uint uid, uint token)
+         {
+             PlayerPermission permission;
++            user.TraceHandshake("handoff_attempt");
+             if (!ServerDatabase.Context.Accounts.TryConsumeHandoff(uid, token, out permission))
+-                return 0;
++                { user.TraceHandshake("handoff_rejected"); return 0; }
++            user.TraceHandshake("handoff_verified");
+             user.Permission = permission;
+             return uid;
+         }
+diff --git a/Albetros.Game/GameServer.cs b/Albetros.Game/GameServer.cs
+index 67b027a..62306cd 100644
+--- a/Albetros.Game/GameServer.cs
++++ b/Albetros.Game/GameServer.cs
+@@ -61,9 +61,12 @@ namespace Albetros.Game
+             {               
+                 client = new Player(client.Client);
+                 Player user = client as Player;
+-                user.Send(user.DHKeySequence.CreateServerKeyPacket());
++                user.TraceHandshake("tcp_accept");
++                var keyPacket = user.DHKeySequence.CreateServerKeyPacket();
++                user.TraceHandshake("dh_generated", keyPacket.Length);
++                user.Send(keyPacket);
+             }
+-            catch (Exception E) { Kernel.WriteLine(E); }
++            catch (Exception E) { Console.WriteLine("GAME_HANDSHAKE phase=connect_error type=" + E.GetType().Name); Kernel.WriteLine(E); }
+             return true;
+         }
+         public override void OnPacketReceive(IClientWrapper client, byte[] buffer)
+@@ -78,7 +81,7 @@ namespace Albetros.Game
+             }
+             catch (Exception P)
+             {
+-                Console.WriteLine(P.ToString());// throw new Exception(P.ToString()); 
++                var failed = client as Player; if (failed != null) failed.TraceHandshake("receive_error"); Console.WriteLine("GAME_HANDSHAKE phase=receive_exception type=" + P.GetType().Name); Console.WriteLine(P.ToString());// throw new Exception(P.ToString()); 
+             }
+         }
+         public override void OnError(IClientWrapper client, Exception e)
+@@ -86,7 +89,7 @@ namespace Albetros.Game
+             if (!(client is Player))
+                 return;
+             Player user = client as Player;
+-            Player registered;
++            if (!user.FinishedLogin) user.TraceHandshake("socket_closed", user.Exchanging ? 1 : 0, user.UID == 0 ? 0 : 1); Player registered;
+             if (user.UID == 0 || !Kernel.Clients.TryGetValue(user.UID, out registered) || !object.ReferenceEquals(user, registered))
+                 return; // Unregistered creation/rejected sockets do not own world state.
+             user.Disconnect(user.FinishedLogin);
+diff --git a/Albetros.Game/Objects/Player.cs b/Albetros.Game/Objects/Player.cs
+index 3d370a2..15b5d7d 100644
+--- a/Albetros.Game/Objects/Player.cs
++++ b/Albetros.Game/Objects/Player.cs
+@@ -1781,6 +1781,15 @@ namespace Albetros.Game
+         }
+ 
+ #endregion
++        private static int handshakeTraceSequence;
++        private readonly int handshakeTraceId = System.Threading.Interlocked.Increment(ref handshakeTraceSequence);
++        private int handshakeTraceCount;
++        internal void TraceHandshake(string phase, int a = 0, int b = 0)
++        {
++            if (System.Threading.Interlocked.Increment(ref handshakeTraceCount) > 32) return;
++            try { Console.WriteLine("GAME_HANDSHAKE id={0} phase={1} a={2} b={3}", handshakeTraceId, phase, a, b); }
++            catch (System.IO.IOException) { }
++        }
+         public void Receive(byte[] packet)
+         {
+             if (!this.Client.Connected)
+@@ -1790,6 +1799,7 @@ namespace Albetros.Game
+             }
+             lock (Cryptographer)
+                 Cryptographer.Decrypt(packet);
++            if (!FinishedLogin) TraceHandshake("rx_decrypted", packet.Length, Exchanging ? 1 : 0);
+             if (Exchanging && packet.Length > 36)
+             {
+                 ushort position = 7;
+@@ -1800,16 +1810,19 @@ namespace Albetros.Game
+                 position += (ushort)JunkLen;
+                 int Len = BitConverter.ToInt32(packet, position); 
+                 position += 4;
++                TraceHandshake("dh_reply_metadata", packet.Length, Len);
+                 byte[] pubKey = new byte[Len];
+                 for (int x = 0; x < Len; x++)
+                     pubKey[x] = packet[x + position];
+                 string PubKey = System.Text.ASCIIEncoding.ASCII.GetString(pubKey);
+                 Cryptographer = DHKeySequence.HandleClientKeyPacket(PubKey, Cryptographer);
++                TraceHandshake("dh_complete");
+                 Exchanging = false;
+                 UseThreading = true;
+             }
+             else 
+             {
++                if (!FinishedLogin && packet.Length >= 4) TraceHandshake("frame_header", BitConverter.ToUInt16(packet, 2), BitConverter.ToUInt16(packet, 0));
+                 Handler.Split(packet);
+             }
+         }
+@@ -2216,7 +2229,8 @@ namespace Albetros.Game
+                 {
+                     Cryptographer.Encrypt(toSend);
+                 }
+-                Client.Send(toSend);
++                int sentBytes = Client.Send(toSend);
++                if (Exchanging) TraceHandshake("dh_tx", toSend.Length, sentBytes);
+                 //                Client.BeginSend(toSend, 0, toSend.Length, SocketFlags.None, null, this);               
+             }
+             catch (Exception P) { Console.WriteLine(Name + " Exception: " + P); Disconnect(true); }
+diff --git a/Albetros.Game/Packet/PacketHandler.cs b/Albetros.Game/Packet/PacketHandler.cs
+index 8aa3c33..0bbb1a8 100644
+--- a/Albetros.Game/Packet/PacketHandler.cs
++++ b/Albetros.Game/Packet/PacketHandler.cs
+@@ -111,8 +111,10 @@ namespace Albetros.Game
+                 if (!user.Client.Connected)
+                     return;
+ 
++                if (!user.FinishedLogin && packet.Length >= 4) user.TraceHandshake("frame_dispatch", BitConverter.ToUInt16(packet, 2), packet.Length);
+                 if (!CanDispatchGameFrame(user.UID, user.Exchanging, packet))
+                 {
++                    if (!user.FinishedLogin) user.TraceHandshake("frame_gate_rejected", packet.Length);
+                     if (user.UID == 0) user.Client.Close();
+                     return;
+                 }
+@@ -1282,6 +1284,7 @@ namespace Albetros.Game
+                                     user.Client.Close();
+                                     return;
+                                 }
++                                user.TraceHandshake("handoff_accepted");
+                                 user.UID = authenticatedUid;
+ 
+                                 user.Send(Unknown2079Packet.Create(0));
+diff --git a/LocalStartup/Deploy-Native5987-GameDiagnostic.cmd b/LocalStartup/Deploy-Native5987-GameDiagnostic.cmd
+new file mode 100644
+index 0000000..30afd7d
+--- /dev/null
++++ b/LocalStartup/Deploy-Native5987-GameDiagnostic.cmd
+@@ -0,0 +1,7 @@
++@echo off
++setlocal
++cd /d "D:\CQ GPT\Albetros1.1 source\LocalStartup"
++powershell.exe -NoProfile -Command "$ErrorActionPreference='Stop'; $r='D:\CQ GPT\Albetros1.1 source'; $b=Join-Path $r 'Albetros.Game\HandshakeDiagnostics-20261203'; $src=Join-Path $b 'Build\Albetros.Game.exe'; $dst=Join-Path $r 'Albetros.Game\bin\Debug\Albetros.Game.exe'; $old='7B9FB43DAF87353B4FD27B0717160DC8456BCEF992A817C2E128549979975DBF'; $new='48B640AAD33EFE4D36C7946745935AAD060BB25936634BE669F6BB4389C71144'; if((Get-Process -Name 'Albetros.Game','Albetros.Login','StartAlbetros*' -ErrorAction SilentlyContinue) -or (Get-NetTCPConnection -State Listen -LocalPort 5816,9959,9960 -ErrorAction SilentlyContinue)){throw 'Stop existing Albetros launcher with Enter before deploying.'}; if((Get-FileHash -LiteralPath $src).Hash -ne $new -or (Get-FileHash -LiteralPath (Join-Path $b 'Albetros.Game.exe')).Hash -ne $old){throw 'Artifact or backup hash mismatch'}; $current=(Get-FileHash -LiteralPath $dst).Hash; if($current -ne $old -and $current -ne $new){throw 'Unexpected installed executable'}; try {if($current -eq $old){Copy-Item -LiteralPath $src -Destination $dst -Force}; if((Get-FileHash -LiteralPath $dst).Hash -ne $new){throw 'Deployment hash mismatch'}; & '.\StartAlbetros.Native5987.GameDiagnostic.exe' --private-check 169.254.68.168 --native5987 Champions_EU 520; if($LASTEXITCODE -ne 0){throw 'Private preflight failed'}; Write-Host 'DEPLOYMENT_PASS'} catch {if($current -eq $old){Copy-Item -LiteralPath (Join-Path $b 'Albetros.Game.exe') -Destination $dst -Force}; throw}"
++if errorlevel 1 exit /b 1
++StartAlbetros.Native5987.GameDiagnostic.exe --private 169.254.68.168 --native5987 Champions_EU 520
++exit /b %errorlevel%
+diff --git a/LocalStartup/Program.Native5987.cs b/LocalStartup/Program.Native5987.cs
+index 887989d..6480e90 100644
+--- a/LocalStartup/Program.Native5987.cs
++++ b/LocalStartup/Program.Native5987.cs
+@@ -12,7 +12,7 @@ using MySql.Data.MySqlClient;
+ partial class Program {
+  const string Db="albetros_recovery_task02_20261129", User="albetros_recovery_local";
+  const string Runtime=@"D:\CQ GPT\Albetros1.1 source";
+- const string GameHash="7B9FB43DAF87353B4FD27B0717160DC8456BCEF992A817C2E128549979975DBF";
++ const string GameHash="48B640AAD33EFE4D36C7946745935AAD060BB25936634BE669F6BB4389C71144";
+  const string LoginHash="C70758B6BF2749F0EFBE90A7B7D4CD6AC7372CDBE817C0FE7E3A240F94B719C0";
+  const string CoreHash="039CE0925E2B49C3B93003420F7D78B460356E24379025A3C2618662CA2B5394";
+  const string ConfigHash="633A3C821F418DEC30E17C889818185D4E233C91A634ACAA4C76AA34AE0D868A";
