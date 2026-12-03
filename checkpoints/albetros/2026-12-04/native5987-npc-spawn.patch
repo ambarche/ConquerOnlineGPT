@@ -1,0 +1,90 @@
+diff --git a/Albetros.Game/Objects/Player.cs b/Albetros.Game/Objects/Player.cs
+index 141ff81..4c07dfd 100644
+--- a/Albetros.Game/Objects/Player.cs
++++ b/Albetros.Game/Objects/Player.cs
+@@ -2269,6 +2269,11 @@ namespace Albetros.Game
+                         SendWire(frame);
+                     return;
+                 }
++                if (opcode == 2030)
++                {
++                    packet = SpawnNpc.EncodeNative(packet);
++                    if (packet == null) return;
++                }
+                 if (opcode == 1033)
+                 {
+                     packet = DateTimePacket.EncodeNativeTime(packet);
+diff --git a/Albetros.Game/Packet/Npcs/[2030] SpawnNpc.cs b/Albetros.Game/Packet/Npcs/[2030] SpawnNpc.cs
+index 1083ffe..842647b 100644
+--- a/Albetros.Game/Packet/Npcs/[2030] SpawnNpc.cs	
++++ b/Albetros.Game/Packet/Npcs/[2030] SpawnNpc.cs	
+@@ -1,4 +1,4 @@
+-﻿using System;
++using System;
+ using Albetros.Core;
+ 
+ namespace Albetros.Game.Packet
+@@ -33,6 +33,37 @@ namespace Albetros.Game.Packet
+             return packet;
+         }
+ 
++        // 5987 MsgNpcInfo: 0x7B3EAD/0x7B3EB8 string start +26;
++        // 0x7B410F..0x7B4206 identity +8, secondary ID +12,
++        // X/Y +16/+18, mesh +20, NPC type +22.
++        // Legacy Flag is a byte on Npc; its upper word (native sort) is zero.
++        internal static byte[] EncodeNative(byte[] legacy)
++        {
++            if (legacy == null || legacy.Length < 33 || legacy.Length > 1020 ||
++                BitConverter.ToUInt16(legacy, 0) != legacy.Length - 8 ||
++                BitConverter.ToUInt16(legacy, 2) != 2030 ||
++                BitConverter.ToUInt32(legacy, 4) == 0 ||
++                BitConverter.ToUInt32(legacy, 18) > byte.MaxValue)
++                return null;
++            int limit = legacy.Length - 8;
++            int position = 22;
++            int count = legacy[position++];
++            if (count > 1) return null;
++            for (int i = 0; i < count; i++)
++            {
++                if (position >= limit) return null;
++                int length = legacy[position++];
++                if (length > limit - position) return null;
++                position += length;
++            }
++            var frame = new byte[legacy.Length + 4];
++            Buffer.BlockCopy(BitConverter.GetBytes((ushort)(frame.Length - 8)), 0, frame, 0, 2);
++            Buffer.BlockCopy(legacy, 2, frame, 2, 2);
++            Buffer.BlockCopy(BitConverter.GetBytes(Environment.TickCount), 0, frame, 4, 4);
++            Buffer.BlockCopy(legacy, 4, frame, 8, position - 4);
++            return frame;
++        }
++
+         public static implicit operator byte[](SpawnNpc packet)
+         {
+             var buffer = new byte[24 + packet.Name.Length + 8];
+diff --git a/LocalStartup/Deploy-Native5987-NpcSpawn.cmd b/LocalStartup/Deploy-Native5987-NpcSpawn.cmd
+new file mode 100644
+index 0000000..836e23f
+--- /dev/null
++++ b/LocalStartup/Deploy-Native5987-NpcSpawn.cmd
+@@ -0,0 +1,7 @@
++@echo off
++setlocal
++cd /d "D:\CQ GPT\Albetros1.1 source\LocalStartup"
++powershell.exe -NoProfile -Command "$ErrorActionPreference='Stop'; $r='D:\CQ GPT\Albetros1.1 source'; $b=Join-Path $r 'Albetros.Game\Native5987-NpcSpawn-20261204'; $src=Join-Path $b 'Build\Albetros.Game.exe'; $dst=Join-Path $r 'Albetros.Game\bin\Debug\Albetros.Game.exe'; $old='D745191C2CC07A898F12FA16720502295383B9BB75575E99716F8E849CACAA40'; $new='D2CEFF1D2A63B28F0619A8DA687274889A440D914627531507CBCAFE66EB8AEE'; if((Get-Process -Name 'Albetros.Game','Albetros.Login','StartAlbetros*' -ErrorAction SilentlyContinue) -or (Get-NetTCPConnection -State Listen -LocalPort 5816,9959,9960 -ErrorAction SilentlyContinue)){throw 'Stop existing Albetros launcher with Enter before deploying.'}; if((Get-FileHash -LiteralPath $src).Hash -ne $new -or (Get-FileHash -LiteralPath (Join-Path $b 'Albetros.Game.exe')).Hash -ne $old){throw 'Artifact or backup hash mismatch'}; $current=(Get-FileHash -LiteralPath $dst).Hash; if($current -ne $old -and $current -ne $new){throw 'Unexpected installed executable'}; try { $mapSrc=Join-Path $b 'Native5987Maps'; $mapDst=Join-Path $r 'Albetros.Game\bin\Debug\Native5987Maps'; $pins=@{'ini\GameMap.dat'='D41B4C335F184C219F8F86A2D7E22903F1F7DD99008FEFED94A0DAFF1586201F';'map\smap\1002.smap'='C454D719FFBAE85C8B974BE8C7CF10762EE1072F60592B3E4ECCF14E79B9E5BA'}; foreach($f in $pins.Keys){$a=Join-Path $mapSrc $f; $z=Join-Path $mapDst $f; if((Get-FileHash -LiteralPath $a).Hash -ne $pins[$f]){throw 'Map candidate hash mismatch'}; if(Test-Path -LiteralPath $z){if((Get-FileHash -LiteralPath $z).Hash -ne $pins[$f]){throw 'Unexpected native map asset; not overwritten'}}else{New-Item -ItemType Directory -Path (Split-Path $z) -Force|Out-Null; Copy-Item -LiteralPath $a -Destination $z};if((Get-FileHash -LiteralPath $z).Hash -ne $pins[$f]){throw 'Map deployment hash mismatch'}}; if($current -eq $old){Copy-Item -LiteralPath $src -Destination $dst -Force}; if((Get-FileHash -LiteralPath $dst).Hash -ne $new){throw 'Deployment hash mismatch'}; & '.\StartAlbetros.Native5987.NpcSpawn.exe' --private-check 169.254.68.168 --native5987 Champions_EU 520; if($LASTEXITCODE -ne 0){throw 'Private preflight failed'}; Write-Host 'DEPLOYMENT_PASS'} catch {if($current -eq $old){Copy-Item -LiteralPath (Join-Path $b 'Albetros.Game.exe') -Destination $dst -Force}; throw}"
++if errorlevel 1 exit /b 1
++StartAlbetros.Native5987.NpcSpawn.exe --private 169.254.68.168 --native5987 Champions_EU 520
++exit /b %errorlevel%
+diff --git a/LocalStartup/Program.Native5987.cs b/LocalStartup/Program.Native5987.cs
+index 7487e22..f31f0f7 100644
+--- a/LocalStartup/Program.Native5987.cs
++++ b/LocalStartup/Program.Native5987.cs
+@@ -12,7 +12,7 @@ using MySql.Data.MySqlClient;
+ partial class Program {
+  const string Db="albetros_recovery_task02_20261129", User="albetros_recovery_local";
+  const string Runtime=@"D:\CQ GPT\Albetros1.1 source";
+- const string GameHash="D745191C2CC07A898F12FA16720502295383B9BB75575E99716F8E849CACAA40";
++ const string GameHash="D2CEFF1D2A63B28F0619A8DA687274889A440D914627531507CBCAFE66EB8AEE";
+  const string LoginHash="C70758B6BF2749F0EFBE90A7B7D4CD6AC7372CDBE817C0FE7E3A240F94B719C0";
+  const string CoreHash="039CE0925E2B49C3B93003420F7D78B460356E24379025A3C2618662CA2B5394";
+  const string ConfigHash="633A3C821F418DEC30E17C889818185D4E233C91A634ACAA4C76AA34AE0D868A";
