@@ -1,0 +1,156 @@
+diff --git a/Albetros.Game/Objects/Player.cs b/Albetros.Game/Objects/Player.cs
+index ef20304..141ff81 100644
+--- a/Albetros.Game/Objects/Player.cs
++++ b/Albetros.Game/Objects/Player.cs
+@@ -2259,6 +2259,26 @@ namespace Albetros.Game
+             return true;
+         }
+         public override void Send(byte[] packet)
++        {
++            if (UsesNative5987Game && !Exchanging && packet != null && packet.Length >= 4)
++            {
++                ushort opcode = BitConverter.ToUInt16(packet, 2);
++                if (opcode == 10017)
++                {
++                    foreach (var frame in UpdatePacket.EncodeNativeUpdates(packet))
++                        SendWire(frame);
++                    return;
++                }
++                if (opcode == 1033)
++                {
++                    packet = DateTimePacket.EncodeNativeTime(packet);
++                    if (packet == null) return;
++                }
++            }
++            SendWire(packet);
++        }
++
++        private void SendWire(byte[] packet)
+         {
+             if (UsesNative5987Game && !Exchanging)
+                 packet = DataPacket.EncodeNativeFixedAction(packet);
+diff --git a/Albetros.Game/Packet/PacketHandler.cs b/Albetros.Game/Packet/PacketHandler.cs
+index d9d0ec9..c73d47f 100644
+--- a/Albetros.Game/Packet/PacketHandler.cs
++++ b/Albetros.Game/Packet/PacketHandler.cs
+@@ -2791,6 +2791,17 @@ namespace Albetros.Game
+                                             user.AttachStatus(StatusType.ReviveProtection, 0, 10);
+                                             user.SendMOTD();
+                                             user.Recalculate();
++                                            if (user.UsesNative5987Game)
++                                            {
++                                                var hud = UpdatePacket.Create(user.UID);
++                                                hud.AddUpdate(UpdateType.MaxHitpoints, (ulong)user.MaxHealth);
++                                                hud.AddUpdate(UpdateType.HP, (ulong)user.Health);
++                                                hud.AddUpdate(UpdateType.MaxMana, (ulong)user.MaxMana);
++                                                hud.AddUpdate(UpdateType.Mana, (ulong)user.Mana);
++                                                hud.AddUpdate(UpdateType.Experience, user.Experience);
++                                                hud.AddUpdate(UpdateType.Stamina, (ulong)user.Stamina);
++                                                user.Send(hud);
++                                            }
+                                                 user.LoadNobility();
+                                                 user.SendNobilityIconToScreen();
+                                             Database.ModifyCharacter(1, "Online", user.UID);
+diff --git a/Albetros.Game/Packet/[10017] Update.cs b/Albetros.Game/Packet/[10017] Update.cs
+index 2841959..6ac8e8b 100644
+--- a/Albetros.Game/Packet/[10017] Update.cs	
++++ b/Albetros.Game/Packet/[10017] Update.cs	
+@@ -1,4 +1,4 @@
+-﻿using System;
++using System;
+ using System.Collections.Generic;
+ using Albetros.Core.Enum;
+ 
+@@ -136,6 +136,34 @@ namespace Albetros.Game.Packet
+             return true;
+         }
+ 
++        // Pinned 5987 receiver 0x7C6AAD / 0x7C6B8F: identity +8, count +12,
++        // 28-byte entries at +16; existing 16-byte values plus 8 reserved bytes.
++        internal static byte[][] EncodeNativeUpdates(byte[] legacy)
++        {
++            if (legacy == null || legacy.Length < 20 ||
++                BitConverter.ToUInt16(legacy, 2) != 10017 ||
++                BitConverter.ToUInt16(legacy, 0) != legacy.Length - 8)
++                return new byte[0][];
++            uint count = BitConverter.ToUInt32(legacy, 8);
++            if (count == 0 || count > (uint)((legacy.Length - 20) / 20) ||
++                legacy.Length != 20 + count * 20) return new byte[0][];
++            var packets = new List<byte[]>();
++            for (int first = 0; first < (int)count; first += 35)
++            {
++                int n = Math.Min(35, (int)count - first);
++                var frame = new byte[24 + n * 28];
++                Buffer.BlockCopy(BitConverter.GetBytes((ushort)(frame.Length - 8)), 0, frame, 0, 2);
++                Buffer.BlockCopy(legacy, 2, frame, 2, 2);
++                Buffer.BlockCopy(BitConverter.GetBytes(Environment.TickCount), 0, frame, 4, 4);
++                Buffer.BlockCopy(legacy, 4, frame, 8, 4);
++                Buffer.BlockCopy(BitConverter.GetBytes(n), 0, frame, 12, 4);
++                for (int i = 0; i < n; i++)
++                    Buffer.BlockCopy(legacy, 12 + (first + i) * 20, frame, 16 + i * 28, 20);
++                packets.Add(frame);
++            }
++            return packets.ToArray();
++        }
++
+         public static implicit operator UpdatePacket(byte* ptr)
+         {
+             var packet = new UpdatePacket();
+diff --git a/Albetros.Game/Packet/[1033] DateTime.cs b/Albetros.Game/Packet/[1033] DateTime.cs
+index d739b87..183db51 100644
+--- a/Albetros.Game/Packet/[1033] DateTime.cs	
++++ b/Albetros.Game/Packet/[1033] DateTime.cs	
+@@ -1,4 +1,4 @@
+-﻿using System;
++using System;
+ 
+ namespace Albetros.Game.Packet
+ {
+@@ -41,6 +41,21 @@ namespace Albetros.Game.Packet
+             return packet;
+         }
+ 
++        // Pinned receiver 0x7B6816 / 0x7B6898: command byte at +8,
++        // time fields at +12..+36, fixed body 40.
++        internal static byte[] EncodeNativeTime(byte[] legacy)
++        {
++            if (legacy == null || legacy.Length != 44 ||
++                BitConverter.ToUInt16(legacy, 0) != 36 ||
++                BitConverter.ToUInt16(legacy, 2) != 1033) return null;
++            var frame = new byte[48];
++            frame[0] = 40;
++            Buffer.BlockCopy(legacy, 2, frame, 2, 2);
++            Buffer.BlockCopy(BitConverter.GetBytes(Environment.TickCount), 0, frame, 4, 4);
++            Buffer.BlockCopy(legacy, 8, frame, 12, 28);
++            return frame;
++        }
++
+         public static implicit operator byte[](DateTimePacket packet)
+         {
+             var buffer = new byte[36 + 8];
+diff --git a/LocalStartup/Deploy-Native5987-HudUpdates.cmd b/LocalStartup/Deploy-Native5987-HudUpdates.cmd
+new file mode 100644
+index 0000000..7787c3d
+--- /dev/null
++++ b/LocalStartup/Deploy-Native5987-HudUpdates.cmd
+@@ -0,0 +1,7 @@
++@echo off
++setlocal
++cd /d "D:\CQ GPT\Albetros1.1 source\LocalStartup"
++powershell.exe -NoProfile -Command "$ErrorActionPreference='Stop'; $r='D:\CQ GPT\Albetros1.1 source'; $b=Join-Path $r 'Albetros.Game\Native5987-HudUpdates-20261203'; $src=Join-Path $b 'Build\Albetros.Game.exe'; $dst=Join-Path $r 'Albetros.Game\bin\Debug\Albetros.Game.exe'; $old='535A8B4634D119437647330C8035FC54B8EB4359C578F3CB028BDE90BC026B84'; $new='E38B21BBCF1B276A26AC26D46527AAA22059A8666495A5BF73B23A0856892EEC'; if((Get-Process -Name 'Albetros.Game','Albetros.Login','StartAlbetros*' -ErrorAction SilentlyContinue) -or (Get-NetTCPConnection -State Listen -LocalPort 5816,9959,9960 -ErrorAction SilentlyContinue)){throw 'Stop existing Albetros launcher with Enter before deploying.'}; if((Get-FileHash -LiteralPath $src).Hash -ne $new -or (Get-FileHash -LiteralPath (Join-Path $b 'Albetros.Game.exe')).Hash -ne $old){throw 'Artifact or backup hash mismatch'}; $current=(Get-FileHash -LiteralPath $dst).Hash; if($current -ne $old -and $current -ne $new){throw 'Unexpected installed executable'}; try { $mapSrc=Join-Path $b 'Native5987Maps'; $mapDst=Join-Path $r 'Albetros.Game\bin\Debug\Native5987Maps'; $pins=@{'ini\GameMap.dat'='D41B4C335F184C219F8F86A2D7E22903F1F7DD99008FEFED94A0DAFF1586201F';'map\smap\1002.smap'='C454D719FFBAE85C8B974BE8C7CF10762EE1072F60592B3E4ECCF14E79B9E5BA'}; foreach($f in $pins.Keys){$a=Join-Path $mapSrc $f; $z=Join-Path $mapDst $f; if((Get-FileHash -LiteralPath $a).Hash -ne $pins[$f]){throw 'Map candidate hash mismatch'}; if(Test-Path -LiteralPath $z){if((Get-FileHash -LiteralPath $z).Hash -ne $pins[$f]){throw 'Unexpected native map asset; not overwritten'}}else{New-Item -ItemType Directory -Path (Split-Path $z) -Force|Out-Null; Copy-Item -LiteralPath $a -Destination $z};if((Get-FileHash -LiteralPath $z).Hash -ne $pins[$f]){throw 'Map deployment hash mismatch'}}; if($current -eq $old){Copy-Item -LiteralPath $src -Destination $dst -Force}; if((Get-FileHash -LiteralPath $dst).Hash -ne $new){throw 'Deployment hash mismatch'}; & '.\StartAlbetros.Native5987.HudUpdates.exe' --private-check 169.254.68.168 --native5987 Champions_EU 520; if($LASTEXITCODE -ne 0){throw 'Private preflight failed'}; Write-Host 'DEPLOYMENT_PASS'} catch {if($current -eq $old){Copy-Item -LiteralPath (Join-Path $b 'Albetros.Game.exe') -Destination $dst -Force}; throw}"
++if errorlevel 1 exit /b 1
++StartAlbetros.Native5987.HudUpdates.exe --private 169.254.68.168 --native5987 Champions_EU 520
++exit /b %errorlevel%
+diff --git a/LocalStartup/Program.Native5987.cs b/LocalStartup/Program.Native5987.cs
+index 11ea6f2..4207cf8 100644
+--- a/LocalStartup/Program.Native5987.cs
++++ b/LocalStartup/Program.Native5987.cs
+@@ -12,7 +12,7 @@ using MySql.Data.MySqlClient;
+ partial class Program {
+  const string Db="albetros_recovery_task02_20261129", User="albetros_recovery_local";
+  const string Runtime=@"D:\CQ GPT\Albetros1.1 source";
+- const string GameHash="535A8B4634D119437647330C8035FC54B8EB4359C578F3CB028BDE90BC026B84";
++ const string GameHash="E38B21BBCF1B276A26AC26D46527AAA22059A8666495A5BF73B23A0856892EEC";
+  const string LoginHash="C70758B6BF2749F0EFBE90A7B7D4CD6AC7372CDBE817C0FE7E3A240F94B719C0";
+  const string CoreHash="039CE0925E2B49C3B93003420F7D78B460356E24379025A3C2618662CA2B5394";
+  const string ConfigHash="633A3C821F418DEC30E17C889818185D4E233C91A634ACAA4C76AA34AE0D868A";
