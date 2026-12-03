@@ -1,6 +1,6 @@
 --- a/Program.cs
 +++ b/Program.cs
-@@ -49,29 +49,35 @@ partial class Program {
+@@ -49,57 +49,105 @@ partial class Program {
     }
     VerifyPrivateFiles();
   }
@@ -49,33 +49,58 @@
 - static bool Run(string verifiedRoot=null){Console.Title="Albetros - Start Login and Game";try{
 - if(new[]{9959,9960,5816}.Any(Port))throw new Exception("A target port is already occupied. Existing services untouched.");
 - Console.WriteLine("Local Albetros startup. Existing database and probe account remain unchanged.");
++ static string DatabaseCheckStage="initial";
++ static object CheckQuery(MySqlConnection c,string stage,string sql){DatabaseCheckStage=stage;return Query(c,sql);}
++ static string SafeSqlState(string state){return state!=null&&System.Text.RegularExpressions.Regex.IsMatch(state,@"\A[A-Z0-9]{5}\z")?state:"UNKNOWN";}
 + static string ValidateRecoveryDatabase(string verifiedRoot,bool includeRoutineProbe){
++ DatabaseCheckStage="root.credentials";
   // Retain the original root authorization and read-only schema checks.
   var root=verifiedRoot;
   if(root==null){Console.Write("Enter MySQL root password locally: ");root=ReadSecret();}
-@@ -79,10 +85,15 @@ partial class Program {
-  if(Convert.ToInt32(Query(c,"SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE()"))!=42||Convert.ToInt32(Query(c,"SELECT COUNT(*) FROM information_schema.routines WHERE routine_schema=DATABASE()"))!=19)throw new Exception("Database validation mismatch");
-  if(Convert.ToInt32(Query(c,"SELECT COUNT(*) FROM mysql.user WHERE User='albetros_recovery_local' AND Host='127.0.0.1' AND account_locked='N' AND password_expired='N' AND plugin='caching_sha2_password' AND ssl_type='ANY'"))!=1)
++ DatabaseCheckStage="root.open";
+  using(var c=new MySqlConnection(Conn("root",root))){c.Open();
+- if(Convert.ToInt32(Query(c,"SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE()"))!=42||Convert.ToInt32(Query(c,"SELECT COUNT(*) FROM information_schema.routines WHERE routine_schema=DATABASE()"))!=19)throw new Exception("Database validation mismatch");
+- if(Convert.ToInt32(Query(c,"SELECT COUNT(*) FROM mysql.user WHERE User='albetros_recovery_local' AND Host='127.0.0.1' AND account_locked='N' AND password_expired='N' AND plugin='caching_sha2_password' AND ssl_type='ANY'"))!=1)
++ if(Convert.ToInt32(CheckQuery(c,"root.tables","SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE()"))!=42||Convert.ToInt32(CheckQuery(c,"root.routines","SELECT COUNT(*) FROM information_schema.routines WHERE routine_schema=DATABASE()"))!=19)throw new Exception("Database validation mismatch");
++ if(Convert.ToInt32(CheckQuery(c,"root.account","SELECT COUNT(*) FROM mysql.user WHERE User='albetros_recovery_local' AND Host='127.0.0.1' AND account_locked='N' AND password_expired='N' AND plugin='caching_sha2_password' AND ssl_type='ANY'"))!=1)
     throw new InvalidOperationException("Existing recovery account prerequisites failed.");
 + // Dedicated recovery account uses schema grants only; reject additional direct object grants.
-+ if(Convert.ToInt32(Query(c,"SELECT COUNT(*) FROM mysql.tables_priv WHERE User='albetros_recovery_local' AND Host='127.0.0.1'"))!=0 ||
-+    Convert.ToInt32(Query(c,"SELECT COUNT(*) FROM mysql.columns_priv WHERE User='albetros_recovery_local' AND Host='127.0.0.1'"))!=0 ||
-+    Convert.ToInt32(Query(c,"SELECT COUNT(*) FROM mysql.procs_priv WHERE User='albetros_recovery_local' AND Host='127.0.0.1'"))!=0)
++ if(Convert.ToInt32(CheckQuery(c,"root.table_grants","SELECT COUNT(*) FROM mysql.tables_priv WHERE User='albetros_recovery_local' AND Host='127.0.0.1'"))!=0 ||
++    Convert.ToInt32(CheckQuery(c,"root.column_grants","SELECT COUNT(*) FROM mysql.columns_priv WHERE User='albetros_recovery_local' AND Host='127.0.0.1'"))!=0 ||
++    Convert.ToInt32(CheckQuery(c,"root.routine_grants","SELECT COUNT(*) FROM mysql.procs_priv WHERE User='albetros_recovery_local' AND Host='127.0.0.1'"))!=0)
 +   throw new InvalidOperationException("Unexpected direct recovery object grants.");
   }
   root=null;
++ DatabaseCheckStage="recovery.credentials";
   Console.Write("Use existing dedicated recovery account without changing credentials? Type YES: ");
 - if(Console.ReadLine()!="YES")return false;
 + if(Console.ReadLine()!="YES")return null;
   Console.Write("Enter existing recovery password locally: ");
   var password=ReadSecret();
   if(String.IsNullOrEmpty(password))throw new InvalidOperationException("Existing credential required.");
-@@ -98,8 +109,36 @@ partial class Program {
++ DatabaseCheckStage="recovery.open";
+  using(var c=new MySqlConnection(Conn(User,password))){
+    c.Open();
+-   if(!String.Equals(Convert.ToString(Query(c,"SELECT CURRENT_USER()")),User+"@127.0.0.1",StringComparison.Ordinal)||
+-      !String.Equals(Convert.ToString(Query(c,"SELECT DATABASE()")),Db,StringComparison.Ordinal)||
+-      !String.Equals(Convert.ToString(Query(c,"SELECT CURRENT_ROLE()")),"NONE",StringComparison.Ordinal))
++   if(!String.Equals(Convert.ToString(CheckQuery(c,"recovery.identity","SELECT CURRENT_USER()")),User+"@127.0.0.1",StringComparison.Ordinal)||
++      !String.Equals(Convert.ToString(CheckQuery(c,"recovery.schema","SELECT DATABASE()")),Db,StringComparison.Ordinal)||
++      !String.Equals(Convert.ToString(CheckQuery(c,"recovery.role","SELECT CURRENT_ROLE()")),"NONE",StringComparison.Ordinal))
+      throw new InvalidOperationException("Unexpected recovery session scope.");
+-   if(Convert.ToInt32(Query(c,"SELECT COUNT(DISTINCT PRIVILEGE_TYPE) FROM information_schema.SCHEMA_PRIVILEGES WHERE GRANTEE=CONCAT(QUOTE('albetros_recovery_local'),'@',QUOTE('127.0.0.1')) AND TABLE_SCHEMA=DATABASE() AND PRIVILEGE_TYPE IN ('SELECT','INSERT','UPDATE','DELETE','EXECUTE') AND IS_GRANTABLE='NO'"))!=5 ||
+-      Convert.ToInt32(Query(c,"SELECT COUNT(*) FROM information_schema.SCHEMA_PRIVILEGES WHERE GRANTEE=CONCAT(QUOTE('albetros_recovery_local'),'@',QUOTE('127.0.0.1')) AND (TABLE_SCHEMA<>DATABASE() OR PRIVILEGE_TYPE NOT IN ('SELECT','INSERT','UPDATE','DELETE','EXECUTE') OR IS_GRANTABLE='YES')"))!=0 ||
+-      Convert.ToInt32(Query(c,"SELECT COUNT(*) FROM information_schema.USER_PRIVILEGES WHERE GRANTEE=CONCAT(QUOTE('albetros_recovery_local'),'@',QUOTE('127.0.0.1')) AND (PRIVILEGE_TYPE<>'USAGE' OR IS_GRANTABLE='YES')"))!=0)
++   if(Convert.ToInt32(CheckQuery(c,"recovery.required_grants","SELECT COUNT(DISTINCT PRIVILEGE_TYPE) FROM information_schema.SCHEMA_PRIVILEGES WHERE GRANTEE=CONCAT(QUOTE('albetros_recovery_local'),'@',QUOTE('127.0.0.1')) AND TABLE_SCHEMA=DATABASE() AND PRIVILEGE_TYPE IN ('SELECT','INSERT','UPDATE','DELETE','EXECUTE') AND IS_GRANTABLE='NO'"))!=5 ||
++      Convert.ToInt32(CheckQuery(c,"recovery.extra_schema_grants","SELECT COUNT(*) FROM information_schema.SCHEMA_PRIVILEGES WHERE GRANTEE=CONCAT(QUOTE('albetros_recovery_local'),'@',QUOTE('127.0.0.1')) AND (TABLE_SCHEMA<>DATABASE() OR PRIVILEGE_TYPE NOT IN ('SELECT','INSERT','UPDATE','DELETE','EXECUTE') OR IS_GRANTABLE='YES')"))!=0 ||
++      Convert.ToInt32(CheckQuery(c,"recovery.global_grants","SELECT COUNT(*) FROM information_schema.USER_PRIVILEGES WHERE GRANTEE=CONCAT(QUOTE('albetros_recovery_local'),'@',QUOTE('127.0.0.1')) AND (PRIVILEGE_TYPE<>'USAGE' OR IS_GRANTABLE='YES')"))!=0)
       throw new InvalidOperationException("Unexpected visible recovery grants.");
++   DatabaseCheckStage="recovery.tls";
     using(var q=new MySqlCommand("SHOW SESSION STATUS LIKE 'Ssl_cipher'",c))using(var r=q.ExecuteReader()){if(!r.Read()||String.IsNullOrEmpty(r.GetString(1)))throw new Exception("TLS not negotiated");}
-    Query(c,"SELECT COUNT(*) FROM accounts");
+-   Query(c,"SELECT COUNT(*) FROM accounts");
 -   Query(c,"CALL GetNobilityPageMax()");
-+   if(includeRoutineProbe) Query(c,"CALL GetNobilityPageMax()");
++   CheckQuery(c,"recovery.accounts_read","SELECT COUNT(*) FROM accounts");
++   if(includeRoutineProbe) CheckQuery(c,"recovery.routine","CALL GetNobilityPageMax()");
   }
 + return password;
 + }
@@ -85,7 +110,8 @@
 +       try{
 +         if(ValidateRecoveryDatabase(null,false)==null){Console.WriteLine("DB_CHECK_CANCELLED");return 1;}
 +         Console.WriteLine("DB_CHECK_PASS (connection and scoped read-only checks; no server startup)");return 0;
-+       }catch(Exception e){Console.Error.WriteLine("DB_CHECK_FAIL "+e.GetType().Name);return 1;}
++       }catch(MySqlException e){Console.Error.WriteLine("DB_CHECK_FAIL stage="+DatabaseCheckStage+" type=MySqlException number="+e.Number+" sqlstate="+SafeSqlState(e.SqlState));return 1;}
++       catch(Exception e){Console.Error.WriteLine("DB_CHECK_FAIL stage="+DatabaseCheckStage+" type="+e.GetType().Name);return 1;}
 +     }
 +     if(args.Length==2&&(args[0]=="--private-check"||args[0]=="--private")){
 +       PrivateMode=true;BindAddress=PrivateEndpoint.Resolve(args[1]);
