@@ -34,20 +34,55 @@
              configuration.Configure(Environment.MachineName + ".cfg.xml");
 --- a/Game/Kernel.cs
 +++ b/Game/Kernel.cs
-@@ -114,4 +114,6 @@ namespace Albetros.Game
+@@ -102,6 +102,7 @@ namespace Albetros.Game
+         private static bool shutdownCompleted;
+         static void Main(string[] args)
+         {
++            bool initialResourcesReady = false;
+             try
+             {
+                 for (int i = 0; i < 1000; i++)
+@@ -113,6 +114,8 @@ namespace Albetros.Game
+                 _handler += Console_CloseEvent;
                  
                  LoadConfig();
 +                var localDatabasePassword = Albetros.Core.Database.Repositories.NHibernateHelper.RequireLocalDatabasePassword(
 +                    (string)Config["Database.Host"], (string)Config["Database.Name"], (string)Config["Database.User"]);
                  DmapHandler.ConquerPath = Application.StartupPath + @"\map\";
                  DmapHandler.Load(true);
-@@ -121,5 +123,5 @@ namespace Albetros.Game
+                 Portals = new Core.Util.IniFile(Application.StartupPath + @"\Misc\Portals.ini");
+@@ -120,11 +123,12 @@ namespace Albetros.Game
+                                     {
                                          Host = Config["Database.Host"],
                                          User = Config["Database.User"],
 -                                        Password = Environment.GetEnvironmentVariable("ALBETROS_LOCAL_DB_PASSWORD"),
 +                                        Password = localDatabasePassword,
                                          Database = Config["Database.Name"]
                                      };
+                 MySqlHandler.Connections.Open(sqlSystem);
+                 ServerDatabase.ConnectToSql();
++                initialResourcesReady = true;
+                 MySqlHandler.MySqlCommandHandler.TurnOn();
+ 
+                 GuildManager.Initialize();
+@@ -195,7 +199,16 @@ namespace Albetros.Game
+                     HandleConsoleCommand(line.Split(' '));
+                 }
+             }
+-            catch (Exception P) { Console.WriteLine(P); }
++            catch (Exception P)
++            {
++                if (!initialResourcesReady)
++                {
++                    Environment.ExitCode = 1;
++                    Console.Error.WriteLine("GAME_INITIALIZATION_FAILED " + P.GetType().Name);
++                    return;
++                }
++                Console.WriteLine(P);
++            }
+             Console.ReadLine();
+         }
+         public static void ThreadCheck()
 --- a/Login/Kernel.cs
 +++ b/Login/Kernel.cs
 @@ -18,9 +18,11 @@ namespace Albetros.Login
