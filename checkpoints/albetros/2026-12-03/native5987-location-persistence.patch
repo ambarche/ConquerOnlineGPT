@@ -1,0 +1,165 @@
+diff --git a/Albetros.Game/Database/Database.cs b/Albetros.Game/Database/Database.cs
+index 9bd5022..caa2f6c 100644
+--- a/Albetros.Game/Database/Database.cs
++++ b/Albetros.Game/Database/Database.cs
+@@ -494,6 +494,67 @@ namespace Albetros.Game
+             }
+             Kernel.WriteLine("loaded: " + count + " npcs from database");
+         }
++        // The legacy MySqlHandler.Execute queues work on two workers.
++        // Native sessions use an acknowledged snapshot before releasing ownership.
++        internal static void SaveNativeSnapshot(Player player)
++        {
++            var map = player.MapID;
++            var x = player.X;
++            var y = player.Y;
++            var args = MySqlHandler.Connections.Argument;
++            var cs = new MySql.Data.MySqlClient.MySqlConnectionStringBuilder((string)args);
++            cs.ConnectionTimeout = 5;
++            using (var connection = new MySql.Data.MySqlClient.MySqlConnection(cs.ConnectionString))
++            {
++                connection.Open();
++                using (var command = connection.CreateCommand())
++                {
++                    command.CommandTimeout = 5;
++                    command.CommandText = "UPDATE Characters SET X=@x,Y=@y,Map=@map,Profession1=@profession,Level=@level,Health=@health,Mana=@mana,Strength=@strength,StatPoints=@points,Agility=@agility,Spirit=@spirit,Vitality=@vitality,Mesh=@mesh,Avatar=@avatar,Hair=@hair,Name=@name,Money=@money,Experience=@exp,Cp=@cp,Title=@title WHERE UID=@uid";
++                    command.Parameters.AddWithValue("@x", x);
++                    command.Parameters.AddWithValue("@y", y);
++                    command.Parameters.AddWithValue("@map", map);
++                    command.Parameters.AddWithValue("@profession", player.Profession);
++                    command.Parameters.AddWithValue("@level", player.Level);
++                    command.Parameters.AddWithValue("@health", player.Health);
++                    command.Parameters.AddWithValue("@mana", player.Mana);
++                    command.Parameters.AddWithValue("@strength", player.Strength);
++                    command.Parameters.AddWithValue("@points", player.StatPoint);
++                    command.Parameters.AddWithValue("@agility", player.Agility);
++                    command.Parameters.AddWithValue("@spirit", player.Spirit);
++                    command.Parameters.AddWithValue("@vitality", player.Vitality);
++                    command.Parameters.AddWithValue("@mesh", player.Body);
++                    command.Parameters.AddWithValue("@avatar", player.Face);
++                    command.Parameters.AddWithValue("@hair", player.Hair);
++                    command.Parameters.AddWithValue("@name", player.Name);
++                    command.Parameters.AddWithValue("@money", player.Money);
++                    command.Parameters.AddWithValue("@exp", player.Experience);
++                    command.Parameters.AddWithValue("@cp", player.CP);
++                    command.Parameters.AddWithValue("@title", (byte)player.Title);
++                    command.Parameters.AddWithValue("@uid", player.UID);
++                    command.ExecuteNonQuery();
++                }
++                using (var verify = connection.CreateCommand())
++                {
++                    verify.CommandTimeout = 5;
++                    verify.CommandText = "SELECT Map,X,Y FROM Characters WHERE UID=@uid";
++                    verify.Parameters.AddWithValue("@uid", player.UID);
++                    using (var reader = verify.ExecuteReader())
++                    {
++                        if (!reader.Read() || !PositionMatches(map, x, y, Convert.ToUInt32(reader["Map"]),
++                            Convert.ToUInt16(reader["X"]), Convert.ToUInt16(reader["Y"])))
++                            throw new InvalidOperationException("Character position readback mismatch");
++                    }
++                }
++            }
++            Console.WriteLine("NATIVE_POSITION_SAVE uid={0} map={1} x={2} y={3}", player.UID, map, x, y);
++        }
++
++        internal static bool PositionMatches(uint map, ushort x, ushort y, uint savedMap, ushort savedX, ushort savedY)
++        {
++            return map == savedMap && x == savedX && y == savedY;
++        }
++
+         public static void Logout(Player player)
+         {
+             MySqlCommand command = new MySqlCommand(MySqlCommandType.UPDATE);
+diff --git a/Albetros.Game/Objects/Player.cs b/Albetros.Game/Objects/Player.cs
+index bcc65b1..ef20304 100644
+--- a/Albetros.Game/Objects/Player.cs
++++ b/Albetros.Game/Objects/Player.cs
+@@ -1879,10 +1879,22 @@ namespace Albetros.Game
+         { return ((ICollection<KeyValuePair<uint, Player>>)sessions).Remove(new KeyValuePair<uint, Player>(uid, owner)); }
+         private bool OwnsSession()
+         { Player registered; return UID != 0 && Kernel.Clients.TryGetValue(UID, out registered) && object.ReferenceEquals(this, registered); }
++        // Serialize authoritative native coordinate changes with periodic/final save.
++        internal bool TryTranslateNative(Point destination)
++        {
++            lock (persistenceGate)
++            {
++                if (System.Threading.Volatile.Read(ref disconnectStarted) != 0 ||
++                    !FinishedLogin || !OwnsSession() || Map == null) return false;
++                return Map.Translate(this, destination);
++            }
++        }
++
+         private void SaveCore()
+         {
+             if (JustCreated || !FinishedLogin || !OwnsSession()) return;
+-            Database.Logout(this);
++            if (UsesNative5987Game) Database.SaveNativeSnapshot(this);
++            else Database.Logout(this);
+             if (GuildId != 0) GuildAttribute.SaveInfo();
+         }
+         public void Save()
+diff --git a/Albetros.Game/Packet/PacketHandler.cs b/Albetros.Game/Packet/PacketHandler.cs
+index 4bdf4d8..355eac6 100644
+--- a/Albetros.Game/Packet/PacketHandler.cs
++++ b/Albetros.Game/Packet/PacketHandler.cs
+@@ -40,6 +40,7 @@ namespace Albetros.Game
+                 !DataPacket.TryDecodeNativeJump(packet, user.UID, out jump))
+             { user.TraceNativeMovement("jump_rejected_shape", 0, 0); return; }
+             user.TraceNativeMovement("jump_received", jump.Data1Low, jump.Data1High);
++            user.TraceNativeMovement("jump_origin", jump.Data3Low, jump.Data3High);
+             uint now = Native.timeGetTime();
+             if (user.ContainsFlag1(Effect1.Riding) ||
+                 !NativeJumpAllowed(user.X, user.Y, jump.Data3Low, jump.Data3High, jump.Data1Low, jump.Data1High,
+@@ -49,7 +50,7 @@ namespace Albetros.Game
+             DMapLoader.DMap map;
+             if (!Kernel.DmapHandler.Maps.TryGetValue((int)user.MapID, out map) || map == null ||
+                 !IsWalkableSpawn(map.Width, map.Height, jump.Data1Low, jump.Data1High, map.Check) ||
+-                !user.Map.Translate(user, new Point(jump.Data1Low, jump.Data1High)))
++                !user.TryTranslateNative(new Point(jump.Data1Low, jump.Data1High)))
+             { user.TraceNativeMovement("jump_rejected_map", jump.Data1Low, jump.Data1High); return; }
+             nativeJumpSeen = true;
+             user.LastJump = now; user.LastServerJump = now; user.LastClientJump = jump.Timestamp;
+@@ -2483,7 +2484,7 @@ namespace Albetros.Game
+                                         nativeMap == null || !IsWalkableSpawn(nativeMap.Width, nativeMap.Height, newX, newY, nativeMap.Check))
+                                         return;
+                                 }
+-                                if (user.Map.Translate(user, new Point(newX, newY)))
++                                if (user.UsesNative5987Game ? user.TryTranslateNative(new Point(newX, newY)) : user.Map.Translate(user, new Point(newX, newY)))
+                                 {
+                                     user.Direction = (byte)dir;
+                                     user.SendToScreen(receive, true);
+@@ -2879,6 +2880,8 @@ namespace Albetros.Game
+                                                 if (Kernel.CQMAP.ContainsKey(user.MapID))
+                                                     mapEnter.Data1 = Kernel.CQMAP[user.MapID].DocID;
+                                             }
++                                            if (user.UsesNative5987Game)
++                                                Console.WriteLine("NATIVE_POSITION_LOAD uid={0} map={1} x={2} y={3}", user.UID, user.MapID, user.X, user.Y);
+                                             user.Send(mapEnter);
+                                             if (Kernel.CQMAP.ContainsKey(user.MapID))
+                                             {
+diff --git a/LocalStartup/Deploy-Native5987-LocationPersistence.cmd b/LocalStartup/Deploy-Native5987-LocationPersistence.cmd
+new file mode 100644
+index 0000000..1407bd9
+--- /dev/null
++++ b/LocalStartup/Deploy-Native5987-LocationPersistence.cmd
+@@ -0,0 +1,7 @@
++@echo off
++setlocal
++cd /d "D:\CQ GPT\Albetros1.1 source\LocalStartup"
++powershell.exe -NoProfile -Command "$ErrorActionPreference='Stop'; $r='D:\CQ GPT\Albetros1.1 source'; $b=Join-Path $r 'Albetros.Game\Native5987-LocationPersistence-20261203'; $src=Join-Path $b 'Build\Albetros.Game.exe'; $dst=Join-Path $r 'Albetros.Game\bin\Debug\Albetros.Game.exe'; $old='36C22BD1C8C60711F775B8B3B934BA120FAEAAD1EEA2ECF0F26EA16DFABE1306'; $new='60FA6557295C9D193EAA1554AC928EC35D2C50DD9C5C87E87E952CDD9E07210F'; if((Get-Process -Name 'Albetros.Game','Albetros.Login','StartAlbetros*' -ErrorAction SilentlyContinue) -or (Get-NetTCPConnection -State Listen -LocalPort 5816,9959,9960 -ErrorAction SilentlyContinue)){throw 'Stop existing Albetros launcher with Enter before deploying.'}; if((Get-FileHash -LiteralPath $src).Hash -ne $new -or (Get-FileHash -LiteralPath (Join-Path $b 'Albetros.Game.exe')).Hash -ne $old){throw 'Artifact or backup hash mismatch'}; $current=(Get-FileHash -LiteralPath $dst).Hash; if($current -ne $old -and $current -ne $new){throw 'Unexpected installed executable'}; try {if($current -eq $old){Copy-Item -LiteralPath $src -Destination $dst -Force}; if((Get-FileHash -LiteralPath $dst).Hash -ne $new){throw 'Deployment hash mismatch'}; & '.\StartAlbetros.Native5987.LocationPersistence.exe' --private-check 169.254.68.168 --native5987 Champions_EU 520; if($LASTEXITCODE -ne 0){throw 'Private preflight failed'}; Write-Host 'DEPLOYMENT_PASS'} catch {if($current -eq $old){Copy-Item -LiteralPath (Join-Path $b 'Albetros.Game.exe') -Destination $dst -Force}; throw}"
++if errorlevel 1 exit /b 1
++StartAlbetros.Native5987.LocationPersistence.exe --private 169.254.68.168 --native5987 Champions_EU 520
++exit /b %errorlevel%
+diff --git a/LocalStartup/Program.Native5987.cs b/LocalStartup/Program.Native5987.cs
+index d8dafc2..9c7d678 100644
+--- a/LocalStartup/Program.Native5987.cs
++++ b/LocalStartup/Program.Native5987.cs
+@@ -12,7 +12,7 @@ using MySql.Data.MySqlClient;
+ partial class Program {
+  const string Db="albetros_recovery_task02_20261129", User="albetros_recovery_local";
+  const string Runtime=@"D:\CQ GPT\Albetros1.1 source";
+- const string GameHash="36C22BD1C8C60711F775B8B3B934BA120FAEAAD1EEA2ECF0F26EA16DFABE1306";
++ const string GameHash="60FA6557295C9D193EAA1554AC928EC35D2C50DD9C5C87E87E952CDD9E07210F";
+  const string LoginHash="C70758B6BF2749F0EFBE90A7B7D4CD6AC7372CDBE817C0FE7E3A240F94B719C0";
+  const string CoreHash="039CE0925E2B49C3B93003420F7D78B460356E24379025A3C2618662CA2B5394";
+  const string ConfigHash="633A3C821F418DEC30E17C889818185D4E233C91A634ACAA4C76AA34AE0D868A";
