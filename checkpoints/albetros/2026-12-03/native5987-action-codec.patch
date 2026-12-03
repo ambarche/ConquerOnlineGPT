@@ -1,0 +1,140 @@
+diff --git a/Albetros.Game/Objects/Player.cs b/Albetros.Game/Objects/Player.cs
+index 2d1c957..8ea1591 100644
+--- a/Albetros.Game/Objects/Player.cs
++++ b/Albetros.Game/Objects/Player.cs
+@@ -25,6 +25,7 @@ namespace Albetros.Game
+         private static readonly bool Native5987GameBootstrap = String.Equals(
+             Environment.GetEnvironmentVariable("ALBETROS_GAME_NATIVE5987"), "1", StringComparison.Ordinal);
+         private readonly Native5987CastCipher nativeCryptographer;
++        internal bool UsesNative5987Game { get { return nativeCryptographer != null; } }
+         internal static Native5987CastCipher CreateNative5987Cryptographer()
+         {
+             return new Native5987CastCipher(Encoding.ASCII.GetBytes("C238xs65pjy7HU9Q"));
+@@ -2240,6 +2241,8 @@ namespace Albetros.Game
+         }
+         public override void Send(byte[] packet)
+         {
++            if (UsesNative5987Game && !Exchanging)
++                packet = DataPacket.EncodeNativeFixedAction(packet);
+             if (FinishedLogin)
+             {               
+                 var len = BitConverter.ToUInt16(packet, 0);
+diff --git a/Albetros.Game/Packet/PacketHandler.cs b/Albetros.Game/Packet/PacketHandler.cs
+index 0bbb1a8..0f3bc4d 100644
+--- a/Albetros.Game/Packet/PacketHandler.cs
++++ b/Albetros.Game/Packet/PacketHandler.cs
+@@ -2411,7 +2411,19 @@ namespace Albetros.Game
+                         case 10010:
+                             {
+                                 if (BitConverter.ToUInt16(packet, 0) < 37) return;
+-                                DataPacket receive = ptr;
++                                DataPacket receive;
++                                if (user.UsesNative5987Game)
++                                {
++                                    Player registered;
++                                    if (!Kernel.Clients.TryGetValue(user.UID, out registered) || !object.ReferenceEquals(registered, user)) return;
++                                    if (!DataPacket.TryDecodeNativeLogin(packet, user.UID, out receive))
++                                    {
++                                        if (!user.FinishedLogin) user.TraceHandshake("native_action_not_supported", packet.Length >= 26 ? BitConverter.ToUInt16(packet, 24) : 0, packet.Length);
++                                        return;
++                                    }
++                                    user.TraceHandshake("native_login_action", (int)receive.Action, packet.Length);
++                                }
++                                else receive = ptr;
+                                 switch (receive.Action)
+                                 {
+                                     #region DieQuestion
+@@ -2760,6 +2772,13 @@ namespace Albetros.Game
+                                                 Data3Low = user.X,
+                                                 Data3High = user.Y
+                                             };
++                                            if (user.UsesNative5987Game)
++                                            {
++                                                mapEnter.Id = user.UID;
++                                                mapEnter.Data4 = user.MapID;
++                                                if (Kernel.CQMAP.ContainsKey(user.MapID))
++                                                    mapEnter.Data1 = Kernel.CQMAP[user.MapID].DocID;
++                                            }
+                                             user.Send(mapEnter);
+                                             if (Kernel.CQMAP.ContainsKey(user.MapID))
+                                             {
+diff --git a/Albetros.Game/Packet/[10010] Data.cs b/Albetros.Game/Packet/[10010] Data.cs
+index 2ca84b4..d3218fd 100644
+--- a/Albetros.Game/Packet/[10010] Data.cs	
++++ b/Albetros.Game/Packet/[10010] Data.cs	
+@@ -1,4 +1,4 @@
+-﻿using System;
++using System;
+ using Albetros.Core;
+ using Albetros.Core.Enum;
+ 
+@@ -191,6 +191,43 @@ namespace Albetros.Game.Packet
+                        };
+         }
+ 
++        // Pinned 5987 MsgAction constructor and Canyon reference: fixed body 42,
++        // extra tick at +4, action at +24; string-count byte at +41.
++        internal static bool TryDecodeNativeLogin(byte[] frame, uint authenticatedUid, out DataPacket result)
++        {
++            result = new DataPacket();
++            if (authenticatedUid == 0 || frame == null || frame.Length != 50 ||
++                BitConverter.ToUInt16(frame, 0) != 42 || BitConverter.ToUInt16(frame, 2) != 10010 ||
++                frame[41] != 0) return false;
++            ushort action = BitConverter.ToUInt16(frame, 24);
++            if (action < 74 || action > 78) return false;
++            result.Id = authenticatedUid;
++            result.Data1 = BitConverter.ToUInt32(frame, 12);
++            result.Data2 = BitConverter.ToUInt32(frame, 16);
++            result.Timestamp = BitConverter.ToUInt32(frame, 20);
++            result.Action = (DataAction)action;
++            result.Direction = BitConverter.ToUInt16(frame, 26);
++            result.Data3 = BitConverter.ToUInt32(frame, 28);
++            result.Data4 = BitConverter.ToUInt32(frame, 32);
++            result.Data5 = BitConverter.ToUInt32(frame, 36);
++            result.Data6 = frame[40];
++            return true;
++        }
++
++        internal static byte[] EncodeNativeFixedAction(byte[] legacy)
++        {
++            if (legacy == null || legacy.Length != 45 ||
++                BitConverter.ToUInt16(legacy, 0) != 37 || BitConverter.ToUInt16(legacy, 2) != 10010)
++                return legacy;
++            var frame = new byte[50];
++            frame[0] = 42;
++            Buffer.BlockCopy(legacy, 2, frame, 2, 2);
++            Buffer.BlockCopy(legacy, 16, frame, 4, 4);
++            Buffer.BlockCopy(legacy, 4, frame, 8, 33);
++            // Player.Send writes the server footer after conversion.
++            return frame;
++        }
++
+         public static implicit operator DataPacket(byte* ptr)
+         {
+             var packet = new DataPacket();
+diff --git a/LocalStartup/Deploy-Native5987-ActionCodec.cmd b/LocalStartup/Deploy-Native5987-ActionCodec.cmd
+new file mode 100644
+index 0000000..e68aff3
+--- /dev/null
++++ b/LocalStartup/Deploy-Native5987-ActionCodec.cmd
+@@ -0,0 +1,7 @@
++@echo off
++setlocal
++cd /d "D:\CQ GPT\Albetros1.1 source\LocalStartup"
++powershell.exe -NoProfile -Command "$ErrorActionPreference='Stop'; $r='D:\CQ GPT\Albetros1.1 source'; $b=Join-Path $r 'Albetros.Game\Native5987-ActionCodec-20261203'; $src=Join-Path $b 'Build\Albetros.Game.exe'; $dst=Join-Path $r 'Albetros.Game\bin\Debug\Albetros.Game.exe'; $old='55E34016E77553FED1C7F7183D86CEE196F6FFD14D5110FD8A5E684435296CAB'; $new='DE97335C7936E12D69703F4050CF7FC109BFD458D60049A37F8098DF8672C8E0'; if((Get-Process -Name 'Albetros.Game','Albetros.Login','StartAlbetros*' -ErrorAction SilentlyContinue) -or (Get-NetTCPConnection -State Listen -LocalPort 5816,9959,9960 -ErrorAction SilentlyContinue)){throw 'Stop existing Albetros launcher with Enter before deploying.'}; if((Get-FileHash -LiteralPath $src).Hash -ne $new -or (Get-FileHash -LiteralPath (Join-Path $b 'Albetros.Game.exe')).Hash -ne $old){throw 'Artifact or backup hash mismatch'}; $current=(Get-FileHash -LiteralPath $dst).Hash; if($current -ne $old -and $current -ne $new){throw 'Unexpected installed executable'}; try {if($current -eq $old){Copy-Item -LiteralPath $src -Destination $dst -Force}; if((Get-FileHash -LiteralPath $dst).Hash -ne $new){throw 'Deployment hash mismatch'}; & '.\StartAlbetros.Native5987.ActionCodec.exe' --private-check 169.254.68.168 --native5987 Champions_EU 520; if($LASTEXITCODE -ne 0){throw 'Private preflight failed'}; Write-Host 'DEPLOYMENT_PASS'} catch {if($current -eq $old){Copy-Item -LiteralPath (Join-Path $b 'Albetros.Game.exe') -Destination $dst -Force}; throw}"
++if errorlevel 1 exit /b 1
++StartAlbetros.Native5987.ActionCodec.exe --private 169.254.68.168 --native5987 Champions_EU 520
++exit /b %errorlevel%
+diff --git a/LocalStartup/Program.Native5987.cs b/LocalStartup/Program.Native5987.cs
+index 27b4ae9..c69c68e 100644
+--- a/LocalStartup/Program.Native5987.cs
++++ b/LocalStartup/Program.Native5987.cs
+@@ -12,7 +12,7 @@ using MySql.Data.MySqlClient;
+ partial class Program {
+  const string Db="albetros_recovery_task02_20261129", User="albetros_recovery_local";
+  const string Runtime=@"D:\CQ GPT\Albetros1.1 source";
+- const string GameHash="55E34016E77553FED1C7F7183D86CEE196F6FFD14D5110FD8A5E684435296CAB";
++ const string GameHash="DE97335C7936E12D69703F4050CF7FC109BFD458D60049A37F8098DF8672C8E0";
+  const string LoginHash="C70758B6BF2749F0EFBE90A7B7D4CD6AC7372CDBE817C0FE7E3A240F94B719C0";
+  const string CoreHash="039CE0925E2B49C3B93003420F7D78B460356E24379025A3C2618662CA2B5394";
+  const string ConfigHash="633A3C821F418DEC30E17C889818185D4E233C91A634ACAA4C76AA34AE0D868A";
