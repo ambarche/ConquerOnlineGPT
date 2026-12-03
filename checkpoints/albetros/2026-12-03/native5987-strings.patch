@@ -1,0 +1,115 @@
+diff --git a/Albetros.Game/Packet/PacketHandler.cs b/Albetros.Game/Packet/PacketHandler.cs
+index b5f505a..46b5c36 100644
+--- a/Albetros.Game/Packet/PacketHandler.cs
++++ b/Albetros.Game/Packet/PacketHandler.cs
+@@ -858,6 +858,25 @@ namespace Albetros.Game
+                         #region 1015: String Packet
+                         case 1015:
+                             {
++                                if (user.UsesNative5987Game)
++                                {
++                                    uint targetUid;
++                                    if (!NativeRegistered() || !user.FinishedLogin || user.Map == null) return;
++                                    if (!StringPacket.TryDecodeNativeMate(packet, out targetUid))
++                                    {
++                                        user.TraceHandshake("native_string_unsupported", packet.Length >= 21 ? packet[12] : 0, packet.Length);
++                                        return;
++                                    }
++                                    var target = targetUid == user.UID ? user : user.Map.Search<Player>(targetUid);
++                                    if (target == null) return;
++                                    byte[] reply = StringPacket.EncodeNativeMate(target.UID, target.Spouse);
++                                    if (reply != null)
++                                    {
++                                        user.Send(reply);
++                                        user.TraceHandshake("native_mate_reply", 16, reply.Length);
++                                    }
++                                    return;
++                                }
+                                 StringPacket incoming = ptr;
+                                 switch (incoming.Action)
+                                 {
+diff --git a/Albetros.Game/Packet/Strings/[1015] Strings.cs b/Albetros.Game/Packet/Strings/[1015] Strings.cs
+index 3977810..71cc9f8 100644
+--- a/Albetros.Game/Packet/Strings/[1015] Strings.cs	
++++ b/Albetros.Game/Packet/Strings/[1015] Strings.cs	
+@@ -1,4 +1,4 @@
+-﻿using Albetros.Core.Enum;
++using Albetros.Core.Enum;
+ 
+ namespace Albetros.Game.Packet
+ {
+@@ -102,6 +102,48 @@ namespace Albetros.Game.Packet
+             return true;
+         }
+ 
++        // Native 5987 MsgName: constructor 0x7A6FE9, string list +13.
++        // Restrict this adapter to the confirmed read-only QueryMate action.
++        internal static bool TryDecodeNativeMate(byte[] frame, out uint target)
++        {
++            target = 0;
++            if (frame == null || frame.Length < 23 || frame.Length > 1024 ||
++                System.BitConverter.ToUInt16(frame, 0) + 8 != frame.Length ||
++                System.BitConverter.ToUInt16(frame, 2) != 1015 ||
++                frame[12] != (byte)StringAction.QueryMate) return false;
++            int end = frame.Length - 8;
++            int count = frame[13], pos = 14;
++            if (count > 1) return false;
++            if (count == 1)
++            {
++                if (pos >= end || frame[pos++] != 0) return false;
++            }
++            // Native fixed no-string form uses body 15; packed form uses
++            // 15 + packed-list size, including two reserved trailing bytes.
++            if (end != pos + 2 && !(count == 0 && end == 15)) return false;
++            for (; pos < end; pos++) if (frame[pos] != 0) return false;
++            target = System.BitConverter.ToUInt32(frame, 8);
++            return target != 0;
++        }
++
++        internal static byte[] EncodeNativeMate(uint target, string spouse)
++        {
++            var bytes = System.Text.Encoding.Default.GetBytes(spouse ?? string.Empty);
++            if (target == 0 || bytes.Length > 255) return null;
++            var frame = new byte[15 + 2 + bytes.Length + 8];
++            fixed (byte* ptr = frame)
++            {
++                PacketBuilder.AppendHeader(ptr, frame.Length, 1015);
++                *((uint*)(ptr + 4)) = (uint)System.Environment.TickCount;
++                *((uint*)(ptr + 8)) = target;
++                ptr[12] = (byte)StringAction.QueryMate;
++                ptr[13] = 1;
++                ptr[14] = (byte)bytes.Length;
++            }
++            System.Buffer.BlockCopy(bytes, 0, frame, 15, bytes.Length);
++            return frame;
++        }
++
+         public static implicit operator StringPacket(byte* ptr)
+         {
+             var packet = new StringPacket();
+diff --git a/LocalStartup/Deploy-Native5987-Strings.cmd b/LocalStartup/Deploy-Native5987-Strings.cmd
+new file mode 100644
+index 0000000..1cc768b
+--- /dev/null
++++ b/LocalStartup/Deploy-Native5987-Strings.cmd
+@@ -0,0 +1,7 @@
++@echo off
++setlocal
++cd /d "D:\CQ GPT\Albetros1.1 source\LocalStartup"
++powershell.exe -NoProfile -Command "$ErrorActionPreference='Stop'; $r='D:\CQ GPT\Albetros1.1 source'; $b=Join-Path $r 'Albetros.Game\Native5987-Strings-20261203'; $src=Join-Path $b 'Build\Albetros.Game.exe'; $dst=Join-Path $r 'Albetros.Game\bin\Debug\Albetros.Game.exe'; $old='C9DF736E289E8D15A847B43907FAF9DE0869E5FF163769780985664CA184C86A'; $new='5D5E5EFF2F4B28A3D2D4694D935D2BB0637B273E2237926746805C5CC96B0CC4'; if((Get-Process -Name 'Albetros.Game','Albetros.Login','StartAlbetros*' -ErrorAction SilentlyContinue) -or (Get-NetTCPConnection -State Listen -LocalPort 5816,9959,9960 -ErrorAction SilentlyContinue)){throw 'Stop existing Albetros launcher with Enter before deploying.'}; if((Get-FileHash -LiteralPath $src).Hash -ne $new -or (Get-FileHash -LiteralPath (Join-Path $b 'Albetros.Game.exe')).Hash -ne $old){throw 'Artifact or backup hash mismatch'}; $current=(Get-FileHash -LiteralPath $dst).Hash; if($current -ne $old -and $current -ne $new){throw 'Unexpected installed executable'}; try {if($current -eq $old){Copy-Item -LiteralPath $src -Destination $dst -Force}; if((Get-FileHash -LiteralPath $dst).Hash -ne $new){throw 'Deployment hash mismatch'}; & '.\StartAlbetros.Native5987.Strings.exe' --private-check 169.254.68.168 --native5987 Champions_EU 520; if($LASTEXITCODE -ne 0){throw 'Private preflight failed'}; Write-Host 'DEPLOYMENT_PASS'} catch {if($current -eq $old){Copy-Item -LiteralPath (Join-Path $b 'Albetros.Game.exe') -Destination $dst -Force}; throw}"
++if errorlevel 1 exit /b 1
++StartAlbetros.Native5987.Strings.exe --private 169.254.68.168 --native5987 Champions_EU 520
++exit /b %errorlevel%
+diff --git a/LocalStartup/Program.Native5987.cs b/LocalStartup/Program.Native5987.cs
+index 5fa32a2..4d2a50e 100644
+--- a/LocalStartup/Program.Native5987.cs
++++ b/LocalStartup/Program.Native5987.cs
+@@ -12,7 +12,7 @@ using MySql.Data.MySqlClient;
+ partial class Program {
+  const string Db="albetros_recovery_task02_20261129", User="albetros_recovery_local";
+  const string Runtime=@"D:\CQ GPT\Albetros1.1 source";
+- const string GameHash="C9DF736E289E8D15A847B43907FAF9DE0869E5FF163769780985664CA184C86A";
++ const string GameHash="5D5E5EFF2F4B28A3D2D4694D935D2BB0637B273E2237926746805C5CC96B0CC4";
+  const string LoginHash="C70758B6BF2749F0EFBE90A7B7D4CD6AC7372CDBE817C0FE7E3A240F94B719C0";
+  const string CoreHash="039CE0925E2B49C3B93003420F7D78B460356E24379025A3C2618662CA2B5394";
+  const string ConfigHash="633A3C821F418DEC30E17C889818185D4E233C91A634ACAA4C76AA34AE0D868A";
