@@ -1,0 +1,160 @@
+{
+  "state": "REVIEW_ONLY_NOT_ACTIVATED",
+  "priorCheckpoint": "daf870d0a10ac5833713c7ceead6fd4e4eb74c1a",
+  "runtimeAllowed": false,
+  "hostContainmentQualified": false,
+  "native5987LiveEnabled": false,
+  "serverMapIndexSha256": "E869EC94D4B7F509F0BD484165723909BD9BF1F03B925713AFCCC5302ECB8B79",
+  "resourceManifestSha256": "0B5809A30556B740B1356E2D4AB563D545B1CD0B5A5B603ECA0061C4AF00441C",
+  "missingMaps": [
+    {
+      "id": 1712,
+      "serverPath": "map/map/kunlun1.DMap",
+      "clientPath": "map/map/kunlun1.7z",
+      "oldCandidateHeaderId": 1002,
+      "oldCandidateAccepted": false
+    },
+    {
+      "id": 1713,
+      "serverPath": "map/map/kunlun2.DMap",
+      "clientPath": "map/map/kunlun2.7z",
+      "oldCandidateHeaderId": 1002,
+      "oldCandidateAccepted": false
+    },
+    {
+      "id": 1714,
+      "serverPath": "map/map/kunlun3.DMap",
+      "clientPath": "map/map/kunlun3.7z",
+      "oldCandidateHeaderId": 1002,
+      "oldCandidateAccepted": false
+    },
+    {
+      "id": 1715,
+      "serverPath": "map/map/kunlun4.DMap",
+      "clientPath": "map/map/kunlun4.7z",
+      "oldCandidateHeaderId": 1002,
+      "oldCandidateAccepted": false
+    },
+    {
+      "id": 1716,
+      "serverPath": "map/map/kunlun5.DMap",
+      "clientPath": "map/map/kunlun5.7z",
+      "oldCandidateHeaderId": 1002,
+      "oldCandidateAccepted": false
+    },
+    {
+      "id": 1717,
+      "serverPath": "map/map/kunlun6.DMap",
+      "clientPath": "map/map/kunlun6.7z",
+      "oldCandidateHeaderId": 1002,
+      "oldCandidateAccepted": false
+    },
+    {
+      "id": 1718,
+      "serverPath": "map/map/kunlun7.DMap",
+      "clientPath": "map/map/kunlun7.7z",
+      "oldCandidateHeaderId": 1002,
+      "oldCandidateAccepted": false
+    },
+    {
+      "id": 1719,
+      "serverPath": "map/map/kunlun8.DMap",
+      "clientPath": "map/map/kunlun8.7z",
+      "oldCandidateHeaderId": 1002,
+      "oldCandidateAccepted": false
+    },
+    {
+      "id": 1720,
+      "serverPath": "map/map/kunlun9.DMap",
+      "clientPath": "map/map/kunlun9.7z",
+      "oldCandidateHeaderId": 1002,
+      "oldCandidateAccepted": false
+    }
+  ],
+  "clientIndexMatches": [
+    "NewGeneration",
+    "5517",
+    "5615",
+    "6090"
+  ],
+  "declaredPackagePrefixes": [
+    "data",
+    "c3",
+    "data3"
+  ],
+  "mapPackageDeclared": false,
+  "looseExactResourcesFound": 0,
+  "oldCandidateSha256": "1C9424610343D4CC80A620C42DE14AB397EF686CDD7688488E53E66135085E3C",
+  "snapshotSha256": "784B9B9FA986195AC8F71446FECCD8B7C5114A30F9B06E356870FAD56E477B5D",
+  "snapshotMapReferenceAudit": [
+    {
+      "table": "characters",
+      "columns": [
+        "Map",
+        "PreviousMap"
+      ],
+      "rows": 1,
+      "matchedRows": 0
+    },
+    {
+      "table": "cq_map",
+      "columns": [
+        "id",
+        "mapdoc",
+        "reborn_map",
+        "link_map"
+      ],
+      "rows": 216,
+      "matchedRows": 0
+    },
+    {
+      "table": "eventspawns",
+      "columns": [
+        "MapID"
+      ],
+      "rows": 5,
+      "matchedRows": 0
+    },
+    {
+      "table": "mobspawns",
+      "columns": [
+        "Map"
+      ],
+      "rows": 1187,
+      "matchedRows": 0
+    },
+    {
+      "table": "npcs",
+      "columns": [
+        "Map"
+      ],
+      "rows": 419,
+      "matchedRows": 0
+    },
+    {
+      "table": "sobs",
+      "columns": [
+        "Map"
+      ],
+      "rows": 933,
+      "matchedRows": 0
+    }
+  ],
+  "npcScriptsScanned": 357,
+  "npcNumericReferenceLines": 0,
+  "portalNumericReferenceLines": 0,
+  "baselineMapsPresent": [
+    1002,
+    1010
+  ],
+  "loaderMissingFileBehavior": "logs and skips FileNotFoundException",
+  "databaseSpawnMissingMapBehavior": "skips absent collision map",
+  "disposition": "DEFER_KUNLUN_ASSET_RECOVERY_FROM_BASELINE_STARTUP",
+  "limitations": [
+    "No exact map payload found in checked loose folders or declared map routing; archive payloads not exhaustively searched",
+    "No alias or geometry substitution",
+    "Snapshot evidence not live database revalidation",
+    "Static numeric reference scan cannot exclude dynamic script destinations",
+    "No full runtime or gameplay acceptance"
+  ]
+}
