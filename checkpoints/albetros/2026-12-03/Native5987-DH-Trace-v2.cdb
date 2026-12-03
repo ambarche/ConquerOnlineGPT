@@ -1,0 +1,17 @@
+sxd av
+.echo NATIVE5987_DH_TRACE_START
+lm m Conquer
+bp Conquer+0x3c2fba ".echo DH_TRACE parser_enter; gc"
+bp Conquer+0x3c3077 ".echo DH_TRACE header_length_valid; gc"
+bp Conquer+0x3c30cf ".echo DH_TRACE trailer_valid; gc"
+bp Conquer+0x3c3101 ".echo DH_TRACE iv1_valid; gc"
+bp Conquer+0x3c3138 ".echo DH_TRACE iv2_valid; gc"
+bp Conquer+0x3c31d5 ".echo DH_TRACE prime_parsed; gc"
+bp Conquer+0x3c3280 ".echo DH_TRACE generator_parsed; gc"
+bp Conquer+0x3c328c ".echo DH_TRACE dh_key_generated; gc"
+bp Conquer+0x3c32b5 ".echo DH_TRACE public_field_present; gc"
+bp Conquer+0x3c33ab ".echo DH_TRACE dh_compute_return_not_minus_one; gc"
+bp Conquer+0x3c3425 ".echo DH_TRACE parser_success; gc"
+bp Conquer+0x3c3227 ".echo DH_TRACE parser_failure; gc"
+bp Conquer+0x34cec1 ".if (@eax == 0) {gc} .else {.echo DH_TRACE parser_result; r eax; qd}"
+g
