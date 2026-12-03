@@ -1,6 +1,7 @@
 --- a/Program.cs
 +++ b/Program.cs
-@@ -50,6 +50,27 @@ partial class Program {
+@@ -49,29 +49,35 @@ partial class Program {
+    }
     VerifyPrivateFiles();
   }
 + static void VerifyEffectiveConfig(string role){
@@ -29,20 +30,30 @@
 + VerifyEffectiveConfig(role);
   var info=new ProcessStartInfo(exe){WorkingDirectory=dir,UseShellExecute=false,RedirectStandardOutput=true,RedirectStandardError=true,CreateNoWindow=true};
   if(PrivateMode)info.EnvironmentVariables["ALBETROS_PRIVATE_BIND_IP"]=BindAddress;else info.EnvironmentVariables.Remove("ALBETROS_PRIVATE_BIND_IP");
-@@ -64,4 +85,5 @@ partial class Program {
-        VerifyPrivateFiles();
+  info.EnvironmentVariables["ALBETROS_LOCAL_DB_PASSWORD"]=password;info.EnvironmentVariables["ALBETROS_LOCAL_DB_CONNECTION"]=Conn(User,password);
+  var proc=new Process{StartInfo=info};DataReceivedEventHandler handler=(sender,e)=>{if(e.Data!=null)Log(role+": "+e.Data.Replace(password,"[redacted]"));};proc.OutputDataReceived+=handler;proc.ErrorDataReceived+=handler;
+  if(!proc.Start())throw new Exception(role+" could not start");Children.Add(proc);proc.BeginOutputReadLine();proc.BeginErrorReadLine();Log(role+" PID "+proc.Id);return proc;}
+- static int Main(string[] args){ 
+-   try{
+-     if(args.Length==2&&(args[0]=="--private-check"||args[0]=="--private")){
+-       PrivateMode=true;BindAddress=PrivateEndpoint.Resolve(args[1]);
+-       if(BindAddress=="127.0.0.1")throw new InvalidOperationException("Private mode requires an assigned isolated endpoint.");
+-       VerifyPrivateFiles();
 -       if(args[0]=="--private-check"){Console.WriteLine("PRIVATE_CHECK PASS "+BindAddress+" (files and adapter only; no service changes)");return 0;}
-+       VerifyEffectiveConfig("Game");VerifyEffectiveConfig("Login");
-+       if(args[0]=="--private-check"){Console.WriteLine("PRIVATE_CHECK PASS "+BindAddress+" (files, adapter and effective configuration only; no database or service changes)");return 0;}
-      }else throw new InvalidOperationException("Use --private or --private-check with the assigned private IP.");
-      if(new[]{9959,9960,5816}.Any(Port))throw new InvalidOperationException("A target port is already occupied. Existing services untouched.");
-@@ -72,4 +94,5 @@ partial class Program {
-  static bool Run(string verifiedRoot=null){Console.Title="Albetros - Start Login and Game";try{
-  if(new[]{9959,9960,5816}.Any(Port))throw new Exception("A target port is already occupied. Existing services untouched.");
-+ VerifyEffectiveConfig("Game");VerifyEffectiveConfig("Login");
-  Console.WriteLine("Local Albetros startup. Existing database and probe account remain unchanged.");
+-     }else throw new InvalidOperationException("Use --private or --private-check with the assigned private IP.");
+-     if(new[]{9959,9960,5816}.Any(Port))throw new InvalidOperationException("A target port is already occupied. Existing services untouched.");
+-     Console.WriteLine("REVIEW_ONLY: runtime authorization and containment not established."); return 1;
+-   }catch(Exception e){Console.WriteLine("PREFLIGHT_FAIL "+e.Message);return 1;}
+-   // No reachable runtime startup entry point in this review version.
+- }
+- static bool Run(string verifiedRoot=null){Console.Title="Albetros - Start Login and Game";try{
+- if(new[]{9959,9960,5816}.Any(Port))throw new Exception("A target port is already occupied. Existing services untouched.");
+- Console.WriteLine("Local Albetros startup. Existing database and probe account remain unchanged.");
++ static string ValidateRecoveryDatabase(string verifiedRoot,bool includeRoutineProbe){
   // Retain the original root authorization and read-only schema checks.
-@@ -79,6 +102,11 @@ partial class Program {
+  var root=verifiedRoot;
+  if(root==null){Console.Write("Enter MySQL root password locally: ");root=ReadSecret();}
+@@ -79,10 +85,15 @@ partial class Program {
   if(Convert.ToInt32(Query(c,"SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE()"))!=42||Convert.ToInt32(Query(c,"SELECT COUNT(*) FROM information_schema.routines WHERE routine_schema=DATABASE()"))!=19)throw new Exception("Database validation mismatch");
   if(Convert.ToInt32(Query(c,"SELECT COUNT(*) FROM mysql.user WHERE User='albetros_recovery_local' AND Host='127.0.0.1' AND account_locked='N' AND password_expired='N' AND plugin='caching_sha2_password' AND ssl_type='ANY'"))!=1)
     throw new InvalidOperationException("Existing recovery account prerequisites failed.");
@@ -54,3 +65,46 @@
   }
   root=null;
   Console.Write("Use existing dedicated recovery account without changing credentials? Type YES: ");
+- if(Console.ReadLine()!="YES")return false;
++ if(Console.ReadLine()!="YES")return null;
+  Console.Write("Enter existing recovery password locally: ");
+  var password=ReadSecret();
+  if(String.IsNullOrEmpty(password))throw new InvalidOperationException("Existing credential required.");
+@@ -98,8 +109,36 @@ partial class Program {
+      throw new InvalidOperationException("Unexpected visible recovery grants.");
+    using(var q=new MySqlCommand("SHOW SESSION STATUS LIKE 'Ssl_cipher'",c))using(var r=q.ExecuteReader()){if(!r.Read()||String.IsNullOrEmpty(r.GetString(1)))throw new Exception("TLS not negotiated");}
+    Query(c,"SELECT COUNT(*) FROM accounts");
+-   Query(c,"CALL GetNobilityPageMax()");
++   if(includeRoutineProbe) Query(c,"CALL GetNobilityPageMax()");
+  }
++ return password;
++ }
++ static int Main(string[] args){ 
++   try{
++     if(args.Length==1&&args[0]=="--db-check"){
++       try{
++         if(ValidateRecoveryDatabase(null,false)==null){Console.WriteLine("DB_CHECK_CANCELLED");return 1;}
++         Console.WriteLine("DB_CHECK_PASS (connection and scoped read-only checks; no server startup)");return 0;
++       }catch(Exception e){Console.Error.WriteLine("DB_CHECK_FAIL "+e.GetType().Name);return 1;}
++     }
++     if(args.Length==2&&(args[0]=="--private-check"||args[0]=="--private")){
++       PrivateMode=true;BindAddress=PrivateEndpoint.Resolve(args[1]);
++       if(BindAddress=="127.0.0.1")throw new InvalidOperationException("Private mode requires an assigned isolated endpoint.");
++       VerifyPrivateFiles();
++       VerifyEffectiveConfig("Game");VerifyEffectiveConfig("Login");
++       if(args[0]=="--private-check"){Console.WriteLine("PRIVATE_CHECK PASS "+BindAddress+" (files, adapter and effective configuration only; no database or service changes)");return 0;}
++     }else throw new InvalidOperationException("Use --db-check or --private/--private-check with the assigned private IP.");
++     if(new[]{9959,9960,5816}.Any(Port))throw new InvalidOperationException("A target port is already occupied. Existing services untouched.");
++     Console.WriteLine("REVIEW_ONLY: runtime authorization and containment not established."); return 1;
++   }catch(Exception e){Console.WriteLine("PREFLIGHT_FAIL "+e.Message);return 1;}
++   // No reachable runtime startup entry point in this review version.
++ }
++ static bool Run(string verifiedRoot=null){Console.Title="Albetros - Start Login and Game";try{
++ if(new[]{9959,9960,5816}.Any(Port))throw new Exception("A target port is already occupied. Existing services untouched.");
++ VerifyEffectiveConfig("Game");VerifyEffectiveConfig("Login");
++ Console.WriteLine("Local Albetros startup. Existing database and probe account remain unchanged.");
++ var password=ValidateRecoveryDatabase(verifiedRoot,true);
++ if(password==null)return false;
+  Log("RUNTIME_DATABASE_PASS");var game=Launch("Game",password);Thread.Sleep(2500);var login=Launch("Login",password);Thread.Sleep(2500);
+  Log("Game alive="+!game.HasExited+" port5816="+Port(5816));Log("Login alive="+!login.HasExited+" port9959="+Port(9959)+" port9960="+Port(9960));
+  if(game.HasExited||login.HasExited||!BoundPort(5816)||!BoundPort(9959)||!BoundPort(9960))throw new InvalidOperationException("Runtime startup did not reach all required endpoints"); Log("Startup attempt complete. Ports alone are not gameplay acceptance.");Console.WriteLine("Press Enter to stop only these launched processes.");Console.ReadLine();return true;
