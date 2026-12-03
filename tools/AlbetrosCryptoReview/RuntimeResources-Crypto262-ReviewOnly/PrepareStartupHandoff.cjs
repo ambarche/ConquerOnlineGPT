@@ -117,15 +117,24 @@ function build(root) {
   };
 }
 try {
-  check(process.argv.length===3,'Usage: node PrepareStartupHandoff.cjs <review-root>');
-  const root=path.resolve(process.argv[2]);
-  const plan=build(root);
-  const bytes=Buffer.from(JSON.stringify(plan,null,2)+'\n');
-  const target=path.join(root,OUT);
-  try { fs.writeFileSync(target,bytes,{flag:'wx'}); }
-  catch (e) {
-    if(e.code!=='EEXIST') throw e;
-    check(fs.readFileSync(entry(root,OUT)).equals(bytes),'Existing handoff differs; refusing overwrite');
+  const verifyOnly = process.argv[2] === '--verify-only';
+  check(process.argv.length === (verifyOnly ? 4 : 3), 'Usage: node PrepareStartupHandoff.cjs [--verify-only] <review-root>');
+  const root = path.resolve(process.argv[verifyOnly ? 3 : 2]);
+  // Validate the existing receipt before doing any payload work. No writes in this mode.
+  const receipt = verifyOnly ? fs.readFileSync(entry(root,OUT)) : null;
+  if (verifyOnly) check(hash(receipt) === 'EEDD3159D8E4D6C3246A2BD893E6BE659C19049C765F4A5E4DF99721FCB04A64', 'Existing handoff pin mismatch');
+  const plan = build(root);
+  const bytes = Buffer.from(JSON.stringify(plan,null,2)+'\n');
+  if (verifyOnly) {
+    check(receipt.equals(bytes),'Existing handoff differs');
+    console.log('STARTUP_HANDOFF_VERIFY_ONLY_PASS runtimeAllowed=false sha256='+hash(bytes));
+  } else {
+    const target = path.join(root,OUT);
+    try { fs.writeFileSync(target,bytes,{flag:'wx'}); }
+    catch (e) {
+      if(e.code!=='EEXIST') throw e;
+      check(fs.readFileSync(entry(root,OUT)).equals(bytes),'Existing handoff differs; refusing overwrite');
+    }
+    console.log('STARTUP_HANDOFF_REVIEW_PASS artifacts=29 resources=1098 maps=168 deferred=9 game='+plan.roles.Game.resourceCount+' login='+plan.roles.Login.resourceCount+' runtimeAllowed=false sha256='+hash(bytes));
   }
-  console.log('STARTUP_HANDOFF_REVIEW_PASS artifacts=29 resources=1098 maps=168 deferred=9 game='+plan.roles.Game.resourceCount+' login='+plan.roles.Login.resourceCount+' runtimeAllowed=false sha256='+hash(bytes));
 } catch(e) { console.error('STARTUP_HANDOFF_REVIEW_REJECTED: '+e.message); process.exitCode=1; }
