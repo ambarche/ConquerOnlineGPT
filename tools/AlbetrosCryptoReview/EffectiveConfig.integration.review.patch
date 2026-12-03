@@ -29,7 +29,14 @@
 + VerifyEffectiveConfig(role);
   var info=new ProcessStartInfo(exe){WorkingDirectory=dir,UseShellExecute=false,RedirectStandardOutput=true,RedirectStandardError=true,CreateNoWindow=true};
   if(PrivateMode)info.EnvironmentVariables["ALBETROS_PRIVATE_BIND_IP"]=BindAddress;else info.EnvironmentVariables.Remove("ALBETROS_PRIVATE_BIND_IP");
-@@ -72,4 +93,5 @@ partial class Program {
+@@ -64,4 +85,5 @@ partial class Program {
+        VerifyPrivateFiles();
+-       if(args[0]=="--private-check"){Console.WriteLine("PRIVATE_CHECK PASS "+BindAddress+" (files and adapter only; no service changes)");return 0;}
++       VerifyEffectiveConfig("Game");VerifyEffectiveConfig("Login");
++       if(args[0]=="--private-check"){Console.WriteLine("PRIVATE_CHECK PASS "+BindAddress+" (files, adapter and effective configuration only; no database or service changes)");return 0;}
+      }else throw new InvalidOperationException("Use --private or --private-check with the assigned private IP.");
+      if(new[]{9959,9960,5816}.Any(Port))throw new InvalidOperationException("A target port is already occupied. Existing services untouched.");
+@@ -72,4 +94,5 @@ partial class Program {
   static bool Run(string verifiedRoot=null){Console.Title="Albetros - Start Login and Game";try{
   if(new[]{9959,9960,5816}.Any(Port))throw new Exception("A target port is already occupied. Existing services untouched.");
 + VerifyEffectiveConfig("Game");VerifyEffectiveConfig("Login");
