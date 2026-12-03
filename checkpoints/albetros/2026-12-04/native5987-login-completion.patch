@@ -1,0 +1,149 @@
+diff --git a/Albetros.Game/Packet/PacketHandler.cs b/Albetros.Game/Packet/PacketHandler.cs
+index c73d47f..4abf8e4 100644
+--- a/Albetros.Game/Packet/PacketHandler.cs
++++ b/Albetros.Game/Packet/PacketHandler.cs
+@@ -20,6 +20,28 @@ namespace Albetros.Game
+         public Player user;
+         private int characterCreationState;
+         private int worldInitializationStarted;
++        private int nativeCompletionStage;
++
++        internal static bool AdvanceNativeCompletion(ref int stage, ushort action)
++        {
++            int expected = action == 97 ? 1 : action == 251 ? 2 : action == 132 ? 3 : -1;
++            return expected > 0 && System.Threading.Interlocked.CompareExchange(ref stage, expected + 1, expected) == expected;
++        }
++
++        private void HandleNativeCompletion(byte[] frame)
++        {
++            ushort action;
++            if (!NativeRegistered() || !user.FinishedLogin || user.Map == null ||
++                !DataPacket.TryDecodeNativeCompletion(frame, user.UID, out action) ||
++                !AdvanceNativeCompletion(ref nativeCompletionStage, action)) return;
++            if (action != 132)
++            {
++                // Acknowledge only this authenticated session's observed stage.
++                // No guild privileges, rewards, or client-supplied state are applied.
++                user.Send(new DataPacket((DataAction)action) { Id = user.UID });
++            }
++            Console.WriteLine("NATIVE_LOGIN_COMPLETION action={0} stage={1}", action, nativeCompletionStage);
++        }
+         private uint lastNativePing;
+         private bool nativePingSeen;
+         private bool nativeJumpSeen;
+@@ -2546,6 +2568,15 @@ namespace Albetros.Game
+                                 {
+                                     Player registered;
+                                     if (!Kernel.Clients.TryGetValue(user.UID, out registered) || !object.ReferenceEquals(registered, user)) return;
++                                    if (packet.Length >= 26)
++                                    {
++                                        ushort action = BitConverter.ToUInt16(packet, 24);
++                                        if (action == 97 || action == 251 || action == 132)
++                                        {
++                                            HandleNativeCompletion(packet);
++                                            return;
++                                        }
++                                    }
+                                     if (packet.Length >= 26 && BitConverter.ToUInt16(packet, 24) == 161)
+                                     {
+                                         bool away;
+@@ -2825,6 +2856,8 @@ namespace Albetros.Game
+                                     #region MagicSet
+                                     case DataAction.GetMagicSet:
+                                         {
++                                            if (user.UsesNative5987Game && user.FinishedLogin)
++                                                System.Threading.Interlocked.CompareExchange(ref nativeCompletionStage, 1, 0);
+                                             user.Send(receive);
+                                             break;
+                                         }
+diff --git a/Albetros.Game/Packet/[10010] Data.cs b/Albetros.Game/Packet/[10010] Data.cs
+index 0948f72..66658b3 100644
+--- a/Albetros.Game/Packet/[10010] Data.cs	
++++ b/Albetros.Game/Packet/[10010] Data.cs	
+@@ -216,6 +216,29 @@ namespace Albetros.Game.Packet
+         }
+ 
+         // Native 5987 jump constructor 0x750C27, callers 0x693846/0x7A12E0.
++        // Native 78 reply triggers 97 (0x75156B); 97 reply triggers 251
++        // (0x751A3B / 0x750A97); 251 request constructor has no UID.
++        internal static bool TryDecodeNativeCompletion(byte[] frame, uint uid, out ushort action)
++        {
++            action = 0;
++            if (uid == 0 || frame == null || frame.Length != 50 ||
++                BitConverter.ToUInt16(frame, 0) != 42 ||
++                BitConverter.ToUInt16(frame, 2) != 10010 || frame[41] != 0) return false;
++            ushort candidate = BitConverter.ToUInt16(frame, 24);
++            uint wireUid = BitConverter.ToUInt32(frame, 8);
++            if (candidate == 97 || candidate == 132)
++            {
++                if (wireUid != uid) return false;
++            }
++            else if (candidate == 251)
++            {
++                if (wireUid != 0 && wireUid != uid) return false;
++            }
++            else return false;
++            action = candidate;
++            return true;
++        }
++
+         internal static bool TryDecodeNativeJump(byte[] frame, uint uid, out DataPacket result)
+         {
+             result = new DataPacket();
+diff --git a/LocalStartup/Deploy-Native5987-LoginCompletion.cmd b/LocalStartup/Deploy-Native5987-LoginCompletion.cmd
+new file mode 100644
+index 0000000..620afe5
+--- /dev/null
++++ b/LocalStartup/Deploy-Native5987-LoginCompletion.cmd
+@@ -0,0 +1,7 @@
++@echo off
++setlocal
++cd /d "D:\CQ GPT\Albetros1.1 source\LocalStartup"
++powershell.exe -NoProfile -Command "$ErrorActionPreference='Stop'; $r='D:\CQ GPT\Albetros1.1 source'; $b=Join-Path $r 'Albetros.Game\Native5987-LoginCompletion-20261204'; $src=Join-Path $b 'Build\Albetros.Game.exe'; $dst=Join-Path $r 'Albetros.Game\bin\Debug\Albetros.Game.exe'; $old='E38B21BBCF1B276A26AC26D46527AAA22059A8666495A5BF73B23A0856892EEC'; $new='D745191C2CC07A898F12FA16720502295383B9BB75575E99716F8E849CACAA40'; if((Get-Process -Name 'Albetros.Game','Albetros.Login','StartAlbetros*' -ErrorAction SilentlyContinue) -or (Get-NetTCPConnection -State Listen -LocalPort 5816,9959,9960 -ErrorAction SilentlyContinue)){throw 'Stop existing Albetros launcher with Enter before deploying.'}; if((Get-FileHash -LiteralPath $src).Hash -ne $new -or (Get-FileHash -LiteralPath (Join-Path $b 'Albetros.Game.exe')).Hash -ne $old){throw 'Artifact or backup hash mismatch'}; $current=(Get-FileHash -LiteralPath $dst).Hash; if($current -ne $old -and $current -ne $new){throw 'Unexpected installed executable'}; try { $mapSrc=Join-Path $b 'Native5987Maps'; $mapDst=Join-Path $r 'Albetros.Game\bin\Debug\Native5987Maps'; $pins=@{'ini\GameMap.dat'='D41B4C335F184C219F8F86A2D7E22903F1F7DD99008FEFED94A0DAFF1586201F';'map\smap\1002.smap'='C454D719FFBAE85C8B974BE8C7CF10762EE1072F60592B3E4ECCF14E79B9E5BA'}; foreach($f in $pins.Keys){$a=Join-Path $mapSrc $f; $z=Join-Path $mapDst $f; if((Get-FileHash -LiteralPath $a).Hash -ne $pins[$f]){throw 'Map candidate hash mismatch'}; if(Test-Path -LiteralPath $z){if((Get-FileHash -LiteralPath $z).Hash -ne $pins[$f]){throw 'Unexpected native map asset; not overwritten'}}else{New-Item -ItemType Directory -Path (Split-Path $z) -Force|Out-Null; Copy-Item -LiteralPath $a -Destination $z};if((Get-FileHash -LiteralPath $z).Hash -ne $pins[$f]){throw 'Map deployment hash mismatch'}}; if($current -eq $old){Copy-Item -LiteralPath $src -Destination $dst -Force}; if((Get-FileHash -LiteralPath $dst).Hash -ne $new){throw 'Deployment hash mismatch'}; & '.\StartAlbetros.Native5987.LoginCompletion.exe' --private-check 169.254.68.168 --native5987 Champions_EU 520; if($LASTEXITCODE -ne 0){throw 'Private preflight failed'}; Write-Host 'DEPLOYMENT_PASS'} catch {if($current -eq $old){Copy-Item -LiteralPath (Join-Path $b 'Albetros.Game.exe') -Destination $dst -Force}; throw}"
++if errorlevel 1 exit /b 1
++StartAlbetros.Native5987.LoginCompletion.exe --private 169.254.68.168 --native5987 Champions_EU 520
++exit /b %errorlevel%
+diff --git a/LocalStartup/Program.Native5987.cs b/LocalStartup/Program.Native5987.cs
+index 4207cf8..7487e22 100644
+--- a/LocalStartup/Program.Native5987.cs
++++ b/LocalStartup/Program.Native5987.cs
+@@ -12,7 +12,7 @@ using MySql.Data.MySqlClient;
+ partial class Program {
+  const string Db="albetros_recovery_task02_20261129", User="albetros_recovery_local";
+  const string Runtime=@"D:\CQ GPT\Albetros1.1 source";
+- const string GameHash="E38B21BBCF1B276A26AC26D46527AAA22059A8666495A5BF73B23A0856892EEC";
++ const string GameHash="D745191C2CC07A898F12FA16720502295383B9BB75575E99716F8E849CACAA40";
+  const string LoginHash="C70758B6BF2749F0EFBE90A7B7D4CD6AC7372CDBE817C0FE7E3A240F94B719C0";
+  const string CoreHash="039CE0925E2B49C3B93003420F7D78B460356E24379025A3C2618662CA2B5394";
+  const string ConfigHash="633A3C821F418DEC30E17C889818185D4E233C91A634ACAA4C76AA34AE0D868A";
+diff --git a/LocalStartup/Set-Native5987-IdleTimeout.ps1 b/LocalStartup/Set-Native5987-IdleTimeout.ps1
+new file mode 100644
+index 0000000..ecf2846
+--- /dev/null
++++ b/LocalStartup/Set-Native5987-IdleTimeout.ps1
+@@ -0,0 +1,24 @@
++param([switch]$CheckOnly)
++$ErrorActionPreference='Stop'
++$p='D:\CQ GPT\conqer clients\-NewGeneration-\ini\Info.ini'
++$expected='87068D15BFEF9814785C44D08A371B3FBB56C1E811EFAD92491773636A9E26F4'
++$encoding=[Text.Encoding]::GetEncoding(28591)
++$original=[IO.File]::ReadAllBytes($p)
++$text=$encoding.GetString($original)
++$nl=[Environment]::NewLine
++$suffix=[Text.Encoding]::ASCII.GetBytes($nl+'[TempLeave]'+$nl+'TimeMilliSec=2147483647'+$nl)
++$backup=$p+'.before-native5987-idle-20261204'
++if(Test-Path -LiteralPath $backup){
++ if((Get-FileHash -LiteralPath $backup).Hash -ne $expected){throw 'Unexpected backup hash'}
++ $expectedBytes=[byte[]]([IO.File]::ReadAllBytes($backup)+$suffix)
++ if([Convert]::ToBase64String($original) -eq [Convert]::ToBase64String($expectedBytes)){Write-Output 'NATIVE_IDLE_CONFIG_ALREADY_APPLIED';exit 0}
++ throw 'Unexpected client config; not overwritten'
++}
++if((Get-FileHash -LiteralPath $p).Hash -ne $expected -or $text -match '(?im)^\s*\[TempLeave\]\s*$'){throw 'Client config changed; no modification'}
++if($CheckOnly){Write-Output 'NATIVE_IDLE_CONFIG_PRECHECK_PASS';exit 0}
++if(Get-Process -Name Conquer -ErrorAction SilentlyContinue){throw 'Close Conquer normally before changing its client config'}
++Copy-Item -LiteralPath $p -Destination $backup
++[IO.File]::WriteAllBytes($p,[byte[]]($original+$suffix))
++$actual=[IO.File]::ReadAllBytes($p)
++if([Convert]::ToBase64String($actual) -ne [Convert]::ToBase64String([byte[]]($original+$suffix))){throw 'Client config verification failed'}
++Write-Output 'NATIVE_IDLE_CONFIG_APPLIED timeout_ms=2147483647'
+\ No newline at end of file
