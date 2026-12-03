@@ -1,0 +1,27 @@
+{
+  "state": "REVIEW_ONLY_NOT_ACTIVATED",
+  "priorCheckpoint": "25377f136db698cc0fa5dc97d1b7fced0b53fcc9",
+  "manifestSha256": "0582E7AE47AE3D7A5A3D7FCB9F47D70AF70A360F4D01ECE350F73CD08D78C5DC",
+  "launcherSha256": "CA679CFB8AAF8088E91F44B1B84BA7A5266DC2C87CA2F67F05ABEF3BBC1150DE",
+  "sourceSha256": {
+    "Program.cs": "10E2F0BE012B73DC60CF9DC4C87C08D300BB3BF0C9E1F3F7EACE132C14DAC42A",
+    "OfflineCandidateManifest.cs": "DF91C39663048421DDC61B331DB2CC4408CE9CB33F2B462C5220A85890159DCD",
+    "BoundPort.cs": "B7AE485EE3DA5D9DBC3C29AE93373E2D5EAF996D865F6820DD57AE445CB45495",
+    "PrivateEndpoint.cs": "364978822E46F311AFBB543990063958ABD46E9F77D498A2C9B395F4A6A34A35"
+  },
+  "buildExit": 0,
+  "offlineCheckExit": 0,
+  "artifactCount": 29,
+  "gameLoginProcesses": 0,
+  "runtimeAllowed": false,
+  "hostContainmentQualified": false,
+  "native5987LiveEnabled": false,
+  "activeLauncherModified": false,
+  "limitations": [
+    "Offline artifact verification only",
+    "Configs and resources not staged",
+    "Legacy runtime branch remains unreachable",
+    "Negative-path execution not tested",
+    "No server startup"
+  ]
+}

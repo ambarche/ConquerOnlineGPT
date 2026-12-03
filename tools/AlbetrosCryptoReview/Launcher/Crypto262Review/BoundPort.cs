@@ -1,0 +1,1 @@
+using System.Linq; using System.Net.NetworkInformation; partial class Program { static bool BoundPort(int port){return IPGlobalProperties.GetIPGlobalProperties().GetActiveTcpListeners().Any(x=>x.Port==port&&x.Address.ToString()==BindAddress);} }
