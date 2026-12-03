@@ -1,0 +1,120 @@
+diff --git a/Albetros.Game/Kernel.cs b/Albetros.Game/Kernel.cs
+index 8f66e9c..61de76c 100644
+--- a/Albetros.Game/Kernel.cs
++++ b/Albetros.Game/Kernel.cs
+@@ -97,6 +97,45 @@ namespace Albetros.Game
+         
+ 
+         public static Thread FloorThread, AttackThread, EffectThread, BroadcastThread, MonsterThread;
++        private static void WaitForNativeMapLoad(DMapServer server)
++        {
++            var timer = System.Diagnostics.Stopwatch.StartNew();
++            while (!server.Loaded && timer.ElapsedMilliseconds < 30000) Thread.Sleep(20);
++            if (!server.Loaded) throw new InvalidOperationException("Map loader did not complete");
++        }
++
++        private static void VerifyNativeMapFile(string path, string expected)
++        {
++            using (var file = File.OpenRead(path))
++            using (var sha = System.Security.Cryptography.SHA256.Create())
++            {
++                if (!String.Equals(BitConverter.ToString(sha.ComputeHash(file)).Replace("-", ""),
++                    expected, StringComparison.Ordinal))
++                    throw new InvalidOperationException("Native map artifact hash mismatch");
++            }
++        }
++
++        internal static DMap LoadNativeCentralPlain(string root)
++        {
++            VerifyNativeMapFile(Path.Combine(root, "ini", "GameMap.dat"),
++                "D41B4C335F184C219F8F86A2D7E22903F1F7DD99008FEFED94A0DAFF1586201F");
++            VerifyNativeMapFile(Path.Combine(root, "map", "smap", "1002.smap"),
++                "C454D719FFBAE85C8B974BE8C7CF10762EE1072F60592B3E4ECCF14E79B9E5BA");
++            var loader = new DMapServer();
++            var previous = loader.ConquerPath;
++            try
++            {
++                loader.ConquerPath = root + Path.DirectorySeparatorChar;
++                loader.Load(true);
++                WaitForNativeMapLoad(loader);
++                DMap map;
++                if (!loader.Maps.TryGetValue(1002, out map) || map == null || map.Width != 824 || map.Height != 824)
++                    throw new InvalidOperationException("Native map dimensions invalid");
++                return map;
++            }
++            finally { loader.ConquerPath = previous; }
++        }
++
+         static void Main(string[] args)
+         {
+             try
+@@ -112,6 +151,12 @@ namespace Albetros.Game
+                 LoadConfig();
+                 DmapHandler.ConquerPath = Application.StartupPath + @"\map\";
+                 DmapHandler.Load(true);
++                if (String.Equals(Environment.GetEnvironmentVariable("ALBETROS_GAME_NATIVE5987"), "1", StringComparison.Ordinal))
++                {
++                    WaitForNativeMapLoad(DmapHandler);
++                    DmapHandler.Maps[1002] = LoadNativeCentralPlain(Path.Combine(Application.StartupPath, "Native5987Maps"));
++                    Console.WriteLine("NATIVE_MAP_SYNC map=1002 width=824 height=824");
++                }
+                 Portals = new Core.Util.IniFile(Application.StartupPath + @"\Misc\Portals.ini");
+                 ServerDatabase.ConnectToSql();
+                 var sqlSystem = new MySqlArgument
+diff --git a/Albetros.Game/Packet/PacketHandler.cs b/Albetros.Game/Packet/PacketHandler.cs
+index cdcc8e3..d9d0ec9 100644
+--- a/Albetros.Game/Packet/PacketHandler.cs
++++ b/Albetros.Game/Packet/PacketHandler.cs
+@@ -23,7 +23,17 @@ namespace Albetros.Game
+         private uint lastNativePing;
+         private bool nativePingSeen;
+         private bool nativeJumpSeen;
++        private int nativeWalkRejectCount;
+         private bool nativeCorrectionSeen;
++
++        private void TraceNativeWalkShape(byte[] packet)
++        {
++            if (System.Threading.Interlocked.Increment(ref nativeWalkRejectCount) > 24) return;
++            if (packet == null || packet.Length < 13) return;
++            Console.WriteLine("NATIVE_WALK_SHAPE len={0} declared={1} direction={2} mode={3} uidMatch={4} ready={5}",
++                packet.Length, BitConverter.ToUInt16(packet, 0), packet[4], packet[12],
++                BitConverter.ToUInt32(packet, 8) == user.UID, user.FinishedLogin);
++        }
+         private uint lastNativeCorrection;
+ 
+         private void CorrectNativePosition(string reason)
+@@ -2457,7 +2467,7 @@ namespace Albetros.Game
+                                 if (user.UsesNative5987Game)
+                                 {
+                                     if (!NativeRegistered() || !user.FinishedLogin || user.Map == null || user.Health == 0 ||
+-                                        !WalkPacket.TryDecodeNativeWalk(packet, user.UID, out receive)) { CorrectNativePosition("walk_rejected_shape"); return; }
++                                        !WalkPacket.TryDecodeNativeWalk(packet, user.UID, out receive)) { TraceNativeWalkShape(packet); CorrectNativePosition("walk_rejected_shape"); return; }
+                                     if (unchecked(Native.timeGetTime() - user.LastWalk) < 150) { CorrectNativePosition("walk_rejected_timing"); return; }
+                                 }
+                                 else receive = ptr;
+diff --git a/LocalStartup/Deploy-Native5987-MapSync.cmd b/LocalStartup/Deploy-Native5987-MapSync.cmd
+new file mode 100644
+index 0000000..18ddba3
+--- /dev/null
++++ b/LocalStartup/Deploy-Native5987-MapSync.cmd
+@@ -0,0 +1,7 @@
++@echo off
++setlocal
++cd /d "D:\CQ GPT\Albetros1.1 source\LocalStartup"
++powershell.exe -NoProfile -Command "$ErrorActionPreference='Stop'; $r='D:\CQ GPT\Albetros1.1 source'; $b=Join-Path $r 'Albetros.Game\Native5987-MapSync-20261203'; $src=Join-Path $b 'Build\Albetros.Game.exe'; $dst=Join-Path $r 'Albetros.Game\bin\Debug\Albetros.Game.exe'; $old='7E4BB6343D514A82F69753B8CD66E9C737AA1DEC2D62982B4EC90A326D3EB5C5'; $new='9D778ED90603B26B285FA7D7EA3C10F97D35512AFAEE8724397A519362568B40'; if((Get-Process -Name 'Albetros.Game','Albetros.Login','StartAlbetros*' -ErrorAction SilentlyContinue) -or (Get-NetTCPConnection -State Listen -LocalPort 5816,9959,9960 -ErrorAction SilentlyContinue)){throw 'Stop existing Albetros launcher with Enter before deploying.'}; if((Get-FileHash -LiteralPath $src).Hash -ne $new -or (Get-FileHash -LiteralPath (Join-Path $b 'Albetros.Game.exe')).Hash -ne $old){throw 'Artifact or backup hash mismatch'}; $current=(Get-FileHash -LiteralPath $dst).Hash; if($current -ne $old -and $current -ne $new){throw 'Unexpected installed executable'}; try { $mapSrc=Join-Path $b 'Native5987Maps'; $mapDst=Join-Path $r 'Albetros.Game\bin\Debug\Native5987Maps'; $pins=@{'ini\GameMap.dat'='D41B4C335F184C219F8F86A2D7E22903F1F7DD99008FEFED94A0DAFF1586201F';'map\smap\1002.smap'='C454D719FFBAE85C8B974BE8C7CF10762EE1072F60592B3E4ECCF14E79B9E5BA'}; foreach($f in $pins.Keys){$a=Join-Path $mapSrc $f; $z=Join-Path $mapDst $f; if((Get-FileHash -LiteralPath $a).Hash -ne $pins[$f]){throw 'Map candidate hash mismatch'}; if(Test-Path -LiteralPath $z){if((Get-FileHash -LiteralPath $z).Hash -ne $pins[$f]){throw 'Unexpected native map asset; not overwritten'}}else{New-Item -ItemType Directory -Path (Split-Path $z) -Force|Out-Null; Copy-Item -LiteralPath $a -Destination $z};if((Get-FileHash -LiteralPath $z).Hash -ne $pins[$f]){throw 'Map deployment hash mismatch'}}; if($current -eq $old){Copy-Item -LiteralPath $src -Destination $dst -Force}; if((Get-FileHash -LiteralPath $dst).Hash -ne $new){throw 'Deployment hash mismatch'}; & '.\StartAlbetros.Native5987.MapSync.exe' --private-check 169.254.68.168 --native5987 Champions_EU 520; if($LASTEXITCODE -ne 0){throw 'Private preflight failed'}; Write-Host 'DEPLOYMENT_PASS'} catch {if($current -eq $old){Copy-Item -LiteralPath (Join-Path $b 'Albetros.Game.exe') -Destination $dst -Force}; throw}"
++if errorlevel 1 exit /b 1
++StartAlbetros.Native5987.MapSync.exe --private 169.254.68.168 --native5987 Champions_EU 520
++exit /b %errorlevel%
+diff --git a/LocalStartup/Program.Native5987.cs b/LocalStartup/Program.Native5987.cs
+index b656e3f..a1aa00f 100644
+--- a/LocalStartup/Program.Native5987.cs
++++ b/LocalStartup/Program.Native5987.cs
+@@ -12,7 +12,7 @@ using MySql.Data.MySqlClient;
+ partial class Program {
+  const string Db="albetros_recovery_task02_20261129", User="albetros_recovery_local";
+  const string Runtime=@"D:\CQ GPT\Albetros1.1 source";
+- const string GameHash="7E4BB6343D514A82F69753B8CD66E9C737AA1DEC2D62982B4EC90A326D3EB5C5";
++ const string GameHash="9D778ED90603B26B285FA7D7EA3C10F97D35512AFAEE8724397A519362568B40";
+  const string LoginHash="C70758B6BF2749F0EFBE90A7B7D4CD6AC7372CDBE817C0FE7E3A240F94B719C0";
+  const string CoreHash="039CE0925E2B49C3B93003420F7D78B460356E24379025A3C2618662CA2B5394";
+  const string ConfigHash="633A3C821F418DEC30E17C889818185D4E233C91A634ACAA4C76AA34AE0D868A";
