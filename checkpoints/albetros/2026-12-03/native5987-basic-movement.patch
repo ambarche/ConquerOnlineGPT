@@ -1,0 +1,172 @@
+diff --git a/Albetros.Game/Packet/Items/[1009] Item.cs b/Albetros.Game/Packet/Items/[1009] Item.cs
+index 2440efe..308a299 100644
+--- a/Albetros.Game/Packet/Items/[1009] Item.cs	
++++ b/Albetros.Game/Packet/Items/[1009] Item.cs	
+@@ -1,4 +1,4 @@
+-﻿using System;
++using System;
+ using System.Collections.Generic;
+ using System.Linq;
+ using System.Text;
+@@ -103,6 +103,22 @@ namespace Albetros.Game.Packet
+             return true;
+         }
+ 
++        // Native 5987 ping call 0x6833D4 -> constructor 0x75A011.
++        // Only the verified fixed ping shape is supported; no item mutations.
++        internal static bool TryCreateNativePingReply(byte[] frame, uint uid, out byte[] reply)
++        {
++            reply = null;
++            if (uid == 0 || frame == null || frame.Length != 100 ||
++                BitConverter.ToUInt16(frame, 0) != 92 ||
++                BitConverter.ToUInt16(frame, 2) != 1009 ||
++                BitConverter.ToUInt32(frame, 8) != uid ||
++                BitConverter.ToUInt32(frame, 12) != 0 ||
++                BitConverter.ToUInt16(frame, 16) != 27) return false;
++            reply = new byte[100];
++            Buffer.BlockCopy(frame, 0, reply, 0, 24);
++            return true;
++        }
++
+         public static implicit operator ItemPacket(byte* ptr)
+         {
+             ItemPacket packet = new ItemPacket();
+diff --git a/Albetros.Game/Packet/PacketHandler.cs b/Albetros.Game/Packet/PacketHandler.cs
+index cb80a67..b5f505a 100644
+--- a/Albetros.Game/Packet/PacketHandler.cs
++++ b/Albetros.Game/Packet/PacketHandler.cs
+@@ -20,6 +20,15 @@ namespace Albetros.Game
+         public Player user;
+         private int characterCreationState;
+         private int worldInitializationStarted;
++        private uint lastNativePing;
++        private bool nativePingSeen;
++
++        private bool NativeRegistered()
++        {
++            Player registered;
++            return user.UID != 0 && Kernel.Clients.TryGetValue(user.UID, out registered) &&
++                object.ReferenceEquals(registered, user);
++        }
+         internal static bool IsWalkableSpawn(int width, int height, int x, int y, Func<int,int,bool> check)
+         {
+             if (width <= 0 || height <= 0 || x < 0 || y < 0 || x >= width || y >= height || check == null) return false;
+@@ -337,6 +346,19 @@ namespace Albetros.Game
+                         #region 1009: item usage/ping
+                         case 1009:
+                             {
++                                if (user.UsesNative5987Game)
++                                {
++                                    byte[] reply;
++                                    if (!NativeRegistered() || !ItemPacket.TryCreateNativePingReply(packet, user.UID, out reply))
++                                        return;
++                                    uint now = (uint)Environment.TickCount;
++                                    if (nativePingSeen && unchecked(now - lastNativePing) < 500) return;
++                                    nativePingSeen = true;
++                                    lastNativePing = now;
++                                    user.Send(reply);
++                                    user.TraceHandshake("native_ping_reply", 27, packet.Length);
++                                    return;
++                                }
+                                 ItemPacket item = ptr;
+                                 switch (item.Action)
+                                 {
+@@ -2351,13 +2373,21 @@ namespace Albetros.Game
+                         #region 10005: Walk
+                         case 10005:
+                             {
++                                WalkPacket receive;
++                                if (user.UsesNative5987Game)
++                                {
++                                    if (!NativeRegistered() || !user.FinishedLogin || user.Map == null || user.Health == 0 ||
++                                        !WalkPacket.TryDecodeNativeWalk(packet, user.UID, out receive)) return;
++                                    if (unchecked(Native.timeGetTime() - user.LastWalk) < 150) return;
++                                }
++                                else receive = ptr;
+                                 if (user.StatusSet.ContainsKey(StatusType.ReviveProtection))
+                                     user.DetachStatus(StatusType.ReviveProtection);
+                                 user.LastWalk = Native.timeGetTime();
+                                 if(!user.ContainsFlag1(Effect1.Vortex))
+                                     user.AttackPacket = null;
+                                 user.Action = ConquerAction.None;
+-                                WalkPacket receive = ptr;
++
+ 
+                                 var dir = 0;
+                                 int newX = 0, newY = 0;
+@@ -2389,10 +2419,18 @@ namespace Albetros.Game
+                                         }
+                                 }
+ 
++                                if (user.UsesNative5987Game)
++                                {
++                                    DMapLoader.DMap nativeMap;
++                                    if (!Kernel.DmapHandler.Maps.TryGetValue((int)user.MapID, out nativeMap) ||
++                                        nativeMap == null || !IsWalkableSpawn(nativeMap.Width, nativeMap.Height, newX, newY, nativeMap.Check))
++                                        return;
++                                }
+                                 if (user.Map.Translate(user, new Point(newX, newY)))
+                                 {
+                                     user.Direction = (byte)dir;
+                                     user.SendToScreen(receive, true);
++                                    if (user.UsesNative5987Game) user.TraceHandshake("native_walk_accepted", (int)receive.Mode, (int)receive.Direction);
+                                     user.UpdateBroadcastSet();
+                                 }
+                                 if (user.ContainsFlag2(Effect2.CaryingFlag) && Kernel.CaptureTheFlag != null && user.Map.ID == 2060)
+diff --git a/Albetros.Game/Packet/[10005] Walk.cs b/Albetros.Game/Packet/[10005] Walk.cs
+index afd16af..f0c93d3 100644
+--- a/Albetros.Game/Packet/[10005] Walk.cs	
++++ b/Albetros.Game/Packet/[10005] Walk.cs	
+@@ -1,4 +1,4 @@
+-﻿using System;
++using System;
+ using Albetros.Core;
+ using Albetros.Core.Enum;
+ 
+@@ -22,6 +22,20 @@ namespace Albetros.Game.Packet
+             return packet;
+         }
+ 
++        // Pinned 5987 constructors 0x7B5936 / 0x7B5984: body 24,
++        // direction and mode are bytes, identity is at +8.
++        internal static bool TryDecodeNativeWalk(byte[] frame, uint uid, out WalkPacket result)
++        {
++            result = new WalkPacket();
++            if (uid == 0 || frame == null || frame.Length != 32 ||
++                BitConverter.ToUInt16(frame, 0) != 24 ||
++                BitConverter.ToUInt16(frame, 2) != 10005 ||
++                BitConverter.ToUInt32(frame, 8) != uid ||
++                frame[4] > 7 || frame[12] > 1) return false;
++            result = Create(uid, frame[4], (MoveMode)frame[12]);
++            return true;
++        }
++
+         public static implicit operator WalkPacket(byte* ptr)
+         {
+             var packet = new WalkPacket();
+diff --git a/LocalStartup/Deploy-Native5987-BasicMovement.cmd b/LocalStartup/Deploy-Native5987-BasicMovement.cmd
+new file mode 100644
+index 0000000..ea6287f
+--- /dev/null
++++ b/LocalStartup/Deploy-Native5987-BasicMovement.cmd
+@@ -0,0 +1,7 @@
++@echo off
++setlocal
++cd /d "D:\CQ GPT\Albetros1.1 source\LocalStartup"
++powershell.exe -NoProfile -Command "$ErrorActionPreference='Stop'; $r='D:\CQ GPT\Albetros1.1 source'; $b=Join-Path $r 'Albetros.Game\Native5987-BasicMovement-20261203'; $src=Join-Path $b 'Build\Albetros.Game.exe'; $dst=Join-Path $r 'Albetros.Game\bin\Debug\Albetros.Game.exe'; $old='3E59547A32F09DFBDA5E510B77CD2910D4CB3FC6F65B35F075D8B045C8CD578A'; $new='C9DF736E289E8D15A847B43907FAF9DE0869E5FF163769780985664CA184C86A'; if((Get-Process -Name 'Albetros.Game','Albetros.Login','StartAlbetros*' -ErrorAction SilentlyContinue) -or (Get-NetTCPConnection -State Listen -LocalPort 5816,9959,9960 -ErrorAction SilentlyContinue)){throw 'Stop existing Albetros launcher with Enter before deploying.'}; if((Get-FileHash -LiteralPath $src).Hash -ne $new -or (Get-FileHash -LiteralPath (Join-Path $b 'Albetros.Game.exe')).Hash -ne $old){throw 'Artifact or backup hash mismatch'}; $current=(Get-FileHash -LiteralPath $dst).Hash; if($current -ne $old -and $current -ne $new){throw 'Unexpected installed executable'}; try {if($current -eq $old){Copy-Item -LiteralPath $src -Destination $dst -Force}; if((Get-FileHash -LiteralPath $dst).Hash -ne $new){throw 'Deployment hash mismatch'}; & '.\StartAlbetros.Native5987.BasicMovement.exe' --private-check 169.254.68.168 --native5987 Champions_EU 520; if($LASTEXITCODE -ne 0){throw 'Private preflight failed'}; Write-Host 'DEPLOYMENT_PASS'} catch {if($current -eq $old){Copy-Item -LiteralPath (Join-Path $b 'Albetros.Game.exe') -Destination $dst -Force}; throw}"
++if errorlevel 1 exit /b 1
++StartAlbetros.Native5987.BasicMovement.exe --private 169.254.68.168 --native5987 Champions_EU 520
++exit /b %errorlevel%
+diff --git a/LocalStartup/Program.Native5987.cs b/LocalStartup/Program.Native5987.cs
+index 5c58f4c..5fa32a2 100644
+--- a/LocalStartup/Program.Native5987.cs
++++ b/LocalStartup/Program.Native5987.cs
+@@ -12,7 +12,7 @@ using MySql.Data.MySqlClient;
+ partial class Program {
+  const string Db="albetros_recovery_task02_20261129", User="albetros_recovery_local";
+  const string Runtime=@"D:\CQ GPT\Albetros1.1 source";
+- const string GameHash="3E59547A32F09DFBDA5E510B77CD2910D4CB3FC6F65B35F075D8B045C8CD578A";
++ const string GameHash="C9DF736E289E8D15A847B43907FAF9DE0869E5FF163769780985664CA184C86A";
+  const string LoginHash="C70758B6BF2749F0EFBE90A7B7D4CD6AC7372CDBE817C0FE7E3A240F94B719C0";
+  const string CoreHash="039CE0925E2B49C3B93003420F7D78B460356E24379025A3C2618662CA2B5394";
+  const string ConfigHash="633A3C821F418DEC30E17C889818185D4E233C91A634ACAA4C76AA34AE0D868A";
