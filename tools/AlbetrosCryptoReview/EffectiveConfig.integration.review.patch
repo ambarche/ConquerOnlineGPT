@@ -1,6 +1,6 @@
 --- a/Program.cs
 +++ b/Program.cs
-@@ -49,57 +49,105 @@ partial class Program {
+@@ -49,57 +49,125 @@ partial class Program {
     }
     VerifyPrivateFiles();
   }
@@ -101,11 +101,31 @@
 -   Query(c,"CALL GetNobilityPageMax()");
 +   CheckQuery(c,"recovery.accounts_read","SELECT COUNT(*) FROM accounts");
 +   if(includeRoutineProbe) CheckQuery(c,"recovery.routine","CALL GetNobilityPageMax()");
-  }
++ }
 + return password;
+  }
++ static int CheckManagedHandler(){
++   try{
++     Console.WriteLine("Read-only managed handler check; no Game/Login startup or database changes.");
++     Console.Write("Use existing dedicated recovery account? Type YES: ");
++     if(Console.ReadLine()!="YES"){Console.WriteLine("HANDLER_CHECK_CANCELLED");return 1;}
++     DatabaseCheckStage="handler.credentials";
++     Console.Write("Enter existing recovery password locally: ");
++     var password=ReadSecret();
++     if(String.IsNullOrEmpty(password))throw new InvalidOperationException("Existing credential required.");
++     DatabaseCheckStage="handler.configure";
++     MySqlHandler.Connections.Open(new MySqlHandler.MySqlArgument{Host="127.0.0.1",Database=Db,User=User,Password=password});
++     DatabaseCheckStage="handler.patch_notes.read";
++     var reader=new MySqlHandler.MySqlReader(new MySqlHandler.MySqlCommand(MySqlHandler.MySqlCommandType.SELECT).Select("patch_notes"));
++     int count=0;
++     while(reader.Read()){reader.ReadUInt32("id");reader.ReadUInt16("version");count++;}
++     Console.WriteLine("HANDLER_CHECK_PASS patch_notes_rows="+count+" (read-only; no server startup)");return 0;
++   }catch(MySqlException e){Console.Error.WriteLine("HANDLER_CHECK_FAIL stage="+DatabaseCheckStage+" number="+e.Number+" sqlstate="+SafeSqlState(e.SqlState));return 1;}
++   catch(Exception e){Console.Error.WriteLine("HANDLER_CHECK_FAIL stage="+DatabaseCheckStage+" type="+e.GetType().Name);return 1;}
 + }
 + static int Main(string[] args){ 
 +   try{
++     if(args.Length==1&&args[0]=="--handler-check")return CheckManagedHandler();
 +     if(args.Length==1&&args[0]=="--db-check"){
 +       try{
 +         if(ValidateRecoveryDatabase(null,false)==null){Console.WriteLine("DB_CHECK_CANCELLED");return 1;}
@@ -119,7 +139,7 @@
 +       VerifyPrivateFiles();
 +       VerifyEffectiveConfig("Game");VerifyEffectiveConfig("Login");
 +       if(args[0]=="--private-check"){Console.WriteLine("PRIVATE_CHECK PASS "+BindAddress+" (files, adapter and effective configuration only; no database or service changes)");return 0;}
-+     }else throw new InvalidOperationException("Use --db-check or --private/--private-check with the assigned private IP.");
++     }else throw new InvalidOperationException("Use --handler-check, --db-check or --private/--private-check with the assigned private IP.");
 +     if(new[]{9959,9960,5816}.Any(Port))throw new InvalidOperationException("A target port is already occupied. Existing services untouched.");
 +     Console.WriteLine("REVIEW_ONLY: runtime authorization and containment not established."); return 1;
 +   }catch(Exception e){Console.WriteLine("PREFLIGHT_FAIL "+e.Message);return 1;}
