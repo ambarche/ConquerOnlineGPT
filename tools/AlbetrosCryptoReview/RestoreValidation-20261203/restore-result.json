@@ -1,0 +1,19 @@
+﻿{
+    "snapshotSha256":  "784B9B9FA986195AC8F71446FECCD8B7C5114A30F9B06E356870FAD56E477B5D",
+    "restoreExitCode":  0,
+    "schema":  "albetros_restore_validation_20261203",
+    "tables":  42,
+    "routines":  19,
+    "innodb":  24,
+    "myisam":  18,
+    "invokerRoutines":  19,
+    "rows":  46220,
+    "rowCountMismatches":  0,
+    "tableNameMismatches":  0,
+    "routineNameMismatches":  0,
+    "tcpListeners":  0,
+    "events":  0,
+    "triggers":  0,
+    "views":  0,
+    "verifiedUtc":  "2026-12-03T15:15:47.0368254Z"
+}
