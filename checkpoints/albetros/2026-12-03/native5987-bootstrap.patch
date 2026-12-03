@@ -1,0 +1,62 @@
+diff --git a/Albetros.Game/Objects/Player.cs b/Albetros.Game/Objects/Player.cs
+index 15b5d7d..1290752 100644
+--- a/Albetros.Game/Objects/Player.cs
++++ b/Albetros.Game/Objects/Player.cs
+@@ -20,13 +20,21 @@ namespace Albetros.Game
+ {
+     public sealed class Player : Entity, IClientWrapper
+     {
++        // Fixed public protocol seed, qualified against the pinned 5987 image and Canyon reference.
++        // Only explicit local 5987 mode selects it; legacy clients retain Common.GameKey.
++        private static readonly bool Native5987GameBootstrap = String.Equals(
++            Environment.GetEnvironmentVariable("ALBETROS_GAME_NATIVE5987"), "1", StringComparison.Ordinal);
++        internal static GameCryptography CreateBootstrapCryptographer(bool native5987)
++        {
++            return new GameCryptography(Encoding.ASCII.GetBytes(native5987 ? "C238xs65pjy7HU9Q" : Common.GameKey));
++        }
+         public SystemTime lastTalk = Native.timeGetTime();
+         public Player(Socket client)
+         {
+             Client = client;
+             ReceiveBuffer = new byte[BaseReceiveBufferSize];
+             SendBuffer = new byte[BaseSendBufferSize];
+-            Cryptographer = new Encryption.GameCryptography(Encoding.ASCII.GetBytes(Common.GameKey));
++            Cryptographer = CreateBootstrapCryptographer(Native5987GameBootstrap);
+             Handler = new PacketHandler(this);
+             DHKeySequence = new DHKeyExchange.ServerKeyExchange();
+             _screenEntity = new ThreadSafeList<uint>();
+diff --git a/LocalStartup/Deploy-Native5987-Bootstrap.cmd b/LocalStartup/Deploy-Native5987-Bootstrap.cmd
+new file mode 100644
+index 0000000..4f17496
+--- /dev/null
++++ b/LocalStartup/Deploy-Native5987-Bootstrap.cmd
+@@ -0,0 +1,7 @@
++@echo off
++setlocal
++cd /d "D:\CQ GPT\Albetros1.1 source\LocalStartup"
++powershell.exe -NoProfile -Command "$ErrorActionPreference='Stop'; $r='D:\CQ GPT\Albetros1.1 source'; $b=Join-Path $r 'Albetros.Game\Native5987-Bootstrap-20261203'; $src=Join-Path $b 'Build\Albetros.Game.exe'; $dst=Join-Path $r 'Albetros.Game\bin\Debug\Albetros.Game.exe'; $old='48B640AAD33EFE4D36C7946745935AAD060BB25936634BE669F6BB4389C71144'; $new='F7A512CF8DC81AAB523701008F7135FE77B5B2EA0C666D898DE04F99E278449B'; if((Get-Process -Name 'Albetros.Game','Albetros.Login','StartAlbetros*' -ErrorAction SilentlyContinue) -or (Get-NetTCPConnection -State Listen -LocalPort 5816,9959,9960 -ErrorAction SilentlyContinue)){throw 'Stop existing Albetros launcher with Enter before deploying.'}; if((Get-FileHash -LiteralPath $src).Hash -ne $new -or (Get-FileHash -LiteralPath (Join-Path $b 'Albetros.Game.exe')).Hash -ne $old){throw 'Artifact or backup hash mismatch'}; $current=(Get-FileHash -LiteralPath $dst).Hash; if($current -ne $old -and $current -ne $new){throw 'Unexpected installed executable'}; try {if($current -eq $old){Copy-Item -LiteralPath $src -Destination $dst -Force}; if((Get-FileHash -LiteralPath $dst).Hash -ne $new){throw 'Deployment hash mismatch'}; & '.\StartAlbetros.Native5987.Bootstrap.exe' --private-check 169.254.68.168 --native5987 Champions_EU 520; if($LASTEXITCODE -ne 0){throw 'Private preflight failed'}; Write-Host 'DEPLOYMENT_PASS'} catch {if($current -eq $old){Copy-Item -LiteralPath (Join-Path $b 'Albetros.Game.exe') -Destination $dst -Force}; throw}"
++if errorlevel 1 exit /b 1
++StartAlbetros.Native5987.Bootstrap.exe --private 169.254.68.168 --native5987 Champions_EU 520
++exit /b %errorlevel%
+diff --git a/LocalStartup/Program.Native5987.cs b/LocalStartup/Program.Native5987.cs
+index 6480e90..3ed778a 100644
+--- a/LocalStartup/Program.Native5987.cs
++++ b/LocalStartup/Program.Native5987.cs
+@@ -12,7 +12,7 @@ using MySql.Data.MySqlClient;
+ partial class Program {
+  const string Db="albetros_recovery_task02_20261129", User="albetros_recovery_local";
+  const string Runtime=@"D:\CQ GPT\Albetros1.1 source";
+- const string GameHash="48B640AAD33EFE4D36C7946745935AAD060BB25936634BE669F6BB4389C71144";
++ const string GameHash="F7A512CF8DC81AAB523701008F7135FE77B5B2EA0C666D898DE04F99E278449B";
+  const string LoginHash="C70758B6BF2749F0EFBE90A7B7D4CD6AC7372CDBE817C0FE7E3A240F94B719C0";
+  const string CoreHash="039CE0925E2B49C3B93003420F7D78B460356E24379025A3C2618662CA2B5394";
+  const string ConfigHash="633A3C821F418DEC30E17C889818185D4E233C91A634ACAA4C76AA34AE0D868A";
+@@ -87,6 +87,8 @@ partial class Program {
+   info.EnvironmentVariables["ALBETROS_LOCAL_DB_PASSWORD"]=password;
+   var conn=Conn(User,password);info.EnvironmentVariables["ALBETROS_LOCAL_DB_CONNECTION"]=conn;
+   foreach(var k in new[]{"ALBETROS_NATIVE5987_ENABLED","ALBETROS_NATIVE5987_REALM","ALBETROS_NATIVE5987_CHALLENGE_SIZE"})info.EnvironmentVariables.Remove(k);
++  info.EnvironmentVariables.Remove("ALBETROS_GAME_NATIVE5987");
++  if(role=="Game"&&Realm!=null)info.EnvironmentVariables["ALBETROS_GAME_NATIVE5987"]="1";
+   if(role=="Login"&&Realm!=null){info.EnvironmentVariables["ALBETROS_NATIVE5987_ENABLED"]="1";info.EnvironmentVariables["ALBETROS_NATIVE5987_REALM"]=Realm;info.EnvironmentVariables["ALBETROS_NATIVE5987_CHALLENGE_SIZE"]=ChallengeSize;}
+   var p=new Process{StartInfo=info};
+   DataReceivedEventHandler h=(sender,e)=>{if(e.Data!=null){try{Log(role+": "+e.Data.Replace(conn,"[redacted]").Replace(password,"[redacted]"));}catch(IOException){}}};
