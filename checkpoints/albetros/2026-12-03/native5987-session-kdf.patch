@@ -1,0 +1,97 @@
+diff --git a/Albetros.Game/BlowfishExchange.cs b/Albetros.Game/BlowfishExchange.cs
+index ac7c5bf..e74affe 100644
+--- a/Albetros.Game/BlowfishExchange.cs
++++ b/Albetros.Game/BlowfishExchange.cs
+@@ -34,7 +34,12 @@ namespace Albetros.Game
+             internal void HandleNativeClientKeyPacket(string publicKey, Native5987CastCipher cryptographer)
+             {
+                 byte[] key = _keyExchange.ComputeKey(OpenSSL.BigNumber.FromHexString(publicKey));
+-                try { cryptographer.Rekey(key, _clientIv, _serverIv); }
++                try
++                {
++                    byte[] sessionKey = Native5987CastCipher.DeriveSessionKey(key);
++                    try { cryptographer.Rekey(sessionKey, _clientIv, _serverIv); }
++                    finally { Array.Clear(sessionKey, 0, sessionKey.Length); }
++                }
+                 finally { if (key != null) Array.Clear(key, 0, key.Length); }
+             }
+ 
+diff --git a/Albetros.Game/Compatibility/Native5987/Native5987CastCipher.cs b/Albetros.Game/Compatibility/Native5987/Native5987CastCipher.cs
+index 419e7d1..1e19656 100644
+--- a/Albetros.Game/Compatibility/Native5987/Native5987CastCipher.cs
++++ b/Albetros.Game/Compatibility/Native5987/Native5987CastCipher.cs
+@@ -37,6 +37,48 @@ namespace Albetros.Game
+             finally { Array.Clear(effective, 0, effective.Length); }
+         }
+ 
++        // Native5987 client uses a lowercase MD5 hex string over the C-string
++        // prefix of the DH result, then MD5 over two copies of that hex string.
++        // Protocol interoperability only; not a password hash or modern KDF.
++        internal static byte[] DeriveSessionKey(byte[] secret)
++        {
++            if (secret == null || secret.Length == 0) throw new ArgumentException("Missing DH result");
++            int length = Array.IndexOf(secret, (byte)0);
++            if (length < 0) length = secret.Length;
++            var result = new byte[64];
++            var twice = new byte[64];
++            byte[] first = null, second = null;
++            try
++            {
++                using (var md5 = System.Security.Cryptography.MD5.Create())
++                {
++                    first = md5.ComputeHash(secret, 0, length);
++                    WriteLowerHex(first, result, 0);
++                    Buffer.BlockCopy(result, 0, twice, 0, 32);
++                    Buffer.BlockCopy(result, 0, twice, 32, 32);
++                    second = md5.ComputeHash(twice);
++                    WriteLowerHex(second, result, 32);
++                }
++                return result;
++            }
++            catch { Array.Clear(result, 0, result.Length); throw; }
++            finally
++            {
++                Array.Clear(twice, 0, twice.Length);
++                if (first != null) Array.Clear(first, 0, first.Length);
++                if (second != null) Array.Clear(second, 0, second.Length);
++            }
++        }
++
++        private static void WriteLowerHex(byte[] value, byte[] target, int offset)
++        {
++            const string digits = "0123456789abcdef";
++            for (int i = 0; i < value.Length; i++)
++            {
++                target[offset + i * 2] = (byte)digits[value[i] >> 4];
++                target[offset + i * 2 + 1] = (byte)digits[value[i] & 15];
++            }
++        }
+         internal void Encrypt(byte[] buffer)
+         {
+             lock (this) Transform(buffer, encryptIv, ref encryptOffset, true);
+diff --git a/LocalStartup/Deploy-Native5987-SessionKdf.cmd b/LocalStartup/Deploy-Native5987-SessionKdf.cmd
+new file mode 100644
+index 0000000..46753b4
+--- /dev/null
++++ b/LocalStartup/Deploy-Native5987-SessionKdf.cmd
+@@ -0,0 +1,7 @@
++@echo off
++setlocal
++cd /d "D:\CQ GPT\Albetros1.1 source\LocalStartup"
++powershell.exe -NoProfile -Command "$ErrorActionPreference='Stop'; $r='D:\CQ GPT\Albetros1.1 source'; $b=Join-Path $r 'Albetros.Game\Native5987-SessionKdf-20261203'; $src=Join-Path $b 'Build\Albetros.Game.exe'; $dst=Join-Path $r 'Albetros.Game\bin\Debug\Albetros.Game.exe'; $old='DEE4C38F050838F96496F8DA37AE075644A6D3E3A9B24EC48BA5E882AE8A5515'; $new='55E34016E77553FED1C7F7183D86CEE196F6FFD14D5110FD8A5E684435296CAB'; if((Get-Process -Name 'Albetros.Game','Albetros.Login','StartAlbetros*' -ErrorAction SilentlyContinue) -or (Get-NetTCPConnection -State Listen -LocalPort 5816,9959,9960 -ErrorAction SilentlyContinue)){throw 'Stop existing Albetros launcher with Enter before deploying.'}; if((Get-FileHash -LiteralPath $src).Hash -ne $new -or (Get-FileHash -LiteralPath (Join-Path $b 'Albetros.Game.exe')).Hash -ne $old){throw 'Artifact or backup hash mismatch'}; $current=(Get-FileHash -LiteralPath $dst).Hash; if($current -ne $old -and $current -ne $new){throw 'Unexpected installed executable'}; try {if($current -eq $old){Copy-Item -LiteralPath $src -Destination $dst -Force}; if((Get-FileHash -LiteralPath $dst).Hash -ne $new){throw 'Deployment hash mismatch'}; & '.\StartAlbetros.Native5987.SessionKdf.exe' --private-check 169.254.68.168 --native5987 Champions_EU 520; if($LASTEXITCODE -ne 0){throw 'Private preflight failed'}; Write-Host 'DEPLOYMENT_PASS'} catch {if($current -eq $old){Copy-Item -LiteralPath (Join-Path $b 'Albetros.Game.exe') -Destination $dst -Force}; throw}"
++if errorlevel 1 exit /b 1
++StartAlbetros.Native5987.SessionKdf.exe --private 169.254.68.168 --native5987 Champions_EU 520
++exit /b %errorlevel%
+diff --git a/LocalStartup/Program.Native5987.cs b/LocalStartup/Program.Native5987.cs
+index 6157c15..27b4ae9 100644
+--- a/LocalStartup/Program.Native5987.cs
++++ b/LocalStartup/Program.Native5987.cs
+@@ -12,7 +12,7 @@ using MySql.Data.MySqlClient;
+ partial class Program {
+  const string Db="albetros_recovery_task02_20261129", User="albetros_recovery_local";
+  const string Runtime=@"D:\CQ GPT\Albetros1.1 source";
+- const string GameHash="DEE4C38F050838F96496F8DA37AE075644A6D3E3A9B24EC48BA5E882AE8A5515";
++ const string GameHash="55E34016E77553FED1C7F7183D86CEE196F6FFD14D5110FD8A5E684435296CAB";
+  const string LoginHash="C70758B6BF2749F0EFBE90A7B7D4CD6AC7372CDBE817C0FE7E3A240F94B719C0";
+  const string CoreHash="039CE0925E2B49C3B93003420F7D78B460356E24379025A3C2618662CA2B5394";
+  const string ConfigHash="633A3C821F418DEC30E17C889818185D4E233C91A634ACAA4C76AA34AE0D868A";
