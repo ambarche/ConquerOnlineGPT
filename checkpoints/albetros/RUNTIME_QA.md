@@ -468,3 +468,15 @@ Patch 9077f3ad1a36115345613c16845f0ce23fffb35a; fixture fa0a3ec271155170ab2b2895
 | NPC-TRAVEL-02 | Jail visit and release preserve exact balance/PK boundaries, no unauthorized debit or release | NOT_READY | PK100 discrepancy retained pending owner policy; actual NPC placement |
 | NPC-TRAVEL-03 | Cancel, invalid/modified script, unknown option, unavailable map or failed DB settlement cannot debit | NOT_READY | Actual native dialog and world integration |
 
+
+## Native5987 automatic event settlement gates — 2026-12-04
+
+Patch c4dde4275c94ca24f203876e191f79e07183b089; fixture a183529b7312b800db649409f48366b350fbf34c. Existing event owners have no independently qualified legitimate participant/account/session/public-IP contract or durable atomic reward/outcome transaction. A single non-configurable Kernel qualification gate is closed for the current source candidate, including legacy participants in those event owners. CTF, Freeze War winner/participation, Infection and TDM automatic EXP settlement withheld; ArenaQualifier points/wins/losses/rank writes and ranked result announcement withheld; Guild War incumbent ownership/status preserved and round reset scheduled without assigning new winner. Existing cleanup, revival, match close, exit, healing and round reset paths retained. Empty GuildScores and absent CurrentWinner handled. Regular EXP owner unchanged. Existing native FlameLit denial unchanged. This is a deliberate fail-closed source change, NOT completed event reward functionality; no new reward formulas, participant legitimacy policy or parallel system. 11/11 NEW isolated checks PASS with extracted actual changed methods and domain doubles (not live events); prior 925 historical checks not rerun, 936 cumulative. Fixture SHA256 F451C8973A7DA46E8C705C8C2D06A75333CD6D7DFB027A8D36D6BE1EF34EEDEF. Source hash verification and git apply --check PASS; game/launcher binaries unchanged. Real participant legitimacy, atomic reward/outcome persistence, legacy/mixed-client acceptance, replay and cleanup integration remain NOT_READY.
+
+| Stable ID | Expected outcome | Runtime result | Notes |
+|---|---|---|---|
+| EVENT-GATE-01 | CTF, Freeze War, Infection and TDM with unqualified participants withhold automatic EXP and still complete cleanup | NOT_READY | Actual scheduler, world, legitimate/test account separation |
+| EVENT-GATE-02 | Arena unqualified match does not modify points/wins/losses or announce a ranked result; players exit and heal | NOT_READY | Actual match, DB and client |
+| EVENT-GATE-03 | Guild War unqualified/empty round preserves incumbent, no new title/winner, reset succeeds with or without incumbent | NOT_READY | Actual scheduler/world/persistence |
+| EVENT-GATE-04 | Legitimate participants and replay-safe atomic settlement qualified before enabling event rewards | NOT_READY | No approved complete legitimacy or settlement owner yet; gate stays closed |
+
