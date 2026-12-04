@@ -544,3 +544,16 @@ Patch cd2ad09ad08f72d6f1204b0928639b72104cb67b; fixture 0b9eec69abef8a49be4aebf6
 | NPC-RESET-01 | NPC4610 cannot reset ordinary or unqualified characters, including legacy | NOT_READY | Actual dispatcher; test account identity and atomic Level/EXP/attribute reset remain unqualified |
 
 Next exact action: inspect remaining original quest/property/guild/proficiency writers against existing transaction and character owners; preserve prior patches. Prioritize concrete reachable compound writers and close source integration gaps before further runtime admission. NPC4610 reset, event settlement, live schema and integrated game acceptance remain gated.
+
+
+## Native5987 atomic barber — 2026-12-04
+
+Patch eb33cb812946a9f3710987c52fe6a381d5adcd0d; fixture 35b7be58fbeb3fc0e5a956913f83a8ad77453cc9. NPC10002 exact original script SHA256 BDB1645270215EAE03F7F615BF5B2D67F39652BC6C67CF994F5075DD3AD5F6D7; 51 advertised styles, including repair of advertised option64/style74 (original writer mistakenly used unadvertised 65). Preserve hair color, original free execution (script's tutorial price text conflicts with zero debit), original menu and existing native session/range/exclusive owner. Character Hair CAS and readback in existing Serializable Currency/ClassNpcChange owner; no new currency change, no second queued Hair setter write, publish existing Hair update after commit. Same-style no-op readback; stale/overflow/invalid state rejects; uncertainty quarantines. Native NPC only; other hair/color writers and legacy unchanged. 85/85 new isolated checks PASS, 8 unused fixture-field warnings, no errors; prior 1189 not rerun, 1274 cumulative. Backup Native5987-Barber-20261204, git apply --check and active source hashes verified. Fixture SHA256 23A22A8605AA7E40364F596F3F77F6D0F5198025AA5A262ADCD10DFA98FB2B5B. No full build, live DB changes, deployment or actual client acceptance.
+
+| Stable ID | Expected outcome | Runtime result | Notes |
+|---|---|---|---|
+| NPC-BARBER-01 | Original 51 advertised styles preserve hair color and balances; option64 selects 74; 65 rejected | NOT_READY | Actual native menu/packet, asset availability and provider |
+| NPC-BARBER-02 | DB compare/readback, rollback and same-style no-op preserve consistent state; uncertain outcome quarantines | NOT_READY | Actual DB, concurrent save and relog |
+| NPC-BARBER-03 | Invalid script, option, owner or range cannot mutate Hair | NOT_READY | Integrated native dispatcher |
+
+Historical recovery snapshot confirms proficiency InnoDB without unique Owner/ID, guild/guildattr MyISAM. Guild creation currently creates guild/membership before debit; donation modifies treasury before debit; disband uses independent writes. Real current schema, mixed writers and guild publication owner remain unqualified. No live migration performed.
