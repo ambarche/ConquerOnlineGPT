@@ -1,0 +1,49 @@
+diff --git a/Albetros.Game/Packet/Items/[1009] Item.cs b/Albetros.Game/Packet/Items/[1009] Item.cs
+index e38abde..ec32f08 100644
+--- a/Albetros.Game/Packet/Items/[1009] Item.cs	
++++ b/Albetros.Game/Packet/Items/[1009] Item.cs	
+@@ -128,13 +128,23 @@ namespace Albetros.Game.Packet
+             uint action = BitConverter.ToUInt32(legacy, 12);
+             if (action != (uint)ItemAction.Remove && action != (uint)ItemAction.Equip &&
+                 action != (uint)ItemAction.Unequip && action != (uint)ItemAction.QueryMoneySaved &&
+-                action != (uint)ItemAction.Durability) return null;
++                action != (uint)ItemAction.Durability && action != (uint)ItemAction.DisplayGears) return null;
++            bool display = action == (uint)ItemAction.DisplayGears;
++            if (display && (BitConverter.ToUInt32(legacy, 4) == 0 || BitConverter.ToUInt32(legacy, 8) > 1)) return null;
+             var frame = new byte[100];
+             Buffer.BlockCopy(BitConverter.GetBytes((ushort)92), 0, frame, 0, 2);
+             Buffer.BlockCopy(legacy, 2, frame, 2, 2);
+             Buffer.BlockCopy(BitConverter.GetBytes(tick), 0, frame, 4, 4);
+             Buffer.BlockCopy(legacy, 4, frame, 8, 8);
+             Buffer.BlockCopy(BitConverter.GetBytes((ushort)action), 0, frame, 16, 2);
++            if (display)
++            {
++                // Pinned 5987 receiver action 46; legacy accessory order is reversed.
++                Buffer.BlockCopy(legacy, 32, frame, 36, 36);
++                Buffer.BlockCopy(legacy, 72, frame, 72, 4);
++                Buffer.BlockCopy(legacy, 68, frame, 76, 4);
++                Buffer.BlockCopy(legacy, 76, frame, 80, 8);
++            }
+             return frame;
+         }
+ 
+diff --git a/Albetros.Game/Structures/Equipment.cs b/Albetros.Game/Structures/Equipment.cs
+index 49e6067..f71b05e 100644
+--- a/Albetros.Game/Structures/Equipment.cs
++++ b/Albetros.Game/Structures/Equipment.cs
+@@ -837,7 +837,14 @@ namespace Albetros.Game
+                     //if (Steed != null) msg.Gear14 = Steed.UniqueID;
+                     if (AccessoryR != null) msg.Gear15 = AccessoryR.UniqueID;
+                     if (AccessoryL != null) msg.Gear16 = AccessoryL.UniqueID;
+-                    if (Crop != null) msg.Gear17 = Crop.UniqueID;
++                    if (Owner.UsesNative5987Game)
++                    {
++                        // Server swap transactions move active items into main slots.
++                        msg.Data1 = 0;
++                        if (SteedArmor != null) msg.Gear17 = SteedArmor.UniqueID;
++                        if (Crop != null) msg.Gear18 = Crop.UniqueID;
++                    }
++                    else if (Crop != null) msg.Gear17 = Crop.UniqueID;
+ 
+                     Owner.Send(msg);
+                 }
