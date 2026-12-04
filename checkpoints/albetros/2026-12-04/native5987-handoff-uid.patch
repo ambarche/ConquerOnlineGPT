@@ -1,0 +1,48 @@
+diff --git a/Albetros/Database/Repositories/AccountRepository.cs b/Albetros/Database/Repositories/AccountRepository.cs
+index 2417a2f..7b95dae 100644
+--- a/Albetros/Database/Repositories/AccountRepository.cs
++++ b/Albetros/Database/Repositories/AccountRepository.cs
+@@ -29,6 +29,19 @@ namespace Albetros.Core.Database.Repositories
+                    account.Timestamp != 0 && now >= account.Timestamp &&
+                    now - account.Timestamp <= 10u && IsLoginPermission(account.Permission);
+         }
++        // The historical primary key is (UID, username), not UID alone.
++        // Check scalar rows before NHibernate materializes an entity keyed by UID.
++        // Caller holds a Serializable transaction through handoff commit.
++        private static DbAccount LockUniqueAccount(ISession session, uint uid)
++        {
++            if (uid == 0 || uid > Int32.MaxValue) return null;
++            var rows = session.CreateSQLQuery("SELECT UID FROM accounts WHERE UID=:uid LIMIT 2 FOR UPDATE")
++                .AddScalar("UID", NHibernateUtil.Int32)
++                .SetInt32("uid", (int)uid).List<int>();
++            if (rows == null || rows.Count != 1 || rows[0] != (int)uid) return null;
++            return session.Get<DbAccount>(uid, LockMode.Upgrade);
++        }
++
+         // Caller has verified credentials. Recheck under transactional row lock.
+         public bool TryIssueHandoff(DbAccount verified, out uint token)
+         {
+@@ -36,9 +49,9 @@ namespace Albetros.Core.Database.Repositories
+             if (verified == null || verified.UID == 0 ||
+                 !IsLoginPermission(verified.Permission)) return false;
+             using (var session = NHibernateHelper.OpenSession())
+-            using (var tx = session.BeginTransaction())
++            using (var tx = session.BeginTransaction(System.Data.IsolationLevel.Serializable))
+             {
+-                var current = session.Get<DbAccount>(verified.UID, LockMode.Upgrade);
++                var current = LockUniqueAccount(session, verified.UID);
+                 if (current == null || !IsLoginPermission(current.Permission) ||
+                     !String.Equals(current.Password, verified.Password, StringComparison.Ordinal) ||
+                     !String.Equals(current.Username, verified.Username, StringComparison.Ordinal))
+@@ -59,9 +72,9 @@ namespace Albetros.Core.Database.Repositories
+             permission = PlayerPermission.Error;
+             if (uid == 0 || token == 0 || token > Int32.MaxValue) return false;
+             using (var session = NHibernateHelper.OpenSession())
+-            using (var tx = session.BeginTransaction())
++            using (var tx = session.BeginTransaction(System.Data.IsolationLevel.Serializable))
+             {
+-                var current = session.Get<DbAccount>(uid, LockMode.Upgrade);
++                var current = LockUniqueAccount(session, uid);
+                 if (!MatchesHandoff(current, uid, token, Albetros.Core.Common.UnixTimestamp))
+                     return false;
+                 var allowed = current.Permission;
