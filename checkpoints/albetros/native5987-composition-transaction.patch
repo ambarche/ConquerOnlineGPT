@@ -1,0 +1,224 @@
+diff --git a/Albetros.Game/Database/Database.cs b/Albetros.Game/Database/Database.cs
+index 4fe929f..0c072cc 100644
+--- a/Albetros.Game/Database/Database.cs
++++ b/Albetros.Game/Database/Database.cs
+@@ -606,14 +606,38 @@ namespace Albetros.Game
+         }
+ 
+ 
++        // Attribute change travels with its target and consumed materials in InventoryWrite.
++        internal sealed class CompositionChange
++        {
++            internal readonly byte OldPlus, Plus;
++            internal readonly uint OldProgress, OldSocketProgress, Progress, SocketProgress;
++            internal CompositionChange(Structures.ItemInfo item, byte plus, uint progress, uint socketProgress)
++            {
++                OldPlus = item.Plus; OldProgress = item.Composition; OldSocketProgress = item.SocketProgress;
++                Plus = plus; Progress = progress; SocketProgress = socketProgress;
++            }
++            internal bool Matches(Structures.ItemInfo item)
++            {
++                return item.Plus == OldPlus && item.Composition == OldProgress &&
++                    item.SocketProgress == OldSocketProgress;
++            }
++            internal bool Valid(Structures.ItemInfo item)
++            {
++                return Matches(item) && Plus >= OldPlus && Plus <= 9 &&
++                    (Plus != OldPlus || Progress != OldProgress || SocketProgress != OldSocketProgress);
++            }
++        }
++
+         internal sealed class InventoryWrite
+         {
+             internal readonly Structures.ItemInfo Item;
+             internal readonly ushort Expected;
+             internal readonly ushort? Next;
+             internal readonly bool Insert;
+-            internal InventoryWrite(Structures.ItemInfo item, ushort expected, ushort? next, bool insert = false)
+-            { Item = item; Expected = expected; Next = next; Insert = insert; }
++            internal readonly CompositionChange Composition;
++            internal InventoryWrite(Structures.ItemInfo item, ushort expected, ushort? next, bool insert = false,
++                CompositionChange composition = null)
++            { Item = item; Expected = expected; Next = next; Insert = insert; Composition = composition; }
+         }
+ 
+         internal static bool ValidInventoryWrites(IDictionary<uint, ushort> rows, InventoryWrite[] writes)
+@@ -630,14 +654,19 @@ namespace Albetros.Game
+                 ushort amount;
+                 if (write.Insert)
+                 {
+-                    if (write.Expected != 0 || !write.Next.HasValue || rows.ContainsKey(write.Item.UniqueID)) return false;
++                    if (write.Expected != 0 || !write.Next.HasValue || rows.ContainsKey(write.Item.UniqueID) ||
++                        write.Composition != null) return false;
+                     count++;
+                 }
+                 else
+                 {
+                     if (!rows.TryGetValue(write.Item.UniqueID, out amount) || amount != write.Expected ||
+                         write.Item.Amount != write.Expected) return false;
+-                    if (!write.Next.HasValue) count--;
++                    if (write.Composition != null)
++                    {
++                        if (write.Next != write.Expected || !write.Composition.Valid(write.Item)) return false;
++                    }
++                    else if (!write.Next.HasValue) count--;
+                     else if (write.Next.Value == 0 || write.Next.Value == write.Expected) return false;
+                 }
+             }
+@@ -693,6 +722,7 @@ namespace Albetros.Game
+                         rows.Any(r => !expectedRows.ContainsKey(r.Key) || expectedRows[r.Key] != r.Value) ||
+                         !ValidInventoryWrites(rows, writes))
+                         throw new InvalidOperationException("Inventory write precondition failed");
++                    bool compareAttributes = currency != null || writes.Any(w => w.Composition != null);
+                     foreach (var w in writes.OrderBy(w => w.Item.UniqueID))
+                     {
+                         c.Parameters.Clear();
+@@ -704,7 +734,7 @@ namespace Albetros.Game
+                             BindItemParameter(c, "@id", w.Item.StaticID);
+                             BindItemParameter(c, "@expected", w.Expected);
+                             string where = " WHERE Owner=@owner AND UID=@uid AND ID=@id AND Position=0 AND Amount=@expected";
+-                            if (currency != null)
++                            if (compareAttributes)
+                             {
+                                 BindItemParameter(c, "@dura", w.Item.CurrentDura);
+                                 BindItemParameter(c, "@maxDura", w.Item.MaximumDura);
+@@ -720,7 +750,14 @@ namespace Albetros.Game
+                                     " AND Plus=@plus AND Minus=@minus AND Enchant=@enchant AND Soc1=@soc1 AND Soc2=@soc2" +
+                                     " AND Color=@color AND SocketProgress=@socketProgress AND Progress=@progress";
+                             }
+-                            if (w.Next.HasValue)
++                            if (w.Composition != null)
++                            {
++                                BindItemParameter(c, "@newPlus", w.Composition.Plus);
++                                BindItemParameter(c, "@newProgress", w.Composition.Progress);
++                                BindItemParameter(c, "@newSocketProgress", w.Composition.SocketProgress);
++                                c.CommandText = "UPDATE Items SET Plus=@newPlus,Progress=@newProgress,SocketProgress=@newSocketProgress" + where;
++                            }
++                            else if (w.Next.HasValue)
+                             {
+                                 BindItemParameter(c, "@next", w.Next.Value);
+                                 c.CommandText = "UPDATE Items SET Amount=@next" + where;
+@@ -737,6 +774,13 @@ namespace Albetros.Game
+                             BindItemParameter(c, "@id", w.Item.StaticID);
+                             BindItemParameter(c, "@next", w.Next.Value);
+                             c.CommandText += " AND ID=@id AND Position=0 AND Amount=@next";
++                            if (w.Composition != null)
++                            {
++                                BindItemParameter(c, "@newPlus", w.Composition.Plus);
++                                BindItemParameter(c, "@newProgress", w.Composition.Progress);
++                                BindItemParameter(c, "@newSocketProgress", w.Composition.SocketProgress);
++                                c.CommandText += " AND Plus=@newPlus AND Progress=@newProgress AND SocketProgress=@newSocketProgress";
++                            }
+                         }
+                         if (Convert.ToInt64(c.ExecuteScalar()) != (w.Next.HasValue ? 1 : 0))
+                             throw new InvalidOperationException("Inventory readback conflict");
+diff --git a/Albetros.Game/Handlers/Items/Composition.cs b/Albetros.Game/Handlers/Items/Composition.cs
+index f965d49..4b692c5 100644
+--- a/Albetros.Game/Handlers/Items/Composition.cs
++++ b/Albetros.Game/Handlers/Items/Composition.cs
+@@ -7,8 +7,54 @@ namespace Albetros.Game
+ {
+     public partial class Handler
+     {
++        // Reuse the original composition table; active Classic ceiling is +9.
++        // Do not infer new wire layouts or activate unsupported modes here.
++        internal static bool TryPlanNativeComposition(Structures.ItemInfo main, Structures.ItemInfo minor,
++            byte mode, out Database.CompositionChange change)
++        {
++            change = null;
++            if (main == null || minor == null || main.UniqueID == minor.UniqueID ||
++                main.Location != 0 || minor.Location != 0 || !main.ItemtypeData.HasValue || !minor.ItemtypeData.HasValue ||
++                main.Free || main.Locked || main.Suspicious || minor.Free || minor.Locked || minor.Suspicious ||
++                main.Plus >= 9 || minor.Plus == 0 || minor.Plus > 9) return false;
++            bool stone = minor.StaticID >= 730001 && minor.StaticID <= 730009 &&
++                minor.Plus == minor.StaticID % 10;
++            if (mode == 3)
++            {
++                if (main.StaticID != 300000 || minor.StaticID != 300000) return false;
++            }
++            else if (mode == 0 || mode == 2)
++            {
++                if (Calculations.Items.ItemPosition(main.StaticID) == 0 || main.StaticID == 300000 ||
++                    (!stone && (Calculations.Items.TypeOfItem(main.StaticID) != Calculations.Items.TypeOfItem(minor.StaticID) ||
++                    Calculations.Items.ItemPosition(main.StaticID) != Calculations.Items.ItemPosition(minor.StaticID)))) return false;
++            }
++            else return false;
++            ulong progress = (ulong)main.Composition + CompositionPoints(minor.Plus);
++            if (progress > uint.MaxValue) return false;
++            byte plus = main.Plus;
++            while (plus < 9 && progress >= PlusRequirements(plus))
++            {
++                progress -= PlusRequirements(plus);
++                plus++;
++            }
++            uint socket = main.SocketProgress;
++            if (mode == 3)
++            {
++                uint c1 = main.SocketProgress, c2 = minor.SocketProgress;
++                int b = (int)Math.Floor(0.9 * (c1 & 255)) + (int)Math.Floor(0.1 * (c2 & 255));
++                int g = (int)Math.Floor(0.9 * ((c1 >> 8) & 255)) + (int)Math.Floor(0.1 * ((c2 >> 8) & 255));
++                int r = (int)Math.Floor(0.9 * ((c1 >> 16) & 255)) + (int)Math.Floor(0.1 * ((c2 >> 16) & 255));
++                socket = (uint)(b | (g << 8) | (r << 16));
++            }
++            change = new Database.CompositionChange(main, plus, (uint)progress, socket);
++            return change.Valid(main);
++        }
++
+         public static void CompositionHandler(byte[] packet, Player user)
+         {
++            // The legacy 2036 offsets are not a qualified native contract.
++            if (user.UsesNative5987Game) return;
+             uint MainUID = BitConverter.ToUInt32(packet, 8),//Gets MainItem UID
+                                              MinorUID = BitConverter.ToUInt32(packet, 12);//Gets Contribution UID
+             if (!user.Inventory.ContainsKey(MainUID))
+diff --git a/Albetros.Game/Objects/Player.cs b/Albetros.Game/Objects/Player.cs
+index 484ad81..0185973 100644
+--- a/Albetros.Game/Objects/Player.cs
++++ b/Albetros.Game/Objects/Player.cs
+@@ -1237,7 +1237,7 @@ namespace Albetros.Game
+                             }
+                             else if (!Inventory.TryGetValue(w.Item.UniqueID, out current) ||
+                                 !object.ReferenceEquals(current, w.Item) || current.Amount != w.Expected ||
+-                                current.Location != 0)
++                                current.Location != 0 || (w.Composition != null && !w.Composition.Matches(current)))
+                                 throw new InvalidOperationException("Inventory changed before publication");
+                         }
+                         foreach (var w in writes)
+@@ -1249,6 +1249,12 @@ namespace Albetros.Game
+                             else
+                             {
+                                 w.Item.Amount = w.Next.Value;
++                                if (w.Composition != null)
++                                {
++                                    w.Item.Plus = w.Composition.Plus;
++                                    w.Item.Composition = w.Composition.Progress;
++                                    w.Item.SocketProgress = w.Composition.SocketProgress;
++                                }
+                                 if (w.Insert) Inventory.Add(w.Item.UniqueID, w.Item);
+                             }
+                         }
+@@ -1358,6 +1364,24 @@ namespace Albetros.Game
+             }, () => currency);
+         }
+ 
++        // Candidate domain writer only. Native2036 wire admission remains disabled.
++        internal bool TryNativeComposition(uint mainUid, uint minorUid, byte mode)
++        {
++            return CommitNativeInventoryWrites(() =>
++            {
++                Structures.ItemInfo main, minor;
++                if (!Alive || mainUid == minorUid || !Inventory.TryGetValue(mainUid, out main) ||
++                    !Inventory.TryGetValue(minorUid, out minor)) return null;
++                Database.CompositionChange change;
++                if (!Handler.TryPlanNativeComposition(main, minor, mode, out change)) return null;
++                return new[] {
++                    new Database.InventoryWrite(main, main.Amount, main.Amount, false, change),
++                    new Database.InventoryWrite(minor, minor.Amount,
++                        minor.Amount > 1 ? (ushort?)(minor.Amount - 1) : null)
++                };
++            });
++        }
++
+         internal bool InsertNativeInventoryItem(Structures.ItemInfo item)
+         {
+             return CommitNativeInventoryWrites(() =>
