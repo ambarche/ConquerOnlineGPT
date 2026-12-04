@@ -1,0 +1,330 @@
+diff --git a/Albetros.Game/Database/Database.cs b/Albetros.Game/Database/Database.cs
+index 9937096..4fe929f 100644
+--- a/Albetros.Game/Database/Database.cs
++++ b/Albetros.Game/Database/Database.cs
+@@ -371,6 +371,39 @@ namespace Albetros.Game
+             return money <= (uint)Albetros.Core.Common.MAX_USERMONEY && cp <= int.MaxValue;
+         }
+ 
++        internal sealed class CurrencyWrite
++        {
++            internal readonly uint OldMoney, OldCp, Money, Cp;
++            internal CurrencyWrite(uint oldMoney, uint oldCp, uint money, uint cp)
++            { OldMoney = oldMoney; OldCp = oldCp; Money = money; Cp = cp; }
++            internal bool Valid { get { return ValidNativeCurrency(OldMoney, OldCp) && ValidNativeCurrency(Money, Cp); } }
++        }
++
++        // Caller owns the transaction and has bound @owner. Never commits here.
++        private static void LockCurrencySnapshot(System.Data.IDbCommand c, CurrencyWrite w)
++        {
++            c.CommandText = "SELECT Money,CP FROM Characters WHERE UID=@owner FOR UPDATE";
++            using (var r = c.ExecuteReader())
++                if (!r.Read() || Convert.ToUInt32(r.GetValue(0)) != w.OldMoney ||
++                    Convert.ToUInt32(r.GetValue(1)) != w.OldCp || r.Read())
++                    throw new InvalidOperationException("Currency snapshot mismatch");
++        }
++
++        private static void WriteCurrencySnapshot(System.Data.IDbCommand c, CurrencyWrite w)
++        {
++            BindItemParameter(c, "@oldMoney", w.OldMoney);
++            BindItemParameter(c, "@oldCp", w.OldCp);
++            BindItemParameter(c, "@money", w.Money);
++            BindItemParameter(c, "@cp", w.Cp);
++            if (w.Money != w.OldMoney || w.Cp != w.OldCp)
++            {
++                c.CommandText = "UPDATE Characters SET Money=@money,CP=@cp WHERE UID=@owner AND Money=@oldMoney AND CP=@oldCp";
++                if (c.ExecuteNonQuery() != 1) throw new InvalidOperationException("Currency write conflict");
++            }
++            c.CommandText = "SELECT COUNT(*) FROM Characters WHERE UID=@owner AND Money=@money AND CP=@cp";
++            if (Convert.ToInt64(c.ExecuteScalar()) != 1) throw new InvalidOperationException("Currency readback mismatch");
++        }
++
+         internal static ItemMoveResult ExecuteCurrencyTransaction(System.Data.IDbConnection connection,
+             uint owner, uint oldMoney, uint oldCp, uint money, uint cp, Func<bool> owns)
+         {
+@@ -390,25 +423,10 @@ namespace Albetros.Game
+                     tx = connection.BeginTransaction(System.Data.IsolationLevel.Serializable);
+                     c.Transaction = tx;
+                     BindItemParameter(c, "@owner", owner);
+-                    c.CommandText = "SELECT Money,CP FROM Characters WHERE UID=@owner FOR UPDATE";
+-                    using (var r = c.ExecuteReader())
+-                    {
+-                        if (!r.Read() || Convert.ToUInt32(r.GetValue(0)) != oldMoney ||
+-                            Convert.ToUInt32(r.GetValue(1)) != oldCp || r.Read())
+-                            throw new InvalidOperationException("Currency snapshot mismatch");
+-                    }
++                    var change = new CurrencyWrite(oldMoney, oldCp, money, cp);
++                    LockCurrencySnapshot(c, change);
+                     if (!owns()) throw new InvalidOperationException("Currency owner changed");
+-                    BindItemParameter(c, "@oldMoney", oldMoney);
+-                    BindItemParameter(c, "@oldCp", oldCp);
+-                    BindItemParameter(c, "@money", money);
+-                    BindItemParameter(c, "@cp", cp);
+-                    if (money != oldMoney || cp != oldCp)
+-                    {
+-                        c.CommandText = "UPDATE Characters SET Money=@money,CP=@cp WHERE UID=@owner AND Money=@oldMoney AND CP=@oldCp";
+-                        if (c.ExecuteNonQuery() != 1) throw new InvalidOperationException("Currency write conflict");
+-                    }
+-                    c.CommandText = "SELECT COUNT(*) FROM Characters WHERE UID=@owner AND Money=@money AND CP=@cp";
+-                    if (Convert.ToInt64(c.ExecuteScalar()) != 1) throw new InvalidOperationException("Currency readback mismatch");
++                    WriteCurrencySnapshot(c, change);
+                 }
+                 if (!owns()) throw new InvalidOperationException("Currency owner changed before commit");
+                 committing = true;
+@@ -638,10 +656,12 @@ namespace Albetros.Game
+         }
+ 
+         internal static ItemMoveResult ExecuteInventoryTransaction(System.Data.IDbConnection connection,
+-            uint owner, IDictionary<uint, ushort> expectedRows, InventoryWrite[] writes, Func<bool> owns)
++            uint owner, IDictionary<uint, ushort> expectedRows, InventoryWrite[] writes, Func<bool> owns,
++            CurrencyWrite currency = null)
+         {
+             if (connection == null || owner == 0 || writes == null || writes.Length == 0 ||
+-                writes.Length > 41 || owns == null || !owns()) return ItemMoveResult.Rejected;
++                writes.Length > 41 || owns == null || !owns() || (currency != null && !currency.Valid))
++                return ItemMoveResult.Rejected;
+             writes = (InventoryWrite[])writes.Clone();
+             System.Data.IDbTransaction tx = null;
+             bool committing = false;
+@@ -660,6 +680,7 @@ namespace Albetros.Game
+                     var id = c.ExecuteScalar();
+                     if (id == null || id == DBNull.Value || Convert.ToUInt32(id) != owner)
+                         throw new InvalidOperationException("Missing inventory owner");
++                    if (currency != null) LockCurrencySnapshot(c, currency);
+                     c.CommandText = "SELECT UID,Amount FROM Items WHERE Owner=@owner AND Position=0 ORDER BY UID FOR UPDATE";
+                     var rows = new Dictionary<uint, ushort>();
+                     using (var r = c.ExecuteReader())
+@@ -682,7 +703,23 @@ namespace Albetros.Game
+                             BindItemParameter(c, "@uid", w.Item.UniqueID);
+                             BindItemParameter(c, "@id", w.Item.StaticID);
+                             BindItemParameter(c, "@expected", w.Expected);
+-                            const string where = " WHERE Owner=@owner AND UID=@uid AND ID=@id AND Position=0 AND Amount=@expected";
++                            string where = " WHERE Owner=@owner AND UID=@uid AND ID=@id AND Position=0 AND Amount=@expected";
++                            if (currency != null)
++                            {
++                                BindItemParameter(c, "@dura", w.Item.CurrentDura);
++                                BindItemParameter(c, "@maxDura", w.Item.MaximumDura);
++                                BindItemParameter(c, "@plus", w.Item.Plus);
++                                BindItemParameter(c, "@minus", w.Item.Bless);
++                                BindItemParameter(c, "@enchant", w.Item.Enchant);
++                                BindItemParameter(c, "@soc1", w.Item.Gem1);
++                                BindItemParameter(c, "@soc2", w.Item.Gem2);
++                                BindItemParameter(c, "@color", w.Item.Color);
++                                BindItemParameter(c, "@socketProgress", w.Item.SocketProgress);
++                                BindItemParameter(c, "@progress", w.Item.Composition);
++                                where += " AND Locked=0 AND Suspicious=0 AND Free=0 AND Dura=@dura AND MaxDura=@maxDura" +
++                                    " AND Plus=@plus AND Minus=@minus AND Enchant=@enchant AND Soc1=@soc1 AND Soc2=@soc2" +
++                                    " AND Color=@color AND SocketProgress=@socketProgress AND Progress=@progress";
++                            }
+                             if (w.Next.HasValue)
+                             {
+                                 BindItemParameter(c, "@next", w.Next.Value);
+@@ -704,6 +741,12 @@ namespace Albetros.Game
+                         if (Convert.ToInt64(c.ExecuteScalar()) != (w.Next.HasValue ? 1 : 0))
+                             throw new InvalidOperationException("Inventory readback conflict");
+                     }
++                    if (currency != null)
++                    {
++                        c.Parameters.Clear();
++                        BindItemParameter(c, "@owner", owner);
++                        WriteCurrencySnapshot(c, currency);
++                    }
+                 }
+                 if (!owns()) throw new InvalidOperationException("Inventory owner changed");
+                 committing = true;
+diff --git a/Albetros.Game/Handlers/Items/Shops.cs b/Albetros.Game/Handlers/Items/Shops.cs
+index 1eeb017..42d08a4 100644
+--- a/Albetros.Game/Handlers/Items/Shops.cs
++++ b/Albetros.Game/Handlers/Items/Shops.cs
+@@ -41,7 +41,14 @@ namespace Albetros.Game
+             ILocatableObject pull = user.Map.Search<Npc>(packet.Id);
+             if (pull is Npc)
+             {
+-                Npc role = pull as Npc;                
++                Npc role = pull as Npc;
++                if (user.UsesNative5987Game)
++                {
++                    if (!user.Alive || !ShopFile.Shops.ContainsKey(packet.Id) ||
++                        Calculations.Movement.Distance(user.X, user.Y, role.Location.X, role.Location.Y) > 18) return;
++                    user.TryNativeShopSell(packet.Data1);
++                    return;
++                }
+                 if (packet.Id != 2888)
+                     if (role != null && Calculations.Movement.Distance(user.X, user.Y, role.Location.X, role.Location.Y) > 18)
+                         return;
+@@ -74,6 +81,10 @@ namespace Albetros.Game
+                         return;
+             }
+ 
++            if (user.UsesNative5987Game && (!(pull is Npc) || !user.Alive ||
++                Calculations.Movement.Distance(user.X, user.Y, ((Npc)pull).Location.X, ((Npc)pull).Location.Y) > 18))
++                return;
++
+             ShopFile.Shop shop = new ShopFile.Shop();
+             if (ShopFile.Shops.TryGetValue(packet.Id, out shop))
+             {
+@@ -95,6 +106,14 @@ namespace Albetros.Game
+                     if (!TryShopCost(iteminfo.EMoneyPrice, amount, user.Inventory.Count, out cpCost)) return;
+                 }
+                 else return;
++                if (user.UsesNative5987Game)
++                {
++                    bool cp = shop.MoneyType == ShopFile.MoneyType.ConquerPoints;
++                    byte plus = cp && iteminfo.Id >= 730001 && iteminfo.Id <= 730008 ?
++                        (byte)(iteminfo.Id % 10) : (byte)0;
++                    user.TryNativeShopBuy(iteminfo.Id, amount, cp, cp ? iteminfo.EMoneyPrice : iteminfo.Price, plus);
++                    return;
++                }
+                 switch (shop.MoneyType)
+                 {
+                     case ShopFile.MoneyType.Gold: 
+diff --git a/Albetros.Game/Objects/Player.cs b/Albetros.Game/Objects/Player.cs
+index d35221e..484ad81 100644
+--- a/Albetros.Game/Objects/Player.cs
++++ b/Albetros.Game/Objects/Player.cs
+@@ -1190,7 +1190,7 @@ namespace Albetros.Game
+         #region Items
+         // Serializes the migrated native inventory writers with session save.
+         // Other legacy mutation owners must still be migrated before new wire admission.
+-        private bool CommitNativeInventoryWrites(Func<Database.InventoryWrite[]> plan)
++        private bool CommitNativeInventoryWrites(Func<Database.InventoryWrite[]> plan, Func<Database.CurrencyWrite> currencyPlan = null)
+         {
+             lock (persistenceGate)
+             {
+@@ -1199,6 +1199,9 @@ namespace Albetros.Game
+                 if (!owns()) return false;
+                 var writes = plan();
+                 if (writes == null || writes.Length == 0) return false;
++                var currency = currencyPlan == null ? null : currencyPlan();
++                if (currencyPlan != null && (!nativeCurrencyLoaded || currency == null || !currency.Valid ||
++                    currency.OldMoney != _money || currency.OldCp != _cp)) return false;
+                 var rows = Inventory.Values.ToDictionary(i => i.UniqueID, i => i.Amount);
+                 if (!Database.ValidInventoryWrites(rows, writes)) return false;
+                 foreach (var w in writes)
+@@ -1213,7 +1216,7 @@ namespace Albetros.Game
+                     var cs = new MySql.Data.MySqlClient.MySqlConnectionStringBuilder((string)MySqlHandler.Connections.Argument);
+                     cs.ConnectionTimeout = 5;
+                     using (var c = new MySql.Data.MySqlClient.MySqlConnection(cs.ConnectionString))
+-                        result = Database.ExecuteInventoryTransaction(c, UID, rows, writes, owns);
++                        result = Database.ExecuteInventoryTransaction(c, UID, rows, writes, owns, currency);
+                 }
+                 catch (Exception) { result = Database.ItemMoveResult.Indeterminate; }
+                 if (result == Database.ItemMoveResult.Rejected) return false;
+@@ -1221,7 +1224,8 @@ namespace Albetros.Game
+                 {
+                     try
+                     {
+-                        if (!owns() || Inventory.Count != rows.Count ||
++                        if (!owns() || (currency != null && (_money != currency.OldMoney || _cp != currency.OldCp)) ||
++                            Inventory.Count != rows.Count ||
+                             Inventory.Values.Any(i => i.Location != 0 || !rows.ContainsKey(i.UniqueID) || rows[i.UniqueID] != i.Amount))
+                             throw new InvalidOperationException("Inventory publication state changed");
+                         foreach (var w in writes)
+@@ -1248,6 +1252,11 @@ namespace Albetros.Game
+                                 if (w.Insert) Inventory.Add(w.Item.UniqueID, w.Item);
+                             }
+                         }
++                        if (currency != null)
++                        {
++                            _money = currency.Money;
++                            _cp = currency.Cp;
++                        }
+                     }
+                     catch (Exception) { result = Database.ItemMoveResult.Indeterminate; }
+                 }
+@@ -1257,6 +1266,11 @@ namespace Albetros.Game
+                     Console.WriteLine("NATIVE_INVENTORY_QUARANTINED");
+                     return false;
+                 }
++                if (currency != null)
++                {
++                    if (currency.OldMoney != currency.Money) Send(Packet.UpdatePacket.Create(UID, UpdateType.Money, currency.Money));
++                    if (currency.OldCp != currency.Cp) Send(Packet.UpdatePacket.Create(UID, UpdateType.CP, currency.Cp));
++                }
+                 foreach (var w in writes)
+                 {
+                     if (!w.Next.HasValue)
+@@ -1267,6 +1281,83 @@ namespace Albetros.Game
+             }
+         }
+ 
++        // Only equivalent stackable items may share a purchased stack.
++        private static bool SameNativeShopStack(Structures.ItemInfo a, Structures.ItemInfo b)
++        {
++            return a.StaticID == b.StaticID && a.Location == 0 && a.Amount > 0 &&
++                !a.Free && !a.Locked && !a.Suspicious && a.LockedTime == 0 &&
++                a.Plus == b.Plus && a.Bless == b.Bless && a.Enchant == b.Enchant &&
++                a.Gem1 == b.Gem1 && a.Gem2 == b.Gem2 && a.Color == b.Color &&
++                a.SocketProgress == b.SocketProgress && a.Composition == b.Composition &&
++                a.CurrentDura == b.CurrentDura && a.MaximumDura == b.MaximumDura &&
++                a.RebornEffect == b.RebornEffect;
++        }
++
++        // Native shops reuse the same inventory publication and currency transaction.
++        internal bool TryNativeShopBuy(uint type, uint quantity, bool cp, uint unitPrice, byte plus)
++        {
++            Database.CurrencyWrite currency = null;
++            return CommitNativeInventoryWrites(() =>
++            {
++                uint cost;
++                if (!Alive || !nativeCurrencyLoaded || !Kernel.Itemtypes.ContainsKey(type) ||
++                    !Handler.TryShopCost(unitPrice, quantity, Inventory.Count, out cost) ||
++                    (cp ? _cp : _money) < cost) return null;
++                currency = new Database.CurrencyWrite(_money, _cp,
++                    cp ? _money : _money - cost, cp ? _cp - cost : _cp);
++                var writes = new List<Database.InventoryWrite>();
++                var sample = new Structures.ItemInfo(type);
++                sample.Plus = plus; sample.Bless = 0; sample.Enchant = 0;
++                sample.Gem1 = 0; sample.Gem2 = 0; sample.Free = false;
++                if (!sample.ItemtypeData.HasValue) return null;
++                uint remaining = quantity;
++                ushort limit = (ushort)Math.Min((uint)ushort.MaxValue, sample.ItemtypeData.Value.StackLimit);
++                if (sample.Amount == 1 && limit > 1)
++                {
++                    foreach (var existing in Inventory.Values.Where(i => SameNativeShopStack(i, sample))
++                        .OrderBy(i => i.Amount).ThenBy(i => i.UniqueID))
++                    {
++                        uint take = Math.Min(remaining, (uint)Math.Max(0, limit - existing.Amount));
++                        if (take == 0) continue;
++                        writes.Add(new Database.InventoryWrite(existing, existing.Amount,
++                            checked((ushort)(existing.Amount + take))));
++                        remaining -= take;
++                        if (remaining == 0) break;
++                    }
++                }
++                while (remaining > 0)
++                {
++                    var item = writes.Any(w => w.Insert) ? new Structures.ItemInfo(type) : sample;
++                    item.Plus = plus; item.Bless = 0; item.Enchant = 0;
++                    item.Gem1 = 0; item.Gem2 = 0; item.Free = false;
++                    uint take = sample.Amount == 1 && limit > 1 ? Math.Min(remaining, (uint)limit) : 1;
++                    writes.Add(new Database.InventoryWrite(item, 0,
++                        sample.Amount == 0 ? (ushort)0 : checked((ushort)take), true));
++                    remaining -= take;
++                }
++                return writes.ToArray();
++            }, () => currency);
++        }
++
++        internal bool TryNativeShopSell(uint uid)
++        {
++            Database.CurrencyWrite currency = null;
++            return CommitNativeInventoryWrites(() =>
++            {
++                Structures.ItemInfo item;
++                Structures.Itemtype type;
++                uint proceeds;
++                if (!Alive || !nativeCurrencyLoaded || !Inventory.TryGetValue(uid, out item) ||
++                    !item.ItemtypeData.HasValue || item.Location != 0 || item.Locked || item.Suspicious || item.Free ||
++                    !Kernel.Itemtypes.TryGetValue(item.StaticID, out type) ||
++                    !Handler.TryShopSale(_money, (uint)Common.MAX_USERMONEY, type.Price,
++                        item.CurrentDura, item.MaximumDura, out proceeds)) return null;
++                currency = new Database.CurrencyWrite(_money, _cp, _money + proceeds, _cp);
++                return new[] { new Database.InventoryWrite(item, item.Amount,
++                    item.Amount > 1 ? (ushort?)(item.Amount - 1) : null) };
++            }, () => currency);
++        }
++
+         internal bool InsertNativeInventoryItem(Structures.ItemInfo item)
+         {
+             return CommitNativeInventoryWrites(() =>
