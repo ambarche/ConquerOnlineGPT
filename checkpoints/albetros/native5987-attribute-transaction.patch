@@ -1,0 +1,432 @@
+diff --git a/Albetros.Game/Database/Database.cs b/Albetros.Game/Database/Database.cs
+index 0c072cc..540316c 100644
+--- a/Albetros.Game/Database/Database.cs
++++ b/Albetros.Game/Database/Database.cs
+@@ -607,24 +607,45 @@ namespace Albetros.Game
+ 
+ 
+         // Attribute change travels with its target and consumed materials in InventoryWrite.
+-        internal sealed class CompositionChange
++        internal sealed class ItemAttributeChange
+         {
+-            internal readonly byte OldPlus, Plus;
+-            internal readonly uint OldProgress, OldSocketProgress, Progress, SocketProgress;
+-            internal CompositionChange(Structures.ItemInfo item, byte plus, uint progress, uint socketProgress)
++            internal readonly byte OldPlus, Plus, OldGem1, OldGem2, Gem1, Gem2;
++            internal readonly uint OldProgress, OldSocketProgress, Progress, SocketProgress, OldType, Type;
++            internal readonly ushort OldDura, OldMaxDura, Dura, MaxDura;
++            internal ItemAttributeChange(Structures.ItemInfo item, byte plus, uint progress, uint socketProgress,
++                uint? type = null, byte? gem1 = null, byte? gem2 = null, ushort? dura = null, ushort? maxDura = null)
+             {
+                 OldPlus = item.Plus; OldProgress = item.Composition; OldSocketProgress = item.SocketProgress;
++                OldType = item.StaticID; OldGem1 = item.Gem1; OldGem2 = item.Gem2;
++                OldDura = item.CurrentDura; OldMaxDura = item.MaximumDura;
+                 Plus = plus; Progress = progress; SocketProgress = socketProgress;
++                Type = type ?? OldType; Gem1 = gem1 ?? OldGem1; Gem2 = gem2 ?? OldGem2;
++                Dura = dura ?? OldDura; MaxDura = maxDura ?? OldMaxDura;
+             }
+             internal bool Matches(Structures.ItemInfo item)
+             {
+                 return item.Plus == OldPlus && item.Composition == OldProgress &&
+-                    item.SocketProgress == OldSocketProgress;
++                    item.SocketProgress == OldSocketProgress && item.StaticID == OldType &&
++                    item.Gem1 == OldGem1 && item.Gem2 == OldGem2 &&
++                    item.CurrentDura == OldDura && item.MaximumDura == OldMaxDura;
+             }
+             internal bool Valid(Structures.ItemInfo item)
+             {
+-                return Matches(item) && Plus >= OldPlus && Plus <= 9 &&
+-                    (Plus != OldPlus || Progress != OldProgress || SocketProgress != OldSocketProgress);
++                return Matches(item) && !item.Locked && !item.Suspicious && !item.Free &&
++                    Plus >= OldPlus && Plus <= 9 && Type != 0 && Dura <= MaxDura &&
++                    (Plus != OldPlus || Progress != OldProgress || SocketProgress != OldSocketProgress ||
++                    Type != OldType || Gem1 != OldGem1 || Gem2 != OldGem2 || Dura != OldDura || MaxDura != OldMaxDura);
++            }
++            internal void BindNext(System.Data.IDbCommand c)
++            {
++                BindItemParameter(c, "@newPlus", Plus);
++                BindItemParameter(c, "@newProgress", Progress);
++                BindItemParameter(c, "@newSocketProgress", SocketProgress);
++                BindItemParameter(c, "@newType", Type);
++                BindItemParameter(c, "@newGem1", Gem1);
++                BindItemParameter(c, "@newGem2", Gem2);
++                BindItemParameter(c, "@newDura", Dura);
++                BindItemParameter(c, "@newMaxDura", MaxDura);
+             }
+         }
+ 
+@@ -634,10 +655,10 @@ namespace Albetros.Game
+             internal readonly ushort Expected;
+             internal readonly ushort? Next;
+             internal readonly bool Insert;
+-            internal readonly CompositionChange Composition;
++            internal readonly ItemAttributeChange Attributes;
+             internal InventoryWrite(Structures.ItemInfo item, ushort expected, ushort? next, bool insert = false,
+-                CompositionChange composition = null)
+-            { Item = item; Expected = expected; Next = next; Insert = insert; Composition = composition; }
++                ItemAttributeChange attributes = null)
++            { Item = item; Expected = expected; Next = next; Insert = insert; Attributes = attributes; }
+         }
+ 
+         internal static bool ValidInventoryWrites(IDictionary<uint, ushort> rows, InventoryWrite[] writes)
+@@ -655,16 +676,16 @@ namespace Albetros.Game
+                 if (write.Insert)
+                 {
+                     if (write.Expected != 0 || !write.Next.HasValue || rows.ContainsKey(write.Item.UniqueID) ||
+-                        write.Composition != null) return false;
++                        write.Attributes != null) return false;
+                     count++;
+                 }
+                 else
+                 {
+                     if (!rows.TryGetValue(write.Item.UniqueID, out amount) || amount != write.Expected ||
+                         write.Item.Amount != write.Expected) return false;
+-                    if (write.Composition != null)
++                    if (write.Attributes != null)
+                     {
+-                        if (write.Next != write.Expected || !write.Composition.Valid(write.Item)) return false;
++                        if (write.Next != write.Expected || !write.Attributes.Valid(write.Item)) return false;
+                     }
+                     else if (!write.Next.HasValue) count--;
+                     else if (write.Next.Value == 0 || write.Next.Value == write.Expected) return false;
+@@ -722,7 +743,7 @@ namespace Albetros.Game
+                         rows.Any(r => !expectedRows.ContainsKey(r.Key) || expectedRows[r.Key] != r.Value) ||
+                         !ValidInventoryWrites(rows, writes))
+                         throw new InvalidOperationException("Inventory write precondition failed");
+-                    bool compareAttributes = currency != null || writes.Any(w => w.Composition != null);
++                    bool compareAttributes = currency != null || writes.Any(w => w.Attributes != null);
+                     foreach (var w in writes.OrderBy(w => w.Item.UniqueID))
+                     {
+                         c.Parameters.Clear();
+@@ -750,12 +771,11 @@ namespace Albetros.Game
+                                     " AND Plus=@plus AND Minus=@minus AND Enchant=@enchant AND Soc1=@soc1 AND Soc2=@soc2" +
+                                     " AND Color=@color AND SocketProgress=@socketProgress AND Progress=@progress";
+                             }
+-                            if (w.Composition != null)
++                            if (w.Attributes != null)
+                             {
+-                                BindItemParameter(c, "@newPlus", w.Composition.Plus);
+-                                BindItemParameter(c, "@newProgress", w.Composition.Progress);
+-                                BindItemParameter(c, "@newSocketProgress", w.Composition.SocketProgress);
+-                                c.CommandText = "UPDATE Items SET Plus=@newPlus,Progress=@newProgress,SocketProgress=@newSocketProgress" + where;
++                                w.Attributes.BindNext(c);
++                                c.CommandText = "UPDATE Items SET Plus=@newPlus,Progress=@newProgress,SocketProgress=@newSocketProgress," +
++                                    "ID=@newType,Soc1=@newGem1,Soc2=@newGem2,Dura=@newDura,MaxDura=@newMaxDura" + where;
+                             }
+                             else if (w.Next.HasValue)
+                             {
+@@ -771,15 +791,14 @@ namespace Albetros.Game
+                         c.CommandText = "SELECT COUNT(*) FROM Items WHERE Owner=@owner AND UID=@uid";
+                         if (w.Next.HasValue)
+                         {
+-                            BindItemParameter(c, "@id", w.Item.StaticID);
++                            BindItemParameter(c, "@id", w.Attributes == null ? w.Item.StaticID : w.Attributes.Type);
+                             BindItemParameter(c, "@next", w.Next.Value);
+                             c.CommandText += " AND ID=@id AND Position=0 AND Amount=@next";
+-                            if (w.Composition != null)
++                            if (w.Attributes != null)
+                             {
+-                                BindItemParameter(c, "@newPlus", w.Composition.Plus);
+-                                BindItemParameter(c, "@newProgress", w.Composition.Progress);
+-                                BindItemParameter(c, "@newSocketProgress", w.Composition.SocketProgress);
+-                                c.CommandText += " AND Plus=@newPlus AND Progress=@newProgress AND SocketProgress=@newSocketProgress";
++                                w.Attributes.BindNext(c);
++                                c.CommandText += " AND Plus=@newPlus AND Progress=@newProgress AND SocketProgress=@newSocketProgress" +
++                                    " AND ID=@newType AND Soc1=@newGem1 AND Soc2=@newGem2 AND Dura=@newDura AND MaxDura=@newMaxDura";
+                             }
+                         }
+                         if (Convert.ToInt64(c.ExecuteScalar()) != (w.Next.HasValue ? 1 : 0))
+diff --git a/Albetros.Game/Handlers/Items/Composition.cs b/Albetros.Game/Handlers/Items/Composition.cs
+index 4b692c5..eb671ab 100644
+--- a/Albetros.Game/Handlers/Items/Composition.cs
++++ b/Albetros.Game/Handlers/Items/Composition.cs
+@@ -10,7 +10,7 @@ namespace Albetros.Game
+         // Reuse the original composition table; active Classic ceiling is +9.
+         // Do not infer new wire layouts or activate unsupported modes here.
+         internal static bool TryPlanNativeComposition(Structures.ItemInfo main, Structures.ItemInfo minor,
+-            byte mode, out Database.CompositionChange change)
++            byte mode, out Database.ItemAttributeChange change)
+         {
+             change = null;
+             if (main == null || minor == null || main.UniqueID == minor.UniqueID ||
+@@ -47,7 +47,7 @@ namespace Albetros.Game
+                 int r = (int)Math.Floor(0.9 * ((c1 >> 16) & 255)) + (int)Math.Floor(0.1 * ((c2 >> 16) & 255));
+                 socket = (uint)(b | (g << 8) | (r << 16));
+             }
+-            change = new Database.CompositionChange(main, plus, (uint)progress, socket);
++            change = new Database.ItemAttributeChange(main, plus, (uint)progress, socket);
+             return change.Valid(main);
+         }
+ 
+diff --git a/Albetros.Game/Objects/Player.cs b/Albetros.Game/Objects/Player.cs
+index 0185973..55ddca1 100644
+--- a/Albetros.Game/Objects/Player.cs
++++ b/Albetros.Game/Objects/Player.cs
+@@ -1210,6 +1210,26 @@ namespace Albetros.Game
+                     if (!w.Insert && (!Inventory.TryGetValue(w.Item.UniqueID, out current) ||
+                         !object.ReferenceEquals(current, w.Item))) return false;
+                 }
++                // Resolve derived data before any durable write; never call ChangeItemtype/Save on publication.
++                var itemTypes = new Dictionary<uint, Structures.Itemtype>();
++                var additions = new Dictionary<uint, DbItemAddition>();
++                try
++                {
++                    foreach (var w in writes.Where(w => w.Attributes != null))
++                    {
++                        Structures.Itemtype type;
++                        if (!Kernel.Itemtypes.TryGetValue(w.Attributes.Type, out type)) return false;
++                        itemTypes.Add(w.Item.UniqueID, type);
++                        if (w.Attributes.Type != w.Attributes.OldType || w.Attributes.Plus != w.Attributes.OldPlus)
++                        {
++                            var addition = w.Attributes.Plus == 0 ? null :
++                                ServerDatabase.Context.ItemAdditions.GetByTypeAndLevel(w.Attributes.Type, w.Attributes.Plus);
++                            if (w.Attributes.Plus != 0 && addition == null) return false;
++                            additions.Add(w.Item.UniqueID, addition);
++                        }
++                    }
++                }
++                catch (Exception) { return false; }
+                 Database.ItemMoveResult result;
+                 try
+                 {
+@@ -1237,7 +1257,7 @@ namespace Albetros.Game
+                             }
+                             else if (!Inventory.TryGetValue(w.Item.UniqueID, out current) ||
+                                 !object.ReferenceEquals(current, w.Item) || current.Amount != w.Expected ||
+-                                current.Location != 0 || (w.Composition != null && !w.Composition.Matches(current)))
++                                current.Location != 0 || (w.Attributes != null && !w.Attributes.Matches(current)))
+                                 throw new InvalidOperationException("Inventory changed before publication");
+                         }
+                         foreach (var w in writes)
+@@ -1249,11 +1269,20 @@ namespace Albetros.Game
+                             else
+                             {
+                                 w.Item.Amount = w.Next.Value;
+-                                if (w.Composition != null)
++                                if (w.Attributes != null)
+                                 {
+-                                    w.Item.Plus = w.Composition.Plus;
+-                                    w.Item.Composition = w.Composition.Progress;
+-                                    w.Item.SocketProgress = w.Composition.SocketProgress;
++                                    w.Item.Plus = w.Attributes.Plus;
++                                    w.Item.Composition = w.Attributes.Progress;
++                                    w.Item.SocketProgress = w.Attributes.SocketProgress;
++                                    w.Item.StaticID = w.Attributes.Type;
++                                    w.Item.ItemtypeData = itemTypes[w.Item.UniqueID];
++                                    w.Item.Gem1 = w.Attributes.Gem1;
++                                    w.Item.Gem2 = w.Attributes.Gem2;
++                                    w.Item.CurrentDura = w.Attributes.Dura;
++                                    w.Item.MaximumDura = w.Attributes.MaxDura;
++                                    DbItemAddition addition;
++                                    if (additions.TryGetValue(w.Item.UniqueID, out addition))
++                                        w.Item.AdditionData = addition;
+                                 }
+                                 if (w.Insert) Inventory.Add(w.Item.UniqueID, w.Item);
+                             }
+@@ -1372,7 +1401,7 @@ namespace Albetros.Game
+                 Structures.ItemInfo main, minor;
+                 if (!Alive || mainUid == minorUid || !Inventory.TryGetValue(mainUid, out main) ||
+                     !Inventory.TryGetValue(minorUid, out minor)) return null;
+-                Database.CompositionChange change;
++                Database.ItemAttributeChange change;
+                 if (!Handler.TryPlanNativeComposition(main, minor, mode, out change)) return null;
+                 return new[] {
+                     new Database.InventoryWrite(main, main.Amount, main.Amount, false, change),
+@@ -1382,6 +1411,157 @@ namespace Albetros.Game
+             });
+         }
+ 
++        private static bool NativeAttributeEligible(Structures.ItemInfo item)
++        {
++            return item != null && item.Location == 0 && item.ItemtypeData.HasValue &&
++                !item.Free && !item.Locked && !item.Suspicious;
++        }
++
++        private static Database.InventoryWrite AttributeWrite(Structures.ItemInfo item, Database.ItemAttributeChange change)
++        {
++            return new Database.InventoryWrite(item, item.Amount, item.Amount, false, change);
++        }
++
++        private bool AppendNativeMaterials(List<Database.InventoryWrite> writes, uint type, int count, uint exclude)
++        {
++            foreach (var item in Inventory.Values.Where(i => i.StaticID == type && i.UniqueID != exclude &&
++                NativeAttributeEligible(i)).OrderBy(i => i.UniqueID))
++            {
++                int have = Math.Max(1, (int)item.Amount), take = Math.Min(have, count);
++                writes.Add(new Database.InventoryWrite(item, item.Amount,
++                    take == have ? (ushort?)null : (ushort)(have - take)));
++                count -= take;
++                if (count == 0) return true;
++            }
++            return false;
++        }
++
++        // Domain candidates: no native packet decoder/route is enabled here.
++        internal bool TryNativeSocketGem(uint uid, uint gemUid, byte socket, bool remove)
++        {
++            return CommitNativeInventoryWrites(() =>
++            {
++                Structures.ItemInfo item, gem;
++                if (!Alive || (socket != 1 && socket != 2) ||
++                    !Inventory.TryGetValue(uid, out item) || !NativeAttributeEligible(item) ||
++                    Calculations.Items.ItemPosition(item.StaticID) == 0) return null;
++                byte old = socket == 1 ? item.Gem1 : item.Gem2;
++                byte next = 255;
++                var writes = new List<Database.InventoryWrite>();
++                if (remove)
++                {
++                    if (old == 0 || old == 255) return null;
++                }
++                else
++                {
++                    if (old != 255 || uid == gemUid || !Inventory.TryGetValue(gemUid, out gem) ||
++                        !NativeAttributeEligible(gem) || gem.StaticID < 700001 || gem.StaticID > 700073 ||
++                        gem.StaticID % 10 < 1 || gem.StaticID % 10 > 3) return null;
++                    next = (byte)(gem.StaticID % 1000);
++                    writes.Add(new Database.InventoryWrite(gem, gem.Amount,
++                        gem.Amount > 1 ? (ushort?)(gem.Amount - 1) : null));
++                }
++                writes.Add(AttributeWrite(item, new Database.ItemAttributeChange(item, item.Plus,
++                    item.Composition, item.SocketProgress, gem1: socket == 1 ? next : item.Gem1,
++                    gem2: socket == 2 ? next : item.Gem2)));
++                return writes.ToArray();
++            });
++        }
++
++        internal bool TryNativeOpenSocket(uint uid)
++        {
++            return CommitNativeInventoryWrites(() =>
++            {
++                Structures.ItemInfo item;
++                if (!Alive || !Inventory.TryGetValue(uid, out item) || !NativeAttributeEligible(item) ||
++                    item.StaticID < 410003 || item.StaticID > 610439 || item.Gem2 != 0) return null;
++                bool first = item.Gem1 == 0;
++                var writes = new List<Database.InventoryWrite>();
++                if (!AppendNativeMaterials(writes, 1088000, first ? 1 : 5, uid)) return null;
++                writes.Add(AttributeWrite(item, new Database.ItemAttributeChange(item, item.Plus,
++                    item.Composition, item.SocketProgress, gem1: first ? (byte)255 : item.Gem1,
++                    gem2: first ? (byte)0 : (byte)255)));
++                return writes.ToArray();
++            });
++        }
++
++        internal bool TryNativeUpgrade(uint uid, uint materialUid, bool quality)
++        {
++            return CommitNativeInventoryWrites(() =>
++            {
++                Structures.ItemInfo item, material;
++                if (!Alive || uid == materialUid || !Inventory.TryGetValue(uid, out item) ||
++                    !Inventory.TryGetValue(materialUid, out material) || !NativeAttributeEligible(item) ||
++                    !NativeAttributeEligible(material) || item.CurrentDura == 0 ||
++                    Calculations.Items.ItemPosition(item.StaticID) == 0) return null;
++                if (quality ? material.StaticID != 1088000 :
++                    (material.StaticID != 1088001 && material.StaticID != 1088002)) return null;
++                uint next = item.StaticID;
++                if (quality)
++                {
++                    if (next % 10 == 9) return null;
++                    if (next % 10 < 5) next += 5 - next % 10;
++                    next++;
++                }
++                else
++                {
++                    if (item.ItemtypeData.Value.Requirements.Level >= 120 || next > uint.MaxValue - 50) return null;
++                    next += 10;
++                    for (int n = 0; n < 4 && !Kernel.Itemtypes.ContainsKey(next); n++) next += 10;
++                }
++                Structures.Itemtype newType;
++                if (!Kernel.Itemtypes.TryGetValue(next, out newType) ||
++                    Calculations.Items.TypeOfItem(next) != Calculations.Items.TypeOfItem(item.StaticID) ||
++                    Calculations.Items.ItemPosition(next) != Calculations.Items.ItemPosition(item.StaticID) ||
++                    (quality && Calculations.Items.LevelOfItem(next) != Calculations.Items.LevelOfItem(item.StaticID)) ||
++                    (!quality && newType.Requirements.Level > 120)) return null;
++                bool success = Calculations.Damage.PercentSuccess(quality ? Calculations.Items.QualityChance(item.StaticID) :
++                    Calculations.Items.Chance(item.StaticID));
++                byte g1 = item.Gem1, g2 = item.Gem2;
++                if (success)
++                {
++                    if (g1 == 0 && g2 == 0 && Calculations.Damage.PercentSuccess(quality ? 1.5 : .5)) g1 = 255;
++                    else if (g1 != 0 && g2 == 0 && Calculations.Damage.PercentSuccess(quality ? .9 : .3)) g2 = 255;
++                }
++                var change = new Database.ItemAttributeChange(item, item.Plus, item.Composition, item.SocketProgress,
++                    type: success ? next : item.StaticID, gem1: g1, gem2: g2,
++                    dura: success ? (quality ? item.CurrentDura : newType.Amount) : (ushort)(item.CurrentDura / 2),
++                    maxDura: success && !quality ? newType.AmountLimit : item.MaximumDura);
++                return new[] { AttributeWrite(item, change), new Database.InventoryWrite(material, material.Amount,
++                    material.Amount > 1 ? (ushort?)(material.Amount - 1) : null) };
++            });
++        }
++
++        internal bool TryNativeRepair(uint uid)
++        {
++            Database.CurrencyWrite currency = null;
++            // Broken items use the original five-meteor material path, no Silver debit.
++            return CommitNativeInventoryWrites(() =>
++            {
++                Structures.ItemInfo item;
++                if (!Alive || !nativeCurrencyLoaded || !Inventory.TryGetValue(uid, out item) ||
++                    !NativeAttributeEligible(item) || Calculations.Items.IsArrow(item.StaticID) ||
++                    Calculations.Items.ItemPosition(item.StaticID) == 0 || item.MaximumDura == 0 ||
++                    item.CurrentDura >= item.MaximumDura) return null;
++                var writes = new List<Database.InventoryWrite>();
++                uint cost = 0;
++                if (item.CurrentDura == 0)
++                {
++                    if (!AppendNativeMaterials(writes, 1088001, 5, uid)) return null;
++                }
++                else
++                {
++                    uint price = item.ItemtypeData.Value.Price;
++                    cost = price - (uint)((ulong)item.CurrentDura * price / item.MaximumDura);
++                    if (_money < cost) return null;
++                }
++                currency = new Database.CurrencyWrite(_money, _cp, _money - cost, _cp);
++                writes.Add(AttributeWrite(item, new Database.ItemAttributeChange(item, item.Plus,
++                    item.Composition, item.SocketProgress, dura: item.MaximumDura)));
++                return writes.ToArray();
++            }, () => currency);
++        }
++
+         internal bool InsertNativeInventoryItem(Structures.ItemInfo item)
+         {
+             return CommitNativeInventoryWrites(() =>
+diff --git a/Albetros.Game/Packet/PacketHandler.cs b/Albetros.Game/Packet/PacketHandler.cs
+index 833e801..e02f3e5 100644
+--- a/Albetros.Game/Packet/PacketHandler.cs
++++ b/Albetros.Game/Packet/PacketHandler.cs
+@@ -1047,7 +1047,7 @@ namespace Albetros.Game
+                                                 }
+                                                 else if (toUpgrade.Gem2 == 0 && Calculations.Damage.PercentSuccess(.9))
+                                                 {
+-                                                    toUpgrade.Gem1 = 255;
++                                                    toUpgrade.Gem2 = 255;
+                                                     Database.ModifyItem(255, "Soc2", toUpgrade.UniqueID);
+                                                     Kernel.SendToServer(new Packet.TalkPacket(ChatType.Center, user.Name + " is so lucky to make the second socket in his/her " + toUpgrade.ItemtypeData.Value.Name));
+                                                 }
+@@ -1107,7 +1107,7 @@ namespace Albetros.Game
+                                                 }
+                                                 else if (toUpgrade.Gem2 == 0 && Calculations.Damage.PercentSuccess(.3))
+                                                 {
+-                                                    toUpgrade.Gem1 = 255;
++                                                    toUpgrade.Gem2 = 255;
+                                                     Database.ModifyItem(255, "Soc2", toUpgrade.UniqueID);
+                                                     Kernel.SendToServer(new Packet.TalkPacket(ChatType.Center, user.Name + " is so lucky to make the second socket in his/her " + toUpgrade.ItemtypeData.Value.Name));
+                                                 }
+@@ -1612,6 +1612,8 @@ namespace Albetros.Game
+                         #region 1027 Socket Gem
+                         case 1027:
+                             {
++                                // Native socket contract is not qualified; never consume legacy offsets.
++                                if (user.UsesNative5987Game) return;
+                                 uint ItemID = BitConverter.ToUInt32(packet, 8);
+                                 uint GemID = BitConverter.ToUInt32(packet, 12);
+                                 byte socket = (byte)BitConverter.ToUInt16(packet, 16);
+@@ -1649,7 +1651,7 @@ namespace Albetros.Game
+                                         if (main.Gem1 == 0)
+                                             return;
+                                         main.Gem1 = 255;
+-                                        Database.ModifyItem(main.Gem1, "Soc2", main.UniqueID);
++                                        Database.ModifyItem(main.Gem1, "Soc1", main.UniqueID);
+                                         user.Send(Packet.ItemInfoPacket.Create(main, 3));
+                                     }
+                                     else
