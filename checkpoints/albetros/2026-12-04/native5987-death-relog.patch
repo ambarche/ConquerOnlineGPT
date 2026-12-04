@@ -1,0 +1,83 @@
+diff --git a/Albetros.Game/Packet/PacketHandler.cs b/Albetros.Game/Packet/PacketHandler.cs
+index 4abf8e4..d8a8af7 100644
+--- a/Albetros.Game/Packet/PacketHandler.cs
++++ b/Albetros.Game/Packet/PacketHandler.cs
+@@ -133,6 +133,44 @@ namespace Albetros.Game
+         {
+             return System.Threading.Interlocked.CompareExchange(ref state, 1, 0) == 0;
+         }
++        // Resolve a dead character's city from server-side map metadata, never
++        // from the login packet or the saved death tile.
++        internal static bool TryResolveNativeDeathSpawn(uint sourceMap,
++            IDictionary<uint, Structures.MapStatus> maps, Func<uint, ushort, ushort, bool> walkable,
++            out uint mapId, out ushort x, out ushort y)
++        {
++            mapId = 0; x = 0; y = 0;
++            Structures.MapStatus source, target;
++            if (maps == null || walkable == null || !maps.TryGetValue(sourceMap, out source) ||
++                source.RebornMap == 0 || !maps.TryGetValue(source.RebornMap, out target) ||
++                target.MapID != source.RebornMap || target.ContainsFlag(MapTypeFlags.RecordDisable) ||
++                !walkable(target.MapID, target.StartX, target.StartY)) return false;
++            mapId = target.MapID; x = target.StartX; y = target.StartY;
++            return true;
++        }
++
++        private static bool IsNativeRecoveryTile(uint mapId, ushort x, ushort y)
++        {
++            DMapLoader.DMap map;
++            return mapId <= Int32.MaxValue &&
++                Kernel.DmapHandler.Maps.TryGetValue((int)mapId, out map) && map != null &&
++                IsWalkableSpawn(map.Width, map.Height, x, y, map.Check);
++        }
++
++        private static bool RecoverNativeDeathOnLogin(Player player)
++        {
++            if (!player.UsesNative5987Game || player.Health != 0) return true;
++            if (player.FinishedLogin) return false;
++            uint mapId; ushort x, y;
++            if (!TryResolveNativeDeathSpawn(player.MapID, Kernel.CQMAP, IsNativeRecoveryTile,
++                out mapId, out x, out y)) return false;
++            player.MapID = mapId; player.X = x; player.Y = y;
++            player.Health = 1;
++            Console.WriteLine("NATIVE_DEATH_RELOG uid={0} map={1} x={2} y={3} hp={4}",
++                player.UID, mapId, x, y, player.Health);
++            return true;
++        }
++
+         private static bool ValidateWorldSpawn(Player player)
+         {
+             Structures.MapStatus info;
+@@ -1427,6 +1465,7 @@ namespace Albetros.Game
+                                 // if char loaded than everything is ok 
+                                 if (Database.PullLogin(user))
+                                 {
++                                    if (!RecoverNativeDeathOnLogin(user)) { Console.WriteLine("NATIVE_DEATH_RELOG_REJECTED"); user.Client.Close(); return; }
+                                     if (!ValidateWorldSpawn(user)) { Console.WriteLine("WORLD_SPAWN_REJECTED"); user.Client.Close(); return; }
+                                     if (!Kernel.Clients.TryAdd(user.UID, user)) { user.Client.Close(); return; }
+                                     Database.UpdateOnline();
+diff --git a/LocalStartup/Deploy-Native5987-DeathRelog.cmd b/LocalStartup/Deploy-Native5987-DeathRelog.cmd
+new file mode 100644
+index 0000000..1cf9250
+--- /dev/null
++++ b/LocalStartup/Deploy-Native5987-DeathRelog.cmd
+@@ -0,0 +1,7 @@
++@echo off
++setlocal
++cd /d "D:\CQ GPT\Albetros1.1 source\LocalStartup"
++powershell.exe -NoProfile -Command "$ErrorActionPreference='Stop'; $r='D:\CQ GPT\Albetros1.1 source'; $b=Join-Path $r 'Albetros.Game\Native5987-DeathRelog-20261204'; $src=Join-Path $b 'Build\Albetros.Game.exe'; $dst=Join-Path $r 'Albetros.Game\bin\Debug\Albetros.Game.exe'; $old='692DAB754581223C4C80A14D4EEF2E1369320715E981CDCB42C7CB55C4DC90B5'; $new='F778A997B1CA696E68038224E5211AD375C95AAAC08C756689521B439A7555CD'; if((Get-Process -Name 'Albetros.Game','Albetros.Login','StartAlbetros*' -ErrorAction SilentlyContinue) -or (Get-NetTCPConnection -State Listen -LocalPort 5816,9959,9960 -ErrorAction SilentlyContinue)){throw 'Stop existing Albetros launcher with Enter before deploying.'}; if((Get-FileHash -LiteralPath $src).Hash -ne $new -or (Get-FileHash -LiteralPath (Join-Path $b 'Albetros.Game.exe')).Hash -ne $old){throw 'Artifact or backup hash mismatch'}; $current=(Get-FileHash -LiteralPath $dst).Hash; if($current -ne $old -and $current -ne $new){throw 'Unexpected installed executable'}; try { $mapSrc=Join-Path $b 'Native5987Maps'; $mapDst=Join-Path $r 'Albetros.Game\bin\Debug\Native5987Maps'; $pins=@{'ini\GameMap.dat'='D41B4C335F184C219F8F86A2D7E22903F1F7DD99008FEFED94A0DAFF1586201F';'map\smap\1002.smap'='C454D719FFBAE85C8B974BE8C7CF10762EE1072F60592B3E4ECCF14E79B9E5BA'}; foreach($f in $pins.Keys){$a=Join-Path $mapSrc $f; $z=Join-Path $mapDst $f; if((Get-FileHash -LiteralPath $a).Hash -ne $pins[$f]){throw 'Map candidate hash mismatch'}; if(Test-Path -LiteralPath $z){if((Get-FileHash -LiteralPath $z).Hash -ne $pins[$f]){throw 'Unexpected native map asset; not overwritten'}}else{New-Item -ItemType Directory -Path (Split-Path $z) -Force|Out-Null; Copy-Item -LiteralPath $a -Destination $z};if((Get-FileHash -LiteralPath $z).Hash -ne $pins[$f]){throw 'Map deployment hash mismatch'}}; if($current -eq $old){Copy-Item -LiteralPath $src -Destination $dst -Force}; if((Get-FileHash -LiteralPath $dst).Hash -ne $new){throw 'Deployment hash mismatch'}; & '.\StartAlbetros.Native5987.DeathRelog.exe' --private-check 169.254.68.168 --native5987 Champions_EU 520; if($LASTEXITCODE -ne 0){throw 'Private preflight failed'}; Write-Host 'DEPLOYMENT_PASS'} catch {if($current -eq $old){Copy-Item -LiteralPath (Join-Path $b 'Albetros.Game.exe') -Destination $dst -Force}; throw}"
++if errorlevel 1 exit /b 1
++StartAlbetros.Native5987.DeathRelog.exe --private 169.254.68.168 --native5987 Champions_EU 520
++exit /b %errorlevel%
+diff --git a/LocalStartup/Program.Native5987.cs b/LocalStartup/Program.Native5987.cs
+index bdf47f7..bee41f9 100644
+--- a/LocalStartup/Program.Native5987.cs
++++ b/LocalStartup/Program.Native5987.cs
+@@ -12,7 +12,7 @@ using MySql.Data.MySqlClient;
+ partial class Program {
+  const string Db="albetros_recovery_task02_20261129", User="albetros_recovery_local";
+  const string Runtime=@"D:\CQ GPT\Albetros1.1 source";
+- const string GameHash="692DAB754581223C4C80A14D4EEF2E1369320715E981CDCB42C7CB55C4DC90B5";
++ const string GameHash="F778A997B1CA696E68038224E5211AD375C95AAAC08C756689521B439A7555CD";
+  const string LoginHash="C70758B6BF2749F0EFBE90A7B7D4CD6AC7372CDBE817C0FE7E3A240F94B719C0";
+  const string CoreHash="039CE0925E2B49C3B93003420F7D78B460356E24379025A3C2618662CA2B5394";
+  const string ConfigHash="633A3C821F418DEC30E17C889818185D4E233C91A634ACAA4C76AA34AE0D868A";
