@@ -1,0 +1,243 @@
+diff --git a/Albetros.Game/Handlers/Npc.cs b/Albetros.Game/Handlers/Npc.cs
+index 18c17b7..b7b7425 100644
+--- a/Albetros.Game/Handlers/Npc.cs
++++ b/Albetros.Game/Handlers/Npc.cs
+@@ -25,7 +25,7 @@ namespace Albetros.Game
+             });
+         }
+         public static ScriptEngine engine;
+-        public static ScriptScope scope = null;
++
+         public static ScriptRuntime runtime;
+         public static void SetupNpc()
+         {
+@@ -939,7 +939,7 @@ namespace Albetros.Game
+             RUNSCRIPT:
+                 {
+ 
+-                    scope = engine.CreateScope();
++                    var scope = engine.CreateScope();
+                     scope.SetVariable("NPCID", new Func< uint>(delegate()
+                     {
+                         return npcID;
+@@ -1259,12 +1259,10 @@ namespace Albetros.Game
+                     {
+                         var Test = scope.GetVariable<Func<Player, uint, int>>("npc");
+                         Test(user, linkBack);
+-                        runtime.Shutdown();
+                     }
+                     catch (Exception P)
+                     {
+                         Console.WriteLine(P.ToString());
+-                        runtime.Shutdown();
+                         return;
+                     }                    
+                     return;
+diff --git a/Albetros.Game/Objects/Player.cs b/Albetros.Game/Objects/Player.cs
+index 990658a..03d492e 100644
+--- a/Albetros.Game/Objects/Player.cs
++++ b/Albetros.Game/Objects/Player.cs
+@@ -2537,6 +2537,13 @@ namespace Albetros.Game
+                     packet = SpawnPlayerPacket.EncodeNativeMonster(packet);
+                     if (packet == null) { TraceNativeEntity("encode_rejected", 10014, 0); return; }
+                 }
++                if (opcode == 2032)
++                {
++                    packet = NpcReply.EncodeNativeDialog(packet, Native.timeGetTime());
++                    if (packet != null && SendWire(packet) && Handler != null)
++                        Handler.RecordNativeDialogOutput(packet);
++                    return;
++                }
+                 if (opcode == 2030)
+                 {
+                     packet = SpawnNpc.EncodeNative(packet);
+diff --git a/Albetros.Game/Packet/Npcs/[2031] RequestNpc.cs b/Albetros.Game/Packet/Npcs/[2031] RequestNpc.cs
+index 9e56e05..de0045f 100644
+--- a/Albetros.Game/Packet/Npcs/[2031] RequestNpc.cs	
++++ b/Albetros.Game/Packet/Npcs/[2031] RequestNpc.cs	
+@@ -10,6 +10,19 @@ namespace Albetros.Game.Packet
+         public uint NpcID;
+         public uint Unknown1;
+         public uint Unknown2;
++        // Pinned 5987 normal click constructor 0x79E7C1 and caller 0x792BE2.
++        internal static bool TryDecodeNativeOpen(byte[] frame, out uint uid)
++        {
++            uid = 0;
++            if (frame == null || frame.Length != 28 ||
++                BitConverter.ToUInt16(frame, 0) != 20 || BitConverter.ToUInt16(frame, 2) != 2031 ||
++                BitConverter.ToUInt32(frame, 12) != 0 || BitConverter.ToUInt16(frame, 16) != 0 ||
++                BitConverter.ToUInt16(frame, 18) != 0) return false;
++            uid = BitConverter.ToUInt32(frame, 8);
++            return uid != 0;
++        }
++
++
+         public static implicit operator RequestNpc(byte* ptr)
+         {
+             var packet = new RequestNpc();
+diff --git a/Albetros.Game/Packet/Npcs/[2032] NpcReply.cs b/Albetros.Game/Packet/Npcs/[2032] NpcReply.cs
+index 26278d9..5eb2945 100644
+--- a/Albetros.Game/Packet/Npcs/[2032] NpcReply.cs	
++++ b/Albetros.Game/Packet/Npcs/[2032] NpcReply.cs	
+@@ -48,6 +48,58 @@ namespace Albetros.Game.Packet
+             return packet;
+         }
+ 
++        // 5987 MsgTaskDialog has a four-byte tick before the legacy dialog fields.
++        // Body is 19 + string packer length; footer is owned by transport.
++        private static bool TryReadDialogStrings(byte[] frame, int offset, out int stringsEnd)
++        {
++            stringsEnd = 0;
++            if (frame == null || frame.Length < offset + 12 || frame.Length > 1024 ||
++                BitConverter.ToUInt16(frame, 0) != frame.Length - 8 ||
++                BitConverter.ToUInt16(frame, 2) != 2032 || frame[offset] > 1) return false;
++            int end = frame.Length - 8, pos = offset + 1;
++            if (frame[offset] == 1)
++            {
++                if (pos >= end) return false;
++                int length = frame[pos++];
++                if (length > end - pos) return false;
++                for (int i = 0; i < length; i++) if (frame[pos + i] == 0) return false;
++                pos += length;
++            }
++            if (end - pos != 3 || frame[pos] != 0 || frame[pos+1] != 0 || frame[pos+2] != 0)
++                return false;
++            stringsEnd = pos;
++            return true;
++        }
++
++        internal static bool TryDecodeNativeAnswer(byte[] frame, out byte option, out string input)
++        {
++            option = 255;
++            input = string.Empty;
++            int end;
++            if (!TryReadDialogStrings(frame, 16, out end) || frame[15] != (byte)DialogAction.Answer)
++                return false;
++            option = frame[14];
++            if (frame[16] == 1) input = Encoding.Default.GetString(frame, 18, frame[17]);
++            return true;
++        }
++
++        internal static byte[] EncodeNativeDialog(byte[] legacy, uint tick)
++        {
++            int end;
++            if (!TryReadDialogStrings(legacy, 12, out end) || legacy.Length > 1020) return null;
++            var action = (DialogAction)legacy[11];
++            if (action != DialogAction.Text && action != DialogAction.Link && action != DialogAction.Edit &&
++                action != DialogAction.Pic && action != DialogAction.ListLine && action != DialogAction.Popup &&
++                action != DialogAction.Create && action != DialogAction.PatchNotes) return null;
++            var frame = new byte[legacy.Length + 4];
++            Buffer.BlockCopy(BitConverter.GetBytes((ushort)(frame.Length - 8)), 0, frame, 0, 2);
++            Buffer.BlockCopy(legacy, 2, frame, 2, 2);
++            Buffer.BlockCopy(BitConverter.GetBytes(tick), 0, frame, 4, 4);
++            Buffer.BlockCopy(legacy, 4, frame, 8, end - 4);
++            return frame;
++        }
++
++
+         public static implicit operator NpcReply(byte* ptr)
+         {
+             var packet = new NpcReply();
+diff --git a/Albetros.Game/Packet/PacketHandler.cs b/Albetros.Game/Packet/PacketHandler.cs
+index 06afa01..0dc2641 100644
+--- a/Albetros.Game/Packet/PacketHandler.cs
++++ b/Albetros.Game/Packet/PacketHandler.cs
+@@ -231,6 +231,82 @@ namespace Albetros.Game
+             user.TraceNativeMovement("jump_accepted", user.X, user.Y);
+         }
+ 
++        private readonly object nativeNpcGate = new object();
++        private readonly HashSet<byte> nativeNpcOptions = new HashSet<byte>();
++        private Npc nativeDialogNpc;
++        private bool nativeNpcReady;
++        private int nativeNpcDispatchThread;
++
++        private bool NativeNpcNearby(Npc npc)
++        {
++            return npc != null && NativeRegistered() && user.CanAcceptSessionInput() &&
++                user.FinishedLogin && user.Alive && user.Map != null &&
++                object.ReferenceEquals(npc.Map, user.Map) &&
++                object.ReferenceEquals(user.Map.Search(npc.UID), npc) &&
++                Math.Abs((long)npc.X - user.X) <= 18 && Math.Abs((long)npc.Y - user.Y) <= 18;
++        }
++
++        // Only options emitted successfully by this synchronous NPC invocation
++        // are accepted. Other UI task replies retain a separate unqualified path.
++        internal void RecordNativeDialogOutput(byte[] frame)
++        {
++            if (System.Threading.Volatile.Read(ref nativeNpcDispatchThread) !=
++                System.Threading.Thread.CurrentThread.ManagedThreadId || nativeDialogNpc == null ||
++                frame == null || frame.Length < 28) return;
++            var action = (DialogAction)frame[15];
++            if ((action == DialogAction.Link || action == DialogAction.Edit) && frame[14] != 255)
++                nativeNpcOptions.Add(frame[14]);
++            if (action == DialogAction.Create) nativeNpcReady = true;
++        }
++
++        private void DispatchNativeNpc(Npc npc, byte option, string input)
++        {
++            nativeNpcOptions.Clear();
++            nativeNpcReady = false;
++            nativeDialogNpc = npc;
++            user.NpcInputBox = input;
++            System.Threading.Volatile.Write(ref nativeNpcDispatchThread,
++                System.Threading.Thread.CurrentThread.ManagedThreadId);
++            try { Handler.Npc(user, npc.UID, option); }
++            finally { System.Threading.Volatile.Write(ref nativeNpcDispatchThread, 0); }
++        }
++
++        private void HandleNativeNpcOpen(byte[] frame)
++        {
++            lock (nativeNpcGate)
++            {
++                nativeNpcOptions.Clear();
++                nativeNpcReady = false;
++                nativeDialogNpc = null;
++                uint uid;
++                if (user.Map == null || !RequestNpc.TryDecodeNativeOpen(frame, out uid)) return;
++                var npc = user.Map.Search(uid) as Npc;
++                if (!NativeNpcNearby(npc)) return;
++                DispatchNativeNpc(npc, 0, string.Empty);
++            }
++        }
++
++        private void HandleNativeNpcAnswer(byte[] frame)
++        {
++            lock (nativeNpcGate)
++            {
++                byte option;
++                string input;
++                if (!NpcReply.TryDecodeNativeAnswer(frame, out option, out input)) return;
++                if (option == 255 || !NativeNpcNearby(nativeDialogNpc) ||
++                    user.LastNPC != nativeDialogNpc.UID)
++                {
++                    nativeNpcOptions.Clear();
++                    nativeNpcReady = false;
++                    nativeDialogNpc = null;
++                    return;
++                }
++                if (!nativeNpcReady || !nativeNpcOptions.Contains(option)) return;
++                DispatchNativeNpc(nativeDialogNpc, option, input);
++            }
++        }
++
++
+         private bool NativeRegistered()
+         {
+             Player registered;
+@@ -2186,6 +2262,7 @@ namespace Albetros.Game
+                         #region 2031:2032: Npc Usage
+                         case 2031:
+                             {
++                                if (user.UsesNative5987Game) { HandleNativeNpcOpen(packet); break; }
+                                 RequestNpc npc = ptr;
+                                 user.NpcInputBox = "";
+                                 if (packet[10] != 255)
+@@ -2197,6 +2274,7 @@ namespace Albetros.Game
+ 
+                         case 2032:
+                             {
++                                if (user.UsesNative5987Game) { HandleNativeNpcAnswer(packet); break; }
+                                 NpcReply npc = ptr;
+                                 switch (npc.Action)
+                                 {
