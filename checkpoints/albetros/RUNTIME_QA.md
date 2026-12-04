@@ -142,6 +142,10 @@ Patch ec51df34c7e8fee43c9c26c9a61d05332fbaf263; fixture 733d8c6c8c01cfb7945b42f5
 | NPC-06 | Wrong NPC, stale session, invalid or unoffered option, cancel and map change cannot dispatch unauthorized script branch | NOT_READY | Controlled isolated test; no public traffic |
 | NPC-07 | Legacy NPC interaction remains functional; Native special task/popup responses separately qualify | NOT_READY | Affected regression; special native input remains deferred |
 
+### HUD and ItemInfo static qualification — no source change
+
+Evidence 29ffc1f0e75c41375a4a920f684e4809b75cd16a. Pinned 5987 receiver confirms existing 10017 UID +8, count +12, entry +16/stride 28. Existing 1006 Native encoder and initial HP/MaxHP, MP/MaxMP, EXP, Stamina batch retained; no repeat fixture. Existing ItemInfoPacket body is 68 bytes; 5987 receive paths consume ushort at +68 (multiple modes) and +70 (mode 1 branch), requiring readable body >=72. Generic receive parser validates declared length and copies that body; missing trailing fields are not populated by the legacy record. 5517 and CandyConquer reference layouts are older 68-byte shapes, not proof of 5987 field semantics. Full field semantics, exact outgoing canonical length and 1009/1102 transaction contracts remain UNVERIFIED; no 1008 source modification or client runtime claim.
+
 ## Open defects / planned implementation (not new test-ready claims)
 
 | Stable ID | Expected future runtime check | Prior evidence / readiness |
@@ -178,3 +182,5 @@ Split these into individual stable subtests when their implementation lands. Pre
 - Away posture/monster visibility source patch applied. Static evidence PASS; isolated 20/20 checks PASS; AWAY-04..05 and MOB-05..07 appended NOT_READY. AWAY-01 and MOB-01 retain earlier failures/owner evidence. Prior Chat, persistence, lifecycle and observer disconnect changes preserved. No production build/deployment/manual QA.
 
 - Native NPC dialog source integrated. Static evidence PASS, 32/32 isolated checks PASS. NPC-02..07 added NOT_READY. Prior NPC-01 failure retained. No full server build, actual scripts executed, deployment or manual QA. Prior chat, lifecycle, snapshot, cleanup, away and monster fixes retained.
+
+- Read-only HUD/ItemInfo evidence saved; HUD-01 and INV-01 remain NOT_READY. No duplicate fixtures or unverified item field changes.
