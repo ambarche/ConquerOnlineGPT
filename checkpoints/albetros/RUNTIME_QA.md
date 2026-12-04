@@ -293,6 +293,23 @@ Patch 34593350248ccd12b31a04645d926bb783cb9931; fixture d72cb18ed4f1086e0793a083
 | ATTR-TX-01 | Composition and upgrade resolve correct AdditionData and preserve derived stats after equip/reconnect | NOT_READY | Actual NHibernate repository and equipment/stat integration |
 | ATTR-TX-02 | Stale row, missing addition, write/readback failure rollback; uncertain commit quarantines | NOT_READY | Fault injection and lifecycle acceptance |
 
+## Native5987 Server-originated Equipment mutations — INTEGRATED candidate source (2026-12-04)
+
+Patch 008ed502c7e2d9d521d4d626c7ce4e8c6e36d79c; fixtures 8a97bfd105dce83b3794babfcc18b6a4bd61e8eb and a1771d9c6b6a02c26be9930f026bc81def04a3a4. Reuse existing worldGate/persistenceGate and Database position/durability transaction owners. Combat auto-attack and monster/guard loops take upgradeable read at entry, acquire write only for item mutation; plain read callers fail closed. Native arrows use expected durability compare, commit before memory/packet, no shot on reload-only path; skill mana/stamina debit after arrow commit; save verifies persisted durability rather than overwriting stale state. Explicit existing IsArrow classifier for left-hand slot; empty unrestricted arrows delete and replacement equips in one position transaction; partial or restricted old arrows preserved when swapping. SwapGear candidate supports populated alternate slots, including empty main slots, in one transaction (up to 24 rows), validates corresponding slots and conservative cross-hand rule. No native wire contract activated. Death-only removal validates dead state and owner; restricted items rejected; whole selected item row removed before ground publication, no intermediate inventory or capacity dependency. Native death inventory iteration snapshots items. Map/cell guard rejects mismatched map; ground publication failure quarantines rather than recreating the deleted row. This is NOT a durable ground transaction: crash or map insertion failure after DB commit can lose an item, and pickup settlement remains open. Native disguise is a visual overlay retaining durable garment; appearance/wire behavior remains unqualified and is not fixture-tested. Existing map/gameplay drop chances unchanged; native death from a plain read-lock caller still rejects, and cross-client/event/NPC writers remain unqualified. Global upgradeable combat loops may serialize work; per-arrow synchronous DB latency and concurrency throughput require measurement. No packet admission, full Game build, live DB writes, deployment or manual QA. Existing binaries unchanged.
+
+19/19 new extracted-method provider-double checks (reload/swap/deletion/durability CAS) and 16/16 new publication/world-lock checks PASS; actual ReaderWriterLockSlim used in the latter with DB/map doubles. Executable SHA256 7D324D431A80990718C04BB2A9045C6840D80AD719703F9812D08940136DDB45 and D6FD1F7F0DB6E6FF1E713D174190104BD16E1AC9C6BDE87FB639D23C3F16CDB0. Prior 595 recorded checks retained, not rerun. Position/durability behavior changed; affected warehouse/equipment/trade/lifecycle acceptance remains required. Not proof of real provider SQL, integrated game behavior or final rules.
+
+| Stable ID | Expected outcome | Runtime result | Notes |
+|---|---|---|---|
+| SRV-EQ-01 | Normal and skill arrows debit exact persisted durability before attack; stale/failed write prevents attack | NOT_READY | Actual MySQL, authorized integrated combat, performance |
+| SRV-EQ-02 | Empty arrow replacement deletes exhausted row and equips replacement atomically; partial/restricted arrows preserved | NOT_READY | Existing arrow item types and compatible equipment packet |
+| SRV-EQ-03 | Auto-attack and monster/guard loops use upgradeable world boundary, no deadlock with receive/save/shutdown | NOT_READY | Concurrency and load tests, legacy/cross-client path review |
+| SRV-EQ-04 | Death drop removes only authoritative eligible inventory/equipped row then publishes ground object | NOT_READY | Approved death rules, exact map/ownership, real DB |
+| SRV-EQ-05 | Rejected/uncertain removal does not publish a ground object; postcommit map failure quarantines and is reconciled | NOT_READY | Durable ground/pickup recovery gap must be resolved before release |
+| SRV-EQ-06 | Native disguise overlay and clear preserve durable garment, stats and correct appearance | NOT_READY | Original client display contract; not tested in fixture |
+| SRV-EQ-07 | Alternate gear swap is all-or-none, handles empty main and rejects stale or invalid pairs | NOT_READY | Confirm cross-slot/gameplay eligibility and native wire admission |
+| SRV-EQ-08 | Reconnect/save preserves committed position and durability; no stale overwrite or retry | NOT_READY | Real provider and integrated lifecycle |
+
 ## Open defects / planned implementation (not new test-ready claims)
 
 | Stable ID | Expected future runtime check | Prior evidence / readiness |
@@ -353,3 +370,5 @@ Split these into individual stable subtests when their implementation lands. Pre
 - Composition candidate transaction integrated; 16/16 isolated provider-double checks PASS; COMP-TX-01..06 NOT_READY. Native2036 legacy-offset dispatch explicitly rejected. No deployment, full build or native mutation admission.
 
 - Socket/Upgrade/Repair attribute transaction candidate integrated; 24/24 new isolated checks PASS; SOCK-TX-01..03, UP-TX-01..02, REP-TX-01..02, ATTR-TX-01..02 NOT_READY. Native1027 legacy route rejected. Shared transaction changed; runtime gates retained.
+
+- Server Equipment candidate source integrated; 35/35 new isolated checks PASS; SRV-EQ-01..08 NOT_READY. Ground publication is not crash-durable, remaining owner/packet/build gates unchanged.
