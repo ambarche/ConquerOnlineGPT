@@ -411,3 +411,14 @@ Split these into individual stable subtests when their implementation lands. Pre
 - Main HUD: existing initial UpdatePacket snapshot has six fields; full UpdateType receiver mapping and visual verification remain UNVERIFIED.
 
 Source patch 9635041e67e8c0d1f80a23dc1f1bd59e318dd997; fixture f1f7dbe1af5e807db160edc643ab335a8eb1c40d; static receiver evidence daf61ff8163697233c511b9e561164f661071834. 21/21 new isolated fixture checks PASS and static evidence PASS; prior checks not rerun. Full build, live DB and deployment not performed. Native1009/1102/Trade admission retained closed for mutations.
+
+## Native5987 Main HUD — 2026-12-04
+
+Source patch 0b869f4eca88a4fd31989cecc965547cacb5ca0f; fixture 337af2ae4fdeaba4dfff30d8ef31267f2abbe33c; pinned receiver evidence 17d27baef9e1f5265c916b963c117db0ea87010d. Existing 10017 adapter already matches 28-byte stride, UID +8, count +12, entries +16, first value +4 within entry. Newly checked 15 receiver jump-table targets and value-read instructions; 32-bit reads for scalar fields, two DWORDs for EXP. Existing enum and current producers provide semantic names; no claim of independently verified visual semantics for all cases. Existing login snapshot after Recalculate now includes Money, CP, Level, Job, Strength, Agility, Vitality, Spirit, Stats along with previous six fields. No packet-system replacement, no new inbound admission. 19/19 new isolated producer/real encoder assertions PASS; fixture SHA256 A43BC80F833137C672DC50D7222BB71B7C58610644A453170325424117C72FF8; git apply --check and active-source SHA256 verification PASS. Earlier 687 recorded assertions not rerun. No full build/deployment/client execution.
+
+| Stable ID | Expected outcome | Runtime result | Notes |
+|---|---|---|---|
+| HUD-01 | Login snapshot refreshes HP, MP, EXP, stamina, Silver, CP, level/job and attributes after equipment calculation | NOT_READY | Actual client visual behavior and login sequencing |
+| HUD-02 | Full 64-bit EXP and zero currency/stat point values render correctly | NOT_READY | Client receiver/UI verification |
+| HUD-03 | Snapshot does not trigger unintended level/job/currency effects or alter persisted state | NOT_READY | Actual client and integrated acceptance |
+
