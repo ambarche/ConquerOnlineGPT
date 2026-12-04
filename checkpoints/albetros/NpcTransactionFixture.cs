@@ -1,0 +1,1545 @@
+using System;
+using System.Data;
+using System.Data.SqlClient;
+using System.Linq;
+using System.Collections.Generic;
+static class Structures {
+ public struct Itemtype{public uint StackLimit,Price;public ushort Amount,AmountLimit;public Requirement Requirements; public struct Requirement{public byte Level;}}
+ public class ItemInfo{
+ public uint UniqueID,StaticID,SocketProgress,Composition,LockedTime; public ushort RebornEffect; public ItemInfo(){} public ItemInfo(uint type){UniqueID=++Kernel.Next;StaticID=type;ItemtypeData=Kernel.Itemtypes[type];Amount=(ushort)Math.Min(1u,ItemtypeData.Value.StackLimit);Color=3;CurrentDura=MaximumDura=100;}
+ public ushort Amount,Location,CurrentDura,MaximumDura;
+ public byte Plus,Bless,Gem1,Gem2,Enchant,Color;
+ public bool Free,Locked,Suspicious;
+ public Itemtype? ItemtypeData; public DbItemAddition AdditionData;
+ }
+}
+static class Database {
+        internal enum ItemMoveResult { Rejected, Committed, Indeterminate }
+
+        // Metadata only; the original Items UID and every persisted attribute remain authoritative.
+        // Owner=0 is never a character inventory. No escrow row is created without its item row.
+        internal sealed class GroundEscrow
+        {
+            internal readonly uint Uid, Source, MapId, LootOwner;
+            internal readonly ushort X, Y;
+            internal readonly long Created, Expires;
+            internal GroundEscrow(uint uid, uint source, uint mapId, ushort x, ushort y,
+                uint lootOwner, long created, long expires)
+            { Uid = uid; Source = source; MapId = mapId; X = x; Y = y; LootOwner = lootOwner;
+              Created = created; Expires = expires; }
+            internal bool Valid
+            {
+                get { return Uid != 0 && Source != 0 && MapId != 0 &&
+                    Created > 0 && Created <= DateTime.MaxValue.Ticks - TimeSpan.FromSeconds(50).Ticks &&
+                    Expires == Created + TimeSpan.FromSeconds(50).Ticks; }
+            }
+            internal bool CanClaim(uint owner, long now)
+            {
+                return Valid && owner != 0 && now >= Created && now < Expires &&
+                    (LootOwner == 0 || owner == LootOwner || now > Created + TimeSpan.FromSeconds(20).Ticks);
+            }
+        }
+
+        private const string GroundReceiptPredicate = "ItemUID=@uid AND SourceUID=@source AND MapID=@map AND X=@x AND Y=@y" +
+            " AND LootOwner=@loot AND CreatedTicks=@created AND ExpiresTicks=@expires";
+        private static void BindGroundReceipt(System.Data.IDbCommand c, GroundEscrow e)
+        {
+            BindItemParameter(c, "@uid", e.Uid);
+            BindItemParameter(c, "@source", e.Source);
+            BindItemParameter(c, "@map", e.MapId);
+            BindItemParameter(c, "@x", e.X);
+            BindItemParameter(c, "@y", e.Y);
+            BindItemParameter(c, "@loot", e.LootOwner);
+            BindItemParameter(c, "@created", e.Created);
+            BindItemParameter(c, "@expires", e.Expires);
+        }
+        // Caller holds the existing serializable transaction and the character row lock.
+        private static void InsertGroundReceipt(System.Data.IDbCommand c, GroundEscrow e)
+        {
+            c.Parameters.Clear();
+            BindGroundReceipt(c, e);
+            c.CommandText = "INSERT INTO GroundItemEscrow (ItemUID,SourceUID,MapID,X,Y,LootOwner,CreatedTicks,ExpiresTicks)" +
+                " VALUES (@uid,@source,@map,@x,@y,@loot,@created,@expires)";
+            if (c.ExecuteNonQuery() != 1) throw new InvalidOperationException("Ground receipt insert conflict");
+            c.CommandText = "SELECT COUNT(*) FROM GroundItemEscrow WHERE " + GroundReceiptPredicate;
+            if (Convert.ToInt64(c.ExecuteScalar()) != 1) throw new InvalidOperationException("Ground receipt readback conflict");
+        }
+        private static void ClaimGroundReceipt(System.Data.IDbCommand c, GroundEscrow e, uint owner, Structures.ItemInfo item)
+        {
+            if (!e.CanClaim(owner, DateTime.UtcNow.Ticks) || item.UniqueID != e.Uid)
+                throw new InvalidOperationException("Ground claim expired or invalid");
+            c.Parameters.Clear();
+            BindGroundReceipt(c, e);
+            c.CommandText = "SELECT ItemUID FROM GroundItemEscrow WHERE " + GroundReceiptPredicate + " FOR UPDATE";
+            var uid = c.ExecuteScalar();
+            if (uid == null || uid == DBNull.Value || Convert.ToUInt32(uid) != e.Uid)
+                throw new InvalidOperationException("Ground receipt missing");
+            c.Parameters.Clear();
+            BindItemParameter(c, "@owner", owner);
+            BindItemParameter(c, "@uid", e.Uid);
+            BindItemParameter(c, "@type", item.StaticID);
+            BindItemParameter(c, "@amount", item.Amount);
+            BindItemParameter(c, "@dura", item.CurrentDura);
+            BindItemParameter(c, "@maxDura", item.MaximumDura);
+            BindItemParameter(c, "@plus", item.Plus);
+            BindItemParameter(c, "@minus", item.Bless);
+            BindItemParameter(c, "@enchant", item.Enchant);
+            BindItemParameter(c, "@soc1", item.Gem1);
+            BindItemParameter(c, "@soc2", item.Gem2);
+            BindItemParameter(c, "@color", item.Color);
+            BindItemParameter(c, "@progress", item.Composition);
+            BindItemParameter(c, "@socketProgress", item.SocketProgress);
+            c.CommandText = "UPDATE Items SET Owner=@owner WHERE Owner=0 AND Position=0 AND UID=@uid" +
+                " AND ID=@type AND Amount=@amount AND Dura=@dura AND MaxDura=@maxDura AND Free=0 AND Locked=0 AND Suspicious=0" +
+                " AND Plus=@plus AND Minus=@minus AND Enchant=@enchant AND Soc1=@soc1 AND Soc2=@soc2 AND Color=@color" +
+                " AND Progress=@progress AND SocketProgress=@socketProgress";
+            if (c.ExecuteNonQuery() != 1) throw new InvalidOperationException("Ground item claim conflict");
+            c.Parameters.Clear();
+            BindGroundReceipt(c, e);
+            c.CommandText = "DELETE FROM GroundItemEscrow WHERE " + GroundReceiptPredicate;
+            if (c.ExecuteNonQuery() != 1) throw new InvalidOperationException("Ground receipt consume conflict");
+            c.Parameters.Clear();
+            BindItemParameter(c, "@uid", e.Uid);
+            c.CommandText = "SELECT COUNT(*) FROM GroundItemEscrow WHERE ItemUID=@uid";
+            if (Convert.ToInt64(c.ExecuteScalar()) != 0) throw new InvalidOperationException("Ground receipt consume readback");
+        }
+
+        internal struct ItemPositionMove
+        {
+            internal readonly uint Uid;
+            internal readonly ushort From, To;
+            internal readonly ushort? Durability;
+            internal readonly bool Delete;
+            internal readonly uint Type;
+            internal readonly ushort Amount;
+            internal ItemPositionMove(uint uid, ushort from, ushort to, ushort? durability = null)
+            { Uid = uid; From = from; To = to; Durability = durability; Delete = false; Type = 0; Amount = 0; }
+            // Only server-owned removal, never a decoded position or sentinel from the wire.
+            internal ItemPositionMove(Structures.ItemInfo item)
+            { Uid = item.UniqueID; From = item.Location; To = 0; Durability = item.CurrentDura;
+              Delete = true; Type = item.StaticID; Amount = item.Amount; }
+        }
+
+        internal static bool IsItemEquipmentPosition(ushort position)
+        {
+            return (position >= 1 && position <= 12) ||
+                (position >= 15 && position <= 18) ||
+                (position >= 21 && position <= 32);
+        }
+
+        private static bool IsItemStoragePosition(ushort position)
+        {
+            return position == 0 || IsItemEquipmentPosition(position) ||
+                (position >= 5000 && position <= 5006);
+        }
+
+        // One inventory/storage move, or a two-row inventory/equipment swap.
+        // All inputs must originate from the authoritative owner, not wire data.
+        internal static bool ValidItemPositionPlan(IDictionary<uint, ushort> rows, ItemPositionMove[] moves)
+        {
+            if (rows == null || moves == null || moves.Length < 1 || moves.Length > 24 ||
+                rows.Count > 488) return false;
+            var final = new Dictionary<uint, ushort>(rows);
+            var seen = new HashSet<uint>();
+            bool gearSwap = moves.Any(m => !m.Delete && m.From != 0 && m.To != 0);
+            int deletes = moves.Count(m => m.Delete);
+            if (gearSwap && deletes != 0) return false;
+            foreach (var move in moves)
+            {
+                ushort old;
+                if (move.Uid == 0 || !seen.Add(move.Uid) ||
+                    !final.TryGetValue(move.Uid, out old) || old != move.From ||
+                    !IsItemStoragePosition(move.From)) return false;
+                if (move.Delete)
+                {
+                    if ((move.From != 0 && !IsItemEquipmentPosition(move.From)) ||
+                        move.Type == 0 || !move.Durability.HasValue || move.To != 0) return false;
+                    final.Remove(move.Uid);
+                    continue;
+                }
+                if (move.From == move.To || !IsItemStoragePosition(move.To)) return false;
+                if (gearSwap)
+                {
+                    ushort main = Math.Min(move.From, move.To), alt = Math.Max(move.From, move.To);
+                    if (main < 1 || main > 12 || alt != main + 20) return false;
+                }
+                else if (move.From != 0 && move.To != 0) return false;
+                final[move.Uid] = move.To;
+            }
+            if (!gearSwap)
+            {
+                if (moves.Length > 2 || deletes > 1) return false;
+                if (moves.Length == 2)
+                {
+                    if (deletes == 1)
+                    {
+                        var removed = moves.Single(m => m.Delete);
+                        var incoming = moves.Single(m => !m.Delete);
+                        // Empty left-hand arrow replacement, not a general delete+transfer.
+                        if (removed.From != 5 || removed.Durability != 0 ||
+                            !Calculations.Items.IsArrow(removed.Type) || incoming.From != 0 || incoming.To != 5)
+                            return false;
+                    }
+                    else if (!IsItemEquipmentPosition(moves[0].From == 0 ? moves[0].To : moves[0].From) ||
+                        moves[0].From != moves[1].To || moves[0].To != moves[1].From) return false;
+                }
+            }
+            var counts = new Dictionary<ushort, int>();
+            foreach (var row in final)
+            {
+                if (row.Key == 0 || !IsItemStoragePosition(row.Value)) return false;
+                int count;
+                counts.TryGetValue(row.Value, out count);
+                count++;
+                int limit = row.Value == 0 ? 40 : IsItemEquipmentPosition(row.Value) ? 1 : 60;
+                if (count > limit) return false;
+                counts[row.Value] = count;
+            }
+            return true;
+        }
+
+        private static void BindItemParameter(System.Data.IDbCommand command, string name, object value)
+        {
+            var parameter = command.CreateParameter();
+            parameter.ParameterName = name;
+            parameter.Value = value;
+            command.Parameters.Add(parameter);
+        }
+
+        // This method does not publish changes to the in-memory owner. The caller
+        // must hold the exclusive item/world mutation boundary and session ownership
+        // through DB commit AND publication, and quarantine on Indeterminate.
+        internal static ItemMoveResult ExecuteItemPositionTransaction(System.Data.IDbConnection connection,
+            uint owner, ItemPositionMove[] moves, Func<bool> ownsSession, GroundEscrow ground = null)
+        {
+            if (connection == null || owner == 0 || moves == null ||
+                moves.Length < 1 || moves.Length > 24 || ownsSession == null || !ownsSession())
+                return ItemMoveResult.Rejected;
+            moves = (ItemPositionMove[])moves.Clone();
+            if (ground != null && (!ground.Valid || ground.Source != owner || moves.Length != 1 ||
+                !moves[0].Delete || moves[0].Uid != ground.Uid)) return ItemMoveResult.Rejected;
+            System.Data.IDbTransaction transaction = null;
+            bool commitAttempted = false;
+            try
+            {
+                if (connection.State != System.Data.ConnectionState.Open) connection.Open();
+                using (var engine = connection.CreateCommand())
+                {
+                    engine.CommandTimeout = 5;
+                    engine.CommandText = "SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND LOWER(TABLE_NAME) IN " +
+                        (ground == null ? "('items','characters')" : "('items','characters','grounditemescrow')") + " AND ENGINE='InnoDB'";
+                    if (Convert.ToInt64(engine.ExecuteScalar()) != (ground == null ? 2L : 3L)) return ItemMoveResult.Rejected;
+                }
+                transaction = connection.BeginTransaction(System.Data.IsolationLevel.Serializable);
+                using (var command = connection.CreateCommand())
+                {
+                    command.Transaction = transaction;
+                    command.CommandTimeout = 5;
+                    command.CommandText = "SELECT UID FROM Characters WHERE UID=@owner FOR UPDATE";
+                    BindItemParameter(command, "@owner", owner);
+                    var existing = command.ExecuteScalar();
+                    if (existing == null || existing == DBNull.Value || Convert.ToUInt32(existing) != owner)
+                        throw new InvalidOperationException("Missing item owner");
+                    command.CommandText = "SELECT UID,Position FROM Items WHERE Owner=@owner ORDER BY UID FOR UPDATE";
+                    var rows = new Dictionary<uint, ushort>();
+                    using (var reader = command.ExecuteReader())
+                    {
+                        while (reader.Read())
+                        {
+                            if (rows.Count >= 488) throw new InvalidOperationException("Item owner capacity exceeded");
+                            rows.Add(Convert.ToUInt32(reader.GetValue(0)), Convert.ToUInt16(reader.GetValue(1)));
+                        }
+                    }
+                    if (!ownsSession() || !ValidItemPositionPlan(rows, moves))
+                        throw new InvalidOperationException("Item position precondition failed");
+                    foreach (var move in moves.OrderBy(m => m.Uid))
+                    {
+                        command.Parameters.Clear();
+                        BindItemParameter(command, "@owner", owner);
+                        BindItemParameter(command, "@uid", move.Uid);
+                        BindItemParameter(command, "@from", move.From);
+                        BindItemParameter(command, "@to", move.To);
+                        if (move.Durability.HasValue)
+                            BindItemParameter(command, "@dura", move.Durability.Value);
+                        if (move.Delete)
+                        {
+                            BindItemParameter(command, "@type", move.Type);
+                            BindItemParameter(command, "@amount", move.Amount);
+                            command.CommandText = (ground == null ? "DELETE FROM Items" : "UPDATE Items SET Owner=0,Position=0") +
+                                " WHERE Owner=@owner AND UID=@uid AND Position=@from" +
+                                " AND ID=@type AND Amount=@amount AND Dura=@dura AND Free=0 AND Locked=0 AND Suspicious=0";
+                        }
+                        else command.CommandText = move.Durability.HasValue
+                            ? "UPDATE Items SET Position=@to WHERE Owner=@owner AND UID=@uid AND Position=@from AND Dura=@dura"
+                            : "UPDATE Items SET Position=@to WHERE Owner=@owner AND UID=@uid AND Position=@from";
+                        if (command.ExecuteNonQuery() != 1)
+                            throw new InvalidOperationException("Item position write conflict");
+                        command.CommandText = move.Delete ? "SELECT COUNT(*) FROM Items WHERE Owner=@owner AND UID=@uid" :
+                            "SELECT COUNT(*) FROM Items WHERE Owner=@owner AND UID=@uid AND Position=@to" +
+                            (move.Durability.HasValue ? " AND Dura=@dura" : "");
+                        if (Convert.ToInt64(command.ExecuteScalar()) != (move.Delete ? 0L : 1L))
+                            throw new InvalidOperationException("Item position readback conflict");
+                        if (ground != null)
+                        {
+                            command.CommandText = "SELECT COUNT(*) FROM Items WHERE UID=@uid AND Owner=0 AND Position=0 AND ID=@type AND Amount=@amount AND Dura=@dura";
+                            if (Convert.ToInt64(command.ExecuteScalar()) != 1) throw new InvalidOperationException("Ground item readback conflict");
+                            InsertGroundReceipt(command, ground);
+                        }
+                    }
+                }
+                if (!ownsSession()) throw new InvalidOperationException("Item session changed");
+                commitAttempted = true;
+                transaction.Commit();
+                return ItemMoveResult.Committed;
+            }
+            catch (Exception error)
+            {
+                Console.WriteLine("ITEM_POSITION_TRANSACTION_FAIL " + error.GetType().Name);
+                if (transaction == null) return ItemMoveResult.Rejected;
+                try { transaction.Rollback(); }
+                catch (Exception rollback)
+                {
+                    Console.WriteLine("ITEM_POSITION_ROLLBACK_FAIL " + rollback.GetType().Name);
+                    return ItemMoveResult.Indeterminate;
+                }
+                return commitAttempted ? ItemMoveResult.Indeterminate : ItemMoveResult.Rejected;
+            }
+            finally
+            {
+                if (transaction != null)
+                    try { transaction.Dispose(); }
+                    catch (Exception error) { Console.WriteLine("ITEM_POSITION_DISPOSE_FAIL " + error.GetType().Name); }
+            }
+        }
+
+
+        internal static bool ValidNativeCurrency(uint money, uint cp)
+        {
+            return money <= (uint)Albetros.Core.Common.MAX_USERMONEY && cp <= int.MaxValue;
+        }
+
+        internal sealed class CurrencyWrite
+        {
+            internal readonly uint OldMoney, OldCp, Money, Cp;
+            internal CurrencyWrite(uint oldMoney, uint oldCp, uint money, uint cp)
+            { OldMoney = oldMoney; OldCp = oldCp; Money = money; Cp = cp; }
+            internal bool Valid { get { return ValidNativeCurrency(OldMoney, OldCp) && ValidNativeCurrency(Money, Cp); } }
+        }
+
+        // Caller owns the transaction and has bound @owner. Never commits here.
+        private static void LockCurrencySnapshot(System.Data.IDbCommand c, CurrencyWrite w)
+        {
+            c.CommandText = "SELECT Money,CP FROM Characters WHERE UID=@owner FOR UPDATE";
+            using (var r = c.ExecuteReader())
+                if (!r.Read() || Convert.ToUInt32(r.GetValue(0)) != w.OldMoney ||
+                    Convert.ToUInt32(r.GetValue(1)) != w.OldCp || r.Read())
+                    throw new InvalidOperationException("Currency snapshot mismatch");
+        }
+
+        private static void WriteCurrencySnapshot(System.Data.IDbCommand c, CurrencyWrite w)
+        {
+            BindItemParameter(c, "@oldMoney", w.OldMoney);
+            BindItemParameter(c, "@oldCp", w.OldCp);
+            BindItemParameter(c, "@money", w.Money);
+            BindItemParameter(c, "@cp", w.Cp);
+            if (w.Money != w.OldMoney || w.Cp != w.OldCp)
+            {
+                c.CommandText = "UPDATE Characters SET Money=@money,CP=@cp WHERE UID=@owner AND Money=@oldMoney AND CP=@oldCp";
+                if (c.ExecuteNonQuery() != 1) throw new InvalidOperationException("Currency write conflict");
+            }
+            c.CommandText = "SELECT COUNT(*) FROM Characters WHERE UID=@owner AND Money=@money AND CP=@cp";
+            if (Convert.ToInt64(c.ExecuteScalar()) != 1) throw new InvalidOperationException("Currency readback mismatch");
+        }
+
+        internal static ItemMoveResult ExecuteCurrencyTransaction(System.Data.IDbConnection connection,
+            uint owner, uint oldMoney, uint oldCp, uint money, uint cp, Func<bool> owns)
+        {
+            if (connection == null || owner == 0 || owns == null || !owns() ||
+                !ValidNativeCurrency(oldMoney, oldCp) || !ValidNativeCurrency(money, cp))
+                return ItemMoveResult.Rejected;
+            System.Data.IDbTransaction tx = null;
+            bool committing = false;
+            try
+            {
+                if (connection.State != System.Data.ConnectionState.Open) connection.Open();
+                using (var c = connection.CreateCommand())
+                {
+                    c.CommandTimeout = 5;
+                    c.CommandText = "SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND LOWER(TABLE_NAME)='characters' AND ENGINE='InnoDB'";
+                    if (Convert.ToInt64(c.ExecuteScalar()) != 1) return ItemMoveResult.Rejected;
+                    tx = connection.BeginTransaction(System.Data.IsolationLevel.Serializable);
+                    c.Transaction = tx;
+                    BindItemParameter(c, "@owner", owner);
+                    var change = new CurrencyWrite(oldMoney, oldCp, money, cp);
+                    LockCurrencySnapshot(c, change);
+                    if (!owns()) throw new InvalidOperationException("Currency owner changed");
+                    WriteCurrencySnapshot(c, change);
+                }
+                if (!owns()) throw new InvalidOperationException("Currency owner changed before commit");
+                committing = true;
+                tx.Commit();
+                return ItemMoveResult.Committed;
+            }
+            catch (Exception error)
+            {
+                Console.WriteLine("NATIVE_CURRENCY_FAIL " + error.GetType().Name);
+                if (tx == null) return ItemMoveResult.Rejected;
+                try { tx.Rollback(); }
+                catch (Exception) { return ItemMoveResult.Indeterminate; }
+                return committing ? ItemMoveResult.Indeterminate : ItemMoveResult.Rejected;
+            }
+            finally
+            {
+                if (tx != null) try { tx.Dispose(); }
+                catch (Exception error) { Console.WriteLine("NATIVE_CURRENCY_DISPOSE_FAIL " + error.GetType().Name); }
+            }
+        }
+
+
+        internal sealed class ItemAttributeChange
+        {
+            internal readonly byte OldPlus, Plus, OldGem1, OldGem2, Gem1, Gem2;
+            internal readonly uint OldProgress, OldSocketProgress, Progress, SocketProgress, OldType, Type;
+            internal readonly ushort OldDura, OldMaxDura, Dura, MaxDura;
+            internal ItemAttributeChange(Structures.ItemInfo item, byte plus, uint progress, uint socketProgress,
+                uint? type = null, byte? gem1 = null, byte? gem2 = null, ushort? dura = null, ushort? maxDura = null)
+            {
+                OldPlus = item.Plus; OldProgress = item.Composition; OldSocketProgress = item.SocketProgress;
+                OldType = item.StaticID; OldGem1 = item.Gem1; OldGem2 = item.Gem2;
+                OldDura = item.CurrentDura; OldMaxDura = item.MaximumDura;
+                Plus = plus; Progress = progress; SocketProgress = socketProgress;
+                Type = type ?? OldType; Gem1 = gem1 ?? OldGem1; Gem2 = gem2 ?? OldGem2;
+                Dura = dura ?? OldDura; MaxDura = maxDura ?? OldMaxDura;
+            }
+            internal bool Matches(Structures.ItemInfo item)
+            {
+                return item.Plus == OldPlus && item.Composition == OldProgress &&
+                    item.SocketProgress == OldSocketProgress && item.StaticID == OldType &&
+                    item.Gem1 == OldGem1 && item.Gem2 == OldGem2 &&
+                    item.CurrentDura == OldDura && item.MaximumDura == OldMaxDura;
+            }
+            internal bool Valid(Structures.ItemInfo item)
+            {
+                return Matches(item) && !item.Locked && !item.Suspicious && !item.Free &&
+                    Plus >= OldPlus && Plus <= 9 && Type != 0 && Dura <= MaxDura &&
+                    (Plus != OldPlus || Progress != OldProgress || SocketProgress != OldSocketProgress ||
+                    Type != OldType || Gem1 != OldGem1 || Gem2 != OldGem2 || Dura != OldDura || MaxDura != OldMaxDura);
+            }
+            internal void BindNext(System.Data.IDbCommand c)
+            {
+                BindItemParameter(c, "@newPlus", Plus);
+                BindItemParameter(c, "@newProgress", Progress);
+                BindItemParameter(c, "@newSocketProgress", SocketProgress);
+                BindItemParameter(c, "@newType", Type);
+                BindItemParameter(c, "@newGem1", Gem1);
+                BindItemParameter(c, "@newGem2", Gem2);
+                BindItemParameter(c, "@newDura", Dura);
+                BindItemParameter(c, "@newMaxDura", MaxDura);
+            }
+        }
+
+        internal sealed class InventoryWrite
+        {
+            internal readonly Structures.ItemInfo Item;
+            internal readonly ushort Expected;
+            internal readonly ushort? Next;
+            internal readonly bool Insert;
+            internal readonly ItemAttributeChange Attributes;
+            internal readonly ushort Position;
+            internal readonly bool RequireUnrestricted;
+            internal InventoryWrite(Structures.ItemInfo item, ushort expected, ushort? next, bool insert = false,
+                ItemAttributeChange attributes = null, ushort position = 0, bool requireUnrestricted = false)
+            { Item = item; Expected = expected; Next = next; Insert = insert; Attributes = attributes;
+              Position = position; RequireUnrestricted = requireUnrestricted; }
+        }
+
+        internal static bool ValidInventoryWrites(IDictionary<uint, ushort> rows, InventoryWrite[] writes)
+        {
+            if (rows == null || rows.Count > 40 || writes == null || writes.Length == 0 || writes.Length > 41)
+                return false;
+            var seen = new HashSet<uint>();
+            int count = rows.Count;
+            foreach (var write in writes)
+            {
+                if (write == null || write.Item == null || write.Item.UniqueID == 0 ||
+                    write.Item.StaticID == 0 || write.Item.Location != write.Position ||
+                    !seen.Add(write.Item.UniqueID)) return false;
+                if (write.RequireUnrestricted && (write.Insert || write.Item.Free || write.Item.Locked ||
+                    write.Item.Suspicious)) return false;
+                if (write.Position != 0)
+                {
+                    // Equipped targets can only change attributes, not inventory capacity/amount.
+                    if (!IsItemEquipmentPosition(write.Position) || write.Insert || write.Attributes == null ||
+                        rows.ContainsKey(write.Item.UniqueID) || write.Expected != write.Item.Amount ||
+                        write.Next != write.Expected || !write.Attributes.Valid(write.Item)) return false;
+                    continue;
+                }
+                ushort amount;
+                if (write.Insert)
+                {
+                    if (write.Expected != 0 || !write.Next.HasValue || rows.ContainsKey(write.Item.UniqueID) ||
+                        write.Attributes != null) return false;
+                    count++;
+                }
+                else
+                {
+                    if (!rows.TryGetValue(write.Item.UniqueID, out amount) || amount != write.Expected ||
+                        write.Item.Amount != write.Expected) return false;
+                    if (write.Attributes != null)
+                    {
+                        if (write.Next != write.Expected || !write.Attributes.Valid(write.Item)) return false;
+                    }
+                    else if (!write.Next.HasValue) count--;
+                    else if (write.Next.Value == 0 || write.Next.Value == write.Expected) return false;
+                }
+            }
+            return count >= 0 && count <= 40;
+        }
+
+        // Existing item columns, no generated SQL identifiers from packets.
+        private static void BindInventoryInsert(System.Data.IDbCommand c, uint owner, InventoryWrite w)
+        {
+            var i = w.Item;
+            object[] values = { i.UniqueID, owner, i.StaticID, 0, i.Plus, i.SocketProgress,
+                i.Composition, i.Bless, i.Gem1, i.Gem2, i.Enchant, i.Free ? 1 : 0,
+                w.Next.Value, i.Color, i.CurrentDura, i.MaximumDura, i.Locked ? 1 : 0, i.Suspicious ? 1 : 0 };
+            c.CommandText = "INSERT INTO Items (UID,Owner,ID,Position,Plus,SocketProgress,Progress,Minus,Soc1,Soc2,Enchant,Free,Amount,Color,Dura,MaxDura,Locked,Suspicious) VALUES (@p0,@p1,@p2,@p3,@p4,@p5,@p6,@p7,@p8,@p9,@p10,@p11,@p12,@p13,@p14,@p15,@p16,@p17)";
+            for (int j = 0; j < values.Length; j++) BindItemParameter(c, "@p" + j, values[j]);
+        }
+
+        internal static ItemMoveResult ExecuteInventoryTransaction(System.Data.IDbConnection connection,
+            uint owner, IDictionary<uint, ushort> expectedRows, InventoryWrite[] writes, Func<bool> owns,
+            CurrencyWrite currency = null, GroundEscrow ground = null)
+        {
+            if (connection == null || owner == 0 || writes == null || writes.Length == 0 ||
+                writes.Length > 41 || owns == null || !owns() || (currency != null && !currency.Valid))
+                return ItemMoveResult.Rejected;
+            writes = (InventoryWrite[])writes.Clone();
+            if (ground != null && (currency != null || writes.Length != 1 || writes[0] == null ||
+                writes[0].Item == null || !writes[0].Insert || writes[0].Item.UniqueID != ground.Uid ||
+                writes[0].Next != writes[0].Item.Amount || !ground.CanClaim(owner, DateTime.UtcNow.Ticks)))
+                return ItemMoveResult.Rejected;
+            System.Data.IDbTransaction tx = null;
+            bool committing = false;
+            try
+            {
+                if (connection.State != System.Data.ConnectionState.Open) connection.Open();
+                using (var c = connection.CreateCommand())
+                {
+                    c.CommandTimeout = 5;
+                    c.CommandText = "SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND LOWER(TABLE_NAME) IN " +
+                        (ground == null ? "('items','characters')" : "('items','characters','grounditemescrow')") + " AND ENGINE='InnoDB'";
+                    if (Convert.ToInt64(c.ExecuteScalar()) != (ground == null ? 2 : 3)) return ItemMoveResult.Rejected;
+                    tx = connection.BeginTransaction(System.Data.IsolationLevel.Serializable);
+                    c.Transaction = tx;
+                    c.CommandText = "SELECT UID FROM Characters WHERE UID=@owner FOR UPDATE";
+                    BindItemParameter(c, "@owner", owner);
+                    var id = c.ExecuteScalar();
+                    if (id == null || id == DBNull.Value || Convert.ToUInt32(id) != owner)
+                        throw new InvalidOperationException("Missing inventory owner");
+                    if (currency != null) LockCurrencySnapshot(c, currency);
+                    c.CommandText = "SELECT UID,Amount FROM Items WHERE Owner=@owner AND Position=0 ORDER BY UID FOR UPDATE";
+                    var rows = new Dictionary<uint, ushort>();
+                    using (var r = c.ExecuteReader())
+                        while (r.Read())
+                        {
+                            if (rows.Count >= 40) throw new InvalidOperationException("Inventory exceeds capacity");
+                            rows.Add(Convert.ToUInt32(r.GetValue(0)), Convert.ToUInt16(r.GetValue(1)));
+                        }
+                    if (!owns() || expectedRows == null || rows.Count != expectedRows.Count ||
+                        rows.Any(r => !expectedRows.ContainsKey(r.Key) || expectedRows[r.Key] != r.Value) ||
+                        !ValidInventoryWrites(rows, writes))
+                        throw new InvalidOperationException("Inventory write precondition failed");
+                    bool compareAttributes = currency != null || writes.Any(w => w.Attributes != null);
+                    foreach (var w in writes.OrderBy(w => w.Item.UniqueID))
+                    {
+                        c.Parameters.Clear();
+                        if (ground != null) ClaimGroundReceipt(c, ground, owner, w.Item);
+                        else if (w.Insert) BindInventoryInsert(c, owner, w);
+                        else
+                        {
+                            BindItemParameter(c, "@owner", owner);
+                            BindItemParameter(c, "@uid", w.Item.UniqueID);
+                            BindItemParameter(c, "@id", w.Item.StaticID);
+                            BindItemParameter(c, "@expected", w.Expected);
+                            string where = " WHERE Owner=@owner AND UID=@uid AND ID=@id AND Position=" +
+                                (w.Position == 0 ? "0" : "@position") + " AND Amount=@expected";
+                            if (w.Position != 0) BindItemParameter(c, "@position", w.Position);
+                            if (compareAttributes || w.RequireUnrestricted)
+                            {
+                                BindItemParameter(c, "@dura", w.Item.CurrentDura);
+                                BindItemParameter(c, "@maxDura", w.Item.MaximumDura);
+                                BindItemParameter(c, "@plus", w.Item.Plus);
+                                BindItemParameter(c, "@minus", w.Item.Bless);
+                                BindItemParameter(c, "@enchant", w.Item.Enchant);
+                                BindItemParameter(c, "@soc1", w.Item.Gem1);
+                                BindItemParameter(c, "@soc2", w.Item.Gem2);
+                                BindItemParameter(c, "@color", w.Item.Color);
+                                BindItemParameter(c, "@socketProgress", w.Item.SocketProgress);
+                                BindItemParameter(c, "@progress", w.Item.Composition);
+                                where += " AND Locked=0 AND Suspicious=0 AND Free=0 AND Dura=@dura AND MaxDura=@maxDura" +
+                                    " AND Plus=@plus AND Minus=@minus AND Enchant=@enchant AND Soc1=@soc1 AND Soc2=@soc2" +
+                                    " AND Color=@color AND SocketProgress=@socketProgress AND Progress=@progress";
+                            }
+                            if (w.Attributes != null)
+                            {
+                                w.Attributes.BindNext(c);
+                                c.CommandText = "UPDATE Items SET Plus=@newPlus,Progress=@newProgress,SocketProgress=@newSocketProgress," +
+                                    "ID=@newType,Soc1=@newGem1,Soc2=@newGem2,Dura=@newDura,MaxDura=@newMaxDura" + where;
+                            }
+                            else if (w.Next.HasValue)
+                            {
+                                BindItemParameter(c, "@next", w.Next.Value);
+                                c.CommandText = "UPDATE Items SET Amount=@next" + where;
+                            }
+                            else c.CommandText = "DELETE FROM Items" + where;
+                        }
+                        if (ground == null && c.ExecuteNonQuery() != 1) throw new InvalidOperationException("Inventory write conflict");
+                        c.Parameters.Clear();
+                        BindItemParameter(c, "@owner", owner);
+                        BindItemParameter(c, "@uid", w.Item.UniqueID);
+                        c.CommandText = "SELECT COUNT(*) FROM Items WHERE Owner=@owner AND UID=@uid";
+                        if (w.Next.HasValue)
+                        {
+                            BindItemParameter(c, "@id", w.Attributes == null ? w.Item.StaticID : w.Attributes.Type);
+                            BindItemParameter(c, "@next", w.Next.Value);
+                            if (w.Position != 0) BindItemParameter(c, "@position", w.Position);
+                            c.CommandText += " AND ID=@id AND Position=" + (w.Position == 0 ? "0" : "@position") + " AND Amount=@next";
+                            if (w.Attributes != null)
+                            {
+                                w.Attributes.BindNext(c);
+                                c.CommandText += " AND Plus=@newPlus AND Progress=@newProgress AND SocketProgress=@newSocketProgress" +
+                                    " AND ID=@newType AND Soc1=@newGem1 AND Soc2=@newGem2 AND Dura=@newDura AND MaxDura=@newMaxDura";
+                            }
+                        }
+                        if (Convert.ToInt64(c.ExecuteScalar()) != (w.Next.HasValue ? 1 : 0))
+                            throw new InvalidOperationException("Inventory readback conflict");
+                    }
+                    if (currency != null)
+                    {
+                        c.Parameters.Clear();
+                        BindItemParameter(c, "@owner", owner);
+                        WriteCurrencySnapshot(c, currency);
+                    }
+                }
+                if (!owns()) throw new InvalidOperationException("Inventory owner changed");
+                committing = true;
+                tx.Commit();
+                return ItemMoveResult.Committed;
+            }
+            catch (Exception error)
+            {
+                Console.WriteLine("INVENTORY_TRANSACTION_FAIL " + error.GetType().Name);
+                if (tx == null) return ItemMoveResult.Rejected;
+                try { tx.Rollback(); }
+                catch (Exception) { return ItemMoveResult.Indeterminate; }
+                return committing ? ItemMoveResult.Indeterminate : ItemMoveResult.Rejected;
+            }
+            finally
+            {
+                if (tx != null) try { tx.Dispose(); }
+                catch (Exception error) { Console.WriteLine("INVENTORY_TRANSACTION_DISPOSE_FAIL " + error.GetType().Name); }
+            }
+        }
+
+
+}
+namespace MySqlHandler{static class Connections{public static object Argument="fixture";}}
+namespace MySql.Data.MySqlClient{
+ class MySqlConnectionStringBuilder{public MySqlConnectionStringBuilder(string s){} public uint ConnectionTimeout;public string ConnectionString="fixture";}
+ class MySqlConnection:FakeConnection{
+  public static FakeConnection Next;
+  public MySqlConnection(string s){Rows=Next.Rows;Attrs=Next.Attrs;Positions=Next.Positions;Restricted=Next.Restricted;AttrReadbackFail=Next.AttrReadbackFail;Money=Next.Money;Cp=Next.Cp;CurrencyReadbackFail=Next.CurrencyReadbackFail;Engine=Next.Engine;OwnerExists=Next.OwnerExists;FailCommit=Next.FailCommit;FailRollback=Next.FailRollback;FailWriteAt=Next.FailWriteAt;ReadbackFail=Next.ReadbackFail;}
+  public override void Dispose(){Next.Rows=Rows;Next.Attrs=Attrs;Next.Positions=Positions;Next.Money=Money;Next.Cp=Cp;Next.Updates=Updates;Next.Commits=Commits;Next.Rollbacks=Rollbacks;Next.OwnerFilters=OwnerFilters;base.Dispose();}
+ }
+}
+static class Kernel{public static bool ShutdownRequested,ExclusiveItemWorldBoundaryHeld,Allow=true;public static bool TryRunExclusiveItemMutation(Action a){if(!Allow)return false;ExclusiveItemWorldBoundaryHeld=true;try{a();return true;}finally{ExclusiveItemWorldBoundaryHeld=false;}} public static uint Next=100; public static Dictionary<uint,Structures.Itemtype> Itemtypes=new Dictionary<uint,Structures.Itemtype>{{100,new Structures.Itemtype{StackLimit=10,Price=30}},{200,new Structures.Itemtype{StackLimit=0,Price=30}}};} static class Common{public const int MAX_USERMONEY=1000000000;} namespace Albetros.Core{static class Common{public const int MAX_USERMONEY=1000000000;}} enum UpdateType{Money,CP} static class Packet{public static class UpdatePacket{public static object Create(uint id,UpdateType t,uint v){return v;}}}
+enum ItemAction {Remove}
+class ItemPacket {public ItemAction Action;public uint Id;}
+static class ItemInfoPacket{public static object Create(Structures.ItemInfo item,ushort mode){return item;}}
+static class Handler{
+        internal static bool TryPlanNativeComposition(Structures.ItemInfo main, Structures.ItemInfo minor,
+            byte mode, out Database.ItemAttributeChange change)
+        {
+            change = null;
+            if (main == null || minor == null || main.UniqueID == minor.UniqueID ||
+                main.Location != 0 || minor.Location != 0 || !main.ItemtypeData.HasValue || !minor.ItemtypeData.HasValue ||
+                main.Free || main.Locked || main.Suspicious || minor.Free || minor.Locked || minor.Suspicious ||
+                main.Plus >= 9 || minor.Plus == 0 || minor.Plus > 9) return false;
+            bool stone = minor.StaticID >= 730001 && minor.StaticID <= 730009 &&
+                minor.Plus == minor.StaticID % 10;
+            if (mode == 3)
+            {
+                if (main.StaticID != 300000 || minor.StaticID != 300000) return false;
+            }
+            else if (mode == 0 || mode == 2)
+            {
+                if (Calculations.Items.ItemPosition(main.StaticID) == 0 || main.StaticID == 300000 ||
+                    (!stone && (Calculations.Items.TypeOfItem(main.StaticID) != Calculations.Items.TypeOfItem(minor.StaticID) ||
+                    Calculations.Items.ItemPosition(main.StaticID) != Calculations.Items.ItemPosition(minor.StaticID)))) return false;
+            }
+            else return false;
+            ulong progress = (ulong)main.Composition + CompositionPoints(minor.Plus);
+            if (progress > uint.MaxValue) return false;
+            byte plus = main.Plus;
+            while (plus < 9 && progress >= PlusRequirements(plus))
+            {
+                progress -= PlusRequirements(plus);
+                plus++;
+            }
+            uint socket = main.SocketProgress;
+            if (mode == 3)
+            {
+                uint c1 = main.SocketProgress, c2 = minor.SocketProgress;
+                int b = (int)Math.Floor(0.9 * (c1 & 255)) + (int)Math.Floor(0.1 * (c2 & 255));
+                int g = (int)Math.Floor(0.9 * ((c1 >> 8) & 255)) + (int)Math.Floor(0.1 * ((c2 >> 8) & 255));
+                int r = (int)Math.Floor(0.9 * ((c1 >> 16) & 255)) + (int)Math.Floor(0.1 * ((c2 >> 16) & 255));
+                socket = (uint)(b | (g << 8) | (r << 16));
+            }
+            change = new Database.ItemAttributeChange(main, plus, (uint)progress, socket);
+            return change.Valid(main);
+        }
+
+        public static uint PlusRequirements(byte plus)
+                    {
+                switch (plus)
+                {
+                    case 0:
+                        {
+                            return 20;
+                        }
+                    case 1:
+                        {
+                            return 20;
+                        }
+                    case 2:
+                        {
+                            return 80;
+                        }
+                    case 3:
+                        {
+                            return 240;
+                        }
+                    case 4:
+                        {
+                            return 720;
+                        }
+                    case 5:
+                        {
+                            return 2160;
+                        }
+                    case 6:
+                        {
+                            return 6480;
+                        }
+                    case 7:
+                        {
+                            return 19440;
+                        }
+                    case 8:
+                        {
+                            return 58320;
+                        }
+                    case 9:
+                        {
+                            return 116640;
+                        }
+                    case 10:
+                        {
+                            return 233280;
+                        }
+                    case 11:
+                        {
+                            return 466560;
+                        }
+                    default:
+                        {
+                            return 0;
+                        }
+                }
+            }
+        
+        public static uint CompositionPoints(byte plus)
+        {
+            uint pts = 0;
+            switch (plus)
+            {
+                case 1:
+                    pts = 10;
+                    break;
+                case 2:
+                    pts = 40;
+                    break;
+                case 3:
+                    pts = 120;
+                    break;
+                case 4:
+                    pts = 360;
+                    break;
+                case 5:
+                    pts = 1080;
+                    break;
+                case 6:
+                    pts = 3240;
+                    break;
+                case 7:
+                    pts = 9720;
+                    break;
+                case 8:
+                    pts = 29160;
+                    break;
+                case 9:
+                    pts = 87480;
+                    break;
+                case 10:
+                    pts = 262440;
+                    break;
+                case 11:
+                    pts = 787320;
+                    break;                
+            }
+            return pts;
+        }
+        internal static bool TryShopCost(uint unitPrice, uint amount, int inventoryCount, out uint cost)
+        {
+            cost = 0;
+            if (inventoryCount < 0 || inventoryCount > 40 || amount == 0 ||
+                amount > (uint)(40 - inventoryCount)) return false;
+            ulong total = (ulong)unitPrice * amount;
+            if (total > uint.MaxValue) return false;
+            cost = (uint)total;
+            return true;
+        }
+
+        internal static bool TryShopSale(uint balance, uint maxBalance, uint unitPrice,
+            ushort currentDura, ushort maxDura, out uint proceeds)
+        {
+            proceeds = 0;
+            ulong price = unitPrice / 3u;
+            if (currentDura == 0) price = 0;
+            else if (maxDura != 0 && currentDura <= maxDura)
+                price = price * currentDura / maxDura;
+            else return false;
+            if (balance > maxBalance || price > maxBalance - balance) return false;
+            proceeds = (uint)price;
+            return true;
+        }
+
+
+}
+enum ItemLocation{None=0,Head=1,Necklace=2,Armor=3,WeaponR=4,WeaponL=5,Ring=6,Bottle=7,Boots=8,Garment=9,Fan=10,Tower=11,Steed=12,AccessoryL=15} class DbItemAddition{public uint Type;public byte Plus;}
+static class ServerDatabase{public static ContextType Context=new ContextType();public class ContextType{public Repository ItemAdditions=new Repository();}public class Repository{public bool Missing;public int Calls;public DbItemAddition GetByTypeAndLevel(uint t,byte p){Calls++;return Missing?null:new DbItemAddition{Type=t,Plus=p};}}}
+static class Calculations{public static class Movement{public static int Distance(ushort x,ushort y,ushort a,ushort b){return Math.Max(Math.Abs(x-a),Math.Abs(y-b));}}public static class Damage{public static Queue<bool> Results=new Queue<bool>();public static bool PercentSuccess(double chance){return Results.Count>0&&Results.Dequeue();}}public static class Items{
+public static bool IsArrow(uint id){return id>=1050000&&id<=1051000;}
+public static ushort LevelOfItem(uint item){return (ushort)(item/10%1000);}
+public static int QualityChance(uint item){return 50;} public static int DBCost(uint item){return 1+100/QualityChance(item);} public static int MetCost(uint item){return 1+100/Chance(item);} public static bool CanEquip(Player p,Structures.ItemInfo i){return p.Allowed;}
+public static int Chance(uint item){return 50;}        public static ushort TypeOfItem(uint item)
+        {
+            return (ushort)(item / 1000);
+        }
+        public static ItemLocation ItemPosition(uint ID)
+        {
+            if (ID == 134155 || ID == 131155 || ID == 133155 || ID == 130155)
+                return ItemLocation.Garment;
+            if ((ID >= 111003 && ID <= 118309) || (ID >= 123000 && ID <= 123109) || (ID >= 141003 && ID <= 143309))
+                return ItemLocation.Head;
+            else if (ID >= 120003 && ID <= 121249)
+                return ItemLocation.Necklace;
+            else if (ID >= 130003 && ID <= 137073)
+                return ItemLocation.Armor;
+            else if (ID >= 150000 && ID <= 159259)
+                return ItemLocation.Ring;
+            else if (ID >= 160013 && ID <= 160249)
+                return ItemLocation.Boots;
+            else if (ID >= 181305 && ID <= 194300)
+                return ItemLocation.Garment;
+            else if (ID >= 201003 && ID <= 201009)
+                return ItemLocation.Fan;
+            else if (ID >= 202003 && ID <= 202009)
+                return ItemLocation.Tower;
+            else if (ID == 300000)
+                return ItemLocation.Steed;
+            else if (ID >= 410003 && ID <= 610439)
+                return ItemLocation.WeaponR;
+            else if (TypeOfItem(ID) == 900 || TypeOfItem(ID) == 105)
+                return ItemLocation.WeaponL;
+            else if (ID >= 2100025 && ID <= 2100095)
+                return ItemLocation.Bottle;
+            else if (ID >= 350001 && ID <= 380015)
+                return ItemLocation.AccessoryL;
+            return 0;
+        }}}
+class Npc{public MapType Map;public ushort X=50,Y=60;}
+class MapType{public Dictionary<uint,Npc> Npcs=new Dictionary<uint,Npc>();public object Search(uint u){Npc n;Npcs.TryGetValue(u,out n);return n;}}
+class EquipmentType{public Dictionary<ItemLocation,Structures.ItemInfo> Slots=new Dictionary<ItemLocation,Structures.ItemInfo>();public int Refresh;public Structures.ItemInfo GetItemBySlot(ItemLocation s){Structures.ItemInfo i;Slots.TryGetValue(s,out i);return i;}public void ShowOthersGear(ItemLocation s){Refresh++;}public void DisplayGears(){Refresh++;}}
+class Player{ public bool Alive=true,nativeCurrencyLoaded=true,Allowed=true,Disconnected;
+ public uint LastNPC=10062;public byte Level=120,Reborn;public ushort X=50,Y=60;
+ public MapType Map=new MapType();
+ public object Trade;public class ShopType{public bool Vending;} public ShopType Shop;
+ public EquipmentType Equipment=new EquipmentType();public Structures.ItemInfo _disguiseGarment;
+ public int Recalcs;public void Recalculate(){Recalcs++;}public void Disconnect(bool save){Disconnected=true;} uint _money=100,_cp=20; public uint Money{get{return _money;}} public uint CP{get{return _cp;}}
+ readonly object persistenceGate=new object();
+ public bool UsesNative5987Game=true,FinishedLogin=true,Owner=true;
+ public uint UID=9;
+ int itemPositionUncertain;
+ public Dictionary<uint,Structures.ItemInfo> Inventory=new Dictionary<uint,Structures.ItemInfo>();
+ public int Sends;
+ bool OwnsSession(){return Owner;}
+ bool CanAcceptSessionInput(){return itemPositionUncertain==0;}
+ public bool Quarantined{get{return itemPositionUncertain!=0;}}
+ public void Send(object p){Sends++;}
+ public bool Add(Structures.ItemInfo i){return AddNativeInventoryItem(i);}
+ public bool Remove(uint type,int count,Structures.ItemInfo exact=null){return RemoveNativeInventoryItems(type,count,exact);}
+                                 private bool CommitNativeInventoryWrites(Func<Database.InventoryWrite[]> plan, Func<Database.CurrencyWrite> currencyPlan = null,
+            Database.GroundEscrow ground = null)
+        {
+            lock (persistenceGate)
+            {
+                bool equipped = false;
+                Func<bool> owns = () => UsesNative5987Game && FinishedLogin &&
+                    OwnsSession() && CanAcceptSessionInput() && !Kernel.ShutdownRequested &&
+                    (!equipped || (Kernel.ExclusiveItemWorldBoundaryHeld && Alive && Trade == null &&
+                    (Shop == null || !Shop.Vending)));
+                if (!owns()) return false;
+                var writes = plan();
+                if (writes == null || writes.Length == 0) return false;
+                equipped = writes.Any(w => w != null && w.Position != 0);
+                if (!owns()) return false;
+                var currency = currencyPlan == null ? null : currencyPlan();
+                if (currencyPlan != null && (!nativeCurrencyLoaded || currency == null || !currency.Valid ||
+                    currency.OldMoney != _money || currency.OldCp != _cp)) return false;
+                var rows = Inventory.Values.ToDictionary(i => i.UniqueID, i => i.Amount);
+                if (!Database.ValidInventoryWrites(rows, writes)) return false;
+                foreach (var w in writes)
+                {
+                    Structures.ItemInfo current;
+                    if (w.Position != 0)
+                    {
+                        if (!object.ReferenceEquals(Equipment.GetItemBySlot((ItemLocation)w.Position), w.Item)) return false;
+                    }
+                    else if (!w.Insert && (!Inventory.TryGetValue(w.Item.UniqueID, out current) ||
+                        !object.ReferenceEquals(current, w.Item))) return false;
+                }
+                // Resolve derived data before any durable write; never call ChangeItemtype/Save on publication.
+                var itemTypes = new Dictionary<uint, Structures.Itemtype>();
+                var additions = new Dictionary<uint, DbItemAddition>();
+                try
+                {
+                    foreach (var w in writes.Where(w => w.Attributes != null))
+                    {
+                        Structures.Itemtype type;
+                        if (!Kernel.Itemtypes.TryGetValue(w.Attributes.Type, out type)) return false;
+                        itemTypes.Add(w.Item.UniqueID, type);
+                        if (w.Attributes.Type != w.Attributes.OldType || w.Attributes.Plus != w.Attributes.OldPlus)
+                        {
+                            var addition = w.Attributes.Plus == 0 ? null :
+                                ServerDatabase.Context.ItemAdditions.GetByTypeAndLevel(w.Attributes.Type, w.Attributes.Plus);
+                            if (w.Attributes.Plus != 0 && addition == null) return false;
+                            additions.Add(w.Item.UniqueID, addition);
+                        }
+                    }
+                }
+                catch (Exception) { return false; }
+                Database.ItemMoveResult result;
+                try
+                {
+                    var cs = new MySql.Data.MySqlClient.MySqlConnectionStringBuilder((string)MySqlHandler.Connections.Argument);
+                    cs.ConnectionTimeout = 5;
+                    using (var c = new MySql.Data.MySqlClient.MySqlConnection(cs.ConnectionString))
+                        result = Database.ExecuteInventoryTransaction(c, UID, rows, writes, owns, currency, ground);
+                }
+                catch (Exception) { result = Database.ItemMoveResult.Indeterminate; }
+                if (result == Database.ItemMoveResult.Rejected) return false;
+                if (result == Database.ItemMoveResult.Committed)
+                {
+                    try
+                    {
+                        if (!owns() || (currency != null && (_money != currency.OldMoney || _cp != currency.OldCp)) ||
+                            Inventory.Count != rows.Count ||
+                            Inventory.Values.Any(i => i.Location != 0 || !rows.ContainsKey(i.UniqueID) || rows[i.UniqueID] != i.Amount))
+                            throw new InvalidOperationException("Inventory publication state changed");
+                        foreach (var w in writes)
+                        {
+                            Structures.ItemInfo current;
+                            if (w.Insert)
+                            {
+                                if (Inventory.ContainsKey(w.Item.UniqueID)) throw new InvalidOperationException("Inventory UID conflict");
+                            }
+                            else
+                            {
+                                if (w.Position != 0) current = Equipment.GetItemBySlot((ItemLocation)w.Position);
+                                else Inventory.TryGetValue(w.Item.UniqueID, out current);
+                                if (!object.ReferenceEquals(current, w.Item) || current.Amount != w.Expected ||
+                                    current.Location != w.Position || (w.Attributes != null && !w.Attributes.Matches(current)))
+                                    throw new InvalidOperationException("Item changed before publication");
+                            }
+                        }
+                        foreach (var w in writes)
+                        {
+                            if (!w.Next.HasValue)
+                            {
+                                if (!Inventory.Remove(w.Item.UniqueID)) throw new InvalidOperationException("Inventory removal conflict");
+                            }
+                            else
+                            {
+                                w.Item.Amount = w.Next.Value;
+                                if (w.Attributes != null)
+                                {
+                                    w.Item.Plus = w.Attributes.Plus;
+                                    w.Item.Composition = w.Attributes.Progress;
+                                    w.Item.SocketProgress = w.Attributes.SocketProgress;
+                                    w.Item.StaticID = w.Attributes.Type;
+                                    w.Item.ItemtypeData = itemTypes[w.Item.UniqueID];
+                                    w.Item.Gem1 = w.Attributes.Gem1;
+                                    w.Item.Gem2 = w.Attributes.Gem2;
+                                    w.Item.CurrentDura = w.Attributes.Dura;
+                                    w.Item.MaximumDura = w.Attributes.MaxDura;
+                                    DbItemAddition addition;
+                                    if (additions.TryGetValue(w.Item.UniqueID, out addition))
+                                        w.Item.AdditionData = addition;
+                                }
+                                if (w.Insert) Inventory.Add(w.Item.UniqueID, w.Item);
+                            }
+                        }
+                        if (currency != null)
+                        {
+                            _money = currency.Money;
+                            _cp = currency.Cp;
+                        }
+                    }
+                    catch (Exception) { result = Database.ItemMoveResult.Indeterminate; }
+                }
+                if (result == Database.ItemMoveResult.Indeterminate)
+                {
+                    System.Threading.Interlocked.Exchange(ref itemPositionUncertain, 1);
+                    Console.WriteLine("NATIVE_INVENTORY_QUARANTINED");
+                    return false;
+                }
+                if (currency != null)
+                {
+                    if (currency.OldMoney != currency.Money) Send(Packet.UpdatePacket.Create(UID, UpdateType.Money, currency.Money));
+                    if (currency.OldCp != currency.Cp) Send(Packet.UpdatePacket.Create(UID, UpdateType.CP, currency.Cp));
+                }
+                foreach (var w in writes)
+                {
+                    if (!w.Next.HasValue)
+                        Send(new ItemPacket { Action = ItemAction.Remove, Id = w.Item.UniqueID });
+                    else Send(ItemInfoPacket.Create(w.Item, (ushort)(w.Insert ? 1 : 3)));
+                }
+                if (equipped)
+                {
+                    Recalculate();
+                    foreach (var w in writes.Where(w => w.Position != 0))
+                        Equipment.ShowOthersGear((ItemLocation)w.Position);
+                    Equipment.DisplayGears();
+                }
+                return true;
+            }
+        }
+
+        // Only equivalent stackable items may share a purchased stack.
+        private static bool SameNativeShopStack(Structures.ItemInfo a, Structures.ItemInfo b)
+        {
+            return a.StaticID == b.StaticID && a.Location == 0 && a.Amount > 0 &&
+                !a.Free && !a.Locked && !a.Suspicious && a.LockedTime == 0 &&
+                a.Plus == b.Plus && a.Bless == b.Bless && a.Enchant == b.Enchant &&
+                a.Gem1 == b.Gem1 && a.Gem2 == b.Gem2 && a.Color == b.Color &&
+                a.SocketProgress == b.SocketProgress && a.Composition == b.Composition &&
+                a.CurrentDura == b.CurrentDura && a.MaximumDura == b.MaximumDura &&
+                a.RebornEffect == b.RebornEffect;
+        }
+
+        // Native shops reuse the same inventory publication and currency transaction.
+        internal bool TryNativeShopBuy(uint type, uint quantity, bool cp, uint unitPrice, byte plus)
+        {
+            Database.CurrencyWrite currency = null;
+            return CommitNativeInventoryWrites(() =>
+            {
+                uint cost;
+                if (!Alive || !nativeCurrencyLoaded || !Kernel.Itemtypes.ContainsKey(type) ||
+                    !Handler.TryShopCost(unitPrice, quantity, Inventory.Count, out cost) ||
+                    (cp ? _cp : _money) < cost) return null;
+                currency = new Database.CurrencyWrite(_money, _cp,
+                    cp ? _money : _money - cost, cp ? _cp - cost : _cp);
+                var writes = new List<Database.InventoryWrite>();
+                var sample = new Structures.ItemInfo(type);
+                sample.Plus = plus; sample.Bless = 0; sample.Enchant = 0;
+                sample.Gem1 = 0; sample.Gem2 = 0; sample.Free = false;
+                if (!sample.ItemtypeData.HasValue) return null;
+                uint remaining = quantity;
+                ushort limit = (ushort)Math.Min((uint)ushort.MaxValue, sample.ItemtypeData.Value.StackLimit);
+                if (sample.Amount == 1 && limit > 1)
+                {
+                    foreach (var existing in Inventory.Values.Where(i => SameNativeShopStack(i, sample))
+                        .OrderBy(i => i.Amount).ThenBy(i => i.UniqueID))
+                    {
+                        uint take = Math.Min(remaining, (uint)Math.Max(0, limit - existing.Amount));
+                        if (take == 0) continue;
+                        writes.Add(new Database.InventoryWrite(existing, existing.Amount,
+                            checked((ushort)(existing.Amount + take))));
+                        remaining -= take;
+                        if (remaining == 0) break;
+                    }
+                }
+                while (remaining > 0)
+                {
+                    var item = writes.Any(w => w.Insert) ? new Structures.ItemInfo(type) : sample;
+                    item.Plus = plus; item.Bless = 0; item.Enchant = 0;
+                    item.Gem1 = 0; item.Gem2 = 0; item.Free = false;
+                    uint take = sample.Amount == 1 && limit > 1 ? Math.Min(remaining, (uint)limit) : 1;
+                    writes.Add(new Database.InventoryWrite(item, 0,
+                        sample.Amount == 0 ? (ushort)0 : checked((ushort)take), true));
+                    remaining -= take;
+                }
+                return writes.ToArray();
+            }, () => currency);
+        }
+
+        internal bool TryNativeShopSell(uint uid)
+        {
+            Database.CurrencyWrite currency = null;
+            return CommitNativeInventoryWrites(() =>
+            {
+                Structures.ItemInfo item;
+                Structures.Itemtype type;
+                uint proceeds;
+                if (!Alive || !nativeCurrencyLoaded || !Inventory.TryGetValue(uid, out item) ||
+                    !item.ItemtypeData.HasValue || item.Location != 0 || item.Locked || item.Suspicious || item.Free ||
+                    !Kernel.Itemtypes.TryGetValue(item.StaticID, out type) ||
+                    !Handler.TryShopSale(_money, (uint)Common.MAX_USERMONEY, type.Price,
+                        item.CurrentDura, item.MaximumDura, out proceeds)) return null;
+                currency = new Database.CurrencyWrite(_money, _cp, _money + proceeds, _cp);
+                return new[] { new Database.InventoryWrite(item, item.Amount,
+                    item.Amount > 1 ? (ushort?)(item.Amount - 1) : null) };
+            }, () => currency);
+        }
+
+        // Candidate domain writer only. Native2036 wire admission remains disabled.
+        internal bool TryNativeComposition(uint mainUid, uint minorUid, byte mode)
+        {
+            return CommitNativeInventoryWrites(() =>
+            {
+                Structures.ItemInfo main, minor;
+                if (!Alive || mainUid == minorUid || !Inventory.TryGetValue(mainUid, out main) ||
+                    !Inventory.TryGetValue(minorUid, out minor)) return null;
+                Database.ItemAttributeChange change;
+                if (!Handler.TryPlanNativeComposition(main, minor, mode, out change)) return null;
+                return new[] {
+                    new Database.InventoryWrite(main, main.Amount, main.Amount, false, change),
+                    new Database.InventoryWrite(minor, minor.Amount,
+                        minor.Amount > 1 ? (ushort?)(minor.Amount - 1) : null)
+                };
+            });
+        }
+
+        private static bool NativeAttributeEligible(Structures.ItemInfo item)
+        {
+            return item != null && item.Location == 0 && item.ItemtypeData.HasValue &&
+                !item.Free && !item.Locked && !item.Suspicious;
+        }
+
+        private static Database.InventoryWrite AttributeWrite(Structures.ItemInfo item, Database.ItemAttributeChange change)
+        {
+            return new Database.InventoryWrite(item, item.Amount, item.Amount, false, change);
+        }
+
+        private bool AppendNativeMaterials(List<Database.InventoryWrite> writes, uint type, int count, uint exclude)
+        {
+            foreach (var item in Inventory.Values.Where(i => i.StaticID == type && i.UniqueID != exclude &&
+                NativeAttributeEligible(i)).OrderBy(i => i.UniqueID))
+            {
+                int have = Math.Max(1, (int)item.Amount), take = Math.Min(have, count);
+                writes.Add(new Database.InventoryWrite(item, item.Amount,
+                    take == have ? (ushort?)null : (ushort)(have - take), requireUnrestricted: true));
+                count -= take;
+                if (count == 0) return true;
+            }
+            return false;
+        }
+
+        // Reuse the authorized native NPC dialog owner; no raw material/price/type from the client.
+        private bool RunNativeNpcItemMutation(uint npc, Func<bool> action)
+        {
+            bool done = false;
+            Action execute = () =>
+            {
+                if (!UsesNative5987Game || !FinishedLogin || !Alive || !CanAcceptSessionInput() ||
+                    Trade != null || (Shop != null && Shop.Vending) || LastNPC != npc || Map == null) return;
+                var role = Map.Search(npc) as Npc;
+                if (role == null || !object.ReferenceEquals(Map, role.Map) ||
+                    Calculations.Movement.Distance(X, Y, role.X, role.Y) > 18) return;
+                done = action();
+            };
+            if (Kernel.ExclusiveItemWorldBoundaryHeld) execute();
+            else if (!Kernel.TryRunExclusiveItemMutation(execute)) return false;
+            if (!CanAcceptSessionInput()) Disconnect(false);
+            return done;
+        }
+
+        internal bool TryNativeCelestialStone()
+        {
+            return RunNativeNpcItemMutation(300500, () => CommitNativeInventoryWrites(() =>
+            {
+                if (Level < 120 || Reborn > 0 || !Kernel.Itemtypes.ContainsKey(721259)) return null;
+                var writes = new List<Database.InventoryWrite>();
+                for (uint id = 700002; id <= 700072; id += 10)
+                    if (!AppendNativeMaterials(writes, id, 1, 0)) return null;
+                var reward = new Structures.ItemInfo(721259);
+                reward.Plus = reward.Bless = reward.Enchant = reward.Gem1 = reward.Gem2 = 0;
+                reward.Free = false; reward.AdditionData = null;
+                if (!reward.ItemtypeData.HasValue) return null;
+                writes.Add(new Database.InventoryWrite(reward, 0, reward.Amount, true));
+                return writes.ToArray();
+            }));
+        }
+
+        internal bool TryNativeNpcUpgrade(uint npc, uint option)
+        {
+            uint slot, material;
+            bool quality = false;
+            if (npc == 7050 && option >= 21 && option <= 28)
+            { slot = option - 20; material = 1088000; }
+            else if (npc == 10062 && option >= 41 && option <= 48)
+            { slot = option - 40; material = 1088000; quality = true; }
+            else if (npc == 10062 && option >= 11 && option <= 18)
+            { slot = option - 10; material = 1088001; }
+            else return false;
+            if (slot < 1 || slot > 8 || slot == 7) return false;
+            return RunNativeNpcItemMutation(npc, () => CommitNativeInventoryWrites(() =>
+            {
+                var item = Equipment.GetItemBySlot((ItemLocation)slot);
+                if (item == null || item.Location != slot || !item.ItemtypeData.HasValue ||
+                    item.Free || item.Locked || item.Suspicious || item.Plus > 9 ||
+                    object.ReferenceEquals(item, _disguiseGarment)) return null;
+                uint next = item.StaticID;
+                int cost;
+                if (quality)
+                {
+                    if (next % 10 == 9) return null;
+                    cost = Calculations.Items.DBCost(next);
+                    if (next % 10 < 5) next += 5 - next % 10;
+                    next++;
+                }
+                else
+                {
+                    cost = npc == 7050 ? 1 : Calculations.Items.MetCost(next);
+                    if (next > uint.MaxValue - 110) return null;
+                    next += 10;
+                    for (int n = 0; n < 10 && !Kernel.Itemtypes.ContainsKey(next); n++)
+                    {
+                        next += 10;
+                        if (Calculations.Items.TypeOfItem(next) != Calculations.Items.TypeOfItem(item.StaticID)) return null;
+                    }
+                }
+                Structures.Itemtype type;
+                if (cost <= 0 || !Kernel.Itemtypes.TryGetValue(next, out type) ||
+                    type.Requirements.Level > Level || (!quality && npc == 10062 && type.Requirements.Level > 120) ||
+                    Calculations.Items.TypeOfItem(next) != Calculations.Items.TypeOfItem(item.StaticID) ||
+                    Calculations.Items.ItemPosition(next) != Calculations.Items.ItemPosition(item.StaticID) ||
+                    (quality && Calculations.Items.LevelOfItem(next) != Calculations.Items.LevelOfItem(item.StaticID))) return null;
+                var candidate = new Structures.ItemInfo { StaticID = next, ItemtypeData = type };
+                if (!Calculations.Items.CanEquip(this, candidate)) return null;
+                var writes = new List<Database.InventoryWrite>();
+                if (!AppendNativeMaterials(writes, material, cost, item.UniqueID)) return null;
+                var change = new Database.ItemAttributeChange(item, item.Plus, item.Composition, item.SocketProgress,
+                    type: next, dura: type.Amount, maxDura: type.AmountLimit);
+                writes.Add(new Database.InventoryWrite(item, item.Amount, item.Amount, false, change, (ushort)slot));
+                return writes.ToArray();
+            }));
+        }
+
+        // Domain candidates: no native packet decoder/route is enabled here.
+        internal bool TryNativeSocketGem(uint uid, uint gemUid, byte socket, bool remove)
+        {
+            return CommitNativeInventoryWrites(() =>
+            {
+                Structures.ItemInfo item, gem;
+                if (!Alive || (socket != 1 && socket != 2) ||
+                    !Inventory.TryGetValue(uid, out item) || !NativeAttributeEligible(item) ||
+                    Calculations.Items.ItemPosition(item.StaticID) == 0) return null;
+                byte old = socket == 1 ? item.Gem1 : item.Gem2;
+                byte next = 255;
+                var writes = new List<Database.InventoryWrite>();
+                if (remove)
+                {
+                    if (old == 0 || old == 255) return null;
+                }
+                else
+                {
+                    if (old != 255 || uid == gemUid || !Inventory.TryGetValue(gemUid, out gem) ||
+                        !NativeAttributeEligible(gem) || gem.StaticID < 700001 || gem.StaticID > 700073 ||
+                        gem.StaticID % 10 < 1 || gem.StaticID % 10 > 3) return null;
+                    next = (byte)(gem.StaticID % 1000);
+                    writes.Add(new Database.InventoryWrite(gem, gem.Amount,
+                        gem.Amount > 1 ? (ushort?)(gem.Amount - 1) : null));
+                }
+                writes.Add(AttributeWrite(item, new Database.ItemAttributeChange(item, item.Plus,
+                    item.Composition, item.SocketProgress, gem1: socket == 1 ? next : item.Gem1,
+                    gem2: socket == 2 ? next : item.Gem2)));
+                return writes.ToArray();
+            });
+        }
+
+        internal bool TryNativeOpenSocket(uint uid)
+        {
+            return CommitNativeInventoryWrites(() =>
+            {
+                Structures.ItemInfo item;
+                if (!Alive || !Inventory.TryGetValue(uid, out item) || !NativeAttributeEligible(item) ||
+                    item.StaticID < 410003 || item.StaticID > 610439 || item.Gem2 != 0) return null;
+                bool first = item.Gem1 == 0;
+                var writes = new List<Database.InventoryWrite>();
+                if (!AppendNativeMaterials(writes, 1088000, first ? 1 : 5, uid)) return null;
+                writes.Add(AttributeWrite(item, new Database.ItemAttributeChange(item, item.Plus,
+                    item.Composition, item.SocketProgress, gem1: first ? (byte)255 : item.Gem1,
+                    gem2: first ? (byte)0 : (byte)255)));
+                return writes.ToArray();
+            });
+        }
+
+        internal bool TryNativeUpgrade(uint uid, uint materialUid, bool quality)
+        {
+            return CommitNativeInventoryWrites(() =>
+            {
+                Structures.ItemInfo item, material;
+                if (!Alive || uid == materialUid || !Inventory.TryGetValue(uid, out item) ||
+                    !Inventory.TryGetValue(materialUid, out material) || !NativeAttributeEligible(item) ||
+                    !NativeAttributeEligible(material) || item.CurrentDura == 0 ||
+                    Calculations.Items.ItemPosition(item.StaticID) == 0) return null;
+                if (quality ? material.StaticID != 1088000 :
+                    (material.StaticID != 1088001 && material.StaticID != 1088002)) return null;
+                uint next = item.StaticID;
+                if (quality)
+                {
+                    if (next % 10 == 9) return null;
+                    if (next % 10 < 5) next += 5 - next % 10;
+                    next++;
+                }
+                else
+                {
+                    if (item.ItemtypeData.Value.Requirements.Level >= 120 || next > uint.MaxValue - 50) return null;
+                    next += 10;
+                    for (int n = 0; n < 4 && !Kernel.Itemtypes.ContainsKey(next); n++) next += 10;
+                }
+                Structures.Itemtype newType;
+                if (!Kernel.Itemtypes.TryGetValue(next, out newType) ||
+                    Calculations.Items.TypeOfItem(next) != Calculations.Items.TypeOfItem(item.StaticID) ||
+                    Calculations.Items.ItemPosition(next) != Calculations.Items.ItemPosition(item.StaticID) ||
+                    (quality && Calculations.Items.LevelOfItem(next) != Calculations.Items.LevelOfItem(item.StaticID)) ||
+                    (!quality && newType.Requirements.Level > 120)) return null;
+                bool success = Calculations.Damage.PercentSuccess(quality ? Calculations.Items.QualityChance(item.StaticID) :
+                    Calculations.Items.Chance(item.StaticID));
+                byte g1 = item.Gem1, g2 = item.Gem2;
+                if (success)
+                {
+                    if (g1 == 0 && g2 == 0 && Calculations.Damage.PercentSuccess(quality ? 1.5 : .5)) g1 = 255;
+                    else if (g1 != 0 && g2 == 0 && Calculations.Damage.PercentSuccess(quality ? .9 : .3)) g2 = 255;
+                }
+                var change = new Database.ItemAttributeChange(item, item.Plus, item.Composition, item.SocketProgress,
+                    type: success ? next : item.StaticID, gem1: g1, gem2: g2,
+                    dura: success ? (quality ? item.CurrentDura : newType.Amount) : (ushort)(item.CurrentDura / 2),
+                    maxDura: success && !quality ? newType.AmountLimit : item.MaximumDura);
+                return new[] { AttributeWrite(item, change), new Database.InventoryWrite(material, material.Amount,
+                    material.Amount > 1 ? (ushort?)(material.Amount - 1) : null) };
+            });
+        }
+
+        internal bool TryNativeRepair(uint uid)
+        {
+            Database.CurrencyWrite currency = null;
+            // Broken items use the original five-meteor material path, no Silver debit.
+            return CommitNativeInventoryWrites(() =>
+            {
+                Structures.ItemInfo item;
+                if (!Alive || !nativeCurrencyLoaded || !Inventory.TryGetValue(uid, out item) ||
+                    !NativeAttributeEligible(item) || Calculations.Items.IsArrow(item.StaticID) ||
+                    Calculations.Items.ItemPosition(item.StaticID) == 0 || item.MaximumDura == 0 ||
+                    item.CurrentDura >= item.MaximumDura) return null;
+                var writes = new List<Database.InventoryWrite>();
+                uint cost = 0;
+                if (item.CurrentDura == 0)
+                {
+                    if (!AppendNativeMaterials(writes, 1088001, 5, uid)) return null;
+                }
+                else
+                {
+                    uint price = item.ItemtypeData.Value.Price;
+                    cost = price - (uint)((ulong)item.CurrentDura * price / item.MaximumDura);
+                    if (_money < cost) return null;
+                }
+                currency = new Database.CurrencyWrite(_money, _cp, _money - cost, _cp);
+                writes.Add(AttributeWrite(item, new Database.ItemAttributeChange(item, item.Plus,
+                    item.Composition, item.SocketProgress, dura: item.MaximumDura)));
+                return writes.ToArray();
+            }, () => currency);
+        }
+
+        internal bool InsertNativeInventoryItem(Structures.ItemInfo item)
+        {
+            return CommitNativeInventoryWrites(() =>
+                item == null || !item.ItemtypeData.HasValue ? null :
+                new[] { new Database.InventoryWrite(item, 0, item.Amount, true) });
+        }
+
+        private bool AddNativeInventoryItem(Structures.ItemInfo item)
+        {
+            return CommitNativeInventoryWrites(() =>
+            {
+                if (item == null || !item.ItemtypeData.HasValue || item.Location != 0 ||
+                    Inventory.ContainsKey(item.UniqueID)) return null;
+                var writes = new List<Database.InventoryWrite>();
+                ushort remaining = item.Amount;
+                if (remaining > 0 && remaining < item.ItemtypeData.Value.StackLimit)
+                {
+                    foreach (var existing in Inventory.Values.Where(i => i.StaticID == item.StaticID)
+                        .OrderBy(i => i.Amount).ToArray())
+                    {
+                        if (remaining == 0) break;
+                        if (!existing.ItemtypeData.HasValue || existing.Location != 0) return null;
+                        int space = Math.Max(0, (int)existing.ItemtypeData.Value.StackLimit - existing.Amount);
+                        int take = Math.Min(space, (int)remaining);
+                        if (take == 0) continue;
+                        writes.Add(new Database.InventoryWrite(existing, existing.Amount,
+                            checked((ushort)(existing.Amount + take))));
+                        remaining = (ushort)(remaining - take);
+                    }
+                }
+                if (remaining > 0 || item.Amount == 0)
+                    writes.Add(new Database.InventoryWrite(item, 0, remaining, true));
+                return writes.ToArray();
+            });
+        }
+
+        private bool RemoveNativeInventoryItems(uint type, int amount, Structures.ItemInfo exact)
+        {
+            if (amount <= 0) return false;
+            return CommitNativeInventoryWrites(() =>
+            {
+                var items = exact == null ? Inventory.Values.Where(i => i.StaticID == type).ToArray() : new[] { exact };
+                var writes = new List<Database.InventoryWrite>();
+                int remaining = amount;
+                foreach (var item in items)
+                {
+                    if (remaining == 0) break;
+                    int have = Math.Max(1, (int)item.Amount);
+                    int take = Math.Min(have, remaining);
+                    ushort? next = take == have ? (ushort?)null : (ushort)(have - take);
+                    writes.Add(new Database.InventoryWrite(item, item.Amount, next));
+                    remaining -= take;
+                }
+                if (remaining != 0 && exact == null) return null;
+                return writes.ToArray();
+            });
+        }
+
+
+}
+class FakeConnection : IDbConnection {
+ public Dictionary<uint,ushort> Rows=new Dictionary<uint,ushort>();public Dictionary<uint,ushort> Positions=new Dictionary<uint,ushort>(),WorkPositions;public HashSet<uint> Restricted=new HashSet<uint>();
+ public Dictionary<uint,ushort> Work; public Dictionary<uint,uint[]> Attrs=new Dictionary<uint,uint[]>(), WorkAttrs; public bool AttrReadbackFail; public uint Money=100,Cp=20,WorkMoney,WorkCp; public bool CurrencyReadbackFail;
+ public bool Engine=true,OwnerExists=true,FailCommit,FailRollback,ReadbackFail;
+ public int FailWriteAt,Updates,Commits,Rollbacks,Opens;
+ public uint ExpectedOwner=9;
+ public bool OwnerFilters=true,Serializable;
+ public string ConnectionString{get;set;} public int ConnectionTimeout{get{return 0;}}
+ public string Database{get{return "fixture";}} public ConnectionState State{get;private set;}
+ public void Open(){State=ConnectionState.Open;Opens++;}
+ public void Close(){State=ConnectionState.Closed;}
+ public virtual void Dispose(){Close();}
+ public void ChangeDatabase(string s){throw new NotSupportedException();}
+ public IDbCommand CreateCommand(){return new Cmd(this);}
+ public IDbTransaction BeginTransaction(){return BeginTransaction(IsolationLevel.Unspecified);}
+ public IDbTransaction BeginTransaction(IsolationLevel level){Serializable=level==IsolationLevel.Serializable;Work=new Dictionary<uint,ushort>(Rows);WorkPositions=new Dictionary<uint,ushort>(Positions);WorkAttrs=Attrs.ToDictionary(x=>x.Key,x=>(uint[])x.Value.Clone());WorkMoney=Money;WorkCp=Cp;return new Tx(this);}
+ class Tx:IDbTransaction{
+  FakeConnection c;public Tx(FakeConnection c){this.c=c;}
+  public IDbConnection Connection{get{return c;}} public IsolationLevel IsolationLevel{get{return IsolationLevel.Serializable;}}
+  public void Commit(){c.Commits++;if(c.FailCommit)throw new Exception("fixture commit");c.Rows=new Dictionary<uint,ushort>(c.Work);c.Positions=c.WorkPositions;c.Attrs=c.WorkAttrs;c.Money=c.WorkMoney;c.Cp=c.WorkCp;}
+  public void Rollback(){c.Rollbacks++;if(c.FailRollback)throw new Exception("fixture rollback");c.Work=null;}
+  public void Dispose(){}
+ }
+ class Cmd:IDbCommand{
+  FakeConnection c;SqlCommand inner=new SqlCommand();
+  public Cmd(FakeConnection c){this.c=c;}
+  public string CommandText{get;set;} public int CommandTimeout{get;set;}
+  public CommandType CommandType{get;set;} public IDbConnection Connection{get;set;}
+  public IDbTransaction Transaction{get;set;} public UpdateRowSource UpdatedRowSource{get;set;}
+  public IDataParameterCollection Parameters{get{return inner.Parameters;}}
+  public IDbDataParameter CreateParameter(){return new SqlParameter();}
+  uint U(string k){return Convert.ToUInt32(((IDataParameter)Parameters[k]).Value);}
+  void CheckOwner(){c.OwnerFilters &= U("@owner")==c.ExpectedOwner && Transaction!=null && CommandTimeout==5;}
+  public object ExecuteScalar(){
+ if(CommandText.Contains("information_schema"))return c.Engine?2:1;
+ CheckOwner();
+ if(CommandText.StartsWith("SELECT UID FROM Characters"))return c.OwnerExists?(object)c.ExpectedOwner:null;
+ if(CommandText.StartsWith("SELECT COUNT(*) FROM Characters"))return !c.CurrencyReadbackFail&&c.WorkMoney==U("@money")&&c.WorkCp==U("@cp")?1:0; if(CommandText.StartsWith("SELECT COUNT(*) FROM Items")){
+  if(c.ReadbackFail)return -1;
+  ushort p;bool exists=c.Work.TryGetValue(U("@uid"),out p);if(exists&&Parameters.Contains("@next")&&c.WorkPositions[U("@uid")]!=(Parameters.Contains("@position")?U("@position"):0))return 0;
+  if(Parameters.Contains("@newPlus")){uint[] a;return !c.AttrReadbackFail&&exists&&p==U("@next")&&c.WorkAttrs.TryGetValue(U("@uid"),out a)&&a[0]==U("@newPlus")&&a[1]==U("@newProgress")&&a[2]==U("@newSocketProgress")&&a[3]==U("@newType")&&a[4]==U("@newGem1")&&a[5]==U("@newGem2")&&a[6]==U("@newDura")&&a[7]==U("@newMaxDura")&&a[3]==U("@id")?1:0;}return exists&&(!Parameters.Contains("@next")||p==U("@next"))?1:0;
+ }
+ throw new Exception("unexpected scalar");
+}
+public int ExecuteNonQuery(){
+ c.Updates++;if(c.FailWriteAt==c.Updates)return 0;
+ if(CommandText.StartsWith("UPDATE Characters")){CheckOwner();if(c.WorkMoney!=U("@oldMoney")||c.WorkCp!=U("@oldCp"))return 0;c.WorkMoney=U("@money");c.WorkCp=U("@cp");return 1;} if(CommandText.StartsWith("INSERT INTO Items")){
+  c.OwnerFilters &= U("@p1")==c.ExpectedOwner&&U("@p3")==0&&Transaction!=null&&CommandTimeout==5;
+  if(c.Work.ContainsKey(U("@p0")))return 0;
+  c.Work.Add(U("@p0"),(ushort)U("@p12"));c.WorkPositions.Add(U("@p0"),0);return 1;
+ }
+ CheckOwner();c.OwnerFilters &= CommandText.Contains("WHERE Owner=@owner AND UID=@uid AND ID=@id AND Position="+(Parameters.Contains("@position")?"@position":"0")+" AND Amount=@expected");
+ ushort p;if(!c.Work.TryGetValue(U("@uid"),out p)||p!=U("@expected")||c.WorkPositions[U("@uid")]!=(Parameters.Contains("@position")?U("@position"):0))return 0;
+  if(Parameters.Contains("@plus")){
+  uint[] a;if(c.Restricted.Contains(U("@uid"))||!c.WorkAttrs.TryGetValue(U("@uid"),out a)||a[0]!=U("@plus")||a[1]!=U("@progress")||a[2]!=U("@socketProgress")||a[3]!=U("@id")||a[4]!=U("@soc1")||a[5]!=U("@soc2")||a[6]!=U("@dura")||a[7]!=U("@maxDura"))return 0;
+ }
+ if(CommandText.StartsWith("UPDATE Items SET Plus=")){c.WorkAttrs[U("@uid")]=new[]{U("@newPlus"),U("@newProgress"),U("@newSocketProgress"),U("@newType"),U("@newGem1"),U("@newGem2"),U("@newDura"),U("@newMaxDura")};return 1;}
+ if(CommandText.StartsWith("DELETE")){c.Work.Remove(U("@uid"));c.WorkAttrs.Remove(U("@uid"));c.WorkPositions.Remove(U("@uid"));}
+ else c.Work[U("@uid")]=(ushort)U("@next");return 1;
+}
+public IDataReader ExecuteReader(){CheckOwner();var t=new DataTable();if(CommandText.StartsWith("SELECT Money,CP")){t.Columns.Add("Money",typeof(uint));t.Columns.Add("CP",typeof(uint));if(c.OwnerExists)t.Rows.Add(c.WorkMoney,c.WorkCp);return t.CreateDataReader();}t.Columns.Add("UID",typeof(uint));t.Columns.Add("Amount",typeof(ushort));foreach(var row in c.Work.Where(x=>c.WorkPositions[x.Key]==0))t.Rows.Add(row.Key,row.Value);return t.CreateDataReader();}
+  public IDataReader ExecuteReader(CommandBehavior b){return ExecuteReader();}
+  public void Prepare(){}public void Cancel(){}public void Dispose(){inner.Dispose();}
+ }
+}
+
+class Fixture{
+ static int n;
+ static void Check(bool b,string s){if(!b)throw new Exception(s);n++;}
+ static void Type(uint id,ushort dura=100,byte level=20,uint price=60){Kernel.Itemtypes[id]=new Structures.Itemtype{StackLimit=0,Price=price,Amount=dura,AmountLimit=dura,Requirements=new Structures.Itemtype.Requirement{Level=level}};}
+ static Structures.ItemInfo I(uint type,byte plus=0,ushort amount=0,ushort pos=0){Type(type);return new Structures.ItemInfo(type){Plus=plus,Amount=amount,Location=pos};}
+ static Player P(out FakeConnection f,uint npc,params Structures.ItemInfo[] items){
+  f=new FakeConnection();var p=new Player{LastNPC=npc};p.Map.Npcs[npc]=new Npc{Map=p.Map};foreach(var i in items){
+   if(i.Location==0)p.Inventory.Add(i.UniqueID,i);else p.Equipment.Slots.Add((ItemLocation)i.Location,i);
+   f.Rows.Add(i.UniqueID,i.Amount);f.Positions.Add(i.UniqueID,i.Location);f.Attrs.Add(i.UniqueID,new uint[]{i.Plus,i.Composition,i.SocketProgress,i.StaticID,i.Gem1,i.Gem2,i.CurrentDura,i.MaximumDura});
+  }
+  MySql.Data.MySqlClient.MySqlConnection.Next=f;ServerDatabase.Context.ItemAdditions.Missing=false;Kernel.Allow=true;return p;
+ }
+ static Structures.ItemInfo[] Gems(){return Enumerable.Range(0,8).Select(x=>I((uint)(700002+x*10))).ToArray();}
+ static void Main(){
+ FakeConnection f;var a=I(410005,2,0,4);var b=I(1088000,0,3);Type(410006,140,20);
+ var p=P(out f,10062,a,b);Check(p.TryNativeNpcUpgrade(10062,44)&&a.StaticID==410006&&a.CurrentDura==140&&a.MaximumDura==140&&a.AdditionData.Type==410006&&p.Equipment.GetItemBySlot(ItemLocation.WeaponR)==a&&p.Inventory.Count==0&&f.Positions[a.UniqueID]==4&&f.Attrs[a.UniqueID][3]==410006&&p.Recalcs==1&&p.Equipment.Refresh==2&&f.Commits==1&&f.OwnerFilters,"equipped quality settlement");
+ a=I(410005,0,0,4);b=I(1088001,0,4);Type(410015,150,30);p=P(out f,10062,a,b);
+ Check(p.TryNativeNpcUpgrade(10062,14)&&a.StaticID==410015&&b.Amount==1&&f.Rows[b.UniqueID]==1,"meteor stack level settlement");
+ a=I(410005,0,0,4);b=I(1088000,0,2);Type(410015,150,30);p=P(out f,7050,a,b);
+ Check(p.TryNativeNpcUpgrade(7050,24)&&a.StaticID==410015&&b.Amount==1,"7050 one dragonball");
+ a=I(410009,0,0,4);b=I(1088000,0,3);p=P(out f,10062,a,b);Check(!p.TryNativeNpcUpgrade(10062,44)&&f.Updates==0,"super quality rejected before divide");
+ a=I(410005,0,0,4);b=I(1088001,0,3);Type(410015,150,121);p=P(out f,10062,a,b);p.Level=130;Check(!p.TryNativeNpcUpgrade(10062,14)&&f.Updates==0,"meteor stage ceiling");
+ a=I(410005,0,0,4);b=I(1088000,0,3);Type(410006);p=P(out f,10062,a,b);p.Map.Npcs[10062].X=200;
+ Check(!p.TryNativeNpcUpgrade(10062,44)&&f.Updates==0,"distance");
+ p.Map.Npcs[10062].X=50;Kernel.Allow=false;Check(!p.TryNativeNpcUpgrade(10062,44)&&f.Updates==0,"exclusive boundary");
+ Kernel.Allow=true;Check(!p.TryNativeNpcUpgrade(10062,47)&&!p.TryNativeNpcUpgrade(7050,24),"wrong slot or NPC");
+ a=I(410005,0,0,4);b=I(1088000,0,2);Type(410006);p=P(out f,10062,a,b);Check(!p.TryNativeNpcUpgrade(10062,44)&&f.Updates==0,"insufficient materials");
+ a=I(410005,1,0,4);b=I(1088000,0,3);Type(410006);p=P(out f,10062,a,b);ServerDatabase.Context.ItemAdditions.Missing=true;
+ Check(!p.TryNativeNpcUpgrade(10062,44)&&f.Updates==0&&p.Inventory.ContainsKey(b.UniqueID),"missing addition precommit");
+ a=I(410005,0,0,4);b=I(1088000,0,3);Type(410006);p=P(out f,10062,a,b);f.Positions[a.UniqueID]=5;Check(!p.TryNativeNpcUpgrade(10062,44)&&f.Rows.ContainsKey(b.UniqueID)&&a.StaticID==410005&&p.Sends==0,"stale DB slot");
+ a=I(410005,0,0,4);b=I(1088000,0,3);Type(410006);p=P(out f,10062,a,b);f.FailWriteAt=2;
+ Check(!p.TryNativeNpcUpgrade(10062,44)&&a.StaticID==410005&&f.Attrs[a.UniqueID][3]==410005&&f.Rows.ContainsKey(b.UniqueID)&&p.Sends==0,"material failure rollback");
+ a=I(410005,0,0,4);b=I(1088000,0,3);Type(410006);p=P(out f,10062,a,b);f.FailCommit=true;
+ Check(!p.TryNativeNpcUpgrade(10062,44)&&p.Quarantined&&p.Disconnected&&a.StaticID==410005&&p.Sends==0,"uncertain commit");
+ Type(721259);var gems=Gems();p=P(out f,300500,gems);
+ Check(p.TryNativeCelestialStone()&&p.Inventory.Count==1&&p.Inventory.Values.Single().StaticID==721259&&gems.All(i=>!f.Rows.ContainsKey(i.UniqueID))&&f.Commits==1,"all eight gems and reward one commit");
+ gems=Gems();p=P(out f,300500,gems.Take(7).ToArray());Check(!p.TryNativeCelestialStone()&&f.Updates==0&&p.Inventory.Count==7,"missing gem");
+ gems=Gems();p=P(out f,300500,gems);f.Restricted.Add(gems[3].UniqueID);Check(!p.TryNativeCelestialStone()&&p.Inventory.Count==8&&f.Rows.Count==8&&p.Sends==0,"stale restricted material");
+ gems=Gems();p=P(out f,300500,gems);f.FailWriteAt=9;Check(!p.TryNativeCelestialStone()&&f.Rows.Count==8&&p.Inventory.Count==8&&p.Sends==0,"reward insert rollback");
+ gems=Gems();p=P(out f,300500,gems);p.Reborn=1;Check(!p.TryNativeCelestialStone()&&f.Updates==0,"reborn eligibility");
+ Console.WriteLine("NATIVE_NPC_TRANSACTIONS_PASS "+n);
+ }
+}
