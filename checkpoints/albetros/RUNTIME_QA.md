@@ -117,6 +117,18 @@ Patch d4cd69ac99ef426cd697c28a32534e7547d3f736; isolated codec fixture 76caed09d
 | GM-03 | Non-GM /map rejected; no position change; other unreviewed native slash commands do not dispatch | NOT_READY | Normal test account |
 | AWAY-03 | Accepted Talk/Whisper clears server-side Away state; client visual status separately verified | NOT_READY | Do not promote AWAY-01 based on this |
 
+### Native5987 Away posture and monster visibility — source integrated, build pending
+
+Patch 03a2241430e8f1362556e7201fa58f9347c3ae91; fixture a7087d164c81076ccea2b912ad50986ab9472cee; pinned static evidence 9c94084a82e1aea1c9242033ec2f3efebec78421. Both local client hashes match 2108607E86735C49F5FEA050F045A2373C9F9038762AC8499DA4702F98978916. Native action dispatch at 0x750F47 and 0x750FBB confirms 161, UID +8, positive state +12, both clear/set calls; existing wire layout retained. Walk constructor 0x7B5984 and receiver 0x7B5B35 confirm 10005 body 24, direction +4, UID +8, mode +12 and exact 8 direction tables matching Common.DeltaX/Y. Static checks PASS. Repaired SetNativeAway server posture, alive and session guard. Existing visual acknowledgment and timeout unchanged; visual clear remains unverified. Native monster spawn path now registers targets only after successful send or already tracked spawn; guard and ordinary monster worker reject stale/untracked/out-of-screen native targets before attack/chase. Monster broadcast sends current spawn instead of relative step to untracked native observer. Legacy movement packet and damage formula unchanged. Exact helper/spawn/broadcast methods compiled against isolated doubles, 20/20 checks PASS; worker integration and actual client rendering not tested. Existing direct Map.Insert/Revive spawn paths, screen exit reconciliation, simultaneous spawn/move races, and actual delivery/client rendering remain open; tracked successful send is not client acknowledgment. No production MSBuild or deployment.
+
+| Stable ID | Expected outcome | Runtime result | Notes |
+|---|---|---|---|
+| AWAY-04 | Away activation sets server sit; valid clear restores standing when sitting; preserves unrelated actions | NOT_READY | Verify client visual separately under AWAY-01 |
+| AWAY-05 | Dead and closing sessions cannot activate Away through handler | NOT_READY | Authorized reviewed build; controlled stale-session case |
+| MOB-05 | Failed spawn does not register Native player as target; ordinary monster and guard do not attack untracked target | NOT_READY | Controlled isolated failure case; no public traffic |
+| MOB-06 | Existing observers receive relative movement; new observer gets current-position spawn without double step | NOT_READY | Two authorized clients, stationary and moving players |
+| MOB-07 | Monster re-entry, map transition, respawn and simultaneous movement do not leave stale or duplicate monsters | NOT_READY | Remaining lifecycle qualification; not a completed repair |
+
 ## Open defects / planned implementation (not new test-ready claims)
 
 | Stable ID | Expected future runtime check | Prior evidence / readiness |
@@ -149,3 +161,5 @@ Split these into individual stable subtests when their implementation lands. Pre
 - Lifecycle fence source integrated; 32/32 isolated checks PASS. SES-05..08 appended NOT_READY. Prior results retained, no manual tests repeated. No takeover, protocol promotion, production build or deployment.
 
 - Native5987 gameplay Chat source adapter applied: pinned static contract evidence PASS, 62/62 isolated codec checks PASS. CHAT-02..08, GM-02..03, AWAY-03 appended NOT_READY. Existing CHAT-01, GM-01 and AWAY-01 remain open. No production MSBuild, deployment or manual QA. Prior source changes retained; duplicate warning and lifecycle takeover remain unverified.
+
+- Away posture/monster visibility source patch applied. Static evidence PASS; isolated 20/20 checks PASS; AWAY-04..05 and MOB-05..07 appended NOT_READY. AWAY-01 and MOB-01 retain earlier failures/owner evidence. Prior Chat, persistence, lifecycle and observer disconnect changes preserved. No production build/deployment/manual QA.
