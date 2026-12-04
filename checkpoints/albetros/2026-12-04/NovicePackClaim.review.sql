@@ -27,9 +27,10 @@
 -- No automatic provisioning eligibility until account UID non-reuse and restore reconciliation are proven.
 
 -- Live audit 2026-12-04: Accounts InnoDB; composite PRIMARY (UID,username); zero duplicate UID/name groups.
--- Separate proposed prerequisite (WITHHELD, not authorized for execution):
+-- Separate proposed prerequisite (WITHHELD; owner conditionally approved 2026-12-04; gates not met):
 -- WITHHELD: ALTER TABLE accounts ADD UNIQUE INDEX UX_Accounts_UID (UID);
 -- Preserve composite PK, existing UIDs and AUTO_INCREMENT. No data cleanup or reassignment.
 -- Recheck duplicate/invalid UID counts, index-name availability and exact target before cutover.
--- Require isolated fresh backup + verified restore, writer/event quiescence, explicit index migration approval;
+-- Require isolated fresh backup + verified restore, writer/event quiescence, conditional index approval gates;
 -- verify single-column UID uniqueness and unchanged rows/identity after DDL, before claim-marker migration.
+-- Conditional owner approval recorded; no execution until all gates in uid-cutover/UidCutover.review.md pass.
