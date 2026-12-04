@@ -1,0 +1,348 @@
+diff --git a/Albetros.Game/Handlers/Events/ArenaQualifier.cs b/Albetros.Game/Handlers/Events/ArenaQualifier.cs
+index 222cb20..d60a622 100644
+--- a/Albetros.Game/Handlers/Events/ArenaQualifier.cs
++++ b/Albetros.Game/Handlers/Events/ArenaQualifier.cs
+@@ -69,43 +69,50 @@ namespace Albetros.Game
+                 Player1.Send(send);
+                 Player2.Send(send);
+ 
+-                if (winner == Player1)
++                bool settle = Kernel.AutomaticEventSettlementQualified && (winner == Player1 || winner == Player2);
++                if (settle)
+                 {
+-                    int pointChange = (int)(Player2.ArenaStats.ArenaPoints * .03);
+-                    //Update ArenaStats
+-                    Player1.ArenaStats.ArenaPoints += pointChange;
+-                    Player2.ArenaStats.ArenaPoints -= pointChange;
+-                    //Show Win/Lose Window
+-                    send.DialogID = 10;
+-                    Player2.Send(send);
+-                    send.OptionID = 1;
+-                    Player1.Send(send);
+-
+-                    //Update win/loss for character/db
+-                    Player2.ArenaStats.LossesTotal++;
+-                    Player1.ArenaStats.WinsTotal++;
+-                    Database.ModifyCharacter(Player2.ArenaStats.LossesTotal, "LossesTotal", Player2.UID);
+-                    Database.ModifyCharacter(Player1.ArenaStats.LossesTotal, "WinsTotal", Player1.UID);
++                    if (winner == Player1)
++                    {
++                        int pointChange = (int)(Player2.ArenaStats.ArenaPoints * .03);
++                        //Update ArenaStats
++                        Player1.ArenaStats.ArenaPoints += pointChange;
++                        Player2.ArenaStats.ArenaPoints -= pointChange;
++                        //Show Win/Lose Window
++                        send.DialogID = 10;
++                        Player2.Send(send);
++                        send.OptionID = 1;
++                        Player1.Send(send);
++    
++                        //Update win/loss for character/db
++                        Player2.ArenaStats.LossesTotal++;
++                        Player1.ArenaStats.WinsTotal++;
++                        Database.ModifyCharacter(Player2.ArenaStats.LossesTotal, "LossesTotal", Player2.UID);
++                        Database.ModifyCharacter(Player1.ArenaStats.LossesTotal, "WinsTotal", Player1.UID);
++                    }
++                    else
++                    {
++                        int pointChange = (int)(Player1.ArenaStats.ArenaPoints * .03);
++                        //Update ArenaStats
++                        Player1.ArenaStats.ArenaPoints -= pointChange;
++                        Player2.ArenaStats.ArenaPoints += pointChange;
++                        //Show Win/Lose Window                   
++                        send.DialogID = 10;
++                        Player1.Send(send);
++                        send.OptionID = 1;
++                        Player2.Send(send); 
++                        
++                        //Update win/loss for character/db
++                        Player1.ArenaStats.LossesTotal++;
++                        Player2.ArenaStats.WinsTotal++;
++                        Database.ModifyCharacter(Player1.ArenaStats.LossesTotal, "LossesTotal", Player1.UID);
++                        Database.ModifyCharacter(Player2.ArenaStats.LossesTotal, "WinsTotal", Player2.UID);
++                    }
+                 }
+                 else
+                 {
+-                    int pointChange = (int)(Player1.ArenaStats.ArenaPoints * .03);
+-                    //Update ArenaStats
+-                    Player1.ArenaStats.ArenaPoints -= pointChange;
+-                    Player2.ArenaStats.ArenaPoints += pointChange;
+-                    //Show Win/Lose Window                   
+-                    send.DialogID = 10;
+-                    Player1.Send(send);
+-                    send.OptionID = 1;
+-                    Player2.Send(send); 
+-                    
+-                    //Update win/loss for character/db
+-                    Player1.ArenaStats.LossesTotal++;
+-                    Player2.ArenaStats.WinsTotal++;
+-                    Database.ModifyCharacter(Player1.ArenaStats.LossesTotal, "LossesTotal", Player1.UID);
+-                    Database.ModifyCharacter(Player2.ArenaStats.LossesTotal, "WinsTotal", Player2.UID);
++                    Console.WriteLine("ARENA_RANKED_SETTLEMENT_WITHHELD_UNQUALIFIED");
+                 }
+-
+                 //Match Control
+                 send.DialogID = 6;
+                 send.OptionID = uint.MaxValue;
+@@ -116,19 +123,20 @@ namespace Albetros.Game
+                 Player1.ChangeMap(441, 380, 1002);
+                 Player2.ChangeMap(441, 380, 1002);                
+ 
+-                //Update Database
+-                Database.ModifyCharacter(Player1.ArenaStats.ArenaPoints, "ArenaPoints", Player1.UID);
+-                Database.ModifyCharacter(Player2.ArenaStats.ArenaPoints, "ArenaPoints", Player2.UID);
+-
+-                //Update Rank
+-                Player1.ArenaStats.Rank = Database.ArenaRanking(Player1.UID);
+-                Player2.ArenaStats.Rank = Database.ArenaRanking(Player2.UID);
+-
+-                //Send Msgs
+-                foreach (Player role in Kernel.Clients.Values)                
+-                    role.SendMessage("SYSTEM", "", winner.Name + " has defeated " + loser.Name + " in the qualifier and currently ranks " + winner.ArenaStats.Rank, uint.MaxValue, ChatType.Qualifier);
+-                
+-
++                if (settle)
++                {
++                    //Update Database
++                    Database.ModifyCharacter(Player1.ArenaStats.ArenaPoints, "ArenaPoints", Player1.UID);
++                    Database.ModifyCharacter(Player2.ArenaStats.ArenaPoints, "ArenaPoints", Player2.UID);
++    
++                    //Update Rank
++                    Player1.ArenaStats.Rank = Database.ArenaRanking(Player1.UID);
++                    Player2.ArenaStats.Rank = Database.ArenaRanking(Player2.UID);
++    
++                    //Send Msgs
++                    foreach (Player role in Kernel.Clients.Values)                
++                        role.SendMessage("SYSTEM", "", winner.Name + " has defeated " + loser.Name + " in the qualifier and currently ranks " + winner.ArenaStats.Rank, uint.MaxValue, ChatType.Qualifier);
++                }
+                 //Set inactive
+                 Player1.ArenaStats.Opponent = null;
+                 Player2.ArenaStats.Opponent = null;
+diff --git a/Albetros.Game/Handlers/Events/Capture The Flag/Handler.cs b/Albetros.Game/Handlers/Events/Capture The Flag/Handler.cs
+index a9f1a8c..2f7c4b8 100644
+--- a/Albetros.Game/Handlers/Events/Capture The Flag/Handler.cs	
++++ b/Albetros.Game/Handlers/Events/Capture The Flag/Handler.cs	
+@@ -233,33 +233,40 @@ namespace Albetros.Game.Capture_The_Flag
+         {
+             try
+             {
+-                if (Red != null && Red.Members.Count > 0)
+-                    foreach (Player p in Red.Members)
+-                        if (Red == winner)
+-                            p.GainExpBall(600, true);
+-                        else
+-                            p.GainExpBall(300, true);
+-
+-                if (Blue != null && Blue.Members.Count > 0)
+-                    foreach (Player p in Blue.Members)
+-                        if (Blue == winner)
+-                            p.GainExpBall(600, true);
+-                        else
+-                            p.GainExpBall(300, true);
+-
+-                if (White != null && White.Members.Count > 0)
+-                    foreach (Player p in White.Members)
+-                        if (White == winner)
+-                            p.GainExpBall(600,true);
+-                        else
+-                            p.GainExpBall(300, true);
+-
+-                if (Black != null && Black.Members.Count > 0)
+-                    foreach (Player p in Black.Members)
+-                        if (Black == winner)
+-                            p.GainExpBall(600, true);
+-                        else
+-                            p.GainExpBall(300, true);  
++                if (Kernel.AutomaticEventSettlementQualified)
++                {
++                    if (Red != null && Red.Members.Count > 0)
++                        foreach (Player p in Red.Members)
++                            if (Red == winner)
++                                p.GainExpBall(600, true);
++                            else
++                                p.GainExpBall(300, true);
++    
++                    if (Blue != null && Blue.Members.Count > 0)
++                        foreach (Player p in Blue.Members)
++                            if (Blue == winner)
++                                p.GainExpBall(600, true);
++                            else
++                                p.GainExpBall(300, true);
++    
++                    if (White != null && White.Members.Count > 0)
++                        foreach (Player p in White.Members)
++                            if (White == winner)
++                                p.GainExpBall(600,true);
++                            else
++                                p.GainExpBall(300, true);
++    
++                    if (Black != null && Black.Members.Count > 0)
++                        foreach (Player p in Black.Members)
++                            if (Black == winner)
++                                p.GainExpBall(600, true);
++                            else
++                                p.GainExpBall(300, true);
++                }
++                else
++                {
++                    Console.WriteLine("CTF_REWARD_WITHHELD_UNQUALIFIED");
++                }
+                 Kernel.SendToServer(new Packet.TalkPacket(ChatType.Center, "The " + winner.TeamName + " team is victorious! CTF has ended"));
+                 Destroy();
+             }
+diff --git a/Albetros.Game/Handlers/Events/Freeze War/Handler.cs b/Albetros.Game/Handlers/Events/Freeze War/Handler.cs
+index 3494de6..746998c 100644
+--- a/Albetros.Game/Handlers/Events/Freeze War/Handler.cs	
++++ b/Albetros.Game/Handlers/Events/Freeze War/Handler.cs	
+@@ -176,13 +176,19 @@ namespace Albetros.Game.Handlers.Events.Freeze_War
+         public void EndEvent(ITeam winner)
+         {
+             try{
+-            //award
+-            if(winner != null)
+-                foreach (Player p in winner.Members)
+-                {
+-                    p.GainExpBall(300, true);//EXTRA half exp ball. Messy but works.
+-                }
+-
++            if (Kernel.AutomaticEventSettlementQualified)
++            {
++                //award
++                if(winner != null)
++                    foreach (Player p in winner.Members)
++                    {
++                        p.GainExpBall(300, true);//EXTRA half exp ball. Messy but works.
++                    }
++            }
++            else
++            {
++                Console.WriteLine("FREEZE_WIN_REWARD_WITHHELD_UNQUALIFIED");
++            }
+             //Grats
+             if(winner != null)
+             Kernel.SendToServer(new Packet.TalkPacket(ChatType.Center, winner.ToString() + " team have emerged the winners in the freeze event! Congrats!"));
+diff --git a/Albetros.Game/Handlers/Events/Freeze War/Team.cs b/Albetros.Game/Handlers/Events/Freeze War/Team.cs
+index f3f35d0..19aa876 100644
+--- a/Albetros.Game/Handlers/Events/Freeze War/Team.cs	
++++ b/Albetros.Game/Handlers/Events/Freeze War/Team.cs	
+@@ -79,6 +79,7 @@ namespace Albetros.Game.Handlers.Events.Freeze_War
+         }
+         public void Destroy()
+         {
++            if (!Kernel.AutomaticEventSettlementQualified) Console.WriteLine("FREEZE_PARTICIPATION_REWARD_WITHHELD_UNQUALIFIED");
+             foreach (Player p in Members)
+             {
+                 p.RemoveFlag1(Effect1.BlueName);
+@@ -87,7 +88,8 @@ namespace Albetros.Game.Handlers.Events.Freeze_War
+                 if (p.Alive)
+                     p.Health = p.MaxHealth;
+                 p.ChangeMap(p.PreviousX, p.PreviousY, p.PreviousMapUSEINTOURNIES);
+-                p.GainExpBall(300, true);//half exp ball for all.
++                if (Kernel.AutomaticEventSettlementQualified)
++                    p.GainExpBall(300, true);//half exp ball for all.
+ 
+                 p.Event = null;
+                 p.EventTeam = null;
+diff --git a/Albetros.Game/Handlers/Events/GuildWar.cs b/Albetros.Game/Handlers/Events/GuildWar.cs
+index 41930ee..93a75f8 100644
+--- a/Albetros.Game/Handlers/Events/GuildWar.cs
++++ b/Albetros.Game/Handlers/Events/GuildWar.cs
+@@ -25,6 +25,12 @@ namespace Albetros.Game
+                 if (role.Map.ID == 1038)
+                     role.AttackPacket = null;
+             }
++            if (!Kernel.AutomaticEventSettlementQualified || GuildScores.Count == 0)
++            {
++                Console.WriteLine("GUILD_WAR_SETTLEMENT_WITHHELD_UNQUALIFIED");
++                DelayedActions.AddAction(DelayedActionType.GwRoundStart, StartRound, 10000);
++                return;
++            }
+             var sorted = from I in GuildScores orderby I.Value descending select I;
+             var winner = sorted.First();
+             Kernel.SendToServer(new Packet.TalkPacket(ChatType.Center, winner.Key.Name + " has emerged victorious with a score of: " + winner.Value + " Congratulations for their valiant efforts"));
+@@ -63,7 +69,7 @@ namespace Albetros.Game
+             var toUpdate = Kernel.Maps[1038].Search<SOB>(6700);//pole
+             if (toUpdate != null)
+             {
+-                toUpdate.Name = CurrentWinner.Name;
++                if (CurrentWinner != null) toUpdate.Name = CurrentWinner.Name;
+                 toUpdate.Health = 20000000;
+                 toUpdate.SendToScreen(Packet.SpawnSob.Create(toUpdate), true);
+             }
+diff --git a/Albetros.Game/Handlers/Events/Infection/Handler.cs b/Albetros.Game/Handlers/Events/Infection/Handler.cs
+index e2f3bba..762f736 100644
+--- a/Albetros.Game/Handlers/Events/Infection/Handler.cs
++++ b/Albetros.Game/Handlers/Events/Infection/Handler.cs
+@@ -186,13 +186,19 @@ namespace Albetros.Game.Handlers.Events.Infection
+         public bool WaitingPeriod = false;
+         public void EndEvent(ITeam winner)
+         {try{
+-            //award
+-            if(winner != null)
+-                foreach (Player p in winner.Members)
+-                {
+-                    p.GainExpBall(300, true);//half exp ball
+-                }
+-
++            if (Kernel.AutomaticEventSettlementQualified)
++            {
++                //award
++                if(winner != null)
++                    foreach (Player p in winner.Members)
++                    {
++                        p.GainExpBall(300, true);//half exp ball
++                    }
++            }
++            else
++            {
++                Console.WriteLine("INFECTION_REWARD_WITHHELD_UNQUALIFIED");
++            }
+             //Grats
+             if(winner != null)
+             Kernel.SendToServer(new Packet.TalkPacket(ChatType.Center, winner.ToString() + " team has emerged the winners in the infection event! Congrats!"));
+diff --git a/Albetros.Game/Handlers/Events/TDM/Handler.cs b/Albetros.Game/Handlers/Events/TDM/Handler.cs
+index 01f18c3..43746d8 100644
+--- a/Albetros.Game/Handlers/Events/TDM/Handler.cs
++++ b/Albetros.Game/Handlers/Events/TDM/Handler.cs
+@@ -186,12 +186,19 @@ namespace Albetros.Game.Handlers.Events.TDM
+                     if (!p.Alive)
+                         p.ReviveNOCHECKS();
+                 }
+-                //award
+-                if (winner != null)
+-                    foreach (Player p in winner.Members)
+-                    {
+-                        p.GainExpBall(300, true);//half exp ball
+-                    }
++                if (Kernel.AutomaticEventSettlementQualified)
++                {
++                    //award
++                    if (winner != null)
++                        foreach (Player p in winner.Members)
++                        {
++                            p.GainExpBall(300, true);//half exp ball
++                        }
++                }
++                else
++                {
++                    Console.WriteLine("TDM_REWARD_WITHHELD_UNQUALIFIED");
++                }
+                 //Grats
+                 if (winner != null)
+                     Kernel.SendToServer(new Packet.TalkPacket(ChatType.Center, winner.ToString() + " team has emerged the winners in the Team Deathmatch! Congrats!"));
+diff --git a/Albetros.Game/Kernel.cs b/Albetros.Game/Kernel.cs
+index 8c52907..f7c765e 100644
+--- a/Albetros.Game/Kernel.cs
++++ b/Albetros.Game/Kernel.cs
+@@ -132,6 +132,10 @@ namespace Albetros.Game
+         private static readonly ReaderWriterLockSlim worldGate = new ReaderWriterLockSlim(LockRecursionPolicy.SupportsRecursion);
+         private static readonly HashSet<uint> shutdownUids = new HashSet<uint>();
+         internal static bool ShutdownRequested { get { return Volatile.Read(ref shutdownRequested) != 0; } }
++        // AGENTS.md requires qualified legitimate participants and durable settlement.
++        // No approved account/session/public-IP legitimacy and atomic event outcome owner exists yet.
++        // No environment toggle or per-client exception may admit automatic rewards.
++        internal static bool AutomaticEventSettlementQualified { get { return false; } }
+         internal static bool TryEnterWorldActivity()
+         {
+             if (ShutdownRequested) return false;
