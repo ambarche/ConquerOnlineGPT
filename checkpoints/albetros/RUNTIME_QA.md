@@ -618,3 +618,17 @@ Patch 48f7fecaa2419cb4c8dd37cbc33efc9d21d5aa63; fixture e8d8a86274673ae132bde024
 | NOVICE-OPEN-05 | D-071 conflict packs denied for both families; remaining higher native packs withheld | NOT_READY | Approved reward contract and native item-use wire admission absent |
 
 Cumulative runtime registry: 221 cases, 14 historical PASS, 1 UNVERIFIED, 206 NOT_READY. Next: audit original higher non-conflicting pack contracts and remaining reachable quest compound helpers, then read-only live schema qualification and integrated acceptance per AGENTS.md. Native1009/1102/Trade, NPC4610, guild/event/CTF admission remain gated.
+
+
+## Native5987 higher Novice Pack Opening — 2026-12-04
+
+Patch c1c045e461865c32f030b4daa33443c1aec0c79d; fixture 5f28cb9148fd09ed6dd5667ff17d4d92930f2096. Existing NovicePackOpening/Inventory/Currency owner extended to all 16 remaining non-conflicting stages 727032,727034..727040,727042..727047,727049..727050. Original level, inventory count, Silver, class-specific and bound rewards retained. Steed RGB(251,124,0) original SocketProgress 0xFB7C00; level120 bound +2 class armor with required ItemAdditionData. Exact attributes verified in plan and SQL readback; no arbitrary plus/socket grant, no replacement stones, no skipping progression chain. Unknown class-specific reward fails closed. Original explicit balance caps retained for levels55/80. Historical itemtype rows verified; actual live item additions and metadata remain unqualified. 247/247 new isolated assertions PASS, 11 unused fixture-field warnings, zero errors; previous 1589 not rerun, 1836 cumulative. Backup Native5987-NoviceHigher-20261204; git apply --check PASS; active Database SHA256 6973EC5B1571A4CA1975584638949924E30FD198442FC2D8FCEADDA080E72611; Player F3EE89114DA24B19A1F9752B66118D234DD5AC77D28AA4871786D13B3B0A8500; fixture 0C4045AEA2ECB039228BE1D5AFA0D058AAC860A6C864212209FF758348120487. No full build/deployment/live DB changes.
+
+| Stable ID | Expected outcome | Runtime result | Notes |
+|---|---|---|---|
+| NOVICE-OPEN-06 | All 16 original higher safe stages grant exact bundles; next-pack chain preserved, terminal L120 has no successor | NOT_READY | Original client and provider |
+| NOVICE-OPEN-07 | Original class, level, inventory and balance caps enforced | NOT_READY | Real metadata and mixed-client concurrency |
+| NOVICE-OPEN-08 | Steed exact original color and bound +2 armor persisted/read back; unavailable addition rejects | NOT_READY | Actual itemtype/addition data |
+| NOVICE-OPEN-09 | Higher reward failures rollback or quarantine without duplicate publication; four D-071 stages still denied | NOT_READY | Actual provider and runtime |
+
+Runtime registry 225 cases (14 historical PASS, 1 UNVERIFIED, 210 NOT_READY). Native1009 admission unchanged. Next: remaining reachable quest compound helpers and read-only live schema qualification within AGENTS.md.
