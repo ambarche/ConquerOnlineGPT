@@ -1,0 +1,108 @@
+diff --git a/Albetros.Game/Database/Database.cs b/Albetros.Game/Database/Database.cs
+index 5ce3508..ac6dd40 100644
+--- a/Albetros.Game/Database/Database.cs
++++ b/Albetros.Game/Database/Database.cs
+@@ -536,49 +536,70 @@ namespace Albetros.Game
+             using (var connection = new MySql.Data.MySqlClient.MySqlConnection(cs.ConnectionString))
+             {
+                 connection.Open();
+-                using (var command = connection.CreateCommand())
++                // The historical schema uses InnoDB; verify the actual engine before
++                // relying on rollback. Never write a non-transactional character table.
++                using (var engine = connection.CreateCommand())
+                 {
+-                    command.CommandTimeout = 5;
+-                    command.CommandText = "UPDATE Characters SET X=@x,Y=@y,Map=@map,Profession1=@profession,Level=@level,Health=@health,Mana=@mana,Strength=@strength,StatPoints=@points,Agility=@agility,Spirit=@spirit,Vitality=@vitality,Mesh=@mesh,Avatar=@avatar,Hair=@hair,Name=@name,Money=@money,Experience=@exp,Cp=@cp,Title=@title WHERE UID=@uid";
+-                    command.Parameters.AddWithValue("@x", x);
+-                    command.Parameters.AddWithValue("@y", y);
+-                    command.Parameters.AddWithValue("@map", map);
+-                    command.Parameters.AddWithValue("@profession", player.Profession);
+-                    command.Parameters.AddWithValue("@level", player.Level);
+-                    command.Parameters.AddWithValue("@health", player.Health);
+-                    command.Parameters.AddWithValue("@mana", player.Mana);
+-                    command.Parameters.AddWithValue("@strength", player.Strength);
+-                    command.Parameters.AddWithValue("@points", player.StatPoint);
+-                    command.Parameters.AddWithValue("@agility", player.Agility);
+-                    command.Parameters.AddWithValue("@spirit", player.Spirit);
+-                    command.Parameters.AddWithValue("@vitality", player.Vitality);
+-                    command.Parameters.AddWithValue("@mesh", player.Body);
+-                    command.Parameters.AddWithValue("@avatar", player.Face);
+-                    command.Parameters.AddWithValue("@hair", player.Hair);
+-                    command.Parameters.AddWithValue("@name", player.Name);
+-                    command.Parameters.AddWithValue("@money", player.Money);
+-                    command.Parameters.AddWithValue("@exp", player.Experience);
+-                    command.Parameters.AddWithValue("@cp", player.CP);
+-                    command.Parameters.AddWithValue("@title", (byte)player.Title);
+-                    command.Parameters.AddWithValue("@uid", player.UID);
+-                    command.ExecuteNonQuery();
++                    engine.CommandTimeout = 5;
++                    engine.CommandText = "SELECT ENGINE FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='characters'";
++                    if (!string.Equals(Convert.ToString(engine.ExecuteScalar()), "InnoDB", StringComparison.OrdinalIgnoreCase))
++                        throw new InvalidOperationException("Character storage is not verified transactional");
+                 }
+-                using (var verify = connection.CreateCommand())
++                using (var transaction = connection.BeginTransaction())
+                 {
+-                    verify.CommandTimeout = 5;
+-                    verify.CommandText = "SELECT Map,X,Y FROM Characters WHERE UID=@uid";
+-                    verify.Parameters.AddWithValue("@uid", player.UID);
+-                    using (var reader = verify.ExecuteReader())
++                    try
+                     {
+-                        if (!reader.Read() || !PositionMatches(map, x, y, Convert.ToUInt32(reader["Map"]),
+-                            Convert.ToUInt16(reader["X"]), Convert.ToUInt16(reader["Y"])))
+-                            throw new InvalidOperationException("Character position readback mismatch");
++                        using (var command = connection.CreateCommand())
++                        {
++                            command.Transaction = transaction;
++                            command.CommandTimeout = 5;
++                            command.CommandText = "UPDATE Characters SET X=@x,Y=@y,Map=@map,Profession1=@profession,Level=@level,Health=@health,Mana=@mana,Strength=@strength,StatPoints=@points,Agility=@agility,Spirit=@spirit,Vitality=@vitality,Mesh=@mesh,Avatar=@avatar,Hair=@hair,Name=@name,Money=@money,Experience=@exp,Cp=@cp,Title=@title WHERE UID=@uid";
++                            command.Parameters.AddWithValue("@x", x);
++                            command.Parameters.AddWithValue("@y", y);
++                            command.Parameters.AddWithValue("@map", map);
++                            command.Parameters.AddWithValue("@profession", player.Profession);
++                            command.Parameters.AddWithValue("@level", player.Level);
++                            command.Parameters.AddWithValue("@health", player.Health);
++                            command.Parameters.AddWithValue("@mana", player.Mana);
++                            command.Parameters.AddWithValue("@strength", player.Strength);
++                            command.Parameters.AddWithValue("@points", player.StatPoint);
++                            command.Parameters.AddWithValue("@agility", player.Agility);
++                            command.Parameters.AddWithValue("@spirit", player.Spirit);
++                            command.Parameters.AddWithValue("@vitality", player.Vitality);
++                            command.Parameters.AddWithValue("@mesh", player.Body);
++                            command.Parameters.AddWithValue("@avatar", player.Face);
++                            command.Parameters.AddWithValue("@hair", player.Hair);
++                            command.Parameters.AddWithValue("@name", player.Name);
++                            command.Parameters.AddWithValue("@money", player.Money);
++                            command.Parameters.AddWithValue("@exp", player.Experience);
++                            command.Parameters.AddWithValue("@cp", player.CP);
++                            command.Parameters.AddWithValue("@title", (byte)player.Title);
++                            command.Parameters.AddWithValue("@uid", player.UID);
++                            command.ExecuteNonQuery();
++                            // Reuse exactly the parameters bound before UPDATE. A no-op
++                            // update is valid; a missing row or any mismatched field is not.
++                            command.CommandText = "SELECT COUNT(*) FROM Characters WHERE UID=@uid AND X=@x AND Y=@y AND Map=@map AND Profession1=@profession AND Level=@level AND Health=@health AND Mana=@mana AND Strength=@strength AND StatPoints=@points AND Agility=@agility AND Spirit=@spirit AND Vitality=@vitality AND Mesh=@mesh AND Avatar=@avatar AND Hair=@hair AND BINARY CONVERT(Name USING utf8mb4)=BINARY CONVERT(@name USING utf8mb4) AND Money=@money AND Experience=@exp AND Cp=@cp AND Title=@title";
++                            if (!SnapshotReadbackMatches(command.ExecuteScalar()))
++                                throw new InvalidOperationException("Character snapshot readback mismatch");
++                        }
++                        transaction.Commit();
++                    }
++                    catch
++                    {
++                        try { transaction.Rollback(); }
++                        catch (Exception error) { Console.WriteLine("NATIVE_SNAPSHOT_ROLLBACK_FAIL " + error.GetType().Name); }
++                        throw;
+                     }
+                 }
+             }
+             Console.WriteLine("NATIVE_POSITION_SAVE uid={0} map={1} x={2} y={3}", player.UID, map, x, y);
+         }
+ 
++        internal static bool SnapshotReadbackMatches(object count)
++        {
++            return count != null && count != DBNull.Value && Convert.ToInt64(count) == 1L;
++        }
++
+         internal static void VerifyShutdownOffline(uint[] uids)
+         {
+             var cs = new MySql.Data.MySqlClient.MySqlConnectionStringBuilder((string)MySqlHandler.Connections.Argument);
