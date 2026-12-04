@@ -1,0 +1,302 @@
+diff --git a/Albetros.Game/Database/Database.cs b/Albetros.Game/Database/Database.cs
+index 190fb4a..471facb 100644
+--- a/Albetros.Game/Database/Database.cs
++++ b/Albetros.Game/Database/Database.cs
+@@ -876,21 +876,58 @@ namespace Albetros.Game
+                 
+             }
+         }
+-        public static void LoadGears(Player entity)
++        internal static bool ValidLoadedItemPositions(IDictionary<uint, ushort> positions)
++        {
++            if (positions == null || positions.Count > 488) return false;
++            var counts = new Dictionary<ushort, int>();
++            foreach (var row in positions)
++            {
++                if (row.Key == 0 || !IsItemStoragePosition(row.Value)) return false;
++                int count;
++                counts.TryGetValue(row.Value, out count);
++                int limit = row.Value == 0 ? 40 : IsItemEquipmentPosition(row.Value) ? 1 : 60;
++                if (++count > limit) return false;
++                counts[row.Value] = count;
++            }
++            return true;
++        }
++
++        // Called only after the complete native load has been validated.
++        private static void PublishLoadedNativeItem(Player entity, Structures.ItemInfo item)
++        {
++            if (item.Location == 0) entity.Inventory.Add(item.UniqueID, item);
++            else if (IsItemEquipmentPosition(item.Location))
++                entity.Equipment.SetSlot(item, (ItemLocation)item.Location);
++            else
++                entity.Warehouses.LoadItem(item, Structures.Warehouse.PosToWH(item.Location));
++        }
++
++
++        public static bool LoadGears(Player entity)
+         {
+             try
+             {
+                 var command = new MySqlCommand(MySqlCommandType.SELECT);
+                 command.Select("items").Where("Owner", entity.UID);
+                 var reader = new MySqlReader(command);
++                var nativeItems = new List<Structures.ItemInfo>();
++                var nativePositions = new Dictionary<uint, ushort>();
+                 while (reader.Read())
+                 {
+                     Structures.ItemInfo item = new Structures.ItemInfo();
+                     item.UniqueID = reader.ReadUInt32("UID");
+                     item.StaticID = reader.ReadUInt32("ID");
+                     if (!Kernel.Itemtypes.ContainsKey(item.StaticID))
+-                    { continue; }
++                    {
++                        if (entity.UsesNative5987Game) return false;
++                        continue;
++                    }
+                     item.Location = reader.ReadUInt16("Position");
++                    if (entity.UsesNative5987Game)
++                    {
++                        if (nativePositions.Count >= 488 || nativePositions.ContainsKey(item.UniqueID)) return false;
++                        nativePositions.Add(item.UniqueID, item.Location);
++                    }
+                     item.Plus = reader.ReadByte("Plus");
+                     item.Bless = reader.ReadByte("Minus");
+                     item.Enchant = reader.ReadByte("Enchant");
+@@ -929,6 +966,11 @@ namespace Albetros.Game
+                     }
+ 
+                     item.ChangeAddition(item.Plus);
++                    if (entity.UsesNative5987Game)
++                    {
++                        nativeItems.Add(item);
++                        continue;
++                    }
+ 
+                     // Warehouse objects use the warehouse list, not an inventory slot.
+                     if (!entity.UsesNative5987Game || item.Location <= byte.MaxValue)
+@@ -953,10 +995,23 @@ namespace Albetros.Game
+                         entity.Send(RefineryInfoPacket.Create(item));
+                     }
+                 }
++                if (entity.UsesNative5987Game)
++                {
++                    if (!ValidLoadedItemPositions(nativePositions)) return false;
++                    foreach (var item in nativeItems) PublishLoadedNativeItem(entity, item);
++                    foreach (var item in nativeItems)
++                    {
++                        if (item.Location <= 32) entity.Send(Packet.ItemInfoPacket.Create(item, 1));
++                        if (item.RefineryData != null || item.ArtifactData != null)
++                            entity.Send(RefineryInfoPacket.Create(item));
++                    }
++                }
++                return true;
+             }
+             catch (Exception ex)
+             {
+                 Kernel.WriteLine(ex);
++                return false;
+             }
+         }
+         public static bool AddSpawn(uint type, uint map, ushort x, ushort y, ushort spread, ushort amount)
+diff --git a/Albetros.Game/GameServer.cs b/Albetros.Game/GameServer.cs
+index e009134..8ac8634 100644
+--- a/Albetros.Game/GameServer.cs
++++ b/Albetros.Game/GameServer.cs
+@@ -77,7 +77,11 @@ namespace Albetros.Game
+         }
+         public override void OnPacketReceive(IClientWrapper client, byte[] buffer)
+         {
+-            Kernel.RunWorldActivity(() => ReceiveCore(client, buffer));
++            var player = client as Player;
++            if (player != null && player.UsesNative5987Game)
++                Kernel.RunNativeReceive(() => ReceiveCore(client, buffer));
++            else
++                Kernel.RunWorldActivity(() => ReceiveCore(client, buffer));
+         }
+         private void ReceiveCore(IClientWrapper client, byte[] buffer)
+         {
+diff --git a/Albetros.Game/Kernel.cs b/Albetros.Game/Kernel.cs
+index 0817c6e..b03a94b 100644
+--- a/Albetros.Game/Kernel.cs
++++ b/Albetros.Game/Kernel.cs
+@@ -145,6 +145,31 @@ namespace Albetros.Game
+         {
+             get { return worldGate.IsWriteLockHeld && !ShutdownRequested; }
+         }
++        // The core receive callback can run concurrently after DH. Native input
++        // uses an upgradeable read boundary; only selected mutations take write.
++        internal static void RunNativeReceive(Action action)
++        {
++            if (ShutdownRequested) return;
++            worldGate.EnterUpgradeableReadLock();
++            try { if (!ShutdownRequested) action(); }
++            finally { worldGate.ExitUpgradeableReadLock(); }
++        }
++
++        internal static bool TryRunExclusiveItemMutation(Action action)
++        {
++            if (action == null || ShutdownRequested || !worldGate.IsUpgradeableReadLockHeld ||
++                worldGate.IsReadLockHeld || worldGate.IsWriteLockHeld) return false;
++            if (!worldGate.TryEnterWriteLock(1000)) return false;
++            try
++            {
++                if (ShutdownRequested) return false;
++                action();
++                return true;
++            }
++            finally { worldGate.ExitWriteLock(); }
++        }
++
++
+         internal static void RunWorldActivity(Action action)
+         {
+             if (!TryEnterWorldActivity()) return;
+diff --git a/Albetros.Game/Objects/Player.cs b/Albetros.Game/Objects/Player.cs
+index b5e82da..d89ee0c 100644
+--- a/Albetros.Game/Objects/Player.cs
++++ b/Albetros.Game/Objects/Player.cs
+@@ -1965,7 +1965,7 @@ namespace Albetros.Game
+                 else Cryptographer = DHKeySequence.HandleClientKeyPacket(PubKey, Cryptographer);
+                 TraceHandshake("dh_complete");
+                 Exchanging = false;
+-                UseThreading = true;
++                UseThreading = !UsesNative5987Game;
+             }
+             else 
+             {
+diff --git a/Albetros.Game/Packet/Items/[1102] Warehouse.cs b/Albetros.Game/Packet/Items/[1102] Warehouse.cs
+index 6d91aa9..12b84cd 100644
+--- a/Albetros.Game/Packet/Items/[1102] Warehouse.cs	
++++ b/Albetros.Game/Packet/Items/[1102] Warehouse.cs	
+@@ -78,6 +78,21 @@ namespace Albetros.Game.Packet.Items
+         }
+ 
+ 
++        internal static bool TryDecodeNativeMove(byte[] frame, out uint npc, out uint uid, out bool deposit)
++        {
++            npc = uid = 0;
++            deposit = false;
++            if (frame == null || frame.Length != 88 ||
++                BitConverter.ToUInt16(frame, 0) != 80 || BitConverter.ToUInt16(frame, 2) != 1102 ||
++                (frame[8] != AddItem && frame[8] != RemoveItem) || frame[9] != 10 ||
++                BitConverter.ToUInt16(frame, 10) != 0) return false;
++            npc = BitConverter.ToUInt32(frame, 4);
++            uid = BitConverter.ToUInt32(frame, 16);
++            deposit = frame[8] == AddItem;
++            return npc != 0 && uid != 0;
++        }
++
++
+         public static implicit operator Warehouse(byte* ptr)
+         {
+             Warehouse packet = new Warehouse();
+diff --git a/Albetros.Game/Packet/PacketHandler.cs b/Albetros.Game/Packet/PacketHandler.cs
+index 4babf46..f88770a 100644
+--- a/Albetros.Game/Packet/PacketHandler.cs
++++ b/Albetros.Game/Packet/PacketHandler.cs
+@@ -245,6 +245,28 @@ namespace Albetros.Game
+                 user.LastNPC == npc && NativeNpcNearby(nativeDialogNpc);
+         }
+ 
++        // Candidate dispatcher for a verified request, not admitted from case
++        // 1102 until legacy item SQL writers and mutation acknowledgements qualify.
++        internal Database.ItemMoveResult DispatchNativeWarehouseMutation(byte[] frame)
++        {
++            uint npc, uid;
++            bool deposit;
++            if (!Packet.Items.Warehouse.TryDecodeNativeMove(frame, out npc, out uid, out deposit))
++                return Database.ItemMoveResult.Rejected;
++            var result = Database.ItemMoveResult.Rejected;
++            Kernel.TryRunExclusiveItemMutation(() =>
++            {
++                lock (nativeNpcGate)
++                {
++                    if (NativeWarehouseAuthorized(npc))
++                        result = user.Warehouses.MoveNative(npc, uid, deposit);
++                }
++            });
++            if (result == Database.ItemMoveResult.Indeterminate)
++                user.Disconnect(false);
++            return result;
++        }
++
+         private void HandleNativeWarehouseView(byte[] frame)
+         {
+             lock (nativeNpcGate)
+@@ -3137,7 +3159,12 @@ namespace Albetros.Game
+                                             // time to remove expired refineries/artifacts
+                                             ServerDatabase.Context.ItemRefineries.DeleteUserRefineries(user.UID);
+ 
+-                                            Database.LoadGears(user);
++                                            if (!Database.LoadGears(user) && user.UsesNative5987Game)
++                                            {
++                                                Console.WriteLine("NATIVE_ITEM_LOAD_REJECTED");
++                                                user.Disconnect(false);
++                                                return;
++                                            }
+                                             user.Equipment.DisplayGears();
+                                             user.Send(new DataPacket(DataAction.SetPkMode) //set default mode to capture on login!
+                                                           {
+diff --git a/Albetros.Game/Structures/Warehouse.cs b/Albetros.Game/Structures/Warehouse.cs
+index 0dd62fe..6e6b30c 100644
+--- a/Albetros.Game/Structures/Warehouse.cs
++++ b/Albetros.Game/Structures/Warehouse.cs
+@@ -157,6 +157,57 @@ namespace Albetros.Game
+                     //Owner.Send(new WarehouseItem(items, Owner));
+                 }
+             }
++            // Source-integrated owner operation; caller must enter the exclusive
++            // boundary and qualify all legacy queued item writers before admission.
++            internal Database.ItemMoveResult MoveNative(uint npc, uint uid, bool deposit)
++            {
++                if (uid == 0 || WhToPos(npc) == 0) return Database.ItemMoveResult.Rejected;
++                ItemInfo item = null;
++                Dictionary<uint, ItemInfo> stored = null;
++                ushort position = WhToPos(npc);
++                return Owner.CommitNativeItemPositionPlan(() =>
++                {
++                    mItems.TryGetValue(npc, out stored);
++                    if (deposit)
++                    {
++                        if (!Owner.Inventory.TryGetValue(uid, out item) || item == null ||
++                            item.UniqueID != uid || item.Location != 0 ||
++                            (stored != null && (stored.Count >= MaxSize || stored.ContainsKey(uid))))
++                            return null;
++                    }
++                    else
++                    {
++                        if (stored == null || !stored.TryGetValue(uid, out item) || item == null ||
++                            item.UniqueID != uid || item.Location != position ||
++                            Owner.Inventory.Count >= 40 || Owner.Inventory.ContainsKey(uid))
++                            return null;
++                    }
++                    return new[] { new Database.ItemPositionMove(uid,
++                        deposit ? (ushort)0 : position, deposit ? position : (ushort)0) };
++                }, () =>
++                {
++                    // No network sends or queued SQL within publication.
++                    if (deposit)
++                    {
++                        if (!Owner.Inventory.Remove(uid)) throw new InvalidOperationException("Inventory changed");
++                        if (stored == null)
++                        {
++                            stored = new Dictionary<uint, ItemInfo>();
++                            mItems.Add(npc, stored);
++                        }
++                        item.Location = position;
++                        stored.Add(uid, item);
++                    }
++                    else
++                    {
++                        if (!stored.Remove(uid)) throw new InvalidOperationException("Warehouse changed");
++                        item.Location = 0;
++                        Owner.Inventory.Add(uid, item);
++                    }
++                });
++            }
++
++
+             public void Add(Structures.ItemInfo i, UInt32 npc)
+             {
+                 Structures.ItemInfo owned;
