@@ -457,3 +457,14 @@ Patch b938d1160622e861e5d8148196c34840aa7cb9c0; fixture ef8c7137672d206a5c790ee5
 | NPC-SVC-02 | NPC5600 Riding/Spook/War Cry skill and exact Silver debit commit together; no duplicate skill or partial payment | NOT_READY | Skills uniqueness, actual spell table, real provider, SendSpell/UI |
 | NPC-SVC-03 | Lost commit/publication, reconnect, concurrent save and shutdown retain durable location/skill/currency consistency | NOT_READY | Integrated world, provider and client relog |
 | NPC-SVC-04 | Modified script and unadvertised option rejected; legacy NPC menus and other currency writers unchanged | NOT_READY | Integrated dispatch and legacy parity |
+
+## Native5987 remaining paid travel routes — 2026-12-04
+
+Patch 9077f3ad1a36115345613c16845f0ce23fffb35a; fixture fa0a3ec271155170ab2b2895983af17ed2e37bd4. Expanded the same PaidNpcService/Currency transaction owner to 27 more exact-hash original NPC scripts (37 original travel options), no raw client-supplied fee or destination. One server-owned immutable route factory; actual map/cell checked before debit. Preserved original strict Money > price except NPC43 inclusive threshold and NPC42 free release below PK100, paid above PK100, denied at exactly PK100 as original code (dialog text disagrees; policy not changed). NPC10053 literal 021 is octal 17 in the installed IronPython 2.6.10920.0 assembly (metadata inspection only). Option 255 and unexpected options cannot debit; verified read-only submenu branches retained. Coordinates outside the current map are rejected rather than silently relocated. 140/140 NEW isolated assertions PASS: 37 exact route checks, 37 DB commit/publication-double checks, 54 script hash/mutation checks, 12 edge/failure checks. Prior 785 historical checks not rerun; 925 cumulative. Source hashes and normalized patch applicability verified; fixture SHA256 B6635C08C55F08A1C1ED14E1288DE18426E171FA440F060E6C20C53AAB1131D7. No full build/live DB changes or actual client execution.
+
+| Stable ID | Expected outcome | Runtime result | Notes |
+|---|---|---|---|
+| NPC-TRAVEL-01 | All 37 original additional options commit the exact original route and fee before publication | NOT_READY | Actual DMap/record flags, map availability, provider and UI |
+| NPC-TRAVEL-02 | Jail visit and release preserve exact balance/PK boundaries, no unauthorized debit or release | NOT_READY | PK100 discrepancy retained pending owner policy; actual NPC placement |
+| NPC-TRAVEL-03 | Cancel, invalid/modified script, unknown option, unavailable map or failed DB settlement cannot debit | NOT_READY | Actual native dialog and world integration |
+
