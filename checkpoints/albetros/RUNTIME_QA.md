@@ -67,6 +67,17 @@ Source patch f570e5351351e83f70029191960e52b74f40bc77; isolated fixture bdd22f88
 | MOB-03 | No duplicate/stale monster entities or missed movement due to observer disconnect; no unintended session removal | NOT_READY | Compare server state and both clients |
 | MOB-04 | Disconnect of an observer does not interrupt nearby combat for other connected players | NOT_READY | No attack range or damage changes |
 
+### Native character snapshot transaction — source integrated, production build pending
+
+Source patch c30049c3ffef42339598f1b4ed0a4352310c94cf; isolated provider-double fixture b9ac1a02df341254aa805672bd019e0a17d7b46b. Exact changed method compiled and ran 32/32 assertions. Source SHA256 36696F3369D94609AF787D72A6A32A82D640E3D034D371993F351695287FA37B. InnoDB preflight, parameterized update, verification of all 20 updated character fields and UID before commit, rollback attempt and exception propagation on failure. Historical schema InnoDB; actual database engine, SQL execution, provider behavior, transaction isolation and performance NOT RUN. This modifies the shared native snapshot save path; full equipment, inventory, skill and guild durability and exclusive takeover/cleanup are not established. Existing duplicate guard unchanged. No production build or deployment.
+
+| Stable ID | Expected outcome | Runtime result | Notes |
+|---|---|---|---|
+| SAVE-01 | Native save persists all existing snapshot fields across relog, including position, HP/MP/EXP and money | NOT_READY | Authorized isolated database and reviewed build |
+| SAVE-02 | Missing row, field mismatch or DB failure cannot report successful snapshot commit; no partial update | NOT_READY | Controlled fault injection in disposable database only |
+| SAVE-03 | Periodic save and graceful shutdown retain prior functionality and acceptable latency | NOT_READY | Affected regression after deployment |
+| DUP-07 | Failed durable save or incomplete cleanup refuses takeover and prevents stale session writes | NOT_READY | Requires exclusive session lifecycle and full persistence qualification |
+
 ## Open defects / planned implementation (not new test-ready claims)
 
 | Stable ID | Expected future runtime check | Prior evidence / readiness |
@@ -91,3 +102,5 @@ Split these into individual stable subtests when their implementation lands. Pre
 - Follow-up: Ambaroski online; isolated Duplicate Login fixture 25/25 PASS. No production integration or new runtime acceptance. DUP-01 through DUP-06 stay NOT_READY; existing RST-01 remains UNVERIFIED, prior manual evidence retained. Production save/cleanup and response contract must be qualified before deployment.
 
 - Monster broadcast source fix applied locally; 10/10 isolated method checks PASS. MOB-02..04 appended as NOT_READY. RST-01 and existing DUP-01..06 unchanged. No new manual evidence. 5517 reference has AlreadyLoggedIn via MsgTalk LOGIN; 5987 warning and exact Chat wire contract remain UNVERIFIED. Existing duplicate guard unchanged.
+
+- Snapshot transaction source applied locally; 32/32 provider-double fixture assertions PASS. SAVE-01..03 and DUP-07 appended NOT_READY; historical results retained. Prior Monster Broadcast source hash unchanged. No native warning/chat contract promotion, no new runtime acceptance. Production legacy build restriction remains.
