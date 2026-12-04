@@ -1,0 +1,328 @@
+diff --git a/Albetros.Game/Database/Database.cs b/Albetros.Game/Database/Database.cs
+index 6c097ab..c1a4cc6 100644
+--- a/Albetros.Game/Database/Database.cs
++++ b/Albetros.Game/Database/Database.cs
+@@ -799,9 +799,12 @@ namespace Albetros.Game
+             internal readonly ushort? Next;
+             internal readonly bool Insert;
+             internal readonly ItemAttributeChange Attributes;
++            internal readonly ushort Position;
++            internal readonly bool RequireUnrestricted;
+             internal InventoryWrite(Structures.ItemInfo item, ushort expected, ushort? next, bool insert = false,
+-                ItemAttributeChange attributes = null)
+-            { Item = item; Expected = expected; Next = next; Insert = insert; Attributes = attributes; }
++                ItemAttributeChange attributes = null, ushort position = 0, bool requireUnrestricted = false)
++            { Item = item; Expected = expected; Next = next; Insert = insert; Attributes = attributes;
++              Position = position; RequireUnrestricted = requireUnrestricted; }
+         }
+ 
+         internal static bool ValidInventoryWrites(IDictionary<uint, ushort> rows, InventoryWrite[] writes)
+@@ -813,8 +816,18 @@ namespace Albetros.Game
+             foreach (var write in writes)
+             {
+                 if (write == null || write.Item == null || write.Item.UniqueID == 0 ||
+-                    write.Item.StaticID == 0 || write.Item.Location != 0 ||
++                    write.Item.StaticID == 0 || write.Item.Location != write.Position ||
+                     !seen.Add(write.Item.UniqueID)) return false;
++                if (write.RequireUnrestricted && (write.Insert || write.Item.Free || write.Item.Locked ||
++                    write.Item.Suspicious)) return false;
++                if (write.Position != 0)
++                {
++                    // Equipped targets can only change attributes, not inventory capacity/amount.
++                    if (!IsItemEquipmentPosition(write.Position) || write.Insert || write.Attributes == null ||
++                        rows.ContainsKey(write.Item.UniqueID) || write.Expected != write.Item.Amount ||
++                        write.Next != write.Expected || !write.Attributes.Valid(write.Item)) return false;
++                    continue;
++                }
+                 ushort amount;
+                 if (write.Insert)
+                 {
+@@ -903,8 +916,10 @@ namespace Albetros.Game
+                             BindItemParameter(c, "@uid", w.Item.UniqueID);
+                             BindItemParameter(c, "@id", w.Item.StaticID);
+                             BindItemParameter(c, "@expected", w.Expected);
+-                            string where = " WHERE Owner=@owner AND UID=@uid AND ID=@id AND Position=0 AND Amount=@expected";
+-                            if (compareAttributes)
++                            string where = " WHERE Owner=@owner AND UID=@uid AND ID=@id AND Position=" +
++                                (w.Position == 0 ? "0" : "@position") + " AND Amount=@expected";
++                            if (w.Position != 0) BindItemParameter(c, "@position", w.Position);
++                            if (compareAttributes || w.RequireUnrestricted)
+                             {
+                                 BindItemParameter(c, "@dura", w.Item.CurrentDura);
+                                 BindItemParameter(c, "@maxDura", w.Item.MaximumDura);
+@@ -942,7 +957,8 @@ namespace Albetros.Game
+                         {
+                             BindItemParameter(c, "@id", w.Attributes == null ? w.Item.StaticID : w.Attributes.Type);
+                             BindItemParameter(c, "@next", w.Next.Value);
+-                            c.CommandText += " AND ID=@id AND Position=0 AND Amount=@next";
++                            if (w.Position != 0) BindItemParameter(c, "@position", w.Position);
++                            c.CommandText += " AND ID=@id AND Position=" + (w.Position == 0 ? "0" : "@position") + " AND Amount=@next";
+                             if (w.Attributes != null)
+                             {
+                                 w.Attributes.BindNext(c);
+diff --git a/Albetros.Game/Handlers/Npc.cs b/Albetros.Game/Handlers/Npc.cs
+index b7b7425..34fcf48 100644
+--- a/Albetros.Game/Handlers/Npc.cs
++++ b/Albetros.Game/Handlers/Npc.cs
+@@ -84,6 +84,14 @@ namespace Albetros.Game
+             try
+             {
+                 user.LastNPC = npcID;
++                if (user.UsesNative5987Game && npcID >= 4452 && npcID <= 4462)
++                {
++                    // Existing FlameLit scripts lack approved event legitimacy and atomic reward settlement.
++                    user.Send(NpcReply.Create(255, DialogAction.Text, "This event is not currently available."));
++                    user.Send(NpcReply.Create(255, DialogAction.Link, "Thanks"));
++                    Finish(user);
++                    return;
++                }
+ 
+                 string code = "";
+                 string fileP = Application.StartupPath + @"\NPCs\" + npcID + ".npc";
+@@ -149,6 +157,12 @@ namespace Albetros.Game
+                                 case 28:
+                                     {
+                                         var npcPage = new NpcTalk(user, 28);
++                                        if (user.UsesNative5987Game)
++                                        {
++                                            npcPage.AddTextLine(user.TryNativeNpcUpgrade(npcID, linkBack) ?
++                                                "Your equipment has been upgraded." : "This upgrade could not be completed.");
++                                            npcPage.AddOption("Thanks", 255); npcPage.SendFinal(); break;
++                                        }
+                                         var pos = linkBack % 20;
+                                         var itm = user.Equipment.GetItemBySlot((ItemLocation)pos);
+                                         if (itm == null)
+@@ -310,7 +324,15 @@ namespace Albetros.Game
+                                         }
+                                         else
+                                         {
+-                                            if (user.HasItem(700002) &&
++                                            if (user.UsesNative5987Game)
++                                            {
++                                                bool created = user.TryNativeCelestialStone();
++                                                npcPage.AddTextLine(created ? "The stone has now been created!" :
++                                                    "The stone could not be created. Check your gems.");
++                                                if (created) npcPage.AddOption("I wish to reborn!", 3);
++                                                npcPage.AddOption("Thank you.", 255); npcPage.SendFinal();
++                                            }
++                                            else if (user.HasItem(700002) &&
+                                                 user.HasItem(700012) &&
+                                                 user.HasItem(700022) &&
+                                                 user.HasItem(700032) &&
+@@ -449,6 +471,12 @@ namespace Albetros.Game
+                                     {
+                                         bool up = true;
+                                         var npcPage = new NpcTalk(user, 6);
++                                        if (user.UsesNative5987Game)
++                                        {
++                                            npcPage.AddTextLine(user.TryNativeNpcUpgrade(npcID, linkBack) ?
++                                                "Your equipment has been upgraded." : "This upgrade could not be completed.");
++                                            npcPage.AddOption("Thanks", 255); npcPage.SendFinal(); break;
++                                        }
+                                         var item = user.Equipment.GetItemBySlot((ItemLocation)(linkBack % 40));
+                                         if (item == null)
+                                         {
+@@ -532,6 +560,12 @@ namespace Albetros.Game
+                                     {
+                                         bool up = true;
+                                         var npcPage = new NpcTalk(user, 6);
++                                        if (user.UsesNative5987Game)
++                                        {
++                                            npcPage.AddTextLine(user.TryNativeNpcUpgrade(npcID, linkBack) ?
++                                                "Your equipment has been upgraded." : "This upgrade could not be completed.");
++                                            npcPage.AddOption("Thanks", 255); npcPage.SendFinal(); break;
++                                        }
+                                         var item = user.Equipment.GetItemBySlot((ItemLocation)(linkBack % 10));
+                                         if (item == null)
+                                         {
+@@ -1013,6 +1047,8 @@ namespace Albetros.Game
+                     }));
+                 scope.SetVariable("UpgradeQuality", new Func<ushort, bool>(delegate(ushort location)
+                     {
++                        // External scripts may consume materials separately; never queue native equipment writes.
++                        if (user.UsesNative5987Game) return false;
+                         Structures.ItemInfo item = user.Equipment.GetItemBySlot((Core.Enum.ItemLocation)location);
+                         if (item == null)
+                             return false;
+@@ -1040,6 +1076,7 @@ namespace Albetros.Game
+                     }));
+                     scope.SetVariable("UpgradeLevel", new Func<ushort, bool>(delegate(ushort location)
+                         {
++                            if (user.UsesNative5987Game) return false;
+                             Structures.ItemInfo item = user.Equipment.GetItemBySlot((Core.Enum.ItemLocation)location);
+                             if(item == null)
+                                 return false;
+diff --git a/Albetros.Game/Objects/Player.cs b/Albetros.Game/Objects/Player.cs
+index d762874..99005d4 100644
+--- a/Albetros.Game/Objects/Player.cs
++++ b/Albetros.Game/Objects/Player.cs
+@@ -1208,11 +1208,16 @@ namespace Albetros.Game
+         {
+             lock (persistenceGate)
+             {
++                bool equipped = false;
+                 Func<bool> owns = () => UsesNative5987Game && FinishedLogin &&
+-                    OwnsSession() && CanAcceptSessionInput() && !Kernel.ShutdownRequested;
++                    OwnsSession() && CanAcceptSessionInput() && !Kernel.ShutdownRequested &&
++                    (!equipped || (Kernel.ExclusiveItemWorldBoundaryHeld && Alive && Trade == null &&
++                    (Shop == null || !Shop.Vending)));
+                 if (!owns()) return false;
+                 var writes = plan();
+                 if (writes == null || writes.Length == 0) return false;
++                equipped = writes.Any(w => w != null && w.Position != 0);
++                if (!owns()) return false;
+                 var currency = currencyPlan == null ? null : currencyPlan();
+                 if (currencyPlan != null && (!nativeCurrencyLoaded || currency == null || !currency.Valid ||
+                     currency.OldMoney != _money || currency.OldCp != _cp)) return false;
+@@ -1221,7 +1226,11 @@ namespace Albetros.Game
+                 foreach (var w in writes)
+                 {
+                     Structures.ItemInfo current;
+-                    if (!w.Insert && (!Inventory.TryGetValue(w.Item.UniqueID, out current) ||
++                    if (w.Position != 0)
++                    {
++                        if (!object.ReferenceEquals(Equipment.GetItemBySlot((ItemLocation)w.Position), w.Item)) return false;
++                    }
++                    else if (!w.Insert && (!Inventory.TryGetValue(w.Item.UniqueID, out current) ||
+                         !object.ReferenceEquals(current, w.Item))) return false;
+                 }
+                 // Resolve derived data before any durable write; never call ChangeItemtype/Save on publication.
+@@ -1269,10 +1278,14 @@ namespace Albetros.Game
+                             {
+                                 if (Inventory.ContainsKey(w.Item.UniqueID)) throw new InvalidOperationException("Inventory UID conflict");
+                             }
+-                            else if (!Inventory.TryGetValue(w.Item.UniqueID, out current) ||
+-                                !object.ReferenceEquals(current, w.Item) || current.Amount != w.Expected ||
+-                                current.Location != 0 || (w.Attributes != null && !w.Attributes.Matches(current)))
+-                                throw new InvalidOperationException("Inventory changed before publication");
++                            else
++                            {
++                                if (w.Position != 0) current = Equipment.GetItemBySlot((ItemLocation)w.Position);
++                                else Inventory.TryGetValue(w.Item.UniqueID, out current);
++                                if (!object.ReferenceEquals(current, w.Item) || current.Amount != w.Expected ||
++                                    current.Location != w.Position || (w.Attributes != null && !w.Attributes.Matches(current)))
++                                    throw new InvalidOperationException("Item changed before publication");
++                            }
+                         }
+                         foreach (var w in writes)
+                         {
+@@ -1326,6 +1339,13 @@ namespace Albetros.Game
+                         Send(new ItemPacket { Action = ItemAction.Remove, Id = w.Item.UniqueID });
+                     else Send(ItemInfoPacket.Create(w.Item, (ushort)(w.Insert ? 1 : 3)));
+                 }
++                if (equipped)
++                {
++                    Recalculate();
++                    foreach (var w in writes.Where(w => w.Position != 0))
++                        Equipment.ShowOthersGear((ItemLocation)w.Position);
++                    Equipment.DisplayGears();
++                }
+                 return true;
+             }
+         }
+@@ -1443,13 +1463,104 @@ namespace Albetros.Game
+             {
+                 int have = Math.Max(1, (int)item.Amount), take = Math.Min(have, count);
+                 writes.Add(new Database.InventoryWrite(item, item.Amount,
+-                    take == have ? (ushort?)null : (ushort)(have - take)));
++                    take == have ? (ushort?)null : (ushort)(have - take), requireUnrestricted: true));
+                 count -= take;
+                 if (count == 0) return true;
+             }
+             return false;
+         }
+ 
++        // Reuse the authorized native NPC dialog owner; no raw material/price/type from the client.
++        private bool RunNativeNpcItemMutation(uint npc, Func<bool> action)
++        {
++            bool done = false;
++            Action execute = () =>
++            {
++                if (!UsesNative5987Game || !FinishedLogin || !Alive || !CanAcceptSessionInput() ||
++                    Trade != null || (Shop != null && Shop.Vending) || LastNPC != npc || Map == null) return;
++                var role = Map.Search(npc) as Npc;
++                if (role == null || !object.ReferenceEquals(Map, role.Map) ||
++                    Calculations.Movement.Distance(X, Y, role.X, role.Y) > 18) return;
++                done = action();
++            };
++            if (Kernel.ExclusiveItemWorldBoundaryHeld) execute();
++            else if (!Kernel.TryRunExclusiveItemMutation(execute)) return false;
++            if (!CanAcceptSessionInput()) Disconnect(false);
++            return done;
++        }
++
++        internal bool TryNativeCelestialStone()
++        {
++            return RunNativeNpcItemMutation(300500, () => CommitNativeInventoryWrites(() =>
++            {
++                if (Level < 120 || Reborn > 0 || !Kernel.Itemtypes.ContainsKey(721259)) return null;
++                var writes = new List<Database.InventoryWrite>();
++                for (uint id = 700002; id <= 700072; id += 10)
++                    if (!AppendNativeMaterials(writes, id, 1, 0)) return null;
++                var reward = new Structures.ItemInfo(721259);
++                reward.Plus = reward.Bless = reward.Enchant = reward.Gem1 = reward.Gem2 = 0;
++                reward.Free = false; reward.AdditionData = null;
++                if (!reward.ItemtypeData.HasValue) return null;
++                writes.Add(new Database.InventoryWrite(reward, 0, reward.Amount, true));
++                return writes.ToArray();
++            }));
++        }
++
++        internal bool TryNativeNpcUpgrade(uint npc, uint option)
++        {
++            uint slot, material;
++            bool quality = false;
++            if (npc == 7050 && option >= 21 && option <= 28)
++            { slot = option - 20; material = 1088000; }
++            else if (npc == 10062 && option >= 41 && option <= 48)
++            { slot = option - 40; material = 1088000; quality = true; }
++            else if (npc == 10062 && option >= 11 && option <= 18)
++            { slot = option - 10; material = 1088001; }
++            else return false;
++            if (slot < 1 || slot > 8 || slot == 7) return false;
++            return RunNativeNpcItemMutation(npc, () => CommitNativeInventoryWrites(() =>
++            {
++                var item = Equipment.GetItemBySlot((ItemLocation)slot);
++                if (item == null || item.Location != slot || !item.ItemtypeData.HasValue ||
++                    item.Free || item.Locked || item.Suspicious || item.Plus > 9 ||
++                    object.ReferenceEquals(item, _disguiseGarment)) return null;
++                uint next = item.StaticID;
++                int cost;
++                if (quality)
++                {
++                    if (next % 10 == 9) return null;
++                    cost = Calculations.Items.DBCost(next);
++                    if (next % 10 < 5) next += 5 - next % 10;
++                    next++;
++                }
++                else
++                {
++                    cost = npc == 7050 ? 1 : Calculations.Items.MetCost(next);
++                    if (next > uint.MaxValue - 110) return null;
++                    next += 10;
++                    for (int n = 0; n < 10 && !Kernel.Itemtypes.ContainsKey(next); n++)
++                    {
++                        next += 10;
++                        if (Calculations.Items.TypeOfItem(next) != Calculations.Items.TypeOfItem(item.StaticID)) return null;
++                    }
++                }
++                Structures.Itemtype type;
++                if (cost <= 0 || !Kernel.Itemtypes.TryGetValue(next, out type) ||
++                    type.Requirements.Level > Level || (!quality && npc == 10062 && type.Requirements.Level > 120) ||
++                    Calculations.Items.TypeOfItem(next) != Calculations.Items.TypeOfItem(item.StaticID) ||
++                    Calculations.Items.ItemPosition(next) != Calculations.Items.ItemPosition(item.StaticID) ||
++                    (quality && Calculations.Items.LevelOfItem(next) != Calculations.Items.LevelOfItem(item.StaticID))) return null;
++                var candidate = new Structures.ItemInfo { StaticID = next, ItemtypeData = type };
++                if (!Calculations.Items.CanEquip(this, candidate)) return null;
++                var writes = new List<Database.InventoryWrite>();
++                if (!AppendNativeMaterials(writes, material, cost, item.UniqueID)) return null;
++                var change = new Database.ItemAttributeChange(item, item.Plus, item.Composition, item.SocketProgress,
++                    type: next, dura: type.Amount, maxDura: type.AmountLimit);
++                writes.Add(new Database.InventoryWrite(item, item.Amount, item.Amount, false, change, (ushort)slot));
++                return writes.ToArray();
++            }));
++        }
++
+         // Domain candidates: no native packet decoder/route is enabled here.
+         internal bool TryNativeSocketGem(uint uid, uint gemUid, byte socket, bool remove)
+         {
