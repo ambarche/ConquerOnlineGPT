@@ -1,0 +1,241 @@
+diff --git a/Albetros.Game/Database/Database.cs b/Albetros.Game/Database/Database.cs
+index 74eeef1..6eb6425 100644
+--- a/Albetros.Game/Database/Database.cs
++++ b/Albetros.Game/Database/Database.cs
+@@ -498,6 +498,67 @@ namespace Albetros.Game
+         }
+ 
+ 
++        // Dura is the persisted column in the existing Items schema.
++        // An unchanged value is successful only after reading the same owner row.
++        internal static ItemMoveResult ExecuteOwnedDurabilityWrite(System.Data.IDbConnection connection,
++            uint owner, uint uid, ushort position, ushort durability, Func<bool> owns)
++        {
++            if (connection == null || owner == 0 || uid == 0 || !IsItemEquipmentPosition(position) ||
++                owns == null || !owns()) return ItemMoveResult.Rejected;
++            System.Data.IDbTransaction tx = null;
++            bool committing = false;
++            try
++            {
++                if (connection.State != System.Data.ConnectionState.Open) connection.Open();
++                using (var c = connection.CreateCommand())
++                {
++                    c.CommandTimeout = 5;
++                    c.CommandText = "SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND LOWER(TABLE_NAME) IN ('items','characters') AND ENGINE='InnoDB'";
++                    if (Convert.ToInt64(c.ExecuteScalar()) != 2) return ItemMoveResult.Rejected;
++                    tx = connection.BeginTransaction(System.Data.IsolationLevel.Serializable);
++                    c.Transaction = tx;
++                    c.CommandText = "SELECT UID FROM Characters WHERE UID=@owner FOR UPDATE";
++                    BindItemParameter(c, "@owner", owner);
++                    var row = c.ExecuteScalar();
++                    if (row == null || row == DBNull.Value || Convert.ToUInt32(row) != owner || !owns())
++                        throw new InvalidOperationException("Missing durability owner");
++                    BindItemParameter(c, "@uid", uid);
++                    BindItemParameter(c, "@position", position);
++                    const string predicate = " WHERE Owner=@owner AND UID=@uid AND Position=@position";
++                    c.CommandText = "SELECT Dura FROM Items" + predicate + " FOR UPDATE";
++                    row = c.ExecuteScalar();
++                    if (row == null || row == DBNull.Value)
++                        throw new InvalidOperationException("Missing equipped item");
++                    if (Convert.ToUInt16(row) != durability)
++                    {
++                        BindItemParameter(c, "@dura", durability);
++                        c.CommandText = "UPDATE Items SET Dura=@dura" + predicate;
++                        if (c.ExecuteNonQuery() != 1) throw new InvalidOperationException("Durability write conflict");
++                        c.CommandText = "SELECT COUNT(*) FROM Items" + predicate + " AND Dura=@dura";
++                        if (Convert.ToInt64(c.ExecuteScalar()) != 1) throw new InvalidOperationException("Durability readback conflict");
++                    }
++                }
++                if (!owns()) throw new InvalidOperationException("Durability owner changed");
++                committing = true;
++                tx.Commit();
++                return ItemMoveResult.Committed;
++            }
++            catch (Exception error)
++            {
++                Console.WriteLine("ITEM_DURA_WRITE_FAIL " + error.GetType().Name);
++                if (tx == null) return ItemMoveResult.Rejected;
++                try { tx.Rollback(); }
++                catch (Exception) { return ItemMoveResult.Indeterminate; }
++                return committing ? ItemMoveResult.Indeterminate : ItemMoveResult.Rejected;
++            }
++            finally
++            {
++                if (tx != null) try { tx.Dispose(); }
++                catch (Exception error) { Console.WriteLine("ITEM_DURA_DISPOSE_FAIL " + error.GetType().Name); }
++            }
++        }
++
++
+         public static void ModifyItem(object value, string where, uint whoItem)
+         {
+             MySqlCommand command = new MySqlCommand(MySqlCommandType.UPDATE);
+diff --git a/Albetros.Game/Objects/Player.cs b/Albetros.Game/Objects/Player.cs
+index 7adfd9e..86336fd 100644
+--- a/Albetros.Game/Objects/Player.cs
++++ b/Albetros.Game/Objects/Player.cs
+@@ -2170,6 +2170,36 @@ namespace Albetros.Game
+                 return result;
+             }
+         }
++        // Cleanup is allowed to persist the exact still-owned equipped object,
++        // never an arbitrary UID or an already quarantined item state.
++        private bool SaveOwnedNativeWeaponDurability()
++        {
++            lock (persistenceGate)
++            {
++                var item = Equipment.WeaponL;
++                if (item == null) return true;
++                Func<bool> owns = () => OwnsSession() &&
++                    System.Threading.Volatile.Read(ref itemPositionUncertain) == 0 &&
++                    item.Location == (ushort)ItemLocation.WeaponL &&
++                    object.ReferenceEquals(Equipment.WeaponL, item);
++                if (!owns()) return false;
++                Database.ItemMoveResult result;
++                try
++                {
++                    var cs = new MySql.Data.MySqlClient.MySqlConnectionStringBuilder((string)MySqlHandler.Connections.Argument);
++                    cs.ConnectionTimeout = 5;
++                    using (var c = new MySql.Data.MySqlClient.MySqlConnection(cs.ConnectionString))
++                        result = Database.ExecuteOwnedDurabilityWrite(c, UID, item.UniqueID,
++                            item.Location, item.CurrentDura, owns);
++                }
++                catch (Exception) { result = Database.ItemMoveResult.Indeterminate; }
++                if (result == Database.ItemMoveResult.Indeterminate)
++                    System.Threading.Interlocked.Exchange(ref itemPositionUncertain, 1);
++                return result == Database.ItemMoveResult.Committed;
++            }
++        }
++
++
+         internal static bool TryBeginDisconnect(ref int state)
+         { return System.Threading.Interlocked.CompareExchange(ref state, 1, 0) == 0; }
+         internal static bool RemoveOwnedSession(System.Collections.Concurrent.ConcurrentDictionary<uint, Player> sessions, uint uid, Player owner)
+@@ -2283,6 +2313,8 @@ namespace Albetros.Game
+                     throw new InvalidOperationException("Uncertain item state; reconciliation required");
+                 if (!JustCreated && FinishedLogin)
+                 {
++                    if (UsesNative5987Game && !SaveOwnedNativeWeaponDurability())
++                        throw new InvalidOperationException("Durability not committed");
+                     Database.SaveNativeSnapshot(this);
+                     if (GuildId != 0) GuildAttribute.SaveInfo();
+                 }
+@@ -2341,6 +2373,11 @@ namespace Albetros.Game
+                     {
+                         if (save)
+                         {
++                            if (UsesNative5987Game && FinishedLogin && !JustCreated)
++                                complete &= TryCleanupStep("owned_durability", () => {
++                                    if (!SaveOwnedNativeWeaponDurability())
++                                        throw new InvalidOperationException("Durability not committed");
++                                });
+                             if (JustCreated || !FinishedLogin) complete = false;
+                             else complete &= TryCleanupStep("final_save", SaveCore);
+                         }
+@@ -2369,8 +2406,8 @@ namespace Albetros.Game
+                 if (Team != null)
+                     if (Team.Members.Contains(this))
+                         Team.Members.Remove(this);
+-                if(Equipment.WeaponL != null)
+-                    Database.ModifyItem(Equipment.WeaponL.CurrentDura, "Durability", Equipment.WeaponL.UniqueID);
++                if (!UsesNative5987Game && Equipment.WeaponL != null)
++                    Database.ModifyItem(Equipment.WeaponL.CurrentDura, "Dura", Equipment.WeaponL.UniqueID);
+                 if (MapID == 2060 && ContainsFlag2(Effect2.CaryingFlag) && Kernel.CaptureTheFlag != null)
+                 {
+                     switch (CaptureFlagOwner)
+diff --git a/Albetros.Game/Packet/Items/[1102] Warehouse.cs b/Albetros.Game/Packet/Items/[1102] Warehouse.cs
+index 12b84cd..96d66ec 100644
+--- a/Albetros.Game/Packet/Items/[1102] Warehouse.cs	
++++ b/Albetros.Game/Packet/Items/[1102] Warehouse.cs	
+@@ -78,6 +78,28 @@ namespace Albetros.Game.Packet.Items
+         }
+ 
+ 
++        internal static byte[] EncodeNativeMutationAck(uint npc, uint uid, bool deposit, byte[] legacyItem)
++        {
++            if (npc == 0 || uid == 0) return null;
++            byte[] frame;
++            if (deposit)
++            {
++                if (legacyItem == null || legacyItem.Length != 76 ||
++                    BitConverter.ToUInt32(legacyItem, 4) != uid) return null;
++                frame = EncodeNativeList(npc, new[] { legacyItem });
++            }
++            else
++            {
++                if (legacyItem != null) return null;
++                frame = EncodeNativeList(npc, new byte[0][]);
++            }
++            if (frame == null) return null;
++            frame[8] = deposit ? AddItem : RemoveItem;
++            Buffer.BlockCopy(BitConverter.GetBytes(uid), 0, frame, 16, 4);
++            return frame;
++        }
++
++
+         internal static bool TryDecodeNativeMove(byte[] frame, out uint npc, out uint uid, out bool deposit)
+         {
+             npc = uid = 0;
+diff --git a/Albetros.Game/Packet/PacketHandler.cs b/Albetros.Game/Packet/PacketHandler.cs
+index f88770a..4af166c 100644
+--- a/Albetros.Game/Packet/PacketHandler.cs
++++ b/Albetros.Game/Packet/PacketHandler.cs
+@@ -245,8 +245,8 @@ namespace Albetros.Game
+                 user.LastNPC == npc && NativeNpcNearby(nativeDialogNpc);
+         }
+ 
+-        // Candidate dispatcher for a verified request, not admitted from case
+-        // 1102 until legacy item SQL writers and mutation acknowledgements qualify.
++        // Candidate dispatcher now includes the static-qualified mutation replies.
++        // Admission still waits for remaining legacy item SQL writer migration.
+         internal Database.ItemMoveResult DispatchNativeWarehouseMutation(byte[] frame)
+         {
+             uint npc, uid;
+diff --git a/Albetros.Game/Structures/Warehouse.cs b/Albetros.Game/Structures/Warehouse.cs
+index 6e6b30c..a2e6f2b 100644
+--- a/Albetros.Game/Structures/Warehouse.cs
++++ b/Albetros.Game/Structures/Warehouse.cs
+@@ -165,7 +165,9 @@ namespace Albetros.Game
+                 ItemInfo item = null;
+                 Dictionary<uint, ItemInfo> stored = null;
+                 ushort position = WhToPos(npc);
+-                return Owner.CommitNativeItemPositionPlan(() =>
++                byte[] ack = null;
++                byte[] inventoryReply = null;
++                var result = Owner.CommitNativeItemPositionPlan(() =>
+                 {
+                     mItems.TryGetValue(npc, out stored);
+                     if (deposit)
+@@ -182,6 +184,18 @@ namespace Albetros.Game
+                             Owner.Inventory.Count >= 40 || Owner.Inventory.ContainsKey(uid))
+                             return null;
+                     }
++                    var legacyItem = (byte[])Packet.ItemInfoPacket.Create(item, 1);
++                    ack = Packet.Items.Warehouse.EncodeNativeMutationAck(npc, uid, deposit, deposit ? legacyItem : null);
++                    if (ack == null) return null;
++                    if (deposit)
++                        inventoryReply = (byte[])new Packet.ItemPacket { Action = Core.Enum.ItemAction.Remove, Id = uid };
++                    else
++                    {
++                        // Only the outbound copy gets the inventory position.
++                        inventoryReply = legacyItem;
++                        inventoryReply[18] = inventoryReply[19] = 0;
++                        if (Packet.ItemInfoPacket.EncodeNativeItem(inventoryReply) == null) return null;
++                    }
+                     return new[] { new Database.ItemPositionMove(uid,
+                         deposit ? (ushort)0 : position, deposit ? position : (ushort)0) };
+                 }, () =>
+@@ -205,6 +219,13 @@ namespace Albetros.Game
+                         Owner.Inventory.Add(uid, item);
+                     }
+                 });
++                if (result == Database.ItemMoveResult.Committed)
++                {
++                    // Exact mutation acknowledgment, not a repeated full warehouse list.
++                    Owner.Send(ack);
++                    Owner.Send(inventoryReply);
++                }
++                return result;
+             }
+ 
+ 
