@@ -575,3 +575,14 @@ Guild creation, disband, Silver/CP donation and combat-funded boost donation den
 | GUILD-GATE-02 | Reviewed live guild/guildattr transactional schema, membership/treasury and publication settlement qualify before mutation admission | NOT_READY | Historical MyISAM, no DDL/DML performed |
 
 Next: remaining reachable script helper/quest writers (including novice-pack opening and legacy FlameLit eligibility), then read-only live schema prerequisites and integrated runtime acceptance. No new mutation admission.
+
+
+## FlameLit legacy eligibility gate — 2026-12-04
+
+Patch 58c18f374da6752584ff5ec43d93f54a98cc161e; fixture 93dd42e0b9d6a73f5c27a7f9418906c5d276c47b. Audited original scripts 4452..4462: initial rune grant, ten sequential rune exchanges and final 1088000 reward require a qualified participant contract and atomic exchange owner. Existing native denial extended to legacy before script dispatch, with no change to unrelated NPCs. All event reward writers in this chain are withheld for both client families until specific eligibility and settlement qualify; no new event rewards or rates. 14/14 NEW isolated predicate/source checks PASS; prior 1321 not rerun, 1335 cumulative. Backup Native5987-FlameLitLegacyGate-20261204; git apply --check and active Npc SHA256 C2F586A257AEFFFBF6295860CFF7FD89247FF56204A72B19888AFDCABE966B8F verified; fixture SHA256 0C584E7D61375258A18719EA7CA80F33641532B0E6508D8C1A58FDB86DD87D9E. Existing binaries unchanged, no legacy scripts executed, no production build/runtime or DB change.
+
+| Stable ID | Expected outcome | Runtime result | Notes |
+|---|---|---|---|
+| FLAMELIT-LEGACY-01 | Legacy and native clients cannot grant, exchange or redeem FlameLit runes before qualified settlement | NOT_READY | Actual dispatcher and both clients; no eligibility contract yet |
+
+Remaining script helper audit identified original free teleports (including NPC10 Duelist clear plus travel), PreviousMap return, guild war gate toggles and CTF admission; no claim that these are migrated. Prioritize NPC10 and other verified free travel through existing location owner, with side effects published only after durable commit. Novice-pack opening is a separate item-use compound writer in UseItem.cs (727026 onwards), not completed by the prior pack grant. Original Level25/35 and later packs include Plus Stones (e.g. 727031/727033/727041/727048), conflicting with D-071 event-only supply; do not invent replacement rewards or open Native1009 admission. Original free travel and source qualification may continue; live guild/proficiency/schema and integrated runtime remain gates.
