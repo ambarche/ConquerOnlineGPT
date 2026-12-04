@@ -1,0 +1,195 @@
+diff --git a/Albetros.Game/Database/Database.cs b/Albetros.Game/Database/Database.cs
+index e764b9d..91efa6e 100644
+--- a/Albetros.Game/Database/Database.cs
++++ b/Albetros.Game/Database/Database.cs
+@@ -754,20 +754,60 @@ namespace Albetros.Game
+         {
+             internal readonly uint Map, PreviousMap, Cost;
+             internal readonly ushort X, Y, Skill;
+-            internal PaidNpcService(uint map, ushort x, ushort y, uint previous, uint cost)
+-            { Map=map; X=x; Y=y; PreviousMap=previous; Cost=cost; }
+-            internal PaidNpcService(ushort skill, uint cost) { Skill=skill; Cost=cost; }
+-            internal bool Valid
+-            {
+-                get
+-                {
+-                    if (Skill != 0) return Map == 0 && PreviousMap == 0 && X == 0 && Y == 0 &&
+-                        ((Skill == 7001 && Cost == 50000) || (Skill == 7002 && Cost == 100000) ||
+-                         (Skill == 7003 && Cost == 1000000));
+-                    return (Map == 1037 && X == 330 && Y == 339 && Cost == 100) ||
+-                        (Map == 1005 && X == 51 && Y == 71 && Cost == 100) ||
+-                        (Map == 1039 && X == 217 && Y == 215 && Cost == 15000);
+-                }
++            private readonly bool allowExactBalance;
++            private PaidNpcService(uint map, ushort x, ushort y, uint previous, uint cost, bool exact)
++            { Map=map; X=x; Y=y; PreviousMap=previous; Cost=cost; allowExactBalance=exact; }
++            private PaidNpcService(ushort skill, uint cost) { Skill=skill; Cost=cost; }
++            internal bool CanAfford(uint money) { return allowExactBalance ? money >= Cost : money > Cost; }
++            // Instances originate only from the audited server-owned recipe below, never raw wire fields.
++            internal bool Valid { get { return Skill != 0 ? Map == 0 && Cost != 0 : Map != 0; } }
++            internal PaidNpcService WithPreviousMap(uint previous)
++            { return Skill == 0 ? new PaidNpcService(Map,X,Y,previous,Cost,allowExactBalance) : this; }
++            internal static PaidNpcService For(uint npc, uint option, short pkPoints)
++            {
++                if (npc == 5600 && option >= 1 && option <= 3)
++                    return new PaidNpcService((ushort)(7000 + option),option == 1 ? 50000u : option == 2 ? 100000u : 1000000u);
++                if (npc == 1010 && option == 1) return new PaidNpcService(1037,330,339,0,100,false);
++                if (npc == 1010 && option == 2) return new PaidNpcService(1005,51,71,0,100,false);
++                if (npc == 5322 && option == 5) return new PaidNpcService(1039,217,215,0,15000,false);
++                if (npc == 1000 && option == 1) return new PaidNpcService(1039,217,215,0,1000,false);
++                if (npc == 1002 && option == 1) return new PaidNpcService(1039,217,215,0,1000,false);
++                if (npc == 1003 && option == 1) return new PaidNpcService(1039,217,215,0,1000,false);
++                if (npc == 10021 && option == 1) return new PaidNpcService(1005,51,71,0,50,false);
++                if (npc == 10050 && option == 1) return new PaidNpcService(1002,958,555,0,100,false);
++                if (npc == 10050 && option == 2) return new PaidNpcService(1002,69,473,0,100,false);
++                if (npc == 10050 && option == 3) return new PaidNpcService(1002,555,957,0,100,false);
++                if (npc == 10050 && option == 4) return new PaidNpcService(1002,232,190,0,100,false);
++                if (npc == 10050 && option == 5) return new PaidNpcService(1002,53,399,0,100,false);
++                if (npc == 10050 && option == 6) return new PaidNpcService(1036,211,196,0,100,false);
++                if (npc == 10051 && option == 1) return new PaidNpcService(1000,971,666,0,100,false);
++                if (npc == 10051 && option == 2) return new PaidNpcService(1000,85,323,0,100,false);
++                if (npc == 10051 && option == 3) return new PaidNpcService(1036,211,196,0,100,false);
++                if (npc == 10052 && option == 1) return new PaidNpcService(1011,11,376,0,100,false);
++                if (npc == 10052 && option == 2) return new PaidNpcService(1036,211,196,0,100,false);
++                if (npc == 10053 && option == 1) return new PaidNpcService(1020,381,17,0,100,false);
++                if (npc == 10053 && option == 2) return new PaidNpcService(1036,211,196,0,100,false);
++                if (npc == 10056 && option == 1) return new PaidNpcService(1015,1010,710,0,100,false);
++                if (npc == 10056 && option == 2) return new PaidNpcService(1036,211,196,0,100,false);
++                if (npc == 101607 && option == 1) return new PaidNpcService(1039,217,215,0,1000,false);
++                if (npc == 101611 && option == 1) return new PaidNpcService(1214,643,441,0,1000,false);
++                if (npc == 101613 && option == 1) return new PaidNpcService(1020,571,585,0,1000,false);
++                if (npc == 101615 && option == 1) return new PaidNpcService(1000,492,669,0,1000,false);
++                if (npc == 101617 && option == 1) return new PaidNpcService(1015,744,630,0,1000,false);
++                if (npc == 101619 && option == 1) return new PaidNpcService(1039,217,215,0,1000,false);
++                if (npc == 101621 && option == 1) return new PaidNpcService(1039,217,215,0,1000,false);
++                if (npc == 101623 && option == 1) return new PaidNpcService(1039,217,215,0,1000,false);
++                if (npc == 101625 && option == 1) return new PaidNpcService(1039,217,215,0,1000,false);
++                if (npc == 102063 && option == 1) return new PaidNpcService(1038,350,339,0,500,false);
++                if (npc == 102091 && option == 1) return new PaidNpcService(1038,350,339,0,500,false);
++                if (npc == 102093 && option == 1) return new PaidNpcService(1038,350,339,0,500,false);
++                if (npc == 102097 && option == 1) return new PaidNpcService(1038,350,339,0,500,false);
++                if (npc == 102105 && option == 1) return new PaidNpcService(1038,350,339,0,500,false);
++                if (npc == 102109 && option == 1) return new PaidNpcService(1038,350,339,0,500,false);
++                if (npc == 102113 && option == 1) return new PaidNpcService(1038,350,339,0,500,false);
++                if (npc == 42 && option == 3) return pkPoints == 100 ? null : new PaidNpcService(1002,518,356,0,pkPoints < 100 ? 0u : 500000u,pkPoints < 100);
++                if (npc == 43 && option == 2) return new PaidNpcService(6000,29,72,0,1000,true);
++                return null;
+             }
+         }
+         private static void WritePaidNpcService(System.Data.IDbCommand c, uint owner, PaidNpcService service)
+@@ -804,7 +844,7 @@ namespace Albetros.Game
+         {
+             if (connection == null || owner == 0 || owns == null || !owns() ||
+                 !ValidNativeCurrency(oldMoney, oldCp) || !ValidNativeCurrency(money, cp) ||
+-                (service != null && (!service.Valid || oldMoney <= service.Cost ||
++                (service != null && (!service.Valid || !service.CanAfford(oldMoney) ||
+                  money != oldMoney - service.Cost || cp != oldCp)))
+                 return ItemMoveResult.Rejected;
+             System.Data.IDbTransaction tx = null;
+diff --git a/Albetros.Game/Handlers/Npc.cs b/Albetros.Game/Handlers/Npc.cs
+index b67bc57..7d1d8ff 100644
+--- a/Albetros.Game/Handlers/Npc.cs
++++ b/Albetros.Game/Handlers/Npc.cs
+@@ -84,6 +84,33 @@ namespace Albetros.Game
+         {
+             switch (npc)
+             {
++                case 1000:
++                case 1002:
++                case 1003: return "87C4434C6D280D99BF91019CA28150BBAC6D12B7AD66691962DC0B2FD5FB88D6";
++                case 10021: return "29A990FB584406D1687263F6267085EC1123E3835893CBBEA8AE0AC0E95F5336";
++                case 10050: return "FCA63744B262AADFA183B213BF5ECB6C0A91D80B447215D8D127BDFEA10CB7ED";
++                case 10051: return "6E28FE346B9B6743F15867F86297B4BCEA30F1EAD7D62AD1BC7D11A6FE60F075";
++                case 10052: return "018EF876B91066483BF5077DC010E63F7DD873660EB24947A431D3FDD456CC17";
++                case 10053: return "57BEBE117DBF6CE6ED1662DA27D24315636B9D5D74430E02DDADD7BB98C70585";
++                case 10056: return "0DA71337D32721F8D424DE294ABC137266AB37E9F0EB72C9732C0775414591F5";
++                case 101607:
++                case 101619:
++                case 101621:
++                case 101623:
++                case 101625: return "8B0E0E0F59C5967FAC386E5D4F944D6BA4C8D830AF8186D2DAFD51C8DA1D3765";
++                case 101611: return "7A2F7FE7B5F155B824DC898DEC108826C7D97D0CB9F9BA133B1FEFA1D8F1AA27";
++                case 101613: return "A0195214FCB88D8BCAC2B04EFCCCCA2A9FCAACFFC91B50B9D35588FD7A94BE1A";
++                case 101615: return "BC39D4B56D23C569B9E677C593A531995A2A19E6FAE6D52CE6CA73680C94BECF";
++                case 101617: return "EDD1DEA18A254606A3E5468E6A599D0A11EF8C59246BC44EE427CB63786BD30B";
++                case 102063:
++                case 102105:
++                case 102113: return "15F12BF593C20D69DC748F0060192DFA301106E638BC153AD09A49281FCB80E4";
++                case 102091:
++                case 102093:
++                case 102097:
++                case 102109: return "490EE05B4AFD4CAEE4BA5D870DC89A6D2F9B4E51556042EDCF59471C1F0D0BE3";
++                case 42: return "6ADF65399772561AC5062015F7F4D23221C84BD2690F20C4CC6F6F6643ED9C68";
++                case 43: return "7AC689E32460F61A88A7AD4C880C9178DC9FC7F1066801BDEF0D89DDDF6C32F1";
+                 case 1010: return "A10551B493AC00C00C030CD2230C621D1CB876AC05C09CB72D6FAF1A161AC79F";
+                 case 5322: return "0D9DAF97D8DA809C1A7AB98D0AEEC64525B893637FA0FF3D31E095155043887A";
+                 case 5600: return "443894F7297AE4555DADD3FDC18201CE08F357311A00E6AE6618B7A917D2239B";
+@@ -145,7 +172,11 @@ namespace Albetros.Game
+                             "This exchange could not be completed. Check your materials and inventory.");
+                         page.AddOption("Thanks", 255); page.SendFinal(); return;
+                     }
++                    // Only the original non-mutating submenu branches may reach IronPython.
+                     if (linkBack != 0 && !(npcID == 5004 && linkBack == 1) &&
++                        !(npcID == 42 && (linkBack == 1 || linkBack == 2)) &&
++                        !(npcID == 43 && linkBack == 1) &&
++                        !((npcID == 101611 || npcID == 101613 || npcID == 101615 || npcID == 101617) && linkBack == 2) &&
+                         !(npcID == 5322 && linkBack >= 1 && linkBack <= 4)) return;
+                     // Execute only the exact verified bytes for the original read-only menu.
+                     using (var scriptReader = new StreamReader(new MemoryStream(script)))
+diff --git a/Albetros.Game/Objects/Player.cs b/Albetros.Game/Objects/Player.cs
+index 307a32b..883a2c1 100644
+--- a/Albetros.Game/Objects/Player.cs
++++ b/Albetros.Game/Objects/Player.cs
+@@ -1512,8 +1512,8 @@ namespace Albetros.Game
+ 
+         internal static bool IsNativePaidNpcOption(uint npc, uint option)
+         {
+-            return (npc == 1010 && (option == 1 || option == 2)) ||
+-                (npc == 5322 && option == 5) || (npc == 5600 && option >= 1 && option <= 3);
++            // PK=101 recognizes NPC42 option3 even when the actual player's PK makes it ineligible.
++            return Database.PaidNpcService.For(npc, option, 101) != null;
+         }
+         internal bool TryNativePaidNpcService(uint npc, uint option)
+         {
+@@ -1523,32 +1523,27 @@ namespace Albetros.Game
+                 lock (persistenceGate)
+                 {
+                     if (!nativeCurrencyLoaded || !OwnsSession() || !Kernel.ExclusiveItemWorldBoundaryHeld) return false;
+-                    Database.PaidNpcService service;
+-                    if (npc == 5600)
++                    var service = Database.PaidNpcService.For(npc, option, PkPoints);
++                    if (service == null || !service.CanAfford(_money)) return false;
++                    if (service.Skill != 0)
+                     {
+-                        ushort id = (ushort)(7000 + option);
+-                        uint cost = option == 1 ? 50000u : option == 2 ? 100000u : 1000000u;
+-                        if (Skills.ContainsKey(id) || !SpellTable.SpellInformations.ContainsKey(id) ||
+-                            !SpellTable.SpellInformations[id].ContainsKey(0)) return false;
+-                        service = new Database.PaidNpcService(id, cost);
++                        if (Skills.ContainsKey(service.Skill) || !SpellTable.SpellInformations.ContainsKey(service.Skill) ||
++                            !SpellTable.SpellInformations[service.Skill].ContainsKey(0)) return false;
+                     }
+                     else
+                     {
+-                        uint map = npc == 5322 ? 1039u : option == 1 ? 1037u : 1005u;
+-                        ushort x = (ushort)(npc == 5322 ? 217 : option == 1 ? 330 : 51);
+-                        ushort y = (ushort)(npc == 5322 ? 215 : option == 1 ? 339 : 71);
++                        uint map = service.Map;
+                         if (Map == null || Map.DynamicID != Map.ID ||
+                             !Kernel.DmapHandler.Maps.ContainsKey((int)map) ||
+-                            !Kernel.DmapHandler.Maps[(int)map].Check(x,y) || !Kernel.CQMAP.ContainsKey(map))
++                            !Kernel.DmapHandler.Maps[(int)map].Check(service.X,service.Y) || !Kernel.CQMAP.ContainsKey(map))
+                             return false;
+                         uint previous = PreviousMap;
+                         if (!Kernel.CQMAP[map].ContainsFlag(MapTypeFlags.RecordDisable)) previous = map;
+                         else if (Kernel.CQMAP.ContainsKey(MapID) && !Kernel.CQMAP[MapID].ContainsFlag(MapTypeFlags.RecordDisable))
+                             previous = MapID;
+-                        service = new Database.PaidNpcService(map,x,y,previous,npc == 5322 ? 15000u : 100u);
++                        service = service.WithPreviousMap(previous);
+                     }
+-                    return _money > service.Cost &&
+-                        CommitNativeCurrency(_money - service.Cost, _cp, service) == Database.ItemMoveResult.Committed;
++                    return CommitNativeCurrency(_money - service.Cost, _cp, service) == Database.ItemMoveResult.Committed;
+                 }
+             });
+         }
