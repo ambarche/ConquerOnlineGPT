@@ -1,0 +1,195 @@
+diff --git a/Albetros.Game/Database/Database.cs b/Albetros.Game/Database/Database.cs
+index 91efa6e..c6256a3 100644
+--- a/Albetros.Game/Database/Database.cs
++++ b/Albetros.Game/Database/Database.cs
+@@ -752,19 +752,29 @@ namespace Albetros.Game
+         // Existing currency transaction also owns paid NPC skill/location persistence.
+         internal sealed class PaidNpcService
+         {
+-            internal readonly uint Map, PreviousMap, Cost;
++            internal readonly uint Map, PreviousMap, Cost, TokenType;
+             internal readonly ushort X, Y, Skill;
+             private readonly bool allowExactBalance;
+-            private PaidNpcService(uint map, ushort x, ushort y, uint previous, uint cost, bool exact)
+-            { Map=map; X=x; Y=y; PreviousMap=previous; Cost=cost; allowExactBalance=exact; }
++            private PaidNpcService(uint map, ushort x, ushort y, uint previous, uint cost, bool exact, uint tokenType = 0)
++            { Map=map; X=x; Y=y; PreviousMap=previous; Cost=cost; allowExactBalance=exact; TokenType=tokenType; }
+             private PaidNpcService(ushort skill, uint cost) { Skill=skill; Cost=cost; }
+-            internal bool CanAfford(uint money) { return allowExactBalance ? money >= Cost : money > Cost; }
++            internal bool CanAfford(uint money) { return TokenType == 0 && (allowExactBalance ? money >= Cost : money > Cost); }
+             // Instances originate only from the audited server-owned recipe below, never raw wire fields.
+             internal bool Valid { get { return Skill != 0 ? Map == 0 && Cost != 0 : Map != 0; } }
+             internal PaidNpcService WithPreviousMap(uint previous)
+-            { return Skill == 0 ? new PaidNpcService(Map,X,Y,previous,Cost,allowExactBalance) : this; }
++            { return Skill == 0 ? new PaidNpcService(Map,X,Y,previous,Cost,allowExactBalance,TokenType) : this; }
++            internal static PaidNpcService TokenTravelFor(uint npc, uint option)
++            {
++                if (option != 1) return null;
++                if (npc == 1339) return new PaidNpcService(1352,27,230,0,0,false,721537);
++                if (npc == 1340) return new PaidNpcService(1353,27,269,0,0,false,721538);
++                if (npc == 1341) return new PaidNpcService(1354,6,290,0,0,false,721539);
++                return null;
++            }
+             internal static PaidNpcService For(uint npc, uint option, short pkPoints)
+             {
++                if (npc >= 1339 && npc <= 1341 && option == 2)
++                    return new PaidNpcService(1002,430,378,0,0,true);
+                 if (npc == 5600 && option >= 1 && option <= 3)
+                     return new PaidNpcService((ushort)(7000 + option),option == 1 ? 50000u : option == 2 ? 100000u : 1000000u);
+                 if (npc == 1010 && option == 1) return new PaidNpcService(1037,330,339,0,100,false);
+@@ -810,6 +820,16 @@ namespace Albetros.Game
+                 return null;
+             }
+         }
++        internal static bool ValidTokenTravel(PaidNpcService service, InventoryWrite[] writes)
++        {
++            if (service == null || !service.Valid || service.TokenType == 0 || service.Skill != 0 ||
++                service.Cost != 0 || writes == null || writes.Length != 1) return false;
++            var w = writes[0];
++            return w != null && w.Item != null && !w.Insert && w.Attributes == null &&
++                w.Position == 0 && w.RequireUnrestricted && w.Item.StaticID == service.TokenType &&
++                w.Next == (w.Expected > 1 ? (ushort?)(w.Expected - 1) : null);
++        }
++
+         private static void WritePaidNpcService(System.Data.IDbCommand c, uint owner, PaidNpcService service)
+         {
+             c.Parameters.Clear();
+@@ -1163,12 +1183,14 @@ namespace Albetros.Game
+ 
+         internal static ItemMoveResult ExecuteInventoryTransaction(System.Data.IDbConnection connection,
+             uint owner, IDictionary<uint, ushort> expectedRows, InventoryWrite[] writes, Func<bool> owns,
+-            CurrencyWrite currency = null, GroundEscrow ground = null)
++            CurrencyWrite currency = null, GroundEscrow ground = null, PaidNpcService destination = null)
+         {
+             if (connection == null || owner == 0 || writes == null || writes.Length == 0 ||
+                 writes.Length > MaxInventoryWrites || owns == null || !owns() || (currency != null && !currency.Valid))
+                 return ItemMoveResult.Rejected;
+             writes = (InventoryWrite[])writes.Clone();
++            if (destination != null && (currency != null || ground != null || !ValidTokenTravel(destination, writes)))
++                return ItemMoveResult.Rejected;
+             if (ground != null && (currency != null || writes.Length != 1 || writes[0] == null ||
+                 writes[0].Item == null || !writes[0].Insert || writes[0].Item.UniqueID != ground.Uid ||
+                 writes[0].Next != writes[0].Item.Amount || !ground.CanClaim(owner, DateTime.UtcNow.Ticks)))
+@@ -1275,6 +1297,7 @@ namespace Albetros.Game
+                         BindItemParameter(c, "@owner", owner);
+                         WriteCurrencySnapshot(c, currency);
+                     }
++                    if (destination != null) WritePaidNpcService(c, owner, destination);
+                 }
+                 if (!owns()) throw new InvalidOperationException("Inventory owner changed");
+                 committing = true;
+diff --git a/Albetros.Game/Handlers/Npc.cs b/Albetros.Game/Handlers/Npc.cs
+index 7d1d8ff..bd9b948 100644
+--- a/Albetros.Game/Handlers/Npc.cs
++++ b/Albetros.Game/Handlers/Npc.cs
+@@ -114,6 +114,9 @@ namespace Albetros.Game
+                 case 1010: return "A10551B493AC00C00C030CD2230C621D1CB876AC05C09CB72D6FAF1A161AC79F";
+                 case 5322: return "0D9DAF97D8DA809C1A7AB98D0AEEC64525B893637FA0FF3D31E095155043887A";
+                 case 5600: return "443894F7297AE4555DADD3FDC18201CE08F357311A00E6AE6618B7A917D2239B";
++                case 1339: return "1DA2B01BDC01C13E713FD69E16AB931DFE3914B96D38C146702E6294F691F367";
++                case 1340: return "874313CD89621A6C5F2B9CC19B5B3E9AD087D1A777DFE713C71F97236872CC68";
++                case 1341: return "3842E181B0829AB75AF1C1EE2691D11B25CD4D1CEEFF0831D951CDC563ED14FD";
+                 case 2065: return "223FCEF9CAC96357C7678ADCE6913DEEF3475611158897E542E0DA1725AFA1B9";
+                 case 2071: return "F77A8B2D25F4D8EAB9130851FF1C1D14CC26C5A331C69D89448453A3006CC1AC";
+                 case 5004: return "D1BEB6124A3E34A103F3ACD92BAB1A11DD5D8AF4A1F3214FAD0726B5FFD63BF0";
+@@ -155,6 +158,16 @@ namespace Albetros.Game
+                         denied.AddTextLine("This exchange is not currently available.");
+                         denied.AddOption("Thanks", 255); denied.SendFinal(); return;
+                     }
++                    if (Player.IsNativeTokenTravelOption(npcID, linkBack))
++                    {
++                        bool done = user.TryNativeTokenTravel(npcID, linkBack);
++                        if (!user.CanAcceptSessionInput() || done) return;
++                        var travelPage = new NpcTalk(user, 6);
++                        travelPage.AddTextLine("Travel could not be completed. Check your token and destination.");
++                        travelPage.AddOption("Twin City, Please.", 2);
++                        travelPage.AddOption("Okay, I'll be back", 255);
++                        travelPage.SendFinal(); return;
++                    }
+                     if (Player.IsNativePaidNpcOption(npcID, linkBack))
+                     {
+                         bool done = user.TryNativePaidNpcService(npcID, linkBack);
+diff --git a/Albetros.Game/Objects/Player.cs b/Albetros.Game/Objects/Player.cs
+index 883a2c1..4527050 100644
+--- a/Albetros.Game/Objects/Player.cs
++++ b/Albetros.Game/Objects/Player.cs
+@@ -1225,14 +1225,14 @@ namespace Albetros.Game
+         // Serializes the migrated native inventory writers with session save.
+         // Other legacy mutation owners must still be migrated before new wire admission.
+         private bool CommitNativeInventoryWrites(Func<Database.InventoryWrite[]> plan, Func<Database.CurrencyWrite> currencyPlan = null,
+-            Database.GroundEscrow ground = null)
++            Database.GroundEscrow ground = null, Database.PaidNpcService destination = null)
+         {
+             lock (persistenceGate)
+             {
+                 bool equipped = false;
+                 Func<bool> owns = () => UsesNative5987Game && FinishedLogin &&
+                     OwnsSession() && CanAcceptSessionInput() && !Kernel.ShutdownRequested &&
+-                    (!equipped || (Kernel.ExclusiveItemWorldBoundaryHeld && Alive && Trade == null &&
++                    (!(equipped || destination != null) || (Kernel.ExclusiveItemWorldBoundaryHeld && Alive && Trade == null &&
+                     (Shop == null || !Shop.Vending)));
+                 if (!owns()) return false;
+                 var writes = plan();
+@@ -1280,7 +1280,7 @@ namespace Albetros.Game
+                     var cs = new MySql.Data.MySqlClient.MySqlConnectionStringBuilder((string)MySqlHandler.Connections.Argument);
+                     cs.ConnectionTimeout = 5;
+                     using (var c = new MySql.Data.MySqlClient.MySqlConnection(cs.ConnectionString))
+-                        result = Database.ExecuteInventoryTransaction(c, UID, rows, writes, owns, currency, ground);
++                        result = Database.ExecuteInventoryTransaction(c, UID, rows, writes, owns, currency, ground, destination);
+                 }
+                 catch (Exception) { result = Database.ItemMoveResult.Indeterminate; }
+                 if (result == Database.ItemMoveResult.Rejected) return false;
+@@ -1340,6 +1340,14 @@ namespace Albetros.Game
+                             _money = currency.Money;
+                             _cp = currency.Cp;
+                         }
++                        if (destination != null)
++                        {
++                            PreviousMap = destination.PreviousMap;
++                            if (!ChangeMapCore(destination.X, destination.Y, destination.Map, true) ||
++                                Map == null || Map.ID != destination.Map || X != destination.X || Y != destination.Y ||
++                                !object.ReferenceEquals(Map.Search(UID), this))
++                                throw new InvalidOperationException("Token travel publication failed");
++                        }
+                     }
+                     catch (Exception) { result = Database.ItemMoveResult.Indeterminate; }
+                 }
+@@ -1548,6 +1556,38 @@ namespace Albetros.Game
+             });
+         }
+ 
++        internal static bool IsNativeTokenTravelOption(uint npc, uint option)
++        {
++            return Database.PaidNpcService.TokenTravelFor(npc, option) != null;
++        }
++        internal bool TryNativeTokenTravel(uint npc, uint option)
++        {
++            if (!IsNativeTokenTravelOption(npc, option)) return false;
++            return RunNativeNpcItemMutation(npc, () =>
++            {
++                lock (persistenceGate)
++                {
++                    if (!OwnsSession() || !Kernel.ExclusiveItemWorldBoundaryHeld) return false;
++                    var service = Database.PaidNpcService.TokenTravelFor(npc, option);
++                    uint map = service.Map;
++                    if (Map == null || Map.DynamicID != Map.ID ||
++                        !Kernel.DmapHandler.Maps.ContainsKey((int)map) ||
++                        !Kernel.DmapHandler.Maps[(int)map].Check(service.X,service.Y) || !Kernel.CQMAP.ContainsKey(map))
++                        return false;
++                    uint previous = PreviousMap;
++                    if (!Kernel.CQMAP[map].ContainsFlag(MapTypeFlags.RecordDisable)) previous = map;
++                    else if (Kernel.CQMAP.ContainsKey(MapID) && !Kernel.CQMAP[MapID].ContainsFlag(MapTypeFlags.RecordDisable))
++                        previous = MapID;
++                    service = service.WithPreviousMap(previous);
++                    return CommitNativeInventoryWrites(() =>
++                    {
++                        var writes = new List<Database.InventoryWrite>();
++                        return AppendNativeMaterials(writes, service.TokenType, 1, 0) ? writes.ToArray() : null;
++                    }, destination: service);
++                }
++            });
++        }
++
+         internal static bool IsNativeNpcRecipeOption(uint npc, uint option)
+         {
+             return ((npc == 2065 || npc == 2071) && (option == 1 || option == 2)) ||
