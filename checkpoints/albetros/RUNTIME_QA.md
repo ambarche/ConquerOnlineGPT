@@ -160,6 +160,19 @@ Source patch bb6dc0e7d215782f53871b524023c0c3e13e34a9; fixture 7b0aa94a1f1c41fbc
 | WH-03 | Wrong NPC, stale session, wrong type and unsupported deposit/withdraw requests do not dispatch or change items | NOT_READY | Controlled test, no real economic mutations |
 | WH-04 | Multiple list chunks display every stored item, no duplicates or truncated attributes | NOT_READY | Known stored items; test after reviewed build |
 
+### Owner-scoped item position transaction and capacity guards — source integrated, dispatch pending
+
+Source patch c3e9747be3a8647c0bd3f65116f3ce993a12e57f; transaction fixture 555a8bd2aa66c4e5c020d07ec117e834c4162309; session fixture 588c8eb5c395010247f8e8255c755502c583506f; capacity fixture 1d094d65ab072697f0489e6c53c70fb03c4f9fcc. Existing Database, Player, Kernel, Equipment, Warehouse, Shops owners retained. Historical FullBackup.sql Items UID primary key, Owner, Position, InnoDB; live engine/schema/indexes not verified. New IDbConnection transaction verifies actual InnoDB Items/Characters, Serializable, owner character row lock and owner item position rows, valid bounded single move or reciprocal equipment swap, 40 inventory / 60 per warehouse / one per equipment slot, parameterized UPDATE constrained by Owner/UID/from, exact affected row and readback; ownership rechecked before commit. Confirmed rollback returns Rejected; uncertain commit/rollback returns Indeterminate. Player wrapper requires existing exclusive world write boundary (not a read-lock upgrade), native finished live owner, no trade/vending; publish callback only after acknowledged commit; uncertain outcome disables ingress and makes future cleanup receipt fail, retaining lifecycle quarantine on cleanup. No acquisition/dispatch/caller wired yet; no new native item mutations. Legacy Warehouse Add/Remove and Equipment Unequip capacity/position/session checks applied; their old SQL/memory/ack ordering remains non-atomic. Shop cost and sale proceeds use bounded ulong arithmetic and balance cap; Shop settlement still non-atomic. Existing LoadGears position classification gap (29..32) and legacy queued/cross-owner writes, actual provider identity, global mutation coverage and DB index performance require qualification. No schema changes. Three exact-method provider/session/domain-double fixtures 34+14+12=60/60 PASS; real provider, concurrency, full server build and runtime untested.
+
+| Stable ID | Expected outcome | Runtime result | Notes |
+|---|---|---|---|
+| ITEM-TX-01 | Owner-scoped single move and two-item swap commit all positions together; relog shows same state | NOT_READY | Exclusive dispatch, actual InnoDB test DB, integrated build |
+| ITEM-TX-02 | Failed second write, stale position, foreign UID or failed readback rolls back all changes | NOT_READY | Isolated test DB and fault injection, no live economy |
+| ITEM-TX-03 | Full inventory/warehouse or occupied equipment slot rejects move; reciprocal swap preserves count | NOT_READY | Actual storage integration |
+| ITEM-TX-04 | Stale/dead/closing/trading/vending session cannot initiate transaction; uncertain result rejects retry and quarantines session | NOT_READY | Exclusive dispatch + explicit disconnect/reconciliation policy |
+| ITEM-TX-05 | Buy/Sell rejects overflow, zero quantity, invalid durability and excessive balance; accepted prices unchanged | NOT_READY | Arithmetic guards only; atomic settlement still required |
+| ITEM-TX-06 | Equipment and warehouse existing paths reject invalid positions, foreign object references and over-capacity moves | NOT_READY | Affected legacy regression; legacy paths still non-atomic |
+
 ## Open defects / planned implementation (not new test-ready claims)
 
 | Stable ID | Expected future runtime check | Prior evidence / readiness |
@@ -200,3 +213,5 @@ Split these into individual stable subtests when their implementation lands. Pre
 - Read-only HUD/ItemInfo evidence saved; HUD-01 and INV-01 remain NOT_READY. No duplicate fixtures or unverified item field changes.
 
 - Inventory/warehouse source integrated: pinned static evidence PASS; 49/49 isolated assertions PASS; INV-02..04 and WH-01..04 appended NOT_READY. Prior failures and manual history retained. No new item mutation admission, full server build, DB writes, deployment or manual QA.
+
+- Item position transaction and capacity/price guards integrated in source; 60/60 isolated assertions PASS; ITEM-TX-01..06 appended NOT_READY. No native mutation dispatch, actual provider or DB test, MSBuild, deployment or manual QA. Prior results retained.
