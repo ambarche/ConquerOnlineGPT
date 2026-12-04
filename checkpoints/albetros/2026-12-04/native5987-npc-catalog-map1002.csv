@@ -1,0 +1,44 @@
+map,x,y,uid,script_id,mesh,name,name_source,flag,handler_by_uid,handler_by_id,verification
+1002,45,395,4293,4293,1176,MineAssistant,client npc.ini,2,external file exists,external file exists,backup only; runtime not verified
+1002,60,463,10054,10054,296,GeneralPeace,client npc.ini,2,external file exists,external file exists,backup only; runtime not verified
+1002,350,321,4461,4461,6650,9thFlameStone,client npc.ini,2,external file exists,external file exists,backup only; runtime not verified
+1002,350,327,4453,4453,6570,1stFlameStone,client npc.ini,2,external file exists,external file exists,backup only; runtime not verified
+1002,350,335,101607,805,1056,Boxer,client npc.ini,2,external file exists,none found,backup only; runtime not verified
+1002,350,337,380,380,1156,GuildController,client npc.ini,2,external file exists,external file exists,backup only; runtime not verified
+1002,353,325,4452,4452,6816,FlameTaoist,client npc.ini,2,external file exists,external file exists,backup only; runtime not verified
+1002,365,92,20005,20005,8350,Celestine,client npc.ini,2,external file exists,external file exists,backup only; runtime not verified
+1002,372,407,8695,8695,8040,Luna,client npc.ini,2,external file exists,external file exists,backup only; runtime not verified
+1002,388,383,5601,5601,6330,Zebra,client npc.ini,2,external file exists,external file exists,backup only; runtime not verified
+1002,388,386,5600,5600,6327,Change[Sex],client npc.ini,2,external file exists,external file exists,backup only; runtime not verified
+1002,393,235,1152,1152,6520,Simon,client npc.ini,2,external file exists,external file exists,backup only; runtime not verified
+1002,398,392,10003,10003,150,GuildDirector,client npc.ini,2,external file exists,external file exists,backup only; runtime not verified
+1002,406,390,5533,5533,9450,ClanManager,client npc.ini,2,external file exists,external file exists,backup only; runtime not verified
+1002,409,351,8,8,80,Warehouseman,client npc.ini,3,external file exists,external file exists,backup only; runtime not verified
+1002,409,392,1061,1061,2620,[ Npc[2] ],client npc.ini,2,external file exists,external file exists,backup only; runtime not verified
+1002,412,361,423,423,2706,Pedlar,client npc.ini,1,none found,none found,backup only; runtime not verified
+1002,412,366,4,4,40,Armorer,client npc.ini,2,external file exists,external file exists,backup only; runtime not verified
+1002,412,376,10002,10002,26,Barber,client npc.ini,2,external file exists,external file exists,backup only; runtime not verified
+1002,415,351,1,1,10,Storekeeper,client npc.ini,2,external file exists,external file exists,backup only; runtime not verified
+1002,421,352,10019,10019,240,ArtisanWind,client npc.ini,33,external file exists,external file exists,backup only; runtime not verified
+1002,422,396,4610,4610,4150,OrchidGoddess,client npc.ini,2,external file exists,external file exists,backup only; runtime not verified
+1002,423,362,8588,8588,11006,MonkZhen,client npc.ini,2,external file exists,external file exists,backup only; runtime not verified
+1002,424,350,10063,10063,5020,Shopboy,client npc.ini,2,external file exists,external file exists,backup only; runtime not verified
+1002,430,395,5337,5337,150,GuildDirector,client npc.ini,26,external file exists,external file exists,backup only; runtime not verified
+1002,435,438,2001,2001,1746,TCCaptain,client npc.ini,2,external file exists,external file exists,backup only; runtime not verified
+1002,435,440,10050,10050,280,Conductress,client npc.ini,29,external file exists,external file exists,backup only; runtime not verified
+1002,438,377,1337,1337,1337,GM NPC,database,2,external file exists,external file exists,backup only; runtime not verified
+1002,444,380,30104,30104,7310,GuruTodd,client npc.ini,2,external file exists,external file exists,backup only; runtime not verified
+1002,446,343,5338,5338,190,VillageGateman,client npc.ini,26,external file exists,external file exists,backup only; runtime not verified
+1002,448,395,5336,5336,150,GuildDirector,client npc.ini,26,external file exists,external file exists,backup only; runtime not verified
+1002,452,330,5,5,50,Blacksmith,client npc.ini,2,external file exists,external file exists,backup only; runtime not verified
+1002,455,293,31,31,310,Monthly PK [ Top ],client npc.ini,2,external file exists,external file exists,backup only; runtime not verified
+1002,459,291,10021,10021,260,ArenaGuard,client npc.ini,2,external file exists,external file exists,backup only; runtime not verified
+1002,459,332,10020,10020,250,Beautician,client npc.ini,5,none found,none found,backup only; runtime not verified
+1002,461,348,101889,10027,7910,WindPlainClan,client npc.ini,31,none found,external file exists,backup only; runtime not verified
+1002,465,343,5339,5339,190,VillageGateman,client npc.ini,26,external file exists,external file exists,backup only; runtime not verified
+1002,466,327,3,3,30,Pharmacist,client npc.ini,2,external file exists,external file exists,backup only; runtime not verified
+1002,471,348,101887,10026,9340,TwinCityClan,client npc.ini,31,none found,none found,backup only; runtime not verified
+1002,480,367,5341,5341,160,WarriorGod,client npc.ini,26,external file exists,external file exists,backup only; runtime not verified
+1002,480,386,5340,5340,160,WarriorGod,client npc.ini,26,none found,none found,backup only; runtime not verified
+1002,507,135,4619,4619,4250,DewCrystal,client npc.ini,2,none found,none found,backup only; runtime not verified
+1002,512,351,43,43,391,CaptainLi,client npc.ini,2,external file exists,external file exists,backup only; runtime not verified
