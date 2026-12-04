@@ -1,0 +1,194 @@
+diff --git a/Albetros.Game/Objects/Player.cs b/Albetros.Game/Objects/Player.cs
+index ae32859..d69b810 100644
+--- a/Albetros.Game/Objects/Player.cs
++++ b/Albetros.Game/Objects/Player.cs
+@@ -1928,6 +1928,16 @@ namespace Albetros.Game
+         private bool OwnsSession()
+         { Player registered; return UID != 0 && Kernel.Clients.TryGetValue(UID, out registered) && object.ReferenceEquals(this, registered); }
+         // Serialize authoritative native coordinate changes with periodic/final save.
++        internal static ulong NativeDeathFlags(ulong current)
++        {
++            return current | (ulong)Effect1.Dead | (ulong)Effect1.Ghost;
++        }
++
++        internal static bool NativeWalkModeAllowed(bool alive, MoveMode mode)
++        {
++            return mode == MoveMode.Walk || (alive && mode == MoveMode.Run);
++        }
++
+         internal static bool NativeMovementStateAllowed(uint hp, bool dead, bool ghost, ushort transform)
+         {
+             return hp > 0 ? !dead && !ghost : dead && ghost && (transform == 98 || transform == 99);
+@@ -2187,8 +2197,11 @@ namespace Albetros.Game
+             RemoveFlag2(Effect2.Oblivion);
+             AttackPacket = null;
+             KilledAt = DateTime.Now;
+-            AddFlag1(Effect1.Dead);
+-            AddFlag1(Effect1.Ghost);
++            // AddFlag1 refuses further flags once Dead is set.
++            if (UsesNative5987Game)
++                StatusEffect1 = NativeDeathFlags(StatusEffect1);
++            else AddFlag1(Effect1.Dead);
++            if (!UsesNative5987Game) AddFlag1(Effect1.Ghost);
+ 
+             DelayedActions.RemoveAction(DelayedActionType.ToGhost);
+             DelayedActions.AddAction(DelayedActionType.ToGhost, new Action(() => ToGhost()), 2000);
+@@ -2265,6 +2278,9 @@ namespace Albetros.Game
+             if (Body % 10 < 3)
+                 toTrans = 99;
+             Transformation = toTrans;
++            if (UsesNative5987Game)
++                Console.WriteLine("NATIVE_GHOST_STATE hp={0} dead={1} ghost={2} transform={3}", Health,
++                    ContainsFlag1(Effect1.Dead), ContainsFlag1(Effect1.Ghost), Transformation);
+         }
+         public void AddSkill(ushort ID, ushort Level, uint Exp)
+         {
+diff --git a/Albetros.Game/Packet/PacketHandler.cs b/Albetros.Game/Packet/PacketHandler.cs
+index 7b00e7a..55277ec 100644
+--- a/Albetros.Game/Packet/PacketHandler.cs
++++ b/Albetros.Game/Packet/PacketHandler.cs
+@@ -87,14 +87,28 @@ namespace Albetros.Game
+                     unchecked(clientNow - clientLast) >= 400 && unchecked(clientNow - clientLast) < 0x80000000u));
+         }
+ 
++        private int nativeReviveTraceCount;
+         private void HandleNativeCityRevive(byte[] packet)
+         {
+             if (!NativeRegistered() || !user.FinishedLogin || user.Map == null ||
+-                !DataPacket.TryDecodeNativeCityRevive(packet, user.UID)) return;
++                !DataPacket.TryDecodeNativeCityRevive(packet, user.UID))
++            {
++                if (System.Threading.Interlocked.Increment(ref nativeReviveTraceCount) <= 12)
++                    Console.WriteLine("NATIVE_REVIVE_REJECT shape len={0} mode={1}", packet.Length,
++                        packet.Length >= 16 ? BitConverter.ToUInt32(packet, 12) : UInt32.MaxValue);
++                return;
++            }
+             uint mapId; ushort x, y;
+             if (!TryResolveNativeDeathSpawn(user.MapID, Kernel.CQMAP, IsNativeRecoveryTile,
+                 out mapId, out x, out y)) return;
+-            if (!user.TryNativeCityRevive(mapId, x, y)) return;
++            if (!user.TryNativeCityRevive(mapId, x, y))
++            {
++                if (System.Threading.Interlocked.Increment(ref nativeReviveTraceCount) <= 12)
++                    Console.WriteLine("NATIVE_REVIVE_REJECT state hp={0} dead={1} ghost={2} transform={3} elapsed={4:F1}",
++                        user.Health, user.ContainsFlag1(Effect1.Dead), user.ContainsFlag1(Effect1.Ghost),
++                        user.Transformation, (DateTime.Now - user.KilledAt).TotalSeconds);
++                return;
++            }
+             Console.WriteLine("NATIVE_CITY_REVIVE uid={0} map={1} x={2} y={3} hp={4}",
+                 user.UID, user.MapID, user.X, user.Y, user.Health);
+         }
+@@ -102,7 +116,7 @@ namespace Albetros.Game
+         private void HandleNativeJump(byte[] packet)
+         {
+             DataPacket jump;
+-            if (!NativeRegistered() || !user.FinishedLogin || user.Map == null || !user.NativeMovementStateAllowed() ||
++            if (!NativeRegistered() || !user.FinishedLogin || user.Map == null || !user.Alive || !user.NativeMovementStateAllowed() ||
+                 !DataPacket.TryDecodeNativeJump(packet, user.UID, out jump))
+             { CorrectNativePosition("jump_rejected_shape"); return; }
+             user.TraceNativeMovement("jump_received", jump.Data1Low, jump.Data1High);
+@@ -404,7 +418,15 @@ namespace Albetros.Game
+                         #region 1004: Chat
+                         case 1004:
+                             {
++                                if (user.UsesNative5987Game && (!NativeRegistered() || !user.FinishedLogin ||
++                                    !TalkPacket.ValidNativeChatFrame(packet))) return;
+                                 TalkPacket received = ptr;
++                                if (user.UsesNative5987Game)
++                                {
++                                    if (String.IsNullOrEmpty(received.Words)) return;
++                                    received.Speaker = user.Name;
++                                    SetNativeAway(false);
++                                }
+                                 if (received.Words.StartsWith("/"))
+                                 {
+                                     Handler.HandleCommand(user, received.Words.Split(' '));
+@@ -439,15 +461,18 @@ namespace Albetros.Game
+                                         break;
+                                     case ChatType.Whisper:
+                                         {
++                                            bool delivered = false;
+                                             foreach (Player role in Kernel.Clients.Values)
+-                                                if (role.Name.ToLower() == received.Hearer.ToLower())
++                                                if (role != null && String.Equals(role.Name, received.Hearer, StringComparison.OrdinalIgnoreCase) && !String.IsNullOrEmpty(received.Hearer))
+                                                 {
+                                                     received.HearerLookface = role.Mesh;
+                                                     received.SpeakerLookface = user.Mesh;
+                                                     Database.LogChat(received);
+                                                     role.Send(received);
++                                                    delivered = true;
+                                                     break;
+                                                 }
++                                            if (user.UsesNative5987Game && !delivered) user.SendSystemMsg("Player is not online.");
+                                             break;
+                                         }
+                                     case ChatType.Friend:
+@@ -2541,6 +2566,7 @@ namespace Albetros.Game
+                                 {
+                                     if (!NativeRegistered() || !user.FinishedLogin || user.Map == null || !user.NativeMovementStateAllowed() ||
+                                         !WalkPacket.TryDecodeNativeWalk(packet, user.UID, out receive)) { TraceNativeWalkShape(packet); CorrectNativePosition("walk_rejected_shape"); return; }
++                                    if (!Player.NativeWalkModeAllowed(user.Alive, receive.Mode)) { CorrectNativePosition("walk_rejected_mode"); return; }
+                                     if (unchecked(Native.timeGetTime() - user.LastWalk) < 150) { CorrectNativePosition("walk_rejected_timing"); return; }
+                                 }
+                                 else receive = ptr;
+diff --git a/Albetros.Game/Packet/Strings/[1004] Talk.cs b/Albetros.Game/Packet/Strings/[1004] Talk.cs
+index a7bbf03..418adc2 100644
+--- a/Albetros.Game/Packet/Strings/[1004] Talk.cs	
++++ b/Albetros.Game/Packet/Strings/[1004] Talk.cs	
+@@ -1,4 +1,4 @@
+-﻿using System.Drawing;
++using System.Drawing;
+ using Albetros.Core.Enum;
+ 
+ namespace Albetros.Game.Packet
+@@ -116,6 +116,24 @@ namespace Albetros.Game.Packet
+             return buffer;
+         }
+ 
++        // Bound the existing pointer-based string reader.
++        internal static bool ValidNativeChatFrame(byte[] frame)
++        {
++            if (frame == null || frame.Length < 37 || frame.Length > 2048 ||
++                System.BitConverter.ToUInt16(frame, 0) != frame.Length - 8 ||
++                System.BitConverter.ToUInt16(frame, 2) != 1004) return false;
++            int end = frame.Length - 8, pos = 25, count = frame[24];
++            if (count < 4 || count > 16) return false;
++            for (int i = 0; i < count; i++)
++            {
++                if (pos >= end) return false;
++                int length = frame[pos++];
++                if (length > end - pos || (i == 3 && length == 0)) return false;
++                pos += length;
++            }
++            return true;
++        }
++
+         public unsafe static implicit operator TalkPacket(byte* ptr)
+         {
+             TalkPacket packet = new TalkPacket();
+diff --git a/LocalStartup/Deploy-Native5987-DeathChat.cmd b/LocalStartup/Deploy-Native5987-DeathChat.cmd
+new file mode 100644
+index 0000000..f63d226
+--- /dev/null
++++ b/LocalStartup/Deploy-Native5987-DeathChat.cmd
+@@ -0,0 +1,7 @@
++@echo off
++setlocal
++cd /d "D:\CQ GPT\Albetros1.1 source\LocalStartup"
++powershell.exe -NoProfile -Command "$ErrorActionPreference='Stop'; $r='D:\CQ GPT\Albetros1.1 source'; $b=Join-Path $r 'Albetros.Game\Native5987-DeathChat-20261204'; $src=Join-Path $b 'Build\Albetros.Game.exe'; $dst=Join-Path $r 'Albetros.Game\bin\Debug\Albetros.Game.exe'; $old='6ECB95934DC3EFD48DE66387B5803DEDF481EE51AD7D332627C3A61084877D94'; $new='473F064A96ED655C3F5B0BF0CD8EC5C850EF78F68A68C618AE48630451DC1357'; if((Get-Process -Name 'Albetros.Game','Albetros.Login','StartAlbetros*' -ErrorAction SilentlyContinue) -or (Get-NetTCPConnection -State Listen -LocalPort 5816,9959,9960 -ErrorAction SilentlyContinue)){throw 'Stop existing Albetros launcher with Enter before deploying.'}; if((Get-FileHash -LiteralPath $src).Hash -ne $new -or (Get-FileHash -LiteralPath (Join-Path $b 'Albetros.Game.exe')).Hash -ne $old){throw 'Artifact or backup hash mismatch'}; $current=(Get-FileHash -LiteralPath $dst).Hash; if($current -ne $old -and $current -ne $new){throw 'Unexpected installed executable'}; try { $mapSrc=Join-Path $b 'Native5987Maps'; $mapDst=Join-Path $r 'Albetros.Game\bin\Debug\Native5987Maps'; $pins=@{'ini\GameMap.dat'='D41B4C335F184C219F8F86A2D7E22903F1F7DD99008FEFED94A0DAFF1586201F';'map\smap\1002.smap'='C454D719FFBAE85C8B974BE8C7CF10762EE1072F60592B3E4ECCF14E79B9E5BA'}; foreach($f in $pins.Keys){$a=Join-Path $mapSrc $f; $z=Join-Path $mapDst $f; if((Get-FileHash -LiteralPath $a).Hash -ne $pins[$f]){throw 'Map candidate hash mismatch'}; if(Test-Path -LiteralPath $z){if((Get-FileHash -LiteralPath $z).Hash -ne $pins[$f]){throw 'Unexpected native map asset; not overwritten'}}else{New-Item -ItemType Directory -Path (Split-Path $z) -Force|Out-Null; Copy-Item -LiteralPath $a -Destination $z};if((Get-FileHash -LiteralPath $z).Hash -ne $pins[$f]){throw 'Map deployment hash mismatch'}}; if($current -eq $old){Copy-Item -LiteralPath $src -Destination $dst -Force}; if((Get-FileHash -LiteralPath $dst).Hash -ne $new){throw 'Deployment hash mismatch'}; & '.\StartAlbetros.Native5987.DeathChat.exe' --private-check 169.254.68.168 --native5987 Champions_EU 520; if($LASTEXITCODE -ne 0){throw 'Private preflight failed'}; Write-Host 'DEPLOYMENT_PASS'} catch {if($current -eq $old){Copy-Item -LiteralPath (Join-Path $b 'Albetros.Game.exe') -Destination $dst -Force}; throw}"
++if errorlevel 1 exit /b 1
++StartAlbetros.Native5987.DeathChat.exe --private 169.254.68.168 --native5987 Champions_EU 520
++exit /b %errorlevel%
+diff --git a/LocalStartup/Program.Native5987.cs b/LocalStartup/Program.Native5987.cs
+index 427b3d3..f944fee 100644
+--- a/LocalStartup/Program.Native5987.cs
++++ b/LocalStartup/Program.Native5987.cs
+@@ -12,7 +12,7 @@ using MySql.Data.MySqlClient;
+ partial class Program {
+  const string Db="albetros_recovery_task02_20261129", User="albetros_recovery_local";
+  const string Runtime=@"D:\CQ GPT\Albetros1.1 source";
+- const string GameHash="6ECB95934DC3EFD48DE66387B5803DEDF481EE51AD7D332627C3A61084877D94";
++ const string GameHash="473F064A96ED655C3F5B0BF0CD8EC5C850EF78F68A68C618AE48630451DC1357";
+  const string LoginHash="C70758B6BF2749F0EFBE90A7B7D4CD6AC7372CDBE817C0FE7E3A240F94B719C0";
+  const string CoreHash="039CE0925E2B49C3B93003420F7D78B460356E24379025A3C2618662CA2B5394";
+  const string ConfigHash="633A3C821F418DEC30E17C889818185D4E233C91A634ACAA4C76AA34AE0D868A";
