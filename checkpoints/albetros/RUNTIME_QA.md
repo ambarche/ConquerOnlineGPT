@@ -129,6 +129,19 @@ Patch 03a2241430e8f1362556e7201fa58f9347c3ae91; fixture a7087d164c81076ccea2b912
 | MOB-06 | Existing observers receive relative movement; new observer gets current-position spawn without double step | NOT_READY | Two authorized clients, stationary and moving players |
 | MOB-07 | Monster re-entry, map transition, respawn and simultaneous movement do not leave stale or duplicate monsters | NOT_READY | Remaining lifecycle qualification; not a completed repair |
 
+### Native5987 NPC interaction and dialog adapter — source integrated, build pending
+
+Patch ec51df34c7e8fee43c9c26c9a61d05332fbaf263; fixture 733d8c6c8c01cfb7945b42f5143e204fa11e5567; static evidence 250a87e808f4e607aad6e7a238e5923ddbe04724. Pinned client and installed hashes 2108607E86735C49F5FEA050F045A2373C9F9038762AC8499DA4702F98978916. Native normal click constructor 0x79E7C1/caller 0x792BE2: 2031 body 20, tick +4, NPC UID +8; other arguments zero for normal click. Dialog constructor 0x79684A, packer initialization 0x796765, receiver 0x7968E5: 2032 tick +4, task ID +8, data +12, option +14, action +15, strings +16, body 19 + packer length. Normal answer action 101 at callers 0x5834D4/0x58415D. Pinned checks PASS. Existing handlers now decode bounded native requests, require same registered/alive session and nearby same-map NPC, and accept only options emitted in a successfully sent finished dialog for that NPC. Existing NPC UID-to-script dispatch preserved. Dialog output translated in Player.Send. Scoped native input supports ordinary click and answer only; special popup/task/guild UI replies remain unqualified and rejected, not ported. Invocation-local IronPython scope replaces shared static scope; per-call runtime shutdown removed for both client paths. Existing scripts and gameplay rules unchanged. Exact new codec and handler methods compiled with doubles, 32/32 checks PASS; actual script engine behavior, multi-player interaction, full production compilation, warehouse/shop OpenDialog and item transactions not tested. No deployment.
+
+| Stable ID | Expected outcome | Runtime result | Notes |
+|---|---|---|---|
+| NPC-02 | Warehouseman click opens existing warehouse flow without disconnect | NOT_READY | Reviewed build; actual 1102 transactions separate |
+| NPC-03 | Storekeeper click opens expected existing shop/dialog | NOT_READY | Reviewed build; actual buy/sell separate |
+| NPC-04 | Text, links, face, edit and finish render correctly; valid option advances the existing script | NOT_READY | Use existing authorized NPCs |
+| NPC-05 | Repeated interactions and two players' scripts remain isolated; no per-call runtime shutdown | NOT_READY | Two authorized accounts; actual IronPython runtime not exercised |
+| NPC-06 | Wrong NPC, stale session, invalid or unoffered option, cancel and map change cannot dispatch unauthorized script branch | NOT_READY | Controlled isolated test; no public traffic |
+| NPC-07 | Legacy NPC interaction remains functional; Native special task/popup responses separately qualify | NOT_READY | Affected regression; special native input remains deferred |
+
 ## Open defects / planned implementation (not new test-ready claims)
 
 | Stable ID | Expected future runtime check | Prior evidence / readiness |
@@ -163,3 +176,5 @@ Split these into individual stable subtests when their implementation lands. Pre
 - Native5987 gameplay Chat source adapter applied: pinned static contract evidence PASS, 62/62 isolated codec checks PASS. CHAT-02..08, GM-02..03, AWAY-03 appended NOT_READY. Existing CHAT-01, GM-01 and AWAY-01 remain open. No production MSBuild, deployment or manual QA. Prior source changes retained; duplicate warning and lifecycle takeover remain unverified.
 
 - Away posture/monster visibility source patch applied. Static evidence PASS; isolated 20/20 checks PASS; AWAY-04..05 and MOB-05..07 appended NOT_READY. AWAY-01 and MOB-01 retain earlier failures/owner evidence. Prior Chat, persistence, lifecycle and observer disconnect changes preserved. No production build/deployment/manual QA.
+
+- Native NPC dialog source integrated. Static evidence PASS, 32/32 isolated checks PASS. NPC-02..07 added NOT_READY. Prior NPC-01 failure retained. No full server build, actual scripts executed, deployment or manual QA. Prior chat, lifecycle, snapshot, cleanup, away and monster fixes retained.
