@@ -57,6 +57,16 @@ Source: 85033855a77ab75d9c86bc7c09d302207b360f92; fixture: 7f8008371ed9e6da2f2b3
 | DUP-05 | Incorrect password cannot replace existing session | NOT_READY | |
 | DUP-06 | No simultaneous active character sessions; ordinary login remains usable after logout | NOT_READY | |
 
+### Monster broadcast observer handling — source integrated, production build pending
+
+Source patch f570e5351351e83f70029191960e52b74f40bc77; isolated fixture bdd22f8818d6e9530333f7811ea88434481f81b2. Local Monster.cs source SHA256 ECCEBB5B32F99AD75FA4642E3CCFABB88A078BDEBB0C64D9C8D1530125E59. Exact modified method compiled against doubles, 10/10 checks PASS; production MSBuild not run, no binary/deployment change. Former disconnected observer branch aborted delivery to subsequent recipients and directly removed the observer from the map. It now skips disconnected/null sockets and leaves cleanup to the session owner. No change to attack or movement rules. Full monster visibility/wire contract still unverified.
+
+| Stable ID | Expected outcome | Runtime result | Notes |
+|---|---|---|---|
+| MOB-02 | A remaining connected player receives monster updates when another nearby player disconnects | NOT_READY | Two clients; deploy reviewed build first |
+| MOB-03 | No duplicate/stale monster entities or missed movement due to observer disconnect; no unintended session removal | NOT_READY | Compare server state and both clients |
+| MOB-04 | Disconnect of an observer does not interrupt nearby combat for other connected players | NOT_READY | No attack range or damage changes |
+
 ## Open defects / planned implementation (not new test-ready claims)
 
 | Stable ID | Expected future runtime check | Prior evidence / readiness |
@@ -79,3 +89,5 @@ Split these into individual stable subtests when their implementation lands. Pre
 - Codex report supplied by owner: Desktop Commander offline, candidate files retrieved, all 25 assertions NOT RUN; local backup/integration/MSBuild/launcher hash/staging/STATUS not performed. No new runtime evidence.
 
 - Follow-up: Ambaroski online; isolated Duplicate Login fixture 25/25 PASS. No production integration or new runtime acceptance. DUP-01 through DUP-06 stay NOT_READY; existing RST-01 remains UNVERIFIED, prior manual evidence retained. Production save/cleanup and response contract must be qualified before deployment.
+
+- Monster broadcast source fix applied locally; 10/10 isolated method checks PASS. MOB-02..04 appended as NOT_READY. RST-01 and existing DUP-01..06 unchanged. No new manual evidence. 5517 reference has AlreadyLoggedIn via MsgTalk LOGIN; 5987 warning and exact Chat wire contract remain UNVERIFIED. Existing duplicate guard unchanged.
