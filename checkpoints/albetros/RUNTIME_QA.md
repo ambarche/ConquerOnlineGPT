@@ -211,6 +211,20 @@ Patch 215ce00bdee650c586629c213e5df5469189e96d; fixture bfb6c9368ccc564ae697ef55
 | ITEM-DURA-01 | Native logout/shutdown persists the authoritative equipped left-hand durability before success | NOT_READY | Reviewed build, actual MySQL provider, relog test |
 | ITEM-DURA-02 | Stale owner, wrong position, failed write or uncertain commit cannot report successful cleanup/save | NOT_READY | Isolated DB fault injection; quarantine/reconciliation test |
 
+### Native Equipment transaction integration — source integrated, admission pending
+
+Patch 1a700e0d2a9d76f4592cc71c3d31db1e156403c2; fixtures bfa1b1b46244656ef5c8e6de7f73dd66a682bf42 and ec545990ff74d88a78dc978c4eb7c6ca432ad845. Existing Equipment.EquipItem, Equipment.UnequipItem and ItemInfo.Unequip now branch Native5987 into a single TryMoveNativeEquipment method reusing CommitNativeItemPositionPlan and ExecuteItemPositionTransaction. ItemPositionMove optional durability extends existing position SQL update/readback to include Dura in the same transaction. Native plan validates exact owned instance, supported slot, existing CanEquip, slot category, existing offhand class/promotion and map restrictions, disguise and capacity; replacement is reciprocal two-row swap including full inventory. Publication and acknowledgments after confirmed commit; indeterminate result disconnects without save. Legacy code path preserved; legacy queued writes are NOT globally migrated. Arrow Use returns transaction result rather than falling through into generic removal; combat and PvP drop callers stop removal on rejected native unequip. Native disguise change rejects failed unequip. Native alternate-set SwapGear disabled until a multi-slot transaction is qualified (individual alternate slots supported). Native trade entry/target guards and legacy booth seller guard deny cross-client queued ownership transfer; this is not atomic Trade or Shop implementation. Existing world exclusive boundary still required; server-originated actions under ordinary world read lock and dead-session equipment drops fail closed rather than promote a read lock or continue a drop. These gameplay cases need repair and integration QA before release. Existing CanEquip and item-category tables are not claimed to be complete rules validation. Native1009/1102 mutation admission and DisplayGears not enabled; prior warehouse acknowledgment unchanged. 18 equipment/DB-double and 8 caller-guard checks PASS (26 total); isolated reviewed compilation only, no actual MySQL provider test or full Game build/runtime.
+
+| Stable ID | Expected outcome | Runtime result | Notes |
+|---|---|---|---|
+| EQ-TX-01 | Native equip and unequip persist Position and Dura before publication and survive relog | NOT_READY | Admitted 1009, reviewed Game build and isolated test DB |
+| EQ-TX-02 | Replacement with full inventory atomically exchanges both items and durability; second-write failure rolls back both | NOT_READY | Fault injection with actual provider |
+| EQ-TX-03 | Wrong slot, stale object/owner, prohibited map or offhand restriction denies mutation | NOT_READY | Validate authoritative gameplay rules |
+| EQ-TX-04 | Failed or indeterminate equipment move emits no successful acknowledgment; uncertain state quarantines/disconnects | NOT_READY | Isolated DB fault injection |
+| EQ-TX-05 | Arrow use/reload, PvP item drops and disguise do not remove/drop items after failed unequip; valid gameplay still works | NOT_READY | Server-originated lock/dead-session path unresolved |
+| EQ-TX-06 | Individual alternate gear slots persist and reload; full gear set switching is safely restored | NOT_READY | Full-set SwapGear intentionally unavailable in native candidate |
+| TRADE-GUARD-01 | Native participant cannot enter legacy queued cross-owner trade or booth settlement; unrelated legacy trade preserved | NOT_READY | Guard only; atomic cross-owner settlement remains open |
+
 ## Open defects / planned implementation (not new test-ready claims)
 
 | Stable ID | Expected future runtime check | Prior evidence / readiness |
@@ -259,3 +273,5 @@ Split these into individual stable subtests when their implementation lands. Pre
 - Native inventory add/remove and GM insert migrated to acknowledged owner-scoped transactions; 30/30 isolated checks PASS. ITEM-PERSIST-01..06 appended NOT_READY. Position/Owner queued writer migration and Native warehouse/gear admission remain incomplete. No production build, live DB changes, deployment or manual QA.
 
 - Warehouse mutation acknowledgment and Native equipped durability persistence source integrated; 29/29 isolated checks PASS, static acknowledgment evidence PASS; WH-07..09 and ITEM-DURA-01..02 appended NOT_READY. No new inbound mutation admission, full server build, live DB changes, deployment or manual QA. Remaining queued writers and trade/shop/equipment integration still incomplete.
+
+- Native equipment transaction integration and caller guards applied; 26/26 isolated checks PASS. EQ-TX-01..06 and TRADE-GUARD-01 added NOT_READY. Native wire mutation admission, full-set swap, server-originated/dead-session mutation boundary, attribute/owner writer migration, Trade/Shop settlement remain incomplete. No full build, live DB writes, deployment or manual QA.
