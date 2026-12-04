@@ -238,6 +238,19 @@ Patch 28f43ce4c152b9679263cd8ec69454557f1ce775; fixtures e56fd5a746d1ff14bbe26a1
 | TRADE-TX-05 | Repeated same-participant accept cannot settle; offer change invalidates both confirmations; duplicate offer denied | NOT_READY | Actual concurrent Trade dispatcher and UI confirmation semantics |
 | TRADE-TX-06 | Stale trade reference, disconnected participant or different map rejects; both valid sessions publish only after commit | NOT_READY | Native admission and gameplay distance validation |
 
+### Native authoritative currency persistence — source integrated, build pending
+
+Patch ec21e80e12b95a93fba7614cb7db038d322a54fb; fixture e8cefba84b41555479ce12f0b9f2d2a31b1cab97. Reused existing Database/Player owners and persistenceGate. Native login hydrates both backing fields before session publication, exactly once, no queued UPDATE or pre-login HUD send (existing PlayerInfo carries balances). Native Money and CP setters execute synchronous InnoDB/Serializable owner row transaction: check prior Money and CP, conditional two-field update, readback and recheck ownership before commit; publish fields/HUD only after commit. Native values exceeding existing Silver cap or historical signed INT CP range reject rather than clamp wrapped arithmetic. Explicit locked credit delta used by Monster CP reward, notification only after successful credit. Unknown commit/rollback marks existing item uncertainty flag, prevents further input/save. Native SaveNativeSnapshot UPDATE now conditions on same persisted Money/CP values and existing full readback rejects a mismatch, preserving committed currency across periodic/shutdown saves rather than overwriting a differing row. Legacy setters retained. Direct legacy Money/WhMoney queued writes in old 1009 warehouse money cases remain behind existing Native admission guard. All compound gameplay actions are NOT yet atomic: remaining property read-modify-write callers, ground loot, item consumption, guild/nobility rewards, direct/legacy queued writes and mixed settlement require migration and concurrency review. New Native property failure throws to prevent silent success but cannot undo side effects already applied by callers. Existing queue drain/cross-owner coverage not proven. Native Trade/1009/1102 admission, server-originated Equipment mutation, atomic Shop and DisplayGears unchanged. 28/28 isolated extracted-method checks using provider doubles PASS; actual snapshot/cleanup integration, live MySQL and full Game build not tested.
+
+| Stable ID | Expected outcome | Runtime result | Notes |
+|---|---|---|---|
+| CUR-01 | Login loads persisted Silver/CP without enqueuing a balance write; initial HUD agrees | NOT_READY | Reviewed integrated build and isolated DB |
+| CUR-02 | Native Silver/CP mutations commit both authoritative balances before memory/HUD update | NOT_READY | Actual MySQL provider and session ownership |
+| CUR-03 | Stale balance, invalid owner, overflow and failed update/readback reject without publication | NOT_READY | Isolated DB failure injection |
+| CUR-04 | Unknown commit/rollback quarantines the session, prevents retry and stale save | NOT_READY | Lifecycle reconciliation |
+| CUR-05 | Periodic save/logout/shutdown preserves committed balances and rejects divergent DB state | NOT_READY | Affected integrated snapshot paths |
+| CUR-06 | Monster CP rewards use a serialized delta and acknowledge only a committed credit | NOT_READY | Concurrent gameplay test; no live economy writes |
+
 ## Open defects / planned implementation (not new test-ready claims)
 
 | Stable ID | Expected future runtime check | Prior evidence / readiness |
@@ -290,3 +303,5 @@ Split these into individual stable subtests when their implementation lands. Pre
 - Native equipment transaction integration and caller guards applied; 26/26 isolated checks PASS. EQ-TX-01..06 and TRADE-GUARD-01 added NOT_READY. Native wire mutation admission, full-set swap, server-originated/dead-session mutation boundary, attribute/owner writer migration, Trade/Shop settlement remain incomplete. No full build, live DB writes, deployment or manual QA.
 
 - Atomic Trade settlement candidate and distinct-accept guards source integrated; 37/37 isolated checks PASS; TRADE-TX-01..06 appended NOT_READY. CP queued writer and remaining attribute writers, server-originated equipment mutation, protocol admission and full build remain incomplete. No live DB changes, deployment or manual QA.
+
+- Native currency persistence, read-only login hydration and snapshot compare guard source integrated; 28/28 isolated checks PASS. CUR-01..06 appended NOT_READY. Remaining compound economy/attribute writers and packet admission unchanged. No full build, live DB changes, deployment or manual QA.
