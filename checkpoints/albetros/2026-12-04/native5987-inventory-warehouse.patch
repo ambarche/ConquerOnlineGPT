@@ -1,0 +1,275 @@
+diff --git a/Albetros.Game/Database/Database.cs b/Albetros.Game/Database/Database.cs
+index ac6dd40..af156f7 100644
+--- a/Albetros.Game/Database/Database.cs
++++ b/Albetros.Game/Database/Database.cs
+@@ -780,7 +780,9 @@ namespace Albetros.Game
+ 
+                     item.ChangeAddition(item.Plus);
+ 
+-                    entity.Send(Packet.ItemInfoPacket.Create(item, 1));
++                    // Warehouse objects use the warehouse list, not an inventory slot.
++                    if (!entity.UsesNative5987Game || item.Location <= byte.MaxValue)
++                        entity.Send(Packet.ItemInfoPacket.Create(item, 1));
+ 
+                     if (item.Location > 1000)
+                     {
+diff --git a/Albetros.Game/Objects/Player.cs b/Albetros.Game/Objects/Player.cs
+index 03d492e..ffb5751 100644
+--- a/Albetros.Game/Objects/Player.cs
++++ b/Albetros.Game/Objects/Player.cs
+@@ -2525,6 +2525,16 @@ namespace Albetros.Game
+                         (uint)(now.Hour * 100 + now.Minute));
+                     if (packet == null) return;
+                 }
++                if (opcode == 1008)
++                {
++                    packet = ItemInfoPacket.EncodeNativeItem(packet);
++                    if (packet == null) return;
++                }
++                if (opcode == 1009 && packet.Length == 92)
++                {
++                    packet = ItemPacket.EncodeNativeItemReply(packet, Native.timeGetTime());
++                    if (packet == null) return;
++                }
+                 if (opcode == 10017)
+                 {
+                     foreach (var frame in UpdatePacket.EncodeNativeUpdates(packet))
+diff --git a/Albetros.Game/Packet/Items/[1008] ItemInfo.cs b/Albetros.Game/Packet/Items/[1008] ItemInfo.cs
+index 2bbabac..1fa9d63 100644
+--- a/Albetros.Game/Packet/Items/[1008] ItemInfo.cs	
++++ b/Albetros.Game/Packet/Items/[1008] ItemInfo.cs	
+@@ -73,6 +73,27 @@ namespace Albetros.Game.Packet
+             return packet;
+         }
+ 
++        // 5987 receives the existing prefix, two 32-bit values at +60/+64,
++        // stack quantity at +68 and an optional notification selector at +70.
++        // The unsupported second value and notification selector remain zero.
++        internal static byte[] EncodeNativeItem(byte[] legacy)
++        {
++            if (legacy == null || legacy.Length != 76 ||
++                BitConverter.ToUInt16(legacy, 0) != 68 ||
++                BitConverter.ToUInt16(legacy, 2) != 1008 ||
++                BitConverter.ToUInt32(legacy, 4) == 0 ||
++                BitConverter.ToUInt32(legacy, 8) == 0 ||
++                BitConverter.ToUInt16(legacy, 16) < 1 ||
++                BitConverter.ToUInt16(legacy, 16) > 3 ||
++                BitConverter.ToUInt16(legacy, 18) > byte.MaxValue) return null;
++            var frame = new byte[80];
++            Buffer.BlockCopy(legacy, 0, frame, 0, 64);
++            Buffer.BlockCopy(BitConverter.GetBytes((ushort)72), 0, frame, 0, 2);
++            Buffer.BlockCopy(legacy, 64, frame, 68, 2);
++            return frame;
++        }
++
++
+         public static implicit operator byte[](ItemInfoPacket packet)
+         {
+             var buffer = new byte[68 + 8];
+diff --git a/Albetros.Game/Packet/Items/[1009] Item.cs b/Albetros.Game/Packet/Items/[1009] Item.cs
+index 92dfcf8..e38abde 100644
+--- a/Albetros.Game/Packet/Items/[1009] Item.cs	
++++ b/Albetros.Game/Packet/Items/[1009] Item.cs	
+@@ -119,6 +119,37 @@ namespace Albetros.Game.Packet
+             return true;
+         }
+ 
++        // Only receive-side confirmed, fixed server replies. Ping is already native.
++        internal static byte[] EncodeNativeItemReply(byte[] legacy, uint tick)
++        {
++            if (legacy == null || legacy.Length != 92 ||
++                BitConverter.ToUInt16(legacy, 0) != 84 ||
++                BitConverter.ToUInt16(legacy, 2) != 1009) return null;
++            uint action = BitConverter.ToUInt32(legacy, 12);
++            if (action != (uint)ItemAction.Remove && action != (uint)ItemAction.Equip &&
++                action != (uint)ItemAction.Unequip && action != (uint)ItemAction.QueryMoneySaved &&
++                action != (uint)ItemAction.Durability) return null;
++            var frame = new byte[100];
++            Buffer.BlockCopy(BitConverter.GetBytes((ushort)92), 0, frame, 0, 2);
++            Buffer.BlockCopy(legacy, 2, frame, 2, 2);
++            Buffer.BlockCopy(BitConverter.GetBytes(tick), 0, frame, 4, 4);
++            Buffer.BlockCopy(legacy, 4, frame, 8, 8);
++            Buffer.BlockCopy(BitConverter.GetBytes((ushort)action), 0, frame, 16, 2);
++            return frame;
++        }
++
++        internal static bool TryDecodeNativeWarehouseMoneyQuery(byte[] frame, out uint npc)
++        {
++            npc = 0;
++            if (frame == null || frame.Length != 100 ||
++                BitConverter.ToUInt16(frame, 0) != 92 || BitConverter.ToUInt16(frame, 2) != 1009 ||
++                BitConverter.ToUInt32(frame, 12) != 0 ||
++                BitConverter.ToUInt32(frame, 16) != (uint)ItemAction.QueryMoneySaved) return false;
++            npc = BitConverter.ToUInt32(frame, 8);
++            return npc != 0;
++        }
++
++
+         public static implicit operator ItemPacket(byte* ptr)
+         {
+             ItemPacket packet = new ItemPacket();
+diff --git a/Albetros.Game/Packet/Items/[1102] Warehouse.cs b/Albetros.Game/Packet/Items/[1102] Warehouse.cs
+index 173148b..6d91aa9 100644
+--- a/Albetros.Game/Packet/Items/[1102] Warehouse.cs	
++++ b/Albetros.Game/Packet/Items/[1102] Warehouse.cs	
+@@ -25,6 +25,59 @@ namespace Albetros.Game.Packet.Items
+             wh.Items = items;
+             return wh;
+         }
++        // Native warehouse request uses the original UID/action/type offsets,
++        // but its fixed body is 80 bytes. Only the normal read-only view is enabled.
++        internal static bool TryDecodeNativeView(byte[] frame, out uint npc)
++        {
++            npc = 0;
++            if (frame == null || frame.Length != 88 ||
++                BitConverter.ToUInt16(frame, 0) != 80 ||
++                BitConverter.ToUInt16(frame, 2) != 1102 ||
++                frame[8] != DisplayWH || frame[9] != 10 ||
++                BitConverter.ToUInt32(frame, 16) != 0) return false;
++            npc = BitConverter.ToUInt32(frame, 4);
++            return npc != 0;
++        }
++
++        // Client display receiver 0x7BD8E9 uses ushort count at +20,
++        // records at +24, stride 56. Shared item setters match MsgItemInfo.
++        // Use the existing ItemInfo serializer as the source of domain values.
++        internal static byte[] EncodeNativeList(uint npc, IList<byte[]> items)
++        {
++            if (npc == 0 || items == null || items.Count > 10) return null;
++            int body = 24 + Math.Max(1, items.Count) * 56;
++            var frame = new byte[body + 8];
++            Buffer.BlockCopy(BitConverter.GetBytes((ushort)body), 0, frame, 0, 2);
++            Buffer.BlockCopy(BitConverter.GetBytes((ushort)1102), 0, frame, 2, 2);
++            Buffer.BlockCopy(BitConverter.GetBytes(npc), 0, frame, 4, 4);
++            frame[9] = 10;
++            Buffer.BlockCopy(BitConverter.GetBytes(60u), 0, frame, 12, 4);
++            Buffer.BlockCopy(BitConverter.GetBytes((ushort)items.Count), 0, frame, 20, 2);
++            for (int i = 0; i < items.Count; i++)
++            {
++                var item = items[i];
++                if (item == null || item.Length != 76 ||
++                    BitConverter.ToUInt16(item, 0) != 68 || BitConverter.ToUInt16(item, 2) != 1008 ||
++                    BitConverter.ToUInt32(item, 4) == 0 || BitConverter.ToUInt32(item, 8) == 0 ||
++                    BitConverter.ToUInt32(item, 40) > ushort.MaxValue) return null;
++                int pos = 24 + i * 56;
++                Buffer.BlockCopy(item, 4, frame, pos, 8);
++                Buffer.BlockCopy(item, 17, frame, pos + 8, 1);
++                Buffer.BlockCopy(item, 24, frame, pos + 9, 2);
++                Buffer.BlockCopy(item, 28, frame, pos + 12, 4);
++                Buffer.BlockCopy(item, 33, frame, pos + 17, 4);
++                Buffer.BlockCopy(item, 40, frame, pos + 22, 2);
++                Buffer.BlockCopy(item, 44, frame, pos + 24, 3);
++                frame[pos + 27] = item[48];
++                Buffer.BlockCopy(item, 20, frame, pos + 28, 4);
++                Buffer.BlockCopy(item, 52, frame, pos + 32, 12);
++                Buffer.BlockCopy(item, 64, frame, pos + 48, 2);
++                Buffer.BlockCopy(item, 12, frame, pos + 50, 4);
++            }
++            return frame;
++        }
++
++
+         public static implicit operator Warehouse(byte* ptr)
+         {
+             Warehouse packet = new Warehouse();
+diff --git a/Albetros.Game/Packet/PacketHandler.cs b/Albetros.Game/Packet/PacketHandler.cs
+index 0dc2641..4babf46 100644
+--- a/Albetros.Game/Packet/PacketHandler.cs
++++ b/Albetros.Game/Packet/PacketHandler.cs
+@@ -237,6 +237,38 @@ namespace Albetros.Game
+         private bool nativeNpcReady;
+         private int nativeNpcDispatchThread;
+ 
++        // Only the already opened nearby normal warehouse may be queried.
++        private bool NativeWarehouseAuthorized(uint npc)
++        {
++            return Structures.Warehouse.WhToPos(npc) != 0 &&
++                nativeDialogNpc != null && nativeDialogNpc.UID == npc &&
++                user.LastNPC == npc && NativeNpcNearby(nativeDialogNpc);
++        }
++
++        private void HandleNativeWarehouseView(byte[] frame)
++        {
++            lock (nativeNpcGate)
++            {
++                uint npc;
++                if (Packet.Items.Warehouse.TryDecodeNativeView(frame, out npc) &&
++                    NativeWarehouseAuthorized(npc))
++                    user.Warehouses.ShowNative(npc);
++            }
++        }
++
++        private void HandleNativeWarehouseMoneyQuery(byte[] frame)
++        {
++            lock (nativeNpcGate)
++            {
++                uint npc;
++                if (!ItemPacket.TryDecodeNativeWarehouseMoneyQuery(frame, out npc) ||
++                    !NativeWarehouseAuthorized(npc)) return;
++                user.Send(new ItemPacket { Id = npc, Action = ItemAction.QueryMoneySaved,
++                    Data1 = user.WarehouseMoney });
++            }
++        }
++
++
+         private bool NativeNpcNearby(Npc npc)
+         {
+             return npc != null && NativeRegistered() && user.CanAcceptSessionInput() &&
+@@ -713,8 +745,12 @@ namespace Albetros.Game
+                                 if (user.UsesNative5987Game)
+                                 {
+                                     byte[] reply;
+-                                    if (!NativeRegistered() || !ItemPacket.TryCreateNativePingReply(packet, user.UID, out reply))
++                                    if (!NativeRegistered()) return;
++                                    if (!ItemPacket.TryCreateNativePingReply(packet, user.UID, out reply))
++                                    {
++                                        HandleNativeWarehouseMoneyQuery(packet);
+                                         return;
++                                    }
+                                     uint now = (uint)Environment.TickCount;
+                                     if (nativePingSeen && unchecked(now - lastNativePing) < 500) return;
+                                     nativePingSeen = true;
+@@ -1884,6 +1920,7 @@ namespace Albetros.Game
+ 
+                         case 1102:
+                             {
++                                if (user.UsesNative5987Game) { HandleNativeWarehouseView(packet); break; }
+                                 Packet.Items.Warehouse pack = ptr;
+                                 switch (pack.Action)
+                                 {
+diff --git a/Albetros.Game/Structures/Warehouse.cs b/Albetros.Game/Structures/Warehouse.cs
+index 9d83650..f355bc3 100644
+--- a/Albetros.Game/Structures/Warehouse.cs
++++ b/Albetros.Game/Structures/Warehouse.cs
+@@ -111,6 +111,31 @@ namespace Albetros.Game
+                     mItems.ThreadSafeAdd(npc, new Dictionary<uint, Structures.ItemInfo>());
+                 mItems[npc].Add(i.UniqueID, i);
+             }
++            internal void ShowNative(uint npc)
++            {
++                if (WhToPos(npc) == 0 || !Owner.CanAcceptSessionInput()) return;
++                Dictionary<uint, Structures.ItemInfo> stored;
++                var items = mItems.TryGetValue(npc, out stored)
++                    ? stored.ThreadSafeDictionary().Values.ToList()
++                    : new List<Structures.ItemInfo>();
++                if (items.Count > MaxSize) return;
++                var frames = new List<byte[]>();
++                for (int first = 0; first < Math.Max(1, items.Count); first += 10)
++                {
++                    var records = new List<byte[]>();
++                    foreach (var item in items.Skip(first).Take(10))
++                    {
++                        if (item == null || item.Location != WhToPos(npc)) return;
++                        records.Add((byte[])Packet.ItemInfoPacket.Create(item, 1));
++                    }
++                    var frame = Packet.Items.Warehouse.EncodeNativeList(npc, records);
++                    if (frame == null) return;
++                    frames.Add(frame);
++                }
++                foreach (var frame in frames) Owner.Send(frame);
++            }
++
++
+             public void Show(UInt32 npc)
+             {
+                 List<Structures.ItemInfo> items = new List<Structures.ItemInfo>();
