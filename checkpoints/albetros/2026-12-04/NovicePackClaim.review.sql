@@ -1,20 +1,21 @@
--- WITHHELD 2026-12-04: lifecycle gate failed; NO EXECUTABLE DDL.
--- CreatePlayer inserts authenticated account UID; DeleteCharacter removes that row.
--- Recreate would inherit DEFAULT 0 and reset eligibility. Old restore/init SQL omits marker.
--- Existing character + starter coat creation is not atomic. No schema write authorized until repaired.
--- Preserve original candidate below as evidence, not as an executable migration.
--- REVIEW ONLY: do not execute against live or unknown schema.
--- Requires owner-approved isolated realm migration, backup and paused writers.
--- Historical Characters.UID is the PK and Characters/Items use InnoDB.
--- Verify the actual schema and column absence, record pre-migration row count.
--- Step 1: existing characters remain NULL (unknown eligibility); no backfill.
+-- REVIEW ONLY / WITHHELD: no executable statements. Account-lifetime entitlement approved 2026-12-04.
+-- Existing Accounts UID is the authoritative lifetime identity; Characters marker binds only the active chain.
+-- Both columns are nullable, default NULL permanently. Existing accounts and characters remain unknown/denied.
+-- WITHHELD: ALTER TABLE Accounts ADD COLUMN NovicePackClaimed TINYINT UNSIGNED NULL DEFAULT NULL;
 -- WITHHELD: ALTER TABLE Characters ADD COLUMN NovicePackClaimed TINYINT UNSIGNED NULL DEFAULT NULL;
--- Verify all existing rows have NULL and count is unchanged before step 2.
--- Step 2: only fresh character inserts after the controlled cutover get 0.
--- Imports/restores must preserve marker or explicitly use NULL for unknown history.
--- Never rerun the migration or reset claimed rows to 0.
--- WITHHELD: ALTER TABLE Characters ALTER COLUMN NovicePackClaimed SET DEFAULT 0;
--- After isolated qualification: 0 = eligible, 1 = claimed, NULL = unknown/denied.
--- No historical grant inference based on level, current map or inventory.
--- Rollback of a deployed schema requires a reviewed backup/reconciliation plan:
--- do not drop the marker after any claim has been granted.
+-- No DEFAULT 0, no bulk backfill, no inference from level, items, map or current character.
+-- A verified never-claimed new account may be explicitly initialized to 0 only by the qualified existing provisioning owner.
+-- CreatePlayer copies eligibility 0 only from that locked account; claimed/unknown account recreates with character NULL.
+-- Initial claim locks Account then Character; account 0->1, character 0->1, pack, destination commit together.
+-- Opening requires Account=1 AND Character=1 and the exact chain ownership predicates.
+-- Character deletion may never modify account marker. Destructive deletion remains source-gated pending dependency cleanup.
+-- Account deletion/reuse, direct SQL admin imports and unknown legacy account creation remain unqualified.
+-- Restore/import gate: never run pre-marker DROP/CREATE dumps against a migrated realm.
+-- Restore in isolated staging only; preserve all known account claim states, never replace 1 with 0/NULL.
+-- Reject historical dump lacking either marker after claims have been granted unless a reviewed reconciliation preserves history.
+-- Unknown imported accounts/characters stay NULL, even for missing historical marker. Never promote them to 0 automatically.
+-- Before DDL: verify live Accounts engine/PK, both columns absent, actual dependencies, no active writers/events,
+-- fresh full backup with restore proof, verified provisioning/import and deletion lifecycle, approved isolated cutover.
+-- MySQL DDL auto-commits: if only one column succeeds, keep runtime disabled; reconcile explicitly, never blindly rerun.
+-- Verify row counts unchanged and both columns NULL after initial cutover; do not set default 0.
+-- Rollback only from a reviewed backup/reconciliation plan; never drop marker after any successful claim.
