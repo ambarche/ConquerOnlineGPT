@@ -1,0 +1,94 @@
+diff --git a/Albetros.Game/Handlers/Npc.cs b/Albetros.Game/Handlers/Npc.cs
+index b054ee4..1d5531e 100644
+--- a/Albetros.Game/Handlers/Npc.cs
++++ b/Albetros.Game/Handlers/Npc.cs
+@@ -84,6 +84,7 @@ namespace Albetros.Game
+         {
+             switch (npc)
+             {
++                case 5: return "2C52D1D129B4F552A4496D11DB854E2CD246B4CA189972D81FF5BE11009184FD";
+                 case 10000: return "D885236FE638C7EA16F7B3BFBBD0E93AE629121FC4E8315CFB18EA9EE73D0338";
+                 case 10001: return "FFD3524657CB7A701B62B8A088F4CC25CC974BB0CDC6C9D28E0FDD60CE34E1FE";
+                 case 10022: return "3457C5D1A34E1E69A13670DA7276186E2396A79AD152AC35E50A8A76074B5307";
+@@ -138,11 +139,28 @@ namespace Albetros.Game
+                 return String.Equals(expected, BitConverter.ToString(sha.ComputeHash(script)).Replace("-", ""), StringComparison.Ordinal);
+         }
+ 
++        internal static bool IsUnqualifiedTestResetNpc(uint npcID)
++        {
++            // No verified test-account/session/realm identity owner in this legacy path.
++            // Never allow an ordinary character to execute the destructive test reset.
++            return npcID==4610;
++        }
++
+         public static void Npc(Player user, uint npcID, uint linkBack)
+         {
+             try
+             {
+                 user.LastNPC = npcID;
++                if (IsUnqualifiedTestResetNpc(npcID))
++                {
++                    if (linkBack!=255)
++                    {
++                        var resetPage=new NpcTalk(user,2);
++                        resetPage.AddTextLine("The character reset test is not available.");
++                        resetPage.AddOption("Thanks",255); resetPage.SendFinal();
++                    }
++                    return;
++                }
+                 if (user.UsesNative5987Game && npcID >= 4452 && npcID <= 4462)
+                 {
+                     // Existing FlameLit scripts lack approved event legitimacy and atomic reward settlement.
+@@ -167,6 +185,22 @@ namespace Albetros.Game
+                         denied.AddTextLine("This exchange is not currently available.");
+                         denied.AddOption("Thanks", 255); denied.SendFinal(); return;
+                     }
++                    if (npcID==5)
++                    {
++                        if (linkBack==255) return;
++                        if (linkBack==4)
++                        {
++                            bool done=user.TryNativeTutorialSwordReturn(npcID,linkBack);
++                            if (!user.CanAcceptSessionInput()) return;
++                            var swordPage=new NpcTalk(user,22);
++                            swordPage.AddTextLine(done ? "The sword has been returned." :
++                                "The sword could not be returned.");
++                            swordPage.AddOption("Thanks",255); swordPage.SendFinal(); return;
++                        }
++                        if (!Player.NativeTutorialSwordOption(user.Level,linkBack,user.HasItem(710837))) return;
++                        using (var tutorialReader=new StreamReader(new MemoryStream(script))) code=tutorialReader.ReadToEnd();
++                        goto RUNSCRIPT;
++                    }
+                     if (Database.ClassNpcChange.IsClassNpc(npcID))
+                     {
+                         if (linkBack==255) return;
+diff --git a/Albetros.Game/Objects/Player.cs b/Albetros.Game/Objects/Player.cs
+index 14f4e77..02d26bd 100644
+--- a/Albetros.Game/Objects/Player.cs
++++ b/Albetros.Game/Objects/Player.cs
+@@ -1541,6 +1541,25 @@ namespace Albetros.Game
+             return done;
+         }
+ 
++        internal static bool NativeTutorialSwordOption(byte level, uint option, bool hasSword)
++        {
++            // Preserve original shop/menu eligibility; normal leveling stops at 140.
++            if (option==0) return true;
++            if (level<=150) return false;
++            return hasSword ? option==3 || option==4 : option==1 || option==2;
++        }
++        internal bool TryNativeTutorialSwordReturn(uint npc, uint option)
++        {
++            if (npc!=5 || option!=4) return false;
++            return RunNativeNpcItemMutation(npc, () => CommitNativeInventoryWrites(() =>
++            {
++                if (!NativeTutorialSwordOption(Level,option,HasItem(710837))) return null;
++                var writes=new List<Database.InventoryWrite>();
++                // The original script consumes exactly one sword; no item/EXP/currency grant exists.
++                return AppendNativeMaterials(writes,710837,1,0) ? writes.ToArray() : null;
++            }));
++        }
++
+         internal bool TryNativeClassNpcChange(uint npc, uint option)
+         {
+             return RunNativeNpcItemMutation(npc, () =>
