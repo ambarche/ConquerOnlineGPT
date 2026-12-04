@@ -1,0 +1,23 @@
+REVIEWED SOURCE REPAIR, not a provisioning executable.
+Existing owners: PlayerAccount/Program.cs; SimplePlayerAccount/Program.cs; SimplePlayerAccount/Diagnostic.cs.
+These utilities use auto-increment LastInsertedId. Source edits were applied locally; existing binaries unchanged.
+For each pinned source, replace the unique literal 'using(var tx=c.BeginTransaction()){' with
+'using(var tx=c.BeginTransaction(System.Data.IsolationLevel.Serializable)){' followed by guard block below.
+Insert the identity readback block immediately before the unique literal 'tx.Commit();'.
+Do not enable migrated-schema provisioning before account UID uniqueness, no-reuse, and restore reconciliation are qualified.
+Do not export the full utility sources or credentials.
+Before / after SHA256:
+PlayerAccount/Program.cs: BB2AF6E1530D1D3681C25620E9F055BF733CE6745228DBBF05E7C9AF5BFB74BA / 87AD356EC0854CB8DB7EC0CCE969B7F1B9599115F141685C223565565E7F63B8
+SimplePlayerAccount/Program.cs: 55326561343535929FC7025DA71E917D2F5432FA4AA45B48F1B498F75A3CD02E / 5214657DCC001AAD27DF6D8DAFA889198724E520F98A0D04A6753C4FC2568603
+SimplePlayerAccount/Diagnostic.cs: FA42A282EB252BB1226AF0DBC4AD83CAFF945A128DC4541486015B4B6DACCDBB / A8C859EBCD292C1E9C539ADC0398A4CC305BE000C07AE3604D35065A189D3AA6
+
+
+  // Pre-migration provisioning only; do not infer eligibility or write into a partial/migrated schema.
+  using(var gate=new MySqlCommand("SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND LOWER(TABLE_NAME) IN ('accounts','characters') AND LOWER(COLUMN_NAME)='novicepackclaimed'",c,tx)){
+   if(Convert.ToInt32(gate.ExecuteScalar())!=0)throw new InvalidOperationException("Account provisioning requires qualified claim-aware migration owner");
+  }
+
+  using(var identity=new MySqlCommand("SELECT COUNT(*) FROM accounts WHERE UID=@uid",c,tx)){
+   identity.Parameters.AddWithValue("@uid",uid);
+   if(uid==0 || Convert.ToInt64(identity.ExecuteScalar())!=1)throw new InvalidOperationException("Account UID missing or ambiguous");
+  }
