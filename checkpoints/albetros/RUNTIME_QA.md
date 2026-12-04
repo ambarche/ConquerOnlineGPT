@@ -277,6 +277,22 @@ Patch 1fd8291c81f6750aa1ba3bb4138b80c7df8be6c2; fixture f9a5bc9afe211ee54f12344f
 | COMP-TX-05 | Failure in attribute/material write/readback rolls back both, unknown commit quarantines | NOT_READY | Isolated DB fault injection |
 | COMP-TX-06 | If approved, steed lineage preserves original RGB calculation and atomic consumption | NOT_READY | Mode and gameplay qualification required |
 
+## Native5987 Socket / Upgrade / Repair attributes — INTEGRATED candidate source (2026-12-04)
+
+Patch 34593350248ccd12b31a04645d926bb783cb9931; fixture d72cb18ed4f1086e0793a083e5cd26b5e46c768f. Existing InventoryWrite/CompositionChange generalized to ItemAttributeChange for Plus, Progress, SocketProgress, item ID, Soc1/Soc2 and durability/max durability, using the same transaction, compare-and-set/readback and post-commit publication. Native candidate gem insert/remove and weapon socket creation consume validated materials atomically; legacy first-socket removal and second-socket upgrade column/field mismatches corrected. Candidate quality/level upgrades validate target type and material before consuming, retain existing chance functions, and commit success or durability loss with material consumption. Candidate repair debits Silver atomically using overflow-safe price arithmetic or consumes five meteors across stacks for broken equipment. Resolve ItemtypeData and changed Plus/type AdditionData before writes using the existing repository; missing addition rejects without consuming material, publish resolved data after commit. Native1027 legacy-offset dispatch explicitly rejected; native 1009/2036 and other mutation admission gates remain closed. Legacy repair debit and other legacy/NPC writers not migrated; NPC authorization, eligibility, prices, chances and full original gameplay parity require qualification. Conservative restricted-item and +9 limits retained. 24/24 extracted-method provider/domain-double checks PASS, including deterministic roll outcomes, material/attribute rollback, stale durability, missing addition, and currency rollback. Fixture executable SHA256 DE3C046D23F3C34408D3DC3ED4E39A2A2913038F3FCCABD823FEB876C632C9C8. No real MySQL/NHibernate test, full Game build, deployment, or client QA. Game and launcher binaries unchanged. Prior 571 recorded checks retained; earlier shared transaction checks not rerun and affected integrated acceptance remains required.
+
+| Stable ID | Expected outcome | Runtime result | Notes |
+|---|---|---|---|
+| SOCK-TX-01 | Insert valid gem in chosen empty socket, consume one unit, persist correct Soc1/Soc2 | NOT_READY | Native1027 qualified contract, actual DB and authorized build |
+| SOCK-TX-02 | Remove selected filled gem, preserve other socket, reject invalid index/material | NOT_READY | Client behavior and gem eligibility |
+| SOCK-TX-03 | Weapon socket opening consumes one/five DragonBalls atomically; insufficient material rejects | NOT_READY | Verified NPC/service authorization and Native1009 admission |
+| UP-TX-01 | Quality/level success persists item ID, sockets, durability and refreshed addition/type data | NOT_READY | Qualified native route, historical rules and addition repository |
+| UP-TX-02 | Failed upgrade consumes only approved material and applies durability loss atomically; invalid recipe consumes nothing | NOT_READY | Deterministic test inputs or recorded outcomes; real provider |
+| REP-TX-01 | Partial repair commits exact Silver cost and durability in one transaction | NOT_READY | NPC/packet qualification and isolated MySQL |
+| REP-TX-02 | Broken repair consumes five meteors across stacks with durability restore | NOT_READY | Verify original material and eligibility rules |
+| ATTR-TX-01 | Composition and upgrade resolve correct AdditionData and preserve derived stats after equip/reconnect | NOT_READY | Actual NHibernate repository and equipment/stat integration |
+| ATTR-TX-02 | Stale row, missing addition, write/readback failure rollback; uncertain commit quarantines | NOT_READY | Fault injection and lifecycle acceptance |
+
 ## Open defects / planned implementation (not new test-ready claims)
 
 | Stable ID | Expected future runtime check | Prior evidence / readiness |
@@ -335,3 +351,5 @@ Split these into individual stable subtests when their implementation lands. Pre
 - Atomic Shop source integrated; 20/20 targeted provider-double checks PASS, SHOP-TX-01..06 NOT_READY. No build/deployment or native mutation admission; stack compatibility and actual MySQL pending.
 
 - Composition candidate transaction integrated; 16/16 isolated provider-double checks PASS; COMP-TX-01..06 NOT_READY. Native2036 legacy-offset dispatch explicitly rejected. No deployment, full build or native mutation admission.
+
+- Socket/Upgrade/Repair attribute transaction candidate integrated; 24/24 new isolated checks PASS; SOCK-TX-01..03, UP-TX-01..02, REP-TX-01..02, ATTR-TX-01..02 NOT_READY. Native1027 legacy route rejected. Shared transaction changed; runtime gates retained.
