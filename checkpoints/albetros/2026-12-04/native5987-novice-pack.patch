@@ -1,0 +1,205 @@
+diff --git a/Albetros.Game/Database/Database.cs b/Albetros.Game/Database/Database.cs
+index c6256a3..5d3ce19 100644
+--- a/Albetros.Game/Database/Database.cs
++++ b/Albetros.Game/Database/Database.cs
+@@ -752,17 +752,21 @@ namespace Albetros.Game
+         // Existing currency transaction also owns paid NPC skill/location persistence.
+         internal sealed class PaidNpcService
+         {
+-            internal readonly uint Map, PreviousMap, Cost, TokenType;
++            internal readonly uint Map, PreviousMap, Cost, TokenType, GrantType;
+             internal readonly ushort X, Y, Skill;
+             private readonly bool allowExactBalance;
+-            private PaidNpcService(uint map, ushort x, ushort y, uint previous, uint cost, bool exact, uint tokenType = 0)
+-            { Map=map; X=x; Y=y; PreviousMap=previous; Cost=cost; allowExactBalance=exact; TokenType=tokenType; }
++            private PaidNpcService(uint map, ushort x, ushort y, uint previous, uint cost, bool exact, uint tokenType = 0, uint grantType = 0)
++            { Map=map; X=x; Y=y; PreviousMap=previous; Cost=cost; allowExactBalance=exact; TokenType=tokenType; GrantType=grantType; }
+             private PaidNpcService(ushort skill, uint cost) { Skill=skill; Cost=cost; }
+-            internal bool CanAfford(uint money) { return TokenType == 0 && (allowExactBalance ? money >= Cost : money > Cost); }
++            internal bool CanAfford(uint money) { return TokenType == 0 && GrantType == 0 && (allowExactBalance ? money >= Cost : money > Cost); }
+             // Instances originate only from the audited server-owned recipe below, never raw wire fields.
+             internal bool Valid { get { return Skill != 0 ? Map == 0 && Cost != 0 : Map != 0; } }
+             internal PaidNpcService WithPreviousMap(uint previous)
+-            { return Skill == 0 ? new PaidNpcService(Map,X,Y,previous,Cost,allowExactBalance,TokenType) : this; }
++            { return Skill == 0 ? new PaidNpcService(Map,X,Y,previous,Cost,allowExactBalance,TokenType,GrantType) : this; }
++            internal static PaidNpcService NovicePackFor(uint npc, uint option)
++            {
++                return npc == 10010 && option == 1 ? new PaidNpcService(1002,402,391,0,0,false,0,727026) : null;
++            }
+             internal static PaidNpcService TokenTravelFor(uint npc, uint option)
+             {
+                 if (option != 1) return null;
+@@ -822,7 +826,7 @@ namespace Albetros.Game
+         }
+         internal static bool ValidTokenTravel(PaidNpcService service, InventoryWrite[] writes)
+         {
+-            if (service == null || !service.Valid || service.TokenType == 0 || service.Skill != 0 ||
++            if (service == null || !service.Valid || service.TokenType == 0 || service.GrantType != 0 || service.Skill != 0 ||
+                 service.Cost != 0 || writes == null || writes.Length != 1) return false;
+             var w = writes[0];
+             return w != null && w.Item != null && !w.Insert && w.Attributes == null &&
+@@ -830,6 +834,32 @@ namespace Albetros.Game
+                 w.Next == (w.Expected > 1 ? (ushort?)(w.Expected - 1) : null);
+         }
+ 
++        internal static bool ValidNovicePackTravel(PaidNpcService service, InventoryWrite[] writes)
++        {
++            if (service == null || !service.Valid || service.GrantType != 727026 || service.TokenType != 0 ||
++                service.Skill != 0 || service.Cost != 0 || service.Map != 1002 || service.X != 402 || service.Y != 391 ||
++                writes == null || writes.Length != 1) return false;
++            var w = writes[0];
++            return w != null && w.Item != null && w.Insert && w.Position == 0 && w.Expected == 0 &&
++                w.Next == 0 && w.Item.Amount == 0 && w.Item.StaticID == service.GrantType &&
++                w.Item.Free && !w.Item.Locked && !w.Item.Suspicious && w.Item.LockedTime == 0 &&
++                w.Item.Plus == 0 && w.Item.Bless == 0 && w.Item.Enchant == 0 &&
++                w.Item.Gem1 == 0 && w.Item.Gem2 == 0 && w.Item.RebornEffect == 0 &&
++                w.Attributes == null;
++        }
++
++        // NULL/absent marker means historical eligibility unknown, not eligible.
++        private static void LockNovicePackClaim(System.Data.IDbCommand c)
++        {
++            c.CommandText = "SELECT NovicePackClaimed FROM Characters WHERE UID=@owner FOR UPDATE";
++            var state = c.ExecuteScalar();
++            if (state == null || state == DBNull.Value || Convert.ToInt32(state) != 0)
++                throw new InvalidOperationException("Novice pack eligibility not established");
++            c.CommandText = "SELECT COUNT(*) FROM Items WHERE Owner=@owner AND ID=727026";
++            if (Convert.ToInt64(c.ExecuteScalar()) != 0)
++                throw new InvalidOperationException("Novice pack already present");
++        }
++
+         private static void WritePaidNpcService(System.Data.IDbCommand c, uint owner, PaidNpcService service)
+         {
+             c.Parameters.Clear();
+@@ -852,9 +882,14 @@ namespace Albetros.Game
+                 BindItemParameter(c, "@previous", service.PreviousMap);
+                 BindItemParameter(c, "@x", service.X);
+                 BindItemParameter(c, "@y", service.Y);
+-                c.CommandText = "UPDATE Characters SET Map=@map,PreviousMap=@previous,X=@x,Y=@y WHERE UID=@owner";
+-                c.ExecuteNonQuery();
+-                c.CommandText = "SELECT COUNT(*) FROM Characters WHERE UID=@owner AND Map=@map AND PreviousMap=@previous AND X=@x AND Y=@y";
++                bool novice = service.GrantType == 727026;
++                c.CommandText = novice ?
++                    "UPDATE Characters SET Map=@map,PreviousMap=@previous,X=@x,Y=@y,NovicePackClaimed=1 WHERE UID=@owner AND NovicePackClaimed=0" :
++                    "UPDATE Characters SET Map=@map,PreviousMap=@previous,X=@x,Y=@y WHERE UID=@owner";
++                int affected = c.ExecuteNonQuery();
++                if (novice && affected != 1) throw new InvalidOperationException("Novice pack claim conflict");
++                c.CommandText = "SELECT COUNT(*) FROM Characters WHERE UID=@owner AND Map=@map AND PreviousMap=@previous AND X=@x AND Y=@y" +
++                    (novice ? " AND NovicePackClaimed=1" : "");
+                 if (Convert.ToInt64(c.ExecuteScalar()) != 1) throw new InvalidOperationException("Paid destination readback failed");
+             }
+         }
+@@ -1189,7 +1224,7 @@ namespace Albetros.Game
+                 writes.Length > MaxInventoryWrites || owns == null || !owns() || (currency != null && !currency.Valid))
+                 return ItemMoveResult.Rejected;
+             writes = (InventoryWrite[])writes.Clone();
+-            if (destination != null && (currency != null || ground != null || !ValidTokenTravel(destination, writes)))
++            if (destination != null && (currency != null || ground != null || (!ValidTokenTravel(destination, writes) && !ValidNovicePackTravel(destination, writes))))
+                 return ItemMoveResult.Rejected;
+             if (ground != null && (currency != null || writes.Length != 1 || writes[0] == null ||
+                 writes[0].Item == null || !writes[0].Insert || writes[0].Item.UniqueID != ground.Uid ||
+@@ -1214,6 +1249,8 @@ namespace Albetros.Game
+                     if (id == null || id == DBNull.Value || Convert.ToUInt32(id) != owner)
+                         throw new InvalidOperationException("Missing inventory owner");
+                     if (currency != null) LockCurrencySnapshot(c, currency);
++                    bool novice = destination != null && destination.GrantType == 727026;
++                    if (novice) LockNovicePackClaim(c);
+                     c.CommandText = "SELECT UID,Amount FROM Items WHERE Owner=@owner AND Position=0 ORDER BY UID FOR UPDATE";
+                     var rows = new Dictionary<uint, ushort>();
+                     using (var r = c.ExecuteReader())
+@@ -1281,6 +1318,7 @@ namespace Albetros.Game
+                             BindItemParameter(c, "@next", w.Next.Value);
+                             if (w.Position != 0) BindItemParameter(c, "@position", w.Position);
+                             c.CommandText += " AND ID=@id AND Position=" + (w.Position == 0 ? "0" : "@position") + " AND Amount=@next";
++                            if (novice) c.CommandText += " AND Free=1 AND Locked=0 AND Suspicious=0";
+                             if (w.Attributes != null)
+                             {
+                                 w.Attributes.BindNext(c);
+diff --git a/Albetros.Game/Handlers/Npc.cs b/Albetros.Game/Handlers/Npc.cs
+index bd9b948..ccd4731 100644
+--- a/Albetros.Game/Handlers/Npc.cs
++++ b/Albetros.Game/Handlers/Npc.cs
+@@ -114,6 +114,7 @@ namespace Albetros.Game
+                 case 1010: return "A10551B493AC00C00C030CD2230C621D1CB876AC05C09CB72D6FAF1A161AC79F";
+                 case 5322: return "0D9DAF97D8DA809C1A7AB98D0AEEC64525B893637FA0FF3D31E095155043887A";
+                 case 5600: return "443894F7297AE4555DADD3FDC18201CE08F357311A00E6AE6618B7A917D2239B";
++                case 10010: return "8023F592FAAC65E0F2636C21E34134F3754ECEA8F21B5226BA474B5B040AF9F2";
+                 case 1339: return "1DA2B01BDC01C13E713FD69E16AB931DFE3914B96D38C146702E6294F691F367";
+                 case 1340: return "874313CD89621A6C5F2B9CC19B5B3E9AD087D1A777DFE713C71F97236872CC68";
+                 case 1341: return "3842E181B0829AB75AF1C1EE2691D11B25CD4D1CEEFF0831D951CDC563ED14FD";
+@@ -149,6 +150,8 @@ namespace Albetros.Game
+                 string fileP = Application.StartupPath + @"\NPCs\" + npcID + ".npc";
+                 if (user.Lang != Language.enUS && user.Lang != Language.xxx)
+                     fileP = Application.StartupPath + @"\NPCs\" + user.Lang + npcID.ToString() + ".npc";
++                // Prevent the old nontransactional grant from bypassing the durable native claim.
++                if (npcID == 10010 && !user.UsesNative5987Game && linkBack != 0) return;
+                 if (user.UsesNative5987Game && NativeRecipeScriptHash(npcID) != null)
+                 {
+                     byte[] script = File.Exists(fileP) && new FileInfo(fileP).Length <= 65536 ? File.ReadAllBytes(fileP) : null;
+@@ -158,6 +161,15 @@ namespace Albetros.Game
+                         denied.AddTextLine("This exchange is not currently available.");
+                         denied.AddOption("Thanks", 255); denied.SendFinal(); return;
+                     }
++                    if (Player.IsNativeNovicePackOption(npcID, linkBack))
++                    {
++                        bool done = user.TryNativeNovicePackTravel(npcID, linkBack);
++                        if (!user.CanAcceptSessionInput() || done) return;
++                        var packPage = new NpcTalk(user, 6);
++                        packPage.AddTextLine("This novice pack is unavailable. Check your inventory or contact support.");
++                        packPage.AddOption("Thanks", 255);
++                        packPage.SendFinal(); return;
++                    }
+                     if (Player.IsNativeTokenTravelOption(npcID, linkBack))
+                     {
+                         bool done = user.TryNativeTokenTravel(npcID, linkBack);
+diff --git a/Albetros.Game/Objects/Player.cs b/Albetros.Game/Objects/Player.cs
+index 4527050..7414e68 100644
+--- a/Albetros.Game/Objects/Player.cs
++++ b/Albetros.Game/Objects/Player.cs
+@@ -1556,6 +1556,46 @@ namespace Albetros.Game
+             });
+         }
+ 
++        internal static bool IsNativeNovicePackOption(uint npc, uint option)
++        {
++            return Database.PaidNpcService.NovicePackFor(npc, option) != null;
++        }
++        internal bool TryNativeNovicePackTravel(uint npc, uint option)
++        {
++            if (!IsNativeNovicePackOption(npc, option)) return false;
++            return RunNativeNpcItemMutation(npc, () =>
++            {
++                lock (persistenceGate)
++                {
++                    if (!OwnsSession() || !Kernel.ExclusiveItemWorldBoundaryHeld) return false;
++                    var service = Database.PaidNpcService.NovicePackFor(npc, option);
++                    uint map = service.Map;
++                    // Original NPC placement is the starter map, not a level-based eligibility guess.
++                    if (Map == null || Map.ID != 1010 || Map.DynamicID != Map.ID ||
++                        !Kernel.DmapHandler.Maps.ContainsKey((int)map) ||
++                        !Kernel.DmapHandler.Maps[(int)map].Check(service.X,service.Y) || !Kernel.CQMAP.ContainsKey(map))
++                        return false;
++                    uint previous = PreviousMap;
++                    if (!Kernel.CQMAP[map].ContainsFlag(MapTypeFlags.RecordDisable)) previous = map;
++                    else if (Kernel.CQMAP.ContainsKey(MapID) && !Kernel.CQMAP[MapID].ContainsFlag(MapTypeFlags.RecordDisable))
++                        previous = MapID;
++                    service = service.WithPreviousMap(previous);
++                    return CommitNativeInventoryWrites(() =>
++                    {
++                        if (Inventory.Count >= 40 || Inventory.Values.Any(i => i.StaticID == service.GrantType) ||
++                            !Kernel.Itemtypes.ContainsKey(service.GrantType)) return null;
++                        var item = new Structures.ItemInfo(service.GrantType);
++                        item.Plus = item.Bless = item.Enchant = item.Gem1 = item.Gem2 = 0;
++                        item.Free = true; item.AdditionData = null;
++                        // The inspected original L1 pack is nonstackable (Amount=0).
++                        if (!item.ItemtypeData.HasValue || item.ItemtypeData.Value.StackLimit != 0 ||
++                            item.Amount != 0 || item.Location != 0) return null;
++                        return new[] { new Database.InventoryWrite(item, 0, item.Amount, true) };
++                    }, destination: service);
++                }
++            });
++        }
++
+         internal static bool IsNativeTokenTravelOption(uint npc, uint option)
+         {
+             return Database.PaidNpcService.TokenTravelFor(npc, option) != null;
