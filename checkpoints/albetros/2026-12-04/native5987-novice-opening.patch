@@ -1,0 +1,297 @@
+diff --git a/Albetros.Game/Database/Database.cs b/Albetros.Game/Database/Database.cs
+index 7d2381c..f279d4e 100644
+--- a/Albetros.Game/Database/Database.cs
++++ b/Albetros.Game/Database/Database.cs
+@@ -716,12 +716,114 @@ namespace Albetros.Game
+             return money <= (uint)Albetros.Core.Common.MAX_USERMONEY && cp <= int.MaxValue;
+         }
+ 
++        // Exact original UseItem novice stages 1/5/10/15/20; later stages remain unqualified.
++        // This is an immutable plan for the existing Inventory/Currency owner, not a second settlement.
++        internal sealed class NovicePackOpening
++        {
++            internal sealed class Reward
++            {
++                internal readonly uint Type;
++                internal readonly ushort Count;
++                internal readonly bool Bound;
++                internal Reward(uint type,ushort count,bool bound){Type=type;Count=count;Bound=bound;}
++            }
++            internal readonly uint PackUid,Type,Silver;
++            internal readonly byte Profession,Level;
++            private readonly Reward[] rewards;
++            internal Reward[] Rewards { get { return (Reward[])rewards.Clone(); } }
++            private NovicePackOpening(uint uid,uint type,byte profession,byte level,uint silver,Reward[] items)
++            {PackUid=uid;Type=type;Profession=profession;Level=level;Silver=silver;rewards=items;}
++            internal static bool IsPack(uint type){return type>=727026 && type<=727050;}
++            internal static bool ConflictsWithD071(uint type)
++            {return type==727031 || type==727033 || type==727041 || type==727048;}
++            internal static NovicePackOpening For(uint uid,uint type,byte profession,byte level,int slots)
++            {
++                if(uid==0 || type<727026 || type>727030 || slots<1 || slots>=22 ||
++                    level<(type==727026?1:(type-727026)*5)) return null;
++                var items=new List<Reward>();
++                uint silver=0;
++                if(type==727026)
++                {
++                    switch(profession/10)
++                    {
++                        case 1: case 2: items.Add(new Reward(410005,1,true));break;
++                        case 4: items.Add(new Reward(1050000,5,false));items.Add(new Reward(410901,1,true));break;
++                        case 5: items.Add(new Reward(601005,1,true));break;
++                        case 6: items.Add(new Reward(610005,1,true));break;
++                        case 10: case 13: case 14:
++                            items.Add(new Reward(1001010,5,false));items.Add(new Reward(421005,1,true));break;
++                        default: return null;
++                    }
++                    silver=5000;
++                    items.Add(new Reward(1000010,5,false));
++                    items.Add(new Reward(1060020,1,false));
++                    items.Add(new Reward(1060022,1,false));
++                    items.Add(new Reward(1060023,1,false));
++                    items.Add(new Reward(721624,2,true));
++                }
++                else
++                {
++                    if(type==727027) silver=500;
++                    bool high=type>=727029;
++                    items.Add(new Reward(high?1000030u:1000020u,5,false));
++                    items.Add(new Reward(high?1001030u:1001020u,5,false));
++                    items.Add(new Reward(721624,1,true));
++                    items.Add(new Reward(721623,1,true));
++                }
++                items.Add(new Reward(type+1,1,true));
++                return new NovicePackOpening(uid,type,profession,level,silver,items.ToArray());
++            }
++            internal static bool Clean(Structures.ItemInfo item)
++            {
++                return item!=null && item.Location==0 && item.ItemtypeData.HasValue && !item.Locked &&
++                    !item.Suspicious && item.LockedTime==0 && item.Plus==0 && item.Bless==0 &&
++                    item.Enchant==0 && item.Gem1==0 && item.Gem2==0 && item.RebornEffect==0 &&
++                    item.SocketProgress==0 && item.Composition==0;
++            }
++            internal bool IsInput(InventoryWrite write)
++            {
++                return write!=null && Clean(write.Item) && write.Item.UniqueID==PackUid &&
++                    write.Item.StaticID==Type && write.Item.Free && write.Item.Amount==0 &&
++                    write.Item.ItemtypeData.Value.StackLimit==0 && write.Expected==0 &&
++                    !write.Insert && !write.Next.HasValue && write.Attributes==null && write.Position==0;
++            }
++            internal bool Matches(InventoryWrite[] writes,int slots)
++            {
++                if(slots<1 || slots>=22 || writes==null ||
++                    writes.Count(w=>w!=null && w.Item!=null && w.Item.UniqueID==PackUid)!=1) return false;
++                var amounts=rewards.ToDictionary(r=>r.Type,r=>0u);
++                foreach(var w in writes)
++                {
++                    if(w==null || w.Item==null) return false;
++                    if(w.Item.UniqueID==PackUid){if(!IsInput(w))return false;continue;}
++                    var reward=rewards.FirstOrDefault(r=>r.Type==w.Item.StaticID);
++                    if(reward==null || !Clean(w.Item) || w.Item.Free!=reward.Bound ||
++                        w.Attributes!=null || w.Position!=0 || !w.Next.HasValue) return false;
++                    uint limit=Math.Min((uint)ushort.MaxValue,w.Item.ItemtypeData.Value.StackLimit);
++                    if(limit==0)
++                    {
++                        if(!w.Insert || w.Expected!=0 || w.Item.Amount!=0 || w.Next.Value!=0)return false;
++                        amounts[reward.Type]++;
++                    }
++                    else
++                    {
++                        if(w.Next.Value==0 || w.Next.Value>limit || w.Next.Value<=w.Expected ||
++                            (w.Insert?w.Expected!=0:w.Item.Amount!=w.Expected || w.Expected==0))return false;
++                        amounts[reward.Type]+=(uint)(w.Next.Value-w.Expected);
++                    }
++                }
++                return rewards.All(r=>amounts[r.Type]==r.Count);
++            }
++        }
++
+         internal sealed class CurrencyWrite
+         {
+             internal readonly uint OldMoney, OldCp, Money, Cp;
+-            internal CurrencyWrite(uint oldMoney, uint oldCp, uint money, uint cp)
+-            { OldMoney = oldMoney; OldCp = oldCp; Money = money; Cp = cp; }
+-            internal bool Valid { get { return ValidNativeCurrency(OldMoney, OldCp) && ValidNativeCurrency(Money, Cp); } }
++            internal readonly NovicePackOpening PackOpening;
++            internal CurrencyWrite(uint oldMoney, uint oldCp, uint money, uint cp, NovicePackOpening packOpening = null)
++            { OldMoney = oldMoney; OldCp = oldCp; Money = money; Cp = cp; PackOpening=packOpening; }
++            internal bool Valid { get { return ValidNativeCurrency(OldMoney, OldCp) && ValidNativeCurrency(Money, Cp) &&
++                (PackOpening==null || ((ulong)OldMoney+PackOpening.Silver==Money && OldCp==Cp)); } }
+         }
+ 
+         // Caller owns the transaction and has bound @owner. Never commits here.
+@@ -1574,6 +1676,9 @@ namespace Albetros.Game
+                 writes.Length > MaxInventoryWrites || owns == null || !owns() || (currency != null && !currency.Valid))
+                 return ItemMoveResult.Rejected;
+             writes = (InventoryWrite[])writes.Clone();
++            var opening=currency==null?null:currency.PackOpening;
++            if(opening!=null && (ground!=null || destination!=null || expectedRows==null ||
++                !opening.Matches(writes,expectedRows.Count))) return ItemMoveResult.Rejected;
+             if (destination != null && (currency != null || ground != null || (!ValidTokenTravel(destination, writes) && !ValidNovicePackTravel(destination, writes))))
+                 return ItemMoveResult.Rejected;
+             if (ground != null && (currency != null || writes.Length != 1 || writes[0] == null ||
+@@ -1599,6 +1704,15 @@ namespace Albetros.Game
+                     if (id == null || id == DBNull.Value || Convert.ToUInt32(id) != owner)
+                         throw new InvalidOperationException("Missing inventory owner");
+                     if (currency != null) LockCurrencySnapshot(c, currency);
++                    if(opening!=null)
++                    {
++                        BindItemParameter(c,"@job",opening.Profession);
++                        BindItemParameter(c,"@level",opening.Level);
++                        c.CommandText="SELECT COUNT(*) FROM Characters WHERE UID=@owner AND Profession1=@job AND Level=@level AND NovicePackClaimed=1";
++                        if(Convert.ToInt64(c.ExecuteScalar())!=1)throw new InvalidOperationException("Novice opening eligibility mismatch");
++                        c.CommandText="SELECT COUNT(*) FROM Items WHERE Owner=@owner AND ID BETWEEN 727026 AND 727050";
++                        if(Convert.ToInt64(c.ExecuteScalar())!=1)throw new InvalidOperationException("Novice chain ownership mismatch");
++                    }
+                     bool novice = destination != null && destination.GrantType == 727026;
+                     if (novice) LockNovicePackClaim(c);
+                     c.CommandText = "SELECT UID,Amount FROM Items WHERE Owner=@owner AND Position=0 ORDER BY UID FOR UPDATE";
+@@ -1640,7 +1754,9 @@ namespace Albetros.Game
+                                 BindItemParameter(c, "@color", w.Item.Color);
+                                 BindItemParameter(c, "@socketProgress", w.Item.SocketProgress);
+                                 BindItemParameter(c, "@progress", w.Item.Composition);
+-                                where += " AND Locked=0 AND Suspicious=0 AND Free=0 AND Dura=@dura AND MaxDura=@maxDura" +
++                                // Bound items are allowed only for an exact validated novice opening plan.
++                                where += " AND Locked=0 AND Suspicious=0 AND Free=" +
++                                    (opening!=null && w.Item.Free?"1":"0") + " AND Dura=@dura AND MaxDura=@maxDura" +
+                                     " AND Plus=@plus AND Minus=@minus AND Enchant=@enchant AND Soc1=@soc1 AND Soc2=@soc2" +
+                                     " AND Color=@color AND SocketProgress=@socketProgress AND Progress=@progress";
+                             }
+@@ -1669,6 +1785,15 @@ namespace Albetros.Game
+                             if (w.Position != 0) BindItemParameter(c, "@position", w.Position);
+                             c.CommandText += " AND ID=@id AND Position=" + (w.Position == 0 ? "0" : "@position") + " AND Amount=@next";
+                             if (novice) c.CommandText += " AND Free=1 AND Locked=0 AND Suspicious=0";
++                            if(opening!=null)
++                            {
++                                BindItemParameter(c,"@dura",w.Item.CurrentDura);
++                                BindItemParameter(c,"@maxDura",w.Item.MaximumDura);
++                                BindItemParameter(c,"@color",w.Item.Color);
++                                c.CommandText+=" AND Free="+(w.Item.Free?"1":"0")+
++                                    " AND Locked=0 AND Suspicious=0 AND Plus=0 AND Minus=0 AND Enchant=0 AND Soc1=0 AND Soc2=0"+
++                                    " AND SocketProgress=0 AND Progress=0 AND Dura=@dura AND MaxDura=@maxDura AND Color=@color";
++                            }
+                             if (w.Attributes != null)
+                             {
+                                 w.Attributes.BindNext(c);
+diff --git a/Albetros.Game/Handlers/Items/UseItem.cs b/Albetros.Game/Handlers/Items/UseItem.cs
+index 43c9e91..bcd48a1 100644
+--- a/Albetros.Game/Handlers/Items/UseItem.cs
++++ b/Albetros.Game/Handlers/Items/UseItem.cs
+@@ -13,6 +13,10 @@ namespace Albetros.Game
+             if (!user.Inventory.ContainsKey(itemPacket.Id))
+                 return false;
+             Structures.ItemInfo item = user.Inventory[itemPacket.Id];
++            // D-071 applies to both client families: never issue non-event Plus Stones.
++            if(Database.NovicePackOpening.ConflictsWithD071(item.StaticID)) return false;
++            if(user.UsesNative5987Game && Database.NovicePackOpening.IsPack(item.StaticID))
++                return user.TryNativeNovicePackOpen(item.UniqueID);
+             bool remove = true;//All handled items that do NOT specify are removed from inventory.
+             switch (item.StaticID)
+             {
+diff --git a/Albetros.Game/Objects/Player.cs b/Albetros.Game/Objects/Player.cs
+index 5301af5..14f917a 100644
+--- a/Albetros.Game/Objects/Player.cs
++++ b/Albetros.Game/Objects/Player.cs
+@@ -1276,10 +1276,10 @@ namespace Albetros.Game
+         {
+             lock (persistenceGate)
+             {
+-                bool equipped = false;
++                bool equipped = false, packOpening = false;
+                 Func<bool> owns = () => UsesNative5987Game && FinishedLogin &&
+                     OwnsSession() && CanAcceptSessionInput() && !Kernel.ShutdownRequested &&
+-                    (!(equipped || destination != null) || (Kernel.ExclusiveItemWorldBoundaryHeld && Alive && Trade == null &&
++                    (!(equipped || packOpening || destination != null) || (Kernel.ExclusiveItemWorldBoundaryHeld && Alive && Trade == null &&
+                     (Shop == null || !Shop.Vending)));
+                 if (!owns()) return false;
+                 var writes = plan();
+@@ -1289,6 +1289,8 @@ namespace Albetros.Game
+                 var currency = currencyPlan == null ? null : currencyPlan();
+                 if (currencyPlan != null && (!nativeCurrencyLoaded || currency == null || !currency.Valid ||
+                     currency.OldMoney != _money || currency.OldCp != _cp)) return false;
++                packOpening=currency!=null && currency.PackOpening!=null;
++                if(!owns()) return false;
+                 var rows = Inventory.Values.ToDictionary(i => i.UniqueID, i => i.Amount);
+                 if (!Database.ValidInventoryWrites(rows, writes)) return false;
+                 foreach (var w in writes)
+@@ -1427,10 +1429,10 @@ namespace Albetros.Game
+         }
+ 
+         // Only equivalent stackable items may share a purchased stack.
+-        private static bool SameNativeShopStack(Structures.ItemInfo a, Structures.ItemInfo b)
++        private static bool SameNativeShopStack(Structures.ItemInfo a, Structures.ItemInfo b, bool allowBound = false)
+         {
+             return a.StaticID == b.StaticID && a.Location == 0 && a.Amount > 0 &&
+-                !a.Free && !a.Locked && !a.Suspicious && a.LockedTime == 0 &&
++                a.Free == b.Free && (allowBound || !a.Free) && !a.Locked && !a.Suspicious && a.LockedTime == 0 &&
+                 a.Plus == b.Plus && a.Bless == b.Bless && a.Enchant == b.Enchant &&
+                 a.Gem1 == b.Gem1 && a.Gem2 == b.Gem2 && a.Color == b.Color &&
+                 a.SocketProgress == b.SocketProgress && a.Composition == b.Composition &&
+@@ -1438,6 +1440,67 @@ namespace Albetros.Game
+                 a.RebornEffect == b.RebornEffect;
+         }
+ 
++        // Source-only owner: this does not admit any new Native1009 packet action.
++        internal bool TryNativeNovicePackOpen(uint uid)
++        {
++            bool done=false;
++            Action execute=() =>
++            {
++                Database.CurrencyWrite currency=null;
++                done=CommitNativeInventoryWrites(() =>
++                {
++                    Structures.ItemInfo pack;
++                    if(!Kernel.ExclusiveItemWorldBoundaryHeld || !Alive || !nativeCurrencyLoaded ||
++                        Trade!=null || (Shop!=null && Shop.Vending) || Map==null ||
++                        !Inventory.TryGetValue(uid,out pack) || !Database.NovicePackOpening.Clean(pack) ||
++                        !pack.Free || pack.Amount!=0 || pack.ItemtypeData.Value.StackLimit!=0 ||
++                        Inventory.Values.Count(i=>Database.NovicePackOpening.IsPack(i.StaticID))!=1) return null;
++                    var opening=Database.NovicePackOpening.For(uid,pack.StaticID,Profession,Level,Inventory.Count);
++                    if(opening==null || (ulong)_money+opening.Silver>uint.MaxValue ||
++                        !Database.ValidNativeCurrency(_money+opening.Silver,_cp)) return null;
++                    currency=new Database.CurrencyWrite(_money,_cp,_money+opening.Silver,_cp,opening);
++                    var writes=new List<Database.InventoryWrite>{new Database.InventoryWrite(pack,0,null)};
++                    foreach(var reward in opening.Rewards)
++                    {
++                        Structures.Itemtype type;
++                        if(!Kernel.Itemtypes.TryGetValue(reward.Type,out type)) return null;
++                        var sample=new Structures.ItemInfo(reward.Type);
++                        sample.Plus=sample.Bless=sample.Enchant=sample.Gem1=sample.Gem2=0;
++                        sample.Free=reward.Bound;sample.AdditionData=null;
++                        if(!Database.NovicePackOpening.Clean(sample))return null;
++                        uint remaining=reward.Count,limit=Math.Min((uint)ushort.MaxValue,type.StackLimit);
++                        if(limit>1)
++                        {
++                            foreach(var existing in Inventory.Values.Where(i=>Database.NovicePackOpening.Clean(i) &&
++                                SameNativeShopStack(i,sample,true) && i.ItemtypeData.Value.StackLimit==type.StackLimit)
++                                .OrderBy(i=>i.Amount).ThenBy(i=>i.UniqueID))
++                            {
++                                uint take=Math.Min(remaining,(uint)Math.Max(0,(int)limit-existing.Amount));
++                                if(take==0)continue;
++                                writes.Add(new Database.InventoryWrite(existing,existing.Amount,(ushort)(existing.Amount+take)));
++                                remaining-=take;if(remaining==0)break;
++                            }
++                        }
++                        while(remaining>0)
++                        {
++                            var item=new Structures.ItemInfo(reward.Type);
++                            item.Plus=item.Bless=item.Enchant=item.Gem1=item.Gem2=0;
++                            item.Free=reward.Bound;item.AdditionData=null;
++                            if(!Database.NovicePackOpening.Clean(item))return null;
++                            uint take=limit==0?1:Math.Min(remaining,limit);
++                            writes.Add(new Database.InventoryWrite(item,0,limit==0?(ushort)0:(ushort)take,true));
++                            remaining-=take;
++                        }
++                    }
++                    return writes.ToArray();
++                },()=>currency);
++            };
++            if(Kernel.ExclusiveItemWorldBoundaryHeld)execute();
++            else if(!Kernel.TryRunExclusiveItemMutation(execute))return false;
++            if(!CanAcceptSessionInput())Disconnect(false);
++            return done;
++        }
++
+         // Native shops reuse the same inventory publication and currency transaction.
+         internal bool TryNativeShopBuy(uint type, uint quantity, bool cp, uint unitPrice, byte plus)
+         {
