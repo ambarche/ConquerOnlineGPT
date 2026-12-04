@@ -1,0 +1,353 @@
+diff --git a/Albetros.Game/Database/Database.cs b/Albetros.Game/Database/Database.cs
+index 2d314e9..16a1a55 100644
+--- a/Albetros.Game/Database/Database.cs
++++ b/Albetros.Game/Database/Database.cs
+@@ -366,6 +366,163 @@ namespace Albetros.Game
+         }
+ 
+ 
++        internal sealed class TradeSide
++        {
++            internal readonly uint Uid, Money, Cp, GiveMoney, GiveCp;
++            internal readonly Dictionary<uint, ushort> Inventory;
++            internal readonly uint[] GiveItems;
++            internal TradeSide(uint uid, uint money, uint cp, uint giveMoney, uint giveCp,
++                IDictionary<uint, ushort> inventory, uint[] giveItems)
++            {
++                Uid = uid; Money = money; Cp = cp; GiveMoney = giveMoney; GiveCp = giveCp;
++                Inventory = new Dictionary<uint, ushort>(inventory);
++                GiveItems = (uint[])giveItems.Clone();
++            }
++        }
++
++        internal static bool TryTradeBalances(TradeSide a, TradeSide b, out uint am, out uint ac, out uint bm, out uint bc)
++        {
++            am = ac = bm = bc = 0;
++            if (a == null || b == null || a.Uid == 0 || b.Uid == 0 || a.Uid == b.Uid ||
++                a.GiveMoney > a.Money || b.GiveMoney > b.Money ||
++                a.GiveCp > a.Cp || b.GiveCp > b.Cp) return false;
++            ulong m1 = (ulong)a.Money - a.GiveMoney + b.GiveMoney;
++            ulong m2 = (ulong)b.Money - b.GiveMoney + a.GiveMoney;
++            ulong c1 = (ulong)a.Cp - a.GiveCp + b.GiveCp;
++            ulong c2 = (ulong)b.Cp - b.GiveCp + a.GiveCp;
++            // Historical Characters.Money/CP are signed INT; retain the game money cap.
++            ulong cap = Math.Min((ulong)Albetros.Core.Common.MAX_USERMONEY, (ulong)int.MaxValue);
++            if (a.Money > cap || b.Money > cap || a.Cp > int.MaxValue || b.Cp > int.MaxValue ||
++                m1 > cap || m2 > cap || c1 > int.MaxValue || c2 > int.MaxValue) return false;
++            am = (uint)m1; ac = (uint)c1; bm = (uint)m2; bc = (uint)c2;
++            return true;
++        }
++
++        internal static bool ValidTradeItems(TradeSide a, TradeSide b)
++        {
++            if (a == null || b == null || a.Inventory.Count > 40 || b.Inventory.Count > 40 ||
++                a.GiveItems.Length > 40 || b.GiveItems.Length > 40) return false;
++            if (a.Inventory.Keys.Any(k => k == 0 || b.Inventory.ContainsKey(k)) ||
++                b.Inventory.Keys.Any(k => k == 0)) return false;
++            if (a.GiveItems.Distinct().Count() != a.GiveItems.Length ||
++                b.GiveItems.Distinct().Count() != b.GiveItems.Length ||
++                a.GiveItems.Any(k => !a.Inventory.ContainsKey(k)) ||
++                b.GiveItems.Any(k => !b.Inventory.ContainsKey(k))) return false;
++            return a.Inventory.Count - a.GiveItems.Length + b.GiveItems.Length <= 40 &&
++                b.Inventory.Count - b.GiveItems.Length + a.GiveItems.Length <= 40;
++        }
++
++        private static void LockTradeSide(System.Data.IDbCommand c, TradeSide side)
++        {
++            c.Parameters.Clear();
++            BindItemParameter(c, "@owner", side.Uid);
++            c.CommandText = "SELECT Money,CP FROM Characters WHERE UID=@owner FOR UPDATE";
++            using (var r = c.ExecuteReader())
++            {
++                if (!r.Read() || Convert.ToUInt32(r.GetValue(0)) != side.Money ||
++                    Convert.ToUInt32(r.GetValue(1)) != side.Cp || r.Read())
++                    throw new InvalidOperationException("Trade balance snapshot mismatch");
++            }
++            c.CommandText = "SELECT UID,Amount,Free,Locked,Suspicious FROM Items WHERE Owner=@owner AND Position=0 ORDER BY UID FOR UPDATE";
++            var rows = new Dictionary<uint, ushort>();
++            var offered = new HashSet<uint>(side.GiveItems);
++            using (var r = c.ExecuteReader())
++            {
++                while (r.Read())
++                {
++                    if (rows.Count >= 40) throw new InvalidOperationException("Trade capacity");
++                    uint uid = Convert.ToUInt32(r.GetValue(0));
++                    rows.Add(uid, Convert.ToUInt16(r.GetValue(1)));
++                    if (offered.Contains(uid) &&
++                        (Convert.ToInt32(r.GetValue(2)) != 0 || Convert.ToInt32(r.GetValue(3)) != 0 ||
++                        Convert.ToInt32(r.GetValue(4)) != 0))
++                        throw new InvalidOperationException("Trade item restricted");
++                }
++            }
++            if (rows.Count != side.Inventory.Count ||
++                rows.Any(r => !side.Inventory.ContainsKey(r.Key) || side.Inventory[r.Key] != r.Value))
++                throw new InvalidOperationException("Trade inventory snapshot mismatch");
++        }
++
++        private static void WriteTradeSide(System.Data.IDbCommand c, TradeSide side, uint receiver, uint money, uint cp)
++        {
++            foreach (uint uid in side.GiveItems.OrderBy(x => x))
++            {
++                c.Parameters.Clear();
++                BindItemParameter(c, "@owner", side.Uid);
++                BindItemParameter(c, "@receiver", receiver);
++                BindItemParameter(c, "@uid", uid);
++                BindItemParameter(c, "@amount", side.Inventory[uid]);
++                c.CommandText = "UPDATE Items SET Owner=@receiver WHERE Owner=@owner AND UID=@uid AND Position=0 AND Amount=@amount AND Free=0 AND Locked=0 AND Suspicious=0";
++                if (c.ExecuteNonQuery() != 1) throw new InvalidOperationException("Trade item write conflict");
++                c.CommandText = "SELECT COUNT(*) FROM Items WHERE Owner=@receiver AND UID=@uid AND Position=0 AND Amount=@amount";
++                if (Convert.ToInt64(c.ExecuteScalar()) != 1) throw new InvalidOperationException("Trade item readback");
++            }
++            c.Parameters.Clear();
++            BindItemParameter(c, "@owner", side.Uid);
++            BindItemParameter(c, "@oldMoney", side.Money);
++            BindItemParameter(c, "@oldCp", side.Cp);
++            BindItemParameter(c, "@money", money);
++            BindItemParameter(c, "@cp", cp);
++            if (money != side.Money || cp != side.Cp)
++            {
++                c.CommandText = "UPDATE Characters SET Money=@money,CP=@cp WHERE UID=@owner AND Money=@oldMoney AND CP=@oldCp";
++                if (c.ExecuteNonQuery() != 1) throw new InvalidOperationException("Trade balance write conflict");
++            }
++            c.CommandText = "SELECT COUNT(*) FROM Characters WHERE UID=@owner AND Money=@money AND CP=@cp";
++            if (Convert.ToInt64(c.ExecuteScalar()) != 1) throw new InvalidOperationException("Trade balance readback");
++        }
++
++        internal static ItemMoveResult ExecuteTradeSettlement(System.Data.IDbConnection connection,
++            TradeSide a, TradeSide b, Func<bool> owns)
++        {
++            uint am, ac, bm, bc;
++            if (connection == null || owns == null || !owns() ||
++                !TryTradeBalances(a, b, out am, out ac, out bm, out bc) || !ValidTradeItems(a, b))
++                return ItemMoveResult.Rejected;
++            System.Data.IDbTransaction tx = null;
++            bool committing = false;
++            try
++            {
++                if (connection.State != System.Data.ConnectionState.Open) connection.Open();
++                using (var c = connection.CreateCommand())
++                {
++                    c.CommandTimeout = 5;
++                    c.CommandText = "SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND LOWER(TABLE_NAME) IN ('items','characters') AND ENGINE='InnoDB'";
++                    if (Convert.ToInt64(c.ExecuteScalar()) != 2) return ItemMoveResult.Rejected;
++                    tx = connection.BeginTransaction(System.Data.IsolationLevel.Serializable);
++                    c.Transaction = tx;
++                    var first = a.Uid < b.Uid ? a : b;
++                    var second = a.Uid < b.Uid ? b : a;
++                    LockTradeSide(c, first);
++                    LockTradeSide(c, second);
++                    if (!owns()) throw new InvalidOperationException("Trade owner changed");
++                    if (first == a)
++                    { WriteTradeSide(c, a, b.Uid, am, ac); WriteTradeSide(c, b, a.Uid, bm, bc); }
++                    else
++                    { WriteTradeSide(c, b, a.Uid, bm, bc); WriteTradeSide(c, a, b.Uid, am, ac); }
++                }
++                if (!owns()) throw new InvalidOperationException("Trade owner changed before commit");
++                committing = true;
++                tx.Commit();
++                return ItemMoveResult.Committed;
++            }
++            catch (Exception error)
++            {
++                Console.WriteLine("TRADE_SETTLEMENT_FAIL " + error.GetType().Name);
++                if (tx == null) return ItemMoveResult.Rejected;
++                try { tx.Rollback(); }
++                catch (Exception) { return ItemMoveResult.Indeterminate; }
++                return committing ? ItemMoveResult.Indeterminate : ItemMoveResult.Rejected;
++            }
++            finally
++            {
++                if (tx != null) try { tx.Dispose(); }
++                catch (Exception error) { Console.WriteLine("TRADE_SETTLEMENT_DISPOSE_FAIL " + error.GetType().Name); }
++            }
++        }
++
++
+         internal sealed class InventoryWrite
+         {
+             internal readonly Structures.ItemInfo Item;
+diff --git a/Albetros.Game/Handlers/Items/Trade.cs b/Albetros.Game/Handlers/Items/Trade.cs
+index b6118fa..4206d4d 100644
+--- a/Albetros.Game/Handlers/Items/Trade.cs
++++ b/Albetros.Game/Handlers/Items/Trade.cs
+@@ -24,6 +24,34 @@ namespace Albetros.Game
+             private List<Structures.ItemInfo> OwnerItems = new List<Structures.ItemInfo>();
+             private List<Structures.ItemInfo> TargetItems = new List<Structures.ItemInfo>();
+                 
++            // Candidate entry point for a future qualified Native trade adapter.
++            // Existing native admission guard remains in force until currency writers
++            // and the wire contract are migrated and the integrated build is reviewed.
++            internal Database.ItemMoveResult SettleNativeTrade()
++            {
++                if (!OwnerConfirmed || !TargetConfirmed || Owner == null || Target == null ||
++                    !object.ReferenceEquals(Owner.Trade, this) || !object.ReferenceEquals(Target.Trade, this))
++                    return Database.ItemMoveResult.Rejected;
++                var result = Database.ItemMoveResult.Rejected;
++                Action settle = () =>
++                {
++                    if (!OwnerConfirmed || !TargetConfirmed) return;
++                    OwnerConfirmed = TargetConfirmed = Accepted = false;
++                    result = Player.CommitNativeTrade(this, Owner, Target, OwnerItems.ToArray(),
++                        TargetItems.ToArray(), OwnerMoney, OwnerCP, TargetMoney, TargetCP);
++                };
++                if (Kernel.ExclusiveItemWorldBoundaryHeld) settle();
++                else if (!Kernel.TryRunExclusiveItemMutation(settle)) return Database.ItemMoveResult.Rejected;
++                if (result == Database.ItemMoveResult.Indeterminate)
++                {
++                    Owner.Disconnect(false);
++                    Target.Disconnect(false);
++                }
++                // No native wire acknowledgment until a compatible adapter is qualified.
++                return result;
++            }
++
++
+             public void ProcessTradePacket(Player sender, TradePacket packet)
+             {
+                 // Until cross-owner settlement is acknowledged, do not expose
+@@ -36,6 +64,12 @@ namespace Albetros.Game
+                     if (Target != null && object.ReferenceEquals(Target.Trade, this)) Target.Trade = null;
+                     return;
+                 }
++                if (!object.ReferenceEquals(sender, Owner) && !object.ReferenceEquals(sender, Target)) return;
++                if (packet.Subtype == TradeType.AddItem || packet.Subtype == TradeType.SetMoney ||
++                    packet.Subtype == TradeType.SetConquerPoints)
++                {
++                    OwnerConfirmed = TargetConfirmed = Accepted = false;
++                }
+                 switch (packet.Subtype)
+                 {
+                     #region Trade Request
+@@ -99,6 +133,7 @@ namespace Albetros.Game
+                                 {
+                                     if (Target.Inventory.Count + OwnerItems.Count < 40)
+                                     {
++                                        if (OwnerItems.Any(i => i.UniqueID == _item.UniqueID)) return;
+                                         OwnerItems.Add(_item);
+                                         Target.Send(ItemInfoPacket.Create(_item, 2));
+                                     }
+@@ -111,6 +146,7 @@ namespace Albetros.Game
+                                 {
+                                     if (Owner.Inventory.Count + TargetItems.Count < 40)
+                                     {
++                                        if (TargetItems.Any(i => i.UniqueID == _item.UniqueID)) return;
+                                         TargetItems.Add(_item);
+                                         Owner.Send(ItemInfoPacket.Create(_item, 2));
+                                     }
+@@ -126,7 +162,19 @@ namespace Albetros.Game
+                     #region Accept
+                     case TradeType.Accept:
+                         {
+-                            if (!Accepted)
++                            if (Target == null || object.ReferenceEquals(Owner, Target) ||
++                                !object.ReferenceEquals(Owner.Trade, this) || !object.ReferenceEquals(Target.Trade, this)) return;
++                            if (sender == Owner)
++                            {
++                                if (OwnerConfirmed) return;
++                                OwnerConfirmed = true;
++                            }
++                            else
++                            {
++                                if (TargetConfirmed) return;
++                                TargetConfirmed = true;
++                            }
++                            if (!(OwnerConfirmed && TargetConfirmed))
+                             {
+                                 if (sender == Owner)
+                                 {
+@@ -143,6 +191,7 @@ namespace Albetros.Game
+ 
+                             else
+                             {
++                                OwnerConfirmed = TargetConfirmed = Accepted = false;
+                                 bool success = true;
+                                 foreach (Structures.ItemInfo _item in OwnerItems)
+                                     if (!Owner.Inventory.ContainsKey(_item.UniqueID))
+diff --git a/Albetros.Game/Objects/Player.cs b/Albetros.Game/Objects/Player.cs
+index a181e30..01d4c77 100644
+--- a/Albetros.Game/Objects/Player.cs
++++ b/Albetros.Game/Objects/Player.cs
+@@ -2180,6 +2180,83 @@ namespace Albetros.Game
+         }
+         // Cleanup is allowed to persist the exact still-owned equipped object,
+         // never an arbitrary UID or an already quarantined item state.
++        internal static Database.ItemMoveResult CommitNativeTrade(Handler.TradeSequence trade,
++            Player a, Player b, Structures.ItemInfo[] giveA, Structures.ItemInfo[] giveB,
++            uint moneyA, uint cpA, uint moneyB, uint cpB)
++        {
++            if (!Kernel.ExclusiveItemWorldBoundaryHeld || trade == null || a == null || b == null ||
++                a.UID == 0 || b.UID == 0 || a.UID == b.UID || giveA == null || giveB == null)
++                return Database.ItemMoveResult.Rejected;
++            var first = a.UID < b.UID ? a : b;
++            var second = a.UID < b.UID ? b : a;
++            lock (first.persistenceGate)
++            lock (second.persistenceGate)
++            {
++                Func<Player, bool> eligible = p => p.UsesNative5987Game && p.FinishedLogin &&
++                    p.Alive && p.OwnsSession() && p.CanAcceptSessionInput() &&
++                    p.Client != null && p.Client.Connected && object.ReferenceEquals(p.Trade, trade) &&
++                    (p.Shop == null || !p.Shop.Vending);
++                Func<bool> owns = () => Kernel.ExclusiveItemWorldBoundaryHeld && eligible(a) && eligible(b) &&
++                    a.Map != null && object.ReferenceEquals(a.Map, b.Map) &&
++                    Math.Abs((long)a.X - b.X) <= 18 && Math.Abs((long)a.Y - b.Y) <= 18;
++                Func<Player, Structures.ItemInfo[], bool> offered = (p, items) =>
++                    items.Length <= 40 && items.All(i =>
++                    {
++                        Structures.ItemInfo current;
++                        return i != null && i.Location == 0 && i.ItemtypeData.HasValue &&
++                            !i.Free && !i.Locked && !i.Suspicious &&
++                            p.Inventory.TryGetValue(i.UniqueID, out current) && object.ReferenceEquals(i, current);
++                    });
++                if (!owns() || !offered(a, giveA) || !offered(b, giveB)) return Database.ItemMoveResult.Rejected;
++                var sa = new Database.TradeSide(a.UID, a.Money, a.CP, moneyA, cpA,
++                    a.Inventory.Values.ToDictionary(i => i.UniqueID, i => i.Amount), giveA.Select(i => i.UniqueID).ToArray());
++                var sb = new Database.TradeSide(b.UID, b.Money, b.CP, moneyB, cpB,
++                    b.Inventory.Values.ToDictionary(i => i.UniqueID, i => i.Amount), giveB.Select(i => i.UniqueID).ToArray());
++                uint am, ac, bm, bc;
++                if (!Database.TryTradeBalances(sa, sb, out am, out ac, out bm, out bc) ||
++                    !Database.ValidTradeItems(sa, sb)) return Database.ItemMoveResult.Rejected;
++                Func<Player, Database.TradeSide, bool> same = (p, s) =>
++                    p.Money == s.Money && p.CP == s.Cp && p.Inventory.Count == s.Inventory.Count &&
++                    p.Inventory.Values.All(i => i.Location == 0 && s.Inventory.ContainsKey(i.UniqueID) &&
++                        s.Inventory[i.UniqueID] == i.Amount);
++                Database.ItemMoveResult result;
++                try
++                {
++                    var cs = new MySql.Data.MySqlClient.MySqlConnectionStringBuilder((string)MySqlHandler.Connections.Argument);
++                    cs.ConnectionTimeout = 5;
++                    using (var connection = new MySql.Data.MySqlClient.MySqlConnection(cs.ConnectionString))
++                        result = Database.ExecuteTradeSettlement(connection, sa, sb, owns);
++                }
++                catch (Exception) { result = Database.ItemMoveResult.Indeterminate; }
++                if (result == Database.ItemMoveResult.Committed)
++                {
++                    try
++                    {
++                        if (!owns() || !same(a, sa) || !same(b, sb) ||
++                            !offered(a, giveA) || !offered(b, giveB))
++                            throw new InvalidOperationException("Trade publication state changed");
++                        foreach (var item in giveA)
++                            if (!a.Inventory.Remove(item.UniqueID)) throw new InvalidOperationException("Trade removal conflict");
++                        foreach (var item in giveB)
++                            if (!b.Inventory.Remove(item.UniqueID)) throw new InvalidOperationException("Trade removal conflict");
++                        foreach (var item in giveA) b.Inventory.Add(item.UniqueID, item);
++                        foreach (var item in giveB) a.Inventory.Add(item.UniqueID, item);
++                        // Do not invoke the legacy CP setter; SQL has already committed.
++                        a._money = am; a._cp = ac; b._money = bm; b._cp = bc;
++                    }
++                    catch (Exception) { result = Database.ItemMoveResult.Indeterminate; }
++                }
++                if (result == Database.ItemMoveResult.Indeterminate)
++                {
++                    System.Threading.Interlocked.Exchange(ref a.itemPositionUncertain, 1);
++                    System.Threading.Interlocked.Exchange(ref b.itemPositionUncertain, 1);
++                    Console.WriteLine("NATIVE_TRADE_RECONCILIATION_REQUIRED");
++                }
++                return result;
++            }
++        }
++
++
+         private bool SaveOwnedNativeWeaponDurability()
+         {
+             lock (persistenceGate)
