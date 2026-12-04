@@ -1,0 +1,420 @@
+map,x,y,uid,script_id,mesh,name,name_source,flag,handler_by_uid,handler_by_id,verification
+700,37,49,1338,1338,20,Barber,client npc.ini,2,external file exists,external file exists,backup only; runtime not verified
+700,46,44,5675,5675,5247,ValuableBox,client npc.ini,2,none found,none found,backup only; runtime not verified
+700,46,48,5671,5671,5297,UNKNOWN,unknown,2,none found,none found,backup only; runtime not verified
+700,46,52,5670,5670,5287,UNKNOWN,unknown,2,none found,none found,backup only; runtime not verified
+700,46,56,5669,5669,5247,ValuableBox,client npc.ini,2,none found,none found,backup only; runtime not verified
+700,52,44,5679,5679,5297,UNKNOWN,unknown,2,none found,none found,backup only; runtime not verified
+700,52,48,5678,5678,5287,UNKNOWN,unknown,2,none found,none found,backup only; runtime not verified
+700,52,52,5677,5677,5247,ValuableBox,client npc.ini,2,none found,none found,backup only; runtime not verified
+700,52,56,5676,5676,5287,UNKNOWN,unknown,2,none found,none found,backup only; runtime not verified
+1000,77,326,600002,600002,6020,+7we+5we+3,client npc.ini,2,none found,none found,backup only; runtime not verified
+1000,80,318,2006,2006,1797,MCCaptain,client npc.ini,2,external file exists,external file exists,backup only; runtime not verified
+1000,85,313,4573,4573,4027,GhoulKong,client npc.ini,2,external file exists,external file exists,backup only; runtime not verified
+1000,149,194,7833,7833,8170,SoldierRemains,client npc.ini,2,none found,none found,backup only; runtime not verified
+1000,179,178,7846,7846,8170,SoldierRemains,client npc.ini,2,none found,none found,backup only; runtime not verified
+1000,194,171,7848,7848,8170,SoldierRemains,client npc.ini,2,none found,none found,backup only; runtime not verified
+1000,227,150,7844,7844,8170,SoldierRemains,client npc.ini,2,none found,none found,backup only; runtime not verified
+1000,246,142,7841,7841,8170,SoldierRemains,client npc.ini,2,none found,none found,backup only; runtime not verified
+1000,265,72,7838,7838,8170,SoldierRemains,client npc.ini,2,none found,none found,backup only; runtime not verified
+1000,265,115,7845,7845,8170,SoldierRemains,client npc.ini,2,none found,none found,backup only; runtime not verified
+1000,312,8,127,127,1176,MineAssistant,client npc.ini,2,external file exists,external file exists,backup only; runtime not verified
+1000,324,456,30103,30103,7320,StoneBandit,client npc.ini,2,external file exists,external file exists,backup only; runtime not verified
+1000,340,156,7850,7850,8170,SoldierRemains,client npc.ini,2,none found,none found,backup only; runtime not verified
+1000,357,68,7836,7836,8170,SoldierRemains,client npc.ini,2,none found,none found,backup only; runtime not verified
+1000,362,151,7849,7849,8170,SoldierRemains,client npc.ini,2,none found,none found,backup only; runtime not verified
+1000,467,633,4358,4358,9927,Storekeeper,client npc.ini,1,none found,none found,backup only; runtime not verified
+1000,467,635,4359,4359,9937,Storekeeper,client npc.ini,1,none found,none found,backup only; runtime not verified
+1000,469,645,6144,6144,4180,FrozenGrottoGeneral,client npc.ini,2,external file exists,external file exists,backup only; runtime not verified
+1000,471,629,10011,10011,200,Warehouseman,client npc.ini,3,external file exists,external file exists,backup only; runtime not verified
+1000,472,645,6135,6135,4190,FrozenGrottoEnvoy,client npc.ini,2,external file exists,external file exists,backup only; runtime not verified
+1000,476,631,2004,2004,1770,DCCaptain,client npc.ini,2,external file exists,external file exists,backup only; runtime not verified
+1000,478,631,10051,10051,280,Conductress,client npc.ini,29,external file exists,external file exists,backup only; runtime not verified
+1000,479,261,30102,30102,7300,VillageHead,client npc.ini,2,external file exists,external file exists,backup only; runtime not verified
+1000,481,630,101619,1000,6400,BoxerZhang,client npc.ini,2,external file exists,external file exists,backup only; runtime not verified
+1000,486,621,10,10,9890,Blacksmith,client npc.ini,1,external file exists,external file exists,backup only; runtime not verified
+1000,486,623,10015,10015,9880,BlackSmith,client npc.ini,1,none found,none found,backup only; runtime not verified
+1000,492,669,102091,3016567,1467,GuildConductor2,client npc.ini,15,external file exists,none found,backup only; runtime not verified
+1000,492,673,101905,10035,7996,DesertClan,client npc.ini,31,none found,external file exists,backup only; runtime not verified
+1000,493,612,4353,4353,9900,Armorer,client npc.ini,1,none found,none found,backup only; runtime not verified
+1000,494,609,4354,4354,9910,Armorer,client npc.ini,1,none found,none found,backup only; runtime not verified
+1000,501,673,101903,10034,7982,DesertCityClan,client npc.ini,31,none found,external file exists,backup only; runtime not verified
+1000,511,630,9,9,30,Pharmacist,client npc.ini,1,none found,none found,backup only; runtime not verified
+1000,519,259,10016,10016,236,Pharmacist,client npc.ini,1,none found,none found,backup only; runtime not verified
+1002,45,395,4293,4293,1176,MineAssistant,client npc.ini,2,external file exists,external file exists,backup only; runtime not verified
+1002,60,463,10054,10054,296,GeneralPeace,client npc.ini,2,external file exists,external file exists,backup only; runtime not verified
+1002,350,321,4461,4461,6650,9thFlameStone,client npc.ini,2,external file exists,external file exists,backup only; runtime not verified
+1002,350,327,4453,4453,6570,1stFlameStone,client npc.ini,2,external file exists,external file exists,backup only; runtime not verified
+1002,350,335,101607,805,1056,Boxer,client npc.ini,2,external file exists,none found,backup only; runtime not verified
+1002,350,337,380,380,1156,GuildController,client npc.ini,2,external file exists,external file exists,backup only; runtime not verified
+1002,353,325,4452,4452,6816,FlameTaoist,client npc.ini,2,external file exists,external file exists,backup only; runtime not verified
+1002,365,92,20005,20005,8350,Celestine,client npc.ini,2,external file exists,external file exists,backup only; runtime not verified
+1002,372,407,8695,8695,8040,Luna,client npc.ini,2,external file exists,external file exists,backup only; runtime not verified
+1002,388,383,5601,5601,6330,Zebra,client npc.ini,2,external file exists,external file exists,backup only; runtime not verified
+1002,388,386,5600,5600,6327,Change[Sex],client npc.ini,2,external file exists,external file exists,backup only; runtime not verified
+1002,393,235,1152,1152,6520,Simon,client npc.ini,2,external file exists,external file exists,backup only; runtime not verified
+1002,398,392,10003,10003,150,GuildDirector,client npc.ini,2,external file exists,external file exists,backup only; runtime not verified
+1002,406,390,5533,5533,9450,ClanManager,client npc.ini,2,external file exists,external file exists,backup only; runtime not verified
+1002,409,351,8,8,80,Warehouseman,client npc.ini,3,external file exists,external file exists,backup only; runtime not verified
+1002,409,392,1061,1061,2620,[ Npc[2] ],client npc.ini,2,external file exists,external file exists,backup only; runtime not verified
+1002,412,361,423,423,2706,Pedlar,client npc.ini,1,none found,none found,backup only; runtime not verified
+1002,412,366,4,4,40,Armorer,client npc.ini,2,external file exists,external file exists,backup only; runtime not verified
+1002,412,376,10002,10002,26,Barber,client npc.ini,2,external file exists,external file exists,backup only; runtime not verified
+1002,415,351,1,1,10,Storekeeper,client npc.ini,2,external file exists,external file exists,backup only; runtime not verified
+1002,421,352,10019,10019,240,ArtisanWind,client npc.ini,33,external file exists,external file exists,backup only; runtime not verified
+1002,422,396,4610,4610,4150,OrchidGoddess,client npc.ini,2,external file exists,external file exists,backup only; runtime not verified
+1002,423,362,8588,8588,11006,MonkZhen,client npc.ini,2,external file exists,external file exists,backup only; runtime not verified
+1002,424,350,10063,10063,5020,Shopboy,client npc.ini,2,external file exists,external file exists,backup only; runtime not verified
+1002,430,395,5337,5337,150,GuildDirector,client npc.ini,26,external file exists,external file exists,backup only; runtime not verified
+1002,435,438,2001,2001,1746,TCCaptain,client npc.ini,2,external file exists,external file exists,backup only; runtime not verified
+1002,435,440,10050,10050,280,Conductress,client npc.ini,29,external file exists,external file exists,backup only; runtime not verified
+1002,438,377,1337,1337,1337,GM NPC,database,2,external file exists,external file exists,backup only; runtime not verified
+1002,444,380,30104,30104,7310,GuruTodd,client npc.ini,2,external file exists,external file exists,backup only; runtime not verified
+1002,446,343,5338,5338,190,VillageGateman,client npc.ini,26,external file exists,external file exists,backup only; runtime not verified
+1002,448,395,5336,5336,150,GuildDirector,client npc.ini,26,external file exists,external file exists,backup only; runtime not verified
+1002,452,330,5,5,50,Blacksmith,client npc.ini,2,external file exists,external file exists,backup only; runtime not verified
+1002,455,293,31,31,310,Monthly PK [ Top ],client npc.ini,2,external file exists,external file exists,backup only; runtime not verified
+1002,459,291,10021,10021,260,ArenaGuard,client npc.ini,2,external file exists,external file exists,backup only; runtime not verified
+1002,459,332,10020,10020,250,Beautician,client npc.ini,5,none found,none found,backup only; runtime not verified
+1002,461,348,101889,10027,7910,WindPlainClan,client npc.ini,31,none found,external file exists,backup only; runtime not verified
+1002,465,343,5339,5339,190,VillageGateman,client npc.ini,26,external file exists,external file exists,backup only; runtime not verified
+1002,466,327,3,3,30,Pharmacist,client npc.ini,2,external file exists,external file exists,backup only; runtime not verified
+1002,471,348,101887,10026,9340,TwinCityClan,client npc.ini,31,none found,none found,backup only; runtime not verified
+1002,480,367,5341,5341,160,WarriorGod,client npc.ini,26,external file exists,external file exists,backup only; runtime not verified
+1002,480,386,5340,5340,160,WarriorGod,client npc.ini,26,none found,none found,backup only; runtime not verified
+1002,507,135,4619,4619,4250,DewCrystal,client npc.ini,2,none found,none found,backup only; runtime not verified
+1002,512,351,43,43,391,CaptainLi,client npc.ini,2,external file exists,external file exists,backup only; runtime not verified
+1004,33,41,4972,4972,50027,UNKNOWN,unknown,2,external file exists,external file exists,backup only; runtime not verified
+1004,33,53,400,400,50017,UNKNOWN,unknown,2,external file exists,external file exists,backup only; runtime not verified
+1004,33,65,10001,10001,50006,UNKNOWN,unknown,2,external file exists,external file exists,backup only; runtime not verified
+1004,34,33,8314,8314,50037,UNKNOWN,unknown,2,external file exists,external file exists,backup only; runtime not verified
+1004,44,33,10022,10022,50040,UNKNOWN,unknown,2,external file exists,external file exists,backup only; runtime not verified
+1004,56,33,10000,10000,50050,UNKNOWN,unknown,2,external file exists,external file exists,backup only; runtime not verified
+1006,17,22,5519,5519,5850,Zebra,client npc.ini,2,external file exists,external file exists,backup only; runtime not verified
+1006,17,33,5518,5518,5844,Blazehoof,client npc.ini,2,external file exists,external file exists,backup only; runtime not verified
+1006,19,27,5482,5482,3206,SteedKeeper,client npc.ini,30,external file exists,external file exists,backup only; runtime not verified
+1006,21,33,5520,5520,5864,AgateSteed,client npc.ini,2,external file exists,external file exists,backup only; runtime not verified
+1006,24,22,5591,5591,7630,Nightmare,client npc.ini,2,external file exists,external file exists,backup only; runtime not verified
+1006,25,33,5592,5592,7644,RedSteed,client npc.ini,2,external file exists,external file exists,backup only; runtime not verified
+1006,29,33,5594,5594,7664,TawnySteed,client npc.ini,2,external file exists,external file exists,backup only; runtime not verified
+1006,32,22,5593,5593,7650,Steed Seller,client npc.ini,2,external file exists,external file exists,backup only; runtime not verified
+1010,62,105,5672,5672,5050,UNKNOWN,unknown,2,external file exists,external file exists,backup only; runtime not verified
+1010,66,46,10005,10005,56,Blacksmith,client npc.ini,2,external file exists,external file exists,backup only; runtime not verified
+1010,70,37,10004,10004,170,LuckyTree,client npc.ini,2,external file exists,external file exists,backup only; runtime not verified
+1010,72,50,10006,10006,86,Warehouseman,client npc.ini,2,external file exists,external file exists,backup only; runtime not verified
+1010,74,37,10055,10055,130,TaoistStar,client npc.ini,2,external file exists,external file exists,backup only; runtime not verified
+1010,76,55,10007,10007,46,Armorer,client npc.ini,2,external file exists,external file exists,backup only; runtime not verified
+1010,80,62,10008,10008,36,Pharmacist,client npc.ini,2,external file exists,external file exists,backup only; runtime not verified
+1010,85,41,10009,10009,180,LuckyTree,client npc.ini,2,external file exists,external file exists,backup only; runtime not verified
+1010,88,31,10010,10010,190,VillageGateman,client npc.ini,2,external file exists,external file exists,backup only; runtime not verified
+1010,96,42,425,425,2690,OldGeneralYang,client npc.ini,2,external file exists,external file exists,backup only; runtime not verified
+1011,161,260,5346,5346,190,VillageGateman,client npc.ini,26,none found,none found,backup only; runtime not verified
+1011,168,238,4356,4356,16,Storekeeper,client npc.ini,1,none found,none found,backup only; runtime not verified
+1011,178,229,5347,5347,190,VillageGateman,client npc.ini,26,none found,none found,backup only; runtime not verified
+1011,180,266,5348,5348,160,WarriorGod,client npc.ini,26,none found,none found,backup only; runtime not verified
+1011,189,252,10014,10014,230,Pharmacist,client npc.ini,1,none found,none found,backup only; runtime not verified
+1011,197,226,10013,10013,220,Blacksmith,client npc.ini,1,none found,none found,backup only; runtime not verified
+1011,200,280,5349,5349,160,WarriorGod,client npc.ini,26,none found,none found,backup only; runtime not verified
+1011,202,242,11,11,116,Armorer,client npc.ini,1,none found,none found,backup only; runtime not verified
+1011,206,255,101621,1001,6418,BoxerLi,client npc.ini,2,external file exists,external file exists,backup only; runtime not verified
+1011,209,255,101891,10028,7920,PhoenixCastleClan,client npc.ini,31,none found,external file exists,backup only; runtime not verified
+1011,213,256,101893,10029,7930,MapleForestClan,client npc.ini,31,none found,none found,backup only; runtime not verified
+1011,227,246,10012,10012,210,Warehouseman,client npc.ini,3,external file exists,external file exists,backup only; runtime not verified
+1011,227,257,2002,2002,1757,PCCaptain,client npc.ini,2,external file exists,external file exists,backup only; runtime not verified
+1011,228,255,10052,10052,287,Conductress,client npc.ini,29,external file exists,external file exists,backup only; runtime not verified
+1011,237,244,5345,5345,150,GuildDirector,client npc.ini,26,none found,none found,backup only; runtime not verified
+1011,237,259,5344,5344,150,GuildDirector,client npc.ini,26,none found,none found,backup only; runtime not verified
+1011,242,237,35,35,350,GemInsetter,client npc.ini,7,none found,none found,backup only; runtime not verified
+1011,299,268,6285,6285,4700,BeautyHerb,client npc.ini,2,none found,none found,backup only; runtime not verified
+1011,316,252,6281,6281,4700,BeautyHerb,client npc.ini,2,none found,none found,backup only; runtime not verified
+1011,538,772,10034,10034,270,SpaceMark,client npc.ini,2,external file exists,external file exists,backup only; runtime not verified
+1011,724,484,30114,30114,7400,GeneralWu,client npc.ini,2,none found,none found,backup only; runtime not verified
+1011,734,452,10035,10035,270,SpaceMark,client npc.ini,2,external file exists,external file exists,backup only; runtime not verified
+1011,934,562,125,125,1176,MineAssistant,client npc.ini,2,external file exists,external file exists,backup only; runtime not verified
+1012,155,165,30055,30055,7097,Daniel,client npc.ini,2,external file exists,external file exists,backup only; runtime not verified
+1012,520,526,8396,8396,4427,BoldBoy,client npc.ini,2,external file exists,external file exists,backup only; runtime not verified
+1015,189,183,4579,4579,4086,NetPeddler,client npc.ini,2,external file exists,external file exists,backup only; runtime not verified
+1015,192,212,4569,4569,3986,YeSheng,client npc.ini,2,none found,none found,backup only; runtime not verified
+1015,208,216,4575,4575,4200,TimeDoor,client npc.ini,2,external file exists,external file exists,backup only; runtime not verified
+1015,222,214,4576,4576,4210,SeasonDoor,client npc.ini,2,external file exists,external file exists,backup only; runtime not verified
+1015,230,209,4577,4577,4220,DreamDoor,client npc.ini,2,external file exists,external file exists,backup only; runtime not verified
+1015,641,660,4706,4706,4620,GuideZhang,client npc.ini,2,none found,none found,backup only; runtime not verified
+1015,653,700,4587,4587,3800,SparrowPillar,client npc.ini,2,external file exists,external file exists,backup only; runtime not verified
+1015,656,693,4591,4591,3840,Platform,client npc.ini,2,external file exists,external file exists,backup only; runtime not verified
+1015,664,691,4588,4588,3810,DragonPillar,client npc.ini,2,external file exists,external file exists,backup only; runtime not verified
+1015,664,705,4589,4589,3820,TigerPillar,client npc.ini,2,external file exists,external file exists,backup only; runtime not verified
+1015,668,701,4590,4590,3830,LeopardPillar,client npc.ini,2,external file exists,external file exists,backup only; runtime not verified
+1015,685,591,5360,5360,150,GuildDirector,client npc.ini,26,none found,none found,backup only; runtime not verified
+1015,695,648,8401,8401,9568,LifeFruit [ S ],client npc.ini,2,none found,none found,backup only; runtime not verified
+1015,699,546,5361,5361,150,GuildDirector,client npc.ini,26,none found,none found,backup only; runtime not verified
+1015,702,636,5332,5332,5406,StrongBeast,client npc.ini,2,none found,none found,backup only; runtime not verified
+1015,703,645,8400,8400,9568,LifeFruit [ S ],client npc.ini,2,none found,none found,backup only; runtime not verified
+1015,707,566,101901,10033,7976,BirdIslandClan,client npc.ini,31,none found,none found,backup only; runtime not verified
+1015,707,577,101899,10032,7966,BirdCityClan,client npc.ini,31,none found,none found,backup only; runtime not verified
+1015,710,572,5364,5364,160,WarriorGod,client npc.ini,26,none found,none found,backup only; runtime not verified
+1015,714,561,101625,1003,6430,Boxerzhao,client npc.ini,2,external file exists,external file exists,backup only; runtime not verified
+1015,716,541,10027,10027,80,Warehouseman,client npc.ini,3,external file exists,external file exists,backup only; runtime not verified
+1015,721,541,10023,10023,10,Storekeeper,client npc.ini,1,none found,none found,backup only; runtime not verified
+1015,730,533,5363,5363,190,VillageGateman,client npc.ini,26,none found,none found,backup only; runtime not verified
+1015,731,584,5366,5366,170,LuckyTree,client npc.ini,26,none found,none found,backup only; runtime not verified
+1015,743,627,102093,3016566,1457,GuildConductor1,client npc.ini,15,external file exists,none found,backup only; runtime not verified
+1015,751,544,10025,10025,50,Blacksmith,client npc.ini,1,none found,none found,backup only; runtime not verified
+1015,756,562,4355,4355,46,Armorer,client npc.ini,1,none found,none found,backup only; runtime not verified
+1015,761,521,5365,5365,160,WarriorGod,client npc.ini,26,none found,none found,backup only; runtime not verified
+1015,765,542,10026,10026,30,Pharmacist,client npc.ini,1,none found,none found,backup only; runtime not verified
+1015,770,549,5362,5362,190,VillageGateman,client npc.ini,26,none found,none found,backup only; runtime not verified
+1015,789,566,10056,10056,280,Conductress,client npc.ini,29,external file exists,external file exists,backup only; runtime not verified
+1015,791,566,2005,2005,1780,BICaptain,client npc.ini,2,external file exists,external file exists,backup only; runtime not verified
+1020,106,394,10039,10039,270,SpaceMark,client npc.ini,2,external file exists,external file exists,backup only; runtime not verified
+1020,369,309,3610,3610,2377,Carl,client npc.ini,2,external file exists,external file exists,backup only; runtime not verified
+1020,520,490,5352,5352,150,GuildDirector,client npc.ini,26,none found,none found,backup only; runtime not verified
+1020,531,512,4357,4357,10,Storekeeper,client npc.ini,1,none found,none found,backup only; runtime not verified
+1020,532,480,3215,3215,1314,SolarSaint,client npc.ini,2,external file exists,external file exists,backup only; runtime not verified
+1020,543,534,5355,5355,190,VillageGateman,client npc.ini,26,none found,none found,backup only; runtime not verified
+1020,546,511,5353,5353,150,GuildDirector,client npc.ini,26,none found,none found,backup only; runtime not verified
+1020,550,542,10030,10030,30,Pharmacist,client npc.ini,1,none found,none found,backup only; runtime not verified
+1020,552,559,101623,1002,6420,BoxerWang,client npc.ini,2,external file exists,external file exists,backup only; runtime not verified
+1020,557,559,4352,4352,40,Armorer,client npc.ini,1,none found,none found,backup only; runtime not verified
+1020,560,508,10029,10029,50,Blacksmith,client npc.ini,1,none found,none found,backup only; runtime not verified
+1020,562,566,5356,5356,160,WarriorGod,client npc.ini,26,none found,none found,backup only; runtime not verified
+1020,566,620,2003,2003,1766,ACCaptain,client npc.ini,2,external file exists,external file exists,backup only; runtime not verified
+1020,566,622,10053,10053,286,Conductress,client npc.ini,29,external file exists,external file exists,backup only; runtime not verified
+1020,567,584,102097,3017140,1477,GuildConductor3,client npc.ini,15,external file exists,none found,backup only; runtime not verified
+1020,573,566,5357,5357,160,WarriorGod,client npc.ini,26,none found,none found,backup only; runtime not verified
+1020,573,588,101895,10030,7944,ApeCityClan,client npc.ini,31,none found,none found,backup only; runtime not verified
+1020,574,581,101897,10031,7950,LoveCanyonClan,client npc.ini,31,none found,none found,backup only; runtime not verified
+1020,576,542,10028,10028,80,Warehouseman,client npc.ini,3,external file exists,external file exists,backup only; runtime not verified
+1020,578,598,5358,5358,170,LuckyTree,client npc.ini,26,none found,none found,backup only; runtime not verified
+1020,582,545,5354,5354,190,VillageGateman,client npc.ini,26,none found,none found,backup only; runtime not verified
+1020,824,601,10037,10037,270,SpaceMark,client npc.ini,2,external file exists,external file exists,backup only; runtime not verified
+1025,116,164,4502,4502,6776,ShenJunior,client npc.ini,2,none found,none found,backup only; runtime not verified
+1036,73,173,600055,600055,6217,Starlit,client npc.ini,2,none found,none found,backup only; runtime not verified
+1036,118,173,61,61,1086,ShopFlag,client npc.ini,16,none found,none found,backup only; runtime not verified
+1036,118,177,60,60,1086,ShopFlag,client npc.ini,16,none found,none found,backup only; runtime not verified
+1036,118,181,59,59,1086,ShopFlag,client npc.ini,16,none found,none found,backup only; runtime not verified
+1036,118,185,58,58,1086,ShopFlag,client npc.ini,16,none found,none found,backup only; runtime not verified
+1036,118,189,57,57,1086,ShopFlag,client npc.ini,16,none found,none found,backup only; runtime not verified
+1036,118,193,56,56,1086,ShopFlag,client npc.ini,16,none found,none found,backup only; runtime not verified
+1036,118,197,55,55,1086,ShopFlag,client npc.ini,16,none found,none found,backup only; runtime not verified
+1036,118,201,54,54,1086,ShopFlag,client npc.ini,16,none found,none found,backup only; runtime not verified
+1036,118,205,53,53,1086,ShopFlag,client npc.ini,16,none found,none found,backup only; runtime not verified
+1036,118,209,52,52,1086,ShopFlag,client npc.ini,16,none found,none found,backup only; runtime not verified
+1036,118,213,51,51,1086,ShopFlag,client npc.ini,16,none found,none found,backup only; runtime not verified
+1036,118,217,50,50,1086,ShopFlag,client npc.ini,16,none found,none found,backup only; runtime not verified
+1036,125,173,73,73,1086,ShopFlag,client npc.ini,16,none found,none found,backup only; runtime not verified
+1036,125,177,72,72,1086,ShopFlag,client npc.ini,16,none found,none found,backup only; runtime not verified
+1036,125,181,71,71,1086,ShopFlag,client npc.ini,16,none found,none found,backup only; runtime not verified
+1036,125,185,70,70,1086,ShopFlag,client npc.ini,16,none found,none found,backup only; runtime not verified
+1036,125,189,69,69,1086,ShopFlag,client npc.ini,16,none found,none found,backup only; runtime not verified
+1036,125,193,68,68,1086,ShopFlag,client npc.ini,16,none found,none found,backup only; runtime not verified
+1036,125,197,67,67,1086,ShopFlag,client npc.ini,16,none found,none found,backup only; runtime not verified
+1036,125,201,66,66,1086,ShopFlag,client npc.ini,16,none found,none found,backup only; runtime not verified
+1036,125,205,65,65,1086,ShopFlag,client npc.ini,16,none found,none found,backup only; runtime not verified
+1036,125,209,64,64,1086,ShopFlag,client npc.ini,16,none found,none found,backup only; runtime not verified
+1036,125,213,63,63,1086,ShopFlag,client npc.ini,16,none found,none found,backup only; runtime not verified
+1036,125,217,62,62,1086,ShopFlag,client npc.ini,16,none found,none found,backup only; runtime not verified
+1036,139,139,9999,9999,1696,DiceKing,client npc.ini,19,none found,none found,backup only; runtime not verified
+1036,150,173,85,85,1086,ShopFlag,client npc.ini,16,none found,none found,backup only; runtime not verified
+1036,150,177,84,84,1086,ShopFlag,client npc.ini,16,none found,none found,backup only; runtime not verified
+1036,150,181,83,83,1086,ShopFlag,client npc.ini,16,none found,none found,backup only; runtime not verified
+1036,150,185,82,82,1086,ShopFlag,client npc.ini,16,none found,none found,backup only; runtime not verified
+1036,150,189,81,81,1086,ShopFlag,client npc.ini,16,none found,none found,backup only; runtime not verified
+1036,150,193,80,80,1086,ShopFlag,client npc.ini,16,none found,none found,backup only; runtime not verified
+1036,150,197,79,79,1086,ShopFlag,client npc.ini,16,none found,none found,backup only; runtime not verified
+1036,150,201,78,78,1086,ShopFlag,client npc.ini,16,none found,none found,backup only; runtime not verified
+1036,150,205,77,77,1086,ShopFlag,client npc.ini,16,none found,none found,backup only; runtime not verified
+1036,150,209,76,76,1086,ShopFlag,client npc.ini,16,none found,none found,backup only; runtime not verified
+1036,150,213,75,75,1086,ShopFlag,client npc.ini,16,none found,none found,backup only; runtime not verified
+1036,150,217,74,74,1086,ShopFlag,client npc.ini,16,none found,none found,backup only; runtime not verified
+1036,157,173,97,97,1086,ShopFlag,client npc.ini,16,none found,none found,backup only; runtime not verified
+1036,157,177,96,96,1086,ShopFlag,client npc.ini,16,none found,none found,backup only; runtime not verified
+1036,157,181,95,95,1086,ShopFlag,client npc.ini,16,none found,none found,backup only; runtime not verified
+1036,157,185,94,94,1086,ShopFlag,client npc.ini,16,none found,none found,backup only; runtime not verified
+1036,157,189,93,93,1086,ShopFlag,client npc.ini,16,none found,none found,backup only; runtime not verified
+1036,157,193,92,92,1086,ShopFlag,client npc.ini,16,none found,none found,backup only; runtime not verified
+1036,157,197,91,91,1086,ShopFlag,client npc.ini,16,none found,none found,backup only; runtime not verified
+1036,157,201,90,90,1086,ShopFlag,client npc.ini,16,none found,none found,backup only; runtime not verified
+1036,157,205,89,89,1086,ShopFlag,client npc.ini,16,none found,none found,backup only; runtime not verified
+1036,157,209,88,88,1086,ShopFlag,client npc.ini,16,none found,none found,backup only; runtime not verified
+1036,157,213,87,87,1086,ShopFlag,client npc.ini,16,none found,none found,backup only; runtime not verified
+1036,157,217,86,86,1086,ShopFlag,client npc.ini,16,none found,none found,backup only; runtime not verified
+1036,166,127,155,155,1086,ShopFlag,client npc.ini,16,none found,none found,backup only; runtime not verified
+1036,166,132,154,154,1086,ShopFlag,client npc.ini,16,none found,none found,backup only; runtime not verified
+1036,166,137,153,153,1086,ShopFlag,client npc.ini,16,none found,none found,backup only; runtime not verified
+1036,166,142,152,152,1086,ShopFlag,client npc.ini,16,none found,none found,backup only; runtime not verified
+1036,166,147,151,151,1086,ShopFlag,client npc.ini,16,none found,none found,backup only; runtime not verified
+1036,166,152,150,150,1086,ShopFlag,client npc.ini,16,none found,none found,backup only; runtime not verified
+1036,173,127,161,161,1086,ShopFlag,client npc.ini,16,none found,none found,backup only; runtime not verified
+1036,173,132,160,160,1086,ShopFlag,client npc.ini,16,none found,none found,backup only; runtime not verified
+1036,173,137,159,159,1086,ShopFlag,client npc.ini,16,none found,none found,backup only; runtime not verified
+1036,173,142,158,158,1086,ShopFlag,client npc.ini,16,none found,none found,backup only; runtime not verified
+1036,173,147,157,157,1086,ShopFlag,client npc.ini,16,none found,none found,backup only; runtime not verified
+1036,173,152,156,156,1086,ShopFlag,client npc.ini,16,none found,none found,backup only; runtime not verified
+1036,178,182,2071,2071,3336,CPAdmin,client npc.ini,2,external file exists,external file exists,backup only; runtime not verified
+1036,178,192,7050,7050,9500,WeaponMaster,client npc.ini,2,compiled case exists,compiled case exists,backup only; runtime not verified
+1036,178,243,103,103,1086,ShopFlag,client npc.ini,16,none found,none found,backup only; runtime not verified
+1036,178,248,102,102,1086,ShopFlag,client npc.ini,16,none found,none found,backup only; runtime not verified
+1036,178,253,101,101,1086,ShopFlag,client npc.ini,16,none found,none found,backup only; runtime not verified
+1036,178,258,100,100,1086,ShopFlag,client npc.ini,16,none found,none found,backup only; runtime not verified
+1036,178,263,99,99,1086,ShopFlag,client npc.ini,16,none found,none found,backup only; runtime not verified
+1036,178,268,98,98,1086,ShopFlag,client npc.ini,16,none found,none found,backup only; runtime not verified
+1036,179,208,10062,10062,5014,MagicArtisan,client npc.ini,2,compiled case exists,compiled case exists,backup only; runtime not verified
+1036,182,180,44,44,87,Warehouseman,client npc.ini,3,external file exists,external file exists,backup only; runtime not verified
+1036,185,243,109,109,1086,ShopFlag,client npc.ini,16,none found,none found,backup only; runtime not verified
+1036,185,248,108,108,1086,ShopFlag,client npc.ini,16,none found,none found,backup only; runtime not verified
+1036,185,253,107,107,1086,ShopFlag,client npc.ini,16,none found,none found,backup only; runtime not verified
+1036,185,258,106,106,1086,ShopFlag,client npc.ini,16,none found,none found,backup only; runtime not verified
+1036,185,263,105,105,1086,ShopFlag,client npc.ini,16,none found,none found,backup only; runtime not verified
+1036,185,268,104,104,1086,ShopFlag,client npc.ini,16,none found,none found,backup only; runtime not verified
+1036,189,212,941,941,9410,ProficiencyGod,client npc.ini,2,external file exists,external file exists,backup only; runtime not verified
+1036,192,181,6297,6297,6797,GameManager,client npc.ini,2,external file exists,external file exists,backup only; runtime not verified
+1036,192,193,390,390,1600,LoveStone,client npc.ini,2,external file exists,external file exists,backup only; runtime not verified
+1036,193,212,10065,10065,5044,GodlyArtisan,client npc.ini,2,external file exists,external file exists,backup only; runtime not verified
+1036,198,127,167,167,1086,ShopFlag,client npc.ini,16,none found,none found,backup only; runtime not verified
+1036,198,132,166,166,1086,ShopFlag,client npc.ini,16,none found,none found,backup only; runtime not verified
+1036,198,137,165,165,1086,ShopFlag,client npc.ini,16,none found,none found,backup only; runtime not verified
+1036,198,142,164,164,1086,ShopFlag,client npc.ini,16,none found,none found,backup only; runtime not verified
+1036,198,147,163,163,1086,ShopFlag,client npc.ini,16,none found,none found,backup only; runtime not verified
+1036,198,152,162,162,1086,ShopFlag,client npc.ini,16,none found,none found,backup only; runtime not verified
+1036,198,181,141,141,32,Pharmacist,client npc.ini,1,none found,none found,backup only; runtime not verified
+1036,199,212,7763,7763,9980,PurificationStabilizer,client npc.ini,38,external file exists,external file exists,backup only; runtime not verified
+1036,205,127,173,173,1086,ShopFlag,client npc.ini,16,none found,none found,backup only; runtime not verified
+1036,205,132,172,172,1086,ShopFlag,client npc.ini,16,none found,none found,backup only; runtime not verified
+1036,205,137,171,171,1086,ShopFlag,client npc.ini,16,none found,none found,backup only; runtime not verified
+1036,205,142,170,170,1086,ShopFlag,client npc.ini,16,none found,none found,backup only; runtime not verified
+1036,205,147,169,169,1086,ShopFlag,client npc.ini,16,none found,none found,backup only; runtime not verified
+1036,205,152,168,168,1086,ShopFlag,client npc.ini,16,none found,none found,backup only; runtime not verified
+1036,206,213,2000,2000,1640,CloudSaint,client npc.ini,2,external file exists,external file exists,backup only; runtime not verified
+1036,206,225,4450,4450,8730,Confiscator,client npc.ini,2,external file exists,external file exists,backup only; runtime not verified
+1036,210,243,115,115,1086,ShopFlag,client npc.ini,16,none found,none found,backup only; runtime not verified
+1036,210,248,114,114,1086,ShopFlag,client npc.ini,16,none found,none found,backup only; runtime not verified
+1036,210,253,113,113,1086,ShopFlag,client npc.ini,16,none found,none found,backup only; runtime not verified
+1036,210,258,112,112,1086,ShopFlag,client npc.ini,16,none found,none found,backup only; runtime not verified
+1036,210,263,111,111,1086,ShopFlag,client npc.ini,16,none found,none found,backup only; runtime not verified
+1036,210,268,110,110,1086,ShopFlag,client npc.ini,16,none found,none found,backup only; runtime not verified
+1036,212,188,923,923,9230,UNKNOWN,unknown,2,none found,none found,backup only; runtime not verified
+1036,212,204,3825,3825,3196,UnknownMan,client npc.ini,2,external file exists,external file exists,backup only; runtime not verified
+1036,212,211,1550,1550,146,Socketsmith,client npc.ini,37,external file exists,external file exists,backup only; runtime not verified
+1036,215,220,45,45,417,Mark.Controller,client npc.ini,29,external file exists,external file exists,backup only; runtime not verified
+1036,217,243,121,121,1086,ShopFlag,client npc.ini,16,none found,none found,backup only; runtime not verified
+1036,217,248,120,120,1086,ShopFlag,client npc.ini,16,none found,none found,backup only; runtime not verified
+1036,217,253,119,119,1086,ShopFlag,client npc.ini,16,none found,none found,backup only; runtime not verified
+1036,217,258,118,118,1086,ShopFlag,client npc.ini,16,none found,none found,backup only; runtime not verified
+1036,217,263,117,117,1086,ShopFlag,client npc.ini,16,none found,none found,backup only; runtime not verified
+1036,217,268,116,116,1086,ShopFlag,client npc.ini,16,none found,none found,backup only; runtime not verified
+1036,230,173,185,185,1086,ShopFlag,client npc.ini,16,none found,none found,backup only; runtime not verified
+1036,230,177,184,184,1086,ShopFlag,client npc.ini,16,none found,none found,backup only; runtime not verified
+1036,230,181,183,183,1086,ShopFlag,client npc.ini,16,none found,none found,backup only; runtime not verified
+1036,230,185,182,182,1086,ShopFlag,client npc.ini,16,none found,none found,backup only; runtime not verified
+1036,230,189,181,181,1086,ShopFlag,client npc.ini,16,none found,none found,backup only; runtime not verified
+1036,230,193,180,180,1086,ShopFlag,client npc.ini,16,none found,none found,backup only; runtime not verified
+1036,230,197,179,179,1086,ShopFlag,client npc.ini,16,none found,none found,backup only; runtime not verified
+1036,230,201,178,178,1086,ShopFlag,client npc.ini,16,none found,none found,backup only; runtime not verified
+1036,230,205,177,177,1086,ShopFlag,client npc.ini,16,none found,none found,backup only; runtime not verified
+1036,230,209,176,176,1086,ShopFlag,client npc.ini,16,none found,none found,backup only; runtime not verified
+1036,230,213,175,175,1086,ShopFlag,client npc.ini,16,none found,none found,backup only; runtime not verified
+1036,230,217,174,174,1086,ShopFlag,client npc.ini,16,none found,none found,backup only; runtime not verified
+1036,237,173,209,209,1086,ShopFlag,client npc.ini,16,none found,none found,backup only; runtime not verified
+1036,237,177,208,208,1086,ShopFlag,client npc.ini,16,none found,none found,backup only; runtime not verified
+1036,237,181,207,207,1086,ShopFlag,client npc.ini,16,none found,none found,backup only; runtime not verified
+1036,237,185,206,206,1086,ShopFlag,client npc.ini,16,none found,none found,backup only; runtime not verified
+1036,237,189,205,205,1086,ShopFlag,client npc.ini,16,none found,none found,backup only; runtime not verified
+1036,237,193,204,204,1086,ShopFlag,client npc.ini,16,none found,none found,backup only; runtime not verified
+1036,237,197,203,203,1086,ShopFlag,client npc.ini,16,none found,none found,backup only; runtime not verified
+1036,237,201,202,202,1086,ShopFlag,client npc.ini,16,none found,none found,backup only; runtime not verified
+1036,237,205,201,201,1086,ShopFlag,client npc.ini,16,none found,none found,backup only; runtime not verified
+1036,237,209,200,200,1086,ShopFlag,client npc.ini,16,none found,none found,backup only; runtime not verified
+1036,237,213,199,199,1086,ShopFlag,client npc.ini,16,none found,none found,backup only; runtime not verified
+1036,237,217,198,198,1086,ShopFlag,client npc.ini,16,none found,none found,backup only; runtime not verified
+1036,240,249,300000,300000,7624,Shelby,client npc.ini,2,external file exists,external file exists,backup only; runtime not verified
+1036,240,256,2065,2065,1432,GemComposer,client npc.ini,35,external file exists,external file exists,backup only; runtime not verified
+1036,242,242,5004,5004,4294,MillionaireLee,client npc.ini,2,external file exists,external file exists,backup only; runtime not verified
+1036,244,150,8233,8233,7790,HeavenlyMaster,client npc.ini,2,external file exists,external file exists,backup only; runtime not verified
+1036,252,242,3381,3381,2410,SurgeonMiracle,client npc.ini,2,external file exists,external file exists,backup only; runtime not verified
+1036,262,174,221,221,1086,ShopFlag,client npc.ini,16,none found,none found,backup only; runtime not verified
+1036,262,178,220,220,1086,ShopFlag,client npc.ini,16,none found,none found,backup only; runtime not verified
+1036,262,182,219,219,1086,ShopFlag,client npc.ini,16,none found,none found,backup only; runtime not verified
+1036,262,186,218,218,1086,ShopFlag,client npc.ini,16,none found,none found,backup only; runtime not verified
+1036,262,190,217,217,1086,ShopFlag,client npc.ini,16,none found,none found,backup only; runtime not verified
+1036,262,194,216,216,1086,ShopFlag,client npc.ini,16,none found,none found,backup only; runtime not verified
+1036,262,198,215,215,1086,ShopFlag,client npc.ini,16,none found,none found,backup only; runtime not verified
+1036,262,202,214,214,1086,ShopFlag,client npc.ini,16,none found,none found,backup only; runtime not verified
+1036,262,206,213,213,1086,ShopFlag,client npc.ini,16,none found,none found,backup only; runtime not verified
+1036,262,210,212,212,1086,ShopFlag,client npc.ini,16,none found,none found,backup only; runtime not verified
+1036,262,214,211,211,1086,ShopFlag,client npc.ini,16,none found,none found,backup only; runtime not verified
+1036,262,218,210,210,1086,ShopFlag,client npc.ini,16,none found,none found,backup only; runtime not verified
+1036,269,174,122,122,1086,ShopFlag,client npc.ini,16,none found,none found,backup only; runtime not verified
+1036,269,178,197,197,1086,ShopFlag,client npc.ini,16,none found,none found,backup only; runtime not verified
+1036,269,182,196,196,1086,ShopFlag,client npc.ini,16,none found,none found,backup only; runtime not verified
+1036,269,186,194,194,1086,ShopFlag,client npc.ini,16,none found,none found,backup only; runtime not verified
+1036,269,190,193,193,1086,ShopFlag,client npc.ini,16,none found,none found,backup only; runtime not verified
+1036,269,194,192,192,1086,ShopFlag,client npc.ini,16,none found,none found,backup only; runtime not verified
+1036,269,198,191,191,1086,ShopFlag,client npc.ini,16,none found,none found,backup only; runtime not verified
+1036,269,202,190,190,1086,ShopFlag,client npc.ini,16,none found,none found,backup only; runtime not verified
+1036,269,206,189,189,1086,ShopFlag,client npc.ini,16,none found,none found,backup only; runtime not verified
+1036,269,210,188,188,1086,ShopFlag,client npc.ini,16,none found,none found,backup only; runtime not verified
+1036,269,214,187,187,1086,ShopFlag,client npc.ini,16,none found,none found,backup only; runtime not verified
+1036,269,218,186,186,1086,ShopFlag,client npc.ini,16,none found,none found,backup only; runtime not verified
+1036,291,200,350050,350050,8460,CelestialTao,client npc.ini,2,none found,none found,backup only; runtime not verified
+1036,293,220,3600,3600,2160,Alex,client npc.ini,2,external file exists,external file exists,backup only; runtime not verified
+1036,298,217,300500,300500,8366,Eternity,client npc.ini,2,compiled case exists,compiled case exists,backup only; runtime not verified
+1036,299,212,7538,7538,7780,RefineryStabilizer,client npc.ini,38,external file exists,external file exists,backup only; runtime not verified
+1036,305,219,7935,7935,9186,NameRegistrar,client npc.ini,32,external file exists,external file exists,backup only; runtime not verified
+1036,320,224,35016,35016,6680,WuxingOven,client npc.ini,8,external file exists,external file exists,backup only; runtime not verified
+1036,320,228,35015,35015,6690,BlessedGreatMaster,client npc.ini,36,external file exists,external file exists,backup only; runtime not verified
+1038,38,94,4460,4460,6640,8thFlameStone,client npc.ini,2,external file exists,external file exists,backup only; runtime not verified
+1038,56,56,101633,819,8150,BeastGuard,client npc.ini,2,none found,none found,backup only; runtime not verified
+1038,62,59,4462,4462,6660,10thFlameStone,client npc.ini,2,external file exists,external file exists,backup only; runtime not verified
+1038,115,53,4457,4457,6610,5thFlameStone,client npc.ini,2,external file exists,external file exists,backup only; runtime not verified
+1038,136,182,4459,4459,6630,7thFlameStone,client npc.ini,2,external file exists,external file exists,backup only; runtime not verified
+1038,194,168,4456,4456,6600,4thFlameStone,client npc.ini,2,external file exists,external file exists,backup only; runtime not verified
+1038,236,291,4455,4455,6590,3rdFlameStone,client npc.ini,2,external file exists,external file exists,backup only; runtime not verified
+1038,316,378,4458,4458,6620,6thFlameStone,client npc.ini,2,external file exists,external file exists,backup only; runtime not verified
+1038,317,270,4454,4454,6580,2ndFlameStone,client npc.ini,2,external file exists,external file exists,backup only; runtime not verified
+1038,331,338,101617,815,1457,GuildConductor1,client npc.ini,2,external file exists,none found,backup only; runtime not verified
+1038,339,338,101615,816,1467,GuildConductor2,client npc.ini,2,external file exists,none found,backup only; runtime not verified
+1038,348,320,101611,818,1487,GuildConductor4,client npc.ini,2,external file exists,none found,backup only; runtime not verified
+1038,348,329,101613,817,1477,GuildConductor3,client npc.ini,2,external file exists,none found,backup only; runtime not verified
+1038,354,345,7000,7000,1131,GuildGateKeeper,client npc.ini,2,external file exists,external file exists,backup only; runtime not verified
+1039,222,220,600075,600075,6440,BoxerHuang,client npc.ini,2,external file exists,external file exists,backup only; runtime not verified
+1040,382,178,3020,3020,2097,LevelFive,database,2,none found,none found,backup only; runtime not verified
+1040,384,176,3021,3021,2097,LevelFive,database,2,none found,none found,backup only; runtime not verified
+1040,386,174,3022,3022,2097,LevelFive,database,2,none found,none found,backup only; runtime not verified
+1040,388,172,3023,3023,2097,LevelFive,database,2,none found,none found,backup only; runtime not verified
+1040,390,170,3024,3024,2097,LevelFive,database,2,none found,none found,backup only; runtime not verified
+1040,425,221,3015,3015,2047,LevelFour,database,2,none found,none found,backup only; runtime not verified
+1040,427,219,3016,3016,2047,LevelFour,database,2,none found,none found,backup only; runtime not verified
+1040,429,217,3017,3017,2047,LevelFour,database,2,none found,none found,backup only; runtime not verified
+1040,431,215,3018,3018,2047,LevelFour,database,2,none found,none found,backup only; runtime not verified
+1040,433,213,3019,3019,2047,LevelFour,database,2,none found,none found,backup only; runtime not verified
+1040,481,277,3010,3010,5287,LevelThree,database,2,none found,none found,backup only; runtime not verified
+1040,483,275,3011,3011,5287,LevelThree,database,2,none found,none found,backup only; runtime not verified
+1040,485,273,3012,3012,5287,LevelThree,database,2,none found,none found,backup only; runtime not verified
+1040,487,271,3013,3013,5287,LevelThree,database,2,none found,none found,backup only; runtime not verified
+1040,489,269,3014,3014,5287,LevelThree,database,2,none found,none found,backup only; runtime not verified
+1040,531,326,3005,3005,5297,LevelTwo,database,2,none found,none found,backup only; runtime not verified
+1040,533,324,3006,3006,5297,LevelTwo,database,2,none found,none found,backup only; runtime not verified
+1040,535,322,3007,3007,5297,LevelTwo,database,2,none found,none found,backup only; runtime not verified
+1040,537,320,3008,3008,5297,LevelTwo,database,2,none found,none found,backup only; runtime not verified
+1040,539,318,3009,3009,5297,LevelTwo,database,2,none found,none found,backup only; runtime not verified
+1040,584,380,3000,3000,2047,LevelOne,database,2,none found,none found,backup only; runtime not verified
+1040,586,378,3001,3001,2047,LevelOne,database,2,none found,none found,backup only; runtime not verified
+1040,588,376,3003,3003,2047,LevelOne,database,2,none found,none found,backup only; runtime not verified
+1040,590,374,3002,3002,2047,LevelOne,database,2,none found,none found,backup only; runtime not verified
+1040,592,372,3004,3004,2047,LevelOne,database,2,none found,none found,backup only; runtime not verified
+1351,487,371,1339,1339,100,Blacksmith,client npc.ini,2,external file exists,external file exists,backup only; runtime not verified
+1352,670,466,1340,1340,100,Blacksmith,client npc.ini,2,external file exists,external file exists,backup only; runtime not verified
+1353,788,546,1341,1341,100,Blacksmith,client npc.ini,2,external file exists,external file exists,backup only; runtime not verified
+1354,901,618,1342,1342,100,Blacksmith,client npc.ini,2,external file exists,external file exists,backup only; runtime not verified
+1511,38,35,3117,3117,61,TrojanStar,client npc.ini,26,none found,none found,backup only; runtime not verified
+1616,51,52,5050,5050,50000,WaitingAdmin,database,2,external file exists,external file exists,backup only; runtime not verified
+1858,52,60,6298,6298,6807,CasinoHostess,client npc.ini,2,external file exists,external file exists,backup only; runtime not verified
+1858,52,64,7762,7762,80,Warehouseman,client npc.ini,3,none found,none found,backup only; runtime not verified
+1860,52,60,6299,6299,6807,CasinoHostess,client npc.ini,2,external file exists,external file exists,backup only; runtime not verified
+2002,83,132,1614,1614,6890,BlueMouse,client npc.ini,2,external file exists,external file exists,backup only; runtime not verified
+2054,383,454,102063,3011924,1487,GuildConductor4,client npc.ini,15,external file exists,none found,backup only; runtime not verified
+2054,387,460,7764,7764,9787,[ Bosses Sender ],client npc.ini,2,none found,none found,backup only; runtime not verified
+6000,28,68,4542,4542,8737,Confiscator,client npc.ini,2,external file exists,external file exists,backup only; runtime not verified
+6000,31,68,1000,1000,3331,CPAdmin,client npc.ini,2,external file exists,external file exists,backup only; runtime not verified
+6000,35,69,42,42,380,Warden,client npc.ini,2,external file exists,external file exists,backup only; runtime not verified
+6000,39,66,1001,1001,1067,PrizeOfficer,client npc.ini,2,external file exists,external file exists,backup only; runtime not verified
