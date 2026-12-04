@@ -1,0 +1,8 @@
+# Native5987 death / ghost / revive live defect
+
+Active WorldSpawn SHA256 692DAB754581223C4C80A14D4EEF2E1369320715E981CDCB42C7CB55C4DC90B5 verified locally.
+Owner screenshot: ghost model and revive countdown visible at map 1002 (149,372), owner reports immobility and Revive button not functioning. Cause of damage, ordinary monster combat and Revive Here are unverified.
+Live log shows repeated native walk shapes with matching UID and ready=True, mode=0, followed by position saves at (149,372) and disconnect.
+PacketHandler.cs HandleNativeJump and case 10005 explicitly reject Health==0. Player.Kill sets Dead and Ghost flags and schedules ToGhost after 2 seconds; ToGhost sets transformation only if still dead. Map.Translate retains distance and collision checks.
+Legacy DataAction.Revive=94 and handler exist; native action dispatch only accepts login actions 74..78/96 plus explicit completion, away and jump branches; action 94 is excluded. Canyon reference corroborates action 94 but pinned 5987 actual request and subtype remain unverified. Existing legacy handler attaches revive protection before checking alive/time; native adaptation should validate before any mutation. Preserve authenticated session, ghost-only movement, collision and timing, server-selected respawn, cooldown and revive protection; no paid Revive Here implementation until independently qualified.
+No source, DB, runtime or launcher changes. Next prioritize death recovery before NPC interaction; test premature/duplicate revive, living-character requests, movement while dead vs ghost, valid revival, map transition and relog persistence.
