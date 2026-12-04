@@ -19,3 +19,9 @@
 -- MySQL DDL auto-commits: if only one column succeeds, keep runtime disabled; reconcile explicitly, never blindly rerun.
 -- Verify row counts unchanged and both columns NULL after initial cutover; do not set default 0.
 -- Rollback only from a reviewed backup/reconciliation plan; never drop marker after any successful claim.
+
+-- Additional account lifecycle gate 2026-12-04: require a full single-column UNIQUE/PRIMARY UID index;
+-- the historical (UID,username) composite key is insufficient. Inspect aggregate duplicate UID/name counts first.
+-- No automatic deduplication, UID reassignment or unique-index migration approved here.
+-- Existing legacy provisioners are source-gated for marker schemas; do not run stale binaries after cutover.
+-- No automatic provisioning eligibility until account UID non-reuse and restore reconciliation are proven.
