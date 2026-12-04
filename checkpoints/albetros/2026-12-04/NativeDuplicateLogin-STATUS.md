@@ -6,7 +6,7 @@ Desktop Commander reported Ambaroski and Conquer5517test offline. Current Window
 
 ## Candidate
 - NativeDuplicateLoginGate.cs: bounded, owner-reference-bound confirmation; monotonic 30-second expiry; no credentials/tokens stored; one-use consumption.
-- NativeDuplicateLoginGateFixture.cs: 26 assertions authored, not executed. The fixture covers first attempt rejection, expiration, owner changes, cleanup, capacity and concurrency.
+- NativeDuplicateLoginGateFixture.cs: 25 assertions authored, not executed. The fixture covers first attempt rejection, expiration, owner changes, cleanup, capacity and concurrency.
 - Source commit 85033855a77ab75d9c86bc7c09d302207b360f92; fixture commit 7f8008371ed9e6da2f2b3aae8707065037836714.
 
 ## Integration gates
