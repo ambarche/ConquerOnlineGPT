@@ -1,0 +1,267 @@
+diff --git a/Albetros.Game/Database/Database.cs b/Albetros.Game/Database/Database.cs
+index e7fc6ad..e764b9d 100644
+--- a/Albetros.Game/Database/Database.cs
++++ b/Albetros.Game/Database/Database.cs
+@@ -749,11 +749,63 @@ namespace Albetros.Game
+             if (Convert.ToInt64(c.ExecuteScalar()) != 1) throw new InvalidOperationException("Currency readback mismatch");
+         }
+ 
++        // Existing currency transaction also owns paid NPC skill/location persistence.
++        internal sealed class PaidNpcService
++        {
++            internal readonly uint Map, PreviousMap, Cost;
++            internal readonly ushort X, Y, Skill;
++            internal PaidNpcService(uint map, ushort x, ushort y, uint previous, uint cost)
++            { Map=map; X=x; Y=y; PreviousMap=previous; Cost=cost; }
++            internal PaidNpcService(ushort skill, uint cost) { Skill=skill; Cost=cost; }
++            internal bool Valid
++            {
++                get
++                {
++                    if (Skill != 0) return Map == 0 && PreviousMap == 0 && X == 0 && Y == 0 &&
++                        ((Skill == 7001 && Cost == 50000) || (Skill == 7002 && Cost == 100000) ||
++                         (Skill == 7003 && Cost == 1000000));
++                    return (Map == 1037 && X == 330 && Y == 339 && Cost == 100) ||
++                        (Map == 1005 && X == 51 && Y == 71 && Cost == 100) ||
++                        (Map == 1039 && X == 217 && Y == 215 && Cost == 15000);
++                }
++            }
++        }
++        private static void WritePaidNpcService(System.Data.IDbCommand c, uint owner, PaidNpcService service)
++        {
++            c.Parameters.Clear();
++            BindItemParameter(c, "@owner", owner);
++            if (service.Skill != 0)
++            {
++                BindItemParameter(c, "@skill", service.Skill);
++                c.CommandText = "SELECT COUNT(*) FROM Skills WHERE Owner=@owner AND ID=@skill";
++                if (Convert.ToInt64(c.ExecuteScalar()) != 0) throw new InvalidOperationException("Skill already persisted");
++                c.CommandText = "INSERT INTO Skills (Owner,ID,Level,Exp) VALUES (@owner,@skill,0,0)";
++                if (c.ExecuteNonQuery() != 1) throw new InvalidOperationException("Skill insert failed");
++                c.CommandText = "SELECT COUNT(*) FROM Skills WHERE Owner=@owner AND ID=@skill AND Level=0 AND Exp=0";
++                if (Convert.ToInt64(c.ExecuteScalar()) != 1) throw new InvalidOperationException("Skill readback failed");
++                c.CommandText = "SELECT COUNT(*) FROM Skills WHERE Owner=@owner AND ID=@skill";
++                if (Convert.ToInt64(c.ExecuteScalar()) != 1) throw new InvalidOperationException("Duplicate skill");
++            }
++            else
++            {
++                BindItemParameter(c, "@map", service.Map);
++                BindItemParameter(c, "@previous", service.PreviousMap);
++                BindItemParameter(c, "@x", service.X);
++                BindItemParameter(c, "@y", service.Y);
++                c.CommandText = "UPDATE Characters SET Map=@map,PreviousMap=@previous,X=@x,Y=@y WHERE UID=@owner";
++                c.ExecuteNonQuery();
++                c.CommandText = "SELECT COUNT(*) FROM Characters WHERE UID=@owner AND Map=@map AND PreviousMap=@previous AND X=@x AND Y=@y";
++                if (Convert.ToInt64(c.ExecuteScalar()) != 1) throw new InvalidOperationException("Paid destination readback failed");
++            }
++        }
++
+         internal static ItemMoveResult ExecuteCurrencyTransaction(System.Data.IDbConnection connection,
+-            uint owner, uint oldMoney, uint oldCp, uint money, uint cp, Func<bool> owns)
++            uint owner, uint oldMoney, uint oldCp, uint money, uint cp, Func<bool> owns, PaidNpcService service = null)
+         {
+             if (connection == null || owner == 0 || owns == null || !owns() ||
+-                !ValidNativeCurrency(oldMoney, oldCp) || !ValidNativeCurrency(money, cp))
++                !ValidNativeCurrency(oldMoney, oldCp) || !ValidNativeCurrency(money, cp) ||
++                (service != null && (!service.Valid || oldMoney <= service.Cost ||
++                 money != oldMoney - service.Cost || cp != oldCp)))
+                 return ItemMoveResult.Rejected;
+             System.Data.IDbTransaction tx = null;
+             bool committing = false;
+@@ -763,8 +815,10 @@ namespace Albetros.Game
+                 using (var c = connection.CreateCommand())
+                 {
+                     c.CommandTimeout = 5;
+-                    c.CommandText = "SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND LOWER(TABLE_NAME)='characters' AND ENGINE='InnoDB'";
+-                    if (Convert.ToInt64(c.ExecuteScalar()) != 1) return ItemMoveResult.Rejected;
++                    bool skill = service != null && service.Skill != 0;
++                    c.CommandText = "SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND LOWER(TABLE_NAME) " +
++                        (skill ? "IN ('characters','skills')" : "='characters'") + " AND ENGINE='InnoDB'";
++                    if (Convert.ToInt64(c.ExecuteScalar()) != (skill ? 2 : 1)) return ItemMoveResult.Rejected;
+                     tx = connection.BeginTransaction(System.Data.IsolationLevel.Serializable);
+                     c.Transaction = tx;
+                     BindItemParameter(c, "@owner", owner);
+@@ -772,6 +826,7 @@ namespace Albetros.Game
+                     LockCurrencySnapshot(c, change);
+                     if (!owns()) throw new InvalidOperationException("Currency owner changed");
+                     WriteCurrencySnapshot(c, change);
++                    if (service != null) WritePaidNpcService(c, owner, service);
+                 }
+                 if (!owns()) throw new InvalidOperationException("Currency owner changed before commit");
+                 committing = true;
+diff --git a/Albetros.Game/Handlers/Npc.cs b/Albetros.Game/Handlers/Npc.cs
+index 0000a80..b67bc57 100644
+--- a/Albetros.Game/Handlers/Npc.cs
++++ b/Albetros.Game/Handlers/Npc.cs
+@@ -84,6 +84,9 @@ namespace Albetros.Game
+         {
+             switch (npc)
+             {
++                case 1010: return "A10551B493AC00C00C030CD2230C621D1CB876AC05C09CB72D6FAF1A161AC79F";
++                case 5322: return "0D9DAF97D8DA809C1A7AB98D0AEEC64525B893637FA0FF3D31E095155043887A";
++                case 5600: return "443894F7297AE4555DADD3FDC18201CE08F357311A00E6AE6618B7A917D2239B";
+                 case 2065: return "223FCEF9CAC96357C7678ADCE6913DEEF3475611158897E542E0DA1725AFA1B9";
+                 case 2071: return "F77A8B2D25F4D8EAB9130851FF1C1D14CC26C5A331C69D89448453A3006CC1AC";
+                 case 5004: return "D1BEB6124A3E34A103F3ACD92BAB1A11DD5D8AF4A1F3214FAD0726B5FFD63BF0";
+@@ -125,6 +128,14 @@ namespace Albetros.Game
+                         denied.AddTextLine("This exchange is not currently available.");
+                         denied.AddOption("Thanks", 255); denied.SendFinal(); return;
+                     }
++                    if (Player.IsNativePaidNpcOption(npcID, linkBack))
++                    {
++                        bool done = user.TryNativePaidNpcService(npcID, linkBack);
++                        if (!user.CanAcceptSessionInput() || (done && npcID != 5600)) return;
++                        var servicePage = new NpcTalk(user, npcID == 5600 ? (byte)203 : (byte)20);
++                        servicePage.AddTextLine(done ? "Skill learned." : "This service could not be completed.");
++                        servicePage.AddOption("Thanks", 255); servicePage.SendFinal(); return;
++                    }
+                     if (Player.IsNativeNpcRecipeOption(npcID, linkBack))
+                     {
+                         bool done = user.TryNativeNpcRecipe(npcID, linkBack);
+@@ -134,7 +145,8 @@ namespace Albetros.Game
+                             "This exchange could not be completed. Check your materials and inventory.");
+                         page.AddOption("Thanks", 255); page.SendFinal(); return;
+                     }
+-                    if (linkBack != 0 && !(npcID == 5004 && linkBack == 1)) return;
++                    if (linkBack != 0 && !(npcID == 5004 && linkBack == 1) &&
++                        !(npcID == 5322 && linkBack >= 1 && linkBack <= 4)) return;
+                     // Execute only the exact verified bytes for the original read-only menu.
+                     using (var scriptReader = new StreamReader(new MemoryStream(script)))
+                         code = scriptReader.ReadToEnd();
+diff --git a/Albetros.Game/Objects/Player.cs b/Albetros.Game/Objects/Player.cs
+index 7c0bd7f..307a32b 100644
+--- a/Albetros.Game/Objects/Player.cs
++++ b/Albetros.Game/Objects/Player.cs
+@@ -371,7 +371,7 @@ namespace Albetros.Game
+         }
+ 
+         // persistenceGate protects calculation, commit and publication.
+-        private Database.ItemMoveResult CommitNativeCurrency(uint money, uint cp)
++        private Database.ItemMoveResult CommitNativeCurrency(uint money, uint cp, Database.PaidNpcService service = null)
+         {
+             Func<bool> owns = () => UsesNative5987Game && nativeCurrencyLoaded && FinishedLogin &&
+                 OwnsSession() && CanAcceptSessionInput() && !Kernel.ShutdownRequested;
+@@ -383,7 +383,7 @@ namespace Albetros.Game
+                 var cs = new MySql.Data.MySqlClient.MySqlConnectionStringBuilder((string)MySqlHandler.Connections.Argument);
+                 cs.ConnectionTimeout = 5;
+                 using (var c = new MySql.Data.MySqlClient.MySqlConnection(cs.ConnectionString))
+-                    result = Database.ExecuteCurrencyTransaction(c, UID, oldMoney, oldCp, money, cp, owns);
++                    result = Database.ExecuteCurrencyTransaction(c, UID, oldMoney, oldCp, money, cp, owns, service);
+             }
+             catch (Exception) { result = Database.ItemMoveResult.Indeterminate; }
+             if (result == Database.ItemMoveResult.Committed)
+@@ -394,6 +394,27 @@ namespace Albetros.Game
+                 {
+                     _money = money;
+                     _cp = cp;
++                    if (service != null)
++                    {
++                        try
++                        {
++                            if (service.Skill != 0)
++                            {
++                                var skill = new Structures.ProficiencySpellStructure(service.Skill, 0, 0);
++                                Skills.Add(skill.ID, skill);
++                                Send(Packet.SendSpell.Create(skill));
++                            }
++                            else
++                            {
++                                PreviousMap = service.PreviousMap;
++                                if (!ChangeMapCore(service.X, service.Y, service.Map, true) ||
++                                    Map == null || Map.ID != service.Map || X != service.X || Y != service.Y ||
++                                    !object.ReferenceEquals(Map.Search(UID), this))
++                                    result = Database.ItemMoveResult.Indeterminate;
++                            }
++                        }
++                        catch (Exception) { result = Database.ItemMoveResult.Indeterminate; }
++                    }
+                 }
+             }
+             if (result == Database.ItemMoveResult.Indeterminate)
+@@ -1489,6 +1510,49 @@ namespace Albetros.Game
+             return done;
+         }
+ 
++        internal static bool IsNativePaidNpcOption(uint npc, uint option)
++        {
++            return (npc == 1010 && (option == 1 || option == 2)) ||
++                (npc == 5322 && option == 5) || (npc == 5600 && option >= 1 && option <= 3);
++        }
++        internal bool TryNativePaidNpcService(uint npc, uint option)
++        {
++            if (!IsNativePaidNpcOption(npc, option)) return false;
++            return RunNativeNpcItemMutation(npc, () =>
++            {
++                lock (persistenceGate)
++                {
++                    if (!nativeCurrencyLoaded || !OwnsSession() || !Kernel.ExclusiveItemWorldBoundaryHeld) return false;
++                    Database.PaidNpcService service;
++                    if (npc == 5600)
++                    {
++                        ushort id = (ushort)(7000 + option);
++                        uint cost = option == 1 ? 50000u : option == 2 ? 100000u : 1000000u;
++                        if (Skills.ContainsKey(id) || !SpellTable.SpellInformations.ContainsKey(id) ||
++                            !SpellTable.SpellInformations[id].ContainsKey(0)) return false;
++                        service = new Database.PaidNpcService(id, cost);
++                    }
++                    else
++                    {
++                        uint map = npc == 5322 ? 1039u : option == 1 ? 1037u : 1005u;
++                        ushort x = (ushort)(npc == 5322 ? 217 : option == 1 ? 330 : 51);
++                        ushort y = (ushort)(npc == 5322 ? 215 : option == 1 ? 339 : 71);
++                        if (Map == null || Map.DynamicID != Map.ID ||
++                            !Kernel.DmapHandler.Maps.ContainsKey((int)map) ||
++                            !Kernel.DmapHandler.Maps[(int)map].Check(x,y) || !Kernel.CQMAP.ContainsKey(map))
++                            return false;
++                        uint previous = PreviousMap;
++                        if (!Kernel.CQMAP[map].ContainsFlag(MapTypeFlags.RecordDisable)) previous = map;
++                        else if (Kernel.CQMAP.ContainsKey(MapID) && !Kernel.CQMAP[MapID].ContainsFlag(MapTypeFlags.RecordDisable))
++                            previous = MapID;
++                        service = new Database.PaidNpcService(map,x,y,previous,npc == 5322 ? 15000u : 100u);
++                    }
++                    return _money > service.Cost &&
++                        CommitNativeCurrency(_money - service.Cost, _cp, service) == Database.ItemMoveResult.Committed;
++                }
++            });
++        }
++
+         internal static bool IsNativeNpcRecipeOption(uint npc, uint option)
+         {
+             return ((npc == 2065 || npc == 2071) && (option == 1 || option == 2)) ||
+@@ -4130,6 +4194,10 @@ namespace Albetros.Game
+             return false;
+         }
+         public bool ChangeMap (ushort x, ushort y, uint map)
++        { return ChangeMapCore(x, y, map, false); }
++
++        // Paid service publication must not repeat the committed position write.
++        private bool ChangeMapCore(ushort x, ushort y, uint map, bool positionCommitted)
+         {
+             if (StatusSet.ContainsKey(StatusType.ReviveProtection))
+                 DetachStatus(StatusType.ReviveProtection);
+@@ -4140,7 +4208,7 @@ namespace Albetros.Game
+             if(Kernel.DmapHandler.Maps.ContainsKey((int)map))
+                 if (Kernel.DmapHandler.Maps[(int)map].Check(x, y))
+                 {
+-                    if (Kernel.CQMAP.ContainsKey(map))
++                    if (!positionCommitted && Kernel.CQMAP.ContainsKey(map))
+                     {
+                         var toSend = Kernel.CQMAP[map];
+                         if (toSend.ContainsFlag(MapTypeFlags.RecordDisable))    //NEW map != save 
+@@ -4182,14 +4250,14 @@ namespace Albetros.Game
+                         Data4 = 0,
+                         Data5 = 0,
+                     });
+-                    Map.Remove(this, true);
++                    if (!Map.Remove(this, true) && positionCommitted) return false;
+                     MapID = map;
+                     X = x;
+                     Y = y;
+                     Action = ConquerAction.None;
+                     if (!Kernel.Maps.ContainsKey(MapID))
+                         Kernel.Maps.Add(MapID, new Map(MapID, MapID));
+-                    Kernel.Maps[MapID].Insert(this);
++                    if (!Kernel.Maps[MapID].Insert(this) && positionCommitted) return false;
+                     if (Kernel.CQMAP.ContainsKey(Map.ID))
+                     {
+                         var toSend = Kernel.CQMAP[Map.ID];
