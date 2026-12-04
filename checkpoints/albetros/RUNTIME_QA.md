@@ -310,6 +310,19 @@ Patch 008ed502c7e2d9d521d4d626c7ce4e8c6e36d79c; fixtures 8a97bfd105dce83b3794bab
 | SRV-EQ-07 | Alternate gear swap is all-or-none, handles empty main and rejects stale or invalid pairs | NOT_READY | Confirm cross-slot/gameplay eligibility and native wire admission |
 | SRV-EQ-08 | Reconnect/save preserves committed position and durability; no stale overwrite or retry | NOT_READY | Real provider and integrated lifecycle |
 
+## Native5987 Ground escrow — INTEGRATED candidate source (2026-12-04)
+
+Patch c5e421f8855c2db9ed25a77d5866ae82e1cfb59f; fixture 287aaeb620f6730dec847a40b3ce862bb20d58b8; candidate SQL migration 1a3a20264432d4dac5f6a07c7acfb704341268f1. Existing ItemPositionMove transaction retains original Items row and attributes with Owner=0, Position=0 and inserts exact GroundItemEscrow metadata in same commit. Missing InnoDB table or failed receipt write rejects and retains owner. Existing InventoryWrite transaction claims the exact item UID by transferring ownership and consuming receipt atomically, checks inventory capacity, expected item fields and loot timing. Player candidate pickup uses exclusive world boundary, exact map/object identity, distance, expiry, loot authorization, existing currency/inventory owners and a settlement-pending fence; native1101 explicitly rejected pending wire qualification. Legacy pickup cannot consume escrow or pending ground. No duplicate item table. Existing 50-second lifetime and 20-second loot protection preserved; expired metadata/items retained for recovery, not automatically destroyed. Automatic startup rehydrate, expiration settlement, actual schema/FK and UID allocation checks, refinery/artifact stale snapshot coverage, cross-client pickup, NPC/event writers and wire admission remain open. Ground rows survive DB commit/map publication failure by design; this is NOT complete crash recovery or release-ready gameplay. Migration NOT executed. 18/18 new extracted-method provider-double checks PASS; executable SHA256 9826661DE218F1964C01E39F5F3A9E2519BDFD180722C46BE05B7FF7F6BF0E7D. Actual Player pickup/map integration not tested in this fixture. No full build, real MySQL, live DB change or deployment. Existing binaries unchanged; prior 630 recorded checks retained, not rerun. Affected shared position/inventory/death checks require integrated acceptance.
+
+| Stable ID | Expected outcome | Runtime result | Notes |
+|---|---|---|---|
+| GROUND-TX-01 | Drop preserves original UID and attributes in escrow; missing schema or failed receipt write retains original owner | NOT_READY | Authorized migration and real provider |
+| GROUND-TX-02 | Authorized pickup transfers same UID and consumes receipt once; replay/stale/full inventory rejected | NOT_READY | Native1101 contract, actual map, cross-client compatibility |
+| GROUND-TX-03 | Failed write/readback rolls back ownership and receipt; unknown result quarantines | NOT_READY | Actual MySQL fault injection |
+| GROUND-TX-04 | Restart and map-publication failure recover escrow without duplication; expiry settles according to approved rules | NOT_READY | Rehydrate/expiry implementation outstanding |
+| GROUND-TX-05 | Monster item/currency pickup commits before removal and cannot replay after publication error | NOT_READY | Player/map tests, native1101 codec and concurrency |
+| GROUND-TX-06 | Legacy clients never claim escrow via queued legacy path; ordinary legacy ground behavior unchanged | NOT_READY | Shared-world acceptance and writer migration |
+
 ## Open defects / planned implementation (not new test-ready claims)
 
 | Stable ID | Expected future runtime check | Prior evidence / readiness |
@@ -372,3 +385,5 @@ Split these into individual stable subtests when their implementation lands. Pre
 - Socket/Upgrade/Repair attribute transaction candidate integrated; 24/24 new isolated checks PASS; SOCK-TX-01..03, UP-TX-01..02, REP-TX-01..02, ATTR-TX-01..02 NOT_READY. Native1027 legacy route rejected. Shared transaction changed; runtime gates retained.
 
 - Server Equipment candidate source integrated; 35/35 new isolated checks PASS; SRV-EQ-01..08 NOT_READY. Ground publication is not crash-durable, remaining owner/packet/build gates unchanged.
+
+- Ground escrow candidate integrated; 18/18 new isolated checks PASS; GROUND-TX-01..06 NOT_READY. Schema not applied, automatic recovery and expiration settlement pending. Native1101 remains closed.
