@@ -199,6 +199,18 @@ Source patch 26efeaeeb2cc2bf2e11ed14fc5a957df76c6ac0e; fixture 7409f5b5e1b507793
 | ITEM-PERSIST-05 | Indeterminate commit/rollback quarantines input, prevents retry and blocks stale snapshot save | NOT_READY | Verify explicit reconciliation and cleanup lifecycle |
 | ITEM-PERSIST-06 | Migrated native inventory paths no longer enqueue SQL; legacy gameplay and caller effects retain consistency | NOT_READY | Audit remaining queue and NHibernate writers; integrated regression |
 
+### Native warehouse mutation acknowledgments and owned durability persistence — source integrated
+
+Patch 215ce00bdee650c586629c213e5df5469189e96d; fixture bfb6c9368ccc564ae697ef5580c8b31ffc221a2d; pinned static evidence d4f179a048f4b4fab5867e519f3dcdd67cd40c75. Native client hash 2108607E86735C49F5FEA050F045A2373C9F9038762AC8499DA4702F98978916. Receiver 0x7BD3C5 dispatches action 1 to 0x7BD6CA (nonzero count +20; first item record +24, quantity +72 and durability +74/+76); action 2 to 0x7BD68C (UID +16, calls 0x75338A). Candidate acknowledgment 80-byte body/88 total, action 1 one existing record, action 2 zero records and UID +16. Canonical response length and runtime rendering remain unverified. MoveNative pre-encodes acknowledgment and inventory add/remove response, sends only after acknowledged commit and memory publication, no repeated full list. DispatchNativeWarehouseMutation remains not admitted from case 1102 because remaining legacy queued position/owner/attribute writers are not migrated. Native logout and SaveForShutdown now use synchronous owner/UID/position-scoped Dura transaction for existing left-hand weapon persistence; verifies InnoDB, owner row, item row, exact write/readback and ownership through commit; unchanged value checked from actual owner row. Indeterminate result marks item uncertainty; unsuccessful save fails cleanup receipt or shutdown save. Legacy logout uses historical Dura column instead of Durability but remains queued. Other equipment/attribute writers, trade and shop atomicity remain open. Static 1009 constructor 0x75A011 and call sites 0x7445BD/0x7466CC (action 4), 0x744E19 (action 6) inspected; fixed shape/arguments consistent with known header; no inbound admission, full equipment semantics and DisplayGears unqualified. Exact-method fixtures with provider/domain doubles 29/29 PASS. No live database execution, full integrated build or deployment. Prior source changes retained.
+
+| Stable ID | Expected outcome | Runtime result | Notes |
+|---|---|---|---|
+| WH-07 | Deposit acknowledgment adds exactly one stored record and removes inventory item only after commit | NOT_READY | Pending writer migration, 1102 admission, integrated build |
+| WH-08 | Withdraw acknowledgment removes exact stored UID and adds inventory item after commit | NOT_READY | Pending writer migration and actual native framing/ordering test |
+| WH-09 | Rejected or uncertain transaction emits no successful mutation acknowledgment | NOT_READY | Isolated DB fault injection and admitted dispatcher |
+| ITEM-DURA-01 | Native logout/shutdown persists the authoritative equipped left-hand durability before success | NOT_READY | Reviewed build, actual MySQL provider, relog test |
+| ITEM-DURA-02 | Stale owner, wrong position, failed write or uncertain commit cannot report successful cleanup/save | NOT_READY | Isolated DB fault injection; quarantine/reconciliation test |
+
 ## Open defects / planned implementation (not new test-ready claims)
 
 | Stable ID | Expected future runtime check | Prior evidence / readiness |
@@ -245,3 +257,5 @@ Split these into individual stable subtests when their implementation lands. Pre
 - Native ordered receive, gear load classification and exclusive warehouse mutation candidate applied; 33/33 isolated checks PASS. ITEM-DISP-01..02, ITEM-LOAD-01..02 and WH-05..06 appended NOT_READY. No new inbound mutations enabled, legacy SQL queues unmigrated, no integrated MSBuild/deployment/manual QA. Earlier results retained.
 
 - Native inventory add/remove and GM insert migrated to acknowledged owner-scoped transactions; 30/30 isolated checks PASS. ITEM-PERSIST-01..06 appended NOT_READY. Position/Owner queued writer migration and Native warehouse/gear admission remain incomplete. No production build, live DB changes, deployment or manual QA.
+
+- Warehouse mutation acknowledgment and Native equipped durability persistence source integrated; 29/29 isolated checks PASS, static acknowledgment evidence PASS; WH-07..09 and ITEM-DURA-01..02 appended NOT_READY. No new inbound mutation admission, full server build, live DB changes, deployment or manual QA. Remaining queued writers and trade/shop/equipment integration still incomplete.
