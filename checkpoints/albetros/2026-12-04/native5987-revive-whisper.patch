@@ -1,0 +1,196 @@
+diff --git a/Albetros.Game/Database/Database.cs b/Albetros.Game/Database/Database.cs
+index caa2f6c..64a80fe 100644
+--- a/Albetros.Game/Database/Database.cs
++++ b/Albetros.Game/Database/Database.cs
+@@ -367,6 +367,35 @@ namespace Albetros.Game
+ 
+             return count;
+         }
++        // Bound concurrent lookup work. A database failure is not a missing character.
++        private static readonly System.Threading.SemaphoreSlim whisperLookupSlots =
++            new System.Threading.SemaphoreSlim(4, 4);
++
++        internal static bool? NativeWhisperCharacterExists(string name)
++        {
++            if (String.IsNullOrWhiteSpace(name) || name.Length > 18) return false;
++            if (!whisperLookupSlots.Wait(0)) return null;
++            try
++            {
++                var cs = new MySql.Data.MySqlClient.MySqlConnectionStringBuilder(
++                    (string)MySqlHandler.Connections.Argument);
++                cs.ConnectionTimeout = 3;
++                using (var connection = new MySql.Data.MySqlClient.MySqlConnection(cs.ConnectionString))
++                {
++                    connection.Open();
++                    using (var command = connection.CreateCommand())
++                    {
++                        command.CommandTimeout = 3;
++                        command.CommandText = "SELECT 1 FROM Characters WHERE Name=@name LIMIT 1";
++                        command.Parameters.AddWithValue("@name", name);
++                        return command.ExecuteScalar() != null;
++                    }
++                }
++            }
++            catch (MySql.Data.MySqlClient.MySqlException) { return null; }
++            finally { whisperLookupSlots.Release(); }
++        }
++
+         public static bool NameExists(string name)
+         {
+             MySqlCommand command = new MySqlCommand(MySqlCommandType.SELECT);
+diff --git a/Albetros.Game/Objects/Player.cs b/Albetros.Game/Objects/Player.cs
+index d69b810..fb37934 100644
+--- a/Albetros.Game/Objects/Player.cs
++++ b/Albetros.Game/Objects/Player.cs
+@@ -1955,6 +1955,11 @@ namespace Albetros.Game
+                 killed != DateTime.MinValue && now >= killed && (now - killed).TotalSeconds >= 20;
+         }
+ 
++        internal static uint NativeCityReviveHealth(uint maxHealth)
++        {
++            return maxHealth;
++        }
++
+         internal bool TryNativeCityRevive(uint map, ushort x, ushort y)
+         {
+             lock (persistenceGate)
+@@ -1965,14 +1970,14 @@ namespace Albetros.Game
+                         Transformation, KilledAt, DateTime.Now)) return false;
+                 // Event-specific revival is not qualified for the native protocol.
+                 if (Map.DynamicID != Map.ID || Map.ID == 1038 || Map.ID == 2060) return false;
+-                if (!ChangeMap(x, y, map)) return false;
++                if (MaxHealth == 0 || MaxLife <= 0 || !ChangeMap(x, y, map)) return false;
+                 DelayedActions.RemoveAction(DelayedActionType.ToGhost);
+                 AttackPacket = null;
+                 RemoveFlag1(Effect1.Ghost);
+                 RemoveFlag1(Effect1.Dead);
+                 Transformation = 0;
+                 Stamina = MaxStamina;
+-                Health = 1;
++                Health = NativeCityReviveHealth(MaxHealth);
+                 AttachStatus(StatusType.ReviveProtection, 0, 5);
+                 UpdateBroadcastSet(true);
+                 CleanupStep("native_revive_save", SaveCore);
+diff --git a/Albetros.Game/Packet/PacketHandler.cs b/Albetros.Game/Packet/PacketHandler.cs
+index 55277ec..e1b93d4 100644
+--- a/Albetros.Game/Packet/PacketHandler.cs
++++ b/Albetros.Game/Packet/PacketHandler.cs
+@@ -42,6 +42,65 @@ namespace Albetros.Game
+             }
+             Console.WriteLine("NATIVE_LOGIN_COMPLETION action={0} stage={1}", action, nativeCompletionStage);
+         }
++        private uint lastNativeWhisper;
++        private bool nativeWhisperSeen;
++
++        internal static string NativeWhisperReply(bool delivered, bool away, bool? exists)
++        {
++            if (delivered) return away ? "This player is currently away." : null;
++            if (!exists.HasValue) return "Player status is temporarily unavailable.";
++            return exists.Value ? "This player is offline." : "This character does not exist.";
++        }
++
++        internal static bool NativeWhisperNameAllowed(string name)
++        {
++            return !String.IsNullOrWhiteSpace(name) && name.Length <= 18;
++        }
++
++        internal static bool NativeWhisperIntervalAllowed(bool seen, uint now, uint last)
++        {
++            return !seen || unchecked(now - last) >= 1000;
++        }
++
++        private void SendNativeWhisperReply(string message)
++        {
++            if (message != null && NativeRegistered() && user.FinishedLogin && user.Client.Connected)
++                user.Send(new TalkPacket("SYSTEM", user.Name, message, String.Empty, 0x00ff0000u, ChatType.System));
++        }
++
++        private void HandleNativeWhisper(TalkPacket received)
++        {
++            uint now = Native.timeGetTime();
++            if (!NativeWhisperIntervalAllowed(nativeWhisperSeen, now, lastNativeWhisper)) return;
++            nativeWhisperSeen = true;
++            lastNativeWhisper = now;
++            string name = received.Hearer;
++            if (!NativeWhisperNameAllowed(name))
++            {
++                SendNativeWhisperReply(NativeWhisperReply(false, false, false));
++                return;
++            }
++
++            foreach (Player role in Kernel.Clients.Values)
++            {
++                Player registered;
++                if (role == null || !String.Equals(role.Name, name, StringComparison.OrdinalIgnoreCase) ||
++                    !role.FinishedLogin || role.Client == null || !role.Client.Connected ||
++                    !Kernel.Clients.TryGetValue(role.UID, out registered) || !Object.ReferenceEquals(role, registered))
++                    continue;
++                received.Hearer = role.Name;
++                received.HearerLookface = role.Mesh;
++                received.SpeakerLookface = user.Mesh;
++                bool away = role.Away;
++                role.Send(received);
++                try { Database.LogChat(received); }
++                catch (Exception ex) { Kernel.WriteLine("Whisper chat log failure: {0}", ex.GetType().Name); }
++                SendNativeWhisperReply(NativeWhisperReply(true, away, true));
++                return;
++            }
++            SendNativeWhisperReply(NativeWhisperReply(false, false, Database.NativeWhisperCharacterExists(name)));
++        }
++
+         private uint lastNativePing;
+         private bool nativePingSeen;
+         private bool nativeJumpSeen;
+@@ -461,7 +520,12 @@ namespace Albetros.Game
+                                         break;
+                                     case ChatType.Whisper:
+                                         {
+-                                            bool delivered = false;
++                                            if (user.UsesNative5987Game)
++                                            {
++                                                HandleNativeWhisper(received);
++                                                break;
++                                            }
++
+                                             foreach (Player role in Kernel.Clients.Values)
+                                                 if (role != null && String.Equals(role.Name, received.Hearer, StringComparison.OrdinalIgnoreCase) && !String.IsNullOrEmpty(received.Hearer))
+                                                 {
+@@ -469,10 +533,10 @@ namespace Albetros.Game
+                                                     received.SpeakerLookface = user.Mesh;
+                                                     Database.LogChat(received);
+                                                     role.Send(received);
+-                                                    delivered = true;
++
+                                                     break;
+                                                 }
+-                                            if (user.UsesNative5987Game && !delivered) user.SendSystemMsg("Player is not online.");
++
+                                             break;
+                                         }
+                                     case ChatType.Friend:
+diff --git a/LocalStartup/Deploy-Native5987-ReviveWhisper.cmd b/LocalStartup/Deploy-Native5987-ReviveWhisper.cmd
+new file mode 100644
+index 0000000..821e846
+--- /dev/null
++++ b/LocalStartup/Deploy-Native5987-ReviveWhisper.cmd
+@@ -0,0 +1,7 @@
++@echo off
++setlocal
++cd /d "D:\CQ GPT\Albetros1.1 source\LocalStartup"
++powershell.exe -NoProfile -Command "$ErrorActionPreference='Stop'; $r='D:\CQ GPT\Albetros1.1 source'; $b=Join-Path $r 'Albetros.Game\Native5987-ReviveWhisper-20261204'; $src=Join-Path $b 'Build\Albetros.Game.exe'; $dst=Join-Path $r 'Albetros.Game\bin\Debug\Albetros.Game.exe'; $old='473F064A96ED655C3F5B0BF0CD8EC5C850EF78F68A68C618AE48630451DC1357'; $new='A027C33F5186C00E06889050E7E1E51771FD5EF1E4ABD115A33DDFAB1E5564CB'; if((Get-Process -Name 'Albetros.Game','Albetros.Login','StartAlbetros*' -ErrorAction SilentlyContinue) -or (Get-NetTCPConnection -State Listen -LocalPort 5816,9959,9960 -ErrorAction SilentlyContinue)){throw 'Stop existing Albetros launcher with Enter before deploying.'}; if((Get-FileHash -LiteralPath $src).Hash -ne $new -or (Get-FileHash -LiteralPath (Join-Path $b 'Albetros.Game.exe')).Hash -ne $old){throw 'Artifact or backup hash mismatch'}; $current=(Get-FileHash -LiteralPath $dst).Hash; if($current -ne $old -and $current -ne $new){throw 'Unexpected installed executable'}; try { $mapSrc=Join-Path $b 'Native5987Maps'; $mapDst=Join-Path $r 'Albetros.Game\bin\Debug\Native5987Maps'; $pins=@{'ini\GameMap.dat'='D41B4C335F184C219F8F86A2D7E22903F1F7DD99008FEFED94A0DAFF1586201F';'map\smap\1002.smap'='C454D719FFBAE85C8B974BE8C7CF10762EE1072F60592B3E4ECCF14E79B9E5BA'}; foreach($f in $pins.Keys){$a=Join-Path $mapSrc $f; $z=Join-Path $mapDst $f; if((Get-FileHash -LiteralPath $a).Hash -ne $pins[$f]){throw 'Map candidate hash mismatch'}; if(Test-Path -LiteralPath $z){if((Get-FileHash -LiteralPath $z).Hash -ne $pins[$f]){throw 'Unexpected native map asset; not overwritten'}}else{New-Item -ItemType Directory -Path (Split-Path $z) -Force|Out-Null; Copy-Item -LiteralPath $a -Destination $z};if((Get-FileHash -LiteralPath $z).Hash -ne $pins[$f]){throw 'Map deployment hash mismatch'}}; if($current -eq $old){Copy-Item -LiteralPath $src -Destination $dst -Force}; if((Get-FileHash -LiteralPath $dst).Hash -ne $new){throw 'Deployment hash mismatch'}; & '.\StartAlbetros.Native5987.ReviveWhisper.exe' --private-check 169.254.68.168 --native5987 Champions_EU 520; if($LASTEXITCODE -ne 0){throw 'Private preflight failed'}; Write-Host 'DEPLOYMENT_PASS'} catch {if($current -eq $old){Copy-Item -LiteralPath (Join-Path $b 'Albetros.Game.exe') -Destination $dst -Force}; throw}"
++if errorlevel 1 exit /b 1
++StartAlbetros.Native5987.ReviveWhisper.exe --private 169.254.68.168 --native5987 Champions_EU 520
++exit /b %errorlevel%
+diff --git a/LocalStartup/Program.Native5987.cs b/LocalStartup/Program.Native5987.cs
+index f944fee..3dcdd41 100644
+--- a/LocalStartup/Program.Native5987.cs
++++ b/LocalStartup/Program.Native5987.cs
+@@ -12,7 +12,7 @@ using MySql.Data.MySqlClient;
+ partial class Program {
+  const string Db="albetros_recovery_task02_20261129", User="albetros_recovery_local";
+  const string Runtime=@"D:\CQ GPT\Albetros1.1 source";
+- const string GameHash="473F064A96ED655C3F5B0BF0CD8EC5C850EF78F68A68C618AE48630451DC1357";
++ const string GameHash="A027C33F5186C00E06889050E7E1E51771FD5EF1E4ABD115A33DDFAB1E5564CB";
+  const string LoginHash="C70758B6BF2749F0EFBE90A7B7D4CD6AC7372CDBE817C0FE7E3A240F94B719C0";
+  const string CoreHash="039CE0925E2B49C3B93003420F7D78B460356E24379025A3C2618662CA2B5394";
+  const string ConfigHash="633A3C821F418DEC30E17C889818185D4E233C91A634ACAA4C76AA34AE0D868A";
