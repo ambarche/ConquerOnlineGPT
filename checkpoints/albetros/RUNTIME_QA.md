@@ -401,3 +401,13 @@ Split these into individual stable subtests when their implementation lands. Pre
 - Ground escrow candidate integrated; 18/18 new isolated checks PASS; GROUND-TX-01..06 NOT_READY. Schema not applied, automatic recovery and expiration settlement pending. Native1101 remains closed.
 
 - NPC equipped upgrade/Celestial Stone candidate integrated; 18/18 new isolated checks PASS; NPC-TX-01..05 NOT_READY. Known FlameLit and external equipped-write routes fail closed; remaining event/script qualification pending.
+
+## Native5987 DisplayGears — 2026-12-04
+
+- DG-01 NOT_READY: integrated login gear display, all confirmed slots 1–9 and 15–18.
+- DG-02 NOT_READY: equip/unequip and atomic alternate swap publication; main-set selector 0 is server policy, verify client behavior.
+- DG-03 NOT_READY: disguise overlay, empty slot clearing, accessory handedness, SteedArmor and Crop.
+- DG-04 NOT_READY: legacy regression and native transport/framing in actual client; no inbound mutation admission.
+- Main HUD: existing initial UpdatePacket snapshot has six fields; full UpdateType receiver mapping and visual verification remain UNVERIFIED.
+
+Source patch 9635041e67e8c0d1f80a23dc1f1bd59e318dd997; fixture f1f7dbe1af5e807db160edc643ab335a8eb1c40d; static receiver evidence daf61ff8163697233c511b9e561164f661071834. 21/21 new isolated fixture checks PASS and static evidence PASS; prior checks not rerun. Full build, live DB and deployment not performed. Native1009/1102/Trade admission retained closed for mutations.
