@@ -46,7 +46,7 @@ Source: 3c4e17cb8bbe740f4192e8771930dee0b5ef3300; fixture: 056450dafbeeb30dc28fd
 | RST-01 | After normal LocalStop, a disconnected client may remain open while the server restarts; no duplicate server processes | UNVERIFIED | Not required immediately |
 
 ### Authenticated two-step duplicate login — CANDIDATE, NOT DEPLOYED
-Source: 85033855a77ab75d9c86bc7c09d302207b360f92; fixture: 7f8008371ed9e6da2f2b3aae8707065037836714. 25 assertions authored, NOT RUN. Current local source unavailable in last attempt; see 2026-12-04/NativeDuplicateLogin-STATUS.md. Warning response and full save/cleanup integration not verified. Candidate default confirmation window 30s, subject to integration validation.
+Source: 85033855a77ab75d9c86bc7c09d302207b360f92; fixture: 7f8008371ed9e6da2f2b3aae8707065037836714. 25/25 isolated assertions PASS (Roslyn build and fixture execution on Ambaroski, evidence checkpoint ff034caa85534d003a3f7d04a1d1343b44791001). Local source reinspection completed; production integration and wire contract remain unverified. See 2026-12-04/NativeDuplicateLogin-STATUS.md. Warning response and full save/cleanup integration not verified. Candidate default confirmation window 30s, subject to integration validation.
 
 | Stable ID | Expected outcome | Runtime result | Notes |
 |---|---|---|---|
@@ -77,3 +77,5 @@ Split these into individual stable subtests when their implementation lands. Pre
 
 - Initial register: owner LocalStop 5 PASS / 0 FAIL / 0 UNVERIFIED retained; restart-with-open-client pending. No new manual tests executed here.
 - Codex report supplied by owner: Desktop Commander offline, candidate files retrieved, all 25 assertions NOT RUN; local backup/integration/MSBuild/launcher hash/staging/STATUS not performed. No new runtime evidence.
+
+- Follow-up: Ambaroski online; isolated Duplicate Login fixture 25/25 PASS. No production integration or new runtime acceptance. DUP-01 through DUP-06 stay NOT_READY; existing RST-01 remains UNVERIFIED, prior manual evidence retained. Production save/cleanup and response contract must be qualified before deployment.
