@@ -1,0 +1,301 @@
+diff --git a/Albetros.Game/Database/Database.cs b/Albetros.Game/Database/Database.cs
+index cd4f06a..7d2381c 100644
+--- a/Albetros.Game/Database/Database.cs
++++ b/Albetros.Game/Database/Database.cs
+@@ -755,14 +755,90 @@ namespace Albetros.Game
+             internal readonly uint Map, PreviousMap, Cost, TokenType, GrantType;
+             internal readonly ushort X, Y, Skill;
+             private readonly bool allowExactBalance;
+-            private PaidNpcService(uint map, ushort x, ushort y, uint previous, uint cost, bool exact, uint tokenType = 0, uint grantType = 0)
+-            { Map=map; X=x; Y=y; PreviousMap=previous; Cost=cost; allowExactBalance=exact; TokenType=tokenType; GrantType=grantType; }
++            internal readonly bool ClearDuelist;
++            private PaidNpcService(uint map, ushort x, ushort y, uint previous, uint cost, bool exact, uint tokenType = 0, uint grantType = 0, bool clearDuelist = false)
++            { Map=map; X=x; Y=y; PreviousMap=previous; Cost=cost; allowExactBalance=exact; TokenType=tokenType; GrantType=grantType; ClearDuelist=clearDuelist; }
+             private PaidNpcService(ushort skill, uint cost) { Skill=skill; Cost=cost; }
+             internal bool CanAfford(uint money) { return TokenType == 0 && GrantType == 0 && (allowExactBalance ? money >= Cost : money > Cost); }
+             // Instances originate only from the audited server-owned recipe below, never raw wire fields.
+             internal bool Valid { get { return Skill != 0 ? Map == 0 && Cost != 0 : Map != 0; } }
+             internal PaidNpcService WithPreviousMap(uint previous)
+-            { return Skill == 0 ? new PaidNpcService(Map,X,Y,previous,Cost,allowExactBalance,TokenType,GrantType) : this; }
++            { return Skill == 0 ? new PaidNpcService(Map,X,Y,previous,Cost,allowExactBalance,TokenType,GrantType,ClearDuelist) : this; }
++            // Source NPC placement is from the historical recovery snapshot; NPC10 also exists
++            // in the original player-owned dynamic DuelistSession. No wire-supplied coordinates.
++            internal static bool IsFreeTravelNpc(uint npc)
++            {
++                switch(npc)
++                {
++                    case 10: case 45: case 380: case 1338: case 1342: case 4293:
++                    case 5050: case 5672: case 6135: case 6298: case 6299:
++                    case 7000: case 10054: case 600075: return true;
++                    default: return false;
++                }
++            }
++            internal static bool FreeTravelMenu(uint npc,uint option)
++            {
++                if(!IsFreeTravelNpc(npc) || npc==10) return false;
++                return option==0 || (npc==380 && option==2) ||
++                    (npc==4293 && (option==1 || option==3)) ||
++                    (npc==5672 && (option==1 || option==2));
++            }
++            internal static bool FreeTravelOption(uint npc,uint option)
++            {
++                if(!IsFreeTravelNpc(npc)) return false;
++                if(npc==10) return option==0;
++                if(npc==4293) return option==2;
++                if(npc==5672) return option==3;
++                if(npc==6135) return option==1 || option==2;
++                // Only exits from poker/VIP maps; entry eligibility is unqualified.
++                return option==1;
++            }
++            internal static bool FreeTravelSource(uint npc,uint map,uint instance,uint owner)
++            {
++                if(owner==0) return false;
++                if(npc==10 && map==700 && instance==owner && instance!=map) return true;
++                if(instance!=map) return false;
++                switch(npc)
++                {
++                    case 10: case 6135: return map==1000;
++                    case 45: return map==1036;
++                    case 380: case 4293: case 10054: return map==1002;
++                    case 1338: return map==700;
++                    case 1342: return map==1354;
++                    case 5050: return map==1616;
++                    case 5672: return map==1010;
++                    case 6298: return map==1858;
++                    case 6299: return map==1860;
++                    case 7000: return map==1038;
++                    case 600075: return map==1039;
++                    default: return false;
++                }
++            }
++            internal static PaidNpcService FreeTravelFor(uint npc,uint option)
++            {
++                if(!FreeTravelOption(npc,option)) return null;
++                switch(npc)
++                {
++                    case 10: return new PaidNpcService(1002,438,382,0,0,true,0,0,true);
++                    case 10054: return new PaidNpcService(1000,971,666,0,0,true);
++                    case 1338: return new PaidNpcService(1036,205,196,0,0,true);
++                    case 1342: return new PaidNpcService(1002,430,378,0,0,true);
++                    case 380: return new PaidNpcService(1038,350,339,0,0,true);
++                    case 4293: return new PaidNpcService(1028,148,113,0,0,true);
++                    case 5050: return new PaidNpcService(1002,438,381,0,0,true);
++                    case 5672: return new PaidNpcService(1010,89,43,0,0,true);
++                    case 6135: return option==1?new PaidNpcService(1762,635,379,0,0,true):
++                        new PaidNpcService(1999,175,224,0,0,true);
++                    case 6298: case 6299: return new PaidNpcService(1036,211,196,0,0,true);
++                    case 7000: return new PaidNpcService(1002,430,380,0,0,true);
++                    default: return null;
++                }
++            }
++            internal static PaidNpcService PreviousMapFor(uint npc,uint option,uint previous,ushort x,ushort y)
++            {
++                return (npc==45 || npc==600075) && option==1 && previous!=0 && x!=0 && y!=0 ?
++                    new PaidNpcService(previous,x,y,previous,0,true) : null;
++            }
+             internal static PaidNpcService NovicePackFor(uint npc, uint option)
+             {
+                 return npc == 10010 && option == 1 ? new PaidNpcService(1002,402,391,0,0,false,0,727026) : null;
+diff --git a/Albetros.Game/Handlers/Events/GuildWar.cs b/Albetros.Game/Handlers/Events/GuildWar.cs
+index 93a75f8..ab42300 100644
+--- a/Albetros.Game/Handlers/Events/GuildWar.cs
++++ b/Albetros.Game/Handlers/Events/GuildWar.cs
+@@ -164,7 +164,7 @@ namespace Albetros.Game
+                 else
+                 {
+                     rightgate.MaxHP = 10000000;
+-                    rightgate.Health = LeftGateHp;
++                    rightgate.Health = RightGateHp;
+                     rightgate.Mesh = 271;
+                     rightgate.SendToScreen(Packet.SpawnSob.Create(rightgate), true);
+                 }
+diff --git a/Albetros.Game/Handlers/Npc.cs b/Albetros.Game/Handlers/Npc.cs
+index d370007..8582142 100644
+--- a/Albetros.Game/Handlers/Npc.cs
++++ b/Albetros.Game/Handlers/Npc.cs
+@@ -84,6 +84,27 @@ namespace Albetros.Game
+         {
+             switch (npc)
+             {
++                case 10: return "5C782E08FAD512F7CA25590C59036CBAB7C40EAEA17EDB7CD5C9AB3E1BC22C08";
++                case 45: return "E2FA8872995120C40DC9E8FC0FCA0EF0D707EAD61EA054ACE348F2AB21894094";
++                case 380: return "A521115C5A076ED8623717435D36861368C8245B4D621D649CD63C78B5A838C1";
++                case 950: return "1E52D8F08858FA0FC6D094BB0D1DC8C604B4E018068AC87B731923E7B303F004";
++                case 1152: return "307096D450580F9E1F6A01E42AD612858603AA5C9FF769C82FE5B865F069857C";
++                case 1338: return "2AF60D94F730FC18189138D4D5021661383D273BB7AA2971B77E4173B9EBBE6A";
++                case 1342: return "F31678A5A621FF6D5D02728FFDA88442C2D95FF655B8C7AEC71F211C56A0B207";
++                case 4293: return "4B18F7777E640BF6ACA9C3CD13C1AC89C8169721565FA48C7B13330014313AF5";
++                case 5050: return "F66453409642FD369FC7E3A8A4828AB9E1BB97EF3FCED09C251FE3E3E0C480C2";
++                case 5672: return "BA69588457532BB251935B23BEE24BEC0630111BE8D722AC93A4A91DE1890F1A";
++                case 6135: return "BA90621EDEFCD5B55DE70025E66FA4BD53DCF57698194813A524E9BB5A3E7A9B";
++                case 6297: return "4C6CA3C6393DB4B8F8D2E477B7E3E76F2A23E201ED5283A0A7A95DE057B2DF06";
++                case 6298: return "158FB28C5F2DD2837E7C3AB9F0A0AC1C2A84EF29610BED274098494EC74B5B2E";
++                case 6299: return "379CF7D7960AB2EB0075522597726B0BAA6F440EF23A3E3DBA58A96CC0BAE342";
++                case 6701: return "4D5EAE28610607FA8C8D88D3A4D5BA4A28D58E3C1997A304C4D93E36A52B0B30";
++                case 6702: return "E5BF3096EEAC6093B1EB6781893121C4FE2A46BF4D6C746A21B4A598226CDA7B";
++                case 7000: return "4BB755CD743646F7B342DAE4690658B1CDD775B98D5637FB7DDA930C0B2F6B4F";
++                case 8588: return "CA1148C9F2877DE4BF3BBADCD245A20BC8C9D1075B39ED9786D35655878A1DE9";
++                case 8589: return "B6574AF3391679DC3417D0DF8647B197E10DD331EF8DCD54CE06319DDFEFE1CC";
++                case 10054: return "D08B2FB007EF569E7E73FB08C2A07D9F57FAFF1B3AA06FCA0F4F36E87BE28FEB";
++                case 600075: return "F5EF68320E8DF0DC60190F8B6E8E690EACF25ECBE13589BCAC346C472E33BDE9";
+                 case 5: return "2C52D1D129B4F552A4496D11DB854E2CD246B4CA189972D81FF5BE11009184FD";
+                 case 10003: return "E282C2947251F245B0838E00F6A10FDE2ADDC7603F5D142B59219AA0183307AF";
+                 case 10002: return "BDB1645270215EAE03F7F615BF5B2D67F39652BC6C67CF994F5075DD3AD5F6D7";
+@@ -155,6 +176,25 @@ namespace Albetros.Game
+             return npcID >= 4452 && npcID <= 4462;
+         }
+ 
++        internal static bool NativeTravelDenied(uint npc,uint option)
++        {
++            // Labyrinth charges advertised but absent from original writer; no invented debit.
++            // Guild winner, CTF waiting/popup and poker/VIP admission are not qualified.
++            // NPC950 has a script but no confirmed placement in the recovery snapshot.
++            return (npc==1152 && option==8) || (npc==950 && option==1) ||
++                (npc==6297 && (option==1 || option==2)) ||
++                ((npc==6298 || npc==6299) && option==2) ||
++                ((npc==6701 || npc==6702) && (option==1 || option==2)) ||
++                (npc==8588 && option==2) || npc==8589;
++        }
++        internal static bool NativeTravelReadOnly(uint npc,uint option)
++        {
++            if(npc==1152) return option<=5 || (option>=9 && option<=14);
++            if(npc==6297 || npc==950 || npc==6701 || npc==6702) return option==0;
++            if(npc==8588) return option==0 || option==1;
++            return Database.PaidNpcService.FreeTravelMenu(npc,option);
++        }
++
+         public static void Npc(Player user, uint npcID, uint linkBack)
+         {
+             try
+@@ -194,6 +234,23 @@ namespace Albetros.Game
+                         denied.AddTextLine("This exchange is not currently available.");
+                         denied.AddOption("Thanks", 255); denied.SendFinal(); return;
+                     }
++                    if(Database.PaidNpcService.IsFreeTravelNpc(npcID) || npcID==1152 || npcID==950 ||
++                        npcID==6297 || npcID==6701 || npcID==6702 || npcID==8588 || npcID==8589)
++                    {
++                        if(linkBack==255) return;
++                        bool denied=NativeTravelDenied(npcID,linkBack);
++                        if(denied || Database.PaidNpcService.FreeTravelOption(npcID,linkBack))
++                        {
++                            bool done=!denied && user.TryNativeFreeTravel(npcID,linkBack);
++                            if(!user.CanAcceptSessionInput() || done) return;
++                            var freePage=new NpcTalk(user,7);
++                            freePage.AddTextLine("This travel service is not currently available.");
++                            freePage.AddOption("Thanks",255); freePage.SendFinal(); return;
++                        }
++                        if(!NativeTravelReadOnly(npcID,linkBack)) return;
++                        using(var freeReader=new StreamReader(new MemoryStream(script))) code=freeReader.ReadToEnd();
++                        goto RUNSCRIPT;
++                    }
+                     if (npcID==5)
+                     {
+                         if (linkBack==255) return;
+@@ -1195,7 +1252,7 @@ namespace Albetros.Game
+                         return npcID;
+                     })); scope.SetVariable("SetPreviousLocation", new Func<uint>(delegate()
+                     {
+-                        user.PreviousMapUSEINTOURNIES = user.MapID;
++                        if(user.UsesNative5987Game) return 0;
+                         user.PreviousX = user.X;
+                         user.PreviousY = user.Y;
+                         return 0;
+@@ -1210,7 +1267,7 @@ namespace Albetros.Game
+                         if(Kernel.CQMAP.ContainsKey(user.PreviousMap))
+                         {
+                             var oldMap = Kernel.CQMAP[user.PreviousMap];
+-                            user.ChangeMap(oldMap.StartX, oldMap.StartY, user.PreviousMap);
++                            if(!user.UsesNative5987Game) user.ChangeMap(oldMap.StartX, oldMap.StartY, user.PreviousMap);
+                         }
+                         return 0;
+                     })); 
+@@ -1243,7 +1300,7 @@ namespace Albetros.Game
+                         {
+                             if (user.QualifierMatch != null)
+                                 return false;
+-                        return Kernel.EventInProgress;                       
++                        return !user.UsesNative5987Game && Kernel.EventInProgress;                       
+                     }));
+                     scope.SetVariable("CurrentWinner", new Func<Structures.Guild>(delegate()
+                     {
+@@ -1251,13 +1308,13 @@ namespace Albetros.Game
+                     }));
+                     scope.SetVariable("ToggleLeft", new Func<int>(delegate()
+                     {
+-                        if (user.Guild == GuildWar.CurrentWinner && user.GuildRank > GuildRank.TulipSupervisor)
++                        if (!user.UsesNative5987Game && GuildWar.CurrentWinner != null && user.Guild == GuildWar.CurrentWinner && user.GuildRank > GuildRank.TulipSupervisor)
+                             GuildWar.ToggleLeftGate();
+                          return 0;
+                     }));
+                     scope.SetVariable("ToggleRight", new Func<int>(delegate()
+                     {
+-                        if (user.Guild == GuildWar.CurrentWinner && user.GuildRank > GuildRank.TulipSupervisor)
++                        if (!user.UsesNative5987Game && GuildWar.CurrentWinner != null && user.Guild == GuildWar.CurrentWinner && user.GuildRank > GuildRank.TulipSupervisor)
+                             GuildWar.ToggleRightGate();
+                         return 0;
+                     }));
+@@ -1419,7 +1476,7 @@ namespace Albetros.Game
+                   
+                     scope.SetVariable("Teleport", new Func<ushort, ushort, uint, int>(delegate(ushort x, ushort y, uint map)
+                         {
+-                            user.ChangeMap(x, y, map);
++                            if(!user.UsesNative5987Game) user.ChangeMap(x, y, map);
+                             return 0;
+                         }));
+                     scope.SetVariable("AddItemID", new Func<uint, bool>(delegate(uint id)
+diff --git a/Albetros.Game/Objects/Player.cs b/Albetros.Game/Objects/Player.cs
+index 508f034..5301af5 100644
+--- a/Albetros.Game/Objects/Player.cs
++++ b/Albetros.Game/Objects/Player.cs
+@@ -456,6 +456,8 @@ namespace Albetros.Game
+                                     Map == null || Map.ID != service.Map || X != service.X || Y != service.Y ||
+                                     !object.ReferenceEquals(Map.Search(UID), this))
+                                     result = Database.ItemMoveResult.Indeterminate;
++                                else if(service.ClearDuelist)
++                                    Duelist=null; // Original NPC10 side effect, only after durable travel and world publication.
+                             }
+                         }
+                         catch (Exception) { result = Database.ItemMoveResult.Indeterminate; }
+@@ -1613,6 +1615,42 @@ namespace Albetros.Game
+             });
+         }
+ 
++        internal bool TryNativeFreeTravel(uint npc,uint option)
++        {
++            if(!Database.PaidNpcService.FreeTravelOption(npc,option)) return false;
++            return RunNativeNpcItemMutation(npc, () =>
++            {
++                lock(persistenceGate)
++                {
++                    if(!nativeCurrencyLoaded || !OwnsSession() || !Kernel.ExclusiveItemWorldBoundaryHeld ||
++                        Map==null || MapID!=Map.ID || !object.ReferenceEquals(Map.Search(UID),this) ||
++                        !Database.PaidNpcService.FreeTravelSource(npc,Map.ID,Map.DynamicID,UID)) return false;
++                    var service=Database.PaidNpcService.FreeTravelFor(npc,option);
++                    if(npc==45 || npc==600075)
++                    {
++                        if(!Kernel.CQMAP.ContainsKey(PreviousMap)) return false;
++                        var old=Kernel.CQMAP[PreviousMap];
++                        if(old.ContainsFlag(MapTypeFlags.RecordDisable)) return false;
++                        service=Database.PaidNpcService.PreviousMapFor(npc,option,PreviousMap,old.StartX,old.StartY);
++                    }
++                    if(service==null || !Kernel.CQMAP.ContainsKey(service.Map) ||
++                        !Kernel.DmapHandler.Maps.ContainsKey((int)service.Map)) return false;
++                    // Reject invalid original map coordinates before any durable write.
++                    try { if(!Kernel.DmapHandler.Maps[(int)service.Map].Check(service.X,service.Y)) return false; }
++                    catch(ArgumentOutOfRangeException) { return false; }
++                    catch(IndexOutOfRangeException) { return false; }
++                    if(service.ClearDuelist && Duelist!=null &&
++                        (!object.ReferenceEquals(Duelist.Dueler,this) || !object.ReferenceEquals(Duelist.Map,Map))) return false;
++                    uint previous=PreviousMap;
++                    if(!Kernel.CQMAP[service.Map].ContainsFlag(MapTypeFlags.RecordDisable)) previous=service.Map;
++                    else if(Map.DynamicID==Map.ID && Kernel.CQMAP.ContainsKey(MapID) &&
++                        !Kernel.CQMAP[MapID].ContainsFlag(MapTypeFlags.RecordDisable)) previous=MapID;
++                    service=service.WithPreviousMap(previous);
++                    return CommitNativeCurrency(_money,_cp,service)==Database.ItemMoveResult.Committed;
++                }
++            });
++        }
++
+         internal static bool IsNativePaidNpcOption(uint npc, uint option)
+         {
+             // PK=101 recognizes NPC42 option3 even when the actual player's PK makes it ineligible.
