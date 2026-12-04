@@ -100,6 +100,23 @@ Patch 3e1cde6099ae0b0694ff0b713b6890164e507d2c; fixture 2271a0175ae5dd3b7da26b0e
 | SES-07 | Failed cleanup retains UID quarantine and rejects reconnect; unrelated UID remains usable | NOT_READY | Controlled fault injection only; process-local limitation |
 | SES-08 | Successful cleanup releases reservation; normal relog and both native/legacy registration work | NOT_READY | Reviewed build and permitted deployment |
 
+### Native5987 gameplay Chat codec — source integrated, build pending
+
+Patch d4cd69ac99ef426cd697c28a32534e7547d3f736; isolated codec fixture 76caed09d961c2f614205524ea4bd14b566d0eba; pinned byte evidence 91c207ca782edb01ffa6920e2e19085c3b592822. Candidate and installed client hashes match 2108607E86735C49F5FEA050F045A2373C9F9038762AC8499DA4702F98978916. Static construction at 0x79C620/0x79C721 establishes buffer+28 string count, seven length-prefixed strings, declared length 31+packer length, uint tick +4, color +8, ushort channel +12, auxiliary +14, local HHMM +16, ancillary uints +20/+24. Receiver 0x79D768 uses indices 0,1,2,3,6 and reads +12/+8/+16. Pinned byte checks PASS. Existing legacy layout +24 was incompatible. New bounded managed decoder for authenticated finished Native Talk/Whisper; authoritative sender name retained. Output conversion for finished Native Talk/Whisper/System/Ghost, existing footer/transport retained; ancillary portrait fields deliberately zero, extra strings empty. Legacy and pre-login/registration serializer unchanged. Native slash dispatch limited to /map and exact GM permission; no account changes, other Native incoming channels and commands deliberately deferred pending review (scope restriction, not full chat completion). All 62 isolated codec assertions PASS; no production compile or runtime validation, no claim of encoding support beyond existing server byte encoding, no proof of native login warning. Existing Duplicate Login guard remains. Away chat activity calls existing server-state clear; visual label not repaired.
+
+| Stable ID | Expected outcome | Runtime result | Notes |
+|---|---|---|---|
+| CHAT-02 | Normal Talk is delivered and displayed to another nearby player with correct sender and text | NOT_READY | Authorized two-client test after reviewed build |
+| CHAT-03 | Online Whisper arrives with correct sender/recipient/text | NOT_READY | Second authorized account required |
+| CHAT-04 | Away recipient gets Whisper and sender receives existing English SYSTEM away reply | NOT_READY | Visual Away issue separately tracked |
+| CHAT-05 | Offline existing character yields SYSTEM offline reply without client crash | NOT_READY | Known test character |
+| CHAT-06 | Missing character yields SYSTEM missing-character reply without client crash | NOT_READY | Disposable nonexisting test name |
+| CHAT-07 | Scoped Native malformed/unsupported chat rejected without dispatch or spoofed SYSTEM/identity | NOT_READY | Authorized isolated test harness, not public traffic |
+| CHAT-08 | Login/registration and legacy chat remain unchanged by native gameplay adapter | NOT_READY | Affected regression on integrated build |
+| GM-02 | GM /map dispatches through existing destination validation and SYSTEM response | NOT_READY | Explicitly authorized GM test account |
+| GM-03 | Non-GM /map rejected; no position change; other unreviewed native slash commands do not dispatch | NOT_READY | Normal test account |
+| AWAY-03 | Accepted Talk/Whisper clears server-side Away state; client visual status separately verified | NOT_READY | Do not promote AWAY-01 based on this |
+
 ## Open defects / planned implementation (not new test-ready claims)
 
 | Stable ID | Expected future runtime check | Prior evidence / readiness |
@@ -130,3 +147,5 @@ Split these into individual stable subtests when their implementation lands. Pre
 - Session cleanup receipt and ingress guard applied; 30/30 isolated assertions PASS, SES-01..04 appended NOT_READY. Prior snapshot and monster source hashes preserved. DUP-07 remains NOT_READY; no successful takeover claim. No new manual QA. Chat, Away, Monster movement, NPC and HUD not changed in this slice.
 
 - Lifecycle fence source integrated; 32/32 isolated checks PASS. SES-05..08 appended NOT_READY. Prior results retained, no manual tests repeated. No takeover, protocol promotion, production build or deployment.
+
+- Native5987 gameplay Chat source adapter applied: pinned static contract evidence PASS, 62/62 isolated codec checks PASS. CHAT-02..08, GM-02..03, AWAY-03 appended NOT_READY. Existing CHAT-01, GM-01 and AWAY-01 remain open. No production MSBuild, deployment or manual QA. Prior source changes retained; duplicate warning and lifecycle takeover remain unverified.
