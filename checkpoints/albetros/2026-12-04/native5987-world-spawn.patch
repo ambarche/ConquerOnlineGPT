@@ -1,0 +1,283 @@
+diff --git a/Albetros.Game/Map.cs b/Albetros.Game/Map.cs
+index e2f80f2..fab0265 100644
+--- a/Albetros.Game/Map.cs
++++ b/Albetros.Game/Map.cs
+@@ -1,4 +1,4 @@
+-﻿using System;
++using System;
+ using System.Collections.Generic;
+ using System.Linq;
+ using System.Text;
+@@ -82,7 +82,7 @@ namespace Albetros.Game
+                 var query = from x in Objects
+                             where area.AreaContains(x.Location)
+                             select x;
+-                return query;
++                return query.ToArray();
+             }
+         }
+ 
+@@ -110,13 +110,13 @@ namespace Albetros.Game
+                             else if (target is Npc)
+                             {
+                                 var role = target as Npc;
+-                                if (role != null )
++                                if (role != null && (!sender.UsesNative5987Game || sender.FinishedLogin))
+                                 { sender.Send(Packet.SpawnNpc.Create(role)); }
+                             }
+                             else if (target is Monster)
+                             {
+                                 var role = target as Monster;
+-                                if (!role.ContainsFlag1(Core.Enum.Effect1.Dead))
++                                if ((!sender.UsesNative5987Game || sender.FinishedLogin) && !role.ContainsFlag1(Core.Enum.Effect1.Dead))
+                                     sender.Send(Packet.SpawnPlayerPacket.Create(role));
+                             }
+                             else if (target is GroundItem)
+diff --git a/Albetros.Game/Objects/Player.cs b/Albetros.Game/Objects/Player.cs
+index 4c07dfd..4ec454c 100644
+--- a/Albetros.Game/Objects/Player.cs
++++ b/Albetros.Game/Objects/Player.cs
+@@ -564,6 +564,16 @@ namespace Albetros.Game
+         private readonly ThreadSafeList<uint> _screenItems;
+         private readonly ThreadSafeList<uint> _screenSob;
+         private readonly ThreadSafeList<uint> _screenAI;
++        private int nativeScreenTraceCount;
++        private int nativeEntityTraceCount;
++        private int nativeHudTraceCount;
++
++        private void TraceNativeEntity(string phase, int opcode, int size)
++        {
++            if (System.Threading.Interlocked.Increment(ref nativeEntityTraceCount) <= 96)
++                Console.WriteLine("NATIVE_ENTITY phase={0} opcode={1} size={2}", phase, opcode, size);
++        }
++
+         public bool UpdateBroadcastSet(bool clearSet = false)
+         {
+             if (!FinishedLogin)
+@@ -611,7 +621,7 @@ namespace Albetros.Game
+                         else if (target is Monster)
+                         {
+                             rolemonster = target as Monster;
+-                            if (rolemonster != null && rolemonster.UID != UID)
++                            if (rolemonster != null && rolemonster.UID != UID && (!UsesNative5987Game || (rolemonster.Alive && !rolemonster.ContainsFlag1(Core.Enum.Effect1.Dead))))
+                             {
+                                 newMobList.Add(rolemonster);
+                                 if (!rolemonster.Targets.Contains(this.UID))
+@@ -721,7 +731,7 @@ namespace Albetros.Game
+                     }
+                     if (!match)
+                     {
+-                        _screenMonster.Remove(id);
++                        if (!UsesNative5987Game) _screenMonster.Remove(id);
+                         RemoveFromScreenMobList(id);
+                     }
+                 }
+@@ -767,6 +777,9 @@ namespace Albetros.Game
+                 Kernel.WriteLine(ex);
+             }
+ 
++            if (UsesNative5987Game && System.Threading.Interlocked.Increment(ref nativeScreenTraceCount) <= 32)
++                Console.WriteLine("NATIVE_SCREEN map={0} x={1} y={2} newNpc={3} newMob={4} trackedNpc={5} trackedMob={6}",
++                    MapID, X, Y, newNpcList.Count, newMobList.Count, _screenNpc.Count, _screenMonster.Count);
+             if (newEntityList.Count > 0)
+             {
+                 foreach (var newRole in newEntityList)
+@@ -844,6 +857,16 @@ namespace Albetros.Game
+         public void AddToScreenMobList(uint id, bool sendMsg)
+         {
+ 
++            if (UsesNative5987Game && sendMsg)
++            {
++                if (!FinishedLogin || Map == null || _screenMonster.Contains(id)) return;
++                var mob = Map.Search(id) as Monster;
++                if (mob == null || !mob.Alive || mob.ContainsFlag1(Core.Enum.Effect1.Dead)) return;
++                var frame = SpawnPlayerPacket.EncodeNativeMonster(SpawnPlayerPacket.Create(mob));
++                if (frame == null) { TraceNativeEntity("encode_rejected", 10014, 0); return; }
++                if (SendWire(frame)) _screenMonster.Add(id);
++                return;
++            }
+             if (_screenMonster.Contains(id)) return;
+             _screenMonster.Add(id);
+             if (sendMsg)
+@@ -859,6 +882,16 @@ namespace Albetros.Game
+         }
+         public void AddToScreenNpcList(uint id, bool sendMsg)
+         {
++            if (UsesNative5987Game && sendMsg)
++            {
++                if (!FinishedLogin || Map == null || _screenNpc.Contains(id)) return;
++                var npc = Map.Search(id) as Npc;
++                if (npc == null) return;
++                var frame = SpawnNpc.EncodeNative(SpawnNpc.Create(npc));
++                if (frame == null) { TraceNativeEntity("encode_rejected", 2030, 0); return; }
++                if (SendWire(frame)) _screenNpc.Add(id);
++                return;
++            }
+             if (_screenNpc.Contains(id)) return;
+             _screenNpc.Add(id);
+             if (sendMsg)
+@@ -935,6 +968,21 @@ namespace Albetros.Game
+             var msg = DataPacket.Create(entityId, DataAction.RemoveEntity, 0, 0, 0, 0, 0, 0);
+             Send(msg);
+ 
++            if (UsesNative5987Game)
++            {
++                _screenMonster.Remove(entityId);
++                var mob = Map == null ? null : Map.Search(entityId) as Monster;
++                if (mob != null)
++                {
++                    mob.Targets.Remove(UID);
++                    if (mob.Targets.Count == 0)
++                    {
++                        mob.ActiveTarget = 0;
++                        Kernel.ActiveMonsters.Remove(mob);
++                    }
++                }
++                return;
++            }
+             foreach (var id in _screenMonster.Values)
+             {
+                 if (entityId == id)
+@@ -2269,6 +2317,12 @@ namespace Albetros.Game
+                         SendWire(frame);
+                     return;
+                 }
++                if (opcode == 10014 && packet.Length >= 12 &&
++                    SpawnPlayerPacket.IsNativeMonsterUid(BitConverter.ToUInt32(packet, 8)))
++                {
++                    packet = SpawnPlayerPacket.EncodeNativeMonster(packet);
++                    if (packet == null) { TraceNativeEntity("encode_rejected", 10014, 0); return; }
++                }
+                 if (opcode == 2030)
+                 {
+                     packet = SpawnNpc.EncodeNative(packet);
+@@ -2283,7 +2337,7 @@ namespace Albetros.Game
+             SendWire(packet);
+         }
+ 
+-        private void SendWire(byte[] packet)
++        private bool SendWire(byte[] packet)
+         {
+             if (UsesNative5987Game && !Exchanging)
+                 packet = DataPacket.EncodeNativeFixedAction(packet);
+@@ -2296,11 +2350,11 @@ namespace Albetros.Game
+                     )
+                 {
+                     Kernel.WriteStackTrace();
+-                    return;
++                    return false;
+                 }
+             }
+             if (!Client.Connected)//removed dc code. Lets see if this pops up too many times
+-            {  return; }
++            {  return false; }
+             try
+             {
+                 var toSend = new byte[packet.Length];
+@@ -2313,10 +2367,19 @@ namespace Albetros.Game
+                     EncryptGame(toSend);
+                 }
+                 int sentBytes = Client.Send(toSend);
++                  if (UsesNative5987Game && !Exchanging)
++                  {
++                      int opcode = BitConverter.ToUInt16(packet, 2);
++                      if (opcode == 2030 || opcode == 10014)
++                          TraceNativeEntity(sentBytes == toSend.Length ? "sent" : "short_send", opcode, sentBytes);
++                      if ((opcode == 1008 || opcode == 10017 || opcode == 1006) &&
++                          System.Threading.Interlocked.Increment(ref nativeHudTraceCount) <= 48)
++                          Console.WriteLine("NATIVE_HUD_TX opcode={0} size={1} sent={2}", opcode, toSend.Length, sentBytes);
++                  }
+                 if (Exchanging) TraceHandshake("dh_tx", toSend.Length, sentBytes);
+-                //                Client.BeginSend(toSend, 0, toSend.Length, SocketFlags.None, null, this);               
++                return sentBytes == toSend.Length;               
+             }
+-            catch (Exception P) { Console.WriteLine(Name + " Exception: " + P); Disconnect(true); }
++            catch (Exception P) { Console.WriteLine(Name + " Exception: " + P); Disconnect(true); return false; }
+         }
+         public unsafe void Send(void* packet, int length)
+         {
+diff --git a/Albetros.Game/Packet/[10014] SpawnPlayer.cs b/Albetros.Game/Packet/[10014] SpawnPlayer.cs
+index dfff4ff..b44fc0d 100644
+--- a/Albetros.Game/Packet/[10014] SpawnPlayer.cs	
++++ b/Albetros.Game/Packet/[10014] SpawnPlayer.cs	
+@@ -1,4 +1,4 @@
+-﻿using Albetros.Core.Enum;
++using Albetros.Core.Enum;
+ 
+ namespace Albetros.Game.Packet
+ {
+@@ -267,6 +267,48 @@ namespace Albetros.Game.Packet
+             return packet;
+         }
+ 
++        internal static bool IsNativeMonsterUid(uint uid)
++        {
++            return uid >= 400000 && uid <= 500500;
++        }
++
++        // Pinned 5987 MsgPlayer constructor 0x7C52C8: string list +0x101.
++        // Receiver 0x7C562D/0x7C566C: UID/mesh; 0x7C59FC/0x7C5A0F:
++        // level and 32-bit life; 0x7C6550/0x7C6554: actual tile coordinates.
++        // Normal monster rendering only; boss display and other-player fields
++        // are not yet qualified. Do not synthesize unsupported equipment or flags.
++        internal static byte[] EncodeNativeMonster(byte[] legacy)
++        {
++            if (legacy == null || legacy.Length < 229 || legacy.Length > 985 ||
++                System.BitConverter.ToUInt16(legacy, 0) != legacy.Length - 8 ||
++                System.BitConverter.ToUInt16(legacy, 2) != 10014 ||
++                !IsNativeMonsterUid(System.BitConverter.ToUInt32(legacy, 8)) ||
++                System.BitConverter.ToUInt32(legacy, 4) == 0 ||
++                System.BitConverter.ToUInt16(legacy, 80) == 0 ||
++                legacy[181] != 0 || legacy[218] != 3) return null;
++            int end = 219;
++            int limit = legacy.Length - 8;
++            for (int i = 0; i < 3; i++)
++            {
++                if (end >= limit) return null;
++                int len = legacy[end++];
++                if (len > 35 || len > limit - end || (i == 0 && len == 0)) return null;
++                end += len;
++            }
++            var frame = new byte[257 + end - 218 + 8];
++            System.Buffer.BlockCopy(System.BitConverter.GetBytes((ushort)(frame.Length - 8)), 0, frame, 0, 2);
++            System.Buffer.BlockCopy(legacy, 2, frame, 2, 2);
++            System.Buffer.BlockCopy(System.BitConverter.GetBytes(System.Environment.TickCount), 0, frame, 4, 4);
++            System.Buffer.BlockCopy(legacy, 4, frame, 8, 8);
++            // Native flags are read as 24 bytes at +26; preserve existing 16 bytes.
++            System.Buffer.BlockCopy(legacy, 22, frame, 26, 16);
++            System.Buffer.BlockCopy(legacy, 80, frame, 94, 2);
++            System.Buffer.BlockCopy(legacy, 82, frame, 100, 2);
++            System.Buffer.BlockCopy(legacy, 86, frame, 102, 4);
++            System.Buffer.BlockCopy(legacy, 218, frame, 257, end - 218);
++            return frame;
++        }
++
+         public static implicit operator byte[](SpawnPlayerPacket packet)
+         {//216
+             var buffer = new byte[220 + packet.Strings.Length + 8];
+diff --git a/LocalStartup/Deploy-Native5987-WorldSpawn.cmd b/LocalStartup/Deploy-Native5987-WorldSpawn.cmd
+new file mode 100644
+index 0000000..79ce9ee
+--- /dev/null
++++ b/LocalStartup/Deploy-Native5987-WorldSpawn.cmd
+@@ -0,0 +1,7 @@
++@echo off
++setlocal
++cd /d "D:\CQ GPT\Albetros1.1 source\LocalStartup"
++powershell.exe -NoProfile -Command "$ErrorActionPreference='Stop'; $r='D:\CQ GPT\Albetros1.1 source'; $b=Join-Path $r 'Albetros.Game\Native5987-WorldSpawn-20261204'; $src=Join-Path $b 'Build\Albetros.Game.exe'; $dst=Join-Path $r 'Albetros.Game\bin\Debug\Albetros.Game.exe'; $old='D2CEFF1D2A63B28F0619A8DA687274889A440D914627531507CBCAFE66EB8AEE'; $new='692DAB754581223C4C80A14D4EEF2E1369320715E981CDCB42C7CB55C4DC90B5'; if((Get-Process -Name 'Albetros.Game','Albetros.Login','StartAlbetros*' -ErrorAction SilentlyContinue) -or (Get-NetTCPConnection -State Listen -LocalPort 5816,9959,9960 -ErrorAction SilentlyContinue)){throw 'Stop existing Albetros launcher with Enter before deploying.'}; if((Get-FileHash -LiteralPath $src).Hash -ne $new -or (Get-FileHash -LiteralPath (Join-Path $b 'Albetros.Game.exe')).Hash -ne $old){throw 'Artifact or backup hash mismatch'}; $current=(Get-FileHash -LiteralPath $dst).Hash; if($current -ne $old -and $current -ne $new){throw 'Unexpected installed executable'}; try { $mapSrc=Join-Path $b 'Native5987Maps'; $mapDst=Join-Path $r 'Albetros.Game\bin\Debug\Native5987Maps'; $pins=@{'ini\GameMap.dat'='D41B4C335F184C219F8F86A2D7E22903F1F7DD99008FEFED94A0DAFF1586201F';'map\smap\1002.smap'='C454D719FFBAE85C8B974BE8C7CF10762EE1072F60592B3E4ECCF14E79B9E5BA'}; foreach($f in $pins.Keys){$a=Join-Path $mapSrc $f; $z=Join-Path $mapDst $f; if((Get-FileHash -LiteralPath $a).Hash -ne $pins[$f]){throw 'Map candidate hash mismatch'}; if(Test-Path -LiteralPath $z){if((Get-FileHash -LiteralPath $z).Hash -ne $pins[$f]){throw 'Unexpected native map asset; not overwritten'}}else{New-Item -ItemType Directory -Path (Split-Path $z) -Force|Out-Null; Copy-Item -LiteralPath $a -Destination $z};if((Get-FileHash -LiteralPath $z).Hash -ne $pins[$f]){throw 'Map deployment hash mismatch'}}; if($current -eq $old){Copy-Item -LiteralPath $src -Destination $dst -Force}; if((Get-FileHash -LiteralPath $dst).Hash -ne $new){throw 'Deployment hash mismatch'}; & '.\StartAlbetros.Native5987.WorldSpawn.exe' --private-check 169.254.68.168 --native5987 Champions_EU 520; if($LASTEXITCODE -ne 0){throw 'Private preflight failed'}; Write-Host 'DEPLOYMENT_PASS'} catch {if($current -eq $old){Copy-Item -LiteralPath (Join-Path $b 'Albetros.Game.exe') -Destination $dst -Force}; throw}"
++if errorlevel 1 exit /b 1
++StartAlbetros.Native5987.WorldSpawn.exe --private 169.254.68.168 --native5987 Champions_EU 520
++exit /b %errorlevel%
+diff --git a/LocalStartup/Program.Native5987.cs b/LocalStartup/Program.Native5987.cs
+index f31f0f7..bdf47f7 100644
+--- a/LocalStartup/Program.Native5987.cs
++++ b/LocalStartup/Program.Native5987.cs
+@@ -12,7 +12,7 @@ using MySql.Data.MySqlClient;
+ partial class Program {
+  const string Db="albetros_recovery_task02_20261129", User="albetros_recovery_local";
+  const string Runtime=@"D:\CQ GPT\Albetros1.1 source";
+- const string GameHash="D2CEFF1D2A63B28F0619A8DA687274889A440D914627531507CBCAFE66EB8AEE";
++ const string GameHash="692DAB754581223C4C80A14D4EEF2E1369320715E981CDCB42C7CB55C4DC90B5";
+  const string LoginHash="C70758B6BF2749F0EFBE90A7B7D4CD6AC7372CDBE817C0FE7E3A240F94B719C0";
+  const string CoreHash="039CE0925E2B49C3B93003420F7D78B460356E24379025A3C2618662CA2B5394";
+  const string ConfigHash="633A3C821F418DEC30E17C889818185D4E233C91A634ACAA4C76AA34AE0D868A";
