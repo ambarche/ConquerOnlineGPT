@@ -1,0 +1,376 @@
+diff --git a/Albetros.Game/Database/Database.cs b/Albetros.Game/Database/Database.cs
+index af156f7..190fb4a 100644
+--- a/Albetros.Game/Database/Database.cs
++++ b/Albetros.Game/Database/Database.cs
+@@ -210,6 +210,156 @@ namespace Albetros.Game
+             MySqlCommand command = new MySqlCommand(MySqlCommandType.UPDATE);
+             command.Update("Accounts").Set(where, value.ToString()).Where("UID", who).Execute();
+         }
++        internal enum ItemMoveResult { Rejected, Committed, Indeterminate }
++
++        internal struct ItemPositionMove
++        {
++            internal readonly uint Uid;
++            internal readonly ushort From, To;
++            internal ItemPositionMove(uint uid, ushort from, ushort to)
++            { Uid = uid; From = from; To = to; }
++        }
++
++        internal static bool IsItemEquipmentPosition(ushort position)
++        {
++            return (position >= 1 && position <= 12) ||
++                (position >= 15 && position <= 18) ||
++                (position >= 21 && position <= 32);
++        }
++
++        private static bool IsItemStoragePosition(ushort position)
++        {
++            return position == 0 || IsItemEquipmentPosition(position) ||
++                (position >= 5000 && position <= 5006);
++        }
++
++        // One inventory/storage move, or a two-row inventory/equipment swap.
++        // All inputs must originate from the authoritative owner, not wire data.
++        internal static bool ValidItemPositionPlan(IDictionary<uint, ushort> rows, ItemPositionMove[] moves)
++        {
++            if (rows == null || moves == null || moves.Length < 1 || moves.Length > 2 ||
++                rows.Count > 488) return false;
++            var final = new Dictionary<uint, ushort>(rows);
++            var seen = new HashSet<uint>();
++            foreach (var move in moves)
++            {
++                ushort old;
++                if (move.Uid == 0 || !seen.Add(move.Uid) ||
++                    !final.TryGetValue(move.Uid, out old) || old != move.From ||
++                    move.From == move.To || !IsItemStoragePosition(move.From) ||
++                    !IsItemStoragePosition(move.To) ||
++                    (move.From != 0 && move.To != 0)) return false;
++                final[move.Uid] = move.To;
++            }
++            if (moves.Length == 2 &&
++                (!IsItemEquipmentPosition(moves[0].From == 0 ? moves[0].To : moves[0].From) ||
++                 moves[0].From != moves[1].To || moves[0].To != moves[1].From)) return false;
++            var counts = new Dictionary<ushort, int>();
++            foreach (var row in final)
++            {
++                if (row.Key == 0 || !IsItemStoragePosition(row.Value)) return false;
++                int count;
++                counts.TryGetValue(row.Value, out count);
++                count++;
++                int limit = row.Value == 0 ? 40 : IsItemEquipmentPosition(row.Value) ? 1 : 60;
++                if (count > limit) return false;
++                counts[row.Value] = count;
++            }
++            return true;
++        }
++
++        private static void BindItemParameter(System.Data.IDbCommand command, string name, object value)
++        {
++            var parameter = command.CreateParameter();
++            parameter.ParameterName = name;
++            parameter.Value = value;
++            command.Parameters.Add(parameter);
++        }
++
++        // This method does not publish changes to the in-memory owner. The caller
++        // must hold the exclusive item/world mutation boundary and session ownership
++        // through DB commit AND publication, and quarantine on Indeterminate.
++        internal static ItemMoveResult ExecuteItemPositionTransaction(System.Data.IDbConnection connection,
++            uint owner, ItemPositionMove[] moves, Func<bool> ownsSession)
++        {
++            if (connection == null || owner == 0 || moves == null ||
++                moves.Length < 1 || moves.Length > 2 || ownsSession == null || !ownsSession())
++                return ItemMoveResult.Rejected;
++            moves = (ItemPositionMove[])moves.Clone();
++            System.Data.IDbTransaction transaction = null;
++            bool commitAttempted = false;
++            try
++            {
++                if (connection.State != System.Data.ConnectionState.Open) connection.Open();
++                using (var engine = connection.CreateCommand())
++                {
++                    engine.CommandTimeout = 5;
++                    engine.CommandText = "SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND LOWER(TABLE_NAME) IN ('items','characters') AND ENGINE='InnoDB'";
++                    if (Convert.ToInt64(engine.ExecuteScalar()) != 2L) return ItemMoveResult.Rejected;
++                }
++                transaction = connection.BeginTransaction(System.Data.IsolationLevel.Serializable);
++                using (var command = connection.CreateCommand())
++                {
++                    command.Transaction = transaction;
++                    command.CommandTimeout = 5;
++                    command.CommandText = "SELECT UID FROM Characters WHERE UID=@owner FOR UPDATE";
++                    BindItemParameter(command, "@owner", owner);
++                    var existing = command.ExecuteScalar();
++                    if (existing == null || existing == DBNull.Value || Convert.ToUInt32(existing) != owner)
++                        throw new InvalidOperationException("Missing item owner");
++                    command.CommandText = "SELECT UID,Position FROM Items WHERE Owner=@owner ORDER BY UID FOR UPDATE";
++                    var rows = new Dictionary<uint, ushort>();
++                    using (var reader = command.ExecuteReader())
++                    {
++                        while (reader.Read())
++                        {
++                            if (rows.Count >= 488) throw new InvalidOperationException("Item owner capacity exceeded");
++                            rows.Add(Convert.ToUInt32(reader.GetValue(0)), Convert.ToUInt16(reader.GetValue(1)));
++                        }
++                    }
++                    if (!ownsSession() || !ValidItemPositionPlan(rows, moves))
++                        throw new InvalidOperationException("Item position precondition failed");
++                    foreach (var move in moves.OrderBy(m => m.Uid))
++                    {
++                        command.Parameters.Clear();
++                        BindItemParameter(command, "@owner", owner);
++                        BindItemParameter(command, "@uid", move.Uid);
++                        BindItemParameter(command, "@from", move.From);
++                        BindItemParameter(command, "@to", move.To);
++                        command.CommandText = "UPDATE Items SET Position=@to WHERE Owner=@owner AND UID=@uid AND Position=@from";
++                        if (command.ExecuteNonQuery() != 1)
++                            throw new InvalidOperationException("Item position write conflict");
++                        command.CommandText = "SELECT COUNT(*) FROM Items WHERE Owner=@owner AND UID=@uid AND Position=@to";
++                        if (Convert.ToInt64(command.ExecuteScalar()) != 1L)
++                            throw new InvalidOperationException("Item position readback conflict");
++                    }
++                }
++                if (!ownsSession()) throw new InvalidOperationException("Item session changed");
++                commitAttempted = true;
++                transaction.Commit();
++                return ItemMoveResult.Committed;
++            }
++            catch (Exception error)
++            {
++                Console.WriteLine("ITEM_POSITION_TRANSACTION_FAIL " + error.GetType().Name);
++                if (transaction == null) return ItemMoveResult.Rejected;
++                try { transaction.Rollback(); }
++                catch (Exception rollback)
++                {
++                    Console.WriteLine("ITEM_POSITION_ROLLBACK_FAIL " + rollback.GetType().Name);
++                    return ItemMoveResult.Indeterminate;
++                }
++                return commitAttempted ? ItemMoveResult.Indeterminate : ItemMoveResult.Rejected;
++            }
++            finally
++            {
++                if (transaction != null)
++                    try { transaction.Dispose(); }
++                    catch (Exception error) { Console.WriteLine("ITEM_POSITION_DISPOSE_FAIL " + error.GetType().Name); }
++            }
++        }
++
++
+         public static void ModifyItem(object value, string where, uint whoItem)
+         {
+             MySqlCommand command = new MySqlCommand(MySqlCommandType.UPDATE);
+diff --git a/Albetros.Game/Handlers/Items/Shops.cs b/Albetros.Game/Handlers/Items/Shops.cs
+index 0db953b..1eeb017 100644
+--- a/Albetros.Game/Handlers/Items/Shops.cs
++++ b/Albetros.Game/Handlers/Items/Shops.cs
+@@ -9,6 +9,32 @@ namespace Albetros.Game
+ {
+     public partial class Handler
+     {
++        internal static bool TryShopCost(uint unitPrice, uint amount, int inventoryCount, out uint cost)
++        {
++            cost = 0;
++            if (inventoryCount < 0 || inventoryCount > 40 || amount == 0 ||
++                amount > (uint)(40 - inventoryCount)) return false;
++            ulong total = (ulong)unitPrice * amount;
++            if (total > uint.MaxValue) return false;
++            cost = (uint)total;
++            return true;
++        }
++
++        internal static bool TryShopSale(uint balance, uint maxBalance, uint unitPrice,
++            ushort currentDura, ushort maxDura, out uint proceeds)
++        {
++            proceeds = 0;
++            ulong price = unitPrice / 3u;
++            if (currentDura == 0) price = 0;
++            else if (maxDura != 0 && currentDura <= maxDura)
++                price = price * currentDura / maxDura;
++            else return false;
++            if (balance > maxBalance || price > maxBalance - balance) return false;
++            proceeds = (uint)price;
++            return true;
++        }
++
++
+         public static void SellToShop(ItemPacket packet, Player user)
+         {
+ 
+@@ -28,13 +54,10 @@ namespace Albetros.Game
+                         return;
+                     if (item.Suspicious)
+                         return;
+-                    uint Price = Kernel.Itemtypes[item.StaticID].Price;
+-                    Price = Price / 3;
+-                    if (item.CurrentDura == 0)
+-                        Price = 0;
+-                    else if (item.CurrentDura <= item.MaximumDura)
+-                        Price = (Price * item.CurrentDura) / item.MaximumDura;
+-                    user.Money += Price;
++                    uint price;
++                    if (!TryShopSale(user.Money, (uint)Albetros.Core.Common.MAX_USERMONEY,
++                        Kernel.Itemtypes[item.StaticID].Price, item.CurrentDura, item.MaximumDura, out price)) return;
++                    user.Money += price;
+                     user.RemoveItem(item);
+                 }
+             }
+@@ -62,10 +85,16 @@ namespace Albetros.Game
+                     return;
+                 Structures.Itemtype iteminfo = Kernel.Itemtypes[packet.Data1];
+                 uint amount = packet.Data2;
+-                uint goldCost = iteminfo.Price * amount;
+-                uint cpCost = iteminfo.EMoneyPrice * amount;
+-                if (user.Inventory.Count + amount > 40)
+-                    return;
++                uint goldCost = 0, cpCost = 0;
++                if (shop.MoneyType == ShopFile.MoneyType.Gold)
++                {
++                    if (!TryShopCost(iteminfo.Price, amount, user.Inventory.Count, out goldCost)) return;
++                }
++                else if (shop.MoneyType == ShopFile.MoneyType.ConquerPoints)
++                {
++                    if (!TryShopCost(iteminfo.EMoneyPrice, amount, user.Inventory.Count, out cpCost)) return;
++                }
++                else return;
+                 switch (shop.MoneyType)
+                 {
+                     case ShopFile.MoneyType.Gold: 
+diff --git a/Albetros.Game/Kernel.cs b/Albetros.Game/Kernel.cs
+index e8eb4ab..0817c6e 100644
+--- a/Albetros.Game/Kernel.cs
++++ b/Albetros.Game/Kernel.cs
+@@ -141,6 +141,10 @@ namespace Albetros.Game
+             return false;
+         }
+         internal static void ExitWorldActivity() { worldGate.ExitReadLock(); }
++        internal static bool ExclusiveItemWorldBoundaryHeld
++        {
++            get { return worldGate.IsWriteLockHeld && !ShutdownRequested; }
++        }
+         internal static void RunWorldActivity(Action action)
+         {
+             if (!TryEnterWorldActivity()) return;
+diff --git a/Albetros.Game/Objects/Player.cs b/Albetros.Game/Objects/Player.cs
+index ffb5751..b5e82da 100644
+--- a/Albetros.Game/Objects/Player.cs
++++ b/Albetros.Game/Objects/Player.cs
+@@ -1976,6 +1976,56 @@ namespace Albetros.Game
+ 
+         private readonly object persistenceGate = new object();
+         private int disconnectStarted;
++        private int itemPositionUncertain;
++
++        // A future exclusive dispatch must build and publish the plan while
++        // holding this boundary. The existing read-locked receive path cannot use it.
++        internal Database.ItemMoveResult CommitNativeItemPositionPlan(
++            Func<Database.ItemPositionMove[]> buildPlan, Action publish)
++        {
++            if (!Kernel.ExclusiveItemWorldBoundaryHeld || buildPlan == null || publish == null)
++                return Database.ItemMoveResult.Rejected;
++            lock (persistenceGate)
++            {
++                Func<bool> owns = () => Kernel.ExclusiveItemWorldBoundaryHeld &&
++                    UsesNative5987Game && FinishedLogin && Alive && Map != null &&
++                    OwnsSession() && CanAcceptSessionInput() && Trade == null &&
++                    (Shop == null || !Shop.Vending);
++                if (!owns()) return Database.ItemMoveResult.Rejected;
++                var plan = buildPlan();
++                if (plan == null) return Database.ItemMoveResult.Rejected;
++                Database.ItemMoveResult result;
++                try
++                {
++                    var cs = new MySql.Data.MySqlClient.MySqlConnectionStringBuilder((string)MySqlHandler.Connections.Argument);
++                    cs.ConnectionTimeout = 5;
++                    using (var connection = new MySql.Data.MySqlClient.MySqlConnection(cs.ConnectionString))
++                        result = Database.ExecuteItemPositionTransaction(connection, UID, plan, owns);
++                }
++                catch (Exception error)
++                {
++                    // Even a disposal failure after commit must not permit retry.
++                    Console.WriteLine("ITEM_POSITION_CONNECTION_FAIL " + error.GetType().Name);
++                    result = Database.ItemMoveResult.Indeterminate;
++                }
++                if (result == Database.ItemMoveResult.Committed)
++                {
++                    try
++                    {
++                        if (!owns()) throw new InvalidOperationException("Item publication lost ownership");
++                        publish();
++                    }
++                    catch (Exception error)
++                    {
++                        Console.WriteLine("ITEM_POSITION_PUBLISH_FAIL " + error.GetType().Name);
++                        result = Database.ItemMoveResult.Indeterminate;
++                    }
++                }
++                if (result == Database.ItemMoveResult.Indeterminate)
++                    System.Threading.Interlocked.Exchange(ref itemPositionUncertain, 1);
++                return result;
++            }
++        }
+         internal static bool TryBeginDisconnect(ref int state)
+         { return System.Threading.Interlocked.CompareExchange(ref state, 1, 0) == 0; }
+         internal static bool RemoveOwnedSession(System.Collections.Concurrent.ConcurrentDictionary<uint, Player> sessions, uint uid, Player owner)
+@@ -2101,6 +2151,7 @@ namespace Albetros.Game
+         internal bool CanAcceptSessionInput()
+         {
+             return System.Threading.Volatile.Read(ref disconnectStarted) == 0 &&
++                System.Threading.Volatile.Read(ref itemPositionUncertain) == 0 &&
+                 (!FinishedLogin || OwnsSession());
+         }
+ 
+@@ -2131,7 +2182,7 @@ namespace Albetros.Game
+             if (!OwnsSession()) { CleanupStep("socket", () => Client.Close()); return false; }
+             uint cleanupUid = UID;
+             bool fenced = Kernel.SessionLifecycle.TryBeginCleanup(cleanupUid, this);
+-            bool complete = fenced;
++            bool complete = fenced && System.Threading.Volatile.Read(ref itemPositionUncertain) == 0;
+             if (!fenced) Console.WriteLine("SESSION_CLEANUP_FENCE_FAIL");
+             try
+             {
+diff --git a/Albetros.Game/Structures/Equipment.cs b/Albetros.Game/Structures/Equipment.cs
+index c7117c6..8439150 100644
+--- a/Albetros.Game/Structures/Equipment.cs
++++ b/Albetros.Game/Structures/Equipment.cs
+@@ -506,6 +506,7 @@ namespace Albetros.Game
+             #region Unequip Item
+             public void UnequipItem(ItemLocation loc)
+             {
++                if (Owner.Inventory.Count >= 40 || !Owner.CanAcceptSessionInput()) return;
+                 var itm = GetItemBySlot(loc);
+                 if (itm != null)
+                 {
+diff --git a/Albetros.Game/Structures/Warehouse.cs b/Albetros.Game/Structures/Warehouse.cs
+index f355bc3..0dd62fe 100644
+--- a/Albetros.Game/Structures/Warehouse.cs
++++ b/Albetros.Game/Structures/Warehouse.cs
+@@ -159,10 +159,13 @@ namespace Albetros.Game
+             }
+             public void Add(Structures.ItemInfo i, UInt32 npc)
+             {
+-                if (!Owner.Inventory.ContainsKey(i.UniqueID))
+-                    return;
++                Structures.ItemInfo owned;
++                if (i == null || WhToPos(npc) == 0 || !Owner.CanAcceptSessionInput() ||
++                    i.Location != 0 || !Owner.Inventory.TryGetValue(i.UniqueID, out owned) ||
++                    !object.ReferenceEquals(i, owned)) return;
+                 if (!mItems.ContainsKey(npc))
+                     mItems.ThreadSafeAdd(npc, new Dictionary<uint, Structures.ItemInfo>());
++                if (mItems[npc].Count >= MaxSize || mItems[npc].ContainsKey(i.UniqueID)) return;
+                 mItems[npc].Add(i.UniqueID, i);
+                 Owner.Send(new Packet.ItemPacket { Action= Core.Enum.ItemAction.Remove, Id = i.UniqueID});
+                 i.Location= WhToPos(npc);
+@@ -172,11 +175,13 @@ namespace Albetros.Game
+             }
+             public void Remove(UInt32 uid, UInt32 npc)
+             {
++                if (WhToPos(npc) == 0 || !Owner.CanAcceptSessionInput() || Owner.Inventory.Count >= 40) return;
+                 if (mItems.ContainsKey(npc))
+                 {
+                     if (mItems[npc].ContainsKey(uid) && !Owner.Inventory.ContainsKey(uid))
+                     {
+                         ItemInfo i = this.mItems[npc][uid];
++                        if (i == null || i.Location != WhToPos(npc)) return;
+                         this.mItems[npc].Remove(uid);
+                         i.Location = 0;
+                         Database.ModifyItem(i.Location, "Position", i.UniqueID);
