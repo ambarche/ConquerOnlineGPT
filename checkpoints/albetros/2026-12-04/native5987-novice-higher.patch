@@ -1,0 +1,213 @@
+diff --git a/Albetros.Game/Database/Database.cs b/Albetros.Game/Database/Database.cs
+index f279d4e..2a7c897 100644
+--- a/Albetros.Game/Database/Database.cs
++++ b/Albetros.Game/Database/Database.cs
+@@ -716,7 +716,7 @@ namespace Albetros.Game
+             return money <= (uint)Albetros.Core.Common.MAX_USERMONEY && cp <= int.MaxValue;
+         }
+ 
+-        // Exact original UseItem novice stages 1/5/10/15/20; later stages remain unqualified.
++        // Exact original non-conflicting UseItem novice stages; D-071 stages remain gated.
+         // This is an immutable plan for the existing Inventory/Currency owner, not a second settlement.
+         internal sealed class NovicePackOpening
+         {
+@@ -725,7 +725,10 @@ namespace Albetros.Game
+                 internal readonly uint Type;
+                 internal readonly ushort Count;
+                 internal readonly bool Bound;
+-                internal Reward(uint type,ushort count,bool bound){Type=type;Count=count;Bound=bound;}
++                internal readonly byte Plus;
++                internal readonly uint SocketProgress;
++                internal Reward(uint type,ushort count,bool bound,byte plus=0,uint socketProgress=0)
++                {Type=type;Count=count;Bound=bound;Plus=plus;SocketProgress=socketProgress;}
+             }
+             internal readonly uint PackUid,Type,Silver;
+             internal readonly byte Profession,Level;
+@@ -736,9 +739,34 @@ namespace Albetros.Game
+             internal static bool IsPack(uint type){return type>=727026 && type<=727050;}
+             internal static bool ConflictsWithD071(uint type)
+             {return type==727031 || type==727033 || type==727041 || type==727048;}
++            private static int MaximumSlots(uint type)
++            {
++                if(type<=727034)return 21;
++                switch(type)
++                {
++                    case 727035:return 26;
++                    case 727036:case 727040:case 727042:case 727044:case 727045:return 36;
++                    case 727037:case 727039:case 727047:return 35;
++                    case 727038:return 23;
++                    case 727043:case 727046:return 33;
++                    case 727049:return 37;
++                    case 727050:return 39;
++                    default:return 0;
++                }
++            }
++            private static int ClassRewardIndex(byte job)
++            {
++                if(job>=10 && job<=15)return 0;
++                if(job>=20 && job<=25)return 1;
++                if(job>=40 && job<=45)return 2;
++                if(job>=50 && job<=55)return 3;
++                if(job>=60 && job<=65)return 4;
++                if(job>=100 && job<=145)return 5;
++                return -1;
++            }
+             internal static NovicePackOpening For(uint uid,uint type,byte profession,byte level,int slots)
+             {
+-                if(uid==0 || type<727026 || type>727030 || slots<1 || slots>=22 ||
++                if(uid==0 || !IsPack(type) || ConflictsWithD071(type) || slots<1 || slots>MaximumSlots(type) ||
+                     level<(type==727026?1:(type-727026)*5)) return null;
+                 var items=new List<Reward>();
+                 uint silver=0;
+@@ -761,7 +789,7 @@ namespace Albetros.Game
+                     items.Add(new Reward(1060023,1,false));
+                     items.Add(new Reward(721624,2,true));
+                 }
+-                else
++                else if(type<=727030)
+                 {
+                     if(type==727027) silver=500;
+                     bool high=type>=727029;
+@@ -770,15 +798,60 @@ namespace Albetros.Game
+                     items.Add(new Reward(721624,1,true));
+                     items.Add(new Reward(721623,1,true));
+                 }
+-                items.Add(new Reward(type+1,1,true));
++                else
++                {
++                    switch(type)
++                    {
++                        case 727032:
++                            items.Add(new Reward(1088001,1,false));items.Add(new Reward(1000030,5,false));
++                            items.Add(new Reward(1001030,5,false));items.Add(new Reward(721624,2,true));items.Add(new Reward(721623,2,true));break;
++                        case 727034:
++                            items.Add(new Reward(1200000,1,false));items.Add(new Reward(1002000,5,false));
++                            items.Add(new Reward(1001040,5,false));items.Add(new Reward(721624,1,true));items.Add(new Reward(721623,1,true));break;
++                        case 727035:
++                            items.Add(new Reward(profession<100?1002000u:1001030u,10,false));items.Add(new Reward(723017,1,true));items.Add(new Reward(721624,2,true));break;
++                        case 727036:
++                            items.Add(new Reward(300000,1,false,0,0xFB7C00u));items.Add(new Reward(721624,2,true));break;
++                        case 727037:
++                            silver=20000;items.Add(new Reward(1200000,1,true));items.Add(new Reward(1088001,1,true));items.Add(new Reward(721624,2,true));break;
++                        case 727038:
++                            items.Add(new Reward(profession<100?1002010u:1001040u,10,false));items.Add(new Reward(1060020,1,false));
++                            items.Add(new Reward(1060022,2,false));items.Add(new Reward(723017,1,true));items.Add(new Reward(721624,2,true));break;
++                        case 727039:
++                            items.Add(new Reward(723700,1,true));items.Add(new Reward(1088001,1,true));items.Add(new Reward(721624,2,true));break;
++                        case 727040:
++                            int skill=ClassRewardIndex(profession);if(skill<0)return null;
++                            items.Add(new Reward(new uint[]{721936,721939,721937,722089,720946,721938}[skill],1,true));items.Add(new Reward(721624,2,true));break;
++                        case 727042:
++                            silver=50000;items.Add(new Reward(723017,1,true));items.Add(new Reward(721624,2,true));break;
++                        case 727043:
++                            items.Add(new Reward(1060020,1,false));items.Add(new Reward(1060024,2,false));
++                            items.Add(new Reward(1088001,1,true));items.Add(new Reward(721624,2,true));break;
++                        case 727044:
++                            items.Add(new Reward(723700,1,true));items.Add(new Reward(721624,2,true));break;
++                        case 727045:
++                            items.Add(new Reward(profession<100?120188u:121188u,1,true));items.Add(new Reward(721624,2,true));break;
++                        case 727046:
++                            items.Add(new Reward(1088001,5,true));break;
++                        case 727047:
++                            items.Add(new Reward(1060020,1,false));items.Add(new Reward(1060021,2,false));items.Add(new Reward(723017,1,true));break;
++                        case 727049:
++                            items.Add(new Reward(723700,1,true));items.Add(new Reward(1088001,1,true));break;
++                        case 727050:
++                            int armor=ClassRewardIndex(profession);if(armor<0)return null;
++                            items.Add(new Reward(new uint[]{130109,131109,133109,135109,136109,134109}[armor],1,true,2));break;
++                        default:return null;
++                    }
++                }
++                if(type!=727050)items.Add(new Reward(type+1,1,true));
+                 return new NovicePackOpening(uid,type,profession,level,silver,items.ToArray());
+             }
+-            internal static bool Clean(Structures.ItemInfo item)
++            internal static bool Clean(Structures.ItemInfo item,byte plus=0,uint socketProgress=0)
+             {
+                 return item!=null && item.Location==0 && item.ItemtypeData.HasValue && !item.Locked &&
+-                    !item.Suspicious && item.LockedTime==0 && item.Plus==0 && item.Bless==0 &&
++                    !item.Suspicious && item.LockedTime==0 && item.Plus==plus && item.Bless==0 &&
+                     item.Enchant==0 && item.Gem1==0 && item.Gem2==0 && item.RebornEffect==0 &&
+-                    item.SocketProgress==0 && item.Composition==0;
++                    item.SocketProgress==socketProgress && item.Composition==0;
+             }
+             internal bool IsInput(InventoryWrite write)
+             {
+@@ -789,7 +862,7 @@ namespace Albetros.Game
+             }
+             internal bool Matches(InventoryWrite[] writes,int slots)
+             {
+-                if(slots<1 || slots>=22 || writes==null ||
++                if(slots<1 || slots>MaximumSlots(Type) || writes==null ||
+                     writes.Count(w=>w!=null && w.Item!=null && w.Item.UniqueID==PackUid)!=1) return false;
+                 var amounts=rewards.ToDictionary(r=>r.Type,r=>0u);
+                 foreach(var w in writes)
+@@ -797,9 +870,10 @@ namespace Albetros.Game
+                     if(w==null || w.Item==null) return false;
+                     if(w.Item.UniqueID==PackUid){if(!IsInput(w))return false;continue;}
+                     var reward=rewards.FirstOrDefault(r=>r.Type==w.Item.StaticID);
+-                    if(reward==null || !Clean(w.Item) || w.Item.Free!=reward.Bound ||
++                    if(reward==null || !Clean(w.Item,reward.Plus,reward.SocketProgress) || w.Item.Free!=reward.Bound ||
+                         w.Attributes!=null || w.Position!=0 || !w.Next.HasValue) return false;
+                     uint limit=Math.Min((uint)ushort.MaxValue,w.Item.ItemtypeData.Value.StackLimit);
++                    if((reward.Plus!=0 || reward.SocketProgress!=0) && (limit!=0 || !w.Insert))return false;
+                     if(limit==0)
+                     {
+                         if(!w.Insert || w.Expected!=0 || w.Item.Amount!=0 || w.Next.Value!=0)return false;
+@@ -823,7 +897,8 @@ namespace Albetros.Game
+             internal CurrencyWrite(uint oldMoney, uint oldCp, uint money, uint cp, NovicePackOpening packOpening = null)
+             { OldMoney = oldMoney; OldCp = oldCp; Money = money; Cp = cp; PackOpening=packOpening; }
+             internal bool Valid { get { return ValidNativeCurrency(OldMoney, OldCp) && ValidNativeCurrency(Money, Cp) &&
+-                (PackOpening==null || ((ulong)OldMoney+PackOpening.Silver==Money && OldCp==Cp)); } }
++                (PackOpening==null || ((ulong)OldMoney+PackOpening.Silver==Money && OldCp==Cp &&
++                (PackOpening.Type!=727037 || OldMoney<=999980000u) && (PackOpening.Type!=727042 || OldMoney<=999950000u))); } }
+         }
+ 
+         // Caller owns the transaction and has bound @owner. Never commits here.
+@@ -1790,9 +1865,11 @@ namespace Albetros.Game
+                                 BindItemParameter(c,"@dura",w.Item.CurrentDura);
+                                 BindItemParameter(c,"@maxDura",w.Item.MaximumDura);
+                                 BindItemParameter(c,"@color",w.Item.Color);
++                                BindItemParameter(c,"@rewardPlus",w.Item.Plus);
++                                BindItemParameter(c,"@rewardSocket",w.Item.SocketProgress);
+                                 c.CommandText+=" AND Free="+(w.Item.Free?"1":"0")+
+-                                    " AND Locked=0 AND Suspicious=0 AND Plus=0 AND Minus=0 AND Enchant=0 AND Soc1=0 AND Soc2=0"+
+-                                    " AND SocketProgress=0 AND Progress=0 AND Dura=@dura AND MaxDura=@maxDura AND Color=@color";
++                                    " AND Locked=0 AND Suspicious=0 AND Plus=@rewardPlus AND Minus=0 AND Enchant=0 AND Soc1=0 AND Soc2=0"+
++                                    " AND SocketProgress=@rewardSocket AND Progress=0 AND Dura=@dura AND MaxDura=@maxDura AND Color=@color";
+                             }
+                             if (w.Attributes != null)
+                             {
+diff --git a/Albetros.Game/Objects/Player.cs b/Albetros.Game/Objects/Player.cs
+index 14f917a..7decb03 100644
+--- a/Albetros.Game/Objects/Player.cs
++++ b/Albetros.Game/Objects/Player.cs
+@@ -1465,9 +1465,9 @@ namespace Albetros.Game
+                         Structures.Itemtype type;
+                         if(!Kernel.Itemtypes.TryGetValue(reward.Type,out type)) return null;
+                         var sample=new Structures.ItemInfo(reward.Type);
+-                        sample.Plus=sample.Bless=sample.Enchant=sample.Gem1=sample.Gem2=0;
++                        sample.Plus=reward.Plus;sample.SocketProgress=reward.SocketProgress;sample.Bless=sample.Enchant=sample.Gem1=sample.Gem2=0;
+                         sample.Free=reward.Bound;sample.AdditionData=null;
+-                        if(!Database.NovicePackOpening.Clean(sample))return null;
++                        if(!Database.NovicePackOpening.Clean(sample,reward.Plus,reward.SocketProgress))return null;
+                         uint remaining=reward.Count,limit=Math.Min((uint)ushort.MaxValue,type.StackLimit);
+                         if(limit>1)
+                         {
+@@ -1484,9 +1484,14 @@ namespace Albetros.Game
+                         while(remaining>0)
+                         {
+                             var item=new Structures.ItemInfo(reward.Type);
+-                            item.Plus=item.Bless=item.Enchant=item.Gem1=item.Gem2=0;
++                            item.Plus=reward.Plus;item.SocketProgress=reward.SocketProgress;item.Bless=item.Enchant=item.Gem1=item.Gem2=0;
+                             item.Free=reward.Bound;item.AdditionData=null;
+-                            if(!Database.NovicePackOpening.Clean(item))return null;
++                                                        if(!Database.NovicePackOpening.Clean(item,reward.Plus,reward.SocketProgress))return null;
++                            if(reward.Plus!=0)
++                            {
++                                item.AdditionData=ServerDatabase.Context.ItemAdditions.GetByTypeAndLevel(reward.Type,reward.Plus);
++                                if(item.AdditionData==null)return null;
++                            }
+                             uint take=limit==0?1:Math.Min(remaining,limit);
+                             writes.Add(new Database.InventoryWrite(item,0,limit==0?(ushort)0:(ushort)take,true));
+                             remaining-=take;
