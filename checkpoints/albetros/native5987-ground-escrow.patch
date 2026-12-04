@@ -1,0 +1,365 @@
+diff --git a/Albetros.Game/Database/Database.cs b/Albetros.Game/Database/Database.cs
+index 5af45dd..6c097ab 100644
+--- a/Albetros.Game/Database/Database.cs
++++ b/Albetros.Game/Database/Database.cs
+@@ -212,6 +212,94 @@ namespace Albetros.Game
+         }
+         internal enum ItemMoveResult { Rejected, Committed, Indeterminate }
+ 
++        // Metadata only; the original Items UID and every persisted attribute remain authoritative.
++        // Owner=0 is never a character inventory. No escrow row is created without its item row.
++        internal sealed class GroundEscrow
++        {
++            internal readonly uint Uid, Source, MapId, LootOwner;
++            internal readonly ushort X, Y;
++            internal readonly long Created, Expires;
++            internal GroundEscrow(uint uid, uint source, uint mapId, ushort x, ushort y,
++                uint lootOwner, long created, long expires)
++            { Uid = uid; Source = source; MapId = mapId; X = x; Y = y; LootOwner = lootOwner;
++              Created = created; Expires = expires; }
++            internal bool Valid
++            {
++                get { return Uid != 0 && Source != 0 && MapId != 0 &&
++                    Created > 0 && Created <= DateTime.MaxValue.Ticks - TimeSpan.FromSeconds(50).Ticks &&
++                    Expires == Created + TimeSpan.FromSeconds(50).Ticks; }
++            }
++            internal bool CanClaim(uint owner, long now)
++            {
++                return Valid && owner != 0 && now >= Created && now < Expires &&
++                    (LootOwner == 0 || owner == LootOwner || now > Created + TimeSpan.FromSeconds(20).Ticks);
++            }
++        }
++
++        private const string GroundReceiptPredicate = "ItemUID=@uid AND SourceUID=@source AND MapID=@map AND X=@x AND Y=@y" +
++            " AND LootOwner=@loot AND CreatedTicks=@created AND ExpiresTicks=@expires";
++        private static void BindGroundReceipt(System.Data.IDbCommand c, GroundEscrow e)
++        {
++            BindItemParameter(c, "@uid", e.Uid);
++            BindItemParameter(c, "@source", e.Source);
++            BindItemParameter(c, "@map", e.MapId);
++            BindItemParameter(c, "@x", e.X);
++            BindItemParameter(c, "@y", e.Y);
++            BindItemParameter(c, "@loot", e.LootOwner);
++            BindItemParameter(c, "@created", e.Created);
++            BindItemParameter(c, "@expires", e.Expires);
++        }
++        // Caller holds the existing serializable transaction and the character row lock.
++        private static void InsertGroundReceipt(System.Data.IDbCommand c, GroundEscrow e)
++        {
++            c.Parameters.Clear();
++            BindGroundReceipt(c, e);
++            c.CommandText = "INSERT INTO GroundItemEscrow (ItemUID,SourceUID,MapID,X,Y,LootOwner,CreatedTicks,ExpiresTicks)" +
++                " VALUES (@uid,@source,@map,@x,@y,@loot,@created,@expires)";
++            if (c.ExecuteNonQuery() != 1) throw new InvalidOperationException("Ground receipt insert conflict");
++            c.CommandText = "SELECT COUNT(*) FROM GroundItemEscrow WHERE " + GroundReceiptPredicate;
++            if (Convert.ToInt64(c.ExecuteScalar()) != 1) throw new InvalidOperationException("Ground receipt readback conflict");
++        }
++        private static void ClaimGroundReceipt(System.Data.IDbCommand c, GroundEscrow e, uint owner, Structures.ItemInfo item)
++        {
++            if (!e.CanClaim(owner, DateTime.UtcNow.Ticks) || item.UniqueID != e.Uid)
++                throw new InvalidOperationException("Ground claim expired or invalid");
++            c.Parameters.Clear();
++            BindGroundReceipt(c, e);
++            c.CommandText = "SELECT ItemUID FROM GroundItemEscrow WHERE " + GroundReceiptPredicate + " FOR UPDATE";
++            var uid = c.ExecuteScalar();
++            if (uid == null || uid == DBNull.Value || Convert.ToUInt32(uid) != e.Uid)
++                throw new InvalidOperationException("Ground receipt missing");
++            c.Parameters.Clear();
++            BindItemParameter(c, "@owner", owner);
++            BindItemParameter(c, "@uid", e.Uid);
++            BindItemParameter(c, "@type", item.StaticID);
++            BindItemParameter(c, "@amount", item.Amount);
++            BindItemParameter(c, "@dura", item.CurrentDura);
++            BindItemParameter(c, "@maxDura", item.MaximumDura);
++            BindItemParameter(c, "@plus", item.Plus);
++            BindItemParameter(c, "@minus", item.Bless);
++            BindItemParameter(c, "@enchant", item.Enchant);
++            BindItemParameter(c, "@soc1", item.Gem1);
++            BindItemParameter(c, "@soc2", item.Gem2);
++            BindItemParameter(c, "@color", item.Color);
++            BindItemParameter(c, "@progress", item.Composition);
++            BindItemParameter(c, "@socketProgress", item.SocketProgress);
++            c.CommandText = "UPDATE Items SET Owner=@owner WHERE Owner=0 AND Position=0 AND UID=@uid" +
++                " AND ID=@type AND Amount=@amount AND Dura=@dura AND MaxDura=@maxDura AND Free=0 AND Locked=0 AND Suspicious=0" +
++                " AND Plus=@plus AND Minus=@minus AND Enchant=@enchant AND Soc1=@soc1 AND Soc2=@soc2 AND Color=@color" +
++                " AND Progress=@progress AND SocketProgress=@socketProgress";
++            if (c.ExecuteNonQuery() != 1) throw new InvalidOperationException("Ground item claim conflict");
++            c.Parameters.Clear();
++            BindGroundReceipt(c, e);
++            c.CommandText = "DELETE FROM GroundItemEscrow WHERE " + GroundReceiptPredicate;
++            if (c.ExecuteNonQuery() != 1) throw new InvalidOperationException("Ground receipt consume conflict");
++            c.Parameters.Clear();
++            BindItemParameter(c, "@uid", e.Uid);
++            c.CommandText = "SELECT COUNT(*) FROM GroundItemEscrow WHERE ItemUID=@uid";
++            if (Convert.ToInt64(c.ExecuteScalar()) != 0) throw new InvalidOperationException("Ground receipt consume readback");
++        }
++
+         internal struct ItemPositionMove
+         {
+             internal readonly uint Uid;
+@@ -318,12 +406,14 @@ namespace Albetros.Game
+         // must hold the exclusive item/world mutation boundary and session ownership
+         // through DB commit AND publication, and quarantine on Indeterminate.
+         internal static ItemMoveResult ExecuteItemPositionTransaction(System.Data.IDbConnection connection,
+-            uint owner, ItemPositionMove[] moves, Func<bool> ownsSession)
++            uint owner, ItemPositionMove[] moves, Func<bool> ownsSession, GroundEscrow ground = null)
+         {
+             if (connection == null || owner == 0 || moves == null ||
+                 moves.Length < 1 || moves.Length > 24 || ownsSession == null || !ownsSession())
+                 return ItemMoveResult.Rejected;
+             moves = (ItemPositionMove[])moves.Clone();
++            if (ground != null && (!ground.Valid || ground.Source != owner || moves.Length != 1 ||
++                !moves[0].Delete || moves[0].Uid != ground.Uid)) return ItemMoveResult.Rejected;
+             System.Data.IDbTransaction transaction = null;
+             bool commitAttempted = false;
+             try
+@@ -332,8 +422,9 @@ namespace Albetros.Game
+                 using (var engine = connection.CreateCommand())
+                 {
+                     engine.CommandTimeout = 5;
+-                    engine.CommandText = "SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND LOWER(TABLE_NAME) IN ('items','characters') AND ENGINE='InnoDB'";
+-                    if (Convert.ToInt64(engine.ExecuteScalar()) != 2L) return ItemMoveResult.Rejected;
++                    engine.CommandText = "SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND LOWER(TABLE_NAME) IN " +
++                        (ground == null ? "('items','characters')" : "('items','characters','grounditemescrow')") + " AND ENGINE='InnoDB'";
++                    if (Convert.ToInt64(engine.ExecuteScalar()) != (ground == null ? 2L : 3L)) return ItemMoveResult.Rejected;
+                 }
+                 transaction = connection.BeginTransaction(System.Data.IsolationLevel.Serializable);
+                 using (var command = connection.CreateCommand())
+@@ -370,7 +461,8 @@ namespace Albetros.Game
+                         {
+                             BindItemParameter(command, "@type", move.Type);
+                             BindItemParameter(command, "@amount", move.Amount);
+-                            command.CommandText = "DELETE FROM Items WHERE Owner=@owner AND UID=@uid AND Position=@from" +
++                            command.CommandText = (ground == null ? "DELETE FROM Items" : "UPDATE Items SET Owner=0,Position=0") +
++                                " WHERE Owner=@owner AND UID=@uid AND Position=@from" +
+                                 " AND ID=@type AND Amount=@amount AND Dura=@dura AND Free=0 AND Locked=0 AND Suspicious=0";
+                         }
+                         else command.CommandText = move.Durability.HasValue
+@@ -383,6 +475,12 @@ namespace Albetros.Game
+                             (move.Durability.HasValue ? " AND Dura=@dura" : "");
+                         if (Convert.ToInt64(command.ExecuteScalar()) != (move.Delete ? 0L : 1L))
+                             throw new InvalidOperationException("Item position readback conflict");
++                        if (ground != null)
++                        {
++                            command.CommandText = "SELECT COUNT(*) FROM Items WHERE UID=@uid AND Owner=0 AND Position=0 AND ID=@type AND Amount=@amount AND Dura=@dura";
++                            if (Convert.ToInt64(command.ExecuteScalar()) != 1) throw new InvalidOperationException("Ground item readback conflict");
++                            InsertGroundReceipt(command, ground);
++                        }
+                     }
+                 }
+                 if (!ownsSession()) throw new InvalidOperationException("Item session changed");
+@@ -752,12 +850,16 @@ namespace Albetros.Game
+ 
+         internal static ItemMoveResult ExecuteInventoryTransaction(System.Data.IDbConnection connection,
+             uint owner, IDictionary<uint, ushort> expectedRows, InventoryWrite[] writes, Func<bool> owns,
+-            CurrencyWrite currency = null)
++            CurrencyWrite currency = null, GroundEscrow ground = null)
+         {
+             if (connection == null || owner == 0 || writes == null || writes.Length == 0 ||
+                 writes.Length > 41 || owns == null || !owns() || (currency != null && !currency.Valid))
+                 return ItemMoveResult.Rejected;
+             writes = (InventoryWrite[])writes.Clone();
++            if (ground != null && (currency != null || writes.Length != 1 || writes[0] == null ||
++                writes[0].Item == null || !writes[0].Insert || writes[0].Item.UniqueID != ground.Uid ||
++                writes[0].Next != writes[0].Item.Amount || !ground.CanClaim(owner, DateTime.UtcNow.Ticks)))
++                return ItemMoveResult.Rejected;
+             System.Data.IDbTransaction tx = null;
+             bool committing = false;
+             try
+@@ -766,8 +868,9 @@ namespace Albetros.Game
+                 using (var c = connection.CreateCommand())
+                 {
+                     c.CommandTimeout = 5;
+-                    c.CommandText = "SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND LOWER(TABLE_NAME) IN ('items','characters') AND ENGINE='InnoDB'";
+-                    if (Convert.ToInt64(c.ExecuteScalar()) != 2) return ItemMoveResult.Rejected;
++                    c.CommandText = "SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND LOWER(TABLE_NAME) IN " +
++                        (ground == null ? "('items','characters')" : "('items','characters','grounditemescrow')") + " AND ENGINE='InnoDB'";
++                    if (Convert.ToInt64(c.ExecuteScalar()) != (ground == null ? 2 : 3)) return ItemMoveResult.Rejected;
+                     tx = connection.BeginTransaction(System.Data.IsolationLevel.Serializable);
+                     c.Transaction = tx;
+                     c.CommandText = "SELECT UID FROM Characters WHERE UID=@owner FOR UPDATE";
+@@ -792,7 +895,8 @@ namespace Albetros.Game
+                     foreach (var w in writes.OrderBy(w => w.Item.UniqueID))
+                     {
+                         c.Parameters.Clear();
+-                        if (w.Insert) BindInventoryInsert(c, owner, w);
++                        if (ground != null) ClaimGroundReceipt(c, ground, owner, w.Item);
++                        else if (w.Insert) BindInventoryInsert(c, owner, w);
+                         else
+                         {
+                             BindItemParameter(c, "@owner", owner);
+@@ -829,7 +933,7 @@ namespace Albetros.Game
+                             }
+                             else c.CommandText = "DELETE FROM Items" + where;
+                         }
+-                        if (c.ExecuteNonQuery() != 1) throw new InvalidOperationException("Inventory write conflict");
++                        if (ground == null && c.ExecuteNonQuery() != 1) throw new InvalidOperationException("Inventory write conflict");
+                         c.Parameters.Clear();
+                         BindItemParameter(c, "@owner", owner);
+                         BindItemParameter(c, "@uid", w.Item.UniqueID);
+diff --git a/Albetros.Game/Objects/GroundItem.cs b/Albetros.Game/Objects/GroundItem.cs
+index 5b857d9..58e27b7 100644
+--- a/Albetros.Game/Objects/GroundItem.cs
++++ b/Albetros.Game/Objects/GroundItem.cs
+@@ -71,5 +71,8 @@ namespace Albetros.Game
+         public uint MoneyValue;
+         public bool IsCP;
+         public Structures.ItemInfo Information;
++        // Only assigned under the exclusive world boundary; legacy pickup must never claim escrow.
++        internal Database.GroundEscrow Escrow;
++        internal bool SettlementPending;
+     }
+ }
+diff --git a/Albetros.Game/Objects/Player.cs b/Albetros.Game/Objects/Player.cs
+index 9104d19..d762874 100644
+--- a/Albetros.Game/Objects/Player.cs
++++ b/Albetros.Game/Objects/Player.cs
+@@ -1203,7 +1203,8 @@ namespace Albetros.Game
+         #region Items
+         // Serializes the migrated native inventory writers with session save.
+         // Other legacy mutation owners must still be migrated before new wire admission.
+-        private bool CommitNativeInventoryWrites(Func<Database.InventoryWrite[]> plan, Func<Database.CurrencyWrite> currencyPlan = null)
++        private bool CommitNativeInventoryWrites(Func<Database.InventoryWrite[]> plan, Func<Database.CurrencyWrite> currencyPlan = null,
++            Database.GroundEscrow ground = null)
+         {
+             lock (persistenceGate)
+             {
+@@ -1249,7 +1250,7 @@ namespace Albetros.Game
+                     var cs = new MySql.Data.MySqlClient.MySqlConnectionStringBuilder((string)MySqlHandler.Connections.Argument);
+                     cs.ConnectionTimeout = 5;
+                     using (var c = new MySql.Data.MySqlClient.MySqlConnection(cs.ConnectionString))
+-                        result = Database.ExecuteInventoryTransaction(c, UID, rows, writes, owns, currency);
++                        result = Database.ExecuteInventoryTransaction(c, UID, rows, writes, owns, currency, ground);
+                 }
+                 catch (Exception) { result = Database.ItemMoveResult.Indeterminate; }
+                 if (result == Database.ItemMoveResult.Rejected) return false;
+@@ -2523,7 +2524,7 @@ namespace Albetros.Game
+         // A future exclusive dispatch must build and publish the plan while
+         // holding this boundary. The existing read-locked receive path cannot use it.
+         internal Database.ItemMoveResult CommitNativeItemPositionPlan(
+-            Func<Database.ItemPositionMove[]> buildPlan, Action publish, bool deathRemoval = false)
++            Func<Database.ItemPositionMove[]> buildPlan, Action publish, bool deathRemoval = false, Database.GroundEscrow ground = null)
+         {
+             if (!Kernel.ExclusiveItemWorldBoundaryHeld || buildPlan == null || publish == null)
+                 return Database.ItemMoveResult.Rejected;
+@@ -2543,7 +2544,7 @@ namespace Albetros.Game
+                     var cs = new MySql.Data.MySqlClient.MySqlConnectionStringBuilder((string)MySqlHandler.Connections.Argument);
+                     cs.ConnectionTimeout = 5;
+                     using (var connection = new MySql.Data.MySqlClient.MySqlConnection(cs.ConnectionString))
+-                        result = Database.ExecuteItemPositionTransaction(connection, UID, plan, owns);
++                        result = Database.ExecuteItemPositionTransaction(connection, UID, plan, owns, ground);
+                 }
+                 catch (Exception error)
+                 {
+@@ -3113,7 +3114,7 @@ namespace Albetros.Game
+           
+             DropItems(killer);
+         }
+-        // Existing position owner commits deletion before the map can publish a ground object.
++        // Retain the existing durable item row in escrow before any ground publication.
+         internal bool TryNativeGroundDrop(Structures.ItemInfo item, uint lootOwner, bool deathRemoval)
+         {
+             if (item == null) return false;
+@@ -3129,6 +3130,9 @@ namespace Albetros.Game
+                 if (!Kernel.Maps.ContainsKey(map.ID)) return;
+                 var groundMap = Kernel.Maps[map.ID];
+                 if (!object.ReferenceEquals(map, groundMap) || !Calculations.Movement.ItemCheck(map, point)) return;
++                long now = DateTime.UtcNow.Ticks;
++                var escrow = new Database.GroundEscrow(item.UniqueID, UID, map.ID, (ushort)point.X, (ushort)point.Y,
++                    lootOwner, now, now + TimeSpan.FromSeconds(50).Ticks);
+                 result = CommitNativeItemPositionPlan(() =>
+                 {
+                     Structures.ItemInfo owned;
+@@ -3153,12 +3157,15 @@ namespace Albetros.Game
+                         Equipment.SetSlot(null, (ItemLocation)loc);
+                     }
+                     item.Location = 0;
+-                }, deathRemoval);
++                }, deathRemoval, escrow);
+                 if (result != Database.ItemMoveResult.Committed) return;
+-                // Map insertion is not durable. Never recreate the deleted owner row on publication error.
++                // A failed map publication leaves the item and receipt in escrow for recovery.
+                 try
+                 {
+                     var ground = new GroundItem(item, (ushort)point.X, (ushort)point.Y, groundMap, lootOwner);
++                    ground.Escrow = escrow;
++                    ground.DroppedAt = new DateTime(escrow.Created, DateTimeKind.Utc).ToLocalTime();
++                    ground.RemoveAt = new DateTime(escrow.Expires, DateTimeKind.Utc).ToLocalTime();
+                     SendToScreen(Packet.GroundItem.Create(ground, 1), true);
+                     Send(new ItemPacket { Id = item.UniqueID, Action = ItemAction.Remove });
+                     if (loc != 0)
+@@ -3182,6 +3189,53 @@ namespace Albetros.Game
+             return done;
+         }
+ 
++        // Domain pickup candidate. Native1101 packet shape is not admitted here.
++        internal bool TryNativeGroundPickup(GroundItem ground)
++        {
++            if (ground == null) return false;
++            bool committed = false;
++            Action execute = () =>
++            {
++                if (!UsesNative5987Game || !FinishedLogin || !Alive || !OwnsSession() || !CanAcceptSessionInput() ||
++                    Trade != null || (Shop != null && Shop.Vending) || Map == null ||
++                    !object.ReferenceEquals(Map, ground.Map) || !object.ReferenceEquals(Map.Search(ground.UID), ground) ||
++                    ground.SettlementPending || DateTime.Now >= ground.RemoveAt || !ground.CanLoot(UID) ||
++                    Calculations.Movement.Distance(X, Y, ground.X, ground.Y) > 1) return;
++                var escrow = ground.Escrow;
++                if (escrow != null && (!escrow.CanClaim(UID, DateTime.UtcNow.Ticks) || escrow.MapId != Map.ID ||
++                    escrow.X != ground.X || escrow.Y != ground.Y || ground.MoneyValue != 0)) return;
++                ground.SettlementPending = true;
++                try
++                {
++                    if (ground.MoneyValue > 0)
++                        committed = TryCreditNativeCurrency(ground.IsCP ? 0 : ground.MoneyValue, ground.IsCP ? ground.MoneyValue : 0);
++                    else if (ground.Information != null && ground.Information.Location == 0 &&
++                        ground.Information.ItemtypeData.HasValue)
++                        committed = CommitNativeInventoryWrites(() =>
++                            new[] { new Database.InventoryWrite(ground.Information, 0, ground.Information.Amount, true) },
++                            null, escrow);
++                    if (!committed)
++                    {
++                        if (CanAcceptSessionInput()) ground.SettlementPending = false;
++                        return;
++                    }
++                    // Pending stays true even if packet/map removal fails; a committed reward cannot be replayed.
++                    Map.Remove(ground, false);
++                    SendToScreen(Packet.GroundItem.Create(ground, 3), true);
++                    SendToScreen(Packet.GroundItem.Create(ground, 2), true);
++                }
++                catch (Exception)
++                {
++                    System.Threading.Interlocked.Exchange(ref itemPositionUncertain, 1);
++                    Console.WriteLine("NATIVE_GROUND_PICKUP_RECONCILIATION_REQUIRED");
++                }
++            };
++            if (Kernel.ExclusiveItemWorldBoundaryHeld) execute();
++            else if (!Kernel.TryRunExclusiveItemMutation(execute)) return false;
++            if (!CanAcceptSessionInput()) Disconnect(false);
++            return committed;
++        }
++
+         public void DropItems(Entity killer)
+         {
+             if (UsesNative5987Game)
+diff --git a/Albetros.Game/Packet/PacketHandler.cs b/Albetros.Game/Packet/PacketHandler.cs
+index e02f3e5..0564b20 100644
+--- a/Albetros.Game/Packet/PacketHandler.cs
++++ b/Albetros.Game/Packet/PacketHandler.cs
+@@ -1898,6 +1898,8 @@ namespace Albetros.Game
+ 
+                         case 1101:
+                             {
++                                // Candidate native pickup stays behind the unqualified wire gate.
++                                if (user.UsesNative5987Game) return;
+                                 Packet.GroundItem receive = ptr;
+                                 if (receive.Unknown1 == 0)
+                                 {
+@@ -1906,6 +1908,7 @@ namespace Albetros.Game
+                                     var groundItem = user.Map.Search<GroundItem>(receive.UID);
+                                     if (groundItem != null)
+                                     {
++                                        if (groundItem.Escrow != null || groundItem.SettlementPending) return;
+                                         if(!groundItem.CanLoot(user.UID))                                        
+                                         {
+                                             user.SendMessage("SYSTEM", user.Name, "This item is not yours. Please wait a while before picking it up.", 0xffffff, ChatType.System);
