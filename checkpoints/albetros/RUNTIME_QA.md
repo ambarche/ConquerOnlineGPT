@@ -186,6 +186,19 @@ Patch d218bc807c90b2351cd1a0f2e2dc797d84e4598b; fixture 668b649c445b818c8e8e7cdc
 | WH-05 | Confirmed deposit/withdraw commits position before memory publication; rejected move does not change inventory/storage | NOT_READY | Pending queue migration, acknowledgment, dispatch admission and reviewed build |
 | WH-06 | Indeterminate warehouse transaction denies retry and disconnects without stale save; quarantine retained | NOT_READY | Isolated failure injection; dispatch pending |
 
+### Native inventory persistence migration — source integrated, build pending
+
+Source patch 26efeaeeb2cc2bf2e11ed14fc5a957df76c6ac0e; fixture 7409f5b5e1b507793a6b70c3e3e40abba961ed79. Existing Database/Player/Commands owners retained. New acknowledged InventoryWrite transaction validates complete owner inventory UID/amount snapshot, bounded capacity 40, unique planned UIDs, InnoDB Items/Characters, Serializable owner and inventory rows FOR UPDATE. Parameterized INSERT uses existing item fields; UPDATE amount/DELETE constrain Owner, UID, ID, Position=0 and expected Amount, exact affected row and readback. Batch is committed once before memory publication and packet sends. Native AddItem and RemoveItem overloads use this path; two native GM creation call sites use separate insertion. Existing legacy same-type stack grouping retained (attribute compatibility remains reviewable); native partial removal corrected, legacy partial subtraction bug also corrected. Native exact-item removal throws on failure rather than silently continuing. Native wrapper holds persistenceGate, rechecks active owner and inventory snapshot/reference before publication; indeterminate result sets existing item uncertainty guard and blocks subsequent snapshot save/shutdown save. Other legacy direct item mutation paths are not all serialized by this guard; no guarantee of whole gameplay action atomicity, queue drain or complete cross-owner consistency. Non-native queued Insert/Delete/ModifyItem, Position/Owner writes, NHibernate path and callers that perform effects before removal remain open. Warehouse 1102 mutation admission/acknowledgments, Native1009 Use/Equip/Unequip, atomic Shop settlement and DisplayGears unchanged. 30/30 exact extracted-method checks using fake provider/domain doubles PASS; no real MySQL test, integrated build, deployment or manual QA.
+
+| Stable ID | Expected outcome | Runtime result | Notes |
+|---|---|---|---|
+| ITEM-PERSIST-01 | Native add, stack merge, and GM insertion persist once before inventory publication; relog agrees | NOT_READY | Reviewed build and isolated DB, no live economy writes |
+| ITEM-PERSIST-02 | Partial removal subtracts requested amount; multi-stack removal commits all or none | NOT_READY | Test quantities, insufficient quantity and rollback |
+| ITEM-PERSIST-03 | Owner/UID/expected snapshot mismatch, capacity overflow and duplicate insert reject without mutation | NOT_READY | Isolated DB, include actual provider and competing writers |
+| ITEM-PERSIST-04 | Failure of second SQL write or readback does not publish any changes | NOT_READY | Isolated fault injection |
+| ITEM-PERSIST-05 | Indeterminate commit/rollback quarantines input, prevents retry and blocks stale snapshot save | NOT_READY | Verify explicit reconciliation and cleanup lifecycle |
+| ITEM-PERSIST-06 | Migrated native inventory paths no longer enqueue SQL; legacy gameplay and caller effects retain consistency | NOT_READY | Audit remaining queue and NHibernate writers; integrated regression |
+
 ## Open defects / planned implementation (not new test-ready claims)
 
 | Stable ID | Expected future runtime check | Prior evidence / readiness |
@@ -230,3 +243,5 @@ Split these into individual stable subtests when their implementation lands. Pre
 - Item position transaction and capacity/price guards integrated in source; 60/60 isolated assertions PASS; ITEM-TX-01..06 appended NOT_READY. No native mutation dispatch, actual provider or DB test, MSBuild, deployment or manual QA. Prior results retained.
 
 - Native ordered receive, gear load classification and exclusive warehouse mutation candidate applied; 33/33 isolated checks PASS. ITEM-DISP-01..02, ITEM-LOAD-01..02 and WH-05..06 appended NOT_READY. No new inbound mutations enabled, legacy SQL queues unmigrated, no integrated MSBuild/deployment/manual QA. Earlier results retained.
+
+- Native inventory add/remove and GM insert migrated to acknowledged owner-scoped transactions; 30/30 isolated checks PASS. ITEM-PERSIST-01..06 appended NOT_READY. Position/Owner queued writer migration and Native warehouse/gear admission remain incomplete. No production build, live DB changes, deployment or manual QA.
