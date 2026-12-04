@@ -1,0 +1,145 @@
+diff --git a/Albetros.Game/Database/Database.cs b/Albetros.Game/Database/Database.cs
+index 5b8787e..a3017de 100644
+--- a/Albetros.Game/Database/Database.cs
++++ b/Albetros.Game/Database/Database.cs
+@@ -901,10 +901,39 @@ namespace Albetros.Game
+             internal readonly byte OldProfession, NewProfession, Level;
+             internal readonly ushort[] Skills;
+             internal readonly ushort SkillLevel;
++            internal readonly ushort? OldHair, NewHair;
+             internal readonly Structures.ProficiencySpellStructure? OldSkill;
+             private ClassNpcChange(byte oldJob, byte newJob, byte level, ushort[] skills, ushort skillLevel,
+-                Structures.ProficiencySpellStructure? oldSkill)
+-            { OldProfession=oldJob; NewProfession=newJob; Level=level; Skills=skills; SkillLevel=skillLevel; OldSkill=oldSkill; }
++                Structures.ProficiencySpellStructure? oldSkill, ushort? oldHair = null, ushort? newHair = null)
++            { OldProfession=oldJob; NewProfession=newJob; Level=level; Skills=skills; SkillLevel=skillLevel; OldSkill=oldSkill; OldHair=oldHair; NewHair=newHair; }
++            // Original NPC10002 links, not arbitrary client-provided hairstyles.
++            internal static ushort BarberStyle(uint option)
++            {
++                ushort[][] pages = {
++                    new ushort[]{10,11,12,13,14}, new ushort[]{15,16,17,21,22},
++                    new ushort[]{23,24,25,30,31}, new ushort[]{32,33,34,35,36},
++                    new ushort[]{37,38,39,40,41}, new ushort[]{42,43,44,45,46},
++                    new ushort[]{47,48,49,50,51}, new ushort[]{52,53,54,55,56},
++                    new ushort[]{60,61,62,63,64}, new ushort[]{65,70,71,72,73,74}
++                };
++                // Link 64 advertises style 74; the original writer mistakenly uses 65.
++                if(option==64) return 74;
++                if(option<5 || option>63 || (option-5)%6>=5) return 0;
++                return pages[(option-5)/6][(option-5)%6];
++            }
++            internal static bool BarberMenu(uint option, byte level)
++            {
++                if(option==0 || option==3) return true;
++                if(option==1 || option==2) return level<10;
++                return option>=4 && option<=58 && (option-4)%6==0;
++            }
++            internal static ClassNpcChange ForBarber(uint option, byte job, byte level, ushort hair)
++            {
++                ushort style=BarberStyle(option);
++                int next=hair/100*100+style;
++                if(style==0 || next>ushort.MaxValue) return null;
++                return new ClassNpcChange(job,job,level,new ushort[0],0,null,hair,(ushort)next);
++            }
+             internal static bool IsClassNpc(uint npc)
+             { return npc==10000 || npc==10001 || npc==10022 || npc==400 || npc==4972 || npc==8314; }
+             internal static bool Eligible(uint npc, byte job)
+@@ -1038,6 +1067,20 @@ namespace Albetros.Game
+             BindItemParameter(c,"@level",change.Level);
+             c.CommandText="SELECT COUNT(*) FROM Characters WHERE UID=@owner AND Profession1=@oldJob AND Level=@level";
+             if(Convert.ToInt64(c.ExecuteScalar())!=1) throw new InvalidOperationException("Class snapshot mismatch");
++            if(change.OldHair.HasValue)
++            {
++                BindItemParameter(c,"@oldHair",change.OldHair.Value);
++                BindItemParameter(c,"@hair",change.NewHair.Value);
++                c.CommandText="SELECT COUNT(*) FROM Characters WHERE UID=@owner AND Hair=@oldHair";
++                if(Convert.ToInt64(c.ExecuteScalar())!=1) throw new InvalidOperationException("Hair snapshot mismatch");
++                if(change.OldHair.Value!=change.NewHair.Value)
++                {
++                    c.CommandText="UPDATE Characters SET Hair=@hair WHERE UID=@owner AND Hair=@oldHair";
++                    if(c.ExecuteNonQuery()!=1) throw new InvalidOperationException("Hair conflict");
++                }
++                c.CommandText="SELECT COUNT(*) FROM Characters WHERE UID=@owner AND Hair=@hair";
++                if(Convert.ToInt64(c.ExecuteScalar())!=1) throw new InvalidOperationException("Hair readback");
++            }
+             if(change.NewProfession!=change.OldProfession)
+             {
+                 BindItemParameter(c,"@job",change.NewProfession);
+diff --git a/Albetros.Game/Handlers/Npc.cs b/Albetros.Game/Handlers/Npc.cs
+index 1d5531e..51a0ce8 100644
+--- a/Albetros.Game/Handlers/Npc.cs
++++ b/Albetros.Game/Handlers/Npc.cs
+@@ -85,6 +85,7 @@ namespace Albetros.Game
+             switch (npc)
+             {
+                 case 5: return "2C52D1D129B4F552A4496D11DB854E2CD246B4CA189972D81FF5BE11009184FD";
++                case 10002: return "BDB1645270215EAE03F7F615BF5B2D67F39652BC6C67CF994F5075DD3AD5F6D7";
+                 case 10000: return "D885236FE638C7EA16F7B3BFBBD0E93AE629121FC4E8315CFB18EA9EE73D0338";
+                 case 10001: return "FFD3524657CB7A701B62B8A088F4CC25CC974BB0CDC6C9D28E0FDD60CE34E1FE";
+                 case 10022: return "3457C5D1A34E1E69A13670DA7276186E2396A79AD152AC35E50A8A76074B5307";
+@@ -201,6 +202,25 @@ namespace Albetros.Game
+                         using (var tutorialReader=new StreamReader(new MemoryStream(script))) code=tutorialReader.ReadToEnd();
+                         goto RUNSCRIPT;
+                     }
++                    if(npcID==10002)
++                    {
++                        if(linkBack==255) return;
++                        if(Database.ClassNpcChange.BarberStyle(linkBack)!=0)
++                        {
++                            bool done=user.TryNativeBarber(npcID,linkBack);
++                            if(!user.CanAcceptSessionInput()) return;
++                            if(!done)
++                            {
++                                var hairPage=new NpcTalk(user,111);
++                                hairPage.AddTextLine("The hairstyle could not be changed.");
++                                hairPage.AddOption("Thanks",255); hairPage.SendFinal(); return;
++                            }
++                            linkBack=0;
++                        }
++                        if(!Database.ClassNpcChange.BarberMenu(linkBack,user.Level)) return;
++                        using(var hairReader=new StreamReader(new MemoryStream(script))) code=hairReader.ReadToEnd();
++                        goto RUNSCRIPT;
++                    }
+                     if (Database.ClassNpcChange.IsClassNpc(npcID))
+                     {
+                         if (linkBack==255) return;
+diff --git a/Albetros.Game/Objects/Player.cs b/Albetros.Game/Objects/Player.cs
+index 02d26bd..81d5ee8 100644
+--- a/Albetros.Game/Objects/Player.cs
++++ b/Albetros.Game/Objects/Player.cs
+@@ -413,6 +413,14 @@ namespace Albetros.Game
+                                 Skills[id]=new Structures.ProficiencySpellStructure(id,classChange.SkillLevel,0);
+                             if (classChange.NewProfession!=classChange.OldProfession)
+                                 Profession=classChange.NewProfession; // existing Job publication; no queued DB write
++                            if(classChange.OldHair.HasValue)
++                            {
++                                if(_hair!=classChange.OldHair.Value)
++                                    throw new InvalidOperationException("Hair publication snapshot changed");
++                                _hair=classChange.NewHair.Value;
++                                // Do not call Hair setter: it queues a second, nontransactional write.
++                                Send(Packet.UpdatePacket.Create(UID,UpdateType.Hair,_hair));
++                            }
+                             foreach(ushort id in classChange.Skills) Send(Packet.SendSpell.Create(Skills[id]));
+                         }
+                         catch(Exception) { result=Database.ItemMoveResult.Indeterminate; }
+@@ -1560,6 +1568,20 @@ namespace Albetros.Game
+             }));
+         }
+ 
++        internal bool TryNativeBarber(uint npc, uint option)
++        {
++            if(npc!=10002 || Database.ClassNpcChange.BarberStyle(option)==0) return false;
++            return RunNativeNpcItemMutation(npc, () =>
++            {
++                lock(persistenceGate)
++                {
++                    if(!nativeCurrencyLoaded || !OwnsSession() || !Kernel.ExclusiveItemWorldBoundaryHeld) return false;
++                    var change=Database.ClassNpcChange.ForBarber(option,Profession,Level,_hair);
++                    return change!=null && CommitNativeCurrency(_money,_cp,null,change)==Database.ItemMoveResult.Committed;
++                }
++            });
++        }
++
+         internal bool TryNativeClassNpcChange(uint npc, uint option)
+         {
+             return RunNativeNpcItemMutation(npc, () =>
