@@ -24,7 +24,7 @@ Owner report and prior checkpoint records; exact current host state not independ
 | STOP-03 | Online client disconnected | PASS | Same report |
 | STOP-04 | Graceful shutdown confirmation | PASS | Same report |
 | STOP-05 | Last position saved across restart | PASS | Same report |
-| BASE-01 | Single-client login/world entry | PASS | Owner GracefulStop report |
+| BASE-01 | Single-client login/world entry | NOT_READY | Historical PASS retained: Owner GracefulStop report; new AccountRepository handoff candidate requires affected integrated login retest |
 | BASE-02 | Walking, running, jumping | PASS | Same report |
 | BASE-03 | Collision and ordinary position persistence | PASS | Same report |
 | BASE-04 | NPC and monster visibility | PASS | Same report; not all entities or AI verified |
@@ -684,9 +684,23 @@ Historical recovery dump has Accounts InnoDB with composite PK (UID,username), a
 
 | Stable ID | Expected outcome | Runtime result | Notes |
 |---|---|---|---|
-| ACCT-LIFE-01 | Live account UID indexes, duplicates, orphan counts, starter coat and deletion dependency metadata verified | NOT_READY | Existing dedicated TLS audit, private password prompt |
+| ACCT-LIFE-01 | Live account UID indexes, duplicates, orphan counts, starter coat and deletion dependency metadata verified | PASS | Live metadata and aggregates verified 2026-12-04; missing UID uniqueness and nontransactional dependencies remain unqualified for mutation |
 | ACCT-LIFE-02 | Ambiguous UID rejected; novice claim/open requires full single-column unique UID index | NOT_READY | 9 new provider-double assertions PASS; real MySQL and integrated provider needed |
 | ACCT-LIFE-03 | Legacy provisioners refuse marker schema; fresh eligibility only through qualified existing account owner | NOT_READY | Source guard only, no rebuilt utility or live provisioning |
 | ACCT-LIFE-04 | Snapshot marker shape recorded, old imports pinned, restore history cannot silently regress | NOT_READY | Candidates staged; PowerShell fixture NOT RUN due execution policy; isolated restore/reconciliation pending |
 
 Registry 240 cases (15 PASS, 1 UNVERIFIED, 224 NOT_READY); 1901 cumulative isolated assertions, prior 1892 not rerun. CHAR-LIFE-03/04/05 and NPC-PACK-05 remain NOT_READY. Next: owner runs prepared read-only TLS audit; inspect live result and qualify targeted account/dependency/schema prerequisites before any migration or deletion. D-071 and other gates unchanged.
+
+### Live Account qualification and handoff UID repair — 2026-12-04
+
+Desktop Commander verified AccountLifecycleAudit.tsv, 3047 bytes, 104 lines, SHA256 EDA52AADAA9829F901D0A67DFB63C1F7EF53060D88ED79F20992A687A1963AE7; audit SQL SHA256 CADC3AEFAA4B66DDB7DEC66B7C7A5F71788729CABE828CA6B8705E9DB71FDE0D. MySQL 8.4.13, expected schema/identity both 1, TLS_AES_128_GCM_SHA256. Accounts InnoDB signed INT AUTO_INCREMENT UID, composite PRIMARY (UID,username), zero full single-column unique UID indexes. Duplicate UID/name groups, orphan characters/items, duplicate character names, duplicate skill/proficiency groups all zero. Characters/items/skills/proficiency/nobility InnoDB; friend/itemrefine/guild/guildattr/dyna_rank_rec/title/legacy item MyISAM; escrow absent. Enabled events and visible triggers zero under dedicated identity; not independent writer quiescence. Starter itemtype 132006 present once, stack_limit 0, amount and amount_limit 1099, gem1/gem2/magic1/magic3 all 0; actual equipped provider persistence not tested. ACCT-LIFE-01 PASS for metadata acquisition only. Raw aggregate audit copied to local backup, not uploaded. No row data or credentials committed.
+
+Existing AccountRepository source repair 1f8a17f452599f95c8aa8259525d99e6d9739c60: issue and consume use Serializable transaction, parameterized scalar UID SELECT LIMIT 2 FOR UPDATE before ORM materialization, reject zero/out-of-signed-range UID and missing/ambiguous/wrong rows; preserve existing credential/handoff semantics and commit-before-success. NHibernate local XML documents used SQL query, scalar, int32, typed List, Get and isolation overload APIs; actual legacy assembly/provider execution not performed. Isolated full AccountRepository source with newly authored NHibernate doubles, fixture 5392b1d340096777548d7bdca4f7de59c875bb73, 8/8 new assertions PASS, zero compiler warnings/errors, build/test exit 0. Normalized patch reconstruction and active tested source identity PASS; active SHA256 3D5B10A0EA5A69ED4B09A8883C783377CC6057AB49D78936788ABB8C18F43A87, patch 95E7E8F44037E5CD0C4A8BA0174DE9260ECC69AF3F46B2F3187055A9F1DA8BFA, fixture E70D361403A1F778A46B376EB762B3859D83D28CD91BD614D92A31BAAF4598A6. Local backup Native5987-LiveAccountQualification-20261204; source/fixture Git blobs match. BASE-01 historical PASS retained in notes but affected candidate requires retest. No other historical runtime evidence invalidated.
+
+Migration review 032f3271dfa7f5d835117029873615dd7ae2c375 stages commented additive UNIQUE INDEX UX_Accounts_UID (UID), preserving composite PK and AUTO_INCREMENT; 0 executable statements, local SHA256 AE30C97628E05D80CDC4690102AE60F4BC2A1BD87C4EDBEBAF51BD9A97010D15, blob match. No explicit authorization for this additional DDL yet, no DB writes, deduplication, full legacy build, deployment, fresh backup or restore verification. Deletion remains gated; prior snapshot classifier execution-policy refusal retained, no bypass. Next: owner-local fresh backup with independent quiescence and restore proof; explicitly approve isolated UID index prerequisite and recheck invalid UID/duplicates/index-name/pre/post invariants; only then qualify marker migration and dependent owners.
+
+| Stable ID | Expected outcome | Runtime result | Notes |
+|---|---|---|---|
+| ACCT-LIFE-05 | Issue/consume denies ambiguous or missing UID before ORM materialization; unique account succeeds through existing handoff | NOT_READY | 8 new isolated double assertions PASS; real NHibernate/MySQL provider and integrated login retest required |
+
+Registry 241 cases: 15 PASS, 1 UNVERIFIED, 225 NOT_READY (one new metadata PASS, BASE-01 returned to NOT_READY, one new runtime case); 1909 cumulative isolated assertions, previous 1901 not rerun. D-071, deletion, claim activation and all remaining mutation gates unchanged.
