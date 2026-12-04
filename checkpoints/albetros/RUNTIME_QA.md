@@ -446,3 +446,14 @@ Patch 80d55ffa525beca899ab250db6f6b28d20087413; fixture f5114e30c87bd5ddfcfa7d93
 | NPC-RECIPE-02 | NPC2071 atomically consumes DragonBall/scroll and grants exact CP; rollback prevents partial credit/debit | NOT_READY | Actual DB, UI, retry and concurrent session acceptance |
 | NPC-RECIPE-03 | NPC5004 packs exact original materials and all eligible families atomically within 40 final slots | NOT_READY | Real stack compatibility, itemtypes, DB and UI |
 | NPC-RECIPE-04 | Missing/modified scripts, bad option/range, stale currency and failed commits cannot fall through to unsafe native writers | NOT_READY | Integrated handler, live provider and legacy parity |
+
+## Native5987 paid NPC services — 2026-12-04
+
+Patch b938d1160622e861e5d8148196c34840aa7cb9c0; fixture ef8c7137672d206a5c790ee532c746f9452a57c1. Existing CurrencyWrite owner now atomically persists Silver plus exact destination (Map/X/Y/PreviousMap) or level-zero Skills insert for NPC1010/5322/5600, under existing exclusive world and persistence boundaries. Existing ChangeMap owner is reused after durable commit without a second PreviousMap DB write, with map removal/insertion checks; uncertain publication quarantines/disconnects. Exact script SHA256 guards and original strict Money > cost preserved. NPC1010 option 3 is not advertised in the original menu and remains denied; the duplicate option-2 menu links are unchanged. Skills table requires InnoDB and duplicate readback; original backup has only UID PK, not Owner/ID uniqueness, so concurrent legacy/nonparticipating writers remain a real-provider acceptance gate. 30/30 NEW isolated checks PASS with actual extracted currency/service owners, script guard and provider/world-publication doubles; actual ChangeMap/SendSpell/client handler not executed. Fixture SHA256 D91B8BD0ED41BE56A45A9FE3324E98D5550775C2A6D7A2FB85EBA37024FE7331. Source hash verification and git apply --check PASS; prior 755 recorded checks not rerun. No full build, DB writes, deployment or original client execution.
+
+| Stable ID | Expected outcome | Runtime result | Notes |
+|---|---|---|---|
+| NPC-SVC-01 | NPC1010 advertised destinations and NPC5322 route commit exact fee and coordinates together; invalid cell or insufficient funds cannot debit | NOT_READY | Real map flags, DB and native UI |
+| NPC-SVC-02 | NPC5600 Riding/Spook/War Cry skill and exact Silver debit commit together; no duplicate skill or partial payment | NOT_READY | Skills uniqueness, actual spell table, real provider, SendSpell/UI |
+| NPC-SVC-03 | Lost commit/publication, reconnect, concurrent save and shutdown retain durable location/skill/currency consistency | NOT_READY | Integrated world, provider and client relog |
+| NPC-SVC-04 | Modified script and unadvertised option rejected; legacy NPC menus and other currency writers unchanged | NOT_READY | Integrated dispatch and legacy parity |
