@@ -603,3 +603,18 @@ Patch 50f696f3a85d93d092490028406592165e9ffd85; fixture 3822f729a51c9668f3bdcd82
 | CTF-ADMISSION-01 | Unqualified native CTF NPC/popup/helper cannot change previous location or admit player | NOT_READY | Actual CTF-specific waiting owner, membership/legitimacy and popup wire contract needed |
 
 Next: audit original novice-pack opening (727026 onward) and inventory/currency compound owner for exact safe non-Plus-Stone stages; preserve bound-item semantics and do not open Native1009. D-071 conflict, guild/event eligibility, live schema and integrated runtime remain gates.
+
+
+## Native5987 atomic early Novice Pack Opening — 2026-12-04
+
+Patch 48f7fecaa2419cb4c8dd37cbc33efc9d21d5aa63; fixture e8d8a86274673ae132bde0240d1f161e7ff34622. Original UseItem stages 727026..727030 (level 1/5/10/15/20), exact class-specific rewards, original 5000/500/0 Silver, bound flags, stack limits and next-pack IDs. Historical itemtype snapshot confirms nonstackable pack/weapon/arrow/scroll rows and five-unit medicine/buff stacks; no live itemtype qualification. Existing Inventory/Currency owner consumes exact bound UID and grants only validated complete reward plan, checks claimed marker, profession/level, one owned pack across DB positions, currency and item snapshots, readback, commit before publication; same-bound stacks only. Missing marker/schema or stale state denies, uncertain settlement quarantines. No new packet admission: Native1009 remains gated. Stages 727031/727033/727041/727048 contain original Plus Stones; D-071 denies them for both client families before legacy reward execution, no replacement invented. Other higher Native stages denied pending original contract qualification. 130/130 new isolated assertions PASS; eight unused fixture-field warnings, zero errors; prior 1459 not rerun, 1589 cumulative. Fixture simulates provider and domain, not live MySQL or complete game. Backup Native5987-NoviceOpening-20261204; git apply --check PASS. Active SHA256 Database ADD933A07E77E34D6843D1381BB2D01AE26908FDE1F79379DB73CA938E3425D1; Player 8FE4AFF3F4F47034D1D079EEF55E5B4D1BECF1FBB7A3FB461059C19C7B2CFCC1; UseItem 37612587E9E6A1C5B8CC873F56F37D47B6BC813D56F03A16C0505B86500492B9; fixture 92C3880A9851196EDE3AA179CB374FCD0CA3E475A307222D37386D23017729E8. No full build, deployment or live DB writes.
+
+| Stable ID | Expected outcome | Runtime result | Notes |
+|---|---|---|---|
+| NOVICE-OPEN-01 | Level 1 class rewards, exact Silver and next pack, single consumption | NOT_READY | Real provider, itemtype and client use admission |
+| NOVICE-OPEN-02 | Level 5/10/15/20 exact medicine, buffs and next pack | NOT_READY | Real item metadata and client |
+| NOVICE-OPEN-03 | Bound stacks never merge with unbound; capacity and original level eligibility enforced | NOT_READY | Actual inventory serialization |
+| NOVICE-OPEN-04 | Missing marker, stale profession/level, duplicate chain, replay, write/readback failure reject; indeterminate settlement quarantines | NOT_READY | Real schema, transaction isolation, FK/lock lifecycle |
+| NOVICE-OPEN-05 | D-071 conflict packs denied for both families; remaining higher native packs withheld | NOT_READY | Approved reward contract and native item-use wire admission absent |
+
+Cumulative runtime registry: 221 cases, 14 historical PASS, 1 UNVERIFIED, 206 NOT_READY. Next: audit original higher non-conflicting pack contracts and remaining reachable quest compound helpers, then read-only live schema qualification and integrated acceptance per AGENTS.md. Native1009/1102/Trade, NPC4610, guild/event/CTF admission remain gated.
