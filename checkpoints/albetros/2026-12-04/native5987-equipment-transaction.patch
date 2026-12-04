@@ -1,0 +1,319 @@
+diff --git a/Albetros.Game/Calculations/Attack/Costs.cs b/Albetros.Game/Calculations/Attack/Costs.cs
+index 4ead710..6028dd7 100644
+--- a/Albetros.Game/Calculations/Attack/Costs.cs
++++ b/Albetros.Game/Calculations/Attack/Costs.cs
+@@ -69,7 +69,7 @@ namespace Albetros.Game.Calculations
+                     if (role.Equipment.WeaponL.CurrentDura < 1)
+                     {
+                         Structures.ItemInfo store = role.Equipment.WeaponL;
+-                        store.Unequip(role);
++                        if (!store.Unequip(role) && role.UsesNative5987Game) return false;
+                         role.RemoveItem(store);
+                         role.ReloadArrows();
+                     }
+diff --git a/Albetros.Game/Database/Database.cs b/Albetros.Game/Database/Database.cs
+index 6eb6425..2d314e9 100644
+--- a/Albetros.Game/Database/Database.cs
++++ b/Albetros.Game/Database/Database.cs
+@@ -216,8 +216,9 @@ namespace Albetros.Game
+         {
+             internal readonly uint Uid;
+             internal readonly ushort From, To;
+-            internal ItemPositionMove(uint uid, ushort from, ushort to)
+-            { Uid = uid; From = from; To = to; }
++            internal readonly ushort? Durability;
++            internal ItemPositionMove(uint uid, ushort from, ushort to, ushort? durability = null)
++            { Uid = uid; From = from; To = to; Durability = durability; }
+         }
+ 
+         internal static bool IsItemEquipmentPosition(ushort position)
+@@ -326,10 +327,15 @@ namespace Albetros.Game
+                         BindItemParameter(command, "@uid", move.Uid);
+                         BindItemParameter(command, "@from", move.From);
+                         BindItemParameter(command, "@to", move.To);
+-                        command.CommandText = "UPDATE Items SET Position=@to WHERE Owner=@owner AND UID=@uid AND Position=@from";
++                        if (move.Durability.HasValue)
++                            BindItemParameter(command, "@dura", move.Durability.Value);
++                        command.CommandText = move.Durability.HasValue
++                            ? "UPDATE Items SET Position=@to,Dura=@dura WHERE Owner=@owner AND UID=@uid AND Position=@from"
++                            : "UPDATE Items SET Position=@to WHERE Owner=@owner AND UID=@uid AND Position=@from";
+                         if (command.ExecuteNonQuery() != 1)
+                             throw new InvalidOperationException("Item position write conflict");
+-                        command.CommandText = "SELECT COUNT(*) FROM Items WHERE Owner=@owner AND UID=@uid AND Position=@to";
++                        command.CommandText = "SELECT COUNT(*) FROM Items WHERE Owner=@owner AND UID=@uid AND Position=@to" +
++                            (move.Durability.HasValue ? " AND Dura=@dura" : "");
+                         if (Convert.ToInt64(command.ExecuteScalar()) != 1L)
+                             throw new InvalidOperationException("Item position readback conflict");
+                     }
+diff --git a/Albetros.Game/Handlers/Attack/Handler.cs b/Albetros.Game/Handlers/Attack/Handler.cs
+index 8083b2a..d921101 100644
+--- a/Albetros.Game/Handlers/Attack/Handler.cs
++++ b/Albetros.Game/Handlers/Attack/Handler.cs
+@@ -1270,7 +1270,7 @@ namespace Albetros.Game
+                     if (role.Equipment.WeaponL.CurrentDura < 1)
+                     {
+                         Structures.ItemInfo store = role.Equipment.WeaponL;
+-                        store.Unequip(role);
++                        if (!store.Unequip(role) && role.UsesNative5987Game) return;
+                         role.RemoveItem(store);
+                         { role.ReloadArrows();  }
+                     }
+diff --git a/Albetros.Game/Handlers/Items/Trade.cs b/Albetros.Game/Handlers/Items/Trade.cs
+index d5bd748..b6118fa 100644
+--- a/Albetros.Game/Handlers/Items/Trade.cs
++++ b/Albetros.Game/Handlers/Items/Trade.cs
+@@ -26,6 +26,16 @@ namespace Albetros.Game
+                 
+             public void ProcessTradePacket(Player sender, TradePacket packet)
+             {
++                // Until cross-owner settlement is acknowledged, do not expose
++                // Native inventory to the legacy asynchronous transfer owner.
++                if (Owner == null || sender == null) return;
++                if (Owner.UsesNative5987Game || sender.UsesNative5987Game ||
++                    (Target != null && Target.UsesNative5987Game))
++                {
++                    if (object.ReferenceEquals(Owner.Trade, this)) Owner.Trade = null;
++                    if (Target != null && object.ReferenceEquals(Target.Trade, this)) Target.Trade = null;
++                    return;
++                }
+                 switch (packet.Subtype)
+                 {
+                     #region Trade Request
+@@ -41,6 +51,12 @@ namespace Albetros.Game
+                                 Owner.Trade = null;
+                                 return;
+                             }
++                            if (Target.UsesNative5987Game)
++                            {
++                                Owner.SendMessage("SYSTEM", Owner.Name, "Trade is temporarily unavailable for this client.", uint.MaxValue, ChatType.Talk);
++                                if (object.ReferenceEquals(Owner.Trade, this)) Owner.Trade = null;
++                                return;
++                            }
+                             if (Target.Trade == null)//Target is not trading! Lets send request
+                             {
+                                 packet.Target = Owner.UID;
+diff --git a/Albetros.Game/Handlers/Items/UseItem.cs b/Albetros.Game/Handlers/Items/UseItem.cs
+index 53e665f..43c9e91 100644
+--- a/Albetros.Game/Handlers/Items/UseItem.cs
++++ b/Albetros.Game/Handlers/Items/UseItem.cs
+@@ -121,6 +121,7 @@ namespace Albetros.Game
+                 case 1050051:
+                 case 1050052:
+                     {
++                        if (user.UsesNative5987Game) return user.Equipment.TryMoveNativeEquipment(item, ItemLocation.WeaponL, true);
+                         user.Equipment.EquipItem(item, ItemLocation.WeaponL);
+                         break;
+                     }
+diff --git a/Albetros.Game/Objects/Player.cs b/Albetros.Game/Objects/Player.cs
+index 86336fd..a181e30 100644
+--- a/Albetros.Game/Objects/Player.cs
++++ b/Albetros.Game/Objects/Player.cs
+@@ -393,9 +393,17 @@ namespace Albetros.Game
+         }
+         public void SetDisguiseGarment(uint ID)
+         {
+-            _disguiseGarment = null;
+-            if (Equipment.Garment != null)
+-                Equipment.Garment.Unequip(this);
++            if (UsesNative5987Game)
++            {
++                if (Equipment.Garment != null && !Equipment.Garment.Unequip(this)) return;
++                _disguiseGarment = null;
++            }
++            else
++            {
++                _disguiseGarment = null;
++                if (Equipment.Garment != null)
++                    Equipment.Garment.Unequip(this);
++            }
+             if (ID == 0)
+             {
+                 _disguiseGarment = null;
+@@ -2626,7 +2634,7 @@ namespace Albetros.Game
+                             var itm = Equipment.GetItemBySlot((ItemLocation)i);
+                             if (itm != null && Calculations.Damage.PercentSuccess(35))
+                             {
+-                                itm.Unequip(this, false); 
++                                if (!itm.Unequip(this, false) && UsesNative5987Game) continue;
+                                 Point toDrop = Calculations.Movement.FindItemLoc(this);
+                                 GroundItem gi = new GroundItem(itm, (ushort)toDrop.X, (ushort)toDrop.Y, Kernel.Maps[Map.ID], killer is Player ? killer.UID : 0);
+                                 SendToScreen(Packet.GroundItem.Create(gi, 1), true);
+@@ -2642,7 +2650,7 @@ namespace Albetros.Game
+                             var itm = Equipment.GetItemBySlot((ItemLocation)i);
+                             if (itm != null && Calculations.Damage.PercentSuccess(20))
+                             {
+-                                itm.Unequip(this, false);
++                                if (!itm.Unequip(this, false) && UsesNative5987Game) continue;
+                                 Point toDrop = Calculations.Movement.FindItemLoc(this);
+                                 GroundItem gi = new GroundItem(itm, (ushort)toDrop.X, (ushort)toDrop.Y, Kernel.Maps[Map.ID], killer is Player ? killer.UID : 0);
+                                 SendToScreen(Packet.GroundItem.Create(gi, 1), true);
+diff --git a/Albetros.Game/Packet/PacketHandler.cs b/Albetros.Game/Packet/PacketHandler.cs
+index 4af166c..833e801 100644
+--- a/Albetros.Game/Packet/PacketHandler.cs
++++ b/Albetros.Game/Packet/PacketHandler.cs
+@@ -851,6 +851,7 @@ namespace Albetros.Game
+                                                     var role = o as Player;
+                                                     if (role == null)
+                                                         continue;
++                                                    if (role.UsesNative5987Game) continue;
+                                                     if (role.Shop == null || role.Shop.Carpet == null)
+                                                         continue;
+                                                     if (!role.Shop.Items.ContainsKey(item.Id))
+diff --git a/Albetros.Game/Structures/Equipment.cs b/Albetros.Game/Structures/Equipment.cs
+index 8439150..879def0 100644
+--- a/Albetros.Game/Structures/Equipment.cs
++++ b/Albetros.Game/Structures/Equipment.cs
+@@ -332,6 +332,107 @@ namespace Albetros.Game
+                 }
+             }
+             #endregion
++            // All native entry points share the existing transaction and world boundary.
++            internal bool TryMoveNativeEquipment(ItemInfo item, ItemLocation loc, bool equip, bool update = true)
++            {
++                if (item == null || Owner == null || !Owner.UsesNative5987Game ||
++                    !Database.IsItemEquipmentPosition((ushort)loc)) return false;
++                var result = Database.ItemMoveResult.Rejected;
++                Action execute = () =>
++                {
++                    ItemInfo previous = null;
++                    result = Owner.CommitNativeItemPositionPlan(() =>
++                    {
++                        if (item.UniqueID == 0 || !item.ItemtypeData.HasValue ||
++                            object.ReferenceEquals(item, Owner._disguiseGarment)) return null;
++                        previous = GetItemBySlot(loc);
++                        if (equip)
++                        {
++                            ItemInfo owned;
++                            if (item.Location != 0 ||
++                                !Owner.Inventory.TryGetValue(item.UniqueID, out owned) ||
++                                !object.ReferenceEquals(item, owned) ||
++                                !NativeEquipSlotAllowed(item, loc)) return null;
++                            if (previous != null && (previous.Location != (ushort)loc ||
++                                previous.UniqueID == 0 || previous.UniqueID == item.UniqueID ||
++                                Owner.Inventory.ContainsKey(previous.UniqueID) ||
++                                object.ReferenceEquals(previous, Owner._disguiseGarment))) return null;
++                            var move = new Database.ItemPositionMove(item.UniqueID, 0, (ushort)loc, item.CurrentDura);
++                            return previous == null ? new[] { move } :
++                                new[] { move, new Database.ItemPositionMove(previous.UniqueID, (ushort)loc, 0, previous.CurrentDura) };
++                        }
++                        if (!object.ReferenceEquals(previous, item) || item.Location != (ushort)loc ||
++                            Owner.Inventory.Count >= 40 || Owner.Inventory.ContainsKey(item.UniqueID)) return null;
++                        return new[] { new Database.ItemPositionMove(item.UniqueID, (ushort)loc, 0, item.CurrentDura) };
++                    }, () =>
++                    {
++                        if (!object.ReferenceEquals(GetItemBySlot(loc), previous))
++                            throw new InvalidOperationException("Equipment changed before publication");
++                        if (equip)
++                        {
++                            ItemInfo owned;
++                            if (!Owner.Inventory.TryGetValue(item.UniqueID, out owned) ||
++                                !object.ReferenceEquals(owned, item) || item.Location != 0 ||
++                                !Owner.Inventory.Remove(item.UniqueID))
++                                throw new InvalidOperationException("Inventory changed before publication");
++                            if (previous != null)
++                            {
++                                previous.Location = 0;
++                                Owner.Inventory.Add(previous.UniqueID, previous);
++                            }
++                            item.Location = (ushort)loc;
++                            SetSlot(item, loc);
++                        }
++                        else
++                        {
++                            SetSlot(null, loc);
++                            item.Location = 0;
++                            Owner.Inventory.Add(item.UniqueID, item);
++                        }
++                    });
++                    if (result != Database.ItemMoveResult.Committed) return;
++                    // Domain state is already committed. Never acknowledge a rejected move.
++                    var removed = equip ? previous : item;
++                    if (removed != null)
++                    {
++                        Owner.Send(new Packet.ItemPacket { Id = removed.UniqueID, Action = ItemAction.Unequip, Data1Low = (ushort)loc });
++                        Owner.Send(Packet.ItemInfoPacket.Create(removed, 1));
++                    }
++                    if (equip)
++                        Owner.Send(new Packet.ItemPacket { Id = item.UniqueID, Action = ItemAction.Equip, Data1Low = (ushort)loc });
++                    Owner.Recalculate();
++                    if (update)
++                    {
++                        ShowOthersGear(loc);
++                        DisplayGears();
++                    }
++                };
++                if (Kernel.ExclusiveItemWorldBoundaryHeld) execute();
++                else if (!Kernel.TryRunExclusiveItemMutation(execute)) return false;
++                if (result == Database.ItemMoveResult.Indeterminate) Owner.Disconnect(false);
++                return result == Database.ItemMoveResult.Committed;
++            }
++
++            private bool NativeEquipSlotAllowed(ItemInfo item, ItemLocation loc)
++            {
++                if (Owner.Map == null || Owner.Map.ID == 2060 || Owner.Map.ID == 700 ||
++                    !Calculations.Items.CanEquip(Owner, item)) return false;
++                // Alternate slots share the corresponding main slot's item category.
++                var baseSlot = (ushort)loc >= 21 ? (ItemLocation)((ushort)loc - 20) : loc;
++                var expected = Calculations.Items.ItemPosition(item.StaticID);
++                if (expected == ItemLocation.Inventory) return false;
++                if (baseSlot == ItemLocation.WeaponL)
++                {
++                    if (Calculations.Items.IsTwoHand(item.StaticID)) return false;
++                    if (Calculations.Items.IsOneHand(item.StaticID))
++                        return (Owner.ProfessionSort == ProfessionSort.Trojan ||
++                            Owner.ProfessionSort == ProfessionSort.Monk ||
++                            Owner.ProfessionSort == ProfessionSort.Ninja) && Owner.ProfessionLevel >= 2;
++                }
++                return expected == baseSlot;
++            }
++
++
+             #region Equip Item to Slot
+             /// <summary>
+             /// Equip an item into a slot, this handles full database updates, character updates and existing item removal. THIS is what we use for actual equipping.
+@@ -340,6 +441,11 @@ namespace Albetros.Game
+             /// <param name="loc">Location to set it to</param>
+             public void EquipItem(ItemInfo itm, ItemLocation loc)
+             {
++                if (Owner.UsesNative5987Game)
++                {
++                    TryMoveNativeEquipment(itm, loc, true);
++                    return;
++                }
+                 if (Owner.Inventory.Count > 39)
+                     return;
+                 if (!Owner.Inventory.ContainsKey(itm.UniqueID))
+@@ -506,6 +612,12 @@ namespace Albetros.Game
+             #region Unequip Item
+             public void UnequipItem(ItemLocation loc)
+             {
++                if (Owner.UsesNative5987Game)
++                {
++                    if (Database.IsItemEquipmentPosition((ushort)loc))
++                        TryMoveNativeEquipment(GetItemBySlot(loc), loc, false);
++                    return;
++                }
+                 if (Owner.Inventory.Count >= 40 || !Owner.CanAcceptSessionInput()) return;
+                 var itm = GetItemBySlot(loc);
+                 if (itm != null)
+@@ -539,6 +651,7 @@ namespace Albetros.Game
+             #region Swap Gears
+             public void SwapGear()
+             {
++                if (Owner.UsesNative5987Game) return;
+                 //We do NOT unequip items.. Only swap them and update database
+                 for (ushort I = 21; I <= (ushort)ItemLocation.ALTSteed; I++)
+                 {
+diff --git a/Albetros.Game/Structures/Items.cs b/Albetros.Game/Structures/Items.cs
+index ef7f71f..650d2ee 100644
+--- a/Albetros.Game/Structures/Items.cs
++++ b/Albetros.Game/Structures/Items.cs
+@@ -65,6 +65,8 @@ namespace Albetros.Game
+            }
+            public bool Unequip(Player user, bool update = true)
+            {
++               if (user.UsesNative5987Game)
++                   return user.Equipment.TryMoveNativeEquipment(this, (Core.Enum.ItemLocation)Location, false, update);
+                if (user.Inventory.Count > 39)
+                    return false;
+                if(user.Inventory.ContainsKey(UniqueID))
