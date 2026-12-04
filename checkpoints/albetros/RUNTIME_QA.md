@@ -1,0 +1,79 @@
+# Classic Evolution / Albetros Native5987 — cumulative runtime QA register
+
+Owner direction (2026-12-04): prioritize implementation; accumulate runtime tests for each new functional change; defer routine manual QA until the integrated build is ready for final acceptance. Preserve evidence, not just totals. This register does not change any authorization, trust, containment, protocol or deployment gate.
+
+## Delivery rules
+
+- Read current local governance and this register on resume. Use stable test IDs; append new tests to this same register in each functional checkpoint, not a new disconnected checklist.
+- Record implementation state independently: PLANNED, CANDIDATE, INTEGRATED, BUILD_VERIFIED, DEPLOYED. Record manual runtime result independently: NOT_READY, UNVERIFIED, PASS, FAIL, or RETEST_REQUIRED. Only a deployed authorized build can be runtime-tested. A candidate or synthetic fixture is not runtime evidence.
+- Each implementation records source checkpoint, affected subsystem, build/hash (when available), prerequisites, expected outcome, automatic tests actually run and manual test IDs. Save in GitHub and update local STATUS.md when accessible.
+- Present an interactive cumulative QA view after each functional implementation. Include all outstanding tests, numbered stable IDs, PASS/FAIL/UNVERIFIED selection and an individual note field for each ready test, plus general notes and a submit button. Mark non-deployed tests NOT_READY (not selectable for PASS/FAIL); keep previously accepted tests in history, not the routine interactive list. Do not reset recorded results when new tests are appended.
+- The chat controls alone are not durable storage: submission sends a report; the next turn must merge submitted results and notes by stable ID into this register, record tested build/evidence and commit to GitHub. Preserve unknown build identity as UNVERIFIED. Preserve previous attempts/history when a result changes. Do not mark a result PASS based on an unrun test.
+- Continue implementation without requiring manual QA at each checkpoint. Run targeted automated tests and relevant regression checks on each changed subsystem; do not rerun unrelated manual tests. A necessary new runtime probe for an unknown contract or a serious regression may be isolated and recorded, not used to waive gates.
+- Invalidate only affected tests when code, protocol, configuration or dependencies change; retain previous evidence and record reason. Do not treat an earlier build's PASS as proof of the final build.
+- Final acceptance: after all required features are implemented, integrated and build-verified, and a permitted deployment is ready, generate one full interactive end-to-end suite for the exact final build. Include all historical PASS tests, outstanding cases, cross-feature and security/persistence cases. Fix failures incrementally; retest impacted cases and run final regression before release. Full integration progress is not inferred from QA pass percentage.
+
+## Accepted historical manual evidence (no routine repeat)
+
+Owner report and prior checkpoint records; exact current host state not independently verified in this update.
+
+| Stable ID | Test | Runtime status | Evidence |
+|---|---|---|---|
+| STOP-01 | LocalStop deployment | PASS | Owner LocalStop 5/5 report |
+| STOP-02 | Stop in separate console | PASS | Same report |
+| STOP-03 | Online client disconnected | PASS | Same report |
+| STOP-04 | Graceful shutdown confirmation | PASS | Same report |
+| STOP-05 | Last position saved across restart | PASS | Same report |
+| BASE-01 | Single-client login/world entry | PASS | Owner GracefulStop report |
+| BASE-02 | Walking, running, jumping | PASS | Same report |
+| BASE-03 | Collision and ordinary position persistence | PASS | Same report |
+| BASE-04 | NPC and monster visibility | PASS | Same report; not all entities or AI verified |
+| BASE-05 | Ghost walk, ghost jump denied | PASS | Same report |
+| BASE-06 | Revive cooldown, city revive, blessing restriction | PASS | Same report |
+| BASE-07 | DeathRelog returns alive | PASS | Same report; 1 HP earlier owner report |
+| BASE-08 | Normal Talk via Send | PASS | GracefulStop report |
+| BASE-09 | Pedlar shop and Beautician window open | PASS | GracefulStop report; transactions not verified |
+
+LocalStop source: 4b65aff6678ae9f02c5fee587fc3595db0724752. Historical acceptance is not release sign-off or evidence of full inventory/equipment durability.
+
+## Outstanding incremental tests
+
+### Restart with open client — script fix
+Source: 3c4e17cb8bbe740f4192e8771930dee0b5ef3300; fixture: 056450dafbeeb30dc28fd14d3d42dace916eaa83. Previous checkpoint reports 7/7 automated checks. Script change only. No live restart with the open client confirmed. Test at the next permitted deployment/restart; do not require one now.
+
+| Stable ID | Expected outcome | Runtime result | Notes |
+|---|---|---|---|
+| RST-01 | After normal LocalStop, a disconnected client may remain open while the server restarts; no duplicate server processes | UNVERIFIED | Not required immediately |
+
+### Authenticated two-step duplicate login — CANDIDATE, NOT DEPLOYED
+Source: 85033855a77ab75d9c86bc7c09d302207b360f92; fixture: 7f8008371ed9e6da2f2b3aae8707065037836714. 25 assertions authored, NOT RUN. Current local source unavailable in last attempt; see 2026-12-04/NativeDuplicateLogin-STATUS.md. Warning response and full save/cleanup integration not verified. Candidate default confirmation window 30s, subject to integration validation.
+
+| Stable ID | Expected outcome | Runtime result | Notes |
+|---|---|---|---|
+| DUP-01 | First fresh authenticated duplicate attempt shows warning, leaves original session active | NOT_READY | |
+| DUP-02 | Second fresh authenticated attempt in configured window saves and disconnects original session, new client enters | NOT_READY | |
+| DUP-03 | Last accepted position survives takeover | NOT_READY | |
+| DUP-04 | Expired confirmation requires a new first warning | NOT_READY | |
+| DUP-05 | Incorrect password cannot replace existing session | NOT_READY | |
+| DUP-06 | No simultaneous active character sessions; ordinary login remains usable after logout | NOT_READY | |
+
+## Open defects / planned implementation (not new test-ready claims)
+
+| Stable ID | Expected future runtime check | Prior evidence / readiness |
+|---|---|---|
+| AWAY-01 | Away clears on walk, jump, chat; repeats after idle | Prior FAIL; NOT_READY |
+| AWAY-02 | Dead character never auto-sits or becomes Away; production 15-minute timeout after confirmation | UNVERIFIED; NOT_READY |
+| CHAT-01 | Whisper online/away/offline/missing-character delivery and correct SYSTEM reply without crash | Prior FAIL / partial unknown; NOT_READY; second authorized test account needed |
+| GM-01 | Authorized GM teleport works; normal player denied | Prior FAIL; NOT_READY |
+| MOB-01 | Monster movement, visibility, attack distance synchronize | Owner reports invisible damage; NOT_READY |
+| NPC-01 | Warehouseman, Storekeeper and other existing NPC interactions work | Prior FAIL; NOT_READY |
+| HUD-01 | Main player HP, MP, EXP, Stamina and controls | Prior FAIL; NOT_READY |
+| INV-01 | Inventory/equipment, shop transactions and persistence | Not fully integrated; NOT_READY |
+| KEY-01 | Enter sends chat, ESC works, shop icon does not crash | Prior FAIL; NOT_READY |
+
+Split these into individual stable subtests when their implementation lands. Preserve the prior failure in history, do not overwrite as PASS.
+
+## Submission history
+
+- Initial register: owner LocalStop 5 PASS / 0 FAIL / 0 UNVERIFIED retained; restart-with-open-client pending. No new manual tests executed here.
+- Codex report supplied by owner: Desktop Commander offline, candidate files retrieved, all 25 assertions NOT RUN; local backup/integration/MSBuild/launcher hash/staging/STATUS not performed. No new runtime evidence.
