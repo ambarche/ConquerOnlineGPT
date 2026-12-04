@@ -251,6 +251,19 @@ Patch ec21e80e12b95a93fba7614cb7db038d322a54fb; fixture e8cefba84b41555479ce12f0
 | CUR-05 | Periodic save/logout/shutdown preserves committed balances and rejects divergent DB state | NOT_READY | Affected integrated snapshot paths |
 | CUR-06 | Monster CP rewards use a serialized delta and acknowledge only a committed credit | NOT_READY | Concurrent gameplay test; no live economy writes |
 
+## Native5987 Atomic Shop Buy/Sell — INTEGRATED source (2026-12-04)
+
+Patch 72392a079fb6b93dcf2dfe9d847039364391238d; fixture c959761c7d8ae1a7fae53bb32d3ebc6945a247bc. Existing Shops, Player and Database owners reuse InventoryWrite, persistenceGate and shared currency snapshot helpers. Single InnoDB/Serializable transaction includes inventory rows and both balances, conditional updates and readback; publish only after commit; unknown outcomes quarantine. Preserve existing conservative purchase capacity rule (quantity <= free slots before merging), merge matching stack attributes only, preserve nonstackable Amount=0, sell one stack unit; reject bound/locked/suspicious items. Native requires actual nearby configured NPC; legacy remote shop exception not adopted pending protocol/gameplay evidence. 20/20 extracted-method provider-double tests PASS (F87B5E5BA9777BE3D43411B39C24F3A309B007135F616947AA725A10AE7BF188 executable SHA256). No real provider/schema test, full build, deployment, live DB change, or packet admission. The doubles do not verify actual SQL attribute predicate enforcement or client notifications. Existing binary unchanged. Prior 535 checks retained, not rerun. Currency/inventory runtime IDs remain NOT_READY; shared transaction helper changed, affected cases require integrated acceptance.
+
+| Stable ID | Expected outcome | Runtime result | Notes |
+|---|---|---|---|
+| SHOP-TX-01 | Silver and CP purchases commit exact quantity and debit together, HUD and inventory agree | NOT_READY | Integrated authorized build, native packet admission, isolated MySQL |
+| SHOP-TX-02 | Compatible stacks merge; distinct attributes and bound stacks never merge; nonstackable quantity and capacity stay correct | NOT_READY | Verify itemtype schema and existing gameplay semantics |
+| SHOP-TX-03 | Sale credits exact server-derived durability-adjusted price and removes one unit, last unit deletes row | NOT_READY | Actual item packet and DB readback |
+| SHOP-TX-04 | Reject invalid NPC/range, insufficient funds, overflow, full inventory, stale and restricted items | NOT_READY | Native protocol and configured shop evidence; remote shop behavior unresolved |
+| SHOP-TX-05 | Failure in either write/readback rolls back both item and currency; unknown commit/rollback quarantines | NOT_READY | Isolated MySQL failure injection |
+| SHOP-TX-06 | Reconnect/save after purchase or sale preserves both sides, no queued writer or concurrent duplication | NOT_READY | Lifecycle and concurrency admission gates |
+
 ## Open defects / planned implementation (not new test-ready claims)
 
 | Stable ID | Expected future runtime check | Prior evidence / readiness |
@@ -305,3 +318,5 @@ Split these into individual stable subtests when their implementation lands. Pre
 - Atomic Trade settlement candidate and distinct-accept guards source integrated; 37/37 isolated checks PASS; TRADE-TX-01..06 appended NOT_READY. CP queued writer and remaining attribute writers, server-originated equipment mutation, protocol admission and full build remain incomplete. No live DB changes, deployment or manual QA.
 
 - Native currency persistence, read-only login hydration and snapshot compare guard source integrated; 28/28 isolated checks PASS. CUR-01..06 appended NOT_READY. Remaining compound economy/attribute writers and packet admission unchanged. No full build, live DB changes, deployment or manual QA.
+
+- Atomic Shop source integrated; 20/20 targeted provider-double checks PASS, SHOP-TX-01..06 NOT_READY. No build/deployment or native mutation admission; stack compatibility and actual MySQL pending.
