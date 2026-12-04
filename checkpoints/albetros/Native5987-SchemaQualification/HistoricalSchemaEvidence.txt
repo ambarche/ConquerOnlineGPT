@@ -1,0 +1,11 @@
+items engine=InnoDB
+itemrefine engine=MyISAM
+item_id unsigned=True
+PK(id,item_id)=True
+grounditemescrow absent
+skills engine=InnoDB
+unique Owner/ID present=False
+snapshot FK references to relevant tables=0
+candidate migration exists=True
+live authorized DB credential available in current process=False
+snapshot SHA256=784B9B9FA986195AC8F71446FECCD8B7C5114A30F9B06E356870FAD56E477B5D
