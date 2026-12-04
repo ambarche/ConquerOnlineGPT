@@ -1,0 +1,27 @@
+diff --git a/Albetros.Game/Handlers/Npc.cs b/Albetros.Game/Handlers/Npc.cs
+index 9942029..d370007 100644
+--- a/Albetros.Game/Handlers/Npc.cs
++++ b/Albetros.Game/Handlers/Npc.cs
+@@ -148,6 +148,13 @@ namespace Albetros.Game
+             return npcID==4610;
+         }
+ 
++        internal static bool IsUnqualifiedFlameLitNpc(uint npcID)
++        {
++            // Both client families share this reward chain. Do not reopen until the
++            // specific FlameLit eligibility and atomic exchange owner are qualified.
++            return npcID >= 4452 && npcID <= 4462;
++        }
++
+         public static void Npc(Player user, uint npcID, uint linkBack)
+         {
+             try
+@@ -163,7 +170,7 @@ namespace Albetros.Game
+                     }
+                     return;
+                 }
+-                if (user.UsesNative5987Game && npcID >= 4452 && npcID <= 4462)
++                if (IsUnqualifiedFlameLitNpc(npcID))
+                 {
+                     // Existing FlameLit scripts lack approved event legitimacy and atomic reward settlement.
+                     user.Send(NpcReply.Create(255, DialogAction.Text, "This event is not currently available."));
