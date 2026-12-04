@@ -1,0 +1,119 @@
+diff --git a/LocalStartup/Deploy-Native5987-LocalStop-Away30.cmd b/LocalStartup/Deploy-Native5987-LocalStop-Away30.cmd
+new file mode 100644
+index 0000000..bc3dabe
+--- /dev/null
++++ b/LocalStartup/Deploy-Native5987-LocalStop-Away30.cmd
+@@ -0,0 +1,9 @@
++@echo off
++setlocal
++cd /d "%~dp0"
++powershell.exe -NoProfile -Command "$ErrorActionPreference='Stop'; if(Get-Process -Name 'Conquer','Albetros.Game','Albetros.Login','StartAlbetros*' -ErrorAction SilentlyContinue){throw 'Close clients and stop existing launcher normally first'}; if(Get-NetTCPConnection -State Listen -LocalPort 5816,9959,9960 -ErrorAction SilentlyContinue){throw 'Target ports are still busy'}"
++if errorlevel 1 exit /b 1
++powershell.exe -NoProfile -ExecutionPolicy Bypass -File ".\Set-Native5987-AwayTest.ps1" -Mode Test
++if errorlevel 1 exit /b 1
++call ".\Deploy-Native5987-LocalStop.cmd"
++exit /b %errorlevel%
+\ No newline at end of file
+diff --git a/LocalStartup/Deploy-Native5987-LocalStop.cmd b/LocalStartup/Deploy-Native5987-LocalStop.cmd
+new file mode 100644
+index 0000000..ece5bc8
+--- /dev/null
++++ b/LocalStartup/Deploy-Native5987-LocalStop.cmd
+@@ -0,0 +1,7 @@
++@echo off
++setlocal
++cd /d "D:\CQ GPT\Albetros1.1 source\LocalStartup"
++powershell.exe -NoProfile -Command "$ErrorActionPreference='Stop'; $r='D:\CQ GPT\Albetros1.1 source'; $b=Join-Path $r 'Albetros.Game\Native5987-GracefulStop-20261204'; $src=Join-Path $b 'Build\Albetros.Game.exe'; $dst=Join-Path $r 'Albetros.Game\bin\Debug\Albetros.Game.exe'; $old='922EADE0170E87F91A9035DAE8506FBD82D9AC10E8D08CF432E44A87A7678388'; $new='4E4619A01B2FD85DF5EEECD849344A4A5E407A7852CF12950C08E3BCC39986E2'; if((Get-Process -Name 'Albetros.Game','Albetros.Login','StartAlbetros*' -ErrorAction SilentlyContinue) -or (Get-NetTCPConnection -State Listen -LocalPort 5816,9959,9960 -ErrorAction SilentlyContinue)){throw 'Stop existing Albetros launcher with Enter before deploying.'}; if((Get-FileHash -LiteralPath $src).Hash -ne $new -or (Get-FileHash -LiteralPath (Join-Path $b 'Albetros.Game.exe')).Hash -ne $old){throw 'Artifact or backup hash mismatch'}; $current=(Get-FileHash -LiteralPath $dst).Hash; if($current -ne $old -and $current -ne $new){throw 'Unexpected installed executable'}; try { $mapSrc=Join-Path $b 'Native5987Maps'; $mapDst=Join-Path $r 'Albetros.Game\bin\Debug\Native5987Maps'; $pins=@{'ini\GameMap.dat'='D41B4C335F184C219F8F86A2D7E22903F1F7DD99008FEFED94A0DAFF1586201F';'map\smap\1002.smap'='C454D719FFBAE85C8B974BE8C7CF10762EE1072F60592B3E4ECCF14E79B9E5BA'}; foreach($f in $pins.Keys){$a=Join-Path $mapSrc $f; $z=Join-Path $mapDst $f; if((Get-FileHash -LiteralPath $a).Hash -ne $pins[$f]){throw 'Map candidate hash mismatch'}; if(Test-Path -LiteralPath $z){if((Get-FileHash -LiteralPath $z).Hash -ne $pins[$f]){throw 'Unexpected native map asset; not overwritten'}}else{New-Item -ItemType Directory -Path (Split-Path $z) -Force|Out-Null; Copy-Item -LiteralPath $a -Destination $z};if((Get-FileHash -LiteralPath $z).Hash -ne $pins[$f]){throw 'Map deployment hash mismatch'}}; if($current -eq $old){Copy-Item -LiteralPath $src -Destination $dst -Force}; if((Get-FileHash -LiteralPath $dst).Hash -ne $new){throw 'Deployment hash mismatch'}; & '.\StartAlbetros.Native5987.LocalStop.exe' --private-check 169.254.68.168 --native5987 Champions_EU 520; if($LASTEXITCODE -ne 0){throw 'Private preflight failed'}; Write-Host 'DEPLOYMENT_PASS'} catch {if($current -eq $old){Copy-Item -LiteralPath (Join-Path $b 'Albetros.Game.exe') -Destination $dst -Force}; throw}"
++if errorlevel 1 exit /b 1
++StartAlbetros.Native5987.LocalStop.exe --private 169.254.68.168 --native5987 Champions_EU 520
++exit /b %errorlevel%
+diff --git a/LocalStartup/Program.Native5987.cs b/LocalStartup/Program.Native5987.cs
+index c7188c2..cbfa742 100644
+--- a/LocalStartup/Program.Native5987.cs
++++ b/LocalStartup/Program.Native5987.cs
+@@ -110,8 +110,39 @@ partial class Program {
+   Children.Add(p);if(role=="Game")GameChild=p;p.BeginOutputReadLine();p.BeginErrorReadLine();Log(role+" PID "+p.Id);return p;
+  }
+  static void AwaitPorts(Process p,params int[] ports){for(int i=0;i<120;i++){if(p.HasExited)throw new InvalidOperationException("Server exited before readiness");if(ports.All(BoundPort))return;Thread.Sleep(250);}throw new InvalidOperationException("Server listener readiness timeout");}
++ // A local, same-Windows-user, same-session signal; no TCP administrative endpoint.
++ static string LocalStopEventName(){
++  return @"Local\ClassicEvolution.Native5987.Stop."+System.Security.Principal.WindowsIdentity.GetCurrent().User.Value;
++ }
++ static EventWaitHandle CreateLocalStopEvent(string name){
++  var sid=System.Security.Principal.WindowsIdentity.GetCurrent().User;
++  var acl=new System.Security.AccessControl.EventWaitHandleSecurity();
++  acl.SetAccessRuleProtection(true,false);
++  acl.AddAccessRule(new System.Security.AccessControl.EventWaitHandleAccessRule(sid,
++   System.Security.AccessControl.EventWaitHandleRights.FullControl,System.Security.AccessControl.AccessControlType.Allow));
++  bool created;
++  var e=new EventWaitHandle(false,EventResetMode.AutoReset,name,out created,acl);
++  if(!created){e.Dispose();throw new InvalidOperationException("Local stop event already exists");}
++  return e;
++ }
++ static bool SignalLocalStop(string name){
++  try{
++   using(var e=EventWaitHandle.OpenExisting(name,System.Security.AccessControl.EventWaitHandleRights.Modify)){
++    return e.Set();
++   }
++  }catch(WaitHandleCannotBeOpenedException){return false;}
++ }
++ static bool IsStopCommand(string command){
++  if(command==null)return false;
++  command=command.Trim().ToLowerInvariant();
++  return command==""||command=="stop"||command=="shutdown"||command=="/shutdown"||command=="/exit"||command=="/quit"||command=="/close";
++ }
+  static int Main(string[] args){
+   try{
++   if(args.Length==1&&args[0]=="--stop-local"){
++    if(!SignalLocalStop(LocalStopEventName())){Console.WriteLine("LOCAL_STOP_NOT_RUNNING");return 1;}
++    Console.WriteLine("LOCAL_STOP_REQUESTED; check launcher log for GAME_GRACEFUL_STOP_CONFIRMED.");return 0;
++   }
+    if((args.Length!=2&&args.Length!=5)||(args[0]!="--private"&&args[0]!="--private-check"))throw new InvalidOperationException("Use --private[-check] IP [--native5987 REALM 520|653]");
+    BindAddress=PrivateEndpoint.Resolve(args[1]);
+    if(BindAddress=="127.0.0.1")throw new InvalidOperationException("Isolated private adapter required");
+@@ -126,15 +157,26 @@ partial class Program {
+    var login=Launch("Login",pass);AwaitPorts(login,9959,9960);
+    pass=null;
+    Log("STARTUP_PASS Game 5816; Login 9959/9960. Gameplay not verified.");
+-   Console.WriteLine("Press Enter or type stop / shutdown to save and stop both servers.");
+-   while(true){
+-    var command=Console.ReadLine();
+-    if(command==null){Log("CONSOLE_INPUT_CLOSED; attempting graceful stop");return GracefulStop(game)?0:1;}
+-    command=command.Trim().ToLowerInvariant();
+-    if(command!=""&&command!="stop"&&command!="shutdown"&&command!="/shutdown"&&command!="/exit"&&command!="/quit"&&command!="/close"){Console.WriteLine("Use stop or Enter.");continue;}
+-    try{if(GracefulStop(game))return 0;if(game.HasExited)return 1;}
+-    catch(Exception error){Log("GRACEFUL_STOP_REQUEST_FAIL "+error.GetType().Name);if(game.HasExited)return 1;}
+-    Console.WriteLine("Save not confirmed. Server is in maintenance or still draining; retry stop.");
++   using(var stop=CreateLocalStopEvent(LocalStopEventName())){
++    Log("LOCAL_STOP_READY; run Stop-Native5987.cmd in a separate console");
++    var input=new Thread(()=>{
++     try{
++      while(true){
++       var command=Console.ReadLine();
++       if(command==null)return;
++       if(IsStopCommand(command)){stop.Set();return;}
++       Console.WriteLine("Use stop or Enter, or Stop-Native5987.cmd.");
++      }
++     }catch(IOException){}catch(ObjectDisposedException){}
++    });input.IsBackground=true;input.Start();
++    while(true){
++     if(game.HasExited){game.WaitForExit();Log("GAME_EXITED_WITHOUT_LOCAL_STOP");return 1;}
++     if(!stop.WaitOne(500))continue;
++     Log("LOCAL_STOP_RECEIVED");
++     try{if(GracefulStop(game))return 0;if(game.HasExited)return 1;}
++     catch(Exception error){Log("GRACEFUL_STOP_REQUEST_FAIL "+error.GetType().Name);if(game.HasExited)return 1;}
++     Console.WriteLine("Save not confirmed. Retry Stop-Native5987.cmd.");
++    }
+    }
+   }catch(MySqlException e){Console.Error.WriteLine("MYSQL_FAIL number="+e.Number+" sqlstate="+(e.SqlState??"UNKNOWN"));return 1;}
+   catch(Exception e){Console.Error.WriteLine("STARTUP_FAIL "+e.GetType().Name+": "+(e is InvalidOperationException?e.Message:"See local diagnostic logs"));return 1;}
+diff --git a/LocalStartup/Stop-Native5987.cmd b/LocalStartup/Stop-Native5987.cmd
+new file mode 100644
+index 0000000..d7119ab
+--- /dev/null
++++ b/LocalStartup/Stop-Native5987.cmd
+@@ -0,0 +1,4 @@
++@echo off
++cd /d "%~dp0"
++StartAlbetros.Native5987.LocalStop.exe --stop-local
++exit /b %errorlevel%
