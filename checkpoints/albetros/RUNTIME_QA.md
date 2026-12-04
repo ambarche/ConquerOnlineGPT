@@ -434,3 +434,15 @@ Patch a7e6c00b23ce684364b30d7e888776da9bf03085; fixture 0dcb2ae48c6fd599d42496e7
 | GROUND-REC-03 | Missing schema, stale receipt, owned/restricted/effect-bearing item or failed/uncertain transaction cannot erase protected rows | NOT_READY | Provider failure injection, dependent tables, reconciliation |
 | GROUND-REC-04 | Expiry, pickup and shutdown serialize correctly; no client ghosts and no excessive world-lock/DB latency | NOT_READY | Integrated concurrency/load; previous GROUND-TX acceptance affected |
 
+
+
+## Native5987 original NPC exchange recipes — 2026-12-04
+
+Patch 80d55ffa525beca899ab250db6f6b28d20087413; fixture f5114e30c87bd5ddfcfa7d93ba297fe6971179a8. Existing NPC 2065 (10 same-family gems to next grade; first eligible family), 2071 (DragonBall/scroll to 215/2150 CP), 5004 (meteor/DragonBall/plus-stone packing and all eligible gem families) mutation options now use the existing Player inventory/currency transaction owner. Exact audited script hashes guard the native route; missing/changed/localized variants are rejected rather than falling back to unqualified mutation code. Legacy scripts unchanged. Existing menu execution only for audited read-only options. MaxInventoryWrites 50 supports the original multi-family recipe with at most 40 existing slots and 10 outputs, preserving final capacity 40. All costs and rewards derived server-side; no new economy policy. 27/27 NEW isolated transaction/provider-double and script guard checks PASS, fixture SHA256 24A42F8490E743362F9B9AEF2113C13F7C573168ADBA741E6841A3F9341DD5EA. Patch applied after git apply --check against normalized backup and source hash verification. Game and launcher binaries unchanged. Full handler execution, real itemtype/effects, MySQL, and actual native UI remain unqualified. Static scan of 343 numeric NPC scripts found 50 candidate files containing writer/property references (heuristic, not 50 proven unsafe writers); remaining routes require review. Event legitimacy and reward paths remain unqualified; Native1009/1102 and Trade mutation admission unchanged. Earlier 728 checks not rerun.
+
+| Stable ID | Expected outcome | Runtime result | Notes |
+|---|---|---|---|
+| NPC-RECIPE-01 | NPC2065 upgrades exact original same-family quantities and selects first eligible family | NOT_READY | Actual script menu, itemtypes and provider |
+| NPC-RECIPE-02 | NPC2071 atomically consumes DragonBall/scroll and grants exact CP; rollback prevents partial credit/debit | NOT_READY | Actual DB, UI, retry and concurrent session acceptance |
+| NPC-RECIPE-03 | NPC5004 packs exact original materials and all eligible families atomically within 40 final slots | NOT_READY | Real stack compatibility, itemtypes, DB and UI |
+| NPC-RECIPE-04 | Missing/modified scripts, bad option/range, stale currency and failed commits cannot fall through to unsafe native writers | NOT_READY | Integrated handler, live provider and legacy parity |
