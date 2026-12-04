@@ -1,0 +1,251 @@
+diff --git a/Albetros.Game/Database/Database.cs b/Albetros.Game/Database/Database.cs
+index 5085ff1..1b88620 100644
+--- a/Albetros.Game/Database/Database.cs
++++ b/Albetros.Game/Database/Database.cs
+@@ -97,8 +97,11 @@ namespace Albetros.Game
+             MySqlCommand command = new MySqlCommand(MySqlCommandType.DELETE);
+             command.Delete("npcs", "uid", ID).Execute();
+         }
++        // Deletion must not run until all dependent writers and nontransactional tables are qualified.
++        internal static bool CharacterDeletionQualified { get { return false; } }
+         public static void DeleteCharacter(Player user)
+-        {   
++        {
++            if (!CharacterDeletionQualified) return;
+          
+             MySqlCommand command = new MySqlCommand(MySqlCommandType.DELETE);
+             command.Delete("characters", "uid", user.UID).Execute();
+@@ -1106,6 +1109,31 @@ namespace Albetros.Game
+                 w.Attributes == null;
+         }
+ 
++        // Account history is authoritative across character deletion; the character marker binds the current chain.
++        // Lock account before character on every participating claim/open/create path.
++        private static void LockNoviceAccount(System.Data.IDbCommand c, uint owner, int required)
++        {
++            c.Parameters.Clear();
++            BindItemParameter(c,"@owner",owner);
++            c.CommandText="SELECT NovicePackClaimed FROM Accounts WHERE UID=@owner FOR UPDATE";
++            var state=c.ExecuteScalar();
++            if(state==null || state==DBNull.Value || Convert.ToInt32(state)!=required)
++                throw new InvalidOperationException("Account novice eligibility not established");
++        }
++        private static void WriteNoviceAccountClaim(System.Data.IDbCommand c, uint owner)
++        {
++            c.Parameters.Clear();
++            BindItemParameter(c,"@owner",owner);
++            c.CommandText="UPDATE Accounts SET NovicePackClaimed=1 WHERE UID=@owner AND NovicePackClaimed=0";
++            if(c.ExecuteNonQuery()!=1)throw new InvalidOperationException("Account novice claim conflict");
++            LockNoviceAccount(c,owner,1);
++        }
++        internal static object NewCharacterClaimMarker(object accountState)
++        {
++            // A previously claimed or unknown account never receives an eligible new character.
++            return accountState!=null && accountState!=DBNull.Value && Convert.ToInt32(accountState)==0
++                ? (object)0 : DBNull.Value;
++        }
+         // NULL/absent marker means historical eligibility unknown, not eligible.
+         private static void LockNovicePackClaim(System.Data.IDbCommand c)
+         {
+@@ -1149,6 +1177,7 @@ namespace Albetros.Game
+                 c.CommandText = "SELECT COUNT(*) FROM Characters WHERE UID=@owner AND Map=@map AND PreviousMap=@previous AND X=@x AND Y=@y" +
+                     (novice ? " AND NovicePackClaimed=1" : "");
+                 if (Convert.ToInt64(c.ExecuteScalar()) != 1) throw new InvalidOperationException("Paid destination readback failed");
++                if (novice) WriteNoviceAccountClaim(c,owner);
+             }
+         }
+ 
+@@ -1741,7 +1770,7 @@ namespace Albetros.Game
+         private static void BindInventoryInsert(System.Data.IDbCommand c, uint owner, InventoryWrite w)
+         {
+             var i = w.Item;
+-            object[] values = { i.UniqueID, owner, i.StaticID, 0, i.Plus, i.SocketProgress,
++            object[] values = { i.UniqueID, owner, i.StaticID, w.Position, i.Plus, i.SocketProgress,
+                 i.Composition, i.Bless, i.Gem1, i.Gem2, i.Enchant, i.Free ? 1 : 0,
+                 w.Next.Value, i.Color, i.CurrentDura, i.MaximumDura, i.Locked ? 1 : 0, i.Suspicious ? 1 : 0 };
+             c.CommandText = "INSERT INTO Items (UID,Owner,ID,Position,Plus,SocketProgress,Progress,Minus,Soc1,Soc2,Enchant,Free,Amount,Color,Dura,MaxDura,Locked,Suspicious) VALUES (@p0,@p1,@p2,@p3,@p4,@p5,@p6,@p7,@p8,@p9,@p10,@p11,@p12,@p13,@p14,@p15,@p16,@p17)";
+@@ -1776,10 +1805,17 @@ namespace Albetros.Game
+                     c.CommandText = "SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND LOWER(TABLE_NAME) IN " +
+                         (ground == null ? "('items','characters')" : "('items','characters','grounditemescrow','itemrefine')") + " AND ENGINE='InnoDB'";
+                     if (Convert.ToInt64(c.ExecuteScalar()) != (ground == null ? 2 : 4)) return ItemMoveResult.Rejected;
++                    bool novice = destination != null && destination.GrantType == 727026;
++                    if (novice || opening != null)
++                    {
++                        c.CommandText="SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND LOWER(TABLE_NAME)='accounts' AND ENGINE='InnoDB'";
++                        if(Convert.ToInt64(c.ExecuteScalar())!=1)return ItemMoveResult.Rejected;
++                    }
+                     tx = connection.BeginTransaction(System.Data.IsolationLevel.Serializable);
+                     c.Transaction = tx;
++                    if(novice || opening!=null)LockNoviceAccount(c,owner,novice?0:1);
++                    else BindItemParameter(c,"@owner",owner);
+                     c.CommandText = "SELECT UID FROM Characters WHERE UID=@owner FOR UPDATE";
+-                    BindItemParameter(c, "@owner", owner);
+                     var id = c.ExecuteScalar();
+                     if (id == null || id == DBNull.Value || Convert.ToUInt32(id) != owner)
+                         throw new InvalidOperationException("Missing inventory owner");
+@@ -1793,7 +1829,6 @@ namespace Albetros.Game
+                         c.CommandText="SELECT COUNT(*) FROM Items WHERE Owner=@owner AND ID BETWEEN 727026 AND 727050";
+                         if(Convert.ToInt64(c.ExecuteScalar())!=1)throw new InvalidOperationException("Novice chain ownership mismatch");
+                     }
+-                    bool novice = destination != null && destination.GrantType == 727026;
+                     if (novice) LockNovicePackClaim(c);
+                     c.CommandText = "SELECT UID,Amount FROM Items WHERE Owner=@owner AND Position=0 ORDER BY UID FOR UPDATE";
+                     var rows = new Dictionary<uint, ushort>();
+@@ -2428,42 +2463,96 @@ namespace Albetros.Game
+                 .Where("UID", player.UID)
+                 .Execute();
+         }
++        // The existing creation owner commits the character and original starter coat together.
++        internal static ItemMoveResult ExecuteCharacterCreation(System.Data.IDbConnection connection, Player player,
++            Structures.ItemInfo coat, Func<bool> owns)
++        {
++            if(connection==null || player==null || player.UID==0 || coat==null || coat.UniqueID==0 ||
++                coat.StaticID!=132006 || coat.Location!=3 || owns==null || !owns())return ItemMoveResult.Rejected;
++            uint owner=player.UID;
++            System.Data.IDbTransaction tx=null;
++            bool committing=false;
++            try
++            {
++                if(connection.State!=System.Data.ConnectionState.Open)connection.Open();
++                using(var c=connection.CreateCommand())
++                {
++                    c.CommandTimeout=5;
++                    c.CommandText="SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND LOWER(TABLE_NAME) IN ('accounts','characters','items') AND ENGINE='InnoDB'";
++                    if(Convert.ToInt64(c.ExecuteScalar())!=3)return ItemMoveResult.Rejected;
++                    c.CommandText="SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND LOWER(TABLE_NAME) IN ('accounts','characters') AND LOWER(COLUMN_NAME)='novicepackclaimed'";
++                    long markerCount=Convert.ToInt64(c.ExecuteScalar());
++                    if(markerCount!=0 && markerCount!=2)return ItemMoveResult.Rejected;
++                    tx=connection.BeginTransaction(System.Data.IsolationLevel.Serializable);
++                    c.Transaction=tx;
++                    BindItemParameter(c,"@owner",owner);
++                    c.CommandText="SELECT UID FROM Accounts WHERE UID=@owner FOR UPDATE";
++                    var account=c.ExecuteScalar();
++                    if(account==null || account==DBNull.Value || Convert.ToUInt32(account)!=owner)throw new InvalidOperationException("Missing account");
++                    object marker=DBNull.Value;
++                    if(markerCount==2)
++                    {
++                        c.CommandText="SELECT NovicePackClaimed FROM Accounts WHERE UID=@owner FOR UPDATE";
++                        marker=NewCharacterClaimMarker(c.ExecuteScalar());
++                    }
++                    c.CommandText="SELECT COUNT(*) FROM Characters WHERE UID=@owner";
++                    if(Convert.ToInt64(c.ExecuteScalar())!=0)throw new InvalidOperationException("Character exists");
++                    c.CommandText="SELECT COUNT(*) FROM Items WHERE Owner=@owner";
++                    if(Convert.ToInt64(c.ExecuteScalar())!=0)throw new InvalidOperationException("Orphaned inventory");
++                    BindItemParameter(c,"@name",player.Name);
++                    c.CommandText="SELECT COUNT(*) FROM Characters WHERE Name=@name";
++                    if(Convert.ToInt64(c.ExecuteScalar())!=0)throw new InvalidOperationException("Name exists");
++                    object[] v={owner,player.Name,"None",player.Profession,player.Level,player.Strength,player.Vitality,
++                        player.Agility,player.Spirit,player.MaxLife,player.MaxMana,player.Body,player.Face,0,player.Hair,DateTime.Now.AddMinutes(30).ToString()};
++                    c.Parameters.Clear();
++                    for(int i=0;i<v.Length;i++)BindItemParameter(c,"@p"+i,v[i]);
++                    if(markerCount==2)BindItemParameter(c,"@marker",marker);
++                    c.CommandText="INSERT INTO Characters (UID,Name,Spouse,Profession1,Level,Strength,Vitality,Agility,Spirit,Health,Mana,Mesh,Avatar,Reborns,Hair,ExpTimeExpires"+
++                        (markerCount==2?",NovicePackClaimed":"")+") VALUES (@p0,@p1,@p2,@p3,@p4,@p5,@p6,@p7,@p8,@p9,@p10,@p11,@p12,@p13,@p14,@p15"+(markerCount==2?",@marker":"")+")";
++                    if(c.ExecuteNonQuery()!=1)throw new InvalidOperationException("Character insert failed");
++                    c.CommandText="SELECT COUNT(*) FROM Characters WHERE UID=@p0 AND Name=@p1 AND Profession1=@p3 AND Level=@p4"+
++                        (markerCount==2?(marker==DBNull.Value?" AND NovicePackClaimed IS NULL":" AND NovicePackClaimed=0"):"");
++                    if(Convert.ToInt64(c.ExecuteScalar())!=1)throw new InvalidOperationException("Character readback failed");
++                    c.Parameters.Clear();
++                    BindInventoryInsert(c,owner,new InventoryWrite(coat,0,coat.Amount,true,null,3));
++                    if(c.ExecuteNonQuery()!=1)throw new InvalidOperationException("Starter coat insert failed");
++                    c.CommandText="SELECT COUNT(*) FROM Items WHERE UID=@p0 AND Owner=@p1 AND ID=@p2 AND Position=@p3 AND Plus=@p4 AND SocketProgress=@p5 AND Progress=@p6 AND Minus=@p7 AND Soc1=@p8 AND Soc2=@p9 AND Enchant=@p10 AND Free=@p11 AND Amount=@p12 AND Color=@p13 AND Dura=@p14 AND MaxDura=@p15 AND Locked=@p16 AND Suspicious=@p17";
++                    if(Convert.ToInt64(c.ExecuteScalar())!=1)throw new InvalidOperationException("Starter coat readback failed");
++                }
++                if(!owns())throw new InvalidOperationException("Creation admission changed");
++                committing=true;tx.Commit();return ItemMoveResult.Committed;
++            }
++            catch(Exception e)
++            {
++                Console.WriteLine("CHARACTER_CREATION_FAIL "+e.GetType().Name);
++                if(tx==null)return ItemMoveResult.Rejected;
++                try{tx.Rollback();}catch(Exception){return ItemMoveResult.Indeterminate;}
++                return committing?ItemMoveResult.Indeterminate:ItemMoveResult.Rejected;
++            }
++            finally{if(tx!=null)try{tx.Dispose();}catch(Exception e){Console.WriteLine("CHARACTER_CREATION_DISPOSE_FAIL "+e.GetType().Name);}}
++        }
++
+         public static bool CreatePlayer(Player player)
+         {
+             try
+             {
+-                var command = new MySqlCommand(MySqlCommandType.INSERT);
+-                command.Insert("Characters");
+-                command
+-                     .Insert("UID", player.UID)
+-                     .Insert("Name", player.Name)
+-                    .Insert("Spouse", "None")
+-                    .Insert("Profession1", player.Profession)
+-                    .Insert("Level", player.Level)
+-                    .Insert("Strength", player.Strength)
+-                    .Insert("Vitality", player.Vitality)
+-                    .Insert("Agility", player.Agility)
+-                    .Insert("Spirit", player.Spirit)
+-                    .Insert("Health", player.MaxLife)
+-                    .Insert("Mana", player.MaxMana)
+-                    .Insert("Mesh", player.Body)
+-                    .Insert("Avatar", player.Face)
+-                    .Insert("Reborns", 0)
+-                    .Insert("Hair", player.Hair)
+-                    .Insert("ExpTimeExpires", DateTime.Now.AddMinutes(30).ToString());
+-                command.Execute();
+-                var coat = new Structures.ItemInfo(132006);
+-                coat.Location = 3;
+-                AddItem(player, coat);
+-                return true;
++                if(player==null || !Kernel.Itemtypes.ContainsKey(132006))return false;
++                var coat=new Structures.ItemInfo(132006);
++                coat.Location=3;
++                using(var connection=OpenGroundConnection())
++                {
++                    var result=ExecuteCharacterCreation(connection,player,coat,()=>player.CanAcceptSessionInput() && !player.FinishedLogin);
++                    if(result==ItemMoveResult.Indeterminate)player.Client.Close();
++                    return result==ItemMoveResult.Committed;
++                }
+             }
+-            catch (Exception ex)
++            catch(Exception e)
+             {
+-                Kernel.WriteLine(ex);
+-                player.SendPopupMsg("ERROR: Failed to create character. Try again later.");
++                Console.WriteLine("CHARACTER_CREATION_FAIL "+e.GetType().Name);
+                 return false;
+             }
+         }
++        
+         public static void AddItem(Player entity, Structures.ItemInfo item)
+         {
+             try
+diff --git a/Albetros.Game/Packet/PacketHandler.cs b/Albetros.Game/Packet/PacketHandler.cs
+index b9aa55f..4597df1 100644
+--- a/Albetros.Game/Packet/PacketHandler.cs
++++ b/Albetros.Game/Packet/PacketHandler.cs
+@@ -555,6 +555,8 @@ namespace Albetros.Game
+                                                 }
+                                                 // Reuse the earlier staged registration/re-login contract.
+                                                 if (!TryConsumeCreation(ref characterCreationState)) return;
++                                                uint creationUid=user.UID;
++                                                if(!Kernel.SessionLifecycle.TryBeginAdmission(creationUid,user)){user.Client.Close();return;}
+                                                 try
+                                                 {
+                                                     if (user.Create(msg) && Database.CreatePlayer(user))
+@@ -564,7 +566,7 @@ namespace Albetros.Game
+                                                     }
+                                                     else user.SendPopupMsg("Character creation failed. Please log in again.");
+                                                 }
+-                                                finally { user.Client.Close(); }
++                                                finally { Kernel.SessionLifecycle.EndAdmission(creationUid,user); user.Client.Close(); }
+                                                 return;
+                                             }
+                                             catch (Exception X) { Console.WriteLine(X); }
+@@ -3352,6 +3354,11 @@ namespace Albetros.Game
+                                     #endregion
+                                     #region DeleteCharacter
+                                     case DataAction.DelRole:
++                                        if(!Database.CharacterDeletionQualified)
++                                        {
++                                            user.SendPopupMsg("Character deletion is not currently available.");
++                                            break;
++                                        }
+                                         Database.DeleteCharacter(user);
+                                         user.Disconnect(false);
+                                         break;
