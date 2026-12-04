@@ -1,0 +1,549 @@
+diff --git a/Albetros.Game/Database/Database.cs b/Albetros.Game/Database/Database.cs
+index 7327680..5ce3508 100644
+--- a/Albetros.Game/Database/Database.cs
++++ b/Albetros.Game/Database/Database.cs
+@@ -579,6 +579,30 @@ namespace Albetros.Game
+             Console.WriteLine("NATIVE_POSITION_SAVE uid={0} map={1} x={2} y={3}", player.UID, map, x, y);
+         }
+ 
++        internal static void VerifyShutdownOffline(uint[] uids)
++        {
++            var cs = new MySql.Data.MySqlClient.MySqlConnectionStringBuilder((string)MySqlHandler.Connections.Argument);
++            cs.ConnectionTimeout = 5;
++            using (var connection = new MySql.Data.MySqlClient.MySqlConnection(cs.ConnectionString))
++            {
++                connection.Open();
++                foreach (uint uid in uids)
++                {
++                    using (var command = connection.CreateCommand())
++                    {
++                        command.CommandTimeout = 5;
++                        command.CommandText = "UPDATE Characters SET Online=0 WHERE UID=@uid";
++                        command.Parameters.AddWithValue("@uid", uid);
++                        command.ExecuteNonQuery();
++                        command.CommandText = "SELECT Online FROM Characters WHERE UID=@uid";
++                        object value = command.ExecuteScalar();
++                        if (value != null && value != DBNull.Value && Convert.ToInt32(value) != 0)
++                            throw new InvalidOperationException("Shutdown offline readback mismatch");
++                    }
++                }
++            }
++        }
++
+         internal static bool PositionMatches(uint map, ushort x, ushort y, uint savedMap, ushort savedX, ushort savedY)
+         {
+             return map == savedMap && x == savedX && y == savedY;
+diff --git a/Albetros.Game/GameServer.cs b/Albetros.Game/GameServer.cs
+index edf0b8b..e009134 100644
+--- a/Albetros.Game/GameServer.cs
++++ b/Albetros.Game/GameServer.cs
+@@ -56,6 +56,12 @@ namespace Albetros.Game
+             // init events
+         }
+         public override bool OnClientConnect(ref IClientWrapper client)
++        {
++            if (!Kernel.TryEnterWorldActivity()) return false;
++            try { return ConnectCore(ref client); }
++            finally { Kernel.ExitWorldActivity(); }
++        }
++        private bool ConnectCore(ref IClientWrapper client)
+         {
+             try
+             {               
+@@ -70,6 +76,10 @@ namespace Albetros.Game
+             return true;
+         }
+         public override void OnPacketReceive(IClientWrapper client, byte[] buffer)
++        {
++            Kernel.RunWorldActivity(() => ReceiveCore(client, buffer));
++        }
++        private void ReceiveCore(IClientWrapper client, byte[] buffer)
+         {
+             try
+             {
+@@ -85,6 +95,10 @@ namespace Albetros.Game
+             }
+         }
+         public override void OnError(IClientWrapper client, Exception e)
++        {
++            Kernel.RunWorldActivity(() => ErrorCore(client, e));
++        }
++        private void ErrorCore(IClientWrapper client, Exception e)
+         {
+             if (!(client is Player))
+                 return;
+diff --git a/Albetros.Game/Kernel.cs b/Albetros.Game/Kernel.cs
+index 2ab1a24..c0ef5f9 100644
+--- a/Albetros.Game/Kernel.cs
++++ b/Albetros.Game/Kernel.cs
+@@ -39,6 +39,61 @@ namespace Albetros.Game
+     }
+     public static class Kernel
+     {
++        private static int shutdownRequested;
++        private static readonly ReaderWriterLockSlim worldGate = new ReaderWriterLockSlim(LockRecursionPolicy.SupportsRecursion);
++        private static readonly HashSet<uint> shutdownUids = new HashSet<uint>();
++        internal static bool ShutdownRequested { get { return Volatile.Read(ref shutdownRequested) != 0; } }
++        internal static bool TryEnterWorldActivity()
++        {
++            if (ShutdownRequested) return false;
++            worldGate.EnterReadLock();
++            if (!ShutdownRequested) return true;
++            worldGate.ExitReadLock();
++            return false;
++        }
++        internal static void ExitWorldActivity() { worldGate.ExitReadLock(); }
++        internal static void RunWorldActivity(Action action)
++        {
++            if (!TryEnterWorldActivity()) return;
++            try { action(); } finally { ExitWorldActivity(); }
++        }
++        internal static bool SaveThenDisconnect(Action[] saves, Action[] disconnects)
++        {
++            if (saves == null || disconnects == null || saves.Length != disconnects.Length)
++                throw new ArgumentException("Shutdown snapshot mismatch");
++            foreach (var save in saves) save();
++            foreach (var disconnect in disconnects) disconnect();
++            return true;
++        }
++        private static bool GracefulShutdown()
++        {
++            Interlocked.Exchange(ref shutdownRequested, 1);
++            Console.WriteLine("GRACEFUL_STOP_BEGIN");
++            if (!worldGate.TryEnterWriteLock(30000))
++            {
++                Console.WriteLine("GRACEFUL_STOP_FAILED drain_timeout; retry /shutdown");
++                return false;
++            }
++            try
++            {
++                var players = Clients.Values.ToArray();
++                foreach (var p in players) shutdownUids.Add(p.UID);
++                SaveThenDisconnect(players.Select(p => (Action)p.SaveForShutdown).ToArray(),
++                    players.Select(p => (Action)(() => p.Disconnect(false))).ToArray());
++                if (!Clients.IsEmpty) throw new InvalidOperationException("Session cleanup incomplete");
++                Database.VerifyShutdownOffline(shutdownUids.ToArray());
++                Console.WriteLine("GRACEFUL_STOP_SAVED count={0}", shutdownUids.Count);
++                Console.WriteLine("GRACEFUL_STOP_PASS");
++                return true;
++            }
++            catch (Exception error)
++            {
++                Console.WriteLine("GRACEFUL_STOP_FAILED " + error.GetType().Name + "; retry /shutdown");
++                return false;
++            }
++            finally { worldGate.ExitWriteLock(); }
++        }
++
+         public static ulong MobsKilled;
+         public static int DbsDropped;
+         public static int MetsDropped;
+@@ -226,14 +281,15 @@ namespace Albetros.Game
+                 while (true)
+                 {                    
+                     var line = Console.ReadLine();
+-                    if (line == null) continue;
++                    if (line == null) { Thread.Sleep(100); continue; }
+                     HandleConsoleCommand(line.Split(' '));
+                 }
+             }
+             catch (Exception P) { Console.WriteLine(P); }
+             Console.ReadLine();
+         }
+-        public static void ThreadCheck()
++        public static void ThreadCheck() { RunWorldActivity(ThreadCheckCore); }
++        private static void ThreadCheckCore()
+         {
+             try
+             {
+@@ -419,19 +475,11 @@ namespace Albetros.Game
+                 case "/exit":
+                 case "/quit":
+                 case "/close":
+-                    {
+-                        Database.SetAllOffline();
+-                        foreach (Player user in Clients.Values)
+-                        {
+-                            user.Save();//saves and removes from maps
+-                            //any other code such as printing out that server is shutting down and then delaying before closing server down fully?
+-                        }
+-                        Kernel.WriteLine("Saved " + Clients.Count + " characters successfully");
+-                        IrcBot.Stop("Server is shutting down");
+-                        Thread.Sleep(1000);
+-                        System.Environment.Exit(-1);
+-                        break;
+-                    }
++                case "/shutdown":
++                case "shutdown":
++                case "stop":
++                    if (GracefulShutdown()) Environment.Exit(0);
++                    break;
+                 default:
+                     Kernel.WriteLine("Unknown command: " + data[0]);
+                     break;
+@@ -511,23 +559,9 @@ namespace Albetros.Game
+ 
+         private static bool Console_CloseEvent(CtrlType sig)
+         {
+-            try
+-            {
+-                Database.SetAllOffline();
+-                foreach (Player user in Clients.Values)
+-                {
+-                    user.SendMessage("SYSTEM", user.Name, "Server is shutting down! Please be patient while it is maintained.", 0xffffff, ChatType.Talk);
+-                    user.Save();//saves and removes from maps
+-                    //any other code such as printing out that server is shutting down and then delaying before closing server down fully?
+-                } 
+-                Kernel.WriteLine("Saved " + Clients.Count + " characters successfully");
+-                IrcBot.Stop("Server is shutting down");
+-                Thread.Sleep(1000);
+-                return true;
+-            }
+-            catch (Exception P) { Kernel.WriteLine(P); return false; }
++            return GracefulShutdown();
+         }
+-        
++
+         static void LoadConfig()
+         {
+             var configFile = "config_" + Environment.MachineName + ".cfg";
+diff --git a/Albetros.Game/Objects/Player.cs b/Albetros.Game/Objects/Player.cs
+index 864dbce..2dca461 100644
+--- a/Albetros.Game/Objects/Player.cs
++++ b/Albetros.Game/Objects/Player.cs
+@@ -2055,6 +2055,20 @@ namespace Albetros.Game
+             else Database.Logout(this);
+             if (GuildId != 0) GuildAttribute.SaveInfo();
+         }
++        internal void SaveForShutdown()
++        {
++            lock (persistenceGate)
++            {
++                if (!OwnsSession()) return;
++                if (System.Threading.Volatile.Read(ref disconnectStarted) != 0)
++                    throw new InvalidOperationException("Session disconnect still pending");
++                if (!JustCreated && FinishedLogin)
++                {
++                    Database.SaveNativeSnapshot(this);
++                    if (GuildId != 0) GuildAttribute.SaveInfo();
++                }
++            }
++        }
+         public void Save()
+         {
+             lock (persistenceGate)
+@@ -2327,7 +2341,8 @@ namespace Albetros.Game
+                 }
+             }          
+         }
+-        public void ToGhost()
++        public void ToGhost() { Kernel.RunWorldActivity(ToGhostCore); }
++        private void ToGhostCore()
+         {
+             if (!Client.Connected)
+                 return;
+@@ -2747,7 +2762,8 @@ namespace Albetros.Game
+             set { _transformation = value; Mesh = (uint)(value * 10000000 + Face * 10000 + Body); }
+         }
+         public DateTime NextOnlineTGExp = DateTime.Now.AddMinutes(10);
+-        public void LowerPK()
++        public void LowerPK() { Kernel.RunWorldActivity(LowerPKCore); }
++        private void LowerPKCore()
+         {
+             try
+             {
+@@ -2760,7 +2776,8 @@ namespace Albetros.Game
+             }
+             catch { }
+         }
+-        public void UpStam()
++        public void UpStam() { Kernel.RunWorldActivity(UpStamCore); }
++        private void UpStamCore()
+         {
+             try
+             {
+@@ -2790,7 +2807,8 @@ namespace Albetros.Game
+             }
+             catch { }
+         }
+-        public void PeriodicSave()
++        public void PeriodicSave() { Kernel.RunWorldActivity(PeriodicSaveCore); }
++        private void PeriodicSaveCore()
+         {try{
+             if (!Client.Connected)
+                 return;
+@@ -2800,7 +2818,8 @@ namespace Albetros.Game
+         }
+         catch { }       
+         }
+-        public void UpXP()
++        public void UpXP() { Kernel.RunWorldActivity(UpXPCore); }
++        private void UpXPCore()
+         {try{
+             if (!Client.Connected)
+                 return;
+diff --git a/Albetros.Game/Packet/PacketHandler.cs b/Albetros.Game/Packet/PacketHandler.cs
+index bb0048b..3531133 100644
+--- a/Albetros.Game/Packet/PacketHandler.cs
++++ b/Albetros.Game/Packet/PacketHandler.cs
+@@ -504,6 +504,25 @@ namespace Albetros.Game
+                                     if (System.Threading.Interlocked.Increment(ref nativeChatRejectTraceCount) <= 16)
+                                         Console.WriteLine("NATIVE_CHAT_REJECT len={0} count={1}", packet.Length,
+                                             packet.Length > 24 ? packet[24] : 0);
++                                    if (packet.Length >= 37 && nativeChatRejectTraceCount <= 16)
++                                    {
++                                        var offsets = new System.Collections.Generic.List<int>();
++                                        for (int k = 24; k <= Math.Min(40, packet.Length - 13); k++)
++                                        {
++                                            int pos = k + 1, count = packet[k], end = packet.Length - 8;
++                                            if (count < 4 || count > 8) continue;
++                                            bool valid = true;
++                                            for (int i = 0; i < count; i++)
++                                            {
++                                                if (pos >= end) { valid = false; break; }
++                                                int length = packet[pos++];
++                                                if (length > end - pos || (i == 3 && length == 0)) { valid = false; break; }
++                                                pos += length;
++                                            }
++                                            if (valid && end - pos <= 3) offsets.Add(k);
++                                        }
++                                        Console.WriteLine("NATIVE_CHAT_CANDIDATES countOffsets={0}", String.Join(",", offsets));
++                                    }
+                                     return;
+                                 }
+                                 TalkPacket received = ptr;
+diff --git a/Albetros.Game/Threads/Attack.cs b/Albetros.Game/Threads/Attack.cs
+index 2b46474..c3d3c82 100644
+--- a/Albetros.Game/Threads/Attack.cs
++++ b/Albetros.Game/Threads/Attack.cs
+@@ -13,6 +13,7 @@ namespace Albetros.Game.Threads
+         DateTime seedReset = DateTime.Now;
+             while (true)
+             {
++                if (!Kernel.TryEnterWorldActivity()) break;
+                 try
+                 {
+                     if (Kernel.Clients.Count > 0)
+@@ -28,6 +29,7 @@ namespace Albetros.Game.Threads
+                     }
+                 }
+                 catch { }
++                finally { Kernel.ExitWorldActivity(); }
+                 Thread.Sleep(150);
+             }
+         }
+diff --git a/Albetros.Game/Threads/Broadcast.cs b/Albetros.Game/Threads/Broadcast.cs
+index 89d378c..cc24452 100644
+--- a/Albetros.Game/Threads/Broadcast.cs
++++ b/Albetros.Game/Threads/Broadcast.cs
+@@ -17,6 +17,7 @@ namespace Albetros.Game.Threads
+           DateTime nbc = DateTime.Now;
+           while (true)
+           {
++                if (!Kernel.TryEnterWorldActivity()) break;
+               try
+               {
+                   //Process next Broadcast!
+@@ -35,6 +36,7 @@ namespace Albetros.Game.Threads
+               }
+ 
+               catch { }
++              finally { Kernel.ExitWorldActivity(); }
+               Thread.Sleep(2000);
+           }
+       }
+diff --git a/Albetros.Game/Threads/Effects.cs b/Albetros.Game/Threads/Effects.cs
+index d325e24..b3c9266 100644
+--- a/Albetros.Game/Threads/Effects.cs
++++ b/Albetros.Game/Threads/Effects.cs
+@@ -12,6 +12,7 @@ namespace Albetros.Game.Threads
+         {
+             while (true)
+             {
++                if (!Kernel.TryEnterWorldActivity()) break;
+                 try
+                 {
+                     if (Kernel.Clients.Count > 0)
+@@ -56,6 +57,7 @@ namespace Albetros.Game.Threads
+                     }
+                 }
+                 catch { }
++                finally { Kernel.ExitWorldActivity(); }
+                 Thread.Sleep(100);
+             }
+ 
+diff --git a/Albetros.Game/Threads/Floor.cs b/Albetros.Game/Threads/Floor.cs
+index 0b419ff..579bb36 100644
+--- a/Albetros.Game/Threads/Floor.cs
++++ b/Albetros.Game/Threads/Floor.cs
+@@ -13,6 +13,7 @@ namespace Albetros.Game.Threads
+         {
+             while (true)
+             {
++                if (!Kernel.TryEnterWorldActivity()) break;
+                 try
+                 {
+                     if (Kernel.Clients.Count > 0)
+@@ -73,6 +74,7 @@ namespace Albetros.Game.Threads
+                     }
+                 }
+                 catch { }
++                finally { Kernel.ExitWorldActivity(); }
+                 Thread.Sleep(800);
+             }
+ 
+diff --git a/Albetros.Game/Threads/Monster.cs b/Albetros.Game/Threads/Monster.cs
+index b71cbcf..a8f4657 100644
+--- a/Albetros.Game/Threads/Monster.cs
++++ b/Albetros.Game/Threads/Monster.cs
+@@ -39,6 +39,7 @@ namespace Albetros.Game
+         {
+             while (true)
+             {
++                if (!Kernel.TryEnterWorldActivity()) break;
+                 try
+                 {
+                     if (Kernel.ActiveMonsters.Count > 0)
+@@ -124,6 +125,7 @@ namespace Albetros.Game
+                         }
+                 }
+                 catch (Exception P) { Console.WriteLine(P); }
++                finally { Kernel.ExitWorldActivity(); }
+                 Thread.Sleep(400);
+             }
+         }
+@@ -133,6 +135,7 @@ namespace Albetros.Game
+         {
+             while (true)
+             {
++                if (!Kernel.TryEnterWorldActivity()) break;
+                 try
+                 {
+                     if(Kernel.ActiveMonsters.Count > 0)
+@@ -283,6 +286,7 @@ namespace Albetros.Game
+                     }
+                 }
+                 catch (Exception P) { Console.WriteLine(P); }
++                finally { Kernel.ExitWorldActivity(); }
+                 Thread.Sleep(150);
+             }
+         } 
+diff --git a/Albetros.Game/Threads/StaminaXP.cs b/Albetros.Game/Threads/StaminaXP.cs
+index f4f034c..9b9d724 100644
+--- a/Albetros.Game/Threads/StaminaXP.cs
++++ b/Albetros.Game/Threads/StaminaXP.cs
+@@ -13,6 +13,7 @@ namespace Albetros.Game.Threads
+         {
+             while (true)
+             {
++                if (!Kernel.TryEnterWorldActivity()) break;
+                 try
+                 {
+                     if (Kernel.Clients.Count > 0)
+@@ -33,6 +34,7 @@ namespace Albetros.Game.Threads
+                     }
+                 }
+                 catch { }
++                finally { Kernel.ExitWorldActivity(); }
+                 Thread.Sleep(500);
+             }
+         }
+diff --git a/LocalStartup/Deploy-Native5987-GracefulStop-Away30.cmd b/LocalStartup/Deploy-Native5987-GracefulStop-Away30.cmd
+new file mode 100644
+index 0000000..ee4a252
+--- /dev/null
++++ b/LocalStartup/Deploy-Native5987-GracefulStop-Away30.cmd
+@@ -0,0 +1,9 @@
++@echo off
++setlocal
++cd /d "%~dp0"
++powershell.exe -NoProfile -Command "$ErrorActionPreference='Stop'; if(Get-Process -Name 'Conquer','Albetros.Game','Albetros.Login','StartAlbetros*' -ErrorAction SilentlyContinue){throw 'Close clients and stop existing launcher normally first'}; if(Get-NetTCPConnection -State Listen -LocalPort 5816,9959,9960 -ErrorAction SilentlyContinue){throw 'Target ports are still busy'}"
++if errorlevel 1 exit /b 1
++powershell.exe -NoProfile -ExecutionPolicy Bypass -File ".\Set-Native5987-AwayTest.ps1" -Mode Test
++if errorlevel 1 exit /b 1
++call ".\Deploy-Native5987-GracefulStop.cmd"
++exit /b %errorlevel%
+\ No newline at end of file
+diff --git a/LocalStartup/Deploy-Native5987-GracefulStop.cmd b/LocalStartup/Deploy-Native5987-GracefulStop.cmd
+new file mode 100644
+index 0000000..f8d8cd1
+--- /dev/null
++++ b/LocalStartup/Deploy-Native5987-GracefulStop.cmd
+@@ -0,0 +1,7 @@
++@echo off
++setlocal
++cd /d "D:\CQ GPT\Albetros1.1 source\LocalStartup"
++powershell.exe -NoProfile -Command "$ErrorActionPreference='Stop'; $r='D:\CQ GPT\Albetros1.1 source'; $b=Join-Path $r 'Albetros.Game\Native5987-GracefulStop-20261204'; $src=Join-Path $b 'Build\Albetros.Game.exe'; $dst=Join-Path $r 'Albetros.Game\bin\Debug\Albetros.Game.exe'; $old='922EADE0170E87F91A9035DAE8506FBD82D9AC10E8D08CF432E44A87A7678388'; $new='4E4619A01B2FD85DF5EEECD849344A4A5E407A7852CF12950C08E3BCC39986E2'; if((Get-Process -Name 'Albetros.Game','Albetros.Login','StartAlbetros*' -ErrorAction SilentlyContinue) -or (Get-NetTCPConnection -State Listen -LocalPort 5816,9959,9960 -ErrorAction SilentlyContinue)){throw 'Stop existing Albetros launcher with Enter before deploying.'}; if((Get-FileHash -LiteralPath $src).Hash -ne $new -or (Get-FileHash -LiteralPath (Join-Path $b 'Albetros.Game.exe')).Hash -ne $old){throw 'Artifact or backup hash mismatch'}; $current=(Get-FileHash -LiteralPath $dst).Hash; if($current -ne $old -and $current -ne $new){throw 'Unexpected installed executable'}; try { $mapSrc=Join-Path $b 'Native5987Maps'; $mapDst=Join-Path $r 'Albetros.Game\bin\Debug\Native5987Maps'; $pins=@{'ini\GameMap.dat'='D41B4C335F184C219F8F86A2D7E22903F1F7DD99008FEFED94A0DAFF1586201F';'map\smap\1002.smap'='C454D719FFBAE85C8B974BE8C7CF10762EE1072F60592B3E4ECCF14E79B9E5BA'}; foreach($f in $pins.Keys){$a=Join-Path $mapSrc $f; $z=Join-Path $mapDst $f; if((Get-FileHash -LiteralPath $a).Hash -ne $pins[$f]){throw 'Map candidate hash mismatch'}; if(Test-Path -LiteralPath $z){if((Get-FileHash -LiteralPath $z).Hash -ne $pins[$f]){throw 'Unexpected native map asset; not overwritten'}}else{New-Item -ItemType Directory -Path (Split-Path $z) -Force|Out-Null; Copy-Item -LiteralPath $a -Destination $z};if((Get-FileHash -LiteralPath $z).Hash -ne $pins[$f]){throw 'Map deployment hash mismatch'}}; if($current -eq $old){Copy-Item -LiteralPath $src -Destination $dst -Force}; if((Get-FileHash -LiteralPath $dst).Hash -ne $new){throw 'Deployment hash mismatch'}; & '.\StartAlbetros.Native5987.GracefulStop.exe' --private-check 169.254.68.168 --native5987 Champions_EU 520; if($LASTEXITCODE -ne 0){throw 'Private preflight failed'}; Write-Host 'DEPLOYMENT_PASS'} catch {if($current -eq $old){Copy-Item -LiteralPath (Join-Path $b 'Albetros.Game.exe') -Destination $dst -Force}; throw}"
++if errorlevel 1 exit /b 1
++StartAlbetros.Native5987.GracefulStop.exe --private 169.254.68.168 --native5987 Champions_EU 520
++exit /b %errorlevel%
+diff --git a/LocalStartup/Program.Native5987.cs b/LocalStartup/Program.Native5987.cs
+index 8d98d7a..c7188c2 100644
+--- a/LocalStartup/Program.Native5987.cs
++++ b/LocalStartup/Program.Native5987.cs
+@@ -12,7 +12,7 @@ using MySql.Data.MySqlClient;
+ partial class Program {
+  const string Db="albetros_recovery_task02_20261129", User="albetros_recovery_local";
+  const string Runtime=@"D:\CQ GPT\Albetros1.1 source";
+- const string GameHash="922EADE0170E87F91A9035DAE8506FBD82D9AC10E8D08CF432E44A87A7678388";
++ const string GameHash="4E4619A01B2FD85DF5EEECD849344A4A5E407A7852CF12950C08E3BCC39986E2";
+  const string LoginHash="C70758B6BF2749F0EFBE90A7B7D4CD6AC7372CDBE817C0FE7E3A240F94B719C0";
+  const string CoreHash="039CE0925E2B49C3B93003420F7D78B460356E24379025A3C2618662CA2B5394";
+  const string ConfigHash="633A3C821F418DEC30E17C889818185D4E233C91A634ACAA4C76AA34AE0D868A";
+@@ -81,9 +81,21 @@ partial class Program {
+    Log("DEDICATED_RUNTIME_PASSWORD_ROTATED_LOCAL_CONFIRMATION");return p;
+   }
+  }
++ static Process GameChild;
++ static int GameStopConfirmed;
++ static bool GracefulStop(Process game){
++  if(game==null)return true;
++  if(!game.HasExited){
++   game.StandardInput.WriteLine("/shutdown");game.StandardInput.Flush();
++   if(!game.WaitForExit(120000)){Log("GRACEFUL_STOP_TIMEOUT; game not force-killed. Retry stop.");return false;}
++  }
++  game.WaitForExit();
++  if(game.ExitCode!=0||Volatile.Read(ref GameStopConfirmed)!=1){Log("GRACEFUL_STOP_UNCONFIRMED");return false;}
++  Log("GAME_GRACEFUL_STOP_CONFIRMED");return true;
++ }
+  static Process Launch(string role,string password){
+   var dir=Dir(role);var exe=Path.Combine(dir,"Albetros."+role+".exe");
+-  var info=new ProcessStartInfo(exe){WorkingDirectory=dir,UseShellExecute=false,RedirectStandardOutput=true,RedirectStandardError=true,CreateNoWindow=true};
++  var info=new ProcessStartInfo(exe){WorkingDirectory=dir,UseShellExecute=false,RedirectStandardInput=role=="Game",RedirectStandardOutput=true,RedirectStandardError=true,CreateNoWindow=true};
+   info.EnvironmentVariables["ALBETROS_PRIVATE_BIND_IP"]=BindAddress;
+   info.EnvironmentVariables["ALBETROS_LOCAL_DB_PASSWORD"]=password;
+   var conn=Conn(User,password);info.EnvironmentVariables["ALBETROS_LOCAL_DB_CONNECTION"]=conn;
+@@ -92,10 +104,10 @@ partial class Program {
+   if(role=="Game"&&Realm!=null)info.EnvironmentVariables["ALBETROS_GAME_NATIVE5987"]="1";
+   if(role=="Login"&&Realm!=null){info.EnvironmentVariables["ALBETROS_NATIVE5987_ENABLED"]="1";info.EnvironmentVariables["ALBETROS_NATIVE5987_REALM"]=Realm;info.EnvironmentVariables["ALBETROS_NATIVE5987_CHALLENGE_SIZE"]=ChallengeSize;}
+   var p=new Process{StartInfo=info};
+-  DataReceivedEventHandler h=(sender,e)=>{if(e.Data!=null){try{Log(role+": "+e.Data.Replace(conn,"[redacted]").Replace(password,"[redacted]"));}catch(IOException){}}};
++  DataReceivedEventHandler h=(sender,e)=>{if(e.Data!=null){if(role=="Game"&&e.Data=="GRACEFUL_STOP_PASS")Interlocked.Exchange(ref GameStopConfirmed,1);try{Log(role+": "+e.Data.Replace(conn,"[redacted]").Replace(password,"[redacted]"));}catch(IOException){}}};
+   p.OutputDataReceived+=h;p.ErrorDataReceived+=h;
+   if(!p.Start())throw new InvalidOperationException("Failed to start "+role);
+-  Children.Add(p);p.BeginOutputReadLine();p.BeginErrorReadLine();Log(role+" PID "+p.Id);return p;
++  Children.Add(p);if(role=="Game")GameChild=p;p.BeginOutputReadLine();p.BeginErrorReadLine();Log(role+" PID "+p.Id);return p;
+  }
+  static void AwaitPorts(Process p,params int[] ports){for(int i=0;i<120;i++){if(p.HasExited)throw new InvalidOperationException("Server exited before readiness");if(ports.All(BoundPort))return;Thread.Sleep(250);}throw new InvalidOperationException("Server listener readiness timeout");}
+  static int Main(string[] args){
+@@ -114,9 +126,18 @@ partial class Program {
+    var login=Launch("Login",pass);AwaitPorts(login,9959,9960);
+    pass=null;
+    Log("STARTUP_PASS Game 5816; Login 9959/9960. Gameplay not verified.");
+-   Console.WriteLine("Press Enter to stop only these launched processes.");Console.ReadLine();return 0;
++   Console.WriteLine("Press Enter or type stop / shutdown to save and stop both servers.");
++   while(true){
++    var command=Console.ReadLine();
++    if(command==null){Log("CONSOLE_INPUT_CLOSED; attempting graceful stop");return GracefulStop(game)?0:1;}
++    command=command.Trim().ToLowerInvariant();
++    if(command!=""&&command!="stop"&&command!="shutdown"&&command!="/shutdown"&&command!="/exit"&&command!="/quit"&&command!="/close"){Console.WriteLine("Use stop or Enter.");continue;}
++    try{if(GracefulStop(game))return 0;if(game.HasExited)return 1;}
++    catch(Exception error){Log("GRACEFUL_STOP_REQUEST_FAIL "+error.GetType().Name);if(game.HasExited)return 1;}
++    Console.WriteLine("Save not confirmed. Server is in maintenance or still draining; retry stop.");
++   }
+   }catch(MySqlException e){Console.Error.WriteLine("MYSQL_FAIL number="+e.Number+" sqlstate="+(e.SqlState??"UNKNOWN"));return 1;}
+   catch(Exception e){Console.Error.WriteLine("STARTUP_FAIL "+e.GetType().Name+": "+(e is InvalidOperationException?e.Message:"See local diagnostic logs"));return 1;}
+-  finally{foreach(var p in Children.AsEnumerable().Reverse()){try{if(!p.HasExited){p.Kill();p.WaitForExit(5000);}}catch(Exception){Console.Error.WriteLine("Child stop failed; inspect PID "+p.Id);}finally{p.Dispose();}}}
++  finally{foreach(var p in Children.AsEnumerable().Reverse()){try{if(!p.HasExited){if(Object.ReferenceEquals(p,GameChild)){Log("GAME_LEFT_RUNNING; no forced termination");}else{p.Kill();p.WaitForExit(5000);}}}catch(Exception){Console.Error.WriteLine("Child stop failed; inspect PID "+p.Id);}finally{p.Dispose();}}}
+  }
+ }
