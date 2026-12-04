@@ -1,0 +1,125 @@
+diff --git a/Albetros.Game/Objects/Player.cs b/Albetros.Game/Objects/Player.cs
+index 2dca461..4ad559c 100644
+--- a/Albetros.Game/Objects/Player.cs
++++ b/Albetros.Game/Objects/Player.cs
+@@ -1913,6 +1913,7 @@ namespace Albetros.Game
+         }
+         public void Receive(byte[] packet)
+         {
++            if (!CanAcceptSessionInput()) return;
+             if (!this.Client.Connected)
+             {
+                 Disconnect(true);
+@@ -2077,18 +2078,52 @@ namespace Albetros.Game
+                 CleanupStep("save", SaveCore);
+             }
+         }
++        internal bool CanAcceptSessionInput()
++        {
++            return System.Threading.Volatile.Read(ref disconnectStarted) == 0 &&
++                (!FinishedLogin || OwnsSession());
++        }
++
++        internal static bool TryCleanupStep(string stage, Action action)
++        {
++            try { action(); return true; }
++            catch (Exception e)
++            {
++                Console.WriteLine("SESSION_CLEANUP_FAIL " + stage + " " + e.GetType().Name);
++                return false;
++            }
++        }
++
+         internal static void CleanupStep(string stage, Action action)
+-        { try { action(); } catch (Exception e) { Console.WriteLine("SESSION_CLEANUP_FAIL " + stage + " " + e.GetType().Name); } }
++        { TryCleanupStep(stage, action); }
++
+         public void Disconnect(bool save)
+         {
+-            if (!TryBeginDisconnect(ref disconnectStarted)) return;
+-            if (!OwnsSession()) { CleanupStep("socket", () => Client.Close()); return; }
++            TryDisconnectWithCleanupReceipt(save);
++        }
++
++        // Receipt describes observed cleanup steps, not full durable inventory
++        // persistence or permission to replace a session. Future takeover must
++        // hold an exclusive world mutation boundary.
++        internal bool TryDisconnectWithCleanupReceipt(bool save)
++        {
++            if (!TryBeginDisconnect(ref disconnectStarted)) return false;
++            if (!OwnsSession()) { CleanupStep("socket", () => Client.Close()); return false; }
++            bool complete = true;
+             try
+             {
+                 lock (persistenceGate)
+                 {
+-                    if (save) CleanupStep("final_save", SaveCore);
+-                    CleanupStep("offline", () => Database.ModifyCharacter(0, "online", UID));
++                    if (!OwnsSession()) complete = false;
++                    else
++                    {
++                        if (save)
++                        {
++                            if (JustCreated || !FinishedLogin) complete = false;
++                            else complete &= TryCleanupStep("final_save", SaveCore);
++                        }
++                        complete &= TryCleanupStep("offline", () => Database.ModifyCharacter(0, "online", UID));
++                    }
+                 }
+                 #warning HANDLE TEAM EXIT/DISMISS ON LOGOUT!
+                 if (Shop != null && Shop.Vending)
+@@ -2133,21 +2168,35 @@ namespace Albetros.Game
+                     }
+                 }
+             }
+-            catch (Exception error) { Console.WriteLine("SESSION_CLEANUP_FAIL gameplay " + error.GetType().Name); }
++            catch (Exception error) { complete = false; Console.WriteLine("SESSION_CLEANUP_FAIL gameplay " + error.GetType().Name); }
+             finally
+             {
+-                CleanupStep("friends", () => UserManager.LogoutUser(this));
++                complete &= TryCleanupStep("friends", () => {
++                    UserManager.LogoutUser(this);
++                    if (object.ReferenceEquals(UserManager.GetUser(UID), this))
++                        throw new InvalidOperationException("Session still in user registry");
++                });
+                 DelayedActions = null;
+-                CleanupStep("map", () => {
++                complete &= TryCleanupStep("map", () => {
+                     if (Map != null && Map.Objects != null && Map.Objects.Contains(this))
+                     {
+                         if (!Map.Remove(this, true)) Map.Objects.Remove(this);
+                     }
++                    if (Map != null && Map.Objects != null && Map.Objects.Contains(this))
++                        throw new InvalidOperationException("Session still on map");
++                });
++                complete &= TryCleanupStep("registry", () => {
++                    if (!RemoveOwnedSession(Kernel.Clients, UID, this))
++                        throw new InvalidOperationException("Session registry ownership changed");
++                });
++                complete &= TryCleanupStep("online_count", Database.UpdateOnline);
++                complete &= TryCleanupStep("socket", () => {
++                    Client.Close();
++                    if (Client.Connected) throw new InvalidOperationException("Session socket still connected");
+                 });
+-                CleanupStep("registry", () => RemoveOwnedSession(Kernel.Clients, UID, this));
+-                CleanupStep("online_count", Database.UpdateOnline);
+-                CleanupStep("socket", () => Client.Close());
+             }
++            Console.WriteLine(complete ? "SESSION_CLEANUP_STEPS_PASS" : "SESSION_CLEANUP_STEPS_FAIL");
++            return complete;
+         }
+         public SystemTime KoStarted = Native.timeGetTime();
+ 
+diff --git a/Albetros.Game/Packet/PacketHandler.cs b/Albetros.Game/Packet/PacketHandler.cs
+index 3531133..831442f 100644
+--- a/Albetros.Game/Packet/PacketHandler.cs
++++ b/Albetros.Game/Packet/PacketHandler.cs
+@@ -354,7 +354,7 @@ namespace Albetros.Game
+         {
+             try
+             {
+-                if (!user.Client.Connected)
++                if (!user.CanAcceptSessionInput() || !user.Client.Connected)
+                     return;
+ 
+                 if (!user.FinishedLogin && packet.Length >= 4) user.TraceHandshake("frame_dispatch", BitConverter.ToUInt16(packet, 2), packet.Length);
