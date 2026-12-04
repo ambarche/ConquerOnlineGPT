@@ -650,3 +650,8 @@ Read-only schema preflight: MySQL84 service Running, installed official mysql.ex
 | SCHEMA-LIVE-01 | Dedicated TLS recovery account returns actual engine, column/index/FK and static catalog metadata; no writes | NOT_READY | DEFERRED TO LOCAL EXECUTION; private credential entry |
 
 Runtime registry 231 cases (14 historical PASS, 1 UNVERIFIED, 216 NOT_READY). Next: run the prepared read-only audit in the existing isolated recovery realm using the owner-entered private password, verify sanitized output, then qualify only evidenced schema/runtime blockers under AGENTS.md.
+
+
+### SCHEMA-LIVE-01 authentication prerequisite — 2026-12-04
+
+Owner's local TLS-required CLI attempts returned MySQL ERROR 1045 (28000), access denied for the dedicated recovery identity from localhost. Desktop Commander confirmed LiveSchemaAudit.tsv is 0 bytes; no schema audit results. Historical snapshot receipt (2026-12-03) records backup exit 0, 42 tables, 19 routines, completion marker true; quiescence and restore not independently verified. Authentication prerequisite FAILED; schema test remains NOT_READY, actual schema UNVERIFIED. No further login attempts by assistant, credential retrieval, password change, grant changes, DDL/DML, or runtime activation. Next: authorized local administrator read-only inspection of the dedicated account's Host, plugin, lock/expiry and TLS policy; credential repair only with explicit scope, then retry existing read-only audit. All existing mutation gates and QA counts unchanged (231 total: 14 historical PASS, 1 UNVERIFIED, 216 NOT_READY); 1867 isolated assertions not rerun.
