@@ -1,0 +1,180 @@
+diff --git a/Albetros.Game/Database/Database.cs b/Albetros.Game/Database/Database.cs
+index 10ae06c..e7fc6ad 100644
+--- a/Albetros.Game/Database/Database.cs
++++ b/Albetros.Game/Database/Database.cs
+@@ -1009,9 +1009,12 @@ namespace Albetros.Game
+               Position = position; RequireUnrestricted = requireUnrestricted; }
+         }
+ 
++        // A complete packing operation may consume all 40 inventory rows and add up to 10 distinct outputs.
++        // The final inventory capacity and unique UID constraints still apply.
++        private const int MaxInventoryWrites = 50;
+         internal static bool ValidInventoryWrites(IDictionary<uint, ushort> rows, InventoryWrite[] writes)
+         {
+-            if (rows == null || rows.Count > 40 || writes == null || writes.Length == 0 || writes.Length > 41)
++            if (rows == null || rows.Count > 40 || writes == null || writes.Length == 0 || writes.Length > MaxInventoryWrites)
+                 return false;
+             var seen = new HashSet<uint>();
+             int count = rows.Count;
+@@ -1068,7 +1071,7 @@ namespace Albetros.Game
+             CurrencyWrite currency = null, GroundEscrow ground = null)
+         {
+             if (connection == null || owner == 0 || writes == null || writes.Length == 0 ||
+-                writes.Length > 41 || owns == null || !owns() || (currency != null && !currency.Valid))
++                writes.Length > MaxInventoryWrites || owns == null || !owns() || (currency != null && !currency.Valid))
+                 return ItemMoveResult.Rejected;
+             writes = (InventoryWrite[])writes.Clone();
+             if (ground != null && (currency != null || writes.Length != 1 || writes[0] == null ||
+diff --git a/Albetros.Game/Handlers/Npc.cs b/Albetros.Game/Handlers/Npc.cs
+index 34fcf48..0000a80 100644
+--- a/Albetros.Game/Handlers/Npc.cs
++++ b/Albetros.Game/Handlers/Npc.cs
+@@ -79,6 +79,25 @@ namespace Albetros.Game
+                 Finish(receiver);
+             }
+         }
++        // Audited existing scripts, not a second NPC engine. Modified scripts must be requalified.
++        internal static string NativeRecipeScriptHash(uint npc)
++        {
++            switch (npc)
++            {
++                case 2065: return "223FCEF9CAC96357C7678ADCE6913DEEF3475611158897E542E0DA1725AFA1B9";
++                case 2071: return "F77A8B2D25F4D8EAB9130851FF1C1D14CC26C5A331C69D89448453A3006CC1AC";
++                case 5004: return "D1BEB6124A3E34A103F3ACD92BAB1A11DD5D8AF4A1F3214FAD0726B5FFD63BF0";
++                default: return null;
++            }
++        }
++        internal static bool NativeRecipeScriptMatches(uint npc, byte[] script)
++        {
++            var expected = NativeRecipeScriptHash(npc);
++            if (expected == null || script == null || script.Length == 0 || script.Length > 65536) return false;
++            using (var sha = System.Security.Cryptography.SHA256.Create())
++                return String.Equals(expected, BitConverter.ToString(sha.ComputeHash(script)).Replace("-", ""), StringComparison.Ordinal);
++        }
++
+         public static void Npc(Player user, uint npcID, uint linkBack)
+         {
+             try
+@@ -97,6 +116,30 @@ namespace Albetros.Game
+                 string fileP = Application.StartupPath + @"\NPCs\" + npcID + ".npc";
+                 if (user.Lang != Language.enUS && user.Lang != Language.xxx)
+                     fileP = Application.StartupPath + @"\NPCs\" + user.Lang + npcID.ToString() + ".npc";
++                if (user.UsesNative5987Game && NativeRecipeScriptHash(npcID) != null)
++                {
++                    byte[] script = File.Exists(fileP) && new FileInfo(fileP).Length <= 65536 ? File.ReadAllBytes(fileP) : null;
++                    if (!NativeRecipeScriptMatches(npcID, script))
++                    {
++                        var denied = new NpcTalk(user, 7);
++                        denied.AddTextLine("This exchange is not currently available.");
++                        denied.AddOption("Thanks", 255); denied.SendFinal(); return;
++                    }
++                    if (Player.IsNativeNpcRecipeOption(npcID, linkBack))
++                    {
++                        bool done = user.TryNativeNpcRecipe(npcID, linkBack);
++                        if (!user.CanAcceptSessionInput()) return;
++                        var page = new NpcTalk(user, npcID == 2065 ? (byte)43 : (byte)7);
++                        page.AddTextLine(done ? (npcID == 2071 ? "Please enjoy your new CPs!" : "Exchange completed.") :
++                            "This exchange could not be completed. Check your materials and inventory.");
++                        page.AddOption("Thanks", 255); page.SendFinal(); return;
++                    }
++                    if (linkBack != 0 && !(npcID == 5004 && linkBack == 1)) return;
++                    // Execute only the exact verified bytes for the original read-only menu.
++                    using (var scriptReader = new StreamReader(new MemoryStream(script)))
++                        code = scriptReader.ReadToEnd();
++                    goto RUNSCRIPT;
++                }
+                 if (!File.Exists(fileP))
+                     goto NOEXTERNALSCRIPT;
+                 else
+diff --git a/Albetros.Game/Objects/Player.cs b/Albetros.Game/Objects/Player.cs
+index f4e6870..7c0bd7f 100644
+--- a/Albetros.Game/Objects/Player.cs
++++ b/Albetros.Game/Objects/Player.cs
+@@ -1489,6 +1489,87 @@ namespace Albetros.Game
+             return done;
+         }
+ 
++        internal static bool IsNativeNpcRecipeOption(uint npc, uint option)
++        {
++            return ((npc == 2065 || npc == 2071) && (option == 1 || option == 2)) ||
++                (npc == 5004 && option >= 2 && option <= 5);
++        }
++
++        // Server-derived recipe output, with the existing compatible stack predicate.
++        private bool AppendNativeNpcReward(List<Database.InventoryWrite> writes, uint type)
++        {
++            if (!Kernel.Itemtypes.ContainsKey(type)) return false;
++            var reward = new Structures.ItemInfo(type);
++            reward.Plus = reward.Bless = reward.Enchant = reward.Gem1 = reward.Gem2 = 0;
++            reward.Free = false; reward.AdditionData = null;
++            if (!reward.ItemtypeData.HasValue || reward.Location != 0 || reward.Amount > 1) return false;
++            if (reward.Amount == 1 && reward.ItemtypeData.Value.StackLimit > 1)
++            {
++                var stack = Inventory.Values.Where(i => i.ItemtypeData.HasValue &&
++                    SameNativeShopStack(i, reward) && i.Amount < reward.ItemtypeData.Value.StackLimit &&
++                    i.Amount < ushort.MaxValue && !writes.Any(w => w.Item.UniqueID == i.UniqueID))
++                    .OrderBy(i => i.Amount).ThenBy(i => i.UniqueID).FirstOrDefault();
++                if (stack != null)
++                {
++                    writes.Add(new Database.InventoryWrite(stack, stack.Amount, checked((ushort)(stack.Amount + 1)),
++                        requireUnrestricted: true));
++                    return true;
++                }
++            }
++            writes.Add(new Database.InventoryWrite(reward, 0, reward.Amount, true));
++            return true;
++        }
++
++        // Exact original NPC2065/2071/5004 scripts; no arbitrary material/price/output from the wire.
++        internal bool TryNativeNpcRecipe(uint npc, uint option)
++        {
++            if (!IsNativeNpcRecipeOption(npc, option)) return false;
++            Database.CurrencyWrite currency = null;
++            return RunNativeNpcItemMutation(npc, () => CommitNativeInventoryWrites(() =>
++            {
++                var writes = new List<Database.InventoryWrite>();
++                if (npc == 2071)
++                {
++                    uint material = option == 1 ? 1088000u : 720028u;
++                    uint credit = option == 1 ? 215u : 2150u;
++                    if (!nativeCurrencyLoaded || (ulong)_cp + credit > int.MaxValue ||
++                        !AppendNativeMaterials(writes, material, 1, 0)) return null;
++                    currency = new Database.CurrencyWrite(_money, _cp, _money, _cp + credit);
++                }
++                else if (npc == 2065)
++                {
++                    // Original elif order: choose the first of the eight qualifying gem families.
++                    for (uint id = 700000 + option; id <= 700070 + option; id += 10)
++                    {
++                        if (!HasItem(id, 10)) continue;
++                        if (!AppendNativeMaterials(writes, id, 10, 0) ||
++                            !AppendNativeNpcReward(writes, id + 1)) return null;
++                        break;
++                    }
++                }
++                else if (option < 5)
++                {
++                    uint material = option == 2 ? 1088001u : option == 3 ? 1088000u : 730001u;
++                    uint reward = option == 2 ? 720027u : option == 3 ? 720028u : 723712u;
++                    if (!AppendNativeMaterials(writes, material, option == 4 ? 5 : 10, 0) ||
++                        !AppendNativeNpcReward(writes, reward)) return null;
++                }
++                else
++                {
++                    // Original independent if branches: pack every eligible family once, in one commit.
++                    uint[] materials = {700001,700011,700021,700031,700041,700051,700061,700071,700101,700121};
++                    uint[] rewards = {727066,727065,727064,727063,727062,727067,727068,727069,727061,727060};
++                    for (int n = 0; n < materials.Length; n++)
++                    {
++                        if (!HasItem(materials[n], 5)) continue;
++                        if (!AppendNativeMaterials(writes, materials[n], 5, 0) ||
++                            !AppendNativeNpcReward(writes, rewards[n])) return null;
++                    }
++                }
++                return writes.Count == 0 ? null : writes.ToArray();
++            }, npc == 2071 ? (Func<Database.CurrencyWrite>)(() => currency) : null));
++        }
++
+         internal bool TryNativeCelestialStone()
+         {
+             return RunNativeNpcItemMutation(300500, () => CommitNativeInventoryWrites(() =>
