@@ -1,0 +1,22 @@
+diff --git a/Albetros.Game/Packet/PacketHandler.cs b/Albetros.Game/Packet/PacketHandler.cs
+index 1c03124..684d940 100644
+--- a/Albetros.Game/Packet/PacketHandler.cs
++++ b/Albetros.Game/Packet/PacketHandler.cs
+@@ -3191,6 +3191,17 @@ namespace Albetros.Game
+                                                 hud.AddUpdate(UpdateType.Mana, (ulong)user.Mana);
+                                                 hud.AddUpdate(UpdateType.Experience, user.Experience);
+                                                 hud.AddUpdate(UpdateType.Stamina, (ulong)user.Stamina);
++                                                // Existing receiver cases use one 32-bit value (EXP remains 64-bit).
++                                                // Re-publish the server snapshot after equipment/stat recalculation.
++                                                hud.AddUpdate(UpdateType.Money, (ulong)user.Money);
++                                                hud.AddUpdate(UpdateType.CP, (ulong)user.CP);
++                                                hud.AddUpdate(UpdateType.Level, (ulong)user.Level);
++                                                hud.AddUpdate(UpdateType.Job, (ulong)user.Profession);
++                                                hud.AddUpdate(UpdateType.Strength, (ulong)user.Strength);
++                                                hud.AddUpdate(UpdateType.Agility, (ulong)user.Agility);
++                                                hud.AddUpdate(UpdateType.Vitality, (ulong)user.Vitality);
++                                                hud.AddUpdate(UpdateType.Spirit, (ulong)user.Spirit);
++                                                hud.AddUpdate(UpdateType.Stats, (ulong)user.StatPoint);
+                                                 user.Send(hud);
+                                             }
+                                                 user.LoadNobility();
