@@ -1,0 +1,85 @@
+diff --git a/Albetros.Game/Database/Database.cs b/Albetros.Game/Database/Database.cs
+index 1b88620..e796079 100644
+--- a/Albetros.Game/Database/Database.cs
++++ b/Albetros.Game/Database/Database.cs
+@@ -101,22 +101,9 @@ namespace Albetros.Game
+         internal static bool CharacterDeletionQualified { get { return false; } }
+         public static void DeleteCharacter(Player user)
+         {
+-            if (!CharacterDeletionQualified) return;
+-         
+-            MySqlCommand command = new MySqlCommand(MySqlCommandType.DELETE);
+-            command.Delete("characters", "uid", user.UID).Execute();
+-            command = new MySqlCommand(MySqlCommandType.DELETE);
+-            command.Delete("Items", "owner", user.UID).Execute();
+-            command = new MySqlCommand(MySqlCommandType.DELETE);
+-            command.Delete("Skills", "owner", user.UID).Execute();
+-            command = new MySqlCommand(MySqlCommandType.DELETE);
+-            command.Delete("proficiency", "owner", user.UID).Execute();
+-            command = new MySqlCommand(MySqlCommandType.DELETE);
+-            command.Delete("characters", "uid", user.UID).Execute();
+-            command = new MySqlCommand(MySqlCommandType.DELETE);
+-            command.Delete("friend", "userid", user.UID).Execute();
+-            command = new MySqlCommand(MySqlCommandType.DELETE);
+-            command.Delete("friend", "friend", user.UID).Execute();
++            // No physical delete until all dependency writers and transaction contracts qualify.
++            // Do not retain a callable chain of partial DELETEs behind a boolean switch.
++            if (user != null) Console.WriteLine("CHARACTER_DELETION_NOT_QUALIFIED");
+         }
+         public static void PullArenaStatistics(Player user)
+         {
+@@ -1111,10 +1098,29 @@ namespace Albetros.Game
+ 
+         // Account history is authoritative across character deletion; the character marker binds the current chain.
+         // Lock account before character on every participating claim/open/create path.
+-        private static void LockNoviceAccount(System.Data.IDbCommand c, uint owner, int required)
++        // A composite (UID,username) key is not a unique UID contract.
++        private static bool HasUniqueAccountUid(System.Data.IDbCommand c)
++        {
++            c.Parameters.Clear();
++            c.CommandText="SELECT COUNT(*) FROM (SELECT INDEX_NAME FROM information_schema.STATISTICS WHERE TABLE_SCHEMA=DATABASE() AND LOWER(TABLE_NAME)='accounts' AND NON_UNIQUE=0 GROUP BY INDEX_NAME HAVING COUNT(*)=1 AND MAX(CASE WHEN LOWER(COLUMN_NAME)='uid' AND SEQ_IN_INDEX=1 AND SUB_PART IS NULL THEN 1 ELSE 0 END)=1) AS uid_keys";
++            return Convert.ToInt64(c.ExecuteScalar())>0;
++        }
++
++        private static void LockAccountIdentity(System.Data.IDbCommand c, uint owner)
+         {
+             c.Parameters.Clear();
+             BindItemParameter(c,"@owner",owner);
++            c.CommandText="SELECT UID FROM Accounts WHERE UID=@owner FOR UPDATE";
++            using(var reader=c.ExecuteReader())
++            {
++                if(!reader.Read() || reader.IsDBNull(0) || Convert.ToUInt32(reader.GetValue(0))!=owner || reader.Read())
++                    throw new InvalidOperationException("Account UID missing or ambiguous");
++            }
++        }
++
++        private static void LockNoviceAccount(System.Data.IDbCommand c, uint owner, int required)
++        {
++            LockAccountIdentity(c,owner);
+             c.CommandText="SELECT NovicePackClaimed FROM Accounts WHERE UID=@owner FOR UPDATE";
+             var state=c.ExecuteScalar();
+             if(state==null || state==DBNull.Value || Convert.ToInt32(state)!=required)
+@@ -1809,7 +1815,7 @@ namespace Albetros.Game
+                     if (novice || opening != null)
+                     {
+                         c.CommandText="SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND LOWER(TABLE_NAME)='accounts' AND ENGINE='InnoDB'";
+-                        if(Convert.ToInt64(c.ExecuteScalar())!=1)return ItemMoveResult.Rejected;
++                        if(Convert.ToInt64(c.ExecuteScalar())!=1 || !HasUniqueAccountUid(c))return ItemMoveResult.Rejected;
+                     }
+                     tx = connection.BeginTransaction(System.Data.IsolationLevel.Serializable);
+                     c.Transaction = tx;
+@@ -2483,12 +2489,10 @@ namespace Albetros.Game
+                     c.CommandText="SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND LOWER(TABLE_NAME) IN ('accounts','characters') AND LOWER(COLUMN_NAME)='novicepackclaimed'";
+                     long markerCount=Convert.ToInt64(c.ExecuteScalar());
+                     if(markerCount!=0 && markerCount!=2)return ItemMoveResult.Rejected;
++                    if(markerCount==2 && !HasUniqueAccountUid(c))return ItemMoveResult.Rejected;
+                     tx=connection.BeginTransaction(System.Data.IsolationLevel.Serializable);
+                     c.Transaction=tx;
+-                    BindItemParameter(c,"@owner",owner);
+-                    c.CommandText="SELECT UID FROM Accounts WHERE UID=@owner FOR UPDATE";
+-                    var account=c.ExecuteScalar();
+-                    if(account==null || account==DBNull.Value || Convert.ToUInt32(account)!=owner)throw new InvalidOperationException("Missing account");
++                    LockAccountIdentity(c,owner);
+                     object marker=DBNull.Value;
+                     if(markerCount==2)
+                     {
