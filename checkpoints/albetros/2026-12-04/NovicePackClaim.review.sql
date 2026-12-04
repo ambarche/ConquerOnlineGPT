@@ -25,3 +25,11 @@
 -- No automatic deduplication, UID reassignment or unique-index migration approved here.
 -- Existing legacy provisioners are source-gated for marker schemas; do not run stale binaries after cutover.
 -- No automatic provisioning eligibility until account UID non-reuse and restore reconciliation are proven.
+
+-- Live audit 2026-12-04: Accounts InnoDB; composite PRIMARY (UID,username); zero duplicate UID/name groups.
+-- Separate proposed prerequisite (WITHHELD, not authorized for execution):
+-- WITHHELD: ALTER TABLE accounts ADD UNIQUE INDEX UX_Accounts_UID (UID);
+-- Preserve composite PK, existing UIDs and AUTO_INCREMENT. No data cleanup or reassignment.
+-- Recheck duplicate/invalid UID counts, index-name availability and exact target before cutover.
+-- Require isolated fresh backup + verified restore, writer/event quiescence, explicit index migration approval;
+-- verify single-column UID uniqueness and unchanged rows/identity after DDL, before claim-marker migration.
