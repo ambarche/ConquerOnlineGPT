@@ -1,0 +1,413 @@
+diff --git a/Albetros.Game/Database/Database.cs b/Albetros.Game/Database/Database.cs
+index 471facb..74eeef1 100644
+--- a/Albetros.Game/Database/Database.cs
++++ b/Albetros.Game/Database/Database.cs
+@@ -360,6 +360,144 @@ namespace Albetros.Game
+         }
+ 
+ 
++        internal sealed class InventoryWrite
++        {
++            internal readonly Structures.ItemInfo Item;
++            internal readonly ushort Expected;
++            internal readonly ushort? Next;
++            internal readonly bool Insert;
++            internal InventoryWrite(Structures.ItemInfo item, ushort expected, ushort? next, bool insert = false)
++            { Item = item; Expected = expected; Next = next; Insert = insert; }
++        }
++
++        internal static bool ValidInventoryWrites(IDictionary<uint, ushort> rows, InventoryWrite[] writes)
++        {
++            if (rows == null || rows.Count > 40 || writes == null || writes.Length == 0 || writes.Length > 41)
++                return false;
++            var seen = new HashSet<uint>();
++            int count = rows.Count;
++            foreach (var write in writes)
++            {
++                if (write == null || write.Item == null || write.Item.UniqueID == 0 ||
++                    write.Item.StaticID == 0 || write.Item.Location != 0 ||
++                    !seen.Add(write.Item.UniqueID)) return false;
++                ushort amount;
++                if (write.Insert)
++                {
++                    if (write.Expected != 0 || !write.Next.HasValue || rows.ContainsKey(write.Item.UniqueID)) return false;
++                    count++;
++                }
++                else
++                {
++                    if (!rows.TryGetValue(write.Item.UniqueID, out amount) || amount != write.Expected ||
++                        write.Item.Amount != write.Expected) return false;
++                    if (!write.Next.HasValue) count--;
++                    else if (write.Next.Value == 0 || write.Next.Value == write.Expected) return false;
++                }
++            }
++            return count >= 0 && count <= 40;
++        }
++
++        // Existing item columns, no generated SQL identifiers from packets.
++        private static void BindInventoryInsert(System.Data.IDbCommand c, uint owner, InventoryWrite w)
++        {
++            var i = w.Item;
++            object[] values = { i.UniqueID, owner, i.StaticID, 0, i.Plus, i.SocketProgress,
++                i.Composition, i.Bless, i.Gem1, i.Gem2, i.Enchant, i.Free ? 1 : 0,
++                w.Next.Value, i.Color, i.CurrentDura, i.MaximumDura, i.Locked ? 1 : 0, i.Suspicious ? 1 : 0 };
++            c.CommandText = "INSERT INTO Items (UID,Owner,ID,Position,Plus,SocketProgress,Progress,Minus,Soc1,Soc2,Enchant,Free,Amount,Color,Dura,MaxDura,Locked,Suspicious) VALUES (@p0,@p1,@p2,@p3,@p4,@p5,@p6,@p7,@p8,@p9,@p10,@p11,@p12,@p13,@p14,@p15,@p16,@p17)";
++            for (int j = 0; j < values.Length; j++) BindItemParameter(c, "@p" + j, values[j]);
++        }
++
++        internal static ItemMoveResult ExecuteInventoryTransaction(System.Data.IDbConnection connection,
++            uint owner, IDictionary<uint, ushort> expectedRows, InventoryWrite[] writes, Func<bool> owns)
++        {
++            if (connection == null || owner == 0 || writes == null || writes.Length == 0 ||
++                writes.Length > 41 || owns == null || !owns()) return ItemMoveResult.Rejected;
++            writes = (InventoryWrite[])writes.Clone();
++            System.Data.IDbTransaction tx = null;
++            bool committing = false;
++            try
++            {
++                if (connection.State != System.Data.ConnectionState.Open) connection.Open();
++                using (var c = connection.CreateCommand())
++                {
++                    c.CommandTimeout = 5;
++                    c.CommandText = "SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND LOWER(TABLE_NAME) IN ('items','characters') AND ENGINE='InnoDB'";
++                    if (Convert.ToInt64(c.ExecuteScalar()) != 2) return ItemMoveResult.Rejected;
++                    tx = connection.BeginTransaction(System.Data.IsolationLevel.Serializable);
++                    c.Transaction = tx;
++                    c.CommandText = "SELECT UID FROM Characters WHERE UID=@owner FOR UPDATE";
++                    BindItemParameter(c, "@owner", owner);
++                    var id = c.ExecuteScalar();
++                    if (id == null || id == DBNull.Value || Convert.ToUInt32(id) != owner)
++                        throw new InvalidOperationException("Missing inventory owner");
++                    c.CommandText = "SELECT UID,Amount FROM Items WHERE Owner=@owner AND Position=0 ORDER BY UID FOR UPDATE";
++                    var rows = new Dictionary<uint, ushort>();
++                    using (var r = c.ExecuteReader())
++                        while (r.Read())
++                        {
++                            if (rows.Count >= 40) throw new InvalidOperationException("Inventory exceeds capacity");
++                            rows.Add(Convert.ToUInt32(r.GetValue(0)), Convert.ToUInt16(r.GetValue(1)));
++                        }
++                    if (!owns() || expectedRows == null || rows.Count != expectedRows.Count ||
++                        rows.Any(r => !expectedRows.ContainsKey(r.Key) || expectedRows[r.Key] != r.Value) ||
++                        !ValidInventoryWrites(rows, writes))
++                        throw new InvalidOperationException("Inventory write precondition failed");
++                    foreach (var w in writes.OrderBy(w => w.Item.UniqueID))
++                    {
++                        c.Parameters.Clear();
++                        if (w.Insert) BindInventoryInsert(c, owner, w);
++                        else
++                        {
++                            BindItemParameter(c, "@owner", owner);
++                            BindItemParameter(c, "@uid", w.Item.UniqueID);
++                            BindItemParameter(c, "@id", w.Item.StaticID);
++                            BindItemParameter(c, "@expected", w.Expected);
++                            const string where = " WHERE Owner=@owner AND UID=@uid AND ID=@id AND Position=0 AND Amount=@expected";
++                            if (w.Next.HasValue)
++                            {
++                                BindItemParameter(c, "@next", w.Next.Value);
++                                c.CommandText = "UPDATE Items SET Amount=@next" + where;
++                            }
++                            else c.CommandText = "DELETE FROM Items" + where;
++                        }
++                        if (c.ExecuteNonQuery() != 1) throw new InvalidOperationException("Inventory write conflict");
++                        c.Parameters.Clear();
++                        BindItemParameter(c, "@owner", owner);
++                        BindItemParameter(c, "@uid", w.Item.UniqueID);
++                        c.CommandText = "SELECT COUNT(*) FROM Items WHERE Owner=@owner AND UID=@uid";
++                        if (w.Next.HasValue)
++                        {
++                            BindItemParameter(c, "@id", w.Item.StaticID);
++                            BindItemParameter(c, "@next", w.Next.Value);
++                            c.CommandText += " AND ID=@id AND Position=0 AND Amount=@next";
++                        }
++                        if (Convert.ToInt64(c.ExecuteScalar()) != (w.Next.HasValue ? 1 : 0))
++                            throw new InvalidOperationException("Inventory readback conflict");
++                    }
++                }
++                if (!owns()) throw new InvalidOperationException("Inventory owner changed");
++                committing = true;
++                tx.Commit();
++                return ItemMoveResult.Committed;
++            }
++            catch (Exception error)
++            {
++                Console.WriteLine("INVENTORY_TRANSACTION_FAIL " + error.GetType().Name);
++                if (tx == null) return ItemMoveResult.Rejected;
++                try { tx.Rollback(); }
++                catch (Exception) { return ItemMoveResult.Indeterminate; }
++                return committing ? ItemMoveResult.Indeterminate : ItemMoveResult.Rejected;
++            }
++            finally
++            {
++                if (tx != null) try { tx.Dispose(); }
++                catch (Exception error) { Console.WriteLine("INVENTORY_TRANSACTION_DISPOSE_FAIL " + error.GetType().Name); }
++            }
++        }
++
++
+         public static void ModifyItem(object value, string where, uint whoItem)
+         {
+             MySqlCommand command = new MySqlCommand(MySqlCommandType.UPDATE);
+diff --git a/Albetros.Game/Handlers/Commands.cs b/Albetros.Game/Handlers/Commands.cs
+index 0a9b997..e1e4a00 100644
+--- a/Albetros.Game/Handlers/Commands.cs
++++ b/Albetros.Game/Handlers/Commands.cs
+@@ -809,9 +809,16 @@ namespace Albetros.Game
+                     Gem2 = gem2
+                 };
+ 
+-                Database.AddItem(user, item);
+-                user.Inventory.Add(item.UniqueID, item);
+-                user.Send(ItemInfoPacket.Create(item, 1));
++                if (user.UsesNative5987Game)
++                {
++                    if (!user.InsertNativeInventoryItem(item)) return false;
++                }
++                else
++                {
++                    Database.AddItem(user, item);
++                    user.Inventory.Add(item.UniqueID, item);
++                    user.Send(ItemInfoPacket.Create(item, 1));
++                }
+ 
+                 if (item.ItemtypeData.HasValue)
+                 {
+@@ -916,9 +923,16 @@ namespace Albetros.Game
+                                    Gem2 = gem2
+                                };
+ 
+-                Database.AddItem(user, item);
+-                user.Inventory.Add(item.UniqueID, item);
+-                user.Send(ItemInfoPacket.Create(item, 1));
++                if (user.UsesNative5987Game)
++                {
++                    if (!user.InsertNativeInventoryItem(item)) return false;
++                }
++                else
++                {
++                    Database.AddItem(user, item);
++                    user.Inventory.Add(item.UniqueID, item);
++                    user.Send(ItemInfoPacket.Create(item, 1));
++                }
+ 
+                 if (item.ItemtypeData.HasValue)
+                 {
+diff --git a/Albetros.Game/Objects/Player.cs b/Albetros.Game/Objects/Player.cs
+index d89ee0c..7adfd9e 100644
+--- a/Albetros.Game/Objects/Player.cs
++++ b/Albetros.Game/Objects/Player.cs
+@@ -1098,6 +1098,144 @@ namespace Albetros.Game
+         }
+         #endregion
+         #region Items
++        // Serializes the migrated native inventory writers with session save.
++        // Other legacy mutation owners must still be migrated before new wire admission.
++        private bool CommitNativeInventoryWrites(Func<Database.InventoryWrite[]> plan)
++        {
++            lock (persistenceGate)
++            {
++                Func<bool> owns = () => UsesNative5987Game && FinishedLogin &&
++                    OwnsSession() && CanAcceptSessionInput() && !Kernel.ShutdownRequested;
++                if (!owns()) return false;
++                var writes = plan();
++                if (writes == null || writes.Length == 0) return false;
++                var rows = Inventory.Values.ToDictionary(i => i.UniqueID, i => i.Amount);
++                if (!Database.ValidInventoryWrites(rows, writes)) return false;
++                foreach (var w in writes)
++                {
++                    Structures.ItemInfo current;
++                    if (!w.Insert && (!Inventory.TryGetValue(w.Item.UniqueID, out current) ||
++                        !object.ReferenceEquals(current, w.Item))) return false;
++                }
++                Database.ItemMoveResult result;
++                try
++                {
++                    var cs = new MySql.Data.MySqlClient.MySqlConnectionStringBuilder((string)MySqlHandler.Connections.Argument);
++                    cs.ConnectionTimeout = 5;
++                    using (var c = new MySql.Data.MySqlClient.MySqlConnection(cs.ConnectionString))
++                        result = Database.ExecuteInventoryTransaction(c, UID, rows, writes, owns);
++                }
++                catch (Exception) { result = Database.ItemMoveResult.Indeterminate; }
++                if (result == Database.ItemMoveResult.Rejected) return false;
++                if (result == Database.ItemMoveResult.Committed)
++                {
++                    try
++                    {
++                        if (!owns() || Inventory.Count != rows.Count ||
++                            Inventory.Values.Any(i => i.Location != 0 || !rows.ContainsKey(i.UniqueID) || rows[i.UniqueID] != i.Amount))
++                            throw new InvalidOperationException("Inventory publication state changed");
++                        foreach (var w in writes)
++                        {
++                            Structures.ItemInfo current;
++                            if (w.Insert)
++                            {
++                                if (Inventory.ContainsKey(w.Item.UniqueID)) throw new InvalidOperationException("Inventory UID conflict");
++                            }
++                            else if (!Inventory.TryGetValue(w.Item.UniqueID, out current) ||
++                                !object.ReferenceEquals(current, w.Item) || current.Amount != w.Expected ||
++                                current.Location != 0)
++                                throw new InvalidOperationException("Inventory changed before publication");
++                        }
++                        foreach (var w in writes)
++                        {
++                            if (!w.Next.HasValue)
++                            {
++                                if (!Inventory.Remove(w.Item.UniqueID)) throw new InvalidOperationException("Inventory removal conflict");
++                            }
++                            else
++                            {
++                                w.Item.Amount = w.Next.Value;
++                                if (w.Insert) Inventory.Add(w.Item.UniqueID, w.Item);
++                            }
++                        }
++                    }
++                    catch (Exception) { result = Database.ItemMoveResult.Indeterminate; }
++                }
++                if (result == Database.ItemMoveResult.Indeterminate)
++                {
++                    System.Threading.Interlocked.Exchange(ref itemPositionUncertain, 1);
++                    Console.WriteLine("NATIVE_INVENTORY_QUARANTINED");
++                    return false;
++                }
++                foreach (var w in writes)
++                {
++                    if (!w.Next.HasValue)
++                        Send(new ItemPacket { Action = ItemAction.Remove, Id = w.Item.UniqueID });
++                    else Send(ItemInfoPacket.Create(w.Item, (ushort)(w.Insert ? 1 : 3)));
++                }
++                return true;
++            }
++        }
++
++        internal bool InsertNativeInventoryItem(Structures.ItemInfo item)
++        {
++            return CommitNativeInventoryWrites(() =>
++                item == null || !item.ItemtypeData.HasValue ? null :
++                new[] { new Database.InventoryWrite(item, 0, item.Amount, true) });
++        }
++
++        private bool AddNativeInventoryItem(Structures.ItemInfo item)
++        {
++            return CommitNativeInventoryWrites(() =>
++            {
++                if (item == null || !item.ItemtypeData.HasValue || item.Location != 0 ||
++                    Inventory.ContainsKey(item.UniqueID)) return null;
++                var writes = new List<Database.InventoryWrite>();
++                ushort remaining = item.Amount;
++                if (remaining > 0 && remaining < item.ItemtypeData.Value.StackLimit)
++                {
++                    foreach (var existing in Inventory.Values.Where(i => i.StaticID == item.StaticID)
++                        .OrderBy(i => i.Amount).ToArray())
++                    {
++                        if (remaining == 0) break;
++                        if (!existing.ItemtypeData.HasValue || existing.Location != 0) return null;
++                        int space = Math.Max(0, (int)existing.ItemtypeData.Value.StackLimit - existing.Amount);
++                        int take = Math.Min(space, (int)remaining);
++                        if (take == 0) continue;
++                        writes.Add(new Database.InventoryWrite(existing, existing.Amount,
++                            checked((ushort)(existing.Amount + take))));
++                        remaining = (ushort)(remaining - take);
++                    }
++                }
++                if (remaining > 0 || item.Amount == 0)
++                    writes.Add(new Database.InventoryWrite(item, 0, remaining, true));
++                return writes.ToArray();
++            });
++        }
++
++        private bool RemoveNativeInventoryItems(uint type, int amount, Structures.ItemInfo exact)
++        {
++            if (amount <= 0) return false;
++            return CommitNativeInventoryWrites(() =>
++            {
++                var items = exact == null ? Inventory.Values.Where(i => i.StaticID == type).ToArray() : new[] { exact };
++                var writes = new List<Database.InventoryWrite>();
++                int remaining = amount;
++                foreach (var item in items)
++                {
++                    if (remaining == 0) break;
++                    int have = Math.Max(1, (int)item.Amount);
++                    int take = Math.Min(have, remaining);
++                    ushort? next = take == have ? (ushort?)null : (ushort)(have - take);
++                    writes.Add(new Database.InventoryWrite(item, item.Amount, next));
++                    remaining -= take;
++                }
++                if (remaining != 0 && exact == null) return null;
++                return writes.ToArray();
++            });
++        }
++
++
+         public void RemoveItems(IEnumerable<Structures.ItemInfo> items, ushort RemoveAmount = 1)
+         {
+             foreach (var item in items)
+@@ -1107,6 +1245,12 @@ namespace Albetros.Game
+         }
+         public void RemoveItem(Structures.ItemInfo item, ushort RemoveAmount = 1)//add optional remove amount if you want to allow stack removal. 
+         {
++            if (UsesNative5987Game)
++            {
++                if (item == null || !RemoveNativeInventoryItems(item.StaticID, RemoveAmount, item))
++                    throw new InvalidOperationException("Native inventory removal not committed");
++                return;
++            }
+             if (!Inventory.ContainsKey(item.UniqueID))
+                 return;
+             if (item.Amount > RemoveAmount)
+@@ -2122,6 +2266,8 @@ namespace Albetros.Game
+         private void SaveCore()
+         {
+             if (JustCreated || !FinishedLogin || !OwnsSession()) return;
++            if (System.Threading.Volatile.Read(ref itemPositionUncertain) != 0)
++                throw new InvalidOperationException("Uncertain item state; reconciliation required");
+             if (UsesNative5987Game) Database.SaveNativeSnapshot(this);
+             else Database.Logout(this);
+             if (GuildId != 0) GuildAttribute.SaveInfo();
+@@ -2133,6 +2279,8 @@ namespace Albetros.Game
+                 if (!OwnsSession()) return;
+                 if (System.Threading.Volatile.Read(ref disconnectStarted) != 0)
+                     throw new InvalidOperationException("Session disconnect still pending");
++                if (System.Threading.Volatile.Read(ref itemPositionUncertain) != 0)
++                    throw new InvalidOperationException("Uncertain item state; reconciliation required");
+                 if (!JustCreated && FinishedLogin)
+                 {
+                     Database.SaveNativeSnapshot(this);
+@@ -2301,6 +2449,7 @@ namespace Albetros.Game
+                 plus = 12;
+             newSteed.Plus = plus;
+             newSteed.SocketProgress = GenerateSteedColor(R, G, B);
++                if (UsesNative5987Game) return AddItem(newSteed);
+                 AddItem(newSteed);return true;}
+             catch { return false; }
+         }
+@@ -2325,11 +2474,13 @@ namespace Albetros.Game
+             item.Gem1 = gem1;
+             item.Gem2 = gem2;
+             item.Free = bound;
++            if (UsesNative5987Game) return AddItem(item);
+             AddItem(item);
+             return true;
+         }
+         public bool AddItem(Structures.ItemInfo item)
+         {
++            if (UsesNative5987Game) return AddNativeInventoryItem(item);
+             if (item.Amount >= item.ItemtypeData.Value.StackLimit || item.Amount == 0)
+             {
+                 Send(ItemInfoPacket.Create(item, 1));
+@@ -2525,6 +2676,8 @@ namespace Albetros.Game
+         }
+         public bool RemoveItem(uint ID, int amount = 1)
+         {
++            if (UsesNative5987Game) return RemoveNativeInventoryItems(ID, amount, null);
++            if (amount <= 0) return false;
+             var Items = from I in this.Inventory.Values where I.StaticID == ID select I;
+             int amountWeHave = 0;
+             foreach (Structures.ItemInfo item in Items)
+@@ -2555,7 +2708,7 @@ namespace Albetros.Game
+                 }
+                 else
+                 {                    
+-                    item.Amount -= item.Amount;
++                    item.Amount -= (ushort)loopAmt;
+                     loopAmt = 0;
+                     Database.ModifyItem(item.Amount, "Amount", item.UniqueID);
+                     Send(Packet.ItemInfoPacket.Create(item, 3));
