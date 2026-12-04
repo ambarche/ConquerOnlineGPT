@@ -264,6 +264,19 @@ Patch 72392a079fb6b93dcf2dfe9d847039364391238d; fixture c959761c7d8ae1a7fae53bb3
 | SHOP-TX-05 | Failure in either write/readback rolls back both item and currency; unknown commit/rollback quarantines | NOT_READY | Isolated MySQL failure injection |
 | SHOP-TX-06 | Reconnect/save after purchase or sale preserves both sides, no queued writer or concurrent duplication | NOT_READY | Lifecycle and concurrency admission gates |
 
+## Native5987 Composition transaction — INTEGRATED candidate source (2026-12-04)
+
+Patch 1fd8291c81f6750aa1ba3bb4138b80c7df8be6c2; fixture f9a5bc9afe211ee54f12344f97c516b5fc2785a7. Existing InventoryWrite now accepts a composition attribute snapshot; target Plus/Progress/SocketProgress and one material unit are committed in the same existing inventory transaction with conditional row predicates and readback, no queued updates. Player publishes after commit, unknown outcomes quarantine. Existing composition table and type classifier reused; conservative +9 ceiling, same-type material or matching plus stone, restricted items rejected, steed RGB candidate retains original formula. Exact native 2036 contract is UNVERIFIED: explicit fail-closed guard blocks Native use of legacy offsets; candidate domain writer is not wired to native packet admission. Historical gameplay formulas, modes, eligibility and stage configuration remain subject to confirmation; no new public feature activation. 16/16 extracted-method provider-double checks PASS; executable SHA256 80375C0B0D815300BBCAF44D2AB3ECEF91FD594C996DA84309079D004BE024B9. Actual MySQL schema/provider, attribute predicate enforcement beyond double coverage, wire protocol, full Game build and deployment not tested. Existing binaries unchanged. Shared inventory transaction changed; affected Shop/Inventory/Currency cases need integrated acceptance, no earlier tests rerun.
+
+| Stable ID | Expected outcome | Runtime result | Notes |
+|---|---|---|---|
+| COMP-TX-01 | Target plus/progress and material consumption commit atomically; reconnect preserves both | NOT_READY | Authorized build, exact 2036 admission, isolated MySQL |
+| COMP-TX-02 | Matching same-type material or matching plus stone only, no duplicate UID/locked/invalid target | NOT_READY | Confirm original eligibility and type/handedness |
+| COMP-TX-03 | Stack consumption removes one unit and preserves remaining amount | NOT_READY | Actual itemtype and packet evidence |
+| COMP-TX-04 | +9 ceiling and existing progress table enforce valid progression; no overflow | NOT_READY | Confirm active stage policy and historical formulas |
+| COMP-TX-05 | Failure in attribute/material write/readback rolls back both, unknown commit quarantines | NOT_READY | Isolated DB fault injection |
+| COMP-TX-06 | If approved, steed lineage preserves original RGB calculation and atomic consumption | NOT_READY | Mode and gameplay qualification required |
+
 ## Open defects / planned implementation (not new test-ready claims)
 
 | Stable ID | Expected future runtime check | Prior evidence / readiness |
@@ -320,3 +333,5 @@ Split these into individual stable subtests when their implementation lands. Pre
 - Native currency persistence, read-only login hydration and snapshot compare guard source integrated; 28/28 isolated checks PASS. CUR-01..06 appended NOT_READY. Remaining compound economy/attribute writers and packet admission unchanged. No full build, live DB changes, deployment or manual QA.
 
 - Atomic Shop source integrated; 20/20 targeted provider-double checks PASS, SHOP-TX-01..06 NOT_READY. No build/deployment or native mutation admission; stack compatibility and actual MySQL pending.
+
+- Composition candidate transaction integrated; 16/16 isolated provider-double checks PASS; COMP-TX-01..06 NOT_READY. Native2036 legacy-offset dispatch explicitly rejected. No deployment, full build or native mutation admission.
