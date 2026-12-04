@@ -78,6 +78,17 @@ Source patch c30049c3ffef42339598f1b4ed0a4352310c94cf; isolated provider-double 
 | SAVE-03 | Periodic save and graceful shutdown retain prior functionality and acceptable latency | NOT_READY | Affected regression after deployment |
 | DUP-07 | Failed durable save or incomplete cleanup refuses takeover and prevents stale session writes | NOT_READY | Requires exclusive session lifecycle and full persistence qualification |
 
+### Session cleanup receipt and ingress guard — source integrated, build pending
+
+Patch 77e0c5adc48e25871c91da6a1fa34f812fd904b1; fixture e3d643160c4fa4ac3d75bcf99d379cdb0884a8d5. Exact changed Player cleanup/ownership methods compiled against doubles, 30/30 checks PASS. Player.cs SHA256 37CC55C62CB5743DAA5CE66102AD79707005831A1CBB0A254CF1F78BDB29CB85; PacketHandler.cs SHA256 5EF4DB3E86F65CF892E2D0B9AE946B846E5864BBA902E93A64C832B7B05129FB. Existing Disconnect(bool) wrapper remains best effort; internal TryDisconnectWithCleanupReceipt reports observed step failures and checks map, registry, friend registry and socket. Receive and Handle reject closing sessions and finished sessions without exact registry ownership. This does not drain already-running handlers or fence all DB writes; no takeover caller wired, no offline row readback or full item/guild durability proof, and ordinary cleanup still releases registry on errors. No change to authentication or existing duplicate reject branch. Fixture does not exercise actual network/DB or production PacketHandler. Production build and deployment not run.
+
+| Stable ID | Expected outcome | Runtime result | Notes |
+|---|---|---|---|
+| SES-01 | Normal owned disconnect reports completed cleanup; failed step reports failure; close still attempted | NOT_READY | Reviewed build, controlled failure in isolated environment |
+| SES-02 | Closing or replaced finished session cannot dispatch newly received game frames | NOT_READY | Include queued frames; in-flight work remains separate gate |
+| SES-03 | Stale or repeated disconnect cannot remove replacement registry entry or save over it | NOT_READY | Controlled concurrent session test; exclusive mutation integration required |
+| SES-04 | Character creation, normal logout and shutdown remain functional with ingress guard | NOT_READY | Affected regression only, preserve earlier historical evidence |
+
 ## Open defects / planned implementation (not new test-ready claims)
 
 | Stable ID | Expected future runtime check | Prior evidence / readiness |
@@ -104,3 +115,5 @@ Split these into individual stable subtests when their implementation lands. Pre
 - Monster broadcast source fix applied locally; 10/10 isolated method checks PASS. MOB-02..04 appended as NOT_READY. RST-01 and existing DUP-01..06 unchanged. No new manual evidence. 5517 reference has AlreadyLoggedIn via MsgTalk LOGIN; 5987 warning and exact Chat wire contract remain UNVERIFIED. Existing duplicate guard unchanged.
 
 - Snapshot transaction source applied locally; 32/32 provider-double fixture assertions PASS. SAVE-01..03 and DUP-07 appended NOT_READY; historical results retained. Prior Monster Broadcast source hash unchanged. No native warning/chat contract promotion, no new runtime acceptance. Production legacy build restriction remains.
+
+- Session cleanup receipt and ingress guard applied; 30/30 isolated assertions PASS, SES-01..04 appended NOT_READY. Prior snapshot and monster source hashes preserved. DUP-07 remains NOT_READY; no successful takeover claim. No new manual QA. Chat, Away, Monster movement, NPC and HUD not changed in this slice.
