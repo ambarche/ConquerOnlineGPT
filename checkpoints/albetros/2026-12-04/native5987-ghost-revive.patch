@@ -1,0 +1,166 @@
+diff --git a/Albetros.Game/Objects/Player.cs b/Albetros.Game/Objects/Player.cs
+index 4ec454c..ae32859 100644
+--- a/Albetros.Game/Objects/Player.cs
++++ b/Albetros.Game/Objects/Player.cs
+@@ -1928,12 +1928,54 @@ namespace Albetros.Game
+         private bool OwnsSession()
+         { Player registered; return UID != 0 && Kernel.Clients.TryGetValue(UID, out registered) && object.ReferenceEquals(this, registered); }
+         // Serialize authoritative native coordinate changes with periodic/final save.
++        internal static bool NativeMovementStateAllowed(uint hp, bool dead, bool ghost, ushort transform)
++        {
++            return hp > 0 ? !dead && !ghost : dead && ghost && (transform == 98 || transform == 99);
++        }
++
++        internal bool NativeMovementStateAllowed()
++        {
++            return NativeMovementStateAllowed(Health, ContainsFlag1(Effect1.Dead), ContainsFlag1(Effect1.Ghost), Transformation);
++        }
++
++        internal static bool NativeCityReviveAllowed(uint hp, bool dead, bool ghost, ushort transform,
++            DateTime killed, DateTime now)
++        {
++            return hp == 0 && NativeMovementStateAllowed(hp, dead, ghost, transform) &&
++                killed != DateTime.MinValue && now >= killed && (now - killed).TotalSeconds >= 20;
++        }
++
++        internal bool TryNativeCityRevive(uint map, ushort x, ushort y)
++        {
++            lock (persistenceGate)
++            {
++                if (!UsesNative5987Game || !FinishedLogin || !OwnsSession() || Map == null ||
++                    System.Threading.Volatile.Read(ref disconnectStarted) != 0 ||
++                    !NativeCityReviveAllowed(Health, ContainsFlag1(Effect1.Dead), ContainsFlag1(Effect1.Ghost),
++                        Transformation, KilledAt, DateTime.Now)) return false;
++                // Event-specific revival is not qualified for the native protocol.
++                if (Map.DynamicID != Map.ID || Map.ID == 1038 || Map.ID == 2060) return false;
++                if (!ChangeMap(x, y, map)) return false;
++                DelayedActions.RemoveAction(DelayedActionType.ToGhost);
++                AttackPacket = null;
++                RemoveFlag1(Effect1.Ghost);
++                RemoveFlag1(Effect1.Dead);
++                Transformation = 0;
++                Stamina = MaxStamina;
++                Health = 1;
++                AttachStatus(StatusType.ReviveProtection, 0, 5);
++                UpdateBroadcastSet(true);
++                CleanupStep("native_revive_save", SaveCore);
++                return true;
++            }
++        }
++
+         internal bool TryTranslateNative(Point destination)
+         {
+             lock (persistenceGate)
+             {
+                 if (System.Threading.Volatile.Read(ref disconnectStarted) != 0 ||
+-                    !FinishedLogin || !OwnsSession() || Map == null) return false;
++                    !FinishedLogin || !OwnsSession() || Map == null || !NativeMovementStateAllowed()) return false;
+                 return Map.Translate(this, destination);
+             }
+         }
+diff --git a/Albetros.Game/Packet/PacketHandler.cs b/Albetros.Game/Packet/PacketHandler.cs
+index d8a8af7..7b00e7a 100644
+--- a/Albetros.Game/Packet/PacketHandler.cs
++++ b/Albetros.Game/Packet/PacketHandler.cs
+@@ -87,10 +87,22 @@ namespace Albetros.Game
+                     unchecked(clientNow - clientLast) >= 400 && unchecked(clientNow - clientLast) < 0x80000000u));
+         }
+ 
++        private void HandleNativeCityRevive(byte[] packet)
++        {
++            if (!NativeRegistered() || !user.FinishedLogin || user.Map == null ||
++                !DataPacket.TryDecodeNativeCityRevive(packet, user.UID)) return;
++            uint mapId; ushort x, y;
++            if (!TryResolveNativeDeathSpawn(user.MapID, Kernel.CQMAP, IsNativeRecoveryTile,
++                out mapId, out x, out y)) return;
++            if (!user.TryNativeCityRevive(mapId, x, y)) return;
++            Console.WriteLine("NATIVE_CITY_REVIVE uid={0} map={1} x={2} y={3} hp={4}",
++                user.UID, user.MapID, user.X, user.Y, user.Health);
++        }
++
+         private void HandleNativeJump(byte[] packet)
+         {
+             DataPacket jump;
+-            if (!NativeRegistered() || !user.FinishedLogin || user.Map == null || user.Health == 0 ||
++            if (!NativeRegistered() || !user.FinishedLogin || user.Map == null || !user.NativeMovementStateAllowed() ||
+                 !DataPacket.TryDecodeNativeJump(packet, user.UID, out jump))
+             { CorrectNativePosition("jump_rejected_shape"); return; }
+             user.TraceNativeMovement("jump_received", jump.Data1Low, jump.Data1High);
+@@ -2527,7 +2539,7 @@ namespace Albetros.Game
+                                 WalkPacket receive;
+                                 if (user.UsesNative5987Game)
+                                 {
+-                                    if (!NativeRegistered() || !user.FinishedLogin || user.Map == null || user.Health == 0 ||
++                                    if (!NativeRegistered() || !user.FinishedLogin || user.Map == null || !user.NativeMovementStateAllowed() ||
+                                         !WalkPacket.TryDecodeNativeWalk(packet, user.UID, out receive)) { TraceNativeWalkShape(packet); CorrectNativePosition("walk_rejected_shape"); return; }
+                                     if (unchecked(Native.timeGetTime() - user.LastWalk) < 150) { CorrectNativePosition("walk_rejected_timing"); return; }
+                                 }
+@@ -2586,7 +2598,7 @@ namespace Albetros.Game
+                                     user.UpdateBroadcastSet();
+                                 }
+                                 else if (user.UsesNative5987Game) { CorrectNativePosition("walk_rejected_translation"); return; }
+-                                if (user.ContainsFlag2(Effect2.CaryingFlag) && Kernel.CaptureTheFlag != null && user.Map.ID == 2060)
++                                if ((!user.UsesNative5987Game || user.Alive) && user.ContainsFlag2(Effect2.CaryingFlag) && Kernel.CaptureTheFlag != null && user.Map.ID == 2060)
+                                 {
+                                     //check dist to own base...
+                                     if (Calculations.Movement.Distance(user.X, user.Y, user.CtfTeam.Flag.X, user.CtfTeam.Flag.Y) < 8 && user.CtfTeam.FlagAtBase)
+@@ -2610,6 +2622,11 @@ namespace Albetros.Game
+                                     if (packet.Length >= 26)
+                                     {
+                                         ushort action = BitConverter.ToUInt16(packet, 24);
++                                        if (action == 94)
++                                        {
++                                            HandleNativeCityRevive(packet);
++                                            return;
++                                        }
+                                         if (action == 97 || action == 251 || action == 132)
+                                         {
+                                             HandleNativeCompletion(packet);
+diff --git a/Albetros.Game/Packet/[10010] Data.cs b/Albetros.Game/Packet/[10010] Data.cs
+index 66658b3..f0b31f2 100644
+--- a/Albetros.Game/Packet/[10010] Data.cs	
++++ b/Albetros.Game/Packet/[10010] Data.cs	
+@@ -260,6 +260,17 @@ namespace Albetros.Game.Packet
+         }
+ 
+         // Native caller 0x694296 -> 0x750910 supplies action 161 and bool command.
++        // Pinned 5987 revive caller 0x682F76..0x682F8B -> 0x750910.
++        // Data1 contains mode; only ordinary city revival (0) is enabled.
++        internal static bool TryDecodeNativeCityRevive(byte[] frame, uint uid)
++        {
++            return uid != 0 && frame != null && frame.Length == 50 &&
++                BitConverter.ToUInt16(frame, 0) == 42 && BitConverter.ToUInt16(frame, 2) == 10010 &&
++                BitConverter.ToUInt32(frame, 8) == uid && BitConverter.ToUInt16(frame, 24) == 94 &&
++                BitConverter.ToUInt32(frame, 12) == 0 && BitConverter.ToUInt16(frame, 26) == 0 &&
++                BitConverter.ToUInt32(frame, 28) == 0 && frame[41] == 0;
++        }
++
+         internal static bool TryDecodeNativeAway(byte[] frame, uint uid, out bool away)
+         {
+             away = false;
+diff --git a/LocalStartup/Deploy-Native5987-GhostRevive.cmd b/LocalStartup/Deploy-Native5987-GhostRevive.cmd
+new file mode 100644
+index 0000000..3a593c6
+--- /dev/null
++++ b/LocalStartup/Deploy-Native5987-GhostRevive.cmd
+@@ -0,0 +1,7 @@
++@echo off
++setlocal
++cd /d "D:\CQ GPT\Albetros1.1 source\LocalStartup"
++powershell.exe -NoProfile -Command "$ErrorActionPreference='Stop'; $r='D:\CQ GPT\Albetros1.1 source'; $b=Join-Path $r 'Albetros.Game\Native5987-GhostRevive-20261204'; $src=Join-Path $b 'Build\Albetros.Game.exe'; $dst=Join-Path $r 'Albetros.Game\bin\Debug\Albetros.Game.exe'; $old='F778A997B1CA696E68038224E5211AD375C95AAAC08C756689521B439A7555CD'; $new='6ECB95934DC3EFD48DE66387B5803DEDF481EE51AD7D332627C3A61084877D94'; if((Get-Process -Name 'Albetros.Game','Albetros.Login','StartAlbetros*' -ErrorAction SilentlyContinue) -or (Get-NetTCPConnection -State Listen -LocalPort 5816,9959,9960 -ErrorAction SilentlyContinue)){throw 'Stop existing Albetros launcher with Enter before deploying.'}; if((Get-FileHash -LiteralPath $src).Hash -ne $new -or (Get-FileHash -LiteralPath (Join-Path $b 'Albetros.Game.exe')).Hash -ne $old){throw 'Artifact or backup hash mismatch'}; $current=(Get-FileHash -LiteralPath $dst).Hash; if($current -ne $old -and $current -ne $new){throw 'Unexpected installed executable'}; try { $mapSrc=Join-Path $b 'Native5987Maps'; $mapDst=Join-Path $r 'Albetros.Game\bin\Debug\Native5987Maps'; $pins=@{'ini\GameMap.dat'='D41B4C335F184C219F8F86A2D7E22903F1F7DD99008FEFED94A0DAFF1586201F';'map\smap\1002.smap'='C454D719FFBAE85C8B974BE8C7CF10762EE1072F60592B3E4ECCF14E79B9E5BA'}; foreach($f in $pins.Keys){$a=Join-Path $mapSrc $f; $z=Join-Path $mapDst $f; if((Get-FileHash -LiteralPath $a).Hash -ne $pins[$f]){throw 'Map candidate hash mismatch'}; if(Test-Path -LiteralPath $z){if((Get-FileHash -LiteralPath $z).Hash -ne $pins[$f]){throw 'Unexpected native map asset; not overwritten'}}else{New-Item -ItemType Directory -Path (Split-Path $z) -Force|Out-Null; Copy-Item -LiteralPath $a -Destination $z};if((Get-FileHash -LiteralPath $z).Hash -ne $pins[$f]){throw 'Map deployment hash mismatch'}}; if($current -eq $old){Copy-Item -LiteralPath $src -Destination $dst -Force}; if((Get-FileHash -LiteralPath $dst).Hash -ne $new){throw 'Deployment hash mismatch'}; & '.\StartAlbetros.Native5987.GhostRevive.exe' --private-check 169.254.68.168 --native5987 Champions_EU 520; if($LASTEXITCODE -ne 0){throw 'Private preflight failed'}; Write-Host 'DEPLOYMENT_PASS'} catch {if($current -eq $old){Copy-Item -LiteralPath (Join-Path $b 'Albetros.Game.exe') -Destination $dst -Force}; throw}"
++if errorlevel 1 exit /b 1
++StartAlbetros.Native5987.GhostRevive.exe --private 169.254.68.168 --native5987 Champions_EU 520
++exit /b %errorlevel%
+diff --git a/LocalStartup/Program.Native5987.cs b/LocalStartup/Program.Native5987.cs
+index bee41f9..427b3d3 100644
+--- a/LocalStartup/Program.Native5987.cs
++++ b/LocalStartup/Program.Native5987.cs
+@@ -12,7 +12,7 @@ using MySql.Data.MySqlClient;
+ partial class Program {
+  const string Db="albetros_recovery_task02_20261129", User="albetros_recovery_local";
+  const string Runtime=@"D:\CQ GPT\Albetros1.1 source";
+- const string GameHash="F778A997B1CA696E68038224E5211AD375C95AAAC08C756689521B439A7555CD";
++ const string GameHash="6ECB95934DC3EFD48DE66387B5803DEDF481EE51AD7D332627C3A61084877D94";
+  const string LoginHash="C70758B6BF2749F0EFBE90A7B7D4CD6AC7372CDBE817C0FE7E3A240F94B719C0";
+  const string CoreHash="039CE0925E2B49C3B93003420F7D78B460356E24379025A3C2618662CA2B5394";
+  const string ConfigHash="633A3C821F418DEC30E17C889818185D4E233C91A634ACAA4C76AA34AE0D868A";
