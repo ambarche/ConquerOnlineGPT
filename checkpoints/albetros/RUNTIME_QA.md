@@ -323,6 +323,18 @@ Patch c5e421f8855c2db9ed25a77d5866ae82e1cfb59f; fixture 287aaeb620f6730dec847a40
 | GROUND-TX-05 | Monster item/currency pickup commits before removal and cannot replay after publication error | NOT_READY | Player/map tests, native1101 codec and concurrency |
 | GROUND-TX-06 | Legacy clients never claim escrow via queued legacy path; ordinary legacy ground behavior unchanged | NOT_READY | Shared-world acceptance and writer migration |
 
+## Native5987 NPC equipped upgrades and Celestial Stone — INTEGRATED candidate source (2026-12-04)
+
+Patch 8e4f68b031cd97437f9e3d0d34b35328444ef633; fixture 624e40d6bdc680ea3b760d545908fbdb975e9d2e. Existing InventoryWrite now supports equipped attribute-only target with exact slot/amount/UID and existing attribute compare-and-set/readback in the same inventory transaction. NPC 7050 and 10062 accepted upgrade options use existing type/cost/level rules and material stack consumption; native owner validates NPC, map, distance, exclusive world boundary and equipment identity. AdditionData resolved before commit; stats and item/appearance refresh after publication. NPC 300500 Celestial Stone consumes the eight existing gem types and inserts the existing reward atomically. Material predicates reject restricted/stale items. Existing FlameLit 4452..4462 scripts are present and override hardcoded handlers; direct Client.RemoveItem/AddItem and repeatable reward/eligibility paths are not qualified. Native entry temporarily denies these event NPCs; external UpgradeQuality/UpgradeLevel callbacks fail closed for Native to avoid separate queued equipped writes. Other script/NPC/Event writers not fully audited or migrated; original gameplay eligibility, actual script dispatch, exact client UI/appearance and cross-client parity UNVERIFIED. No event rewards activated. 18/18 new extracted-method provider/domain-double checks PASS; executable SHA256 5C8CDC5C82013EDF917D8BC9590097FDF278BF4896DFECC25141F5598D20B696. No full build, real MySQL/NHibernate, live DB writes or deployment. Previous 648 recorded checks retained, not rerun; affected shared transaction acceptance required.
+
+| Stable ID | Expected outcome | Runtime result | Notes |
+|---|---|---|---|
+| NPC-TX-01 | NPC7050/10062 equipped upgrades retain original slot/UID and atomically consume exact server-derived material | NOT_READY | Authorized build, actual provider, NPC menu and level rules |
+| NPC-TX-02 | Equipped attribute/AdditionData and derived stats refresh after commit; missing addition or stale slot rejects | NOT_READY | Actual repository and client appearance |
+| NPC-TX-03 | NPC300500 Celestial Stone exchanges all eight gems for one reward in one commit; partial failure retains all materials | NOT_READY | Original eligibility, actual itemtypes and DB |
+| NPC-TX-04 | Invalid distance/slot/material, restricted items, failed write and uncertainty cannot duplicate reward or publish partial changes | NOT_READY | Integrated provider and lifecycle fault injection |
+| NPC-TX-05 | FlameLit and external equipped upgrade scripts cannot invoke unqualified native settlement | NOT_READY | Migrate event legitimacy and remaining script owners before admission |
+
 ## Open defects / planned implementation (not new test-ready claims)
 
 | Stable ID | Expected future runtime check | Prior evidence / readiness |
@@ -387,3 +399,5 @@ Split these into individual stable subtests when their implementation lands. Pre
 - Server Equipment candidate source integrated; 35/35 new isolated checks PASS; SRV-EQ-01..08 NOT_READY. Ground publication is not crash-durable, remaining owner/packet/build gates unchanged.
 
 - Ground escrow candidate integrated; 18/18 new isolated checks PASS; GROUND-TX-01..06 NOT_READY. Schema not applied, automatic recovery and expiration settlement pending. Native1101 remains closed.
+
+- NPC equipped upgrade/Celestial Stone candidate integrated; 18/18 new isolated checks PASS; NPC-TX-01..05 NOT_READY. Known FlameLit and external equipped-write routes fail closed; remaining event/script qualification pending.
