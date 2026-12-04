@@ -1,0 +1,133 @@
+diff --git a/Albetros.Game/Objects/Monster.cs b/Albetros.Game/Objects/Monster.cs
+index 38e07db..2e7d08f 100644
+--- a/Albetros.Game/Objects/Monster.cs
++++ b/Albetros.Game/Objects/Monster.cs
+@@ -477,7 +477,16 @@ namespace Albetros.Game
+                     if (role != null )
+                     {
+                         if (role.Client == null || !role.Client.Connected) continue;
+-                        if(role.FinishedLogin)
++                        if (!role.FinishedLogin) continue;
++                        // A relative step assumes a prior spawn. A newly observed
++                        // monster spawns at its current position instead of moving twice.
++                        if (role.UsesNative5987Game && data != null && data.Length == 32 &&
++                            BitConverter.ToUInt16(data, 0) == 24 && BitConverter.ToUInt16(data, 2) == 10005 &&
++                            BitConverter.ToUInt32(data, 8) == UID && !role.HasNativeMonsterSpawn(this))
++                        {
++                            role.AddToScreenMobList(UID, true);
++                            continue;
++                        }
+                         role.Send(data.UnsafeClone());
+                     }
+                 }
+diff --git a/Albetros.Game/Objects/Player.cs b/Albetros.Game/Objects/Player.cs
+index 32b006e..990658a 100644
+--- a/Albetros.Game/Objects/Player.cs
++++ b/Albetros.Game/Objects/Player.cs
+@@ -658,10 +658,8 @@ namespace Albetros.Game
+                             if (rolemonster != null && rolemonster.UID != UID && (!UsesNative5987Game || (rolemonster.Alive && !rolemonster.ContainsFlag1(Core.Enum.Effect1.Dead))))
+                             {
+                                 newMobList.Add(rolemonster);
+-                                if (!rolemonster.Targets.Contains(this.UID))
+-                                    rolemonster.Targets.Add(this.UID);
+-                                if (!Kernel.ActiveMonsters.Contains(rolemonster))
+-                                    Kernel.ActiveMonsters.Add(rolemonster);
++                                if (!UsesNative5987Game || HasNativeMonsterSpawn(rolemonster))
++                                    RegisterMonsterTarget(rolemonster);
+                             }
+                         }
+                         else if (target is GroundItem)
+@@ -888,17 +886,39 @@ namespace Albetros.Game
+                 client.SendMySpawn(this);
+             }
+         }
++        internal bool HasNativeMonsterSpawn(Monster mob)
++        {
++            return mob != null && mob.Alive && FinishedLogin && CanAcceptSessionInput() &&
++                Client != null && Client.Connected && Map != null &&
++                object.ReferenceEquals(Map, mob.Map) &&
++                Math.Abs((long)mob.X - X) <= 18 && Math.Abs((long)mob.Y - Y) <= 18 &&
++                _screenMonster.Contains(mob.UID);
++        }
++
++        private void RegisterMonsterTarget(Monster mob)
++        {
++            if (!mob.Targets.Contains(UID)) mob.Targets.Add(UID);
++            if (!Kernel.ActiveMonsters.Contains(mob)) Kernel.ActiveMonsters.Add(mob);
++        }
++
+         public void AddToScreenMobList(uint id, bool sendMsg)
+         {
+ 
+             if (UsesNative5987Game && sendMsg)
+             {
+-                if (!FinishedLogin || Map == null || _screenMonster.Contains(id)) return;
++                if (!FinishedLogin || !CanAcceptSessionInput() || Client == null ||
++                    !Client.Connected || Map == null || _screenMonster.Contains(id)) return;
+                 var mob = Map.Search(id) as Monster;
+-                if (mob == null || !mob.Alive || mob.ContainsFlag1(Core.Enum.Effect1.Dead)) return;
++                if (mob == null || !mob.Alive || mob.ContainsFlag1(Core.Enum.Effect1.Dead) ||
++                    !object.ReferenceEquals(Map, mob.Map) ||
++                    Math.Abs((long)mob.X - X) > 18 || Math.Abs((long)mob.Y - Y) > 18) return;
+                 var frame = SpawnPlayerPacket.EncodeNativeMonster(SpawnPlayerPacket.Create(mob));
+                 if (frame == null) { TraceNativeEntity("encode_rejected", 10014, 0); return; }
+-                if (SendWire(frame)) _screenMonster.Add(id);
++                if (SendWire(frame))
++                {
++                    _screenMonster.Add(id);
++                    if (HasNativeMonsterSpawn(mob)) RegisterMonsterTarget(mob);
++                }
+                 return;
+             }
+             if (_screenMonster.Contains(id)) return;
+diff --git a/Albetros.Game/Packet/PacketHandler.cs b/Albetros.Game/Packet/PacketHandler.cs
+index 20fa1bf..06afa01 100644
+--- a/Albetros.Game/Packet/PacketHandler.cs
++++ b/Albetros.Game/Packet/PacketHandler.cs
+@@ -132,12 +132,21 @@ namespace Albetros.Game
+             user.TraceNativeMovement(reason, user.X, user.Y);
+         }
+ 
++        internal static ConquerAction NativeAwayPosture(bool alive, bool wasAway, bool away, ConquerAction current)
++        {
++            if (!alive) return current;
++            if (away) return ConquerAction.Sit;
++            return wasAway && current == ConquerAction.Sit ? ConquerAction.None : current;
++        }
++
+         private uint lastNativeAwayAck;
+         private bool nativeAwayAckSeen;
+         internal void SetNativeAway(bool away, bool explicitRequest = false)
+         {
+-            if (!NativeRegistered() || !user.FinishedLogin || user.Map == null) return;
++            if (!NativeRegistered() || !user.CanAcceptSessionInput() || !user.FinishedLogin || user.Map == null) return;
++            away = away && user.Alive;
+             bool changed = user.Away != away;
++            user.Action = NativeAwayPosture(user.Alive, user.Away, away, user.Action);
+             if (!changed)
+             {
+                 if (!explicitRequest) return;
+diff --git a/Albetros.Game/Threads/Monster.cs b/Albetros.Game/Threads/Monster.cs
+index a8f4657..f00deb7 100644
+--- a/Albetros.Game/Threads/Monster.cs
++++ b/Albetros.Game/Threads/Monster.cs
+@@ -93,6 +93,10 @@ namespace Albetros.Game
+                                     { m.Targets.Remove(m.ActiveTarget); m.ActiveTarget = 0; continue; }
+                                     if (!o.ContainsFlag1(Effect1.BlueName) && !o.ContainsFlag1(Effect1.BlackName))
+                                     { m.Targets.Remove(m.ActiveTarget); m.ActiveTarget = 0; continue; }
++                                    var nativeTarget = o as Player;
++                                    if (nativeTarget != null && nativeTarget.UsesNative5987Game &&
++                                        !nativeTarget.HasNativeMonsterSpawn(m))
++                                    { m.Targets.Remove(m.ActiveTarget); m.ActiveTarget = 0; continue; }
+                                     var dist = Calculations.Movement.Distance(m, o);
+                                     if (dist <= m.BaseMonster.AttackRange)
+                                     {
+@@ -186,6 +190,8 @@ namespace Albetros.Game
+                                 { m.Targets.Remove(m.ActiveTarget); m.ActiveTarget = 0; continue; }
+                                 if (!o.Alive)
+                                 { m.Targets.Remove(m.ActiveTarget); m.ActiveTarget = 0; continue; }
++                                if (o.UsesNative5987Game && !o.HasNativeMonsterSpawn(m))
++                                { m.Targets.Remove(m.ActiveTarget); m.ActiveTarget = 0; continue; }
+                                 var dist = Calculations.Movement.Distance(m, o);
+                                 if (dist <= m.BaseMonster.AttackRange)
+                                 {
