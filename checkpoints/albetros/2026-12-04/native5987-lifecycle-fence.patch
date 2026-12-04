@@ -1,0 +1,203 @@
+diff --git a/Albetros.Game/Kernel.cs b/Albetros.Game/Kernel.cs
+index c0ef5f9..e8eb4ab 100644
+--- a/Albetros.Game/Kernel.cs
++++ b/Albetros.Game/Kernel.cs
+@@ -37,6 +37,95 @@ namespace Albetros.Game
+             CallStackLines = Environment.StackTrace.Split('\n');
+         }
+     }
++    // Serializes admission and publication against cleanup for each UID.
++    // No database or network work runs under this short metadata lock.
++    internal sealed class SessionLifecycleFence<T> where T : class
++    {
++        private readonly object sync = new object();
++        private readonly System.Collections.Concurrent.ConcurrentDictionary<uint, T> registry;
++        private readonly Dictionary<uint, T> admissions = new Dictionary<uint, T>();
++        private readonly Dictionary<uint, T> cleanups = new Dictionary<uint, T>();
++        private readonly int capacity;
++        private bool saturated;
++
++        internal SessionLifecycleFence(System.Collections.Concurrent.ConcurrentDictionary<uint, T> registry, int capacity)
++        {
++            if (registry == null) throw new ArgumentNullException("registry");
++            if (capacity <= 0) throw new ArgumentOutOfRangeException("capacity");
++            this.registry = registry;
++            this.capacity = capacity;
++        }
++
++        internal bool TryBeginAdmission(uint uid, T owner)
++        {
++            if (uid == 0 || owner == null) return false;
++            lock (sync)
++            {
++                if (saturated || admissions.Count >= capacity || admissions.ContainsKey(uid) ||
++                    cleanups.ContainsKey(uid) || registry.ContainsKey(uid)) return false;
++                admissions.Add(uid, owner);
++                return true;
++            }
++        }
++
++        internal bool TryPublish(uint uid, T owner)
++        {
++            lock (sync)
++            {
++                T reserved;
++                return !saturated && owner != null && admissions.TryGetValue(uid, out reserved) &&
++                    object.ReferenceEquals(reserved, owner) && !cleanups.ContainsKey(uid) &&
++                    registry.TryAdd(uid, owner);
++            }
++        }
++
++        internal void EndAdmission(uint uid, T owner)
++        {
++            lock (sync)
++            {
++                T reserved;
++                if (admissions.TryGetValue(uid, out reserved) && object.ReferenceEquals(reserved, owner))
++                    admissions.Remove(uid);
++            }
++        }
++
++        internal bool TryBeginCleanup(uint uid, T owner)
++        {
++            lock (sync)
++            {
++                T registered;
++                if (uid == 0 || owner == null || !registry.TryGetValue(uid, out registered) ||
++                    !object.ReferenceEquals(registered, owner) || cleanups.ContainsKey(uid)) return false;
++                if (cleanups.Count >= capacity)
++                {
++                    // Never evict failed cleanup markers. Fail closed on exhaustion.
++                    saturated = true;
++                    return false;
++                }
++                cleanups.Add(uid, owner);
++                return true;
++            }
++        }
++
++        internal bool FinishCleanup(uint uid, T owner, bool success)
++        {
++            lock (sync)
++            {
++                T current;
++                if (owner == null || !cleanups.TryGetValue(uid, out current) ||
++                    !object.ReferenceEquals(current, owner)) return false;
++                if (success && !registry.ContainsKey(uid))
++                {
++                    cleanups.Remove(uid);
++                    return true;
++                }
++                cleanups[uid] = null; // failed: retain UID, not Player reference
++                return false;
++            }
++        }
++    }
++
++
+     public static class Kernel
+     {
+         private static int shutdownRequested;
+@@ -123,6 +212,7 @@ namespace Albetros.Game
+         public static double SkillRate = 15;
+         public static string ProgramTitle = "[Albetros] Game Server:";
+         public static readonly System.Collections.Concurrent.ConcurrentDictionary<uint, Player> Clients = new System.Collections.Concurrent.ConcurrentDictionary<uint, Player>();
++        internal static readonly SessionLifecycleFence<Player> SessionLifecycle = new SessionLifecycleFence<Player>(Clients, 4096);
+         public static Configuration Config;
+         public static DMapServer DmapHandler = new DMapServer();
+         public static Dictionary<uint, Map> Maps = new Dictionary<uint, Map>();
+diff --git a/Albetros.Game/Objects/Player.cs b/Albetros.Game/Objects/Player.cs
+index 4ad559c..7fd6d08 100644
+--- a/Albetros.Game/Objects/Player.cs
++++ b/Albetros.Game/Objects/Player.cs
+@@ -2109,7 +2109,10 @@ namespace Albetros.Game
+         {
+             if (!TryBeginDisconnect(ref disconnectStarted)) return false;
+             if (!OwnsSession()) { CleanupStep("socket", () => Client.Close()); return false; }
+-            bool complete = true;
++            uint cleanupUid = UID;
++            bool fenced = Kernel.SessionLifecycle.TryBeginCleanup(cleanupUid, this);
++            bool complete = fenced;
++            if (!fenced) Console.WriteLine("SESSION_CLEANUP_FENCE_FAIL");
+             try
+             {
+                 lock (persistenceGate)
+@@ -2195,6 +2198,8 @@ namespace Albetros.Game
+                     if (Client.Connected) throw new InvalidOperationException("Session socket still connected");
+                 });
+             }
++            if (fenced)
++                complete = Kernel.SessionLifecycle.FinishCleanup(cleanupUid, this, complete);
+             Console.WriteLine(complete ? "SESSION_CLEANUP_STEPS_PASS" : "SESSION_CLEANUP_STEPS_FAIL");
+             return complete;
+         }
+@@ -3056,9 +3061,13 @@ namespace Albetros.Game
+         }
+         public void Login()
+         {
++            uint admissionUid = UID;
++            if (!Kernel.SessionLifecycle.TryBeginAdmission(admissionUid, this)) { Client.Close(); return; }
++            try
++            {
+             if (Database.PullLogin(this))
+             {
+-                if (!Kernel.Clients.TryAdd(this.UID, this)) { Client.Close(); return; }
++                if (!Kernel.SessionLifecycle.TryPublish(admissionUid, this)) { Client.Close(); return; }
+                 Database.UpdateOnline();
+                 if (this.Health < 1) this.Health = 1;
+                 this.Send(PlayerInfoPacket.CreateForClient(this));
+@@ -3074,6 +3083,8 @@ namespace Albetros.Game
+             }
+             else
+                 Disconnect(false);
++            }
++            finally { Kernel.SessionLifecycle.EndAdmission(admissionUid, this); }
+         }
+         public bool Create(CreatePlayerPacket packet)
+         {
+diff --git a/Albetros.Game/Packet/PacketHandler.cs b/Albetros.Game/Packet/PacketHandler.cs
+index 831442f..9f372db 100644
+--- a/Albetros.Game/Packet/PacketHandler.cs
++++ b/Albetros.Game/Packet/PacketHandler.cs
+@@ -1605,6 +1605,14 @@ namespace Albetros.Game
+                                     user.Client.Close();
+                                     return;
+                                 }
++                                if (!Kernel.SessionLifecycle.TryBeginAdmission(authenticatedUid, user))
++                                {
++                                    user.TraceHandshake("session_admission_rejected");
++                                    user.Client.Close();
++                                    return;
++                                }
++                                try
++                                {
+                                 user.TraceHandshake("handoff_accepted");
+                                 user.UID = authenticatedUid;
+ 
+@@ -1616,7 +1624,7 @@ namespace Albetros.Game
+                                 {
+                                     if (!RecoverNativeDeathOnLogin(user)) { Console.WriteLine("NATIVE_DEATH_RELOG_REJECTED"); user.Client.Close(); return; }
+                                     if (!ValidateWorldSpawn(user)) { Console.WriteLine("WORLD_SPAWN_REJECTED"); user.Client.Close(); return; }
+-                                    if (!Kernel.Clients.TryAdd(user.UID, user)) { user.Client.Close(); return; }
++                                    if (!Kernel.SessionLifecycle.TryPublish(authenticatedUid, user)) { user.Client.Close(); return; }
+                                     Database.UpdateOnline();
+                                     var response = new TalkPacket("SYSTEM", "ALLUSERS", "ANSWER_OK", string.Empty, 0xffffff, ChatType.Entrance);
+                                     user.Send(response);
+@@ -1639,7 +1647,7 @@ namespace Albetros.Game
+                                 else if (New_Role.Contains(user.UID))
+                                 {
+                                     New_Role.Remove(user.UID);
+-                                    if (!Kernel.Clients.TryAdd(user.UID, user)) { user.Client.Close(); return; }
++                                    if (!Kernel.SessionLifecycle.TryPublish(authenticatedUid, user)) { user.Client.Close(); return; }
+                                     var response = new TalkPacket("SYSTEM", "ALLUSERS", "ANSWER_OK", string.Empty, 0xffffff, ChatType.Entrance);
+                                     user.Send(response);
+                                     Database.UpdateOnline();
+@@ -1665,6 +1673,8 @@ namespace Albetros.Game
+                                     var response = new TalkPacket("SYSTEM", "ALLUSERS", "NEW_ROLE", string.Empty, 0xffffff, ChatType.Entrance);
+                                     user.Send(response);
+                                 }
++                                }
++                                finally { Kernel.SessionLifecycle.EndAdmission(authenticatedUid, user); }
+                                 break;
+                             }
+                         //case 1052://login request
