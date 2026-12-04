@@ -1,0 +1,171 @@
+diff --git a/Albetros.Game/Handlers/Commands.cs b/Albetros.Game/Handlers/Commands.cs
+index 4b2d0b6..0a9b997 100644
+--- a/Albetros.Game/Handlers/Commands.cs
++++ b/Albetros.Game/Handlers/Commands.cs
+@@ -1056,10 +1056,44 @@ namespace Albetros.Game
+             });
+             return true;
+         }
++        internal static bool TryNativeMapCommand(string[] data, out ushort x, out ushort y, out uint map)
++        {
++            x = 0; y = 0; map = 0;
++            return data != null && data.Length == 4 &&
++                ushort.TryParse(data[1], NumberStyles.None, CultureInfo.InvariantCulture, out x) &&
++                ushort.TryParse(data[2], NumberStyles.None, CultureInfo.InvariantCulture, out y) &&
++                uint.TryParse(data[3], NumberStyles.None, CultureInfo.InvariantCulture, out map) &&
++                map > 0 && map <= Int32.MaxValue;
++        }
++
+         private static bool Command_ChangeMap(Player user, string[] data)
+         {
++            if (user.UsesNative5987Game)
++            {
++                if (user.Permission < PlayerPermission.Helper)
++                {
++                    user.SendSystemMsg("You do not have permission to use /map.");
++                    Console.WriteLine("NATIVE_MAP_COMMAND result=permission_denied uid={0}", user.UID);
++                    return false;
++                }
++                ushort x, y; uint map;
++                if (!TryNativeMapCommand(data, out x, out y, out map))
++                {
++                    user.SendSystemMsg("Usage: /map X Y MapID");
++                    return false;
++                }
++                if (!user.TryNativeCommandTeleport(map, x, y))
++                {
++                    user.SendSystemMsg("Teleport rejected: invalid destination or character state.");
++                    Console.WriteLine("NATIVE_MAP_COMMAND result=rejected uid={0} map={1} x={2} y={3}", user.UID, map, x, y);
++                    return false;
++                }
++                user.SendSystemMsg("Teleport successful.");
++                Console.WriteLine("NATIVE_MAP_COMMAND result=accepted uid={0} map={1} x={2} y={3}", user.UID, user.MapID, user.X, user.Y);
++                return true;
++            }
+             if (user.Permission < PlayerPermission.Helper) return false;
+-            user.ChangeMap(ushort.Parse(data[1]), ushort.Parse(data[2]), uint.Parse(data[3]));            
++            user.ChangeMap(ushort.Parse(data[1]), ushort.Parse(data[2]), uint.Parse(data[3]));
+             return true;
+         }
+         private static bool Command_TestNpc(Player user, string[] data)
+diff --git a/Albetros.Game/Objects/Player.cs b/Albetros.Game/Objects/Player.cs
+index cf908d3..8801f34 100644
+--- a/Albetros.Game/Objects/Player.cs
++++ b/Albetros.Game/Objects/Player.cs
+@@ -1985,6 +1985,25 @@ namespace Albetros.Game
+             }
+         }
+ 
++        internal bool TryNativeCommandTeleport(uint map, ushort x, ushort y)
++        {
++            lock (persistenceGate)
++            {
++                if (!UsesNative5987Game || !FinishedLogin || !OwnsSession() || !Alive ||
++                    Permission < PlayerPermission.Helper || Map == null ||
++                    System.Threading.Volatile.Read(ref disconnectStarted) != 0) return false;
++                DMapLoader.DMap destination;
++                if (map == 0 || map > Int32.MaxValue ||
++                    !Kernel.DmapHandler.Maps.TryGetValue((int)map, out destination) ||
++                    destination == null || x >= destination.Width || y >= destination.Height ||
++                    !destination.Check(x, y)) return false;
++                if (!ChangeMap(x, y, map)) return false;
++                UpdateBroadcastSet(true);
++                CleanupStep("native_command_teleport_save", SaveCore);
++                return true;
++            }
++        }
++
+         internal bool TryTranslateNative(Point destination)
+         {
+             lock (persistenceGate)
+diff --git a/Albetros.Game/Packet/PacketHandler.cs b/Albetros.Game/Packet/PacketHandler.cs
+index b74bc42..164a071 100644
+--- a/Albetros.Game/Packet/PacketHandler.cs
++++ b/Albetros.Game/Packet/PacketHandler.cs
+@@ -2727,7 +2727,7 @@ namespace Albetros.Game
+                                     {
+                                         bool away;
+                                         if (user.FinishedLogin && DataPacket.TryDecodeNativeAway(packet, user.UID, out away))
+-                                            SetNativeAway(away);
++                                            SetNativeAway(away && user.Alive);
+                                         return;
+                                     }
+                                     if (packet.Length >= 26 && BitConverter.ToUInt16(packet, 24) == 137)
+diff --git a/LocalStartup/Deploy-Native5987-AwayMap-Away30.cmd b/LocalStartup/Deploy-Native5987-AwayMap-Away30.cmd
+new file mode 100644
+index 0000000..945ac88
+--- /dev/null
++++ b/LocalStartup/Deploy-Native5987-AwayMap-Away30.cmd
+@@ -0,0 +1,9 @@
++@echo off
++setlocal
++cd /d "%~dp0"
++powershell.exe -NoProfile -Command "$ErrorActionPreference='Stop'; if(Get-Process -Name 'Conquer','Albetros.Game','Albetros.Login','StartAlbetros*' -ErrorAction SilentlyContinue){throw 'Close clients and stop existing launcher normally first'}; if(Get-NetTCPConnection -State Listen -LocalPort 5816,9959,9960 -ErrorAction SilentlyContinue){throw 'Target ports are still busy'}"
++if errorlevel 1 exit /b 1
++powershell.exe -NoProfile -ExecutionPolicy Bypass -File ".\Set-Native5987-AwayTest.ps1" -Mode Test
++if errorlevel 1 exit /b 1
++call ".\Deploy-Native5987-AwayMap.cmd"
++exit /b %errorlevel%
+\ No newline at end of file
+diff --git a/LocalStartup/Deploy-Native5987-AwayMap.cmd b/LocalStartup/Deploy-Native5987-AwayMap.cmd
+new file mode 100644
+index 0000000..33f435c
+--- /dev/null
++++ b/LocalStartup/Deploy-Native5987-AwayMap.cmd
+@@ -0,0 +1,7 @@
++@echo off
++setlocal
++cd /d "D:\CQ GPT\Albetros1.1 source\LocalStartup"
++powershell.exe -NoProfile -Command "$ErrorActionPreference='Stop'; $r='D:\CQ GPT\Albetros1.1 source'; $b=Join-Path $r 'Albetros.Game\Native5987-AwayMap-20261204'; $src=Join-Path $b 'Build\Albetros.Game.exe'; $dst=Join-Path $r 'Albetros.Game\bin\Debug\Albetros.Game.exe'; $old='A027C33F5186C00E06889050E7E1E51771FD5EF1E4ABD115A33DDFAB1E5564CB'; $new='405296DCF985021FFBB7C5626160828153776CB764D7F5A2CF38F31B7A8CB9E8'; if((Get-Process -Name 'Albetros.Game','Albetros.Login','StartAlbetros*' -ErrorAction SilentlyContinue) -or (Get-NetTCPConnection -State Listen -LocalPort 5816,9959,9960 -ErrorAction SilentlyContinue)){throw 'Stop existing Albetros launcher with Enter before deploying.'}; if((Get-FileHash -LiteralPath $src).Hash -ne $new -or (Get-FileHash -LiteralPath (Join-Path $b 'Albetros.Game.exe')).Hash -ne $old){throw 'Artifact or backup hash mismatch'}; $current=(Get-FileHash -LiteralPath $dst).Hash; if($current -ne $old -and $current -ne $new){throw 'Unexpected installed executable'}; try { $mapSrc=Join-Path $b 'Native5987Maps'; $mapDst=Join-Path $r 'Albetros.Game\bin\Debug\Native5987Maps'; $pins=@{'ini\GameMap.dat'='D41B4C335F184C219F8F86A2D7E22903F1F7DD99008FEFED94A0DAFF1586201F';'map\smap\1002.smap'='C454D719FFBAE85C8B974BE8C7CF10762EE1072F60592B3E4ECCF14E79B9E5BA'}; foreach($f in $pins.Keys){$a=Join-Path $mapSrc $f; $z=Join-Path $mapDst $f; if((Get-FileHash -LiteralPath $a).Hash -ne $pins[$f]){throw 'Map candidate hash mismatch'}; if(Test-Path -LiteralPath $z){if((Get-FileHash -LiteralPath $z).Hash -ne $pins[$f]){throw 'Unexpected native map asset; not overwritten'}}else{New-Item -ItemType Directory -Path (Split-Path $z) -Force|Out-Null; Copy-Item -LiteralPath $a -Destination $z};if((Get-FileHash -LiteralPath $z).Hash -ne $pins[$f]){throw 'Map deployment hash mismatch'}}; if($current -eq $old){Copy-Item -LiteralPath $src -Destination $dst -Force}; if((Get-FileHash -LiteralPath $dst).Hash -ne $new){throw 'Deployment hash mismatch'}; & '.\StartAlbetros.Native5987.AwayMap.exe' --private-check 169.254.68.168 --native5987 Champions_EU 520; if($LASTEXITCODE -ne 0){throw 'Private preflight failed'}; Write-Host 'DEPLOYMENT_PASS'} catch {if($current -eq $old){Copy-Item -LiteralPath (Join-Path $b 'Albetros.Game.exe') -Destination $dst -Force}; throw}"
++if errorlevel 1 exit /b 1
++StartAlbetros.Native5987.AwayMap.exe --private 169.254.68.168 --native5987 Champions_EU 520
++exit /b %errorlevel%
+diff --git a/LocalStartup/Program.Native5987.cs b/LocalStartup/Program.Native5987.cs
+index a2a5f83..633ca0a 100644
+--- a/LocalStartup/Program.Native5987.cs
++++ b/LocalStartup/Program.Native5987.cs
+@@ -12,7 +12,7 @@ using MySql.Data.MySqlClient;
+ partial class Program {
+  const string Db="albetros_recovery_task02_20261129", User="albetros_recovery_local";
+  const string Runtime=@"D:\CQ GPT\Albetros1.1 source";
+- const string GameHash="A027C33F5186C00E06889050E7E1E51771FD5EF1E4ABD115A33DDFAB1E5564CB";
++ const string GameHash="405296DCF985021FFBB7C5626160828153776CB764D7F5A2CF38F31B7A8CB9E8";
+  const string LoginHash="C70758B6BF2749F0EFBE90A7B7D4CD6AC7372CDBE817C0FE7E3A240F94B719C0";
+  const string CoreHash="039CE0925E2B49C3B93003420F7D78B460356E24379025A3C2618662CA2B5394";
+  const string ConfigHash="633A3C821F418DEC30E17C889818185D4E233C91A634ACAA4C76AA34AE0D868A";
+diff --git a/LocalStartup/Set-Native5987-AwayTest.ps1 b/LocalStartup/Set-Native5987-AwayTest.ps1
+index 6925fdc..7ce070e 100644
+--- a/LocalStartup/Set-Native5987-AwayTest.ps1
++++ b/LocalStartup/Set-Native5987-AwayTest.ps1
+@@ -3,17 +3,17 @@ $ErrorActionPreference='Stop'
+ $p='D:\CQ GPT\conqer clients\-NewGeneration-\ini\Info.ini'
+ $backup=$p+'.before-away30-test-20261204'
+ $normal='9A8B962F947174EE93260F533D35FD3A9855F772310DD732BED54BEA54F152BA'
+-$test='D24BCA6C8E1B826D69417551975CD8BF85F17555650259EBBB70F2C90932CB80'
++$test='E8D73C04C2006DDAE71871576143E31485B1929352F0001A5D9B0F6A815FB0D6'
+ if((Get-FileHash -LiteralPath $backup).Hash -ne $normal){throw 'Backup hash mismatch'}
+ $current=(Get-FileHash -LiteralPath $p).Hash
+-if($current -ne $normal -and $current -ne $test){throw 'Unexpected Info.ini; no overwrite'}
++if($current -ne $normal -and $current -ne $test -and $current -ne 'D24BCA6C8E1B826D69417551975CD8BF85F17555650259EBBB70F2C90932CB80'){throw 'Unexpected Info.ini; no overwrite'}
+ $enc=[Text.Encoding]::GetEncoding(28591)
+ $original=[IO.File]::ReadAllBytes($backup)
+ if($Mode -eq 'Test'){
+   $t=$enc.GetString($original)
+   $rx='(?m)^(\[TempLeave\]\r?\nTimeMilliSec=)900000(?=\r?$)'
+   if([regex]::Matches($t,$rx).Count -ne 1){throw 'Idle section mismatch'}
+-  $bytes=$enc.GetBytes([regex]::Replace($t,$rx,'130000'))
++  $bytes=$enc.GetBytes($t.Replace('TimeMilliSec=900000','TimeMilliSec=30000'))
+   $target=$test
+   $ms=30000
+ }else{
+@@ -23,6 +23,10 @@ if($Mode -eq 'Test'){
+ }
+ $sha=[Security.Cryptography.SHA256]::Create()
+ if([BitConverter]::ToString($sha.ComputeHash($bytes)).Replace('-','') -ne $target){throw 'Candidate hash mismatch'}
++$decoded=$enc.GetString($bytes)
++$pattern='(?m)^\[TempLeave\]\r?\nTimeMilliSec='+$ms+'(?=\r?$)'
++if([regex]::Matches($decoded,$pattern).Count -ne 1){throw 'Candidate idle section/value missing'}
++if([regex]::Matches($decoded,'(?m)^\[TempLeave\]\s*$').Count -ne 1){throw 'Duplicate or absent idle section'}
+ if($CheckOnly){Write-Output "AWAY_CONFIG_PRECHECK_PASS timeout_ms=$ms";exit 0}
+ if(Get-Process -Name Conquer -ErrorAction SilentlyContinue){throw 'Close all Conquer clients normally first'}
+ if($current -ne $target){
