@@ -1,0 +1,652 @@
+diff --git a/Albetros.Game/Calculations/Attack/Costs.cs b/Albetros.Game/Calculations/Attack/Costs.cs
+index 6028dd7..6a9214f 100644
+--- a/Albetros.Game/Calculations/Attack/Costs.cs
++++ b/Albetros.Game/Calculations/Attack/Costs.cs
+@@ -43,6 +43,21 @@ namespace Albetros.Game.Calculations
+                 return true;
+             if (user.Map.ID == 1039)
+                 return true;
++            var native = user as Player;
++            if (native != null && native.UsesNative5987Game)
++            {
++                if (!native.CanAcceptSessionInput() || !native.Alive ||
++                    user.Mana < spell.UseMana || user.Stamina < spell.UseStamina) return false;
++                if (spell.UseArrows > 0)
++                {
++                    if (native.Equipment.WeaponL == null || native.Equipment.WeaponL.CurrentDura < spell.UseArrows)
++                    { native.ReloadArrows(); return false; }
++                    if (!native.TryConsumeNativeArrows((uint)spell.UseArrows)) return false;
++                }
++                user.Mana -= spell.UseMana;
++                user.Stamina -= spell.UseStamina;
++                return true;
++            }
+             bool success = true;
+             if (spell.UseMana > 0)
+                 if (user.Mana >= spell.UseMana)
+diff --git a/Albetros.Game/Database/Database.cs b/Albetros.Game/Database/Database.cs
+index 540316c..5af45dd 100644
+--- a/Albetros.Game/Database/Database.cs
++++ b/Albetros.Game/Database/Database.cs
+@@ -217,8 +217,15 @@ namespace Albetros.Game
+             internal readonly uint Uid;
+             internal readonly ushort From, To;
+             internal readonly ushort? Durability;
++            internal readonly bool Delete;
++            internal readonly uint Type;
++            internal readonly ushort Amount;
+             internal ItemPositionMove(uint uid, ushort from, ushort to, ushort? durability = null)
+-            { Uid = uid; From = from; To = to; Durability = durability; }
++            { Uid = uid; From = from; To = to; Durability = durability; Delete = false; Type = 0; Amount = 0; }
++            // Only server-owned removal, never a decoded position or sentinel from the wire.
++            internal ItemPositionMove(Structures.ItemInfo item)
++            { Uid = item.UniqueID; From = item.Location; To = 0; Durability = item.CurrentDura;
++              Delete = true; Type = item.StaticID; Amount = item.Amount; }
+         }
+ 
+         internal static bool IsItemEquipmentPosition(ushort position)
+@@ -238,23 +245,53 @@ namespace Albetros.Game
+         // All inputs must originate from the authoritative owner, not wire data.
+         internal static bool ValidItemPositionPlan(IDictionary<uint, ushort> rows, ItemPositionMove[] moves)
+         {
+-            if (rows == null || moves == null || moves.Length < 1 || moves.Length > 2 ||
++            if (rows == null || moves == null || moves.Length < 1 || moves.Length > 24 ||
+                 rows.Count > 488) return false;
+             var final = new Dictionary<uint, ushort>(rows);
+             var seen = new HashSet<uint>();
++            bool gearSwap = moves.Any(m => !m.Delete && m.From != 0 && m.To != 0);
++            int deletes = moves.Count(m => m.Delete);
++            if (gearSwap && deletes != 0) return false;
+             foreach (var move in moves)
+             {
+                 ushort old;
+                 if (move.Uid == 0 || !seen.Add(move.Uid) ||
+                     !final.TryGetValue(move.Uid, out old) || old != move.From ||
+-                    move.From == move.To || !IsItemStoragePosition(move.From) ||
+-                    !IsItemStoragePosition(move.To) ||
+-                    (move.From != 0 && move.To != 0)) return false;
++                    !IsItemStoragePosition(move.From)) return false;
++                if (move.Delete)
++                {
++                    if ((move.From != 0 && !IsItemEquipmentPosition(move.From)) ||
++                        move.Type == 0 || !move.Durability.HasValue || move.To != 0) return false;
++                    final.Remove(move.Uid);
++                    continue;
++                }
++                if (move.From == move.To || !IsItemStoragePosition(move.To)) return false;
++                if (gearSwap)
++                {
++                    ushort main = Math.Min(move.From, move.To), alt = Math.Max(move.From, move.To);
++                    if (main < 1 || main > 12 || alt != main + 20) return false;
++                }
++                else if (move.From != 0 && move.To != 0) return false;
+                 final[move.Uid] = move.To;
+             }
+-            if (moves.Length == 2 &&
+-                (!IsItemEquipmentPosition(moves[0].From == 0 ? moves[0].To : moves[0].From) ||
+-                 moves[0].From != moves[1].To || moves[0].To != moves[1].From)) return false;
++            if (!gearSwap)
++            {
++                if (moves.Length > 2 || deletes > 1) return false;
++                if (moves.Length == 2)
++                {
++                    if (deletes == 1)
++                    {
++                        var removed = moves.Single(m => m.Delete);
++                        var incoming = moves.Single(m => !m.Delete);
++                        // Empty left-hand arrow replacement, not a general delete+transfer.
++                        if (removed.From != 5 || removed.Durability != 0 ||
++                            !Calculations.Items.IsArrow(removed.Type) || incoming.From != 0 || incoming.To != 5)
++                            return false;
++                    }
++                    else if (!IsItemEquipmentPosition(moves[0].From == 0 ? moves[0].To : moves[0].From) ||
++                        moves[0].From != moves[1].To || moves[0].To != moves[1].From) return false;
++                }
++            }
+             var counts = new Dictionary<ushort, int>();
+             foreach (var row in final)
+             {
+@@ -284,7 +321,7 @@ namespace Albetros.Game
+             uint owner, ItemPositionMove[] moves, Func<bool> ownsSession)
+         {
+             if (connection == null || owner == 0 || moves == null ||
+-                moves.Length < 1 || moves.Length > 2 || ownsSession == null || !ownsSession())
++                moves.Length < 1 || moves.Length > 24 || ownsSession == null || !ownsSession())
+                 return ItemMoveResult.Rejected;
+             moves = (ItemPositionMove[])moves.Clone();
+             System.Data.IDbTransaction transaction = null;
+@@ -329,14 +366,22 @@ namespace Albetros.Game
+                         BindItemParameter(command, "@to", move.To);
+                         if (move.Durability.HasValue)
+                             BindItemParameter(command, "@dura", move.Durability.Value);
+-                        command.CommandText = move.Durability.HasValue
+-                            ? "UPDATE Items SET Position=@to,Dura=@dura WHERE Owner=@owner AND UID=@uid AND Position=@from"
++                        if (move.Delete)
++                        {
++                            BindItemParameter(command, "@type", move.Type);
++                            BindItemParameter(command, "@amount", move.Amount);
++                            command.CommandText = "DELETE FROM Items WHERE Owner=@owner AND UID=@uid AND Position=@from" +
++                                " AND ID=@type AND Amount=@amount AND Dura=@dura AND Free=0 AND Locked=0 AND Suspicious=0";
++                        }
++                        else command.CommandText = move.Durability.HasValue
++                            ? "UPDATE Items SET Position=@to WHERE Owner=@owner AND UID=@uid AND Position=@from AND Dura=@dura"
+                             : "UPDATE Items SET Position=@to WHERE Owner=@owner AND UID=@uid AND Position=@from";
+                         if (command.ExecuteNonQuery() != 1)
+                             throw new InvalidOperationException("Item position write conflict");
+-                        command.CommandText = "SELECT COUNT(*) FROM Items WHERE Owner=@owner AND UID=@uid AND Position=@to" +
++                        command.CommandText = move.Delete ? "SELECT COUNT(*) FROM Items WHERE Owner=@owner AND UID=@uid" :
++                            "SELECT COUNT(*) FROM Items WHERE Owner=@owner AND UID=@uid AND Position=@to" +
+                             (move.Durability.HasValue ? " AND Dura=@dura" : "");
+-                        if (Convert.ToInt64(command.ExecuteScalar()) != 1L)
++                        if (Convert.ToInt64(command.ExecuteScalar()) != (move.Delete ? 0L : 1L))
+                             throw new InvalidOperationException("Item position readback conflict");
+                     }
+                 }
+@@ -835,7 +880,7 @@ namespace Albetros.Game
+         // Dura is the persisted column in the existing Items schema.
+         // An unchanged value is successful only after reading the same owner row.
+         internal static ItemMoveResult ExecuteOwnedDurabilityWrite(System.Data.IDbConnection connection,
+-            uint owner, uint uid, ushort position, ushort durability, Func<bool> owns)
++            uint owner, uint uid, ushort position, ushort durability, Func<bool> owns, ushort? expected = null)
+         {
+             if (connection == null || owner == 0 || uid == 0 || !IsItemEquipmentPosition(position) ||
+                 owns == null || !owns()) return ItemMoveResult.Rejected;
+@@ -861,8 +906,9 @@ namespace Albetros.Game
+                     const string predicate = " WHERE Owner=@owner AND UID=@uid AND Position=@position";
+                     c.CommandText = "SELECT Dura FROM Items" + predicate + " FOR UPDATE";
+                     row = c.ExecuteScalar();
+-                    if (row == null || row == DBNull.Value)
+-                        throw new InvalidOperationException("Missing equipped item");
++                    if (row == null || row == DBNull.Value ||
++                        (expected.HasValue && Convert.ToUInt16(row) != expected.Value))
++                        throw new InvalidOperationException("Missing or stale equipped item");
+                     if (Convert.ToUInt16(row) != durability)
+                     {
+                         BindItemParameter(c, "@dura", durability);
+diff --git a/Albetros.Game/Handlers/Attack/Handler.cs b/Albetros.Game/Handlers/Attack/Handler.cs
+index d921101..c4f77fc 100644
+--- a/Albetros.Game/Handlers/Attack/Handler.cs
++++ b/Albetros.Game/Handlers/Attack/Handler.cs
+@@ -1261,6 +1261,17 @@ namespace Albetros.Game
+                 if (user is Player)
+                 {
+                     Player role = user as Player;
++                    if (role.UsesNative5987Game)
++                    {
++                        if (!role.CanAcceptSessionInput() || !role.Alive || role.Equipment.WeaponR == null ||
++                            Calculations.Movement.Distance(user, targ) > 15) { role.AttackPacket = null; return; }
++                        if (role.Equipment.WeaponL == null || role.Equipment.WeaponL.CurrentDura == 0)
++                        { role.ReloadArrows(); return; }
++                        if (!Calculations.Items.IsArrow(role.Equipment.WeaponL.StaticID)) return;
++                        if (role.MapID != 1039 && !role.TryConsumeNativeArrows(1)) return;
++                    }
++                    else
++                    {
+                     if (role.Equipment.WeaponL == null)
+                     { role.ReloadArrows(); return; }
+                     if (!Calculations.Items.IsArrow(role.Equipment.WeaponL.StaticID))
+@@ -1280,8 +1291,9 @@ namespace Albetros.Game
+                         user.Send(Packet.ItemInfoPacket.Create(role.Equipment.WeaponL, 3));
+                     }                   
+                     if (Calculations.Movement.Distance(user, targ) > 15)
+-                    { role.AttackPacket = null; return; }                    
+-                } 
++                    { role.AttackPacket = null; return; }
++                    }
++                }
+                
+ 
+                 uint dmg = (uint)Calculations.Damage.ArcherDamage(null, user, targ);
+diff --git a/Albetros.Game/Kernel.cs b/Albetros.Game/Kernel.cs
+index b03a94b..4f49ac6 100644
+--- a/Albetros.Game/Kernel.cs
++++ b/Albetros.Game/Kernel.cs
+@@ -141,6 +141,18 @@ namespace Albetros.Game
+             return false;
+         }
+         internal static void ExitWorldActivity() { worldGate.ExitReadLock(); }
++        // Combat can originate death drops or ammo reloads; acquire the existing
++        // upgradeable boundary before entering callbacks, never upgrade a read lock.
++        internal static bool TryEnterCombatActivity()
++        {
++            if (ShutdownRequested || worldGate.IsReadLockHeld || worldGate.IsWriteLockHeld ||
++                worldGate.IsUpgradeableReadLockHeld) return false;
++            worldGate.EnterUpgradeableReadLock();
++            if (!ShutdownRequested) return true;
++            worldGate.ExitUpgradeableReadLock();
++            return false;
++        }
++        internal static void ExitCombatActivity() { worldGate.ExitUpgradeableReadLock(); }
+         internal static bool ExclusiveItemWorldBoundaryHeld
+         {
+             get { return worldGate.IsWriteLockHeld && !ShutdownRequested; }
+diff --git a/Albetros.Game/Objects/Player.cs b/Albetros.Game/Objects/Player.cs
+index 55ddca1..9104d19 100644
+--- a/Albetros.Game/Objects/Player.cs
++++ b/Albetros.Game/Objects/Player.cs
+@@ -118,6 +118,7 @@ namespace Albetros.Game
+ 
+         public void ReloadArrows()
+         {
++            if (UsesNative5987Game) { Equipment.TryReloadNativeArrows(); return; }
+             var toReload = FindItemIDInInventory(1050002);
+             if (toReload != null)
+             {
+@@ -477,8 +478,20 @@ namespace Albetros.Game
+         {
+             if (UsesNative5987Game)
+             {
+-                if (Equipment.Garment != null && !Equipment.Garment.Unequip(this)) return;
+-                _disguiseGarment = null;
++                // Cosmetic overlay only: keep the durable garment and its stats equipped.
++                if (!FinishedLogin || !CanAcceptSessionInput() || (ID != 0 &&
++                    (!Kernel.Itemtypes.ContainsKey(ID) || Calculations.Items.ItemPosition(ID) != ItemLocation.Garment))) return;
++                if (ID == 0) _disguiseGarment = null;
++                else
++                {
++                    var overlay = new Structures.ItemInfo(ID);
++                    overlay.Location = (ushort)ItemLocation.Garment;
++                    _disguiseGarment = overlay;
++                    Send(Packet.ItemInfoPacket.Create(overlay, 1));
++                }
++                Equipment.ShowOthersGear(ItemLocation.Garment);
++                Equipment.DisplayGears();
++                return;
+             }
+             else
+             {
+@@ -2510,19 +2523,20 @@ namespace Albetros.Game
+         // A future exclusive dispatch must build and publish the plan while
+         // holding this boundary. The existing read-locked receive path cannot use it.
+         internal Database.ItemMoveResult CommitNativeItemPositionPlan(
+-            Func<Database.ItemPositionMove[]> buildPlan, Action publish)
++            Func<Database.ItemPositionMove[]> buildPlan, Action publish, bool deathRemoval = false)
+         {
+             if (!Kernel.ExclusiveItemWorldBoundaryHeld || buildPlan == null || publish == null)
+                 return Database.ItemMoveResult.Rejected;
+             lock (persistenceGate)
+             {
+                 Func<bool> owns = () => Kernel.ExclusiveItemWorldBoundaryHeld &&
+-                    UsesNative5987Game && FinishedLogin && Alive && Map != null &&
++                    UsesNative5987Game && FinishedLogin && (deathRemoval ? !Alive && ContainsFlag1(Effect1.Dead) : Alive) && Map != null &&
+                     OwnsSession() && CanAcceptSessionInput() && Trade == null &&
+                     (Shop == null || !Shop.Vending);
+                 if (!owns()) return Database.ItemMoveResult.Rejected;
+                 var plan = buildPlan();
+-                if (plan == null) return Database.ItemMoveResult.Rejected;
++                if (plan == null || (deathRemoval && (plan.Length != 1 || !plan[0].Delete)))
++                    return Database.ItemMoveResult.Rejected;
+                 Database.ItemMoveResult result;
+                 try
+                 {
+@@ -2634,6 +2648,47 @@ namespace Albetros.Game
+         }
+ 
+ 
++        internal bool TryConsumeNativeArrows(uint count)
++        {
++            if (count == 0 || count > ushort.MaxValue) return false;
++            bool consumed = false, uncertain = false;
++            Action execute = () =>
++            {
++                lock (persistenceGate)
++                {
++                    var item = Equipment.WeaponL;
++                    Func<bool> owns = () => Kernel.ExclusiveItemWorldBoundaryHeld && UsesNative5987Game &&
++                        FinishedLogin && Alive && Map != null && OwnsSession() && CanAcceptSessionInput() &&
++                        Trade == null && (Shop == null || !Shop.Vending) && item != null &&
++                        item.Location == (ushort)ItemLocation.WeaponL && object.ReferenceEquals(Equipment.WeaponL, item);
++                    if (!owns() || !Calculations.Items.IsArrow(item.StaticID) || item.CurrentDura < count) return;
++                    ushort old = item.CurrentDura, next = (ushort)(old - count);
++                    Database.ItemMoveResult result;
++                    try
++                    {
++                        var cs = new MySql.Data.MySqlClient.MySqlConnectionStringBuilder((string)MySqlHandler.Connections.Argument);
++                        cs.ConnectionTimeout = 5;
++                        using (var c = new MySql.Data.MySqlClient.MySqlConnection(cs.ConnectionString))
++                            result = Database.ExecuteOwnedDurabilityWrite(c, UID, item.UniqueID, item.Location, next, owns, old);
++                    }
++                    catch (Exception) { result = Database.ItemMoveResult.Indeterminate; }
++                    if (result == Database.ItemMoveResult.Committed)
++                    {
++                        if (owns() && item.CurrentDura == old)
++                        { item.CurrentDura = next; consumed = true; }
++                        else result = Database.ItemMoveResult.Indeterminate;
++                    }
++                    if (result == Database.ItemMoveResult.Indeterminate)
++                    { System.Threading.Interlocked.Exchange(ref itemPositionUncertain, 1); uncertain = true; }
++                    if (consumed) Send(ItemInfoPacket.Create(item, 3));
++                }
++            };
++            if (Kernel.ExclusiveItemWorldBoundaryHeld) execute();
++            else if (!Kernel.TryRunExclusiveItemMutation(execute)) return false;
++            if (uncertain) Disconnect(false);
++            return consumed;
++        }
++
+         private bool SaveOwnedNativeWeaponDurability()
+         {
+             lock (persistenceGate)
+@@ -2652,7 +2707,7 @@ namespace Albetros.Game
+                     cs.ConnectionTimeout = 5;
+                     using (var c = new MySql.Data.MySqlClient.MySqlConnection(cs.ConnectionString))
+                         result = Database.ExecuteOwnedDurabilityWrite(c, UID, item.UniqueID,
+-                            item.Location, item.CurrentDura, owns);
++                            item.Location, item.CurrentDura, owns, item.CurrentDura);
+                 }
+                 catch (Exception) { result = Database.ItemMoveResult.Indeterminate; }
+                 if (result == Database.ItemMoveResult.Indeterminate)
+@@ -3058,8 +3113,101 @@ namespace Albetros.Game
+           
+             DropItems(killer);
+         }
++        // Existing position owner commits deletion before the map can publish a ground object.
++        internal bool TryNativeGroundDrop(Structures.ItemInfo item, uint lootOwner, bool deathRemoval)
++        {
++            if (item == null) return false;
++            bool done = false;
++            var result = Database.ItemMoveResult.Rejected;
++            Action execute = () =>
++            {
++                var map = Map;
++                if (map == null || (deathRemoval ? Alive : !Alive) || item.Free || item.Locked || item.Suspicious ||
++                    object.ReferenceEquals(item, _disguiseGarment) || !item.ItemtypeData.HasValue) return;
++                var loc = item.Location;
++                var point = Calculations.Movement.FindItemLoc(this);
++                if (!Kernel.Maps.ContainsKey(map.ID)) return;
++                var groundMap = Kernel.Maps[map.ID];
++                if (!object.ReferenceEquals(map, groundMap) || !Calculations.Movement.ItemCheck(map, point)) return;
++                result = CommitNativeItemPositionPlan(() =>
++                {
++                    Structures.ItemInfo owned;
++                    if (!object.ReferenceEquals(Map, map) || item.Location != loc) return null;
++                    if (loc == 0)
++                    {
++                        if (!Inventory.TryGetValue(item.UniqueID, out owned) || !object.ReferenceEquals(owned, item)) return null;
++                    }
++                    else if (!deathRemoval || !Database.IsItemEquipmentPosition(loc) ||
++                        !object.ReferenceEquals(Equipment.GetItemBySlot((ItemLocation)loc), item)) return null;
++                    return new[] { new Database.ItemPositionMove(item) };
++                }, () =>
++                {
++                    if (loc == 0)
++                    {
++                        if (!Inventory.Remove(item.UniqueID)) throw new InvalidOperationException("Ground drop inventory changed");
++                    }
++                    else
++                    {
++                        if (!object.ReferenceEquals(Equipment.GetItemBySlot((ItemLocation)loc), item))
++                            throw new InvalidOperationException("Ground drop equipment changed");
++                        Equipment.SetSlot(null, (ItemLocation)loc);
++                    }
++                    item.Location = 0;
++                }, deathRemoval);
++                if (result != Database.ItemMoveResult.Committed) return;
++                // Map insertion is not durable. Never recreate the deleted owner row on publication error.
++                try
++                {
++                    var ground = new GroundItem(item, (ushort)point.X, (ushort)point.Y, groundMap, lootOwner);
++                    SendToScreen(Packet.GroundItem.Create(ground, 1), true);
++                    Send(new ItemPacket { Id = item.UniqueID, Action = ItemAction.Remove });
++                    if (loc != 0)
++                    {
++                        Recalculate();
++                        Equipment.ShowOthersGear((ItemLocation)loc);
++                        Equipment.DisplayGears();
++                    }
++                    done = true;
++                }
++                catch (Exception)
++                {
++                    System.Threading.Interlocked.Exchange(ref itemPositionUncertain, 1);
++                    result = Database.ItemMoveResult.Indeterminate;
++                    Console.WriteLine("NATIVE_GROUND_PUBLICATION_FAILED uid={0} item={1}", UID, item.UniqueID);
++                }
++            };
++            if (Kernel.ExclusiveItemWorldBoundaryHeld) execute();
++            else if (!Kernel.TryRunExclusiveItemMutation(execute)) return false;
++            if (result == Database.ItemMoveResult.Indeterminate) Disconnect(false);
++            return done;
++        }
++
+         public void DropItems(Entity killer)
+         {
++            if (UsesNative5987Game)
++            {
++                if (Map == null || MapID == 700 || !Kernel.CQMAP.ContainsKey(MapID)) return;
++                var mp = Kernel.CQMAP[MapID];
++                uint lootOwner = killer is Player ? killer.UID : 0;
++                if (!mp.ContainsFlag(MapTypeFlags.PkField))
++                    foreach (var item in Inventory.Values.ToArray())
++                    {
++                        if (!CanAcceptSessionInput()) return;
++                        if (Calculations.Damage.PercentSuccess(15)) TryNativeGroundDrop(item, lootOwner, true);
++                    }
++                if (Map.ID == 2060 || mp.ContainsFlag(MapTypeFlags.GuildMap) || mp.ContainsFlag(MapTypeFlags.PkGame) ||
++                    mp.ContainsFlag(MapTypeFlags.PrisonMap) || !(killer is Player)) return;
++                int chance = ContainsFlag1(Effect1.BlackName) ? 35 : ContainsFlag1(Effect1.RedName) ? 20 : 0;
++                if (chance == 0) return;
++                for (int i = 1; i <= (int)ItemLocation.Steed; i++)
++                {
++                    if (!CanAcceptSessionInput()) return;
++                    var item = Equipment.GetItemBySlot((ItemLocation)i);
++                    if (item != null && Calculations.Damage.PercentSuccess(chance))
++                        TryNativeGroundDrop(item, lootOwner, true);
++                }
++                return;
++            }
+             if (MapID == 700)
+                 return;
+             if (Kernel.CQMAP.ContainsKey(MapID))
+diff --git a/Albetros.Game/Structures/Equipment.cs b/Albetros.Game/Structures/Equipment.cs
+index 879def0..49e6067 100644
+--- a/Albetros.Game/Structures/Equipment.cs
++++ b/Albetros.Game/Structures/Equipment.cs
+@@ -1,4 +1,5 @@
+ using System;
++using System.Linq;
+ using Albetros.Core.Enum;
+ 
+ namespace Albetros.Game
+@@ -413,12 +414,71 @@ namespace Albetros.Game
+                 return result == Database.ItemMoveResult.Committed;
+             }
+ 
++            // Server-originated reload: replace an empty quiver without an intermediate inventory row.
++            internal bool TryReloadNativeArrows()
++            {
++                if (Owner == null || !Owner.UsesNative5987Game) return false;
++                var result = Database.ItemMoveResult.Rejected;
++                Action execute = () =>
++                {
++                    ItemInfo old = null, next = null;
++                    bool deleteOld = false;
++                    result = Owner.CommitNativeItemPositionPlan(() =>
++                    {
++                        old = WeaponL;
++                        if (old != null && (!Calculations.Items.IsArrow(old.StaticID) ||
++                            old.Location != (ushort)ItemLocation.WeaponL || Owner.Inventory.ContainsKey(old.UniqueID))) return null;
++                        next = Owner.Inventory.Values.Where(i => i.Location == 0 && i.CurrentDura > 0 &&
++                            (i.StaticID == 1050000 || i.StaticID == 1050001 || i.StaticID == 1050002) &&
++                            i.ItemtypeData.HasValue && NativeEquipSlotAllowed(i, ItemLocation.WeaponL))
++                            .OrderByDescending(i => i.StaticID).ThenByDescending(i => i.CurrentDura)
++                            .ThenBy(i => i.UniqueID).FirstOrDefault();
++                        deleteOld = old != null && old.CurrentDura == 0 && !old.Free && !old.Locked && !old.Suspicious;
++                        if (next == null && !deleteOld) return null;
++                        var moves = new System.Collections.Generic.List<Database.ItemPositionMove>();
++                        if (old != null)
++                            moves.Add(deleteOld ? new Database.ItemPositionMove(old) :
++                                new Database.ItemPositionMove(old.UniqueID, 5, 0, old.CurrentDura));
++                        if (next != null) moves.Add(new Database.ItemPositionMove(next.UniqueID, 0, 5, next.CurrentDura));
++                        return moves.ToArray();
++                    }, () =>
++                    {
++                        if (!object.ReferenceEquals(WeaponL, old)) throw new InvalidOperationException("Arrow slot changed");
++                        if (next != null && !Owner.Inventory.Remove(next.UniqueID)) throw new InvalidOperationException("Arrow inventory changed");
++                        if (old != null)
++                        {
++                            old.Location = 0;
++                            if (!deleteOld) Owner.Inventory.Add(old.UniqueID, old);
++                        }
++                        if (next != null) next.Location = 5;
++                        SetSlot(next, ItemLocation.WeaponL);
++                    });
++                    if (result != Database.ItemMoveResult.Committed) return;
++                    if (old != null)
++                    {
++                        Owner.Send(new Packet.ItemPacket { Id = old.UniqueID, Action = ItemAction.Unequip, Data1Low = 5 });
++                        if (deleteOld) Owner.Send(new Packet.ItemPacket { Id = old.UniqueID, Action = ItemAction.Remove });
++                        else Owner.Send(Packet.ItemInfoPacket.Create(old, 1));
++                    }
++                    if (next != null) Owner.Send(new Packet.ItemPacket { Id = next.UniqueID, Action = ItemAction.Equip, Data1Low = 5 });
++                    Owner.Recalculate();
++                    ShowOthersGear(ItemLocation.WeaponL);
++                    DisplayGears();
++                };
++                if (Kernel.ExclusiveItemWorldBoundaryHeld) execute();
++                else if (!Kernel.TryRunExclusiveItemMutation(execute)) return false;
++                if (result == Database.ItemMoveResult.Indeterminate) Owner.Disconnect(false);
++                return result == Database.ItemMoveResult.Committed;
++            }
++
+             private bool NativeEquipSlotAllowed(ItemInfo item, ItemLocation loc)
+             {
+                 if (Owner.Map == null || Owner.Map.ID == 2060 || Owner.Map.ID == 700 ||
+                     !Calculations.Items.CanEquip(Owner, item)) return false;
+                 // Alternate slots share the corresponding main slot's item category.
+                 var baseSlot = (ushort)loc >= 21 ? (ItemLocation)((ushort)loc - 20) : loc;
++                // Existing IsArrow range uses seven-digit IDs, unlike TypeOfItem's classifier.
++                if (Calculations.Items.IsArrow(item.StaticID)) return baseSlot == ItemLocation.WeaponL;
+                 var expected = Calculations.Items.ItemPosition(item.StaticID);
+                 if (expected == ItemLocation.Inventory) return false;
+                 if (baseSlot == ItemLocation.WeaponL)
+@@ -649,9 +709,66 @@ namespace Albetros.Game
+             }
+             #endregion
+             #region Swap Gears
++            // Existing alternate pairs are moved together, not through intermediate inventory.
++            internal bool TrySwapNativeGear()
++            {
++                var result = Database.ItemMoveResult.Rejected;
++                Action execute = () =>
++                {
++                    var slots = new System.Collections.Generic.Dictionary<ushort, ItemInfo>();
++                    result = Owner.CommitNativeItemPositionPlan(() =>
++                    {
++                        if (Owner._disguiseGarment != null) return null;
++                        var moves = new System.Collections.Generic.List<Database.ItemPositionMove>();
++                        for (ushort main = 1; main <= 12; main++)
++                        {
++                            ushort alt = (ushort)(main + 20);
++                            var a = GetItemBySlot((ItemLocation)main);
++                            var b = GetItemBySlot((ItemLocation)alt);
++                            if (b == null) continue; // original swap selects populated alternate slots
++                            if (b.Location != alt || !b.ItemtypeData.HasValue || !NativeEquipSlotAllowed(b, (ItemLocation)main) ||
++                                Owner.Inventory.ContainsKey(b.UniqueID)) return null;
++                            if (a != null && (a.Location != main || !a.ItemtypeData.HasValue ||
++                                !NativeEquipSlotAllowed(a, (ItemLocation)alt) || Owner.Inventory.ContainsKey(a.UniqueID))) return null;
++                            slots.Add(main, a); slots.Add(alt, b);
++                            moves.Add(new Database.ItemPositionMove(b.UniqueID, alt, main, b.CurrentDura));
++                            if (a != null) moves.Add(new Database.ItemPositionMove(a.UniqueID, main, alt, a.CurrentDura));
++                        }
++                        if (moves.Count == 0) return null;
++                        // Cross-slot two-hand/offhand and skill eligibility require separate native qualification.
++                        var right = slots.ContainsKey(24) ? slots[24] : WeaponR;
++                        var left = slots.ContainsKey(25) ? slots[25] : WeaponL;
++                        if (right != null && left != null && Calculations.Items.IsTwoHand(right.StaticID) &&
++                            !Calculations.Items.IsArrow(left.StaticID)) return null;
++                        return moves.ToArray();
++                    }, () =>
++                    {
++                        foreach (var s in slots)
++                            if (!object.ReferenceEquals(GetItemBySlot((ItemLocation)s.Key), s.Value))
++                                throw new InvalidOperationException("Swap state changed");
++                        foreach (var s in slots)
++                        {
++                            ushort dst = (ushort)(s.Key > 20 ? s.Key - 20 : s.Key + 20);
++                            if (s.Value != null) s.Value.Location = dst;
++                            SetSlot(s.Value, (ItemLocation)dst);
++                        }
++                    });
++                    if (result != Database.ItemMoveResult.Committed) return;
++                    foreach (var s in slots)
++                        if (s.Value != null) Owner.Send(new Packet.ItemPacket { Id = s.Value.UniqueID, Action = ItemAction.Equip, Data1Low = s.Value.Location });
++                    Owner.Recalculate();
++                    ShowOthersGear(ItemLocation.Head);
++                    DisplayGears();
++                };
++                if (Kernel.ExclusiveItemWorldBoundaryHeld) execute();
++                else if (!Kernel.TryRunExclusiveItemMutation(execute)) return false;
++                if (result == Database.ItemMoveResult.Indeterminate) Owner.Disconnect(false);
++                return result == Database.ItemMoveResult.Committed;
++            }
++
+             public void SwapGear()
+             {
+-                if (Owner.UsesNative5987Game) return;
++                if (Owner.UsesNative5987Game) { TrySwapNativeGear(); return; }
+                 //We do NOT unequip items.. Only swap them and update database
+                 for (ushort I = 21; I <= (ushort)ItemLocation.ALTSteed; I++)
+                 {
+diff --git a/Albetros.Game/Threads/Attack.cs b/Albetros.Game/Threads/Attack.cs
+index c3d3c82..053482f 100644
+--- a/Albetros.Game/Threads/Attack.cs
++++ b/Albetros.Game/Threads/Attack.cs
+@@ -13,7 +13,7 @@ namespace Albetros.Game.Threads
+         DateTime seedReset = DateTime.Now;
+             while (true)
+             {
+-                if (!Kernel.TryEnterWorldActivity()) break;
++                if (!Kernel.TryEnterCombatActivity()) break;
+                 try
+                 {
+                     if (Kernel.Clients.Count > 0)
+@@ -29,7 +29,7 @@ namespace Albetros.Game.Threads
+                     }
+                 }
+                 catch { }
+-                finally { Kernel.ExitWorldActivity(); }
++                finally { Kernel.ExitCombatActivity(); }
+                 Thread.Sleep(150);
+             }
+         }
+diff --git a/Albetros.Game/Threads/Monster.cs b/Albetros.Game/Threads/Monster.cs
+index f00deb7..8239005 100644
+--- a/Albetros.Game/Threads/Monster.cs
++++ b/Albetros.Game/Threads/Monster.cs
+@@ -39,7 +39,7 @@ namespace Albetros.Game
+         {
+             while (true)
+             {
+-                if (!Kernel.TryEnterWorldActivity()) break;
++                if (!Kernel.TryEnterCombatActivity()) break;
+                 try
+                 {
+                     if (Kernel.ActiveMonsters.Count > 0)
+@@ -129,7 +129,7 @@ namespace Albetros.Game
+                         }
+                 }
+                 catch (Exception P) { Console.WriteLine(P); }
+-                finally { Kernel.ExitWorldActivity(); }
++                finally { Kernel.ExitCombatActivity(); }
+                 Thread.Sleep(400);
+             }
+         }
+@@ -139,7 +139,7 @@ namespace Albetros.Game
+         {
+             while (true)
+             {
+-                if (!Kernel.TryEnterWorldActivity()) break;
++                if (!Kernel.TryEnterCombatActivity()) break;
+                 try
+                 {
+                     if(Kernel.ActiveMonsters.Count > 0)
+@@ -292,7 +292,7 @@ namespace Albetros.Game
+                     }
+                 }
+                 catch (Exception P) { Console.WriteLine(P); }
+-                finally { Kernel.ExitWorldActivity(); }
++                finally { Kernel.ExitCombatActivity(); }
+                 Thread.Sleep(150);
+             }
+         } 
