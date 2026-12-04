@@ -1,0 +1,25 @@
+diff --git a/Albetros.Game/Objects/Monster.cs b/Albetros.Game/Objects/Monster.cs
+index 1813f13..38e07db 100644
+--- a/Albetros.Game/Objects/Monster.cs
++++ b/Albetros.Game/Objects/Monster.cs
+@@ -470,18 +470,13 @@ namespace Albetros.Game
+                              where I is Player && (I as Player).FinishedLogin
+                              select I;
+ 
+-                if (toSend.Count() < 0)
+-                    return;
++                // Snapshot once; disconnected observers must not abort the broadcast.
+                 foreach (ILocatableObject i in toSend.ToArray())
+                 {
+                     Player role = i as Player;
+                     if (role != null )
+                     {
+-                        if (!role.Client.Connected)
+-                        {
+-                            Map.Remove(role, false);
+-                            return;
+-                        }
++                        if (role.Client == null || !role.Client.Connected) continue;
+                         if(role.FinishedLogin)
+                         role.Send(data.UnsafeClone());
+                     }
