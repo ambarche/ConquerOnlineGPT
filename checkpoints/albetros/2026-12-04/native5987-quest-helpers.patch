@@ -1,0 +1,187 @@
+diff --git a/Albetros.Game/Database/Database.cs b/Albetros.Game/Database/Database.cs
+index 2a7c897..5085ff1 100644
+--- a/Albetros.Game/Database/Database.cs
++++ b/Albetros.Game/Database/Database.cs
+@@ -58,8 +58,12 @@ namespace Albetros.Game
+             MySqlCommand c1 = new MySqlCommand(MySqlCommandType.INSERT);
+             c1.Insert("ChatLogging").Insert("Sender",pack.Speaker).Insert("Receiver", pack.Hearer).Insert("Msg",pack.Words).Insert("ChatType", (uint)pack.Type).Insert("Time", DateTime.Now.ToString()).Execute(); 
+         }
++        // No external vote receipt or atomic EXP + receipt settlement is qualified.
++        // This is a fixed source gate, not a configuration switch.
++        internal static bool VoteSettlementQualified { get { return false; } }
+         public static void Voted(Player user)
+         {
++            if(!VoteSettlementQualified) return;
+             user.GainExpBall(600, true);
+             string usrIP = ((IPEndPoint)(user.Client.RemoteEndPoint)).Address.ToString();
+ 
+@@ -70,6 +74,7 @@ namespace Albetros.Game
+         }
+         public static bool CanVote(Player user)
+         {
++            if(!VoteSettlementQualified) return false;
+             DateTime LastVote = DateTime.Parse("8/9/2010 8:26:10 AM");
+             MySqlCommand command = new MySqlCommand(MySqlCommandType.SELECT);
+             command.Select("vote2").Where("ip", ((IPEndPoint)user.Client.RemoteEndPoint).Address.ToString());
+diff --git a/Albetros.Game/Handlers/Npc.cs b/Albetros.Game/Handlers/Npc.cs
+index 8582142..529f8f5 100644
+--- a/Albetros.Game/Handlers/Npc.cs
++++ b/Albetros.Game/Handlers/Npc.cs
+@@ -105,6 +105,8 @@ namespace Albetros.Game
+                 case 8589: return "B6574AF3391679DC3417D0DF8647B197E10DD331EF8DCD54CE06319DDFEFE1CC";
+                 case 10054: return "D08B2FB007EF569E7E73FB08C2A07D9F57FAFF1B3AA06FCA0F4F36E87BE28FEB";
+                 case 600075: return "F5EF68320E8DF0DC60190F8B6E8E690EACF25ECBE13589BCAC346C472E33BDE9";
++                case 31: return "565EF05F92EA15862B04A40C0D3B1FB8942D33F21D436FA69FD12A918FB81E0D";
++                case 390: return "B98ADC3DDDB0EA1553F71EF0660B27669CCEE8E99A70C0CB6B26729B8CF3CDEB";
+                 case 5: return "2C52D1D129B4F552A4496D11DB854E2CD246B4CA189972D81FF5BE11009184FD";
+                 case 10003: return "E282C2947251F245B0838E00F6A10FDE2ADDC7603F5D142B59219AA0183307AF";
+                 case 10002: return "BDB1645270215EAE03F7F615BF5B2D67F39652BC6C67CF994F5075DD3AD5F6D7";
+@@ -195,6 +197,19 @@ namespace Albetros.Game
+             return Database.PaidNpcService.FreeTravelMenu(npc,option);
+         }
+ 
++        internal static bool UnqualifiedVoteNpc(uint npc)
++        {
++            return npc==123 && !Database.VoteSettlementQualified;
++        }
++        internal static bool NativeQuestMenu(uint npc,uint option)
++        {
++            return (npc==31 && option==0) || (npc==390 && (option==0 || option==1));
++        }
++        internal static bool NativeQuestHelperDenied(uint npc,uint option)
++        {
++            return npc==2005 || ((npc==31 || npc==390) && !NativeQuestMenu(npc,option));
++        }
++
+         public static void Npc(Player user, uint npcID, uint linkBack)
+         {
+             try
+@@ -219,6 +234,17 @@ namespace Albetros.Game
+                     return;
+                 }
+ 
++                if (UnqualifiedVoteNpc(npcID) ||
++                    (user.UsesNative5987Game && NativeQuestHelperDenied(npcID,linkBack)))
++                {
++                    if(linkBack!=255)
++                    {
++                        var unavailable=new NpcTalk(user,7);
++                        unavailable.AddTextLine("This service is not currently available.");
++                        unavailable.AddOption("Thanks",255);unavailable.SendFinal();
++                    }
++                    return;
++                }
+                 string code = "";
+                 string fileP = Application.StartupPath + @"\NPCs\" + npcID + ".npc";
+                 if (user.Lang != Language.enUS && user.Lang != Language.xxx)
+@@ -234,6 +260,12 @@ namespace Albetros.Game
+                         denied.AddTextLine("This exchange is not currently available.");
+                         denied.AddOption("Thanks", 255); denied.SendFinal(); return;
+                     }
++                    if(npcID==31 || npcID==390)
++                    {
++                        if(!NativeQuestMenu(npcID,linkBack))return;
++                        using(var questReader=new StreamReader(new MemoryStream(script)))code=questReader.ReadToEnd();
++                        goto RUNSCRIPT;
++                    }
+                     if(Database.PaidNpcService.IsFreeTravelNpc(npcID) || npcID==1152 || npcID==950 ||
+                         npcID==6297 || npcID==6701 || npcID==6702 || npcID==8588 || npcID==8589)
+                     {
+@@ -1273,6 +1305,7 @@ namespace Albetros.Game
+                     })); 
+                 scope.SetVariable("Voted", new Func<int>(delegate()
+                     {
++                        if(!Database.VoteSettlementQualified) return 0;
+                         Database.Voted(user);
+                         user.Send(new TalkPacket(ChatType.Center, "Thank you for voting!"));
+                         return 0;
+@@ -1481,18 +1514,22 @@ namespace Albetros.Game
+                         }));
+                     scope.SetVariable("AddItemID", new Func<uint, bool>(delegate(uint id)
+                     {
++                        if(user.UsesNative5987Game) return false;
+                         return user.AddItem(id);
+                     }));
+                     scope.SetVariable("AddItem", new Func<uint, byte, byte, byte, byte, byte, bool>(delegate(uint id, byte plus, byte bless, byte enchant, byte gem1, byte gem2)
+                     {
++                        if(user.UsesNative5987Game) return false;
+                         return user.AddItem(id, plus, bless, enchant, gem1, gem2);
+                     }));
+                     scope.SetVariable("AddItemsID", new Func<uint, int, bool>(delegate(uint id, int amount)
+                     {
++                        if(user.UsesNative5987Game) return false;
+                         return user.AddItems(id, amount);
+                     }));
+                     scope.SetVariable("AddItems", new Func<uint, byte, byte, byte, byte, byte, int, bool>(delegate(uint id, byte plus, byte bless, byte enchant, byte gem1, byte gem2, int amount)
+                     {
++                        if(user.UsesNative5987Game) return false;
+                         return user.AddItems(id, amount, plus, bless, enchant, gem1, gem2);
+                     }));
+                     scope.SetVariable("HasItem", new Func<uint, bool>(delegate(uint itemid)
+@@ -1505,10 +1542,12 @@ namespace Albetros.Game
+                     }));
+                     scope.SetVariable("RemoveItems", new Func<uint, int, bool>(delegate(uint itemid, int amount)
+                     {
++                        if(user.UsesNative5987Game) return false;
+                         return user.RemoveItem(itemid, amount);
+                     }));
+                     scope.SetVariable("MarriageIcon", new Func<int>(delegate()
+                     {
++                        if(user.UsesNative5987Game) return 0;
+                         DataPacket pack = new DataPacket();
+                         pack.Id = user.UID;
+                         pack.Data1 = 1067;
+@@ -1531,6 +1570,7 @@ namespace Albetros.Game
+                     }));
+                     scope.SetVariable("AddProf", new Func<ushort, ushort, uint, int>(delegate(ushort id, ushort level, uint exp)
+                     {
++                        if(user.UsesNative5987Game) return 0;
+                         user.AddProf(id, level, exp);
+                         return 0;
+                     }));
+@@ -1546,16 +1586,19 @@ namespace Albetros.Game
+                     }));
+                     scope.SetVariable("RemoveProf", new Func<ushort, int>(delegate(ushort id)
+                     {
++                        if(user.UsesNative5987Game) return 0;
+                         user.RemoveProf(id);
+                         return 0;
+                     }));
+                     scope.SetVariable("AddSkill", new Func<ushort, ushort, uint, int>(delegate(ushort id, ushort level, uint exp)
+                     {
++                        if(user.UsesNative5987Game) return 0;
+                         user.AddSkill(id, level, exp);
+                         return 0;
+                     }));
+                     scope.SetVariable("RemoveSkill", new Func<ushort, int>(delegate(ushort id)
+                     {
++                        if(user.UsesNative5987Game) return 0;
+                         user.RemoveSkill(id);
+                         return 0;
+                     }));
+diff --git a/Albetros.Game/Objects/Player.cs b/Albetros.Game/Objects/Player.cs
+index 7decb03..e5817cd 100644
+--- a/Albetros.Game/Objects/Player.cs
++++ b/Albetros.Game/Objects/Player.cs
+@@ -191,6 +191,8 @@ namespace Albetros.Game
+         #region Duelist
+         public void DuelistSession()
+         {
++            // Dynamic instance entry has no qualified atomic location/lifecycle owner.
++            if(UsesNative5987Game) return;
+             Stamina = MaxStamina;
+             Health = MaxHealth;
+             Map dyna = new Map(UID, 700);
+diff --git a/Albetros.Game/Packet/PacketHandler.cs b/Albetros.Game/Packet/PacketHandler.cs
+index 3372844..b9aa55f 100644
+--- a/Albetros.Game/Packet/PacketHandler.cs
++++ b/Albetros.Game/Packet/PacketHandler.cs
+@@ -2286,6 +2286,8 @@ namespace Albetros.Game
+                         #region 1134: Quest
+                         case 1134:
+                             {
++                                // Original handler is a diagnostic stub; no native quest wire or progression contract.
++                                if(user.UsesNative5987Game) break;
+                                 QuestPacket receive = ptr;
+                                 //Console.WriteLine("QuestPacket from {0}: {1} {2}", user.Character.Name, receive.Action, receive.Amount);
+                                 switch (receive.Action)
