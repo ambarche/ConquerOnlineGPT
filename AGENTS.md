@@ -319,3 +319,8 @@ Fresh code: this directory. Legacy references: `/workspace/work/reference`.
 Archive metadata: `/workspace/work/audit`. Scratch/tools: `/workspace/work/tools`.
 Do not include legacy binaries, credentials, user/account data or full clients in
 the fresh source package. Durable source changes and verification logs remain here.
+
+
+## Owner direction — cumulative Native5987 runtime QA (2026-12-04)
+
+For the Albetros Native5987 track, use the persistent [Runtime QA register](checkpoints/albetros/RUNTIME_QA.md). Each functional implementation must append stable runtime test IDs, prerequisites, expected outcomes, build/checkpoint identity and actual automated evidence. Present the cumulative outstanding interactive QA list with individual notes and general notes; on submission merge results into the register and commit. Keep earlier evidence and avoid repeated manual tests of confirmed functions. Continue permitted implementation while routine manual acceptance is deferred; perform full end-to-end acceptance on the integrated authorized build, then fix and retest affected failures. Candidates not integrated/deployed remain NOT_READY. Invalidate only tests impacted by changes, preserving history. Do not confuse fixtures/builds with runtime PASS. This QA scheduling rule does not change existing trust, containment, authorization, protocol or deployment gates. Mirror the register reference in local STATUS.md when available. End each functional checkpoint with a Continue control.
