@@ -1,0 +1,196 @@
+diff --git a/Albetros.Game/Objects/Player.cs b/Albetros.Game/Objects/Player.cs
+index 7fd6d08..32b006e 100644
+--- a/Albetros.Game/Objects/Player.cs
++++ b/Albetros.Game/Objects/Player.cs
+@@ -2497,6 +2497,14 @@ namespace Albetros.Game
+             if (UsesNative5987Game && !Exchanging && packet != null && packet.Length >= 4)
+             {
+                 ushort opcode = BitConverter.ToUInt16(packet, 2);
++                if (opcode == 1004 && FinishedLogin && packet.Length >= 12 &&
++                    TalkPacket.IsNativeGameplayChatOutput((ChatType)BitConverter.ToUInt32(packet, 8)))
++                {
++                    var now = DateTime.Now;
++                    packet = TalkPacket.EncodeNativeGameplayChat(packet, Native.timeGetTime(),
++                        (uint)(now.Hour * 100 + now.Minute));
++                    if (packet == null) return;
++                }
+                 if (opcode == 10017)
+                 {
+                     foreach (var frame in UpdatePacket.EncodeNativeUpdates(packet))
+diff --git a/Albetros.Game/Packet/PacketHandler.cs b/Albetros.Game/Packet/PacketHandler.cs
+index 9f372db..20fa1bf 100644
+--- a/Albetros.Game/Packet/PacketHandler.cs
++++ b/Albetros.Game/Packet/PacketHandler.cs
+@@ -498,46 +498,45 @@ namespace Albetros.Game
+                         #region 1004: Chat
+                         case 1004:
+                             {
+-                                if (user.UsesNative5987Game && (!NativeRegistered() || !user.FinishedLogin ||
+-                                    !TalkPacket.ValidNativeChatFrame(packet)))
++                                TalkPacket received;
++                                if (user.UsesNative5987Game)
+                                 {
+-                                    if (System.Threading.Interlocked.Increment(ref nativeChatRejectTraceCount) <= 16)
+-                                        Console.WriteLine("NATIVE_CHAT_REJECT len={0} count={1}", packet.Length,
+-                                            packet.Length > 24 ? packet[24] : 0);
+-                                    if (packet.Length >= 37 && nativeChatRejectTraceCount <= 16)
++                                    if (!NativeRegistered() || !user.FinishedLogin ||
++                                        !TalkPacket.TryDecodeNativeGameplayChat(packet, out received))
+                                     {
+-                                        var offsets = new System.Collections.Generic.List<int>();
+-                                        for (int k = 24; k <= Math.Min(40, packet.Length - 13); k++)
+-                                        {
+-                                            int pos = k + 1, count = packet[k], end = packet.Length - 8;
+-                                            if (count < 4 || count > 8) continue;
+-                                            bool valid = true;
+-                                            for (int i = 0; i < count; i++)
+-                                            {
+-                                                if (pos >= end) { valid = false; break; }
+-                                                int length = packet[pos++];
+-                                                if (length > end - pos || (i == 3 && length == 0)) { valid = false; break; }
+-                                                pos += length;
+-                                            }
+-                                            if (valid && end - pos <= 3) offsets.Add(k);
+-                                        }
+-                                        Console.WriteLine("NATIVE_CHAT_CANDIDATES countOffsets={0}", String.Join(",", offsets));
++                                        if (System.Threading.Interlocked.Increment(ref nativeChatRejectTraceCount) <= 16)
++                                            Console.WriteLine("NATIVE_CHAT_REJECT len={0} count={1}", packet.Length,
++                                                packet.Length > 28 ? packet[28] : 0);
++                                        return;
+                                     }
+-                                    return;
+-                                }
+-                                TalkPacket received = ptr;
+-                                if (user.UsesNative5987Game)
+-                                {
+                                     if (String.IsNullOrEmpty(received.Words)) return;
+                                     if (System.Threading.Interlocked.Increment(ref nativeChatTraceCount) <= 32)
+                                         Console.WriteLine("NATIVE_CHAT_RX type={0} slash={1}", (uint)received.Type, received.Words.StartsWith("/"));
+                                     received.Speaker = user.Name;
+                                     SetNativeAway(false);
++                                    if (received.Words.StartsWith("/"))
++                                    {
++                                        var command = received.Words.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
++                                        // Scope this repair to the reviewed existing /map handler.
++                                        // Other native commands require their own permission review.
++                                        if (command.Length != 0 && String.Equals(command[0], "/map", StringComparison.OrdinalIgnoreCase)
++                                            && received.Type == ChatType.Talk)
++                                        {
++                                            if (user.Permission == PlayerPermission.GM) Handler.HandleCommand(user, command);
++                                            else user.SendSystemMsg("You do not have permission to use /map.");
++                                        }
++                                        else user.SendSystemMsg("Command not available.");
++                                        break;
++                                    }
+                                 }
+-                                if (received.Words.StartsWith("/"))
++                                else
+                                 {
+-                                    Handler.HandleCommand(user, received.Words.Split(' '));
+-                                    break;
++                                    received = ptr;
++                                    if (received.Words.StartsWith("/"))
++                                    {
++                                        Handler.HandleCommand(user, received.Words.Split(' '));
++                                        break;
++                                    }
+                                 }
+ 
+                                 if (user.Health == 0 && received.Type != ChatType.Team) // ghost
+diff --git a/Albetros.Game/Packet/Strings/[1004] Talk.cs b/Albetros.Game/Packet/Strings/[1004] Talk.cs
+index 54727c8..9e0cb55 100644
+--- a/Albetros.Game/Packet/Strings/[1004] Talk.cs	
++++ b/Albetros.Game/Packet/Strings/[1004] Talk.cs	
+@@ -116,7 +116,91 @@ namespace Albetros.Game.Packet
+             return buffer;
+         }
+ 
+-        // Bound the existing pointer-based string reader.
++        // Native gameplay MsgTalk: pinned 5987 constructor/receiver uses a 28-byte
++        // fixed header, seven length-prefixed strings, and three zero padding bytes.
++        private static bool TryReadChatStrings(byte[] frame, int offset, int requiredCount, out byte[][] strings)
++        {
++            strings = null;
++            if (frame == null || frame.Length < offset + 1 + requiredCount + 3 + 8 ||
++                frame.Length > 1024 || System.BitConverter.ToUInt16(frame, 0) != frame.Length - 8 ||
++                System.BitConverter.ToUInt16(frame, 2) != 1004 || frame[offset] != requiredCount)
++                return false;
++            int end = frame.Length - 8, pos = offset + 1;
++            var values = new byte[requiredCount][];
++            for (int i = 0; i < requiredCount; i++)
++            {
++                if (pos >= end) return false;
++                int length = frame[pos++];
++                if (length > end - pos || (i == 3 && length == 0)) return false;
++                if ((i == 0 || i == 1 || i == 2 || i == 6) && length > 15) return false;
++                for (int j = 0; j < length; j++) if (frame[pos + j] == 0) return false;
++                values[i] = new byte[length];
++                System.Buffer.BlockCopy(frame, pos, values[i], 0, length);
++                pos += length;
++            }
++            if (end - pos != 3 || frame[pos] != 0 || frame[pos + 1] != 0 || frame[pos + 2] != 0)
++                return false;
++            strings = values;
++            return true;
++        }
++
++        internal static bool TryDecodeNativeGameplayChat(byte[] frame, out TalkPacket packet)
++        {
++            packet = new TalkPacket();
++            byte[][] strings;
++            if (!TryReadChatStrings(frame, 28, 7, out strings)) return false;
++            ChatType type = (ChatType)System.BitConverter.ToUInt16(frame, 12);
++            // Only these existing gameplay routes have been selected for this compatibility slice.
++            if (type != ChatType.Talk && type != ChatType.Whisper) return false;
++            packet.Color = System.BitConverter.ToUInt32(frame, 8);
++            packet.Type = type;
++            packet.Time = System.BitConverter.ToUInt32(frame, 16);
++            packet.StringPacker = new NetStringPacker(4);
++            for (int i = 0; i < 4; i++)
++                packet.StringPacker.SetString(i, System.Text.Encoding.Default.GetString(strings[i]));
++            // Never trust the client to assign character identity or portrait fields.
++            return true;
++        }
++
++        internal static bool IsNativeGameplayChatOutput(ChatType type)
++        {
++            return type == ChatType.Talk || type == ChatType.Whisper ||
++                type == ChatType.System || type == ChatType.Ghost;
++        }
++
++        internal static byte[] EncodeNativeGameplayChat(byte[] legacy, uint tick, uint clock)
++        {
++            byte[][] strings;
++            if (!TryReadChatStrings(legacy, 24, 4, out strings)) return null;
++            ChatType type = (ChatType)System.BitConverter.ToUInt32(legacy, 8);
++            if (!IsNativeGameplayChatOutput(type)) return null;
++            int size = 28 + 1 + 7 + 3 + 8;
++            foreach (var value in strings) size += value.Length;
++            if (size > 1024) return null;
++            var frame = new byte[size];
++            System.Buffer.BlockCopy(System.BitConverter.GetBytes((ushort)(size - 8)), 0, frame, 0, 2);
++            System.Buffer.BlockCopy(System.BitConverter.GetBytes((ushort)1004), 0, frame, 2, 2);
++            System.Buffer.BlockCopy(System.BitConverter.GetBytes(tick), 0, frame, 4, 4);
++            System.Buffer.BlockCopy(legacy, 4, frame, 8, 4);
++            System.Buffer.BlockCopy(System.BitConverter.GetBytes((ushort)type), 0, frame, 12, 2);
++            System.Buffer.BlockCopy(System.BitConverter.GetBytes(clock), 0, frame, 16, 4);
++            // Unknown ancillary/portrait semantics are not mapped from unverified fields.
++            // Zero is used for the ordinary text-only channels selected above.
++            frame[28] = 7;
++            int pos = 29;
++            foreach (var value in strings)
++            {
++                frame[pos++] = (byte)value.Length;
++                System.Buffer.BlockCopy(value, 0, frame, pos, value.Length);
++                pos += value.Length;
++            }
++            // Remaining three empty strings, three padding bytes and footer are zero.
++            // The existing transport owns the footer.
++            return frame;
++        }
++
++
++        // Historical legacy-layout validator; not the native gameplay wire contract.
+         internal static bool ValidNativeChatFrame(byte[] frame)
+         {
+             if (frame == null || frame.Length < 37 || frame.Length > 2048 ||
