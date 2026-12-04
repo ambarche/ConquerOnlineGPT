@@ -1,0 +1,420 @@
+diff --git a/Albetros.Game/Database/Database.cs b/Albetros.Game/Database/Database.cs
+index c1a4cc6..10ae06c 100644
+--- a/Albetros.Game/Database/Database.cs
++++ b/Albetros.Game/Database/Database.cs
+@@ -229,6 +229,8 @@ namespace Albetros.Game
+                     Created > 0 && Created <= DateTime.MaxValue.Ticks - TimeSpan.FromSeconds(50).Ticks &&
+                     Expires == Created + TimeSpan.FromSeconds(50).Ticks; }
+             }
++            internal bool CanBePublished(long now) { return Valid && now >= Created && now < Expires; }
++            internal bool CanExpire(long now) { return Valid && now >= Expires; }
+             internal bool CanClaim(uint owner, long now)
+             {
+                 return Valid && owner != 0 && now >= Created && now < Expires &&
+@@ -288,7 +290,9 @@ namespace Albetros.Game
+             c.CommandText = "UPDATE Items SET Owner=@owner WHERE Owner=0 AND Position=0 AND UID=@uid" +
+                 " AND ID=@type AND Amount=@amount AND Dura=@dura AND MaxDura=@maxDura AND Free=0 AND Locked=0 AND Suspicious=0" +
+                 " AND Plus=@plus AND Minus=@minus AND Enchant=@enchant AND Soc1=@soc1 AND Soc2=@soc2 AND Color=@color" +
+-                " AND Progress=@progress AND SocketProgress=@socketProgress";
++                " AND Progress=@progress AND SocketProgress=@socketProgress" +
++                " AND RefineryType=0 AND RefineryLevel=0 AND RefineryEffects=0 AND RefineryExpires=0" +
++                " AND NOT EXISTS (SELECT 1 FROM itemrefine f WHERE f.item_id=Items.UID)";
+             if (c.ExecuteNonQuery() != 1) throw new InvalidOperationException("Ground item claim conflict");
+             c.Parameters.Clear();
+             BindGroundReceipt(c, e);
+@@ -300,6 +304,202 @@ namespace Albetros.Game
+             if (Convert.ToInt64(c.ExecuteScalar()) != 0) throw new InvalidOperationException("Ground receipt consume readback");
+         }
+ 
++        private static volatile bool groundRecoveryReady;
++        internal static bool GroundRecoveryReady { get { return groundRecoveryReady; } }
++        private const string GroundPlainItem = "Owner=0 AND Position=0 AND Free=0 AND Locked=0 AND Suspicious=0" +
++            " AND RefineryType=0 AND RefineryLevel=0 AND RefineryEffects=0 AND RefineryExpires=0" +
++            " AND NOT EXISTS (SELECT 1 FROM itemrefine f WHERE f.item_id=Items.UID)";
++        private static bool GroundRecoverySchema(System.Data.IDbConnection connection)
++        {
++            if (connection.State != System.Data.ConnectionState.Open) connection.Open();
++            using (var c = connection.CreateCommand())
++            {
++                c.CommandTimeout = 5;
++                c.CommandText = "SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE()" +
++                    " AND LOWER(TABLE_NAME) IN ('items','grounditemescrow','itemrefine') AND ENGINE='InnoDB'";
++                return Convert.ToInt64(c.ExecuteScalar()) == 3;
++            }
++        }
++
++        internal static ItemMoveResult ExecuteGroundExpiry(System.Data.IDbConnection connection, GroundEscrow receipt, Func<long> clock)
++        {
++            if (connection == null || receipt == null || clock == null || !receipt.CanExpire(clock())) return ItemMoveResult.Rejected;
++            System.Data.IDbTransaction tx = null;
++            bool committing = false;
++            try
++            {
++                if (!GroundRecoverySchema(connection)) return ItemMoveResult.Rejected;
++                tx = connection.BeginTransaction(System.Data.IsolationLevel.Serializable);
++                using (var c = connection.CreateCommand())
++                {
++                    c.Transaction = tx;
++                    c.CommandTimeout = 5;
++                    BindGroundReceipt(c, receipt);
++                    c.CommandText = "SELECT ItemUID FROM GroundItemEscrow WHERE " + GroundReceiptPredicate + " FOR UPDATE";
++                    var uid = c.ExecuteScalar();
++                    if (uid == null || uid == DBNull.Value || Convert.ToUInt32(uid) != receipt.Uid || !receipt.CanExpire(clock()))
++                        throw new InvalidOperationException("Ground expiry receipt mismatch");
++                    c.Parameters.Clear();
++                    BindItemParameter(c, "@uid", receipt.Uid);
++                    c.CommandText = "SELECT UID FROM Items WHERE UID=@uid AND " + GroundPlainItem + " FOR UPDATE";
++                    uid = c.ExecuteScalar();
++                    if (uid == null || uid == DBNull.Value || Convert.ToUInt32(uid) != receipt.Uid)
++                        throw new InvalidOperationException("Ground expiry item mismatch or unsupported effect");
++                    // Delete the FK child first, then the exact unowned parent; rollback restores both.
++                    c.Parameters.Clear();
++                    BindGroundReceipt(c, receipt);
++                    c.CommandText = "DELETE FROM GroundItemEscrow WHERE " + GroundReceiptPredicate;
++                    if (c.ExecuteNonQuery() != 1) throw new InvalidOperationException("Ground expiry receipt write");
++                    c.Parameters.Clear();
++                    BindItemParameter(c, "@uid", receipt.Uid);
++                    c.CommandText = "DELETE FROM Items WHERE UID=@uid AND " + GroundPlainItem;
++                    if (c.ExecuteNonQuery() != 1) throw new InvalidOperationException("Ground expiry item write");
++                    c.CommandText = "SELECT COUNT(*) FROM Items WHERE UID=@uid";
++                    if (Convert.ToInt64(c.ExecuteScalar()) != 0) throw new InvalidOperationException("Ground expiry item readback");
++                    c.CommandText = "SELECT COUNT(*) FROM GroundItemEscrow WHERE ItemUID=@uid";
++                    if (Convert.ToInt64(c.ExecuteScalar()) != 0) throw new InvalidOperationException("Ground expiry receipt readback");
++                }
++                if (!receipt.CanExpire(clock())) throw new InvalidOperationException("Ground expiry clock changed");
++                committing = true;
++                tx.Commit();
++                return ItemMoveResult.Committed;
++            }
++            catch (Exception error)
++            {
++                Console.WriteLine("GROUND_EXPIRY_FAIL " + error.GetType().Name);
++                if (tx == null) return ItemMoveResult.Rejected;
++                try { tx.Rollback(); } catch { return ItemMoveResult.Indeterminate; }
++                return committing ? ItemMoveResult.Indeterminate : ItemMoveResult.Rejected;
++            }
++            finally { if (tx != null) try { tx.Dispose(); } catch { } }
++        }
++
++        // Keyset pages use the existing receipt UID, not a second durable index/queue.
++        private sealed class GroundRecoveryRow
++        {
++            internal GroundEscrow Receipt;
++            internal Structures.ItemInfo Item;
++        }
++        private static List<GroundRecoveryRow> ReadGroundPage(System.Data.IDbConnection connection, uint after, bool expiryOnly, long now)
++        {
++            var rows = new List<GroundRecoveryRow>();
++            using (var c = connection.CreateCommand())
++            {
++                c.CommandTimeout = 5;
++                c.CommandText = "SELECT e.ItemUID,e.SourceUID,e.MapID,e.X,e.Y,e.LootOwner,e.CreatedTicks,e.ExpiresTicks," +
++                    "i.ID,i.Amount,i.Dura,i.MaxDura,i.Plus,i.Minus,i.Enchant,i.Soc1,i.Soc2,i.Color,i.Progress,i.SocketProgress " +
++                    "FROM GroundItemEscrow e LEFT JOIN Items i ON i.UID=e.ItemUID AND i.Owner=0 AND i.Position=0" +
++                    " AND i.Free=0 AND i.Locked=0 AND i.Suspicious=0 AND i.RefineryType=0 AND i.RefineryLevel=0" +
++                    " AND i.RefineryEffects=0 AND i.RefineryExpires=0 AND NOT EXISTS (SELECT 1 FROM itemrefine f WHERE f.item_id=e.ItemUID)" +
++                    " WHERE e.ItemUID>@after" + (expiryOnly ? " AND e.ExpiresTicks<=@now" : "") +
++                    " ORDER BY e.ItemUID LIMIT " + (expiryOnly ? "1" : "128");
++                BindItemParameter(c, "@after", after);
++                if (expiryOnly) BindItemParameter(c, "@now", now);
++                using (var r = c.ExecuteReader())
++                {
++                    while (r.Read())
++                    {
++                        var e = new GroundEscrow(Convert.ToUInt32(r.GetValue(0)), Convert.ToUInt32(r.GetValue(1)),
++                            Convert.ToUInt32(r.GetValue(2)), Convert.ToUInt16(r.GetValue(3)), Convert.ToUInt16(r.GetValue(4)),
++                            Convert.ToUInt32(r.GetValue(5)), Convert.ToInt64(r.GetValue(6)), Convert.ToInt64(r.GetValue(7)));
++                        var row = new GroundRecoveryRow { Receipt = e };
++                        rows.Add(row);
++                        if (expiryOnly || !e.CanBePublished(now) || r.IsDBNull(8)) continue;
++                        row.Item = new Structures.ItemInfo {
++                            UniqueID = e.Uid, StaticID = Convert.ToUInt32(r.GetValue(8)), Location = 0,
++                            Amount = Convert.ToUInt16(r.GetValue(9)), CurrentDura = Convert.ToUInt16(r.GetValue(10)),
++                            MaximumDura = Convert.ToUInt16(r.GetValue(11)), Plus = Convert.ToByte(r.GetValue(12)),
++                            Bless = Convert.ToByte(r.GetValue(13)), Enchant = Convert.ToByte(r.GetValue(14)),
++                            Gem1 = Convert.ToByte(r.GetValue(15)), Gem2 = Convert.ToByte(r.GetValue(16)),
++                            Color = Convert.ToByte(r.GetValue(17)), Composition = Convert.ToUInt32(r.GetValue(18)),
++                            SocketProgress = Convert.ToUInt32(r.GetValue(19)) };
++                    }
++                }
++            }
++            return rows;
++        }
++
++        private static MySql.Data.MySqlClient.MySqlConnection OpenGroundConnection()
++        {
++            var cs = new MySql.Data.MySqlClient.MySqlConnectionStringBuilder((string)MySqlHandler.Connections.Argument);
++            cs.ConnectionTimeout = 5;
++            return new MySql.Data.MySqlClient.MySqlConnection(cs.ConnectionString);
++        }
++
++        // Only called before world threads/listener start; dynamic maps are not reconstructed.
++        internal static void RecoverGroundEscrow()
++        {
++            groundRecoveryReady = false;
++            try
++            {
++                using (var c = OpenGroundConnection())
++                {
++                    if (!GroundRecoverySchema(c)) { Console.WriteLine("GROUND_RECOVERY_SCHEMA_NOT_READY"); return; }
++                    uint after = 0;
++                    while (true)
++                    {
++                        var rows = ReadGroundPage(c, after, false, DateTime.UtcNow.Ticks);
++                        if (rows.Count == 0) break;
++                        foreach (var row in rows)
++                        {
++                            after = row.Receipt.Uid;
++                            if (!row.Receipt.CanBePublished(DateTime.UtcNow.Ticks)) continue;
++                            try
++                            {
++                                var item = row.Item;
++                                Structures.Itemtype type;
++                                if (item == null || item.Plus > 9 || !Kernel.Itemtypes.TryGetValue(item.StaticID, out type) ||
++                                    item.CurrentDura > item.MaximumDura || item.Amount > type.StackLimit)
++                                    throw new InvalidOperationException("Ground recovery item invalid");
++                                item.ItemtypeData = type;
++                                if (!item.ChangeAddition(item.Plus)) throw new InvalidOperationException("Ground recovery addition missing");
++                                Map map;
++                                uint id = row.Receipt.MapId;
++                                if (!Kernel.Maps.TryGetValue(id, out map))
++                                {
++                                    if (id > int.MaxValue || !Kernel.CQMAP.ContainsKey(id) || !Kernel.DmapHandler.Maps.ContainsKey((int)id))
++                                        throw new InvalidOperationException("Ground recovery map unavailable");
++                                    map = new Map(id, id);
++                                    if (!map.ValidLocation(new Albetros.Core.Space.Point(row.Receipt.X, row.Receipt.Y)))
++                                        throw new InvalidOperationException("Ground recovery location invalid");
++                                    Kernel.Maps.Add(id, map);
++                                }
++                                new GroundItem(item, row.Receipt.X, row.Receipt.Y, map, row.Receipt.LootOwner, row.Receipt);
++                            }
++                            catch (Exception error)
++                            {
++                                // Preserve the receipt for expiry/reconciliation, never duplicate or relocate it.
++                                Console.WriteLine("GROUND_RECOVERY_RETAINED item={0} reason={1}", row.Receipt.Uid, error.GetType().Name);
++                            }
++                        }
++                    }
++                    groundRecoveryReady = true;
++                }
++            }
++            catch (Exception error) { Console.WriteLine("GROUND_RECOVERY_FAIL " + error.GetType().Name); }
++        }
++
++        // Floor owner uses the existing world write boundary. One receipt per pass limits lock duration.
++        internal static uint SettleNextExpiredGround(uint after)
++        {
++            if (!GroundRecoveryReady || !Kernel.ExclusiveItemWorldBoundaryHeld) return after;
++            try
++            {
++                using (var c = OpenGroundConnection())
++                {
++                    if (!GroundRecoverySchema(c)) { groundRecoveryReady = false; return after; }
++                    var rows = ReadGroundPage(c, after, true, DateTime.UtcNow.Ticks);
++                    if (rows.Count == 0) return 0;
++                    var e = rows[0].Receipt;
++                    var result = ExecuteGroundExpiry(c, e, () => DateTime.UtcNow.Ticks);
++                    if (result != ItemMoveResult.Committed)
++                        Console.WriteLine("GROUND_EXPIRY_RETAINED item={0} result={1}", e.Uid, result);
++                    return e.Uid;
++                }
++            }
++            catch (Exception error) { Console.WriteLine("GROUND_EXPIRY_SCAN_FAIL " + error.GetType().Name); return after; }
++        }
++
+         internal struct ItemPositionMove
+         {
+             internal readonly uint Uid;
+@@ -423,8 +623,8 @@ namespace Albetros.Game
+                 {
+                     engine.CommandTimeout = 5;
+                     engine.CommandText = "SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND LOWER(TABLE_NAME) IN " +
+-                        (ground == null ? "('items','characters')" : "('items','characters','grounditemescrow')") + " AND ENGINE='InnoDB'";
+-                    if (Convert.ToInt64(engine.ExecuteScalar()) != (ground == null ? 2L : 3L)) return ItemMoveResult.Rejected;
++                        (ground == null ? "('items','characters')" : "('items','characters','grounditemescrow','itemrefine')") + " AND ENGINE='InnoDB'";
++                    if (Convert.ToInt64(engine.ExecuteScalar()) != (ground == null ? 2L : 4L)) return ItemMoveResult.Rejected;
+                 }
+                 transaction = connection.BeginTransaction(System.Data.IsolationLevel.Serializable);
+                 using (var command = connection.CreateCommand())
+@@ -463,7 +663,9 @@ namespace Albetros.Game
+                             BindItemParameter(command, "@amount", move.Amount);
+                             command.CommandText = (ground == null ? "DELETE FROM Items" : "UPDATE Items SET Owner=0,Position=0") +
+                                 " WHERE Owner=@owner AND UID=@uid AND Position=@from" +
+-                                " AND ID=@type AND Amount=@amount AND Dura=@dura AND Free=0 AND Locked=0 AND Suspicious=0";
++                                " AND ID=@type AND Amount=@amount AND Dura=@dura AND Free=0 AND Locked=0 AND Suspicious=0" +
++                                (ground == null ? "" : " AND RefineryType=0 AND RefineryLevel=0 AND RefineryEffects=0 AND RefineryExpires=0" +
++                                 " AND NOT EXISTS (SELECT 1 FROM itemrefine f WHERE f.item_id=Items.UID)");
+                         }
+                         else command.CommandText = move.Durability.HasValue
+                             ? "UPDATE Items SET Position=@to WHERE Owner=@owner AND UID=@uid AND Position=@from AND Dura=@dura"
+@@ -882,8 +1084,8 @@ namespace Albetros.Game
+                 {
+                     c.CommandTimeout = 5;
+                     c.CommandText = "SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND LOWER(TABLE_NAME) IN " +
+-                        (ground == null ? "('items','characters')" : "('items','characters','grounditemescrow')") + " AND ENGINE='InnoDB'";
+-                    if (Convert.ToInt64(c.ExecuteScalar()) != (ground == null ? 2 : 3)) return ItemMoveResult.Rejected;
++                        (ground == null ? "('items','characters')" : "('items','characters','grounditemescrow','itemrefine')") + " AND ENGINE='InnoDB'";
++                    if (Convert.ToInt64(c.ExecuteScalar()) != (ground == null ? 2 : 4)) return ItemMoveResult.Rejected;
+                     tx = connection.BeginTransaction(System.Data.IsolationLevel.Serializable);
+                     c.Transaction = tx;
+                     c.CommandText = "SELECT UID FROM Characters WHERE UID=@owner FOR UPDATE";
+diff --git a/Albetros.Game/Kernel.cs b/Albetros.Game/Kernel.cs
+index 4f49ac6..8c52907 100644
+--- a/Albetros.Game/Kernel.cs
++++ b/Albetros.Game/Kernel.cs
+@@ -359,6 +359,8 @@ namespace Albetros.Game
+                 MessageOfTheDay = ServerDatabase.Context.Messages.GetMessageSet(SystemMsgType.Login);
+                 AnnouncementMessage = ServerDatabase.Context.Messages.GetMessageSet(SystemMsgType.Announcement);               
+                 LoadDatabase();
++                if (String.Equals(Environment.GetEnvironmentVariable("ALBETROS_GAME_NATIVE5987"), "1", StringComparison.Ordinal))
++                    Database.RecoverGroundEscrow();
+ 
+                 #region IrcBot init
+ 
+diff --git a/Albetros.Game/Map.cs b/Albetros.Game/Map.cs
+index 3e38835..4421f12 100644
+--- a/Albetros.Game/Map.cs
++++ b/Albetros.Game/Map.cs
+@@ -180,8 +180,7 @@ namespace Albetros.Game
+                         var role = obj as GroundItem;
+                         {
+                             var players = from I in QueryScreen(role) where I is Player select I;
+-                            if (players.Count() < 1)
+-                                return true;
++                            // Ground objects must exist even when the map has no nearby players.
+                             foreach (Player user in players)
+                             {
+                                 if (user == null)
+diff --git a/Albetros.Game/Objects/GroundItem.cs b/Albetros.Game/Objects/GroundItem.cs
+index 58e27b7..43ce3be 100644
+--- a/Albetros.Game/Objects/GroundItem.cs
++++ b/Albetros.Game/Objects/GroundItem.cs
+@@ -13,19 +13,41 @@ namespace Albetros.Game
+     public class GroundItem : Core.Space.ILocatableObject, IUniqueObject
+     {
+         public GroundItem(Structures.ItemInfo info, ushort x, ushort y, Map map, uint owner)
++            : this(info, x, y, map, owner, null) { }
++
++        internal GroundItem(Structures.ItemInfo info, ushort x, ushort y, Map map, uint owner, Database.GroundEscrow escrow)
+         {
+             /////////Initialize/////////
+-            _uid = map.ItemCounter;
++            if (escrow != null)
++            {
++                if (!escrow.Valid || info == null || info.UniqueID != escrow.Uid || info.Location != 0 ||
++                    map.ID != escrow.MapId || map.DynamicID != map.ID || x != escrow.X || y != escrow.Y ||
++                    owner != escrow.LootOwner || !escrow.CanBePublished(DateTime.UtcNow.Ticks) ||
++                    !Calculations.Movement.ItemCheck(map, new Point(x, y)) ||
++                    map.Objects.OfType<GroundItem>().Any(g => g.Escrow != null && g.Escrow.Uid == escrow.Uid))
++                    throw new InvalidOperationException("Ground escrow publication precondition");
++                // Existing map UID allocator, but never publish over another map object.
++                for (int n = 0; n <= 100001; n++)
++                {
++                    uint candidate = map.ItemCounter;
++                    if (map.Search(candidate) == null) { _uid = candidate; break; }
++                }
++                if (_uid == 0) throw new InvalidOperationException("Ground UID exhausted");
++            }
++            else _uid = map.ItemCounter;
++            Escrow = escrow;
+             MoneyValue = 0;
+             IsCP = false;
+             _map = map;
+             _location = new Core.Space.Point(x, y);
+             Information = info;
+             OwnerID = owner;
+-            DroppedAt = DateTime.Now;
+-            RemoveAt = DateTime.Now.AddSeconds(50);
++            DroppedAt = escrow == null ? DateTime.Now : new DateTime(escrow.Created, DateTimeKind.Utc).ToLocalTime();
++            RemoveAt = escrow == null ? DateTime.Now.AddSeconds(50) : new DateTime(escrow.Expires, DateTimeKind.Utc).ToLocalTime();
+             /////////Actions/////////
+-            _map.Insert(this);             
++            bool inserted = _map.Insert(this);
++            if (escrow != null && (!inserted || !object.ReferenceEquals(_map.Search(_uid), this)))
++                throw new InvalidOperationException("Ground escrow publication failed");             
+         }
+         public GroundItem(uint StaticID, uint value, Point Where, Map map, uint owner, bool Cp = false)
+         {
+diff --git a/Albetros.Game/Objects/Player.cs b/Albetros.Game/Objects/Player.cs
+index 99005d4..f4e6870 100644
+--- a/Albetros.Game/Objects/Player.cs
++++ b/Albetros.Game/Objects/Player.cs
+@@ -3234,7 +3234,9 @@ namespace Albetros.Game
+             Action execute = () =>
+             {
+                 var map = Map;
+-                if (map == null || (deathRemoval ? Alive : !Alive) || item.Free || item.Locked || item.Suspicious ||
++                if (!Database.GroundRecoveryReady || map == null || map.DynamicID != map.ID ||
++                    (deathRemoval ? Alive : !Alive) || item.Free || item.Locked || item.Suspicious ||
++                    item.RefineryData != null || item.ArtifactData != null ||
+                     object.ReferenceEquals(item, _disguiseGarment) || !item.ItemtypeData.HasValue) return;
+                 var loc = item.Location;
+                 var point = Calculations.Movement.FindItemLoc(this);
+@@ -3273,10 +3275,7 @@ namespace Albetros.Game
+                 // A failed map publication leaves the item and receipt in escrow for recovery.
+                 try
+                 {
+-                    var ground = new GroundItem(item, (ushort)point.X, (ushort)point.Y, groundMap, lootOwner);
+-                    ground.Escrow = escrow;
+-                    ground.DroppedAt = new DateTime(escrow.Created, DateTimeKind.Utc).ToLocalTime();
+-                    ground.RemoveAt = new DateTime(escrow.Expires, DateTimeKind.Utc).ToLocalTime();
++                    var ground = new GroundItem(item, (ushort)point.X, (ushort)point.Y, groundMap, lootOwner, escrow);
+                     SendToScreen(Packet.GroundItem.Create(ground, 1), true);
+                     Send(new ItemPacket { Id = item.UniqueID, Action = ItemAction.Remove });
+                     if (loc != 0)
+@@ -3313,7 +3312,7 @@ namespace Albetros.Game
+                     ground.SettlementPending || DateTime.Now >= ground.RemoveAt || !ground.CanLoot(UID) ||
+                     Calculations.Movement.Distance(X, Y, ground.X, ground.Y) > 1) return;
+                 var escrow = ground.Escrow;
+-                if (escrow != null && (!escrow.CanClaim(UID, DateTime.UtcNow.Ticks) || escrow.MapId != Map.ID ||
++                if (escrow != null && (!Database.GroundRecoveryReady || !escrow.CanClaim(UID, DateTime.UtcNow.Ticks) || escrow.MapId != Map.ID ||
+                     escrow.X != ground.X || escrow.Y != ground.Y || ground.MoneyValue != 0)) return;
+                 ground.SettlementPending = true;
+                 try
+diff --git a/Albetros.Game/Threads/Floor.cs b/Albetros.Game/Threads/Floor.cs
+index 579bb36..e7a12fe 100644
+--- a/Albetros.Game/Threads/Floor.cs
++++ b/Albetros.Game/Threads/Floor.cs
+@@ -9,6 +9,9 @@ namespace Albetros.Game.Threads
+ {
+     public class FloorThread
+     {
++        private uint groundExpiryCursor;
++        private readonly bool nativeGroundMaintenance = String.Equals(
++            Environment.GetEnvironmentVariable("ALBETROS_GAME_NATIVE5987"), "1", StringComparison.Ordinal);
+         public void Run()
+         {
+             while (true)
+@@ -60,7 +63,7 @@ namespace Albetros.Game.Threads
+ 
+                             var items =
+                         from I in map.Objects
+-                        where (I is GroundItem && DateTime.Now > ((GroundItem)I).RemoveAt)
++                        where (I is GroundItem && ((GroundItem)I).Escrow == null && DateTime.Now > ((GroundItem)I).RemoveAt)
+                         select I;
+                             if (items.Count() > 0)
+                             {
+@@ -75,6 +78,23 @@ namespace Albetros.Game.Threads
+                 }
+                 catch { }
+                 finally { Kernel.ExitWorldActivity(); }
++                // Do not upgrade the plain read lock. Expire durable receipts even on an empty realm.
++                if (nativeGroundMaintenance && Kernel.TryEnterCombatActivity())
++                {
++                    try
++                    {
++                        Kernel.TryRunExclusiveItemMutation(() =>
++                        {
++                            groundExpiryCursor = Database.SettleNextExpiredGround(groundExpiryCursor);
++                            foreach (var map in Kernel.Maps.Values)
++                                foreach (var ground in map.Objects.OfType<GroundItem>().Where(g =>
++                                    g.Escrow != null && g.Escrow.CanExpire(DateTime.UtcNow.Ticks)).ToArray())
++                                    map.Remove(ground, true);
++                        });
++                    }
++                    catch (Exception error) { Console.WriteLine("GROUND_FLOOR_FAIL " + error.GetType().Name); }
++                    finally { Kernel.ExitCombatActivity(); }
++                }
+                 Thread.Sleep(800);
+             }
+ 
