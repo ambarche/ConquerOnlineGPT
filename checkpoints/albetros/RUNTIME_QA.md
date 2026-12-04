@@ -89,6 +89,17 @@ Patch 77e0c5adc48e25871c91da6a1fa34f812fd904b1; fixture e3d643160c4fa4ac3d75bcf9
 | SES-03 | Stale or repeated disconnect cannot remove replacement registry entry or save over it | NOT_READY | Controlled concurrent session test; exclusive mutation integration required |
 | SES-04 | Character creation, normal logout and shutdown remain functional with ingress guard | NOT_READY | Affected regression only, preserve earlier historical evidence |
 
+### Per-UID admission reservation and cleanup quarantine — source integrated, build pending
+
+Patch 3e1cde6099ae0b0694ff0b713b6890164e507d2c; fixture 2271a0175ae5dd3b7da26b0eaaa118bbb81bcade. Exact new SessionLifecycleFence<T> compiled independently with Roslyn, 32/32 assertions PASS, including 16 concurrent admission attempts. Kernel.cs, Player.cs and PacketHandler.cs modified; case 1052 retains authenticated handoff/ban/duplicate guard, reserves UID before character load and publishes only for matching reservation; Player.Login uses same registry gate. Ordinary owned cleanup reserves UID before removing registry and releases only if observed cleanup steps succeed and registry is absent. Failed receipt retains process-local quarantine marker. Capacity 4096 for each admission/cleanup dictionary; cleanup exhaustion latches global admission denial rather than evicting unresolved markers. No DB/network operation under metadata lock. No durable restart quarantine, exclusive gameplay drain, or full write fencing; queued/in-flight mutations, actual DB durability, creation follow-up and post-publication initialization races remain to qualify. Both native and legacy registration paths affected. Existing duplicate gate candidate not wired for takeover, warning/chat contracts remain UNVERIFIED. No production MSBuild or deployment.
+
+| Stable ID | Expected outcome | Runtime result | Notes |
+|---|---|---|---|
+| SES-05 | Concurrent authenticated admissions for one UID cannot both reserve or publish a session | NOT_READY | Authorized integrated build; verify independent UIDs remain usable |
+| SES-06 | New login refused while previous owned cleanup remains pending, even after registry removal | NOT_READY | Controlled concurrency in isolated environment |
+| SES-07 | Failed cleanup retains UID quarantine and rejects reconnect; unrelated UID remains usable | NOT_READY | Controlled fault injection only; process-local limitation |
+| SES-08 | Successful cleanup releases reservation; normal relog and both native/legacy registration work | NOT_READY | Reviewed build and permitted deployment |
+
 ## Open defects / planned implementation (not new test-ready claims)
 
 | Stable ID | Expected future runtime check | Prior evidence / readiness |
@@ -117,3 +128,5 @@ Split these into individual stable subtests when their implementation lands. Pre
 - Snapshot transaction source applied locally; 32/32 provider-double fixture assertions PASS. SAVE-01..03 and DUP-07 appended NOT_READY; historical results retained. Prior Monster Broadcast source hash unchanged. No native warning/chat contract promotion, no new runtime acceptance. Production legacy build restriction remains.
 
 - Session cleanup receipt and ingress guard applied; 30/30 isolated assertions PASS, SES-01..04 appended NOT_READY. Prior snapshot and monster source hashes preserved. DUP-07 remains NOT_READY; no successful takeover claim. No new manual QA. Chat, Away, Monster movement, NPC and HUD not changed in this slice.
+
+- Lifecycle fence source integrated; 32/32 isolated checks PASS. SES-05..08 appended NOT_READY. Prior results retained, no manual tests repeated. No takeover, protocol promotion, production build or deployment.
