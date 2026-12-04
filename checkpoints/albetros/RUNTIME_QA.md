@@ -225,6 +225,19 @@ Patch 1a700e0d2a9d76f4592cc71c3d31db1e156403c2; fixtures bfa1b1b46244656ef5c8e6d
 | EQ-TX-06 | Individual alternate gear slots persist and reload; full gear set switching is safely restored | NOT_READY | Full-set SwapGear intentionally unavailable in native candidate |
 | TRADE-GUARD-01 | Native participant cannot enter legacy queued cross-owner trade or booth settlement; unrelated legacy trade preserved | NOT_READY | Guard only; atomic cross-owner settlement remains open |
 
+### Native atomic Trade Settlement — source candidate integrated, admission pending
+
+Patch 28f43ce4c152b9679263cd8ec69454557f1ce775; fixtures e56fd5a746d1ff14bbe26a187633ad09a141d505 and 9c6e079ee43f19bd2c6945d85ef9c392bd2821a0. Reused Database, Player and TradeSequence owners. ExecuteTradeSettlement validates both owner inventory UID/amount snapshots, offered UIDs, restricted flags, net capacity 40 and sufficient Silver/CP; wide arithmetic bounded by existing 1,000,000,000 money cap and historical signed INT CP storage. Verifies InnoDB, Serializable, deterministic owner UID row lock order, both character balances and both inventory snapshots. Parameterized Owner transfer requires original owner/UID/position/amount/tradable flags; balance UPDATE requires original Money/CP. All writes and readbacks precede one commit; confirmed rollback rejects; uncertain commit/rollback returns Indeterminate. CommitNativeTrade requires exclusive world boundary, locks both persistence gates in UID order, same exact trade owner/session, connected/live players, same map, bounded 18-tile coordinate distance (candidate conservative rule, gameplay validation pending), no vending, exact offered instances. Memory publication follows acknowledged commit; direct backing balance fields avoid re-enqueueing CP writes. Both sessions quarantined on uncertain result; candidate SettleNativeTrade disconnects without save. No qualified native trade wire admission or success acknowledgment yet; current guard retained. Existing legacy Accept now requires distinct participants, offer changes reset confirmation and duplicate item offers reject; concurrent legacy settlement is not migrated or proven safe. CP property still queues general balance writes; Money may be newer than database snapshot, so candidate rejects mismatched persisted balances, and queued writes can still race; must migrate and qualify before admission. Remaining attribute writers, server-originated Equipment paths, Atomic Shop, DisplayGears and 1009/1102 admission unchanged. Isolated exact-method provider/domain-double fixtures 25+12=37/37 PASS; no real provider/DB test, integrated build or deployment.
+
+| Stable ID | Expected outcome | Runtime result | Notes |
+|---|---|---|---|
+| TRADE-TX-01 | Both item owners, Silver and CP settle atomically; relog matches | NOT_READY | Currency writers, qualified Trade adapter, isolated MySQL, reviewed build |
+| TRADE-TX-02 | Either participant lacks funds/capacity/ownership or offers restricted items; no mutation | NOT_READY | Integrated authoritative snapshot and actual provider |
+| TRADE-TX-03 | Failure at any settlement write/readback rolls back both inventories and currencies | NOT_READY | Isolated DB failure injection |
+| TRADE-TX-04 | Indeterminate commit/rollback quarantines both sessions and denies retry/stale save | NOT_READY | Reconciliation and lifecycle test |
+| TRADE-TX-05 | Repeated same-participant accept cannot settle; offer change invalidates both confirmations; duplicate offer denied | NOT_READY | Actual concurrent Trade dispatcher and UI confirmation semantics |
+| TRADE-TX-06 | Stale trade reference, disconnected participant or different map rejects; both valid sessions publish only after commit | NOT_READY | Native admission and gameplay distance validation |
+
 ## Open defects / planned implementation (not new test-ready claims)
 
 | Stable ID | Expected future runtime check | Prior evidence / readiness |
@@ -275,3 +288,5 @@ Split these into individual stable subtests when their implementation lands. Pre
 - Warehouse mutation acknowledgment and Native equipped durability persistence source integrated; 29/29 isolated checks PASS, static acknowledgment evidence PASS; WH-07..09 and ITEM-DURA-01..02 appended NOT_READY. No new inbound mutation admission, full server build, live DB changes, deployment or manual QA. Remaining queued writers and trade/shop/equipment integration still incomplete.
 
 - Native equipment transaction integration and caller guards applied; 26/26 isolated checks PASS. EQ-TX-01..06 and TRADE-GUARD-01 added NOT_READY. Native wire mutation admission, full-set swap, server-originated/dead-session mutation boundary, attribute/owner writer migration, Trade/Shop settlement remain incomplete. No full build, live DB writes, deployment or manual QA.
+
+- Atomic Trade settlement candidate and distinct-accept guards source integrated; 37/37 isolated checks PASS; TRADE-TX-01..06 appended NOT_READY. CP queued writer and remaining attribute writers, server-originated equipment mutation, protocol admission and full build remain incomplete. No live DB changes, deployment or manual QA.
