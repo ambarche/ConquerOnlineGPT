@@ -1,0 +1,232 @@
+diff --git a/Albetros.Game/Database/Database.cs b/Albetros.Game/Database/Database.cs
+index 16a1a55..9937096 100644
+--- a/Albetros.Game/Database/Database.cs
++++ b/Albetros.Game/Database/Database.cs
+@@ -366,6 +366,71 @@ namespace Albetros.Game
+         }
+ 
+ 
++        internal static bool ValidNativeCurrency(uint money, uint cp)
++        {
++            return money <= (uint)Albetros.Core.Common.MAX_USERMONEY && cp <= int.MaxValue;
++        }
++
++        internal static ItemMoveResult ExecuteCurrencyTransaction(System.Data.IDbConnection connection,
++            uint owner, uint oldMoney, uint oldCp, uint money, uint cp, Func<bool> owns)
++        {
++            if (connection == null || owner == 0 || owns == null || !owns() ||
++                !ValidNativeCurrency(oldMoney, oldCp) || !ValidNativeCurrency(money, cp))
++                return ItemMoveResult.Rejected;
++            System.Data.IDbTransaction tx = null;
++            bool committing = false;
++            try
++            {
++                if (connection.State != System.Data.ConnectionState.Open) connection.Open();
++                using (var c = connection.CreateCommand())
++                {
++                    c.CommandTimeout = 5;
++                    c.CommandText = "SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND LOWER(TABLE_NAME)='characters' AND ENGINE='InnoDB'";
++                    if (Convert.ToInt64(c.ExecuteScalar()) != 1) return ItemMoveResult.Rejected;
++                    tx = connection.BeginTransaction(System.Data.IsolationLevel.Serializable);
++                    c.Transaction = tx;
++                    BindItemParameter(c, "@owner", owner);
++                    c.CommandText = "SELECT Money,CP FROM Characters WHERE UID=@owner FOR UPDATE";
++                    using (var r = c.ExecuteReader())
++                    {
++                        if (!r.Read() || Convert.ToUInt32(r.GetValue(0)) != oldMoney ||
++                            Convert.ToUInt32(r.GetValue(1)) != oldCp || r.Read())
++                            throw new InvalidOperationException("Currency snapshot mismatch");
++                    }
++                    if (!owns()) throw new InvalidOperationException("Currency owner changed");
++                    BindItemParameter(c, "@oldMoney", oldMoney);
++                    BindItemParameter(c, "@oldCp", oldCp);
++                    BindItemParameter(c, "@money", money);
++                    BindItemParameter(c, "@cp", cp);
++                    if (money != oldMoney || cp != oldCp)
++                    {
++                        c.CommandText = "UPDATE Characters SET Money=@money,CP=@cp WHERE UID=@owner AND Money=@oldMoney AND CP=@oldCp";
++                        if (c.ExecuteNonQuery() != 1) throw new InvalidOperationException("Currency write conflict");
++                    }
++                    c.CommandText = "SELECT COUNT(*) FROM Characters WHERE UID=@owner AND Money=@money AND CP=@cp";
++                    if (Convert.ToInt64(c.ExecuteScalar()) != 1) throw new InvalidOperationException("Currency readback mismatch");
++                }
++                if (!owns()) throw new InvalidOperationException("Currency owner changed before commit");
++                committing = true;
++                tx.Commit();
++                return ItemMoveResult.Committed;
++            }
++            catch (Exception error)
++            {
++                Console.WriteLine("NATIVE_CURRENCY_FAIL " + error.GetType().Name);
++                if (tx == null) return ItemMoveResult.Rejected;
++                try { tx.Rollback(); }
++                catch (Exception) { return ItemMoveResult.Indeterminate; }
++                return committing ? ItemMoveResult.Indeterminate : ItemMoveResult.Rejected;
++            }
++            finally
++            {
++                if (tx != null) try { tx.Dispose(); }
++                catch (Exception error) { Console.WriteLine("NATIVE_CURRENCY_DISPOSE_FAIL " + error.GetType().Name); }
++            }
++        }
++
++
+         internal sealed class TradeSide
+         {
+             internal readonly uint Uid, Money, Cp, GiveMoney, GiveCp;
+@@ -948,9 +1013,14 @@ namespace Albetros.Game
+                 user.Y = reader.ReadUInt16("Y");
+                 user.PkPoints = reader.ReadInt16("Pk");
+ 
+-                user.Money = reader.ReadUInt32("Money");
++                if (user.UsesNative5987Game)
++                    user.LoadNativeCurrency(reader.ReadUInt32("Money"), reader.ReadUInt32("Cp"));
++                else
++                {
++                    user.Money = reader.ReadUInt32("Money");
++                    user.CP = reader.ReadUInt32("Cp");
++                }
+                 user.WarehouseMoney = reader.ReadUInt32("WhMoney");
+-                user.CP = reader.ReadUInt32("Cp");
+                 user.VirtuePoints = reader.ReadUInt32("VirtuePoints");
+ 
+                 user.Body = reader.ReadUInt16("Mesh");
+@@ -1065,7 +1135,7 @@ namespace Albetros.Game
+                         {
+                             command.Transaction = transaction;
+                             command.CommandTimeout = 5;
+-                            command.CommandText = "UPDATE Characters SET X=@x,Y=@y,Map=@map,Profession1=@profession,Level=@level,Health=@health,Mana=@mana,Strength=@strength,StatPoints=@points,Agility=@agility,Spirit=@spirit,Vitality=@vitality,Mesh=@mesh,Avatar=@avatar,Hair=@hair,Name=@name,Money=@money,Experience=@exp,Cp=@cp,Title=@title WHERE UID=@uid";
++                            command.CommandText = "UPDATE Characters SET X=@x,Y=@y,Map=@map,Profession1=@profession,Level=@level,Health=@health,Mana=@mana,Strength=@strength,StatPoints=@points,Agility=@agility,Spirit=@spirit,Vitality=@vitality,Mesh=@mesh,Avatar=@avatar,Hair=@hair,Name=@name,Money=@money,Experience=@exp,Cp=@cp,Title=@title WHERE UID=@uid" + (player.UsesNative5987Game ? " AND Money=@money AND Cp=@cp" : "");
+                             command.Parameters.AddWithValue("@x", x);
+                             command.Parameters.AddWithValue("@y", y);
+                             command.Parameters.AddWithValue("@map", map);
+diff --git a/Albetros.Game/Objects/Monster.cs b/Albetros.Game/Objects/Monster.cs
+index 2e7d08f..28eed18 100644
+--- a/Albetros.Game/Objects/Monster.cs
++++ b/Albetros.Game/Objects/Monster.cs
+@@ -65,8 +65,16 @@ namespace Albetros.Game
+                        var cp = Kernel.RandomNext(1, 16);
+                        if (cp > 15)
+                            return;
+-                       role.SendMessage("SYSTEM", role.Name, "You received " + cp + " cps for killing a(n) " + BaseMonster.Name, uint.MaxValue, ChatType.System);
+-                       role.CP += (uint)(cp);
++                       if (role.UsesNative5987Game)
++                       {
++                           if (role.TryCreditNativeCurrency(0, (uint)cp))
++                               role.SendMessage("SYSTEM", role.Name, "You received " + cp + " cps for killing a(n) " + BaseMonster.Name, uint.MaxValue, ChatType.System);
++                       }
++                       else
++                       {
++                           role.SendMessage("SYSTEM", role.Name, "You received " + cp + " cps for killing a(n) " + BaseMonster.Name, uint.MaxValue, ChatType.System);
++                           role.CP += (uint)(cp);
++                       }
+                    }
+                #endregion
+                #region Boss
+diff --git a/Albetros.Game/Objects/Player.cs b/Albetros.Game/Objects/Player.cs
+index 01d4c77..d35221e 100644
+--- a/Albetros.Game/Objects/Player.cs
++++ b/Albetros.Game/Objects/Player.cs
+@@ -354,11 +354,85 @@ namespace Albetros.Game
+             get { return _boundcp; }
+             set { _boundcp = value; Database.ModifyCharacter(value, "BoundCP", UID); }
+         }
++        private bool nativeCurrencyLoaded;
++
++        internal void LoadNativeCurrency(uint money, uint cp)
++        {
++            lock (persistenceGate)
++            {
++                if (!UsesNative5987Game || FinishedLogin || OwnsSession() || nativeCurrencyLoaded ||
++                    !Database.ValidNativeCurrency(money, cp))
++                    throw new InvalidOperationException("Invalid native currency load");
++                _money = money;
++                _cp = cp;
++                nativeCurrencyLoaded = true;
++            }
++        }
++
++        // persistenceGate protects calculation, commit and publication.
++        private Database.ItemMoveResult CommitNativeCurrency(uint money, uint cp)
++        {
++            Func<bool> owns = () => UsesNative5987Game && nativeCurrencyLoaded && FinishedLogin &&
++                OwnsSession() && CanAcceptSessionInput() && !Kernel.ShutdownRequested;
++            if (!owns() || !Database.ValidNativeCurrency(money, cp)) return Database.ItemMoveResult.Rejected;
++            uint oldMoney = _money, oldCp = _cp;
++            Database.ItemMoveResult result;
++            try
++            {
++                var cs = new MySql.Data.MySqlClient.MySqlConnectionStringBuilder((string)MySqlHandler.Connections.Argument);
++                cs.ConnectionTimeout = 5;
++                using (var c = new MySql.Data.MySqlClient.MySqlConnection(cs.ConnectionString))
++                    result = Database.ExecuteCurrencyTransaction(c, UID, oldMoney, oldCp, money, cp, owns);
++            }
++            catch (Exception) { result = Database.ItemMoveResult.Indeterminate; }
++            if (result == Database.ItemMoveResult.Committed)
++            {
++                if (!owns() || _money != oldMoney || _cp != oldCp)
++                    result = Database.ItemMoveResult.Indeterminate;
++                else
++                {
++                    _money = money;
++                    _cp = cp;
++                }
++            }
++            if (result == Database.ItemMoveResult.Indeterminate)
++            {
++                System.Threading.Interlocked.Exchange(ref itemPositionUncertain, 1);
++                Console.WriteLine("NATIVE_CURRENCY_RECONCILIATION_REQUIRED");
++                return result;
++            }
++            if (result == Database.ItemMoveResult.Committed)
++            {
++                if (oldMoney != money) Send(Packet.UpdatePacket.Create(UID, UpdateType.Money, money));
++                if (oldCp != cp) Send(Packet.UpdatePacket.Create(UID, UpdateType.CP, cp));
++            }
++            return result;
++        }
++
++        internal bool TryCreditNativeCurrency(uint money, uint cp)
++        {
++            lock (persistenceGate)
++            {
++                ulong nextMoney = (ulong)_money + money;
++                ulong nextCp = (ulong)_cp + cp;
++                if (nextMoney > (uint)Common.MAX_USERMONEY || nextCp > int.MaxValue) return false;
++                return CommitNativeCurrency((uint)nextMoney, (uint)nextCp) == Database.ItemMoveResult.Committed;
++            }
++        }
++
++
+         public uint Money
+         {
+             get { return _money; }
+             set
+             {
++                if (UsesNative5987Game)
++                {
++                    lock (persistenceGate)
++                        if (CommitNativeCurrency(value, _cp) != Database.ItemMoveResult.Committed)
++                            throw new InvalidOperationException("Native Silver mutation not committed");
++                    return;
++                }
+                 if (value < 0)
+                     value = 0;
+                 value = Math.Min(Common.MAX_USERMONEY, value);
+@@ -370,7 +444,15 @@ namespace Albetros.Game
+         public uint CP
+         {
+             get { return _cp; }
+-            set { if(value < 0)
++            set {
++                if (UsesNative5987Game)
++                {
++                    lock (persistenceGate)
++                        if (CommitNativeCurrency(_money, value) != Database.ItemMoveResult.Committed)
++                            throw new InvalidOperationException("Native CP mutation not committed");
++                    return;
++                }
++                if(value < 0)
+                 value = 0; _cp = value;
+ 
+             Send(Packet.UpdatePacket.Create(UID, UpdateType.CP, _cp)); 
