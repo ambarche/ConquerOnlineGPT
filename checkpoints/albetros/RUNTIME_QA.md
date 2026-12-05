@@ -735,3 +735,9 @@ Active registry 247 cases: 15 PASS, 1 UNVERIFIED, 231 NOT_READY; GM-01 duplicate
 ### Owner QA operation format clarification - 2026-12-05
 
 Sequential copy-ready PowerShell operations are mandatory per AGENTS.md: graceful stop in separate console, verify process/ports and graceful evidence, approved implementation/build/deployment, exact verified candidate startup, owner confirmation, then current GM group only. Initial startup without changes uses verified startup first. No old-build startup for new source, no forced termination or gate bypass. GM-INTEGRATION-01 remains P0 NOT_READY; no runtime results or count changes (247 active, 15 PASS, 1 UNVERIFIED, 231 NOT_READY; 1928 isolated historical assertions).
+
+### GM-INTEGRATION-01 build-input qualification - 2026-12-05
+
+- Static source admission and installed pin checks passed. The local review-only build-qualification.json SHA-256 is CD08A114205B825F49D6C24F457053125F0E9DD5665D0A4700D8BE8E5EDEDD84. The declared v4.0 reference pack is absent and the older isolated Debug references require an approved, consistent Core to Game to Login build graph. Build, deployment and startup were not run.
+- Account readiness remains [UNVERIFIED]. The last retained owner receipt counted one account. The prepared aggregate permission audit is pending in the existing owner workflow. A GM=5 test account and a distinct Player=1 test account must be verified before runtime QA.
+- GM-04, GM-02, GM-05, GM-06, GM-07 and GM-03 remain NOT_READY in that order. GM-01 remains a historical duplicate. Totals remain 247 active, 15 PASS, 1 UNVERIFIED and 231 NOT_READY. Historical isolated assertion count remains 1928. No checks in that set were repeated and no additional category opened.
