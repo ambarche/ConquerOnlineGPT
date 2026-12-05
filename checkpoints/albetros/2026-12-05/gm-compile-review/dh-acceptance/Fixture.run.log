@@ -1,0 +1,15 @@
+PASS byte-aligned public hex
+PASS unsigned high bit public hex
+PASS uppercase public hex
+PASS original envelope and group
+PASS two-party agreement width and equality
+PASS reject zero peer
+PASS reject one peer
+PASS reject p-1 peer
+PASS reject p peer
+PASS independent short-result vector found
+PASS short agreement right-zero-fill matches independent arithmetic
+PASS short agreement KDF equivalence
+PASS legacy caller receives original buffer convention
+PASS actual native KDF and CAST rekey interoperability
+TOTAL=14
