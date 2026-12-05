@@ -731,3 +731,7 @@ GM audit: exact enum Player=1, PM=4, GM=5, Banned=255. Existing native Talk disp
 | GM-07 | /itemid 132006 inserts exactly one original base item and persists across relog | NOT_READY | Existing inventory owner; free slot, no modifiers, isolated test economy |
 
 Active registry 247 cases: 15 PASS, 1 UNVERIFIED, 231 NOT_READY; GM-01 duplicate excluded (244-1+4); historical evidence retained. First group order GM-04, GM-02, GM-05, GM-06, GM-07, GM-03; no further group until all six PASS. Runtime gate not met; build handoff is planning/qualification only, not permission to build or launch prohibited legacy binaries. Next exact action: GM-INTEGRATION-01 build/identity qualification and safe stop/start preflight; no unrelated category.
+
+### Owner QA operation format clarification - 2026-12-05
+
+Sequential copy-ready PowerShell operations are mandatory per AGENTS.md: graceful stop in separate console, verify process/ports and graceful evidence, approved implementation/build/deployment, exact verified candidate startup, owner confirmation, then current GM group only. Initial startup without changes uses verified startup first. No old-build startup for new source, no forced termination or gate bypass. GM-INTEGRATION-01 remains P0 NOT_READY; no runtime results or count changes (247 active, 15 PASS, 1 UNVERIFIED, 231 NOT_READY; 1928 isolated historical assertions).
