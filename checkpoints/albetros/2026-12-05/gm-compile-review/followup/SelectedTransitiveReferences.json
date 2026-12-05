@@ -1,0 +1,241 @@
+[
+    {
+        "sha256":  "74147740C30932F13AF17146229CDC6E2B83CCE1272CB5E655233CA09042795A",
+        "name":  "msvcrt",
+        "metadataRead":  true,
+        "path":  "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Encryption\\bin\\Debug\\msvcrt.dll",
+        "references":  [
+                           {
+                               "version":  "2.0.0.0",
+                               "name":  "mscorlib"
+                           }
+                       ],
+        "nativeModuleNames":  [
+
+                              ]
+    },
+    {
+        "sha256":  "B5A1B6BECF16143EEC832C47DCBD591D3B3BC985C6037556ED43B9953FE7CD4D",
+        "name":  "Albetros.Encryption",
+        "metadataRead":  true,
+        "path":  "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Game\\bin\\Debug\\Albetros.Encryption.dll",
+        "references":  [
+                           {
+                               "version":  "4.0.0.0",
+                               "name":  "mscorlib"
+                           },
+                           {
+                               "version":  "1.0.0.0",
+                               "name":  "msvcrt"
+                           }
+                       ],
+        "nativeModuleNames":  [
+                                  "libeay32.dll"
+                              ]
+    },
+    {
+        "sha256":  "F742E9B7622ECD787E63370FD31F49DB865D826A1A040B176699410475496B58",
+        "name":  "ManagedOpenSsl",
+        "metadataRead":  true,
+        "path":  "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Game\\bin\\Debug\\ManagedOpenSsl.dll",
+        "references":  [
+                           {
+                               "version":  "2.0.0.0",
+                               "name":  "mscorlib"
+                           }
+                       ],
+        "nativeModuleNames":  [
+                                  "kernel32.dll",
+                                  "libeay32.dll"
+                              ]
+    },
+    {
+        "sha256":  "5A2B1859C64F4DB13705705E97F8437556C354A1C5FFD58A1CAFBCB56B22F347",
+        "name":  "MySql.Data",
+        "metadataRead":  true,
+        "path":  "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Game\\bin\\Debug\\MySql.Data.dll",
+        "references":  [
+                           {
+                               "version":  "4.0.0.0",
+                               "name":  "mscorlib"
+                           },
+                           {
+                               "version":  "3.35.0.0",
+                               "name":  "Google.Protobuf"
+                           },
+                           {
+                               "version":  "4.0.0.0",
+                               "name":  "System"
+                           },
+                           {
+                               "version":  "4.0.0.0",
+                               "name":  "System.Core"
+                           },
+                           {
+                               "version":  "0.8.8.0",
+                               "name":  "ZstdSharp"
+                           },
+                           {
+                               "version":  "1.3.8.0",
+                               "name":  "K4os.Compression.LZ4.Streams"
+                           },
+                           {
+                               "version":  "2.0.0.0",
+                               "name":  "BouncyCastle.Cryptography"
+                           },
+                           {
+                               "version":  "4.0.0.0",
+                               "name":  "System.Data"
+                           },
+                           {
+                               "version":  "4.0.2.0",
+                               "name":  "System.Memory"
+                           },
+                           {
+                               "version":  "4.0.0.0",
+                               "name":  "System.Configuration"
+                           },
+                           {
+                               "version":  "4.0.0.0",
+                               "name":  "System.Transactions"
+                           },
+                           {
+                               "version":  "4.2.0.1",
+                               "name":  "System.Threading.Tasks.Extensions"
+                           }
+                       ],
+        "nativeModuleNames":  [
+                                  "fido2",
+                                  "gssapi64.dll",
+                                  "kernel32",
+                                  "kernel32.dll",
+                                  "\u0027libgssapi_krb5.so.2\u0027",
+                                  "secur32.dll",
+                                  "ws2_32.Dll"
+                              ]
+    },
+    {
+        "sha256":  "5F4A5FAF8DEC0B676DA0A6162F928B0EDAEE5480C3AE6570AA2A321B51DA3903",
+        "name":  "MySqlHandler",
+        "metadataRead":  true,
+        "path":  "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Game\\bin\\Debug\\MySqlHandler.dll",
+        "references":  [
+                           {
+                               "version":  "2.0.0.0",
+                               "name":  "mscorlib"
+                           },
+                           {
+                               "version":  "2.0.0.0",
+                               "name":  "System.Data"
+                           },
+                           {
+                               "version":  "6.2.3.0",
+                               "name":  "MySql.Data"
+                           }
+                       ],
+        "nativeModuleNames":  [
+
+                              ]
+    },
+    {
+        "sha256":  "B5A1B6BECF16143EEC832C47DCBD591D3B3BC985C6037556ED43B9953FE7CD4D",
+        "name":  "Albetros.Encryption",
+        "metadataRead":  true,
+        "path":  "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Login\\bin\\Debug\\Albetros.Encryption.dll",
+        "references":  [
+                           {
+                               "version":  "4.0.0.0",
+                               "name":  "mscorlib"
+                           },
+                           {
+                               "version":  "1.0.0.0",
+                               "name":  "msvcrt"
+                           }
+                       ],
+        "nativeModuleNames":  [
+                                  "libeay32.dll"
+                              ]
+    },
+    {
+        "sha256":  "5F4A5FAF8DEC0B676DA0A6162F928B0EDAEE5480C3AE6570AA2A321B51DA3903",
+        "name":  "MySqlHandler",
+        "metadataRead":  true,
+        "path":  "D:\\CQ GPT\\Albetros1.1 source\\Albetros\\bin\\Debug\\MySqlHandler.dll",
+        "references":  [
+                           {
+                               "version":  "2.0.0.0",
+                               "name":  "mscorlib"
+                           },
+                           {
+                               "version":  "2.0.0.0",
+                               "name":  "System.Data"
+                           },
+                           {
+                               "version":  "6.2.3.0",
+                               "name":  "MySql.Data"
+                           }
+                       ],
+        "nativeModuleNames":  [
+
+                              ]
+    },
+    {
+        "sha256":  "02BD62E230056DF895A9DC0CC278A4FF5C9D226CA4AD713AE3D8035C4DBDC533",
+        "name":  "NHibernate",
+        "metadataRead":  true,
+        "path":  "D:\\CQ GPT\\Albetros1.1 source\\Albetros\\bin\\Debug\\NHibernate.dll",
+        "references":  [
+                           {
+                               "version":  "2.0.0.0",
+                               "name":  "mscorlib"
+                           },
+                           {
+                               "version":  "2.0.0.0",
+                               "name":  "System.Data"
+                           },
+                           {
+                               "version":  "2.0.0.0",
+                               "name":  "System"
+                           },
+                           {
+                               "version":  "1.0.1.0",
+                               "name":  "Iesi.Collections"
+                           },
+                           {
+                               "version":  "3.0.0.0",
+                               "name":  "System.ServiceModel"
+                           },
+                           {
+                               "version":  "3.1.3.42154",
+                               "name":  "Antlr3.Runtime"
+                           },
+                           {
+                               "version":  "1.13.41.2",
+                               "name":  "Remotion.Data.Linq"
+                           },
+                           {
+                               "version":  "3.5.0.0",
+                               "name":  "System.Core"
+                           },
+                           {
+                               "version":  "2.0.0.0",
+                               "name":  "System.Transactions"
+                           },
+                           {
+                               "version":  "2.0.0.0",
+                               "name":  "System.Xml"
+                           },
+                           {
+                               "version":  "2.0.0.0",
+                               "name":  "System.Configuration"
+                           },
+                           {
+                               "version":  "3.5.0.0",
+                               "name":  "System.Xml.Linq"
+                           }
+                       ],
+        "nativeModuleNames":  [
+
+                              ]
+    }
+]
