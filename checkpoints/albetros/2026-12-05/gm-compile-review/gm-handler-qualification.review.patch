@@ -1,0 +1,31 @@
+diff --git a/Albetros.Game/Objects/Player.cs b/Albetros.Game/Objects/Player.cs
+index e5817cd..714eb53 100644
+--- a/Albetros.Game/Objects/Player.cs
++++ b/Albetros.Game/Objects/Player.cs
+@@ -1516,7 +1516,7 @@ namespace Albetros.Game
+             {
+                 uint cost;
+                 if (!Alive || !nativeCurrencyLoaded || !Kernel.Itemtypes.ContainsKey(type) ||
+-                    !Handler.TryShopCost(unitPrice, quantity, Inventory.Count, out cost) ||
++                    !global::Albetros.Game.Handler.TryShopCost(unitPrice, quantity, Inventory.Count, out cost) ||
+                     (cp ? _cp : _money) < cost) return null;
+                 currency = new Database.CurrencyWrite(_money, _cp,
+                     cp ? _money : _money - cost, cp ? _cp - cost : _cp);
+@@ -1565,7 +1565,7 @@ namespace Albetros.Game
+                 if (!Alive || !nativeCurrencyLoaded || !Inventory.TryGetValue(uid, out item) ||
+                     !item.ItemtypeData.HasValue || item.Location != 0 || item.Locked || item.Suspicious || item.Free ||
+                     !Kernel.Itemtypes.TryGetValue(item.StaticID, out type) ||
+-                    !Handler.TryShopSale(_money, (uint)Common.MAX_USERMONEY, type.Price,
++                    !global::Albetros.Game.Handler.TryShopSale(_money, (uint)Common.MAX_USERMONEY, type.Price,
+                         item.CurrentDura, item.MaximumDura, out proceeds)) return null;
+                 currency = new Database.CurrencyWrite(_money, _cp, _money + proceeds, _cp);
+                 return new[] { new Database.InventoryWrite(item, item.Amount,
+@@ -1582,7 +1582,7 @@ namespace Albetros.Game
+                 if (!Alive || mainUid == minorUid || !Inventory.TryGetValue(mainUid, out main) ||
+                     !Inventory.TryGetValue(minorUid, out minor)) return null;
+                 Database.ItemAttributeChange change;
+-                if (!Handler.TryPlanNativeComposition(main, minor, mode, out change)) return null;
++                if (!global::Albetros.Game.Handler.TryPlanNativeComposition(main, minor, mode, out change)) return null;
+                 return new[] {
+                     new Database.InventoryWrite(main, main.Amount, main.Amount, false, change),
+                     new Database.InventoryWrite(minor, minor.Amount,
