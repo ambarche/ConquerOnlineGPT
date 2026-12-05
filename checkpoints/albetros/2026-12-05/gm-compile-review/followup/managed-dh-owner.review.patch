@@ -1,0 +1,63 @@
+diff --git a/Albetros.Game/BlowfishExchange.cs b/Albetros.Game/BlowfishExchange.cs
+index 7357dc4..a90a114 100644
+--- a/Albetros.Game/BlowfishExchange.cs
++++ b/Albetros.Game/BlowfishExchange.cs
+@@ -3,0 +4,5 @@ using Albetros.Encryption;
++using Org.BouncyCastle.Crypto.Agreement;
++using Org.BouncyCastle.Crypto.Generators;
++using Org.BouncyCastle.Crypto.Parameters;
++using Org.BouncyCastle.Math;
++using Org.BouncyCastle.Security;
+@@ -11 +16,3 @@ namespace Albetros.Game
+-            OpenSSL.DH _keyExchange;
++            // Legacy compatibility only; preserve existing wire group, not a modern security claim.
++            DHParameters _dhParameters;
++            DHPrivateKeyParameters _dhPrivate;
+@@ -21,3 +28,38 @@ namespace Albetros.Game
+-                _keyExchange = new OpenSSL.DH(OpenSSL.BigNumber.FromHexString(P), OpenSSL.BigNumber.FromHexString(G));
+-                _keyExchange.GenerateKeys();
+-                return GeneratePacket(_serverIv, _clientIv, P, G, _keyExchange.PublicKey.ToHexString());
++                _dhParameters = new DHParameters(new BigInteger(P, 16), new BigInteger(G, 16));
++                var generator = new DHKeyPairGenerator();
++                generator.Init(new DHKeyGenerationParameters(new SecureRandom(), _dhParameters));
++                var pair = generator.GenerateKeyPair();
++                _dhPrivate = (DHPrivateKeyParameters)pair.Private;
++                var publicValue = (DHPublicKeyParameters)pair.Public;
++                return GeneratePacket(_serverIv, _clientIv, P, G, FormatLegacyPublic(publicValue.Y));
++            }
++
++            private static string FormatLegacyPublic(BigInteger value)
++            {
++                // BN_bn2hex emits uppercase byte-aligned hex for positive nonzero values.
++                if (value == null || value.SignValue <= 0)
++                    throw new InvalidOperationException("Invalid DH public value.");
++                return BitConverter.ToString(value.ToByteArrayUnsigned()).Replace("-", "");
++            }
++
++            private byte[] ComputeLegacyKey(string publicKey)
++            {
++                if (_dhParameters == null || _dhPrivate == null)
++                    throw new InvalidOperationException("DH exchange not initialized.");
++                // Keep library peer validation; never override unsafe-parameter checks.
++                var peer = new DHPublicKeyParameters(new BigInteger(publicKey, 16), _dhParameters);
++                var agreement = new DHBasicAgreement();
++                agreement.Init(_dhPrivate);
++                byte[] minimal = agreement.CalculateAgreement(peer).ToByteArrayUnsigned();
++                try
++                {
++                    // Original wrapper allocates DH_size and returns the entire buffer.
++                    // DH_compute_key writes minimal unsigned bytes at offset zero.
++                    int width = (_dhParameters.P.BitLength + 7) / 8;
++                    if (minimal.Length == 0 || minimal.Length > width)
++                        throw new InvalidOperationException("Unexpected DH result width.");
++                    var result = new byte[width];
++                    Buffer.BlockCopy(minimal, 0, result, 0, minimal.Length);
++                    return result;
++                }
++                finally { Array.Clear(minimal, 0, minimal.Length); }
+@@ -28 +70 @@ namespace Albetros.Game
+-                byte[] key = _keyExchange.ComputeKey(OpenSSL.BigNumber.FromHexString(PublicKey));
++                byte[] key = ComputeLegacyKey(PublicKey);
+@@ -36 +78 @@ namespace Albetros.Game
+-                byte[] key = _keyExchange.ComputeKey(OpenSSL.BigNumber.FromHexString(publicKey));
++                byte[] key = ComputeLegacyKey(publicKey);
