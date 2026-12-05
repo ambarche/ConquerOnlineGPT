@@ -113,8 +113,8 @@ Patch d4cd69ac99ef426cd697c28a32534e7547d3f736; isolated codec fixture 76caed09d
 | CHAT-06 | Missing character yields SYSTEM missing-character reply without client crash | NOT_READY | Disposable nonexisting test name |
 | CHAT-07 | Scoped Native malformed/unsupported chat rejected without dispatch or spoofed SYSTEM/identity | NOT_READY | Authorized isolated test harness, not public traffic |
 | CHAT-08 | Login/registration and legacy chat remain unchanged by native gameplay adapter | NOT_READY | Affected regression on integrated build |
-| GM-02 | GM /map dispatches through existing destination validation and SYSTEM response | NOT_READY | Explicitly authorized GM test account |
-| GM-03 | Non-GM /map rejected; no position change; other unreviewed native slash commands do not dispatch | NOT_READY | Normal test account |
+| GM-02 | Native Talk /map 378 374 1002 teleports exact GM to Twin City, reports success; invalid map denied | NOT_READY | Integrated reviewed build; known prior runtime map1002 x378 y374; GM=5 |
+| GM-03 | Normal account /map, /set CP, /set Money and /itemid rejected with no state change | NOT_READY | Separate authorized normal test account; current schema audit has only one account |
 | AWAY-03 | Accepted Talk/Whisper clears server-side Away state; client visual status separately verified | NOT_READY | Do not promote AWAY-01 based on this |
 
 ### Native5987 Away posture and monster visibility — source integrated, build pending
@@ -342,7 +342,7 @@ Patch 8e4f68b031cd97437f9e3d0d34b35328444ef633; fixture 624e40d6bdc680ea3b760d54
 | AWAY-01 | Away clears on walk, jump, chat; repeats after idle | Prior FAIL; NOT_READY |
 | AWAY-02 | Dead character never auto-sits or becomes Away; production 15-minute timeout after confirmation | UNVERIFIED; NOT_READY |
 | CHAT-01 | Whisper online/away/offline/missing-character delivery and correct SYSTEM reply without crash | Prior FAIL / partial unknown; NOT_READY; second authorized test account needed |
-| GM-01 | Authorized GM teleport works; normal player denied | Prior FAIL; NOT_READY |
+| GM-01 | Authorized GM teleport works; normal player denied | DUPLICATE | Historical FAIL preserved; covered by GM-02 and GM-03; excluded from active totals |
 | MOB-01 | Monster movement, visibility, attack distance synchronize | Owner reports invisible damage; NOT_READY |
 | NPC-01 | Warehouseman, Storekeeper and other existing NPC interactions work | Prior FAIL; NOT_READY |
 | HUD-01 | Main player HP, MP, EXP, Stamina and controls | Prior FAIL; NOT_READY |
@@ -716,3 +716,18 @@ Owner conditionally approved additive UX_Accounts_UID (UID) only after backup, i
 | UID-CUTOVER-03 | Additive unique UID index preserves existing PK, rows, next UID and unrelated schema | NOT_READY | Conditionally approved; pre/post checks and all backup/restore gates required |
 
 Registry 244 cases (15 PASS, 1 UNVERIFIED, 228 NOT_READY); 1909 historical isolated checks unchanged, no reruns. Next exact action: owner-local signed MySQL root read-only preflight, then independently establish writer isolation and fresh backup. Do not treat preparation as playable progress. D-071 and all mutation gates retained.
+
+### GM prerequisite gate — owner-directed linear QA, 2026-12-05
+
+Owner requires GM-only prerequisite group before any other categories, one category and 5–6 cases at a time; audit against source/config/DB, preserve duplicate/deprecated reasons, resolve NOT_READY before testing, record FAIL/notes as tasks, and advance only when every active case in group PASS. Root UID cutover audit (private local 565 bytes SHA256 5D415566542F28F08B250ED25F94E627316D9CD639314FDBAF70C9A3A0257B1C) succeeded after initial 1045, MySQL 8.4.13 expected schema/admin/performance_schema=1 TLS, zero visible enabled events/replication/invalid UID/duplicates/index conflicts/markers, 42 tables/19 routines/zero triggers, TWO other foreground connections; quiescence gate NOT_READY, no fresh dump/restore or DDL. UID migration remains conditionally approved but deferred, no parallel QA category opened. Existing schema contains one account; test permission and second account not established. No credential or raw account/checksum evidence uploaded.
+
+GM audit: exact enum Player=1, PM=4, GM=5, Banned=255. Existing native Talk dispatch admitted only /map; /permission legacy handler printed map flags, not rank. Existing /set Money and CP use native CommitNativeCurrency through existing setters; /itemid uses existing InsertNativeInventoryItem; /map uses existing destination validation. Native source patch 106b5ec0b5e2874b23a2fff93f22e40ae1f16430 adds bounded native Talk allowlist: own read-only /permission, exact GM=5 /map X Y MapID, /set Money amount, /set CP amount, /itemid ItemID (base only); no arbitrary attributes, modifiers, aliases, other chat modes or privilege escalation. Currency/item use existing exclusive world mutation boundary, existing owners, session/alive/trade/vendor checks, no parallel persistence. Legacy family unchanged; no new opcode. Source hash Commands 5F0046D4062EC24C7FC1EBAE500BCB92AF183247203661E937B325F5965BEA3A, PacketHandler 256263409554B195CB44720527EF9D266FDB2EC623A968FC82D18FF2DE516045. Patch reconstruction and active source SHA verified; fixture 6ee70616066f9a2d87736b40f15398efd172afa6 19/19 extracted-method classification assertions PASS, build/test exit 0, 1928 cumulative, prior 1909 not rerun. Initial fixture extraction path typo corrected; no failed gameplay test. Source/fixture/audit GitHub blobs match. Backup Native5987-GmPrerequisite-20261205. Aggregate permission audit 9ac5bde5e4f4be6ac5a5ca310c0e77179aebcca4 prepared, not run. Prior observed map1002 x378 y374, native map asset pinned, live itemtype 132006 confirmed earlier. Installed Game EXE remains 4E4619A01B2FD85DF5EEECD849344A4A5E407A7852CF12950C08E3BCC39986E2, LocalStop launcher 5A7DE7CFF344BE825F1CA4D0088B6B942E324B328DA06D46FB09C57F1E460B0F; private adapter 169.254.68.168 present, config pinned; no active Game/Login or target listeners observed. Source not integrated into installed build; no full build, deploy, server start, permission changes or gameplay QA. AGENTS runtime/trust gates remain. Formal P0 task GM-INTEGRATION-01: qualify approved isolated build including Game/Core/Login dependencies and pinned launcher, verify actual test GM account and separate normal account with existing owner, reviewed isolated target and authorized startup; then test only GM group. No blocked operation delegated or bypassed.
+
+| Stable ID | Expected outcome | Runtime result | Notes |
+|---|---|---|---|
+| GM-04 | /permission returns Permission: GM (5) for authorized test GM | NOT_READY | Source now reports own rank; actual account and build unverified |
+| GM-05 | /set CP 100 sets absolute CP to 100 and persists across relog | NOT_READY | Existing currency owner; isolated test economy only |
+| GM-06 | /set Money 10000 sets absolute Silver to 10000 and persists across relog | NOT_READY | Existing currency owner; isolated test economy only |
+| GM-07 | /itemid 132006 inserts exactly one original base item and persists across relog | NOT_READY | Existing inventory owner; free slot, no modifiers, isolated test economy |
+
+Active registry 247 cases: 15 PASS, 1 UNVERIFIED, 231 NOT_READY; GM-01 duplicate excluded (244-1+4); historical evidence retained. First group order GM-04, GM-02, GM-05, GM-06, GM-07, GM-03; no further group until all six PASS. Runtime gate not met; build handoff is planning/qualification only, not permission to build or launch prohibited legacy binaries. Next exact action: GM-INTEGRATION-01 build/identity qualification and safe stop/start preflight; no unrelated category.
