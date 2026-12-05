@@ -1,0 +1,81 @@
+{
+    "pdbSha256":  "90FC542680C857BC29DB66C944F546E05DD860F31A241176AE87774FD17CAB24",
+    "peSha256":  "B5A1B6BECF16143EEC832C47DCBD591D3B3BC985C6037556ED43B9953FE7CD4D",
+    "guid":  "ba90d6ff-c7bb-478b-ada3-090f274def9a",
+    "age":  1,
+    "sourceStreams":  [
+                          {
+                              "name":  "/src/files/d:\\cq gpt\\albetros1.1 source\\albetros.encryption\\obj\\debug\\.netframework,version=v4.8.assemblyattributes.cs",
+                              "stream":  16,
+                              "size":  104,
+                              "header":  "F8-62-51-3F-C6-07-D3-11-90-53-00-C0-4F-A3-02-A1-C4-45-4B-99-E9-E6-D2-11-90-3F-00-C0-4F-A3-02-A1-0B-9D-86-5A-11-66-D3-11-BD-2A-00-00-F8-08-49-BD-0F-D0-29-88-B8-11-13-42-87-8B-77-0E-85-97-AC-16-20-00-00-00-00-00-00-00",
+                              "storedSha256":  "AF4C24EFDD16C0CB3946E8E148FB6DF4FC9C501C71CC718738B4728808737373",
+                              "currentSha256":  "AF4C24EFDD16C0CB3946E8E148FB6DF4FC9C501C71CC718738B4728808737373",
+                              "match":  true
+                          },
+                          {
+                              "name":  "/src/files/d:\\cq gpt\\albetros1.1 source\\albetros.encryption\\properties\\assemblyinfo.cs",
+                              "stream":  17,
+                              "size":  104,
+                              "header":  "F8-62-51-3F-C6-07-D3-11-90-53-00-C0-4F-A3-02-A1-C4-45-4B-99-E9-E6-D2-11-90-3F-00-C0-4F-A3-02-A1-0B-9D-86-5A-11-66-D3-11-BD-2A-00-00-F8-08-49-BD-0F-D0-29-88-B8-11-13-42-87-8B-77-0E-85-97-AC-16-20-00-00-00-00-00-00-00",
+                              "storedSha256":  "4FF099E2C119EB5E8AC9BAB5E783FB9F1723BD7CB8C165D2C150F48EEB735712",
+                              "currentSha256":  "4FF099E2C119EB5E8AC9BAB5E783FB9F1723BD7CB8C165D2C150F48EEB735712",
+                              "match":  true
+                          },
+                          {
+                              "name":  "/src/files/d:\\cq gpt\\albetros1.1 source\\albetros.encryption\\rc5.cs",
+                              "stream":  13,
+                              "size":  104,
+                              "header":  "F8-62-51-3F-C6-07-D3-11-90-53-00-C0-4F-A3-02-A1-C4-45-4B-99-E9-E6-D2-11-90-3F-00-C0-4F-A3-02-A1-0B-9D-86-5A-11-66-D3-11-BD-2A-00-00-F8-08-49-BD-0F-D0-29-88-B8-11-13-42-87-8B-77-0E-85-97-AC-16-20-00-00-00-00-00-00-00",
+                              "storedSha256":  "D923639440824C777150FBB3E03A8F12B6A9BBAF960ACD8E8B8FE4DF7B46C57D",
+                              "currentSha256":  "D923639440824C777150FBB3E03A8F12B6A9BBAF960ACD8E8B8FE4DF7B46C57D",
+                              "match":  true
+                          },
+                          {
+                              "name":  "/src/files/d:\\cq gpt\\albetros1.1 source\\albetros.encryption\\passwordcryptorgraphy.cs",
+                              "stream":  12,
+                              "size":  104,
+                              "header":  "F8-62-51-3F-C6-07-D3-11-90-53-00-C0-4F-A3-02-A1-C4-45-4B-99-E9-E6-D2-11-90-3F-00-C0-4F-A3-02-A1-0B-9D-86-5A-11-66-D3-11-BD-2A-00-00-F8-08-49-BD-0F-D0-29-88-B8-11-13-42-87-8B-77-0E-85-97-AC-16-20-00-00-00-00-00-00-00",
+                              "storedSha256":  "2326F8C90782863F2FA0CB71B93FD6A5A3FC44F6E779A0365A70D53FC1BF86B0",
+                              "currentSha256":  "2326F8C90782863F2FA0CB71B93FD6A5A3FC44F6E779A0365A70D53FC1BF86B0",
+                              "match":  true
+                          },
+                          {
+                              "name":  "/src/files/d:\\cq gpt\\albetros1.1 source\\albetros.encryption\\iconquercipher.cs",
+                              "stream":  14,
+                              "size":  104,
+                              "header":  "F8-62-51-3F-C6-07-D3-11-90-53-00-C0-4F-A3-02-A1-C4-45-4B-99-E9-E6-D2-11-90-3F-00-C0-4F-A3-02-A1-0B-9D-86-5A-11-66-D3-11-BD-2A-00-00-F8-08-49-BD-0F-D0-29-88-B8-11-13-42-87-8B-77-0E-85-97-AC-16-20-00-00-00-00-00-00-00",
+                              "storedSha256":  "1973B8E0CDD1085ADB7B6B100D3EB0204BEF94AD588E96E2C68F0B34C3C9F420",
+                              "currentSha256":  "1973B8E0CDD1085ADB7B6B100D3EB0204BEF94AD588E96E2C68F0B34C3C9F420",
+                              "match":  true
+                          },
+                          {
+                              "name":  "/src/files/d:\\cq gpt\\albetros1.1 source\\albetros.encryption\\isecureclient.cs",
+                              "stream":  15,
+                              "size":  104,
+                              "header":  "F8-62-51-3F-C6-07-D3-11-90-53-00-C0-4F-A3-02-A1-C4-45-4B-99-E9-E6-D2-11-90-3F-00-C0-4F-A3-02-A1-0B-9D-86-5A-11-66-D3-11-BD-2A-00-00-F8-08-49-BD-0F-D0-29-88-B8-11-13-42-87-8B-77-0E-85-97-AC-16-20-00-00-00-00-00-00-00",
+                              "storedSha256":  "7805B609EBADBB5C5C51FADFAA3251D07DB5C32A06A04B464E74BB4065D72620",
+                              "currentSha256":  "7805B609EBADBB5C5C51FADFAA3251D07DB5C32A06A04B464E74BB4065D72620",
+                              "match":  true
+                          },
+                          {
+                              "name":  "/src/files/d:\\cq gpt\\albetros1.1 source\\albetros.encryption\\blowfish.cs",
+                              "stream":  11,
+                              "size":  104,
+                              "header":  "F8-62-51-3F-C6-07-D3-11-90-53-00-C0-4F-A3-02-A1-C4-45-4B-99-E9-E6-D2-11-90-3F-00-C0-4F-A3-02-A1-0B-9D-86-5A-11-66-D3-11-BD-2A-00-00-F8-08-49-BD-0F-D0-29-88-B8-11-13-42-87-8B-77-0E-85-97-AC-16-20-00-00-00-00-00-00-00",
+                              "storedSha256":  "453597B1A7EF8F0197F901415F3E2CF5618334DA2D014152D5F4C0CAC6DF192A",
+                              "currentSha256":  "453597B1A7EF8F0197F901415F3E2CF5618334DA2D014152D5F4C0CAC6DF192A",
+                              "match":  true
+                          },
+                          {
+                              "name":  "/src/files/d:\\cq gpt\\albetros1.1 source\\albetros.encryption\\authcrypt.cs",
+                              "stream":  10,
+                              "size":  104,
+                              "header":  "F8-62-51-3F-C6-07-D3-11-90-53-00-C0-4F-A3-02-A1-C4-45-4B-99-E9-E6-D2-11-90-3F-00-C0-4F-A3-02-A1-0B-9D-86-5A-11-66-D3-11-BD-2A-00-00-F8-08-49-BD-0F-D0-29-88-B8-11-13-42-87-8B-77-0E-85-97-AC-16-20-00-00-00-00-00-00-00",
+                              "storedSha256":  "D869047F3DED5E91C3539867A4EC4367F25773CB18209C981EC494D0B6BF034C",
+                              "currentSha256":  "D869047F3DED5E91C3539867A4EC4367F25773CB18209C981EC494D0B6BF034C",
+                              "match":  true
+                          }
+                      ],
+    "mode":  "read-only MSF named streams, no target execution"
+}
