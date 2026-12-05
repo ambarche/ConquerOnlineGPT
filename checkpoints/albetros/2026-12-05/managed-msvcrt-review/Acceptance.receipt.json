@@ -1,0 +1,20 @@
+﻿{
+    "mode":  "isolated-new-code-only",
+    "dllSha256":  "1289FAD1A7ADC186B97F89711D0B190A7CE50A4CA75D32A036F6EF857A61F8BC",
+    "sourceSha256":  "0803A61F534BA45A448D3AA7D6D249C25C1C1A15018FDE47E490A281404DF531",
+    "testSourceSha256":  "290F3AE7F01F22704F10A3BE0C47462746013ECC0600E01FF570D1FEEE2EFDFE",
+    "testExeSha256":  "FA2B37CA384BF0009BF0787E7BF0BB206EE2703993528C74205E501EE29B464F",
+    "dllCompilerExit":  0,
+    "testCompilerExit":  0,
+    "acceptanceExit":  0,
+    "assertions":  160,
+    "staticCallerIdentityMatches":  2,
+    "staticCallerMethodReferences":  4,
+    "scanId":  "62D3F2D5-5A68-4144-851A-A9BA62C008A3",
+    "scanStartRecord":  37382,
+    "scanEndRecord":  37383,
+    "newDetections":  0,
+    "runtimeExecuted":  false,
+    "deploymentAllowed":  false,
+    "concurrency":  "thread-local seed intentionally differs from prior shared static seed"
+}
