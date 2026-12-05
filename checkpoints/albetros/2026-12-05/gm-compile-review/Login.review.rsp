@@ -1,0 +1,40 @@
+/nostdlib+
+/unsafe+
+/define:DEBUG,TRACE
+/langversion:7.3
+/debug:pdbonly
+/optimize-
+/deterministic+
+/platform:x86
+/target:exe
+/out:"D:\CQ GPT\Albetros-Validation\GM-INTEGRATION-01-20261205\CompileOnly.review\Candidate\Albetros.Login.exe"
+/reference:"D:\CQ GPT\Albetros-Validation\GM-INTEGRATION-01-20261205\CompileOnly.review\Candidate\Albetros.Core.dll"
+/reference:"D:\CQ GPT\Albetros1.1 source\Albetros.Login\bin\Debug\Albetros.Encryption.dll"
+/reference:"D:\CQ GPT\Albetros-Validation\GM-INTEGRATION-01-20261205\CompileOnly.review\Candidate\Albetros.Game.exe"
+/reference:"D:\CQ GPT\Albetros1.1 source\Albetros.Login\bin\Debug\Iesi.Collections.dll"
+/reference:"C:\Program Files (x86)\Reference Assemblies\Microsoft\Framework\.NETFramework\v4.8\Microsoft.CSharp.dll"
+/reference:"C:\Program Files (x86)\Reference Assemblies\Microsoft\Framework\.NETFramework\v4.8\mscorlib.dll"
+/reference:"D:\CQ GPT\Albetros1.1 source\Albetros.Encryption\bin\Debug\msvcrt.dll"
+/reference:"D:\CQ GPT\Albetros1.1 source\Albetros.Game\bin\Debug\MySql.Data.dll"
+/reference:"D:\CQ GPT\Albetros1.1 source\Albetros\bin\Debug\MySqlHandler.dll"
+/reference:"D:\CQ GPT\Albetros1.1 source\Albetros.Login\bin\Debug\NHibernate.dll"
+/reference:"C:\Program Files (x86)\Reference Assemblies\Microsoft\Framework\.NETFramework\v4.8\System.dll"
+/reference:"C:\Program Files (x86)\Reference Assemblies\Microsoft\Framework\.NETFramework\v4.8\System.Configuration.dll"
+/reference:"C:\Program Files (x86)\Reference Assemblies\Microsoft\Framework\.NETFramework\v4.8\System.Core.dll"
+/reference:"C:\Program Files (x86)\Reference Assemblies\Microsoft\Framework\.NETFramework\v4.8\System.Data.dll"
+/reference:"C:\Program Files (x86)\Reference Assemblies\Microsoft\Framework\.NETFramework\v4.8\System.Data.DataSetExtensions.dll"
+/reference:"C:\Program Files (x86)\Reference Assemblies\Microsoft\Framework\.NETFramework\v4.8\System.Drawing.dll"
+/reference:"C:\Program Files (x86)\Reference Assemblies\Microsoft\Framework\.NETFramework\v4.8\System.Numerics.dll"
+/reference:"C:\Program Files (x86)\Reference Assemblies\Microsoft\Framework\.NETFramework\v4.8\System.Windows.Forms.dll"
+/reference:"C:\Program Files (x86)\Reference Assemblies\Microsoft\Framework\.NETFramework\v4.8\System.Xml.dll"
+/reference:"C:\Program Files (x86)\Reference Assemblies\Microsoft\Framework\.NETFramework\v4.8\System.Xml.Linq.dll"
+"D:\CQ GPT\Albetros1.1 source\Albetros.Login\Account.cs"
+"D:\CQ GPT\Albetros1.1 source\Albetros.Login\Database.cs"
+"D:\CQ GPT\Albetros1.1 source\Albetros.Login\Player.cs"
+"D:\CQ GPT\Albetros1.1 source\Albetros.Login\Kernel.cs"
+"D:\CQ GPT\Albetros1.1 source\Albetros.Login\LoginServer.cs"
+"D:\CQ GPT\Albetros1.1 source\Albetros.Login\Properties\AssemblyInfo.cs"
+"D:\CQ GPT\Albetros1.1 source\Albetros.Login\Native5987Frames.cs"
+"D:\CQ GPT\Albetros1.1 source\Albetros.Login\Native5987Session.cs"
+"D:\CQ GPT\Albetros1.1 source\Albetros.Login\Native5987Settings.cs"
+"D:\CQ GPT\Albetros1.1 source\Albetros.Login\Srp6.cs"
