@@ -340,3 +340,7 @@ The owner explicitly approved one isolated direct Microsoft Roslyn net48 Core ->
 ## Owner-approved bounded GM compile follow-up (2026-12-05)
 
 Owner approved exact three-call Player.cs repair and one direct Roslyn net48 Game -> Login compile-only sequence from a9a41f971f68707c31dcdccf9fba07a06fe80597, reusing the existing verified Core. Authorization consumed successfully: both Game and Login compiled, no Core rebuild. No further compile, deployment, target execution or protection changes authorized by this scope. Direct reference metadata verified; transitive provider and legacy native dependencies remain subject to existing trust and runtime gates. Do not update launcher pins or replace installed files as a shortcut. Continue only GM-INTEGRATION-01.
+
+## Owner-approved managed DH acceptance scope (2026-12-05)
+
+Owner approved exact managed-dh-owner.review.patch from 4e956d39ce141a0e111fc5c5746b83ec5e645598, targeted isolated managed-only tests and one direct Game compile-only attempt after PASS. Scope consumed: 14/14 isolated checks passed, exact patch applied, one Game compiler invocation produced new inspected output; compiler exit code not persisted due to post-compile receipt script error. Do not repeat compile merely to recover exit code. Core and Login unchanged; Login static Game contract matched. No deployment, runtime, unsafe parameter overrides, protection changes or new build under this authorization. Original runtime/trust/rights/containment gates remain mandatory.
