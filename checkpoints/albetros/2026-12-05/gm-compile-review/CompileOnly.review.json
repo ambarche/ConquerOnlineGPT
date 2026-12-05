@@ -1,0 +1,58 @@
+{
+    "mode":  "REVIEW_ONLY_NOT_AUTHORIZED_TO_COMPILE",
+    "baseline":  "9848bc00a81321072b12a1e2cbee7bf2bc912555",
+    "qualificationSha256":  "CD08A114205B825F49D6C24F457053125F0E9DD5665D0A4700D8BE8E5EDEDD84",
+    "compiler":  "F:\\VisualStudio - Product\\MSBuild\\Current\\Bin\\Roslyn\\csc.exe",
+    "compilerSha256":  "CF32CB7E8E5691B962E1B6F92B03D87409DD9E7AFBED71C5BF77B8203CC56EE1",
+    "framework":  "C:\\Program Files (x86)\\Reference Assemblies\\Microsoft\\Framework\\.NETFramework\\v4.8",
+    "frameworkPins":  {
+                          "C:\\Program Files (x86)\\Reference Assemblies\\Microsoft\\Framework\\.NETFramework\\v4.8\\System.Data.dll":  "31812365198B0707AD98005E19E38A3D354B13FB5CDC272D5000BFE4B82A9B97",
+                          "C:\\Program Files (x86)\\Reference Assemblies\\Microsoft\\Framework\\.NETFramework\\v4.8\\System.Core.dll":  "94A1FC97EB0D36F13ACD209BB7207DA504C8BE10CAF7E5096B2C46E671DC6FE2",
+                          "C:\\Program Files (x86)\\Reference Assemblies\\Microsoft\\Framework\\.NETFramework\\v4.8\\System.Data.DataSetExtensions.dll":  "F7C59B2C715EA18118CFAE8A439A0D4EBFCFAA3BE64D11A5CA48183AE5A65010",
+                          "C:\\Program Files (x86)\\Reference Assemblies\\Microsoft\\Framework\\.NETFramework\\v4.8\\System.Numerics.dll":  "795BB8521F5FC76D64DEB55AB3E608CF177E67217F16A10E825E3E6544862EBB",
+                          "C:\\Program Files (x86)\\Reference Assemblies\\Microsoft\\Framework\\.NETFramework\\v4.8\\System.Windows.Forms.dll":  "0B0BC1F2EBFEFE0CF827B2E2A0CAA3FB8C772D84DF26AB8E40ABE98E0F2EB300",
+                          "C:\\Program Files (x86)\\Reference Assemblies\\Microsoft\\Framework\\.NETFramework\\v4.8\\System.Drawing.dll":  "65A42D3E5BD4508E3C75133CD1967301A84B5DAE6698F300CD831FF79C54B611",
+                          "C:\\Program Files (x86)\\Reference Assemblies\\Microsoft\\Framework\\.NETFramework\\v4.8\\mscorlib.dll":  "6B35530467B914B0B195146CA1D1485DDD219AFAAD6461103F16F54E952F75A9",
+                          "C:\\Program Files (x86)\\Reference Assemblies\\Microsoft\\Framework\\.NETFramework\\v4.8\\Microsoft.CSharp.dll":  "CD5767FEF2AB0069042BB0C09F9095AFCF29D2CEEE82213728448D64E14EDDD7",
+                          "C:\\Program Files (x86)\\Reference Assemblies\\Microsoft\\Framework\\.NETFramework\\v4.8\\System.Xml.Linq.dll":  "39E51B600362A070FBC231272D167072ECF74B2BBF0FD80BB8B37287683B29AC",
+                          "C:\\Program Files (x86)\\Reference Assemblies\\Microsoft\\Framework\\.NETFramework\\v4.8\\System.Xml.dll":  "00208E20E3D1D520C233E7FFC10E4E56F9E6B3920BF4A971FAEE864268C7E5A5",
+                          "C:\\Program Files (x86)\\Reference Assemblies\\Microsoft\\Framework\\.NETFramework\\v4.8\\System.Configuration.dll":  "39E64B50E018DD4A3B770DC4F8EB12FB8118061FA73FC77D5E95C33F5B37F0CD",
+                          "C:\\Program Files (x86)\\Reference Assemblies\\Microsoft\\Framework\\.NETFramework\\v4.8\\System.dll":  "2FE343569F794F2CA92EE14A41875571A9F21BF92637B8F8EE86306534209CCA"
+                      },
+    "providerReference":  "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Game\\bin\\Debug\\MySql.Data.dll",
+    "providerSha256":  "5A2B1859C64F4DB13705705E97F8437556C354A1C5FFD58A1CAFBCB56B22F347",
+    "providerCompatibility":  "UNVERIFIED",
+    "stages":  [
+                   {
+                       "output":  "D:\\CQ GPT\\Albetros-Validation\\GM-INTEGRATION-01-20261205\\CompileOnly.review\\Candidate\\Albetros.Core.dll",
+                       "responseFile":  "Core.review.rsp",
+                       "resourceCount":  15,
+                       "sourceCount":  105,
+                       "sha256":  "B3C4969D700C5808A5B3CD1516666A1F2BED8A736FC39DB4F8658BFF106A13F4",
+                       "role":  "Core",
+                       "platform":  "anycpu"
+                   },
+                   {
+                       "output":  "D:\\CQ GPT\\Albetros-Validation\\GM-INTEGRATION-01-20261205\\CompileOnly.review\\Candidate\\Albetros.Game.exe",
+                       "responseFile":  "Game.review.rsp",
+                       "resourceCount":  0,
+                       "sourceCount":  149,
+                       "sha256":  "4B24AFA3C50F53EC7D5E4406B99815DC082BD306F48A19BB33B6E8565B4BEC0C",
+                       "role":  "Game",
+                       "platform":  "x86"
+                   },
+                   {
+                       "output":  "D:\\CQ GPT\\Albetros-Validation\\GM-INTEGRATION-01-20261205\\CompileOnly.review\\Candidate\\Albetros.Login.exe",
+                       "responseFile":  "Login.review.rsp",
+                       "resourceCount":  0,
+                       "sourceCount":  10,
+                       "sha256":  "91180316CDDBAA087976FB78E00623B94E0F1ABC33B0A8AF1C4839DDE7CD68B7",
+                       "role":  "Login",
+                       "platform":  "x86"
+                   }
+               ],
+    "sourceAndExistingReferenceHashesMatch":  true,
+    "buildExecuted":  false,
+    "runtimeStarted":  false,
+    "notes":  "One direct Microsoft Roslyn compile per stage only after explicit bounded approval. No legacy MSBuild/imports/analyzers/generators or target execution. Candidate outputs are quarantined. The net48/modern MySql reference substitution is a candidate, not a provider or runtime PASS."
+}
