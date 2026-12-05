@@ -1,0 +1,100 @@
+diff --git a/Albetros.Game/Handlers/Commands.cs b/Albetros.Game/Handlers/Commands.cs
+index 02cdc23..323b7df 100644
+--- a/Albetros.Game/Handlers/Commands.cs
++++ b/Albetros.Game/Handlers/Commands.cs
+@@ -113,6 +113,74 @@ namespace Albetros.Game
+             }
+         }
+ 
++        internal enum NativeGmAction { Unavailable, Denied, Usage, Permission, Map, Money, CP, Item }
++
++        // Exact native Talk allowlist. No generic legacy command dispatch or numeric enum aliases.
++        internal static NativeGmAction ClassifyNativeGmCommand(PlayerPermission permission, string[] data, bool talk)
++        {
++            if (!talk || data == null || data.Length == 0 || String.IsNullOrEmpty(data[0]))
++                return NativeGmAction.Unavailable;
++            string command = data[0].ToLowerInvariant();
++            if (command == "/permission")
++                return data.Length == 1 ? NativeGmAction.Permission : NativeGmAction.Usage;
++            if (command != "/map" && command != "/set" && command != "/itemid")
++                return NativeGmAction.Unavailable;
++            if (permission != PlayerPermission.GM) return NativeGmAction.Denied;
++            uint value; ushort x, y; uint map;
++            if (command == "/map")
++                return TryNativeMapCommand(data,out x,out y,out map) ? NativeGmAction.Map : NativeGmAction.Usage;
++            if (command == "/itemid")
++                return data.Length == 2 && uint.TryParse(data[1],NumberStyles.None,CultureInfo.InvariantCulture,out value) && value > 0
++                    ? NativeGmAction.Item : NativeGmAction.Usage;
++            if (data.Length != 3 || !uint.TryParse(data[2],NumberStyles.None,CultureInfo.InvariantCulture,out value))
++                return NativeGmAction.Usage;
++            if (String.Equals(data[1],"Money",StringComparison.OrdinalIgnoreCase) && Database.ValidNativeCurrency(value,0))
++                return NativeGmAction.Money;
++            if (String.Equals(data[1],"CP",StringComparison.OrdinalIgnoreCase) && Database.ValidNativeCurrency(0,value))
++                return NativeGmAction.CP;
++            return NativeGmAction.Usage;
++        }
++
++        internal static void HandleNativeGmCommand(Player user, string[] data, bool talk)
++        {
++            if (user == null || !user.UsesNative5987Game || !user.FinishedLogin || !user.CanAcceptSessionInput()) return;
++            var action=ClassifyNativeGmCommand(user.Permission,data,talk);
++            if (action==NativeGmAction.Permission)
++            {
++                user.SendSystemMsg("Permission: {0} ({1})",user.Permission,(uint)user.Permission);
++                return;
++            }
++            if (action==NativeGmAction.Unavailable) {user.SendSystemMsg("Command not available.");return;}
++            if (action==NativeGmAction.Denied) {user.SendSystemMsg("You do not have permission to use this command.");return;}
++            if (action==NativeGmAction.Usage) {user.SendSystemMsg("Usage: /permission, /map X Y MapID, /set Money amount, /set CP amount, /itemid ItemID");return;}
++            if (action==NativeGmAction.Map) {Command_ChangeMap(user,data);return;}
++            bool committed=false;
++            try
++            {
++                bool entered=Kernel.TryRunExclusiveItemMutation(() =>
++                {
++                    if (user.Permission!=PlayerPermission.GM || !user.FinishedLogin || !user.CanAcceptSessionInput() ||
++                        !user.Alive || user.Trade!=null || (user.Shop!=null && user.Shop.Vending)) return;
++                    if (action==NativeGmAction.Item)
++                    {
++                        committed=Command_ItemID(user,data);
++                    }
++                    else
++                    {
++                        // Existing native Money/CP property owners commit before publication.
++                        committed=Command_Set(user,data);
++                        if (committed) user.SendSystemMsg("Balance set successfully.");
++                    }
++                });
++                if (!entered || !committed) user.SendSystemMsg("GM mutation rejected or not confirmed.");
++            }
++            catch (Exception ex)
++            {
++                Console.WriteLine("NATIVE_GM_MUTATION_FAIL {0}",ex.GetType().Name);
++                user.SendSystemMsg("GM mutation not confirmed.");
++            }
++        }
++
+         #region [1] Player Commands      
+            
+         private static bool Set_Str(Player user, string[] data)
+diff --git a/Albetros.Game/Packet/PacketHandler.cs b/Albetros.Game/Packet/PacketHandler.cs
+index 4597df1..d16e385 100644
+--- a/Albetros.Game/Packet/PacketHandler.cs
++++ b/Albetros.Game/Packet/PacketHandler.cs
+@@ -658,15 +658,7 @@ namespace Albetros.Game
+                                     if (received.Words.StartsWith("/"))
+                                     {
+                                         var command = received.Words.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+-                                        // Scope this repair to the reviewed existing /map handler.
+-                                        // Other native commands require their own permission review.
+-                                        if (command.Length != 0 && String.Equals(command[0], "/map", StringComparison.OrdinalIgnoreCase)
+-                                            && received.Type == ChatType.Talk)
+-                                        {
+-                                            if (user.Permission == PlayerPermission.GM) Handler.HandleCommand(user, command);
+-                                            else user.SendSystemMsg("You do not have permission to use /map.");
+-                                        }
+-                                        else user.SendSystemMsg("Command not available.");
++                                        Handler.HandleNativeGmCommand(user, command, received.Type == ChatType.Talk);
+                                         break;
+                                     }
+                                 }
