@@ -1,0 +1,22 @@
+[
+    {
+        "role":  "Game",
+        "exitCode":  0,
+        "errors":  0,
+        "warnings":  4,
+        "logSha256":  "922038479103E37E31CB5BA83D2F73E724DD2FB72E1219E1690B79B1EE6E5749",
+        "outputPresent":  true,
+        "outputSha256":  "C2BCA5EBE52BBDEF0821391CDC00FE98D46AB2BA97EAD05F9397178C0B8BD99E",
+        "assemblyIdentity":  "Albetros.Game, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null"
+    },
+    {
+        "role":  "Login",
+        "exitCode":  0,
+        "errors":  0,
+        "warnings":  0,
+        "logSha256":  "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855",
+        "outputPresent":  true,
+        "outputSha256":  "40C5B84FD83AA6C27655E933E949CA4779AF57C700694B014A5C1C32A66ACC4D",
+        "assemblyIdentity":  "Albetros.Login, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null"
+    }
+]
