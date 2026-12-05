@@ -1,0 +1,212 @@
+[
+    {
+        "role":  "Game",
+        "assemblySha256":  "C2BCA5EBE52BBDEF0821391CDC00FE98D46AB2BA97EAD05F9397178C0B8BD99E",
+        "directReferences":  [
+                                 {
+                                     "nameVersionMatch":  true,
+                                     "name":  "mscorlib",
+                                     "version":  "4.0.0.0",
+                                     "referenceSha256":  "6B35530467B914B0B195146CA1D1485DDD219AFAAD6461103F16F54E952F75A9",
+                                     "referencePath":  "C:\\Program Files (x86)\\Reference Assemblies\\Microsoft\\Framework\\.NETFramework\\v4.8\\mscorlib.dll"
+                                 },
+                                 {
+                                     "nameVersionMatch":  true,
+                                     "name":  "BouncyCastle.Cryptography",
+                                     "version":  "2.0.0.0",
+                                     "referenceSha256":  "D9A58C84BAA55A12684CD2381BCA03C8F2A9CBAE21A6BF1E9EBD65F495629721",
+                                     "referencePath":  "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Game\\bin\\Debug\\BouncyCastle.Cryptography.dll"
+                                 },
+                                 {
+                                     "nameVersionMatch":  true,
+                                     "name":  "ManagedOpenSsl",
+                                     "version":  "1.0.0.0",
+                                     "referenceSha256":  "F742E9B7622ECD787E63370FD31F49DB865D826A1A040B176699410475496B58",
+                                     "referencePath":  "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Game\\bin\\Debug\\ManagedOpenSsl.dll"
+                                 },
+                                 {
+                                     "nameVersionMatch":  true,
+                                     "name":  "Albetros.Encryption",
+                                     "version":  "1.0.0.0",
+                                     "referenceSha256":  "B5A1B6BECF16143EEC832C47DCBD591D3B3BC985C6037556ED43B9953FE7CD4D",
+                                     "referencePath":  "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Game\\bin\\Debug\\Albetros.Encryption.dll"
+                                 },
+                                 {
+                                     "nameVersionMatch":  true,
+                                     "name":  "MySqlHandler",
+                                     "version":  "1.0.0.0",
+                                     "referenceSha256":  "5F4A5FAF8DEC0B676DA0A6162F928B0EDAEE5480C3AE6570AA2A321B51DA3903",
+                                     "referencePath":  "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Game\\bin\\Debug\\MySqlHandler.dll"
+                                 },
+                                 {
+                                     "nameVersionMatch":  true,
+                                     "name":  "System.Data",
+                                     "version":  "4.0.0.0",
+                                     "referenceSha256":  "31812365198B0707AD98005E19E38A3D354B13FB5CDC272D5000BFE4B82A9B97",
+                                     "referencePath":  "C:\\Program Files (x86)\\Reference Assemblies\\Microsoft\\Framework\\.NETFramework\\v4.8\\System.Data.dll"
+                                 },
+                                 {
+                                     "nameVersionMatch":  true,
+                                     "name":  "MySql.Data",
+                                     "version":  "26.10.0.0",
+                                     "referenceSha256":  "5A2B1859C64F4DB13705705E97F8437556C354A1C5FFD58A1CAFBCB56B22F347",
+                                     "referencePath":  "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Game\\bin\\Debug\\MySql.Data.dll"
+                                 },
+                                 {
+                                     "nameVersionMatch":  true,
+                                     "name":  "System.Core",
+                                     "version":  "4.0.0.0",
+                                     "referenceSha256":  "94A1FC97EB0D36F13ACD209BB7207DA504C8BE10CAF7E5096B2C46E671DC6FE2",
+                                     "referencePath":  "C:\\Program Files (x86)\\Reference Assemblies\\Microsoft\\Framework\\.NETFramework\\v4.8\\System.Core.dll"
+                                 },
+                                 {
+                                     "nameVersionMatch":  true,
+                                     "name":  "Albetros.Core",
+                                     "version":  "1.0.0.0",
+                                     "referenceSha256":  "F3E0F75A7BAD40DBB935D43A46EF7BDE55872AFBAFEA15249B7631441B485D37",
+                                     "referencePath":  "D:\\CQ GPT\\Albetros-Validation\\GM-INTEGRATION-01-20261205\\CompileOnly.review\\Candidate\\Albetros.Core.dll"
+                                 },
+                                 {
+                                     "nameVersionMatch":  true,
+                                     "name":  "Microsoft.Scripting",
+                                     "version":  "1.0.0.0",
+                                     "referenceSha256":  "5A862A2DB36535C8F56CED13AF42FCC35CB6DBA18A48F477C6822C4A21F84D4E",
+                                     "referencePath":  "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Game\\bin\\Debug\\Microsoft.Scripting.dll"
+                                 },
+                                 {
+                                     "nameVersionMatch":  true,
+                                     "name":  "System",
+                                     "version":  "4.0.0.0",
+                                     "referenceSha256":  "2FE343569F794F2CA92EE14A41875571A9F21BF92637B8F8EE86306534209CCA",
+                                     "referencePath":  "C:\\Program Files (x86)\\Reference Assemblies\\Microsoft\\Framework\\.NETFramework\\v4.8\\System.dll"
+                                 },
+                                 {
+                                     "nameVersionMatch":  true,
+                                     "name":  "DMapLoader",
+                                     "version":  "1.0.0.0",
+                                     "referenceSha256":  "0956F4362A47EB447CB043E898C64CF8E3BBE36C91C346A584A8059FF5EFEFB2",
+                                     "referencePath":  "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Game\\bin\\Debug\\DMapLoader.dll"
+                                 },
+                                 {
+                                     "nameVersionMatch":  true,
+                                     "name":  "System.Drawing",
+                                     "version":  "4.0.0.0",
+                                     "referenceSha256":  "65A42D3E5BD4508E3C75133CD1967301A84B5DAE6698F300CD831FF79C54B611",
+                                     "referencePath":  "C:\\Program Files (x86)\\Reference Assemblies\\Microsoft\\Framework\\.NETFramework\\v4.8\\System.Drawing.dll"
+                                 },
+                                 {
+                                     "nameVersionMatch":  true,
+                                     "name":  "System.Windows.Forms",
+                                     "version":  "4.0.0.0",
+                                     "referenceSha256":  "0B0BC1F2EBFEFE0CF827B2E2A0CAA3FB8C772D84DF26AB8E40ABE98E0F2EB300",
+                                     "referencePath":  "C:\\Program Files (x86)\\Reference Assemblies\\Microsoft\\Framework\\.NETFramework\\v4.8\\System.Windows.Forms.dll"
+                                 },
+                                 {
+                                     "nameVersionMatch":  true,
+                                     "name":  "Microsoft.CSharp",
+                                     "version":  "4.0.0.0",
+                                     "referenceSha256":  "CD5767FEF2AB0069042BB0C09F9095AFCF29D2CEEE82213728448D64E14EDDD7",
+                                     "referencePath":  "C:\\Program Files (x86)\\Reference Assemblies\\Microsoft\\Framework\\.NETFramework\\v4.8\\Microsoft.CSharp.dll"
+                                 },
+                                 {
+                                     "nameVersionMatch":  true,
+                                     "name":  "IronPython",
+                                     "version":  "2.6.10920.0",
+                                     "referenceSha256":  "65E1568769DAE6FBF9F9CA5B47F255F16838AFCA90BAF1449646C8B98AA45CFD",
+                                     "referencePath":  "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Game\\bin\\Debug\\IronPython.dll"
+                                 }
+                             ],
+        "directNameVersionMatches":  16,
+        "directReferenceCount":  16,
+        "corflags":  "0x00000003    //  ILONLY 32BITREQUIRED",
+        "targetFrameworkAttributePresent":  false,
+        "runtimeQualified":  false,
+        "gmMethodsPresent":  true,
+        "qualifiedHelperCalls":  [
+                                     "Albetros.Game.Handler::TryPlanNativeComposition(",
+                                     "Albetros.Game.Handler::TryShopCost(",
+                                     "Albetros.Game.Handler::TryShopSale("
+                                 ]
+    },
+    {
+        "role":  "Login",
+        "assemblySha256":  "40C5B84FD83AA6C27655E933E949CA4779AF57C700694B014A5C1C32A66ACC4D",
+        "directReferences":  [
+                                 {
+                                     "nameVersionMatch":  true,
+                                     "name":  "mscorlib",
+                                     "version":  "4.0.0.0",
+                                     "referenceSha256":  "6B35530467B914B0B195146CA1D1485DDD219AFAAD6461103F16F54E952F75A9",
+                                     "referencePath":  "C:\\Program Files (x86)\\Reference Assemblies\\Microsoft\\Framework\\.NETFramework\\v4.8\\mscorlib.dll"
+                                 },
+                                 {
+                                     "nameVersionMatch":  true,
+                                     "name":  "System.Numerics",
+                                     "version":  "4.0.0.0",
+                                     "referenceSha256":  "795BB8521F5FC76D64DEB55AB3E608CF177E67217F16A10E825E3E6544862EBB",
+                                     "referencePath":  "C:\\Program Files (x86)\\Reference Assemblies\\Microsoft\\Framework\\.NETFramework\\v4.8\\System.Numerics.dll"
+                                 },
+                                 {
+                                     "nameVersionMatch":  true,
+                                     "name":  "Albetros.Core",
+                                     "version":  "1.0.0.0",
+                                     "referenceSha256":  "F3E0F75A7BAD40DBB935D43A46EF7BDE55872AFBAFEA15249B7631441B485D37",
+                                     "referencePath":  "D:\\CQ GPT\\Albetros-Validation\\GM-INTEGRATION-01-20261205\\CompileOnly.review\\Candidate\\Albetros.Core.dll"
+                                 },
+                                 {
+                                     "nameVersionMatch":  true,
+                                     "name":  "MySqlHandler",
+                                     "version":  "1.0.0.0",
+                                     "referenceSha256":  "5F4A5FAF8DEC0B676DA0A6162F928B0EDAEE5480C3AE6570AA2A321B51DA3903",
+                                     "referencePath":  "D:\\CQ GPT\\Albetros1.1 source\\Albetros\\bin\\Debug\\MySqlHandler.dll"
+                                 },
+                                 {
+                                     "nameVersionMatch":  true,
+                                     "name":  "Albetros.Encryption",
+                                     "version":  "1.0.0.0",
+                                     "referenceSha256":  "B5A1B6BECF16143EEC832C47DCBD591D3B3BC985C6037556ED43B9953FE7CD4D",
+                                     "referencePath":  "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Login\\bin\\Debug\\Albetros.Encryption.dll"
+                                 },
+                                 {
+                                     "nameVersionMatch":  true,
+                                     "name":  "System",
+                                     "version":  "4.0.0.0",
+                                     "referenceSha256":  "2FE343569F794F2CA92EE14A41875571A9F21BF92637B8F8EE86306534209CCA",
+                                     "referencePath":  "C:\\Program Files (x86)\\Reference Assemblies\\Microsoft\\Framework\\.NETFramework\\v4.8\\System.dll"
+                                 },
+                                 {
+                                     "nameVersionMatch":  true,
+                                     "name":  "System.Core",
+                                     "version":  "4.0.0.0",
+                                     "referenceSha256":  "94A1FC97EB0D36F13ACD209BB7207DA504C8BE10CAF7E5096B2C46E671DC6FE2",
+                                     "referencePath":  "C:\\Program Files (x86)\\Reference Assemblies\\Microsoft\\Framework\\.NETFramework\\v4.8\\System.Core.dll"
+                                 },
+                                 {
+                                     "nameVersionMatch":  true,
+                                     "name":  "Microsoft.CSharp",
+                                     "version":  "4.0.0.0",
+                                     "referenceSha256":  "CD5767FEF2AB0069042BB0C09F9095AFCF29D2CEEE82213728448D64E14EDDD7",
+                                     "referencePath":  "C:\\Program Files (x86)\\Reference Assemblies\\Microsoft\\Framework\\.NETFramework\\v4.8\\Microsoft.CSharp.dll"
+                                 },
+                                 {
+                                     "nameVersionMatch":  true,
+                                     "name":  "msvcrt",
+                                     "version":  "1.0.0.0",
+                                     "referenceSha256":  "74147740C30932F13AF17146229CDC6E2B83CCE1272CB5E655233CA09042795A",
+                                     "referencePath":  "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Encryption\\bin\\Debug\\msvcrt.dll"
+                                 },
+                                 {
+                                     "nameVersionMatch":  true,
+                                     "name":  "Albetros.Game",
+                                     "version":  "1.0.0.0",
+                                     "referenceSha256":  "C2BCA5EBE52BBDEF0821391CDC00FE98D46AB2BA97EAD05F9397178C0B8BD99E",
+                                     "referencePath":  "D:\\CQ GPT\\Albetros-Validation\\GM-INTEGRATION-01-20261205\\CompileOnly.review\\Candidate\\Albetros.Game.exe"
+                                 }
+                             ],
+        "directNameVersionMatches":  10,
+        "directReferenceCount":  10,
+        "corflags":  "0x00000003    //  ILONLY 32BITREQUIRED",
+        "targetFrameworkAttributePresent":  false,
+        "runtimeQualified":  false
+    }
+]
