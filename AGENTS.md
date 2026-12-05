@@ -336,3 +336,7 @@ For the current isolated GM prerequisite group, the owner may manually edit only
 ## Owner-approved bounded GM-INTEGRATION-01 compile-only scope (2026-12-05)
 
 The owner explicitly approved one isolated direct Microsoft Roslyn net48 Core -> Game -> Login compilation of the pinned inputs at ebeeca47ed2c841e8746c066ae81b965d81603a1. Authorization consumed: Core success, Game compiler failure, Login not invoked. No repeat compilation under this scope. No legacy MSBuild, analyzer/generator execution, binary deployment, runtime or protection changes authorized. Existing source repair review is limited to explicit type qualification of three Player.cs Handler calls; active source unchanged. A new bounded approval is required for the reviewed three-call repair and one Game -> Login follow-up reusing the verified Core candidate (not a Core rebuild). All runtime gates remain unchanged.
+
+## Owner-approved bounded GM compile follow-up (2026-12-05)
+
+Owner approved exact three-call Player.cs repair and one direct Roslyn net48 Game -> Login compile-only sequence from a9a41f971f68707c31dcdccf9fba07a06fe80597, reusing the existing verified Core. Authorization consumed successfully: both Game and Login compiled, no Core rebuild. No further compile, deployment, target execution or protection changes authorized by this scope. Direct reference metadata verified; transitive provider and legacy native dependencies remain subject to existing trust and runtime gates. Do not update launcher pins or replace installed files as a shortcut. Continue only GM-INTEGRATION-01.
