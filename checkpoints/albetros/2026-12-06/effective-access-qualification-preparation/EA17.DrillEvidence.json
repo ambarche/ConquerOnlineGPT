@@ -1,0 +1,70 @@
+{
+  "scope": "EA-17 bounded disposable lab recovery drill",
+  "date": "2026-12-06",
+  "base": "b5f283e692adf66bc994da4bd23e1dda927b73c1",
+  "approvedBase": "a217bdee0e90ebd81c8fd519fe63eb8305d5c4b8",
+  "source": "Owner-supplied elevated PowerShell screenshot; reviewed helper contract; independent read-only guest hash readback",
+  "device": "Conquer5517test",
+  "root": "C:\\CE-EA-Lab-20261206",
+  "screenshotSha256": "8E97DE557AD7F7BC3F5A02984B87F673E52AEC97E0F289FFB4C14493BBEF3CB7",
+  "screenshotStoredInGit": false,
+  "console": {
+    "result": "DRILL_COMPLETE_PENDING_REVIEW",
+    "targets": 2,
+    "descriptorChanges": 2,
+    "contentChanges": 2,
+    "exactRestored": 2,
+    "reverseOrder": [
+      "INST-02",
+      "INST-01"
+    ],
+    "reverseOrderMatch": true,
+    "baselineDigestMatch": true,
+    "originalJournalDigestMatch": true,
+    "unexpected": 0,
+    "unresolved": 0,
+    "drillJournalSha256": "A0B9FABEE7FA24A62B3A1A18CF63F9965E3F49A0E70CA4B047583EADA752EEC4",
+    "adminIdentityDistinct": true,
+    "session": 1,
+    "outsideLabAclChanges": 0
+  },
+  "independentReadback": {
+    "pid": 1532,
+    "helperSha256": "425D25DBAC02B18831B75C99B804915A53DE6D3C396D52596FF5D7A05140C698",
+    "fixtureHashes": [
+      {
+        "id": "INST-01",
+        "sha256": "873A5DE7F65C4EA03470F7BCDB07F8BD5C100DE9ACDD216D67DCB7662C09CB04",
+        "matchesReviewedBaseline": true
+      },
+      {
+        "id": "INST-02",
+        "sha256": "C2148158B49EB32728F746181BD4228E3E0D4DEFAF42C73099C8C5E23E0AB928",
+        "matchesReviewedBaseline": true
+      }
+    ],
+    "readOnly": true
+  },
+  "result": "NOT_READY",
+  "drillExecution": "REPORTED_COMPLETE_PENDING_REVIEW",
+  "limitations": [
+    "Owner aggregate screenshot, not agent-executed drill or independently captured execution hash.",
+    "Full descriptor/SDDL and admin read/write verification implied by reviewed helper success branch, not independently read back.",
+    "Private drill journal not independently reviewed; screenshot reports digest only.",
+    "OutsideLabAclChanges is a helper literal/scope assertion, not independent host-wide ACL audit.",
+    "EA-03..EA-15 remain NOT_RUN; no actual runtime effective-access conclusions."
+  ],
+  "next": "Independent administrator provides redacted journal event/order/result and digest verification; retain raw journal privately, no repeated mutation. Close EA-17 only on sufficient evidence; then remaining EA cases before EA-18.",
+  "gates": {
+    "containmentQualified": false,
+    "deploymentAllowed": false
+  },
+  "operations": {
+    "agentAclChanges": 0,
+    "agentContentChanges": 0,
+    "builds": 0,
+    "candidateExecution": false,
+    "deployment": false,
+    "databaseAccess": false
+  }
+}
