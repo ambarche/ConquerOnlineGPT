@@ -1890,7 +1890,7 @@
         }
       ],
       "evidenceSha256": "1792D654A1C1CE19B1423D8FCA7033455208B620CF3C72D473C731CF5A13B6B5",
-      "notes": "Owner approved bounded review/preflight. PID 10728 observes 30/30 existing modeled directories with inherited Authenticated Users Modify, no runtime owners. Actual token not tested. Staged nonmutating mask phase helper (180 planned probes); canonical negative operation and sentinel integrity evidence still pending. No PASS/FAIL inferred from ACL metadata. Owner standard-token screenshot confirms NS-01 FILE_ADD_FILE mask 2 unexpectedly granted (0 rather than 5); stopped after first of 180 planned probes. No actual namespace operation or mutation. Prior metadata indicates inherited Modify on 30 modeled directories; remaining effective rights unverified. FAIL retained pending separately reviewed remediation."
+      "notes": "Owner approved bounded review/preflight. PID 10728 observes 30/30 existing modeled directories with inherited Authenticated Users Modify, no runtime owners. Actual token not tested. Staged nonmutating mask phase helper (180 planned probes); canonical negative operation and sentinel integrity evidence still pending. No PASS/FAIL inferred from ACL metadata. Owner standard-token screenshot confirms NS-01 FILE_ADD_FILE mask 2 unexpectedly granted (0 rather than 5); stopped after first of 180 planned probes. No actual namespace operation or mutation. Prior metadata indicates inherited Modify on 30 modeled directories; remaining effective rights unverified. FAIL retained pending separately reviewed remediation. Coordinated namespace design prepared after read-only complete lab inventory (150 objects, 33 dirs, 117 files). Proposed expanded scope 137 DACL changes with exact 13 R1 objects preserved, log/vault policy and versioned R2 recovery; no application approval, FAIL retained."
     },
     {
       "caseId": "EA-05",
@@ -3761,5 +3761,18 @@
       "deploymentAllowed": false
     },
     "next": "Review a bounded directory least-privilege remediation design and affected descendant inheritance, writable log exceptions, private vault boundaries and versioned recovery; no ACL changes until exact scope and rollback are reviewed and approved. Preserve EA-03 R1 and EA-16/17 evidence; assess applicability after changes."
+  },
+  "ea04RemediationDesign": {
+    "base": "a8d44e9b1301c1fd377446b4c93b5d7bca303d78",
+    "scope": "REVIEW_ONLY_NON_EXECUTABLE_EA04_NAMESPACE_REMEDIATION",
+    "reviewPath": "checkpoints/albetros/2026-12-06/effective-access-qualification-preparation/EA04.RemediationPlan.review.json",
+    "result": "DESIGN_PREPARED",
+    "modeledDirectories": 30,
+    "impactObjects": 150,
+    "proposedDaclChanges": 137,
+    "preserveR1": 13,
+    "applyApproved": false,
+    "aclChanges": 0,
+    "next": "Review and approve exact expanded 137-object proposed change scope and 150-object read-only administrator preflight; no application until full current revision snapshot, per-object descriptor delta and management access verified."
   }
 }

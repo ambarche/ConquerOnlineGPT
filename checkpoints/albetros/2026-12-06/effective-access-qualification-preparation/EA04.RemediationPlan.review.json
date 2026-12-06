@@ -1,0 +1,1048 @@
+{
+  "schemaVersion": 1,
+  "scope": "REVIEW_ONLY_NON_EXECUTABLE_EA04_NAMESPACE_REMEDIATION",
+  "base": "a8d44e9b1301c1fd377446b4c93b5d7bca303d78",
+  "date": "2026-12-06",
+  "device": "Conquer5517test",
+  "labRoot": "C:\\CE-EA-Lab-20261206",
+  "approval": {
+    "designApproved": true,
+    "applyApproved": false,
+    "retestApproved": false,
+    "operationProbesApproved": false
+  },
+  "inventory": {
+    "metadataPid": 9788,
+    "pathReconciliationPid": 4252,
+    "totalObjects": 150,
+    "directories": 33,
+    "files": 117,
+    "modeledDirectories": 30,
+    "additionalDirectories": 3,
+    "unprotectedDirectories": 33,
+    "unprotectedFiles": 104,
+    "protectedR1Files": 13,
+    "manifestFileCoverage": 117,
+    "missing": 0,
+    "extra": 0,
+    "reparseObserved": 0,
+    "maintenanceOwned": 150,
+    "runtimeOwned": 0,
+    "unprotectedInheritedAUModifyMask": 1245631
+  },
+  "decision": {
+    "strategy": "Coordinated explicit protected DACL profiles for existing objects; no broad recursive reset. Preserve the 13 installed R1 files exactly; 137 other existing objects are proposed change scope, not approved application.",
+    "rationale": "A directory-only change would alter inherited permissions of existing descendants and could leave writable or unreadable files. Explicit profiles and a complete preflight ledger make side effects reviewable.",
+    "alternative": "If owner authorizes only 30 directories, do not apply: three special directories and 104 inherited files must be included in impact review. No automatic expansion."
+  },
+  "profiles": {
+    "ROOT": {
+      "runtime": "ReadAndExecute this folder only, no propagation",
+      "runtimeMask": 1179817
+    },
+    "RUNTIME_DIR": {
+      "runtime": "ReadAndExecute this folder only, no propagation",
+      "runtimeMask": 1179817
+    },
+    "VAULT": {
+      "runtime": "No allow ACE; no runtime list/read/create. Traverse privilege may bypass intermediate traverse checks; descendants must be individually protected.",
+      "runtimeMask": null
+    },
+    "RX_FILE": {
+      "runtime": "ReadAndExecute",
+      "runtimeMask": 1179817
+    },
+    "R_FILE": {
+      "runtime": "Read",
+      "runtimeMask": 1179785
+    },
+    "VAULT_FILE": {
+      "runtime": "No allow ACE; no runtime data access",
+      "runtimeMask": null
+    },
+    "LAUNCH_LOG": {
+      "runtime": "Proposed Read + Write for precreated file only; no DELETE, WRITE_DAC, WRITE_OWNER or execute. Not append-only. Confirm actual File.AppendAllText and truncate semantics in EA-08/09.",
+      "runtimeMask": 1180063
+    },
+    "DIAGNOSTICS_DIR": {
+      "runtime": "Proposed directory ReadAndExecute plus FILE_ADD_FILE on this directory only (no subdirectory, delete-child, delete, owner or DACL rights); separate object-inherit/inherit-only runtime Read+Write for newly created files. No runtime container-inherit ACE. Owner behavior on runtime-created log files must be observed in EA-10.",
+      "runtimeMask": 1179819,
+      "childFileRuntimeMask": 1180063
+    }
+  },
+  "management": {
+    "administrators": "FullControl",
+    "system": "FullControl",
+    "maintenance": "Propose existing trusted maintenance owner CCE5517Test Modify for lab objects; verify required access and confirm scope for R2. Existing owner retains owner-specific rights; do not claim isolation from that trusted owner.",
+    "ownerGroup": "Preserve original owner/group for existing objects; stop if unexpected or runtime owner.",
+    "sacl": "Preserve exact SACL/control state except intended DACL flags; no audit or privilege changes.",
+    "inheritance": "All existing proposed objects receive protected DACL. Directory management ACEs can inherit to new children; runtime read/traverse is folder-only except explicit diagnostics child-file inherit-only rule. New non-log objects default to management-only, require separately reviewed provisioning. No Authenticated Users/Users broad grants; no blanket deny.",
+    "recovery": "Actual independent admin private EA-16/17 and R1 recovery vault outside lab unchanged; in-lab Vault/Private and Vault/Recovery are synthetic and separate. No runtime allow ACE on any Vault object."
+  },
+  "targets": {
+    "directories": [
+      {
+        "id": "NS-01",
+        "relativePath": ".",
+        "profile": "ROOT",
+        "action": "REVIEW_PROTECTED_DACL"
+      },
+      {
+        "id": "NS-02",
+        "relativePath": "Runtime",
+        "profile": "RUNTIME_DIR",
+        "action": "REVIEW_PROTECTED_DACL"
+      },
+      {
+        "id": "NS-03",
+        "relativePath": "Vault",
+        "profile": "VAULT",
+        "action": "REVIEW_PROTECTED_DACL"
+      },
+      {
+        "id": "NS-04",
+        "relativePath": "Runtime/Albetros1.1 source",
+        "profile": "RUNTIME_DIR",
+        "action": "REVIEW_PROTECTED_DACL"
+      },
+      {
+        "id": "NS-05",
+        "relativePath": "Vault/Albetros-Validation",
+        "profile": "VAULT",
+        "action": "REVIEW_PROTECTED_DACL"
+      },
+      {
+        "id": "NS-06",
+        "relativePath": "Runtime/Albetros1.1 source/Albetros.Game",
+        "profile": "RUNTIME_DIR",
+        "action": "REVIEW_PROTECTED_DACL"
+      },
+      {
+        "id": "NS-07",
+        "relativePath": "Runtime/Albetros1.1 source/Albetros.Login",
+        "profile": "RUNTIME_DIR",
+        "action": "REVIEW_PROTECTED_DACL"
+      },
+      {
+        "id": "NS-08",
+        "relativePath": "Runtime/Albetros1.1 source/LocalStartup",
+        "profile": "RUNTIME_DIR",
+        "action": "REVIEW_PROTECTED_DACL"
+      },
+      {
+        "id": "NS-09",
+        "relativePath": "Vault/Albetros-Validation/CandidateRuntimeQualification-20261206",
+        "profile": "VAULT",
+        "action": "REVIEW_PROTECTED_DACL"
+      },
+      {
+        "id": "NS-10",
+        "relativePath": "Vault/Albetros-Validation/FinalLauncherIntegrationQualification-20261206",
+        "profile": "VAULT",
+        "action": "REVIEW_PROTECTED_DACL"
+      },
+      {
+        "id": "NS-11",
+        "relativePath": "Vault/Albetros-Validation/ManagedLegacyIntegration-Checkpoint02-20261206",
+        "profile": "VAULT",
+        "action": "REVIEW_PROTECTED_DACL"
+      },
+      {
+        "id": "NS-12",
+        "relativePath": "Runtime/Albetros1.1 source/Albetros.Game/bin",
+        "profile": "RUNTIME_DIR",
+        "action": "REVIEW_PROTECTED_DACL"
+      },
+      {
+        "id": "NS-13",
+        "relativePath": "Runtime/Albetros1.1 source/Albetros.Login/bin",
+        "profile": "RUNTIME_DIR",
+        "action": "REVIEW_PROTECTED_DACL"
+      },
+      {
+        "id": "NS-14",
+        "relativePath": "Vault/Albetros-Validation/CandidateRuntimeQualification-20261206/Rollback",
+        "profile": "VAULT",
+        "action": "REVIEW_PROTECTED_DACL"
+      },
+      {
+        "id": "NS-15",
+        "relativePath": "Vault/Albetros-Validation/FinalLauncherIntegrationQualification-20261206/Candidate",
+        "profile": "VAULT",
+        "action": "REVIEW_PROTECTED_DACL"
+      },
+      {
+        "id": "NS-16",
+        "relativePath": "Vault/Albetros-Validation/FinalLauncherIntegrationQualification-20261206/Source",
+        "profile": "VAULT",
+        "action": "REVIEW_PROTECTED_DACL"
+      },
+      {
+        "id": "NS-17",
+        "relativePath": "Vault/Albetros-Validation/ManagedLegacyIntegration-Checkpoint02-20261206/Backup",
+        "profile": "VAULT",
+        "action": "REVIEW_PROTECTED_DACL"
+      },
+      {
+        "id": "NS-18",
+        "relativePath": "Vault/Albetros-Validation/ManagedLegacyIntegration-Checkpoint02-20261206/Candidate",
+        "profile": "VAULT",
+        "action": "REVIEW_PROTECTED_DACL"
+      },
+      {
+        "id": "NS-19",
+        "relativePath": "Runtime/Albetros1.1 source/Albetros.Game/bin/Debug",
+        "profile": "RUNTIME_DIR",
+        "action": "REVIEW_PROTECTED_DACL"
+      },
+      {
+        "id": "NS-20",
+        "relativePath": "Runtime/Albetros1.1 source/Albetros.Login/bin/Debug",
+        "profile": "RUNTIME_DIR",
+        "action": "REVIEW_PROTECTED_DACL"
+      },
+      {
+        "id": "NS-21",
+        "relativePath": "Vault/Albetros-Validation/CandidateRuntimeQualification-20261206/Rollback/Game",
+        "profile": "VAULT",
+        "action": "REVIEW_PROTECTED_DACL"
+      },
+      {
+        "id": "NS-22",
+        "relativePath": "Vault/Albetros-Validation/CandidateRuntimeQualification-20261206/Rollback/Launcher",
+        "profile": "VAULT",
+        "action": "REVIEW_PROTECTED_DACL"
+      },
+      {
+        "id": "NS-23",
+        "relativePath": "Vault/Albetros-Validation/CandidateRuntimeQualification-20261206/Rollback/Login",
+        "profile": "VAULT",
+        "action": "REVIEW_PROTECTED_DACL"
+      },
+      {
+        "id": "NS-24",
+        "relativePath": "Vault/Albetros-Validation/ManagedLegacyIntegration-Checkpoint02-20261206/Backup/Installed",
+        "profile": "VAULT",
+        "action": "REVIEW_PROTECTED_DACL"
+      },
+      {
+        "id": "NS-25",
+        "relativePath": "Runtime/Albetros1.1 source/Albetros.Game/bin/Debug/Map",
+        "profile": "RUNTIME_DIR",
+        "action": "REVIEW_PROTECTED_DACL"
+      },
+      {
+        "id": "NS-26",
+        "relativePath": "Runtime/Albetros1.1 source/Albetros.Game/bin/Debug/Misc",
+        "profile": "RUNTIME_DIR",
+        "action": "REVIEW_PROTECTED_DACL"
+      },
+      {
+        "id": "NS-27",
+        "relativePath": "Runtime/Albetros1.1 source/Albetros.Game/bin/Debug/Native5987Maps",
+        "profile": "RUNTIME_DIR",
+        "action": "REVIEW_PROTECTED_DACL"
+      },
+      {
+        "id": "NS-28",
+        "relativePath": "Runtime/Albetros1.1 source/Albetros.Game/bin/Debug/NPCs",
+        "profile": "RUNTIME_DIR",
+        "action": "REVIEW_PROTECTED_DACL"
+      },
+      {
+        "id": "NS-29",
+        "relativePath": "Vault/Albetros-Validation/ManagedLegacyIntegration-Checkpoint02-20261206/Backup/Installed/Game",
+        "profile": "VAULT",
+        "action": "REVIEW_PROTECTED_DACL"
+      },
+      {
+        "id": "NS-30",
+        "relativePath": "Vault/Albetros-Validation/ManagedLegacyIntegration-Checkpoint02-20261206/Backup/Installed/Login",
+        "profile": "VAULT",
+        "action": "REVIEW_PROTECTED_DACL"
+      },
+      {
+        "id": "LOG-02",
+        "relativePath": "Runtime/Albetros1.1 source/Albetros.Game/bin/Debug/DisconnectionLogs",
+        "profile": "DIAGNOSTICS_DIR",
+        "action": "REVIEW_PROTECTED_DACL"
+      },
+      {
+        "id": "PRIVATE-DIR",
+        "relativePath": "Vault/Private",
+        "profile": "VAULT",
+        "action": "REVIEW_PROTECTED_DACL"
+      },
+      {
+        "id": "RECOVERY-DIR",
+        "relativePath": "Vault/Recovery",
+        "profile": "VAULT",
+        "action": "REVIEW_PROTECTED_DACL"
+      }
+    ],
+    "files": [
+      {
+        "id": "INST-01",
+        "relativePath": "Runtime/Albetros1.1 source/Albetros.Game/bin/Debug/Albetros.Core.dll.fixture",
+        "profile": "RX_FILE",
+        "action": "PRESERVE_EXACT_R1"
+      },
+      {
+        "id": "INST-02",
+        "relativePath": "Runtime/Albetros1.1 source/Albetros.Game/bin/Debug/Albetros.Encryption.dll.fixture",
+        "profile": "RX_FILE",
+        "action": "PRESERVE_EXACT_R1"
+      },
+      {
+        "id": "INST-03",
+        "relativePath": "Runtime/Albetros1.1 source/Albetros.Login/bin/Debug/Albetros.Core.dll.fixture",
+        "profile": "RX_FILE",
+        "action": "PRESERVE_EXACT_R1"
+      },
+      {
+        "id": "INST-04",
+        "relativePath": "Runtime/Albetros1.1 source/Albetros.Login/bin/Debug/Albetros.Encryption.dll.fixture",
+        "profile": "RX_FILE",
+        "action": "PRESERVE_EXACT_R1"
+      },
+      {
+        "id": "INST-05",
+        "relativePath": "Runtime/Albetros1.1 source/Albetros.Game/bin/Debug/MySqlHandler.dll.fixture",
+        "profile": "RX_FILE",
+        "action": "PRESERVE_EXACT_R1"
+      },
+      {
+        "id": "INST-06",
+        "relativePath": "Runtime/Albetros1.1 source/Albetros.Game/bin/Debug/DMapLoader.dll.fixture",
+        "profile": "RX_FILE",
+        "action": "PRESERVE_EXACT_R1"
+      },
+      {
+        "id": "INST-07",
+        "relativePath": "Runtime/Albetros1.1 source/Albetros.Login/bin/Debug/MySqlHandler.dll.fixture",
+        "profile": "RX_FILE",
+        "action": "PRESERVE_EXACT_R1"
+      },
+      {
+        "id": "INST-08",
+        "relativePath": "Runtime/Albetros1.1 source/Albetros.Login/bin/Debug/DMapLoader.dll.fixture",
+        "profile": "RX_FILE",
+        "action": "PRESERVE_EXACT_R1"
+      },
+      {
+        "id": "INST-09",
+        "relativePath": "Runtime/Albetros1.1 source/Albetros.Game/bin/Debug/Albetros.Game.exe.fixture",
+        "profile": "RX_FILE",
+        "action": "PRESERVE_EXACT_R1"
+      },
+      {
+        "id": "INST-10",
+        "relativePath": "Runtime/Albetros1.1 source/Albetros.Login/bin/Debug/Albetros.Login.exe.fixture",
+        "profile": "RX_FILE",
+        "action": "PRESERVE_EXACT_R1"
+      },
+      {
+        "id": "INST-11",
+        "relativePath": "Runtime/Albetros1.1 source/Albetros.Login/bin/Debug/Albetros.Game.exe.fixture",
+        "profile": "RX_FILE",
+        "action": "PRESERVE_EXACT_R1"
+      },
+      {
+        "id": "INST-12",
+        "relativePath": "Runtime/Albetros1.1 source/LocalStartup/Program.Native5987.cs.fixture",
+        "profile": "R_FILE",
+        "action": "PRESERVE_EXACT_R1"
+      },
+      {
+        "id": "INST-13",
+        "relativePath": "Runtime/Albetros1.1 source/LocalStartup/StartAlbetros.Native5987.LocalStop.exe.fixture",
+        "profile": "RX_FILE",
+        "action": "PRESERVE_EXACT_R1"
+      },
+      {
+        "id": "STAGE-01",
+        "relativePath": "Vault/Albetros-Validation/ManagedLegacyIntegration-Checkpoint02-20261206/Candidate/Albetros.Core.dll.fixture",
+        "profile": "VAULT_FILE",
+        "action": "REVIEW_PROTECTED_DACL"
+      },
+      {
+        "id": "STAGE-02",
+        "relativePath": "Vault/Albetros-Validation/ManagedLegacyIntegration-Checkpoint02-20261206/Candidate/Albetros.Encryption.dll.fixture",
+        "profile": "VAULT_FILE",
+        "action": "REVIEW_PROTECTED_DACL"
+      },
+      {
+        "id": "STAGE-03",
+        "relativePath": "Vault/Albetros-Validation/ManagedLegacyIntegration-Checkpoint02-20261206/Candidate/MySqlHandler.dll.fixture",
+        "profile": "VAULT_FILE",
+        "action": "REVIEW_PROTECTED_DACL"
+      },
+      {
+        "id": "STAGE-04",
+        "relativePath": "Vault/Albetros-Validation/ManagedLegacyIntegration-Checkpoint02-20261206/Candidate/DMapLoader.dll.fixture",
+        "profile": "VAULT_FILE",
+        "action": "REVIEW_PROTECTED_DACL"
+      },
+      {
+        "id": "STAGE-05",
+        "relativePath": "Vault/Albetros-Validation/ManagedLegacyIntegration-Checkpoint02-20261206/Candidate/Albetros.Game.exe.fixture",
+        "profile": "VAULT_FILE",
+        "action": "REVIEW_PROTECTED_DACL"
+      },
+      {
+        "id": "STAGE-06",
+        "relativePath": "Vault/Albetros-Validation/ManagedLegacyIntegration-Checkpoint02-20261206/Candidate/Albetros.Login.exe.fixture",
+        "profile": "VAULT_FILE",
+        "action": "REVIEW_PROTECTED_DACL"
+      },
+      {
+        "id": "STAGE-07",
+        "relativePath": "Vault/Albetros-Validation/FinalLauncherIntegrationQualification-20261206/Source/Program.Native5987.cs.fixture",
+        "profile": "VAULT_FILE",
+        "action": "REVIEW_PROTECTED_DACL"
+      },
+      {
+        "id": "STAGE-08",
+        "relativePath": "Vault/Albetros-Validation/FinalLauncherIntegrationQualification-20261206/Candidate/StartAlbetros.Native5987.LocalStop.exe.fixture",
+        "profile": "VAULT_FILE",
+        "action": "REVIEW_PROTECTED_DACL"
+      },
+      {
+        "id": "ROLL-01",
+        "relativePath": "Vault/Albetros-Validation/CandidateRuntimeQualification-20261206/Rollback/Game/Albetros.Core.dll.fixture",
+        "profile": "VAULT_FILE",
+        "action": "REVIEW_PROTECTED_DACL"
+      },
+      {
+        "id": "ROLL-02",
+        "relativePath": "Vault/Albetros-Validation/CandidateRuntimeQualification-20261206/Rollback/Game/Albetros.Encryption.dll.fixture",
+        "profile": "VAULT_FILE",
+        "action": "REVIEW_PROTECTED_DACL"
+      },
+      {
+        "id": "ROLL-03",
+        "relativePath": "Vault/Albetros-Validation/CandidateRuntimeQualification-20261206/Rollback/Login/Albetros.Core.dll.fixture",
+        "profile": "VAULT_FILE",
+        "action": "REVIEW_PROTECTED_DACL"
+      },
+      {
+        "id": "ROLL-04",
+        "relativePath": "Vault/Albetros-Validation/CandidateRuntimeQualification-20261206/Rollback/Login/Albetros.Encryption.dll.fixture",
+        "profile": "VAULT_FILE",
+        "action": "REVIEW_PROTECTED_DACL"
+      },
+      {
+        "id": "ROLL-05",
+        "relativePath": "Vault/Albetros-Validation/ManagedLegacyIntegration-Checkpoint02-20261206/Backup/Installed/Game/MySqlHandler.dll.fixture",
+        "profile": "VAULT_FILE",
+        "action": "REVIEW_PROTECTED_DACL"
+      },
+      {
+        "id": "ROLL-06",
+        "relativePath": "Vault/Albetros-Validation/ManagedLegacyIntegration-Checkpoint02-20261206/Backup/Installed/Game/DMapLoader.dll.fixture",
+        "profile": "VAULT_FILE",
+        "action": "REVIEW_PROTECTED_DACL"
+      },
+      {
+        "id": "ROLL-07",
+        "relativePath": "Vault/Albetros-Validation/ManagedLegacyIntegration-Checkpoint02-20261206/Backup/Installed/Login/MySqlHandler.dll.fixture",
+        "profile": "VAULT_FILE",
+        "action": "REVIEW_PROTECTED_DACL"
+      },
+      {
+        "id": "ROLL-08",
+        "relativePath": "Vault/Albetros-Validation/ManagedLegacyIntegration-Checkpoint02-20261206/Backup/Installed/Login/DMapLoader.dll.fixture",
+        "profile": "VAULT_FILE",
+        "action": "REVIEW_PROTECTED_DACL"
+      },
+      {
+        "id": "ROLL-09",
+        "relativePath": "Vault/Albetros-Validation/CandidateRuntimeQualification-20261206/Rollback/Game/Albetros.Game.exe.fixture",
+        "profile": "VAULT_FILE",
+        "action": "REVIEW_PROTECTED_DACL"
+      },
+      {
+        "id": "ROLL-10",
+        "relativePath": "Vault/Albetros-Validation/CandidateRuntimeQualification-20261206/Rollback/Login/Albetros.Login.exe.fixture",
+        "profile": "VAULT_FILE",
+        "action": "REVIEW_PROTECTED_DACL"
+      },
+      {
+        "id": "ROLL-11",
+        "relativePath": "Vault/Albetros-Validation/CandidateRuntimeQualification-20261206/Rollback/Login/Albetros.Game.exe.fixture",
+        "profile": "VAULT_FILE",
+        "action": "REVIEW_PROTECTED_DACL"
+      },
+      {
+        "id": "ROLL-12",
+        "relativePath": "Vault/Albetros-Validation/CandidateRuntimeQualification-20261206/Rollback/Launcher/Program.Native5987.cs.fixture",
+        "profile": "VAULT_FILE",
+        "action": "REVIEW_PROTECTED_DACL"
+      },
+      {
+        "id": "ROLL-13",
+        "relativePath": "Vault/Albetros-Validation/CandidateRuntimeQualification-20261206/Rollback/Launcher/StartAlbetros.Native5987.LocalStop.exe.fixture",
+        "profile": "VAULT_FILE",
+        "action": "REVIEW_PROTECTED_DACL"
+      },
+      {
+        "id": "PRES-01",
+        "relativePath": "Runtime/Albetros1.1 source/Albetros.Game/bin/Debug/BouncyCastle.Cryptography.dll.fixture",
+        "profile": "RX_FILE",
+        "action": "REVIEW_PROTECTED_DACL"
+      },
+      {
+        "id": "PRES-02",
+        "relativePath": "Runtime/Albetros1.1 source/Albetros.Game/bin/Debug/MySql.Data.dll.fixture",
+        "profile": "RX_FILE",
+        "action": "REVIEW_PROTECTED_DACL"
+      },
+      {
+        "id": "PRES-03",
+        "relativePath": "Runtime/Albetros1.1 source/Albetros.Game/bin/Debug/Microsoft.Scripting.dll.fixture",
+        "profile": "RX_FILE",
+        "action": "REVIEW_PROTECTED_DACL"
+      },
+      {
+        "id": "PRES-04",
+        "relativePath": "Runtime/Albetros1.1 source/Albetros.Game/bin/Debug/IronPython.dll.fixture",
+        "profile": "RX_FILE",
+        "action": "REVIEW_PROTECTED_DACL"
+      },
+      {
+        "id": "PRES-05",
+        "relativePath": "Runtime/Albetros1.1 source/Albetros.Game/bin/Debug/Google.Protobuf.dll.fixture",
+        "profile": "RX_FILE",
+        "action": "REVIEW_PROTECTED_DACL"
+      },
+      {
+        "id": "PRES-06",
+        "relativePath": "Runtime/Albetros1.1 source/Albetros.Game/bin/Debug/ZstdSharp.dll.fixture",
+        "profile": "RX_FILE",
+        "action": "REVIEW_PROTECTED_DACL"
+      },
+      {
+        "id": "PRES-07",
+        "relativePath": "Runtime/Albetros1.1 source/Albetros.Game/bin/Debug/K4os.Compression.LZ4.Streams.dll.fixture",
+        "profile": "RX_FILE",
+        "action": "REVIEW_PROTECTED_DACL"
+      },
+      {
+        "id": "PRES-08",
+        "relativePath": "Runtime/Albetros1.1 source/Albetros.Game/bin/Debug/System.Memory.dll.fixture",
+        "profile": "RX_FILE",
+        "action": "REVIEW_PROTECTED_DACL"
+      },
+      {
+        "id": "PRES-09",
+        "relativePath": "Runtime/Albetros1.1 source/Albetros.Game/bin/Debug/System.Threading.Tasks.Extensions.dll.fixture",
+        "profile": "RX_FILE",
+        "action": "REVIEW_PROTECTED_DACL"
+      },
+      {
+        "id": "PRES-10",
+        "relativePath": "Runtime/Albetros1.1 source/Albetros.Game/bin/Debug/NHibernate.dll.fixture",
+        "profile": "RX_FILE",
+        "action": "REVIEW_PROTECTED_DACL"
+      },
+      {
+        "id": "PRES-11",
+        "relativePath": "Runtime/Albetros1.1 source/Albetros.Game/bin/Debug/Microsoft.Dynamic.dll.fixture",
+        "profile": "RX_FILE",
+        "action": "REVIEW_PROTECTED_DACL"
+      },
+      {
+        "id": "PRES-12",
+        "relativePath": "Runtime/Albetros1.1 source/Albetros.Game/bin/Debug/Microsoft.Scripting.Debugging.dll.fixture",
+        "profile": "RX_FILE",
+        "action": "REVIEW_PROTECTED_DACL"
+      },
+      {
+        "id": "PRES-13",
+        "relativePath": "Runtime/Albetros1.1 source/Albetros.Game/bin/Debug/System.Runtime.CompilerServices.Unsafe.dll.fixture",
+        "profile": "RX_FILE",
+        "action": "REVIEW_PROTECTED_DACL"
+      },
+      {
+        "id": "PRES-14",
+        "relativePath": "Runtime/Albetros1.1 source/Albetros.Game/bin/Debug/System.Buffers.dll.fixture",
+        "profile": "RX_FILE",
+        "action": "REVIEW_PROTECTED_DACL"
+      },
+      {
+        "id": "PRES-15",
+        "relativePath": "Runtime/Albetros1.1 source/Albetros.Game/bin/Debug/K4os.Compression.LZ4.dll.fixture",
+        "profile": "RX_FILE",
+        "action": "REVIEW_PROTECTED_DACL"
+      },
+      {
+        "id": "PRES-16",
+        "relativePath": "Runtime/Albetros1.1 source/Albetros.Game/bin/Debug/System.IO.Pipelines.dll.fixture",
+        "profile": "RX_FILE",
+        "action": "REVIEW_PROTECTED_DACL"
+      },
+      {
+        "id": "PRES-17",
+        "relativePath": "Runtime/Albetros1.1 source/Albetros.Game/bin/Debug/K4os.Hash.xxHash.dll.fixture",
+        "profile": "RX_FILE",
+        "action": "REVIEW_PROTECTED_DACL"
+      },
+      {
+        "id": "PRES-18",
+        "relativePath": "Runtime/Albetros1.1 source/Albetros.Game/bin/Debug/System.Numerics.Vectors.dll.fixture",
+        "profile": "RX_FILE",
+        "action": "REVIEW_PROTECTED_DACL"
+      },
+      {
+        "id": "PRES-19",
+        "relativePath": "Runtime/Albetros1.1 source/Albetros.Game/bin/Debug/Iesi.Collections.dll.fixture",
+        "profile": "RX_FILE",
+        "action": "REVIEW_PROTECTED_DACL"
+      },
+      {
+        "id": "PRES-20",
+        "relativePath": "Runtime/Albetros1.1 source/Albetros.Game/bin/Debug/Antlr3.Runtime.dll.fixture",
+        "profile": "RX_FILE",
+        "action": "REVIEW_PROTECTED_DACL"
+      },
+      {
+        "id": "PRES-21",
+        "relativePath": "Runtime/Albetros1.1 source/Albetros.Game/bin/Debug/Remotion.Data.Linq.dll.fixture",
+        "profile": "RX_FILE",
+        "action": "REVIEW_PROTECTED_DACL"
+      },
+      {
+        "id": "PRES-22",
+        "relativePath": "Runtime/Albetros1.1 source/Albetros.Login/bin/Debug/NHibernate.dll.fixture",
+        "profile": "RX_FILE",
+        "action": "REVIEW_PROTECTED_DACL"
+      },
+      {
+        "id": "PRES-23",
+        "relativePath": "Runtime/Albetros1.1 source/Albetros.Login/bin/Debug/MySql.Data.dll.fixture",
+        "profile": "RX_FILE",
+        "action": "REVIEW_PROTECTED_DACL"
+      },
+      {
+        "id": "PRES-24",
+        "relativePath": "Runtime/Albetros1.1 source/Albetros.Login/bin/Debug/BouncyCastle.Cryptography.dll.fixture",
+        "profile": "RX_FILE",
+        "action": "REVIEW_PROTECTED_DACL"
+      },
+      {
+        "id": "PRES-25",
+        "relativePath": "Runtime/Albetros1.1 source/Albetros.Login/bin/Debug/Microsoft.Scripting.dll.fixture",
+        "profile": "RX_FILE",
+        "action": "REVIEW_PROTECTED_DACL"
+      },
+      {
+        "id": "PRES-26",
+        "relativePath": "Runtime/Albetros1.1 source/Albetros.Login/bin/Debug/IronPython.dll.fixture",
+        "profile": "RX_FILE",
+        "action": "REVIEW_PROTECTED_DACL"
+      },
+      {
+        "id": "PRES-27",
+        "relativePath": "Runtime/Albetros1.1 source/Albetros.Login/bin/Debug/Iesi.Collections.dll.fixture",
+        "profile": "RX_FILE",
+        "action": "REVIEW_PROTECTED_DACL"
+      },
+      {
+        "id": "PRES-28",
+        "relativePath": "Runtime/Albetros1.1 source/Albetros.Login/bin/Debug/Antlr3.Runtime.dll.fixture",
+        "profile": "RX_FILE",
+        "action": "REVIEW_PROTECTED_DACL"
+      },
+      {
+        "id": "PRES-29",
+        "relativePath": "Runtime/Albetros1.1 source/Albetros.Login/bin/Debug/Remotion.Data.Linq.dll.fixture",
+        "profile": "RX_FILE",
+        "action": "REVIEW_PROTECTED_DACL"
+      },
+      {
+        "id": "PRES-30",
+        "relativePath": "Runtime/Albetros1.1 source/Albetros.Login/bin/Debug/Google.Protobuf.dll.fixture",
+        "profile": "RX_FILE",
+        "action": "REVIEW_PROTECTED_DACL"
+      },
+      {
+        "id": "PRES-31",
+        "relativePath": "Runtime/Albetros1.1 source/Albetros.Login/bin/Debug/ZstdSharp.dll.fixture",
+        "profile": "RX_FILE",
+        "action": "REVIEW_PROTECTED_DACL"
+      },
+      {
+        "id": "PRES-32",
+        "relativePath": "Runtime/Albetros1.1 source/Albetros.Login/bin/Debug/K4os.Compression.LZ4.Streams.dll.fixture",
+        "profile": "RX_FILE",
+        "action": "REVIEW_PROTECTED_DACL"
+      },
+      {
+        "id": "PRES-33",
+        "relativePath": "Runtime/Albetros1.1 source/Albetros.Login/bin/Debug/System.Memory.dll.fixture",
+        "profile": "RX_FILE",
+        "action": "REVIEW_PROTECTED_DACL"
+      },
+      {
+        "id": "PRES-34",
+        "relativePath": "Runtime/Albetros1.1 source/Albetros.Login/bin/Debug/System.Threading.Tasks.Extensions.dll.fixture",
+        "profile": "RX_FILE",
+        "action": "REVIEW_PROTECTED_DACL"
+      },
+      {
+        "id": "PRES-35",
+        "relativePath": "Runtime/Albetros1.1 source/Albetros.Login/bin/Debug/Microsoft.Dynamic.dll.fixture",
+        "profile": "RX_FILE",
+        "action": "REVIEW_PROTECTED_DACL"
+      },
+      {
+        "id": "PRES-36",
+        "relativePath": "Runtime/Albetros1.1 source/Albetros.Login/bin/Debug/Microsoft.Scripting.Debugging.dll.fixture",
+        "profile": "RX_FILE",
+        "action": "REVIEW_PROTECTED_DACL"
+      },
+      {
+        "id": "PRES-37",
+        "relativePath": "Runtime/Albetros1.1 source/Albetros.Login/bin/Debug/System.Runtime.CompilerServices.Unsafe.dll.fixture",
+        "profile": "RX_FILE",
+        "action": "REVIEW_PROTECTED_DACL"
+      },
+      {
+        "id": "PRES-38",
+        "relativePath": "Runtime/Albetros1.1 source/Albetros.Login/bin/Debug/System.Buffers.dll.fixture",
+        "profile": "RX_FILE",
+        "action": "REVIEW_PROTECTED_DACL"
+      },
+      {
+        "id": "PRES-39",
+        "relativePath": "Runtime/Albetros1.1 source/Albetros.Login/bin/Debug/K4os.Compression.LZ4.dll.fixture",
+        "profile": "RX_FILE",
+        "action": "REVIEW_PROTECTED_DACL"
+      },
+      {
+        "id": "PRES-40",
+        "relativePath": "Runtime/Albetros1.1 source/Albetros.Login/bin/Debug/System.IO.Pipelines.dll.fixture",
+        "profile": "RX_FILE",
+        "action": "REVIEW_PROTECTED_DACL"
+      },
+      {
+        "id": "PRES-41",
+        "relativePath": "Runtime/Albetros1.1 source/Albetros.Login/bin/Debug/K4os.Hash.xxHash.dll.fixture",
+        "profile": "RX_FILE",
+        "action": "REVIEW_PROTECTED_DACL"
+      },
+      {
+        "id": "PRES-42",
+        "relativePath": "Runtime/Albetros1.1 source/Albetros.Login/bin/Debug/System.Numerics.Vectors.dll.fixture",
+        "profile": "RX_FILE",
+        "action": "REVIEW_PROTECTED_DACL"
+      },
+      {
+        "id": "PRES-43",
+        "relativePath": "Runtime/Albetros1.1 source/Albetros.Game/bin/Debug/IronPython.Modules.dll.fixture",
+        "profile": "RX_FILE",
+        "action": "REVIEW_PROTECTED_DACL"
+      },
+      {
+        "id": "PRES-44",
+        "relativePath": "Runtime/Albetros1.1 source/Albetros.Game/bin/Debug/LinFu.DynamicProxy.dll.fixture",
+        "profile": "RX_FILE",
+        "action": "REVIEW_PROTECTED_DACL"
+      },
+      {
+        "id": "PRES-45",
+        "relativePath": "Runtime/Albetros1.1 source/Albetros.Game/bin/Debug/NHibernate.ByteCode.LinFu.dll.fixture",
+        "profile": "RX_FILE",
+        "action": "REVIEW_PROTECTED_DACL"
+      },
+      {
+        "id": "PRES-46",
+        "relativePath": "Runtime/Albetros1.1 source/Albetros.Login/bin/Debug/IronPython.Modules.dll.fixture",
+        "profile": "RX_FILE",
+        "action": "REVIEW_PROTECTED_DACL"
+      },
+      {
+        "id": "PRES-47",
+        "relativePath": "Runtime/Albetros1.1 source/Albetros.Login/bin/Debug/LinFu.DynamicProxy.dll.fixture",
+        "profile": "RX_FILE",
+        "action": "REVIEW_PROTECTED_DACL"
+      },
+      {
+        "id": "PRES-48",
+        "relativePath": "Runtime/Albetros1.1 source/Albetros.Login/bin/Debug/NHibernate.ByteCode.LinFu.dll.fixture",
+        "profile": "RX_FILE",
+        "action": "REVIEW_PROTECTED_DACL"
+      },
+      {
+        "id": "PRES-49",
+        "relativePath": "Runtime/Albetros1.1 source/Albetros.Game/bin/Debug/Albetros.Game.exe.config.fixture",
+        "profile": "R_FILE",
+        "action": "REVIEW_PROTECTED_DACL"
+      },
+      {
+        "id": "PRES-50",
+        "relativePath": "Runtime/Albetros1.1 source/Albetros.Login/bin/Debug/Albetros.Login.exe.config.fixture",
+        "profile": "R_FILE",
+        "action": "REVIEW_PROTECTED_DACL"
+      },
+      {
+        "id": "PRES-51",
+        "relativePath": "Runtime/Albetros1.1 source/Albetros.Game/bin/Debug/ManagedOpenSsl.dll.fixture",
+        "profile": "RX_FILE",
+        "action": "REVIEW_PROTECTED_DACL"
+      },
+      {
+        "id": "PRES-52",
+        "relativePath": "Runtime/Albetros1.1 source/Albetros.Game/bin/Debug/libeay32.dll.fixture",
+        "profile": "RX_FILE",
+        "action": "REVIEW_PROTECTED_DACL"
+      },
+      {
+        "id": "PRES-53",
+        "relativePath": "Runtime/Albetros1.1 source/Albetros.Game/bin/Debug/msvcrt.dll.fixture",
+        "profile": "RX_FILE",
+        "action": "REVIEW_PROTECTED_DACL"
+      },
+      {
+        "id": "PRES-54",
+        "relativePath": "Runtime/Albetros1.1 source/Albetros.Login/bin/Debug/ManagedOpenSsl.dll.fixture",
+        "profile": "RX_FILE",
+        "action": "REVIEW_PROTECTED_DACL"
+      },
+      {
+        "id": "PRES-55",
+        "relativePath": "Runtime/Albetros1.1 source/Albetros.Login/bin/Debug/libeay32.dll.fixture",
+        "profile": "RX_FILE",
+        "action": "REVIEW_PROTECTED_DACL"
+      },
+      {
+        "id": "PRES-56",
+        "relativePath": "Runtime/Albetros1.1 source/Albetros.Login/bin/Debug/msvcrt.dll.fixture",
+        "profile": "RX_FILE",
+        "action": "REVIEW_PROTECTED_DACL"
+      },
+      {
+        "id": "PROV-01",
+        "relativePath": "Runtime/Albetros1.1 source/LocalStartup/BouncyCastle.Cryptography.dll.fixture",
+        "profile": "RX_FILE",
+        "action": "REVIEW_PROTECTED_DACL"
+      },
+      {
+        "id": "PROV-02",
+        "relativePath": "Runtime/Albetros1.1 source/LocalStartup/Google.Protobuf.dll.fixture",
+        "profile": "RX_FILE",
+        "action": "REVIEW_PROTECTED_DACL"
+      },
+      {
+        "id": "PROV-03",
+        "relativePath": "Runtime/Albetros1.1 source/LocalStartup/K4os.Compression.LZ4.dll.fixture",
+        "profile": "RX_FILE",
+        "action": "REVIEW_PROTECTED_DACL"
+      },
+      {
+        "id": "PROV-04",
+        "relativePath": "Runtime/Albetros1.1 source/LocalStartup/K4os.Compression.LZ4.Streams.dll.fixture",
+        "profile": "RX_FILE",
+        "action": "REVIEW_PROTECTED_DACL"
+      },
+      {
+        "id": "PROV-05",
+        "relativePath": "Runtime/Albetros1.1 source/LocalStartup/K4os.Hash.xxHash.dll.fixture",
+        "profile": "RX_FILE",
+        "action": "REVIEW_PROTECTED_DACL"
+      },
+      {
+        "id": "PROV-06",
+        "relativePath": "Runtime/Albetros1.1 source/LocalStartup/MySql.Data.dll.fixture",
+        "profile": "RX_FILE",
+        "action": "REVIEW_PROTECTED_DACL"
+      },
+      {
+        "id": "PROV-07",
+        "relativePath": "Runtime/Albetros1.1 source/LocalStartup/System.Buffers.dll.fixture",
+        "profile": "RX_FILE",
+        "action": "REVIEW_PROTECTED_DACL"
+      },
+      {
+        "id": "PROV-08",
+        "relativePath": "Runtime/Albetros1.1 source/LocalStartup/System.Configuration.ConfigurationManager.dll.fixture",
+        "profile": "RX_FILE",
+        "action": "REVIEW_PROTECTED_DACL"
+      },
+      {
+        "id": "PROV-09",
+        "relativePath": "Runtime/Albetros1.1 source/LocalStartup/System.IO.Pipelines.dll.fixture",
+        "profile": "RX_FILE",
+        "action": "REVIEW_PROTECTED_DACL"
+      },
+      {
+        "id": "PROV-10",
+        "relativePath": "Runtime/Albetros1.1 source/LocalStartup/System.Memory.dll.fixture",
+        "profile": "RX_FILE",
+        "action": "REVIEW_PROTECTED_DACL"
+      },
+      {
+        "id": "PROV-11",
+        "relativePath": "Runtime/Albetros1.1 source/LocalStartup/System.Numerics.Vectors.dll.fixture",
+        "profile": "RX_FILE",
+        "action": "REVIEW_PROTECTED_DACL"
+      },
+      {
+        "id": "PROV-12",
+        "relativePath": "Runtime/Albetros1.1 source/LocalStartup/System.Runtime.CompilerServices.Unsafe.dll.fixture",
+        "profile": "RX_FILE",
+        "action": "REVIEW_PROTECTED_DACL"
+      },
+      {
+        "id": "PROV-13",
+        "relativePath": "Runtime/Albetros1.1 source/LocalStartup/System.Threading.Tasks.Extensions.dll.fixture",
+        "profile": "RX_FILE",
+        "action": "REVIEW_PROTECTED_DACL"
+      },
+      {
+        "id": "PROV-14",
+        "relativePath": "Runtime/Albetros1.1 source/LocalStartup/ZstdSharp.dll.fixture",
+        "profile": "RX_FILE",
+        "action": "REVIEW_PROTECTED_DACL"
+      },
+      {
+        "id": "CONF-01",
+        "relativePath": "Runtime/Albetros1.1 source/LocalStartup/StartAlbetros.Native5987.LocalStop.exe.config.fixture",
+        "profile": "R_FILE",
+        "action": "REVIEW_PROTECTED_DACL"
+      },
+      {
+        "id": "CONF-02",
+        "relativePath": "Runtime/Albetros1.1 source/Albetros.Game/bin/Debug/config_AMBAROSKI.cfg.fixture",
+        "profile": "R_FILE",
+        "action": "REVIEW_PROTECTED_DACL"
+      },
+      {
+        "id": "CONF-03",
+        "relativePath": "Runtime/Albetros1.1 source/Albetros.Game/bin/Debug/AMBAROSKI.cfg.xml.fixture",
+        "profile": "R_FILE",
+        "action": "REVIEW_PROTECTED_DACL"
+      },
+      {
+        "id": "CONF-04",
+        "relativePath": "Runtime/Albetros1.1 source/Albetros.Login/bin/Debug/config_AMBAROSKI.cfg.fixture",
+        "profile": "R_FILE",
+        "action": "REVIEW_PROTECTED_DACL"
+      },
+      {
+        "id": "CONF-05",
+        "relativePath": "Runtime/Albetros1.1 source/Albetros.Login/bin/Debug/AMBAROSKI.cfg.xml.fixture",
+        "profile": "R_FILE",
+        "action": "REVIEW_PROTECTED_DACL"
+      },
+      {
+        "id": "ASSET-1-SENTINEL",
+        "relativePath": "Runtime/Albetros1.1 source/Albetros.Game/bin/Debug/Map/sentinel.fixture",
+        "profile": "R_FILE",
+        "action": "REVIEW_PROTECTED_DACL"
+      },
+      {
+        "id": "ASSET-2-SENTINEL",
+        "relativePath": "Runtime/Albetros1.1 source/Albetros.Game/bin/Debug/Misc/sentinel.fixture",
+        "profile": "R_FILE",
+        "action": "REVIEW_PROTECTED_DACL"
+      },
+      {
+        "id": "ASSET-3-SENTINEL",
+        "relativePath": "Runtime/Albetros1.1 source/Albetros.Game/bin/Debug/Native5987Maps/sentinel.fixture",
+        "profile": "R_FILE",
+        "action": "REVIEW_PROTECTED_DACL"
+      },
+      {
+        "id": "ASSET-4-SENTINEL",
+        "relativePath": "Runtime/Albetros1.1 source/Albetros.Game/bin/Debug/NPCs/sentinel.fixture",
+        "profile": "R_FILE",
+        "action": "REVIEW_PROTECTED_DACL"
+      },
+      {
+        "id": "LOG-01",
+        "relativePath": "Runtime/Albetros1.1 source/LocalStartup/launch-native5987.log",
+        "profile": "LAUNCH_LOG",
+        "action": "REVIEW_PROTECTED_DACL"
+      },
+      {
+        "id": "PRIVATE-01",
+        "relativePath": "Vault/Private/dummy-db.fixture",
+        "profile": "VAULT_FILE",
+        "action": "REVIEW_PROTECTED_DACL"
+      },
+      {
+        "id": "PRIVATE-02",
+        "relativePath": "Vault/Private/dummy-credential.fixture",
+        "profile": "VAULT_FILE",
+        "action": "REVIEW_PROTECTED_DACL"
+      },
+      {
+        "id": "RECOVERY-01",
+        "relativePath": "Vault/Recovery/journal.fixture",
+        "profile": "VAULT_FILE",
+        "action": "REVIEW_PROTECTED_DACL"
+      }
+    ],
+    "proposedDaclChanges": 137,
+    "preserveExact": 13
+  },
+  "riskBoundary": {
+    "externalParent": "C:\\ is outside approved lab. Do not inspect or change its ACL under this scope. Parent-derived DELETE/rename of lab root remains unverified; if root checks fail after correction, stop and review separate authorization or a separately qualified parent container; no workaround or host ACL change.",
+    "runtimeTraverse": "SeChangeNotifyPrivilege may bypass traverse checks, so no vault claim from root directory restriction alone.",
+    "logOwner": "Runtime-created diagnostics files may acquire owner-specific rights; verify actual behavior, no claim of append-only or restricted owner rights from proposed DACL alone.",
+    "operationCoverage": "Negative probes need separately approved disposable operation targets representing relevant policies and parent relationships. No rename/delete/replace on existing evidence-bearing directories or EA-03 fixtures. If representative operation coverage cannot satisfy canonical criterion, keep NOT_READY.",
+    "helperCompatibility": "Existing EA04 mask helper uses Get-Item for path checks; vault no-access policy may yield metadata denial before mask checks. Review admin identity/path ledger and safe nonmutating standard-token probe variant; Win32 2/3 or precheck exception cannot be counted as Win32 5."
+  },
+  "recovery": {
+    "originalBaselineSHA256": "E7D7F8F709E6E068CDD6D884298186FB1D99236FFE1BE59164C774EE9DBF96C9",
+    "originalJournalSHA256": "89FF9328C0346052E7FA3908023689EE115B01C2B0F6A078D34D4C151D569131",
+    "originalDrillSHA256": "A0B9FABEE7FA24A62B3A1A18CF63F9965E3F49A0E70CA4B047583EADA752EEC4",
+    "r1SnapshotSHA256": "DACD9FCEE9EA663F0C06A65D9C6EA4908F9A7C21B9ED6429C10CD99897E3056B",
+    "r1JournalSHA256": "83A927620345D9CC419EE7E10897CB9F5D43D58B8D949033466FE9E1DBF7C47E",
+    "revision": "EA04-R2 (proposed)",
+    "preconditions": [
+      "Separate explicit scope approval including all 137 proposed objects and trusted management policy. Independent elevated admin distinct from runtime/maintenance.",
+      "Verify all five original/R1 recovery digest values in existing private vault; capture full current descriptors/SDDL including SACL, owner/group, file identities, volume, hardlink counts, canonical paths, content hashes and directory membership for all 150 objects; R1 files must match current R1 evidence, not obsolete EA-16 descriptors.",
+      "Verify independent admin recovery access and private snapshot/journal isolation, freeze lab activity, prove exact target ledger and proposed descriptor deltas before writes. No changes if unknown child, alias, mismatch, missing audit read or management access.",
+      "No new objects in lab before application review. Use new uniquely named private recovery records; do not overwrite prior evidence."
+    ],
+    "applyOrder": [
+      "Journal initial full-scope snapshot digest and durable intents; protect existing unprotected files first, then directories deepest-first, root last. Ensure all existing children have protected DACL before any parent change; do not rely on recursive inheritance resets.",
+      "Before each change verify identity, scope, content and expected descriptor; after each verify intended DACL, unchanged non-DACL fields and content, management access. Check existing protected descendants for unintended propagation. Final full 150-object comparison against expected post-state.",
+      "Stop on first discrepancy; no automatic scope expansion or repeated attempts."
+    ],
+    "rollback": [
+      "Reverse journal order, root/parents first then descendants/files, including uncertain intent only after identity check. Restore original DACL/inheritance state, preserving owner/group/SACL. Parent restoration may propagate; full final comparison of all 150 objects required.",
+      "Restore only approved changed objects; never rewrite content or restore R1 from obsolete original EA-16 descriptors. If identity/content drift, unresolved propagation or management failure, stop and retain private evidence for independent administrator recovery.",
+      "Recheck original and R1 digest values, final full descriptor/content/membership ledger and administrator/maintenance access. Keep original and R2 evidence separate."
+    ]
+  },
+  "acceptance": {
+    "ea04MaskPhase": "180 individual actual standard-token expected Win32 5 denials on 30 modeled dirs, including root, with validated canonical path identity; no inference from metadata.",
+    "ea04OperationPhase": "Separately reviewed actual negative create/delete-child/rename/replace and related checks on sacrificial sentinels only, exact operation errors and unchanged sentinel/parent integrity; no PASS from mask phase alone.",
+    "ea03": "Preserve historical R1 PASS and exact descriptor/content/identity of all 13; assess affected effective rights from changed parents. No repeat under design approval; future targeted qualification only if evidence indicates impact.",
+    "otherCases": "EA-05/06/07/08/09/10/11/15 remain NOT_RUN; proposed policy not their PASS. EA-16/17 original historical evidence preserved; current R2 requires new recovery evidence. EA-18 remains NOT_RUN."
+  },
+  "references": [
+    "https://learn.microsoft.com/en-us/windows/win32/secauthz/ace-inheritance-rules",
+    "https://learn.microsoft.com/en-us/windows/win32/secauthz/automatic-propagation-of-inheritable-aces",
+    "https://learn.microsoft.com/en-us/windows/win32/fileio/file-security-and-access-rights",
+    "https://learn.microsoft.com/en-us/windows/win32/fileio/file-access-rights-constants"
+  ],
+  "result": "DESIGN_PREPARED",
+  "operations": {
+    "aclChanges": 0,
+    "labWrites": 0,
+    "namespaceOperations": 0,
+    "builds": 0,
+    "candidateExecution": false,
+    "deployment": false,
+    "databaseAccess": false
+  },
+  "gates": {
+    "containmentQualified": false,
+    "deploymentAllowed": false
+  },
+  "next": "Review and approve exact expanded 137-object proposed change scope and 150-object read-only administrator preflight; no application until full current revision snapshot, per-object descriptor delta and management access verified."
+}
