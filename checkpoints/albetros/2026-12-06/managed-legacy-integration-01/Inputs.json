@@ -1,0 +1,43 @@
+{
+    "compiler":  "F:\\VisualStudio - Product\\MSBuild\\Current\\Bin\\Roslyn\\csc.exe",
+    "compilerSha256":  "CF32CB7E8E5691B962E1B6F92B03D87409DD9E7AFBED71C5BF77B8203CC56EE1",
+    "inputs":  [
+                   {
+                       "path":  "D:\\CQ GPT\\Albetros-Validation\\ManagedLegacyIntegration-Checkpoint01-20261206\\Source\\ManagedMySqlHandler.cs",
+                       "sha256":  "233385CE99B9B6BF6DF2D410C87D69DCD6690E35C78915BE36D2108A14DF3587"
+                   },
+                   {
+                       "path":  "D:\\CQ GPT\\Albetros-Validation\\ManagedLegacyIntegration-Checkpoint01-20261206\\Source\\ConnectorProvider.cs",
+                       "sha256":  "87D8A66C2AD579E6A0ABB71469C769A044449A454153470866A879A86B78185C"
+                   },
+                   {
+                       "path":  "D:\\CQ GPT\\Albetros-Validation\\ManagedLegacyIntegration-Checkpoint01-20261206\\Source\\ManagedSMap.cs",
+                       "sha256":  "5B1C2F6068186ED0348627DA27D6769A6C06D6CE7C5E1A704031A3A5131F6606"
+                   },
+                   {
+                       "path":  "D:\\CQ GPT\\Albetros-Validation\\ManagedLegacyIntegration-Checkpoint01-20261206\\Source\\LoadedStateFixture.cs",
+                       "sha256":  "9CFCD4D5EE25F2F5DD7FC74D0271F4D6B66F7C676B209E028DC678E2AB2A2632"
+                   },
+                   {
+                       "path":  "D:\\CQ GPT\\Albetros-Validation\\ManagedLegacyIntegration-Checkpoint01-20261206\\Refs\\mscorlib.dll",
+                       "sha256":  "6B35530467B914B0B195146CA1D1485DDD219AFAAD6461103F16F54E952F75A9"
+                   },
+                   {
+                       "path":  "D:\\CQ GPT\\Albetros-Validation\\ManagedLegacyIntegration-Checkpoint01-20261206\\Refs\\MySql.Data.dll",
+                       "sha256":  "5A2B1859C64F4DB13705705E97F8437556C354A1C5FFD58A1CAFBCB56B22F347"
+                   },
+                   {
+                       "path":  "D:\\CQ GPT\\Albetros-Validation\\ManagedLegacyIntegration-Checkpoint01-20261206\\Refs\\System.dll",
+                       "sha256":  "2FE343569F794F2CA92EE14A41875571A9F21BF92637B8F8EE86306534209CCA"
+                   },
+                   {
+                       "path":  "D:\\CQ GPT\\Albetros-Validation\\ManagedLegacyIntegration-Checkpoint01-20261206\\Refs\\System.Core.dll",
+                       "sha256":  "94A1FC97EB0D36F13ACD209BB7207DA504C8BE10CAF7E5096B2C46E671DC6FE2"
+                   },
+                   {
+                       "path":  "D:\\CQ GPT\\Albetros-Validation\\ManagedLegacyIntegration-Checkpoint01-20261206\\Refs\\System.Data.dll",
+                       "sha256":  "31812365198B0707AD98005E19E38A3D354B13FB5CDC272D5000BFE4B82A9B97"
+                   }
+               ],
+    "reviewPatchSha256":  "A8449D492E2DF3942DFC2F460BC394D82A7CF0509A847F18CC15BEEC948DE796"
+}

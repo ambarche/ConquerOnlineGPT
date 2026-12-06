@@ -1,0 +1,104 @@
+{
+    "base":  "32d99e26198266375aad586b825f1ef75da868e1",
+    "scope":  "ISOLATED_COMPILE_AND_FIXTURE_EVIDENCE",
+    "patchSha256":  "A8449D492E2DF3942DFC2F460BC394D82A7CF0509A847F18CC15BEEC948DE796",
+    "inputsSha256":  "60792EE58B0916AF43D50DA8FFF3758B45E5DED4B2D718B023CDC87E0CCF9225",
+    "compileResultsSha256":  "F7E18CFABBC79E9A3C80AE3753DE05E02851DDF0E87B760B5E48C719B845C981",
+    "testResultsSha256":  "4CA437A39B2C95FD6667FCAEAAFA575973B358B00F460542532C2BB62074C183",
+    "build":  [
+                  {
+                      "value":  [
+                                    {
+                                        "name":  "MySqlHandler",
+                                        "exit":  0,
+                                        "sha256":  "4D483035F7816D052B780C31537F2CBF327F3941AC86410C7FE7399BDD63F167",
+                                        "warnings":  0,
+                                        "logSha256":  "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855"
+                                    },
+                                    {
+                                        "name":  "ManagedSMap",
+                                        "exit":  0,
+                                        "sha256":  "B61140633E3B2187E6D80EF800DEE7096E36DE8DB8BBF4DE15F3549F4969744E",
+                                        "warnings":  0,
+                                        "logSha256":  "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855"
+                                    },
+                                    {
+                                        "name":  "LegacyDeltaFixture",
+                                        "exit":  0,
+                                        "sha256":  "81944F9CCD78DF4B13D45ADA0FB15CC84309037E75D5E716BDA0B5B8148FD824",
+                                        "warnings":  0,
+                                        "logSha256":  "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855"
+                                    },
+                                    {
+                                        "name":  "LoadedStateFixture",
+                                        "exit":  0,
+                                        "sha256":  "8A39F77C1FCB1690CFF97B55ADAEA876E90FC80D756FCEC2714FB6DD133E5288",
+                                        "warnings":  0,
+                                        "logSha256":  "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855"
+                                    }
+                                ],
+                      "Count":  4
+                  }
+              ],
+    "tests":  {
+                  "value":  [
+                                {
+                                    "case":  "settings",
+                                    "exit":  0,
+                                    "expected":  "LEGACY_DELTA_SETTINGS_PASS=12",
+                                    "pass":  true,
+                                    "logSha256":  "3ECB0433E51A61369A468F40CF5BC75D17F08DF76E8C9EAB0E0C46F6F1D17927"
+                                },
+                                {
+                                    "case":  "failure",
+                                    "exit":  0,
+                                    "expected":  "LEGACY_DELTA_FAILURE_PASS=6",
+                                    "pass":  true,
+                                    "logSha256":  "287989A39AB233FC7639A6111B2AB0B4A4CAFE3CDC4E651414ABD2A72345D75C"
+                                },
+                                {
+                                    "case":  "loaded",
+                                    "exit":  0,
+                                    "expected":  "LOADED_STATE_PASS=3",
+                                    "pass":  true,
+                                    "logSha256":  "FA75E7DFEFFCBD1B7BA27FC497DF364D2080E78DC06F0E794C01B950F4FBF03B"
+                                }
+                            ],
+                  "Count":  3
+              },
+    "assertions":  21,
+    "historicalTestsRerun":  0,
+    "existingStagingReused":  true,
+    "compileInvocationsThisContinuation":  0,
+    "testInvocationsThisContinuation":  0,
+    "fixtureSources":  [
+                           {
+                               "name":  "ConnectorApiDouble.cs",
+                               "sha256":  "F918A74EBC5C32092FE5E5386705C474569D195EF0CE3AC55B49221517D4E561"
+                           },
+                           {
+                               "name":  "LegacyDeltaFixture.cs",
+                               "sha256":  "1BF81940BC5ABE5B3B18FE977A4E4DA104D6494AC904E70264239F9733FBC493"
+                           },
+                           {
+                               "name":  "LoadedStateFixture.cs",
+                               "sha256":  "9CFCD4D5EE25F2F5DD7FC74D0271F4D6B66F7C676B209E028DC678E2AB2A2632"
+                           }
+                       ],
+    "sqlFixtureScope":  "API double and fake provider only, zero connection construction attempts; no actual MySql.Data execution proved",
+    "mapFixtureScope":  "Three synthetic initial/success/failure Loaded state checks",
+    "activeSourcesUnchanged":  3,
+    "staticDependenciesUnchanged":  46,
+    "installedRollbackMappingsUnchanged":  15,
+    "sourceIntegrationApplied":  false,
+    "runtimeExecuted":  false,
+    "deploymentAllowed":  false,
+    "rightsComplete":  false,
+    "limitations":  [
+                        "No actual connector serialization/DB or transaction verification",
+                        "No full Game/Login compilation with reviewed caller deltas",
+                        "No full graceful shutdown or async/sync performance acceptance",
+                        "Iesi and Debugging exact rights unresolved; original runtime gates unchanged"
+                    ],
+    "diagnostic":  "Initial fresh-stage creation rejected existing workspace; preserved and verified retained compile/test receipts, no repeated build or test."
+}

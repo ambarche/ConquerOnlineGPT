@@ -1,0 +1,23 @@
+[
+    {
+        "case":  "settings",
+        "exit":  0,
+        "expected":  "LEGACY_DELTA_SETTINGS_PASS=12",
+        "pass":  true,
+        "logSha256":  "3ECB0433E51A61369A468F40CF5BC75D17F08DF76E8C9EAB0E0C46F6F1D17927"
+    },
+    {
+        "case":  "failure",
+        "exit":  0,
+        "expected":  "LEGACY_DELTA_FAILURE_PASS=6",
+        "pass":  true,
+        "logSha256":  "287989A39AB233FC7639A6111B2AB0B4A4CAFE3CDC4E651414ABD2A72345D75C"
+    },
+    {
+        "case":  "loaded",
+        "exit":  0,
+        "expected":  "LOADED_STATE_PASS=3",
+        "pass":  true,
+        "logSha256":  "FA75E7DFEFFCBD1B7BA27FC497DF364D2080E78DC06F0E794C01B950F4FBF03B"
+    }
+]
