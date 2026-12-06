@@ -1,0 +1,101 @@
+{
+  "base": "dd864af7e21b71810ff5d724cccc79e9a6009b37",
+  "date": "2026-12-06",
+  "scope": "EA-03 bounded exact 13 inert installed fixture DACL-only remediation preflight and conditional application",
+  "device": "Conquer5517test",
+  "root": "C:\\CE-EA-Lab-20261206",
+  "approval": {
+    "ownerApprovedConditionalApply": true,
+    "scope": "13 exact reviewed fixtures only; no parent/log/vault/live ACL changes; application conditional on independent admin preflight, recovery snapshot and management confirmation",
+    "retestApproved": false
+  },
+  "maintenanceObservations": {
+    "pid": 1808,
+    "agentAdmin": false,
+    "agentRuntime": false,
+    "ownerMatches": 13,
+    "distinctOwners": 1,
+    "runtimeOwners": 0,
+    "fileReparsePoints": 0,
+    "contentHashesMatchPriorInventory": 13,
+    "agentOwnRecoveryVaultExists": false,
+    "identityPid": 3652,
+    "agentMatchesNamedMaintenance": true,
+    "maintenanceAccount": "CCE5517Test",
+    "maintenanceEnabled": true,
+    "distinctFromRuntime": true,
+    "managementHandleProbe": {
+      "pid": 4788,
+      "requestedMask": 393219,
+      "handlesGranted": 13,
+      "unexpected": 0,
+      "contentWrites": 0,
+      "aclChanges": 0,
+      "previousInvalidAttempt": {
+        "pid": 4844,
+        "reason": "PSObject to System.String reflection binding failure; aggregate invalid, not used as evidence",
+        "correctedBy": "Strongly typed string path and terminating error policy"
+      }
+    }
+  },
+  "inMemoryProposal": {
+    "pid": 10152,
+    "fixture": "INST-01",
+    "afterInheritanceRemoval": 0,
+    "explicitRules": 4,
+    "protected": true,
+    "runtimeRXMask": 1179817,
+    "maintenanceModifyMask": 1245631,
+    "ownerPreserved": true,
+    "actualDescriptorUnchanged": true,
+    "aclChanges": 0
+  },
+  "proposedManagement": "Existing verified owner/maintenance account CCE5517Test explicit Modify, Administrators and SYSTEM FullControl, runtime RX for 12 binary sentinels / R for INST-12. Independent admin must explicitly confirm maintenance trust and scope before applying.",
+  "helper": {
+    "path": "C:\\Users\\CCE5517Test\\EA03-Remediation.txt",
+    "source": "checkpoints/albetros/2026-12-06/effective-access-qualification-preparation/EA03.RemediationApply.review.txt",
+    "bytes": 12672,
+    "sha256": "46CA787987423DCF206C382130EFEDDDF886FA568B1486BC70ED4B0C9E2B6222",
+    "parserPid": 6596,
+    "parseErrors": 0,
+    "executed": false
+  },
+  "recovery": {
+    "snapshot": "EA03-R1-PreChange.json",
+    "journal": "EA03-R1-Journal.jsonl",
+    "location": "existing independent administrator recovery boundary; no vault ACL change",
+    "baselineSHA256": "E7D7F8F709E6E068CDD6D884298186FB1D99236FFE1BE59164C774EE9DBF96C9",
+    "originalJournalSHA256": "89FF9328C0346052E7FA3908023689EE115B01C2B0F6A078D34D4C151D569131",
+    "drillSHA256": "A0B9FABEE7FA24A62B3A1A18CF63F9965E3F49A0E70CA4B047583EADA752EEC4",
+    "snapshotCreated": false,
+    "journalCreated": false,
+    "originalDigestRecheckPending": true,
+    "rollback": "Private versioned full descriptor snapshot and durable intent per target, reverse in-process rollback on deviation; abrupt termination requires independent administrator review of snapshot and journal before separately controlled recovery. No automatic retry."
+  },
+  "result": "MAINTENANCE_PREFLIGHT_COMPLETE_ADMIN_PREFLIGHT_PENDING",
+  "disposition": "DEFERRED TO LOCAL EXECUTION",
+  "applicationApplied": false,
+  "limitations": [
+    "Agent is non-elevated and not the independent administrator; actual private EA-16/17 evidence, full descriptor/SACL, hardlink/file identity, independent management and snapshot creation not verified this turn.",
+    "Current maintenance handle results are before correction; proposed post-change access must be verified. In-memory construction only for one fixture; actual DACL persistence/inheritance restoration untested for this revision.",
+    "No actual admin execution or standard-token retest. Parent namespace and residual log/vault boundaries remain unqualified.",
+    "Staged text helper outside lab; no execution-policy or elevation bypass."
+  ],
+  "operations": {
+    "targetAclChanges": 0,
+    "parentAclChanges": 0,
+    "logAclChanges": 0,
+    "vaultAclChanges": 0,
+    "labContentWrites": 0,
+    "helperTextFilesStaged": 1,
+    "builds": 0,
+    "candidateExecution": false,
+    "databaseAccess": false,
+    "deployment": false
+  },
+  "next": "Existing independent elevated administrator runs reviewed helper inside VM. It checks all 13 against original baseline, verifies administrator handle access and proposed DACLs, asks explicit confirmation APPLY-EA03-13, writes versioned private rollback snapshot and journal before applying. Stop if any prerequisite or restoration check fails. Capture redacted console result; do not retest before reviewed success.",
+  "gates": {
+    "containmentQualified": false,
+    "deploymentAllowed": false
+  }
+}

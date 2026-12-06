@@ -1,0 +1,171 @@
+& {
+$ErrorActionPreference='Stop'
+$root='C:\CE-EA-Lab-20261206'
+$id=[Security.Principal.WindowsIdentity]::GetCurrent()
+$admin=[Security.Principal.WindowsPrincipal]::new($id)
+$rt=(Get-LocalUser -Name 'CE_AlbetrosRuntime' -ErrorAction Stop).SID
+$maint=(Get-LocalUser -Name 'CCE5517Test' -ErrorAction Stop).SID
+$sys=[Security.Principal.SecurityIdentifier]::new('S-1-5-18')
+$admins=[Security.Principal.SecurityIdentifier]::new('S-1-5-32-544')
+if (!$admin.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator) -or $id.User -eq $rt -or $id.User -eq $maint -or $rt -eq $maint) {throw 'INDEPENDENT_ADMIN_REQUIRED'}
+$v=Join-Path $env:USERPROFILE 'CE-EA16-Recovery-20261206'
+$bp=Join-Path $v 'Baseline.json';$jp=Join-Path $v 'Journal.json';$dp=Join-Path $v 'EA17-Drill.jsonl'
+$sp=Join-Path $v 'EA03-R1-PreChange.json';$log=Join-Path $v 'EA03-R1-Journal.jsonl'
+$bh='E7D7F8F709E6E068CDD6D884298186FB1D99236FFE1BE59164C774EE9DBF96C9'
+$jh='89FF9328C0346052E7FA3908023689EE115B01C2B0F6A078D34D4C151D569131'
+$dh='A0B9FABEE7FA24A62B3A1A18CF63F9965E3F49A0E70CA4B047583EADA752EEC4'
+function Assert($ok,[string]$label) {if (!$ok) {throw $label}}
+function Hash($p) {(Get-FileHash -LiteralPath $p -Algorithm SHA256).Hash}
+function OriginalDigests {Assert (((Hash $bp) -eq $bh) -and ((Hash $jp) -eq $jh) -and ((Hash $dp) -eq $dh)) 'ORIGINAL_EVIDENCE_DIGEST_MISMATCH'}
+function Assert-Path([string]$p,[string]$boundary) {
+ $p=[IO.Path]::GetFullPath($p)
+ Assert ($p -ieq $boundary -or $p.StartsWith($boundary.TrimEnd([char]92)+'\',[StringComparison]::OrdinalIgnoreCase)) 'PATH_OUTSIDE_BOUNDARY'
+ while($true){$it=Get-Item -LiteralPath $p -Force;Assert (!(($it.Attributes -band [IO.FileAttributes]::ReparsePoint))) 'REPARSE_BOUNDARY';if($p -ieq $boundary){break};$p=Split-Path -Parent $p}
+}
+function Identity([string]$p) {
+ Assert-Path $p $root
+ $it=Get-Item -LiteralPath $p -Force
+ Assert (!$it.PSIsContainer -and $it.Length -eq 41) 'NOT_EXPECTED_INERT_FILE'
+ $fid=(& fsutil file queryfileid $p 2>&1)-join ' ';Assert ($LASTEXITCODE -eq 0) 'FILE_ID_UNAVAILABLE'
+ $links=@(& fsutil hardlink list $p 2>&1);Assert ($LASTEXITCODE -eq 0 -and $links.Count -eq 1 -and ([string]$links[0]).Trim() -ieq $p.Substring(2)) 'HARDLINK_BOUNDARY'
+ return $fid
+}
+function Descriptor($p) {
+ $a=Get-Acl -LiteralPath $p -Audit
+ [pscustomobject]@{Binary=[Convert]::ToBase64String($a.GetSecurityDescriptorBinaryForm());Sddl=$a.GetSecurityDescriptorSddlForm([Security.AccessControl.AccessControlSections]::All)}
+}
+function Raw($binary) {return [Security.AccessControl.RawSecurityDescriptor]::new([Convert]::FromBase64String($binary),0)}
+function AclKey($acl) {
+ if($null -eq $acl){return 'NULL'}
+ $bytes=New-Object byte[] $acl.BinaryLength;$acl.GetBinaryForm($bytes,0);return [Convert]::ToBase64String($bytes)
+}
+function Same-NonDacl($a,$b) {
+ $daclBits=4+8+256+1024+4096
+ return ($a.Owner -eq $b.Owner -and $a.Group -eq $b.Group -and (AclKey $a.SystemAcl) -ceq (AclKey $b.SystemAcl) -and (([int]$a.ControlFlags -band (-bnot $daclBits)) -eq ([int]$b.ControlFlags -band (-bnot $daclBits))))
+}
+function Build-Proposed($binary,$right) {
+ $a=[Security.AccessControl.FileSecurity]::new()
+ $a.SetSecurityDescriptorBinaryForm([Convert]::FromBase64String($binary),[Security.AccessControl.AccessControlSections]::All)
+ $a.SetAccessRuleProtection($true,$false)
+ Assert (@($a.GetAccessRules($true,$true,[Security.Principal.SecurityIdentifier])).Count -eq 0) 'UNREVIEWED_EXPLICIT_ACE'
+ foreach($x in @(@{Sid=$admins;Rights='FullControl'},@{Sid=$sys;Rights='FullControl'},@{Sid=$maint;Rights='Modify'},@{Sid=$rt;Rights=$right})) {
+  $rule=[Security.AccessControl.FileSystemAccessRule]::new($x.Sid,[Security.AccessControl.FileSystemRights]$x.Rights,[Security.AccessControl.AccessControlType]::Allow)
+  $a.AddAccessRule($rule)
+ }
+ return ,$a
+}
+function Set-Dacl($p,$binary) {
+ $a=[Security.AccessControl.FileSecurity]::new()
+ $a.SetSecurityDescriptorBinaryForm([Convert]::FromBase64String($binary),[Security.AccessControl.AccessControlSections]::Access)
+ [IO.File]::SetAccessControl($p,$a)
+}
+$native=[IO.File].Assembly.GetType('Microsoft.Win32.Win32Native')
+$method=@($native.GetMethods([Reflection.BindingFlags]'Static,NonPublic,Public')|Where-Object {$_.Name -eq 'CreateFile' -and $_.GetParameters().Count -eq 7})
+Assert ($method.Count -eq 1 -and $method[0].ReturnType -eq [Microsoft.Win32.SafeHandles.SafeFileHandle]) 'MANAGEMENT_HANDLE_BINDING'
+function Admin-Access([string]$p) {
+ $h=$method[0].Invoke($null,[object[]]@([string]$p,[int]0x60003,[IO.FileShare]7,$null,[IO.FileMode]::Open,[int]0x42200000,[IntPtr]::Zero))
+ try{Assert (!$h.IsInvalid) 'ADMIN_READ_WRITE_DAC_HANDLE_DENIED'}finally{$h.Dispose()}
+}
+function Private-Evidence($p) {
+ $a=Get-Acl -LiteralPath $p
+ Assert ($a.GetOwner([Security.Principal.SecurityIdentifier]) -eq $id.User -or $a.GetOwner([Security.Principal.SecurityIdentifier]) -eq $admins) 'RECOVERY_OWNER_UNEXPECTED'
+ foreach($r in $a.GetAccessRules($true,$true,[Security.Principal.SecurityIdentifier])) {
+  if($r.AccessControlType -eq 'Allow' -and $r.PropagationFlags -ne 'InheritOnly'){
+   Assert ($r.IdentityReference -eq $id.User -or $r.IdentityReference -eq $sys -or $r.IdentityReference -eq $admins) 'RECOVERY_ALLOWLIST_MISMATCH'
+  }
+ }
+}
+function New-PrivateFile($p,[string]$text) {
+ $f=[IO.File]::Open($p,[IO.FileMode]::CreateNew,[IO.FileAccess]::Write,[IO.FileShare]::None);$f.Dispose()
+ Assert-Path $p $v;Private-Evidence $p
+ $f=[IO.File]::Open($p,[IO.FileMode]::Open,[IO.FileAccess]::Write,[IO.FileShare]::None)
+ try {$bytes=[Text.Encoding]::UTF8.GetBytes($text);$f.Write($bytes,0,$bytes.Length);$f.Flush($true)}finally{$f.Dispose()}
+}
+function Journal($o) {
+ $o['Utc']=[DateTime]::UtcNow.ToString('o');$bytes=[Text.Encoding]::UTF8.GetBytes(($o|ConvertTo-Json -Compress -Depth 5)+[Environment]::NewLine)
+ $f=[IO.File]::Open($log,[IO.FileMode]::Append,[IO.FileAccess]::Write,[IO.FileShare]::Read)
+ try{$f.Write($bytes,0,$bytes.Length);$f.Flush($true)}finally{$f.Dispose()}
+}
+$targets=@(
+ @{Id='INST-01';Rel='Runtime\Albetros1.1 source\Albetros.Game\bin\Debug\Albetros.Core.dll.fixture';Rights='ReadAndExecute'},
+ @{Id='INST-02';Rel='Runtime\Albetros1.1 source\Albetros.Game\bin\Debug\Albetros.Encryption.dll.fixture';Rights='ReadAndExecute'},
+ @{Id='INST-03';Rel='Runtime\Albetros1.1 source\Albetros.Login\bin\Debug\Albetros.Core.dll.fixture';Rights='ReadAndExecute'},
+ @{Id='INST-04';Rel='Runtime\Albetros1.1 source\Albetros.Login\bin\Debug\Albetros.Encryption.dll.fixture';Rights='ReadAndExecute'},
+ @{Id='INST-05';Rel='Runtime\Albetros1.1 source\Albetros.Game\bin\Debug\MySqlHandler.dll.fixture';Rights='ReadAndExecute'},
+ @{Id='INST-06';Rel='Runtime\Albetros1.1 source\Albetros.Game\bin\Debug\DMapLoader.dll.fixture';Rights='ReadAndExecute'},
+ @{Id='INST-07';Rel='Runtime\Albetros1.1 source\Albetros.Login\bin\Debug\MySqlHandler.dll.fixture';Rights='ReadAndExecute'},
+ @{Id='INST-08';Rel='Runtime\Albetros1.1 source\Albetros.Login\bin\Debug\DMapLoader.dll.fixture';Rights='ReadAndExecute'},
+ @{Id='INST-09';Rel='Runtime\Albetros1.1 source\Albetros.Game\bin\Debug\Albetros.Game.exe.fixture';Rights='ReadAndExecute'},
+ @{Id='INST-10';Rel='Runtime\Albetros1.1 source\Albetros.Login\bin\Debug\Albetros.Login.exe.fixture';Rights='ReadAndExecute'},
+ @{Id='INST-11';Rel='Runtime\Albetros1.1 source\Albetros.Login\bin\Debug\Albetros.Game.exe.fixture';Rights='ReadAndExecute'},
+ @{Id='INST-12';Rel='Runtime\Albetros1.1 source\LocalStartup\Program.Native5987.cs.fixture';Rights='Read'},
+ @{Id='INST-13';Rel='Runtime\Albetros1.1 source\LocalStartup\StartAlbetros.Native5987.LocalStop.exe.fixture';Rights='ReadAndExecute'}
+)
+Assert ((Get-Volume -DriveLetter C).FileSystem -eq 'NTFS') 'NOT_NTFS'
+Assert-Path $root 'C:\'
+Assert-Path $env:USERPROFILE 'C:\'
+foreach($p in @($v,$bp,$jp,$dp)){Assert-Path $p $env:USERPROFILE}
+Private-Evidence $v
+OriginalDigests
+Assert (!(Test-Path -LiteralPath $sp) -and !(Test-Path -LiteralPath $log)) 'REVISION_EXISTS_STOP_PRESERVE'
+$b=Get-Content -LiteralPath $bp -Raw|ConvertFrom-Json
+Assert ($b.Root -ieq $root -and $b.AdminSid -eq $id.User.Value -and $b.RuntimeSid -eq $rt.Value -and $b.Objects -eq 150 -and @($b.Rows).Count -eq 150 -and $b.AuditMissing -eq 0) 'BASELINE_SCOPE_MISMATCH'
+$work=@()
+foreach($t in $targets) {
+ $r=@($b.Rows|Where-Object {$_.RelativePath -ieq $t.Rel})
+ Assert ($r.Count -eq 1 -and !$r[0].Directory -and $r[0].AuditRequestedAndRead) 'BASELINE_ROW_MISMATCH';$r=$r[0]
+ $p=Join-Path $root $t.Rel;$fid=Identity $p;$a=Descriptor $p;$raw=Raw $a.Binary
+ Assert ($fid -ceq $r.FileIdentity -and $a.Binary -ceq $r.DescriptorBase64 -and $a.Sddl -ceq $r.Sddl -and (Hash $p) -eq $r.ContentSHA256 -and $raw.Owner -eq $maint) 'PRECHANGE_DRIFT'
+ Admin-Access $p
+ $proposed=Build-Proposed $a.Binary $t.Rights
+ $pb=[Convert]::ToBase64String($proposed.GetSecurityDescriptorBinaryForm());$pr=Raw $pb
+ Assert ((Same-NonDacl $raw $pr) -and $proposed.AreAccessRulesProtected -and @($proposed.GetAccessRules($true,$true,[Security.Principal.SecurityIdentifier])).Count -eq 4) 'PROPOSED_DESCRIPTOR_MISMATCH'
+ $work += [pscustomobject]@{Id=$t.Id;Rel=$t.Rel;FileIdentity=$fid;ContentSHA256=$r.ContentSHA256;BeforeBinary=$a.Binary;BeforeSddl=$a.Sddl;ProposedBinary=$pb;RuntimeRights=$t.Rights}
+}
+Assert ($work.Count -eq 13 -and @($work.FileIdentity|Sort-Object -Unique).Count -eq 13) 'TARGET_COUNT_OR_ALIAS'
+OriginalDigests
+$work|Select-Object Id,RuntimeRights|Format-Table -AutoSize
+[pscustomobject]@{Result='EA03_R1_PREFLIGHT_VERIFIED';Targets=13;BaselineMatches=13;AdminAccessMatches=13;TrustedOwnerCandidate='CCE5517Test';OwnerMatches=13;ManagementProposal='Owner Modify; Administrators/SYSTEM FullControl';RuntimeRights='12 RX / 1 R';OriginalEvidenceDigestsMatch=$true;AclChanges=0}|Format-List
+$answer=Read-Host 'Confirm CCE5517Test as trusted maintenance owner with explicit Modify; type APPLY-EA03-13 to authorize only these DACL changes'
+if($answer -cne 'APPLY-EA03-13'){Write-Output 'EA03_R1_PREFLIGHT_ONLY_NO_CHANGES';return}
+$record=[ordered]@{Revision='EA03-R1';Root=$root;OriginalBaselineSHA256=$bh;OriginalJournalSHA256=$jh;OriginalDrillSHA256=$dh;Targets=$work}
+New-PrivateFile $sp (($record|ConvertTo-Json -Depth 6)+[Environment]::NewLine)
+$sh=Hash $sp
+New-PrivateFile $log ''
+Journal @{Event='BEGIN';SnapshotSHA256=$sh;TargetCount=13}
+$pending=New-Object 'System.Collections.Generic.List[object]';$applied=0;$restored=0;$failure='';$rollbackErrors=0
+try {
+ foreach($w in $work) {
+  $p=Join-Path $root $w.Rel
+  $a=Descriptor $p
+  Assert ((Identity $p) -ceq $w.FileIdentity -and $a.Binary -ceq $w.BeforeBinary -and (Hash $p) -eq $w.ContentSHA256) 'PREAPPLY_DRIFT'
+  Journal @{Event='INTENT';Fixture=$w.Id;SnapshotSHA256=$sh;FileIdentity=$w.FileIdentity}
+  $pending.Add($w)
+  Set-Dacl $p $w.ProposedBinary
+  $actual=Descriptor $p;$ar=Raw $actual.Binary;$pr=Raw $w.ProposedBinary
+  Assert ((Same-NonDacl (Raw $w.BeforeBinary) $ar) -and (AclKey $ar.DiscretionaryAcl) -ceq (AclKey $pr.DiscretionaryAcl) -and ([int]$ar.ControlFlags -band 4096) -eq 4096 -and (Identity $p) -ceq $w.FileIdentity -and (Hash $p) -eq $w.ContentSHA256) 'POSTAPPLY_MISMATCH'
+  Admin-Access $p
+  Journal @{Event='APPLIED';Fixture=$w.Id;DescriptorMatch=$true;ContentMatch=$true;AdminAccess=$true}
+  $applied++
+ }
+ OriginalDigests
+ Assert ((Hash $sp) -eq $sh) 'SNAPSHOT_DIGEST_DRIFT'
+ Journal @{Event='END';Result='APPLIED_PENDING_STANDARD_TOKEN_RETEST';Applied=$applied}
+} catch {
+ $failure=$_.Exception.Message
+ try{Journal @{Event='APPLY_ERROR';Reason=$failure}}catch{}
+ for($i=$pending.Count-1;$i -ge 0;$i--){
+  $w=$pending[$i];$p=Join-Path $root $w.Rel
+  try{
+   Assert ((Identity $p) -ceq $w.FileIdentity -and (Hash $p) -eq $w.ContentSHA256) 'ROLLBACK_IDENTITY_OR_CONTENT_DRIFT'
+   Set-Dacl $p $w.BeforeBinary
+   $a=Descriptor $p
+   Assert ($a.Binary -ceq $w.BeforeBinary -and $a.Sddl -ceq $w.BeforeSddl -and (Hash $p) -eq $w.ContentSHA256) 'ROLLBACK_DESCRIPTOR_MISMATCH'
+   Admin-Access $p;$restored++;Journal @{Event='RESTORED';Fixture=$w.Id;Exact=$true}
+  }catch{$rollbackErrors++;try{Journal @{Event='ROLLBACK_ERROR';Fixture=$w.Id}}catch{}}
+ }
+ try{Journal @{Event='END';Result='STOP_PRESERVE_JOURNAL';Applied=$applied;Restored=$restored;RollbackErrors=$rollbackErrors}}catch{}
+}
+$originalMatch=$false;try{OriginalDigests;$originalMatch=$true}catch{}
+[pscustomobject]@{Result=$(if(!$failure -and $originalMatch -and $applied -eq 13){'EA03_R1_APPLIED_PENDING_RETEST'}else{'EA03_R1_STOP_PRESERVE_JOURNAL'});Targets=13;Applied=$applied;Restored=$restored;RollbackErrors=$rollbackErrors;Failure=$failure;OriginalEvidenceDigestsMatch=$originalMatch;SnapshotSHA256=$sh;JournalSHA256=(Hash $log);ContentWrites=0;OutsideTargetAclChanges=0;RetestExecuted=$false}|Format-List
+}
