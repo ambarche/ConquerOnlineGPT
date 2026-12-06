@@ -19,15 +19,16 @@ Owner direction (2026-12-04): prioritize implementation; accumulate runtime test
 | STOP-03 | HISTORICAL PASS; exact attempt package UNVERIFIED | RETEST_ON_NEW_BUILD |
 | STOP-04 | HISTORICAL PASS; exact attempt package UNVERIFIED | RETEST_ON_NEW_BUILD |
 | STOP-05 | HISTORICAL PASS; exact attempt package UNVERIFIED | RETEST_ON_NEW_BUILD |
-| BASE-01 | HISTORICAL PASS; exact attempt package UNVERIFIED; existing readiness NOT_READY | RETEST_ON_NEW_BUILD |
-| BASE-02 | HISTORICAL PASS; exact attempt package UNVERIFIED | RETEST_ON_NEW_BUILD |
-| BASE-03 | HISTORICAL PASS; exact attempt package UNVERIFIED | RETEST_ON_NEW_BUILD |
-| BASE-04 | HISTORICAL PASS; exact attempt package UNVERIFIED | RETEST_ON_NEW_BUILD |
+| BASE-01 | PASS — owner OLD-CHAR-01, 2026-12-06; prior historical evidence retained below | RETEST_ON_NEW_BUILD |
+| BASE-02 | PASS — owner OLD-CHAR-01, 2026-12-06; prior historical evidence retained below | RETEST_ON_NEW_BUILD |
+| BASE-03 | PASS — owner OLD-CHAR-01, 2026-12-06; prior historical evidence retained below | RETEST_ON_NEW_BUILD |
+| BASE-04 | PASS — owner OLD-CHAR-01, 2026-12-06; prior historical evidence retained below | RETEST_ON_NEW_BUILD |
 | BASE-05 | HISTORICAL PASS; exact attempt package UNVERIFIED | RETEST_ON_NEW_BUILD |
 | BASE-06 | HISTORICAL PASS; exact attempt package UNVERIFIED | RETEST_ON_NEW_BUILD |
 | BASE-07 | HISTORICAL PASS; exact attempt package UNVERIFIED | RETEST_ON_NEW_BUILD |
 | BASE-08 | HISTORICAL PASS; exact attempt package UNVERIFIED | RETEST_ON_NEW_BUILD |
 | BASE-09 | HISTORICAL PASS; exact attempt package UNVERIFIED | RETEST_ON_NEW_BUILD |
+| MOB-01 | PASS — owner OLD-CHAR-01, 2026-12-06; earlier symptom retained | RETEST_ON_NEW_BUILD |
 | GM-04 | FAIL (exact historical old Game/Login, owner report); DEFERRED | RETEST_ON_NEW_BUILD — first candidate acceptance |
 | GM-02 | FAIL (exact historical old Game/Login, owner report); DEFERRED | RETEST_ON_NEW_BUILD — first candidate acceptance |
 | GM-05 | FAIL (exact historical old Game/Login, owner report); DEFERRED | RETEST_ON_NEW_BUILD — first candidate acceptance |
@@ -52,6 +53,36 @@ Group is a view over five existing IDs, not five new cases. Owner requested fres
 | MOB-01 | NOT_TESTED (prior symptom retained) | NOT_TESTED — schedule after confirmed old fix/PASS | TwinCity Pheasant ID1 spawn center382,456; observe visible movement and ordinary low-risk combat if safe; no invisible attacker or persistent implausible distance. Exact server attack distance still needs evidence; do not infer from animation alone. |
 
 No new test-ready claim for candidate-only cases. No new duplicate/deprecated finding within this five-ID group (BASE-04 visibility and MOB-01 movement/combat are separate). User returns individual outcomes/notes; merge at next turn, retain original histories, classify full criteria not partial PASS. Group audit and startup observation are not gameplay evidence. No status counters increment.
+
+
+
+### OLD-CHAR-01 — owner result 5/5 PASS (2026-12-06)
+
+Owner submitted all five PASS, no notes. Recorded as manual owner-observed gameplay, not assistant-driven automation. Fresh Desktop Commander readback: same old Game PID23324 start 02:54:34 CET, Login PID3492 start 02:54:38 CET; Conquer PID27784 start 04:58:30 CET, 5816/9959/9960 listening, one established 5816 Game session. Build identity anchored to prior exact hash readback (Game 4E4619A01B2FD85DF5EEECD849344A4A5E407A7852CF12950C08E3BCC39986E2, Login C70758B6BF2749F0EFBE90A7B7D4CD6AC7372CDBE817C0FE7E3A240F94B719C0); same process/start identity, no repeat hash scan. Exact client binary hash not remeasured. No independent server-coordinate/combat-distance telemetry claim; owner observed ordinary combat only. Prior MOB-01 invisible-damage symptom retained as history, now owner PASS on observed scenario, not full combat/AI certification.
+
+| ID | Old Build (owner 2026-12-06) | Retest on New Build | Notes |
+|---|---|---|---|
+| BASE-01 | PASS | RETEST_ON_NEW_BUILD | No notes; group OLD-CHAR-01 |
+| BASE-02 | PASS | RETEST_ON_NEW_BUILD | No notes; group OLD-CHAR-01 |
+| BASE-03 | PASS | RETEST_ON_NEW_BUILD | No notes; group OLD-CHAR-01 |
+| BASE-04 | PASS | RETEST_ON_NEW_BUILD | No notes; group OLD-CHAR-01 |
+| MOB-01 | PASS | RETEST_ON_NEW_BUILD | No notes; group OLD-CHAR-01 |
+
+Old exact-build owner PASS 5/5 in current two-phase campaign; canonical 250 IDs unchanged, mixed historical/readiness 15 PASS / 1 UNVERIFIED / 234 NOT_READY retained independently of this old-build ledger. New candidate 0/250 tested. No new code, DB mutation, restart or deployment. GM-04/02/05/06/07/03 deferred. Latest local owner authorization remains true; no candidate qualification changed.
+
+### OLD-CHAR-02 — Character state / Ghost / Revive / Talk / Away (opened 2026-12-06)
+
+Five existing IDs only, no duplicate/deprecated finding. Current source (newer than installed binary) inspected: Player.cs NativeMovementStateAllowed (ghost walk allowed once ghost state, transform 98/99), NativeCityReviveAllowed (20 seconds), TryNativeCityRevive (full HP, city destination, event maps excluded); PacketHandler.cs HandleNativeJump denies !Alive, TryResolveNativeDeathSpawn uses server map StartX/Y, RecoverNativeDeathOnLogin sets HP1, SetNativeAway and native Walk/Jump/Talk clear paths. Historical old-build GhostRevive/DeathRelog and BASE-05..08 PASS preserved; AWAY-01 prior FAIL retained. Current source is not proof of compiled old behavior; owner QA is the baseline. Reuse verified recovery snapshot DB schema characters Map/X/Y/Health and cq_map row 1002 TwinCity, portal0 430,380, reborn_map1002, mobspawns1 Pheasant center382,456 spread15; no live DB row query or credentials, exact live row parity remains UNVERIFIED. Use only designated test character, ordinary game UI, no GM, no intentional valuable item/currency exposure, no forced death if unsafe. No forced restart. No arbitrary timeout change; exact client idle duration not established. AWAY-02 separate 15-minute/dead-state test deferred until its specific timer prerequisite verified. BASE-08 is local Send behavior, not two-client delivery; AWAY-01 requires repeated idle and each activity clearing, not a duplicate chat test.
+
+| ID | Old Build (current attempt) | Retest on New Build | Location and criteria |
+|---|---|---|---|
+| BASE-05 | NOT_TESTED | RETEST_ON_NEW_BUILD | TwinCity 1002, Pheasant spawn 382,456 or ordinary safe test death in same map; after ghost form appears, ordinary walk permitted, jump denied. |
+| BASE-06 | NOT_TESTED | RETEST_ON_NEW_BUILD | Same death; normal Revive in City control, before 20s denied if UI available; after cooldown valid city revive, expected 1002 near430,380 and full HP; without blessing no on-the-spot revive. If a subcriterion cannot be exercised, NOT_TESTED with notes, not full PASS. |
+| BASE-07 | NOT_TESTED | RETEST_ON_NEW_BUILD | Separate normal test death in map1002, logout while dead (do not revive), relog existing character; alive, HP>0 (source recovery 1), valid city spawn, movement usable. |
+| BASE-08 | NOT_TESTED | RETEST_ON_NEW_BUILD | TwinCity safe cell, Talk channel, plain text QA-OLD-CHAR-02, click Send; normal local chat behavior, no freeze/disconnect. No claim of second-client delivery. |
+| AWAY-01 | NOT_TESTED (prior FAIL preserved) | NOT_TESTED — schedule after PASS | Alive in safe TwinCity cell near430,380; wait for normal idle Away, walk to clear; repeat idle then jump; repeat idle then normal Talk Send QA-OLD-CHAR-02. Away clears each time and reactivates after idle. Record actual idle time, no invented client timeout; if no idle transition observed, record elapsed/notes. |
+
+Group order BASE-05/06/07/08/AWAY-01. All five require owner evidence; next after group PASS, not before. No new result yet; no candidate activation or gate bypass.
 
 
 ## Delivery rules
