@@ -1,0 +1,221 @@
+{
+  "base": "2e70efe5aea2834a62a4f73d091c0993caaa6e14",
+  "scope": "REVIEW_ONLY_COMPILE_AND_STATIC_QUALIFICATION",
+  "planSha256": "D9D898CE48B8C8ACECD9608F268E26C8946C8CFB9C8625EE3C4607AF5E881A40",
+  "patchSha256": "60E456CA1D6198E76CA4A5E69746C483BDC1C12A33CAC21FF08559E32EE12CFB",
+  "buildResultSha256": "198D6C447DC259C64D1ECB4C96EFB7607D84E6B2ED25A05D4282E346BAF85FCE",
+  "build": {
+    "exit": 0,
+    "outputPresent": true,
+    "logSha256": "3697B8ECB2E93FA2083E9CCF214DACE7AA3A496B09F9CE77078B07A72450A2D2",
+    "sha256": "44422C6AEDCD63760F7AD4CEEC0658304C10408D225282BF53261B01F162248B"
+  },
+  "compilerInvocations": 1,
+  "serverCompilerInvocations": 0,
+  "compilerWarning": "CS2023 /noconfig in response file ignored; no rerun. Output direct AssemblyRefs inspected, not a hermetic build claim.",
+  "launcherSha256": "44422C6AEDCD63760F7AD4CEEC0658304C10408D225282BF53261B01F162248B",
+  "launcherBytes": 28160,
+  "launcherConfigSha256": "ED69094506A7B578347CAB3129148D7C546B9464A7BB98A0E857D02053C47F6E",
+  "launcherIlSha256": "5001708E0594F2AC099688A51CABD756C2F9D239339355A0C044AF03AA03D400",
+  "embeddedPins": [
+    [
+      "Game",
+      "Albetros.Game.exe",
+      "1DADB681AC7EA332F3BABADFD5D5AEE6E419FB4A219B6C94CBD23941353B77A3"
+    ],
+    [
+      "Game",
+      "Albetros.Core.dll",
+      "F3E0F75A7BAD40DBB935D43A46EF7BDE55872AFBAFEA15249B7631441B485D37"
+    ],
+    [
+      "Game",
+      "Albetros.Encryption.dll",
+      "1D628CEC8CB2D08B7623A8F0D330B67097CA1DA573D283F24E718DF80E1752F7"
+    ],
+    [
+      "Login",
+      "Albetros.Login.exe",
+      "73EB4168127876A078A6EB5B8895CFE563BF4B1B08767D603D1432EF73FF0C15"
+    ],
+    [
+      "Login",
+      "Albetros.Game.exe",
+      "1DADB681AC7EA332F3BABADFD5D5AEE6E419FB4A219B6C94CBD23941353B77A3"
+    ],
+    [
+      "Login",
+      "Albetros.Core.dll",
+      "F3E0F75A7BAD40DBB935D43A46EF7BDE55872AFBAFEA15249B7631441B485D37"
+    ],
+    [
+      "Login",
+      "Albetros.Encryption.dll",
+      "1D628CEC8CB2D08B7623A8F0D330B67097CA1DA573D283F24E718DF80E1752F7"
+    ],
+    [
+      "Game",
+      "MySqlHandler.dll",
+      "4D483035F7816D052B780C31537F2CBF327F3941AC86410C7FE7399BDD63F167"
+    ],
+    [
+      "Game",
+      "DMapLoader.dll",
+      "B61140633E3B2187E6D80EF800DEE7096E36DE8DB8BBF4DE15F3549F4969744E"
+    ],
+    [
+      "Login",
+      "MySqlHandler.dll",
+      "4D483035F7816D052B780C31537F2CBF327F3941AC86410C7FE7399BDD63F167"
+    ],
+    [
+      "Login",
+      "DMapLoader.dll",
+      "B61140633E3B2187E6D80EF800DEE7096E36DE8DB8BBF4DE15F3549F4969744E"
+    ]
+  ],
+  "pinCount": 11,
+  "staticRequireHashCallSites": 15,
+  "verifyFilesCallSites": 3,
+  "launcherRollbackMappings": 2,
+  "serverRollbackMappings": 11,
+  "machineConfigMatches": 4,
+  "serverExeConfigMatches": 2,
+  "directAssemblyRefs": [
+    {
+      "name": "mscorlib",
+      "token": "B77A5C561934E089",
+      "version": "4.0.0.0"
+    },
+    {
+      "name": "System",
+      "token": "B77A5C561934E089",
+      "version": "4.0.0.0"
+    },
+    {
+      "name": "MySql.Data",
+      "token": "C5687FC88969C44D",
+      "version": "26.10.0.0"
+    },
+    {
+      "name": "System.Data",
+      "token": "B77A5C561934E089",
+      "version": "4.0.0.0"
+    },
+    {
+      "name": "System.Core",
+      "token": "B77A5C561934E089",
+      "version": "4.0.0.0"
+    }
+  ],
+  "anyCpu": true,
+  "moduleRefs": 0,
+  "authenticode": "NotSigned",
+  "scanReceiptSha256": "22585E450193F985D9AF891157DDB2143EBC03EEADCDAE2B63D32D15FAAC77F5",
+  "scanState": "CUSTOM_SCAN_COMPLETED_NO_DETECTION_OR_FAILURE_IN_OBSERVED_INTERVAL",
+  "launcherLocalDlls": {
+    "BouncyCastle.Cryptography": {
+      "sha256": "D9A58C84BAA55A12684CD2381BCA03C8F2A9CBAE21A6BF1E9EBD65F495629721",
+      "matchesPriorGameImage": true
+    },
+    "Google.Protobuf": {
+      "sha256": "EF3CF1B50FBFF40128FD98FDB3AD3B8EA594A106A7D24858F7BA90A5A94EF6FD",
+      "matchesPriorGameImage": true
+    },
+    "K4os.Compression.LZ4": {
+      "sha256": "6DADE79664F48A163D6864C84A0A6C5C55B856BDFAF34BA187C87F18F9167238",
+      "matchesPriorGameImage": true
+    },
+    "K4os.Compression.LZ4.Streams": {
+      "sha256": "36F1CA01F12522A0C50F8FE48CD06ADC24571EE2A0FF248315B388B8BD00F484",
+      "matchesPriorGameImage": true
+    },
+    "K4os.Hash.xxHash": {
+      "sha256": "FD5FBEAFB3AE59B45DBC6AC6B867ECDBEB4B4B715ADEBC5D1766E155E639CAF3",
+      "matchesPriorGameImage": true
+    },
+    "MySql.Data": {
+      "sha256": "5A2B1859C64F4DB13705705E97F8437556C354A1C5FFD58A1CAFBCB56B22F347",
+      "matchesPriorGameImage": true
+    },
+    "System.Buffers": {
+      "sha256": "3AF1E07305BED0ABE0CF32D9854E0A7F5F470216ADEE1B87D02350BE09D31B35",
+      "matchesPriorGameImage": true
+    },
+    "System.Configuration.ConfigurationManager": {
+      "sha256": "33A07D3CA040D9AC5AB2BA2E4B6D75525C7FF1CA2838410BBC246F45715CC400",
+      "matchesPriorGameImage": false
+    },
+    "System.IO.Pipelines": {
+      "sha256": "91D6404AA214AA4BA21E066180A88CBE9565E52316491111CB7F239FC4982F82",
+      "matchesPriorGameImage": true
+    },
+    "System.Memory": {
+      "sha256": "B8FE216AFF0F6D162F8EEFE7BE1712162B7D8199E20CE2E70FFAC36C7CE20A4C",
+      "matchesPriorGameImage": true
+    },
+    "System.Numerics.Vectors": {
+      "sha256": "22C84BE385FE8BA6D0E0138952748F28D781FCE36078B5A7AED91A6104BCD99B",
+      "matchesPriorGameImage": true
+    },
+    "System.Runtime.CompilerServices.Unsafe": {
+      "sha256": "2D6F419D641682D8EFC4A40E850D2E85DE519D6823B93DAF2AEEE63206D4E32D",
+      "matchesPriorGameImage": true
+    },
+    "System.Threading.Tasks.Extensions": {
+      "sha256": "4F81FFD0DC7204DB75AFC35EA4291769B07C440592F28894260EEA76626A23C6",
+      "matchesPriorGameImage": true
+    },
+    "ZstdSharp": {
+      "sha256": "78DA40F95AAD314A666E52324FEB3F5D102B71003B2A33B132566B1EBBCE94D3",
+      "matchesPriorGameImage": true
+    }
+  },
+  "additionalLocalDll": {
+    "packageSha256": "E8517F3863D17B0A9CDE519E84A6CABEBFE1CA488286D5DC80EBC902DD2183A9",
+    "entry": "lib/net462/System.Configuration.ConfigurationManager.dll",
+    "assetSha256": "33A07D3CA040D9AC5AB2BA2E4B6D75525C7FF1CA2838410BBC246F45715CC400",
+    "license": "MIT",
+    "source": "Existing local NuGet cache; payload equality, not independent package-signature validation",
+    "noticeEntries": [
+      "THIRD-PARTY-NOTICES.TXT"
+    ]
+  },
+  "providerStaticGraph": {
+    "priorEdgesSha256": "61F3829D08E2531A34A7D8112DD6E03C30C76FE5FFA48CE8B19761F7C75EA747",
+    "reachableNonFramework": [
+      "BouncyCastle.Cryptography",
+      "Google.Protobuf",
+      "K4os.Compression.LZ4",
+      "K4os.Compression.LZ4.Streams",
+      "K4os.Hash.xxHash",
+      "MySql.Data",
+      "System.Buffers",
+      "System.IO.Pipelines",
+      "System.Memory",
+      "System.Numerics.Vectors",
+      "System.Runtime.CompilerServices.Unsafe",
+      "System.Threading.Tasks.Extensions",
+      "ZstdSharp"
+    ],
+    "reusedEdges": 58,
+    "issues": [],
+    "scope": "Exact prior metadata + launcher config redirects; no actual CLR bind or dynamic/native qualification"
+  },
+  "previousProvenance": "21/21 static server assemblies, retained",
+  "historicalTestsRerun": 0,
+  "activeSourceChanged": false,
+  "installedFilesChanged": false,
+  "runtimeExecuted": false,
+  "deploymentAllowed": false,
+  "rightsComplete": false,
+  "runtimeTrustComplete": false,
+  "containmentQualified": false,
+  "limitations": [
+    "Exact new launcher candidate is unsigned; scan evidence is not execution clearance.",
+    "Original-source/remaining applicable rights and support/containment disposition not newly established.",
+    "Actual loader/runtime, DB/TLS, graceful stop, and rollback execution remain UNVERIFIED; no deployment or runtime gate changes.",
+    "Launcher config and all existing dependency bytes preserved; extra cached DLL is not in modeled static provider closure, dynamic selection remains unverified.",
+    "No new gameplay QA outcomes; GM candidate 0/6, owner Old Build QA remains separate."
+  ]
+}

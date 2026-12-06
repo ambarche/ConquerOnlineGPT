@@ -1,0 +1,640 @@
+{
+  "base": "dd9bd1c9be5931785e83e18823a0b1ec3a5594be",
+  "mode": "REVIEW_ONLY",
+  "supersedesPriorCandidateMappingsForReview": true,
+  "priorManifestSha256": "2DE4F0F47DADBF44204348362CF071BF5DBB9EB276B37A46EF295974655F2090",
+  "receiptSha256": "597DA53501D4EE66EC9A94337FC48DB8CEF3BB0420DF3FF46BE1C9672A4FD8D1",
+  "files": [
+    {
+      "role": "Game",
+      "source": "D:\\CQ GPT\\Albetros-Validation\\ManagedLegacyIntegration-Checkpoint02-20261206\\Candidate\\Albetros.Game.exe",
+      "destination": "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Game\\bin\\Debug\\Albetros.Game.exe",
+      "candidateSha256": "1DADB681AC7EA332F3BABADFD5D5AEE6E419FB4A219B6C94CBD23941353B77A3",
+      "installedSha256": "4E4619A01B2FD85DF5EEECD849344A4A5E407A7852CF12950C08E3BCC39986E2",
+      "rollback": "D:\\CQ GPT\\Albetros-Validation\\CandidateRuntimeQualification-20261206\\Rollback\\Game\\Albetros.Game.exe",
+      "backupSha256": "4E4619A01B2FD85DF5EEECD849344A4A5E407A7852CF12950C08E3BCC39986E2",
+      "action": "review_only_not_authorized"
+    },
+    {
+      "role": "Game",
+      "source": "D:\\CQ GPT\\Albetros-Validation\\ManagedLegacyIntegration-Checkpoint02-20261206\\Candidate\\Albetros.Core.dll",
+      "destination": "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Game\\bin\\Debug\\Albetros.Core.dll",
+      "candidateSha256": "F3E0F75A7BAD40DBB935D43A46EF7BDE55872AFBAFEA15249B7631441B485D37",
+      "installedSha256": "039CE0925E2B49C3B93003420F7D78B460356E24379025A3C2618662CA2B5394",
+      "rollback": "D:\\CQ GPT\\Albetros-Validation\\CandidateRuntimeQualification-20261206\\Rollback\\Game\\Albetros.Core.dll",
+      "backupSha256": "039CE0925E2B49C3B93003420F7D78B460356E24379025A3C2618662CA2B5394",
+      "action": "review_only_not_authorized"
+    },
+    {
+      "role": "Game",
+      "source": "D:\\CQ GPT\\Albetros-Validation\\ManagedLegacyIntegration-Checkpoint02-20261206\\Candidate\\Albetros.Encryption.dll",
+      "destination": "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Game\\bin\\Debug\\Albetros.Encryption.dll",
+      "candidateSha256": "1D628CEC8CB2D08B7623A8F0D330B67097CA1DA573D283F24E718DF80E1752F7",
+      "installedSha256": "B5A1B6BECF16143EEC832C47DCBD591D3B3BC985C6037556ED43B9953FE7CD4D",
+      "rollback": "D:\\CQ GPT\\Albetros-Validation\\CandidateRuntimeQualification-20261206\\Rollback\\Game\\Albetros.Encryption.dll",
+      "backupSha256": "B5A1B6BECF16143EEC832C47DCBD591D3B3BC985C6037556ED43B9953FE7CD4D",
+      "action": "review_only_not_authorized"
+    },
+    {
+      "role": "Login",
+      "source": "D:\\CQ GPT\\Albetros-Validation\\ManagedLegacyIntegration-Checkpoint02-20261206\\Candidate\\Albetros.Login.exe",
+      "destination": "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Login\\bin\\Debug\\Albetros.Login.exe",
+      "candidateSha256": "73EB4168127876A078A6EB5B8895CFE563BF4B1B08767D603D1432EF73FF0C15",
+      "installedSha256": "C70758B6BF2749F0EFBE90A7B7D4CD6AC7372CDBE817C0FE7E3A240F94B719C0",
+      "rollback": "D:\\CQ GPT\\Albetros-Validation\\CandidateRuntimeQualification-20261206\\Rollback\\Login\\Albetros.Login.exe",
+      "backupSha256": "C70758B6BF2749F0EFBE90A7B7D4CD6AC7372CDBE817C0FE7E3A240F94B719C0",
+      "action": "review_only_not_authorized"
+    },
+    {
+      "role": "Login",
+      "source": "D:\\CQ GPT\\Albetros-Validation\\ManagedLegacyIntegration-Checkpoint02-20261206\\Candidate\\Albetros.Game.exe",
+      "destination": "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Login\\bin\\Debug\\Albetros.Game.exe",
+      "candidateSha256": "1DADB681AC7EA332F3BABADFD5D5AEE6E419FB4A219B6C94CBD23941353B77A3",
+      "installedSha256": "7B9FB43DAF87353B4FD27B0717160DC8456BCEF992A817C2E128549979975DBF",
+      "rollback": "D:\\CQ GPT\\Albetros-Validation\\CandidateRuntimeQualification-20261206\\Rollback\\Login\\Albetros.Game.exe",
+      "backupSha256": "7B9FB43DAF87353B4FD27B0717160DC8456BCEF992A817C2E128549979975DBF",
+      "action": "review_only_not_authorized"
+    },
+    {
+      "role": "Login",
+      "source": "D:\\CQ GPT\\Albetros-Validation\\ManagedLegacyIntegration-Checkpoint02-20261206\\Candidate\\Albetros.Core.dll",
+      "destination": "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Login\\bin\\Debug\\Albetros.Core.dll",
+      "candidateSha256": "F3E0F75A7BAD40DBB935D43A46EF7BDE55872AFBAFEA15249B7631441B485D37",
+      "installedSha256": "039CE0925E2B49C3B93003420F7D78B460356E24379025A3C2618662CA2B5394",
+      "rollback": "D:\\CQ GPT\\Albetros-Validation\\CandidateRuntimeQualification-20261206\\Rollback\\Login\\Albetros.Core.dll",
+      "backupSha256": "039CE0925E2B49C3B93003420F7D78B460356E24379025A3C2618662CA2B5394",
+      "action": "review_only_not_authorized"
+    },
+    {
+      "role": "Login",
+      "source": "D:\\CQ GPT\\Albetros-Validation\\ManagedLegacyIntegration-Checkpoint02-20261206\\Candidate\\Albetros.Encryption.dll",
+      "destination": "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Login\\bin\\Debug\\Albetros.Encryption.dll",
+      "candidateSha256": "1D628CEC8CB2D08B7623A8F0D330B67097CA1DA573D283F24E718DF80E1752F7",
+      "installedSha256": "B5A1B6BECF16143EEC832C47DCBD591D3B3BC985C6037556ED43B9953FE7CD4D",
+      "rollback": "D:\\CQ GPT\\Albetros-Validation\\CandidateRuntimeQualification-20261206\\Rollback\\Login\\Albetros.Encryption.dll",
+      "backupSha256": "B5A1B6BECF16143EEC832C47DCBD591D3B3BC985C6037556ED43B9953FE7CD4D",
+      "action": "review_only_not_authorized"
+    },
+    {
+      "role": "Game",
+      "source": "D:\\CQ GPT\\Albetros-Validation\\ManagedLegacyIntegration-Checkpoint02-20261206\\Candidate\\MySqlHandler.dll",
+      "destination": "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Game\\bin\\Debug\\MySqlHandler.dll",
+      "candidateSha256": "4D483035F7816D052B780C31537F2CBF327F3941AC86410C7FE7399BDD63F167",
+      "installedSha256": "5f4a5faf8dec0b676da0a6162f928b0edaee5480c3ae6570aa2a321b51da3903",
+      "rollback": "D:\\CQ GPT\\Albetros-Validation\\ManagedLegacyIntegration-Checkpoint02-20261206\\Backup\\Installed\\Game\\MySqlHandler.dll",
+      "backupSha256": "5f4a5faf8dec0b676da0a6162f928b0edaee5480c3ae6570aa2a321b51da3903",
+      "action": "review_only_not_authorized"
+    },
+    {
+      "role": "Game",
+      "source": "D:\\CQ GPT\\Albetros-Validation\\ManagedLegacyIntegration-Checkpoint02-20261206\\Candidate\\DMapLoader.dll",
+      "destination": "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Game\\bin\\Debug\\DMapLoader.dll",
+      "candidateSha256": "B61140633E3B2187E6D80EF800DEE7096E36DE8DB8BBF4DE15F3549F4969744E",
+      "installedSha256": "0956f4362a47eb447cb043e898c64cf8e3bbe36c91c346a584a8059ff5efefb2",
+      "rollback": "D:\\CQ GPT\\Albetros-Validation\\ManagedLegacyIntegration-Checkpoint02-20261206\\Backup\\Installed\\Game\\DMapLoader.dll",
+      "backupSha256": "0956f4362a47eb447cb043e898c64cf8e3bbe36c91c346a584a8059ff5efefb2",
+      "action": "review_only_not_authorized"
+    },
+    {
+      "role": "Login",
+      "source": "D:\\CQ GPT\\Albetros-Validation\\ManagedLegacyIntegration-Checkpoint02-20261206\\Candidate\\MySqlHandler.dll",
+      "destination": "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Login\\bin\\Debug\\MySqlHandler.dll",
+      "candidateSha256": "4D483035F7816D052B780C31537F2CBF327F3941AC86410C7FE7399BDD63F167",
+      "installedSha256": "5f4a5faf8dec0b676da0a6162f928b0edaee5480c3ae6570aa2a321b51da3903",
+      "rollback": "D:\\CQ GPT\\Albetros-Validation\\ManagedLegacyIntegration-Checkpoint02-20261206\\Backup\\Installed\\Login\\MySqlHandler.dll",
+      "backupSha256": "5f4a5faf8dec0b676da0a6162f928b0edaee5480c3ae6570aa2a321b51da3903",
+      "action": "review_only_not_authorized"
+    },
+    {
+      "role": "Login",
+      "source": "D:\\CQ GPT\\Albetros-Validation\\ManagedLegacyIntegration-Checkpoint02-20261206\\Candidate\\DMapLoader.dll",
+      "destination": "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Login\\bin\\Debug\\DMapLoader.dll",
+      "candidateSha256": "B61140633E3B2187E6D80EF800DEE7096E36DE8DB8BBF4DE15F3549F4969744E",
+      "installedSha256": "0956f4362a47eb447cb043e898c64cf8e3bbe36c91c346a584a8059ff5efefb2",
+      "rollback": "D:\\CQ GPT\\Albetros-Validation\\ManagedLegacyIntegration-Checkpoint02-20261206\\Backup\\Installed\\Login\\DMapLoader.dll",
+      "backupSha256": "0956f4362a47eb447cb043e898c64cf8e3bbe36c91c346a584a8059ff5efefb2",
+      "action": "review_only_not_authorized"
+    }
+  ],
+  "legacyExclusionReview": [
+    {
+      "role": "Game",
+      "action": "review_exclusion_only",
+      "path": "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Game\\bin\\Debug\\ManagedOpenSsl.dll",
+      "installedSha256": "F742E9B7622ECD787E63370FD31F49DB865D826A1A040B176699410475496B58",
+      "rollback": "D:\\CQ GPT\\Albetros-Validation\\CandidateRuntimeQualification-20261206\\Rollback\\Game\\ManagedOpenSsl.dll",
+      "backupSha256": "F742E9B7622ECD787E63370FD31F49DB865D826A1A040B176699410475496B58",
+      "condition": "Full dynamic/native load review and separate approved integration; never delete OS CRT",
+      "executed": false
+    },
+    {
+      "role": "Game",
+      "action": "review_exclusion_only",
+      "path": "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Game\\bin\\Debug\\libeay32.dll",
+      "installedSha256": "95550B81825AE3FB4298B0DE1F7EBD116754D99483A6D73CC7271E002484A928",
+      "rollback": "D:\\CQ GPT\\Albetros-Validation\\CandidateRuntimeQualification-20261206\\Rollback\\Game\\libeay32.dll",
+      "backupSha256": "95550B81825AE3FB4298B0DE1F7EBD116754D99483A6D73CC7271E002484A928",
+      "condition": "Full dynamic/native load review and separate approved integration; never delete OS CRT",
+      "executed": false
+    },
+    {
+      "role": "Game",
+      "action": "review_exclusion_only",
+      "path": "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Game\\bin\\Debug\\msvcrt.dll",
+      "installedSha256": "74147740C30932F13AF17146229CDC6E2B83CCE1272CB5E655233CA09042795A",
+      "rollback": "D:\\CQ GPT\\Albetros-Validation\\CandidateRuntimeQualification-20261206\\Rollback\\Game\\msvcrt.dll",
+      "backupSha256": "74147740C30932F13AF17146229CDC6E2B83CCE1272CB5E655233CA09042795A",
+      "condition": "Full dynamic/native load review and separate approved integration; never delete OS CRT",
+      "executed": false
+    },
+    {
+      "role": "Login",
+      "action": "review_exclusion_only",
+      "path": "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Login\\bin\\Debug\\ManagedOpenSsl.dll",
+      "installedSha256": "F742E9B7622ECD787E63370FD31F49DB865D826A1A040B176699410475496B58",
+      "rollback": "D:\\CQ GPT\\Albetros-Validation\\CandidateRuntimeQualification-20261206\\Rollback\\Login\\ManagedOpenSsl.dll",
+      "backupSha256": "F742E9B7622ECD787E63370FD31F49DB865D826A1A040B176699410475496B58",
+      "condition": "Full dynamic/native load review and separate approved integration; never delete OS CRT",
+      "executed": false
+    },
+    {
+      "role": "Login",
+      "action": "review_exclusion_only",
+      "path": "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Login\\bin\\Debug\\libeay32.dll",
+      "installedSha256": "95550B81825AE3FB4298B0DE1F7EBD116754D99483A6D73CC7271E002484A928",
+      "rollback": "D:\\CQ GPT\\Albetros-Validation\\CandidateRuntimeQualification-20261206\\Rollback\\Login\\libeay32.dll",
+      "backupSha256": "95550B81825AE3FB4298B0DE1F7EBD116754D99483A6D73CC7271E002484A928",
+      "condition": "Full dynamic/native load review and separate approved integration; never delete OS CRT",
+      "executed": false
+    },
+    {
+      "role": "Login",
+      "action": "review_exclusion_only",
+      "path": "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Login\\bin\\Debug\\msvcrt.dll",
+      "installedSha256": "74147740C30932F13AF17146229CDC6E2B83CCE1272CB5E655233CA09042795A",
+      "rollback": "D:\\CQ GPT\\Albetros-Validation\\CandidateRuntimeQualification-20261206\\Rollback\\Login\\msvcrt.dll",
+      "backupSha256": "74147740C30932F13AF17146229CDC6E2B83CCE1272CB5E655233CA09042795A",
+      "condition": "Full dynamic/native load review and separate approved integration; never delete OS CRT",
+      "executed": false
+    }
+  ],
+  "launcherPending": [
+    {
+      "destination": "D:\\CQ GPT\\Albetros1.1 source\\LocalStartup\\Program.Native5987.cs",
+      "installedSha256": "561762A242DB24A0CC8FDB4DB2F3E676E4A8257D3F54F9A4FA3783B2964CFD8F",
+      "rollback": "D:\\CQ GPT\\Albetros-Validation\\CandidateRuntimeQualification-20261206\\Rollback\\Launcher\\Program.Native5987.cs",
+      "backupSha256": "561762A242DB24A0CC8FDB4DB2F3E676E4A8257D3F54F9A4FA3783B2964CFD8F",
+      "source": "D:\\CQ GPT\\Albetros-Validation\\FinalLauncherIntegrationQualification-20261206\\Source\\Program.Native5987.cs",
+      "candidateSha256": "FE2C95D44437932FCCD98EE53C5EAADDD1EFE1C2942FF313063E5214C7764C21",
+      "state": "REVIEW_ONLY_STATIC_QUALIFIED_NOT_DEPLOYED",
+      "reason": "Exact revised launcher staged and compiled, runtime/rights/trust/containment gates retained"
+    },
+    {
+      "destination": "D:\\CQ GPT\\Albetros1.1 source\\LocalStartup\\StartAlbetros.Native5987.LocalStop.exe",
+      "installedSha256": "5A7DE7CFF344BE825F1CA4D0088B6B942E324B328DA06D46FB09C57F1E460B0F",
+      "rollback": "D:\\CQ GPT\\Albetros-Validation\\CandidateRuntimeQualification-20261206\\Rollback\\Launcher\\StartAlbetros.Native5987.LocalStop.exe",
+      "backupSha256": "5A7DE7CFF344BE825F1CA4D0088B6B942E324B328DA06D46FB09C57F1E460B0F",
+      "source": "D:\\CQ GPT\\Albetros-Validation\\FinalLauncherIntegrationQualification-20261206\\Candidate\\StartAlbetros.Native5987.LocalStop.exe",
+      "candidateSha256": "44422C6AEDCD63760F7AD4CEEC0658304C10408D225282BF53261B01F162248B",
+      "state": "REVIEW_ONLY_STATIC_QUALIFIED_NOT_DEPLOYED",
+      "reason": "Exact revised launcher staged and compiled, runtime/rights/trust/containment gates retained"
+    }
+  ],
+  "preserveConfigs": [
+    {
+      "path": "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Game\\bin\\Debug\\Albetros.Game.exe.config",
+      "sha256": "4CF8ADD051822226E6750F3630BBAA48403530E97F6D79728CA47DEB0B2F2B2C",
+      "action": "preserve"
+    },
+    {
+      "path": "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Login\\bin\\Debug\\Albetros.Login.exe.config",
+      "sha256": "4CF8ADD051822226E6750F3630BBAA48403530E97F6D79728CA47DEB0B2F2B2C",
+      "action": "preserve"
+    }
+  ],
+  "preserveStaticDependencies": [
+    {
+      "role": "Game",
+      "name": "BouncyCastle.Cryptography",
+      "version": "2.0.0.0",
+      "path": "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Game\\bin\\Debug\\BouncyCastle.Cryptography.dll",
+      "sha256": "d9a58c84baa55a12684cd2381bca03c8f2a9cbae21a6bf1e9ebd65f495629721",
+      "action": "preserve_pending_rights_and_runtime_trust"
+    },
+    {
+      "role": "Game",
+      "name": "MySql.Data",
+      "version": "26.10.0.0",
+      "path": "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Game\\bin\\Debug\\MySql.Data.dll",
+      "sha256": "5a2b1859c64f4db13705705e97f8437556c354a1c5ffd58a1cafbcb56b22f347",
+      "action": "preserve_pending_rights_and_runtime_trust"
+    },
+    {
+      "role": "Game",
+      "name": "Microsoft.Scripting",
+      "version": "1.0.0.0",
+      "path": "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Game\\bin\\Debug\\Microsoft.Scripting.dll",
+      "sha256": "5a862a2db36535c8f56ced13af42fcc35cb6dba18a48f477c6822c4a21f84d4e",
+      "action": "preserve_pending_rights_and_runtime_trust"
+    },
+    {
+      "role": "Game",
+      "name": "IronPython",
+      "version": "2.6.10920.0",
+      "path": "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Game\\bin\\Debug\\IronPython.dll",
+      "sha256": "65e1568769dae6fbf9f9ca5b47f255f16838afca90baf1449646c8b98aa45cfd",
+      "action": "preserve_pending_rights_and_runtime_trust"
+    },
+    {
+      "role": "Game",
+      "name": "Google.Protobuf",
+      "version": "3.35.0.0",
+      "path": "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Game\\bin\\Debug\\Google.Protobuf.dll",
+      "sha256": "ef3cf1b50fbff40128fd98fdb3ad3b8ea594a106a7d24858f7ba90a5a94ef6fd",
+      "action": "preserve_pending_rights_and_runtime_trust"
+    },
+    {
+      "role": "Game",
+      "name": "ZstdSharp",
+      "version": "0.8.8.0",
+      "path": "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Game\\bin\\Debug\\ZstdSharp.dll",
+      "sha256": "78da40f95aad314a666e52324feb3f5d102b71003b2a33b132566b1ebbce94d3",
+      "action": "preserve_pending_rights_and_runtime_trust"
+    },
+    {
+      "role": "Game",
+      "name": "K4os.Compression.LZ4.Streams",
+      "version": "1.3.8.0",
+      "path": "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Game\\bin\\Debug\\K4os.Compression.LZ4.Streams.dll",
+      "sha256": "36f1ca01f12522a0c50f8fe48cd06adc24571ee2a0ff248315b388b8bd00f484",
+      "action": "preserve_pending_rights_and_runtime_trust"
+    },
+    {
+      "role": "Game",
+      "name": "System.Memory",
+      "version": "4.0.2.0",
+      "path": "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Game\\bin\\Debug\\System.Memory.dll",
+      "sha256": "b8fe216aff0f6d162f8eefe7be1712162b7d8199e20ce2e70ffac36c7ce20a4c",
+      "action": "preserve_pending_rights_and_runtime_trust"
+    },
+    {
+      "role": "Game",
+      "name": "System.Threading.Tasks.Extensions",
+      "version": "4.2.0.1",
+      "path": "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Game\\bin\\Debug\\System.Threading.Tasks.Extensions.dll",
+      "sha256": "4f81ffd0dc7204db75afc35ea4291769b07c440592f28894260eea76626a23c6",
+      "action": "preserve_pending_rights_and_runtime_trust"
+    },
+    {
+      "role": "Game",
+      "name": "NHibernate",
+      "version": "3.0.0.4000",
+      "path": "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Game\\bin\\Debug\\NHibernate.dll",
+      "sha256": "02bd62e230056df895a9dc0cc278a4ff5c9d226ca4ad713ae3d8035c4dbdc533",
+      "action": "preserve_pending_rights_and_runtime_trust"
+    },
+    {
+      "role": "Game",
+      "name": "Microsoft.Dynamic",
+      "version": "1.0.0.0",
+      "path": "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Game\\bin\\Debug\\Microsoft.Dynamic.dll",
+      "sha256": "70e5aa2d417590a78e8e9a951ce7c338801b088bc4963036a987b2afb9f0162a",
+      "action": "preserve_pending_rights_and_runtime_trust"
+    },
+    {
+      "role": "Game",
+      "name": "Microsoft.Scripting.Debugging",
+      "version": "1.0.0.0",
+      "path": "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Game\\bin\\Debug\\Microsoft.Scripting.Debugging.dll",
+      "sha256": "afaf31a77ecc6bdf1bcb8ab19a5da5da11b29cd98308f5f0917e7fa7d95a22d2",
+      "action": "preserve_pending_rights_and_runtime_trust"
+    },
+    {
+      "role": "Game",
+      "name": "System.Runtime.CompilerServices.Unsafe",
+      "version": "6.0.1.0",
+      "path": "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Game\\bin\\Debug\\System.Runtime.CompilerServices.Unsafe.dll",
+      "sha256": "2d6f419d641682d8efc4a40e850d2e85de519d6823b93daf2aeee63206d4e32d",
+      "action": "preserve_pending_rights_and_runtime_trust"
+    },
+    {
+      "role": "Game",
+      "name": "System.Buffers",
+      "version": "4.0.4.0",
+      "path": "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Game\\bin\\Debug\\System.Buffers.dll",
+      "sha256": "3af1e07305bed0abe0cf32d9854e0a7f5f470216adee1b87d02350be09d31b35",
+      "action": "preserve_pending_rights_and_runtime_trust"
+    },
+    {
+      "role": "Game",
+      "name": "K4os.Compression.LZ4",
+      "version": "1.3.8.0",
+      "path": "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Game\\bin\\Debug\\K4os.Compression.LZ4.dll",
+      "sha256": "6dade79664f48a163d6864c84a0a6c5c55b856bdfaf34ba187c87f18f9167238",
+      "action": "preserve_pending_rights_and_runtime_trust"
+    },
+    {
+      "role": "Game",
+      "name": "System.IO.Pipelines",
+      "version": "5.0.0.2",
+      "path": "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Game\\bin\\Debug\\System.IO.Pipelines.dll",
+      "sha256": "91d6404aa214aa4ba21e066180a88cbe9565e52316491111cb7f239fc4982f82",
+      "action": "preserve_pending_rights_and_runtime_trust"
+    },
+    {
+      "role": "Game",
+      "name": "K4os.Hash.xxHash",
+      "version": "1.0.8.0",
+      "path": "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Game\\bin\\Debug\\K4os.Hash.xxHash.dll",
+      "sha256": "fd5fbeafb3ae59b45dbc6ac6b867ecdbeb4b4b715adebc5d1766e155e639caf3",
+      "action": "preserve_pending_rights_and_runtime_trust"
+    },
+    {
+      "role": "Game",
+      "name": "System.Numerics.Vectors",
+      "version": "4.1.5.0",
+      "path": "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Game\\bin\\Debug\\System.Numerics.Vectors.dll",
+      "sha256": "22c84be385fe8ba6d0e0138952748f28d781fce36078b5a7aed91a6104bcd99b",
+      "action": "preserve_pending_rights_and_runtime_trust"
+    },
+    {
+      "role": "Game",
+      "name": "Iesi.Collections",
+      "version": "1.0.1.0",
+      "path": "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Game\\bin\\Debug\\Iesi.Collections.dll",
+      "sha256": "208fb2c3a3abb333f52c4916df808867667054bdb8913cc6c0b93f9175040229",
+      "action": "preserve_pending_rights_and_runtime_trust"
+    },
+    {
+      "role": "Game",
+      "name": "Antlr3.Runtime",
+      "version": "3.1.3.42154",
+      "path": "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Game\\bin\\Debug\\Antlr3.Runtime.dll",
+      "sha256": "ffebf362bfcbab0c00c211d57b3b5ebff92a1baee58acb66925e7b156ee4411b",
+      "action": "preserve_pending_rights_and_runtime_trust"
+    },
+    {
+      "role": "Game",
+      "name": "Remotion.Data.Linq",
+      "version": "1.13.41.2",
+      "path": "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Game\\bin\\Debug\\Remotion.Data.Linq.dll",
+      "sha256": "eedad358e48cbe62cefb7902420e8197dd8358d7c1f5135b643c184ecd49cce2",
+      "action": "preserve_pending_rights_and_runtime_trust"
+    },
+    {
+      "role": "Login",
+      "name": "NHibernate",
+      "version": "3.0.0.4000",
+      "path": "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Login\\bin\\Debug\\NHibernate.dll",
+      "sha256": "02bd62e230056df895a9dc0cc278a4ff5c9d226ca4ad713ae3d8035c4dbdc533",
+      "action": "preserve_pending_rights_and_runtime_trust"
+    },
+    {
+      "role": "Login",
+      "name": "MySql.Data",
+      "version": "26.10.0.0",
+      "path": "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Login\\bin\\Debug\\MySql.Data.dll",
+      "sha256": "5a2b1859c64f4db13705705e97f8437556c354a1c5ffd58a1cafbcb56b22f347",
+      "action": "preserve_pending_rights_and_runtime_trust"
+    },
+    {
+      "role": "Login",
+      "name": "BouncyCastle.Cryptography",
+      "version": "2.0.0.0",
+      "path": "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Login\\bin\\Debug\\BouncyCastle.Cryptography.dll",
+      "sha256": "d9a58c84baa55a12684cd2381bca03c8f2a9cbae21a6bf1e9ebd65f495629721",
+      "action": "preserve_pending_rights_and_runtime_trust"
+    },
+    {
+      "role": "Login",
+      "name": "Microsoft.Scripting",
+      "version": "1.0.0.0",
+      "path": "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Login\\bin\\Debug\\Microsoft.Scripting.dll",
+      "sha256": "5a862a2db36535c8f56ced13af42fcc35cb6dba18a48f477c6822c4a21f84d4e",
+      "action": "preserve_pending_rights_and_runtime_trust"
+    },
+    {
+      "role": "Login",
+      "name": "IronPython",
+      "version": "2.6.10920.0",
+      "path": "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Login\\bin\\Debug\\IronPython.dll",
+      "sha256": "65e1568769dae6fbf9f9ca5b47f255f16838afca90baf1449646c8b98aa45cfd",
+      "action": "preserve_pending_rights_and_runtime_trust"
+    },
+    {
+      "role": "Login",
+      "name": "Iesi.Collections",
+      "version": "1.0.1.0",
+      "path": "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Login\\bin\\Debug\\Iesi.Collections.dll",
+      "sha256": "208fb2c3a3abb333f52c4916df808867667054bdb8913cc6c0b93f9175040229",
+      "action": "preserve_pending_rights_and_runtime_trust"
+    },
+    {
+      "role": "Login",
+      "name": "Antlr3.Runtime",
+      "version": "3.1.3.42154",
+      "path": "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Login\\bin\\Debug\\Antlr3.Runtime.dll",
+      "sha256": "ffebf362bfcbab0c00c211d57b3b5ebff92a1baee58acb66925e7b156ee4411b",
+      "action": "preserve_pending_rights_and_runtime_trust"
+    },
+    {
+      "role": "Login",
+      "name": "Remotion.Data.Linq",
+      "version": "1.13.41.2",
+      "path": "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Login\\bin\\Debug\\Remotion.Data.Linq.dll",
+      "sha256": "eedad358e48cbe62cefb7902420e8197dd8358d7c1f5135b643c184ecd49cce2",
+      "action": "preserve_pending_rights_and_runtime_trust"
+    },
+    {
+      "role": "Login",
+      "name": "Google.Protobuf",
+      "version": "3.35.0.0",
+      "path": "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Login\\bin\\Debug\\Google.Protobuf.dll",
+      "sha256": "ef3cf1b50fbff40128fd98fdb3ad3b8ea594a106a7d24858f7ba90a5a94ef6fd",
+      "action": "preserve_pending_rights_and_runtime_trust"
+    },
+    {
+      "role": "Login",
+      "name": "ZstdSharp",
+      "version": "0.8.8.0",
+      "path": "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Login\\bin\\Debug\\ZstdSharp.dll",
+      "sha256": "78da40f95aad314a666e52324feb3f5d102b71003b2a33b132566b1ebbce94d3",
+      "action": "preserve_pending_rights_and_runtime_trust"
+    },
+    {
+      "role": "Login",
+      "name": "K4os.Compression.LZ4.Streams",
+      "version": "1.3.8.0",
+      "path": "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Login\\bin\\Debug\\K4os.Compression.LZ4.Streams.dll",
+      "sha256": "36f1ca01f12522a0c50f8fe48cd06adc24571ee2a0ff248315b388b8bd00f484",
+      "action": "preserve_pending_rights_and_runtime_trust"
+    },
+    {
+      "role": "Login",
+      "name": "System.Memory",
+      "version": "4.0.2.0",
+      "path": "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Login\\bin\\Debug\\System.Memory.dll",
+      "sha256": "b8fe216aff0f6d162f8eefe7be1712162b7d8199e20ce2e70ffac36c7ce20a4c",
+      "action": "preserve_pending_rights_and_runtime_trust"
+    },
+    {
+      "role": "Login",
+      "name": "System.Threading.Tasks.Extensions",
+      "version": "4.2.0.1",
+      "path": "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Login\\bin\\Debug\\System.Threading.Tasks.Extensions.dll",
+      "sha256": "4f81ffd0dc7204db75afc35ea4291769b07c440592f28894260eea76626a23c6",
+      "action": "preserve_pending_rights_and_runtime_trust"
+    },
+    {
+      "role": "Login",
+      "name": "Microsoft.Dynamic",
+      "version": "1.0.0.0",
+      "path": "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Login\\bin\\Debug\\Microsoft.Dynamic.dll",
+      "sha256": "70e5aa2d417590a78e8e9a951ce7c338801b088bc4963036a987b2afb9f0162a",
+      "action": "preserve_pending_rights_and_runtime_trust"
+    },
+    {
+      "role": "Login",
+      "name": "Microsoft.Scripting.Debugging",
+      "version": "1.0.0.0",
+      "path": "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Login\\bin\\Debug\\Microsoft.Scripting.Debugging.dll",
+      "sha256": "afaf31a77ecc6bdf1bcb8ab19a5da5da11b29cd98308f5f0917e7fa7d95a22d2",
+      "action": "preserve_pending_rights_and_runtime_trust"
+    },
+    {
+      "role": "Login",
+      "name": "System.Runtime.CompilerServices.Unsafe",
+      "version": "6.0.1.0",
+      "path": "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Login\\bin\\Debug\\System.Runtime.CompilerServices.Unsafe.dll",
+      "sha256": "2d6f419d641682d8efc4a40e850d2e85de519d6823b93daf2aeee63206d4e32d",
+      "action": "preserve_pending_rights_and_runtime_trust"
+    },
+    {
+      "role": "Login",
+      "name": "System.Buffers",
+      "version": "4.0.4.0",
+      "path": "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Login\\bin\\Debug\\System.Buffers.dll",
+      "sha256": "3af1e07305bed0abe0cf32d9854e0a7f5f470216adee1b87d02350be09d31b35",
+      "action": "preserve_pending_rights_and_runtime_trust"
+    },
+    {
+      "role": "Login",
+      "name": "K4os.Compression.LZ4",
+      "version": "1.3.8.0",
+      "path": "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Login\\bin\\Debug\\K4os.Compression.LZ4.dll",
+      "sha256": "6dade79664f48a163d6864c84a0a6c5c55b856bdfaf34ba187c87f18f9167238",
+      "action": "preserve_pending_rights_and_runtime_trust"
+    },
+    {
+      "role": "Login",
+      "name": "System.IO.Pipelines",
+      "version": "5.0.0.2",
+      "path": "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Login\\bin\\Debug\\System.IO.Pipelines.dll",
+      "sha256": "91d6404aa214aa4ba21e066180a88cbe9565e52316491111cb7f239fc4982f82",
+      "action": "preserve_pending_rights_and_runtime_trust"
+    },
+    {
+      "role": "Login",
+      "name": "K4os.Hash.xxHash",
+      "version": "1.0.8.0",
+      "path": "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Login\\bin\\Debug\\K4os.Hash.xxHash.dll",
+      "sha256": "fd5fbeafb3ae59b45dbc6ac6b867ecdbeb4b4b715adebc5d1766e155e639caf3",
+      "action": "preserve_pending_rights_and_runtime_trust"
+    },
+    {
+      "role": "Login",
+      "name": "System.Numerics.Vectors",
+      "version": "4.1.5.0",
+      "path": "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Login\\bin\\Debug\\System.Numerics.Vectors.dll",
+      "sha256": "22c84be385fe8ba6d0e0138952748f28d781fce36078b5a7aed91a6104bcd99b",
+      "action": "preserve_pending_rights_and_runtime_trust"
+    }
+  ],
+  "dynamicCandidates": [
+    {
+      "role": "Game",
+      "path": "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Game\\bin\\Debug\\IronPython.Modules.dll",
+      "sha256": "C08316FB534A52898CC8D247936B1FD18A73F1E2CBB10D6352C5CB96B0F46D32",
+      "signature": "Valid",
+      "state": "PRESENT_DYNAMIC_USE_UNVERIFIED"
+    },
+    {
+      "role": "Game",
+      "path": "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Game\\bin\\Debug\\LinFu.DynamicProxy.dll",
+      "sha256": "4CE1AEEE7D072A48E5983D5A87ED7E7B4FC4140FBB864C06C4A79512812ECB6D",
+      "signature": "NotSigned",
+      "state": "PRESENT_DYNAMIC_USE_UNVERIFIED"
+    },
+    {
+      "role": "Game",
+      "path": "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Game\\bin\\Debug\\NHibernate.ByteCode.LinFu.dll",
+      "sha256": "D041C9E7F7BC1A35A2E4CCEEF991C536CCC2C4163E119A9AFC80D8E0F05EA222",
+      "signature": "NotSigned",
+      "state": "PRESENT_DYNAMIC_USE_UNVERIFIED"
+    },
+    {
+      "role": "Login",
+      "path": "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Login\\bin\\Debug\\IronPython.Modules.dll",
+      "sha256": "C08316FB534A52898CC8D247936B1FD18A73F1E2CBB10D6352C5CB96B0F46D32",
+      "signature": "Valid",
+      "state": "PRESENT_DYNAMIC_USE_UNVERIFIED"
+    },
+    {
+      "role": "Login",
+      "path": "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Login\\bin\\Debug\\LinFu.DynamicProxy.dll",
+      "sha256": "4CE1AEEE7D072A48E5983D5A87ED7E7B4FC4140FBB864C06C4A79512812ECB6D",
+      "signature": "NotSigned",
+      "state": "PRESENT_DYNAMIC_USE_UNVERIFIED"
+    },
+    {
+      "role": "Login",
+      "path": "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Login\\bin\\Debug\\NHibernate.ByteCode.LinFu.dll",
+      "sha256": "D041C9E7F7BC1A35A2E4CCEEF991C536CCC2C4163E119A9AFC80D8E0F05EA222",
+      "signature": "NotSigned",
+      "state": "PRESENT_DYNAMIC_USE_UNVERIFIED"
+    }
+  ],
+  "existingContainmentReceiptSha256": "3FAACC286395A3E32C8C4F4CE0C15ABA803C4DEF249FF4C476720D9F41DA7C34",
+  "deploymentAllowed": false,
+  "runtimeExecuted": false,
+  "rightsComplete": false,
+  "gates": [
+    "Exact remaining dependency and original source local-use rights/trust, including prior unresolved support case disposition",
+    "Full runtime binding/native and dynamic selection under applicable approved gate; no execution in this checkpoint",
+    "Exact revised launcher artifact and pin qualification (including candidate Encryption and Login-side Game copy), no old launcher use",
+    "Approved exact integration and rollback, original scoped containment verification at runtime gate"
+  ],
+  "next": "Qualify remaining exact original-source rights/trust/containment, then separately authorized controlled integration/rollback and actual runtime binding/GM acceptance; no deployment from review manifest.",
+  "notes": "Eleven prospective mappings only; no installed files replaced or excluded.",
+  "integratedCandidateQualification": {
+    "receiptSha256": "523017FBE28B571AF6B8DEAC8800F5C4965E709A2510797799C52299F677E392",
+    "state": "STATIC_DELTA_AND_SCAN_PASS_RUNTIME_UNVERIFIED",
+    "candidateMappingsUnchanged": true,
+    "remainingUnmatched": [
+      "Microsoft.Scripting.Debugging",
+      "Iesi.Collections"
+    ],
+    "rightsComplete": false
+  },
+  "finalLegacyDependencyResolution": {
+    "receiptSha256": "22742BECBC28489979B5844F34DDEFE2C8963D1F8EE217F027EA5ECF4F6BC68D",
+    "state": "EXACT_STATIC_PACKAGE_PROVENANCE_COMPLETE_RUNTIME_UNVERIFIED",
+    "exact": 21,
+    "staticUnique": 21,
+    "remainingUnmatched": [],
+    "candidateMappingsUnchanged": true,
+    "rightsComplete": false,
+    "runtimeTrustComplete": false
+  },
+  "launcherQualification": {
+    "receiptSha256": "82C71EBF256F1E88EAB52B32C41DDBCB36080BA866D2C2F95DE3C067D0A330A9",
+    "state": "STATIC_PINS_AND_COMPILE_PASS_RUNTIME_UNVERIFIED",
+    "serverMappings": 11,
+    "launcherMappings": 2,
+    "launcherConfigPreserved": true,
+    "candidateMappingsChanged": false,
+    "rightsComplete": false,
+    "runtimeTrustComplete": false,
+    "containmentQualified": false
+  }
+}

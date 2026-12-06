@@ -1,0 +1,22 @@
+﻿{
+    "startUtc":  "2026-12-06T04:01:00.5283178Z",
+    "observedUntilUtc":  "2026-12-06T04:01:20.8191969Z",
+    "antivirusEnabled":  true,
+    "realTimeProtectionEnabled":  true,
+    "signatureVersion":  "1.463.624.0",
+    "events":  [
+                   {
+                       "id":  1001,
+                       "recordId":  37423,
+                       "utc":  "2026-12-06T04:01:00.6364956Z",
+                       "message":  "Microsoft Defender Antivirus scan has finished.\r\n \tScan ID: {B1E188C5-8A38-400A-81DB-4BAD317127FE}\r\n \tScan Type: Antimalware\r\n \tScan Parameters: Custom Scan\r\n \tUser: NT AUTHORITY\\LOCAL SERVICE\r\n \tScan Time: 0:00:00"
+                   },
+                   {
+                       "id":  1000,
+                       "recordId":  37422,
+                       "utc":  "2026-12-06T04:01:00.5594886Z",
+                       "message":  "Microsoft Defender Antivirus scan has started.\r\n \tScan ID: {B1E188C5-8A38-400A-81DB-4BAD317127FE}\r\n \tScan Type: Antimalware\r\n \tScan Parameters: Custom Scan\r\n \tScan Resources: file:_D:\\CQ GPT\\Albetros-Validation\\FinalLauncherIntegrationQualification-20261206\\Candidate\\StartAlbetros.Native5987.LocalStop.exe\r\n  \tUser: NT AUTHORITY\\LOCAL SERVICE\r\n \tScan Trigger: On demand\r\n \tScan Only If Idle: Enabled\r\n \tLow CPU Priority for Scans: Disabled\r\n \tThread Priority: 7"
+                   }
+               ],
+    "exactArtifactSha256":  "44422C6AEDCD63760F7AD4CEEC0658304C10408D225282BF53261B01F162248B"
+}
