@@ -1,0 +1,42 @@
+{
+  "revision": "EA04-R2",
+  "base": "9991573dd9b2f56659d0a9007e7c2b61721c85ff",
+  "scope": "Isolated lab independent administrator read-only review; no application",
+  "device": "Conquer5517test",
+  "source": "Owner-supplied Administrator PowerShell screenshot",
+  "screenshotSHA256": "2DC2471EC5AEE5DCD985514BE6D5D8219B72E73CCE902E293AD893BBFFADE0AC",
+  "result": "EA04_R2_INDEPENDENT_REVIEW_MATCH",
+  "observed": {
+    "OriginalPins": 5,
+    "R2Pins": 3,
+    "SnapshotRowsMatch": 150,
+    "ExactOrderedDeltasMatch": 137,
+    "R1Preserved": 13,
+    "CurrentAdminManagementHandles": 150,
+    "CurrentFullDescriptorReads": 150,
+    "SecondPassMatches": 150,
+    "ReceiptFieldsMatch": 16,
+    "ApplicationApproved": false,
+    "AclChanges": 0,
+    "LabContentWrites": 0,
+    "NamespaceOperations": 0,
+    "PrivateEvidenceWrites": 0
+  },
+  "helperReadback": {
+    "pid": 5152,
+    "sha256": "82E62CF94FD2094A712D1E5CF1AF39E6C0AED23FC10BCD408E4CE8C222B22568",
+    "administrator": false,
+    "executingHelperHashIndependentlyMeasured": false
+  },
+  "limitations": [
+    "Owner-admin result observed in screenshot; private artifacts not read by agent.",
+    "Review reuses proposal construction, not an independent algorithm or post-change access proof.",
+    "EA-04 historical FAIL remains; actual application and retest not authorized."
+  ],
+  "qualification": {
+    "pass": 5,
+    "fail": 1,
+    "notRun": 12
+  },
+  "next": "Separate explicit approval of bounded lab-only application plan and recovery safeguards; no application or retest until approved."
+}
