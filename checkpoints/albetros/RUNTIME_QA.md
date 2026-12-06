@@ -23,12 +23,13 @@ Owner direction (2026-12-04): prioritize implementation; accumulate runtime test
 | BASE-02 | PASS — owner OLD-CHAR-01, 2026-12-06; prior historical evidence retained below | RETEST_ON_NEW_BUILD |
 | BASE-03 | PASS — owner OLD-CHAR-01, 2026-12-06; prior historical evidence retained below | RETEST_ON_NEW_BUILD |
 | BASE-04 | PASS — owner OLD-CHAR-01, 2026-12-06; prior historical evidence retained below | RETEST_ON_NEW_BUILD |
-| BASE-05 | HISTORICAL PASS; exact attempt package UNVERIFIED | RETEST_ON_NEW_BUILD |
-| BASE-06 | HISTORICAL PASS; exact attempt package UNVERIFIED | RETEST_ON_NEW_BUILD |
-| BASE-07 | HISTORICAL PASS; exact attempt package UNVERIFIED | RETEST_ON_NEW_BUILD |
-| BASE-08 | HISTORICAL PASS; exact attempt package UNVERIFIED | RETEST_ON_NEW_BUILD |
+| BASE-05 | PASS — owner OLD-CHAR-02, 2026-12-06; prior historical evidence retained below | RETEST_ON_NEW_BUILD |
+| BASE-06 | PASS — owner OLD-CHAR-02, 2026-12-06; prior historical evidence retained below | RETEST_ON_NEW_BUILD |
+| BASE-07 | PASS — owner OLD-CHAR-02, 2026-12-06; prior historical evidence retained below | RETEST_ON_NEW_BUILD |
+| BASE-08 | PASS — owner OLD-CHAR-02, 2026-12-06; prior historical evidence retained below | RETEST_ON_NEW_BUILD |
 | BASE-09 | HISTORICAL PASS; exact attempt package UNVERIFIED | RETEST_ON_NEW_BUILD |
 | MOB-01 | PASS — owner OLD-CHAR-01, 2026-12-06; earlier symptom retained | RETEST_ON_NEW_BUILD |
+| AWAY-01 | FAIL — owner OLD-CHAR-02, 2026-12-06; DEFERRED_TO_NEW_BUILD | RETEST_ON_NEW_BUILD — unresolved defect verification |
 | GM-04 | FAIL (exact historical old Game/Login, owner report); DEFERRED | RETEST_ON_NEW_BUILD — first candidate acceptance |
 | GM-02 | FAIL (exact historical old Game/Login, owner report); DEFERRED | RETEST_ON_NEW_BUILD — first candidate acceptance |
 | GM-05 | FAIL (exact historical old Game/Login, owner report); DEFERRED | RETEST_ON_NEW_BUILD — first candidate acceptance |
@@ -83,6 +84,26 @@ Five existing IDs only, no duplicate/deprecated finding. Current source (newer t
 | AWAY-01 | NOT_TESTED (prior FAIL preserved) | NOT_TESTED — schedule after PASS | Alive in safe TwinCity cell near430,380; wait for normal idle Away, walk to clear; repeat idle then jump; repeat idle then normal Talk Send QA-OLD-CHAR-02. Away clears each time and reactivates after idle. Record actual idle time, no invented client timeout; if no idle transition observed, record elapsed/notes. |
 
 Group order BASE-05/06/07/08/AWAY-01. All five require owner evidence; next after group PASS, not before. No new result yet; no candidate activation or gate bypass.
+
+
+
+### OLD-CHAR-02 — owner result 4/5 PASS, AWAY-01 deferred (2026-12-06)
+
+Owner submitted BASE-05/06/07/08 PASS, no notes; AWAY-01 FAIL, note: "ostaj go za nov build, mozhi da proizleuva  od tie prichini da e fail". Explicit owner request to defer AWAY-01 until new build; preserve FAIL, do not mark PASS, do not repeat unchanged old test or open another group before required PASS. Group remains OPEN / DEFERRED_TO_NEW_BUILD. No code/DB change requested for this deferred symptom.
+
+Current Desktop Commander readback: Game PID23324 start 02:54:34 CET, Login PID3492 start 02:54:38 CET, same old-build process continuity as OLD-CHAR-01; Conquer PID8636 start 05:06:22 CET, one Established Game 5816 connection and 5816/9959/9960 Listen. Prior exact Game SHA256 4E4619A01B2FD85DF5EEECD849344A4A5E407A7852CF12950C08E3BCC39986E2 and Login C70758B6BF2749F0EFBE90A7B7D4CD6AC7372CDBE817C0FE7E3A240F94B719C0 reused; no repeat hash scan. Exact client binary hash not remeasured. PASS is owner-observed, not independently automated.
+
+| ID | Old Build (owner 2026-12-06) | Retest on New Build | Notes |
+|---|---|---|---|
+| BASE-05 | PASS | RETEST_ON_NEW_BUILD | No notes; OLD-CHAR-02 |
+| BASE-06 | PASS | RETEST_ON_NEW_BUILD | No notes; OLD-CHAR-02 |
+| BASE-07 | PASS | RETEST_ON_NEW_BUILD | No notes; OLD-CHAR-02 |
+| BASE-08 | PASS | RETEST_ON_NEW_BUILD | No notes; OLD-CHAR-02 |
+| AWAY-01 | FAIL — DEFERRED_TO_NEW_BUILD | RETEST_ON_NEW_BUILD — unresolved defect verification | ostaj go za nov build, mozhi da proizleuva  od tie prichini da e fail |
+
+Targeted diagnosis only: current local PacketHandler.cs lines135/144/149 confirm NativeAwayPosture/SetNativeAway and calls clearing state after accepted jump (224), chat (657), walk (2890), explicit action decoder (2935/2936). Existing source patch 03a2241430e8f1362556e7201fa58f9347c3ae91 and 20/20 prior isolated checks retained; candidate visual acknowledgment and actual idle timeout remain UNVERIFIED. Bounded last-2000-line launcher log sample contains 5 away_on, 5 away_off, 27 NATIVE_CHAT_REJECT records, zero matching NATIVE_CHAT_RX in this sample. Counts are not correlated with the owner's exact test action/session; they support checking chat admission and visual state in new build, not a proven cause of AWAY-01. Do not infer that all three activity branches or visual state worked. Current source is newer than active old binary; no claim of actual candidate runtime fix. No extra patch, fixture, restart, migration, client change or DB query.
+
+Campaign totals: 10 cases attempted, 9 PASS / 1 FAIL, 2 groups opened, 1 closed. Canonical 250 active IDs and mixed historical/readiness 15 PASS / 1 UNVERIFIED / 234 NOT_READY remain separate and unchanged; exact new candidate 0/250 tested. Six GM cases deferred and existing historical PASS retest schedule retained. Latest 13-path review-only cutover plan (11 server + 2 launcher) remains subject to applicable rights/trust/containment gates. Next: retain active old runtime; wait for actual new qualifying evidence and separately authorized integration; after qualified startup/login and GM prerequisite sequence, retest AWAY-01 with individual Walk/Jump/Talk/idle observations; inspect correlated NATIVE_CHAT_RX/reject and away transitions if failure persists. No next old QA group until PASS or explicit owner change to group advancement policy.
 
 
 ## Delivery rules
