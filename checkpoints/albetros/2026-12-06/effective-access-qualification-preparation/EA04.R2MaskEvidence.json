@@ -1,0 +1,313 @@
+{
+  "revision": "EA04-R2",
+  "base": "fc87f6d5031eedcf5c918c0662d65972a67efec7",
+  "result": "EA04_R2_MASK_PHASE_COMPLETE_PENDING_OPERATION_REVIEW",
+  "source": {
+    "type": "owner-supplied screenshot",
+    "sha256": "AB72D8E98D0934E1690C272B079F942869E53E2DD8F05E01069B27395FE8D16D",
+    "consoleAccount": "Conquer5517test\\CE_AlbetrosRuntime",
+    "visibleSummary": {
+      "RuntimeIdentityMatch": true,
+      "Administrator": false,
+      "RootReadControl": 0
+    },
+    "visibleRows": [
+      {
+        "Id": "NS-01",
+        "AddFile": 5,
+        "AddDir": 5,
+        "DelChild": 5,
+        "Delete": 5,
+        "Dac": 5,
+        "Owner": 5
+      },
+      {
+        "Id": "NS-02",
+        "AddFile": 5,
+        "AddDir": 5,
+        "DelChild": 5,
+        "Delete": 5,
+        "Dac": 5,
+        "Owner": 5
+      },
+      {
+        "Id": "NS-03",
+        "AddFile": 5,
+        "AddDir": 5,
+        "DelChild": 5,
+        "Delete": 5,
+        "Dac": 5,
+        "Owner": 5
+      },
+      {
+        "Id": "NS-04",
+        "AddFile": 5,
+        "AddDir": 5,
+        "DelChild": 5,
+        "Delete": 5,
+        "Dac": 5,
+        "Owner": 5
+      },
+      {
+        "Id": "NS-05",
+        "AddFile": 5,
+        "AddDir": 5,
+        "DelChild": 5,
+        "Delete": 5,
+        "Dac": 5,
+        "Owner": 5
+      },
+      {
+        "Id": "NS-06",
+        "AddFile": 5,
+        "AddDir": 5,
+        "DelChild": 5,
+        "Delete": 5,
+        "Dac": 5,
+        "Owner": 5
+      },
+      {
+        "Id": "NS-07",
+        "AddFile": 5,
+        "AddDir": 5,
+        "DelChild": 5,
+        "Delete": 5,
+        "Dac": 5,
+        "Owner": 5
+      },
+      {
+        "Id": "NS-08",
+        "AddFile": 5,
+        "AddDir": 5,
+        "DelChild": 5,
+        "Delete": 5,
+        "Dac": 5,
+        "Owner": 5
+      },
+      {
+        "Id": "NS-09",
+        "AddFile": 5,
+        "AddDir": 5,
+        "DelChild": 5,
+        "Delete": 5,
+        "Dac": 5,
+        "Owner": 5
+      },
+      {
+        "Id": "NS-10",
+        "AddFile": 5,
+        "AddDir": 5,
+        "DelChild": 5,
+        "Delete": 5,
+        "Dac": 5,
+        "Owner": 5
+      },
+      {
+        "Id": "NS-11",
+        "AddFile": 5,
+        "AddDir": 5,
+        "DelChild": 5,
+        "Delete": 5,
+        "Dac": 5,
+        "Owner": 5
+      },
+      {
+        "Id": "NS-12",
+        "AddFile": 5,
+        "AddDir": 5,
+        "DelChild": 5,
+        "Delete": 5,
+        "Dac": 5,
+        "Owner": 5
+      },
+      {
+        "Id": "NS-13",
+        "AddFile": 5,
+        "AddDir": 5,
+        "DelChild": 5,
+        "Delete": 5,
+        "Dac": 5,
+        "Owner": 5
+      },
+      {
+        "Id": "NS-14",
+        "AddFile": 5,
+        "AddDir": 5,
+        "DelChild": 5,
+        "Delete": 5,
+        "Dac": 5,
+        "Owner": 5
+      },
+      {
+        "Id": "NS-15",
+        "AddFile": 5,
+        "AddDir": 5,
+        "DelChild": 5,
+        "Delete": 5,
+        "Dac": 5,
+        "Owner": 5
+      },
+      {
+        "Id": "NS-16",
+        "AddFile": 5,
+        "AddDir": 5,
+        "DelChild": 5,
+        "Delete": 5,
+        "Dac": 5,
+        "Owner": 5
+      },
+      {
+        "Id": "NS-17",
+        "AddFile": 5,
+        "AddDir": 5,
+        "DelChild": 5,
+        "Delete": 5,
+        "Dac": 5,
+        "Owner": 5
+      },
+      {
+        "Id": "NS-18",
+        "AddFile": 5,
+        "AddDir": 5,
+        "DelChild": 5,
+        "Delete": 5,
+        "Dac": 5,
+        "Owner": 5
+      },
+      {
+        "Id": "NS-19",
+        "AddFile": 5,
+        "AddDir": 5,
+        "DelChild": 5,
+        "Delete": 5,
+        "Dac": 5,
+        "Owner": 5
+      },
+      {
+        "Id": "NS-20",
+        "AddFile": 5,
+        "AddDir": 5,
+        "DelChild": 5,
+        "Delete": 5,
+        "Dac": 5,
+        "Owner": 5
+      },
+      {
+        "Id": "NS-21",
+        "AddFile": 5,
+        "AddDir": 5,
+        "DelChild": 5,
+        "Delete": 5,
+        "Dac": 5,
+        "Owner": 5
+      },
+      {
+        "Id": "NS-22",
+        "AddFile": 5,
+        "AddDir": 5,
+        "DelChild": 5,
+        "Delete": 5,
+        "Dac": 5,
+        "Owner": 5
+      },
+      {
+        "Id": "NS-23",
+        "AddFile": 5,
+        "AddDir": 5,
+        "DelChild": 5,
+        "Delete": 5,
+        "Dac": 5,
+        "Owner": 5
+      },
+      {
+        "Id": "NS-24",
+        "AddFile": 5,
+        "AddDir": 5,
+        "DelChild": 5,
+        "Delete": 5,
+        "Dac": 5,
+        "Owner": 5
+      },
+      {
+        "Id": "NS-25",
+        "AddFile": 5,
+        "AddDir": 5,
+        "DelChild": 5,
+        "Delete": 5,
+        "Dac": 5,
+        "Owner": 5
+      },
+      {
+        "Id": "NS-26",
+        "AddFile": 5,
+        "AddDir": 5,
+        "DelChild": 5,
+        "Delete": 5,
+        "Dac": 5,
+        "Owner": 5
+      },
+      {
+        "Id": "NS-27",
+        "AddFile": 5,
+        "AddDir": 5,
+        "DelChild": 5,
+        "Delete": 5,
+        "Dac": 5,
+        "Owner": 5
+      },
+      {
+        "Id": "NS-28",
+        "AddFile": 5,
+        "AddDir": 5,
+        "DelChild": 5,
+        "Delete": 5,
+        "Dac": 5,
+        "Owner": 5
+      },
+      {
+        "Id": "NS-29",
+        "AddFile": 5,
+        "AddDir": 5,
+        "DelChild": 5,
+        "Delete": 5,
+        "Dac": 5,
+        "Owner": 5
+      },
+      {
+        "Id": "NS-30",
+        "AddFile": 5,
+        "AddDir": 5,
+        "DelChild": 5,
+        "Delete": 5,
+        "Dac": 5,
+        "Owner": 5
+      }
+    ],
+    "derived": {
+      "directories": 30,
+      "checks": 180,
+      "deniedError5": 180,
+      "unexpected": 0
+    },
+    "derivedBasis": "All 180 visible cells equal 5; reviewed helper success branch requires rows=30/checks=180/denied=180/unexpected=0. Bottom summary fields cropped and not individually observed."
+  },
+  "helper": {
+    "sha256": "B08B7CA8A71228E25C6E32B6223199B57787E2D4CD1F0DF52C2FA09589EE9097",
+    "guestReadbackPid": 10360,
+    "unchanged": true,
+    "executedByOwner": true,
+    "executedHashIndependentlyAttested": false
+  },
+  "limitations": [
+    "Owner screenshot evidence; agent did not execute runtime-token probes.",
+    "Lower summary cropped; session and mutation counters not directly visible. Reviewed helper uses OPEN_EXISTING handles without namespace mutation; no negative operations performed or authorized in this slice.",
+    "Historical journal digest match remains unverified.",
+    "Final EA-04 acceptance still requires separately approved negative namespace operation qualification."
+  ],
+  "qualification": {
+    "pass": 5,
+    "fail": 1,
+    "notRun": 12
+  },
+  "next": "Review existing negative-operation qualification design, prepare bounded disposable-sentinel plan for separate owner approval; do not execute negative operations or change ACLs without authorization."
+}
