@@ -1,0 +1,651 @@
+diff --git a/Albetros.Encryption/Blowfish.cs b/Albetros.Encryption/Blowfish.cs
+index a4006c6..724e45f 100644
+--- a/Albetros.Encryption/Blowfish.cs
++++ b/Albetros.Encryption/Blowfish.cs
+@@ -2,7 +2,7 @@
+ using System.Collections.Generic;
+ using System.Linq;
+ using System.Text;
+-using System.Runtime.InteropServices;
++using Canyon.Network.Security.BouncyCastle;
+ 
+ namespace Albetros.Encryption
+ {//WARNING: This is a super old blowfish code... I'm POSITIVE it can be improved on. It's just what I have handy right now.   
+@@ -55,115 +55,123 @@ namespace Albetros.Encryption
+ 
+     public class Blowfish : IDisposable
+     {
+-        [DllImport("libeay32.dll", CallingConvention = CallingConvention.Cdecl)]
+-        public extern static void CAST_set_key(IntPtr _key, int len, byte[] data);
++        private readonly object gate = new object();
++        private readonly BlowfishAlgorithm _algorithm;
++        private Cast5Engine _key;
++        private readonly byte[] _encryptIv = new byte[8], _decryptIv = new byte[8];
++        private int _encryptNum, _decryptNum;
++        private bool disposed;
+ 
+-        [DllImport("libeay32.dll", CallingConvention = CallingConvention.Cdecl)]
+-        public extern static void CAST_ecb_encrypt(byte[] in_, byte[] out_, IntPtr schedule, int enc);
+-
+-        [DllImport("libeay32.dll", CallingConvention = CallingConvention.Cdecl)]
+-        public extern static void CAST_cbc_encrypt(byte[] in_, byte[] out_, int length, IntPtr schedule, byte[] ivec, int enc);
+-
+-        [DllImport("libeay32.dll", CallingConvention = CallingConvention.Cdecl)]
+-        public extern static void CAST_cfb64_encrypt(byte[] in_, byte[] out_, int length, IntPtr schedule, byte[] ivec, ref int num, int enc);
+-
+-        [DllImport("libeay32.dll", CallingConvention = CallingConvention.Cdecl)]
+-        public extern static void CAST_ofb64_encrypt(byte[] in_, byte[] out_, int length, IntPtr schedule, byte[] ivec, out int num);
+-
+-        [StructLayout(LayoutKind.Sequential)]
+-        struct bf_key_st
++        public Blowfish(BlowfishAlgorithm algorithm)
+         {
+-            [MarshalAs(UnmanagedType.ByValArray, SizeConst = 18)]
+-            public UInt32[] P;
+-            [MarshalAs(UnmanagedType.ByValArray, SizeConst = 1024)]
+-            public UInt32[] S;
++            if ((int)algorithm < 0 || (int)algorithm > 3)
++                throw new ArgumentOutOfRangeException("algorithm");
++            _algorithm = algorithm;
+         }
+ 
+-        private BlowfishAlgorithm _algorithm;
+-        private IntPtr _key;
+-        private byte[] _encryptIv;
+-        private byte[] _decryptIv;
+-        private int _encryptNum;
+-        private int _decryptNum;
+-
+-        public Blowfish(BlowfishAlgorithm algorithm)
++        private void CheckDisposed()
+         {
+-            _algorithm = algorithm;
+-            _encryptIv = new byte[8] { 0, 0, 0, 0, 0, 0, 0, 0 };
+-            _decryptIv = new byte[8] { 0, 0, 0, 0, 0, 0, 0, 0 };
+-            bf_key_st key = new bf_key_st();
+-            key.P = new UInt32[16 + 2];
+-            key.S = new UInt32[4 * 256];
+-            _key = Marshal.AllocHGlobal(key.P.Length * sizeof(UInt32) + key.S.Length * sizeof(UInt32));
+-            Marshal.StructureToPtr(key, _key, false);
+-            _encryptNum = 0;
+-            _decryptNum = 0;
++            if (disposed) throw new ObjectDisposedException("Blowfish");
+         }
+ 
+         public void Dispose()
+         {
+-            Marshal.FreeHGlobal(_key);
++            lock (gate)
++            {
++                if (disposed) return;
++                if (_key != null) _key.Clear();
++                _key = null;
++                Array.Clear(_encryptIv, 0, 8);
++                Array.Clear(_decryptIv, 0, 8);
++                _encryptNum = _decryptNum = 0;
++                disposed = true;
++            }
+         }
+ 
+         public void SetKey(byte[] data)
+         {
+-            _encryptNum = 0;
+-            _decryptNum = 0;
+-            CAST_set_key(_key, data.Length, data);
++            if (data == null) throw new ArgumentNullException("data");
++            lock (gate)
++            {
++                CheckDisposed();
++                var next = new Cast5Engine(Cast5Profile.Standard);
++                next.SetKey(data);
++                if (_key != null) _key.Clear();
++                _key = next;
++                _encryptNum = _decryptNum = 0;
++            }
+         }
+ 
+         public byte[] Encrypt(byte[] buffer)
+         {
+-            byte[] ret = new byte[buffer.Length];
+-            switch (_algorithm)
+-            {
+-                case BlowfishAlgorithm.ECB:
+-                    CAST_ecb_encrypt(buffer, ret, _key, 1);
+-                    break;
+-                case BlowfishAlgorithm.CBC:
+-                    CAST_cbc_encrypt(buffer, ret, buffer.Length, _key, _encryptIv, 1);
+-                    break;
+-                case BlowfishAlgorithm.CFB64:
+-                    CAST_cfb64_encrypt(buffer, ret, buffer.Length, _key, _encryptIv, ref _encryptNum, 1);
+-                    break;
+-                case BlowfishAlgorithm.OFB64:
+-                    CAST_ofb64_encrypt(buffer, ret, buffer.Length, _key, _encryptIv, out _encryptNum);
+-                    break;
+-            }
+-            return ret;
++            lock (gate) return Transform(buffer, _encryptIv, ref _encryptNum, true);
+         }
+ 
+         public byte[] Decrypt(byte[] buffer)
+         {
+-            byte[] ret = new byte[buffer.Length];
++            lock (gate) return Transform(buffer, _decryptIv, ref _decryptNum, false);
++        }
++
++        private byte[] Transform(byte[] buffer, byte[] iv, ref int offset, bool encrypt)
++        {
++            CheckDisposed();
++            if (buffer == null) throw new ArgumentNullException("buffer");
++            if (_key == null) throw new InvalidOperationException("CAST key not initialized");
++            // Legacy ECB writes one block; the CBC output cannot hold native padding.
++            if (_algorithm == BlowfishAlgorithm.ECB && buffer.Length < 8)
++                throw new ArgumentException("ECB requires at least one block", "buffer");
++            if (_algorithm == BlowfishAlgorithm.CBC && (buffer.Length & 7) != 0)
++                throw new ArgumentException("CBC requires complete blocks", "buffer");
++            var ret = new byte[buffer.Length];
+             switch (_algorithm)
+             {
+                 case BlowfishAlgorithm.ECB:
+-                    CAST_ecb_encrypt(buffer, ret, _key, 0);
++                    if (encrypt) _key.EncryptBlock(buffer, 0, ret, 0);
++                    else _key.DecryptBlock(buffer, 0, ret, 0);
+                     break;
+                 case BlowfishAlgorithm.CBC:
+-                    CAST_cbc_encrypt(buffer, ret, buffer.Length, _key, _decryptIv, 0);
++                    for (int i = 0; i < buffer.Length; i += 8)
++                    {
++                        if (encrypt)
++                        {
++                            for (int j = 0; j < 8; j++) ret[i + j] = (byte)(buffer[i + j] ^ iv[j]);
++                            _key.EncryptBlock(ret, i, ret, i);
++                            Buffer.BlockCopy(ret, i, iv, 0, 8);
++                        }
++                        else
++                        {
++                            _key.DecryptBlock(buffer, i, ret, i);
++                            for (int j = 0; j < 8; j++) ret[i + j] ^= iv[j];
++                            Buffer.BlockCopy(buffer, i, iv, 0, 8);
++                        }
++                    }
+                     break;
+                 case BlowfishAlgorithm.CFB64:
+-                    CAST_cfb64_encrypt(buffer, ret, buffer.Length, _key, _decryptIv, ref _decryptNum, 0);
++                    _key.TransformCfb64(buffer, ret, iv, ref offset, encrypt);
+                     break;
+                 case BlowfishAlgorithm.OFB64:
+-                    CAST_ofb64_encrypt(buffer, ret, buffer.Length, _key, _decryptIv, out _decryptNum);
++                    for (int i = 0; i < buffer.Length; i++)
++                    {
++                        if (offset == 0) _key.EncryptBlock(iv, 0, iv, 0);
++                        ret[i] = (byte)(buffer[i] ^ iv[offset]);
++                        offset = (offset + 1) & 7;
++                    }
+                     break;
+             }
+             return ret;
+         }
+ 
++        // Preserve legacy live IV getters and eight-byte copy, without offset reset.
+         public byte[] EncryptIV
+         {
+-            get { return _encryptIv; }
+-            set { System.Buffer.BlockCopy(value, 0, _encryptIv, 0, 8); }
++            get { lock (gate) { CheckDisposed(); return _encryptIv; } }
++            set { lock (gate) { CheckDisposed(); Buffer.BlockCopy(value, 0, _encryptIv, 0, 8); } }
+         }
+ 
+         public byte[] DecryptIV
+         {
+-            get { return _decryptIv; }
+-            set { System.Buffer.BlockCopy(value, 0, _decryptIv, 0, 8); }
++            get { lock (gate) { CheckDisposed(); return _decryptIv; } }
++            set { lock (gate) { CheckDisposed(); Buffer.BlockCopy(value, 0, _decryptIv, 0, 8); } }
+         }
+     }
+ }
+diff --git a/Albetros.Encryption/Albetros.Encryption.csproj b/Albetros.Encryption/Albetros.Encryption.csproj
+index f9df0dc..222f184 100644
+--- a/Albetros.Encryption/Albetros.Encryption.csproj
++++ b/Albetros.Encryption/Albetros.Encryption.csproj
+@@ -51,6 +51,12 @@
+   <ItemGroup>
+     <Compile Include="AuthCrypt.cs" />
+     <Compile Include="Blowfish.cs" />
++    <Compile Include="..\Albetros.Game\Compatibility\Native5987\Cast5Engine.cs">
++      <Link>Compatibility\Cast5Engine.cs</Link>
++    </Compile>
++    <Compile Include="..\Albetros.Game\Compatibility\Native5987\Pack.cs">
++      <Link>Compatibility\Pack.cs</Link>
++    </Compile>
+     <Compile Include="IConquerCipher.cs" />
+     <Compile Include="ISecureClient.cs" />
+     <Compile Include="PasswordCryptorgraphy.cs" />
+diff --git a/Albetros.Game/Albetros.Game.csproj b/Albetros.Game/Albetros.Game.csproj
+index 9033dec..840c834 100644
+--- a/Albetros.Game/Albetros.Game.csproj
++++ b/Albetros.Game/Albetros.Game.csproj
+@@ -231,9 +231,6 @@
+     <Reference Include="Albetros.Core">
+       <HintPath>bin\Debug\Albetros.Core.dll</HintPath>
+     </Reference>
+-    <Reference Include="Albetros.Encryption">
+-      <HintPath>bin\Debug\Albetros.Encryption.dll</HintPath>
+-    </Reference>
+     <Reference Include="MySql.Data">
+       <HintPath>bin\Debug\MySql.Data.dll</HintPath>
+     </Reference>
+@@ -242,20 +239,17 @@
+     </Reference>
+   </ItemGroup>
+   <ItemGroup>
+-    <Compile Include="Compatibility\Native5987\Cast5Engine.cs" />
+-    <Compile Include="Compatibility\Native5987\Check.cs" />
+-    <Compile Include="Compatibility\Native5987\Pack.cs" />
+     <Compile Include="Compatibility\Native5987\Native5987CastCipher.cs" />
+     <Reference Include="BouncyCastle.Cryptography">
+       <HintPath>bin\Debug\BouncyCastle.Cryptography.dll</HintPath>
+     </Reference>
+   </ItemGroup>
+   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
+-  <!-- To modify your build process, add your task inside one of the targets below and uncomment it. 
+-       Other similar extension points exist, see Microsoft.Common.targets.
+-  <Target Name="BeforeBuild">
+-  </Target>
+-  <Target Name="AfterBuild">
+-  </Target>
++  <!-- To modify your build process, add your task inside one of the targets below and uncomment it. 
++       Other similar extension points exist, see Microsoft.Common.targets.
++  <Target Name="BeforeBuild">
++  </Target>
++  <Target Name="AfterBuild">
++  </Target>
+   -->
+ </Project>
+\ No newline at end of file
+diff --git a/Albetros.Game/Compatibility/Native5987/Cast5Engine.cs b/Albetros.Game/Compatibility/Native5987/Cast5Engine.cs
+index 01510d4..1c37b05 100644
+--- a/Albetros.Game/Compatibility/Native5987/Cast5Engine.cs
++++ b/Albetros.Game/Compatibility/Native5987/Cast5Engine.cs
+@@ -1,13 +1,13 @@
+ using System;
+ using Canyon.Network.Security.Utilities;
+-using Org.BouncyCastle.Crypto;
+-using Org.BouncyCastle.Crypto.Parameters;
+ 
+ namespace Canyon.Network.Security.BouncyCastle
+ {
+-    public sealed class Cast5Engine : IBlockCipher
++    public enum Cast5Profile { Standard, Native5987 }
++
++    public sealed class Cast5Engine
+     {
+-        private static readonly uint[] S1 =
++        private static readonly uint[] NativeS1 =
+         {
+             0x5C8165BF, 0x30FB40D4, 0x9FA0FF0B, 0x6BECCD2F, 0x3F258C7A, 0x1E213F2F, 0x9C004DD3, 0x6003E540,
+             0xCF9FC949, 0xBFD4AF27, 0x88BBBDB5, 0xE2034090, 0x98D09675, 0x6E63A0E0, 0x19850119, 0xC2E7661D,
+@@ -42,7 +42,7 @@ namespace Canyon.Network.Security.BouncyCastle
+             0x83719C9E, 0xBD91E046, 0x9A56456E, 0xDC39200C, 0x20C8C571, 0x962BDA1C, 0xE1E696FF, 0xB141AB08,
+             0x7CCA89B9, 0x1A69E783, 0x02CC4843, 0xA2F7C579, 0x429EF47D, 0x427B169C, 0x5AC9F049, 0xDD8F0F00
+         },
+-        S2 =
++        NativeS2 =
+         {
+             0x4523ECF1, 0x1F201094, 0xEF0BA75B, 0x69E3CF7E, 0x393F4380, 0xFE61CF7A, 0xEEC5207A, 0x55889C94,
+             0x72FC0651, 0xADA7EF79, 0x4E1D7235, 0xD55A63CE, 0xDE0436BA, 0x99C430EF, 0x5F0C0794, 0x18DCDB7D,
+@@ -77,7 +77,7 @@ namespace Canyon.Network.Security.BouncyCastle
+             0xF0B5B1FA, 0x8F5EA2B3, 0xFC184642, 0x0A036B7A, 0x4FB089BD, 0x649DA589, 0xA345415E, 0x5C038323,
+             0x3E5D3BB9, 0x43D79572, 0x7E6DD07C, 0x06DFDF1E, 0x6C6CC4EF, 0x7160A539, 0x73BFBE70, 0x83877605
+         },
+-        S3 =
++        NativeS3 =
+         {
+             0xEE353783, 0x8DEFC240, 0x25FA5D9F, 0xEB903DBF, 0xE810C907, 0x47607FFF, 0x369FE44B, 0x8C1FC644,
+             0xAECECA90, 0xBEB1F9BF, 0xEEFBCAEA, 0xE8CF1950, 0x51DF07AE, 0x920E8806, 0xF0AD0548, 0xE13C8D83,
+@@ -112,7 +112,7 @@ namespace Canyon.Network.Security.BouncyCastle
+             0x600D457D, 0x282F9350, 0x8334B362, 0xD91D1120, 0x2B6D8DA0, 0x642B1E31, 0x9C305A00, 0x52BCE688,
+             0x1B03588A, 0xF7BAEFD5, 0x4142ED9C, 0xA4315C11, 0x83323EC5, 0xDFEF4636, 0xA133C501, 0xE9D3531C
+         },
+-        S4 =
++        NativeS4 =
+         {
+             0x0AEF7ED2, 0x9DB30420, 0x1FB6E9DE, 0xA7BE7BEF, 0xD273A298, 0x4A4F7BDB, 0x64AD8C57, 0x85510443,
+             0xFA020ED1, 0x7E287AFF, 0xE60FB663, 0x095F35A1, 0x79EBF120, 0xFD059D43, 0x6497B7B1, 0xF3641F63,
+@@ -147,7 +147,7 @@ namespace Canyon.Network.Security.BouncyCastle
+             0x0316CC04, 0x8644213E, 0xB7DC59D0, 0x7965291F, 0xCCD6FD43, 0x41823979, 0x932BCDF6, 0xB657C34D,
+             0x4EDFD282, 0x7AE5290C, 0x3CB9536B, 0x851E20FE, 0x9833557E, 0x13ECF0B0, 0xD3FFB372, 0x3F85C5C1
+         },
+-        S5 =
++        NativeS5 =
+         {
+             0xEFE9E7D4, 0x7EC90C04, 0x2C6E74B9, 0x9B0E66DF, 0xA6337911, 0xB86A7FFF, 0x1DD358F5, 0x44DD9D44,
+             0x1731167F, 0x08FBF1FA, 0xE7F511CC, 0xD2051B00, 0x735ABA00, 0x2AB722D8, 0x386381CB, 0xACF6243A,
+@@ -182,7 +182,7 @@ namespace Canyon.Network.Security.BouncyCastle
+             0xF5A96B20, 0xD6CD2595, 0x68FF1EBF, 0x7555442C, 0xF19F06BE, 0xF9E0659A, 0xEEB9491D, 0x34010718,
+             0xBB30CAB8, 0xE822FE15, 0x88570983, 0x750E6249, 0xDA627E55, 0x5E76FFA8, 0xB1534546, 0x6D47DE08
+         },
+-        S6 =
++        NativeS6 =
+         {
+             0xD675CF2F, 0xF6FA8F9D, 0x2CAC6CE1, 0x4CA34867, 0xE2337F7C, 0x95DB08E7, 0x016843B4, 0xECED5CBC,
+             0x325553AC, 0xBF9F0960, 0xDFA1E2ED, 0x83F0579D, 0x63ED86B9, 0x1AB6A6B8, 0xDE5EBE39, 0xF38FF732,
+@@ -217,7 +217,7 @@ namespace Canyon.Network.Security.BouncyCastle
+             0x9AB6F6F5, 0x3B4CBF9F, 0x4A5DE3AB, 0xE6051D35, 0xA0E1D855, 0xD36B4CF1, 0xF544EDEB, 0xB0E93524,
+             0xBEBB8FBD, 0xA2D762CF, 0x49C92F54, 0x38B5F331, 0x7128A454, 0x48392905, 0xA65B1DB8, 0x851C97BD
+         },
+-        S7 =
++        NativeS7 =
+         {
+             0x954B8AA3, 0x85E04019, 0x332BF567, 0x662DBFFF, 0xCFC65693, 0x2A8D7F6F, 0xAB9BC912, 0xDE6008A1,
+             0x2028DA1F, 0x0227BCE7, 0x4D642916, 0x18FAC300, 0x50F18B82, 0x2CB2CB11, 0xB232E75C, 0x4B3695F2,
+@@ -252,7 +252,7 @@ namespace Canyon.Network.Security.BouncyCastle
+             0xF3817914, 0x91DA55F4, 0x40A230F3, 0xD1988F35, 0xB6E318D2, 0x3FFA50BC, 0x3D40F021, 0xC3C0BDAE,
+             0x4958C24C, 0x518F36B2, 0x84B1D370, 0x0FEDCE83, 0x878DDADA, 0xF2A279C7, 0x94E01BE8, 0x90716F4B
+         },
+-        S8 =
++        NativeS8 =
+         {
+             0xEA8BF59E, 0xE216300D, 0xBBDDFFFC, 0xA7EBDABD, 0x35648095, 0x7789F8B7, 0xE6C1121B, 0x0E241600,
+             0x052CE8B5, 0x11A9CFB0, 0xE5952F11, 0xECE7990A, 0x9386D174, 0x2A42931C, 0x76E38111, 0xB12DEF3A,
+@@ -300,79 +300,81 @@ namespace Canyon.Network.Security.BouncyCastle
+         private readonly int[] _Kr = new int[17];        // the rotating round key
+         private readonly uint[] _Km = new uint[17];        // the masking round key
+ 
+-        private bool _encrypting;
+-
+-        private byte[] _workingKey;
+         private int _rounds = MAX_ROUNDS;
+-
+-        public Cast5Engine()
++        // The original Native5987 tables are not RFC2144 CAST5. Preserve them
++        // verbatim. The standard profile rotates each original table left by
++        // one and restores its two differing constants, verified across all
++        // 2048 entries against bc-csharp release-1.8.9 (see provenance).
++        private static uint[] StandardTable(uint[] source, int a, uint av, int b, uint bv)
+         {
++            var result = new uint[256];
++            for (int i = 0; i < 256; i++) result[i] = source[(i + 1) & 255];
++            result[a] = av;
++            result[b] = bv;
++            return result;
+         }
+ 
+-        /**
+-        * initialise a CAST cipher.
+-        *
+-        * @param forEncryption whether or not we are for encryption.
+-        * @param parameters the parameters required to set up the cipher.
+-        * @exception ArgumentException if the parameters argument is
+-        * inappropriate.
+-        */
+-        public void Init(
+-            bool forEncryption,
+-            ICipherParameters parameters)
+-        {
+-            if (!(parameters is KeyParameter))
+-            {
+-                throw new ArgumentException("Invalid parameter passed to " + AlgorithmName + " init");
+-            }
++        private static readonly uint[] StandardS1 = StandardTable(NativeS1, 13, 0x15C361D2, 154, 0xD8710F69),
++            StandardS2 = StandardTable(NativeS2, 93, 0xE0B56714, 157, 0x25A75E7B),
++            StandardS3 = StandardTable(NativeS3, 49, 0xB5DBC64B, 78, 0x796FB449),
++            StandardS4 = StandardTable(NativeS4, 66, 0xA6C866C6, 125, 0xECA1D7C7),
++            StandardS5 = StandardTable(NativeS5, 61, 0xC8ADEDB3, 82, 0x32C7911C),
++            StandardS6 = StandardTable(NativeS6, 62, 0x08A19866, 77, 0x221DB3A6),
++            StandardS7 = StandardTable(NativeS7, 49, 0x5F43671B, 75, 0xC95E317F),
++            StandardS8 = StandardTable(NativeS8, 78, 0x424F7618, 137, 0xFDBA60B4);
+ 
+-            _encrypting = forEncryption;
+-            _workingKey = ((KeyParameter)parameters).GetKey();
+-            SetKey(_workingKey);
+-        }
++        private readonly uint[] S1, S2, S3, S4, S5, S6, S7, S8;
+ 
+-        public string AlgorithmName
++        public Cast5Engine(Cast5Profile profile)
+         {
+-            get { return "CAST5"; }
++            if (profile != Cast5Profile.Standard && profile != Cast5Profile.Native5987)
++                throw new ArgumentOutOfRangeException("profile");
++            bool standard = profile == Cast5Profile.Standard;
++            S1 = standard ? StandardS1 : NativeS1;
++            S2 = standard ? StandardS2 : NativeS2;
++            S3 = standard ? StandardS3 : NativeS3;
++            S4 = standard ? StandardS4 : NativeS4;
++            S5 = standard ? StandardS5 : NativeS5;
++            S6 = standard ? StandardS6 : NativeS6;
++            S7 = standard ? StandardS7 : NativeS7;
++            S8 = standard ? StandardS8 : NativeS8;
+         }
+ 
+-        public bool IsPartialBlockOkay
+-        {
+-            get { return false; }
+-        }
++        private bool initialized;
+ 
+-        public int ProcessBlock(
+-            byte[] input,
+-            int inOff,
+-            byte[] output,
+-            int outOff)
++        // Shared existing CAST5 primitive; no external BouncyCastle interface dependency.
++        public void Clear()
+         {
+-            int blockSize = GetBlockSize();
+-            if (_workingKey == null)
+-            {
+-                throw new InvalidOperationException(AlgorithmName + " not initialised");
+-            }
+-
+-            Check.DataLength(input, inOff, blockSize, "input buffer too short");
+-            Check.OutputLength(output, outOff, blockSize, "output buffer too short");
+-
+-            if (_encrypting)
+-            {
+-                return EncryptBlock(input, inOff, output, outOff);
+-            }
+-            else
+-            {
+-                return DecryptBlock(input, inOff, output, outOff);
+-            }
++            Array.Clear(_Kr, 0, _Kr.Length);
++            Array.Clear(_Km, 0, _Km.Length);
++            initialized = false;
+         }
+ 
+-        public void Reset()
++        private void ValidateBlock(byte[] src, int srcIndex, byte[] dst, int dstIndex)
+         {
++            if (!initialized) throw new InvalidOperationException("CAST key not initialized");
++            if (src == null || dst == null) throw new ArgumentNullException("buffer");
++            if (srcIndex < 0 || srcIndex > src.Length - 8 ||
++                dstIndex < 0 || dstIndex > dst.Length - 8)
++                throw new ArgumentOutOfRangeException("offset");
+         }
+ 
+-        public int GetBlockSize()
++        public void TransformCfb64(byte[] input, byte[] output, byte[] iv, ref int offset, bool encrypt)
+         {
+-            return BLOCK_SIZE;
++            if (!initialized) throw new InvalidOperationException("CAST key not initialized");
++            if (input == null || output == null || iv == null) throw new ArgumentNullException("buffer");
++            if (output.Length != input.Length || iv.Length != 8 || offset < 0 || offset > 7 ||
++                Object.ReferenceEquals(input, iv) || Object.ReferenceEquals(output, iv))
++                throw new ArgumentException("Invalid CAST CFB64 state");
++            for (int i = 0; i < input.Length; i++)
++            {
++                if (offset == 0) EncryptBlock(iv, 0, iv, 0);
++                byte value = input[i];
++                byte result = (byte)(value ^ iv[offset]);
++                output[i] = result;
++                iv[offset] = encrypt ? result : value;
++                offset = (offset + 1) & 7;
++            }
+         }
+ 
+         //==================================
+@@ -385,7 +387,7 @@ namespace Canyon.Network.Security.BouncyCastle
+         *
+         * See section 2.4
+         */
+-        internal void SetKey(byte[] key)
++        public void SetKey(byte[] key)
+         {
+             /*
+             * Determine the key size here, if required
+@@ -396,10 +398,10 @@ namespace Canyon.Network.Security.BouncyCastle
+             * Typical key sizes => 40, 64, 80, 128
+             */
+ 
+-            if (key.Length < 11)
+-            {
+-                _rounds = RED_ROUNDS;
+-            }
++            if (key == null) throw new ArgumentNullException("key");
++            initialized = false;
++            int length = Math.Min(key.Length, 16);
++            _rounds = length <= 10 ? RED_ROUNDS : MAX_ROUNDS;
+ 
+             int[] z = new int[16];
+             int[] x = new int[16];
+@@ -408,7 +410,7 @@ namespace Canyon.Network.Security.BouncyCastle
+             uint x03, x47, x8B, xCF;
+ 
+             /* copy the key into x */
+-            for (int i = 0; i < key.Length; i++)
++            for (int i = 0; i < length; i++)
+             {
+                 x[i] = key[i] & 0xff;
+             }
+@@ -555,6 +557,9 @@ namespace Canyon.Network.Security.BouncyCastle
+             _Kr[14] = (int)((S5[x[0xA]] ^ S6[x[0xB]] ^ S7[x[0x5]] ^ S8[x[0x4]] ^ S6[x[0x7]]) & 0x1f);
+             _Kr[15] = (int)((S5[x[0xC]] ^ S6[x[0xD]] ^ S7[x[0x3]] ^ S8[x[0x2]] ^ S7[x[0x8]]) & 0x1f);
+             _Kr[16] = (int)((S5[x[0xE]] ^ S6[x[0xF]] ^ S7[x[0x1]] ^ S8[x[0x0]] ^ S8[x[0xD]]) & 0x1f);
++            Array.Clear(x, 0, x.Length);
++            Array.Clear(z, 0, z.Length);
++            initialized = true;
+         }
+ 
+         /**
+@@ -566,12 +571,13 @@ namespace Canyon.Network.Security.BouncyCastle
+         * @param dst        The ciphertext buffer
+         * @param dstIndex    An offset into dst
+         */
+-        internal int EncryptBlock(
++        public int EncryptBlock(
+             byte[] src,
+             int srcIndex,
+             byte[] dst,
+             int dstIndex)
+         {
++            ValidateBlock(src, srcIndex, dst, dstIndex);
+             // process the input block
+             // batch the units up into a 32 bit chunk and go for it
+             // the array is in bytes, the increment is 8x8 bits = 64
+@@ -598,12 +604,13 @@ namespace Canyon.Network.Security.BouncyCastle
+         * @param dst        The ciphertext buffer
+         * @param dstIndex    An offset into dst
+         */
+-        internal int DecryptBlock(
++        public int DecryptBlock(
+             byte[] src,
+             int srcIndex,
+             byte[] dst,
+             int dstIndex)
+         {
++            ValidateBlock(src, srcIndex, dst, dstIndex);
+             // process the input block
+             // batch the units up into a 32 bit chunk and go for it
+             // the array is in bytes, the increment is 8x8 bits = 64
+@@ -629,7 +636,7 @@ namespace Canyon.Network.Security.BouncyCastle
+         * @param Kri        the rotation value to be used
+         *
+         */
+-        internal static uint F1(uint D, uint Kmi, int Kri)
++        internal uint F1(uint D, uint Kmi, int Kri)
+         {
+             uint I = Kmi + D;
+             I = I << Kri | (I >> (32 - Kri));
+@@ -645,7 +652,7 @@ namespace Canyon.Network.Security.BouncyCastle
+         * @param Kri        the rotation value to be used
+         *
+         */
+-        internal static uint F2(uint D, uint Kmi, int Kri)
++        internal uint F2(uint D, uint Kmi, int Kri)
+         {
+             uint I = Kmi ^ D;
+             I = I << Kri | (I >> (32 - Kri));
+@@ -661,7 +668,7 @@ namespace Canyon.Network.Security.BouncyCastle
+         * @param Kri        the rotation value to be used
+         *
+         */
+-        internal static uint F3(uint D, uint Kmi, int Kri)
++        internal uint F3(uint D, uint Kmi, int Kri)
+         {
+             uint I = Kmi - D;
+             I = I << Kri | (I >> (32 - Kri));
+diff --git a/Albetros.Game/Compatibility/Native5987/Native5987CastCipher.cs b/Albetros.Game/Compatibility/Native5987/Native5987CastCipher.cs
+index 1e19656..b5a56d2 100644
+--- a/Albetros.Game/Compatibility/Native5987/Native5987CastCipher.cs
++++ b/Albetros.Game/Compatibility/Native5987/Native5987CastCipher.cs
+@@ -26,8 +26,9 @@ namespace Albetros.Game
+             {
+                 lock (this)
+                 {
+-                    var next = new Cast5Engine();
++                    var next = new Cast5Engine(Cast5Profile.Native5987);
+                     next.SetKey(effective);
++                    if (engine != null) engine.Clear();
+                     engine = next;
+                     Buffer.BlockCopy(outgoingIv, 0, encryptIv, 0, 8);
+                     Buffer.BlockCopy(incomingIv, 0, decryptIv, 0, 8);
+@@ -92,15 +93,7 @@ namespace Albetros.Game
+         private void Transform(byte[] buffer, byte[] iv, ref int offset, bool encrypt)
+         {
+             if (buffer == null) throw new ArgumentNullException("buffer");
+-            for (int i = 0; i < buffer.Length; ++i)
+-            {
+-                if (offset == 0) engine.EncryptBlock(iv, 0, iv, 0);
+-                byte input = buffer[i];
+-                byte output = (byte)(input ^ iv[offset]);
+-                buffer[i] = output;
+-                iv[offset] = encrypt ? output : input;
+-                offset = (offset + 1) & 7;
+-            }
++            engine.TransformCfb64(buffer, buffer, iv, ref offset, encrypt);
+         }
+     }
+ }
+diff --git a/Albetros.Game/Compatibility/Native5987/PROVENANCE.md b/Albetros.Game/Compatibility/Native5987/PROVENANCE.md
+index 504e3e2..5edd43a 100644
+--- a/Albetros.Game/Compatibility/Native5987/PROVENANCE.md
++++ b/Albetros.Game/Compatibility/Native5987/PROVENANCE.md
+@@ -1 +1,25 @@
+-Canyon6090-Evaluation commit d08d13187599c2275972b83b81ff8e66296da2b2. Cast5Engine.cs, Check.cs, Pack.cs from Canyon.Network/Security. Original engine SHA256 55E4B0D19C5E0094ECDA80ABB5DF3E19E91BF748DDD1E06D61652FDA46CC9DC2. Added using System to two files for .NET Framework; algorithm unmodified. Retain both notices. Native tables match pinned 5987 image and running client; offline native x86 oracle and synthetic reference KAT passed.
+\ No newline at end of file
++Canyon6090-Evaluation commit d08d13187599c2275972b83b81ff8e66296da2b2. Cast5Engine.cs, Check.cs, Pack.cs from Canyon.Network/Security. Original engine SHA256 55E4B0D19C5E0094ECDA80ABB5DF3E19E91BF748DDD1E06D61652FDA46CC9DC2. Added using System to two files for .NET Framework; algorithm unmodified. Retain both notices. Native tables match pinned 5987 image and running client; offline native x86 oracle and synthetic reference KAT passed.
++
++Managed Cryptography Checkpoint 02 (2026-12-06): one compiled primitive in Albetros.Encryption, shared by Standard and Native5987 profiles. Native tables retained verbatim (2048/2048). Standard table reconstruction verified 2048/2048 against bcgit/bc-csharp release-1.8.9 commit 64babb55e4bf2f24097c25d97e695ed86583558b, crypto/src/crypto/engines/Cast5Engine.cs blob 398f6d43aa16efdce4f169990fe99a388a8a35b5. Only two constants per table and rotation differ; no native KDF change. Source: https://github.com/bcgit/bc-csharp/blob/64babb55e4bf2f24097c25d97e695ed86583558b/crypto/src/crypto/engines/Cast5Engine.cs . Upstream license: https://github.com/bcgit/bc-csharp/blob/64babb55e4bf2f24097c25d97e695ed86583558b/crypto/License.html . Retain the original Canyon and BouncyCastle notices and the additional exact-version notice below.
++
++The Bouncy Castle License (release-1.8.9)
++
++Copyright (c) 2000-2020 The Legion of the Bouncy Castle Inc.
++(https://www.bouncycastle.org)
++Permission is hereby granted, free of charge, to any person obtaining a
++copy of this software and associated documentation files (the "Software"), to deal in the
++Software without restriction, including without limitation the rights to use, copy, modify, merge,
++publish, distribute, sub license, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
++The above copyright notice and this permission notice shall be included
++in all copies or substantial portions of the Software.
++THE SOFTWARE IS PROVIDED "AS IS",
++WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED,
++INCLUDING BUT NOT LIMITED TO THE
++WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR
++PURPOSE AND NONINFRINGEMENT. IN NO
++EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE
++LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
++LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
++OTHERWISE, ARISING FROM, OUT OF OR IN
++CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
++DEALINGS IN THE SOFTWARE.

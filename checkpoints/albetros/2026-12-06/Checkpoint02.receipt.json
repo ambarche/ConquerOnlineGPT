@@ -1,0 +1,48 @@
+{
+    "base":  "7c46e98bc0012c5ffa50c5e2c9b0596e21c07626",
+    "sourceIntegrated":  true,
+    "compile":  "net40 isolated PASS",
+    "assertions":  119,
+    "fixtureExit":  0,
+    "runtimeExecuted":  false,
+    "deploymentAllowed":  false,
+    "files":  [
+                  {
+                      "path":  "Albetros.Encryption\\Blowfish.cs",
+                      "before":  "453597B1A7EF8F0197F901415F3E2CF5618334DA2D014152D5F4C0CAC6DF192A",
+                      "after":  "DF60092F2CB514CF1EEE522D1BC09129836660EEF6646EE6EE42E50ED96D36A3"
+                  },
+                  {
+                      "path":  "Albetros.Encryption\\Albetros.Encryption.csproj",
+                      "before":  "33D1083ED11746A9FEFCF3A293D1178F3A51DA13B61EADB1C19533A848274C23",
+                      "after":  "B08B3D57DBBE08C20DAB6EB51282B1068082F98A6244F620ABD99544D8AF6540"
+                  },
+                  {
+                      "path":  "Albetros.Game\\Albetros.Game.csproj",
+                      "before":  "36A5CA06EA2CAEBCA7C6FD3BCCA7DC837060583C78054869827D1383D87D035F",
+                      "after":  "F3185B90FE8027947C7ADBC1F4F5E4D76D88ECE3CFA85C47560A141E9CFA7582"
+                  },
+                  {
+                      "path":  "Albetros.Game\\Compatibility\\Native5987\\Cast5Engine.cs",
+                      "before":  "8B6C1A6AAE33FBBF436EEBC2877620EF2903DAA22DCBC99501035DAE97066601",
+                      "after":  "4BB3FBA53D67B347FAE27D82ADAC80E85751918AAD05491F13393192A2F467A0"
+                  },
+                  {
+                      "path":  "Albetros.Game\\Compatibility\\Native5987\\Native5987CastCipher.cs",
+                      "before":  "B6D45FC0DBECD2B0A679010E6F70244DCA94BBA4979C6460D421D85A331A67B8",
+                      "after":  "A678C48D12DF46EB85AAD507CB0144D6CECF8378AC0C240E2DF0D3EC67287FBC"
+                  },
+                  {
+                      "path":  "Albetros.Game\\Compatibility\\Native5987\\PROVENANCE.md",
+                      "before":  "EBB7983347005D9BF37D9F2A9B38B125CAE2397761DE5420A1FB03EA7EA60C01",
+                      "after":  "13F3D3EB3821FCD4201E0506159D75B98D52AF504D305FD9C4EC8BA73504B143"
+                  },
+                  {
+                      "path":  "STATUS.md",
+                      "before":  "AAED7D70C2705485E1B556F5B303848ABBDA066E0051CBC4034094B8D5C7794A",
+                      "after":  "4DD6A5C5FAD8D59B39227A67F6ED112D9A29BAF25E77D62A75C54A146F90ABF6"
+                  }
+              ],
+    "fixtureSha256":  "35C2105C6AED2D4E9C5D89ACF52D8623967FCDC7DC7869DDF86A5DC865970AAA",
+    "patchSha256":  "A3BB3BA331A4CB2289E33DBDA736CC0E3325C48CFE98FDD30D30B3AA1C0D92E8"
+}
