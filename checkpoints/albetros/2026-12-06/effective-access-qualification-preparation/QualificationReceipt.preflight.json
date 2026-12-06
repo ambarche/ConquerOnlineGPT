@@ -242,5 +242,18 @@
     "builds": 0,
     "disposition": "DEFERRED TO LOCAL EXECUTION",
     "next": "Owner-admin selects a dedicated disposable guest (existing VM only after confirming it is disposable and contains no live data; otherwise a fresh isolated guest), establishes separate recovery console, reconnects authorized guest agent, and identifies unique NTFS root. Resume EA-01, EA-02, EA-16 in that order; no ACL changes before baseline. Do not retry same host inventory absent changed evidence."
+  },
+  "guestAvailabilityRecheck": {
+    "base": "ca24f491d5d70354781e10c022ec076e8d692103",
+    "date": "2026-12-06",
+    "observedMain": "ffd188f4c373bb772f8532c0a1fb2dffe7e37c47",
+    "Ambaroski": "ONLINE",
+    "Conquer5517test": "OFFLINE (last seen 97h ago, rounded connector observation)",
+    "approvedGuest": "UNVERIFIED",
+    "independentRecovery": "UNVERIFIED",
+    "newQualificationEvidence": false,
+    "casesExecuted": 0,
+    "disposition": "DEFERRED TO LOCAL EXECUTION",
+    "resumeCondition": "Owner-admin confirms disposable isolated guest, reconnects guest agent and establishes independent recovery console; resume EA-01, then EA-02 and EA-16. No further unchanged availability checkpoints or host probes needed."
   }
 }
