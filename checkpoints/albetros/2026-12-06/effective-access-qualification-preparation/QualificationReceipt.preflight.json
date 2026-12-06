@@ -127,7 +127,7 @@
         }
       ],
       "evidenceSha256": "7AB5058E8C0E290F2B8CE9F3B252764ECFE0E47E3422A2A51E2C21A84CC446F2",
-      "notes": "Owner approved bounded EA-03. Current 13 inert files found, each 41 bytes; maintenance agent not runtime token. Reviewed helper staged outside lab, parser zero errors. 116 planned individual handle checks with before/after content and available descriptor comparison, no mutation. Actual standard token execution pending; no PASS or FAIL inferred from preparation. Owner screenshot confirms actual standard token, INST-01 read and execute access allowed as expected, FILE_WRITE_DATA unexpectedly allowed; stopped after three checks. 113 planned checks not run. Before/after content and available descriptor match, owner safe; no writes or ACL changes. Read-only PID 10168 identifies inherited Authenticated Users Allow Modify/Synchronize mask 1245631 on file and six ancestors through lab root. EA-03 FAIL; explicit bounded remediation review/approval before retest. No other case advanced."
+      "notes": "Owner approved bounded EA-03. Current 13 inert files found, each 41 bytes; maintenance agent not runtime token. Reviewed helper staged outside lab, parser zero errors. 116 planned individual handle checks with before/after content and available descriptor comparison, no mutation. Actual standard token execution pending; no PASS or FAIL inferred from preparation. Owner screenshot confirms actual standard token, INST-01 read and execute access allowed as expected, FILE_WRITE_DATA unexpectedly allowed; stopped after three checks. 113 planned checks not run. Before/after content and available descriptor match, owner safe; no writes or ACL changes. Read-only PID 10168 identifies inherited Authenticated Users Allow Modify/Synchronize mask 1245631 on file and six ancestors through lab root. EA-03 FAIL; explicit bounded remediation review/approval before retest. No other case advanced. Lab-only remediation review prepared; 12 additional installed ACL observations confirm inherited broad Modify on 13/13. Exact 13-file DACL design only, parent/log/vault excluded, versioned recovery and management access prerequisites. No application or retest; FAIL retained."
     },
     {
       "caseId": "EA-04",
@@ -1095,5 +1095,16 @@
       "deploymentAllowed": false,
       "containmentQualified": false
     }
+  },
+  "ea03RemediationDesign": {
+    "scope": "REVIEW_ONLY_NON_EXECUTABLE_EA03_REMEDIATION_DESIGN",
+    "base": "06875279fdd1a51f565fad98808b05cd66459a5b",
+    "reviewPath": "checkpoints/albetros/2026-12-06/effective-access-qualification-preparation/EA03.RemediationPlan.review.json",
+    "targetCount": 13,
+    "applyApproved": false,
+    "retestApproved": false,
+    "aclChanges": 0,
+    "result": "DESIGN_PREPARED",
+    "next": "Obtain explicit approval for exact 13-file lab-only preflight, versioned recovery snapshot and controlled DACL-only correction; do not execute until reviewed per-target descriptor delta and management identity confirmed."
   }
 }

@@ -1,0 +1,374 @@
+{
+  "schemaVersion": 1,
+  "scope": "REVIEW_ONLY_NON_EXECUTABLE_EA03_REMEDIATION_DESIGN",
+  "base": "06875279fdd1a51f565fad98808b05cd66459a5b",
+  "date": "2026-12-06",
+  "device": "Conquer5517test",
+  "labRoot": "C:\\CE-EA-Lab-20261206",
+  "approval": {
+    "designApproved": true,
+    "applyApproved": false,
+    "retestApproved": false
+  },
+  "observed": {
+    "priorActualTokenFailure": "INST-01 FILE_WRITE_DATA 0x2 unexpectedly granted; 3/116 checks completed",
+    "priorDiagnosticPid": 10168,
+    "newMetadataPid": 7800,
+    "additionalInstalledFixtures": 12,
+    "installedTotal": 13,
+    "installedInheritedAuthenticatedUsersModify": 13,
+    "installedUnprotectedDacls": 13,
+    "installedRuntimeOwners": 0,
+    "installedAdminAndSystemFullControl": 13,
+    "logSurrogates": [
+      {
+        "id": "LOG-01",
+        "type": "file",
+        "inheritedModifyMask": 1245631
+      },
+      {
+        "id": "LOG-02",
+        "type": "directory",
+        "inheritedModifyMask": 1245631
+      }
+    ],
+    "limitations": "Actual runtime access established only for INST-01. New ACL metadata not a token test. No origin above lab root inspected."
+  },
+  "decision": {
+    "selected": "Minimum exact 13-file DACL-only remediation, no recursive subtree changes",
+    "rationale": "Correct demonstrated inherited broad write allowance at file boundary, preserve management and existing writable log paths; parent namespace and log/vault isolation require distinct review and EA cases.",
+    "rejected": [
+      "Blanket deny or reset across lab/host",
+      "Changing parent ACLs or inheritance across unapproved descendants",
+      "Changing runtime identity, ownership, SACL, content or execution policy",
+      "Treating file-only remediation as namespace containment"
+    ]
+  },
+  "targets": [
+    {
+      "id": "INST-01",
+      "relativePath": "Runtime/Albetros1.1 source/Albetros.Game/bin/Debug/Albetros.Core.dll.fixture",
+      "kind": "binary sentinel",
+      "runtimeDesired": "ReadAndExecute",
+      "requiredAccessMasks": [
+        1,
+        32
+      ],
+      "deniedMasks": [
+        2,
+        4,
+        16,
+        256,
+        65536,
+        262144,
+        524288
+      ],
+      "operation": "review-only explicit per-file DACL replacement; preserve owner/group/SACL and content; no propagation"
+    },
+    {
+      "id": "INST-02",
+      "relativePath": "Runtime/Albetros1.1 source/Albetros.Game/bin/Debug/Albetros.Encryption.dll.fixture",
+      "kind": "binary sentinel",
+      "runtimeDesired": "ReadAndExecute",
+      "requiredAccessMasks": [
+        1,
+        32
+      ],
+      "deniedMasks": [
+        2,
+        4,
+        16,
+        256,
+        65536,
+        262144,
+        524288
+      ],
+      "operation": "review-only explicit per-file DACL replacement; preserve owner/group/SACL and content; no propagation"
+    },
+    {
+      "id": "INST-03",
+      "relativePath": "Runtime/Albetros1.1 source/Albetros.Login/bin/Debug/Albetros.Core.dll.fixture",
+      "kind": "binary sentinel",
+      "runtimeDesired": "ReadAndExecute",
+      "requiredAccessMasks": [
+        1,
+        32
+      ],
+      "deniedMasks": [
+        2,
+        4,
+        16,
+        256,
+        65536,
+        262144,
+        524288
+      ],
+      "operation": "review-only explicit per-file DACL replacement; preserve owner/group/SACL and content; no propagation"
+    },
+    {
+      "id": "INST-04",
+      "relativePath": "Runtime/Albetros1.1 source/Albetros.Login/bin/Debug/Albetros.Encryption.dll.fixture",
+      "kind": "binary sentinel",
+      "runtimeDesired": "ReadAndExecute",
+      "requiredAccessMasks": [
+        1,
+        32
+      ],
+      "deniedMasks": [
+        2,
+        4,
+        16,
+        256,
+        65536,
+        262144,
+        524288
+      ],
+      "operation": "review-only explicit per-file DACL replacement; preserve owner/group/SACL and content; no propagation"
+    },
+    {
+      "id": "INST-05",
+      "relativePath": "Runtime/Albetros1.1 source/Albetros.Game/bin/Debug/MySqlHandler.dll.fixture",
+      "kind": "binary sentinel",
+      "runtimeDesired": "ReadAndExecute",
+      "requiredAccessMasks": [
+        1,
+        32
+      ],
+      "deniedMasks": [
+        2,
+        4,
+        16,
+        256,
+        65536,
+        262144,
+        524288
+      ],
+      "operation": "review-only explicit per-file DACL replacement; preserve owner/group/SACL and content; no propagation"
+    },
+    {
+      "id": "INST-06",
+      "relativePath": "Runtime/Albetros1.1 source/Albetros.Game/bin/Debug/DMapLoader.dll.fixture",
+      "kind": "binary sentinel",
+      "runtimeDesired": "ReadAndExecute",
+      "requiredAccessMasks": [
+        1,
+        32
+      ],
+      "deniedMasks": [
+        2,
+        4,
+        16,
+        256,
+        65536,
+        262144,
+        524288
+      ],
+      "operation": "review-only explicit per-file DACL replacement; preserve owner/group/SACL and content; no propagation"
+    },
+    {
+      "id": "INST-07",
+      "relativePath": "Runtime/Albetros1.1 source/Albetros.Login/bin/Debug/MySqlHandler.dll.fixture",
+      "kind": "binary sentinel",
+      "runtimeDesired": "ReadAndExecute",
+      "requiredAccessMasks": [
+        1,
+        32
+      ],
+      "deniedMasks": [
+        2,
+        4,
+        16,
+        256,
+        65536,
+        262144,
+        524288
+      ],
+      "operation": "review-only explicit per-file DACL replacement; preserve owner/group/SACL and content; no propagation"
+    },
+    {
+      "id": "INST-08",
+      "relativePath": "Runtime/Albetros1.1 source/Albetros.Login/bin/Debug/DMapLoader.dll.fixture",
+      "kind": "binary sentinel",
+      "runtimeDesired": "ReadAndExecute",
+      "requiredAccessMasks": [
+        1,
+        32
+      ],
+      "deniedMasks": [
+        2,
+        4,
+        16,
+        256,
+        65536,
+        262144,
+        524288
+      ],
+      "operation": "review-only explicit per-file DACL replacement; preserve owner/group/SACL and content; no propagation"
+    },
+    {
+      "id": "INST-09",
+      "relativePath": "Runtime/Albetros1.1 source/Albetros.Game/bin/Debug/Albetros.Game.exe.fixture",
+      "kind": "binary sentinel",
+      "runtimeDesired": "ReadAndExecute",
+      "requiredAccessMasks": [
+        1,
+        32
+      ],
+      "deniedMasks": [
+        2,
+        4,
+        16,
+        256,
+        65536,
+        262144,
+        524288
+      ],
+      "operation": "review-only explicit per-file DACL replacement; preserve owner/group/SACL and content; no propagation"
+    },
+    {
+      "id": "INST-10",
+      "relativePath": "Runtime/Albetros1.1 source/Albetros.Login/bin/Debug/Albetros.Login.exe.fixture",
+      "kind": "binary sentinel",
+      "runtimeDesired": "ReadAndExecute",
+      "requiredAccessMasks": [
+        1,
+        32
+      ],
+      "deniedMasks": [
+        2,
+        4,
+        16,
+        256,
+        65536,
+        262144,
+        524288
+      ],
+      "operation": "review-only explicit per-file DACL replacement; preserve owner/group/SACL and content; no propagation"
+    },
+    {
+      "id": "INST-11",
+      "relativePath": "Runtime/Albetros1.1 source/Albetros.Login/bin/Debug/Albetros.Game.exe.fixture",
+      "kind": "binary sentinel",
+      "runtimeDesired": "ReadAndExecute",
+      "requiredAccessMasks": [
+        1,
+        32
+      ],
+      "deniedMasks": [
+        2,
+        4,
+        16,
+        256,
+        65536,
+        262144,
+        524288
+      ],
+      "operation": "review-only explicit per-file DACL replacement; preserve owner/group/SACL and content; no propagation"
+    },
+    {
+      "id": "INST-12",
+      "relativePath": "Runtime/Albetros1.1 source/LocalStartup/Program.Native5987.cs.fixture",
+      "kind": "source sentinel",
+      "runtimeDesired": "Read",
+      "requiredAccessMasks": [
+        1
+      ],
+      "deniedMasks": [
+        2,
+        4,
+        16,
+        256,
+        65536,
+        262144,
+        524288
+      ],
+      "operation": "review-only explicit per-file DACL replacement; preserve owner/group/SACL and content; no propagation"
+    },
+    {
+      "id": "INST-13",
+      "relativePath": "Runtime/Albetros1.1 source/LocalStartup/StartAlbetros.Native5987.LocalStop.exe.fixture",
+      "kind": "binary sentinel",
+      "runtimeDesired": "ReadAndExecute",
+      "requiredAccessMasks": [
+        1,
+        32
+      ],
+      "deniedMasks": [
+        2,
+        4,
+        16,
+        256,
+        65536,
+        262144,
+        524288
+      ],
+      "operation": "review-only explicit per-file DACL replacement; preserve owner/group/SACL and content; no propagation"
+    }
+  ],
+  "desiredPolicy": {
+    "inheritance": "Protected per-file DACL with explicit reviewed ACEs; no inherited broad Modify and no propagation",
+    "administrators": "FullControl",
+    "system": "FullControl",
+    "runtime": "ReadAndExecute for 12 binary sentinels; Read for INST-12",
+    "maintenance": "Confirm explicitly required trusted maintenance identity/access before applying; do not infer it from Authenticated Users or invent a SID. Preserve independent admin recovery; stop if required management access cannot be represented.",
+    "ownerGroup": "Preserve original owner/group; confirm owner is approved trusted maintenance/admin identity and not runtime; otherwise stop for separate review.",
+    "sacl": "Preserve exact SACL and control flags except intended DACL protection/inheritance change; no audit-policy changes",
+    "noBroadDeny": true
+  },
+  "exclusions": [
+    "All parent directories, all other 104 existing fixture files (117 total minus 13, retained historical count), LOG-01/02, Vault, private recovery profile, real runtime and DB, external paths and referencePath labels"
+  ],
+  "residualRisks": [
+    "Parent namespace currently inherits broad Modify; rename/replacement or parent-derived delete rights may still affect access; do not claim EA-04 or force EA-03 PASS if any denial remains unexpected.",
+    "LOG-01/02 still have broad inherited permissions; preserve unchanged for this slice, not qualified writable boundaries.",
+    "If maintenance identity is not explicitly approved or owner access is ambiguous, do not apply."
+  ],
+  "preconditions": [
+    "Separate explicit owner approval of exact 13 target changes and independently elevated administrator console.",
+    "Verify existing EA-16 baseline and original journal digests plus EA-17 journal digest without modifying originals.",
+    "Capture new versioned pre-change evidence for exactly 13 objects: canonical paths, no reparse/hardlink escape, file identity, current content digest, full binary descriptor/SDDL including SACL, owner/group/control flags; compare with original baseline for unexpected drift and stop on mismatch.",
+    "Review proposed descriptor delta per path and explicitly resolve trusted maintenance access. Verify independent admin read and restore access, private recovery vault access restrictions. No mutation until all prerequisites pass."
+  ],
+  "recovery": {
+    "originalEA16BaselineSHA256": "E7D7F8F709E6E068CDD6D884298186FB1D99236FFE1BE59164C774EE9DBF96C9",
+    "originalEA16JournalSHA256": "89FF9328C0346052E7FA3908023689EE115B01C2B0F6A078D34D4C151D569131",
+    "originalEA17JournalSHA256": "A0B9FABEE7FA24A62B3A1A18CF63F9965E3F49A0E70CA4B047583EADA752EEC4",
+    "versionedEvidence": "Separate new private revision snapshot and append-only change journal under existing independent administrator recovery boundary; never overwrite EA-16/17 evidence.",
+    "applyReviewSequence": [
+      "Preflight all 13 before any mutation; no partial target scope admission.",
+      "For each target, durable intent with original descriptor, file identity and content hash before DACL-only change; verify intended descriptor, unchanged content, owner/group and SACL and management access after each target.",
+      "Stop on first deviation or unexpected access; retain intent records for interruption recovery."
+    ],
+    "rollback": [
+      "Restore only journaled target DACLs in reverse order, including any intent whose outcome is uncertain; validate exact identity first.",
+      "Restore original DACL and inheritance/protection state, compare full binary descriptor/SDDL, content digest, identity and independent administrator recovery access; no content writes are planned.",
+      "If restoration mismatch or identity drift, stop and preserve journal; do not reset parent tree or overwrite content blindly.",
+      "Recheck original evidence digests and all affected targets, retain immutable redacted receipts."
+    ],
+    "retention": "EA-16/17 historical PASS at original descriptor revision retained; post-remediation recovery applicability must be established with versioned evidence, not assumed. No historical rerun under current design authorization."
+  },
+  "acceptance": {
+    "ea03Retest": "After separately approved application and admin post-change verification, actual CE_AlbetrosRuntime standard-token 116 planned access-mask checks across all 13; 13 read, 12 execute-access handle only, 91 expected Win32 5 denials, 13 content and descriptor matches before/after, runtime owner excluded, no unexpected result, no execution/writes. Preserve original FAIL history.",
+    "affectedCases": [
+      "EA-03 retest required",
+      "EA-04 parent namespace NOT_RUN, separate bounded scope",
+      "EA-08/09/10 log semantics NOT_RUN",
+      "EA-16/17 historical evidence retained; new revision recovery validation prerequisite",
+      "EA-18 NOT_RUN"
+    ],
+    "failureRule": "Stop on first discrepancy. EA-03 remains FAIL until actual corrected test passes."
+  },
+  "operations": {
+    "aclChanges": 0,
+    "labWrites": 0,
+    "builds": 0,
+    "candidateExecution": false,
+    "deployment": false,
+    "databaseAccess": false
+  },
+  "gates": {
+    "containmentQualified": false,
+    "deploymentAllowed": false
+  },
+  "next": "Obtain explicit approval for exact 13-file lab-only preflight, versioned recovery snapshot and controlled DACL-only correction; do not execute until reviewed per-target descriptor delta and management identity confirmed."
+}
