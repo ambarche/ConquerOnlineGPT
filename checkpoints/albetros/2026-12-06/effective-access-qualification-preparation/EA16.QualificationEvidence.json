@@ -1,0 +1,74 @@
+{
+  "scope": "EA-16 isolated independent recovery snapshot qualification",
+  "base": "40e8ee2f840e67c5965ec4cdf91eebfddd1b8be7",
+  "date": "2026-12-06",
+  "source": "Owner screenshot of reviewed EA16-access helper in standard runtime PowerShell; prior retained administrator, capture, digest and read-denial evidence",
+  "screenshotSha256": "B67BB788E291022C986C550200238824B38757E54119E802DBBEF676BD4AD592",
+  "screenshotStoredInGit": false,
+  "helperExpectedSha256": "676FE1F7E61B75AECBFA80422314130C1632688CFED831070C4670F5AE62E2C1",
+  "helperExecutionHashIndependentlyMeasured": false,
+  "mode": "RUNTIME",
+  "runtimeIdentityMatch": true,
+  "administrator": false,
+  "session": 1,
+  "checks": 32,
+  "deniedError5": 32,
+  "unexpected": 0,
+  "aclChanges": 0,
+  "contentWrites": 0,
+  "coverage": {
+    "files": {
+      "objects": 2,
+      "individualMasks": [
+        1,
+        2,
+        4,
+        16,
+        256,
+        65536,
+        131072,
+        262144,
+        524288
+      ],
+      "checks": 18
+    },
+    "vault": {
+      "individualMasks": [
+        1,
+        2,
+        4,
+        16,
+        64,
+        256,
+        65536,
+        131072,
+        262144,
+        524288
+      ],
+      "checks": 10
+    },
+    "vaultParent": {
+      "individualMasks": [
+        64,
+        65536,
+        262144,
+        524288
+      ],
+      "checks": 4
+    }
+  },
+  "priorEvidence": {
+    "baselineObjects": 150,
+    "auditMissing": 0,
+    "baselineSHA256": "E7D7F8F709E6E068CDD6D884298186FB1D99236FFE1BE59164C774EE9DBF96C9",
+    "journalSHA256": "89FF9328C0346052E7FA3908023689EE115B01C2B0F6A078D34D4C151D569131",
+    "bothDigestMatch": true,
+    "adminLabHandles": 150,
+    "adminVaultHandles": 3,
+    "adminRestorePrivilegePresent": true,
+    "adminSecurityPrivilegePresent": true,
+    "adminUnexpected": 0
+  },
+  "result": "PASS",
+  "limitations": "User-supplied aggregate console result, not agent-executed per-mask trace. The helper prints individual deviations only; none reported. No ACL changes, content writes, actual restore or privilege activation. EA-17 remains NOT_RUN. No ACCESS_SYSTEM_SECURITY handle result; prior SACL capture reported zero omissions. Isolated lab qualification only; no live containment or runtime authorization."
+}
