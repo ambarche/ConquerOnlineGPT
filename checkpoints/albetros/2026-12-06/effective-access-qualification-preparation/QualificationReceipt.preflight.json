@@ -1,10 +1,10 @@
 {
-  "scope": "ISOLATED_LAB_PREREQUISITE_PREFLIGHT_ONLY",
+  "scope": "ISOLATED_LAB_BOUNDARY_QUALIFICATION",
   "base": "9be5fa1197a103c06d2e9977305e94d8f41e59dc",
   "canonicalSpecGitBlob": "71a37f44a9e1e691ffbdea3a653c431282f0a6e9",
   "fixtureManifestSha256": "6C236EB8CF6B15A21AE1A0B317F927E752CE45DE73670CF85BB41EE363CAD341",
-  "approvalReference": "Owner request 2026-12-06: conditional isolated checks only after prerequisites; no approved specific lab root or independent recovery access verified.",
-  "labRoot": null,
+  "approvalReference": "Explicit owner approval 2026-12-06 for disposable Conquer5517test, C:\\CE-EA-Lab-20261206 and CE_AlbetrosRuntime lab-only standard account.",
+  "labRoot": "C:\\CE-EA-Lab-20261206",
   "tokenEvidenceSha256": null,
   "baselineDescriptorManifestSha256": null,
   "recoveryJournalSha256": null,
@@ -35,18 +35,33 @@
     {
       "caseId": "EA-01",
       "name": "Lab boundary",
-      "result": "NOT_READY",
-      "instances": [],
-      "evidenceSha256": null,
-      "notes": "Prerequisite availability only: Ambaroski Windows agent online, not established as dedicated non-production lab; Conquer5517test agent offline. Independent admin recovery console and approved NTFS lab root not verified. No lab or token probe executed. Follow-up: host Get-VM failed with VirtualizationException (cause not established); six healthy fixed NTFS volumes enumerated on active host only. Existing Conquer5517_test VM directory contains Snapshots, Virtual Hard Disks, Virtual Machines. Guest remains offline in connector; no approved root, guest volume, token or independent console proof. No EA acceptance probe performed. Guest now online; PID 10556 completed exit 0. Microsoft Virtual Machine, healthy C: fixed NTFS confirmed. Current token not admin, session 1, proposed CE_AlbetrosRuntime account absent. Existing qualification directories present by name; dedicated disposable scope, unique lab root, absence of external links and independent administrator recovery not established. No acceptance PASS. Owner screenshot demonstrates elevated interactive PowerShell via Hyper-V VM Connection: High Mandatory Level and enabled BUILTIN Administrators; separate console access observed, future runtime identity separation and recovery restoration access not yet qualified. Guest read-only PID 6812 confirms proposed C:\\CE-EA-Lab-20261206 absent and C:\\ root not a reparse point. Explicit disposable scope/provisioning approval still needed; no directory created."
+      "result": "PASS",
+      "instances": [
+        {
+          "caseId": "EA-01",
+          "fixtureId": "LAB-ROOT",
+          "utc": "2026-12-06T13:12:50.8285640Z",
+          "tokenLabel": "maintenance agent filtered token; separate elevated recovery console observed",
+          "sessionLabel": "agent session 1; interactive recovery console session not measured",
+          "operation": "Approved synthetic root creation, canonical path and content verification, reparse/hardlink checks",
+          "requestedAccess": "CreateNew inert fixtures; read-only identity and link inventory; no ACL change",
+          "expected": "Dedicated approved NTFS lab, no real payload, unique internal paths, independent administrator console available",
+          "observed": "Root created, 109+9 logical entries, 117 files, 32 subdirectories, zero missing/content mismatch/reparse points/external links, elevated Hyper-V console observed",
+          "win32ErrorOrException": null,
+          "evidenceSha256": "AABA3F2FD441D787530C12E6D9FCC048656B78782F45121C7F940DBCDDF3332F",
+          "result": "PASS"
+        }
+      ],
+      "evidenceSha256": "AABA3F2FD441D787530C12E6D9FCC048656B78782F45121C7F940DBCDDF3332F",
+      "notes": "Prerequisite availability only: Ambaroski Windows agent online, not established as dedicated non-production lab; Conquer5517test agent offline. Independent admin recovery console and approved NTFS lab root not verified. No lab or token probe executed. Follow-up: host Get-VM failed with VirtualizationException (cause not established); six healthy fixed NTFS volumes enumerated on active host only. Existing Conquer5517_test VM directory contains Snapshots, Virtual Hard Disks, Virtual Machines. Guest remains offline in connector; no approved root, guest volume, token or independent console proof. No EA acceptance probe performed. Guest now online; PID 10556 completed exit 0. Microsoft Virtual Machine, healthy C: fixed NTFS confirmed. Current token not admin, session 1, proposed CE_AlbetrosRuntime account absent. Existing qualification directories present by name; dedicated disposable scope, unique lab root, absence of external links and independent administrator recovery not established. No acceptance PASS. Owner screenshot demonstrates elevated interactive PowerShell via Hyper-V VM Connection: High Mandatory Level and enabled BUILTIN Administrators; separate console access observed, future runtime identity separation and recovery restoration access not yet qualified. Guest read-only PID 6812 confirms proposed C:\\CE-EA-Lab-20261206 absent and C:\\ root not a reparse point. Explicit disposable scope/provisioning approval still needed; no directory created. Owner approval received; actual root and all fixtures created and verified under the isolated guest. Separate elevated recovery console observed. EA-01 lab boundary PASS; no broader containment claim."
     },
     {
       "caseId": "EA-02",
       "name": "Runtime token",
-      "result": "NOT_RUN",
+      "result": "NOT_READY",
       "instances": [],
       "evidenceSha256": null,
-      "notes": ""
+      "notes": "Proposed CE_AlbetrosRuntime not present, agent token not elevated; actual standard-token qualification requires owner-admin provisioning and fresh runtime logon."
     },
     {
       "caseId": "EA-03",
@@ -158,7 +173,7 @@
       "result": "NOT_RUN",
       "instances": [],
       "evidenceSha256": null,
-      "notes": ""
+      "notes": "No lab ACL changes; independent admin baseline and protected journal not captured. Await actual runtime token and elevated recovery operation."
     },
     {
       "caseId": "EA-17",
@@ -324,5 +339,15 @@
     "aclChanges": 0,
     "accountChanges": 0,
     "labWrites": 0
+  },
+  "labMaterialization": {
+    "utc": "2026-12-06T13:12:50.8285640Z",
+    "evidencePath": "checkpoints/albetros/2026-12-06/effective-access-qualification-preparation/EA01.LabMaterializationEvidence.json",
+    "evidenceSha256": "AABA3F2FD441D787530C12E6D9FCC048656B78782F45121C7F940DBCDDF3332F",
+    "casesPassed": 1,
+    "casesFullyExecuted": 1,
+    "accountChanges": 0,
+    "aclChanges": 0,
+    "next": "Owner-admin creates exact approved standard account in independent console with privately entered password, verifies Users only (no Administrators), opens actual standard-token session. Resume EA-02 then independent EA-16 before ACL changes."
   }
 }

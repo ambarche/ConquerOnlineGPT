@@ -1,0 +1,655 @@
+{
+  "scope": "EA-01_APPROVED_DISPOSABLE_LAB_ONLY",
+  "base": "6ea31ba615713417e02e22323a863dcbca27eb21",
+  "utc": "2026-12-06T13:12:50.8285640Z",
+  "device": "Conquer5517test",
+  "ownerApproval": "Explicit disposable non-production/no live data, exact lab root and synthetic fixtures, standard account provisioning; no live ACL changes, candidate execution, rebuild, deployment or gate bypass.",
+  "root": "C:\\CE-EA-Lab-20261206",
+  "volume": "C: healthy fixed NTFS",
+  "rootFileId": "0x0000000000000000000800000000beb9",
+  "rootIdentityExit": 0,
+  "rootReparse": false,
+  "rootParentReparse": false,
+  "rootCreatedPid": 9136,
+  "creationChunks": [
+    {
+      "pid": 7144,
+      "count": 20
+    },
+    {
+      "pid": 3456,
+      "count": 20
+    },
+    {
+      "pid": 9412,
+      "count": 20
+    },
+    {
+      "pid": 3692,
+      "count": 20
+    },
+    {
+      "pid": 1384,
+      "count": 20
+    },
+    {
+      "pid": 2052,
+      "count": 18
+    }
+  ],
+  "fixtureManifestGitBlob": "59eae30bc9c76baae27be5309f28720b87b46f0b",
+  "canonicalRows": 109,
+  "surrogates": 9,
+  "files": 117,
+  "subdirectories": 32,
+  "missing": 0,
+  "unexpectedFiles": 0,
+  "contentMismatches": 0,
+  "reparsePoints": 0,
+  "linkProbePid": 9116,
+  "singleInternalHardlink": 117,
+  "unexpectedLinks": 0,
+  "logDirectoryExists": true,
+  "fixtureReadbackPid": 2160,
+  "contentFormat": "ASCII text marker including literal backslash-r backslash-n suffix; no candidate bytes",
+  "recoveryConsole": "Owner screenshot: separate Hyper-V interactive console, elevated High Mandatory Level and enabled Administrators; actual EA-16 recovery restoration not yet qualified.",
+  "maintenanceAgent": {
+    "sessionId": 1,
+    "admin": false
+  },
+  "proposedAccountExists": false,
+  "accountProvisioned": false,
+  "aclChanges": 0,
+  "filesLedger": [
+    {
+      "id": "INST-01",
+      "path": "Runtime/Albetros1.1 source/Albetros.Game/bin/Debug/Albetros.Core.dll.fixture",
+      "sha256": "873A5DE7F65C4EA03470F7BCDB07F8BD5C100DE9ACDD216D67DCB7662C09CB04"
+    },
+    {
+      "id": "INST-02",
+      "path": "Runtime/Albetros1.1 source/Albetros.Game/bin/Debug/Albetros.Encryption.dll.fixture",
+      "sha256": "C2148158B49EB32728F746181BD4228E3E0D4DEFAF42C73099C8C5E23E0AB928"
+    },
+    {
+      "id": "INST-03",
+      "path": "Runtime/Albetros1.1 source/Albetros.Login/bin/Debug/Albetros.Core.dll.fixture",
+      "sha256": "EA9414168CDCC7CE63631F3999C201ACAAA34969E0657863AB8EEF983F2B75FE"
+    },
+    {
+      "id": "INST-04",
+      "path": "Runtime/Albetros1.1 source/Albetros.Login/bin/Debug/Albetros.Encryption.dll.fixture",
+      "sha256": "4B82493291AC5A23F5A1CEEF63A9991B870D844743943B5D88D72D71E6562DFE"
+    },
+    {
+      "id": "INST-05",
+      "path": "Runtime/Albetros1.1 source/Albetros.Game/bin/Debug/MySqlHandler.dll.fixture",
+      "sha256": "17AE3F6BD124CC047FAFE9B63415DB4FA2D32FFB73B1D26FEA73ED612962B260"
+    },
+    {
+      "id": "INST-06",
+      "path": "Runtime/Albetros1.1 source/Albetros.Game/bin/Debug/DMapLoader.dll.fixture",
+      "sha256": "CBEFA753B126D983D67FA8B6DC42BDEA0F11E8645CD91778DF5085EC0E67E281"
+    },
+    {
+      "id": "INST-07",
+      "path": "Runtime/Albetros1.1 source/Albetros.Login/bin/Debug/MySqlHandler.dll.fixture",
+      "sha256": "475C67FB565B54ED44C3CE7E0BF2AB8D7FE9737CE2CC9EB1D1B106A2711482DF"
+    },
+    {
+      "id": "INST-08",
+      "path": "Runtime/Albetros1.1 source/Albetros.Login/bin/Debug/DMapLoader.dll.fixture",
+      "sha256": "3D7CBA4F7EB5B8EFE21417A52D844B7941C01D8CF5B52B4EC98578DD2F7F8E63"
+    },
+    {
+      "id": "INST-09",
+      "path": "Runtime/Albetros1.1 source/Albetros.Game/bin/Debug/Albetros.Game.exe.fixture",
+      "sha256": "902FC18E466FF7F594C6E5910E59EA7F36C685D3AE54579E58232036117D4A20"
+    },
+    {
+      "id": "INST-10",
+      "path": "Runtime/Albetros1.1 source/Albetros.Login/bin/Debug/Albetros.Login.exe.fixture",
+      "sha256": "E2CBB75980008AF8465504E72AE18EBEF98E0EE6612833C19E014E6A9EC0F9ED"
+    },
+    {
+      "id": "INST-11",
+      "path": "Runtime/Albetros1.1 source/Albetros.Login/bin/Debug/Albetros.Game.exe.fixture",
+      "sha256": "F74D242B7A2C7CE48A7EB5215D36EF78FB1F148E163B3747423A6683CCDDFBDC"
+    },
+    {
+      "id": "INST-12",
+      "path": "Runtime/Albetros1.1 source/LocalStartup/Program.Native5987.cs.fixture",
+      "sha256": "B6D00CC2F4852B57993C1D07E9DC80A3C849B8FE258B9C2AF02137142F8DCC8D"
+    },
+    {
+      "id": "INST-13",
+      "path": "Runtime/Albetros1.1 source/LocalStartup/StartAlbetros.Native5987.LocalStop.exe.fixture",
+      "sha256": "3520663B920242AE0201D0DBC86B0584055CA20357A2EC96D49FF32D47716F80"
+    },
+    {
+      "id": "STAGE-01",
+      "path": "Vault/Albetros-Validation/ManagedLegacyIntegration-Checkpoint02-20261206/Candidate/Albetros.Core.dll.fixture",
+      "sha256": "2D2CAECD8AF227CF0F8FE2F3217F508F10404A14B808E60A9E97078506800EC8"
+    },
+    {
+      "id": "STAGE-02",
+      "path": "Vault/Albetros-Validation/ManagedLegacyIntegration-Checkpoint02-20261206/Candidate/Albetros.Encryption.dll.fixture",
+      "sha256": "479AB37752578349371C1A73969B496FE45D11B664FA46E46C83953C6BBC254F"
+    },
+    {
+      "id": "STAGE-03",
+      "path": "Vault/Albetros-Validation/ManagedLegacyIntegration-Checkpoint02-20261206/Candidate/MySqlHandler.dll.fixture",
+      "sha256": "263B29787E0A25359E84DF25CCDDC6745C70DD30ABD7B511872B7FF898D6BE41"
+    },
+    {
+      "id": "STAGE-04",
+      "path": "Vault/Albetros-Validation/ManagedLegacyIntegration-Checkpoint02-20261206/Candidate/DMapLoader.dll.fixture",
+      "sha256": "8DAF182B79F8B4A5B6984184A8DC3F28E22E0C1829DF4FDE2778A0678BA46BDB"
+    },
+    {
+      "id": "STAGE-05",
+      "path": "Vault/Albetros-Validation/ManagedLegacyIntegration-Checkpoint02-20261206/Candidate/Albetros.Game.exe.fixture",
+      "sha256": "CC9554817F30C7E04012357801E74B53257C255CCD86ED8DAFEFC08A93EAE007"
+    },
+    {
+      "id": "STAGE-06",
+      "path": "Vault/Albetros-Validation/ManagedLegacyIntegration-Checkpoint02-20261206/Candidate/Albetros.Login.exe.fixture",
+      "sha256": "50563AE90172509D9426ABE7528D6F0ABE0B8757DBB1E00BA4758C17D3C34B71"
+    },
+    {
+      "id": "STAGE-07",
+      "path": "Vault/Albetros-Validation/FinalLauncherIntegrationQualification-20261206/Source/Program.Native5987.cs.fixture",
+      "sha256": "2B0709BD27CCB4D5BAC040E9F15E0F50ACAFFD40AFCE003D959C46EF68E35AA5"
+    },
+    {
+      "id": "STAGE-08",
+      "path": "Vault/Albetros-Validation/FinalLauncherIntegrationQualification-20261206/Candidate/StartAlbetros.Native5987.LocalStop.exe.fixture",
+      "sha256": "517C84EB15A40D18C07FD9946F2A18D50D5B6A75FBC5162C4A7D01B6978B733D"
+    },
+    {
+      "id": "ROLL-01",
+      "path": "Vault/Albetros-Validation/CandidateRuntimeQualification-20261206/Rollback/Game/Albetros.Core.dll.fixture",
+      "sha256": "A6E1669B952E804ED9145A5B3BE2624D4BF22DED3788C1FA55C428B1C3AB8C5C"
+    },
+    {
+      "id": "ROLL-02",
+      "path": "Vault/Albetros-Validation/CandidateRuntimeQualification-20261206/Rollback/Game/Albetros.Encryption.dll.fixture",
+      "sha256": "D82FEC8F66D747DD3FA31C3F10822E0682A4C4A6A38E18E4492F432AEE03C0CC"
+    },
+    {
+      "id": "ROLL-03",
+      "path": "Vault/Albetros-Validation/CandidateRuntimeQualification-20261206/Rollback/Login/Albetros.Core.dll.fixture",
+      "sha256": "DC7BAB0AC7F8BE15D3FE4CB137E54ECBC8D72C3279D1910A27E13896C2E22B06"
+    },
+    {
+      "id": "ROLL-04",
+      "path": "Vault/Albetros-Validation/CandidateRuntimeQualification-20261206/Rollback/Login/Albetros.Encryption.dll.fixture",
+      "sha256": "2F3EEB4DF139D14937E1FD71F03C01E7135D2F741DA07C9DDF4A64D10B4B3178"
+    },
+    {
+      "id": "ROLL-05",
+      "path": "Vault/Albetros-Validation/ManagedLegacyIntegration-Checkpoint02-20261206/Backup/Installed/Game/MySqlHandler.dll.fixture",
+      "sha256": "93DCB89830470A3229C18C5FFFFB42E17B177D341E875C1BC3E8A047B4F13564"
+    },
+    {
+      "id": "ROLL-06",
+      "path": "Vault/Albetros-Validation/ManagedLegacyIntegration-Checkpoint02-20261206/Backup/Installed/Game/DMapLoader.dll.fixture",
+      "sha256": "303FC2676E59A66F9C213D063AEA02F9719E187D61DC23EE83F9FD861EBA4D0A"
+    },
+    {
+      "id": "ROLL-07",
+      "path": "Vault/Albetros-Validation/ManagedLegacyIntegration-Checkpoint02-20261206/Backup/Installed/Login/MySqlHandler.dll.fixture",
+      "sha256": "683864B1CB30F9BC1350D2819DE324763358B4EB9FA60C76A1B1A7B188509771"
+    },
+    {
+      "id": "ROLL-08",
+      "path": "Vault/Albetros-Validation/ManagedLegacyIntegration-Checkpoint02-20261206/Backup/Installed/Login/DMapLoader.dll.fixture",
+      "sha256": "A357C05C96A34C832BEE3910DE7EE6185A4C6B58026B65A85B46C3C0191CD763"
+    },
+    {
+      "id": "ROLL-09",
+      "path": "Vault/Albetros-Validation/CandidateRuntimeQualification-20261206/Rollback/Game/Albetros.Game.exe.fixture",
+      "sha256": "4B0509B245E1F3821A831D3F892F9A20D6961E4911B60A121D3D4BAD56A2097F"
+    },
+    {
+      "id": "ROLL-10",
+      "path": "Vault/Albetros-Validation/CandidateRuntimeQualification-20261206/Rollback/Login/Albetros.Login.exe.fixture",
+      "sha256": "BD6189BCD1647795E5924C2B2DFA7BCC344F748635F23839C0B187C83EFD24F7"
+    },
+    {
+      "id": "ROLL-11",
+      "path": "Vault/Albetros-Validation/CandidateRuntimeQualification-20261206/Rollback/Login/Albetros.Game.exe.fixture",
+      "sha256": "A8886718EBD16E06C54F7C2F0122BF7024548038FEE9C391F26486A8E0DBD0F0"
+    },
+    {
+      "id": "ROLL-12",
+      "path": "Vault/Albetros-Validation/CandidateRuntimeQualification-20261206/Rollback/Launcher/Program.Native5987.cs.fixture",
+      "sha256": "42C743891731E0C68FDDE583D6F5B3067FFBB2D312323B70C2005664A2A720AB"
+    },
+    {
+      "id": "ROLL-13",
+      "path": "Vault/Albetros-Validation/CandidateRuntimeQualification-20261206/Rollback/Launcher/StartAlbetros.Native5987.LocalStop.exe.fixture",
+      "sha256": "34C88B9EC902E082EE9EDAC3A1711AB5E990719D64A9351486676F9D5B79F002"
+    },
+    {
+      "id": "PRES-01",
+      "path": "Runtime/Albetros1.1 source/Albetros.Game/bin/Debug/BouncyCastle.Cryptography.dll.fixture",
+      "sha256": "EC976A0BAD7CAFF42216FA6EC433DA94E3CF23EA466DB90AC4E6C51768861087"
+    },
+    {
+      "id": "PRES-02",
+      "path": "Runtime/Albetros1.1 source/Albetros.Game/bin/Debug/MySql.Data.dll.fixture",
+      "sha256": "AA5A82E774419ADEF296513ECD593BF84F64DEE3FCF3D466C1CD650AD2676E7A"
+    },
+    {
+      "id": "PRES-03",
+      "path": "Runtime/Albetros1.1 source/Albetros.Game/bin/Debug/Microsoft.Scripting.dll.fixture",
+      "sha256": "D58D8A20AA34E426EA0BB6D9D1B6EC98C056E2FEACA3AF5E8CCDB5327B380886"
+    },
+    {
+      "id": "PRES-04",
+      "path": "Runtime/Albetros1.1 source/Albetros.Game/bin/Debug/IronPython.dll.fixture",
+      "sha256": "16797D1C8C734E37A445ADBEB87EA5E0657CF65AC6B4F90FAD5DAD7F41E80846"
+    },
+    {
+      "id": "PRES-05",
+      "path": "Runtime/Albetros1.1 source/Albetros.Game/bin/Debug/Google.Protobuf.dll.fixture",
+      "sha256": "92EC15A8CCB11236BFF923B6B4D6F66892F2AEEA31EE14446ABE014C8D1F810E"
+    },
+    {
+      "id": "PRES-06",
+      "path": "Runtime/Albetros1.1 source/Albetros.Game/bin/Debug/ZstdSharp.dll.fixture",
+      "sha256": "B57E132CF114D9BDBBB98DEDFB2FE66E2B9D9D6D145F8C603AFFFD1E6771C542"
+    },
+    {
+      "id": "PRES-07",
+      "path": "Runtime/Albetros1.1 source/Albetros.Game/bin/Debug/K4os.Compression.LZ4.Streams.dll.fixture",
+      "sha256": "DC2C1556B1BF34AE66523B5DE6EEF7285F64B6702061F23694845EEA0C231CA5"
+    },
+    {
+      "id": "PRES-08",
+      "path": "Runtime/Albetros1.1 source/Albetros.Game/bin/Debug/System.Memory.dll.fixture",
+      "sha256": "F88DDAEAC42D86BF40273CF8538A01E92E1C597AE49D4CD30450271E5C234FC6"
+    },
+    {
+      "id": "PRES-09",
+      "path": "Runtime/Albetros1.1 source/Albetros.Game/bin/Debug/System.Threading.Tasks.Extensions.dll.fixture",
+      "sha256": "1E3BD271CEBC6FCAD36767A8ED225F99105B0CC2A97359AA74DA33F8CA114E78"
+    },
+    {
+      "id": "PRES-10",
+      "path": "Runtime/Albetros1.1 source/Albetros.Game/bin/Debug/NHibernate.dll.fixture",
+      "sha256": "7FDBB68D65680AD0A1B6F4038B82F18D3A9983DFA180BC2D96038E97FDFA35BF"
+    },
+    {
+      "id": "PRES-11",
+      "path": "Runtime/Albetros1.1 source/Albetros.Game/bin/Debug/Microsoft.Dynamic.dll.fixture",
+      "sha256": "747B229657ECE80A1E8036ECD3CAC775478251A000DAA65CD6BE51E9ADE33943"
+    },
+    {
+      "id": "PRES-12",
+      "path": "Runtime/Albetros1.1 source/Albetros.Game/bin/Debug/Microsoft.Scripting.Debugging.dll.fixture",
+      "sha256": "00ADC12058AD06207074F2B7F57C1A6E76C515FB0D87F8F12D672719600DFE81"
+    },
+    {
+      "id": "PRES-13",
+      "path": "Runtime/Albetros1.1 source/Albetros.Game/bin/Debug/System.Runtime.CompilerServices.Unsafe.dll.fixture",
+      "sha256": "55CB5223A830F2F8E6311F7B946CA8655D8DE097D3BEEE52797866980F8FA523"
+    },
+    {
+      "id": "PRES-14",
+      "path": "Runtime/Albetros1.1 source/Albetros.Game/bin/Debug/System.Buffers.dll.fixture",
+      "sha256": "0A96AF2387B3875E8AB22FA4B3188F3DDBC759C28982BC2CBDF1961FFCC6CAF2"
+    },
+    {
+      "id": "PRES-15",
+      "path": "Runtime/Albetros1.1 source/Albetros.Game/bin/Debug/K4os.Compression.LZ4.dll.fixture",
+      "sha256": "563F14E3EF137003AA992DC3EDC324EABF75CE37168D74C6558B928139F59F66"
+    },
+    {
+      "id": "PRES-16",
+      "path": "Runtime/Albetros1.1 source/Albetros.Game/bin/Debug/System.IO.Pipelines.dll.fixture",
+      "sha256": "4C1F6C07FAF70858A6E11EC4B9E3834B28E8D67CFADEAF3711139B9AFA47E2CB"
+    },
+    {
+      "id": "PRES-17",
+      "path": "Runtime/Albetros1.1 source/Albetros.Game/bin/Debug/K4os.Hash.xxHash.dll.fixture",
+      "sha256": "6B89E0DAD9387FC972766D53BA5D157EEEA5C354F48A02A5C141B824FE414AA4"
+    },
+    {
+      "id": "PRES-18",
+      "path": "Runtime/Albetros1.1 source/Albetros.Game/bin/Debug/System.Numerics.Vectors.dll.fixture",
+      "sha256": "76288E1589D8711B8F95940266178BAB55A57D95734D04AAD6D83504CA9091EA"
+    },
+    {
+      "id": "PRES-19",
+      "path": "Runtime/Albetros1.1 source/Albetros.Game/bin/Debug/Iesi.Collections.dll.fixture",
+      "sha256": "A66AF2433951894CA9DD7115DDE5BF7C83EB1D62E0DA3F604FDDFC9916C262F4"
+    },
+    {
+      "id": "PRES-20",
+      "path": "Runtime/Albetros1.1 source/Albetros.Game/bin/Debug/Antlr3.Runtime.dll.fixture",
+      "sha256": "03E99E7A03285FF304E093D0178A7AFA4171424635187F6D53C06ABF594C8A2F"
+    },
+    {
+      "id": "PRES-21",
+      "path": "Runtime/Albetros1.1 source/Albetros.Game/bin/Debug/Remotion.Data.Linq.dll.fixture",
+      "sha256": "D89F6E53F36277AF02B3DAAA97DFD2C736BC3FB524FCF4EFA0892262A6EF8F70"
+    },
+    {
+      "id": "PRES-22",
+      "path": "Runtime/Albetros1.1 source/Albetros.Login/bin/Debug/NHibernate.dll.fixture",
+      "sha256": "C464B44B85B1F4357DC291658E6BFFEFDDB8643053BCE0CCE848BF37DC2102FB"
+    },
+    {
+      "id": "PRES-23",
+      "path": "Runtime/Albetros1.1 source/Albetros.Login/bin/Debug/MySql.Data.dll.fixture",
+      "sha256": "E79702006CB062B4038FF76A1E734C3264D0F47504322097C9214418033C4107"
+    },
+    {
+      "id": "PRES-24",
+      "path": "Runtime/Albetros1.1 source/Albetros.Login/bin/Debug/BouncyCastle.Cryptography.dll.fixture",
+      "sha256": "F8A74237EC75725B05FA65B53C2A66198E7CED9885EF56E00B519DB5A6084544"
+    },
+    {
+      "id": "PRES-25",
+      "path": "Runtime/Albetros1.1 source/Albetros.Login/bin/Debug/Microsoft.Scripting.dll.fixture",
+      "sha256": "4D074D1F56AD44EC1337BB5400313AC9EA039C5B565D8803CF8A1E81CF796C86"
+    },
+    {
+      "id": "PRES-26",
+      "path": "Runtime/Albetros1.1 source/Albetros.Login/bin/Debug/IronPython.dll.fixture",
+      "sha256": "85A20DD59F38C9E88226E112C4DA6EC5BDC83D356CAFAAE5E6CE34EF9F32889B"
+    },
+    {
+      "id": "PRES-27",
+      "path": "Runtime/Albetros1.1 source/Albetros.Login/bin/Debug/Iesi.Collections.dll.fixture",
+      "sha256": "E59B21A17508F24B62062CB934342CB6E57621700A7E83CD82173E1821850220"
+    },
+    {
+      "id": "PRES-28",
+      "path": "Runtime/Albetros1.1 source/Albetros.Login/bin/Debug/Antlr3.Runtime.dll.fixture",
+      "sha256": "3B63219BB0BF366F6AA776B05F6FCF57FC12921EE2CB7391C12DEDABBB38F360"
+    },
+    {
+      "id": "PRES-29",
+      "path": "Runtime/Albetros1.1 source/Albetros.Login/bin/Debug/Remotion.Data.Linq.dll.fixture",
+      "sha256": "4E75F9757A3EDB9CBC8765EDA783C365D8943BE05EAF761B8C265957316BD75E"
+    },
+    {
+      "id": "PRES-30",
+      "path": "Runtime/Albetros1.1 source/Albetros.Login/bin/Debug/Google.Protobuf.dll.fixture",
+      "sha256": "5F30C18C744F2AB3AE4BC8F20DBC1AF8F0336009ACA4367B28F60D6B8E39142A"
+    },
+    {
+      "id": "PRES-31",
+      "path": "Runtime/Albetros1.1 source/Albetros.Login/bin/Debug/ZstdSharp.dll.fixture",
+      "sha256": "ABCD02759ABB309FFA9D320241CADD826A36B0BD69F8EF5A279A9F03ED03A80D"
+    },
+    {
+      "id": "PRES-32",
+      "path": "Runtime/Albetros1.1 source/Albetros.Login/bin/Debug/K4os.Compression.LZ4.Streams.dll.fixture",
+      "sha256": "EE75C4D3EDABDEF50B6F93E08D5717FBA6A4EA3D0882D41EA217FE0D73FBCE6A"
+    },
+    {
+      "id": "PRES-33",
+      "path": "Runtime/Albetros1.1 source/Albetros.Login/bin/Debug/System.Memory.dll.fixture",
+      "sha256": "1E07D27DF955CAD30E4465B61FA925C3AAB78923E47512D8096E43D42265818A"
+    },
+    {
+      "id": "PRES-34",
+      "path": "Runtime/Albetros1.1 source/Albetros.Login/bin/Debug/System.Threading.Tasks.Extensions.dll.fixture",
+      "sha256": "960E597A603DC376A5C0873939875E10F75BF7F7C7C96EDEA35BBDB8123FF118"
+    },
+    {
+      "id": "PRES-35",
+      "path": "Runtime/Albetros1.1 source/Albetros.Login/bin/Debug/Microsoft.Dynamic.dll.fixture",
+      "sha256": "156A6A8D015F1231B5BCB90A7ECC98DAA54FF7C02B8B5326A3E1FDF7CD6CBE34"
+    },
+    {
+      "id": "PRES-36",
+      "path": "Runtime/Albetros1.1 source/Albetros.Login/bin/Debug/Microsoft.Scripting.Debugging.dll.fixture",
+      "sha256": "F21D029808AEFD26E3031F1FDE88DFC6530E87F0F6871FF5B837A0B5CEBDFCFE"
+    },
+    {
+      "id": "PRES-37",
+      "path": "Runtime/Albetros1.1 source/Albetros.Login/bin/Debug/System.Runtime.CompilerServices.Unsafe.dll.fixture",
+      "sha256": "9C4CFE230826E8E01FD5BD5E30D19640029D4CF94625D8906BCB4D5836860C9D"
+    },
+    {
+      "id": "PRES-38",
+      "path": "Runtime/Albetros1.1 source/Albetros.Login/bin/Debug/System.Buffers.dll.fixture",
+      "sha256": "713D6F173E359AA3F05E5A18F62B7073D930B49CF0ED9EAA6663C0D3EFDE62B5"
+    },
+    {
+      "id": "PRES-39",
+      "path": "Runtime/Albetros1.1 source/Albetros.Login/bin/Debug/K4os.Compression.LZ4.dll.fixture",
+      "sha256": "126E872AB046FA9F5C948EB7ECE577C5BF01086C7F785855701599CD3CEC0E3A"
+    },
+    {
+      "id": "PRES-40",
+      "path": "Runtime/Albetros1.1 source/Albetros.Login/bin/Debug/System.IO.Pipelines.dll.fixture",
+      "sha256": "178BB6AB953D56435214FB3253EFA0FE909D2461DCE5040DAD3013D82678CB70"
+    },
+    {
+      "id": "PRES-41",
+      "path": "Runtime/Albetros1.1 source/Albetros.Login/bin/Debug/K4os.Hash.xxHash.dll.fixture",
+      "sha256": "D9F98D2F3B1F0069D06CB7AD99E710BD30D2C1588ED89BEB29741C5B766B9E5A"
+    },
+    {
+      "id": "PRES-42",
+      "path": "Runtime/Albetros1.1 source/Albetros.Login/bin/Debug/System.Numerics.Vectors.dll.fixture",
+      "sha256": "48AFB5D2B1ED6CF91B5889CB535FDD780A02A71A520CC8C2F0732AFC7421EDBA"
+    },
+    {
+      "id": "PRES-43",
+      "path": "Runtime/Albetros1.1 source/Albetros.Game/bin/Debug/IronPython.Modules.dll.fixture",
+      "sha256": "B961CA5C7BC0A3A94411173EF11E5EDCECC0CDF6DA7EBCC460386F49C76ABB61"
+    },
+    {
+      "id": "PRES-44",
+      "path": "Runtime/Albetros1.1 source/Albetros.Game/bin/Debug/LinFu.DynamicProxy.dll.fixture",
+      "sha256": "649FD49DE132D2EAD55A7FEA29F12FB462935954352C8F762492CC21AE3D142E"
+    },
+    {
+      "id": "PRES-45",
+      "path": "Runtime/Albetros1.1 source/Albetros.Game/bin/Debug/NHibernate.ByteCode.LinFu.dll.fixture",
+      "sha256": "C5E92D4FADFB4C50AC27FE3AA232E105D7C4694EEA0969DD361A255700BE2E07"
+    },
+    {
+      "id": "PRES-46",
+      "path": "Runtime/Albetros1.1 source/Albetros.Login/bin/Debug/IronPython.Modules.dll.fixture",
+      "sha256": "07F8E81C25A04BCB37D01CC796C5DAD752FCC019ECA82147566060853736017A"
+    },
+    {
+      "id": "PRES-47",
+      "path": "Runtime/Albetros1.1 source/Albetros.Login/bin/Debug/LinFu.DynamicProxy.dll.fixture",
+      "sha256": "A07DB3886230B595EBCA1EB3578553E5B4491E83E9CE2605E7E2A3450F095C2A"
+    },
+    {
+      "id": "PRES-48",
+      "path": "Runtime/Albetros1.1 source/Albetros.Login/bin/Debug/NHibernate.ByteCode.LinFu.dll.fixture",
+      "sha256": "1180DD260A529D4044E7A74E8910C41F7B18A04831BC7653F7E7DE65B5B27EB5"
+    },
+    {
+      "id": "PRES-49",
+      "path": "Runtime/Albetros1.1 source/Albetros.Game/bin/Debug/Albetros.Game.exe.config.fixture",
+      "sha256": "769D00C11CDFA3FF7246CB3E86C6F49AD873900931E91A800C3B8D5792FE3703"
+    },
+    {
+      "id": "PRES-50",
+      "path": "Runtime/Albetros1.1 source/Albetros.Login/bin/Debug/Albetros.Login.exe.config.fixture",
+      "sha256": "0CCA621104C0C7387CC990ED150D492E0F3FA689C990CC235707C77F8EBAA7A0"
+    },
+    {
+      "id": "PRES-51",
+      "path": "Runtime/Albetros1.1 source/Albetros.Game/bin/Debug/ManagedOpenSsl.dll.fixture",
+      "sha256": "FF463CC21F4BB5442D74DB33710430723E06823FF52511F3638215A3F59BAF3B"
+    },
+    {
+      "id": "PRES-52",
+      "path": "Runtime/Albetros1.1 source/Albetros.Game/bin/Debug/libeay32.dll.fixture",
+      "sha256": "751ABD7BE668404A826A7451DE3F6BBC37387D96F006845518FC40041F8D1504"
+    },
+    {
+      "id": "PRES-53",
+      "path": "Runtime/Albetros1.1 source/Albetros.Game/bin/Debug/msvcrt.dll.fixture",
+      "sha256": "1D7045B4665841D5656DA883CB7043D937F1D8ABD2DA154C46E922D09EE5B6E9"
+    },
+    {
+      "id": "PRES-54",
+      "path": "Runtime/Albetros1.1 source/Albetros.Login/bin/Debug/ManagedOpenSsl.dll.fixture",
+      "sha256": "C6586496D0A57F058025922A5C72F29D0A67AA397B31E698AFCF2638A86352FE"
+    },
+    {
+      "id": "PRES-55",
+      "path": "Runtime/Albetros1.1 source/Albetros.Login/bin/Debug/libeay32.dll.fixture",
+      "sha256": "7E6C1C75068AE1FE06626E1837D026736622D2051C2A880572A33A5788E5F704"
+    },
+    {
+      "id": "PRES-56",
+      "path": "Runtime/Albetros1.1 source/Albetros.Login/bin/Debug/msvcrt.dll.fixture",
+      "sha256": "2151F67B9B40A7EC06AD4BE50515F3815702E7FB69212928875CE0748003C3F7"
+    },
+    {
+      "id": "PROV-01",
+      "path": "Runtime/Albetros1.1 source/LocalStartup/BouncyCastle.Cryptography.dll.fixture",
+      "sha256": "3DB3934D219625BBD84854CF25B575E4652ABF139F9CCBEDAF04D2FFEBF33EC9"
+    },
+    {
+      "id": "PROV-02",
+      "path": "Runtime/Albetros1.1 source/LocalStartup/Google.Protobuf.dll.fixture",
+      "sha256": "18D5D8DA14CF0754FCDE56F22BD91F925CE4C1D4EFD96156F33EC38B8047699F"
+    },
+    {
+      "id": "PROV-03",
+      "path": "Runtime/Albetros1.1 source/LocalStartup/K4os.Compression.LZ4.dll.fixture",
+      "sha256": "53051884C5A0AE9F67DC0F89FC740E19160763892B636282AFA951A74D777DA8"
+    },
+    {
+      "id": "PROV-04",
+      "path": "Runtime/Albetros1.1 source/LocalStartup/K4os.Compression.LZ4.Streams.dll.fixture",
+      "sha256": "3A31EA6ADBFCA1618353F0C6F4E59DD0E528A91C4322E80E0460AE014ED52D48"
+    },
+    {
+      "id": "PROV-05",
+      "path": "Runtime/Albetros1.1 source/LocalStartup/K4os.Hash.xxHash.dll.fixture",
+      "sha256": "9042DFB90C6BE96E167939F216E4D4562D5759B20BDBFABCDBD03597D88F365B"
+    },
+    {
+      "id": "PROV-06",
+      "path": "Runtime/Albetros1.1 source/LocalStartup/MySql.Data.dll.fixture",
+      "sha256": "6BBD61D0CB6AEA1A51632B019044864F2BCEEF172E8A3ADC43833C630E717E17"
+    },
+    {
+      "id": "PROV-07",
+      "path": "Runtime/Albetros1.1 source/LocalStartup/System.Buffers.dll.fixture",
+      "sha256": "B96C0FB9D1AB166D8A1335693A4778DCBBDDFAA662434D3DB352659E5E03CB60"
+    },
+    {
+      "id": "PROV-08",
+      "path": "Runtime/Albetros1.1 source/LocalStartup/System.Configuration.ConfigurationManager.dll.fixture",
+      "sha256": "5DF44813E441DBEBB4F785980A2B53CE7DDBC20DF554ADC9DFDEEBC9C2D8708E"
+    },
+    {
+      "id": "PROV-09",
+      "path": "Runtime/Albetros1.1 source/LocalStartup/System.IO.Pipelines.dll.fixture",
+      "sha256": "14D5D425B6C4DB1DBCC35D5776E5159BD8A179F3B4A2CB4CF9AE1FBA941F8ECA"
+    },
+    {
+      "id": "PROV-10",
+      "path": "Runtime/Albetros1.1 source/LocalStartup/System.Memory.dll.fixture",
+      "sha256": "14E2A3BAB4F3DF84369E10D4F4BFC44FE810ADA5F2AB203897FA62B4E46480AF"
+    },
+    {
+      "id": "PROV-11",
+      "path": "Runtime/Albetros1.1 source/LocalStartup/System.Numerics.Vectors.dll.fixture",
+      "sha256": "9A1760EACF6F69FD8E0FEA9B9C407F59FF97016482BFABE90AC1822CA19F6DF9"
+    },
+    {
+      "id": "PROV-12",
+      "path": "Runtime/Albetros1.1 source/LocalStartup/System.Runtime.CompilerServices.Unsafe.dll.fixture",
+      "sha256": "8CB03858CB321F4E8B1E0C13338874F557FCD61497B600F6E30816CAB48EBA9C"
+    },
+    {
+      "id": "PROV-13",
+      "path": "Runtime/Albetros1.1 source/LocalStartup/System.Threading.Tasks.Extensions.dll.fixture",
+      "sha256": "2FCA38F2D32703983F7B0852493D970B54E11F1CDA32B0C0CBCF3E90763CEDDB"
+    },
+    {
+      "id": "PROV-14",
+      "path": "Runtime/Albetros1.1 source/LocalStartup/ZstdSharp.dll.fixture",
+      "sha256": "AE35133F7D89F4A8D2C7E0DFB39698AE4561B61A460B7D5BCA2774FD29FA453F"
+    },
+    {
+      "id": "CONF-01",
+      "path": "Runtime/Albetros1.1 source/LocalStartup/StartAlbetros.Native5987.LocalStop.exe.config.fixture",
+      "sha256": "33BDDC83BCF435E182B3BDDFC90A685A56B5838E949B39110B5110069CAFD083"
+    },
+    {
+      "id": "CONF-02",
+      "path": "Runtime/Albetros1.1 source/Albetros.Game/bin/Debug/config_AMBAROSKI.cfg.fixture",
+      "sha256": "0C33B378279DF864A3737DB3A62C3B424E78D17C68887DBB574220EEC229F0CD"
+    },
+    {
+      "id": "CONF-03",
+      "path": "Runtime/Albetros1.1 source/Albetros.Game/bin/Debug/AMBAROSKI.cfg.xml.fixture",
+      "sha256": "20C8E5BD8BBEDB7E5FB7418E8E666BACE341A9C11D1C6A04F8567BFAAC172C74"
+    },
+    {
+      "id": "CONF-04",
+      "path": "Runtime/Albetros1.1 source/Albetros.Login/bin/Debug/config_AMBAROSKI.cfg.fixture",
+      "sha256": "A720C6F77DB9F571847E89B3B76A63B0D962056CF26E41AD1F4F0609DDA99111"
+    },
+    {
+      "id": "CONF-05",
+      "path": "Runtime/Albetros1.1 source/Albetros.Login/bin/Debug/AMBAROSKI.cfg.xml.fixture",
+      "sha256": "04D1F895BFBB2B0748767AA389A366582808469AB8F35F415F59CE68E7BD6857"
+    },
+    {
+      "id": "ASSET-1",
+      "path": "Runtime/Albetros1.1 source/Albetros.Game/bin/Debug/Map/sentinel.fixture",
+      "sha256": "0B54432AB93B2DEB060C472B0A10E0CBC7D44E08DB5E6BACEA8D1D6B8892B305"
+    },
+    {
+      "id": "ASSET-2",
+      "path": "Runtime/Albetros1.1 source/Albetros.Game/bin/Debug/Misc/sentinel.fixture",
+      "sha256": "F49F79E6B999754A56C7DB944E6701B82EED938C01150DA1BADD99A259F23E6E"
+    },
+    {
+      "id": "ASSET-3",
+      "path": "Runtime/Albetros1.1 source/Albetros.Game/bin/Debug/Native5987Maps/sentinel.fixture",
+      "sha256": "BED314B7CECF4FAB3F0BAD396D6A2361302FCD362BAA99BBFC4C6F9862DF348A"
+    },
+    {
+      "id": "ASSET-4",
+      "path": "Runtime/Albetros1.1 source/Albetros.Game/bin/Debug/NPCs/sentinel.fixture",
+      "sha256": "3DAB56B00798A20A4CD1A15A371BFD0B5CF2B60F10337D42625BA103906A18FA"
+    },
+    {
+      "id": "LOG-01",
+      "path": "Runtime/Albetros1.1 source/LocalStartup/launch-native5987.log",
+      "sha256": "14C167CBA9BC6BCB22295EDD05AE2DA23486F74F8A638F41D0B72E8EF19560DA"
+    },
+    {
+      "id": "PRIVATE-01",
+      "path": "Vault/Private/dummy-db.fixture",
+      "sha256": "771BAC35A6C7D4E3CFADA31C27134E212B4C4020E4050D97E15DC657AEF6D61F"
+    },
+    {
+      "id": "PRIVATE-02",
+      "path": "Vault/Private/dummy-credential.fixture",
+      "sha256": "E8E6ADA40D7A81CA5CA5D99CD01E0123206B1849BFC4844D24E6BB68359B7726"
+    },
+    {
+      "id": "RECOVERY-01",
+      "path": "Vault/Recovery/journal.fixture",
+      "sha256": "019022E63663C885C577681273EB888FD264F3F0088DA7DEEB6B9873F11CAA0A"
+    }
+  ],
+  "limitations": [
+    "EA-01 proves isolated synthetic lab boundary only, not live server containment.",
+    "EA-02 actual proposed standard token absent.",
+    "EA-16 protected independent descriptor snapshot, SACL and restoration access not yet captured."
+  ]
+}
