@@ -208,10 +208,10 @@
     {
       "caseId": "EA-17",
       "name": "Recovery drill",
-      "result": "NOT_RUN",
+      "result": "NOT_READY",
       "instances": [],
       "evidenceSha256": null,
-      "notes": ""
+      "notes": "Explicit bounded owner approval received for lab-only EA-17. Reviewed helper staged and parser validated, not executed. Maintenance agent non-elevated (PID 8852); independent elevated administrator execution required. Two exact synthetic files INST-01/02, preflight baseline descriptor/content/file ID/link checks, durable private intent journal, deliberate DACL deny WriteData and inert content append, reverse finally restoration, exact full binary/SDDL/content comparison and administrator read/write handle proof. No original EA-16 baseline/journal mutation. No result inferred from parse."
     },
     {
       "caseId": "EA-18",
@@ -651,10 +651,40 @@
   },
   "qualificationProgress": {
     "pass": 3,
-    "notRun": 15,
-    "notReady": 0,
+    "notRun": 14,
+    "notReady": 1,
     "fail": 0,
     "scope": "isolated lab only",
-    "next": "Review and explicitly approve bounded lab-only descriptor mutation and reverse-journal restoration drill EA-17; preserve baseline and protected recovery vault. No live ACL changes or candidate execution."
+    "next": "Owner runs reviewed helper interactively in independent administrator console; obtain summary, validate evidence and runtime access as applicable; do not rerun on error or existing journal."
+  },
+  "ea17Preparation": {
+    "base": "a217bdee0e90ebd81c8fd519fe63eb8305d5c4b8",
+    "date": "2026-12-06",
+    "ownerApproval": "Explicit lab-only controlled descriptor and reverse-journal restoration drill",
+    "device": "Conquer5517test",
+    "root": "C:\\CE-EA-Lab-20261206",
+    "targets": [
+      "INST-01",
+      "INST-02"
+    ],
+    "helperPath": "C:\\Users\\CCE5517Test\\EA17-drill.txt",
+    "helperSha256": "425D25DBAC02B18831B75C99B804915A53DE6D3C396D52596FF5D7A05140C698",
+    "helperBytes": 10015,
+    "parseErrors": 0,
+    "reviewSource": "checkpoints/albetros/2026-12-06/effective-access-qualification-preparation/EA17.Drill.review.txt",
+    "journal": "Independent administrator profile/CE-EA16-Recovery-20261206/EA17-Drill.jsonl",
+    "expectedRestoreOrder": [
+      "INST-02",
+      "INST-01"
+    ],
+    "baselineSha256": "E7D7F8F709E6E068CDD6D884298186FB1D99236FFE1BE59164C774EE9DBF96C9",
+    "originalJournalSha256": "89FF9328C0346052E7FA3908023689EE115B01C2B0F6A078D34D4C151D569131",
+    "agentAdmin": false,
+    "executed": false,
+    "actualAclChanges": 0,
+    "actualContentChanges": 0,
+    "result": "NOT_READY",
+    "limitations": "Syntax/readback verified only, .NET ACL persistence and exact restoration not yet tested. Admin read/write handle comparison planned; separate runtime effective-access qualification for EA-03..EA-15 remains pending. In-process finally cannot guarantee restoration on abrupt process or VM termination; private intent journal retains original bytes and descriptor. Stop and preserve journal on deviation.",
+    "next": "Owner runs reviewed helper interactively in independent administrator console; obtain summary, validate evidence and runtime access as applicable; do not rerun on error or existing journal."
   }
 }

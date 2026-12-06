@@ -1,0 +1,149 @@
+& {
+$ErrorActionPreference='Stop'
+$root='C:\CE-EA-Lab-20261206'
+$vault=Join-Path $env:USERPROFILE 'CE-EA16-Recovery-20261206'
+$baseline=Join-Path $vault 'Baseline.json'
+$oldJournal=Join-Path $vault 'Journal.json'
+$drill=Join-Path $vault 'EA17-Drill.jsonl'
+$expectedB='E7D7F8F709E6E068CDD6D884298186FB1D99236FFE1BE59164C774EE9DBF96C9'
+$expectedJ='89FF9328C0346052E7FA3908023689EE115B01C2B0F6A078D34D4C151D569131'
+$id=[Security.Principal.WindowsIdentity]::GetCurrent()
+$principal=[Security.Principal.WindowsPrincipal]::new($id)
+if (!$principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {throw 'Independent elevated admin required'}
+$rt=(Get-LocalUser -Name 'CE_AlbetrosRuntime').SID
+if ($id.User -eq $rt) {throw 'Wrong identity'}
+function Assert-Path([string]$p,[string]$boundary) {
+  $full=[IO.Path]::GetFullPath($p)
+  if ($full -ine $boundary -and !$full.StartsWith($boundary.TrimEnd([char]92)+'\',[StringComparison]::OrdinalIgnoreCase)) {throw 'Outside approved boundary'}
+  $cursor=$full
+  while ($true) {
+    $it=Get-Item -LiteralPath $cursor -Force
+    if ($it.Attributes -band [IO.FileAttributes]::ReparsePoint) {throw 'Reparse point; stop'}
+    if ($cursor -ieq $boundary) {break}
+    $cursor=Split-Path -Parent $cursor
+  }
+}
+function Hash([string]$p) {(Get-FileHash -LiteralPath $p -Algorithm SHA256).Hash}
+function FileId([string]$p) {
+  $v=(& fsutil file queryfileid $p 2>&1)-join ' '
+  if ($LASTEXITCODE -ne 0) {throw 'File identity unavailable'}
+  return $v
+}
+function Assert-File($row) {
+  Assert-Path $row.Path $root
+  $it=Get-Item -LiteralPath $row.Path -Force
+  if ($it.PSIsContainer -or (FileId $row.Path) -ne $row.FileIdentity) {throw 'File identity changed'}
+  $links=@(& fsutil hardlink list $row.Path 2>&1)
+  if ($LASTEXITCODE -ne 0 -or $links.Count -ne 1 -or ([string]$links[0]).Trim() -ine $row.Path.Substring(2)) {throw 'Unexpected hardlink'}
+}
+function Descriptor([string]$p) {
+  $a=Get-Acl -LiteralPath $p -Audit -ErrorAction Stop
+  [pscustomobject]@{Binary=[Convert]::ToBase64String($a.GetSecurityDescriptorBinaryForm());Sddl=$a.GetSecurityDescriptorSddlForm([Security.AccessControl.AccessControlSections]::All);Owner=$a.Owner;Group=$a.Group;DaclProtected=$a.AreAccessRulesProtected;SaclProtected=$a.AreAuditRulesProtected}
+}
+function Dacl-Only([string]$p,[string]$binary) {
+  $fs=[Security.AccessControl.FileSecurity]::new()
+  $fs.SetSecurityDescriptorBinaryForm([Convert]::FromBase64String($binary),[Security.AccessControl.AccessControlSections]::Access)
+  [IO.File]::SetAccessControl($p,$fs)
+}
+function Check-AdminHandle([string]$p) {
+  $s=[IO.File]::Open($p,[IO.FileMode]::Open,[IO.FileAccess]::ReadWrite,[IO.FileShare]::Read)
+  $s.Dispose()
+}
+function Add-Log($o) {
+  $o['Utc']=[DateTime]::UtcNow.ToString('o')
+  $bytes=[Text.Encoding]::UTF8.GetBytes(($o|ConvertTo-Json -Depth 5 -Compress)+[Environment]::NewLine)
+  $f=[IO.File]::Open($drill,[IO.FileMode]::Append,[IO.FileAccess]::Write,[IO.FileShare]::Read)
+  try {$f.Write($bytes,0,$bytes.Length);$f.Flush($true)}finally{$f.Dispose()}
+}
+$vol=Get-Volume -DriveLetter C
+if ($vol.FileSystem -ne 'NTFS' -or $vol.HealthStatus -ne 'Healthy') {throw 'Unexpected lab volume'}
+Assert-Path $root 'C:\'
+Assert-Path $env:USERPROFILE 'C:\'
+Assert-Path $vault $env:USERPROFILE
+Assert-Path $baseline $vault
+Assert-Path $oldJournal $vault
+if ((Hash $baseline) -ne $expectedB -or (Hash $oldJournal) -ne $expectedJ) {throw 'EA-16 digests changed'}
+if (Test-Path -LiteralPath $drill) {throw 'EA-17 journal already exists; preserve it and stop'}
+$b=Get-Content -LiteralPath $baseline -Raw|ConvertFrom-Json
+if ($b.AdminSid -ne $id.User.Value -or $b.RuntimeSid -ne $rt.Value -or $b.Root -ine $root -or $b.Objects -ne 150 -or @($b.Rows).Count -ne 150 -or $b.AuditMissing -ne 0) {throw 'Baseline identity or scope mismatch'}
+$targets=@(
+  @{Id='INST-01';Rel='Runtime\Albetros1.1 source\Albetros.Game\bin\Debug\Albetros.Core.dll.fixture';ExpectedHash='873A5DE7F65C4EA03470F7BCDB07F8BD5C100DE9ACDD216D67DCB7662C09CB04'},
+  @{Id='INST-02';Rel='Runtime\Albetros1.1 source\Albetros.Game\bin\Debug\Albetros.Encryption.dll.fixture';ExpectedHash='C2148158B49EB32728F746181BD4228E3E0D4DEFAF42C73099C8C5E23E0AB928'}
+)
+$work=@()
+foreach ($t in $targets) {
+  $rows=@($b.Rows|Where-Object {$_.RelativePath -ieq $t.Rel})
+  if ($rows.Count -ne 1 -or $rows[0].Directory -or !$rows[0].AuditRequestedAndRead) {throw 'Invalid baseline row'}
+  $r=$rows[0];$p=Join-Path $root $t.Rel
+  $item=[pscustomobject]@{Id=$t.Id;Path=$p;FileIdentity=$r.FileIdentity;Baseline=$r;OriginalBytes=$null}
+  Assert-File $item
+  $a=Descriptor $p
+  if ($a.Binary -cne $r.DescriptorBase64 -or $a.Sddl -cne $r.Sddl -or $a.Owner -cne $r.Owner -or $a.Group -cne $r.Group -or $a.DaclProtected -ne $r.DaclProtected -or $a.SaclProtected -ne $r.SaclProtected -or (Hash $p) -ne $r.ContentSHA256 -or $r.ContentSHA256 -ne $t.ExpectedHash) {throw 'Preflight baseline mismatch'}
+  Check-AdminHandle $p
+  $item.OriginalBytes=[IO.File]::ReadAllBytes($p)
+  if ($item.OriginalBytes.Length -gt 256) {throw 'Unexpected fixture size'}
+  $work+= $item
+}
+# Create a separate append-only drill journal; leave the EA-16 journal unchanged.
+$f=[IO.File]::Open($drill,[IO.FileMode]::CreateNew,[IO.FileAccess]::Write,[IO.FileShare]::Read);$f.Dispose()
+Add-Log @{Event='BEGIN';BaselineSHA256=$expectedB;OriginalJournalSHA256=$expectedJ;Targets=@('INST-01','INST-02');Order='forward change, reverse restore'}
+$pending=New-Object 'System.Collections.Generic.List[object]'
+$changed=0;$restored=0;$descriptorChanges=0;$contentChanges=0;$restoreOrder=@();$errors=@()
+try {
+  foreach ($w in $work) {
+    Assert-File $w
+    # Durable intent precedes either mutation, including the exact original synthetic bytes.
+    Add-Log @{Event='INTENT';Fixture=$w.Id;RelativePath=$w.Baseline.RelativePath;FileIdentity=$w.FileIdentity;ContentSHA256=$w.Baseline.ContentSHA256;OriginalBytes=[Convert]::ToBase64String($w.OriginalBytes);DescriptorBase64=$w.Baseline.DescriptorBase64}
+    $pending.Add($w)
+    $before=Descriptor $w.Path
+    $acl=[IO.File]::GetAccessControl($w.Path,[Security.AccessControl.AccessControlSections]::Access)
+    $rule=[Security.AccessControl.FileSystemAccessRule]::new($rt,[Security.AccessControl.FileSystemRights]::WriteData,[Security.AccessControl.AccessControlType]::Deny)
+    $acl.AddAccessRule($rule)
+    [IO.File]::SetAccessControl($w.Path,$acl)
+    $after=Descriptor $w.Path
+    if ($after.Binary -ceq $before.Binary) {throw 'Descriptor did not change'}
+    if ($after.Owner -cne $before.Owner -or $after.Group -cne $before.Group -or $after.DaclProtected -ne $before.DaclProtected -or $after.SaclProtected -ne $before.SaclProtected) {throw 'Unexpected owner/group/protection drift'}
+    $raw0=[Security.AccessControl.RawSecurityDescriptor]::new([Convert]::FromBase64String($before.Binary),0)
+    $raw1=[Security.AccessControl.RawSecurityDescriptor]::new([Convert]::FromBase64String($after.Binary),0)
+    function Sacl-Key($raw) {if ($null -eq $raw.SystemAcl) {return 'NULL'};$a=New-Object byte[] $raw.SystemAcl.BinaryLength;$raw.SystemAcl.GetBinaryForm($a,0);return [Convert]::ToBase64String($a)}
+    if ((Sacl-Key $raw0) -cne (Sacl-Key $raw1)) {throw 'Unexpected SACL drift'}
+    $descriptorChanges++
+    Assert-File $w
+    [IO.File]::AppendAllText($w.Path,' EA17 inert drill marker',[Text.UTF8Encoding]::new($false))
+    $changedHash=Hash $w.Path
+    if ($changedHash -eq $w.Baseline.ContentSHA256) {throw 'Content did not change'}
+    $contentChanges++;$changed++
+    Add-Log @{Event='CHANGED';Fixture=$w.Id;ChangedContentSHA256=$changedHash;ChangedDescriptorBase64=$after.Binary}
+  }
+} catch {
+  $errors+= 'Forward: '+$_.Exception.Message
+  try {Add-Log @{Event='FORWARD_ERROR';Message=$_.Exception.Message}}catch{}
+} finally {
+  for ($i=$pending.Count-1;$i -ge 0;$i--) {
+    $w=$pending[$i]
+    try {
+      Assert-File $w
+      # Restore content first while admin access remains available, then restore only DACL.
+      [IO.File]::WriteAllBytes($w.Path,$w.OriginalBytes)
+      Dacl-Only $w.Path $w.Baseline.DescriptorBase64
+      Assert-File $w
+      $a=Descriptor $w.Path
+      if ($a.Binary -cne $w.Baseline.DescriptorBase64 -or $a.Sddl -cne $w.Baseline.Sddl -or $a.Owner -cne $w.Baseline.Owner -or $a.Group -cne $w.Baseline.Group -or $a.DaclProtected -ne $w.Baseline.DaclProtected -or $a.SaclProtected -ne $w.Baseline.SaclProtected -or (Hash $w.Path) -ne $w.Baseline.ContentSHA256) {throw 'Restoration mismatch'}
+      Check-AdminHandle $w.Path
+      $restored++;$restoreOrder+=$w.Id
+      Add-Log @{Event='RESTORED';Fixture=$w.Id;ExactDescriptorMatch=$true;ContentSHA256=$w.Baseline.ContentSHA256;FileIdentityMatch=$true;AdminReadWriteHandle=$true}
+    } catch {
+      $errors+='Restore '+$w.Id+': '+$_.Exception.Message
+      try {Add-Log @{Event='RESTORE_ERROR';Fixture=$w.Id;Message=$_.Exception.Message}}catch{}
+    }
+  }
+}
+$baselineMatch=(Hash $baseline) -eq $expectedB
+$journalMatch=(Hash $oldJournal) -eq $expectedJ
+$reverseMatch=($restoreOrder -join ',') -eq 'INST-02,INST-01'
+$ok=$changed -eq 2 -and $descriptorChanges -eq 2 -and $contentChanges -eq 2 -and $restored -eq 2 -and $errors.Count -eq 0 -and $baselineMatch -and $journalMatch -and $reverseMatch
+$result=if ($ok) {'DRILL_COMPLETE_PENDING_REVIEW'} else {'FAIL_STOP_PRESERVE_JOURNAL'}
+Add-Log @{Event='END';Result=$result;Changed=$changed;Restored=$restored;Errors=$errors;ReverseOrder=$restoreOrder;BaselineMatch=$baselineMatch;OriginalJournalMatch=$journalMatch}
+[pscustomobject]@{Result=$result;Targets=2;DescriptorChanges=$descriptorChanges;ContentChanges=$contentChanges;ExactRestored=$restored;ReverseOrder=($restoreOrder -join ',');ReverseOrderMatch=$reverseMatch;BaselineDigestMatch=$baselineMatch;OriginalJournalDigestMatch=$journalMatch;Unexpected=$errors.Count;Unresolved=$pending.Count-$restored;DrillJournalSHA256=(Hash $drill);AdminIdentityDistinct=$true;Session=(Get-Process -Id $PID).SessionId;OutsideLabAclChanges=0} | Format-List
+if ($errors.Count) {$errors|ForEach-Object {Write-Warning $_}}
+}
