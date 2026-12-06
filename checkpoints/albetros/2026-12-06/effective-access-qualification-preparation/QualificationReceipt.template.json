@@ -1,0 +1,183 @@
+{
+  "scope": "FUTURE_APPROVED_ISOLATED_LAB_ONLY",
+  "base": "9be5fa1197a103c06d2e9977305e94d8f41e59dc",
+  "canonicalSpecGitBlob": "71a37f44a9e1e691ffbdea3a653c431282f0a6e9",
+  "fixtureManifestSha256": null,
+  "approvalReference": null,
+  "labRoot": null,
+  "tokenEvidenceSha256": null,
+  "baselineDescriptorManifestSha256": null,
+  "recoveryJournalSha256": null,
+  "caseResultSchema": {
+    "required": [
+      "caseId",
+      "fixtureId",
+      "utc",
+      "tokenLabel",
+      "sessionLabel",
+      "operation",
+      "requestedAccess",
+      "expected",
+      "observed",
+      "win32ErrorOrException",
+      "evidenceSha256",
+      "result"
+    ],
+    "resultValues": [
+      "PASS",
+      "FAIL",
+      "NOT_READY",
+      "NOT_RUN"
+    ],
+    "rule": "No fabricated results. Missing prerequisites or evidence NOT_READY; unexpected success/failure FAIL; only matched observed result PASS. Keep personal SID values and full ACL descriptors in protected local vault; Git contains redacted summary and hashes."
+  },
+  "cases": [
+    {
+      "caseId": "EA-01",
+      "name": "Lab boundary",
+      "result": "NOT_RUN",
+      "instances": [],
+      "evidenceSha256": null,
+      "notes": ""
+    },
+    {
+      "caseId": "EA-02",
+      "name": "Runtime token",
+      "result": "NOT_RUN",
+      "instances": [],
+      "evidenceSha256": null,
+      "notes": ""
+    },
+    {
+      "caseId": "EA-03",
+      "name": "Protected file access",
+      "result": "NOT_RUN",
+      "instances": [],
+      "evidenceSha256": null,
+      "notes": ""
+    },
+    {
+      "caseId": "EA-04",
+      "name": "Protected namespace",
+      "result": "NOT_RUN",
+      "instances": [],
+      "evidenceSha256": null,
+      "notes": ""
+    },
+    {
+      "caseId": "EA-05",
+      "name": "Staging and rollback isolation",
+      "result": "NOT_RUN",
+      "instances": [],
+      "evidenceSha256": null,
+      "notes": ""
+    },
+    {
+      "caseId": "EA-06",
+      "name": "Preserved files",
+      "result": "NOT_RUN",
+      "instances": [],
+      "evidenceSha256": null,
+      "notes": ""
+    },
+    {
+      "caseId": "EA-07",
+      "name": "Asset and NPC code boundary",
+      "result": "NOT_RUN",
+      "instances": [],
+      "evidenceSha256": null,
+      "notes": ""
+    },
+    {
+      "caseId": "EA-08",
+      "name": "Launcher log existing-file semantics",
+      "result": "NOT_RUN",
+      "instances": [],
+      "evidenceSha256": null,
+      "notes": ""
+    },
+    {
+      "caseId": "EA-09",
+      "name": "Launcher log missing/rotation",
+      "result": "NOT_RUN",
+      "instances": [],
+      "evidenceSha256": null,
+      "notes": ""
+    },
+    {
+      "caseId": "EA-10",
+      "name": "Game diagnostics",
+      "result": "NOT_RUN",
+      "instances": [],
+      "evidenceSha256": null,
+      "notes": ""
+    },
+    {
+      "caseId": "EA-11",
+      "name": "Link/path identity",
+      "result": "NOT_RUN",
+      "instances": [],
+      "evidenceSha256": null,
+      "notes": ""
+    },
+    {
+      "caseId": "EA-12",
+      "name": "Execution policy separation",
+      "result": "NOT_RUN",
+      "instances": [],
+      "evidenceSha256": null,
+      "notes": ""
+    },
+    {
+      "caseId": "EA-13",
+      "name": "LocalStop same identity/session",
+      "result": "NOT_RUN",
+      "instances": [],
+      "evidenceSha256": null,
+      "notes": ""
+    },
+    {
+      "caseId": "EA-14",
+      "name": "LocalStop negative identity/session",
+      "result": "NOT_RUN",
+      "instances": [],
+      "evidenceSha256": null,
+      "notes": ""
+    },
+    {
+      "caseId": "EA-15",
+      "name": "Database/credentials boundary",
+      "result": "NOT_RUN",
+      "instances": [],
+      "evidenceSha256": null,
+      "notes": ""
+    },
+    {
+      "caseId": "EA-16",
+      "name": "Recovery snapshot",
+      "result": "NOT_RUN",
+      "instances": [],
+      "evidenceSha256": null,
+      "notes": ""
+    },
+    {
+      "caseId": "EA-17",
+      "name": "Recovery drill",
+      "result": "NOT_RUN",
+      "instances": [],
+      "evidenceSha256": null,
+      "notes": ""
+    },
+    {
+      "caseId": "EA-18",
+      "name": "Final evidence boundary",
+      "result": "NOT_RUN",
+      "instances": [],
+      "evidenceSha256": null,
+      "notes": ""
+    }
+  ],
+  "liveChanges": 0,
+  "containmentQualified": false,
+  "deploymentAllowed": false
+}

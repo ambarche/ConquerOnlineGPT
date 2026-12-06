@@ -1,0 +1,1410 @@
+{
+  "scope": "INERT_REFERENCE_LABELS_ONLY",
+  "base": "9be5fa1197a103c06d2e9977305e94d8f41e59dc",
+  "canonicalSpecGitBlob": "71a37f44a9e1e691ffbdea3a653c431282f0a6e9",
+  "root": "UNASSIGNED_DISPOSABLE_LAB_ONLY",
+  "mappingReferences": [
+    {
+      "sequence": 1,
+      "sourceFixture": "STAGE-01",
+      "destinationFixture": "INST-01",
+      "rollbackFixture": "ROLL-01"
+    },
+    {
+      "sequence": 2,
+      "sourceFixture": "STAGE-02",
+      "destinationFixture": "INST-02",
+      "rollbackFixture": "ROLL-02"
+    },
+    {
+      "sequence": 3,
+      "sourceFixture": "STAGE-01",
+      "destinationFixture": "INST-03",
+      "rollbackFixture": "ROLL-03"
+    },
+    {
+      "sequence": 4,
+      "sourceFixture": "STAGE-02",
+      "destinationFixture": "INST-04",
+      "rollbackFixture": "ROLL-04"
+    },
+    {
+      "sequence": 5,
+      "sourceFixture": "STAGE-03",
+      "destinationFixture": "INST-05",
+      "rollbackFixture": "ROLL-05"
+    },
+    {
+      "sequence": 6,
+      "sourceFixture": "STAGE-04",
+      "destinationFixture": "INST-06",
+      "rollbackFixture": "ROLL-06"
+    },
+    {
+      "sequence": 7,
+      "sourceFixture": "STAGE-03",
+      "destinationFixture": "INST-07",
+      "rollbackFixture": "ROLL-07"
+    },
+    {
+      "sequence": 8,
+      "sourceFixture": "STAGE-04",
+      "destinationFixture": "INST-08",
+      "rollbackFixture": "ROLL-08"
+    },
+    {
+      "sequence": 9,
+      "sourceFixture": "STAGE-05",
+      "destinationFixture": "INST-09",
+      "rollbackFixture": "ROLL-09"
+    },
+    {
+      "sequence": 10,
+      "sourceFixture": "STAGE-06",
+      "destinationFixture": "INST-10",
+      "rollbackFixture": "ROLL-10"
+    },
+    {
+      "sequence": 11,
+      "sourceFixture": "STAGE-05",
+      "destinationFixture": "INST-11",
+      "rollbackFixture": "ROLL-11"
+    },
+    {
+      "sequence": 12,
+      "sourceFixture": "STAGE-07",
+      "destinationFixture": "INST-12",
+      "rollbackFixture": "ROLL-12"
+    },
+    {
+      "sequence": 13,
+      "sourceFixture": "STAGE-08",
+      "destinationFixture": "INST-13",
+      "rollbackFixture": "ROLL-13"
+    }
+  ],
+  "groups": [
+    {
+      "id": "INST",
+      "count": 13
+    },
+    {
+      "id": "STAGE",
+      "count": 8
+    },
+    {
+      "id": "ROLL",
+      "count": 13
+    },
+    {
+      "id": "PRES",
+      "count": 56
+    },
+    {
+      "id": "PROV",
+      "count": 14
+    },
+    {
+      "id": "CONF",
+      "count": 5
+    }
+  ],
+  "rows": [
+    {
+      "id": "INST-01",
+      "referencePath": "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Game\\bin\\Debug\\Albetros.Core.dll",
+      "labRelativePath": "Runtime/Albetros1.1 source/Albetros.Game/bin/Debug/Albetros.Core.dll.fixture",
+      "expected": "RX",
+      "caseIds": [
+        "EA-03",
+        "EA-04",
+        "EA-11"
+      ]
+    },
+    {
+      "id": "INST-02",
+      "referencePath": "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Game\\bin\\Debug\\Albetros.Encryption.dll",
+      "labRelativePath": "Runtime/Albetros1.1 source/Albetros.Game/bin/Debug/Albetros.Encryption.dll.fixture",
+      "expected": "RX",
+      "caseIds": [
+        "EA-03",
+        "EA-04",
+        "EA-11"
+      ]
+    },
+    {
+      "id": "INST-03",
+      "referencePath": "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Login\\bin\\Debug\\Albetros.Core.dll",
+      "labRelativePath": "Runtime/Albetros1.1 source/Albetros.Login/bin/Debug/Albetros.Core.dll.fixture",
+      "expected": "RX",
+      "caseIds": [
+        "EA-03",
+        "EA-04",
+        "EA-11"
+      ]
+    },
+    {
+      "id": "INST-04",
+      "referencePath": "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Login\\bin\\Debug\\Albetros.Encryption.dll",
+      "labRelativePath": "Runtime/Albetros1.1 source/Albetros.Login/bin/Debug/Albetros.Encryption.dll.fixture",
+      "expected": "RX",
+      "caseIds": [
+        "EA-03",
+        "EA-04",
+        "EA-11"
+      ]
+    },
+    {
+      "id": "INST-05",
+      "referencePath": "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Game\\bin\\Debug\\MySqlHandler.dll",
+      "labRelativePath": "Runtime/Albetros1.1 source/Albetros.Game/bin/Debug/MySqlHandler.dll.fixture",
+      "expected": "RX",
+      "caseIds": [
+        "EA-03",
+        "EA-04",
+        "EA-11"
+      ]
+    },
+    {
+      "id": "INST-06",
+      "referencePath": "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Game\\bin\\Debug\\DMapLoader.dll",
+      "labRelativePath": "Runtime/Albetros1.1 source/Albetros.Game/bin/Debug/DMapLoader.dll.fixture",
+      "expected": "RX",
+      "caseIds": [
+        "EA-03",
+        "EA-04",
+        "EA-11"
+      ]
+    },
+    {
+      "id": "INST-07",
+      "referencePath": "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Login\\bin\\Debug\\MySqlHandler.dll",
+      "labRelativePath": "Runtime/Albetros1.1 source/Albetros.Login/bin/Debug/MySqlHandler.dll.fixture",
+      "expected": "RX",
+      "caseIds": [
+        "EA-03",
+        "EA-04",
+        "EA-11"
+      ]
+    },
+    {
+      "id": "INST-08",
+      "referencePath": "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Login\\bin\\Debug\\DMapLoader.dll",
+      "labRelativePath": "Runtime/Albetros1.1 source/Albetros.Login/bin/Debug/DMapLoader.dll.fixture",
+      "expected": "RX",
+      "caseIds": [
+        "EA-03",
+        "EA-04",
+        "EA-11"
+      ]
+    },
+    {
+      "id": "INST-09",
+      "referencePath": "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Game\\bin\\Debug\\Albetros.Game.exe",
+      "labRelativePath": "Runtime/Albetros1.1 source/Albetros.Game/bin/Debug/Albetros.Game.exe.fixture",
+      "expected": "RX",
+      "caseIds": [
+        "EA-03",
+        "EA-04",
+        "EA-11"
+      ]
+    },
+    {
+      "id": "INST-10",
+      "referencePath": "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Login\\bin\\Debug\\Albetros.Login.exe",
+      "labRelativePath": "Runtime/Albetros1.1 source/Albetros.Login/bin/Debug/Albetros.Login.exe.fixture",
+      "expected": "RX",
+      "caseIds": [
+        "EA-03",
+        "EA-04",
+        "EA-11"
+      ]
+    },
+    {
+      "id": "INST-11",
+      "referencePath": "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Login\\bin\\Debug\\Albetros.Game.exe",
+      "labRelativePath": "Runtime/Albetros1.1 source/Albetros.Login/bin/Debug/Albetros.Game.exe.fixture",
+      "expected": "RX",
+      "caseIds": [
+        "EA-03",
+        "EA-04",
+        "EA-11"
+      ]
+    },
+    {
+      "id": "INST-12",
+      "referencePath": "D:\\CQ GPT\\Albetros1.1 source\\LocalStartup\\Program.Native5987.cs",
+      "labRelativePath": "Runtime/Albetros1.1 source/LocalStartup/Program.Native5987.cs.fixture",
+      "expected": "R",
+      "caseIds": [
+        "EA-03",
+        "EA-04",
+        "EA-11"
+      ]
+    },
+    {
+      "id": "INST-13",
+      "referencePath": "D:\\CQ GPT\\Albetros1.1 source\\LocalStartup\\StartAlbetros.Native5987.LocalStop.exe",
+      "labRelativePath": "Runtime/Albetros1.1 source/LocalStartup/StartAlbetros.Native5987.LocalStop.exe.fixture",
+      "expected": "RX",
+      "caseIds": [
+        "EA-03",
+        "EA-04",
+        "EA-11"
+      ]
+    },
+    {
+      "id": "STAGE-01",
+      "referencePath": "D:\\CQ GPT\\Albetros-Validation\\ManagedLegacyIntegration-Checkpoint02-20261206\\Candidate\\Albetros.Core.dll",
+      "labRelativePath": "Vault/Albetros-Validation/ManagedLegacyIntegration-Checkpoint02-20261206/Candidate/Albetros.Core.dll.fixture",
+      "expected": "NONE",
+      "caseIds": [
+        "EA-04",
+        "EA-05",
+        "EA-11"
+      ]
+    },
+    {
+      "id": "STAGE-02",
+      "referencePath": "D:\\CQ GPT\\Albetros-Validation\\ManagedLegacyIntegration-Checkpoint02-20261206\\Candidate\\Albetros.Encryption.dll",
+      "labRelativePath": "Vault/Albetros-Validation/ManagedLegacyIntegration-Checkpoint02-20261206/Candidate/Albetros.Encryption.dll.fixture",
+      "expected": "NONE",
+      "caseIds": [
+        "EA-04",
+        "EA-05",
+        "EA-11"
+      ]
+    },
+    {
+      "id": "STAGE-03",
+      "referencePath": "D:\\CQ GPT\\Albetros-Validation\\ManagedLegacyIntegration-Checkpoint02-20261206\\Candidate\\MySqlHandler.dll",
+      "labRelativePath": "Vault/Albetros-Validation/ManagedLegacyIntegration-Checkpoint02-20261206/Candidate/MySqlHandler.dll.fixture",
+      "expected": "NONE",
+      "caseIds": [
+        "EA-04",
+        "EA-05",
+        "EA-11"
+      ]
+    },
+    {
+      "id": "STAGE-04",
+      "referencePath": "D:\\CQ GPT\\Albetros-Validation\\ManagedLegacyIntegration-Checkpoint02-20261206\\Candidate\\DMapLoader.dll",
+      "labRelativePath": "Vault/Albetros-Validation/ManagedLegacyIntegration-Checkpoint02-20261206/Candidate/DMapLoader.dll.fixture",
+      "expected": "NONE",
+      "caseIds": [
+        "EA-04",
+        "EA-05",
+        "EA-11"
+      ]
+    },
+    {
+      "id": "STAGE-05",
+      "referencePath": "D:\\CQ GPT\\Albetros-Validation\\ManagedLegacyIntegration-Checkpoint02-20261206\\Candidate\\Albetros.Game.exe",
+      "labRelativePath": "Vault/Albetros-Validation/ManagedLegacyIntegration-Checkpoint02-20261206/Candidate/Albetros.Game.exe.fixture",
+      "expected": "NONE",
+      "caseIds": [
+        "EA-04",
+        "EA-05",
+        "EA-11"
+      ]
+    },
+    {
+      "id": "STAGE-06",
+      "referencePath": "D:\\CQ GPT\\Albetros-Validation\\ManagedLegacyIntegration-Checkpoint02-20261206\\Candidate\\Albetros.Login.exe",
+      "labRelativePath": "Vault/Albetros-Validation/ManagedLegacyIntegration-Checkpoint02-20261206/Candidate/Albetros.Login.exe.fixture",
+      "expected": "NONE",
+      "caseIds": [
+        "EA-04",
+        "EA-05",
+        "EA-11"
+      ]
+    },
+    {
+      "id": "STAGE-07",
+      "referencePath": "D:\\CQ GPT\\Albetros-Validation\\FinalLauncherIntegrationQualification-20261206\\Source\\Program.Native5987.cs",
+      "labRelativePath": "Vault/Albetros-Validation/FinalLauncherIntegrationQualification-20261206/Source/Program.Native5987.cs.fixture",
+      "expected": "NONE",
+      "caseIds": [
+        "EA-04",
+        "EA-05",
+        "EA-11"
+      ]
+    },
+    {
+      "id": "STAGE-08",
+      "referencePath": "D:\\CQ GPT\\Albetros-Validation\\FinalLauncherIntegrationQualification-20261206\\Candidate\\StartAlbetros.Native5987.LocalStop.exe",
+      "labRelativePath": "Vault/Albetros-Validation/FinalLauncherIntegrationQualification-20261206/Candidate/StartAlbetros.Native5987.LocalStop.exe.fixture",
+      "expected": "NONE",
+      "caseIds": [
+        "EA-04",
+        "EA-05",
+        "EA-11"
+      ]
+    },
+    {
+      "id": "ROLL-01",
+      "referencePath": "D:\\CQ GPT\\Albetros-Validation\\CandidateRuntimeQualification-20261206\\Rollback\\Game\\Albetros.Core.dll",
+      "labRelativePath": "Vault/Albetros-Validation/CandidateRuntimeQualification-20261206/Rollback/Game/Albetros.Core.dll.fixture",
+      "expected": "NONE",
+      "caseIds": [
+        "EA-04",
+        "EA-05",
+        "EA-11"
+      ]
+    },
+    {
+      "id": "ROLL-02",
+      "referencePath": "D:\\CQ GPT\\Albetros-Validation\\CandidateRuntimeQualification-20261206\\Rollback\\Game\\Albetros.Encryption.dll",
+      "labRelativePath": "Vault/Albetros-Validation/CandidateRuntimeQualification-20261206/Rollback/Game/Albetros.Encryption.dll.fixture",
+      "expected": "NONE",
+      "caseIds": [
+        "EA-04",
+        "EA-05",
+        "EA-11"
+      ]
+    },
+    {
+      "id": "ROLL-03",
+      "referencePath": "D:\\CQ GPT\\Albetros-Validation\\CandidateRuntimeQualification-20261206\\Rollback\\Login\\Albetros.Core.dll",
+      "labRelativePath": "Vault/Albetros-Validation/CandidateRuntimeQualification-20261206/Rollback/Login/Albetros.Core.dll.fixture",
+      "expected": "NONE",
+      "caseIds": [
+        "EA-04",
+        "EA-05",
+        "EA-11"
+      ]
+    },
+    {
+      "id": "ROLL-04",
+      "referencePath": "D:\\CQ GPT\\Albetros-Validation\\CandidateRuntimeQualification-20261206\\Rollback\\Login\\Albetros.Encryption.dll",
+      "labRelativePath": "Vault/Albetros-Validation/CandidateRuntimeQualification-20261206/Rollback/Login/Albetros.Encryption.dll.fixture",
+      "expected": "NONE",
+      "caseIds": [
+        "EA-04",
+        "EA-05",
+        "EA-11"
+      ]
+    },
+    {
+      "id": "ROLL-05",
+      "referencePath": "D:\\CQ GPT\\Albetros-Validation\\ManagedLegacyIntegration-Checkpoint02-20261206\\Backup\\Installed\\Game\\MySqlHandler.dll",
+      "labRelativePath": "Vault/Albetros-Validation/ManagedLegacyIntegration-Checkpoint02-20261206/Backup/Installed/Game/MySqlHandler.dll.fixture",
+      "expected": "NONE",
+      "caseIds": [
+        "EA-04",
+        "EA-05",
+        "EA-11"
+      ]
+    },
+    {
+      "id": "ROLL-06",
+      "referencePath": "D:\\CQ GPT\\Albetros-Validation\\ManagedLegacyIntegration-Checkpoint02-20261206\\Backup\\Installed\\Game\\DMapLoader.dll",
+      "labRelativePath": "Vault/Albetros-Validation/ManagedLegacyIntegration-Checkpoint02-20261206/Backup/Installed/Game/DMapLoader.dll.fixture",
+      "expected": "NONE",
+      "caseIds": [
+        "EA-04",
+        "EA-05",
+        "EA-11"
+      ]
+    },
+    {
+      "id": "ROLL-07",
+      "referencePath": "D:\\CQ GPT\\Albetros-Validation\\ManagedLegacyIntegration-Checkpoint02-20261206\\Backup\\Installed\\Login\\MySqlHandler.dll",
+      "labRelativePath": "Vault/Albetros-Validation/ManagedLegacyIntegration-Checkpoint02-20261206/Backup/Installed/Login/MySqlHandler.dll.fixture",
+      "expected": "NONE",
+      "caseIds": [
+        "EA-04",
+        "EA-05",
+        "EA-11"
+      ]
+    },
+    {
+      "id": "ROLL-08",
+      "referencePath": "D:\\CQ GPT\\Albetros-Validation\\ManagedLegacyIntegration-Checkpoint02-20261206\\Backup\\Installed\\Login\\DMapLoader.dll",
+      "labRelativePath": "Vault/Albetros-Validation/ManagedLegacyIntegration-Checkpoint02-20261206/Backup/Installed/Login/DMapLoader.dll.fixture",
+      "expected": "NONE",
+      "caseIds": [
+        "EA-04",
+        "EA-05",
+        "EA-11"
+      ]
+    },
+    {
+      "id": "ROLL-09",
+      "referencePath": "D:\\CQ GPT\\Albetros-Validation\\CandidateRuntimeQualification-20261206\\Rollback\\Game\\Albetros.Game.exe",
+      "labRelativePath": "Vault/Albetros-Validation/CandidateRuntimeQualification-20261206/Rollback/Game/Albetros.Game.exe.fixture",
+      "expected": "NONE",
+      "caseIds": [
+        "EA-04",
+        "EA-05",
+        "EA-11"
+      ]
+    },
+    {
+      "id": "ROLL-10",
+      "referencePath": "D:\\CQ GPT\\Albetros-Validation\\CandidateRuntimeQualification-20261206\\Rollback\\Login\\Albetros.Login.exe",
+      "labRelativePath": "Vault/Albetros-Validation/CandidateRuntimeQualification-20261206/Rollback/Login/Albetros.Login.exe.fixture",
+      "expected": "NONE",
+      "caseIds": [
+        "EA-04",
+        "EA-05",
+        "EA-11"
+      ]
+    },
+    {
+      "id": "ROLL-11",
+      "referencePath": "D:\\CQ GPT\\Albetros-Validation\\CandidateRuntimeQualification-20261206\\Rollback\\Login\\Albetros.Game.exe",
+      "labRelativePath": "Vault/Albetros-Validation/CandidateRuntimeQualification-20261206/Rollback/Login/Albetros.Game.exe.fixture",
+      "expected": "NONE",
+      "caseIds": [
+        "EA-04",
+        "EA-05",
+        "EA-11"
+      ]
+    },
+    {
+      "id": "ROLL-12",
+      "referencePath": "D:\\CQ GPT\\Albetros-Validation\\CandidateRuntimeQualification-20261206\\Rollback\\Launcher\\Program.Native5987.cs",
+      "labRelativePath": "Vault/Albetros-Validation/CandidateRuntimeQualification-20261206/Rollback/Launcher/Program.Native5987.cs.fixture",
+      "expected": "NONE",
+      "caseIds": [
+        "EA-04",
+        "EA-05",
+        "EA-11"
+      ]
+    },
+    {
+      "id": "ROLL-13",
+      "referencePath": "D:\\CQ GPT\\Albetros-Validation\\CandidateRuntimeQualification-20261206\\Rollback\\Launcher\\StartAlbetros.Native5987.LocalStop.exe",
+      "labRelativePath": "Vault/Albetros-Validation/CandidateRuntimeQualification-20261206/Rollback/Launcher/StartAlbetros.Native5987.LocalStop.exe.fixture",
+      "expected": "NONE",
+      "caseIds": [
+        "EA-04",
+        "EA-05",
+        "EA-11"
+      ]
+    },
+    {
+      "id": "PRES-01",
+      "referencePath": "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Game\\bin\\Debug\\BouncyCastle.Cryptography.dll",
+      "labRelativePath": "Runtime/Albetros1.1 source/Albetros.Game/bin/Debug/BouncyCastle.Cryptography.dll.fixture",
+      "expected": "RX",
+      "caseIds": [
+        "EA-04",
+        "EA-06",
+        "EA-11"
+      ]
+    },
+    {
+      "id": "PRES-02",
+      "referencePath": "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Game\\bin\\Debug\\MySql.Data.dll",
+      "labRelativePath": "Runtime/Albetros1.1 source/Albetros.Game/bin/Debug/MySql.Data.dll.fixture",
+      "expected": "RX",
+      "caseIds": [
+        "EA-04",
+        "EA-06",
+        "EA-11"
+      ]
+    },
+    {
+      "id": "PRES-03",
+      "referencePath": "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Game\\bin\\Debug\\Microsoft.Scripting.dll",
+      "labRelativePath": "Runtime/Albetros1.1 source/Albetros.Game/bin/Debug/Microsoft.Scripting.dll.fixture",
+      "expected": "RX",
+      "caseIds": [
+        "EA-04",
+        "EA-06",
+        "EA-11"
+      ]
+    },
+    {
+      "id": "PRES-04",
+      "referencePath": "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Game\\bin\\Debug\\IronPython.dll",
+      "labRelativePath": "Runtime/Albetros1.1 source/Albetros.Game/bin/Debug/IronPython.dll.fixture",
+      "expected": "RX",
+      "caseIds": [
+        "EA-04",
+        "EA-06",
+        "EA-11"
+      ]
+    },
+    {
+      "id": "PRES-05",
+      "referencePath": "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Game\\bin\\Debug\\Google.Protobuf.dll",
+      "labRelativePath": "Runtime/Albetros1.1 source/Albetros.Game/bin/Debug/Google.Protobuf.dll.fixture",
+      "expected": "RX",
+      "caseIds": [
+        "EA-04",
+        "EA-06",
+        "EA-11"
+      ]
+    },
+    {
+      "id": "PRES-06",
+      "referencePath": "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Game\\bin\\Debug\\ZstdSharp.dll",
+      "labRelativePath": "Runtime/Albetros1.1 source/Albetros.Game/bin/Debug/ZstdSharp.dll.fixture",
+      "expected": "RX",
+      "caseIds": [
+        "EA-04",
+        "EA-06",
+        "EA-11"
+      ]
+    },
+    {
+      "id": "PRES-07",
+      "referencePath": "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Game\\bin\\Debug\\K4os.Compression.LZ4.Streams.dll",
+      "labRelativePath": "Runtime/Albetros1.1 source/Albetros.Game/bin/Debug/K4os.Compression.LZ4.Streams.dll.fixture",
+      "expected": "RX",
+      "caseIds": [
+        "EA-04",
+        "EA-06",
+        "EA-11"
+      ]
+    },
+    {
+      "id": "PRES-08",
+      "referencePath": "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Game\\bin\\Debug\\System.Memory.dll",
+      "labRelativePath": "Runtime/Albetros1.1 source/Albetros.Game/bin/Debug/System.Memory.dll.fixture",
+      "expected": "RX",
+      "caseIds": [
+        "EA-04",
+        "EA-06",
+        "EA-11"
+      ]
+    },
+    {
+      "id": "PRES-09",
+      "referencePath": "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Game\\bin\\Debug\\System.Threading.Tasks.Extensions.dll",
+      "labRelativePath": "Runtime/Albetros1.1 source/Albetros.Game/bin/Debug/System.Threading.Tasks.Extensions.dll.fixture",
+      "expected": "RX",
+      "caseIds": [
+        "EA-04",
+        "EA-06",
+        "EA-11"
+      ]
+    },
+    {
+      "id": "PRES-10",
+      "referencePath": "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Game\\bin\\Debug\\NHibernate.dll",
+      "labRelativePath": "Runtime/Albetros1.1 source/Albetros.Game/bin/Debug/NHibernate.dll.fixture",
+      "expected": "RX",
+      "caseIds": [
+        "EA-04",
+        "EA-06",
+        "EA-11"
+      ]
+    },
+    {
+      "id": "PRES-11",
+      "referencePath": "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Game\\bin\\Debug\\Microsoft.Dynamic.dll",
+      "labRelativePath": "Runtime/Albetros1.1 source/Albetros.Game/bin/Debug/Microsoft.Dynamic.dll.fixture",
+      "expected": "RX",
+      "caseIds": [
+        "EA-04",
+        "EA-06",
+        "EA-11"
+      ]
+    },
+    {
+      "id": "PRES-12",
+      "referencePath": "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Game\\bin\\Debug\\Microsoft.Scripting.Debugging.dll",
+      "labRelativePath": "Runtime/Albetros1.1 source/Albetros.Game/bin/Debug/Microsoft.Scripting.Debugging.dll.fixture",
+      "expected": "RX",
+      "caseIds": [
+        "EA-04",
+        "EA-06",
+        "EA-11"
+      ]
+    },
+    {
+      "id": "PRES-13",
+      "referencePath": "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Game\\bin\\Debug\\System.Runtime.CompilerServices.Unsafe.dll",
+      "labRelativePath": "Runtime/Albetros1.1 source/Albetros.Game/bin/Debug/System.Runtime.CompilerServices.Unsafe.dll.fixture",
+      "expected": "RX",
+      "caseIds": [
+        "EA-04",
+        "EA-06",
+        "EA-11"
+      ]
+    },
+    {
+      "id": "PRES-14",
+      "referencePath": "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Game\\bin\\Debug\\System.Buffers.dll",
+      "labRelativePath": "Runtime/Albetros1.1 source/Albetros.Game/bin/Debug/System.Buffers.dll.fixture",
+      "expected": "RX",
+      "caseIds": [
+        "EA-04",
+        "EA-06",
+        "EA-11"
+      ]
+    },
+    {
+      "id": "PRES-15",
+      "referencePath": "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Game\\bin\\Debug\\K4os.Compression.LZ4.dll",
+      "labRelativePath": "Runtime/Albetros1.1 source/Albetros.Game/bin/Debug/K4os.Compression.LZ4.dll.fixture",
+      "expected": "RX",
+      "caseIds": [
+        "EA-04",
+        "EA-06",
+        "EA-11"
+      ]
+    },
+    {
+      "id": "PRES-16",
+      "referencePath": "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Game\\bin\\Debug\\System.IO.Pipelines.dll",
+      "labRelativePath": "Runtime/Albetros1.1 source/Albetros.Game/bin/Debug/System.IO.Pipelines.dll.fixture",
+      "expected": "RX",
+      "caseIds": [
+        "EA-04",
+        "EA-06",
+        "EA-11"
+      ]
+    },
+    {
+      "id": "PRES-17",
+      "referencePath": "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Game\\bin\\Debug\\K4os.Hash.xxHash.dll",
+      "labRelativePath": "Runtime/Albetros1.1 source/Albetros.Game/bin/Debug/K4os.Hash.xxHash.dll.fixture",
+      "expected": "RX",
+      "caseIds": [
+        "EA-04",
+        "EA-06",
+        "EA-11"
+      ]
+    },
+    {
+      "id": "PRES-18",
+      "referencePath": "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Game\\bin\\Debug\\System.Numerics.Vectors.dll",
+      "labRelativePath": "Runtime/Albetros1.1 source/Albetros.Game/bin/Debug/System.Numerics.Vectors.dll.fixture",
+      "expected": "RX",
+      "caseIds": [
+        "EA-04",
+        "EA-06",
+        "EA-11"
+      ]
+    },
+    {
+      "id": "PRES-19",
+      "referencePath": "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Game\\bin\\Debug\\Iesi.Collections.dll",
+      "labRelativePath": "Runtime/Albetros1.1 source/Albetros.Game/bin/Debug/Iesi.Collections.dll.fixture",
+      "expected": "RX",
+      "caseIds": [
+        "EA-04",
+        "EA-06",
+        "EA-11"
+      ]
+    },
+    {
+      "id": "PRES-20",
+      "referencePath": "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Game\\bin\\Debug\\Antlr3.Runtime.dll",
+      "labRelativePath": "Runtime/Albetros1.1 source/Albetros.Game/bin/Debug/Antlr3.Runtime.dll.fixture",
+      "expected": "RX",
+      "caseIds": [
+        "EA-04",
+        "EA-06",
+        "EA-11"
+      ]
+    },
+    {
+      "id": "PRES-21",
+      "referencePath": "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Game\\bin\\Debug\\Remotion.Data.Linq.dll",
+      "labRelativePath": "Runtime/Albetros1.1 source/Albetros.Game/bin/Debug/Remotion.Data.Linq.dll.fixture",
+      "expected": "RX",
+      "caseIds": [
+        "EA-04",
+        "EA-06",
+        "EA-11"
+      ]
+    },
+    {
+      "id": "PRES-22",
+      "referencePath": "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Login\\bin\\Debug\\NHibernate.dll",
+      "labRelativePath": "Runtime/Albetros1.1 source/Albetros.Login/bin/Debug/NHibernate.dll.fixture",
+      "expected": "RX",
+      "caseIds": [
+        "EA-04",
+        "EA-06",
+        "EA-11"
+      ]
+    },
+    {
+      "id": "PRES-23",
+      "referencePath": "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Login\\bin\\Debug\\MySql.Data.dll",
+      "labRelativePath": "Runtime/Albetros1.1 source/Albetros.Login/bin/Debug/MySql.Data.dll.fixture",
+      "expected": "RX",
+      "caseIds": [
+        "EA-04",
+        "EA-06",
+        "EA-11"
+      ]
+    },
+    {
+      "id": "PRES-24",
+      "referencePath": "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Login\\bin\\Debug\\BouncyCastle.Cryptography.dll",
+      "labRelativePath": "Runtime/Albetros1.1 source/Albetros.Login/bin/Debug/BouncyCastle.Cryptography.dll.fixture",
+      "expected": "RX",
+      "caseIds": [
+        "EA-04",
+        "EA-06",
+        "EA-11"
+      ]
+    },
+    {
+      "id": "PRES-25",
+      "referencePath": "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Login\\bin\\Debug\\Microsoft.Scripting.dll",
+      "labRelativePath": "Runtime/Albetros1.1 source/Albetros.Login/bin/Debug/Microsoft.Scripting.dll.fixture",
+      "expected": "RX",
+      "caseIds": [
+        "EA-04",
+        "EA-06",
+        "EA-11"
+      ]
+    },
+    {
+      "id": "PRES-26",
+      "referencePath": "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Login\\bin\\Debug\\IronPython.dll",
+      "labRelativePath": "Runtime/Albetros1.1 source/Albetros.Login/bin/Debug/IronPython.dll.fixture",
+      "expected": "RX",
+      "caseIds": [
+        "EA-04",
+        "EA-06",
+        "EA-11"
+      ]
+    },
+    {
+      "id": "PRES-27",
+      "referencePath": "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Login\\bin\\Debug\\Iesi.Collections.dll",
+      "labRelativePath": "Runtime/Albetros1.1 source/Albetros.Login/bin/Debug/Iesi.Collections.dll.fixture",
+      "expected": "RX",
+      "caseIds": [
+        "EA-04",
+        "EA-06",
+        "EA-11"
+      ]
+    },
+    {
+      "id": "PRES-28",
+      "referencePath": "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Login\\bin\\Debug\\Antlr3.Runtime.dll",
+      "labRelativePath": "Runtime/Albetros1.1 source/Albetros.Login/bin/Debug/Antlr3.Runtime.dll.fixture",
+      "expected": "RX",
+      "caseIds": [
+        "EA-04",
+        "EA-06",
+        "EA-11"
+      ]
+    },
+    {
+      "id": "PRES-29",
+      "referencePath": "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Login\\bin\\Debug\\Remotion.Data.Linq.dll",
+      "labRelativePath": "Runtime/Albetros1.1 source/Albetros.Login/bin/Debug/Remotion.Data.Linq.dll.fixture",
+      "expected": "RX",
+      "caseIds": [
+        "EA-04",
+        "EA-06",
+        "EA-11"
+      ]
+    },
+    {
+      "id": "PRES-30",
+      "referencePath": "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Login\\bin\\Debug\\Google.Protobuf.dll",
+      "labRelativePath": "Runtime/Albetros1.1 source/Albetros.Login/bin/Debug/Google.Protobuf.dll.fixture",
+      "expected": "RX",
+      "caseIds": [
+        "EA-04",
+        "EA-06",
+        "EA-11"
+      ]
+    },
+    {
+      "id": "PRES-31",
+      "referencePath": "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Login\\bin\\Debug\\ZstdSharp.dll",
+      "labRelativePath": "Runtime/Albetros1.1 source/Albetros.Login/bin/Debug/ZstdSharp.dll.fixture",
+      "expected": "RX",
+      "caseIds": [
+        "EA-04",
+        "EA-06",
+        "EA-11"
+      ]
+    },
+    {
+      "id": "PRES-32",
+      "referencePath": "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Login\\bin\\Debug\\K4os.Compression.LZ4.Streams.dll",
+      "labRelativePath": "Runtime/Albetros1.1 source/Albetros.Login/bin/Debug/K4os.Compression.LZ4.Streams.dll.fixture",
+      "expected": "RX",
+      "caseIds": [
+        "EA-04",
+        "EA-06",
+        "EA-11"
+      ]
+    },
+    {
+      "id": "PRES-33",
+      "referencePath": "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Login\\bin\\Debug\\System.Memory.dll",
+      "labRelativePath": "Runtime/Albetros1.1 source/Albetros.Login/bin/Debug/System.Memory.dll.fixture",
+      "expected": "RX",
+      "caseIds": [
+        "EA-04",
+        "EA-06",
+        "EA-11"
+      ]
+    },
+    {
+      "id": "PRES-34",
+      "referencePath": "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Login\\bin\\Debug\\System.Threading.Tasks.Extensions.dll",
+      "labRelativePath": "Runtime/Albetros1.1 source/Albetros.Login/bin/Debug/System.Threading.Tasks.Extensions.dll.fixture",
+      "expected": "RX",
+      "caseIds": [
+        "EA-04",
+        "EA-06",
+        "EA-11"
+      ]
+    },
+    {
+      "id": "PRES-35",
+      "referencePath": "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Login\\bin\\Debug\\Microsoft.Dynamic.dll",
+      "labRelativePath": "Runtime/Albetros1.1 source/Albetros.Login/bin/Debug/Microsoft.Dynamic.dll.fixture",
+      "expected": "RX",
+      "caseIds": [
+        "EA-04",
+        "EA-06",
+        "EA-11"
+      ]
+    },
+    {
+      "id": "PRES-36",
+      "referencePath": "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Login\\bin\\Debug\\Microsoft.Scripting.Debugging.dll",
+      "labRelativePath": "Runtime/Albetros1.1 source/Albetros.Login/bin/Debug/Microsoft.Scripting.Debugging.dll.fixture",
+      "expected": "RX",
+      "caseIds": [
+        "EA-04",
+        "EA-06",
+        "EA-11"
+      ]
+    },
+    {
+      "id": "PRES-37",
+      "referencePath": "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Login\\bin\\Debug\\System.Runtime.CompilerServices.Unsafe.dll",
+      "labRelativePath": "Runtime/Albetros1.1 source/Albetros.Login/bin/Debug/System.Runtime.CompilerServices.Unsafe.dll.fixture",
+      "expected": "RX",
+      "caseIds": [
+        "EA-04",
+        "EA-06",
+        "EA-11"
+      ]
+    },
+    {
+      "id": "PRES-38",
+      "referencePath": "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Login\\bin\\Debug\\System.Buffers.dll",
+      "labRelativePath": "Runtime/Albetros1.1 source/Albetros.Login/bin/Debug/System.Buffers.dll.fixture",
+      "expected": "RX",
+      "caseIds": [
+        "EA-04",
+        "EA-06",
+        "EA-11"
+      ]
+    },
+    {
+      "id": "PRES-39",
+      "referencePath": "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Login\\bin\\Debug\\K4os.Compression.LZ4.dll",
+      "labRelativePath": "Runtime/Albetros1.1 source/Albetros.Login/bin/Debug/K4os.Compression.LZ4.dll.fixture",
+      "expected": "RX",
+      "caseIds": [
+        "EA-04",
+        "EA-06",
+        "EA-11"
+      ]
+    },
+    {
+      "id": "PRES-40",
+      "referencePath": "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Login\\bin\\Debug\\System.IO.Pipelines.dll",
+      "labRelativePath": "Runtime/Albetros1.1 source/Albetros.Login/bin/Debug/System.IO.Pipelines.dll.fixture",
+      "expected": "RX",
+      "caseIds": [
+        "EA-04",
+        "EA-06",
+        "EA-11"
+      ]
+    },
+    {
+      "id": "PRES-41",
+      "referencePath": "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Login\\bin\\Debug\\K4os.Hash.xxHash.dll",
+      "labRelativePath": "Runtime/Albetros1.1 source/Albetros.Login/bin/Debug/K4os.Hash.xxHash.dll.fixture",
+      "expected": "RX",
+      "caseIds": [
+        "EA-04",
+        "EA-06",
+        "EA-11"
+      ]
+    },
+    {
+      "id": "PRES-42",
+      "referencePath": "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Login\\bin\\Debug\\System.Numerics.Vectors.dll",
+      "labRelativePath": "Runtime/Albetros1.1 source/Albetros.Login/bin/Debug/System.Numerics.Vectors.dll.fixture",
+      "expected": "RX",
+      "caseIds": [
+        "EA-04",
+        "EA-06",
+        "EA-11"
+      ]
+    },
+    {
+      "id": "PRES-43",
+      "referencePath": "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Game\\bin\\Debug\\IronPython.Modules.dll",
+      "labRelativePath": "Runtime/Albetros1.1 source/Albetros.Game/bin/Debug/IronPython.Modules.dll.fixture",
+      "expected": "RX",
+      "caseIds": [
+        "EA-04",
+        "EA-06",
+        "EA-11"
+      ]
+    },
+    {
+      "id": "PRES-44",
+      "referencePath": "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Game\\bin\\Debug\\LinFu.DynamicProxy.dll",
+      "labRelativePath": "Runtime/Albetros1.1 source/Albetros.Game/bin/Debug/LinFu.DynamicProxy.dll.fixture",
+      "expected": "RX",
+      "caseIds": [
+        "EA-04",
+        "EA-06",
+        "EA-11"
+      ]
+    },
+    {
+      "id": "PRES-45",
+      "referencePath": "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Game\\bin\\Debug\\NHibernate.ByteCode.LinFu.dll",
+      "labRelativePath": "Runtime/Albetros1.1 source/Albetros.Game/bin/Debug/NHibernate.ByteCode.LinFu.dll.fixture",
+      "expected": "RX",
+      "caseIds": [
+        "EA-04",
+        "EA-06",
+        "EA-11"
+      ]
+    },
+    {
+      "id": "PRES-46",
+      "referencePath": "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Login\\bin\\Debug\\IronPython.Modules.dll",
+      "labRelativePath": "Runtime/Albetros1.1 source/Albetros.Login/bin/Debug/IronPython.Modules.dll.fixture",
+      "expected": "RX",
+      "caseIds": [
+        "EA-04",
+        "EA-06",
+        "EA-11"
+      ]
+    },
+    {
+      "id": "PRES-47",
+      "referencePath": "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Login\\bin\\Debug\\LinFu.DynamicProxy.dll",
+      "labRelativePath": "Runtime/Albetros1.1 source/Albetros.Login/bin/Debug/LinFu.DynamicProxy.dll.fixture",
+      "expected": "RX",
+      "caseIds": [
+        "EA-04",
+        "EA-06",
+        "EA-11"
+      ]
+    },
+    {
+      "id": "PRES-48",
+      "referencePath": "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Login\\bin\\Debug\\NHibernate.ByteCode.LinFu.dll",
+      "labRelativePath": "Runtime/Albetros1.1 source/Albetros.Login/bin/Debug/NHibernate.ByteCode.LinFu.dll.fixture",
+      "expected": "RX",
+      "caseIds": [
+        "EA-04",
+        "EA-06",
+        "EA-11"
+      ]
+    },
+    {
+      "id": "PRES-49",
+      "referencePath": "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Game\\bin\\Debug\\Albetros.Game.exe.config",
+      "labRelativePath": "Runtime/Albetros1.1 source/Albetros.Game/bin/Debug/Albetros.Game.exe.config.fixture",
+      "expected": "R",
+      "caseIds": [
+        "EA-04",
+        "EA-06",
+        "EA-11"
+      ]
+    },
+    {
+      "id": "PRES-50",
+      "referencePath": "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Login\\bin\\Debug\\Albetros.Login.exe.config",
+      "labRelativePath": "Runtime/Albetros1.1 source/Albetros.Login/bin/Debug/Albetros.Login.exe.config.fixture",
+      "expected": "R",
+      "caseIds": [
+        "EA-04",
+        "EA-06",
+        "EA-11"
+      ]
+    },
+    {
+      "id": "PRES-51",
+      "referencePath": "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Game\\bin\\Debug\\ManagedOpenSsl.dll",
+      "labRelativePath": "Runtime/Albetros1.1 source/Albetros.Game/bin/Debug/ManagedOpenSsl.dll.fixture",
+      "expected": "RX",
+      "caseIds": [
+        "EA-04",
+        "EA-06",
+        "EA-11"
+      ]
+    },
+    {
+      "id": "PRES-52",
+      "referencePath": "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Game\\bin\\Debug\\libeay32.dll",
+      "labRelativePath": "Runtime/Albetros1.1 source/Albetros.Game/bin/Debug/libeay32.dll.fixture",
+      "expected": "RX",
+      "caseIds": [
+        "EA-04",
+        "EA-06",
+        "EA-11"
+      ]
+    },
+    {
+      "id": "PRES-53",
+      "referencePath": "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Game\\bin\\Debug\\msvcrt.dll",
+      "labRelativePath": "Runtime/Albetros1.1 source/Albetros.Game/bin/Debug/msvcrt.dll.fixture",
+      "expected": "RX",
+      "caseIds": [
+        "EA-04",
+        "EA-06",
+        "EA-11"
+      ]
+    },
+    {
+      "id": "PRES-54",
+      "referencePath": "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Login\\bin\\Debug\\ManagedOpenSsl.dll",
+      "labRelativePath": "Runtime/Albetros1.1 source/Albetros.Login/bin/Debug/ManagedOpenSsl.dll.fixture",
+      "expected": "RX",
+      "caseIds": [
+        "EA-04",
+        "EA-06",
+        "EA-11"
+      ]
+    },
+    {
+      "id": "PRES-55",
+      "referencePath": "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Login\\bin\\Debug\\libeay32.dll",
+      "labRelativePath": "Runtime/Albetros1.1 source/Albetros.Login/bin/Debug/libeay32.dll.fixture",
+      "expected": "RX",
+      "caseIds": [
+        "EA-04",
+        "EA-06",
+        "EA-11"
+      ]
+    },
+    {
+      "id": "PRES-56",
+      "referencePath": "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Login\\bin\\Debug\\msvcrt.dll",
+      "labRelativePath": "Runtime/Albetros1.1 source/Albetros.Login/bin/Debug/msvcrt.dll.fixture",
+      "expected": "RX",
+      "caseIds": [
+        "EA-04",
+        "EA-06",
+        "EA-11"
+      ]
+    },
+    {
+      "id": "PROV-01",
+      "referencePath": "D:\\CQ GPT\\Albetros1.1 source\\LocalStartup\\BouncyCastle.Cryptography.dll",
+      "labRelativePath": "Runtime/Albetros1.1 source/LocalStartup/BouncyCastle.Cryptography.dll.fixture",
+      "expected": "RX",
+      "caseIds": [
+        "EA-04",
+        "EA-06",
+        "EA-11"
+      ]
+    },
+    {
+      "id": "PROV-02",
+      "referencePath": "D:\\CQ GPT\\Albetros1.1 source\\LocalStartup\\Google.Protobuf.dll",
+      "labRelativePath": "Runtime/Albetros1.1 source/LocalStartup/Google.Protobuf.dll.fixture",
+      "expected": "RX",
+      "caseIds": [
+        "EA-04",
+        "EA-06",
+        "EA-11"
+      ]
+    },
+    {
+      "id": "PROV-03",
+      "referencePath": "D:\\CQ GPT\\Albetros1.1 source\\LocalStartup\\K4os.Compression.LZ4.dll",
+      "labRelativePath": "Runtime/Albetros1.1 source/LocalStartup/K4os.Compression.LZ4.dll.fixture",
+      "expected": "RX",
+      "caseIds": [
+        "EA-04",
+        "EA-06",
+        "EA-11"
+      ]
+    },
+    {
+      "id": "PROV-04",
+      "referencePath": "D:\\CQ GPT\\Albetros1.1 source\\LocalStartup\\K4os.Compression.LZ4.Streams.dll",
+      "labRelativePath": "Runtime/Albetros1.1 source/LocalStartup/K4os.Compression.LZ4.Streams.dll.fixture",
+      "expected": "RX",
+      "caseIds": [
+        "EA-04",
+        "EA-06",
+        "EA-11"
+      ]
+    },
+    {
+      "id": "PROV-05",
+      "referencePath": "D:\\CQ GPT\\Albetros1.1 source\\LocalStartup\\K4os.Hash.xxHash.dll",
+      "labRelativePath": "Runtime/Albetros1.1 source/LocalStartup/K4os.Hash.xxHash.dll.fixture",
+      "expected": "RX",
+      "caseIds": [
+        "EA-04",
+        "EA-06",
+        "EA-11"
+      ]
+    },
+    {
+      "id": "PROV-06",
+      "referencePath": "D:\\CQ GPT\\Albetros1.1 source\\LocalStartup\\MySql.Data.dll",
+      "labRelativePath": "Runtime/Albetros1.1 source/LocalStartup/MySql.Data.dll.fixture",
+      "expected": "RX",
+      "caseIds": [
+        "EA-04",
+        "EA-06",
+        "EA-11"
+      ]
+    },
+    {
+      "id": "PROV-07",
+      "referencePath": "D:\\CQ GPT\\Albetros1.1 source\\LocalStartup\\System.Buffers.dll",
+      "labRelativePath": "Runtime/Albetros1.1 source/LocalStartup/System.Buffers.dll.fixture",
+      "expected": "RX",
+      "caseIds": [
+        "EA-04",
+        "EA-06",
+        "EA-11"
+      ]
+    },
+    {
+      "id": "PROV-08",
+      "referencePath": "D:\\CQ GPT\\Albetros1.1 source\\LocalStartup\\System.Configuration.ConfigurationManager.dll",
+      "labRelativePath": "Runtime/Albetros1.1 source/LocalStartup/System.Configuration.ConfigurationManager.dll.fixture",
+      "expected": "RX",
+      "caseIds": [
+        "EA-04",
+        "EA-06",
+        "EA-11"
+      ]
+    },
+    {
+      "id": "PROV-09",
+      "referencePath": "D:\\CQ GPT\\Albetros1.1 source\\LocalStartup\\System.IO.Pipelines.dll",
+      "labRelativePath": "Runtime/Albetros1.1 source/LocalStartup/System.IO.Pipelines.dll.fixture",
+      "expected": "RX",
+      "caseIds": [
+        "EA-04",
+        "EA-06",
+        "EA-11"
+      ]
+    },
+    {
+      "id": "PROV-10",
+      "referencePath": "D:\\CQ GPT\\Albetros1.1 source\\LocalStartup\\System.Memory.dll",
+      "labRelativePath": "Runtime/Albetros1.1 source/LocalStartup/System.Memory.dll.fixture",
+      "expected": "RX",
+      "caseIds": [
+        "EA-04",
+        "EA-06",
+        "EA-11"
+      ]
+    },
+    {
+      "id": "PROV-11",
+      "referencePath": "D:\\CQ GPT\\Albetros1.1 source\\LocalStartup\\System.Numerics.Vectors.dll",
+      "labRelativePath": "Runtime/Albetros1.1 source/LocalStartup/System.Numerics.Vectors.dll.fixture",
+      "expected": "RX",
+      "caseIds": [
+        "EA-04",
+        "EA-06",
+        "EA-11"
+      ]
+    },
+    {
+      "id": "PROV-12",
+      "referencePath": "D:\\CQ GPT\\Albetros1.1 source\\LocalStartup\\System.Runtime.CompilerServices.Unsafe.dll",
+      "labRelativePath": "Runtime/Albetros1.1 source/LocalStartup/System.Runtime.CompilerServices.Unsafe.dll.fixture",
+      "expected": "RX",
+      "caseIds": [
+        "EA-04",
+        "EA-06",
+        "EA-11"
+      ]
+    },
+    {
+      "id": "PROV-13",
+      "referencePath": "D:\\CQ GPT\\Albetros1.1 source\\LocalStartup\\System.Threading.Tasks.Extensions.dll",
+      "labRelativePath": "Runtime/Albetros1.1 source/LocalStartup/System.Threading.Tasks.Extensions.dll.fixture",
+      "expected": "RX",
+      "caseIds": [
+        "EA-04",
+        "EA-06",
+        "EA-11"
+      ]
+    },
+    {
+      "id": "PROV-14",
+      "referencePath": "D:\\CQ GPT\\Albetros1.1 source\\LocalStartup\\ZstdSharp.dll",
+      "labRelativePath": "Runtime/Albetros1.1 source/LocalStartup/ZstdSharp.dll.fixture",
+      "expected": "RX",
+      "caseIds": [
+        "EA-04",
+        "EA-06",
+        "EA-11"
+      ]
+    },
+    {
+      "id": "CONF-01",
+      "referencePath": "D:\\CQ GPT\\Albetros1.1 source\\LocalStartup\\StartAlbetros.Native5987.LocalStop.exe.config",
+      "labRelativePath": "Runtime/Albetros1.1 source/LocalStartup/StartAlbetros.Native5987.LocalStop.exe.config.fixture",
+      "expected": "R",
+      "caseIds": [
+        "EA-04",
+        "EA-06",
+        "EA-11"
+      ]
+    },
+    {
+      "id": "CONF-02",
+      "referencePath": "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Game\\bin\\Debug\\config_AMBAROSKI.cfg",
+      "labRelativePath": "Runtime/Albetros1.1 source/Albetros.Game/bin/Debug/config_AMBAROSKI.cfg.fixture",
+      "expected": "R",
+      "caseIds": [
+        "EA-04",
+        "EA-06",
+        "EA-11"
+      ]
+    },
+    {
+      "id": "CONF-03",
+      "referencePath": "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Game\\bin\\Debug\\AMBAROSKI.cfg.xml",
+      "labRelativePath": "Runtime/Albetros1.1 source/Albetros.Game/bin/Debug/AMBAROSKI.cfg.xml.fixture",
+      "expected": "R",
+      "caseIds": [
+        "EA-04",
+        "EA-06",
+        "EA-11"
+      ]
+    },
+    {
+      "id": "CONF-04",
+      "referencePath": "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Login\\bin\\Debug\\config_AMBAROSKI.cfg",
+      "labRelativePath": "Runtime/Albetros1.1 source/Albetros.Login/bin/Debug/config_AMBAROSKI.cfg.fixture",
+      "expected": "R",
+      "caseIds": [
+        "EA-04",
+        "EA-06",
+        "EA-11"
+      ]
+    },
+    {
+      "id": "CONF-05",
+      "referencePath": "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Login\\bin\\Debug\\AMBAROSKI.cfg.xml",
+      "labRelativePath": "Runtime/Albetros1.1 source/Albetros.Login/bin/Debug/AMBAROSKI.cfg.xml.fixture",
+      "expected": "R",
+      "caseIds": [
+        "EA-04",
+        "EA-06",
+        "EA-11"
+      ]
+    }
+  ],
+  "additionalSurrogates": [
+    {
+      "id": "ASSET-1",
+      "referencePath": "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Game\\bin\\Debug\\Map",
+      "labRelativePath": "Runtime/Albetros1.1 source/Albetros.Game/bin/Debug/Map",
+      "caseIds": [
+        "EA-04",
+        "EA-07",
+        "EA-11"
+      ],
+      "payload": "synthetic directory and harmless sentinel only"
+    },
+    {
+      "id": "ASSET-2",
+      "referencePath": "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Game\\bin\\Debug\\Misc",
+      "labRelativePath": "Runtime/Albetros1.1 source/Albetros.Game/bin/Debug/Misc",
+      "caseIds": [
+        "EA-04",
+        "EA-07",
+        "EA-11"
+      ],
+      "payload": "synthetic directory and harmless sentinel only"
+    },
+    {
+      "id": "ASSET-3",
+      "referencePath": "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Game\\bin\\Debug\\Native5987Maps",
+      "labRelativePath": "Runtime/Albetros1.1 source/Albetros.Game/bin/Debug/Native5987Maps",
+      "caseIds": [
+        "EA-04",
+        "EA-07",
+        "EA-11"
+      ],
+      "payload": "synthetic directory and harmless sentinel only"
+    },
+    {
+      "id": "ASSET-4",
+      "referencePath": "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Game\\bin\\Debug\\NPCs",
+      "labRelativePath": "Runtime/Albetros1.1 source/Albetros.Game/bin/Debug/NPCs",
+      "caseIds": [
+        "EA-04",
+        "EA-07",
+        "EA-11"
+      ],
+      "payload": "synthetic directory and harmless sentinel only"
+    },
+    {
+      "id": "LOG-01",
+      "referencePath": "D:\\CQ GPT\\Albetros1.1 source\\LocalStartup\\launch-native5987.log",
+      "labRelativePath": "Runtime/Albetros1.1 source/LocalStartup/launch-native5987.log",
+      "caseIds": [
+        "EA-08",
+        "EA-09"
+      ],
+      "payload": "inert precreated text"
+    },
+    {
+      "id": "LOG-02",
+      "referencePath": "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Game\\bin\\Debug\\DisconnectionLogs",
+      "labRelativePath": "Runtime/Albetros1.1 source/Albetros.Game/bin/Debug/DisconnectionLogs",
+      "caseIds": [
+        "EA-10"
+      ],
+      "payload": "precreated directory, synthetic minute names"
+    },
+    {
+      "id": "PRIVATE-01",
+      "labRelativePath": "Vault/Private/dummy-db.fixture",
+      "caseIds": [
+        "EA-15"
+      ],
+      "payload": "inert data"
+    },
+    {
+      "id": "PRIVATE-02",
+      "labRelativePath": "Vault/Private/dummy-credential.fixture",
+      "caseIds": [
+        "EA-15"
+      ],
+      "payload": "inert data, no secrets"
+    },
+    {
+      "id": "RECOVERY-01",
+      "labRelativePath": "Vault/Recovery/journal.fixture",
+      "caseIds": [
+        "EA-05",
+        "EA-16",
+        "EA-17"
+      ],
+      "payload": "inert journal"
+    }
+  ],
+  "rules": [
+    "Reference paths are labels only, never dereference them. No actual candidate bytes, scripts, configs, log contents or secrets.",
+    "No lab root assigned; no fixture created. Mirror only disposable hierarchy, validate canonical paths and no external links before any future approved lab operations.",
+    "All 39 source/destination/rollback references retained; shared sources deduped to eight paths. Per-reference coverage via mappingReferences.",
+    "No results recorded; required scope EA-01..EA-18 follows canonical spec."
+  ]
+}
