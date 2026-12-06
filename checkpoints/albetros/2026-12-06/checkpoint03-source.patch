@@ -1,0 +1,111 @@
+diff --git a/Albetros.Encryption/PasswordCryptorgraphy.cs b/Albetros.Encryption/PasswordCryptorgraphy.cs
+index b746dcf..8d8a265 100644
+--- a/Albetros.Encryption/PasswordCryptorgraphy.cs
++++ b/Albetros.Encryption/PasswordCryptorgraphy.cs
+@@ -44,11 +44,11 @@ namespace Albetros.Encryption
+             {
+                 seed += num2;
+             }
+-            msvcrt.msvcrt.srand(seed);
++            var legacyRandom = new LegacyRandom(seed);
+             byte[] buffer = new byte[0x10];
+             for (int i = 0; i < 0x10; i++)
+             {
+-                buffer[i] = (byte)msvcrt.msvcrt.rand();
++                buffer[i] = (byte)legacyRandom.Next();
+             }
+             for (int j = 1; j < 0x100; j++)
+             {
+diff --git a/Albetros.Encryption/Albetros.Encryption.csproj b/Albetros.Encryption/Albetros.Encryption.csproj
+index ad3f8a3..1695623 100644
+--- a/Albetros.Encryption/Albetros.Encryption.csproj
++++ b/Albetros.Encryption/Albetros.Encryption.csproj
+@@ -36,10 +36,6 @@
+       <SpecificVersion>False</SpecificVersion>
+       <HintPath>bin\Debug\Liberate.Cryptography.PasswordCryptography.dll</HintPath>
+     </Reference>
+-    <Reference Include="msvcrt, Version=1.0.0.0, Culture=neutral, processorArchitecture=MSIL">
+-      <SpecificVersion>False</SpecificVersion>
+-      <HintPath>bin\Debug\msvcrt.dll</HintPath>
+-    </Reference>
+     <Reference Include="System" />
+     <Reference Include="System.Core" />
+     <Reference Include="System.Xml.Linq" />
+@@ -60,6 +56,7 @@
+     <Compile Include="IConquerCipher.cs" />
+     <Compile Include="ISecureClient.cs" />
+     <Compile Include="PasswordCryptorgraphy.cs" />
++    <Compile Include="LegacyRandom.cs" />
+     <Compile Include="Properties\AssemblyInfo.cs" />
+     <Compile Include="rc5.cs" />
+   </ItemGroup>
+diff --git a/Albetros.Login/LoginServer.cs b/Albetros.Login/LoginServer.cs
+index ceee696..d70aabd 100644
+--- a/Albetros.Login/LoginServer.cs
++++ b/Albetros.Login/LoginServer.cs
+@@ -8,7 +8,6 @@ using Albetros.Core.Network;
+ using Albetros.Core.Packets;
+ using Albetros.Core.Packets.Login;
+ using Albetros.Game;
+-using msvcrt;
+ 
+ namespace Albetros.Login
+ {
+@@ -86,9 +85,9 @@ namespace Albetros.Login
+                         //if you have time at some point I'd love a proper rundown of how to use them. I'm slowly understanding them though.
+                         user.Username = Encoding.ASCII.GetString(Kernel.ReadByteArray(buffer, 4, 16)).TrimEnd('\0');
+                         var passwordArray = Kernel.ReadByteArray(buffer, 132, 16);
+-                        msvcrt.msvcrt.srand(user.PasswordSeed);
++                        var legacyRandom = new Encryption.LegacyRandom(user.PasswordSeed);
+                         var rc5Key = new byte[16];
+-                        for (var i = 0; i < 16; i++) rc5Key[i] = (byte)msvcrt.msvcrt.rand();
++                        for (var i = 0; i < 16; i++) rc5Key[i] = (byte)legacyRandom.Next();
+                         var password = Encoding.ASCII.GetString((new Encryption.ConquerPasswordCryptographer(user.Username).Decrypt(new Encryption.RC5(rc5Key).Decrypt(passwordArray), 16))).TrimEnd('\0');
+                         //password decryption working. NOTE: Numpad chars need shifting. I put in a temporary fix here but it can be changed later easily enough.
+ 
+diff --git a/Albetros.Login/Albetros.Login.csproj b/Albetros.Login/Albetros.Login.csproj
+index 2e37466..69ebd49 100644
+--- a/Albetros.Login/Albetros.Login.csproj
++++ b/Albetros.Login/Albetros.Login.csproj
+@@ -51,10 +51,6 @@
+     <WarningLevel>4</WarningLevel>
+   </PropertyGroup>
+   <ItemGroup>
+-    <Reference Include="msvcrt, Version=1.0.0.0, Culture=neutral, processorArchitecture=MSIL">
+-      <SpecificVersion>False</SpecificVersion>
+-      <HintPath>..\Albetros.Encryption\bin\Debug\msvcrt.dll</HintPath>
+-    </Reference>
+     <Reference Include="MySqlHandler">
+       <HintPath>..\Albetros\bin\Debug\MySqlHandler.dll</HintPath>
+     </Reference>
+@@ -133,9 +129,6 @@
+     <Reference Include="Albetros.Core">
+       <HintPath>bin\Debug\Albetros.Core.dll</HintPath>
+     </Reference>
+-    <Reference Include="Albetros.Encryption">
+-      <HintPath>bin\Debug\Albetros.Encryption.dll</HintPath>
+-    </Reference>
+     <Reference Include="Albetros.Game">
+       <HintPath>bin\Debug\Albetros.Game.exe</HintPath>
+     </Reference>
+diff --git a/Albetros.Encryption/LegacyRandom.cs b/Albetros.Encryption/LegacyRandom.cs
+new file mode 100644
+index 0000000..4197e5c
+--- /dev/null
++++ b/Albetros.Encryption/LegacyRandom.cs
+@@ -0,0 +1,15 @@
++namespace Albetros.Encryption
++{
++    // Instance-scoped adaptation of the reviewed legacy managed wrapper's IL.
++    // For legacy compatibility only, never use for security randomness.
++    public sealed class LegacyRandom
++    {
++        private int state;
++        public LegacyRandom(int seed) { state = seed; }
++        public short Next()
++        {
++            state = unchecked(state * 214013 + 2531011);
++            return (short)((state >> 16) & 0x7fff);
++        }
++    }
++}
