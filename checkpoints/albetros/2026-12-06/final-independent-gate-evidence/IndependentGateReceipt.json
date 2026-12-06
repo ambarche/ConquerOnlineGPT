@@ -1,0 +1,289 @@
+{
+  "base": "e9d9e9edbdc35bd176b976f00188b0d872dbd3ed",
+  "scope": "NEW_READ_ONLY_RIGHTS_AND_FILESYSTEM_CONTAINMENT_EVIDENCE",
+  "priorPlanSha256": "A44CFE64A945B2236F8AF9C6E97032062E6CBA2F51BD0978DA26B3E3A04F9E7F",
+  "mappingCount": 13,
+  "aclRawSha256": "B329841C502DC97BF4A437CE6A86A6BECC2183C5561E069CA92C7D71899B4808",
+  "aclObservationCount": 39,
+  "distinctObservedPaths": 34,
+  "counts": {
+    "source": {
+      "references": 13,
+      "broadWriteAllow": 13,
+      "protected": 0,
+      "broadDeny": 0,
+      "fileReparse": 0
+    },
+    "destination": {
+      "references": 13,
+      "broadWriteAllow": 13,
+      "protected": 0,
+      "broadDeny": 0,
+      "fileReparse": 0
+    },
+    "rollback": {
+      "references": 13,
+      "broadWriteAllow": 13,
+      "protected": 0,
+      "broadDeny": 0,
+      "fileReparse": 0
+    }
+  },
+  "observations": [
+    {
+      "sequence": 1,
+      "kind": "source",
+      "relativeDestination": "Albetros.Game\\bin\\Debug\\Albetros.Core.dll",
+      "broadWriteAllow": true
+    },
+    {
+      "sequence": 1,
+      "kind": "destination",
+      "relativeDestination": "Albetros.Game\\bin\\Debug\\Albetros.Core.dll",
+      "broadWriteAllow": true
+    },
+    {
+      "sequence": 1,
+      "kind": "rollback",
+      "relativeDestination": "Albetros.Game\\bin\\Debug\\Albetros.Core.dll",
+      "broadWriteAllow": true
+    },
+    {
+      "sequence": 2,
+      "kind": "source",
+      "relativeDestination": "Albetros.Game\\bin\\Debug\\Albetros.Encryption.dll",
+      "broadWriteAllow": true
+    },
+    {
+      "sequence": 2,
+      "kind": "destination",
+      "relativeDestination": "Albetros.Game\\bin\\Debug\\Albetros.Encryption.dll",
+      "broadWriteAllow": true
+    },
+    {
+      "sequence": 2,
+      "kind": "rollback",
+      "relativeDestination": "Albetros.Game\\bin\\Debug\\Albetros.Encryption.dll",
+      "broadWriteAllow": true
+    },
+    {
+      "sequence": 3,
+      "kind": "source",
+      "relativeDestination": "Albetros.Login\\bin\\Debug\\Albetros.Core.dll",
+      "broadWriteAllow": true
+    },
+    {
+      "sequence": 3,
+      "kind": "destination",
+      "relativeDestination": "Albetros.Login\\bin\\Debug\\Albetros.Core.dll",
+      "broadWriteAllow": true
+    },
+    {
+      "sequence": 3,
+      "kind": "rollback",
+      "relativeDestination": "Albetros.Login\\bin\\Debug\\Albetros.Core.dll",
+      "broadWriteAllow": true
+    },
+    {
+      "sequence": 4,
+      "kind": "source",
+      "relativeDestination": "Albetros.Login\\bin\\Debug\\Albetros.Encryption.dll",
+      "broadWriteAllow": true
+    },
+    {
+      "sequence": 4,
+      "kind": "destination",
+      "relativeDestination": "Albetros.Login\\bin\\Debug\\Albetros.Encryption.dll",
+      "broadWriteAllow": true
+    },
+    {
+      "sequence": 4,
+      "kind": "rollback",
+      "relativeDestination": "Albetros.Login\\bin\\Debug\\Albetros.Encryption.dll",
+      "broadWriteAllow": true
+    },
+    {
+      "sequence": 5,
+      "kind": "source",
+      "relativeDestination": "Albetros.Game\\bin\\Debug\\MySqlHandler.dll",
+      "broadWriteAllow": true
+    },
+    {
+      "sequence": 5,
+      "kind": "destination",
+      "relativeDestination": "Albetros.Game\\bin\\Debug\\MySqlHandler.dll",
+      "broadWriteAllow": true
+    },
+    {
+      "sequence": 5,
+      "kind": "rollback",
+      "relativeDestination": "Albetros.Game\\bin\\Debug\\MySqlHandler.dll",
+      "broadWriteAllow": true
+    },
+    {
+      "sequence": 6,
+      "kind": "source",
+      "relativeDestination": "Albetros.Game\\bin\\Debug\\DMapLoader.dll",
+      "broadWriteAllow": true
+    },
+    {
+      "sequence": 6,
+      "kind": "destination",
+      "relativeDestination": "Albetros.Game\\bin\\Debug\\DMapLoader.dll",
+      "broadWriteAllow": true
+    },
+    {
+      "sequence": 6,
+      "kind": "rollback",
+      "relativeDestination": "Albetros.Game\\bin\\Debug\\DMapLoader.dll",
+      "broadWriteAllow": true
+    },
+    {
+      "sequence": 7,
+      "kind": "source",
+      "relativeDestination": "Albetros.Login\\bin\\Debug\\MySqlHandler.dll",
+      "broadWriteAllow": true
+    },
+    {
+      "sequence": 7,
+      "kind": "destination",
+      "relativeDestination": "Albetros.Login\\bin\\Debug\\MySqlHandler.dll",
+      "broadWriteAllow": true
+    },
+    {
+      "sequence": 7,
+      "kind": "rollback",
+      "relativeDestination": "Albetros.Login\\bin\\Debug\\MySqlHandler.dll",
+      "broadWriteAllow": true
+    },
+    {
+      "sequence": 8,
+      "kind": "source",
+      "relativeDestination": "Albetros.Login\\bin\\Debug\\DMapLoader.dll",
+      "broadWriteAllow": true
+    },
+    {
+      "sequence": 8,
+      "kind": "destination",
+      "relativeDestination": "Albetros.Login\\bin\\Debug\\DMapLoader.dll",
+      "broadWriteAllow": true
+    },
+    {
+      "sequence": 8,
+      "kind": "rollback",
+      "relativeDestination": "Albetros.Login\\bin\\Debug\\DMapLoader.dll",
+      "broadWriteAllow": true
+    },
+    {
+      "sequence": 9,
+      "kind": "source",
+      "relativeDestination": "Albetros.Game\\bin\\Debug\\Albetros.Game.exe",
+      "broadWriteAllow": true
+    },
+    {
+      "sequence": 9,
+      "kind": "destination",
+      "relativeDestination": "Albetros.Game\\bin\\Debug\\Albetros.Game.exe",
+      "broadWriteAllow": true
+    },
+    {
+      "sequence": 9,
+      "kind": "rollback",
+      "relativeDestination": "Albetros.Game\\bin\\Debug\\Albetros.Game.exe",
+      "broadWriteAllow": true
+    },
+    {
+      "sequence": 10,
+      "kind": "source",
+      "relativeDestination": "Albetros.Login\\bin\\Debug\\Albetros.Login.exe",
+      "broadWriteAllow": true
+    },
+    {
+      "sequence": 10,
+      "kind": "destination",
+      "relativeDestination": "Albetros.Login\\bin\\Debug\\Albetros.Login.exe",
+      "broadWriteAllow": true
+    },
+    {
+      "sequence": 10,
+      "kind": "rollback",
+      "relativeDestination": "Albetros.Login\\bin\\Debug\\Albetros.Login.exe",
+      "broadWriteAllow": true
+    },
+    {
+      "sequence": 11,
+      "kind": "source",
+      "relativeDestination": "Albetros.Login\\bin\\Debug\\Albetros.Game.exe",
+      "broadWriteAllow": true
+    },
+    {
+      "sequence": 11,
+      "kind": "destination",
+      "relativeDestination": "Albetros.Login\\bin\\Debug\\Albetros.Game.exe",
+      "broadWriteAllow": true
+    },
+    {
+      "sequence": 11,
+      "kind": "rollback",
+      "relativeDestination": "Albetros.Login\\bin\\Debug\\Albetros.Game.exe",
+      "broadWriteAllow": true
+    },
+    {
+      "sequence": 12,
+      "kind": "source",
+      "relativeDestination": "LocalStartup\\Program.Native5987.cs",
+      "broadWriteAllow": true
+    },
+    {
+      "sequence": 12,
+      "kind": "destination",
+      "relativeDestination": "LocalStartup\\Program.Native5987.cs",
+      "broadWriteAllow": true
+    },
+    {
+      "sequence": 12,
+      "kind": "rollback",
+      "relativeDestination": "LocalStartup\\Program.Native5987.cs",
+      "broadWriteAllow": true
+    },
+    {
+      "sequence": 13,
+      "kind": "source",
+      "relativeDestination": "LocalStartup\\StartAlbetros.Native5987.LocalStop.exe",
+      "broadWriteAllow": true
+    },
+    {
+      "sequence": 13,
+      "kind": "destination",
+      "relativeDestination": "LocalStartup\\StartAlbetros.Native5987.LocalStop.exe",
+      "broadWriteAllow": true
+    },
+    {
+      "sequence": 13,
+      "kind": "rollback",
+      "relativeDestination": "LocalStartup\\StartAlbetros.Native5987.LocalStop.exe",
+      "broadWriteAllow": true
+    }
+  ],
+  "aclFinding": "Authenticated Users S-1-5-11 inherited Allow Modify, Synchronize (1245631) on all observed file references; no broad-group deny ACE observed. Metadata not an effective-access test or evidence of tampering. Parent reparse chain and effective token remain unverified. Raw PowerShell Group-Object summary had blank group key; corrected from existing per-row records without rereading ACLs.",
+  "originalSourceEvidence": {
+    "url": "https://www.elitepvpers.com/forum/co2-private-server/2762473-brief-overview-history-section.html",
+    "post": 8,
+    "date": "2013-08-04",
+    "author": "pro4never (forum account)",
+    "finding": "Author describes voluntary release, denies leaked version, attributes core/socket/spatial to Saint, packet/nobility/database/NHibernate to DevNull, item usage/NPC scripts to biohazard. Supports release history and attribution, not a comprehensive license or proof of title. Separate Redux permission not applicable to Albetros."
+  },
+  "gateStates": {
+    "originalSourceRights": "PARTIAL_AUTHOR_RELEASE_CORROBORATED_FULL_RIGHTS_UNVERIFIED",
+    "independentRuntimeTrust": "UNVERIFIED_NO_NEW_SUPPORTED_DISPOSITION",
+    "containment": "STATIC_NETWORK_POLICY_RETAINED_FILESYSTEM_WRITE_SCOPE_NOT_QUALIFIED",
+    "deploymentAllowed": false
+  },
+  "next": "Obtain scoped owner-admin review of exact runtime/staging/rollback ACLs and independent supported trust disposition plus applicable rights evidence. Design dedicated standard runtime identity, read/execute-only code and backups, separate explicitly writable data/log locations; preserve administration and recovery access. No ACL changes or execution under current scope. Do not repeat previous scans or route around refused operations.",
+  "historicalTestsRerun": 0,
+  "buildInvocations": 0,
+  "deploymentExecuted": false,
+  "runtimeExecuted": false,
+  "aclChanged": false,
+  "databaseAccess": false
+}
