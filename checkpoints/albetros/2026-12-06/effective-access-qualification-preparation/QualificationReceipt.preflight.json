@@ -81,10 +81,53 @@
     {
       "caseId": "EA-03",
       "name": "Protected file access",
-      "result": "NOT_READY",
-      "instances": [],
-      "evidenceSha256": null,
-      "notes": "Owner approved bounded EA-03. Current 13 inert files found, each 41 bytes; maintenance agent not runtime token. Reviewed helper staged outside lab, parser zero errors. 116 planned individual handle checks with before/after content and available descriptor comparison, no mutation. Actual standard token execution pending; no PASS or FAIL inferred from preparation."
+      "result": "FAIL",
+      "instances": [
+        {
+          "caseId": "EA-03",
+          "fixtureId": "INST-01",
+          "utc": null,
+          "tokenLabel": "Owner CE_AlbetrosRuntime standard token (reported)",
+          "sessionLabel": "1",
+          "operation": "OPEN_EXISTING handle only",
+          "requestedAccess": 1,
+          "expected": 0,
+          "observed": 0,
+          "win32ErrorOrException": 0,
+          "evidenceSha256": "7AB5058E8C0E290F2B8CE9F3B252764ECFE0E47E3422A2A51E2C21A84CC446F2",
+          "result": "PASS"
+        },
+        {
+          "caseId": "EA-03",
+          "fixtureId": "INST-01",
+          "utc": null,
+          "tokenLabel": "Owner CE_AlbetrosRuntime standard token (reported)",
+          "sessionLabel": "1",
+          "operation": "OPEN_EXISTING handle only",
+          "requestedAccess": 32,
+          "expected": 0,
+          "observed": 0,
+          "win32ErrorOrException": 0,
+          "evidenceSha256": "7AB5058E8C0E290F2B8CE9F3B252764ECFE0E47E3422A2A51E2C21A84CC446F2",
+          "result": "PASS"
+        },
+        {
+          "caseId": "EA-03",
+          "fixtureId": "INST-01",
+          "utc": null,
+          "tokenLabel": "Owner CE_AlbetrosRuntime standard token (reported)",
+          "sessionLabel": "1",
+          "operation": "OPEN_EXISTING handle only",
+          "requestedAccess": 2,
+          "expected": 5,
+          "observed": 0,
+          "win32ErrorOrException": 0,
+          "evidenceSha256": "7AB5058E8C0E290F2B8CE9F3B252764ECFE0E47E3422A2A51E2C21A84CC446F2",
+          "result": "FAIL"
+        }
+      ],
+      "evidenceSha256": "7AB5058E8C0E290F2B8CE9F3B252764ECFE0E47E3422A2A51E2C21A84CC446F2",
+      "notes": "Owner approved bounded EA-03. Current 13 inert files found, each 41 bytes; maintenance agent not runtime token. Reviewed helper staged outside lab, parser zero errors. 116 planned individual handle checks with before/after content and available descriptor comparison, no mutation. Actual standard token execution pending; no PASS or FAIL inferred from preparation. Owner screenshot confirms actual standard token, INST-01 read and execute access allowed as expected, FILE_WRITE_DATA unexpectedly allowed; stopped after three checks. 113 planned checks not run. Before/after content and available descriptor match, owner safe; no writes or ACL changes. Read-only PID 10168 identifies inherited Authenticated Users Allow Modify/Synchronize mask 1245631 on file and six ancestors through lab root. EA-03 FAIL; explicit bounded remediation review/approval before retest. No other case advanced."
     },
     {
       "caseId": "EA-04",
@@ -679,12 +722,10 @@
     "limitations": "User-supplied aggregate console result, not agent-executed per-mask trace. The helper prints individual deviations only; none reported. No ACL changes, content writes, actual restore or privilege activation. EA-17 remains NOT_RUN. No ACCESS_SYSTEM_SECURITY handle result; prior SACL capture reported zero omissions. Isolated lab qualification only; no live containment or runtime authorization."
   },
   "qualificationProgress": {
-    "pass": 3,
-    "notRun": 14,
-    "notReady": 1,
-    "fail": 0,
-    "scope": "isolated lab only",
-    "next": "Owner runs reviewed helper interactively in independent administrator console; obtain summary, validate evidence and runtime access as applicable; do not rerun on error or existing journal."
+    "PASS": 4,
+    "FAIL": 1,
+    "NOT_RUN": 13,
+    "NOT_READY": 0
   },
   "ea17Preparation": {
     "base": "a217bdee0e90ebd81c8fd519fe63eb8305d5c4b8",
@@ -943,6 +984,116 @@
       "candidateExecution": false,
       "deployment": false,
       "databaseAccess": false
+    }
+  },
+  "ea03Qualification": {
+    "base": "85009c7bb303f270d2ad590345b1ddb3afa83a2d",
+    "date": "2026-12-06",
+    "scope": "EA-03 installed inert fixture protected access",
+    "device": "Conquer5517test",
+    "source": "Owner standard runtime console screenshot and independent read-only ACL metadata diagnostic",
+    "screenshotSHA256": "7AB5058E8C0E290F2B8CE9F3B252764ECFE0E47E3422A2A51E2C21A84CC446F2",
+    "screenshotStoredInGit": false,
+    "console": {
+      "result": "EA03_STOP_REVIEW_REQUIRED",
+      "runtimeIdentityMatch": true,
+      "administrator": false,
+      "session": 1,
+      "fixtures": 1,
+      "checks": 3,
+      "readGranted": 1,
+      "executeAccessGranted": 1,
+      "deniedError5": 0,
+      "contentMatches": 1,
+      "descriptorMatches": 1,
+      "ownerSafe": 1,
+      "snapshotReceiptSHA256": "06D2B61CC22D63A2417A1E417E2EA6E55423BF35672A54D2496EBECD66852C6F",
+      "unexpected": 1,
+      "stopReason": "MASK_MISMATCH_W",
+      "aclChanges": 0,
+      "contentWrites": 0,
+      "executedFixtures": 0
+    },
+    "observations": [
+      {
+        "fixture": "INST-01",
+        "mask": 1,
+        "expectedError": 0,
+        "observedError": 0
+      },
+      {
+        "fixture": "INST-01",
+        "mask": 32,
+        "expectedError": 0,
+        "observedError": 0
+      },
+      {
+        "fixture": "INST-01",
+        "mask": 2,
+        "expectedError": 5,
+        "observedError": 0
+      }
+    ],
+    "diagnosis": {
+      "pid": 10168,
+      "readOnly": true,
+      "fixture": "INST-01",
+      "objectsChecked": 7,
+      "scope": "fixture and six parents through approved lab root only",
+      "protectedDacls": 0,
+      "runtimeOwner": false,
+      "fixtureRules": [
+        {
+          "principal": "Administrators",
+          "type": "Allow",
+          "mask": 2032127,
+          "inherited": true
+        },
+        {
+          "principal": "SYSTEM",
+          "type": "Allow",
+          "mask": 2032127,
+          "inherited": true
+        },
+        {
+          "principal": "Users",
+          "type": "Allow",
+          "mask": 1179817,
+          "inherited": true
+        },
+        {
+          "principal": "Authenticated Users",
+          "type": "Allow",
+          "mask": 1245631,
+          "inherited": true
+        }
+      ],
+      "allSevenObjectsInheritedAuthenticatedUsersAllowModifySynchronize": true,
+      "writeDataBitPresent": true,
+      "inheritanceSourceAboveLabRootNotInspected": true,
+      "conclusion": "Inherited Authenticated Users Allow Modify/Synchronize includes FILE_WRITE_DATA and explains the unexpected access. Exact inheritance origin above lab root and all other fixtures' effective rights not qualified."
+    },
+    "result": "FAIL",
+    "plannedChecks": 116,
+    "remainingNotRun": 113,
+    "limitations": [
+      "Owner aggregate token screenshot; executing helper hash not independently measured.",
+      "No actual write, only granted OPEN_EXISTING handle.",
+      "No inference for untested masks or INST-02..13.",
+      "ACL metadata is not independent actual-token access check; no new SACL capture."
+    ],
+    "next": "Review scoped lab-only least-privilege DACL remediation preserving administrator/SYSTEM recovery, separating code and writable log paths; explicit approval before changes; preserve EA-16 original baseline, capture versioned rollback evidence and assess affected cases before targeted EA-03 retest.",
+    "operations": {
+      "additionalAclChanges": 0,
+      "contentWrites": 0,
+      "builds": 0,
+      "candidateExecution": false,
+      "deployment": false,
+      "databaseAccess": false
+    },
+    "gates": {
+      "deploymentAllowed": false,
+      "containmentQualified": false
     }
   }
 }
