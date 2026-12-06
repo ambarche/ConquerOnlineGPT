@@ -1,0 +1,151 @@
+{
+  "base": "0f38757ce948f4835c5dfb8fda8eac7455197f56",
+  "scope": "REVIEW_ONLY_SUPPLEMENT_TO_CANONICAL_MATRIX",
+  "canonicalMatrixSha256": "874C157E0BB5293A1119ADDEE07DE67FD054034ACC0856E7E0AE0F437C50FC69",
+  "priorPlanSha256": "A44CFE64A945B2236F8AF9C6E97032062E6CBA2F51BD0978DA26B3E3A04F9E7F",
+  "runtimeIdentity": "CE_AlbetrosRuntime (proposed, SID not allocated)",
+  "exactPathAdditions": {
+    "launcherProviders": [
+      {
+        "path": "D:\\CQ GPT\\Albetros1.1 source\\LocalStartup\\BouncyCastle.Cryptography.dll",
+        "priorSha256": "D9A58C84BAA55A12684CD2381BCA03C8F2A9CBAE21A6BF1E9EBD65F495629721",
+        "runtimeAccess": "Read/execute only where required; no write/delete/ownership; not execution clearance"
+      },
+      {
+        "path": "D:\\CQ GPT\\Albetros1.1 source\\LocalStartup\\Google.Protobuf.dll",
+        "priorSha256": "EF3CF1B50FBFF40128FD98FDB3AD3B8EA594A106A7D24858F7BA90A5A94EF6FD",
+        "runtimeAccess": "Read/execute only where required; no write/delete/ownership; not execution clearance"
+      },
+      {
+        "path": "D:\\CQ GPT\\Albetros1.1 source\\LocalStartup\\K4os.Compression.LZ4.dll",
+        "priorSha256": "6DADE79664F48A163D6864C84A0A6C5C55B856BDFAF34BA187C87F18F9167238",
+        "runtimeAccess": "Read/execute only where required; no write/delete/ownership; not execution clearance"
+      },
+      {
+        "path": "D:\\CQ GPT\\Albetros1.1 source\\LocalStartup\\K4os.Compression.LZ4.Streams.dll",
+        "priorSha256": "36F1CA01F12522A0C50F8FE48CD06ADC24571EE2A0FF248315B388B8BD00F484",
+        "runtimeAccess": "Read/execute only where required; no write/delete/ownership; not execution clearance"
+      },
+      {
+        "path": "D:\\CQ GPT\\Albetros1.1 source\\LocalStartup\\K4os.Hash.xxHash.dll",
+        "priorSha256": "FD5FBEAFB3AE59B45DBC6AC6B867ECDBEB4B4B715ADEBC5D1766E155E639CAF3",
+        "runtimeAccess": "Read/execute only where required; no write/delete/ownership; not execution clearance"
+      },
+      {
+        "path": "D:\\CQ GPT\\Albetros1.1 source\\LocalStartup\\MySql.Data.dll",
+        "priorSha256": "5A2B1859C64F4DB13705705E97F8437556C354A1C5FFD58A1CAFBCB56B22F347",
+        "runtimeAccess": "Read/execute only where required; no write/delete/ownership; not execution clearance"
+      },
+      {
+        "path": "D:\\CQ GPT\\Albetros1.1 source\\LocalStartup\\System.Buffers.dll",
+        "priorSha256": "3AF1E07305BED0ABE0CF32D9854E0A7F5F470216ADEE1B87D02350BE09D31B35",
+        "runtimeAccess": "Read/execute only where required; no write/delete/ownership; not execution clearance"
+      },
+      {
+        "path": "D:\\CQ GPT\\Albetros1.1 source\\LocalStartup\\System.Configuration.ConfigurationManager.dll",
+        "priorSha256": "33A07D3CA040D9AC5AB2BA2E4B6D75525C7FF1CA2838410BBC246F45715CC400",
+        "runtimeAccess": "Read/execute only where required; no write/delete/ownership; not execution clearance"
+      },
+      {
+        "path": "D:\\CQ GPT\\Albetros1.1 source\\LocalStartup\\System.IO.Pipelines.dll",
+        "priorSha256": "91D6404AA214AA4BA21E066180A88CBE9565E52316491111CB7F239FC4982F82",
+        "runtimeAccess": "Read/execute only where required; no write/delete/ownership; not execution clearance"
+      },
+      {
+        "path": "D:\\CQ GPT\\Albetros1.1 source\\LocalStartup\\System.Memory.dll",
+        "priorSha256": "B8FE216AFF0F6D162F8EEFE7BE1712162B7D8199E20CE2E70FFAC36C7CE20A4C",
+        "runtimeAccess": "Read/execute only where required; no write/delete/ownership; not execution clearance"
+      },
+      {
+        "path": "D:\\CQ GPT\\Albetros1.1 source\\LocalStartup\\System.Numerics.Vectors.dll",
+        "priorSha256": "22C84BE385FE8BA6D0E0138952748F28D781FCE36078B5A7AED91A6104BCD99B",
+        "runtimeAccess": "Read/execute only where required; no write/delete/ownership; not execution clearance"
+      },
+      {
+        "path": "D:\\CQ GPT\\Albetros1.1 source\\LocalStartup\\System.Runtime.CompilerServices.Unsafe.dll",
+        "priorSha256": "2D6F419D641682D8EFC4A40E850D2E85DE519D6823B93DAF2AEEE63206D4E32D",
+        "runtimeAccess": "Read/execute only where required; no write/delete/ownership; not execution clearance"
+      },
+      {
+        "path": "D:\\CQ GPT\\Albetros1.1 source\\LocalStartup\\System.Threading.Tasks.Extensions.dll",
+        "priorSha256": "4F81FFD0DC7204DB75AFC35EA4291769B07C440592F28894260EEA76626A23C6",
+        "runtimeAccess": "Read/execute only where required; no write/delete/ownership; not execution clearance"
+      },
+      {
+        "path": "D:\\CQ GPT\\Albetros1.1 source\\LocalStartup\\ZstdSharp.dll",
+        "priorSha256": "78DA40F95AAD314A666E52324FEB3F5D102B71003B2A33B132566B1EBBCE94D3",
+        "runtimeAccess": "Read/execute only where required; no write/delete/ownership; not execution clearance"
+      }
+    ],
+    "launcherConfig": {
+      "path": "D:\\CQ GPT\\Albetros1.1 source\\LocalStartup\\StartAlbetros.Native5987.LocalStop.exe.config",
+      "priorSha256": "ED69094506A7B578347CAB3129148D7C546B9464A7BB98A0E857D02053C47F6E",
+      "runtimeAccess": "Read only"
+    },
+    "machineConfigs": [
+      {
+        "path": "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Game\\bin\\Debug\\config_AMBAROSKI.cfg",
+        "runtimeAccess": "Read only",
+        "existenceObserved": true
+      },
+      {
+        "path": "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Game\\bin\\Debug\\AMBAROSKI.cfg.xml",
+        "runtimeAccess": "Read only",
+        "existenceObserved": true
+      },
+      {
+        "path": "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Login\\bin\\Debug\\config_AMBAROSKI.cfg",
+        "runtimeAccess": "Read only",
+        "existenceObserved": true
+      },
+      {
+        "path": "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Login\\bin\\Debug\\AMBAROSKI.cfg.xml",
+        "runtimeAccess": "Read only",
+        "existenceObserved": true
+      }
+    ]
+  },
+  "newEvidence": {
+    "npc": {
+      "source": "Handlers/Npc.cs",
+      "sha256": "D36ED5C57C2B5C1A6A1EC34FCFF4950175F53D676033624BA33E19FF6968A3D6",
+      "lines": "249-251,394-413,1278-1281,1608",
+      "finding": "NPC script files read and passed to IronPython execution, so protect as code. 357 installed .npc files scanned for limited direct file-I/O tokens; zero hits, not dynamic safety proof."
+    },
+    "resources": {
+      "source": "Kernel.cs",
+      "sha256": "F6AF641A21B82B3A7DC67A8F7F7D1F208E51D6A5E7E4E596848445993450A165",
+      "lines": "343-351",
+      "finding": "Map, Native5987Maps, Misc/Portals.ini paths; stats.ini read in Calculations/Experience.cs:20."
+    },
+    "iniNative": {
+      "source": "retained Albetros.Core.il",
+      "finding": "Three WritePrivateProfileStringW call sites in Core INI helpers; direct Game/Login IL search for IniFile Write*/DeleteKey calls zero. Not proof of unreachable API."
+    },
+    "writerSearch": {
+      "scope": "156 staged Game/Login C# files plus bounded retained candidate IL and installed NPC text token search; no builds or execution",
+      "limitations": "Not complete call graph, not dynamic/native coverage, original dependencies and OS profile/temp behavior not proven."
+    }
+  },
+  "recoveryRefinement": [
+    "Protect writable-directory boundaries including parent DELETE_CHILD/rename, inherited/group ACEs and owner rights; do not assume file-only ACL protects replacement.",
+    "No runtime write to NPCs, Map, Native5987Maps, Misc, machine configs or launcher config unless actual specific required writer is proven and separately reviewed. No blanket permission expansion for latent Core INI API.",
+    "Verify actual log API access, owner rights for newly created diagnostic logs and no executable/script loads from writable data/profile/temp; NTFS alone is not an application-control policy.",
+    "Capture group/owner/DACL/inheritance and authorized SACL for changed objects and ancestors; preserve independent recovery copy and journal; reverse exact changes on failure. Do not change shared ancestor or relocate hardcoded paths without separate review."
+  ],
+  "gates": {
+    "deploymentAllowed": false,
+    "containmentQualified": false,
+    "rightsComplete": false,
+    "runtimeTrustComplete": false
+  },
+  "operations": {
+    "aclChanges": 0,
+    "identityChanges": 0,
+    "builds": 0,
+    "historicalTestsRerun": 0,
+    "runtimeExecuted": false,
+    "databaseAccess": false
+  },
+  "draftDisposition": "Independent uncommitted full draft superseded by canonical concurrent matrix; use canonical matrix plus this delta only."
+}
