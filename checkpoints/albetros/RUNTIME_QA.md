@@ -13,6 +13,33 @@ Owner direction (2026-12-04): prioritize implementation; accumulate runtime test
 - Invalidate only affected tests when code, protocol, configuration or dependencies change; retain previous evidence and record reason. Do not treat an earlier build's PASS as proof of the final build.
 - Final acceptance: after all required features are implemented, integrated and build-verified, and a permitted deployment is ready, generate one full interactive end-to-end suite for the exact final build. Include all historical PASS tests, outstanding cases, cross-feature and security/persistence cases. Fix failures incrementally; retest impacted cases and run final regression before release. Full integration progress is not inferred from QA pass percentage.
 
+## Build-scoped baseline versus candidate acceptance — 2026-12-06
+
+Owner explicitly requests baseline QA on the already-running historical Albetros build while the new build remains review-only. This is a view over the same stable IDs, not a second registry or a waiver of the GM prerequisite sequence for candidate acceptance. Existing readiness/status cells, historical submissions and test descriptions remain unchanged.
+
+- OLD: Game `4E4619A01B2FD85DF5EEECD849344A4A5E407A7852CF12950C08E3BCC39986E2`; Login `C70758B6BF2749F0EFBE90A7B7D4CD6AC7372CDBE817C0FE7E3A240F94B719C0`; installed launcher pin `5A7DE7CFF344BE825F1CA4D0088B6B942E324B328DA06D46FB09C57F1E460B0F`. Identity from prior exact local readback d20ccd6909457a1ec72ab8409bbf503ae1bd07ca. Fresh read-only observation: same Game PID 23324 and Login PID 3492, start times 02:54:34 / 02:54:38 local, listeners 5816/9959/9960, zero Established in sampled target-port list; no client process returned by scoped name query. No rehash or new login. Process/listener availability is not proof of client usability.
+- NEW: Game `F508E1FEFB9311F5FC1FE4B03D5D7C9ABCC9D73DC15AA4DB22496B8B84BF343F`; Login `40C5B84FD83AA6C27655E933E949CA4779AF57C700694B014A5C1C32A66ACC4D`; Core `F3E0F75A7BAD40DBB935D43A46EF7BDE55872AFBAFEA15249B7631441B485D37`; Launcher `51B8A3E99DE1BDE167C97097461C9E1E9E1188EEF27089AB977D1D8ABBA729EB`. Exact eight-path integration remains REVIEW_ONLY, deploymentAllowed=false. Prior 306 SHA-256 comparisons retained without repetition.
+
+| Existing stable ID(s) | Old build / historical baseline | New build acceptance | Evidence / disposition |
+|---|---|---|---|
+| STOP-01..05 | HISTORICAL PASS | NOT_TESTED | Prior LocalStop owner report; exact full package identity for each historical attempt not established in this view |
+| BASE-01 | HISTORICAL PASS | NOT_READY / NOT_TESTED | Prior owner login/world entry; affected integrated login retest required |
+| BASE-02..09 | HISTORICAL PASS | NOT_TESTED | Prior owner GracefulStop report, limited to original expected outcomes; full exact build identity not independently established per attempt |
+| GM-04, GM-02, GM-05, GM-06, GM-07, GM-03 | FAIL (owner report, exact old Game/Login identified) | NOT_READY / NOT_TESTED | 2026-12-05 previous-build failure entry; preserve all six, no repeated attempt and no candidate failure inferred |
+| GM-01 | Historical FAIL; DUPLICATE | EXCLUDED | Already covered by GM-02 and GM-03 |
+| AWAY-01, NPC-01, HUD-01, KEY-01 | Prior FAIL, exact build not established | NOT_READY / NOT_TESTED | Existing open-defect rows; preserve prior failure |
+| CHAT-01 | Prior FAIL / partial unknown | NOT_READY / NOT_TESTED | Existing open-defect row; do not infer full result |
+| MOB-01 | Owner-reported invisible damage; UNVERIFIED for full case | NOT_READY / NOT_TESTED | Existing open-defect row |
+| AWAY-02, RST-01, INV-01 | UNVERIFIED or incomplete | NOT_READY or UNVERIFIED / NOT_TESTED | Existing readiness and limitations retained; RST-01 remains UNVERIFIED |
+| SCHEMA-LIVE-01, ACCT-LIFE-01 | Prior independent DB metadata PASS, not a gameplay build result | NOT_TESTED as candidate gameplay; retain DB prerequisite evidence | No repeat DB audit unless material change |
+| All other existing IDs, including DG-01..04 | NOT_TESTED on the exact old build in this view; do not infer availability of new functionality | NOT_TESTED on exact candidate; retain individual readiness | No duplicate cases; candidate-only mutation and fault-injection tests not authorized on the old build |
+
+Historical PASS is reusable evidence, not a new exact-old-build PASS or final-new-build PASS. New submissions must include stable ID, exact tested build or UNVERIFIED identity, outcome, timestamp, observer and notes; preserve prior attempts. Baseline results do not satisfy the new build's GM prerequisite. Do not repeat known old GM failures without a changed build or relevant new evidence. Current observation was read-only; no client execution, game actions, account edits, deployment, stop/start, build, test fixture, security policy change or new gameplay result.
+
+Count reconciliation note: prior published totals remain 247 active (15 PASS, 1 UNVERIFIED, 231 NOT_READY); these are mixed historical/readiness totals, not exact candidate acceptance. Mechanical scan of this register found 248 table ID occurrences / 247 distinct table IDs (HUD-01 occurs twice), plus four explicit DG bullet IDs absent from tables. Excluding GM-01 gives 250 distinct visible IDs across those formats, not proof of 250 active cases. Keep published totals as historical until the three-case difference is reconciled; do not remove IDs, invent exclusions, or count the overlay as new tests. No acceptance counter increment.
+
+Next exact action: retain this baseline and obtain a new qualifying dependency/trust result for the staged candidate; candidate GM-04 remains first after qualified integration. Until then collect only already-authorized non-mutating observations of the existing old runtime or new owner-supplied evidence, without a new launch or repeating known results. No unrelated candidate QA category opened.
+
 ## Accepted historical manual evidence (no routine repeat)
 
 Owner report and prior checkpoint records; exact current host state not independently verified in this update.
