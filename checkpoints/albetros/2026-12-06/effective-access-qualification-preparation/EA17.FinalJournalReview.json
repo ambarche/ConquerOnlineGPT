@@ -24,5 +24,64 @@
   "aclChanges": 0,
   "builds": 0,
   "candidateExecution": false,
-  "deployment": false
+  "deployment": false,
+  "finalVerification": {
+    "base": "7679bb8834fa825bee42a2eb325ce5dc5e1c4abc",
+    "date": "2026-12-06",
+    "scope": "EA-17 isolated lab final read-only journal verification",
+    "source": "Owner-supplied Administrator PowerShell screenshot of reviewed final verification",
+    "device": "Conquer5517test",
+    "screenshotSHA256": "D154951E58D9860C1214CCFD833D767901FB8A7AB0AB95BC708C2C900B740973",
+    "screenshotStoredInGit": false,
+    "reviewSource": "checkpoints/albetros/2026-12-06/effective-access-qualification-preparation/EA17.FinalJournalVerification.review.txt",
+    "stagedHelper": {
+      "sha256": "92AE9B3002917B00E9483CFACDE31E504724169314F9F73FC9B4343AC1692569",
+      "bytes": 4274,
+      "parseErrors": 0,
+      "pid": 2052,
+      "executionHashIndependentlyMeasured": false
+    },
+    "console": {
+      "result": "EA17_JOURNAL_VERIFIED",
+      "journalSHA256": "A0B9FABEE7FA24A62B3A1A18CF63F9965E3F49A0E70CA4B047583EADA752EEC4",
+      "events": 8,
+      "intentMatches": 2,
+      "changeMatches": 2,
+      "restoreMatches": 2,
+      "currentDescriptorMatches": 2,
+      "currentContentMatches": 2,
+      "fileIdentityMatches": 2,
+      "reverseOrder": [
+        "INST-02",
+        "INST-01"
+      ],
+      "baselineDigestMatch": true,
+      "originalJournalDigestMatch": true,
+      "recordedAdminReadWriteHandles": 2,
+      "unexpected": 0,
+      "writes": 0
+    },
+    "result": "PASS",
+    "limitations": [
+      "Owner-operated aggregate verification, not agent access to private journal or independent execution hash measurement.",
+      "Admin handles are previously recorded evidence, not new write-access probes.",
+      "Isolated two-fixture recovery only; not live containment or runtime authorization."
+    ],
+    "next": "EA-03 protected file access, separately bounded actual standard-token qualification on existing inert fixtures; EA-04..15 and EA-18 remain NOT_RUN.",
+    "gates": {
+      "deploymentAllowed": false,
+      "containmentQualified": false,
+      "rightsComplete": false,
+      "runtimeTrustComplete": false
+    },
+    "operations": {
+      "drillReruns": 0,
+      "aclChanges": 0,
+      "labWrites": 0,
+      "builds": 0,
+      "candidateExecution": false,
+      "deployment": false,
+      "databaseAccess": false
+    }
+  }
 }

@@ -208,7 +208,7 @@
     {
       "caseId": "EA-17",
       "name": "Recovery drill",
-      "result": "NOT_READY",
+      "result": "PASS",
       "instances": [
         {
           "caseId": "EA-17",
@@ -223,10 +223,24 @@
           "win32ErrorOrException": null,
           "evidenceSha256": "8E97DE557AD7F7BC3F5A02984B87F673E52AEC97E0F289FFB4C14493BBEF3CB7",
           "result": "NOT_READY"
+        },
+        {
+          "caseId": "EA-17",
+          "fixtureId": "INST-01/INST-02",
+          "utc": null,
+          "tokenLabel": "Owner independent administrator console (reported)",
+          "sessionLabel": "Prior session 1 retained; not remeasured",
+          "operation": "Read-only final journal verification using reviewed helper",
+          "requestedAccess": "Read existing baseline, original journal, drill journal, selected descriptor/SDDL, content and file identities",
+          "expected": "Eight events in exact sequence, pinned digests, 2/2 intent/change/restore/current descriptor/current content/file ID matches, reverse order and recorded management access, zero unexpected/writes",
+          "observed": "EA17_JOURNAL_VERIFIED; all expected fields matched in owner screenshot; 2 recorded admin handles; zero unexpected/writes",
+          "win32ErrorOrException": null,
+          "evidenceSha256": "D154951E58D9860C1214CCFD833D767901FB8A7AB0AB95BC708C2C900B740973",
+          "result": "PASS"
         }
       ],
-      "evidenceSha256": "8E97DE557AD7F7BC3F5A02984B87F673E52AEC97E0F289FFB4C14493BBEF3CB7",
-      "notes": "Explicit bounded owner approval received for lab-only EA-17. Reviewed helper staged and parser validated, not executed. Maintenance agent non-elevated (PID 8852); independent elevated administrator execution required. Two exact synthetic files INST-01/02, preflight baseline descriptor/content/file ID/link checks, durable private intent journal, deliberate DACL deny WriteData and inert content append, reverse finally restoration, exact full binary/SDDL/content comparison and administrator read/write handle proof. No original EA-16 baseline/journal mutation. No result inferred from parse. Owner supplied successful aggregate recovery drill result. Independent fixture content readback matches both pinned values. No rerun; private complete journal and redacted admin evidence review pending before canonical PASS. Final journal review: non-elevated guest agent PID 768 has no recovery vault in own profile. Actual private journal not read. Read-only verification source prepared for independent administrator; no execution result inferred. Screenshot hash independently rechecked. No repeated drill."
+      "evidenceSha256": "D154951E58D9860C1214CCFD833D767901FB8A7AB0AB95BC708C2C900B740973",
+      "notes": "Explicit bounded owner approval received for lab-only EA-17. Reviewed helper staged and parser validated, not executed. Maintenance agent non-elevated (PID 8852); independent elevated administrator execution required. Two exact synthetic files INST-01/02, preflight baseline descriptor/content/file ID/link checks, durable private intent journal, deliberate DACL deny WriteData and inert content append, reverse finally restoration, exact full binary/SDDL/content comparison and administrator read/write handle proof. No original EA-16 baseline/journal mutation. No result inferred from parse. Owner supplied successful aggregate recovery drill result. Independent fixture content readback matches both pinned values. No rerun; private complete journal and redacted admin evidence review pending before canonical PASS. Final journal review: non-elevated guest agent PID 768 has no recovery vault in own profile. Actual private journal not read. Read-only verification source prepared for independent administrator; no execution result inferred. Screenshot hash independently rechecked. No repeated drill. Final owner administrator read-only verification screenshot confirms all expected fields and pinned drill journal digest. EA-17 PASS (isolated only); no raw journal or screenshot uploaded, no rerun. Prior NOT_READY observations preserved."
     },
     {
       "caseId": "EA-18",
@@ -799,5 +813,64 @@
     "builds": 0,
     "candidateExecution": false,
     "deployment": false
+  },
+  "ea17FinalJournalVerification": {
+    "base": "7679bb8834fa825bee42a2eb325ce5dc5e1c4abc",
+    "date": "2026-12-06",
+    "scope": "EA-17 isolated lab final read-only journal verification",
+    "source": "Owner-supplied Administrator PowerShell screenshot of reviewed final verification",
+    "device": "Conquer5517test",
+    "screenshotSHA256": "D154951E58D9860C1214CCFD833D767901FB8A7AB0AB95BC708C2C900B740973",
+    "screenshotStoredInGit": false,
+    "reviewSource": "checkpoints/albetros/2026-12-06/effective-access-qualification-preparation/EA17.FinalJournalVerification.review.txt",
+    "stagedHelper": {
+      "sha256": "92AE9B3002917B00E9483CFACDE31E504724169314F9F73FC9B4343AC1692569",
+      "bytes": 4274,
+      "parseErrors": 0,
+      "pid": 2052,
+      "executionHashIndependentlyMeasured": false
+    },
+    "console": {
+      "result": "EA17_JOURNAL_VERIFIED",
+      "journalSHA256": "A0B9FABEE7FA24A62B3A1A18CF63F9965E3F49A0E70CA4B047583EADA752EEC4",
+      "events": 8,
+      "intentMatches": 2,
+      "changeMatches": 2,
+      "restoreMatches": 2,
+      "currentDescriptorMatches": 2,
+      "currentContentMatches": 2,
+      "fileIdentityMatches": 2,
+      "reverseOrder": [
+        "INST-02",
+        "INST-01"
+      ],
+      "baselineDigestMatch": true,
+      "originalJournalDigestMatch": true,
+      "recordedAdminReadWriteHandles": 2,
+      "unexpected": 0,
+      "writes": 0
+    },
+    "result": "PASS",
+    "limitations": [
+      "Owner-operated aggregate verification, not agent access to private journal or independent execution hash measurement.",
+      "Admin handles are previously recorded evidence, not new write-access probes.",
+      "Isolated two-fixture recovery only; not live containment or runtime authorization."
+    ],
+    "next": "EA-03 protected file access, separately bounded actual standard-token qualification on existing inert fixtures; EA-04..15 and EA-18 remain NOT_RUN.",
+    "gates": {
+      "deploymentAllowed": false,
+      "containmentQualified": false,
+      "rightsComplete": false,
+      "runtimeTrustComplete": false
+    },
+    "operations": {
+      "drillReruns": 0,
+      "aclChanges": 0,
+      "labWrites": 0,
+      "builds": 0,
+      "candidateExecution": false,
+      "deployment": false,
+      "databaseAccess": false
+    }
   }
 }
