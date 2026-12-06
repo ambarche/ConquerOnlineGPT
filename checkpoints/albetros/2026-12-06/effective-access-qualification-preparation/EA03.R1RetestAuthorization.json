@@ -1,0 +1,57 @@
+{
+  "base": "19430175cd19818f2561a4d3511f2e1b81849401",
+  "date": "2026-12-06",
+  "scope": "EA-03 R1 bounded standard-token retest after approved 13-file DACL remediation",
+  "ownerApprovedRetest": true,
+  "device": "Conquer5517test",
+  "root": "C:\\CE-EA-Lab-20261206",
+  "helper": {
+    "path": "C:\\Users\\CCE5517Test\\EA03-ProtectedFileAccess.txt",
+    "source": "checkpoints/albetros/2026-12-06/effective-access-qualification-preparation/EA03.ProtectedFileAccess.review.txt",
+    "sha256": "5BD0A066A4CF353BA6180B529DC27EC3CC06E7B04C1CFE7B672099CDFA189957",
+    "bytes": 7909,
+    "parseErrors": 0,
+    "readbackPid": 9172,
+    "unchanged": true
+  },
+  "agent": {
+    "runtimeIdentityMatch": false,
+    "administrator": false,
+    "session": 1
+  },
+  "priorApplicationEvidence": "13 protected DACLs, 13 content matches and 13 maintenance handles confirmed by prior PID 9732; not remeasured this turn",
+  "expected": {
+    "fixtures": 13,
+    "checks": 116,
+    "readGranted": 13,
+    "executeAccessGranted": 12,
+    "deniedError5": 91,
+    "contentMatches": 13,
+    "descriptorMatches": 13,
+    "ownerSafe": 13,
+    "unexpected": 0
+  },
+  "actualRetestExecuted": false,
+  "result": "AUTHORIZED_PENDING_ACTUAL_STANDARD_TOKEN_EXECUTION",
+  "ea03Status": "FAIL",
+  "limitations": [
+    "Maintenance agent is not actual runtime token; no actual retest performed by agent.",
+    "Parent namespace still unqualified; parent-derived delete or replacement rights may remain. Stop on first deviation, do not modify ACL or expand scope.",
+    "Helper compares available descriptors, not full SACL; prior recovery evidence remains separate."
+  ],
+  "next": "Owner runs unchanged reviewed helper in existing CE_AlbetrosRuntime non-admin PowerShell within VM; returns full per-fixture access table and aggregate summary. No retry on deviation.",
+  "operations": {
+    "aclChanges": 0,
+    "labContentWrites": 0,
+    "helperChanges": 0,
+    "recoveryDrillReruns": 0,
+    "builds": 0,
+    "candidateExecution": false,
+    "deployment": false,
+    "databaseAccess": false
+  },
+  "gates": {
+    "deploymentAllowed": false,
+    "containmentQualified": false
+  }
+}

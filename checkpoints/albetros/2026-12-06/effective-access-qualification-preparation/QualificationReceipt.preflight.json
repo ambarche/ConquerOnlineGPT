@@ -127,7 +127,7 @@
         }
       ],
       "evidenceSha256": "7AB5058E8C0E290F2B8CE9F3B252764ECFE0E47E3422A2A51E2C21A84CC446F2",
-      "notes": "Owner approved bounded EA-03. Current 13 inert files found, each 41 bytes; maintenance agent not runtime token. Reviewed helper staged outside lab, parser zero errors. 116 planned individual handle checks with before/after content and available descriptor comparison, no mutation. Actual standard token execution pending; no PASS or FAIL inferred from preparation. Owner screenshot confirms actual standard token, INST-01 read and execute access allowed as expected, FILE_WRITE_DATA unexpectedly allowed; stopped after three checks. 113 planned checks not run. Before/after content and available descriptor match, owner safe; no writes or ACL changes. Read-only PID 10168 identifies inherited Authenticated Users Allow Modify/Synchronize mask 1245631 on file and six ancestors through lab root. EA-03 FAIL; explicit bounded remediation review/approval before retest. No other case advanced. Lab-only remediation review prepared; 12 additional installed ACL observations confirm inherited broad Modify on 13/13. Exact 13-file DACL design only, parent/log/vault excluded, versioned recovery and management access prerequisites. No application or retest; FAIL retained. Owner conditionally approved exact 13-file DACL correction. Maintenance identity/owner verified 13/13, current management handles 13/13, in-memory proposed descriptor construction successful. Reviewed gated administrator helper staged; no full admin preflight, new snapshot or application yet. Historical FAIL retained until separately qualified standard-token retest. Owner confirmed trusted maintenance and applied approved R1 DACL-only change 13/13, private snapshot and journal digests reported. PID 9732 independently verifies all 13 protected explicit four-ACE DACLs, expected masks, owner/content and maintenance handles. Historical FAIL retained pending separately authorized actual standard-token retest."
+      "notes": "Owner approved bounded EA-03. Current 13 inert files found, each 41 bytes; maintenance agent not runtime token. Reviewed helper staged outside lab, parser zero errors. 116 planned individual handle checks with before/after content and available descriptor comparison, no mutation. Actual standard token execution pending; no PASS or FAIL inferred from preparation. Owner screenshot confirms actual standard token, INST-01 read and execute access allowed as expected, FILE_WRITE_DATA unexpectedly allowed; stopped after three checks. 113 planned checks not run. Before/after content and available descriptor match, owner safe; no writes or ACL changes. Read-only PID 10168 identifies inherited Authenticated Users Allow Modify/Synchronize mask 1245631 on file and six ancestors through lab root. EA-03 FAIL; explicit bounded remediation review/approval before retest. No other case advanced. Lab-only remediation review prepared; 12 additional installed ACL observations confirm inherited broad Modify on 13/13. Exact 13-file DACL design only, parent/log/vault excluded, versioned recovery and management access prerequisites. No application or retest; FAIL retained. Owner conditionally approved exact 13-file DACL correction. Maintenance identity/owner verified 13/13, current management handles 13/13, in-memory proposed descriptor construction successful. Reviewed gated administrator helper staged; no full admin preflight, new snapshot or application yet. Historical FAIL retained until separately qualified standard-token retest. Owner confirmed trusted maintenance and applied approved R1 DACL-only change 13/13, private snapshot and journal digests reported. PID 9732 independently verifies all 13 protected explicit four-ACE DACLs, expected masks, owner/content and maintenance handles. Historical FAIL retained pending separately authorized actual standard-token retest. Owner explicitly approved R1 standard-token retest. PID 9172 verifies existing reviewed helper SHA256/7909 bytes/zero parse errors, no changes; agent not runtime. Actual retest pending owner standard console; original FAIL retained."
     },
     {
       "caseId": "EA-04",
@@ -1441,6 +1441,63 @@
       "ownerReportedTargetAclChanges": 13,
       "agentAclChanges": 0,
       "contentWrites": 0,
+      "builds": 0,
+      "candidateExecution": false,
+      "deployment": false,
+      "databaseAccess": false
+    },
+    "gates": {
+      "deploymentAllowed": false,
+      "containmentQualified": false
+    }
+  },
+  "ea03R1RetestAuthorization": {
+    "base": "19430175cd19818f2561a4d3511f2e1b81849401",
+    "date": "2026-12-06",
+    "scope": "EA-03 R1 bounded standard-token retest after approved 13-file DACL remediation",
+    "ownerApprovedRetest": true,
+    "device": "Conquer5517test",
+    "root": "C:\\CE-EA-Lab-20261206",
+    "helper": {
+      "path": "C:\\Users\\CCE5517Test\\EA03-ProtectedFileAccess.txt",
+      "source": "checkpoints/albetros/2026-12-06/effective-access-qualification-preparation/EA03.ProtectedFileAccess.review.txt",
+      "sha256": "5BD0A066A4CF353BA6180B529DC27EC3CC06E7B04C1CFE7B672099CDFA189957",
+      "bytes": 7909,
+      "parseErrors": 0,
+      "readbackPid": 9172,
+      "unchanged": true
+    },
+    "agent": {
+      "runtimeIdentityMatch": false,
+      "administrator": false,
+      "session": 1
+    },
+    "priorApplicationEvidence": "13 protected DACLs, 13 content matches and 13 maintenance handles confirmed by prior PID 9732; not remeasured this turn",
+    "expected": {
+      "fixtures": 13,
+      "checks": 116,
+      "readGranted": 13,
+      "executeAccessGranted": 12,
+      "deniedError5": 91,
+      "contentMatches": 13,
+      "descriptorMatches": 13,
+      "ownerSafe": 13,
+      "unexpected": 0
+    },
+    "actualRetestExecuted": false,
+    "result": "AUTHORIZED_PENDING_ACTUAL_STANDARD_TOKEN_EXECUTION",
+    "ea03Status": "FAIL",
+    "limitations": [
+      "Maintenance agent is not actual runtime token; no actual retest performed by agent.",
+      "Parent namespace still unqualified; parent-derived delete or replacement rights may remain. Stop on first deviation, do not modify ACL or expand scope.",
+      "Helper compares available descriptors, not full SACL; prior recovery evidence remains separate."
+    ],
+    "next": "Owner runs unchanged reviewed helper in existing CE_AlbetrosRuntime non-admin PowerShell within VM; returns full per-fixture access table and aggregate summary. No retry on deviation.",
+    "operations": {
+      "aclChanges": 0,
+      "labContentWrites": 0,
+      "helperChanges": 0,
+      "recoveryDrillReruns": 0,
       "builds": 0,
       "candidateExecution": false,
       "deployment": false,
