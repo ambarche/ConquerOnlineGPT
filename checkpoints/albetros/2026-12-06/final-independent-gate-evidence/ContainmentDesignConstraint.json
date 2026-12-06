@@ -1,0 +1,24 @@
+{
+  "base": "f40a844b2d74f0584f61d78e99806fd5a2d33d13",
+  "priorPlanSha256": "A44CFE64A945B2236F8AF9C6E97032062E6CBA2F51BD0978DA26B3E3A04F9E7F",
+  "launcherSourceSha256": "FE2C95D44437932FCCD98EE53C5EAADDD1EFE1C2942FF313063E5214C7764C21",
+  "sourceLines": [
+    20,
+    26
+  ],
+  "logPath": "LocalStartup\\launch-native5987.log",
+  "logExists": true,
+  "logReparse": false,
+  "logAclProtected": false,
+  "logPartOfMapping": false,
+  "scope": "READ_ONLY_DESIGN_CONSTRAINT",
+  "design": "Protect executable/library, staging and rollback paths under dedicated standard runtime identity; preserve separately scoped required log/data write access; validate actual effective access and append/rotation semantics before authorized integration. No changes applied.",
+  "rights": "historical wiki mirror corroboration only; full rights unverified",
+  "independentRuntimeTrust": "UNVERIFIED",
+  "containment": "UNVERIFIED",
+  "deploymentAllowed": false,
+  "builds": 0,
+  "historicalTestsRerun": 0,
+  "runtimeExecuted": false,
+  "aclChanged": false
+}
