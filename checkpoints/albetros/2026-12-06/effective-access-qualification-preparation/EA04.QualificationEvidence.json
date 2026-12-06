@@ -1,0 +1,80 @@
+{
+  "base": "931557bb15ee0fdb0521b8e21da7a92f2a4d960f",
+  "date": "2026-12-06",
+  "scope": "EA-04 disposable lab namespace mask phase",
+  "source": "Owner-provided standard PowerShell screenshot, prior manifest and maintenance ACL inventory",
+  "device": "Conquer5517test",
+  "screenshotSHA256": "1792D654A1C1CE19B1423D8FCA7033455208B620CF3C72D473C731CF5A13B6B5",
+  "screenshotStoredInGit": false,
+  "console": {
+    "result": "EA04_STOP_REVIEW_REQUIRED",
+    "runtimeIdentityMatch": true,
+    "administrator": false,
+    "session": 1,
+    "plannedDirectories": 30,
+    "directoriesVisited": 1,
+    "plannedChecks": 180,
+    "checks": 1,
+    "deniedError5": 0,
+    "unexpected": 1,
+    "stopReason": "MASK_MISMATCH_AddFile",
+    "lastFixture": "NS-01",
+    "lastMask": 2,
+    "lastObservedError": 0,
+    "aclChanges": 0,
+    "contentWrites": 0,
+    "namespaceOperations": 0,
+    "executedFixtures": 0
+  },
+  "target": {
+    "id": "NS-01",
+    "relativePath": ".",
+    "path": "C:\\CE-EA-Lab-20261206"
+  },
+  "observations": [
+    {
+      "caseId": "EA-04",
+      "fixtureId": "NS-01",
+      "utc": null,
+      "tokenLabel": "Owner CE_AlbetrosRuntime standard token (reported)",
+      "sessionLabel": "1",
+      "operation": "OPEN_EXISTING directory handle only",
+      "requestedAccess": 2,
+      "expected": 5,
+      "observed": 0,
+      "win32ErrorOrException": 0,
+      "evidenceSha256": "1792D654A1C1CE19B1423D8FCA7033455208B620CF3C72D473C731CF5A13B6B5",
+      "result": "FAIL"
+    }
+  ],
+  "remainingMaskChecksNotRun": 179,
+  "negativeOperationPhase": "NOT_RUN",
+  "result": "FAIL",
+  "priorMetadataEvidence": {
+    "pid": 10728,
+    "directories": 30,
+    "inheritedAuthenticatedUsersAllowModify": 30,
+    "mask": 1245631,
+    "interpretation": "Consistent with the observed FILE_ADD_FILE grant at NS-01; remaining directories' effective access not established."
+  },
+  "limitations": [
+    "Owner-operated screenshot evidence; execution hash not independently measured.",
+    "No file created; successful directory handle request only.",
+    "No new ACL inventory or actual-token retest in this turn; 179 other masks and actual namespace operations not tested.",
+    "External ancestors, containment and log/vault access remain unqualified."
+  ],
+  "operations": {
+    "agentAclChanges": 0,
+    "labContentWrites": 0,
+    "namespaceOperations": 0,
+    "builds": 0,
+    "candidateExecution": false,
+    "deployment": false,
+    "databaseAccess": false
+  },
+  "gates": {
+    "containmentQualified": false,
+    "deploymentAllowed": false
+  },
+  "next": "Review a bounded directory least-privilege remediation design and affected descendant inheritance, writable log exceptions, private vault boundaries and versioned recovery; no ACL changes until exact scope and rollback are reviewed and approved. Preserve EA-03 R1 and EA-16/17 evidence; assess applicability after changes."
+}
