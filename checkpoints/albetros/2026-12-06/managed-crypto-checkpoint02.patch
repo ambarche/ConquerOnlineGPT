@@ -1,5 +1,5 @@
 diff --git a/Albetros.Encryption/Blowfish.cs b/Albetros.Encryption/Blowfish.cs
-index a4006c6..724e45f 100644
+index fc204f6..18d0501 100644
 --- a/Albetros.Encryption/Blowfish.cs
 +++ b/Albetros.Encryption/Blowfish.cs
 @@ -2,7 +2,7 @@
@@ -204,7 +204,7 @@ index a4006c6..724e45f 100644
      }
  }
 diff --git a/Albetros.Encryption/Albetros.Encryption.csproj b/Albetros.Encryption/Albetros.Encryption.csproj
-index f9df0dc..222f184 100644
+index d39a4ba..54c8873 100644
 --- a/Albetros.Encryption/Albetros.Encryption.csproj
 +++ b/Albetros.Encryption/Albetros.Encryption.csproj
 @@ -51,6 +51,12 @@
@@ -221,7 +221,7 @@ index f9df0dc..222f184 100644
      <Compile Include="ISecureClient.cs" />
      <Compile Include="PasswordCryptorgraphy.cs" />
 diff --git a/Albetros.Game/Albetros.Game.csproj b/Albetros.Game/Albetros.Game.csproj
-index 9033dec..840c834 100644
+index b10cb44..53ef55e 100644
 --- a/Albetros.Game/Albetros.Game.csproj
 +++ b/Albetros.Game/Albetros.Game.csproj
 @@ -231,9 +231,6 @@
@@ -234,7 +234,7 @@ index 9033dec..840c834 100644
      <Reference Include="MySql.Data">
        <HintPath>bin\Debug\MySql.Data.dll</HintPath>
      </Reference>
-@@ -242,20 +239,17 @@
+@@ -242,9 +239,6 @@
      </Reference>
    </ItemGroup>
    <ItemGroup>
@@ -244,26 +244,8 @@ index 9033dec..840c834 100644
      <Compile Include="Compatibility\Native5987\Native5987CastCipher.cs" />
      <Reference Include="BouncyCastle.Cryptography">
        <HintPath>bin\Debug\BouncyCastle.Cryptography.dll</HintPath>
-     </Reference>
-   </ItemGroup>
-   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
--  <!-- To modify your build process, add your task inside one of the targets below and uncomment it. 
--       Other similar extension points exist, see Microsoft.Common.targets.
--  <Target Name="BeforeBuild">
--  </Target>
--  <Target Name="AfterBuild">
--  </Target>
-+  <!-- To modify your build process, add your task inside one of the targets below and uncomment it. 
-+       Other similar extension points exist, see Microsoft.Common.targets.
-+  <Target Name="BeforeBuild">
-+  </Target>
-+  <Target Name="AfterBuild">
-+  </Target>
-   -->
- </Project>
-\ No newline at end of file
 diff --git a/Albetros.Game/Compatibility/Native5987/Cast5Engine.cs b/Albetros.Game/Compatibility/Native5987/Cast5Engine.cs
-index 01510d4..1c37b05 100644
+index 10bd3a5..45d594b 100644
 --- a/Albetros.Game/Compatibility/Native5987/Cast5Engine.cs
 +++ b/Albetros.Game/Compatibility/Native5987/Cast5Engine.cs
 @@ -1,13 +1,13 @@
