@@ -1,0 +1,28 @@
+diff --git a/Albetros.Encryption/Albetros.Encryption.csproj b/Albetros.Encryption/Albetros.Encryption.csproj
+--- a/Albetros.Encryption/Albetros.Encryption.csproj
++++ b/Albetros.Encryption/Albetros.Encryption.csproj
+@@ -36,10 +36,6 @@
+       <SpecificVersion>False</SpecificVersion>
+       <HintPath>bin\Debug\Liberate.Cryptography.PasswordCryptography.dll</HintPath>
+     </Reference>
+-    <Reference Include="ManagedOpenSsl, Version=1.0.0.0, Culture=neutral, processorArchitecture=MSIL">
+-      <SpecificVersion>False</SpecificVersion>
+-      <HintPath>bin\Debug\ManagedOpenSsl.dll</HintPath>
+-    </Reference>
+     <Reference Include="msvcrt, Version=1.0.0.0, Culture=neutral, processorArchitecture=MSIL">
+       <SpecificVersion>False</SpecificVersion>
+       <HintPath>bin\Debug\msvcrt.dll</HintPath>
+diff --git a/Albetros.Game/Albetros.Game.csproj b/Albetros.Game/Albetros.Game.csproj
+--- a/Albetros.Game/Albetros.Game.csproj
++++ b/Albetros.Game/Albetros.Game.csproj
+@@ -47,10 +47,6 @@
+       <SpecificVersion>False</SpecificVersion>
+       <HintPath>bin\Debug\IronPython.dll</HintPath>
+     </Reference>
+-    <Reference Include="ManagedOpenSsl, Version=1.0.0.0, Culture=neutral, processorArchitecture=MSIL">
+-      <SpecificVersion>False</SpecificVersion>
+-      <HintPath>bin\Debug\ManagedOpenSsl.dll</HintPath>
+-    </Reference>
+     <Reference Include="Microsoft.Scripting, Version=1.0.0.0, Culture=neutral, PublicKeyToken=31bf3856ad364e35, processorArchitecture=MSIL">
+       <SpecificVersion>False</SpecificVersion>
+       <HintPath>bin\Debug\Microsoft.Scripting.dll</HintPath>
