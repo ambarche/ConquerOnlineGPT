@@ -188,7 +188,7 @@
       "result": "NOT_READY",
       "instances": [],
       "evidenceSha256": null,
-      "notes": "EA-02 PASS. Prepared read-only administrator capture helper as text in maintenance profile outside lab fixture tree; helper SHA256 verified. Independent elevated execution, full descriptor/SACL evidence, protected journal/runtime denial and restoration access not yet demonstrated. No lab ACL changes. Owner screenshot confirms reviewed elevated helper completed baseline capture of 150 objects, AuditMissing=0, Administrator=True, RuntimeIdentityDistinct=True, AclChanges=0; baseline/journal SHA256 reported. Non-elevated agent could not locate vault in own profile and a scoped loaded-profile path check returned UnauthorizedAccessException. Actual vault path, independent digest readback, standard runtime denial and restoration access remain pending. EA-16 NOT_READY, not PASS. Owner administrator-console directory listing confirms existing recovery vault in the distinct administrator profile with Baseline.json (173413 bytes) and Journal.json (44 bytes). Screenshot digest retained; personal profile path not committed. Independent hash recheck, actual runtime denial and restoration access remain pending. Owner elevated Get-FileHash screenshot confirms both original SHA256 digests exactly match; administrator read access to both files demonstrated. Actual runtime denial (including write/delete access) and independent restoration capability remain unverified; EA-16 NOT_READY."
+      "notes": "EA-02 PASS. Prepared read-only administrator capture helper as text in maintenance profile outside lab fixture tree; helper SHA256 verified. Independent elevated execution, full descriptor/SACL evidence, protected journal/runtime denial and restoration access not yet demonstrated. No lab ACL changes. Owner screenshot confirms reviewed elevated helper completed baseline capture of 150 objects, AuditMissing=0, Administrator=True, RuntimeIdentityDistinct=True, AclChanges=0; baseline/journal SHA256 reported. Non-elevated agent could not locate vault in own profile and a scoped loaded-profile path check returned UnauthorizedAccessException. Actual vault path, independent digest readback, standard runtime denial and restoration access remain pending. EA-16 NOT_READY, not PASS. Owner administrator-console directory listing confirms existing recovery vault in the distinct administrator profile with Baseline.json (173413 bytes) and Journal.json (44 bytes). Screenshot digest retained; personal profile path not committed. Independent hash recheck, actual runtime denial and restoration access remain pending. Owner elevated Get-FileHash screenshot confirms both original SHA256 digests exactly match; administrator read access to both files demonstrated. Actual runtime denial (including write/delete access) and independent restoration capability remain unverified; EA-16 NOT_READY. Owner standard-token CMD screenshot shows actual read access denied for both Baseline.json and Journal.json. No numeric Win32 error reported by type. Prepared non-mutating existing-file handle probe helper for actual runtime write/delete/descriptor/parent denial and independent admin restore-access rights; maintenance binding controls only, not acceptance results. EA-16 remains NOT_READY pending both actual-token helper results. EA-17 restoration drill remains separate."
     },
     {
       "caseId": "EA-17",
@@ -474,6 +474,61 @@
     "runtimeDenial": "NOT_RUN",
     "restorationAccess": "NOT_VERIFIED",
     "aclChanges": 0,
+    "result": "NOT_READY"
+  },
+  "ea16RuntimeReadDenial": {
+    "evidencePath": "checkpoints/albetros/2026-12-06/effective-access-qualification-preparation/EA16.ReadDenialObservation.json",
+    "scope": "EA-16 runtime read-denial observation and remaining access probe preparation",
+    "base": "37a12f59f63dde7309f4ac0c720f5a06e8d1446b",
+    "date": "2026-12-06",
+    "source": "Owner screenshot from previously qualified CE_AlbetrosRuntime CMD; medium integrity and standard groups displayed; two type commands redirected to NUL",
+    "screenshotSha256": "8252DEDBCF8EDF8F1D92BAB700E816FDA2363E4F678275055EE63B8F6557D1C1",
+    "screenshotStoredInGit": false,
+    "actualReadProbes": [
+      {
+        "object": "Baseline.json",
+        "operation": "type to NUL",
+        "expected": "Access is denied.",
+        "observed": "Access is denied.",
+        "result": "PASS"
+      },
+      {
+        "object": "Journal.json",
+        "operation": "type to NUL",
+        "expected": "Access is denied.",
+        "observed": "Access is denied.",
+        "result": "PASS"
+      }
+    ],
+    "numericWin32ErrorObserved": false,
+    "writeDeleteAclOwnerDenial": "NOT_RUN",
+    "independentRestorationAccess": "NOT_VERIFIED",
+    "helper": {
+      "localName": "EA16-access.txt",
+      "localSha256": "676FE1F7E61B75AECBFA80422314130C1632688CFED831070C4670F5AE62E2C1",
+      "parseErrors": 0,
+      "reviewSource": "checkpoints/albetros/2026-12-06/effective-access-qualification-preparation/EA16.Access.review.txt",
+      "localPathRedactedInReview": true,
+      "method": "Existing .NET Framework Win32Native.CreateFile binding, OPEN_EXISTING, no I/O, no mutation; verified binding shape, positive and denied controls under maintenance token only, no candidate build or compilation",
+      "bindingControls": [
+        {
+          "Valid": true,
+          "Error": 0
+        },
+        {
+          "Valid": false,
+          "Error": 5
+        }
+      ],
+      "controlPid": 2712,
+      "expectedRuntimeChecks": 32,
+      "expectedAdminLabHandles": 150,
+      "expectedAdminVaultHandles": 3,
+      "executedUnderActualRuntimeOrAdmin": false
+    },
+    "aclChanges": 0,
+    "contentWritesToLabOrVault": 0,
+    "helperWritesOutsideFixtureTree": true,
     "result": "NOT_READY"
   }
 }

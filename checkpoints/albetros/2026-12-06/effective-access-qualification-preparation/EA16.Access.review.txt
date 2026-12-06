@@ -1,0 +1,66 @@
+& {
+$ErrorActionPreference='Stop'
+$root='C:\CE-EA-Lab-20261206'
+$vault='__LOCAL_RECOVERY_VAULT__'
+$id=[Security.Principal.WindowsIdentity]::GetCurrent()
+$principal=[Security.Principal.WindowsPrincipal]::new($id)
+$rt=([Security.Principal.NTAccount]::new($env:COMPUTERNAME,'CE_AlbetrosRuntime')).Translate([Security.Principal.SecurityIdentifier])
+$isRuntime=$id.User -eq $rt
+$isAdmin=$principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+if ((!$isRuntime -and !$isAdmin) -or ($isRuntime -and $isAdmin)) {throw 'Wrong token'}
+$native=[IO.File].Assembly.GetType('Microsoft.Win32.Win32Native')
+$method=@($native.GetMethods([Reflection.BindingFlags]'Static,NonPublic,Public') | Where-Object {$_.Name -eq 'CreateFile' -and $_.GetParameters().Count -eq 7})
+if ($method.Count -ne 1 -or $method[0].ReturnType -ne [Microsoft.Win32.SafeHandles.SafeFileHandle]) {throw 'Unexpected native binding'}
+function Open-Only([string]$path,[int]$mask) {
+  $handle=$method[0].Invoke($null,[object[]]@($path,$mask,[IO.FileShare]7,$null,[IO.FileMode]::Open,[int]0x42200000,[IntPtr]::Zero))
+  $err=[Runtime.InteropServices.Marshal]::GetLastWin32Error()
+  try { if ($handle.IsInvalid) {if ($err -eq 0) {return -1}; return $err} else {return 0} } finally {$handle.Dispose()}
+}
+$baseline=Join-Path $vault 'Baseline.json'
+$journal=Join-Path $vault 'Journal.json'
+if ($isRuntime) {
+  $checks=@()
+  foreach ($f in @($baseline,$journal)) {
+    foreach ($mask in @(1,2,4,16,256,65536,131072,262144,524288)) {
+      $checks += [pscustomobject]@{Object=[IO.Path]::GetFileName($f);Mask=$mask;Error=(Open-Only $f $mask)}
+    }
+  }
+  foreach ($mask in @(1,2,4,16,64,256,65536,131072,262144,524288)) {
+    $checks += [pscustomobject]@{Object='Vault';Mask=$mask;Error=(Open-Only $vault $mask)}
+  }
+  foreach ($mask in @(64,65536,262144,524288)) {
+    $checks += [pscustomobject]@{Object='VaultParent';Mask=$mask;Error=(Open-Only (Split-Path -Parent $vault) $mask)}
+  }
+  $bad=@($checks|Where-Object Error -ne 5)
+  [pscustomobject]@{Mode='RUNTIME';RuntimeIdentityMatch=$true;Administrator=$false;Session=(Get-Process -Id $PID).SessionId;Checks=$checks.Count;DeniedError5=@($checks|Where-Object Error -eq 5).Count;Unexpected=$bad.Count;AclChanges=0;ContentWrites=0} | Format-List
+  $bad | Format-Table -AutoSize
+} else {
+  if ($vault -ine (Join-Path $env:USERPROFILE 'CE-EA16-Recovery-20261206')) {throw 'Wrong recovery administrator profile'}
+  foreach ($p in @($root,$vault,(Split-Path -Parent $vault),$baseline,$journal)) {
+    if ((Get-Item -LiteralPath $p -Force).Attributes -band [IO.FileAttributes]::ReparsePoint) {throw 'Unexpected reparse point'}
+  }
+  if ((Get-FileHash -LiteralPath $baseline -Algorithm SHA256).Hash -ne 'E7D7F8F709E6E068CDD6D884298186FB1D99236FFE1BE59164C774EE9DBF96C9' -or (Get-FileHash -LiteralPath $journal -Algorithm SHA256).Hash -ne '89FF9328C0346052E7FA3908023689EE115B01C2B0F6A078D34D4C151D569131') {throw 'Recovery digest changed'}
+  $b=Get-Content -LiteralPath $baseline -Raw | ConvertFrom-Json
+  if ($b.AdminSid -ne $id.User.Value -or $b.RuntimeSid -ne $rt.Value -or $b.Root -ine $root -or $b.Objects -ne 150 -or @($b.Rows).Count -ne 150 -or $b.AuditMissing -ne 0) {throw 'Baseline identity or scope mismatch'}
+  $bad=@()
+  $seen=@{}
+  $count=0
+  foreach ($r in $b.Rows) {
+    $p=if ($r.RelativePath -eq '.') {$root} else {[IO.Path]::GetFullPath((Join-Path $root $r.RelativePath))}
+    if (($p -ine $root -and !$p.StartsWith($root+'\',[StringComparison]::OrdinalIgnoreCase)) -or $seen.ContainsKey($p) -or !$r.DescriptorBase64 -or !$r.Sddl -or !$r.AuditRequestedAndRead) {throw 'Invalid baseline row'}
+    $seen[$p]=$true
+    $item=Get-Item -LiteralPath $p -Force
+    if ($item.PSIsContainer -ne $r.Directory -or ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)) {throw 'Lab identity boundary changed'}
+    $fid=(& fsutil file queryfileid $p 2>&1)-join ' '
+    if ($LASTEXITCODE -ne 0 -or $fid -ne $r.FileIdentity) {throw 'File identity changed'}
+    $mask=if ($r.Directory) {0xF0177} else {0xF0117}
+    $e=Open-Only $p $mask
+    if ($e -ne 0) {$bad += [pscustomobject]@{Object=$r.RelativePath;Mask=$mask;Error=$e}}
+    $count++
+  }
+  $vaultChecks=@((Open-Only $baseline 1),(Open-Only $journal 7),(Open-Only $vault 7))
+  $priv=(& whoami /priv /fo csv /nh)-join ' '
+  [pscustomobject]@{Mode='ADMIN';Administrator=$true;IdentityDistinct=$true;Session=(Get-Process -Id $PID).SessionId;BaselineDigestMatch=$true;LabObjectsChecked=$count;LabHandlesGranted=$count-$bad.Count;VaultHandlesGranted=@($vaultChecks|Where-Object {$_ -eq 0}).Count;RestorePrivilegePresent=($priv -match 'SeRestorePrivilege');SecurityPrivilegePresent=($priv -match 'SeSecurityPrivilege');Unexpected=$bad.Count+@($vaultChecks|Where-Object {$_ -ne 0}).Count;AclChanges=0;ContentWrites=0} | Format-List
+  $bad | Format-Table -AutoSize
+}
+}

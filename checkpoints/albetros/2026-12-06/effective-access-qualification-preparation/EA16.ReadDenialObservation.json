@@ -1,0 +1,54 @@
+{
+  "scope": "EA-16 runtime read-denial observation and remaining access probe preparation",
+  "base": "37a12f59f63dde7309f4ac0c720f5a06e8d1446b",
+  "date": "2026-12-06",
+  "source": "Owner screenshot from previously qualified CE_AlbetrosRuntime CMD; medium integrity and standard groups displayed; two type commands redirected to NUL",
+  "screenshotSha256": "8252DEDBCF8EDF8F1D92BAB700E816FDA2363E4F678275055EE63B8F6557D1C1",
+  "screenshotStoredInGit": false,
+  "actualReadProbes": [
+    {
+      "object": "Baseline.json",
+      "operation": "type to NUL",
+      "expected": "Access is denied.",
+      "observed": "Access is denied.",
+      "result": "PASS"
+    },
+    {
+      "object": "Journal.json",
+      "operation": "type to NUL",
+      "expected": "Access is denied.",
+      "observed": "Access is denied.",
+      "result": "PASS"
+    }
+  ],
+  "numericWin32ErrorObserved": false,
+  "writeDeleteAclOwnerDenial": "NOT_RUN",
+  "independentRestorationAccess": "NOT_VERIFIED",
+  "helper": {
+    "localName": "EA16-access.txt",
+    "localSha256": "676FE1F7E61B75AECBFA80422314130C1632688CFED831070C4670F5AE62E2C1",
+    "parseErrors": 0,
+    "reviewSource": "checkpoints/albetros/2026-12-06/effective-access-qualification-preparation/EA16.Access.review.txt",
+    "localPathRedactedInReview": true,
+    "method": "Existing .NET Framework Win32Native.CreateFile binding, OPEN_EXISTING, no I/O, no mutation; verified binding shape, positive and denied controls under maintenance token only, no candidate build or compilation",
+    "bindingControls": [
+      {
+        "Valid": true,
+        "Error": 0
+      },
+      {
+        "Valid": false,
+        "Error": 5
+      }
+    ],
+    "controlPid": 2712,
+    "expectedRuntimeChecks": 32,
+    "expectedAdminLabHandles": 150,
+    "expectedAdminVaultHandles": 3,
+    "executedUnderActualRuntimeOrAdmin": false
+  },
+  "aclChanges": 0,
+  "contentWritesToLabOrVault": 0,
+  "helperWritesOutsideFixtureTree": true,
+  "result": "NOT_READY"
+}
