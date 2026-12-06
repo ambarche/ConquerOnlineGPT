@@ -1,0 +1,76 @@
+{
+  "revision": "EA04-R2",
+  "base": "7fd066b0b69ddb169ddf9e2095f1a664060efcec",
+  "result": "JOURNAL_REVIEW_AND_MASK_HELPERS_PREPARED_NOT_EXECUTED",
+  "authorization": {
+    "journalReview": true,
+    "maskPreparation": true,
+    "maskExecution": false,
+    "negativeOperations": false,
+    "aclApplication": false
+  },
+  "helpers": {
+    "journal": {
+      "path": "C:\\Users\\CCE5517Test\\EA04-R2-JournalReview.txt",
+      "sha256": "D373E61DAA7C79886AF89F2DF0CD70DF6548379CDBFF0A7376A01D49917DE45A",
+      "bytes": 39242,
+      "lines": 361,
+      "expectedEvents": 276,
+      "expectedIntents": 137,
+      "expectedApplied": 137,
+      "expectedObjects": 150,
+      "expectedR1": 13,
+      "originalHistoricalJournalDigest": "UNVERIFIED; optional independent original receipt value; blank produces historical pin pending result"
+    },
+    "mask": {
+      "path": "C:\\Users\\CCE5517Test\\EA04-R2-ProtectedNamespace.txt",
+      "sha256": "B08B7CA8A71228E25C6E32B6223199B57787E2D4CD1F0DF52C2FA09589EE9097",
+      "bytes": 6978,
+      "lines": 95,
+      "plannedDirectories": 30,
+      "vaultDirectories": 16,
+      "plannedMasks": [
+        2,
+        4,
+        64,
+        65536,
+        262144,
+        524288
+      ],
+      "plannedChecks": 180,
+      "additionalPositiveControl": "root FILE_LIST_DIRECTORY mask 1",
+      "expectedWin32Error": 5,
+      "localGate": "CHECK-EA04-R2-180",
+      "executed": false
+    }
+  },
+  "verification": {
+    "guestPid": 8860,
+    "parserErrors": 0,
+    "persistenceCalls": 0,
+    "exactJournalLedger": true,
+    "exactMaskLedger": true,
+    "originalApplicationHelperUnchanged": true
+  },
+  "limitations": [
+    "Private journal not accessible to maintenance token; independent administrator execution required.",
+    "No historical application journal digest pinned until original receipt comparison; a measured current digest alone does not prove historical integrity.",
+    "Vault metadata is not used as denial evidence; exact vault paths rely on immediately preceding administrator inventory and frozen lab, not a runtime guarantee against intermediate reparse/namespace races.",
+    "Root DELETE may be granted via external parent; stop on mismatch without external ancestor inspection/change. Positive root control separate from 180 checks.",
+    "Actual standard-token access, negative namespace operations and final EA-04 qualification not performed."
+  ],
+  "operations": {
+    "aclChanges": 0,
+    "labContentWrites": 0,
+    "namespaceOperations": 0,
+    "builds": 0,
+    "ciDispatched": false,
+    "deployment": false
+  },
+  "qualification": {
+    "pass": 5,
+    "fail": 1,
+    "notRun": 12
+  },
+  "next": "Independent administrator executes read-only journal helper through permitted console, returns redacted result and original historical digest comparison if available. Separate approval before mask execution."
+}
