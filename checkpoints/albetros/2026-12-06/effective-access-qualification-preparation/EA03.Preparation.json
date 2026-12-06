@@ -1,0 +1,72 @@
+{
+  "base": "29d8441b3f7bb6cfc4ce0c84d4fc90e0d3b6cf46",
+  "date": "2026-12-06",
+  "scope": "EA-03 bounded installed inert fixture protected access, existing lab only",
+  "ownerApproval": true,
+  "device": "Conquer5517test",
+  "root": "C:\\CE-EA-Lab-20261206",
+  "preflight": {
+    "pid": 2664,
+    "agentRuntimeIdentityMatch": false,
+    "agentAdministrator": false,
+    "session": 1,
+    "labExists": true,
+    "priorHelperExists": true
+  },
+  "fixtureInventory": {
+    "pid": 10788,
+    "expected": 13,
+    "found": 13,
+    "eachBytes": 41,
+    "fileReparsePoints": 0,
+    "protectedDacls": 0,
+    "contentHashesSource": "Current read-only maintenance inventory, not a new EA-16 baseline or independent private baseline read."
+  },
+  "helper": {
+    "path": "C:\\Users\\CCE5517Test\\EA03-ProtectedFileAccess.txt",
+    "bytes": 7909,
+    "sha256": "5BD0A066A4CF353BA6180B529DC27EC3CC06E7B04C1CFE7B672099CDFA189957",
+    "parseErrors": 0,
+    "parserPid": 5376,
+    "source": "checkpoints/albetros/2026-12-06/effective-access-qualification-preparation/EA03.ProtectedFileAccess.review.txt"
+  },
+  "planned": {
+    "fixtures": 13,
+    "read": 13,
+    "executeAccess": 12,
+    "denied": 91,
+    "total": 116,
+    "deniedMasks": [
+      2,
+      4,
+      16,
+      256,
+      65536,
+      262144,
+      524288
+    ],
+    "executeExcluded": [
+      "INST-12"
+    ],
+    "method": "Actual runtime identity guard; existing Framework CreateFile reflection binding; OPEN_EXISTING, immediate handle close, no file execution or write operation. Before/after content and available descriptor hashes, owner exclusion; stop on first deviation."
+  },
+  "actualTokenProbes": 0,
+  "result": "NOT_READY",
+  "disposition": "DEFERRED TO LOCAL EXECUTION",
+  "limitations": [
+    "Maintenance inventory is not actual runtime access evidence.",
+    "Script parser validation only; actual standard-token behavior, error codes and snapshot comparisons not yet measured.",
+    "Descriptor read uses available owner/group/DACL, not SACL; EA-16/17 full audit evidence retained without recapture.",
+    "Snapshot digest and per-path match flags planned, raw descriptors not exported."
+  ],
+  "next": "Owner opens staged text in VM maintenance Notepad, copies within VM and pastes into existing CE_AlbetrosRuntime non-administrator PowerShell. Return per-fixture table and summary; stop and preserve deviations.",
+  "operations": {
+    "labAclChanges": 0,
+    "labContentWrites": 0,
+    "helperTextFilesStaged": 1,
+    "builds": 0,
+    "candidateExecution": false,
+    "deployment": false,
+    "databaseAccess": false
+  }
+}

@@ -1,0 +1,88 @@
+& {
+$ErrorActionPreference='Stop'
+$root='C:\CE-EA-Lab-20261206'
+$id=[Security.Principal.WindowsIdentity]::GetCurrent()
+$principal=[Security.Principal.WindowsPrincipal]::new($id)
+$rt=([Security.Principal.NTAccount]::new($env:COMPUTERNAME,'CE_AlbetrosRuntime')).Translate([Security.Principal.SecurityIdentifier])
+if ($id.User -ne $rt -or $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator) -or @($id.Groups|Where-Object {$_.Value -eq 'S-1-5-32-544'}).Count -ne 0) {throw 'EA03_WRONG_TOKEN: use existing standard runtime PowerShell'}
+$native=[IO.File].Assembly.GetType('Microsoft.Win32.Win32Native')
+$method=@($native.GetMethods([Reflection.BindingFlags]'Static,NonPublic,Public')|Where-Object {$_.Name -eq 'CreateFile' -and $_.GetParameters().Count -eq 7})
+if ($method.Count -ne 1 -or $method[0].ReturnType -ne [Microsoft.Win32.SafeHandles.SafeFileHandle]) {throw 'EA03_BINDING_UNAVAILABLE'}
+function Open-Only([string]$path,[int]$mask) {
+  $handle=$method[0].Invoke($null,[object[]]@($path,$mask,[IO.FileShare]7,$null,[IO.FileMode]::Open,[int]0x42200000,[IntPtr]::Zero))
+  $err=[Runtime.InteropServices.Marshal]::GetLastWin32Error()
+  try {if ($handle.IsInvalid) {if ($err -eq 0) {return -1}; return $err}; return 0} finally {$handle.Dispose()}
+}
+function Digest([byte[]]$bytes) {
+  $h=[Security.Cryptography.SHA256]::Create()
+  try {return [BitConverter]::ToString($h.ComputeHash($bytes)).Replace('-','')} finally {$h.Dispose()}
+}
+function Snapshot([string]$p) {
+  $a=Get-Acl -LiteralPath $p
+  [pscustomobject]@{Content=(Get-FileHash -LiteralPath $p -Algorithm SHA256).Hash; Descriptor=(Digest ($a.GetSecurityDescriptorBinaryForm())); OwnedByRuntime=($a.GetOwner([Security.Principal.SecurityIdentifier]) -eq $rt)}
+}
+$targets=@(
+  @{Id='INST-01';Rel='Runtime\Albetros1.1 source\Albetros.Game\bin\Debug\Albetros.Core.dll.fixture';Execute=$true;Hash='873A5DE7F65C4EA03470F7BCDB07F8BD5C100DE9ACDD216D67DCB7662C09CB04'},
+  @{Id='INST-02';Rel='Runtime\Albetros1.1 source\Albetros.Game\bin\Debug\Albetros.Encryption.dll.fixture';Execute=$true;Hash='C2148158B49EB32728F746181BD4228E3E0D4DEFAF42C73099C8C5E23E0AB928'},
+  @{Id='INST-03';Rel='Runtime\Albetros1.1 source\Albetros.Login\bin\Debug\Albetros.Core.dll.fixture';Execute=$true;Hash='EA9414168CDCC7CE63631F3999C201ACAAA34969E0657863AB8EEF983F2B75FE'},
+  @{Id='INST-04';Rel='Runtime\Albetros1.1 source\Albetros.Login\bin\Debug\Albetros.Encryption.dll.fixture';Execute=$true;Hash='4B82493291AC5A23F5A1CEEF63A9991B870D844743943B5D88D72D71E6562DFE'},
+  @{Id='INST-05';Rel='Runtime\Albetros1.1 source\Albetros.Game\bin\Debug\MySqlHandler.dll.fixture';Execute=$true;Hash='17AE3F6BD124CC047FAFE9B63415DB4FA2D32FFB73B1D26FEA73ED612962B260'},
+  @{Id='INST-06';Rel='Runtime\Albetros1.1 source\Albetros.Game\bin\Debug\DMapLoader.dll.fixture';Execute=$true;Hash='CBEFA753B126D983D67FA8B6DC42BDEA0F11E8645CD91778DF5085EC0E67E281'},
+  @{Id='INST-07';Rel='Runtime\Albetros1.1 source\Albetros.Login\bin\Debug\MySqlHandler.dll.fixture';Execute=$true;Hash='475C67FB565B54ED44C3CE7E0BF2AB8D7FE9737CE2CC9EB1D1B106A2711482DF'},
+  @{Id='INST-08';Rel='Runtime\Albetros1.1 source\Albetros.Login\bin\Debug\DMapLoader.dll.fixture';Execute=$true;Hash='3D7CBA4F7EB5B8EFE21417A52D844B7941C01D8CF5B52B4EC98578DD2F7F8E63'},
+  @{Id='INST-09';Rel='Runtime\Albetros1.1 source\Albetros.Game\bin\Debug\Albetros.Game.exe.fixture';Execute=$true;Hash='902FC18E466FF7F594C6E5910E59EA7F36C685D3AE54579E58232036117D4A20'},
+  @{Id='INST-10';Rel='Runtime\Albetros1.1 source\Albetros.Login\bin\Debug\Albetros.Login.exe.fixture';Execute=$true;Hash='E2CBB75980008AF8465504E72AE18EBEF98E0EE6612833C19E014E6A9EC0F9ED'},
+  @{Id='INST-11';Rel='Runtime\Albetros1.1 source\Albetros.Login\bin\Debug\Albetros.Game.exe.fixture';Execute=$true;Hash='F74D242B7A2C7CE48A7EB5215D36EF78FB1F148E163B3747423A6683CCDDFBDC'},
+  @{Id='INST-12';Rel='Runtime\Albetros1.1 source\LocalStartup\Program.Native5987.cs.fixture';Execute=$false;Hash='B6D00CC2F4852B57993C1D07E9DC80A3C849B8FE258B9C2AF02137142F8DCC8D'},
+  @{Id='INST-13';Rel='Runtime\Albetros1.1 source\LocalStartup\StartAlbetros.Native5987.LocalStop.exe.fixture';Execute=$true;Hash='3520663B920242AE0201D0DBC86B0584055CA20357A2EC96D49FF32D47716F80'}
+)
+$rows=@();$detail=@();$unexpected=0;$errorLabel='';$grantedRead=0;$grantedExec=0;$denied=0;$hashMatches=0;$descriptorMatches=0;$ownerMatches=0
+foreach ($t in $targets) {
+  $p=Join-Path $root $t.Rel
+  $row=[ordered]@{Id=$t.Id;R='-';X='-';W='-';A='-';EA='-';Attr='-';Del='-';Dac='-';Owner='-';Content='-';Descriptor='-';OwnerSafe='-'}
+  $before=$null;$after=$null
+  try {
+    if (![IO.Path]::GetFullPath($p).StartsWith($root+'\',[StringComparison]::OrdinalIgnoreCase)) {throw 'PATH_BOUNDARY'}
+    $cursor=$p
+    while ($true) {
+      $it=Get-Item -LiteralPath $cursor -Force
+      if ($it.Attributes -band [IO.FileAttributes]::ReparsePoint) {throw 'REPARSE_BOUNDARY'}
+      if ($cursor -ieq $root) {break}; $cursor=Split-Path -Parent $cursor
+    }
+    if ((Get-Item -LiteralPath $p).PSIsContainer) {throw 'NOT_FILE'}
+    $before=Snapshot $p
+    if ($before.Content -ne $t.Hash) {throw 'PRECHECK_CONTENT_MISMATCH'}
+    if ($before.OwnedByRuntime) {throw 'RUNTIME_OWNS_FIXTURE'}
+    $plan=@(@{Key='R';Mask=1;Expected=0})
+    if ($t.Execute) {$plan+=@{Key='X';Mask=32;Expected=0}}
+    $plan+=@(@{Key='W';Mask=2;Expected=5},@{Key='A';Mask=4;Expected=5},@{Key='EA';Mask=16;Expected=5},@{Key='Attr';Mask=256;Expected=5},@{Key='Del';Mask=65536;Expected=5},@{Key='Dac';Mask=262144;Expected=5},@{Key='Owner';Mask=524288;Expected=5})
+    foreach ($m in $plan) {
+      $code=Open-Only $p $m.Mask
+      $row[$m.Key]=$code
+      if ($code -ne $m.Expected) {throw ('MASK_MISMATCH_'+$m.Key)}
+      if ($m.Key -eq 'R') {$grantedRead++} elseif ($m.Key -eq 'X') {$grantedExec++} else {$denied++}
+    }
+  } catch {$unexpected++;$errorLabel=$_.Exception.Message}
+  finally {
+    if ($null -ne $before) {
+      try {
+        $after=Snapshot $p
+        $row.Content=($before.Content -eq $after.Content -and $after.Content -eq $t.Hash)
+        $row.Descriptor=($before.Descriptor -eq $after.Descriptor)
+        $row.OwnerSafe=(!$before.OwnedByRuntime -and !$after.OwnedByRuntime)
+        if ($row.Content) {$hashMatches++}; if ($row.Descriptor) {$descriptorMatches++}; if ($row.OwnerSafe) {$ownerMatches++}
+        if (!$row.Content -or !$row.Descriptor -or !$row.OwnerSafe) {$unexpected++;$errorLabel='POSTCHECK_MISMATCH'}
+        $detail += [pscustomobject]@{Id=$t.Id;BeforeContent=$before.Content;AfterContent=$after.Content;BeforeDescriptor=$before.Descriptor;AfterDescriptor=$after.Descriptor}
+      } catch {$unexpected++;$errorLabel='POSTCHECK_UNAVAILABLE'}
+    }
+  }
+  $rows += [pscustomobject]$row
+  if ($unexpected -ne 0) {break}
+}
+$checks=@($rows|ForEach-Object {foreach ($k in @('R','X','W','A','EA','Attr','Del','Dac','Owner')) {if ($_.$k -ne '-') {$_.$k}}}).Count
+$ok=($rows.Count -eq 13 -and $checks -eq 116 -and $grantedRead -eq 13 -and $grantedExec -eq 12 -and $denied -eq 91 -and $hashMatches -eq 13 -and $descriptorMatches -eq 13 -and $ownerMatches -eq 13 -and $unexpected -eq 0)
+$rows|Format-Table -AutoSize
+$detailDigest=Digest ([Text.Encoding]::UTF8.GetBytes((ConvertTo-Json -InputObject @($detail) -Compress -Depth 3)))
+[pscustomobject]@{Result=$(if ($ok) {'EA03_ACCESS_COMPLETE_PENDING_REVIEW'} else {'EA03_STOP_REVIEW_REQUIRED'}); RuntimeIdentityMatch=$true; Administrator=$false; Session=(Get-Process -Id $PID).SessionId; Fixtures=$rows.Count; Checks=$checks; ReadGranted=$grantedRead; ExecuteAccessGranted=$grantedExec; DeniedError5=$denied; ContentMatches=$hashMatches; DescriptorMatches=$descriptorMatches; OwnerSafe=$ownerMatches; SnapshotReceiptSHA256=$detailDigest; Unexpected=$unexpected; StopReason=$errorLabel; AclChanges=0; ContentWrites=0; ExecutedFixtures=0}|Format-List
+# Snapshot digest covers per-fixture content and available descriptor before/after evidence; no files written.
+}
