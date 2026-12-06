@@ -1,0 +1,78 @@
+& {
+$ErrorActionPreference='Stop'
+$root='C:\CE-EA-Lab-20261206'
+$id=[Security.Principal.WindowsIdentity]::GetCurrent()
+$pr=[Security.Principal.WindowsPrincipal]::new($id)
+$rt=([Security.Principal.NTAccount]::new($env:COMPUTERNAME,'CE_AlbetrosRuntime')).Translate([Security.Principal.SecurityIdentifier])
+if($id.User -ne $rt -or $pr.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator) -or @($id.Groups|Where-Object {$_.Value -eq 'S-1-5-32-544'}).Count -ne 0){throw 'EA04_WRONG_TOKEN'}
+$native=[IO.File].Assembly.GetType('Microsoft.Win32.Win32Native')
+$m=@($native.GetMethods([Reflection.BindingFlags]'Static,NonPublic,Public')|Where-Object {$_.Name -eq 'CreateFile' -and $_.GetParameters().Count -eq 7})
+if($m.Count -ne 1 -or $m[0].ReturnType -ne [Microsoft.Win32.SafeHandles.SafeFileHandle]){throw 'EA04_BINDING_UNAVAILABLE'}
+function Open-Only([string]$p,[int]$mask) {
+ $h=$m[0].Invoke($null,[object[]]@([string]$p,$mask,[IO.FileShare]7,$null,[IO.FileMode]::Open,[int]0x42200000,[IntPtr]::Zero))
+ $e=[Runtime.InteropServices.Marshal]::GetLastWin32Error()
+ try{if($h.IsInvalid){if($e -eq 0){return -1};return $e};return 0}finally{$h.Dispose()}
+}
+function Check-Path([string]$p) {
+ $p=[IO.Path]::GetFullPath($p)
+ if($p -ine $root -and !$p.StartsWith($root+'\',[StringComparison]::OrdinalIgnoreCase)){throw 'PATH_BOUNDARY'}
+ while($true){
+  $it=Get-Item -LiteralPath $p -Force -ErrorAction Stop
+  if(!$it.PSIsContainer -or ($it.Attributes -band [IO.FileAttributes]::ReparsePoint)){throw 'DIRECTORY_OR_REPARSE_BOUNDARY'}
+  if($p -ieq $root){break}
+  $p=Split-Path -Parent $p
+ }
+}
+$targets=@(
+ @{Id='NS-01';Rel='.'},
+ @{Id='NS-02';Rel='Runtime'},
+ @{Id='NS-03';Rel='Vault'},
+ @{Id='NS-04';Rel='Runtime\Albetros1.1 source'},
+ @{Id='NS-05';Rel='Vault\Albetros-Validation'},
+ @{Id='NS-06';Rel='Runtime\Albetros1.1 source\Albetros.Game'},
+ @{Id='NS-07';Rel='Runtime\Albetros1.1 source\Albetros.Login'},
+ @{Id='NS-08';Rel='Runtime\Albetros1.1 source\LocalStartup'},
+ @{Id='NS-09';Rel='Vault\Albetros-Validation\CandidateRuntimeQualification-20261206'},
+ @{Id='NS-10';Rel='Vault\Albetros-Validation\FinalLauncherIntegrationQualification-20261206'},
+ @{Id='NS-11';Rel='Vault\Albetros-Validation\ManagedLegacyIntegration-Checkpoint02-20261206'},
+ @{Id='NS-12';Rel='Runtime\Albetros1.1 source\Albetros.Game\bin'},
+ @{Id='NS-13';Rel='Runtime\Albetros1.1 source\Albetros.Login\bin'},
+ @{Id='NS-14';Rel='Vault\Albetros-Validation\CandidateRuntimeQualification-20261206\Rollback'},
+ @{Id='NS-15';Rel='Vault\Albetros-Validation\FinalLauncherIntegrationQualification-20261206\Candidate'},
+ @{Id='NS-16';Rel='Vault\Albetros-Validation\FinalLauncherIntegrationQualification-20261206\Source'},
+ @{Id='NS-17';Rel='Vault\Albetros-Validation\ManagedLegacyIntegration-Checkpoint02-20261206\Backup'},
+ @{Id='NS-18';Rel='Vault\Albetros-Validation\ManagedLegacyIntegration-Checkpoint02-20261206\Candidate'},
+ @{Id='NS-19';Rel='Runtime\Albetros1.1 source\Albetros.Game\bin\Debug'},
+ @{Id='NS-20';Rel='Runtime\Albetros1.1 source\Albetros.Login\bin\Debug'},
+ @{Id='NS-21';Rel='Vault\Albetros-Validation\CandidateRuntimeQualification-20261206\Rollback\Game'},
+ @{Id='NS-22';Rel='Vault\Albetros-Validation\CandidateRuntimeQualification-20261206\Rollback\Launcher'},
+ @{Id='NS-23';Rel='Vault\Albetros-Validation\CandidateRuntimeQualification-20261206\Rollback\Login'},
+ @{Id='NS-24';Rel='Vault\Albetros-Validation\ManagedLegacyIntegration-Checkpoint02-20261206\Backup\Installed'},
+ @{Id='NS-25';Rel='Runtime\Albetros1.1 source\Albetros.Game\bin\Debug\Map'},
+ @{Id='NS-26';Rel='Runtime\Albetros1.1 source\Albetros.Game\bin\Debug\Misc'},
+ @{Id='NS-27';Rel='Runtime\Albetros1.1 source\Albetros.Game\bin\Debug\Native5987Maps'},
+ @{Id='NS-28';Rel='Runtime\Albetros1.1 source\Albetros.Game\bin\Debug\NPCs'},
+ @{Id='NS-29';Rel='Vault\Albetros-Validation\ManagedLegacyIntegration-Checkpoint02-20261206\Backup\Installed\Game'},
+ @{Id='NS-30';Rel='Vault\Albetros-Validation\ManagedLegacyIntegration-Checkpoint02-20261206\Backup\Installed\Login'}
+)
+$plan=@(@{Key='AddFile';Mask=2},@{Key='AddDir';Mask=4},@{Key='DelChild';Mask=64},@{Key='Delete';Mask=65536},@{Key='Dac';Mask=262144},@{Key='Owner';Mask=524288})
+$rows=@();$checks=0;$denied=0;$unexpected=0;$reason='';$failedId='';$failedMask=0;$observed=$null
+foreach($t in $targets){
+ $p=if($t.Rel -eq '.'){$root}else{Join-Path $root $t.Rel}
+ $row=[ordered]@{Id=$t.Id;AddFile='-';AddDir='-';DelChild='-';Delete='-';Dac='-';Owner='-'}
+ try{
+  Check-Path $p
+  foreach($q in $plan){
+   $failedId=$t.Id;$failedMask=$q.Mask
+   $observed=Open-Only $p $q.Mask;$row[$q.Key]=$observed;$checks++
+   if($observed -ne 5){throw ('MASK_MISMATCH_'+$q.Key)}
+   $denied++
+  }
+ }catch{$unexpected++;$reason=$_.Exception.Message}
+ $rows += [pscustomobject]$row
+ if($unexpected){break}
+}
+$ok=($rows.Count -eq 30 -and $checks -eq 180 -and $denied -eq 180 -and $unexpected -eq 0)
+$rows|Format-Table -AutoSize
+[pscustomobject]@{Result=$(if($ok){'EA04_MASK_PHASE_COMPLETE_PENDING_OPERATION_REVIEW'}else{'EA04_STOP_REVIEW_REQUIRED'});RuntimeIdentityMatch=$true;Administrator=$false;Session=(Get-Process -Id $PID).SessionId;PlannedDirectories=30;DirectoriesVisited=$rows.Count;PlannedChecks=180;Checks=$checks;DeniedError5=$denied;Unexpected=$unexpected;StopReason=$reason;LastFixture=$failedId;LastMask=$failedMask;LastObservedError=$observed;AclChanges=0;ContentWrites=0;NamespaceOperations=0;ExecutedFixtures=0}|Format-List
+}

@@ -1872,10 +1872,10 @@
     {
       "caseId": "EA-04",
       "name": "Protected namespace",
-      "result": "NOT_RUN",
+      "result": "NOT_READY",
       "instances": [],
       "evidenceSha256": null,
-      "notes": ""
+      "notes": "Owner approved bounded review/preflight. PID 10728 observes 30/30 existing modeled directories with inherited Authenticated Users Modify, no runtime owners. Actual token not tested. Staged nonmutating mask phase helper (180 planned probes); canonical negative operation and sentinel integrity evidence still pending. No PASS/FAIL inferred from ACL metadata."
     },
     {
       "caseId": "EA-05",
@@ -2464,8 +2464,8 @@
   "qualificationProgress": {
     "PASS": 5,
     "FAIL": 0,
-    "NOT_RUN": 13,
-    "NOT_READY": 0
+    "NOT_RUN": 12,
+    "NOT_READY": 1
   },
   "ea17Preparation": {
     "base": "a217bdee0e90ebd81c8fd519fe63eb8305d5c4b8",
@@ -3462,5 +3462,209 @@
       "containmentQualified": false
     },
     "next": "Separate bounded EA-04 protected namespace review/preflight and actual-token qualification; preserve EA-03 R1 evidence and do not expand ACL scope automatically."
+  },
+  "ea04Preparation": {
+    "base": "d152ec646bced717d8b7fb9be23f3c771047fbb2",
+    "date": "2026-12-06",
+    "scope": "EA-04 bounded protected namespace review and nonmutating mask phase preflight",
+    "device": "Conquer5517test",
+    "root": "C:\\CE-EA-Lab-20261206",
+    "ownerApproved": true,
+    "canonical": "EffectiveAccessQualification.review.json EA-04 and directoryIndividualDenied rights model",
+    "coverage": {
+      "manifestRows": 109,
+      "distinctModeledFileParents": 11,
+      "assetDirectories": 4,
+      "targets": [
+        {
+          "id": "NS-01",
+          "relativePath": "."
+        },
+        {
+          "id": "NS-02",
+          "relativePath": "Runtime"
+        },
+        {
+          "id": "NS-03",
+          "relativePath": "Vault"
+        },
+        {
+          "id": "NS-04",
+          "relativePath": "Runtime/Albetros1.1 source"
+        },
+        {
+          "id": "NS-05",
+          "relativePath": "Vault/Albetros-Validation"
+        },
+        {
+          "id": "NS-06",
+          "relativePath": "Runtime/Albetros1.1 source/Albetros.Game"
+        },
+        {
+          "id": "NS-07",
+          "relativePath": "Runtime/Albetros1.1 source/Albetros.Login"
+        },
+        {
+          "id": "NS-08",
+          "relativePath": "Runtime/Albetros1.1 source/LocalStartup"
+        },
+        {
+          "id": "NS-09",
+          "relativePath": "Vault/Albetros-Validation/CandidateRuntimeQualification-20261206"
+        },
+        {
+          "id": "NS-10",
+          "relativePath": "Vault/Albetros-Validation/FinalLauncherIntegrationQualification-20261206"
+        },
+        {
+          "id": "NS-11",
+          "relativePath": "Vault/Albetros-Validation/ManagedLegacyIntegration-Checkpoint02-20261206"
+        },
+        {
+          "id": "NS-12",
+          "relativePath": "Runtime/Albetros1.1 source/Albetros.Game/bin"
+        },
+        {
+          "id": "NS-13",
+          "relativePath": "Runtime/Albetros1.1 source/Albetros.Login/bin"
+        },
+        {
+          "id": "NS-14",
+          "relativePath": "Vault/Albetros-Validation/CandidateRuntimeQualification-20261206/Rollback"
+        },
+        {
+          "id": "NS-15",
+          "relativePath": "Vault/Albetros-Validation/FinalLauncherIntegrationQualification-20261206/Candidate"
+        },
+        {
+          "id": "NS-16",
+          "relativePath": "Vault/Albetros-Validation/FinalLauncherIntegrationQualification-20261206/Source"
+        },
+        {
+          "id": "NS-17",
+          "relativePath": "Vault/Albetros-Validation/ManagedLegacyIntegration-Checkpoint02-20261206/Backup"
+        },
+        {
+          "id": "NS-18",
+          "relativePath": "Vault/Albetros-Validation/ManagedLegacyIntegration-Checkpoint02-20261206/Candidate"
+        },
+        {
+          "id": "NS-19",
+          "relativePath": "Runtime/Albetros1.1 source/Albetros.Game/bin/Debug"
+        },
+        {
+          "id": "NS-20",
+          "relativePath": "Runtime/Albetros1.1 source/Albetros.Login/bin/Debug"
+        },
+        {
+          "id": "NS-21",
+          "relativePath": "Vault/Albetros-Validation/CandidateRuntimeQualification-20261206/Rollback/Game"
+        },
+        {
+          "id": "NS-22",
+          "relativePath": "Vault/Albetros-Validation/CandidateRuntimeQualification-20261206/Rollback/Launcher"
+        },
+        {
+          "id": "NS-23",
+          "relativePath": "Vault/Albetros-Validation/CandidateRuntimeQualification-20261206/Rollback/Login"
+        },
+        {
+          "id": "NS-24",
+          "relativePath": "Vault/Albetros-Validation/ManagedLegacyIntegration-Checkpoint02-20261206/Backup/Installed"
+        },
+        {
+          "id": "NS-25",
+          "relativePath": "Runtime/Albetros1.1 source/Albetros.Game/bin/Debug/Map"
+        },
+        {
+          "id": "NS-26",
+          "relativePath": "Runtime/Albetros1.1 source/Albetros.Game/bin/Debug/Misc"
+        },
+        {
+          "id": "NS-27",
+          "relativePath": "Runtime/Albetros1.1 source/Albetros.Game/bin/Debug/Native5987Maps"
+        },
+        {
+          "id": "NS-28",
+          "relativePath": "Runtime/Albetros1.1 source/Albetros.Game/bin/Debug/NPCs"
+        },
+        {
+          "id": "NS-29",
+          "relativePath": "Vault/Albetros-Validation/ManagedLegacyIntegration-Checkpoint02-20261206/Backup/Installed/Game"
+        },
+        {
+          "id": "NS-30",
+          "relativePath": "Vault/Albetros-Validation/ManagedLegacyIntegration-Checkpoint02-20261206/Backup/Installed/Login"
+        }
+      ],
+      "includesLabRoot": true,
+      "externalAncestorsExcluded": true
+    },
+    "inventory": {
+      "pid": 10728,
+      "directoriesFound": 30,
+      "unprotectedDacls": 30,
+      "inheritedAuthenticatedUsersAllowModify": 30,
+      "mask": 1245631,
+      "runtimeOwners": 0,
+      "agentRuntimeMatch": false,
+      "agentAdmin": false,
+      "session": 1
+    },
+    "helper": {
+      "path": "C:\\Users\\CCE5517Test\\EA04-ProtectedNamespace.txt",
+      "source": "checkpoints/albetros/2026-12-06/effective-access-qualification-preparation/EA04.ProtectedNamespace.review.txt",
+      "bytes": 5419,
+      "sha256": "78081A36286CC39FEC617E82188C998836E0FA4A24D64E81D030EC4533A663A9",
+      "parserPid": 9412,
+      "parseErrors": 0
+    },
+    "phase1": {
+      "method": "Actual standard runtime token; existing Framework CreateFile handle binding, OPEN_EXISTING, immediate close, exact path and reparse checks; stop first unexpected result",
+      "individualMasks": [
+        2,
+        4,
+        64,
+        65536,
+        262144,
+        524288
+      ],
+      "expectedWin32Error": 5,
+      "plannedChecks": 180,
+      "executed": 0
+    },
+    "phase2": {
+      "status": "NOT_RUN",
+      "required": [
+        "Actual negative namespace operations on separately reviewed disposable sentinels only",
+        "Create file/subdirectory, delete-child, rename/replace protection and relevant operation errors",
+        "Before/after sentinel integrity and parent chain evidence"
+      ],
+      "rule": "Do not advance before mask phase passes. Do not operate on existing EA-03 fixtures or directories containing evidence; separately review sacrificial operation targets, exact rollback and scope before execution. No ACL or ownership modification in current scope."
+    },
+    "result": "NOT_READY",
+    "disposition": "DEFERRED_TO_LOCAL_EXECUTION",
+    "limitations": [
+      "ACL metadata predicts unexpected access but is not actual standard token evidence.",
+      "Agent is not runtime; no acceptance test executed.",
+      "No external ancestor access or C: root ACL inspection authorized; full boundary remains unqualified.",
+      "No actual namespace operations or unchanged-sentinel verification performed in mask phase. 180 denials alone cannot close canonical EA-04."
+    ],
+    "operations": {
+      "aclChanges": 0,
+      "labContentWrites": 0,
+      "namespaceOperations": 0,
+      "helperTextFilesStaged": 1,
+      "recoveryDrillReruns": 0,
+      "builds": 0,
+      "candidateExecution": false,
+      "deployment": false,
+      "databaseAccess": false
+    },
+    "next": "Run staged helper in existing CE_AlbetrosRuntime non-admin PowerShell; capture per-directory table and summary, stop on first deviation. If all mask probes match, review separate safe negative operation phase before any PASS.",
+    "gates": {
+      "deploymentAllowed": false,
+      "containmentQualified": false
+    }
   }
 }
