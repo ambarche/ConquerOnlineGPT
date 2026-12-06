@@ -1,0 +1,31 @@
+{
+  "scope": "EA-16 partial administrator snapshot evidence",
+  "base": "b6d0bb9fa1ce38faa16d7f2d955a7b7d5c142193",
+  "date": "2026-12-06",
+  "source": "Owner-supplied screenshot of reviewed administrator capture helper output",
+  "screenshotSha256": "1333BE89DC3B7A1434C2C3F26AAA16736D24B581C6B3C75C05F2E049CE0CE346",
+  "screenshotStoredInGit": false,
+  "observedResult": "BASELINE_CAPTURED_PENDING_RUNTIME_DENIAL_AND_RESTORE_ACCESS",
+  "objects": 150,
+  "auditMissing": 0,
+  "administrator": true,
+  "runtimeIdentityDistinct": true,
+  "reportedBaselineSha256": "E7D7F8F709E6E068CDD6D884298186FB1D99236FFE1BE59164C774EE9DBF96C9",
+  "reportedJournalSha256": "89FF9328C0346052E7FA3908023689EE115B01C2B0F6A078D34D4C151D569131",
+  "aclChanges": 0,
+  "agentReadback": {
+    "pid": 10140,
+    "observation": "Expected vault unavailable in maintenance-agent profile; not the elevated administrator profile."
+  },
+  "scopedProfilePathProbe": {
+    "pid": 5156,
+    "loadedNonRuntimeProfiles": 2,
+    "observation": "One UnauthorizedAccessException; target vault not resolved by non-elevated agent. This is not a runtime-account denial test."
+  },
+  "adminReadback": "Helper reports successful 150-object readback, independently reverified hashes pending",
+  "runtimeDenial": "NOT_RUN",
+  "restoreAccess": "NOT_VERIFIED",
+  "privateDescriptorsExportedToGit": false,
+  "result": "NOT_READY",
+  "next": "In the existing independent administrator console identify actual vault location with dir $HOME\\CE-EA16-Recovery-20261206, then verify reported digests and perform real runtime-token denial probes and independent restoration access evidence. Do not recreate snapshot or change ACLs."
+}
