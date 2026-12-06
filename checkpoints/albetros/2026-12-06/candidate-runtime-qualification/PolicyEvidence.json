@@ -1,0 +1,75 @@
+{
+    "frameworkRelease":  534296,
+    "host64Bit":  true,
+    "frameworkPolicy":  [
+                            {
+                                "requested":  "mscorlib, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+                                "applied":  "mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+                                "matches":  true
+                            },
+                            {
+                                "requested":  "System.Data, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+                                "applied":  "System.Data, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+                                "matches":  true
+                            },
+                            {
+                                "requested":  "System.Drawing, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a",
+                                "applied":  "System.Drawing, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a",
+                                "matches":  true
+                            },
+                            {
+                                "requested":  "System, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+                                "applied":  "System, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+                                "matches":  true
+                            },
+                            {
+                                "requested":  "System.ServiceModel, Version=3.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+                                "applied":  "System.ServiceModel, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+                                "matches":  true
+                            },
+                            {
+                                "requested":  "System.Core, Version=3.5.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+                                "applied":  "System.Core, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+                                "matches":  true
+                            },
+                            {
+                                "requested":  "System.Transactions, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+                                "applied":  "System.Transactions, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+                                "matches":  true
+                            },
+                            {
+                                "requested":  "System.Xml, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+                                "applied":  "System.Xml, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+                                "matches":  true
+                            },
+                            {
+                                "requested":  "System.Configuration, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a",
+                                "applied":  "System.Configuration, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a",
+                                "matches":  true
+                            },
+                            {
+                                "requested":  "System.Xml.Linq, Version=3.5.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+                                "applied":  "System.Xml.Linq, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+                                "matches":  true
+                            }
+                        ],
+    "coveredRoleEdges":  42,
+    "knownDllMsvcrt":  "MSVCRT.dll",
+    "nativeSystemFiles":  [
+                              {
+                                  "path":  "C:\\WINDOWS\\System32\\msvcrt.dll",
+                                  "sha256":  "FC1447DB4E4814CBCB002179A8003A41F383FC417879F628727043CAB8C25093",
+                                  "signature":  "Valid"
+                              },
+                              {
+                                  "path":  "C:\\WINDOWS\\SysWOW64\\msvcrt.dll",
+                                  "sha256":  "EE42755429A48F9101D014BFB0E6B9A8C639D28EEBE954DB928476D38271FC63",
+                                  "signature":  "Valid"
+                              }
+                          ],
+    "scope":  "Existing trusted PowerShell host policy only; no candidate process, x86 loader or P/Invoke executed",
+    "sources":  [
+                    "https://learn.microsoft.com/en-us/dotnet/framework/configure-apps/redirect-assembly-versions",
+                    "https://learn.microsoft.com/en-us/windows/win32/dlls/dynamic-link-library-search-order"
+                ]
+}

@@ -1,0 +1,197 @@
+[
+    {
+        "name":  "BouncyCastle.Cryptography",
+        "package":  "bouncycastle.cryptography",
+        "version":  "2.6.2",
+        "asset":  "lib/net461/BouncyCastle.Cryptography.dll",
+        "assetSha256":  "D9A58C84BAA55A12684CD2381BCA03C8F2A9CBAE21A6BF1E9EBD65F495629721",
+        "packageSha256":  "623936FB1FD171579C706390390711282898CF2C759A5167852E5AB82208F8CB",
+        "licenseType":  "expression",
+        "license":  "MIT",
+        "licenseUrl":  "https://licenses.nuget.org/MIT",
+        "noticeEntries":  [
+                              "LICENSE.md"
+                          ],
+        "archiveMatch":  true
+    },
+    {
+        "name":  "MySql.Data",
+        "package":  "mysql.data",
+        "version":  "26.10.0",
+        "asset":  "lib/net48/MySql.Data.dll",
+        "assetSha256":  "5A2B1859C64F4DB13705705E97F8437556C354A1C5FFD58A1CAFBCB56B22F347",
+        "packageSha256":  "731407D9D46BB7A5DE8BAB667738FC5EECA3DE3CE5E24B4D42E01FA9CF12C81B",
+        "licenseType":  "expression",
+        "license":  "GPL-2.0-only WITH Universal-FOSS-exception-1.0",
+        "licenseUrl":  "https://licenses.nuget.org/GPL-2.0-only%20WITH%20Universal-FOSS-exception-1.0",
+        "noticeEntries":  [
+                              "LICENSE"
+                          ],
+        "archiveMatch":  true
+    },
+    {
+        "name":  "Google.Protobuf",
+        "package":  "google.protobuf",
+        "version":  "3.35.0",
+        "asset":  "lib/net45/Google.Protobuf.dll",
+        "assetSha256":  "EF3CF1B50FBFF40128FD98FDB3AD3B8EA594A106A7D24858F7BA90A5A94EF6FD",
+        "packageSha256":  "7DBFA99660CAF55C915ACF305E091F7107D4C62B338D9A56E19B1AD9077359D1",
+        "licenseType":  "expression",
+        "license":  "BSD-3-Clause",
+        "licenseUrl":  "https://licenses.nuget.org/BSD-3-Clause",
+        "noticeEntries":  [
+
+                          ],
+        "archiveMatch":  true
+    },
+    {
+        "name":  "ZstdSharp",
+        "package":  "zstdsharp.port",
+        "version":  "0.8.8",
+        "asset":  "lib/net462/ZstdSharp.dll",
+        "assetSha256":  "78DA40F95AAD314A666E52324FEB3F5D102B71003B2A33B132566B1EBBCE94D3",
+        "packageSha256":  "F6797192DEEBF4535F0601C2273E750DA0C02062E30A3E4A3C4011B9AC22403A",
+        "licenseType":  "expression",
+        "license":  "MIT",
+        "licenseUrl":  "https://licenses.nuget.org/MIT",
+        "noticeEntries":  [
+
+                          ],
+        "archiveMatch":  true
+    },
+    {
+        "name":  "K4os.Compression.LZ4.Streams",
+        "package":  "k4os.compression.lz4.streams",
+        "version":  "1.3.8",
+        "asset":  "lib/net462/K4os.Compression.LZ4.Streams.dll",
+        "assetSha256":  "36F1CA01F12522A0C50F8FE48CD06ADC24571EE2A0FF248315B388B8BD00F484",
+        "packageSha256":  "BF83F9DD7009ED69CE710D35E2952FFCF8B4950BB45A7903C2206DFD054EDF4E",
+        "licenseType":  "",
+        "license":  "",
+        "licenseUrl":  "https://github.com/MiloszKrajewski/K4os.Compression.LZ4/blob/master/LICENSE?raw=true",
+        "noticeEntries":  [
+
+                          ],
+        "archiveMatch":  true
+    },
+    {
+        "name":  "System.Memory",
+        "package":  "system.memory",
+        "version":  "4.6.0",
+        "asset":  "lib/net462/System.Memory.dll",
+        "assetSha256":  "B8FE216AFF0F6D162F8EEFE7BE1712162B7D8199E20CE2E70FFAC36C7CE20A4C",
+        "packageSha256":  "3A10042B350CE9E11A1FDF4370668CCF6A452C6FEAFCDE0A556AAA881614385A",
+        "licenseType":  "expression",
+        "license":  "MIT",
+        "licenseUrl":  "https://licenses.nuget.org/MIT",
+        "noticeEntries":  [
+
+                          ],
+        "archiveMatch":  true
+    },
+    {
+        "name":  "System.Threading.Tasks.Extensions",
+        "package":  "system.threading.tasks.extensions",
+        "version":  "4.5.4",
+        "asset":  "lib/net461/System.Threading.Tasks.Extensions.dll",
+        "assetSha256":  "4F81FFD0DC7204DB75AFC35EA4291769B07C440592F28894260EEA76626A23C6",
+        "packageSha256":  "A304A963CC0796C5179F9C6B7D8022BBCE3B2FA7C029EB6196F631F7B462D678",
+        "licenseType":  "",
+        "license":  "",
+        "licenseUrl":  "https://github.com/dotnet/corefx/blob/master/LICENSE.TXT",
+        "noticeEntries":  [
+                              "LICENSE.TXT"
+                          ],
+        "archiveMatch":  true
+    },
+    {
+        "name":  "System.Runtime.CompilerServices.Unsafe",
+        "package":  "system.runtime.compilerservices.unsafe",
+        "version":  "6.1.0",
+        "asset":  "lib/net462/System.Runtime.CompilerServices.Unsafe.dll",
+        "assetSha256":  "2D6F419D641682D8EFC4A40E850D2E85DE519D6823B93DAF2AEEE63206D4E32D",
+        "packageSha256":  "372AAAA51707BA6CD2C69B2044382E0F9486C1D50D1C16E8D0E39DCCB4C8CC25",
+        "licenseType":  "expression",
+        "license":  "MIT",
+        "licenseUrl":  "https://licenses.nuget.org/MIT",
+        "noticeEntries":  [
+
+                          ],
+        "archiveMatch":  true
+    },
+    {
+        "name":  "System.Buffers",
+        "package":  "system.buffers",
+        "version":  "4.6.0",
+        "asset":  "lib/net462/System.Buffers.dll",
+        "assetSha256":  "3AF1E07305BED0ABE0CF32D9854E0A7F5F470216ADEE1B87D02350BE09D31B35",
+        "packageSha256":  "736425805075E8895F066B3960BB1308543F41E2A84BAA61D5AF6675192AFC97",
+        "licenseType":  "expression",
+        "license":  "MIT",
+        "licenseUrl":  "https://licenses.nuget.org/MIT",
+        "noticeEntries":  [
+
+                          ],
+        "archiveMatch":  true
+    },
+    {
+        "name":  "K4os.Compression.LZ4",
+        "package":  "k4os.compression.lz4",
+        "version":  "1.3.8",
+        "asset":  "lib/net462/K4os.Compression.LZ4.dll",
+        "assetSha256":  "6DADE79664F48A163D6864C84A0A6C5C55B856BDFAF34BA187C87F18F9167238",
+        "packageSha256":  "3A64F72703B8AA99190CBED7AA216A642CB1C928FAE2CF6DFA65DC3754FE2320",
+        "licenseType":  "",
+        "license":  "",
+        "licenseUrl":  "https://github.com/MiloszKrajewski/K4os.Compression.LZ4/blob/master/LICENSE?raw=true",
+        "noticeEntries":  [
+
+                          ],
+        "archiveMatch":  true
+    },
+    {
+        "name":  "System.IO.Pipelines",
+        "package":  "system.io.pipelines",
+        "version":  "5.0.2",
+        "asset":  "lib/net461/System.IO.Pipelines.dll",
+        "assetSha256":  "91D6404AA214AA4BA21E066180A88CBE9565E52316491111CB7F239FC4982F82",
+        "packageSha256":  "63D8D7AAD5A458DD3F0BB2C8B74283F629896E0B84D9850A87E4A94838D5434B",
+        "licenseType":  "expression",
+        "license":  "MIT",
+        "licenseUrl":  "https://licenses.nuget.org/MIT",
+        "noticeEntries":  [
+                              "LICENSE.TXT"
+                          ],
+        "archiveMatch":  true
+    },
+    {
+        "name":  "K4os.Hash.xxHash",
+        "package":  "k4os.hash.xxhash",
+        "version":  "1.0.8",
+        "asset":  "lib/net462/K4os.Hash.xxHash.dll",
+        "assetSha256":  "FD5FBEAFB3AE59B45DBC6AC6B867ECDBEB4B4B715ADEBC5D1766E155E639CAF3",
+        "packageSha256":  "20B4D64FC34507B8AD1A90E5A0987AE41E59B961EB37674E510766F20372E16F",
+        "licenseType":  "",
+        "license":  "",
+        "licenseUrl":  "https://raw.githubusercontent.com/MiloszKrajewski/K4os.Hash.xxHash/master/LICENSE",
+        "noticeEntries":  [
+
+                          ],
+        "archiveMatch":  true
+    },
+    {
+        "name":  "System.Numerics.Vectors",
+        "package":  "system.numerics.vectors",
+        "version":  "4.6.0",
+        "asset":  "lib/net462/System.Numerics.Vectors.dll",
+        "assetSha256":  "22C84BE385FE8BA6D0E0138952748F28D781FCE36078B5A7AED91A6104BCD99B",
+        "packageSha256":  "7CA4B7B964361E647AF6F3610C7A8F2D834EB77AA98E25903976431EF444D475",
+        "licenseType":  "expression",
+        "license":  "MIT",
+        "licenseUrl":  "https://licenses.nuget.org/MIT",
+        "noticeEntries":  [
+
+                          ],
+        "archiveMatch":  true
+    }
+]

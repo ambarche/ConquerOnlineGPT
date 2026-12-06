@@ -1,0 +1,31 @@
+{
+    "signature":  "1.463.624.0",
+    "currentSignature":  "1.463.624.0",
+    "realTime":  true,
+    "antivirus":  true,
+    "scans":  [
+                  {
+                      "path":  "D:\\CQ GPT\\Albetros-Validation\\ManagedCrypto-Checkpoint04-20261206\\Candidate\\Albetros.Encryption.dll",
+                      "sha256":  "1D628CEC8CB2D08B7623A8F0D330B67097CA1DA573D283F24E718DF80E1752F7",
+                      "scanId":  "{2DEE843F-CB30-4853-81A5-9379F0EACB25}",
+                      "startRecord":  37406,
+                      "endRecord":  37407
+                  },
+                  {
+                      "path":  "D:\\CQ GPT\\Albetros-Validation\\ManagedCrypto-Checkpoint04-20261206\\Candidate\\Albetros.Game.exe",
+                      "sha256":  "7645C88A01043A0B72DF2B19A2F5F1F40D1441CC126DB48868FC506CA6E1A7C6",
+                      "scanId":  "{50DB516C-7D2C-4303-A57F-44A3AEACF7C6}",
+                      "startRecord":  37408,
+                      "endRecord":  37409
+                  },
+                  {
+                      "path":  "D:\\CQ GPT\\Albetros-Validation\\ManagedCrypto-Checkpoint04-20261206\\Candidate\\Albetros.Login.exe",
+                      "sha256":  "27A98025C30C7FD9897CDE8194F10666ADF418702BF431560542E5C85152B5A2",
+                      "scanId":  "{2A98A72A-C71A-440C-B7D5-C89EC653EFEB}",
+                      "startRecord":  37410,
+                      "endRecord":  37411
+                  }
+              ],
+    "failureOrDetectionEvents":  0,
+    "scope":  "Exact three new binaries; no blanket safety/rights verdict"
+}
