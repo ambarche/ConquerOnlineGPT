@@ -1,0 +1,39 @@
+{
+  "revision": "EA04-R2",
+  "base": "fc8fc1fd0cec5d56258461b20a2f0afb62b352ab",
+  "result": "MASK_EXECUTION_AUTHORIZED_DEFERRED_TO_LOCAL_EXECUTION",
+  "authorization": {
+    "actualMaskChecks": true,
+    "negativeOperations": false,
+    "aclApplication": false
+  },
+  "helper": {
+    "path": "C:\\Users\\CCE5517Test\\EA04-R2-ProtectedNamespace.txt",
+    "sha256": "B08B7CA8A71228E25C6E32B6223199B57787E2D4CD1F0DF52C2FA09589EE9097",
+    "bytes": 6978,
+    "parseErrors": 0,
+    "unchanged": true
+  },
+  "guest": {
+    "pid": 4468,
+    "device": "Conquer5517test",
+    "identity": "maintenance",
+    "administrator": false,
+    "session": 1,
+    "policy": "Restricted",
+    "labExists": true,
+    "quserMaintenanceConsoleOnly": true
+  },
+  "checks": {
+    "planned": 180,
+    "executed": 0,
+    "denied": null,
+    "unexpected": null
+  },
+  "limitations": [
+    "Agent does not possess actual runtime token.",
+    "Frozen lab requires owner confirmation; Vault metadata checks rely on preceding administrator inventory.",
+    "Historical journal digest match remains unverified; structural review retained."
+  ],
+  "next": "Actual CE_AlbetrosRuntime standard-token execution via existing permitted workflow, return full results; no automatic retry or negative operations."
+}
