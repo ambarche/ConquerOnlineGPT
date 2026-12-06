@@ -1,0 +1,52 @@
+{
+  "revision": "EA04-R2",
+  "base": "e6d35ea83255762dfe1b64ec83bef13e740bcfe6",
+  "result": "APPLICATION_HELPER_PREPARED_NOT_EXECUTED",
+  "approval": {
+    "preparation": true,
+    "application": false,
+    "retest": false
+  },
+  "helper": {
+    "path": "C:\\Users\\CCE5517Test\\EA04-R2-Application.review.txt",
+    "sha256": "5F033801D996AEB43A352F350C4FA1968BB1D5F28E193E38520C7CFC4AF60BA6",
+    "bytes": 45126,
+    "lines": 498,
+    "parserPid": 4456,
+    "parseErrors": 0,
+    "intermediateParserErrorsCorrected": 5,
+    "maintenancePolicy": "Restricted",
+    "administratorPolicy": "UNVERIFIED"
+  },
+  "staticLedger": {
+    "objects": 150,
+    "directories": 33,
+    "files": 117,
+    "changes": 137,
+    "changeFiles": 104,
+    "changeDirectories": 33,
+    "preservedR1": 13,
+    "exactPlanMatch": true
+  },
+  "recovery": {
+    "journal": "EA04-R2-Application.jsonl",
+    "mode": "CreateNew, private admin vault; durable flushed intent before write",
+    "rollback": "Reverse durable intents, no overwrite of unexplained drift, full exact pre-state verification",
+    "interruption": "Stop; preserve journal and pinned snapshots; independent admin review, no automatic retry"
+  },
+  "operations": {
+    "helperExecuted": false,
+    "aclChanges": 0,
+    "labContentWrites": 0,
+    "namespaceOperations": 0,
+    "builds": 0,
+    "ciDispatched": false,
+    "deployment": false
+  },
+  "limitations": [
+    "Parser/static verification only, not actual application or rollback test.",
+    "Path-based operations require owner-attested quiescence; no atomicity guarantee.",
+    "Directory inheritance propagation and actual post-change maintenance/runtime access unverified.",
+    "Abrupt interruption or journal failure requires separately reviewed recovery."
+  ]
+}
