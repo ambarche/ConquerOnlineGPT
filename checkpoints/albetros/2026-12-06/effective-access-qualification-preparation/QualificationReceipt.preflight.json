@@ -188,7 +188,7 @@
       "result": "NOT_READY",
       "instances": [],
       "evidenceSha256": null,
-      "notes": "EA-02 PASS. Prepared read-only administrator capture helper as text in maintenance profile outside lab fixture tree; helper SHA256 verified. Independent elevated execution, full descriptor/SACL evidence, protected journal/runtime denial and restoration access not yet demonstrated. No lab ACL changes. Owner screenshot confirms reviewed elevated helper completed baseline capture of 150 objects, AuditMissing=0, Administrator=True, RuntimeIdentityDistinct=True, AclChanges=0; baseline/journal SHA256 reported. Non-elevated agent could not locate vault in own profile and a scoped loaded-profile path check returned UnauthorizedAccessException. Actual vault path, independent digest readback, standard runtime denial and restoration access remain pending. EA-16 NOT_READY, not PASS. Owner administrator-console directory listing confirms existing recovery vault in the distinct administrator profile with Baseline.json (173413 bytes) and Journal.json (44 bytes). Screenshot digest retained; personal profile path not committed. Independent hash recheck, actual runtime denial and restoration access remain pending."
+      "notes": "EA-02 PASS. Prepared read-only administrator capture helper as text in maintenance profile outside lab fixture tree; helper SHA256 verified. Independent elevated execution, full descriptor/SACL evidence, protected journal/runtime denial and restoration access not yet demonstrated. No lab ACL changes. Owner screenshot confirms reviewed elevated helper completed baseline capture of 150 objects, AuditMissing=0, Administrator=True, RuntimeIdentityDistinct=True, AclChanges=0; baseline/journal SHA256 reported. Non-elevated agent could not locate vault in own profile and a scoped loaded-profile path check returned UnauthorizedAccessException. Actual vault path, independent digest readback, standard runtime denial and restoration access remain pending. EA-16 NOT_READY, not PASS. Owner administrator-console directory listing confirms existing recovery vault in the distinct administrator profile with Baseline.json (173413 bytes) and Journal.json (44 bytes). Screenshot digest retained; personal profile path not committed. Independent hash recheck, actual runtime denial and restoration access remain pending. Owner elevated Get-FileHash screenshot confirms both original SHA256 digests exactly match; administrator read access to both files demonstrated. Actual runtime denial (including write/delete access) and independent restoration capability remain unverified; EA-16 NOT_READY."
     },
     {
       "caseId": "EA-17",
@@ -458,6 +458,21 @@
     "independentDigestRecheck": "PENDING",
     "runtimeDenial": "NOT_RUN",
     "restoreAccess": "NOT_VERIFIED",
+    "aclChanges": 0,
+    "result": "NOT_READY"
+  },
+  "ea16DigestVerification": {
+    "base": "ecca21e59132655113825f5db032ac1f97a9bc55",
+    "date": "2026-12-06",
+    "source": "Owner elevated PowerShell Get-FileHash screenshot, visually transcribed and compared with prior receipt",
+    "screenshotSha256": "F9267CD482892029DD75011707E5C865FA053EBD970EC0068F34931804E653CC",
+    "screenshotStoredInGit": false,
+    "baselineSha256": "E7D7F8F709E6E068CDD6D884298186FB1D99236FFE1BE59164C774EE9DBF96C9",
+    "journalSha256": "89FF9328C0346052E7FA3908023689EE115B01C2B0F6A078D34D4C151D569131",
+    "bothMatch": true,
+    "adminFileRead": "CONFIRMED",
+    "runtimeDenial": "NOT_RUN",
+    "restorationAccess": "NOT_VERIFIED",
     "aclChanges": 0,
     "result": "NOT_READY"
   }
