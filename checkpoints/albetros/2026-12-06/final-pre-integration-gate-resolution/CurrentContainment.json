@@ -1,0 +1,317 @@
+﻿{
+    "utc":  "2026-12-06T04:06:36.8169605Z",
+    "scope":  "read-only current active rule delta; not process sandbox",
+    "rules":  [
+                  {
+                      "name":  "TCP Query User{ADF5C37C-79D9-4A69-88B8-900478CA5060}D:\\cq gpt\\albetros1.1 source\\albetros.game\\bin\\debug\\albetros.game.exe",
+                      "program":  "D:\\cq gpt\\albetros1.1 source\\albetros.game\\bin\\debug\\albetros.game.exe",
+                      "enabled":  "False",
+                      "direction":  "Inbound",
+                      "action":  "Allow",
+                      "profile":  "Public",
+                      "protocol":  "TCP",
+                      "ports":  [
+                                    "Any"
+                                ],
+                      "local":  [
+                                    "Any"
+                                ],
+                      "remote":  [
+                                     "Any"
+                                 ],
+                      "interface":  [
+                                        "Any"
+                                    ],
+                      "edge":  "DeferToUser",
+                      "enforcement":  [
+                                          "NotApplicable"
+                                      ]
+                  },
+                  {
+                      "name":  "UDP Query User{AC103BD1-5149-4150-BC7A-9223FB40E021}D:\\cq gpt\\albetros1.1 source\\albetros.game\\bin\\debug\\albetros.game.exe",
+                      "program":  "D:\\cq gpt\\albetros1.1 source\\albetros.game\\bin\\debug\\albetros.game.exe",
+                      "enabled":  "False",
+                      "direction":  "Inbound",
+                      "action":  "Allow",
+                      "profile":  "Public",
+                      "protocol":  "UDP",
+                      "ports":  [
+                                    "Any"
+                                ],
+                      "local":  [
+                                    "Any"
+                                ],
+                      "remote":  [
+                                     "Any"
+                                 ],
+                      "interface":  [
+                                        "Any"
+                                    ],
+                      "edge":  "DeferToUser",
+                      "enforcement":  [
+                                          "NotApplicable"
+                                      ]
+                  },
+                  {
+                      "name":  "TCP Query User{E3ADA565-0487-44DE-91AB-D87A6A22A4FF}D:\\cq gpt\\albetros1.1 source\\albetros.login\\bin\\debug\\albetros.login.exe",
+                      "program":  "D:\\cq gpt\\albetros1.1 source\\albetros.login\\bin\\debug\\albetros.login.exe",
+                      "enabled":  "False",
+                      "direction":  "Inbound",
+                      "action":  "Allow",
+                      "profile":  "Public",
+                      "protocol":  "TCP",
+                      "ports":  [
+                                    "Any"
+                                ],
+                      "local":  [
+                                    "Any"
+                                ],
+                      "remote":  [
+                                     "Any"
+                                 ],
+                      "interface":  [
+                                        "Any"
+                                    ],
+                      "edge":  "DeferToUser",
+                      "enforcement":  [
+                                          "NotApplicable"
+                                      ]
+                  },
+                  {
+                      "name":  "UDP Query User{C3907DBC-ABD2-4407-BE65-4E816ABA1B43}D:\\cq gpt\\albetros1.1 source\\albetros.login\\bin\\debug\\albetros.login.exe",
+                      "program":  "D:\\cq gpt\\albetros1.1 source\\albetros.login\\bin\\debug\\albetros.login.exe",
+                      "enabled":  "False",
+                      "direction":  "Inbound",
+                      "action":  "Allow",
+                      "profile":  "Public",
+                      "protocol":  "UDP",
+                      "ports":  [
+                                    "Any"
+                                ],
+                      "local":  [
+                                    "Any"
+                                ],
+                      "remote":  [
+                                     "Any"
+                                 ],
+                      "interface":  [
+                                        "Any"
+                                    ],
+                      "edge":  "DeferToUser",
+                      "enforcement":  [
+                                          "NotApplicable"
+                                      ]
+                  },
+                  {
+                      "name":  "CE-GM-Game-InboundTCP",
+                      "program":  "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Game\\bin\\Debug\\Albetros.Game.exe",
+                      "enabled":  "True",
+                      "direction":  "Inbound",
+                      "action":  "Allow",
+                      "profile":  "Any",
+                      "protocol":  "TCP",
+                      "ports":  [
+                                    "5816"
+                                ],
+                      "local":  [
+                                    "169.254.68.168"
+                                ],
+                      "remote":  [
+                                     "169.254.68.168"
+                                 ],
+                      "interface":  [
+                                        "vEthernet (New Virtual Switch)"
+                                    ],
+                      "edge":  "Block",
+                      "enforcement":  [
+                                          "NotApplicable"
+                                      ]
+                  },
+                  {
+                      "name":  "CE-GM-Login-InboundTCP",
+                      "program":  "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Login\\bin\\Debug\\Albetros.Login.exe",
+                      "enabled":  "True",
+                      "direction":  "Inbound",
+                      "action":  "Allow",
+                      "profile":  "Any",
+                      "protocol":  "TCP",
+                      "ports":  [
+                                    "9959",
+                                    "9960"
+                                ],
+                      "local":  [
+                                    "169.254.68.168"
+                                ],
+                      "remote":  [
+                                     "169.254.68.168"
+                                 ],
+                      "interface":  [
+                                        "vEthernet (New Virtual Switch)"
+                                    ],
+                      "edge":  "Block",
+                      "enforcement":  [
+                                          "NotApplicable"
+                                      ]
+                  },
+                  {
+                      "name":  "CE-GM-Game-BlockExternalIPv4",
+                      "program":  "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Game\\bin\\Debug\\Albetros.Game.exe",
+                      "enabled":  "True",
+                      "direction":  "Outbound",
+                      "action":  "Block",
+                      "profile":  "Any",
+                      "protocol":  "Any",
+                      "ports":  [
+                                    "Any"
+                                ],
+                      "local":  [
+                                    "Any"
+                                ],
+                      "remote":  [
+                                     "0.0.0.0-127.0.0.0",
+                                     "127.0.0.2-169.254.68.167",
+                                     "169.254.68.169-255.255.255.255"
+                                 ],
+                      "interface":  [
+                                        "Any"
+                                    ],
+                      "edge":  "Block",
+                      "enforcement":  [
+                                          "NotApplicable"
+                                      ]
+                  },
+                  {
+                      "name":  "CE-GM-Login-BlockExternalIPv4",
+                      "program":  "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Login\\bin\\Debug\\Albetros.Login.exe",
+                      "enabled":  "True",
+                      "direction":  "Outbound",
+                      "action":  "Block",
+                      "profile":  "Any",
+                      "protocol":  "Any",
+                      "ports":  [
+                                    "Any"
+                                ],
+                      "local":  [
+                                    "Any"
+                                ],
+                      "remote":  [
+                                     "0.0.0.0-127.0.0.0",
+                                     "127.0.0.2-169.254.68.167",
+                                     "169.254.68.169-255.255.255.255"
+                                 ],
+                      "interface":  [
+                                        "Any"
+                                    ],
+                      "edge":  "Block",
+                      "enforcement":  [
+                                          "NotApplicable"
+                                      ]
+                  },
+                  {
+                      "name":  "CE-GM-Game-BlockIPv6",
+                      "program":  "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Game\\bin\\Debug\\Albetros.Game.exe",
+                      "enabled":  "True",
+                      "direction":  "Outbound",
+                      "action":  "Block",
+                      "profile":  "Any",
+                      "protocol":  "Any",
+                      "ports":  [
+                                    "Any"
+                                ],
+                      "local":  [
+                                    "Any"
+                                ],
+                      "remote":  [
+                                     "::/1",
+                                     "8000::/1"
+                                 ],
+                      "interface":  [
+                                        "Any"
+                                    ],
+                      "edge":  "Block",
+                      "enforcement":  [
+                                          "NotApplicable"
+                                      ]
+                  },
+                  {
+                      "name":  "CE-GM-Login-BlockIPv6",
+                      "program":  "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Login\\bin\\Debug\\Albetros.Login.exe",
+                      "enabled":  "True",
+                      "direction":  "Outbound",
+                      "action":  "Block",
+                      "profile":  "Any",
+                      "protocol":  "Any",
+                      "ports":  [
+                                    "Any"
+                                ],
+                      "local":  [
+                                    "Any"
+                                ],
+                      "remote":  [
+                                     "::/1",
+                                     "8000::/1"
+                                 ],
+                      "interface":  [
+                                        "Any"
+                                    ],
+                      "edge":  "Block",
+                      "enforcement":  [
+                                          "NotApplicable"
+                                      ]
+                  }
+              ],
+    "profiles":  [
+                     {
+                         "Name":  "Domain",
+                         "Enabled":  1,
+                         "DefaultInboundAction":  4,
+                         "DefaultOutboundAction":  2
+                     },
+                     {
+                         "Name":  "Private",
+                         "Enabled":  1,
+                         "DefaultInboundAction":  4,
+                         "DefaultOutboundAction":  2
+                     },
+                     {
+                         "Name":  "Public",
+                         "Enabled":  1,
+                         "DefaultInboundAction":  4,
+                         "DefaultOutboundAction":  2
+                     }
+                 ],
+    "processes":  [
+                      {
+                          "ProcessName":  "Albetros.Game",
+                          "Id":  23324
+                      },
+                      {
+                          "ProcessName":  "Albetros.Login",
+                          "Id":  3492
+                      }
+                  ],
+    "listeners":  [
+                      {
+                          "LocalAddress":  "169.254.68.168",
+                          "LocalPort":  9960,
+                          "OwningProcess":  3492
+                      },
+                      {
+                          "LocalAddress":  "169.254.68.168",
+                          "LocalPort":  9959,
+                          "OwningProcess":  3492
+                      },
+                      {
+                          "LocalAddress":  "169.254.68.168",
+                          "LocalPort":  5816,
+                          "OwningProcess":  23324
+                      }
+                  ],
+    "sessions":  [
+                     {
+                         "Name":  "5816",
+                         "Count":  1
+                     }
+                 ],
+    "priorReceiptSha256":  "3FAACC286395A3E32C8C4F4CE0C15ABA803C4DEF249FF4C476720D9F41DA7C34"
+}

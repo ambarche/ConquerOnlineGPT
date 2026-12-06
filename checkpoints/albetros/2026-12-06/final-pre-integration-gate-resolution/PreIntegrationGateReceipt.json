@@ -1,0 +1,83 @@
+{
+  "base": "63118397f54e3d396496925a7189f4cad8c7ab93",
+  "scope": "REVIEW_ONLY_PRE_INTEGRATION_GATE_EVIDENCE",
+  "manifestSha256": "5F7907F0DA1B00A5E932B20205CE28AC7BD35CD0C51FB300A057F73270CA6B43",
+  "launcherReceiptSha256": "82C71EBF256F1E88EAB52B32C41DDBCB36080BA866D2C2F95DE3C067D0A330A9",
+  "launcherSha256": "44422C6AEDCD63760F7AD4CEEC0658304C10408D225282BF53261B01F162248B",
+  "staticDependencyProvenance": 21,
+  "mappingCount": 13,
+  "currentContainmentSha256": "C8A67B2D5D633463B74BC50704665818F7A92F4835A74120B058F8143FB16D65",
+  "firewallDirectStatusSha256": "80D56A5C5A6402C3F5AD5BDA8A5214D0618DE58EA45EA1D5DC215FD5C364B5A9",
+  "priorContainmentReceiptSha256": "3FAACC286395A3E32C8C4F4CE0C15ABA803C4DEF249FF4C476720D9F41DA7C34",
+  "ruleScopeMatches": 6,
+  "directEnforcedRules": 6,
+  "priorBroadRulesDisabled": 4,
+  "firewallProfilesEnabled": 3,
+  "firewallServicesRunning": 2,
+  "launcherExactPathRules": 0,
+  "currentOldBuildProcesses": [
+    {
+      "ProcessName": "Albetros.Game",
+      "Id": 23324
+    },
+    {
+      "ProcessName": "Albetros.Login",
+      "Id": 3492
+    }
+  ],
+  "currentListeners": [
+    {
+      "LocalAddress": "169.254.68.168",
+      "LocalPort": 9960,
+      "OwningProcess": 3492
+    },
+    {
+      "LocalAddress": "169.254.68.168",
+      "LocalPort": 9959,
+      "OwningProcess": 3492
+    },
+    {
+      "LocalAddress": "169.254.68.168",
+      "LocalPort": 5816,
+      "OwningProcess": 23324
+    }
+  ],
+  "currentEstablishedSessions": 1,
+  "rightsEvidenceSha256": "F4A016CE2D7110B5060AA305AB254F3DE65134B49510E590A1A4CA440F60E7C8",
+  "supportCase": {
+    "case": "21716599",
+    "latestSupportReplyUtc": "2026-12-05T14:05:04Z",
+    "newOwnerFollowups": 2,
+    "latestOwnerFollowupUtc": "2026-12-06T02:08:26Z",
+    "state": "NO_NEW_SUPPORT_RESOLUTION_OBSERVED",
+    "scope": "Targeted metadata search, no correspondence/attachments retained."
+  },
+  "schemaEvidence": {
+    "file": "ManagedLegacyIntegration-Checkpoint02-20261206/Source/Albetros.Game/Database/Database.cs",
+    "sha256": "EBFD7793F8C8EDA840E6F9C6DA932FB89FD0F86E0A7F9EB59FB7F963B6791132",
+    "lines": "2485-2516",
+    "finding": "Creation requires three InnoDB tables, marker count 0 or 2; rejects partial marker configuration; both marker columns and live engine parity unverified for cutover. No DDL."
+  },
+  "integrationRollbackPlanSha256": "A44CFE64A945B2236F8AF9C6E97032062E6CBA2F51BD0978DA26B3E3A04F9E7F",
+  "gateStates": {
+    "originalSourceRights": "UNVERIFIED",
+    "runtimeTrust": "UNVERIFIED",
+    "containment": "STATIC_GAME_LOGIN_POLICY_VERIFIED_FULL_UNVERIFIED",
+    "databaseRecovery": "PRIOR_R3_STRUCTURE_COUNTS_PASS_CURRENT_CUTOVER_SNAPSHOT_REQUIRED",
+    "deploymentAllowed": false,
+    "runtimeExecuted": false
+  },
+  "historicalTestsRerun": 0,
+  "buildInvocations": 0,
+  "deploymentExecuted": false,
+  "runtimeExecuted": false,
+  "databaseAccess": false,
+  "protectionChanges": false,
+  "activeSourceChanged": false,
+  "limitations": [
+    "Static rule scope equality and direct Enforced status are not proof of candidate process/host sandbox or actual reachability. Association query NotApplicable differs from direct ActiveStore status; both retained.",
+    "No original-source rights clearance, exact historical license notices or independent supported runtime trust resolution newly established.",
+    "Existing running Old Build has one active session; no stop/restart. Fresh recovery evidence needed only at approved cutover because data may have changed.",
+    "Plan is non-executable review evidence, not permission to deploy."
+  ]
+}

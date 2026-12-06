@@ -1,0 +1,114 @@
+﻿{
+    "ruleDirect":  [
+                       {
+                           "Name":  "CE-GM-Game-InboundTCP",
+                           "Enabled":  1,
+                           "Profile":  0,
+                           "PrimaryStatus":  1,
+                           "Status":  "The rule was parsed successfully from the store. (65536)",
+                           "EnforcementStatus":  {
+                                                     "value":  [
+                                                                   "ProfileInactive",
+                                                                   "Enforced"
+                                                               ],
+                                                     "Count":  2
+                                                 },
+                           "PolicyStoreSourceType":  1
+                       },
+                       {
+                           "Name":  "CE-GM-Login-InboundTCP",
+                           "Enabled":  1,
+                           "Profile":  0,
+                           "PrimaryStatus":  1,
+                           "Status":  "The rule was parsed successfully from the store. (65536)",
+                           "EnforcementStatus":  {
+                                                     "value":  [
+                                                                   "ProfileInactive",
+                                                                   "Enforced"
+                                                               ],
+                                                     "Count":  2
+                                                 },
+                           "PolicyStoreSourceType":  1
+                       },
+                       {
+                           "Name":  "CE-GM-Game-BlockExternalIPv4",
+                           "Enabled":  1,
+                           "Profile":  0,
+                           "PrimaryStatus":  1,
+                           "Status":  "The rule was parsed successfully from the store. (65536)",
+                           "EnforcementStatus":  {
+                                                     "value":  [
+                                                                   "ProfileInactive",
+                                                                   "Enforced"
+                                                               ],
+                                                     "Count":  2
+                                                 },
+                           "PolicyStoreSourceType":  1
+                       },
+                       {
+                           "Name":  "CE-GM-Login-BlockExternalIPv4",
+                           "Enabled":  1,
+                           "Profile":  0,
+                           "PrimaryStatus":  1,
+                           "Status":  "The rule was parsed successfully from the store. (65536)",
+                           "EnforcementStatus":  {
+                                                     "value":  [
+                                                                   "ProfileInactive",
+                                                                   "Enforced"
+                                                               ],
+                                                     "Count":  2
+                                                 },
+                           "PolicyStoreSourceType":  1
+                       },
+                       {
+                           "Name":  "CE-GM-Game-BlockIPv6",
+                           "Enabled":  1,
+                           "Profile":  0,
+                           "PrimaryStatus":  1,
+                           "Status":  "The rule was parsed successfully from the store. (65536)",
+                           "EnforcementStatus":  {
+                                                     "value":  [
+                                                                   "ProfileInactive",
+                                                                   "Enforced"
+                                                               ],
+                                                     "Count":  2
+                                                 },
+                           "PolicyStoreSourceType":  1
+                       },
+                       {
+                           "Name":  "CE-GM-Login-BlockIPv6",
+                           "Enabled":  1,
+                           "Profile":  0,
+                           "PrimaryStatus":  1,
+                           "Status":  "The rule was parsed successfully from the store. (65536)",
+                           "EnforcementStatus":  {
+                                                     "value":  [
+                                                                   "ProfileInactive",
+                                                                   "Enforced"
+                                                               ],
+                                                     "Count":  2
+                                                 },
+                           "PolicyStoreSourceType":  1
+                       }
+                   ],
+    "connectionProfile":  [
+                              {
+                                  "InterfaceAlias":  "vEthernet (New Virtual Switch)",
+                                  "NetworkCategory":  0,
+                                  "IPv4Connectivity":  1,
+                                  "IPv6Connectivity":  1
+                              }
+                          ],
+    "services":  [
+                     {
+                         "Name":  "BFE",
+                         "Status":  4,
+                         "StartType":  2
+                     },
+                     {
+                         "Name":  "MpsSvc",
+                         "Status":  4,
+                         "StartType":  2
+                     }
+                 ]
+}
