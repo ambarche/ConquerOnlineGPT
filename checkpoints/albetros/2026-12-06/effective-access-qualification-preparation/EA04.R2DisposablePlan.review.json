@@ -1033,7 +1033,9 @@
     "stableObjects": 122,
     "totalObjects": 124,
     "originalObjects": 150,
-    "privatePins": 9
+    "privatePins": 9,
+    "originalPinnedMatchesRequired": 150,
+    "originalR1PreservedRequired": 13
   },
   "helpers": {
     "runtime": {
@@ -1045,14 +1047,14 @@
     },
     "administrator": {
       "path": "C:\\Users\\CCE5517Test\\EA04-R2-DisposableVerifier.review.txt",
-      "sha256": "93FC0D2DAFC63B2B8F67EE495E9F6D70B45EDEA07685BDDC5F825A9ADF958C57",
-      "bytes": 38038,
-      "lines": 399
+      "sha256": "3E9501DB932EEE581AE26ADCBB76F0AA272AE6BB69A34741825891AF90A6A695",
+      "bytes": 39453,
+      "lines": 412
     }
   },
   "futureSteps": [
     "Separate explicit approval to provision exact new sibling fixture inventory and its DACLs only. Fail if root already exists or any unexpected object; no changes to original lab, existing ancestors or recovery vault. No provisioning implementation/execution in this slice.",
-    "Independent elevated administrator validates 150 original objects, 9 private digests and exact new 124-object BEFORE inventory, records redacted OriginalFingerprint and StableDisposableFingerprint; freeze lab and disposable tree; verify all paths and absent destinations.",
+    "Independent elevated administrator validates exact 150 original objects against pinned pre-state identities/content and applied journal descriptors (including 13 unchanged R1), 9 private digests and exact new 124-object BEFORE inventory; record redacted OriginalFingerprint and StableDisposableFingerprint; freeze lab and disposable tree; verify all paths and absent destinations.",
     "Separate approval for runtime phase. Existing standard-token console executes exact reviewed runtime helper, seven positive controls followed by 210 negative operations; stop on first unexpected error/success. No retries or cleanup.",
     "Independent administrator runs same verifier AFTER; compare original/stable fingerprints exactly to BEFORE, verify positive-control expected state and all private pins. No PASS if any discrepancy or cropped/missing evidence.",
     "Any unexpected mutation: stop; retain all disposable evidence, no automatic rollback or recursive cleanup. Separately reviewed cleanup only of exact new fixture inventory, identity verified, no original lab/recovery modifications."
@@ -1061,7 +1063,7 @@
     "Mirror models all 30 parent paths and relevant internal topology but sibling wrapper is not actual C: external parent. Actual root DELETE handle denial retained from mask phase; no actual rename/delete/replace on original root or evidence-bearing parents. Final canonical acceptance must explicitly review representative coverage; do not infer production containment.",
     "Runtime Vault metadata inaccessible; prior admin exact path inventory and quiescence are mandatory, path APIs not atomic or TOCTOU-proof.",
     "File.Replace may fail with API-specific error other than access denied or may partially mutate even on error; only HRESULT 0x80070005 counts and BEFORE/AFTER fingerprints must match. No actual execution or runtime validation of positive controls/fixture ACLs yet.",
-    "Original fingerprint compares BEFORE/AFTER, not a replacement for prior journal review; current journal pin is owner screenshot-derived, historical match still unverified."
+    "Original verifier compares 150 originals directly to pinned R2 snapshot identities/content and current applied-journal descriptors and also emits BEFORE/AFTER fingerprint; this does not requalify historical journal digest. Current journal pin is owner screenshot-derived; historical match still unverified."
   ],
   "operations": {
     "helperTextsStaged": 2,
@@ -1074,5 +1076,10 @@
     "ciDispatched": false,
     "deployment": false
   },
-  "next": "Separate explicit approval for isolated fixture provisioning, exact new-object ACLs and admin BEFORE receipt only; no runtime operation execution before review."
+  "next": "Separate explicit approval for isolated fixture provisioning, exact new-object ACLs and admin BEFORE receipt only; no runtime operation execution before review.",
+  "preparationReconciliation": {
+    "base": "2b34fad25e202c4e864dcb53bed0c1591ade3f02",
+    "reason": "Concurrent preparation checkpoint observed; retained its canonical mirror plan and runtime helper, enhanced original read-only verifier against pinned evidence. Direct-parent sentinel draft superseded; no fixture or ACL operation performed.",
+    "verification": "VM PID 10508: both helpers parser zero errors, zero ACL setter calls, disposable root absent; original root exists."
+  }
 }

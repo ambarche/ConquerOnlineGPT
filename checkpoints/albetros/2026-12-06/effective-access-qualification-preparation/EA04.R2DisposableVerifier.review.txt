@@ -297,11 +297,24 @@ function Fingerprint($rows){
  $alg=[Security.Cryptography.SHA256]::Create()
  try{return ([BitConverter]::ToString($alg.ComputeHash([Text.UTF8Encoding]::new($false).GetBytes($text)))).Replace('-','')}finally{$alg.Dispose()}
 }
+$stored=Get-Content -LiteralPath $sp -Raw|ConvertFrom-Json
+$ev=@(Get-Content -LiteralPath $log|ForEach-Object{$_|ConvertFrom-Json})
+Assert ($stored.Revision -ceq 'EA04-R2' -and $stored.Root -ieq $root -and $stored.VolumeSerial -ceq $vol -and @($stored.Rows).Count -eq 150 -and $ev.Count -eq 276 -and $ev[-1].Result -ceq 'EA04_R2_APPLIED_PENDING_RETEST') 'ORIGINAL_PINNED_SCOPE'
+$byId=@{};$post=@{}
+foreach($row in $stored.Rows){Assert (!$byId.ContainsKey($row.Id)) 'ORIGINAL_DUPLICATE';$byId[$row.Id]=$row}
+foreach($e in $ev){if($e.Event -ceq 'APPLIED'){Assert (!$post.ContainsKey($e.Id)) 'POST_DUPLICATE';$post[$e.Id]=$e}}
+Assert ($post.Count -eq 137) 'ORIGINAL_POST_COUNT'
 Inventory
-$original=@()
+$original=@();$originalIds=@{}
 foreach($t in $targets){
+ $row=$byId[$t.Id]
+ Assert ($null -ne $row -and $row.RelativePath -ceq $t.Rel -and $row.Directory -eq $t.Dir -and $row.Preserve -eq $t.Preserve) 'ORIGINAL_ROW_SCOPE'
  $p=if($t.Rel -ceq '.'){$root}else{Join-Path $root $t.Rel}
  $a=Inspect $p $t.Dir
+ Assert (!$originalIds.ContainsKey($a.FileIdentity) -and $a.FileIdentity -ceq $row.FileIdentity -and $a.ContentSHA256 -ceq $row.ContentSHA256 -and $a.HardlinkCount -eq $row.HardlinkCount) ('ORIGINAL_IDENTITY_'+$t.Id)
+ $originalIds[$a.FileIdentity]=$true
+ if($t.Preserve){Assert ($a.DescriptorBase64 -ceq $row.DescriptorBase64 -and $a.Sddl -ceq $row.Sddl) ('R1_DRIFT_'+$t.Id)}
+ else{Assert ($a.DescriptorBase64 -ceq $post[$t.Id].ActualBinary -and $a.Sddl -ceq $post[$t.Id].ActualSddl) ('ORIGINAL_POST_DRIFT_'+$t.Id)}
  AdminAccess $p $t.Dir
  $original += [ordered]@{Id=$t.Id;Path=$t.Rel;FileIdentity=$a.FileIdentity;ContentSHA256=$a.ContentSHA256;DescriptorBase64=$a.DescriptorBase64;Sddl=$a.Sddl;HardlinkCount=$a.HardlinkCount;Directory=$a.Directory}
 }
@@ -395,5 +408,5 @@ Assert ($stable.Count -eq 122) 'STABLE_COUNT'
 $stableHash=Fingerprint $stable
 CheckPins;CheckR2Pins;PrivateEvidence $log
 Assert ((Hash $log) -ceq $historicalCurrentPin -and (Get-CimInstance Win32_LogicalDisk -Filter "DeviceID='C:'").VolumeSerialNumber -ceq $vol) 'FINAL_PIN_OR_VOLUME_DRIFT'
-[pscustomobject][ordered]@{Result='EA04_R2_DISPOSABLE_ADMIN_OBSERVATION';Phase=$phase;OriginalObjects=150;OriginalFingerprint=$originalHash;DisposableObjects=124;StableDisposableObjects=122;StableDisposableFingerprint=$stableHash;PrivatePins=9;PositiveControlState=$phase;AclChanges=0;ContentWrites=0;NamespaceOperations=0;PrivateEvidenceWrites=0;CompareBeforeAfterRequired=$true}|Format-List
+[pscustomobject][ordered]@{Result='EA04_R2_DISPOSABLE_ADMIN_OBSERVATION';Phase=$phase;OriginalObjects=150;OriginalPinnedMatches=150;R1Preserved=13;OriginalFingerprint=$originalHash;DisposableObjects=124;StableDisposableObjects=122;StableDisposableFingerprint=$stableHash;PrivatePins=9;PositiveControlState=$phase;AclChanges=0;ContentWrites=0;NamespaceOperations=0;PrivateEvidenceWrites=0;CompareBeforeAfterRequired=$true}|Format-List
 }
