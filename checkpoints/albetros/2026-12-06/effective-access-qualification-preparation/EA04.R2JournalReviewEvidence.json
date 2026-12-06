@@ -1,0 +1,41 @@
+{
+  "revision": "EA04-R2",
+  "base": "033249f2729257a0ec8e3ba49f068f134f66effe",
+  "result": "EA04_R2_JOURNAL_STRUCTURE_MATCH_HISTORICAL_PIN_PENDING",
+  "ownerEvidence": {
+    "source": "Owner-supplied PowerShell screenshot of noninteractive journal review result",
+    "screenshotSHA256": "25BF032C6E0600631B776BC94C8A266E358A80649D648579F86A0AF661681607",
+    "ApplicationJournalSHA256": "9790735F347A6FDD892428935A8D747A295D8D70A4646CE02D05A5439E4B9D78",
+    "HistoricalDigestMatch": false,
+    "OriginalPins": 5,
+    "R2Pins": 3,
+    "Events": 276,
+    "IntentMatches": 137,
+    "AppliedMatches": 137,
+    "CurrentFullObjectMatches": 150,
+    "R1Preserved": 13,
+    "AdminManagementHandles": 150,
+    "AclChanges": 0,
+    "LabContentWrites": 0,
+    "PrivateEvidenceWrites": 0,
+    "NamespaceOperations": 0,
+    "RetestExecuted": false
+  },
+  "guestReadback": {
+    "pid": 9116,
+    "administrator": false,
+    "journalHelperSHA256": "3CEAC91FDACA2E18D85B22E505A9C2C4BD6F526EF658B757AF1B648B17ECFA56",
+    "maskHelperSHA256": "B08B7CA8A71228E25C6E32B6223199B57787E2D4CD1F0DF52C2FA09589EE9097"
+  },
+  "limitations": [
+    "Administrator results are owner-reported screenshot evidence; private journal not directly read by maintenance agent.",
+    "Current journal digest recorded from screenshot, not independently pinned to original application receipt. HistoricalDigestMatch remains false; no historical mismatch established.",
+    "Mask execution remains separately gated; actual standard-token access and negative operations not run."
+  ],
+  "qualification": {
+    "pass": 5,
+    "fail": 1,
+    "notRun": 12
+  },
+  "next": "Separate explicit approval for actual standard-token 180 mask checks using unchanged helper and frozen lab; stop on first unexpected access; no ACL changes or negative operations."
+}
