@@ -38,7 +38,7 @@
       "result": "NOT_READY",
       "instances": [],
       "evidenceSha256": null,
-      "notes": "Prerequisite availability only: Ambaroski Windows agent online, not established as dedicated non-production lab; Conquer5517test agent offline. Independent admin recovery console and approved NTFS lab root not verified. No lab or token probe executed."
+      "notes": "Prerequisite availability only: Ambaroski Windows agent online, not established as dedicated non-production lab; Conquer5517test agent offline. Independent admin recovery console and approved NTFS lab root not verified. No lab or token probe executed. Follow-up: host Get-VM failed with VirtualizationException (cause not established); six healthy fixed NTFS volumes enumerated on active host only. Existing Conquer5517_test VM directory contains Snapshots, Virtual Hard Disks, Virtual Machines. Guest remains offline in connector; no approved root, guest volume, token or independent console proof. No EA acceptance probe performed."
     },
     {
       "caseId": "EA-02",
@@ -205,5 +205,42 @@
     "next": "Establish approved disposable non-production Windows NTFS lab and independently accessible admin recovery; verify EA-01, then EA-02 and EA-16 prerequisites before any ACL change or further probes.",
     "checkpointBranch": "checkpoint/ea-preflight-0490d412",
     "branchReason": "main STATUS.md push triggers browser-login CI builds and runtime tests; checkpoint branch is outside configured push branches."
+  },
+  "preflightFollowup": {
+    "base": "64b1ab23a8aa7d2ed6bc55b16cef6a9649abd20f",
+    "observedMain": "ffd188f4c373bb772f8532c0a1fb2dffe7e37c47",
+    "deviceAvailability": {
+      "Ambaroski": "ONLINE",
+      "Conquer5517test": "OFFLINE"
+    },
+    "hostHyperVInventory": {
+      "operation": "Get-VM",
+      "result": "UNAVAILABLE",
+      "exceptionType": "VirtualizationException",
+      "cause": "UNVERIFIED"
+    },
+    "hostVolumeInventory": {
+      "healthyFixedNtfs": 6,
+      "removableFat32": 1,
+      "qualification": "HOST_ONLY_NOT_LAB"
+    },
+    "existingVmDirectory": {
+      "path": "D:\\CQ GPT\\VMs\\Conquer5517_test",
+      "observedChildren": [
+        "Snapshots",
+        "Virtual Hard Disks",
+        "Virtual Machines"
+      ],
+      "guestState": "UNVERIFIED",
+      "disposableApproval": "UNVERIFIED"
+    },
+    "independentRecovery": "UNVERIFIED",
+    "labRoot": "UNVERIFIED",
+    "casesExecuted": 0,
+    "aclChanges": 0,
+    "vmStateChanges": 0,
+    "builds": 0,
+    "disposition": "DEFERRED TO LOCAL EXECUTION",
+    "next": "Owner-admin selects a dedicated disposable guest (existing VM only after confirming it is disposable and contains no live data; otherwise a fresh isolated guest), establishes separate recovery console, reconnects authorized guest agent, and identifies unique NTFS root. Resume EA-01, EA-02, EA-16 in that order; no ACL changes before baseline. Do not retry same host inventory absent changed evidence."
   }
 }
