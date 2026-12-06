@@ -1,0 +1,116 @@
+{
+  "base": "59b8d0649aa22b872d29eef53cc7eff869852f48",
+  "scope": "REVIEW_ONLY",
+  "iesi": {
+    "releaseUrl": "https://master.dl.sourceforge.net/project/nhibernate/NHibernate/3.0.0.GA/NHibernate-3.0.0.GA-bin.zip?viasf=1",
+    "packageSha256": "0E8DCD491CFA716EE648EA3DDB78A45642F942A9CA44946952F47FEBCF667086",
+    "sourcePackageSha256": "C2DA76AA34CB978E81171B57B408C6A65D75DA6C8E416D6D904188A69E7245DF",
+    "sourceNoticeUrl": "https://github.com/nhibernate/nhibernate-core/blob/3.0.0GA/src/Iesi.Collections/Iesi.Collections.license.txt",
+    "downloadPid": 23044,
+    "downloadExit": 0,
+    "entry": "Required_Bins/Iesi.Collections.dll",
+    "sha256": "208FB2C3A3ABB333F52C4916DF808867667054BDB8913CC6C0B93F9175040229",
+    "roleSha256": {
+      "Game": "208FB2C3A3ABB333F52C4916DF808867667054BDB8913CC6C0B93F9175040229",
+      "Login": "208FB2C3A3ABB333F52C4916DF808867667054BDB8913CC6C0B93F9175040229"
+    },
+    "exact": true,
+    "sourceNoticeEntry": "src/Iesi.Collections/Iesi.Collections.license.txt",
+    "sourceNoticeSha256": "EA7155DB91D8B64710135F67BE01F2A02339AD5249B196C354DF558D14BA288D",
+    "sourceAssemblyInfoEntry": "src/Iesi.Collections/AssemblyInfo.cs",
+    "sourceAssemblyInfoSha256": "629A44E12F0AA5A1E9756BF1EECE17CE5689CC4EEA8C2E828545800184BB1106",
+    "licenseEvidence": "Upstream 3.0.0 GA source notice declares original code public domain; exact release binary matched, preserve notice; no blanket rights clearance."
+  },
+  "ironPython": {
+    "archiveUrl": "https://archive.org/download/sylirana_ms_codeplex_zips/large/IronPython.zip",
+    "archiveReportedSize": 817761932,
+    "archiveReportedSha1": "a10c6eca20103cc295f31945644abc12f1806e6d",
+    "archiveFullHashVerified": false,
+    "method": "HTTPS exact Content-Range, zip central directory and member CRC; only requested members downloaded",
+    "releaseIndexSha256": "5064BCD42D4DE6DA0A0582870276F0213292545139169CBF86ACC1419758321F",
+    "releaseId": "11",
+    "releaseFile": {
+      "Id": "07b83915-b43d-4568-b0e7-364b7098b978",
+      "FileName": "IronPython-2.6.1-Bin-Net40.zip",
+      "Url": "./11/07b83915-b43d-4568-b0e7-364b7098b978",
+      "Type": "Application",
+      "UploadDate": "2010-04-12T13:55:47.467-07:00"
+    },
+    "archiveMember": "releases/11/07b83915-b43d-4568-b0e7-364b7098b978",
+    "packageSha256": "AF37063310F5FC68FC9522304F653359D8878E77F27C868FB93A40A26C3A7DA8",
+    "license": "Microsoft Public License (Ms-PL)",
+    "licenseEntry": "IronPython-2.6.1/License.html",
+    "licenseSha256": "CECA93F8ED30C9727CC23706437F2DFD548917023795DCD8DBD26C1B8E34784E",
+    "family": [
+      {
+        "entry": "IronPython-2.6.1/IronPython.dll",
+        "sha256": "65E1568769DAE6FBF9F9CA5B47F255F16838AFCA90BAF1449646C8B98AA45CFD",
+        "roleSha256": {
+          "Game": "65E1568769DAE6FBF9F9CA5B47F255F16838AFCA90BAF1449646C8B98AA45CFD",
+          "Login": "65E1568769DAE6FBF9F9CA5B47F255F16838AFCA90BAF1449646C8B98AA45CFD"
+        },
+        "exact": true
+      },
+      {
+        "entry": "IronPython-2.6.1/IronPython.Modules.dll",
+        "sha256": "C08316FB534A52898CC8D247936B1FD18A73F1E2CBB10D6352C5CB96B0F46D32",
+        "roleSha256": {
+          "Game": "C08316FB534A52898CC8D247936B1FD18A73F1E2CBB10D6352C5CB96B0F46D32",
+          "Login": "C08316FB534A52898CC8D247936B1FD18A73F1E2CBB10D6352C5CB96B0F46D32"
+        },
+        "exact": true
+      },
+      {
+        "entry": "IronPython-2.6.1/Microsoft.Dynamic.dll",
+        "sha256": "70E5AA2D417590A78E8E9A951CE7C338801B088BC4963036A987B2AFB9F0162A",
+        "roleSha256": {
+          "Game": "70E5AA2D417590A78E8E9A951CE7C338801B088BC4963036A987B2AFB9F0162A",
+          "Login": "70E5AA2D417590A78E8E9A951CE7C338801B088BC4963036A987B2AFB9F0162A"
+        },
+        "exact": true
+      },
+      {
+        "entry": "IronPython-2.6.1/Microsoft.Scripting.dll",
+        "sha256": "5A862A2DB36535C8F56CED13AF42FCC35CB6DBA18A48F477C6822C4A21F84D4E",
+        "roleSha256": {
+          "Game": "5A862A2DB36535C8F56CED13AF42FCC35CB6DBA18A48F477C6822C4A21F84D4E",
+          "Login": "5A862A2DB36535C8F56CED13AF42FCC35CB6DBA18A48F477C6822C4A21F84D4E"
+        },
+        "exact": true
+      },
+      {
+        "entry": "IronPython-2.6.1/Microsoft.Scripting.Debugging.dll",
+        "sha256": "AFAF31A77ECC6BDF1BCB8AB19A5DA5DA11B29CD98308F5F0917E7FA7D95A22D2",
+        "roleSha256": {
+          "Game": "AFAF31A77ECC6BDF1BCB8AB19A5DA5DA11B29CD98308F5F0917E7FA7D95A22D2",
+          "Login": "AFAF31A77ECC6BDF1BCB8AB19A5DA5DA11B29CD98308F5F0917E7FA7D95A22D2"
+        },
+        "exact": true
+      }
+    ]
+  },
+  "previousManifestSha256": "A96D1AA183AAFB3C110DB3B82B4F6F6039F0DA82CE987ADE2B81529CA14113F2",
+  "staticUnique": 21,
+  "priorExact": 19,
+  "newExact": [
+    "Iesi.Collections",
+    "Microsoft.Scripting.Debugging"
+  ],
+  "exact": 21,
+  "remainingUnmatched": [],
+  "dynamicIronPythonModulesExact": true,
+  "historicalTestsRerun": 0,
+  "buildInvocations": 0,
+  "runtimeExecuted": false,
+  "deploymentAllowed": false,
+  "rightsComplete": false,
+  "runtimeTrustComplete": false,
+  "candidateMappingsChanged": false,
+  "installedFilesChanged": false,
+  "limitations": [
+    "Archive.org mirror full outer ZIP SHA1 reported, not independently computed; exact inner ZIP and matching signed binaries hashed.",
+    "Iesi notice from matching release source distribution; preserve notice.",
+    "Ms-PL applies to accompanying release software subject to terms. No blanket original source, other dependency, redistribution, containment or runtime approval.",
+    "GM QA remains 0/6."
+  ]
+}
