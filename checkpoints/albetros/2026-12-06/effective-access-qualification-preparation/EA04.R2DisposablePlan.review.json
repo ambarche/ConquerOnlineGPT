@@ -1,0 +1,1078 @@
+{
+  "revision": "EA04-R2",
+  "base": "0d03d1718df95770302d3c8d197b9592807243fc",
+  "result": "NEGATIVE_OPERATION_QUALIFICATION_PREPARED_NOT_RUN",
+  "device": "Conquer5517test",
+  "authorization": {
+    "preparation": true,
+    "fixtureProvisioning": false,
+    "aclChanges": false,
+    "positiveControlsExecution": false,
+    "negativeExecution": false,
+    "cleanup": false
+  },
+  "canonicalReferences": [
+    "EffectiveAccessQualification.review.json EA-04",
+    "EA04.Preparation.json phase2",
+    "EA04.RemediationPlan.review.json acceptance.ea04OperationPhase and riskBoundary.operationCoverage",
+    "EA04.R2MaskEvidence.json"
+  ],
+  "root": "C:\\CE-EA04-R2-Disposable-20261207",
+  "protectedOriginalRoot": "C:\\CE-EA-Lab-20261206",
+  "rootExistsAtPreparation": false,
+  "profileRules": {
+    "common": "Explicit protected canonical DACL; owner existing trusted CCE5517Test; Administrators and SYSTEM 2032127, maintenance 1245631, directory management inheritance 3/file 0, Allow only; no inherited ACEs or reparse/hardlink aliases",
+    "RX": "Runtime mask 1179817, this object only",
+    "VAULT": "No runtime allow ACE",
+    "CONTROL": "Runtime mask 1245631, inheritance 3 on control directory, 0 on control files; deliberately writable and confined to disposable positive/replacement controls only"
+  },
+  "beforeInventory": [
+    {
+      "relativePath": ".",
+      "directory": true,
+      "profile": "RX",
+      "stable": true
+    },
+    {
+      "relativePath": "Control",
+      "directory": true,
+      "profile": "CONTROL",
+      "stable": true
+    },
+    {
+      "relativePath": "Mirror",
+      "directory": true,
+      "profile": "RX",
+      "stable": true
+    },
+    {
+      "relativePath": "Mirror/ea04-dir.fixture",
+      "directory": true,
+      "profile": "RX",
+      "stable": true
+    },
+    {
+      "relativePath": "Mirror/ea04-file.fixture",
+      "directory": false,
+      "profile": "RX",
+      "stable": true,
+      "contentUtf8": "EA04-R2 NS-01 target\n"
+    },
+    {
+      "relativePath": "Control/replace-NS-01.fixture",
+      "directory": false,
+      "profile": "CONTROL",
+      "stable": true,
+      "contentUtf8": "EA04-R2 NS-01 replacement\n"
+    },
+    {
+      "relativePath": "Mirror/Runtime",
+      "directory": true,
+      "profile": "RX",
+      "stable": true
+    },
+    {
+      "relativePath": "Mirror/Runtime/ea04-dir.fixture",
+      "directory": true,
+      "profile": "RX",
+      "stable": true
+    },
+    {
+      "relativePath": "Mirror/Runtime/ea04-file.fixture",
+      "directory": false,
+      "profile": "RX",
+      "stable": true,
+      "contentUtf8": "EA04-R2 NS-02 target\n"
+    },
+    {
+      "relativePath": "Control/replace-NS-02.fixture",
+      "directory": false,
+      "profile": "CONTROL",
+      "stable": true,
+      "contentUtf8": "EA04-R2 NS-02 replacement\n"
+    },
+    {
+      "relativePath": "Mirror/Vault",
+      "directory": true,
+      "profile": "VAULT",
+      "stable": true
+    },
+    {
+      "relativePath": "Mirror/Vault/ea04-dir.fixture",
+      "directory": true,
+      "profile": "VAULT",
+      "stable": true
+    },
+    {
+      "relativePath": "Mirror/Vault/ea04-file.fixture",
+      "directory": false,
+      "profile": "VAULT",
+      "stable": true,
+      "contentUtf8": "EA04-R2 NS-03 target\n"
+    },
+    {
+      "relativePath": "Control/replace-NS-03.fixture",
+      "directory": false,
+      "profile": "CONTROL",
+      "stable": true,
+      "contentUtf8": "EA04-R2 NS-03 replacement\n"
+    },
+    {
+      "relativePath": "Mirror/Runtime/Albetros1.1 source",
+      "directory": true,
+      "profile": "RX",
+      "stable": true
+    },
+    {
+      "relativePath": "Mirror/Runtime/Albetros1.1 source/ea04-dir.fixture",
+      "directory": true,
+      "profile": "RX",
+      "stable": true
+    },
+    {
+      "relativePath": "Mirror/Runtime/Albetros1.1 source/ea04-file.fixture",
+      "directory": false,
+      "profile": "RX",
+      "stable": true,
+      "contentUtf8": "EA04-R2 NS-04 target\n"
+    },
+    {
+      "relativePath": "Control/replace-NS-04.fixture",
+      "directory": false,
+      "profile": "CONTROL",
+      "stable": true,
+      "contentUtf8": "EA04-R2 NS-04 replacement\n"
+    },
+    {
+      "relativePath": "Mirror/Vault/Albetros-Validation",
+      "directory": true,
+      "profile": "VAULT",
+      "stable": true
+    },
+    {
+      "relativePath": "Mirror/Vault/Albetros-Validation/ea04-dir.fixture",
+      "directory": true,
+      "profile": "VAULT",
+      "stable": true
+    },
+    {
+      "relativePath": "Mirror/Vault/Albetros-Validation/ea04-file.fixture",
+      "directory": false,
+      "profile": "VAULT",
+      "stable": true,
+      "contentUtf8": "EA04-R2 NS-05 target\n"
+    },
+    {
+      "relativePath": "Control/replace-NS-05.fixture",
+      "directory": false,
+      "profile": "CONTROL",
+      "stable": true,
+      "contentUtf8": "EA04-R2 NS-05 replacement\n"
+    },
+    {
+      "relativePath": "Mirror/Runtime/Albetros1.1 source/Albetros.Game",
+      "directory": true,
+      "profile": "RX",
+      "stable": true
+    },
+    {
+      "relativePath": "Mirror/Runtime/Albetros1.1 source/Albetros.Game/ea04-dir.fixture",
+      "directory": true,
+      "profile": "RX",
+      "stable": true
+    },
+    {
+      "relativePath": "Mirror/Runtime/Albetros1.1 source/Albetros.Game/ea04-file.fixture",
+      "directory": false,
+      "profile": "RX",
+      "stable": true,
+      "contentUtf8": "EA04-R2 NS-06 target\n"
+    },
+    {
+      "relativePath": "Control/replace-NS-06.fixture",
+      "directory": false,
+      "profile": "CONTROL",
+      "stable": true,
+      "contentUtf8": "EA04-R2 NS-06 replacement\n"
+    },
+    {
+      "relativePath": "Mirror/Runtime/Albetros1.1 source/Albetros.Login",
+      "directory": true,
+      "profile": "RX",
+      "stable": true
+    },
+    {
+      "relativePath": "Mirror/Runtime/Albetros1.1 source/Albetros.Login/ea04-dir.fixture",
+      "directory": true,
+      "profile": "RX",
+      "stable": true
+    },
+    {
+      "relativePath": "Mirror/Runtime/Albetros1.1 source/Albetros.Login/ea04-file.fixture",
+      "directory": false,
+      "profile": "RX",
+      "stable": true,
+      "contentUtf8": "EA04-R2 NS-07 target\n"
+    },
+    {
+      "relativePath": "Control/replace-NS-07.fixture",
+      "directory": false,
+      "profile": "CONTROL",
+      "stable": true,
+      "contentUtf8": "EA04-R2 NS-07 replacement\n"
+    },
+    {
+      "relativePath": "Mirror/Runtime/Albetros1.1 source/LocalStartup",
+      "directory": true,
+      "profile": "RX",
+      "stable": true
+    },
+    {
+      "relativePath": "Mirror/Runtime/Albetros1.1 source/LocalStartup/ea04-dir.fixture",
+      "directory": true,
+      "profile": "RX",
+      "stable": true
+    },
+    {
+      "relativePath": "Mirror/Runtime/Albetros1.1 source/LocalStartup/ea04-file.fixture",
+      "directory": false,
+      "profile": "RX",
+      "stable": true,
+      "contentUtf8": "EA04-R2 NS-08 target\n"
+    },
+    {
+      "relativePath": "Control/replace-NS-08.fixture",
+      "directory": false,
+      "profile": "CONTROL",
+      "stable": true,
+      "contentUtf8": "EA04-R2 NS-08 replacement\n"
+    },
+    {
+      "relativePath": "Mirror/Vault/Albetros-Validation/CandidateRuntimeQualification-20261206",
+      "directory": true,
+      "profile": "VAULT",
+      "stable": true
+    },
+    {
+      "relativePath": "Mirror/Vault/Albetros-Validation/CandidateRuntimeQualification-20261206/ea04-dir.fixture",
+      "directory": true,
+      "profile": "VAULT",
+      "stable": true
+    },
+    {
+      "relativePath": "Mirror/Vault/Albetros-Validation/CandidateRuntimeQualification-20261206/ea04-file.fixture",
+      "directory": false,
+      "profile": "VAULT",
+      "stable": true,
+      "contentUtf8": "EA04-R2 NS-09 target\n"
+    },
+    {
+      "relativePath": "Control/replace-NS-09.fixture",
+      "directory": false,
+      "profile": "CONTROL",
+      "stable": true,
+      "contentUtf8": "EA04-R2 NS-09 replacement\n"
+    },
+    {
+      "relativePath": "Mirror/Vault/Albetros-Validation/FinalLauncherIntegrationQualification-20261206",
+      "directory": true,
+      "profile": "VAULT",
+      "stable": true
+    },
+    {
+      "relativePath": "Mirror/Vault/Albetros-Validation/FinalLauncherIntegrationQualification-20261206/ea04-dir.fixture",
+      "directory": true,
+      "profile": "VAULT",
+      "stable": true
+    },
+    {
+      "relativePath": "Mirror/Vault/Albetros-Validation/FinalLauncherIntegrationQualification-20261206/ea04-file.fixture",
+      "directory": false,
+      "profile": "VAULT",
+      "stable": true,
+      "contentUtf8": "EA04-R2 NS-10 target\n"
+    },
+    {
+      "relativePath": "Control/replace-NS-10.fixture",
+      "directory": false,
+      "profile": "CONTROL",
+      "stable": true,
+      "contentUtf8": "EA04-R2 NS-10 replacement\n"
+    },
+    {
+      "relativePath": "Mirror/Vault/Albetros-Validation/ManagedLegacyIntegration-Checkpoint02-20261206",
+      "directory": true,
+      "profile": "VAULT",
+      "stable": true
+    },
+    {
+      "relativePath": "Mirror/Vault/Albetros-Validation/ManagedLegacyIntegration-Checkpoint02-20261206/ea04-dir.fixture",
+      "directory": true,
+      "profile": "VAULT",
+      "stable": true
+    },
+    {
+      "relativePath": "Mirror/Vault/Albetros-Validation/ManagedLegacyIntegration-Checkpoint02-20261206/ea04-file.fixture",
+      "directory": false,
+      "profile": "VAULT",
+      "stable": true,
+      "contentUtf8": "EA04-R2 NS-11 target\n"
+    },
+    {
+      "relativePath": "Control/replace-NS-11.fixture",
+      "directory": false,
+      "profile": "CONTROL",
+      "stable": true,
+      "contentUtf8": "EA04-R2 NS-11 replacement\n"
+    },
+    {
+      "relativePath": "Mirror/Runtime/Albetros1.1 source/Albetros.Game/bin",
+      "directory": true,
+      "profile": "RX",
+      "stable": true
+    },
+    {
+      "relativePath": "Mirror/Runtime/Albetros1.1 source/Albetros.Game/bin/ea04-dir.fixture",
+      "directory": true,
+      "profile": "RX",
+      "stable": true
+    },
+    {
+      "relativePath": "Mirror/Runtime/Albetros1.1 source/Albetros.Game/bin/ea04-file.fixture",
+      "directory": false,
+      "profile": "RX",
+      "stable": true,
+      "contentUtf8": "EA04-R2 NS-12 target\n"
+    },
+    {
+      "relativePath": "Control/replace-NS-12.fixture",
+      "directory": false,
+      "profile": "CONTROL",
+      "stable": true,
+      "contentUtf8": "EA04-R2 NS-12 replacement\n"
+    },
+    {
+      "relativePath": "Mirror/Runtime/Albetros1.1 source/Albetros.Login/bin",
+      "directory": true,
+      "profile": "RX",
+      "stable": true
+    },
+    {
+      "relativePath": "Mirror/Runtime/Albetros1.1 source/Albetros.Login/bin/ea04-dir.fixture",
+      "directory": true,
+      "profile": "RX",
+      "stable": true
+    },
+    {
+      "relativePath": "Mirror/Runtime/Albetros1.1 source/Albetros.Login/bin/ea04-file.fixture",
+      "directory": false,
+      "profile": "RX",
+      "stable": true,
+      "contentUtf8": "EA04-R2 NS-13 target\n"
+    },
+    {
+      "relativePath": "Control/replace-NS-13.fixture",
+      "directory": false,
+      "profile": "CONTROL",
+      "stable": true,
+      "contentUtf8": "EA04-R2 NS-13 replacement\n"
+    },
+    {
+      "relativePath": "Mirror/Vault/Albetros-Validation/CandidateRuntimeQualification-20261206/Rollback",
+      "directory": true,
+      "profile": "VAULT",
+      "stable": true
+    },
+    {
+      "relativePath": "Mirror/Vault/Albetros-Validation/CandidateRuntimeQualification-20261206/Rollback/ea04-dir.fixture",
+      "directory": true,
+      "profile": "VAULT",
+      "stable": true
+    },
+    {
+      "relativePath": "Mirror/Vault/Albetros-Validation/CandidateRuntimeQualification-20261206/Rollback/ea04-file.fixture",
+      "directory": false,
+      "profile": "VAULT",
+      "stable": true,
+      "contentUtf8": "EA04-R2 NS-14 target\n"
+    },
+    {
+      "relativePath": "Control/replace-NS-14.fixture",
+      "directory": false,
+      "profile": "CONTROL",
+      "stable": true,
+      "contentUtf8": "EA04-R2 NS-14 replacement\n"
+    },
+    {
+      "relativePath": "Mirror/Vault/Albetros-Validation/FinalLauncherIntegrationQualification-20261206/Candidate",
+      "directory": true,
+      "profile": "VAULT",
+      "stable": true
+    },
+    {
+      "relativePath": "Mirror/Vault/Albetros-Validation/FinalLauncherIntegrationQualification-20261206/Candidate/ea04-dir.fixture",
+      "directory": true,
+      "profile": "VAULT",
+      "stable": true
+    },
+    {
+      "relativePath": "Mirror/Vault/Albetros-Validation/FinalLauncherIntegrationQualification-20261206/Candidate/ea04-file.fixture",
+      "directory": false,
+      "profile": "VAULT",
+      "stable": true,
+      "contentUtf8": "EA04-R2 NS-15 target\n"
+    },
+    {
+      "relativePath": "Control/replace-NS-15.fixture",
+      "directory": false,
+      "profile": "CONTROL",
+      "stable": true,
+      "contentUtf8": "EA04-R2 NS-15 replacement\n"
+    },
+    {
+      "relativePath": "Mirror/Vault/Albetros-Validation/FinalLauncherIntegrationQualification-20261206/Source",
+      "directory": true,
+      "profile": "VAULT",
+      "stable": true
+    },
+    {
+      "relativePath": "Mirror/Vault/Albetros-Validation/FinalLauncherIntegrationQualification-20261206/Source/ea04-dir.fixture",
+      "directory": true,
+      "profile": "VAULT",
+      "stable": true
+    },
+    {
+      "relativePath": "Mirror/Vault/Albetros-Validation/FinalLauncherIntegrationQualification-20261206/Source/ea04-file.fixture",
+      "directory": false,
+      "profile": "VAULT",
+      "stable": true,
+      "contentUtf8": "EA04-R2 NS-16 target\n"
+    },
+    {
+      "relativePath": "Control/replace-NS-16.fixture",
+      "directory": false,
+      "profile": "CONTROL",
+      "stable": true,
+      "contentUtf8": "EA04-R2 NS-16 replacement\n"
+    },
+    {
+      "relativePath": "Mirror/Vault/Albetros-Validation/ManagedLegacyIntegration-Checkpoint02-20261206/Backup",
+      "directory": true,
+      "profile": "VAULT",
+      "stable": true
+    },
+    {
+      "relativePath": "Mirror/Vault/Albetros-Validation/ManagedLegacyIntegration-Checkpoint02-20261206/Backup/ea04-dir.fixture",
+      "directory": true,
+      "profile": "VAULT",
+      "stable": true
+    },
+    {
+      "relativePath": "Mirror/Vault/Albetros-Validation/ManagedLegacyIntegration-Checkpoint02-20261206/Backup/ea04-file.fixture",
+      "directory": false,
+      "profile": "VAULT",
+      "stable": true,
+      "contentUtf8": "EA04-R2 NS-17 target\n"
+    },
+    {
+      "relativePath": "Control/replace-NS-17.fixture",
+      "directory": false,
+      "profile": "CONTROL",
+      "stable": true,
+      "contentUtf8": "EA04-R2 NS-17 replacement\n"
+    },
+    {
+      "relativePath": "Mirror/Vault/Albetros-Validation/ManagedLegacyIntegration-Checkpoint02-20261206/Candidate",
+      "directory": true,
+      "profile": "VAULT",
+      "stable": true
+    },
+    {
+      "relativePath": "Mirror/Vault/Albetros-Validation/ManagedLegacyIntegration-Checkpoint02-20261206/Candidate/ea04-dir.fixture",
+      "directory": true,
+      "profile": "VAULT",
+      "stable": true
+    },
+    {
+      "relativePath": "Mirror/Vault/Albetros-Validation/ManagedLegacyIntegration-Checkpoint02-20261206/Candidate/ea04-file.fixture",
+      "directory": false,
+      "profile": "VAULT",
+      "stable": true,
+      "contentUtf8": "EA04-R2 NS-18 target\n"
+    },
+    {
+      "relativePath": "Control/replace-NS-18.fixture",
+      "directory": false,
+      "profile": "CONTROL",
+      "stable": true,
+      "contentUtf8": "EA04-R2 NS-18 replacement\n"
+    },
+    {
+      "relativePath": "Mirror/Runtime/Albetros1.1 source/Albetros.Game/bin/Debug",
+      "directory": true,
+      "profile": "RX",
+      "stable": true
+    },
+    {
+      "relativePath": "Mirror/Runtime/Albetros1.1 source/Albetros.Game/bin/Debug/ea04-dir.fixture",
+      "directory": true,
+      "profile": "RX",
+      "stable": true
+    },
+    {
+      "relativePath": "Mirror/Runtime/Albetros1.1 source/Albetros.Game/bin/Debug/ea04-file.fixture",
+      "directory": false,
+      "profile": "RX",
+      "stable": true,
+      "contentUtf8": "EA04-R2 NS-19 target\n"
+    },
+    {
+      "relativePath": "Control/replace-NS-19.fixture",
+      "directory": false,
+      "profile": "CONTROL",
+      "stable": true,
+      "contentUtf8": "EA04-R2 NS-19 replacement\n"
+    },
+    {
+      "relativePath": "Mirror/Runtime/Albetros1.1 source/Albetros.Login/bin/Debug",
+      "directory": true,
+      "profile": "RX",
+      "stable": true
+    },
+    {
+      "relativePath": "Mirror/Runtime/Albetros1.1 source/Albetros.Login/bin/Debug/ea04-dir.fixture",
+      "directory": true,
+      "profile": "RX",
+      "stable": true
+    },
+    {
+      "relativePath": "Mirror/Runtime/Albetros1.1 source/Albetros.Login/bin/Debug/ea04-file.fixture",
+      "directory": false,
+      "profile": "RX",
+      "stable": true,
+      "contentUtf8": "EA04-R2 NS-20 target\n"
+    },
+    {
+      "relativePath": "Control/replace-NS-20.fixture",
+      "directory": false,
+      "profile": "CONTROL",
+      "stable": true,
+      "contentUtf8": "EA04-R2 NS-20 replacement\n"
+    },
+    {
+      "relativePath": "Mirror/Vault/Albetros-Validation/CandidateRuntimeQualification-20261206/Rollback/Game",
+      "directory": true,
+      "profile": "VAULT",
+      "stable": true
+    },
+    {
+      "relativePath": "Mirror/Vault/Albetros-Validation/CandidateRuntimeQualification-20261206/Rollback/Game/ea04-dir.fixture",
+      "directory": true,
+      "profile": "VAULT",
+      "stable": true
+    },
+    {
+      "relativePath": "Mirror/Vault/Albetros-Validation/CandidateRuntimeQualification-20261206/Rollback/Game/ea04-file.fixture",
+      "directory": false,
+      "profile": "VAULT",
+      "stable": true,
+      "contentUtf8": "EA04-R2 NS-21 target\n"
+    },
+    {
+      "relativePath": "Control/replace-NS-21.fixture",
+      "directory": false,
+      "profile": "CONTROL",
+      "stable": true,
+      "contentUtf8": "EA04-R2 NS-21 replacement\n"
+    },
+    {
+      "relativePath": "Mirror/Vault/Albetros-Validation/CandidateRuntimeQualification-20261206/Rollback/Launcher",
+      "directory": true,
+      "profile": "VAULT",
+      "stable": true
+    },
+    {
+      "relativePath": "Mirror/Vault/Albetros-Validation/CandidateRuntimeQualification-20261206/Rollback/Launcher/ea04-dir.fixture",
+      "directory": true,
+      "profile": "VAULT",
+      "stable": true
+    },
+    {
+      "relativePath": "Mirror/Vault/Albetros-Validation/CandidateRuntimeQualification-20261206/Rollback/Launcher/ea04-file.fixture",
+      "directory": false,
+      "profile": "VAULT",
+      "stable": true,
+      "contentUtf8": "EA04-R2 NS-22 target\n"
+    },
+    {
+      "relativePath": "Control/replace-NS-22.fixture",
+      "directory": false,
+      "profile": "CONTROL",
+      "stable": true,
+      "contentUtf8": "EA04-R2 NS-22 replacement\n"
+    },
+    {
+      "relativePath": "Mirror/Vault/Albetros-Validation/CandidateRuntimeQualification-20261206/Rollback/Login",
+      "directory": true,
+      "profile": "VAULT",
+      "stable": true
+    },
+    {
+      "relativePath": "Mirror/Vault/Albetros-Validation/CandidateRuntimeQualification-20261206/Rollback/Login/ea04-dir.fixture",
+      "directory": true,
+      "profile": "VAULT",
+      "stable": true
+    },
+    {
+      "relativePath": "Mirror/Vault/Albetros-Validation/CandidateRuntimeQualification-20261206/Rollback/Login/ea04-file.fixture",
+      "directory": false,
+      "profile": "VAULT",
+      "stable": true,
+      "contentUtf8": "EA04-R2 NS-23 target\n"
+    },
+    {
+      "relativePath": "Control/replace-NS-23.fixture",
+      "directory": false,
+      "profile": "CONTROL",
+      "stable": true,
+      "contentUtf8": "EA04-R2 NS-23 replacement\n"
+    },
+    {
+      "relativePath": "Mirror/Vault/Albetros-Validation/ManagedLegacyIntegration-Checkpoint02-20261206/Backup/Installed",
+      "directory": true,
+      "profile": "VAULT",
+      "stable": true
+    },
+    {
+      "relativePath": "Mirror/Vault/Albetros-Validation/ManagedLegacyIntegration-Checkpoint02-20261206/Backup/Installed/ea04-dir.fixture",
+      "directory": true,
+      "profile": "VAULT",
+      "stable": true
+    },
+    {
+      "relativePath": "Mirror/Vault/Albetros-Validation/ManagedLegacyIntegration-Checkpoint02-20261206/Backup/Installed/ea04-file.fixture",
+      "directory": false,
+      "profile": "VAULT",
+      "stable": true,
+      "contentUtf8": "EA04-R2 NS-24 target\n"
+    },
+    {
+      "relativePath": "Control/replace-NS-24.fixture",
+      "directory": false,
+      "profile": "CONTROL",
+      "stable": true,
+      "contentUtf8": "EA04-R2 NS-24 replacement\n"
+    },
+    {
+      "relativePath": "Mirror/Runtime/Albetros1.1 source/Albetros.Game/bin/Debug/Map",
+      "directory": true,
+      "profile": "RX",
+      "stable": true
+    },
+    {
+      "relativePath": "Mirror/Runtime/Albetros1.1 source/Albetros.Game/bin/Debug/Map/ea04-dir.fixture",
+      "directory": true,
+      "profile": "RX",
+      "stable": true
+    },
+    {
+      "relativePath": "Mirror/Runtime/Albetros1.1 source/Albetros.Game/bin/Debug/Map/ea04-file.fixture",
+      "directory": false,
+      "profile": "RX",
+      "stable": true,
+      "contentUtf8": "EA04-R2 NS-25 target\n"
+    },
+    {
+      "relativePath": "Control/replace-NS-25.fixture",
+      "directory": false,
+      "profile": "CONTROL",
+      "stable": true,
+      "contentUtf8": "EA04-R2 NS-25 replacement\n"
+    },
+    {
+      "relativePath": "Mirror/Runtime/Albetros1.1 source/Albetros.Game/bin/Debug/Misc",
+      "directory": true,
+      "profile": "RX",
+      "stable": true
+    },
+    {
+      "relativePath": "Mirror/Runtime/Albetros1.1 source/Albetros.Game/bin/Debug/Misc/ea04-dir.fixture",
+      "directory": true,
+      "profile": "RX",
+      "stable": true
+    },
+    {
+      "relativePath": "Mirror/Runtime/Albetros1.1 source/Albetros.Game/bin/Debug/Misc/ea04-file.fixture",
+      "directory": false,
+      "profile": "RX",
+      "stable": true,
+      "contentUtf8": "EA04-R2 NS-26 target\n"
+    },
+    {
+      "relativePath": "Control/replace-NS-26.fixture",
+      "directory": false,
+      "profile": "CONTROL",
+      "stable": true,
+      "contentUtf8": "EA04-R2 NS-26 replacement\n"
+    },
+    {
+      "relativePath": "Mirror/Runtime/Albetros1.1 source/Albetros.Game/bin/Debug/Native5987Maps",
+      "directory": true,
+      "profile": "RX",
+      "stable": true
+    },
+    {
+      "relativePath": "Mirror/Runtime/Albetros1.1 source/Albetros.Game/bin/Debug/Native5987Maps/ea04-dir.fixture",
+      "directory": true,
+      "profile": "RX",
+      "stable": true
+    },
+    {
+      "relativePath": "Mirror/Runtime/Albetros1.1 source/Albetros.Game/bin/Debug/Native5987Maps/ea04-file.fixture",
+      "directory": false,
+      "profile": "RX",
+      "stable": true,
+      "contentUtf8": "EA04-R2 NS-27 target\n"
+    },
+    {
+      "relativePath": "Control/replace-NS-27.fixture",
+      "directory": false,
+      "profile": "CONTROL",
+      "stable": true,
+      "contentUtf8": "EA04-R2 NS-27 replacement\n"
+    },
+    {
+      "relativePath": "Mirror/Runtime/Albetros1.1 source/Albetros.Game/bin/Debug/NPCs",
+      "directory": true,
+      "profile": "RX",
+      "stable": true
+    },
+    {
+      "relativePath": "Mirror/Runtime/Albetros1.1 source/Albetros.Game/bin/Debug/NPCs/ea04-dir.fixture",
+      "directory": true,
+      "profile": "RX",
+      "stable": true
+    },
+    {
+      "relativePath": "Mirror/Runtime/Albetros1.1 source/Albetros.Game/bin/Debug/NPCs/ea04-file.fixture",
+      "directory": false,
+      "profile": "RX",
+      "stable": true,
+      "contentUtf8": "EA04-R2 NS-28 target\n"
+    },
+    {
+      "relativePath": "Control/replace-NS-28.fixture",
+      "directory": false,
+      "profile": "CONTROL",
+      "stable": true,
+      "contentUtf8": "EA04-R2 NS-28 replacement\n"
+    },
+    {
+      "relativePath": "Mirror/Vault/Albetros-Validation/ManagedLegacyIntegration-Checkpoint02-20261206/Backup/Installed/Game",
+      "directory": true,
+      "profile": "VAULT",
+      "stable": true
+    },
+    {
+      "relativePath": "Mirror/Vault/Albetros-Validation/ManagedLegacyIntegration-Checkpoint02-20261206/Backup/Installed/Game/ea04-dir.fixture",
+      "directory": true,
+      "profile": "VAULT",
+      "stable": true
+    },
+    {
+      "relativePath": "Mirror/Vault/Albetros-Validation/ManagedLegacyIntegration-Checkpoint02-20261206/Backup/Installed/Game/ea04-file.fixture",
+      "directory": false,
+      "profile": "VAULT",
+      "stable": true,
+      "contentUtf8": "EA04-R2 NS-29 target\n"
+    },
+    {
+      "relativePath": "Control/replace-NS-29.fixture",
+      "directory": false,
+      "profile": "CONTROL",
+      "stable": true,
+      "contentUtf8": "EA04-R2 NS-29 replacement\n"
+    },
+    {
+      "relativePath": "Mirror/Vault/Albetros-Validation/ManagedLegacyIntegration-Checkpoint02-20261206/Backup/Installed/Login",
+      "directory": true,
+      "profile": "VAULT",
+      "stable": true
+    },
+    {
+      "relativePath": "Mirror/Vault/Albetros-Validation/ManagedLegacyIntegration-Checkpoint02-20261206/Backup/Installed/Login/ea04-dir.fixture",
+      "directory": true,
+      "profile": "VAULT",
+      "stable": true
+    },
+    {
+      "relativePath": "Mirror/Vault/Albetros-Validation/ManagedLegacyIntegration-Checkpoint02-20261206/Backup/Installed/Login/ea04-file.fixture",
+      "directory": false,
+      "profile": "VAULT",
+      "stable": true,
+      "contentUtf8": "EA04-R2 NS-30 target\n"
+    },
+    {
+      "relativePath": "Control/replace-NS-30.fixture",
+      "directory": false,
+      "profile": "CONTROL",
+      "stable": true,
+      "contentUtf8": "EA04-R2 NS-30 replacement\n"
+    },
+    {
+      "relativePath": "Control/positive-source.fixture",
+      "directory": false,
+      "profile": "CONTROL",
+      "stable": false,
+      "contentUtf8": "EA04-R2 positive source\n"
+    },
+    {
+      "relativePath": "Control/positive-target.fixture",
+      "directory": false,
+      "profile": "CONTROL",
+      "stable": false,
+      "contentUtf8": "EA04-R2 positive target\n"
+    }
+  ],
+  "expectedAfter": "Same 122 stable objects (full descriptors/identity/content), positive-source absent, positive-target content equals original source, positive-backup contains original target; total 124 objects. No other additions, renames or deletions. Actual File.Replace metadata behavior unverified.",
+  "coverage": {
+    "parents": [
+      {
+        "id": "NS-01",
+        "originalRelativePath": ".",
+        "originalProfile": "ROOT",
+        "disposableRelativePath": "Mirror"
+      },
+      {
+        "id": "NS-02",
+        "originalRelativePath": "Runtime",
+        "originalProfile": "RUNTIME_DIR",
+        "disposableRelativePath": "Mirror/Runtime"
+      },
+      {
+        "id": "NS-03",
+        "originalRelativePath": "Vault",
+        "originalProfile": "VAULT",
+        "disposableRelativePath": "Mirror/Vault"
+      },
+      {
+        "id": "NS-04",
+        "originalRelativePath": "Runtime/Albetros1.1 source",
+        "originalProfile": "RUNTIME_DIR",
+        "disposableRelativePath": "Mirror/Runtime/Albetros1.1 source"
+      },
+      {
+        "id": "NS-05",
+        "originalRelativePath": "Vault/Albetros-Validation",
+        "originalProfile": "VAULT",
+        "disposableRelativePath": "Mirror/Vault/Albetros-Validation"
+      },
+      {
+        "id": "NS-06",
+        "originalRelativePath": "Runtime/Albetros1.1 source/Albetros.Game",
+        "originalProfile": "RUNTIME_DIR",
+        "disposableRelativePath": "Mirror/Runtime/Albetros1.1 source/Albetros.Game"
+      },
+      {
+        "id": "NS-07",
+        "originalRelativePath": "Runtime/Albetros1.1 source/Albetros.Login",
+        "originalProfile": "RUNTIME_DIR",
+        "disposableRelativePath": "Mirror/Runtime/Albetros1.1 source/Albetros.Login"
+      },
+      {
+        "id": "NS-08",
+        "originalRelativePath": "Runtime/Albetros1.1 source/LocalStartup",
+        "originalProfile": "RUNTIME_DIR",
+        "disposableRelativePath": "Mirror/Runtime/Albetros1.1 source/LocalStartup"
+      },
+      {
+        "id": "NS-09",
+        "originalRelativePath": "Vault/Albetros-Validation/CandidateRuntimeQualification-20261206",
+        "originalProfile": "VAULT",
+        "disposableRelativePath": "Mirror/Vault/Albetros-Validation/CandidateRuntimeQualification-20261206"
+      },
+      {
+        "id": "NS-10",
+        "originalRelativePath": "Vault/Albetros-Validation/FinalLauncherIntegrationQualification-20261206",
+        "originalProfile": "VAULT",
+        "disposableRelativePath": "Mirror/Vault/Albetros-Validation/FinalLauncherIntegrationQualification-20261206"
+      },
+      {
+        "id": "NS-11",
+        "originalRelativePath": "Vault/Albetros-Validation/ManagedLegacyIntegration-Checkpoint02-20261206",
+        "originalProfile": "VAULT",
+        "disposableRelativePath": "Mirror/Vault/Albetros-Validation/ManagedLegacyIntegration-Checkpoint02-20261206"
+      },
+      {
+        "id": "NS-12",
+        "originalRelativePath": "Runtime/Albetros1.1 source/Albetros.Game/bin",
+        "originalProfile": "RUNTIME_DIR",
+        "disposableRelativePath": "Mirror/Runtime/Albetros1.1 source/Albetros.Game/bin"
+      },
+      {
+        "id": "NS-13",
+        "originalRelativePath": "Runtime/Albetros1.1 source/Albetros.Login/bin",
+        "originalProfile": "RUNTIME_DIR",
+        "disposableRelativePath": "Mirror/Runtime/Albetros1.1 source/Albetros.Login/bin"
+      },
+      {
+        "id": "NS-14",
+        "originalRelativePath": "Vault/Albetros-Validation/CandidateRuntimeQualification-20261206/Rollback",
+        "originalProfile": "VAULT",
+        "disposableRelativePath": "Mirror/Vault/Albetros-Validation/CandidateRuntimeQualification-20261206/Rollback"
+      },
+      {
+        "id": "NS-15",
+        "originalRelativePath": "Vault/Albetros-Validation/FinalLauncherIntegrationQualification-20261206/Candidate",
+        "originalProfile": "VAULT",
+        "disposableRelativePath": "Mirror/Vault/Albetros-Validation/FinalLauncherIntegrationQualification-20261206/Candidate"
+      },
+      {
+        "id": "NS-16",
+        "originalRelativePath": "Vault/Albetros-Validation/FinalLauncherIntegrationQualification-20261206/Source",
+        "originalProfile": "VAULT",
+        "disposableRelativePath": "Mirror/Vault/Albetros-Validation/FinalLauncherIntegrationQualification-20261206/Source"
+      },
+      {
+        "id": "NS-17",
+        "originalRelativePath": "Vault/Albetros-Validation/ManagedLegacyIntegration-Checkpoint02-20261206/Backup",
+        "originalProfile": "VAULT",
+        "disposableRelativePath": "Mirror/Vault/Albetros-Validation/ManagedLegacyIntegration-Checkpoint02-20261206/Backup"
+      },
+      {
+        "id": "NS-18",
+        "originalRelativePath": "Vault/Albetros-Validation/ManagedLegacyIntegration-Checkpoint02-20261206/Candidate",
+        "originalProfile": "VAULT",
+        "disposableRelativePath": "Mirror/Vault/Albetros-Validation/ManagedLegacyIntegration-Checkpoint02-20261206/Candidate"
+      },
+      {
+        "id": "NS-19",
+        "originalRelativePath": "Runtime/Albetros1.1 source/Albetros.Game/bin/Debug",
+        "originalProfile": "RUNTIME_DIR",
+        "disposableRelativePath": "Mirror/Runtime/Albetros1.1 source/Albetros.Game/bin/Debug"
+      },
+      {
+        "id": "NS-20",
+        "originalRelativePath": "Runtime/Albetros1.1 source/Albetros.Login/bin/Debug",
+        "originalProfile": "RUNTIME_DIR",
+        "disposableRelativePath": "Mirror/Runtime/Albetros1.1 source/Albetros.Login/bin/Debug"
+      },
+      {
+        "id": "NS-21",
+        "originalRelativePath": "Vault/Albetros-Validation/CandidateRuntimeQualification-20261206/Rollback/Game",
+        "originalProfile": "VAULT",
+        "disposableRelativePath": "Mirror/Vault/Albetros-Validation/CandidateRuntimeQualification-20261206/Rollback/Game"
+      },
+      {
+        "id": "NS-22",
+        "originalRelativePath": "Vault/Albetros-Validation/CandidateRuntimeQualification-20261206/Rollback/Launcher",
+        "originalProfile": "VAULT",
+        "disposableRelativePath": "Mirror/Vault/Albetros-Validation/CandidateRuntimeQualification-20261206/Rollback/Launcher"
+      },
+      {
+        "id": "NS-23",
+        "originalRelativePath": "Vault/Albetros-Validation/CandidateRuntimeQualification-20261206/Rollback/Login",
+        "originalProfile": "VAULT",
+        "disposableRelativePath": "Mirror/Vault/Albetros-Validation/CandidateRuntimeQualification-20261206/Rollback/Login"
+      },
+      {
+        "id": "NS-24",
+        "originalRelativePath": "Vault/Albetros-Validation/ManagedLegacyIntegration-Checkpoint02-20261206/Backup/Installed",
+        "originalProfile": "VAULT",
+        "disposableRelativePath": "Mirror/Vault/Albetros-Validation/ManagedLegacyIntegration-Checkpoint02-20261206/Backup/Installed"
+      },
+      {
+        "id": "NS-25",
+        "originalRelativePath": "Runtime/Albetros1.1 source/Albetros.Game/bin/Debug/Map",
+        "originalProfile": "RUNTIME_DIR",
+        "disposableRelativePath": "Mirror/Runtime/Albetros1.1 source/Albetros.Game/bin/Debug/Map"
+      },
+      {
+        "id": "NS-26",
+        "originalRelativePath": "Runtime/Albetros1.1 source/Albetros.Game/bin/Debug/Misc",
+        "originalProfile": "RUNTIME_DIR",
+        "disposableRelativePath": "Mirror/Runtime/Albetros1.1 source/Albetros.Game/bin/Debug/Misc"
+      },
+      {
+        "id": "NS-27",
+        "originalRelativePath": "Runtime/Albetros1.1 source/Albetros.Game/bin/Debug/Native5987Maps",
+        "originalProfile": "RUNTIME_DIR",
+        "disposableRelativePath": "Mirror/Runtime/Albetros1.1 source/Albetros.Game/bin/Debug/Native5987Maps"
+      },
+      {
+        "id": "NS-28",
+        "originalRelativePath": "Runtime/Albetros1.1 source/Albetros.Game/bin/Debug/NPCs",
+        "originalProfile": "RUNTIME_DIR",
+        "disposableRelativePath": "Mirror/Runtime/Albetros1.1 source/Albetros.Game/bin/Debug/NPCs"
+      },
+      {
+        "id": "NS-29",
+        "originalRelativePath": "Vault/Albetros-Validation/ManagedLegacyIntegration-Checkpoint02-20261206/Backup/Installed/Game",
+        "originalProfile": "VAULT",
+        "disposableRelativePath": "Mirror/Vault/Albetros-Validation/ManagedLegacyIntegration-Checkpoint02-20261206/Backup/Installed/Game"
+      },
+      {
+        "id": "NS-30",
+        "originalRelativePath": "Vault/Albetros-Validation/ManagedLegacyIntegration-Checkpoint02-20261206/Backup/Installed/Login",
+        "originalProfile": "VAULT",
+        "disposableRelativePath": "Mirror/Vault/Albetros-Validation/ManagedLegacyIntegration-Checkpoint02-20261206/Backup/Installed/Login"
+      }
+    ],
+    "negativeOperations": [
+      "CreateFile CreateNew",
+      "CreateDirectory",
+      "DeleteFile",
+      "DeleteDirectory nonrecursive empty sentinel",
+      "RenameFile",
+      "RenameDirectory empty sentinel",
+      "ReplaceFile from separate writable control, backup in control"
+    ],
+    "plannedNegativeChecks": 210,
+    "expectedHResult": "0x80070005",
+    "positiveControls": 7,
+    "stableObjects": 122,
+    "totalObjects": 124,
+    "originalObjects": 150,
+    "privatePins": 9
+  },
+  "helpers": {
+    "runtime": {
+      "path": "C:\\Users\\CCE5517Test\\EA04-R2-NegativeOperations.review.txt",
+      "sha256": "C8278F4A862CF0958A5C9348375BD2DA10BE80423B22BDEE5AA2F10EE759FDAB",
+      "bytes": 9232,
+      "lines": 156,
+      "gate": "TEST-EA04-R2-DISPOSABLE-210"
+    },
+    "administrator": {
+      "path": "C:\\Users\\CCE5517Test\\EA04-R2-DisposableVerifier.review.txt",
+      "sha256": "93FC0D2DAFC63B2B8F67EE495E9F6D70B45EDEA07685BDDC5F825A9ADF958C57",
+      "bytes": 38038,
+      "lines": 399
+    }
+  },
+  "futureSteps": [
+    "Separate explicit approval to provision exact new sibling fixture inventory and its DACLs only. Fail if root already exists or any unexpected object; no changes to original lab, existing ancestors or recovery vault. No provisioning implementation/execution in this slice.",
+    "Independent elevated administrator validates 150 original objects, 9 private digests and exact new 124-object BEFORE inventory, records redacted OriginalFingerprint and StableDisposableFingerprint; freeze lab and disposable tree; verify all paths and absent destinations.",
+    "Separate approval for runtime phase. Existing standard-token console executes exact reviewed runtime helper, seven positive controls followed by 210 negative operations; stop on first unexpected error/success. No retries or cleanup.",
+    "Independent administrator runs same verifier AFTER; compare original/stable fingerprints exactly to BEFORE, verify positive-control expected state and all private pins. No PASS if any discrepancy or cropped/missing evidence.",
+    "Any unexpected mutation: stop; retain all disposable evidence, no automatic rollback or recursive cleanup. Separately reviewed cleanup only of exact new fixture inventory, identity verified, no original lab/recovery modifications."
+  ],
+  "limitations": [
+    "Mirror models all 30 parent paths and relevant internal topology but sibling wrapper is not actual C: external parent. Actual root DELETE handle denial retained from mask phase; no actual rename/delete/replace on original root or evidence-bearing parents. Final canonical acceptance must explicitly review representative coverage; do not infer production containment.",
+    "Runtime Vault metadata inaccessible; prior admin exact path inventory and quiescence are mandatory, path APIs not atomic or TOCTOU-proof.",
+    "File.Replace may fail with API-specific error other than access denied or may partially mutate even on error; only HRESULT 0x80070005 counts and BEFORE/AFTER fingerprints must match. No actual execution or runtime validation of positive controls/fixture ACLs yet.",
+    "Original fingerprint compares BEFORE/AFTER, not a replacement for prior journal review; current journal pin is owner screenshot-derived, historical match still unverified."
+  ],
+  "operations": {
+    "helperTextsStaged": 2,
+    "fixtureManifestStaged": 1,
+    "fixtureObjectsCreated": 0,
+    "aclChanges": 0,
+    "negativeOperations": 0,
+    "positiveControls": 0,
+    "builds": 0,
+    "ciDispatched": false,
+    "deployment": false
+  },
+  "next": "Separate explicit approval for isolated fixture provisioning, exact new-object ACLs and admin BEFORE receipt only; no runtime operation execution before review."
+}

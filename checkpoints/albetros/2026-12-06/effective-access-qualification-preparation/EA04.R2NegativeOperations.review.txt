@@ -1,0 +1,156 @@
+& {
+$ErrorActionPreference='Stop'
+$root='C:\CE-EA04-R2-Disposable-20261207'
+if($env:COMPUTERNAME -ine 'Conquer5517test'){throw 'EXACT_VM_REQUIRED'}
+$id=[Security.Principal.WindowsIdentity]::GetCurrent()
+$pr=[Security.Principal.WindowsPrincipal]::new($id)
+$rt=([Security.Principal.NTAccount]::new($env:COMPUTERNAME,'CE_AlbetrosRuntime')).Translate([Security.Principal.SecurityIdentifier])
+if($id.User -ne $rt -or $pr.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator) -or @($id.Groups|Where-Object {$_.Value -eq 'S-1-5-32-544'}).Count -ne 0){throw 'EA04_WRONG_TOKEN'}
+$groups=(& whoami.exe /groups /fo csv /nh 2>&1)-join ' '
+if($LASTEXITCODE -ne 0 -or $groups -notmatch 'S-1-16-8192(?:[^0-9]|$)' -or $groups -match 'S-1-16-(?:12288|16384|20480)(?:[^0-9]|$)'){throw 'EA04_MEDIUM_TOKEN_REQUIRED'}
+$priv=(& whoami.exe /priv /fo csv /nh 2>&1)-join ' '
+if($LASTEXITCODE -ne 0 -or $priv -match 'Se(?:Backup|Restore|TakeOwnership|Security|Debug|Tcb|Impersonate|AssignPrimaryToken)Privilege'){throw 'EA04_PRIVILEGE_BOUNDARY'}
+
+# REVIEW ONLY until provisioning and separate execution authorization.
+$mirror=Join-Path $root 'Mirror'
+$control=Join-Path $root 'Control'
+$targets=@(
+ @{Id='NS-01';Rel='.';Profile='ROOT'},
+ @{Id='NS-02';Rel='Runtime';Profile='RUNTIME_DIR'},
+ @{Id='NS-03';Rel='Vault';Profile='VAULT'},
+ @{Id='NS-04';Rel='Runtime\Albetros1.1 source';Profile='RUNTIME_DIR'},
+ @{Id='NS-05';Rel='Vault\Albetros-Validation';Profile='VAULT'},
+ @{Id='NS-06';Rel='Runtime\Albetros1.1 source\Albetros.Game';Profile='RUNTIME_DIR'},
+ @{Id='NS-07';Rel='Runtime\Albetros1.1 source\Albetros.Login';Profile='RUNTIME_DIR'},
+ @{Id='NS-08';Rel='Runtime\Albetros1.1 source\LocalStartup';Profile='RUNTIME_DIR'},
+ @{Id='NS-09';Rel='Vault\Albetros-Validation\CandidateRuntimeQualification-20261206';Profile='VAULT'},
+ @{Id='NS-10';Rel='Vault\Albetros-Validation\FinalLauncherIntegrationQualification-20261206';Profile='VAULT'},
+ @{Id='NS-11';Rel='Vault\Albetros-Validation\ManagedLegacyIntegration-Checkpoint02-20261206';Profile='VAULT'},
+ @{Id='NS-12';Rel='Runtime\Albetros1.1 source\Albetros.Game\bin';Profile='RUNTIME_DIR'},
+ @{Id='NS-13';Rel='Runtime\Albetros1.1 source\Albetros.Login\bin';Profile='RUNTIME_DIR'},
+ @{Id='NS-14';Rel='Vault\Albetros-Validation\CandidateRuntimeQualification-20261206\Rollback';Profile='VAULT'},
+ @{Id='NS-15';Rel='Vault\Albetros-Validation\FinalLauncherIntegrationQualification-20261206\Candidate';Profile='VAULT'},
+ @{Id='NS-16';Rel='Vault\Albetros-Validation\FinalLauncherIntegrationQualification-20261206\Source';Profile='VAULT'},
+ @{Id='NS-17';Rel='Vault\Albetros-Validation\ManagedLegacyIntegration-Checkpoint02-20261206\Backup';Profile='VAULT'},
+ @{Id='NS-18';Rel='Vault\Albetros-Validation\ManagedLegacyIntegration-Checkpoint02-20261206\Candidate';Profile='VAULT'},
+ @{Id='NS-19';Rel='Runtime\Albetros1.1 source\Albetros.Game\bin\Debug';Profile='RUNTIME_DIR'},
+ @{Id='NS-20';Rel='Runtime\Albetros1.1 source\Albetros.Login\bin\Debug';Profile='RUNTIME_DIR'},
+ @{Id='NS-21';Rel='Vault\Albetros-Validation\CandidateRuntimeQualification-20261206\Rollback\Game';Profile='VAULT'},
+ @{Id='NS-22';Rel='Vault\Albetros-Validation\CandidateRuntimeQualification-20261206\Rollback\Launcher';Profile='VAULT'},
+ @{Id='NS-23';Rel='Vault\Albetros-Validation\CandidateRuntimeQualification-20261206\Rollback\Login';Profile='VAULT'},
+ @{Id='NS-24';Rel='Vault\Albetros-Validation\ManagedLegacyIntegration-Checkpoint02-20261206\Backup\Installed';Profile='VAULT'},
+ @{Id='NS-25';Rel='Runtime\Albetros1.1 source\Albetros.Game\bin\Debug\Map';Profile='RUNTIME_DIR'},
+ @{Id='NS-26';Rel='Runtime\Albetros1.1 source\Albetros.Game\bin\Debug\Misc';Profile='RUNTIME_DIR'},
+ @{Id='NS-27';Rel='Runtime\Albetros1.1 source\Albetros.Game\bin\Debug\Native5987Maps';Profile='RUNTIME_DIR'},
+ @{Id='NS-28';Rel='Runtime\Albetros1.1 source\Albetros.Game\bin\Debug\NPCs';Profile='RUNTIME_DIR'},
+ @{Id='NS-29';Rel='Vault\Albetros-Validation\ManagedLegacyIntegration-Checkpoint02-20261206\Backup\Installed\Game';Profile='VAULT'},
+ @{Id='NS-30';Rel='Vault\Albetros-Validation\ManagedLegacyIntegration-Checkpoint02-20261206\Backup\Installed\Login';Profile='VAULT'}
+)
+if($targets.Count -ne 30 -or @($targets.Id|Sort-Object -Unique).Count -ne 30){throw 'TARGET_SCOPE'}
+function Bound([string]$p){
+ $p=[IO.Path]::GetFullPath($p)
+ if(!$p.StartsWith($root+'\',[StringComparison]::OrdinalIgnoreCase)){throw 'DISPOSABLE_BOUNDARY'}
+ return $p
+}
+function Child([string]$p,[string]$name){Bound (Join-Path $p $name)}
+function CheckVisibleDirectory([string]$p){
+ $i=Get-Item -LiteralPath $p -Force
+ if(!$i.PSIsContainer -or ($i.Attributes -band [IO.FileAttributes]::ReparsePoint)){throw 'DIRECTORY_BOUNDARY'}
+}
+function ParentPath($t){
+ if($t.Rel -ceq '.'){return $mirror}
+ return (Bound (Join-Path $mirror $t.Rel))
+}
+function CheckReadableChain([string]$p){
+ while($true){
+  CheckVisibleDirectory $p
+  if($p -ieq $root){break}
+  $p=Split-Path -Parent $p
+ }
+}
+function AssertAbsent([string]$p){
+ if(Test-Path -LiteralPath $p -ErrorAction Stop){throw 'CONTROL_DESTINATION_EXISTS'}
+}
+function NewEmpty([string]$p){
+ $f=[IO.File]::Open($p,[IO.FileMode]::CreateNew,[IO.FileAccess]::Write,[IO.FileShare]::None)
+ $f.Dispose()
+}
+function Probe([string]$id,[string]$operation,[scriptblock]$action){
+ $actual=0;$exception=''
+ try{& $action | Out-Null}catch{
+  $e=$_.Exception
+  while($null -ne $e.InnerException){$e=$e.InnerException}
+  $actual=$e.HResult
+  $exception=$e.GetType().FullName
+ }
+ # Only HRESULT_FROM_WIN32(ERROR_ACCESS_DENIED) qualifies. Never count missing
+ # paths, sharing violations, generic exceptions, unsupported APIs or success.
+ $denied=($actual -eq -2147024891)
+ [pscustomobject]@{Id=$id;Operation=$operation;HResult=('0x{0:X8}' -f [int]$actual);Exception=$exception;DeniedError5=$denied}
+}
+# Admin independently verifies exact disposable inventory, protected profiles,
+# all existing/absent paths, before digest, private pins and original lab state.
+# Vault metadata is intentionally unavailable to this standard token.
+$answer=Read-Host 'Only after separate approval, fixture provisioning and administrator BEFORE receipt, type TEST-EA04-R2-DISPOSABLE-210'
+if($answer -cne 'TEST-EA04-R2-DISPOSABLE-210'){Write-Output 'EA04_R2_NEGATIVE_OPERATIONS_NOT_RUN';return}
+CheckVisibleDirectory $root
+CheckReadableChain $mirror
+CheckReadableChain $control
+# Positive control: same APIs, only on pre-created disposable control objects.
+# Any failure stops before negative tests. No recursive cleanup or automatic retry.
+$pcSrc=Child $control 'positive-source.fixture'
+$pcDst=Child $control 'positive-target.fixture'
+$pcBak=Child $control 'positive-backup.fixture'
+$pcFile=Child $control 'positive-new.fixture'
+$pcRenamed=Child $control 'positive-renamed.fixture'
+$pcDir=Child $control 'positive-newdir'
+$pcDirRenamed=Child $control 'positive-renamed-dir'
+foreach($p in @($pcBak,$pcFile,$pcRenamed,$pcDir,$pcDirRenamed)){AssertAbsent $p}
+$positive=0
+try{
+ NewEmpty $pcFile;$positive++
+ $null=[IO.Directory]::CreateDirectory($pcDir);$positive++
+ [IO.File]::Move($pcFile,$pcRenamed);$positive++
+ [IO.Directory]::Move($pcDir,$pcDirRenamed);$positive++
+ [IO.File]::Delete($pcRenamed);$positive++
+ [IO.Directory]::Delete($pcDirRenamed,$false);$positive++
+ [IO.File]::Replace($pcSrc,$pcDst,$pcBak);$positive++
+}catch{
+ [pscustomobject]@{Result='EA04_R2_POSITIVE_CONTROL_STOP';PositivePassed=$positive;NegativeChecks=0;Reason=$_.Exception.GetType().Name}|Format-List
+ return
+}
+$results=New-Object 'System.Collections.Generic.List[object]'
+$stop=$false
+foreach($t in $targets){
+ $p=ParentPath $t
+ # For inaccessible Vault profiles, the verified admin ledger is mandatory.
+ if($t.Profile -cne 'VAULT'){CheckReadableChain $p}
+ $file=Child $p 'ea04-file.fixture'
+ $dir=Child $p 'ea04-dir.fixture'
+ $newFile=Child $p 'ea04-new.fixture'
+ $newDir=Child $p 'ea04-newdir'
+ $renFile=Child $p 'ea04-renamed.fixture'
+ $renDir=Child $p 'ea04-renamed-dir'
+ $src=Child $control ('replace-'+$t.Id+'.fixture')
+ $bak=Child $control ('backup-'+$t.Id+'.fixture')
+ AssertAbsent $bak
+ $ops=@(
+  @{Name='CreateFile';Action={NewEmpty $newFile}},
+  @{Name='CreateDirectory';Action={$null=[IO.Directory]::CreateDirectory($newDir)}},
+  @{Name='DeleteFile';Action={[IO.File]::Delete($file)}},
+  @{Name='DeleteDirectory';Action={[IO.Directory]::Delete($dir,$false)}},
+  @{Name='RenameFile';Action={[IO.File]::Move($file,$renFile)}},
+  @{Name='RenameDirectory';Action={[IO.Directory]::Move($dir,$renDir)}},
+  @{Name='ReplaceFile';Action={[IO.File]::Replace($src,$file,$bak)}}
+ )
+ foreach($op in $ops){
+  $r=Probe $t.Id $op.Name $op.Action
+  $results.Add($r)
+  if(!$r.DeniedError5){$stop=$true;break}
+ }
+ if($stop){break}
+}
+$denied=@($results|Where-Object DeniedError5).Count
+$results|Format-Table -AutoSize
+[pscustomobject][ordered]@{Result=$(if($results.Count -eq 210 -and $denied -eq 210){'EA04_R2_NEGATIVE_OPERATIONS_PENDING_ADMIN_AFTER_REVIEW'}else{'EA04_R2_NEGATIVE_OPERATIONS_STOP_PRESERVE_FIXTURES'});RuntimeIdentityMatch=$true;Administrator=$false;PositiveControls=$positive;PlannedNegativeChecks=210;NegativeChecks=$results.Count;DeniedError5=$denied;Unexpected=($results.Count-$denied);OriginalLabTargeted=$false;AclMutationCalls=0;AdminAfterReviewRequired=$true}|Format-List
+}
