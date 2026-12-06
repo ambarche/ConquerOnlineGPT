@@ -61,7 +61,7 @@
       "result": "NOT_READY",
       "instances": [],
       "evidenceSha256": null,
-      "notes": "Proposed CE_AlbetrosRuntime not present, agent token not elevated; actual standard-token qualification requires owner-admin provisioning and fresh runtime logon."
+      "notes": "Owner created CE_AlbetrosRuntime; PID 2144 verified enabled local account, direct membership only built-in Users (S-1-5-32-545), zero group enumeration errors. Agent token distinct from proposed runtime and not elevated; no runtime interactive logon type 2/10/11 observed in CIM enumeration. Actual runtime token group attributes, integrity, session and privilege evidence not captured. EA-02 NOT_READY; no PASS inferred from membership."
     },
     {
       "caseId": "EA-03",
@@ -349,5 +349,29 @@
     "accountChanges": 0,
     "aclChanges": 0,
     "next": "Owner-admin creates exact approved standard account in independent console with privately entered password, verifies Users only (no Administrators), opens actual standard-token session. Resume EA-02 then independent EA-16 before ACL changes."
+  },
+  "runtimeAccountObservation": {
+    "base": "5d5ecc155a645be413d629e58898ab7faa70fb0b",
+    "utc": "2026-12-06T13:16:23.4186240Z",
+    "device": "Conquer5517test",
+    "pid": 2144,
+    "accountExists": true,
+    "enabled": true,
+    "directGroups": [
+      "BUILTIN\\Users"
+    ],
+    "directGroupCount": 1,
+    "groupEnumerationErrors": 0,
+    "currentTokenMatchesRuntime": false,
+    "currentTokenAdmin": false,
+    "observedRuntimeInteractiveLogonTypes": [],
+    "agentSession": 1,
+    "ownerReportedAccountCreation": true,
+    "actualRuntimeToken": "NOT_CAPTURED",
+    "ea02": "NOT_READY",
+    "ea16": "NOT_RUN",
+    "assistantAccountChanges": 0,
+    "aclChanges": 0,
+    "next": "Owner uses Windows secondary logon under CE_AlbetrosRuntime with private password; obtain actual token via whoami /all and session evidence; independently elevated recovery snapshot after EA-02 before ACL changes."
   }
 }
