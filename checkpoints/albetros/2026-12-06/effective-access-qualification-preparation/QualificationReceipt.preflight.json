@@ -1,0 +1,209 @@
+{
+  "scope": "ISOLATED_LAB_PREREQUISITE_PREFLIGHT_ONLY",
+  "base": "9be5fa1197a103c06d2e9977305e94d8f41e59dc",
+  "canonicalSpecGitBlob": "71a37f44a9e1e691ffbdea3a653c431282f0a6e9",
+  "fixtureManifestSha256": "6C236EB8CF6B15A21AE1A0B317F927E752CE45DE73670CF85BB41EE363CAD341",
+  "approvalReference": "Owner request 2026-12-06: conditional isolated checks only after prerequisites; no approved specific lab root or independent recovery access verified.",
+  "labRoot": null,
+  "tokenEvidenceSha256": null,
+  "baselineDescriptorManifestSha256": null,
+  "recoveryJournalSha256": null,
+  "caseResultSchema": {
+    "required": [
+      "caseId",
+      "fixtureId",
+      "utc",
+      "tokenLabel",
+      "sessionLabel",
+      "operation",
+      "requestedAccess",
+      "expected",
+      "observed",
+      "win32ErrorOrException",
+      "evidenceSha256",
+      "result"
+    ],
+    "resultValues": [
+      "PASS",
+      "FAIL",
+      "NOT_READY",
+      "NOT_RUN"
+    ],
+    "rule": "No fabricated results. Missing prerequisites or evidence NOT_READY; unexpected success/failure FAIL; only matched observed result PASS. Keep personal SID values and full ACL descriptors in protected local vault; Git contains redacted summary and hashes."
+  },
+  "cases": [
+    {
+      "caseId": "EA-01",
+      "name": "Lab boundary",
+      "result": "NOT_READY",
+      "instances": [],
+      "evidenceSha256": null,
+      "notes": "Prerequisite availability only: Ambaroski Windows agent online, not established as dedicated non-production lab; Conquer5517test agent offline. Independent admin recovery console and approved NTFS lab root not verified. No lab or token probe executed."
+    },
+    {
+      "caseId": "EA-02",
+      "name": "Runtime token",
+      "result": "NOT_RUN",
+      "instances": [],
+      "evidenceSha256": null,
+      "notes": ""
+    },
+    {
+      "caseId": "EA-03",
+      "name": "Protected file access",
+      "result": "NOT_RUN",
+      "instances": [],
+      "evidenceSha256": null,
+      "notes": ""
+    },
+    {
+      "caseId": "EA-04",
+      "name": "Protected namespace",
+      "result": "NOT_RUN",
+      "instances": [],
+      "evidenceSha256": null,
+      "notes": ""
+    },
+    {
+      "caseId": "EA-05",
+      "name": "Staging and rollback isolation",
+      "result": "NOT_RUN",
+      "instances": [],
+      "evidenceSha256": null,
+      "notes": ""
+    },
+    {
+      "caseId": "EA-06",
+      "name": "Preserved files",
+      "result": "NOT_RUN",
+      "instances": [],
+      "evidenceSha256": null,
+      "notes": ""
+    },
+    {
+      "caseId": "EA-07",
+      "name": "Asset and NPC code boundary",
+      "result": "NOT_RUN",
+      "instances": [],
+      "evidenceSha256": null,
+      "notes": ""
+    },
+    {
+      "caseId": "EA-08",
+      "name": "Launcher log existing-file semantics",
+      "result": "NOT_RUN",
+      "instances": [],
+      "evidenceSha256": null,
+      "notes": ""
+    },
+    {
+      "caseId": "EA-09",
+      "name": "Launcher log missing/rotation",
+      "result": "NOT_RUN",
+      "instances": [],
+      "evidenceSha256": null,
+      "notes": ""
+    },
+    {
+      "caseId": "EA-10",
+      "name": "Game diagnostics",
+      "result": "NOT_RUN",
+      "instances": [],
+      "evidenceSha256": null,
+      "notes": ""
+    },
+    {
+      "caseId": "EA-11",
+      "name": "Link/path identity",
+      "result": "NOT_RUN",
+      "instances": [],
+      "evidenceSha256": null,
+      "notes": ""
+    },
+    {
+      "caseId": "EA-12",
+      "name": "Execution policy separation",
+      "result": "NOT_RUN",
+      "instances": [],
+      "evidenceSha256": null,
+      "notes": ""
+    },
+    {
+      "caseId": "EA-13",
+      "name": "LocalStop same identity/session",
+      "result": "NOT_RUN",
+      "instances": [],
+      "evidenceSha256": null,
+      "notes": ""
+    },
+    {
+      "caseId": "EA-14",
+      "name": "LocalStop negative identity/session",
+      "result": "NOT_RUN",
+      "instances": [],
+      "evidenceSha256": null,
+      "notes": ""
+    },
+    {
+      "caseId": "EA-15",
+      "name": "Database/credentials boundary",
+      "result": "NOT_RUN",
+      "instances": [],
+      "evidenceSha256": null,
+      "notes": ""
+    },
+    {
+      "caseId": "EA-16",
+      "name": "Recovery snapshot",
+      "result": "NOT_RUN",
+      "instances": [],
+      "evidenceSha256": null,
+      "notes": ""
+    },
+    {
+      "caseId": "EA-17",
+      "name": "Recovery drill",
+      "result": "NOT_RUN",
+      "instances": [],
+      "evidenceSha256": null,
+      "notes": ""
+    },
+    {
+      "caseId": "EA-18",
+      "name": "Final evidence boundary",
+      "result": "NOT_RUN",
+      "instances": [],
+      "evidenceSha256": null,
+      "notes": ""
+    }
+  ],
+  "liveChanges": 0,
+  "containmentQualified": false,
+  "deploymentAllowed": false,
+  "preflight": {
+    "requestedHead": "0490d41299e42a87bb116df95bdd2e0076f5feb6",
+    "localCanonicalSpecSha256": "0BD1F3AC96C68456EAF357E20A4A9372C1C49AFFB385AEE933E5B062B2E0705C",
+    "fixtureManifestGitBlob": "59eae30bc9c76baae27be5309f28720b87b46f0b",
+    "templateGitBlob": "1da59c845ca3735842da3eaa006e4ebd4e9dade1",
+    "localTemplateSha256": "BBC2374327503D288203B5E5B9A96E21ED5D41A385D8F0000195AA2D79610754",
+    "localGitBlobsMatch": true,
+    "pathReferenceCount": 109,
+    "mappingCount": 13,
+    "surrogateCount": 9,
+    "approvedLab": "UNVERIFIED",
+    "ntfsLabVolume": "UNVERIFIED",
+    "independentRecovery": "UNVERIFIED",
+    "standardToken": "UNVERIFIED",
+    "casesExecuted": 0,
+    "aclChanges": 0,
+    "identityChanges": 0,
+    "builds": 0,
+    "candidateExecution": false,
+    "databaseAccess": false,
+    "deployment": false,
+    "disposition": "DEFERRED TO LOCAL EXECUTION",
+    "next": "Establish approved disposable non-production Windows NTFS lab and independently accessible admin recovery; verify EA-01, then EA-02 and EA-16 prerequisites before any ACL change or further probes.",
+    "checkpointBranch": "checkpoint/ea-preflight-0490d412",
+    "branchReason": "main STATUS.md push triggers browser-login CI builds and runtime tests; checkpoint branch is outside configured push branches."
+  }
+}
