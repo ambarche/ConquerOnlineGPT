@@ -1,0 +1,62 @@
+{
+  "revision": "EA04-R2",
+  "base": "4f8d34661a33881150bb82a72168dda1a8566ed1",
+  "result": "EA04_R2_APPLIED_PENDING_RETEST",
+  "ownerEvidence": {
+    "source": "Two supplied PowerShell screenshots; first is helper hash; second is elevated application summary",
+    "helperHashScreenshotSHA256": "610FECE16F0C1833FC5BCB33ACF8447E583068AC665123E488FBD80D73FEBE3D",
+    "applicationScreenshotDigest": "UNVERIFIED; second screenshot visible in conversation but not separately mounted",
+    "helperSHA256": "5F033801D996AEB43A352F350C4FA1968BB1D5F28E193E38520C7CFC4AF60BA6",
+    "localApproval": "APPLY-EA04-R2-137",
+    "targets": 137,
+    "durableIntents": 137,
+    "appliedVerified": 137,
+    "restoredVerified": 0,
+    "fullObjectMatches": 150,
+    "r1PreservedVerified": 13,
+    "failureLabel": "",
+    "rollbackErrorLabel": "",
+    "applicationJournalSHA256": null,
+    "journalDigestStatus": "Displayed in owner screenshot; exact transcription not reliably established; obtain text digest in independent administrator review before pinning.",
+    "labContentWrites": 0,
+    "namespaceOperations": 0,
+    "retestExecuted": false
+  },
+  "guestReadback": {
+    "pid": 4776,
+    "device": "Conquer5517test",
+    "administrator": false,
+    "directories": 33,
+    "files": 117,
+    "protectedDacls": 150,
+    "inheritedAces": 0,
+    "broadAuthenticatedUsersAllowAces": 0,
+    "unexpectedOwners": 0,
+    "reparse": 0,
+    "errors": 0,
+    "helperSHA256": "5F033801D996AEB43A352F350C4FA1968BB1D5F28E193E38520C7CFC4AF60BA6"
+  },
+  "maintenanceProfileReadback": {
+    "pid": 3276,
+    "objects": 150,
+    "profileMatches": 150,
+    "r1ProfileMatches": 13,
+    "managementMask": "0x60003",
+    "managementHandlesGranted": 150,
+    "unexpected": 0,
+    "aclChanges": 0,
+    "contentWrites": 0
+  },
+  "limitations": [
+    "Owner-admin application result; private journal digest visible but exact text not reliably transcribed; agent has not read or independently hashed private journal.",
+    "Maintenance-visible DACL ACE profile and management access corroboration, not full SACL/content/file-ID or exact private journal verification.",
+    "Actual standard-token mask and negative operation qualification not executed; EA-04 historical FAIL remains.",
+    "No production containment or deployment clearance."
+  ],
+  "qualification": {
+    "pass": 5,
+    "fail": 1,
+    "notRun": 12
+  },
+  "next": "Independent administrator read-only journal sequence/digest review against pinned snapshot and exact deltas; then separately approved standard-token mask phase with vault metadata and root boundary handling; no mutation or retest before approval."
+}
