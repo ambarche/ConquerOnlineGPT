@@ -288,8 +288,8 @@ $log=Join-Path $v 'EA04-R2-Application.jsonl'
 # Read-only review; no persistence calls.
 PrivateEvidence $log
 $journalHash=Hash $log
-$expectedHash=Read-Host 'Enter original application receipt SHA256 if independently available, or leave blank for structural review without historical digest pin'
-if($expectedHash){Assert ($expectedHash -cmatch '^[A-Fa-f0-9]{64}$' -and $expectedHash -ieq $journalHash) 'ORIGINAL_JOURNAL_HASH_MISMATCH'}
+# Original historical receipt digest is unavailable; do not prompt or claim a match.
+$expectedHash=$null
 $stored=Get-Content -LiteralPath $sp -Raw|ConvertFrom-Json
 $proposed=Get-Content -LiteralPath $delta -Raw|ConvertFrom-Json
 $reported=Get-Content -LiteralPath $receipt -Raw|ConvertFrom-Json
@@ -357,5 +357,5 @@ foreach($t in $targets){
 }
 CheckPins;CheckR2Pins;PrivateEvidence $log
 Assert ((Hash $log) -ceq $journalHash -and (Get-CimInstance Win32_LogicalDisk -Filter "DeviceID='C:'").VolumeSerialNumber -ceq $vol) 'FINAL_DIGEST_OR_VOLUME_DRIFT'
-[pscustomobject][ordered]@{Result=$(if($expectedHash){'EA04_R2_JOURNAL_REVIEW_MATCH'}else{'EA04_R2_JOURNAL_STRUCTURE_MATCH_HISTORICAL_PIN_PENDING'});ApplicationJournalSHA256=$journalHash;HistoricalDigestMatch=[bool]$expectedHash;OriginalPins=5;R2Pins=3;Events=276;IntentMatches=137;AppliedMatches=137;CurrentFullObjectMatches=150;R1Preserved=13;AdminManagementHandles=150;AclChanges=0;LabContentWrites=0;PrivateEvidenceWrites=0;NamespaceOperations=0;RetestExecuted=$false}|Format-List
+[pscustomobject][ordered]@{Result='EA04_R2_JOURNAL_STRUCTURE_MATCH_HISTORICAL_PIN_PENDING';ApplicationJournalSHA256=$journalHash;HistoricalDigestMatch=$false;OriginalPins=5;R2Pins=3;Events=276;IntentMatches=137;AppliedMatches=137;CurrentFullObjectMatches=150;R1Preserved=13;AdminManagementHandles=150;AclChanges=0;LabContentWrites=0;PrivateEvidenceWrites=0;NamespaceOperations=0;RetestExecuted=$false}|Format-List
 }

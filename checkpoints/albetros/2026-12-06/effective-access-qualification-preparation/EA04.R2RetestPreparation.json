@@ -12,15 +12,15 @@
   "helpers": {
     "journal": {
       "path": "C:\\Users\\CCE5517Test\\EA04-R2-JournalReview.txt",
-      "sha256": "D373E61DAA7C79886AF89F2DF0CD70DF6548379CDBFF0A7376A01D49917DE45A",
-      "bytes": 39242,
+      "sha256": "3CEAC91FDACA2E18D85B22E505A9C2C4BD6F526EF658B757AF1B648B17ECFA56",
+      "bytes": 38973,
       "lines": 361,
       "expectedEvents": 276,
       "expectedIntents": 137,
       "expectedApplied": 137,
       "expectedObjects": 150,
       "expectedR1": 13,
-      "originalHistoricalJournalDigest": "UNVERIFIED; optional independent original receipt value; blank produces historical pin pending result"
+      "originalHistoricalJournalDigest": "UNVERIFIED; unavailable; noninteractive structural review only, historical match false"
     },
     "mask": {
       "path": "C:\\Users\\CCE5517Test\\EA04-R2-ProtectedNamespace.txt",
@@ -72,5 +72,13 @@
     "fail": 1,
     "notRun": 12
   },
-  "next": "Independent administrator executes read-only journal helper through permitted console, returns redacted result and original historical digest comparison if available. Separate approval before mask execution."
+  "next": "Independent administrator executes read-only journal helper through permitted console, returns redacted result and original historical digest comparison if available. Separate approval before mask execution.",
+  "journalCorrection": {
+    "base": "5d4569e23cf0c2c78fa9f8f5b7caea58c9e3341a",
+    "reason": "Whitespace input rejected at optional prompt; no structural review executed",
+    "pid": 4500,
+    "parserErrors": 0,
+    "readHostCalls": 0,
+    "structuralChecksUnchanged": true
+  }
 }
