@@ -1,0 +1,274 @@
+{
+    "strongNameChecks":  [
+                             {
+                                 "path":  "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Game\\bin\\Debug\\Iesi.Collections.dll",
+                                 "sha256":  "208FB2C3A3ABB333F52C4916DF808867667054BDB8913CC6C0B93F9175040229",
+                                 "exit":  0,
+                                 "output":  [
+                                                "",
+                                                "Microsoft (R) .NET Framework Strong Name Utility  Version 4.0.30319.0",
+                                                "Copyright (c) Microsoft Corporation.  All rights reserved.",
+                                                "",
+                                                "Assembly \u0027D:\\CQ GPT\\Albetros1.1 source\\Albetros.Game\\bin\\Debug\\Iesi.Collections.dll\u0027 is valid"
+                                            ]
+                             },
+                             {
+                                 "path":  "D:\\CQ GPT\\Albetros-Validation\\LegacyComponentResolution-20261206\\Metadata\\Iesi.package.dll",
+                                 "sha256":  "D695E90F7E6554FFB9010FC51250634FD88A6B0C1022CE46268688C058989C23",
+                                 "exit":  0,
+                                 "output":  [
+                                                "",
+                                                "Microsoft (R) .NET Framework Strong Name Utility  Version 4.0.30319.0",
+                                                "Copyright (c) Microsoft Corporation.  All rights reserved.",
+                                                "",
+                                                "Assembly \u0027D:\\CQ GPT\\Albetros-Validation\\LegacyComponentResolution-20261206\\Metadata\\Iesi.package.dll\u0027 is valid"
+                                            ]
+                             },
+                             {
+                                 "path":  "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Game\\bin\\Debug\\Microsoft.Scripting.Debugging.dll",
+                                 "sha256":  "AFAF31A77ECC6BDF1BCB8AB19A5DA5DA11B29CD98308F5F0917E7FA7D95A22D2",
+                                 "exit":  0,
+                                 "output":  [
+                                                "",
+                                                "Microsoft (R) .NET Framework Strong Name Utility  Version 4.0.30319.0",
+                                                "Copyright (c) Microsoft Corporation.  All rights reserved.",
+                                                "",
+                                                "Assembly \u0027D:\\CQ GPT\\Albetros1.1 source\\Albetros.Game\\bin\\Debug\\Microsoft.Scripting.Debugging.dll\u0027 is valid"
+                                            ]
+                             }
+                         ],
+    "iesi":  {
+                 "installedParsedMethods":  237,
+                 "packageParsedMethods":  237,
+                 "installedVisible":  218,
+                 "packageVisible":  218,
+                 "ownerScopedDeclarationDiff":  [
+
+                                                ],
+                 "differentInstructionText":  [
+                                                  "Set`1::Union|public hidebysig newslot virtual instance class Iesi.Collections.Generic.ISet`1\u003c!T\u003e Union(class Iesi.Collections.Generic.ISet`1\u003c!T\u003e a)",
+                                                  "Set`1::Union|public hidebysig static class Iesi.Collections.Generic.ISet`1\u003c!T\u003e Union(class Iesi.Collections.Generic.ISet`1\u003c!T\u003e a, class Iesi.Collections.Generic.ISet`1\u003c!T\u003e b)",
+                                                  "Set`1::op_BitwiseOr|public hidebysig specialname static class Iesi.Collections.Generic.Set`1\u003c!T\u003e op_BitwiseOr(class Iesi.Collections.Generic.Set`1\u003c!T\u003e a, class Iesi.Collections.Generic.Set`1\u003c!T\u003e b)",
+                                                  "Set`1::Intersect|public hidebysig newslot virtual instance class Iesi.Collections.Generic.ISet`1\u003c!T\u003e Intersect(class Iesi.Collections.Generic.ISet`1\u003c!T\u003e a)",
+                                                  "Set`1::Intersect|public hidebysig static class Iesi.Collections.Generic.ISet`1\u003c!T\u003e Intersect(class Iesi.Collections.Generic.ISet`1\u003c!T\u003e a, class Iesi.Collections.Generic.ISet`1\u003c!T\u003e b)",
+                                                  "Set`1::op_BitwiseAnd|public hidebysig specialname static class Iesi.Collections.Generic.Set`1\u003c!T\u003e op_BitwiseAnd(class Iesi.Collections.Generic.Set`1\u003c!T\u003e a, class Iesi.Collections.Generic.Set`1\u003c!T\u003e b)",
+                                                  "Set`1::Minus|public hidebysig newslot virtual instance class Iesi.Collections.Generic.ISet`1\u003c!T\u003e Minus(class Iesi.Collections.Generic.ISet`1\u003c!T\u003e a)",
+                                                  "Set`1::Minus|public hidebysig static class Iesi.Collections.Generic.ISet`1\u003c!T\u003e Minus(class Iesi.Collections.Generic.ISet`1\u003c!T\u003e a, class Iesi.Collections.Generic.ISet`1\u003c!T\u003e b)",
+                                                  "Set`1::op_Subtraction|public hidebysig specialname static class Iesi.Collections.Generic.Set`1\u003c!T\u003e op_Subtraction(class Iesi.Collections.Generic.Set`1\u003c!T\u003e a, class Iesi.Collections.Generic.Set`1\u003c!T\u003e b)",
+                                                  "Set`1::ExclusiveOr|public hidebysig newslot virtual instance class Iesi.Collections.Generic.ISet`1\u003c!T\u003e ExclusiveOr(class Iesi.Collections.Generic.ISet`1\u003c!T\u003e a)",
+                                                  "Set`1::ExclusiveOr|public hidebysig static class Iesi.Collections.Generic.ISet`1\u003c!T\u003e ExclusiveOr(class Iesi.Collections.Generic.ISet`1\u003c!T\u003e a, class Iesi.Collections.Generic.ISet`1\u003c!T\u003e b)",
+                                                  "Set`1::op_ExclusiveOr|public hidebysig specialname static class Iesi.Collections.Generic.Set`1\u003c!T\u003e op_ExclusiveOr(class Iesi.Collections.Generic.Set`1\u003c!T\u003e a, class Iesi.Collections.Generic.Set`1\u003c!T\u003e b)",
+                                                  "Set`1::Clone|public hidebysig newslot virtual instance object Clone()",
+                                                  "Set`1::get_IsReadOnly|public hidebysig newslot specialname virtual instance bool get_IsReadOnly()",
+                                                  "Set`1::NonGenericUnion|family hidebysig newslot virtual instance class Iesi.Collections.ISet NonGenericUnion(class Iesi.Collections.ISet a)",
+                                                  "Set`1::NonGenericMinus|family hidebysig newslot virtual instance class Iesi.Collections.ISet NonGenericMinus(class Iesi.Collections.ISet a)",
+                                                  "Set`1::NonGenericIntersect|family hidebysig newslot virtual instance class Iesi.Collections.ISet NonGenericIntersect(class Iesi.Collections.ISet a)",
+                                                  "Set`1::NonGenericExclusiveOr|family hidebysig newslot virtual instance class Iesi.Collections.ISet NonGenericExclusiveOr(class Iesi.Collections.ISet a)",
+                                                  "DictionarySet`1::get_Placeholder|family hidebysig specialname instance object get_Placeholder()",
+                                                  "DictionarySet`1::Add|public hidebysig virtual instance bool Add(!T o)",
+                                                  "DictionarySet`1::AddAll|public hidebysig virtual instance bool AddAll(class [mscorlib]System.Collections.Generic.ICollection`1\u003c!T\u003e c)",
+                                                  "DictionarySet`1::Clear|public hidebysig virtual instance void Clear()",
+                                                  "DictionarySet`1::Contains|public hidebysig virtual instance bool Contains(!T o)",
+                                                  "DictionarySet`1::ContainsAll|public hidebysig virtual instance bool ContainsAll(class [mscorlib]System.Collections.Generic.ICollection`1\u003c!T\u003e c)",
+                                                  "DictionarySet`1::get_IsEmpty|public hidebysig specialname virtual instance bool get_IsEmpty()",
+                                                  "DictionarySet`1::Remove|public hidebysig virtual instance bool Remove(!T o)",
+                                                  "DictionarySet`1::RemoveAll|public hidebysig virtual instance bool RemoveAll(class [mscorlib]System.Collections.Generic.ICollection`1\u003c!T\u003e c)",
+                                                  "DictionarySet`1::RetainAll|public hidebysig virtual instance bool RetainAll(class [mscorlib]System.Collections.Generic.ICollection`1\u003c!T\u003e c)",
+                                                  "DictionarySet`1::CopyTo|public hidebysig virtual instance void CopyTo(!T[] \u0027array\u0027, int32 index)",
+                                                  "DictionarySet`1::get_Count|public hidebysig specialname virtual instance int32 get_Count()",
+                                                  "DictionarySet`1::get_IsSynchronized|public hidebysig specialname virtual instance bool get_IsSynchronized()",
+                                                  "DictionarySet`1::get_SyncRoot|public hidebysig specialname virtual instance object get_SyncRoot()",
+                                                  "DictionarySet`1::GetEnumerator|public hidebysig virtual instance class [mscorlib]System.Collections.Generic.IEnumerator`1\u003c!T\u003e GetEnumerator()",
+                                                  "DictionarySet`1::get_IsReadOnly|public hidebysig specialname virtual instance bool get_IsReadOnly()",
+                                                  "DictionarySet`1::NonGenericCopyTo|family hidebysig virtual instance void NonGenericCopyTo(class [mscorlib]System.Array \u0027array\u0027, int32 index)",
+                                                  "DictionarySet`1::.ctor|family hidebysig specialname rtspecialname instance void .ctor()",
+                                                  "HashedSet`1::.ctor|public hidebysig specialname rtspecialname instance void .ctor()",
+                                                  "HashedSet`1::.ctor|public hidebysig specialname rtspecialname instance void .ctor(class [mscorlib]System.Collections.Generic.ICollection`1\u003c!T\u003e initialValues)",
+                                                  "ImmutableSet`1::.ctor|public hidebysig specialname rtspecialname instance void .ctor(class Iesi.Collections.Generic.ISet`1\u003c!T\u003e basisSet)",
+                                                  "ImmutableSet`1::Add|public hidebysig virtual final instance bool Add(!T o)",
+                                                  "ImmutableSet`1::AddAll|public hidebysig virtual final instance bool AddAll(class [mscorlib]System.Collections.Generic.ICollection`1\u003c!T\u003e c)",
+                                                  "ImmutableSet`1::Clear|public hidebysig virtual final instance void Clear()",
+                                                  "ImmutableSet`1::Contains|public hidebysig virtual final instance bool Contains(!T o)",
+                                                  "ImmutableSet`1::ContainsAll|public hidebysig virtual final instance bool ContainsAll(class [mscorlib]System.Collections.Generic.ICollection`1\u003c!T\u003e c)",
+                                                  "ImmutableSet`1::get_IsEmpty|public hidebysig specialname virtual final instance bool get_IsEmpty()",
+                                                  "ImmutableSet`1::Remove|public hidebysig virtual final instance bool Remove(!T o)",
+                                                  "ImmutableSet`1::RemoveAll|public hidebysig virtual final instance bool RemoveAll(class [mscorlib]System.Collections.Generic.ICollection`1\u003c!T\u003e c)",
+                                                  "ImmutableSet`1::RetainAll|public hidebysig virtual final instance bool RetainAll(class [mscorlib]System.Collections.Generic.ICollection`1\u003c!T\u003e c)",
+                                                  "ImmutableSet`1::CopyTo|public hidebysig virtual final instance void CopyTo(!T[] \u0027array\u0027, int32 index)",
+                                                  "ImmutableSet`1::get_Count|public hidebysig specialname virtual final instance int32 get_Count()",
+                                                  "ImmutableSet`1::get_IsSynchronized|public hidebysig specialname virtual final instance bool get_IsSynchronized()",
+                                                  "ImmutableSet`1::get_SyncRoot|public hidebysig specialname virtual final instance object get_SyncRoot()",
+                                                  "ImmutableSet`1::GetEnumerator|public hidebysig virtual final instance class [mscorlib]System.Collections.Generic.IEnumerator`1\u003c!T\u003e GetEnumerator()",
+                                                  "ImmutableSet`1::Clone|public hidebysig virtual final instance object Clone()",
+                                                  "ImmutableSet`1::Union|public hidebysig virtual final instance class Iesi.Collections.Generic.ISet`1\u003c!T\u003e Union(class Iesi.Collections.Generic.ISet`1\u003c!T\u003e a)",
+                                                  "ImmutableSet`1::Intersect|public hidebysig virtual final instance class Iesi.Collections.Generic.ISet`1\u003c!T\u003e Intersect(class Iesi.Collections.Generic.ISet`1\u003c!T\u003e a)",
+                                                  "ImmutableSet`1::Minus|public hidebysig virtual final instance class Iesi.Collections.Generic.ISet`1\u003c!T\u003e Minus(class Iesi.Collections.Generic.ISet`1\u003c!T\u003e a)",
+                                                  "ImmutableSet`1::ExclusiveOr|public hidebysig virtual final instance class Iesi.Collections.Generic.ISet`1\u003c!T\u003e ExclusiveOr(class Iesi.Collections.Generic.ISet`1\u003c!T\u003e a)",
+                                                  "ImmutableSet`1::get_IsReadOnly|public hidebysig specialname virtual final instance bool get_IsReadOnly()",
+                                                  "ImmutableSet`1::NonGenericCopyTo|family hidebysig virtual instance void NonGenericCopyTo(class [mscorlib]System.Array \u0027array\u0027, int32 index)",
+                                                  "ImmutableSet`1::NonGenericUnion|family hidebysig virtual final instance class Iesi.Collections.ISet NonGenericUnion(class Iesi.Collections.ISet a)",
+                                                  "ImmutableSet`1::NonGenericMinus|family hidebysig virtual final instance class Iesi.Collections.ISet NonGenericMinus(class Iesi.Collections.ISet a)",
+                                                  "ImmutableSet`1::NonGenericIntersect|family hidebysig virtual final instance class Iesi.Collections.ISet NonGenericIntersect(class Iesi.Collections.ISet a)",
+                                                  "ImmutableSet`1::NonGenericExclusiveOr|family hidebysig virtual final instance class Iesi.Collections.ISet NonGenericExclusiveOr(class Iesi.Collections.ISet a)",
+                                                  "OrderedSet`1::.ctor|public hidebysig specialname rtspecialname instance void .ctor()",
+                                                  "OrderedSet`1::.ctor|public hidebysig specialname rtspecialname instance void .ctor(class [mscorlib]System.Collections.Generic.ICollection`1\u003c!T\u003e initialValues)",
+                                                  "SortedSet`1::.ctor|public hidebysig specialname rtspecialname instance void .ctor()",
+                                                  "SortedSet`1::.ctor|public hidebysig specialname rtspecialname instance void .ctor(class [mscorlib]System.Collections.Generic.IComparer`1\u003c!T\u003e comparer)",
+                                                  "SortedSet`1::.ctor|public hidebysig specialname rtspecialname instance void .ctor(class [mscorlib]System.Collections.Generic.ICollection`1\u003c!T\u003e initialValues)",
+                                                  "SortedSet`1::.ctor|public hidebysig specialname rtspecialname instance void .ctor(class [mscorlib]System.Collections.ICollection initialValues)",
+                                                  "SortedSet`1::.ctor|public hidebysig specialname rtspecialname instance void .ctor(class [mscorlib]System.Collections.Generic.ICollection`1\u003c!T\u003e initialValues, class [mscorlib]System.Collections.Generic.IComparer`1\u003c!T\u003e comparer)",
+                                                  "SynchronizedSet`1::.ctor|public hidebysig specialname rtspecialname instance void .ctor(class Iesi.Collections.Generic.ISet`1\u003c!T\u003e basisSet)",
+                                                  "SynchronizedSet`1::Add|public hidebysig virtual final instance bool Add(!T o)",
+                                                  "SynchronizedSet`1::AddAll|public hidebysig virtual final instance bool AddAll(class [mscorlib]System.Collections.Generic.ICollection`1\u003c!T\u003e c)",
+                                                  "SynchronizedSet`1::Clear|public hidebysig virtual final instance void Clear()",
+                                                  "SynchronizedSet`1::Contains|public hidebysig virtual final instance bool Contains(!T o)",
+                                                  "SynchronizedSet`1::ContainsAll|public hidebysig virtual final instance bool ContainsAll(class [mscorlib]System.Collections.Generic.ICollection`1\u003c!T\u003e c)",
+                                                  "SynchronizedSet`1::get_IsEmpty|public hidebysig specialname virtual final instance bool get_IsEmpty()",
+                                                  "SynchronizedSet`1::Remove|public hidebysig virtual final instance bool Remove(!T o)",
+                                                  "SynchronizedSet`1::RemoveAll|public hidebysig virtual final instance bool RemoveAll(class [mscorlib]System.Collections.Generic.ICollection`1\u003c!T\u003e c)",
+                                                  "SynchronizedSet`1::RetainAll|public hidebysig virtual final instance bool RetainAll(class [mscorlib]System.Collections.Generic.ICollection`1\u003c!T\u003e c)",
+                                                  "SynchronizedSet`1::CopyTo|public hidebysig virtual final instance void CopyTo(!T[] \u0027array\u0027, int32 index)",
+                                                  "SynchronizedSet`1::get_Count|public hidebysig specialname virtual final instance int32 get_Count()",
+                                                  "SynchronizedSet`1::get_IsSynchronized|public hidebysig specialname virtual final instance bool get_IsSynchronized()",
+                                                  "SynchronizedSet`1::get_SyncRoot|public hidebysig specialname virtual final instance object get_SyncRoot()",
+                                                  "SynchronizedSet`1::GetEnumerator|public hidebysig virtual final instance class [mscorlib]System.Collections.Generic.IEnumerator`1\u003c!T\u003e GetEnumerator()",
+                                                  "SynchronizedSet`1::Clone|public hidebysig virtual instance object Clone()",
+                                                  "SynchronizedSet`1::get_IsReadOnly|public hidebysig specialname virtual instance bool get_IsReadOnly()",
+                                                  "SynchronizedSet`1::NonGenericCopyTo|family hidebysig virtual instance void NonGenericCopyTo(class [mscorlib]System.Array \u0027array\u0027, int32 index)",
+                                                  "Set::Union|public hidebysig newslot virtual instance class Iesi.Collections.ISet Union(class Iesi.Collections.ISet a)",
+                                                  "Set::Union|public hidebysig static class Iesi.Collections.ISet Union(class Iesi.Collections.ISet a, class Iesi.Collections.ISet b)",
+                                                  "Set::op_BitwiseOr|public hidebysig specialname static class Iesi.Collections.Set op_BitwiseOr(class Iesi.Collections.Set a, class Iesi.Collections.Set b)",
+                                                  "Set::Intersect|public hidebysig newslot virtual instance class Iesi.Collections.ISet Intersect(class Iesi.Collections.ISet a)",
+                                                  "Set::Intersect|public hidebysig static class Iesi.Collections.ISet Intersect(class Iesi.Collections.ISet a, class Iesi.Collections.ISet b)",
+                                                  "Set::op_BitwiseAnd|public hidebysig specialname static class Iesi.Collections.Set op_BitwiseAnd(class Iesi.Collections.Set a, class Iesi.Collections.Set b)",
+                                                  "Set::Minus|public hidebysig newslot virtual instance class Iesi.Collections.ISet Minus(class Iesi.Collections.ISet a)",
+                                                  "Set::Minus|public hidebysig static class Iesi.Collections.ISet Minus(class Iesi.Collections.ISet a, class Iesi.Collections.ISet b)",
+                                                  "Set::op_Subtraction|public hidebysig specialname static class Iesi.Collections.Set op_Subtraction(class Iesi.Collections.Set a, class Iesi.Collections.Set b)",
+                                                  "Set::ExclusiveOr|public hidebysig newslot virtual instance class Iesi.Collections.ISet ExclusiveOr(class Iesi.Collections.ISet a)",
+                                                  "Set::ExclusiveOr|public hidebysig static class Iesi.Collections.ISet ExclusiveOr(class Iesi.Collections.ISet a, class Iesi.Collections.ISet b)",
+                                                  "Set::op_ExclusiveOr|public hidebysig specialname static class Iesi.Collections.Set op_ExclusiveOr(class Iesi.Collections.Set a, class Iesi.Collections.Set b)",
+                                                  "Set::Clone|public hidebysig newslot virtual instance object Clone()",
+                                                  "DictionarySet::get_Placeholder|family hidebysig specialname instance object get_Placeholder()",
+                                                  "DictionarySet::Add|public hidebysig virtual instance bool Add(object o)",
+                                                  "DictionarySet::AddAll|public hidebysig virtual instance bool AddAll(class [mscorlib]System.Collections.ICollection c)",
+                                                  "DictionarySet::Clear|public hidebysig virtual instance void Clear()",
+                                                  "DictionarySet::Contains|public hidebysig virtual instance bool Contains(object o)",
+                                                  "DictionarySet::ContainsAll|public hidebysig virtual instance bool ContainsAll(class [mscorlib]System.Collections.ICollection c)",
+                                                  "DictionarySet::get_IsEmpty|public hidebysig specialname virtual instance bool get_IsEmpty()",
+                                                  "DictionarySet::Remove|public hidebysig virtual instance bool Remove(object o)",
+                                                  "DictionarySet::RemoveAll|public hidebysig virtual instance bool RemoveAll(class [mscorlib]System.Collections.ICollection c)",
+                                                  "DictionarySet::RetainAll|public hidebysig virtual instance bool RetainAll(class [mscorlib]System.Collections.ICollection c)",
+                                                  "DictionarySet::CopyTo|public hidebysig virtual instance void CopyTo(class [mscorlib]System.Array \u0027array\u0027, int32 index)",
+                                                  "DictionarySet::get_Count|public hidebysig specialname virtual instance int32 get_Count()",
+                                                  "DictionarySet::get_IsSynchronized|public hidebysig specialname virtual instance bool get_IsSynchronized()",
+                                                  "DictionarySet::get_SyncRoot|public hidebysig specialname virtual instance object get_SyncRoot()",
+                                                  "DictionarySet::GetEnumerator|public hidebysig virtual instance class [mscorlib]System.Collections.IEnumerator GetEnumerator()",
+                                                  "DictionarySet::.ctor|family hidebysig specialname rtspecialname instance void .ctor()",
+                                                  "HashedSet::.ctor|public hidebysig specialname rtspecialname instance void .ctor()",
+                                                  "HashedSet::.ctor|public hidebysig specialname rtspecialname instance void .ctor(class [mscorlib]System.Collections.ICollection initialValues)",
+                                                  "HybridSet::.ctor|public hidebysig specialname rtspecialname instance void .ctor()",
+                                                  "HybridSet::.ctor|public hidebysig specialname rtspecialname instance void .ctor(class [mscorlib]System.Collections.ICollection initialValues)",
+                                                  "ImmutableSet::.ctor|public hidebysig specialname rtspecialname instance void .ctor(class Iesi.Collections.ISet basisSet)",
+                                                  "ImmutableSet::Add|public hidebysig virtual final instance bool Add(object o)",
+                                                  "ImmutableSet::AddAll|public hidebysig virtual final instance bool AddAll(class [mscorlib]System.Collections.ICollection c)",
+                                                  "ImmutableSet::Clear|public hidebysig virtual final instance void Clear()",
+                                                  "ImmutableSet::Contains|public hidebysig virtual final instance bool Contains(object o)",
+                                                  "ImmutableSet::ContainsAll|public hidebysig virtual final instance bool ContainsAll(class [mscorlib]System.Collections.ICollection c)",
+                                                  "ImmutableSet::get_IsEmpty|public hidebysig specialname virtual final instance bool get_IsEmpty()",
+                                                  "ImmutableSet::Remove|public hidebysig virtual final instance bool Remove(object o)",
+                                                  "ImmutableSet::RemoveAll|public hidebysig virtual final instance bool RemoveAll(class [mscorlib]System.Collections.ICollection c)",
+                                                  "ImmutableSet::RetainAll|public hidebysig virtual final instance bool RetainAll(class [mscorlib]System.Collections.ICollection c)",
+                                                  "ImmutableSet::CopyTo|public hidebysig virtual final instance void CopyTo(class [mscorlib]System.Array \u0027array\u0027, int32 index)",
+                                                  "ImmutableSet::get_Count|public hidebysig specialname virtual final instance int32 get_Count()",
+                                                  "ImmutableSet::get_IsSynchronized|public hidebysig specialname virtual final instance bool get_IsSynchronized()",
+                                                  "ImmutableSet::get_SyncRoot|public hidebysig specialname virtual final instance object get_SyncRoot()",
+                                                  "ImmutableSet::GetEnumerator|public hidebysig virtual final instance class [mscorlib]System.Collections.IEnumerator GetEnumerator()",
+                                                  "ImmutableSet::Clone|public hidebysig virtual final instance object Clone()",
+                                                  "ImmutableSet::Union|public hidebysig virtual final instance class Iesi.Collections.ISet Union(class Iesi.Collections.ISet a)",
+                                                  "ImmutableSet::Intersect|public hidebysig virtual final instance class Iesi.Collections.ISet Intersect(class Iesi.Collections.ISet a)",
+                                                  "ImmutableSet::Minus|public hidebysig virtual final instance class Iesi.Collections.ISet Minus(class Iesi.Collections.ISet a)",
+                                                  "ImmutableSet::ExclusiveOr|public hidebysig virtual final instance class Iesi.Collections.ISet ExclusiveOr(class Iesi.Collections.ISet a)",
+                                                  "ListSet::.ctor|public hidebysig specialname rtspecialname instance void .ctor()",
+                                                  "ListSet::.ctor|public hidebysig specialname rtspecialname instance void .ctor(class [mscorlib]System.Collections.ICollection initialValues)",
+                                                  "SortedSet::.ctor|public hidebysig specialname rtspecialname instance void .ctor()",
+                                                  "SortedSet::.ctor|public hidebysig specialname rtspecialname instance void .ctor(class [mscorlib]System.Collections.IComparer comparer)",
+                                                  "SortedSet::.ctor|public hidebysig specialname rtspecialname instance void .ctor(class [mscorlib]System.Collections.ICollection initialValues)",
+                                                  "SortedSet::.ctor|public hidebysig specialname rtspecialname instance void .ctor(class [mscorlib]System.Collections.ICollection initialValues, class [mscorlib]System.Collections.IComparer comparer)",
+                                                  "SynchronizedSet::.ctor|public hidebysig specialname rtspecialname instance void .ctor(class Iesi.Collections.ISet basisSet)",
+                                                  "SynchronizedSet::Add|public hidebysig virtual final instance bool Add(object o)",
+                                                  "SynchronizedSet::AddAll|public hidebysig virtual final instance bool AddAll(class [mscorlib]System.Collections.ICollection c)",
+                                                  "SynchronizedSet::Clear|public hidebysig virtual final instance void Clear()",
+                                                  "SynchronizedSet::Contains|public hidebysig virtual final instance bool Contains(object o)",
+                                                  "SynchronizedSet::ContainsAll|public hidebysig virtual final instance bool ContainsAll(class [mscorlib]System.Collections.ICollection c)",
+                                                  "SynchronizedSet::get_IsEmpty|public hidebysig specialname virtual final instance bool get_IsEmpty()",
+                                                  "SynchronizedSet::Remove|public hidebysig virtual final instance bool Remove(object o)",
+                                                  "SynchronizedSet::RemoveAll|public hidebysig virtual final instance bool RemoveAll(class [mscorlib]System.Collections.ICollection c)",
+                                                  "SynchronizedSet::RetainAll|public hidebysig virtual final instance bool RetainAll(class [mscorlib]System.Collections.ICollection c)",
+                                                  "SynchronizedSet::CopyTo|public hidebysig virtual final instance void CopyTo(class [mscorlib]System.Array \u0027array\u0027, int32 index)",
+                                                  "SynchronizedSet::get_Count|public hidebysig specialname virtual final instance int32 get_Count()",
+                                                  "SynchronizedSet::get_IsSynchronized|public hidebysig specialname virtual final instance bool get_IsSynchronized()",
+                                                  "SynchronizedSet::get_SyncRoot|public hidebysig specialname virtual final instance object get_SyncRoot()",
+                                                  "SynchronizedSet::GetEnumerator|public hidebysig virtual final instance class [mscorlib]System.Collections.IEnumerator GetEnumerator()",
+                                                  "SynchronizedSet::Clone|public hidebysig virtual instance object Clone()"
+                                              ],
+                 "scope":  "ILDasm owner-label and declaration comparison; instruction text differences may include compiler/layout differences; not behavioral proof"
+             },
+    "debugging":  {
+                      "expectedMemberNames":  [
+                                                  "DebugContext::CreateInstance",
+                                                  "DebugContext::TransformLambda",
+                                                  "TracePipeline::CreateInstance",
+                                                  "ITracePipeline::CanSetNextStatement",
+                                                  "ITracePipeline::SetNextStatement",
+                                                  "ITracePipeline::set_TraceCallback",
+                                                  "DebugLambdaInfo::.ctor"
+                                              ],
+                      "definitions":  [
+                                          {
+                                              "member":  "DebugContext::CreateInstance",
+                                              "definitions":  [
+                                                                  "DebugContext::CreateInstance|public hidebysig static class Microsoft.Scripting.Debugging.CompilerServices.DebugContext CreateInstance()",
+                                                                  "DebugContext::CreateInstance|assembly hidebysig static class Microsoft.Scripting.Debugging.CompilerServices.DebugContext CreateInstance(class Microsoft.Scripting.Debugging.IDebugThreadFactory runtimeThreadFactory)"
+                                                              ]
+                                          },
+                                          {
+                                              "member":  "DebugContext::TransformLambda",
+                                              "definitions":  [
+                                                                  "DebugContext::TransformLambda|public hidebysig instance class [System.Core]System.Linq.Expressions.LambdaExpression TransformLambda(class [System.Core]System.Linq.Expressions.LambdaExpression lambda, class Microsoft.Scripting.Debugging.CompilerServices.DebugLambdaInfo lambdaInfo)",
+                                                                  "DebugContext::TransformLambda|public hidebysig instance class [System.Core]System.Linq.Expressions.LambdaExpression TransformLambda(class [System.Core]System.Linq.Expressions.LambdaExpression lambda)"
+                                                              ]
+                                          },
+                                          {
+                                              "member":  "TracePipeline::CreateInstance",
+                                              "definitions":  [
+                                                                  "TracePipeline::CreateInstance|public hidebysig static class Microsoft.Scripting.Debugging.ITracePipeline CreateInstance(class Microsoft.Scripting.Debugging.CompilerServices.DebugContext debugContext)"
+                                                              ]
+                                          },
+                                          {
+                                              "member":  "ITracePipeline::CanSetNextStatement",
+                                              "definitions":  [
+                                                                  "ITracePipeline::CanSetNextStatement|public hidebysig newslot abstract virtual instance bool CanSetNextStatement(string sourceFile, valuetype [Microsoft.Scripting]Microsoft.Scripting.SourceSpan sourceSpan)"
+                                                              ]
+                                          },
+                                          {
+                                              "member":  "ITracePipeline::SetNextStatement",
+                                              "definitions":  [
+                                                                  "ITracePipeline::SetNextStatement|public hidebysig newslot abstract virtual instance void SetNextStatement(string sourceFile, valuetype [Microsoft.Scripting]Microsoft.Scripting.SourceSpan sourceSpan)"
+                                                              ]
+                                          },
+                                          {
+                                              "member":  "ITracePipeline::set_TraceCallback",
+                                              "definitions":  [
+                                                                  "ITracePipeline::set_TraceCallback|public hidebysig newslot specialname abstract virtual instance void set_TraceCallback(class Microsoft.Scripting.Debugging.ITraceCallback \u0027value\u0027)"
+                                                              ]
+                                          },
+                                          {
+                                              "member":  "DebugLambdaInfo::.ctor",
+                                              "definitions":  [
+                                                                  "DebugLambdaInfo::.ctor|public hidebysig specialname rtspecialname instance void .ctor(class Microsoft.Scripting.Debugging.CompilerServices.IDebugCompilerSupport compilerSupport, string lambdaAlias, bool optimizeForLeafFrames, class [mscorlib]System.Collections.Generic.IList`1\u003cclass [System.Core]System.Linq.Expressions.ParameterExpression\u003e hiddenVariables, class [mscorlib]System.Collections.Generic.IDictionary`2\u003cclass [System.Core]System.Linq.Expressions.ParameterExpression,string\u003e variableAliases, object customPayload)"
+                                                              ]
+                                          }
+                                      ],
+                      "scope":  "Name and declaration evidence only; no candidate execution, no exact signature or rights clearance"
+                  }
+}

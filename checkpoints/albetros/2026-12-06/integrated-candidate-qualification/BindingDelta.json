@@ -1,0 +1,411 @@
+{
+    "stats":  [
+                  {
+                      "role":  "Game",
+                      "images":  26,
+                      "edges":  131,
+                      "exact":  102,
+                      "redirect":  12,
+                      "priorPolicyCovered":  17,
+                      "missingOrMismatch":  0
+                  },
+                  {
+                      "role":  "Login",
+                      "images":  27,
+                      "edges":  140,
+                      "exact":  111,
+                      "redirect":  12,
+                      "priorPolicyCovered":  17,
+                      "missingOrMismatch":  0
+                  }
+              ],
+    "edgeChanges":  [
+                        {
+                            "role":  "Game",
+                            "direction":  "=\u003e",
+                            "edge":  "Albetros.Game|MySqlHandler|0.0.0.0|0.0.0.0|EXACT_IDENTITY_MATCH"
+                        },
+                        {
+                            "role":  "Game",
+                            "direction":  "=\u003e",
+                            "edge":  "Albetros.Game|DMapLoader|0.0.0.0|0.0.0.0|EXACT_IDENTITY_MATCH"
+                        },
+                        {
+                            "role":  "Game",
+                            "direction":  "=\u003e",
+                            "edge":  "MySqlHandler|mscorlib|4.0.0.0|4.0.0.0|EXACT_IDENTITY_MATCH"
+                        },
+                        {
+                            "role":  "Game",
+                            "direction":  "=\u003e",
+                            "edge":  "MySqlHandler|System.Data|4.0.0.0|4.0.0.0|EXACT_IDENTITY_MATCH"
+                        },
+                        {
+                            "role":  "Game",
+                            "direction":  "=\u003e",
+                            "edge":  "MySqlHandler|MySql.Data|26.10.0.0|26.10.0.0|EXACT_IDENTITY_MATCH"
+                        },
+                        {
+                            "role":  "Game",
+                            "direction":  "=\u003e",
+                            "edge":  "MySqlHandler|System|4.0.0.0|4.0.0.0|EXACT_IDENTITY_MATCH"
+                        },
+                        {
+                            "role":  "Game",
+                            "direction":  "=\u003e",
+                            "edge":  "MySqlHandler|System.Core|4.0.0.0|4.0.0.0|EXACT_IDENTITY_MATCH"
+                        },
+                        {
+                            "role":  "Game",
+                            "direction":  "=\u003e",
+                            "edge":  "DMapLoader|mscorlib|4.0.0.0|4.0.0.0|EXACT_IDENTITY_MATCH"
+                        },
+                        {
+                            "role":  "Game",
+                            "direction":  "=\u003e",
+                            "edge":  "DMapLoader|System.Core|4.0.0.0|4.0.0.0|EXACT_IDENTITY_MATCH"
+                        },
+                        {
+                            "role":  "Game",
+                            "direction":  "=\u003e",
+                            "edge":  "DMapLoader|System|4.0.0.0|4.0.0.0|EXACT_IDENTITY_MATCH"
+                        },
+                        {
+                            "role":  "Game",
+                            "direction":  "\u003c=",
+                            "edge":  "Albetros.Game|MySqlHandler|1.0.0.0|1.0.0.0|EXACT_IDENTITY_MATCH"
+                        },
+                        {
+                            "role":  "Game",
+                            "direction":  "\u003c=",
+                            "edge":  "Albetros.Game|DMapLoader|1.0.0.0|1.0.0.0|EXACT_IDENTITY_MATCH"
+                        },
+                        {
+                            "role":  "Game",
+                            "direction":  "\u003c=",
+                            "edge":  "MySqlHandler|mscorlib|2.0.0.0|4.0.0.0|FRAMEWORK_VERSION_POLICY_UNVERIFIED"
+                        },
+                        {
+                            "role":  "Game",
+                            "direction":  "\u003c=",
+                            "edge":  "MySqlHandler|System.Data|2.0.0.0|4.0.0.0|FRAMEWORK_VERSION_POLICY_UNVERIFIED"
+                        },
+                        {
+                            "role":  "Game",
+                            "direction":  "\u003c=",
+                            "edge":  "MySqlHandler|MySql.Data|6.2.3.0|26.10.0.0|STATIC_REDIRECT_MATCH"
+                        },
+                        {
+                            "role":  "Game",
+                            "direction":  "\u003c=",
+                            "edge":  "DMapLoader|mscorlib|2.0.0.0|4.0.0.0|FRAMEWORK_VERSION_POLICY_UNVERIFIED"
+                        },
+                        {
+                            "role":  "Game",
+                            "direction":  "\u003c=",
+                            "edge":  "DMapLoader|System.Drawing|2.0.0.0|4.0.0.0|FRAMEWORK_VERSION_POLICY_UNVERIFIED"
+                        },
+                        {
+                            "role":  "Login",
+                            "direction":  "=\u003e",
+                            "edge":  "Albetros.Login|MySqlHandler|0.0.0.0|0.0.0.0|EXACT_IDENTITY_MATCH"
+                        },
+                        {
+                            "role":  "Login",
+                            "direction":  "=\u003e",
+                            "edge":  "MySqlHandler|mscorlib|4.0.0.0|4.0.0.0|EXACT_IDENTITY_MATCH"
+                        },
+                        {
+                            "role":  "Login",
+                            "direction":  "=\u003e",
+                            "edge":  "MySqlHandler|System.Data|4.0.0.0|4.0.0.0|EXACT_IDENTITY_MATCH"
+                        },
+                        {
+                            "role":  "Login",
+                            "direction":  "=\u003e",
+                            "edge":  "MySqlHandler|MySql.Data|26.10.0.0|26.10.0.0|EXACT_IDENTITY_MATCH"
+                        },
+                        {
+                            "role":  "Login",
+                            "direction":  "=\u003e",
+                            "edge":  "MySqlHandler|System|4.0.0.0|4.0.0.0|EXACT_IDENTITY_MATCH"
+                        },
+                        {
+                            "role":  "Login",
+                            "direction":  "=\u003e",
+                            "edge":  "MySqlHandler|System.Core|4.0.0.0|4.0.0.0|EXACT_IDENTITY_MATCH"
+                        },
+                        {
+                            "role":  "Login",
+                            "direction":  "=\u003e",
+                            "edge":  "Albetros.Game|MySqlHandler|0.0.0.0|0.0.0.0|EXACT_IDENTITY_MATCH"
+                        },
+                        {
+                            "role":  "Login",
+                            "direction":  "=\u003e",
+                            "edge":  "Albetros.Game|DMapLoader|0.0.0.0|0.0.0.0|EXACT_IDENTITY_MATCH"
+                        },
+                        {
+                            "role":  "Login",
+                            "direction":  "=\u003e",
+                            "edge":  "DMapLoader|mscorlib|4.0.0.0|4.0.0.0|EXACT_IDENTITY_MATCH"
+                        },
+                        {
+                            "role":  "Login",
+                            "direction":  "=\u003e",
+                            "edge":  "DMapLoader|System.Core|4.0.0.0|4.0.0.0|EXACT_IDENTITY_MATCH"
+                        },
+                        {
+                            "role":  "Login",
+                            "direction":  "=\u003e",
+                            "edge":  "DMapLoader|System|4.0.0.0|4.0.0.0|EXACT_IDENTITY_MATCH"
+                        },
+                        {
+                            "role":  "Login",
+                            "direction":  "\u003c=",
+                            "edge":  "Albetros.Login|MySqlHandler|1.0.0.0|1.0.0.0|EXACT_IDENTITY_MATCH"
+                        },
+                        {
+                            "role":  "Login",
+                            "direction":  "\u003c=",
+                            "edge":  "MySqlHandler|mscorlib|2.0.0.0|4.0.0.0|FRAMEWORK_VERSION_POLICY_UNVERIFIED"
+                        },
+                        {
+                            "role":  "Login",
+                            "direction":  "\u003c=",
+                            "edge":  "MySqlHandler|System.Data|2.0.0.0|4.0.0.0|FRAMEWORK_VERSION_POLICY_UNVERIFIED"
+                        },
+                        {
+                            "role":  "Login",
+                            "direction":  "\u003c=",
+                            "edge":  "MySqlHandler|MySql.Data|6.2.3.0|26.10.0.0|STATIC_REDIRECT_MATCH"
+                        },
+                        {
+                            "role":  "Login",
+                            "direction":  "\u003c=",
+                            "edge":  "Albetros.Game|MySqlHandler|1.0.0.0|1.0.0.0|EXACT_IDENTITY_MATCH"
+                        },
+                        {
+                            "role":  "Login",
+                            "direction":  "\u003c=",
+                            "edge":  "Albetros.Game|DMapLoader|1.0.0.0|1.0.0.0|EXACT_IDENTITY_MATCH"
+                        },
+                        {
+                            "role":  "Login",
+                            "direction":  "\u003c=",
+                            "edge":  "DMapLoader|mscorlib|2.0.0.0|4.0.0.0|FRAMEWORK_VERSION_POLICY_UNVERIFIED"
+                        },
+                        {
+                            "role":  "Login",
+                            "direction":  "\u003c=",
+                            "edge":  "DMapLoader|System.Drawing|2.0.0.0|4.0.0.0|FRAMEWORK_VERSION_POLICY_UNVERIFIED"
+                        }
+                    ],
+    "priorFrameworkPolicyEvidence":  [
+                                         {
+                                             "role":  "Game",
+                                             "from":  "NHibernate",
+                                             "requested":  "mscorlib, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+                                             "priorApplied":  "mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089"
+                                         },
+                                         {
+                                             "role":  "Game",
+                                             "from":  "NHibernate",
+                                             "requested":  "System.Data, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+                                             "priorApplied":  "System.Data, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089"
+                                         },
+                                         {
+                                             "role":  "Game",
+                                             "from":  "NHibernate",
+                                             "requested":  "System, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+                                             "priorApplied":  "System, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089"
+                                         },
+                                         {
+                                             "role":  "Game",
+                                             "from":  "NHibernate",
+                                             "requested":  "System.ServiceModel, Version=3.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+                                             "priorApplied":  "System.ServiceModel, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089"
+                                         },
+                                         {
+                                             "role":  "Game",
+                                             "from":  "NHibernate",
+                                             "requested":  "System.Core, Version=3.5.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+                                             "priorApplied":  "System.Core, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089"
+                                         },
+                                         {
+                                             "role":  "Game",
+                                             "from":  "NHibernate",
+                                             "requested":  "System.Transactions, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+                                             "priorApplied":  "System.Transactions, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089"
+                                         },
+                                         {
+                                             "role":  "Game",
+                                             "from":  "NHibernate",
+                                             "requested":  "System.Xml, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+                                             "priorApplied":  "System.Xml, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089"
+                                         },
+                                         {
+                                             "role":  "Game",
+                                             "from":  "NHibernate",
+                                             "requested":  "System.Configuration, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a",
+                                             "priorApplied":  "System.Configuration, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a"
+                                         },
+                                         {
+                                             "role":  "Game",
+                                             "from":  "NHibernate",
+                                             "requested":  "System.Xml.Linq, Version=3.5.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+                                             "priorApplied":  "System.Xml.Linq, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089"
+                                         },
+                                         {
+                                             "role":  "Game",
+                                             "from":  "Iesi.Collections",
+                                             "requested":  "mscorlib, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+                                             "priorApplied":  "mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089"
+                                         },
+                                         {
+                                             "role":  "Game",
+                                             "from":  "Iesi.Collections",
+                                             "requested":  "System, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+                                             "priorApplied":  "System, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089"
+                                         },
+                                         {
+                                             "role":  "Game",
+                                             "from":  "Antlr3.Runtime",
+                                             "requested":  "mscorlib, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+                                             "priorApplied":  "mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089"
+                                         },
+                                         {
+                                             "role":  "Game",
+                                             "from":  "Antlr3.Runtime",
+                                             "requested":  "System, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+                                             "priorApplied":  "System, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089"
+                                         },
+                                         {
+                                             "role":  "Game",
+                                             "from":  "Remotion.Data.Linq",
+                                             "requested":  "mscorlib, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+                                             "priorApplied":  "mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089"
+                                         },
+                                         {
+                                             "role":  "Game",
+                                             "from":  "Remotion.Data.Linq",
+                                             "requested":  "System.Core, Version=3.5.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+                                             "priorApplied":  "System.Core, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089"
+                                         },
+                                         {
+                                             "role":  "Game",
+                                             "from":  "Remotion.Data.Linq",
+                                             "requested":  "System, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+                                             "priorApplied":  "System, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089"
+                                         },
+                                         {
+                                             "role":  "Game",
+                                             "from":  "Remotion.Data.Linq",
+                                             "requested":  "System.Data, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+                                             "priorApplied":  "System.Data, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089"
+                                         },
+                                         {
+                                             "role":  "Login",
+                                             "from":  "NHibernate",
+                                             "requested":  "mscorlib, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+                                             "priorApplied":  "mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089"
+                                         },
+                                         {
+                                             "role":  "Login",
+                                             "from":  "NHibernate",
+                                             "requested":  "System.Data, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+                                             "priorApplied":  "System.Data, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089"
+                                         },
+                                         {
+                                             "role":  "Login",
+                                             "from":  "NHibernate",
+                                             "requested":  "System, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+                                             "priorApplied":  "System, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089"
+                                         },
+                                         {
+                                             "role":  "Login",
+                                             "from":  "NHibernate",
+                                             "requested":  "System.ServiceModel, Version=3.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+                                             "priorApplied":  "System.ServiceModel, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089"
+                                         },
+                                         {
+                                             "role":  "Login",
+                                             "from":  "NHibernate",
+                                             "requested":  "System.Core, Version=3.5.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+                                             "priorApplied":  "System.Core, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089"
+                                         },
+                                         {
+                                             "role":  "Login",
+                                             "from":  "NHibernate",
+                                             "requested":  "System.Transactions, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+                                             "priorApplied":  "System.Transactions, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089"
+                                         },
+                                         {
+                                             "role":  "Login",
+                                             "from":  "NHibernate",
+                                             "requested":  "System.Xml, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+                                             "priorApplied":  "System.Xml, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089"
+                                         },
+                                         {
+                                             "role":  "Login",
+                                             "from":  "NHibernate",
+                                             "requested":  "System.Configuration, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a",
+                                             "priorApplied":  "System.Configuration, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a"
+                                         },
+                                         {
+                                             "role":  "Login",
+                                             "from":  "NHibernate",
+                                             "requested":  "System.Xml.Linq, Version=3.5.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+                                             "priorApplied":  "System.Xml.Linq, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089"
+                                         },
+                                         {
+                                             "role":  "Login",
+                                             "from":  "Iesi.Collections",
+                                             "requested":  "mscorlib, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+                                             "priorApplied":  "mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089"
+                                         },
+                                         {
+                                             "role":  "Login",
+                                             "from":  "Iesi.Collections",
+                                             "requested":  "System, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+                                             "priorApplied":  "System, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089"
+                                         },
+                                         {
+                                             "role":  "Login",
+                                             "from":  "Antlr3.Runtime",
+                                             "requested":  "mscorlib, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+                                             "priorApplied":  "mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089"
+                                         },
+                                         {
+                                             "role":  "Login",
+                                             "from":  "Antlr3.Runtime",
+                                             "requested":  "System, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+                                             "priorApplied":  "System, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089"
+                                         },
+                                         {
+                                             "role":  "Login",
+                                             "from":  "Remotion.Data.Linq",
+                                             "requested":  "mscorlib, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+                                             "priorApplied":  "mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089"
+                                         },
+                                         {
+                                             "role":  "Login",
+                                             "from":  "Remotion.Data.Linq",
+                                             "requested":  "System.Core, Version=3.5.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+                                             "priorApplied":  "System.Core, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089"
+                                         },
+                                         {
+                                             "role":  "Login",
+                                             "from":  "Remotion.Data.Linq",
+                                             "requested":  "System, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+                                             "priorApplied":  "System, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089"
+                                         },
+                                         {
+                                             "role":  "Login",
+                                             "from":  "Remotion.Data.Linq",
+                                             "requested":  "System.Data, Version=2.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089",
+                                             "priorApplied":  "System.Data, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089"
+                                         }
+                                     ],
+    "scope":  "Static metadata and existing host-policy mapping only; no actual candidate binding"
+}

@@ -1,0 +1,37 @@
+{
+    "scans":  [
+                  {
+                      "path":  "D:\\CQ GPT\\Albetros-Validation\\ManagedLegacyIntegration-Checkpoint02-20261206\\Candidate\\Albetros.Game.exe",
+                      "sha256":  "1DADB681AC7EA332F3BABADFD5D5AEE6E419FB4A219B6C94CBD23941353B77A3",
+                      "scanId":  "{B9F3116E-3A1C-4E1A-B5DF-31A5D6F1FE38}",
+                      "startRecord":  37412,
+                      "endRecord":  37413
+                  },
+                  {
+                      "path":  "D:\\CQ GPT\\Albetros-Validation\\ManagedLegacyIntegration-Checkpoint02-20261206\\Candidate\\Albetros.Login.exe",
+                      "sha256":  "73EB4168127876A078A6EB5B8895CFE563BF4B1B08767D603D1432EF73FF0C15",
+                      "scanId":  "{516646C8-9A28-4FC2-8D57-D47CAF2CF7BD}",
+                      "startRecord":  37414,
+                      "endRecord":  37415
+                  },
+                  {
+                      "path":  "D:\\CQ GPT\\Albetros-Validation\\ManagedLegacyIntegration-Checkpoint02-20261206\\Candidate\\MySqlHandler.dll",
+                      "sha256":  "4D483035F7816D052B780C31537F2CBF327F3941AC86410C7FE7399BDD63F167",
+                      "scanId":  "{B1627828-505F-4388-AA61-7319903B8AC9}",
+                      "startRecord":  37416,
+                      "endRecord":  37417
+                  },
+                  {
+                      "path":  "D:\\CQ GPT\\Albetros-Validation\\ManagedLegacyIntegration-Checkpoint02-20261206\\Candidate\\DMapLoader.dll",
+                      "sha256":  "B61140633E3B2187E6D80EF800DEE7096E36DE8DB8BBF4DE15F3549F4969744E",
+                      "scanId":  "{A08F87B4-536B-4448-A596-E9DA663E15FC}",
+                      "startRecord":  37418,
+                      "endRecord":  37419
+                  }
+              ],
+    "failureOrDetectionEvents":  0,
+    "signature":  "1.463.624.0",
+    "currentSignature":  "1.463.624.0",
+    "realTime":  true,
+    "antivirus":  true
+}

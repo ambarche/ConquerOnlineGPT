@@ -1,0 +1,58 @@
+{
+    "base":  "74cf43dd1393470d2da8d44b9d079b26d5f559bc",
+    "scope":  "STATIC_DELTA_AND_SCAN_ONLY",
+    "priorManifestSha256":  "99FBD5E0FF12B04DDD237A4FDCD45ECB319A6F78C2473B5D9366F2DC5CA7255F",
+    "stats":  [
+                  {
+                      "role":  "Game",
+                      "images":  26,
+                      "edges":  131,
+                      "exact":  102,
+                      "redirect":  12,
+                      "priorPolicyCovered":  17,
+                      "missingOrMismatch":  0
+                  },
+                  {
+                      "role":  "Login",
+                      "images":  27,
+                      "edges":  140,
+                      "exact":  111,
+                      "redirect":  12,
+                      "priorPolicyCovered":  17,
+                      "missingOrMismatch":  0
+                  }
+              ],
+    "scans":  4,
+    "detectionFailureEvents":  0,
+    "scanReceiptSha256":  "5F2C68E0AE25A1E6778B006F9AF65F2CD5AB6AA718A76C724AE72242A0A89691",
+    "bindingDeltaSha256":  "3E944518DA1A5D31041CA715E14429EA299D091B1C8D8D2E26D0511C1D989460",
+    "compatibilitySha256":  "7D046FAE1D6D51888DAA9326E01F186526EA9B77D064380794C2703B7CE5597B",
+    "closureSha256":  "B7974A09083FD174A1A10ED735B4098244072CD8CDE5B96256AAE0001A582B32",
+    "edgesSha256":  "61F3829D08E2531A34A7D8112DD6E03C30C76FE5FFA48CE8B19761F7C75EA747",
+    "manifestMappings":  11,
+    "preservedStaticDependencies":  42,
+    "preservedConfigs":  2,
+    "preservedDynamicCandidates":  6,
+    "thirdPartyUnique":  21,
+    "priorExactPackageMatches":  19,
+    "remainingUnmatched":  [
+                               "Microsoft.Scripting.Debugging",
+                               "Iesi.Collections"
+                           ],
+    "iesiOwnerDeclarationDiff":  0,
+    "iesiInstructionTextDiff":  164,
+    "dlrMemberNamesFound":  7,
+    "strongNameChecks":  3,
+    "rightsComplete":  false,
+    "runtimeExecuted":  false,
+    "deploymentAllowed":  false,
+    "historicalTestsRerun":  0,
+    "builds":  0,
+    "limitations":  [
+                        "No candidate process binding or dynamic/native load execution",
+                        "Strong-name integrity is not publisher rights or complete trust",
+                        "Iesi instruction text differences require behavioral acceptance before substitution",
+                        "DLR exact distribution and license notice unavailable; no stub or migration",
+                        "Prior runtime/launcher gates unchanged"
+                    ]
+}
