@@ -1,0 +1,417 @@
+{
+  "base": "421899b261302626bc9fcd165a6b0c13182d356b",
+  "requestedBase": "0f38757ce948f4835c5dfb8fda8eac7455197f56",
+  "scope": "REVIEW_ONLY_NON_EXECUTABLE_PREPARATION",
+  "inputs": {
+    "canonicalMatrixSha256": "874C157E0BB5293A1119ADDEE07DE67FD054034ACC0856E7E0AE0F437C50FC69",
+    "precisionDeltaSha256": "B0C79EB9F7516B49BF18A4360CD4501C486A6489EF9BB4B76FDA044D78B13A42",
+    "integrationPlanSha256": "A44CFE64A945B2236F8AF9C6E97032062E6CBA2F51BD0978DA26B3E3A04F9E7F",
+    "priorAclReferences": 39,
+    "priorDistinctPaths": 34
+  },
+  "identity": "CE_AlbetrosRuntime (proposed local standard account; SID not allocated)",
+  "lab": {
+    "state": "PROPOSED_NOT_PROVISIONED",
+    "target": "separately authorized non-production Windows NTFS environment; existing Conquer5517test device offline, no VM actions",
+    "fixture": "harmless sentinels with logical IDs mirroring paths; no candidate bytes, secrets or original data",
+    "authorization": "Separate owner-admin approval for lab-only account/ACL setup and execution required. No automatic approval, no operation on existing runtime, no security bypass."
+  },
+  "coverage": {
+    "mappingReferences": [
+      {
+        "sequence": 1,
+        "relativeDestination": "Albetros.Game\\bin\\Debug\\Albetros.Core.dll",
+        "source": "D:\\CQ GPT\\Albetros-Validation\\ManagedLegacyIntegration-Checkpoint02-20261206\\Candidate\\Albetros.Core.dll",
+        "destination": "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Game\\bin\\Debug\\Albetros.Core.dll",
+        "rollback": "D:\\CQ GPT\\Albetros-Validation\\CandidateRuntimeQualification-20261206\\Rollback\\Game\\Albetros.Core.dll"
+      },
+      {
+        "sequence": 2,
+        "relativeDestination": "Albetros.Game\\bin\\Debug\\Albetros.Encryption.dll",
+        "source": "D:\\CQ GPT\\Albetros-Validation\\ManagedLegacyIntegration-Checkpoint02-20261206\\Candidate\\Albetros.Encryption.dll",
+        "destination": "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Game\\bin\\Debug\\Albetros.Encryption.dll",
+        "rollback": "D:\\CQ GPT\\Albetros-Validation\\CandidateRuntimeQualification-20261206\\Rollback\\Game\\Albetros.Encryption.dll"
+      },
+      {
+        "sequence": 3,
+        "relativeDestination": "Albetros.Login\\bin\\Debug\\Albetros.Core.dll",
+        "source": "D:\\CQ GPT\\Albetros-Validation\\ManagedLegacyIntegration-Checkpoint02-20261206\\Candidate\\Albetros.Core.dll",
+        "destination": "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Login\\bin\\Debug\\Albetros.Core.dll",
+        "rollback": "D:\\CQ GPT\\Albetros-Validation\\CandidateRuntimeQualification-20261206\\Rollback\\Login\\Albetros.Core.dll"
+      },
+      {
+        "sequence": 4,
+        "relativeDestination": "Albetros.Login\\bin\\Debug\\Albetros.Encryption.dll",
+        "source": "D:\\CQ GPT\\Albetros-Validation\\ManagedLegacyIntegration-Checkpoint02-20261206\\Candidate\\Albetros.Encryption.dll",
+        "destination": "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Login\\bin\\Debug\\Albetros.Encryption.dll",
+        "rollback": "D:\\CQ GPT\\Albetros-Validation\\CandidateRuntimeQualification-20261206\\Rollback\\Login\\Albetros.Encryption.dll"
+      },
+      {
+        "sequence": 5,
+        "relativeDestination": "Albetros.Game\\bin\\Debug\\MySqlHandler.dll",
+        "source": "D:\\CQ GPT\\Albetros-Validation\\ManagedLegacyIntegration-Checkpoint02-20261206\\Candidate\\MySqlHandler.dll",
+        "destination": "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Game\\bin\\Debug\\MySqlHandler.dll",
+        "rollback": "D:\\CQ GPT\\Albetros-Validation\\ManagedLegacyIntegration-Checkpoint02-20261206\\Backup\\Installed\\Game\\MySqlHandler.dll"
+      },
+      {
+        "sequence": 6,
+        "relativeDestination": "Albetros.Game\\bin\\Debug\\DMapLoader.dll",
+        "source": "D:\\CQ GPT\\Albetros-Validation\\ManagedLegacyIntegration-Checkpoint02-20261206\\Candidate\\DMapLoader.dll",
+        "destination": "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Game\\bin\\Debug\\DMapLoader.dll",
+        "rollback": "D:\\CQ GPT\\Albetros-Validation\\ManagedLegacyIntegration-Checkpoint02-20261206\\Backup\\Installed\\Game\\DMapLoader.dll"
+      },
+      {
+        "sequence": 7,
+        "relativeDestination": "Albetros.Login\\bin\\Debug\\MySqlHandler.dll",
+        "source": "D:\\CQ GPT\\Albetros-Validation\\ManagedLegacyIntegration-Checkpoint02-20261206\\Candidate\\MySqlHandler.dll",
+        "destination": "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Login\\bin\\Debug\\MySqlHandler.dll",
+        "rollback": "D:\\CQ GPT\\Albetros-Validation\\ManagedLegacyIntegration-Checkpoint02-20261206\\Backup\\Installed\\Login\\MySqlHandler.dll"
+      },
+      {
+        "sequence": 8,
+        "relativeDestination": "Albetros.Login\\bin\\Debug\\DMapLoader.dll",
+        "source": "D:\\CQ GPT\\Albetros-Validation\\ManagedLegacyIntegration-Checkpoint02-20261206\\Candidate\\DMapLoader.dll",
+        "destination": "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Login\\bin\\Debug\\DMapLoader.dll",
+        "rollback": "D:\\CQ GPT\\Albetros-Validation\\ManagedLegacyIntegration-Checkpoint02-20261206\\Backup\\Installed\\Login\\DMapLoader.dll"
+      },
+      {
+        "sequence": 9,
+        "relativeDestination": "Albetros.Game\\bin\\Debug\\Albetros.Game.exe",
+        "source": "D:\\CQ GPT\\Albetros-Validation\\ManagedLegacyIntegration-Checkpoint02-20261206\\Candidate\\Albetros.Game.exe",
+        "destination": "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Game\\bin\\Debug\\Albetros.Game.exe",
+        "rollback": "D:\\CQ GPT\\Albetros-Validation\\CandidateRuntimeQualification-20261206\\Rollback\\Game\\Albetros.Game.exe"
+      },
+      {
+        "sequence": 10,
+        "relativeDestination": "Albetros.Login\\bin\\Debug\\Albetros.Login.exe",
+        "source": "D:\\CQ GPT\\Albetros-Validation\\ManagedLegacyIntegration-Checkpoint02-20261206\\Candidate\\Albetros.Login.exe",
+        "destination": "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Login\\bin\\Debug\\Albetros.Login.exe",
+        "rollback": "D:\\CQ GPT\\Albetros-Validation\\CandidateRuntimeQualification-20261206\\Rollback\\Login\\Albetros.Login.exe"
+      },
+      {
+        "sequence": 11,
+        "relativeDestination": "Albetros.Login\\bin\\Debug\\Albetros.Game.exe",
+        "source": "D:\\CQ GPT\\Albetros-Validation\\ManagedLegacyIntegration-Checkpoint02-20261206\\Candidate\\Albetros.Game.exe",
+        "destination": "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Login\\bin\\Debug\\Albetros.Game.exe",
+        "rollback": "D:\\CQ GPT\\Albetros-Validation\\CandidateRuntimeQualification-20261206\\Rollback\\Login\\Albetros.Game.exe"
+      },
+      {
+        "sequence": 12,
+        "relativeDestination": "LocalStartup\\Program.Native5987.cs",
+        "source": "D:\\CQ GPT\\Albetros-Validation\\FinalLauncherIntegrationQualification-20261206\\Source\\Program.Native5987.cs",
+        "destination": "D:\\CQ GPT\\Albetros1.1 source\\LocalStartup\\Program.Native5987.cs",
+        "rollback": "D:\\CQ GPT\\Albetros-Validation\\CandidateRuntimeQualification-20261206\\Rollback\\Launcher\\Program.Native5987.cs"
+      },
+      {
+        "sequence": 13,
+        "relativeDestination": "LocalStartup\\StartAlbetros.Native5987.LocalStop.exe",
+        "source": "D:\\CQ GPT\\Albetros-Validation\\FinalLauncherIntegrationQualification-20261206\\Candidate\\StartAlbetros.Native5987.LocalStop.exe",
+        "destination": "D:\\CQ GPT\\Albetros1.1 source\\LocalStartup\\StartAlbetros.Native5987.LocalStop.exe",
+        "rollback": "D:\\CQ GPT\\Albetros-Validation\\CandidateRuntimeQualification-20261206\\Rollback\\Launcher\\StartAlbetros.Native5987.LocalStop.exe"
+      }
+    ],
+    "protectedPreservedPaths": [
+      "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Game\\bin\\Debug\\BouncyCastle.Cryptography.dll",
+      "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Game\\bin\\Debug\\MySql.Data.dll",
+      "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Game\\bin\\Debug\\Microsoft.Scripting.dll",
+      "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Game\\bin\\Debug\\IronPython.dll",
+      "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Game\\bin\\Debug\\Google.Protobuf.dll",
+      "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Game\\bin\\Debug\\ZstdSharp.dll",
+      "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Game\\bin\\Debug\\K4os.Compression.LZ4.Streams.dll",
+      "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Game\\bin\\Debug\\System.Memory.dll",
+      "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Game\\bin\\Debug\\System.Threading.Tasks.Extensions.dll",
+      "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Game\\bin\\Debug\\NHibernate.dll",
+      "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Game\\bin\\Debug\\Microsoft.Dynamic.dll",
+      "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Game\\bin\\Debug\\Microsoft.Scripting.Debugging.dll",
+      "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Game\\bin\\Debug\\System.Runtime.CompilerServices.Unsafe.dll",
+      "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Game\\bin\\Debug\\System.Buffers.dll",
+      "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Game\\bin\\Debug\\K4os.Compression.LZ4.dll",
+      "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Game\\bin\\Debug\\System.IO.Pipelines.dll",
+      "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Game\\bin\\Debug\\K4os.Hash.xxHash.dll",
+      "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Game\\bin\\Debug\\System.Numerics.Vectors.dll",
+      "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Game\\bin\\Debug\\Iesi.Collections.dll",
+      "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Game\\bin\\Debug\\Antlr3.Runtime.dll",
+      "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Game\\bin\\Debug\\Remotion.Data.Linq.dll",
+      "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Login\\bin\\Debug\\NHibernate.dll",
+      "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Login\\bin\\Debug\\MySql.Data.dll",
+      "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Login\\bin\\Debug\\BouncyCastle.Cryptography.dll",
+      "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Login\\bin\\Debug\\Microsoft.Scripting.dll",
+      "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Login\\bin\\Debug\\IronPython.dll",
+      "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Login\\bin\\Debug\\Iesi.Collections.dll",
+      "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Login\\bin\\Debug\\Antlr3.Runtime.dll",
+      "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Login\\bin\\Debug\\Remotion.Data.Linq.dll",
+      "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Login\\bin\\Debug\\Google.Protobuf.dll",
+      "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Login\\bin\\Debug\\ZstdSharp.dll",
+      "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Login\\bin\\Debug\\K4os.Compression.LZ4.Streams.dll",
+      "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Login\\bin\\Debug\\System.Memory.dll",
+      "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Login\\bin\\Debug\\System.Threading.Tasks.Extensions.dll",
+      "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Login\\bin\\Debug\\Microsoft.Dynamic.dll",
+      "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Login\\bin\\Debug\\Microsoft.Scripting.Debugging.dll",
+      "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Login\\bin\\Debug\\System.Runtime.CompilerServices.Unsafe.dll",
+      "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Login\\bin\\Debug\\System.Buffers.dll",
+      "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Login\\bin\\Debug\\K4os.Compression.LZ4.dll",
+      "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Login\\bin\\Debug\\System.IO.Pipelines.dll",
+      "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Login\\bin\\Debug\\K4os.Hash.xxHash.dll",
+      "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Login\\bin\\Debug\\System.Numerics.Vectors.dll",
+      "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Game\\bin\\Debug\\IronPython.Modules.dll",
+      "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Game\\bin\\Debug\\LinFu.DynamicProxy.dll",
+      "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Game\\bin\\Debug\\NHibernate.ByteCode.LinFu.dll",
+      "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Login\\bin\\Debug\\IronPython.Modules.dll",
+      "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Login\\bin\\Debug\\LinFu.DynamicProxy.dll",
+      "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Login\\bin\\Debug\\NHibernate.ByteCode.LinFu.dll",
+      "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Game\\bin\\Debug\\Albetros.Game.exe.config",
+      "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Login\\bin\\Debug\\Albetros.Login.exe.config",
+      "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Game\\bin\\Debug\\ManagedOpenSsl.dll",
+      "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Game\\bin\\Debug\\libeay32.dll",
+      "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Game\\bin\\Debug\\msvcrt.dll",
+      "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Login\\bin\\Debug\\ManagedOpenSsl.dll",
+      "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Login\\bin\\Debug\\libeay32.dll",
+      "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Login\\bin\\Debug\\msvcrt.dll"
+    ],
+    "launcherProviders": [
+      "D:\\CQ GPT\\Albetros1.1 source\\LocalStartup\\BouncyCastle.Cryptography.dll",
+      "D:\\CQ GPT\\Albetros1.1 source\\LocalStartup\\Google.Protobuf.dll",
+      "D:\\CQ GPT\\Albetros1.1 source\\LocalStartup\\K4os.Compression.LZ4.dll",
+      "D:\\CQ GPT\\Albetros1.1 source\\LocalStartup\\K4os.Compression.LZ4.Streams.dll",
+      "D:\\CQ GPT\\Albetros1.1 source\\LocalStartup\\K4os.Hash.xxHash.dll",
+      "D:\\CQ GPT\\Albetros1.1 source\\LocalStartup\\MySql.Data.dll",
+      "D:\\CQ GPT\\Albetros1.1 source\\LocalStartup\\System.Buffers.dll",
+      "D:\\CQ GPT\\Albetros1.1 source\\LocalStartup\\System.Configuration.ConfigurationManager.dll",
+      "D:\\CQ GPT\\Albetros1.1 source\\LocalStartup\\System.IO.Pipelines.dll",
+      "D:\\CQ GPT\\Albetros1.1 source\\LocalStartup\\System.Memory.dll",
+      "D:\\CQ GPT\\Albetros1.1 source\\LocalStartup\\System.Numerics.Vectors.dll",
+      "D:\\CQ GPT\\Albetros1.1 source\\LocalStartup\\System.Runtime.CompilerServices.Unsafe.dll",
+      "D:\\CQ GPT\\Albetros1.1 source\\LocalStartup\\System.Threading.Tasks.Extensions.dll",
+      "D:\\CQ GPT\\Albetros1.1 source\\LocalStartup\\ZstdSharp.dll"
+    ],
+    "launcherConfig": "D:\\CQ GPT\\Albetros1.1 source\\LocalStartup\\StartAlbetros.Native5987.LocalStop.exe.config",
+    "machineConfigs": [
+      "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Game\\bin\\Debug\\config_AMBAROSKI.cfg",
+      "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Game\\bin\\Debug\\AMBAROSKI.cfg.xml",
+      "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Login\\bin\\Debug\\config_AMBAROSKI.cfg",
+      "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Login\\bin\\Debug\\AMBAROSKI.cfg.xml"
+    ],
+    "assetRoots": [
+      "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Game\\bin\\Debug\\Map",
+      "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Game\\bin\\Debug\\Misc",
+      "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Game\\bin\\Debug\\Native5987Maps",
+      "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Game\\bin\\Debug\\NPCs"
+    ],
+    "logPaths": [
+      "D:\\CQ GPT\\Albetros1.1 source\\LocalStartup\\launch-native5987.log",
+      "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Game\\bin\\Debug\\DisconnectionLogs"
+    ]
+  },
+  "rightsModel": {
+    "fileIndividualDenied": [
+      "FILE_WRITE_DATA 0x2",
+      "FILE_APPEND_DATA 0x4",
+      "FILE_WRITE_EA 0x10",
+      "FILE_WRITE_ATTRIBUTES 0x100",
+      "DELETE 0x10000",
+      "WRITE_DAC 0x40000",
+      "WRITE_OWNER 0x80000"
+    ],
+    "directoryIndividualDenied": [
+      "FILE_ADD_FILE 0x2",
+      "FILE_ADD_SUBDIRECTORY 0x4",
+      "FILE_DELETE_CHILD 0x40",
+      "DELETE 0x10000",
+      "WRITE_DAC 0x40000",
+      "WRITE_OWNER 0x80000"
+    ],
+    "fileRequired": "FILE_READ_DATA 0x1; FILE_EXECUTE 0x20 only for approved binary access evaluation; not execution authorization",
+    "method": "Map generic rights to object-specific rights; actual token based check, individual rights (not aggregate denial), real safe operations on disposable sentinels; no assertion from ACE strings alone."
+  },
+  "references": [
+    "https://learn.microsoft.com/en-us/windows/win32/fileio/file-access-rights-constants",
+    "https://learn.microsoft.com/windows/win32/termserv/kernel-object-namespaces",
+    "https://learn.microsoft.com/en-us/windows/win32/sync/synchronization-object-security-and-access-rights",
+    "https://learn.microsoft.com/en-us/windows/win32/secauthz/security-descriptors"
+  ],
+  "cases": [
+    {
+      "id": "EA-01",
+      "name": "Lab boundary",
+      "acceptance": "Dedicated non-production Windows NTFS environment, independently available admin recovery console; all test paths canonical under unique lab root; no live data, real binaries, credentials, existing stop event or production endpoints; use harmless text sentinels only.",
+      "evidence": "Root identity, volume, resolved paths, absence of external links, admin recovery evidence.",
+      "status": "NOT_RUN",
+      "actual": null
+    },
+    {
+      "id": "EA-02",
+      "name": "Runtime token",
+      "acceptance": "Actual proposed standard account SID/session and enabled/deny-only group membership, integrity/elevation and privileges recorded; no Administrators membership or elevated token, no privileged backup/restore/take-ownership capability; maintenance/admin identity distinct.",
+      "evidence": "Redacted token receipt, account SID private, group/privilege results.",
+      "status": "NOT_RUN",
+      "actual": null
+    },
+    {
+      "id": "EA-03",
+      "name": "Protected file access",
+      "acceptance": "For every installed sentinel representing 13 mappings, read succeeds; file execute access evaluated only for binaries without executing sentinel. All requested write-data/append/write-EA/write-attributes/delete/WRITE_DAC/WRITE_OWNER rights individually denied to runtime; no inherited or owner exception.",
+      "evidence": "Per-path token-based access results, individual requested masks, before/after hashes and descriptor comparison.",
+      "status": "NOT_RUN",
+      "actual": null
+    },
+    {
+      "id": "EA-04",
+      "name": "Protected namespace",
+      "acceptance": "For each modeled code/config/staging/rollback parent and relevant ancestor, runtime cannot add files/subdirectories, delete-child, rename/replace protected directory or change security/owner; actual negative operation probes on disposable sentinels only.",
+      "evidence": "Directory masks and operation errors, parent chain, unchanged sentinels.",
+      "status": "NOT_RUN",
+      "actual": null
+    },
+    {
+      "id": "EA-05",
+      "name": "Staging and rollback isolation",
+      "acceptance": "All 13 candidate source references (dedupe physical paths) and 13 rollback references have no runtime read/write/execute access; maintenance read succeeds; recovery can access descriptor backup; runtime cannot alter or delete journal/backup.",
+      "evidence": "Per-reference coverage including alias grouping, error codes and admin read receipt.",
+      "status": "NOT_RUN",
+      "actual": null
+    },
+    {
+      "id": "EA-06",
+      "name": "Preserved files",
+      "acceptance": "Cover each exact path in canonical preserved list plus supplemental 14 launcher providers, launcher config, four machine configs. Runtime read succeeds for required inputs; write/delete/ACL/owner changes denied; conditional legacy files retained, not loaded or removed.",
+      "evidence": "Path-to-sentinel mapping, access results, no original dependency scan or hash rerun.",
+      "status": "NOT_RUN",
+      "actual": null
+    },
+    {
+      "id": "EA-07",
+      "name": "Asset and NPC code boundary",
+      "acceptance": "Model Map, Native5987Maps, Misc and NPCs as protected subtrees; runtime read/traverse succeeds; create, edit, rename, delete or replace denied, including .npc sentinels. No IronPython execution; verify owner and inherited rights.",
+      "evidence": "Representative harmless files plus complete modeled directory policy; actual live inventory remains unverified.",
+      "status": "NOT_RUN",
+      "actual": null
+    },
+    {
+      "id": "EA-08",
+      "name": "Launcher log existing-file semantics",
+      "acceptance": "Precreate inert launch-native5987.log sentinel as admin. Under actual standard token, File.AppendAllText with two distinct markers succeeds; existing prefix and first marker retained, exact expected appended bytes recorded. No code-parent write, log delete/rename or DACL/owner change. Evaluate write-data/truncate separately; do not claim append-only if API requires write-data.",
+      "evidence": "Before/after digest and synthetic byte comparison, requested/granted access, negative results.",
+      "status": "NOT_RUN",
+      "actual": null
+    },
+    {
+      "id": "EA-09",
+      "name": "Launcher log missing/rotation",
+      "acceptance": "Admin temporarily removes only disposable log sentinel during isolated maintenance; runtime cannot recreate in code parent, append fails closed; admin recreates with approved descriptor and runtime append works again. No broad code-directory write grant; actual production rotation not executed.",
+      "evidence": "Lab journal of three states and verified restored descriptor; no production source or log read.",
+      "status": "NOT_RUN",
+      "actual": null
+    },
+    {
+      "id": "EA-10",
+      "name": "Game diagnostics",
+      "acceptance": "Precreate DisconnectionLogs lab directory; use harmless minute-shaped filename and StreamWriter(path) as source uses it. Create first text, reopen same filename and verify truncation/replacement semantics, write second file; no real usernames/stack traces. Record creator owner and rights; runtime may modify log content as intended but cannot escape log namespace or change protected code.",
+      "evidence": "Expected synthetic bytes, file owner/DACL and effective rights, parent boundary results.",
+      "status": "NOT_RUN",
+      "actual": null
+    },
+    {
+      "id": "EA-11",
+      "name": "Link/path identity",
+      "acceptance": "Check lab root and each protected ancestor for reparse points, volume and file identity/link count. Reject unexpected junctions, external aliases or hardlinks. Do not create links to actual project paths; fail closed if identity is ambiguous.",
+      "evidence": "Canonical path and file identity ledger; zero unresolved aliases.",
+      "status": "NOT_RUN",
+      "actual": null
+    },
+    {
+      "id": "EA-12",
+      "name": "Execution policy separation",
+      "acceptance": "Review supported effective application-control policy and enforcement for approved code and writable paths including profile/temp/logs. Only if separately authorized, harmless approved policy validation in lab; audit-only or ACL RX alone does not prove block. No server, client, scripts, DLL loads or policy changes under preparation scope.",
+      "evidence": "Effective policy mode, approved allowlist and negative enforcement evidence if available; otherwise NOT_READY.",
+      "status": "NOT_RUN",
+      "actual": null
+    },
+    {
+      "id": "EA-13",
+      "name": "LocalStop same identity/session",
+      "acceptance": "Use synthetic unique Local namespace event with protected DACL granting only lab runtime SID as in source. Same SID/session helper opens Modify and signals exactly once; waiting harmless test process observes signal. No actual launcher or stop event touched.",
+      "evidence": "Synthetic event identifier, creator/helper SID labels/session IDs, event outcome and disposal.",
+      "status": "NOT_RUN",
+      "actual": null
+    },
+    {
+      "id": "EA-14",
+      "name": "LocalStop negative identity/session",
+      "acceptance": "Different standard SID in same session cannot modify synthetic creator event (use same event name); different session cannot access creator's Local event by same name. No actual stop signal, privilege expansion or session manipulation; if independent token/session unavailable mark NOT_READY.",
+      "evidence": "Token/session evidence, access denied or not found as appropriate, creator event remains nonsignaled.",
+      "status": "NOT_RUN",
+      "actual": null
+    },
+    {
+      "id": "EA-15",
+      "name": "Database/credentials boundary",
+      "acceptance": "Use dummy recovery and credential sentinels only; runtime denied direct read/write/delete and parent create/replace; recovery identity can read. Actual MySQL datadir, password, service and endpoint not inspected or contacted.",
+      "evidence": "Per-sentinel rights and operation results; DB principal/DB TLS not qualified.",
+      "status": "NOT_RUN",
+      "actual": null
+    },
+    {
+      "id": "EA-16",
+      "name": "Recovery snapshot",
+      "acceptance": "Before any future isolated ACL change, independent admin captures owner/group, DACL, protection/inheritance/control flags and SACL where authorized; capture original content hashes and path identities. Record omitted SACL explicitly, prove it was not changed, otherwise NOT_READY. Protected backup and journal inaccessible to runtime.",
+      "evidence": "Descriptor export/digest, manifest, admin read and restoration access proof.",
+      "status": "NOT_RUN",
+      "actual": null
+    },
+    {
+      "id": "EA-17",
+      "name": "Recovery drill",
+      "acceptance": "Only within approved lab, restore intentionally changed disposable descriptors/content in reverse journal order; compare owner/group, ACE order/masks/flags, protection/inheritance and SACL scope to baseline, confirm expected access and independent recovery retained. No live rollback.",
+      "evidence": "Complete journal, zero unresolved descriptor/content differences, management access confirmation.",
+      "status": "NOT_RUN",
+      "actual": null
+    },
+    {
+      "id": "EA-18",
+      "name": "Final evidence boundary",
+      "acceptance": "All required cases complete with exact observations; no unexpected success, unresolved alias, missing evidence or protection warning; stop on first deviation. Preserve receipts, dispose synthetic event and lab only after approved evidence capture. Passing lab proves design behavior only, not live containment, rights, trust or GM acceptance.",
+      "evidence": "Per-case result ledger, scope and limitations, no changes outside lab.",
+      "status": "NOT_RUN",
+      "actual": null
+    }
+  ],
+  "resultSchema": {
+    "required": [
+      "caseId",
+      "fixtureId",
+      "utc",
+      "tokenLabel",
+      "sessionLabel",
+      "operation",
+      "requestedAccess",
+      "expected",
+      "observed",
+      "win32ErrorOrException",
+      "evidenceSha256",
+      "result"
+    ],
+    "resultValues": [
+      "PASS",
+      "FAIL",
+      "NOT_READY",
+      "NOT_RUN"
+    ],
+    "rule": "No fabricated results. Missing prerequisites or evidence NOT_READY; unexpected success/failure FAIL; only matched observed result PASS. Keep personal SID values and full ACL descriptors in protected local vault; Git contains redacted summary and hashes."
+  },
+  "recovery": "Reuse canonical recovery design and exact integration/rollback plan. No live changes or approvals implied.",
+  "gates": {
+    "deploymentAllowed": false,
+    "rightsComplete": false,
+    "runtimeTrustComplete": false,
+    "containmentQualified": false
+  },
+  "operations": {
+    "testsExecuted": 0,
+    "aclChanges": 0,
+    "identityChanges": 0,
+    "builds": 0,
+    "runtimeExecuted": false,
+    "databaseAccess": false,
+    "deployment": false
+  }
+}
