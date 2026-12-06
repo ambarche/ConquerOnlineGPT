@@ -1,0 +1,214 @@
+diff --git a/tools/AlbetrosCryptoReview/ManagedMySqlHandler.cs b/tools/AlbetrosCryptoReview/ManagedMySqlHandler.cs
+index c40a27d..48a671f 100644
+--- a/tools/AlbetrosCryptoReview/ManagedMySqlHandler.cs
++++ b/tools/AlbetrosCryptoReview/ManagedMySqlHandler.cs
+@@ -20,8 +20,30 @@ namespace MySqlHandler
+     {
+         private static readonly object Gate=new object();
+         private static IProvider provider;
++        private static string connectionString;
+         private static Exception failure;
+-        public static void Open(MySqlArgument arg){Install(new ConnectorProvider(arg));}
++        public static void Open(MySqlArgument arg)
++        {
++            var next = new ConnectorProvider(arg);
++            lock (Gate)
++            {
++                Install(next);
++                connectionString = next.ConnectionString;
++            }
++        }
++        // Direct transaction callers share the existing validated provider settings.
++        public static string ConnectionString
++        {
++            get
++            {
++                lock (Gate)
++                {
++                    if (provider == null || string.IsNullOrEmpty(connectionString))
++                        throw new InvalidOperationException("Qualified DB scope missing.");
++                    return connectionString;
++                }
++            }
++        }
+         internal static void Install(IProvider p){lock(Gate){if(provider!=null)throw new InvalidOperationException("Already configured.");provider=p;}}
+         private static IProvider Current(){if(provider==null)throw new InvalidOperationException("Database provider missing.");return provider;}
+         internal static int Write(Query q){lock(Gate){try{return Current().Write(q);}catch(Exception e){failure=e;throw;}}}
+diff --git a/tools/AlbetrosCryptoReview/ConnectorProvider.cs b/tools/AlbetrosCryptoReview/ConnectorProvider.cs
+index ddd14fa..96cd24f 100644
+--- a/tools/AlbetrosCryptoReview/ConnectorProvider.cs
++++ b/tools/AlbetrosCryptoReview/ConnectorProvider.cs
+@@ -7,6 +7,7 @@ namespace MySqlHandler
+     internal sealed class ConnectorProvider : IProvider
+     {
+         readonly string connectionString;
++        internal string ConnectionString { get { return connectionString; } }
+         internal ConnectorProvider(MySqlArgument a)
+         {
+             if(a.Host!="127.0.0.1"||a.Database!="albetros_recovery_task02_20261129"||a.User!="albetros_recovery_local"||string.IsNullOrEmpty(a.Password))
+diff --git a/tools/AlbetrosCryptoReview/ManagedSMap.cs b/tools/AlbetrosCryptoReview/ManagedSMap.cs
+index 31f87a1..622c8cc 100644
+--- a/tools/AlbetrosCryptoReview/ManagedSMap.cs
++++ b/tools/AlbetrosCryptoReview/ManagedSMap.cs
+@@ -62,10 +62,13 @@ namespace DMapLoader
+     }
+     public sealed class DMapServer
+     {
++        private volatile bool loaded;
++        public bool Loaded { get { return loaded; } }
+         public string ConquerPath { get; set; }
+         public Dictionary<int,DMap> Maps { get; private set; } = new Dictionary<int,DMap>();
+         public void Load(bool height)
+         {
++            loaded=false;
+             if(!height)throw new NotSupportedException("Only reviewed Load(true) supported.");
+             if(string.IsNullOrWhiteSpace(ConquerPath))throw new InvalidOperationException("Map root missing.");
+             var next=new Dictionary<int,DMap>();
+@@ -92,6 +95,7 @@ namespace DMapLoader
+                 if(file.ReadByte()!=-1)throw new InvalidDataException("Unexpected trailing map index data.");
+             }
+             Maps=next;
++            loaded=true;
+         }
+     }
+ }
+diff --git a/Albetros.Game/Database/Database.cs b/Albetros.Game/Database/Database.cs
+index e796079..752134e 100644
+--- a/Albetros.Game/Database/Database.cs
++++ b/Albetros.Game/Database/Database.cs
+@@ -416,7 +416,7 @@ namespace Albetros.Game
+ 
+         private static MySql.Data.MySqlClient.MySqlConnection OpenGroundConnection()
+         {
+-            var cs = new MySql.Data.MySqlClient.MySqlConnectionStringBuilder((string)MySqlHandler.Connections.Argument);
++            var cs = new MySql.Data.MySqlClient.MySqlConnectionStringBuilder(MySqlHandler.Connections.ConnectionString);
+             cs.ConnectionTimeout = 5;
+             return new MySql.Data.MySqlClient.MySqlConnection(cs.ConnectionString);
+         }
+@@ -2164,8 +2164,7 @@ namespace Albetros.Game
+         {
+             uint count = 0;
+ 
+-            var cmd = new MySqlCommand(MySqlCommandType.SELECT);
+-            cmd.Command = "SELECT LAST_INSERT_ID() AS `last_id` FROM `" + tableName + "` LIMIT 1";
++            var cmd = MySqlCommand.LastInsertId(tableName);
+ 
+             var reader = new MySqlReader(cmd);
+             if (reader.Read())
+@@ -2186,7 +2185,7 @@ namespace Albetros.Game
+             try
+             {
+                 var cs = new MySql.Data.MySqlClient.MySqlConnectionStringBuilder(
+-                    (string)MySqlHandler.Connections.Argument);
++                    MySqlHandler.Connections.ConnectionString);
+                 cs.ConnectionTimeout = 3;
+                 using (var connection = new MySql.Data.MySqlClient.MySqlConnection(cs.ConnectionString))
+                 {
+@@ -2343,8 +2342,7 @@ namespace Albetros.Game
+             var map = player.MapID;
+             var x = player.X;
+             var y = player.Y;
+-            var args = MySqlHandler.Connections.Argument;
+-            var cs = new MySql.Data.MySqlClient.MySqlConnectionStringBuilder((string)args);
++            var cs = new MySql.Data.MySqlClient.MySqlConnectionStringBuilder(MySqlHandler.Connections.ConnectionString);
+             cs.ConnectionTimeout = 5;
+             using (var connection = new MySql.Data.MySqlClient.MySqlConnection(cs.ConnectionString))
+             {
+@@ -2415,7 +2413,7 @@ namespace Albetros.Game
+ 
+         internal static void VerifyShutdownOffline(uint[] uids)
+         {
+-            var cs = new MySql.Data.MySqlClient.MySqlConnectionStringBuilder((string)MySqlHandler.Connections.Argument);
++            var cs = new MySql.Data.MySqlClient.MySqlConnectionStringBuilder(MySqlHandler.Connections.ConnectionString);
+             cs.ConnectionTimeout = 5;
+             using (var connection = new MySql.Data.MySqlClient.MySqlConnection(cs.ConnectionString))
+             {
+@@ -3015,8 +3013,7 @@ namespace Albetros.Game
+         {
+             if (entity == null) return false;
+ 
+-            var sql = string.Format("DELETE FROM title WHERE owner_id={0} AND (end_time!=0 AND UNIX_TIMESTAMP() > end_time)", entity.UID);
+-            new MySqlCommand(MySqlCommandType.COMMAND).CMD(sql).Execute();
++            MySqlCommand.ExpireTitles(entity.UID).Execute();
+ 
+             var query = new MySqlCommand(MySqlCommandType.SELECT).Select("title").Where("owner_id", entity.UID);
+             var reader = new MySqlReader(query);
+@@ -3035,7 +3032,7 @@ namespace Albetros.Game
+                 .Select("title")
+                 .Insert("owner_id", ownerId)
+                 .Insert("title", title)
+-                .Insert("end_time", time == 0 ? "0" : "UNIX_TIMESTAMP() + " + time)
++                .InsertTitleExpiry(time)
+                 .Insert("interval_time", time)
+                 .Execute();
+             return true;
+diff --git a/Albetros.Game/Objects/Player.cs b/Albetros.Game/Objects/Player.cs
+index 714eb53..6ba3764 100644
+--- a/Albetros.Game/Objects/Player.cs
++++ b/Albetros.Game/Objects/Player.cs
+@@ -382,7 +382,7 @@ namespace Albetros.Game
+             Database.ItemMoveResult result;
+             try
+             {
+-                var cs = new MySql.Data.MySqlClient.MySqlConnectionStringBuilder((string)MySqlHandler.Connections.Argument);
++                var cs = new MySql.Data.MySqlClient.MySqlConnectionStringBuilder(MySqlHandler.Connections.ConnectionString);
+                 cs.ConnectionTimeout = 5;
+                 using (var c = new MySql.Data.MySqlClient.MySqlConnection(cs.ConnectionString))
+                     result = Database.ExecuteCurrencyTransaction(c, UID, oldMoney, oldCp, money, cp, owns, service, classChange);
+@@ -1328,7 +1328,7 @@ namespace Albetros.Game
+                 Database.ItemMoveResult result;
+                 try
+                 {
+-                    var cs = new MySql.Data.MySqlClient.MySqlConnectionStringBuilder((string)MySqlHandler.Connections.Argument);
++                    var cs = new MySql.Data.MySqlClient.MySqlConnectionStringBuilder(MySqlHandler.Connections.ConnectionString);
+                     cs.ConnectionTimeout = 5;
+                     using (var c = new MySql.Data.MySqlClient.MySqlConnection(cs.ConnectionString))
+                         result = Database.ExecuteInventoryTransaction(c, UID, rows, writes, owns, currency, ground, destination);
+@@ -3172,7 +3172,7 @@ namespace Albetros.Game
+                 Database.ItemMoveResult result;
+                 try
+                 {
+-                    var cs = new MySql.Data.MySqlClient.MySqlConnectionStringBuilder((string)MySqlHandler.Connections.Argument);
++                    var cs = new MySql.Data.MySqlClient.MySqlConnectionStringBuilder(MySqlHandler.Connections.ConnectionString);
+                     cs.ConnectionTimeout = 5;
+                     using (var connection = new MySql.Data.MySqlClient.MySqlConnection(cs.ConnectionString))
+                         result = Database.ExecuteItemPositionTransaction(connection, UID, plan, owns, ground);
+@@ -3245,7 +3245,7 @@ namespace Albetros.Game
+                 Database.ItemMoveResult result;
+                 try
+                 {
+-                    var cs = new MySql.Data.MySqlClient.MySqlConnectionStringBuilder((string)MySqlHandler.Connections.Argument);
++                    var cs = new MySql.Data.MySqlClient.MySqlConnectionStringBuilder(MySqlHandler.Connections.ConnectionString);
+                     cs.ConnectionTimeout = 5;
+                     using (var connection = new MySql.Data.MySqlClient.MySqlConnection(cs.ConnectionString))
+                         result = Database.ExecuteTradeSettlement(connection, sa, sb, owns);
+@@ -3298,7 +3298,7 @@ namespace Albetros.Game
+                     Database.ItemMoveResult result;
+                     try
+                     {
+-                        var cs = new MySql.Data.MySqlClient.MySqlConnectionStringBuilder((string)MySqlHandler.Connections.Argument);
++                        var cs = new MySql.Data.MySqlClient.MySqlConnectionStringBuilder(MySqlHandler.Connections.ConnectionString);
+                         cs.ConnectionTimeout = 5;
+                         using (var c = new MySql.Data.MySqlClient.MySqlConnection(cs.ConnectionString))
+                             result = Database.ExecuteOwnedDurabilityWrite(c, UID, item.UniqueID, item.Location, next, owns, old);
+@@ -3335,7 +3335,7 @@ namespace Albetros.Game
+                 Database.ItemMoveResult result;
+                 try
+                 {
+-                    var cs = new MySql.Data.MySqlClient.MySqlConnectionStringBuilder((string)MySqlHandler.Connections.Argument);
++                    var cs = new MySql.Data.MySqlClient.MySqlConnectionStringBuilder(MySqlHandler.Connections.ConnectionString);
+                     cs.ConnectionTimeout = 5;
+                     using (var c = new MySql.Data.MySqlClient.MySqlConnection(cs.ConnectionString))
+                         result = Database.ExecuteOwnedDurabilityWrite(c, UID, item.UniqueID,
+diff --git a/Albetros.Game/Kernel.cs b/Albetros.Game/Kernel.cs
+index f7c765e..9c460b6 100644
+--- a/Albetros.Game/Kernel.cs
++++ b/Albetros.Game/Kernel.cs
+@@ -215,6 +215,7 @@ namespace Albetros.Game
+                 SaveThenDisconnect(players.Select(p => (Action)p.SaveForShutdown).ToArray(),
+                     players.Select(p => (Action)(() => p.Disconnect(false))).ToArray());
+                 if (!Clients.IsEmpty) throw new InvalidOperationException("Session cleanup incomplete");
++                MySqlHandler.Connections.RequireWritesSucceeded();
+                 Database.VerifyShutdownOffline(shutdownUids.ToArray());
+                 Console.WriteLine("GRACEFUL_STOP_SAVED count={0}", shutdownUids.Count);
+                 Console.WriteLine("GRACEFUL_STOP_PASS");

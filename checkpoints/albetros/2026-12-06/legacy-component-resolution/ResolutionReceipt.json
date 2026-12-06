@@ -1,0 +1,105 @@
+{
+    "base":  "384090b6eb734aa306970b117329627ed9784b06",
+    "scope":  "REVIEW_ONLY",
+    "patchSha256":  "A8449D492E2DF3942DFC2F460BC394D82A7CF0509A847F18CC15BEEC948DE796",
+    "patchReplay":  "6/6",
+    "files":  [
+                  {
+                      "path":  "tools/AlbetrosCryptoReview/ManagedMySqlHandler.cs",
+                      "normalizedBefore":  "04E5A657007A03052979D49247D04BECD29C52368BBE53F5668036CCC3B6B6CC",
+                      "normalizedAfter":  "233385CE99B9B6BF6DF2D410C87D69DCD6690E35C78915BE36D2108A14DF3587",
+                      "replayMatches":  true
+                  },
+                  {
+                      "path":  "tools/AlbetrosCryptoReview/ConnectorProvider.cs",
+                      "normalizedBefore":  "1272686A3CEA6F76E000389CE418F1A08426E36C7F80AC4B280C3FE647E3E42B",
+                      "normalizedAfter":  "87D8A66C2AD579E6A0ABB71469C769A044449A454153470866A879A86B78185C",
+                      "replayMatches":  true
+                  },
+                  {
+                      "path":  "tools/AlbetrosCryptoReview/ManagedSMap.cs",
+                      "normalizedBefore":  "6EB6C0A75D4F99B043C43E01394C07DBE48BC2309D12E280F0AE0252371753D1",
+                      "normalizedAfter":  "5B1C2F6068186ED0348627DA27D6769A6C06D6CE7C5E1A704031A3A5131F6606",
+                      "replayMatches":  true
+                  },
+                  {
+                      "path":  "Albetros.Game/Database/Database.cs",
+                      "normalizedBefore":  "3F43C6FF93A0EDB82C6A8219977587596814BBA4BA7E1C55458E3B55EEDCF677",
+                      "normalizedAfter":  "EBFD7793F8C8EDA840E6F9C6DA932FB89FD0F86E0A7F9EB59FB7F963B6791132",
+                      "replayMatches":  true
+                  },
+                  {
+                      "path":  "Albetros.Game/Objects/Player.cs",
+                      "normalizedBefore":  "C1E71532063CB0CD35853FC69AC17F50E2923750DB4C64E5437D644979F2FA53",
+                      "normalizedAfter":  "9BEC86CA5FE6D6D3AB77DD1C205748E4AD53D32BEFC67B15282B3CAAEDC04A41",
+                      "replayMatches":  true
+                  },
+                  {
+                      "path":  "Albetros.Game/Kernel.cs",
+                      "normalizedBefore":  "C513BEDB16CE45BB2BB6D27A62B526A8FC9904D1B358DEB52E9F82D39495ED0E",
+                      "normalizedAfter":  "F6AF641A21B82B3A7DC67A8F7F7D1F208E51D6A5E7E4E596848445993450A165",
+                      "replayMatches":  true
+                  }
+              ],
+    "activeSourceChanged":  false,
+    "historicalTestsRerun":  0,
+    "compilerInvocations":  0,
+    "runtimeExecuted":  false,
+    "deploymentAllowed":  false,
+    "staticDependenciesUnchanged":  46,
+    "installedRollbackMappingsUnchanged":  15,
+    "packageMatches":  19,
+    "packageTotal":  23,
+    "remainingUnmatched":  [
+                               "MySqlHandler",
+                               "DMapLoader",
+                               "Iesi.Collections",
+                               "Microsoft.Scripting.Debugging"
+                           ],
+    "sql":  {
+                "directConnectionCallSites":  10,
+                "lastInsertId":  "no in-project callers; prior fail-closed helper retained",
+                "providerScope":  "unchanged",
+                "semanticGaps":  [
+                                     "sync writes vs old async queue",
+                                     "sticky write error and shutdown policy",
+                                     "provider scope and exact session/transaction behavior not runtime-qualified"
+                                 ],
+                "reviewOnly":  true
+            },
+    "map":  {
+                "legacyIndexHash":  "E869EC94D4B7F509F0BD484165723909BD9BF1F03B925713AFCCC5302ECB8B79",
+                "legacyIndexEntries":  260,
+                "duplicates":  83,
+                "found":  168,
+                "missing":  9,
+                "nativeIndexHash":  "D41B4C335F184C219F8F86A2D7E22903F1F7DD99008FEFED94A0DAFF1586201F",
+                "nativeFound":  1,
+                "nativeMissing":  0,
+                "previousFixtureCells":  56765608,
+                "newFixtureState":  "PROPOSED_NOT_RUN",
+                "fixtureSha256":  "9CFCD4D5EE25F2F5DD7FC74D0271F4D6B66F7C676B209E028DC678E2AB2A2632",
+                "limit":  "Synchronous Load(true) packed SMap only; not full legacy API or raw DMap/scene parser; startup failure behavior and concurrent loads unqualified"
+            },
+    "iesi":  {
+                 "identity":  "Iesi.Collections, Version=1.0.1.0, Culture=neutral, PublicKeyToken=aa95f207798dfdb4",
+                 "installedSha256":  "208FB2C3A3ABB333F52C4916DF808867667054BDB8913CC6C0B93F9175040229",
+                 "packageSha256":  "D695E90F7E6554FFB9010FC51250634FD88A6B0C1022CE46268688C058989C23",
+                 "methodDeclarationCount":  218,
+                 "classDeclarationCount":  15,
+                 "declarationDiff":  0,
+                 "nhibernateReferenceLines":  293,
+                 "state":  "REPLACEMENT_REVIEW_ONLY",
+                 "caveat":  "Unqualified type-owned signatures, generic constraints, fields, behavior and exact license; no substitution"
+             },
+    "debugging":  {
+                      "identity":  "Microsoft.Scripting.Debugging, Version=1.0.0.0, Culture=neutral, PublicKeyToken=31bf3856ad364e35",
+                      "sha256":  "AFAF31A77ECC6BDF1BCB8AB19A5DA5DA11B29CD98308F5F0917E7FA7D95A22D2",
+                      "signature":  "Valid",
+                      "actualCaller":  "IronPython 2.6.1 DebugContext, ITracePipeline, DebugLambdaInfo",
+                      "state":  "EXACT_PACKAGE_AND_RIGHTS_UNVERIFIED",
+                      "decision":  "retain, no stub; exact signed historical distribution or scoped compatible DLR family migration"
+                  },
+    "diagnostic":  "First staging command exceeded Windows spawn length; split writes completed and six-file replay verified",
+    "rightsComplete":  false
+}
