@@ -1,0 +1,188 @@
+[
+    {
+        "name":  "Albetros.Core.dll",
+        "identity":  "Albetros.Core, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null",
+        "sha256":  "F3E0F75A7BAD40DBB935D43A46EF7BDE55872AFBAFEA15249B7631441B485D37",
+        "refs":  [
+                     "mscorlib",
+                     "System.Core",
+                     "System",
+                     "NHibernate",
+                     "System.Data"
+                 ],
+        "modules":  [
+                        "\u0027C:\\\\Windows\\\\system32\\\\msvcrt.dll\u0027",
+                        "kernel32.dll",
+                        "winmm.dll",
+                        "msvcrt.dll"
+                    ],
+        "legacyComponentMemberRefs":  [
+
+                                      ]
+    },
+    {
+        "name":  "Albetros.Encryption.dll",
+        "identity":  "Albetros.Encryption, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null",
+        "sha256":  "1D628CEC8CB2D08B7623A8F0D330B67097CA1DA573D283F24E718DF80E1752F7",
+        "refs":  [
+                     "mscorlib"
+                 ],
+        "modules":  [
+
+                    ],
+        "legacyComponentMemberRefs":  [
+
+                                      ]
+    },
+    {
+        "name":  "Albetros.Game.exe",
+        "identity":  "Albetros.Game, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null",
+        "sha256":  "1DADB681AC7EA332F3BABADFD5D5AEE6E419FB4A219B6C94CBD23941353B77A3",
+        "refs":  [
+                     "mscorlib",
+                     "BouncyCastle.Cryptography",
+                     "Albetros.Encryption",
+                     "MySqlHandler",
+                     "System.Data",
+                     "MySql.Data",
+                     "System.Core",
+                     "Albetros.Core",
+                     "Microsoft.Scripting",
+                     "System",
+                     "DMapLoader",
+                     "System.Drawing",
+                     "System.Windows.Forms",
+                     "Microsoft.CSharp",
+                     "IronPython"
+                 ],
+        "modules":  [
+
+                    ],
+        "legacyComponentMemberRefs":  [
+                                          "call       class [DMapLoader]DMapLoader.DMap Albetros.Game.Kernel::LoadNativeCentralPlain(string)",
+                                          "call       class [MySqlHandler]MySqlHandler.MySqlCommand [MySqlHandler]MySqlHandler.MySqlCommand::ExpireTitles(uint32)",
+                                          "call       class [MySqlHandler]MySqlHandler.MySqlCommand [MySqlHandler]MySqlHandler.MySqlCommand::LastInsertId(string)",
+                                          "call       instance class [MySqlHandler]MySqlHandler.MySqlCommand [MySqlHandler]MySqlHandler.MySqlCommand::Select(string)",
+                                          "call       instance void [MySqlHandler]MySqlHandler.MySqlArgument::set_Database(string)",
+                                          "call       instance void [MySqlHandler]MySqlHandler.MySqlArgument::set_Host(string)",
+                                          "call       instance void [MySqlHandler]MySqlHandler.MySqlArgument::set_Password(string)",
+                                          "call       instance void [MySqlHandler]MySqlHandler.MySqlArgument::set_User(string)",
+                                          "call       string [MySqlHandler]MySqlHandler.Connections::get_ConnectionString()",
+                                          "call       void [MySqlHandler]MySqlHandler.Connections::Open(valuetype [MySqlHandler]MySqlHandler.MySqlArgument)",
+                                          "call       void [MySqlHandler]MySqlHandler.Connections::RequireWritesSucceeded()",
+                                          "call       void [MySqlHandler]MySqlHandler.MySqlCommandHandler::TurnOn()",
+                                          "callvirt   instance !1 class [mscorlib]System.Collections.Generic.Dictionary`2\u003cint32,class [DMapLoader]DMapLoader.DMap\u003e::get_Item(!0)",
+                                          "callvirt   instance bool [DMapLoader]DMapLoader.DMap::Check(int32,",
+                                          "callvirt   instance bool [DMapLoader]DMapLoader.DMapServer::get_Loaded()",
+                                          "callvirt   instance bool [MySqlHandler]MySqlHandler.MySqlReader::Read()",
+                                          "callvirt   instance bool [MySqlHandler]MySqlHandler.MySqlReader::ReadBoolean(string)",
+                                          "callvirt   instance bool class [mscorlib]System.Collections.Generic.Dictionary`2\u003cint32,class [DMapLoader]DMapLoader.DMap\u003e::ContainsKey(!0)",
+                                          "callvirt   instance bool class [mscorlib]System.Collections.Generic.Dictionary`2\u003cint32,class [DMapLoader]DMapLoader.DMap\u003e::TryGetValue(!0,",
+                                          "callvirt   instance class [mscorlib]System.Collections.Generic.Dictionary`2\u003cint32,class [DMapLoader]DMapLoader.DMap\u003e [DMapLoader]DMapLoader.DMapServer::get_Maps()",
+                                          "callvirt   instance class [MySqlHandler]MySqlHandler.MySqlCommand [MySqlHandler]MySqlHandler.MySqlCommand::And(string,",
+                                          "callvirt   instance class [MySqlHandler]MySqlHandler.MySqlCommand [MySqlHandler]MySqlHandler.MySqlCommand::Delete(string,",
+                                          "callvirt   instance class [MySqlHandler]MySqlHandler.MySqlCommand [MySqlHandler]MySqlHandler.MySqlCommand::Insert(string)",
+                                          "callvirt   instance class [MySqlHandler]MySqlHandler.MySqlCommand [MySqlHandler]MySqlHandler.MySqlCommand::Insert(string,",
+                                          "callvirt   instance class [MySqlHandler]MySqlHandler.MySqlCommand [MySqlHandler]MySqlHandler.MySqlCommand::InsertTitleExpiry(uint32)",
+                                          "callvirt   instance class [MySqlHandler]MySqlHandler.MySqlCommand [MySqlHandler]MySqlHandler.MySqlCommand::Order(string)",
+                                          "callvirt   instance class [MySqlHandler]MySqlHandler.MySqlCommand [MySqlHandler]MySqlHandler.MySqlCommand::Select(string)",
+                                          "callvirt   instance class [MySqlHandler]MySqlHandler.MySqlCommand [MySqlHandler]MySqlHandler.MySqlCommand::Set(string,",
+                                          "callvirt   instance class [MySqlHandler]MySqlHandler.MySqlCommand [MySqlHandler]MySqlHandler.MySqlCommand::Update(string)",
+                                          "callvirt   instance class [MySqlHandler]MySqlHandler.MySqlCommand [MySqlHandler]MySqlHandler.MySqlCommand::Where(string,",
+                                          "callvirt   instance int16 [MySqlHandler]MySqlHandler.MySqlReader::ReadInt16(string)",
+                                          "callvirt   instance int32 [MySqlHandler]MySqlHandler.MySqlReader::ReadInt32(string)",
+                                          "callvirt   instance int64 [MySqlHandler]MySqlHandler.MySqlReader::ReadInt64(string)",
+                                          "callvirt   instance string [DMapLoader]DMapLoader.DMapServer::get_ConquerPath()",
+                                          "callvirt   instance string [MySqlHandler]MySqlHandler.MySqlReader::ReadString(string)",
+                                          "callvirt   instance uint16 [DMapLoader]DMapLoader.DMap::GetHeight(int32,",
+                                          "callvirt   instance uint16 [MySqlHandler]MySqlHandler.MySqlReader::ReadUInt16(string)",
+                                          "callvirt   instance uint32 [MySqlHandler]MySqlHandler.MySqlReader::ReadUInt32(string)",
+                                          "callvirt   instance uint64 [MySqlHandler]MySqlHandler.MySqlReader::ReadUInt64(string)",
+                                          "callvirt   instance uint8 [MySqlHandler]MySqlHandler.MySqlReader::ReadByte(string)",
+                                          "callvirt   instance void [DMapLoader]DMapLoader.DMapServer::Load(bool)",
+                                          "callvirt   instance void [DMapLoader]DMapLoader.DMapServer::set_ConquerPath(string)",
+                                          "callvirt   instance void [MySqlHandler]MySqlHandler.MySqlCommand::Execute()",
+                                          "callvirt   instance void class [mscorlib]System.Collections.Generic.Dictionary`2\u003cint32,class [DMapLoader]DMapLoader.DMap\u003e::set_Item(!0,",
+                                          "ldfld      uint16 [DMapLoader]DMapLoader.DMap::Height",
+                                          "ldfld      uint16 [DMapLoader]DMapLoader.DMap::Width",
+                                          "ldftn      instance bool [DMapLoader]DMapLoader.DMap::Check(int32,",
+                                          "ldsfld     class [DMapLoader]DMapLoader.DMapServer Albetros.Game.Kernel::DmapHandler",
+                                          "newobj     instance void [DMapLoader]DMapLoader.DMapServer::.ctor()",
+                                          "newobj     instance void [MySqlHandler]MySqlHandler.MySqlCommand::.ctor(valuetype [MySqlHandler]MySqlHandler.MySqlCommandType)",
+                                          "newobj     instance void [MySqlHandler]MySqlHandler.MySqlReader::.ctor(class [MySqlHandler]MySqlHandler.MySqlCommand)",
+                                          "stsfld     class [DMapLoader]DMapLoader.DMapServer Albetros.Game.Kernel::DmapHandler"
+                                      ]
+    },
+    {
+        "name":  "Albetros.Login.exe",
+        "identity":  "Albetros.Login, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null",
+        "sha256":  "73EB4168127876A078A6EB5B8895CFE563BF4B1B08767D603D1432EF73FF0C15",
+        "refs":  [
+                     "mscorlib",
+                     "System.Numerics",
+                     "Albetros.Core",
+                     "MySqlHandler",
+                     "Albetros.Encryption",
+                     "System",
+                     "System.Core",
+                     "Microsoft.CSharp",
+                     "Albetros.Game"
+                 ],
+        "modules":  [
+
+                    ],
+        "legacyComponentMemberRefs":  [
+                                          "call       instance void [MySqlHandler]MySqlHandler.MySqlArgument::set_Database(string)",
+                                          "call       instance void [MySqlHandler]MySqlHandler.MySqlArgument::set_Host(string)",
+                                          "call       instance void [MySqlHandler]MySqlHandler.MySqlArgument::set_Password(string)",
+                                          "call       instance void [MySqlHandler]MySqlHandler.MySqlArgument::set_User(string)",
+                                          "call       void [MySqlHandler]MySqlHandler.Connections::Open(valuetype [MySqlHandler]MySqlHandler.MySqlArgument)",
+                                          "call       void [MySqlHandler]MySqlHandler.MySqlCommandHandler::TurnOn()",
+                                          "callvirt   instance bool [MySqlHandler]MySqlHandler.MySqlReader::Read()",
+                                          "callvirt   instance class [MySqlHandler]MySqlHandler.MySqlCommand [MySqlHandler]MySqlHandler.MySqlCommand::Select(string)",
+                                          "callvirt   instance class [MySqlHandler]MySqlHandler.MySqlCommand [MySqlHandler]MySqlHandler.MySqlCommand::Set(string,",
+                                          "callvirt   instance class [MySqlHandler]MySqlHandler.MySqlCommand [MySqlHandler]MySqlHandler.MySqlCommand::Update(string)",
+                                          "callvirt   instance class [MySqlHandler]MySqlHandler.MySqlCommand [MySqlHandler]MySqlHandler.MySqlCommand::Where(string,",
+                                          "callvirt   instance string [MySqlHandler]MySqlHandler.MySqlReader::ReadString(string)",
+                                          "callvirt   instance uint32 [MySqlHandler]MySqlHandler.MySqlReader::ReadUInt32(string)",
+                                          "callvirt   instance uint8 [MySqlHandler]MySqlHandler.MySqlReader::ReadByte(string)",
+                                          "callvirt   instance void [MySqlHandler]MySqlHandler.MySqlCommand::Execute()",
+                                          "newobj     instance void [MySqlHandler]MySqlHandler.MySqlCommand::.ctor(valuetype [MySqlHandler]MySqlHandler.MySqlCommandType)",
+                                          "newobj     instance void [MySqlHandler]MySqlHandler.MySqlReader::.ctor(class [MySqlHandler]MySqlHandler.MySqlCommand)"
+                                      ]
+    },
+    {
+        "name":  "DMapLoader.dll",
+        "identity":  "DMapLoader, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null",
+        "sha256":  "B61140633E3B2187E6D80EF800DEE7096E36DE8DB8BBF4DE15F3549F4969744E",
+        "refs":  [
+                     "mscorlib",
+                     "System.Core",
+                     "System"
+                 ],
+        "modules":  [
+
+                    ],
+        "legacyComponentMemberRefs":  [
+
+                                      ]
+    },
+    {
+        "name":  "MySqlHandler.dll",
+        "identity":  "MySqlHandler, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null",
+        "sha256":  "4D483035F7816D052B780C31537F2CBF327F3941AC86410C7FE7399BDD63F167",
+        "refs":  [
+                     "mscorlib",
+                     "System.Data",
+                     "MySql.Data",
+                     "System",
+                     "System.Core"
+                 ],
+        "modules":  [
+
+                    ],
+        "legacyComponentMemberRefs":  [
+
+                                      ]
+    }
+]

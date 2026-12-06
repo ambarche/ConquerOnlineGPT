@@ -1,0 +1,156 @@
+{
+    "base":  "dd9bd1c9be5931785e83e18823a0b1ec3a5594be",
+    "scope":  "LOCAL_COMPILE_ONLY_NOT_DEPLOYED",
+    "inputsSha256":  "1C2D219A15792A26C0D97B3E5BF93E5A2DC69B21B6039B6C0DB24BAE172863A0",
+    "inputRecords":  199,
+    "buildResultsSha256":  "F7F735BE53BF7A2A2DA5340CC99CB8213EE83E16B3E0EDDD5B52D877F25C6862",
+    "metadataSha256":  "B4CCE474746277EC877C15DCD1FB410CDBE3CC42552A73431F31397465AF8436",
+    "compilerInvocations":  2,
+    "build":  {
+                  "value":  [
+                                {
+                                    "role":  "Game",
+                                    "exit":  0,
+                                    "outputPresent":  true,
+                                    "sha256":  "1DADB681AC7EA332F3BABADFD5D5AEE6E419FB4A219B6C94CBD23941353B77A3",
+                                    "warnings":  4,
+                                    "logSha256":  "404DF08EE1BBECDECB786F8E3CF2FEA319427159263A6ACD5F78DF9DF9922F05"
+                                },
+                                {
+                                    "role":  "Login",
+                                    "exit":  0,
+                                    "outputPresent":  true,
+                                    "sha256":  "73EB4168127876A078A6EB5B8895CFE563BF4B1B08767D603D1432EF73FF0C15",
+                                    "warnings":  0,
+                                    "logSha256":  "09D19E41D6E49177A62A730E8CE75C6073F726F41FA3ACC165355052555CD8EC"
+                                }
+                            ],
+                  "Count":  2
+              },
+    "images":  [
+                   {
+                       "name":  "Albetros.Core.dll",
+                       "identity":  "Albetros.Core, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null",
+                       "sha256":  "F3E0F75A7BAD40DBB935D43A46EF7BDE55872AFBAFEA15249B7631441B485D37",
+                       "refs":  [
+                                    "mscorlib",
+                                    "System.Core",
+                                    "System",
+                                    "NHibernate",
+                                    "System.Data"
+                                ],
+                       "modules":  [
+                                       "\u0027C:\\\\Windows\\\\system32\\\\msvcrt.dll\u0027",
+                                       "kernel32.dll",
+                                       "winmm.dll",
+                                       "msvcrt.dll"
+                                   ]
+                   },
+                   {
+                       "name":  "Albetros.Encryption.dll",
+                       "identity":  "Albetros.Encryption, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null",
+                       "sha256":  "1D628CEC8CB2D08B7623A8F0D330B67097CA1DA573D283F24E718DF80E1752F7",
+                       "refs":  [
+                                    "mscorlib"
+                                ],
+                       "modules":  [
+
+                                   ]
+                   },
+                   {
+                       "name":  "Albetros.Game.exe",
+                       "identity":  "Albetros.Game, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null",
+                       "sha256":  "1DADB681AC7EA332F3BABADFD5D5AEE6E419FB4A219B6C94CBD23941353B77A3",
+                       "refs":  [
+                                    "mscorlib",
+                                    "BouncyCastle.Cryptography",
+                                    "Albetros.Encryption",
+                                    "MySqlHandler",
+                                    "System.Data",
+                                    "MySql.Data",
+                                    "System.Core",
+                                    "Albetros.Core",
+                                    "Microsoft.Scripting",
+                                    "System",
+                                    "DMapLoader",
+                                    "System.Drawing",
+                                    "System.Windows.Forms",
+                                    "Microsoft.CSharp",
+                                    "IronPython"
+                                ],
+                       "modules":  [
+
+                                   ]
+                   },
+                   {
+                       "name":  "Albetros.Login.exe",
+                       "identity":  "Albetros.Login, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null",
+                       "sha256":  "73EB4168127876A078A6EB5B8895CFE563BF4B1B08767D603D1432EF73FF0C15",
+                       "refs":  [
+                                    "mscorlib",
+                                    "System.Numerics",
+                                    "Albetros.Core",
+                                    "MySqlHandler",
+                                    "Albetros.Encryption",
+                                    "System",
+                                    "System.Core",
+                                    "Microsoft.CSharp",
+                                    "Albetros.Game"
+                                ],
+                       "modules":  [
+
+                                   ]
+                   },
+                   {
+                       "name":  "DMapLoader.dll",
+                       "identity":  "DMapLoader, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null",
+                       "sha256":  "B61140633E3B2187E6D80EF800DEE7096E36DE8DB8BBF4DE15F3549F4969744E",
+                       "refs":  [
+                                    "mscorlib",
+                                    "System.Core",
+                                    "System"
+                                ],
+                       "modules":  [
+
+                                   ]
+                   },
+                   {
+                       "name":  "MySqlHandler.dll",
+                       "identity":  "MySqlHandler, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null",
+                       "sha256":  "4D483035F7816D052B780C31537F2CBF327F3941AC86410C7FE7399BDD63F167",
+                       "refs":  [
+                                    "mscorlib",
+                                    "System.Data",
+                                    "MySql.Data",
+                                    "System",
+                                    "System.Core"
+                                ],
+                       "modules":  [
+
+                                   ]
+                   }
+               ],
+    "gameSources":  146,
+    "loginSources":  10,
+    "callerDeltas":  3,
+    "warningsUnchanged":  true,
+    "historicalTestsRerun":  0,
+    "coreEncryptionRebuilds":  0,
+    "componentRebuilds":  0,
+    "activeSourceChanged":  false,
+    "installedMappingsUnchanged":  15,
+    "staticDependenciesUnchanged":  46,
+    "newRollbackCopies":  4,
+    "prospectiveReplacementMappings":  11,
+    "sourceRightsEvidence":  "Owner-authorized local compile-only evaluation; prior release lead and existing reviewed project-authored replacement sources. No new third-party source import, complete rights not established.",
+    "runtimeExecuted":  false,
+    "deploymentAllowed":  false,
+    "rightsComplete":  false,
+    "limitations":  [
+                        "Replacement identities 0.0.0.0, new callers compiled accordingly; not drop-in ABI",
+                        "Runtime loader/trust scans for new EXEs pending",
+                        "Actual DB/TLS/transaction/shutdown and full SMap runtime parity unverified",
+                        "Iesi and Debugging rights/provenance and original trust/launcher gates remain"
+                    ],
+    "diagnostic":  "Initial receipt validator miscounted PowerShell nested array; corrected read only, no compile rerun."
+}

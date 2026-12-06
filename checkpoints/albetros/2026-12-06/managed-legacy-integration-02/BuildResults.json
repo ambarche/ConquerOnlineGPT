@@ -1,0 +1,18 @@
+[
+    {
+        "role":  "Game",
+        "exit":  0,
+        "outputPresent":  true,
+        "sha256":  "1DADB681AC7EA332F3BABADFD5D5AEE6E419FB4A219B6C94CBD23941353B77A3",
+        "warnings":  4,
+        "logSha256":  "404DF08EE1BBECDECB786F8E3CF2FEA319427159263A6ACD5F78DF9DF9922F05"
+    },
+    {
+        "role":  "Login",
+        "exit":  0,
+        "outputPresent":  true,
+        "sha256":  "73EB4168127876A078A6EB5B8895CFE563BF4B1B08767D603D1432EF73FF0C15",
+        "warnings":  0,
+        "logSha256":  "09D19E41D6E49177A62A730E8CE75C6073F726F41FA3ACC165355052555CD8EC"
+    }
+]

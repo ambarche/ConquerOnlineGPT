@@ -1,0 +1,39 @@
+/nostdlib+
+/unsafe+
+/define:DEBUG,TRACE
+/langversion:7.3
+/debug:pdbonly
+/optimize-
+/deterministic+
+/platform:x86
+/target:exe
+/out:"D:\CQ GPT\Albetros-Validation\ManagedLegacyIntegration-Checkpoint02-20261206\Candidate\Albetros.Login.exe"
+/reference:"D:\CQ GPT\Albetros-Validation\ManagedLegacyIntegration-Checkpoint02-20261206\Candidate\Albetros.Encryption.dll"
+/reference:"D:\CQ GPT\Albetros-Validation\ManagedLegacyIntegration-Checkpoint02-20261206\Candidate\Albetros.Core.dll"
+/reference:"D:\CQ GPT\Albetros-Validation\ManagedLegacyIntegration-Checkpoint02-20261206\Candidate\Albetros.Game.exe"
+/reference:"D:\CQ GPT\Albetros-Validation\ManagedLegacyIntegration-Checkpoint02-20261206\References\Login\Iesi.Collections.dll"
+/reference:"D:\CQ GPT\Albetros-Validation\ManagedLegacyIntegration-Checkpoint02-20261206\References\Login\Microsoft.CSharp.dll"
+/reference:"D:\CQ GPT\Albetros-Validation\ManagedLegacyIntegration-Checkpoint02-20261206\References\Login\mscorlib.dll"
+/reference:"D:\CQ GPT\Albetros-Validation\ManagedLegacyIntegration-Checkpoint02-20261206\References\Login\MySql.Data.dll"
+/reference:"D:\CQ GPT\Albetros-Validation\ManagedLegacyIntegration-Checkpoint02-20261206\Candidate\MySqlHandler.dll"
+/reference:"D:\CQ GPT\Albetros-Validation\ManagedLegacyIntegration-Checkpoint02-20261206\References\Login\NHibernate.dll"
+/reference:"D:\CQ GPT\Albetros-Validation\ManagedLegacyIntegration-Checkpoint02-20261206\References\Login\System.dll"
+/reference:"D:\CQ GPT\Albetros-Validation\ManagedLegacyIntegration-Checkpoint02-20261206\References\Login\System.Configuration.dll"
+/reference:"D:\CQ GPT\Albetros-Validation\ManagedLegacyIntegration-Checkpoint02-20261206\References\Login\System.Core.dll"
+/reference:"D:\CQ GPT\Albetros-Validation\ManagedLegacyIntegration-Checkpoint02-20261206\References\Login\System.Data.dll"
+/reference:"D:\CQ GPT\Albetros-Validation\ManagedLegacyIntegration-Checkpoint02-20261206\References\Login\System.Data.DataSetExtensions.dll"
+/reference:"D:\CQ GPT\Albetros-Validation\ManagedLegacyIntegration-Checkpoint02-20261206\References\Login\System.Drawing.dll"
+/reference:"D:\CQ GPT\Albetros-Validation\ManagedLegacyIntegration-Checkpoint02-20261206\References\Login\System.Numerics.dll"
+/reference:"D:\CQ GPT\Albetros-Validation\ManagedLegacyIntegration-Checkpoint02-20261206\References\Login\System.Windows.Forms.dll"
+/reference:"D:\CQ GPT\Albetros-Validation\ManagedLegacyIntegration-Checkpoint02-20261206\References\Login\System.Xml.dll"
+/reference:"D:\CQ GPT\Albetros-Validation\ManagedLegacyIntegration-Checkpoint02-20261206\References\Login\System.Xml.Linq.dll"
+"D:\CQ GPT\Albetros-Validation\ManagedLegacyIntegration-Checkpoint02-20261206\Source\Albetros.Login\Account.cs"
+"D:\CQ GPT\Albetros-Validation\ManagedLegacyIntegration-Checkpoint02-20261206\Source\Albetros.Login\Database.cs"
+"D:\CQ GPT\Albetros-Validation\ManagedLegacyIntegration-Checkpoint02-20261206\Source\Albetros.Login\Player.cs"
+"D:\CQ GPT\Albetros-Validation\ManagedLegacyIntegration-Checkpoint02-20261206\Source\Albetros.Login\Kernel.cs"
+"D:\CQ GPT\Albetros-Validation\ManagedLegacyIntegration-Checkpoint02-20261206\Source\Albetros.Login\LoginServer.cs"
+"D:\CQ GPT\Albetros-Validation\ManagedLegacyIntegration-Checkpoint02-20261206\Source\Albetros.Login\Properties\AssemblyInfo.cs"
+"D:\CQ GPT\Albetros-Validation\ManagedLegacyIntegration-Checkpoint02-20261206\Source\Albetros.Login\Native5987Frames.cs"
+"D:\CQ GPT\Albetros-Validation\ManagedLegacyIntegration-Checkpoint02-20261206\Source\Albetros.Login\Native5987Session.cs"
+"D:\CQ GPT\Albetros-Validation\ManagedLegacyIntegration-Checkpoint02-20261206\Source\Albetros.Login\Native5987Settings.cs"
+"D:\CQ GPT\Albetros-Validation\ManagedLegacyIntegration-Checkpoint02-20261206\Source\Albetros.Login\Srp6.cs"
