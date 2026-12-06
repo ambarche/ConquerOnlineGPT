@@ -38,7 +38,7 @@
       "result": "NOT_READY",
       "instances": [],
       "evidenceSha256": null,
-      "notes": "Prerequisite availability only: Ambaroski Windows agent online, not established as dedicated non-production lab; Conquer5517test agent offline. Independent admin recovery console and approved NTFS lab root not verified. No lab or token probe executed. Follow-up: host Get-VM failed with VirtualizationException (cause not established); six healthy fixed NTFS volumes enumerated on active host only. Existing Conquer5517_test VM directory contains Snapshots, Virtual Hard Disks, Virtual Machines. Guest remains offline in connector; no approved root, guest volume, token or independent console proof. No EA acceptance probe performed."
+      "notes": "Prerequisite availability only: Ambaroski Windows agent online, not established as dedicated non-production lab; Conquer5517test agent offline. Independent admin recovery console and approved NTFS lab root not verified. No lab or token probe executed. Follow-up: host Get-VM failed with VirtualizationException (cause not established); six healthy fixed NTFS volumes enumerated on active host only. Existing Conquer5517_test VM directory contains Snapshots, Virtual Hard Disks, Virtual Machines. Guest remains offline in connector; no approved root, guest volume, token or independent console proof. No EA acceptance probe performed. Guest now online; PID 10556 completed exit 0. Microsoft Virtual Machine, healthy C: fixed NTFS confirmed. Current token not admin, session 1, proposed CE_AlbetrosRuntime account absent. Existing qualification directories present by name; dedicated disposable scope, unique lab root, absence of external links and independent administrator recovery not established. No acceptance PASS."
     },
     {
       "caseId": "EA-02",
@@ -255,5 +255,53 @@
     "casesExecuted": 0,
     "disposition": "DEFERRED TO LOCAL EXECUTION",
     "resumeCondition": "Owner-admin confirms disposable isolated guest, reconnects guest agent and establishes independent recovery console; resume EA-01, then EA-02 and EA-16. No further unchanged availability checkpoints or host probes needed."
+  },
+  "guestQualificationObservation": {
+    "base": "96093f834452af78899516e8ac811e908419be61",
+    "date": "2026-12-06",
+    "device": "Conquer5517test",
+    "deviceId": "1b6b4210-5794-4a31-9eff-a49b4afb95d5",
+    "pid": 10556,
+    "exitCode": 0,
+    "runtimeSeconds": 5.26,
+    "manufacturer": "Microsoft Corporation",
+    "model": "Virtual Machine",
+    "hypervisorPresent": true,
+    "volumes": [
+      {
+        "drive": "D:",
+        "filesystem": "UDF",
+        "type": "CD-ROM",
+        "health": "Healthy"
+      },
+      {
+        "drive": "C:",
+        "filesystem": "NTFS",
+        "type": "Fixed",
+        "health": "Healthy"
+      },
+      {
+        "drive": null,
+        "filesystem": "NTFS",
+        "type": "Fixed",
+        "health": "Healthy"
+      }
+    ],
+    "currentTokenAdmin": false,
+    "sessionId": 1,
+    "proposedLabAccountExists": false,
+    "observedDirectoryNames": [
+      "Conquer5095Qualification",
+      "Conquer5987Qualification"
+    ],
+    "disposableScope": "UNVERIFIED",
+    "uniqueLabRoot": "UNVERIFIED",
+    "independentRecovery": "UNVERIFIED",
+    "casesPassed": 0,
+    "casesFullyExecuted": 0,
+    "aclChanges": 0,
+    "accountChanges": 0,
+    "disposition": "DEFERRED TO LOCAL EXECUTION",
+    "next": "Owner-admin confirms disposable scope/no live data, selects unique unused C: NTFS lab root, establishes and demonstrates separate elevated recovery console; explicitly authorizes lab-only identity provisioning if necessary. Then complete EA-01, verify actual proposed token EA-02 and snapshot EA-16 before any lab ACL change."
   }
 }
