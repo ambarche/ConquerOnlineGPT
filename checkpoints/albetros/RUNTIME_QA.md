@@ -2,6 +2,58 @@
 
 Owner direction (2026-12-04): prioritize implementation; accumulate runtime tests for each new functional change; defer routine manual QA until the integrated build is ready for final acceptance. Preserve evidence, not just totals. This register does not change any authorization, trust, containment, protocol or deployment gate.
 
+
+## CURRENT owner QA direction — 2026-12-06 04:52 CET (supersedes earlier QA scheduling)
+
+- Local owner authorization: `RuntimeAllowed=true`, `Native5987LiveEnabled=true`. These are permission flags for authorized local tests, NOT technical trust, rights, containment, deployment or release qualification. Historic candidate-specific false values remain dated evidence, not current global policy. The latest integrated candidate (11-path REVIEW_ONLY, deploymentAllowed=false, rightsComplete=false; checkpoint 59b8d0649aa22b872d29eef53cc7eff869852f48) supersedes the older eight-path review plan; do not activate it before applicable gates. Prior statements of containment qualification are not a current measured PASS.
+- Owner now explicitly defers GM-04/02/05/06/07/03 until qualified new-build integration; the GM-first rule remains for that candidate, not for already-authorized Old Build baseline QA. Sequential old-build groups: Character/Movement, Items/Inventory/Economy, NPC/Quests/Skills/Promotion/Travel/Barber/Events; 5–6 existing cases at a time, no unqualified candidate-only features, no new IDs or duplicated tests. Audit source, DB evidence and exact location first; distinguish retained snapshot from live DB. Never guess a command, map or NPC. Record each submitted result and note by ID, exact build identity and date; preserve history. FAIL/notes require diagnosis and bounded repair, not unapproved deployment; confirm repair before PASS. On all PASS, next group after checkpoint. On all NOT_TESTED, record reason, no PASS. No repeated old GM failures.
+- Every case uses two phase fields: Old Build (exact current runtime attempt, or historical evidence explicitly labelled) and Retest on New Build. Prior historical PASS is scheduled `RETEST_ON_NEW_BUILD`, not promoted to exact Old Build PASS. Existing exact old GM FAIL attempts retained; all six GM cases deferred with `RETEST_ON_NEW_BUILD` (first acceptance on the new candidate). All new-build execution remains gated, zero exact candidate gameplay results. Previously accepted DB metadata is reusable if unchanged; mark conditional new-build revalidation rather than duplicate DB audits. No change to trust gates or unsupported startup.
+- For a running server, read-only process and listener checks first, then skip redundant Start. For a stopped server use the existing exact qualified launcher/startup path only after applicable prerequisites, followed by listener verification; never use a deployment wrapper to perform a test-only start. If qualification is missing or process/port state is inconsistent, do not force stop or bypass; defer restart. A qualified functional change uses graceful stop, verify free ports, backup, approved fix/build, exact verified startup and affected retest. Backup and commit records are maintained synchronously with actual evidence, never mark unrun PASS.
+
+### Two-phase tested-case ledger (initial historical import, no new outcomes)
+
+| Stable ID | Old Build (current / prior evidence) | Retest on New Build |
+|---|---|---|
+| STOP-01 | HISTORICAL PASS; exact attempt package UNVERIFIED | RETEST_ON_NEW_BUILD |
+| STOP-02 | HISTORICAL PASS; exact attempt package UNVERIFIED | RETEST_ON_NEW_BUILD |
+| STOP-03 | HISTORICAL PASS; exact attempt package UNVERIFIED | RETEST_ON_NEW_BUILD |
+| STOP-04 | HISTORICAL PASS; exact attempt package UNVERIFIED | RETEST_ON_NEW_BUILD |
+| STOP-05 | HISTORICAL PASS; exact attempt package UNVERIFIED | RETEST_ON_NEW_BUILD |
+| BASE-01 | HISTORICAL PASS; exact attempt package UNVERIFIED; existing readiness NOT_READY | RETEST_ON_NEW_BUILD |
+| BASE-02 | HISTORICAL PASS; exact attempt package UNVERIFIED | RETEST_ON_NEW_BUILD |
+| BASE-03 | HISTORICAL PASS; exact attempt package UNVERIFIED | RETEST_ON_NEW_BUILD |
+| BASE-04 | HISTORICAL PASS; exact attempt package UNVERIFIED | RETEST_ON_NEW_BUILD |
+| BASE-05 | HISTORICAL PASS; exact attempt package UNVERIFIED | RETEST_ON_NEW_BUILD |
+| BASE-06 | HISTORICAL PASS; exact attempt package UNVERIFIED | RETEST_ON_NEW_BUILD |
+| BASE-07 | HISTORICAL PASS; exact attempt package UNVERIFIED | RETEST_ON_NEW_BUILD |
+| BASE-08 | HISTORICAL PASS; exact attempt package UNVERIFIED | RETEST_ON_NEW_BUILD |
+| BASE-09 | HISTORICAL PASS; exact attempt package UNVERIFIED | RETEST_ON_NEW_BUILD |
+| GM-04 | FAIL (exact historical old Game/Login, owner report); DEFERRED | RETEST_ON_NEW_BUILD — first candidate acceptance |
+| GM-02 | FAIL (exact historical old Game/Login, owner report); DEFERRED | RETEST_ON_NEW_BUILD — first candidate acceptance |
+| GM-05 | FAIL (exact historical old Game/Login, owner report); DEFERRED | RETEST_ON_NEW_BUILD — first candidate acceptance |
+| GM-06 | FAIL (exact historical old Game/Login, owner report); DEFERRED | RETEST_ON_NEW_BUILD — first candidate acceptance |
+| GM-07 | FAIL (exact historical old Game/Login, owner report); DEFERRED | RETEST_ON_NEW_BUILD — first candidate acceptance |
+| GM-03 | FAIL (exact historical old Game/Login, owner report); DEFERRED | RETEST_ON_NEW_BUILD — first candidate acceptance |
+| SCHEMA-LIVE-01 | Prior DB metadata PASS; not gameplay | RETEST_ON_NEW_BUILD — conditional metadata revalidation if relevant change |
+| ACCT-LIFE-01 | Prior DB metadata PASS; not gameplay | RETEST_ON_NEW_BUILD — conditional metadata revalidation if relevant change |
+ 
+Other historical defects (AWAY-01/NPC-01/HUD-01/KEY-01/CHAT-01/MOB-01) and incomplete evidence (AWAY-02/RST-01/INV-01) remain in canonical baseline rows; new phase NOT_TESTED until actual evidence. All other canonical IDs retain existing individual readiness. No new gameplay PASS; canonical 250 active (15 mixed historical/metadata PASS, 1 UNVERIFIED, 234 NOT_READY).
+
+### OLD-CHAR-01 — Character/Movement group, opened 2026-12-06
+
+Group is a view over five existing IDs, not five new cases. Owner requested fresh exact-old-build baseline to resolve missing historical package identity and known monster symptom. Observed Ambaroski Game PID23324 (02:54:34 CET), Login PID3492 (02:54:38 CET), all three ports 5816/9959/9960 listening at 169.254.68.168, no established sessions or matching Conquer process in sampled query. Same process identity as prior exact hash readback; no rehash. Startup log current session RUNTIME_DATABASE_PASS, NATIVE_MAP_SYNC map=1002 width=824 height=824, STARTUP_PASS 01:54:39 UTC. MySQL process present, no direct live DB query or credential access. Current active source PacketHandler.cs native jump/Walk dispatch/TryTranslateNative, Map.cs ValidLocation/ValidTranslation, Player.cs Login/Save, Monster.cs AttackRange, DbPlayer.cs Map/X/Y/Health inspected read-only; current source is newer than installed executable, not proof of exact compiled behavior. Retained verified R3 recovery dump (6,613,525 bytes, prior hash 9CF0FA41625C8F0C8C4D30575F9EA8F0B4BD1F257D962E17AFB7E1ED4ABF4CC6) inspected for actual schema/catalog: characters Map/X/Y/Health/PreviousMap; cq_map 1002 TwinCity portal0 430,380; npcs UID/ID 1 at 415,351 (Name NONE; display name UNVERIFIED, visibility only); mobspawns SpawnID1 map1002 center382,456 spread15 SpawnMob1 amount10; monsterinfos ID1 Pheasant level1 attack_range1. Live row parity/spawn presence UNVERIFIED, no fresh DB audit/import. No GM commands, NPC transactions, client changes, or server restart. No old-build result yet for this group.
+
+| ID | Old Build (current group) | Retest on New Build | Location and criteria |
+|---|---|---|---|
+| BASE-01 | NOT_TESTED | RETEST_ON_NEW_BUILD | Existing character normal login/world entry; no creation/reset; TwinCity 1002 if currently there, otherwise record actual map. PASS world and controls usable, no disconnect. |
+| BASE-02 | NOT_TESTED | RETEST_ON_NEW_BUILD | TwinCity 1002 near 430,380 (navigate to accessible nearby cell); normal walk/run and short jump on clear ground, no rubber-band/disconnect. |
+| BASE-03 | NOT_TESTED | RETEST_ON_NEW_BUILD | TwinCity 1002 accessible cell near 430,380; try ordinary movement against visible solid obstacle, then move to safe cell and note coordinates, normal logout/relogin; no traversal or position loss. |
+| BASE-04 | NOT_TESTED | RETEST_ON_NEW_BUILD | TwinCity NPC ID1 at 415,351 and Pheasant spawn center382,456; visual presence only, no NPC mutation; both render with stable position. |
+| MOB-01 | NOT_TESTED (prior symptom retained) | NOT_TESTED — schedule after confirmed old fix/PASS | TwinCity Pheasant ID1 spawn center382,456; observe visible movement and ordinary low-risk combat if safe; no invisible attacker or persistent implausible distance. Exact server attack distance still needs evidence; do not infer from animation alone. |
+
+No new test-ready claim for candidate-only cases. No new duplicate/deprecated finding within this five-ID group (BASE-04 visibility and MOB-01 movement/combat are separate). User returns individual outcomes/notes; merge at next turn, retain original histories, classify full criteria not partial PASS. Group audit and startup observation are not gameplay evidence. No status counters increment.
+
+
 ## Delivery rules
 
 - Read current local governance and this register on resume. Use stable test IDs; append new tests to this same register in each functional checkpoint, not a new disconnected checklist.
@@ -915,7 +967,7 @@ Direct local readback confirms prior R3 child PID21280 and launcher PID12924 abs
 
 ### GM-INTEGRATION-01 — owner authorization and pre-integration backup (2026-12-05)
 
-Owner explicitly authorizes integration of new GM binaries with existing launcher, prior backup, and startup. Authorization received; independent technical trust/rights/containment qualification not established by permission alone. Current AGENTS.md requires both and retains Support #21716599; no new support response found. Direct local inspection confirmed zero Game/Login processes and zero listeners on 5816/9959/9960, and existing launcher source still pins previous Game/Login/Core hashes. Created local PreIntegrationBackup-20261205 with seven exact copies: launcher source and executable, old Game and Login executables, both old Core DLL copies, STATUS.md. All seven verified source/destination SHA256; six executable/source hashes match previously retained baseline. Backup receipt SHA256 081951820A7C0D94694B58AA216AE8B59588A373A99586A5AE36D7E56AACF060; backed-up STATUS SHA256 014168A3F050DEB012D3D08A777898117E79735E9E4C2DF93FE38A82F014901E. Backup PASS, process/port preflight PASS. No active binary replacement, hash repin, deployment, build, database operation, security change or Game/Login execution. RuntimeAllowed=false and Native5987LiveEnabled=false retained pending independent qualification; GM 0/6, 247 active (15 PASS, 1 UNVERIFIED, 231 NOT_READY), 1942 prior assertions unchanged. Next: resolve supported exact-artifact trust/rights/containment evidence before launcher integration and qualified startup. Do not retry or route around previously refused operations. No repeated R3 work.
+Owner explicitly authorizes integration of new GM binaries with existing launcher, prior backup, and startup. Authorization received; independent technical trust/rights/containment qualification not established by permission alone. Current AGENTS.md requires both and retains Support #21716599; no new support response found. Direct local inspection confirmed zero Game/Login processes and zero listeners on 5816/9959/9960, and existing launcher source still pins previous Game/Login/Core hashes. Created local PreIntegrationBackup-20261205 with seven exact copies: launcher source and executable, old Game and Login executables, both old Core DLL copies, STATUS.md. All seven verified source/destination SHA256; six executable/source hashes match previously retained baseline. Backup receipt SHA256 081951820A7C0D94694B58AA216AE8B59588A373A99586A5AE36D7E56AACF060; backed-up STATUS SHA256 014168A3F050DEB012D3D08A777898117E79735E9E4C2DF93FE38A82F014901E. Backup PASS, process/port preflight PASS. No active binary replacement, hash repin, deployment, build, database operation, security change or Game/Login execution. Historical candidate-specific authorization snapshot (superseded for general owner-local policy): RuntimeAllowed=false and Native5987LiveEnabled=false were recorded pending independent qualification; GM 0/6, 247 active (15 PASS, 1 UNVERIFIED, 231 NOT_READY), 1942 prior assertions unchanged. Next: resolve supported exact-artifact trust/rights/containment evidence before launcher integration and qualified startup. Do not retry or route around previously refused operations. No repeated R3 work.
 
 ### GM-INTEGRATION-01 — GnuWin32 provenance PASS, runtime gates pending (2026-12-05)
 
