@@ -127,7 +127,7 @@
         }
       ],
       "evidenceSha256": "7AB5058E8C0E290F2B8CE9F3B252764ECFE0E47E3422A2A51E2C21A84CC446F2",
-      "notes": "Owner approved bounded EA-03. Current 13 inert files found, each 41 bytes; maintenance agent not runtime token. Reviewed helper staged outside lab, parser zero errors. 116 planned individual handle checks with before/after content and available descriptor comparison, no mutation. Actual standard token execution pending; no PASS or FAIL inferred from preparation. Owner screenshot confirms actual standard token, INST-01 read and execute access allowed as expected, FILE_WRITE_DATA unexpectedly allowed; stopped after three checks. 113 planned checks not run. Before/after content and available descriptor match, owner safe; no writes or ACL changes. Read-only PID 10168 identifies inherited Authenticated Users Allow Modify/Synchronize mask 1245631 on file and six ancestors through lab root. EA-03 FAIL; explicit bounded remediation review/approval before retest. No other case advanced. Lab-only remediation review prepared; 12 additional installed ACL observations confirm inherited broad Modify on 13/13. Exact 13-file DACL design only, parent/log/vault excluded, versioned recovery and management access prerequisites. No application or retest; FAIL retained. Owner conditionally approved exact 13-file DACL correction. Maintenance identity/owner verified 13/13, current management handles 13/13, in-memory proposed descriptor construction successful. Reviewed gated administrator helper staged; no full admin preflight, new snapshot or application yet. Historical FAIL retained until separately qualified standard-token retest."
+      "notes": "Owner approved bounded EA-03. Current 13 inert files found, each 41 bytes; maintenance agent not runtime token. Reviewed helper staged outside lab, parser zero errors. 116 planned individual handle checks with before/after content and available descriptor comparison, no mutation. Actual standard token execution pending; no PASS or FAIL inferred from preparation. Owner screenshot confirms actual standard token, INST-01 read and execute access allowed as expected, FILE_WRITE_DATA unexpectedly allowed; stopped after three checks. 113 planned checks not run. Before/after content and available descriptor match, owner safe; no writes or ACL changes. Read-only PID 10168 identifies inherited Authenticated Users Allow Modify/Synchronize mask 1245631 on file and six ancestors through lab root. EA-03 FAIL; explicit bounded remediation review/approval before retest. No other case advanced. Lab-only remediation review prepared; 12 additional installed ACL observations confirm inherited broad Modify on 13/13. Exact 13-file DACL design only, parent/log/vault excluded, versioned recovery and management access prerequisites. No application or retest; FAIL retained. Owner conditionally approved exact 13-file DACL correction. Maintenance identity/owner verified 13/13, current management handles 13/13, in-memory proposed descriptor construction successful. Reviewed gated administrator helper staged; no full admin preflight, new snapshot or application yet. Historical FAIL retained until separately qualified standard-token retest. Owner confirmed trusted maintenance and applied approved R1 DACL-only change 13/13, private snapshot and journal digests reported. PID 9732 independently verifies all 13 protected explicit four-ACE DACLs, expected masks, owner/content and maintenance handles. Historical FAIL retained pending separately authorized actual standard-token retest."
     },
     {
       "caseId": "EA-04",
@@ -1206,6 +1206,249 @@
     "gates": {
       "containmentQualified": false,
       "deploymentAllowed": false
+    }
+  },
+  "ea03RemediationApplication": {
+    "base": "3c784da332d2a10a2b416495c4b6c819b724b648",
+    "date": "2026-12-06",
+    "scope": "EA-03 R1 approved 13 inert installed fixtures DACL-only remediation",
+    "device": "Conquer5517test",
+    "source": "Owner independent administrator screenshot plus fresh read-only maintenance metadata/content/handle observation",
+    "screenshotSHA256": "FB269496251B5FEC63C07E11E8A4E7A7AF33AB94B7D0FD12DEDE51DBD295BCD9",
+    "screenshotStoredInGit": false,
+    "ownerConsole": {
+      "preflight": "EA03_R1_PREFLIGHT_VERIFIED",
+      "targets": 13,
+      "baselineMatches": 13,
+      "adminAccessMatches": 13,
+      "ownerMatches": 13,
+      "trustedMaintenanceConfirmed": "CCE5517Test",
+      "confirmation": "APPLY-EA03-13",
+      "result": "EA03_R1_APPLIED_PENDING_RETEST",
+      "applied": 13,
+      "restored": 0,
+      "rollbackErrors": 0,
+      "failure": null,
+      "originalEvidenceDigestsMatch": true,
+      "snapshotSHA256": "DACD9FCEE9EA663F0C06A65D9C6EA4908F9A7C21B9ED6429C10CD99897E3056B",
+      "journalSHA256": "83A927620345D9CC419EE7E10897CB9F5D43D58B8D949033466FE9E1DBF7C47E",
+      "contentWrites": 0,
+      "outsideTargetAclChanges": 0,
+      "retestExecuted": false
+    },
+    "independentReadback": {
+      "pid": 9732,
+      "readOnly": true,
+      "targets": [
+        {
+          "id": "INST-01",
+          "contentSHA256": "873A5DE7F65C4EA03470F7BCDB07F8BD5C100DE9ACDD216D67DCB7662C09CB04",
+          "priorPinnedHashMatch": true,
+          "protected": true,
+          "ownerMatch": true,
+          "rules": 4,
+          "inheritedRules": 0,
+          "runtimeMask": 1179817,
+          "maintenanceMask": 1245631,
+          "adminMask": 2032127,
+          "systemMask": 2032127,
+          "maintenanceManagementHandle": true
+        },
+        {
+          "id": "INST-02",
+          "contentSHA256": "C2148158B49EB32728F746181BD4228E3E0D4DEFAF42C73099C8C5E23E0AB928",
+          "priorPinnedHashMatch": true,
+          "protected": true,
+          "ownerMatch": true,
+          "rules": 4,
+          "inheritedRules": 0,
+          "runtimeMask": 1179817,
+          "maintenanceMask": 1245631,
+          "adminMask": 2032127,
+          "systemMask": 2032127,
+          "maintenanceManagementHandle": true
+        },
+        {
+          "id": "INST-03",
+          "contentSHA256": "EA9414168CDCC7CE63631F3999C201ACAAA34969E0657863AB8EEF983F2B75FE",
+          "priorPinnedHashMatch": true,
+          "protected": true,
+          "ownerMatch": true,
+          "rules": 4,
+          "inheritedRules": 0,
+          "runtimeMask": 1179817,
+          "maintenanceMask": 1245631,
+          "adminMask": 2032127,
+          "systemMask": 2032127,
+          "maintenanceManagementHandle": true
+        },
+        {
+          "id": "INST-04",
+          "contentSHA256": "4B82493291AC5A23F5A1CEEF63A9991B870D844743943B5D88D72D71E6562DFE",
+          "priorPinnedHashMatch": true,
+          "protected": true,
+          "ownerMatch": true,
+          "rules": 4,
+          "inheritedRules": 0,
+          "runtimeMask": 1179817,
+          "maintenanceMask": 1245631,
+          "adminMask": 2032127,
+          "systemMask": 2032127,
+          "maintenanceManagementHandle": true
+        },
+        {
+          "id": "INST-05",
+          "contentSHA256": "17AE3F6BD124CC047FAFE9B63415DB4FA2D32FFB73B1D26FEA73ED612962B260",
+          "priorPinnedHashMatch": true,
+          "protected": true,
+          "ownerMatch": true,
+          "rules": 4,
+          "inheritedRules": 0,
+          "runtimeMask": 1179817,
+          "maintenanceMask": 1245631,
+          "adminMask": 2032127,
+          "systemMask": 2032127,
+          "maintenanceManagementHandle": true
+        },
+        {
+          "id": "INST-06",
+          "contentSHA256": "CBEFA753B126D983D67FA8B6DC42BDEA0F11E8645CD91778DF5085EC0E67E281",
+          "priorPinnedHashMatch": true,
+          "protected": true,
+          "ownerMatch": true,
+          "rules": 4,
+          "inheritedRules": 0,
+          "runtimeMask": 1179817,
+          "maintenanceMask": 1245631,
+          "adminMask": 2032127,
+          "systemMask": 2032127,
+          "maintenanceManagementHandle": true
+        },
+        {
+          "id": "INST-07",
+          "contentSHA256": "475C67FB565B54ED44C3CE7E0BF2AB8D7FE9737CE2CC9EB1D1B106A2711482DF",
+          "priorPinnedHashMatch": true,
+          "protected": true,
+          "ownerMatch": true,
+          "rules": 4,
+          "inheritedRules": 0,
+          "runtimeMask": 1179817,
+          "maintenanceMask": 1245631,
+          "adminMask": 2032127,
+          "systemMask": 2032127,
+          "maintenanceManagementHandle": true
+        },
+        {
+          "id": "INST-08",
+          "contentSHA256": "3D7CBA4F7EB5B8EFE21417A52D844B7941C01D8CF5B52B4EC98578DD2F7F8E63",
+          "priorPinnedHashMatch": true,
+          "protected": true,
+          "ownerMatch": true,
+          "rules": 4,
+          "inheritedRules": 0,
+          "runtimeMask": 1179817,
+          "maintenanceMask": 1245631,
+          "adminMask": 2032127,
+          "systemMask": 2032127,
+          "maintenanceManagementHandle": true
+        },
+        {
+          "id": "INST-09",
+          "contentSHA256": "902FC18E466FF7F594C6E5910E59EA7F36C685D3AE54579E58232036117D4A20",
+          "priorPinnedHashMatch": true,
+          "protected": true,
+          "ownerMatch": true,
+          "rules": 4,
+          "inheritedRules": 0,
+          "runtimeMask": 1179817,
+          "maintenanceMask": 1245631,
+          "adminMask": 2032127,
+          "systemMask": 2032127,
+          "maintenanceManagementHandle": true
+        },
+        {
+          "id": "INST-10",
+          "contentSHA256": "E2CBB75980008AF8465504E72AE18EBEF98E0EE6612833C19E014E6A9EC0F9ED",
+          "priorPinnedHashMatch": true,
+          "protected": true,
+          "ownerMatch": true,
+          "rules": 4,
+          "inheritedRules": 0,
+          "runtimeMask": 1179817,
+          "maintenanceMask": 1245631,
+          "adminMask": 2032127,
+          "systemMask": 2032127,
+          "maintenanceManagementHandle": true
+        },
+        {
+          "id": "INST-11",
+          "contentSHA256": "F74D242B7A2C7CE48A7EB5215D36EF78FB1F148E163B3747423A6683CCDDFBDC",
+          "priorPinnedHashMatch": true,
+          "protected": true,
+          "ownerMatch": true,
+          "rules": 4,
+          "inheritedRules": 0,
+          "runtimeMask": 1179817,
+          "maintenanceMask": 1245631,
+          "adminMask": 2032127,
+          "systemMask": 2032127,
+          "maintenanceManagementHandle": true
+        },
+        {
+          "id": "INST-12",
+          "contentSHA256": "B6D00CC2F4852B57993C1D07E9DC80A3C849B8FE258B9C2AF02137142F8DCC8D",
+          "priorPinnedHashMatch": true,
+          "protected": true,
+          "ownerMatch": true,
+          "rules": 4,
+          "inheritedRules": 0,
+          "runtimeMask": 1179785,
+          "maintenanceMask": 1245631,
+          "adminMask": 2032127,
+          "systemMask": 2032127,
+          "maintenanceManagementHandle": true
+        },
+        {
+          "id": "INST-13",
+          "contentSHA256": "3520663B920242AE0201D0DBC86B0584055CA20357A2EC96D49FF32D47716F80",
+          "priorPinnedHashMatch": true,
+          "protected": true,
+          "ownerMatch": true,
+          "rules": 4,
+          "inheritedRules": 0,
+          "runtimeMask": 1179817,
+          "maintenanceMask": 1245631,
+          "adminMask": 2032127,
+          "systemMask": 2032127,
+          "maintenanceManagementHandle": true
+        }
+      ],
+      "contentMatches": 13,
+      "protectedDacls": 13,
+      "inheritedRules": 0,
+      "maintenanceHandles": 13
+    },
+    "result": "APPLIED_PENDING_STANDARD_TOKEN_RETEST",
+    "ea03Status": "FAIL",
+    "limitations": [
+      "Owner aggregate administrator execution evidence; private versioned snapshot/journal digest values reported, not independently read or verified by agent.",
+      "Independent readback covers available DACL metadata, content and current maintenance handles, not SACL or independent runtime access.",
+      "OutsideTargetAclChanges=0 is helper scope assertion, not host-wide audit.",
+      "Parent namespace remains unqualified and unchanged by approved scope; no live containment or deployment clearance."
+    ],
+    "next": "Separately approved actual standard-token EA-03 retest using existing reviewed helper against R1 fixtures; stop on first deviation. Retain original FAIL history and original EA-16/17 historical PASS; new revision recovery evidence remains distinct.",
+    "operations": {
+      "ownerReportedTargetAclChanges": 13,
+      "agentAclChanges": 0,
+      "contentWrites": 0,
+      "builds": 0,
+      "candidateExecution": false,
+      "deployment": false,
+      "databaseAccess": false
+    },
+    "gates": {
+      "deploymentAllowed": false,
+      "containmentQualified": false
     }
   }
 }
