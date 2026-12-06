@@ -1,0 +1,28 @@
+{
+  "base": "672c713db788ced223827622673b1cda40ccbc63",
+  "date": "2026-12-06",
+  "device": "Conquer5517test",
+  "agent": {
+    "pid": 768,
+    "administrator": false,
+    "session": 1,
+    "ownRecoveryVaultExists": false,
+    "initialProbePid": 6240,
+    "initialProbeResult": "PowerShell parser error caused by nested variable expansion; corrected read-only probe"
+  },
+  "screenshotDigestRechecked": true,
+  "screenshotSHA256": "8E97DE557AD7F7BC3F5A02984B87F673E52AEC97E0F289FFB4C14493BBEF3CB7",
+  "journalRead": false,
+  "journalExpectedSHA256": "A0B9FABEE7FA24A62B3A1A18CF63F9965E3F49A0E70CA4B047583EADA752EEC4",
+  "reviewSource": "checkpoints/albetros/2026-12-06/effective-access-qualification-preparation/EA17.FinalJournalVerification.review.txt",
+  "verificationExecuted": false,
+  "result": "NOT_READY",
+  "disposition": "DEFERRED TO LOCAL EXECUTION",
+  "reason": "Independent administrator's private recovery vault unavailable in non-elevated agent profile; no elevation or access bypass attempted.",
+  "next": "Run reviewed read-only verification in the existing independent administrator console; return redacted summary only. Do not rerun recovery drill.",
+  "writesToLab": 0,
+  "aclChanges": 0,
+  "builds": 0,
+  "candidateExecution": false,
+  "deployment": false
+}

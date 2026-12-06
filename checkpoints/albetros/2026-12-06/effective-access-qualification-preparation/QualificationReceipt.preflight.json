@@ -226,7 +226,7 @@
         }
       ],
       "evidenceSha256": "8E97DE557AD7F7BC3F5A02984B87F673E52AEC97E0F289FFB4C14493BBEF3CB7",
-      "notes": "Explicit bounded owner approval received for lab-only EA-17. Reviewed helper staged and parser validated, not executed. Maintenance agent non-elevated (PID 8852); independent elevated administrator execution required. Two exact synthetic files INST-01/02, preflight baseline descriptor/content/file ID/link checks, durable private intent journal, deliberate DACL deny WriteData and inert content append, reverse finally restoration, exact full binary/SDDL/content comparison and administrator read/write handle proof. No original EA-16 baseline/journal mutation. No result inferred from parse. Owner supplied successful aggregate recovery drill result. Independent fixture content readback matches both pinned values. No rerun; private complete journal and redacted admin evidence review pending before canonical PASS."
+      "notes": "Explicit bounded owner approval received for lab-only EA-17. Reviewed helper staged and parser validated, not executed. Maintenance agent non-elevated (PID 8852); independent elevated administrator execution required. Two exact synthetic files INST-01/02, preflight baseline descriptor/content/file ID/link checks, durable private intent journal, deliberate DACL deny WriteData and inert content append, reverse finally restoration, exact full binary/SDDL/content comparison and administrator read/write handle proof. No original EA-16 baseline/journal mutation. No result inferred from parse. Owner supplied successful aggregate recovery drill result. Independent fixture content readback matches both pinned values. No rerun; private complete journal and redacted admin evidence review pending before canonical PASS. Final journal review: non-elevated guest agent PID 768 has no recovery vault in own profile. Actual private journal not read. Read-only verification source prepared for independent administrator; no execution result inferred. Screenshot hash independently rechecked. No repeated drill."
     },
     {
       "caseId": "EA-18",
@@ -771,5 +771,33 @@
       "deployment": false,
       "databaseAccess": false
     }
+  },
+  "ea17FinalJournalReview": {
+    "base": "672c713db788ced223827622673b1cda40ccbc63",
+    "date": "2026-12-06",
+    "device": "Conquer5517test",
+    "agent": {
+      "pid": 768,
+      "administrator": false,
+      "session": 1,
+      "ownRecoveryVaultExists": false,
+      "initialProbePid": 6240,
+      "initialProbeResult": "PowerShell parser error caused by nested variable expansion; corrected read-only probe"
+    },
+    "screenshotDigestRechecked": true,
+    "screenshotSHA256": "8E97DE557AD7F7BC3F5A02984B87F673E52AEC97E0F289FFB4C14493BBEF3CB7",
+    "journalRead": false,
+    "journalExpectedSHA256": "A0B9FABEE7FA24A62B3A1A18CF63F9965E3F49A0E70CA4B047583EADA752EEC4",
+    "reviewSource": "checkpoints/albetros/2026-12-06/effective-access-qualification-preparation/EA17.FinalJournalVerification.review.txt",
+    "verificationExecuted": false,
+    "result": "NOT_READY",
+    "disposition": "DEFERRED TO LOCAL EXECUTION",
+    "reason": "Independent administrator's private recovery vault unavailable in non-elevated agent profile; no elevation or access bypass attempted.",
+    "next": "Run reviewed read-only verification in the existing independent administrator console; return redacted summary only. Do not rerun recovery drill.",
+    "writesToLab": 0,
+    "aclChanges": 0,
+    "builds": 0,
+    "candidateExecution": false,
+    "deployment": false
   }
 }

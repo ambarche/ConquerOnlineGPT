@@ -1,0 +1,42 @@
+& {
+$ErrorActionPreference='Stop'
+function Check($ok,[string]$label) { if (!$ok) { throw $label } }
+function Hash($p) { (Get-FileHash -LiteralPath $p -Algorithm SHA256).Hash }
+$id=[Security.Principal.WindowsIdentity]::GetCurrent()
+$p=[Security.Principal.WindowsPrincipal]::new($id)
+Check ($p.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) 'ADMIN_REQUIRED'
+$v=Join-Path $env:USERPROFILE 'CE-EA16-Recovery-20261206'
+$bp=Join-Path $v 'Baseline.json'
+$jp=Join-Path $v 'Journal.json'
+$dp=Join-Path $v 'EA17-Drill.jsonl'
+$bh='E7D7F8F709E6E068CDD6D884298186FB1D99236FFE1BE59164C774EE9DBF96C9'
+$jh='89FF9328C0346052E7FA3908023689EE115B01C2B0F6A078D34D4C151D569131'
+$dh='A0B9FABEE7FA24A62B3A1A18CF63F9965E3F49A0E70CA4B047583EADA752EEC4'
+Check (((Hash $bp) -eq $bh) -and ((Hash $jp) -eq $jh) -and ((Hash $dp) -eq $dh)) 'DIGEST_MISMATCH'
+$b=Get-Content -LiteralPath $bp -Raw|ConvertFrom-Json
+$root='C:\CE-EA-Lab-20261206'
+Check ($b.Root -ieq $root -and $b.AdminSid -eq $id.User.Value -and $b.RuntimeSid -ne $id.User.Value -and $b.AuditMissing -eq 0) 'BASELINE_SCOPE_MISMATCH'
+$e=@(Get-Content -LiteralPath $dp|ForEach-Object { $_|ConvertFrom-Json -ErrorAction Stop })
+Check ($e.Count -eq 8 -and ($e.Event -join ',') -ceq 'BEGIN,INTENT,CHANGED,INTENT,CHANGED,RESTORED,RESTORED,END') 'EVENT_SEQUENCE_MISMATCH'
+Check ($e[0].BaselineSHA256 -eq $bh -and $e[0].OriginalJournalSHA256 -eq $jh -and ($e[0].Targets -join ',') -ceq 'INST-01,INST-02') 'BEGIN_MISMATCH'
+$end=$e[7]
+Check ($end.Result -ceq 'DRILL_COMPLETE_PENDING_REVIEW' -and $end.Changed -eq 2 -and $end.Restored -eq 2 -and @($end.Errors|Where-Object {$_ -ne $null}).Count -eq 0 -and ($end.ReverseOrder -join ',') -ceq 'INST-02,INST-01' -and $end.BaselineMatch -eq $true -and $end.OriginalJournalMatch -eq $true) 'END_MISMATCH'
+$rels=@('Runtime\Albetros1.1 source\Albetros.Game\bin\Debug\Albetros.Core.dll.fixture','Runtime\Albetros1.1 source\Albetros.Game\bin\Debug\Albetros.Encryption.dll.fixture')
+for ($i=0;$i -lt 2;$i++) {
+  $f='INST-0'+($i+1); $intent=$e[(1+2*$i)]; $change=$e[(2+2*$i)]; $restore=$e[(6-$i)]
+  $rows=@($b.Rows|Where-Object {$_.RelativePath -ieq $rels[$i]})
+  Check ($rows.Count -eq 1) 'BASELINE_ROW_MISMATCH'
+  $r=$rows[0]; $path=Join-Path $root $rels[$i]
+  Check ($intent.Fixture -ceq $f -and $change.Fixture -ceq $f -and $restore.Fixture -ceq $f -and $intent.RelativePath -ieq $rels[$i] -and $intent.FileIdentity -ceq $r.FileIdentity -and $intent.DescriptorBase64 -ceq $r.DescriptorBase64 -and $intent.ContentSHA256 -eq $r.ContentSHA256) 'INTENT_MISMATCH'
+  $h=[Security.Cryptography.SHA256]::Create()
+  try {$original=[Convert]::FromBase64String($intent.OriginalBytes); $originalHash=[BitConverter]::ToString($h.ComputeHash($original)).Replace('-',''); $marked=[byte[]]($original+[Text.Encoding]::UTF8.GetBytes(' EA17 inert drill marker')); $markedHash=[BitConverter]::ToString($h.ComputeHash($marked)).Replace('-','')} finally {$h.Dispose()}
+  Check ($originalHash -eq $r.ContentSHA256 -and $change.ChangedContentSHA256 -eq $markedHash -and $change.ChangedDescriptorBase64 -and $change.ChangedDescriptorBase64 -cne $r.DescriptorBase64) 'CHANGE_MISMATCH'
+  Check ($restore.ExactDescriptorMatch -eq $true -and $restore.FileIdentityMatch -eq $true -and $restore.AdminReadWriteHandle -eq $true -and $restore.ContentSHA256 -eq $r.ContentSHA256) 'RESTORE_RECORD_MISMATCH'
+  $a=Get-Acl -LiteralPath $path -Audit
+  Check (([Convert]::ToBase64String($a.GetSecurityDescriptorBinaryForm())) -ceq $r.DescriptorBase64 -and $a.GetSecurityDescriptorSddlForm([Security.AccessControl.AccessControlSections]::All) -ceq $r.Sddl -and (Hash $path) -eq $r.ContentSHA256) 'CURRENT_RESTORE_MISMATCH'
+  $fid=(& fsutil file queryfileid $path 2>&1)-join ' '
+  Check ($LASTEXITCODE -eq 0 -and $fid -ceq $r.FileIdentity) 'FILE_ID_MISMATCH'
+}
+Check (((Hash $bp) -eq $bh) -and ((Hash $jp) -eq $jh) -and ((Hash $dp) -eq $dh)) 'POST_READ_DIGEST_MISMATCH'
+[pscustomobject]@{Result='EA17_JOURNAL_VERIFIED';JournalSHA256=$dh;Events=$e.Count;IntentMatches=2;ChangeMatches=2;RestoreMatches=2;CurrentDescriptorMatches=2;CurrentContentMatches=2;FileIdentityMatches=2;ReverseOrder='INST-02,INST-01';BaselineDigestMatch=$true;OriginalJournalDigestMatch=$true;RecordedAdminReadWriteHandles=2;Unexpected=0;Writes=0}|Format-List
+}
