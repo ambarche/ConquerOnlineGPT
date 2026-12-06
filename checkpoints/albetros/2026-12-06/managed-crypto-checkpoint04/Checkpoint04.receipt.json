@@ -1,0 +1,613 @@
+{
+    "base":  "95cfa305156b38399f687a6d5b537fb94c4ed79f",
+    "build":  {
+                  "value":  [
+                                {
+                                    "role":  "Encryption",
+                                    "exit":  0,
+                                    "outputPresent":  true,
+                                    "sha256":  "1D628CEC8CB2D08B7623A8F0D330B67097CA1DA573D283F24E718DF80E1752F7",
+                                    "logSha256":  "09D19E41D6E49177A62A730E8CE75C6073F726F41FA3ACC165355052555CD8EC",
+                                    "warnings":  0
+                                },
+                                {
+                                    "role":  "Game",
+                                    "exit":  0,
+                                    "outputPresent":  true,
+                                    "sha256":  "7645C88A01043A0B72DF2B19A2F5F1F40D1441CC126DB48868FC506CA6E1A7C6",
+                                    "logSha256":  "A9B43203E97600150B1172FBB833524CA284E449633830E99BC79DB5FA2242D9",
+                                    "warnings":  4
+                                },
+                                {
+                                    "role":  "Login",
+                                    "exit":  0,
+                                    "outputPresent":  true,
+                                    "sha256":  "27A98025C30C7FD9897CDE8194F10666ADF418702BF431560542E5C85152B5A2",
+                                    "logSha256":  "09D19E41D6E49177A62A730E8CE75C6073F726F41FA3ACC165355052555CD8EC",
+                                    "warnings":  0
+                                }
+                            ],
+                  "Count":  3
+              },
+    "coreReused":  "f3e0f75a7bad40dbb935d43a46ef7bde55872afbafea15249b7631441b485d37",
+    "inputRecords":  208,
+    "compilerSha256":  "CF32CB7E8E5691B962E1B6F92B03D87409DD9E7AFBED71C5BF77B8203CC56EE1",
+    "buildInputsSha256":  "1328644C5A680968937268C89D05025F1BFA429A7592E19C7534606CE6EEA77A",
+    "inputLedgerSha256":  "33DE103C7E104DBCDC9326A5FC5D222DE4A6DF4FFB0FFBF751B77E192B21A700",
+    "closureSha256":  "326320F049727C29ACE4E3214CE5BB6D05EF4D1FE76C0EBFA735ECBAB9A4A8BD",
+    "edgesSha256":  "E9A75380126D286E65FE007439A81551405D3B002ABECA90918DF376A9FEBF47",
+    "metadataAuditSourceSha256":  "C56E4EEC301D26B0C3FBF04824898081CE3D6CFC45740339BD68527F8B9C3D42",
+    "stats":  [
+                  {
+                      "role":  "Game",
+                      "images":  26,
+                      "edges":  128,
+                      "exact":  94,
+                      "redirect":  13,
+                      "frameworkPolicyUnverified":  21,
+                      "missing":  0,
+                      "configSha256":  "4cf8add051822226e6750f3630bbaa48403530e97f6d79728ca47deb0b2f2b2c"
+                  },
+                  {
+                      "role":  "Login",
+                      "images":  27,
+                      "edges":  137,
+                      "exact":  103,
+                      "redirect":  13,
+                      "frameworkPolicyUnverified":  21,
+                      "missing":  0,
+                      "configSha256":  "4cf8add051822226e6750f3630bbaa48403530e97f6d79728ca47deb0b2f2b2c"
+                  }
+              ],
+    "checks":  [
+                   {
+                       "name":  "integrated three build exit codes zero",
+                       "pass":  true
+                   },
+                   {
+                       "name":  "candidate build hash Encryption",
+                       "pass":  true
+                   },
+                   {
+                       "name":  "candidate build hash Game",
+                       "pass":  true
+                   },
+                   {
+                       "name":  "candidate build hash Login",
+                       "pass":  true
+                   },
+                   {
+                       "name":  "unchanged exact reused Core",
+                       "pass":  true
+                   },
+                   {
+                       "name":  "Encryption AssemblyRef only mscorlib",
+                       "pass":  true
+                   },
+                   {
+                       "name":  "Encryption no native module refs",
+                       "pass":  true
+                   },
+                   {
+                       "name":  "candidate PE imports CLR only; no delay imports",
+                       "pass":  true
+                   },
+                   {
+                       "name":  "Game Login x86 required",
+                       "pass":  true
+                   },
+                   {
+                       "name":  "Encryption Core IL-only AnyCPU",
+                       "pass":  true
+                   },
+                   {
+                       "name":  "single CAST primitive definition",
+                       "pass":  true
+                   },
+                   {
+                       "name":  "single LegacyRandom owner",
+                       "pass":  true
+                   },
+                   {
+                       "name":  "Game CFB64 shared member ref",
+                       "pass":  true
+                   },
+                   {
+                       "name":  "Game legacy owner constructor and IV member refs",
+                       "pass":  true
+                   },
+                   {
+                       "name":  "Login managed seed and RC5/password member refs",
+                       "pass":  true
+                   },
+                   {
+                       "name":  "Game retains managed DH BouncyCastle reference",
+                       "pass":  true
+                   },
+                   {
+                       "name":  "Core still has native OS CRT imports",
+                       "pass":  true
+                   },
+                   {
+                       "name":  "Game no missing or nonframework identity/version mismatch",
+                       "pass":  true
+                   },
+                   {
+                       "name":  "Game no removed legacy crypto managed dependency",
+                       "pass":  true
+                   },
+                   {
+                       "name":  "Game no reachable native OpenSSL import",
+                       "pass":  true
+                   },
+                   {
+                       "name":  "Game candidate Encryption identity binding",
+                       "pass":  true
+                   },
+                   {
+                       "name":  "Login no missing or nonframework identity/version mismatch",
+                       "pass":  true
+                   },
+                   {
+                       "name":  "Login no removed legacy crypto managed dependency",
+                       "pass":  true
+                   },
+                   {
+                       "name":  "Login no reachable native OpenSSL import",
+                       "pass":  true
+                   },
+                   {
+                       "name":  "Login candidate Encryption identity binding",
+                       "pass":  true
+                   },
+                   {
+                       "name":  "selected third-party copies match compiler input hashes",
+                       "pass":  true
+                   },
+                   {
+                       "name":  "actual Game Native5987 gate string retained",
+                       "pass":  true
+                   },
+                   {
+                       "name":  "actual Login Native5987 gate and close branch retained",
+                       "pass":  true
+                   },
+                   {
+                       "name":  "installed artifacts unchanged",
+                       "pass":  true
+                   },
+                   {
+                       "name":  "installed backups exact",
+                       "pass":  true
+                   },
+                   {
+                       "name":  "pinned copied inputs unchanged",
+                       "pass":  true
+                   }
+               ],
+    "compileToInstalledHashComparisons":  [
+                                              {
+                                                  "role":  "Game",
+                                                  "name":  "BouncyCastle.Cryptography",
+                                                  "matchesCompilerHash":  true,
+                                                  "sha256":  "d9a58c84baa55a12684cd2381bca03c8f2a9cbae21a6bf1e9ebd65f495629721"
+                                              },
+                                              {
+                                                  "role":  "Game",
+                                                  "name":  "MySqlHandler",
+                                                  "matchesCompilerHash":  true,
+                                                  "sha256":  "5f4a5faf8dec0b676da0a6162f928b0edaee5480c3ae6570aa2a321b51da3903"
+                                              },
+                                              {
+                                                  "role":  "Game",
+                                                  "name":  "MySql.Data",
+                                                  "matchesCompilerHash":  true,
+                                                  "sha256":  "5a2b1859c64f4db13705705e97f8437556c354a1c5ffd58a1cafbcb56b22f347"
+                                              },
+                                              {
+                                                  "role":  "Game",
+                                                  "name":  "Microsoft.Scripting",
+                                                  "matchesCompilerHash":  true,
+                                                  "sha256":  "5a862a2db36535c8f56ced13af42fcc35cb6dba18a48f477c6822c4a21f84d4e"
+                                              },
+                                              {
+                                                  "role":  "Game",
+                                                  "name":  "DMapLoader",
+                                                  "matchesCompilerHash":  true,
+                                                  "sha256":  "0956f4362a47eb447cb043e898c64cf8e3bbe36c91c346a584a8059ff5efefb2"
+                                              },
+                                              {
+                                                  "role":  "Game",
+                                                  "name":  "IronPython",
+                                                  "matchesCompilerHash":  true,
+                                                  "sha256":  "65e1568769dae6fbf9f9ca5b47f255f16838afca90baf1449646c8b98aa45cfd"
+                                              },
+                                              {
+                                                  "role":  "Game",
+                                                  "name":  "NHibernate",
+                                                  "matchesCompilerHash":  true,
+                                                  "sha256":  "02bd62e230056df895a9dc0cc278a4ff5c9d226ca4ad713ae3d8035c4dbdc533"
+                                              },
+                                              {
+                                                  "role":  "Game",
+                                                  "name":  "Iesi.Collections",
+                                                  "matchesCompilerHash":  true,
+                                                  "sha256":  "208fb2c3a3abb333f52c4916df808867667054bdb8913cc6c0b93f9175040229"
+                                              },
+                                              {
+                                                  "role":  "Login",
+                                                  "name":  "MySqlHandler",
+                                                  "matchesCompilerHash":  true,
+                                                  "sha256":  "5f4a5faf8dec0b676da0a6162f928b0edaee5480c3ae6570aa2a321b51da3903"
+                                              },
+                                              {
+                                                  "role":  "Login",
+                                                  "name":  "NHibernate",
+                                                  "matchesCompilerHash":  true,
+                                                  "sha256":  "02bd62e230056df895a9dc0cc278a4ff5c9d226ca4ad713ae3d8035c4dbdc533"
+                                              },
+                                              {
+                                                  "role":  "Login",
+                                                  "name":  "MySql.Data",
+                                                  "matchesCompilerHash":  true,
+                                                  "sha256":  "5a2b1859c64f4db13705705e97f8437556c354a1c5ffd58a1cafbcb56b22f347"
+                                              },
+                                              {
+                                                  "role":  "Login",
+                                                  "name":  "BouncyCastle.Cryptography",
+                                                  "matchesCompilerHash":  true,
+                                                  "sha256":  "d9a58c84baa55a12684cd2381bca03c8f2a9cbae21a6bf1e9ebd65f495629721"
+                                              },
+                                              {
+                                                  "role":  "Login",
+                                                  "name":  "Microsoft.Scripting",
+                                                  "matchesCompilerHash":  true,
+                                                  "sha256":  "5a862a2db36535c8f56ced13af42fcc35cb6dba18a48f477c6822c4a21f84d4e"
+                                              },
+                                              {
+                                                  "role":  "Login",
+                                                  "name":  "DMapLoader",
+                                                  "matchesCompilerHash":  true,
+                                                  "sha256":  "0956f4362a47eb447cb043e898c64cf8e3bbe36c91c346a584a8059ff5efefb2"
+                                              },
+                                              {
+                                                  "role":  "Login",
+                                                  "name":  "IronPython",
+                                                  "matchesCompilerHash":  true,
+                                                  "sha256":  "65e1568769dae6fbf9f9ca5b47f255f16838afca90baf1449646c8b98aa45cfd"
+                                              },
+                                              {
+                                                  "role":  "Login",
+                                                  "name":  "Iesi.Collections",
+                                                  "matchesCompilerHash":  true,
+                                                  "sha256":  "208fb2c3a3abb333f52c4916df808867667054bdb8913cc6c0b93f9175040229"
+                                              }
+                                          ],
+    "candidateMetadata":  [
+                              {
+                                  "name":  "Albetros.Core",
+                                  "version":  "1.0.0.0",
+                                  "sha256":  "f3e0f75a7bad40dbb935d43a46ef7bde55872afbafea15249b7631441b485d37",
+                                  "machine":  "I386",
+                                  "corFlags":  "ILOnly",
+                                  "refs":  [
+                                               "mscorlib",
+                                               "System.Core",
+                                               "System",
+                                               "NHibernate",
+                                               "System.Data"
+                                           ],
+                                  "modules":  [
+                                                  "C:\\Windows\\system32\\msvcrt.dll",
+                                                  "kernel32.dll",
+                                                  "winmm.dll",
+                                                  "msvcrt.dll"
+                                              ],
+                                  "peImports":  [
+                                                    "mscoree.dll"
+                                                ],
+                                  "delayImports":  [
+
+                                                   ],
+                                  "cryptoMemberRefs":  [
+
+                                                       ],
+                                  "cryptoTypes":  [
+
+                                                  ]
+                              },
+                              {
+                                  "name":  "Albetros.Encryption",
+                                  "version":  "1.0.0.0",
+                                  "sha256":  "1d628cec8cb2d08b7623a8f0d330b67097ca1da573d283f24e718df80e1752f7",
+                                  "machine":  "I386",
+                                  "corFlags":  "ILOnly",
+                                  "refs":  [
+                                               "mscorlib"
+                                           ],
+                                  "modules":  [
+
+                                              ],
+                                  "peImports":  [
+                                                    "mscoree.dll"
+                                                ],
+                                  "delayImports":  [
+
+                                                   ],
+                                  "cryptoMemberRefs":  [
+
+                                                       ],
+                                  "cryptoTypes":  [
+                                                      "Canyon.Network.Security.BouncyCastle.Cast5Profile",
+                                                      "Canyon.Network.Security.BouncyCastle.Cast5Engine",
+                                                      "Albetros.Encryption.GameCryptography",
+                                                      "Albetros.Encryption.ConquerPasswordCryptographer",
+                                                      "Albetros.Encryption.LegacyRandom",
+                                                      "Albetros.Encryption.RC5"
+                                                  ]
+                              },
+                              {
+                                  "name":  "Albetros.Game",
+                                  "version":  "1.0.0.0",
+                                  "sha256":  "7645c88a01043a0b72df2b19a2f5f1f40d1441cc126db48868fc506ca6e1a7c6",
+                                  "machine":  "I386",
+                                  "corFlags":  "ILOnly, Requires32Bit",
+                                  "refs":  [
+                                               "mscorlib",
+                                               "BouncyCastle.Cryptography",
+                                               "Albetros.Encryption",
+                                               "MySqlHandler",
+                                               "System.Data",
+                                               "MySql.Data",
+                                               "System.Core",
+                                               "Albetros.Core",
+                                               "Microsoft.Scripting",
+                                               "System",
+                                               "DMapLoader",
+                                               "System.Drawing",
+                                               "System.Windows.Forms",
+                                               "Microsoft.CSharp",
+                                               "IronPython"
+                                           ],
+                                  "modules":  [
+
+                                              ],
+                                  "peImports":  [
+                                                    "mscoree.dll"
+                                                ],
+                                  "delayImports":  [
+
+                                                   ],
+                                  "cryptoMemberRefs":  [
+                                                           "Albetros.Encryption.GameCryptography::.ctor",
+                                                           "Albetros.Encryption.GameCryptography::Decrypt",
+                                                           "Albetros.Encryption.GameCryptography::Encrypt",
+                                                           "Albetros.Encryption.GameCryptography::SetIvs",
+                                                           "Albetros.Encryption.GameCryptography::SetKey",
+                                                           "Canyon.Network.Security.BouncyCastle.Cast5Engine::.ctor",
+                                                           "Canyon.Network.Security.BouncyCastle.Cast5Engine::Clear",
+                                                           "Canyon.Network.Security.BouncyCastle.Cast5Engine::SetKey",
+                                                           "Canyon.Network.Security.BouncyCastle.Cast5Engine::TransformCfb64"
+                                                       ],
+                                  "cryptoTypes":  [
+
+                                                  ]
+                              },
+                              {
+                                  "name":  "Albetros.Login",
+                                  "version":  "1.0.0.0",
+                                  "sha256":  "27a98025c30c7fd9897cde8194f10666adf418702bf431560542e5c85152b5a2",
+                                  "machine":  "I386",
+                                  "corFlags":  "ILOnly, Requires32Bit",
+                                  "refs":  [
+                                               "mscorlib",
+                                               "System.Numerics",
+                                               "Albetros.Core",
+                                               "MySqlHandler",
+                                               "Albetros.Encryption",
+                                               "System",
+                                               "System.Core",
+                                               "Microsoft.CSharp",
+                                               "Albetros.Game"
+                                           ],
+                                  "modules":  [
+
+                                              ],
+                                  "peImports":  [
+                                                    "mscoree.dll"
+                                                ],
+                                  "delayImports":  [
+
+                                                   ],
+                                  "cryptoMemberRefs":  [
+                                                           "Albetros.Encryption.ConquerPasswordCryptographer::.ctor",
+                                                           "Albetros.Encryption.ConquerPasswordCryptographer::Decrypt",
+                                                           "Albetros.Encryption.IConquerCipher::Decrypt",
+                                                           "Albetros.Encryption.IConquerCipher::Encrypt",
+                                                           "Albetros.Encryption.LegacyRandom::.ctor",
+                                                           "Albetros.Encryption.LegacyRandom::Next",
+                                                           "Albetros.Encryption.LoginCipher::.ctor",
+                                                           "Albetros.Encryption.RC5::.ctor",
+                                                           "Albetros.Encryption.RC5::Decrypt"
+                                                       ],
+                                  "cryptoTypes":  [
+
+                                                  ]
+                              }
+                          ],
+    "dynamicLoadRefs":  [
+                            {
+                                "role":  "Game",
+                                "assembly":  "MySql.Data",
+                                "member":  "System.Activator::CreateInstance"
+                            },
+                            {
+                                "role":  "Game",
+                                "assembly":  "MySql.Data",
+                                "member":  "System.Reflection.Assembly::Load"
+                            },
+                            {
+                                "role":  "Game",
+                                "assembly":  "Microsoft.Scripting",
+                                "member":  "System.Reflection.Assembly::Load"
+                            },
+                            {
+                                "role":  "Game",
+                                "assembly":  "Microsoft.Scripting",
+                                "member":  "System.Reflection.Assembly::LoadFile"
+                            },
+                            {
+                                "role":  "Game",
+                                "assembly":  "Microsoft.Scripting",
+                                "member":  "System.Activator::CreateInstance"
+                            },
+                            {
+                                "role":  "Game",
+                                "assembly":  "IronPython",
+                                "member":  "System.Activator::CreateInstance"
+                            },
+                            {
+                                "role":  "Game",
+                                "assembly":  "IronPython",
+                                "member":  "System.Reflection.Assembly::LoadWithPartialName"
+                            },
+                            {
+                                "role":  "Game",
+                                "assembly":  "IronPython",
+                                "member":  "System.Reflection.Assembly::LoadFile"
+                            },
+                            {
+                                "role":  "Game",
+                                "assembly":  "IronPython",
+                                "member":  "System.Reflection.Assembly::Load"
+                            },
+                            {
+                                "role":  "Game",
+                                "assembly":  "Google.Protobuf",
+                                "member":  "System.Activator::CreateInstance"
+                            },
+                            {
+                                "role":  "Game",
+                                "assembly":  "NHibernate",
+                                "member":  "System.Reflection.Assembly::Load"
+                            },
+                            {
+                                "role":  "Game",
+                                "assembly":  "NHibernate",
+                                "member":  "System.Activator::CreateInstance"
+                            },
+                            {
+                                "role":  "Game",
+                                "assembly":  "Microsoft.Dynamic",
+                                "member":  "System.Activator::CreateInstance"
+                            },
+                            {
+                                "role":  "Game",
+                                "assembly":  "Iesi.Collections",
+                                "member":  "System.Activator::CreateInstance"
+                            },
+                            {
+                                "role":  "Game",
+                                "assembly":  "Antlr3.Runtime",
+                                "member":  "System.Activator::CreateInstance"
+                            },
+                            {
+                                "role":  "Game",
+                                "assembly":  "Remotion.Data.Linq",
+                                "member":  "System.Activator::CreateInstance"
+                            },
+                            {
+                                "role":  "Login",
+                                "assembly":  "NHibernate",
+                                "member":  "System.Reflection.Assembly::Load"
+                            },
+                            {
+                                "role":  "Login",
+                                "assembly":  "NHibernate",
+                                "member":  "System.Activator::CreateInstance"
+                            },
+                            {
+                                "role":  "Login",
+                                "assembly":  "MySql.Data",
+                                "member":  "System.Activator::CreateInstance"
+                            },
+                            {
+                                "role":  "Login",
+                                "assembly":  "MySql.Data",
+                                "member":  "System.Reflection.Assembly::Load"
+                            },
+                            {
+                                "role":  "Login",
+                                "assembly":  "Microsoft.Scripting",
+                                "member":  "System.Reflection.Assembly::Load"
+                            },
+                            {
+                                "role":  "Login",
+                                "assembly":  "Microsoft.Scripting",
+                                "member":  "System.Reflection.Assembly::LoadFile"
+                            },
+                            {
+                                "role":  "Login",
+                                "assembly":  "Microsoft.Scripting",
+                                "member":  "System.Activator::CreateInstance"
+                            },
+                            {
+                                "role":  "Login",
+                                "assembly":  "IronPython",
+                                "member":  "System.Activator::CreateInstance"
+                            },
+                            {
+                                "role":  "Login",
+                                "assembly":  "IronPython",
+                                "member":  "System.Reflection.Assembly::LoadWithPartialName"
+                            },
+                            {
+                                "role":  "Login",
+                                "assembly":  "IronPython",
+                                "member":  "System.Reflection.Assembly::LoadFile"
+                            },
+                            {
+                                "role":  "Login",
+                                "assembly":  "IronPython",
+                                "member":  "System.Reflection.Assembly::Load"
+                            },
+                            {
+                                "role":  "Login",
+                                "assembly":  "Iesi.Collections",
+                                "member":  "System.Activator::CreateInstance"
+                            },
+                            {
+                                "role":  "Login",
+                                "assembly":  "Antlr3.Runtime",
+                                "member":  "System.Activator::CreateInstance"
+                            },
+                            {
+                                "role":  "Login",
+                                "assembly":  "Remotion.Data.Linq",
+                                "member":  "System.Activator::CreateInstance"
+                            },
+                            {
+                                "role":  "Login",
+                                "assembly":  "Google.Protobuf",
+                                "member":  "System.Activator::CreateInstance"
+                            },
+                            {
+                                "role":  "Login",
+                                "assembly":  "Microsoft.Dynamic",
+                                "member":  "System.Activator::CreateInstance"
+                            }
+                        ],
+    "gameWarnings":  [
+                         "warning CS0169: The field \u0027Companion.Owner\u0027 is never used",
+                         "warning CS0169: The field \u0027Companion.Type\u0027 is never used",
+                         "warning CS0414: The field \u0027QualifierMatch.Watchers\u0027 is assigned but its value is never used",
+                         "warning CS1030: #warning: \u0027HANDLE TEAM EXIT/DISMISS ON LOGOUT!\u0027"
+                     ],
+    "warningsSameAsPrior":  true,
+    "installedUnchanged":  10,
+    "historicalAssertionsRerun":  0,
+    "runtimeExecuted":  false,
+    "deploymentAllowed":  false,
+    "fullRuntimeClosure":  "UNVERIFIED: framework version policy, dynamic/native loads, actual CLR loader behavior, trust/rights and containment gates separate",
+    "diagnosticCorrection":  "Initial static assertion incorrectly expected Login gate field in Game; actual separate ALBETROS_GAME_NATIVE5987 and ALBETROS_NATIVE5987_ENABLED checked, no candidate/source change."
+}
