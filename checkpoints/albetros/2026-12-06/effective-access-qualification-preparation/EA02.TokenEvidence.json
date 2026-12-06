@@ -1,0 +1,54 @@
+{
+  "scope": "EA-02_ACTUAL_STANDARD_TOKEN",
+  "base": "6c9d76c74714f559139846926a9b32f3d35c60f7",
+  "utc": "2026-12-06T13:22:01.5288654Z",
+  "device": "Conquer5517test",
+  "source": "Owner screenshot of whoami /all in CMD launched via Run as different user, and guest CIM process owner check PID 10740",
+  "screenshotSha256": "D85CF2B3A280344D63CBF61C45E939A615647DECA682BE13A3B82335732345C9",
+  "screenshotStoredInGit": false,
+  "identity": "CE_AlbetrosRuntime",
+  "integrity": "Medium Mandatory Level",
+  "groups": [
+    "Everyone",
+    "BUILTIN\\Users",
+    "NT AUTHORITY\\INTERACTIVE",
+    "CONSOLE LOGON",
+    "NT AUTHORITY\\Authenticated Users",
+    "NT AUTHORITY\\This Organization",
+    "NT AUTHORITY\\Local account",
+    "LOCAL",
+    "NT AUTHORITY\\NTLM Authentication"
+  ],
+  "groupAttributes": "Displayed groups enabled; no Administrators membership including deny-only entry.",
+  "privileges": [
+    {
+      "name": "SeShutdownPrivilege",
+      "state": "Disabled"
+    },
+    {
+      "name": "SeChangeNotifyPrivilege",
+      "state": "Enabled"
+    },
+    {
+      "name": "SeUndockPrivilege",
+      "state": "Disabled"
+    },
+    {
+      "name": "SeIncreaseWorkingSetPrivilege",
+      "state": "Disabled"
+    },
+    {
+      "name": "SeTimeZonePrivilege",
+      "state": "Disabled"
+    }
+  ],
+  "privilegedBackupRestoreTakeOwnershipAbsent": true,
+  "runtimeProcessPid": 10440,
+  "sessionId": 1,
+  "processOwnerMatchesAccount": true,
+  "unresolvedCmdOwners": 0,
+  "maintenanceIdentityDistinct": true,
+  "priorIndependentElevatedConsoleEvidence": true,
+  "result": "PASS",
+  "limitations": "Does not establish filesystem effective access or recovery restoration. No raw personal SID or screenshot uploaded."
+}

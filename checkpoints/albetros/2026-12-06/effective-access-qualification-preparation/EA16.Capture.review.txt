@@ -1,0 +1,38 @@
+& {
+$ErrorActionPreference = 'Stop'
+$root = 'C:\CE-EA-Lab-20261206'
+$vault = Join-Path $env:USERPROFILE 'CE-EA16-Recovery-20261206'
+$id = [Security.Principal.WindowsIdentity]::GetCurrent()
+$principal = [Security.Principal.WindowsPrincipal]::new($id)
+$runtime = Get-LocalUser -Name 'CE_AlbetrosRuntime'
+if (!$principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator) -or $id.User -eq $runtime.SID) { throw 'Independent administrator token required' }
+if (Test-Path -LiteralPath $vault) { throw 'Recovery vault already exists; stop' }
+$r = Get-Item -LiteralPath $root -Force
+if (!$r.PSIsContainer -or ($r.Attributes -band [IO.FileAttributes]::ReparsePoint)) { throw 'Unsafe root' }
+$items = @($r) + @(Get-ChildItem -LiteralPath $root -Recurse -Force | Sort-Object FullName)
+if ($items.Count -ne 150 -or @($items | Where-Object { $_.Attributes -band [IO.FileAttributes]::ReparsePoint }).Count -ne 0) { throw 'Unexpected lab inventory; stop' }
+$rows = @()
+$missingAudit = 0
+foreach ($item in $items) {
+  $audit = $true
+  try { $acl = Get-Acl -LiteralPath $item.FullName -Audit -ErrorAction Stop }
+  catch { $acl = Get-Acl -LiteralPath $item.FullName -ErrorAction Stop; $audit = $false; $missingAudit++ }
+  $sections = if ($audit) { [Security.AccessControl.AccessControlSections]::All } else { [Security.AccessControl.AccessControlSections]::Owner -bor [Security.AccessControl.AccessControlSections]::Group -bor [Security.AccessControl.AccessControlSections]::Access }
+  $fileId = (& fsutil file queryfileid $item.FullName 2>&1) -join ' '
+  if ($LASTEXITCODE -ne 0) { throw 'File identity query failed' }
+  $contentHash = if (!$item.PSIsContainer) { (Get-FileHash -LiteralPath $item.FullName -Algorithm SHA256).Hash } else { $null }
+  $rows += [pscustomobject]@{ RelativePath = if ($item.FullName -eq $root) { '.' } else { $item.FullName.Substring($root.Length+1) }; Directory=$item.PSIsContainer; FileIdentity=$fileId; ContentSHA256=$contentHash; Owner=$acl.Owner; Group=$acl.Group; DaclProtected=$acl.AreAccessRulesProtected; SaclProtected=$acl.AreAuditRulesProtected; AuditRequestedAndRead=$audit; Sddl=$acl.GetSecurityDescriptorSddlForm($sections); DescriptorBase64=[Convert]::ToBase64String($acl.GetSecurityDescriptorBinaryForm()) }
+}
+$profile = Get-Item -LiteralPath $env:USERPROFILE -Force
+if ($profile.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw 'Unexpected recovery profile reparse point' }
+[void](New-Item -ItemType Directory -Path $vault -ErrorAction Stop)
+$baseline = Join-Path $vault 'Baseline.json'
+$journal = Join-Path $vault 'Journal.json'
+$utf8 = [Text.UTF8Encoding]::new($false)
+$receipt = [pscustomobject]@{ Scope='EA16 baseline before ACL changes'; Utc=[DateTime]::UtcNow.ToString('o'); Root=$root; AdminSid=$id.User.Value; RuntimeSid=$runtime.SID.Value; AdminSession=(Get-Process -Id $PID).SessionId; Objects=$rows.Count; AuditMissing=$missingAudit; Rows=$rows }
+[IO.File]::WriteAllText($baseline, ($receipt | ConvertTo-Json -Depth 7), $utf8)
+[IO.File]::WriteAllText($journal, '{"Scope":"EA16","Changes":[],"AclChanges":0}', $utf8)
+$check = Get-Content -LiteralPath $baseline -Raw | ConvertFrom-Json
+if ($check.Objects -ne 150 -or $check.Rows.Count -ne 150) { throw 'Baseline readback failed' }
+[pscustomobject]@{ Result='BASELINE_CAPTURED_PENDING_RUNTIME_DENIAL_AND_RESTORE_ACCESS'; Objects=$rows.Count; AuditMissing=$missingAudit; Administrator=$true; RuntimeIdentityDistinct=$true; BaselineSHA256=(Get-FileHash -LiteralPath $baseline -Algorithm SHA256).Hash; JournalSHA256=(Get-FileHash -LiteralPath $journal -Algorithm SHA256).Hash; AclChanges=0 } | Format-List
+}
