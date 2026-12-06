@@ -1,0 +1,90 @@
+{
+    "base":  "a3058c311c07f0c56f2628539a94238377e94dcd",
+    "archiveSha256":  "1A1356094CA65CD122F5776EBB5A33DB244986ACC966A8C375167132094B3E8F",
+    "archiveExactCopies":  23,
+    "archiveUniqueAssemblies":  10,
+    "previousPackageMatches":  13,
+    "newExactPackageNames":  [
+                                 "Antlr3.Runtime",
+                                 "IronPython",
+                                 "Microsoft.Dynamic",
+                                 "Microsoft.Scripting",
+                                 "NHibernate",
+                                 "Remotion.Data.Linq"
+                             ],
+    "totalPackageMatches":  19,
+    "totalStaticUnique":  23,
+    "remainingUnmatched":  [
+                               "MySqlHandler",
+                               "DMapLoader",
+                               "Microsoft.Scripting.Debugging",
+                               "Iesi.Collections"
+                           ],
+    "ownerEvidence":  [
+                          {
+                              "name":  "MySqlHandler",
+                              "archiveExact":  true,
+                              "buildPathTail":  "Conquer\\EliteEmu\\MySqlHandler\\obj\\Release\\MySqlHandler.pdb",
+                              "historicalLead":  "https://www.elitepvpers.com/forum/co2-pserver-guides-releases/1574356-release-albetros-custom-source-latest-hellmouth-5.html",
+                              "source":  "UNVERIFIED",
+                              "license":  "UNVERIFIED",
+                              "existingAlternative":  "tools/AlbetrosCryptoReview/ManagedMySqlHandler.cs is a separate previously reviewed replacement, not original source"
+                          },
+                          {
+                              "name":  "DMapLoader",
+                              "archiveExact":  true,
+                              "buildPathTail":  "DMapLoader\\DMapLoader\\obj\\x86\\Release\\DMapLoader.pdb",
+                              "historicalLead":  "https://www.elitepvpers.com/forum/co2-pserver-guides-releases/472361-release-dmaploader-dll.html",
+                              "source":  "UNVERIFIED",
+                              "license":  "UNVERIFIED",
+                              "metadata":  "Generic Microsoft copyright/company metadata does not establish authorship or grant"
+                          }
+                      ],
+    "licenseEvidence":  [
+                            {
+                                "name":  "NHibernate",
+                                "evidence":  "Upstream 3.0.0GA tagged readme and LGPL 2.1 text, exact NuGet payload",
+                                "url":  "https://github.com/nhibernate/nhibernate-core/blob/3.0.0GA/lgpl.txt",
+                                "blob":  "866688dba6d19ef3005a9e7ac82febaa2b051b49",
+                                "state":  "LICENSE_TEXT_IDENTIFIED"
+                            },
+                            {
+                                "name":  "Iesi.Collections",
+                                "evidence":  "Tagged source notice public-domain declaration for original code; installed binary differs from NuGet 1.0.1 and tagged lib binary",
+                                "url":  "https://github.com/nhibernate/nhibernate-core/blob/3.0.0GA/src/Iesi.Collections/Iesi.Collections.license.txt",
+                                "blob":  "37ee54c84bd45d0be23040f6e4549d75e320642f",
+                                "state":  "SOURCE_LICENSE_LEAD_NOT_EXACT_BINARY"
+                            },
+                            {
+                                "name":  "Antlr3.Runtime",
+                                "evidence":  "Exact NuGet payload and upstream NHibernate tag lib blob SHA1 fb3ac4e6065d177da9e8151b1073e120fd157e54",
+                                "url":  "https://github.com/nhibernate/nhibernate-core/tree/3.0.0GA/lib/net/3.5",
+                                "state":  "EXACT_LICENSE_NOTICE_UNVERIFIED"
+                            },
+                            {
+                                "name":  "Remotion.Data.Linq",
+                                "evidence":  "Exact NuGet payload and upstream tag lib blob SHA1 14aeb2ae6c6f2ab6ef155fccdf76963132213ad7",
+                                "url":  "https://github.com/nhibernate/nhibernate-core/tree/3.0.0GA/lib/net/3.5",
+                                "state":  "EXACT_LICENSE_NOTICE_UNVERIFIED"
+                            },
+                            {
+                                "name":  "IronPython / Microsoft.Dynamic / Microsoft.Scripting",
+                                "evidence":  "Exact 2.6.1 Net40 NuGet assets; historical CodePlex license URL only; contemporaneous Microsoft material identifies Ms-PL, later Apache transition not assumed for 2.6.1",
+                                "url":  "https://ironpython.net/announcements/",
+                                "state":  "HISTORICAL_LICENSE_LEAD_NOTICE_PENDING"
+                            },
+                            {
+                                "name":  "Microsoft.Scripting.Debugging",
+                                "evidence":  "Signed Microsoft binary with matching product/file version 2.6.1003.1; not in inspected IronPython package",
+                                "state":  "EXACT_PACKAGE_UNVERIFIED"
+                            }
+                        ],
+    "upstreamTagTree":  "10fcc2007d722ff0335787e949d59670ef3e4295",
+    "sourceForgeAttempt":  "Download was not a valid ZIP; no assets accepted",
+    "packageSignatureVerification":  "NOT_PERFORMED",
+    "deploymentAllowed":  false,
+    "runtimeExecuted":  false,
+    "buildInvocations":  0,
+    "historicalAssertionsRerun":  0,
+    "archiveSourceOrLicenseEntries":  0
+}

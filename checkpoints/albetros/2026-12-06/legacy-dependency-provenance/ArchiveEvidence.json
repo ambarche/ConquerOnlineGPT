@@ -1,0 +1,147 @@
+{
+    "archive":  "D:\\CQ GPT\\Albetros1.1.rar",
+    "sha256":  "1A1356094CA65CD122F5776EBB5A33DB244986ACC966A8C375167132094B3E8F",
+    "entries":  [
+                    {
+                        "name":  "Iesi.Collections",
+                        "archiveEntry":  "Albetros\\bin\\Debug\\Iesi.Collections.dll",
+                        "sha256":  "208FB2C3A3ABB333F52C4916DF808867667054BDB8913CC6C0B93F9175040229",
+                        "matches":  true
+                    },
+                    {
+                        "name":  "MySqlHandler",
+                        "archiveEntry":  "Albetros\\bin\\Debug\\MySqlHandler.dll",
+                        "sha256":  "5F4A5FAF8DEC0B676DA0A6162F928B0EDAEE5480C3AE6570AA2A321B51DA3903",
+                        "matches":  true
+                    },
+                    {
+                        "name":  "NHibernate",
+                        "archiveEntry":  "Albetros\\bin\\Debug\\NHibernate.dll",
+                        "sha256":  "02BD62E230056DF895A9DC0CC278A4FF5C9D226CA4AD713AE3D8035C4DBDC533",
+                        "matches":  true
+                    },
+                    {
+                        "name":  "Remotion.Data.Linq",
+                        "archiveEntry":  "Albetros\\bin\\Debug\\Remotion.Data.Linq.dll",
+                        "sha256":  "EEDAD358E48CBE62CEFB7902420E8197DD8358D7C1F5135B643C184ECD49CCE2",
+                        "matches":  true
+                    },
+                    {
+                        "name":  "Antlr3.Runtime",
+                        "archiveEntry":  "Albetros.Game\\bin\\Debug\\Antlr3.Runtime.dll",
+                        "sha256":  "FFEBF362BFCBAB0C00C211D57B3B5EBFF92A1BAEE58ACB66925E7B156EE4411B",
+                        "matches":  true
+                    },
+                    {
+                        "name":  "DMapLoader",
+                        "archiveEntry":  "Albetros.Game\\bin\\Debug\\DMapLoader.dll",
+                        "sha256":  "0956F4362A47EB447CB043E898C64CF8E3BBE36C91C346A584A8059FF5EFEFB2",
+                        "matches":  true
+                    },
+                    {
+                        "name":  "Iesi.Collections",
+                        "archiveEntry":  "Albetros.Game\\bin\\Debug\\Iesi.Collections.dll",
+                        "sha256":  "208FB2C3A3ABB333F52C4916DF808867667054BDB8913CC6C0B93F9175040229",
+                        "matches":  true
+                    },
+                    {
+                        "name":  "IronPython",
+                        "archiveEntry":  "Albetros.Game\\bin\\Debug\\IronPython.dll",
+                        "sha256":  "65E1568769DAE6FBF9F9CA5B47F255F16838AFCA90BAF1449646C8B98AA45CFD",
+                        "matches":  true
+                    },
+                    {
+                        "name":  "Microsoft.Dynamic",
+                        "archiveEntry":  "Albetros.Game\\bin\\Debug\\Microsoft.Dynamic.dll",
+                        "sha256":  "70E5AA2D417590A78E8E9A951CE7C338801B088BC4963036A987B2AFB9F0162A",
+                        "matches":  true
+                    },
+                    {
+                        "name":  "Microsoft.Scripting.Debugging",
+                        "archiveEntry":  "Albetros.Game\\bin\\Debug\\Microsoft.Scripting.Debugging.dll",
+                        "sha256":  "AFAF31A77ECC6BDF1BCB8AB19A5DA5DA11B29CD98308F5F0917E7FA7D95A22D2",
+                        "matches":  true
+                    },
+                    {
+                        "name":  "Microsoft.Scripting",
+                        "archiveEntry":  "Albetros.Game\\bin\\Debug\\Microsoft.Scripting.dll",
+                        "sha256":  "5A862A2DB36535C8F56CED13AF42FCC35CB6DBA18A48F477C6822C4A21F84D4E",
+                        "matches":  true
+                    },
+                    {
+                        "name":  "MySqlHandler",
+                        "archiveEntry":  "Albetros.Game\\bin\\Debug\\MySqlHandler.dll",
+                        "sha256":  "5F4A5FAF8DEC0B676DA0A6162F928B0EDAEE5480C3AE6570AA2A321B51DA3903",
+                        "matches":  true
+                    },
+                    {
+                        "name":  "NHibernate",
+                        "archiveEntry":  "Albetros.Game\\bin\\Debug\\NHibernate.dll",
+                        "sha256":  "02BD62E230056DF895A9DC0CC278A4FF5C9D226CA4AD713AE3D8035C4DBDC533",
+                        "matches":  true
+                    },
+                    {
+                        "name":  "Remotion.Data.Linq",
+                        "archiveEntry":  "Albetros.Game\\bin\\Debug\\Remotion.Data.Linq.dll",
+                        "sha256":  "EEDAD358E48CBE62CEFB7902420E8197DD8358D7C1F5135B643C184ECD49CCE2",
+                        "matches":  true
+                    },
+                    {
+                        "name":  "DMapLoader",
+                        "archiveEntry":  "Albetros.Login\\bin\\Debug\\DMapLoader.dll",
+                        "sha256":  "0956F4362A47EB447CB043E898C64CF8E3BBE36C91C346A584A8059FF5EFEFB2",
+                        "matches":  true
+                    },
+                    {
+                        "name":  "Iesi.Collections",
+                        "archiveEntry":  "Albetros.Login\\bin\\Debug\\Iesi.Collections.dll",
+                        "sha256":  "208FB2C3A3ABB333F52C4916DF808867667054BDB8913CC6C0B93F9175040229",
+                        "matches":  true
+                    },
+                    {
+                        "name":  "IronPython",
+                        "archiveEntry":  "Albetros.Login\\bin\\Debug\\IronPython.dll",
+                        "sha256":  "65E1568769DAE6FBF9F9CA5B47F255F16838AFCA90BAF1449646C8B98AA45CFD",
+                        "matches":  true
+                    },
+                    {
+                        "name":  "Microsoft.Dynamic",
+                        "archiveEntry":  "Albetros.Login\\bin\\Debug\\Microsoft.Dynamic.dll",
+                        "sha256":  "70E5AA2D417590A78E8E9A951CE7C338801B088BC4963036A987B2AFB9F0162A",
+                        "matches":  true
+                    },
+                    {
+                        "name":  "Microsoft.Scripting.Debugging",
+                        "archiveEntry":  "Albetros.Login\\bin\\Debug\\Microsoft.Scripting.Debugging.dll",
+                        "sha256":  "AFAF31A77ECC6BDF1BCB8AB19A5DA5DA11B29CD98308F5F0917E7FA7D95A22D2",
+                        "matches":  true
+                    },
+                    {
+                        "name":  "Microsoft.Scripting",
+                        "archiveEntry":  "Albetros.Login\\bin\\Debug\\Microsoft.Scripting.dll",
+                        "sha256":  "5A862A2DB36535C8F56CED13AF42FCC35CB6DBA18A48F477C6822C4A21F84D4E",
+                        "matches":  true
+                    },
+                    {
+                        "name":  "MySqlHandler",
+                        "archiveEntry":  "Albetros.Login\\bin\\Debug\\MySqlHandler.dll",
+                        "sha256":  "5F4A5FAF8DEC0B676DA0A6162F928B0EDAEE5480C3AE6570AA2A321B51DA3903",
+                        "matches":  true
+                    },
+                    {
+                        "name":  "NHibernate",
+                        "archiveEntry":  "Albetros.Login\\bin\\Debug\\NHibernate.dll",
+                        "sha256":  "02BD62E230056DF895A9DC0CC278A4FF5C9D226CA4AD713AE3D8035C4DBDC533",
+                        "matches":  true
+                    },
+                    {
+                        "name":  "Remotion.Data.Linq",
+                        "archiveEntry":  "Albetros.Login\\bin\\Debug\\Remotion.Data.Linq.dll",
+                        "sha256":  "EEDAD358E48CBE62CEFB7902420E8197DD8358D7C1F5135B643C184ECD49CCE2",
+                        "matches":  true
+                    }
+                ],
+    "sourceOrLicenseEntries":  [
+
+                               ]
+}

@@ -1,0 +1,150 @@
+[
+    {
+        "package":  "nhibernate",
+        "version":  "3.0.0.4000",
+        "url":  "https://api.nuget.org/v3-flatcontainer/nhibernate/3.0.0.4000/nhibernate.3.0.0.4000.nupkg",
+        "sha256":  "D5D45185564E2110CFEF284552A51D9E59F079854A86ED644122002BDCAF76FE",
+        "license":  {
+
+                    },
+        "licenseUrl":  {
+
+                       },
+        "notices":  [
+
+                    ],
+        "assets":  [
+                       {
+                           "name":  "NHibernate",
+                           "entry":  "lib/NHibernate.dll",
+                           "sha256":  "02BD62E230056DF895A9DC0CC278A4FF5C9D226CA4AD713AE3D8035C4DBDC533",
+                           "exact":  true
+                       },
+                       {
+                           "name":  "Remotion.Data.Linq",
+                           "entry":  "lib/Remotion.Data.Linq.dll",
+                           "sha256":  "EEDAD358E48CBE62CEFB7902420E8197DD8358D7C1F5135B643C184ECD49CCE2",
+                           "exact":  true
+                       }
+                   ],
+        "status":  "READ_ONLY_ARCHIVE_INSPECTED"
+    },
+    {
+        "package":  "iesi.collections",
+        "version":  "1.0.1",
+        "url":  "https://api.nuget.org/v3-flatcontainer/iesi.collections/1.0.1/iesi.collections.1.0.1.nupkg",
+        "sha256":  "F2CE34157BD396933A176E23AEB7F0A702C82B250D31793DA476465580E9C4B6",
+        "license":  {
+
+                    },
+        "licenseUrl":  {
+
+                       },
+        "notices":  [
+
+                    ],
+        "assets":  [
+                       {
+                           "name":  "Iesi.Collections",
+                           "entry":  "lib/Iesi.Collections.dll",
+                           "sha256":  "D695E90F7E6554FFB9010FC51250634FD88A6B0C1022CE46268688C058989C23",
+                           "exact":  false
+                       }
+                   ],
+        "status":  "READ_ONLY_ARCHIVE_INSPECTED"
+    },
+    {
+        "package":  "antlr",
+        "version":  "3.1.3.42154",
+        "url":  "https://api.nuget.org/v3-flatcontainer/antlr/3.1.3.42154/antlr.3.1.3.42154.nupkg",
+        "sha256":  "4D5A80A0E79031F9D64DE308570338207EF7465F3FA8564D9FF602FE24D7FACC",
+        "license":  {
+
+                    },
+        "licenseUrl":  {
+
+                       },
+        "notices":  [
+
+                    ],
+        "assets":  [
+                       {
+                           "name":  "Antlr3.Runtime",
+                           "entry":  "lib/Antlr3.Runtime.dll",
+                           "sha256":  "FFEBF362BFCBAB0C00C211D57B3B5EBFF92A1BAEE58ACB66925E7B156EE4411B",
+                           "exact":  true
+                       }
+                   ],
+        "status":  "READ_ONLY_ARCHIVE_INSPECTED"
+    },
+    {
+        "package":  "ironpython",
+        "version":  "2.6.1",
+        "url":  "https://api.nuget.org/v3-flatcontainer/ironpython/2.6.1/ironpython.2.6.1.nupkg",
+        "sha256":  "99302439B2E0A98EA71521082E8239E5E23276F0F3E5686078045481EB878B18",
+        "license":  {
+
+                    },
+        "licenseUrl":  "http://ironpython.codeplex.com/license",
+        "notices":  [
+
+                    ],
+        "assets":  [
+                       {
+                           "name":  "IronPython",
+                           "entry":  "lib/Net20/IronPython.dll",
+                           "sha256":  "D98F9EF4FEAFCADC0A86517D41191C127D8E5A3C1B7FD8B32B538E43A6810327",
+                           "exact":  false
+                       },
+                       {
+                           "name":  "Microsoft.Dynamic",
+                           "entry":  "lib/Net20/Microsoft.Dynamic.dll",
+                           "sha256":  "21D7300DDC167EB0F6D8B05762E164C1FB0D831EF7A31355DEF25F544439EF93",
+                           "exact":  false
+                       },
+                       {
+                           "name":  "Microsoft.Scripting",
+                           "entry":  "lib/Net20/Microsoft.Scripting.dll",
+                           "sha256":  "2F46F36D68FF53DCFF42ACF7026003A41906E653C26B6A07504EED733DD4813F",
+                           "exact":  false
+                       },
+                       {
+                           "name":  "IronPython",
+                           "entry":  "lib/Net40/IronPython.dll",
+                           "sha256":  "65E1568769DAE6FBF9F9CA5B47F255F16838AFCA90BAF1449646C8B98AA45CFD",
+                           "exact":  true
+                       },
+                       {
+                           "name":  "Microsoft.Dynamic",
+                           "entry":  "lib/Net40/Microsoft.Dynamic.dll",
+                           "sha256":  "70E5AA2D417590A78E8E9A951CE7C338801B088BC4963036A987B2AFB9F0162A",
+                           "exact":  true
+                       },
+                       {
+                           "name":  "Microsoft.Scripting",
+                           "entry":  "lib/Net40/Microsoft.Scripting.dll",
+                           "sha256":  "5A862A2DB36535C8F56CED13AF42FCC35CB6DBA18A48F477C6822C4A21F84D4E",
+                           "exact":  true
+                       },
+                       {
+                           "name":  "IronPython",
+                           "entry":  "lib/SL3/IronPython.dll",
+                           "sha256":  "48C6CF453196D22FC9B5C1AE8A0E5ECFB6A1F06F4C39547A0E88B0C29EBD8E8B",
+                           "exact":  false
+                       },
+                       {
+                           "name":  "Microsoft.Dynamic",
+                           "entry":  "lib/SL3/Microsoft.Dynamic.dll",
+                           "sha256":  "A12AD96A28AEE4625EC8CD3CB2E2DE1F1F5C496797FA1C6D7158D6D782489188",
+                           "exact":  false
+                       },
+                       {
+                           "name":  "Microsoft.Scripting",
+                           "entry":  "lib/SL3/Microsoft.Scripting.dll",
+                           "sha256":  "4DD43E76F5947F6C9A597099F5C560C3C7E2FFED43B552F483753322F8915072",
+                           "exact":  false
+                       }
+                   ],
+        "status":  "READ_ONLY_ARCHIVE_INSPECTED"
+    }
+]
