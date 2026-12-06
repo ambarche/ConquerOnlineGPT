@@ -34,6 +34,8 @@ Owner direction (2026-12-04): prioritize implementation; accumulate runtime test
 | HUD-01 | FAIL — owner OLD-ITEM-01, UI/menu inaccessible; underlying semantics UNVERIFIED; DEFERRED_TO_NEW_BUILD | RETEST_ON_NEW_BUILD |
 | MOB-01 | PASS — owner OLD-CHAR-01, 2026-12-06; earlier symptom retained | RETEST_ON_NEW_BUILD |
 | AWAY-01 | FAIL — owner OLD-CHAR-02, 2026-12-06; DEFERRED_TO_NEW_BUILD | RETEST_ON_NEW_BUILD — unresolved defect verification |
+| CHAT-06 | FAIL — owner OLD-WORLD-01, reported client crash | RETEST_ON_NEW_BUILD — pending disposition |
+| KEY-01 | FAIL — owner OLD-WORLD-01, keyboard subset | RETEST_ON_NEW_BUILD — pending disposition |
 | GM-04 | FAIL (exact historical old Game/Login, owner report); DEFERRED | RETEST_ON_NEW_BUILD — first candidate acceptance |
 | GM-02 | FAIL (exact historical old Game/Login, owner report); DEFERRED | RETEST_ON_NEW_BUILD — first candidate acceptance |
 | GM-05 | FAIL (exact historical old Game/Login, owner report); DEFERRED | RETEST_ON_NEW_BUILD — first candidate acceptance |
@@ -174,6 +176,23 @@ Archived GracefulStop after-source: PacketHandler.cs lines50–105 NativeWhisper
 | SES-01 | NOT_TESTED | NOT_TESTED | After SAVE-03, ordinary logout once, check Game Established session ends and same designated character Online=0 using read-only SELECT. Normal cleanup observation only; failure injection and explicit completion receipt deferred to candidate. No repeat login test required. |
 
 For SAVE-03/SES-01 owner may use the same existing authorized Navicat SQL session: SELECT Map,X,Y,Online FROM characters WHERE Name='YOUR_TEST_CHARACTER'; replace placeholder privately with designated test character name, do not paste credentials or raw private IDs; report only matching/not matching and timing. Do not perform writes. If the current client cannot display coordinates, note unavailable and do not claim coordinate equality. All five current attempts NOT_TESTED; bounded PASS is not full candidate acceptance. Partial criteria explicitly retained, existing IDs and canonical status counts unchanged. If all five PASS in bounded scope, or owner explicitly defers remaining failures, record checkpoint and advance only to genuinely applicable cases. No candidate-only tests or gate bypass.
+
+
+### OLD-WORLD-01 — owner result (2026-12-06)
+
+Owner submitted two FAIL and three NOT_TESTED. Scope remains bounded Old Build, not full candidate acceptance. Read-only observation at 05:34:04 CET: Game PID23324 start 02:54:34, Login PID3492 start 02:54:38 unchanged, Conquer PID11312 start 05:26:30 (previously PID8636), three listeners 5816/9959/9960 and one established Game connection. Prior exact old Game SHA256 4E4619A01B2FD85DF5EEECD849344A4A5E407A7852CF12950C08E3BCC39986E2 and Login C70758B6BF2749F0EFBE90A7B7D4CD6AC7372CDBE817C0FE7E3A240F94B719C0 retained via server process continuity. Client process changed, exact client hash not remeasured. Owner crash report retained; process replacement supports a restarted client but does not prove crash cause or timing.
+
+| ID | Old Build (owner 2026-12-06) | Retest on New Build | Exact notes |
+|---|---|---|---|
+| CHAT-06 | FAIL — reported client crash | RETEST_ON_NEW_BUILD — pending defect disposition | client crshed |
+| KEY-01 | FAIL — keyboard subset | RETEST_ON_NEW_BUILD — pending defect disposition | ko ce stegam enter odi nareden red odi namesto da ja prati porakata. ESC nema nikakva funkcija a treba da ima opcija za iskluchuvanje, ili vo bilo koe meni da si da izlezish |
+| MOB-07 | NOT_TESTED | NOT_TESTED | — |
+| SAVE-03 | NOT_TESTED | NOT_TESTED | — |
+| SES-01 | NOT_TESTED | NOT_TESTED | — |
+
+Diagnosis: Application event query (IDs 1000/1001/1002, last two hours, Conquer.exe match) returned zero matching records; no recent .log/.dmp/.mdmp in running client executable directory from bounded listing. Two existing crash logs in validation root are dated 2026-11-27 and not current evidence. Launcher log last write 02:54:39 CET at startup, no fresh per-action record. No crash reproduction, dump collection, client inspection beyond metadata, or protection changes. Crash exception/module/packet and actual missing-target DB query execution remain UNVERIFIED. Archived GracefulStop PacketHandler.cs lines499 onward uses ValidNativeChatFrame then legacy pointer decode; lines50–105 missing target SYSTEM reply. Exact staged ManagedLegacyIntegration-Checkpoint02 PacketHandler.cs line646 uses TryDecodeNativeGameplayChat, line705 calls existing Whisper handler, lines50–105 retain missing reply. Existing chat adapter work is relevant, not proven to fix this crash; no duplicate patch or unsupported packet speculation. KEY-01 Enter inserts newline rather than submitting and ESC no observed action per owner. Distinct client input/UI expectations: Enter should send normal chat, ESC dismiss current menu and open exit option when appropriate. Shop-icon criterion remains untested. No verified client input owner or source available for a targeted repair in this turn; no client modification authorized. Server packet changes alone are not proof of a keyboard fix.
+
+Old campaign 20 cases presented, 17 attempted, 9 PASS, 8 FAIL (six explicitly deferred: AWAY-01/INV-02/INV-04/DG-01/HUD-01/BASE-09; CHAT-06 and KEY-01 pending owner disposition), 3 NOT_TESTED in group. Canonical 250 active and historical mixed readiness counts unchanged, candidate 0/250. No code, DB, client, runtime or security change. Preserve the three unfinished cases; do not repeat crash/keyboard probes on unchanged old build. Recommend explicit deferral of two new FAIL to New Build then finish MOB-07/SAVE-03/SES-01 independently; do not advance to another group yet. New build review-only gates unchanged.
 
 ## Delivery rules
 
