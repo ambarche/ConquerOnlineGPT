@@ -40,6 +40,39 @@ Count reconciliation note: prior published totals remain 247 active (15 PASS, 1 
 
 Next exact action: retain this baseline and obtain a new qualifying dependency/trust result for the staged candidate; candidate GM-04 remains first after qualified integration. Until then collect only already-authorized non-mutating observations of the existing old runtime or new owner-supplied evidence, without a new launch or repeating known results. No unrelated candidate QA category opened.
 
+## Canonical QA inventory and build-scoped regression policy — 2026-12-06
+
+This supersedes the historical 247/250 count note above, not its evidence or any readiness/deployment gate. Original case definitions, status cells, submissions and checkpoints remain unchanged. The canonical counting rule is one active stable ID per case, including explicitly defined DG bullet cases, excluding GM-01 (documented DUPLICATE of GM-02/03). HUD-01 occurs twice: retain the historical broad HUD/controls failure AND the later detailed snapshot acceptance criteria under one ID; both applicable criteria must be verified before closure. Do not silently drop either scope or count it twice.
+
+- Inventory at parent 29a1fc694e8744072a2193ba6c109754fdbeb912: 248 original table occurrences + 4 DG bullet definitions = 252 definitions; minus one repeated HUD-01 occurrence = 251 distinct IDs; minus GM-01 = **250 active IDs**. The old 247 can be reproduced by counting table occurrences minus GM-01, omitting DG and counting HUD twice; net correction +3. This is a reconciliation of the visible source, not proof of the historical counting algorithm. Historical checkpoint totals are retained as originally recorded.
+- Canonical mixed evidence/readiness counts: **15 PASS, 1 UNVERIFIED, 234 NOT_READY**. The 15 consist of 13 historical gameplay/operation PASS rows and two DB metadata PASS rows; BASE-01 has a retained historical PASS attempt but current readiness NOT_READY. No new gameplay evidence. All 250 have zero exact-new-candidate acceptance results (NOT_TESTED); readiness remains independently recorded. DB metadata PASS is not a gameplay build PASS.
+
+### Mutually exclusive coverage classification (250/250)
+
+| Coverage class | Count | Old baseline | New candidate policy |
+|---|---:|---|---|
+| R — historical successful behavior | 14 | Historical PASS, not necessarily exact-old-hash PASS | Mandatory regression on affected startup, auth, lifecycle, world, chat and presentation after qualified deployment; BASE-01 includes login/world entry retest |
+| D — known defect or partial symptom | 12 | Six exact old-build GM FAIL; other failures/symptoms retained with identity limitations | Targeted defect verification; no repeat on unchanged old build; first GM-04 then current GM sequence |
+| X — explicit cross-feature/legacy regression component | 14 | Exact old case NOT_TESTED unless historical evidence later supplied | First integrated acceptance with explicit regression/parity/invariant check; do not claim a repeated historical PASS |
+| M — unchanged metadata evidence | 2 | Independent DB metadata PASS | Reuse unless schema, identity, provider, target or relevant assumptions change; candidate gameplay NOT_TESTED |
+| A — outstanding acceptance | 208 | NOT_TESTED or incomplete/UNVERIFIED where recorded | First qualified integrated acceptance, not a routine repeat; honor all individual prerequisites |
+
+Each ID is assigned exactly once below. Not all cases are included or enabled in the staged GM build; determine actual compiled implementation/admission and prerequisites per case before marking READY. An X or A test may require isolated DB, multiple clients, fault injection or migration approval; no instruction here authorizes execution. R/D are 26 baseline-driven regression/defect checks; X adds 14 explicit regression components, not 14 previously passed tests. RST-01 remains UNVERIFIED; AWAY-02 and INV-01 retain their incomplete historical evidence. GM-01 remains archived as duplicate and is not an active case.
+
+**R (14):** `STOP: 01,02,03,04,05`; `BASE: 01,02,03,04,05,06,07,08,09`.
+
+**D (12):** `GM: 02,03,04,05,06,07`; `AWAY: 01`; `NPC: 01`; `HUD: 01`; `KEY: 01`; `CHAT: 01`; `MOB: 01`.
+
+**X (14):** `DUP: 06`; `SAVE: 03`; `SES: 04`; `CHAT: 08`; `NPC: 07`; `ITEM-TX: 05,06`; `ITEM-PERSIST: 06`; `GROUND-TX: 06`; `DG: 04`; `NPC-SVC: 04`; `NPC-TOKEN: 05`; `QUEST-HELPER: 05`; `UID-CUTOVER: 03`.
+
+**M (2):** `SCHEMA-LIVE: 01`; `ACCT-LIFE: 01`.
+
+**A (208):** `RST: 01`; `DUP: 01,02,03,04,05,07`; `MOB: 02,03,04,05,06,07`; `SAVE: 01,02`; `SES: 01,02,03,05,06,07,08`; `CHAT: 02,03,04,05,06,07`; `AWAY: 02,03,04,05`; `NPC: 02,03,04,05,06`; `INV: 01,02,03,04`; `WH: 01,02,03,04,05,06,07,08,09`; `ITEM-TX: 01,02,03,04`; `ITEM-DISP: 01,02`; `ITEM-LOAD: 01,02`; `ITEM-PERSIST: 01,02,03,04,05`; `ITEM-DURA: 01,02`; `EQ-TX: 01,02,03,04,05,06`; `TRADE-GUARD: 01`; `TRADE-TX: 01,02,03,04,05,06`; `CUR: 01,02,03,04,05,06`; `SHOP-TX: 01,02,03,04,05,06`; `COMP-TX: 01,02,03,04,05,06`; `SOCK-TX: 01,02,03`; `UP-TX: 01,02`; `REP-TX: 01,02`; `ATTR-TX: 01,02`; `SRV-EQ: 01,02,03,04,05,06,07,08`; `GROUND-TX: 01,02,03,04,05`; `NPC-TX: 01,02,03,04,05`; `DG: 01,02,03`; `HUD: 02,03`; `GROUND-REC: 01,02,03,04`; `NPC-RECIPE: 01,02,03,04`; `NPC-SVC: 01,02,03`; `NPC-TRAVEL: 01,02,03`; `EVENT-GATE: 01,02,03,04`; `SCHEMA: 01,02`; `NPC-TOKEN: 01,02,03,04`; `NPC-PACK: 01,02,03,04,05`; `NPC-CLASS: 01,02,03,04,05`; `NPC-SWORD: 01,02,03`; `NPC-RESET: 01`; `NPC-BARBER: 01,02,03`; `PROGRESS: 01,02,03,04,05`; `GUILD-GATE: 01,02`; `FLAMELIT-LEGACY: 01`; `FREE-TRAVEL: 01,02,03,04,05`; `GW-GATE: 01`; `CTF-ADMISSION: 01`; `NOVICE-OPEN: 01,02,03,04,05,06,07,08,09`; `QUEST-HELPER: 01,02,03,04`; `CHAR-LIFE: 01,02,03,04,05`; `ACCT-LIFE: 02,03,04,05`; `UID-CUTOVER: 01,02`.
+
+Validation: 252 original definitions parsed (248 table, 4 bullet); 251 distinct IDs; exactly 250 active; 250/250 classified, zero missing or multiply classified; status sums 250. Classification is a planning decision based on original expected outcomes, prior results and affected shared owners, not a claim that a case has run. A new relevant change can move a case between classes with evidence, retaining attempt history. The exact candidate's full E2E acceptance remains required before release; no old PASS transfers automatically.
+
+Next: no repetitive inventory/fixture tests; preserve old baseline and review-only eight-file candidate. Only after remaining applicable qualification, exact integration and startup/login preflight, execute GM-04 first, then GM-02/05/06/07/03. Do not advance to other candidate QA groups before the GM group passes. No client, server, DB, runtime or security change in this reconciliation.
+
 ## Accepted historical manual evidence (no routine repeat)
 
 Owner report and prior checkpoint records; exact current host state not independently verified in this update.
