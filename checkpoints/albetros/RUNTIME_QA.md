@@ -27,11 +27,11 @@ Owner direction (2026-12-04): prioritize implementation; accumulate runtime test
 | BASE-06 | PASS — owner OLD-CHAR-02, 2026-12-06; prior historical evidence retained below | RETEST_ON_NEW_BUILD |
 | BASE-07 | PASS — owner OLD-CHAR-02, 2026-12-06; prior historical evidence retained below | RETEST_ON_NEW_BUILD |
 | BASE-08 | PASS — owner OLD-CHAR-02, 2026-12-06; prior historical evidence retained below | RETEST_ON_NEW_BUILD |
-| BASE-09 | FAIL — owner OLD-ITEM-01, NPC not located; historical PASS retained | RETEST_ON_NEW_BUILD |
-| INV-02 | FAIL — owner OLD-ITEM-01, UI/menu inaccessible; underlying semantics UNVERIFIED | RETEST_ON_NEW_BUILD |
-| INV-04 | FAIL — owner OLD-ITEM-01, UI/menu inaccessible; underlying semantics UNVERIFIED | RETEST_ON_NEW_BUILD |
-| DG-01 | FAIL — owner OLD-ITEM-01, UI/menu inaccessible; underlying semantics UNVERIFIED | RETEST_ON_NEW_BUILD |
-| HUD-01 | FAIL — owner OLD-ITEM-01, UI/menu inaccessible; underlying semantics UNVERIFIED | RETEST_ON_NEW_BUILD |
+| BASE-09 | FAIL — owner OLD-ITEM-01, NPC not located; historical PASS retained; DEFERRED_TO_NEW_BUILD | RETEST_ON_NEW_BUILD |
+| INV-02 | FAIL — owner OLD-ITEM-01, UI/menu inaccessible; underlying semantics UNVERIFIED; DEFERRED_TO_NEW_BUILD | RETEST_ON_NEW_BUILD |
+| INV-04 | FAIL — owner OLD-ITEM-01, UI/menu inaccessible; underlying semantics UNVERIFIED; DEFERRED_TO_NEW_BUILD | RETEST_ON_NEW_BUILD |
+| DG-01 | FAIL — owner OLD-ITEM-01, UI/menu inaccessible; underlying semantics UNVERIFIED; DEFERRED_TO_NEW_BUILD | RETEST_ON_NEW_BUILD |
+| HUD-01 | FAIL — owner OLD-ITEM-01, UI/menu inaccessible; underlying semantics UNVERIFIED; DEFERRED_TO_NEW_BUILD | RETEST_ON_NEW_BUILD |
 | MOB-01 | PASS — owner OLD-CHAR-01, 2026-12-06; earlier symptom retained | RETEST_ON_NEW_BUILD |
 | AWAY-01 | FAIL — owner OLD-CHAR-02, 2026-12-06; DEFERRED_TO_NEW_BUILD | RETEST_ON_NEW_BUILD — unresolved defect verification |
 | GM-04 | FAIL (exact historical old Game/Login, owner report); DEFERRED | RETEST_ON_NEW_BUILD — first candidate acceptance |
@@ -153,6 +153,27 @@ Targeted source delta (no fixture/build/deployment rerun):
 - Recommended resolution: treat missing global UI as one shared triage issue across four separate IDs; obtain current full client-window screenshot (no credentials) to distinguish missing UI, layout/visibility and incomplete login; no repeated five-case suite on unchanged build. Existing candidate changes should be validated after qualified integration; if owner explicitly defers these old defects, continue next old group while keeping all five FAIL. No explicit deferral of this group received yet; group OPEN, do not silently mark deferred or open next group. No candidate-only fix deployment or gate change.
 
 Campaign totals: 15 attempted, 9 PASS / 6 FAIL (one explicitly deferred AWAY-01, five new FAIL pending disposition); canonical 250 active, mixed historical/readiness 15 PASS / 1 UNVERIFIED / 234 NOT_READY remain separate; new candidate acceptance 0/250. No new ID, source/client/DB/binary/runtime/security change.
+
+
+### Owner disposition — OLD-ITEM-01 deferred (2026-12-06)
+
+Explicit owner approval: INV-02, INV-04, DG-01, HUD-01 and BASE-09 remain FAIL on Old Build and DEFERRED_TO_NEW_BUILD / RETEST_ON_NEW_BUILD. All underlying semantic limitations and original notes retained. OLD-ITEM-01 closed as baseline attempt 0/5 PASS, 5 deferred FAIL, not as successful acceptance. Together with AWAY-01, six deferred FAIL do not block independent Old Build QA; no automatic deferral of subsequent defects without owner disposition. Current campaign 15 attempted, 9 PASS, 6 FAIL; candidate 0/250; canonical count/status unchanged (250 active, historical mixed 15 PASS / 1 UNVERIFIED / 234 NOT_READY). No code or runtime changes.
+
+### OLD-WORLD-01 — menu-independent Chat / World / Persistence / Session baseline (opened 2026-12-06)
+
+Five existing stable IDs; no new or removed cases. Scope is bounded Old Build observation only, not full candidate acceptance. Current read-only Desktop Commander observation: same Game PID23324/Login PID3492 (start 02:54:34/38 CET), Conquer PID8636, three listeners 5816/9959/9960, one Established Game connection. Old build identity by process continuity to prior exact Game/Login hashes; no rehash/restart. No active client changes, GM, menu-dependent item transactions, second account, forced death, fault injection or candidate activation.
+
+Archived GracefulStop after-source: PacketHandler.cs lines50–105 NativeWhisperReply and HandleNativeWhisper support bounded name <=18, rate interval 1000ms, parameterized character existence lookup in Database.cs lines374–389 and exact missing reply "This character does not exist."; native Talk path routes Whisper. Player.cs lines2810–2822 periodic save every 60000ms while connected, Database.cs line542 snapshot UPDATE includes map/X/Y and HP/MP/EXP/Money; Player.cs lines2080–2091/2139–2149 disconnect final save/offline/map/registry/socket cleanup, failures logged, no explicit complete success receipt from old implementation. Existing world visibility baseline and original MOB-07 cover different re-entry/respawn behavior. No new protocol assumptions or proof that every old client UI input works. Retained recovery snapshot contains one character INSERT line (not independently verified current live row count); zero matches for QA target QAzMissing26 within character insert lines. Live name absence UNVERIFIED until optional authorized read-only count query; never message an existing real character if query returns nonzero. Map1002 TwinCity portal0 430,380 and spawn1 Pheasant ID1 center382,456 spread15 retained. Snapshot schema characters UID/Name/Map/X/Y/Online confirms read-only metadata query fields; live row/engine parity not inferred. Navicat optional owner read-only SELECT only, no credentials or data uploaded. If user cannot access Navicat, mark corresponding observation NOT_TESTED; no new DB account or permission change. No need to repeat BASE-01/02/03 or shutdown PASS.
+
+| ID | Old Build (bounded attempt) | Retest on New Build | Criteria |
+|---|---|---|---|
+| CHAT-06 | NOT_TESTED | NOT_TESTED | Existing chat Whisper mode, target QAzMissing26, text QA-OLD-WORLD-01; first confirm target absent by owner read-only SELECT COUNT(*) FROM characters WHERE Name='QAzMissing26'; expect exact SYSTEM missing reply without crash. If Whisper control unavailable, report UI symptom, do not invent syntax. |
+| KEY-01 | NOT_TESTED (prior FAIL retained) | RETEST_ON_NEW_BUILD — full UI criteria | Talk plain QA-OLD-WORLD-01 via Enter (not Send), focus chat then Esc to dismiss focus and verify normal control. Bounded keyboard only; shop icon remains untestable due to known missing menu. Record explicit partial scope, never full candidate PASS. |
+| MOB-07 | NOT_TESTED | NOT_TESTED | Map1002 Pheasant center382,456: observe ordinary respawn after safe normal combat if possible, move out of view and return; no duplicate/stale monster after re-entry. Single-client bounded re-entry/respawn only, map transitions/concurrency remain new-build acceptance. |
+| SAVE-03 | NOT_TESTED | NOT_TESTED | On designated test character in safe TwinCity cell, record initial persisted Map/X/Y privately via SELECT; move once to different accessible tile, remain online >=70s, SELECT again; observe new position saved before logout with no freeze. No restart; shutdown portion remains historical/required new regression. No pass based only on elapsed time. |
+| SES-01 | NOT_TESTED | NOT_TESTED | After SAVE-03, ordinary logout once, check Game Established session ends and same designated character Online=0 using read-only SELECT. Normal cleanup observation only; failure injection and explicit completion receipt deferred to candidate. No repeat login test required. |
+
+For SAVE-03/SES-01 owner may use the same existing authorized Navicat SQL session: SELECT Map,X,Y,Online FROM characters WHERE Name='YOUR_TEST_CHARACTER'; replace placeholder privately with designated test character name, do not paste credentials or raw private IDs; report only matching/not matching and timing. Do not perform writes. If the current client cannot display coordinates, note unavailable and do not claim coordinate equality. All five current attempts NOT_TESTED; bounded PASS is not full candidate acceptance. Partial criteria explicitly retained, existing IDs and canonical status counts unchanged. If all five PASS in bounded scope, or owner explicitly defers remaining failures, record checkpoint and advance only to genuinely applicable cases. No candidate-only tests or gate bypass.
 
 ## Delivery rules
 
