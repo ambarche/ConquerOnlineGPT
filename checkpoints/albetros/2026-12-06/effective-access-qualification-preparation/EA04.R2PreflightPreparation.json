@@ -1,0 +1,151 @@
+{
+  "base": "28d5f9d11f3aad77f0bc48d0d1e802c8888a5782",
+  "date": "2026-12-06",
+  "scope": "EA04-R2 expanded administrator preflight and private versioned evidence preparation only",
+  "device": "Conquer5517test",
+  "root": "C:\\CE-EA-Lab-20261206",
+  "approval": {
+    "preflightApproved": true,
+    "proposedChangesReviewed": 137,
+    "applyApproved": false,
+    "retestApproved": false
+  },
+  "maintenance": {
+    "pid": 3724,
+    "identityMatch": true,
+    "mask": 393219,
+    "objects": 150,
+    "handlesGranted": 150,
+    "directories": 33,
+    "files": 117,
+    "unexpected": 0,
+    "aclChanges": 0,
+    "contentWrites": 0
+  },
+  "inMemoryProfileTest": {
+    "pid": 8996,
+    "profiles": [
+      {
+        "name": "ROOT",
+        "aces": 4
+      },
+      {
+        "name": "RUNTIME_DIR",
+        "aces": 4
+      },
+      {
+        "name": "VAULT",
+        "aces": 3
+      },
+      {
+        "name": "RX_FILE",
+        "aces": 4
+      },
+      {
+        "name": "R_FILE",
+        "aces": 4
+      },
+      {
+        "name": "VAULT_FILE",
+        "aces": 3
+      },
+      {
+        "name": "LAUNCH_LOG",
+        "aces": 4
+      },
+      {
+        "name": "DIAGNOSTICS_DIR",
+        "aces": 5
+      }
+    ],
+    "allActualDescriptorsUnchanged": true,
+    "scope": "One representative per profile, maintenance-visible descriptor, not full SACL or actual effective access"
+  },
+  "helper": {
+    "path": "C:\\Users\\CCE5517Test\\EA04-R2-Preflight.txt",
+    "ps1Path": "C:\\Users\\CCE5517Test\\EA04-R2-Preflight.ps1",
+    "source": "checkpoints/albetros/2026-12-06/effective-access-qualification-preparation/EA04.R2Preflight.review.txt",
+    "bytes": 35196,
+    "sha256": "D6228D6BDAEE411D861F0B34A2761F891CD262E5CB58FEEF1CA6527E5CC90404",
+    "parserPids": [
+      10232,
+      1764
+    ],
+    "parseErrors": 0,
+    "maintenanceExecutionPolicy": "Restricted",
+    "executionPolicyChanged": false,
+    "administratorExecutionPolicy": "UNVERIFIED",
+    "executed": false,
+    "labAclPersistenceCalls": false
+  },
+  "plannedAdminChecks": {
+    "objects": 150,
+    "directories": 33,
+    "files": 117,
+    "proposedDaclDeltas": 137,
+    "preserveR1": 13,
+    "originalAndR1Digests": 5,
+    "fullDescriptorSaclReads": 150,
+    "managementHandles": 150,
+    "secondPassMatches": 150,
+    "scope": "Exact manifest, original descriptor/content/file identity for unchanged objects, R1 DACL and non-DACL invariant match for 13 protected fixtures, capture actual current full descriptor, verify NTFS/volume ID, no reparse or multi-hardlink files, proposed ACE and non-DACL checks; second full observation before private save"
+  },
+  "recovery": {
+    "prior": {
+      "originalBaselineSHA256": "E7D7F8F709E6E068CDD6D884298186FB1D99236FFE1BE59164C774EE9DBF96C9",
+      "originalJournalSHA256": "89FF9328C0346052E7FA3908023689EE115B01C2B0F6A078D34D4C151D569131",
+      "originalDrillSHA256": "A0B9FABEE7FA24A62B3A1A18CF63F9965E3F49A0E70CA4B047583EADA752EEC4",
+      "r1SnapshotSHA256": "DACD9FCEE9EA663F0C06A65D9C6EA4908F9A7C21B9ED6429C10CD99897E3056B",
+      "r1JournalSHA256": "83A927620345D9CC419EE7E10897CB9F5D43D58B8D949033466FE9E1DBF7C47E",
+      "revision": "EA04-R2 (proposed)",
+      "preconditions": [
+        "Separate explicit scope approval including all 137 proposed objects and trusted management policy. Independent elevated admin distinct from runtime/maintenance.",
+        "Verify all five original/R1 recovery digest values in existing private vault; capture full current descriptors/SDDL including SACL, owner/group, file identities, volume, hardlink counts, canonical paths, content hashes and directory membership for all 150 objects; R1 files must match current R1 evidence, not obsolete EA-16 descriptors.",
+        "Verify independent admin recovery access and private snapshot/journal isolation, freeze lab activity, prove exact target ledger and proposed descriptor deltas before writes. No changes if unknown child, alias, mismatch, missing audit read or management access.",
+        "No new objects in lab before application review. Use new uniquely named private recovery records; do not overwrite prior evidence."
+      ],
+      "applyOrder": [
+        "Journal initial full-scope snapshot digest and durable intents; protect existing unprotected files first, then directories deepest-first, root last. Ensure all existing children have protected DACL before any parent change; do not rely on recursive inheritance resets.",
+        "Before each change verify identity, scope, content and expected descriptor; after each verify intended DACL, unchanged non-DACL fields and content, management access. Check existing protected descendants for unintended propagation. Final full 150-object comparison against expected post-state.",
+        "Stop on first discrepancy; no automatic scope expansion or repeated attempts."
+      ],
+      "rollback": [
+        "Reverse journal order, root/parents first then descendants/files, including uncertain intent only after identity check. Restore original DACL/inheritance state, preserving owner/group/SACL. Parent restoration may propagate; full final comparison of all 150 objects required.",
+        "Restore only approved changed objects; never rewrite content or restore R1 from obsolete original EA-16 descriptors. If identity/content drift, unresolved propagation or management failure, stop and retain private evidence for independent administrator recovery.",
+        "Recheck original and R1 digest values, final full descriptor/content/membership ledger and administrator/maintenance access. Keep original and R2 evidence separate."
+      ]
+    },
+    "plannedPrivateFiles": [
+      "EA04-R2-PreChange.json",
+      "EA04-R2-DescriptorDelta.json",
+      "EA04-R2-PreflightReceipt.json"
+    ],
+    "created": false,
+    "method": "CreateNew only in existing independently administered private vault, check restrictive owner/ACE allowlist before writing bytes, flush to disk, preserve all prior files. No lab ACL application or rollback journal of actual changes in this phase."
+  },
+  "result": "MAINTENANCE_PREFLIGHT_VERIFIED_ADMIN_SNAPSHOT_PENDING",
+  "disposition": "DEFERRED_TO_LOCAL_EXECUTION",
+  "limitations": [
+    "Current maintenance access measured, not independent administrator access or post-change rights. Full SACL capture and private digest validation pending elevated console.",
+    "One in-memory example per profile; all actual per-object deltas generated only during administrator preflight. No exact R2 snapshot or delta digest yet.",
+    "Existing R1 application verified prior proposed DACL/non-DACL invariants rather than an independently retained full post-apply binary descriptor; helper captures actual current full descriptors and preserves these exactly for subsequent review.",
+    "Current agent effective policy Restricted; no execution-policy changes. Interactive owner-admin commands remain the established workflow, or normal script invocation only where authorized policy permits.",
+    "No external ancestor ACL inspection, operation qualification or scope expansion."
+  ],
+  "operations": {
+    "labAclChanges": 0,
+    "labContentWrites": 0,
+    "namespaceOperations": 0,
+    "privateEvidenceFilesCreated": 0,
+    "helperCopiesStaged": 2,
+    "builds": 0,
+    "candidateExecution": false,
+    "deployment": false,
+    "databaseAccess": false
+  },
+  "gates": {
+    "containmentQualified": false,
+    "deploymentAllowed": false
+  },
+  "next": "Owner independent administrator verifies staged helper hash and uses existing approved interactive console workflow (or normal script invocation if its policy permits) to perform nonmutating lab preflight and save three new private evidence files. Return only redacted summary/digests. Stop on any failure; no apply."
+}

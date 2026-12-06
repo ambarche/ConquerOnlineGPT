@@ -1,0 +1,327 @@
+& {
+$ErrorActionPreference='Stop'
+$root='C:\CE-EA-Lab-20261206'
+$id=[Security.Principal.WindowsIdentity]::GetCurrent()
+$principal=[Security.Principal.WindowsPrincipal]::new($id)
+$rt=(Get-LocalUser -Name CE_AlbetrosRuntime -ErrorAction Stop).SID
+$maint=(Get-LocalUser -Name CCE5517Test -ErrorAction Stop).SID
+$sys=[Security.Principal.SecurityIdentifier]::new('S-1-5-18')
+$admins=[Security.Principal.SecurityIdentifier]::new('S-1-5-32-544')
+if(!$principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator) -or $id.User -eq $rt -or $id.User -eq $maint -or $rt -eq $maint){throw 'INDEPENDENT_ADMIN_REQUIRED'}
+function Assert($ok,[string]$label){if(!$ok){throw $label}}
+function Raw([string]$s){[Security.AccessControl.RawSecurityDescriptor]::new([Convert]::FromBase64String($s),0)}
+function AclKey($acl){if($null -eq $acl){return 'NULL'};$b=New-Object byte[] $acl.BinaryLength;$acl.GetBinaryForm($b,0);[Convert]::ToBase64String($b)}
+function SameNonDacl($a,$b){
+ $bits=4+8+256+1024+4096
+ return ($a.Owner -eq $b.Owner -and $a.Group -eq $b.Group -and (AclKey $a.SystemAcl) -ceq (AclKey $b.SystemAcl) -and (([int]$a.ControlFlags -band (-bnot $bits)) -eq ([int]$b.ControlFlags -band (-bnot $bits))))
+}
+function RuleKey($sid,$mask,$inherit,$propagate){return ('{0}:{1}:{2}:{3}' -f $sid.Value,[int]$mask,[int]$inherit,[int]$propagate)}
+function Make-Proposal([string]$binary,[bool]$directory,[string]$profile){
+ $a=if($directory){[Security.AccessControl.DirectorySecurity]::new()}else{[Security.AccessControl.FileSecurity]::new()}
+ $a.SetSecurityDescriptorBinaryForm([Convert]::FromBase64String($binary),[Security.AccessControl.AccessControlSections]::All)
+ $a.SetAccessRuleProtection($true,$false)
+ Assert (@($a.GetAccessRules($true,$true,[Security.Principal.SecurityIdentifier])).Count -eq 0) 'UNEXPECTED_EXPLICIT_ACE'
+ $inh=if($directory){3}else{0}
+ $rules=@(@{Sid=$admins;Mask=2032127;Inh=$inh;Prop=0},@{Sid=$sys;Mask=2032127;Inh=$inh;Prop=0},@{Sid=$maint;Mask=1245631;Inh=$inh;Prop=0})
+ switch($profile){
+  'ROOT' {$rules+=@{Sid=$rt;Mask=1179817;Inh=0;Prop=0}}
+  'RUNTIME_DIR' {$rules+=@{Sid=$rt;Mask=1179817;Inh=0;Prop=0}}
+  'RX_FILE' {$rules+=@{Sid=$rt;Mask=1179817;Inh=0;Prop=0}}
+  'R_FILE' {$rules+=@{Sid=$rt;Mask=1179785;Inh=0;Prop=0}}
+  'LAUNCH_LOG' {$rules+=@{Sid=$rt;Mask=1180063;Inh=0;Prop=0}}
+  'DIAGNOSTICS_DIR' {$rules+=@{Sid=$rt;Mask=1179819;Inh=0;Prop=0};$rules+=@{Sid=$rt;Mask=1180063;Inh=1;Prop=2}}
+  'VAULT' {}
+  'VAULT_FILE' {}
+  default {throw 'UNKNOWN_PROFILE'}
+ }
+ foreach($r in $rules){
+  $a.AddAccessRule([Security.AccessControl.FileSystemAccessRule]::new($r.Sid,[Security.AccessControl.FileSystemRights]$r.Mask,[Security.AccessControl.InheritanceFlags]$r.Inh,[Security.AccessControl.PropagationFlags]$r.Prop,[Security.AccessControl.AccessControlType]::Allow))
+ }
+ $actual=@($a.GetAccessRules($true,$true,[Security.Principal.SecurityIdentifier]))
+ Assert ($a.AreAccessRulesProtected -and $a.AreAccessRulesCanonical -and $actual.Count -eq $rules.Count) 'PROPOSAL_STRUCTURE'
+ $actualKeys=@($actual|ForEach-Object{Assert (!$_.IsInherited -and $_.AccessControlType -eq 'Allow') 'PROPOSAL_ACE_TYPE';RuleKey $_.IdentityReference $_.FileSystemRights $_.InheritanceFlags $_.PropagationFlags}|Sort-Object)
+ $expectedKeys=@($rules|ForEach-Object{RuleKey $_.Sid $_.Mask $_.Inh $_.Prop}|Sort-Object)
+ Assert (($actualKeys -join '|') -ceq ($expectedKeys -join '|')) 'PROPOSAL_ACE_MISMATCH'
+ $pb=[Convert]::ToBase64String($a.GetSecurityDescriptorBinaryForm())
+ Assert (SameNonDacl (Raw $binary) (Raw $pb)) 'PROPOSAL_NON_DACL_MISMATCH'
+ return [pscustomobject]@{Binary=$pb;Sddl=$a.GetSecurityDescriptorSddlForm([Security.AccessControl.AccessControlSections]::All);AceCount=$actual.Count}
+}
+
+$v=Join-Path $env:USERPROFILE 'CE-EA16-Recovery-20261206'
+$pins=@(
+ @{Name='Baseline.json';Hash='E7D7F8F709E6E068CDD6D884298186FB1D99236FFE1BE59164C774EE9DBF96C9'},
+ @{Name='Journal.json';Hash='89FF9328C0346052E7FA3908023689EE115B01C2B0F6A078D34D4C151D569131'},
+ @{Name='EA17-Drill.jsonl';Hash='A0B9FABEE7FA24A62B3A1A18CF63F9965E3F49A0E70CA4B047583EADA752EEC4'},
+ @{Name='EA03-R1-PreChange.json';Hash='DACD9FCEE9EA663F0C06A65D9C6EA4908F9A7C21B9ED6429C10CD99897E3056B'},
+ @{Name='EA03-R1-Journal.jsonl';Hash='83A927620345D9CC419EE7E10897CB9F5D43D58B8D949033466FE9E1DBF7C47E'}
+)
+function Hash([string]$p){(Get-FileHash -LiteralPath $p -Algorithm SHA256).Hash}
+function SafePath([string]$p,[string]$boundary){
+ $p=[IO.Path]::GetFullPath($p)
+ Assert ($p -ieq $boundary -or $p.StartsWith($boundary.TrimEnd([char]92)+'\',[StringComparison]::OrdinalIgnoreCase)) 'PATH_BOUNDARY'
+ while($true){$it=Get-Item -LiteralPath $p -Force;Assert (!(($it.Attributes -band [IO.FileAttributes]::ReparsePoint))) 'REPARSE_BOUNDARY';if($p -ieq $boundary){break};$p=Split-Path -Parent $p}
+}
+function PrivateEvidence([string]$p){
+ SafePath $p $env:USERPROFILE
+ $a=Get-Acl -LiteralPath $p
+ $o=$a.GetOwner([Security.Principal.SecurityIdentifier])
+ Assert ($o -eq $id.User -or $o -eq $admins) 'PRIVATE_OWNER'
+ foreach($r in $a.GetAccessRules($true,$true,[Security.Principal.SecurityIdentifier])){
+  if($r.AccessControlType -eq 'Allow'){Assert ($r.IdentityReference -eq $id.User -or $r.IdentityReference -eq $sys -or $r.IdentityReference -eq $admins) 'PRIVATE_ALLOWLIST'}
+ }
+}
+function CheckPins{
+ foreach($pin in $pins){$p=Join-Path $v $pin.Name;PrivateEvidence $p;Assert ((Hash $p) -eq $pin.Hash) ('PIN_MISMATCH_'+$pin.Name)}
+}
+function SavePrivate([string]$p,[string]$s){
+ $f=[IO.File]::Open($p,[IO.FileMode]::CreateNew,[IO.FileAccess]::Write,[IO.FileShare]::None);$f.Dispose()
+ PrivateEvidence $p
+ $f=[IO.File]::Open($p,[IO.FileMode]::Open,[IO.FileAccess]::Write,[IO.FileShare]::None)
+ try{$bytes=[Text.Encoding]::UTF8.GetBytes($s);$f.Write($bytes,0,$bytes.Length);$f.Flush($true)}finally{$f.Dispose()}
+ return (Hash $p)
+}
+$native=[IO.File].Assembly.GetType('Microsoft.Win32.Win32Native')
+$method=@($native.GetMethods([Reflection.BindingFlags]'Static,NonPublic,Public')|Where-Object {$_.Name -eq 'CreateFile' -and $_.GetParameters().Count -eq 7})
+Assert ($method.Count -eq 1 -and $method[0].ReturnType -eq [Microsoft.Win32.SafeHandles.SafeFileHandle]) 'MANAGEMENT_BINDING'
+function AdminAccess([string]$p,[bool]$directory){
+ $mask=if($directory){0xF0177}else{0xF0117}
+ $h=$method[0].Invoke($null,[object[]]@([string]$p,[int]$mask,[IO.FileShare]7,$null,[IO.FileMode]::Open,[int]0x42200000,[IntPtr]::Zero))
+ try{Assert (!$h.IsInvalid) 'ADMIN_MANAGEMENT_HANDLE_DENIED'}finally{$h.Dispose()}
+}
+function Inspect([string]$p,[bool]$directory){
+ SafePath $p $root
+ $i=Get-Item -LiteralPath $p -Force
+ Assert ($i.PSIsContainer -eq $directory) 'OBJECT_TYPE_MISMATCH'
+ $fid=(& fsutil file queryfileid $p 2>&1)-join ' ';Assert ($LASTEXITCODE -eq 0 -and $fid) 'FILE_ID_UNAVAILABLE'
+ $content=$null;$links=$null
+ if(!$directory){
+  $linkRows=@(& fsutil hardlink list $p 2>&1)
+  Assert ($LASTEXITCODE -eq 0 -and $linkRows.Count -eq 1 -and ([string]$linkRows[0]).Trim() -ieq $p.Substring(2)) 'HARDLINK_BOUNDARY'
+  $links=1;$content=Hash $p
+ }
+ $a=Get-Acl -LiteralPath $p -Audit
+ $binary=[Convert]::ToBase64String($a.GetSecurityDescriptorBinaryForm())
+ $sddl=$a.GetSecurityDescriptorSddlForm([Security.AccessControl.AccessControlSections]::All)
+ Assert ((Raw $binary).Owner -eq $maint) 'OWNER_MISMATCH'
+ [pscustomobject]@{FileIdentity=$fid;ContentSHA256=$content;DescriptorBase64=$binary;Sddl=$sddl;HardlinkCount=$links;Directory=$directory;AuditRead=$true}
+}
+$targets=@(
+ @{Id='NS-01';Rel='.';Dir=$true;Profile='ROOT';Preserve=$false},
+ @{Id='NS-02';Rel='Runtime';Dir=$true;Profile='RUNTIME_DIR';Preserve=$false},
+ @{Id='NS-03';Rel='Vault';Dir=$true;Profile='VAULT';Preserve=$false},
+ @{Id='NS-04';Rel='Runtime\Albetros1.1 source';Dir=$true;Profile='RUNTIME_DIR';Preserve=$false},
+ @{Id='NS-05';Rel='Vault\Albetros-Validation';Dir=$true;Profile='VAULT';Preserve=$false},
+ @{Id='NS-06';Rel='Runtime\Albetros1.1 source\Albetros.Game';Dir=$true;Profile='RUNTIME_DIR';Preserve=$false},
+ @{Id='NS-07';Rel='Runtime\Albetros1.1 source\Albetros.Login';Dir=$true;Profile='RUNTIME_DIR';Preserve=$false},
+ @{Id='NS-08';Rel='Runtime\Albetros1.1 source\LocalStartup';Dir=$true;Profile='RUNTIME_DIR';Preserve=$false},
+ @{Id='NS-09';Rel='Vault\Albetros-Validation\CandidateRuntimeQualification-20261206';Dir=$true;Profile='VAULT';Preserve=$false},
+ @{Id='NS-10';Rel='Vault\Albetros-Validation\FinalLauncherIntegrationQualification-20261206';Dir=$true;Profile='VAULT';Preserve=$false},
+ @{Id='NS-11';Rel='Vault\Albetros-Validation\ManagedLegacyIntegration-Checkpoint02-20261206';Dir=$true;Profile='VAULT';Preserve=$false},
+ @{Id='NS-12';Rel='Runtime\Albetros1.1 source\Albetros.Game\bin';Dir=$true;Profile='RUNTIME_DIR';Preserve=$false},
+ @{Id='NS-13';Rel='Runtime\Albetros1.1 source\Albetros.Login\bin';Dir=$true;Profile='RUNTIME_DIR';Preserve=$false},
+ @{Id='NS-14';Rel='Vault\Albetros-Validation\CandidateRuntimeQualification-20261206\Rollback';Dir=$true;Profile='VAULT';Preserve=$false},
+ @{Id='NS-15';Rel='Vault\Albetros-Validation\FinalLauncherIntegrationQualification-20261206\Candidate';Dir=$true;Profile='VAULT';Preserve=$false},
+ @{Id='NS-16';Rel='Vault\Albetros-Validation\FinalLauncherIntegrationQualification-20261206\Source';Dir=$true;Profile='VAULT';Preserve=$false},
+ @{Id='NS-17';Rel='Vault\Albetros-Validation\ManagedLegacyIntegration-Checkpoint02-20261206\Backup';Dir=$true;Profile='VAULT';Preserve=$false},
+ @{Id='NS-18';Rel='Vault\Albetros-Validation\ManagedLegacyIntegration-Checkpoint02-20261206\Candidate';Dir=$true;Profile='VAULT';Preserve=$false},
+ @{Id='NS-19';Rel='Runtime\Albetros1.1 source\Albetros.Game\bin\Debug';Dir=$true;Profile='RUNTIME_DIR';Preserve=$false},
+ @{Id='NS-20';Rel='Runtime\Albetros1.1 source\Albetros.Login\bin\Debug';Dir=$true;Profile='RUNTIME_DIR';Preserve=$false},
+ @{Id='NS-21';Rel='Vault\Albetros-Validation\CandidateRuntimeQualification-20261206\Rollback\Game';Dir=$true;Profile='VAULT';Preserve=$false},
+ @{Id='NS-22';Rel='Vault\Albetros-Validation\CandidateRuntimeQualification-20261206\Rollback\Launcher';Dir=$true;Profile='VAULT';Preserve=$false},
+ @{Id='NS-23';Rel='Vault\Albetros-Validation\CandidateRuntimeQualification-20261206\Rollback\Login';Dir=$true;Profile='VAULT';Preserve=$false},
+ @{Id='NS-24';Rel='Vault\Albetros-Validation\ManagedLegacyIntegration-Checkpoint02-20261206\Backup\Installed';Dir=$true;Profile='VAULT';Preserve=$false},
+ @{Id='NS-25';Rel='Runtime\Albetros1.1 source\Albetros.Game\bin\Debug\Map';Dir=$true;Profile='RUNTIME_DIR';Preserve=$false},
+ @{Id='NS-26';Rel='Runtime\Albetros1.1 source\Albetros.Game\bin\Debug\Misc';Dir=$true;Profile='RUNTIME_DIR';Preserve=$false},
+ @{Id='NS-27';Rel='Runtime\Albetros1.1 source\Albetros.Game\bin\Debug\Native5987Maps';Dir=$true;Profile='RUNTIME_DIR';Preserve=$false},
+ @{Id='NS-28';Rel='Runtime\Albetros1.1 source\Albetros.Game\bin\Debug\NPCs';Dir=$true;Profile='RUNTIME_DIR';Preserve=$false},
+ @{Id='NS-29';Rel='Vault\Albetros-Validation\ManagedLegacyIntegration-Checkpoint02-20261206\Backup\Installed\Game';Dir=$true;Profile='VAULT';Preserve=$false},
+ @{Id='NS-30';Rel='Vault\Albetros-Validation\ManagedLegacyIntegration-Checkpoint02-20261206\Backup\Installed\Login';Dir=$true;Profile='VAULT';Preserve=$false},
+ @{Id='LOG-02';Rel='Runtime\Albetros1.1 source\Albetros.Game\bin\Debug\DisconnectionLogs';Dir=$true;Profile='DIAGNOSTICS_DIR';Preserve=$false},
+ @{Id='PRIVATE-DIR';Rel='Vault\Private';Dir=$true;Profile='VAULT';Preserve=$false},
+ @{Id='RECOVERY-DIR';Rel='Vault\Recovery';Dir=$true;Profile='VAULT';Preserve=$false},
+ @{Id='INST-01';Rel='Runtime\Albetros1.1 source\Albetros.Game\bin\Debug\Albetros.Core.dll.fixture';Dir=$false;Profile='RX_FILE';Preserve=$true},
+ @{Id='INST-02';Rel='Runtime\Albetros1.1 source\Albetros.Game\bin\Debug\Albetros.Encryption.dll.fixture';Dir=$false;Profile='RX_FILE';Preserve=$true},
+ @{Id='INST-03';Rel='Runtime\Albetros1.1 source\Albetros.Login\bin\Debug\Albetros.Core.dll.fixture';Dir=$false;Profile='RX_FILE';Preserve=$true},
+ @{Id='INST-04';Rel='Runtime\Albetros1.1 source\Albetros.Login\bin\Debug\Albetros.Encryption.dll.fixture';Dir=$false;Profile='RX_FILE';Preserve=$true},
+ @{Id='INST-05';Rel='Runtime\Albetros1.1 source\Albetros.Game\bin\Debug\MySqlHandler.dll.fixture';Dir=$false;Profile='RX_FILE';Preserve=$true},
+ @{Id='INST-06';Rel='Runtime\Albetros1.1 source\Albetros.Game\bin\Debug\DMapLoader.dll.fixture';Dir=$false;Profile='RX_FILE';Preserve=$true},
+ @{Id='INST-07';Rel='Runtime\Albetros1.1 source\Albetros.Login\bin\Debug\MySqlHandler.dll.fixture';Dir=$false;Profile='RX_FILE';Preserve=$true},
+ @{Id='INST-08';Rel='Runtime\Albetros1.1 source\Albetros.Login\bin\Debug\DMapLoader.dll.fixture';Dir=$false;Profile='RX_FILE';Preserve=$true},
+ @{Id='INST-09';Rel='Runtime\Albetros1.1 source\Albetros.Game\bin\Debug\Albetros.Game.exe.fixture';Dir=$false;Profile='RX_FILE';Preserve=$true},
+ @{Id='INST-10';Rel='Runtime\Albetros1.1 source\Albetros.Login\bin\Debug\Albetros.Login.exe.fixture';Dir=$false;Profile='RX_FILE';Preserve=$true},
+ @{Id='INST-11';Rel='Runtime\Albetros1.1 source\Albetros.Login\bin\Debug\Albetros.Game.exe.fixture';Dir=$false;Profile='RX_FILE';Preserve=$true},
+ @{Id='INST-12';Rel='Runtime\Albetros1.1 source\LocalStartup\Program.Native5987.cs.fixture';Dir=$false;Profile='R_FILE';Preserve=$true},
+ @{Id='INST-13';Rel='Runtime\Albetros1.1 source\LocalStartup\StartAlbetros.Native5987.LocalStop.exe.fixture';Dir=$false;Profile='RX_FILE';Preserve=$true},
+ @{Id='STAGE-01';Rel='Vault\Albetros-Validation\ManagedLegacyIntegration-Checkpoint02-20261206\Candidate\Albetros.Core.dll.fixture';Dir=$false;Profile='VAULT_FILE';Preserve=$false},
+ @{Id='STAGE-02';Rel='Vault\Albetros-Validation\ManagedLegacyIntegration-Checkpoint02-20261206\Candidate\Albetros.Encryption.dll.fixture';Dir=$false;Profile='VAULT_FILE';Preserve=$false},
+ @{Id='STAGE-03';Rel='Vault\Albetros-Validation\ManagedLegacyIntegration-Checkpoint02-20261206\Candidate\MySqlHandler.dll.fixture';Dir=$false;Profile='VAULT_FILE';Preserve=$false},
+ @{Id='STAGE-04';Rel='Vault\Albetros-Validation\ManagedLegacyIntegration-Checkpoint02-20261206\Candidate\DMapLoader.dll.fixture';Dir=$false;Profile='VAULT_FILE';Preserve=$false},
+ @{Id='STAGE-05';Rel='Vault\Albetros-Validation\ManagedLegacyIntegration-Checkpoint02-20261206\Candidate\Albetros.Game.exe.fixture';Dir=$false;Profile='VAULT_FILE';Preserve=$false},
+ @{Id='STAGE-06';Rel='Vault\Albetros-Validation\ManagedLegacyIntegration-Checkpoint02-20261206\Candidate\Albetros.Login.exe.fixture';Dir=$false;Profile='VAULT_FILE';Preserve=$false},
+ @{Id='STAGE-07';Rel='Vault\Albetros-Validation\FinalLauncherIntegrationQualification-20261206\Source\Program.Native5987.cs.fixture';Dir=$false;Profile='VAULT_FILE';Preserve=$false},
+ @{Id='STAGE-08';Rel='Vault\Albetros-Validation\FinalLauncherIntegrationQualification-20261206\Candidate\StartAlbetros.Native5987.LocalStop.exe.fixture';Dir=$false;Profile='VAULT_FILE';Preserve=$false},
+ @{Id='ROLL-01';Rel='Vault\Albetros-Validation\CandidateRuntimeQualification-20261206\Rollback\Game\Albetros.Core.dll.fixture';Dir=$false;Profile='VAULT_FILE';Preserve=$false},
+ @{Id='ROLL-02';Rel='Vault\Albetros-Validation\CandidateRuntimeQualification-20261206\Rollback\Game\Albetros.Encryption.dll.fixture';Dir=$false;Profile='VAULT_FILE';Preserve=$false},
+ @{Id='ROLL-03';Rel='Vault\Albetros-Validation\CandidateRuntimeQualification-20261206\Rollback\Login\Albetros.Core.dll.fixture';Dir=$false;Profile='VAULT_FILE';Preserve=$false},
+ @{Id='ROLL-04';Rel='Vault\Albetros-Validation\CandidateRuntimeQualification-20261206\Rollback\Login\Albetros.Encryption.dll.fixture';Dir=$false;Profile='VAULT_FILE';Preserve=$false},
+ @{Id='ROLL-05';Rel='Vault\Albetros-Validation\ManagedLegacyIntegration-Checkpoint02-20261206\Backup\Installed\Game\MySqlHandler.dll.fixture';Dir=$false;Profile='VAULT_FILE';Preserve=$false},
+ @{Id='ROLL-06';Rel='Vault\Albetros-Validation\ManagedLegacyIntegration-Checkpoint02-20261206\Backup\Installed\Game\DMapLoader.dll.fixture';Dir=$false;Profile='VAULT_FILE';Preserve=$false},
+ @{Id='ROLL-07';Rel='Vault\Albetros-Validation\ManagedLegacyIntegration-Checkpoint02-20261206\Backup\Installed\Login\MySqlHandler.dll.fixture';Dir=$false;Profile='VAULT_FILE';Preserve=$false},
+ @{Id='ROLL-08';Rel='Vault\Albetros-Validation\ManagedLegacyIntegration-Checkpoint02-20261206\Backup\Installed\Login\DMapLoader.dll.fixture';Dir=$false;Profile='VAULT_FILE';Preserve=$false},
+ @{Id='ROLL-09';Rel='Vault\Albetros-Validation\CandidateRuntimeQualification-20261206\Rollback\Game\Albetros.Game.exe.fixture';Dir=$false;Profile='VAULT_FILE';Preserve=$false},
+ @{Id='ROLL-10';Rel='Vault\Albetros-Validation\CandidateRuntimeQualification-20261206\Rollback\Login\Albetros.Login.exe.fixture';Dir=$false;Profile='VAULT_FILE';Preserve=$false},
+ @{Id='ROLL-11';Rel='Vault\Albetros-Validation\CandidateRuntimeQualification-20261206\Rollback\Login\Albetros.Game.exe.fixture';Dir=$false;Profile='VAULT_FILE';Preserve=$false},
+ @{Id='ROLL-12';Rel='Vault\Albetros-Validation\CandidateRuntimeQualification-20261206\Rollback\Launcher\Program.Native5987.cs.fixture';Dir=$false;Profile='VAULT_FILE';Preserve=$false},
+ @{Id='ROLL-13';Rel='Vault\Albetros-Validation\CandidateRuntimeQualification-20261206\Rollback\Launcher\StartAlbetros.Native5987.LocalStop.exe.fixture';Dir=$false;Profile='VAULT_FILE';Preserve=$false},
+ @{Id='PRES-01';Rel='Runtime\Albetros1.1 source\Albetros.Game\bin\Debug\BouncyCastle.Cryptography.dll.fixture';Dir=$false;Profile='RX_FILE';Preserve=$false},
+ @{Id='PRES-02';Rel='Runtime\Albetros1.1 source\Albetros.Game\bin\Debug\MySql.Data.dll.fixture';Dir=$false;Profile='RX_FILE';Preserve=$false},
+ @{Id='PRES-03';Rel='Runtime\Albetros1.1 source\Albetros.Game\bin\Debug\Microsoft.Scripting.dll.fixture';Dir=$false;Profile='RX_FILE';Preserve=$false},
+ @{Id='PRES-04';Rel='Runtime\Albetros1.1 source\Albetros.Game\bin\Debug\IronPython.dll.fixture';Dir=$false;Profile='RX_FILE';Preserve=$false},
+ @{Id='PRES-05';Rel='Runtime\Albetros1.1 source\Albetros.Game\bin\Debug\Google.Protobuf.dll.fixture';Dir=$false;Profile='RX_FILE';Preserve=$false},
+ @{Id='PRES-06';Rel='Runtime\Albetros1.1 source\Albetros.Game\bin\Debug\ZstdSharp.dll.fixture';Dir=$false;Profile='RX_FILE';Preserve=$false},
+ @{Id='PRES-07';Rel='Runtime\Albetros1.1 source\Albetros.Game\bin\Debug\K4os.Compression.LZ4.Streams.dll.fixture';Dir=$false;Profile='RX_FILE';Preserve=$false},
+ @{Id='PRES-08';Rel='Runtime\Albetros1.1 source\Albetros.Game\bin\Debug\System.Memory.dll.fixture';Dir=$false;Profile='RX_FILE';Preserve=$false},
+ @{Id='PRES-09';Rel='Runtime\Albetros1.1 source\Albetros.Game\bin\Debug\System.Threading.Tasks.Extensions.dll.fixture';Dir=$false;Profile='RX_FILE';Preserve=$false},
+ @{Id='PRES-10';Rel='Runtime\Albetros1.1 source\Albetros.Game\bin\Debug\NHibernate.dll.fixture';Dir=$false;Profile='RX_FILE';Preserve=$false},
+ @{Id='PRES-11';Rel='Runtime\Albetros1.1 source\Albetros.Game\bin\Debug\Microsoft.Dynamic.dll.fixture';Dir=$false;Profile='RX_FILE';Preserve=$false},
+ @{Id='PRES-12';Rel='Runtime\Albetros1.1 source\Albetros.Game\bin\Debug\Microsoft.Scripting.Debugging.dll.fixture';Dir=$false;Profile='RX_FILE';Preserve=$false},
+ @{Id='PRES-13';Rel='Runtime\Albetros1.1 source\Albetros.Game\bin\Debug\System.Runtime.CompilerServices.Unsafe.dll.fixture';Dir=$false;Profile='RX_FILE';Preserve=$false},
+ @{Id='PRES-14';Rel='Runtime\Albetros1.1 source\Albetros.Game\bin\Debug\System.Buffers.dll.fixture';Dir=$false;Profile='RX_FILE';Preserve=$false},
+ @{Id='PRES-15';Rel='Runtime\Albetros1.1 source\Albetros.Game\bin\Debug\K4os.Compression.LZ4.dll.fixture';Dir=$false;Profile='RX_FILE';Preserve=$false},
+ @{Id='PRES-16';Rel='Runtime\Albetros1.1 source\Albetros.Game\bin\Debug\System.IO.Pipelines.dll.fixture';Dir=$false;Profile='RX_FILE';Preserve=$false},
+ @{Id='PRES-17';Rel='Runtime\Albetros1.1 source\Albetros.Game\bin\Debug\K4os.Hash.xxHash.dll.fixture';Dir=$false;Profile='RX_FILE';Preserve=$false},
+ @{Id='PRES-18';Rel='Runtime\Albetros1.1 source\Albetros.Game\bin\Debug\System.Numerics.Vectors.dll.fixture';Dir=$false;Profile='RX_FILE';Preserve=$false},
+ @{Id='PRES-19';Rel='Runtime\Albetros1.1 source\Albetros.Game\bin\Debug\Iesi.Collections.dll.fixture';Dir=$false;Profile='RX_FILE';Preserve=$false},
+ @{Id='PRES-20';Rel='Runtime\Albetros1.1 source\Albetros.Game\bin\Debug\Antlr3.Runtime.dll.fixture';Dir=$false;Profile='RX_FILE';Preserve=$false},
+ @{Id='PRES-21';Rel='Runtime\Albetros1.1 source\Albetros.Game\bin\Debug\Remotion.Data.Linq.dll.fixture';Dir=$false;Profile='RX_FILE';Preserve=$false},
+ @{Id='PRES-22';Rel='Runtime\Albetros1.1 source\Albetros.Login\bin\Debug\NHibernate.dll.fixture';Dir=$false;Profile='RX_FILE';Preserve=$false},
+ @{Id='PRES-23';Rel='Runtime\Albetros1.1 source\Albetros.Login\bin\Debug\MySql.Data.dll.fixture';Dir=$false;Profile='RX_FILE';Preserve=$false},
+ @{Id='PRES-24';Rel='Runtime\Albetros1.1 source\Albetros.Login\bin\Debug\BouncyCastle.Cryptography.dll.fixture';Dir=$false;Profile='RX_FILE';Preserve=$false},
+ @{Id='PRES-25';Rel='Runtime\Albetros1.1 source\Albetros.Login\bin\Debug\Microsoft.Scripting.dll.fixture';Dir=$false;Profile='RX_FILE';Preserve=$false},
+ @{Id='PRES-26';Rel='Runtime\Albetros1.1 source\Albetros.Login\bin\Debug\IronPython.dll.fixture';Dir=$false;Profile='RX_FILE';Preserve=$false},
+ @{Id='PRES-27';Rel='Runtime\Albetros1.1 source\Albetros.Login\bin\Debug\Iesi.Collections.dll.fixture';Dir=$false;Profile='RX_FILE';Preserve=$false},
+ @{Id='PRES-28';Rel='Runtime\Albetros1.1 source\Albetros.Login\bin\Debug\Antlr3.Runtime.dll.fixture';Dir=$false;Profile='RX_FILE';Preserve=$false},
+ @{Id='PRES-29';Rel='Runtime\Albetros1.1 source\Albetros.Login\bin\Debug\Remotion.Data.Linq.dll.fixture';Dir=$false;Profile='RX_FILE';Preserve=$false},
+ @{Id='PRES-30';Rel='Runtime\Albetros1.1 source\Albetros.Login\bin\Debug\Google.Protobuf.dll.fixture';Dir=$false;Profile='RX_FILE';Preserve=$false},
+ @{Id='PRES-31';Rel='Runtime\Albetros1.1 source\Albetros.Login\bin\Debug\ZstdSharp.dll.fixture';Dir=$false;Profile='RX_FILE';Preserve=$false},
+ @{Id='PRES-32';Rel='Runtime\Albetros1.1 source\Albetros.Login\bin\Debug\K4os.Compression.LZ4.Streams.dll.fixture';Dir=$false;Profile='RX_FILE';Preserve=$false},
+ @{Id='PRES-33';Rel='Runtime\Albetros1.1 source\Albetros.Login\bin\Debug\System.Memory.dll.fixture';Dir=$false;Profile='RX_FILE';Preserve=$false},
+ @{Id='PRES-34';Rel='Runtime\Albetros1.1 source\Albetros.Login\bin\Debug\System.Threading.Tasks.Extensions.dll.fixture';Dir=$false;Profile='RX_FILE';Preserve=$false},
+ @{Id='PRES-35';Rel='Runtime\Albetros1.1 source\Albetros.Login\bin\Debug\Microsoft.Dynamic.dll.fixture';Dir=$false;Profile='RX_FILE';Preserve=$false},
+ @{Id='PRES-36';Rel='Runtime\Albetros1.1 source\Albetros.Login\bin\Debug\Microsoft.Scripting.Debugging.dll.fixture';Dir=$false;Profile='RX_FILE';Preserve=$false},
+ @{Id='PRES-37';Rel='Runtime\Albetros1.1 source\Albetros.Login\bin\Debug\System.Runtime.CompilerServices.Unsafe.dll.fixture';Dir=$false;Profile='RX_FILE';Preserve=$false},
+ @{Id='PRES-38';Rel='Runtime\Albetros1.1 source\Albetros.Login\bin\Debug\System.Buffers.dll.fixture';Dir=$false;Profile='RX_FILE';Preserve=$false},
+ @{Id='PRES-39';Rel='Runtime\Albetros1.1 source\Albetros.Login\bin\Debug\K4os.Compression.LZ4.dll.fixture';Dir=$false;Profile='RX_FILE';Preserve=$false},
+ @{Id='PRES-40';Rel='Runtime\Albetros1.1 source\Albetros.Login\bin\Debug\System.IO.Pipelines.dll.fixture';Dir=$false;Profile='RX_FILE';Preserve=$false},
+ @{Id='PRES-41';Rel='Runtime\Albetros1.1 source\Albetros.Login\bin\Debug\K4os.Hash.xxHash.dll.fixture';Dir=$false;Profile='RX_FILE';Preserve=$false},
+ @{Id='PRES-42';Rel='Runtime\Albetros1.1 source\Albetros.Login\bin\Debug\System.Numerics.Vectors.dll.fixture';Dir=$false;Profile='RX_FILE';Preserve=$false},
+ @{Id='PRES-43';Rel='Runtime\Albetros1.1 source\Albetros.Game\bin\Debug\IronPython.Modules.dll.fixture';Dir=$false;Profile='RX_FILE';Preserve=$false},
+ @{Id='PRES-44';Rel='Runtime\Albetros1.1 source\Albetros.Game\bin\Debug\LinFu.DynamicProxy.dll.fixture';Dir=$false;Profile='RX_FILE';Preserve=$false},
+ @{Id='PRES-45';Rel='Runtime\Albetros1.1 source\Albetros.Game\bin\Debug\NHibernate.ByteCode.LinFu.dll.fixture';Dir=$false;Profile='RX_FILE';Preserve=$false},
+ @{Id='PRES-46';Rel='Runtime\Albetros1.1 source\Albetros.Login\bin\Debug\IronPython.Modules.dll.fixture';Dir=$false;Profile='RX_FILE';Preserve=$false},
+ @{Id='PRES-47';Rel='Runtime\Albetros1.1 source\Albetros.Login\bin\Debug\LinFu.DynamicProxy.dll.fixture';Dir=$false;Profile='RX_FILE';Preserve=$false},
+ @{Id='PRES-48';Rel='Runtime\Albetros1.1 source\Albetros.Login\bin\Debug\NHibernate.ByteCode.LinFu.dll.fixture';Dir=$false;Profile='RX_FILE';Preserve=$false},
+ @{Id='PRES-49';Rel='Runtime\Albetros1.1 source\Albetros.Game\bin\Debug\Albetros.Game.exe.config.fixture';Dir=$false;Profile='R_FILE';Preserve=$false},
+ @{Id='PRES-50';Rel='Runtime\Albetros1.1 source\Albetros.Login\bin\Debug\Albetros.Login.exe.config.fixture';Dir=$false;Profile='R_FILE';Preserve=$false},
+ @{Id='PRES-51';Rel='Runtime\Albetros1.1 source\Albetros.Game\bin\Debug\ManagedOpenSsl.dll.fixture';Dir=$false;Profile='RX_FILE';Preserve=$false},
+ @{Id='PRES-52';Rel='Runtime\Albetros1.1 source\Albetros.Game\bin\Debug\libeay32.dll.fixture';Dir=$false;Profile='RX_FILE';Preserve=$false},
+ @{Id='PRES-53';Rel='Runtime\Albetros1.1 source\Albetros.Game\bin\Debug\msvcrt.dll.fixture';Dir=$false;Profile='RX_FILE';Preserve=$false},
+ @{Id='PRES-54';Rel='Runtime\Albetros1.1 source\Albetros.Login\bin\Debug\ManagedOpenSsl.dll.fixture';Dir=$false;Profile='RX_FILE';Preserve=$false},
+ @{Id='PRES-55';Rel='Runtime\Albetros1.1 source\Albetros.Login\bin\Debug\libeay32.dll.fixture';Dir=$false;Profile='RX_FILE';Preserve=$false},
+ @{Id='PRES-56';Rel='Runtime\Albetros1.1 source\Albetros.Login\bin\Debug\msvcrt.dll.fixture';Dir=$false;Profile='RX_FILE';Preserve=$false},
+ @{Id='PROV-01';Rel='Runtime\Albetros1.1 source\LocalStartup\BouncyCastle.Cryptography.dll.fixture';Dir=$false;Profile='RX_FILE';Preserve=$false},
+ @{Id='PROV-02';Rel='Runtime\Albetros1.1 source\LocalStartup\Google.Protobuf.dll.fixture';Dir=$false;Profile='RX_FILE';Preserve=$false},
+ @{Id='PROV-03';Rel='Runtime\Albetros1.1 source\LocalStartup\K4os.Compression.LZ4.dll.fixture';Dir=$false;Profile='RX_FILE';Preserve=$false},
+ @{Id='PROV-04';Rel='Runtime\Albetros1.1 source\LocalStartup\K4os.Compression.LZ4.Streams.dll.fixture';Dir=$false;Profile='RX_FILE';Preserve=$false},
+ @{Id='PROV-05';Rel='Runtime\Albetros1.1 source\LocalStartup\K4os.Hash.xxHash.dll.fixture';Dir=$false;Profile='RX_FILE';Preserve=$false},
+ @{Id='PROV-06';Rel='Runtime\Albetros1.1 source\LocalStartup\MySql.Data.dll.fixture';Dir=$false;Profile='RX_FILE';Preserve=$false},
+ @{Id='PROV-07';Rel='Runtime\Albetros1.1 source\LocalStartup\System.Buffers.dll.fixture';Dir=$false;Profile='RX_FILE';Preserve=$false},
+ @{Id='PROV-08';Rel='Runtime\Albetros1.1 source\LocalStartup\System.Configuration.ConfigurationManager.dll.fixture';Dir=$false;Profile='RX_FILE';Preserve=$false},
+ @{Id='PROV-09';Rel='Runtime\Albetros1.1 source\LocalStartup\System.IO.Pipelines.dll.fixture';Dir=$false;Profile='RX_FILE';Preserve=$false},
+ @{Id='PROV-10';Rel='Runtime\Albetros1.1 source\LocalStartup\System.Memory.dll.fixture';Dir=$false;Profile='RX_FILE';Preserve=$false},
+ @{Id='PROV-11';Rel='Runtime\Albetros1.1 source\LocalStartup\System.Numerics.Vectors.dll.fixture';Dir=$false;Profile='RX_FILE';Preserve=$false},
+ @{Id='PROV-12';Rel='Runtime\Albetros1.1 source\LocalStartup\System.Runtime.CompilerServices.Unsafe.dll.fixture';Dir=$false;Profile='RX_FILE';Preserve=$false},
+ @{Id='PROV-13';Rel='Runtime\Albetros1.1 source\LocalStartup\System.Threading.Tasks.Extensions.dll.fixture';Dir=$false;Profile='RX_FILE';Preserve=$false},
+ @{Id='PROV-14';Rel='Runtime\Albetros1.1 source\LocalStartup\ZstdSharp.dll.fixture';Dir=$false;Profile='RX_FILE';Preserve=$false},
+ @{Id='CONF-01';Rel='Runtime\Albetros1.1 source\LocalStartup\StartAlbetros.Native5987.LocalStop.exe.config.fixture';Dir=$false;Profile='R_FILE';Preserve=$false},
+ @{Id='CONF-02';Rel='Runtime\Albetros1.1 source\Albetros.Game\bin\Debug\config_AMBAROSKI.cfg.fixture';Dir=$false;Profile='R_FILE';Preserve=$false},
+ @{Id='CONF-03';Rel='Runtime\Albetros1.1 source\Albetros.Game\bin\Debug\AMBAROSKI.cfg.xml.fixture';Dir=$false;Profile='R_FILE';Preserve=$false},
+ @{Id='CONF-04';Rel='Runtime\Albetros1.1 source\Albetros.Login\bin\Debug\config_AMBAROSKI.cfg.fixture';Dir=$false;Profile='R_FILE';Preserve=$false},
+ @{Id='CONF-05';Rel='Runtime\Albetros1.1 source\Albetros.Login\bin\Debug\AMBAROSKI.cfg.xml.fixture';Dir=$false;Profile='R_FILE';Preserve=$false},
+ @{Id='ASSET-1-SENTINEL';Rel='Runtime\Albetros1.1 source\Albetros.Game\bin\Debug\Map\sentinel.fixture';Dir=$false;Profile='R_FILE';Preserve=$false},
+ @{Id='ASSET-2-SENTINEL';Rel='Runtime\Albetros1.1 source\Albetros.Game\bin\Debug\Misc\sentinel.fixture';Dir=$false;Profile='R_FILE';Preserve=$false},
+ @{Id='ASSET-3-SENTINEL';Rel='Runtime\Albetros1.1 source\Albetros.Game\bin\Debug\Native5987Maps\sentinel.fixture';Dir=$false;Profile='R_FILE';Preserve=$false},
+ @{Id='ASSET-4-SENTINEL';Rel='Runtime\Albetros1.1 source\Albetros.Game\bin\Debug\NPCs\sentinel.fixture';Dir=$false;Profile='R_FILE';Preserve=$false},
+ @{Id='LOG-01';Rel='Runtime\Albetros1.1 source\LocalStartup\launch-native5987.log';Dir=$false;Profile='LAUNCH_LOG';Preserve=$false},
+ @{Id='PRIVATE-01';Rel='Vault\Private\dummy-db.fixture';Dir=$false;Profile='VAULT_FILE';Preserve=$false},
+ @{Id='PRIVATE-02';Rel='Vault\Private\dummy-credential.fixture';Dir=$false;Profile='VAULT_FILE';Preserve=$false},
+ @{Id='RECOVERY-01';Rel='Vault\Recovery\journal.fixture';Dir=$false;Profile='VAULT_FILE';Preserve=$false}
+)
+function Inventory {
+ $q=New-Object 'System.Collections.Generic.Queue[string]';$q.Enqueue($root);$out=@{}
+ while($q.Count){
+  $p=$q.Dequeue();SafePath $p $root;$i=Get-Item -LiteralPath $p -Force
+  $rel=if($p -ieq $root){'.'}else{$p.Substring($root.Length+1)}
+  Assert (!$out.ContainsKey($rel) -and $out.Count -lt 150) 'UNEXPECTED_INVENTORY'
+  $out[$rel]=[bool]$i.PSIsContainer
+  if($i.PSIsContainer){foreach($ch in Get-ChildItem -LiteralPath $p -Force){$q.Enqueue($ch.FullName)}}
+ }
+ Assert ($out.Count -eq 150) 'INVENTORY_COUNT'
+ foreach($t in $targets){Assert ($out.ContainsKey($t.Rel) -and $out[$t.Rel] -eq $t.Dir) ('INVENTORY_MISMATCH_'+$t.Id)}
+}
+$sp=Join-Path $v 'EA04-R2-PreChange.json'
+$delta=Join-Path $v 'EA04-R2-DescriptorDelta.json'
+$receipt=Join-Path $v 'EA04-R2-PreflightReceipt.json'
+foreach($p in @($sp,$delta,$receipt)){Assert (!(Test-Path -LiteralPath $p)) 'R2_EVIDENCE_EXISTS_STOP'}
+Assert ((Get-Volume -DriveLetter C).FileSystem -eq 'NTFS') 'NTFS_REQUIRED'
+$vol=(Get-CimInstance Win32_LogicalDisk -Filter "DeviceID='C:'").VolumeSerialNumber
+Assert (!!$vol) 'VOLUME_ID_UNAVAILABLE'
+SafePath $root 'C:\';SafePath $env:USERPROFILE 'C:\';PrivateEvidence $v;CheckPins
+$b=Get-Content -LiteralPath (Join-Path $v 'Baseline.json') -Raw|ConvertFrom-Json
+$r1=Get-Content -LiteralPath (Join-Path $v 'EA03-R1-PreChange.json') -Raw|ConvertFrom-Json
+Assert ($b.Root -ieq $root -and $b.AdminSid -eq $id.User.Value -and $b.RuntimeSid -eq $rt.Value -and $b.Objects -eq 150 -and @($b.Rows).Count -eq 150 -and $b.AuditMissing -eq 0) 'BASELINE_SCOPE'
+Assert ($r1.Root -ieq $root -and $r1.Revision -eq 'EA03-R1' -and @($r1.Targets).Count -eq 13) 'R1_SCOPE'
+Inventory
+$snapshot=@();$changes=@();$ids=@{};$r1count=0;$checked=0
+foreach($t in $targets){
+ $p=if($t.Rel -eq '.'){$root}else{Join-Path $root $t.Rel}
+ $old=@($b.Rows|Where-Object {$_.RelativePath -ieq $t.Rel});Assert ($old.Count -eq 1 -and $old[0].Directory -eq $t.Dir -and $old[0].AuditRequestedAndRead) ('BASELINE_ROW_'+$t.Id);$old=$old[0]
+ $a=Inspect $p $t.Dir
+ Assert ($a.FileIdentity -ceq $old.FileIdentity -and !$ids.ContainsKey($a.FileIdentity)) ('IDENTITY_MISMATCH_'+$t.Id);$ids[$a.FileIdentity]=$true
+ if(!$t.Dir){Assert ($a.ContentSHA256 -eq $old.ContentSHA256) ('CONTENT_DRIFT_'+$t.Id)}
+ AdminAccess $p $t.Dir
+ if($t.Preserve){
+  $r=@($r1.Targets|Where-Object {$_.Id -ceq $t.Id -and $_.Rel -ieq $t.Rel});Assert ($r.Count -eq 1) ('R1_ROW_'+$t.Id);$r=$r[0]
+  $ar=Raw $a.DescriptorBase64;$pr=Raw $r.ProposedBinary
+  Assert ($r.BeforeBinary -ceq $old.DescriptorBase64 -and $r.FileIdentity -ceq $a.FileIdentity -and $r.ContentSHA256 -eq $a.ContentSHA256 -and (SameNonDacl (Raw $r.BeforeBinary) $ar) -and (AclKey $ar.DiscretionaryAcl) -ceq (AclKey $pr.DiscretionaryAcl) -and ([int]$ar.ControlFlags -band 4096) -eq 4096) ('R1_DESCRIPTOR_DRIFT_'+$t.Id)
+  $r1count++
+ }else{
+  Assert ($a.DescriptorBase64 -ceq $old.DescriptorBase64 -and $a.Sddl -ceq $old.Sddl) ('ORIGINAL_DESCRIPTOR_DRIFT_'+$t.Id)
+  $proposal=Make-Proposal $a.DescriptorBase64 $t.Dir $t.Profile
+  Assert ($proposal.Binary -cne $a.DescriptorBase64) ('NO_DELTA_'+$t.Id)
+  $changes += [pscustomobject]@{Id=$t.Id;RelativePath=$t.Rel;Directory=$t.Dir;Profile=$t.Profile;FileIdentity=$a.FileIdentity;BeforeBinary=$a.DescriptorBase64;BeforeSddl=$a.Sddl;ProposedBinary=$proposal.Binary;ProposedSddl=$proposal.Sddl;ProposedAceCount=$proposal.AceCount}
+ }
+ $snapshot += [pscustomobject]@{Id=$t.Id;RelativePath=$t.Rel;Profile=$t.Profile;Preserve=$t.Preserve;Directory=$t.Dir;FileIdentity=$a.FileIdentity;ContentSHA256=$a.ContentSHA256;HardlinkCount=$a.HardlinkCount;DescriptorBase64=$a.DescriptorBase64;Sddl=$a.Sddl;AuditRead=$a.AuditRead}
+ $checked++
+}
+Assert ($checked -eq 150 -and $changes.Count -eq 137 -and $r1count -eq 13) 'SCOPE_COUNT'
+# Re-read every object before saving the private evidence. No ACL is persisted.
+Inventory
+foreach($s in $snapshot){
+ $p=if($s.RelativePath -eq '.'){$root}else{Join-Path $root $s.RelativePath};$a=Inspect $p $s.Directory
+ Assert ($a.FileIdentity -ceq $s.FileIdentity -and $a.ContentSHA256 -eq $s.ContentSHA256 -and $a.DescriptorBase64 -ceq $s.DescriptorBase64 -and $a.Sddl -ceq $s.Sddl) ('SECOND_PASS_DRIFT_'+$s.Id)
+}
+CheckPins
+$order=@($changes|Sort-Object @{Expression={if($_.Directory){1}else{0}}},@{Expression={-($_.RelativePath.Split('\').Count)}},@{Expression={if($_.RelativePath -eq '.'){1}else{0}}},Id)
+Assert ($order.Count -eq 137 -and $order[-1].RelativePath -eq '.') 'ORDER_MISMATCH'
+$record=[ordered]@{Revision='EA04-R2';Root=$root;VolumeSerial=$vol;Utc=[DateTime]::UtcNow.ToString('o');PriorDigests=$pins;Objects=150;Rows=$snapshot}
+$sh=SavePrivate $sp (($record|ConvertTo-Json -Depth 7)+[Environment]::NewLine)
+$proposalRecord=[ordered]@{Revision='EA04-R2';SnapshotSHA256=$sh;ApplicationApproved=$false;Changes=$order;PreserveIds=@($snapshot|Where-Object Preserve|ForEach-Object Id)}
+$dh=SavePrivate $delta (($proposalRecord|ConvertTo-Json -Depth 7)+[Environment]::NewLine)
+CheckPins
+Assert ((Hash $sp) -eq $sh -and (Hash $delta) -eq $dh) 'NEW_EVIDENCE_DIGEST_DRIFT'
+$summary=[ordered]@{Result='EA04_R2_PREFLIGHT_COMPLETE_PENDING_REVIEW';Objects=150;Directories=33;Files=117;ProposedDaclChanges=137;R1Preserved=13;AdminManagementHandles=150;FullDescriptorReads=150;SecondPassMatches=150;OriginalEvidenceDigestsMatch=$true;SnapshotSHA256=$sh;DescriptorDeltaSHA256=$dh;ApplicationApproved=$false;AclChanges=0;LabContentWrites=0;NamespaceOperations=0}
+$rh=SavePrivate $receipt (($summary|ConvertTo-Json -Depth 4)+[Environment]::NewLine)
+[pscustomobject]$summary|Format-List
+Write-Output ('PreflightReceiptSHA256 : '+$rh)
+}
