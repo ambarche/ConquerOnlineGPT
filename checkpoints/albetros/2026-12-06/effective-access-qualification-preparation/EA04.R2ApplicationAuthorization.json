@@ -1,0 +1,36 @@
+{
+  "revision": "EA04-R2",
+  "base": "3903ff15ed797cc7f58d9b877e6a54a7626e439b",
+  "result": "APPLICATION_AUTHORIZED_DEFERRED_TO_LOCAL_EXECUTION",
+  "approval": {
+    "application": true,
+    "scope": "137 reviewed lab-only DACL corrections, preserve 13 R1 fixtures",
+    "retest": false,
+    "liveAclChanges": false
+  },
+  "helper": {
+    "sha256": "5F033801D996AEB43A352F350C4FA1968BB1D5F28E193E38520C7CFC4AF60BA6",
+    "bytes": 45126,
+    "parseErrors": 0,
+    "unchanged": true
+  },
+  "guest": {
+    "pid": 10484,
+    "device": "Conquer5517test",
+    "identity": "maintenance",
+    "administrator": false,
+    "session": 1,
+    "policy": "Restricted",
+    "labExists": true,
+    "rootReparse": false,
+    "fileSystem": "NTFS",
+    "matchingVisibleProcesses": 0,
+    "writerQuiescenceProven": false
+  },
+  "limitations": [
+    "Private journal absence, pinned recovery evidence, independent administrator token and current full pre-state require helper checks in authorized console.",
+    "No application or rollback execution by agent.",
+    "Scoped process observation is not proof of all writers stopped."
+  ],
+  "next": "Independent administrator runs exact approved helper only via permitted workflow, confirms frozen lab, supplies redacted result; no retry on failure."
+}
