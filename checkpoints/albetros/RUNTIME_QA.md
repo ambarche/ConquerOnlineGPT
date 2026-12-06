@@ -27,7 +27,11 @@ Owner direction (2026-12-04): prioritize implementation; accumulate runtime test
 | BASE-06 | PASS — owner OLD-CHAR-02, 2026-12-06; prior historical evidence retained below | RETEST_ON_NEW_BUILD |
 | BASE-07 | PASS — owner OLD-CHAR-02, 2026-12-06; prior historical evidence retained below | RETEST_ON_NEW_BUILD |
 | BASE-08 | PASS — owner OLD-CHAR-02, 2026-12-06; prior historical evidence retained below | RETEST_ON_NEW_BUILD |
-| BASE-09 | HISTORICAL PASS; exact attempt package UNVERIFIED | RETEST_ON_NEW_BUILD |
+| BASE-09 | FAIL — owner OLD-ITEM-01, NPC not located; historical PASS retained | RETEST_ON_NEW_BUILD |
+| INV-02 | FAIL — owner OLD-ITEM-01, UI/menu inaccessible; underlying semantics UNVERIFIED | RETEST_ON_NEW_BUILD |
+| INV-04 | FAIL — owner OLD-ITEM-01, UI/menu inaccessible; underlying semantics UNVERIFIED | RETEST_ON_NEW_BUILD |
+| DG-01 | FAIL — owner OLD-ITEM-01, UI/menu inaccessible; underlying semantics UNVERIFIED | RETEST_ON_NEW_BUILD |
+| HUD-01 | FAIL — owner OLD-ITEM-01, UI/menu inaccessible; underlying semantics UNVERIFIED | RETEST_ON_NEW_BUILD |
 | MOB-01 | PASS — owner OLD-CHAR-01, 2026-12-06; earlier symptom retained | RETEST_ON_NEW_BUILD |
 | AWAY-01 | FAIL — owner OLD-CHAR-02, 2026-12-06; DEFERRED_TO_NEW_BUILD | RETEST_ON_NEW_BUILD — unresolved defect verification |
 | GM-04 | FAIL (exact historical old Game/Login, owner report); DEFERRED | RETEST_ON_NEW_BUILD — first candidate acceptance |
@@ -126,6 +130,29 @@ Read the archived GracefulStop checkpoint after/Albetros.Game source associated 
 | BASE-09 | NOT_TESTED (historical PASS retained) | RETEST_ON_NEW_BUILD | Open potion shop at NPC ID3 466,327 (optional accessory shop ID1 415,351) and hair dialogue NPC10002 412,376, TwinCity 1002. Close without buy/sell or hairstyle change. Verify both windows; display names not assumed. |
 
 PASS for a bounded Old Build baseline is not full candidate acceptance; record exact observed scope and notes, mark RETEST_ON_NEW_BUILD on PASS. Unknown attributes, slots or storage preconditions must not be fabricated. INV-02/DG-01/HUD-01 scopes differ (item attributes, occupied equipment, HUD), INV-04 container segregation distinct. No GM, economic transactions, warehouse money/deposit/withdraw or equip mutations; later cases requiring candidate-only admission remain NOT_READY. Existing 250 IDs unchanged; canonical mixed statuses 15 PASS / 1 UNVERIFIED / 234 NOT_READY, current Old Build 9 PASS / 1 FAIL, new candidate 0/250. No new gameplay results in this group yet.
+
+
+### OLD-ITEM-01 — owner result 0/5 PASS; shared UI symptom (2026-12-06)
+
+Owner reports all five FAIL, exact notes retained below. Four cases share one observed symptom: the corresponding options are absent along with the menu. This is an Old Build client usability failure, not proof of an item loss, incorrect inventory storage, incorrect gear slots or incorrect server HP/stat values; underlying individual semantics remain UNVERIFIED. BASE-09 is location/discovery failure, not a verified click/dialog rejection. Prior historical BASE-09 PASS remains history. No automatic duplicate/deprecation of IDs: acceptance criteria are distinct. AWAY-01 remains explicitly deferred and does not block baseline QA.
+
+Read-only local verification: same Game PID23324 start 02:54:34 CET, Login PID3492 start 02:54:38 CET, Conquer PID8636 start 05:06:22 CET, all 5816/9959/9960 listening and one Established Game connection. Old identity anchored to prior exact Game SHA256 4E4619A01B2FD85DF5EEECD849344A4A5E407A7852CF12950C08E3BCC39986E2 / Login C70758B6BF2749F0EFBE90A7B7D4CD6AC7372CDBE817C0FE7E3A240F94B719C0 and same process/start identity; no repeat hashes, exact client hash not remeasured.
+
+| ID | Old Build (owner 2026-12-06) | Retest on New Build | Exact notes |
+|---|---|---|---|
+| INV-02 | FAIL — UI/menu inaccessible | RETEST_ON_NEW_BUILD — defect verification; full criteria remain untested | nemam nikakva opcia za da go vidam, ne e prikazhana takopcija so celoto meni |
+| INV-04 | FAIL — UI/menu inaccessible | RETEST_ON_NEW_BUILD — defect verification; full criteria remain untested | nemam nikakva opcia za da go vidam, ne e prikazhana takopcija so celoto meni |
+| DG-01 | FAIL — UI/menu inaccessible | RETEST_ON_NEW_BUILD — defect verification; full criteria remain untested | nemam nikakva opcia za da go vidam, ne e prikazhana takopcija so celoto meni |
+| HUD-01 | FAIL — UI/menu inaccessible | RETEST_ON_NEW_BUILD — defect verification; full criteria remain untested | nemam nikakva opcia za da go vidam, ne e prikazhana takopcija so celoto meni |
+| BASE-09 | FAIL — NPC not located | RETEST_ON_NEW_BUILD — defect verification; full criteria remain untested | ne moham da gi najdam |
+
+Targeted source delta (no fixture/build/deployment rerun):
+- Archived GracefulStop PacketHandler.cs lines2995–3030 confirms world initialization calls LoadGears and DisplayGears and sends six native HUD values after Recalculate: max HP, HP, max MP, MP, EXP, Stamina. Native completion handler lines25–43 advances 97/251/132 in order; 132 is not acknowledged by this existing implementation. Candidate retains this completion logic. No new client contract proof that changing it would restore menu; do not guess or modify it.
+- Archived NPC2031/2032 handlers lines2169 onward use legacy pointer fields. Exact staged ManagedLegacyIntegration-Checkpoint02 Source PacketHandler.cs lines328/343 and 2327/2339 contains bounded native open/answer handlers; same-map nearby NPC and emitted option checks retained. Candidate HUD lines3193–3201 adds Money, CP, Level, Job, Strength, Agility, Vitality, Spirit and Stats. Staged Database.cs lines2609–2715 has native item load/publication and location checks; staged Equipment.cs DisplayGears owner present. Existing patches/isolated evidence: Inventory bb6dc0e7d215782f53871b524023c0c3e13e34a9 (49 checks), NPC ec51df34c7e8fee43c9c26c9a61d05332fbaf263 (32), DisplayGears 9635041e67e8c0d1f80a23dc1f1bd59e318dd997 (21), HUD 0b869f4eca88a4fd31989cecc965547cacb5ca0f (19). No new execution or claim that these fix global UI visibility.
+- Last 2500 lines of launcher log end 2026-12-06T01:54:39.5255794Z (startup); sampled NATIVE_HUD_TX/login completion/screen activity is historical before current startup. No matching current-date runtime UI/handshake telemetry in sample. Do not use historical send counts as current receipt. Current live screen not observed. Previous snapshot and script evidence NPC3 466,327 and NPC10002 412,376 map1002 retained; live presence/path/display names not confirmed, owner reports cannot locate. No new DB access; no invented coordinates/commands.
+- Recommended resolution: treat missing global UI as one shared triage issue across four separate IDs; obtain current full client-window screenshot (no credentials) to distinguish missing UI, layout/visibility and incomplete login; no repeated five-case suite on unchanged build. Existing candidate changes should be validated after qualified integration; if owner explicitly defers these old defects, continue next old group while keeping all five FAIL. No explicit deferral of this group received yet; group OPEN, do not silently mark deferred or open next group. No candidate-only fix deployment or gate change.
+
+Campaign totals: 15 attempted, 9 PASS / 6 FAIL (one explicitly deferred AWAY-01, five new FAIL pending disposition); canonical 250 active, mixed historical/readiness 15 PASS / 1 UNVERIFIED / 234 NOT_READY remain separate; new candidate acceptance 0/250. No new ID, source/client/DB/binary/runtime/security change.
 
 ## Delivery rules
 
