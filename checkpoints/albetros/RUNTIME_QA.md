@@ -203,6 +203,13 @@ Desktop Commander read-only 01:06:37 CET: launcher PID24012 started 00:49:35, Ga
 
 Archived GracefulStop Player.ChangeMap validates DMap/cell and sends Teleport/ChangeMap, removes/inserts player and sends map info; no proof that this method ran for reported incident. Root cause UNVERIFIED. No new build, client/DB modification, server restart, forced teleport, crash reproduction or trust change. Recovery: close stuck client normally if needed, use existing authorized client and one ordinary login attempt while healthy server remains running; if still black, stop repeated attempts and use fresh correlation plus read-only designated-character Map/X/Y/PreviousMap/Online query through existing owner Navicat session. No blind reset. Keep MOB-07/SAVE-03/SES-01 open until playable. No count increment or new candidate PASS.
 
+
+### Teleport/loading recovery follow-up — 2026-12-07 01:10 CET
+
+Owner reports repeat black Connecting screen. Fresh Ambaroski readback: same launcher24012/Game24108/Login23676 responding, all three ports Listen, no Established session or Conquer process returned. Launcher log length 924016 and last write 01:06:31 CET unchanged from prior incident; no new server-side login attempt available for correlation. Test VM Conquer5517test also online; read-only inspection found no Conquer/NewGeneration/Loader process, no sampled connection to target ports, no matching recent Conquer.exe Application events 1000/1001/1002; Ethernet IPv4 172.24.239.80, not the documented host private adapter. Do not infer that the attempted client ran on this VM or that its network is the cause. Actual client host/attempt timestamp not established. Last observed world screen remains map1002 529,328; persisted location and live Online flag UNVERIFIED. No DB session or credentials accessed.
+
+Recovery prerequisite: designated test-character read-only SELECT Map,X,Y,PreviousMap,Online FROM characters WHERE Name=<owner supplies actual name locally> via existing Navicat connection; return only five values, do not expose password. No guessed coordinate reset or repeated login. If persisted location valid, correlate next normal authorized client attempt with actual client host and new server log; if invalid or stale Online state, review exact row and recovery scope before any mutation. Prior 9 PASS/8 FAIL, 3 remaining NOT_TESTED, six explicitly deferred FAIL unchanged. No new gameplay result, build, deployment, client edit, restart, DB or security change. Candidate qualification unchanged.
+
 ## Delivery rules
 
 - Read current local governance and this register on resume. Use stable test IDs; append new tests to this same register in each functional checkpoint, not a new disconnected checklist.
