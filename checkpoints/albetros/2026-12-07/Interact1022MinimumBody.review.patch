@@ -1,0 +1,13 @@
+diff --git a/Albetros.Game/Packet/PacketHandler.cs b/Albetros.Game/Packet/PacketHandler.cs
+--- a/Albetros.Game/Packet/PacketHandler.cs
++++ b/Albetros.Game/Packet/PacketHandler.cs
+@@ -485,6 +485,9 @@
+             if (exchanging || packet == null || packet.Length < 12) return false;
+             int length = BitConverter.ToUInt16(packet, 0);
+             if (length < 4 || length + 8 != packet.Length) return false;
+             ushort type = BitConverter.ToUInt16(packet, 2);
++            // Existing InteractPacket reader consumes bytes 0..39 of the declared body.
++            // Reject truncated bodies before unsafe dispatch or interaction side effects.
++            if (type == 1022 && length < 40) return false;
+             return uid == 0 ? type == 1052 && length == 28 : type != 1052;
+         }
