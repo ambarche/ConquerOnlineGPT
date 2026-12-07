@@ -1,0 +1,242 @@
+{
+  "date": "2026-12-07",
+  "parent": "c7b9aaf7624560da8080783422e9faec51baa977",
+  "parallelMain": "ddd971eef299ffba74c0a8fc96bb240a192318d6",
+  "scope": "READ_ONLY_STATIC_MFC_DISPATCH_AND_CONTROL_CONSTRUCTION",
+  "qaId": "KEY-01",
+  "decision": "MFC_CANCEL_BRANCH_AND_DISTINCT_TEMPLATES_CONFIRMED_ACTIVE_GAME_CHAT_OWNER_UNVERIFIED",
+  "sourcePins": {
+    "pid": 26336,
+    "files": [
+      {
+        "file": "Conquer.exe",
+        "sha256": "2108607E86735C49F5FEA050F045A2373C9F9038762AC8499DA4702F98978916"
+      },
+      {
+        "file": "Chat.dll",
+        "sha256": "ED9444535165D421FF8FBD036408ED58C4931FC7DDA5D0CBE969553F842BDD91"
+      },
+      {
+        "file": "Microsoft.VC90.MFC/mfc90.dll",
+        "sha256": "33AAAD746F1873A862CDB8C4AE6002BF3503144681422EE2B5D3742E437D751E"
+      }
+    ]
+  },
+  "mfc": {
+    "preferredImageBase": "785E0000",
+    "ordinal5647": {
+      "rva": "0005B12B",
+      "va": "7863B12B",
+      "bytes": "8B-FF-55-8B-EC-8B-41-1C-8B-40-48-85-C0-74-06-51-FF-75-08-FF-D0-33-C0-5D-C2-04-00",
+      "observed": "Loads callback pointer via this+0x1C then +0x48, conditionally calls with original message argument and this, returns zero. Callback target and behavior not resolved."
+    },
+    "ordinal5636": {
+      "rva": "000772B3",
+      "va": "786572B3",
+      "calls": [
+        {
+          "at": "786572C0",
+          "target": "7863B12B",
+          "meaning": "same ordinal5647 implementation"
+        },
+        {
+          "at": "786572D0",
+          "target": "7863C50B",
+          "meaning": "helper with window member and virtual dispatch checks; full semantics unverified"
+        },
+        {
+          "at": "78657309",
+          "target": "78668153",
+          "meaning": "GetClassNameA and comparison with embedded Edit string"
+        },
+        {
+          "at": "78657343",
+          "target": "7863EA42",
+          "meaning": "filters keyboard 0x100..0x109 and mouse 0x200..0x209 ranges before further call; otherwise returns zero"
+        }
+      ],
+      "observed": "After early helper checks, WM_KEYDOWN and wParam VK_ESCAPE 0x1B or VK_CANCEL 0x03 branch, GetWindowLongA(hwnd,-16), low style bit 0x4, helper comparing class name to Edit; GetDlgItem(this window,2), if present require IsWindowEnabled; conditional SendMessageA(this window,0x111,2,0). This is conditional standard cancel dispatch, not proof of actual game exit or menu close.",
+      "imports": [
+        [
+          "785E1A78",
+          "GetWindowLongA"
+        ],
+        [
+          "785E1A08",
+          "GetClassNameA"
+        ],
+        [
+          "785E19E4",
+          "GetDlgItem"
+        ],
+        [
+          "785E191C",
+          "IsWindowEnabled"
+        ],
+        [
+          "785E1A64",
+          "SendMessageA"
+        ]
+      ],
+      "evidencePids": [
+        26336,
+        16592,
+        29528,
+        9568
+      ]
+    }
+  },
+  "construction": {
+    "conquerDlgChat": {
+      "vtable": "008F221C",
+      "vtableStoreOperand": "0044DCA1",
+      "constructorCandidate": "0044DC6E",
+      "callToBase": "0044DC8F",
+      "baseTarget": "005ED51B",
+      "baseVtableStoreOperand": "005ED568",
+      "templateArgument": 139,
+      "rawCallCandidate": "004E0AFA",
+      "resource": {
+        "pid": 4548,
+        "id": 139,
+        "language": 2052,
+        "style": "40000040",
+        "controls": 28,
+        "classes": [
+          "#128"
+        ],
+        "standardEditCount": 0
+      },
+      "binding": {
+        "method": "0044D8AE",
+        "firstControlId": 1347,
+        "call": "0044D8C3",
+        "target": "0086620C",
+        "import": "mfc90.dll ordinal 1938"
+      },
+      "interpretation": "Button-only child template and CMyDialog base construction corroborated. No standard text edit in template; runtime-created controls not excluded."
+    },
+    "chatDllDlg": {
+      "vtable": "10021FF4",
+      "vtableStoreOperand": "1000822E",
+      "templateArgument": 2232,
+      "resource": {
+        "pid": 4548,
+        "id": 2232,
+        "language": 2052,
+        "style": "86000040",
+        "controls": 25,
+        "staticPlaceholders": [
+          {
+            "id": 2005,
+            "label": "Edit1",
+            "class": "#130"
+          },
+          {
+            "id": 2007,
+            "label": "Edit2",
+            "class": "#130"
+          }
+        ]
+      },
+      "richEditVtableStoreOperand": "10011DAD",
+      "interpretation": "Separate popup template in Chat.dll. RichEdit construction exists separately; exact binding of placeholder and active in-game focus not established."
+    },
+    "conquerOutChat": {
+      "vtable": "008E8194",
+      "vtableStoreOperand": "0041908E",
+      "constructorCandidate": "00419063",
+      "callToBase": "0041907C",
+      "baseTarget": "008661B2",
+      "baseImport": "mfc90.dll ordinal 374",
+      "templateArgument": 444,
+      "rawCallCandidate": "00634BA1",
+      "resource": {
+        "pid": 3976,
+        "id": 444,
+        "language": 2052,
+        "style": "80000040",
+        "controls": 56,
+        "buttonCount": 54,
+        "edits": [
+          {
+            "id": 2887,
+            "style": "40010044",
+            "multiline": true
+          },
+          {
+            "id": 2900,
+            "style": "40010080",
+            "multiline": false,
+            "autoHorizontalScroll": true
+          }
+        ]
+      },
+      "binding": {
+        "method": "0041483A",
+        "control2887": {
+          "memberDisplacement": "4528",
+          "call": "0041484F",
+          "target": "0086620C",
+          "import": "mfc90.dll ordinal 1938"
+        },
+        "control2900": {
+          "memberDisplacement": "2218",
+          "observed": "same binding call pattern in bounded method bytes"
+        }
+      },
+      "notifications": [
+        {
+          "control": 2887,
+          "message": "0111",
+          "code": 768,
+          "handler": "00418FF9",
+          "jumpTarget": "004187A4"
+        },
+        {
+          "control": 2887,
+          "message": "0111",
+          "code": 256,
+          "handler": "00415CBA"
+        },
+        {
+          "control": 2900,
+          "message": "0111",
+          "code": 768,
+          "handler": "0041618B"
+        }
+      ],
+      "interpretation": "Separate executable-owned popup template with actual standard Edit controls; member binding and notification paths corroborated. Main-world active chat ownership, actual focus and submission callback not established."
+    }
+  },
+  "methodLimits": [
+    "Read-only file-backed PE mapping and manually decoded bounded x86 instruction spans, not complete disassembly or CFG. Preferred VAs and observed member displacements only, no runtime offsets or patch instructions.",
+    "Raw direct E8 candidate scan PID29528 is not independently instruction-boundary verified; construction vtable stores, resource IDs and selected import thunks verified separately.",
+    "PID28764 GUI.ini supplementary output oversized due to PS metadata; no GUI labels used as proof. PID9568 first candidate binding call addresses not E8; corrected actual instruction boundaries in PID25996. Custom resource parser not independently validated.",
+    "No new original native source or rights evidence; separate popup templates do not establish runtime visibility, main chat focus or code defect. No candidate style change justified."
+  ],
+  "execution": {
+    "sourceChanges": 0,
+    "binaryChanges": 0,
+    "configChanges": 0,
+    "compile": "NOT_RUN",
+    "runtime": "NOT_RUN",
+    "deployment": false,
+    "ciDispatch": false,
+    "gateBypass": false
+  },
+  "qa": {
+    "key01": "FAIL / DEFERRED_TO_NEW_BUILD / RETEST_ON_NEW_BUILD",
+    "oldAttempted": 20,
+    "oldPass": 11,
+    "oldFail": 9,
+    "candidateQualified": 0,
+    "canonical": 250,
+    "gmQualified": 0,
+    "interact1022": "68 NOT_RUN / DEFERRED",
+    "chat06": "42 NOT_RUN / DEFERRED",
+    "combatDiagnostic": "11 NOT_RUN",
+    "ea04": "DEFERRED"
+  },
+  "next": "Preserve KEY-01 deferral unless new lawful exact native source or independently grounded active main-game chat control evidence becomes available. Avoid further static-only speculative iterations; separately approve next existing server-side playable work, e.g. MOB-07 respawn/re-entry source review."
+}
