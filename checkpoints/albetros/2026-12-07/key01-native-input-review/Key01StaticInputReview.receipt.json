@@ -1,0 +1,199 @@
+{
+  "date": "2026-12-07",
+  "parent": "82a525c8a90de8bcab1e2d1d5671f0b60a0fd6f1",
+  "parallelMain": "ddd971eef299ffba74c0a8fc96bb240a192318d6",
+  "scope": "READ_ONLY_STATIC_NATIVE_INPUT_DIAGNOSIS",
+  "qaId": "KEY-01",
+  "decision": "SOURCE_REPAIR_NOT_QUALIFIED",
+  "historicalEvidence": {
+    "ref": "ddd971eef299ffba74c0a8fc96bb240a192318d6",
+    "path": "checkpoints/albetros/RUNTIME_QA.md",
+    "lines": [
+      191,
+      196,
+      652,
+      1451
+    ],
+    "result": "OLD_BUILD_FAIL / DEFERRED_TO_NEW_BUILD / RETEST_ON_NEW_BUILD",
+    "ownerSymptoms": "Enter inserts newline instead of submitting; ESC does not act; expected dismiss current menu or exit option. Shop icon not tested in bounded keyboard subset."
+  },
+  "localHost": "Ambaroski",
+  "clientRoot": "D:\\CQ GPT\\conqer clients\\-NewGeneration-",
+  "files": [
+    {
+      "name": "Conquer.exe",
+      "bytes": 6785760,
+      "sha256": "2108607E86735C49F5FEA050F045A2373C9F9038762AC8499DA4702F98978916"
+    },
+    {
+      "name": "Conquer.map",
+      "bytes": 0,
+      "sha256": "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855"
+    },
+    {
+      "name": "GameInput.dll",
+      "bytes": 28672,
+      "sha256": "EA2968D4362C188156B1D54669B35F1035BD1A4EA0FDA21CAED1E1168D36E1C8"
+    },
+    {
+      "name": "Chat.dll",
+      "bytes": 196832,
+      "sha256": "ED9444535165D421FF8FBD036408ED58C4931FC7DDA5D0CBE969553F842BDD91"
+    },
+    {
+      "name": "GameData.dll",
+      "bytes": 235744,
+      "sha256": "CB105401D6D3DFEEE28733962E523E54D7846D5CC3518DB98A432FC6FC6402A8"
+    },
+    {
+      "name": "ini/CHATGUI.ini",
+      "sha256": "CCF15C0E810D040F9C2DA900EDD4B2DE3273E73F3C8D9BD4C31FA11466C39504"
+    },
+    {
+      "name": "ini/chatSetup.ini",
+      "sha256": "DAEDCCE478FF3E80E9B90FA93174286F420CCE645CA3FAE513BBF93E3FF03CFA"
+    }
+  ],
+  "staticEvidence": {
+    "peImportExportPid": 25952,
+    "conquer": {
+      "directImports": [
+        "USER32!SendMessageA",
+        "USER32!PostMessageA",
+        "USER32!CallWindowProcA",
+        "USER32!SetWindowLongA",
+        "USER32!GetMessageW",
+        "USER32!TranslateMessage",
+        "USER32!DispatchMessageW",
+        "USER32!PeekMessageW",
+        "USER32!SetWindowLongW",
+        "USER32!SetFocus",
+        "USER32!GetFocus",
+        "USER32!GetKeyboardState",
+        "USER32!GetKeyState",
+        "DINPUT8!DirectInput8Create"
+      ],
+      "chatDllNormalImport": false,
+      "gameInputNormalImport": false,
+      "chatDllAsciiString": true,
+      "selectedRttiNameStrings": [
+        "CDlgChat",
+        "CMyDialogMgr",
+        "CEdit",
+        "CDialogOutChat",
+        "CChatMgrAgent",
+        "IChatNotify"
+      ]
+    },
+    "chat": {
+      "imports": [
+        "USER32!GetKeyState",
+        "USER32!LoadKeyboardLayoutA",
+        "USER32!ActivateKeyboardLayout",
+        "USER32!GetKeyboardState",
+        "USER32!GetFocus",
+        "USER32!PostMessageA",
+        "USER32!SendMessageA"
+      ],
+      "filteredNamedExports": [
+        "ChatInfoManagerDestroy",
+        "ChaterInfoMgrQuery"
+      ],
+      "selectedRttiNameStrings": [
+        "CChatRichEdit",
+        "CRichEditCtrlEx",
+        "CChatDlg",
+        "CDlgEdit",
+        "CChatApp",
+        "IChatNotify"
+      ]
+    },
+    "gameInput": {
+      "imports": [
+        "USER32!GetKeyState",
+        "DINPUT8!DirectInput8Create"
+      ],
+      "filteredNamedExports": [
+        "?GameInputCreate@@YAPAVIGameInputStr@@XZ"
+      ]
+    },
+    "rttiScanPid": 20880,
+    "dialogs": {
+      "pid": 16636,
+      "method": "read-only PE32 resource directory type 5 and standard/extended dialog template parser",
+      "entries": [
+        {
+          "file": "Conquer.exe",
+          "count": 403,
+          "parseErrors": 0,
+          "filterMatches": 0
+        },
+        {
+          "file": "Chat.dll",
+          "count": 6,
+          "parseErrors": 0,
+          "filterMatches": 0
+        },
+        {
+          "file": "GameInput.dll",
+          "count": 0,
+          "filterMatches": 0
+        }
+      ],
+      "filter": "parsed standard Edit/RichEdit class controls with ES_WANTRETURN or dialog IDs 2002/2232/2001 from examined CHATGUI.ini",
+      "limitations": "Custom parser not independently validated; no match is bounded to parsed resources/filter. No inference about custom classes, dynamically created controls or runtime styles."
+    },
+    "config": {
+      "pid": 28584,
+      "files": [
+        "ChatFilter.ini",
+        "CHATGUI.ini",
+        "chatSetup.ini",
+        "ChatTips.ini",
+        "GUI.ini"
+      ],
+      "result": "Only VerCenter matched broad key-name pattern, a substring false positive; no confirmed key-binding setting found. Not exhaustive of all settings or binary UI."
+    }
+  },
+  "sourceReview": {
+    "pid": 20880,
+    "checkedNativeSourceRoots": [
+      "D:/CQ GPT/conqer clients/-NewGeneration-",
+      "D:/CQ GPT/ClientCandidates/5987-ArchiveReference/selected-reference"
+    ],
+    "result": "No .c/.cpp/.h/.hpp/.cs/.sln/.vcxproj/.rc/.pdb candidates found in these two trees. Conquer.map empty. No assertion that no source exists anywhere.",
+    "alternateSource": {
+      "path": "D:/CQ GPT/OpenConquerClient-Evaluation-cd02479/OpenConquerClient-cd02479394581d3dad23c6094fd39a0fae6af2e3/src/OpenConquer.Platform/Windowing/Desktop/DesktopKeyboardInput.cs",
+      "sha256": "273F1F8FAB0FA4C5CBA5342B2AC0F339AACBA1C9D71A880F3E260D575C022E24",
+      "observed": "Separate managed Silk.NET IKeyboard KeyDown, KeyUp, KeyChar subscriptions; not proven implementation of exact NewGeneration native executable. No adaptation or edit."
+    }
+  },
+  "toolLimitations": [
+    "PID 15404 attempted previously located Python executable path; file not found; no install or retry via alias. PID 27444 initial PowerShell import parser syntax error corrected in PID 25952; no binary write.",
+    "Normal PE import table does not prove absence of dynamic loading. RTTI names and resource styles do not prove actual event dispatch or crash cause. No exact instruction-level call-chain mapping established."
+  ],
+  "execution": {
+    "sourceChanges": 0,
+    "clientBinaryChanges": 0,
+    "configChanges": 0,
+    "build": "NOT_RUN",
+    "runtime": "NOT_RUN",
+    "deployment": "NOT_RUN",
+    "ciDispatch": false,
+    "gateBypass": false
+  },
+  "qa": {
+    "key01": "FAIL / DEFERRED_TO_NEW_BUILD / RETEST_ON_NEW_BUILD",
+    "oldAttempted": 20,
+    "oldPass": 11,
+    "oldFail": 9,
+    "candidateQualified": 0,
+    "canonical": 250,
+    "gmQualified": 0,
+    "interact1022": "68 NOT_RUN / DEFERRED",
+    "chat06": "42 NOT_RUN / DEFERRED",
+    "combatDiagnostic": "11 NOT_RUN",
+    "ea04": "DEFERRED"
+  },
+  "next": "If exact native source/symbols or an existing qualified static disassembler become available, map CDlgChat/CChatRichEdit/CRichEditCtrlEx and dialog-manager Enter/ESC event dispatch read-only before proposing any repair. Do not patch raw key constants, modify config speculatively, switch client owner, or repeat inventories. Until then preserve KEY-01 deferral and separately approve concrete server-side work."
+}
