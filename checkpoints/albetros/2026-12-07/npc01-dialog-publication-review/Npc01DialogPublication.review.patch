@@ -1,0 +1,82 @@
+diff --git a/Objects/Player.cs b/Objects/Player.cs
+index 71b7c03..ad006c6 100644
+--- a/Objects/Player.cs
++++ b/Objects/Player.cs
+@@ -4160,9 +4160,19 @@ namespace Albetros.Game
+                 }
+                 if (opcode == 2032)
+                 {
+-                    packet = NpcReply.EncodeNativeDialog(packet, Native.timeGetTime());
+-                    if (packet != null && SendWire(packet) && Handler != null)
+-                        Handler.RecordNativeDialogOutput(packet);
++                    var dialogHandler = Handler;
++                    byte[] frame = null;
++                    bool sent = false;
++                    try
++                    {
++                        frame = NpcReply.EncodeNativeDialog(packet, Native.timeGetTime());
++                        sent = frame != null && SendWire(frame);
++                    }
++                    finally
++                    {
++                        if (dialogHandler != null)
++                            dialogHandler.RecordNativeDialogOutput(frame, sent);
++                    }
+                     return;
+                 }
+                 if (opcode == 2030)
+diff --git a/Packet/PacketHandler.cs b/Packet/PacketHandler.cs
+index 4fe7f4d..1a1a1b7 100644
+--- a/Packet/PacketHandler.cs
++++ b/Packet/PacketHandler.cs
+@@ -243,6 +243,7 @@ namespace Albetros.Game
+         private readonly HashSet<byte> nativeNpcOptions = new HashSet<byte>();
+         private Npc nativeDialogNpc;
+         private bool nativeNpcReady;
++        private bool nativeNpcPublicationFailed;
+         private int nativeNpcDispatchThread;
+ 
+         // Only the already opened nearby normal warehouse may be queried.
+@@ -308,23 +309,31 @@ namespace Albetros.Game
+                 Math.Abs((long)npc.X - user.X) <= 18 && Math.Abs((long)npc.Y - user.Y) <= 18;
+         }
+ 
+-        // Only options emitted successfully by this synchronous NPC invocation
+-        // are accepted. Other UI task replies retain a separate unqualified path.
+-        internal void RecordNativeDialogOutput(byte[] frame)
+-        {
+-            if (System.Threading.Volatile.Read(ref nativeNpcDispatchThread) !=
+-                System.Threading.Thread.CurrentThread.ManagedThreadId || nativeDialogNpc == null ||
+-                frame == null || frame.Length < 28) return;
+-            var action = (DialogAction)frame[15];
+-            if ((action == DialogAction.Link || action == DialogAction.Edit) && frame[14] != 255)
++        // Only a fully published dialog from this synchronous NPC invocation
++        // may accept answers. A failed frame invalidates this invocation.
++        internal void RecordNativeDialogOutput(byte[] frame, bool sent)
++        {
++            if (System.Threading.Volatile.Read(ref nativeNpcDispatchThread) !=
++                System.Threading.Thread.CurrentThread.ManagedThreadId || nativeDialogNpc == null) return;
++            if (!sent || frame == null || frame.Length < 28)
++            {
++                nativeNpcPublicationFailed = true;
++                nativeNpcOptions.Clear();
++                nativeNpcReady = false;
++                return;
++            }
++            if (nativeNpcPublicationFailed) return;
++            var action = (DialogAction)frame[15];
++            if ((action == DialogAction.Link || action == DialogAction.Edit) && frame[14] != 255)
+                 nativeNpcOptions.Add(frame[14]);
+-            if (action == DialogAction.Create) nativeNpcReady = true;
++            if (action == DialogAction.Create) nativeNpcReady = true;
+         }
+ 
+         private void DispatchNativeNpc(Npc npc, byte option, string input)
+         {
+             nativeNpcOptions.Clear();
+-            nativeNpcReady = false;
++            nativeNpcReady = false;
++            nativeNpcPublicationFailed = false;
+             nativeDialogNpc = npc;
+             user.NpcInputBox = input;
+             System.Threading.Volatile.Write(ref nativeNpcDispatchThread,

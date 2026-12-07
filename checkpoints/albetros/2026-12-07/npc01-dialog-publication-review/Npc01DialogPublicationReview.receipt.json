@@ -1,0 +1,80 @@
+{
+  "date": "2026-12-07",
+  "base": "288576632eea42f7e54ae64f37611bc31a977d01",
+  "parallelMain": "ddd971eef299ffba74c0a8fc96bb240a192318d6",
+  "scope": "NPC01_NATIVE_DIALOG_PUBLICATION_SOURCE_REVIEW_ONLY",
+  "qaId": "NPC-01",
+  "localRoot": "D:\\CQ GPT\\Albetros-Validation\\Native5987-Npc01DialogPublicationReview-20261207",
+  "evidence": {
+    "qaRegister": "Historical NPC-01 FAIL / NOT_READY; exact historical cause remains UNVERIFIED.",
+    "inputs": "Latest NPC-01 visibility derivative Player.cs and MOB-07 visibility after-overlay PacketHandler.cs; staged RequestNpc, NpcReply and Handlers/Npc inspected for existing contract. Staged source call-site scan and current two-file scan PID28304 identified one caller and one definition.",
+    "finding": "Player.Send native 2032 reports only accepted sends to RecordNativeDialogOutput. Failed encoding or transport does not invalidate previously recorded options; subsequent successful Create sets nativeNpcReady. Handler.Npc/NpcTalk emits multiple synchronous dialog frames."
+  },
+  "changes": [
+    "Native 2032 branch captures actual encoder/send result in finally, including false/null or exception; preserves existing exception propagation and native codec.",
+    "RecordNativeDialogOutput retains existing dispatch-thread/NPC association and latches publication failure, clears options/ready and ignores subsequent successful frames in the same dispatch.",
+    "DispatchNativeNpc resets latch with existing state at start. HandleNativeNpcAnswer existing ready and option admission remains unchanged. No warehouse authorization, legacy, packet layout or script changes."
+  ],
+  "sourceFiles": [
+    {
+      "path": "Packet/PacketHandler.cs",
+      "before": "F424DDD2DB5BE4B64B3F985ADA60904C2F8993201C974F67017E84B01141E543",
+      "after": "1917F6EE4C03BD2FDCC29C1A1CF39C9FBC5217F0D38D448193305858A3367A83",
+      "bytes": 222108
+    },
+    {
+      "path": "Objects/Player.cs",
+      "before": "21B5F37BF8E1FB3BCDCDBD545822561C15404AB05EE5C1949121769F46DBFC54",
+      "after": "D68BC83316428C0266DB747FF48CA2BFB85C61FB26A99C5456EB75B29507ACF4",
+      "bytes": 217006
+    }
+  ],
+  "verification": {
+    "sourceEditPid": 29152,
+    "exactReplacements": 4,
+    "beforeAfterReadback": "4/4 MATCH",
+    "patchPid": 23616,
+    "patch": {
+      "path": "Npc01DialogPublication.review.patch",
+      "sha256": "4915806892F46A5E93B40ECBBA3C73D11FEDEDB4AE36CBE3532E184B10319B19",
+      "bytes": 3960,
+      "insertions": 33,
+      "deletions": 14,
+      "gitBlob": "a75860077aca3c6ac0c0e9e4905f324872252955",
+      "gitApplyCheck": "PASS",
+      "scratchApply": "2/2 SHA256 MATCH"
+    }
+  },
+  "limitations": [
+    "Only reported native 2032 frame outcomes on existing synchronous dispatch route; complete transport write is not proof of client receipt/rendering. No atomic page transmission, rollback of NPC side effects, protection against all stale/replayed replies, or script-exception qualification.",
+    "Warehouse authorization, other UI task replies, non-dialog outputs and session/exchange transitions unchanged; no claim that those routes are qualified.",
+    "Mixed source newline conventions cause some extra diff lines; only four exact logical replacements. Prior source artifacts untouched; derivative integration requires scoped compatibility review. Historical NPC-01 root cause remains UNVERIFIED."
+  ],
+  "expectedRetest": [
+    "Existing NPC-01 and NPC dialog admission cases after qualified new build: normal emitted options accepted; failed encoded/send frame prevents dialog answers even if later Create succeeds; fresh valid dispatch can recover; legacy behavior unchanged."
+  ],
+  "execution": {
+    "productionSourceChanges": 0,
+    "reviewSourceChanges": 2,
+    "build": "NOT_RUN",
+    "fixture": "NOT_RUN",
+    "runtime": "NOT_RUN",
+    "newFixtures": 0,
+    "ciDispatch": false,
+    "deployment": false,
+    "gateBypass": false,
+    "policyAclChanges": false
+  },
+  "qa": {
+    "historicalAttempted": 20,
+    "historicalPass": 11,
+    "historicalFail": 9,
+    "candidateQualified": "0/250",
+    "gmQualified": "0/6",
+    "preparedNotRun": 159,
+    "npc01": "HISTORICAL FAIL / NOT_READY",
+    "mob07": "FAIL / DEFERRED_TO_NEW_BUILD / RETEST_ON_NEW_BUILD",
+    "allPreviousDeferrals": "RETAINED"
+  },
+  "next": "Preserve NPC-01 review-only changes; inspect next distinct existing gameplay blocker only if actual source and QA evidence justify a minimal repair. No repetitive fixtures or qualification without new evidence."
+}
