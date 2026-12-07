@@ -1,0 +1,150 @@
+{
+  "date": "2026-12-07",
+  "scope": "MOB-07 prerequisite: Player -> Monster basic melee, review-only",
+  "baselineCommit": "79e0b582ff6e2454b72116df5392afd069823438",
+  "qa": {
+    "attempted": 20,
+    "pass": 11,
+    "fail": 9,
+    "deferred": [
+      "CHAT-06",
+      "KEY-01",
+      "MOB-07"
+    ],
+    "disposition": "FAIL / DEFERRED_TO_NEW_BUILD / RETEST_ON_NEW_BUILD",
+    "candidateQualified": 0,
+    "canonicalCases": 250,
+    "gmQualified": 0
+  },
+  "authorization": {
+    "reviewOnly": true,
+    "executionAllowed": false,
+    "deploymentAllowed": false,
+    "trustGateChanged": false
+  },
+  "source": {
+    "candidate": "ManagedLegacyIntegration-Checkpoint02-20261206/Source/Albetros.Game",
+    "fixedAction": {
+      "path": "Packet/[10010] Data.cs",
+      "lines": "285-297",
+      "sha256": "2BBAEB7C013982CE2E9C9D7C6D38B8F170AE72E1580021922FD78564858BE248",
+      "activeMatchesStaged": true,
+      "observation": "Only existing 10010 shape is converted; other packets returned unchanged."
+    },
+    "player": {
+      "path": "Objects/Player.cs",
+      "lines": "4072-4172",
+      "sha256": "9BEC86CA5FE6D6D3AB77DD1C205748E4AD53D32BEFC67B15282B3CAAEDC04A41"
+    },
+    "packetBuilder": {
+      "path": "Packet/PacketBuilder.cs",
+      "sha256": "2B0B71FA77468EFA94EC2B8CD2761C284F773E2B8FD866A92680476560473AB8",
+      "observation": "Legacy declared length excludes eight-byte footer. Legacy Interact serialization is source-defined 40-byte body plus footer; not a Native5987 contract."
+    },
+    "reference": {
+      "owner": "CanyonUpstream-ReadOnly",
+      "commit": "f2237292d154af04a3dd2b30c3747df4c5d844f0",
+      "path": "src/Canyon.Game/Sockets/Game/Packets/MsgInteract.cs",
+      "sha256": "504C44A585E98BE04BFC7F509109D346F07E36E4649E03850B9BBF46ED1691AD",
+      "observation": "Explicit additional Padding field compared with legacy Albetros; version-specific mapping unverified; no offsets imported."
+    }
+  },
+  "evidence": {
+    "nativeActionFixture": "10010 login action mapping and unrelated packet passthrough, not combat",
+    "nativeFrameFixture": "account request/proof only",
+    "dhLogs": [
+      {
+        "name": "native-dh-trace-20261203-203753.log",
+        "bytes": 17168,
+        "combatMarkerMatches": 0
+      },
+      {
+        "name": "native-dh-trace-20261203-204424.log",
+        "bytes": 27693,
+        "combatMarkerMatches": 0
+      },
+      {
+        "name": "native-dh-trace-20261203-204720.log",
+        "bytes": 20962,
+        "combatMarkerMatches": 0
+      }
+    ],
+    "limits": "Bounded marker search, not proof no attack packet was sent; browser GMTest evidence is separate protocol; no verified native capture in inspected scope."
+  },
+  "diagnostic": {
+    "status": "NOT_RUN",
+    "mode": "proposed observational instrumentation in existing owners only",
+    "activation": "separate approved isolated qualified build, off by default, one designated test session, no production capture",
+    "privacy": "No credentials, raw account identifiers, chat, crypto keys, or packet payloads in Git. Use ephemeral correlation IDs; keep any separately authorized bounded raw capture private and record only hashes and sanitized metadata.",
+    "limits": "Proposed maximum 32 correlated attacks per run, 60 seconds, bounded event queue; on cap stop logging only. No additional database writes, no network requests, no new gameplay behavior; use monotonic time, do not block combat threads; log drop count.",
+    "stages": [
+      {
+        "stage": "RX",
+        "owner": "PacketHandler.Handle / CanDispatchGameFrame",
+        "observe": "session gate, frame header/type/declared length and actual byte count, validation outcome before any unsafe read",
+        "rule": "Unknown native shape must not be decoded by diagnostic; never use footer as body or guess field positions."
+      },
+      {
+        "stage": "DECODE",
+        "owner": "case 1022 / existing InteractPacket",
+        "observe": "only after independently verified shape and bounds: decoded action classification, actor binding and target lookup outcome; otherwise mark contract UNVERIFIED",
+        "rule": "Do not change accepted packet semantics, dispatch unknown payload or synthesize packets."
+      },
+      {
+        "stage": "VALIDATE",
+        "owner": "AttackProcessor.ProcessAttackPacket / ProcessMeleeAttack / ValidTarget",
+        "observe": "first actual return reason, cooldown queue vs rejection, map/target presence, alive, range, existing flags and accuracy result",
+        "rule": "Preserve every check and existing timing; no force-hit or retries."
+      },
+      {
+        "stage": "CALC",
+        "owner": "Damage.MeleeDamage / AccuracyCheck",
+        "observe": "server-calculated damage before/after existing accuracy and crit; no additional RNG calls",
+        "rule": "Never use client damage as authoritative."
+      },
+      {
+        "stage": "APPLY",
+        "owner": "DealDamage / Monster.Health / Kill",
+        "observe": "actual existing HP read and resulting HP, application reached, lethal/nonlethal outcome, exception type if available",
+        "rule": "Do not claim exact per-hit delta under concurrent changes; qualify in isolated single-attacker scenario and label concurrent/interleaved samples inconclusive. No new locks or HP changes in review."
+      },
+      {
+        "stage": "TX",
+        "owner": "Monster.SendToScreen / Player.Send / SendWire",
+        "observe": "correlated opcode/length, recipient eligible, encoder applied or passthrough, actual send result",
+        "rule": "Transmission is not proof of client rendering; preserve transport."
+      }
+    ],
+    "decision": [
+      {
+        "when": "No correlated RX",
+        "conclusion": "Ingress observation missing; verify instrumentation/capture coverage, not automatic network failure."
+      },
+      {
+        "when": "RX but no verified decode",
+        "conclusion": "Native contract gap; obtain independent exact-version shape evidence before adapter."
+      },
+      {
+        "when": "Validation rejects or cooldown queues",
+        "conclusion": "Record exact existing reason; do not bypass."
+      },
+      {
+        "when": "Calculated zero after accuracy",
+        "conclusion": "Existing miss; not proof of persistent defect."
+      },
+      {
+        "when": "Positive calculated damage but APPLY absent",
+        "conclusion": "Inspect actual intervening exception/early return including XP/proficiency path."
+      },
+      {
+        "when": "HP decreases but TX missing or rejected",
+        "conclusion": "Investigate observer publication/transport."
+      },
+      {
+        "when": "HP decreases and TX succeeds but client display inconsistent",
+        "conclusion": "Native client publication contract remains unverified; successful send is not rendering proof."
+      }
+    ],
+    "acceptance": "Existing MOB-07 only: qualified build identity, approved ordinary client melee, correlated server decision and HP before/after, accepted display, then kill and existing respawn/re-entry criteria. No new QA IDs; no PASS from review or fixture."
+  }
+}
