@@ -1,0 +1,86 @@
+{
+  "date": "2026-12-07",
+  "parent": "67fa9b2675c4a9dae93ca8fa663a6fced5ae3054",
+  "branch": "checkpoint/ea-preflight-0490d412",
+  "parallelMain": "ddd971eef299ffba74c0a8fc96bb240a192318d6",
+  "scope": "SOURCE_ONLY_COMBINED_FIXTURE_REBASE",
+  "qaId": "MOB-07",
+  "localRoot": "D:\\CQ GPT\\Albetros-Validation\\Native5987-Mob07CombinedFixtureReview-20261207",
+  "inputEvidence": {
+    "previousSourcePins": "5/5 MATCH in preceding turn; not rerun",
+    "previousFixturePins": "2/2 MATCH in preceding turn; not rerun",
+    "extractionPid": 26852,
+    "exactSpans": 15,
+    "retainedScheduler": "historical targetless-only projection, unchanged"
+  },
+  "artifacts": [
+    {
+      "path": "Mob07Combined.extract.review.cs",
+      "sha256": "9FB313AC811CE0C36C6FBE566E52C71586B57ACACE109F14E515D0476141E075",
+      "bytes": 29055
+    },
+    {
+      "path": "Mob07CombinedFixture.review.cs",
+      "sha256": "3A21E8CBB409C603F3351F7B44CA308F75DE422B9BE7E76D90762F64299C3738",
+      "bytes": 23086
+    }
+  ],
+  "verification": {
+    "creationPid": 24392,
+    "caseInventoryPid": 24732,
+    "finalReadbackPid": 8864,
+    "originalIdsRetained": 26,
+    "newCases": 12,
+    "uniqueCases": 38,
+    "fixtureResult": "NOT_RUN",
+    "sourceReadback": "PASS (text/identity only)"
+  },
+  "addedCases": [
+    "insert-player-tracked",
+    "insert-monster-tracked",
+    "old-map-detach-core",
+    "old-map-detach-dynamic-dead",
+    "old-map-committed-remove-failure",
+    "refresh-remove-respawn",
+    "respawn-native-phases",
+    "respawn-encoder-rejected",
+    "respawn-transport-rejected",
+    "eligibility-lost-during-encode",
+    "eligibility-lost-after-send",
+    "sequential-duplicate-suppression"
+  ],
+  "limitations": [
+    "Source methods extracted verbatim, transfer spans projected only; scheduler projection retained. Map.QueryScreen, Map.Remove, flags, session, encoder, transport, collection and non-monster routes use synthetic doubles. Five-byte tokens are not protocol bytes.",
+    "Legacy observer records publication order for historical revive cases; native observer cases check UID/target tracking and followup gating. Callback assertions verify insertion before encode and detach before refresh/accepted send in the synthetic model.",
+    "No full server assembly, real wire validation, delivery acknowledgement, concurrency, actual collection synchronization, real map geometry, client rendering or runtime qualification. Historical no-damage root cause remains UNVERIFIED. No exactly-once guarantee.",
+    "Source-only authoring; compilation and fixture assertions have not executed. Existing overlays and historical fixture retained; no production source changes."
+  ],
+  "qa": {
+    "historicalAttempted": 20,
+    "historicalPass": 11,
+    "historicalFail": 9,
+    "candidateQualified": 0,
+    "canonical": 250,
+    "gmQualified": 0,
+    "gmTotal": 6,
+    "mob07": "FAIL / DEFERRED_TO_NEW_BUILD / RETEST_ON_NEW_BUILD",
+    "mob07Combined": 38,
+    "interact1022": 68,
+    "chat06": 42,
+    "combatDiagnostic": 11,
+    "preparedNotRun": 159,
+    "key01": "DEFERRED",
+    "ea04": "DEFERRED",
+    "allPreviousDeferrals": "RETAINED"
+  },
+  "execution": {
+    "build": "NOT_RUN",
+    "fixture": "NOT_RUN",
+    "runtime": "NOT_RUN",
+    "ciDispatch": false,
+    "deployment": false,
+    "gateBypass": false,
+    "productionSourceChanges": 0
+  },
+  "next": "Separate owner-approved gate decision for isolated fixture compilation/execution; do not run until independently authorized. Preserve runtime and deployment deferrals."
+}
