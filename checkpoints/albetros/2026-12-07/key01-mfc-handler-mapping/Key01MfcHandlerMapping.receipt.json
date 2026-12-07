@@ -1,0 +1,276 @@
+{
+  "date": "2026-12-07",
+  "parent": "bd1e38d9797a73ee90f6ae98eee9d2156cac6edf",
+  "parallelMain": "ddd971eef299ffba74c0a8fc96bb240a192318d6",
+  "scope": "READ_ONLY_STATIC_RTTI_VTABLE_MFC_MAPPING",
+  "qaId": "KEY-01",
+  "decision": "PARTIAL_STATIC_CALL_CHAIN_CONFIRMED_SOURCE_REPAIR_NOT_QUALIFIED",
+  "sourcePins": [
+    {
+      "file": "Conquer.exe",
+      "sha256": "2108607E86735C49F5FEA050F045A2373C9F9038762AC8499DA4702F98978916",
+      "preferredImageBase": "0x00400000"
+    },
+    {
+      "file": "Chat.dll",
+      "sha256": "ED9444535165D421FF8FBD036408ED58C4931FC7DDA5D0CBE969553F842BDD91",
+      "preferredImageBase": "0x10000000"
+    }
+  ],
+  "rtti": {
+    "pid": 25416,
+    "method": "PE32 file-backed preferred VAs; exact type-name strings and type descriptors, structurally filtered MSVC complete-object locators and aligned vtable pointer references. Executable pointer prefix is not a proven full vtable length.",
+    "classes": [
+      {
+        "file": "Conquer.exe",
+        "cls": "CDlgChat",
+        "typeDescriptor": "00A10688",
+        "col": "00985120",
+        "vtable": "008F221C",
+        "objectOffset": 0
+      },
+      {
+        "file": "Conquer.exe",
+        "cls": "CMyDialogMgr",
+        "typeDescriptor": "00A0FD70",
+        "col": "0098E9F0",
+        "vtable": "0093FCF4",
+        "objectOffset": 0
+      },
+      {
+        "file": "Conquer.exe",
+        "cls": "CEdit",
+        "typeDescriptor": "00A0FE38",
+        "col": "00983C2C",
+        "vtable": "008E78D4",
+        "objectOffset": 0
+      },
+      {
+        "file": "Conquer.exe",
+        "cls": "CDialogOutChat",
+        "typeDescriptor": "00A0FED4",
+        "col": "00983DB4",
+        "vtable": "008E8194",
+        "objectOffset": 0
+      },
+      {
+        "file": "Conquer.exe",
+        "cls": "CMyDialog",
+        "typeDescriptor": "00A0FF20",
+        "col": "0098E994",
+        "vtable": "0093F9BC",
+        "objectOffset": 0
+      },
+      {
+        "file": "Chat.dll",
+        "cls": "CChatRichEdit",
+        "typeDescriptor": "1002B338",
+        "col": "10024EB4",
+        "vtable": "1002305C",
+        "objectOffset": 0
+      },
+      {
+        "file": "Chat.dll",
+        "cls": "CChatRichEdit",
+        "typeDescriptor": "1002B338",
+        "col": "10024FB4",
+        "vtable": "10023054",
+        "objectOffset": 376
+      },
+      {
+        "file": "Chat.dll",
+        "cls": "CRichEditCtrlEx",
+        "typeDescriptor": "1002B354",
+        "col": "10025674",
+        "vtable": "1002432C",
+        "objectOffset": 0
+      },
+      {
+        "file": "Chat.dll",
+        "cls": "CChatDlg",
+        "typeDescriptor": "1002B22C",
+        "col": "10024BD4",
+        "vtable": "10021FF4",
+        "objectOffset": 0
+      },
+      {
+        "file": "Chat.dll",
+        "cls": "CChatDlg",
+        "typeDescriptor": "1002B22C",
+        "col": "10024C50",
+        "vtable": "10021FEC",
+        "objectOffset": 168
+      },
+      {
+        "file": "Chat.dll",
+        "cls": "CDlgEdit",
+        "typeDescriptor": "1002B390",
+        "col": "10024FC8",
+        "vtable": "1002320C",
+        "objectOffset": 0
+      }
+    ]
+  },
+  "maps": {
+    "pid": 28732,
+    "method": "Slot12 jump thunk followed to mov eax,imm32; ret; candidate map has executable base getter and 24-byte entries terminated by six zero DWORDs. Six unique maps, seven classes; shared map counted once. CEdit uses imported ordinal3277; CMyDialogMgr no map identified. Class associations structurally corroborated, not PDB symbols.",
+    "rows": [
+      {
+        "cls": "CDlgChat",
+        "slot12": "0044EBA6",
+        "getter": "0044EBA0",
+        "map": "008F2480",
+        "baseGetter": "005ECD28",
+        "entries": "008F2488",
+        "count": 26
+      },
+      {
+        "cls": "CMyDialog",
+        "slot12": "005ED02F",
+        "getter": "005ECD28",
+        "map": "0093F93C",
+        "baseGetter": "00866212",
+        "entries": "0093F948",
+        "count": 2
+      },
+      {
+        "cls": "CDialogOutChat",
+        "slot12": "00419BBA",
+        "getter": "004196E8",
+        "map": "008E8364",
+        "baseGetter": "00866212",
+        "entries": "008E8370",
+        "count": 62
+      },
+      {
+        "cls": "CChatRichEdit / CRichEditCtrlEx",
+        "slot12": "1001C8AF",
+        "getter": "1001C6C8",
+        "map": "100244CC",
+        "baseGetter": "1001CEFC",
+        "entries": "100244D8",
+        "count": 5
+      },
+      {
+        "cls": "CChatDlg",
+        "slot12": "100099D4",
+        "getter": "100099CE",
+        "map": "10022280",
+        "baseGetter": "1000301C",
+        "entries": "10022288",
+        "count": 20
+      },
+      {
+        "cls": "CDlgEdit",
+        "slot12": "10012141",
+        "getter": "1001213B",
+        "map": "10023378",
+        "baseGetter": "1001CD1C",
+        "entries": "10023380",
+        "count": 3
+      }
+    ],
+    "totalUniqueEntries": 118,
+    "keyboardDirectRows": 0,
+    "filter": "WM_KEYDOWN/UP/CHAR, SYSKEYDOWN/UP/CHAR, WM_GETDLGCODE and WM_COMMAND ID 1/2; no direct rows in mapped tables. Inherited and virtual dispatch not excluded."
+  },
+  "enter": {
+    "classNames": [
+      "CChatRichEdit",
+      "CRichEditCtrlEx"
+    ],
+    "slot": 68,
+    "handler": "10018C42",
+    "bytes": "56-8B-74-24-08-81-7E-04-00-01-00-00-57-8B-F9-75-0E-83-7E-08-0D-75-08-6A-11-FF-15-58-12-02-10-56-8B-CF-E8-D3-41-00-00-5F-5E-C2-04-00",
+    "observed": "Reads message at +4 and wParam at +8 from MSG-like argument. WM_KEYDOWN 0x100 and VK_RETURN 0x0D invokes USER32 GetKeyState(0x11); result not tested before common call. Both conditional and other routes pass original argument and this to MFC ordinal5647. No submit callback proven.",
+    "keyImport": "USER32.dll!GetKeyState",
+    "iat": "10021258",
+    "call": "10018C64",
+    "target": "1001CE3C",
+    "targetBytes": "FF-25-A4-13-02-10",
+    "import": "mfc90.dll!ordinal 5647",
+    "tail": "5F-5E-C2-04-00",
+    "pid": 26640
+  },
+  "dialog": {
+    "classNames": [
+      "CDlgChat",
+      "CMyDialog"
+    ],
+    "slot": 68,
+    "handler": "005EC3AC",
+    "observed": "Conditional WM_KEYUP 0x101/wParam 0x20 returns 1; later checks mouse messages 0x202,0x201,0x200 and WM_KEYDOWN 0x100 with wParam 0x25..0x28. No direct Enter or Escape comparison observed in inspected function. Other paths call MFC ordinal5636; exact higher-level action not proven.",
+    "call": "005EC49A",
+    "target": "008661C4",
+    "targetBytes": "FF-25-70-6C-8E-00",
+    "import": "mfc90.dll!ordinal 5636",
+    "tail": "5F-5E-5B-C2-04-00",
+    "pid": 26640
+  },
+  "mfc": {
+    "pid": 29236,
+    "file": "Microsoft.VC90.MFC/mfc90.dll",
+    "sha256": "33AAAD746F1873A862CDB8C4AE6002BF3503144681422EE2B5D3742E437D751E",
+    "version": "9.00.30729.01",
+    "namedExports": 0,
+    "ordinals": [
+      {
+        "ordinal": 5636,
+        "rva": "000772B3"
+      },
+      {
+        "ordinal": 5647,
+        "rva": "0005B12B"
+      },
+      {
+        "ordinal": 3277,
+        "rva": "0005B989"
+      },
+      {
+        "ordinal": 4030,
+        "rva": "0005B989"
+      },
+      {
+        "ordinal": 3987,
+        "rva": "000772A8"
+      },
+      {
+        "ordinal": 4589,
+        "rva": "000883F7"
+      },
+      {
+        "ordinal": 6780,
+        "rva": "0005B9F5"
+      }
+    ],
+    "limitation": "On-disk bundled MFC export table; actual loaded module and exact symbol names not verified."
+  },
+  "toolLimitations": [
+    "Initial simple getter scan PID25416 missed jump thunks; refined PID28732 resolved relative jumps. PID19016 overly broad slot dump truncated; not used as vtable-length evidence. PID21864 call offset check failed; corrected exact instruction boundary in PID26640. Custom bounded static PE reads and manual instruction decoding, not full disassembler or independent CFG proof.",
+    "No live focus/control selection, actual client call-chain or exact source authorization established. No claim that shared RichEdit method owns historical Enter failure, nor that Escape has no implementation elsewhere."
+  ],
+  "execution": {
+    "sourceChanges": 0,
+    "binaryChanges": 0,
+    "configChanges": 0,
+    "build": "NOT_RUN",
+    "runtime": "NOT_RUN",
+    "ciDispatch": false,
+    "deployment": false,
+    "gateBypass": false
+  },
+  "qa": {
+    "key01": "FAIL / DEFERRED_TO_NEW_BUILD / RETEST_ON_NEW_BUILD",
+    "oldAttempted": 20,
+    "oldPass": 11,
+    "oldFail": 9,
+    "candidateQualified": 0,
+    "canonical": 250,
+    "gmQualified": 0,
+    "interact1022": "68 NOT_RUN / DEFERRED",
+    "chat06": "42 NOT_RUN / DEFERRED",
+    "combatDiagnostic": "11 NOT_RUN",
+    "ea04": "DEFERRED"
+  },
+  "next": "Trace bundled MFC ordinal5647 and 5636 statically and independently map actual main-game chat control construction and virtual dispatch to distinguish standalone Chat.dll from game chat; only repair exact lawful source when established. No repeated inventories or speculative binary edits."
+}
