@@ -1,0 +1,142 @@
+# EA04-R2 read-only preflight observer — REVIEW ONLY / NOT RUN.
+# Function definition only. No native interop, privilege adjustment, process launch,
+# audit access, fixture operations, receipt synthesis or admission.
+function Get-EA04R2PreflightObservation {
+ [CmdletBinding()]
+ param()
+ $ErrorActionPreference='Stop'
+ function Require($ok,[string]$reason){if($ok -isnot [bool] -or !$ok){throw $reason}}
+ function PlainPath([string]$path,[bool]$directory){
+  Require ([IO.Path]::IsPathRooted($path) -and $path -ieq [IO.Path]::GetFullPath($path) -and $path.StartsWith('C:\',[StringComparison]::OrdinalIgnoreCase)) 'PATH_SCOPE'
+  $item=Get-Item -LiteralPath $path -Force -ErrorAction Stop
+  Require ($item.PSProvider.Name -eq 'FileSystem' -and $item.PSIsContainer -eq $directory) 'PATH_TYPE'
+  $cursor=$path
+  while($true){
+   $part=Get-Item -LiteralPath $cursor -Force -ErrorAction Stop
+   Require (($part.Attributes -band [IO.FileAttributes]::ReparsePoint) -eq 0) 'REPARSE_POINT'
+   if($cursor -ieq 'C:\'){break}
+   $cursor=Split-Path -Parent $cursor
+   Require (![string]::IsNullOrWhiteSpace($cursor)) 'ANCESTOR_SCOPE'
+  }
+ }
+ function Absent([string]$path){
+  PlainPath (Split-Path -Parent $path) $true
+  try{$null=Get-Item -LiteralPath $path -Force -ErrorAction Stop}
+  catch [System.Management.Automation.ItemNotFoundException]{return}
+  throw 'PREEXISTING_PATH'
+ }
+ function Private([string]$path,[bool]$directory){
+  PlainPath $path $directory
+  $a=Get-Acl -LiteralPath $path -ErrorAction Stop
+  $raw=[Security.AccessControl.RawSecurityDescriptor]::new($a.GetSecurityDescriptorBinaryForm(),0)
+  Require ($raw.Owner -eq $identity.User -or $raw.Owner -eq $adminSid) 'PRIVATE_OWNER'
+  Require (($raw.ControlFlags -band [Security.AccessControl.ControlFlags]::DiscretionaryAclPresent) -ne 0 -and $null -ne $raw.DiscretionaryAcl -and $raw.DiscretionaryAcl.Count -gt 0) 'PRIVATE_DACL_REQUIRED'
+  foreach($ace in $raw.DiscretionaryAcl){
+   Require ($ace -is [Security.AccessControl.CommonAce] -and !$ace.IsCallback -and $ace.OpaqueLength -eq 0) 'PRIVATE_ACE_TYPE'
+   Require ($ace.AceType -eq [Security.AccessControl.AceType]::AccessAllowed -or $ace.AceType -eq [Security.AccessControl.AceType]::AccessDenied) 'PRIVATE_ACE_QUALIFIER'
+   if($ace.AceType -eq [Security.AccessControl.AceType]::AccessAllowed){
+    Require ($ace.SecurityIdentifier -eq $identity.User -or $ace.SecurityIdentifier -eq $adminSid -or $ace.SecurityIdentifier -eq $systemSid) 'PRIVATE_ACE_ALLOWLIST'
+   }
+  }
+ }
+ function ReadPinned([string]$path,[string]$digest,[bool]$parseJson){
+  PlainPath $path $false
+  $stream=[IO.FileStream]::new($path,[IO.FileMode]::Open,[IO.FileAccess]::Read,[IO.FileShare]::Read)
+  try{
+   Require ($stream.Length -gt 0 -and $stream.Length -le 67108864) 'FILE_SIZE_BOUND'
+   Require ((Get-FileHash -InputStream $stream -Algorithm SHA256).Hash -ceq $digest) 'PIN_MISMATCH'
+   if($parseJson){
+    $stream.Position=0
+    $reader=[IO.StreamReader]::new($stream,[Text.UTF8Encoding]::new($false,$true),$true,4096,$true)
+    try{return ($reader.ReadToEnd()|ConvertFrom-Json -ErrorAction Stop)}finally{$reader.Dispose()}
+   }
+  }finally{$stream.Dispose()}
+ }
+ Require ($env:COMPUTERNAME -ieq 'Conquer5517test' -and $PSVersionTable.PSVersion.Major -eq 5 -and [Environment]::Is64BitProcess) 'HOST_CONTEXT'
+ $original='C:\CE-EA-Lab-20261206'
+ $disposable='C:\CE-EA04-R2-Disposable-20261207'
+ $stage='C:\Users\CCE5517Test'
+ $identity=[Security.Principal.WindowsIdentity]::GetCurrent()
+ try{
+  $principal=[Security.Principal.WindowsPrincipal]::new($identity)
+  $adminSid=[Security.Principal.SecurityIdentifier]::new('S-1-5-32-544')
+  $systemSid=[Security.Principal.SecurityIdentifier]::new('S-1-5-18')
+  $maint=(Get-LocalUser -Name 'CCE5517Test' -ErrorAction Stop).SID
+  $runtime=(Get-LocalUser -Name 'CE_AlbetrosRuntime' -ErrorAction Stop).SID
+  Require ($principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator) -and $identity.User -ne $maint -and $identity.User -ne $runtime -and $maint -ne $runtime) 'INDEPENDENT_ADMIN_REQUIRED'
+  $profile=[Environment]::GetFolderPath([Environment+SpecialFolder]::UserProfile)
+  Require ($profile -ieq $env:USERPROFILE -and ![string]::IsNullOrWhiteSpace($profile) -and $profile -ine $stage) 'PROFILE_CONTEXT'
+  PlainPath $original $true
+  PlainPath $stage $true
+  Private $profile $true
+  Absent $disposable
+  Absent (Join-Path $profile 'EA04-R2-DisposableProvisioning-20261207.jsonl')
+  $vault=Join-Path $profile 'CE-EA16-Recovery-20261206'
+  Private $vault $true
+  $pins=[ordered]@{
+   'Baseline.json'='E7D7F8F709E6E068CDD6D884298186FB1D99236FFE1BE59164C774EE9DBF96C9'
+   'Journal.json'='89FF9328C0346052E7FA3908023689EE115B01C2B0F6A078D34D4C151D569131'
+   'EA17-Drill.jsonl'='A0B9FABEE7FA24A62B3A1A18CF63F9965E3F49A0E70CA4B047583EADA752EEC4'
+   'EA03-R1-PreChange.json'='DACD9FCEE9EA663F0C06A65D9C6EA4908F9A7C21B9ED6429C10CD99897E3056B'
+   'EA03-R1-Journal.jsonl'='83A927620345D9CC419EE7E10897CB9F5D43D58B8D949033466FE9E1DBF7C47E'
+   'EA04-R2-PreChange.json'='A1EE973D96F290FFCDB474B7771592C7D844B56A4EEC22D6F80A9205D316FFB8'
+   'EA04-R2-DescriptorDelta.json'='493D80A5443658E09579D91AC4582995F6279482A5C29ECFF53086AE825434A5'
+   'EA04-R2-PreflightReceipt.json'='AB96A449C22AE1492CBCBC8081A6DF35A96167B1D87FF6718169EC92CC6BA256'
+   'EA04-R2-Application.jsonl'='9790735F347A6FDD892428935A8D747A295D8D70A4646CE02D05A5439E4B9D78'
+  }
+  $baseline=$null;$r1=$null;$snapshot=$null;$pinCount=0
+  foreach($name in $pins.Keys){
+   $path=Join-Path $vault $name
+   Private $path $false
+   switch($name){
+    'Baseline.json' {$baseline=ReadPinned $path $pins[$name] $true}
+    'EA03-R1-PreChange.json' {$r1=ReadPinned $path $pins[$name] $true}
+    'EA04-R2-PreChange.json' {$snapshot=ReadPinned $path $pins[$name] $true}
+    default {ReadPinned $path $pins[$name] $false}
+   }
+   $pinCount++
+  }
+  Require ($baseline.Root -ieq $original -and $baseline.AdminSid -eq $identity.User.Value -and $baseline.RuntimeSid -eq $runtime.Value -and $baseline.Objects -eq 150 -and @($baseline.Rows).Count -eq 150 -and $baseline.AuditMissing -eq 0) 'BASELINE_SCOPE'
+  Require ($r1.Root -ieq $original -and $r1.Revision -eq 'EA03-R1' -and @($r1.Targets).Count -eq 13) 'R1_SCOPE'
+  $volume=Get-Volume -DriveLetter C -ErrorAction Stop
+  $serial=(Get-CimInstance Win32_LogicalDisk -Filter "DeviceID='C:'" -ErrorAction Stop).VolumeSerialNumber
+  Require ($volume.FileSystem -eq 'NTFS' -and $volume.HealthStatus -eq 'Healthy' -and ![string]::IsNullOrWhiteSpace($serial)) 'VOLUME_CONTEXT'
+  Require ($snapshot.Revision -ceq 'EA04-R2' -and $snapshot.Root -ieq $original -and $snapshot.VolumeSerial -ceq $serial -and @($snapshot.Rows).Count -eq 150) 'SNAPSHOT_SCOPE'
+  $artifacts=[ordered]@{
+   'EA04-R2-DisposablePlan.review.json'='DA744B2DF2FE0E8331CEE811EB5EE068A1694A90E815CA10B7384E54D2C15C61'
+   'EA04-R2-DisposableProvisioning.review.txt'='BD889DD7783E284DC9D7E28C6C2E4FBEEFA39B86FD4C9A393BCCAAB9C666E4F5'
+   'EA04-R2-DisposableBeforeReceipt.review.txt'='923A93C8969F13CC080A12ADE2021D6612D3696FA269FC6E96226840A4116A88'
+   'EA04-R2-DisposableVerifier.review.txt'='3E9501DB932EEE581AE26ADCBB76F0AA272AE6BB69A34741825891AF90A6A695'
+   'EA04-R2-NegativeOperations.review.txt'='C8278F4A862CF0958A5C9348375BD2DA10BE80423B22BDEE5AA2F10EE759FDAB'
+   'EA04-R2-DisposableProvisioningLedger.review.md'='BADAD3B193C95D87CEFADEC644A26C4140CA4DE30932E0EE97DAFE392F982A61'
+   'EA04-R2-ScopedEvidenceConsistency.review.txt'='A2EB21AF17EE731E0B31BF7298EDA212A8BE7A07D60E9D213CE8A385475DABBA'
+   'EA04-R2-ScopedEvidenceConsistency.contract.json'='79BAA497D5F7B78394F5A2610229CF773D14FC2CB9B49B739E26A9F9605FE0FD'
+  }
+  $artifactCount=0
+  foreach($name in $artifacts.Keys){ReadPinned (Join-Path $stage $name) $artifacts[$name] $false;$artifactCount++}
+  Require ($artifactCount -eq 8 -and $pinCount -eq 9) 'OBSERVATION_COUNT'
+  # Recheck absence; this is not a lock, atomic namespace reservation, or write confinement.
+  Absent $disposable
+  Absent (Join-Path $profile 'EA04-R2-DisposableProvisioning-20261207.jsonl')
+  $sha=[Security.Cryptography.SHA256]::Create()
+  try{$binding=([BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes('EA04-R2|Conquer5517test|C:|'+$serial.ToUpperInvariant())))).Replace('-','')}finally{$sha.Dispose()}
+  [pscustomobject][ordered]@{
+   Result='READ_ONLY_PREFLIGHT_OBSERVATION_NOT_ATTESTED'
+   ObservedUtc=[DateTime]::UtcNow.ToString('o')
+   PinnedAdministratorMatch=$true
+   VolumeBinding=$binding
+   ArtifactPinsMatched=$artifactCount
+   CurrentPrivatePinsMatched=$pinCount
+   BaselineRows=150
+   BaselineR1Rows=13
+   DisposableAbsentObserved=$true
+   LedgerAbsentObserved=$true
+   PrivilegeLifecycleObserved=$false
+   FullOriginalIntegrityVerified=$false
+   ContainmentVerified=$false
+   IndependentEvidenceRequired=$true
+   ProvisioningAllowed=$false
+   RuntimeAdmissionAllowed=$false
+  }
+ }finally{$identity.Dispose()}
+}

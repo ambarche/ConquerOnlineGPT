@@ -1,0 +1,107 @@
+{
+  "schema": "EA04-R2-TRUSTED-PREFLIGHT-CONTAINMENT-V1",
+  "base": "a1a99b85df55030d9d25e362c80d70384280b820",
+  "status": "PREPARED_NOT_RUN",
+  "collector": {
+    "function": "Get-EA04R2PreflightObservation",
+    "scope": "One future explicitly approved read-only preflight invocation in exact pinned administrator session; output to pipeline only. No token privilege enumeration, adjustment, audit read, process launch, fixture writes or native interop.",
+    "observedOnSuccess": [
+      "Exact host and PowerShell environment",
+      "Current administrator identity vs hash-pinned baseline; no private SID output",
+      "Eight staged artifact SHA256 matches including exact qualified validator and contract",
+      "Nine current private evidence digest matches; baseline and R1 snapshot counts, not live object matches",
+      "Volume binding from C: NTFS and snapshot serial",
+      "Point-in-time root and ledger absence; reparse checks for observed paths"
+    ],
+    "notAttested": [
+      "Independent provenance",
+      "Actual privilege states or restoration",
+      "No impersonation across process lifetime",
+      "Original 150 live objects and descriptors",
+      "No hardlink/TOCTOU aliases or OS-enforced path confinement",
+      "Historical journal digest",
+      "Quiescence or write confinement"
+    ]
+  },
+  "existingComponent": {
+    "name": "Test-EA04R2EvidenceConsistency",
+    "gitBlob": "3e5ab4f3e2d7a0233a9766aae102e33dda63acdc",
+    "sha256": "A2EB21AF17EE731E0B31BF7298EDA212A8BE7A07D60E9D213CE8A385475DABBA",
+    "synthetic": "44/44 at a1a99b8, not rerun",
+    "integration": "Preflight checks the exact qualified component hash; later independently observed, redacted receipts must satisfy its existing V1 schema. Do not fabricate fields from this preflight or auto-load executable code from writable staging. Advisory result is not attestation or admission."
+  },
+  "requirements": [
+    {
+      "id": "TC-01",
+      "evidence": "Exact independently approved artifact identity and runtime bytes binding; read-only observer output, separately verified observer hash and transcript.",
+      "source": "Pinned admin/operator and independent reviewer",
+      "status": "NOT_RUN"
+    },
+    {
+      "id": "TC-02",
+      "evidence": "Pinned Administrator, dedicated process provenance and initial token observations; process identity bound to actual lifetime rather than caller-provided GUID. No assumption of another person.",
+      "source": "Independent observation of authorized administrator process",
+      "status": "NOT_RUN"
+    },
+    {
+      "id": "TC-03",
+      "evidence": "Complete independently observed privilege snapshots and relevant intermediate operation scope; no changes to account/group/policy rights; no unrelated operations. No privilege lifecycle collector implemented in this slice.",
+      "source": "Separately approved OS-level evidence collection",
+      "status": "NOT_RUN"
+    },
+    {
+      "id": "TC-04",
+      "evidence": "Explicitly approved isolated maintenance interval and independently verified operational containment, immutable inputs, known process/handle custody, no concurrent untrusted writers; existing path checks are not race-proof.",
+      "source": "Operator and independent containment review",
+      "status": "NOT_RUN"
+    },
+    {
+      "id": "TC-05",
+      "evidence": "Full original 150 object identities/content/descriptor comparisons and 13 preserved R1; all nine private pins; current application journal pin is not historical attestation.",
+      "source": "Existing independent admin verifier, separately approved",
+      "status": "NOT_RUN"
+    },
+    {
+      "id": "TC-06",
+      "evidence": "Only exact 124 create-new fixtures plus authorized new private ledger; actual owner/DACL and path/alias evidence; independent review of write-boundary evidence. No provisioning in this slice.",
+      "source": "Future separately authorized provisioning plus independent verification",
+      "status": "NOT_RUN"
+    },
+    {
+      "id": "TC-07",
+      "evidence": "Initial/final effective token state, verified restoration and observed exit in both dedicated provisioning and independent BEFORE roles; incomplete evidence or uncertain state rejects.",
+      "source": "Independent process/token observer, not worker self-report alone",
+      "status": "NOT_RUN"
+    },
+    {
+      "id": "TC-08",
+      "evidence": "Existing exact 250-event ledger and 124/122 BEFORE counts and fingerprints; independently accepted provenance before calling existing advisory consistency validator; 7 positives and 210 negatives remain separately gated.",
+      "source": "Independent BEFORE and reviewer",
+      "status": "NOT_RUN"
+    }
+  ],
+  "stopConditions": [
+    "Wrong identity/host/volume or artifact/private pin mismatch",
+    "Inaccessible/ambiguous path, reparse, preexisting disposable or ledger",
+    "Untrusted/missing receipt provenance, unknown privilege observation, unproven containment or restoration",
+    "No retry, cleanup, admission, or gate transition on incomplete evidence"
+  ],
+  "limits": [
+    "Observer is static review only; no invocation or qualification.",
+    "Point-in-time path checks and read-only sharing are not atomic confinement; do not infer absence from access denied.",
+    "Private DACL inspection is ordinary Get-Acl without audit; it does not prove effective access or SACL integrity.",
+    "The 64 MiB per-file limit is a conservative unqualified bound; exceeding it rejects rather than relaxing automatically.",
+    "VolumeBinding is a redacted correlation digest, not a globally unique or cryptographic device attestation.",
+    "No raw recovery data, private SID, privilege snapshot or ledger contents exported."
+  ],
+  "authorization": {
+    "collectorExecution": false,
+    "privilegeActivation": false,
+    "aclApplication": false,
+    "provisioning": false,
+    "runtimeProbes": false,
+    "deployment": false,
+    "gateBypass": false
+  },
+  "next": "Separate owner approval for read-only observer qualification in the pinned administrator context; no repeat of synthetic 44-case suite. Defer EA-04 if no approved compatible containment/privilege observation path; do not present this as playable progress."
+}
