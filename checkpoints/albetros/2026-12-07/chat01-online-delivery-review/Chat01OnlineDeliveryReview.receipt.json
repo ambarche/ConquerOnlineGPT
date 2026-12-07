@@ -1,0 +1,75 @@
+{
+  "date": "2026-12-07",
+  "base": "8900712ff9cddc705d484c9e01b4c66a1df074e1",
+  "scope": "CHAT01_ONLINE_NATIVE_WHISPER_SOURCE_REVIEW_ONLY",
+  "qaId": "CHAT-01",
+  "localRoot": "D:\\CQ GPT\\Albetros-Validation\\Native5987-Chat01OnlineDeliveryReview-20261207",
+  "evidence": {
+    "qaRegister": "CHAT-01 historical FAIL/partial unknown; NOT_READY; two authorized accounts required for full acceptance. CHAT-06 remains deferred.",
+    "inputs": "Latest NPC-01 dialog after-overlay Player.cs and PacketHandler.cs; staged Talk.cs codec inspected (PID6112 locator).",
+    "finding": "HandleNativeWhisper treated void role.Send(received) as delivered regardless of native gameplay chat encoder or SendWire rejection; logged and selected delivered/away reply unconditionally."
+  },
+  "changes": [
+    "Add narrow TrySendNativeWhisperDelivery using existing NativeGameplayChatSendReady(true) and TrySendNativeGameplayChat(message,true) boolean transport route.",
+    "For native recipients only, return existing temporarily-unavailable SYSTEM reply on rejection before delivery log and away-success reply. Do not fall through to offline/missing database lookup or retry.",
+    "Legacy recipient path, existing CHAT-06 helpers, offline/missing lookup, packet codec, rate interval, NPC-01 patches and prior overlays unchanged."
+  ],
+  "sourceFiles": [
+    {
+      "path": "Packet/PacketHandler.cs",
+      "before": "1917F6EE4C03BD2FDCC29C1A1CF39C9FBC5217F0D38D448193305858A3367A83",
+      "after": "F12BF1379503803D8169B02D7CE9BF2D84F1D7B76F2A3344DB9BF0191F4EFF18",
+      "bytes": 222428
+    },
+    {
+      "path": "Objects/Player.cs",
+      "before": "D68BC83316428C0266DB747FF48CA2BFB85C61FB26A99C5456EB75B29507ACF4",
+      "after": "4332A498FCC20E839A84D85E8FEFCFC0E5DEEE352CC678B79AE934BA365C0298",
+      "bytes": 217345
+    }
+  ],
+  "verification": {
+    "sourceEditPid": 21000,
+    "exactReplacements": 2,
+    "beforeAfterReadback": "4/4 MATCH",
+    "patchPid": 18800,
+    "patch": {
+      "path": "Chat01OnlineDelivery.review.patch",
+      "sha256": "5D446437D7265B5A92D900060293DBDCC80A49446E20E35A58C043FFF35DB713",
+      "bytes": 1751,
+      "insertions": 16,
+      "deletions": 1,
+      "gitBlob": "ff1c71152c5bc7236179f020832f99344cf8d2a7",
+      "gitApplyCheck": "PASS",
+      "scratchApply": "2/2 SHA256 MATCH"
+    }
+  },
+  "limitations": [
+    "Native full transport write is not client acknowledgement or display; session races, partial writes, exception propagation and legacy-recipient delivery remain unqualified. Existing rate limiter and logging semantics otherwise retained.",
+    "Historical CHAT-01 root cause remains UNVERIFIED. No new build, fixtures, gameplay or qualification. Existing CHAT-06 fixture remains pinned to its earlier source; no claim it qualifies derivative overlay."
+  ],
+  "expectedRetest": "Existing CHAT-01 online/away acceptance on qualified build with two authorized accounts; check accepted native send vs rejection, no successful-delivery log or away reply on rejection, existing unavailable response only if sender session accepts it. Preserve CHAT-06 deferral.",
+  "execution": {
+    "productionSourceChanges": 0,
+    "reviewSourceChanges": 2,
+    "build": "NOT_RUN",
+    "fixture": "NOT_RUN",
+    "runtime": "NOT_RUN",
+    "newFixtures": 0,
+    "ciDispatch": false,
+    "deployment": false,
+    "gateBypass": false,
+    "policyAclChanges": false
+  },
+  "qa": {
+    "historicalAttempted": 20,
+    "historicalPass": 11,
+    "historicalFail": 9,
+    "candidateQualified": "0/250",
+    "gmQualified": "0/6",
+    "preparedNotRun": 159,
+    "chat01": "HISTORICAL FAIL/PARTIAL UNKNOWN / NOT_READY",
+    "allPreviousDeferrals": "RETAINED"
+  },
+  "next": "No further speculative repairs. Reconcile exact cumulative review overlay chain for future integration without new fixtures or qualification, only if separately authorized."
+}

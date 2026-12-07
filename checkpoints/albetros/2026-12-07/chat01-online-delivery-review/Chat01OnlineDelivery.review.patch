@@ -1,0 +1,39 @@
+diff --git a/Objects/Player.cs b/Objects/Player.cs
+index ad006c6..a872f93 100644
+--- a/Objects/Player.cs
++++ b/Objects/Player.cs
+@@ -4119,6 +4119,13 @@ namespace Albetros.Game
+             return SendWire(frame);
+         }
+ 
++        // Online native Whisper delivery must report encoder/transport acceptance.
++        internal bool TrySendNativeWhisperDelivery(TalkPacket message)
++        {
++            if (message.Type != ChatType.Whisper || !NativeGameplayChatSendReady(true)) return false;
++            return TrySendNativeGameplayChat(message, true);
++        }
++
+         internal bool TrySendNativeWhisperSystemReply(TalkPacket reply)
+         {
+             if (reply.Type != ChatType.System || !NativeGameplayChatSendReady(true)) return false;
+diff --git a/Packet/PacketHandler.cs b/Packet/PacketHandler.cs
+index 1a1a1b7..deca2fb 100644
+--- a/Packet/PacketHandler.cs
++++ b/Packet/PacketHandler.cs
+@@ -102,7 +102,15 @@ namespace Albetros.Game
+                 received.HearerLookface = role.Mesh;
+                 received.SpeakerLookface = user.Mesh;
+                 bool away = role.Away;
+-                role.Send(received);
++                if (role.UsesNative5987Game)
++                {
++                    if (!role.TrySendNativeWhisperDelivery(received))
++                    {
++                        SendNativeWhisperReply(NativeWhisperReply(false, false, null));
++                        return;
++                    }
++                }
++                else role.Send(received);
+                 try { Database.LogChat(received); }
+                 catch (Exception ex) { Kernel.WriteLine("Whisper chat log failure: {0}", ex.GetType().Name); }
+                 SendNativeWhisperReply(NativeWhisperReply(true, away, true));
