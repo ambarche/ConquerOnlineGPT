@@ -1,0 +1,105 @@
+{
+  "date": "2026-12-07",
+  "base": "d257f9942408e753fffcecdfefc514025986fe0f",
+  "parallelMain": "ddd971eef299ffba74c0a8fc96bb240a192318d6",
+  "scope": "LOCAL_COMBINED_SOURCE_REVIEW_OVERLAY_ONLY",
+  "localRoot": "D:\\CQ GPT\\Albetros-Validation\\Native5987-Chat06ReplyReview-20261207",
+  "qaId": "CHAT-06",
+  "historicalEvidence": {
+    "result": "OLD_BUILD_FAIL / DEFERRED_TO_NEW_BUILD / RETEST_ON_NEW_BUILD",
+    "reported": "Owner reported client crash on missing-character Whisper test. Actual target DB query, exception/module and causal packet UNVERIFIED.",
+    "oldBuildLog": "Earlier NATIVE_CHAT_REJECT len=66/69/71/72 and count=0 with candidate offset28 observations; not correlated to exact crash. No claim that staged codec solves crash.",
+    "clientReference": {
+      "path": "ClientCandidates/5987-ReadOnlyQualification/Conquer.exe",
+      "sha256": "2108607E86735C49F5FEA050F045A2373C9F9038762AC8499DA4702F98978916",
+      "verifiedPid": 1976,
+      "priorStaticEvidence": "Native5987-ChatCodec-20261204/NativeGameplayChatStaticEvidence.py inspected as text, not rerun. Reuse existing pinned seven-string decoder/encoder contract; no new layout."
+    }
+  },
+  "inspectedDependencies": [
+    {
+      "name": "[1004] Talk.cs",
+      "sha256": "EF8EB1327CAE640569E2BFF883B66DBEE2679A9BFEC0336E0BEB5BA6505F9CDD"
+    },
+    {
+      "name": "NetStringPacker.cs",
+      "sha256": "3B51E1FE1699BB660E7B6C7246B2007A8B1BCAFADB7BF63E474B5B8C45620616"
+    },
+    {
+      "name": "PacketBuilder.cs",
+      "sha256": "2B0B71FA77468EFA94EC2B8CD2761C284F773E2B8FD866A92680476560473AB8"
+    },
+    {
+      "name": "Database.cs",
+      "sha256": "EBFD7793F8C8EDA840E6F9C6DA932FB89FD0F86E0A7F9EB59FB7F963B6791132"
+    }
+  ],
+  "findings": [
+    "Existing SendNativeWhisperReply uses void Player.Send, which cannot report encoder rejection or incomplete transport write to reply owner.",
+    "After lookup, original reply route did not recheck CanAcceptSessionInput; general native conversion selected by mutable session flags. A state change before Send can skip native conversion. No actual race/crash attributed.",
+    "Existing bounded parameterized database lookup and tri-state reply text retained. Existing decoder/encoder, NetStringPacker, transport implementation and opcode/channel/layout unchanged."
+  ],
+  "changes": [
+    "PacketHandler: non-null reply readiness check; explicit native SYSTEM reply route; bounded first 32 outcome records per handler. No names, content or packet bytes in new trace.",
+    "Player: shared native chat encoder path returns existing SendWire bool; native mode, exchange, login and connection readiness before/after encoding. Explicit SYSTEM reply additionally requires owned and accepting session; general existing selected gameplay chat branch uses same encoder with no new active-session requirement. No new route for nonselected channels or legacy sends."
+  ],
+  "files": [
+    {
+      "path": "Packet/PacketHandler.cs",
+      "before": "014800CA7EC11242963624135B67879644FC742E0F53007DEA4A6B4E75BBBC27",
+      "after": "F424DDD2DB5BE4B64B3F985ADA60904C2F8993201C974F67017E84B01141E543"
+    },
+    {
+      "path": "Objects/Player.cs",
+      "before": "4947D3F158BCF480458E6605965C40D71C260738F57DA7EBDA3A89D57CA23583",
+      "after": "CF0FE531E544753A6E0DE89BBD745B7E64FB29FA52724300AE270032A1A50EEE"
+    },
+    {
+      "path": "Handlers/Attack/Handler.cs",
+      "before": "F84042C14612BCAFFC8CF04D20258E684D38FD26F4FA9D57DCC38BABD4AE2405",
+      "after": "F84042C14612BCAFFC8CF04D20258E684D38FD26F4FA9D57DCC38BABD4AE2405"
+    },
+    {
+      "path": "Objects/Monster.cs",
+      "before": "343A9CE808038EF59A17C741239938393D9A279BF8ABBA16C8D938937917F834",
+      "after": "343A9CE808038EF59A17C741239938393D9A279BF8ABBA16C8D938937917F834"
+    }
+  ],
+  "verification": {
+    "creationPid": 18920,
+    "inputPins": "4/4 MATCH",
+    "initialReadback": "8/8 MATCH",
+    "initialReversibleExactReplacements": 4,
+    "draftPatchPid": 3100,
+    "finalPatchPid": 16988,
+    "finalPatchSHA256": "CE908E8F68F186D1687ABB3286E05D5B0349C5709423B70D340280F63A153A1A",
+    "finalPatchBytes": 3836,
+    "insertions": 36,
+    "deletions": 6,
+    "gitApplyCheck": "PASS",
+    "scratchApply": "PASS",
+    "scratchHashes": "4/4 MATCH",
+    "draftAdjustment": "Rename false outcome not_sent to not_completed to avoid asserting zero bytes on incomplete write; final scratch proof repeated only for changed patch.",
+    "compile": "NOT_RUN",
+    "runtime": "NOT_RUN"
+  },
+  "limitations": [
+    "Review overlay only; original/staged and previous combined input files not edited; no new active binary/source rehash beyond inspected staged/combined sources.",
+    "Session checks are point-in-time, not atomic lifetime synchronization; no claim of race elimination. The explicit reply route cannot select general legacy fallback; transport_complete means SendWire returned true, not client receipt/rendering. not_completed includes rejected or incomplete writes, not necessarily zero bytes.",
+    "Historical crash/root cause and native packet acceptance remain UNVERIFIED. Existing slash/ghost/online recipient behaviors, DB lookup and other channels not repaired in this scope. No new source rights or trust clearance; no full legacy source/binaries uploaded."
+  ],
+  "qa": {
+    "oldAttempted": 20,
+    "oldPass": 11,
+    "oldFail": 9,
+    "chat06": "FAIL / DEFERRED_TO_NEW_BUILD / RETEST_ON_NEW_BUILD",
+    "candidateQualified": 0,
+    "canonical": 250,
+    "gmQualified": 0,
+    "interact1022": "68 NOT_RUN / DEFERRED",
+    "combatDiagnostic": "11 NOT_RUN",
+    "ea04": "DEFERRED",
+    "newRuntimeResults": 0
+  },
+  "next": "Source-only focused regression fixture for explicit native SYSTEM reply selection, stale/exchanging/disconnected session, encoder rejection, complete/incomplete transport, and unchanged general legacy/nonselected routing; then separate qualified isolated compile/run and eventual CHAT-06 retest only on qualified new build."
+}

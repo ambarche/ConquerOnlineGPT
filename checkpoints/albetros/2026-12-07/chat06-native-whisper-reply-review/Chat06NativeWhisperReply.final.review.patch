@@ -1,0 +1,78 @@
+diff --git a/Objects/Player.cs b/Objects/Player.cs
+index 3d0fdbb..630919e 100644
+--- a/Objects/Player.cs
++++ b/Objects/Player.cs
+@@ -4069,6 +4069,30 @@ namespace Albetros.Game
+             }            
+             return true;
+         }
++        // The explicit whisper SYSTEM route must remain native even if session state changes.
++        private bool NativeGameplayChatSendReady(bool requireActiveSession)
++        {
++            var client = Client;
++            return UsesNative5987Game && !Exchanging && FinishedLogin && client != null && client.Connected &&
++                (!requireActiveSession || (OwnsSession() && CanAcceptSessionInput()));
++        }
++
++        private bool TrySendNativeGameplayChat(byte[] packet, bool requireActiveSession)
++        {
++            if (!NativeGameplayChatSendReady(requireActiveSession)) return false;
++            var now = DateTime.Now;
++            var frame = TalkPacket.EncodeNativeGameplayChat(packet, Native.timeGetTime(),
++                (uint)(now.Hour * 100 + now.Minute));
++            if (frame == null || !NativeGameplayChatSendReady(requireActiveSession)) return false;
++            return SendWire(frame);
++        }
++
++        internal bool TrySendNativeWhisperSystemReply(TalkPacket reply)
++        {
++            if (reply.Type != ChatType.System || !NativeGameplayChatSendReady(true)) return false;
++            return TrySendNativeGameplayChat(reply, true);
++        }
++
+         public override void Send(byte[] packet)
+         {
+             if (UsesNative5987Game && !Exchanging && packet != null && packet.Length >= 4)
+@@ -4077,10 +4101,8 @@ namespace Albetros.Game
+                 if (opcode == 1004 && FinishedLogin && packet.Length >= 12 &&
+                     TalkPacket.IsNativeGameplayChatOutput((ChatType)BitConverter.ToUInt32(packet, 8)))
+                 {
+-                    var now = DateTime.Now;
+-                    packet = TalkPacket.EncodeNativeGameplayChat(packet, Native.timeGetTime(),
+-                        (uint)(now.Hour * 100 + now.Minute));
+-                    if (packet == null) return;
++                    TrySendNativeGameplayChat(packet, false);
++                    return;
+                 }
+                 if (opcode == 1008)
+                 {
+diff --git a/Packet/PacketHandler.cs b/Packet/PacketHandler.cs
+index 716f8f5..4fe7f4d 100644
+--- a/Packet/PacketHandler.cs
++++ b/Packet/PacketHandler.cs
+@@ -44,6 +44,7 @@ namespace Albetros.Game
+         }
+         private int nativeChatRejectTraceCount;
+         private int nativeChatTraceCount;
++        private int nativeWhisperReplyTraceCount;
+         private uint lastNativeWhisper;
+         private bool nativeWhisperSeen;
+ 
+@@ -66,8 +67,15 @@ namespace Albetros.Game
+ 
+         private void SendNativeWhisperReply(string message)
+         {
+-            if (message != null && NativeRegistered() && user.FinishedLogin && user.Client.Connected)
+-                user.Send(new TalkPacket("SYSTEM", user.Name, message, String.Empty, 0x00ff0000u, ChatType.System));
++            if (message == null) return;
++            // The lookup may finish after session shutdown has begun. Never fall back to legacy chat.
++            bool sent = false;
++            if (NativeRegistered() && user.FinishedLogin && user.CanAcceptSessionInput() &&
++                user.Client != null && user.Client.Connected)
++                sent = user.TrySendNativeWhisperSystemReply(new TalkPacket("SYSTEM", user.Name, message,
++                    String.Empty, 0x00ff0000u, ChatType.System));
++            if (System.Threading.Interlocked.Increment(ref nativeWhisperReplyTraceCount) <= 32)
++                Console.WriteLine("NATIVE_WHISPER_REPLY result={0}", sent ? "transport_complete" : "not_completed");
+         }
+ 
+         private void HandleNativeWhisper(TalkPacket received)
