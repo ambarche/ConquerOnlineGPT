@@ -1,0 +1,98 @@
+{
+  "date": "2026-12-07",
+  "scope": "SOURCE_ONLY_FIXTURE_PREPARATION",
+  "parent": "31680e3a5175f38bb91cc09da1e55bfa6dda3782",
+  "parallelMain": "ddd971eef299ffba74c0a8fc96bb240a192318d6",
+  "localRoot": "D:\\CQ GPT\\Albetros-Validation\\Native5987-Interact1022BoundaryReview-20261207",
+  "source": {
+    "path": "Native5987-Interact1022CombinedReview-20261207/Packet/PacketHandler.cs",
+    "sha256": "014800CA7EC11242963624135B67879644FC742E0F53007DEA4A6B4E75BBBC27",
+    "bytes": 221203,
+    "method": "CanDispatchGameFrame",
+    "startLine": 483,
+    "extractionPid": 10820,
+    "creationPid": 18820,
+    "verbatimMethod": true,
+    "uniqueContext": true,
+    "strictUtf8Roundtrip": true,
+    "combinedInputPins": "4/4 MATCH before and after",
+    "fixtureReadback": "2/2 MATCH"
+  },
+  "artifacts": [
+    {
+      "name": "FrameGate.extract.review.cs",
+      "sha256": "2A96E39CEC096DD2989EC6F2BAF1E83EB39CAC61FB1FEAD745B35C3A95BF7069",
+      "bytes": 889
+    },
+    {
+      "name": "Interact1022BoundaryFixture.review.cs",
+      "sha256": "58AD5F2A63BDB0A3493C1088B07EA3123712BC1FF65FB0511C197A8ED209609D",
+      "bytes": 4890
+    }
+  ],
+  "cases": [
+    {
+      "group": "INPUT",
+      "count": 6,
+      "status": "NOT_RUN"
+    },
+    {
+      "group": "ENV",
+      "count": 5,
+      "status": "NOT_RUN"
+    },
+    {
+      "group": "SHORT",
+      "count": 36,
+      "status": "NOT_RUN"
+    },
+    {
+      "group": "BOUND",
+      "count": 4,
+      "status": "NOT_RUN"
+    },
+    {
+      "group": "PRE",
+      "count": 5,
+      "status": "NOT_RUN"
+    },
+    {
+      "group": "POST",
+      "count": 3,
+      "status": "NOT_RUN"
+    },
+    {
+      "group": "OTHER",
+      "count": 6,
+      "status": "NOT_RUN"
+    },
+    {
+      "group": "EXCHANGE",
+      "count": 3,
+      "status": "NOT_RUN"
+    }
+  ],
+  "plannedCases": 68,
+  "executedCases": 0,
+  "compile": "NOT_RUN",
+  "runtime": "NOT_RUN",
+  "deployment": "NOT_RUN",
+  "limitations": [
+    "Fixture invokes a verbatim extracted method in an isolated wrapper, not compiled production PacketHandler, transport, decoder or diagnostic hooks.",
+    "Expected outcomes are authored, not executed. Acceptance of extended and UInt16 maximum lengths is predicate behavior only, not wire/protocol support or transport capacity.",
+    "Checks input immutability and exception-free behavior; little-endian required. No full legacy source/binary upload.",
+    "Native5987 wire compatibility and MOB-07 cause UNVERIFIED; no EA04 qualification promotion."
+  ],
+  "qa": {
+    "oldAttempted": 20,
+    "oldPass": 11,
+    "oldFail": 9,
+    "candidateQualified": 0,
+    "canonical": 250,
+    "gmQualified": 0,
+    "diagnosticSyntheticNotRun": 11,
+    "ea04": "DEFERRED",
+    "newRuntimeResults": 0
+  },
+  "next": "Separately approved isolated compiler/test qualification for exact two-source fixture under existing trust/rights/containment requirements; no game assembly or deployment."
+}
