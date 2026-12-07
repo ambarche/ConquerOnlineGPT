@@ -335,6 +335,36 @@ function Digest([byte[]]$bytes){
  $a=[Security.Cryptography.SHA256]::Create()
  try{([BitConverter]::ToString($a.ComputeHash($bytes))).Replace('-','')}finally{$a.Dispose()}
 }
+function PrivateLedgerDescriptor {
+ $a=[Security.AccessControl.FileSecurity]::new()
+ $a.SetOwner($id.User);$a.SetAccessRuleProtection($true,$false)
+ foreach($sid in @($id.User,$sys,$admins)){
+  $a.AddAccessRule([Security.AccessControl.FileSystemAccessRule]::new($sid,[Security.AccessControl.FileSystemRights]2032127,[Security.AccessControl.AccessControlType]::Allow))
+ }
+ return ,$a.GetSecurityDescriptorBinaryForm()
+}
+function RawDaclKeys($sd){
+ Assert (($sd.ControlFlags -band [Security.AccessControl.ControlFlags]::DiscretionaryAclPresent) -and ($sd.ControlFlags -band [Security.AccessControl.ControlFlags]::DiscretionaryAclProtected) -and $null -ne $sd.DiscretionaryAcl -and $sd.DiscretionaryAcl.Count -gt 0) 'RAW_DACL_REQUIRED'
+ foreach($ace in $sd.DiscretionaryAcl){
+  Assert ($ace -is [Security.AccessControl.CommonAce] -and $ace.AceType -eq [Security.AccessControl.AceType]::AccessAllowed -and !$ace.IsCallback -and !$ace.IsInherited -and $ace.OpaqueLength -eq 0) 'RAW_ACE_UNEXPECTED'
+  '{0}:{1}:{2}' -f $ace.SecurityIdentifier.Value,$ace.AccessMask,[int]$ace.AceFlags
+ }
+}
+function AssertDescriptor([byte[]]$requested,[byte[]]$actual){
+ $want=[Security.AccessControl.RawSecurityDescriptor]::new($requested,0)
+ $got=[Security.AccessControl.RawSecurityDescriptor]::new($actual,0)
+ $wk=@(RawDaclKeys $want|Sort-Object);$gk=@(RawDaclKeys $got|Sort-Object)
+ Assert ($want.Owner -eq $got.Owner -and $wk.Count -eq $gk.Count -and ($wk -join '|') -ceq ($gk -join '|')) 'RAW_DESCRIPTOR_MISMATCH'
+}
+function CheckLedger([string]$path){
+ PrivateEvidence $path
+ $it=Get-Item -LiteralPath $path -Force
+ Assert (!$it.PSIsContainer -and $it.Length -le 2097152) 'LEDGER_FILE_BOUND'
+ $links=@(& fsutil hardlink list $path 2>&1)
+ Assert ($LASTEXITCODE -eq 0 -and $links.Count -eq 1 -and ([string]$links[0]).Trim() -ieq $path.Substring(2)) 'LEDGER_HARDLINK'
+ $a=Get-Acl -LiteralPath $path
+ AssertDescriptor (PrivateLedgerDescriptor) ($a.GetSecurityDescriptorBinaryForm())
+}
 function FixturePath([string]$rel){
  if($rel -ceq '.'){return $disposable}
  foreach($segment in $rel.Split('/')){
@@ -398,6 +428,7 @@ function CheckProfile([string]$p,[bool]$dir,[string]$profile){
   RuleKey $_.IdentityReference $_.FileSystemRights $_.InheritanceFlags $_.PropagationFlags
  })
  Assert ((($actual|Sort-Object)-join '|') -ceq (($expected|Sort-Object)-join '|')) 'DISPOSABLE_PROFILE_MISMATCH'
+ AssertDescriptor (Descriptor $dir $profile) ($a.GetSecurityDescriptorBinaryForm())
 }
 
 # Future separately approved invocation only. Atomic create-new native APIs;
@@ -419,6 +450,32 @@ public static class EA04R2FixtureCreate {
  static extern bool CreateDirectoryW(string path, ref SA sa);
  [DllImport("kernel32.dll", CharSet=CharSet.Unicode, SetLastError=true, ExactSpelling=true)]
  static extern SafeFileHandle CreateFileW(string path,uint access,uint share,ref SA sa,uint disposition,uint flags,IntPtr template);
+ [StructLayout(LayoutKind.Sequential)] struct Luid { public uint LowPart; public int HighPart; }
+ [DllImport("advapi32.dll",CharSet=CharSet.Unicode,SetLastError=true,ExactSpelling=true)]
+ [return:MarshalAs(UnmanagedType.Bool)]
+ static extern bool LookupPrivilegeValueW(string system,string name,out Luid luid);
+ [DllImport("advapi32.dll",SetLastError=true)]
+ [return:MarshalAs(UnmanagedType.Bool)]
+ static extern bool GetTokenInformation(IntPtr token,int cls,IntPtr info,uint size,out uint needed);
+ public static bool RestoreAlreadyEnabled(IntPtr token) {
+  Luid target;
+  if(!LookupPrivilegeValueW(null,"SeRestorePrivilege",out target)) throw new Win32Exception(Marshal.GetLastWin32Error());
+  uint size;
+  if(GetTokenInformation(token,3,IntPtr.Zero,0,out size) || Marshal.GetLastWin32Error()!=122 || size<4 || size>65536) throw new InvalidOperationException("TOKEN_PRIVILEGES_SIZE");
+  IntPtr data=Marshal.AllocHGlobal((int)size);
+  try {
+   uint used;
+   if(!GetTokenInformation(token,3,data,size,out used)) throw new Win32Exception(Marshal.GetLastWin32Error());
+   int count=Marshal.ReadInt32(data);
+   if(used<4 || used>size || count<0 || (long)count*12+4>used) throw new InvalidOperationException("TOKEN_PRIVILEGES_LAYOUT");
+   for(int i=0;i<count;i++){
+    int offset=4+i*12;
+    if(unchecked((uint)Marshal.ReadInt32(data,offset))==target.LowPart && Marshal.ReadInt32(data,offset+4)==target.HighPart)
+     return (Marshal.ReadInt32(data,offset+8)&2)!=0;
+   }
+   return false;
+  } finally { Marshal.FreeHGlobal(data); }
+ }
  static SA Make(byte[] sd) {
   SA sa=new SA(); sa.Length=Marshal.SizeOf(typeof(SA));
   sa.Descriptor=Marshal.AllocHGlobal(sd.Length);
@@ -433,19 +490,22 @@ public static class EA04R2FixtureCreate {
  public static SafeFileHandle FileNew(string path,byte[] sd) {
   SA sa=Make(sd);
   try {
-   SafeFileHandle h=CreateFileW(path,0x40000000u,1u,ref sa,1u,0x80000080u,IntPtr.Zero);
+   // GENERIC_WRITE, FILE_SHARE_READ, CREATE_NEW, WRITE_THROUGH | OPEN_REPARSE_POINT | NORMAL
+   SafeFileHandle h=CreateFileW(path,0x40000000u,1u,ref sa,1u,0x80200080u,IntPtr.Zero);
    int error=Marshal.GetLastWin32Error();
    if(h.IsInvalid){h.Dispose();throw new Win32Exception(error);} return h;
   } finally { Marshal.FreeHGlobal(sa.Descriptor); }
  }
 }
 '@ -ErrorAction Stop
+# Read-only prerequisite; never enable or acquire a privilege.
+Assert ([EA04R2FixtureCreate]::RestoreAlreadyEnabled($id.Token)) 'OWNER_ASSIGNMENT_PRECONDITION_UNMET'
 function ReadFixture([string]$path,[bool]$dir){
  $root=$disposable
  Inspect $path $dir
 }
 $orderedRows=@($rows|Sort-Object @{Expression={if($_.relativePath -ceq '.'){0}else{@($_.relativePath.Split('/')).Count}}},relativePath)
-$known=@{};$created=0;$stream=$null
+$known=@{};$createdRows=@{};$created=0;$stream=$null
 $runId=[Guid]::NewGuid().ToString('D')
 function Event([string]$kind,$fields){
  $record=[ordered]@{Seq=$ledgerState.Seq;Event=$kind;RunId=$runId;Utc=[DateTime]::UtcNow.ToString('o')}
@@ -456,8 +516,9 @@ function Event([string]$kind,$fields){
 $ledgerState=@{Seq=0}
 try{
  Absent $disposable;Absent $ledgerPath
- $stream=[IO.FileStream]::new($ledgerPath,[IO.FileMode]::CreateNew,[IO.FileAccess]::Write,[IO.FileShare]::Read,4096,[IO.FileOptions]::WriteThrough)
- PrivateEvidence $ledgerPath
+ $ledgerHandle=[EA04R2FixtureCreate]::FileNew($ledgerPath,(PrivateLedgerDescriptor))
+ try{$stream=[IO.FileStream]::new($ledgerHandle,[IO.FileAccess]::Write)}catch{$ledgerHandle.Dispose();throw}
+ CheckLedger $ledgerPath
  Event 'HEADER' ([ordered]@{Revision='EA04-R2';ManifestSHA256=$planHash;Root=$disposable;Volume=$vol;OriginalFingerprint=$originalHash;OriginalObjects=150;R1Preserved=13;PrivatePins=9;Planned=124})
  foreach($row in $orderedRows){
   $rel=[string]$row.relativePath;$p=FixturePath $rel
@@ -471,6 +532,14 @@ try{
   $payload=if(!$row.directory){,$utf8.GetBytes([string]$row.contentUtf8)}else{$null}
   $expectedContent=if(!$row.directory){Digest $payload}else{$null}
   Event 'INTENT' ([ordered]@{Rel=$rel;Directory=[bool]$row.directory;Profile=$row.profile;ContentSHA256=$expectedContent;RequestedDescriptorSHA256=(Digest $sd)})
+  # Recheck every recorded ancestor after durable intent, immediately before create.
+  $ancestor=Split-Path -Parent $p
+  while($ancestor -ine 'C:\'){
+   SafePath $ancestor $disposable
+   Assert ($known.ContainsKey($ancestor) -and (ReadFixture $ancestor $true).FileIdentity -ceq $known[$ancestor]) 'ANCESTOR_IDENTITY_DRIFT'
+   $ancestor=Split-Path -Parent $ancestor
+  }
+  SafePath 'C:\' 'C:\';Absent $p
   if($row.directory){[EA04R2FixtureCreate]::DirectoryNew($p,$sd)}
   else{
    $handle=[EA04R2FixtureCreate]::FileNew($p,$sd)
@@ -482,7 +551,7 @@ try{
   $a=ReadFixture $p $row.directory
   CheckProfile $p $row.directory $row.profile
   Assert ($a.ContentSHA256 -ceq $expectedContent -and @($original|Where-Object FileIdentity -CEQ $a.FileIdentity).Count -eq 0 -and $a.FileIdentity -notin @($known.Values)) 'CREATED_IDENTITY_OR_CONTENT'
-  $known[$p]=$a.FileIdentity
+  $known[$p]=$a.FileIdentity;$createdRows[$p]=$a
   Event 'CREATED' ([ordered]@{Rel=$rel;Directory=$a.Directory;Profile=$row.profile;FileIdentity=$a.FileIdentity;ContentSHA256=$a.ContentSHA256;DescriptorBase64=$a.DescriptorBase64;Sddl=$a.Sddl;HardlinkCount=$a.HardlinkCount})
   $created++
  }
@@ -491,7 +560,8 @@ try{
   $p=$q.Dequeue();SafePath $p $disposable
   Assert ($known.ContainsKey($p) -and !$seen.ContainsKey($p) -and $seen.Count -lt 124) 'FINAL_INVENTORY'
   $i=Get-Item -LiteralPath $p -Force
-  Assert ((ReadFixture $p $i.PSIsContainer).FileIdentity -ceq $known[$p]) 'FINAL_IDENTITY'
+  $current=ReadFixture $p $i.PSIsContainer;$prior=$createdRows[$p]
+  Assert ($current.FileIdentity -ceq $prior.FileIdentity -and $current.ContentSHA256 -ceq $prior.ContentSHA256 -and $current.DescriptorBase64 -ceq $prior.DescriptorBase64 -and $current.Sddl -ceq $prior.Sddl -and $current.HardlinkCount -eq $prior.HardlinkCount) 'FINAL_OBJECT_DRIFT'
   $seen[$p]=$true
   if($i.PSIsContainer){foreach($child in Get-ChildItem -LiteralPath $p -Force){$q.Enqueue($child.FullName)}}
  }

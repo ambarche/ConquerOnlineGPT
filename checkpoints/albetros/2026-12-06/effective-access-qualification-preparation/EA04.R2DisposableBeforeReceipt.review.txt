@@ -329,6 +329,55 @@ function DisposableInspect([string]$p,[bool]$directory){
  $root=$disposable
  Inspect $p $directory
 }
+function Digest([byte[]]$bytes){
+ $a=[Security.Cryptography.SHA256]::Create()
+ try{([BitConverter]::ToString($a.ComputeHash($bytes))).Replace('-','')}finally{$a.Dispose()}
+}
+function PrivateLedgerDescriptor {
+ $a=[Security.AccessControl.FileSecurity]::new()
+ $a.SetOwner($id.User);$a.SetAccessRuleProtection($true,$false)
+ foreach($sid in @($id.User,$sys,$admins)){
+  $a.AddAccessRule([Security.AccessControl.FileSystemAccessRule]::new($sid,[Security.AccessControl.FileSystemRights]2032127,[Security.AccessControl.AccessControlType]::Allow))
+ }
+ return ,$a.GetSecurityDescriptorBinaryForm()
+}
+function RawDaclKeys($sd){
+ Assert (($sd.ControlFlags -band [Security.AccessControl.ControlFlags]::DiscretionaryAclPresent) -and ($sd.ControlFlags -band [Security.AccessControl.ControlFlags]::DiscretionaryAclProtected) -and $null -ne $sd.DiscretionaryAcl -and $sd.DiscretionaryAcl.Count -gt 0) 'RAW_DACL_REQUIRED'
+ foreach($ace in $sd.DiscretionaryAcl){
+  Assert ($ace -is [Security.AccessControl.CommonAce] -and $ace.AceType -eq [Security.AccessControl.AceType]::AccessAllowed -and !$ace.IsCallback -and !$ace.IsInherited -and $ace.OpaqueLength -eq 0) 'RAW_ACE_UNEXPECTED'
+  '{0}:{1}:{2}' -f $ace.SecurityIdentifier.Value,$ace.AccessMask,[int]$ace.AceFlags
+ }
+}
+function AssertDescriptor([byte[]]$requested,[byte[]]$actual){
+ $want=[Security.AccessControl.RawSecurityDescriptor]::new($requested,0)
+ $got=[Security.AccessControl.RawSecurityDescriptor]::new($actual,0)
+ $wk=@(RawDaclKeys $want|Sort-Object);$gk=@(RawDaclKeys $got|Sort-Object)
+ Assert ($want.Owner -eq $got.Owner -and $wk.Count -eq $gk.Count -and ($wk -join '|') -ceq ($gk -join '|')) 'RAW_DESCRIPTOR_MISMATCH'
+}
+function CheckLedger([string]$path){
+ PrivateEvidence $path
+ $it=Get-Item -LiteralPath $path -Force
+ Assert (!$it.PSIsContainer -and $it.Length -le 2097152) 'LEDGER_FILE_BOUND'
+ $links=@(& fsutil hardlink list $path 2>&1)
+ Assert ($LASTEXITCODE -eq 0 -and $links.Count -eq 1 -and ([string]$links[0]).Trim() -ieq $path.Substring(2)) 'LEDGER_HARDLINK'
+ $a=Get-Acl -LiteralPath $path
+ AssertDescriptor (PrivateLedgerDescriptor) ($a.GetSecurityDescriptorBinaryForm())
+}
+function Descriptor([bool]$directory,[string]$profile){
+ $a=if($directory){[Security.AccessControl.DirectorySecurity]::new()}else{[Security.AccessControl.FileSecurity]::new()}
+ $a.SetOwner($maint);$a.SetAccessRuleProtection($true,$false)
+ $inh=if($directory){3}else{0}
+ $rules=@(@{Sid=$admins;Mask=2032127;Inh=$inh},@{Sid=$sys;Mask=2032127;Inh=$inh},@{Sid=$maint;Mask=1245631;Inh=$inh})
+ switch($profile){
+  'RX' {$rules+=@{Sid=$rt;Mask=1179817;Inh=0}}
+  'VAULT' {}
+  'CONTROL' {$rules+=@{Sid=$rt;Mask=1245631;Inh=$inh}}
+  default{throw 'PROFILE'}
+ }
+ foreach($r in $rules){$a.AddAccessRule([Security.AccessControl.FileSystemAccessRule]::new($r.Sid,[Security.AccessControl.FileSystemRights]$r.Mask,[Security.AccessControl.InheritanceFlags]$r.Inh,[Security.AccessControl.PropagationFlags]0,[Security.AccessControl.AccessControlType]::Allow))}
+ Assert ($a.AreAccessRulesProtected -and $a.AreAccessRulesCanonical) 'DESCRIPTOR_STRUCTURE'
+ return ,$a.GetSecurityDescriptorBinaryForm()
+}
 function CheckProfile([string]$p,[bool]$dir,[string]$profile){
  $a=Get-Acl -LiteralPath $p
  Assert ($a.AreAccessRulesProtected -and $a.AreAccessRulesCanonical -and $a.GetOwner([Security.Principal.SecurityIdentifier]) -eq $maint) 'DISPOSABLE_PROFILE_STRUCTURE'
@@ -345,6 +394,7 @@ function CheckProfile([string]$p,[bool]$dir,[string]$profile){
   RuleKey $_.IdentityReference $_.FileSystemRights $_.InheritanceFlags $_.PropagationFlags
  })
  Assert ((($actual|Sort-Object)-join '|') -ceq (($expected|Sort-Object)-join '|')) 'DISPOSABLE_PROFILE_MISMATCH'
+ AssertDescriptor (Descriptor $dir $profile) ($a.GetSecurityDescriptorBinaryForm())
 }
 function TextDigest([string]$value){
  $alg=[Security.Cryptography.SHA256]::Create()
@@ -414,15 +464,24 @@ $stableHash=Fingerprint $stable
 $ledgerPath=Join-Path $env:USERPROFILE 'EA04-R2-DisposableProvisioning-20261207.jsonl'
 $planPath='C:\Users\CCE5517Test\EA04-R2-DisposablePlan.review.json'
 $planHash='DA744B2DF2FE0E8331CEE811EB5EE068A1694A90E815CA10B7384E54D2C15C61'
-SafePath $planPath 'C:\';PrivateEvidence $ledgerPath
+SafePath $planPath 'C:\';CheckLedger $ledgerPath
 Assert ((Hash $planPath) -ceq $planHash) 'MANIFEST_PIN'
-$ledgerHash=Hash $ledgerPath
-$ledger=@(Get-Content -LiteralPath $ledgerPath -Encoding UTF8 | ForEach-Object{$_|ConvertFrom-Json})
+$ledgerReader=[IO.FileStream]::new($ledgerPath,[IO.FileMode]::Open,[IO.FileAccess]::Read,[IO.FileShare]::Read)
+try{
+ Assert ($ledgerReader.Length -gt 0 -and $ledgerReader.Length -le 2097152) 'LEDGER_SIZE'
+ $buffer=New-Object byte[] ([int]$ledgerReader.Length)
+ $offset=0
+ while($offset -lt $buffer.Length){$n=$ledgerReader.Read($buffer,$offset,$buffer.Length-$offset);Assert ($n -gt 0) 'LEDGER_SHORT_READ';$offset+=$n}
+ Assert ($ledgerReader.ReadByte() -eq -1) 'LEDGER_GROWTH'
+ $ledgerHash=Digest $buffer
+ $ledgerText=[Text.UTF8Encoding]::new($false,$true).GetString($buffer)
+ Assert ($ledgerText.EndsWith([string][char]10) -and !$ledgerText.Contains([string][char]13) -and $ledgerText[0] -ne [char]0xFEFF) 'LEDGER_ENCODING'
+ $ledger=@($ledgerText.Substring(0,$ledgerText.Length-1).Split([char]10)|ForEach-Object{Assert (![string]::IsNullOrWhiteSpace($_)) 'LEDGER_EMPTY_LINE';$_|ConvertFrom-Json})
 Assert ($ledger.Count -eq 250) 'LEDGER_COUNT'
 $header=$ledger[0];$complete=$ledger[-1]
 Assert ($header.Event -ceq 'HEADER' -and $header.Revision -ceq 'EA04-R2' -and $header.ManifestSHA256 -ceq $planHash -and $header.Root -ceq $disposable -and $header.Volume -ceq $vol -and $header.OriginalFingerprint -ceq $originalHash -and $header.OriginalObjects -eq 150 -and $header.R1Preserved -eq 13 -and $header.PrivatePins -eq 9 -and $header.Planned -eq 124) 'LEDGER_HEADER'
 Assert ($complete.Event -ceq 'COMPLETE' -and $complete.Created -eq 124 -and $complete.OriginalFingerprint -ceq $originalHash -and $complete.RequiresIndependentBefore -eq $true) 'LEDGER_COMPLETE'
-$run=$header.RunId;Assert ($run -match '^[0-9a-fA-F-]{36}$') 'LEDGER_RUN'
+$run=$header.RunId;$parsedRun=[Guid]::Empty;Assert ([Guid]::TryParseExact($run,'D',[ref]$parsedRun) -and $parsedRun -ne [Guid]::Empty) 'LEDGER_RUN'
 for($n=0;$n -lt $ledger.Count;$n++){Assert ($ledger[$n].Seq -eq $n -and $ledger[$n].RunId -ceq $run) 'LEDGER_SEQUENCE'}
 $seenLedger=@{}
 for($n=1;$n -lt 249;$n+=2){
@@ -430,12 +489,14 @@ for($n=1;$n -lt 249;$n+=2){
  $rel=([string]$intent.Rel).Replace('/','\')
  Assert ($intent.Event -ceq 'INTENT' -and $made.Event -ceq 'CREATED' -and $intent.Rel -ceq $made.Rel -and $expected.ContainsKey($rel) -and !$seenLedger.ContainsKey($rel)) 'LEDGER_PAIR'
  $row=$expected[$rel];$a=$observed[$rel]
- Assert ($intent.Directory -eq $row.Directory -and $made.Directory -eq $row.Directory -and $intent.Profile -ceq $row.Profile -and $made.Profile -ceq $row.Profile -and $intent.RequestedDescriptorSHA256 -cmatch '^[A-F0-9]{64}$') 'LEDGER_PROFILE'
+ Assert ($intent.Directory -eq $row.Directory -and $made.Directory -eq $row.Directory -and $intent.Profile -ceq $row.Profile -and $made.Profile -ceq $row.Profile -and $intent.RequestedDescriptorSHA256 -ceq (Digest (Descriptor $row.Directory $row.Profile))) 'LEDGER_PROFILE'
  Assert ($intent.ContentSHA256 -ceq $a.ContentSHA256 -and $made.ContentSHA256 -ceq $a.ContentSHA256 -and $made.FileIdentity -ceq $a.FileIdentity -and $made.DescriptorBase64 -ceq $a.DescriptorBase64 -and $made.Sddl -ceq $a.Sddl -and $made.HardlinkCount -eq $a.HardlinkCount) 'LEDGER_READBACK_DRIFT'
  $seenLedger[$rel]=$true
 }
 Assert ($seenLedger.Count -eq 124 -and (Hash $ledgerPath) -ceq $ledgerHash) 'LEDGER_FINAL'
+CheckLedger $ledgerPath
 CheckPins;CheckR2Pins;PrivateEvidence $log
 Assert ((Hash $log) -ceq $historicalCurrentPin -and (Get-CimInstance Win32_LogicalDisk -Filter "DeviceID='C:'").VolumeSerialNumber -ceq $vol) 'FINAL_PIN_OR_VOLUME_DRIFT'
 [pscustomobject][ordered]@{Result='EA04_R2_DISPOSABLE_BEFORE_RECEIPT';Phase=$phase;LedgerSHA256=$ledgerHash;LedgerPairs=124;OriginalMatchesProvisioningPreflight=$true;OriginalObjects=150;OriginalPinnedMatches=150;R1Preserved=13;OriginalFingerprint=$originalHash;DisposableObjects=124;StableDisposableObjects=122;StableDisposableFingerprint=$stableHash;PrivatePins=9;PositiveControlState=$phase;AclChanges=0;ContentWrites=0;NamespaceOperations=0;PrivateEvidenceWrites=0;CompareBeforeAfterRequired=$true}|Format-List
+}finally{$ledgerReader.Dispose()}
 }
