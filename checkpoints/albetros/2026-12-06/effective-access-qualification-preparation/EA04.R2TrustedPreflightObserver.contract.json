@@ -1,7 +1,7 @@
 {
   "schema": "EA04-R2-TRUSTED-PREFLIGHT-CONTAINMENT-V1",
   "base": "a1a99b85df55030d9d25e362c80d70384280b820",
-  "status": "PREPARED_NOT_RUN",
+  "status": "R1_CORRECTED_STAGED_ADMIN_QUALIFICATION_NOT_RUN",
   "collector": {
     "function": "Get-EA04R2PreflightObservation",
     "scope": "One future explicitly approved read-only preflight invocation in exact pinned administrator session; output to pipeline only. No token privilege enumeration, adjustment, audit read, process launch, fixture writes or native interop.",
@@ -21,7 +21,13 @@
       "No hardlink/TOCTOU aliases or OS-enforced path confinement",
       "Historical journal digest",
       "Quiescence or write confinement"
-    ]
+    ],
+    "profileAncestorCorrection": {
+      "scope": "Exact current Administrator profile root only; one observed capability identity pinned by SHA256, raw allow CommonAce, no callback/opaque data, flags None, exact FILE_TRAVERSE|SYNCHRONIZE mask 0x00100020. No other exception; vault and private files retain original allowlist. This is a bounded ancestor validation correction, not effective-access or containment evidence.",
+      "observerSha256": "AD521B7044C16BFB814F272984EEA30B602423EE3E1930655853630C88324965",
+      "observerGitBlob": "1a68458aa6cb1bc1f8ab6177e03572e670cf78ac",
+      "qualification": "7/7 new pure ACE predicate cases PASS; actual R1 Administrator invocation NOT_RUN"
+    }
   },
   "existingComponent": {
     "name": "Test-EA04R2EvidenceConsistency",
@@ -103,5 +109,5 @@
     "deployment": false,
     "gateBypass": false
   },
-  "next": "Separate owner approval for read-only observer qualification in the pinned administrator context; no repeat of synthetic 44-case suite. Defer EA-04 if no approved compatible containment/privilege observation path; do not present this as playable progress."
+  "next": "Owner executes exact R1 observer in already authorized pinned Administrator context, read-only; verify artifact hash and redacted output. Stop on any mismatch. No privilege activation, provisioning, runtime or gate transition."
 }

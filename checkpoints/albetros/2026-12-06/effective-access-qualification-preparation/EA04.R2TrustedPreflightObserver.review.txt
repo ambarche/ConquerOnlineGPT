@@ -1,4 +1,4 @@
-# EA04-R2 read-only preflight observer — REVIEW ONLY / NOT RUN.
+# EA04-R2 read-only preflight observer R1 — REVIEW ONLY / ADMIN QUALIFICATION PENDING.
 # Function definition only. No native interop, privilege adjustment, process launch,
 # audit access, fixture operations, receipt synthesis or admission.
 function Get-EA04R2PreflightObservation {
@@ -25,7 +25,16 @@ function Get-EA04R2PreflightObservation {
   catch [System.Management.Automation.ItemNotFoundException]{return}
   throw 'PREEXISTING_PATH'
  }
- function Private([string]$path,[bool]$directory){
+ function Test-ProfileTraverseAce($ace){
+  if($ace -isnot [Security.AccessControl.CommonAce] -or $ace.IsCallback -or $ace.OpaqueLength -ne 0 -or $ace.AceType -ne [Security.AccessControl.AceType]::AccessAllowed -or $ace.AceFlags -ne [Security.AccessControl.AceFlags]::None -or $ace.AccessMask -ne 0x00100020){return $false}
+  # Exact observed capability identity, directory traverse + synchronize only.
+  $sha=[Security.Cryptography.SHA256]::Create()
+  try{$digest=([BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($ace.SecurityIdentifier.Value)))).Replace('-','')}finally{$sha.Dispose()}
+  return ($digest -ceq '062A3E664E48C4762C0C808332735B1BCD9C1132EBBACECF34F5C157576262E4')
+ }
+ function Private([string]$path,[bool]$directory,[bool]$profileRoot=$false){
+  Require (!$profileRoot -or ($directory -and $path -ieq $profile)) 'PROFILE_ACE_SCOPE'
+  $profileTraverseCount=0
   PlainPath $path $directory
   $a=Get-Acl -LiteralPath $path -ErrorAction Stop
   $raw=[Security.AccessControl.RawSecurityDescriptor]::new($a.GetSecurityDescriptorBinaryForm(),0)
@@ -35,7 +44,12 @@ function Get-EA04R2PreflightObservation {
    Require ($ace -is [Security.AccessControl.CommonAce] -and !$ace.IsCallback -and $ace.OpaqueLength -eq 0) 'PRIVATE_ACE_TYPE'
    Require ($ace.AceType -eq [Security.AccessControl.AceType]::AccessAllowed -or $ace.AceType -eq [Security.AccessControl.AceType]::AccessDenied) 'PRIVATE_ACE_QUALIFIER'
    if($ace.AceType -eq [Security.AccessControl.AceType]::AccessAllowed){
-    Require ($ace.SecurityIdentifier -eq $identity.User -or $ace.SecurityIdentifier -eq $adminSid -or $ace.SecurityIdentifier -eq $systemSid) 'PRIVATE_ACE_ALLOWLIST'
+    $trusted=($ace.SecurityIdentifier -eq $identity.User -or $ace.SecurityIdentifier -eq $adminSid -or $ace.SecurityIdentifier -eq $systemSid)
+    if(!$trusted){
+     Require ($profileRoot -and (Test-ProfileTraverseAce $ace)) 'PRIVATE_ACE_ALLOWLIST'
+     $profileTraverseCount++
+     Require ($profileTraverseCount -eq 1) 'PROFILE_ACE_DUPLICATE'
+    }
    }
   }
  }
@@ -68,7 +82,7 @@ function Get-EA04R2PreflightObservation {
   Require ($profile -ieq $env:USERPROFILE -and ![string]::IsNullOrWhiteSpace($profile) -and $profile -ine $stage) 'PROFILE_CONTEXT'
   PlainPath $original $true
   PlainPath $stage $true
-  Private $profile $true
+  Private $profile $true $true
   Absent $disposable
   Absent (Join-Path $profile 'EA04-R2-DisposableProvisioning-20261207.jsonl')
   $vault=Join-Path $profile 'CE-EA16-Recovery-20261206'
