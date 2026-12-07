@@ -194,6 +194,15 @@ Diagnosis: Application event query (IDs 1000/1001/1002, last two hours, Conquer.
 
 Old campaign 20 cases presented, 17 attempted, 9 PASS, 8 FAIL (six explicitly deferred: AWAY-01/INV-02/INV-04/DG-01/HUD-01/BASE-09; CHAT-06 and KEY-01 pending owner disposition), 3 NOT_TESTED in group. Canonical 250 active and historical mixed readiness counts unchanged, candidate 0/250. No code, DB, client, runtime or security change. Preserve the three unfinished cases; do not repeat crash/keyboard probes on unchanged old build. Recommend explicit deferral of two new FAIL to New Build then finish MOB-07/SAVE-03/SES-01 independently; do not advance to another group yet. New build review-only gates unchanged.
 
+
+### Old Build teleport/loading incident — 2026-12-07
+
+Owner reports stuck during teleport; screenshot shows black client screen with "Connecting to the server... Please wait...". Prior 9 PASS/8 FAIL (six explicitly deferred) and three remaining OLD-WORLD-01 NOT_TESTED retained. Record new incident against BASE-01 world-entry/reconnect regression and map-transition investigation, not a new stable case or formal FREE-TRAVEL-01/MOB-07 result: origin, teleport route, destination and exact action not reported. Historical PASS not erased; current client usability needs recovery before other QA.
+
+Desktop Commander read-only 01:06:37 CET: launcher PID24012 started 00:49:35, Game24108 at 00:49:45, Login23676 at 00:49:49; all responding, ports5816/9959/9960 Listen, zero Established in sampled target ports, no local Conquer process returned. Pre-start 00:48 checks matched previously pinned installed Old Build launcher/Game/Login hashes (3/3), no candidate deployment observed. Current launcher log fresh: 01:06:01 CET login redirect, DH complete, handoff verified/accepted, world screen map1002 x529 y328, item/HUD sends; 01:06:05 CET completion actions97/251/132 reach stage4; HUD sends continue until01:06:28, client disconnection01:06:31. No correlated teleport destination or invalid-map rejection in bounded filtered sample. Earlier screen positions also map1002. Stage4 and successful sends are not proof of client render/usable world. Last screen coordinate is not a live persisted DB readback.
+
+Archived GracefulStop Player.ChangeMap validates DMap/cell and sends Teleport/ChangeMap, removes/inserts player and sends map info; no proof that this method ran for reported incident. Root cause UNVERIFIED. No new build, client/DB modification, server restart, forced teleport, crash reproduction or trust change. Recovery: close stuck client normally if needed, use existing authorized client and one ordinary login attempt while healthy server remains running; if still black, stop repeated attempts and use fresh correlation plus read-only designated-character Map/X/Y/PreviousMap/Online query through existing owner Navicat session. No blind reset. Keep MOB-07/SAVE-03/SES-01 open until playable. No count increment or new candidate PASS.
+
 ## Delivery rules
 
 - Read current local governance and this register on resume. Use stable test IDs; append new tests to this same register in each functional checkpoint, not a new disconnected checklist.
