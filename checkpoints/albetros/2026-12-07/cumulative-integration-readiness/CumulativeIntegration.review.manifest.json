@@ -1,0 +1,282 @@
+{
+  "date": "2026-12-07",
+  "parent": "87b449b1b991bda4369eab0c58b8ddf321a7ee65",
+  "parallelMain": "ddd971eef299ffba74c0a8fc96bb240a192318d6",
+  "scope": "GM-INTEGRATION-01_CUMULATIVE_INTEGRATION_READINESS",
+  "mode": "REVIEW_ONLY",
+  "localRoot": "D:\\CQ GPT\\Albetros-Validation\\Native5987-CumulativeIntegrationReadiness-20261207\\",
+  "buildAuthorized": false,
+  "deploymentAllowed": false,
+  "rightsComplete": false,
+  "runtimeTrustComplete": false,
+  "containmentQualified": false,
+  "runtimeExecuted": false,
+  "anchors": {
+    "inputLedger": {
+      "path": "D:\\CQ GPT\\Albetros-Validation\\ManagedLegacyIntegration-Checkpoint02-20261206\\Inputs.json",
+      "sha256": "1C2D219A15792A26C0D97B3E5BF93E5A2DC69B21B6039B6C0DB24BAE172863A0",
+      "records": 199
+    },
+    "cumulativeSource": {
+      "path": "D:\\CQ GPT\\Albetros-Validation\\Native5987-CumulativeSourceReview-20261207\\CumulativeSource.review.manifest.json",
+      "sha256": "75CFBC62D33FA9173B9873D112EC421A78970E66D5E9622BE7B21488402BA48B",
+      "patchPath": "D:\\CQ GPT\\Albetros-Validation\\Native5987-CumulativeSourceReview-20261207\\CumulativeSource.review.patch",
+      "patchSha256": "1C2BEB1DBDC5DBD9F71C3160A8C2BEFBE072ED131DA69C90F6BB943B42828D20",
+      "patchBlob": "88241169691e3754a6589d596102134c10849714"
+    },
+    "integrationHistory": {
+      "path": "D:\\CQ GPT\\Albetros-Validation\\IntegratedCandidateQualification-20261206\\IntegrationManifest.review.json",
+      "sha256": "A96D1AA183AAFB3C110DB3B82B4F6F6039F0DA82CE987ADE2B81529CA14113F2"
+    },
+    "latestMappingBaseline": {
+      "path": "D:\\CQ GPT\\Albetros-Validation\\FinalLauncherIntegrationQualification-20261206\\IntegrationManifest.review.json",
+      "sha256": "5F7907F0DA1B00A5E932B20205CE28AC7BD35CD0C51FB300A057F73270CA6B43"
+    },
+    "compiler": {
+      "path": "F:\\VisualStudio - Product\\MSBuild\\Current\\Bin\\Roslyn\\csc.exe",
+      "sha256": "CF32CB7E8E5691B962E1B6F92B03D87409DD9E7AFBED71C5BF77B8203CC56EE1",
+      "state": "HISTORICAL_PIN_NOT_REQUALIFIED"
+    }
+  },
+  "inputResolution": {
+    "method": "Exact anchored ledger and original response files form the ordered input list. Inherit every line in original order except exact full-path substitutions enumerated below. Each inherited source/reference path resolves to its recorded Inputs.json copy SHA256. Do not glob source, add resources, alter projects or use old output as new output. At separately authorized build gate materialize new response files and verify effective input pins. No runnable response files written now.",
+    "coverage": {
+      "ledgerRecords": 199,
+      "compileRecords": 153,
+      "reviewedCallerRecords": 3,
+      "actualSources": 156,
+      "gameSources": 146,
+      "loginSources": 10,
+      "cumulativeOverrides": 5,
+      "inheritedSources": 151,
+      "gameReferences": 21,
+      "loginReferences": 19
+    },
+    "sourceOverrides": [
+      {
+        "relativePath": "Map.cs",
+        "originalPath": "D:\\CQ GPT\\Albetros-Validation\\ManagedLegacyIntegration-Checkpoint02-20261206\\Source\\Albetros.Game\\Map.cs",
+        "originalSha256": "5EE5D47DB83F571E913943317EF271A7EE91CCE3D8091A823ECE636E6AD7EC5B",
+        "reviewInputPath": "D:\\CQ GPT\\Albetros-Validation\\Native5987-CumulativeSourceReview-20261207\\after\\Map.cs",
+        "reviewInputSha256": "8C9ED6C7A42A72D419B6445F1A39FAFC6E07717C01B4E181F9C67E0AA42AF89C"
+      },
+      {
+        "relativePath": "Handlers\\Attack\\Handler.cs",
+        "originalPath": "D:\\CQ GPT\\Albetros-Validation\\ManagedLegacyIntegration-Checkpoint02-20261206\\Source\\Albetros.Game\\Handlers\\Attack\\Handler.cs",
+        "originalSha256": "EF8A4350085917DBC6A037F343264D4DC23577A209AE25E13E9E3C5966173F61",
+        "reviewInputPath": "D:\\CQ GPT\\Albetros-Validation\\Native5987-CumulativeSourceReview-20261207\\after\\Handlers\\Attack\\Handler.cs",
+        "reviewInputSha256": "F84042C14612BCAFFC8CF04D20258E684D38FD26F4FA9D57DCC38BABD4AE2405"
+      },
+      {
+        "relativePath": "Objects\\Monster.cs",
+        "originalPath": "D:\\CQ GPT\\Albetros-Validation\\ManagedLegacyIntegration-Checkpoint02-20261206\\Source\\Albetros.Game\\Objects\\Monster.cs",
+        "originalSha256": "E351AE2D8DA02093E317CC0BB35C83C78924E88004EFD4EE3752AC01217B8794",
+        "reviewInputPath": "D:\\CQ GPT\\Albetros-Validation\\Native5987-CumulativeSourceReview-20261207\\after\\Objects\\Monster.cs",
+        "reviewInputSha256": "70AACF3919176D9D5FB4D013E52000159EEF8F877C988D26C76FBAD8238AAFFD"
+      },
+      {
+        "relativePath": "Objects\\Player.cs",
+        "originalPath": "D:\\CQ GPT\\Albetros-Validation\\ManagedLegacyIntegration-Checkpoint02-20261206\\Source\\Albetros.Game\\Objects\\Player.cs",
+        "originalSha256": "9BEC86CA5FE6D6D3AB77DD1C205748E4AD53D32BEFC67B15282B3CAAEDC04A41",
+        "reviewInputPath": "D:\\CQ GPT\\Albetros-Validation\\Native5987-CumulativeSourceReview-20261207\\after\\Objects\\Player.cs",
+        "reviewInputSha256": "4332A498FCC20E839A84D85E8FEFCFC0E5DEEE352CC678B79AE934BA365C0298"
+      },
+      {
+        "relativePath": "Packet\\PacketHandler.cs",
+        "originalPath": "D:\\CQ GPT\\Albetros-Validation\\ManagedLegacyIntegration-Checkpoint02-20261206\\Source\\Albetros.Game\\Packet\\PacketHandler.cs",
+        "originalSha256": "256263409554B195CB44720527EF9D266FDB2EC623A968FC82D18FF2DE516045",
+        "reviewInputPath": "D:\\CQ GPT\\Albetros-Validation\\Native5987-CumulativeSourceReview-20261207\\after\\Packet\\PacketHandler.cs",
+        "reviewInputSha256": "F12BF1379503803D8169B02D7CE9BF2D84F1D7B76F2A3344DB9BF0191F4EFF18"
+      }
+    ],
+    "buildPlan": [
+      {
+        "component": "Game",
+        "originalResponse": "D:\\CQ GPT\\Albetros-Validation\\ManagedLegacyIntegration-Checkpoint02-20261206\\Game.rsp",
+        "originalResponseSha256": "454B0AF09569947125330D97F36E9CB98E68A12FBCB97BDF9F37EF936BA5C70C",
+        "sourceCount": 146,
+        "referenceCount": 21,
+        "sourceSubstitution": "Apply exactly five sourceOverrides to their unique quoted source lines.",
+        "outSubstitution": {
+          "old": "D:\\CQ GPT\\Albetros-Validation\\ManagedLegacyIntegration-Checkpoint02-20261206\\Candidate\\Albetros.Game.exe",
+          "new": "D:\\CQ GPT\\Albetros-Validation\\Native5987-CumulativeIntegrationReadiness-20261207\\FutureCandidate\\Albetros.Game.exe"
+        },
+        "referenceSubstitutions": [],
+        "outputSha256": null,
+        "state": "NOT_RUN_NOT_AUTHORIZED"
+      },
+      {
+        "component": "Login",
+        "originalResponse": "D:\\CQ GPT\\Albetros-Validation\\ManagedLegacyIntegration-Checkpoint02-20261206\\Login.rsp",
+        "originalResponseSha256": "66E4878190164AF53C745C4774178C01ECEDDF3428F23055DAD243BB3B50F11F",
+        "sourceCount": 10,
+        "referenceCount": 19,
+        "sourceSubstitution": "None",
+        "outSubstitution": {
+          "old": "D:\\CQ GPT\\Albetros-Validation\\ManagedLegacyIntegration-Checkpoint02-20261206\\Candidate\\Albetros.Login.exe",
+          "new": "D:\\CQ GPT\\Albetros-Validation\\Native5987-CumulativeIntegrationReadiness-20261207\\FutureCandidate\\Albetros.Login.exe"
+        },
+        "referenceSubstitutions": [
+          {
+            "old": "D:\\CQ GPT\\Albetros-Validation\\ManagedLegacyIntegration-Checkpoint02-20261206\\Candidate\\Albetros.Game.exe",
+            "new": "D:\\CQ GPT\\Albetros-Validation\\Native5987-CumulativeIntegrationReadiness-20261207\\FutureCandidate\\Albetros.Game.exe",
+            "sha256": null,
+            "state": "PENDING_NEW_GAME_OUTPUT"
+          }
+        ],
+        "outputSha256": null,
+        "state": "NOT_RUN_NOT_AUTHORIZED"
+      }
+    ],
+    "inheritedOptions": [
+      "/nostdlib+",
+      "/unsafe+",
+      "/define:DEBUG,TRACE",
+      "/langversion:7.3",
+      "/debug:pdbonly",
+      "/optimize-",
+      "/deterministic+",
+      "/platform:x86",
+      "/target:exe"
+    ],
+    "framework": "Existing net48 reference pack; historical evidence only.",
+    "reusedComponents": [
+      {
+        "name": "Albetros.Core.dll",
+        "path": "D:\\CQ GPT\\Albetros-Validation\\ManagedLegacyIntegration-Checkpoint02-20261206\\Candidate\\Albetros.Core.dll",
+        "sha256": "F3E0F75A7BAD40DBB935D43A46EF7BDE55872AFBAFEA15249B7631441B485D37",
+        "state": "RETAINED_HISTORICAL_PIN_NOT_REQUALIFIED"
+      },
+      {
+        "name": "Albetros.Encryption.dll",
+        "path": "D:\\CQ GPT\\Albetros-Validation\\ManagedLegacyIntegration-Checkpoint02-20261206\\Candidate\\Albetros.Encryption.dll",
+        "sha256": "1D628CEC8CB2D08B7623A8F0D330B67097CA1DA573D283F24E718DF80E1752F7",
+        "state": "RETAINED_HISTORICAL_PIN_NOT_REQUALIFIED"
+      },
+      {
+        "name": "MySqlHandler.dll",
+        "path": "D:\\CQ GPT\\Albetros-Validation\\ManagedLegacyIntegration-Checkpoint02-20261206\\Candidate\\MySqlHandler.dll",
+        "sha256": "4D483035F7816D052B780C31537F2CBF327F3941AC86410C7FE7399BDD63F167",
+        "state": "RETAINED_HISTORICAL_PIN_NOT_REQUALIFIED"
+      },
+      {
+        "name": "DMapLoader.dll",
+        "path": "D:\\CQ GPT\\Albetros-Validation\\ManagedLegacyIntegration-Checkpoint02-20261206\\Candidate\\DMapLoader.dll",
+        "sha256": "B61140633E3B2187E6D80EF800DEE7096E36DE8DB8BBF4DE15F3549F4969744E",
+        "state": "RETAINED_HISTORICAL_PIN_NOT_REQUALIFIED"
+      }
+    ]
+  },
+  "mappingPlan": {
+    "inheritFrom": "anchors.latestMappingBaseline",
+    "method": "Retain destination, rollback and historical installed/backup hashes from each exact prior manifest row; no new live checks. Retain prior candidate hash solely as historical evidence. All rows action REVIEW_ONLY_NOT_AUTHORIZED.",
+    "serverMappings": 11,
+    "retainedDllMappings": 8,
+    "pendingNewBinaryMappings": [
+      {
+        "role": "Game",
+        "file": "Albetros.Game.exe",
+        "historicalSha256": "1DADB681AC7EA332F3BABADFD5D5AEE6E419FB4A219B6C94CBD23941353B77A3",
+        "plannedSource": "D:\\CQ GPT\\Albetros-Validation\\Native5987-CumulativeIntegrationReadiness-20261207\\FutureCandidate\\Albetros.Game.exe",
+        "plannedSha256": null
+      },
+      {
+        "role": "Login",
+        "file": "Albetros.Game.exe",
+        "historicalSha256": "1DADB681AC7EA332F3BABADFD5D5AEE6E419FB4A219B6C94CBD23941353B77A3",
+        "plannedSource": "D:\\CQ GPT\\Albetros-Validation\\Native5987-CumulativeIntegrationReadiness-20261207\\FutureCandidate\\Albetros.Game.exe",
+        "plannedSha256": null
+      },
+      {
+        "role": "Login",
+        "file": "Albetros.Login.exe",
+        "historicalSha256": "73EB4168127876A078A6EB5B8895CFE563BF4B1B08767D603D1432EF73FF0C15",
+        "plannedSource": "D:\\CQ GPT\\Albetros-Validation\\Native5987-CumulativeIntegrationReadiness-20261207\\FutureCandidate\\Albetros.Login.exe",
+        "plannedSha256": null
+      }
+    ],
+    "launcherMappings": 2,
+    "launcherState": "PENDING_REPIN_AND_NEW_LAUNCHER_QUALIFICATION",
+    "launcherPlannedSource": null,
+    "launcherPlannedSha256": null,
+    "staleLauncherPins": [
+      {
+        "role": "Game",
+        "file": "Albetros.Game.exe",
+        "sourceLine": 33,
+        "historicalSha256": "1DADB681AC7EA332F3BABADFD5D5AEE6E419FB4A219B6C94CBD23941353B77A3"
+      },
+      {
+        "role": "Login",
+        "file": "Albetros.Login.exe",
+        "sourceLine": 36,
+        "historicalSha256": "73EB4168127876A078A6EB5B8895CFE563BF4B1B08767D603D1432EF73FF0C15"
+      },
+      {
+        "role": "Login",
+        "file": "Albetros.Game.exe",
+        "sourceLine": 37,
+        "historicalSha256": "1DADB681AC7EA332F3BABADFD5D5AEE6E419FB4A219B6C94CBD23941353B77A3"
+      }
+    ],
+    "preservePriorManifestSections": [
+      "legacyExclusionReview (6; not executed)",
+      "preserveConfigs (2)",
+      "preserveStaticDependencies (42)",
+      "dynamicCandidates (6)",
+      "existingContainmentReceiptSha256",
+      "integratedCandidateQualification",
+      "finalLegacyDependencyResolution",
+      "launcherQualification (historical only)",
+      "gates"
+    ],
+    "originalLauncherMappingsPreservedAsHistory": true,
+    "qualificationTransfer": false
+  },
+  "verification": {
+    "inspectionPid": 27060,
+    "originalResponseInspectionPid": 28120,
+    "sourceAndLauncherPinInspectionPid": 27676,
+    "crossReferencePid": 28284,
+    "coverage": "156/156",
+    "overlayLedgerMatch": "5/5",
+    "originalManifestIdentity": "MATCH",
+    "sourceReferenceAndArtifactHashes": "Retained prior pins; no repeated binary/source trust/rights checks",
+    "serializerAttempt": {
+      "pid": 28012,
+      "state": "STOPPED_OWN_DOCUMENT_SERIALIZER",
+      "reason": "PowerShell serialization excessive memory/time; no compiler or game process invoked; compact anchored manifest replaces incomplete draft",
+      "stopPid": 15404
+    }
+  },
+  "sequencing": [
+    "Obtain genuinely new independent exact-scope rights/trust/isolation disposition and separate bounded compile authorization.",
+    "At that authorized gate resolve anchored inputs and new response outputs, verify exact pins; one Game compile then Login compile referencing new Game output. Record actual hashes and validate contracts.",
+    "Qualify actual new binaries and dependency closure; separately regenerate three launcher pins and qualify launcher source/EXE only after actual output hashes exist.",
+    "Separate integration approval, recovery/containment/runtime gates; GM-04 first, then existing permitted GM sequence."
+  ],
+  "limitations": [
+    "No new source edits, response files or binary output. This is a compact composition manifest, not a deployment manifest or executable build script.",
+    "The 199-record original ledger and original response files remain authoritative for inherited inputs; no repeated full input hash or qualification sweep. Prior trust/rights/rollback evidence does not automatically qualify changed binaries.",
+    "All prior deferrals and fixture source pins retained. No historical outcome promoted."
+  ],
+  "qa": {
+    "historicalAttempts": 20,
+    "historicalPass": 11,
+    "historicalFail": 9,
+    "candidateQualified": "0/250",
+    "gmQualified": "0/6",
+    "preparedNotRun": 159,
+    "allPreviousDeferrals": "RETAINED"
+  },
+  "execution": {
+    "build": "NOT_RUN",
+    "fixture": "NOT_RUN",
+    "runtime": "NOT_RUN",
+    "newFixtures": 0,
+    "sourceChanges": 0,
+    "ciDispatch": false,
+    "deployment": false,
+    "gateBypass": false
+  }
+}
