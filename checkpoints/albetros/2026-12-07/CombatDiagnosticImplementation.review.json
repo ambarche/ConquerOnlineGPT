@@ -1,0 +1,104 @@
+{
+  "date": "2026-12-07",
+  "baselineCommit": "21fda6d32be3fb9386b85848d5796dd67094f6ca",
+  "scope": "REVIEW_ONLY",
+  "candidateSource": "ManagedLegacyIntegration-Checkpoint02-20261206/Source/Albetros.Game",
+  "patch": {
+    "path": "checkpoints/albetros/2026-12-07/CombatDiagnostic.review.patch",
+    "sha256": "C4C982B23486091A05C1584C6FCA7BE37AA150A8C2F3AA17C1DEA546AB25E804",
+    "gitBlob": "02564d751ca2a08a96fa585b50f43738e59cd711",
+    "bytes": 24838,
+    "files": 4,
+    "insertions": 209,
+    "deletions": 21
+  },
+  "sourceHashes": [
+    {
+      "path": "Handlers/Attack/Handler.cs",
+      "before": "EF8A4350085917DBC6A037F343264D4DC23577A209AE25E13E9E3C5966173F61",
+      "after": "0863829ACAF72A6E06040BCF2313D440CC8EDE6BE56CA372815F7277373DA094",
+      "candidate": "EF8A4350085917DBC6A037F343264D4DC23577A209AE25E13E9E3C5966173F61",
+      "applied": "0863829ACAF72A6E06040BCF2313D440CC8EDE6BE56CA372815F7277373DA094",
+      "activeObserved": "EF8A4350085917DBC6A037F343264D4DC23577A209AE25E13E9E3C5966173F61"
+    },
+    {
+      "path": "Packet/PacketHandler.cs",
+      "before": "256263409554B195CB44720527EF9D266FDB2EC623A968FC82D18FF2DE516045",
+      "after": "B5DDA3C16A3B0510D396956D4406D83BBCDD551AA2ECACE6890196A5CECB488A",
+      "candidate": "256263409554B195CB44720527EF9D266FDB2EC623A968FC82D18FF2DE516045",
+      "applied": "B5DDA3C16A3B0510D396956D4406D83BBCDD551AA2ECACE6890196A5CECB488A",
+      "activeObserved": "256263409554B195CB44720527EF9D266FDB2EC623A968FC82D18FF2DE516045"
+    },
+    {
+      "path": "Objects/Player.cs",
+      "before": "9BEC86CA5FE6D6D3AB77DD1C205748E4AD53D32BEFC67B15282B3CAAEDC04A41",
+      "after": "4947D3F158BCF480458E6605965C40D71C260738F57DA7EBDA3A89D57CA23583",
+      "activeObserved": "AF01164D32D700609D33435874688410ADEDF48418F24BEC4AA660163F7DD2A8",
+      "candidate": "9BEC86CA5FE6D6D3AB77DD1C205748E4AD53D32BEFC67B15282B3CAAEDC04A41",
+      "applied": "4947D3F158BCF480458E6605965C40D71C260738F57DA7EBDA3A89D57CA23583"
+    },
+    {
+      "path": "Objects/Monster.cs",
+      "before": "E351AE2D8DA02093E317CC0BB35C83C78924E88004EFD4EE3752AC01217B8794",
+      "after": "343A9CE808038EF59A17C741239938393D9A279BF8ABBA16C8D938937917F834",
+      "candidate": "E351AE2D8DA02093E317CC0BB35C83C78924E88004EFD4EE3752AC01217B8794",
+      "applied": "343A9CE808038EF59A17C741239938393D9A279BF8ABBA16C8D938937917F834",
+      "activeObserved": "E351AE2D8DA02093E317CC0BB35C83C78924E88004EFD4EE3752AC01217B8794"
+    }
+  ],
+  "verification": {
+    "applyCheck": "PASS",
+    "exactScratchApply": "PASS",
+    "candidateBaselineMatches": "4/4",
+    "postApplySHA256Matches": "4/4",
+    "command": "git -c core.autocrlf=false apply --whitespace=nowarn CombatDiagnostic.review.patch",
+    "earlierDraft": "Initial line-ending normalization caused broad diff; corrected to preserve original unchanged lines. First scratch apply under default autocrlf produced LF/CRLF mismatch for Player.cs, then exact scratch apply with autocrlf=false matched 4/4. Active Player.cs differs from staged (six insertions/deletions ignoring CR); do not apply patch to active source. Raw patch blob verified with hash-object --no-filters; default hash-object normalized line endings."
+  },
+  "stages": [
+    "RX",
+    "DECODE",
+    "VALIDATE",
+    "CALC",
+    "APPLY",
+    "TX"
+  ],
+  "bounds": {
+    "maxFrames": 32,
+    "maxEvents": 1024,
+    "seconds": 60,
+    "selectedActorOnly": true,
+    "defaultOff": true,
+    "activationCallSites": 0,
+    "rawPayload": false
+  },
+  "limitations": [
+    "Review diff only; no compilation or execution. No verified Native5987 payload shape or dedicated decoder/encoder introduced. Existing unsafe legacy parser remains unchanged and unqualified; DECODE markers are observations, not evidence of valid Native decode.",
+    "Synchronous thread-local correlation only; queued/async or nested unrelated actions not correlated. Deadline/caps/dropped events can truncate traces; no complete trace is not evidence of no attack.",
+    "No sink, automatic arm, command, configuration, or activation call site; separately reviewed isolated harness required for Arm/Stop/Snapshot. Expired run must be explicitly stopped. No concurrency/runtime equivalence claim before qualification.",
+    "Health observations are samples around existing mutation, not atomic proof under concurrent damage. Send-complete is transport evidence, not client render evidence. No gameplay formula/validation intentional changes."
+  ],
+  "execution": {
+    "build": "NOT_RUN",
+    "runtime": "NOT_RUN",
+    "deployment": "NOT_RUN",
+    "activeSourceModified": false,
+    "stagedSourceModified": false,
+    "trustGates": "UNCHANGED"
+  },
+  "qa": {
+    "attempted": 20,
+    "pass": 11,
+    "fail": 9,
+    "canonical": 250,
+    "candidateQualified": 0,
+    "gmQualified": 0,
+    "deferred": [
+      "CHAT-06",
+      "KEY-01",
+      "MOB-07"
+    ],
+    "newCases": 0,
+    "previousResultsRerun": 0
+  },
+  "next": "Review exact diff and independently qualify bounded isolated diagnostic harness with explicit trust/rights/containment approval; no application to live or build execution under this review."
+}
