@@ -1,0 +1,101 @@
+diff --git a/Map.cs b/Map.cs
+index 9d108b7..53f075c 100644
+--- a/Map.cs
++++ b/Map.cs
+@@ -110,7 +110,7 @@ namespace Albetros.Game
+                             else if (target is Npc)
+                             {
+                                 var role = target as Npc;
+-                                if (role != null && (!sender.UsesNative5987Game || sender.FinishedLogin))
++                                if (role != null && !sender.UsesNative5987Game)
+                                 { sender.Send(Packet.SpawnNpc.Create(role)); }
+                             }
+                             else if (target is Monster)
+@@ -149,7 +149,8 @@ namespace Albetros.Game
+                                 if (target is Player)
+                                 {
+                                     var role = target as Player;
+-                                    role.Send(Packet.SpawnNpc.Create(sender));
++                                    if (!role.UsesNative5987Game)
++                                        role.Send(Packet.SpawnNpc.Create(sender));
+                                 }
+                         }
+                     }
+@@ -215,12 +216,24 @@ namespace Albetros.Game
+                 {
+                     var player = obj as Player;
+                     var monster = obj as Monster;
++                    var npc = obj as Npc;
+                     if (player != null && player.UsesNative5987Game && player.FinishedLogin)
+                     {
+                         foreach (var nearby in QueryScreen(player))
+                         {
+                             var mob = nearby as Monster;
+                             if (mob != null) player.AddToScreenMobList(mob.UID, true);
++                            var nearbyNpc = nearby as Npc;
++                            if (nearbyNpc != null) player.AddToScreenNpcList(nearbyNpc.UID, true);
++                        }
++                    }
++                    else if (npc != null)
++                    {
++                        foreach (var nearby in QueryScreen(npc))
++                        {
++                            var observer = nearby as Player;
++                            if (observer != null && observer.UsesNative5987Game)
++                                observer.AddToScreenNpcList(npc.UID, true);
+                         }
+                     }
+                     else if (monster != null && monster.Alive && !monster.ContainsFlag1(Core.Enum.Effect1.Dead))
+diff --git a/Objects/Player.cs b/Objects/Player.cs
+index 446ebc7..71b7c03 100644
+--- a/Objects/Player.cs
++++ b/Objects/Player.cs
+@@ -1114,16 +1114,28 @@ namespace Albetros.Game
+                 Send(Packet.SpawnPlayerPacket.Create(client));
+             }
+         }
++        private bool NativeNpcSpawnEligible(Npc npc)
++        {
++            var map = Map;
++            return UsesNative5987Game && !Exchanging && FinishedLogin && CanAcceptSessionInput() &&
++                Client != null && Client.Connected && map != null && npc != null &&
++                object.ReferenceEquals(map, npc.Map) && object.ReferenceEquals(map.Search(npc.UID), npc) &&
++                Math.Abs((long)npc.X - X) <= 18 && Math.Abs((long)npc.Y - Y) <= 18;
++        }
++
+         public void AddToScreenNpcList(uint id, bool sendMsg)
+         {
+             if (UsesNative5987Game && sendMsg)
+             {
+-                if (!FinishedLogin || Map == null || _screenNpc.Contains(id)) return;
+-                var npc = Map.Search(id) as Npc;
+-                if (npc == null) return;
++                var map = Map;
++                if (map == null || _screenNpc.Contains(id)) return;
++                var npc = map.Search(id) as Npc;
++                if (!NativeNpcSpawnEligible(npc)) return;
+                 var frame = SpawnNpc.EncodeNative(SpawnNpc.Create(npc));
+                 if (frame == null) { TraceNativeEntity("encode_rejected", 2030, 0); return; }
+-                if (SendWire(frame)) _screenNpc.Add(id);
++                if (!NativeNpcSpawnEligible(npc) || _screenNpc.Contains(id)) return;
++                if (SendWire(frame) && NativeNpcSpawnEligible(npc) && !_screenNpc.Contains(id))
++                    _screenNpc.Add(id);
+                 return;
+             }
+             if (_screenNpc.Contains(id)) return;
+@@ -4630,6 +4642,7 @@ namespace Albetros.Game
+                     });
+                     Map.Remove(this, true);
+                     DetachNativeMonsterTracking();
++                    if (UsesNative5987Game) _screenNpc.Clear();
+                     MapID = map;
+                     X = x;
+                     Y = y;
+@@ -4699,6 +4712,7 @@ namespace Albetros.Game
+                     });
+                     if (!Map.Remove(this, true) && positionCommitted) return false;
+                     DetachNativeMonsterTracking();
++                    if (UsesNative5987Game) _screenNpc.Clear();
+                     MapID = map;
+                     X = x;
+                     Y = y;

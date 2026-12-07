@@ -1,0 +1,80 @@
+{
+  "date": "2026-12-07",
+  "base": "71a94ab92cef6092344671ebf1c415b40e49f5f2",
+  "parallelMain": "ddd971eef299ffba74c0a8fc96bb240a192318d6",
+  "scope": "NPC01_NATIVE_VISIBILITY_SOURCE_REVIEW_ONLY",
+  "qaId": "NPC-01",
+  "localRoot": "D:\\CQ GPT\\Albetros-Validation\\Native5987-Npc01VisibilityReview-20261207",
+  "evidence": {
+    "qaRegister": "Historical NPC-01 FAIL / NOT_READY: Warehouseman, Storekeeper and other NPC interactions; exact historical build and root cause unverified. BASE-09 NPC not located deferred to new build; no new result.",
+    "source": "Latest local MOB-07 visibility after overlay Map.cs and Objects/Player.cs; current PacketHandler.cs NativeNpcNearby/Open/Answer and staged Handlers/Npc.cs inspected. Existing NPC request validation and script gates retained.",
+    "findings": [
+      "Map.Insert player/NPC branches sent raw native NPC spawn before object insertion or outside _screenNpc tracking; later screen scan can republish.",
+      "Native AddToScreenNpcList checked login/map and encoder/send result, not exact membership, range, session or post-send eligibility.",
+      "Existing GotoDynamicMap/ChangeMapCore left NPC UID tracking across map transition, potentially suppressing destination publication if UID reused."
+    ]
+  },
+  "changes": [
+    "Native NPC insert publication routes through existing AddToScreenNpcList after Objects.Add; legacy sends unchanged.",
+    "Shared NativeNpcSpawnEligible requires native non-exchanging finished session, connected client, same map and exact map membership, existing 18-cell bounds; rechecks before transport and after accepted send, suppresses sequential duplicate tracking.",
+    "Clear native NPC UID bookkeeping before destination insertion, leaving existing monster detach and map failure semantics intact."
+  ],
+  "sourceFiles": [
+    {
+      "path": "Map.cs",
+      "before": "1A03552BB46CB06B452757E67372129B1C8FC92665A1128C4869B0EA50258EB0",
+      "after": "8C9ED6C7A42A72D419B6445F1A39FAFC6E07717C01B4E181F9C67E0AA42AF89C",
+      "bytes": 14114
+    },
+    {
+      "path": "Objects/Player.cs",
+      "before": "A83F399046E1AA54DE3423004C5D1D0782A041C537CD0B61B3CF695E77FB2FFC",
+      "after": "21B5F37BF8E1FB3BCDCDBD545822561C15404AB05EE5C1949121769F46DBFC54",
+      "bytes": 216682
+    }
+  ],
+  "verification": {
+    "sourceEditPid": 23252,
+    "exactReplacements": 7,
+    "beforeAfterReadback": "4/4 MATCH",
+    "patchPid": 26880,
+    "patch": {
+      "path": "Npc01NativeVisibility.review.patch",
+      "sha256": "1780B8015F864673ED9CDCB52080ECC52D101C41C5AB2353E1050C0372B82468",
+      "bytes": 5012,
+      "insertions": 33,
+      "deletions": 6,
+      "gitBlob": "25be3b9297559be769291474873b7c6382cf3648",
+      "gitApplyCheck": "PASS",
+      "scratchApply": "2/2 SHA256 MATCH"
+    }
+  },
+  "limitations": [
+    "Historical NPC-01 interaction failure and BASE-09 location failure root causes remain UNVERIFIED; no claim NPC UI or dialog scripts work at runtime.",
+    "Explicit refresh, concurrent publication, partial writes, delivery acknowledgements, real client removal/visibility, actual NPC script behavior and map transfer failure semantics remain unqualified. No new packet layouts or authorization change.",
+    "Separate derivative review overlay only; MOB-07 pinned source and fixture preserved, not requalified. Map.Insert and transfer spans differ in derivative, so old MOB-07 exact extraction cannot qualify it without future scoped rebase/review. No new fixture authored."
+  ],
+  "execution": {
+    "productionSourceChanges": 0,
+    "reviewSourceChanges": 2,
+    "build": "NOT_RUN",
+    "fixture": "NOT_RUN",
+    "runtime": "NOT_RUN",
+    "ciDispatch": false,
+    "deployment": false,
+    "gateBypass": false,
+    "policyAclChanges": false
+  },
+  "qa": {
+    "historicalAttempted": 20,
+    "historicalPass": 11,
+    "historicalFail": 9,
+    "candidateQualified": "0/250",
+    "gmQualified": "0/6",
+    "preparedNotRun": 159,
+    "npc01": "HISTORICAL FAIL / NOT_READY",
+    "mob07": "FAIL / DEFERRED_TO_NEW_BUILD / RETEST_ON_NEW_BUILD",
+    "allPreviousDeferrals": "RETAINED"
+  },
+  "next": "Review NPC-01 exact existing native NPC dialog admission/output publication and any independently evidenced failure, without new fixture inventory or repeated qualification. Keep derivative overlay separate until approved integration; no speculative contract changes."
+}
