@@ -1,0 +1,316 @@
+{
+  "date": "2026-12-07",
+  "parent": "16dcf6035af7335aca57578c2959926c93a7a814",
+  "parallelMain": "ddd971eef299ffba74c0a8fc96bb240a192318d6",
+  "scope": "SOURCE_ONLY_REGRESSION_FIXTURE",
+  "qaId": "CHAT-06",
+  "localRoot": "D:\\CQ GPT\\Albetros-Validation\\Native5987-Chat06ReplyFixtureReview-20261207",
+  "sources": [
+    {
+      "path": "Native5987-Chat06ReplyReview-20261207/after/Packet/PacketHandler.cs",
+      "sha256": "F424DDD2DB5BE4B64B3F985ADA60904C2F8993201C974F67017E84B01141E543"
+    },
+    {
+      "path": "Native5987-Chat06ReplyReview-20261207/after/Objects/Player.cs",
+      "sha256": "CF0FE531E544753A6E0DE89BBD745B7E64FB29FA52724300AE270032A1A50EEE"
+    },
+    {
+      "path": "ManagedLegacyIntegration-Checkpoint02-20261206/Source/Albetros.Game/Packet/Strings/[1004] Talk.cs",
+      "sha256": "EF8EB1327CAE640569E2BFF883B66DBEE2679A9BFEC0336E0BEB5BA6505F9CDD"
+    }
+  ],
+  "methods": [
+    {
+      "file": "PacketHandler.cs",
+      "method": "NativeWhisperReply",
+      "line": 51
+    },
+    {
+      "file": "PacketHandler.cs",
+      "method": "SendNativeWhisperReply",
+      "line": 68
+    },
+    {
+      "file": "PacketHandler.cs",
+      "method": "NativeRegistered",
+      "line": 372
+    },
+    {
+      "file": "Player.cs",
+      "method": "OwnsSession",
+      "line": 3356
+    },
+    {
+      "file": "Player.cs",
+      "method": "CanAcceptSessionInput",
+      "line": 3480
+    },
+    {
+      "file": "Player.cs",
+      "method": "NativeGameplayChatSendReady",
+      "line": 4073
+    },
+    {
+      "file": "Player.cs",
+      "method": "TrySendNativeGameplayChat",
+      "line": 4080
+    },
+    {
+      "file": "Player.cs",
+      "method": "TrySendNativeWhisperSystemReply",
+      "line": 4090
+    },
+    {
+      "file": "Player.cs",
+      "method": "Send(byte[])",
+      "line": 4096
+    },
+    {
+      "file": "[1004] Talk.cs",
+      "method": "IsNativeGameplayChatOutput",
+      "line": 165
+    }
+  ],
+  "artifacts": [
+    {
+      "name": "Chat06Reply.extract.review.cs",
+      "sha256": "F1A52032D94F620B680FA1C8443A19660B3BC55B479C96AA75F36745305568BD",
+      "bytes": 5712
+    },
+    {
+      "name": "Chat06ReplyFixture.review.cs",
+      "sha256": "E5F695AF25477D70772983F28BDF33ECB6BAF7E7C468D4CBC296BD34D5FCEBC0",
+      "bytes": 15045
+    }
+  ],
+  "verification": {
+    "sourcePins": "3/3 MATCH before and after",
+    "methodIdentity": "10/10 ordinal-identical",
+    "artifactReadback": "2/2 byte-identical",
+    "creationPid": 27272,
+    "initialExtraction": "PID 22760 found two Send overloads; no write. PID 30116 selected exact Send(byte[]) signature.",
+    "caseInventory": "42 unique case IDs statically counted; no execution"
+  },
+  "coverage": [
+    {
+      "group": "reply text",
+      "count": 5
+    },
+    {
+      "group": "explicit native SYSTEM route, readiness and outcomes",
+      "count": 14
+    },
+    {
+      "group": "state changes during encoder double",
+      "count": 6
+    },
+    {
+      "group": "handler, trace and reply fields",
+      "count": 6
+    },
+    {
+      "group": "general selected and passthrough routes",
+      "count": 11
+    }
+  ],
+  "cases": [
+    {
+      "id": "reply-missing",
+      "status": "NOT_RUN"
+    },
+    {
+      "id": "reply-offline",
+      "status": "NOT_RUN"
+    },
+    {
+      "id": "reply-unavailable",
+      "status": "NOT_RUN"
+    },
+    {
+      "id": "reply-away",
+      "status": "NOT_RUN"
+    },
+    {
+      "id": "reply-delivered",
+      "status": "NOT_RUN"
+    },
+    {
+      "id": "explicit-system-success",
+      "status": "NOT_RUN"
+    },
+    {
+      "id": "explicit-non-system",
+      "status": "NOT_RUN"
+    },
+    {
+      "id": "explicit-non-native",
+      "status": "NOT_RUN"
+    },
+    {
+      "id": "explicit-exchange",
+      "status": "NOT_RUN"
+    },
+    {
+      "id": "explicit-unfinished",
+      "status": "NOT_RUN"
+    },
+    {
+      "id": "explicit-null-client",
+      "status": "NOT_RUN"
+    },
+    {
+      "id": "explicit-disconnected",
+      "status": "NOT_RUN"
+    },
+    {
+      "id": "explicit-unregistered",
+      "status": "NOT_RUN"
+    },
+    {
+      "id": "explicit-replaced",
+      "status": "NOT_RUN"
+    },
+    {
+      "id": "explicit-zero-uid",
+      "status": "NOT_RUN"
+    },
+    {
+      "id": "explicit-disconnect-started",
+      "status": "NOT_RUN"
+    },
+    {
+      "id": "explicit-uncertain-items",
+      "status": "NOT_RUN"
+    },
+    {
+      "id": "explicit-encoder-rejection",
+      "status": "NOT_RUN"
+    },
+    {
+      "id": "explicit-transport-incomplete",
+      "status": "NOT_RUN"
+    },
+    {
+      "id": "post-encode-ownership",
+      "status": "NOT_RUN"
+    },
+    {
+      "id": "post-encode-exchange",
+      "status": "NOT_RUN"
+    },
+    {
+      "id": "post-encode-disconnect",
+      "status": "NOT_RUN"
+    },
+    {
+      "id": "post-encode-client",
+      "status": "NOT_RUN"
+    },
+    {
+      "id": "post-encode-login",
+      "status": "NOT_RUN"
+    },
+    {
+      "id": "post-encode-native",
+      "status": "NOT_RUN"
+    },
+    {
+      "id": "handler-null",
+      "status": "NOT_RUN"
+    },
+    {
+      "id": "handler-missing",
+      "status": "NOT_RUN"
+    },
+    {
+      "id": "handler-stale",
+      "status": "NOT_RUN"
+    },
+    {
+      "id": "handler-encoder-reject",
+      "status": "NOT_RUN"
+    },
+    {
+      "id": "handler-transport-false",
+      "status": "NOT_RUN"
+    },
+    {
+      "id": "handler-trace-cap",
+      "status": "NOT_RUN"
+    },
+    {
+      "id": "general-selected-talk",
+      "status": "NOT_RUN"
+    },
+    {
+      "id": "general-selected-whisper",
+      "status": "NOT_RUN"
+    },
+    {
+      "id": "general-selected-system",
+      "status": "NOT_RUN"
+    },
+    {
+      "id": "general-selected-ghost",
+      "status": "NOT_RUN"
+    },
+    {
+      "id": "general-encoder-reject",
+      "status": "NOT_RUN"
+    },
+    {
+      "id": "general-no-owned-session",
+      "status": "NOT_RUN"
+    },
+    {
+      "id": "general-disconnected",
+      "status": "NOT_RUN"
+    },
+    {
+      "id": "general-legacy",
+      "status": "NOT_RUN"
+    },
+    {
+      "id": "general-nonselected",
+      "status": "NOT_RUN"
+    },
+    {
+      "id": "general-prelogin",
+      "status": "NOT_RUN"
+    },
+    {
+      "id": "general-exchange",
+      "status": "NOT_RUN"
+    }
+  ],
+  "limitations": [
+    "Exact ten method bodies are wrapped in synthetic partial types, not production assemblies. Encoder, implicit TalkPacket serialization, client/socket, SendWire, registry, clock and unrelated encoder branches are doubles. Unrelated branches fail loudly; not qualified.",
+    "Synthetic channel constants reuse existing historical fixture values. Routing tokens are not wire-valid frames. No actual packet codec, client rendering, DB lookup, concurrency or network transport is tested. State change callbacks model selected sequential interleavings only, not atomic lifetime guarantees.",
+    "Case definitions and expected outcomes are authored and statically counted; build and test outcomes remain unknown. Legacy/prelogin/exchange/nonselected checks assert existing Send routing to a wire double only, not safety of actual transport or unsupported channels.",
+    "No new rights, compiler, isolation or output trust clearance; no full legacy source or binaries uploaded. Historical CHAT-06 crash cause remains UNVERIFIED."
+  ],
+  "execution": {
+    "compile": "NOT_RUN",
+    "run": "NOT_RUN",
+    "plannedCases": 42,
+    "executedCases": 0,
+    "sourceOverlayModified": false,
+    "gameRuntime": false,
+    "deployment": false,
+    "ci": false,
+    "gateBypass": false
+  },
+  "qa": {
+    "chat06": "FAIL / DEFERRED_TO_NEW_BUILD / RETEST_ON_NEW_BUILD",
+    "oldAttempted": 20,
+    "oldPass": 11,
+    "oldFail": 9,
+    "candidateQualified": 0,
+    "canonical": 250,
+    "gmQualified": 0,
+    "interact1022": "68 NOT_RUN / DEFERRED",
+    "combatDiagnostic": "11 NOT_RUN",
+    "ea04": "DEFERRED"
+  },
+  "next": "Preserve fixture until independent existing compiler/rights/isolation qualification is available; no repeated preflight without new evidence. Next independently authorized playable work: inspect KEY-01 existing client input/UI owner and retained static references, no speculative binary patch or runtime."
+}
