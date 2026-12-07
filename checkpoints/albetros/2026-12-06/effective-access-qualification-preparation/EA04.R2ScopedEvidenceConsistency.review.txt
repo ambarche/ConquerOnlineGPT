@@ -4,7 +4,7 @@
 function Test-EA04R2EvidenceConsistency {
  [CmdletBinding()]
  param([Parameter(Mandatory=$true)][pscustomobject]$Evidence)
- function Require([bool]$ok,[string]$reason){if(!$ok){throw $reason}}
+ function Require($ok,[string]$reason){if($ok -isnot [bool] -or !$ok){throw $reason}}
  function Fields($obj,[string[]]$names){
   Require ($obj -is [pscustomobject]) 'OBJECT_REQUIRED'
   $actual=@($obj.PSObject.Properties.Name)
@@ -12,11 +12,11 @@ function Test-EA04R2EvidenceConsistency {
   foreach($name in $names){Require ($actual -ccontains $name) 'FIELD_REQUIRED'}
  }
  function Hex($value){
-  Require ($value -is [string] -and $value -cmatch '^[0-9A-F]{64}$') 'DIGEST_FORMAT'
+  Require ($value -is [string] -and $value -cmatch '\A[0-9A-F]{64}\z') 'DIGEST_FORMAT'
  }
  function Id($value){
   $g=[Guid]::Empty
-  Require ($value -is [string] -and [Guid]::TryParseExact($value,'D',[ref]$g) -and $g -ne [Guid]::Empty) 'ID_FORMAT'
+  Require ($value -is [string] -and $value -cmatch '\A[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}\z' -and [Guid]::TryParseExact($value,'D',[ref]$g) -and $g -ne [Guid]::Empty) 'ID_FORMAT'
   return $g
  }
  function CountIs($value,[int]$expected){
@@ -30,7 +30,7 @@ function Test-EA04R2EvidenceConsistency {
   $map=@{}
   foreach($row in $rows){
    Fields $row @('name','enabled','enabledByDefault','usedForAccess')
-   Require ($row.name -is [string] -and $row.name -cmatch '^Se[A-Za-z0-9]+Privilege$' -and !$map.ContainsKey($row.name)) 'PRIVILEGE_NAME'
+   Require ($row.name -is [string] -and $row.name -cmatch '\ASe[A-Za-z0-9]+Privilege\z' -and !$map.ContainsKey($row.name)) 'PRIVILEGE_NAME'
    foreach($field in @('enabled','enabledByDefault','usedForAccess')){Require ($row.$field -is [bool]) 'PRIVILEGE_ATTRIBUTE'}
    $map[$row.name]=$row
   }
@@ -38,7 +38,7 @@ function Test-EA04R2EvidenceConsistency {
  }
  function Restoration($receipt,[string]$role){
   Fields $receipt @('role','processInstance','artifactSha256','initial','final','completeEnumeration','sameTokenObserved','noImpersonationObserved','processExitObserved')
-  Require ($receipt.role -ceq $role) 'ROLE_MISMATCH'
+  Require ($receipt.role -is [string] -and $receipt.role -ceq $role) 'ROLE_MISMATCH'
   Hex $receipt.artifactSha256
   $instance=Id $receipt.processInstance
   foreach($flag in @('completeEnumeration','sameTokenObserved','noImpersonationObserved','processExitObserved')){Flag $receipt.$flag $true}
@@ -59,9 +59,9 @@ function Test-EA04R2EvidenceConsistency {
   return $instance
  }
  Fields $Evidence @('schema','runId','manifestSha256','provisioning','verification','fixture','independentBefore')
- Require ($Evidence.schema -ceq 'EA04-R2-EVIDENCE-CONSISTENCY-V1') 'SCHEMA'
+ Require ($Evidence.schema -is [string] -and $Evidence.schema -ceq 'EA04-R2-EVIDENCE-CONSISTENCY-V1') 'SCHEMA'
  $run=Id $Evidence.runId
- Require ($Evidence.manifestSha256 -ceq 'DA744B2DF2FE0E8331CEE811EB5EE068A1694A90E815CA10B7384E54D2C15C61') 'MANIFEST_PIN'
+ Require ($Evidence.manifestSha256 -is [string] -and $Evidence.manifestSha256 -ceq 'DA744B2DF2FE0E8331CEE811EB5EE068A1694A90E815CA10B7384E54D2C15C61') 'MANIFEST_PIN'
  $first=Restoration $Evidence.provisioning 'PROVISIONING'
  $second=Restoration $Evidence.verification 'INDEPENDENT_BEFORE'
  Require ($first -ne $second) 'PROCESS_INSTANCE_REUSE'

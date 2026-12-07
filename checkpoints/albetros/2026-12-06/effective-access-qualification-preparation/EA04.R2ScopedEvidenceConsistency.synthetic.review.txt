@@ -1,0 +1,80 @@
+# Synthetic data only; no Windows token, ACL or provisioning calls.
+param([Parameter(Mandatory=$true)][string]$ExpectedComponentHash)
+$ErrorActionPreference='Stop'
+$component=Join-Path $env:USERPROFILE 'EA04-R2-ScopedEvidenceConsistency.review.txt'
+if((Get-FileHash -LiteralPath $component -Algorithm SHA256).Hash -cne $ExpectedComponentHash){throw 'COMPONENT_HASH'}
+. ([scriptblock]::Create([IO.File]::ReadAllText($component)))
+function Sample {
+ $run='11111111-1111-4111-8111-111111111111'
+ $rows=@(
+  [pscustomobject]@{name='SeRestorePrivilege';enabled=$false;enabledByDefault=$false;usedForAccess=$false},
+  [pscustomobject]@{name='SeSecurityPrivilege';enabled=$false;enabledByDefault=$false;usedForAccess=$false},
+  [pscustomobject]@{name='SeChangeNotifyPrivilege';enabled=$true;enabledByDefault=$true;usedForAccess=$false}
+ )
+ $r=[pscustomobject]@{role='PROVISIONING';processInstance='22222222-2222-4222-8222-222222222222';artifactSha256=('A'*64);initial=$rows;final=$rows;completeEnumeration=$true;sameTokenObserved=$true;noImpersonationObserved=$true;processExitObserved=$true}
+ $s=[pscustomobject]@{role='INDEPENDENT_BEFORE';processInstance='33333333-3333-4333-8333-333333333333';artifactSha256=('B'*64);initial=$rows;final=$rows;completeEnumeration=$true;sameTokenObserved=$true;noImpersonationObserved=$true;processExitObserved=$true}
+ $f=[pscustomobject]@{runId=$run;volumeBinding=('C'*64);originalFingerprint=('D'*64);ledgerSha256=('E'*64);objects=124;ledgerRecords=250;ownerProfileMatch=$true;originalPinnedMatches=150;r1Preserved=13;privatePins=9}
+ $v=[pscustomobject]@{runId=$run;volumeBinding=('C'*64);originalFingerprint=('D'*64);ledgerSha256=('E'*64);stableFingerprint=('F'*64);objects=124;stableObjects=122;ledgerPairs=124;ownerProfileMatch=$true;originalPinnedMatches=150;r1Preserved=13;privatePins=9;positivePrestate=$true;readOnly=$true}
+ $e=[pscustomobject]@{schema='EA04-R2-EVIDENCE-CONSISTENCY-V1';runId=$run;manifestSha256='DA744B2DF2FE0E8331CEE811EB5EE068A1694A90E815CA10B7384E54D2C15C61';provisioning=$r;verification=$s;fixture=$f;independentBefore=$v}
+ return ($e|ConvertTo-Json -Depth 12 -Compress|ConvertFrom-Json)
+}
+$results=New-Object 'System.Collections.Generic.List[object]'
+function Case([string]$id,[string]$expected,[scriptblock]$change){
+ $e=Sample
+ & $change $e
+ $actual='';$ok=$false
+ try{
+  $out=@(Test-EA04R2EvidenceConsistency -Evidence $e -ErrorAction Stop)
+  if($out.Count -eq 1 -and $out[0].Result -ceq 'CONSISTENT_SUBMITTED_DATA_NOT_ATTESTED' -and $out[0].ProvisioningAllowed -is [bool] -and !$out[0].ProvisioningAllowed -and $out[0].RuntimeAdmissionAllowed -is [bool] -and !$out[0].RuntimeAdmissionAllowed -and $out[0].IndependentEvidenceRequired -eq $true){$actual='ADVISORY'}else{$actual='UNEXPECTED_OUTPUT'}
+ }catch{$actual=$_.Exception.Message}
+ $ok=$actual -ceq $expected
+ $results.Add([pscustomobject]@{Case=$id;Expected=$expected;Actual=$actual;Pass=$ok})
+}
+Case 'SP-01-valid' 'ADVISORY' {}
+Case 'SP-01-used-for-access-diagnostic' 'ADVISORY' {param($e) $e.provisioning.final[0].usedForAccess=$true}
+Case 'SP-01-reordered-snapshot' 'ADVISORY' {param($e) $e.provisioning.final=@($e.provisioning.final[2],$e.provisioning.final[1],$e.provisioning.final[0])}
+Case 'SP-02-missing-privilege' 'REQUIRED_PRIVILEGE_ABSENT' {param($e) $e.provisioning.initial=@($e.provisioning.initial[1],$e.provisioning.initial[2]);$e.provisioning.final=@($e.provisioning.final[1],$e.provisioning.final[2])}
+Case 'SP-02-duplicate-name' 'PRIVILEGE_NAME' {param($e) $e.provisioning.initial+= $e.provisioning.initial[0]}
+Case 'SP-02-wrong-attribute-type' 'PRIVILEGE_ATTRIBUTE' {param($e) $e.provisioning.initial[0].enabled='false'}
+Case 'SP-02-schema' 'SCHEMA' {param($e) $e.schema='OTHER'}
+Case 'SP-02-manifest' 'MANIFEST_PIN' {param($e) $e.manifestSha256='A'*64}
+Case 'SP-02-schema-array' 'SCHEMA' {param($e) $e.schema=@('EA04-R2-EVIDENCE-CONSISTENCY-V1','OTHER')}
+Case 'SP-02-manifest-array' 'MANIFEST_PIN' {param($e) $e.manifestSha256=@($e.manifestSha256,'OTHER')}
+Case 'SP-02-role-array' 'ROLE_MISMATCH' {param($e) $e.provisioning.role=@('PROVISIONING','OTHER')}
+Case 'SP-02-digest-trailing-lf' 'DIGEST_FORMAT' {param($e) $e.provisioning.artifactSha256+= [char]10}
+Case 'SP-02-name-trailing-lf' 'PRIVILEGE_NAME' {param($e) $e.provisioning.initial[2].name+= [char]10;$e.provisioning.final[2].name+= [char]10}
+Case 'SP-02-guid-whitespace' 'ID_FORMAT' {param($e) $e.runId=' '+$e.runId}
+Case 'SP-02-extra-field' 'FIELD_COUNT' {param($e) $e|Add-Member -NotePropertyName extra -NotePropertyValue $true}
+Case 'SP-02-snapshot-not-array' 'TOKEN_SNAPSHOT_BOUND' {param($e) $e.provisioning.initial=$e.provisioning.initial[0]}
+Case 'SP-02-case-insensitive-duplicate' 'PRIVILEGE_NAME' {param($e) $e.provisioning.initial[2].name='SeRestorePrivilege'}
+Case 'SP-03-enable-drift' 'RESTORABLE_STATE_CHANGED' {param($e) $e.provisioning.final[0].enabled=$true}
+Case 'SP-03-default-drift' 'RESTORABLE_STATE_CHANGED' {param($e) $e.provisioning.final[1].enabledByDefault=$true}
+Case 'SP-03-set-drift' 'PRIVILEGE_SET_CHANGED' {param($e) $e.provisioning.final[2].name='SeOtherPrivilege'}
+Case 'SP-03-unexpected-initial-enabled' 'FLAG_MISMATCH' {param($e) $e.provisioning.initial[0].enabled=$true;$e.provisioning.final[0].enabled=$true}
+Case 'SP-03-unrelated-enable-drift' 'RESTORABLE_STATE_CHANGED' {param($e) $e.verification.final[2].enabled=$false}
+Case 'SP-04-object-count' 'COUNT_MISMATCH' {param($e) $e.fixture.objects=123}
+Case 'SP-04-count-string' 'COUNT_MISMATCH' {param($e) $e.fixture.objects='124'}
+Case 'SP-04-owner' 'FLAG_MISMATCH' {param($e) $e.fixture.ownerProfileMatch=$false}
+Case 'SP-04-owner-string' 'FLAG_MISMATCH' {param($e) $e.fixture.ownerProfileMatch='true'}
+Case 'SP-04-ledger-records' 'COUNT_MISMATCH' {param($e) $e.fixture.ledgerRecords=249}
+Case 'SP-05-original-count' 'COUNT_MISMATCH' {param($e) $e.fixture.originalPinnedMatches=149}
+Case 'SP-05-r1' 'COUNT_MISMATCH' {param($e) $e.independentBefore.r1Preserved=12}
+Case 'SP-05-pins' 'COUNT_MISMATCH' {param($e) $e.independentBefore.privatePins=8}
+Case 'SP-05-original-digest' 'CROSS_RECEIPT_DRIFT' {param($e) $e.independentBefore.originalFingerprint='A'*64}
+Case 'SP-05-volume' 'CROSS_RECEIPT_DRIFT' {param($e) $e.independentBefore.volumeBinding='A'*64}
+Case 'SP-06-process-exit' 'FLAG_MISMATCH' {param($e) $e.provisioning.processExitObserved=$false}
+Case 'SP-06-process-reuse' 'PROCESS_INSTANCE_REUSE' {param($e) $e.verification.processInstance=$e.provisioning.processInstance}
+Case 'SP-06-same-token' 'FLAG_MISMATCH' {param($e) $e.verification.sameTokenObserved=$false}
+Case 'SP-06-impersonation' 'FLAG_MISMATCH' {param($e) $e.verification.noImpersonationObserved=$false}
+Case 'SP-06-incomplete-enumeration' 'FLAG_MISMATCH' {param($e) $e.provisioning.completeEnumeration=$false}
+Case 'SP-07-ledger-digest' 'CROSS_RECEIPT_DRIFT' {param($e) $e.independentBefore.ledgerSha256='A'*64}
+Case 'SP-07-run' 'RUN_BINDING' {param($e) $e.independentBefore.runId='44444444-4444-4444-8444-444444444444'}
+Case 'SP-07-stable-count' 'COUNT_MISMATCH' {param($e) $e.independentBefore.stableObjects=121}
+Case 'SP-07-ledger-pairs' 'COUNT_MISMATCH' {param($e) $e.independentBefore.ledgerPairs=123}
+Case 'SP-07-positive-prestate' 'FLAG_MISMATCH' {param($e) $e.independentBefore.positivePrestate=$false}
+Case 'SP-07-read-only' 'FLAG_MISMATCH' {param($e) $e.independentBefore.readOnly=$false}
+Case 'SP-08-no-admission' 'ADVISORY' {}
+$results|ForEach-Object { '{0}|{1}|{2}|{3}' -f $_.Case,$_.Expected,$_.Actual,$_.Pass }
+$failed=@($results|Where-Object {!$_.Pass}).Count
+'TOTAL={0};PASS={1};FAIL={2}' -f $results.Count,($results.Count-$failed),$failed
+if($failed){throw 'SYNTHETIC_CASE_FAILURE'}

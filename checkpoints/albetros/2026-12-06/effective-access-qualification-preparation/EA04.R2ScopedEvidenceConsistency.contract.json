@@ -1,6 +1,6 @@
 {
   "schema": "EA04-R2-EVIDENCE-CONSISTENCY-V1",
-  "status": "REVIEW_ONLY_NOT_RUN",
+  "status": "SYNTHETIC_DATA_ONLY_PASS",
   "base": "235fd50b7fde1cae5c86d42c84bb447faf6249ca",
   "canonicalManifestSha256": "DA744B2DF2FE0E8331CEE811EB5EE068A1694A90E815CA10B7384E54D2C15C61",
   "bindings": {
@@ -18,48 +18,81 @@
     {
       "id": "SP-01",
       "expected": "valid shaped data; result advisory only",
-      "status": "NOT_RUN"
+      "status": "SYNTHETIC_PASS",
+      "assertions": 3
     },
     {
       "id": "SP-02",
       "expected": "missing privilege, duplicate name, wrong type, wrong schema or manifest; reject",
-      "status": "NOT_RUN"
+      "status": "SYNTHETIC_PASS",
+      "assertions": 14
     },
     {
       "id": "SP-03",
       "expected": "initial/final privilege enable or default drift, changed privilege set; reject",
-      "status": "NOT_RUN"
+      "status": "SYNTHETIC_PASS",
+      "assertions": 5
     },
     {
       "id": "SP-04",
       "expected": "wrong fixture count, owner flag, or ledger count; reject",
-      "status": "NOT_RUN"
+      "status": "SYNTHETIC_PASS",
+      "assertions": 5
     },
     {
       "id": "SP-05",
       "expected": "original/R1/pin count or cross-receipt original/volume digest mismatch; reject",
-      "status": "NOT_RUN"
+      "status": "SYNTHETIC_PASS",
+      "assertions": 5
     },
     {
       "id": "SP-06",
       "expected": "missing process-exit observation, reused process instance, missing same-token observation; reject",
-      "status": "NOT_RUN"
+      "status": "SYNTHETIC_PASS",
+      "assertions": 5
     },
     {
       "id": "SP-07",
       "expected": "ledger/run mismatch, wrong stable count, missing positive prestate or read-only flag; reject",
-      "status": "NOT_RUN"
+      "status": "SYNTHETIC_PASS",
+      "assertions": 6
     },
     {
       "id": "SP-08",
       "expected": "even consistent data must not authorize provisioning/runtime",
-      "status": "NOT_RUN"
+      "status": "SYNTHETIC_PASS",
+      "assertions": 1
     }
   ],
   "limitations": [
     "No token API, ACL access, native API, process launch, filesystem access or execution in component.",
     "No executable integration with existing helper; no privilege-management implementation.",
     "Receipt assertions can be fabricated; independent provenance is required. No actual state or restoration proven.",
-    "No test cases executed; only PowerShell parser and static review permitted."
-  ]
+    "44 synthetic assertions passed after six initial failures; no actual Windows token or fixture operation tested."
+  ],
+  "qualification": {
+    "base": "6da634519a5ef2eef0fe3e2848909c8f11262708",
+    "environment": "Conquer5517test / Windows PowerShell 5.1.26100.9818",
+    "initial": {
+      "pid": 4492,
+      "total": 44,
+      "pass": 38,
+      "fail": 6,
+      "componentSha256": "19BA9D2D67158ABA578BB6CA3FE96B89CCEDE4635EA484A4E5BD38751D6A0CDD"
+    },
+    "final": {
+      "pid": 11232,
+      "total": 44,
+      "pass": 44,
+      "fail": 0,
+      "componentSha256": "A2EB21AF17EE731E0B31BF7298EDA212A8BE7A07D60E9D213CE8A385475DABBA",
+      "harnessSha256": "5192F0D7AD17275A9831B0D80E6F3AF6CE31A1AE8A48CBAD06E0BC6703C942D9"
+    },
+    "fixes": [
+      "Reject non-Boolean assertions; require scalar strings for schema, manifest digest and role",
+      "Absolute regex anchors for SHA256 and privilege names",
+      "Exact lexical GUID format before TryParseExact"
+    ],
+    "scope": "Synthetic data only; no attestation, containment or runtime qualification."
+  }
 }
