@@ -1,0 +1,251 @@
+diff --git a/Handlers/Attack/Handler.cs b/Handlers/Attack/Handler.cs
+index 9948b6a..bbcd846 100644
+--- a/Handlers/Attack/Handler.cs
++++ b/Handlers/Attack/Handler.cs
+@@ -15,24 +15,28 @@ namespace Albetros.Game
+     {
+         internal const int MaxFrames = 32;
+         internal const int MaxEvents = 1024;
++        private const int StoppedBit = 1 << 30;
++        private const int LeaseMask = StoppedBit - 1;
++        private const int MaxLeases = 1024;
++
+         internal sealed class TraceEvent
+         {
+             internal readonly int Correlation;
+             internal readonly long Tick;
+             internal readonly string Stage, Reason;
+             internal readonly long A, B;
+-            internal TraceEvent(int correlation, string stage, string reason, long a, long b)
+-            {
+-                Correlation = correlation; Tick = System.Diagnostics.Stopwatch.GetTimestamp();
+-                Stage = stage; Reason = reason; A = a; B = b;
+-            }
++            internal TraceEvent(int correlation, long tick, string stage, string reason, long a, long b)
++            { Correlation = correlation; Tick = tick; Stage = stage; Reason = reason; A = a; B = b; }
+         }
+         internal sealed class Run
+         {
+             internal readonly Player Actor;
+             internal readonly long Deadline;
+             internal readonly TraceEvent[] Events = new TraceEvent[MaxEvents];
+-            internal int Frames, Written, Dropped, Skipped, InFlight;
++            // One atomic word: closed admission bit + outstanding admission/scope leases.
++            internal int State;
++            internal int Frames, Written, Dropped, Skipped;
++            internal int InFlight { get { return System.Threading.Volatile.Read(ref State) & LeaseMask; } }
+             internal Run(Player actor)
+             {
+                 Actor = actor;
+@@ -45,94 +49,172 @@ namespace Albetros.Game
+             internal readonly Run Owner;
+             internal readonly int Correlation;
+             internal readonly Scope Previous;
++            internal readonly System.Threading.Thread OwnerThread;
++            internal bool Closed, HasHeader;
+             internal Scope(Run owner, int correlation, Scope previous)
+-            { Owner = owner; Correlation = correlation; Previous = previous; }
++            {
++                Owner = owner; Correlation = correlation; Previous = previous;
++                OwnerThread = System.Threading.Thread.CurrentThread;
++            }
+         }
+         private static Run active;
+         [ThreadStatic] private static Scope current;
+ 
+-        // Deliberately no call sites: only a separately reviewed isolated harness may arm.
++        private static bool IsStopped(Run run)
++        { return (System.Threading.Volatile.Read(ref run.State) & StoppedBit) != 0; }
++
++        private static bool IsDrained(Run run)
++        { return System.Threading.Volatile.Read(ref run.State) == StoppedBit; }
++
++        // No locks, sleeps or waits in these diagnostic hooks. CAS loops are lock-free, not wait-free.
++        private static bool Acquire(Run run)
++        {
++            for (;;)
++            {
++                int state = System.Threading.Volatile.Read(ref run.State);
++                if ((state & StoppedBit) != 0 || (state & LeaseMask) >= MaxLeases) return false;
++                if (System.Threading.Interlocked.CompareExchange(ref run.State, state + 1, state) == state)
++                    return true;
++            }
++        }
++        private static void Release(Run run)
++        {
++            // Exactly one release for each acquired lease. Stop preserves the lease bits.
++            if (System.Threading.Interlocked.Decrement(ref run.State) == StoppedBit)
++                RetireIfDrained(run);
++        }
++        private static void RetireIfDrained(Run run)
++        {
++            if (IsDrained(run)) System.Threading.Interlocked.CompareExchange(ref active, null, run);
++        }
++        private static int Reserve(ref int counter, int cap)
++        {
++            for (;;)
++            {
++                int before = System.Threading.Volatile.Read(ref counter);
++                if (before >= cap) return -1;
++                if (System.Threading.Interlocked.CompareExchange(ref counter, before + 1, before) == before)
++                    return before;
++            }
++        }
++        private static void CountLoss(ref int counter)
++        { Reserve(ref counter, Int32.MaxValue); }
++
++        // Deliberately no production call sites. A stopped run remains reserved until drained.
+         internal static Run Arm(Player actor)
+         {
+             if (actor == null || !actor.UsesNative5987Game) return null;
++            var previous = System.Threading.Volatile.Read(ref active);
++            if (previous != null && !IsDrained(previous)) return null;
+             var run = new Run(actor);
+-            return System.Threading.Interlocked.CompareExchange(ref active, run, null) == null ? run : null;
++            return Object.ReferenceEquals(System.Threading.Interlocked.CompareExchange(ref active, run, previous), previous)
++                ? run : null;
+         }
+         internal static void Stop(Run run)
+         {
+-            if (run != null) System.Threading.Interlocked.CompareExchange(ref active, null, run);
++            if (run == null) return;
++            for (;;)
++            {
++                int state = System.Threading.Volatile.Read(ref run.State);
++                if ((state & StoppedBit) != 0 ||
++                    System.Threading.Interlocked.CompareExchange(ref run.State, state | StoppedBit, state) == state)
++                { RetireIfDrained(run); return; }
++            }
+         }
+-        // Null means not stopped or not drained. The caller must not block game threads.
++        // No new leases or publications can follow a stopped-and-drained state.
++        // The control caller may poll; never wait on a game thread.
+         internal static TraceEvent[] Snapshot(Run run)
+         {
+-            if (run == null || Object.ReferenceEquals(System.Threading.Volatile.Read(ref active), run) ||
+-                System.Threading.Volatile.Read(ref run.InFlight) != 0) return null;
++            if (run == null || !IsDrained(run)) return null;
+             var result = new List<TraceEvent>();
+-            foreach (var entry in run.Events) if (entry != null) result.Add(entry);
++            int count = System.Threading.Volatile.Read(ref run.Written);
++            for (int i = 0; i < count; i++)
++            {
++                var entry = System.Threading.Volatile.Read(ref run.Events[i]);
++                if (entry != null) result.Add(entry);
++            }
+             return result.ToArray();
+         }
+         internal static Scope Begin(Player actor, byte[] frame)
+         {
+             Run run = null;
+-            bool entered = false;
++            bool lease = false;
+             try
+             {
+                 if (current != null)
+                 {
+                     var suspended = new Scope(null, 0, current);
+-                    current = suspended; // Suppress all nested dispatch until its scope is restored.
++                    current = suspended;
+                     return suspended;
+                 }
+                 run = System.Threading.Volatile.Read(ref active);
+                 if (run == null || !Object.ReferenceEquals(run.Actor, actor) ||
+-                    System.Diagnostics.Stopwatch.GetTimestamp() >= run.Deadline ||
+-                    !IsInteract(frame)) return null;
+-                System.Threading.Interlocked.Increment(ref run.InFlight); entered = true;
+-                if (!Object.ReferenceEquals(System.Threading.Volatile.Read(ref active), run)) return null;
+-                int id = System.Threading.Interlocked.Increment(ref run.Frames);
+-                if (id > MaxFrames)
+-                {
+-                    System.Threading.Interlocked.Increment(ref run.Skipped);
++                    System.Diagnostics.Stopwatch.GetTimestamp() >= run.Deadline || !IsInteract(frame))
+                     return null;
+-                }
+-                var scope = new Scope(run, id, null);
+-                current = scope; entered = false;
+-                Mark("RX", "header_observed", BitConverter.ToUInt16(frame, 0), frame.Length);
++                if (!Acquire(run)) return null;
++                lease = true;
++                long tick = System.Diagnostics.Stopwatch.GetTimestamp();
++                if (IsStopped(run) || tick >= run.Deadline) return null;
++                int slot = Reserve(ref run.Frames, MaxFrames);
++                if (slot < 0) { CountLoss(ref run.Skipped); return null; }
++                var scope = new Scope(run, slot + 1, null);
++                scope.HasHeader = Publish(run, scope.Correlation, tick, "RX", "header_observed",
++                    BitConverter.ToUInt16(frame, 0), frame.Length);
++                current = scope;
++                lease = false; // ownership transferred to scope
+                 return scope;
+             }
+-            catch { return null; }
+-            finally { if (entered) System.Threading.Interlocked.Decrement(ref run.InFlight); }
++            catch
++            {
++                if (lease) CountLoss(ref run.Skipped);
++                return null;
++            }
++            finally { if (lease) Release(run); }
+         }
+         internal static void End(Scope scope)
+         {
+-            if (scope == null) return;
++            // Invalid closure must not mutate either thread's scope or the run counter.
++            if (scope == null || !Object.ReferenceEquals(scope.OwnerThread, System.Threading.Thread.CurrentThread) ||
++                !Object.ReferenceEquals(current, scope) || scope.Closed) return;
++            scope.Closed = true;
+             current = scope.Previous;
+-            if (scope.Owner != null) System.Threading.Interlocked.Decrement(ref scope.Owner.InFlight);
++            if (scope.Owner != null) Release(scope.Owner);
+         }
+         private static bool IsInteract(byte[] frame)
+         {
+-            // Existing common header only; no Native5987 payload fields are decoded.
++            // Existing common header only. No Native5987 payload fields decoded.
+             return frame != null && frame.Length >= 4 && BitConverter.ToUInt16(frame, 2) == 1022;
+         }
++        // Caller holds a scope/admission lease. Pre-stop observations may finish publishing
++        // while draining, but never after Snapshot becomes available.
++        private static bool Publish(Run run, int correlation, long tick, string stage, string reason, long a, long b)
++        {
++            try
++            {
++                if (System.Threading.Volatile.Read(ref run.Written) >= MaxEvents)
++                { CountLoss(ref run.Dropped); return false; }
++                var entry = new TraceEvent(correlation, tick, stage, reason, a, b);
++                int slot = Reserve(ref run.Written, MaxEvents);
++                if (slot < 0) { CountLoss(ref run.Dropped); return false; }
++                System.Threading.Volatile.Write(ref run.Events[slot], entry);
++                return true;
++            }
++            catch { CountLoss(ref run.Dropped); return false; }
++        }
+         internal static void Mark(string stage, string reason, long a = 0, long b = 0)
+         {
+             try
+             {
+                 var scope = current;
+-                if (scope == null || scope.Owner == null) return;
++                if (scope == null || scope.Owner == null || scope.Closed) return;
+                 var run = scope.Owner;
+-                if (!Object.ReferenceEquals(System.Threading.Volatile.Read(ref active), run) ||
+-                    System.Diagnostics.Stopwatch.GetTimestamp() >= run.Deadline) return;
+-                int index = System.Threading.Interlocked.Increment(ref run.Written) - 1;
+-                if (index >= MaxEvents)
+-                {
+-                    System.Threading.Interlocked.Increment(ref run.Dropped);
+-                    return;
+-                }
+-                System.Threading.Interlocked.Exchange(ref run.Events[index],
+-                    new TraceEvent(scope.Correlation, stage, reason, a, b));
++                long tick = System.Diagnostics.Stopwatch.GetTimestamp();
++                if (IsStopped(run) || tick >= run.Deadline) return;
++                // If the initial RX event was lost, do not publish an orphan correlation.
++                if (!scope.HasHeader) { CountLoss(ref run.Dropped); return; }
++                Publish(run, scope.Correlation, tick, stage, reason, a, b);
+             }
+-            catch { } // Telemetry must never alter an existing gameplay outcome.
++            catch { } // Telemetry must never change a gameplay outcome.
+         }
+         internal static void Fault(string stage, Exception error)
+         {

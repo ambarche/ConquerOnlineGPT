@@ -1,0 +1,141 @@
+{
+  "date": "2026-12-07",
+  "scope": "REVIEW_ONLY",
+  "baseline": "ad9fff11eb28d231c840cbac76a884fa6b45c91d",
+  "priorDiagnosticPatchSha256": "C4C982B23486091A05C1584C6FCA7BE37AA150A8C2F3AA17C1DEA546AB25E804",
+  "patchTarget": "Prior diagnostic review-after/Handlers/Attack/Handler.cs only, not raw candidate or active source",
+  "ownerBeforeSha256": "0863829ACAF72A6E06040BCF2313D440CC8EDE6BE56CA372815F7277373DA094",
+  "ownerAfterSha256": "F84042C14612BCAFFC8CF04D20258E684D38FD26F4FA9D57DCC38BABD4AE2405",
+  "patchStats": {
+    "files": 1,
+    "insertions": 127,
+    "deletions": 45
+  },
+  "artifacts": [
+    {
+      "name": "DiagnosticLifecycle.review.patch",
+      "bytes": 13169,
+      "sha256": "85910DEB9A79DA70B38297F1C296A77CC4F5CD3E5B87BDFBC4C6BC80DDDA65FB",
+      "blob": "0f65717436b9ecdea869b014942dfea1e48164ea"
+    },
+    {
+      "name": "CombatDiagnostic.extract.review.cs",
+      "bytes": 10863,
+      "sha256": "2D3FFF83571F29D6ECD04CBC73047887791DBB32EFC541597D7897AE2F01B549",
+      "blob": "85fb899bd843a9302ed2cf4a35ae1c766455edbc"
+    },
+    {
+      "name": "CombatDiagnosticHarness.review.cs",
+      "bytes": 19699,
+      "sha256": "C5C60800D91C8D6059D73C5BBDA3F30CC932761C5FACAB4B883947FBE69FCD3C",
+      "blob": "1531fee7a79da986403a6b2235d8b26bd135a7c9"
+    }
+  ],
+  "design": {
+    "end": "Same Thread object, current scope and Closed guard; invalid calls are no-ops; valid LIFO close releases exactly one lease",
+    "lifecycle": "Packed atomic stopped bit + admission/scope lease count; Stop closes new lease acquisition; rearm unavailable until drained; retired via identity CAS; stale Stop cannot detach newer run",
+    "snapshot": "Returns null until stopped and zero leases; publications and counters stable after drain",
+    "deadline": "Monotonic sample before admission/publication; recorded ticks precede deadline; observations sampled before Stop/deadline may publish while draining; explicit Stop required even after deadline",
+    "limits": {
+      "frames": 32,
+      "events": 1024,
+      "leases": 1024,
+      "seconds": 60,
+      "lossCounters": "saturate at Int32.MaxValue"
+    },
+    "correlation": "Suppress nested scopes; reject orphan events if RX not published; synchronous thread-local only",
+    "activation": "No production activation call sites; no new network, DB, or packet parsing"
+  },
+  "verification": {
+    "gitApplyCheck": "PASS",
+    "scratchApplication": "PASS",
+    "exactAfterHash": "MATCH",
+    "unchangedAttackProcessorSuffix": "MATCH",
+    "unchangedPrefix": "MATCH",
+    "extractedHelper": "MATCH",
+    "rawGitBlobs": "3/3 MATCH",
+    "compile": "NOT_RUN",
+    "runtime": "NOT_RUN",
+    "gameplayTestsRepeated": 0
+  },
+  "scenarios": [
+    {
+      "name": "Inactive",
+      "expected": "No active run; null/legacy/wrong actor and bad header rejected",
+      "status": "NOT_RUN"
+    },
+    {
+      "name": "CorrelationAndValues",
+      "expected": "Eight events, six stages, per-correlation identity and HP/TX samples",
+      "status": "NOT_RUN"
+    },
+    {
+      "name": "Nested",
+      "expected": "Two levels suppress events and restore outer scope",
+      "status": "NOT_RUN"
+    },
+    {
+      "name": "FrameLimit",
+      "expected": "32 admitted reservations, eight skipped",
+      "status": "NOT_RUN"
+    },
+    {
+      "name": "EventLimit",
+      "expected": "1024 stored, 77 dropped; Written remains 1024",
+      "status": "NOT_RUN"
+    },
+    {
+      "name": "Parallel",
+      "expected": "Four workers, 32 scopes, 128 events",
+      "status": "NOT_RUN"
+    },
+    {
+      "name": "StopDrainAndRearm",
+      "expected": "Stop closes admission, rearm rejected before drain, stale Stop safe",
+      "status": "NOT_RUN"
+    },
+    {
+      "name": "EndGuards",
+      "expected": "Wrong-thread, non-LIFO, duplicate, stale End rejected; fresh scope preserved",
+      "status": "NOT_RUN"
+    },
+    {
+      "name": "SaturationAndOrphans",
+      "expected": "White-box synthetic loss counters saturate; no orphan event after full storage",
+      "status": "NOT_RUN"
+    },
+    {
+      "name": "StopAdmissionRace",
+      "expected": "Four workers, up to 256 attempted Begin; no fixed race ordering; stable stopped counters and snapshot after join",
+      "status": "NOT_RUN"
+    },
+    {
+      "name": "Deadline",
+      "expected": "Actual 60-second monotonic boundary; explicit Stop; every published timestamp precedes deadline",
+      "status": "NOT_RUN"
+    }
+  ],
+  "limitations": [
+    "CAS loops lock-free, not wait-free; runtime contention/performance not measured.",
+    "An admission acquired before Stop can complete or publish during drain. Stop is not a strict publication cutoff; Snapshot is stable after all leases release.",
+    "A lost initial RX suppresses later correlation events. Skipped/Dropped count selected losses only, not all attempts; pre-lease rejection (including lease cap), expiry, stopped state and wrong actor are not counted.",
+    "If caller never correctly closes a scope, run remains draining; no forced release or bypass. Expired runs require Stop; caller may retain Run reference after retirement.",
+    "Synthetic stress is not exhaustive interleaving proof. Nested/queued/async and concurrent gameplay HP/rendering remain unqualified. No packet offsets inferred."
+  ],
+  "qa": {
+    "attempted": 20,
+    "pass": 11,
+    "fail": 9,
+    "canonical": 250,
+    "candidateQualified": 0,
+    "gmQualified": 0,
+    "deferred": [
+      "CHAT-06",
+      "KEY-01",
+      "MOB-07"
+    ],
+    "newGameplayIds": 0
+  },
+  "trustGates": "UNCHANGED",
+  "next": "Review exact source and obtain separate bounded authorization for standalone two-file synthetic harness compilation and execution using trusted compiler/isolated host; no game assembly or deployment. If gate not satisfied, retain NOT_RUN."
+}
