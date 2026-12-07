@@ -1,0 +1,235 @@
+{
+  "date": "2026-12-07",
+  "baseline": "aaa2445fda452ab9f34783e50300113ae6d1333c",
+  "scope": "standalone synthetic harness only",
+  "decision": "DEFERRED_TO_LOCAL_EXECUTION",
+  "ownerAuthorization": "Conditional request to execute only when required qualifications and approvals are satisfied; does not waive independent gates.",
+  "source": [
+    {
+      "name": "DiagnosticLifecycle.review.patch",
+      "bytes": 13169,
+      "sha256": "85910DEB9A79DA70B38297F1C296A77CC4F5CD3E5B87BDFBC4C6BC80DDDA65FB",
+      "blob": "0f65717436b9ecdea869b014942dfea1e48164ea",
+      "localSha256": "MATCH",
+      "githubBlob": "MATCH_FROM_PINNED_CHECKPOINT",
+      "role": "provenance only; do not compile or apply"
+    },
+    {
+      "name": "CombatDiagnostic.extract.review.cs",
+      "bytes": 10863,
+      "sha256": "2D3FFF83571F29D6ECD04CBC73047887791DBB32EFC541597D7897AE2F01B549",
+      "blob": "85fb899bd843a9302ed2cf4a35ae1c766455edbc",
+      "localSha256": "MATCH",
+      "githubBlob": "MATCH_FROM_PINNED_CHECKPOINT",
+      "role": "compile input"
+    },
+    {
+      "name": "CombatDiagnosticHarness.review.cs",
+      "bytes": 19699,
+      "sha256": "C5C60800D91C8D6059D73C5BBDA3F30CC932761C5FACAB4B883947FBE69FCD3C",
+      "blob": "1531fee7a79da986403a6b2235d8b26bd135a7c9",
+      "localSha256": "MATCH",
+      "githubBlob": "MATCH_FROM_PINNED_CHECKPOINT",
+      "role": "compile input"
+    }
+  ],
+  "sourceInspection": "Exact pinned helper and harness reopened; Main invokes 11 scenarios sequentially and emits aggregate success only. No observed explicit file/network/PInvoke/process-start/assembly-load markers in inspected sources. Static observation is not containment proof.",
+  "environment": {
+    "host": "Conquer5517test",
+    "os": "Windows 11 Pro",
+    "model": "Virtual Machine",
+    "hypervisorPresent": true,
+    "adminToken": false,
+    "frameworkRelease": 534296,
+    "observedGameProcessMatches": 0,
+    "observedSelectedListenerMatches": 0,
+    "networkAdaptersUp": 1,
+    "existingLab": "C:\\CE-EA-Lab-20261206 contains Runtime/Vault inert EA fixture paths; not reused or modified",
+    "isolation": "UNVERIFIED: VM and standard token do not establish disposable snapshot, independent recovery, protected inputs, network/shared-folder boundaries or effective execution policy.",
+    "appControl": {
+      "AppIDSvc": "Running",
+      "CodeIntegrityPolicyEnforcementStatus": 2,
+      "UsermodeCodeIntegrityPolicyEnforcementStatus": 1,
+      "disposition": "UNVERIFIED for exact new output; no policy change, probe launch or bypass"
+    }
+  },
+  "compiler": {
+    "candidate": "OS .NET Framework x64 csc.exe",
+    "files": [
+      {
+        "path": "C:\\Windows\\Microsoft.NET\\Framework64\\v4.0.30319\\csc.exe",
+        "sha256": "ECA02E6B15CDE93009A59A3D129D5A77FB5008F2E1CF62CF573B6737C747ECC3",
+        "authenticode": "Valid",
+        "microsoftSigner": true
+      },
+      {
+        "path": "C:\\Windows\\Microsoft.NET\\Framework64\\v4.0.30319\\mscorlib.dll",
+        "sha256": "94715F6991E2B9DC7481532C05AA99E74A5FFF4EE147BE541BCA27F99E003FC7",
+        "authenticode": "Valid",
+        "microsoftSigner": true
+      },
+      {
+        "path": "C:\\Windows\\Microsoft.NET\\Framework64\\v4.0.30319\\System.dll",
+        "sha256": "09787B4F38F4F020C6B8A3894146085D4DF7B8AE337577ED42D9ACF1419660E8",
+        "authenticode": "Valid",
+        "microsoftSigner": true
+      },
+      {
+        "path": "C:\\Windows\\Microsoft.NET\\Framework64\\v4.0.30319\\System.Core.dll",
+        "sha256": "D1BAFEE1A4DD7E7BD9ADF6859E7B1B654D1B4E0D031A38795E33BA040508C09D",
+        "authenticode": "Valid",
+        "microsoftSigner": true
+      },
+      {
+        "path": "C:\\Windows\\Microsoft.NET\\Framework64\\v4.0.30319\\clr.dll",
+        "sha256": "121B975D4242A069BE2F46E59B661B95C7C468E30C0A9820DA1066D8E40DF524",
+        "authenticode": "Valid",
+        "microsoftSigner": true
+      }
+    ],
+    "provenance": "Five observed files have Valid Microsoft Authenticode signatures and pinned hashes; not a complete dependency or execution qualification. Compiler not invoked. Framework API compatibility/build outcome NOT_RUN."
+  },
+  "gates": [
+    {
+      "name": "Exact input integrity",
+      "status": "PASS_READ_ONLY",
+      "evidence": "2/2 C# local SHA256 match; prior patch also matched; GitHub blobs match pinned receipt"
+    },
+    {
+      "name": "Compiler file provenance",
+      "status": "PASS_READ_ONLY",
+      "evidence": "5/5 observed compiler/framework files valid Microsoft signatures; pinned hashes"
+    },
+    {
+      "name": "Compiler execution and loader environment",
+      "status": "UNVERIFIED",
+      "evidence": "No independent effective policy/complete trusted dependency receipt for proposed isolated execution"
+    },
+    {
+      "name": "Disposable isolation and recovery",
+      "status": "UNVERIFIED",
+      "evidence": "VM and nonadmin token observed; no scope-specific receipt for snapshot, effective access, network/shared folder or recovery"
+    },
+    {
+      "name": "Generated executable supported trust disposition",
+      "status": "UNVERIFIED",
+      "evidence": "No output exists; obtain supported allow decision for exact output hash before execution. Never test launch to evade a denial."
+    }
+  ],
+  "plan": {
+    "status": "PREPARED_NOT_AUTHORIZED_TO_START",
+    "preconditions": [
+      "Independent authorized administrator approves exact synthetic-only lab and supported compiler execution; documents snapshot/recovery, standard token, protected inputs/toolchain, output/log write scope, no game/database credentials or shared live paths, network containment appropriate to offline fixture.",
+      "Verify two input SHA256 values and all listed compiler files/signatures again in exact approved lab immediately before use; verify applicable loader/dependency policy and source rights. Do not stage binaries from Game or use previous EA lab as blanket clearance.",
+      "Use fresh dedicated empty working directory outside existing game/EA paths; only copy two C# files after lab qualification, no patch application, restore, package downloads, analyzers, MSBuild or project files."
+    ],
+    "compile": {
+      "maxAttempts": 1,
+      "timeoutSeconds": 30,
+      "executable": "C:\\Windows\\Microsoft.NET\\Framework64\\v4.0.30319\\csc.exe",
+      "arguments": [
+        "/noconfig",
+        "/nostdlib+",
+        "/target:exe",
+        "/platform:x64",
+        "/optimize+",
+        "/unsafe-",
+        "/out:CombatDiagnosticSynthetic.exe",
+        "/r:C:\\Windows\\Microsoft.NET\\Framework64\\v4.0.30319\\mscorlib.dll",
+        "/r:C:\\Windows\\Microsoft.NET\\Framework64\\v4.0.30319\\System.dll",
+        "/r:C:\\Windows\\Microsoft.NET\\Framework64\\v4.0.30319\\System.Core.dll",
+        "CombatDiagnostic.extract.review.cs",
+        "CombatDiagnosticHarness.review.cs"
+      ],
+      "capture": "Exit code, stdout/stderr, elapsed and SHA256 of output. No retry on failure, no alternate compiler to bypass denial. Stop on timeout using approved process-tree containment only."
+    },
+    "outputGate": "If compile succeeds, inspect output PE/managed references and hash; require independently supported execution authorization for this exact new artifact. No protection changes, unblocking, signing workaround or relocation to evade policy.",
+    "run": {
+      "maxAttempts": 1,
+      "timeoutSeconds": 120,
+      "executable": "CombatDiagnosticSynthetic.exe",
+      "arguments": [],
+      "capture": "Exit code, stdout/stderr, elapsed, exact source/compiler/output hashes, lab/authorization reference. On timeout or denial stop and retain evidence. No rerun under this scope.",
+      "acceptance": "Only exit 0 AND exact COMBAT_DIAGNOSTIC_SYNTHETIC_HARNESS_PASS line, no timeout, supports 11/11 aggregate synthetic success. On failure record aggregate FAIL and observed message; do not assign per-case results absent evidence. No gameplay PASS."
+    }
+  },
+  "scenarios": [
+    {
+      "name": "Inactive",
+      "expected": "No active run; null/legacy/wrong actor and bad header rejected",
+      "status": "NOT_RUN"
+    },
+    {
+      "name": "CorrelationAndValues",
+      "expected": "Eight events, six stages, per-correlation identity and HP/TX samples",
+      "status": "NOT_RUN"
+    },
+    {
+      "name": "Nested",
+      "expected": "Two levels suppress events and restore outer scope",
+      "status": "NOT_RUN"
+    },
+    {
+      "name": "FrameLimit",
+      "expected": "32 admitted reservations, eight skipped",
+      "status": "NOT_RUN"
+    },
+    {
+      "name": "EventLimit",
+      "expected": "1024 stored, 77 dropped; Written remains 1024",
+      "status": "NOT_RUN"
+    },
+    {
+      "name": "Parallel",
+      "expected": "Four workers, 32 scopes, 128 events",
+      "status": "NOT_RUN"
+    },
+    {
+      "name": "StopDrainAndRearm",
+      "expected": "Stop closes admission, rearm rejected before drain, stale Stop safe",
+      "status": "NOT_RUN"
+    },
+    {
+      "name": "EndGuards",
+      "expected": "Wrong-thread, non-LIFO, duplicate, stale End rejected; fresh scope preserved",
+      "status": "NOT_RUN"
+    },
+    {
+      "name": "SaturationAndOrphans",
+      "expected": "White-box synthetic loss counters saturate; no orphan event after full storage",
+      "status": "NOT_RUN"
+    },
+    {
+      "name": "StopAdmissionRace",
+      "expected": "Four workers, up to 256 attempted Begin; no fixed race ordering; stable stopped counters and snapshot after join",
+      "status": "NOT_RUN"
+    },
+    {
+      "name": "Deadline",
+      "expected": "Actual 60-second monotonic boundary; explicit Stop; every published timestamp precedes deadline",
+      "status": "NOT_RUN"
+    }
+  ],
+  "execution": {
+    "compile": "NOT_RUN",
+    "run": "NOT_RUN",
+    "candidate": "NOT_RUN",
+    "deployment": "NOT_RUN",
+    "vmChanges": false,
+    "gameplayRetests": 0
+  },
+  "qa": {
+    "attempted": 20,
+    "pass": 11,
+    "fail": 9,
+    "candidateQualified": 0,
+    "canonical": 250,
+    "gmQualified": 0,
+    "deferred": [
+      "CHAT-06",
+      "KEY-01",
+      "MOB-07"
+    ]
+  },
+  "next": "Obtain independent supported synthetic-only lab and compiler execution qualification; then one pinned compile attempt, followed by exact-output trust disposition before one bounded run. No gate bypass."
+}
