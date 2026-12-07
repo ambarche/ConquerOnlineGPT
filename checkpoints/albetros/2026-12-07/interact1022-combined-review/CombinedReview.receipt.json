@@ -1,0 +1,67 @@
+{
+  "date": "2026-12-07",
+  "scope": "LOCAL_SOURCE_OVERLAY_ONLY",
+  "base": "68774318acf976347309f6a2b68b12e5127aeeef",
+  "parallelMain": "ddd971eef299ffba74c0a8fc96bb240a192318d6",
+  "localRoot": "D:\\CQ GPT\\Albetros-Validation\\Native5987-Interact1022CombinedReview-20261207",
+  "pid": 30092,
+  "priorGuardBlob": "b61fc296d3e570426bdf313a81293898ba4d62db",
+  "diagnosticPatchBlob": "02564d751ca2a08a96fa585b50f43738e59cd711",
+  "lifecyclePatchBlob": "0f65717436b9ecdea869b014942dfea1e48164ea",
+  "files": [
+    {
+      "path": "Packet/PacketHandler.cs",
+      "before": "B5DDA3C16A3B0510D396956D4406D83BBCDD551AA2ECACE6890196A5CECB488A",
+      "after": "014800CA7EC11242963624135B67879644FC742E0F53007DEA4A6B4E75BBBC27",
+      "bytes": 221203
+    },
+    {
+      "path": "Handlers/Attack/Handler.cs",
+      "after": "F84042C14612BCAFFC8CF04D20258E684D38FD26F4FA9D57DCC38BABD4AE2405",
+      "bytes": 127129
+    },
+    {
+      "path": "Objects/Player.cs",
+      "after": "4947D3F158BCF480458E6605965C40D71C260738F57DA7EBDA3A89D57CA23583",
+      "bytes": 213781
+    },
+    {
+      "path": "Objects/Monster.cs",
+      "after": "343A9CE808038EF59A17C741239938393D9A279BF8ABBA16C8D938937917F834",
+      "bytes": 24150
+    }
+  ],
+  "verification": {
+    "inputPins": "4/4 MATCH",
+    "outputReadback": "4/4 MATCH",
+    "strictUtf8Roundtrip": true,
+    "uniqueContext": 1,
+    "reverseTextEquality": true,
+    "guardBeforeDispatch": true,
+    "localNewline": "LF",
+    "originalCandidatePacketHash": "256263409554B195CB44720527EF9D266FDB2EC623A968FC82D18FF2DE516045",
+    "originalDecoderHash": "13CDCFE3BCF262C0E0C44D4A9B4678223119C4F573E07D750D32741AD8BBE20C",
+    "patchApplicationMethod": "exact in-memory context insertion, CreateNew overlay, hash readback; git apply not run for this delta",
+    "compile": "NOT_RUN",
+    "runtime": "NOT_RUN",
+    "deployment": "NOT_RUN"
+  },
+  "limitations": [
+    "Four-file overlay, not a complete build workspace. Active source not edited; current active source not independently rehashed in this slice.",
+    "Native5987 wire compatibility and MOB-07 cause UNVERIFIED; minimum derives from existing decoder, not wire capture.",
+    "Diagnostic Begin remains before generic frame gate; rejection recorded through existing diagnostic path; diagnostic hook runtime behavior untested.",
+    "No third-party full source or binaries uploaded; patch is minimal review delta targeting diagnostic review-after, not raw candidate."
+  ],
+  "qa": {
+    "oldAttempted": 20,
+    "oldPass": 11,
+    "oldFail": 9,
+    "candidateQualified": 0,
+    "canonical": 250,
+    "gmQualified": 0,
+    "syntheticScenariosNotRun": 11,
+    "ea04": "DEFERRED",
+    "newRuntimeResults": 0
+  },
+  "next": "Separately authorized source-only boundary fixture design for actual frame predicate, then qualified isolated compiler/test route; no runtime admission."
+}
