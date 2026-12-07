@@ -1,0 +1,239 @@
+diff --git a/Map.cs b/Map.cs
+index 83a6e90..9d108b7 100644
+--- a/Map.cs
++++ b/Map.cs
+@@ -116,7 +116,8 @@ namespace Albetros.Game
+                             else if (target is Monster)
+                             {
+                                 var role = target as Monster;
+-                                if ((!sender.UsesNative5987Game || sender.FinishedLogin) && !role.ContainsFlag1(Core.Enum.Effect1.Dead))
++                                // Native monsters are published after map insertion through tracked spawn.
++                                if (!sender.UsesNative5987Game && !role.ContainsFlag1(Core.Enum.Effect1.Dead))
+                                     sender.Send(Packet.SpawnPlayerPacket.Create(role));
+                             }
+                             else if (target is GroundItem)
+@@ -165,7 +166,8 @@ namespace Albetros.Game
+                                 if (target != null && target is Player)
+                                 {
+                                     var role = target as Player;
+-                                    role.Send(Packet.SpawnPlayerPacket.Create(sender));
++                                    if (!role.UsesNative5987Game)
++                                        role.Send(Packet.SpawnPlayerPacket.Create(sender));
+ 
+                                 }
+                             }
+@@ -208,6 +210,30 @@ namespace Albetros.Game
+ 
+                 }
+                 Objects.Add(obj);
++                // Search must resolve the inserted object before native spawn tracking.
++                try
++                {
++                    var player = obj as Player;
++                    var monster = obj as Monster;
++                    if (player != null && player.UsesNative5987Game && player.FinishedLogin)
++                    {
++                        foreach (var nearby in QueryScreen(player))
++                        {
++                            var mob = nearby as Monster;
++                            if (mob != null) player.AddToScreenMobList(mob.UID, true);
++                        }
++                    }
++                    else if (monster != null && monster.Alive && !monster.ContainsFlag1(Core.Enum.Effect1.Dead))
++                    {
++                        foreach (var nearby in QueryScreen(monster))
++                        {
++                            var observer = nearby as Player;
++                            if (observer != null && observer.UsesNative5987Game)
++                                observer.AddToScreenMobList(monster.UID, true);
++                        }
++                    }
++                }
++                catch (Exception error) { Kernel.WriteLine(error); }
+                 return true;
+             }
+             catch { return false; }
+diff --git a/Objects/Monster.cs b/Objects/Monster.cs
+index be31b8a..0380aec 100644
+--- a/Objects/Monster.cs
++++ b/Objects/Monster.cs
+@@ -315,7 +315,7 @@ namespace Albetros.Game
+                } 
+                if (!Kernel.DmapHandler.Maps[(int)Map.ID].Check(newLoc.X, newLoc.Y)) newLoc = Location;
+                if (!Kernel.DmapHandler.Maps[(int) Map.ID].Check(newLoc.X, newLoc.Y)) return;
+-               SendToScreen(DataPacket.Create(UID, DataAction.RemoveEntity, 0, 0, 0, 0, 0, 0), false);
++               BroadcastToScreen(DataPacket.Create(UID, DataAction.RemoveEntity, 0, 0, 0, 0, 0, 0), RespawnPublication.Remove);
+                StatusEffect1 = 0;
+                _stateff2 = 0;
+                Location = newLoc;
+@@ -325,8 +325,8 @@ namespace Albetros.Game
+                Health = MaxHealth;
+                this.NextAttack = DateTime.Now.AddSeconds(2);
+                this.NextMove = DateTime.Now.AddSeconds(2);
+-               SendToScreen(SpawnPlayerPacket.Create(this), false);
+-               SendToScreen(Packet.DataPacket.GeneralDataA(UID, 0, 0, 0, 134, 1, (ushort) Location.X, (ushort) this.Location.Y), false);
++               BroadcastToScreen(SpawnPlayerPacket.Create(this), RespawnPublication.Spawn);
++               BroadcastToScreen(Packet.DataPacket.GeneralDataA(UID, 0, 0, 0, 134, 1, (ushort) Location.X, (ushort) this.Location.Y), RespawnPublication.Followup);
+            }
+            catch
+            {
+@@ -475,7 +475,14 @@ namespace Albetros.Game
+                 _health = value;
+             }
+         }
++        private enum RespawnPublication { None, Remove, Spawn, Followup }
++
+         public override void SendToScreen(byte[] data, bool self)
++        {
++            BroadcastToScreen(data, RespawnPublication.None);
++        }
++
++        private void BroadcastToScreen(byte[] data, RespawnPublication publication)
+         {
+             try
+             {
+@@ -493,6 +500,21 @@ namespace Albetros.Game
+                     {
+                         if (role.Client == null || !role.Client.Connected) continue;
+                         if (!role.FinishedLogin) continue;
++                        if (role.UsesNative5987Game && publication != RespawnPublication.None)
++                        {
++                            if (!object.ReferenceEquals(role.Map, Map)) continue;
++                            if (publication == RespawnPublication.Remove)
++                            {
++                                role.RemoveFromScreenMobList(UID);
++                                continue;
++                            }
++                            if (publication == RespawnPublication.Spawn)
++                            {
++                                role.AddToScreenMobList(UID, true);
++                                continue;
++                            }
++                            if (!role.HasNativeMonsterSpawn(this)) continue;
++                        }
+                         // A relative step assumes a prior spawn. A newly observed
+                         // monster spawns at its current position instead of moving twice.
+                         if (role.UsesNative5987Game && data != null && data.Length == 32 &&
+diff --git a/Objects/Player.cs b/Objects/Player.cs
+index 6ee8f84..446ebc7 100644
+--- a/Objects/Player.cs
++++ b/Objects/Player.cs
+@@ -796,7 +796,10 @@ namespace Albetros.Game
+             {
+                 _screenEntity.Clear();
+                 _screenNpc.Clear();
+-                _screenMonster.Clear();
++                // An explicit refresh still republishes monsters, but first retires tracked entries.
++                if (UsesNative5987Game)
++                    foreach (var id in _screenMonster.Values) RemoveFromScreenMobList(id);
++                else _screenMonster.Clear();
+                 _screenItems.Clear();
+                 _screenAI.Clear();
+             }
+@@ -1059,13 +1062,18 @@ namespace Albetros.Game
+                 client.SendMySpawn(this);
+             }
+         }
+-        internal bool HasNativeMonsterSpawn(Monster mob)
++        private bool NativeMonsterSpawnEligible(Monster mob)
+         {
+-            return mob != null && mob.Alive && FinishedLogin && CanAcceptSessionInput() &&
++            return UsesNative5987Game && !Exchanging && mob != null && mob.Alive &&
++                !mob.ContainsFlag1(Core.Enum.Effect1.Dead) && FinishedLogin && CanAcceptSessionInput() &&
+                 Client != null && Client.Connected && Map != null &&
+                 object.ReferenceEquals(Map, mob.Map) &&
+-                Math.Abs((long)mob.X - X) <= 18 && Math.Abs((long)mob.Y - Y) <= 18 &&
+-                _screenMonster.Contains(mob.UID);
++                Math.Abs((long)mob.X - X) <= 18 && Math.Abs((long)mob.Y - Y) <= 18;
++        }
++
++        internal bool HasNativeMonsterSpawn(Monster mob)
++        {
++            return NativeMonsterSpawnEligible(mob) && _screenMonster.Contains(mob.UID);
+         }
+ 
+         private void RegisterMonsterTarget(Monster mob)
+@@ -1082,14 +1090,13 @@ namespace Albetros.Game
+                 if (!FinishedLogin || !CanAcceptSessionInput() || Client == null ||
+                     !Client.Connected || Map == null || _screenMonster.Contains(id)) return;
+                 var mob = Map.Search(id) as Monster;
+-                if (mob == null || !mob.Alive || mob.ContainsFlag1(Core.Enum.Effect1.Dead) ||
+-                    !object.ReferenceEquals(Map, mob.Map) ||
+-                    Math.Abs((long)mob.X - X) > 18 || Math.Abs((long)mob.Y - Y) > 18) return;
++                if (!NativeMonsterSpawnEligible(mob)) return;
+                 var frame = SpawnPlayerPacket.EncodeNativeMonster(SpawnPlayerPacket.Create(mob));
+                 if (frame == null) { TraceNativeEntity("encode_rejected", 10014, 0); return; }
+-                if (SendWire(frame))
++                if (!NativeMonsterSpawnEligible(mob) || _screenMonster.Contains(id)) return;
++                if (SendWire(frame) && NativeMonsterSpawnEligible(mob))
+                 {
+-                    _screenMonster.Add(id);
++                    if (!_screenMonster.Contains(id)) _screenMonster.Add(id);
+                     if (HasNativeMonsterSpawn(mob)) RegisterMonsterTarget(mob);
+                 }
+                 return;
+@@ -1190,6 +1197,28 @@ namespace Albetros.Game
+                 }
+             }
+         }
++        // Detach while Map still identifies the old map; no old-map packet is sent.
++        private void DetachNativeMonsterTracking()
++        {
++            if (!UsesNative5987Game) return;
++            foreach (var id in _screenMonster.Values)
++                DetachNativeMonsterTarget(id);
++        }
++
++        private void DetachNativeMonsterTarget(uint entityId)
++        {
++            _screenMonster.Remove(entityId);
++            var mob = Map == null ? null : Map.Search(entityId) as Monster;
++            if (mob == null) return;
++            mob.Targets.Remove(UID);
++            if (mob.Targets.Count == 0)
++            {
++                mob.ActiveTarget = 0;
++                // The monster worker owns pending corpse cleanup and respawn.
++                if (mob.Alive) Kernel.ActiveMonsters.Remove(mob);
++            }
++        }
++
+         public void RemoveFromScreenMobList(uint entityId)
+         {
+             var msg = DataPacket.Create(entityId, DataAction.RemoveEntity, 0, 0, 0, 0, 0, 0);
+@@ -1197,18 +1226,7 @@ namespace Albetros.Game
+ 
+             if (UsesNative5987Game)
+             {
+-                _screenMonster.Remove(entityId);
+-                var mob = Map == null ? null : Map.Search(entityId) as Monster;
+-                if (mob != null)
+-                {
+-                    mob.Targets.Remove(UID);
+-                    if (mob.Targets.Count == 0)
+-                    {
+-                        mob.ActiveTarget = 0;
+-                        // The monster worker owns pending corpse cleanup and respawn.
+-                        if (mob.Alive) Kernel.ActiveMonsters.Remove(mob);
+-                    }
+-                }
++                DetachNativeMonsterTarget(entityId);
+                 return;
+             }
+             foreach (var id in _screenMonster.Values)
+@@ -4611,6 +4629,7 @@ namespace Albetros.Game
+                         Data5 = 0,
+                     });
+                     Map.Remove(this, true);
++                    DetachNativeMonsterTracking();
+                     MapID = map;
+                     X = x;
+                     Y = y;
+@@ -4679,6 +4698,7 @@ namespace Albetros.Game
+                         Data5 = 0,
+                     });
+                     if (!Map.Remove(this, true) && positionCommitted) return false;
++                    DetachNativeMonsterTracking();
+                     MapID = map;
+                     X = x;
+                     Y = y;

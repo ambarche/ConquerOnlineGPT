@@ -1,0 +1,108 @@
+{
+  "date": "2026-12-07",
+  "parent": "05c0a22ac8a1fdd65802d98208cb1c79a161aa1d",
+  "parallelMain": "ddd971eef299ffba74c0a8fc96bb240a192318d6",
+  "scope": "LOCAL_SOURCE_REVIEW_OVERLAY_ONLY",
+  "qaId": "MOB-07",
+  "localRoot": "D:\\CQ GPT\\Albetros-Validation\\Native5987-Mob07VisibilityReview-20261207",
+  "sourceReview": {
+    "pids": [
+      6968,
+      18072,
+      25568,
+      28952,
+      30376,
+      28184
+    ],
+    "findings": [
+      "Map.Insert player path lines116–120 and monster path156–175 call void Send instead of tracked native spawn, before Objects.Add at210. Successful raw publication does not record UID/target, permitting subsequent normal scan to republish.",
+      "Player.UpdateBroadcastSet clearSet lines795–802 clears monster IDs without detaching targets. ChangeMapCore lines4681–4688 and GotoDynamicMap lines4613–4619 switch map after removal without retiring old monster UID/target links; Map.Remove(player,true) removes other players' entity tracking but not departing player's monster tracking.",
+      "Monster.Revive lines318/328–329 uses general SendToScreen for removal/spawn/followup. General broadcast tracks previously unseen relative movement only, not explicit respawn spawn. Old-position removal does not invalidate native tracking; raw new spawn can be untracked.",
+      "Player.AddToScreenMobList native path already uses native encoder and SendWire bool, but after send records ID without rechecking session/map/position readiness. HasNativeMonsterSpawn did not include exchange or dead flag checks."
+    ]
+  },
+  "changes": [
+    "Map.Insert: native monster publication moved behind Objects.Add, routes through existing AddToScreenMobList; no raw native spawn in either insertion branch. Legacy sends and other object types unchanged. Catch logs publication exception independently of insertion result.",
+    "Player: explicit refresh retires tracked native monsters through existing removal before republishing; old-map tracking detached before MapID/position changes in ChangeMapCore and GotoDynamicMap. Shared detach preserves already scheduled dead monsters and living targetless removal. Existing paid-position failure condition preserved.",
+    "Player: shared native spawn eligibility includes exchange, dead flag, login, session, connection, map reference and existing distance; checks before/after encoder and after successful SendWire; duplicate UID guard before send and add.",
+    "Monster: explicit Remove/Spawn/Followup phases in existing broadcast implementation. Native old-position removal detaches tracking before health restore; native spawn uses existing tracked route at new location; followup only if tracked and eligible. General movement and legacy broadcast behavior retained; no new wire layouts."
+  ],
+  "files": [
+    {
+      "path": "Map.cs",
+      "before": "5EE5D47DB83F571E913943317EF271A7EE91CCE3D8091A823ECE636E6AD7EC5B",
+      "after": "1A03552BB46CB06B452757E67372129B1C8FC92665A1128C4869B0EA50258EB0",
+      "bytes": 13436
+    },
+    {
+      "path": "Objects/Player.cs",
+      "before": "E073DA249A1E4DF2A2DC6CB1C31477DFE29C8E2756ACDE281F100DD6AD11DF3F",
+      "after": "A83F399046E1AA54DE3423004C5D1D0782A041C537CD0B61B3CF695E77FB2FFC",
+      "bytes": 215883
+    },
+    {
+      "path": "Objects/Monster.cs",
+      "before": "E93E23480BF8F475F90403465CAD8BB1B6236F7C04937D7BB8F8B330C4CCDBA2",
+      "after": "70AACF3919176D9D5FB4D013E52000159EEF8F877C988D26C76FBAD8238AAFFD",
+      "bytes": 25535
+    },
+    {
+      "path": "Packet/PacketHandler.cs",
+      "before": "F424DDD2DB5BE4B64B3F985ADA60904C2F8993201C974F67017E84B01141E543",
+      "after": "F424DDD2DB5BE4B64B3F985ADA60904C2F8993201C974F67017E84B01141E543",
+      "bytes": 221747
+    },
+    {
+      "path": "Handlers/Attack/Handler.cs",
+      "before": "F84042C14612BCAFFC8CF04D20258E684D38FD26F4FA9D57DCC38BABD4AE2405",
+      "after": "F84042C14612BCAFFC8CF04D20258E684D38FD26F4FA9D57DCC38BABD4AE2405",
+      "bytes": 127129
+    }
+  ],
+  "verification": {
+    "creationPid": 29812,
+    "sourcePins": "5/5 MATCH before and after",
+    "reversibleReplacements": 14,
+    "localReadback": "10/10 MATCH",
+    "patchPid": 30552,
+    "patch": {
+      "sha256": "9BD790DFCC92EB58408EBF8A59F1F5CF41552CEA8EFB23B956D98E2F9808984E",
+      "bytes": 11680,
+      "insertions": 95,
+      "deletions": 27,
+      "gitApplyCheck": "PASS",
+      "scratchApply": "PASS",
+      "scratchHashes": "5/5 MATCH"
+    }
+  },
+  "limitations": [
+    "Sequential bypass paths addressed, not an exactly-once protocol. No concurrency serialization, delivery acknowledgement or guaranteed removal completion. Eligibility checks point-in-time, race and partial-write behavior remain unqualified.",
+    "Explicit refresh now sends removal before re-spawn; this changes native wire sequence using existing removal/spawn contracts; client behavior and bandwidth impact UNVERIFIED. Old-map detach is server-side only after existing map removal; no claim client cleared old entities. Does not alter map transfer failure semantics or repair other screen categories.",
+    "Map.Insert publishes native monster after map membership; external global registry registration order and duplicate UID, disconnected observer, permanent deletion, target selection, and actual ThreadSafeList synchronization remain unqualified. No new locks. Existing raw general spawn callers outside reviewed routes not exhaustively qualified.",
+    "Historical MOB-07 no-damage cause remains UNVERIFIED; no playable progress claim. Previous MOB-07 26-case fixture pinned to older method bodies, historical NOT_RUN; must rebase before evaluating new overlay. CHAT-06 fixture's HasNative/other routing coverage not a proof of new visibility behavior. No build or runtime."
+  ],
+  "execution": {
+    "sourceChanges": 3,
+    "compile": "NOT_RUN",
+    "runtime": "NOT_RUN",
+    "deployment": false,
+    "ciDispatch": false,
+    "gateBypass": false
+  },
+  "qa": {
+    "oldAttempted": 20,
+    "oldPass": 11,
+    "oldFail": 9,
+    "candidateQualified": 0,
+    "canonical": 250,
+    "gmQualified": 0,
+    "mob07": "FAIL / DEFERRED_TO_NEW_BUILD / RETEST_ON_NEW_BUILD",
+    "mob07Fixture": "26 NOT_RUN / historical extraction needs rebase",
+    "interact1022": "68 NOT_RUN",
+    "chat06": "42 NOT_RUN",
+    "combatDiagnostic": "11 NOT_RUN",
+    "key01": "DEFERRED",
+    "ea04": "DEFERRED"
+  },
+  "next": "Rebase existing 26-case MOB-07 fixture to exact current methods; add bounded source-only coverage for map insertion tracking, old-map detach, explicit refresh, native respawn phases, encoder/transport rejection and sequential repeat suppression. No compilation or execution until independently authorized gates."
+}
