@@ -30,7 +30,7 @@ function Get-EA04R2PreflightObservation {
   # Exact observed capability identity, directory traverse + synchronize only.
   $sha=[Security.Cryptography.SHA256]::Create()
   try{$digest=([BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($ace.SecurityIdentifier.Value)))).Replace('-','')}finally{$sha.Dispose()}
-  return ($digest -ceq '062A3E664E48C4762C0C808332735B1BCD9C1132EBBACECF34F5C157576262E4')
+  return ($digest -ceq 'AEF4B7618041FC41C1F74D0BCE8E898C23EA728717369AE3894085F6C2B23AC5')
  }
  function Private([string]$path,[bool]$directory,[bool]$profileRoot=$false){
   Require (!$profileRoot -or ($directory -and $path -ieq $profile)) 'PROFILE_ACE_SCOPE'
