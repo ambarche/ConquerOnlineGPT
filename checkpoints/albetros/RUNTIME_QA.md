@@ -1475,3 +1475,13 @@ No runtime test IDs added or modified; current two-phase QA policy and all histo
 - Old QA unchanged: 20 attempted, 11 PASS/9 FAIL; CHAT-06/KEY-01/MOB-07 FAIL / DEFERRED_TO_NEW_BUILD / RETEST_ON_NEW_BUILD. Candidate 0/250; GM 0/6; no completed cases rerun, no new QA IDs. Patch checks are not gameplay PASS. Next P0 review exact diff and qualify bounded isolated diagnostic harness under separately approved unchanged trust/rights/containment gates.
 
 [Review patch](2026-12-07/CombatDiagnostic.review.patch) · [Implementation receipt](2026-12-07/CombatDiagnosticImplementation.review.json)
+
+
+## Isolated Combat Diagnostic Harness Review — Native5987 (2026-12-07)
+
+- Resumed 2eeb18140661c80666186635a1f067e1239a9f2e; exact prior diagnostic patch and review-owner hashes match. Authored standalone C# harness and verbatim helper extraction with minimal synthetic Entity/Player/Monster doubles; no game DLL, client, socket, database or live packet dispatch. Raw source blobs verified 2/2; both source artifacts and review receipt committed; no compile or execution.
+- Eight synthetic scenarios NOT_RUN: inactive, six-stage correlation/value checks, nested scopes, 32-frame cap (40 attempts/8 skipped), 1024-event cap (1101 attempts/77 dropped), four parallel workers (32 frames/128 events), stop/drain/rearm, actual monotonic 60s deadline with bounded wait. These are fixture expectations, not results or new QA IDs.
+- Static lifecycle findings: End lacks owner-thread/current-scope/once guard (P0); Stop is detach, not admission/counter drain barrier and racing Mark may publish before scope exits (P0). Deadline is a check boundary, explicit Stop needed; attempt counters exceed storage caps and loss accounting incomplete; thread-local correlation excludes queued/async work. No strict global event ordering or atomic HP/render claim. Review harness uses same-thread LIFO finally, bounded joins, drain probes; no real activation route. Lifecycle hardening needed before real diagnostic activation.
+- Preserved 20 attempted, 11 PASS/9 FAIL; CHAT-06/KEY-01/MOB-07 remain FAIL / DEFERRED_TO_NEW_BUILD / RETEST_ON_NEW_BUILD; candidate0/250, GM0/6. No old tests repeated, no active/staged code edits, no build, runtime, deployment or DB/security changes. Next P0 lifecycle hardening review for End and Stop/admission drain; separate explicit qualification required before synthetic build/run, no trust gate bypass.
+
+[Harness review](2026-12-07/isolated-combat-harness/HarnessReview.receipt.json)

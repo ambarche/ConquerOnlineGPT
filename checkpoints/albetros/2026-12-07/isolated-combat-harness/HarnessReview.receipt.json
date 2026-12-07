@@ -1,0 +1,115 @@
+{
+  "scope": "REVIEW_ONLY",
+  "baseline": "2eeb18140661c80666186635a1f067e1239a9f2e",
+  "patchSha256": "C4C982B23486091A05C1584C6FCA7BE37AA150A8C2F3AA17C1DEA546AB25E804",
+  "reviewOwnerSha256": "0863829ACAF72A6E06040BCF2313D440CC8EDE6BE56CA372815F7277373DA094",
+  "artifacts": [
+    {
+      "name": "CombatDiagnosticHarness.review.cs",
+      "bytes": 13560,
+      "sha256": "021E52ADFC8C62C0BF4B38F3B50F5698A3FBE7574B33705B6FF4FB177E72DA65",
+      "blob": "a88fb1af4b6168213e52c8a01a679cf9aad87a3f"
+    },
+    {
+      "name": "CombatDiagnostic.extract.review.cs",
+      "bytes": 7018,
+      "sha256": "BA67F91FD37FC2652D36C3BDE1210A9E514EB5AF1FC2B36B671E2EA627D53F98",
+      "blob": "c67d4836cfb640ff2761195131c7aea4c1d24cc3"
+    }
+  ],
+  "extraction": "Exact CombatDiagnostic class from pinned review-after Handler.cs, wrapped with using System, using System.Collections.Generic, and Albetros.Game namespace. No legacy game source copied beyond authored helper. Compile only these two files in a future separately authorized standalone fixture, never include in Game project; stub Entity/Player/Monster and inert common-header input only.",
+  "cases": [
+    {
+      "name": "Inactive",
+      "expected": "Default off; reject null/legacy/other actor/short or unrelated header; one active run; no active snapshot",
+      "status": "NOT_RUN"
+    },
+    {
+      "name": "CorrelationAndValues",
+      "expected": "Eight synthetic events, all six stages, one correlation, selected actor/recipient, HP sample and exception-type-only",
+      "status": "NOT_RUN"
+    },
+    {
+      "name": "Nested",
+      "expected": "Two levels suppressed and outer restored",
+      "status": "NOT_RUN"
+    },
+    {
+      "name": "FrameLimit",
+      "expected": "40 attempts: 32 admitted, 8 skipped",
+      "status": "NOT_RUN"
+    },
+    {
+      "name": "EventLimit",
+      "expected": "1101 write attempts: 1024 stored, 77 dropped",
+      "status": "NOT_RUN"
+    },
+    {
+      "name": "Parallel",
+      "expected": "Four workers x eight frames x four events: 32 unique scopes, 128 events",
+      "status": "NOT_RUN"
+    },
+    {
+      "name": "StopDrainAndRearm",
+      "expected": "Held scope prevents snapshot; stale stop cannot clear next run; join then inspect old/new",
+      "status": "NOT_RUN"
+    },
+    {
+      "name": "Deadline",
+      "expected": "Actual monotonic 60s deadline, 65s bounded wait; reject new admission and mark; explicit Stop required",
+      "status": "NOT_RUN"
+    }
+  ],
+  "risks": [
+    {
+      "priority": "P0",
+      "finding": "End has no owner-thread/current-scope/once guard: cross-thread, duplicate or out-of-order End can decrement InFlight incorrectly or corrupt thread-local scope; supported harness uses paired same-thread LIFO finally only.",
+      "disposition": "Review lifecycle hardening before any real diagnostic activation."
+    },
+    {
+      "priority": "P0",
+      "finding": "Stop detaches active run but does not wait for admitted workers; a Begin that read active before Stop can increment InFlight and recheck later. Snapshot is a drain probe, not a stable admission/counter barrier. Mark racing Stop can publish after detach while the scope is still in flight.",
+      "disposition": "Join all owned workers before final receipt; review admission/stop linearization before real harness."
+    },
+    {
+      "priority": "P1",
+      "finding": "Deadline checked before allocation/timestamp; already-started Mark may finish across deadline. Deadline never disarms active automatically.",
+      "disposition": "Treat cutoff as admission/check boundary, not strict event timestamp ceiling; explicit Stop."
+    },
+    {
+      "priority": "P1",
+      "finding": "Frame and write attempt counters can exceed limits; dropped/skipped counts are not a total trace-loss metric; integer overflow is theoretically possible under extreme use.",
+      "disposition": "Bound fixture workload; review saturation and loss reporting before real activation."
+    },
+    {
+      "priority": "P1",
+      "finding": "Scope is thread-local; no async or queued attack correlation, and synthetic HP/TX do not prove gameplay or protocol compatibility. Slot order is not global timestamp order.",
+      "disposition": "Validate within correlation, allow TX before APPLY, never infer missing traffic or render from this fixture."
+    }
+  ],
+  "verification": {
+    "sourceHash": "MATCH",
+    "rawArtifactBlobHashes": "2/2 MATCH",
+    "staticReview": "completed",
+    "compile": "NOT_RUN",
+    "execution": "NOT_RUN",
+    "gameRuntime": "NOT_RUN",
+    "priorTestsRepeated": 0
+  },
+  "qa": {
+    "pass": 11,
+    "fail": 9,
+    "attempted": 20,
+    "candidateQualified": 0,
+    "canonical": 250,
+    "gmQualified": 0,
+    "deferred": [
+      "CHAT-06",
+      "KEY-01",
+      "MOB-07"
+    ],
+    "newStableGameplayIds": 0
+  },
+  "trustGates": "UNCHANGED",
+  "next": "Review lifecycle hardening delta for owner-thread/once/LIFO End and stop/admission drain semantics; separately approve synthetic compile/run only after applicable gates. No real-game activation."
+}
