@@ -1,0 +1,1077 @@
+diff --git a/Handlers/Attack/Handler.cs b/Handlers/Attack/Handler.cs
+index 9fe6a07..bbcd846 100644
+--- a/Handlers/Attack/Handler.cs
++++ b/Handlers/Attack/Handler.cs
+@@ -10,6 +10,237 @@ using Albetros.Game.Managers;
+ 
+ namespace Albetros.Game
+ {
++    // Review-only observational instrumentation. No production activation route.
++    internal static class CombatDiagnostic
++    {
++        internal const int MaxFrames = 32;
++        internal const int MaxEvents = 1024;
++        private const int StoppedBit = 1 << 30;
++        private const int LeaseMask = StoppedBit - 1;
++        private const int MaxLeases = 1024;
++
++        internal sealed class TraceEvent
++        {
++            internal readonly int Correlation;
++            internal readonly long Tick;
++            internal readonly string Stage, Reason;
++            internal readonly long A, B;
++            internal TraceEvent(int correlation, long tick, string stage, string reason, long a, long b)
++            { Correlation = correlation; Tick = tick; Stage = stage; Reason = reason; A = a; B = b; }
++        }
++        internal sealed class Run
++        {
++            internal readonly Player Actor;
++            internal readonly long Deadline;
++            internal readonly TraceEvent[] Events = new TraceEvent[MaxEvents];
++            // One atomic word: closed admission bit + outstanding admission/scope leases.
++            internal int State;
++            internal int Frames, Written, Dropped, Skipped;
++            internal int InFlight { get { return System.Threading.Volatile.Read(ref State) & LeaseMask; } }
++            internal Run(Player actor)
++            {
++                Actor = actor;
++                Deadline = System.Diagnostics.Stopwatch.GetTimestamp() +
++                    60L * System.Diagnostics.Stopwatch.Frequency;
++            }
++        }
++        internal sealed class Scope
++        {
++            internal readonly Run Owner;
++            internal readonly int Correlation;
++            internal readonly Scope Previous;
++            internal readonly System.Threading.Thread OwnerThread;
++            internal bool Closed, HasHeader;
++            internal Scope(Run owner, int correlation, Scope previous)
++            {
++                Owner = owner; Correlation = correlation; Previous = previous;
++                OwnerThread = System.Threading.Thread.CurrentThread;
++            }
++        }
++        private static Run active;
++        [ThreadStatic] private static Scope current;
++
++        private static bool IsStopped(Run run)
++        { return (System.Threading.Volatile.Read(ref run.State) & StoppedBit) != 0; }
++
++        private static bool IsDrained(Run run)
++        { return System.Threading.Volatile.Read(ref run.State) == StoppedBit; }
++
++        // No locks, sleeps or waits in these diagnostic hooks. CAS loops are lock-free, not wait-free.
++        private static bool Acquire(Run run)
++        {
++            for (;;)
++            {
++                int state = System.Threading.Volatile.Read(ref run.State);
++                if ((state & StoppedBit) != 0 || (state & LeaseMask) >= MaxLeases) return false;
++                if (System.Threading.Interlocked.CompareExchange(ref run.State, state + 1, state) == state)
++                    return true;
++            }
++        }
++        private static void Release(Run run)
++        {
++            // Exactly one release for each acquired lease. Stop preserves the lease bits.
++            if (System.Threading.Interlocked.Decrement(ref run.State) == StoppedBit)
++                RetireIfDrained(run);
++        }
++        private static void RetireIfDrained(Run run)
++        {
++            if (IsDrained(run)) System.Threading.Interlocked.CompareExchange(ref active, null, run);
++        }
++        private static int Reserve(ref int counter, int cap)
++        {
++            for (;;)
++            {
++                int before = System.Threading.Volatile.Read(ref counter);
++                if (before >= cap) return -1;
++                if (System.Threading.Interlocked.CompareExchange(ref counter, before + 1, before) == before)
++                    return before;
++            }
++        }
++        private static void CountLoss(ref int counter)
++        { Reserve(ref counter, Int32.MaxValue); }
++
++        // Deliberately no production call sites. A stopped run remains reserved until drained.
++        internal static Run Arm(Player actor)
++        {
++            if (actor == null || !actor.UsesNative5987Game) return null;
++            var previous = System.Threading.Volatile.Read(ref active);
++            if (previous != null && !IsDrained(previous)) return null;
++            var run = new Run(actor);
++            return Object.ReferenceEquals(System.Threading.Interlocked.CompareExchange(ref active, run, previous), previous)
++                ? run : null;
++        }
++        internal static void Stop(Run run)
++        {
++            if (run == null) return;
++            for (;;)
++            {
++                int state = System.Threading.Volatile.Read(ref run.State);
++                if ((state & StoppedBit) != 0 ||
++                    System.Threading.Interlocked.CompareExchange(ref run.State, state | StoppedBit, state) == state)
++                { RetireIfDrained(run); return; }
++            }
++        }
++        // No new leases or publications can follow a stopped-and-drained state.
++        // The control caller may poll; never wait on a game thread.
++        internal static TraceEvent[] Snapshot(Run run)
++        {
++            if (run == null || !IsDrained(run)) return null;
++            var result = new List<TraceEvent>();
++            int count = System.Threading.Volatile.Read(ref run.Written);
++            for (int i = 0; i < count; i++)
++            {
++                var entry = System.Threading.Volatile.Read(ref run.Events[i]);
++                if (entry != null) result.Add(entry);
++            }
++            return result.ToArray();
++        }
++        internal static Scope Begin(Player actor, byte[] frame)
++        {
++            Run run = null;
++            bool lease = false;
++            try
++            {
++                if (current != null)
++                {
++                    var suspended = new Scope(null, 0, current);
++                    current = suspended;
++                    return suspended;
++                }
++                run = System.Threading.Volatile.Read(ref active);
++                if (run == null || !Object.ReferenceEquals(run.Actor, actor) ||
++                    System.Diagnostics.Stopwatch.GetTimestamp() >= run.Deadline || !IsInteract(frame))
++                    return null;
++                if (!Acquire(run)) return null;
++                lease = true;
++                long tick = System.Diagnostics.Stopwatch.GetTimestamp();
++                if (IsStopped(run) || tick >= run.Deadline) return null;
++                int slot = Reserve(ref run.Frames, MaxFrames);
++                if (slot < 0) { CountLoss(ref run.Skipped); return null; }
++                var scope = new Scope(run, slot + 1, null);
++                scope.HasHeader = Publish(run, scope.Correlation, tick, "RX", "header_observed",
++                    BitConverter.ToUInt16(frame, 0), frame.Length);
++                current = scope;
++                lease = false; // ownership transferred to scope
++                return scope;
++            }
++            catch
++            {
++                if (lease) CountLoss(ref run.Skipped);
++                return null;
++            }
++            finally { if (lease) Release(run); }
++        }
++        internal static void End(Scope scope)
++        {
++            // Invalid closure must not mutate either thread's scope or the run counter.
++            if (scope == null || !Object.ReferenceEquals(scope.OwnerThread, System.Threading.Thread.CurrentThread) ||
++                !Object.ReferenceEquals(current, scope) || scope.Closed) return;
++            scope.Closed = true;
++            current = scope.Previous;
++            if (scope.Owner != null) Release(scope.Owner);
++        }
++        private static bool IsInteract(byte[] frame)
++        {
++            // Existing common header only. No Native5987 payload fields decoded.
++            return frame != null && frame.Length >= 4 && BitConverter.ToUInt16(frame, 2) == 1022;
++        }
++        // Caller holds a scope/admission lease. Pre-stop observations may finish publishing
++        // while draining, but never after Snapshot becomes available.
++        private static bool Publish(Run run, int correlation, long tick, string stage, string reason, long a, long b)
++        {
++            try
++            {
++                if (System.Threading.Volatile.Read(ref run.Written) >= MaxEvents)
++                { CountLoss(ref run.Dropped); return false; }
++                var entry = new TraceEvent(correlation, tick, stage, reason, a, b);
++                int slot = Reserve(ref run.Written, MaxEvents);
++                if (slot < 0) { CountLoss(ref run.Dropped); return false; }
++                System.Threading.Volatile.Write(ref run.Events[slot], entry);
++                return true;
++            }
++            catch { CountLoss(ref run.Dropped); return false; }
++        }
++        internal static void Mark(string stage, string reason, long a = 0, long b = 0)
++        {
++            try
++            {
++                var scope = current;
++                if (scope == null || scope.Owner == null || scope.Closed) return;
++                var run = scope.Owner;
++                long tick = System.Diagnostics.Stopwatch.GetTimestamp();
++                if (IsStopped(run) || tick >= run.Deadline) return;
++                // If the initial RX event was lost, do not publish an orphan correlation.
++                if (!scope.HasHeader) { CountLoss(ref run.Dropped); return; }
++                Publish(run, scope.Correlation, tick, stage, reason, a, b);
++            }
++            catch { } // Telemetry must never change a gameplay outcome.
++        }
++        internal static void Fault(string stage, Exception error)
++        {
++            try { if (current != null) Mark(stage, "exception:" + error.GetType().Name); }
++            catch { }
++        }
++        internal static void Health(Entity actor, Entity target, string reason, uint damage)
++        {
++            try
++            {
++                if (current != null && current.Owner != null && Object.ReferenceEquals(current.Owner.Actor, actor) && target is Monster)
++                    Mark("APPLY", reason, target.Health, damage);
++            }
++            catch { }
++        }
++        internal static void Wire(Player recipient, byte[] frame, string reason, int sent = -1)
++        {
++            try
++            {
++                if (current != null && current.Owner != null && Object.ReferenceEquals(current.Owner.Actor, recipient) && IsInteract(frame))
++                    Mark("TX", reason, frame.Length, sent);
++            }
++            catch { }
++        }
++    }
++
+     public static class AttackProcessor
+     {
+         #region Process Packet
+@@ -20,10 +251,11 @@ namespace Albetros.Game
+                 if (user is Player)
+                 {     
+                     if (user.ContainsFlag2(Effect2.CaryingFlag))
+-                        return;
++                    { CombatDiagnostic.Mark("VALIDATE", "carrying_flag"); return; }
+                     Player role = user as Player;
+                     if (role.NextAttack > DateTime.Now)
+                     {
++                        CombatDiagnostic.Mark("VALIDATE", "cooldown_queued");
+                         role.AttackPacket = packet;
+                         return;
+                     }    
+@@ -34,11 +266,12 @@ namespace Albetros.Game
+                             case TournamentType.FreezeTourny:
+                             case TournamentType.Infection:
+                                 if (packet.Action != InteractAction.MagicAttack)//skill only. 
+-                                    return;
++                                    { CombatDiagnostic.Mark("VALIDATE", "tournament_skill_only"); return; }
+                                 //Only linear
+                                 if (!Kernel.LineSkills.Contains(packet.MagicType))
+                                 {
+                                     user.Send(new Packet.TalkPacket("Only linear skills such as fb/ss are allowed in this tournament!"));
++                                    CombatDiagnostic.Mark("VALIDATE", "tournament_line_skill_required");
+                                     return;
+                                 }
+                                 break;
+@@ -46,25 +279,28 @@ namespace Albetros.Game
+                     }
+                     //No attacking before arena match starts
+                     if (role.QualifierMatch != null && DateTime.Now < role.QualifierMatch.StartedAt.AddSeconds(11))
+-                        return;
++                        { CombatDiagnostic.Mark("VALIDATE", "arena_not_started"); return; }
+                     if(role.Tournament == TournamentType.SkillTournament)
+                         if (packet.MagicType == 1045 || packet.MagicType == 1046 || packet.MagicType == 11005 || packet.MagicType == 11000)
+-                            return;
++                            { CombatDiagnostic.Mark("VALIDATE", "skill_tournament_restriction"); return; }
+                 }
+                 switch (packet.Action)
+                 {
+                     case InteractAction.Attack:
++                        CombatDiagnostic.Mark("DECODE", "legacy_melee_branch_unverified");
+                         ProcessMeleeAttack(packet, user);
+                         break;
+                     case InteractAction.MagicAttack:                       
++                        CombatDiagnostic.Mark("DECODE", "legacy_magic_branch_out_of_scope");
+                         ProcessMagicAttack(packet, user);
+                         break;
+                     case InteractAction.Shoot:
++                        CombatDiagnostic.Mark("DECODE", "legacy_archer_branch_out_of_scope");
+                         ProcessArcherAttack(packet, user);
+                         break;
+                 }
+             }
+-            catch { }
++            catch { CombatDiagnostic.Mark("VALIDATE", "existing_catch"); }
+         }
+         #endregion        
+         #region Process Magic
+@@ -1389,10 +1625,11 @@ namespace Albetros.Game
+                 ushort wep2Type = 0;
+ 
+                 if (user.ContainsFlag1(Effect1.Vortex))
+-                    return;
++                    { CombatDiagnostic.Mark("VALIDATE", "vortex"); return; }
+                 var targ = user.Map.Search<Entity>(packet.TargetId);
+                 if (targ == null)
+                 {
++                    CombatDiagnostic.Mark("VALIDATE", "target_not_found");
+                     if (user is Player)
+                         (user as Player).AttackPacket = null;
+                     return;
+@@ -1400,20 +1637,22 @@ namespace Albetros.Game
+                 //speed checks
+                 if (!targ.Alive)
+                 {
++                    CombatDiagnostic.Mark("VALIDATE", "target_dead");
+                     if (user is Player)
+                         (user as Player).AttackPacket = null;
+                     return;
+                 }
+                 if (targ.ContainsFlag1(Effect1.Fly))
+-                    return;
++                    { CombatDiagnostic.Mark("VALIDATE", "target_flying"); return; }
+                 if (!ValidTarget(user, targ))
+                 {
++                    CombatDiagnostic.Mark("VALIDATE", "valid_target_rejected");
+                     if (user is Player)
+                         (user as Player).AttackPacket = null;
+                     return;
+                 }
+                 if (Environment.TickCount - targ.LastJump < 400)
+-                    return;
++                    { CombatDiagnostic.Mark("VALIDATE", "recent_target_jump"); return; }
+                 var dist = 2;
+                 uint dmg = 0;
+                 if (user is Player)
+@@ -1430,7 +1669,7 @@ namespace Albetros.Game
+                         //move us to target. Then attack
+                     }
+                     if (Calculations.Movement.Distance(user, targ) > dist)
+-                    { attacker.AttackPacket = null; return; }     
++                    { CombatDiagnostic.Mark("VALIDATE", "out_of_range"); attacker.AttackPacket = null; return; }
+                     #region Right
+                     if (attacker.Equipment.WeaponR != null)
+                     {
+@@ -1449,6 +1688,7 @@ namespace Albetros.Game
+                                     packet.MagicType = spell.ID;
+                                     packet.MagicLevel = spell.Level;
+                                     packet.Action = Core.Enum.InteractAction.MagicAttack;
++                                    CombatDiagnostic.Mark("VALIDATE", "weapon_proc_magic_out_of_scope");
+                                     ProcessMagicAttack(packet, user);
+                                     return;
+                                 }
+@@ -1473,6 +1713,7 @@ namespace Albetros.Game
+                                     packet.MagicType = spell.ID;
+                                     packet.MagicLevel = spell.Level;
+                                     packet.Action = Core.Enum.InteractAction.MagicAttack;
++                                    CombatDiagnostic.Mark("VALIDATE", "weapon_proc_magic_out_of_scope");
+                                     ProcessMagicAttack(packet, user);
+                                     return;
+                                 }
+@@ -1487,24 +1728,31 @@ namespace Albetros.Game
+                         return;
+                     //handle monster skills!
+                 }
++                CombatDiagnostic.Mark("VALIDATE", targ is Monster ? "monster_melee_reached_formula" : "nonmonster_out_of_scope");
+                 dmg = (uint)Calculations.Damage.MeleeDamage(user, targ);
++                CombatDiagnostic.Mark("CALC", "formula_damage", dmg);
+                 if (Calculations.Damage.PercentSuccess(user.CriticalChance))
+                 {
+                     dmg = Common.MulDiv(dmg, 150, 100);
+                     packet.ActivationType = 4;
+                 }
++                CombatDiagnostic.Mark("CALC", "after_critical", dmg);
+ 
+                 if (!AccuracyCheck(user, targ))              
+                 {
++                    CombatDiagnostic.Mark("VALIDATE", "accuracy_miss");
+                     packet.Action = InteractAction.Attack;
+                     dmg = 0;
+                     packet.ActivationType = 0;
+                 }
++                CombatDiagnostic.Mark("CALC", "after_accuracy", dmg);
+                 packet.Effect = dmg;
+                 if (user.ContainsFlag1(Effect1.FatalStrike))
+                     packet.Action = InteractAction.FatalStrike;
+                
++                CombatDiagnostic.Mark("TX", "melee_broadcast_begin");
+                 targ.SendToScreen(packet, true);
++                CombatDiagnostic.Mark("TX", "melee_broadcast_returned");
+ 
+                 #region Player Rates/Attack lockon
+                 if (user is Player)
+@@ -1565,18 +1813,20 @@ namespace Albetros.Game
+                                     (targ as Player).SkillExp(6003, 100);
+                                 targ.LastCounter = DateTime.Now;
+                             }
++                            CombatDiagnostic.Mark("VALIDATE", "counterkill_branch_return");
+                             return;
+                         }
+                     }
+                 }
+-                catch { }
++                catch { CombatDiagnostic.Mark("VALIDATE", "existing_catch"); }
+                 #endregion
+ 
+                 if (dmg > 0)
+-                    DealDamage(packet, user, targ, dmg);  
++                    DealDamage(packet, user, targ, dmg);
++                else CombatDiagnostic.Mark("APPLY", "zero_damage_no_apply");
+                 return;
+             }
+-            catch (Exception P) { Console.WriteLine(P); }
++            catch (Exception P) { CombatDiagnostic.Fault("APPLY", P); Console.WriteLine(P); }
+         }
+         #endregion 
+         #region Execute Damage
+@@ -1584,11 +1834,13 @@ namespace Albetros.Game
+         {
+             try
+             {
++                CombatDiagnostic.Health(attacker, attacked, "entry_hp", damage);
+                 if (!attacked.Alive)
+-                    return;
++                    { CombatDiagnostic.Mark("APPLY", "target_no_longer_alive"); return; }
+                 if (attacked.Health > damage)
+                 {
+                     attacked.Health -= (ushort)damage;
++                    CombatDiagnostic.Health(attacker, attacked, "nonlethal_hp_after", damage);
+                     if (attacker is Player)
+                     {
+                         Player role = attacker as Player;
+@@ -1888,7 +2140,9 @@ namespace Albetros.Game
+                         }
+                     }
+                     attacked.Health = 0;
++                    CombatDiagnostic.Health(attacker, attacked, "lethal_hp_after", damage);
+                     attacked.Kill(attacker);
++                    CombatDiagnostic.Health(attacker, attacked, "kill_returned_hp", damage);
+                     Packet.InteractPacket killpack = new Packet.InteractPacket
+                     {
+                         Action = InteractAction.Kill,
+@@ -1929,7 +2183,7 @@ namespace Albetros.Game
+                     }
+                 }
+             }
+-            catch { }
++            catch { CombatDiagnostic.Mark("APPLY", "existing_catch"); }
+         }
+         #endregion
+         #region Target Checks
+diff --git a/Map.cs b/Map.cs
+index 83a6e90..53f075c 100644
+--- a/Map.cs
++++ b/Map.cs
+@@ -110,13 +110,14 @@ namespace Albetros.Game
+                             else if (target is Npc)
+                             {
+                                 var role = target as Npc;
+-                                if (role != null && (!sender.UsesNative5987Game || sender.FinishedLogin))
++                                if (role != null && !sender.UsesNative5987Game)
+                                 { sender.Send(Packet.SpawnNpc.Create(role)); }
+                             }
+                             else if (target is Monster)
+                             {
+                                 var role = target as Monster;
+-                                if ((!sender.UsesNative5987Game || sender.FinishedLogin) && !role.ContainsFlag1(Core.Enum.Effect1.Dead))
++                                // Native monsters are published after map insertion through tracked spawn.
++                                if (!sender.UsesNative5987Game && !role.ContainsFlag1(Core.Enum.Effect1.Dead))
+                                     sender.Send(Packet.SpawnPlayerPacket.Create(role));
+                             }
+                             else if (target is GroundItem)
+@@ -148,7 +149,8 @@ namespace Albetros.Game
+                                 if (target is Player)
+                                 {
+                                     var role = target as Player;
+-                                    role.Send(Packet.SpawnNpc.Create(sender));
++                                    if (!role.UsesNative5987Game)
++                                        role.Send(Packet.SpawnNpc.Create(sender));
+                                 }
+                         }
+                     }
+@@ -165,7 +167,8 @@ namespace Albetros.Game
+                                 if (target != null && target is Player)
+                                 {
+                                     var role = target as Player;
+-                                    role.Send(Packet.SpawnPlayerPacket.Create(sender));
++                                    if (!role.UsesNative5987Game)
++                                        role.Send(Packet.SpawnPlayerPacket.Create(sender));
+ 
+                                 }
+                             }
+@@ -208,6 +211,42 @@ namespace Albetros.Game
+ 
+                 }
+                 Objects.Add(obj);
++                // Search must resolve the inserted object before native spawn tracking.
++                try
++                {
++                    var player = obj as Player;
++                    var monster = obj as Monster;
++                    var npc = obj as Npc;
++                    if (player != null && player.UsesNative5987Game && player.FinishedLogin)
++                    {
++                        foreach (var nearby in QueryScreen(player))
++                        {
++                            var mob = nearby as Monster;
++                            if (mob != null) player.AddToScreenMobList(mob.UID, true);
++                            var nearbyNpc = nearby as Npc;
++                            if (nearbyNpc != null) player.AddToScreenNpcList(nearbyNpc.UID, true);
++                        }
++                    }
++                    else if (npc != null)
++                    {
++                        foreach (var nearby in QueryScreen(npc))
++                        {
++                            var observer = nearby as Player;
++                            if (observer != null && observer.UsesNative5987Game)
++                                observer.AddToScreenNpcList(npc.UID, true);
++                        }
++                    }
++                    else if (monster != null && monster.Alive && !monster.ContainsFlag1(Core.Enum.Effect1.Dead))
++                    {
++                        foreach (var nearby in QueryScreen(monster))
++                        {
++                            var observer = nearby as Player;
++                            if (observer != null && observer.UsesNative5987Game)
++                                observer.AddToScreenMobList(monster.UID, true);
++                        }
++                    }
++                }
++                catch (Exception error) { Kernel.WriteLine(error); }
+                 return true;
+             }
+             catch { return false; }
+diff --git a/Objects/Monster.cs b/Objects/Monster.cs
+index 9660e9c..0380aec 100644
+--- a/Objects/Monster.cs
++++ b/Objects/Monster.cs
+@@ -302,24 +302,31 @@ namespace Albetros.Game
+        {
+            try
+            {
++               if (Alive || Map == null) return;
++               if (!Kernel.DmapHandler.Maps.ContainsKey((int)Map.ID))
++               {
++                   Kernel.WriteLine("NO MAP FOR ID: " + Map.ID);
++                   return;
++               }
+                Point newLoc = new Core.Space.Point(Kernel.RND.Next(centerSpawn.X - spread, centerSpawn.X + spread), Kernel.RND.Next(centerSpawn.Y - spread, centerSpawn.Y + spread));
+                for (int tries = 0; tries < 10 && !Kernel.DmapHandler.Maps[(int)Map.ID].Check(newLoc.X, newLoc.Y); tries++)
+                {
+                    newLoc = new Core.Space.Point(Kernel.RND.Next(centerSpawn.X - spread, centerSpawn.X + spread), Kernel.RND.Next(centerSpawn.Y - spread, centerSpawn.Y + spread));
+                } 
+-               if (!Kernel.DmapHandler.Maps.ContainsKey((int)Map.ID)) Kernel.WriteLine("NO MAP FOR ID: " + Map.ID);
+                if (!Kernel.DmapHandler.Maps[(int)Map.ID].Check(newLoc.X, newLoc.Y)) newLoc = Location;
+-               StatusEffect1 = 0;
+                if (!Kernel.DmapHandler.Maps[(int) Map.ID].Check(newLoc.X, newLoc.Y)) return;
+-               SendToScreen(DataPacket.Create(UID, DataAction.RemoveEntity, 0, 0, 0, 0, 0, 0), false);
++               BroadcastToScreen(DataPacket.Create(UID, DataAction.RemoveEntity, 0, 0, 0, 0, 0, 0), RespawnPublication.Remove);
+                StatusEffect1 = 0;
+                _stateff2 = 0;
+                Location = newLoc;
++               // A revived monster must not be processed by its previous death timers.
++               Killed = false;
++               Removed = false;
+                Health = MaxHealth;
+                this.NextAttack = DateTime.Now.AddSeconds(2);
+                this.NextMove = DateTime.Now.AddSeconds(2);
+-               SendToScreen(SpawnPlayerPacket.Create(this), false);
+-               SendToScreen(Packet.DataPacket.GeneralDataA(UID, 0, 0, 0, 134, 1, (ushort) Location.X, (ushort) this.Location.Y), false);
++               BroadcastToScreen(SpawnPlayerPacket.Create(this), RespawnPublication.Spawn);
++               BroadcastToScreen(Packet.DataPacket.GeneralDataA(UID, 0, 0, 0, 134, 1, (ushort) Location.X, (ushort) this.Location.Y), RespawnPublication.Followup);
+            }
+            catch
+            {
+@@ -468,7 +475,14 @@ namespace Albetros.Game
+                 _health = value;
+             }
+         }
++        private enum RespawnPublication { None, Remove, Spawn, Followup }
++
+         public override void SendToScreen(byte[] data, bool self)
++        {
++            BroadcastToScreen(data, RespawnPublication.None);
++        }
++
++        private void BroadcastToScreen(byte[] data, RespawnPublication publication)
+         {
+             try
+             {
+@@ -486,6 +500,21 @@ namespace Albetros.Game
+                     {
+                         if (role.Client == null || !role.Client.Connected) continue;
+                         if (!role.FinishedLogin) continue;
++                        if (role.UsesNative5987Game && publication != RespawnPublication.None)
++                        {
++                            if (!object.ReferenceEquals(role.Map, Map)) continue;
++                            if (publication == RespawnPublication.Remove)
++                            {
++                                role.RemoveFromScreenMobList(UID);
++                                continue;
++                            }
++                            if (publication == RespawnPublication.Spawn)
++                            {
++                                role.AddToScreenMobList(UID, true);
++                                continue;
++                            }
++                            if (!role.HasNativeMonsterSpawn(this)) continue;
++                        }
+                         // A relative step assumes a prior spawn. A newly observed
+                         // monster spawns at its current position instead of moving twice.
+                         if (role.UsesNative5987Game && data != null && data.Length == 32 &&
+@@ -495,6 +524,7 @@ namespace Albetros.Game
+                             role.AddToScreenMobList(UID, true);
+                             continue;
+                         }
++                        CombatDiagnostic.Wire(role, data, "monster_observer_eligible");
+                         role.Send(data.UnsafeClone());
+                     }
+                 }
+diff --git a/Objects/Player.cs b/Objects/Player.cs
+index 6ba3764..a872f93 100644
+--- a/Objects/Player.cs
++++ b/Objects/Player.cs
+@@ -796,7 +796,10 @@ namespace Albetros.Game
+             {
+                 _screenEntity.Clear();
+                 _screenNpc.Clear();
+-                _screenMonster.Clear();
++                // An explicit refresh still republishes monsters, but first retires tracked entries.
++                if (UsesNative5987Game)
++                    foreach (var id in _screenMonster.Values) RemoveFromScreenMobList(id);
++                else _screenMonster.Clear();
+                 _screenItems.Clear();
+                 _screenAI.Clear();
+             }
+@@ -1059,13 +1062,18 @@ namespace Albetros.Game
+                 client.SendMySpawn(this);
+             }
+         }
+-        internal bool HasNativeMonsterSpawn(Monster mob)
++        private bool NativeMonsterSpawnEligible(Monster mob)
+         {
+-            return mob != null && mob.Alive && FinishedLogin && CanAcceptSessionInput() &&
++            return UsesNative5987Game && !Exchanging && mob != null && mob.Alive &&
++                !mob.ContainsFlag1(Core.Enum.Effect1.Dead) && FinishedLogin && CanAcceptSessionInput() &&
+                 Client != null && Client.Connected && Map != null &&
+                 object.ReferenceEquals(Map, mob.Map) &&
+-                Math.Abs((long)mob.X - X) <= 18 && Math.Abs((long)mob.Y - Y) <= 18 &&
+-                _screenMonster.Contains(mob.UID);
++                Math.Abs((long)mob.X - X) <= 18 && Math.Abs((long)mob.Y - Y) <= 18;
++        }
++
++        internal bool HasNativeMonsterSpawn(Monster mob)
++        {
++            return NativeMonsterSpawnEligible(mob) && _screenMonster.Contains(mob.UID);
+         }
+ 
+         private void RegisterMonsterTarget(Monster mob)
+@@ -1082,14 +1090,13 @@ namespace Albetros.Game
+                 if (!FinishedLogin || !CanAcceptSessionInput() || Client == null ||
+                     !Client.Connected || Map == null || _screenMonster.Contains(id)) return;
+                 var mob = Map.Search(id) as Monster;
+-                if (mob == null || !mob.Alive || mob.ContainsFlag1(Core.Enum.Effect1.Dead) ||
+-                    !object.ReferenceEquals(Map, mob.Map) ||
+-                    Math.Abs((long)mob.X - X) > 18 || Math.Abs((long)mob.Y - Y) > 18) return;
++                if (!NativeMonsterSpawnEligible(mob)) return;
+                 var frame = SpawnPlayerPacket.EncodeNativeMonster(SpawnPlayerPacket.Create(mob));
+                 if (frame == null) { TraceNativeEntity("encode_rejected", 10014, 0); return; }
+-                if (SendWire(frame))
++                if (!NativeMonsterSpawnEligible(mob) || _screenMonster.Contains(id)) return;
++                if (SendWire(frame) && NativeMonsterSpawnEligible(mob))
+                 {
+-                    _screenMonster.Add(id);
++                    if (!_screenMonster.Contains(id)) _screenMonster.Add(id);
+                     if (HasNativeMonsterSpawn(mob)) RegisterMonsterTarget(mob);
+                 }
+                 return;
+@@ -1107,16 +1114,28 @@ namespace Albetros.Game
+                 Send(Packet.SpawnPlayerPacket.Create(client));
+             }
+         }
++        private bool NativeNpcSpawnEligible(Npc npc)
++        {
++            var map = Map;
++            return UsesNative5987Game && !Exchanging && FinishedLogin && CanAcceptSessionInput() &&
++                Client != null && Client.Connected && map != null && npc != null &&
++                object.ReferenceEquals(map, npc.Map) && object.ReferenceEquals(map.Search(npc.UID), npc) &&
++                Math.Abs((long)npc.X - X) <= 18 && Math.Abs((long)npc.Y - Y) <= 18;
++        }
++
+         public void AddToScreenNpcList(uint id, bool sendMsg)
+         {
+             if (UsesNative5987Game && sendMsg)
+             {
+-                if (!FinishedLogin || Map == null || _screenNpc.Contains(id)) return;
+-                var npc = Map.Search(id) as Npc;
+-                if (npc == null) return;
++                var map = Map;
++                if (map == null || _screenNpc.Contains(id)) return;
++                var npc = map.Search(id) as Npc;
++                if (!NativeNpcSpawnEligible(npc)) return;
+                 var frame = SpawnNpc.EncodeNative(SpawnNpc.Create(npc));
+                 if (frame == null) { TraceNativeEntity("encode_rejected", 2030, 0); return; }
+-                if (SendWire(frame)) _screenNpc.Add(id);
++                if (!NativeNpcSpawnEligible(npc) || _screenNpc.Contains(id)) return;
++                if (SendWire(frame) && NativeNpcSpawnEligible(npc) && !_screenNpc.Contains(id))
++                    _screenNpc.Add(id);
+                 return;
+             }
+             if (_screenNpc.Contains(id)) return;
+@@ -1190,6 +1209,28 @@ namespace Albetros.Game
+                 }
+             }
+         }
++        // Detach while Map still identifies the old map; no old-map packet is sent.
++        private void DetachNativeMonsterTracking()
++        {
++            if (!UsesNative5987Game) return;
++            foreach (var id in _screenMonster.Values)
++                DetachNativeMonsterTarget(id);
++        }
++
++        private void DetachNativeMonsterTarget(uint entityId)
++        {
++            _screenMonster.Remove(entityId);
++            var mob = Map == null ? null : Map.Search(entityId) as Monster;
++            if (mob == null) return;
++            mob.Targets.Remove(UID);
++            if (mob.Targets.Count == 0)
++            {
++                mob.ActiveTarget = 0;
++                // The monster worker owns pending corpse cleanup and respawn.
++                if (mob.Alive) Kernel.ActiveMonsters.Remove(mob);
++            }
++        }
++
+         public void RemoveFromScreenMobList(uint entityId)
+         {
+             var msg = DataPacket.Create(entityId, DataAction.RemoveEntity, 0, 0, 0, 0, 0, 0);
+@@ -1197,17 +1238,7 @@ namespace Albetros.Game
+ 
+             if (UsesNative5987Game)
+             {
+-                _screenMonster.Remove(entityId);
+-                var mob = Map == null ? null : Map.Search(entityId) as Monster;
+-                if (mob != null)
+-                {
+-                    mob.Targets.Remove(UID);
+-                    if (mob.Targets.Count == 0)
+-                    {
+-                        mob.ActiveTarget = 0;
+-                        Kernel.ActiveMonsters.Remove(mob);
+-                    }
+-                }
++                DetachNativeMonsterTarget(entityId);
+                 return;
+             }
+             foreach (var id in _screenMonster.Values)
+@@ -1222,7 +1253,8 @@ namespace Albetros.Game
+                     if (client.Targets.Count == 0)
+                     {
+                         client.ActiveTarget = 0;
+-                        if (Kernel.ActiveMonsters.Contains(client))
++                        // Losing the last observer must not cancel a pending respawn.
++                        if (client.Alive && Kernel.ActiveMonsters.Contains(client))
+                             Kernel.ActiveMonsters.Remove(client);
+                     }
+                     _screenMonster.Remove(id);
+@@ -4069,6 +4101,37 @@ namespace Albetros.Game
+             }            
+             return true;
+         }
++        // The explicit whisper SYSTEM route must remain native even if session state changes.
++        private bool NativeGameplayChatSendReady(bool requireActiveSession)
++        {
++            var client = Client;
++            return UsesNative5987Game && !Exchanging && FinishedLogin && client != null && client.Connected &&
++                (!requireActiveSession || (OwnsSession() && CanAcceptSessionInput()));
++        }
++
++        private bool TrySendNativeGameplayChat(byte[] packet, bool requireActiveSession)
++        {
++            if (!NativeGameplayChatSendReady(requireActiveSession)) return false;
++            var now = DateTime.Now;
++            var frame = TalkPacket.EncodeNativeGameplayChat(packet, Native.timeGetTime(),
++                (uint)(now.Hour * 100 + now.Minute));
++            if (frame == null || !NativeGameplayChatSendReady(requireActiveSession)) return false;
++            return SendWire(frame);
++        }
++
++        // Online native Whisper delivery must report encoder/transport acceptance.
++        internal bool TrySendNativeWhisperDelivery(TalkPacket message)
++        {
++            if (message.Type != ChatType.Whisper || !NativeGameplayChatSendReady(true)) return false;
++            return TrySendNativeGameplayChat(message, true);
++        }
++
++        internal bool TrySendNativeWhisperSystemReply(TalkPacket reply)
++        {
++            if (reply.Type != ChatType.System || !NativeGameplayChatSendReady(true)) return false;
++            return TrySendNativeGameplayChat(reply, true);
++        }
++
+         public override void Send(byte[] packet)
+         {
+             if (UsesNative5987Game && !Exchanging && packet != null && packet.Length >= 4)
+@@ -4077,10 +4140,8 @@ namespace Albetros.Game
+                 if (opcode == 1004 && FinishedLogin && packet.Length >= 12 &&
+                     TalkPacket.IsNativeGameplayChatOutput((ChatType)BitConverter.ToUInt32(packet, 8)))
+                 {
+-                    var now = DateTime.Now;
+-                    packet = TalkPacket.EncodeNativeGameplayChat(packet, Native.timeGetTime(),
+-                        (uint)(now.Hour * 100 + now.Minute));
+-                    if (packet == null) return;
++                    TrySendNativeGameplayChat(packet, false);
++                    return;
+                 }
+                 if (opcode == 1008)
+                 {
+@@ -4106,9 +4167,19 @@ namespace Albetros.Game
+                 }
+                 if (opcode == 2032)
+                 {
+-                    packet = NpcReply.EncodeNativeDialog(packet, Native.timeGetTime());
+-                    if (packet != null && SendWire(packet) && Handler != null)
+-                        Handler.RecordNativeDialogOutput(packet);
++                    var dialogHandler = Handler;
++                    byte[] frame = null;
++                    bool sent = false;
++                    try
++                    {
++                        frame = NpcReply.EncodeNativeDialog(packet, Native.timeGetTime());
++                        sent = frame != null && SendWire(frame);
++                    }
++                    finally
++                    {
++                        if (dialogHandler != null)
++                            dialogHandler.RecordNativeDialogOutput(frame, sent);
++                    }
+                     return;
+                 }
+                 if (opcode == 2030)
+@@ -4127,8 +4198,13 @@ namespace Albetros.Game
+ 
+         private bool SendWire(byte[] packet)
+         {
++            CombatDiagnostic.Wire(this, packet, "sendwire_entry");
+             if (UsesNative5987Game && !Exchanging)
++            {
++                var originalPacket = packet;
+                 packet = DataPacket.EncodeNativeFixedAction(packet);
++                CombatDiagnostic.Wire(this, packet, Object.ReferenceEquals(originalPacket, packet) ? "encoder_passthrough" : "encoder_changed");
++            }
+             if (FinishedLogin)
+             {               
+                 var len = BitConverter.ToUInt16(packet, 0);
+@@ -4138,11 +4214,12 @@ namespace Albetros.Game
+                     )
+                 {
+                     Kernel.WriteStackTrace();
++                    CombatDiagnostic.Wire(this, packet, "sendwire_length_rejected");
+                     return false;
+                 }
+             }
+             if (!Client.Connected)//removed dc code. Lets see if this pops up too many times
+-            {  return false; }
++            { CombatDiagnostic.Wire(this, packet, "recipient_disconnected"); return false; }
+             try
+             {
+                 var toSend = new byte[packet.Length];
+@@ -4167,9 +4244,10 @@ namespace Albetros.Game
+                           Console.WriteLine("NATIVE_HUD_TX opcode={0} size={1} sent={2}", opcode, toSend.Length, sentBytes);
+                   }
+                 if (Exchanging) TraceHandshake("dh_tx", toSend.Length, sentBytes);
+-                return sentBytes == toSend.Length;               
++                CombatDiagnostic.Wire(this, packet, sentBytes == toSend.Length ? "send_complete" : "short_send", sentBytes);
++                return sentBytes == toSend.Length;
+             }
+-            catch (Exception P) { Console.WriteLine(Name + " Exception: " + P); Disconnect(true); return false; }
++            catch (Exception P) { CombatDiagnostic.Wire(this, packet, "send_exception"); Console.WriteLine(Name + " Exception: " + P); Disconnect(true); return false; }
+         }
+         public unsafe void Send(void* packet, int length)
+         {
+@@ -4580,6 +4658,8 @@ namespace Albetros.Game
+                         Data5 = 0,
+                     });
+                     Map.Remove(this, true);
++                    DetachNativeMonsterTracking();
++                    if (UsesNative5987Game) _screenNpc.Clear();
+                     MapID = map;
+                     X = x;
+                     Y = y;
+@@ -4648,6 +4728,8 @@ namespace Albetros.Game
+                         Data5 = 0,
+                     });
+                     if (!Map.Remove(this, true) && positionCommitted) return false;
++                    DetachNativeMonsterTracking();
++                    if (UsesNative5987Game) _screenNpc.Clear();
+                     MapID = map;
+                     X = x;
+                     Y = y;
+diff --git a/Packet/PacketHandler.cs b/Packet/PacketHandler.cs
+index 24fd5c9..deca2fb 100644
+--- a/Packet/PacketHandler.cs
++++ b/Packet/PacketHandler.cs
+@@ -44,6 +44,7 @@ namespace Albetros.Game
+         }
+         private int nativeChatRejectTraceCount;
+         private int nativeChatTraceCount;
++        private int nativeWhisperReplyTraceCount;
+         private uint lastNativeWhisper;
+         private bool nativeWhisperSeen;
+ 
+@@ -66,8 +67,15 @@ namespace Albetros.Game
+ 
+         private void SendNativeWhisperReply(string message)
+         {
+-            if (message != null && NativeRegistered() && user.FinishedLogin && user.Client.Connected)
+-                user.Send(new TalkPacket("SYSTEM", user.Name, message, String.Empty, 0x00ff0000u, ChatType.System));
++            if (message == null) return;
++            // The lookup may finish after session shutdown has begun. Never fall back to legacy chat.
++            bool sent = false;
++            if (NativeRegistered() && user.FinishedLogin && user.CanAcceptSessionInput() &&
++                user.Client != null && user.Client.Connected)
++                sent = user.TrySendNativeWhisperSystemReply(new TalkPacket("SYSTEM", user.Name, message,
++                    String.Empty, 0x00ff0000u, ChatType.System));
++            if (System.Threading.Interlocked.Increment(ref nativeWhisperReplyTraceCount) <= 32)
++                Console.WriteLine("NATIVE_WHISPER_REPLY result={0}", sent ? "transport_complete" : "not_completed");
+         }
+ 
+         private void HandleNativeWhisper(TalkPacket received)
+@@ -94,7 +102,15 @@ namespace Albetros.Game
+                 received.HearerLookface = role.Mesh;
+                 received.SpeakerLookface = user.Mesh;
+                 bool away = role.Away;
+-                role.Send(received);
++                if (role.UsesNative5987Game)
++                {
++                    if (!role.TrySendNativeWhisperDelivery(received))
++                    {
++                        SendNativeWhisperReply(NativeWhisperReply(false, false, null));
++                        return;
++                    }
++                }
++                else role.Send(received);
+                 try { Database.LogChat(received); }
+                 catch (Exception ex) { Kernel.WriteLine("Whisper chat log failure: {0}", ex.GetType().Name); }
+                 SendNativeWhisperReply(NativeWhisperReply(true, away, true));
+@@ -235,6 +251,7 @@ namespace Albetros.Game
+         private readonly HashSet<byte> nativeNpcOptions = new HashSet<byte>();
+         private Npc nativeDialogNpc;
+         private bool nativeNpcReady;
++        private bool nativeNpcPublicationFailed;
+         private int nativeNpcDispatchThread;
+ 
+         // Only the already opened nearby normal warehouse may be queried.
+@@ -300,23 +317,31 @@ namespace Albetros.Game
+                 Math.Abs((long)npc.X - user.X) <= 18 && Math.Abs((long)npc.Y - user.Y) <= 18;
+         }
+ 
+-        // Only options emitted successfully by this synchronous NPC invocation
+-        // are accepted. Other UI task replies retain a separate unqualified path.
+-        internal void RecordNativeDialogOutput(byte[] frame)
+-        {
+-            if (System.Threading.Volatile.Read(ref nativeNpcDispatchThread) !=
+-                System.Threading.Thread.CurrentThread.ManagedThreadId || nativeDialogNpc == null ||
+-                frame == null || frame.Length < 28) return;
+-            var action = (DialogAction)frame[15];
+-            if ((action == DialogAction.Link || action == DialogAction.Edit) && frame[14] != 255)
++        // Only a fully published dialog from this synchronous NPC invocation
++        // may accept answers. A failed frame invalidates this invocation.
++        internal void RecordNativeDialogOutput(byte[] frame, bool sent)
++        {
++            if (System.Threading.Volatile.Read(ref nativeNpcDispatchThread) !=
++                System.Threading.Thread.CurrentThread.ManagedThreadId || nativeDialogNpc == null) return;
++            if (!sent || frame == null || frame.Length < 28)
++            {
++                nativeNpcPublicationFailed = true;
++                nativeNpcOptions.Clear();
++                nativeNpcReady = false;
++                return;
++            }
++            if (nativeNpcPublicationFailed) return;
++            var action = (DialogAction)frame[15];
++            if ((action == DialogAction.Link || action == DialogAction.Edit) && frame[14] != 255)
+                 nativeNpcOptions.Add(frame[14]);
+-            if (action == DialogAction.Create) nativeNpcReady = true;
++            if (action == DialogAction.Create) nativeNpcReady = true;
+         }
+ 
+         private void DispatchNativeNpc(Npc npc, byte option, string input)
+         {
+             nativeNpcOptions.Clear();
+-            nativeNpcReady = false;
++            nativeNpcReady = false;
++            nativeNpcPublicationFailed = false;
+             nativeDialogNpc = npc;
+             user.NpcInputBox = input;
+             System.Threading.Volatile.Write(ref nativeNpcDispatchThread,
+@@ -486,28 +511,35 @@ namespace Albetros.Game
+             int length = BitConverter.ToUInt16(packet, 0);
+             if (length < 4 || length + 8 != packet.Length) return false;
+             ushort type = BitConverter.ToUInt16(packet, 2);
++            // Existing InteractPacket reader consumes bytes 0..39 of the declared body.
++            // Reject truncated bodies before unsafe dispatch or interaction side effects.
++            if (type == 1022 && length < 40) return false;
+             return uid == 0 ? type == 1052 && length == 28 : type != 1052;
+         }
+ 
+         public unsafe void Handle(byte[] packet)
+         {
++            var combatScope = CombatDiagnostic.Begin(user, packet);
+             try
+             {
+                 if (!user.CanAcceptSessionInput() || !user.Client.Connected)
+-                    return;
++                    { CombatDiagnostic.Mark("RX", "session_gate_rejected"); return; }
+ 
+                 if (!user.FinishedLogin && packet.Length >= 4) user.TraceHandshake("frame_dispatch", BitConverter.ToUInt16(packet, 2), packet.Length);
+                 if (!CanDispatchGameFrame(user.UID, user.Exchanging, packet))
+                 {
++                    CombatDiagnostic.Mark("RX", "generic_frame_gate_rejected");
+                     if (!user.FinishedLogin) user.TraceHandshake("frame_gate_rejected", packet.Length);
+                     if (user.UID == 0) user.Client.Close();
+                     return;
+                 }
++                CombatDiagnostic.Mark("RX", "generic_frame_gate_passed");
+ 
+                 fixed (byte* ptr = packet)
+                 {
+                     var type = *((ushort*)(ptr + 2));
+-                    if (System.Threading.Volatile.Read(ref characterCreationState) != 0 && type != 1001) return;
++                    if (System.Threading.Volatile.Read(ref characterCreationState) != 0 && type != 1001)
++                    { CombatDiagnostic.Mark("RX", "character_creation_gate_rejected"); return; }
+                     switch (type)
+                     {
+                         #region 1001 Character creation
+@@ -1435,12 +1467,14 @@ namespace Albetros.Game
+                         #region 1022: Interaction (melee/magic/interact)
+                         case 1022:
+                             {
++                                CombatDiagnostic.Mark("DECODE", "native_shape_unverified_before_legacy_parser");
+                                 if (user.StatusSet.ContainsKey(StatusType.ReviveProtection))
+                                     user.DetachStatus(StatusType.ReviveProtection);
+                                 if (user.ContainsFlag1(Effect1.Riding))
+                                     user.RemoveFlag1(Effect1.Riding);
+                                 user.Action = ConquerAction.None;
+                                 InteractPacket receive = ptr;
++                                CombatDiagnostic.Mark("DECODE", "legacy_parser_returned_unverified");
+                                 switch (receive.Action)
+                                 {
+                                     case InteractAction.Court:
+@@ -1532,7 +1566,8 @@ namespace Albetros.Game
+ 
+                                             }
+                                             if (user.Alive)
+-                                                AttackProcessor.ProcessAttackPacket(receive, user);
++                                                 AttackProcessor.ProcessAttackPacket(receive, user);
++                                            else CombatDiagnostic.Mark("VALIDATE", "actor_dead");
+                                             break;
+                                         }
+                                     case InteractAction.CounterKillSwitch:
+@@ -3489,7 +3524,8 @@ namespace Albetros.Game
+                     }
+                 }
+             }
+-            catch (Exception p) { Kernel.WriteLine(p); }
++            catch (Exception p) { CombatDiagnostic.Fault("RX", p); Kernel.WriteLine(p); }
++            finally { CombatDiagnostic.End(combatScope); }
+         }
+ 
+         private void HandleNobility(Nobility2Packet packet)

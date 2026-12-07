@@ -1,0 +1,337 @@
+{
+    "date":  "2026-12-07",
+    "parent":  "71add7ddedb4cdb59d68e8d0879143127c1fda19",
+    "parallelMain":  "ddd971eef299ffba74c0a8fc96bb240a192318d6",
+    "scope":  "GM-INTEGRATION-01_CUMULATIVE_SOURCE_REVIEW_ONLY",
+    "localRoot":  "D:\\CQ GPT\\Albetros-Validation\\Native5987-CumulativeSourceReview-20261207",
+    "baseline":  "D:\\CQ GPT\\Albetros-Validation\\ManagedLegacyIntegration-Checkpoint02-20261206\\Source\\Albetros.Game",
+    "disposition":  "REVIEW_ONLY",
+    "deploymentAllowed":  false,
+    "rightsComplete":  false,
+    "steps":  [
+                  {
+                      "step":  "01-CombatDiagnostic",
+                      "patchBlob":  "02564d751ca2a08a96fa585b50f43738e59cd711",
+                      "patchSha256":  "C4C982B23486091A05C1584C6FCA7BE37AA150A8C2F3AA17C1DEA546AB25E804",
+                      "reference":  "Native5987-CombatDiagnosticImplementationReview-20261207\\review-after",
+                      "referenceMatches":  4,
+                      "changed":  [
+                                      "Handlers/Attack/Handler.cs",
+                                      "Objects/Monster.cs",
+                                      "Objects/Player.cs",
+                                      "Packet/PacketHandler.cs"
+                                  ],
+                      "verified":  [
+                                       {
+                                           "sha256":  "0863829ACAF72A6E06040BCF2313D440CC8EDE6BE56CA372815F7277373DA094",
+                                           "path":  "Handlers/Attack/Handler.cs"
+                                       },
+                                       {
+                                           "sha256":  "343A9CE808038EF59A17C741239938393D9A279BF8ABBA16C8D938937917F834",
+                                           "path":  "Objects/Monster.cs"
+                                       },
+                                       {
+                                           "sha256":  "4947D3F158BCF480458E6605965C40D71C260738F57DA7EBDA3A89D57CA23583",
+                                           "path":  "Objects/Player.cs"
+                                       },
+                                       {
+                                           "sha256":  "B5DDA3C16A3B0510D396956D4406D83BBCDD551AA2ECACE6890196A5CECB488A",
+                                           "path":  "Packet/PacketHandler.cs"
+                                       }
+                                   ],
+                      "applyCheck":  "PASS"
+                  },
+                  {
+                      "step":  "02-DiagnosticLifecycle",
+                      "patchBlob":  "0f65717436b9ecdea869b014942dfea1e48164ea",
+                      "patchSha256":  "85910DEB9A79DA70B38297F1C296A77CC4F5CD3E5B87BDFBC4C6BC80DDDA65FB",
+                      "reference":  "Native5987-CombatDiagnosticLifecycleHardeningReview-20261207\\after",
+                      "referenceMatches":  1,
+                      "changed":  [
+                                      "Handlers/Attack/Handler.cs"
+                                  ],
+                      "verified":  [
+                                       {
+                                           "sha256":  "F84042C14612BCAFFC8CF04D20258E684D38FD26F4FA9D57DCC38BABD4AE2405",
+                                           "path":  "Handlers/Attack/Handler.cs"
+                                       }
+                                   ],
+                      "applyCheck":  "PASS"
+                  },
+                  {
+                      "step":  "03-Interact1022Combined",
+                      "patchBlob":  "a1cc0381aa4b3c98eaa4e0cc298e4593da81a2f9",
+                      "patchSha256":  "9DB000704D952AB814E869EC017617ACB06D3AFFD53442E3D1DF45E2961A759F",
+                      "reference":  "Native5987-Interact1022CombinedReview-20261207",
+                      "referenceMatches":  4,
+                      "changed":  [
+                                      "Packet/PacketHandler.cs"
+                                  ],
+                      "verified":  [
+                                       {
+                                           "sha256":  "F84042C14612BCAFFC8CF04D20258E684D38FD26F4FA9D57DCC38BABD4AE2405",
+                                           "path":  "Handlers/Attack/Handler.cs"
+                                       },
+                                       {
+                                           "sha256":  "343A9CE808038EF59A17C741239938393D9A279BF8ABBA16C8D938937917F834",
+                                           "path":  "Objects/Monster.cs"
+                                       },
+                                       {
+                                           "sha256":  "4947D3F158BCF480458E6605965C40D71C260738F57DA7EBDA3A89D57CA23583",
+                                           "path":  "Objects/Player.cs"
+                                       },
+                                       {
+                                           "sha256":  "014800CA7EC11242963624135B67879644FC742E0F53007DEA4A6B4E75BBBC27",
+                                           "path":  "Packet/PacketHandler.cs"
+                                       }
+                                   ],
+                      "applyCheck":  "PASS"
+                  },
+                  {
+                      "step":  "04-Chat06",
+                      "patchBlob":  "dca45646af205fd542bf6e15e1c247e558838dfe",
+                      "patchSha256":  "CE908E8F68F186D1687ABB3286E05D5B0349C5709423B70D340280F63A153A1A",
+                      "reference":  "Native5987-Chat06ReplyReview-20261207\\after",
+                      "referenceMatches":  4,
+                      "changed":  [
+                                      "Objects/Player.cs",
+                                      "Packet/PacketHandler.cs"
+                                  ],
+                      "verified":  [
+                                       {
+                                           "sha256":  "F84042C14612BCAFFC8CF04D20258E684D38FD26F4FA9D57DCC38BABD4AE2405",
+                                           "path":  "Handlers/Attack/Handler.cs"
+                                       },
+                                       {
+                                           "sha256":  "343A9CE808038EF59A17C741239938393D9A279BF8ABBA16C8D938937917F834",
+                                           "path":  "Objects/Monster.cs"
+                                       },
+                                       {
+                                           "sha256":  "CF0FE531E544753A6E0DE89BBD745B7E64FB29FA52724300AE270032A1A50EEE",
+                                           "path":  "Objects/Player.cs"
+                                       },
+                                       {
+                                           "sha256":  "F424DDD2DB5BE4B64B3F985ADA60904C2F8993201C974F67017E84B01141E543",
+                                           "path":  "Packet/PacketHandler.cs"
+                                       }
+                                   ],
+                      "applyCheck":  "PASS"
+                  },
+                  {
+                      "step":  "05-Mob07Respawn",
+                      "patchBlob":  "ea8a5874662d7b2357bb41bcc954ac62dd503ba7",
+                      "patchSha256":  "04EE8F9B14CE3ECAC9627CBE9600D870746CC9322DC76C82CCC527C6CAE5BC52",
+                      "reference":  "Native5987-Mob07RespawnReview-20261207\\after",
+                      "referenceMatches":  4,
+                      "changed":  [
+                                      "Objects/Monster.cs",
+                                      "Objects/Player.cs"
+                                  ],
+                      "verified":  [
+                                       {
+                                           "sha256":  "F84042C14612BCAFFC8CF04D20258E684D38FD26F4FA9D57DCC38BABD4AE2405",
+                                           "path":  "Handlers/Attack/Handler.cs"
+                                       },
+                                       {
+                                           "sha256":  "E93E23480BF8F475F90403465CAD8BB1B6236F7C04937D7BB8F8B330C4CCDBA2",
+                                           "path":  "Objects/Monster.cs"
+                                       },
+                                       {
+                                           "sha256":  "E073DA249A1E4DF2A2DC6CB1C31477DFE29C8E2756ACDE281F100DD6AD11DF3F",
+                                           "path":  "Objects/Player.cs"
+                                       },
+                                       {
+                                           "sha256":  "F424DDD2DB5BE4B64B3F985ADA60904C2F8993201C974F67017E84B01141E543",
+                                           "path":  "Packet/PacketHandler.cs"
+                                       }
+                                   ],
+                      "applyCheck":  "PASS"
+                  },
+                  {
+                      "step":  "06-Mob07Visibility",
+                      "patchBlob":  "4fe377a35548ddc25dbfe58fe78e610b4723e24f",
+                      "patchSha256":  "9BD790DFCC92EB58408EBF8A59F1F5CF41552CEA8EFB23B956D98E2F9808984E",
+                      "reference":  "Native5987-Mob07VisibilityReview-20261207\\after",
+                      "referenceMatches":  5,
+                      "changed":  [
+                                      "Map.cs",
+                                      "Objects/Monster.cs",
+                                      "Objects/Player.cs"
+                                  ],
+                      "verified":  [
+                                       {
+                                           "sha256":  "1A03552BB46CB06B452757E67372129B1C8FC92665A1128C4869B0EA50258EB0",
+                                           "path":  "Map.cs"
+                                       },
+                                       {
+                                           "sha256":  "F84042C14612BCAFFC8CF04D20258E684D38FD26F4FA9D57DCC38BABD4AE2405",
+                                           "path":  "Handlers/Attack/Handler.cs"
+                                       },
+                                       {
+                                           "sha256":  "70AACF3919176D9D5FB4D013E52000159EEF8F877C988D26C76FBAD8238AAFFD",
+                                           "path":  "Objects/Monster.cs"
+                                       },
+                                       {
+                                           "sha256":  "A83F399046E1AA54DE3423004C5D1D0782A041C537CD0B61B3CF695E77FB2FFC",
+                                           "path":  "Objects/Player.cs"
+                                       },
+                                       {
+                                           "sha256":  "F424DDD2DB5BE4B64B3F985ADA60904C2F8993201C974F67017E84B01141E543",
+                                           "path":  "Packet/PacketHandler.cs"
+                                       }
+                                   ],
+                      "applyCheck":  "PASS"
+                  },
+                  {
+                      "step":  "07-Npc01Visibility",
+                      "patchBlob":  "25be3b9297559be769291474873b7c6382cf3648",
+                      "patchSha256":  "1780B8015F864673ED9CDCB52080ECC52D101C41C5AB2353E1050C0372B82468",
+                      "reference":  "Native5987-Npc01VisibilityReview-20261207\\after",
+                      "referenceMatches":  2,
+                      "changed":  [
+                                      "Map.cs",
+                                      "Objects/Player.cs"
+                                  ],
+                      "verified":  [
+                                       {
+                                           "sha256":  "8C9ED6C7A42A72D419B6445F1A39FAFC6E07717C01B4E181F9C67E0AA42AF89C",
+                                           "path":  "Map.cs"
+                                       },
+                                       {
+                                           "sha256":  "21B5F37BF8E1FB3BCDCDBD545822561C15404AB05EE5C1949121769F46DBFC54",
+                                           "path":  "Objects/Player.cs"
+                                       }
+                                   ],
+                      "applyCheck":  "PASS"
+                  },
+                  {
+                      "step":  "08-Npc01Dialog",
+                      "patchBlob":  "a75860077aca3c6ac0c0e9e4905f324872252955",
+                      "patchSha256":  "4915806892F46A5E93B40ECBBA3C73D11FEDEDB4AE36CBE3532E184B10319B19",
+                      "reference":  "Native5987-Npc01DialogPublicationReview-20261207\\after",
+                      "referenceMatches":  2,
+                      "changed":  [
+                                      "Objects/Player.cs",
+                                      "Packet/PacketHandler.cs"
+                                  ],
+                      "verified":  [
+                                       {
+                                           "sha256":  "D68BC83316428C0266DB747FF48CA2BFB85C61FB26A99C5456EB75B29507ACF4",
+                                           "path":  "Objects/Player.cs"
+                                       },
+                                       {
+                                           "sha256":  "1917F6EE4C03BD2FDCC29C1A1CF39C9FBC5217F0D38D448193305858A3367A83",
+                                           "path":  "Packet/PacketHandler.cs"
+                                       }
+                                   ],
+                      "applyCheck":  "PASS"
+                  },
+                  {
+                      "step":  "09-Chat01",
+                      "patchBlob":  "ff1c71152c5bc7236179f020832f99344cf8d2a7",
+                      "patchSha256":  "5D446437D7265B5A92D900060293DBDCC80A49446E20E35A58C043FFF35DB713",
+                      "reference":  "Native5987-Chat01OnlineDeliveryReview-20261207\\after",
+                      "referenceMatches":  2,
+                      "changed":  [
+                                      "Objects/Player.cs",
+                                      "Packet/PacketHandler.cs"
+                                  ],
+                      "verified":  [
+                                       {
+                                           "sha256":  "4332A498FCC20E839A84D85E8FEFCFC0E5DEEE352CC678B79AE934BA365C0298",
+                                           "path":  "Objects/Player.cs"
+                                       },
+                                       {
+                                           "sha256":  "F12BF1379503803D8169B02D7CE9BF2D84F1D7B76F2A3344DB9BF0191F4EFF18",
+                                           "path":  "Packet/PacketHandler.cs"
+                                       }
+                                   ],
+                      "applyCheck":  "PASS"
+                  }
+              ],
+    "files":  [
+                  {
+                      "path":  "Map.cs",
+                      "before":  "5EE5D47DB83F571E913943317EF271A7EE91CCE3D8091A823ECE636E6AD7EC5B",
+                      "bytes":  14114,
+                      "after":  "8C9ED6C7A42A72D419B6445F1A39FAFC6E07717C01B4E181F9C67E0AA42AF89C"
+                  },
+                  {
+                      "path":  "Handlers/Attack/Handler.cs",
+                      "before":  "EF8A4350085917DBC6A037F343264D4DC23577A209AE25E13E9E3C5966173F61",
+                      "bytes":  127129,
+                      "after":  "F84042C14612BCAFFC8CF04D20258E684D38FD26F4FA9D57DCC38BABD4AE2405"
+                  },
+                  {
+                      "path":  "Objects/Monster.cs",
+                      "before":  "E351AE2D8DA02093E317CC0BB35C83C78924E88004EFD4EE3752AC01217B8794",
+                      "bytes":  25535,
+                      "after":  "70AACF3919176D9D5FB4D013E52000159EEF8F877C988D26C76FBAD8238AAFFD"
+                  },
+                  {
+                      "path":  "Objects/Player.cs",
+                      "before":  "9BEC86CA5FE6D6D3AB77DD1C205748E4AD53D32BEFC67B15282B3CAAEDC04A41",
+                      "bytes":  217345,
+                      "after":  "4332A498FCC20E839A84D85E8FEFCFC0E5DEEE352CC678B79AE934BA365C0298"
+                  },
+                  {
+                      "path":  "Packet/PacketHandler.cs",
+                      "before":  "256263409554B195CB44720527EF9D266FDB2EC623A968FC82D18FF2DE516045",
+                      "bytes":  222428,
+                      "after":  "F12BF1379503803D8169B02D7CE9BF2D84F1D7B76F2A3344DB9BF0191F4EFF18"
+                  }
+              ],
+    "verification":  {
+                         "forward":  "5/5 MATCH",
+                         "reverse":  "5/5 MATCH",
+                         "replayPid":  29336,
+                         "orderedPatches":  "9/9 MATCH",
+                         "patchPid":  30100,
+                         "intermediateMatches":  28,
+                         "baselineUnchanged":  "5/5 MATCH",
+                         "patchConflicts":  0,
+                         "patch":  {
+                                       "sha256":  "1C2BEB1DBDC5DBD9F71C3160A8C2BEFBE072ED131DA69C90F6BB943B42828D20",
+                                       "bytes":  54095,
+                                       "files":  5,
+                                       "path":  "CumulativeSource.review.patch",
+                                       "deletions":  77,
+                                       "gitBlob":  "88241169691e3754a6589d596102134c10849714",
+                                       "insertions":  518
+                                   }
+                     },
+    "decisions":  [
+                      "Canonical final CombatDiagnostic review-after, not initial draft after. Use lifecycle delta from parallel main, combined Interact1022 delta (not raw baseline variant), final CHAT-06 patch. Replay every original patch in order, preserve subsequent supersession; no manual conflict resolutions or new functional edits.",
+                      "Baseline is existing staged Game source only. Five-file overlay is not full integrated Game/Core/Login/launcher build workspace. Earlier staged changes inherited, not independently requalified. Other source trees, binaries, configs and prior artifacts untouched."
+                  ],
+    "limitations":  [
+                        "Textual patch replay and hashes only, not compiler/type/runtime validation. No claim all behavioral properties hold or that historical failures are fixed.",
+                        "Prior fixtures remain pinned to previous sources; 159 cases NOT_RUN, no rebase or run, no qualification transfer. Scope-specific compatibility/rebase only if later authorized.",
+                        "KEY-01 native input and EA-04 qualification deferrals remain. No binary or policy changes, no rights/trust/isolation clearance inferred."
+                    ],
+    "execution":  {
+                      "newFunctionalEdits":  0,
+                      "productionSourceChanges":  0,
+                      "gateBypass":  false,
+                      "fixture":  "NOT_RUN",
+                      "build":  "NOT_RUN",
+                      "newFixtures":  0,
+                      "ciDispatch":  false,
+                      "runtime":  "NOT_RUN",
+                      "deployment":  false
+                  },
+    "qa":  {
+               "historicalFail":  9,
+               "mob07":  38,
+               "historicalAttempts":  20,
+               "candidateQualified":  "0/250",
+               "combatDiagnostic":  11,
+               "historicalPass":  11,
+               "preparedNotRun":  159,
+               "chat06":  42,
+               "gmQualified":  "0/6",
+               "interact1022":  68,
+               "allPreviousDeferrals":  "RETAINED"
+           },
+    "next":  "Use exact cumulative source patch as sole review delta for later authorized integration. No further qualification without new independent evidence; no build or deployment under current authorization."
+}
