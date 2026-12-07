@@ -1,0 +1,62 @@
+# New synthetic data only. No actual observer bytes, OS access or runtime probes.
+$ErrorActionPreference='Stop'
+$results=[Collections.Generic.List[object]]::new()
+function New-Case([byte[]]$b=[byte[]](97,98,99)){
+ $sha=[Security.Cryptography.SHA256]::Create()
+ try{$h=([BitConverter]::ToString($sha.ComputeHash($b))).Replace('-','')}finally{$sha.Dispose()}
+ $o=@{role='EA04-R2-OBSERVER';revision='R2';artifactSha256=$h;verifierSha256=('A'*64);contractSha256=('B'*64);artifactLength=$b.Length}
+ $e=$o.Clone();$e.anchorAuthenticated=$true
+ return @{E=$e;O=$o;B=$b}
+}
+function Check([string]$group,[string]$name,$c,[string]$want){
+ $got='';$r=$null
+ try{$r=Test-EA04R2VerifiedByteSnapshot $c.E $c.O $c.B;$got=$r.Result
+  if($got -eq 'CONSISTENT_BYTE_SNAPSHOT_NOT_ATTESTED'){
+   if($r.PSObject.Properties.Count -eq 0 -or $r.AnchorIndependentlyVerified -ne $false -or $r.ExecutionAllowed -ne $false -or $r.ContainmentVerified -ne $false -or $r.ProvisioningAllowed -ne $false -or $r.RuntimeAdmissionAllowed -ne $false -or @($r.PSObject.Properties.Name).Count -ne 8 -or $r.SnapshotSHA256 -cne $c.E.artifactSha256 -or $r.ByteLength -ne $c.E.artifactLength){$got='INVALID_ADVISORY_OUTPUT'}
+  }
+ }catch{$got=$_.Exception.Message}
+ $results.Add([pscustomobject]@{Group=$group;Name=$name;Expected=$want;Actual=$got;Pass=($got -ceq $want)})
+ return $r
+}
+$ok='CONSISTENT_BYTE_SNAPSHOT_NOT_ATTESTED'
+$c=New-Case;if($c.E.artifactSha256 -cne 'BA7816BF8F01CFEA414140DE5DAE2223B00361A396177A9CB410FF61F20015AD'){throw 'FIXTURE_HASH'}
+$null=Check IP-01 exact $c $ok
+$c=New-Case;$c.E.anchorAuthenticated=$false;$null=Check IP-01 missing-anchor $c ANCHOR_REQUIRED
+$c=New-Case;$c.E.anchorAuthenticated='true';$null=Check IP-01 string-anchor $c ANCHOR_REQUIRED
+$c=New-Case;$c.E.Remove('anchorAuthenticated');$null=Check IP-01 absent-anchor-field $c METADATA_FIELDS
+$c=New-Case;$c.O.role='other';$null=Check IP-01 wrong-role $c ROLE_MISMATCH
+$c=New-Case;$c.O.revision='R1';$null=Check IP-01 wrong-revision $c REVISION_MISMATCH
+$c=New-Case;$c.O.verifierSha256='C'*64;$null=Check IP-01 wrong-verifier $c VERIFIER_MISMATCH
+$c=New-Case;$c.O.contractSha256='C'*64;$null=Check IP-01 wrong-contract $c CONTRACT_MISMATCH
+$c=New-Case;$c.O.artifactSha256='C'*64;$null=Check IP-01 wrong-artifact $c ARTIFACT_PIN_MISMATCH
+$c=New-Case;$c.E.artifactSha256=($c.E.artifactSha256.ToLowerInvariant());$null=Check IP-01 lowercase-pin $c DIGEST_FORMAT
+$c=New-Case;$c.O.verifierSha256+=([char]10);$null=Check IP-01 trailing-LF $c DIGEST_FORMAT
+$c=New-Case;$c.O.role=@('EA04-R2-OBSERVER');$null=Check IP-01 array-role $c ROLE_MISMATCH
+$c=New-Case;$c.O.extra=1;$null=Check IP-01 extra-field $c METADATA_FIELDS
+$c=New-Case;$c.O.Remove('role');$c.O.ROLE='EA04-R2-OBSERVER';$null=Check IP-01 field-case $c METADATA_FIELDS
+$c=New-Case;$c.O=[pscustomobject]$c.O;$null=Check IP-01 object-type $c METADATA_TYPE
+$c=New-Case;$c.O.artifactLength=4;$null=Check IP-02 declared-length $c DECLARED_LENGTH_MISMATCH
+$c=New-Case;$c.B=[byte[]](97,98);$null=Check IP-02 short $c SNAPSHOT_LENGTH_MISMATCH
+$c=New-Case;$c.B=[byte[]](97,98,99,100);$null=Check IP-02 extra $c SNAPSHOT_LENGTH_MISMATCH
+$c=New-Case;$c.B=[byte[]](97,98,100);$null=Check IP-02 changed $c SNAPSHOT_PIN_MISMATCH
+$c=New-Case;$c.B=@(97,98,99);$null=Check IP-02 nonbyte-array $c BYTE_ARRAY_REQUIRED
+$c=New-Case;$c.B=$null;$null=Check IP-02 null-buffer $c BYTE_ARRAY_REQUIRED
+$c=New-Case;$c.E.artifactLength='3';$null=Check IP-02 string-length $c LENGTH_BOUND
+$c=New-Case;$c.E.artifactLength=0;$null=Check IP-02 zero-length $c LENGTH_BOUND
+$c=New-Case;$c.E.artifactLength=65537;$null=Check IP-02 oversized-length $c LENGTH_BOUND
+$c=New-Case ([byte[]](0xC3,0xA9));$null=Check IP-02 utf8-multibyte $c $ok
+$c=New-Case ([byte[]](0xC3,0x28));$null=Check IP-02 invalid-utf8 $c UTF8_INVALID
+$c=New-Case ([byte[]](0xEF,0xBB,0xBF,97));$null=Check IP-02 utf8-bom $c BOM_NOT_ALLOWED
+$c=New-Case ([byte[]](97,0,98));$null=Check IP-02 nul $c ENCODING_AMBIGUOUS
+$c=New-Case ([byte[]](97,0xEF,0xBB,0xBF,98));$null=Check IP-02 embedded-bom $c ENCODING_AMBIGUOUS
+$c=New-Case ([byte[]](0xFF,0xFE,97,0));$null=Check IP-02 utf16 $c UTF8_INVALID
+$b=[byte[]]::new(65536);for($i=0;$i -lt $b.Length;$i++){$b[$i]=97};$c=New-Case $b;$null=Check IP-02 max-size $c $ok
+$c=New-Case;$r=Check IP-03 original $c $ok
+$results.Add([pscustomobject]@{Group='IP-03';Name='caller-buffer-preserved';Expected='97,98,99';Actual=($c.B -join ',');Pass=(($c.B -join ',') -ceq '97,98,99')})
+$c.B[2]=100;$null=Check IP-03 changed-after-return $c SNAPSHOT_PIN_MISMATCH
+$results.Add([pscustomobject]@{Group='IP-03';Name='prior-receipt-stable';Expected='original scalar digest';Actual=$r.SnapshotSHA256;Pass=($r.SnapshotSHA256 -ceq 'BA7816BF8F01CFEA414140DE5DAE2223B00361A396177A9CB410FF61F20015AD')})
+$c=New-Case;$c.B=[byte[]](100,98,99);$null=Check IP-03 substitute-buffer $c SNAPSHOT_PIN_MISMATCH
+$c=New-Case;$r=Check IP-03 no-executable-output $c $ok
+$results.Add([pscustomobject]@{Group='IP-03';Name='all-output-scalar';Expected='scalar diagnostics only';Actual=(@($r.PSObject.Properties|Where-Object {$_.Value -isnot [string] -and $_.Value -isnot [bool] -and $_.Value -isnot [int]}).Count);Pass=(@($r.PSObject.Properties|Where-Object {$_.Value -isnot [string] -and $_.Value -isnot [bool] -and $_.Value -isnot [int]}).Count -eq 0)})
+[pscustomobject]@{Total=$results.Count;Passed=@($results|Where-Object Pass).Count;Failed=@($results|Where-Object {!$_.Pass}).Count;Groups=@($results|Group-Object Group|ForEach-Object {[pscustomobject]@{Name=$_.Name;Total=$_.Count;Passed=@($_.Group|Where-Object Pass).Count}});Failures=@($results|Where-Object {!$_.Pass})}|ConvertTo-Json -Depth 5 -Compress
+if(@($results|Where-Object {!$_.Pass}).Count -ne 0){throw 'SYNTHETIC_FAILURE'}

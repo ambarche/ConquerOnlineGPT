@@ -1,0 +1,51 @@
+# EA04-R2 verified byte snapshot — DATA ONLY; no execution or admission.
+# Authenticated expectation is an external prerequisite, not established by this function.
+function Test-EA04R2VerifiedByteSnapshot {
+ [CmdletBinding()]
+ param($Expected,$Observed,$Bytes)
+ $ErrorActionPreference='Stop'
+ Set-StrictMode -Version 2
+ function Require($ok,[string]$reason){if($ok -isnot [bool] -or !$ok){throw $reason}}
+ function Fields($value,[string[]]$names){
+  Require ($null -ne $value -and $value.GetType() -eq [hashtable]) 'METADATA_TYPE'
+  Require ($value.Count -eq $names.Count) 'METADATA_FIELDS'
+  foreach($name in $names){Require ($value.Keys -ccontains $name) 'METADATA_FIELDS'}
+  foreach($key in $value.Keys){Require ($key -is [string]) 'METADATA_FIELDS'}
+ }
+ function Hex($value){Require ($value -is [string] -and $value -cmatch '\A[0-9A-F]{64}\z') 'DIGEST_FORMAT'}
+ function Identity($value){
+  Require ($value.role -is [string] -and $value.role -ceq 'EA04-R2-OBSERVER') 'ROLE_MISMATCH'
+  Require ($value.revision -is [string] -and $value.revision -ceq 'R2') 'REVISION_MISMATCH'
+  foreach($name in @('artifactSha256','verifierSha256','contractSha256')){Hex $value[$name]}
+  Require (($value.artifactLength -is [int] -or $value.artifactLength -is [long]) -and $value.artifactLength -ge 1 -and $value.artifactLength -le 65536) 'LENGTH_BOUND'
+ }
+ $fields=@('role','revision','artifactSha256','verifierSha256','contractSha256','artifactLength')
+ Fields $Expected ($fields+@('anchorAuthenticated'))
+ Fields $Observed $fields
+ Require ($Expected.anchorAuthenticated -is [bool] -and $Expected.anchorAuthenticated) 'ANCHOR_REQUIRED'
+ Identity $Expected
+ Identity $Observed
+ # Capture scalar expectation once; caller is responsible for independently authenticated custody.
+ $pin=[string]$Expected.artifactSha256
+ $length=[int]$Expected.artifactLength
+ Require ($Observed.verifierSha256 -ceq $Expected.verifierSha256) 'VERIFIER_MISMATCH'
+ Require ($Observed.contractSha256 -ceq $Expected.contractSha256) 'CONTRACT_MISMATCH'
+ Require ($Observed.artifactSha256 -ceq $pin) 'ARTIFACT_PIN_MISMATCH'
+ Require ($Observed.artifactLength -eq $length) 'DECLARED_LENGTH_MISMATCH'
+ Require ($Bytes -is [byte[]]) 'BYTE_ARRAY_REQUIRED'
+ Require ($Bytes.Length -eq $length) 'SNAPSHOT_LENGTH_MISMATCH'
+ $snapshot=[byte[]]($Bytes.Clone())
+ try{
+  $sha=[Security.Cryptography.SHA256]::Create()
+  try{$digest=([BitConverter]::ToString($sha.ComputeHash($snapshot))).Replace('-','')}finally{$sha.Dispose()}
+  Require ($digest -ceq $pin) 'SNAPSHOT_PIN_MISMATCH'
+  Require (!($snapshot.Length -ge 3 -and $snapshot[0] -eq 239 -and $snapshot[1] -eq 187 -and $snapshot[2] -eq 191)) 'BOM_NOT_ALLOWED'
+  $utf8=[Text.UTF8Encoding]::new($false,$true)
+  try{$decoded=$utf8.GetString($snapshot)}catch{throw 'UTF8_INVALID'}
+  Require ($decoded.IndexOf([char]0) -lt 0 -and $decoded.IndexOf([char]0xFEFF) -lt 0) 'ENCODING_AMBIGUOUS'
+  $roundtrip=$utf8.GetBytes($decoded)
+  try{Require ([Convert]::ToBase64String($roundtrip) -ceq [Convert]::ToBase64String($snapshot)) 'ROUNDTRIP_MISMATCH'}finally{[Array]::Clear($roundtrip,0,$roundtrip.Length)}
+  # Only scalar diagnostics leave this function. No text, byte buffer, loader or receipt synthesis.
+  [pscustomobject][ordered]@{Result='CONSISTENT_BYTE_SNAPSHOT_NOT_ATTESTED';ByteLength=$length;SnapshotSHA256=$digest;AnchorIndependentlyVerified=$false;ExecutionAllowed=$false;ContainmentVerified=$false;ProvisioningAllowed=$false;RuntimeAdmissionAllowed=$false}
+ }finally{[Array]::Clear($snapshot,0,$snapshot.Length)}
+}
