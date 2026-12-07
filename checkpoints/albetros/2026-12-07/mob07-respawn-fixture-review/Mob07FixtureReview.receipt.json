@@ -1,0 +1,237 @@
+{
+  "date": "2026-12-07",
+  "parent": "0cd6ab64880e524cfe6f90861a30f31c44e4d651",
+  "parallelMain": "ddd971eef299ffba74c0a8fc96bb240a192318d6",
+  "scope": "SOURCE_ONLY_REGRESSION_FIXTURE_PREPARATION",
+  "qaId": "MOB-07",
+  "localRoot": "D:\\CQ GPT\\Albetros-Validation\\Native5987-Mob07RespawnFixtureReview-20261207",
+  "sources": [
+    {
+      "path": "Native5987-Mob07RespawnReview-20261207/after/Objects/Monster.cs",
+      "sha256": "E93E23480BF8F475F90403465CAD8BB1B6236F7C04937D7BB8F8B330C4CCDBA2",
+      "method": "Revive",
+      "lines": [
+        301,
+        334
+      ]
+    },
+    {
+      "path": "Native5987-Mob07RespawnReview-20261207/after/Objects/Player.cs",
+      "sha256": "E073DA249A1E4DF2A2DC6CB1C31477DFE29C8E2756ACDE281F100DD6AD11DF3F",
+      "method": "RemoveFromScreenMobList",
+      "lines": [
+        1193,
+        1234
+      ]
+    },
+    {
+      "path": "ManagedLegacyIntegration-Checkpoint02-20261206/Source/Albetros.Game/Threads/Monster.cs",
+      "sha256": "00A7E03DA81753EBFB216FE023BF22ED52426E09E0C0B7FBC149270338789EC3",
+      "workerFragments": [
+        [
+          50,
+          56
+        ],
+        [
+          84,
+          85
+        ],
+        [
+          150,
+          156
+        ],
+        [
+          183,
+          184
+        ]
+      ]
+    }
+  ],
+  "artifacts": [
+    {
+      "name": "Mob07Lifecycle.extract.review.cs",
+      "sha256": "F85B08A7D8C41B3609266973FAE598D22DF544208A68E043110779531988D657",
+      "bytes": 6033
+    },
+    {
+      "name": "Mob07LifecycleFixture.review.cs",
+      "sha256": "D595A5FE3F226210F1958BFAB0AC8441005346FC1767475F181B1DD9F032AA94",
+      "bytes": 14239
+    }
+  ],
+  "verification": {
+    "creationPid": 23532,
+    "sourcePins": "3/3 MATCH before and after",
+    "methods": "2/2 ordinal-identical",
+    "workerFragments": "4/4 exact source line spans, original line endings",
+    "initialReadback": "2/2 MATCH",
+    "draftCorrections": [
+      "Successful first-candidate revive performs 3 DMap.Check calls, not 2; corrected expected count only.",
+      "GeneralDataA double corrected to eight arguments matching exact extracted caller; PID30612 final readback."
+    ],
+    "caseInventory": "26 unique case IDs, statically counted",
+    "finalArtifactReadback": "2/2 pinned local content"
+  },
+  "coverage": [
+    {
+      "group": "native observer removal",
+      "count": 6
+    },
+    {
+      "group": "legacy observer removal",
+      "count": 5
+    },
+    {
+      "group": "revive transitions",
+      "count": 7
+    },
+    {
+      "group": "normal targetless scheduler",
+      "count": 4
+    },
+    {
+      "group": "guard targetless scheduler",
+      "count": 4
+    }
+  ],
+  "cases": [
+    {
+      "id": "native-dead-last",
+      "status": "NOT_RUN"
+    },
+    {
+      "id": "native-living-last",
+      "status": "NOT_RUN"
+    },
+    {
+      "id": "native-dead-other",
+      "status": "NOT_RUN"
+    },
+    {
+      "id": "native-living-other",
+      "status": "NOT_RUN"
+    },
+    {
+      "id": "native-dead-not-registered",
+      "status": "NOT_RUN"
+    },
+    {
+      "id": "legacy-dead-last",
+      "status": "NOT_RUN"
+    },
+    {
+      "id": "legacy-living-last",
+      "status": "NOT_RUN"
+    },
+    {
+      "id": "legacy-dead-other",
+      "status": "NOT_RUN"
+    },
+    {
+      "id": "legacy-living-other",
+      "status": "NOT_RUN"
+    },
+    {
+      "id": "legacy-dead-not-registered",
+      "status": "NOT_RUN"
+    },
+    {
+      "id": "native-map-null",
+      "status": "NOT_RUN"
+    },
+    {
+      "id": "revive-already-alive",
+      "status": "NOT_RUN"
+    },
+    {
+      "id": "revive-map-null",
+      "status": "NOT_RUN"
+    },
+    {
+      "id": "revive-missing-dmap",
+      "status": "NOT_RUN"
+    },
+    {
+      "id": "revive-all-invalid",
+      "status": "NOT_RUN"
+    },
+    {
+      "id": "revive-valid-new-cell",
+      "status": "NOT_RUN"
+    },
+    {
+      "id": "revive-valid-fallback",
+      "status": "NOT_RUN"
+    },
+    {
+      "id": "revive-second-call-noop",
+      "status": "NOT_RUN"
+    },
+    {
+      "id": "normal-dead-not-due",
+      "status": "NOT_RUN"
+    },
+    {
+      "id": "normal-dead-due",
+      "status": "NOT_RUN"
+    },
+    {
+      "id": "normal-invalid-due",
+      "status": "NOT_RUN"
+    },
+    {
+      "id": "normal-living-targetless",
+      "status": "NOT_RUN"
+    },
+    {
+      "id": "guard-dead-not-due",
+      "status": "NOT_RUN"
+    },
+    {
+      "id": "guard-dead-due",
+      "status": "NOT_RUN"
+    },
+    {
+      "id": "guard-invalid-due",
+      "status": "NOT_RUN"
+    },
+    {
+      "id": "guard-living-targetless",
+      "status": "NOT_RUN"
+    }
+  ],
+  "limitations": [
+    "Two verbatim methods in synthetic partial wrappers and four exact scheduler fragments. SchedulerProjection uses snapshot list iteration and requires no targets/active target; full worker loops, target acquisition, AI, synchronization and actual ThreadSafeList semantics are not tested.",
+    "Packet tokens record calls and state; no actual wire serialization, socket, DB, client rendering or map visibility reconciliation. Existing source values retained only in extracted methods; no new wire assumptions.",
+    "Dates use real DateTime.Now with day-scale margins, not a virtual clock. No timing or concurrency claim. Source-only review, compile and execution not performed; authored expected values remain unverified by execution.",
+    "Historical MOB-07 failure was no damage before kill; not proof of failed respawn. Damage root cause remains UNVERIFIED. No independent compiler/rights/isolation clearance."
+  ],
+  "execution": {
+    "plannedCases": 26,
+    "executedCases": 0,
+    "compile": "NOT_RUN",
+    "run": "NOT_RUN",
+    "sourceOverlayModified": false,
+    "gameRuntime": false,
+    "deployment": false,
+    "ciDispatch": false,
+    "gateBypass": false
+  },
+  "qa": {
+    "mob07": "FAIL / DEFERRED_TO_NEW_BUILD / RETEST_ON_NEW_BUILD",
+    "oldAttempted": 20,
+    "oldPass": 11,
+    "oldFail": 9,
+    "candidateQualified": 0,
+    "canonical": 250,
+    "gmQualified": 0,
+    "interact1022": "68 NOT_RUN / DEFERRED",
+    "chat06": "42 NOT_RUN / DEFERRED",
+    "combatDiagnostic": "11 NOT_RUN",
+    "mob07Fixture": "26 NOT_RUN",
+    "key01": "DEFERRED",
+    "ea04": "DEFERRED",
+    "totalPreparedNotRun": 147
+  },
+  "next": "Separate source-only native monster publication/tracking review using existing Map.Insert, Monster.Revive, Player.UpdateBroadcastSet/AddToScreenMobList and ChangeMapCore; address only confirmed inconsistencies without inventing layouts. Preserve all unqualified fixtures and damage prerequisite."
+}
