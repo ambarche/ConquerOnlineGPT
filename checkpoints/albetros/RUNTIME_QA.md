@@ -210,6 +210,13 @@ Owner reports repeat black Connecting screen. Fresh Ambaroski readback: same lau
 
 Recovery prerequisite: designated test-character read-only SELECT Map,X,Y,PreviousMap,Online FROM characters WHERE Name=<owner supplies actual name locally> via existing Navicat connection; return only five values, do not expose password. No guessed coordinate reset or repeated login. If persisted location valid, correlate next normal authorized client attempt with actual client host and new server log; if invalid or stale Online state, review exact row and recovery scope before any mutation. Prior 9 PASS/8 FAIL, 3 remaining NOT_TESTED, six explicitly deferred FAIL unchanged. No new gameplay result, build, deployment, client edit, restart, DB or security change. Candidate qualification unchanged.
 
+
+### Teleport recovery — owner DB location evidence (2026-12-07)
+
+Owner Navicat screenshot shows designated character test, Map1002 X529 Y328 PreviousMap1002 Online0; selected schema display truncated, full DATABASE() not supplied. Matches last server screen exactly. Local launcher source configured schema albetros_recovery_task02_20261129; exact active DB identity must be confirmed by owner SELECT DATABASE() before any write. Fresh local observation 01:22:59 CET same Game24108/Login23676, all three listeners, no established session. Current startup log confirms NATIVE_MAP_SYNC map1002 width824 height824 and RUNTIME_DATABASE_PASS. Archived Old Build ValidateWorldSpawn uses map catalog, DMap dimensions and walkability, rejects before insertion; last session reached world insertion and completion stage4, therefore no evidence of rejected spawn. Historical screen logs on Dec4 show map1002 430,380, consistent with verified recovery catalog. Current cell data not independently decoded; no claim of exact client-side walkability. Online0 in displayed row does not prove all session cleanup criteria.
+
+Proposed bounded diagnostic relocation only if owner elects it: graceful stop existing old runtime, confirm save/exit and three ports free, verify exact schema/transactional engine and export designated row, conditional update only X/Y from529/328 to430/380 with Name=test Map1002 PreviousMap1002 Online0, verify one affected row, commit or rollback; qualified original launcher start and one ordinary login. No new build or bypass. This tests location dependence, not a proven teleport fix. No mutation, stop, restart, or new login performed by assistant. Prior nine PASS/eight FAIL/three NOT_TESTED retained. Incident remains OPEN.
+
 ## Delivery rules
 
 - Read current local governance and this register on resume. Use stable test IDs; append new tests to this same register in each functional checkpoint, not a new disconnected checklist.
