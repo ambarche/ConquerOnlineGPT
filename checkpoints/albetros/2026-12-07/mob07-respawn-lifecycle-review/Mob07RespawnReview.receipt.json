@@ -1,0 +1,151 @@
+{
+  "date": "2026-12-07",
+  "parent": "66a5fd0d1020c7f8cd1adef01afc15d4ed40ae07",
+  "parallelMain": "ddd971eef299ffba74c0a8fc96bb240a192318d6",
+  "qaId": "MOB-07",
+  "scope": "LOCAL_SOURCE_REVIEW_OVERLAY_ONLY",
+  "localRoot": "D:\\CQ GPT\\Albetros-Validation\\Native5987-Mob07RespawnReview-20261207",
+  "historical": {
+    "ref": "ddd971eef299ffba74c0a8fc96bb240a192318d6",
+    "path": "checkpoints/albetros/RUNTIME_QA.md",
+    "lines": [
+      233,
+      237,
+      243
+    ],
+    "status": "FAIL / DEFERRED_TO_NEW_BUILD / RETEST_ON_NEW_BUILD",
+    "observation": "Attack animation with no damage. Kill prerequisite not met; historical respawn/re-entry behavior not tested. Root cause remains UNVERIFIED."
+  },
+  "dependencies": [
+    {
+      "path": "Threads/Monster.cs",
+      "sha256": "00A7E03DA81753EBFB216FE023BF22ED52426E09E0C0B7FBC149270338789EC3",
+      "anchors": [
+        53,
+        54,
+        85,
+        153,
+        154,
+        184
+      ],
+      "finding": "Both worker loops process active monsters, handle dead state before skipping dead entities, remove targetless living entities after successful revive."
+    },
+    {
+      "path": "Spawn.cs",
+      "sha256": "EFB5812D8CD2275B46FB97DAC9A009FFC81CDD357C0D42BF872992CE5D77DE5D",
+      "finding": "Alternative Generate(false) calls Revive for dead members; no invocation of Generate(false) identified in scoped staged Game C# search."
+    },
+    {
+      "path": "Map.cs",
+      "sha256": "5EE5D47DB83F571E913943317EF271A7EE91CCE3D8091A823ECE636E6AD7EC5B",
+      "finding": "QueryScreen uses 18-cell rectangle; Insert and Remove publish existing spawn/removal messages. Direct native publication and tracking consistency not repaired in this slice."
+    },
+    {
+      "path": "Kernel.cs",
+      "finding": "ActiveMonsters is ThreadSafeList<Monster>; existing combat activity boundary uses upgradeable read lock; LoadSpawns then StartMonsterThread. Core list implementation unavailable in staged Game/Login-only source."
+    },
+    {
+      "path": "Database/Database.cs",
+      "anchor": 2781,
+      "finding": "LoadSpawns uses Monster.Generate and existing Frequency value. No database access or change."
+    }
+  ],
+  "defects": [
+    {
+      "id": "MOB07-SOURCE-01",
+      "finding": "Player.RemoveFromScreenMobList native and legacy branches unconditionally remove targetless monster from ActiveMonsters. Native UpdateBroadcastSet excludes dead monsters. An already scheduled dead monster can lose its scheduler membership before Revive; worker enumerates ActiveMonsters.",
+      "fix": "Keep dead monster membership when last observer leaves; clear ActiveTarget as before, retain existing living-monster removal policy."
+    },
+    {
+      "id": "MOB07-SOURCE-02",
+      "finding": "Monster.Revive restores Health without clearing Killed/Removed; later scheduler iterations can apply previous corpse status or remove newly revived entity.",
+      "fix": "Clear Killed/Removed before restoring Health; early return if already Alive."
+    },
+    {
+      "id": "MOB07-SOURCE-03",
+      "finding": "Revive indexes DMap before ContainsKey and clears StatusEffect1 before final cell validity check.",
+      "fix": "Reject null/missing map before lookup; retain death flags and status until valid coordinate; preserve existing fallback, spawn messages and timing."
+    }
+  ],
+  "files": [
+    {
+      "path": "Objects/Player.cs",
+      "before": "CF0FE531E544753A6E0DE89BBD745B7E64FB29FA52724300AE270032A1A50EEE",
+      "after": "E073DA249A1E4DF2A2DC6CB1C31477DFE29C8E2756ACDE281F100DD6AD11DF3F",
+      "bytes": 215008
+    },
+    {
+      "path": "Objects/Monster.cs",
+      "before": "343A9CE808038EF59A17C741239938393D9A279BF8ABBA16C8D938937917F834",
+      "after": "E93E23480BF8F475F90403465CAD8BB1B6236F7C04937D7BB8F8B330C4CCDBA2",
+      "bytes": 24403
+    },
+    {
+      "path": "Packet/PacketHandler.cs",
+      "before": "F424DDD2DB5BE4B64B3F985ADA60904C2F8993201C974F67017E84B01141E543",
+      "after": "F424DDD2DB5BE4B64B3F985ADA60904C2F8993201C974F67017E84B01141E543",
+      "bytes": 221747
+    },
+    {
+      "path": "Handlers/Attack/Handler.cs",
+      "before": "F84042C14612BCAFFC8CF04D20258E684D38FD26F4FA9D57DCC38BABD4AE2405",
+      "after": "F84042C14612BCAFFC8CF04D20258E684D38FD26F4FA9D57DCC38BABD4AE2405",
+      "bytes": 127129
+    }
+  ],
+  "verification": {
+    "reviewPids": [
+      26096,
+      30708,
+      17140,
+      27048,
+      25780,
+      22720,
+      27256,
+      25356
+    ],
+    "firstReplacementAttempt": "PID18620 exact context failed on Monster indentation; no writes. PID30524 read exact seven/fifteen-space source context; corrected and created new overlay.",
+    "sourcePins": "4/4 MATCH",
+    "reversibleReplacements": 4,
+    "localReadback": "8/8 MATCH",
+    "patchPid": 29868,
+    "patch": {
+      "name": "Mob07RespawnLifecycle.review.patch",
+      "sha256": "04EE8F9B14CE3ECAC9627CBE9600D870746CC9322DC76C82CCC527C6CAE5BC52",
+      "bytes": 3025,
+      "insertions": 13,
+      "deletions": 4,
+      "gitApplyCheck": "PASS",
+      "scratchApply": "PASS",
+      "scratchHashes": "4/4 MATCH"
+    }
+  },
+  "limitations": [
+    "Retains existing membership only; does not enqueue monsters never registered or already absent. Map lifecycle, cross-map screen tracking, duplicate spawn/transport reconciliation, permanent removal and concurrency behavior remain unqualified.",
+    "No change to attack calculation, ingress decoder, spawn packet layouts, database, scheduler cadence or guard respawn delay. Historical damage prerequisite remains unresolved.",
+    "Patch is against previous CHAT-06 review overlay, not directly against original staged source. Existing source and prior overlay preserved. Core ThreadSafeList implementation not available in inspected staged tree; no new atomicity guarantee. No compile or runtime proof."
+  ],
+  "execution": {
+    "sourceChanges": 2,
+    "build": "NOT_RUN",
+    "runtime": "NOT_RUN",
+    "deployment": false,
+    "ciDispatch": false,
+    "gateBypass": false
+  },
+  "qa": {
+    "oldAttempted": 20,
+    "oldPass": 11,
+    "oldFail": 9,
+    "mob07": "FAIL / DEFERRED_TO_NEW_BUILD / RETEST_ON_NEW_BUILD",
+    "candidateQualified": 0,
+    "canonical": 250,
+    "gmQualified": 0,
+    "key01": "DEFERRED",
+    "interact1022": "68 NOT_RUN / DEFERRED",
+    "chat06": "42 NOT_RUN / DEFERRED",
+    "combatDiagnostic": "11 NOT_RUN",
+    "ea04": "DEFERRED"
+  },
+  "next": "Source-only regression fixture for already scheduled dead monster last-observer departure, living targetless removal, invalid DMap/cell, successful respawn flag reset, already-alive no-op; preserve separate publication/re-entry tracking and no-damage qualifications. No fixture execution until gates are independently satisfied."
+}

@@ -1,0 +1,57 @@
+diff --git a/Objects/Monster.cs b/Objects/Monster.cs
+index 7cd9b8e..be31b8a 100644
+--- a/Objects/Monster.cs
++++ b/Objects/Monster.cs
+@@ -302,19 +302,26 @@ namespace Albetros.Game
+        {
+            try
+            {
++               if (Alive || Map == null) return;
++               if (!Kernel.DmapHandler.Maps.ContainsKey((int)Map.ID))
++               {
++                   Kernel.WriteLine("NO MAP FOR ID: " + Map.ID);
++                   return;
++               }
+                Point newLoc = new Core.Space.Point(Kernel.RND.Next(centerSpawn.X - spread, centerSpawn.X + spread), Kernel.RND.Next(centerSpawn.Y - spread, centerSpawn.Y + spread));
+                for (int tries = 0; tries < 10 && !Kernel.DmapHandler.Maps[(int)Map.ID].Check(newLoc.X, newLoc.Y); tries++)
+                {
+                    newLoc = new Core.Space.Point(Kernel.RND.Next(centerSpawn.X - spread, centerSpawn.X + spread), Kernel.RND.Next(centerSpawn.Y - spread, centerSpawn.Y + spread));
+                } 
+-               if (!Kernel.DmapHandler.Maps.ContainsKey((int)Map.ID)) Kernel.WriteLine("NO MAP FOR ID: " + Map.ID);
+                if (!Kernel.DmapHandler.Maps[(int)Map.ID].Check(newLoc.X, newLoc.Y)) newLoc = Location;
+-               StatusEffect1 = 0;
+                if (!Kernel.DmapHandler.Maps[(int) Map.ID].Check(newLoc.X, newLoc.Y)) return;
+                SendToScreen(DataPacket.Create(UID, DataAction.RemoveEntity, 0, 0, 0, 0, 0, 0), false);
+                StatusEffect1 = 0;
+                _stateff2 = 0;
+                Location = newLoc;
++               // A revived monster must not be processed by its previous death timers.
++               Killed = false;
++               Removed = false;
+                Health = MaxHealth;
+                this.NextAttack = DateTime.Now.AddSeconds(2);
+                this.NextMove = DateTime.Now.AddSeconds(2);
+diff --git a/Objects/Player.cs b/Objects/Player.cs
+index 630919e..6ee8f84 100644
+--- a/Objects/Player.cs
++++ b/Objects/Player.cs
+@@ -1205,7 +1205,8 @@ namespace Albetros.Game
+                     if (mob.Targets.Count == 0)
+                     {
+                         mob.ActiveTarget = 0;
+-                        Kernel.ActiveMonsters.Remove(mob);
++                        // The monster worker owns pending corpse cleanup and respawn.
++                        if (mob.Alive) Kernel.ActiveMonsters.Remove(mob);
+                     }
+                 }
+                 return;
+@@ -1222,7 +1223,8 @@ namespace Albetros.Game
+                     if (client.Targets.Count == 0)
+                     {
+                         client.ActiveTarget = 0;
+-                        if (Kernel.ActiveMonsters.Contains(client))
++                        // Losing the last observer must not cancel a pending respawn.
++                        if (client.Alive && Kernel.ActiveMonsters.Contains(client))
+                             Kernel.ActiveMonsters.Remove(client);
+                     }
+                     _screenMonster.Remove(id);
