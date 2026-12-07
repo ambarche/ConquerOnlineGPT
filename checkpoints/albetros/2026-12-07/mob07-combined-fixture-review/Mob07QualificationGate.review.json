@@ -1,0 +1,61 @@
+{
+  "date": "2026-12-07",
+  "base": "4b609dc6019a046c89592b9a55a815124bed328f",
+  "scope": "READ_ONLY_MOB07_ISOLATED_FIXTURE_QUALIFICATION_GATE",
+  "decision": "DEFERRED_TO_LOCAL_EXECUTION",
+  "ownerAuthorization": "Prerequisite review only; no compilation, execution, CI, deployment or gate bypass.",
+  "newObservations": {
+    "localHost": "Ambaroski",
+    "directory": "Native5987-Mob07CombinedFixtureReview-20261207 lists exactly the two C# sources and prior receipt; no executable listed.",
+    "priorQualificationDirectory": "Native5987-SyntheticHarnessQualification-20261207 lists only existing SyntheticHarnessExecution.review.json; no new independent lab authorization observed there.",
+    "branchHeadAtReview": "4b609dc6019a046c89592b9a55a815124bed328f",
+    "main": "ddd971eef299ffba74c0a8fc96bb240a192318d6",
+    "acceptance": "Exit 0 and exact MOB07_COMBINED_FIXTURE cases=38 failures=0, with no timeout or failure output, would support aggregate synthetic success only. Exit 2 indicates count mismatch; exit 1 assertion failures. No result observed."
+  },
+  "reusedEvidence": {
+    "fixtureReceipt": "checkpoints/albetros/2026-12-07/mob07-combined-fixture-review/Mob07CombinedFixture.receipt.json",
+    "compilerReceipt": "checkpoints/albetros/2026-12-07/synthetic-harness-qualification/SyntheticHarnessExecution.review.json",
+    "boundaryReceipt": "checkpoints/albetros/2026-12-07/interact1022-boundary-review/BoundaryExecutionDisposition.review.json",
+    "compiler": "Prior 5/5 valid Microsoft file provenance; not current exact-lab authorization.",
+    "inputs": "Prior 2/2 source hashes and 5/5 GitHub blob readback retained; not repeated."
+  },
+  "gates": {
+    "inputIntegrity": "PRIOR_PASS_NOT_REPEATED",
+    "compilerProvenance": "PRIOR_PASS_NOT_REPEATED",
+    "compilerExecutionAndLoader": "UNVERIFIED",
+    "scopeSpecificSourceRights": "UNVERIFIED_PARTIAL_PRIOR_EVIDENCE",
+    "disposableIsolationRecovery": "UNVERIFIED",
+    "effectiveAccessNetworkSharedFolders": "UNVERIFIED",
+    "exactOutputTrust": "NOT_APPLICABLE_NO_OUTPUT",
+    "executionApproval": "NOT_AUTHORIZED"
+  },
+  "futurePrerequisites": [
+    "Independent supported synthetic-only lab disposition documenting disposable recovery, standard identity, protected inputs/toolchain, scoped output/log access, network/shared-folder boundaries, no live game/DB paths or credentials.",
+    "Supported compiler execution and dependency/loader authorization plus exact-scope source rights disposition.",
+    "Separate bounded owner authorization; revalidate only exact lab inputs/toolchain immediately before authorized compilation. After output exists, inspect and obtain supported exact-output trust disposition before separate bounded execution."
+  ],
+  "execution": {
+    "compileAttempts": 0,
+    "runAttempts": 0,
+    "executedCases": 0,
+    "plannedCases": 38,
+    "sourceChanges": 0,
+    "ciDispatch": false,
+    "deployment": false,
+    "gameRuntime": false,
+    "policyAclChanges": false,
+    "gateBypass": false
+  },
+  "qa": {
+    "historicalAttempted": 20,
+    "historicalPass": 11,
+    "historicalFail": 9,
+    "candidateQualified": "0/250",
+    "gmQualified": "0/6",
+    "mob07": "FAIL / DEFERRED_TO_NEW_BUILD / RETEST_ON_NEW_BUILD",
+    "preparedNotRun": 159,
+    "allPreviousDeferrals": "RETAINED"
+  },
+  "limitations": "Read-only directory and receipt observations, not proof of global absence of authorization. No fresh compiler signatures, source scans, VM probes or environment changes. No new test or gameplay qualification.",
+  "next": "Obtain existing independent supported lab/compiler/rights disposition; no further repetitive preflight without new evidence. If unavailable, preserve deferrals and return to separately approved playable blocker work."
+}
