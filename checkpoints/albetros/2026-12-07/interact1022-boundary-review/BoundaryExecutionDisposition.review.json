@@ -1,0 +1,77 @@
+{
+  "date": "2026-12-07",
+  "base": "eaced3d3149eb2e35829ac4eb61487c25560885d",
+  "scope": "EXACT_TWO_SOURCE_CONDITIONAL_COMPILATION_AND_EXECUTION",
+  "decision": "DEFERRED_TO_LOCAL_EXECUTION",
+  "ownerAuthorization": "Conditional, only if existing compiler trust, rights and isolation gates are satisfied; no game/client execution or EA04 admission.",
+  "newEvidence": {
+    "localHost": "Ambaroski",
+    "readOnlyPid": 28212,
+    "inputFiles": [
+      {
+        "name": "FrameGate.extract.review.cs",
+        "bytes": 889,
+        "sha256": "2A96E39CEC096DD2989EC6F2BAF1E83EB39CAC61FB1FEAD745B35C3A95BF7069",
+        "githubBlob": "0d9254663f3ac32aa14b93101cf13845e5515aa6"
+      },
+      {
+        "name": "Interact1022BoundaryFixture.review.cs",
+        "bytes": 4890,
+        "sha256": "58AD5F2A63BDB0A3493C1088B07EA3123712BC1FF65FB0511C197A8ED209609D",
+        "githubBlob": "52f525ba8c352612be03af5742bc8dc132c0a34b"
+      }
+    ],
+    "localSourcePins": "2/2 MATCH",
+    "localBoundaryDirectory": "Exactly the two reviewed source files listed; no fixture executable listed.",
+    "priorLocalQualificationDirectory": "Native5987-SyntheticHarnessQualification-20261207 contains only SyntheticHarnessExecution.review.json in direct listing; no additional independent lab receipt observed there.",
+    "projectEvidenceSearch": "No new qualification receipt identified in scoped Project results.",
+    "analysisContainer": "dotnet, csc, mcs, mono not found on PATH; /usr/share/dotnet and /opt/dotnet not listed. No installation or alternate compiler attempted."
+  },
+  "reusedEvidence": {
+    "main": "ddd971eef299ffba74c0a8fc96bb240a192318d6",
+    "receipt": "checkpoints/albetros/2026-12-07/synthetic-harness-qualification/SyntheticHarnessExecution.review.json",
+    "compiler": "Prior 5/5 Valid Microsoft file signatures and hashes; not a complete dependency, loader or policy authorization. Not rerun.",
+    "rights": "Prior original-source voluntary release/local-use evidence partial; no new source-rights disposition for exact extract. No blanket redistribution or runtime trust inference.",
+    "isolation": "Prior VM standard token and VM status not proof of disposable synthetic-only lab, protected inputs, recovery, network/shared-folder boundaries."
+  },
+  "gates": [
+    {
+      "name": "Exact two-source integrity",
+      "status": "PASS_READ_ONLY"
+    },
+    {
+      "name": "Compiler file provenance",
+      "status": "PRIOR_PASS_READ_ONLY_NOT_REPEATED"
+    },
+    {
+      "name": "Compiler execution and loader authorization",
+      "status": "UNVERIFIED"
+    },
+    {
+      "name": "Scope-specific source rights",
+      "status": "UNVERIFIED"
+    },
+    {
+      "name": "Disposable lab isolation and recovery",
+      "status": "UNVERIFIED"
+    },
+    {
+      "name": "Exact output trust",
+      "status": "NOT_APPLICABLE_NO_OUTPUT"
+    }
+  ],
+  "execution": {
+    "compileAttempts": 0,
+    "runAttempts": 0,
+    "plannedCases": 68,
+    "executedCases": 0,
+    "caseStatus": "68 NOT_RUN",
+    "compilerInvocation": false,
+    "executableCreated": false,
+    "sourceChanges": false,
+    "gameRuntime": false,
+    "ciDispatch": false,
+    "gateBypass": false
+  },
+  "next": "Obtain existing supported scope-specific lab/recovery, compiler execution and rights disposition; only then verify exact lab inputs/toolchain immediately before one bounded compile attempt, inspect exact output and obtain supported output authorization before one bounded run. Do not repeat previous inventories if evidence remains unavailable; preserve deferred fixture and resume separately approved playable work."
+}
