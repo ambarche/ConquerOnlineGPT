@@ -1,0 +1,66 @@
+{
+  "date": "2026-12-07",
+  "base": "a022f1a39f729f4a2d6b7090f595c676bfc76e81",
+  "scope": "ONE_CONDITIONAL_GAME_THEN_LOGIN_COMPILE_ONLY",
+  "decision": "DEFERRED_TO_LOCAL_EXECUTION",
+  "ownerApproval": "One bounded Game -> Login compile-only sequence conditional on mandatory trust/rights/isolation gates; not consumed; no deployment or bypass.",
+  "reuse": {
+    "manifest": "checkpoints/albetros/2026-12-07/cumulative-integration-readiness/CumulativeIntegration.review.manifest.json",
+    "manifestSha256": "DD54F783FEC4873BA68FF6C6969FC8D80DC4F685E1D91B9BCCA672245A24B29C",
+    "patchSha256": "1C2BEB1DBDC5DBD9F71C3160A8C2BEFBE072ED131DA69C90F6BB943B42828D20",
+    "sources": 156,
+    "pinnedComponents": [
+      "Albetros.Core.dll",
+      "Albetros.Encryption.dll",
+      "MySqlHandler.dll",
+      "DMapLoader.dll"
+    ],
+    "previousVerification": "Retained; no repeated source/reference hashes, compiler scans, fixtures, ACL probes or runtime checks."
+  },
+  "observations": {
+    "localDirectoryReview": "Existing FinalIndependentGateEvidence, FinalPreIntegrationGateResolution, EffectiveAccessQualificationPreparation and CumulativeIntegrationReadiness directories inspected; no new independent build-scope receipt observed in these locations.",
+    "independentReceipt": "FinalIndependentGateEvidence-20261206/IndependentGateReceipt.json: rights partial, independent trust unverified, broad inherited Modify on 39/39 prior mapped references (34 distinct paths); not effective-access proof for proposed build lab.",
+    "rightsReceipt": "FinalPreIntegrationGateResolution-20261206/RightsEvidence.json: original author release supports local evaluation; exact applicable rights and historical notices incomplete. Do not assume public redistribution rights.",
+    "supportMetadata": "Targeted case 21716599 search after 2026-12-05 found four messages, latest inbound 2026-12-05T14:05:04Z, latest outbound 2026-12-06T02:08:26Z. No new inbound resolution in search; contents not copied.",
+    "syntheticReceipt": "Separate synthetic lab receipt is not transferable to Game/Login compilation. No exact compile-lab supported execution or recovery disposition observed."
+  },
+  "gates": {
+    "conditionalOwnerApproval": "RECEIVED_NOT_CONSUMED",
+    "compileInputs": "PRIOR_MATCH_NOT_REPEATED",
+    "exactCompileScopeRights": "UNVERIFIED",
+    "compilerLoaderAuthorization": "UNVERIFIED",
+    "buildLabIsolationRecovery": "UNVERIFIED",
+    "generatedOutputTrust": "NOT_APPLICABLE_NO_NEW_OUTPUT"
+  },
+  "resolution": {
+    "requiredArtifact": "IndependentCompileScopeDisposition.json (proposed filename only; must be supplied by authorized reviewer, not self-certified by assistant)",
+    "minimumEvidence": [
+      "Applicable permission or documented independent determination for local compilation/modification of exact source and required reference packages, distinct from public redistribution.",
+      "Supported compiler and dependency-loader execution disposition for exact build environment; resolve any applicable prior platform/support restriction through its supported channel.",
+      "Authorized standard build identity, dedicated disposable workspace, protected pinned inputs and toolchain, output/log-only write scope, no live server/DB credentials or shared production paths, isolation and recoverable snapshot/discard evidence."
+    ],
+    "notRequiredBeforeCompile": "Do not demand new game runtime, launcher hash, generated executable execution trust, or live deployment rollback tests before the binaries exist. Those remain later gates.",
+    "afterEvidence": "Use pinned composition manifest, verify only effective inputs at approved gate, materialize scoped responses, invoke Game once then Login once only after Game success with new Game reference. Capture exact exit codes, logs, hashes. On failure retain evidence and seek separate approval before retry. No target execution or deployment.",
+    "stopRule": "Do not repeat the same searches or checks or generate another preflight checkpoint absent genuinely new evidence. Do not use alternate tools, languages, hosts or reverse engineering to circumvent gates."
+  },
+  "execution": {
+    "gameCompilerInvocations": 0,
+    "loginCompilerInvocations": 0,
+    "outputsCreated": 0,
+    "newFixtures": 0,
+    "productionSourceChanges": 0,
+    "ciDispatch": false,
+    "deployment": false,
+    "runtime": false,
+    "gateBypass": false
+  },
+  "qa": {
+    "historicalAttempts": 20,
+    "historicalPass": 11,
+    "historicalFail": 9,
+    "candidateQualified": "0/250",
+    "gmQualified": "0/6",
+    "preparedNotRun": 159,
+    "allPreviousDeferrals": "RETAINED"
+  }
+}
