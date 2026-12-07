@@ -1,0 +1,65 @@
+{
+  "schema": "EA04-R2-EVIDENCE-CONSISTENCY-V1",
+  "status": "REVIEW_ONLY_NOT_RUN",
+  "base": "235fd50b7fde1cae5c86d42c84bb447faf6249ca",
+  "canonicalManifestSha256": "DA744B2DF2FE0E8331CEE811EB5EE068A1694A90E815CA10B7384E54D2C15C61",
+  "bindings": {
+    "provisioning": "9c607b7c5ed8243cf3ea6dfd2b2e7b51c01052fb",
+    "before": "46c9f8c9504539827fa7f8bb00f3a5c22d69607b",
+    "after": "2a1a4424d3169549b7de808e4789ad945177392f",
+    "design": "2f749146d41cb7221d4c1340f470a1bec5b56794"
+  },
+  "component": "Test-EA04R2EvidenceConsistency",
+  "inputs": "Redacted future receipt objects only; no receipt producer provided. Artifact digests must independently be compared with the finally approved implementation; current review blobs are historical pins, not future execution authorization. VolumeBinding is an independently computed stable redacted digest; processInstance must be bound to independently observed process lifetime, not a self-asserted GUID. No token SIDs or credentials.",
+  "tokenSnapshot": "Complete named privilege list, booleans enabled, enabledByDefault, usedForAccess. Collector must reject unknown/removed raw attributes and attest token identity and enumeration completeness; not implemented. UsedForAccess is diagnostic, not compared as restorable enable state. Both target privileges must initially and finally be disabled; unexpected starting state requires independent review. No claim that snapshot equality proves intermediate scope.",
+  "existingLedger": "250 events unchanged; separate receipt data only; no schema or helper integration.",
+  "acceptance": "Output is advisory submitted-data consistency only, never runtime or provisioning permission. Missing trusted collector, actual intermediate privilege observations, independently observed process exit, containment review, artifact binding, SACL behavior, and real original integrity remain UNVERIFIED.",
+  "cases": [
+    {
+      "id": "SP-01",
+      "expected": "valid shaped data; result advisory only",
+      "status": "NOT_RUN"
+    },
+    {
+      "id": "SP-02",
+      "expected": "missing privilege, duplicate name, wrong type, wrong schema or manifest; reject",
+      "status": "NOT_RUN"
+    },
+    {
+      "id": "SP-03",
+      "expected": "initial/final privilege enable or default drift, changed privilege set; reject",
+      "status": "NOT_RUN"
+    },
+    {
+      "id": "SP-04",
+      "expected": "wrong fixture count, owner flag, or ledger count; reject",
+      "status": "NOT_RUN"
+    },
+    {
+      "id": "SP-05",
+      "expected": "original/R1/pin count or cross-receipt original/volume digest mismatch; reject",
+      "status": "NOT_RUN"
+    },
+    {
+      "id": "SP-06",
+      "expected": "missing process-exit observation, reused process instance, missing same-token observation; reject",
+      "status": "NOT_RUN"
+    },
+    {
+      "id": "SP-07",
+      "expected": "ledger/run mismatch, wrong stable count, missing positive prestate or read-only flag; reject",
+      "status": "NOT_RUN"
+    },
+    {
+      "id": "SP-08",
+      "expected": "even consistent data must not authorize provisioning/runtime",
+      "status": "NOT_RUN"
+    }
+  ],
+  "limitations": [
+    "No token API, ACL access, native API, process launch, filesystem access or execution in component.",
+    "No executable integration with existing helper; no privilege-management implementation.",
+    "Receipt assertions can be fabricated; independent provenance is required. No actual state or restoration proven.",
+    "No test cases executed; only PowerShell parser and static review permitted."
+  ]
+}

@@ -1,0 +1,96 @@
+# EA04-R2 evidence consistency component — REVIEW ONLY, not an admission gate.
+# Pure data function: no file, token, native API, process, or ACL access.
+# No top-level invocation. Inputs are future separately reviewed redacted receipts.
+function Test-EA04R2EvidenceConsistency {
+ [CmdletBinding()]
+ param([Parameter(Mandatory=$true)][pscustomobject]$Evidence)
+ function Require([bool]$ok,[string]$reason){if(!$ok){throw $reason}}
+ function Fields($obj,[string[]]$names){
+  Require ($obj -is [pscustomobject]) 'OBJECT_REQUIRED'
+  $actual=@($obj.PSObject.Properties.Name)
+  Require ($actual.Count -eq $names.Count) 'FIELD_COUNT'
+  foreach($name in $names){Require ($actual -ccontains $name) 'FIELD_REQUIRED'}
+ }
+ function Hex($value){
+  Require ($value -is [string] -and $value -cmatch '^[0-9A-F]{64}$') 'DIGEST_FORMAT'
+ }
+ function Id($value){
+  $g=[Guid]::Empty
+  Require ($value -is [string] -and [Guid]::TryParseExact($value,'D',[ref]$g) -and $g -ne [Guid]::Empty) 'ID_FORMAT'
+  return $g
+ }
+ function CountIs($value,[int]$expected){
+  Require (($value -is [int] -or $value -is [long]) -and $value -eq $expected) 'COUNT_MISMATCH'
+ }
+ function Flag($value,[bool]$expected){
+  Require ($value -is [bool] -and $value -eq $expected) 'FLAG_MISMATCH'
+ }
+ function Snapshot($rows){
+  Require ($rows -is [array] -and $rows.Count -gt 0 -and $rows.Count -le 128) 'TOKEN_SNAPSHOT_BOUND'
+  $map=@{}
+  foreach($row in $rows){
+   Fields $row @('name','enabled','enabledByDefault','usedForAccess')
+   Require ($row.name -is [string] -and $row.name -cmatch '^Se[A-Za-z0-9]+Privilege$' -and !$map.ContainsKey($row.name)) 'PRIVILEGE_NAME'
+   foreach($field in @('enabled','enabledByDefault','usedForAccess')){Require ($row.$field -is [bool]) 'PRIVILEGE_ATTRIBUTE'}
+   $map[$row.name]=$row
+  }
+  return $map
+ }
+ function Restoration($receipt,[string]$role){
+  Fields $receipt @('role','processInstance','artifactSha256','initial','final','completeEnumeration','sameTokenObserved','noImpersonationObserved','processExitObserved')
+  Require ($receipt.role -ceq $role) 'ROLE_MISMATCH'
+  Hex $receipt.artifactSha256
+  $instance=Id $receipt.processInstance
+  foreach($flag in @('completeEnumeration','sameTokenObserved','noImpersonationObserved','processExitObserved')){Flag $receipt.$flag $true}
+  $a=Snapshot $receipt.initial;$z=Snapshot $receipt.final
+  Require ($a.Count -eq $z.Count) 'PRIVILEGE_SET_CHANGED'
+  foreach($name in $a.Keys){
+   Require ($z.ContainsKey($name) -and $a[$name].name -ceq $z[$name].name) 'PRIVILEGE_SET_CHANGED'
+   Require ($a[$name].enabled -eq $z[$name].enabled -and $a[$name].enabledByDefault -eq $z[$name].enabledByDefault) 'RESTORABLE_STATE_CHANGED'
+  }
+  # Conservative starting policy from observed administrator baseline.
+  foreach($name in @('SeRestorePrivilege','SeSecurityPrivilege')){
+   Require ($a.ContainsKey($name)) 'REQUIRED_PRIVILEGE_ABSENT'
+   Flag $a[$name].enabled $false
+   Flag $z[$name].enabled $false
+  }
+  # Used-for-access is diagnostic, not an enable-state restoration bit.
+  # Removed/unknown attributes must be rejected by the future evidence collector.
+  return $instance
+ }
+ Fields $Evidence @('schema','runId','manifestSha256','provisioning','verification','fixture','independentBefore')
+ Require ($Evidence.schema -ceq 'EA04-R2-EVIDENCE-CONSISTENCY-V1') 'SCHEMA'
+ $run=Id $Evidence.runId
+ Require ($Evidence.manifestSha256 -ceq 'DA744B2DF2FE0E8331CEE811EB5EE068A1694A90E815CA10B7384E54D2C15C61') 'MANIFEST_PIN'
+ $first=Restoration $Evidence.provisioning 'PROVISIONING'
+ $second=Restoration $Evidence.verification 'INDEPENDENT_BEFORE'
+ Require ($first -ne $second) 'PROCESS_INSTANCE_REUSE'
+ $f=$Evidence.fixture;$v=$Evidence.independentBefore
+ Fields $f @('runId','volumeBinding','originalFingerprint','ledgerSha256','objects','ledgerRecords','ownerProfileMatch','originalPinnedMatches','r1Preserved','privatePins')
+ Fields $v @('runId','volumeBinding','originalFingerprint','ledgerSha256','stableFingerprint','objects','stableObjects','ledgerPairs','ownerProfileMatch','originalPinnedMatches','r1Preserved','privatePins','positivePrestate','readOnly')
+ foreach($item in @($f,$v)){
+  Require ((Id $item.runId) -eq $run) 'RUN_BINDING'
+  foreach($name in @('volumeBinding','originalFingerprint','ledgerSha256')){Hex $item.$name}
+  CountIs $item.objects 124
+  CountIs $item.originalPinnedMatches 150
+  CountIs $item.r1Preserved 13
+  CountIs $item.privatePins 9
+  Flag $item.ownerProfileMatch $true
+ }
+ foreach($name in @('volumeBinding','originalFingerprint','ledgerSha256')){Require ($f.$name -ceq $v.$name) 'CROSS_RECEIPT_DRIFT'}
+ Hex $v.stableFingerprint
+ CountIs $f.ledgerRecords 250
+ CountIs $v.stableObjects 122
+ CountIs $v.ledgerPairs 124
+ Flag $v.positivePrestate $true
+ Flag $v.readOnly $true
+ # This result proves only submitted-data consistency, never actual execution,
+ # trusted collection, containment, privilege restoration, or qualification.
+ [pscustomobject][ordered]@{
+  Result='CONSISTENT_SUBMITTED_DATA_NOT_ATTESTED'
+  RunId=$run.ToString('D')
+  RuntimeAdmissionAllowed=$false
+  ProvisioningAllowed=$false
+  IndependentEvidenceRequired=$true
+ }
+}
