@@ -4679,3 +4679,9 @@ Evidence checkpoint 42ea9e698424696f5b785135854b7e9969cf9b0a, exact local/GitHub
 
 - Owner reports repeat black Connecting screen. Same Game24108/Login23676/Launcher24012 responding; three ports Listen, no established session or Conquer process in sample. Launcher log unchanged length924016, last write01:06:31 CET; no new login attempt correlated. Test VM online; no matching client/loader or target-port connection, no recent matching Conquer.exe events; VM IPv4 172.24.239.80. Actual client host/attempt timestamp UNVERIFIED; no network cause inferred.
 - Last screen map1002 529,328, persisted location/Online unverified. Next owner read-only designated-character SELECT Map,X,Y,PreviousMap,Online in existing Navicat session; no credentials, blind reset or repeated login. Prior 9 PASS/8 FAIL/3 NOT_TESTED preserved, no new gameplay result. QA 409b5ff4b021c111d1b7655959460e65aabcd119. No runtime, source, DB, client or trust change.
+
+## Teleport recovery — owner DB location evidence — 2026-12-07
+
+- Owner Navicat screenshot shows test Map1002 X529 Y328 PreviousMap1002 Online0, matching last screen log. Full selected schema name not yet confirmed; launcher source configured albetros_recovery_task02_20261129. Same Game24108/Login23676 and three listeners, no Established at 01:22:59 CET.
+- Old archived ValidateWorldSpawn checks catalog, dimensions and walkability before world insertion. Last session reached insertion and stage4; no rejection evidence. Current startup map1002 824x824, historical log confirms 430,380 screen spawn. Cause remains UNVERIFIED; diagnostic relocation only under controlled stop, exact schema/engine/row verification, backup and guarded transaction followed by original qualified startup; no blind reset or candidate deployment.
+- QA 1a60da83d92988b7f45e0f49d412390aca51d16c. No write, restart or new gameplay result. Prior 9 PASS/8 FAIL/3 NOT_TESTED retained. Incident OPEN.
