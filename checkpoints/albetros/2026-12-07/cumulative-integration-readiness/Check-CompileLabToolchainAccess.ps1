@@ -1,0 +1,67 @@
+# Read-only qualification: execute in the existing CompileLab VM as CompileBuild.
+# Does not execute csc, load game assemblies, stage source, or change ACLs.
+$ErrorActionPreference = 'Stop'
+$id = [Security.Principal.WindowsIdentity]::GetCurrent()
+if ($env:COMPUTERNAME -ne 'DESKTOP-5STJGD2' -or $id.Name -ne "$env:COMPUTERNAME\CompileBuild" -or @($id.Groups | Where-Object Value -eq 'S-1-5-32-544').Count -ne 0) {
+    throw 'Expected CompileLab standard CompileBuild token; no elevation.'
+}
+$roslyn = 'C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\MSBuild\Current\Bin\Roslyn'
+$net48 = 'C:\Program Files (x86)\Reference Assemblies\Microsoft\Framework\.NETFramework\v4.8'
+$toolPins = @'
+csc.exe|CF32CB7E8E5691B962E1B6F92B03D87409DD9E7AFBED71C5BF77B8203CC56EE1
+Microsoft.Build.Tasks.CodeAnalysis.dll|72ADC97F681CAEFC37BBE2EA9CE58C85B000885A4AF618D6648557031FEA964D
+Microsoft.CodeAnalysis.CSharp.dll|CA1D2CA91E671CDF1CB18D69936CFCFA2A51EA01A3CFF876A783021EEAE2BE4C
+Microsoft.CodeAnalysis.CSharp.Scripting.dll|8885A9D4DAC7D61F481C1F94BD8C61B50F646BAB4516E486AF6371DF09C86F88
+Microsoft.CodeAnalysis.dll|B579EEA1C3DFEF42602B21207735C0B8AA5683FB11CCC341192CDD8199FADA9A
+Microsoft.CodeAnalysis.ExternalAccess.RazorCompiler.dll|B450BF7D97503F425FBAF83E0A3DFB8841000049EDC861E1C62DD171C3654426
+Microsoft.CodeAnalysis.Scripting.dll|333E841324A1480AD6FB939A0F9C965A76D566CB1BA24C6011204FE85BFE4C31
+Microsoft.CodeAnalysis.VisualBasic.dll|B4277B7906F82B9AF81A08126B0CE8ADED7FEFD060DA9307C793C3DCD987F543
+Microsoft.DiaSymReader.Native.amd64.dll|84068D5569A44913DDC38739B6C7E273634E32A64FA1F277657E2DB4C7C3B73C
+Microsoft.DiaSymReader.Native.arm64.dll|C416F3DAD39F35A523F2990BDDB4BF7B96306255DABDA889DD4F91033986AD84
+Microsoft.DiaSymReader.Native.x86.dll|4ED612EB56CF7DE0768C649B20E12E6EE05086E4F2F32EA1C6528C9E60765ADB
+System.Buffers.dll|ACCCCFBE45D9F08FFEED9916E37B33E98C65BE012CFFF6E7FA7B67210CE1FEFB
+System.Collections.Immutable.dll|77D705FE51F224D77B25FC06EDE39E2921F08B46A961A027D6EE49A4BB19C127
+System.Memory.dll|BF3FB84664F4097F1A8A9BC71A51DCF8CF1A905D4080A4D290DA1730866E856F
+System.Numerics.Vectors.dll|1D3EF8698281E7CF7371D1554AFEF5872B39F96C26DA772210A33DA041BA1183
+System.Reflection.Metadata.dll|8FC17840E7B7DB173E84FC6C7DAAF92441069B83A07B2CB054599E7DD36AB86B
+System.Runtime.CompilerServices.Unsafe.dll|37768488E8EF45729BC7D9A2677633C6450042975BB96516E186DA6CB9CD0DCF
+System.Text.Encoding.CodePages.dll|67D868132552144C49AD929AF33B774B371E3D1E5CB6AD2B67523BCD08351553
+System.Threading.Tasks.Extensions.dll|4F81FFD0DC7204DB75AFC35EA4291769B07C440592F28894260EEA76626A23C6
+'@
+$frameworkPins = @'
+Microsoft.CSharp.dll|CD5767FEF2AB0069042BB0C09F9095AFCF29D2CEEE82213728448D64E14EDDD7
+mscorlib.dll|6B35530467B914B0B195146CA1D1485DDD219AFAAD6461103F16F54E952F75A9
+System.dll|2FE343569F794F2CA92EE14A41875571A9F21BF92637B8F8EE86306534209CCA
+System.Core.dll|94A1FC97EB0D36F13ACD209BB7207DA504C8BE10CAF7E5096B2C46E671DC6FE2
+System.Data.dll|31812365198B0707AD98005E19E38A3D354B13FB5CDC272D5000BFE4B82A9B97
+System.Data.DataSetExtensions.dll|F7C59B2C715EA18118CFAE8A439A0D4EBFCFAA3BE64D11A5CA48183AE5A65010
+System.Drawing.dll|65A42D3E5BD4508E3C75133CD1967301A84B5DAE6698F300CD831FF79C54B611
+System.Windows.Forms.dll|0B0BC1F2EBFEFE0CF827B2E2A0CAA3FB8C772D84DF26AB8E40ABE98E0F2EB300
+System.Xml.dll|00208E20E3D1D520C233E7FFC10E4E56F9E6B3920BF4A971FAEE864268C7E5A5
+System.Xml.Linq.dll|39E51B600362A070FBC231272D167072ECF74B2BBF0FD80BB8B37287683B29AC
+System.Configuration.dll|39E64B50E018DD4A3B770DC4F8EB12FB8118061FA73FC77D5E95C33F5B37F0CD
+System.Numerics.dll|795BB8521F5FC76D64DEB55AB3E608CF177E67217F16A10E825E3E6544862EBB
+'@
+function Test-PinnedRead($base, $pins, $group) {
+    foreach ($line in ($pins -split '\r?\n' | Where-Object { $_.Trim() })) {
+        $name, $expected = $line.Split('|')
+        $path = Join-Path $base $name
+        $hash = $null
+        $readError = $null
+        try { $hash = (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash }
+        catch { $readError = $_.Exception.Message }
+        [PSCustomObject]@{ Group=$group; Name=$name; Readable=($null -ne $hash); PinMatch=($hash -eq $expected); ActualSHA256=$hash; Error=$readError }
+    }
+}
+"IDENTITY=$($id.Name)"
+$results = @(Test-PinnedRead $roslyn $toolPins 'Roslyn')
+$results += @(Test-PinnedRead $net48 $frameworkPins 'NET48')
+foreach ($group in 'Roslyn','NET48') {
+    $rows = @($results | Where-Object Group -eq $group)
+    "$($group)_READABLE=$(@($rows | Where-Object Readable).Count)/$($rows.Count)"
+    "$($group)_PIN_MATCH=$(@($rows | Where-Object PinMatch).Count)/$($rows.Count)"
+}
+$results | Where-Object { -not $_.PinMatch } | Format-List Group,Name,Readable,ActualSHA256,Error
+"GAME_SOURCE_STAGING=NOT_RUN"
+"COMPILER_EXECUTION=NOT_RUN"
+"TOOLCHAIN_READ_CHECK_COMPLETE"
