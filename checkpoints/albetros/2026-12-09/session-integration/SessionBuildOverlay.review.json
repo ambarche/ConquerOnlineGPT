@@ -1,0 +1,73 @@
+{
+    "checkpoint":  "f52bf5828b23b42d096e3c914f1253734cd633e0",
+    "mode":  "DATA_ONLY_BUILD_CONFIGURATION_OVERLAY",
+    "baseTransferManifestSHA256":  "9DBEDC3F5E5C8C2BB4D538F142DAA08CD891A692670C8C0B0D6A10EC546239D4",
+    "inputSlots":  196,
+    "sourceSlots":  156,
+    "overrides":  [
+                      {
+                          "role":  "Game",
+                          "line":  73,
+                          "relativePath":  "Kernel.cs",
+                          "baselineSHA256":  "F6AF641A21B82B3A7DC67A8F7F7D1F208E51D6A5E7E4E596848445993450A165",
+                          "patch":  "SessionRegistryRegression-20261209\\SessionRegistryRegression.patch",
+                          "patchSHA256":  "1B5837F516EE2683A4A45177C01B356BF03C3E72116AC39DCF11F6E6CD054BBD",
+                          "hunks":  1,
+                          "normalizedReviewSHA256":  "D0D2841FC6A0A3E90C6814FA88F5638C96E93F1E37D965EF9223B7F2366719E9",
+                          "state":  "EXACT_CONTEXT_APPLIED_IN_MEMORY_ONLY"
+                      },
+                      {
+                          "role":  "Game",
+                          "line":  76,
+                          "relativePath":  "Managers/UserManager.cs",
+                          "baselineSHA256":  "F344E7D4E200D0CDC633950973749E5A0161BF2891FE807C10A8ED05B3A5BFF0",
+                          "patch":  "SessionRegistryRegression-20261209\\SessionRegistryRegression.patch",
+                          "patchSHA256":  "1B5837F516EE2683A4A45177C01B356BF03C3E72116AC39DCF11F6E6CD054BBD",
+                          "hunks":  1,
+                          "normalizedReviewSHA256":  "CC06D689CF3CEEEC5F170E0583615318425D039BA9C04FFAD7AE7BFE2599ED9A",
+                          "state":  "EXACT_CONTEXT_APPLIED_IN_MEMORY_ONLY"
+                      },
+                      {
+                          "role":  "Game",
+                          "line":  145,
+                          "relativePath":  "Packet/PacketHandler.cs",
+                          "baselineSHA256":  "F12BF1379503803D8169B02D7CE9BF2D84F1D7B76F2A3344DB9BF0191F4EFF18",
+                          "patch":  "SessionRegistryRegression-20261209\\SessionRegistryRegression.patch",
+                          "patchSHA256":  "1B5837F516EE2683A4A45177C01B356BF03C3E72116AC39DCF11F6E6CD054BBD",
+                          "hunks":  2,
+                          "normalizedReviewSHA256":  "FFC983D6827F0DBC4A421019D1F03E91CBDFF04899425D042D055508F82ACB12",
+                          "state":  "EXACT_CONTEXT_APPLIED_IN_MEMORY_ONLY"
+                      },
+                      {
+                          "role":  "Login",
+                          "line":  32,
+                          "relativePath":  "Player.cs",
+                          "baselineSHA256":  "1162D3F4670358219DFFB5ECBA192DA31AB87D15F3BDB401BBBF3527936DE12C",
+                          "patch":  "LoginReceiveCleanup-20261209\\LoginReceiveCleanup.patch",
+                          "patchSHA256":  "420EF50272AA28B84A46AC0ECD6F1C99A898622E3FC1729499EA8B722DA4337D",
+                          "hunks":  4,
+                          "normalizedReviewSHA256":  "91EA05FAD7FFD23E185FC35A97C7F10A1DCCFB093F9C2D747D79B7B1C98C1BA4",
+                          "state":  "EXACT_CONTEXT_APPLIED_IN_MEMORY_ONLY"
+                      },
+                      {
+                          "role":  "Login",
+                          "line":  34,
+                          "relativePath":  "LoginServer.cs",
+                          "baselineSHA256":  "BECE73AB978BA6BA099DA09F9E7907E0BEB3339EF8D0A3D65B9D1E529090FA72",
+                          "patch":  "LoginReceiveCleanup-20261209\\LoginReceiveCleanup.patch",
+                          "patchSHA256":  "420EF50272AA28B84A46AC0ECD6F1C99A898622E3FC1729499EA8B722DA4337D",
+                          "hunks":  1,
+                          "normalizedReviewSHA256":  "D8E3A77F92B8D567AA9E9A06B96E9BF59712147C588CAAFC9B9554F71180087E",
+                          "state":  "EXACT_CONTEXT_APPLIED_IN_MEMORY_ONLY"
+                      }
+                  ],
+    "normalization":  "UTF8 LF for review hashes only; no on-disk source normalization. Exact output byte pins must be established at qualified materialization.",
+    "inheritance":  "All other slots, references, order and generated Game-to-Login dependency unchanged.",
+    "preserved":  [
+                      "Kernel DB write success guard",
+                      "PacketHandler cumulative NPC publication, whisper delivery, combat diagnostic and truncated-frame guards"
+                  ],
+    "execution":  "NOT_RUN",
+    "gate":  "DEFERRED_TO_LOCAL_EXECUTION; exact revised rights/compiler-loader/isolation disposition required; no staging, response files, compilation, deployment or runtime",
+    "testState":  "PREPARED_NOT_RUN"
+}
