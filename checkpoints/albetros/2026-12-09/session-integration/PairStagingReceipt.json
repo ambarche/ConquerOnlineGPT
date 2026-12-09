@@ -1,0 +1,42 @@
+{
+    "Base":  "27c24563ce766dd19772a85e81f25971053fed4b",
+    "LauncherSHA256":  "BDF3670B97FE1C7691E12489171B6C1BF52BF4438F0EBA3638DB0C0EE4274D17",
+    "LauncherCompiled":  true,
+    "StagedPairFiles":  [
+                            {
+                                "Role":  "Game",
+                                "File":  "Albetros.Game.exe",
+                                "Staged":  "D:\\CQ GPT\\Albetros-Validation\\SessionIntegration-20261209\\PairStaging-20261209\\Candidate\\Game\\Albetros.Game.exe",
+                                "CandidateSHA256":  "6510F9CF4A73A64B85A505B60210EC8B600B6E360D92740080EF6025993FF9DA",
+                                "InstalledPath":  "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Game\\bin\\Debug\\Albetros.Game.exe",
+                                "Rollback":  "D:\\CQ GPT\\Albetros-Validation\\SessionIntegration-20261209\\PairStaging-20261209\\Rollback\\Game\\Albetros.Game.exe",
+                                "RollbackSHA256":  "4E4619A01B2FD85DF5EEECD849344A4A5E407A7852CF12950C08E3BCC39986E2"
+                            },
+                            {
+                                "Role":  "Login",
+                                "File":  "Albetros.Login.exe",
+                                "Staged":  "D:\\CQ GPT\\Albetros-Validation\\SessionIntegration-20261209\\PairStaging-20261209\\Candidate\\Login\\Albetros.Login.exe",
+                                "CandidateSHA256":  "3C1AB5D6192FC49971BBB206D68A32CCB528C18EC1D6D5A13751870BE9293DA2",
+                                "InstalledPath":  "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Login\\bin\\Debug\\Albetros.Login.exe",
+                                "Rollback":  "D:\\CQ GPT\\Albetros-Validation\\SessionIntegration-20261209\\PairStaging-20261209\\Rollback\\Login\\Albetros.Login.exe",
+                                "RollbackSHA256":  "73EB4168127876A078A6EB5B8895CFE563BF4B1B08767D603D1432EF73FF0C15"
+                            },
+                            {
+                                "Role":  "Login",
+                                "File":  "Albetros.Game.exe",
+                                "Staged":  "D:\\CQ GPT\\Albetros-Validation\\SessionIntegration-20261209\\PairStaging-20261209\\Candidate\\Login\\Albetros.Game.exe",
+                                "CandidateSHA256":  "6510F9CF4A73A64B85A505B60210EC8B600B6E360D92740080EF6025993FF9DA",
+                                "InstalledPath":  "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Login\\bin\\Debug\\Albetros.Game.exe",
+                                "Rollback":  "D:\\CQ GPT\\Albetros-Validation\\SessionIntegration-20261209\\PairStaging-20261209\\Rollback\\Login\\Albetros.Game.exe",
+                                "RollbackSHA256":  "1DADB681AC7EA332F3BABADFD5D5AEE6E419FB4A219B6C94CBD23941353B77A3"
+                            }
+                        ],
+    "PreservedRuntimePinsMatched":  50,
+    "PriorManifestDeploymentAllowed":  false,
+    "RightsComplete":  false,
+    "Deployment":  false,
+    "RuntimeStarted":  false,
+    "NativeClientEndpoint":  "No supported native endpoint proven; retained empty pin and unchanged fail-closed client verification.",
+    "ManagedAlternative":  "Existing HeroWalkEvaluation managed 5517 client historically reached world on older Albetros pair at IPv4 loopback. Not a native 5987 solution. Current candidate interoperation remains untested.",
+    "Next":  "Resolve supported client path: use existing managed 5517 loopback acceptance separately if lawful and compatible; retain native 5987 restrictions. Complete runtime trust and rollback review before installing staged pair."
+}
