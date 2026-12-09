@@ -1,0 +1,78 @@
+diff --git a/Kernel.cs b/Kernel.cs
+--- a/Kernel.cs
++++ b/Kernel.cs
+@@ -79,6 +79,27 @@ namespace Albetros.Game
+             }
+         }
+ 
++        // Register the published owner under the existing admission/cleanup fence.
++        // No database or network operations are performed under this lock.
++        internal bool TryRegisterPublished(uint uid, T owner,
++            System.Collections.Concurrent.ConcurrentDictionary<uint, T> secondary, out bool added)
++        {
++            added = false;
++            if (uid == 0 || owner == null || secondary == null ||
++                object.ReferenceEquals(secondary, registry)) return false;
++            lock (sync)
++            {
++                T registered;
++                if (saturated || cleanups.ContainsKey(uid) ||
++                    !registry.TryGetValue(uid, out registered) ||
++                    !object.ReferenceEquals(registered, owner)) return false;
++                if (secondary.TryGetValue(uid, out registered))
++                    return object.ReferenceEquals(registered, owner);
++                added = secondary.TryAdd(uid, owner);
++                return added;
++            }
++        }
++
+         internal void EndAdmission(uint uid, T owner)
+         {
+             lock (sync)
+diff --git a/Managers/UserManager.cs b/Managers/UserManager.cs
+--- a/Managers/UserManager.cs
++++ b/Managers/UserManager.cs
+@@ -19,9 +19,12 @@ namespace Albetros.Game.Managers
+ 
+         public static bool LoginUser(Player user)
+         {
+-            if (user == null) return false;
++            if (user == null || !user.CanAcceptSessionInput()) return false;
+ 
+-            if (!_userList.TryAdd(user.UID, user)) return false;
++            bool added;
++            if (!Kernel.SessionLifecycle.TryRegisterPublished(user.UID, user, _userList, out added))
++                return false;
++            if (!added) return true; // Same owner: do not send duplicate notifications.
+ 
+             // send the login packets here!
+ 
+diff --git a/Packet/PacketHandler.cs b/Packet/PacketHandler.cs
+--- a/Packet/PacketHandler.cs
++++ b/Packet/PacketHandler.cs
+@@ -1778,7 +1778,11 @@ namespace Albetros.Game
+                                     };
+                                     // user.Send(mapEnter); //idk why this is blocked 
+                                     user.Send(DateTimePacket.Create());
+-                                    UserManager.LoginUser(user);
++                                    if (!UserManager.LoginUser(user))
++                                    {
++                                        user.Disconnect(false);
++                                        return;
++                                    }
+                                     user.GuildAttribute.Create();
+                                     // Handoff consumed in repository transaction.
+                                 }
+@@ -1801,7 +1805,11 @@ namespace Albetros.Game
+                                     };
+                                    //  user.Send(mapEnter);//idk why this is blocked 
+                                     user.Send(DateTimePacket.Create());
+-                                    UserManager.LoginUser(user);
++                                    if (!UserManager.LoginUser(user))
++                                    {
++                                        user.Disconnect(false);
++                                        return;
++                                    }
+                                     user.GuildAttribute.Create();
+                                     // Handoff consumed in repository transaction.
+                                 }
