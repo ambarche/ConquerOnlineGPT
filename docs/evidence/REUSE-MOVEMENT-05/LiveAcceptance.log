@@ -1,0 +1,80 @@
+﻿SERVER
+2026-12-09T18:41:54.9196791Z Game: LEGACY5517_WORLD_HEALTH hp=129 max=129 alive=True
+2026-12-09T18:52:53.3030285Z Game: LEGACY5517_WORLD_HEALTH hp=129 max=129 alive=True
+2026-12-09T18:52:56.1987872Z Game: NATIVE_MOVEMENT id=2 phase=legacy5517_jump_accepted a=438 b=371
+2026-12-09T18:52:58.7604639Z Game: NATIVE_MOVEMENT id=2 phase=legacy5517_jump_accepted a=430 b=364
+2026-12-09T18:53:00.3224286Z Game: NATIVE_MOVEMENT id=2 phase=legacy5517_jump_accepted a=421 b=358
+2026-12-09T18:53:01.4509647Z Game: NATIVE_MOVEMENT id=2 phase=legacy5517_jump_accepted a=413 b=354
+2026-12-09T18:53:02.5748823Z Game: NATIVE_MOVEMENT id=2 phase=legacy5517_jump_accepted a=420 b=358
+2026-12-09T18:53:04.1391397Z Game: NATIVE_MOVEMENT id=2 phase=legacy5517_jump_accepted a=430 b=361
+2026-12-09T18:53:05.7008688Z Game: NATIVE_MOVEMENT id=2 phase=legacy5517_jump_rejected a=32 b=129
+2026-12-09T18:53:05.7323963Z Game: NATIVE_MOVEMENT id=2 phase=legacy5517_correction_ack a=430 b=361
+2026-12-09T18:53:07.2010764Z Game: NATIVE_MOVEMENT id=2 phase=legacy5517_jump_accepted a=424 b=356
+2026-12-09T18:53:08.4817386Z Game: NATIVE_MOVEMENT id=2 phase=legacy5517_jump_accepted a=416 b=354
+2026-12-09T18:53:15.3880243Z Game: NATIVE_MOVEMENT id=2 phase=legacy5517_jump_accepted a=429 b=358
+2026-12-09T18:53:16.6698292Z Game: NATIVE_MOVEMENT id=2 phase=legacy5517_jump_accepted a=437 b=360
+2026-12-09T18:53:17.9488943Z Game: NATIVE_MOVEMENT id=2 phase=legacy5517_jump_accepted a=445 b=362
+2026-12-09T18:53:25.9268526Z Game: NATIVE_MOVEMENT id=2 phase=legacy5517_jump_accepted a=452 b=354
+2026-12-09T18:53:27.9986201Z Game: NATIVE_MOVEMENT id=2 phase=legacy5517_jump_accepted a=455 b=344
+2026-12-09T18:53:30.8514538Z Game: NATIVE_MOVEMENT id=2 phase=legacy5517_jump_accepted a=448 b=352
+2026-12-09T18:53:33.5963942Z Game: NATIVE_MOVEMENT id=2 phase=legacy5517_jump_accepted a=447 b=357
+2026-12-09T18:53:36.2514156Z Game: NATIVE_MOVEMENT id=2 phase=legacy5517_jump_accepted a=447 b=367
+CLIENT
+CCE_WORLD admitted map=1002 x=428 y=372
+CCE_JUMP request from=428,372 to=438,371
+CCE_WALK server_position=438,371
+CCE_JUMP request from=438,371 to=430,364
+CCE_WALK server_position=430,364
+CCE_JUMP request from=430,364 to=421,358
+CCE_WALK server_position=421,358
+CCE_JUMP request from=421,358 to=413,354
+CCE_WALK server_position=413,354
+CCE_JUMP request from=413,354 to=420,358
+CCE_WALK server_position=420,358
+CCE_JUMP request from=420,358 to=430,361
+CCE_WALK server_position=430,361
+CCE_JUMP request from=430,361 to=422,353
+CCE_JUMP request from=430,361 to=424,356
+CCE_WALK server_position=424,356
+CCE_JUMP request from=424,356 to=416,354
+CCE_WALK server_position=416,354
+CCE_WALK request from=416,354 dir=7
+CCE_WALK server_position=417,355
+CCE_WALK request from=417,355 dir=7
+CCE_WALK server_position=418,356
+CCE_WALK request from=418,356 dir=7
+CCE_WALK server_position=419,357
+CCE_WALK request from=419,357 dir=7
+CCE_WALK server_position=420,358
+CCE_JUMP request from=420,358 to=429,358
+CCE_WALK server_position=429,358
+CCE_JUMP request from=429,358 to=437,360
+CCE_WALK server_position=437,360
+CCE_JUMP request from=437,360 to=445,362
+CCE_WALK server_position=445,362
+CCE_WALK request from=445,362 dir=7
+CCE_WALK server_position=446,363
+CCE_WALK request from=446,363 dir=7
+CCE_WALK server_position=447,364
+CCE_WALK request from=447,364 dir=6
+CCE_WALK server_position=448,364
+CCE_WALK request from=448,364 dir=6
+CCE_WALK server_position=449,364
+CCE_WALK request from=449,364 dir=6
+CCE_WALK server_position=450,364
+CCE_WALK request from=450,364 dir=6
+CCE_WALK server_position=451,364
+CCE_WALK request from=451,364 dir=6
+CCE_WALK server_position=452,364
+CCE_WALK request from=452,364 dir=6
+CCE_WALK server_position=453,364
+CCE_JUMP request from=453,364 to=452,354
+CCE_WALK server_position=452,354
+CCE_JUMP request from=452,354 to=455,344
+CCE_WALK server_position=455,344
+CCE_JUMP request from=455,344 to=448,352
+CCE_WALK server_position=448,352
+CCE_JUMP request from=448,352 to=447,357
+CCE_WALK server_position=447,357
+CCE_JUMP request from=447,357 to=447,367
+CCE_WALK server_position=447,367
