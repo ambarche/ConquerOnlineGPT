@@ -1,0 +1,31 @@
+CLIP 110 frames=20
+PASS actual clip 110
+CLIP 111 frames=20
+PASS actual clip 111
+CLIP 120 frames=8
+PASS actual clip 120
+CLIP 121 frames=8
+PASS actual clip 121
+CLIP 130 frames=25
+PASS actual clip 130
+PASS walk interrupt before finish
+PASS jump begins at visible cursor on ACK
+PASS airborne fence
+PASS jump authoritative landing
+PASS run clip and duration
+PASS distinct walk duration
+DURATIONS walk=600 run=304
+PASS run interrupt
+PASS confirmed next stride queued
+PASS jump replaces pending ground playback
+PASS remote timing unchanged
+PASS no jump without ACK
+PASS server walk guard
+PASS guard releases before walk animation
+PASS real Check40 toggles run
+PASS real Check40 toggles walk
+PASS one outbound slot
+PASS run egress
+PASS walk queued
+PASS walk egress
+TOTAL 24 PASS
