@@ -1,0 +1,217 @@
+diff --git a/src/OpenConquer.Client/World/ClientWorld.cs b/src/OpenConquer.Client/World/ClientWorld.cs
+index 27f9430..b17b215 100644
+--- a/src/OpenConquer.Client/World/ClientWorld.cs
++++ b/src/OpenConquer.Client/World/ClientWorld.cs
+@@ -57,6 +57,7 @@ internal sealed class ClientWorld : IClientWorld
+     private LogicalRenderSize _rendererSize;
+     private bool _texturesReady;
+     private readonly WorldMovementIntent _movement = new();
++    private readonly WorldJumpInputBuffer _jumpInput = new();
+     private readonly NpcInteractionView _npcView;
+     private Task? _closing;
+     private Task? _disposeTask;
+@@ -140,9 +141,14 @@ internal sealed class ClientWorld : IClientWorld
+             {
+                 if (_movement.Expire(_frameMilliseconds))
+                 {
++                    _jumpInput.Clear();
+                     egress.CancelQueuedMovement();
+                     Console.Error.WriteLine("CCE_MOVE timeout");
+                 }
++                if (IsPresentable && _scene is { } jumpScene && _jumpInput.TryGet(_frameMilliseconds, out int jumpX, out int jumpY))
++                {
++                    TryJump(jumpScene, state, egress, jumpX, jumpY, buffered: true);
++                }
+                 if (IsPresentable && state.HeroPlayback.CanQueueLocalWalk(_frameMilliseconds) && _movement.TryGetWalk(state.X, state.Y, _frameMilliseconds, out byte direction, out int nextX, out int nextY)
+                     && egress.TryQueueWalk(direction))
+                 {
+@@ -445,24 +451,11 @@ internal sealed class ClientWorld : IClientWorld
+             CancelMovement();
+             return;
+         }
++        _jumpInput.Clear();
+         if (jump)
+         {
+             _movement.CancelDestination();
+-            if (!GroundTileWalkable(scene, tx, ty))
+-            {
+-                Console.Error.WriteLine(FormattableString.Invariant($"CCE_JUMP local_blocked target={tx},{ty}"));
+-                return;
+-            }
+-            if (state.HeroPlayback.ReadyForLocalMovement && _movement.CanJump(state.X, state.Y, tx, ty, _frameMilliseconds) &&
+-                egress.TryQueueJump(new WorldJumpRequest((ushort)tx, (ushort)ty, (ushort)state.X, (ushort)state.Y)))
+-            {
+-                _movement.Sent(tx, ty, _frameMilliseconds, true);
+-                Console.Error.WriteLine(FormattableString.Invariant($"CCE_JUMP request from={state.X},{state.Y} to={tx},{ty} tick={_frameMilliseconds}"));
+-            }
+-            else
+-            {
+-                Console.Error.WriteLine(FormattableString.Invariant($"CCE_JUMP input_not_sent target={tx},{ty} tick={_frameMilliseconds}"));
+-            }
++            TryJump(scene, state, egress, tx, ty, buffered: false);
+             return;
+         }
+         if (_movement.TrySetRoute(state.X, state.Y, tx, ty, (px, py) => GroundTileWalkable(scene, px, py)))
+@@ -475,6 +468,43 @@ internal sealed class ClientWorld : IClientWorld
+         }
+     }
+ 
++    private void TryJump(WorldMapScene scene, WorldInboundState state, WorldFrameEgress egress, int tx, int ty, bool buffered)
++    {
++        if (!GroundTileWalkable(scene, tx, ty))
++        {
++            _jumpInput.Clear();
++            Console.Error.WriteLine(FormattableString.Invariant($"CCE_JUMP local_blocked target={tx},{ty}"));
++            return;
++        }
++
++        WorldMovementIntent.JumpGate gate = _movement.GetJumpGate(state.X, state.Y, tx, ty, _frameMilliseconds);
++        bool playbackReady = state.HeroPlayback.ReadyForLocalMovement;
++        if (gate == WorldMovementIntent.JumpGate.InvalidTarget)
++        {
++            _jumpInput.Clear();
++            Console.Error.WriteLine(FormattableString.Invariant($"CCE_JUMP input_not_sent reason={gate} target={tx},{ty} tick={_frameMilliseconds}"));
++            return;
++        }
++        if (!playbackReady || gate != WorldMovementIntent.JumpGate.Ready)
++        {
++            if (!buffered)
++            {
++                _jumpInput.Set(tx, ty, _frameMilliseconds);
++                Console.Error.WriteLine(FormattableString.Invariant($"CCE_JUMP buffered target={tx},{ty} playbackReady={playbackReady} action={state.HeroPlayback.Action} intent={gate} tick={_frameMilliseconds}"));
++            }
++            return;
++        }
++
++        _jumpInput.Clear();
++        if (!egress.TryQueueJump(new WorldJumpRequest((ushort)tx, (ushort)ty, (ushort)state.X, (ushort)state.Y)))
++        {
++            Console.Error.WriteLine(FormattableString.Invariant($"CCE_JUMP input_not_sent reason=Egress target={tx},{ty} tick={_frameMilliseconds}"));
++            return;
++        }
++        _movement.Sent(tx, ty, _frameMilliseconds, true);
++        Console.Error.WriteLine(FormattableString.Invariant($"CCE_JUMP request from={state.X},{state.Y} to={tx},{ty} tick={_frameMilliseconds} buffered={buffered}"));
++    }
++
+     private static bool GroundTileWalkable(WorldMapScene scene, int x, int y)
+     {
+         GameMapCellGrid grid = scene.Map.CellGrid;
+@@ -484,6 +514,7 @@ internal sealed class ClientWorld : IClientWorld
+ 
+     public void CancelMovement()
+     {
++        _jumpInput.Clear();
+         _movement.CancelDestination();
+         _egress?.CancelQueuedMovement();
+     }
+@@ -532,6 +563,7 @@ internal sealed class ClientWorld : IClientWorld
+             return;
+         }
+ 
++        _jumpInput.Clear();
+         _closeReason = reason;
+         WorldRoleLoad? roleLoad = _roleLoad;
+         _roleLoad = null;
+@@ -725,6 +757,10 @@ internal sealed class ClientWorld : IClientWorld
+         {
+             if (beforeX != state.X || beforeY != state.Y)
+             {
++                if (!_movement.IsExpectedPosition(state.X, state.Y))
++                {
++                    _jumpInput.Clear();
++                }
+                 _movement.ObservePosition(state.X, state.Y);
+                 Console.Error.WriteLine(FormattableString.Invariant($"CCE_WALK server_position={state.X},{state.Y} tick={_frameMilliseconds}"));
+             }
+diff --git a/src/OpenConquer.Client/World/WorldJumpInputBuffer.cs b/src/OpenConquer.Client/World/WorldJumpInputBuffer.cs
+new file mode 100644
+index 0000000..23979d8
+--- /dev/null
++++ b/src/OpenConquer.Client/World/WorldJumpInputBuffer.cs
+@@ -0,0 +1,29 @@
++namespace OpenConquer.Client.World;
++
++// Local input only; never queues a network packet or predicts a landing.
++internal sealed class WorldJumpInputBuffer
++{
++    internal const uint LifetimeMilliseconds = 500;
++    private (int X, int Y, uint Tick)? _click;
++
++    internal void Set(int x, int y, uint now) => _click = (x, y, now);
++
++    internal bool TryGet(uint now, out int x, out int y)
++    {
++        x = 0;
++        y = 0;
++        if (_click is not { } click)
++        {
++            return false;
++        }
++        if (unchecked(now - click.Tick) >= LifetimeMilliseconds)
++        {
++            Clear();
++            return false;
++        }
++        (x, y) = (click.X, click.Y);
++        return true;
++    }
++
++    internal void Clear() => _click = null;
++}
+diff --git a/src/OpenConquer.Client/World/WorldMovementIntent.cs b/src/OpenConquer.Client/World/WorldMovementIntent.cs
+index c3f4c8c..6512170 100644
+--- a/src/OpenConquer.Client/World/WorldMovementIntent.cs
++++ b/src/OpenConquer.Client/World/WorldMovementIntent.cs
+@@ -138,13 +138,37 @@ internal sealed class WorldMovementIntent
+         return true;
+     }
+ 
+-    internal bool CanJump(int x, int y, int tx, int ty, uint now)
++    internal bool CanJump(int x, int y, int tx, int ty, uint now) =>
++        GetJumpGate(x, y, tx, ty, now) == JumpGate.Ready;
++
++    internal JumpGate GetJumpGate(int x, int y, int tx, int ty, uint now)
+     {
+-        return !_expected.HasValue && (uint)x <= ushort.MaxValue && (uint)y <= ushort.MaxValue &&
+-            (uint)tx <= ushort.MaxValue && (uint)ty <= ushort.MaxValue &&
+-            Distance(x, y, tx, ty) is > 0 and < 18 &&
+-            (_lastSent is not { } last || unchecked(now - last) >= WalkInterval) &&
+-            (_lastJump is not { } jump || unchecked(now - jump) >= JumpInterval);
++        if ((uint)x > ushort.MaxValue || (uint)y > ushort.MaxValue ||
++            (uint)tx > ushort.MaxValue || (uint)ty > ushort.MaxValue ||
++            Distance(x, y, tx, ty) is <= 0 or >= 18)
++        {
++            return JumpGate.InvalidTarget;
++        }
++        if (_expected.HasValue)
++        {
++            return JumpGate.AwaitingPosition;
++        }
++        if (_lastSent is { } last && unchecked(now - last) < WalkInterval)
++        {
++            return JumpGate.WalkInterval;
++        }
++        return _lastJump is { } jump && unchecked(now - jump) < JumpInterval
++            ? JumpGate.JumpInterval : JumpGate.Ready;
++    }
++
++    // A single recent click, not a second outstanding movement packet.
++    internal enum JumpGate
++    {
++        Ready,
++        InvalidTarget,
++        AwaitingPosition,
++        WalkInterval,
++        JumpInterval,
+     }
+ 
+     internal void Sent(int x, int y, uint now, bool jump)
+@@ -163,6 +187,8 @@ internal sealed class WorldMovementIntent
+         }
+     }
+ 
++    internal bool IsExpectedPosition(int x, int y) => _expected == (x, y);
++
+     internal void ObservePosition(int x, int y)
+     {
+         if (_expected == (x, y) && _route.TryPeek(out (int X, int Y) step) && step == (x, y))
