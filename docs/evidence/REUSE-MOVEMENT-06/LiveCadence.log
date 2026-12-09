@@ -1,0 +1,62 @@
+﻿SERVER
+2026-12-09T18:41:54.9196791Z Game: LEGACY5517_WORLD_HEALTH hp=129 max=129 alive=True
+2026-12-09T18:52:53.3030285Z Game: LEGACY5517_WORLD_HEALTH hp=129 max=129 alive=True
+2026-12-09T19:07:02.2594110Z Game: LEGACY5517_WORLD_HEALTH hp=129 max=129 alive=True
+2026-12-09T19:07:07.4850938Z Game: NATIVE_MOVEMENT id=3 phase=legacy5517_jump_accepted a=443 b=358
+2026-12-09T19:07:09.1938636Z Game: NATIVE_MOVEMENT id=3 phase=legacy5517_jump_accepted a=433 b=349
+2026-12-09T19:07:10.8779519Z Game: NATIVE_MOVEMENT id=3 phase=legacy5517_jump_accepted a=423 b=340
+2026-12-09T19:07:12.8455800Z Game: NATIVE_MOVEMENT id=3 phase=legacy5517_jump_accepted a=416 b=337
+2026-12-09T19:07:13.8783981Z Game: NATIVE_MOVEMENT id=3 phase=legacy5517_jump_accepted a=407 b=328
+2026-12-09T19:07:14.9675777Z Game: NATIVE_MOVEMENT id=3 phase=legacy5517_jump_accepted a=396 b=322
+2026-12-09T19:07:16.0653765Z Game: NATIVE_MOVEMENT id=3 phase=legacy5517_jump_accepted a=385 b=322
+2026-12-09T19:07:17.5033655Z Game: NATIVE_MOVEMENT id=3 phase=legacy5517_jump_accepted a=382 b=330
+2026-12-09T19:07:18.6635373Z Game: NATIVE_MOVEMENT id=3 phase=legacy5517_jump_accepted a=381 b=339
+2026-12-09T19:08:10.0179267Z Game: NATIVE_MOVEMENT id=3 phase=legacy5517_jump_accepted a=392 b=334
+CLIENT
+CCE_WORLD admitted map=1002 x=447 y=367
+CCE_JUMP request from=447,367 to=443,358
+CCE_WALK server_position=443,358 tick=41255420
+CCE_JUMP request from=443,358 to=433,349
+CCE_WALK server_position=433,349 tick=41257130
+CCE_JUMP request from=433,349 to=423,340
+CCE_WALK server_position=423,340 tick=41258814
+CCE_JUMP local_blocked target=417,339
+CCE_JUMP request from=423,340 to=416,337
+CCE_WALK server_position=416,337 tick=41260781
+CCE_JUMP local_blocked target=409,336
+CCE_JUMP request from=416,337 to=407,328
+CCE_WALK server_position=407,328 tick=41261816
+CCE_JUMP request from=407,328 to=396,322
+CCE_WALK server_position=396,322 tick=41262905
+CCE_JUMP request from=396,322 to=385,322
+CCE_WALK server_position=385,322 tick=41264001
+CCE_JUMP request from=385,322 to=382,330
+CCE_WALK server_position=382,330 tick=41265439
+CCE_JUMP request from=382,330 to=381,339
+CCE_WALK server_position=381,339 tick=41266600
+CCE_ROUTE unavailable target=392,342
+CCE_ROUTE unavailable target=391,341
+CCE_ROUTE target=391,339 steps=11
+CCE_WALK request from=381,339 dir=4 tick=41312453
+CCE_WALK server_position=381,338 tick=41312485
+CCE_ROUTE target=383,334 steps=4
+CCE_WALK request from=381,338 dir=3 tick=41312987
+CCE_WALK server_position=380,337 tick=41313019
+CCE_ROUTE target=385,337 steps=5
+CCE_WALK request from=380,337 dir=5 tick=41313522
+CCE_WALK server_position=381,336 tick=41313552
+CCE_WALK request from=381,336 dir=5 tick=41314050
+CCE_WALK server_position=382,335 tick=41314083
+CCE_ROUTE target=387,336 steps=5
+CCE_WALK request from=382,335 dir=5 tick=41314580
+CCE_WALK server_position=383,334 tick=41314609
+CCE_WALK request from=383,334 dir=5 tick=41315109
+CCE_WALK server_position=384,333 tick=41315141
+CCE_WALK request from=384,333 dir=7 tick=41315640
+CCE_WALK server_position=385,334 tick=41315671
+CCE_JUMP request from=385,334 to=392,334
+CCE_WALK server_position=392,334 tick=41317954
+CCE_JUMP local_blocked target=394,346
+CCE_JUMP local_blocked target=393,343
+CCE_JUMP local_blocked target=392,343
+CCE_JUMP local_blocked target=393,344
