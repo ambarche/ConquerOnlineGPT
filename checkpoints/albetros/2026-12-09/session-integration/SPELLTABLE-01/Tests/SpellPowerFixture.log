@@ -1,0 +1,19 @@
+PASS exact Restore sentinel
+PASS missing health
+PASS full health
+PASS over max
+PASS no revival
+PASS uint upper boundary
+PASS ordinary zero
+PASS ordinary percent
+PASS UInt16 max
+PASS reject oversized
+PASS reject negative
+PASS reject other spell sentinel
+PASS reject wrong level
+PASS reject wrong sort
+PASS reject wrong target
+PASS reject multi
+PASS reject missing XP contract
+PASS no stale flag
+SPELL_POWER_FIXTURE_PASS 18
