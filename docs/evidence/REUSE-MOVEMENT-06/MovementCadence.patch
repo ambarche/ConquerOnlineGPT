@@ -1,0 +1,111 @@
+diff --git a/src/OpenConquer.Client/World/WorldRolePlayback.cs b/src/OpenConquer.Client/World/WorldRolePlayback.cs
+index 4c0ebc5..b93f8ba 100644
+--- a/src/OpenConquer.Client/World/WorldRolePlayback.cs
++++ b/src/OpenConquer.Client/World/WorldRolePlayback.cs
+@@ -45,11 +45,16 @@ internal sealed class WorldRolePlayback
+     private uint _standbyFrameCount;
+     private uint _standbyFrame;
+ 
++    // Measured loopback ACKs were 29-33 ms; 40 ms is a bounded local lookahead,
++    // not a claim about the retail input scheduler.
++    internal const uint LocalWalkLookaheadMilliseconds = 40;
++    private readonly bool _localHero;
+     private readonly Func<int, int> _random;
+     private bool _hasCommand;
+ 
+-    internal WorldRolePlayback(int tileX, int tileY, byte direction, Func<int, int>? random = null)
++    internal WorldRolePlayback(int tileX, int tileY, byte direction, Func<int, int>? random = null, bool localHero = false)
+     {
++        _localHero = localHero;
+         _random = random ?? Random.Shared.Next;
+         _tileX = _startTileX = _endTileX = tileX;
+         _tileY = _startTileY = _endTileY = tileY;
+@@ -72,6 +77,23 @@ internal sealed class WorldRolePlayback
+     // The remote-role arrival/commit policy is unchanged.
+     internal bool ReadyForLocalMovement => _pending.Count == 0 && (Action == 0 || _frame >= _frameCount);
+ 
++    internal bool CanQueueLocalWalk(uint now)
++    {
++        if (ReadyForLocalMovement)
++        {
++            return true;
++        }
++
++        if (!_localHero || _pending.Count != 0 || Action is not (GroundWalkFirst or GroundWalkSecond))
++        {
++            return false;
++        }
++
++        uint end = _frameCount * FrameInterval - FrameInterval / 2;
++        uint elapsed = unchecked(now - _startedAt);
++        return elapsed >= end || end - elapsed <= LocalWalkLookaheadMilliseconds;
++    }
++
+     internal uint FrameInterval { get; private set; } = GroundFrameIntervalMilliseconds;
+ 
+     internal bool IsProjected
+@@ -94,7 +116,12 @@ internal sealed class WorldRolePlayback
+ 
+     internal void Enqueue(GameWalk10005 walk)
+     {
+-        CommitActiveStep();
++        // An early local ACK must never snap the active stride to its endpoint.
++        if (!_localHero || walk.IsMounted || (byte)walk.Selector == GameWalk10005.RunSelector ||
++            Action is not (GroundWalkFirst or GroundWalkSecond) || _pending.Count != 0)
++        {
++            CommitActiveStep();
++        }
+         (int dx, int dy) = walk.GetDelta();
+ 
+         if (walk.IsMounted)
+@@ -143,7 +170,10 @@ internal sealed class WorldRolePlayback
+         {
+             Interpolate(nowMilliseconds);
+             (_cursorTileX, _cursorTileY) = unproject(_cursorX, _cursorY);
+-            return;
++            if (!_localHero || _frame < _frameCount || _pending.Count == 0)
++            {
++                return;
++            }
+         }
+ 
+         if (_pending.TryDequeue(out PendingStep step))
+diff --git a/src/OpenConquer.Client/World/WorldInboundState.cs b/src/OpenConquer.Client/World/WorldInboundState.cs
+index eb36454..1ebdda5 100644
+--- a/src/OpenConquer.Client/World/WorldInboundState.cs
++++ b/src/OpenConquer.Client/World/WorldInboundState.cs
+@@ -51,7 +51,7 @@ internal sealed class WorldInboundState : IGameWorldPacketHandler
+             ApplyEntryPosition(world);
+         }
+ 
+-        _heroPlayback = new WorldRolePlayback(X, Y, DirectionIndex);
++        _heroPlayback = new WorldRolePlayback(X, Y, DirectionIndex, localHero: true);
+         CullRemoteRoles();
+     }
+ 
+diff --git a/src/OpenConquer.Client/World/ClientWorld.cs b/src/OpenConquer.Client/World/ClientWorld.cs
+index 8fb3c35..27f9430 100644
+--- a/src/OpenConquer.Client/World/ClientWorld.cs
++++ b/src/OpenConquer.Client/World/ClientWorld.cs
+@@ -143,7 +143,7 @@ internal sealed class ClientWorld : IClientWorld
+                     egress.CancelQueuedMovement();
+                     Console.Error.WriteLine("CCE_MOVE timeout");
+                 }
+-                if (IsPresentable && state.HeroPlayback.ReadyForLocalMovement && _movement.TryGetWalk(state.X, state.Y, _frameMilliseconds, out byte direction, out int nextX, out int nextY)
++                if (IsPresentable && state.HeroPlayback.CanQueueLocalWalk(_frameMilliseconds) && _movement.TryGetWalk(state.X, state.Y, _frameMilliseconds, out byte direction, out int nextX, out int nextY)
+                     && egress.TryQueueWalk(direction))
+                 {
+                     _movement.Sent(nextX, nextY, _frameMilliseconds, false);
+@@ -457,7 +457,11 @@ internal sealed class ClientWorld : IClientWorld
+                 egress.TryQueueJump(new WorldJumpRequest((ushort)tx, (ushort)ty, (ushort)state.X, (ushort)state.Y)))
+             {
+                 _movement.Sent(tx, ty, _frameMilliseconds, true);
+-                Console.Error.WriteLine(FormattableString.Invariant($"CCE_JUMP request from={state.X},{state.Y} to={tx},{ty}"));
++                Console.Error.WriteLine(FormattableString.Invariant($"CCE_JUMP request from={state.X},{state.Y} to={tx},{ty} tick={_frameMilliseconds}"));
++            }
++            else
++            {
++                Console.Error.WriteLine(FormattableString.Invariant($"CCE_JUMP input_not_sent target={tx},{ty} tick={_frameMilliseconds}"));
+             }
+             return;
+         }
