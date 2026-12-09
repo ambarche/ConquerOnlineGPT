@@ -1,0 +1,66 @@
+diff --git a/Albetros.Game/Packet/PacketHandler.cs b/Albetros.Game/Packet/PacketHandler.cs
+index 95e4cd5..7945168 100644
+--- a/Albetros.Game/Packet/PacketHandler.cs
++++ b/Albetros.Game/Packet/PacketHandler.cs
+@@ -487,6 +487,20 @@ namespace Albetros.Game
+             return true;
+         }
+ 
++        private static bool RecoverLegacyDeathOnLogin(Player player)
++        {
++            if (player.UsesNative5987Game || player.Health != 0) return true;
++            if (player.FinishedLogin) return false;
++            uint mapId; ushort x, y;
++            if (!TryResolveNativeDeathSpawn(player.MapID, Kernel.CQMAP, IsNativeRecoveryTile,
++                out mapId, out x, out y)) return false;
++            if (!player.TryRestoreLegacyLoginHealth()) return false;
++            player.MapID = mapId; player.X = x; player.Y = y;
++            Console.WriteLine("LEGACY5517_DEATH_RELOG hp={0} max={1} map={2} x={3} y={4}",
++                player.Health, player.MaxHealth, mapId, x, y);
++            return true;
++        }
++
+         private static bool ValidateWorldSpawn(Player player)
+         {
+             Structures.MapStatus info;
+@@ -1843,6 +1857,7 @@ namespace Albetros.Game
+                                 if (Database.PullLogin(user))
+                                 {
+                                     if (!RecoverNativeDeathOnLogin(user)) { Console.WriteLine("NATIVE_DEATH_RELOG_REJECTED"); user.Client.Close(); return; }
++                                    if (!RecoverLegacyDeathOnLogin(user)) { Console.WriteLine("LEGACY5517_DEATH_RELOG_REJECTED"); user.Client.Close(); return; }
+                                     if (!ValidateWorldSpawn(user)) { Console.WriteLine("WORLD_SPAWN_REJECTED"); user.Client.Close(); return; }
+                                     if (!Kernel.SessionLifecycle.TryPublish(authenticatedUid, user)) { user.Client.Close(); return; }
+                                     Database.UpdateOnline();
+@@ -3268,6 +3283,8 @@ namespace Albetros.Game
+                                             user.AttachStatus(StatusType.ReviveProtection, 0, 10);
+                                             user.SendMOTD();
+                                             user.Recalculate();
++                                            if (!user.UsesNative5987Game)
++                                                Console.WriteLine("LEGACY5517_WORLD_HEALTH hp={0} max={1} alive={2}", user.Health, user.MaxHealth, user.Alive);
+                                             if (user.UsesNative5987Game)
+                                             {
+                                                 var hud = UpdatePacket.Create(user.UID);
+diff --git a/Albetros.Game/Objects/Player.cs b/Albetros.Game/Objects/Player.cs
+index a872f93..2331134 100644
+--- a/Albetros.Game/Objects/Player.cs
++++ b/Albetros.Game/Objects/Player.cs
+@@ -4287,6 +4287,19 @@ namespace Albetros.Game
+         /// <summary>
+         /// Calculates the player's maximum life value
+         /// </summary>
++        // Only a persisted zero-HP legacy character during login may be recovered here.
++        // The caller must resolve and validate its server-owned rebirth tile first.
++        internal bool TryRestoreLegacyLoginHealth()
++        {
++            if (UsesNative5987Game || FinishedLogin || Health != 0 ||
++                ContainsFlag1(Effect1.Dead) || ContainsFlag1(Effect1.Ghost) || Transformation != 0)
++                return false;
++            CalculateMaxLife();
++            if (MaxLife <= 0 || MaxHealth > ushort.MaxValue) return false;
++            Health = NativeCityReviveHealth(MaxHealth);
++            return Alive;
++        }
++
+         private void CalculateMaxLife()
+         {
+             _maxLife = Strength * 3 + Agility * 3 + Vitality * 24 + Spirit * 3;
