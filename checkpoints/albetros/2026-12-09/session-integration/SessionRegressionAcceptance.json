@@ -1,0 +1,63 @@
+{
+    "Run":  "20261209-025541-1174054a",
+    "State":  "SYNTHETIC_REGRESSIONS_PASS",
+    "GameSHA256":  "6510F9CF4A73A64B85A505B60210EC8B600B6E360D92740080EF6025993FF9DA",
+    "LoginSHA256":  "3C1AB5D6192FC49971BBB206D68A32CCB528C18EC1D6D5A13751870BE9293DA2",
+    "ReceiptSHA256":  "E46CC7D6C3FDEBBE9D3E9A1A8B4133967AA68B8F57247F8CAA5192388B753A4C",
+    "Stages":  [
+                   {
+                       "Stage":  "SessionOwnershipRegression.compile",
+                       "ExitCode":  0,
+                       "Status":  "EXITED_OK",
+                       "StdoutSHA256":  "7D6F399BC4DDEBE9AF0B4976BBE3450AAC7FB48C8EBA5EC95E37CAE5283C787D",
+                       "StderrSHA256":  "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855"
+                   },
+                   {
+                       "Stage":  "LoginStreamRegression.compile",
+                       "ExitCode":  0,
+                       "Status":  "EXITED_OK",
+                       "StdoutSHA256":  "7D6F399BC4DDEBE9AF0B4976BBE3450AAC7FB48C8EBA5EC95E37CAE5283C787D",
+                       "StderrSHA256":  "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855"
+                   },
+                   {
+                       "Stage":  "HandoffPolicyRegression.compile",
+                       "ExitCode":  0,
+                       "Status":  "EXITED_OK",
+                       "StdoutSHA256":  "7D6F399BC4DDEBE9AF0B4976BBE3450AAC7FB48C8EBA5EC95E37CAE5283C787D",
+                       "StderrSHA256":  "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855"
+                   },
+                   {
+                       "Stage":  "SessionOwnershipRegression.run",
+                       "ExitCode":  0,
+                       "Status":  "EXITED_OK",
+                       "StdoutSHA256":  "406B3F93C58E8FA10BF5D1B3EA56DC7D1724005FD3466900E380AA531A044745",
+                       "StderrSHA256":  "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855"
+                   },
+                   {
+                       "Stage":  "LoginStreamRegression.run",
+                       "ExitCode":  0,
+                       "Status":  "EXITED_OK",
+                       "StdoutSHA256":  "7016C17B9DDAEA9027A60B602E169C87510A264C3B10175053F8C99EF3E5BA07",
+                       "StderrSHA256":  "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855"
+                   },
+                   {
+                       "Stage":  "HandoffPolicyRegression.run",
+                       "ExitCode":  0,
+                       "Status":  "EXITED_OK",
+                       "StdoutSHA256":  "0134DB69FBF4BB1FC7A9C01C89672936FF5EDD903C8ADD7D7905751466E6D889",
+                       "StderrSHA256":  "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855"
+                   }
+               ],
+    "Assertions":  [
+                       "SESSION_LIFECYCLE_FENCE_FIXTURE_PASS 48",
+                       "ALL_SPLITS PASS 277",
+                       "COALESCED PASS",
+                       "BYTEWISE PASS",
+                       "INVALID_LENGTHS PASS 4",
+                       "DISPATCH_STOP PASS",
+                       "TERMINAL_RECEIVE_REGRESSIONS PASS",
+                       "LOGIN_STREAM_TESTS PASS",
+                       "HANDOFF_POLICY_PASS 15"
+                   ],
+    "Scope":  "Fence, unconnected login sockets, and handoff policy only; no server startup, DB transaction, endpoint or real client tests."
+}
