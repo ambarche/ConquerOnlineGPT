@@ -1,0 +1,162 @@
+diff --git a/src/OpenConquer.Client/World/WorldRolePlayback.cs b/src/OpenConquer.Client/World/WorldRolePlayback.cs
+index a295aba..4c0ebc5 100644
+--- a/src/OpenConquer.Client/World/WorldRolePlayback.cs
++++ b/src/OpenConquer.Client/World/WorldRolePlayback.cs
+@@ -68,6 +68,10 @@ internal sealed class WorldRolePlayback
+ 
+     internal int PendingCount => _pending.Count;
+ 
++    // Local commands are ACK-driven; wait for the previous visual step to finish.
++    // The remote-role arrival/commit policy is unchanged.
++    internal bool ReadyForLocalMovement => _pending.Count == 0 && (Action == 0 || _frame >= _frameCount);
++
+     internal uint FrameInterval { get; private set; } = GroundFrameIntervalMilliseconds;
+ 
+     internal bool IsProjected
+diff --git a/src/OpenConquer.Client/World/ClientWorld.cs b/src/OpenConquer.Client/World/ClientWorld.cs
+index f88b980..048f551 100644
+--- a/src/OpenConquer.Client/World/ClientWorld.cs
++++ b/src/OpenConquer.Client/World/ClientWorld.cs
+@@ -142,7 +142,7 @@ internal sealed class ClientWorld : IClientWorld
+                     egress.CancelQueuedMovement();
+                     Console.Error.WriteLine("CCE_MOVE timeout");
+                 }
+-                if (IsPresentable && _movement.TryGetWalk(state.X, state.Y, _frameMilliseconds, out byte direction, out int nextX, out int nextY)
++                if (IsPresentable && state.HeroPlayback.ReadyForLocalMovement && _movement.TryGetWalk(state.X, state.Y, _frameMilliseconds, out byte direction, out int nextX, out int nextY)
+                     && egress.TryQueueWalk(direction))
+                 {
+                     _movement.Sent(nextX, nextY, _frameMilliseconds, false);
+@@ -447,7 +447,7 @@ internal sealed class ClientWorld : IClientWorld
+         if (jump)
+         {
+             _movement.CancelDestination();
+-            if (_movement.CanJump(state.X, state.Y, tx, ty, _frameMilliseconds) &&
++            if (state.HeroPlayback.ReadyForLocalMovement && _movement.CanJump(state.X, state.Y, tx, ty, _frameMilliseconds) &&
+                 egress.TryQueueJump(new WorldJumpRequest((ushort)tx, (ushort)ty, (ushort)state.X, (ushort)state.Y)))
+             {
+                 _movement.Sent(tx, ty, _frameMilliseconds, true);
+@@ -721,7 +721,9 @@ internal sealed class ClientWorld : IClientWorld
+             scene.ProjectTile, scene.ScreenToTile);
+         (int x, int y) = playback.Cursor;
+         (int tx, int ty) = playback.DepthTile;
+-        scene.SetHeroWalkPose(x, y, tx, ty, playback.Direction);
++        (int poseX, int poseY, float rotation, float elevation) = playback.GetPose(scene.JumpArcHeight,
++            (worldX, worldY) => scene.TryGetAdjustedElevation(worldX, worldY, out int adjusted) ? adjusted : 0);
++        scene.SetHeroMotionPose(x, y, tx, ty, playback.Direction, poseX, poseY, rotation, elevation);
+     }
+ 
+     private void AdvanceRemoteRoles(WorldMapScene scene, WorldInboundState state)
+diff --git a/src/OpenConquer.Client/World/WorldRoleAssets.cs b/src/OpenConquer.Client/World/WorldRoleAssets.cs
+index 7e09d5a..9e9a477 100644
+--- a/src/OpenConquer.Client/World/WorldRoleAssets.cs
++++ b/src/OpenConquer.Client/World/WorldRoleAssets.cs
+@@ -45,6 +45,23 @@ internal sealed record WorldRoleAssets(WorldRolePartAssets Body, WorldRolePartAs
+             {
+                 groundMotions.Add(action, path);
+             }
++            else if (packedAppearance % 1000 == 2)
++            {
++                // Existing local 5517 retail c3.wdb maps 2000110 and 2000111 to
++                // the same walk clip and 2000130 to the jump clip. The staged
++                // payload contains these files but omits the catalog keys.
++                string? verifiedPath = action switch
++                {
++                    WorldRolePlayback.GroundWalkFirst or WorldRolePlayback.GroundWalkSecond => "c3/0002/000/110.c3",
++                    WorldRolePlayback.GroundJump => "c3/0002/000/130.c3",
++                    _ => null,
++                };
++                if (verifiedPath is not null && source.TryOpenRead(verifiedPath, ContentLookupMode.PackageOnly, out Stream? motion))
++                {
++                    motion.Dispose();
++                    groundMotions.Add(action, verifiedPath);
++                }
++            }
+         }
+ 
+         WorldRolePartAssets body = WorldRolePartAssets.Load(source, catalog, bodies[0], token, motionPath, groundMotions);
+diff --git a/src/OpenConquer.Rendering/World/WorldMapScene.cs b/src/OpenConquer.Rendering/World/WorldMapScene.cs
+index 73f88ed..2f89f5d 100644
+--- a/src/OpenConquer.Rendering/World/WorldMapScene.cs
++++ b/src/OpenConquer.Rendering/World/WorldMapScene.cs
+@@ -28,6 +28,10 @@ public sealed class WorldMapScene
+     private int _heroTileX;
+     private int _heroTileY;
+     private byte _heroDirection;
++    private int _heroPoseOffsetX;
++    private int _heroPoseOffsetY;
++    private float _heroRotationDegrees = -45f;
++    private float _heroElevation;
+     private int _zoomPercent = 100;
+     private readonly uint _startMilliseconds;
+     private readonly LogicalRenderSize _backdropExtent;
+@@ -84,11 +88,11 @@ public sealed class WorldMapScene
+     {
+         get
+         {
+-            (int x, int y, byte direction) = _presentedTextures is null
+-                ? (_heroX, _heroY, _heroDirection)
+-                : (_frame.HeroX, _frame.HeroY, _frame.HeroDirection);
++            (int x, int y, float rotation, float elevation) = _presentedTextures is null
++                ? (_heroX + _heroPoseOffsetX, _heroY + _heroPoseOffsetY, _heroRotationDegrees, _heroElevation)
++                : (_frame.HeroX, _frame.HeroY, _frame.HeroRotationDegrees, _frame.HeroElevation);
+             return WorldRoleCameraMatrices.Create(_map, _puzzles, _frame.Projection,
+-                x, y, rotationDegrees: (-1 - direction) * 45f, scale: 0.75f);
++                x, y, rotation, 0.75f, elevation);
+         }
+     }
+ 
+@@ -189,6 +193,18 @@ public sealed class WorldMapScene
+         SetHeroDirection(direction);
+         (_heroX, _heroY) = (worldX, worldY);
+         (_heroTileX, _heroTileY) = (depthTileX, depthTileY);
++        (_heroPoseOffsetX, _heroPoseOffsetY) = (0, 0);
++        _heroElevation = 0f;
++    }
++
++    // Keep camera and depth on the ground cursor; only the role matrices receive the arc pose.
++    public void SetHeroMotionPose(int groundX, int groundY, int depthTileX, int depthTileY, byte direction,
++        int poseX, int poseY, float rotationDegrees, float elevation)
++    {
++        SetHeroWalkPose(groundX, groundY, depthTileX, depthTileY, direction);
++        (_heroPoseOffsetX, _heroPoseOffsetY) = (poseX - groundX, poseY - groundY);
++        _heroRotationDegrees = rotationDegrees;
++        _heroElevation = elevation;
+     }
+ 
+     public void SetCameraTile(int tileX, int tileY)
+@@ -196,6 +212,9 @@ public sealed class WorldMapScene
+         // Native accepts signed off-grid tiles. Screen visibility and the ground-extents camera clamp are separate.
+         (_heroX, _heroY) = WorldCameraProjection.ProjectTile(_map, tileX, tileY);
+         (_heroTileX, _heroTileY) = (tileX, tileY);
++        (_heroPoseOffsetX, _heroPoseOffsetY) = (0, 0);
++        _heroElevation = 0f;
++        _heroRotationDegrees = (-1 - _heroDirection) * 45f;
+     }
+ 
+     public void SetHeroDirection(byte directionIndex)
+@@ -206,6 +225,7 @@ public sealed class WorldMapScene
+         }
+ 
+         _heroDirection = directionIndex;
++        _heroRotationDegrees = (-1 - directionIndex) * 45f;
+     }
+ 
+     public void SetZoomPercent(int zoomPercent)
+@@ -292,7 +312,8 @@ public sealed class WorldMapScene
+             layers.Insert(Math.Clamp(record.InsertIndex, 0, layers.Count), new(Puzzle: puzzleTiles));
+         }
+ 
+-        return new MapFrame(layers, projection, roleSlots, _heroX, _heroY, _heroDirection);
++        return new MapFrame(layers, projection, roleSlots, _heroX + _heroPoseOffsetX, _heroY + _heroPoseOffsetY,
++            _heroDirection, _heroRotationDegrees, _heroElevation);
+     }
+ 
+     public bool Prepare(WorldMapTextureRenderer textures, int screenWidth, int screenHeight, uint nowMilliseconds,
+@@ -399,5 +420,6 @@ public sealed class WorldMapScene
+         byte Direction, int RemoteRolesRevision);
+ 
+     private readonly record struct MapFrame(IReadOnlyList<WorldMapLayer> Layers, WorldPuzzleProjection Projection,
+-        IReadOnlyList<WorldRoleDrawSlot> RoleSlots, int HeroX, int HeroY, byte HeroDirection);
++        IReadOnlyList<WorldRoleDrawSlot> RoleSlots, int HeroX, int HeroY, byte HeroDirection,
++        float HeroRotationDegrees = -45f, float HeroElevation = 0f);
+ }
