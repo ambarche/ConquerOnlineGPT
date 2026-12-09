@@ -1,0 +1,51 @@
+﻿using OpenConquer.Client.World;
+using OpenConquer.Networking.Game.Login;
+using System.Buffers.Binary;
+static void Check(bool condition, string name)
+{
+    if (!condition) throw new Exception(name);
+    Console.WriteLine("PASS "+name);
+}
+var intent = new WorldMovementIntent();
+intent.SetDestination(503,328,506,330);
+Check(intent.TryGetWalk(503,328,1000,out byte dir,out int x,out int y) && dir==7 && x==504 && y==329,"initial diagonal");
+intent.Sent(x,y,1000,false);
+Check(!intent.TryGetWalk(503,328,1300,out _,out _,out _),"one outstanding");
+intent.ObservePosition(504,329);
+Check(!intent.TryGetWalk(504,329,1100,out _,out _,out _),"walk pacing");
+Check(intent.TryGetWalk(504,329,1180,out dir,out x,out y) && x==505 && y==330,"second ack-driven step");
+intent.Sent(x,y,1180,false);intent.ObservePosition(x,y);
+Check(intent.TryGetWalk(505,330,1360,out dir,out x,out y) && dir==6 && x==506 && y==330,"final axial step");
+intent.Sent(x,y,1360,false);intent.ObservePosition(x,y);
+Check(!intent.TryGetWalk(506,330,2000,out _,out _,out _),"destination reached");
+intent.SetDestination(506,330,539,330);
+Check(!intent.TryGetWalk(506,330,2000,out _,out _,out _),"distance bound");
+intent.SetDestination(506,330,510,330);
+Check(intent.TryGetWalk(506,330,2000,out _,out x,out y),"timeout setup");
+intent.Sent(x,y,2000,false);
+Check(!intent.Expire(3199) && intent.Expire(3200) && !intent.TryGetWalk(506,330,3500,out _,out _,out _),"timeout stops route");
+intent.SetDestination(506,330,510,330);
+Check(intent.TryGetWalk(506,330,3500,out _,out x,out y),"correction setup");
+intent.Sent(x,y,3500,false);intent.ObservePosition(505,330);
+Check(!intent.TryGetWalk(505,330,4000,out _,out _,out _),"unexpected position cancels");
+intent.SetDestination(505,330,510,330);intent.CancelDestination();
+Check(!intent.TryGetWalk(505,330,4000,out _,out _,out _),"focus cancellation");
+Check(!intent.CanJump(505,330,523,330,4000) && !intent.CanJump(505,330,505,330,4000) && intent.CanJump(505,330,510,334,4000),"jump range");
+intent.Sent(510,334,4000,true);intent.ObservePosition(510,334);
+Check(!intent.CanJump(510,334,511,334,4649) && intent.CanJump(510,334,511,334,4650),"jump cooldown");
+var wrap=new WorldMovementIntent();wrap.SetDestination(1,1,2,2);wrap.Sent(2,2,uint.MaxValue-100,false);
+Check(!wrap.Expire(100) && wrap.Expire(1100),"wrap timeout");
+int sends=0;byte[]? packet=null;
+await using var egress = new WorldFrameEgress((_,_)=>Task.CompletedTask,(_,_,_,_)=>Task.CompletedTask,(_,_,_)=>Task.CompletedTask,sendWalk:(_,_,_)=>Task.CompletedTask,
+    sendJump:(jump,now,_)=>{sends++;packet=new byte[38];GameWorldAction10010.WriteGroundJump(packet,10000041,jump.X,jump.Y,jump.OriginX,jump.OriginY,1002,now);return Task.CompletedTask;});
+Check(egress.TryQueueJump(new(510,334,505,330)) && !egress.TryQueueJump(new(511,335,505,330)) && !egress.TryQueueWalk(0),"exclusive outbound movement slot");
+var heartbeat=new WorldHeartbeat(0,0,0);egress.Pump(heartbeat,4000);egress.Pump(heartbeat,4001);
+Check(sends==1 && packet is not null && BinaryPrimitives.ReadUInt16LittleEndian(packet)==38 && BinaryPrimitives.ReadUInt16LittleEndian(packet.AsSpan(2))==10010 && BinaryPrimitives.ReadUInt32LittleEndian(packet.AsSpan(4))==10000041 && BinaryPrimitives.ReadUInt16LittleEndian(packet.AsSpan(8))==510 && BinaryPrimitives.ReadUInt16LittleEndian(packet.AsSpan(10))==334 && BinaryPrimitives.ReadUInt32LittleEndian(packet.AsSpan(16))==4000 && BinaryPrimitives.ReadUInt16LittleEndian(packet.AsSpan(20))==137 && BinaryPrimitives.ReadUInt16LittleEndian(packet.AsSpan(24))==505 && BinaryPrimitives.ReadUInt16LittleEndian(packet.AsSpan(26))==330 && BinaryPrimitives.ReadUInt32LittleEndian(packet.AsSpan(28))==1002,"existing serializer and pump");
+Check(egress.TryQueueJump(new(511,335,510,334)),"cancel setup");egress.CancelQueuedMovement();egress.Pump(heartbeat,5000);Check(sends==1,"cancel unsent jump");
+var playback=new WorldRolePlayback(505,330,0);
+playback.EnqueueJump(510,334);
+playback.Advance(1000,_=>20,(a,b)=>(a*32,b*16),(a,b)=>(a/32,b/16));
+Check(playback.Action==WorldRolePlayback.GroundJump,"hero jump animation staged");
+playback.Advance(3000,_=>20,(a,b)=>(a*32,b*16),(a,b)=>(a/32,b/16));
+Check(playback.Cursor==(510*32,334*16),"hero playback lands");
+Console.WriteLine("MOVEMENT_PROBE_PASS");
