@@ -1,0 +1,64 @@
+{
+  "base": "f7b7e889539142dc058548597c5b12905cd59608",
+  "scope": "Existing client source endpoint contract review; no binary execution or repeated backup scans",
+  "candidates": [
+    {
+      "name": "OpenConquer Client",
+      "root": "D:\\CQ GPT\\OpenConquerClient-Evaluation-cd02479\\OpenConquerClient-cd02479394581d3dad23c6094fd39a0fae6af2e3",
+      "sources": [
+        {
+          "path": "README.md",
+          "observed": "5517 modernization, live endpoints from publisher-signed realm directory, Server.dat offline only, authenticated local login and supported world presentation; remote credential transport unfinished"
+        },
+        {
+          "path": "src/OpenConquer.Client/Startup/Catalog/LoginSignedAccountExchange.cs",
+          "observed": "AuthenticateAsync and RegisterAsync require signed selection and exact IPv4 loopback host"
+        },
+        {
+          "path": "src/OpenConquer.Client/Startup/LoginFlow/LoginAttemptCoordinator.cs",
+          "observed": "TryStart rejects non-loopback account endpoint"
+        },
+        {
+          "path": "src/OpenConquer.Networking/Authentication/LoginAccountSession.cs",
+          "observed": "Credential submission documented loopback-only pending authenticated remote peer"
+        }
+      ],
+      "disposition": "Existing supported local 5517 endpoint mechanism, not qualified for Albetros Native5987 at 169.254.68.168; no adaptation or credential policy changes."
+    },
+    {
+      "name": "Dragon",
+      "root": "D:\\CQ GPT\\conqer clients\\dragon-main",
+      "sources": [
+        {
+          "path": "README.md",
+          "observed": "Project explicitly uses code injection and a connect redirection module."
+        }
+      ],
+      "disposition": "Not a native configuration-only client mechanism; not integrated."
+    },
+    {
+      "name": "ConquerLoader",
+      "root": "D:\\CQ GPT\\OpenConquerEmulator5517-Evaluation\\ConquerLoader",
+      "sources": [
+        {
+          "path": "README.md",
+          "observed": "Documented connection interception, injected modules and authentication modifications."
+        }
+      ],
+      "disposition": "Not a native configuration-only mechanism; not integrated."
+    },
+    {
+      "name": "OpenConquerEmulator5517",
+      "root": "D:\\CQ GPT\\OpenConquerEmulator5517-Evaluation",
+      "sources": [
+        {
+          "path": "README.md",
+          "observed": "Source targets client version 5517."
+        }
+      ],
+      "disposition": "Separate server candidate; actual interoperability with managed OpenConquer Client remains unverified."
+    }
+  ],
+  "result": "No directly compatible supported native endpoint mechanism for active New Generation 5987 profile found in inspected sources. No changes to launcher logic, runtime pins, endpoints or binaries.",
+  "next": "Review existing managed OpenConquer 5517 local authenticated realm evidence and the exact server owner it used; identify a genuinely compatible lawful separate candidate without altering the active Albetros/New Generation profile or its restrictions."
+}
