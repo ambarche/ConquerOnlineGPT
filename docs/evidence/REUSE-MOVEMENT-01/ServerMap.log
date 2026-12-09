@@ -1,0 +1,21 @@
+SMap missing: 1712
+SMap missing: 1713
+SMap missing: 1714
+SMap missing: 1715
+SMap missing: 1716
+SMap missing: 1717
+SMap missing: 1718
+SMap missing: 1719
+SMap missing: 1720
+SERVER_MAP dimensions=972x972
+SERVER_CELL 523,354 walkable=True
+SERVER_CELL 518,355 walkable=True
+SERVER_CELL 523,362 walkable=True
+SERVER_CELL 519,348 walkable=True
+SERVER_CELL 514,346 walkable=True
+BASE_GRID_COMPARE overlap=944784 zeroWalkMatches=944175 oneWalkMatches=609
+correction.bin len=46 action=146 id=10000041 target=523,354 origin=0,0 map=1002 flag=0 timestamp=2000
+jump-518-355.bin len=46 action=137 id=10000041 target=518,355 origin=523,354 map=1002 flag=0 timestamp=2000
+ACTUAL_SERIALIZER_GATE True
+jump-523-362.bin len=46 action=137 id=10000041 target=523,362 origin=523,354 map=1002 flag=0 timestamp=2000
+ACTUAL_SERIALIZER_GATE True
