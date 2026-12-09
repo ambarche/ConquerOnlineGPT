@@ -1,0 +1,10 @@
+OVERLAY map/puzzle/skybg-move.pul velocity=20,20 grid=12x40
+FRAME_PASS map=1002 x=503 y=328 t=0 layers=6 tiles=36
+FRAME_PASS map=1002 x=503 y=328 t=25 layers=6 tiles=36
+FRAME_PASS map=1002 x=503 y=328 t=1000 layers=6 tiles=40
+FRAME_PASS map=1002 x=503 y=328 t=2000 layers=6 tiles=40
+FRAME_PASS map=1002 x=503 y=328 t=10000 layers=6 tiles=40
+FRAME_PASS map=1002 x=503 y=328 t=4294967294 layers=6 tiles=40
+FRAME_PASS map=1002 x=503 y=328 t=4294967295 layers=6 tiles=40
+FRAME_PASS map=1002 x=503 y=328 t=0 layers=6 tiles=36
+TIME_DEPENDENT_POSITIONS_PASS
