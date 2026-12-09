@@ -1,0 +1,94 @@
+{
+    "Compiler":  "F:\\VisualStudio - Product\\MSBuild\\Current\\Bin\\Roslyn\\csc.exe",
+    "CompilerSHA256":  "CF32CB7E8E5691B962E1B6F92B03D87409DD9E7AFBED71C5BF77B8203CC56EE1",
+    "ResponseSHA256":  "B2259BEC8ED91B6531F37737490C8D263CB4F10A18DC1714B78941873CF1D706",
+    "Sources":  [
+                    {
+                        "Name":  "Launcher.cs",
+                        "Original":  "D:\\CQ GPT\\ClassicEvolution-Launcher-v4\\NewGeneration-EndpointGate-20261129\\Source\\Launcher.cs",
+                        "SHA256":  "7037DE1075499DE3CFAFD0817A267A461C121BED4879717321C54F5DC4C5424C"
+                    },
+                    {
+                        "Name":  "IntegratedAlbetrosLifecycle.cs",
+                        "Original":  "D:\\CQ GPT\\ClassicEvolution-Launcher-v4\\NewGeneration-EndpointGate-20261129\\Source\\IntegratedAlbetrosLifecycle.cs",
+                        "SHA256":  "B50B76F866EF8F09E7B071D05CCC19645B9E3522D98479CBD439FF8CE534B2CC"
+                    },
+                    {
+                        "Name":  "OriginalBaseline.cs",
+                        "Original":  "D:\\CQ GPT\\ClassicEvolution-Launcher-v4\\NewGeneration-EndpointGate-20261129\\Source\\OriginalBaseline.cs",
+                        "SHA256":  "A633512DCAF2FD3879CAAFB4656B9C4A1F851DBE1601C79B17408C8F264A0903"
+                    },
+                    {
+                        "Name":  "NewGenerationProfile.cs",
+                        "Original":  "D:\\CQ GPT\\ClassicEvolution-Launcher-v4\\NewGeneration-EndpointGate-20261129\\Source\\NewGenerationProfile.cs",
+                        "SHA256":  "5691434C56E60B32494249564645AAAF23BB5AAB681BC2739D8E156FE4AEAB53"
+                    },
+                    {
+                        "Name":  "NewGenerationInstallation.cs",
+                        "Original":  "D:\\CQ GPT\\ClassicEvolution-Launcher-v4\\NewGeneration-EndpointGate-20261129\\Source\\NewGenerationInstallation.cs",
+                        "SHA256":  "734CDEE789BE49C27094ACDD3E812569161A40714674AEA9793125202594A0FF"
+                    },
+                    {
+                        "Name":  "OriginalRepair.cs",
+                        "Original":  "D:\\CQ GPT\\ClassicEvolution-Launcher-v4\\NewGeneration-EndpointGate-20261129\\Source\\OriginalRepair.cs",
+                        "SHA256":  "B9B4001FE198C0A07584F6D351EE8541C73B2A2B689A692C11C5927C8DEF2A06"
+                    },
+                    {
+                        "Name":  "BoundPort.cs",
+                        "Original":  "D:\\CQ GPT\\Albetros-Validation\\FinalLauncherIntegrationQualification-20261206\\Source\\BoundPort.cs",
+                        "SHA256":  "7838C3748BAC76BA3F21967F98AA635B50525740172776CD018772453BA22B08"
+                    },
+                    {
+                        "Name":  "PrivateEndpoint.cs",
+                        "Original":  "D:\\CQ GPT\\Albetros-Validation\\FinalLauncherIntegrationQualification-20261206\\Source\\PrivateEndpoint.cs",
+                        "SHA256":  "364978822E46F311AFBB543990063958ABD46E9F77D498A2C9B395F4A6A34A35"
+                    },
+                    {
+                        "Name":  "BlockedInstallationPins.cs",
+                        "Original":  "D:\\CQ GPT\\ClassicEvolution-Launcher-v4\\NewGeneration-EndpointGate-20261129\\Build\\BlockedInstallationPins.cs",
+                        "SHA256":  "F383BB77F7A38C41633AA3992CFCD2AE36302452B92A7A1FA228C593E92F3E1C"
+                    },
+                    {
+                        "Name":  "Program.Native5987.cs",
+                        "Original":  "D:\\CQ GPT\\Albetros-Validation\\FinalLauncherIntegrationQualification-20261206\\Source\\Program.Native5987.cs",
+                        "SHA256":  "20970FA9D3F19B51E985B21BD472058A3D7A19D24099AF8061324A4C0EB04702"
+                    }
+                ],
+    "References":  [
+                       {
+                           "LocalPath":  "D:\\CQ GPT\\Albetros-Validation\\ManagedLegacyIntegration-Checkpoint02-20261206\\References\\Game\\mscorlib.dll",
+                           "ExpectedSHA256":  "6B35530467B914B0B195146CA1D1485DDD219AFAAD6461103F16F54E952F75A9"
+                       },
+                       {
+                           "LocalPath":  "D:\\CQ GPT\\Albetros-Validation\\ManagedLegacyIntegration-Checkpoint02-20261206\\References\\Game\\MySql.Data.dll",
+                           "ExpectedSHA256":  "5A2B1859C64F4DB13705705E97F8437556C354A1C5FFD58A1CAFBCB56B22F347"
+                       },
+                       {
+                           "LocalPath":  "D:\\CQ GPT\\Albetros-Validation\\ManagedLegacyIntegration-Checkpoint02-20261206\\References\\Game\\System.dll",
+                           "ExpectedSHA256":  "2FE343569F794F2CA92EE14A41875571A9F21BF92637B8F8EE86306534209CCA"
+                       },
+                       {
+                           "LocalPath":  "D:\\CQ GPT\\Albetros-Validation\\ManagedLegacyIntegration-Checkpoint02-20261206\\References\\Game\\System.Core.dll",
+                           "ExpectedSHA256":  "94A1FC97EB0D36F13ACD209BB7207DA504C8BE10CAF7E5096B2C46E671DC6FE2"
+                       },
+                       {
+                           "LocalPath":  "D:\\CQ GPT\\Albetros-Validation\\ManagedLegacyIntegration-Checkpoint02-20261206\\References\\Game\\System.Data.dll",
+                           "ExpectedSHA256":  "31812365198B0707AD98005E19E38A3D354B13FB5CDC272D5000BFE4B82A9B97"
+                       },
+                       {
+                           "LocalPath":  "D:\\CQ GPT\\Albetros-Validation\\ManagedLegacyIntegration-Checkpoint02-20261206\\References\\Game\\System.Drawing.dll",
+                           "ExpectedSHA256":  "65A42D3E5BD4508E3C75133CD1967301A84B5DAE6698F300CD831FF79C54B611"
+                       },
+                       {
+                           "LocalPath":  "D:\\CQ GPT\\Albetros-Validation\\ManagedLegacyIntegration-Checkpoint02-20261206\\References\\Game\\System.Windows.Forms.dll",
+                           "ExpectedSHA256":  "0B0BC1F2EBFEFE0CF827B2E2A0CAA3FB8C772D84DF26AB8E40ABE98E0F2EB300"
+                       },
+                       {
+                           "LocalPath":  "D:\\CQ GPT\\Albetros-Validation\\ManagedLegacyIntegration-Checkpoint02-20261206\\References\\Game\\System.Xml.dll",
+                           "ExpectedSHA256":  "00208E20E3D1D520C233E7FFC10E4E56F9E6B3920BF4A971FAEE864268C7E5A5"
+                       }
+                   ],
+    "Output":  "D:\\CQ GPT\\Albetros-Validation\\SessionIntegration-20261209\\LauncherCandidate\\Build\\ClassicEvolution.IntegratedLauncher.exe",
+    "EndpointMissing":  true,
+    "Note":  "Local candidate compile only; existing client endpoint check remains fail-closed. No runtime start or deployment."
+}
