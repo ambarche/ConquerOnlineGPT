@@ -1,0 +1,78 @@
+diff --git a/Program.Native5987.cs b/Program.Loopback5517.cs
+--- a/Program.Native5987.cs
++++ b/Program.Loopback5517.cs
+@@ -12,12 +12,12 @@ using MySql.Data.MySqlClient;
+ partial class Program {
+  const string Db="albetros_recovery_task02_20261129", User="albetros_recovery_local";
+  const string Runtime=@"D:\CQ GPT\Albetros1.1 source";
+- const string ConfigHash="633A3C821F418DEC30E17C889818185D4E233C91A634ACAA4C76AA34AE0D868A";
++ const string ConfigHash="B7629347DE9F50AB23AFC9E8E22AAACA42E057B182A6DD8E52497D1EC670A774";
+  const string XmlHash="205CEBAB875D712661D34B21041A90B183A2FD87BC64E796EE3CB612524222A6";
+  static string BindAddress="127.0.0.1", Realm, ChallengeSize;
+  static readonly object Gate=new object();
+  static readonly List<Process> Children=new List<Process>();
+- static readonly string LogFile=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"launch-native5987.log");
++ static readonly string LogFile=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"launch-loopback5517.log");
+  static string ReadSecret(){var b=new StringBuilder();while(true){var k=Console.ReadKey(true);if(k.Key==ConsoleKey.Enter){Console.WriteLine();return b.ToString();}if(k.Key==ConsoleKey.Backspace){if(b.Length>0)b.Length--;continue;}if(!char.IsControl(k.KeyChar))b.Append(k.KeyChar);}}
+  static string RandomHex(){var b=new byte[24];using(var r=RandomNumberGenerator.Create())r.GetBytes(b);return BitConverter.ToString(b).Replace("-","").ToLowerInvariant();}
+  static string Conn(string user,string pass){return new MySqlConnectionStringBuilder{Server="127.0.0.1",Port=3306,UserID=user,Password=pass,Database=Db,SslMode=MySqlSslMode.Required,Pooling=false,ConnectionTimeout=5}.ConnectionString;}
+@@ -118,7 +118,7 @@ partial class Program {
+  static void AwaitPorts(Process p,params int[] ports){for(int i=0;i<120;i++){if(p.HasExited)throw new InvalidOperationException("Server exited before readiness");if(OwnedPorts(p,ports))return;Thread.Sleep(250);}throw new InvalidOperationException("Server listener readiness timeout");}
+  // A local, same-Windows-user, same-session signal; no TCP administrative endpoint.
+  static string LocalStopEventName(){
+-  return @"Local\ClassicEvolution.Native5987.Stop."+System.Security.Principal.WindowsIdentity.GetCurrent().User.Value;
++  return @"Local\ClassicEvolution.Loopback5517.Stop."+System.Security.Principal.WindowsIdentity.GetCurrent().User.Value;
+  }
+  static EventWaitHandle CreateLocalStopEvent(string name){
+   var sid=System.Security.Principal.WindowsIdentity.GetCurrent().User;
+@@ -149,29 +149,30 @@ partial class Program {
+     if(!SignalLocalStop(LocalStopEventName())){Console.WriteLine("LOCAL_STOP_NOT_RUNNING");return 1;}
+     Console.WriteLine("LOCAL_STOP_REQUESTED; check launcher log for GAME_GRACEFUL_STOP_CONFIRMED.");return 0;
+    }
+-   if((args.Length!=2&&args.Length!=5)||(args[0]!="--private"&&args[0]!="--private-check"))throw new InvalidOperationException("Use --private[-check] IP [--native5987 REALM 520|653]");
+-   BindAddress=PrivateEndpoint.Resolve(args[1]);
+-   if(BindAddress=="127.0.0.1")throw new InvalidOperationException("Isolated private adapter required");
+-   if(args.Length==5){if(args[2]!="--native5987"||args[3].Length<1||args[3].Length>16||args[3].Any(ch=>ch<33||ch>126)||(args[4]!="520"&&args[4]!="653"))throw new InvalidOperationException("Invalid explicit native test settings");Realm=args[3];ChallengeSize=args[4];}
+-   VerifyFiles();
+-   if(args[0]=="--private-check"){Console.WriteLine("PRIVATE_CHECK PASS; pinned binaries, machine configs, private adapter. No database or process changes.");Console.WriteLine("PORTS_BUSY="+new[]{9959,9960,5816}.Any(Port));return 0;}
+-   FreePorts();
+-   if(Realm!=null){Console.WriteLine("Experimental Native5987; compatibility UNVERIFIED: realm="+Realm+" challenge="+ChallengeSize);Console.Write("Type TEST to confirm isolated native test: ");if(Console.ReadLine()!="TEST")return 1;}
+-   var pass=GetPassword();if(pass==null)return 1;
++   if(args.Length!=1 || (args[0]!="--loopback" && args[0]!="--loopback-check"))
++       throw new InvalidOperationException("Use --loopback or --loopback-check");
++   BindAddress="127.0.0.1"; Realm=null; ChallengeSize=null;
++   VerifyFiles();
++   if(args[0]=="--loopback-check"){Console.WriteLine("LOOPBACK_CHECK PASS; pinned binaries and machine configs only.");return 0;}
++   FreePorts();
++   Console.Write("Type TEST to confirm the isolated 5517 localhost session: ");
++   if(Console.ReadLine()!="TEST")return 1;
++   Console.Write("Existing runtime MySQL password: ");
++   var pass=ReadSecret();if(String.IsNullOrEmpty(pass))return 1;
+    VerifyDatabase(pass);VerifyFiles();FreePorts();Log("RUNTIME_DATABASE_PASS");
+    var game=Launch("Game",pass);AwaitPorts(game,5816);
+    var login=Launch("Login",pass);AwaitPorts(login,9959,9960);
+    pass=null;
+    Log("STARTUP_PASS Game 5816; Login 9959/9960. Gameplay not verified.");
+    using(var stop=CreateLocalStopEvent(LocalStopEventName())){
+-    Log("LOCAL_STOP_READY; run Stop-Native5987.cmd in a separate console");
++    Log("LOCAL_STOP_READY; run the same loopback owner with --stop-local in a separate console");
+     var input=new Thread(()=>{
+      try{
+       while(true){
+        var command=Console.ReadLine();
+        if(command==null)return;
+        if(IsStopCommand(command)){stop.Set();return;}
+-       Console.WriteLine("Use stop or Enter, or Stop-Native5987.cmd.");
++       Console.WriteLine("Use stop or Enter, or --stop-local in a separate console.");
+       }
+      }catch(IOException){}catch(ObjectDisposedException){}
+     });input.IsBackground=true;input.Start();
+@@ -181,7 +182,7 @@ partial class Program {
+      Log("LOCAL_STOP_RECEIVED");
+      try{if(GracefulStop(game))return 0;if(game.HasExited)return 1;}
+      catch(Exception error){Log("GRACEFUL_STOP_REQUEST_FAIL "+error.GetType().Name);if(game.HasExited)return 1;}
+-     Console.WriteLine("Save not confirmed. Retry Stop-Native5987.cmd.");
++     Console.WriteLine("Save not confirmed. Retry --stop-local.");
+     }
+    }
+   }catch(MySqlException e){Console.Error.WriteLine("MYSQL_FAIL number="+e.Number+" sqlstate="+(e.SqlState??"UNKNOWN"));return 1;}
