@@ -1,0 +1,95 @@
+{
+  "base": "127eef54eafadd9c2edd3309e5937b4448a5b4b6",
+  "scope": "Historical managed 5517 graphical login and world admission provenance; read-only",
+  "dateOfHistoricalAcceptance": "2026-11-27",
+  "server": {
+    "game": {
+      "workspace": "D:\\CQ GPT\\Albetros-Validation\\SessionLifecycle-Stage",
+      "artifact": "Albetros.Game.exe",
+      "sha256": "66487F5DA8D9E5200D5AC431B5468B911D88F5D242AF6FFDF6E0B0BEBD9A5AD3",
+      "historicalPid": 22872,
+      "sourceDeltaManifest": "SessionLifecycleEdits.json",
+      "manifestSha256": "C6F066A477E9F71D05935CCAF16891BB836C872171D49F2434A3DBF9998C3DBB",
+      "retainedResponseSha256": "697EF16E3486A4C483EC2C1C1814434E58FB1E0CB1C37327915E4B138818E465",
+      "sourceFiles": [
+        "UserManager.cs",
+        "Player.cs",
+        "Entity.cs",
+        "Database.cs",
+        "PacketHandler.cs"
+      ]
+    },
+    "login": {
+      "workspace": "D:\\CQ GPT\\Albetros-Validation\\LoginHardening-Stage",
+      "artifact": "Albetros.Login.exe",
+      "sha256": "377D8E794834FBF211DCC09ECA920716C00DF8F7EFF2083BA213AB0708AF45D1",
+      "historicalPid": 24808,
+      "sourceFiles": [
+        "Account.cs",
+        "Database.cs",
+        "Kernel.cs",
+        "LoginServer.cs",
+        "Player.cs"
+      ],
+      "excludedOtherStage": "Login5517-Compatibility-Stage artifact hash differs; historical record says staged adapter not active"
+    },
+    "historicalEndpoint": "127.0.0.1; Login 9959/9960; Game 5816"
+  },
+  "client": {
+    "upstream": "cd02479394581d3dad23c6094fd39a0fae6af2e3",
+    "localRoot": "D:\\CQ GPT\\OpenConquerClient-Evaluation-cd02479",
+    "laterWorkspace": "HeroWalkEvaluation",
+    "kind": "managed 5517 evaluation with local compatibility adaptations; not original New Generation"
+  },
+  "observations": [
+    {
+      "log": "world-ladder-client.err.log",
+      "world": {
+        "map": 1010,
+        "x": 89,
+        "y": 38
+      },
+      "limit": "network admission before artwork fix"
+    },
+    {
+      "log": "dds-fixed-client.err.log",
+      "world": {
+        "map": 1010,
+        "x": 89,
+        "y": 38
+      },
+      "limit": "historical screenshot and status record graphical rendering"
+    },
+    {
+      "log": "walk-client.err.log",
+      "world": {
+        "map": 1010,
+        "x": 89,
+        "y": 38
+      },
+      "limit": "historical status records authoritative movement"
+    },
+    {
+      "log": "hero-walk-client.err.log",
+      "world": {
+        "map": 1010,
+        "x": 89,
+        "y": 51
+      }
+    }
+  ],
+  "directLogMarkers": [
+    "account accepted",
+    "DH complete",
+    "ExistingCharacter",
+    "CCE_WORLD admitted"
+  ],
+  "sessionRegressionLogSha256": "043A5672698BA461ED86E76407846D9C3300C8FF5F9C9AEB029945A2494D130D",
+  "limitations": [
+    "Historical association from retained status process IDs and recorded hashes plus current artifact hash matches, not new runtime acceptance.",
+    "Exact full historical dependency/source closure and present execution rights/trust not established; no binary copied or executed.",
+    "Map 1010 is not proof of Twin City map 1002. NPC rendering and gameplay incomplete.",
+    "Owner previously rejected managed client as replacement for original; preserve diagnostic reference, no final client selection."
+  ],
+  "next": "Use the historical Game/Login source deltas and known successful world entry as comparison evidence for current Albetros, identifying the smallest concrete source regression without restoring old executables or changing active client profile."
+}
