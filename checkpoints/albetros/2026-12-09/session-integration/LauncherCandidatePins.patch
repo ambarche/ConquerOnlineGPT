@@ -1,0 +1,18 @@
+diff --git a/Program.Native5987.cs b/Program.Native5987.cs
+--- a/Program.Native5987.cs
++++ b/Program.Native5987.cs
+@@ -30,11 +30,11 @@ partial class Program {
+  static string Dir(string role){return Path.Combine(Runtime,"Albetros."+role,@"bin\Debug");}
+  static void RequireHash(string p,string expected){if(!File.Exists(p)||FileHash(p)!=expected)throw new InvalidOperationException("Missing or unexpected file: "+p);}
+  static void VerifyFiles(){
+-  RequireHash(Path.Combine(Dir("Game"),"Albetros.Game.exe"),"1DADB681AC7EA332F3BABADFD5D5AEE6E419FB4A219B6C94CBD23941353B77A3");
++  RequireHash(Path.Combine(Dir("Game"),"Albetros.Game.exe"),"6510F9CF4A73A64B85A505B60210EC8B600B6E360D92740080EF6025993FF9DA");
+   RequireHash(Path.Combine(Dir("Game"),"Albetros.Core.dll"),"F3E0F75A7BAD40DBB935D43A46EF7BDE55872AFBAFEA15249B7631441B485D37");
+   RequireHash(Path.Combine(Dir("Game"),"Albetros.Encryption.dll"),"1D628CEC8CB2D08B7623A8F0D330B67097CA1DA573D283F24E718DF80E1752F7");
+-  RequireHash(Path.Combine(Dir("Login"),"Albetros.Login.exe"),"73EB4168127876A078A6EB5B8895CFE563BF4B1B08767D603D1432EF73FF0C15");
+-  RequireHash(Path.Combine(Dir("Login"),"Albetros.Game.exe"),"1DADB681AC7EA332F3BABADFD5D5AEE6E419FB4A219B6C94CBD23941353B77A3");
++  RequireHash(Path.Combine(Dir("Login"),"Albetros.Login.exe"),"3C1AB5D6192FC49971BBB206D68A32CCB528C18EC1D6D5A13751870BE9293DA2");
++  RequireHash(Path.Combine(Dir("Login"),"Albetros.Game.exe"),"6510F9CF4A73A64B85A505B60210EC8B600B6E360D92740080EF6025993FF9DA");
+   RequireHash(Path.Combine(Dir("Login"),"Albetros.Core.dll"),"F3E0F75A7BAD40DBB935D43A46EF7BDE55872AFBAFEA15249B7631441B485D37");
+   RequireHash(Path.Combine(Dir("Login"),"Albetros.Encryption.dll"),"1D628CEC8CB2D08B7623A8F0D330B67097CA1DA573D283F24E718DF80E1752F7");
+   RequireHash(Path.Combine(Dir("Game"),"MySqlHandler.dll"),"4D483035F7816D052B780C31537F2CBF327F3941AC86410C7FE7399BDD63F167");
