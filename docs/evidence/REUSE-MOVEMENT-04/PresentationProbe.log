@@ -1,0 +1,21 @@
+BODY_2002 clip=110 frames=20
+PASS packaged motion 110
+BODY_2002 clip=111 frames=20
+PASS packaged motion 111
+BODY_2002 clip=130 frames=25
+PASS packaged motion 130
+PASS idle ready
+PASS queued jump fences next command
+PASS midair fences new command
+PASS actual Twin City arc nonzero
+PASS arc applied to hero matrices
+PASS camera anchored to ground cursor
+PASS authoritative landing and release
+PASS landing idle
+PASS landing clears arc
+PASS walk stride starts
+PASS walk intermediate pose
+PASS walk completes before next request
+PASS alternating stride
+PASS correction clears fence
+LOCAL_HERO_PRESENTATION_PASS checks=17
