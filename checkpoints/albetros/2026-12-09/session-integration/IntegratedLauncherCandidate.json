@@ -1,0 +1,97 @@
+{
+    "Mode":  "INTEGRATED_LAUNCHER_SOURCE_CANDIDATE",
+    "Base":  "634b35290d39c9607f888692b9fd194b3d82e3c6",
+    "Sources":  [
+                    {
+                        "Name":  "Launcher.cs",
+                        "Original":  "D:\\CQ GPT\\ClassicEvolution-Launcher-v4\\NewGeneration-EndpointGate-20261129\\Source\\Launcher.cs",
+                        "SHA256":  "7037DE1075499DE3CFAFD0817A267A461C121BED4879717321C54F5DC4C5424C"
+                    },
+                    {
+                        "Name":  "IntegratedAlbetrosLifecycle.cs",
+                        "Original":  "D:\\CQ GPT\\ClassicEvolution-Launcher-v4\\NewGeneration-EndpointGate-20261129\\Source\\IntegratedAlbetrosLifecycle.cs",
+                        "SHA256":  "B50B76F866EF8F09E7B071D05CCC19645B9E3522D98479CBD439FF8CE534B2CC"
+                    },
+                    {
+                        "Name":  "OriginalBaseline.cs",
+                        "Original":  "D:\\CQ GPT\\ClassicEvolution-Launcher-v4\\NewGeneration-EndpointGate-20261129\\Source\\OriginalBaseline.cs",
+                        "SHA256":  "A633512DCAF2FD3879CAAFB4656B9C4A1F851DBE1601C79B17408C8F264A0903"
+                    },
+                    {
+                        "Name":  "NewGenerationProfile.cs",
+                        "Original":  "D:\\CQ GPT\\ClassicEvolution-Launcher-v4\\NewGeneration-EndpointGate-20261129\\Source\\NewGenerationProfile.cs",
+                        "SHA256":  "5691434C56E60B32494249564645AAAF23BB5AAB681BC2739D8E156FE4AEAB53"
+                    },
+                    {
+                        "Name":  "NewGenerationInstallation.cs",
+                        "Original":  "D:\\CQ GPT\\ClassicEvolution-Launcher-v4\\NewGeneration-EndpointGate-20261129\\Source\\NewGenerationInstallation.cs",
+                        "SHA256":  "734CDEE789BE49C27094ACDD3E812569161A40714674AEA9793125202594A0FF"
+                    },
+                    {
+                        "Name":  "OriginalRepair.cs",
+                        "Original":  "D:\\CQ GPT\\ClassicEvolution-Launcher-v4\\NewGeneration-EndpointGate-20261129\\Source\\OriginalRepair.cs",
+                        "SHA256":  "B9B4001FE198C0A07584F6D351EE8541C73B2A2B689A692C11C5927C8DEF2A06"
+                    },
+                    {
+                        "Name":  "BoundPort.cs",
+                        "Original":  "D:\\CQ GPT\\Albetros-Validation\\FinalLauncherIntegrationQualification-20261206\\Source\\BoundPort.cs",
+                        "SHA256":  "7838C3748BAC76BA3F21967F98AA635B50525740172776CD018772453BA22B08"
+                    },
+                    {
+                        "Name":  "PrivateEndpoint.cs",
+                        "Original":  "D:\\CQ GPT\\Albetros-Validation\\FinalLauncherIntegrationQualification-20261206\\Source\\PrivateEndpoint.cs",
+                        "SHA256":  "364978822E46F311AFBB543990063958ABD46E9F77D498A2C9B395F4A6A34A35"
+                    },
+                    {
+                        "Name":  "BlockedInstallationPins.cs",
+                        "Original":  "D:\\CQ GPT\\ClassicEvolution-Launcher-v4\\NewGeneration-EndpointGate-20261129\\Build\\BlockedInstallationPins.cs",
+                        "SHA256":  "F383BB77F7A38C41633AA3992CFCD2AE36302452B92A7A1FA228C593E92F3E1C"
+                    },
+                    {
+                        "Name":  "Program.Native5987.cs",
+                        "Original":  "D:\\CQ GPT\\Albetros-Validation\\FinalLauncherIntegrationQualification-20261206\\Source\\Program.Native5987.cs",
+                        "SHA256":  "20970FA9D3F19B51E985B21BD472058A3D7A19D24099AF8061324A4C0EB04702"
+                    }
+                ],
+    "EntryPoint":  "Launcher",
+    "Defines":  [
+                    "ORIGINAL_CLIENT_BASELINE",
+                    "ORIGINAL_NEW_GENERATION",
+                    "INTEGRATED_ALBETROS"
+                ],
+    "ServerPair":  [
+                       {
+                           "Role":  "Game",
+                           "File":  "Albetros.Game.exe",
+                           "Source":  "D:\\CQ GPT\\Albetros-Validation\\SessionIntegration-20261209\\Build\\Albetros.Game.exe",
+                           "CandidateSHA256":  "6510F9CF4A73A64B85A505B60210EC8B600B6E360D92740080EF6025993FF9DA",
+                           "InstalledPath":  "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Game\\bin\\Debug\\Albetros.Game.exe",
+                           "InstalledSHA256":  "4E4619A01B2FD85DF5EEECD849344A4A5E407A7852CF12950C08E3BCC39986E2",
+                           "Action":  "replacement proposal only; preserve rollback and existing integrity checks"
+                       },
+                       {
+                           "Role":  "Login",
+                           "File":  "Albetros.Login.exe",
+                           "Source":  "D:\\CQ GPT\\Albetros-Validation\\SessionIntegration-20261209\\Build\\Albetros.Login.exe",
+                           "CandidateSHA256":  "3C1AB5D6192FC49971BBB206D68A32CCB528C18EC1D6D5A13751870BE9293DA2",
+                           "InstalledPath":  "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Login\\bin\\Debug\\Albetros.Login.exe",
+                           "InstalledSHA256":  "73EB4168127876A078A6EB5B8895CFE563BF4B1B08767D603D1432EF73FF0C15",
+                           "Action":  "replacement proposal only; preserve rollback and existing integrity checks"
+                       },
+                       {
+                           "Role":  "Login",
+                           "File":  "Albetros.Game.exe",
+                           "Source":  "D:\\CQ GPT\\Albetros-Validation\\SessionIntegration-20261209\\Build\\Albetros.Game.exe",
+                           "CandidateSHA256":  "6510F9CF4A73A64B85A505B60210EC8B600B6E360D92740080EF6025993FF9DA",
+                           "InstalledPath":  "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Login\\bin\\Debug\\Albetros.Game.exe",
+                           "InstalledSHA256":  "1DADB681AC7EA332F3BABADFD5D5AEE6E419FB4A219B6C94CBD23941353B77A3",
+                           "Action":  "replacement proposal only; preserve rollback and existing integrity checks"
+                       }
+                   ],
+    "ClientEndpointMissing":  true,
+    "PortOwnershipLimitation":  "Candidate now verifies exact IPv4 listener PID, address and port in AwaitPorts and IntegratedReady; source not compiled or runtime-tested. No live probes performed.",
+    "Deployment":  false,
+    "Compiled":  false,
+    "Runtime":  false,
+    "Next":  "Resolve actual supported client endpoint and verify complete runtime dependencies/authorization before build and deployment."
+}
