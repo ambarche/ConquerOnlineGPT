@@ -1,0 +1,6 @@
+CLIENT_MAP map/map/newplain.7z dimensions=972x972
+CLIENT_CELL 523,354 flag=0 elevation=0
+CLIENT_CELL 518,355 flag=0 elevation=0
+CLIENT_CELL 523,362 flag=0 elevation=0
+CLIENT_CELL 519,348 flag=0 elevation=0
+CLIENT_CELL 514,346 flag=0 elevation=0
