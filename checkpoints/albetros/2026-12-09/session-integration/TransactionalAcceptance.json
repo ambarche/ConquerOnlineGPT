@@ -1,0 +1,18 @@
+{
+    "Run":  "20261209-031104-a0235424",
+    "ReceiptSHA256":  "9AEBB389EA8383D32CAF60EECEE65E3073367B7CCEDB0D9A6B5CBBB706DD4830",
+    "Receipt":  {
+                    "CompileExit":  0,
+                    "TestExit":  0,
+                    "SourceSHA256":  "9A2D0EC540F44E71919A4542772FB46BCD4342C032D9D46DF7A2ECFC5ED01AE7",
+                    "Database":  "ce_handoff_regression_20261209",
+                    "Scope":  "Dedicated account table only",
+                    "Status":  "PASS"
+                },
+    "AssertionsPassed":  20,
+    "AssertionEvidence":  "Owner console screenshot, corroborated by local receipt exit codes; stdout not persisted by runner",
+    "CoreSHA256":  "F3E0F75A7BAD40DBB935D43A46EF7BDE55872AFBAFEA15249B7631441B485D37",
+    "FixtureSHA256":  "8C9DED44509FF2DAD6B21AF441959D6680AD80CC5AB1FEDBFB241251D16B16CF",
+    "PreviousAttempt":  "20261209-030812-9531a788; exit 1; owner reports wrong password",
+    "Scope":  "Dedicated DB only; no real client authentication or deployment"
+}
