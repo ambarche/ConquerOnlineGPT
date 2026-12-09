@@ -1,0 +1,7 @@
+Microsoft (R) Visual C# Compiler version 4.14.0-3.26424.7 (a528c90a)
+Copyright (C) Microsoft Corporation. All rights reserved.
+
+D:\CQ GPT\Albetros-Validation\Native5987-CumulativeSourceReview-20261207\after\Objects\Player.cs(3568,26): warning CS1030: #warning: 'HANDLE TEAM EXIT/DISMISS ON LOGOUT!'
+D:\CQ GPT\Albetros-Validation\ManagedLegacyIntegration-Checkpoint02-20261206\Source\Albetros.Game\Objects\Companion.cs(17,16): warning CS0169: The field 'Companion.Type' is never used
+D:\CQ GPT\Albetros-Validation\ManagedLegacyIntegration-Checkpoint02-20261206\Source\Albetros.Game\Objects\Companion.cs(13,16): warning CS0169: The field 'Companion.Owner' is never used
+D:\CQ GPT\Albetros-Validation\ManagedLegacyIntegration-Checkpoint02-20261206\Source\Albetros.Game\Handlers\Events\ArenaQualifier.cs(16,30): warning CS0414: The field 'QualifierMatch.Watchers' is assigned but its value is never used
