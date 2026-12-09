@@ -1,0 +1,40 @@
+{
+  "scope": "read-only existing New Generation endpoint backups",
+  "base": "4e2d5b421f0bde6deb24a5ab35a05f345acdec4b",
+  "observations": [
+    {
+      "path": "D:\\CQ GPT\\conqer clients\\-NewGeneration-\\GameServer.ini",
+      "bytes": 0,
+      "sha256": "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855",
+      "disposition": "empty"
+    },
+    {
+      "path": "D:\\CQ GPT\\conqer clients\\-NewGeneration-\\Server.dat",
+      "bytes": 3328,
+      "sha256": "8F25D1D72874EEFC5F8B82BDE4C9CAE3A694C53AE57253F33C1152ED649E5FCF",
+      "disposition": "matches previously recorded original artifact; private endpoint contract not established"
+    },
+    {
+      "path": "D:\\CQ GPT\\conqer clients\\-NewGeneration-\\csv3config.ini",
+      "bytes": 40,
+      "sha256": "13A986854139F03DB29A8CC4E1C5CF960BA3C51F6ADA14EAE495AF894636ACDF",
+      "disposition": "existing hook-specific configuration; not admissible as native endpoint"
+    },
+    {
+      "path": "D:\\CQ GPT\\conqer clients\\-NewGeneration-\\csv3config.ini.before-albetros",
+      "bytes": 40,
+      "sha256": "AE029C8E9C8BE231C50B33EC697A724712A61EE321BD7716E2ED6D0F73E34277",
+      "disposition": "historical hook config backup"
+    },
+    {
+      "path": "D:\\CQ GPT\\Albetros-Validation\\P0-EndpointConfig-20261129\\csv3config.original.ini",
+      "bytes": 35,
+      "sha256": "3CE2E20F56426FA5F59110BC5BAFE859F46D9FE1C14B89F2899F2BBA66D73812",
+      "disposition": "historical hook config backup"
+    }
+  ],
+  "observedBackupMatches": "candidate and before-loopback copies match current hook config; before-live-alignment matches original backup",
+  "verification": "PID 22412, read-only SHA256 and length; first PowerShell attempt PID 18696 failed parsing before inspection, corrected",
+  "result": "No qualified native endpoint found in inspected backups. Historical hook-based operation not established as currently supported or trusted. No pins or client files changed; diagnostics improved without widening acceptance.",
+  "next": "Review existing publisher-supported client source and endpoint contract evidence for a lawful compatible native client; avoid repeating examined backups or substituting hook configurations."
+}

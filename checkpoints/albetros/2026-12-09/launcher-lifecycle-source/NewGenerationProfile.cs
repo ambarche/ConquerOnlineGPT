@@ -95,12 +95,16 @@ internal static partial class Launcher
         // independently qualified for these endpoints. The existing manifest
         // pins that file's exact bytes. There is no runtime rewrite or redirect.
         string config=OriginalClientPin.EndpointConfiguration;
-        Require(!string.IsNullOrWhiteSpace(config),"An approved native Albetros endpoint configuration is required for New Generation.");
+        Require(!string.IsNullOrWhiteSpace(config),
+            "New Generation: no qualified native endpoint file is pinned. Play is unavailable.");
         string file=Path.GetFileName(config),extension=Path.GetExtension(config).ToLowerInvariant();
         Require((extension==".dat"||extension==".ini")&&
-            !file.Equals("csv3config.ini",StringComparison.OrdinalIgnoreCase)&&!file.Equals("version.dat",StringComparison.OrdinalIgnoreCase)&&
-            manifest.ContainsKey(config)&&new FileInfo(Path.Combine(root,config)).Length>0,
-            "The approved New Generation endpoint configuration is missing or unsupported.");
+            !file.Equals("csv3config.ini",StringComparison.OrdinalIgnoreCase)&&!file.Equals("version.dat",StringComparison.OrdinalIgnoreCase),
+            "New Generation: unsupported native endpoint file.");
+        Require(manifest.ContainsKey(config),"New Generation: endpoint file is not in the approved manifest.");
+        string path=Path.Combine(root,config);
+        Require(File.Exists(path)&&new FileInfo(path).Length>0,
+            "New Generation: pinned endpoint file is missing or empty.");
         NewGenerationPrivateAddress();
         NewGenerationPorts();
     }
