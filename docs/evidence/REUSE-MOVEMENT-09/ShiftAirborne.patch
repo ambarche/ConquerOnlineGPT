@@ -1,0 +1,521 @@
+diff --git a/src/OpenConquer.Client/ClientSession.cs b/src/OpenConquer.Client/ClientSession.cs
+index d319e80..04f5f96 100644
+--- a/src/OpenConquer.Client/ClientSession.cs
++++ b/src/OpenConquer.Client/ClientSession.cs
+@@ -285,7 +285,7 @@ internal sealed class ClientSession : IDisposable
+     {
+         if (State == ClientState.World)
+         {
+-            ActiveWorld.HandlePointerPressed(point, jump);
++            ActiveWorld.HandlePointerPressed(point, jump, extend);
+             return;
+         }
+ 
+diff --git a/src/OpenConquer.Client/World/ClientWorld.cs b/src/OpenConquer.Client/World/ClientWorld.cs
+index 1d56d01..854cb3f 100644
+--- a/src/OpenConquer.Client/World/ClientWorld.cs
++++ b/src/OpenConquer.Client/World/ClientWorld.cs
+@@ -58,6 +58,7 @@ internal sealed class ClientWorld : IClientWorld
+     private bool _texturesReady;
+     private readonly WorldMovementIntent _movement = new();
+     private readonly WorldJumpInputBuffer _jumpInput = new();
++    private (int X, int Y, uint Tick)? _turnInput;
+     private readonly NpcInteractionView _npcView;
+     private Task? _closing;
+     private Task? _disposeTask;
+@@ -68,7 +69,7 @@ internal sealed class ClientWorld : IClientWorld
+         : this(entry, content, logicalRenderSize, onClosing, (game ?? throw new ArgumentNullException(nameof(game))).DisposeAsync,
+             () => new WorldFrameIngress(game), () => new WorldContentLoad<WorldMapScene>(token => WorldEntryContent.LoadMap(content, entry, mapStartedAt, token)),
+             () => new WorldFrameEgress((now, token) => game.SendWorldLatencyTickAsync(entry.Character.EntityId, now, token), game.SendWorldLatencyReportAsync,
+-                (correction, now, token) => game.SendWorldCorrectionReplyAsync(entry.Character.EntityId, correction.X, correction.Y, correction.DirectionIndex, entry.MapId, now, token), game.SendWorldActionResponseAsync, (direction, now, token) => game.SendWorldWalkAsync(entry.Character.EntityId, direction, 0, now, 0, token), game.SendNpcAsync, (jump, now, token) => game.SendWorldGroundJumpAsync(entry.Character.EntityId, jump.X, jump.Y, jump.OriginX, jump.OriginY, entry.MapId, now, token), (direction, now, token) => game.SendWorldWalkAsync(entry.Character.EntityId, direction, 1, now, 0, token)),
++                (correction, now, token) => game.SendWorldCorrectionReplyAsync(entry.Character.EntityId, correction.X, correction.Y, correction.DirectionIndex, entry.MapId, now, token), game.SendWorldActionResponseAsync, (direction, now, token) => game.SendWorldWalkAsync(entry.Character.EntityId, direction, 0, now, 0, token), game.SendNpcAsync, (jump, now, token) => game.SendWorldGroundJumpAsync(entry.Character.EntityId, jump.X, jump.Y, jump.OriginX, jump.OriginY, entry.MapId, now, token), (direction, now, token) => game.SendWorldWalkAsync(entry.Character.EntityId, direction, 1, now, 0, token), (direction, now, token) => game.SendWorldChangeDirectionAsync(entry.Character.EntityId, direction, now, token)),
+             clock, clientStartedAt, diagnostics, game.SilentInfo)
+     {
+     }
+@@ -141,7 +142,8 @@ internal sealed class ClientWorld : IClientWorld
+             {
+                 if (_movement.Expire(_frameMilliseconds))
+                 {
+-                    _jumpInput.Clear();
++                    _jumpInput.Clear("movement_timeout", _frameMilliseconds);
++                    _turnInput = null;
+                     egress.CancelQueuedMovement();
+                     Console.Error.WriteLine("CCE_MOVE timeout");
+                 }
+@@ -149,6 +151,10 @@ internal sealed class ClientWorld : IClientWorld
+                 {
+                     TryJump(jumpScene, state, egress, jumpX, jumpY, buffered: true);
+                 }
++                if (IsPresentable)
++                {
++                    TryPendingTurn(state, egress);
++                }
+                 if (IsPresentable && state.HeroPlayback.CanQueueLocalWalk(_frameMilliseconds) && _movement.TryGetWalk(state.X, state.Y, _frameMilliseconds, out byte direction, out int nextX, out int nextY)
+                     && egress.TryQueueWalk(direction, _hud?.RunMode == true))
+                 {
+@@ -425,7 +431,7 @@ internal sealed class ClientWorld : IClientWorld
+         hud.HandlePointerMoved(mapped, x, y);
+     }
+ 
+-    public void HandlePointerPressed(PixelPoint point, bool jump = false)
++    public void HandlePointerPressed(PixelPoint point, bool jump = false, bool turn = false)
+     {
+         if (_hud is not { } hud || _renderer is not { } renderer)
+         {
+@@ -437,7 +443,8 @@ internal sealed class ClientWorld : IClientWorld
+         hud.HandlePrimaryPointerPressed(mapped, x, y);
+         if (wasRunning != hud.RunMode)
+         {
+-            _jumpInput.Clear();
++            _jumpInput.Clear("mode_toggle", _frameMilliseconds);
++            _turnInput = null;
+             Console.Error.WriteLine(FormattableString.Invariant($"CCE_MOVE mode={(hud.RunMode ? "Run" : "Walk")} tick={_frameMilliseconds}"));
+             return;
+         }
+@@ -447,7 +454,7 @@ internal sealed class ClientWorld : IClientWorld
+             return;
+         }
+ 
+-        if (_npcView.TryClick(state, egress, x, y))
++        if (!turn && _npcView.TryClick(state, egress, x, y))
+         {
+             CancelMovement();
+             return;
+@@ -458,13 +465,21 @@ internal sealed class ClientWorld : IClientWorld
+             CancelMovement();
+             return;
+         }
+-        _jumpInput.Clear();
++        _jumpInput.Clear(jump ? "new_jump_click" : turn ? "turn_click" : "ground_click", _frameMilliseconds);
++        _turnInput = null;
+         if (jump)
+         {
+             _movement.CancelDestination();
+             TryJump(scene, state, egress, tx, ty, buffered: false);
+             return;
+         }
++        if (turn)
++        {
++            _movement.CancelDestination();
++            _turnInput = (tx, ty, _frameMilliseconds);
++            TryPendingTurn(state, egress);
++            return;
++        }
+         if (_movement.TrySetRoute(state.X, state.Y, tx, ty, (px, py) => GroundTileWalkable(scene, px, py)))
+         {
+             Console.Error.WriteLine(FormattableString.Invariant($"CCE_ROUTE target={tx},{ty} steps={_movement.RouteLength}"));
+@@ -475,11 +490,42 @@ internal sealed class ClientWorld : IClientWorld
+         }
+     }
+ 
++    private void TryPendingTurn(WorldInboundState state, WorldFrameEgress egress)
++    {
++        if (_turnInput is not { } turn)
++        {
++            return;
++        }
++        if (unchecked(_frameMilliseconds - turn.Tick) >= WorldJumpInputBuffer.AirborneLifetimeMilliseconds)
++        {
++            _turnInput = null;
++            Console.Error.WriteLine("CCE_TURN expired");
++            return;
++        }
++        if (_movement.HasOutstanding || !state.HeroPlayback.ReadyForLocalMovement)
++        {
++            return;
++        }
++        if (turn.X == state.X && turn.Y == state.Y)
++        {
++            _turnInput = null;
++            return;
++        }
++        byte direction = WorldRolePlayback.SelectDirectionTowardTile(turn.X - state.X, turn.Y - state.Y);
++        if (egress.TryQueueTurn(direction))
++        {
++            _turnInput = null;
++            // Legacy server broadcasts facing to peers, not to the sender. No local coordinate changes.
++            state.FaceLocal(direction);
++            Console.Error.WriteLine(FormattableString.Invariant($"CCE_TURN request at={state.X},{state.Y} dir={direction} tick={_frameMilliseconds}"));
++        }
++    }
++
+     private void TryJump(WorldMapScene scene, WorldInboundState state, WorldFrameEgress egress, int tx, int ty, bool buffered)
+     {
+         if (!GroundTileWalkable(scene, tx, ty))
+         {
+-            _jumpInput.Clear();
++            _jumpInput.Clear("blocked_target", _frameMilliseconds);
+             Console.Error.WriteLine(FormattableString.Invariant($"CCE_JUMP local_blocked target={tx},{ty}"));
+             return;
+         }
+@@ -488,7 +534,7 @@ internal sealed class ClientWorld : IClientWorld
+         bool playbackReady = state.HeroPlayback.CanInterruptForLocalJump;
+         if (gate == WorldMovementIntent.JumpGate.InvalidTarget)
+         {
+-            _jumpInput.Clear();
++            _jumpInput.Clear("invalid_target", _frameMilliseconds);
+             Console.Error.WriteLine(FormattableString.Invariant($"CCE_JUMP input_not_sent reason={gate} target={tx},{ty} tick={_frameMilliseconds}"));
+             return;
+         }
+@@ -496,18 +542,22 @@ internal sealed class ClientWorld : IClientWorld
+         {
+             if (!buffered)
+             {
+-                _jumpInput.Set(tx, ty, _frameMilliseconds);
++                bool airborne = state.HeroPlayback.Action == WorldRolePlayback.GroundJump || _movement.AwaitingJump;
++                _jumpInput.Set(tx, ty, _frameMilliseconds, airborne);
+                 Console.Error.WriteLine(FormattableString.Invariant($"CCE_JUMP buffered target={tx},{ty} playbackReady={playbackReady} action={state.HeroPlayback.Action} intent={gate} tick={_frameMilliseconds}"));
+             }
+             return;
+         }
+ 
+-        _jumpInput.Clear();
+         if (!egress.TryQueueJump(new WorldJumpRequest((ushort)tx, (ushort)ty, (ushort)state.X, (ushort)state.Y)))
+         {
+-            Console.Error.WriteLine(FormattableString.Invariant($"CCE_JUMP input_not_sent reason=Egress target={tx},{ty} tick={_frameMilliseconds}"));
++            if (!buffered)
++            {
++                Console.Error.WriteLine(FormattableString.Invariant($"CCE_JUMP input_not_sent reason=Egress target={tx},{ty} tick={_frameMilliseconds}"));
++            }
+             return;
+         }
++        _jumpInput.Clear("dispatched", _frameMilliseconds);
+         _movement.Sent(tx, ty, _frameMilliseconds, true);
+         Console.Error.WriteLine(FormattableString.Invariant($"CCE_JUMP request from={state.X},{state.Y} to={tx},{ty} tick={_frameMilliseconds} buffered={buffered}"));
+     }
+@@ -521,7 +571,8 @@ internal sealed class ClientWorld : IClientWorld
+ 
+     public void CancelMovement()
+     {
+-        _jumpInput.Clear();
++        _jumpInput.Clear("movement_cancelled", _frameMilliseconds);
++        _turnInput = null;
+         _movement.CancelDestination();
+         _egress?.CancelQueuedMovement();
+     }
+@@ -570,7 +621,8 @@ internal sealed class ClientWorld : IClientWorld
+             return;
+         }
+ 
+-        _jumpInput.Clear();
++        _jumpInput.Clear("world_close", _frameMilliseconds);
++        _turnInput = null;
+         _closeReason = reason;
+         WorldRoleLoad? roleLoad = _roleLoad;
+         _roleLoad = null;
+@@ -766,7 +818,8 @@ internal sealed class ClientWorld : IClientWorld
+             {
+                 if (!_movement.IsExpectedPosition(state.X, state.Y))
+                 {
+-                    _jumpInput.Clear();
++                    _jumpInput.Clear("unexpected_position", _frameMilliseconds);
++                    _turnInput = null;
+                 }
+                 _movement.ObservePosition(state.X, state.Y, _frameMilliseconds);
+                 Console.Error.WriteLine(FormattableString.Invariant($"CCE_WALK server_position={state.X},{state.Y} tick={_frameMilliseconds}"));
+diff --git a/src/OpenConquer.Client/World/IClientWorld.cs b/src/OpenConquer.Client/World/IClientWorld.cs
+index 49ac7d9..9f431dc 100644
+--- a/src/OpenConquer.Client/World/IClientWorld.cs
++++ b/src/OpenConquer.Client/World/IClientWorld.cs
+@@ -31,7 +31,7 @@ internal interface IClientWorld : IAsyncDisposable
+     void PrepareFrame(OpenGLGraphicsDevice device, OpenGLRenderer renderer);
+     void DrawFrame(OpenGLRenderer renderer, DesktopWindow window);
+     void HandlePointerMoved(PixelPoint point);
+-    void HandlePointerPressed(PixelPoint point, bool jump = false);
++    void HandlePointerPressed(PixelPoint point, bool jump = false, bool turn = false);
+     void CancelMovement();
+     void HandlePointerReleased(PixelPoint point);
+     void ResizeFramebuffer(PixelSize size);
+diff --git a/src/OpenConquer.Client/World/WorldFrameEgress.cs b/src/OpenConquer.Client/World/WorldFrameEgress.cs
+index 4488884..26c4e10 100644
+--- a/src/OpenConquer.Client/World/WorldFrameEgress.cs
++++ b/src/OpenConquer.Client/World/WorldFrameEgress.cs
+@@ -14,6 +14,8 @@ internal sealed class WorldFrameEgress : IAsyncDisposable
+     private (byte Direction, bool Run)? _walk;
+     private readonly Func<byte, uint, CancellationToken, Task>? _sendRun;
+     private WorldJumpRequest? _jump;
++    private byte? _turn;
++    private readonly Func<byte, uint, CancellationToken, Task>? _sendTurn;
+     private readonly Func<WorldJumpRequest, uint, CancellationToken, Task>? _sendJump;
+     private byte[]? _npc;
+     private readonly Func<byte[], CancellationToken, Task>? _sendNpc;
+@@ -24,7 +26,7 @@ internal sealed class WorldFrameEgress : IAsyncDisposable
+     private bool _checkHeartbeatBeforeNextReply;
+ 
+     internal WorldFrameEgress(Func<uint, CancellationToken, Task> sendLatencyTick, Func<uint, uint, uint, CancellationToken, Task> sendLatencyReport,
+-        Func<WorldCorrectionReply, uint, CancellationToken, Task> sendCorrection, Func<GameWorldActionResponse, uint, CancellationToken, Task>? sendActionReply = null, Func<byte, uint, CancellationToken, Task>? sendWalk = null, Func<byte[], CancellationToken, Task>? sendNpc = null, Func<WorldJumpRequest, uint, CancellationToken, Task>? sendJump = null, Func<byte, uint, CancellationToken, Task>? sendRun = null)
++        Func<WorldCorrectionReply, uint, CancellationToken, Task> sendCorrection, Func<GameWorldActionResponse, uint, CancellationToken, Task>? sendActionReply = null, Func<byte, uint, CancellationToken, Task>? sendWalk = null, Func<byte[], CancellationToken, Task>? sendNpc = null, Func<WorldJumpRequest, uint, CancellationToken, Task>? sendJump = null, Func<byte, uint, CancellationToken, Task>? sendRun = null, Func<byte, uint, CancellationToken, Task>? sendTurn = null)
+     {
+         _sendLatencyTick = sendLatencyTick ?? throw new ArgumentNullException(nameof(sendLatencyTick));
+         _sendLatencyReport = sendLatencyReport ?? throw new ArgumentNullException(nameof(sendLatencyReport));
+@@ -34,6 +36,7 @@ internal sealed class WorldFrameEgress : IAsyncDisposable
+         _sendNpc = sendNpc;
+         _sendJump = sendJump;
+         _sendRun = sendRun;
++        _sendTurn = sendTurn;
+     }
+ 
+     internal void QueuePositionCorrection(WorldCorrectionReply correction)
+@@ -64,7 +67,7 @@ internal sealed class WorldFrameEgress : IAsyncDisposable
+ 
+     internal bool TryQueueWalk(byte direction, bool run = false)
+     {
+-        if (_disposeTask is not null || (run ? _sendRun is null : _sendWalk is null) || _walk.HasValue || _jump.HasValue || direction > 7)
++        if (_disposeTask is not null || (run ? _sendRun is null : _sendWalk is null) || _walk.HasValue || _jump.HasValue || _turn.HasValue || direction > 7)
+         {
+             return false;
+         }
+@@ -75,7 +78,7 @@ internal sealed class WorldFrameEgress : IAsyncDisposable
+ 
+     internal bool TryQueueJump(WorldJumpRequest jump)
+     {
+-        if (_disposeTask is not null || _sendJump is null || _jump.HasValue || _walk.HasValue)
++        if (_disposeTask is not null || _sendJump is null || _jump.HasValue || _walk.HasValue || _turn.HasValue)
+         {
+             return false;
+         }
+@@ -83,8 +86,19 @@ internal sealed class WorldFrameEgress : IAsyncDisposable
+         return true;
+     }
+ 
++    internal bool TryQueueTurn(byte direction)
++    {
++        if (_disposeTask is not null || _sendTurn is null || _turn.HasValue || _walk.HasValue || _jump.HasValue || direction > 7)
++        {
++            return false;
++        }
++        _turn = direction;
++        return true;
++    }
++
+     internal void CancelQueuedMovement()
+     {
++        _turn = null;
+         _walk = null;
+         _jump = null;
+     }
+@@ -141,6 +155,13 @@ internal sealed class WorldFrameEgress : IAsyncDisposable
+             return;
+         }
+ 
++        if (_responses.Count == 0 && _turn is { } turn)
++        {
++            _turn = null;
++            _pending = _sendTurn!(turn, now, _stopping.Token);
++            return;
++        }
++
+         if (_responses.Count == 0 && _walk is { } ground)
+         {
+             _walk = null;
+diff --git a/src/OpenConquer.Client/World/WorldInboundState.cs b/src/OpenConquer.Client/World/WorldInboundState.cs
+index 8e11e39..ed0f246 100644
+--- a/src/OpenConquer.Client/World/WorldInboundState.cs
++++ b/src/OpenConquer.Client/World/WorldInboundState.cs
+@@ -111,6 +111,12 @@ internal sealed class WorldInboundState : IGameWorldPacketHandler
+         return GameWorldPacketDispatcher.Dispatch(packet.Span, this);
+     }
+ 
++    internal void FaceLocal(byte direction)
++    {
++        DirectionIndex = direction;
++        _heroPlayback?.Face(direction);
++    }
++
+     internal void CullRemoteRoles()
+     {
+         RemoteRoles.Cull(X, Y);
+@@ -165,6 +171,18 @@ internal sealed class WorldInboundState : IGameWorldPacketHandler
+     {
+         switch (action.Action)
+         {
++            case GameWorldAction10010.ChangeDirection when action.Direction <= 7:
++                {
++                    if (action.EntityId == _heroId)
++                    {
++                        FaceLocal((byte)action.Direction);
++                    }
++                    else if (!RemoteRoles.ApplyDirection(action.EntityId, (byte)action.Direction))
++                    {
++                        RequestMissingPeer(action.EntityId);
++                    }
++                    return false;
++                }
+             case GameWorldAction10010.RemoveEntity:
+                 {
+                     if (action.EntityId == _heroId)
+diff --git a/src/OpenConquer.Client/World/WorldJumpInputBuffer.cs b/src/OpenConquer.Client/World/WorldJumpInputBuffer.cs
+index 23979d8..6697b33 100644
+--- a/src/OpenConquer.Client/World/WorldJumpInputBuffer.cs
++++ b/src/OpenConquer.Client/World/WorldJumpInputBuffer.cs
+@@ -1,12 +1,17 @@
+ namespace OpenConquer.Client.World;
+ 
+-// Local input only; never queues a network packet or predicts a landing.
++// A single unsent click, not a second movement packet or predicted landing.
+ internal sealed class WorldJumpInputBuffer
+ {
+     internal const uint LifetimeMilliseconds = 500;
+-    private (int X, int Y, uint Tick)? _click;
++    internal const uint AirborneLifetimeMilliseconds = 1200;
++    private (int X, int Y, uint Tick, uint Lifetime)? _click;
+ 
+-    internal void Set(int x, int y, uint now) => _click = (x, y, now);
++    internal void Set(int x, int y, uint now, bool airborne = false)
++    {
++        Clear("superseded", now);
++        _click = (x, y, now, airborne ? AirborneLifetimeMilliseconds : LifetimeMilliseconds);
++    }
+ 
+     internal bool TryGet(uint now, out int x, out int y)
+     {
+@@ -16,14 +21,21 @@ internal sealed class WorldJumpInputBuffer
+         {
+             return false;
+         }
+-        if (unchecked(now - click.Tick) >= LifetimeMilliseconds)
++        if (unchecked(now - click.Tick) >= click.Lifetime)
+         {
+-            Clear();
++            Clear("expired", now);
+             return false;
+         }
+         (x, y) = (click.X, click.Y);
+         return true;
+     }
+ 
+-    internal void Clear() => _click = null;
++    internal void Clear(string reason, uint now)
++    {
++        if (_click is { } click)
++        {
++            Console.Error.WriteLine(FormattableString.Invariant($"CCE_JUMP buffer_end reason={reason} target={click.X},{click.Y} age={unchecked(now - click.Tick)} lifetime={click.Lifetime} tick={now}"));
++        }
++        _click = null;
++    }
+ }
+diff --git a/src/OpenConquer.Client/World/WorldMovementIntent.cs b/src/OpenConquer.Client/World/WorldMovementIntent.cs
+index b5ce67a..a0c2e26 100644
+--- a/src/OpenConquer.Client/World/WorldMovementIntent.cs
++++ b/src/OpenConquer.Client/World/WorldMovementIntent.cs
+@@ -24,6 +24,8 @@ internal sealed class WorldMovementIntent
+         [(0, 1), (-1, 1), (-1, 0), (-1, -1), (0, -1), (1, -1), (1, 0), (1, 1)];
+ 
+     internal int RouteLength => _route.Count;
++    internal bool HasOutstanding => _expected.HasValue;
++    internal bool AwaitingJump => _expected.HasValue && _expectedJump;
+ 
+     // Bounded shortest-step search, only on the existing client DMap base grid.
+     // Server corrections still cancel the entire intent; no automatic retry.
+@@ -146,15 +148,19 @@ internal sealed class WorldMovementIntent
+     internal JumpGate GetJumpGate(int x, int y, int tx, int ty, uint now)
+     {
+         if ((uint)x > ushort.MaxValue || (uint)y > ushort.MaxValue ||
+-            (uint)tx > ushort.MaxValue || (uint)ty > ushort.MaxValue ||
+-            Distance(x, y, tx, ty) is <= 0 or >= 18)
++            (uint)tx > ushort.MaxValue || (uint)ty > ushort.MaxValue)
+         {
+             return JumpGate.InvalidTarget;
+         }
++        // Range must be evaluated from the confirmed landing, not the old tile.
+         if (_expected.HasValue)
+         {
+             return JumpGate.AwaitingPosition;
+         }
++        if (Distance(x, y, tx, ty) is <= 0 or >= 18)
++        {
++            return JumpGate.InvalidTarget;
++        }
+         if ((_lastSent is { } last && unchecked(now - last) < WalkInterval) ||
+             (_lastGroundAck is { } groundAck && unchecked(now - groundAck) < 150))
+         {
+diff --git a/src/OpenConquer.Client/World/WorldRemoteRoles.cs b/src/OpenConquer.Client/World/WorldRemoteRoles.cs
+index 6f7937a..ec12686 100644
+--- a/src/OpenConquer.Client/World/WorldRemoteRoles.cs
++++ b/src/OpenConquer.Client/World/WorldRemoteRoles.cs
+@@ -96,6 +96,22 @@ internal sealed class WorldRemoteRoles
+         return true;
+     }
+ 
++    internal bool ApplyDirection(uint entityId, byte direction)
++    {
++        if (!_roles.TryGetValue(entityId, out RemoteRole? role))
++        {
++            return false;
++        }
++        role.Player = role.Player with
++        {
++            Direction = direction,
++        };
++        role.Playback.Face(direction);
++        _snapshot = null;
++        Revision = unchecked(Revision + 1);
++        return true;
++    }
++
+     internal bool ApplyGroundJump(uint entityId, ushort targetX, ushort targetY)
+     {
+         if (!_roles.TryGetValue(entityId, out RemoteRole? role))
+diff --git a/src/OpenConquer.Client/World/WorldRolePlayback.cs b/src/OpenConquer.Client/World/WorldRolePlayback.cs
+index ead0436..4f33504 100644
+--- a/src/OpenConquer.Client/World/WorldRolePlayback.cs
++++ b/src/OpenConquer.Client/World/WorldRolePlayback.cs
+@@ -157,6 +157,12 @@ internal sealed class WorldRolePlayback
+         EnqueueJump(targetX, targetY);
+     }
+ 
++    internal void Face(byte direction)
++    {
++        ArgumentOutOfRangeException.ThrowIfGreaterThan(direction, (byte)7);
++        Direction = direction;
++    }
++
+     internal void MoveTo(int tileX, int tileY, byte direction)
+     {
+         _pending.Clear();
+diff --git a/src/OpenConquer.Networking/Game/Handshake/GameServerHandshakeSession.cs b/src/OpenConquer.Networking/Game/Handshake/GameServerHandshakeSession.cs
+index d03144a..fa3e0ff 100644
+--- a/src/OpenConquer.Networking/Game/Handshake/GameServerHandshakeSession.cs
++++ b/src/OpenConquer.Networking/Game/Handshake/GameServerHandshakeSession.cs
+@@ -311,6 +311,14 @@ internal sealed class GameServerHandshakeSession : IAsyncDisposable
+         return SendWorldPacketAsync(packet, "GameServer world walk write timed out.", cancellationToken);
+     }
+ 
++    internal Task SendWorldChangeDirectionAsync(uint heroId, byte direction, uint timestamp,
++        CancellationToken cancellationToken = default)
++    {
++        byte[] packet = new byte[GameWorldAction10010.PacketLength];
++        GameWorldAction10010.WriteChangeDirection(packet, heroId, direction, timestamp);
++        return SendWorldPacketAsync(packet, "GameServer world direction write timed out.", cancellationToken);
++    }
++
+     internal Task SendWorldGroundJumpAsync(uint heroId, ushort targetX, ushort targetY,
+         ushort originX, ushort originY, uint mapId, uint timestamp,
+         CancellationToken cancellationToken = default)
+diff --git a/src/OpenConquer.Networking/Game/Login/GameWorldAction10010.cs b/src/OpenConquer.Networking/Game/Login/GameWorldAction10010.cs
+index 0df652f..2d7d1b0 100644
+--- a/src/OpenConquer.Networking/Game/Login/GameWorldAction10010.cs
++++ b/src/OpenConquer.Networking/Game/Login/GameWorldAction10010.cs
+@@ -37,6 +37,7 @@ internal readonly record struct GameWorldAction10010(
+     internal const ushort QueryPlayer = 102;
+     internal const ushort RemoveEntity = 135;
+     internal const ushort GroundJump = 137;
++    internal const ushort ChangeDirection = 79;
+     internal const ushort GetStatistics = 0x84;
+     internal const ushort ReportSilentInfo = 0xFB;
+     internal const ushort ClientStateApplied = 0x198;
+@@ -72,6 +73,14 @@ internal readonly record struct GameWorldAction10010(
+         BinaryPrimitives.WriteUInt32LittleEndian(destination[32..], uint.MaxValue);
+     }
+ 
++    internal static void WriteChangeDirection(Span<byte> destination, uint heroId, byte direction, uint timestamp)
++    {
++        ArgumentOutOfRangeException.ThrowIfZero(heroId);
++        ArgumentOutOfRangeException.ThrowIfGreaterThan(direction, (byte)7);
++        Write(destination, ChangeDirection, heroId, timestamp: timestamp);
++        BinaryPrimitives.WriteUInt16LittleEndian(destination[22..], direction);
++    }
++
+     internal static void WriteGroundJump(Span<byte> destination, uint heroId,
+         ushort targetX, ushort targetY, ushort originX, ushort originY, uint mapId, uint timestamp)
+     {
