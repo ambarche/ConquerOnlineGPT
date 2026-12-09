@@ -1,0 +1,24 @@
+﻿diff --git "a/D:\\CQ GPT\\Albetros-Validation\\SessionIntegration-20261209\\Loopback5517\\Program.IsolatedLoopback5517.cs" "b/D:\\CQ GPT\\OpenConquerClient-Evaluation-cd02479\\MOVEMENT-5517-01\\Deployment\\Program.IsolatedLoopback5517.cs"
+index 18e2149..93cfe42 100644
+--- "a/D:\\CQ GPT\\Albetros-Validation\\SessionIntegration-20261209\\Loopback5517\\Program.IsolatedLoopback5517.cs"	
++++ "b/D:\\CQ GPT\\OpenConquerClient-Evaluation-cd02479\\MOVEMENT-5517-01\\Deployment\\Program.IsolatedLoopback5517.cs"	
+@@ -1,4 +1,4 @@
+-´╗┐using System;
++using System;
+ using System.IO;
+ using System.Text;
+ using System.Diagnostics;
+@@ -30,11 +30,11 @@ partial class Program {
+  static string Dir(string role){return Path.Combine(Runtime,"Albetros."+role,@"bin\Debug");}
+  static void RequireHash(string p,string expected){if(!File.Exists(p)||FileHash(p)!=expected)throw new InvalidOperationException("Missing or unexpected file: "+p);}
+  static void VerifyFiles(){
+-  RequireHash(Path.Combine(Dir("Game"),"Albetros.Game.exe"),"48D5B14A896A4DD8FFBF086A8395BC336D66B3917CC79B3EA587F3E82AAF45B6");
++  RequireHash(Path.Combine(Dir("Game"),"Albetros.Game.exe"),"C5B75A199326C4AFED8C90FAF40868672BFB931012360339F1657D55C5C4009E");
+   RequireHash(Path.Combine(Dir("Game"),"Albetros.Core.dll"),"F3E0F75A7BAD40DBB935D43A46EF7BDE55872AFBAFEA15249B7631441B485D37");
+   RequireHash(Path.Combine(Dir("Game"),"Albetros.Encryption.dll"),"1D628CEC8CB2D08B7623A8F0D330B67097CA1DA573D283F24E718DF80E1752F7");
+   RequireHash(Path.Combine(Dir("Login"),"Albetros.Login.exe"),"46DA7F8C77CC34FC567BCBDAC8F1E141046D6A508DD101C28E91D78611E37D2E");
+-  RequireHash(Path.Combine(Dir("Login"),"Albetros.Game.exe"),"48D5B14A896A4DD8FFBF086A8395BC336D66B3917CC79B3EA587F3E82AAF45B6");
++  RequireHash(Path.Combine(Dir("Login"),"Albetros.Game.exe"),"C5B75A199326C4AFED8C90FAF40868672BFB931012360339F1657D55C5C4009E");
+   RequireHash(Path.Combine(Dir("Login"),"Albetros.Core.dll"),"F3E0F75A7BAD40DBB935D43A46EF7BDE55872AFBAFEA15249B7631441B485D37");
+   RequireHash(Path.Combine(Dir("Login"),"Albetros.Encryption.dll"),"1D628CEC8CB2D08B7623A8F0D330B67097CA1DA573D283F24E718DF80E1752F7");
+   RequireHash(Path.Combine(Dir("Game"),"MySqlHandler.dll"),"4D483035F7816D052B780C31537F2CBF327F3941AC86410C7FE7399BDD63F167");
