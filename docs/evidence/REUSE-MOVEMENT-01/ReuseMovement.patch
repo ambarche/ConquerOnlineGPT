@@ -1,0 +1,117 @@
+diff --git a/Albetros.Game/Packet/PacketHandler.cs b/Albetros.Game/Packet/PacketHandler.cs
+index 7f5e396..95e4cd5 100644
+--- a/Albetros.Game/Packet/PacketHandler.cs
++++ b/Albetros.Game/Packet/PacketHandler.cs
+@@ -205,6 +205,38 @@ namespace Albetros.Game
+ 
+         private bool legacyJumpCorrectionSeen;
+         private uint lastLegacyJumpCorrection;
++        private bool legacyCorrectionPending;
++        private uint legacyCorrectionMap;
++        private ushort legacyCorrectionX, legacyCorrectionY;
++
++        // 5517 correction reply is an acknowledgement only, not a movement command.
++        internal static bool Legacy5517CorrectionReplyAllowed(int frameLength, ushort declaredLength,
++            uint id, uint ownerId, uint map, uint expectedMap, ushort x, ushort y, ushort expectedX,
++            ushort expectedY, ushort direction, uint origin, uint reserved, byte flag,
++            bool pending, uint age)
++        {
++            return pending && age <= 5000 && frameLength == 46 && declaredLength == 38 &&
++                ownerId != 0 && id == ownerId && map == expectedMap && x == expectedX && y == expectedY &&
++                direction <= 7 && origin == 0 && reserved == uint.MaxValue && flag == 0;
++        }
++
++        // Reuse the native movement diagnostic budget, not the 5987 packet layout.
++        internal static int Legacy5517JumpRejectionMask(int frameLength, ushort declaredLength,
++            uint id, uint ownerId, uint map, uint currentMap, byte flag, bool stateAllowed,
++            int x, int y, int originX, int originY, int targetX, int targetY,
++            bool seen, uint now, uint last, uint clientNow, uint clientLast, uint lastWalk)
++        {
++            int mask = 0;
++            if (frameLength != 46 || declaredLength != 38 || id != ownerId || ownerId == 0 ||
++                map != currentMap || flag != 0) mask |= 1;
++            if (!stateAllowed) mask |= 2;
++            int distance = Math.Max(Math.Abs(targetX - x), Math.Abs(targetY - y));
++            if (originX != x || originY != y || distance <= 0 || distance >= 18) mask |= 4;
++            if (seen && (unchecked(now - last) < 400 || unchecked(clientNow - clientLast) < 400 ||
++                unchecked(clientNow - clientLast) >= 0x80000000u)) mask |= 8;
++            if (lastWalk != 0 && unchecked(now - lastWalk) < 150) mask |= 16;
++            return mask;
++        }
+ 
+         private int nativeReviveTraceCount;
+         private void HandleNativeCityRevive(byte[] packet)
+@@ -3412,6 +3444,27 @@ namespace Albetros.Game
+                                         user.Disconnect(false);
+                                         break;
+                                     #endregion
++                                    // 5517 sends action 146 after receiving action 108. Never translate from a reply.
++                                    case (DataAction)146:
++                                        {
++                                            Player registered;
++                                            if (user.UsesNative5987Game || !user.FinishedLogin || user.Map == null ||
++                                                !Kernel.Clients.TryGetValue(user.UID, out registered) ||
++                                                !object.ReferenceEquals(registered, user)) return;
++                                            uint now = Native.timeGetTime();
++                                            if (Legacy5517CorrectionReplyAllowed(packet.Length, BitConverter.ToUInt16(packet, 0),
++                                                receive.Id, user.UID, receive.Data4, legacyCorrectionMap,
++                                                receive.Data1Low, receive.Data1High, legacyCorrectionX, legacyCorrectionY,
++                                                receive.Direction, receive.Data3, receive.Data5, receive.Data6,
++                                                legacyCorrectionPending && user.MapID == legacyCorrectionMap,
++                                                unchecked(now - lastLegacyJumpCorrection)))
++                                            {
++                                                legacyCorrectionPending = false;
++                                                user.TraceNativeMovement("legacy5517_correction_ack", user.X, user.Y);
++                                            }
++                                            else user.TraceNativeMovement("legacy5517_correction_ack_ignored", user.X, user.Y);
++                                            break;
++                                        }
+                                     #region Jump
+                                     case DataAction.Jump:
+                                         {
+@@ -3421,18 +3474,30 @@ namespace Albetros.Game
+                                             if (!user.FinishedLogin || user.Map == null ||
+                                                 !Kernel.Clients.TryGetValue(user.UID, out registered) ||
+                                                 !object.ReferenceEquals(registered, user)) return;
++                                            bool stateAllowed = user.Alive && user.NativeMovementStateAllowed() && !user.ContainsFlag1(Effect1.Riding);
++                                            int mask = Legacy5517JumpRejectionMask(packet.Length, BitConverter.ToUInt16(packet, 0),
++                                                receive.Id, user.UID, receive.Data4, user.MapID, receive.Data6,
++                                                stateAllowed, user.X, user.Y, receive.Data3Low, receive.Data3High,
++                                                receive.Data1Low, receive.Data1High, user.LastServerJump != 0, now,
++                                                user.LastServerJump, receive.Timestamp, user.LastClientJump, user.LastWalk);
+                                             bool valid = Legacy5517JumpAllowed(packet.Length, BitConverter.ToUInt16(packet, 0),
+                                                 receive.Id, user.UID, receive.Data4, user.MapID, receive.Data6,
+-                                                user.Alive && user.NativeMovementStateAllowed() && !user.ContainsFlag1(Effect1.Riding),
+-                                                user.X, user.Y, receive.Data3Low, receive.Data3High, receive.Data1Low, receive.Data1High,
+-                                                user.LastServerJump != 0, now, user.LastServerJump, receive.Timestamp, user.LastClientJump, user.LastWalk) &&
+-                                                user.Map.ValidTranslation(user.Location, new Point(receive.Data1Low, receive.Data1High));
+-                                            if (!valid || !user.TryTranslateNative(new Point(receive.Data1Low, receive.Data1High)))
+-                                            {
++                                                stateAllowed, user.X, user.Y, receive.Data3Low, receive.Data3High, receive.Data1Low, receive.Data1High,
++                                                user.LastServerJump != 0, now, user.LastServerJump, receive.Timestamp, user.LastClientJump, user.LastWalk);
++                                            var destination = new Point(receive.Data1Low, receive.Data1High);
++                                            if (valid && !user.Map.ValidTranslation(user.Location, destination)) { valid = false; mask |= 32; }
++                                            if (valid && !user.TryTranslateNative(destination)) { valid = false; mask |= 64; }
++                                            if (!valid)
++                                            {
++                                                user.TraceNativeMovement("legacy5517_jump_rejected", mask, (int)user.Health);
+                                                 if (!legacyJumpCorrectionSeen || unchecked(now - lastLegacyJumpCorrection) >= 250)
+                                                 {
+                                                     legacyJumpCorrectionSeen = true;
+                                                     lastLegacyJumpCorrection = now;
++                                                    legacyCorrectionPending = true;
++                                                    legacyCorrectionMap = user.MapID;
++                                                    legacyCorrectionX = user.X;
++                                                    legacyCorrectionY = user.Y;
+                                                     user.Send(DataPacket.CreateNativePositionCorrection(user.UID, user.MapID, user.X, user.Y, user.Direction));
+                                                 }
+                                                 return;
+@@ -3440,6 +3505,8 @@ namespace Albetros.Game
+                                             user.LastJump = now;
+                                             user.LastClientJump = receive.Timestamp;
+                                             user.LastServerJump = now;
++                                            legacyCorrectionPending = false;
++                                            user.TraceNativeMovement("legacy5517_jump_accepted", user.X, user.Y);
+                                             if (user.StatusSet.ContainsKey(StatusType.ReviveProtection))
+                                                 user.DetachStatus(StatusType.ReviveProtection);
+                                             user.AttackPacket = null;
