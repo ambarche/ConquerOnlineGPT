@@ -1,0 +1,5 @@
+﻿<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework><AssemblyName>OpenConquer.Client.Tests</AssemblyName><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable></PropertyGroup><ItemGroup>
+<Reference Include="OpenConquer.Client"><HintPath>D:\CQ GPT\OpenConquerClient-Evaluation-cd02479\REUSE-MOVEMENT-05\Source\src\OpenConquer.Client\bin\Release\net10.0\OpenConquer.Client.dll</HintPath></Reference>
+<Reference Include="OpenConquer.Networking"><HintPath>D:\CQ GPT\OpenConquerClient-Evaluation-cd02479\REUSE-MOVEMENT-05\Source\src\OpenConquer.Client\bin\Release\net10.0\OpenConquer.Networking.dll</HintPath></Reference>
+<Reference Include="OpenConquer.Rendering"><HintPath>D:\CQ GPT\OpenConquerClient-Evaluation-cd02479\REUSE-MOVEMENT-05\Source\src\OpenConquer.Client\bin\Release\net10.0\OpenConquer.Rendering.dll</HintPath></Reference>
+<Reference Include="OpenConquer.Content"><HintPath>D:\CQ GPT\OpenConquerClient-Evaluation-cd02479\REUSE-MOVEMENT-05\Source\src\OpenConquer.Client\bin\Release\net10.0\OpenConquer.Content.dll</HintPath></Reference></ItemGroup></Project>
