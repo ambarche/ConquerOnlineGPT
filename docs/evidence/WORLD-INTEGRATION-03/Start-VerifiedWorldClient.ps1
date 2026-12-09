@@ -1,8 +1,26 @@
-﻿$ErrorActionPreference='Stop'
-$b='D:\CQ GPT\OpenConquerClient-Evaluation-cd02479'
-$c="$b\SessionIntegration06-Client-20261209-162505"
-$dest="$b\WORLD-INTEGRATION-03-AvailableMaps"
-$expected='9BCDBC52BC6BB984CA6C01E78043501DCE7110770A6323F63948805BA2717A94'
-if ((Get-FileHash "$dest\manifest.json" -Algorithm SHA256).Hash -ne $expected) { throw 'Manifest changed; verify content again' }
-Set-Location -LiteralPath $c
-& "$c\OpenConquer.Client.exe" --content-root "$dest\payload" 2>&1 | Tee-Object "$b\WORLD-INTEGRATION-03-Probe\Client-WorldEntry.log"
+﻿$ErrorActionPreference = 'Stop'
+$b = 'D:\CQ GPT\OpenConquerClient-Evaluation-cd02479'
+$c = Join-Path $b 'SessionIntegration06-Client-20261209-162505'
+$dest = Join-Path $b 'WORLD-INTEGRATION-03-AvailableMaps'
+$expected = '9BCDBC52BC6BB984CA6C01E78043501DCE7110770A6323F63948805BA2717A94'
+$expectedClient = '4CCF3C5057D93A3FE4E5C9598FE78FC93728711621CB702A4C83568E981302B9'
+if ((Get-FileHash -LiteralPath "$dest\manifest.json" -Algorithm SHA256).Hash -ne $expected) { throw 'Manifest changed; verify content again' }
+if ((Get-FileHash -LiteralPath "$c\OpenConquer.Client.dll" -Algorithm SHA256).Hash -ne $expectedClient) { throw 'Client DLL changed; review candidate again' }
+if (Get-Process -Name 'OpenConquer.Client' -ErrorAction SilentlyContinue) { throw 'Close the existing OpenConquer client normally first.' }
+$run = Join-Path $PSScriptRoot ('WorldEntryRuns\' + (Get-Date -Format 'yyyyMMdd-HHmmss-fff'))
+New-Item -ItemType Directory -Path $run -ErrorAction Stop | Out-Null
+$stdout = Join-Path $run 'Client-WorldEntry.stdout.log'
+$stderr = Join-Path $run 'Client-WorldEntry.log'
+$payload = Join-Path $dest 'payload'
+$arguments = '--content-root "' + $payload + '"'
+Write-Host "Client stdout: $stdout"
+Write-Host "Client stderr: $stderr"
+# Native stderr is diagnostic data, not a PowerShell error stream.
+$process = Start-Process -FilePath "$c\OpenConquer.Client.exe" -WorkingDirectory $c -ArgumentList $arguments -RedirectStandardOutput $stdout -RedirectStandardError $stderr -PassThru
+Write-Host "Client PID: $($process.Id)"
+$null = $process.Handle
+$process.WaitForExit()
+$code = $process.ExitCode
+[ordered]@{ PID = $process.Id; ExitCode = $code; CompletedUtc = [DateTime]::UtcNow.ToString('o') } | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $run 'Exit.json') -Encoding UTF8
+Write-Host "Client exit code: $code"
+exit $code
