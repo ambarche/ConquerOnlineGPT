@@ -1,0 +1,55 @@
+diff --git a/Database/Database.cs b/Database/Database.cs
+--- a/Database/Database.cs
++++ b/Database/Database.cs
+@@ -2812,6 +2812,7 @@ namespace Albetros.Game
+         }
+         public static bool LoadMonstertype()
+         {
++            uint currentMonsterId = 0;
+             try
+             {
+                 Kernel.BaseMonsters = new Dictionary<uint,Structures.MonsterInfo>();
+@@ -2820,10 +2821,11 @@ namespace Albetros.Game
+                 var reader = new MySqlReader(command);
+                 while (reader.Read())
+                 {
++                    currentMonsterId = reader.ReadUInt32("id");
+                     var monstertype = new Structures.MonsterInfo
+                     {
+                         Mesh = reader.ReadUInt32("lookface"),
+-                        BornAction = reader.ReadUInt16("action"),
++                        BornAction = reader.ReadUInt32("action"),
+                         Name = reader.ReadString("Name"),
+                         MagicAccuracy = reader.ReadInt32("Magic_hitrate"),
+                         MagicType = reader.ReadInt32("Magic_Type"),
+@@ -2856,10 +2858,10 @@ namespace Albetros.Game
+                             monstertype.Skills.Add(skill);
+                         }
+                     }
++                    monstertype.DropRules = new List<Structures.DropRule>();
+                     var dr = reader.ReadString("DropRules").Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries);
+                     foreach (string s in dr)
+                     {
+-                        monstertype.DropRules = new List<Structures.DropRule>();
+ 
+                         int rule;
+                         if (int.TryParse(s, out rule) && Kernel.DropRules.ContainsKey(rule))
+@@ -2875,12 +2877,16 @@ namespace Albetros.Game
+                     if (monstertype.ViewRange < 10)
+                         monstertype.ViewRange = 10;
+                    // if (!Kernel.BaseMonsters.ContainsKey(monstertype.Mesh))
+-                        Kernel.BaseMonsters.Add(reader.ReadUInt32("id"), monstertype);                  
++                        Kernel.BaseMonsters.Add(currentMonsterId, monstertype);                  
+ 
+                 }
+                 return true;
+             }
+-            catch { return false; }
++            catch (Exception ex)
++            {
++                Kernel.WriteLine("LoadMonstertype failed at id=" + currentMonsterId + ": " + ex);
++                return false;
++            }
+         }
+         public static void SetAllOffline()
+         {
