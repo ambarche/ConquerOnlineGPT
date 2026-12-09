@@ -1,0 +1,35 @@
+{
+    "Base":  "abc673c08b36eb615ace63a6c8f82a2a0c6c1023",
+    "Authentication":  "Owner screenshot LOGIN_TRACE redirect and handoff_accepted; PullLogin failure Language column absent",
+    "Snapshot":  "RecoverySnapshot-20261203-160739.sql",
+    "MissingColumns":  [
+                           "Language",
+                           "Donation"
+                       ],
+    "NobilitySnapshotRows":  0,
+    "MonsterDefinitions":  405,
+    "SpawnRows":  1187,
+    "MissingSpawnReferences":  0,
+    "ActionExceedsUInt16":  238,
+    "FirstInvalidAction":  8003400,
+    "SourceSHA256":  "0F59FD57C0211B0C8C6EA3FFC7A14CCF560D43BCA3AD6FFAF5EAD34DCC3D75D8",
+    "PatchSHA256":  "51B2AFA27B27B0A2EEFD6A1BCF2287FC082F36A132AFF48233F88BECEBF1F9EF",
+    "Builds":  [
+                   {
+                       "Role":  "Game",
+                       "ExitCode":  0,
+                       "SHA256":  "48D5B14A896A4DD8FFBF086A8395BC336D66B3917CC79B3EA587F3E82AAF45B6",
+                       "ResponseSHA256":  "FE5D772D116FEF8FE77EEAAD858BE5DC98617F922552D232A3D1A8CBBDD9E24E"
+                   },
+                   {
+                       "Role":  "Login",
+                       "ExitCode":  0,
+                       "SHA256":  "46DA7F8C77CC34FC567BCBDAC8F1E141046D6A508DD101C28E91D78611E37D2E",
+                       "ResponseSHA256":  "2F2BE4A5EE50BDF287EE514FE0AE3009FE7325DE3326C9A3B2679F3423DC784F"
+                   }
+               ],
+    "SchemaMigrationApplied":  false,
+    "RuntimeInstalled":  false,
+    "GameplayVerified":  false,
+    "Next":  "Live read-only schema audit and authorized schema migration review; separately resolve runtime disposition before activation. Verify actual character load/world and monster spawn. 5987 reserve."
+}
