@@ -1,0 +1,41 @@
+{
+    "Base":  "548ab20591ae0d3dbc424680766604c4636aa0a7",
+    "LiveRow":  "Owner screenshot: 1105/1105, level0, sort2, power -32768",
+    "Source":  [
+                   {
+                       "SHA256":  "3375B91E17A4C2788973DA39885F67741180950E8E6DB5276E7D79682FA0DA6F",
+                       "File":  "D:\\CQ GPT\\Albetros-Validation\\SessionIntegration-20261209\\SPELLTABLE-01\\Source\\Database\\SpellDatabase.cs",
+                       "Baseline":  "CEFC2D575A1F5F2167833CD90A913589E42FF29D746BD29F9E7A06794A304600"
+                   },
+                   {
+                       "SHA256":  "7A2B63224F7DCDBA373E8B4030A6D7B3DE02851F0AA83793A1CA506DFF2A132E",
+                       "File":  "D:\\CQ GPT\\Albetros-Validation\\SessionIntegration-20261209\\SPELLTABLE-01\\Source\\Handlers\\Attack\\Handler.cs",
+                       "Baseline":  "F84042C14612BCAFFC8CF04D20258E684D38FD26F4FA9D57DCC38BABD4AE2405"
+                   }
+               ],
+    "FixturePass":  18,
+    "FixtureCompileExit":  0,
+    "FixtureExit":  0,
+    "FixtureSHA256":  "5DCDF6D442363DF0D05B66FCC77A8D96B0030937495BCE98532619705A76CC84",
+    "PatchSHA256":  "612DEBA9B125F7D977374F3EC40F550EA0AF438EB3CA72F74B69DF5901A79612",
+    "Builds":  [
+                   {
+                       "Role":  "Game",
+                       "ExitCode":  0,
+                       "SHA256":  "B7EA46A1194F85E1602D58DE24D4AA6B0CA59854F062DD54EA9ECE26C947C87C",
+                       "Bytes":  690176,
+                       "ResponseSHA256":  "DDA6E8B4A873BBB1ECB7BA72151B6108ED44C21EF2198212E5D8C1F84147A7B6"
+                   },
+                   {
+                       "Role":  "Login",
+                       "ExitCode":  0,
+                       "SHA256":  "CEFDFBD34B432BC1C25205C62D8A2D361C4AAED29C96129A49822552B064B772",
+                       "Bytes":  31232,
+                       "ResponseSHA256":  "DCB5BD52303FB06E3ADBB1A9308C7D690B16F797C5D47597DB1AD3225325A5E7"
+                   }
+               ],
+    "DBChanged":  false,
+    "RuntimeInstalled":  false,
+    "StartupTested":  false,
+    "Scope":  "Self-only Restore per target=2; full health/dead rejected; XP consumed on valid cast; other targeting and actual gameplay unverified."
+}
