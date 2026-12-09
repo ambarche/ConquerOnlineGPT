@@ -1,0 +1,25 @@
+PASS actual rejected jump target blocked
+PASS blocked destination declined
+PASS distance bound
+PASS detour around wall
+PASS detour step 0
+PASS one outstanding command
+PASS detour step 1
+PASS detour step 2
+PASS detour step 3
+PASS detour step 4
+PASS detour step 5
+PASS detour step 6
+PASS detour step 7
+PASS detour step 8
+PASS detour step 9
+PASS detour arrived
+PASS replan seed
+PASS replan first step
+PASS retarget pending step
+PASS retarget uses acknowledged origin
+PASS correction clears route
+PASS unreachable destination
+ACTUAL_MAP_ROUTE 410,373 -> 411,372 -> 412,371 -> 413,371 -> 414,372 -> 414,373
+PASS actual Twin City obstacle detour
+ROUTING_PASS checks=23
