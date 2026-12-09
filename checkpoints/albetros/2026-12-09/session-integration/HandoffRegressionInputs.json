@@ -1,0 +1,118 @@
+{
+    "Mode":  "Dedicated local database fixture; no deployed server replacement",
+    "SourceSHA256":  "9A2D0EC540F44E71919A4542772FB46BCD4342C032D9D46DF7A2ECFC5ED01AE7",
+    "BuildManifestSHA256":  "96FF7D857EC20CFDA2BF597AC6FDFD6ED1C087FECB9870095434C5363C3DD097",
+    "Dependencies":  [
+                         {
+                             "SHA256":  "02BD62E230056DF895A9DC0CC278A4FF5C9D226CA4AD713AE3D8035C4DBDC533",
+                             "Path":  "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Login\\bin\\Debug\\NHibernate.dll"
+                         },
+                         {
+                             "SHA256":  "5A2B1859C64F4DB13705705E97F8437556C354A1C5FFD58A1CAFBCB56B22F347",
+                             "Path":  "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Login\\bin\\Debug\\MySql.Data.dll"
+                         },
+                         {
+                             "SHA256":  "D9A58C84BAA55A12684CD2381BCA03C8F2A9CBAE21A6BF1E9EBD65F495629721",
+                             "Path":  "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Login\\bin\\Debug\\BouncyCastle.Cryptography.dll"
+                         },
+                         {
+                             "SHA256":  "5A862A2DB36535C8F56CED13AF42FCC35CB6DBA18A48F477C6822C4A21F84D4E",
+                             "Path":  "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Login\\bin\\Debug\\Microsoft.Scripting.dll"
+                         },
+                         {
+                             "SHA256":  "65E1568769DAE6FBF9F9CA5B47F255F16838AFCA90BAF1449646C8B98AA45CFD",
+                             "Path":  "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Login\\bin\\Debug\\IronPython.dll"
+                         },
+                         {
+                             "SHA256":  "208FB2C3A3ABB333F52C4916DF808867667054BDB8913CC6C0B93F9175040229",
+                             "Path":  "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Login\\bin\\Debug\\Iesi.Collections.dll"
+                         },
+                         {
+                             "SHA256":  "FFEBF362BFCBAB0C00C211D57B3B5EBFF92A1BAEE58ACB66925E7B156EE4411B",
+                             "Path":  "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Login\\bin\\Debug\\Antlr3.Runtime.dll"
+                         },
+                         {
+                             "SHA256":  "EEDAD358E48CBE62CEFB7902420E8197DD8358D7C1F5135B643C184ECD49CCE2",
+                             "Path":  "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Login\\bin\\Debug\\Remotion.Data.Linq.dll"
+                         },
+                         {
+                             "SHA256":  "EF3CF1B50FBFF40128FD98FDB3AD3B8EA594A106A7D24858F7BA90A5A94EF6FD",
+                             "Path":  "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Login\\bin\\Debug\\Google.Protobuf.dll"
+                         },
+                         {
+                             "SHA256":  "78DA40F95AAD314A666E52324FEB3F5D102B71003B2A33B132566B1EBBCE94D3",
+                             "Path":  "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Login\\bin\\Debug\\ZstdSharp.dll"
+                         },
+                         {
+                             "SHA256":  "36F1CA01F12522A0C50F8FE48CD06ADC24571EE2A0FF248315B388B8BD00F484",
+                             "Path":  "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Login\\bin\\Debug\\K4os.Compression.LZ4.Streams.dll"
+                         },
+                         {
+                             "SHA256":  "B8FE216AFF0F6D162F8EEFE7BE1712162B7D8199E20CE2E70FFAC36C7CE20A4C",
+                             "Path":  "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Login\\bin\\Debug\\System.Memory.dll"
+                         },
+                         {
+                             "SHA256":  "4F81FFD0DC7204DB75AFC35EA4291769B07C440592F28894260EEA76626A23C6",
+                             "Path":  "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Login\\bin\\Debug\\System.Threading.Tasks.Extensions.dll"
+                         },
+                         {
+                             "SHA256":  "70E5AA2D417590A78E8E9A951CE7C338801B088BC4963036A987B2AFB9F0162A",
+                             "Path":  "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Login\\bin\\Debug\\Microsoft.Dynamic.dll"
+                         },
+                         {
+                             "SHA256":  "AFAF31A77ECC6BDF1BCB8AB19A5DA5DA11B29CD98308F5F0917E7FA7D95A22D2",
+                             "Path":  "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Login\\bin\\Debug\\Microsoft.Scripting.Debugging.dll"
+                         },
+                         {
+                             "SHA256":  "2D6F419D641682D8EFC4A40E850D2E85DE519D6823B93DAF2AEEE63206D4E32D",
+                             "Path":  "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Login\\bin\\Debug\\System.Runtime.CompilerServices.Unsafe.dll"
+                         },
+                         {
+                             "SHA256":  "3AF1E07305BED0ABE0CF32D9854E0A7F5F470216ADEE1B87D02350BE09D31B35",
+                             "Path":  "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Login\\bin\\Debug\\System.Buffers.dll"
+                         },
+                         {
+                             "SHA256":  "6DADE79664F48A163D6864C84A0A6C5C55B856BDFAF34BA187C87F18F9167238",
+                             "Path":  "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Login\\bin\\Debug\\K4os.Compression.LZ4.dll"
+                         },
+                         {
+                             "SHA256":  "91D6404AA214AA4BA21E066180A88CBE9565E52316491111CB7F239FC4982F82",
+                             "Path":  "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Login\\bin\\Debug\\System.IO.Pipelines.dll"
+                         },
+                         {
+                             "SHA256":  "FD5FBEAFB3AE59B45DBC6AC6B867ECDBEB4B4B715ADEBC5D1766E155E639CAF3",
+                             "Path":  "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Login\\bin\\Debug\\K4os.Hash.xxHash.dll"
+                         },
+                         {
+                             "SHA256":  "22C84BE385FE8BA6D0E0138952748F28D781FCE36078B5A7AED91A6104BCD99B",
+                             "Path":  "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Login\\bin\\Debug\\System.Numerics.Vectors.dll"
+                         },
+                         {
+                             "SHA256":  "C08316FB534A52898CC8D247936B1FD18A73F1E2CBB10D6352C5CB96B0F46D32",
+                             "Path":  "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Login\\bin\\Debug\\IronPython.Modules.dll"
+                         },
+                         {
+                             "SHA256":  "4CE1AEEE7D072A48E5983D5A87ED7E7B4FC4140FBB864C06C4A79512812ECB6D",
+                             "Path":  "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Login\\bin\\Debug\\LinFu.DynamicProxy.dll"
+                         },
+                         {
+                             "SHA256":  "D041C9E7F7BC1A35A2E4CCEEF991C536CCC2C4163E119A9AFC80D8E0F05EA222",
+                             "Path":  "D:\\CQ GPT\\Albetros1.1 source\\Albetros.Login\\bin\\Debug\\NHibernate.ByteCode.LinFu.dll"
+                         },
+                         {
+                             "SHA256":  "1D628CEC8CB2D08B7623A8F0D330B67097CA1DA573D283F24E718DF80E1752F7",
+                             "Path":  "D:\\CQ GPT\\Albetros-Validation\\ManagedLegacyIntegration-Checkpoint02-20261206\\Candidate\\Albetros.Encryption.dll"
+                         },
+                         {
+                             "SHA256":  "F3E0F75A7BAD40DBB935D43A46EF7BDE55872AFBAFEA15249B7631441B485D37",
+                             "Path":  "D:\\CQ GPT\\Albetros-Validation\\ManagedLegacyIntegration-Checkpoint02-20261206\\Candidate\\Albetros.Core.dll"
+                         },
+                         {
+                             "SHA256":  "4D483035F7816D052B780C31537F2CBF327F3941AC86410C7FE7399BDD63F167",
+                             "Path":  "D:\\CQ GPT\\Albetros-Validation\\ManagedLegacyIntegration-Checkpoint02-20261206\\Candidate\\MySqlHandler.dll"
+                         }
+                     ],
+    "Mismatched":  [
+
+                   ]
+}
