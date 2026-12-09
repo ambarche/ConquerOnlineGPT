@@ -1,0 +1,17 @@
+PASS persisted zero HP
+PASS actual login recovery
+PASS already alive unchanged
+PASS no in-world auto revive
+PASS zero max HP rejected
+SMap missing: 1712
+SMap missing: 1713
+SMap missing: 1714
+SMap missing: 1715
+SMap missing: 1716
+SMap missing: 1717
+SMap missing: 1718
+SMap missing: 1719
+SMap missing: 1720
+PASS actual server map loaded
+PASS database rebirth tile 1002/430/380 walkable
+LEGACY5517_HEALTH_PROBE_PASS checks=7
