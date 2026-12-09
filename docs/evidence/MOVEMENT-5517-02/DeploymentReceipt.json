@@ -1,0 +1,12 @@
+﻿{
+    "Base":  "d3d38ba5836e59551b529f15533d9b5df456f38a",
+    "OldRuntime":  "D:\\CQ GPT\\Albetros-Validation\\SessionIntegration-20261209\\Loopback5517\\IsolatedRuntime-20261209",
+    "StagedRuntime":  "D:\\CQ GPT\\Albetros-Validation\\SessionIntegration-20261209\\Loopback5517\\IsolatedRuntime-MOVEMENT-5517-02",
+    "OriginalRuntimeRetained":  true,
+    "GameSHA256":  "C5B75A199326C4AFED8C90FAF40868672BFB931012360339F1657D55C5C4009E",
+    "LauncherSHA256":  "966E7FCC742EE7F0DDF8E6D15E1344FA3A3A89C282CB1150C1C87AE105BDB2A4",
+    "LauncherCheck":  "PASS",
+    "RuntimeActivated":  false,
+    "DatabaseBackup":  false,
+    "PersistenceVerified":  false
+}
