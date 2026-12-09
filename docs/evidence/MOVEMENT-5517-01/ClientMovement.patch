@@ -1,0 +1,412 @@
+diff --git a/src/OpenConquer.Client/ClientApplication.cs b/src/OpenConquer.Client/ClientApplication.cs
+index 008b762..b6e3326 100644
+--- a/src/OpenConquer.Client/ClientApplication.cs
++++ b/src/OpenConquer.Client/ClientApplication.cs
+@@ -212,7 +212,7 @@ internal sealed class ClientApplication : IDisposable
+         }
+ 
+         bool extend = ((_window?.KeyboardModifiers ?? DesktopKeyModifiers.None) & DesktopKeyModifiers.Shift) != 0;
+-        _session?.PointerPressed(point, renderer, extend);
++        _session?.PointerPressed(point, renderer, extend, ((_window?.KeyboardModifiers ?? DesktopKeyModifiers.None) & DesktopKeyModifiers.Control) != 0);
+     }
+ 
+     private void OnPointerReleased(PixelPoint point)
+diff --git a/src/OpenConquer.Client/ClientSession.cs b/src/OpenConquer.Client/ClientSession.cs
+index 4abdb1e..d319e80 100644
+--- a/src/OpenConquer.Client/ClientSession.cs
++++ b/src/OpenConquer.Client/ClientSession.cs
+@@ -281,11 +281,11 @@ internal sealed class ClientSession : IDisposable
+         }
+     }
+ 
+-    public void PointerPressed(PixelPoint point, OpenGLRenderer renderer, bool extend)
++    public void PointerPressed(PixelPoint point, OpenGLRenderer renderer, bool extend, bool jump = false)
+     {
+         if (State == ClientState.World)
+         {
+-            ActiveWorld.HandlePointerPressed(point);
++            ActiveWorld.HandlePointerPressed(point, jump);
+             return;
+         }
+ 
+@@ -367,6 +367,7 @@ internal sealed class ClientSession : IDisposable
+         {
+             _login.Screen.FocusLost();
+             _roles.FocusLost();
++            _world?.CancelMovement();
+         }
+ 
+         _login.SetFocused(focused);
+diff --git a/src/OpenConquer.Client/World/IClientWorld.cs b/src/OpenConquer.Client/World/IClientWorld.cs
+index 1c8cd42..49ac7d9 100644
+--- a/src/OpenConquer.Client/World/IClientWorld.cs
++++ b/src/OpenConquer.Client/World/IClientWorld.cs
+@@ -31,7 +31,8 @@ internal interface IClientWorld : IAsyncDisposable
+     void PrepareFrame(OpenGLGraphicsDevice device, OpenGLRenderer renderer);
+     void DrawFrame(OpenGLRenderer renderer, DesktopWindow window);
+     void HandlePointerMoved(PixelPoint point);
+-    void HandlePointerPressed(PixelPoint point);
++    void HandlePointerPressed(PixelPoint point, bool jump = false);
++    void CancelMovement();
+     void HandlePointerReleased(PixelPoint point);
+     void ResizeFramebuffer(PixelSize size);
+     void ReleaseGraphics();
+diff --git a/src/OpenConquer.Client/World/ClientWorld.cs b/src/OpenConquer.Client/World/ClientWorld.cs
+index 2603611..f88b980 100644
+--- a/src/OpenConquer.Client/World/ClientWorld.cs
++++ b/src/OpenConquer.Client/World/ClientWorld.cs
+@@ -55,7 +55,7 @@ internal sealed class ClientWorld : IClientWorld
+     private OpenGLRenderer? _renderer;
+     private LogicalRenderSize _rendererSize;
+     private bool _texturesReady;
+-    private uint? _walkRequestedAt;
++    private readonly WorldMovementIntent _movement = new();
+     private readonly NpcInteractionView _npcView;
+     private Task? _closing;
+     private Task? _disposeTask;
+@@ -66,7 +66,7 @@ internal sealed class ClientWorld : IClientWorld
+         : this(entry, content, logicalRenderSize, onClosing, (game ?? throw new ArgumentNullException(nameof(game))).DisposeAsync,
+             () => new WorldFrameIngress(game), () => new WorldContentLoad<WorldMapScene>(token => WorldEntryContent.LoadMap(content, entry, mapStartedAt, token)),
+             () => new WorldFrameEgress((now, token) => game.SendWorldLatencyTickAsync(entry.Character.EntityId, now, token), game.SendWorldLatencyReportAsync,
+-                (correction, now, token) => game.SendWorldCorrectionReplyAsync(entry.Character.EntityId, correction.X, correction.Y, correction.DirectionIndex, entry.MapId, now, token), game.SendWorldActionResponseAsync, (direction, now, token) => game.SendWorldWalkAsync(entry.Character.EntityId, direction, 0, now, 0, token), game.SendNpcAsync),
++                (correction, now, token) => game.SendWorldCorrectionReplyAsync(entry.Character.EntityId, correction.X, correction.Y, correction.DirectionIndex, entry.MapId, now, token), game.SendWorldActionResponseAsync, (direction, now, token) => game.SendWorldWalkAsync(entry.Character.EntityId, direction, 0, now, 0, token), game.SendNpcAsync, (jump, now, token) => game.SendWorldGroundJumpAsync(entry.Character.EntityId, jump.X, jump.Y, jump.OriginX, jump.OriginY, entry.MapId, now, token)),
+             clock, clientStartedAt, diagnostics, game.SilentInfo)
+     {
+     }
+@@ -135,7 +135,21 @@ internal sealed class ClientWorld : IClientWorld
+                 AdvanceRemoteRoles(scene, state);
+                 SynchronizeSceneRoles(scene, state);
+             }
+-            _egress?.Pump(state.Heartbeat, _frameMilliseconds);
++            if (_egress is { } egress)
++            {
++                if (_movement.Expire(_frameMilliseconds))
++                {
++                    egress.CancelQueuedMovement();
++                    Console.Error.WriteLine("CCE_MOVE timeout");
++                }
++                if (IsPresentable && _movement.TryGetWalk(state.X, state.Y, _frameMilliseconds, out byte direction, out int nextX, out int nextY)
++                    && egress.TryQueueWalk(direction))
++                {
++                    _movement.Sent(nextX, nextY, _frameMilliseconds, false);
++                    Console.Error.WriteLine(FormattableString.Invariant($"CCE_WALK request from={state.X},{state.Y} dir={direction}"));
++                }
++                egress.Pump(state.Heartbeat, _frameMilliseconds);
++            }
+         }
+         catch (Exception exception) when (exception is IOException or InvalidDataException or TimeoutException or System.Net.Sockets.SocketException or UnauthorizedAccessException)
+         {
+@@ -155,7 +169,8 @@ internal sealed class ClientWorld : IClientWorld
+                 if (IsActive && _entry is { } entry)
+                 {
+                     _inbound = new WorldInboundState(entry, catalogs.Items, () => _frameMilliseconds, _clientStartedAt, _diagnostics,
+-                        _egress is { } egress ? egress.QueuePositionCorrection : null,
++                        _egress is { } egress ? correction => { CancelMovement(); _movement.Correct(); egress.QueuePositionCorrection(correction); }
++                    : null,
+                         _egress is { } writer ? writer.QueueWorldActionResponse : null, _silentInfo);
+                     _levelExperience = catalogs.Experience;
+                 }
+@@ -403,7 +418,7 @@ internal sealed class ClientWorld : IClientWorld
+         hud.HandlePointerMoved(mapped, x, y);
+     }
+ 
+-    public void HandlePointerPressed(PixelPoint point)
++    public void HandlePointerPressed(PixelPoint point, bool jump = false)
+     {
+         if (_hud is not { } hud || _renderer is not { } renderer)
+         {
+@@ -420,39 +435,33 @@ internal sealed class ClientWorld : IClientWorld
+ 
+         if (_npcView.TryClick(state, egress, x, y))
+         {
++            CancelMovement();
+             return;
+         }
+ 
+-        // Reserve the HUD strip during this one-step evaluation; no pathfinding or prediction.
+         if (y >= _logicalRenderSize.Height - 144 || !scene.TryPickGroundTile(x, y, out int tx, out int ty))
+         {
++            CancelMovement();
+             return;
+         }
+-
+-        if (_walkRequestedAt is { } pending && unchecked(_frameMilliseconds - pending) < 1000)
++        if (jump)
+         {
++            _movement.CancelDestination();
++            if (_movement.CanJump(state.X, state.Y, tx, ty, _frameMilliseconds) &&
++                egress.TryQueueJump(new WorldJumpRequest((ushort)tx, (ushort)ty, (ushort)state.X, (ushort)state.Y)))
++            {
++                _movement.Sent(tx, ty, _frameMilliseconds, true);
++                Console.Error.WriteLine(FormattableString.Invariant($"CCE_JUMP request from={state.X},{state.Y} to={tx},{ty}"));
++            }
+             return;
+         }
++        _movement.SetDestination(state.X, state.Y, tx, ty);
++    }
+ 
+-        int dx = Math.Sign(tx - state.X);
+-        int dy = Math.Sign(ty - state.Y);
+-        int direction = (dx, dy) switch
+-        {
+-            (0, 1) => 0,
+-            (-1, 1) => 1,
+-            (-1, 0) => 2,
+-            (-1, -1) => 3,
+-            (0, -1) => 4,
+-            (1, -1) => 5,
+-            (1, 0) => 6,
+-            (1, 1) => 7,
+-            _ => -1,
+-        };
+-        if (direction >= 0 && egress.TryQueueWalk((byte)direction))
+-        {
+-            _walkRequestedAt = _frameMilliseconds;
+-            Console.Error.WriteLine(FormattableString.Invariant($"CCE_WALK request from={state.X},{state.Y} dir={direction}"));
+-        }
++    public void CancelMovement()
++    {
++        _movement.CancelDestination();
++        _egress?.CancelQueuedMovement();
+     }
+ 
+     public void HandlePointerReleased(PixelPoint point)
+@@ -692,7 +701,7 @@ internal sealed class ClientWorld : IClientWorld
+         {
+             if (beforeX != state.X || beforeY != state.Y)
+             {
+-                _walkRequestedAt = null;
++                _movement.ObservePosition(state.X, state.Y);
+                 Console.Error.WriteLine(FormattableString.Invariant($"CCE_WALK server_position={state.X},{state.Y}"));
+             }
+         }
+diff --git a/src/OpenConquer.Client/World/WorldFrameEgress.cs b/src/OpenConquer.Client/World/WorldFrameEgress.cs
+index d8fe482..5d31c9d 100644
+--- a/src/OpenConquer.Client/World/WorldFrameEgress.cs
++++ b/src/OpenConquer.Client/World/WorldFrameEgress.cs
+@@ -12,6 +12,8 @@ internal sealed class WorldFrameEgress : IAsyncDisposable
+     private readonly Func<GameWorldActionResponse, uint, CancellationToken, Task>? _sendActionReply;
+     private readonly Func<byte, uint, CancellationToken, Task>? _sendWalk;
+     private byte? _walk;
++    private WorldJumpRequest? _jump;
++    private readonly Func<WorldJumpRequest, uint, CancellationToken, Task>? _sendJump;
+     private byte[]? _npc;
+     private readonly Func<byte[], CancellationToken, Task>? _sendNpc;
+     private readonly Queue<WorldOutboundReply> _responses = new();
+@@ -21,7 +23,7 @@ internal sealed class WorldFrameEgress : IAsyncDisposable
+     private bool _checkHeartbeatBeforeNextReply;
+ 
+     internal WorldFrameEgress(Func<uint, CancellationToken, Task> sendLatencyTick, Func<uint, uint, uint, CancellationToken, Task> sendLatencyReport,
+-        Func<WorldCorrectionReply, uint, CancellationToken, Task> sendCorrection, Func<GameWorldActionResponse, uint, CancellationToken, Task>? sendActionReply = null, Func<byte, uint, CancellationToken, Task>? sendWalk = null, Func<byte[], CancellationToken, Task>? sendNpc = null)
++        Func<WorldCorrectionReply, uint, CancellationToken, Task> sendCorrection, Func<GameWorldActionResponse, uint, CancellationToken, Task>? sendActionReply = null, Func<byte, uint, CancellationToken, Task>? sendWalk = null, Func<byte[], CancellationToken, Task>? sendNpc = null, Func<WorldJumpRequest, uint, CancellationToken, Task>? sendJump = null)
+     {
+         _sendLatencyTick = sendLatencyTick ?? throw new ArgumentNullException(nameof(sendLatencyTick));
+         _sendLatencyReport = sendLatencyReport ?? throw new ArgumentNullException(nameof(sendLatencyReport));
+@@ -29,6 +31,7 @@ internal sealed class WorldFrameEgress : IAsyncDisposable
+         _sendActionReply = sendActionReply;
+         _sendWalk = sendWalk;
+         _sendNpc = sendNpc;
++        _sendJump = sendJump;
+     }
+ 
+     internal void QueuePositionCorrection(WorldCorrectionReply correction)
+@@ -59,7 +62,7 @@ internal sealed class WorldFrameEgress : IAsyncDisposable
+ 
+     internal bool TryQueueWalk(byte direction)
+     {
+-        if (_disposeTask is not null || _sendWalk is null || _walk.HasValue || direction > 7)
++        if (_disposeTask is not null || _sendWalk is null || _walk.HasValue || _jump.HasValue || direction > 7)
+         {
+             return false;
+         }
+@@ -68,6 +71,22 @@ internal sealed class WorldFrameEgress : IAsyncDisposable
+         return true;
+     }
+ 
++    internal bool TryQueueJump(WorldJumpRequest jump)
++    {
++        if (_disposeTask is not null || _sendJump is null || _jump.HasValue || _walk.HasValue)
++        {
++            return false;
++        }
++        _jump = jump;
++        return true;
++    }
++
++    internal void CancelQueuedMovement()
++    {
++        _walk = null;
++        _jump = null;
++    }
++
+     private void Enqueue(WorldOutboundReply reply)
+     {
+         ObjectDisposedException.ThrowIf(_disposeTask is not null, this);
+@@ -113,6 +132,13 @@ internal sealed class WorldFrameEgress : IAsyncDisposable
+             return;
+         }
+ 
++        if (_responses.Count == 0 && _jump is { } jump)
++        {
++            _jump = null;
++            _pending = _sendJump!(jump, now, _stopping.Token);
++            return;
++        }
++
+         if (_responses.Count == 0 && _walk is { } direction)
+         {
+             _walk = null;
+@@ -142,7 +168,7 @@ internal sealed class WorldFrameEgress : IAsyncDisposable
+         _pending = null;
+         _responses.Clear();
+         _npc = null;
+-        _walk = null;
++        CancelQueuedMovement();
+         await ClientShutdown.CancelAndDrainAsync(_stopping, async () =>
+         {
+             if (pending is not null)
+diff --git a/src/OpenConquer.Client/World/WorldInboundState.cs b/src/OpenConquer.Client/World/WorldInboundState.cs
+index 75cb588..eb36454 100644
+--- a/src/OpenConquer.Client/World/WorldInboundState.cs
++++ b/src/OpenConquer.Client/World/WorldInboundState.cs
+@@ -186,7 +186,10 @@ internal sealed class WorldInboundState : IGameWorldPacketHandler
+                     {
+                         bool jumpChanged = X != targetX || Y != targetY;
+                         (X, Y) = (targetX, targetY);
+-                        _heroPlayback?.MoveTo(X, Y, DirectionIndex);
++                        if (jumpChanged)
++                        {
++                            _heroPlayback?.EnqueueJump(X, Y);
++                        }
+                         return jumpChanged;
+                     }
+ 
+diff --git a/src/OpenConquer.Client/World/WorldMovementIntent.cs b/src/OpenConquer.Client/World/WorldMovementIntent.cs
+new file mode 100644
+--- /dev/null
++++ b/src/OpenConquer.Client/World/WorldMovementIntent.cs
+@@ -0,0 +1,124 @@
++namespace OpenConquer.Client.World;
++
++internal readonly record struct WorldJumpRequest(ushort X, ushort Y, ushort OriginX, ushort OriginY);
++
++// One outstanding request. No local position prediction or automatic retries.
++internal sealed class WorldMovementIntent
++{
++    private const int MaxWalkDistance = 32;
++    private const uint WalkInterval = 180;
++    private const uint JumpInterval = 650;
++    private const uint Timeout = 1200;
++    private (int X, int Y)? _destination;
++    private (int X, int Y)? _expected;
++    private uint _sentAt;
++    private uint? _lastSent;
++    private uint? _lastJump;
++    private int _remaining;
++
++    internal void SetDestination(int x, int y, int tx, int ty)
++    {
++        CancelDestination();
++        if (Distance(x, y, tx, ty) is > 0 and <= MaxWalkDistance)
++        {
++            _destination = (tx, ty);
++            _remaining = MaxWalkDistance;
++        }
++    }
++
++    internal bool TryGetWalk(int x, int y, uint now, out byte direction, out int nextX, out int nextY)
++    {
++        direction = 0;
++        nextX = x;
++        nextY = y;
++        if (_expected.HasValue || _destination is not { } target || _remaining <= 0 ||
++            (_lastSent is { } last && unchecked(now - last) < WalkInterval))
++        {
++            return false;
++        }
++        int dx = Math.Sign(target.X - x);
++        int dy = Math.Sign(target.Y - y);
++        if (dx == 0 && dy == 0)
++        {
++            CancelDestination();
++            return false;
++        }
++        direction = (dx, dy) switch
++        {
++            (0, 1) => 0,
++            (-1, 1) => 1,
++            (-1, 0) => 2,
++            (-1, -1) => 3,
++            (0, -1) => 4,
++            (1, -1) => 5,
++            (1, 0) => 6,
++            (1, 1) => 7,
++            _ => throw new InvalidOperationException(),
++        };
++        nextX = x + dx;
++        nextY = y + dy;
++        return true;
++    }
++
++    internal bool CanJump(int x, int y, int tx, int ty, uint now)
++    {
++        return !_expected.HasValue && (uint)x <= ushort.MaxValue && (uint)y <= ushort.MaxValue &&
++            (uint)tx <= ushort.MaxValue && (uint)ty <= ushort.MaxValue &&
++            Distance(x, y, tx, ty) is > 0 and < 18 &&
++            (_lastSent is not { } last || unchecked(now - last) >= WalkInterval) &&
++            (_lastJump is not { } jump || unchecked(now - jump) >= JumpInterval);
++    }
++
++    internal void Sent(int x, int y, uint now, bool jump)
++    {
++        _expected = (x, y);
++        _sentAt = now;
++        _lastSent = now;
++        if (jump)
++        {
++            _lastJump = now;
++            CancelDestination();
++        }
++        else
++        {
++            _remaining--;
++        }
++    }
++
++    internal void ObservePosition(int x, int y)
++    {
++        if (_expected != (x, y))
++        {
++            CancelDestination();
++        }
++        _expected = null;
++        if (_destination == (x, y))
++        {
++            CancelDestination();
++        }
++    }
++
++    internal bool Expire(uint now)
++    {
++        if (!_expected.HasValue || unchecked(now - _sentAt) < Timeout)
++        {
++            return false;
++        }
++        Correct();
++        return true;
++    }
++
++    internal void Correct()
++    {
++        _expected = null;
++        CancelDestination();
++    }
++    internal void CancelDestination()
++    {
++        _destination = null;
++        _remaining = 0;
++    }
++
++    private static long Distance(int x, int y, int tx, int ty) =>
++        Math.Max(Math.Abs((long)tx - x), Math.Abs((long)ty - y));
++}
