@@ -1,0 +1,67 @@
+diff --git a/Player.cs b/Player.cs
+--- a/Player.cs
++++ b/Player.cs
+@@ -66,7 +66,11 @@ namespace Albetros.Login
+             if (dispatch == null) throw new ArgumentNullException("dispatch");
+             lock (receiveGate)
+             {
+-                if (receiveClosed) return false;
++                if (receiveClosed)
++                {
++                    Array.Clear(chunk, 0, chunk.Length);
++                    return false;
++                }
+                 if (chunk.Length > 0) TraceLogin("rx_bytes", chunk.Length, pendingLoginBytes);
+                 try
+                 {
+@@ -101,7 +105,7 @@ namespace Albetros.Login
+                         try
+                         {
+                             TraceLogin("rx_frame", BitConverter.ToUInt16(frame, 2), frame.Length);
+-                            if (!dispatch(frame)) return CloseReceive();
++                            if (!dispatch(frame) || receiveClosed) return CloseReceive();
+                         }
+                         finally { Array.Clear(frame, 0, frame.Length); }
+                     }
+@@ -121,6 +125,8 @@ namespace Albetros.Login
+             receiveClosed = true;
+             pendingLoginBytes = 0;
+             Array.Clear(pendingLoginFrame, 0, pendingLoginFrame.Length);
++            NativeSession = null;
++            NativeAccountId = 0;
+             return false;
+         }
+ 
+@@ -178,11 +184,17 @@ namespace Albetros.Login
+             }
+         }
+ 
++        // EOF, socket errors and explicit rejection share the terminal receive state.
++        internal void CloseLoginState()
++        {
++            lock (receiveGate)
++                CloseReceive();
++        }
++
+         public void Disconnect()
+         {
+-            //disconnect actions/clearing of anything that could be in use.
+-            if(Client.Connected)
+-                Client.Disconnect(false);
++            try { CloseLoginState(); }
++            finally { Client.Close(); }
+         }
+     }
+ }
+diff --git a/LoginServer.cs b/LoginServer.cs
+--- a/LoginServer.cs
++++ b/LoginServer.cs
+@@ -274,7 +274,7 @@ namespace Albetros.Login
+         public override void OnError(IClientWrapper client, Exception e)
+         {
+             var user = client as Player;
+-            if (user != null) { user.NativeSession = null; user.TraceLogin("socket_closed", 0, 0); }
++            if (user != null) { user.CloseLoginState(); user.TraceLogin("socket_closed", 0, 0); }
+         }
+     }
+ }
