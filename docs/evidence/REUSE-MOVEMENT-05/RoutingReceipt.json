@@ -1,0 +1,16 @@
+﻿{
+    "Base":  "42cd475c19a379b6a67a2d72f001e0acd8047937",
+    "GameSHA256":  "109FC8CCC919B1071714FEF005BB1051D0D243BF01B05982A46AB15DCC8622A7",
+    "ClientSHA256":  "A101B603636B1741D310EB21D58203885CDE04835880DC19B3707884B199F043",
+    "RendererSHA256":  "D33D147352988DFCF597DB8A010CCCF874E9FBE3888FD14269D1A78B7396CE6B",
+    "PatchSHA256":  "51666D4DD3E4402A65CE82CDC7461C3C76D0B0B195C31AB523B161C83B0B05FA",
+    "LiveSession":  2,
+    "AcceptedJumps":  16,
+    "RejectedJumps":  1,
+    "CorrectionAck":  1,
+    "MinimumObservedInterJumpMs":  1123.9176,
+    "NewTargetedChecks":  23,
+    "ActualRouteTiles":  6,
+    "NewClientLaunched":  false,
+    "LiveVisualAcceptance":  false
+}
