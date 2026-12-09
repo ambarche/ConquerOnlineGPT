@@ -1,0 +1,15 @@
+PASS no early request
+PASS 40ms lookahead
+PASS early ACK does not snap cursor
+PASS queued ACK fences further send
+PASS next stride stages at boundary without idle tick
+PASS next stride interpolates
+PASS authoritative landing
+PASS no prefetch during jump
+PASS jump lands unchanged
+PASS correction clears local playback
+PASS remote original commit policy preserved
+PASS first request
+PASS outstanding request fences lookahead
+PASS ACK releases send lane
+CADENCE_PASS checks=14
