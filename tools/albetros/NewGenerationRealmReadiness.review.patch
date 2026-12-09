@@ -1,0 +1,29 @@
+diff --git a/NewGenerationProfile.cs b/NewGenerationProfile.cs
+--- a/NewGenerationProfile.cs
++++ b/NewGenerationProfile.cs
+@@ -77,6 +77,13 @@
+     static int[] NewGenerationPorts()
+     {
+         int login=OriginalClientPin.LoginPort,game=OriginalClientPin.GamePort;
++        // The private Albetros profile requires both Login listeners.
++        if(NewGenerationPrivateAddress().ToString()=="169.254.68.168")
++        {
++            Require((login==9959||login==9960)&&game==5816,
++                "The Albetros profile requires Login 9959/9960 and Game 5816.");
++            return new[]{9959,9960,5816};
++        }
+         Require(login>0&&login<=65535&&game>0&&game<=65535&&login!=game,
+             "New Generation requires distinct Login and Game ports.");
+         return new[]{login,game};
+diff --git a/OriginalBaseline.cs b/OriginalBaseline.cs
+--- a/OriginalBaseline.cs
++++ b/OriginalBaseline.cs
+@@ -304,7 +304,7 @@
+     static void RequireNewGenerationRealmReady()
+     {
+         bool ready;
+         string status=OriginalRealmStatus("private",out ready);
+-        Require(ready,"Albetros Login and Game servers must both be reachable before Play. "+status);
++        Require(ready,"All configured Albetros Login and Game listeners must be reachable before Play. "+status);
+     }
+ #endif
