@@ -1,0 +1,79 @@
+﻿SERVER
+2026-12-09T18:41:43.8572239Z Game: [Albetros] Game Server: Spawned a total of: 9125 monsters into the world
+2026-12-09T18:41:44.7645228Z STARTUP_PASS Game 5816; Login 9959/9960. Gameplay not verified.
+2026-12-09T18:41:54.7454383Z Game: LEGACY5517_DEATH_RELOG hp=129 max=129 map=1002 x=430 y=380
+2026-12-09T18:41:54.9196791Z Game: LEGACY5517_WORLD_HEALTH hp=129 max=129 alive=True
+2026-12-09T18:41:58.3441992Z Game: NATIVE_MOVEMENT id=1 phase=legacy5517_jump_accepted a=425 b=371
+2026-12-09T18:42:01.4913193Z Game: NATIVE_MOVEMENT id=1 phase=legacy5517_jump_accepted a=430 b=371
+2026-12-09T18:47:39.0952112Z Game: NATIVE_MOVEMENT id=1 phase=legacy5517_jump_accepted a=430 b=381
+CLIENT
+CCE_WORLD admitted map=1002 x=430 y=380
+CCE_JUMP request from=430,380 to=425,371
+CCE_WALK server_position=425,371
+CCE_JUMP request from=425,371 to=430,371
+CCE_WALK server_position=430,371
+CCE_WALK server_position=431,371
+CCE_WALK server_position=432,371
+CCE_WALK server_position=433,371
+CCE_WALK server_position=434,371
+CCE_WALK server_position=435,371
+CCE_WALK server_position=434,370
+CCE_WALK server_position=433,369
+CCE_WALK server_position=432,368
+CCE_WALK server_position=431,367
+CCE_WALK server_position=430,366
+CCE_WALK server_position=429,366
+CCE_WALK server_position=428,366
+CCE_WALK server_position=427,366
+CCE_WALK server_position=426,365
+CCE_WALK server_position=425,364
+CCE_WALK server_position=424,363
+CCE_WALK server_position=423,362
+CCE_WALK server_position=422,361
+CCE_WALK server_position=421,360
+CCE_WALK server_position=420,360
+CCE_WALK server_position=419,359
+CCE_WALK server_position=418,358
+CCE_WALK server_position=417,357
+CCE_WALK server_position=416,356
+CCE_WALK server_position=415,355
+CCE_WALK server_position=414,354
+CCE_WALK server_position=413,354
+CCE_WALK server_position=414,355
+CCE_WALK server_position=415,356
+CCE_WALK server_position=416,357
+CCE_WALK server_position=417,358
+CCE_WALK server_position=418,359
+CCE_WALK server_position=419,360
+CCE_WALK server_position=420,360
+CCE_WALK server_position=421,360
+CCE_WALK server_position=420,361
+CCE_WALK server_position=420,362
+CCE_WALK server_position=421,363
+CCE_WALK server_position=422,364
+CCE_WALK server_position=423,365
+CCE_WALK server_position=424,366
+CCE_WALK server_position=425,367
+CCE_WALK server_position=426,368
+CCE_WALK server_position=427,369
+CCE_WALK server_position=428,370
+CCE_WALK server_position=429,371
+CCE_WALK server_position=430,372
+CCE_WALK server_position=431,373
+CCE_WALK server_position=430,374
+CCE_WALK server_position=430,375
+CCE_WALK server_position=430,376
+CCE_WALK server_position=430,377
+CCE_WALK server_position=430,378
+CCE_WALK server_position=429,377
+CCE_JUMP request from=429,377 to=430,381
+CCE_WALK server_position=430,381
+CCE_WALK server_position=429,380
+CCE_WALK server_position=428,379
+CCE_WALK server_position=428,378
+CCE_WALK server_position=428,377
+CCE_WALK server_position=428,376
+CCE_WALK server_position=428,375
+CCE_WALK server_position=428,374
+CCE_WALK server_position=428,373
+CCE_WALK server_position=428,372
