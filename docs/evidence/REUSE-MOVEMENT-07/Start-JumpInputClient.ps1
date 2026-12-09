@@ -1,11 +1,12 @@
 ﻿$ErrorActionPreference = 'Stop'
 $b = 'D:\CQ GPT\OpenConquerClient-Evaluation-cd02479'
-$c = Join-Path $b 'REUSE-MOVEMENT-07\Candidate'
+$c = Join-Path $b 'REUSE-MOVEMENT-07\Candidate-RealmFixed'
 $dest = Join-Path $b 'WORLD-INTEGRATION-03-AvailableMaps'
 $expected = '9BCDBC52BC6BB984CA6C01E78043501DCE7110770A6323F63948805BA2717A94'
-$expectedClient = 'D54409EE2E4BEE2D1F15992B42DBF42E20B9796695E0FFD5D99145C1C0E8C9D4'
+$expectedClient = 'F20978CCF8C9CA3ED7CFD83F0D96653D274214DB7226C206E275547D67BA702A'
 if ((Get-FileHash -LiteralPath "$dest\manifest.json" -Algorithm SHA256).Hash -ne $expected) { throw 'Manifest changed; verify content again' }
 if ((Get-FileHash -LiteralPath "$c\OpenConquer.Client.dll" -Algorithm SHA256).Hash -ne $expectedClient) { throw 'Client DLL changed; review candidate again' }
+if ((Get-FileHash -LiteralPath "$c\OpenConquer.Client.exe" -Algorithm SHA256).Hash -ne '827541675DEDBEA37A7BBF8203349913F3DEE50F1C5154210E5CC4E6CE8A2859') { throw 'Client executable changed; review candidate again' }
 $expectedRenderer = '7F903C1CB6331D3A8F56313DD877EE4B2155F89B30E13189CCCA16F806367841'
 if ((Get-FileHash -LiteralPath "$c\OpenConquer.Rendering.dll" -Algorithm SHA256).Hash -ne $expectedRenderer) { throw 'Renderer DLL changed; review candidate again' }
 $expectedGame = '109FC8CCC919B1071714FEF005BB1051D0D243BF01B05982A46AB15DCC8622A7'
@@ -31,6 +32,7 @@ $code = $process.ExitCode
 [ordered]@{ PID = $process.Id; ExitCode = $code; CompletedUtc = [DateTime]::UtcNow.ToString('o') } | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $run 'Exit.json') -Encoding UTF8
 Write-Host "Client exit code: $code"
 exit $code
+
 
 
 
