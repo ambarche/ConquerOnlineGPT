@@ -1,0 +1,181 @@
+diff --git a/src/OpenConquer.Client/World/WorldMovementIntent.cs b/src/OpenConquer.Client/World/WorldMovementIntent.cs
+index 8939b53..c3f4c8c 100644
+--- a/src/OpenConquer.Client/World/WorldMovementIntent.cs
++++ b/src/OpenConquer.Client/World/WorldMovementIntent.cs
+@@ -15,6 +15,75 @@ internal sealed class WorldMovementIntent
+     private uint? _lastSent;
+     private uint? _lastJump;
+     private int _remaining;
++    private readonly Queue<(int X, int Y)> _route = new();
++
++    // Same eight-way direction order as the verified 10005 walk serializer.
++    private static readonly (int X, int Y)[] s_steps =
++        [(0, 1), (-1, 1), (-1, 0), (-1, -1), (0, -1), (1, -1), (1, 0), (1, 1)];
++
++    internal int RouteLength => _route.Count;
++
++    // Bounded shortest-step search, only on the existing client DMap base grid.
++    // Server corrections still cancel the entire intent; no automatic retry.
++    internal bool TrySetRoute(int x, int y, int tx, int ty, Func<int, int, bool> walkable)
++    {
++        CancelDestination();
++        (int X, int Y) start = _expected ?? (X: x, Y: y);
++        if (Distance(start.X, start.Y, tx, ty) is <= 0 or > MaxWalkDistance || !walkable(tx, ty))
++        {
++            return false;
++        }
++
++        (int X, int Y) target = (X: tx, Y: ty);
++        Queue<((int X, int Y) Tile, int Depth)> open = new();
++        Dictionary<(int X, int Y), (int X, int Y)> parent = new();
++        parent.Add(start, start);
++        open.Enqueue((start, 0));
++        while (open.TryDequeue(out ((int X, int Y) Tile, int Depth) node))
++        {
++            if (node.Tile == target)
++            {
++                Stack<(int X, int Y)> reversed = new();
++                for ((int X, int Y) at = target; at != start; at = parent[at])
++                {
++                    reversed.Push(at);
++                }
++
++                foreach ((int X, int Y) tile in reversed)
++                {
++                    _route.Enqueue(tile);
++                }
++
++                _destination = target;
++                _remaining = _route.Count;
++                return true;
++            }
++            if (node.Depth >= MaxWalkDistance)
++            {
++                continue;
++            }
++
++            foreach ((int X, int Y) delta in s_steps)
++            {
++                (int X, int Y) next = (X: node.Tile.X + delta.X, Y: node.Tile.Y + delta.Y);
++                if (parent.ContainsKey(next) || Distance(next.X, next.Y, tx, ty) > MaxWalkDistance - node.Depth - 1 ||
++                    !walkable(next.X, next.Y))
++                {
++                    continue;
++                }
++                // Conservative corner clearance: do not cut diagonally through blocked cells.
++                if (delta.X != 0 && delta.Y != 0 &&
++                    (!walkable(node.Tile.X + delta.X, node.Tile.Y) || !walkable(node.Tile.X, node.Tile.Y + delta.Y)))
++                {
++                    continue;
++                }
++
++                parent.Add(next, node.Tile);
++                open.Enqueue((next, node.Depth + 1));
++            }
++        }
++        return false;
++    }
+ 
+     internal void SetDestination(int x, int y, int tx, int ty)
+     {
+@@ -36,6 +105,15 @@ internal sealed class WorldMovementIntent
+         {
+             return false;
+         }
++        if (_route.TryPeek(out (int X, int Y) step))
++        {
++            if (Distance(x, y, step.X, step.Y) != 1)
++            {
++                CancelDestination();
++                return false;
++            }
++            target = step;
++        }
+         int dx = Math.Sign(target.X - x);
+         int dy = Math.Sign(target.Y - y);
+         if (dx == 0 && dy == 0)
+@@ -87,6 +165,11 @@ internal sealed class WorldMovementIntent
+ 
+     internal void ObservePosition(int x, int y)
+     {
++        if (_expected == (x, y) && _route.TryPeek(out (int X, int Y) step) && step == (x, y))
++        {
++            _route.Dequeue();
++        }
++
+         if (_expected != (x, y))
+         {
+             CancelDestination();
+@@ -115,6 +198,7 @@ internal sealed class WorldMovementIntent
+     }
+     internal void CancelDestination()
+     {
++        _route.Clear();
+         _destination = null;
+         _remaining = 0;
+     }
+diff --git a/src/OpenConquer.Client/World/ClientWorld.cs b/src/OpenConquer.Client/World/ClientWorld.cs
+index 048f551..8fb3c35 100644
+--- a/src/OpenConquer.Client/World/ClientWorld.cs
++++ b/src/OpenConquer.Client/World/ClientWorld.cs
+@@ -5,6 +5,7 @@ using OpenConquer.Client.UI.Hud.Rendering;
+ using OpenConquer.Client.UI.Hud.SelectedSkill;
+ using OpenConquer.Client.UI.Hud.Vitals;
+ using OpenConquer.Content;
++using OpenConquer.Content.Map;
+ using OpenConquer.Content.Progression;
+ using OpenConquer.Networking.Game.Handshake;
+ using OpenConquer.Networking.Game.Login;
+@@ -146,7 +147,7 @@ internal sealed class ClientWorld : IClientWorld
+                     && egress.TryQueueWalk(direction))
+                 {
+                     _movement.Sent(nextX, nextY, _frameMilliseconds, false);
+-                    Console.Error.WriteLine(FormattableString.Invariant($"CCE_WALK request from={state.X},{state.Y} dir={direction}"));
++                    Console.Error.WriteLine(FormattableString.Invariant($"CCE_WALK request from={state.X},{state.Y} dir={direction} tick={_frameMilliseconds}"));
+                 }
+                 egress.Pump(state.Heartbeat, _frameMilliseconds);
+             }
+@@ -447,6 +448,11 @@ internal sealed class ClientWorld : IClientWorld
+         if (jump)
+         {
+             _movement.CancelDestination();
++            if (!GroundTileWalkable(scene, tx, ty))
++            {
++                Console.Error.WriteLine(FormattableString.Invariant($"CCE_JUMP local_blocked target={tx},{ty}"));
++                return;
++            }
+             if (state.HeroPlayback.ReadyForLocalMovement && _movement.CanJump(state.X, state.Y, tx, ty, _frameMilliseconds) &&
+                 egress.TryQueueJump(new WorldJumpRequest((ushort)tx, (ushort)ty, (ushort)state.X, (ushort)state.Y)))
+             {
+@@ -455,7 +461,21 @@ internal sealed class ClientWorld : IClientWorld
+             }
+             return;
+         }
+-        _movement.SetDestination(state.X, state.Y, tx, ty);
++        if (_movement.TrySetRoute(state.X, state.Y, tx, ty, (px, py) => GroundTileWalkable(scene, px, py)))
++        {
++            Console.Error.WriteLine(FormattableString.Invariant($"CCE_ROUTE target={tx},{ty} steps={_movement.RouteLength}"));
++        }
++        else
++        {
++            Console.Error.WriteLine(FormattableString.Invariant($"CCE_ROUTE unavailable target={tx},{ty}"));
++        }
++    }
++
++    private static bool GroundTileWalkable(WorldMapScene scene, int x, int y)
++    {
++        GameMapCellGrid grid = scene.Map.CellGrid;
++        return (uint)x < (uint)grid.Width && (uint)y < (uint)grid.Height &&
++            grid.GetCell(x, y).PassabilityFlag == 0;
+     }
+ 
+     public void CancelMovement()
+@@ -702,7 +722,7 @@ internal sealed class ClientWorld : IClientWorld
+             if (beforeX != state.X || beforeY != state.Y)
+             {
+                 _movement.ObservePosition(state.X, state.Y);
+-                Console.Error.WriteLine(FormattableString.Invariant($"CCE_WALK server_position={state.X},{state.Y}"));
++                Console.Error.WriteLine(FormattableString.Invariant($"CCE_WALK server_position={state.X},{state.Y} tick={_frameMilliseconds}"));
+             }
+         }
+     }
