@@ -1,0 +1,11 @@
+  OpenConquer.Platform -> D:\CQ GPT\OpenConquerClient-Evaluation-cd02479\REUSE-MOVEMENT-09\Source\src\OpenConquer.Platform\bin\Release\net10.0\OpenConquer.Platform.dll
+  OpenConquer.Networking -> D:\CQ GPT\OpenConquerClient-Evaluation-cd02479\REUSE-MOVEMENT-09\Source\src\OpenConquer.Networking\bin\Release\net10.0\OpenConquer.Networking.dll
+  OpenConquer.Content -> D:\CQ GPT\OpenConquerClient-Evaluation-cd02479\REUSE-MOVEMENT-09\Source\src\OpenConquer.Content\bin\Release\net10.0\OpenConquer.Content.dll
+  OpenConquer.Rendering -> D:\CQ GPT\OpenConquerClient-Evaluation-cd02479\REUSE-MOVEMENT-09\Source\src\OpenConquer.Rendering\bin\Release\net10.0\OpenConquer.Rendering.dll
+  OpenConquer.Client -> D:\CQ GPT\OpenConquerClient-Evaluation-cd02479\REUSE-MOVEMENT-09\Source\src\OpenConquer.Client\bin\Release\net10.0\OpenConquer.Client.dll
+
+Build succeeded.
+    0 Warning(s)
+    0 Error(s)
+
+Time Elapsed 00:00:06.42
