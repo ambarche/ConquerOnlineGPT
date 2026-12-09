@@ -1,0 +1,32 @@
+﻿{
+    "Base":  "cfb1caba2d7b69a2ee33e8eae81a79f9f717e659",
+    "ImportExit":  0,
+    "VerifyExit":  0,
+    "ProbeExit":  0,
+    "FileCount":  16095,
+    "Bytes":  767972432,
+    "ManifestSHA256":  "9BCDBC52BC6BB984CA6C01E78043501DCE7110770A6323F63948805BA2717A94",
+    "MissingMapDataIds":  [
+                              1712,
+                              1713,
+                              1714,
+                              1715,
+                              1716,
+                              1717,
+                              1718,
+                              1719,
+                              1720
+                          ],
+    "SnapshotCharacter":  "test",
+    "SnapshotMap":  1002,
+    "SnapshotMapDataId":  1002,
+    "SnapshotX":  401,
+    "SnapshotY":  387,
+    "LiveSQL":  "Access denied 1045",
+    "Map1002Before":  "FileNotFoundException map/map/newplain.7z",
+    "Map1002After":  "PASS scene 3072 x 10240",
+    "ClientSHA256":  "4CCF3C5057D93A3FE4E5C9598FE78FC93728711621CB702A4C83568E981302B9",
+    "ProbeSourceSHA256":  "D77520CEBB81F2804BD98C550C65B17D94FD157A8563BFCDC121F22253355058",
+    "RuntimeWorldEntryVerified":  false,
+    "ExistingPackageUnmodified":  true
+}
