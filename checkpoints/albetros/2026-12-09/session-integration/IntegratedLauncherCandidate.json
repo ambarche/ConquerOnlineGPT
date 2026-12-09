@@ -1,5 +1,5 @@
 {
-    "Mode":  "INTEGRATED_LAUNCHER_SOURCE_CANDIDATE",
+    "Mode":  "INTEGRATED_LAUNCHER_COMPILED_CANDIDATE",
     "Base":  "634b35290d39c9607f888692b9fd194b3d82e3c6",
     "Sources":  [
                     {
@@ -89,9 +89,11 @@
                        }
                    ],
     "ClientEndpointMissing":  true,
-    "PortOwnershipLimitation":  "Candidate now verifies exact IPv4 listener PID, address and port in AwaitPorts and IntegratedReady; source not compiled or runtime-tested. No live probes performed.",
+    "PortOwnershipLimitation":  "PID ownership code compiled successfully; runtime not tested.",
     "Deployment":  false,
-    "Compiled":  false,
+    "Compiled":  true,
     "Runtime":  false,
-    "Next":  "Resolve actual supported client endpoint and verify complete runtime dependencies/authorization before build and deployment."
+    "Next":  "Resolve supported client endpoint, review runtime trust and staged rollback, then deploy and verify client login.",
+    "LauncherSHA256":  "BDF3670B97FE1C7691E12489171B6C1BF52BF4438F0EBA3638DB0C0EE4274D17",
+    "PairStagingReceipt":  "PairStagingReceipt.json"
 }
