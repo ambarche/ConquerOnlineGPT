@@ -1,0 +1,22 @@
+PASS initial diagonal
+PASS one outstanding
+PASS walk pacing
+PASS second ack-driven step
+PASS final axial step
+PASS destination reached
+PASS distance bound
+PASS timeout setup
+PASS timeout stops route
+PASS correction setup
+PASS unexpected position cancels
+PASS focus cancellation
+PASS jump range
+PASS jump cooldown
+PASS wrap timeout
+PASS exclusive outbound movement slot
+PASS existing serializer and pump
+PASS cancel setup
+PASS cancel unsent jump
+PASS hero jump animation staged
+PASS hero playback lands
+MOVEMENT_PROBE_PASS
