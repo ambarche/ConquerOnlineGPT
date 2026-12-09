@@ -1,0 +1,114 @@
+diff --git a/Albetros.Game/Packet/PacketHandler.cs b/Albetros.Game/Packet/PacketHandler.cs
+index ac32af3..7f5e396 100644
+--- a/Albetros.Game/Packet/PacketHandler.cs
++++ b/Albetros.Game/Packet/PacketHandler.cs
+@@ -192,6 +192,20 @@ namespace Albetros.Game
+                     unchecked(clientNow - clientLast) >= 400 && unchecked(clientNow - clientLast) < 0x80000000u));
+         }
+ 
++        internal static bool Legacy5517JumpAllowed(int frameLength, ushort declaredLength,
++            uint id, uint ownerId, uint map, uint currentMap, byte flag, bool stateAllowed,
++            int x, int y, int originX, int originY, int targetX, int targetY,
++            bool seen, uint now, uint last, uint clientNow, uint clientLast, uint lastWalk)
++        {
++            return frameLength == 46 && declaredLength == 38 && id == ownerId && ownerId != 0 &&
++                map == currentMap && flag == 0 && stateAllowed &&
++                NativeJumpAllowed(x, y, originX, originY, targetX, targetY, seen, now, last, clientNow, clientLast) &&
++                (lastWalk == 0 || unchecked(now - lastWalk) >= 150);
++        }
++
++        private bool legacyJumpCorrectionSeen;
++        private uint lastLegacyJumpCorrection;
++
+         private int nativeReviveTraceCount;
+         private void HandleNativeCityRevive(byte[] packet)
+         {
+@@ -3401,62 +3415,37 @@ namespace Albetros.Game
+                                     #region Jump
+                                     case DataAction.Jump:
+                                         {
+-                                            if (user.StatusSet.ContainsKey(StatusType.ReviveProtection))
+-                                                user.DetachStatus(StatusType.ReviveProtection);
+-                                            if (user.LastClientJump >= receive.Timestamp)
+-                                            {
+-                                                Kernel.SendToServer(new Packet.TalkPacket(ChatType.Center, user.Name + " has been kicked for speedhacking!"));
+-                                                Console.WriteLine(user.Name + " speedhacking. Old stamp > new stamp!");
+-                                                user.Disconnect(true);
+-                                                return;
+-                                            }
+-                                            if (!user.ContainsFlag1(Effect1.Cyclone) && !user.ContainsFlag2(Effect2.Oblivion) && Native.timeGetTime() - user.CycloneEnded  >= 1000)
+-                                            {
+-                                                if (receive.Timestamp - user.LastClientJump <= 400)//Client says less than 500 ms
+-                                                {
+-                                                    Kernel.SendToServer(new Packet.TalkPacket(ChatType.Center, user.Name + " has been kicked for speedhacking!"));
+-                                                    Console.WriteLine(user.Name + " speedhacking. CLIENT stamp is wrong "+(receive.Timestamp - user.LastClientJump));
+-                                                    user.Disconnect(true);
+-                                                    return;
+-                                                }/*
+-                                                else if (Native.timeGetTime() - user.LastServerJump <= 200)//SERVER says less than 300 ms)
+-                                                {
+-                                                    Kernel.SendToServer(new Packet.TalkPacket(ChatType.Center, user.Name + " has been kicked for speedhacking!"));
+-                                                    Console.WriteLine(user.Name + " speedhacking. SERVER stamp is wrong " + (Native.timeGetTime() - user.LastServerJump));
+-                                                    user.Disconnect(true);
+-                                                    return;
+-                                                }*/
+-                                            }
+-
+-
+-                                            user.AttackPacket = null;
+-                                            if (user.ContainsFlag1(Effect1.Riding))
+-                                            {
+-                                                ushort take = (ushort)(1.5F * (Calculations.Movement.GetDistance(user.X, user.Y, receive.Data1Low, receive.Data1High) / 2));
+-                                                if (user.Vigor >= take)
++                                            // 5517 only; 5987 is dispatched to HandleNativeJump above.
++                                            uint now = Native.timeGetTime();
++                                            Player registered;
++                                            if (!user.FinishedLogin || user.Map == null ||
++                                                !Kernel.Clients.TryGetValue(user.UID, out registered) ||
++                                                !object.ReferenceEquals(registered, user)) return;
++                                            bool valid = Legacy5517JumpAllowed(packet.Length, BitConverter.ToUInt16(packet, 0),
++                                                receive.Id, user.UID, receive.Data4, user.MapID, receive.Data6,
++                                                user.Alive && user.NativeMovementStateAllowed() && !user.ContainsFlag1(Effect1.Riding),
++                                                user.X, user.Y, receive.Data3Low, receive.Data3High, receive.Data1Low, receive.Data1High,
++                                                user.LastServerJump != 0, now, user.LastServerJump, receive.Timestamp, user.LastClientJump, user.LastWalk) &&
++                                                user.Map.ValidTranslation(user.Location, new Point(receive.Data1Low, receive.Data1High));
++                                            if (!valid || !user.TryTranslateNative(new Point(receive.Data1Low, receive.Data1High)))
++                                            {
++                                                if (!legacyJumpCorrectionSeen || unchecked(now - lastLegacyJumpCorrection) >= 250)
+                                                 {
+-                                                    user.Vigor -= take;
+-                                                    user.Send(Packet.SteedVigor.Create(user.Vigor));
+-                                                }
+-                                                else
+-                                                {
+-                                                    user.RemoveFlag1(Effect1.Riding);
+-                                                    return;
++                                                    legacyJumpCorrectionSeen = true;
++                                                    lastLegacyJumpCorrection = now;
++                                                    user.Send(DataPacket.CreateNativePositionCorrection(user.UID, user.MapID, user.X, user.Y, user.Direction));
+                                                 }
++                                                return;
+                                             }
++                                            user.LastJump = now;
++                                            user.LastClientJump = receive.Timestamp;
++                                            user.LastServerJump = now;
++                                            if (user.StatusSet.ContainsKey(StatusType.ReviveProtection))
++                                                user.DetachStatus(StatusType.ReviveProtection);
++                                            user.AttackPacket = null;
+                                             user.Action = ConquerAction.None;
+-                                            var jumpX = receive.Data1Low;
+-                                            var jumpY = receive.Data1High;
+                                             user.SendToScreen(receive, true);
+-                                            //TODO Previous X/Y for callback
+-                                            if (user.Map.ValidTranslation(user.Location, new Core.Space.Point(jumpX, jumpY)))
+-                                            {
+-                                                user.LastJump = Native.timeGetTime();
+-                                                user.LastClientJump = receive.Timestamp;
+-                                                user.LastServerJump = Native.timeGetTime();
+-                                                user.SetLocation(jumpX, jumpY);
+-                                                user.UpdateBroadcastSet();
+-                                            }
++                                            user.UpdateBroadcastSet();
+                                             break;
+                                         }
+                                     #endregion
