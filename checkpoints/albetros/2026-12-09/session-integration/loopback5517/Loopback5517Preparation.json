@@ -1,0 +1,45 @@
+{
+    "Base":  "ea5495ee4ac75f1a52a6870875527e5f9a81f5a0",
+    "Client":  "HeroWalkEvaluation existing managed 5517; original binary retained",
+    "AccountEndpoint":  "127.0.0.1:9959",
+    "GameEndpoint":  "127.0.0.1:5816",
+    "Catalog":  "https://localhost/realms.json",
+    "HostSourceSHA256":  "C92C60BAD7A45CE116D91AA241E01B9693D458E4038ECE8BBAAE7BC553D96EE3",
+    "HostEphemeralKey":  true,
+    "AuthorityProperty":  "OpenConquerCatalogAuthorityFile",
+    "ClientBuildScriptSHA256":  "623CB29FF116164EB488564C426D79B0614B6D97DDD1C7142C580885810D10AF",
+    "ParserErrors":  0,
+    "ConfigCandidates":  [
+                             {
+                                 "Role":  "Game",
+                                 "OriginalSHA256":  "633A3C821F418DEC30E17C889818185D4E233C91A634ACAA4C76AA34AE0D868A",
+                                 "CandidateSHA256":  "B7629347DE9F50AB23AFC9E8E22AAACA42E057B182A6DD8E52497D1EC670A774",
+                                 "Candidate":  "D:\\CQ GPT\\Albetros-Validation\\SessionIntegration-20261209\\Loopback5517\\Game.loopback.cfg"
+                             },
+                             {
+                                 "Role":  "Login",
+                                 "OriginalSHA256":  "633A3C821F418DEC30E17C889818185D4E233C91A634ACAA4C76AA34AE0D868A",
+                                 "CandidateSHA256":  "B7629347DE9F50AB23AFC9E8E22AAACA42E057B182A6DD8E52497D1EC670A774",
+                                 "Candidate":  "D:\\CQ GPT\\Albetros-Validation\\SessionIntegration-20261209\\Loopback5517\\Login.loopback.cfg"
+                             }
+                         ],
+    "StagedPairPinsMatched":  3,
+    "RollbackPinsMatched":  3,
+    "InstalledPairUnchanged":  true,
+    "RuntimeOwnerMismatch":  "Separate loopback console owner adapted from current integrated owner, compiled successfully; uses existing recovery DB identity, new exact config pins, no native flags, TLS and PID ownership, existing password only. Not installed or executed.",
+    "DeploymentAllowed":  false,
+    "RightsComplete":  false,
+    "ClientBuildExecuted":  false,
+    "ClientRuntimeExecuted":  false,
+    "Fallback":  "5987 native endpoint pin empty; retain original client verification; no hook or redirect substitution.",
+    "LoopbackOwnerBuild":  {
+                               "ExitCode":  0,
+                               "Output":  "D:\\CQ GPT\\Albetros-Validation\\SessionIntegration-20261209\\Loopback5517\\Build\\StartAlbetros.Loopback5517.exe",
+                               "SHA256":  "382293FEF6F544B952476D5780E75B767A8FAF853C52AA1E2DB748B1AF18BBBE",
+                               "SourceSHA256":  "250F7E4F8E84F5A0B1D0D9823693425F4B1162F5FFFF3383D14550157928ADB8",
+                               "ResponseSHA256":  "BE03D11AF7ED72E442A1F0A12F2D456A42B779875D9B20478113DF2BB9E034E7",
+                               "RuntimeTested":  false,
+                               "Deployment":  false,
+                               "Scope":  "Separate loopback-only console candidate; native owner and active configuration unchanged"
+                           }
+}
