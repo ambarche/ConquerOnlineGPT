@@ -1,0 +1,34 @@
+PASS ground retains 499ms
+dotnet.exe : CCE_JUMP buffer_end reason=expired target=10,20 age=500 lifetime=500 tick=600
+At line:1 char:223
++ ...  'Source'); & (Join-Path $b 'dotnet\dotnet.exe') run --project ../Pro ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (CCE_JUMP buffer...me=500 tick=600:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+PASS ground expires 500ms
+PASS airborne survives old limit
+PASS airborne bounded 1199ms
+PASS airborne expires 1200ms
+PASS latest input only
+PASS explicit cancel
+PASS wrap safe
+CCE_JUMP buffer_end reason=expired target=10,20 age=1200 lifetime=1200 tick=1300
+CCE_JUMP buffer_end reason=superseded target=10,20 age=50 lifetime=1200 tick=150
+CCE_JUMP buffer_end reason=ground_click target=11,21 age=851 lifetime=1200 tick=1001
+PASS jump ACK outstanding
+PASS defer range until ACK
+PASS ACK releases slot
+PASS 650ms cooldown preserved
+PASS cooldown boundary
+PASS range revalidated after ACK
+PASS turn packet header
+PASS verified turn fields
+PASS no translation payload
+PASS turn round trip
+PASS facing without translation
+PASS airborne animation fence preserved
+PASS single outbound slot
+PASS turn egress dispatch
+PASS invalid direction rejected
+TOTAL 23 PASS
