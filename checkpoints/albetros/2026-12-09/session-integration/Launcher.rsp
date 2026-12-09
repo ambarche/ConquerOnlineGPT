@@ -1,0 +1,27 @@
+/nostdlib+
+/langversion:7.3
+/deterministic+
+/optimize+
+/platform:x86
+/target:winexe
+/main:Launcher
+/define:ORIGINAL_CLIENT_BASELINE,ORIGINAL_NEW_GENERATION,INTEGRATED_ALBETROS
+/out:"D:\CQ GPT\Albetros-Validation\SessionIntegration-20261209\LauncherCandidate\Build\ClassicEvolution.IntegratedLauncher.exe"
+/reference:"D:\CQ GPT\Albetros-Validation\ManagedLegacyIntegration-Checkpoint02-20261206\References\Game\mscorlib.dll"
+/reference:"D:\CQ GPT\Albetros-Validation\ManagedLegacyIntegration-Checkpoint02-20261206\References\Game\MySql.Data.dll"
+/reference:"D:\CQ GPT\Albetros-Validation\ManagedLegacyIntegration-Checkpoint02-20261206\References\Game\System.dll"
+/reference:"D:\CQ GPT\Albetros-Validation\ManagedLegacyIntegration-Checkpoint02-20261206\References\Game\System.Core.dll"
+/reference:"D:\CQ GPT\Albetros-Validation\ManagedLegacyIntegration-Checkpoint02-20261206\References\Game\System.Data.dll"
+/reference:"D:\CQ GPT\Albetros-Validation\ManagedLegacyIntegration-Checkpoint02-20261206\References\Game\System.Drawing.dll"
+/reference:"D:\CQ GPT\Albetros-Validation\ManagedLegacyIntegration-Checkpoint02-20261206\References\Game\System.Windows.Forms.dll"
+/reference:"D:\CQ GPT\Albetros-Validation\ManagedLegacyIntegration-Checkpoint02-20261206\References\Game\System.Xml.dll"
+"D:\CQ GPT\Albetros-Validation\SessionIntegration-20261209\LauncherCandidate\Launcher.cs"
+"D:\CQ GPT\Albetros-Validation\SessionIntegration-20261209\LauncherCandidate\IntegratedAlbetrosLifecycle.cs"
+"D:\CQ GPT\Albetros-Validation\SessionIntegration-20261209\LauncherCandidate\OriginalBaseline.cs"
+"D:\CQ GPT\Albetros-Validation\SessionIntegration-20261209\LauncherCandidate\NewGenerationProfile.cs"
+"D:\CQ GPT\Albetros-Validation\SessionIntegration-20261209\LauncherCandidate\NewGenerationInstallation.cs"
+"D:\CQ GPT\Albetros-Validation\SessionIntegration-20261209\LauncherCandidate\OriginalRepair.cs"
+"D:\CQ GPT\Albetros-Validation\SessionIntegration-20261209\LauncherCandidate\BoundPort.cs"
+"D:\CQ GPT\Albetros-Validation\SessionIntegration-20261209\LauncherCandidate\PrivateEndpoint.cs"
+"D:\CQ GPT\Albetros-Validation\SessionIntegration-20261209\LauncherCandidate\BlockedInstallationPins.cs"
+"D:\CQ GPT\Albetros-Validation\SessionIntegration-20261209\LauncherCandidate\Program.Native5987.cs"
