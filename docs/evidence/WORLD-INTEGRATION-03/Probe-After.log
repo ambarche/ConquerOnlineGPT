@@ -1,0 +1,10 @@
+PASS ItemStatCatalog
+PASS LevelExperienceTable
+MAP_COUNT 261
+PASS GameMapCatalog
+TERRAIN map/map/newbie.7z
+SCENE LogicalRenderSize { Width = 1536, Height = 1536 }
+PASS Map 1010
+TERRAIN map/map/newplain.7z
+SCENE LogicalRenderSize { Width = 3072, Height = 10240 }
+PASS Map 1002
