@@ -1,0 +1,10 @@
+{
+    "ExitCode":  0,
+    "Output":  "D:\\CQ GPT\\Albetros-Validation\\SessionIntegration-20261209\\Loopback5517\\Build\\StartAlbetros.Loopback5517.exe",
+    "SHA256":  "382293FEF6F544B952476D5780E75B767A8FAF853C52AA1E2DB748B1AF18BBBE",
+    "SourceSHA256":  "250F7E4F8E84F5A0B1D0D9823693425F4B1162F5FFFF3383D14550157928ADB8",
+    "ResponseSHA256":  "BE03D11AF7ED72E442A1F0A12F2D456A42B779875D9B20478113DF2BB9E034E7",
+    "RuntimeTested":  false,
+    "Deployment":  false,
+    "Scope":  "Separate loopback-only console candidate; native owner and active configuration unchanged"
+}
