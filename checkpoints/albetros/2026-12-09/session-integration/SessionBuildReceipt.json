@@ -1,0 +1,35 @@
+{
+    "Date":  "2026-12-09",
+    "BaseCheckpoint":  "d606de70a1f6008528dd31f187ecbe1ef8455458",
+    "Evidence":  "Owner console screenshot shows successful Game then Login compiler commands, no error, Game four warnings; local file hashes confirmed independently.",
+    "Compiler":  "F:\\VisualStudio - Product\\MSBuild\\Current\\Bin\\Roslyn\\csc.exe",
+    "CompilerVersion":  "4.14.0-3.26424.7",
+    "Game":  {
+                 "Path":  "Build\\Albetros.Game.exe",
+                 "Bytes":  689152,
+                 "SHA256":  "6510F9CF4A73A64B85A505B60210EC8B600B6E360D92740080EF6025993FF9DA",
+                 "Errors":  0,
+                 "Warnings":  4
+             },
+    "Login":  {
+                  "Path":  "Build\\Albetros.Login.exe",
+                  "Bytes":  31232,
+                  "SHA256":  "3C1AB5D6192FC49971BBB206D68A32CCB528C18EC1D6D5A13751870BE9293DA2",
+                  "Errors":  0,
+                  "Warnings":  0
+              },
+    "GameWarnings":  [
+                         "CS1030 HANDLE TEAM EXIT/DISMISS ON LOGOUT!",
+                         "CS0169 Companion.Type unused",
+                         "CS0169 Companion.Owner unused",
+                         "CS0414 QualifierMatch.Watchers assigned but unused"
+                     ],
+    "Regression":  {
+                       "Script":  "Invoke-SessionRegression.ps1",
+                       "Adapter":  "SessionLifecycleFence.BinaryAdapter.cs",
+                       "ScriptParserErrors":  0,
+                       "Executed":  false,
+                       "Scope":  "Actual Game fence via reflection, Login Player synthetic unconnected sockets, existing Core handoff policy. No transaction or real client acceptance."
+                   },
+    "Deployment":  false
+}
