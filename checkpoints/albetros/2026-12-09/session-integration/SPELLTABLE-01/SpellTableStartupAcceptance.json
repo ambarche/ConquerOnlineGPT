@@ -1,0 +1,49 @@
+{
+  "Base": "c6fb2e4523f377fb2658c82560f6e27ee9139ca4",
+  "Date": "2026-12-09",
+  "Evidence": "Owner console screenshots and independent local read-only launcher log and on-disk binary hash inspection",
+  "Startup": {
+    "State": "STARTUP_PASS",
+    "TimeUtc": "2026-12-09T16:20:53.0063655Z",
+    "GamePID": 20284,
+    "LoginPID": 17232,
+    "LauncherPID": 25576,
+    "GamePort": 5816,
+    "LoginPorts": [
+      9959,
+      9960
+    ],
+    "SpellsLoaded": 428,
+    "OverflowExceptions": 0,
+    "DropRulesLoaded": 14668,
+    "MonstersSpawned": 0,
+    "UnknownBaseMonsterWarnings": 1187,
+    "MissingSMaps": [
+      1712,
+      1713,
+      1714,
+      1715,
+      1716,
+      1717,
+      1718,
+      1719,
+      1720
+    ],
+    "LogSHA256": "50D31BA09004CBCD0C2A31C7733CB5892ECC88BD0234F9E4037C64C4AC7144C9"
+  },
+  "Binaries": {
+    "GameSHA256": "B7EA46A1194F85E1602D58DE24D4AA6B0CA59854F062DD54EA9ECE26C947C87C",
+    "LoginSHA256": "CEFDFBD34B432BC1C25205C62D8A2D361C4AAED29C96129A49822552B064B772",
+    "MatchingPlacements": 3,
+    "InstalledByOwner": true
+  },
+  "Acceptance": {
+    "SpellTableLoad": "PASS",
+    "RestoreGameplay": "NOT_VERIFIED",
+    "Authentication": "NOT_VERIFIED",
+    "CharacterSelection": "NOT_VERIFIED",
+    "WorldEntry": "NOT_VERIFIED",
+    "Note": "Screenshots and inspected launcher log establish startup, not successful login. No assistant server activation, deployment, security changes or DB writes. Existing runtime restrictions not adjudicated by this receipt."
+  },
+  "Next": "Obtain actual login outcome and diagnose missing monster definitions/spawn references; native 5987 remains reserve."
+}
