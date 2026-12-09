@@ -1,0 +1,11 @@
+{
+    "Mode":  "CANDIDATE_SOURCE_ONLY",
+    "OwnerSHA256":  "FE2C95D44437932FCCD98EE53C5EAADDD1EFE1C2942FF313063E5214C7764C21",
+    "CandidateOwnerSHA256":  "B316244ACADA3BB058BC4BF674566280507A35ED452389D752E5DDCB5F819150",
+    "GameSHA256":  "6510F9CF4A73A64B85A505B60210EC8B600B6E360D92740080EF6025993FF9DA",
+    "LoginSHA256":  "3C1AB5D6192FC49971BBB206D68A32CCB528C18EC1D6D5A13751870BE9293DA2",
+    "GameReferencesUpdated":  2,
+    "LoginReferencesUpdated":  1,
+    "InstalledRuntimeChanged":  false,
+    "Note":  "Do not activate until complete candidate installation and dependency closure are verified. Existing client endpoint and launcher checks retained."
+}
