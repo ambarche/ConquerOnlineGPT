@@ -35,6 +35,7 @@ New-Item -ItemType Directory -Path $run -Force | Out-Null
 $utf = New-Object System.Text.UTF8Encoding($false)
 $results = New-Object 'System.Collections.Generic.List[object]'
 $state = 'FAILED_OR_INCOMPLETE'
+$failure = $null
 try {
     foreach ($binary in @($game,$login)) {
         $target = Join-Path $run (Split-Path $binary -Leaf)
@@ -57,22 +58,51 @@ try {
     function Run-Process([string]$File,[string[]]$Arguments,[string]$Label) {
         $stdout = Join-Path $run ($Label+'.stdout.log')
         $stderr = Join-Path $run ($Label+'.stderr.log')
-        $params = @{
-            FilePath=$File; WorkingDirectory=$run; PassThru=$true
-            RedirectStandardOutput=$stdout; RedirectStandardError=$stderr
+        $info = New-Object System.Diagnostics.ProcessStartInfo
+        $info.FileName = $File
+        $info.Arguments = $Arguments -join ' '
+        $info.WorkingDirectory = $run
+        $info.UseShellExecute = $false
+        $info.RedirectStandardOutput = $true
+        $info.RedirectStandardError = $true
+        $proc = New-Object System.Diagnostics.Process
+        $proc.StartInfo = $info
+        $stage = [ordered]@{Stage=$Label; ExitCode=$null; Status='START_FAILED'; Stdout=$stdout; Stderr=$stderr; Error=$null}
+        $outText = ''; $errText = ''
+        try {
+            if (!$proc.Start()) { throw "$Label failed to start" }
+            # Retain the original process handle; never infer success from output.
+            $handle = $proc.Handle
+            $stage.Status = 'RUNNING'
+            $outTask = $proc.StandardOutput.ReadToEndAsync()
+            $errTask = $proc.StandardError.ReadToEndAsync()
+            if (!$proc.WaitForExit(120000)) {
+                $stage.Status = 'TIMEOUT'
+                throw "$Label exceeded 120 seconds (PID $($proc.Id)); no further tests started."
+            }
+            $stage.ExitCode = [int]$proc.ExitCode
+            if ($stage.ExitCode -eq 0) { $stage.Status = 'EXITED_OK' }
+            else { $stage.Status = 'EXITED_ERROR' }
+            if (!$outTask.Wait(5000) -or !$errTask.Wait(5000)) {
+                $stage.Status = 'OUTPUT_INCOMPLETE'
+                throw "$Label exited but output streams did not close."
+            }
+            $outText = $outTask.GetAwaiter().GetResult()
+            $errText = $errTask.GetAwaiter().GetResult()
+            if ($stage.ExitCode -ne 0) { throw "$Label failed with exit code $($stage.ExitCode)" }
+            return $outText
+        } catch {
+            $stage.Error = $_.Exception.Message
+            throw
+        } finally {
+            [IO.File]::WriteAllText($stdout,$outText,$utf)
+            [IO.File]::WriteAllText($stderr,$errText,$utf)
+            $results.Add([pscustomobject]$stage)
+            if ($outText) { Write-Host $outText }
+            if ($errText) { Write-Host $errText }
+            Write-Host "$Label status=$($stage.Status) exit=$($stage.ExitCode)"
+            $proc.Dispose()
         }
-        if ($Arguments.Count -gt 0) { $params.ArgumentList = $Arguments }
-        $proc = Start-Process @params
-        if (!$proc.WaitForExit(120000)) {
-            throw "$Label exceeded 120 seconds (PID $($proc.Id)); no further tests started."
-        }
-        $proc.WaitForExit()
-        $exit = $proc.ExitCode
-        $results.Add([pscustomobject]@{ Stage=$Label; ExitCode=$exit; Stdout=$stdout; Stderr=$stderr })
-        Get-Content -LiteralPath $stdout | Write-Host
-        Get-Content -LiteralPath $stderr | Write-Host
-        if ($exit -ne 0) { throw "$Label failed with exit code $exit" }
-        return [IO.File]::ReadAllText($stdout)
     }
 
     function Compile-Fixture([string]$Name,[string]$Role,[string[]]$Sources,[string[]]$AdditionalReferences) {
@@ -82,7 +112,10 @@ try {
         foreach ($ref in ($refs | Where-Object Role -eq $Role)) {
             $lines += '/reference:"'+$ref.LocalPath+'"'
         }
-        foreach ($ref in $AdditionalReferences) { $lines += '/reference:"'+$ref+'"' }
+        foreach ($ref in $AdditionalReferences) {
+            if (!(Test-Path -LiteralPath $ref -PathType Leaf)) { throw "Missing candidate reference: $ref" }
+            $lines += '/reference:"'+$ref+'"'
+        }
         foreach ($source in $Sources) { $lines += '"'+$source+'"' }
         [IO.File]::WriteAllLines($rsp,[string[]]$lines,$utf)
         [void](Run-Process $csc @('/noconfig',('"@'+$rsp+'"')) ($Name+'.compile'))
@@ -90,7 +123,7 @@ try {
         return $exe
     }
 
-    $gameTest = Compile-Fixture 'SessionOwnershipRegression' 'Game' @($gameFixture,$adapter) @()
+    $gameTest = Compile-Fixture 'SessionOwnershipRegression' 'Game' @($gameFixture,$adapter) @((Join-Path $run 'Albetros.Game.exe'))
     $loginTest = Compile-Fixture 'LoginStreamRegression' 'Login' @($loginFixture) @((Join-Path $run 'Albetros.Login.exe'),(Join-Path $run 'Albetros.Game.exe'))
     $handoffTest = Compile-Fixture 'HandoffPolicyRegression' 'Login' @($handoffFixture) @()
     $gameLog = Run-Process $gameTest @() 'SessionOwnershipRegression.run'
@@ -101,11 +134,15 @@ try {
     if ($handoffLog -notmatch 'HANDOFF_POLICY_PASS 15\b') { throw 'Handoff success marker missing' }
     $state = 'SYNTHETIC_REGRESSIONS_PASS'
     Write-Host $state -ForegroundColor Green
+} catch {
+    $failure = $_.Exception.Message
+    throw
 } finally {
     $receipt = [ordered]@{
         State=$state; GameSHA256=(Get-FileHash -LiteralPath $game).Hash
         LoginSHA256=(Get-FileHash -LiteralPath $login).Hash
         Results=$results.ToArray()
+        Failure=$failure
         Scope='Fence, unconnected login sockets, and handoff policy only; no server startup, DB transaction, endpoint or real client tests.'
     }
     [IO.File]::WriteAllText((Join-Path $run 'RegressionReceipt.json'),($receipt|ConvertTo-Json -Depth 5),$utf)
