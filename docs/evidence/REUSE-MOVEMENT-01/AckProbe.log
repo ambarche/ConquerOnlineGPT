@@ -1,0 +1,21 @@
+PASS actual serializer correction accepted
+PASS unsolicited/replayed ack
+PASS expired ack
+PASS wrong identity
+PASS wrong map
+PASS wrong coordinates
+PASS wrong direction
+PASS unexpected origin
+PASS reserved field
+PASS nonzero flag
+PASS truncated frame
+PASS wrong declared length
+PASS actual jump fields no rejection
+PASS shape mask
+PASS state mask
+PASS origin mask
+PASS range mask
+PASS walk pacing mask
+PASS jump cooldown mask
+PASS combined state and origin mask
+REUSE_ACK_DIAGNOSTICS_PASS checks=20
