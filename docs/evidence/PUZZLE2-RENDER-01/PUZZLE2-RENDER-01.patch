@@ -1,0 +1,193 @@
+diff --git a/src/OpenConquer.Rendering/World/WorldPuzzleDrawList.cs b/src/OpenConquer.Rendering/World/WorldPuzzleDrawList.cs
+index 77f5783..09617c6 100644
+--- a/src/OpenConquer.Rendering/World/WorldPuzzleDrawList.cs
++++ b/src/OpenConquer.Rendering/World/WorldPuzzleDrawList.cs
+@@ -17,7 +17,7 @@ internal static class WorldPuzzleDrawList
+     private const int TileSize = 256;
+ 
+     public static IReadOnlyList<WorldPuzzleTile> Ground(GameMapContent map, GameMapPuzzleResources resources,
+-        WorldPuzzleProjection projection, uint frame)
++        WorldPuzzleProjection projection, uint frame, uint elapsedMilliseconds = 0)
+     {
+         ArgumentNullException.ThrowIfNull(map);
+         ArgumentNullException.ThrowIfNull(resources);
+@@ -30,13 +30,13 @@ internal static class WorldPuzzleDrawList
+ 
+         List<WorldPuzzleTile> tiles = [];
+         Append(tiles, resources, bitmap, map.CellGrid.PuzzlePath, projection.GroundOffsetX, projection.GroundOffsetY,
+-            projection, frame);
++            projection, frame, elapsedMilliseconds);
+         return tiles;
+     }
+ 
+     public static IReadOnlyList<WorldPuzzleTile> PositionedPuzzle(
+         GameMapContent map, GameMapPuzzleResources resources, WorldPuzzleProjection projection,
+-        GameMapPositionedOverlayRecord record, GameMapPuzzleOverlayEntry puzzle, uint frame)
++        GameMapPositionedOverlayRecord record, GameMapPuzzleOverlayEntry puzzle, uint frame, uint elapsedMilliseconds = 0)
+     {
+         ArgumentNullException.ThrowIfNull(map);
+         ArgumentNullException.ThrowIfNull(resources);
+@@ -67,18 +67,14 @@ internal static class WorldPuzzleDrawList
+ 
+         List<WorldPuzzleTile> tiles = [];
+         Append(tiles, resources, bitmap, puzzle.PuzzlePath,
+-            checked((int)offsetX), checked((int)offsetY), projection, frame);
++            checked((int)offsetX), checked((int)offsetY), projection, frame, elapsedMilliseconds);
+         return tiles;
+     }
+ 
+     private static void Append(List<WorldPuzzleTile> result, GameMapPuzzleResources resources,
+-        GameMapPuzzleBitmap bitmap, string path, int offsetX, int offsetY, WorldPuzzleProjection projection, uint frame)
++        GameMapPuzzleBitmap bitmap, string path, int offsetX, int offsetY, WorldPuzzleProjection projection, uint frame, uint elapsedMilliseconds)
+     {
+-        // Scrolling puzzle offsets are time-dependent; a static frame must not render them as stationary.
+-        if (bitmap.ScrollVelocityX != 0 || bitmap.ScrollVelocityY != 0)
+-        {
+-            throw new NotSupportedException("Scrolling PUZZLE2 playback needs the retail scrolling clock.");
+-        }
++
+ 
+         int size = checked((int)((long)projection.ScaleNumerator * TileSize / projection.ScaleDenominator));
+         if (size < 1)
+@@ -86,6 +82,12 @@ internal static class WorldPuzzleDrawList
+             throw new InvalidDataException("Projection makes puzzle tiles smaller than one pixel.");
+         }
+ 
++        if (bitmap.ScrollVelocityX != 0 || bitmap.ScrollVelocityY != 0)
++        {
++            AppendScrolling(result, resources, bitmap, path, offsetX, offsetY, projection, frame, elapsedMilliseconds, size);
++            return;
++        }
++
+         int startCol = -(offsetX / TileSize);
+         int startRow = -(offsetY / TileSize);
+         if (offsetX > 0)
+@@ -162,6 +164,104 @@ internal static class WorldPuzzleDrawList
+         }
+     }
+ 
++    // Candidate model: signed pixels per second; exact retail timing remains unverified.
++    private const int MaximumScrollingTiles = 16384;
++
++    private static void AppendScrolling(List<WorldPuzzleTile> result, GameMapPuzzleResources resources,
++        GameMapPuzzleBitmap bitmap, string path, int offsetX, int offsetY, WorldPuzzleProjection projection,
++        uint frame, uint elapsedMilliseconds, int size)
++    {
++        long originX = ScrollingOrigin(offsetX, bitmap.ScrollVelocityX, elapsedMilliseconds, (long)bitmap.Columns * TileSize);
++        long originY = ScrollingOrigin(offsetY, bitmap.ScrollVelocityY, elapsedMilliseconds, (long)bitmap.Rows * TileSize);
++        (long firstCol, long lastCol) = VisibleTileRange(originX, projection.ScreenWidth, projection);
++        (long firstRow, long lastRow) = VisibleTileRange(originY, projection.ScreenHeight, projection);
++        if (bitmap.ScrollVelocityX == 0)
++        {
++            firstCol = Math.Max(firstCol, 0);
++            lastCol = Math.Min(lastCol, bitmap.Columns - 1);
++        }
++        if (bitmap.ScrollVelocityY == 0)
++        {
++            firstRow = Math.Max(firstRow, 0);
++            lastRow = Math.Min(lastRow, bitmap.Rows - 1);
++        }
++
++        long columns = Math.Max(0, lastCol - firstCol + 1);
++        long rows = Math.Max(0, lastRow - firstRow + 1);
++        if (columns == 0 || rows == 0)
++        {
++            return;
++        }
++        if (columns > MaximumScrollingTiles || rows > MaximumScrollingTiles ||
++            columns * rows > MaximumScrollingTiles)
++        {
++            throw new InvalidDataException("Scrolling puzzle viewport exceeds its tile budget.");
++        }
++
++        ReadOnlySpan<ushort> indices = bitmap.Tiles;
++        for (long row = firstRow; row <= lastRow; row++)
++        {
++            int gridRow = checked((int)PositiveModulo(row, bitmap.Rows));
++            long y = ProjectScrollingCoordinate(originY + row * TileSize, projection.ScreenHeight, projection);
++            if (y + size <= 0 || y >= projection.ScreenHeight)
++            {
++                continue;
++            }
++            for (long col = firstCol; col <= lastCol; col++)
++            {
++                int gridCol = checked((int)PositiveModulo(col, bitmap.Columns));
++                ushort tileIndex = indices[gridRow * bitmap.Columns + gridCol];
++                if (tileIndex == ushort.MaxValue)
++                {
++                    continue;
++                }
++                long x = ProjectScrollingCoordinate(originX + col * TileSize, projection.ScreenWidth, projection);
++                if (x + size <= 0 || x >= projection.ScreenWidth)
++                {
++                    continue;
++                }
++                AniIndexSection animation = resources.GetRequiredTileAnimation(path, tileIndex);
++                result.Add(new WorldPuzzleTile(animation, (int)(frame % (uint)animation.FrameCount),
++                    checked((int)x), checked((int)y), size));
++            }
++        }
++    }
++
++    private static long ScrollingOrigin(int offset, int velocity, uint elapsedMilliseconds, long period)
++    {
++        if (velocity == 0)
++        {
++            return offset;
++        }
++        long displacement = (long)velocity * elapsedMilliseconds / 1000;
++        return PositiveModulo(offset + displacement, period);
++    }
++
++    private static long PositiveModulo(long value, long modulus)
++    {
++        long remainder = value % modulus;
++        return remainder < 0 ? remainder + modulus : remainder;
++    }
++
++    private static long FloorDivide(long value, long divisor)
++    {
++        return value / divisor - (value % divisor < 0 ? 1 : 0);
++    }
++
++    private static (long First, long Last) VisibleTileRange(long origin, int screen, WorldPuzzleProjection projection)
++    {
++        long center = screen / 2;
++        long left = center - (center * projection.ScaleDenominator / projection.ScaleNumerator);
++        long right = center + ((screen - center) * projection.ScaleDenominator / projection.ScaleNumerator);
++        return (FloorDivide(left - origin, TileSize) - 1, FloorDivide(right - origin, TileSize) + 1);
++    }
++
++    private static long ProjectScrollingCoordinate(long coordinate, int screen, WorldPuzzleProjection projection)
++    {
++        return checked((long)projection.ScaleNumerator * (coordinate - screen / 2) /
++            projection.ScaleDenominator + screen / 2);
++    }
++
+     private static void Validate(WorldPuzzleProjection projection)
+     {
+         if (projection.ScreenWidth <= 0 || projection.ScreenHeight <= 0 ||
+diff --git a/src/OpenConquer.Rendering/World/WorldMapScene.cs b/src/OpenConquer.Rendering/World/WorldMapScene.cs
+index cce038a..73f88ed 100644
+--- a/src/OpenConquer.Rendering/World/WorldMapScene.cs
++++ b/src/OpenConquer.Rendering/World/WorldMapScene.cs
+@@ -256,8 +256,9 @@ public sealed class WorldMapScene
+         WorldPuzzleProjection projection = WorldCameraProjection.FromHeroWorldPosition(_map, _puzzles,
+             _heroX, _heroY, screenWidth, screenHeight, zoomPercent: _zoomPercent);
+ 
++        uint elapsedMilliseconds = unchecked(nowMilliseconds - _startMilliseconds);
+         IReadOnlyList<WorldPuzzleTile> ground = WorldPuzzleDrawList.Ground(
+-            _map, _puzzles, projection, _groundClock.FrameForRender(nowMilliseconds));
++            _map, _puzzles, projection, _groundClock.FrameForRender(nowMilliseconds), elapsedMilliseconds);
+         IReadOnlyList<WorldScenerySprite> scenery = WorldSceneryDrawList.BuildWithRoles(
+             _map, _terrain, _sceneryIndex, _sceneryFrameExtents,
+             projection, nowMilliseconds, _startMilliseconds,
+@@ -285,7 +286,7 @@ public sealed class WorldMapScene
+ 
+                 uint frame = _overlayClocks[puzzle].FrameForRender(nowMilliseconds);
+                 puzzleTiles.AddRange(WorldPuzzleDrawList.PositionedPuzzle(
+-                    _map, _puzzles, projection, record, puzzle, frame));
++                    _map, _puzzles, projection, record, puzzle, frame, elapsedMilliseconds));
+             }
+ 
+             layers.Insert(Math.Clamp(record.InsertIndex, 0, layers.Count), new(Puzzle: puzzleTiles));
