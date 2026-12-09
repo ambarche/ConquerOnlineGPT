@@ -1,0 +1,14 @@
+/nostdlib+
+/langversion:7.3
+/platform:x86
+/target:exe
+/main:Program
+/out:"D:\CQ GPT\Albetros-Validation\SessionIntegration-20261209\Loopback5517\IsolatedRuntime-REUSE-MOVEMENT-02\StartAlbetros.Loopback5517.exe"
+/reference:"D:\CQ GPT\Albetros-Validation\ManagedLegacyIntegration-Checkpoint02-20261206\References\Game\mscorlib.dll"
+/reference:"D:\CQ GPT\Albetros-Validation\ManagedLegacyIntegration-Checkpoint02-20261206\References\Game\MySql.Data.dll"
+/reference:"D:\CQ GPT\Albetros-Validation\ManagedLegacyIntegration-Checkpoint02-20261206\References\Game\System.dll"
+/reference:"D:\CQ GPT\Albetros-Validation\ManagedLegacyIntegration-Checkpoint02-20261206\References\Game\System.Core.dll"
+/reference:"D:\CQ GPT\Albetros-Validation\ManagedLegacyIntegration-Checkpoint02-20261206\References\Game\System.Data.dll"
+"D:\CQ GPT\OpenConquerClient-Evaluation-cd02479\REUSE-MOVEMENT-01\Deployment\Program.IsolatedLoopback5517.cs"
+"D:\CQ GPT\Albetros-Validation\SessionIntegration-20261209\LauncherCandidate\BoundPort.cs"
+"D:\CQ GPT\Albetros-Validation\SessionIntegration-20261209\LauncherCandidate\PrivateEndpoint.cs"
