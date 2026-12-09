@@ -1,0 +1,27 @@
+﻿[
+    {
+        "Source":  "D:\\CQ GPT\\Albetros-Validation\\SessionIntegration-20261209\\Loopback5517\\IsolatedRuntime-20261209\\Albetros.Game\\bin\\Debug\\Albetros.Game.exe",
+        "Backup":  "D:\\CQ GPT\\OpenConquerClient-Evaluation-cd02479\\MOVEMENT-5517-01\\Deployment\\Rollback\\Game\\Albetros.Game.exe",
+        "SHA256":  "48D5B14A896A4DD8FFBF086A8395BC336D66B3917CC79B3EA587F3E82AAF45B6"
+    },
+    {
+        "Source":  "D:\\CQ GPT\\Albetros-Validation\\SessionIntegration-20261209\\Loopback5517\\IsolatedRuntime-20261209\\Albetros.Login\\bin\\Debug\\Albetros.Game.exe",
+        "Backup":  "D:\\CQ GPT\\OpenConquerClient-Evaluation-cd02479\\MOVEMENT-5517-01\\Deployment\\Rollback\\Login\\Albetros.Game.exe",
+        "SHA256":  "48D5B14A896A4DD8FFBF086A8395BC336D66B3917CC79B3EA587F3E82AAF45B6"
+    },
+    {
+        "Source":  "D:\\CQ GPT\\Albetros-Validation\\SessionIntegration-20261209\\Loopback5517\\IsolatedRuntime-20261209\\Albetros.Login\\bin\\Debug\\Albetros.Login.exe",
+        "Backup":  "D:\\CQ GPT\\OpenConquerClient-Evaluation-cd02479\\MOVEMENT-5517-01\\Deployment\\Rollback\\Login\\Albetros.Login.exe",
+        "SHA256":  "46DA7F8C77CC34FC567BCBDAC8F1E141046D6A508DD101C28E91D78611E37D2E"
+    },
+    {
+        "Source":  "D:\\CQ GPT\\Albetros-Validation\\SessionIntegration-20261209\\Loopback5517\\IsolatedRuntime-20261209\\StartAlbetros.Loopback5517.exe",
+        "Backup":  "D:\\CQ GPT\\OpenConquerClient-Evaluation-cd02479\\MOVEMENT-5517-01\\Deployment\\Rollback\\Launcher\\StartAlbetros.Loopback5517.exe",
+        "SHA256":  "8B16749825DAA6A933AD23F99AA302EBFEB96D47DBAE5F4499F515638BD0415A"
+    },
+    {
+        "Source":  "D:\\CQ GPT\\Albetros-Validation\\SessionIntegration-20261209\\Loopback5517\\Program.IsolatedLoopback5517.cs",
+        "Backup":  "D:\\CQ GPT\\OpenConquerClient-Evaluation-cd02479\\MOVEMENT-5517-01\\Deployment\\Rollback\\Launcher\\Program.IsolatedLoopback5517.cs",
+        "SHA256":  "3A0C2B767B70FDF6E1054BA6B26E058B882739E9E1FB2147F4CF1F233F6981FD"
+    }
+]
