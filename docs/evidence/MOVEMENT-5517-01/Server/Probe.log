@@ -1,0 +1,17 @@
+PASS valid 5517 jump
+PASS bad frame size
+PASS bad declared length
+PASS wrong identity
+PASS wrong map
+PASS nonzero flag
+PASS invalid player state
+PASS wrong origin
+PASS out of range
+PASS server cooldown
+PASS client cooldown
+PASS stale client timestamp
+PASS walk cooldown
+PASS zero distance rejected
+PASS first jump accepted
+PASS clock wrap accepted
+SERVER_JUMP_GATE_PASS checks=16
