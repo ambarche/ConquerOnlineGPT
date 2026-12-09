@@ -1,0 +1,26 @@
+using OpenConquer.Client.World;
+using Gate = OpenConquer.Client.World.WorldMovementIntent.JumpGate;
+int n=0;
+void Check(bool ok,string name){if(!ok)throw new Exception(name); Console.WriteLine("PASS "+name);n++;}
+var m=new WorldMovementIntent();
+var b=new WorldJumpInputBuffer();
+Check(!b.TryGet(0,out _,out _),"empty");
+Check(m.GetJumpGate(10,10,27,10,0)==Gate.Ready,"range17");
+Check(m.GetJumpGate(10,10,28,10,0)==Gate.InvalidTarget,"range18");
+Check(m.GetJumpGate(10,10,10,10,0)==Gate.InvalidTarget,"same tile");
+m.Sent(11,10,100,false);
+Check(m.GetJumpGate(10,10,15,10,200)==Gate.AwaitingPosition,"outstanding ACK");
+Check(m.IsExpectedPosition(11,10)&&!m.IsExpectedPosition(12,10),"expected position");
+m.ObservePosition(11,10);
+Check(m.GetJumpGate(11,10,15,10,279)==Gate.WalkInterval,"walk cooldown");
+Check(m.GetJumpGate(11,10,15,10,280)==Gate.Ready,"walk boundary");
+m.Sent(15,10,280,true);m.ObservePosition(15,10);
+Check(m.GetJumpGate(15,10,16,10,929)==Gate.JumpInterval,"jump cooldown");
+Check(m.GetJumpGate(15,10,16,10,930)==Gate.Ready,"jump boundary");
+b.Set(20,21,1000);b.Set(22,23,1100);
+Check(b.TryGet(1599,out int x,out int y)&&x==22&&y==23,"latest click");
+Check(!b.TryGet(1600,out _,out _),"expiry boundary");
+b.Set(20,21,uint.MaxValue-100);
+Check(b.TryGet(50,out _,out _),"tick wrap");
+b.Clear();Check(!b.TryGet(51,out _,out _),"cancel");
+Console.WriteLine($"TOTAL {n} PASS");
