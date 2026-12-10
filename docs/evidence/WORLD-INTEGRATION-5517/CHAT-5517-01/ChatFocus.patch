@@ -1,0 +1,126 @@
+diff --git a/src/OpenConquer.Client/World/ClientWorld.cs b/src/OpenConquer.Client/World/ClientWorld.cs
+index 1a60a4c..4817287 100644
+--- a/src/OpenConquer.Client/World/ClientWorld.cs
++++ b/src/OpenConquer.Client/World/ClientWorld.cs
+@@ -490,7 +490,7 @@ internal sealed class ClientWorld : IClientWorld
+ 
+     public void HandleSecondaryPointerPressed(PixelPoint point)
+     {
+-        if (!IsPresentable || _renderer is not { } renderer || _scene is not { } scene || _inbound is not { } state || _egress is not { } egress || state.NpcDialogRequested || _services.IsOpen)
++        if (!IsPresentable || _renderer is not { } renderer || _scene is not { } scene || _inbound is not { } state || _egress is not { } egress || state.NpcDialogRequested || _services.IsModalPanelOpen)
+         {
+             return;
+         }
+@@ -507,10 +507,10 @@ internal sealed class ClientWorld : IClientWorld
+         {
+             return;
+         }
+-        bool wasOpen = _services.IsOpen;
++        bool wasOpen = _services.IsModalPanelOpen;
+         if (!state.NpcDialogRequested && _services.Key(key, state, egress))
+         {
+-            if (!wasOpen && _services.IsOpen)
++            if (!wasOpen && _services.IsModalPanelOpen)
+             {
+                 CancelMovement();
+             }
+diff --git a/src/OpenConquer.Client/World/WorldServicesView.cs b/src/OpenConquer.Client/World/WorldServicesView.cs
+index ca9c632..0476641 100644
+--- a/src/OpenConquer.Client/World/WorldServicesView.cs
++++ b/src/OpenConquer.Client/World/WorldServicesView.cs
+@@ -21,6 +21,7 @@ internal sealed class WorldServicesView
+     private const int RowsPerPage = 12;
+ 
+     internal bool IsOpen => _panel != Panel.None || _typing;
++    internal bool IsModalPanelOpen => _panel != Panel.None;
+     internal void Close()
+     {
+         _panel = Panel.None;
+@@ -142,9 +143,13 @@ internal sealed class WorldServicesView
+         {
+             return;
+         }
+-        if (egress.TryQueueGameplay(GameWorldServicesPackets.ChatRequest(channel, state.HeroName, recipient, words)))
++        if (egress.TryQueueChat(GameWorldServicesPackets.ChatRequest(channel, state.HeroName, recipient, words)))
+         {
+-            state.AddChat(new GameWorldChat(channel, state.HeroName, recipient, words));
++            Console.Error.WriteLine(FormattableString.Invariant($"CCE_CHAT queued channel={channel} length={words.Length}"));
++            if (channel != GameWorldServicesPackets.Whisper || !string.Equals(recipient, state.HeroName, StringComparison.OrdinalIgnoreCase))
++            {
++                state.AddChat(new GameWorldChat(channel, state.HeroName, recipient, words));
++            }
+             _typing = false;
+             _chat = "";
+         }
+@@ -152,7 +157,7 @@ internal sealed class WorldServicesView
+ 
+     internal bool Click(WorldInboundState state, WorldFrameEgress egress, WorldMovementController movement, int x, int y, uint now)
+     {
+-        if (!IsOpen)
++        if (!IsModalPanelOpen)
+         {
+             return false;
+         }
+diff --git a/src/OpenConquer.Client/World/WorldFrameEgress.cs b/src/OpenConquer.Client/World/WorldFrameEgress.cs
+index 50e5450..7ebdd9e 100644
+--- a/src/OpenConquer.Client/World/WorldFrameEgress.cs
++++ b/src/OpenConquer.Client/World/WorldFrameEgress.cs
+@@ -19,6 +19,7 @@ internal sealed class WorldFrameEgress : IAsyncDisposable
+     private readonly Func<WorldJumpRequest, uint, CancellationToken, Task>? _sendJump;
+     private byte[]? _npc;
+     private byte[]? _gameplay;
++    private byte[]? _chat;
+     private readonly Func<byte[], CancellationToken, Task>? _sendGameplay;
+     private readonly Func<byte[], CancellationToken, Task>? _sendNpc;
+     private readonly Queue<WorldOutboundReply> _responses = new();
+@@ -69,6 +70,16 @@ internal sealed class WorldFrameEgress : IAsyncDisposable
+ 
+     internal void CancelQueuedGameplay() => _gameplay = null;
+ 
++    internal bool TryQueueChat(byte[] packet)
++    {
++        if (_disposeTask is not null || _sendGameplay is null || _chat is not null)
++        {
++            return false;
++        }
++        _chat = packet;
++        return true;
++    }
++
+     internal bool TryQueueNpc(byte[] packet)
+     {
+         if (_disposeTask is not null || _sendNpc is null || _npc is not null || _gameplay is not null)
+@@ -158,6 +169,13 @@ internal sealed class WorldFrameEgress : IAsyncDisposable
+             }
+         }
+ 
++        if (_responses.Count == 0 && _chat is { } chat)
++        {
++            _chat = null;
++            _pending = _sendGameplay!(chat, _stopping.Token);
++            return;
++        }
++
+         if (_responses.Count == 0 && _gameplay is { } gameplay)
+         {
+             _gameplay = null;
+@@ -216,6 +234,7 @@ internal sealed class WorldFrameEgress : IAsyncDisposable
+         _responses.Clear();
+         _npc = null;
+         _gameplay = null;
++        _chat = null;
+         CancelQueuedMovement();
+         await ClientShutdown.CancelAndDrainAsync(_stopping, async () =>
+         {
+diff --git a/src/OpenConquer.Client/World/WorldInboundState.cs b/src/OpenConquer.Client/World/WorldInboundState.cs
+index 51f7267..7d0a423 100644
+--- a/src/OpenConquer.Client/World/WorldInboundState.cs
++++ b/src/OpenConquer.Client/World/WorldInboundState.cs
+@@ -458,6 +458,7 @@ internal sealed class WorldInboundState : IGameWorldPacketHandler
+ 
+     bool IGameWorldPacketHandler.HandleChat(GameWorldChat chat)
+     {
++        Console.Error.WriteLine(FormattableString.Invariant($"CCE_CHAT received channel={chat.Channel} length={chat.Text.Length}"));
+         AddChat(chat);
+         return false;
+     }
