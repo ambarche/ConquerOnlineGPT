@@ -1,0 +1,148 @@
+diff --git a/Player.cs b/Player.cs
+index 1dfd13c..e78cc01 100644
+--- a/Player.cs
++++ b/Player.cs
+@@ -41,11 +41,11 @@ namespace Albetros.Game
+             return sent;
+         }
+ 
+-        private int SendNativeWireOrdered(byte[] data)
++        private int SendNativeWireOrdered(byte[] data, bool requireOwnedChatSession = false)
+         {
+             lock (nativeSendGate)
+             {
+-                if (nativeSendFailed || !Client.Connected) return 0;
++                if (nativeSendFailed || Client == null || !Client.Connected || (requireOwnedChatSession && !OwnedChatSendReady())) return 0;
+                 try
+                 {
+                     lock (ActiveCipherSync) EncryptGame(data);
+@@ -4126,7 +4126,7 @@ namespace Albetros.Game
+             var frame = TalkPacket.EncodeNativeGameplayChat(packet, Native.timeGetTime(),
+                 (uint)(now.Hour * 100 + now.Minute));
+             if (frame == null || !NativeGameplayChatSendReady(requireActiveSession)) return false;
+-            return SendWire(frame);
++            return SendWire(frame, requireActiveSession);
+         }
+ 
+         // Online native Whisper delivery must report encoder/transport acceptance.
+@@ -4142,14 +4142,22 @@ namespace Albetros.Game
+             return TrySendNativeGameplayChat(reply, true);
+         }
+ 
+-        internal bool TrySendLegacyChat(TalkPacket message)
++        private bool OwnedChatSendReady()
+         {
+             var client = Client;
+-            if (UsesNative5987Game || Exchanging || !FinishedLogin || client == null || !client.Connected ||
+-                !OwnsSession() || !CanAcceptSessionInput()) return false;
++            return !Exchanging && FinishedLogin && client != null && client.Connected &&
++                OwnsSession() && CanAcceptSessionInput();
++        }
++
++        internal bool TrySendLegacyChat(TalkPacket message)
++        {
++            if (UsesNative5987Game || !OwnedChatSendReady()) return false;
+             if (message.Type != ChatType.Whisper && message.Type != ChatType.System &&
+-                message.Type != ChatType.Guild && message.Type != ChatType.Friend && message.Type != ChatType.Clan) return false;
+-            return SendWire(message);
++                message.Type != ChatType.Guild && message.Type != ChatType.Friend &&
++                message.Type != ChatType.Clan && message.Type != ChatType.Team &&
++                message.Type != ChatType.World) return false;
++            // Recheck ownership inside the ordered cipher/socket gate, before any encryption.
++            return SendWire(message, true);
+         }
+ 
+         public override void Send(byte[] packet)
+@@ -4216,7 +4224,7 @@ namespace Albetros.Game
+             SendWire(packet);
+         }
+ 
+-        private bool SendWire(byte[] packet)
++        private bool SendWire(byte[] packet, bool requireOwnedChatSession = false)
+         {
+             CombatDiagnostic.Wire(this, packet, "sendwire_entry");
+             if (UsesNative5987Game && !Exchanging)
+@@ -4249,7 +4257,7 @@ namespace Albetros.Game
+                     Packets.WriteString("TQServer", toSend.Length - 8, toSend);
+                 int sentBytes;
+                 // Both game protocols require encryption and complete socket writes in one order.
+-                sentBytes = SendNativeWireOrdered(toSend);
++                sentBytes = SendNativeWireOrdered(toSend, requireOwnedChatSession);
+                   if (UsesNative5987Game && !Exchanging)
+                   {
+                       int opcode = BitConverter.ToUInt16(packet, 2);
+diff --git a/PacketHandler.cs b/PacketHandler.cs
+index 1726e8b..4666ee8 100644
+--- a/PacketHandler.cs
++++ b/PacketHandler.cs
+@@ -186,7 +186,8 @@ namespace Albetros.Game
+         {
+             if (!user.FinishedLogin || !user.CanAcceptSessionInput() || user.Client == null || !user.Client.Connected) return;
+             uint now = Native.timeGetTime();
+-            if (!NativeWhisperIntervalAllowed(legacyWhisperSeen, now, lastLegacyWhisper)) return;
++            if (!NativeWhisperIntervalAllowed(legacyWhisperSeen, now, lastLegacyWhisper))
++            { ReplyLegacyChat("Please wait before sending another whisper."); return; }
+             legacyWhisperSeen = true;
+             lastLegacyWhisper = now;
+             string name = received.Hearer;
+@@ -306,8 +307,24 @@ namespace Albetros.Game
+                 return;
+             }
+             foreach (Player peer in peers)
+-                if (!peer.UsesNative5987Game && peer.FinishedLogin && peer.CanAcceptSessionInput())
+-                    peer.Send(message);
++                if (user.CanAcceptSessionInput() && Object.ReferenceEquals(peer.Team, team))
++                    peer.TrySendLegacyChat(message);
++        }
++
++        private void HandleLegacyWorld(TalkPacket message)
++        {
++            if (!user.Alive) { ReplyLegacyChat("World chat is unavailable while dead."); return; }
++            uint now = Native.timeGetTime();
++            if (legacyWorldSeen && unchecked(now - lastLegacyWorld) < 15000)
++            { ReplyLegacyChat("Please wait before sending another world message."); return; }
++            legacyWorldSeen = true;
++            lastLegacyWorld = now;
++            foreach (Player peer in Kernel.Clients.Values)
++                if (peer != null && user.CanAcceptSessionInput())
++                    peer.TrySendLegacyChat(message);
++            user.NextWorldMsg = Native.timeGetTime().AddSeconds(15);
++            try { Database.LogChat(message); }
++            catch (Exception ex) { Kernel.WriteLine("World chat log failure: {0}", ex.GetType().Name); }
+         }
+ 
+         private void HandleLegacyFriend(TalkPacket message)
+@@ -1007,6 +1024,7 @@ namespace Albetros.Game
+                                     }
+                                     if (received.Type == ChatType.Whisper) { HandleLegacyWhisper(received); break; }
+                                     if (received.Type == ChatType.Service) { HandleLegacyService(received); break; }
++                                    if (received.Type == ChatType.World) { HandleLegacyWorld(received); break; }
+                                     if (received.Type == ChatType.Clan) { HandleLegacyClan(received); break; }
+                                     if (received.Type == ChatType.Team)
+                                     {
+@@ -1047,21 +1065,10 @@ namespace Albetros.Game
+                                         }
+                                     case ChatType.World:
+                                         {
+-                                            if (!user.UsesNative5987Game)
+-                                            {
+-                                                if (!user.FinishedLogin || !user.CanAcceptSessionInput()) break;
+-                                                uint worldNow = Native.timeGetTime();
+-                                                if (legacyWorldSeen && unchecked(worldNow - lastLegacyWorld) < 15000) break;
+-                                                legacyWorldSeen = true;
+-                                                lastLegacyWorld = worldNow;
+-                                                received.Speaker = user.Name;
+-                                                Kernel.SendToServer(received);
+-                                            }
+-                                            else
+-                                            {
+-                                                Kernel.SendToServer(received, user);
+-                                                Kernel.SendIrcMessage("#HellmouthRevival", "{0}: {1}", received.Speaker, received.Words);
+-                                            }
++                                            // Legacy World is handled above with the qualified per-session route.
++                                            if (!user.UsesNative5987Game) break;
++                                            Kernel.SendToServer(received, user);
++                                            Kernel.SendIrcMessage("#HellmouthRevival", "{0}: {1}", received.Speaker, received.Words);
+                                             user.NextWorldMsg = Native.timeGetTime().AddSeconds(15);
+                                             Database.LogChat(received);
+                                             break;

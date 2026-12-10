@@ -1,0 +1,58 @@
+ISOLATED_MYSQL_SCHEMA PASS
+ISOLATED_SCHEMA_REAPPLICATION_PRESERVES_ROWS PASS
+PASS channel 2000 decodes
+PASS channel 2000 sender is authoritative
+PASS channel 2000 recipient normalized
+PASS channel 2001 decodes
+PASS channel 2001 sender is authoritative
+PASS channel 2001 recipient normalized
+PASS channel 2003 decodes
+PASS channel 2003 sender is authoritative
+PASS channel 2003 recipient normalized
+PASS channel 2004 decodes
+PASS channel 2004 sender is authoritative
+PASS channel 2004 recipient normalized
+PASS channel 2006 decodes
+PASS channel 2006 sender is authoritative
+PASS channel 2006 recipient normalized
+PASS channel 2009 decodes
+PASS channel 2009 sender is authoritative
+PASS channel 2009 recipient normalized
+PASS channel 2021 decodes
+PASS channel 2021 sender is authoritative
+PASS channel 2021 recipient normalized
+PASS channel 2014 decodes
+PASS channel 2014 sender is authoritative
+PASS channel 2014 recipient normalized
+PASS player System spoof rejected
+PASS truncated string rejected
+PASS bad padding rejected
+PASS empty whitespace rejected
+PASS service permission 0 exact
+PASS service permission 1 exact
+PASS service permission 2 exact
+PASS service permission 3 exact
+PASS service permission 4 exact
+PASS service permission 5 exact
+PASS service permission 255 exact
+PASS member snapshot includes leader exactly once
+PASS outsider snapshot empty
+PASS member logout detaches without dismissing leader
+PASS leader logout dismisses membership
+PASS actual MySQL clan member isolation
+PASS other clan separate
+PASS no clan returns empty
+PASS deleted clan returns empty
+PASS parameterized service persistence
+PASS blank service not persisted
+PASS clan move immediately revokes old audience
+PASS clan move resolves new audience
+PASS clan leave removes audience
+PASS clan rejoin resolves membership
+PASS dissolved clan revokes audience
+PASS restored fixture clan resolves audience
+SERVER TOTAL 51 PASS
+ISOLATED_SERVICE_RESTART_PERSISTENCE PASS
+ISOLATED_CLAN_MEMBERSHIP_RESTART_PERSISTENCE PASS
+ISOLATED_MYSQL_CLEAN_SHUTDOWN PASS
+✅ Process completed with exit code 0 (runtime: 11.53s)

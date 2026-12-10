@@ -1,0 +1,162 @@
+diff --git a/src/OpenConquer.Client/World/WorldServicesView.cs b/src/OpenConquer.Client/World/WorldServicesView.cs
+index 88b6427..aa04ead 100644
+--- a/src/OpenConquer.Client/World/WorldServicesView.cs
++++ b/src/OpenConquer.Client/World/WorldServicesView.cs
+@@ -22,6 +22,33 @@ internal sealed class WorldServicesView
+     private bool _recentOpen;
+     private bool _logOpen;
+     private string[] _recent = [];
++    private readonly List<string> _savedRecipients = [];
++    internal bool ChatPopupOpen => _recentOpen || _channelMenuOpen || _logOpen;
++
++    // Local session address list only. No friend request or server membership mutation.
++    internal bool SaveRecipient(string ownName)
++    {
++        if (_channel != GameWorldServicesPackets.Whisper ||
++            _recipient.Length is < 1 or > 15 ||
++            _recipient.Any(c => c is <= ' ' or > '~') ||
++            string.Equals(_recipient, ownName, StringComparison.OrdinalIgnoreCase) ||
++            string.Equals(_recipient, "ALLUSERS", StringComparison.OrdinalIgnoreCase))
++        {
++            _chatNotice = "Enter a valid Whisper recipient first.";
++            return false;
++        }
++        _savedRecipients.RemoveAll(name => string.Equals(name, _recipient, StringComparison.OrdinalIgnoreCase));
++        _savedRecipients.Insert(0, _recipient);
++        if (_savedRecipients.Count > 8)
++        {
++            _savedRecipients.RemoveAt(8);
++        }
++        _chatNotice = "Recipient saved for this session.";
++        return true;
++    }
++
++    internal string[] RecipientChoices(IEnumerable<string> recent) =>
++        _savedRecipients.Concat(recent).Distinct(StringComparer.OrdinalIgnoreCase).Take(8).ToArray();
+     private int _logPage;
+     internal bool RecentOpen => _recentOpen;
+     internal bool LogOpen => _logOpen;
+@@ -70,7 +97,7 @@ internal sealed class WorldServicesView
+     private int _page;
+     private const int RowsPerPage = 12;
+ 
+-    internal bool IsOpen => _panel != Panel.None || _typing;
++    internal bool IsOpen => _panel != Panel.None || _typing || ChatPopupOpen;
+     internal bool IsModalPanelOpen => _panel != Panel.None;
+     internal void Close()
+     {
+@@ -111,6 +138,11 @@ internal sealed class WorldServicesView
+             _channelMenuOpen = false;
+             return true;
+         }
++        // Menus consume all key presses until explicitly dismissed.
++        if (ChatPopupOpen)
++        {
++            return true;
++        }
+         if (_typing)
+         {
+             if (key.Key == DesktopKey.Escape)
+@@ -183,7 +215,7 @@ internal sealed class WorldServicesView
+ 
+     internal void Text(char c)
+     {
+-        if (!_typing || c is < ' ' or > '~')
++        if (ChatPopupOpen || !_typing || c is < ' ' or > '~')
+         {
+             return;
+         }
+@@ -299,10 +331,10 @@ internal sealed class WorldServicesView
+             return false;
+         }
+         return ClickChatControl(x - ChatHudLayout.OriginX, y - ChatHudLayout.OriginY(height),
+-            () => SendChat(state, egress), () => state.ChatHistory.Clear(), RecentWhispers(state.ChatHistory, state.HeroName));
++            () => SendChat(state, egress), () => state.ChatHistory.Clear(), RecentWhispers(state.ChatHistory, state.HeroName), state.HeroName);
+     }
+ 
+-    internal bool ClickChatControl(int x, int y, Action send, Action clear, string[]? recent = null)
++    internal bool ClickChatControl(int x, int y, Action send, Action clear, string[]? recent = null, string ownName = "")
+     {
+         if (_recentOpen)
+         {
+@@ -345,10 +377,14 @@ internal sealed class WorldServicesView
+         }
+         if (ChatHudLayout.RecipientList.Contains(x, y))
+         {
+-            _recent = recent ?? [];
++            _recent = RecipientChoices(recent ?? []);
+             _recentOpen = true;
+             _logOpen = false;
+         }
++        else if (ChatHudLayout.AddRecipient.Contains(x, y))
++        {
++            SaveRecipient(ownName);
++        }
+         else if (ChatHudLayout.Log.Contains(x, y))
+         {
+             _logOpen = !_logOpen;
+@@ -461,7 +497,7 @@ internal sealed class WorldServicesView
+                 renderer.DrawSolidRectangle(rx + 1, ry + 1, recentMenu.Width - 2, recentMenu.Height - 2, new SpriteColor(17, 34, 45, 255));
+                 if (_recent.Length == 0)
+                 {
+-                    hud.DrawChatText(renderer, "No recent whispers", rx + 5, ry + 3, recentMenu.Width - 10);
++                    hud.DrawChatText(renderer, "No saved or recent recipients", rx + 5, ry + 3, recentMenu.Width - 10);
+                 }
+                 for (int i = 0; i < _recent.Length; i++)
+                 {
+diff --git a/src/OpenConquer.Client/World/ClientWorld.cs b/src/OpenConquer.Client/World/ClientWorld.cs
+index 90692e5..e6e29a5 100644
+--- a/src/OpenConquer.Client/World/ClientWorld.cs
++++ b/src/OpenConquer.Client/World/ClientWorld.cs
+@@ -492,7 +492,7 @@ internal sealed class ClientWorld : IClientWorld
+ 
+     public void HandleSecondaryPointerPressed(PixelPoint point)
+     {
+-        if (!IsPresentable || _renderer is not { } renderer || _scene is not { } scene || _inbound is not { } state || _egress is not { } egress || state.NpcDialogRequested || _services.IsModalPanelOpen)
++        if (!IsPresentable || _renderer is not { } renderer || _scene is not { } scene || _inbound is not { } state || _egress is not { } egress || state.NpcDialogRequested || _services.IsModalPanelOpen || _services.ChatPopupOpen)
+         {
+             return;
+         }
+diff --git a/src/OpenConquer.Client/UI/Hud/Rendering/ChatHudLayout.cs b/src/OpenConquer.Client/UI/Hud/Rendering/ChatHudLayout.cs
+index b9aecdb..37e8005 100644
+--- a/src/OpenConquer.Client/UI/Hud/Rendering/ChatHudLayout.cs
++++ b/src/OpenConquer.Client/UI/Hud/Rendering/ChatHudLayout.cs
+@@ -17,6 +17,7 @@ internal static class ChatHudLayout
+     internal static int OriginY(int height) => height - 71;
+     internal static ChatHudRect RecipientList => new(17, 6, 13, 14);
+     internal static ChatHudRect Recipient => new(41, 3, 93, 21);
++    internal static ChatHudRect AddRecipient => new(148, 5, 19, 15);
+     internal static ChatHudRect Log => new(670, 4, 43, 18);
+     internal static ChatHudRect Action => new(573, 5, 19, 15);
+     internal static ChatHudRect RecentMenu(int count) => new(RecipientList.X, -Math.Max(1, count) * MenuRowHeight, 150, Math.Max(1, count) * MenuRowHeight);
+diff --git a/src/OpenConquer.Client/UI/Hud/Rendering/MainHudChatArtwork.cs b/src/OpenConquer.Client/UI/Hud/Rendering/MainHudChatArtwork.cs
+index 633e91e..d034e14 100644
+--- a/src/OpenConquer.Client/UI/Hud/Rendering/MainHudChatArtwork.cs
++++ b/src/OpenConquer.Client/UI/Hud/Rendering/MainHudChatArtwork.cs
+@@ -9,7 +9,7 @@ namespace OpenConquer.Client.UI.Hud.Rendering;
+ // The local build embeds only reviewed original 5517 sprites; other builds use their content source.
+ internal sealed class MainHudChatArtwork
+ {
+-    internal static readonly string[] Names = ["DialogTalk1", "DialogTalk2", "DialogTalk3", "DialogTalk4", "TalkBtnH", "TalkBtnS", "TalkBtnD", "TalkBtnB", "TalkBtnF", "TalkBtnG", "TalkBtnSend", "TalkBtnClear", "TalkBtnList", "TalkBtnLog", "TalkBtnAct"];
++    internal static readonly string[] Names = ["DialogTalk1", "DialogTalk2", "DialogTalk3", "DialogTalk4", "TalkBtnH", "TalkBtnS", "TalkBtnD", "TalkBtnB", "TalkBtnF", "TalkBtnG", "TalkBtnSend", "TalkBtnClear", "TalkBtnList", "TalkBtnLog", "TalkBtnAct", "TalkBtnAdd1"];
+     internal Dictionary<string, RgbaImage> Images { get; } = new(StringComparer.Ordinal);
+ 
+     internal static MainHudChatArtwork Load(IClientContentSource source)
+@@ -35,7 +35,7 @@ internal sealed class MainHudChatArtwork
+                 {
+                     image = DdsImageLoader.Load(source, "data/main/" + name + ".dds", ContentLookupMode.LooseThenPackage, allowLegacyMissingLinearSize: true);
+                 }
+-                int expectedWidth = name.StartsWith("DialogTalk", StringComparison.Ordinal) ? 256 : name is "TalkBtnSend" or "TalkBtnList" or "TalkBtnAct" ? 32 : 64;
++                int expectedWidth = name.StartsWith("DialogTalk", StringComparison.Ordinal) ? 256 : name is "TalkBtnSend" or "TalkBtnList" or "TalkBtnAct" or "TalkBtnAdd1" ? 32 : 64;
+                 if (image.Width != expectedWidth || image.Height != 32)
+                 {
+                     throw new InvalidDataException("Unexpected 5517 chat sprite dimensions: " + name);
+@@ -116,6 +116,8 @@ internal sealed class MainHudChatArtworkRenderer : IDisposable
+         DrawButton(renderer, "TalkBtnLog", log.X, log.Y, log.Width, log.Height, y);
+         ChatHudRect action = ChatHudLayout.Action;
+         DrawButton(renderer, "TalkBtnAct", action.X, action.Y, action.Width, action.Height, y);
++        ChatHudRect add = ChatHudLayout.AddRecipient;
++        DrawButton(renderer, "TalkBtnAdd1", add.X, add.Y, add.Width, add.Height, y);
+     }
+ 
+     internal void DrawMenuIcon(OpenGLRenderer renderer, uint channel, int x, int y)

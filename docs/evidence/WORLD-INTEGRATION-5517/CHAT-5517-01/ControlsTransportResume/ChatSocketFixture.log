@@ -1,0 +1,15 @@
+PASS actual encrypted TCP Team peer delivery and outsider isolation
+PASS nonmember cannot send Team
+PASS concurrent encrypted delivery complete to Leader
+PASS concurrent encrypted delivery complete to Member
+PASS concurrent sends exclude outsider
+PASS stale socket and replacement excluded from old Team
+PASS direct stale session send rejected
+PASS replacement cannot inherit Team membership
+PASS handshake-incomplete recipient rejected
+PASS world-entry-incomplete recipient rejected
+PASS qualified World transport accepted
+PASS single World frame and no duplicate
+PASS dead World sender cannot broadcast
+PASS fixture sockets and registry released
+CHAT_TCP_FIXTURE_TOTAL 14 PASS
