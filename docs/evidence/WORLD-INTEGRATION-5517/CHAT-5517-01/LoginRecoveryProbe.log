@@ -1,0 +1,31 @@
+PASS synthetic account
+PASS password focus
+PASS synthetic masked input
+PASS first attempt credentials
+PASS draft masked after submission
+PASS loading focus reset retains draft
+PASS outside click retains draft
+PASS retry gets same draft
+PASS accepted login clears draft
+PASS account change clears
+PASS catalog or selection revision clears
+CLIENT TOTAL 11 PASS
+PASS partial header accepted
+PASS partial header no dispatch
+PASS partial payload accepted
+PASS partial payload no dispatch
+PASS coalesced completion accepted
+PASS two frames dispatched once
+PASS FIFO order
+PASS oversize rejected
+PASS failed buffer cannot resume
+PASS invalid footer rejected
+PASS bounded maximum frame accepted
+PASS invalid frames never dispatched
+PASS short writes completed in order
+SERVER TOTAL 13 PASS
+PARSER_PASS Start-LoginRecoveryServer.ps1
+PARSER_PASS Start-LoginRecovery5517.ps1
+PARSER_PASS Activate-LoginRecoveryServer.ps1
+PARSER_PASS Start-LoginRecoveryVerification.ps1
+SIGNED_REALM_READY sequence=1796921322 expires=2026-12-11T00:48:42.0000000+00:00

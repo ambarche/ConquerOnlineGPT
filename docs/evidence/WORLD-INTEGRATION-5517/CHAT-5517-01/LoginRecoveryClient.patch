@@ -1,0 +1,119 @@
+diff --git a/src/OpenConquer.Client/UI/Login/Credentials/LoginCredentialInput.cs b/src/OpenConquer.Client/UI/Login/Credentials/LoginCredentialInput.cs
+index df73012..8c3318c 100644
+--- a/src/OpenConquer.Client/UI/Login/Credentials/LoginCredentialInput.cs
++++ b/src/OpenConquer.Client/UI/Login/Credentials/LoginCredentialInput.cs
+@@ -21,6 +21,7 @@ internal sealed class LoginCredentialInput : ILoginTextEditor, IDisposable
+     private readonly LoginTextField _account = new(MaximumAccountLength, masked: false);
+     private readonly LoginTextField _password = new(MaximumPasswordLength, masked: true);
+     private LoginServerCatalog? _catalog;
++    private long _selectionRevision;
+     private int _revision;
+     private int _editRevision;
+     private int _contentRevision;
+@@ -56,12 +57,13 @@ internal sealed class LoginCredentialInput : ILoginTextEditor, IDisposable
+     {
+         ObjectDisposedException.ThrowIf(_disposed, this);
+         LoginServerCatalog catalog = _selection.Catalog;
+-        if (ReferenceEquals(_catalog, catalog))
++        if (ReferenceEquals(_catalog, catalog) && _selectionRevision == _selection.Revision)
+         {
+             return;
+         }
+ 
+         _catalog = catalog;
++        _selectionRevision = _selection.Revision;
+         ClearPassword();
+     }
+ 
+@@ -74,7 +76,6 @@ internal sealed class LoginCredentialInput : ILoginTextEditor, IDisposable
+         if (target == LoginCredentialFocus.None)
+         {
+             SetFocus(LoginCredentialFocus.None);
+-            ClearPassword();
+             return false;
+         }
+         bool sameField = target == Focus;
+@@ -206,7 +207,7 @@ internal sealed class LoginCredentialInput : ILoginTextEditor, IDisposable
+             accountName[index] = checked((byte)account[index]);
+         }
+         password = _password.Characters.ToArray();
+-        ClearPassword();
++        // The attempt owns and zeroes this copy. The masked editor retains the draft for retry.
+         return true;
+     }
+ 
+@@ -234,6 +235,8 @@ internal sealed class LoginCredentialInput : ILoginTextEditor, IDisposable
+         SetFocus(LoginCredentialFocus.None);
+     }
+ 
++    internal void ClearLoginPassword() => ClearPassword();
++
+     public void FocusLost()
+     {
+         if (_disposed)
+diff --git a/src/OpenConquer.Client/UI/Login/LoginScreen.cs b/src/OpenConquer.Client/UI/Login/LoginScreen.cs
+index 3a4d38e..c3d35ec 100644
+--- a/src/OpenConquer.Client/UI/Login/LoginScreen.cs
++++ b/src/OpenConquer.Client/UI/Login/LoginScreen.cs
+@@ -96,11 +96,18 @@ internal sealed class LoginScreen : IDisposable
+         AttemptStatus = feedback.Status;
+         if (feedback.Failure is { OpensErrorMovie: true } failure)
+         {
+-            ShowError(messages.Format(failure));
++            ShowError(messages.Format(failure), preserveLoginPassword: true);
++        }
++        else if (feedback.Status is LoginAttemptStatus.CharacterReceived or LoginAttemptStatus.CharacterCreation)
++        {
++            Credentials.ClearLoginPassword();
++            Credentials.StopEditingForLogin();
++            ResetOtherFocus();
+         }
+         else if (IsLoginPending)
+         {
+-            FocusLost();
++            Credentials.StopEditingForLogin();
++            ResetOtherFocus();
+         }
+     }
+ 
+@@ -633,9 +640,18 @@ internal sealed class LoginScreen : IDisposable
+         }
+     }
+ 
+-    private void ShowError(string text)
++    private void ShowError(string text, bool preserveLoginPassword = false)
+     {
+-        FocusLost();
++        if (preserveLoginPassword)
++        {
++            AwaitingLoginCommand = false;
++            Credentials.StopEditingForLogin();
++            ResetOtherFocus();
++        }
++        else
++        {
++            FocusLost();
++        }
+         Error.Show(text);
+         Play(LoginAudioCue.Error);
+     }
+diff --git a/src/OpenConquer.Client/ClientSession.cs b/src/OpenConquer.Client/ClientSession.cs
+index 1153851..9259344 100644
+--- a/src/OpenConquer.Client/ClientSession.cs
++++ b/src/OpenConquer.Client/ClientSession.cs
+@@ -92,6 +92,7 @@ internal sealed class ClientSession : IDisposable
+         _login.Update();
+         if (State == ClientState.Login && _login.Attempts.TryTakeAdmittedWorld(out GameServerHandshakeSession? game, out GameWorldEntrySnapshot? entry))
+         {
++            _login.Screen.Credentials.ClearLoginPassword();
+             AcceptWorld(game, entry);
+         }
+         _roles.ObserveClose();
+@@ -109,6 +110,7 @@ internal sealed class ClientSession : IDisposable
+         if (State == ClientState.Login && _roles.CanOpen && _login.Attempts.Status == LoginAttemptStatus.CharacterCreation
+             && _login.Attempts.TryTakeAcceptedGame(out GameServerHandshakeSession? accepted, out string account))
+         {
++            _login.Screen.Credentials.ClearLoginPassword();
+             State = ClientState.RoleCreation;
+             if (!_roles.TryOpen(accepted, account))
+             {

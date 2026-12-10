@@ -1,0 +1,161 @@
+diff --git a/Player.cs b/Player.cs
+index 71f8772..cb47ffc 100644
+--- a/Player.cs
++++ b/Player.cs
+@@ -3171,7 +3171,8 @@ namespace Albetros.Game
+                 else Cryptographer = DHKeySequence.HandleClientKeyPacket(PubKey, Cryptographer);
+                 TraceHandshake("dh_complete");
+                 Exchanging = false;
+-                UseThreading = !UsesNative5987Game;
++                // Stream cipher and world initialization require FIFO dispatch per connection.
++                UseThreading = false;
+             }
+             else 
+             {
+@@ -4237,12 +4238,8 @@ namespace Albetros.Game
+                 if (!Exchanging)
+                     Packets.WriteString("TQServer", toSend.Length - 8, toSend);
+                 int sentBytes;
+-                if (UsesNative5987Game) sentBytes = SendNativeWireOrdered(toSend);
+-                else
+-                {
+-                    lock (ActiveCipherSync) EncryptGame(toSend);
+-                    sentBytes = Client.Send(toSend);
+-                }
++                // Both game protocols require encryption and complete socket writes in one order.
++                sentBytes = SendNativeWireOrdered(toSend);
+                   if (UsesNative5987Game && !Exchanging)
+                   {
+                       int opcode = BitConverter.ToUInt16(packet, 2);
+@@ -4268,26 +4265,10 @@ namespace Albetros.Game
+                 {
+                     throw new Exception("SendBuffer overflow!");
+                 }
+-                if (UsesNative5987Game)
+-                {
+-                    if (length <= 0) return;
+-                    var nativeData = new byte[length];
+-                    Marshal.Copy(new IntPtr(packet), nativeData, 0, length);
+-                    SendNativeWireOrdered(nativeData);
+-                    return;
+-                }
+-                lock (SendBuffer)
+-                {
+-                    Marshal.Copy(new IntPtr(packet), SendBuffer, 0, length);
+-                    lock (ActiveCipherSync)
+-                    {
+-                        EncryptGame(SendBuffer);
+-                    }
+-                    //SocketAsyncEventArgs args = new SocketAsyncEventArgs();
+-                    //args.SetBuffer(SendBuffer, 0, SendBuffer.Length);
+-                    //Client.SendAsync(args);
+-                    Client.Send(SendBuffer, length, SocketFlags.None);
+-                }
++                if (length <= 0) return;
++                var wireData = new byte[length];
++                Marshal.Copy(new IntPtr(packet), wireData, 0, length);
++                SendNativeWireOrdered(wireData);
+             }
+             catch (Exception P) { Console.WriteLine("Disconnecting " + Name + " because: " + P); Disconnect(true); }
+         }
+diff --git a/PacketHandler.cs b/PacketHandler.cs
+index a7a4197..584d86d 100644
+--- a/PacketHandler.cs
++++ b/PacketHandler.cs
+@@ -14,6 +14,52 @@ using System.IO;
+ 
+ namespace Albetros.Game
+ {
++    // One bounded plaintext frame per ordered legacy TCP connection.
++    internal sealed class Legacy5517FrameBuffer
++    {
++        private readonly byte[] buffer = new byte[1032];
++        private int count;
++        private int needed = 4;
++        private bool failed;
++        private static readonly byte[] signature = Encoding.ASCII.GetBytes("TQClient");
++
++        internal bool Push(byte[] bytes, Action<byte[]> dispatch)
++        {
++            if (failed || bytes == null || dispatch == null) return false;
++            int offset = 0;
++            while (offset < bytes.Length)
++            {
++                int take = Math.Min(needed - count, bytes.Length - offset);
++                Buffer.BlockCopy(bytes, offset, buffer, count, take);
++                count += take;
++                offset += take;
++                if (count != needed) continue;
++                if (needed == 4)
++                {
++                    int length = buffer[0] | (buffer[1] << 8);
++                    if (length < 4 || length > 1024) return Reject();
++                    needed = length + 8;
++                    continue;
++                }
++                for (int i = 0; i < signature.Length; i++)
++                    if (buffer[needed - 8 + i] != signature[i]) return Reject();
++                byte[] frame = new byte[needed];
++                Buffer.BlockCopy(buffer, 0, frame, 0, needed);
++                count = 0;
++                needed = 4;
++                dispatch(frame);
++            }
++            return true;
++        }
++
++        private bool Reject()
++        {
++            failed = true;
++            count = 0;
++            return false;
++        }
++    }
++
+     public class PacketHandler
+     {
+         public static List<uint> New_Role = new List<uint>();
+@@ -591,8 +637,25 @@ namespace Albetros.Game
+         {
+             user = _user;
+         }
++        private Legacy5517FrameBuffer legacy5517Frames;
++
+         public void Split(byte[] packet)
+         {
++            if (user != null && !user.UsesNative5987Game)
++            {
++                if (legacy5517Frames == null) legacy5517Frames = new Legacy5517FrameBuffer();
++                if (!legacy5517Frames.Push(packet, frame =>
++                {
++                    if (!user.CanAcceptSessionInput()) return;
++                    Packets.WriteString("TQServer", frame.Length - 8, frame);
++                    Handle(frame);
++                }))
++                {
++                    user.TraceHandshake("legacy_frame_rejected");
++                    user.Client.Close();
++                }
++                return;
++            }
+             if (packet == null)
+                 return;
+             if (user == null)
+diff --git a/Program.IsolatedLoopback5517.cs b/Program.IsolatedLoopback5517.cs
+index 92ca4fb..3ac9297 100644
+--- a/Program.IsolatedLoopback5517.cs
++++ b/Program.IsolatedLoopback5517.cs
+@@ -30,11 +30,11 @@ partial class Program {
+  static string Dir(string role){return Path.Combine(Runtime,"Albetros."+role,@"bin\Debug");}
+  static void RequireHash(string p,string expected){if(!File.Exists(p)||FileHash(p)!=expected)throw new InvalidOperationException("Missing or unexpected file: "+p);}
+  static void VerifyFiles(){
+-  RequireHash(Path.Combine(Dir("Game"),"Albetros.Game.exe"),"733A23246A527E07F61198D3C85892076D1C9E178B8E20CB8981A8BE313BD6D4");
++  RequireHash(Path.Combine(Dir("Game"),"Albetros.Game.exe"),"4744A997D80358F49ECAD9984D4E641B7846341146109A358BA07B3B61BB57EA");
+   RequireHash(Path.Combine(Dir("Game"),"Albetros.Core.dll"),"F3E0F75A7BAD40DBB935D43A46EF7BDE55872AFBAFEA15249B7631441B485D37");
+   RequireHash(Path.Combine(Dir("Game"),"Albetros.Encryption.dll"),"1D628CEC8CB2D08B7623A8F0D330B67097CA1DA573D283F24E718DF80E1752F7");
+   RequireHash(Path.Combine(Dir("Login"),"Albetros.Login.exe"),"46DA7F8C77CC34FC567BCBDAC8F1E141046D6A508DD101C28E91D78611E37D2E");
+-  RequireHash(Path.Combine(Dir("Login"),"Albetros.Game.exe"),"733A23246A527E07F61198D3C85892076D1C9E178B8E20CB8981A8BE313BD6D4");
++  RequireHash(Path.Combine(Dir("Login"),"Albetros.Game.exe"),"4744A997D80358F49ECAD9984D4E641B7846341146109A358BA07B3B61BB57EA");
+   RequireHash(Path.Combine(Dir("Login"),"Albetros.Core.dll"),"F3E0F75A7BAD40DBB935D43A46EF7BDE55872AFBAFEA15249B7631441B485D37");
+   RequireHash(Path.Combine(Dir("Login"),"Albetros.Encryption.dll"),"1D628CEC8CB2D08B7623A8F0D330B67097CA1DA573D283F24E718DF80E1752F7");
+   RequireHash(Path.Combine(Dir("Game"),"MySqlHandler.dll"),"4D483035F7816D052B780C31537F2CBF327F3941AC86410C7FE7399BDD63F167");
