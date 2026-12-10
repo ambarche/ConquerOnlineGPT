@@ -1,29 +1,21 @@
-# Classic Evolution — staged progression proposal
+# Classic Evolution — approved staged progression
 
-Updated 2026-11-16. Status: stage values and content are **PROPOSED**; community-
-progress/readiness governance is a **CONFIRMED direction**. D-070 confirms the
-initial envelope +9/-5 and later staged progression to +12/-7. Max two Reborn
-unchanged. Exact intermediate rows, targets and content bundles require approval;
-existing runtime caps have not been migrated.
+Updated 2026-12-10. D-111/D-112 confirm the following eight cap/Reborn rows; D-114 confirms mandatory readiness categories. These are approved design limits, not runtime activation. Exact thresholds, content bundles, rewards and implementation qualification remain open. D-002 eligibility and D-072 legal Minus sources are unchanged.
 
-## Proposed stage envelope
+## Approved stage envelope
 
 | Stage | Plus availability | Minus availability | Reborn availability | Status |
 | --- | ---: | ---: | --- | --- |
-| 1 — Classic Start | +5 | -1 | No Reborn | PROPOSED |
-| 2 — Rebirth | +6 | -1 | First Reborn | PROPOSED |
-| 3 — Mastery | +7 | -3 | First Reborn | PROPOSED |
-| 4 — Evolution | +8 | -3 | Second Reborn | PROPOSED |
-| 5 — Current Classic Cap | +9 | -5 | Second Reborn | PROPOSED |
+| 1 — Classic Start | +5 | -1 | No Reborn | CONFIRMED |
+| 2 — Rebirth | +6 | -1 | First Reborn | CONFIRMED |
+| 3 — Mastery | +7 | -3 | First Reborn | CONFIRMED |
+| 4 — Evolution | +8 | -3 | Second Reborn | CONFIRMED |
+| 5 — Current Classic Cap | +9 | -5 | Second Reborn | CONFIRMED |
+| 6 | +10 | -5 | Second Reborn | CONFIRMED |
+| 7 | +11 | -5 | Second Reborn | CONFIRMED |
+| 8 | +12 | -7 | Second Reborn | CONFIRMED |
 
-### Later extension — CONFIRMED scope / exact rows UNDER REVIEW
-
-After Stage 5, unlock +10, then +11, then +12 in separate readiness-gated steps.
-Minus tiers are exactly -1, -3, -5 and -7 (D-072); there is no -6.
-After the initial -5 envelope, only -7 is a further Minus unlock.
-The exact association of -7 with a later Plus stage is not approved. Absolute future ceiling: +12/-7. No additional Reborn is implied.
-The original five rows above remain the previous proposal, not an approved
-numeric activation schedule.
+Stage 5 ends the initial envelope; Stage 8 is the approved absolute ceiling. No third Reborn, no -2/-4/-6, no -7 hunting. Reborn availability does not remove individual eligibility requirements. No runtime cap changes or Stage activation from this approval.
 
 D-071: Plus Stone event reward tiers may change through approved, versioned
 stage-aware configuration. Initial +1 Stone is an example only. No stone
@@ -37,12 +29,10 @@ materials. Existing characters/items remain; no routine wipe accompanies a stage
 ## Activation governance — CONFIRMED direction
 
 Use community progress plus published readiness evidence, not a mandatory fixed
-calendar interval. A stage may unlock as soon as every later-approved gate is
-satisfied. Every activation requires a balance review and a public overview of
-community and individual progress. The exact gates and review mechanism remain
-`UNDER REVIEW`.
+calendar interval. A stage may unlock only after every mandatory readiness gate is satisfied and the Owner explicitly approves activation (D-083/D-114). Every activation requires a balance review and a public overview of
+community and individual progress. The six mandatory readiness categories are CONFIRMED; exact thresholds, evidence format and emergency containment remain `UNDER REVIEW`.
 
-### Proposed readiness checklist — UNDER REVIEW
+### Mandatory readiness categories — CONFIRMED; numerical thresholds UNDER REVIEW
 
 1. Stability thresholds are met: crash/error budget, no unresolved duplication
    exploit and successful backup/restore rehearsal.
@@ -57,14 +47,13 @@ community and individual progress. The exact gates and review mechanism remain
 6. Operators publish the required community/individual progress overview plus
    the supporting evidence, approval and activation window before the change.
 
-Exact thresholds, telemetry bands, publication details and review authority are
-`UNDER REVIEW`. An observation window may be proposed as evidence, but cannot
+Exact thresholds, telemetry bands and publication details are `UNDER REVIEW`. Owner activation authority is CONFIRMED. An observation window may be proposed as evidence, but cannot
 silently become a mandatory calendar lock. This model avoids arbitrary operator
 unlocks and top-guild rush control without forcing a fixed schedule.
 
 ## Candidate content bundles
 
-These are prioritization proposals, not approved content specifications.
+D-116 approves stage-based allocation using verified dependencies and economy modeling. These example bundles are still proposals, not approved content specifications; original content first (D-095).
 
 | Stage | Progression purpose | Candidate quests/zones | Candidate Boss/PvE | Candidate PvP/Guild |
 | --- | --- | --- | --- | --- |
@@ -80,13 +69,13 @@ controls, dependencies and rollback/migration behavior before approval.
 ## Time-to-progress model
 
 No numeric drop rate or expected week count is approved. Balance work will use
-three analysis cohorts—not entitlements—to expose unreasonable grind:
+three analysis cohorts—not entitlements or mandatory playtime—to expose unreasonable grind (D-121; adjust using real tests):
 
 | Cohort | Analysis input | Purpose |
 | --- | --- | --- |
-| Casual | Owner-approved weekly-hour band | Ensure progress without 10-hour days |
-| Regular | Owner-approved median weekly-hour band | Primary economy/progression target |
-| High activity | Owner-approved upper sustainable band | Detect rush and market dominance risks |
+| Casual | 5–10 hours/week (simulation input) | Ensure progress without 10-hour days |
+| Regular | 10–20 hours/week (simulation input) | Primary economy/progression target |
+| High activity | 20–35 hours/week (simulation input) | Detect rush and market dominance risks |
 
 For each upgrade step, calculate:
 
@@ -102,24 +91,22 @@ Publish median, 25th/75th percentile and worst reasonable path for each cohort.
 ## Anti-rush and catch-up principles
 
 - Stage caps are enforced server-side at every upgrade/reward/admin entry point.
-- A catch-up system improves access to prior-stage materials or quests; it does
+- D-115 confirms a catch-up system that improves access to prior-stage materials or quests; it does
   not hand out current best-in-slot gear or bypass Reborn requirements.
-- Daily/weekly systems use accumulation/rested allowances where suitable so missed
-  days are not permanently lost and 10-hour daily play is not mandatory.
+- Daily/weekly systems may use approved accumulation/rested allowances where appropriate, but D-124 expressly prohibits Auto Hunt wallet rollover. No mandatory 10-hour daily play.
 - First-kill and rank rewards favor prestige/cosmetics over permanent combat power.
 - Guild objectives have per-account contribution and collusion/alt controls.
 - Stage 5 ends the initial +9/-5 envelope, not the full progression. D-070
   permits sequential later unlocks through +12/-7. Keep locked values inaccessible
   until their explicit readiness-gated activation; no all-at-once unlock.
 
-## Decisions required
+## Remaining decisions and activation gates
 
-1. Approve or revise the five cap/Reborn rows.
-2. Define the community, stability, balance, economy and content readiness gates,
-   publication format and approval authority; no mandatory fixed interval.
-3. Choose the three weekly-hour analysis bands and desired median weeks per tier.
-4. Decide whether stage activation is permanent globally or seasonally replayed
-   only through separate cosmetic/ranking tracks. Recommendation: permanent global
-   progression with non-power seasonal competition.
-5. Approve one small content bundle per stage before implementation.
-6. Approve exact later-stage Minus association and activation gates for the confirmed +10/+11/+12 and -7 scope.
+- Exact measurable readiness thresholds, evidence format and rollback/containment behavior; Owner activation remains required for each Stage.
+- Economy rates, median weeks per tier and approved reward/upgrade budgets after simulation. Cohort bands are approved test inputs, not final targets.
+- Specific content bundles for each Stage, exact entry requirements and rewards (D-116); verify original content first.
+- Catch-up limits/bonus values, composition overflow limits, and refinery stage eligibility/effects/costs.
+- Permanent global progression is CONFIRMED (D-113); only seasonal rankings and competition scores reset. Never reset Characters or Items.
+- Implementation must pass stage enforcement, persistence, concurrency, security, client and recovery acceptance before any activation. Existing runtime remains unchanged.
+
+Historical note: the 2026-11-16 proposal is preserved in Git history; exact rows and association of -7 were approved by Owner checklist II on 2026-12-10.
