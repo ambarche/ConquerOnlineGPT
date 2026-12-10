@@ -138,8 +138,7 @@ routine startup uses least-privilege runtime authorization, not repeated root en
 Acceptance includes clean installation on a second machine, endpoint reconfiguration
 without recompilation, remote client login from another network, and restored character
 continuity. Ambaroski and the isolated link-local endpoint are test-only.
-This clarifies D-062; it does not authorize public exposure, security bypass, a new
-implementation phase or premature Main deployment.
+This clarifies D-062; it does not authorize public exposure, security bypass or premature Main deployment. Development of approved systems is authorized separately by D-103.
 
 All player-facing release text remains English. This is a future release gate,
 not authorization to implement an installer, launcher or Server Manager during
@@ -151,8 +150,7 @@ files required by the installed client version. The Game Server must validate
 the client version and block both login and reconnect when a mandatory patch is
 missing. The player receives an English update message instructing them to
 restart the Launcher. Every patch must pass isolated validation before public
-distribution. This requirement does not authorize Launcher/Patch implementation
-during endpoint research.
+distribution. Historical endpoint-research-only restrictions do not prevent approved Launcher/Patch development under D-103; trust and release gates remain.
 
 ## Gameplay rules — CONFIRMED
 
