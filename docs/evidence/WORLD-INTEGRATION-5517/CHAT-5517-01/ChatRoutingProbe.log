@@ -1,0 +1,20 @@
+PASS eight menu rows in explicit order
+PASS unique channel IDs
+PASS World selectable
+PASS unverified routes not selectable
+PASS unknown channel disabled
+PASS World message resolves
+PASS Clan route rejected
+PASS Service route rejected
+PASS menu fits both logical resolutions
+CLIENT TOTAL 9 PASS
+PASS case-insensitive self rejection predicate
+PASS different character predicate
+PASS missing character reply
+PASS offline character reply
+PASS database unavailable distinct from missing
+SERVER TOTAL 5 PASS
+PARSER_PASS Start-ChatRoutingServer.ps1
+PARSER_PASS Start-ChatRouting5517.ps1
+PARSER_PASS Activate-ChatRoutingServer.ps1
+PARSER_PASS Start-ChatRoutingVerification.ps1

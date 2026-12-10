@@ -1,0 +1,167 @@
+diff --git a/src/OpenConquer.Client/World/WorldServicesView.cs b/src/OpenConquer.Client/World/WorldServicesView.cs
+index 1680ed0..d3320fc 100644
+--- a/src/OpenConquer.Client/World/WorldServicesView.cs
++++ b/src/OpenConquer.Client/World/WorldServicesView.cs
+@@ -18,6 +18,15 @@ internal sealed class WorldServicesView
+     private string _chat = "";
+     private bool _typing;
+     private bool _recipientFocus;
++    private bool _channelMenuOpen;
++    private static readonly (uint Channel, string Name, bool Enabled)[] s_channels = [
++        (2000, "Talk", true), (2001, "Whisper", true), (2003, "Team", true),
++        (2004, "Guild", true), (2006, "Clan", false), (2009, "Friend", true),
++        (2021, "World", true), (2014, "Service", false)];
++    internal static bool IsChannelEnabled(uint channel) => s_channels.Any(option => option.Channel == channel && option.Enabled);
++    private const int ChannelRowHeight = 22;
++    private const int ChannelMenuWidth = 160;
++    private static int ChannelMenuTop(int height) => MainHudChatArtworkRenderer.OriginY(height) - s_channels.Length * ChannelRowHeight;
+     private string _recipient = "";
+     private uint _channel = GameWorldServicesPackets.Talk;
+     private string _chatNotice = "";
+@@ -32,6 +41,7 @@ internal sealed class WorldServicesView
+         _typing = false;
+         _chat = "";
+         _recipientFocus = false;
++        _channelMenuOpen = false;
+         _chatNotice = "";
+         _rows.Clear();
+         _page = 0;
+@@ -39,6 +49,11 @@ internal sealed class WorldServicesView
+ 
+     internal bool Key(DesktopKeyEvent key, WorldInboundState state, WorldFrameEgress egress)
+     {
++        if (_channelMenuOpen && key.Key == DesktopKey.Escape)
++        {
++            _channelMenuOpen = false;
++            return true;
++        }
+         if (_typing)
+         {
+             if (key.Key == DesktopKey.Escape)
+@@ -149,10 +164,16 @@ internal sealed class WorldServicesView
+         {
+             return;
+         }
++        if (channel == GameWorldServicesPackets.Whisper && string.Equals(recipient, state.HeroName, StringComparison.OrdinalIgnoreCase))
++        {
++            _chatNotice = "You cannot whisper to yourself.";
++            Console.Error.WriteLine("CCE_CHAT self_rejected");
++            return;
++        }
+         if (egress.TryQueueChat(GameWorldServicesPackets.ChatRequest(channel, state.HeroName, recipient, words)))
+         {
+             Console.Error.WriteLine(FormattableString.Invariant($"CCE_CHAT queued channel={channel} length={words.Length}"));
+-            if (channel != GameWorldServicesPackets.Whisper || !string.Equals(recipient, state.HeroName, StringComparison.OrdinalIgnoreCase))
++            if (channel != GameWorldServicesPackets.Whisper && channel != GameWorldServicesPackets.World)
+             {
+                 state.AddChat(new GameWorldChat(channel, state.HeroName, recipient, words));
+             }
+@@ -200,6 +221,11 @@ internal sealed class WorldServicesView
+                 return false;
+             }
+         }
++        if (!IsChannelEnabled(channel))
++        {
++            notice = "This chat channel is not available yet.";
++            return false;
++        }
+         if (words.Length == 0 || words.StartsWith('/'))
+         {
+             notice = "Enter a chat message.";
+@@ -221,6 +247,32 @@ internal sealed class WorldServicesView
+         }
+         int localX = x - MainHudChatArtworkRenderer.OriginX;
+         int localY = y - MainHudChatArtworkRenderer.OriginY(height);
++        if (_channelMenuOpen)
++        {
++            int menuY = y - ChannelMenuTop(height);
++            if (localX >= 172 && localX < 172 + ChannelMenuWidth && menuY >= 0 && menuY < s_channels.Length * ChannelRowHeight)
++            {
++                (uint channel, string name, bool enabled) = s_channels[menuY / ChannelRowHeight];
++                if (enabled)
++                {
++                    _channel = channel;
++                    _recipientFocus = channel == GameWorldServicesPackets.Whisper;
++                    _typing = true;
++                    _chatNotice = "";
++                }
++                else
++                {
++                    _chatNotice = name + " chat is not available yet.";
++                }
++                _channelMenuOpen = false;
++                return true;
++            }
++            _channelMenuOpen = false;
++            if (localX is >= 172 and < 218 && localY is >= 0 and < 26)
++            {
++                return true;
++            }
++        }
+         if (localY < 0 || localY >= 26 || localX < 0 || localX >= 720)
+         {
+             return false;
+@@ -233,17 +285,7 @@ internal sealed class WorldServicesView
+         }
+         else if (localX is >= 172 and < 218)
+         {
+-            _channel = _channel switch
+-            {
+-                GameWorldServicesPackets.Talk => GameWorldServicesPackets.Whisper,
+-                GameWorldServicesPackets.Whisper => GameWorldServicesPackets.Team,
+-                GameWorldServicesPackets.Team => GameWorldServicesPackets.Guild,
+-                GameWorldServicesPackets.Guild => GameWorldServicesPackets.Friend,
+-                _ => GameWorldServicesPackets.Talk
+-            };
+-            _recipientFocus = _channel == GameWorldServicesPackets.Whisper;
+-            _typing = true;
+-            _chatNotice = "";
++            _channelMenuOpen = true;
+         }
+         else if (localX is >= 230 and < 557)
+         {
+@@ -299,8 +341,11 @@ internal sealed class WorldServicesView
+                 2001 => "Whisper",
+                 2003 => "Team",
+                 2004 => "Guild",
++                2006 => "Clan",
+                 2009 => "Friend",
+-                2011 => "System",
++                2005 or 2011 => "System",
++                2014 => "Service",
++                2021 => "World",
+                 _ => "Chat"
+             };
+             hud.DrawChatText(renderer, $"[{name}] {message.Sender}: {message.Text}", 10, chatY, 650);
+@@ -314,10 +359,31 @@ internal sealed class WorldServicesView
+             string recipient = _channel == GameWorldServicesPackets.Whisper ? _recipient : "ALLUSERS";
+             hud.DrawChatText(renderer, recipient + (_typing && _recipientFocus ? "|" : ""), x + 41, inputY, 90);
+             hud.DrawChatText(renderer, _chat + (_typing && !_recipientFocus ? "|" : ""), x + 230, inputY, 320, tail: true);
++            if (_channel == GameWorldServicesPackets.World)
++            {
++                renderer.DrawSolidRectangle(x + 172, inputY - 1, 46, 19, new SpriteColor(18, 34, 45, 255));
++                hud.DrawChatText(renderer, "World", x + 175, inputY, 43);
++            }
+             if (_chatNotice.Length > 0)
+             {
+                 hud.DrawChatText(renderer, _chatNotice, 10, height - 160, 650);
+             }
++            if (_channelMenuOpen)
++            {
++                int menuX = x + 172;
++                int menuY = ChannelMenuTop(height);
++                renderer.DrawSolidRectangle(menuX, menuY, ChannelMenuWidth, s_channels.Length * ChannelRowHeight, new SpriteColor(17, 27, 35, 250));
++                for (int i = 0; i < s_channels.Length; i++)
++                {
++                    (uint channel, string name, bool enabled) = s_channels[i];
++                    int rowY = menuY + i * ChannelRowHeight;
++                    if (channel == _channel)
++                    {
++                        renderer.DrawSolidRectangle(menuX + 1, rowY + 1, ChannelMenuWidth - 2, ChannelRowHeight - 2, new SpriteColor(65, 66, 40, 255));
++                    }
++                    hud.DrawChatText(renderer, (channel == _channel ? "> " : "  ") + name + (enabled ? "" : " (unavailable)"), menuX + 5, rowY + 3, ChannelMenuWidth - 10);
++                }
++            }
+         }
+         else if (_typing)
+         {

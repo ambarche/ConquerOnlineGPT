@@ -1,0 +1,161 @@
+diff --git a/PacketHandler.cs b/PacketHandler.cs
+index 7945168..a7a4197 100644
+--- a/PacketHandler.cs
++++ b/PacketHandler.cs
+@@ -121,6 +121,64 @@ namespace Albetros.Game
+             SendNativeWhisperReply(NativeWhisperReply(false, false, exists));
+         }
+ 
++        private bool legacyWhisperSeen;
++        private uint lastLegacyWhisper;
++        private bool legacyWorldSeen;
++        private uint lastLegacyWorld;
++
++        internal static bool LegacyWhisperSelf(string sender, string recipient)
++        {
++            return String.Equals(sender, recipient, StringComparison.OrdinalIgnoreCase);
++        }
++
++        private void ReplyLegacyChat(string message)
++        {
++            user.TrySendLegacyChat(new TalkPacket("SYSTEM", user.Name, message, String.Empty, 0x00ff0000u, ChatType.System));
++        }
++
++        private void HandleLegacyWhisper(TalkPacket received)
++        {
++            if (!user.FinishedLogin || !user.CanAcceptSessionInput() || user.Client == null || !user.Client.Connected) return;
++            uint now = Native.timeGetTime();
++            if (!NativeWhisperIntervalAllowed(legacyWhisperSeen, now, lastLegacyWhisper)) return;
++            legacyWhisperSeen = true;
++            lastLegacyWhisper = now;
++            string name = received.Hearer;
++            if (!NativeWhisperNameAllowed(name) || String.IsNullOrWhiteSpace(received.Words)) return;
++            if (LegacyWhisperSelf(user.Name, name))
++            {
++                ReplyLegacyChat("You cannot whisper to yourself.");
++                Console.WriteLine("CCE_WHISPER result=self");
++                return;
++            }
++            received.Speaker = user.Name;
++            foreach (Player role in Kernel.Clients.Values)
++            {
++                Player registered;
++                if (role == null || role.UID == user.UID || !String.Equals(role.Name, name, StringComparison.OrdinalIgnoreCase) ||
++                    !role.FinishedLogin || !role.CanAcceptSessionInput() || role.Client == null || !role.Client.Connected ||
++                    !Kernel.Clients.TryGetValue(role.UID, out registered) || !Object.ReferenceEquals(role, registered)) continue;
++                received.Hearer = role.Name;
++                received.HearerLookface = role.Mesh;
++                received.SpeakerLookface = user.Mesh;
++                bool sent = role.UsesNative5987Game ? role.TrySendNativeWhisperDelivery(received) : role.TrySendLegacyChat(received);
++                if (!sent)
++                {
++                    ReplyLegacyChat("Player status is temporarily unavailable.");
++                    Console.WriteLine("CCE_WHISPER result=transport_failed");
++                    return;
++                }
++                try { Database.LogChat(received); }
++                catch (Exception ex) { Kernel.WriteLine("Whisper chat log failure: {0}", ex.GetType().Name); }
++                user.TrySendLegacyChat(received);
++                Console.WriteLine("CCE_WHISPER result=transport_complete");
++                return;
++            }
++            bool? exists = Database.NativeWhisperCharacterExists(name);
++            ReplyLegacyChat(NativeWhisperReply(false, false, exists));
++            Console.WriteLine("CCE_WHISPER result={0}", !exists.HasValue ? "unavailable" : exists.Value ? "offline" : "missing");
++        }
++
+         private uint lastNativePing;
+         private bool nativePingSeen;
+         private bool nativeJumpSeen;
+@@ -764,6 +822,11 @@ namespace Albetros.Game
+                                     }
+                                 }
+ 
++                                if (!user.UsesNative5987Game && received.Type == ChatType.Whisper)
++                                {
++                                    HandleLegacyWhisper(received);
++                                    break;
++                                }
+                                 if (user.Health == 0 && received.Type != ChatType.Team) // ghost
+                                 {
+                                     received.Type = ChatType.Ghost;
+@@ -780,8 +843,21 @@ namespace Albetros.Game
+                                         }
+                                     case ChatType.World:
+                                         {
+-                                            Kernel.SendToServer(received, user);
+-                                            Kernel.SendIrcMessage("#HellmouthRevival", "{0}: {1}", received.Speaker, received.Words);
++                                            if (!user.UsesNative5987Game)
++                                            {
++                                                if (!user.FinishedLogin || !user.CanAcceptSessionInput()) break;
++                                                uint worldNow = Native.timeGetTime();
++                                                if (legacyWorldSeen && unchecked(worldNow - lastLegacyWorld) < 15000) break;
++                                                legacyWorldSeen = true;
++                                                lastLegacyWorld = worldNow;
++                                                received.Speaker = user.Name;
++                                                Kernel.SendToServer(received);
++                                            }
++                                            else
++                                            {
++                                                Kernel.SendToServer(received, user);
++                                                Kernel.SendIrcMessage("#HellmouthRevival", "{0}: {1}", received.Speaker, received.Words);
++                                            }
+                                             user.NextWorldMsg = Native.timeGetTime().AddSeconds(15);
+                                             Database.LogChat(received);
+                                             break;
+@@ -798,16 +874,7 @@ namespace Albetros.Game
+                                                 break;
+                                             }
+ 
+-                                            foreach (Player role in Kernel.Clients.Values)
+-                                                if (role != null && String.Equals(role.Name, received.Hearer, StringComparison.OrdinalIgnoreCase) && !String.IsNullOrEmpty(received.Hearer))
+-                                                {
+-                                                    received.HearerLookface = role.Mesh;
+-                                                    received.SpeakerLookface = user.Mesh;
+-                                                    Database.LogChat(received);
+-                                                    role.Send(received);
+-
+-                                                    break;
+-                                                }
++                                            HandleLegacyWhisper(received);
+ 
+                                             break;
+                                         }
+diff --git a/Player.cs b/Player.cs
+index 2331134..71f8772 100644
+--- a/Player.cs
++++ b/Player.cs
+@@ -4132,6 +4132,15 @@ namespace Albetros.Game
+             return TrySendNativeGameplayChat(reply, true);
+         }
+ 
++        internal bool TrySendLegacyChat(TalkPacket message)
++        {
++            var client = Client;
++            if (UsesNative5987Game || Exchanging || !FinishedLogin || client == null || !client.Connected ||
++                !OwnsSession() || !CanAcceptSessionInput()) return false;
++            if (message.Type != ChatType.Whisper && message.Type != ChatType.System) return false;
++            return SendWire(message);
++        }
++
+         public override void Send(byte[] packet)
+         {
+             if (UsesNative5987Game && !Exchanging && packet != null && packet.Length >= 4)
+diff --git a/Program.IsolatedLoopback5517.cs b/Program.IsolatedLoopback5517.cs
+index 4ec1bed..92ca4fb 100644
+--- a/Program.IsolatedLoopback5517.cs
++++ b/Program.IsolatedLoopback5517.cs
+@@ -30,11 +30,11 @@ partial class Program {
+  static string Dir(string role){return Path.Combine(Runtime,"Albetros."+role,@"bin\Debug");}
+  static void RequireHash(string p,string expected){if(!File.Exists(p)||FileHash(p)!=expected)throw new InvalidOperationException("Missing or unexpected file: "+p);}
+  static void VerifyFiles(){
+-  RequireHash(Path.Combine(Dir("Game"),"Albetros.Game.exe"),"109FC8CCC919B1071714FEF005BB1051D0D243BF01B05982A46AB15DCC8622A7");
++  RequireHash(Path.Combine(Dir("Game"),"Albetros.Game.exe"),"733A23246A527E07F61198D3C85892076D1C9E178B8E20CB8981A8BE313BD6D4");
+   RequireHash(Path.Combine(Dir("Game"),"Albetros.Core.dll"),"F3E0F75A7BAD40DBB935D43A46EF7BDE55872AFBAFEA15249B7631441B485D37");
+   RequireHash(Path.Combine(Dir("Game"),"Albetros.Encryption.dll"),"1D628CEC8CB2D08B7623A8F0D330B67097CA1DA573D283F24E718DF80E1752F7");
+   RequireHash(Path.Combine(Dir("Login"),"Albetros.Login.exe"),"46DA7F8C77CC34FC567BCBDAC8F1E141046D6A508DD101C28E91D78611E37D2E");
+-  RequireHash(Path.Combine(Dir("Login"),"Albetros.Game.exe"),"109FC8CCC919B1071714FEF005BB1051D0D243BF01B05982A46AB15DCC8622A7");
++  RequireHash(Path.Combine(Dir("Login"),"Albetros.Game.exe"),"733A23246A527E07F61198D3C85892076D1C9E178B8E20CB8981A8BE313BD6D4");
+   RequireHash(Path.Combine(Dir("Login"),"Albetros.Core.dll"),"F3E0F75A7BAD40DBB935D43A46EF7BDE55872AFBAFEA15249B7631441B485D37");
+   RequireHash(Path.Combine(Dir("Login"),"Albetros.Encryption.dll"),"1D628CEC8CB2D08B7623A8F0D330B67097CA1DA573D283F24E718DF80E1752F7");
+   RequireHash(Path.Combine(Dir("Game"),"MySqlHandler.dll"),"4D483035F7816D052B780C31537F2CBF327F3941AC86410C7FE7399BDD63F167");
