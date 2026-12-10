@@ -1,0 +1,714 @@
+diff --git a/Source/src/OpenConquer.Client/World/WorldInboundState.cs b/Source/src/OpenConquer.Client/World/WorldInboundState.cs
+index 7d0a423..1a5cdd8 100644
+--- a/Source/src/OpenConquer.Client/World/WorldInboundState.cs
++++ b/Source/src/OpenConquer.Client/World/WorldInboundState.cs
+@@ -46,7 +46,7 @@ internal sealed class WorldInboundState : IGameWorldPacketHandler
+                 ApplyEntryPosition(world);
+             }
+ 
+-            GameWorldPacketDispatcher.Dispatch(world.HydrationPackets[index], this);
++            Apply(world.HydrationPackets[index]);
+         }
+ 
+         if (enteredAt == world.HydrationPackets.Count)
+@@ -72,6 +72,7 @@ internal sealed class WorldInboundState : IGameWorldPacketHandler
+         get; private set;
+     }
+     internal Dictionary<uint, GameWeaponProficiency> Proficiencies { get; } = new();
++    internal ClientFamilyState Family { get; } = new();
+     internal Queue<GameWorldChat> ChatHistory { get; } = new();
+ 
+     internal void AddChat(GameWorldChat chat)
+@@ -140,6 +141,11 @@ internal sealed class WorldInboundState : IGameWorldPacketHandler
+ 
+     internal bool Apply(ReadOnlyMemory<byte> packet)
+     {
++        if (packet.Length >= 4 && System.Buffers.Binary.BinaryPrimitives.ReadUInt16LittleEndian(packet.Span[2..]) == 1312)
++        {
++            return Family.Apply(packet.Span, HeroId, HeroName);
++        }
++
+         return GameWorldPacketDispatcher.Dispatch(packet.Span, this);
+     }
+ 
+diff --git a/Source/src/OpenConquer.Client/World/WorldServicesView.cs b/Source/src/OpenConquer.Client/World/WorldServicesView.cs
+index 2963405..9a137bf 100644
+--- a/Source/src/OpenConquer.Client/World/WorldServicesView.cs
++++ b/Source/src/OpenConquer.Client/World/WorldServicesView.cs
+@@ -11,9 +11,20 @@ internal sealed class WorldServicesView
+ {
+     private enum Panel
+     {
+-        None, Inventory, Equipment, Stats, Proficiencies
++        None, Inventory, Equipment, Stats, Proficiencies, Family
+     }
+     private Panel _panel;
++    private readonly FamilyPanelView _familyView = new();
++
++    internal void OpenFamily(WorldInboundState state, WorldFrameEgress egress)
++    {
++        DismissChatPopup();
++        ReleaseChatPointer();
++        _typing = false;
++        _recipientFocus = false;
++        _panel = Panel.Family;
++        _familyView.Open(state, egress);
++    }
+     private readonly List<(uint Id, uint Parameter, uint Action, int Y)> _rows = [];
+     private string _chat = "";
+     private bool _typing;
+@@ -128,6 +139,7 @@ internal sealed class WorldServicesView
+     internal bool IsModalPanelOpen => _panel != Panel.None;
+     internal void Close()
+     {
++        _familyView.Reset();
+         _panel = Panel.None;
+         _typing = false;
+         _chat = "";
+@@ -143,6 +155,20 @@ internal sealed class WorldServicesView
+ 
+     internal bool Key(DesktopKeyEvent key, WorldInboundState state, WorldFrameEgress egress)
+     {
++        if (_panel == Panel.Family)
++        {
++            if (!key.IsRepeat && key.Key == DesktopKey.Escape)
++            {
++                _familyView.Reset();
++                _panel = Panel.None;
++            }
++            else if (!key.IsRepeat && key.Key is DesktopKey.PageUp or DesktopKey.PageDown)
++            {
++                _familyView.ChangePage(key.Key == DesktopKey.PageDown ? 1 : -1);
++            }
++
++            return true;
++        }
+         if (key.Key == DesktopKey.Escape && DismissChatPopup())
+         {
+             return true;
+@@ -469,6 +495,15 @@ internal sealed class WorldServicesView
+ 
+     internal bool Click(WorldInboundState state, WorldFrameEgress egress, WorldMovementController movement, int x, int y, uint now)
+     {
++        if (_panel == Panel.Family)
++        {
++            if (!state.NpcDialogRequested && state.HeroAttributes.CurrentLife > 0)
++            {
++                _familyView.Click(state, egress, x, y);
++            }
++
++            return true;
++        }
+         if (!IsModalPanelOpen)
+         {
+             return false;
+@@ -620,6 +655,11 @@ internal sealed class WorldServicesView
+                 hud.DrawNpcText(renderer, _chatNotice, 10, chatY + 20);
+             }
+         }
++        if (_panel != Panel.Family && state.Family.Offer is not null)
++        {
++            hud.DrawChatText(renderer, "Clan offer received - open Organise.", 28, Math.Max(64, height - 280), 360);
++        }
++
+         if (_panel == Panel.None)
+         {
+             return;
+@@ -627,6 +667,11 @@ internal sealed class WorldServicesView
+         renderer.DrawSolidRectangle(20, 48, 380, 310, new SpriteColor(24, 20, 12, 245));
+         hud.DrawNpcText(renderer, $"{_panel}   Esc / PgUp / PgDn", 28, 54);
+         int y = 80;
++        if (_panel == Panel.Family)
++        {
++            _familyView.Draw(renderer, hud, state);
++            return;
++        }
+         if (_panel == Panel.Stats)
+         {
+             WorldHeroAttributes a = state.HeroAttributes;
+diff --git a/Source/src/OpenConquer.Client/World/ClientWorld.cs b/Source/src/OpenConquer.Client/World/ClientWorld.cs
+index bfba4f9..1883eb8 100644
+--- a/Source/src/OpenConquer.Client/World/ClientWorld.cs
++++ b/Source/src/OpenConquer.Client/World/ClientWorld.cs
+@@ -1,5 +1,6 @@
+ using System.Numerics;
+ using OpenConquer.Client.Diagnostics;
++using OpenConquer.Client.UI.Hud.ActionButtons;
+ using OpenConquer.Client.UI.Hud.Quickbar;
+ using OpenConquer.Client.UI.Hud.Rendering;
+ using OpenConquer.Client.UI.Hud.SelectedSkill;
+@@ -580,7 +581,14 @@ internal sealed class ClientWorld : IClientWorld
+         }
+ 
+         bool mapped = renderer.Viewport.TryMapPointerToLogical(point.X, point.Y, out int x, out int y);
+-        hud.HandlePrimaryPointerReleased(mapped, x, y);
++        MainHudActionButtonId? activated = hud.HandlePrimaryPointerReleased(mapped, x, y);
++        if (activated == OpenConquer.Client.UI.Hud.ActionButtons.MainHudActionButtonId.Main3OrganiseBtn &&
++            IsPresentable && _inbound is { NpcDialogRequested: false } state && _egress is { } egress &&
++            !_services.IsModalPanelOpen && !_services.ChatPopupOpen)
++        {
++            CancelMovement();
++            _services.OpenFamily(state, egress);
++        }
+     }
+ 
+     public void ResizeFramebuffer(PixelSize size)
+diff --git a/Source/src/OpenConquer.Client/UI/Hud/Input/MainHudInputCoordinator.cs b/Source/src/OpenConquer.Client/UI/Hud/Input/MainHudInputCoordinator.cs
+index 6486542..315a8fb 100644
+--- a/Source/src/OpenConquer.Client/UI/Hud/Input/MainHudInputCoordinator.cs
++++ b/Source/src/OpenConquer.Client/UI/Hud/Input/MainHudInputCoordinator.cs
+@@ -65,14 +65,15 @@ internal sealed class MainHudInputCoordinator
+         _checkControlsInput.HandleLeftButtonDown(logicalX, logicalY);
+     }
+ 
+-    public void HandlePrimaryPointerReleased(bool controlsAvailable, bool mapped, int logicalX, int logicalY)
++    public MainHudActionButtonId? HandlePrimaryPointerReleased(bool controlsAvailable, bool mapped, int logicalX, int logicalY)
+     {
+         if (!controlsAvailable)
+         {
+-            return;
++            return null;
+         }
+ 
+-        _actionButtonInput.HandleLeftButtonUp(mapped ? logicalX : -1, mapped ? logicalY : -1, out _);
++        _actionButtonInput.HandleLeftButtonUp(mapped ? logicalX : -1, mapped ? logicalY : -1, out MainHudActionButtonId? activated);
++        return activated;
+     }
+ 
+     public void PollQuickbarPointer(bool mapped, int logicalX, int logicalY)
+diff --git a/Source/src/OpenConquer.Client/UI/Hud/Rendering/WorldHudRuntime.cs b/Source/src/OpenConquer.Client/UI/Hud/Rendering/WorldHudRuntime.cs
+index 755eba6..f559d67 100644
+--- a/Source/src/OpenConquer.Client/UI/Hud/Rendering/WorldHudRuntime.cs
++++ b/Source/src/OpenConquer.Client/UI/Hud/Rendering/WorldHudRuntime.cs
+@@ -92,10 +92,10 @@ internal sealed class WorldHudRuntime : IDisposable
+         _input.HandlePrimaryPointerPressed(_chromeAssets.HasDialogPanels, mapped, x, y);
+     }
+ 
+-    public void HandlePrimaryPointerReleased(bool mapped, int x, int y)
++    public MainHudActionButtonId? HandlePrimaryPointerReleased(bool mapped, int x, int y)
+     {
+         ObjectDisposedException.ThrowIf(_disposed, this);
+-        _input.HandlePrimaryPointerReleased(_chromeAssets.HasDialogPanels, mapped, x, y);
++        return _input.HandlePrimaryPointerReleased(_chromeAssets.HasDialogPanels, mapped, x, y);
+     }
+ 
+     public void SetWorldValues(MainHudVitalsSnapshot vitals, int skillGauge, ulong experience, ulong experienceMaximum)
+diff --git a/Source/src/OpenConquer.Client/World/ClientFamilyState.cs b/Source/src/OpenConquer.Client/World/ClientFamilyState.cs
+new file mode 100644
+index 0000000..850d809
+--- /dev/null
++++ b/Source/src/OpenConquer.Client/World/ClientFamilyState.cs
+@@ -0,0 +1,235 @@
++using System.Buffers.Binary;
++using System.Globalization;
++using System.Text;
++
++namespace OpenConquer.Client.World;
++
++// Qualified against LegacyFamilyPackets.cs and the authenticated 5517 server harness.
++// Packet bodies exclude the eight-byte transport footer.
++internal enum ClientFamilyAction : uint
++{
++    Info = 1, Members = 4, Recruit = 9, AcceptRecruit = 10,
++    Join = 11, AcceptJoin = 12, Remove = 22, Quit = 23
++}
++
++internal sealed record ClientFamilyMember(string Name, byte Level, ushort Rank, bool Online);
++internal sealed record ClientFamilyOffer(ClientFamilyAction Action, uint Id, string Label);
++
++internal sealed class ClientFamilyState
++{
++    internal uint Id
++    {
++        get; private set;
++    }
++    internal string Name { get; private set; } = "";
++    internal ushort Rank
++    {
++        get; private set;
++    }
++    internal bool Known
++    {
++        get; private set;
++    }
++    internal bool IsLeader => Id != 0 && Rank == 100;
++    internal IReadOnlyList<ClientFamilyMember> Members { get; private set; } = [];
++    internal ClientFamilyOffer? Offer
++    {
++        get; private set;
++    }
++    internal void DismissOffer() => Offer = null;
++
++    internal static byte[] Request(ClientFamilyAction action, uint id = 0, string? name = null)
++    {
++        if (action is ClientFamilyAction.Recruit or ClientFamilyAction.Join or ClientFamilyAction.AcceptRecruit or ClientFamilyAction.AcceptJoin)
++        {
++            if (id == 0 || name is not null)
++            {
++                throw new ArgumentException("Family identity required.");
++            }
++        }
++        else if (action == ClientFamilyAction.Remove)
++        {
++            if (!ValidName(name, 16) || id != 0)
++            {
++                throw new ArgumentException("Family member name required.");
++            }
++        }
++        else if (action is not (ClientFamilyAction.Info or ClientFamilyAction.Members or ClientFamilyAction.Quit) || id != 0 || name is not null)
++        {
++            throw new ArgumentException("Unsupported family request.");
++        }
++
++        byte[] body = new byte[80];
++        BinaryPrimitives.WriteUInt16LittleEndian(body, 80);
++        BinaryPrimitives.WriteUInt16LittleEndian(body.AsSpan(2), 1312);
++        BinaryPrimitives.WriteUInt32LittleEndian(body.AsSpan(4), (uint)action);
++        BinaryPrimitives.WriteUInt32LittleEndian(body.AsSpan(8), id);
++        if (name is not null)
++        {
++            Encoding.ASCII.GetBytes(name).CopyTo(body, 18);
++        }
++
++        return body;
++    }
++
++    private static bool ValidName(string? name, int limit) =>
++        name is not null && name.Length > 0 && name.Length <= limit && name.All(c => c is > ' ' and <= '~');
++
++    internal bool Apply(ReadOnlySpan<byte> packet, uint heroId, string heroName)
++    {
++        if (packet.Length < 80 || packet.Length > 1024 ||
++            BinaryPrimitives.ReadUInt16LittleEndian(packet) != packet.Length ||
++            BinaryPrimitives.ReadUInt16LittleEndian(packet[2..]) != 1312)
++        {
++            return false;
++        }
++
++        ClientFamilyAction action = (ClientFamilyAction)BinaryPrimitives.ReadUInt32LittleEndian(packet[4..]);
++        uint identity = BinaryPrimitives.ReadUInt32LittleEndian(packet[8..]);
++        if (identity == 0)
++        {
++            return false;
++        }
++
++        int count = packet[16];
++        if (action == ClientFamilyAction.Members)
++        {
++            if (Id != identity || count > 12 || packet.Length != 80 + count * 36)
++            {
++                return false;
++            }
++
++            List<ClientFamilyMember> members = new List<ClientFamilyMember>(count);
++            HashSet<string> names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
++            for (int i = 0; i < count; i++)
++            {
++                ReadOnlySpan<byte> row = packet.Slice(20 + i * 36, 36);
++                int end = row[..16].IndexOf((byte)0);
++                if (end < 0)
++                {
++                    end = 16;
++                }
++
++                if (!TryAscii(row[..end], out string name) || !ValidName(name, 16) || !names.Add(name) || row[22] > 1)
++                {
++                    return false;
++                }
++
++                ushort rank = BinaryPrimitives.ReadUInt16LittleEndian(row[20..]);
++                if (rank is not (10 or 11 or 100))
++                {
++                    return false;
++                }
++
++                members.Add(new(name, row[16], rank, row[22] == 1));
++            }
++            Members = members.ToArray();
++            return true;
++        }
++        int expected = action switch
++        {
++            ClientFamilyAction.Info or ClientFamilyAction.Quit => 3,
++            ClientFamilyAction.Recruit => 2,
++            ClientFamilyAction.Join => 1,
++            _ => 0
++        };
++        if (expected == 0 || count != expected)
++        {
++            return false;
++        }
++
++        string[] strings = new string[count];
++        int pos = 17;
++        for (int i = 0; i < count; i++)
++        {
++            if (pos >= packet.Length)
++            {
++                return false;
++            }
++
++            int length = packet[pos++];
++            if (length > 127 || length > packet.Length - pos || !TryAscii(packet.Slice(pos, length), out strings[i]))
++            {
++                return false;
++            }
++
++            pos += length;
++        }
++        if (packet.Length != 80 + pos - 17)
++        {
++            return false;
++        }
++
++        if (action is ClientFamilyAction.Recruit or ClientFamilyAction.Join)
++        {
++            if (!strings.All(s => ValidName(s, 16)))
++            {
++                return false;
++            }
++
++            if (action == ClientFamilyAction.Recruit && Id == 0 || action == ClientFamilyAction.Join && (!Known || IsLeader))
++            {
++                Offer = new(action, identity, string.Join(" / ", strings));
++            }
++
++            return true;
++        }
++        if (!string.Equals(strings[2], heroName, StringComparison.OrdinalIgnoreCase))
++        {
++            return false;
++        }
++
++        string[] fields = strings[0].Split(' ');
++        if (fields.Length != 12 || !uint.TryParse(fields[0], NumberStyles.None, CultureInfo.InvariantCulture, out uint family) ||
++            !ushort.TryParse(fields[5], NumberStyles.None, CultureInfo.InvariantCulture, out ushort rankValue))
++        {
++            return false;
++        }
++
++        if (family == 0)
++        {
++            if (identity != heroId || strings[1].Length != 0 || rankValue != 0 || fields.Any(f => f != "0"))
++            {
++                return false;
++            }
++
++            Id = 0;
++            Name = "";
++            Rank = 0;
++            Members = [];
++            Offer = null;
++            Known = true;
++            return true;
++        }
++        if (action != ClientFamilyAction.Info || family != identity || !ValidName(strings[1], 15) || rankValue is not (10 or 11 or 100))
++        {
++            return false;
++        }
++        // An info update invalidates the previous roster until a new roster arrives.
++        Members = [];
++        Id = family;
++        Name = strings[1];
++        Rank = rankValue;
++        Known = true;
++        if (Offer is { } pending && (pending.Action != ClientFamilyAction.Join || !IsLeader))
++        {
++            Offer = null;
++        }
++        return true;
++    }
++
++    private static bool TryAscii(ReadOnlySpan<byte> bytes, out string value)
++    {
++        foreach (byte b in bytes)
++        {
++            if (b is < 32 or > 126)
++            {
++                value = "";
++                return false;
++            }
++        }
++
++        value = Encoding.ASCII.GetString(bytes);
++        return true;
++    }
++}
+diff --git a/Source/src/OpenConquer.Client/World/FamilyPanelView.cs b/Source/src/OpenConquer.Client/World/FamilyPanelView.cs
+new file mode 100644
+index 0000000..1d0ddde
+--- /dev/null
++++ b/Source/src/OpenConquer.Client/World/FamilyPanelView.cs
+@@ -0,0 +1,171 @@
++using OpenConquer.Client.UI.Hud.Rendering;
++using OpenConquer.Rendering.OpenGL;
++using OpenConquer.Rendering.Sprites;
++
++namespace OpenConquer.Client.World;
++
++// Functional panel using the existing modal HUD. Original Family layout is not yet qualified.
++internal sealed class FamilyPanelView
++{
++    private sealed record Row(string Label, ClientFamilyAction? Action = null, uint Id = 0, string? Name = null, int Switch = 0);
++    private readonly List<Row> _rows = [];
++    private int _page;
++    private bool _nearby;
++    private bool _confirmLeave;
++    private string _notice = "";
++    private uint _renderedId;
++    private ushort _renderedRank;
++    private ClientFamilyOffer? _renderedOffer;
++    private IReadOnlyList<ClientFamilyMember>? _renderedMembers;
++
++    internal void Reset()
++    {
++        _rows.Clear();
++        _page = 0;
++        _nearby = false;
++        _confirmLeave = false;
++        _notice = "";
++        _renderedMembers = null;
++        _renderedOffer = null;
++    }
++
++    internal void Open(WorldInboundState state, WorldFrameEgress egress)
++    {
++        Reset();
++        Queue(egress, ClientFamilyAction.Info);
++    }
++
++    internal void ChangePage(int delta)
++    {
++        _page = Math.Max(0, _page + delta);
++        _rows.Clear();
++        _confirmLeave = false;
++    }
++
++    private bool Queue(WorldFrameEgress egress, ClientFamilyAction action, uint id = 0, string? name = null)
++    {
++        bool queued = egress.TryQueueGameplay(ClientFamilyState.Request(action, id, name));
++        _notice = queued ? "Request queued; waiting for server." : "Busy; try again.";
++        return queued;
++    }
++
++    internal void Draw(OpenGLRenderer renderer, WorldHudRuntime hud, WorldInboundState state)
++    {
++        ClientFamilyState family = state.Family;
++        _renderedId = family.Id;
++        _renderedRank = family.Rank;
++        _renderedOffer = family.Offer;
++        _renderedMembers = family.Members;
++        _rows.Clear();
++        hud.DrawChatText(renderer, family.Id != 0 ? $"{family.Name} | Rank {family.Rank}" :
++            family.Known ? "Not in a clan" : "No clan info received; visit ClanOfficer to found.", 28, 78, 360);
++        _rows.Add(new("Refresh membership", ClientFamilyAction.Info));
++        if (family.Id != 0)
++        {
++            _rows.Add(new("Refresh member roster", ClientFamilyAction.Members));
++        }
++
++        if (family.Offer is { } offer && (offer.Action == ClientFamilyAction.Recruit && family.Id == 0 || offer.Action == ClientFamilyAction.Join && family.IsLeader))
++        {
++            _rows.Add(new("Accept: " + offer.Label, offer.Action == ClientFamilyAction.Recruit ?
++                ClientFamilyAction.AcceptRecruit : ClientFamilyAction.AcceptJoin, offer.Id));
++            _rows.Add(new("Dismiss offer", Switch: 2));
++        }
++        _rows.Add(new(_nearby ? "Show member roster" : "Show nearby players", Switch: 1));
++        if (family.Id != 0 && !family.IsLeader)
++        {
++            _rows.Add(new(_confirmLeave ? "Confirm leave clan" : "Leave clan...", ClientFamilyAction.Quit));
++        }
++
++        int available = Math.Max(1, 11 - _rows.Count);
++        Row[] entries;
++        if (_nearby)
++        {
++            entries = state.RemoteRoles.All.Where(p => p.EntityId != state.HeroId)
++                .Select(p => (p.EntityId, Name: WorldGameplayController.Name(p)))
++                .Where(p => p.Name.Length is >= 1 and <= 16 && p.Name.All(c => c is > ' ' and <= '~'))
++                .OrderBy(p => p.Name, StringComparer.OrdinalIgnoreCase).ThenBy(p => p.EntityId)
++                .Select(p => new Row((family.IsLeader ? "Invite " : family.Id == 0 ? "Join " : "") + p.Name,
++                    family.IsLeader ? ClientFamilyAction.Recruit : family.Id == 0 ? ClientFamilyAction.Join : null, p.EntityId))
++                .ToArray();
++        }
++        else
++        {
++            entries = family.Members.Select(m => new Row($"{m.Name} Lv{m.Level} R{m.Rank} {(m.Online ? "online" : "offline")}" +
++                (family.IsLeader && m.Rank != 100 ? " [Kick]" : ""),
++                family.IsLeader && m.Rank != 100 ? ClientFamilyAction.Remove : null, Name: m.Name)).ToArray();
++        }
++        _page = Math.Clamp(_page, 0, Math.Max(0, (entries.Length - 1) / available));
++        _rows.AddRange(entries.Skip(_page * available).Take(available));
++        int y = 98;
++        foreach (Row row in _rows)
++        {
++            if (row.Action.HasValue || row.Switch != 0)
++            {
++                renderer.DrawSolidRectangle(27, y, 365, 18, new SpriteColor(65, 61, 37, 255));
++            }
++
++            hud.DrawChatText(renderer, row.Label, 30, y + 2, 355);
++            y += 20;
++        }
++        hud.DrawChatText(renderer, _notice, 28, 332, 360);
++    }
++
++    internal void Click(WorldInboundState state, WorldFrameEgress egress, int x, int y)
++    {
++        if (x < 27 || x >= 392 || y < 98 || y >= 98 + _rows.Count * 20 || (y - 98) % 20 >= 18)
++        {
++            return;
++        }
++
++        ClientFamilyState family = state.Family;
++        if (_renderedId != family.Id || _renderedRank != family.Rank ||
++            !ReferenceEquals(_renderedOffer, family.Offer) || !ReferenceEquals(_renderedMembers, family.Members))
++        {
++            _notice = "Membership changed; select again.";
++            _rows.Clear();
++            return;
++        }
++        Row row = _rows[(y - 98) / 20];
++        if (row.Switch == 1)
++        {
++            _nearby = !_nearby;
++            _page = 0;
++            _rows.Clear();
++            return;
++        }
++        if (row.Switch == 2)
++        {
++            family.DismissOffer();
++            _rows.Clear();
++            return;
++        }
++        if (row.Action is not { } action)
++        {
++            return;
++        }
++
++        if (action == ClientFamilyAction.Quit && !_confirmLeave)
++        {
++            _confirmLeave = true;
++            _rows.Clear();
++            return;
++        }
++        if (action is ClientFamilyAction.Recruit or ClientFamilyAction.Join && !state.RemoteRoles.Contains(row.Id))
++        {
++            _notice = "Player no longer visible.";
++            _rows.Clear();
++            return;
++        }
++        if (Queue(egress, action, row.Id, action == ClientFamilyAction.Remove ? row.Name : null))
++        {
++            if (action is ClientFamilyAction.AcceptRecruit or ClientFamilyAction.AcceptJoin)
++            {
++                family.DismissOffer();
++            }
++
++            _confirmLeave = false;
++            _rows.Clear();
++        }
++    }
++}
+diff --git a/ChatFamilyGraphicalProbe/Program.cs b/ChatFamilyGraphicalProbe/Program.cs
+new file mode 100644
+index 0000000..4f2f536
+--- /dev/null
++++ b/ChatFamilyGraphicalProbe/Program.cs
+@@ -0,0 +1,87 @@
++using System.Buffers.Binary;
++using System.Text;
++using OpenConquer.Client.World;
++using OpenConquer.Client.UI.Hud.ActionButtons;
++using OpenConquer.Rendering.Presentation;
++
++int n = 0;
++void Check(bool ok, string label)
++{
++    if (!ok) throw new InvalidOperationException(label);
++    Console.WriteLine("PASS " + label);
++    n++;
++}
++byte[] Body(uint action, uint id, int length)
++{
++    var body = new byte[length];
++    BinaryPrimitives.WriteUInt16LittleEndian(body, (ushort)length);
++    BinaryPrimitives.WriteUInt16LittleEndian(body.AsSpan(2), 1312);
++    BinaryPrimitives.WriteUInt32LittleEndian(body.AsSpan(4), action);
++    BinaryPrimitives.WriteUInt32LittleEndian(body.AsSpan(8), id);
++    return body;
++}
++byte[] Strings(uint action, uint id, params string[] values)
++{
++    var body = Body(action, id, 80 + values.Sum(x => 1 + x.Length));
++    body[16] = (byte)values.Length;
++    int offset = 17;
++    foreach (string value in values)
++    {
++        body[offset++] = (byte)value.Length;
++        offset += Encoding.ASCII.GetBytes(value, body.AsSpan(offset));
++    }
++    return body;
++}
++const uint hero = 10000101, family = 42, peer = 10000102;
++var state = new ClientFamilyState();
++Check(!state.Known && state.Id == 0, "new world session has no assumed membership");
++foreach (var action in new[] { ClientFamilyAction.Info, ClientFamilyAction.Members, ClientFamilyAction.Quit })
++    Check(ClientFamilyState.Request(action).SequenceEqual(Body((uint)action, 0, 80)), "request " + action);
++foreach (var action in new[] { ClientFamilyAction.Recruit, ClientFamilyAction.AcceptRecruit, ClientFamilyAction.Join, ClientFamilyAction.AcceptJoin })
++    Check(ClientFamilyState.Request(action, peer).SequenceEqual(Body((uint)action, peer, 80)), "request " + action);
++var remove = Body(22, 0, 80);
++Encoding.ASCII.GetBytes("ChatBob").CopyTo(remove, 18);
++Check(ClientFamilyState.Request(ClientFamilyAction.Remove, name: "ChatBob").SequenceEqual(remove), "remove uses verified name offset");
++void Reject(Action action, string label)
++{
++    try { action(); } catch (ArgumentException) { Check(true, label); return; }
++    Check(false, label);
++}
++Reject(() => ClientFamilyState.Request((ClientFamilyAction)21), "unverified leadership action refused");
++Reject(() => ClientFamilyState.Request(ClientFamilyAction.Join), "zero peer refused");
++Reject(() => ClientFamilyState.Request(ClientFamilyAction.Remove, name: "bad name"), "invalid remove name refused");
++var info = Strings(1, family, "42 2 2 250000 1 100 0 0 0 0 1 250000", "FixtureFamily", "ChatAlice");
++Check(state.Apply(Strings(11, peer, "ChatBob"), hero, "ChatAlice") && state.Offer?.Id == peer, "join offer before initial info retained");
++Check(state.Apply(info, hero, "ChatAlice") && state.IsLeader && state.Id == family && state.Offer?.Id == peer, "leader info preserves pending join");
++state.DismissOffer();
++var roster = Body(4, family, 152);
++roster[16] = 2;
++void Member(int o, string name, ushort rank, bool online)
++{
++    Encoding.ASCII.GetBytes(name).CopyTo(roster, o);
++    roster[o + 16] = 50;
++    BinaryPrimitives.WriteUInt16LittleEndian(roster.AsSpan(o + 20), rank);
++    roster[o + 22] = online ? (byte)1 : (byte)0;
++}
++Member(20, "ChatAlice", 100, true);
++Member(56, "ChatBob", 10, false);
++Check(state.Apply(roster, hero, "ChatAlice") && state.Members.Count == 2 && !state.Members[1].Online, "qualified roster decoded");
++var malformed = (byte[])roster.Clone(); malformed[16] = 13;
++Check(!state.Apply(malformed, hero, "ChatAlice") && state.Members.Count == 2, "oversize roster rejected atomically");
++malformed = (byte[])roster.Clone(); BinaryPrimitives.WriteUInt32LittleEndian(malformed.AsSpan(8), 43);
++Check(!state.Apply(malformed, hero, "ChatAlice") && state.Members.Count == 2, "foreign roster rejected");
++Check(!state.Apply(info, hero, "Other") && state.IsLeader, "wrong hero rejected");
++malformed = (byte[])info.Clone(); malformed[17] = 127;
++Check(!state.Apply(malformed, hero, "ChatAlice") && state.IsLeader, "malformed string rejected atomically");
++Check(state.Apply(Strings(23, hero, "0 0 0 0 0 0 0 0 0 0 0 0", "", "ChatAlice"), hero, "ChatAlice") && state.Known && state.Id == 0 && state.Members.Count == 0, "quit clears membership and roster");
++Check(state.Apply(Strings(9, family, "FixtureFamily", "ChatBob"), hero, "ChatAlice") && state.Offer?.Action == ClientFamilyAction.Recruit, "recruit offer decoded");
++Check(state.Apply(Strings(1, family, "42 2 2 250000 1 10 0 0 0 0 1 0", "FixtureFamily", "ChatAlice"), hero, "ChatAlice") && state.Id == family && !state.IsLeader && state.Offer is null, "accepted membership clears invite");
++foreach (var size in new[] { new LogicalRenderSize(800, 600), new LogicalRenderSize(1024, 768) })
++{
++    var layout = MainHudActionButtonLayout.Create(size);
++    var bounds = layout.GetBounds(MainHudActionButtonId.Main3OrganiseBtn);
++    var input = new MainHudActionButtonStripInput(new MainHudActionButtonStripState(), layout, _ => true);
++    Check(input.HandleLeftButtonDown(bounds.X + 10, bounds.Y + 10) && input.HandleLeftButtonUp(bounds.X + 10, bounds.Y + 10, out var id) && id == MainHudActionButtonId.Main3OrganiseBtn, "Organise activation " + size);
++    Check(input.HandleLeftButtonDown(bounds.X + 10, bounds.Y + 10) && input.HandleLeftButtonUp(0, 0, out id) && id is null, "release outside cancels " + size);
++}
++Console.WriteLine($"FAMILY GRAPHICAL PROBE TOTAL {n} PASS");
+diff --git a/ChatFamilyGraphicalProbe/ChatFamilyGraphicalProbe.csproj b/ChatFamilyGraphicalProbe/ChatFamilyGraphicalProbe.csproj
+new file mode 100644
+index 0000000..1ed02c0
+--- /dev/null
++++ b/ChatFamilyGraphicalProbe/ChatFamilyGraphicalProbe.csproj
+@@ -0,0 +1 @@
++<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework><AssemblyName>OpenConquer.Client.Tests</AssemblyName><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable><TreatWarningsAsErrors>true</TreatWarningsAsErrors></PropertyGroup><ItemGroup><Reference Include="OpenConquer.Client"><HintPath>../Candidate-ChatFamilyGraphical/OpenConquer.Client.dll</HintPath></Reference><Reference Include="OpenConquer.Rendering"><HintPath>../Candidate-ChatFamilyGraphical/OpenConquer.Rendering.dll</HintPath></Reference></ItemGroup></Project>
+\ No newline at end of file

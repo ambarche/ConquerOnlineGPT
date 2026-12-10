@@ -1,0 +1,16 @@
+{
+    "ClientPins":  {
+                       "OpenConquer.Client.exe":  "827541675DEDBEA37A7BBF8203349913F3DEE50F1C5154210E5CC4E6CE8A2859",
+                       "OpenConquer.Client.dll":  "3A5B228D01204CD550FA032AFD44B07054F4A48D9147FDA3686A22A50BA13213",
+                       "OpenConquer.Client.Tests.dll":  "458CBE407B8113F8995CE664D89593DE2B1B4FE037085A646A343A2AD137597F",
+                       "OpenConquer.Client.runtimeconfig.json":  "C230A317A54DD960BCBEB5F347F52E18DC665A26F7EFDA2159FCED9A5AC7E097",
+                       "OpenConquer.Client.deps.json":  "2B74D6D00D76500E9AE367E3D31F2D0A4F3511AD194796E9AF5D0E50867001C9",
+                       "OpenConquer.Content.dll":  "27CB3157935EDA54712FCC653B895BCB98B632F2533C32A345554670080A19E5",
+                       "OpenConquer.Platform.dll":  "91F6D3FF5E305EFFFA7FACA0B2967CECECCB479D5E0DB8D2B0CDC0E9016DE6FC",
+                       "OpenConquer.Networking.dll":  "83B070FD50A0F564B17A81AF526068F6067E9F7F0223DBF2DC71D9FA90F2E605",
+                       "OpenConquer.Rendering.dll":  "193BF3393FFE0612E898CF183EDF6A7E209B6C19FE3974BB384727179ED2735F"
+                   },
+    "ClientProbeExitCode":  0,
+    "SignedCatalogExitCode":  0,
+    "LiveActivated":  false
+}
