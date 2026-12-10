@@ -1,0 +1,930 @@
+diff --git a/src/OpenConquer.Client/ClientApplication.cs b/src/OpenConquer.Client/ClientApplication.cs
+index b6e3326..a9e2ef9 100644
+--- a/src/OpenConquer.Client/ClientApplication.cs
++++ b/src/OpenConquer.Client/ClientApplication.cs
+@@ -91,6 +91,7 @@ internal sealed class ClientApplication : IDisposable
+         window.ConfigureCursor(_cursor ?? throw new InvalidOperationException("The retail cursor animation was not loaded."));
+         window.FramebufferResized += OnFramebufferResized;
+         window.PrimaryPointerPressed += OnPointerPressed;
++        window.SecondaryPointerPressed += OnSecondaryPointerPressed;
+         window.PrimaryPointerReleased += OnPointerReleased;
+         window.PointerMoved += OnPointerMoved;
+         window.KeyPressed += OnKeyPressed;
+@@ -215,6 +216,11 @@ internal sealed class ClientApplication : IDisposable
+         _session?.PointerPressed(point, renderer, extend, ((_window?.KeyboardModifiers ?? DesktopKeyModifiers.None) & DesktopKeyModifiers.Control) != 0);
+     }
+ 
++    private void OnSecondaryPointerPressed(PixelPoint point)
++    {
++        _session?.SecondaryPointerPressed(point);
++    }
++
+     private void OnPointerReleased(PixelPoint point)
+     {
+         if (_renderer is { } renderer)
+diff --git a/src/OpenConquer.Client/ClientSession.cs b/src/OpenConquer.Client/ClientSession.cs
+index 04f5f96..dbb32ef 100644
+--- a/src/OpenConquer.Client/ClientSession.cs
++++ b/src/OpenConquer.Client/ClientSession.cs
+@@ -321,11 +321,20 @@ internal sealed class ClientSession : IDisposable
+         }
+     }
+ 
++    public void SecondaryPointerPressed(PixelPoint point)
++    {
++        if (State == ClientState.World)
++        {
++            ActiveWorld.HandleSecondaryPointerPressed(point);
++        }
++    }
++
+     public void KeyPressed(DesktopKeyEvent key, Func<string?> readClipboard, Action<string> writeClipboard)
+     {
+         switch (State)
+         {
+             case ClientState.World:
++                ActiveWorld.HandleKeyPressed(key);
+                 return;
+             case ClientState.RoleCreation:
+                 _roles.KeyPressed(key, readClipboard, writeClipboard);
+diff --git a/src/OpenConquer.Client/World/ClientWorld.cs b/src/OpenConquer.Client/World/ClientWorld.cs
+index 834378a..2d8c74c 100644
+--- a/src/OpenConquer.Client/World/ClientWorld.cs
++++ b/src/OpenConquer.Client/World/ClientWorld.cs
+@@ -8,6 +8,7 @@ using OpenConquer.Content;
+ using OpenConquer.Content.Progression;
+ using OpenConquer.Networking.Game.Handshake;
+ using OpenConquer.Networking.Game.Login;
++using OpenConquer.Networking.Game.World;
+ using OpenConquer.Platform.Geometry;
+ using OpenConquer.Platform.Windowing.Desktop;
+ using OpenConquer.Rendering.OpenGL;
+@@ -56,6 +57,7 @@ internal sealed class ClientWorld : IClientWorld
+     private LogicalRenderSize _rendererSize;
+     private bool _texturesReady;
+     private readonly WorldMovementController _movement = new();
++    private readonly WorldGameplayController _gameplay = new();
+     private readonly NpcInteractionView _npcView;
+     private Task? _closing;
+     private Task? _disposeTask;
+@@ -66,7 +68,7 @@ internal sealed class ClientWorld : IClientWorld
+         : this(entry, content, logicalRenderSize, onClosing, (game ?? throw new ArgumentNullException(nameof(game))).DisposeAsync,
+             () => new WorldFrameIngress(game), () => new WorldContentLoad<WorldMapScene>(token => WorldEntryContent.LoadMap(content, entry, mapStartedAt, token)),
+             () => new WorldFrameEgress((now, token) => game.SendWorldLatencyTickAsync(entry.Character.EntityId, now, token), game.SendWorldLatencyReportAsync,
+-                (correction, now, token) => game.SendWorldCorrectionReplyAsync(entry.Character.EntityId, correction.X, correction.Y, correction.DirectionIndex, entry.MapId, now, token), game.SendWorldActionResponseAsync, (direction, now, token) => game.SendWorldWalkAsync(entry.Character.EntityId, direction, 0, now, 0, token), game.SendNpcAsync, (jump, now, token) => game.SendWorldGroundJumpAsync(entry.Character.EntityId, jump.X, jump.Y, jump.OriginX, jump.OriginY, entry.MapId, now, token), (direction, now, token) => game.SendWorldWalkAsync(entry.Character.EntityId, direction, 1, now, 0, token), (direction, now, token) => game.SendWorldChangeDirectionAsync(entry.Character.EntityId, direction, now, token)),
++                (correction, now, token) => game.SendWorldCorrectionReplyAsync(entry.Character.EntityId, correction.X, correction.Y, correction.DirectionIndex, entry.MapId, now, token), game.SendWorldActionResponseAsync, (direction, now, token) => game.SendWorldWalkAsync(entry.Character.EntityId, direction, 0, now, 0, token), game.SendNpcAsync, (jump, now, token) => game.SendWorldGroundJumpAsync(entry.Character.EntityId, jump.X, jump.Y, jump.OriginX, jump.OriginY, entry.MapId, now, token), (direction, now, token) => game.SendWorldWalkAsync(entry.Character.EntityId, direction, 1, now, 0, token), (direction, now, token) => game.SendWorldChangeDirectionAsync(entry.Character.EntityId, direction, now, token), game.SendWorldGameplayAsync),
+             clock, clientStartedAt, diagnostics, game.SilentInfo)
+     {
+     }
+@@ -138,6 +140,11 @@ internal sealed class ClientWorld : IClientWorld
+             if (_egress is { } egress)
+             {
+                 _movement.Update(_scene, state, egress, IsPresentable, _hud?.RunMode == true, _frameMilliseconds);
++                if (IsPresentable)
++                {
++                    _npcView.Update(state, _movement, egress);
++                    _gameplay.Update(state, _movement, egress, _frameMilliseconds);
++                }
+                 egress.Pump(state.Heartbeat, _frameMilliseconds);
+             }
+         }
+@@ -159,7 +166,7 @@ internal sealed class ClientWorld : IClientWorld
+                 if (IsActive && _entry is { } entry)
+                 {
+                     _inbound = new WorldInboundState(entry, catalogs.Items, () => _frameMilliseconds, _clientStartedAt, _diagnostics,
+-                        _egress is { } egress ? correction => { _movement.Correct(_frameMilliseconds, egress); egress.QueuePositionCorrection(correction); }
++                        _egress is { } egress ? correction => { _gameplay.Cancel(); egress.CancelQueuedGameplay(); _movement.Correct(_frameMilliseconds, egress); egress.QueuePositionCorrection(correction); }
+                     : null,
+                         _egress is { } writer ? writer.QueueWorldActionResponse : null, _silentInfo);
+                     _levelExperience = catalogs.Experience;
+@@ -393,6 +400,15 @@ internal sealed class ClientWorld : IClientWorld
+         _hud?.Draw(renderer, window, _frameMilliseconds);
+         if (_hud is { } npcHud && _inbound is { } npcState)
+         {
++            foreach (GamePlayerSpawn10014 monster in npcState.Monsters.Values.Where(monster => monster.Life > 0).Take(64))
++            {
++                if (scene.TryProjectGroundTile(monster.X, monster.Y, out int mx, out int my) && my < _logicalRenderSize.Height - 144)
++                {
++                    npcHud.DrawNpcText(renderer, WorldGameplayController.Name(monster), mx, my - 18, centered: true);
++                }
++            }
++            npcHud.DrawNpcText(renderer, _gameplay.Selection(npcState), 10, 8);
++            npcHud.DrawNpcText(renderer, npcState.CombatStatus, 10, 26);
+             _npcView.Draw(renderer, scene, npcHud, npcState, _logicalRenderSize.Width, _logicalRenderSize.Height);
+         }
+     }
+@@ -430,22 +446,88 @@ internal sealed class ClientWorld : IClientWorld
+             return;
+         }
+ 
+-        if (!turn && _npcView.TryClick(state, egress, x, y))
++        if (state.NpcDialogRequested || (!turn && !jump && _npcView.TryClick(state, egress, x, y)))
+         {
+-            CancelMovement();
++            if (state.NpcDialogRequested)
++            {
++                // Modal clicks are consumed by the dialog, never passed to ground movement.
++                _npcView.TryClick(state, egress, x, y);
++            }
++            _gameplay.Cancel();
++            egress.CancelQueuedGameplay();
++            _movement.Cancel("npc_interaction", _frameMilliseconds, egress);
+             return;
+         }
+ 
+         if (y >= _logicalRenderSize.Height - 144 || !scene.TryPickGroundTile(x, y, out int tx, out int ty))
+         {
+-            CancelMovement();
++            if (!turn)
++            {
++                CancelMovement();
++            }
+             return;
+         }
++        if (!jump && !turn && _gameplay.Click(scene, state, x, y, cast: false))
++        {
++            _movement.Cancel("attack_intent", _frameMilliseconds, egress);
++            _npcView.CancelPending();
++            return;
++        }
++        if (!turn || jump)
++        {
++            _gameplay.Cancel();
++            egress.CancelQueuedGameplay();
++            _npcView.CancelPending();
++        }
+         _movement.Click(scene, state, tx, ty, jump, turn, _frameMilliseconds);
+     }
+ 
++    public void HandleSecondaryPointerPressed(PixelPoint point)
++    {
++        if (!IsPresentable || _renderer is not { } renderer || _scene is not { } scene || _inbound is not { } state || _egress is not { } egress || state.NpcDialogRequested)
++        {
++            return;
++        }
++        if (renderer.Viewport.TryMapPointerToLogical(point.X, point.Y, out int x, out int y) && y < _logicalRenderSize.Height - 144 && _gameplay.Click(scene, state, x, y, cast: true))
++        {
++            _movement.Cancel("cast_intent", _frameMilliseconds, egress);
++            _npcView.CancelPending();
++        }
++    }
++
++    public void HandleKeyPressed(DesktopKeyEvent key)
++    {
++        if (!IsPresentable || _inbound is not { } state || _egress is not { } egress || key.IsRepeat || key.Modifiers != DesktopKeyModifiers.None)
++        {
++            return;
++        }
++        if (key.Key == DesktopKey.Escape)
++        {
++            _npcView.Close(state);
++            CancelMovement();
++            return;
++        }
++        if (state.NpcDialogRequested)
++        {
++            return;
++        }
++        if (key.Key == DesktopKey.Tab)
++        {
++            _gameplay.SelectNextSkill(state);
++        }
++        else if (key.Key is DesktopKey.S or DesktopKey.W)
++        {
++            _movement.Cancel("character_action", _frameMilliseconds, egress);
++            _npcView.CancelPending();
++            _gameplay.Pose(key.Key == DesktopKey.S ? (ushort)250 : (ushort)190);
++        }
++    }
++
+     public void CancelMovement()
+     {
++        _gameplay.Cancel();
++        _npcView.CancelPending();
++        _egress?.CancelQueuedGameplay();
+         _movement.Cancel("movement_cancelled", _frameMilliseconds, _egress);
+     }
+ 
+diff --git a/src/OpenConquer.Client/World/IClientWorld.cs b/src/OpenConquer.Client/World/IClientWorld.cs
+index 9f431dc..b8889c3 100644
+--- a/src/OpenConquer.Client/World/IClientWorld.cs
++++ b/src/OpenConquer.Client/World/IClientWorld.cs
+@@ -32,6 +32,12 @@ internal interface IClientWorld : IAsyncDisposable
+     void DrawFrame(OpenGLRenderer renderer, DesktopWindow window);
+     void HandlePointerMoved(PixelPoint point);
+     void HandlePointerPressed(PixelPoint point, bool jump = false, bool turn = false);
++    void HandleSecondaryPointerPressed(PixelPoint point)
++    {
++    }
++    void HandleKeyPressed(DesktopKeyEvent key)
++    {
++    }
+     void CancelMovement();
+     void HandlePointerReleased(PixelPoint point);
+     void ResizeFramebuffer(PixelSize size);
+diff --git a/src/OpenConquer.Client/World/NpcInteractionView.cs b/src/OpenConquer.Client/World/NpcInteractionView.cs
+index a6f50c6..abb2ded 100644
+--- a/src/OpenConquer.Client/World/NpcInteractionView.cs
++++ b/src/OpenConquer.Client/World/NpcInteractionView.cs
+@@ -15,6 +15,7 @@ internal sealed class NpcInteractionView(IClientContentSource content)
+     private readonly List<(byte Option, int Y)> _choices = [];
+     private int _panelX, _panelY, _panelWidth, _panelHeight;
+     private uint _selected;
++    private uint _pendingNpc;
+     private string _title = "";
+     private long _requestStarted;
+ 
+@@ -134,18 +135,37 @@ internal sealed class NpcInteractionView(IClientContentSource content)
+                 continue;
+             }
+ 
+-            if (state.Npcs.TryGetValue(label.Entity, out GameNpcSpawn2030? npc) &&
+-                !state.NpcDialogRequested && egress.TryQueueNpc(GameNpcPackets.Request(npc.ScriptId)))
++            if (state.Npcs.ContainsKey(label.Entity) && !state.NpcDialogRequested)
+             {
+-                _selected = npc.EntityId;
+-                _title = Name(npc);
+-                Begin(state);
++                _pendingNpc = label.Entity;
+             }
+             return true;
+         }
+         return false;
+     }
+ 
++    internal void CancelPending() => _pendingNpc = 0;
++
++    internal void Update(WorldInboundState state, WorldMovementController movement, WorldFrameEgress egress)
++    {
++        if (_pendingNpc == 0 || !movement.CanStartInteraction(state))
++        {
++            return;
++        }
++        if (!state.Npcs.TryGetValue(_pendingNpc, out GameNpcSpawn2030? npc) || state.HeroAttributes.CurrentLife == 0 || state.NpcDialogRequested)
++        {
++            CancelPending();
++            return;
++        }
++        if (egress.TryQueueNpc(GameNpcPackets.Request(npc.ScriptId)))
++        {
++            _selected = npc.EntityId;
++            _title = Name(npc);
++            Begin(state);
++            CancelPending();
++        }
++    }
++
+     private string Name(GameNpcSpawn2030 npc) => !string.IsNullOrWhiteSpace(npc.Name) ? npc.Name : _names?.Find(npc.Mesh) ?? $"NPC {npc.ScriptId}";
+     private void Begin(WorldInboundState state)
+     {
+@@ -155,8 +175,9 @@ internal sealed class NpcInteractionView(IClientContentSource content)
+         _requestStarted = Environment.TickCount64;
+     }
+ 
+-    private void Close(WorldInboundState state)
++    internal void Close(WorldInboundState state)
+     {
++        CancelPending();
+         state.NpcDialog.Clear();
+         state.NpcDialogReady = false;
+         state.NpcDialogRequested = false;
+@@ -182,4 +203,4 @@ internal sealed class NpcInteractionView(IClientContentSource content)
+             yield return text;
+         }
+     }
+-}
+\ No newline at end of file
++}
+diff --git a/src/OpenConquer.Client/World/WorldFrameEgress.cs b/src/OpenConquer.Client/World/WorldFrameEgress.cs
+index 61638e0..50e5450 100644
+--- a/src/OpenConquer.Client/World/WorldFrameEgress.cs
++++ b/src/OpenConquer.Client/World/WorldFrameEgress.cs
+@@ -18,6 +18,8 @@ internal sealed class WorldFrameEgress : IAsyncDisposable
+     private readonly Func<byte, uint, CancellationToken, Task>? _sendTurn;
+     private readonly Func<WorldJumpRequest, uint, CancellationToken, Task>? _sendJump;
+     private byte[]? _npc;
++    private byte[]? _gameplay;
++    private readonly Func<byte[], CancellationToken, Task>? _sendGameplay;
+     private readonly Func<byte[], CancellationToken, Task>? _sendNpc;
+     private readonly Queue<WorldOutboundReply> _responses = new();
+     private readonly CancellationTokenSource _stopping = new();
+@@ -26,7 +28,7 @@ internal sealed class WorldFrameEgress : IAsyncDisposable
+     private bool _checkHeartbeatBeforeNextReply;
+ 
+     internal WorldFrameEgress(Func<uint, CancellationToken, Task> sendLatencyTick, Func<uint, uint, uint, CancellationToken, Task> sendLatencyReport,
+-        Func<WorldCorrectionReply, uint, CancellationToken, Task> sendCorrection, Func<GameWorldActionResponse, uint, CancellationToken, Task>? sendActionReply = null, Func<byte, uint, CancellationToken, Task>? sendWalk = null, Func<byte[], CancellationToken, Task>? sendNpc = null, Func<WorldJumpRequest, uint, CancellationToken, Task>? sendJump = null, Func<byte, uint, CancellationToken, Task>? sendRun = null, Func<byte, uint, CancellationToken, Task>? sendTurn = null)
++        Func<WorldCorrectionReply, uint, CancellationToken, Task> sendCorrection, Func<GameWorldActionResponse, uint, CancellationToken, Task>? sendActionReply = null, Func<byte, uint, CancellationToken, Task>? sendWalk = null, Func<byte[], CancellationToken, Task>? sendNpc = null, Func<WorldJumpRequest, uint, CancellationToken, Task>? sendJump = null, Func<byte, uint, CancellationToken, Task>? sendRun = null, Func<byte, uint, CancellationToken, Task>? sendTurn = null, Func<byte[], CancellationToken, Task>? sendGameplay = null)
+     {
+         _sendLatencyTick = sendLatencyTick ?? throw new ArgumentNullException(nameof(sendLatencyTick));
+         _sendLatencyReport = sendLatencyReport ?? throw new ArgumentNullException(nameof(sendLatencyReport));
+@@ -37,6 +39,7 @@ internal sealed class WorldFrameEgress : IAsyncDisposable
+         _sendJump = sendJump;
+         _sendRun = sendRun;
+         _sendTurn = sendTurn;
++        _sendGameplay = sendGameplay;
+     }
+ 
+     internal void QueuePositionCorrection(WorldCorrectionReply correction)
+@@ -54,9 +57,21 @@ internal sealed class WorldFrameEgress : IAsyncDisposable
+         Enqueue(new WorldOutboundReply(null, response));
+     }
+ 
++    internal bool TryQueueGameplay(byte[] packet)
++    {
++        if (_disposeTask is not null || _sendGameplay is null || _gameplay is not null || _npc is not null || _walk.HasValue || _jump.HasValue || _turn.HasValue)
++        {
++            return false;
++        }
++        _gameplay = packet;
++        return true;
++    }
++
++    internal void CancelQueuedGameplay() => _gameplay = null;
++
+     internal bool TryQueueNpc(byte[] packet)
+     {
+-        if (_disposeTask is not null || _sendNpc is null || _npc is not null)
++        if (_disposeTask is not null || _sendNpc is null || _npc is not null || _gameplay is not null)
+         {
+             return false;
+         }
+@@ -143,6 +158,13 @@ internal sealed class WorldFrameEgress : IAsyncDisposable
+             }
+         }
+ 
++        if (_responses.Count == 0 && _gameplay is { } gameplay)
++        {
++            _gameplay = null;
++            _pending = _sendGameplay!(gameplay, _stopping.Token);
++            return;
++        }
++
+         if (_responses.Count == 0 && _npc is { } npc)
+         {
+             _npc = null;
+@@ -193,6 +215,7 @@ internal sealed class WorldFrameEgress : IAsyncDisposable
+         _pending = null;
+         _responses.Clear();
+         _npc = null;
++        _gameplay = null;
+         CancelQueuedMovement();
+         await ClientShutdown.CancelAndDrainAsync(_stopping, async () =>
+         {
+diff --git a/src/OpenConquer.Client/World/WorldGameplayController.cs b/src/OpenConquer.Client/World/WorldGameplayController.cs
+new file mode 100644
+index 0000000..fa706ef
+--- /dev/null
++++ b/src/OpenConquer.Client/World/WorldGameplayController.cs
+@@ -0,0 +1,118 @@
++using System.Text;
++using OpenConquer.Networking.Game.Login;
++using OpenConquer.Networking.Game.World;
++using OpenConquer.Rendering.World;
++
++namespace OpenConquer.Client.World;
++
++// One explicit player action. No client-side damage, mana deduction, or automated attacks.
++internal sealed class WorldGameplayController
++{
++    private (int X, int Y, uint Target, ushort Skill, ushort Pose)? _pending;
++    private ushort _selectedSkill;
++
++    internal string Selection(WorldInboundState state) => state.LearnedSkills.TryGetValue(_selectedSkill, out GameLearnedSkill skill)
++        ? FormattableString.Invariant($"Skill {skill.Id} Lv {skill.Level} (Tab / right click)")
++        : "Tab: select learned skill";
++
++    internal void SelectNextSkill(WorldInboundState state)
++    {
++        ushort[] ids = [.. state.LearnedSkills.Keys.Order()];
++        if (ids.Length == 0)
++        {
++            _selectedSkill = 0;
++            return;
++        }
++        int index = Array.IndexOf(ids, _selectedSkill);
++        _selectedSkill = ids[(index + 1) % ids.Length];
++    }
++
++    internal void Cancel() => _pending = null;
++
++    internal bool Click(WorldMapScene scene, WorldInboundState state, int x, int y, bool cast)
++    {
++        if (!scene.TryPickGroundTile(x, y, out int tx, out int ty))
++        {
++            return false;
++        }
++        GamePlayerSpawn10014? target = state.CombatTargets
++            .Where(role => role.Life > 0)
++            .Where(role => (role.X == tx && role.Y == ty) ||
++                (scene.TryProjectGroundTile(role.X, role.Y, out int sx, out int sy) && Math.Abs(x - sx) <= 14 && y >= sy - 28 && y <= sy))
++            .OrderBy(role => Math.Abs(role.X - tx) + Math.Abs(role.Y - ty)).ThenBy(role => role.EntityId).FirstOrDefault();
++        if (target is not null)
++        {
++            (tx, ty) = (target.X, target.Y);
++        }
++        if (target is null && !cast)
++        {
++            return false;
++        }
++        if (cast && !state.LearnedSkills.ContainsKey(_selectedSkill))
++        {
++            return false;
++        }
++        _pending = (tx, ty, target?.EntityId ?? 0, cast ? _selectedSkill : (ushort)0, 0);
++        return true;
++    }
++
++    internal void Pose(ushort action) => _pending = (0, 0, 0, 0, action);
++
++    internal void Update(WorldInboundState state, WorldMovementController movement, WorldFrameEgress egress, uint now)
++    {
++        if (_pending is not { } intent || !movement.CanStartInteraction(state))
++        {
++            return;
++        }
++        if (state.HeroAttributes.CurrentLife == 0 || state.NpcDialogRequested)
++        {
++            Cancel();
++            return;
++        }
++        if (intent.Pose != 0)
++        {
++            byte[] packet = new byte[GameWorldAction10010.PacketLength];
++            GameWorldAction10010.Write(packet, GameWorldAction10010.ChangeAction, state.HeroId, intent.Pose, now);
++            if (egress.TryQueueGameplay(packet))
++            {
++                state.HeroPlayback.SetCharacterPose(intent.Pose);
++                Cancel();
++            }
++            return;
++        }
++        int x = intent.X;
++        int y = intent.Y;
++        if (intent.Target != 0)
++        {
++            GamePlayerSpawn10014? target = state.CombatTargets.FirstOrDefault(role => role.EntityId == intent.Target && role.Life > 0);
++            if (target is null)
++            {
++                Cancel();
++                return;
++            }
++            (x, y) = (target.X, target.Y);
++        }
++        GameLearnedSkill? skill = null;
++        if (intent.Skill != 0)
++        {
++            if (!state.LearnedSkills.TryGetValue(intent.Skill, out GameLearnedSkill learned))
++            {
++                Cancel();
++                return;
++            }
++            skill = learned;
++        }
++        if ((uint)x > ushort.MaxValue || (uint)y > ushort.MaxValue)
++        {
++            Cancel();
++            return;
++        }
++        if (egress.TryQueueGameplay(GameCombatPackets.Request(state.HeroId, intent.Target, (ushort)x, (ushort)y, now, skill)))
++        {
++            Console.Error.WriteLine(FormattableString.Invariant($"CCE_COMBAT request target={intent.Target} skill={intent.Skill} at={x},{y}"));
++            Cancel();
++        }
++    }
++
++    internal static string Name(GamePlayerSpawn10014 target) => Encoding.UTF8.GetString(target.NameBytes.Span);
++}
+diff --git a/src/OpenConquer.Client/World/WorldInboundState.cs b/src/OpenConquer.Client/World/WorldInboundState.cs
+index ed0f246..78a1b25 100644
+--- a/src/OpenConquer.Client/World/WorldInboundState.cs
++++ b/src/OpenConquer.Client/World/WorldInboundState.cs
+@@ -55,6 +55,12 @@ internal sealed class WorldInboundState : IGameWorldPacketHandler
+         CullRemoteRoles();
+     }
+ 
++    internal uint HeroId => _heroId;
++    internal Dictionary<ushort, GameLearnedSkill> LearnedSkills { get; } = new();
++    internal Dictionary<uint, GamePlayerSpawn10014> Monsters { get; } = new();
++    internal IEnumerable<GamePlayerSpawn10014> CombatTargets => Monsters.Values.Concat(RemoteRoles.All);
++    internal string CombatStatus { get; private set; } = "";
++
+     internal WorldHeroModel Hero
+     {
+         get;
+@@ -120,6 +126,10 @@ internal sealed class WorldInboundState : IGameWorldPacketHandler
+     internal void CullRemoteRoles()
+     {
+         RemoteRoles.Cull(X, Y);
++        foreach (uint id in Monsters.Where(pair => Math.Abs(X - pair.Value.X) > 18 || Math.Abs(Y - pair.Value.Y) > 18).Select(pair => pair.Key).ToArray())
++        {
++            Monsters.Remove(id);
++        }
+         foreach (uint id in Npcs.Where(pair => Math.Abs(X - pair.Value.X) > 18 || Math.Abs(Y - pair.Value.Y) > 18).Select(pair => pair.Key).ToArray())
+         {
+             Npcs.Remove(id);
+@@ -128,6 +138,14 @@ internal sealed class WorldInboundState : IGameWorldPacketHandler
+ 
+     bool IGameWorldPacketHandler.HandlePlayerSpawn(GamePlayerSpawn10014 player)
+     {
++        if (player.EntityId is >= 400000 and <= 500501)
++        {
++            if (Monsters.Count < WorldRemoteRoles.MaximumTrackedRoles || Monsters.ContainsKey(player.EntityId))
++            {
++                Monsters[player.EntityId] = player;
++            }
++            return false;
++        }
+         if (player.EntityId == _heroId || player.EntityId < 1_000_000)
+         {
+             return false;
+@@ -142,6 +160,21 @@ internal sealed class WorldInboundState : IGameWorldPacketHandler
+     {
+         if (walk.EntityId != _heroId)
+         {
++            if (Monsters.TryGetValue(walk.EntityId, out GamePlayerSpawn10014? monster))
++            {
++                (int mx, int my) = walk.GetDelta();
++                int nx = monster.X + mx, ny = monster.Y + my;
++                if ((uint)nx <= ushort.MaxValue && (uint)ny <= ushort.MaxValue)
++                {
++                    Monsters[walk.EntityId] = monster with
++                    {
++                        X = (ushort)nx,
++                        Y = (ushort)ny,
++                        Direction = (byte)(walk.DirectionIndex % 8)
++                    };
++                }
++                return false;
++            }
+             if (RemoteRoles.Contains(walk.EntityId))
+             {
+                 RemoteRoles.ApplyWalk(walk);
+@@ -171,6 +204,19 @@ internal sealed class WorldInboundState : IGameWorldPacketHandler
+     {
+         switch (action.Action)
+         {
++            case GameWorldAction10010.ChangeAction:
++                if (action.EntityId == _heroId)
++                {
++                    _heroPlayback?.SetCharacterPose((ushort)action.ParameterPair);
++                }
++                else
++                {
++                    RemoteRoles.GetPlayback(action.EntityId)?.SetCharacterPose((ushort)action.ParameterPair);
++                }
++                return false;
++            case GameWorldAction10010.DropMagic when action.EntityId == _heroId:
++                LearnedSkills.Remove((ushort)action.ParameterPair);
++                return false;
+             case GameWorldAction10010.ChangeDirection when action.Direction <= 7:
+                 {
+                     if (action.EntityId == _heroId)
+@@ -192,6 +238,7 @@ internal sealed class WorldInboundState : IGameWorldPacketHandler
+ 
+                     RemoteRoles.Remove(action.EntityId);
+                     Npcs.Remove(action.EntityId);
++                    Monsters.Remove(action.EntityId);
+                     _requestedPeers.Remove(action.EntityId);
+ 
+                     return false;
+@@ -337,6 +384,42 @@ internal sealed class WorldInboundState : IGameWorldPacketHandler
+         return false;
+     }
+ 
++    bool IGameWorldPacketHandler.HandleLearnedSkill(GameLearnedSkill skill)
++    {
++        if (LearnedSkills.Count < 1024 || LearnedSkills.ContainsKey(skill.Id))
++        {
++            LearnedSkills[skill.Id] = skill;
++        }
++        return false;
++    }
++
++    bool IGameWorldPacketHandler.HandleCombat(GameCombatEvent combat)
++    {
++        if (combat.Action == GameCombatPackets.Kill && Monsters.TryGetValue(combat.Target, out GamePlayerSpawn10014? monster))
++        {
++            Monsters[combat.Target] = monster with
++            {
++                Life = 0
++            };
++        }
++        if (combat.Actor == _heroId || combat.Target == _heroId)
++        {
++            CombatStatus = FormattableString.Invariant($"Combat event {combat.Action}: {combat.Actor} -> {combat.Target}");
++            Console.Error.WriteLine("CCE_COMBAT " + CombatStatus);
++        }
++        return false;
++    }
++
++    bool IGameWorldPacketHandler.HandleSpellResult(GameSpellResult spell)
++    {
++        if (spell.Actor == _heroId)
++        {
++            CombatStatus = FormattableString.Invariant($"Skill {spell.Skill}: {spell.TargetCount} targets");
++            Console.Error.WriteLine("CCE_COMBAT " + CombatStatus);
++        }
++        return false;
++    }
++
+     bool IGameWorldPacketHandler.HandleUnknown(ushort packetType)
+     {
+         ReportUnhandled(packetType, 0);
+diff --git a/src/OpenConquer.Client/World/WorldMovementController.cs b/src/OpenConquer.Client/World/WorldMovementController.cs
+index b7ac927..5b2c5c2 100644
+--- a/src/OpenConquer.Client/World/WorldMovementController.cs
++++ b/src/OpenConquer.Client/World/WorldMovementController.cs
+@@ -44,8 +44,16 @@ internal sealed class WorldMovementController
+         }
+     }
+ 
++    internal bool CanStartInteraction(WorldInboundState state) => !_movement.HasOutstanding && state.HeroPlayback.ReadyForLocalMovement;
++
+     internal void Click(WorldMapScene scene, WorldInboundState state, int tx, int ty, bool jump, bool turn, uint now)
+     {
++        // A modifier must not cancel a running route or overwrite the active stride direction.
++        if (turn && !jump && (_movement.RouteLength > 0 || _movement.HasOutstanding || !state.HeroPlayback.ReadyForLocalMovement))
++        {
++            Console.Error.WriteLine("CCE_TURN preserved_active_movement");
++            return;
++        }
+         _jumpInput.Clear(jump ? "new_jump_click" : turn ? "turn_click" : "ground_click", now);
+         _turnInput = null;
+         if (jump)
+@@ -58,7 +66,6 @@ internal sealed class WorldMovementController
+         }
+         if (turn)
+         {
+-            _movement.CancelDestination();
+             _turnInput = (tx, ty, now);
+             return;
+         }
+diff --git a/src/OpenConquer.Client/World/WorldRoleAssets.cs b/src/OpenConquer.Client/World/WorldRoleAssets.cs
+index d852a36..23e284f 100644
+--- a/src/OpenConquer.Client/World/WorldRoleAssets.cs
++++ b/src/OpenConquer.Client/World/WorldRoleAssets.cs
+@@ -11,7 +11,7 @@ internal sealed record WorldRoleAssets(WorldRolePartAssets Body, WorldRolePartAs
+     [
+         WorldRolePlayback.GroundWalkFirst, WorldRolePlayback.GroundWalkSecond,
+         WorldRolePlayback.GroundRunFirst, WorldRolePlayback.GroundRunSecond, WorldRolePlayback.GroundJump,
+-        WorldRolePlayback.Standby + 1, WorldRolePlayback.Standby + 2, WorldRolePlayback.Standby + 3
++        WorldRolePlayback.Standby + 1, WorldRolePlayback.Standby + 2, WorldRolePlayback.Standby + 3, 190, 250
+     ];
+ 
+     internal static ulong InitialBodyMotionKey(uint packedAppearance)
+diff --git a/src/OpenConquer.Client/World/WorldRolePlayback.cs b/src/OpenConquer.Client/World/WorldRolePlayback.cs
+index a3b1105..f7cb5d8 100644
+--- a/src/OpenConquer.Client/World/WorldRolePlayback.cs
++++ b/src/OpenConquer.Client/World/WorldRolePlayback.cs
+@@ -48,6 +48,7 @@ internal sealed class WorldRolePlayback
+     private readonly bool _localHero;
+     private readonly Func<int, int> _random;
+     private bool _hasCommand;
++    private ushort _characterPose;
+ 
+     internal WorldRolePlayback(int tileX, int tileY, byte direction, Func<int, int>? random = null, bool localHero = false)
+     {
+@@ -120,6 +121,7 @@ internal sealed class WorldRolePlayback
+ 
+     internal void Enqueue(GameWalk10005 walk)
+     {
++        SetCharacterPose(0);
+         // An early local ACK must never snap the active stride to its endpoint.
+         if (!_localHero || walk.IsMounted || !IsGroundStride || _pending.Count != 0)
+         {
+@@ -140,6 +142,7 @@ internal sealed class WorldRolePlayback
+ 
+     internal void EnqueueJump(int targetX, int targetY)
+     {
++        SetCharacterPose(0);
+         CommitActiveStep();
+         Push(new PendingStep(StepKind.Jump, 0, 0, 0, targetX, targetY));
+     }
+@@ -163,8 +166,15 @@ internal sealed class WorldRolePlayback
+         Direction = direction;
+     }
+ 
++    internal void SetCharacterPose(ushort action)
++    {
++        _characterPose = action is 190 or 250 ? action : (ushort)0;
++        _standbyActive = false;
++    }
++
+     internal void MoveTo(int tileX, int tileY, byte direction)
+     {
++        SetCharacterPose(0);
+         _pending.Clear();
+         Action = 0;
+         _standbyActive = false;
+@@ -227,7 +237,7 @@ internal sealed class WorldRolePlayback
+         {
+             _standbyActive = true;
+             _standbyStartedAt = now;
+-            StandbyAction = !_hasCommand && _random(10) == 1 ? (ushort)(Standby + 1 + _random(3)) : Standby;
++            StandbyAction = _characterPose != 0 && frameCount(_characterPose) > 0 ? _characterPose : !_hasCommand && _random(10) == 1 ? (ushort)(Standby + 1 + _random(3)) : Standby;
+             _standbyFrameCount = (uint)Math.Max(frameCount(StandbyAction), 1);
+             _standbyFrame = 0;
+             return;
+diff --git a/src/OpenConquer.Networking/Game/Handshake/GameServerHandshakeSession.cs b/src/OpenConquer.Networking/Game/Handshake/GameServerHandshakeSession.cs
+index fa3e0ff..0d69a2a 100644
+--- a/src/OpenConquer.Networking/Game/Handshake/GameServerHandshakeSession.cs
++++ b/src/OpenConquer.Networking/Game/Handshake/GameServerHandshakeSession.cs
+@@ -298,6 +298,11 @@ internal sealed class GameServerHandshakeSession : IAsyncDisposable
+         return ReadFrameCoreAsync(null, SecuredRead.World, cancellationToken);
+     }
+ 
++    internal Task SendWorldGameplayAsync(byte[] packet, CancellationToken cancellationToken)
++    {
++        return SendWorldPacketAsync(packet, "GameServer gameplay write timed out.", cancellationToken);
++    }
++
+     internal Task SendNpcAsync(byte[] packet, CancellationToken cancellationToken)
+     {
+         return SendWorldPacketAsync(packet, "GameServer NPC write timed out.", cancellationToken);
+diff --git a/src/OpenConquer.Networking/Game/Login/GameWorldAction10010.cs b/src/OpenConquer.Networking/Game/Login/GameWorldAction10010.cs
+index 2d7d1b0..405e0f9 100644
+--- a/src/OpenConquer.Networking/Game/Login/GameWorldAction10010.cs
++++ b/src/OpenConquer.Networking/Game/Login/GameWorldAction10010.cs
+@@ -38,6 +38,8 @@ internal readonly record struct GameWorldAction10010(
+     internal const ushort RemoveEntity = 135;
+     internal const ushort GroundJump = 137;
+     internal const ushort ChangeDirection = 79;
++    internal const ushort ChangeAction = 81;
++    internal const ushort DropMagic = 109;
+     internal const ushort GetStatistics = 0x84;
+     internal const ushort ReportSilentInfo = 0xFB;
+     internal const ushort ClientStateApplied = 0x198;
+diff --git a/src/OpenConquer.Networking/Game/World/GameCombatPackets.cs b/src/OpenConquer.Networking/Game/World/GameCombatPackets.cs
+new file mode 100644
+index 0000000..0bac1d3
+--- /dev/null
++++ b/src/OpenConquer.Networking/Game/World/GameCombatPackets.cs
+@@ -0,0 +1,86 @@
++using System.Buffers.Binary;
++using System.Numerics;
++using OpenConquer.Networking.Game.Framing;
++
++namespace OpenConquer.Networking.Game.World;
++
++// Albetros InteractPacket and 5517 MsgInteract / MsgMagicInfo / MsgMagicEffect.
++internal readonly record struct GameCombatEvent(uint Actor, uint Target, ushort X, ushort Y, uint Action, uint Value);
++internal readonly record struct GameLearnedSkill(ushort Id, ushort Level, uint Experience);
++internal readonly record struct GameSpellResult(uint Actor, ushort X, ushort Y, ushort Skill, ushort Level, uint TargetCount);
++
++internal static class GameCombatPackets
++{
++    internal const uint Attack = 2;
++    internal const uint MagicAttack = 24;
++    internal const uint Kill = 14;
++    internal const uint Shoot = 28;
++
++    internal static byte[] Request(uint actor, uint target, ushort x, ushort y, uint tick, GameLearnedSkill? skill = null)
++    {
++        ArgumentOutOfRangeException.ThrowIfZero(actor);
++        byte[] bytes = new byte[40];
++        BinaryPrimitives.WriteUInt16LittleEndian(bytes, 40);
++        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(2), 1022);
++        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(4), tick);
++        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(8), actor);
++        uint effect = 0;
++        if (skill is { } magic)
++        {
++            // Inverse of the actual Albetros 1022 handler and InteractPacket decoder.
++            target = BitOperations.RotateLeft(unchecked((target - 0x8b90b51au) ^ actor ^ 0x5f2d2463u), 13);
++            x = (ushort)(RotateRight16(unchecked((ushort)(x - 0xdd12)), 1) ^ actor ^ 0x2ed6);
++            y = (ushort)(RotateRight16(unchecked((ushort)(y - 0x76de)), 5) ^ actor ^ 0xb99b);
++            ushort id = (ushort)(RotateRight16(unchecked((ushort)(magic.Id - 0x14be)), 3) ^ actor ^ 0x915d);
++            ushort level = (ushort)((magic.Level + 0x100 * (tick % 0x100)) ^ 0x3721);
++            effect = ((uint)level << 16) | id;
++        }
++        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(12), target);
++        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(16), x);
++        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(18), y);
++        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(20), skill.HasValue ? MagicAttack : Attack);
++        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(24), effect);
++        return bytes;
++    }
++
++    private static ushort RotateRight16(ushort value, int bits) => (ushort)((value >> bits) | (value << (16 - bits)));
++
++    internal static bool TryReadInteraction(GameMessageBuffer m, out GameCombatEvent result)
++    {
++        result = default;
++        if (m.Length != 40)
++        {
++            return false;
++        }
++        result = new GameCombatEvent(m.ReadUInt32(8), m.ReadUInt32(12), m.ReadUInt16(16), m.ReadUInt16(18), m.ReadUInt32(20), m.ReadUInt32(24));
++        return true;
++    }
++
++    internal static bool TryReadSkill(GameMessageBuffer m, out GameLearnedSkill result)
++    {
++        result = default;
++        if (m.Length != 20 || m.ReadUInt16(8) == 0)
++        {
++            return false;
++        }
++        result = new GameLearnedSkill(m.ReadUInt16(8), m.ReadUInt16(10), m.ReadUInt32(4));
++        return true;
++    }
++
++    internal static bool TryReadSpell(GameMessageBuffer m, out GameSpellResult result)
++    {
++        result = default;
++        if (m.Length < 52)
++        {
++            return false;
++        }
++        uint count = m.ReadUInt32(16);
++        // Albetros allocates 60 + 32*n including footer; zf5517 allocates 68 + 32*n.
++        if (count > 29 || (m.Length != 52 + 32 * count && m.Length != 60 + 32 * count))
++        {
++            return false;
++        }
++        result = new GameSpellResult(m.ReadUInt32(4), m.ReadUInt16(8), m.ReadUInt16(10), m.ReadUInt16(12), m.ReadUInt16(14), count);
++        return true;
++    }
++}
+diff --git a/src/OpenConquer.Networking/Game/World/GameWorldPacketDispatcher.cs b/src/OpenConquer.Networking/Game/World/GameWorldPacketDispatcher.cs
+index 4a5a5ce..c1a08b2 100644
+--- a/src/OpenConquer.Networking/Game/World/GameWorldPacketDispatcher.cs
++++ b/src/OpenConquer.Networking/Game/World/GameWorldPacketDispatcher.cs
+@@ -22,6 +22,9 @@ internal interface IGameWorldPacketHandler
+ 
+     bool HandleNpc(GameNpcSpawn2030 npc) => HandleUnknown(2030);
+     bool HandleNpcDialog(GameNpcDialog2032 dialog) => HandleUnknown(2032);
++    bool HandleCombat(GameCombatEvent combat) => HandleUnknown(1022);
++    bool HandleLearnedSkill(GameLearnedSkill skill) => HandleUnknown(1103);
++    bool HandleSpellResult(GameSpellResult spell) => HandleUnknown(1105);
+     bool HandleUnknown(ushort packetType);
+ }
+ 
+@@ -55,6 +58,9 @@ internal static class GameWorldPacketDispatcher
+             GameItem1009.PacketType => handler.HandleItem(GameItem1009.Read(message)),
+             GameUserAttrib10017.PacketType => handler.HandleAttributes(GameUserAttrib10017.Read(message)),
+             GameWeather1016.PacketType => handler.HandleWeather(GameWeather1016.Read(message)),
++            1022 => GameCombatPackets.TryReadInteraction(message, out GameCombatEvent combat) && handler.HandleCombat(combat),
++            1103 => GameCombatPackets.TryReadSkill(message, out GameLearnedSkill skill) && handler.HandleLearnedSkill(skill),
++            1105 => GameCombatPackets.TryReadSpell(message, out GameSpellResult spell) && handler.HandleSpellResult(spell),
+             2030 => GameNpcPackets.TrySpawn(message, out GameNpcSpawn2030? npc) && handler.HandleNpc(npc!),
+             2032 => GameNpcPackets.TryDialog(message, out GameNpcDialog2032? dialog) && handler.HandleNpcDialog(dialog!),
+             ushort type => handler.HandleUnknown(type),
+diff --git a/src/OpenConquer.Platform/Windowing/Desktop/DesktopKey.cs b/src/OpenConquer.Platform/Windowing/Desktop/DesktopKey.cs
+index c6cd967..d27b713 100644
+--- a/src/OpenConquer.Platform/Windowing/Desktop/DesktopKey.cs
++++ b/src/OpenConquer.Platform/Windowing/Desktop/DesktopKey.cs
+@@ -23,4 +23,6 @@ public enum DesktopKey
+     C,
+     V,
+     X,
++    S,
++    W,
+ }
+diff --git a/src/OpenConquer.Platform/Windowing/Desktop/DesktopKeyboardInput.cs b/src/OpenConquer.Platform/Windowing/Desktop/DesktopKeyboardInput.cs
+index 2d7221f..d4a36f1 100644
+--- a/src/OpenConquer.Platform/Windowing/Desktop/DesktopKeyboardInput.cs
++++ b/src/OpenConquer.Platform/Windowing/Desktop/DesktopKeyboardInput.cs
+@@ -153,6 +153,8 @@ internal sealed class DesktopKeyboardInput : IDisposable
+             Key.C => DesktopKey.C,
+             Key.V => DesktopKey.V,
+             Key.X => DesktopKey.X,
++            Key.S => DesktopKey.S,
++            Key.W => DesktopKey.W,
+             _ => DesktopKey.Unknown,
+         };
+     }
+diff --git a/src/OpenConquer.Platform/Windowing/Desktop/DesktopWindow.cs b/src/OpenConquer.Platform/Windowing/Desktop/DesktopWindow.cs
+index 541cc65..c41cbac 100644
+--- a/src/OpenConquer.Platform/Windowing/Desktop/DesktopWindow.cs
++++ b/src/OpenConquer.Platform/Windowing/Desktop/DesktopWindow.cs
+@@ -61,6 +61,7 @@ public sealed class DesktopWindow : IDisposable
+     public event Action<PixelSize>? FramebufferResized;
+     public event Action<PixelPoint>? PointerMoved;
+     public event Action<PixelPoint>? PrimaryPointerPressed;
++    public event Action<PixelPoint>? SecondaryPointerPressed;
+     public event Action<PixelPoint>? PrimaryPointerReleased;
+     public event Action<DesktopKeyEvent>? KeyPressed;
+     public event Action<DesktopKeyEvent>? KeyReleased;
+@@ -449,12 +450,19 @@ public sealed class DesktopWindow : IDisposable
+ 
+     private void OnMouseDown(IMouse mouse, MouseButton button)
+     {
+-        if (button != MouseButton.Left || !TryMapPointerToFramebuffer(mouse.Position, out PixelPoint framebufferPoint))
++        if (button is not (MouseButton.Left or MouseButton.Right) || !TryMapPointerToFramebuffer(mouse.Position, out PixelPoint framebufferPoint))
+         {
+             return;
+         }
+ 
+-        PrimaryPointerPressed?.Invoke(framebufferPoint);
++        if (button == MouseButton.Right)
++        {
++            SecondaryPointerPressed?.Invoke(framebufferPoint);
++        }
++        else
++        {
++            PrimaryPointerPressed?.Invoke(framebufferPoint);
++        }
+     }
+ 
+     private void OnMouseUp(IMouse mouse, MouseButton button)
