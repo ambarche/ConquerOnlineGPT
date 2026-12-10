@@ -1,0 +1,736 @@
+diff --git a/ChatControlsResumeServer/PacketHandler.cs b/ChatControlsResumeServer/PacketHandler.cs
+index aaf8c6d..b70fbbf 100644
+--- a/ChatControlsResumeServer/PacketHandler.cs
++++ b/ChatControlsResumeServer/PacketHandler.cs
+@@ -1714,7 +1714,12 @@ namespace Albetros.Game
+ 
+                         case 1019:
+                             {
+-                                if (!user.Alive) break;
++                                if (packet.Length != 48 || !user.Alive) break;
++                                if (!user.UsesNative5987Game && packet[8] == (byte)FriendAction.Apply)
++                                {
++                                    HandleLegacyFriendRequest(packet);
++                                    break;
++                                }
+ 
+                                 FriendPacket receive = ptr;
+                                 switch (receive.Action)
+diff --git a/Source/src/OpenConquer.Client/World/WorldInboundState.cs b/Source/src/OpenConquer.Client/World/WorldInboundState.cs
+index 1a5cdd8..dbe8c8e 100644
+--- a/Source/src/OpenConquer.Client/World/WorldInboundState.cs
++++ b/Source/src/OpenConquer.Client/World/WorldInboundState.cs
+@@ -73,6 +73,7 @@ internal sealed class WorldInboundState : IGameWorldPacketHandler
+     }
+     internal Dictionary<uint, GameWeaponProficiency> Proficiencies { get; } = new();
+     internal ClientFamilyState Family { get; } = new();
++    internal ClientFriendState Friends { get; } = new();
+     internal Queue<GameWorldChat> ChatHistory { get; } = new();
+ 
+     internal void AddChat(GameWorldChat chat)
+@@ -146,6 +147,11 @@ internal sealed class WorldInboundState : IGameWorldPacketHandler
+             return Family.Apply(packet.Span, HeroId, HeroName);
+         }
+ 
++        if (packet.Length >= 4 && System.Buffers.Binary.BinaryPrimitives.ReadUInt16LittleEndian(packet.Span[2..]) == 1019)
++        {
++            return Friends.Apply(packet.Span, HeroId);
++        }
++
+         return GameWorldPacketDispatcher.Dispatch(packet.Span, this);
+     }
+ 
+diff --git a/Source/src/OpenConquer.Client/World/WorldServicesView.cs b/Source/src/OpenConquer.Client/World/WorldServicesView.cs
+index 9a137bf..b0bbe3a 100644
+--- a/Source/src/OpenConquer.Client/World/WorldServicesView.cs
++++ b/Source/src/OpenConquer.Client/World/WorldServicesView.cs
+@@ -374,10 +374,47 @@ internal sealed class WorldServicesView
+         return ClickChatControl(x - ChatHudLayout.OriginX, y - ChatHudLayout.OriginY(height),
+             () => SendChat(state, egress), () => state.ChatHistory.Clear(),
+             ChatHudLayout.RecipientList.Contains(x - ChatHudLayout.OriginX, y - ChatHudLayout.OriginY(height)) ? RecentWhispers(state.ChatHistory, state.HeroName) : null,
+-            state.HeroName, emotions);
++            state.HeroName, emotions, () => RequestFriend(state, egress));
+     }
+ 
+-    internal bool ClickChatControl(int x, int y, Action send, Action clear, string[]? recent = null, string ownName = "", bool emotions = false)
++    private void RequestFriend(WorldInboundState state, WorldFrameEgress egress)
++    {
++        if (_channel != GameWorldServicesPackets.Whisper || _recipient.Length is < 1 or > 15 ||
++            string.Equals(_recipient, state.HeroName, StringComparison.OrdinalIgnoreCase))
++        {
++            _chatNotice = "Enter a nearby player's name in Whisper.";
++            return;
++        }
++
++        ClientFriendEntry? offer = state.Friends.Offer;
++        uint[] matches = state.RemoteRoles.All
++            .Where(p => p.EntityId != state.HeroId &&
++                string.Equals(WorldGameplayController.Name(p), _recipient, StringComparison.OrdinalIgnoreCase))
++            .Select(p => p.EntityId).Distinct().Take(2).ToArray();
++        if (matches.Length != 1 || state.HeroAttributes.CurrentLife == 0)
++        {
++            _chatNotice = "Friend target is not uniquely visible.";
++            return;
++        }
++
++        if (state.Friends.Friends.Any(f => f.Id == matches[0]))
++        {
++            _chatNotice = "Already friends.";
++            return;
++        }
++
++        if (offer is not null && string.Equals(offer.Name, _recipient, StringComparison.OrdinalIgnoreCase) && offer.Id != matches[0])
++        {
++            _chatNotice = "Friend target changed.";
++            return;
++        }
++
++        _chatNotice = egress.TryQueueGameplay(ClientFriendState.Request(matches[0], _recipient))
++            ? "Friend request queued; waiting for server."
++            : "Busy; try again.";
++    }
++
++    internal bool ClickChatControl(int x, int y, Action send, Action clear, string[]? recent = null, string ownName = "", bool emotions = false, Action? addFriend = null)
+     {
+         ReleaseChatPointer();
+         if (_emotionOpen)
+@@ -454,7 +491,14 @@ internal sealed class WorldServicesView
+         }
+         else if (ChatHudLayout.AddRecipient.Contains(x, y))
+         {
+-            SaveRecipient(ownName);
++            if (addFriend is not null)
++            {
++                addFriend();
++            }
++            else
++            {
++                _chatNotice = "Add Friend requires an active world session.";
++            }
+         }
+         else if (ChatHudLayout.Log.Contains(x, y))
+         {
+diff --git a/Source/src/OpenConquer.Networking/Game/World/GamePlayerSpawn10014.cs b/Source/src/OpenConquer.Networking/Game/World/GamePlayerSpawn10014.cs
+index 276a807..db681fa 100644
+--- a/Source/src/OpenConquer.Networking/Game/World/GamePlayerSpawn10014.cs
++++ b/Source/src/OpenConquer.Networking/Game/World/GamePlayerSpawn10014.cs
+@@ -58,7 +58,12 @@ internal sealed record GamePlayerSpawn10014(
+             offset += length;
+         }
+ 
+-        if (offset != message.Length || message.ReadByte(90) > 7)
++        // Albetros SpawnPlayerPacket allocates 220 + NetStringPacker.Length
++        // while its string list begins at 218. Two zero bytes remain in the body.
++        bool legacyAlbetros = count == 3 && offset + 2 == message.Length &&
++            message.ReadByte(offset) == 0 && message.ReadByte(offset + 1) == 0 &&
++            message.ReadByte(offset - 1) == 0 && message.ReadByte(offset - 2) == 0;
++        if ((!legacyAlbetros && offset != message.Length) || message.ReadByte(90) > 7)
+         {
+             return false;
+         }
+@@ -69,6 +74,17 @@ internal sealed record GamePlayerSpawn10014(
+             name[index] = message.ReadByte(nameStart + index);
+         }
+ 
++        if (legacyAlbetros)
++        {
++            spawn = new GamePlayerSpawn10014(
++                message.ReadUInt32(8), name, message.ReadUInt32(4), message.ReadUInt16(84),
++                message.ReadUInt16(86), message.ReadUInt16(88), message.ReadByte(90),
++                message.ReadByte(91), message.ReadUInt16(80), message.ReadUInt16(99),
++                message.ReadUInt32(40), message.ReadUInt32(48), message.ReadUInt32(52),
++                message.ReadUInt32(56), message.ReadUInt64(22), message.ReadUInt64(30));
++            return true;
++        }
++
+         spawn = new GamePlayerSpawn10014(
+             message.ReadUInt32(8), name, message.ReadUInt32(4), message.ReadUInt16(84),
+             message.ReadUInt16(86), message.ReadUInt16(88), message.ReadByte(90),
+diff --git a/ChatAddFriendRegression/Input/ChatSandboxGuest.ps1 b/ChatAddFriendRegression/Input/ChatSandboxGuest.ps1
+index 5105e79..6520692 100644
+--- a/ChatAddFriendRegression/Input/ChatSandboxGuest.ps1
++++ b/ChatAddFriendRegression/Input/ChatSandboxGuest.ps1
+@@ -298,6 +298,11 @@ try {
+     $qualified = Invoke-Sql "SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA='$schema' AND TABLE_NAME='characters' AND IS_NULLABLE='NO' AND ((COLUMN_NAME='Language' AND COLUMN_TYPE='varchar(8)' AND COLUMN_DEFAULT='xxx') OR (COLUMN_NAME='Donation' AND COLUMN_TYPE='bigint' AND COLUMN_DEFAULT='0'))"
+     if ($qualified -ne '2') { throw 'Character schema compatibility check failed.' }
+     Report 'PASS reviewed character schema adoption (Language, Donation)'
++    if ($sqlRoot -ne 'C:\ChatDatabase' -or $pipe -ne 'CCEChatSandbox' -or $schema -ne 'albetros_recovery_task02_20261129') { throw 'Friend schema fixture only' }
++    if ((Invoke-Sql "SELECT COUNT(*) FROM (SELECT userid,friend FROM $schema.friend GROUP BY userid,friend HAVING COUNT(*)>1) d") -ne '0') { throw 'Friend duplicate pairs require reconciliation' }
++    $null = Invoke-Sql "ALTER TABLE $schema.friend ENGINE=InnoDB, ADD UNIQUE KEY uq_friend_pair (userid,friend)"
++    if ((Invoke-Sql "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='$schema' AND table_name='friend' AND engine='InnoDB'") -ne '1') { throw 'Friend adoption failed' }
++    Report 'PASS isolated transactional Friend schema adoption'
+     $script:dbSecret = New-FixtureSecret 12
+     $script:loginSecret = New-FixtureSecret 6
+     $null = Invoke-Sql @"
+@@ -316,7 +321,7 @@ INSERT INTO characters (UID,Name,Level,Money,Map,X,Y,PreviousMap,PreviousX,Previ
+ INSERT INTO guild (name,leader_id,leader_name) VALUES ('FixtureGuild',10000101,'ChatAlice');
+ SET @fixture_guild=LAST_INSERT_ID();
+ INSERT INTO guildattr (id,guild_id,``rank``) VALUES (10000101,@fixture_guild,1000),(10000102,@fixture_guild,990);
+-INSERT INTO friend (userid,friend,friendname) VALUES (10000101,10000102,'ChatBob'),(10000102,10000101,'ChatAlice');
++DELETE FROM friend WHERE userid IN (10000101,10000102) OR friend IN (10000101,10000102);
+ CREATE USER 'albetros_recovery_local'@'127.0.0.1' IDENTIFIED BY '$script:dbSecret' REQUIRE SSL;
+ GRANT SELECT, INSERT, UPDATE, DELETE, EXECUTE ON $schema.* TO 'albetros_recovery_local'@'127.0.0.1';
+ "@
+@@ -343,8 +348,13 @@ INSERT INTO cq_family_attr (id,family_id,money,``rank``) VALUES (10000101,@fixtu
+     Start-Database $true
+     Start-ReviewedRealm
+     Invoke-ClientProbe
+-    if ((Invoke-Sql "SELECT COUNT(*) FROM $schema.cq_family_attr WHERE id=10000102") -ne '0') { throw 'Graphical kick did not persist' }
+-    Report 'PASS graphical kick persisted in isolated DB'
++    if ((Invoke-Sql "SELECT COUNT(*) FROM $schema.friend WHERE (userid=10000101 AND friend=10000102 AND friendname='ChatBob') OR (userid=10000102 AND friend=10000101 AND friendname='ChatAlice')") -ne '2') { throw 'Canonical pair missing' }
++    Report 'PASS exactly two canonical persisted friendship rows'
++    Stop-ReviewedRealm
++    Stop-Database
++    Start-Database $true
++    Start-ReviewedRealm
++    Invoke-ClientProbe -AfterRestart
+     Stop-ReviewedRealm
+ } catch {
+     $failure = $true
+diff --git a/Start-ChatAddFriendSandbox.ps1 b/Start-ChatAddFriendSandbox.ps1
+index 21a70ab..b2d8af9 100644
+--- a/Start-ChatAddFriendSandbox.ps1
++++ b/Start-ChatAddFriendSandbox.ps1
+@@ -1,13 +1,13 @@
+ $ErrorActionPreference = 'Stop'
+ $base = $PSScriptRoot
+ $repo = Split-Path -Parent $base
+-$workspace = Join-Path $base 'ChatAuthenticatedGraphicalRegression'
++$workspace = Join-Path $base 'ChatAddFriendRegression'
+ $inputRoot = Join-Path $workspace 'Input'
+ $seedRoot = Join-Path $workspace 'Seed'
+ $catalogRoot = Join-Path $workspace 'Catalog'
+ $snapshot = 'D:\CQ GPT\Albetros-Validation\Task02-DatabaseRecovery-20261129\RecoverySnapshot-20261203-160739.sql'
+ $snapshotHash = '784B9B9FA986195AC8F71446FECCD8B7C5114A30F9B06E356870FAD56E477B5D'
+-$receipt = Get-Content -Raw -LiteralPath "$base\ChatControlsResumeServer\Build-Family\CandidateReceipt.json" | ConvertFrom-Json
++$receipt = Get-Content -Raw -LiteralPath "$base\ChatAddFriendReview\ServerBuild\CandidateReceipt.json" | ConvertFrom-Json
+ $runtime = $receipt.Runtime
+ if ($receipt.LiveActivated -or
+     (Get-FileHash -LiteralPath "$runtime\StartAlbetros.Loopback5517.exe").Hash -ne $receipt.LauncherSHA256 -or
+diff --git a/ChatControlsResumeServer/LegacyFriendRequests.cs b/ChatControlsResumeServer/LegacyFriendRequests.cs
+new file mode 100644
+index 0000000..db8ed1d
+--- /dev/null
++++ b/ChatControlsResumeServer/LegacyFriendRequests.cs
+@@ -0,0 +1,145 @@
++using System;
++using System.Diagnostics;
++using System.Collections.Generic;
++using System.Linq;
++using Albetros.Core.Database;
++using Albetros.Core.Database.Domain;
++using Albetros.Core.Enum;
++using Albetros.Game.Packet;
++
++namespace Albetros.Game
++{
++    public partial class PacketHandler
++    {
++        private static readonly object LegacyFriendRequests = new object();
++        private Player legacyFriendTarget;
++        private long legacyFriendUntil;
++        private long legacyFriendLast;
++        private static bool FriendReady(Player a, Player b)
++        {
++            return a != null && b != null && !Object.ReferenceEquals(a,b) &&
++                a.IsLegacyFamilySession && b.IsLegacyFamilySession && a.Alive && b.Alive &&
++                Object.ReferenceEquals(a.Map,b.Map) && Calculations.Movement.Distance(a,b) <= 18;
++        }
++
++        private void HandleLegacyFriendRequest(byte[] frame)
++        {
++            if (frame.Length != 48 || frame[8] != (byte)FriendAction.Apply || !user.IsLegacyFamilySession) return;
++            uint id = BitConverter.ToUInt32(frame,4);
++            Player peer = FindFamilySession(id);
++            if (!FriendReady(user,peer) || peer.Handler == null) return;
++            lock (LegacyFriendRequests)
++            {
++                if (!FriendReady(user,peer)) return;
++                long now = Stopwatch.GetTimestamp();
++                if (legacyFriendLast != 0 && now - legacyFriendLast < Stopwatch.Frequency) return;
++                legacyFriendLast = now;
++                if (user.GetFriend(id) != null || peer.GetFriend(user.UID) != null)
++                { ReplyLegacyChat("Friendship already exists or requires reconciliation."); return; }
++                if (user.GetFriendAmount() >= 50 || peer.GetFriendAmount() >= 50)
++                { ReplyLegacyChat("Friend list is full."); return; }
++                var other = peer.Handler;
++                if (Object.ReferenceEquals(other.legacyFriendTarget,user) && other.legacyFriendUntil >= now)
++                {
++                    var result = Player.CommitLegacyFriendPair(user,peer,
++                        () => FriendReady(user,peer));
++                    if (result == FamilyMutation.Committed)
++                    {
++                        other.legacyFriendTarget = null;
++                        legacyFriendTarget = null;
++                        user.TrySendLegacyFamily(FriendPacket.Create(FriendAction.GetInfo,peer.UID,peer.Name,true));
++                        peer.TrySendLegacyFamily(FriendPacket.Create(FriendAction.GetInfo,user.UID,user.Name,true));
++                        ReplyLegacyChat("Friendship accepted.");
++                        peer.SendSystemMsg("Friendship accepted.");
++                    }
++                    else if (result == FamilyMutation.Indeterminate)
++                    {
++                        other.legacyFriendTarget = null;
++                        legacyFriendTarget = null;
++                        user.Disconnect(false); peer.Disconnect(false);
++                    }
++                    else ReplyLegacyChat("Friendship could not be saved.");
++                    return;
++                }
++                legacyFriendTarget = peer;
++                legacyFriendUntil = now + Stopwatch.Frequency * 60L;
++                if (!peer.TrySendLegacyFamily(FriendPacket.Create(FriendAction.Apply,user.UID,user.Name,true)))
++                { legacyFriendTarget = null; return; }
++                peer.SendSystemMsg("{0} wishes to be friends with you!",user.Name);
++                ReplyLegacyChat("Request of making friends has been sent out.");
++            }
++        }
++    }
++
++    public sealed partial class Player
++    {
++        internal static FamilyMutation CommitLegacyFriendPair(Player a, Player b, Func<bool> current)
++        {
++            Player first = a.UID < b.UID ? a : b;
++            Player second = Object.ReferenceEquals(first,a) ? b : a;
++            lock (first.friendMembershipGate)
++            lock (second.friendMembershipGate)
++            {
++                if (!current() || a._friends.Count >= 50 || b._friends.Count >= 50 ||
++                    a._friends.Any(f => f.FriendId == b.UID) || b._friends.Any(f => f.FriendId == a.UID))
++                    return FamilyMutation.Rejected;
++                DbFriend left, right;
++                var result = LegacyClanChat.InsertFriendPair(MySqlHandler.Connections.ConnectionString,
++                    a.UID,a.Name,b.UID,b.Name,current,out left,out right);
++                if (result == FamilyMutation.Committed)
++                {
++                    a._friends.Add(new Structures.Friend(left));
++                    b._friends.Add(new Structures.Friend(right));
++                }
++                return result;
++            }
++        }
++    }
++
++    internal static partial class LegacyClanChat
++    {
++        internal static FamilyMutation InsertFriendPair(string connection, uint a, string aName,
++            uint b, string bName, Func<bool> current, out DbFriend left, out DbFriend right)
++        {
++            DbFriend l = null, r = null;
++            var result = WriteFamily(connection,current,(db,tx) =>
++            {
++                using (var cmd = FamilyCommand(db,tx,
++                    "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name IN ('characters','friend') AND engine='InnoDB'"))
++                    if (Convert.ToInt32(cmd.ExecuteScalar()) != 2) return false;
++                using (var cmd = FamilyCommand(db,tx,
++                    "SELECT COUNT(*) FROM (SELECT index_name FROM information_schema.statistics WHERE table_schema=DATABASE() AND table_name='friend' AND non_unique=0 GROUP BY index_name HAVING COUNT(*)=2 AND GROUP_CONCAT(column_name ORDER BY seq_in_index)='userid,friend') s"))
++                    if (Convert.ToInt32(cmd.ExecuteScalar()) != 1) return false;
++                var names = new Dictionary<uint,string>();
++                using (var cmd = FamilyCommand(db,tx,
++                    "SELECT UID,Name FROM characters WHERE UID IN (@a,@b) ORDER BY UID FOR UPDATE","@a",a,"@b",b))
++                using (var reader = cmd.ExecuteReader())
++                    while(reader.Read()) names.Add(Convert.ToUInt32(reader.GetValue(0)),reader.GetString(1));
++                string an,bn;
++                if (a==b || !names.TryGetValue(a,out an) || !names.TryGetValue(b,out bn) ||
++                    an!=aName || bn!=bName || an.Length>16 || bn.Length>16) return false;
++                using (var cmd = FamilyCommand(db,tx,
++                    "SELECT COUNT(*) FROM friend WHERE (userid=@a AND friend=@b) OR (userid=@b AND friend=@a)","@a",a,"@b",b))
++                    if (Convert.ToInt32(cmd.ExecuteScalar())!=0) return false;
++                foreach(uint id in new[]{a,b})
++                    using(var cmd=FamilyCommand(db,tx,"SELECT COUNT(*) FROM friend WHERE userid=@id","@id",id))
++                        if(Convert.ToInt32(cmd.ExecuteScalar())>=50) return false;
++                using (var cmd = FamilyCommand(db,tx,
++                    "INSERT INTO friend (userid,friend,friendname) VALUES (@a,@b,@bn),(@b,@a,@an)","@a",a,"@b",b,"@an",an,"@bn",bn))
++                    if(cmd.ExecuteNonQuery()!=2) return false;
++                using (var cmd=FamilyCommand(db,tx,
++                    "SELECT id,userid,friend,friendname FROM friend WHERE (userid=@a AND friend=@b) OR (userid=@b AND friend=@a)","@a",a,"@b",b))
++                using (var reader=cmd.ExecuteReader())
++                    while(reader.Read())
++                    {
++                        var row=new DbFriend { Id=Convert.ToUInt32(reader.GetValue(0)),UserId=Convert.ToUInt32(reader.GetValue(1)),FriendId=Convert.ToUInt32(reader.GetValue(2)),FriendName=reader.GetString(3) };
++                        if(row.UserId==a) l=row; else if(row.UserId==b) r=row;
++                    }
++                return l!=null && r!=null;
++            });
++            left=result==FamilyMutation.Committed?l:null;
++            right=result==FamilyMutation.Committed?r:null;
++            return result;
++        }
++    }
++}
+diff --git a/Source/src/OpenConquer.Client/World/ClientFriendState.cs b/Source/src/OpenConquer.Client/World/ClientFriendState.cs
+new file mode 100644
+index 0000000..b205212
+--- /dev/null
++++ b/Source/src/OpenConquer.Client/World/ClientFriendState.cs
+@@ -0,0 +1,105 @@
++using System.Buffers.Binary;
++using System.Text;
++
++namespace OpenConquer.Client.World;
++
++internal sealed record ClientFriendEntry(uint Id, string Name, bool Online);
++
++internal sealed class ClientFriendState
++{
++    private readonly Dictionary<uint, ClientFriendEntry> _friends = [];
++    internal ClientFriendEntry? Offer
++    {
++        get; private set;
++    }
++    internal IReadOnlyCollection<ClientFriendEntry> Friends => _friends.Values;
++
++    internal static byte[] Request(uint target, string name)
++    {
++        if (target == 0 || name.Length is < 1 or > 15 || name.Any(c => c is <= ' ' or > '~'))
++        {
++            throw new ArgumentException("Invalid friend target.");
++        }
++
++        byte[] body = new byte[40];
++        BinaryPrimitives.WriteUInt16LittleEndian(body, 40);
++        BinaryPrimitives.WriteUInt16LittleEndian(body.AsSpan(2), 1019);
++        BinaryPrimitives.WriteUInt32LittleEndian(body.AsSpan(4), target);
++        body[8] = 10;
++        Encoding.ASCII.GetBytes(name).CopyTo(body, 20);
++        return body;
++    }
++
++    internal bool Apply(ReadOnlySpan<byte> body, uint hero)
++    {
++        if (body.Length != 40 || BinaryPrimitives.ReadUInt16LittleEndian(body) != 40 ||
++            BinaryPrimitives.ReadUInt16LittleEndian(body[2..]) != 1019 || body[9] > 1)
++        {
++            return false;
++        }
++
++        uint id = BinaryPrimitives.ReadUInt32LittleEndian(body[4..]);
++        if (id == 0 || id == hero)
++        {
++            return false;
++        }
++
++        ReadOnlySpan<byte> nameBytes = body.Slice(20, 16);
++        int end = nameBytes.IndexOf((byte)0);
++        end = end < 0 ? 16 : end;
++        if (end is < 1 or > 15)
++        {
++            return false;
++        }
++
++        foreach (byte b in nameBytes[..end])
++        {
++            if (b is <= 32 or > 126)
++            {
++                return false;
++            }
++        }
++
++        string name = Encoding.ASCII.GetString(nameBytes[..end]);
++        ClientFriendEntry entry = new(id, name, body[9] == 1);
++        switch (body[8])
++        {
++            case 10:
++                if (!_friends.ContainsKey(id))
++                {
++                    Offer = entry;
++                }
++                return true;
++            case 15:
++                if (!_friends.ContainsKey(id) && _friends.Count >= 50)
++                {
++                    return false;
++                }
++                _friends[id] = entry;
++                if (Offer?.Id == id)
++                {
++                    Offer = null;
++                }
++                return true;
++            case 12:
++            case 13:
++                if (_friends.ContainsKey(id))
++                {
++                    _friends[id] = entry with
++                    {
++                        Online = body[8] == 12
++                    };
++                }
++                return true;
++            case 14:
++                _friends.Remove(id);
++                if (Offer?.Id == id)
++                {
++                    Offer = null;
++                }
++                return true;
++            default:
++                return false;
++        }
++    }
++}
+diff --git a/ChatAddFriendProbe/Program.cs b/ChatAddFriendProbe/Program.cs
+new file mode 100644
+index 0000000..1f5b41a
+--- /dev/null
++++ b/ChatAddFriendProbe/Program.cs
+@@ -0,0 +1,236 @@
++using OpenConquer.Client.UI.Hud.Rendering;
++using OpenConquer.Client.World;
++using OpenConquer.Client.UI.Hud.ActionButtons;
++using OpenConquer.Rendering.OpenGL;
++using OpenConquer.Platform.Geometry;
++using System.Net.NetworkInformation;
++using System.Net.Sockets;
++using OpenConquer.Client.Startup.Catalog;
++using OpenConquer.Client.Startup.LoginFlow;
++using OpenConquer.Client.UI.Login;
++using OpenConquer.Client.UI.Login.Account;
++using OpenConquer.Client.UI.Login.Controls;
++using OpenConquer.Client.UI.Login.Credentials;
++using OpenConquer.Client.UI.Login.Stage;
++using OpenConquer.Client.UI.Login.Status;
++using OpenConquer.Content;
++using OpenConquer.Content.Login;
++using OpenConquer.Platform.Windowing.Desktop;
++using OpenConquer.Rendering.Presentation;
++
++int checks = 0;
++void Check(bool ok, string label)
++{
++    if (!ok) throw new InvalidOperationException(label);
++    Console.WriteLine("PASS " + label);
++    checks++;
++}
++try
++{
++    Check(args.Length is 2 or 3 && !NetworkInterface.GetAllNetworkInterfaces()
++        .Where(nic => nic.NetworkInterfaceType != NetworkInterfaceType.Loopback)
++        .SelectMany(nic => nic.GetIPProperties().UnicastAddresses)
++        .Any(a => a.Address.AddressFamily == AddressFamily.InterNetwork), "network-disabled guest");
++    string contentRoot = args[1];
++    var authority = LoginCatalogAuthority.LoadEmbedded() ?? throw new InvalidOperationException("Missing embedded authority");
++    var catalog = SignedLoginCatalog.Read(File.ReadAllBytes(Path.Combine(args[0], "realms.json")),
++        File.ReadAllBytes(Path.Combine(args[0], "realms.sig")), authority, DateTimeOffset.UtcNow)
++        ?? throw new InvalidOperationException("Signed catalog rejected");
++    var content = PackagedClientContentSource.Open(contentRoot);
++    var errors = LoginErrorMessages.Load(content, LoginErrorEncoding.ForCurrentHost());
++    var layout = LoginStageLayout.Create(new LogicalRenderSize(1024, 768));
++    using var screen = new LoginScreen(layout, new LoginAccountHistory(Path.Combine(Path.GetTempPath(), "CCE-LoginRetryFixture")), "5517", _ => { });
++    await using var attempts = new LoginAttemptCoordinator(contentRoot, content: content);
++    screen.Selection.ReplaceCatalog(catalog.View);
++    Check(screen.Selection.SelectRegionSlot(catalog.View.Regions.ToList().FindIndex(r => r.Id == "local")) &&
++        screen.Selection.SelectedRegion is { } region &&
++        screen.Selection.SelectServerSlot(region.Servers.ToList().FindIndex(s => s.Id == "albetros")),
++        "signed realm selected");
++    for (int i = 0; i < 200 && screen.IsOpeningPlaying; i++) screen.Advance(TimeSpan.FromMilliseconds(250));
++    Check(!screen.IsOpeningPlaying, "login opening completed");
++    Check(screen.Credentials.ReplaceAccount("ChatFixtureA"), "sandbox identity selected");
++
++    var field = LoginCredentialLayout.Create(layout).PasswordField;
++    screen.PointerPressed(true, field.X+3, field.Y+3, false);
++    screen.PointerReleased(true, field.X+3, field.Y+3);
++    string credential = Environment.GetEnvironmentVariable("CCE_CHAT_FIXTURE_PASSWORD") ?? throw new InvalidOperationException("Fixture credential missing");
++    foreach (char c in credential) screen.TextEntered(c);
++    var loading = new LoginLoadingSequence();
++    bool started = false;
++    screen.LoginRequested += () =>
++    {
++        screen.BeginLoading(); loading.Start();
++        for (int i=0;i<20&&!loading.ReadyForAuthentication;i++) loading.Advance(TimeSpan.FromMilliseconds(100));
++        screen.DispatchPendingLogin();
++        started = attempts.TryStart(screen, catalog);
++    };
++    screen.KeyPressed(new DesktopKeyEvent(DesktopKey.Enter, DesktopKeyModifiers.None, false), () => null, _ => {});
++    Check(started,"actual login UI submits fixture");
++    using (var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(25)))
++    {
++        while (attempts.Status != LoginAttemptStatus.CharacterReceived)
++        {
++            attempts.Update(catalog);
++            screen.ApplyFeedback(attempts.Feedback,errors);
++            await Task.Delay(25,timeout.Token);
++        }
++    }
++    Check(attempts.TryTakeAdmittedWorld(out var game,out var entry) && game != null && entry != null,"authenticated world admitted");
++    if (game is null || entry is null) throw new InvalidOperationException("missing world");
++    Check(entry.Character.EntityId==10000101 && entry.MapId==1002,"Twin City fixture identity");
++    bool restarted = args.Length == 3 && args[2] == "--after-restart";
++    using var peerScreen = new LoginScreen(layout,new LoginAccountHistory(Path.Combine(Path.GetTempPath(),"CCE-AddFriendPeer")),"5517",_=>{});
++    await using var peerAttempts = new LoginAttemptCoordinator(contentRoot,content:content);
++    OpenConquer.Networking.Game.Handshake.GameServerHandshakeSession? peerGame = null;
++    if (!restarted)
++    {
++        peerScreen.Selection.ReplaceCatalog(catalog.View);
++        Check(peerScreen.Selection.SelectRegionSlot(catalog.View.Regions.ToList().FindIndex(r=>r.Id=="local")) &&
++            peerScreen.Selection.SelectedRegion is {} pr &&
++            peerScreen.Selection.SelectServerSlot(pr.Servers.ToList().FindIndex(s=>s.Id=="albetros")), "peer signed realm selected");
++        for(int i=0;i<200 && peerScreen.IsOpeningPlaying;i++) peerScreen.Advance(TimeSpan.FromMilliseconds(250));
++        Check(peerScreen.Credentials.ReplaceAccount("ChatFixtureB"),"peer fixture identity selected");
++        peerScreen.PointerPressed(true,field.X+3,field.Y+3,false);
++        peerScreen.PointerReleased(true,field.X+3,field.Y+3);
++        foreach(char c in credential) peerScreen.TextEntered(c);
++        var peerLoading=new LoginLoadingSequence();
++        bool peerStarted=false;
++        peerScreen.LoginRequested+=()=>
++        {
++            peerScreen.BeginLoading();peerLoading.Start();
++            for(int i=0;i<20&&!peerLoading.ReadyForAuthentication;i++)peerLoading.Advance(TimeSpan.FromMilliseconds(100));
++            peerScreen.DispatchPendingLogin();peerStarted=peerAttempts.TryStart(peerScreen,catalog);
++        };
++        peerScreen.KeyPressed(new DesktopKeyEvent(DesktopKey.Enter,DesktopKeyModifiers.None,false),()=>null,_=>{});
++        Check(peerStarted,"peer authentication submitted");
++        using var pt=new CancellationTokenSource(TimeSpan.FromSeconds(25));
++        while(peerAttempts.Status!=LoginAttemptStatus.CharacterReceived)
++        {
++            peerAttempts.Update(catalog);peerScreen.ApplyFeedback(peerAttempts.Feedback,errors);
++            await Task.Delay(25,pt.Token);
++        }
++        if(!peerAttempts.TryTakeAdmittedWorld(out peerGame,out var peerEntry)||peerGame is null||peerEntry is null)
++            throw new InvalidOperationException("Peer world missing");
++        Check(peerEntry.Character.EntityId==10000102&&peerEntry.MapId==1002,"peer authenticated in Twin City");
++    }
++    await using var peerLease=peerGame;
++    using var peerStop=new CancellationTokenSource();
++    var peerState=new ClientFriendState();
++    var receivedOffer=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
++    var receivedFriend=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
++    Task peerReader = peerGame is null ? Task.CompletedTask : Task.Run(async () =>
++    {
++        try
++        {
++            while(!peerStop.IsCancellationRequested)
++            {
++                using var frame=await peerGame.ReadWorldFrameAsync(peerStop.Token);
++                if(frame is null) throw new EndOfStreamException();
++                if(frame.PacketType!=1019)continue;
++                byte[] body=frame.Packet.ToArray();
++                if(!peerState.Apply(body,10000102))throw new InvalidDataException("Invalid friend reply");
++                if(body[8]==10 && peerState.Offer is {Id:10000101,Name:"ChatAlice"})
++                {
++                    receivedOffer.TrySetResult();
++                    await peerGame.SendWorldGameplayAsync(ClientFriendState.Request(10000101,"ForgedName"),peerStop.Token);
++                }
++                if(peerState.Friends.Any(f=>f.Id==10000101&&f.Name=="ChatAlice"))receivedFriend.TrySetResult();
++            }
++        }
++        catch(OperationCanceledException) when(peerStop.IsCancellationRequested){}
++        catch(Exception e){receivedOffer.TrySetException(e);receivedFriend.TrySetException(e);}
++    });
++    using var window = new DesktopWindow(new PixelSize(1024,768),DesktopWindowMode.Fixed,TimeSpan.FromMilliseconds(33));
++    var clock=System.Diagnostics.Stopwatch.StartNew();
++    var client=new ClientWorld(game,entry,content,new LogicalRenderSize(1024,768),()=>{},0,0,TimeProvider.System);
++    OpenGLGraphicsDevice? device=null;
++    OpenGLRenderer? fallback=null;
++    Exception? failure=null;
++    int phase=0, frames=0;
++    T Read<T>(string name) where T:class => (T)(typeof(ClientWorld).GetField(name,System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)?.GetValue(client) ?? throw new InvalidOperationException("Missing "+name));
++    window.OpenGLContextReady += context =>
++    {
++        device=new OpenGLGraphicsDevice(context.GetProcAddress);
++        var fb=window.FramebufferSize;
++        fallback=device.CreateRenderer(new LogicalRenderSize(1024,768),fb.Width,fb.Height);
++        Console.WriteLine("PASS real GL context initialized");
++    };
++    window.OpenGLContextReleasing += () => { client.ReleaseGraphics();fallback?.Dispose();device?.Dispose(); };
++    window.Rendering += _ =>
++    {
++        try
++        {
++            if(clock.Elapsed.TotalSeconds>75) throw new TimeoutException("world phase "+phase+" presentable="+client.IsPresentable);
++            if(!client.IsActive) throw new InvalidOperationException("world closed before phase "+phase);
++            client.DrainIngress((uint)clock.ElapsedMilliseconds);
++            client.CompleteLoad();
++            client.RefreshAppearance(device);
++            if(!client.IsPresentable)
++            {
++                client.PrepareFirstTextures(window,device!,fallback!);
++                return;
++            }
++            var renderer=client.GetRenderer(window,device,fallback!);
++            client.PrepareFrame(device!,renderer);
++            renderer.BeginFrame();client.DrawFrame(renderer,window);renderer.EndFrame();
++            frames++;
++            var state=Read<WorldInboundState>("_inbound");
++            var services=Read<WorldServicesView>("_services");
++            void Click(int x,int y)
++            {
++                var v=renderer.Viewport;
++                var pt=new PixelPoint(v.OffsetX+(int)((x+0.5)*v.ScaleX), v.HostHeight-v.OffsetY-(int)((v.LogicalHeight-y-0.5)*v.ScaleY)-1);
++                client.HandlePointerMoved(pt);client.HandlePointerPressed(pt);client.HandlePointerReleased(pt);
++            }
++            if(phase==0)
++            {
++                Check(frames>0 && client.HasScene,"actual ClientWorld rendered");
++                phase=1;
++            }
++            if(restarted)
++            {
++                if(state.Friends.Friends.Any(f=>f.Id==10000102&&f.Name=="ChatBob"))
++                {
++                    Check(true,"persisted friendship rehydrated after realm and MySQL restart");
++                    phase=3;window.RequestClose();
++                }
++                return;
++            }
++            if(phase==1 && state.RemoteRoles.Contains(10000102))
++            {
++                Check(!state.Friends.Friends.Any(f=>f.Id==10000102),"no preexisting friendship");
++                int top=ChatHudLayout.OriginY(768),left=ChatHudLayout.OriginX;
++                var mode=ChatHudLayout.Mode;
++                Click(left+mode.X+4,top+mode.Y+4);
++                var menu=ChatHudLayout.Menu(8);
++                Click(left+menu.X+5,top+menu.Y+ChatHudLayout.MenuRowHeight+5);
++                foreach(char c in "ChatBob")client.HandleTextEntered(c);
++                Check(services.Recipient=="ChatBob","Whisper recipient selected through actual HUD input");
++                var add=ChatHudLayout.AddRecipient;
++                Click(left+add.X+4,top+add.Y+4);
++                phase=2;
++            }
++            else if(phase==2 && receivedOffer.Task.IsCompleted && receivedFriend.Task.IsCompleted &&
++                state.Friends.Friends.Any(f=>f.Id==10000102&&f.Name=="ChatBob"))
++            {
++                receivedOffer.Task.GetAwaiter().GetResult();
++                receivedFriend.Task.GetAwaiter().GetResult();
++                Check(true,"Add Friend graphical request reached authenticated peer with canonical sender");
++                Check(true,"reciprocal action 10 committed and both clients received canonical friendship");
++                phase=3;window.RequestClose();
++            }
++        }
++        catch(Exception e){failure=e;window.RequestClose();}
++    };
++    try {window.Run();}
++    finally {await client.DisposeAsync();peerStop.Cancel();await peerReader;}
++    if(failure!=null) throw failure;
++    Check(phase==3,"authenticated graphical scenario completed");
++    Console.WriteLine($"ADD FRIEND GRAPHICAL TOTAL {checks} PASS");
++    return 0;
++}
++catch(Exception e)
++{
++    Console.Error.WriteLine("GRAPHICAL FAIL "+e.GetType().Name+": "+e.Message);
++    return 1;
++}
+diff --git a/ChatAddFriendProbe/ChatAddFriendProbe.csproj b/ChatAddFriendProbe/ChatAddFriendProbe.csproj
+new file mode 100644
+index 0000000..ac5602c
+--- /dev/null
++++ b/ChatAddFriendProbe/ChatAddFriendProbe.csproj
+@@ -0,0 +1,17 @@
++<Project Sdk="Microsoft.NET.Sdk">
++  <PropertyGroup>
++    <OutputType>Exe</OutputType>
++    <TargetFramework>net10.0</TargetFramework>
++    <AssemblyName>OpenConquer.Client.Tests</AssemblyName>
++    <ImplicitUsings>enable</ImplicitUsings>
++    <Nullable>enable</Nullable>
++    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
++  </PropertyGroup>
++  <ItemGroup>
++    <Reference Include="OpenConquer.Client"><HintPath>../Candidate-ChatAddFriendVisible/OpenConquer.Client.dll</HintPath></Reference>
++    <Reference Include="OpenConquer.Networking"><HintPath>../Candidate-ChatAddFriendVisible/OpenConquer.Networking.dll</HintPath></Reference>
++    <Reference Include="OpenConquer.Content"><HintPath>../Candidate-ChatAddFriendVisible/OpenConquer.Content.dll</HintPath></Reference>
++    <Reference Include="OpenConquer.Platform"><HintPath>../Candidate-ChatAddFriendVisible/OpenConquer.Platform.dll</HintPath></Reference>
++    <Reference Include="OpenConquer.Rendering"><HintPath>../Candidate-ChatAddFriendVisible/OpenConquer.Rendering.dll</HintPath></Reference>
++  </ItemGroup>
++</Project>

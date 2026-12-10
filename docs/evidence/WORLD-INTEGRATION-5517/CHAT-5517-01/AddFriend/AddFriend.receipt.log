@@ -1,0 +1,48 @@
+2026-12-10T20:31:21.1438376Z PASS sandbox has no non-loopback IPv4 addresses
+2026-12-10T20:31:30.6234367Z PASS exact offline snapshot restored in sandbox
+2026-12-10T20:31:31.2631729Z PASS reviewed character schema adoption (Language, Donation)
+2026-12-10T20:31:31.6565348Z PASS isolated transactional Friend schema adoption
+2026-12-10T20:31:32.6840503Z PASS isolated Family schema compatibility preflight
+2026-12-10T20:31:33.1041637Z PASS pre-adoption backup SHA256=024924F72FFDC2FB989CED890D28C49A06C5215B87E39E7B8A6422FA89B38D46
+2026-12-10T20:31:34.2810456Z PASS adopted compatible InnoDB Family tables in albetros_recovery_task02_20261129
+2026-12-10T20:31:34.6610650Z PASS sandbox-only seeded Family roster
+2026-12-10T20:31:34.6610650Z PASS sandbox-only account provisioning and ClanOfficer binding
+2026-12-10T20:31:48.6782672Z PASS pinned launcher reports authenticated isolated database and PID-owned Game/Login listeners
+2026-12-10T20:31:50.4551527Z PASS network-disabled guest
+2026-12-10T20:31:50.7513037Z PASS signed realm selected
+2026-12-10T20:31:50.7513037Z PASS login opening completed
+2026-12-10T20:31:50.7513037Z PASS sandbox identity selected
+2026-12-10T20:31:50.8461512Z PASS actual login UI submits fixture
+2026-12-10T20:31:51.9571971Z PASS authenticated world admitted
+2026-12-10T20:31:51.9571971Z PASS Twin City fixture identity
+2026-12-10T20:31:51.9571971Z PASS peer signed realm selected
+2026-12-10T20:31:51.9571971Z PASS peer fixture identity selected
+2026-12-10T20:31:51.9571971Z PASS peer authentication submitted
+2026-12-10T20:31:52.3068618Z PASS peer authenticated in Twin City
+2026-12-10T20:31:53.7463549Z PASS real GL context initialized
+2026-12-10T20:31:55.9006943Z PASS actual ClientWorld rendered
+2026-12-10T20:31:55.9027001Z PASS no preexisting friendship
+2026-12-10T20:31:55.9064527Z PASS Whisper recipient selected through actual HUD input
+2026-12-10T20:31:55.9551332Z PASS Add Friend graphical request reached authenticated peer with canonical sender
+2026-12-10T20:31:55.9551332Z PASS reciprocal action 10 committed and both clients received canonical friendship
+2026-12-10T20:31:55.9823207Z PASS authenticated graphical scenario completed
+2026-12-10T20:31:55.9840686Z ADD FRIEND GRAPHICAL TOTAL 17 PASS
+2026-12-10T20:31:56.2535851Z PASS exactly two canonical persisted friendship rows
+2026-12-10T20:31:56.4913736Z Realm stop receipt: request=0 exited=True ownerCode=0 freshReceipts=1 listeners=0
+2026-12-10T20:31:56.4913736Z PASS reviewed realm graceful shutdown
+2026-12-10T20:32:07.2186148Z PASS pinned launcher reports authenticated isolated database and PID-owned Game/Login listeners
+2026-12-10T20:32:08.1503874Z PASS network-disabled guest
+2026-12-10T20:32:08.3720266Z PASS signed realm selected
+2026-12-10T20:32:08.3720266Z PASS login opening completed
+2026-12-10T20:32:08.3720266Z PASS sandbox identity selected
+2026-12-10T20:32:08.4511732Z PASS actual login UI submits fixture
+2026-12-10T20:32:09.2133998Z PASS authenticated world admitted
+2026-12-10T20:32:09.2133998Z PASS Twin City fixture identity
+2026-12-10T20:32:10.2054268Z PASS real GL context initialized
+2026-12-10T20:32:12.2224599Z PASS actual ClientWorld rendered
+2026-12-10T20:32:12.2224599Z PASS persisted friendship rehydrated after realm and MySQL restart
+2026-12-10T20:32:12.2494049Z PASS authenticated graphical scenario completed
+2026-12-10T20:32:12.2494049Z ADD FRIEND GRAPHICAL TOTAL 10 PASS
+2026-12-10T20:32:12.6118691Z Realm stop receipt: request=0 exited=True ownerCode=0 freshReceipts=1 listeners=0
+2026-12-10T20:32:12.6145160Z PASS reviewed realm graceful shutdown
+2026-12-10T20:32:14.7242742Z SANDBOX_EXIT=0
