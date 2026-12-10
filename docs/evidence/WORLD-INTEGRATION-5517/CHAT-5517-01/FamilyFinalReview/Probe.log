@@ -1,0 +1,32 @@
+PASS new world session has no assumed membership
+PASS request Info
+PASS request Members
+PASS request Quit
+PASS request Recruit
+PASS request AcceptRecruit
+PASS request Join
+PASS request AcceptJoin
+PASS remove uses verified name offset
+PASS unverified leadership action refused
+PASS zero peer refused
+PASS invalid remove name refused
+PASS join offer before initial info retained
+PASS leader info preserves pending join
+PASS qualified roster decoded
+PASS oversize roster rejected atomically
+PASS foreign roster rejected
+PASS wrong hero rejected
+PASS malformed string rejected atomically
+PASS quit clears membership and roster
+PASS recruit offer decoded
+PASS accepted membership clears invite
+PASS core member can leave
+PASS spouse cannot leave independently
+PASS only core members are removable by leader
+PASS no-family refresh preserves recruit offer
+PASS explicit quit revokes offer
+PASS Organise activation LogicalRenderSize { Width = 800, Height = 600 }
+PASS release outside cancels LogicalRenderSize { Width = 800, Height = 600 }
+PASS Organise activation LogicalRenderSize { Width = 1024, Height = 768 }
+PASS release outside cancels LogicalRenderSize { Width = 1024, Height = 768 }
+FAMILY GRAPHICAL PROBE TOTAL 31 PASS

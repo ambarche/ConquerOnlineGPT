@@ -1,0 +1,115 @@
+diff --git a/Source/src/OpenConquer.Client/World/ClientFamilyState.cs b/Source/src/OpenConquer.Client/World/ClientFamilyState.cs
+index 850d809..9c2c6f6 100644
+--- a/Source/src/OpenConquer.Client/World/ClientFamilyState.cs
++++ b/Source/src/OpenConquer.Client/World/ClientFamilyState.cs
+@@ -31,6 +31,8 @@ internal sealed class ClientFamilyState
+         get; private set;
+     }
+     internal bool IsLeader => Id != 0 && Rank == 100;
++    internal bool CanLeave => Id != 0 && Rank == 10;
++    internal bool CanRemove(ClientFamilyMember member) => IsLeader && member.Rank == 10;
+     internal IReadOnlyList<ClientFamilyMember> Members { get; private set; } = [];
+     internal ClientFamilyOffer? Offer
+     {
+@@ -197,7 +199,12 @@ internal sealed class ClientFamilyState
+             Name = "";
+             Rank = 0;
+             Members = [];
+-            Offer = null;
++            // A no-family Info reply does not cancel a pending recruit offer.
++            // Quit is the explicit membership revocation event.
++            if (action == ClientFamilyAction.Quit || Offer?.Action != ClientFamilyAction.Recruit)
++            {
++                Offer = null;
++            }
+             Known = true;
+             return true;
+         }
+diff --git a/Source/src/OpenConquer.Client/World/FamilyPanelView.cs b/Source/src/OpenConquer.Client/World/FamilyPanelView.cs
+index 1d0ddde..84a6c94 100644
+--- a/Source/src/OpenConquer.Client/World/FamilyPanelView.cs
++++ b/Source/src/OpenConquer.Client/World/FamilyPanelView.cs
+@@ -32,7 +32,17 @@ internal sealed class FamilyPanelView
+     internal void Open(WorldInboundState state, WorldFrameEgress egress)
+     {
+         Reset();
+-        Queue(egress, ClientFamilyAction.Info);
++        Refresh(egress);
++    }
++
++    private void Refresh(WorldFrameEgress egress)
++    {
++        // Ordered requests: Info establishes the authoritative family identity,
++        // then Members hydrates the roster. No-family requests are harmless no-ops.
++        if (Queue(egress, ClientFamilyAction.Info))
++        {
++            Queue(egress, ClientFamilyAction.Members);
++        }
+     }
+ 
+     internal void ChangePage(int delta)
+@@ -72,7 +82,7 @@ internal sealed class FamilyPanelView
+             _rows.Add(new("Dismiss offer", Switch: 2));
+         }
+         _rows.Add(new(_nearby ? "Show member roster" : "Show nearby players", Switch: 1));
+-        if (family.Id != 0 && !family.IsLeader)
++        if (family.CanLeave)
+         {
+             _rows.Add(new(_confirmLeave ? "Confirm leave clan" : "Leave clan...", ClientFamilyAction.Quit));
+         }
+@@ -92,8 +102,8 @@ internal sealed class FamilyPanelView
+         else
+         {
+             entries = family.Members.Select(m => new Row($"{m.Name} Lv{m.Level} R{m.Rank} {(m.Online ? "online" : "offline")}" +
+-                (family.IsLeader && m.Rank != 100 ? " [Kick]" : ""),
+-                family.IsLeader && m.Rank != 100 ? ClientFamilyAction.Remove : null, Name: m.Name)).ToArray();
++                (family.CanRemove(m) ? " [Kick]" : ""),
++                family.CanRemove(m) ? ClientFamilyAction.Remove : null, Name: m.Name)).ToArray();
+         }
+         _page = Math.Clamp(_page, 0, Math.Max(0, (entries.Length - 1) / available));
+         _rows.AddRange(entries.Skip(_page * available).Take(available));
+@@ -145,6 +155,13 @@ internal sealed class FamilyPanelView
+             return;
+         }
+ 
++        if (action == ClientFamilyAction.Info)
++        {
++            Refresh(egress);
++            _rows.Clear();
++            return;
++        }
++
+         if (action == ClientFamilyAction.Quit && !_confirmLeave)
+         {
+             _confirmLeave = true;
+diff --git a/ChatFamilyGraphicalProbe/Program.cs b/ChatFamilyGraphicalProbe/Program.cs
+index 4f2f536..4d345f4 100644
+--- a/ChatFamilyGraphicalProbe/Program.cs
++++ b/ChatFamilyGraphicalProbe/Program.cs
+@@ -76,6 +76,17 @@ Check(!state.Apply(malformed, hero, "ChatAlice") && state.IsLeader, "malformed s
+ Check(state.Apply(Strings(23, hero, "0 0 0 0 0 0 0 0 0 0 0 0", "", "ChatAlice"), hero, "ChatAlice") && state.Known && state.Id == 0 && state.Members.Count == 0, "quit clears membership and roster");
+ Check(state.Apply(Strings(9, family, "FixtureFamily", "ChatBob"), hero, "ChatAlice") && state.Offer?.Action == ClientFamilyAction.Recruit, "recruit offer decoded");
+ Check(state.Apply(Strings(1, family, "42 2 2 250000 1 10 0 0 0 0 1 0", "FixtureFamily", "ChatAlice"), hero, "ChatAlice") && state.Id == family && !state.IsLeader && state.Offer is null, "accepted membership clears invite");
++Check(!state.IsLeader && state.CanLeave, "core member can leave");
++Check(state.Apply(Strings(1, family, "42 2 2 250000 1 11 0 0 0 0 1 0", "FixtureFamily", "ChatAlice"), hero, "ChatAlice") && !state.CanLeave, "spouse cannot leave independently");
++Check(state.Apply(info, hero, "ChatAlice") && !state.CanLeave &&
++    state.CanRemove(new ClientFamilyMember("ChatBob", 50, 10, true)) &&
++    !state.CanRemove(new ClientFamilyMember("Spouse", 50, 11, true)) &&
++    !state.CanRemove(new ClientFamilyMember("ChatAlice", 50, 100, true)), "only core members are removable by leader");
++var zero = Strings(1, hero, "0 0 0 0 0 0 0 0 0 0 0 0", "", "ChatAlice");
++Check(state.Apply(zero, hero, "ChatAlice") && state.Apply(Strings(9, family, "FixtureFamily", "ChatBob"), hero, "ChatAlice") &&
++    state.Apply(zero, hero, "ChatAlice") && state.Offer?.Id == family, "no-family refresh preserves recruit offer");
++Check(state.Apply(Strings(23, hero, "0 0 0 0 0 0 0 0 0 0 0 0", "", "ChatAlice"), hero, "ChatAlice") &&
++    state.Offer is null, "explicit quit revokes offer");
+ foreach (var size in new[] { new LogicalRenderSize(800, 600), new LogicalRenderSize(1024, 768) })
+ {
+     var layout = MainHudActionButtonLayout.Create(size);
+diff --git a/ChatFamilyGraphicalProbe/ChatFamilyGraphicalProbe.csproj b/ChatFamilyGraphicalProbe/ChatFamilyGraphicalProbe.csproj
+index 1ed02c0..1cb4aba 100644
+--- a/ChatFamilyGraphicalProbe/ChatFamilyGraphicalProbe.csproj
++++ b/ChatFamilyGraphicalProbe/ChatFamilyGraphicalProbe.csproj
+@@ -1 +1 @@
+-<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework><AssemblyName>OpenConquer.Client.Tests</AssemblyName><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable><TreatWarningsAsErrors>true</TreatWarningsAsErrors></PropertyGroup><ItemGroup><Reference Include="OpenConquer.Client"><HintPath>../Candidate-ChatFamilyGraphical/OpenConquer.Client.dll</HintPath></Reference><Reference Include="OpenConquer.Rendering"><HintPath>../Candidate-ChatFamilyGraphical/OpenConquer.Rendering.dll</HintPath></Reference></ItemGroup></Project>
+\ No newline at end of file
++<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework><AssemblyName>OpenConquer.Client.Tests</AssemblyName><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable><TreatWarningsAsErrors>true</TreatWarningsAsErrors></PropertyGroup><ItemGroup><Reference Include="OpenConquer.Client"><HintPath>../Candidate-ChatFamilyFinalReview/OpenConquer.Client.dll</HintPath></Reference><Reference Include="OpenConquer.Rendering"><HintPath>../Candidate-ChatFamilyFinalReview/OpenConquer.Rendering.dll</HintPath></Reference></ItemGroup></Project>
+\ No newline at end of file
