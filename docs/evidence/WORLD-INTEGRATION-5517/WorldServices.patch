@@ -1,0 +1,691 @@
+diff --git a/src/OpenConquer.Client/ClientSession.cs b/src/OpenConquer.Client/ClientSession.cs
+index dbb32ef..1153851 100644
+--- a/src/OpenConquer.Client/ClientSession.cs
++++ b/src/OpenConquer.Client/ClientSession.cs
+@@ -355,6 +355,7 @@ internal sealed class ClientSession : IDisposable
+         switch (State)
+         {
+             case ClientState.World:
++                ActiveWorld.HandleTextEntered(character);
+                 return;
+             case ClientState.RoleCreation:
+                 _roles.TextEntered(character);
+diff --git a/src/OpenConquer.Client/World/ClientWorld.cs b/src/OpenConquer.Client/World/ClientWorld.cs
+index 2d8c74c..1a60a4c 100644
+--- a/src/OpenConquer.Client/World/ClientWorld.cs
++++ b/src/OpenConquer.Client/World/ClientWorld.cs
+@@ -58,6 +58,7 @@ internal sealed class ClientWorld : IClientWorld
+     private bool _texturesReady;
+     private readonly WorldMovementController _movement = new();
+     private readonly WorldGameplayController _gameplay = new();
++    private readonly WorldServicesView _services = new();
+     private readonly NpcInteractionView _npcView;
+     private Task? _closing;
+     private Task? _disposeTask;
+@@ -409,6 +410,7 @@ internal sealed class ClientWorld : IClientWorld
+             }
+             npcHud.DrawNpcText(renderer, _gameplay.Selection(npcState), 10, 8);
+             npcHud.DrawNpcText(renderer, npcState.CombatStatus, 10, 26);
++            _services.Draw(renderer, npcHud, npcState, _logicalRenderSize.Height);
+             _npcView.Draw(renderer, scene, npcHud, npcState, _logicalRenderSize.Width, _logicalRenderSize.Height);
+         }
+     }
+@@ -432,6 +434,10 @@ internal sealed class ClientWorld : IClientWorld
+         }
+ 
+         bool mapped = renderer.Viewport.TryMapPointerToLogical(point.X, point.Y, out int x, out int y);
++        if (mapped && _inbound is { } panelState && _egress is { } panelEgress && _services.Click(panelState, panelEgress, _movement, x, y, _frameMilliseconds))
++        {
++            return;
++        }
+         bool wasRunning = hud.RunMode;
+         hud.HandlePrimaryPointerPressed(mapped, x, y);
+         if (wasRunning != hud.RunMode)
+@@ -484,7 +490,7 @@ internal sealed class ClientWorld : IClientWorld
+ 
+     public void HandleSecondaryPointerPressed(PixelPoint point)
+     {
+-        if (!IsPresentable || _renderer is not { } renderer || _scene is not { } scene || _inbound is not { } state || _egress is not { } egress || state.NpcDialogRequested)
++        if (!IsPresentable || _renderer is not { } renderer || _scene is not { } scene || _inbound is not { } state || _egress is not { } egress || state.NpcDialogRequested || _services.IsOpen)
+         {
+             return;
+         }
+@@ -497,7 +503,20 @@ internal sealed class ClientWorld : IClientWorld
+ 
+     public void HandleKeyPressed(DesktopKeyEvent key)
+     {
+-        if (!IsPresentable || _inbound is not { } state || _egress is not { } egress || key.IsRepeat || key.Modifiers != DesktopKeyModifiers.None)
++        if (!IsPresentable || _inbound is not { } state || _egress is not { } egress)
++        {
++            return;
++        }
++        bool wasOpen = _services.IsOpen;
++        if (!state.NpcDialogRequested && _services.Key(key, state, egress))
++        {
++            if (!wasOpen && _services.IsOpen)
++            {
++                CancelMovement();
++            }
++            return;
++        }
++        if (key.IsRepeat || key.Modifiers != DesktopKeyModifiers.None)
+         {
+             return;
+         }
+@@ -523,6 +542,8 @@ internal sealed class ClientWorld : IClientWorld
+         }
+     }
+ 
++    public void HandleTextEntered(char character) => _services.Text(character);
++
+     public void CancelMovement()
+     {
+         _gameplay.Cancel();
+diff --git a/src/OpenConquer.Client/World/IClientWorld.cs b/src/OpenConquer.Client/World/IClientWorld.cs
+index b8889c3..ff1b1d3 100644
+--- a/src/OpenConquer.Client/World/IClientWorld.cs
++++ b/src/OpenConquer.Client/World/IClientWorld.cs
+@@ -38,6 +38,9 @@ internal interface IClientWorld : IAsyncDisposable
+     void HandleKeyPressed(DesktopKeyEvent key)
+     {
+     }
++    void HandleTextEntered(char character)
++    {
++    }
+     void CancelMovement();
+     void HandlePointerReleased(PixelPoint point);
+     void ResizeFramebuffer(PixelSize size);
+diff --git a/src/OpenConquer.Client/World/WorldHeroAttributes.cs b/src/OpenConquer.Client/World/WorldHeroAttributes.cs
+index ec63ffb..ca59176 100644
+--- a/src/OpenConquer.Client/World/WorldHeroAttributes.cs
++++ b/src/OpenConquer.Client/World/WorldHeroAttributes.cs
+@@ -27,6 +27,10 @@ internal readonly record struct WorldHeroAttributes(uint Strength, uint Agility,
+             8 => this with { CurrentStamina = (uint)low },
+             10 => this with { UnspentAttributePoints = (uint)low },
+             12 => this with { Level = (uint)low },
++            13 => this with { Spirit = (uint)low },
++            14 => this with { Vitality = (uint)low },
++            15 => this with { Strength = (uint)low },
++            16 => this with { Agility = (uint)low },
+             22 => this with { RebirthCount = (uint)low },
+             25 => this with { StatusLow = low, StatusHigh = high },
+             // Native attribute 27 clamps to 100 before storing hero+0x510 (0x757C10..0x757C1F).
+@@ -35,6 +39,6 @@ internal readonly record struct WorldHeroAttributes(uint Strength, uint Agility,
+             _ => this,
+         };
+ 
+-        return attributeId is 0 or 1 or 2 or 3 or 5 or 7 or 8 or 10 or 12 or 22 or 25 or 27 or 43;
++        return attributeId is 0 or 1 or 2 or 3 or 5 or 7 or 8 or 10 or 12 or 13 or 14 or 15 or 16 or 22 or 25 or 27 or 43;
+     }
+ }
+diff --git a/src/OpenConquer.Client/World/WorldHeroEquipment.cs b/src/OpenConquer.Client/World/WorldHeroEquipment.cs
+index 32ad16b..9b5063c 100644
+--- a/src/OpenConquer.Client/World/WorldHeroEquipment.cs
++++ b/src/OpenConquer.Client/World/WorldHeroEquipment.cs
+@@ -11,6 +11,8 @@ internal sealed class WorldHeroEquipment
+     private readonly WorldHeroItem?[] _tracked = new WorldHeroItem?[30];
+     private readonly WorldHeroItem?[] _active = new WorldHeroItem?[19];
+ 
++    internal IReadOnlyCollection<WorldHeroItem> Inventory => _inventory.Values;
++
+     internal WorldHeroItem? GetActiveItem(int slot)
+     {
+         return slot is >= 1 and <= 18 ? _active[slot] : throw new ArgumentOutOfRangeException(nameof(slot));
+diff --git a/src/OpenConquer.Client/World/WorldHeroModel.cs b/src/OpenConquer.Client/World/WorldHeroModel.cs
+index aa132b5..d103ef1 100644
+--- a/src/OpenConquer.Client/World/WorldHeroModel.cs
++++ b/src/OpenConquer.Client/World/WorldHeroModel.cs
+@@ -49,6 +49,9 @@ internal sealed class WorldHeroModel
+         return true;
+     }
+ 
++    internal string ItemName(uint typeId) => _itemStats.TryGetItem(typeId, out ItemBaseStats stats) && !string.IsNullOrWhiteSpace(stats.Name)
++        ? stats.Name : FormattableString.Invariant($"Item {typeId}");
++
+     internal void ApplyItemRecord(GameItemRecord1008 record)
+     {
+         if (_itemStats.TryGetItem(record.ItemTypeId, out _) && Equipment.Apply(record))
+diff --git a/src/OpenConquer.Client/World/WorldInboundState.cs b/src/OpenConquer.Client/World/WorldInboundState.cs
+index 78a1b25..51f7267 100644
+--- a/src/OpenConquer.Client/World/WorldInboundState.cs
++++ b/src/OpenConquer.Client/World/WorldInboundState.cs
+@@ -26,6 +26,9 @@ internal sealed class WorldInboundState : IGameWorldPacketHandler
+     {
+         ArgumentNullException.ThrowIfNull(world);
+         _heroId = world.Character.EntityId;
++        HeroName = System.Text.Encoding.Latin1.GetString(world.Character.PlayerNameBytes.Span);
++        Silver = world.Character.Silver;
++        ConquerPoints = world.Character.ConquerPoints;
+         _diagnostics = diagnostics ?? ClientDiagnostics.Silent;
+         _clock = clock ?? (static () => 0);
+         _onCorrection = onCorrection;
+@@ -56,6 +59,29 @@ internal sealed class WorldInboundState : IGameWorldPacketHandler
+     }
+ 
+     internal uint HeroId => _heroId;
++    internal string HeroName
++    {
++        get;
++    }
++    internal uint Silver
++    {
++        get; private set;
++    }
++    internal uint ConquerPoints
++    {
++        get; private set;
++    }
++    internal Dictionary<uint, GameWeaponProficiency> Proficiencies { get; } = new();
++    internal Queue<GameWorldChat> ChatHistory { get; } = new();
++
++    internal void AddChat(GameWorldChat chat)
++    {
++        if (ChatHistory.Count == 64)
++        {
++            ChatHistory.Dequeue();
++        }
++        ChatHistory.Enqueue(chat);
++    }
+     internal Dictionary<ushort, GameLearnedSkill> LearnedSkills { get; } = new();
+     internal Dictionary<uint, GamePlayerSpawn10014> Monsters { get; } = new();
+     internal IEnumerable<GamePlayerSpawn10014> CombatTargets => Monsters.Values.Concat(RemoteRoles.All);
+@@ -328,6 +354,16 @@ internal sealed class WorldInboundState : IGameWorldPacketHandler
+ 
+         foreach (GameUserAttribEntry entry in attributes)
+         {
++            if (entry.AttributeId == 4)
++            {
++                Silver = (uint)entry.Low;
++                continue;
++            }
++            if (entry.AttributeId == 29)
++            {
++                ConquerPoints = (uint)entry.Low;
++                continue;
++            }
+             if (Hero.TryApplyAttribute(entry.AttributeId, entry.Low, entry.High))
+             {
+                 continue;
+@@ -420,6 +456,21 @@ internal sealed class WorldInboundState : IGameWorldPacketHandler
+         return false;
+     }
+ 
++    bool IGameWorldPacketHandler.HandleChat(GameWorldChat chat)
++    {
++        AddChat(chat);
++        return false;
++    }
++
++    bool IGameWorldPacketHandler.HandleProficiency(GameWeaponProficiency proficiency)
++    {
++        if (Proficiencies.Count < 256 || Proficiencies.ContainsKey(proficiency.Type))
++        {
++            Proficiencies[proficiency.Type] = proficiency;
++        }
++        return false;
++    }
++
+     bool IGameWorldPacketHandler.HandleUnknown(ushort packetType)
+     {
+         ReportUnhandled(packetType, 0);
+diff --git a/src/OpenConquer.Client/World/WorldServicesView.cs b/src/OpenConquer.Client/World/WorldServicesView.cs
+new file mode 100644
+index 0000000..ca9c632
+--- /dev/null
++++ b/src/OpenConquer.Client/World/WorldServicesView.cs
+@@ -0,0 +1,271 @@
++using OpenConquer.Client.UI.Hud.Rendering;
++using OpenConquer.Networking.Game.World;
++using OpenConquer.Platform.Windowing.Desktop;
++using OpenConquer.Rendering.OpenGL;
++using OpenConquer.Rendering.Sprites;
++
++namespace OpenConquer.Client.World;
++
++// Panels consume input; all item mutations are requests against server-owned inventory.
++internal sealed class WorldServicesView
++{
++    private enum Panel
++    {
++        None, Inventory, Equipment, Stats, Proficiencies
++    }
++    private Panel _panel;
++    private readonly List<(uint Id, uint Parameter, uint Action, int Y)> _rows = [];
++    private string _chat = "";
++    private bool _typing;
++    private int _page;
++    private const int RowsPerPage = 12;
++
++    internal bool IsOpen => _panel != Panel.None || _typing;
++    internal void Close()
++    {
++        _panel = Panel.None;
++        _typing = false;
++        _chat = "";
++        _rows.Clear();
++        _page = 0;
++    }
++
++    internal bool Key(DesktopKeyEvent key, WorldInboundState state, WorldFrameEgress egress)
++    {
++        if (_typing)
++        {
++            if (key.Key == DesktopKey.Escape)
++            {
++                Close();
++            }
++            else if (key.Key == DesktopKey.Backspace && _chat.Length > 0)
++            {
++                _chat = _chat[..^1];
++            }
++            else if (key.Key == DesktopKey.Enter && !key.IsRepeat)
++            {
++                SendChat(state, egress);
++            }
++            return true;
++        }
++        if (key.IsRepeat || key.Modifiers != DesktopKeyModifiers.None)
++        {
++            return IsOpen;
++        }
++        if (key.Key == DesktopKey.Enter)
++        {
++            _typing = true;
++            _chat = "";
++            return true;
++        }
++        if (key.Key == DesktopKey.Escape && IsOpen)
++        {
++            Close();
++            return true;
++        }
++        Panel next = key.Key switch
++        {
++            DesktopKey.I => Panel.Inventory,
++            DesktopKey.E => Panel.Equipment,
++            DesktopKey.T => Panel.Stats,
++            DesktopKey.P => Panel.Proficiencies,
++            _ => Panel.None
++        };
++        if (next != Panel.None)
++        {
++            _panel = _panel == next ? Panel.None : next;
++            _page = 0;
++            _rows.Clear();
++            return true;
++        }
++        if (_panel != Panel.None && key.Key is DesktopKey.PageUp or DesktopKey.PageDown)
++        {
++            _page = Math.Max(0, _page + (key.Key == DesktopKey.PageDown ? 1 : -1));
++            return true;
++        }
++        return _panel != Panel.None;
++    }
++
++    internal void Text(char c)
++    {
++        if (_typing && _chat.Length < 180 && c is >= ' ' and <= '~')
++        {
++            _chat += c;
++        }
++    }
++
++    private void SendChat(WorldInboundState state, WorldFrameEgress egress)
++    {
++        string words = _chat.Trim();
++        uint channel = GameWorldServicesPackets.Talk;
++        string recipient = "ALLUSERS";
++        if (words.StartsWith("/w ", StringComparison.OrdinalIgnoreCase))
++        {
++            string[] parts = words.Split(' ', 3, StringSplitOptions.RemoveEmptyEntries);
++            if (parts.Length != 3 || parts[1].Length > 15)
++            {
++                return;
++            }
++            channel = GameWorldServicesPackets.Whisper;
++            recipient = parts[1];
++            words = parts[2];
++        }
++        else if (words.StartsWith("/t ", StringComparison.OrdinalIgnoreCase))
++        {
++            channel = GameWorldServicesPackets.Team;
++            words = words[3..];
++        }
++        else if (words.StartsWith("/g ", StringComparison.OrdinalIgnoreCase))
++        {
++            channel = GameWorldServicesPackets.Guild;
++            words = words[3..];
++        }
++        else if (words.StartsWith("/f ", StringComparison.OrdinalIgnoreCase))
++        {
++            channel = GameWorldServicesPackets.Friend;
++            words = words[3..];
++        }
++        else if (words.StartsWith('/'))
++        {
++            return; // Administrative commands require separate permission qualification.
++        }
++        if (words.StartsWith('/'))
++        {
++            return;
++        }
++        if (words.Length == 0)
++        {
++            _typing = false;
++            return;
++        }
++        if (state.HeroName.Length is < 1 or > 15 || state.HeroName.Any(c => c is < ' ' or > '~'))
++        {
++            return;
++        }
++        if (egress.TryQueueGameplay(GameWorldServicesPackets.ChatRequest(channel, state.HeroName, recipient, words)))
++        {
++            state.AddChat(new GameWorldChat(channel, state.HeroName, recipient, words));
++            _typing = false;
++            _chat = "";
++        }
++    }
++
++    internal bool Click(WorldInboundState state, WorldFrameEgress egress, WorldMovementController movement, int x, int y, uint now)
++    {
++        if (!IsOpen)
++        {
++            return false;
++        }
++        if (_panel != Panel.None && x >= 24 && x < 390 && !state.NpcDialogRequested && state.HeroAttributes.CurrentLife > 0 && movement.CanStartInteraction(state))
++        {
++            foreach ((uint id, uint parameter, uint action, int rowY) in _rows)
++            {
++                if (y >= rowY && y < rowY + 19)
++                {
++                    bool known = action == 4 ? state.Equipment.Inventory.Any(item => item.Id == id)
++                        : state.Equipment.GetActiveItem((int)parameter)?.Id == id;
++                    if (known && egress.TryQueueGameplay(GameWorldServicesPackets.ItemRequest(id, parameter, action, now)))
++                    {
++                        Console.Error.WriteLine(FormattableString.Invariant($"CCE_ITEM request action={action} id={id} slot={parameter}"));
++                    }
++                    break;
++                }
++            }
++        }
++        return true;
++    }
++
++    internal void Draw(OpenGLRenderer renderer, WorldHudRuntime hud, WorldInboundState state, int height)
++    {
++        _rows.Clear();
++        int chatY = Math.Max(64, height - 250);
++        foreach (GameWorldChat message in state.ChatHistory.TakeLast(4))
++        {
++            string line = $"[{message.Channel}] {message.Sender}: {message.Text}";
++            hud.DrawNpcText(renderer, line.Length > 95 ? line[..95] : line, 10, chatY);
++            chatY += 20;
++        }
++        if (_typing)
++        {
++            hud.DrawNpcText(renderer, "> " + (_chat.Length > 70 ? _chat[^70..] : _chat), 10, chatY);
++        }
++        if (_panel == Panel.None)
++        {
++            return;
++        }
++        renderer.DrawSolidRectangle(20, 48, 380, 310, new SpriteColor(24, 20, 12, 245));
++        hud.DrawNpcText(renderer, $"{_panel}   Esc / PgUp / PgDn", 28, 54);
++        int y = 80;
++        if (_panel == Panel.Stats)
++        {
++            WorldHeroAttributes a = state.HeroAttributes;
++            string[] lines = [
++                $"Level {a.Level}  Profession {a.Profession}",
++                $"STR {a.Strength}  AGI {a.Agility}  VIT {a.Vitality}  SPI {a.Spirit}",
++                $"Unspent points: {a.UnspentAttributePoints}",
++                $"HP {a.CurrentLife}  MP {a.CurrentMana}  Stamina {a.CurrentStamina}",
++                $"Silver {state.Silver}  CP {state.ConquerPoints}",
++                $"Experience {a.Experience}"];
++            foreach (string line in lines)
++            {
++                hud.DrawNpcText(renderer, line, 28, y);
++                y += 21;
++            }
++            return;
++        }
++        if (_panel == Panel.Proficiencies)
++        {
++            GameWeaponProficiency[] values = [.. state.Proficiencies.Values.OrderBy(p => p.Type)];
++            _page = Math.Min(_page, Math.Max(0, (values.Length - 1) / RowsPerPage));
++            foreach (GameWeaponProficiency value in values.Skip(_page * RowsPerPage).Take(RowsPerPage))
++            {
++                hud.DrawNpcText(renderer, $"Weapon {value.Type} Lv {value.Level}: {value.Experience}/{value.RequiredExperience}", 28, y);
++                y += 20;
++            }
++            return;
++        }
++        if (_panel == Panel.Inventory)
++        {
++            WorldHeroItem[] items = [.. state.Equipment.Inventory.OrderBy(item => item.Id)];
++            _page = Math.Min(_page, Math.Max(0, (items.Length - 1) / RowsPerPage));
++            foreach (WorldHeroItem item in items.Skip(_page * RowsPerPage).Take(RowsPerPage))
++            {
++                uint slot = EquipSlot(item.TypeId);
++                hud.DrawNpcText(renderer, $"{state.Hero.ItemName(item.TypeId)}  D:{item.Durability}  {(slot == 0 ? "Use" : "Equip")}", 28, y);
++                _rows.Add((item.Id, slot, 4, y));
++                y += 20;
++            }
++        }
++        else
++        {
++            (int Slot, WorldHeroItem Item)[] items = [.. Enumerable.Range(1, 18).Where(s => state.Equipment.GetActiveItem(s) is not null).Select(s => (s, state.Equipment.GetActiveItem(s)!))];
++            _page = Math.Min(_page, Math.Max(0, (items.Length - 1) / RowsPerPage));
++            foreach ((int slot, WorldHeroItem item) in items.Skip(_page * RowsPerPage).Take(RowsPerPage))
++            {
++                hud.DrawNpcText(renderer, $"{slot}: {state.Hero.ItemName(item.TypeId)}  D:{item.Durability}  Unequip", 28, y);
++                _rows.Add((item.Id, (uint)slot, 6, y));
++                y += 20;
++            }
++        }
++    }
++
++    // Reused Albetros Calculations.Items.ItemPosition and ItemLocation enum.
++    internal static uint EquipSlot(uint id) => id switch
++    {
++        134155 or 131155 or 133155 or 130155 => 9,
++        >= 111003 and <= 118309 or >= 123000 and <= 123109 or >= 141003 and <= 143309 => 1,
++        >= 120003 and <= 121249 => 2,
++        >= 130003 and <= 137073 => 3,
++        >= 150000 and <= 159259 => 6,
++        >= 160013 and <= 160249 => 8,
++        >= 181305 and <= 194300 => 9,
++        >= 201003 and <= 201009 => 10,
++        >= 202003 and <= 202009 => 11,
++        300000 => 12,
++        >= 410003 and <= 610439 => 4,
++        >= 900000 and <= 900999 or >= 105000 and <= 105999 => 5,
++        >= 2100025 and <= 2100095 => 7,
++        >= 350001 and <= 380015 => 16,
++        _ => 0
++    };
++}
+diff --git a/src/OpenConquer.Content/Items/ItemStatCatalog.cs b/src/OpenConquer.Content/Items/ItemStatCatalog.cs
+index c03fcc8..c4dec57 100644
+--- a/src/OpenConquer.Content/Items/ItemStatCatalog.cs
++++ b/src/OpenConquer.Content/Items/ItemStatCatalog.cs
+@@ -4,7 +4,13 @@ using OpenConquer.Content.Tables;
+ 
+ namespace OpenConquer.Content.Items;
+ 
+-public readonly record struct ItemBaseStats(byte RequiredLevel, short Life, short Mana);
++public readonly record struct ItemBaseStats(byte RequiredLevel, short Life, short Mana)
++{
++    public string? Name
++    {
++        get; init;
++    }
++}
+ 
+ public sealed class ItemStatCatalog
+ {
+@@ -71,7 +77,7 @@ public sealed class ItemStatCatalog
+                 throw new InvalidDataException("Item type data contains an invalid stat record.");
+             }
+ 
+-            result[type] = new ItemBaseStats(level, life, mana);
++            result[type] = new ItemBaseStats(level, life, mana) { Name = fields[1] };
+         }
+ 
+         if (result.Count == 0)
+diff --git a/src/OpenConquer.Networking/Game/World/GameWorldPacketDispatcher.cs b/src/OpenConquer.Networking/Game/World/GameWorldPacketDispatcher.cs
+index c1a08b2..c8fad49 100644
+--- a/src/OpenConquer.Networking/Game/World/GameWorldPacketDispatcher.cs
++++ b/src/OpenConquer.Networking/Game/World/GameWorldPacketDispatcher.cs
+@@ -25,6 +25,8 @@ internal interface IGameWorldPacketHandler
+     bool HandleCombat(GameCombatEvent combat) => HandleUnknown(1022);
+     bool HandleLearnedSkill(GameLearnedSkill skill) => HandleUnknown(1103);
+     bool HandleSpellResult(GameSpellResult spell) => HandleUnknown(1105);
++    bool HandleChat(GameWorldChat chat) => HandleUnknown(1004);
++    bool HandleProficiency(GameWeaponProficiency proficiency) => HandleUnknown(1025);
+     bool HandleUnknown(ushort packetType);
+ }
+ 
+@@ -58,6 +60,8 @@ internal static class GameWorldPacketDispatcher
+             GameItem1009.PacketType => handler.HandleItem(GameItem1009.Read(message)),
+             GameUserAttrib10017.PacketType => handler.HandleAttributes(GameUserAttrib10017.Read(message)),
+             GameWeather1016.PacketType => handler.HandleWeather(GameWeather1016.Read(message)),
++            1004 => GameWorldServicesPackets.TryReadChat(message, out GameWorldChat chat) && handler.HandleChat(chat),
++            1025 => GameWorldServicesPackets.TryReadProficiency(message, out GameWeaponProficiency proficiency) && handler.HandleProficiency(proficiency),
+             1022 => GameCombatPackets.TryReadInteraction(message, out GameCombatEvent combat) && handler.HandleCombat(combat),
+             1103 => GameCombatPackets.TryReadSkill(message, out GameLearnedSkill skill) && handler.HandleLearnedSkill(skill),
+             1105 => GameCombatPackets.TryReadSpell(message, out GameSpellResult spell) && handler.HandleSpellResult(spell),
+diff --git a/src/OpenConquer.Networking/Game/World/GameWorldServicesPackets.cs b/src/OpenConquer.Networking/Game/World/GameWorldServicesPackets.cs
+new file mode 100644
+index 0000000..798d999
+--- /dev/null
++++ b/src/OpenConquer.Networking/Game/World/GameWorldServicesPackets.cs
+@@ -0,0 +1,100 @@
++using System.Buffers.Binary;
++using System.Text;
++using OpenConquer.Networking.Game.Framing;
++
++namespace OpenConquer.Networking.Game.World;
++
++internal readonly record struct GameWorldChat(uint Channel, string Sender, string Recipient, string Text);
++internal readonly record struct GameWeaponProficiency(uint Type, uint Level, uint Experience, uint RequiredExperience);
++
++internal static class GameWorldServicesPackets
++{
++    internal const uint Talk = 2000;
++    internal const uint Whisper = 2001;
++    internal const uint Team = 2003;
++    internal const uint Guild = 2004;
++    internal const uint Friend = 2009;
++    internal const uint World = 2021;
++
++    // Albetros [1009] Item.cs: 84-byte body, excluding the secured footer.
++    internal static byte[] ItemRequest(uint id, uint parameter, uint action, uint now)
++    {
++        byte[] packet = new byte[84];
++        BinaryPrimitives.WriteUInt16LittleEndian(packet, 84);
++        BinaryPrimitives.WriteUInt16LittleEndian(packet.AsSpan(2), 1009);
++        BinaryPrimitives.WriteUInt32LittleEndian(packet.AsSpan(4), id);
++        BinaryPrimitives.WriteUInt32LittleEndian(packet.AsSpan(8), parameter);
++        BinaryPrimitives.WriteUInt32LittleEndian(packet.AsSpan(12), action);
++        BinaryPrimitives.WriteUInt32LittleEndian(packet.AsSpan(16), now);
++        return packet;
++    }
++
++    // Albetros TalkPacket / NetStringPacker: four strings, three trailing bytes.
++    internal static byte[] ChatRequest(uint channel, string sender, string recipient, string words)
++    {
++        string[] strings = [sender, recipient, "", words];
++        if (strings.Any(s => s.Length > 255 || s.Any(c => c is < ' ' or > '~')))
++        {
++            throw new ArgumentException("Unsupported chat text encoding.");
++        }
++        byte[] packet = new byte[32 + strings.Sum(s => s.Length)];
++        BinaryPrimitives.WriteUInt16LittleEndian(packet, (ushort)packet.Length);
++        BinaryPrimitives.WriteUInt16LittleEndian(packet.AsSpan(2), 1004);
++        BinaryPrimitives.WriteUInt32LittleEndian(packet.AsSpan(4), 0x00ffffff);
++        BinaryPrimitives.WriteUInt32LittleEndian(packet.AsSpan(8), channel);
++        packet[24] = 4;
++        int offset = 25;
++        foreach (string value in strings)
++        {
++            packet[offset++] = (byte)value.Length;
++            offset += Encoding.ASCII.GetBytes(value, packet.AsSpan(offset));
++        }
++        return packet;
++    }
++
++    internal static bool TryReadChat(GameMessageBuffer message, out GameWorldChat result)
++    {
++        result = default;
++        if (message.Length < 29 || message.ReadByte(24) is < 4 or > 8)
++        {
++            return false;
++        }
++        string[] values = new string[4];
++        int offset = 25;
++        for (int i = 0; i < message.ReadByte(24); i++)
++        {
++            if (offset >= message.Length)
++            {
++                return false;
++            }
++            int length = message.ReadByte(offset++);
++            if (length > message.Length - offset)
++            {
++                return false;
++            }
++            if (i < values.Length)
++            {
++                byte[] bytes = new byte[length];
++                for (int j = 0; j < length; j++)
++                {
++                    bytes[j] = message.ReadByte(offset + j);
++                }
++                values[i] = Encoding.Latin1.GetString(bytes).Replace('\r', ' ').Replace('\n', ' ').Replace('\0', ' ');
++            }
++            offset += length;
++        }
++        result = new GameWorldChat(message.ReadUInt16(8), values[0], values[1], values[3]);
++        return true;
++    }
++
++    internal static bool TryReadProficiency(GameMessageBuffer message, out GameWeaponProficiency result)
++    {
++        result = default;
++        if (message.Length != 20 || message.ReadUInt32(4) == 0)
++        {
++            return false;
++        }
++        result = new GameWeaponProficiency(message.ReadUInt32(4), message.ReadUInt32(8), message.ReadUInt32(12), message.ReadUInt32(16));
++        return true;
++    }
++}
+diff --git a/src/OpenConquer.Platform/Windowing/Desktop/DesktopKey.cs b/src/OpenConquer.Platform/Windowing/Desktop/DesktopKey.cs
+index d27b713..4c55efa 100644
+--- a/src/OpenConquer.Platform/Windowing/Desktop/DesktopKey.cs
++++ b/src/OpenConquer.Platform/Windowing/Desktop/DesktopKey.cs
+@@ -25,4 +25,8 @@ public enum DesktopKey
+     X,
+     S,
+     W,
++    I,
++    E,
++    T,
++    P,
+ }
+diff --git a/src/OpenConquer.Platform/Windowing/Desktop/DesktopKeyboardInput.cs b/src/OpenConquer.Platform/Windowing/Desktop/DesktopKeyboardInput.cs
+index d4a36f1..b7d5c88 100644
+--- a/src/OpenConquer.Platform/Windowing/Desktop/DesktopKeyboardInput.cs
++++ b/src/OpenConquer.Platform/Windowing/Desktop/DesktopKeyboardInput.cs
+@@ -155,6 +155,10 @@ internal sealed class DesktopKeyboardInput : IDisposable
+             Key.X => DesktopKey.X,
+             Key.S => DesktopKey.S,
+             Key.W => DesktopKey.W,
++            Key.I => DesktopKey.I,
++            Key.E => DesktopKey.E,
++            Key.T => DesktopKey.T,
++            Key.P => DesktopKey.P,
+             _ => DesktopKey.Unknown,
+         };
+     }
