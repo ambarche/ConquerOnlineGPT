@@ -1,0 +1,13 @@
+src\OpenConquer.Client\ClientSession.cs
+src\OpenConquer.Client\World\ClientWorld.cs
+src\OpenConquer.Client\World\IClientWorld.cs
+src\OpenConquer.Client\World\WorldHeroAttributes.cs
+src\OpenConquer.Client\World\WorldHeroEquipment.cs
+src\OpenConquer.Client\World\WorldHeroModel.cs
+src\OpenConquer.Client\World\WorldInboundState.cs
+src\OpenConquer.Client\World\WorldServicesView.cs
+src\OpenConquer.Content\Items\ItemStatCatalog.cs
+src\OpenConquer.Networking\Game\World\GameWorldPacketDispatcher.cs
+src\OpenConquer.Networking\Game\World\GameWorldServicesPackets.cs
+src\OpenConquer.Platform\Windowing\Desktop\DesktopKey.cs
+src\OpenConquer.Platform\Windowing\Desktop\DesktopKeyboardInput.cs
