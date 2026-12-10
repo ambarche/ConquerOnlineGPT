@@ -1,0 +1,21 @@
+PASS 12 pressed DDS frames and normal artwork loaded from candidate
+PASS all 68 ANI sections and 341 declared frame references loaded
+PASS every original emotion ID round-trips
+PASS native token formatting
+PASS invalid and non-ASCII tokens remain text
+PASS every displayed emotion maps to its own hitbox
+PASS empty last-row cells cannot select
+PASS Emotion opens on its original button and shows pressed state
+PASS moving outside the button clears its pressed frame
+PASS pressed state follows pointer while held
+PASS release restores normal frame and leaves picker open
+PASS picker blocks editing hidden fields
+PASS selection appends to message draft without sending or changing recipient/channel
+PASS normal Whisper resolution preserves emotion text
+PASS production 1004 codec carries and decodes the selected token
+PASS outside click over Send dismisses the picker and preserves draft
+PASS outside click over Clear closes log without clearing
+PASS ground click dismisses picker once and ordinary movement hit testing resumes
+PASS missing assets keep the picker closed
+PASS emotion token is never partially appended at the draft limit
+CLIENT EMOTION TOTAL 20 PASS

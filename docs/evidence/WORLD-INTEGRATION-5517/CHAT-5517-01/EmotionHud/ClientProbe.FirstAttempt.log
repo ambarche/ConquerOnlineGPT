@@ -1,0 +1,13 @@
+PASS 12 pressed DDS frames and normal artwork loaded from candidate
+dotnet.exe : Unhandled exception. System.InvalidOperationException: all 68 ANI sections and 343 ordered frame 
+references loaded
+At D:\CQ GPT\OpenConquerClient-Evaluation-cd02479\WORLD-INTEGRATION-5517\Stage-ChatEmotionHud.ps1:32 char:1
++ & $dotnet run --project "$base\ChatEmotionProbe\ChatEmotionProbe.cspr ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (Unhandled excep...ferences loaded:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+   at Program.<>c__DisplayClass0_0.<<Main>$>g__Check|0(Boolean ok, String label) in D:\CQ 
+GPT\OpenConquerClient-Evaluation-cd02479\WORLD-INTEGRATION-5517\ChatEmotionProbe\Program.cs:line 12
+   at Program.<Main>$(String[] args) in D:\CQ 
+GPT\OpenConquerClient-Evaluation-cd02479\WORLD-INTEGRATION-5517\ChatEmotionProbe\Program.cs:line 21

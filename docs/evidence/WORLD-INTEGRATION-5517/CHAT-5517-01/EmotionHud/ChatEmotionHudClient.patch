@@ -1,0 +1,782 @@
+diff --git a/src/OpenConquer.Client/OpenConquer.Client.csproj b/src/OpenConquer.Client/OpenConquer.Client.csproj
+index c8ec8a0..0e21580 100644
+--- a/src/OpenConquer.Client/OpenConquer.Client.csproj
++++ b/src/OpenConquer.Client/OpenConquer.Client.csproj
+@@ -52,6 +52,9 @@
+ 
+   <ItemGroup Condition="'$(ClassicChatArtworkRoot)' != ''">
+     <EmbeddedResource Include="$(ClassicChatArtworkRoot)\*.dds" LogicalName="ClassicEvolution.ChatHud.%(Filename)%(Extension)" />
++    <EmbeddedResource Include="$(ClassicChatArtworkRoot)\EmotionIco.ani"
++                      Condition="Exists('$(ClassicChatArtworkRoot)\EmotionIco.ani')"
++                      LogicalName="ClassicEvolution.ChatHud.EmotionIco.ani" />
+   </ItemGroup>
+ 
+   <ItemGroup Condition="'$(OpenConquerCatalogAuthorityFile)' != ''">
+diff --git a/src/OpenConquer.Client/UI/Hud/Rendering/ChatEmotion.cs b/src/OpenConquer.Client/UI/Hud/Rendering/ChatEmotion.cs
+new file mode 100644
+index 0000000..cd57313
+--- /dev/null
++++ b/src/OpenConquer.Client/UI/Hud/Rendering/ChatEmotion.cs
+@@ -0,0 +1,89 @@
++using OpenConquer.Content;
++using OpenConquer.Content.Ani;
++using OpenConquer.Content.Images;
++
++namespace OpenConquer.Client.UI.Hud.Rendering;
++
++internal static class ChatEmotion
++{
++    internal const int Count = 68;
++    internal const int TokenLength = 3;
++    internal const int FrameMilliseconds = 300;
++    internal const string IndexPath = "ani/EmotionIco.ani";
++
++    internal static string Token(int id)
++    {
++        ArgumentOutOfRangeException.ThrowIfNegative(id);
++        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(id, Count);
++        return FormattableString.Invariant($"#{id:D2}");
++    }
++
++    internal static bool TryReadToken(ReadOnlySpan<char> text, out int id)
++    {
++        id = -1;
++        if (text.Length < TokenLength || text[0] != '#' ||
++            !char.IsAsciiDigit(text[1]) || !char.IsAsciiDigit(text[2]))
++        {
++            return false;
++        }
++
++        id = (text[1] - '0') * 10 + text[2] - '0';
++        return id < Count;
++    }
++
++    internal static string SectionName(int id) => FormattableString.Invariant($"ICON{id}");
++
++    internal static string LocalFrameName(string path) =>
++        path["data/".Length..].Replace('/', '_');
++
++    internal static AniIndexFile ReadIndex(IClientContentSource source) =>
++        AniIndexFile.Load(source, IndexPath, ContentLookupMode.LooseThenPackage);
++
++    internal static RgbaImage[][] Load(IClientContentSource? source)
++    {
++        try
++        {
++            using Stream? indexFile = MainHudChatArtwork.OpenLocal("EmotionIco.ani");
++            if (indexFile is null && source is null)
++            {
++                return [];
++            }
++
++            AniIndexFile index = indexFile is null ? ReadIndex(source!) : AniIndexFile.Load(indexFile, IndexPath);
++            RgbaImage[][] images = new RgbaImage[Count][];
++            for (int id = 0; id < images.Length; id++)
++            {
++                AniIndexSection section = index.GetRequiredSection(SectionName(id));
++                if (section.FrameCount == 0)
++                {
++                    return [];
++                }
++
++                images[id] = new RgbaImage[section.FrameCount];
++                for (int frame = 0; frame < section.FrameCount; frame++)
++                {
++                    string path = section.FramePaths[frame].Replace('\\', '/');
++                    if (!path.StartsWith("data/EmotionIco/", StringComparison.OrdinalIgnoreCase) ||
++                        !path.EndsWith(".dds", StringComparison.OrdinalIgnoreCase))
++                    {
++                        return [];
++                    }
++
++                    RgbaImage image = MainHudChatArtwork.LoadImage(source, LocalFrameName(path), path);
++                    if (image.Width > 64 || image.Height > 64)
++                    {
++                        return [];
++                    }
++
++                    images[id][frame] = image;
++                }
++            }
++
++            return images;
++        }
++        catch (Exception error) when (error is FileNotFoundException or InvalidDataException)
++        {
++            return [];
++        }
++    }
++}
+diff --git a/src/OpenConquer.Client/UI/Hud/Rendering/ChatHudLayout.cs b/src/OpenConquer.Client/UI/Hud/Rendering/ChatHudLayout.cs
+index 37e8005..32dc9dd 100644
+--- a/src/OpenConquer.Client/UI/Hud/Rendering/ChatHudLayout.cs
++++ b/src/OpenConquer.Client/UI/Hud/Rendering/ChatHudLayout.cs
+@@ -26,6 +26,47 @@ internal static class ChatHudLayout
+     internal static ChatHudRect Message => new(230, 1, 327, 21);
+     internal static ChatHudRect Send => new(597, 6, 19, 17);
+     internal static ChatHudRect Clear => new(619, 4, 46, 19);
++    private const int EmotionColumns = 10;
++    internal const int EmotionCellSize = 22;
++    private const int EmotionPadding = 4;
++    internal const int InlineEmotionSize = 16;
++    internal static ChatHudRect EmotionPanel => new(Action.X - 112, -162, EmotionColumns * EmotionCellSize + 2 * EmotionPadding,
++        ((ChatEmotion.Count + EmotionColumns - 1) / EmotionColumns) * EmotionCellSize + 2 * EmotionPadding);
++
++    internal static ChatHudRect EmotionCell(int id)
++    {
++        ChatHudRect panel = EmotionPanel;
++        return new(panel.X + EmotionPadding + id % EmotionColumns * EmotionCellSize,
++            panel.Y + EmotionPadding + id / EmotionColumns * EmotionCellSize, EmotionCellSize, EmotionCellSize);
++    }
++
++    internal static int EmotionIndex(int x, int y)
++    {
++        ChatHudRect panel = EmotionPanel;
++        int left = x - panel.X - EmotionPadding;
++        int top = y - panel.Y - EmotionPadding;
++        if (left < 0 || top < 0 || left >= panel.Width - 2 * EmotionPadding || top >= panel.Height - 2 * EmotionPadding)
++        {
++            return -1;
++        }
++
++        int id = top / EmotionCellSize * EmotionColumns + left / EmotionCellSize;
++        return id < ChatEmotion.Count ? id : -1;
++    }
++
++    internal static ChatHudRect? ButtonAt(int x, int y)
++    {
++        foreach (ChatHudRect button in new[] { RecipientList, AddRecipient, Mode, Action, Send, Clear, Log })
++        {
++            if (button.Contains(x, y))
++            {
++                return button;
++            }
++        }
++
++        return null;
++    }
++
+     internal static ChatHudRect Menu(int count) => new(Mode.X, Mode.Y - count * MenuRowHeight - 2, MenuWidth, count * MenuRowHeight);
+     internal static int MenuIndex(int x, int y, int count)
+     {
+diff --git a/src/OpenConquer.Client/UI/Hud/Rendering/MainHudChatArtwork.cs b/src/OpenConquer.Client/UI/Hud/Rendering/MainHudChatArtwork.cs
+index d034e14..939da00 100644
+--- a/src/OpenConquer.Client/UI/Hud/Rendering/MainHudChatArtwork.cs
++++ b/src/OpenConquer.Client/UI/Hud/Rendering/MainHudChatArtwork.cs
+@@ -11,6 +11,31 @@ internal sealed class MainHudChatArtwork
+ {
+     internal static readonly string[] Names = ["DialogTalk1", "DialogTalk2", "DialogTalk3", "DialogTalk4", "TalkBtnH", "TalkBtnS", "TalkBtnD", "TalkBtnB", "TalkBtnF", "TalkBtnG", "TalkBtnSend", "TalkBtnClear", "TalkBtnList", "TalkBtnLog", "TalkBtnAct", "TalkBtnAdd1"];
+     internal Dictionary<string, RgbaImage> Images { get; } = new(StringComparer.Ordinal);
++    internal Dictionary<string, RgbaImage> PressedImages { get; } = new(StringComparer.Ordinal);
++    internal RgbaImage[][] EmotionFrames { get; private set; } = [];
++
++    internal static Stream? OpenLocal(string name) =>
++        typeof(MainHudChatArtwork).Assembly.GetManifestResourceStream("ClassicEvolution.ChatHud." + name);
++
++    internal static RgbaImage LoadImage(IClientContentSource? source, string localName, string path)
++    {
++        using Stream? resource = OpenLocal(localName);
++        if (resource is null)
++        {
++            return source is null
++                ? throw new FileNotFoundException("Chat sprite unavailable.", path)
++                : DdsImageLoader.Load(source, path, ContentLookupMode.LooseThenPackage, allowLegacyMissingLinearSize: true);
++        }
++
++        if (resource.Length is < 128 or > 65536)
++        {
++            throw new InvalidDataException("Invalid local chat sprite length.");
++        }
++
++        byte[] bytes = new byte[checked((int)resource.Length)];
++        resource.ReadExactly(bytes);
++        return DdsImageReader.Decode(bytes, allowLegacyMissingLinearSize: true);
++    }
+ 
+     internal static MainHudChatArtwork Load(IClientContentSource source)
+     {
+@@ -19,22 +44,7 @@ internal sealed class MainHudChatArtwork
+         {
+             foreach (string name in Names)
+             {
+-                using Stream? resource = typeof(MainHudChatArtwork).Assembly.GetManifestResourceStream("ClassicEvolution.ChatHud." + name + ".dds");
+-                RgbaImage image;
+-                if (resource is not null)
+-                {
+-                    if (resource.Length is < 128 or > 65536)
+-                    {
+-                        throw new InvalidDataException("Invalid local chat sprite length.");
+-                    }
+-                    byte[] bytes = new byte[checked((int)resource.Length)];
+-                    resource.ReadExactly(bytes);
+-                    image = DdsImageReader.Decode(bytes, allowLegacyMissingLinearSize: true);
+-                }
+-                else
+-                {
+-                    image = DdsImageLoader.Load(source, "data/main/" + name + ".dds", ContentLookupMode.LooseThenPackage, allowLegacyMissingLinearSize: true);
+-                }
++                RgbaImage image = LoadImage(source, name + ".dds", "data/main/" + name + ".dds");
+                 int expectedWidth = name.StartsWith("DialogTalk", StringComparison.Ordinal) ? 256 : name is "TalkBtnSend" or "TalkBtnList" or "TalkBtnAct" or "TalkBtnAdd1" ? 32 : 64;
+                 if (image.Width != expectedWidth || image.Height != 32)
+                 {
+@@ -47,6 +57,34 @@ internal sealed class MainHudChatArtwork
+         {
+             result.Images.Clear();
+         }
++
++        if (result.Available)
++        {
++            foreach ((string name, RgbaImage normal) in result.Images)
++            {
++                if (!name.StartsWith("TalkBtn", StringComparison.Ordinal))
++                {
++                    continue;
++                }
++
++                string file = name + "Click.dds";
++                try
++                {
++                    RgbaImage pressed = LoadImage(source, file, "data/main/" + file);
++                    if (pressed.Width == normal.Width && pressed.Height == normal.Height)
++                    {
++                        result.PressedImages.Add(name, pressed);
++                    }
++                }
++                catch (Exception error) when (error is FileNotFoundException or InvalidDataException)
++                {
++                    // A content source without this optional frame retains the normal sprite.
++                }
++            }
++
++            result.EmotionFrames = ChatEmotion.Load(source);
++        }
++
+         return result;
+     }
+ 
+@@ -56,6 +94,8 @@ internal sealed class MainHudChatArtwork
+ internal sealed class MainHudChatArtworkRenderer : IDisposable
+ {
+     private readonly Dictionary<string, OpenGLTexture2D> _textures = new(StringComparer.Ordinal);
++    private readonly Dictionary<string, OpenGLTexture2D> _pressedTextures = new(StringComparer.Ordinal);
++    private readonly List<OpenGLTexture2D[]> _emotionFrames = [];
+ 
+     internal MainHudChatArtworkRenderer(OpenGLGraphicsDevice device, MainHudChatArtwork artwork)
+     {
+@@ -66,6 +106,20 @@ internal sealed class MainHudChatArtworkRenderer : IDisposable
+                 RgbaImage image = pair.Value;
+                 _textures.Add(pair.Key, device.CreateTexture2D(image.Width, image.Height, image.Pixels.Span));
+             }
++            foreach ((string name, RgbaImage image) in artwork.PressedImages)
++            {
++                _pressedTextures.Add(name, device.CreateTexture2D(image.Width, image.Height, image.Pixels.Span));
++            }
++            foreach (RgbaImage[] images in artwork.EmotionFrames)
++            {
++                OpenGLTexture2D[] frames = new OpenGLTexture2D[images.Length];
++                _emotionFrames.Add(frames);
++                for (int index = 0; index < frames.Length; index++)
++                {
++                    RgbaImage image = images[index];
++                    frames[index] = device.CreateTexture2D(image.Width, image.Height, image.Pixels.Span);
++                }
++            }
+         }
+         catch
+         {
+@@ -75,6 +129,7 @@ internal sealed class MainHudChatArtworkRenderer : IDisposable
+     }
+ 
+     internal bool Available => _textures.Count == MainHudChatArtwork.Names.Length;
++    internal bool HasEmotions => _emotionFrames.Count == ChatEmotion.Count;
+     internal const int OriginX = ChatHudLayout.OriginX;
+     internal static int OriginY(int height) => ChatHudLayout.OriginY(height);
+ 
+@@ -89,7 +144,7 @@ internal sealed class MainHudChatArtworkRenderer : IDisposable
+         _ => null
+     };
+ 
+-    internal void Draw(OpenGLRenderer renderer, int height, uint channel)
++    internal void Draw(OpenGLRenderer renderer, int height, uint channel, ChatHudRect? pressed)
+     {
+         if (!Available)
+         {
+@@ -104,20 +159,15 @@ internal sealed class MainHudChatArtworkRenderer : IDisposable
+         ChatHudRect modeRect = ChatHudLayout.Mode;
+         if (mode is not null)
+         {
+-            DrawButton(renderer, mode, modeRect.X, modeRect.Y, modeRect.Width, modeRect.Height, y);
++            DrawButton(renderer, mode, modeRect, y, pressed);
+         }
+         ChatHudRect send = ChatHudLayout.Send;
+-        DrawButton(renderer, "TalkBtnSend", send.X, send.Y, 16, 17, y);
+-        ChatHudRect clear = ChatHudLayout.Clear;
+-        DrawButton(renderer, "TalkBtnClear", clear.X, clear.Y, clear.Width, clear.Height, y);
+-        ChatHudRect list = ChatHudLayout.RecipientList;
+-        DrawButton(renderer, "TalkBtnList", list.X, list.Y, list.Width, list.Height, y);
+-        ChatHudRect log = ChatHudLayout.Log;
+-        DrawButton(renderer, "TalkBtnLog", log.X, log.Y, log.Width, log.Height, y);
+-        ChatHudRect action = ChatHudLayout.Action;
+-        DrawButton(renderer, "TalkBtnAct", action.X, action.Y, action.Width, action.Height, y);
+-        ChatHudRect add = ChatHudLayout.AddRecipient;
+-        DrawButton(renderer, "TalkBtnAdd1", add.X, add.Y, add.Width, add.Height, y);
++        DrawButton(renderer, "TalkBtnSend", send, y, pressed, visibleWidth: 16);
++        DrawButton(renderer, "TalkBtnClear", ChatHudLayout.Clear, y, pressed);
++        DrawButton(renderer, "TalkBtnList", ChatHudLayout.RecipientList, y, pressed);
++        DrawButton(renderer, "TalkBtnLog", ChatHudLayout.Log, y, pressed);
++        DrawButton(renderer, "TalkBtnAct", ChatHudLayout.Action, y, pressed);
++        DrawButton(renderer, "TalkBtnAdd1", ChatHudLayout.AddRecipient, y, pressed);
+     }
+ 
+     internal void DrawMenuIcon(OpenGLRenderer renderer, uint channel, int x, int y)
+@@ -129,9 +179,19 @@ internal sealed class MainHudChatArtworkRenderer : IDisposable
+         }
+     }
+ 
+-    private void DrawButton(OpenGLRenderer renderer, string name, int x, int y, int w, int h, int originY)
++    private void DrawButton(OpenGLRenderer renderer, string name, ChatHudRect rect, int originY, ChatHudRect? pressed, int? visibleWidth = null)
++    {
++        OpenGLTexture2D texture = rect == pressed && _pressedTextures.TryGetValue(name, out OpenGLTexture2D? down)
++            ? down : _textures[name];
++        int width = visibleWidth ?? rect.Width;
++        renderer.DrawSprite(texture, new SpriteSourceRectangle(0, 0, width, rect.Height), OriginX + rect.X, originY + rect.Y, width, rect.Height);
++    }
++
++    internal void DrawEmotion(OpenGLRenderer renderer, int id, int x, int y, int size, uint frameMilliseconds)
+     {
+-        renderer.DrawSprite(_textures[name], new SpriteSourceRectangle(0, 0, w, h), OriginX + x, originY + y, w, h);
++        OpenGLTexture2D[] frames = _emotionFrames[id];
++        OpenGLTexture2D texture = frames[frameMilliseconds / ChatEmotion.FrameMilliseconds % (uint)frames.Length];
++        renderer.DrawSprite(texture, new SpriteSourceRectangle(0, 0, texture.Width, texture.Height), x, y, size, size);
+     }
+ 
+     public void Dispose()
+@@ -141,5 +201,18 @@ internal sealed class MainHudChatArtworkRenderer : IDisposable
+             texture.Dispose();
+         }
+         _textures.Clear();
++        foreach (OpenGLTexture2D texture in _pressedTextures.Values)
++        {
++            texture.Dispose();
++        }
++        _pressedTextures.Clear();
++        foreach (OpenGLTexture2D[] frames in _emotionFrames)
++        {
++            foreach (OpenGLTexture2D? texture in frames)
++            {
++                texture?.Dispose();
++            }
++        }
++        _emotionFrames.Clear();
+     }
+ }
+diff --git a/src/OpenConquer.Client/UI/Hud/Rendering/WorldHudRuntime.cs b/src/OpenConquer.Client/UI/Hud/Rendering/WorldHudRuntime.cs
+index 6a3136a..755eba6 100644
+--- a/src/OpenConquer.Client/UI/Hud/Rendering/WorldHudRuntime.cs
++++ b/src/OpenConquer.Client/UI/Hud/Rendering/WorldHudRuntime.cs
+@@ -13,6 +13,7 @@ using OpenConquer.Networking.Game;
+ using OpenConquer.Platform.Geometry;
+ using OpenConquer.Platform.Windowing.Desktop;
+ using OpenConquer.Rendering.OpenGL;
++using OpenConquer.Rendering.OpenGL.Text;
+ using OpenConquer.Rendering.Presentation;
+ 
+ namespace OpenConquer.Client.UI.Hud.Rendering;
+@@ -115,21 +116,118 @@ internal sealed class WorldHudRuntime : IDisposable
+     }
+ 
+     internal bool HasChatArtwork => _resources.ChatArtwork.Available;
++    internal bool HasChatEmotions => _resources.ChatArtwork.HasEmotions;
+ 
+-    internal void DrawChatArtwork(OpenGLRenderer renderer, int height, uint channel) => _resources.ChatArtwork.Draw(renderer, height, channel);
++    internal void DrawChatArtwork(OpenGLRenderer renderer, int height, uint channel, ChatHudRect? pressed) =>
++        _resources.ChatArtwork.Draw(renderer, height, channel, pressed);
+ 
+     internal void DrawChatMenuIcon(OpenGLRenderer renderer, uint channel, int x, int y) => _resources.ChatArtwork.DrawMenuIcon(renderer, channel, x, y);
+ 
++    internal void DrawChatEmotion(OpenGLRenderer renderer, int id, int x, int y, int size, uint frameMilliseconds) =>
++        _resources.ChatArtwork.DrawEmotion(renderer, id, x, y, size, frameMilliseconds);
++
+     internal void DrawChatText(OpenGLRenderer renderer, string text, int x, int y, int width, bool tail = false)
+     {
+-        OpenConquer.Rendering.OpenGL.Text.OpenGLTextContext context = _resources.StatusHints.NormalTextContext;
+-        OpenConquer.Rendering.OpenGL.Text.OpenGLTextLayout layout = context.LayoutUnicode(text);
++        OpenGLTextContext context = _resources.StatusHints.NormalTextContext;
++        context.Draw(renderer, FitChatText(context, text, width, tail), _resources.StatusHints.NormalTextOptions, x, y);
++    }
++
++    private static OpenGLTextLayout FitChatText(OpenGLTextContext context, string text, int width, bool tail)
++    {
++        OpenGLTextLayout layout = context.LayoutUnicode(text);
+         while (layout.WidthPixels > width && text.Length > 0)
+         {
+             text = tail ? text[1..] : text[..^1];
+             layout = context.LayoutUnicode(text);
+         }
+-        context.Draw(renderer, layout, _resources.StatusHints.NormalTextOptions, x, y);
++
++        return layout;
++    }
++
++    internal void DrawChatMessage(OpenGLRenderer renderer, string prefix, string text, int x, int y, int width, uint frameMilliseconds, bool tail = false)
++    {
++        if (!HasChatEmotions || !text.Contains('#'))
++        {
++            DrawChatText(renderer, prefix + text, x, y, width, tail);
++            return;
++        }
++
++        OpenGLTextContext context = _resources.StatusHints.NormalTextContext;
++        List<(string Text, int Emotion, int Width)> runs = [];
++        int start = 0;
++        for (int index = 0; index < text.Length; index++)
++        {
++            if (!ChatEmotion.TryReadToken(text.AsSpan(index), out int id))
++            {
++                continue;
++            }
++
++            AddText(text[start..index]);
++            runs.Add(("", id, ChatHudLayout.InlineEmotionSize));
++            index += ChatEmotion.TokenLength - 1;
++            start = index + 1;
++        }
++
++        AddText(text[start..]);
++        if (runs.Count == 0)
++        {
++            return;
++        }
++
++        int first = 0;
++        int hiddenWidth = tail ? Math.Max(0, runs.Sum(run => run.Width) - width) : 0;
++        while (first < runs.Count && hiddenWidth >= runs[first].Width)
++        {
++            hiddenWidth -= runs[first].Width;
++            first++;
++        }
++
++        for (int index = first; index < runs.Count && width > 0; index++)
++        {
++            (string part, int emotion, int runWidth) = runs[index];
++            if (emotion >= 0)
++            {
++                if (hiddenWidth == 0 && runWidth > width)
++                {
++                    break;
++                }
++                if (hiddenWidth == 0)
++                {
++                    DrawChatEmotion(renderer, emotion, x, y - 1, runWidth, frameMilliseconds);
++                }
++                else
++                {
++                    runWidth = 0;
++                }
++            }
++            else
++            {
++                OpenGLTextLayout layout = FitChatText(context, part, Math.Min(width, runWidth - hiddenWidth), tail);
++                context.Draw(renderer, layout, _resources.StatusHints.NormalTextOptions, x, y);
++                if (hiddenWidth == 0 && runWidth > width)
++                {
++                    break;
++                }
++                runWidth = layout.WidthPixels;
++            }
++
++            x += runWidth;
++            width -= runWidth;
++            hiddenWidth = 0;
++        }
++
++        void AddText(string part)
++        {
++            if (prefix.Length > 0)
++            {
++                part = prefix + part;
++                prefix = "";
++            }
++            if (part.Length > 0)
++            {
++                runs.Add((part, -1, context.LayoutUnicode(part).WidthPixels));
++            }
++        }
+     }
+ 
+     internal int DrawNpcText(OpenGLRenderer renderer, string text, int x, int y, bool centered = false)
+diff --git a/src/OpenConquer.Client/World/ClientWorld.cs b/src/OpenConquer.Client/World/ClientWorld.cs
+index e6e29a5..19e5c94 100644
+--- a/src/OpenConquer.Client/World/ClientWorld.cs
++++ b/src/OpenConquer.Client/World/ClientWorld.cs
+@@ -410,7 +410,7 @@ internal sealed class ClientWorld : IClientWorld
+             }
+             npcHud.DrawNpcText(renderer, _gameplay.Selection(npcState), 10, 8);
+             npcHud.DrawNpcText(renderer, npcState.CombatStatus, 10, 26);
+-            _services.Draw(renderer, npcHud, npcState, _logicalRenderSize.Height);
++            _services.Draw(renderer, npcHud, npcState, _logicalRenderSize.Height, _frameMilliseconds);
+             _npcView.Draw(renderer, scene, npcHud, npcState, _logicalRenderSize.Width, _logicalRenderSize.Height);
+         }
+     }
+@@ -423,6 +423,7 @@ internal sealed class ClientWorld : IClientWorld
+         }
+ 
+         bool mapped = renderer.Viewport.TryMapPointerToLogical(point.X, point.Y, out int x, out int y);
++        _services.MoveChatPointer(mapped, x, y, _logicalRenderSize.Height);
+         hud.HandlePointerMoved(mapped, x, y);
+     }
+ 
+@@ -434,8 +435,12 @@ internal sealed class ClientWorld : IClientWorld
+         }
+ 
+         bool mapped = renderer.Viewport.TryMapPointerToLogical(point.X, point.Y, out int x, out int y);
++        if (!mapped && _services.DismissChatPopup())
++        {
++            return;
++        }
+         if (mapped && _inbound is { } panelState && _egress is { } panelEgress &&
+-            (_services.ClickChat(panelState, panelEgress, x, y, _logicalRenderSize.Height, hud.HasChatArtwork) ||
++            (_services.ClickChat(panelState, panelEgress, x, y, _logicalRenderSize.Height, hud.HasChatArtwork, hud.HasChatEmotions) ||
+              _services.Click(panelState, panelEgress, _movement, x, y, _frameMilliseconds)))
+         {
+             return;
+@@ -556,6 +561,7 @@ internal sealed class ClientWorld : IClientWorld
+ 
+     public void HandlePointerReleased(PixelPoint point)
+     {
++        _services.ReleaseChatPointer();
+         if (_hud is not { } hud || _renderer is not { } renderer)
+         {
+             return;
+diff --git a/src/OpenConquer.Client/World/WorldServicesView.cs b/src/OpenConquer.Client/World/WorldServicesView.cs
+index 1509b13..2963405 100644
+--- a/src/OpenConquer.Client/World/WorldServicesView.cs
++++ b/src/OpenConquer.Client/World/WorldServicesView.cs
+@@ -21,9 +21,36 @@ internal sealed class WorldServicesView
+     private bool _channelMenuOpen;
+     private bool _recentOpen;
+     private bool _logOpen;
++    private bool _emotionOpen;
++    private ChatHudRect? _pressedChatButton;
++    private bool _pointerOverPressedButton;
++    private const int ChatDraftLimit = 180;
+     private string[] _recent = [];
+     private readonly List<string> _savedRecipients = [];
+-    internal bool ChatPopupOpen => _recentOpen || _channelMenuOpen || _logOpen;
++    internal bool ChatPopupOpen => _recentOpen || _channelMenuOpen || _logOpen || _emotionOpen;
++    internal ChatHudRect? PressedChatButton => _pointerOverPressedButton ? _pressedChatButton : null;
++
++    internal void MoveChatPointer(bool mapped, int x, int y, int height)
++    {
++        _pointerOverPressedButton = mapped && _pressedChatButton is { } button &&
++            button.Contains(x - ChatHudLayout.OriginX, y - ChatHudLayout.OriginY(height));
++    }
++
++    internal void ReleaseChatPointer()
++    {
++        _pressedChatButton = null;
++        _pointerOverPressedButton = false;
++    }
++
++    internal bool DismissChatPopup()
++    {
++        bool wasOpen = ChatPopupOpen;
++        _recentOpen = false;
++        _channelMenuOpen = false;
++        _logOpen = false;
++        _emotionOpen = false;
++        return wasOpen;
++    }
+ 
+     // Local session address list only. No friend request or server membership mutation.
+     internal bool SaveRecipient(string ownName)
+@@ -105,9 +132,8 @@ internal sealed class WorldServicesView
+         _typing = false;
+         _chat = "";
+         _recipientFocus = false;
+-        _channelMenuOpen = false;
+-        _recentOpen = false;
+-        _logOpen = false;
++        DismissChatPopup();
++        ReleaseChatPointer();
+         _logPage = 0;
+         _recent = [];
+         _chatNotice = "";
+@@ -117,14 +143,8 @@ internal sealed class WorldServicesView
+ 
+     internal bool Key(DesktopKeyEvent key, WorldInboundState state, WorldFrameEgress egress)
+     {
+-        if (_recentOpen && key.Key == DesktopKey.Escape)
++        if (key.Key == DesktopKey.Escape && DismissChatPopup())
+         {
+-            _recentOpen = false;
+-            return true;
+-        }
+-        if (_logOpen && key.Key == DesktopKey.Escape)
+-        {
+-            _logOpen = false;
+             return true;
+         }
+         if (_logOpen && key.Key is DesktopKey.PageUp or DesktopKey.PageDown)
+@@ -133,11 +153,6 @@ internal sealed class WorldServicesView
+             _logPage = Math.Clamp(_logPage + (key.Key == DesktopKey.PageUp ? 1 : -1), 0, maxPage);
+             return true;
+         }
+-        if (_channelMenuOpen && key.Key == DesktopKey.Escape)
+-        {
+-            _channelMenuOpen = false;
+-            return true;
+-        }
+         // Menus consume all key presses until explicitly dismissed.
+         if (ChatPopupOpen)
+         {
+@@ -227,7 +242,7 @@ internal sealed class WorldServicesView
+                 _recipient += c;
+             }
+         }
+-        else if (_chat.Length < 180)
++        else if (_chat.Length < ChatDraftLimit)
+         {
+             _chat += c;
+         }
+@@ -324,18 +339,42 @@ internal sealed class WorldServicesView
+         return true;
+     }
+ 
+-    internal bool ClickChat(WorldInboundState state, WorldFrameEgress egress, int x, int y, int height, bool artwork)
++    internal bool ClickChat(WorldInboundState state, WorldFrameEgress egress, int x, int y, int height, bool artwork, bool emotions)
+     {
+         if (!artwork || state.NpcDialogRequested || IsModalPanelOpen)
+         {
+-            return false;
++            return DismissChatPopup();
+         }
+         return ClickChatControl(x - ChatHudLayout.OriginX, y - ChatHudLayout.OriginY(height),
+-            () => SendChat(state, egress), () => state.ChatHistory.Clear(), RecentWhispers(state.ChatHistory, state.HeroName), state.HeroName);
++            () => SendChat(state, egress), () => state.ChatHistory.Clear(),
++            ChatHudLayout.RecipientList.Contains(x - ChatHudLayout.OriginX, y - ChatHudLayout.OriginY(height)) ? RecentWhispers(state.ChatHistory, state.HeroName) : null,
++            state.HeroName, emotions);
+     }
+ 
+-    internal bool ClickChatControl(int x, int y, Action send, Action clear, string[]? recent = null, string ownName = "")
++    internal bool ClickChatControl(int x, int y, Action send, Action clear, string[]? recent = null, string ownName = "", bool emotions = false)
+     {
++        ReleaseChatPointer();
++        if (_emotionOpen)
++        {
++            _emotionOpen = false;
++            int id = ChatHudLayout.EmotionIndex(x, y);
++            if (id >= 0)
++            {
++                if (_chat.Length + ChatEmotion.TokenLength <= ChatDraftLimit)
++                {
++                    _chat += ChatEmotion.Token(id);
++                    _typing = true;
++                    _recipientFocus = false;
++                    _chatNotice = "";
++                }
++                else
++                {
++                    _chatNotice = "Chat message is full.";
++                }
++            }
++
++            return true;
++        }
+         if (_recentOpen)
+         {
+             ChatHudRect menu = ChatHudLayout.RecentMenu(_recent.Length);
+@@ -351,8 +390,12 @@ internal sealed class WorldServicesView
+             }
+             return true;
+         }
+-        if (_logOpen && ChatHudLayout.LogPanel.Contains(x, y))
++        if (_logOpen)
+         {
++            if (!ChatHudLayout.LogPanel.Contains(x, y))
++            {
++                _logOpen = false;
++            }
+             return true;
+         }
+         if (_channelMenuOpen)
+@@ -375,6 +418,8 @@ internal sealed class WorldServicesView
+         {
+             return false;
+         }
++        _pressedChatButton = ChatHudLayout.ButtonAt(x, y);
++        _pointerOverPressedButton = _pressedChatButton.HasValue;
+         if (ChatHudLayout.RecipientList.Contains(x, y))
+         {
+             _recent = RecipientChoices(recent ?? []);
+@@ -392,7 +437,8 @@ internal sealed class WorldServicesView
+         }
+         else if (ChatHudLayout.Action.Contains(x, y))
+         {
+-            _chatNotice = "Emotion input is not qualified for this client yet.";
++            _emotionOpen = emotions;
++            _chatNotice = emotions ? "" : "Emotion artwork is unavailable.";
+         }
+         else if (ChatHudLayout.Recipient.Contains(x, y))
+         {
+@@ -446,7 +492,7 @@ internal sealed class WorldServicesView
+         return true;
+     }
+ 
+-    internal void Draw(OpenGLRenderer renderer, WorldHudRuntime hud, WorldInboundState state, int height)
++    internal void Draw(OpenGLRenderer renderer, WorldHudRuntime hud, WorldInboundState state, int height, uint frameMilliseconds)
+     {
+         _rows.Clear();
+         int chatY = Math.Max(64, height - 250);
+@@ -465,19 +511,20 @@ internal sealed class WorldServicesView
+                 2021 => "World",
+                 _ => "Chat"
+             };
+-            hud.DrawChatText(renderer, $"[{name}] {message.Sender}: {message.Text}", 10, chatY, 650);
++            hud.DrawChatMessage(renderer, $"[{name}] {message.Sender}: ", message.Text, 10, chatY, 650, frameMilliseconds);
+             chatY += 20;
+         }
+         if (hud.HasChatArtwork)
+         {
+-            hud.DrawChatArtwork(renderer, height, _channel);
++            hud.DrawChatArtwork(renderer, height, _channel, PressedChatButton);
+             int originY = ChatHudLayout.OriginY(height);
+             int x = ChatHudLayout.OriginX;
+             ChatHudRect nameRect = ChatHudLayout.Recipient;
+             ChatHudRect messageRect = ChatHudLayout.Message;
+             string recipient = _channel == GameWorldServicesPackets.Whisper ? _recipient : "ALLUSERS";
+             hud.DrawChatText(renderer, recipient + (_typing && _recipientFocus ? "|" : ""), x + nameRect.X + 2, originY + nameRect.Y + 2, nameRect.Width - 4);
+-            hud.DrawChatText(renderer, _chat + (_typing && !_recipientFocus ? "|" : ""), x + messageRect.X + 2, originY + messageRect.Y + 4, messageRect.Width - 4, tail: true);
++            hud.DrawChatMessage(renderer, "", _chat + (_typing && !_recipientFocus ? "|" : ""), x + messageRect.X + 2,
++                originY + messageRect.Y + 4, messageRect.Width - 4, frameMilliseconds, tail: true);
+             if (MainHudChatArtworkRenderer.ModeSprite(_channel) is null)
+             {
+                 ChatHudRect mode = ChatHudLayout.Mode;
+@@ -489,6 +536,17 @@ internal sealed class WorldServicesView
+             {
+                 hud.DrawChatText(renderer, _chatNotice, 10, height - 160, 650);
+             }
++            if (_emotionOpen && hud.HasChatEmotions)
++            {
++                ChatHudRect panel = ChatHudLayout.EmotionPanel;
++                renderer.DrawSolidRectangle(x + panel.X, originY + panel.Y, panel.Width, panel.Height, new SpriteColor(156, 135, 80, 255));
++                renderer.DrawSolidRectangle(x + panel.X + 1, originY + panel.Y + 1, panel.Width - 2, panel.Height - 2, new SpriteColor(17, 34, 45, 255));
++                for (int id = 0; id < ChatEmotion.Count; id++)
++                {
++                    ChatHudRect cell = ChatHudLayout.EmotionCell(id);
++                    hud.DrawChatEmotion(renderer, id, x + cell.X + 1, originY + cell.Y + 1, cell.Width - 2, frameMilliseconds);
++                }
++            }
+             if (_recentOpen)
+             {
+                 ChatHudRect recentMenu = ChatHudLayout.RecentMenu(_recent.Length);
+@@ -516,7 +574,8 @@ internal sealed class WorldServicesView
+                 GameWorldChat[] page = state.ChatHistory.Reverse().Skip(_logPage * 12).Take(12).Reverse().ToArray();
+                 for (int i = 0; i < page.Length; i++)
+                 {
+-                    hud.DrawChatText(renderer, $"[{page[i].Channel}] {page[i].Sender}: {page[i].Text}", lx + 8, ly + 30 + i * 19, log.Width - 16);
++                    hud.DrawChatMessage(renderer, $"[{page[i].Channel}] {page[i].Sender}: ", page[i].Text,
++                        lx + 8, ly + 30 + i * 19, log.Width - 16, frameMilliseconds);
+                 }
+             }
+             if (_channelMenuOpen)
