@@ -1,0 +1,26 @@
+PASS select channel 2000
+PASS ALLUSERS preserves 2000
+PASS select channel 2003
+PASS ALLUSERS preserves 2003
+PASS select channel 2004
+PASS ALLUSERS preserves 2004
+PASS select channel 2009
+PASS ALLUSERS preserves 2009
+PASS select channel 2021
+PASS ALLUSERS preserves 2021
+PASS select Whisper row enters recipient focus
+PASS message focus preserves Whisper
+PASS Whisper recipient editable
+PASS open mode menu without channel change
+PASS outside dismissal cannot send
+PASS Send hitbox
+PASS Clear hitbox
+PASS disabled Clan preserves channel
+PASS disabled Service preserves channel
+PASS Team row selected exactly
+PASS outside popup click consumed
+PASS ordinary world click not consumed
+PASS reference origins
+PASS original Service artwork decoded
+PASS mode artwork mapping
+TOTAL 25 PASS

@@ -1,0 +1,314 @@
+diff --git a/src/OpenConquer.Client/World/WorldServicesView.cs b/src/OpenConquer.Client/World/WorldServicesView.cs
+index d3320fc..8a2390c 100644
+--- a/src/OpenConquer.Client/World/WorldServicesView.cs
++++ b/src/OpenConquer.Client/World/WorldServicesView.cs
+@@ -24,9 +24,34 @@ internal sealed class WorldServicesView
+         (2004, "Guild", true), (2006, "Clan", false), (2009, "Friend", true),
+         (2021, "World", true), (2014, "Service", false)];
+     internal static bool IsChannelEnabled(uint channel) => s_channels.Any(option => option.Channel == channel && option.Enabled);
+-    private const int ChannelRowHeight = 22;
+-    private const int ChannelMenuWidth = 160;
+-    private static int ChannelMenuTop(int height) => MainHudChatArtworkRenderer.OriginY(height) - s_channels.Length * ChannelRowHeight;
++    internal uint SelectedChannel => _channel;
++    internal bool RecipientFocused => _recipientFocus;
++    internal bool ChannelMenuOpen => _channelMenuOpen;
++    internal string ChatNotice => _chatNotice;
++
++    internal bool SelectChannel(uint channel)
++    {
++        if (!IsChannelEnabled(channel))
++        {
++            return false;
++        }
++        _channel = channel;
++        _recipientFocus = channel == GameWorldServicesPackets.Whisper;
++        _typing = true;
++        _chatNotice = "";
++        return true;
++    }
++
++    internal void FocusRecipient()
++    {
++        // ALLUSERS is a read-only broadcast target, not a channel selector.
++        if (_channel != GameWorldServicesPackets.Whisper)
++        {
++            return;
++        }
++        _recipientFocus = true;
++        _typing = true;
++    }
+     private string _recipient = "";
+     private uint _channel = GameWorldServicesPackets.Talk;
+     private string _chatNotice = "";
+@@ -245,61 +270,53 @@ internal sealed class WorldServicesView
+         {
+             return false;
+         }
+-        int localX = x - MainHudChatArtworkRenderer.OriginX;
+-        int localY = y - MainHudChatArtworkRenderer.OriginY(height);
++        return ClickChatControl(x - ChatHudLayout.OriginX, y - ChatHudLayout.OriginY(height),
++            () => SendChat(state, egress), () => state.ChatHistory.Clear());
++    }
++
++    internal bool ClickChatControl(int x, int y, Action send, Action clear)
++    {
+         if (_channelMenuOpen)
+         {
+-            int menuY = y - ChannelMenuTop(height);
+-            if (localX >= 172 && localX < 172 + ChannelMenuWidth && menuY >= 0 && menuY < s_channels.Length * ChannelRowHeight)
++            int row = ChatHudLayout.MenuIndex(x, y, s_channels.Length);
++            _channelMenuOpen = false;
++            if (row >= 0)
+             {
+-                (uint channel, string name, bool enabled) = s_channels[menuY / ChannelRowHeight];
+-                if (enabled)
+-                {
+-                    _channel = channel;
+-                    _recipientFocus = channel == GameWorldServicesPackets.Whisper;
+-                    _typing = true;
+-                    _chatNotice = "";
+-                }
+-                else
++                (uint channel, string name, bool enabled) = s_channels[row];
++                if (!enabled || !SelectChannel(channel))
+                 {
+                     _chatNotice = name + " chat is not available yet.";
+                 }
+-                _channelMenuOpen = false;
+-                return true;
+-            }
+-            _channelMenuOpen = false;
+-            if (localX is >= 172 and < 218 && localY is >= 0 and < 26)
+-            {
+                 return true;
+             }
++            // Dismiss only; do not send a message or move the character through the popup.
++            return true;
+         }
+-        if (localY < 0 || localY >= 26 || localX < 0 || localX >= 720)
++        if (x < 0 || x >= ChatHudLayout.Width || y < 0 || y >= ChatHudLayout.Height)
+         {
+             return false;
+         }
+-        if (localX is >= 41 and < 134)
++        if (ChatHudLayout.Recipient.Contains(x, y))
+         {
+-            _channel = GameWorldServicesPackets.Whisper;
+-            _recipientFocus = true;
+-            _typing = true;
++            FocusRecipient();
+         }
+-        else if (localX is >= 172 and < 218)
++        else if (ChatHudLayout.Mode.Contains(x, y))
+         {
+             _channelMenuOpen = true;
+         }
+-        else if (localX is >= 230 and < 557)
++        else if (ChatHudLayout.Message.Contains(x, y))
+         {
+             _recipientFocus = false;
+             _typing = true;
+         }
+-        else if (localX is >= 597 and < 619)
++        else if (ChatHudLayout.Send.Contains(x, y))
+         {
+             _recipientFocus = false;
+-            SendChat(state, egress);
++            send();
+         }
+-        else if (localX is >= 619 and < 666)
++        else if (ChatHudLayout.Clear.Contains(x, y))
+         {
+-            state.ChatHistory.Clear();
++            clear();
+         }
+         return true;
+     }
+@@ -354,15 +371,19 @@ internal sealed class WorldServicesView
+         if (hud.HasChatArtwork)
+         {
+             hud.DrawChatArtwork(renderer, height, _channel);
+-            int inputY = MainHudChatArtworkRenderer.OriginY(height) + 5;
+-            int x = MainHudChatArtworkRenderer.OriginX;
++            int originY = ChatHudLayout.OriginY(height);
++            int x = ChatHudLayout.OriginX;
++            ChatHudRect nameRect = ChatHudLayout.Recipient;
++            ChatHudRect messageRect = ChatHudLayout.Message;
+             string recipient = _channel == GameWorldServicesPackets.Whisper ? _recipient : "ALLUSERS";
+-            hud.DrawChatText(renderer, recipient + (_typing && _recipientFocus ? "|" : ""), x + 41, inputY, 90);
+-            hud.DrawChatText(renderer, _chat + (_typing && !_recipientFocus ? "|" : ""), x + 230, inputY, 320, tail: true);
+-            if (_channel == GameWorldServicesPackets.World)
++            hud.DrawChatText(renderer, recipient + (_typing && _recipientFocus ? "|" : ""), x + nameRect.X + 2, originY + nameRect.Y + 2, nameRect.Width - 4);
++            hud.DrawChatText(renderer, _chat + (_typing && !_recipientFocus ? "|" : ""), x + messageRect.X + 2, originY + messageRect.Y + 4, messageRect.Width - 4, tail: true);
++            if (MainHudChatArtworkRenderer.ModeSprite(_channel) is null)
+             {
+-                renderer.DrawSolidRectangle(x + 172, inputY - 1, 46, 19, new SpriteColor(18, 34, 45, 255));
+-                hud.DrawChatText(renderer, "World", x + 175, inputY, 43);
++                ChatHudRect mode = ChatHudLayout.Mode;
++                renderer.DrawSolidRectangle(x + mode.X, originY + mode.Y, mode.Width, mode.Height, new SpriteColor(156, 135, 80, 255));
++                renderer.DrawSolidRectangle(x + mode.X + 1, originY + mode.Y + 1, mode.Width - 2, mode.Height - 2, new SpriteColor(18, 34, 45, 255));
++                hud.DrawChatText(renderer, "World", x + mode.X + 3, originY + mode.Y + 2, mode.Width - 6);
+             }
+             if (_chatNotice.Length > 0)
+             {
+@@ -370,18 +391,35 @@ internal sealed class WorldServicesView
+             }
+             if (_channelMenuOpen)
+             {
+-                int menuX = x + 172;
+-                int menuY = ChannelMenuTop(height);
+-                renderer.DrawSolidRectangle(menuX, menuY, ChannelMenuWidth, s_channels.Length * ChannelRowHeight, new SpriteColor(17, 27, 35, 250));
++                ChatHudRect menu = ChatHudLayout.Menu(s_channels.Length);
++                int menuX = x + menu.X;
++                int menuY = originY + menu.Y;
++                renderer.DrawSolidRectangle(menuX, menuY, menu.Width, menu.Height, new SpriteColor(156, 135, 80, 255));
++                renderer.DrawSolidRectangle(menuX + 1, menuY + 1, menu.Width - 2, menu.Height - 2, new SpriteColor(17, 34, 45, 255));
+                 for (int i = 0; i < s_channels.Length; i++)
+                 {
+                     (uint channel, string name, bool enabled) = s_channels[i];
+-                    int rowY = menuY + i * ChannelRowHeight;
++                    int rowY = menuY + i * ChatHudLayout.MenuRowHeight;
+                     if (channel == _channel)
+                     {
+-                        renderer.DrawSolidRectangle(menuX + 1, rowY + 1, ChannelMenuWidth - 2, ChannelRowHeight - 2, new SpriteColor(65, 66, 40, 255));
++                        renderer.DrawSolidRectangle(menuX + 1, rowY + 1, menu.Width - 2, ChatHudLayout.MenuRowHeight - 2, new SpriteColor(65, 66, 40, 255));
++                    }
++                    if (MainHudChatArtworkRenderer.ModeSprite(channel) is not null)
++                    {
++                        hud.DrawChatMenuIcon(renderer, channel, menuX + 4, rowY + 1);
++                    }
++                    else
++                    {
++                        hud.DrawChatText(renderer, name, menuX + 6, rowY + 3, 46);
++                    }
++                    if (!enabled)
++                    {
++                        hud.DrawChatText(renderer, "Unavailable", menuX + 55, rowY + 3, menu.Width - 60);
++                    }
++                    else if (channel == _channel)
++                    {
++                        hud.DrawChatText(renderer, "Selected", menuX + 55, rowY + 3, menu.Width - 60);
+                     }
+-                    hud.DrawChatText(renderer, (channel == _channel ? "> " : "  ") + name + (enabled ? "" : " (unavailable)"), menuX + 5, rowY + 3, ChannelMenuWidth - 10);
+                 }
+             }
+         }
+diff --git a/src/OpenConquer.Client/UI/Hud/Rendering/MainHudChatArtwork.cs b/src/OpenConquer.Client/UI/Hud/Rendering/MainHudChatArtwork.cs
+index 06be8c5..c3e9e78 100644
+--- a/src/OpenConquer.Client/UI/Hud/Rendering/MainHudChatArtwork.cs
++++ b/src/OpenConquer.Client/UI/Hud/Rendering/MainHudChatArtwork.cs
+@@ -9,7 +9,7 @@ namespace OpenConquer.Client.UI.Hud.Rendering;
+ // The local build embeds only reviewed original 5517 sprites; other builds use their content source.
+ internal sealed class MainHudChatArtwork
+ {
+-    internal static readonly string[] Names = ["DialogTalk1", "DialogTalk2", "DialogTalk3", "DialogTalk4", "TalkBtnH", "TalkBtnS", "TalkBtnD", "TalkBtnB", "TalkBtnF", "TalkBtnSend", "TalkBtnClear"];
++    internal static readonly string[] Names = ["DialogTalk1", "DialogTalk2", "DialogTalk3", "DialogTalk4", "TalkBtnH", "TalkBtnS", "TalkBtnD", "TalkBtnB", "TalkBtnF", "TalkBtnG", "TalkBtnSend", "TalkBtnClear"];
+     internal Dictionary<string, RgbaImage> Images { get; } = new(StringComparer.Ordinal);
+ 
+     internal static MainHudChatArtwork Load(IClientContentSource source)
+@@ -75,8 +75,19 @@ internal sealed class MainHudChatArtworkRenderer : IDisposable
+     }
+ 
+     internal bool Available => _textures.Count == MainHudChatArtwork.Names.Length;
+-    internal const int OriginX = 82;
+-    internal static int OriginY(int height) => height - 71;
++    internal const int OriginX = ChatHudLayout.OriginX;
++    internal static int OriginY(int height) => ChatHudLayout.OriginY(height);
++
++    internal static string? ModeSprite(uint channel) => channel switch
++    {
++        2000 => "TalkBtnH",
++        2001 => "TalkBtnS",
++        2003 => "TalkBtnD",
++        2004 => "TalkBtnB",
++        2009 => "TalkBtnF",
++        2014 => "TalkBtnG",
++        _ => null
++    };
+ 
+     internal void Draw(OpenGLRenderer renderer, int height, uint channel)
+     {
+@@ -89,17 +100,25 @@ internal sealed class MainHudChatArtworkRenderer : IDisposable
+         {
+             renderer.DrawSprite(_textures["DialogTalk" + (i + 1)], new SpriteSourceRectangle(0, 0, i == 3 ? 174 : 256, 26), OriginX + i * 256, y, i == 3 ? 174 : 256, 26);
+         }
+-        string mode = channel switch
++        string? mode = ModeSprite(channel);
++        ChatHudRect modeRect = ChatHudLayout.Mode;
++        if (mode is not null)
++        {
++            DrawButton(renderer, mode, modeRect.X, modeRect.Y, modeRect.Width, modeRect.Height, y);
++        }
++        ChatHudRect send = ChatHudLayout.Send;
++        DrawButton(renderer, "TalkBtnSend", send.X, send.Y, 16, 17, y);
++        ChatHudRect clear = ChatHudLayout.Clear;
++        DrawButton(renderer, "TalkBtnClear", clear.X, clear.Y, clear.Width, clear.Height, y);
++    }
++
++    internal void DrawMenuIcon(OpenGLRenderer renderer, uint channel, int x, int y)
++    {
++        string? name = ModeSprite(channel);
++        if (name is not null && _textures.TryGetValue(name, out OpenGLTexture2D? texture))
+         {
+-            2001 => "TalkBtnS",
+-            2003 => "TalkBtnD",
+-            2004 => "TalkBtnB",
+-            2009 => "TalkBtnF",
+-            _ => "TalkBtnH"
+-        };
+-        DrawButton(renderer, mode, 172, 4, 46, 19, y);
+-        DrawButton(renderer, "TalkBtnSend", 597, 6, 16, 17, y);
+-        DrawButton(renderer, "TalkBtnClear", 619, 4, 46, 19, y);
++            renderer.DrawSprite(texture, new SpriteSourceRectangle(0, 0, 46, 19), x, y, 46, 19);
++        }
+     }
+ 
+     private void DrawButton(OpenGLRenderer renderer, string name, int x, int y, int w, int h, int originY)
+diff --git a/src/OpenConquer.Client/UI/Hud/Rendering/WorldHudRuntime.cs b/src/OpenConquer.Client/UI/Hud/Rendering/WorldHudRuntime.cs
+index 87629e3..6a3136a 100644
+--- a/src/OpenConquer.Client/UI/Hud/Rendering/WorldHudRuntime.cs
++++ b/src/OpenConquer.Client/UI/Hud/Rendering/WorldHudRuntime.cs
+@@ -118,6 +118,8 @@ internal sealed class WorldHudRuntime : IDisposable
+ 
+     internal void DrawChatArtwork(OpenGLRenderer renderer, int height, uint channel) => _resources.ChatArtwork.Draw(renderer, height, channel);
+ 
++    internal void DrawChatMenuIcon(OpenGLRenderer renderer, uint channel, int x, int y) => _resources.ChatArtwork.DrawMenuIcon(renderer, channel, x, y);
++
+     internal void DrawChatText(OpenGLRenderer renderer, string text, int x, int y, int width, bool tail = false)
+     {
+         OpenConquer.Rendering.OpenGL.Text.OpenGLTextContext context = _resources.StatusHints.NormalTextContext;
+diff --git a/src/OpenConquer.Client/UI/Hud/Rendering/ChatHudLayout.cs b/src/OpenConquer.Client/UI/Hud/Rendering/ChatHudLayout.cs
+new file mode 100644
+index 0000000..3cecf8b
+--- /dev/null
++++ b/src/OpenConquer.Client/UI/Hud/Rendering/ChatHudLayout.cs
+@@ -0,0 +1,29 @@
++namespace OpenConquer.Client.UI.Hud.Rendering;
++
++// Shared input/render geometry from 5517 GUI.ini and GUI800X600.ini.
++// The mode/clear/send sprites use their verified visible bounds.
++internal readonly record struct ChatHudRect(int X, int Y, int Width, int Height)
++{
++    internal bool Contains(int x, int y) => x >= X && x < X + Width && y >= Y && y < Y + Height;
++}
++
++internal static class ChatHudLayout
++{
++    internal const int OriginX = 82;
++    internal const int Height = 26;
++    internal const int Width = 720;
++    internal const int MenuRowHeight = 22;
++    internal const int MenuWidth = 154;
++    internal static int OriginY(int height) => height - 71;
++    internal static ChatHudRect Recipient => new(41, 3, 93, 21);
++    internal static ChatHudRect Mode => new(172, 4, 46, 19);
++    internal static ChatHudRect Message => new(230, 1, 327, 21);
++    internal static ChatHudRect Send => new(597, 6, 19, 17);
++    internal static ChatHudRect Clear => new(619, 4, 46, 19);
++    internal static ChatHudRect Menu(int count) => new(Mode.X, Mode.Y - count * MenuRowHeight - 2, MenuWidth, count * MenuRowHeight);
++    internal static int MenuIndex(int x, int y, int count)
++    {
++        ChatHudRect menu = Menu(count);
++        return menu.Contains(x, y) ? (y - menu.Y) / MenuRowHeight : -1;
++    }
++}
