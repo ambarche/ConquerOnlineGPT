@@ -1,0 +1,15 @@
+PASS whisper explicit command
+PASS case and spaces
+PASS recipient field mode
+PASS talk resets recipient
+PASS team command
+PASS guild command
+PASS friend command
+PASS incomplete whisper feedback
+PASS unsupported command feedback
+PASS missing recipient rejected
+PASS nested slash rejected
+PASS all 11 original sprites embedded and decoded
+PASS original texture dimensions
+PASS verified GUI positions
+TOTAL 14 PASS

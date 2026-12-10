@@ -1,0 +1,13 @@
+DialogTalk1.dds 256x32 visible=0,0..255,25
+DialogTalk2.dds 256x32 visible=0,0..255,25
+DialogTalk3.dds 256x32 visible=0,0..255,25
+DialogTalk4.dds 256x32 visible=0,0..173,25
+TalkBtnB.dds 64x32 visible=0,0..45,18
+TalkBtnClear.dds 64x32 visible=0,0..45,18
+TalkBtnD.dds 64x32 visible=0,0..45,18
+TalkBtnF.dds 64x32 visible=0,0..45,18
+TalkBtnG.dds 64x32 visible=0,0..45,18
+TalkBtnH.dds 64x32 visible=0,0..45,18
+TalkBtnList.dds 32x32 visible=0,0..15,16
+TalkBtnS.dds 64x32 visible=0,0..45,18
+TalkBtnSend.dds 32x32 visible=0,0..15,16

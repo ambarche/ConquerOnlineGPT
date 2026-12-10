@@ -1,0 +1,521 @@
+diff --git a/src/OpenConquer.Client/OpenConquer.Client.csproj b/src/OpenConquer.Client/OpenConquer.Client.csproj
+index 6088c9a..c8ec8a0 100644
+--- a/src/OpenConquer.Client/OpenConquer.Client.csproj
++++ b/src/OpenConquer.Client/OpenConquer.Client.csproj
+@@ -50,6 +50,10 @@
+              CopyToPublishDirectory="PreserveNewest" />
+   </ItemGroup>
+ 
++  <ItemGroup Condition="'$(ClassicChatArtworkRoot)' != ''">
++    <EmbeddedResource Include="$(ClassicChatArtworkRoot)\*.dds" LogicalName="ClassicEvolution.ChatHud.%(Filename)%(Extension)" />
++  </ItemGroup>
++
+   <ItemGroup Condition="'$(OpenConquerCatalogAuthorityFile)' != ''">
+     <EmbeddedResource Include="$(OpenConquerCatalogAuthorityFile)" LogicalName="OpenConquer.Client.Startup.Catalog.Authority.json" />
+   </ItemGroup>
+diff --git a/src/OpenConquer.Client/UI/Hud/Rendering/MainHudContent.cs b/src/OpenConquer.Client/UI/Hud/Rendering/MainHudContent.cs
+index a8a4654..90438c7 100644
+--- a/src/OpenConquer.Client/UI/Hud/Rendering/MainHudContent.cs
++++ b/src/OpenConquer.Client/UI/Hud/Rendering/MainHudContent.cs
+@@ -15,6 +15,11 @@ namespace OpenConquer.Client.UI.Hud.Rendering;
+ /// <summary>Prepared HUD assets and settings for one admitted world. OpenGL resources are created separately.</summary>
+ internal sealed class MainHudContent
+ {
++    public required MainHudChatArtwork ChatArtwork
++    {
++        get; init;
++    }
++
+     public required MainHudChromeAssets ChromeAssets
+     {
+         get; init;
+@@ -107,6 +112,7 @@ internal sealed class MainHudContent
+ 
+         return new MainHudContent
+         {
++            ChatArtwork = MainHudChatArtwork.Load(source),
+             ChromeAssets = chrome,
+             VitalsAssets = vitals,
+             SkillAssets = skill,
+diff --git a/src/OpenConquer.Client/UI/Hud/Rendering/MainHudRenderResources.cs b/src/OpenConquer.Client/UI/Hud/Rendering/MainHudRenderResources.cs
+index 00dcb60..18f507a 100644
+--- a/src/OpenConquer.Client/UI/Hud/Rendering/MainHudRenderResources.cs
++++ b/src/OpenConquer.Client/UI/Hud/Rendering/MainHudRenderResources.cs
+@@ -18,6 +18,11 @@ internal sealed class MainHudRenderResources : IDisposable
+ {
+     private readonly ResourceOwnership _ownership = new();
+ 
++    internal MainHudChatArtworkRenderer ChatArtwork
++    {
++        get;
++    }
++
+     public MainHudChromeRenderer Chrome
+     {
+         get;
+@@ -88,6 +93,7 @@ internal sealed class MainHudRenderResources : IDisposable
+ 
+         try
+         {
++            ChatArtwork = _ownership.Track(new MainHudChatArtworkRenderer(graphicsDevice, content.ChatArtwork));
+             Chrome = _ownership.Track(new MainHudChromeRenderer(graphicsDevice, content.ChromeAssets, logicalRenderSize));
+             Vitals = _ownership.Track(new MainHudVitalsRenderer(graphicsDevice, content.VitalsAssets, logicalRenderSize));
+             SkillExperience = _ownership.Track(new MainHudSkillExperienceRenderer(graphicsDevice, content.SkillAssets, logicalRenderSize));
+diff --git a/src/OpenConquer.Client/UI/Hud/Rendering/WorldHudRuntime.cs b/src/OpenConquer.Client/UI/Hud/Rendering/WorldHudRuntime.cs
+index 57716e1..87629e3 100644
+--- a/src/OpenConquer.Client/UI/Hud/Rendering/WorldHudRuntime.cs
++++ b/src/OpenConquer.Client/UI/Hud/Rendering/WorldHudRuntime.cs
+@@ -114,6 +114,22 @@ internal sealed class WorldHudRuntime : IDisposable
+         }
+     }
+ 
++    internal bool HasChatArtwork => _resources.ChatArtwork.Available;
++
++    internal void DrawChatArtwork(OpenGLRenderer renderer, int height, uint channel) => _resources.ChatArtwork.Draw(renderer, height, channel);
++
++    internal void DrawChatText(OpenGLRenderer renderer, string text, int x, int y, int width, bool tail = false)
++    {
++        OpenConquer.Rendering.OpenGL.Text.OpenGLTextContext context = _resources.StatusHints.NormalTextContext;
++        OpenConquer.Rendering.OpenGL.Text.OpenGLTextLayout layout = context.LayoutUnicode(text);
++        while (layout.WidthPixels > width && text.Length > 0)
++        {
++            text = tail ? text[1..] : text[..^1];
++            layout = context.LayoutUnicode(text);
++        }
++        context.Draw(renderer, layout, _resources.StatusHints.NormalTextOptions, x, y);
++    }
++
+     internal int DrawNpcText(OpenGLRenderer renderer, string text, int x, int y, bool centered = false)
+     {
+         OpenConquer.Rendering.OpenGL.Text.OpenGLTextContext context = _resources.StatusHints.NormalTextContext;
+diff --git a/src/OpenConquer.Client/World/ClientWorld.cs b/src/OpenConquer.Client/World/ClientWorld.cs
+index 4817287..90692e5 100644
+--- a/src/OpenConquer.Client/World/ClientWorld.cs
++++ b/src/OpenConquer.Client/World/ClientWorld.cs
+@@ -434,7 +434,9 @@ internal sealed class ClientWorld : IClientWorld
+         }
+ 
+         bool mapped = renderer.Viewport.TryMapPointerToLogical(point.X, point.Y, out int x, out int y);
+-        if (mapped && _inbound is { } panelState && _egress is { } panelEgress && _services.Click(panelState, panelEgress, _movement, x, y, _frameMilliseconds))
++        if (mapped && _inbound is { } panelState && _egress is { } panelEgress &&
++            (_services.ClickChat(panelState, panelEgress, x, y, _logicalRenderSize.Height, hud.HasChatArtwork) ||
++             _services.Click(panelState, panelEgress, _movement, x, y, _frameMilliseconds)))
+         {
+             return;
+         }
+diff --git a/src/OpenConquer.Client/World/WorldServicesView.cs b/src/OpenConquer.Client/World/WorldServicesView.cs
+index 0476641..1680ed0 100644
+--- a/src/OpenConquer.Client/World/WorldServicesView.cs
++++ b/src/OpenConquer.Client/World/WorldServicesView.cs
+@@ -17,6 +17,10 @@ internal sealed class WorldServicesView
+     private readonly List<(uint Id, uint Parameter, uint Action, int Y)> _rows = [];
+     private string _chat = "";
+     private bool _typing;
++    private bool _recipientFocus;
++    private string _recipient = "";
++    private uint _channel = GameWorldServicesPackets.Talk;
++    private string _chatNotice = "";
+     private int _page;
+     private const int RowsPerPage = 12;
+ 
+@@ -27,6 +31,8 @@ internal sealed class WorldServicesView
+         _panel = Panel.None;
+         _typing = false;
+         _chat = "";
++        _recipientFocus = false;
++        _chatNotice = "";
+         _rows.Clear();
+         _page = 0;
+     }
+@@ -39,13 +45,27 @@ internal sealed class WorldServicesView
+             {
+                 Close();
+             }
+-            else if (key.Key == DesktopKey.Backspace && _chat.Length > 0)
++            else if (key.Key == DesktopKey.Backspace)
+             {
+-                _chat = _chat[..^1];
++                if (_recipientFocus && _recipient.Length > 0)
++                {
++                    _recipient = _recipient[..^1];
++                }
++                else if (!_recipientFocus && _chat.Length > 0)
++                {
++                    _chat = _chat[..^1];
++                }
+             }
+             else if (key.Key == DesktopKey.Enter && !key.IsRepeat)
+             {
+-                SendChat(state, egress);
++                if (_recipientFocus)
++                {
++                    _recipientFocus = false;
++                }
++                else
++                {
++                    SendChat(state, egress);
++                }
+             }
+             return true;
+         }
+@@ -56,6 +76,8 @@ internal sealed class WorldServicesView
+         if (key.Key == DesktopKey.Enter)
+         {
+             _typing = true;
++            _recipientFocus = false;
++            _chatNotice = "";
+             _chat = "";
+             return true;
+         }
+@@ -89,54 +111,38 @@ internal sealed class WorldServicesView
+ 
+     internal void Text(char c)
+     {
+-        if (_typing && _chat.Length < 180 && c is >= ' ' and <= '~')
++        if (!_typing || c is < ' ' or > '~')
+         {
+-            _chat += c;
++            return;
+         }
+-    }
+-
+-    private void SendChat(WorldInboundState state, WorldFrameEgress egress)
+-    {
+-        string words = _chat.Trim();
+-        uint channel = GameWorldServicesPackets.Talk;
+-        string recipient = "ALLUSERS";
+-        if (words.StartsWith("/w ", StringComparison.OrdinalIgnoreCase))
++        _chatNotice = "";
++        if (_recipientFocus)
+         {
+-            string[] parts = words.Split(' ', 3, StringSplitOptions.RemoveEmptyEntries);
+-            if (parts.Length != 3 || parts[1].Length > 15)
++            if (_recipient.Length < 15 && c != ' ')
+             {
+-                return;
++                _recipient += c;
+             }
+-            channel = GameWorldServicesPackets.Whisper;
+-            recipient = parts[1];
+-            words = parts[2];
+-        }
+-        else if (words.StartsWith("/t ", StringComparison.OrdinalIgnoreCase))
+-        {
+-            channel = GameWorldServicesPackets.Team;
+-            words = words[3..];
+         }
+-        else if (words.StartsWith("/g ", StringComparison.OrdinalIgnoreCase))
++        else if (_chat.Length < 180)
+         {
+-            channel = GameWorldServicesPackets.Guild;
+-            words = words[3..];
+-        }
+-        else if (words.StartsWith("/f ", StringComparison.OrdinalIgnoreCase))
+-        {
+-            channel = GameWorldServicesPackets.Friend;
+-            words = words[3..];
+-        }
+-        else if (words.StartsWith('/'))
+-        {
+-            return; // Administrative commands require separate permission qualification.
++            _chat += c;
+         }
+-        if (words.StartsWith('/'))
++    }
++
++    private void SendChat(WorldInboundState state, WorldFrameEgress egress)
++    {
++        if (string.Equals(_chat.Trim(), "/w", StringComparison.OrdinalIgnoreCase))
+         {
++            _channel = GameWorldServicesPackets.Whisper;
++            _recipientFocus = true;
++            _chat = "";
++            _chatNotice = "Enter recipient, then press Enter.";
+             return;
+         }
+-        if (words.Length == 0)
++        if (!TryResolveChat(_chat, _channel, _recipient, out uint channel, out string recipient, out string words, out string notice))
+         {
+-            _typing = false;
++            _chatNotice = notice;
++            Console.Error.WriteLine("CCE_CHAT draft_rejected");
+             return;
+         }
+         if (state.HeroName.Length is < 1 or > 15 || state.HeroName.Any(c => c is < ' ' or > '~'))
+@@ -151,8 +157,109 @@ internal sealed class WorldServicesView
+                 state.AddChat(new GameWorldChat(channel, state.HeroName, recipient, words));
+             }
+             _typing = false;
++            _recipientFocus = false;
++            _chatNotice = "";
+             _chat = "";
+         }
++        else
++        {
++            _chatNotice = "Chat is busy; press Enter again.";
++        }
++    }
++
++    internal static bool TryResolveChat(string draft, uint selectedChannel, string selectedRecipient, out uint channel, out string recipient, out string words, out string notice)
++    {
++        words = draft.Trim();
++        channel = selectedChannel;
++        recipient = selectedChannel == GameWorldServicesPackets.Whisper ? selectedRecipient.Trim() : "ALLUSERS";
++        notice = "";
++        if (words.StartsWith('/'))
++        {
++            string[] parts = words.Split(' ', 3, StringSplitOptions.RemoveEmptyEntries);
++            string command = parts[0].ToLowerInvariant();
++            if (command == "/w")
++            {
++                if (parts.Length != 3)
++                {
++                    notice = "Use /w CharacterName message.";
++                    return false;
++                }
++                channel = GameWorldServicesPackets.Whisper;
++                recipient = parts[1];
++                words = parts[2].Trim();
++            }
++            else if (command is "/t" or "/g" or "/f")
++            {
++                channel = command == "/t" ? GameWorldServicesPackets.Team : command == "/g" ? GameWorldServicesPackets.Guild : GameWorldServicesPackets.Friend;
++                recipient = "ALLUSERS";
++                words = words[command.Length..].Trim();
++            }
++            else
++            {
++                notice = "GM commands are not enabled yet.";
++                return false;
++            }
++        }
++        if (words.Length == 0 || words.StartsWith('/'))
++        {
++            notice = "Enter a chat message.";
++            return false;
++        }
++        if (channel == GameWorldServicesPackets.Whisper && (recipient.Length is < 1 or > 15 || recipient.Any(c => c is <= ' ' or > '~')))
++        {
++            notice = "Enter a valid Whisper recipient.";
++            return false;
++        }
++        return true;
++    }
++
++    internal bool ClickChat(WorldInboundState state, WorldFrameEgress egress, int x, int y, int height, bool artwork)
++    {
++        if (!artwork || state.NpcDialogRequested || IsModalPanelOpen)
++        {
++            return false;
++        }
++        int localX = x - MainHudChatArtworkRenderer.OriginX;
++        int localY = y - MainHudChatArtworkRenderer.OriginY(height);
++        if (localY < 0 || localY >= 26 || localX < 0 || localX >= 720)
++        {
++            return false;
++        }
++        if (localX is >= 41 and < 134)
++        {
++            _channel = GameWorldServicesPackets.Whisper;
++            _recipientFocus = true;
++            _typing = true;
++        }
++        else if (localX is >= 172 and < 218)
++        {
++            _channel = _channel switch
++            {
++                GameWorldServicesPackets.Talk => GameWorldServicesPackets.Whisper,
++                GameWorldServicesPackets.Whisper => GameWorldServicesPackets.Team,
++                GameWorldServicesPackets.Team => GameWorldServicesPackets.Guild,
++                GameWorldServicesPackets.Guild => GameWorldServicesPackets.Friend,
++                _ => GameWorldServicesPackets.Talk
++            };
++            _recipientFocus = _channel == GameWorldServicesPackets.Whisper;
++            _typing = true;
++            _chatNotice = "";
++        }
++        else if (localX is >= 230 and < 557)
++        {
++            _recipientFocus = false;
++            _typing = true;
++        }
++        else if (localX is >= 597 and < 619)
++        {
++            _recipientFocus = false;
++            SendChat(state, egress);
++        }
++        else if (localX is >= 619 and < 666)
++        {
++            state.ChatHistory.Clear();
++        }
++        return true;
+     }
+ 
+     internal bool Click(WorldInboundState state, WorldFrameEgress egress, WorldMovementController movement, int x, int y, uint now)
+@@ -186,13 +293,39 @@ internal sealed class WorldServicesView
+         int chatY = Math.Max(64, height - 250);
+         foreach (GameWorldChat message in state.ChatHistory.TakeLast(4))
+         {
+-            string line = $"[{message.Channel}] {message.Sender}: {message.Text}";
+-            hud.DrawNpcText(renderer, line.Length > 95 ? line[..95] : line, 10, chatY);
++            string name = message.Channel switch
++            {
++                2000 => "Talk",
++                2001 => "Whisper",
++                2003 => "Team",
++                2004 => "Guild",
++                2009 => "Friend",
++                2011 => "System",
++                _ => "Chat"
++            };
++            hud.DrawChatText(renderer, $"[{name}] {message.Sender}: {message.Text}", 10, chatY, 650);
+             chatY += 20;
+         }
+-        if (_typing)
++        if (hud.HasChatArtwork)
++        {
++            hud.DrawChatArtwork(renderer, height, _channel);
++            int inputY = MainHudChatArtworkRenderer.OriginY(height) + 5;
++            int x = MainHudChatArtworkRenderer.OriginX;
++            string recipient = _channel == GameWorldServicesPackets.Whisper ? _recipient : "ALLUSERS";
++            hud.DrawChatText(renderer, recipient + (_typing && _recipientFocus ? "|" : ""), x + 41, inputY, 90);
++            hud.DrawChatText(renderer, _chat + (_typing && !_recipientFocus ? "|" : ""), x + 230, inputY, 320, tail: true);
++            if (_chatNotice.Length > 0)
++            {
++                hud.DrawChatText(renderer, _chatNotice, 10, height - 160, 650);
++            }
++        }
++        else if (_typing)
+         {
+             hud.DrawNpcText(renderer, "> " + (_chat.Length > 70 ? _chat[^70..] : _chat), 10, chatY);
++            if (_chatNotice.Length > 0)
++            {
++                hud.DrawNpcText(renderer, _chatNotice, 10, chatY + 20);
++            }
+         }
+         if (_panel == Panel.None)
+         {
+diff --git a/src/OpenConquer.Client/UI/Hud/Rendering/MainHudChatArtwork.cs b/src/OpenConquer.Client/UI/Hud/Rendering/MainHudChatArtwork.cs
+new file mode 100644
+index 0000000..06be8c5
+--- /dev/null
++++ b/src/OpenConquer.Client/UI/Hud/Rendering/MainHudChatArtwork.cs
+@@ -0,0 +1,118 @@
++using OpenConquer.Content;
++using OpenConquer.Content.Images;
++using OpenConquer.Rendering.OpenGL;
++using OpenConquer.Rendering.OpenGL.Resources;
++using OpenConquer.Rendering.Sprites;
++
++namespace OpenConquer.Client.UI.Hud.Rendering;
++
++// The local build embeds only reviewed original 5517 sprites; other builds use their content source.
++internal sealed class MainHudChatArtwork
++{
++    internal static readonly string[] Names = ["DialogTalk1", "DialogTalk2", "DialogTalk3", "DialogTalk4", "TalkBtnH", "TalkBtnS", "TalkBtnD", "TalkBtnB", "TalkBtnF", "TalkBtnSend", "TalkBtnClear"];
++    internal Dictionary<string, RgbaImage> Images { get; } = new(StringComparer.Ordinal);
++
++    internal static MainHudChatArtwork Load(IClientContentSource source)
++    {
++        MainHudChatArtwork result = new();
++        try
++        {
++            foreach (string name in Names)
++            {
++                using Stream? resource = typeof(MainHudChatArtwork).Assembly.GetManifestResourceStream("ClassicEvolution.ChatHud." + name + ".dds");
++                RgbaImage image;
++                if (resource is not null)
++                {
++                    if (resource.Length is < 128 or > 65536)
++                    {
++                        throw new InvalidDataException("Invalid local chat sprite length.");
++                    }
++                    byte[] bytes = new byte[checked((int)resource.Length)];
++                    resource.ReadExactly(bytes);
++                    image = DdsImageReader.Decode(bytes, allowLegacyMissingLinearSize: true);
++                }
++                else
++                {
++                    image = DdsImageLoader.Load(source, "data/main/" + name + ".dds", ContentLookupMode.LooseThenPackage, allowLegacyMissingLinearSize: true);
++                }
++                int expectedWidth = name.StartsWith("DialogTalk", StringComparison.Ordinal) ? 256 : name == "TalkBtnSend" ? 32 : 64;
++                if (image.Width != expectedWidth || image.Height != 32)
++                {
++                    throw new InvalidDataException("Unexpected 5517 chat sprite dimensions: " + name);
++                }
++                result.Images.Add(name, image);
++            }
++        }
++        catch (FileNotFoundException)
++        {
++            result.Images.Clear();
++        }
++        return result;
++    }
++
++    internal bool Available => Images.Count == Names.Length;
++}
++
++internal sealed class MainHudChatArtworkRenderer : IDisposable
++{
++    private readonly Dictionary<string, OpenGLTexture2D> _textures = new(StringComparer.Ordinal);
++
++    internal MainHudChatArtworkRenderer(OpenGLGraphicsDevice device, MainHudChatArtwork artwork)
++    {
++        try
++        {
++            foreach (KeyValuePair<string, RgbaImage> pair in artwork.Images)
++            {
++                RgbaImage image = pair.Value;
++                _textures.Add(pair.Key, device.CreateTexture2D(image.Width, image.Height, image.Pixels.Span));
++            }
++        }
++        catch
++        {
++            Dispose();
++            throw;
++        }
++    }
++
++    internal bool Available => _textures.Count == MainHudChatArtwork.Names.Length;
++    internal const int OriginX = 82;
++    internal static int OriginY(int height) => height - 71;
++
++    internal void Draw(OpenGLRenderer renderer, int height, uint channel)
++    {
++        if (!Available)
++        {
++            return;
++        }
++        int y = OriginY(height);
++        for (int i = 0; i < 4; i++)
++        {
++            renderer.DrawSprite(_textures["DialogTalk" + (i + 1)], new SpriteSourceRectangle(0, 0, i == 3 ? 174 : 256, 26), OriginX + i * 256, y, i == 3 ? 174 : 256, 26);
++        }
++        string mode = channel switch
++        {
++            2001 => "TalkBtnS",
++            2003 => "TalkBtnD",
++            2004 => "TalkBtnB",
++            2009 => "TalkBtnF",
++            _ => "TalkBtnH"
++        };
++        DrawButton(renderer, mode, 172, 4, 46, 19, y);
++        DrawButton(renderer, "TalkBtnSend", 597, 6, 16, 17, y);
++        DrawButton(renderer, "TalkBtnClear", 619, 4, 46, 19, y);
++    }
++
++    private void DrawButton(OpenGLRenderer renderer, string name, int x, int y, int w, int h, int originY)
++    {
++        renderer.DrawSprite(_textures[name], new SpriteSourceRectangle(0, 0, w, h), OriginX + x, originY + y, w, h);
++    }
++
++    public void Dispose()
++    {
++        foreach (OpenGLTexture2D texture in _textures.Values)
++        {
++            texture.Dispose();
++        }
++        _textures.Clear();
++    }
++}

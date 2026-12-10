@@ -1,0 +1,22 @@
+using OpenConquer.Client.World;
+using OpenConquer.Client.UI.Hud.Rendering;
+using OpenConquer.Networking.Game.World;
+int n=0;
+void Check(bool ok,string name){if(!ok)throw new Exception(name);Console.WriteLine("PASS "+name);n++;}
+bool Resolve(string draft,uint selected,string target,uint want,string to,string message)=>WorldServicesView.TryResolveChat(draft,selected,target,out var ch,out var dest,out var text,out _)&&ch==want&&dest==to&&text==message;
+Check(Resolve("/w test WhisperTest003",2000,"",2001,"test","WhisperTest003"),"whisper explicit command");
+Check(Resolve("/W    test   WhisperTest003",2000,"",2001,"test","WhisperTest003"),"case and spaces");
+Check(Resolve("hello",2001,"test",2001,"test","hello"),"recipient field mode");
+Check(Resolve("hello",2000,"test",2000,"ALLUSERS","hello"),"talk resets recipient");
+Check(Resolve("/t team",2000,"",2003,"ALLUSERS","team"),"team command");
+Check(Resolve("/g guild",2000,"",2004,"ALLUSERS","guild"),"guild command");
+Check(Resolve("/f friend",2000,"",2009,"ALLUSERS","friend"),"friend command");
+Check(!WorldServicesView.TryResolveChat("/w test",2000,"",out _,out _,out _,out var notice)&&notice.Length>0,"incomplete whisper feedback");
+Check(!WorldServicesView.TryResolveChat("/test",2000,"",out _,out _,out _,out notice)&&notice.Contains("GM"),"unsupported command feedback");
+Check(!WorldServicesView.TryResolveChat("hello",2001,"",out _,out _,out _,out notice)&&notice.Length>0,"missing recipient rejected");
+Check(!WorldServicesView.TryResolveChat("/w test /test",2000,"",out _,out _,out _,out _),"nested slash rejected");
+var art=MainHudChatArtwork.Load(null!);
+Check(art.Available&&art.Images.Count==11,"all 11 original sprites embedded and decoded");
+Check(art.Images["DialogTalk1"].Width==256&&art.Images["TalkBtnSend"].Width==32,"original texture dimensions");
+Check(MainHudChatArtworkRenderer.OriginY(600)==529&&MainHudChatArtworkRenderer.OriginY(768)==697,"verified GUI positions");
+Console.WriteLine($"TOTAL {n} PASS");
