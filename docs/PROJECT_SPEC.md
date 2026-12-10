@@ -1,8 +1,47 @@
 # Conquer Online — Classic Evolution: authoritative working specification
 
-Updated 2026-11-17 from the user's direct requirements. This file contains
+Updated 2026-12-10 from the user's direct requirements. This file contains
 confirmed requirements. Proposed progression stages, event priorities and economy
 values live in their dedicated documents and are not silently promoted here.
+
+## Owner-approved complete implementation program — 2026-12-10 (D-074–D-103)
+
+All 30 checklist selections were confirmed, none left unanswered. This current section and DECISIONS.md take precedence over conflicting historical target-selection and task-by-task approval language; exact unapproved parameters and operational release gates remain open.
+
+- **D-074 — Gameplay baseline:** Classic 5165 gameplay + 5517 client + approved Evolution improvements. D-001/D-005/D-063/D-067; 5517 selected as target, not proof of full compatibility. Preserve original UI/behavior acceptance and signed realm.
+- **D-075 — Server foundation:** Modernize the working Albetros server incrementally, using verified components. D-003/D-063/O-017: development foundation selected; preserve the modular C# core and other candidates. Dependency, rights, runtime and persistence qualification remain mandatory.
+- **D-076 — Source reuse:** Use all compatible local sources, assets and mechanics with verified provenance and rights. D-004/D-073; no blind merge, duplicate gameplay owners or unauthorized asset distribution.
+- **D-077 — Innovation:** Autonomous technical improvements; changes to gameplay rules require Owner approval. Preserve approved gameplay and safety invariants. Technical refactors/repairs do not require individual product approval.
+- **D-078 — Character level cap:** Use the verified original Classic level cap. Exact numeric cap must be established by version-specific evidence; do not invent a cap.
+- **D-079 — Reborn:** Use original Classic reset, inherited skill and attribute rules with existing approved Reborn eligibility. D-002: six classes, max two Reborns, Water Taoist first at 110, others 120, second at 130, free approved class choice; exact original behavior must be verified.
+- **D-080 — Combat balance:** Verified original Classic formulas as baseline, with corrections after testing. D-025/D-030; proposed gameplay deviations need Owner approval under checklist 04; do not infer numeric formulas.
+- **D-081 — PvP and PK:** Original Classic PvP, PK, safe zones and penalties with configurable map restrictions. Verify exact rules and preserve authoritative validation; no invented PK parameters.
+- **D-082 — Economy rates:** Simulate Classic economy first, then obtain approval for exact EXP, Silver and item drop rates. D-011/D-030; numeric rates remain open.
+- **D-083 — Evolution activation:** Community progress plus economy/server readiness and Owner approval. D-027/D-040/D-070; no automatic calendar activation or all-at-once cap changes. Exact stage thresholds remain open.
+- **D-084 — Item enhancements:** Original composition, socket, gem and item upgrade mechanics with approved Plus/Minus caps and source rules. D-037/D-069–D-072; preserve same-type/handedness/class restrictions, persistent composition progress and event-only Plus Stone issuance.
+- **D-085 — Refinery family:** Integrate refinery, purification, quenching and solidification with restrictions against unapproved permanent power. D-012/D-026; specific effects, limits, costs and eligibility still need evidence and gameplay approval.
+- **D-086 — Lottery and Poker:** Both available using earned in-game currency only, with no real-money stakes. D-068/D-026; server-owned audited settlement; odds, eligibility, costs, rewards and economy budget remain open. No real-money funding or cash-out.
+- **D-087 — VIP:** Paid VIP1–VIP3 with Auto Hunt and approved convenience benefits, without direct combat advantage. D-008/D-026/D-029; entitlement scope, price, duration and exact benefits remain open.
+- **D-088 — Auto Hunt allowance:** Daily time wallet by VIP tier. D-008/D-029/O-005; exact daily minutes and reset/accounting rules remain open.
+- **D-089 — Auto Hunt penalty:** Test 90% of normal drop rate; final value follows economy simulation. D-029; 90% is a test input only, not production balance; manual hunting uses normal drops.
+- **D-090 — Real-money shop:** Only VIP and cosmetics; no direct or indirect sale of combat power. D-026 strengthened; no purchasable gameplay power via currency, items or reward paths.
+- **D-091 — Event schedule:** Combination of daily, weekly, monthly and seasonal events. Exact times, recurrence per event and schedules remain open; D-031 legitimacy gate remains.
+- **D-092 — Mount/Steed:** Steed Racing only, with temporary event mounts and equal starting stats. EVENT-ONLY; no everyday riding/use outside the designated event. Event duration, eligibility and exact mechanics remain open.
+- **D-093 — Event rewards:** Stage-based rewards, approved reward tables and economy limits. D-031–D-033/D-071; legitimate participation, manual community reward approval and source restrictions unchanged.
+- **D-094 — Social bonuses:** Full guild totem, arsenal, mentor and social functionality without Potency-based combat advantage. D-002/D-012/D-026; do not reintroduce unrelated unapproved permanent power; exact effects need qualification.
+- **D-095 — Custom content:** Complete original applicable events and quests first, then develop new custom content. D-067; autonomous technical work allowed; new gameplay rules need Owner approval.
+- **D-096 — Staff permissions:** Full GM/PM command catalog with individual permissions, deny-by-default and audit logs. D-017/D-018/D-020; shared server-side backend, no staff bypass.
+- **D-097 — Anti-cheat:** Server-side validation plus client integrity checks, audit and existing sanctions policy. D-009/D-021; trusted evidence, privacy/security review and false-positive correction retained.
+- **D-098 — Configuration:** GUI Server Manager with versioned settings, validation, safe hot reload and rollback. D-019/D-040/D-062; exact operational settings and reload boundaries remain open.
+- **D-099 — AI and bug detection:** Develop AI NPC Guide and Automatic Bug Detection in parallel with core gameplay; approved English FAQ and isolated testing. D-055–D-061; no autonomous publication or production mutation.
+- **D-100 — Client order:** Windows first, Browser in parallel where it does not slow core gameplay. D-039/D-062; both remain full playable release deliverables, same authoritative server/world/database.
+- **D-101 — Website:** Full website/player portal: registration, downloads, rankings, news, account management, support, VIP and community. D-055/D-026; English and secure account/payment/permission boundaries.
+- **D-102 — Release strategy:** Private testing → Closed Beta → Open Beta → Main, without routine progression wipes. D-007/D-015/D-016/D-042/D-062/D-064; every public exposure/promotion still requires explicit Owner approval and acceptance gates.
+- **D-103 — Implementation authorization:** Autonomously continue all approved systems with clean builds, tests and GitHub checkpoints; no task-by-task confirmation. Amends D-073 approval gate for technical implementation inside approved scope only, including necessary fresh code after reuse/repair/alternative/adapt evidence. New gameplay, values, rights, trust, destructive actions and public release remain separately gated.
+
+The Owner's immediately preceding approvals also confirm the full previously listed 94-area scope and all named additional reference features (including pets, detained items, flowers, pigeon, trade partners, quest jars, mentor contributions, guild advertising/alliances/totems, PK records, honor/race shops, VIP teleportation, dynamic rankings, Poker, Freeze War, Infection and TDM), subject to explicit exclusions and limits. Ninja is an approved playable class. Chi, Jiang/JiangHu, Monk and Pirate are excluded from implementation; Mount/Steed is EVENT-ONLY under D-092. No unapproved permanent-power system is introduced. Scope approval is not proof of source semantics, implementation, live acceptance, redistribution rights or numeric balance. Subclass functionality cannot reintroduce excluded or unapproved permanent power.
+
+Keep all prior confirmed rules, including city-specific manual banking, 10:1 Meteor/DragonBall scroll conversion, D-031 legitimate participant gate, no routine wipes, six approved classes, two Reborns, display-only Potency, initial staged +9/-5 and future +12/-7, legal Minus source restrictions, and event-only Plus Stone issuance. Neither the earlier D-044–D-054 provider-specific proposals nor concrete caps/rates, reward schedules, VIP prices/minutes, Lottery/Poker odds, server deployment or schema migrations are implicitly approved. Product direction is confirmed; implementation status remains evidence-based in STATUS.md and FEATURE_COVERAGE_5517.md.
 
 ## Product vision — CONFIRMED
 
@@ -49,36 +88,13 @@ GMTest slice, build, or source-code presence is not proof of complete baseline
 coverage. This scope requirement does not itself approve a specific legacy
 source/client, unlicensed copying, unsafe execution, or public deployment.
 
-## Client and source policy — CONFIRMED / UNDER REVIEW
+## Client and source policy — CONFIRMED (D-074–D-077, D-103)
 
-Classic 5165 is the gameplay target. The client/wire version is **UNDER REVIEW**.
-Locally inspected client evidence is 4267, 5517, modified 5987 and 6090. The owner
-confirmed 5517 as the primary practical GMTest candidate and 5987 as the reserve;
-the final client remains `UNDER REVIEW` until runtime compatibility evidence.
-Drive also exposes metadata for archives labelled 5017, 5065, 5095, 5127, 5165,
-5187, 5290, 5355, 5517, 5615 and 6090; an accessible archive name is not a
-materialized or inspected client. A newer client is acceptable only if verified
-behind an adapter without changing confirmed gameplay. No client is compatibility-
-tested. `Protocol5165` is offline evidence tooling.
+Classic 5165 gameplay with a 5517 client and approved Evolution extensions is the selected product target. Incrementally modernize the working Albetros foundation; preserve the fresh modular C# solution and tested contracts and all other candidates as reusable evidence. Modified 5987 is a reserve/reference, not the primary target. Target selection is not proof that any particular original binary, transport or final asset set is compatible, lawful or release-ready. Original-quality Windows presentation and genuine live compatibility remain acceptance requirements. Use verified compatible components from all available local sources with proven provenance and rights, not just one version. Never merge legacy sources wholesale or mix wire contracts blindly.
 
-The final server foundation is `UNDER REVIEW`. The current fresh modular solution
-and all its verified evidence are preserved, but it is not the finally approved
-main core. Existing sources must be evaluated for safe reuse before more server
-behavior is recreated. No blind folder merge is allowed: version labels, shared
-packet IDs, code presence and author claims are not runtime or license proof.
+### Existing-source-first and autonomous implementation (D-073 as amended by D-103)
 
-### Mandatory existing-source-first development — CONFIRMED (D-073)
-
-For each feature or defect, inspect the current owner and relevant saved
-source/client evidence before creating code. Prefer working reuse, focused
-repair, alternative existing implementations, then adaptation of compatible
-parts. If none is usable, report the concrete gap, candidates checked, reason
-for rejection, minimal proposed build and acceptance test. Obtain explicit
-owner approval for that fresh feature before implementing it. Prior specific
-approvals remain bounded; general continuation does not waive the gate.
-Use the existing STATUS and evidence matrix to record decisions without
-repeating completed audits. No duplicate owners, unsafe execution, copying
-without rights, security bypass or change to approved gameplay.
+Inspect current owners and relevant saved evidence before creating code. Prefer reuse, focused repair, alternative existing implementations, then compatible adaptation. If no usable lawful solution remains, record the gap and proposed minimal implementation and tests; proceed autonomously for already-approved features and technical improvements. Do not require repeated approval per task. Changes to gameplay rules, unapproved feature scope or balance values require Owner approval; rights, trust, security, database safety and release gates are unchanged. Keep one authoritative owner per domain and checkpoint tested changes in STATUS.md. Historical evaluation-only phase gates are superseded only to the extent of this express development authorization; specific safety restrictions remain.
 
 ## Player-facing language — CONFIRMED
 
