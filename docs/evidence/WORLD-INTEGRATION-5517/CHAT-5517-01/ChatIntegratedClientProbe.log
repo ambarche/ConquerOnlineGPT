@@ -1,0 +1,39 @@
+PASS select channel 2000
+PASS ALLUSERS preserves 2000
+PASS select channel 2003
+PASS ALLUSERS preserves 2003
+PASS select channel 2004
+PASS ALLUSERS preserves 2004
+PASS select channel 2006
+PASS ALLUSERS preserves 2006
+PASS select channel 2009
+PASS ALLUSERS preserves 2009
+PASS select channel 2021
+PASS ALLUSERS preserves 2021
+PASS select channel 2014
+PASS ALLUSERS preserves 2014
+PASS select Whisper row enters recipient focus
+PASS message focus preserves Whisper
+PASS Whisper recipient editable
+PASS open mode menu without channel change
+PASS outside dismissal cannot send
+PASS Send hitbox
+PASS Clear hitbox
+PASS Clan row selected
+PASS Service row selected
+PASS Team row selected exactly
+PASS outside popup click consumed
+PASS ordinary world click not consumed
+PASS reference origins
+PASS original List Log Action artwork decoded
+PASS mode artwork mapping
+PASS recent whispers case-insensitive dedup and self exclusion
+PASS recent list opens without changing channel
+PASS explicit recent recipient selection
+PASS log opens
+PASS log panel consumes click
+PASS log closes
+PASS unqualified emotion reports limitation
+PASS Clan input route
+PASS Service input route
+CLIENT TOTAL 38 PASS

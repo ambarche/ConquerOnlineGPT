@@ -1,0 +1,767 @@
+diff --git a/Player.cs b/Player.cs
+index cb47ffc..1dfd13c 100644
+--- a/Player.cs
++++ b/Player.cs
+@@ -216,6 +216,13 @@ namespace Albetros.Game
+         #endregion
+         #region Private Variables
+         private readonly IList<Structures.Friend> _friends;
++        private readonly object friendMembershipGate = new object();
++
++        internal uint[] SnapshotFriendChatIds()
++        {
++            lock (friendMembershipGate)
++                return _friends.Where(f => f != null).Select(f => f.FriendId).Distinct().Take(50).ToArray();
++        }
+         private ApplyType _apply;
+         private uint _applyTargetId;
+         private uint _quizPoints, _mesh = 0;
+@@ -2532,7 +2539,7 @@ namespace Albetros.Game
+             var result = ServerDatabase.Context.Friends.GetUserFriend(UID);
+             foreach (var res in result)
+             {
+-                _friends.Add(new Structures.Friend(res));
++                lock (friendMembershipGate) _friends.Add(new Structures.Friend(res));
+             }
+ 
+             return true;
+@@ -2540,10 +2547,11 @@ namespace Albetros.Game
+ 
+         public void SendFriendInfo()
+         {
+-            var amount = _friends.Count;
+-            if (amount > 50) return;
++            Structures.Friend[] friends;
++            lock (friendMembershipGate) friends = _friends.ToArray();
++            if (friends.Length > 50) return;
+ 
+-            foreach (var friend in _friends)
++            foreach (var friend in friends)
+             {
+                 Player friendClient;
+                 Kernel.Clients.TryGetValue(friend.FriendId, out friendClient);
+@@ -2559,19 +2567,21 @@ namespace Albetros.Game
+ 
+         public int GetFriendAmount()
+         {
+-            return _friends.Count;
++            lock (friendMembershipGate) return _friends.Count;
+         }
+ 
+         public Structures.Friend GetFriendByIndex(int index)
+         {
+-            if (!(index >= 0 && index < _friends.Count)) return null;
+-
+-            return _friends[index];
++            lock (friendMembershipGate)
++            {
++                if (!(index >= 0 && index < _friends.Count)) return null;
++                return _friends[index];
++            }
+         }
+ 
+         public Structures.Friend GetFriend(uint friendId)
+         {
+-            return _friends.FirstOrDefault(friend => friend.FriendId == friendId);
++            lock (friendMembershipGate) return _friends.FirstOrDefault(friend => friend.FriendId == friendId);
+         }
+ 
+         public bool AddFriend(uint friendId, string friendName)
+@@ -2579,7 +2589,7 @@ namespace Albetros.Game
+             var data = ServerDatabase.Context.Friends.CreateNewFriend(UID, friendId, friendName);
+             if (data != null)
+             {
+-                _friends.Add(new Structures.Friend(data));
++                lock (friendMembershipGate) _friends.Add(new Structures.Friend(data));
+                 return true;
+             }
+ 
+@@ -2588,17 +2598,14 @@ namespace Albetros.Game
+ 
+         public bool DeleteFriend(uint friendId)
+         {
+-            foreach (var friend in _friends)
++            lock (friendMembershipGate)
+             {
+-                if (friend.FriendId == friendId)
+-                {
+-                    friend.Delete();
+-                    _friends.Remove(friend);
+-                    return true;
+-                }
++                var friend = _friends.FirstOrDefault(f => f.FriendId == friendId);
++                if (friend == null) return false;
++                friend.Delete();
++                _friends.Remove(friend);
++                return true;
+             }
+-
+-            return false;
+         }
+ 
+         #endregion
+@@ -3566,7 +3573,11 @@ namespace Albetros.Game
+                         complete &= TryCleanupStep("offline", () => Database.ModifyCharacter(0, "online", UID));
+                     }
+                 }
+-                #warning HANDLE TEAM EXIT/DISMISS ON LOGOUT!
++                complete &= TryCleanupStep("team", () => {
++                    TeamClass team = Team;
++                    if (team != null) team.Detach(this);
++                    if (Team != null) throw new InvalidOperationException("Session still belongs to a team");
++                });
+                 if (Shop != null && Shop.Vending)
+                     Shop.StopVending();
+                 if (EventTeam != null)
+@@ -3585,9 +3596,7 @@ namespace Albetros.Game
+                     ArenaQualifier.PlayersInWaiting.Remove(this);
+                 if (Duelist != null)
+                     Duelist = null;
+-                if (Team != null)
+-                    if (Team.Members.Contains(this))
+-                        Team.Members.Remove(this);
++
+                 if (!UsesNative5987Game && Equipment.WeaponL != null)
+                     Database.ModifyItem(Equipment.WeaponL.CurrentDura, "Dura", Equipment.WeaponL.UniqueID);
+                 if (MapID == 2060 && ContainsFlag2(Effect2.CaryingFlag) && Kernel.CaptureTheFlag != null)
+@@ -4138,7 +4147,8 @@ namespace Albetros.Game
+             var client = Client;
+             if (UsesNative5987Game || Exchanging || !FinishedLogin || client == null || !client.Connected ||
+                 !OwnsSession() || !CanAcceptSessionInput()) return false;
+-            if (message.Type != ChatType.Whisper && message.Type != ChatType.System) return false;
++            if (message.Type != ChatType.Whisper && message.Type != ChatType.System &&
++                message.Type != ChatType.Guild && message.Type != ChatType.Friend && message.Type != ChatType.Clan) return false;
+             return SendWire(message);
+         }
+ 
+@@ -4415,9 +4425,11 @@ namespace Albetros.Game
+         {
+             if (buffer == null || buffer.Length == 0) return;
+ 
+-            if (_friends.Count > 50) return;
++            Structures.Friend[] friends;
++            lock (friendMembershipGate) friends = _friends.ToArray();
++            if (friends.Length > 50) return;
+ 
+-            foreach (var friend in _friends)
++            foreach (var friend in friends)
+             {
+                 if (friend != null)
+                 {
+diff --git a/PacketHandler.cs b/PacketHandler.cs
+index 584d86d..1726e8b 100644
+--- a/PacketHandler.cs
++++ b/PacketHandler.cs
+@@ -225,6 +225,128 @@ namespace Albetros.Game
+             Console.WriteLine("CCE_WHISPER result={0}", !exists.HasValue ? "unavailable" : exists.Value ? "offline" : "missing");
+         }
+ 
++        // Existing 5517 client codec: body 24-byte fixed header, four strings,
++        // three padding bytes; secured footer already verified by frame owner.
++        internal static bool TryDecodeLegacyChat(byte[] frame, string sender, out TalkPacket result)
++        {
++            result = new TalkPacket();
++            if (frame == null || frame.Length < 40 || frame.Length > 1032 ||
++                BitConverter.ToUInt16(frame, 0) != frame.Length - 8 ||
++                BitConverter.ToUInt16(frame, 2) != 1004 || frame[24] != 4 ||
++                String.IsNullOrEmpty(sender) || sender.Length > 15) return false;
++            int end = frame.Length - 8, pos = 25;
++            string[] values = new string[4];
++            for (int i = 0; i < 4; i++)
++            {
++                if (pos >= end) return false;
++                int len = frame[pos++];
++                if (len > end - pos || (i < 3 && len > 15) ||
++                    (i == 3 && (len == 0 || len > 180))) return false;
++                for (int j = 0; j < len; j++)
++                    if (frame[pos + j] < 32 || frame[pos + j] > 126) return false;
++                values[i] = Encoding.ASCII.GetString(frame, pos, len);
++                pos += len;
++            }
++            if (end - pos != 3 || frame[pos] != 0 || frame[pos+1] != 0 || frame[pos+2] != 0 ||
++                String.IsNullOrWhiteSpace(values[3])) return false;
++            ChatType type = (ChatType)BitConverter.ToUInt32(frame, 8);
++            switch (type)
++            {
++                case ChatType.Talk: case ChatType.Whisper: case ChatType.Team:
++                case ChatType.Guild: case ChatType.Clan: case ChatType.Friend:
++                case ChatType.World: case ChatType.Service: break;
++                default: return false;
++            }
++            result = new TalkPacket(sender, type == ChatType.Whisper ? values[1] : "ALLUSERS",
++                values[3], String.Empty, 0x00ffffffu, type);
++            return true;
++        }
++
++        internal static bool IsLegacyServiceRecipient(PlayerPermission permission)
++        {
++            // Exact GM permission; Banned has a higher numeric value and must not match.
++            return permission == PlayerPermission.GM;
++        }
++
++        private bool legacyServiceSeen;
++        private uint lastLegacyService;
++        private void HandleLegacyService(TalkPacket message)
++        {
++            uint now = Native.timeGetTime();
++            if (!NativeWhisperIntervalAllowed(legacyServiceSeen, now, lastLegacyService))
++            { ReplyLegacyChat("Please wait before sending another service message."); return; }
++            legacyServiceSeen = true;
++            lastLegacyService = now;
++            int delivered = 0;
++            foreach (Player role in Kernel.Clients.Values)
++            {
++                if (role == null || role.UID == user.UID || !IsLegacyServiceRecipient(role.Permission) ||
++                    !role.FinishedLogin || !role.CanAcceptSessionInput()) continue;
++                TalkPacket request = new TalkPacket(user.Name, role.Name, message.Words,
++                    String.Empty, 0x00ffffffu, ChatType.Whisper);
++                if (role.UsesNative5987Game ? role.TrySendNativeWhisperDelivery(request) : role.TrySendLegacyChat(request))
++                    delivered++;
++            }
++            // Reference service contacts online GM; no public broadcast or privilege escalation.
++            bool saved = LegacyClanChat.StoreService(MySqlHandler.Connections.ConnectionString, user.Name, message.Words);
++            ReplyLegacyChat(delivered > 0 ? "Your message was sent to an online GM." :
++                saved ? "No GM is online. Your service message has been recorded." :
++                "No GM is online. Your service message could not be recorded.");
++            Console.WriteLine("CCE_SERVICE audit={0}", saved ? "saved" : "failed");
++            Console.WriteLine("CCE_SERVICE delivered={0}", delivered);
++        }
++
++        private void HandleLegacyTeam(TalkPacket message)
++        {
++            TeamClass team = user.Team;
++            Player[] peers = team == null ? new Player[0] : team.Snapshot(user);
++            if (peers.Length == 0)
++            {
++                ReplyLegacyChat("You are not in a team.");
++                return;
++            }
++            foreach (Player peer in peers)
++                if (!peer.UsesNative5987Game && peer.FinishedLogin && peer.CanAcceptSessionInput())
++                    peer.Send(message);
++        }
++
++        private void HandleLegacyFriend(TalkPacket message)
++        {
++            uint[] ids = user.SnapshotFriendChatIds();
++            int delivered = 0;
++            foreach (uint id in ids)
++            {
++                Player peer;
++                if (id == user.UID || !Kernel.Clients.TryGetValue(id, out peer) || peer == null ||
++                    !peer.FinishedLogin || !peer.CanAcceptSessionInput()) continue;
++                // Native 5987 Friend output is not qualified. Do not send a legacy frame to it.
++                if (peer.TrySendLegacyChat(message)) delivered++;
++            }
++            if (delivered == 0) ReplyLegacyChat("No friends are online for this chat.");
++            else user.TrySendLegacyChat(message);
++        }
++
++        private bool legacyClanSeen;
++        private uint lastLegacyClan;
++        private void HandleLegacyClan(TalkPacket message)
++        {
++            uint now = Native.timeGetTime();
++            if (!NativeWhisperIntervalAllowed(legacyClanSeen, now, lastLegacyClan))
++            { ReplyLegacyChat("Please wait before sending another clan message."); return; }
++            legacyClanSeen = true;
++            lastLegacyClan = now;
++            uint[] members = LegacyClanChat.Lookup(MySqlHandler.Connections.ConnectionString, user.UID);
++            if (members == null) { ReplyLegacyChat("Clan membership is temporarily unavailable."); return; }
++            if (members.Length == 0) { ReplyLegacyChat("You are not in a clan."); return; }
++            if (!user.CanAcceptSessionInput()) return;
++            foreach (uint id in members)
++            {
++                Player peer;
++                if (Kernel.Clients.TryGetValue(id, out peer) && peer != null)
++                    peer.TrySendLegacyChat(message);
++            }
++        }
++
+         private uint lastNativePing;
+         private bool nativePingSeen;
+         private bool nativeJumpSeen;
+@@ -877,23 +999,42 @@ namespace Albetros.Game
+                                 }
+                                 else
+                                 {
+-                                    received = ptr;
++                                    if (!user.FinishedLogin || !TryDecodeLegacyChat(packet, user.Name, out received)) break;
+                                     if (received.Words.StartsWith("/"))
+                                     {
+-                                        Handler.HandleCommand(user, received.Words.Split(' '));
++                                        ReplyLegacyChat("GM commands are not enabled yet.");
++                                        break;
++                                    }
++                                    if (received.Type == ChatType.Whisper) { HandleLegacyWhisper(received); break; }
++                                    if (received.Type == ChatType.Service) { HandleLegacyService(received); break; }
++                                    if (received.Type == ChatType.Clan) { HandleLegacyClan(received); break; }
++                                    if (received.Type == ChatType.Team)
++                                    {
++                                        HandleLegacyTeam(received);
++                                        break;
++                                    }
++                                    if (received.Type == ChatType.Guild)
++                                    {
++                                        var guild = GuildManager.GetGuild(user.GuildId);
++                                        if (guild == null || user.GuildId == 0 || guild.DeleteFlag)
++                                            ReplyLegacyChat("You are not in a guild.");
++                                        else
++                                        {
++                                            guild.BroadcastGuildMsg(received, user);
++                                            user.TrySendLegacyChat(received);
++                                        }
++                                        break;
++                                    }
++                                    if (received.Type == ChatType.Friend)
++                                    {
++                                        HandleLegacyFriend(received);
+                                         break;
+                                     }
+-                                }
+-
+-                                if (!user.UsesNative5987Game && received.Type == ChatType.Whisper)
+-                                {
+-                                    HandleLegacyWhisper(received);
+-                                    break;
+                                 }
+                                 if (user.Health == 0 && received.Type != ChatType.Team) // ghost
+                                 {
+                                     received.Type = ChatType.Ghost;
+-                                    user.SendToScreen(received, false);
++                                    user.SendToScreen(received, !user.UsesNative5987Game);
+                                     return;
+                                 }
+ 
+@@ -901,7 +1042,7 @@ namespace Albetros.Game
+                                 {
+                                     case ChatType.Talk:
+                                         {
+-                                            user.SendToScreen(received, false);
++                                            user.SendToScreen(received, !user.UsesNative5987Game);
+                                             break;
+                                         }
+                                     case ChatType.World:
+@@ -1890,19 +2031,23 @@ namespace Albetros.Game
+                         #region 1023: TeamAction
+                         case 1023:
+                             {
++                                if (!user.FinishedLogin || packet.Length != 20) break;
+                                 TeamAction receive = ptr;
+-                                Player target = Kernel.Clients[receive.Target];
+-                                if (target == null)
+-                                    return;
+-                                if (target == user && user.Team == null)//if I'm the sender and I have no team... make me a team.
++                                if (receive.Subtype == TeamActionID.LeaveTeam || receive.Subtype == TeamActionID.Dismiss)
+                                 {
+-                                    user.Team = new TeamClass();
+-                                    user.Team.Leader = user;
++                                    TeamClass team = user.Team;
++                                    if (team != null) team.ProcessTeamPacket(user, receive);
++                                    break;
++                                }
++                                lock (TeamClass.MembershipGate)
++                                {
++                                    Player target;
++                                    if (!Kernel.Clients.TryGetValue(receive.Target, out target) || target == null) break;
++                                    if (receive.Subtype == TeamActionID.Create && target == user && user.Team == null)
++                                        user.Team = new TeamClass { Leader = user };
++                                    TeamClass owner = (target == user || target.Team == null) ? user.Team : target.Team;
++                                    if (owner != null) owner.ProcessTeamPacket(user, receive);
+                                 }
+-                                if (target == user || target.Team == null)
+-                                    user.Team.ProcessTeamPacket(user, receive);
+-                                else if (target.Team != null)
+-                                    target.Team.ProcessTeamPacket(user, receive);
+                                 break;
+                             }
+                         #endregion
+@@ -3735,7 +3880,14 @@ namespace Albetros.Game
+                     }
+                 }
+             }
+-            catch (Exception p) { CombatDiagnostic.Fault("RX", p); Kernel.WriteLine(p); }
++            catch (Exception p)
++            {
++                CombatDiagnostic.Fault("RX", p);
++                Console.WriteLine("CCE_PACKET_FAILURE opcode={0} type={1}",
++                    packet != null && packet.Length >= 4 ? BitConverter.ToUInt16(packet, 2) : 0,
++                    p.GetType().Name);
++                Kernel.WriteLine(p);
++            }
+             finally { CombatDiagnostic.End(combatScope); }
+         }
+ 
+diff --git a/Program.IsolatedLoopback5517.cs b/Program.IsolatedLoopback5517.cs
+index 3ac9297..2278bfc 100644
+--- a/Program.IsolatedLoopback5517.cs
++++ b/Program.IsolatedLoopback5517.cs
+@@ -30,11 +30,11 @@ partial class Program {
+  static string Dir(string role){return Path.Combine(Runtime,"Albetros."+role,@"bin\Debug");}
+  static void RequireHash(string p,string expected){if(!File.Exists(p)||FileHash(p)!=expected)throw new InvalidOperationException("Missing or unexpected file: "+p);}
+  static void VerifyFiles(){
+-  RequireHash(Path.Combine(Dir("Game"),"Albetros.Game.exe"),"4744A997D80358F49ECAD9984D4E641B7846341146109A358BA07B3B61BB57EA");
++  RequireHash(Path.Combine(Dir("Game"),"Albetros.Game.exe"),"DB26C8DB5408CF5E5D38E1EFD8220879AD65316075FE508A380330ACD2AA4D86");
+   RequireHash(Path.Combine(Dir("Game"),"Albetros.Core.dll"),"F3E0F75A7BAD40DBB935D43A46EF7BDE55872AFBAFEA15249B7631441B485D37");
+   RequireHash(Path.Combine(Dir("Game"),"Albetros.Encryption.dll"),"1D628CEC8CB2D08B7623A8F0D330B67097CA1DA573D283F24E718DF80E1752F7");
+   RequireHash(Path.Combine(Dir("Login"),"Albetros.Login.exe"),"46DA7F8C77CC34FC567BCBDAC8F1E141046D6A508DD101C28E91D78611E37D2E");
+-  RequireHash(Path.Combine(Dir("Login"),"Albetros.Game.exe"),"4744A997D80358F49ECAD9984D4E641B7846341146109A358BA07B3B61BB57EA");
++  RequireHash(Path.Combine(Dir("Login"),"Albetros.Game.exe"),"DB26C8DB5408CF5E5D38E1EFD8220879AD65316075FE508A380330ACD2AA4D86");
+   RequireHash(Path.Combine(Dir("Login"),"Albetros.Core.dll"),"F3E0F75A7BAD40DBB935D43A46EF7BDE55872AFBAFEA15249B7631441B485D37");
+   RequireHash(Path.Combine(Dir("Login"),"Albetros.Encryption.dll"),"1D628CEC8CB2D08B7623A8F0D330B67097CA1DA573D283F24E718DF80E1752F7");
+   RequireHash(Path.Combine(Dir("Game"),"MySqlHandler.dll"),"4D483035F7816D052B780C31537F2CBF327F3941AC86410C7FE7399BDD63F167");
+diff --git a/Team.cs b/Team.cs
+index 15e6d17..938f34c 100644
+--- a/Team.cs
++++ b/Team.cs
+@@ -1,4 +1,4 @@
+-´╗┐using System;
++using System;
+ using System.Collections.Generic;
+ using System.Linq;
+ using System.Text;
+@@ -13,7 +13,83 @@ namespace Albetros.Game
+         public Player Leader;//Team Leader
+         public List<Player> Members = new List<Player>();
+ 
++        internal static readonly object MembershipGate = new object();
++        private readonly HashSet<Player> pendingInvites = new HashSet<Player>();
++        private readonly HashSet<Player> pendingJoins = new HashSet<Player>();
++
++        private static bool Current(Player p)
++        {
++            Player registered;
++            return p != null && p.FinishedLogin && p.CanAcceptSessionInput() &&
++                p.Client != null && p.Client.Connected && Kernel.Clients.TryGetValue(p.UID, out registered) &&
++                Object.ReferenceEquals(registered, p);
++        }
++
++        internal static bool AddPending(HashSet<Player> pending, Player target)
++        {
++            pending.RemoveWhere(p => !Current(p) || p.Team != null);
++            return pending.Count < 64 && pending.Add(target);
++        }
++
++        internal Player[] Snapshot(Player user)
++        {
++            lock (MembershipGate)
++            {
++                if (!Object.ReferenceEquals(user.Team, this) ||
++                    (!Object.ReferenceEquals(Leader, user) && !Members.Contains(user)))
++                    return new Player[0];
++                return Members.Concat(new[] { Leader }).Where(p => p != null &&
++                    Object.ReferenceEquals(p.Team, this)).Distinct().ToArray();
++            }
++        }
++
++        // The existing TeamAction contract defines leader dismissal and member leave.
++        // Publish detached membership before notifying remaining sessions.
++        internal void Detach(Player user)
++        {
++            Player[] notify;
++            TeamAction packet;
++            bool leader;
++            lock (MembershipGate)
++            {
++                if (!Object.ReferenceEquals(user.Team, this)) return;
++                leader = Object.ReferenceEquals(Leader, user);
++                notify = Snapshot(user).Where(p => !Object.ReferenceEquals(p, user)).ToArray();
++                if (leader)
++                {
++                    foreach (Player member in notify) member.Team = null;
++                    Members = new List<Player>();
++                    pendingInvites.Clear();
++                    pendingJoins.Clear();
++                }
++                else
++                {
++                    Members = Members.Where(p => !Object.ReferenceEquals(p, user)).ToList();
++                }
++                user.Team = null;
++                packet = new TeamAction { Target = user.UID,
++                    Subtype = leader ? TeamActionID.Dismiss : TeamActionID.LeaveTeam };
++            }
++            if (leader) user.RemoveFlag1(Effect1.TeamLeader);
++            foreach (Player peer in notify)
++                if (peer.Client != null && peer.Client.Connected && peer.FinishedLogin && peer.CanAcceptSessionInput())
++                    peer.Send(packet);
++            if (user.Client != null && user.Client.Connected && user.FinishedLogin && user.CanAcceptSessionInput())
++                user.Send(packet);
++        }
++
+         public void ProcessTeamPacket(Player user,TeamAction packet)
++        {
++            if (packet.Subtype == TeamActionID.LeaveTeam || packet.Subtype == TeamActionID.Dismiss)
++            {
++                if (packet.Subtype == TeamActionID.Dismiss && !Object.ReferenceEquals(Leader, user)) return;
++                Detach(user);
++                return;
++            }
++            lock (MembershipGate) ProcessTeamPacketCore(user, packet);
++        }
++
++        private void ProcessTeamPacketCore(Player user,TeamAction packet)
+         {
+             try
+             {
+@@ -21,7 +97,7 @@ namespace Albetros.Game
+                 {
+                     case TeamActionID.Create:
+                         {
+-                            if (packet.Target == Leader.UID)
++                            if (Object.ReferenceEquals(user, Leader) && Object.ReferenceEquals(user.Team, this) && packet.Target == Leader.UID)
+                             {
+                                 Leader.AddEffect1(Effect1.TeamLeader, 0, false);
+                                 packet.Subtype = TeamActionID.Leader;
+@@ -31,49 +107,26 @@ namespace Albetros.Game
+                             }
+                             break;
+                         }
+-                    case TeamActionID.Dismiss:
+-                        {
+-                            foreach (Player member in Members)
+-                            {
+-                                member.Send(packet);
+-                                member.Team = null;
+-                            }
+-                            Leader.RemoveFlag1(Effect1.TeamLeader);
+-                            Leader.Send(packet);
+-                            Leader.Team = null;
+-                            Leader = null;
+-                            Members = null;
+-                        }
+-                        break;
+-                    case TeamActionID.LeaveTeam:
+-                        {
+-                            packet.Target = user.UID;
+-                            foreach (Player member in Members)
+-                                member.Send(packet);
+-                            Leader.Send(packet);
+-                            Members.Remove(user);
+-                            user.Team = null;
+-                            break;
+-                        }
++
+                     case TeamActionID.Kick:
+                         {
+                             Player tokick = null;
+                             foreach (Player z in Members)
+-                                if (z.UID == packet.Target)
+-                                { tokick = user; break; }
++                                if (z.UID == packet.Target && Object.ReferenceEquals(Leader, user))
++                                { tokick = z; break; }
+                             if (tokick == null)
+                                 return;
+                             foreach (Player member in Members)
+                                 member.Send(packet);
+                             Leader.Send(packet);
+-                            Members.Remove(tokick);
++                            Members = Members.Where(p => !Object.ReferenceEquals(p, tokick)).ToList();
+                             tokick.Team = null;
+                             break;
+                         }
+                     case TeamActionID.RequestJoin:
+                         {
+                             Player target = Kernel.Clients[packet.Target];
+-                            if (target.Team != null && target.Team.Members.Count <5)//target has a team
++                            if (Current(user) && user.Team == null && Current(target) && Object.ReferenceEquals(target.Team, this) && Current(Leader) && Members.Count < 5 && AddPending(pendingJoins, user))
+                             {
+                                 packet.Target = user.UID;
+                                 target.Team.Leader.Send(packet);//send the target's LEADER the request packet
+@@ -83,7 +136,7 @@ namespace Albetros.Game
+                     case TeamActionID.RequestInvite:
+                         {
+                             Player target = Kernel.Clients[packet.Target];
+-                            if (target.Team == null)//not in a team
++                            if (Current(user) && Object.ReferenceEquals(user, Leader) && Object.ReferenceEquals(user.Team, this) && Current(target) && target.Team == null && Members.Count < 5 && AddPending(pendingInvites, target))
+                             {
+                                 packet.Target = user.UID;
+                                 target.Send(packet);//send the target an invite to this team
+@@ -94,12 +147,14 @@ namespace Albetros.Game
+                         {
+                             //I accept invite to Target's team
+                             Player target = Kernel.Clients[packet.Target];
+-                            if (target == Leader)
++                            if (Current(user) && Current(target) && target == Leader && Object.ReferenceEquals(target.Team, this) && pendingInvites.Remove(user))
+                             {
+                                 if (Members.Count < 5)
+                                 {
+                                     //add us to team
+-                                    Members.Add(user);
++                                    if (user.Team != null || Members.Contains(user)) return;
++                                    user.Team = this;
++                                    Members = Members.Concat(new[] { user }).ToList();
+                                     Leader.Send(TeamMember.Create(user));
+                                     user.Send(TeamMember.Create(Leader));
+                                     foreach (Player member1 in Members)
+@@ -117,10 +172,10 @@ namespace Albetros.Game
+                         {
+                             //I (leader) accept target to my team
+                             Player target = Kernel.Clients[packet.Target];
+-                            if (target.Team == null && Members.Count < 5)//no team
++                            if (Current(user) && Current(target) && Object.ReferenceEquals(Leader, user) && Object.ReferenceEquals(user.Team, this) && target.Team == null && Members.Count < 5 && pendingJoins.Remove(target))
+                             {                             
+                                 target.Team = this;
+-                                Members.Add(target);
++                                Members = Members.Concat(new[] { target }).ToList();
+ 
+                                 Leader.Send(TeamMember.Create(target));
+                                 target.Send(TeamMember.Create(Leader));
+diff --git a/Companion.cs b/Companion.cs
+index 4f18516..ae8d38e 100644
+--- a/Companion.cs
++++ b/Companion.cs
+@@ -1,4 +1,4 @@
+-´╗┐using System;
++using System;
+ using System.Collections.Generic;
+ using System.Linq;
+ using System.Text;
+@@ -7,13 +7,6 @@ namespace Albetros.Game.Objects
+ {
+     public class Companion
+     {
+-        /// <summary>
+-        /// Entity that this object is a companion for... This would let us give guards companions!
+-        /// </summary>
+-        Entity Owner;
+-        /// <summary>
+-        /// The entity that we are operating on. Can be a monster or bot depending on uses we want this system to cover.
+-        /// </summary>
+-        Entity Type;
++        // Reserved legacy type. No companion behavior or state is currently implemented.
+     }
+ }
+diff --git a/ArenaQualifier.cs b/ArenaQualifier.cs
+index a407b0f..82978e4 100644
+--- a/ArenaQualifier.cs
++++ b/ArenaQualifier.cs
+@@ -13,7 +13,7 @@ namespace Albetros.Game
+     public class QualifierMatch
+     {
+         public GenericActionList<DelayedActionType> DelayedActions = new GenericActionList<DelayedActionType>();
+-        private List<Player> Watchers;
++
+         public QualifierMatch()
+         {
+             StartedAt = DateTime.Now;
+@@ -159,7 +159,7 @@ namespace Albetros.Game
+                 DelayedActions.RemoveAction(DelayedActionType.UpdateQualifierScores);
+                 Player1 = null;
+                 Player2 = null;
+-                Watchers = null;
++
+                 DelayedActions = null;
+             }
+             catch (Exception p) { Console.WriteLine(p.ToString()); }
+diff --git a/Guild.cs b/Guild.cs
+index 5a4f865..ce55fe2 100644
+--- a/Guild.cs
++++ b/Guild.cs
+@@ -1,4 +1,4 @@
+-´╗┐using System;
++using System;
+ using System.Collections;
+ using System.Collections.Generic;
+ using Albetros.Core;
+@@ -194,7 +194,7 @@ namespace Albetros.Game
+                         subGuild.BroadcastLocalGuildMsg(buffer, excludeSender);
+                     }
+ 
+-                    guild.BroadcastLocalGuildMsg(buffer);
++                    guild.BroadcastLocalGuildMsg(buffer, excludeSender);
+                 }
+ 
+                 //if (buffer == null || buffer.Length == 0) return;
+diff --git a/LegacyClanChat.cs b/LegacyClanChat.cs
+new file mode 100644
+index 0000000..4cbb3ef
+--- /dev/null
++++ b/LegacyClanChat.cs
+@@ -0,0 +1,86 @@
++using System;
++using System.Collections.Generic;
++
++using System.Threading;
++using MySql.Data.MySqlClient;
++
++namespace Albetros.Game
++{
++    // The existing 5517 Family mapping stores the character identity in
++    // cq_family_attr.id, never a client-supplied clan ID. Albetros uses characters.UID.
++    internal static class LegacyClanChat
++    {
++        private static readonly SemaphoreSlim slots = new SemaphoreSlim(4, 4);
++        private const int MaxRecipients = 256; // Technical bound, not a clan size rule.
++        internal const string MembershipSql =
++            "SELECT t.id FROM cq_family_attr AS s " +
++            "JOIN cq_family AS f ON f.id=s.family_id AND f.del_flag=0 " +
++            "JOIN cq_family_attr AS t ON t.family_id=f.id " +
++            "JOIN characters AS c ON c.UID=t.id " +
++            "WHERE s.id=@uid AND s.family_id<>0 AND s.`rank` IN (10,11,100) " +
++            "AND t.`rank` IN (10,11,100) ORDER BY t.id LIMIT 257";
++
++        // Use the existing ChatLogging table for Service support requests. A failed
++        // write is not reported as saved. No chat text is written to diagnostic logs.
++        private static readonly SemaphoreSlim auditSlots = new SemaphoreSlim(4, 4);
++        internal static bool StoreService(string connectionString, string sender, string words)
++        {
++            if (String.IsNullOrEmpty(sender) || sender.Length > 15 ||
++                String.IsNullOrWhiteSpace(words) || words.Length > 180 || !auditSlots.Wait(0)) return false;
++            try
++            {
++                var cs = new MySqlConnectionStringBuilder(connectionString) { ConnectionTimeout = 3 };
++                using (var connection = new MySqlConnection(cs.ConnectionString))
++                {
++                    connection.Open();
++                    using (var cmd = connection.CreateCommand())
++                    {
++                        cmd.CommandTimeout = 3;
++                        cmd.CommandText = "INSERT INTO chatlogging (Sender,Receiver,Msg,ChatType,Time) VALUES (@sender,@receiver,@message,@type,@time)";
++                        cmd.Parameters.AddWithValue("@sender", sender);
++                        cmd.Parameters.AddWithValue("@receiver", "SERVICE");
++                        cmd.Parameters.AddWithValue("@message", words);
++                        cmd.Parameters.AddWithValue("@type", 2014);
++                        cmd.Parameters.AddWithValue("@time", DateTime.UtcNow.ToString("O", System.Globalization.CultureInfo.InvariantCulture));
++                        return cmd.ExecuteNonQuery() == 1;
++                    }
++                }
++            }
++            catch (MySqlException) { return false; }
++            finally { auditSlots.Release(); }
++        }
++
++        internal static uint[] Lookup(string connectionString, uint sender)
++        {
++            if (sender == 0) return new uint[0];
++            if (!slots.Wait(0)) return null;
++            try
++            {
++                var cs = new MySqlConnectionStringBuilder(connectionString) { ConnectionTimeout = 3 };
++                using (var connection = new MySqlConnection(cs.ConnectionString))
++                {
++                    connection.Open();
++                    using (var cmd = connection.CreateCommand())
++                    {
++                        cmd.CommandTimeout = 3;
++                        cmd.CommandText = MembershipSql;
++                        cmd.Parameters.AddWithValue("@uid", sender);
++                        var members = new List<uint>();
++                        using (var reader = cmd.ExecuteReader())
++                        {
++                            while (reader.Read())
++                            {
++                                if (members.Count >= MaxRecipients) return null;
++                                members.Add(Convert.ToUInt32(reader.GetValue(0)));
++                            }
++                        }
++                        if (!members.Contains(sender)) return new uint[0];
++                        return members.ToArray();
++                    }
++                }
++            }
++            catch (MySqlException) { return null; }
++            finally { slots.Release(); }
++        }
++    }
++}
