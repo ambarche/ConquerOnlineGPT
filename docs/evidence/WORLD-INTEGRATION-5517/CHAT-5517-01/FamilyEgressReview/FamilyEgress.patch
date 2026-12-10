@@ -1,0 +1,123 @@
+diff --git a/Source/src/OpenConquer.Client/World/WorldFrameEgress.cs b/Source/src/OpenConquer.Client/World/WorldFrameEgress.cs
+index 7ebdd9e..58fbea9 100644
+--- a/Source/src/OpenConquer.Client/World/WorldFrameEgress.cs
++++ b/Source/src/OpenConquer.Client/World/WorldFrameEgress.cs
+@@ -19,6 +19,7 @@ internal sealed class WorldFrameEgress : IAsyncDisposable
+     private readonly Func<WorldJumpRequest, uint, CancellationToken, Task>? _sendJump;
+     private byte[]? _npc;
+     private byte[]? _gameplay;
++    private byte[]? _familyRefreshFollowUp;
+     private byte[]? _chat;
+     private readonly Func<byte[], CancellationToken, Task>? _sendGameplay;
+     private readonly Func<byte[], CancellationToken, Task>? _sendNpc;
+@@ -68,7 +69,24 @@ internal sealed class WorldFrameEgress : IAsyncDisposable
+         return true;
+     }
+ 
+-    internal void CancelQueuedGameplay() => _gameplay = null;
++    internal bool TryQueueFamilyRefresh()
++    {
++        // Reserve the single gameplay slot and exactly one qualified follow-up.
++        // Both operations share the same serialization and correction policy.
++        if (!TryQueueGameplay(ClientFamilyState.Request(ClientFamilyAction.Info)))
++        {
++            return false;
++        }
++
++        _familyRefreshFollowUp = ClientFamilyState.Request(ClientFamilyAction.Members);
++        return true;
++    }
++
++    internal void CancelQueuedGameplay()
++    {
++        _gameplay = null;
++        _familyRefreshFollowUp = null;
++    }
+ 
+     internal bool TryQueueChat(byte[] packet)
+     {
+@@ -178,7 +196,8 @@ internal sealed class WorldFrameEgress : IAsyncDisposable
+ 
+         if (_responses.Count == 0 && _gameplay is { } gameplay)
+         {
+-            _gameplay = null;
++            _gameplay = _familyRefreshFollowUp;
++            _familyRefreshFollowUp = null;
+             _pending = _sendGameplay!(gameplay, _stopping.Token);
+             return;
+         }
+@@ -233,7 +252,7 @@ internal sealed class WorldFrameEgress : IAsyncDisposable
+         _pending = null;
+         _responses.Clear();
+         _npc = null;
+-        _gameplay = null;
++        CancelQueuedGameplay();
+         _chat = null;
+         CancelQueuedMovement();
+         await ClientShutdown.CancelAndDrainAsync(_stopping, async () =>
+diff --git a/Source/src/OpenConquer.Client/World/FamilyPanelView.cs b/Source/src/OpenConquer.Client/World/FamilyPanelView.cs
+index 84a6c94..42f166d 100644
+--- a/Source/src/OpenConquer.Client/World/FamilyPanelView.cs
++++ b/Source/src/OpenConquer.Client/World/FamilyPanelView.cs
+@@ -37,12 +37,8 @@ internal sealed class FamilyPanelView
+ 
+     private void Refresh(WorldFrameEgress egress)
+     {
+-        // Ordered requests: Info establishes the authoritative family identity,
+-        // then Members hydrates the roster. No-family requests are harmless no-ops.
+-        if (Queue(egress, ClientFamilyAction.Info))
+-        {
+-            Queue(egress, ClientFamilyAction.Members);
+-        }
++        bool queued = egress.TryQueueFamilyRefresh();
++        _notice = queued ? "Membership and roster requested." : "Busy; try again.";
+     }
+ 
+     internal void ChangePage(int delta)
+diff --git a/ChatFamilyGraphicalProbe/Program.cs b/ChatFamilyGraphicalProbe/Program.cs
+index 4d345f4..89b42ba 100644
+--- a/ChatFamilyGraphicalProbe/Program.cs
++++ b/ChatFamilyGraphicalProbe/Program.cs
+@@ -95,4 +95,33 @@ foreach (var size in new[] { new LogicalRenderSize(800, 600), new LogicalRenderS
+     Check(input.HandleLeftButtonDown(bounds.X + 10, bounds.Y + 10) && input.HandleLeftButtonUp(bounds.X + 10, bounds.Y + 10, out var id) && id == MainHudActionButtonId.Main3OrganiseBtn, "Organise activation " + size);
+     Check(input.HandleLeftButtonDown(bounds.X + 10, bounds.Y + 10) && input.HandleLeftButtonUp(0, 0, out id) && id is null, "release outside cancels " + size);
+ }
++var sent = new List<uint>();
++var firstSend = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
++await using (var egress = new WorldFrameEgress((_,_)=>Task.CompletedTask, (_,_,_,_)=>Task.CompletedTask, (_,_,_)=>Task.CompletedTask,
++    sendGameplay: (packet, _) =>
++    {
++        sent.Add(BinaryPrimitives.ReadUInt32LittleEndian(packet.AsSpan(4)));
++        return sent.Count == 1 ? firstSend.Task : Task.CompletedTask;
++    }))
++{
++    var heartbeat = new WorldHeartbeat(0,0,0);
++    Check(egress.TryQueueFamilyRefresh() && !egress.TryQueueFamilyRefresh(), "refresh pair atomically bounded");
++    egress.Pump(heartbeat, 1);
++    Check(sent.SequenceEqual(new uint[]{1}) && !egress.TryQueueGameplay(ClientFamilyState.Request(ClientFamilyAction.Quit)), "Info starts first and reserves Members slot");
++    egress.Pump(heartbeat, 2);
++    Check(sent.Count == 1, "Members waits for completed Info send");
++    firstSend.SetResult();
++    egress.Pump(heartbeat, 3);
++    Check(sent.SequenceEqual(new uint[]{1,4}), "Members actually transmitted after Info");
++    egress.Pump(heartbeat, 4);
++    Check(egress.TryQueueFamilyRefresh(), "refresh slot reusable");
++    egress.CancelQueuedGameplay();
++    egress.Pump(heartbeat, 5);
++    Check(sent.Count == 2, "position correction cancels entire unsent refresh");
++    Check(egress.TryQueueFamilyRefresh(), "refresh accepted after cancellation");
++    egress.Pump(heartbeat, 6);
++    egress.CancelQueuedGameplay();
++    egress.Pump(heartbeat, 7);
++    Check(sent.SequenceEqual(new uint[]{1,4,1}), "correction drops unsent Members after Info");
++}
+ Console.WriteLine($"FAMILY GRAPHICAL PROBE TOTAL {n} PASS");
+diff --git a/ChatFamilyGraphicalProbe/ChatFamilyGraphicalProbe.csproj b/ChatFamilyGraphicalProbe/ChatFamilyGraphicalProbe.csproj
+index 1cb4aba..a6832e4 100644
+--- a/ChatFamilyGraphicalProbe/ChatFamilyGraphicalProbe.csproj
++++ b/ChatFamilyGraphicalProbe/ChatFamilyGraphicalProbe.csproj
+@@ -1 +1 @@
+-<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework><AssemblyName>OpenConquer.Client.Tests</AssemblyName><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable><TreatWarningsAsErrors>true</TreatWarningsAsErrors></PropertyGroup><ItemGroup><Reference Include="OpenConquer.Client"><HintPath>../Candidate-ChatFamilyFinalReview/OpenConquer.Client.dll</HintPath></Reference><Reference Include="OpenConquer.Rendering"><HintPath>../Candidate-ChatFamilyFinalReview/OpenConquer.Rendering.dll</HintPath></Reference></ItemGroup></Project>
+\ No newline at end of file
++<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework><AssemblyName>OpenConquer.Client.Tests</AssemblyName><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable><TreatWarningsAsErrors>true</TreatWarningsAsErrors></PropertyGroup><ItemGroup><Reference Include="OpenConquer.Client"><HintPath>../Candidate-ChatFamilyEgressReview/OpenConquer.Client.dll</HintPath></Reference><Reference Include="OpenConquer.Rendering"><HintPath>../Candidate-ChatFamilyEgressReview/OpenConquer.Rendering.dll</HintPath></Reference><Reference Include="OpenConquer.Networking"><HintPath>../Candidate-ChatFamilyEgressReview/OpenConquer.Networking.dll</HintPath></Reference></ItemGroup></Project>
+\ No newline at end of file
