@@ -2,9 +2,23 @@
 
 2026-12-10. Build baseline: 4626198f0e6bd8825a29ae80aa30151a6ae516b0. This is a scope audit, not a claim of implementation, an authorization to enable later-version mechanics or a new client build. The prior FULL-GAME-INTEGRATION.md records verified candidate changes and remains the technical checkpoint. This register expands the coarse system rows into 94 individual acceptance areas; each area can contain multiple concrete content records and behaviors.
 
-## Scope boundary
+## Scope boundary — Owner approved 2026-12-10
 
-The confirmed PROJECT_SPEC.md and DECISIONS.md define full Classic 5165 gameplay, six final classes, two Reborns, display-only Potency, no Chi/Jiang/JiangHu/unrelated permanent-power systems, no routine wipes, play-to-win, plus explicit Evolution extensions. 5517 is the active practical integration target, not permission to import all later patch content. Monk/Pirate are not approved playable classes. Subclass, purification, mounts, optional minigames and event variants need explicit compatibility/policy classification before activation. Lottery is explicitly required (D-068); Plus Stones and staged caps follow D-069–D-072. Windows and Browser playable clients sharing one authoritative game/realm, portable Download-and-Run release and automatic mandatory patches are confirmed product requirements. Player-facing text is English. Exact balance, rewards, odds and unapproved schedules are not invented.
+The Owner's immediately preceding approvals also confirm the full previously listed 94-area scope and all named additional reference features (including pets, detained items, flowers, pigeon, trade partners, quest jars, mentor contributions, guild advertising/alliances/totems, PK records, honor/race shops, VIP teleportation, dynamic rankings, Poker, Freeze War, Infection and TDM), subject to explicit exclusions and limits. Ninja is an approved playable class. Chi, Jiang/JiangHu, Monk and Pirate are excluded from implementation; Mount/Steed is EVENT-ONLY under D-092. No unapproved permanent-power system is introduced. Scope approval is not proof of source semantics, implementation, live acceptance, redistribution rights or numeric balance. Subclass functionality cannot reintroduce excluded or unapproved permanent power.
+
+D-074–D-103 define the current selected architecture, gameplay, economy, events, security, UI, operations and autonomous delivery policy. Classic 5165 gameplay + 5517 client + approved Evolution extensions; incremental modernization of working Albetros, reuse all lawful compatible references, Windows first and Browser parallel without slowing core. Both clients are required. All player-facing text English. Prior D-069–D-072 item constraints and D-002 class/Reborn/Potency constraints remain. No unsupported wire contracts, invented rates, license inference or public deployment. Approved scope is distinct from implemented/tested/live/persisted status.
+
+### Explicit feature policy
+
+| Feature | Owner scope decision | Decision |
+| --- | --- | --- |
+| Ninja | APPROVED playable class | D-002; Owner clarification |
+| Chi; Jiang/JiangHu; Monk; Pirate | EXCLUDED from implementation | D-012; Owner clarification |
+| Mount/Steed | EVENT-ONLY: Steed Racing, temporary mounts, equal starting stats; no everyday use | D-092 |
+| Lottery and Poker | APPROVED with earned in-game currency only; no real-money stakes | D-086 |
+| Refinery, purification, quenching, solidification | APPROVED subject to no unapproved permanent power | D-085 |
+| Guild totems, arsenal, mentor/social | APPROVED without Potency-based combat advantage | D-094 |
+| Other previously listed additional mechanics | APPROVED scope, exact behavior/compatibility and limits to be verified | Owner prior scope approval; D-074–D-103 |
 
 ## Evidence checked this turn
 
@@ -16,7 +30,7 @@ The confirmed PROJECT_SPEC.md and DECISIONS.md define full Classic 5165 gameplay
 
 ## Acceptance register
 
-UNASSESSED per-feature means this new granular row has not yet been independently reconciled against current evidence. Some portions are already implemented/live in previous checkpoints; do not downgrade or reimplement them. Reconcile against prior evidence first, then use REFERENCE / IMPLEMENTED / TESTED / LIVE ACCEPTED / EXCLUDED (with explicit decision) / NOT APPLICABLE (with evidence). Conditional rows must be classified, not silently omitted or enabled.
+UNASSESSED per-feature means this new granular row has not yet been independently reconciled against current evidence. Some portions are already implemented/live in previous checkpoints; do not downgrade or reimplement them. Reconcile against prior evidence first, then use REFERENCE / IMPLEMENTED / TESTED / LIVE ACCEPTED / EXCLUDED (with explicit decision) / NOT APPLICABLE (with evidence). The named additional features are approved in scope; qualify exact rules, conditional dependencies, compatibility and exclusions rather than silently omitting them or enabling unverified behavior.
 
 | ID | Domain | Acceptance area | Scope policy | Granular status |
 | --- | --- | --- | --- | --- |
@@ -58,7 +72,7 @@ UNASSESSED per-feature means this new granular row has not yet been independentl
 | CE-05-06 | Items and economy | Player trade, confirmation, cancel, disconnect recovery, market, booth and vending | Classic baseline plus confirmed overrides | UNASSESSED per-feature |
 | CE-05-07 | Items and economy | City-specific warehouses and money banking, manual deposits/withdrawals, VIP bank selection | Classic baseline plus confirmed overrides | UNASSESSED per-feature |
 | CE-05-08 | Items and economy | Item quality, sockets, gems, enchantment, blessed/Minus, composition, Plus Stones, persistent progress | Classic baseline plus confirmed overrides | UNASSESSED per-feature |
-| CE-05-09 | Items and economy | Upgrade, identification, repair, item locking, purification/refinery/solidification (qualify availability and policy) | Classic baseline plus confirmed overrides | UNASSESSED per-feature |
+| CE-05-09 | Items and economy | Upgrade, identification, repair, item locking; approved purification/refinery/quenching/solidification without unapproved permanent power (D-085) | Classic baseline plus confirmed overrides | UNASSESSED per-feature |
 | CE-05-10 | Items and economy | Meteor/DragonBall scroll conversion, exact 10:1 ratios, Market NPC and VIP access | Classic baseline plus confirmed overrides | UNASSESSED per-feature |
 | CE-05-11 | Items and economy | Silver, CP, Meteors, DragonBalls, gems, event currencies and economy sinks | Classic baseline plus confirmed overrides | UNASSESSED per-feature |
 | CE-05-12 | Items and economy | Lottery, server-owned eligibility/odds/costs/rewards and approved economy budget | Classic baseline plus confirmed overrides | UNASSESSED per-feature |
@@ -73,7 +87,7 @@ UNASSESSED per-feature means this new granular row has not yet been independentl
 | CE-07-02 | Social and communication | Friends, enemies, online presence, requests, blocking/ignore and friend information | Classic baseline | UNASSESSED per-feature |
 | CE-07-03 | Social and communication | Teams/parties, invitation, acceptance, member updates, leadership, sharing and leave/kick | Classic baseline | UNASSESSED per-feature |
 | CE-07-04 | Social and communication | Guild creation, recruitment, ranks, donations, members, notices, disband and persistence | Classic baseline | UNASSESSED per-feature |
-| CE-07-05 | Social and communication | Guild alliances, enemies, guild war scoring and rewards; guild totems/arsenal qualify against potency policy | Classic baseline | UNASSESSED per-feature |
+| CE-07-05 | Social and communication | Guild alliances, enemies, guild war scoring and rewards; guild totems/arsenal fully supported without Potency-based combat advantage (D-094) | Classic baseline | UNASSESSED per-feature |
 | CE-07-06 | Social and communication | Clan/family, family occupation and related competition (version qualification) | Classic baseline | UNASSESSED per-feature |
 | CE-07-07 | Social and communication | Marriage/spouse, divorce, interaction, mentors/apprentices and contribution/rewards (qualify) | Classic baseline | UNASSESSED per-feature |
 | CE-07-08 | Social and communication | Trade partners, flowers, social gifts, pigeon/broadcast and name change (version qualification) | Classic baseline | UNASSESSED per-feature |
@@ -82,20 +96,20 @@ UNASSESSED per-feature means this new granular row has not yet been independentl
 | CE-08-03 | Events and competition | Team Arena, Elite PK, Team PK, Skill Tournament, class PK and family competition (qualify) | Classic baseline / event approvals required | UNASSESSED per-feature |
 | CE-08-04 | Events and competition | Boss events, timed spawns, seasonal content, quests and reward distribution | Classic baseline / event approvals required | UNASSESSED per-feature |
 | CE-08-05 | Events and competition | Capture the Flag, TDM, Freeze War, Infection and quiz events (source candidates, qualify exact scope) | Classic baseline / event approvals required | UNASSESSED per-feature |
-| CE-08-06 | Events and competition | Steed/race events, honor/race shops and tournament rankings (version qualification) | Classic baseline / event approvals required | UNASSESSED per-feature |
-| CE-08-07 | Events and competition | Lottery and optional mini-games; Poker exists in Albetros reference only, not automatically approved | Classic baseline / event approvals required | UNASSESSED per-feature |
+| CE-08-06 | Events and competition | Steed Racing only: temporary event mounts, equal starting stats, no everyday mounts; honor/race shops and rankings (D-092; qualify exact rules) | Classic baseline / event approvals required | UNASSESSED per-feature |
+| CE-08-07 | Events and competition | Lottery and Poker approved using earned in-game currency only, no real-money stakes (D-086); qualify other named minigames | Classic baseline / event approvals required | UNASSESSED per-feature |
 | CE-08-08 | Events and competition | Legitimate participant checks, anti-collusion, event eligibility, idempotent rewards and event audits | Classic baseline / event approvals required | UNASSESSED per-feature |
 | CE-09-01 | Presentation and UX | Native HUD panels, inventory/equipment icons, skills, quickbar, hotkeys and action buttons | Required product scope | UNASSESSED per-feature |
 | CE-09-02 | Presentation and UX | NPC/shop/warehouse/trade/quest/social/event dialogs and interaction focus | Required product scope | UNASSESSED per-feature |
-| CE-09-03 | Presentation and UX | Combat effects, animations, mounts/steed vigor, cosmetics, garments and sound/music | Required product scope | UNASSESSED per-feature |
+| CE-09-03 | Presentation and UX | Combat effects, animations, event-only mounts/steed vigor, cosmetics, garments and sound/music | Required product scope | UNASSESSED per-feature |
 | CE-09-04 | Presentation and UX | Settings, key mapping, screen/window modes, graphics, audio, tooltips, help and accessibility | Required product scope | UNASSESSED per-feature |
-| CE-09-05 | Presentation and UX | English player-facing UI, scripts, messages, website and localization review | Required product scope | UNASSESSED per-feature |
+| CE-09-05 | Presentation and UX | English player-facing UI, scripts, messages, full website/player portal (registration, downloads, rankings, news, account management, support, VIP, community) and localization review (D-101) | Required product scope | UNASSESSED per-feature |
 | CE-09-06 | Presentation and UX | Performance, rendering, loading, asset cache, memory, connection state and graceful recovery | Required product scope | UNASSESSED per-feature |
 | CE-10-01 | Evolution-specific rules | Classic 5165 rules over qualified 5517 transport; no unapproved later-version permanent power | Confirmed product requirements; exact balance values remain under review | UNASSESSED per-feature |
 | CE-10-02 | Evolution-specific rules | Stage progression and community readiness; initial +9/-5 envelope, later gradual +12/-7 absolute cap | Confirmed product requirements; exact balance values remain under review | UNASSESSED per-feature |
 | CE-10-03 | Evolution-specific rules | Legal Minus 0/-1/-3/-5/-7; source eligibility, weapons-only hunting -3/-5 and gem-only -7 | Confirmed product requirements; exact balance values remain under review | UNASSESSED per-feature |
 | CE-10-04 | Evolution-specific rules | Plus Stones only from approved events, persistent composition progress and compatible donors | Confirmed product requirements; exact balance values remain under review | UNASSESSED per-feature |
-| CE-10-05 | Evolution-specific rules | VIP1–3, server-authorized Auto Hunt, time wallet, approved penalty and normal manual hunting rates | Confirmed product requirements; exact balance values remain under review | UNASSESSED per-feature |
+| CE-10-05 | Evolution-specific rules | VIP1–3, server-authorized Auto Hunt, tier-based daily time wallet; 90% drop test input only, final rate after simulation; normal manual hunting rates (D-087–D-089) | Confirmed product requirements; exact balance values remain under review | UNASSESSED per-feature |
 | CE-10-06 | Evolution-specific rules | Play-to-win monetization, no direct real-money combat power, no routine wipes, durable progression | Confirmed product requirements; exact balance values remain under review | UNASSESSED per-feature |
 | CE-10-07 | Evolution-specific rules | Class balance, EXP/hour, monsters/minute, drops/income, rebirth and economy simulation | Confirmed product requirements; exact balance values remain under review | UNASSESSED per-feature |
 | CE-10-08 | Evolution-specific rules | Community suggestions/bug reports, manual verified rewards, approved English FAQ AI NPC Guide | Confirmed product requirements; exact balance values remain under review | UNASSESSED per-feature |
