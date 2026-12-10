@@ -1,0 +1,19 @@
+PASS PowerShell parser Check-ChatFamilySchema.ps1
+PASS PowerShell parser Adopt-ChatFamilySchema.ps1
+ISOLATED_SCHEMA_EXIT=0
+PASS isolated Family schema compatibility preflight
+PASS pre-adoption backup SHA256=2E24C2D8F61068F7245AE0847BCD09177024B79577647D6510E22CEE1238F112
+PASS adopted compatible InnoDB Family tables in chat_family
+PASS isolated Family schema compatibility preflight
+PASS pre-adoption backup SHA256=CF4AEE629B967EF188EA2BE0C526B62A956E1CD61103925D984D309B209000BA
+PASS adopted compatible InnoDB Family tables in chat_family
+PASS schema reapplication preserves test rows
+PASS expected compatibility rejection: Incompatible cq_family.id column type or nullability in chat_incompatible.
+PASS incompatible schema rejected before any DDL
+PASS backup restored into a fresh schema with prior rows
+PASS adopted schema and membership fixture rows after restart
+PASS graceful shutdown of named-pipe-only fixture
+BACKUP_SHA256 2E24C2D8F61068F7245AE0847BCD09177024B79577647D6510E22CEE1238F112 BeforeAdoption.sql
+BACKUP_SHA256 CF4AEE629B967EF188EA2BE0C526B62A956E1CD61103925D984D309B209000BA BeforeReapplication.sql
+FIXTURE_DIRECTORY D:\CQ GPT\OpenConquerClient-Evaluation-cd02479\WORLD-INTEGRATION-5517\ChatControlsResumeServer\FamilySchemaFixture-c14e4a2c395f4e8c86039b0201c9872d
+✅ Process completed with exit code 0 (runtime: 14.99s)
