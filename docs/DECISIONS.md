@@ -21,7 +21,7 @@ Status meanings:
 | D-003 | Historical foundation alternatives; working Albetros selected under D-075 | SUPERSEDED in target choice; fresh foundation IMPLEMENTED / TESTED | Historical alternatives preserved; D-075 selects Albetros for incremental modernization. Preserve the 20 projects and qualification gates |
 | D-004 | No blind wholesale legacy merge or duplicate gameplay engines | CONFIRMED | Reuse-first is mandatory under D-073; static/runtime, dependency, license, data-model and protocol verification remain required |
 | D-005 | Historical client evaluation order: 5517 primary, modified 5987 reserve; target selected under D-074 | CONFIRMED historical order / target selected; runtime qualification pending | Historical 2026-11-16 evaluation evidence; 5517 target now selected, full live compatibility remains unproven |
-| D-006 | Evolution Stage 1–5 cap/Reborn table | PROPOSED | Values remain unapproved; community/readiness governance is separately confirmed in D-027 |
+| D-006 | Evolution Stage 1–5 cap/Reborn table | CONFIRMED by D-111 | Exact five cap/Reborn rows approved; content and readiness thresholds still pending, no activation |
 | D-007 | Persistent characters; no routine wipes | CONFIRMED | Migrations/rollback/backup must replace wipe-based operations |
 | D-008 | VIP1–3, real-money purchase and VIP-only Auto Hunt | CONFIRMED | Price, duration, account scope and time limits UNDER REVIEW; D-026/D-029 constrain power and drops |
 | D-009 | Anti-cheat warning/block/restart/recheck/5-minute/repeat-ban policy | CONFIRMED; policy IMPLEMENTED / TESTED | Detector, audit repository, correction workflow and live effects remain planned |
@@ -59,17 +59,17 @@ Status meanings:
 | D-041 | Database recovery requires online capture without planned gameplay interruption, transaction-log/PITR capability, offsite copies and restore drills | CONFIRMED architecture outcomes / schedule PROPOSED | Full ≤24h and incremental/differential ≤3h are proposed bounds; provider mechanics, RPO/RTO, log frequency, retention and drill cadence remain UNDER REVIEW; no scheduler implemented |
 | D-042 | Every implementation passes named unit/contract/integration/DB/concurrency/duplicate/crash/network/regression/client/recovery gates with truthful evidence labels | CONFIRMED engineering process | Mock/loopback never counts as real client or real database evidence; zero-bug promise is prohibited |
 | D-043 | Preserve the current 20 projects during this architecture task; logical modules do not automatically become projects | CONFIRMED architecture constraint | A future project requires demonstrated dependency/deployment/test isolation and review |
-| D-044 | Item Transaction Kernel v1 moves one existing non-stackable item between two slots in the same character-owned Inventory container | PROPOSED / awaiting approval | No create/consume/owner change, Bank, Equipment, Composition, Scroll, Trade, Market, Loot, Reward, currency, stack, swap or client adapter enters v1 |
-| D-045 | PostgreSQL 18 is the target engine; the critical write path uses direct parameterized Npgsql, not SQLite, EF change tracking or a second item writer | PROPOSED / awaiting approval | Exact PostgreSQL patch and compatible locked Npgsql package must pass a .NET 10 compatibility check before code; licensed SQL Server remains the alternative |
-| D-046 | Item domain/contracts stay in `ClassicEvolution.Gameplay.Items`; one PostgreSQL adapter project and one real-DB test project are added only for provider/package isolation | PROPOSED / awaiting approval | No separate Items domain project, repository logic in Server/Operations, or new migration-only service |
-| D-047 | Server-issued typed `ItemId`, `ContainerId`, `OperationId` and outbox IDs use UUIDv7/PostgreSQL `uuid`; UUID time is not authoritative time | PROPOSED / awaiting approval | `ItemId` is globally unique; other operation/container keys remain realm-scoped and every access validates realm. Client item IDs never establish ownership; exact Character identity mapping remains separate |
-| D-048 | v1 persists character-owned Inventory containers/valid slots, item instances, durable operation results, immutable item history and audit outbox | PROPOSED / awaiting approval | Slots are zero-based and capacity is container data; only Character owner and Inventory location discriminators are registered in v1 |
-| D-049 | Each accepted item command uses one PostgreSQL `SERIALIZABLE` transaction, deterministic operation→container→item lock order, revisions and DB constraints | PROPOSED / awaiting approval | Retry the full transaction with the same operation at most three total attempts for approved transient SQL states; `READ COMMITTED` plus explicit locks is the lower-overhead alternative |
-| D-050 | Idempotency binds `(RealmId, OperationId)` to a versioned canonical semantic payload SHA-256 and durable terminal result | PROPOSED / awaiting approval | Same key/same payload returns the original result; different payload fails; transient/ambiguous outcomes retry or query with the same key, never a new key |
-| D-051 | Item mutation, durable result, immutable history and one `ItemMoved/v1` outbox fact commit atomically; v1 does not claim audit delivery | PROPOSED / awaiting approval | Outbox dispatch/sink is later scope; successful move survives lost reply and pre-commit failure exposes no partial state |
-| D-052 | Database changes use immutable numbered/checksummed SQL migrations through an explicit migration runner, forward-oriented expand/backfill/switch/contract and no automatic public-server migration | PROPOSED / awaiting approval | Rollback is compatible application rollback, reviewed forward repair or restore/PITR—not an assumed destructive down migration |
-| D-053 | Real PostgreSQL tests are mandatory for constraints, transactions, concurrency, idempotency, process crash/restart and migration evidence | PROPOSED / awaiting approval | In-memory, fake, SQLite and single-process-only evidence retain weaker labels; G4/G5 system integration waits for real Inventory and World/Session consumers |
-| D-054 | Each city bank is character-owned per city; its durable container is separate from an ephemeral, game-session-fenced access lease | PROPOSED / awaiting approval | Closest classic behavior; VIP changes access route only. Account-wide ownership remains an alternative and no Banking code enters Kernel v1 |
+| D-044 | Item Transaction Kernel v1 moves one existing non-stackable item between two slots in the same character-owned Inventory container | HISTORICAL PROPOSAL — superseded as mandatory package by D-104–D-106/D-133 | No create/consume/owner change, Bank, Equipment, Composition, Scroll, Trade, Market, Loot, Reward, currency, stack, swap or client adapter enters v1 |
+| D-045 | PostgreSQL 18 is the target engine; the critical write path uses direct parameterized Npgsql, not SQLite, EF change tracking or a second item writer | HISTORICAL PROPOSAL — superseded as mandatory package by D-104–D-106/D-133 | Exact PostgreSQL patch and compatible locked Npgsql package must pass a .NET 10 compatibility check before code; licensed SQL Server remains the alternative |
+| D-046 | Item domain/contracts stay in `ClassicEvolution.Gameplay.Items`; one PostgreSQL adapter project and one real-DB test project are added only for provider/package isolation | HISTORICAL PROPOSAL — superseded as mandatory package by D-104–D-106/D-133 | No separate Items domain project, repository logic in Server/Operations, or new migration-only service |
+| D-047 | Server-issued typed `ItemId`, `ContainerId`, `OperationId` and outbox IDs use UUIDv7/PostgreSQL `uuid`; UUID time is not authoritative time | HISTORICAL PROPOSAL — superseded as mandatory package by D-104–D-106/D-133 | `ItemId` is globally unique; other operation/container keys remain realm-scoped and every access validates realm. Client item IDs never establish ownership; exact Character identity mapping remains separate |
+| D-048 | v1 persists character-owned Inventory containers/valid slots, item instances, durable operation results, immutable item history and audit outbox | HISTORICAL PROPOSAL — superseded as mandatory package by D-104–D-106/D-133 | Slots are zero-based and capacity is container data; only Character owner and Inventory location discriminators are registered in v1 |
+| D-049 | Each accepted item command uses one PostgreSQL `SERIALIZABLE` transaction, deterministic operation→container→item lock order, revisions and DB constraints | HISTORICAL PROPOSAL — superseded as mandatory package by D-104–D-106/D-133 | Retry the full transaction with the same operation at most three total attempts for approved transient SQL states; `READ COMMITTED` plus explicit locks is the lower-overhead alternative |
+| D-050 | Idempotency binds `(RealmId, OperationId)` to a versioned canonical semantic payload SHA-256 and durable terminal result | HISTORICAL PROPOSAL — superseded as mandatory package by D-104–D-106/D-133 | Same key/same payload returns the original result; different payload fails; transient/ambiguous outcomes retry or query with the same key, never a new key |
+| D-051 | Item mutation, durable result, immutable history and one `ItemMoved/v1` outbox fact commit atomically; v1 does not claim audit delivery | HISTORICAL PROPOSAL — superseded as mandatory package by D-104–D-106/D-133 | Outbox dispatch/sink is later scope; successful move survives lost reply and pre-commit failure exposes no partial state |
+| D-052 | Database changes use immutable numbered/checksummed SQL migrations through an explicit migration runner, forward-oriented expand/backfill/switch/contract and no automatic public-server migration | HISTORICAL PROPOSAL — superseded as mandatory package by D-104–D-106/D-133 | Rollback is compatible application rollback, reviewed forward repair or restore/PITR—not an assumed destructive down migration |
+| D-053 | Real PostgreSQL tests are mandatory for constraints, transactions, concurrency, idempotency, process crash/restart and migration evidence | HISTORICAL PROPOSAL — superseded as mandatory package by D-104–D-106/D-133 | In-memory, fake, SQLite and single-process-only evidence retain weaker labels; G4/G5 system integration waits for real Inventory and World/Session consumers |
+| D-054 | Each city bank is character-owned per city; its durable container is separate from an ephemeral, game-session-fenced access lease | OWNERSHIP CONFIRMED by D-107; lease design delegated, not implemented | Closest classic behavior; VIP changes access route only. Account-wide ownership remains an alternative and no Banking code enters Kernel v1 |
 | D-055 | All player-facing interfaces and content are English | CONFIRMED | Applies to Windows/Browser clients, NPCs, quests, skills/items, events, notifications, website, Guide, support and bug-report UI |
 | D-056 | AI NPC Guide answers only approved English FAQ; unknown questions are logged for admin review and never auto-published | CONFIRMED future requirement | No Guide implementation exists; AI may classify/deduplicate only |
 | D-057 | One central Automatic Bug Detection workflow correlates structured telemetry into evidence-backed incidents and distinguishes suspected from confirmed cause | CONFIRMED future requirement | Cannot detect every bug, auto-edit production or duplicate audit/security/community workflows |
@@ -121,11 +121,44 @@ Status meanings:
 | D-102 | Release strategy: Private testing → Closed Beta → Open Beta → Main, without routine progression wipes. | CONFIRMED — Owner checklist 29 | D-007/D-015/D-016/D-042/D-062/D-064; every public exposure/promotion still requires explicit Owner approval and acceptance gates. |
 | D-103 | Implementation authorization: Autonomously continue all approved systems with clean builds, tests and GitHub checkpoints; no task-by-task confirmation. | CONFIRMED — Owner checklist 30 | Amends D-073 approval gate for technical implementation inside approved scope only, including necessary fresh code after reuse/repair/alternative/adapt evidence. New gameplay, values, rights, trust, destructive actions and public release remain separately gated. |
 
+| D-104 | Database engine: Retain the existing Albetros MySQL-compatible database, optimize it and migrate only if demonstrably necessary. | CONFIRMED — Owner checklist 31 | Supersedes D-045 as the selected engine direction; no provider switch or migration authorized now. |
+| D-105 | Item transaction system: Modernize the existing Albetros item owner with atomic transactions, idempotency, anti-dupe and audit; adapt useful parts of the old Kernel proposal. | CONFIRMED — Owner checklist 32 | D-035/D-104; no second item writer. D-044–D-053 remain historical design inputs rather than an approved PostgreSQL implementation package. |
+| D-106 | Item identity: Retain compatible existing Item UIDs and add persistent operation IDs where needed. | CONFIRMED — Owner checklist 33 | Supersedes mandatory UUIDv7 item identity in D-047; verify uniqueness, realm/ownership mapping and operation replay safety. |
+| D-107 | Warehouse ownership: Each Character owns a separate warehouse in each city; VIP remote access does not change ownership. | CONFIRMED — Owner checklist 34 | D-036; resolves D-054 ownership choice only. Preserve manual access and one open city bank per session; lease implementation is an engineering choice. |
+| D-108 | Full inventory and rewards: Use a safe persistent Reward Claim list only for earned rewards; reject ground loot pickup when inventory has no space. | CONFIRMED — Owner checklist 35 | D-035; no lost, duplicated or automatically banked items; exact claim capacity/expiry rules not approved. |
+| D-109 | Trade and Market settlement: Verified original Classic rules, double confirmation, atomic exchange, escrow where necessary, and safe return on cancellation/disconnect. | CONFIRMED — Owner checklist 36 | D-035; exact binding/currency/expiry semantics require evidence; no new market gameplay implied. |
+| D-110 | Ground loot ownership: Use verified Classic ownership and pickup rules, server-side ownership timer and duplication protection. | CONFIRMED — Owner checklist 37 | Exact ownership windows, party sharing and packet contracts remain evidence-based; D-108 full-inventory rejection applies. |
+| D-111 | Evolution Stages 1–5: Stage 1 +5/-1 no Reborn; Stage 2 +6/-1 First Reborn; Stage 3 +7/-3 First Reborn; Stage 4 +8/-3 Second Reborn; Stage 5 +9/-5 Second Reborn. | CONFIRMED — Owner checklist 38 | D-006/D-070 resolved numeric caps and Reborn availability; D-002 eligibility unchanged. No stage activation or runtime cap change. |
+| D-112 | Evolution Stages 6–8: Stage 6 +10/-5; Stage 7 +11/-5; Stage 8 +12/-7; no third Reborn. | CONFIRMED — Owner checklist 39 | D-028/D-070/D-072; separate readiness-gated steps; -7 remains gem-only. |
+| D-113 | Seasonal progression: Permanent global progression; seasons reset only seasonal rankings and competition scores, not Characters or Items. | CONFIRMED — Owner checklist 40 | D-007; no routine wipes or seasonal power reset. |
+| D-114 | Evolution readiness: Mandatory stability, economy, community progress, balance, backup/restore and content readiness gates before Owner activation. | CONFIRMED — Owner checklist 41 | D-083; exact measured thresholds and publication details still open. No automatic activation. |
+| D-115 | Catch-up: Help new and behind players through earlier-stage materials, quests and limited bonuses without free endgame gear. | CONFIRMED — Owner checklist 42 | Exact rewards/limits require economy review and Owner approval. |
+| D-116 | Content unlocks: Distribute original quests, maps, bosses and events across Stages based on verified dependencies and economy modeling; approve concrete bundles separately. | CONFIRMED — Owner checklist 43 | D-095; no specific bundle, new custom content or activation approved by this decision. |
+| D-117 | Composition on equipped items: Use verified original Classic rules; if clear evidence is absent, require unequip before composition. | CONFIRMED — Owner checklist 44 | D-037/D-069; preserve existing ownership and atomic progress/consumption rules. |
+| D-118 | Composition overflow: Retain surplus progress on the same Item until the next permitted Stage, with limits and economy review; no free upgrade. | CONFIRMED — Owner checklist 45 | D-069/D-111–D-112; no cap bypass or automatic free upgrade; exact overflow limits and thresholds remain open. |
+| D-119 | Bound items: Verified original Classic bind/unbind rules with server-side controls on trade, warehouse, donor and reward paths. | CONFIRMED — Owner checklist 46 | No unverified transfer or unbinding permissions. |
+| D-120 | Refinery family limits: Stage-based access to refinery, purification, quenching and solidification with approved limited effects, materials and costs; no unapproved permanent combat power. | CONFIRMED — Owner checklist 47 | D-085; exact effects, costs, duration and stage eligibility need approval. |
+| D-121 | Economy simulation cohorts: Simulate Casual, Regular and High-Activity with proposed weekly bands 5–10 / 10–20 / 20–35 hours; adjust from real tests. | CONFIRMED — Owner checklist 48 | D-082; test inputs, not obligations or approved final grind targets. |
+| D-122 | VIP entitlement: Account-wide VIP; one shared daily Auto Hunt wallet across the Account, without multiplication through Characters. | CONFIRMED — Owner checklist 49 | D-087/D-088; enforce account-level atomic time accounting. |
+| D-123 | VIP duration: 30-day VIP with server-side expiry; prices after balance review. | CONFIRMED — Owner checklist 50 | D-087; no price or payment implementation approval beyond prior scope. |
+| D-124 | Auto Hunt rollover: Unused daily time does not roll over; wallet resets daily in a configured server timezone. | CONFIRMED — Owner checklist 51 | Exact tier minutes and timezone configuration remain open. |
+| D-125 | Auto Hunt stop conditions: Stop at full inventory, disconnect, death or disallowed map; preserve unused time; no automatic banking. | CONFIRMED — Owner checklist 52 | D-036/D-088/D-122–D-124; no time reset on reconnect or double spending. |
+| D-126 | Multi-client and multi-account: Permit legitimate manual multi-account/client use with server-side limits and anti-abuse controls, without parallel multiplication of VIP wallet or event rewards. | CONFIRMED — Owner checklist 53 | Exact limits require evidence; no automation beyond approved VIP Auto Hunt or evasion of legitimacy gates. |
+| D-127 | Event eligibility: Retain minimum two legitimate participants with different public IPs; shared IP or suspicious sessions cannot bypass reward gate; allow manual review. | CONFIRMED — Owner checklist 54 | D-031; IP alone does not prove identity; manual review is not authority to bypass the gate. |
+| D-128 | Lottery and Poker controls: Earned in-game currency only; no purchased currency or cash-out; server-side RNG, audit, entry limits and controlled reward budgets. | CONFIRMED — Owner checklist 55 | D-086/D-090; exact odds, entry costs, limits and budgets still open. |
+| D-129 | Social and subclass effects: Retain approved systems, progression, social and cosmetic features; combat bonuses only if verified, approved and independent of Potency and prohibited permanent power. | CONFIRMED — Owner checklist 56 | D-012/D-094; excluded classes/systems remain excluded; no automatic approval of combat bonuses. |
+| D-130 | Community rewards: Manual Owner/authorized staff approval after verification, reproduction and testing; cosmetics, titles or limited earned rewards with approved budget. | CONFIRMED — Owner checklist 57 | D-032/D-033; suggestions must actually be implemented and tested; exact amounts and catalogue pending. |
+| D-131 | Backup and disaster recovery: Full backup at least daily, incremental/differential at least every three hours where supported, transaction logs/PITR, encrypted offsite copies and restore drills; exact RPO/RTO after testing. | CONFIRMED — Owner checklist 58 | D-041; use provider-compatible mechanisms and preserve online recovery goals; no backup execution or external transfer authorized by this documentation step. |
+| D-132 | Admin, AI Guide, security and tests: Owner approves FAQ publication and gameplay changes; authorized staff confirm incidents under RBAC; two automated Test Server runs daily, exact times/retention/capacity after measurement; minimal privacy-safe client integrity telemetry. | CONFIRMED — Owner checklist 59 | D-055–D-061/D-097/D-099; no autonomous FAQ publication, sanctions on unverified evidence or production mutation. |
+| D-133 | Technical and release discretion: Autonomously choose Browser transport, framework, schema/locking/migration design, testing tools and Server Manager implementation with evidence; no public deployment, destructive migration or gameplay change without separate approval. | CONFIRMED — Owner checklist 60 | D-077/D-103/D-104; design and isolated development only within approved scope and safety gates. No Stage activation, database migration or public release from this checkpoint. |
+
 ## Current Owner-approved scope and precedence — 2026-12-10
 
 The Owner's immediately preceding approvals also confirm the full previously listed 94-area scope and all named additional reference features (including pets, detained items, flowers, pigeon, trade partners, quest jars, mentor contributions, guild advertising/alliances/totems, PK records, honor/race shops, VIP teleportation, dynamic rankings, Poker, Freeze War, Infection and TDM), subject to explicit exclusions and limits. Ninja is an approved playable class. Chi, Jiang/JiangHu, Monk and Pirate are excluded from implementation; Mount/Steed is EVENT-ONLY under D-092. No unapproved permanent-power system is introduced. Scope approval is not proof of source semantics, implementation, live acceptance, redistribution rights or numeric balance. Subclass functionality cannot reintroduce excluded or unapproved permanent power.
 
-D-074–D-103 are the Owner's 2026-12-10 selections (30/30, none unanswered). They take precedence over conflicting older evaluation-only/phase-pause text, including older AGENTS/README/roadmap references, for approved development scope only. D-003/D-005/D-063 and O-017 are resolved as target/foundation selection; qualification evidence remains outstanding. D-073 retains source-first and evidence requirements but D-103 replaces repeated fresh-feature approval within the approved scope; D-077 preserves approval for actual gameplay-rule changes. Older D-044–D-054 PostgreSQL/kernel-specific proposals are not approved by the checklist; keep the actual Albetros persistence owner and do not infer a provider migration, schema rewrite or destructive operation. Existing reviewed runtime and signed realm constraints remain; no Main/public deployment authorization. D-015/D-016/D-042 and exact bounded security/trust/license requirements remain. Preserve historical decisions below; pending numerical parameters and implementation-specific proposals remain pending unless expressly resolved.
+D-074–D-103 are the Owner's 2026-12-10 selections (30/30, none unanswered). They take precedence over conflicting older evaluation-only/phase-pause text, including older AGENTS/README/roadmap references, for approved development scope only. D-003/D-005/D-063 and O-017 are resolved as target/foundation selection; qualification evidence remains outstanding. D-073 retains source-first and evidence requirements but D-103 replaces repeated fresh-feature approval within the approved scope; D-077 preserves approval for actual gameplay-rule changes. The first checklist did not approve the earlier D-044–D-054 proposals. Checklist II subsequently resolves the database, item owner, UID and warehouse direction as stated below. Existing reviewed runtime and signed realm constraints remain; no Main/public deployment authorization. D-015/D-016/D-042 and exact bounded security/trust/license requirements remain. Preserve historical decisions below; pending numerical parameters and implementation-specific proposals remain pending unless expressly resolved.
+
+Owner checklist II (31–60) is confirmed in full, D-104–D-133. The selected database is the existing Albetros MySQL-compatible provider; modernize its item owner and retain compatible Item UIDs. D-044–D-053 are historical proposals, superseded as a mandatory PostgreSQL/kernel package, not approved wholesale. Reuse provider-neutral invariants only where verified and appropriate. D-054 character/city ownership is confirmed under D-107; its detailed lease design is delegated technical work, not evidence of implementation. The exact eight-stage cap/Reborn table is confirmed under D-111/D-112; mandatory readiness gates D-114 and explicit Owner activation D-083 remain. No Stage activation, schema migration, public deployment or numeric balance change authorized by this documentation checkpoint. D-133 delegates technical design within the approved scope; no new gameplay rules, destructive migration or public exposure without separate approval.
 
 ## Recorded owner decisions
 
@@ -151,24 +184,45 @@ D-074–D-103 are the Owner's 2026-12-10 selections (30/30, none unanswered). Th
 - 2026-11-17: require a tested, integrity-checked, differential Automatic Client
   Patch System and server-side mandatory-version enforcement before public release.
 
-## Open decisions requiring owner approval
+## Open decisions requiring owner approval — reconciled 2026-12-10
+
+D-074–D-133 govern. No repeated product approval is required for confirmed scope or delegated technical choices. Historical open items are preserved below for traceability; only the remaining values/decisions in this current crosswalk remain open.
+
+| Prior item | Current status and residual decision |
+| --- | --- |
+| O-003 | Eight caps/Reborn rows, Owner activation and six readiness categories CONFIRMED. Measured thresholds, publication details and emergency containment remain to be determined; explicit activation required. |
+| O-004 | Simulation cohorts approved as test inputs D-121; exact economy rates, time-to-upgrade targets remain for evidence and approval. |
+| O-005 | Account-wide 30-day VIP, shared daily wallet/no rollover/stop conditions CONFIRMED D-122–D-125; price, tier minutes, final penalty and exact benefits remain open. |
+| O-006/O-007 | Verified Classic baseline and simulation process confirmed; exact formulas, deviations, rewards and costs remain evidence/approval-dependent. |
+| O-008 | Different-public-IP gate, manual review and community reward categories confirmed D-127/D-130; exact privacy-safe collusion rules, reward amounts/budgets remain open. |
+| O-009/O-017 | Albetros + 5517 target selected; runtime compatibility and release qualification remain evidence requirements, not renewed selection questions. |
+| O-010/O-016 | Existing MySQL-compatible provider and Albetros item modernization selected D-104–D-106. Old PostgreSQL-specific package superseded. Technical schema/locking design delegated D-133; real DB evidence, restore results, exact RPO/RTO and any actual migration approval remain. |
+| O-011 | Compatible Item UIDs and character-owned city warehouses confirmed. Exact catalogue, slot/capacity and technical lease details require evidence, not renewed ownership approval. |
+| O-012 | Classic composition/unequip fallback and retained overflow confirmed; exact limits, donor catalogue, points, thresholds and costs remain open. |
+| O-013 | Trade/ground loot/reward claim direction confirmed D-108–D-110; exact currency, eligibility, timers, bind and claim limits remain open. |
+| O-014 | Browser transport/framework delegated under D-133; same authoritative world and security gates unchanged. |
+| O-015 | GUI/versioned configuration and Owner Stage activation confirmed; engineering reload/migration design delegated, concrete gameplay values and destructive migrations separately gated. |
+| O-018 | Owner FAQ authority, staff RBAC incident confirmation, two daily runs and minimal telemetry confirmed D-132; exact times/retention/capacity and measured implementation details delegated within approved privacy/isolation boundaries. |
+
+### Historical open-decision text (superseded where inconsistent with the current crosswalk)
+
 
 2026-12-10 reconciliation: D-074–D-103 govern. O-003 Owner activation authority, O-005 daily time wallet, O-009/O-017 target and foundation choice, O-006/O-007 original Classic baseline and simulation process, O-014 Windows-first/Browser parallel order, O-015 GUI/versioned configuration direction and O-018 parallel Guide/incident development direction are resolved to that extent. The historical open items below retain only their unresolved exact values, specific designs and evidence requirements. No D-044–D-054 proposal is implicitly approved. Implementation of approved features is not blocked on unrelated decisions.
 
-### O-003 — Evolution activation model
+#### O-003 — Evolution activation model
 
 Community progress plus readiness and no mandatory fixed interval are now
 `CONFIRMED`. Still decide the exact community/economy/stability/content thresholds,
 review authority, observation evidence, publication format and rollback response.
 Exact stage caps remain `PROPOSED` until separately approved.
 
-### O-004 — economy pace profile
+#### O-004 — economy pace profile
 
 Choose target weekly play bands and expected median time for each upgrade tier.
 The recommended process is telemetry simulation plus closed-test adjustment, not
 copying competitor rates. No numeric drop/upgrade targets are approved yet.
 
-### O-005 — VIP entitlement
+#### O-005 — VIP entitlement
 
 Decide account-vs-character scope, subscription duration, tier price and daily/
 weekly Auto Hunt allowance, plus the final Auto Hunt drop penalty after total-yield
@@ -176,30 +230,30 @@ simulation. `90%` is only an initial test input. Recommendation: account-scoped
 convenience with hard server-side time accounting, no combat multiplier and no
 tradable entitlement.
 
-### O-006 — class/combat and hunting balance
+#### O-006 — class/combat and hunting balance
 
 Define the six class roles, strengths, weaknesses, counterplay, Archer Fly and
 structure rules, support/healing/Stigma/shield behavior, Reborn-combination risks,
 combat formulas and measurable acceptance bands. No numerical formula or target
 is approved yet.
 
-### O-007 — progression and reward values
+#### O-007 — progression and reward values
 
 Decide EXP/drop rates, upgrade recipes/materials/success behavior, Reborn
 application/reset behavior, and Boss/PvP/Guild/Event reward budgets. All remain
 `UNDER REVIEW` and must pass economy simulation.
 
-### O-008 — event identity and community rewards
+#### O-008 — event identity and community rewards
 
 Define privacy-preserving account/session/IP/collusion evidence, shared-network
 and proxy handling, event cancellation/settlement review, and manual bug/suggestion
 reward types and values. The D-031/D-032/D-033 process boundaries remain fixed.
 
-### O-009 — client and future Evolution scope
+#### O-009 — client and future Evolution scope
 
 Final client/protocol adapter remains open pending runtime gates. D-070 confirms future staged expansion to +12/-7; exact intermediate cap rows, readiness criteria and activation authority remain open.
 
-### O-010 — database, transactions and recovery
+#### O-010 — database, transactions and recovery
 
 Recommended Kernel v1 package is D-045 and D-049–D-053: PostgreSQL 18, direct
 Npgsql, `SERIALIZABLE` plus explicit deterministic locks, durable operation
@@ -212,7 +266,7 @@ provisioning, timeout/retry values and retention. Operational RPO/RTO, base/WAL
 mechanism, retention, offsite failure domain, encryption-key custody and restore
 cadence remain a later recovery decision; they do not silently enter Kernel v1.
 
-### O-011 — item and city-bank model
+#### O-011 — item and city-bank model
 
 Recommended Kernel model is D-044/D-047/D-048: UUIDv7 item/container/operation
 IDs, Character ownership, one non-stackable live item row and zero-based typed
@@ -225,32 +279,32 @@ convenient but creates a cross-character transfer channel. This Bank decision do
 not authorize Banking code and need not block the Inventory-only kernel if its
 future discriminator remains closed until approval.
 
-### O-012 — Composition catalogue and behavior
+#### O-012 — Composition catalogue and behavior
 
 Approve exact compatibility groups for Bow, Backsword, Shield/off-hand, Ninja
 weapons, accessories, Boots, class-neutral gear and any later-client slot; decide
 equipped-item eligibility, binding result, donors, formula, cost and success model.
 D-069 permits Plus Stones and persistent per-item progress. Exact stone/donor points, level thresholds, overflow at cap, and costs remain open.
 
-### O-013 — Trade, Market, Loot and reward delivery
+#### O-013 — Trade, Market, Loot and reward delivery
 
 Decide currencies, escrow/expiry/cancellation/partial-fill behavior, full-inventory
 reward handling and bind/trade rules. All settlement must still use the central
 item/currency transaction.
 
-### O-014 — Browser game adapter
+#### O-014 — Browser game adapter
 
 Choose Browser transport, authentication/session policy, origin/CSRF/WebSocket
 controls and initial feature parity. It remains a future adapter to the same Game
 Server/World/database, never a second gameplay implementation.
 
-### O-015 — configuration and Stage operations
+#### O-015 — configuration and Stage operations
 
 Approve typed schema families, activation/review authority, reload boundaries,
 consumer acknowledgement and emergency Stage containment/migration. Exact values,
 Stage caps and Stage 6+ remain separate decisions.
 
-### O-016 — Item Transaction Kernel v1 authorization
+#### O-016 — Item Transaction Kernel v1 authorization
 
 Approve, amend or reject D-044–D-053 before any new C# or database artifact is
 written. D-054 may be decided separately because Banking is excluded. Approval of
@@ -258,7 +312,7 @@ this decision package authorizes only the bounded kernel implementation and its
 real-database tests; it does not authorize Bank, VIP Bank, Composition, Scroll,
 Trade, Market, Loot, Rewards, client integration or a new gameplay phase.
 
-### O-017 — source/core and primary client pair
+#### O-017 — source/core and primary client pair
 
 The bounded validation target is approved by D-063: Albetros 1.1 is the primary
 legacy candidate for comparison, its 5518-labelled fork is reference evidence,
@@ -267,13 +321,14 @@ preserved. The still-open decision is whether any candidate becomes the main
 source/client pair or whether strategy A, B or C is selected. That final decision
 waits for endpoint/capture, dependency, license and runtime evidence.
 
-### O-018 — automated test and incident implementation design
+#### O-018 — automated test and incident implementation design
 
 D-055–D-061 fix behavior and isolation boundaries. Before implementation, approve
 the durable incident store, telemetry retention/privacy, exact two daily run times,
 run capacity/timeouts, test-agent protocol level, dashboard/read-model technology,
 root-cause confirmation authority and Guide FAQ publication workflow. Extend the
 existing Operations/Security/Audit/Test owners; do not create a second engine.
+
 
 ## Change rule
 
