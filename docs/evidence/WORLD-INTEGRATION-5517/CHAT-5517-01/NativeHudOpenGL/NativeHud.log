@@ -1,0 +1,26 @@
+PASS candidate original HUD and emotion textures loaded
+PASS native GL texture allocation
+PASS nonblack original HUD framebuffer 800x600
+PASS pressed sprite readback 148 800x600
+PASS pressed sprite readback 573 800x600
+PASS pressed sprite readback 172 800x600
+PASS pressed sprite readback 670 800x600
+PASS pressed sprite readback 597 800x600
+PASS pressed sprite readback 619 800x600
+PASS pressed sprite readback 17 800x600
+PASS emotion atlas renders 800x600
+PASS animated emotion frames differ 800x600
+HUD_FRAME_SHA256 800x600 DAC6A5275EA722D7DCC982BCEEC86F414661DAB5C6786F8D1EF0B6D5867E177A
+PASS nonblack original HUD framebuffer 1024x768
+PASS pressed sprite readback 148 1024x768
+PASS pressed sprite readback 573 1024x768
+PASS pressed sprite readback 172 1024x768
+PASS pressed sprite readback 670 1024x768
+PASS pressed sprite readback 597 1024x768
+PASS pressed sprite readback 619 1024x768
+PASS pressed sprite readback 17 1024x768
+PASS emotion atlas renders 1024x768
+PASS animated emotion frames differ 1024x768
+HUD_FRAME_SHA256 1024x768 2B539618C5D7212E05DEB2045B4A63E9F5512A6EADF2A120C22182413B79E7BB
+PASS desktop render callback completed
+NATIVE HUD OPENGL TOTAL 23 PASS
