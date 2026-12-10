@@ -1,0 +1,1024 @@
+diff --git a/Source/src/OpenConquer.Client/World/FamilyPanelView.cs b/Source/src/OpenConquer.Client/World/FamilyPanelView.cs
+index 42f166d..f6d61ee 100644
+--- a/Source/src/OpenConquer.Client/World/FamilyPanelView.cs
++++ b/Source/src/OpenConquer.Client/World/FamilyPanelView.cs
+@@ -4,22 +4,52 @@ using OpenConquer.Rendering.Sprites;
+ 
+ namespace OpenConquer.Client.World;
+ 
+-// Functional panel using the existing modal HUD. Original Family layout is not yet qualified.
++// Original 5517 GUI.ini / GUI800X600.ini sections 371, 368, 370 and 373.
++// Unsupported transfer, donation, diplomacy and placard operations are disabled.
+ internal sealed class FamilyPanelView
+ {
+-    private sealed record Row(string Label, ClientFamilyAction? Action = null, uint Id = 0, string? Name = null, int Switch = 0);
+-    private readonly List<Row> _rows = [];
+-    private int _page;
++    private enum Page
++    {
++        Organise, Info, Members
++    }
++    private Page _view;
+     private bool _nearby;
+     private bool _confirmLeave;
++    private int _page;
+     private string _notice = "";
++    private uint _selectedId;
++    private string? _selectedName;
+     private uint _renderedId;
+     private ushort _renderedRank;
+     private ClientFamilyOffer? _renderedOffer;
+     private IReadOnlyList<ClientFamilyMember>? _renderedMembers;
++    private readonly List<(string Name, uint Id, ClientFamilyMember? Member)> _rows = [];
++    private int _originX, _originY;
++    private bool _drawn;
++    private const int PageSize = 7;
++    private static readonly ChatHudRect s_list = new(20, 168, 345, 175);
++    private static readonly ChatHudRect s_info = new(15, 370, 106, 28);
++    private static readonly ChatHudRect s_members = new(145, 370, 106, 28);
++    private static readonly ChatHudRect s_diplomacy = new(272, 370, 106, 28);
++    private static readonly ChatHudRect s_recruit = new(237, 103, 60, 20);
++    private static readonly ChatHudRect s_expel = new(82, 348, 50, 18);
++    private static readonly ChatHudRect s_quit = new(297, 348, 60, 18);
++    private static readonly ChatHudRect s_accept = new(25, 145, 155, 20);
++    private static readonly ChatHudRect s_dismiss = new(190, 145, 120, 20);
++    private static readonly ChatHudRect s_previous = new(157, 348, 25, 18);
++    private static readonly ChatHudRect s_next = new(217, 348, 25, 18);
++
++    internal static int OriginY(int height) => height <= 600 ? 50 : 150;
++    internal static ChatHudRect OrganiseWindow(int height) => height <= 600 ? new(670, 415, 90, 110) : new(680, 580, 90, 110);
++    internal static ChatHudRect FamilyButton(int height)
++    {
++        ChatHudRect menu = OrganiseWindow(height);
++        return new(menu.X + 14, menu.Y + 78, 62, 20);
++    }
+ 
+     internal void Reset()
+     {
++        _view = Page.Organise;
+         _rows.Clear();
+         _page = 0;
+         _nearby = false;
+@@ -27,12 +57,17 @@ internal sealed class FamilyPanelView
+         _notice = "";
+         _renderedMembers = null;
+         _renderedOffer = null;
++        _drawn = false;
++        ClearSelection();
+     }
+ 
+-    internal void Open(WorldInboundState state, WorldFrameEgress egress)
++    internal void Open(WorldInboundState state, WorldFrameEgress egress) => Reset();
++
++    private void ClearSelection()
+     {
+-        Reset();
+-        Refresh(egress);
++        _selectedId = 0;
++        _selectedName = null;
++        _confirmLeave = false;
+     }
+ 
+     private void Refresh(WorldFrameEgress egress)
+@@ -43,9 +78,9 @@ internal sealed class FamilyPanelView
+ 
+     internal void ChangePage(int delta)
+     {
+-        _page = Math.Max(0, _page + delta);
++        _page = Math.Clamp(_page + delta, 0, 4096 / PageSize);
++        ClearSelection();
+         _rows.Clear();
+-        _confirmLeave = false;
+     }
+ 
+     private bool Queue(WorldFrameEgress egress, ClientFamilyAction action, uint id = 0, string? name = null)
+@@ -55,130 +90,286 @@ internal sealed class FamilyPanelView
+         return queued;
+     }
+ 
+-    internal void Draw(OpenGLRenderer renderer, WorldHudRuntime hud, WorldInboundState state)
++    internal void Draw(OpenGLRenderer renderer, WorldHudRuntime hud, WorldInboundState state, int height)
+     {
++        _drawn = true;
++        if (_view == Page.Organise)
++        {
++            ChatHudRect menu = OrganiseWindow(height);
++            _originX = menu.X;
++            _originY = menu.Y;
++            Sprite("OrganiseBG", new(0, 0, 90, 110));
++            Text("Organise", 8, 8, 59);
++            Button("FactionBtnEmboss", new(14, 54, 62, 20), "Guild");
++            Button("FamilyBtnNormal", new(14, 78, 62, 20), "Family");
++            Plain(new(67, 12, 15, 15), "X");
++            return;
++        }
++
++        _originX = 0;
++        _originY = OriginY(height);
+         ClientFamilyState family = state.Family;
++        if (_renderedId != family.Id || _renderedRank != family.Rank || !ReferenceEquals(_renderedMembers, family.Members))
++        {
++            ClearSelection();
++        }
+         _renderedId = family.Id;
+         _renderedRank = family.Rank;
+         _renderedOffer = family.Offer;
+         _renderedMembers = family.Members;
+         _rows.Clear();
+-        hud.DrawChatText(renderer, family.Id != 0 ? $"{family.Name} | Rank {family.Rank}" :
+-            family.Known ? "Not in a clan" : "No clan info received; visit ClanOfficer to found.", 28, 78, 360);
+-        _rows.Add(new("Refresh membership", ClientFamilyAction.Info));
++        Sprite("FamilyPubBG", new(0, 0, 390, 420));
++        Sprite(family.Id == 0 ? "NoFamilyBG" : _view == Page.Info ? "FamilyInfoBG" : "MemberListBG", new(12, 28, _view == Page.Members ? 360 : 370, 348));
++        Button(_view == Page.Info ? "FamilyInfoBtnClick" : "FamilyInfoBtnNormal", s_info, "Info");
++        Button(_view == Page.Members ? "FamMembBtnClick" : "FamMembBtnNormal", s_members, "Members");
++        Button("FamilyDipBtnEmboss", s_diplomacy, "Diplomacy");
++        Plain(new(335, 6, 15, 15), "?");
++        Plain(new(360, 6, 15, 15), "X");
++
+         if (family.Id != 0)
+         {
+-            _rows.Add(new("Refresh member roster", ClientFamilyAction.Members));
++            Text(family.Name, 42, 30, 290);
++            Text(family.Level.ToString(System.Globalization.CultureInfo.InvariantCulture), 97, 49, 45);
++            Text(family.Members.FirstOrDefault(m => m.Rank == 100)?.Name ?? "-", 263, 49, 95);
++            Text(family.MemberCount.ToString(System.Globalization.CultureInfo.InvariantCulture), 97, 68, 50);
++            Text(family.Tower.ToString(System.Globalization.CultureInfo.InvariantCulture), 267, 68, 45);
++            Text(family.Donation.ToString(System.Globalization.CultureInfo.InvariantCulture), 97, 88, 120);
++            Text(family.Rank.ToString(System.Globalization.CultureInfo.InvariantCulture), 272, 88, 60);
++            Text(family.Funds.ToString(System.Globalization.CultureInfo.InvariantCulture), 97, 106, 125);
++            Button("DonationBtnEmboss", new(307, 103, 60, 20), "Donate");
++        }
++        else
++        {
++            Text(family.Known ? "Not in a Family. Visit ClanOfficer to found." : "Requesting membership...", 24, 60, 344);
+         }
+ 
++        if (family.IsLeader || family.Id == 0)
++        {
++            Button(family.Id == 0 ? "ApplyJoinBtnNormal" : "RecrMemBtnNormal", s_recruit, "Join / Recruit");
++        }
+         if (family.Offer is { } offer && (offer.Action == ClientFamilyAction.Recruit && family.Id == 0 || offer.Action == ClientFamilyAction.Join && family.IsLeader))
+         {
+-            _rows.Add(new("Accept: " + offer.Label, offer.Action == ClientFamilyAction.Recruit ?
+-                ClientFamilyAction.AcceptRecruit : ClientFamilyAction.AcceptJoin, offer.Id));
+-            _rows.Add(new("Dismiss offer", Switch: 2));
++            Text("Offer: " + offer.Label, 24, 127, 340);
++            Plain(s_accept, "Accept offer");
++            Plain(s_dismiss, "Dismiss");
+         }
+-        _rows.Add(new(_nearby ? "Show member roster" : "Show nearby players", Switch: 1));
+-        if (family.CanLeave)
++        else if (_view == Page.Info && !_nearby)
+         {
+-            _rows.Add(new(_confirmLeave ? "Confirm leave clan" : "Leave clan...", ClientFamilyAction.Quit));
++            Text("Family information", 26, 150, 334);
++            Text("Members: view roster and manage membership.", 26, 176, 334);
++            Text("Use ClanOfficer to create or dissolve a Family.", 26, 198, 334);
++            Text("Transfer, donation, diplomacy: unavailable.", 26, 220, 334);
++            Plain(new(25, 260, 150, 22), "Refresh");
++            Button("EditPlaBtnEmboss", new(312, 353, 58, 18), "Placard");
+         }
+ 
+-        int available = Math.Max(1, 11 - _rows.Count);
+-        Row[] entries;
+-        if (_nearby)
++        if (_view == Page.Members || _nearby)
+         {
+-            entries = state.RemoteRoles.All.Where(p => p.EntityId != state.HeroId)
+-                .Select(p => (p.EntityId, Name: WorldGameplayController.Name(p)))
+-                .Where(p => p.Name.Length is >= 1 and <= 16 && p.Name.All(c => c is > ' ' and <= '~'))
+-                .OrderBy(p => p.Name, StringComparer.OrdinalIgnoreCase).ThenBy(p => p.EntityId)
+-                .Select(p => new Row((family.IsLeader ? "Invite " : family.Id == 0 ? "Join " : "") + p.Name,
+-                    family.IsLeader ? ClientFamilyAction.Recruit : family.Id == 0 ? ClientFamilyAction.Join : null, p.EntityId))
+-                .ToArray();
++            IEnumerable<(string Name, uint Id, ClientFamilyMember? Member)> entries = _nearby
++                ? state.RemoteRoles.All.Where(p => p.EntityId != state.HeroId)
++                    .Select(p => (Name: WorldGameplayController.Name(p), Id: p.EntityId, Member: (ClientFamilyMember?)null))
++                    .Where(p => p.Name.Length is >= 1 and <= 15 && p.Name.All(c => c is > ' ' and <= '~'))
++                    .OrderBy(p => p.Name, StringComparer.OrdinalIgnoreCase).ThenBy(p => p.Id)
++                : family.Members.Select(m => (m.Name, 0u, (ClientFamilyMember?)m));
++            (string Name, uint Id, ClientFamilyMember? Member)[] all = entries.ToArray();
++            _page = Math.Clamp(_page, 0, Math.Max(0, (all.Length - 1) / PageSize));
++            _rows.AddRange(all.Skip(_page * PageSize).Take(PageSize));
++            int y = s_list.Y;
++            foreach ((string name, uint id, ClientFamilyMember? member) in _rows)
++            {
++                if (_selectedName == name && _selectedId == id)
++                {
++                    Sprite("Select1Pic", new(s_list.X, y, s_list.Width, 22));
++                }
++                Text(member is null ? name : $"{name}   Lv{member.Level}   Rank {member.Rank}   {(member.Online ? "Online" : "Offline")}", s_list.X + 3, y + 4, s_list.Width - 6);
++                y += 24;
++            }
++            Button("DemiseBtnEmboss", new(22, 348, 50, 18), "Transfer");
++            Button(family.IsLeader && !_nearby ? "ExpelBtnNormal" : "ExpelBtnEmboss", s_expel, "Expel");
++            Plain(s_previous, "<");
++            Text((_page + 1).ToString(System.Globalization.CultureInfo.InvariantCulture), 192, 350, 20);
++            Plain(s_next, ">");
++            Button(family.CanLeave ? "QuitFamBtnNormal" : "QuitFamBtnEmboss", s_quit, "Quit");
+         }
+-        else
++        if (_notice.Length != 0)
+         {
+-            entries = family.Members.Select(m => new Row($"{m.Name} Lv{m.Level} R{m.Rank} {(m.Online ? "online" : "offline")}" +
+-                (family.CanRemove(m) ? " [Kick]" : ""),
+-                family.CanRemove(m) ? ClientFamilyAction.Remove : null, Name: m.Name)).ToArray();
++            Text(_notice, 13, 400, 365);
+         }
+-        _page = Math.Clamp(_page, 0, Math.Max(0, (entries.Length - 1) / available));
+-        _rows.AddRange(entries.Skip(_page * available).Take(available));
+-        int y = 98;
+-        foreach (Row row in _rows)
++
++        void Sprite(string name, ChatHudRect rect)
+         {
+-            if (row.Action.HasValue || row.Switch != 0)
++            if (!hud.DrawFamilySprite(renderer, name, _originX + rect.X, _originY + rect.Y, rect.Width, rect.Height))
+             {
+-                renderer.DrawSolidRectangle(27, y, 365, 18, new SpriteColor(65, 61, 37, 255));
++                renderer.DrawSolidRectangle(_originX + rect.X, _originY + rect.Y, rect.Width, rect.Height, new SpriteColor(26, 25, 20, 245));
+             }
+-
+-            hud.DrawChatText(renderer, row.Label, 30, y + 2, 355);
+-            y += 20;
+         }
+-        hud.DrawChatText(renderer, _notice, 28, 332, 360);
++        void Text(string label, int x, int y, int width) => hud.DrawChatText(renderer, label, _originX + x, _originY + y, width);
++        void Button(string name, ChatHudRect rect, string label)
++        {
++            if (!hud.DrawFamilySprite(renderer, name, _originX + rect.X, _originY + rect.Y, rect.Width, rect.Height))
++            {
++                Plain(rect, label);
++            }
++        }
++        void Plain(ChatHudRect rect, string label)
++        {
++            renderer.DrawSolidRectangle(_originX + rect.X, _originY + rect.Y, rect.Width, rect.Height, new SpriteColor(65, 61, 37, 255));
++            Text(label, rect.X + 2, rect.Y + 2, rect.Width - 4);
++        }
+     }
+ 
+-    internal void Click(WorldInboundState state, WorldFrameEgress egress, int x, int y)
++    // True only for the explicit Close control.
++    internal bool Click(WorldInboundState state, WorldFrameEgress egress, int x, int y)
+     {
+-        if (x < 27 || x >= 392 || y < 98 || y >= 98 + _rows.Count * 20 || (y - 98) % 20 >= 18)
++        if (!_drawn)
+         {
+-            return;
++            return false;
+         }
+ 
+-        ClientFamilyState family = state.Family;
+-        if (_renderedId != family.Id || _renderedRank != family.Rank ||
+-            !ReferenceEquals(_renderedOffer, family.Offer) || !ReferenceEquals(_renderedMembers, family.Members))
++        x -= _originX;
++        y -= _originY;
++        if (_view == Page.Organise)
+         {
+-            _notice = "Membership changed; select again.";
+-            _rows.Clear();
+-            return;
++            if (new ChatHudRect(67, 12, 15, 15).Contains(x, y))
++            {
++                return true;
++            }
++
++            if (new ChatHudRect(14, 78, 62, 20).Contains(x, y))
++            {
++                _view = Page.Info;
++                _drawn = false;
++                Refresh(egress);
++            }
++            return false;
++        }
++        if (new ChatHudRect(360, 6, 15, 15).Contains(x, y))
++        {
++            return true;
+         }
+-        Row row = _rows[(y - 98) / 20];
+-        if (row.Switch == 1)
++
++        if (s_info.Contains(x, y) || s_members.Contains(x, y))
+         {
+-            _nearby = !_nearby;
++            _view = s_info.Contains(x, y) ? Page.Info : Page.Members;
++            _nearby = false;
+             _page = 0;
++            ClearSelection();
+             _rows.Clear();
+-            return;
++            // Initial open already requests both Info and Members. Do not
++            // invalidate a usable roster just because the user changes tabs.
++            if (!state.Family.Known || (state.Family.Id != 0 && state.Family.Members.Count == 0))
++            {
++                Refresh(egress);
++            }
++            return false;
+         }
+-        if (row.Switch == 2)
++        if (s_diplomacy.Contains(x, y) || new ChatHudRect(22, 348, 50, 18).Contains(x, y))
+         {
+-            family.DismissOffer();
+-            _rows.Clear();
+-            return;
++            _notice = "This operation is not implemented in the reference handler.";
++            return false;
+         }
+-        if (row.Action is not { } action)
++        if (new ChatHudRect(335, 6, 15, 15).Contains(x, y))
+         {
+-            return;
++            _notice = "Select a member, then Expel. Recruit selects nearby players.";
++            return false;
++        }
++        ClientFamilyState family = state.Family;
++        if (_renderedId != family.Id || _renderedRank != family.Rank || !ReferenceEquals(_renderedOffer, family.Offer) || !ReferenceEquals(_renderedMembers, family.Members))
++        {
++            _notice = "Membership changed; select again.";
++            ClearSelection();
++            return false;
+         }
++        if (family.Offer is { } offer && (offer.Action == ClientFamilyAction.Recruit && family.Id == 0 || offer.Action == ClientFamilyAction.Join && family.IsLeader))
++        {
++            if (s_accept.Contains(x, y))
++            {
++                if (Queue(egress, offer.Action == ClientFamilyAction.Recruit ? ClientFamilyAction.AcceptRecruit : ClientFamilyAction.AcceptJoin, offer.Id))
++                {
++                    family.DismissOffer();
++                }
+ 
+-        if (action == ClientFamilyAction.Info)
++                return false;
++            }
++            if (s_dismiss.Contains(x, y))
++            {
++                family.DismissOffer();
++                return false;
++            }
++        }
++        if (s_recruit.Contains(x, y) && (family.IsLeader || family.Id == 0))
++        {
++            if (_nearby && _selectedId != 0 && state.RemoteRoles.Contains(_selectedId))
++            {
++                if (Queue(egress, family.IsLeader ? ClientFamilyAction.Recruit : ClientFamilyAction.Join, _selectedId))
++                {
++                    ClearSelection();
++                }
++            }
++            else
++            {
++                _nearby = true;
++                _view = Page.Members;
++                _page = 0;
++                ClearSelection();
++                _rows.Clear();
++                _notice = "Select a nearby player, then Recruit / Join.";
++            }
++            return false;
++        }
++        if (_view == Page.Info && new ChatHudRect(25, 260, 150, 22).Contains(x, y))
+         {
+             Refresh(egress);
+-            _rows.Clear();
+-            return;
++            return false;
++        }
++        if (_view != Page.Members && !_nearby)
++        {
++            return false;
+         }
+ 
+-        if (action == ClientFamilyAction.Quit && !_confirmLeave)
++        if (s_previous.Contains(x, y))
+         {
+-            _confirmLeave = true;
+-            _rows.Clear();
+-            return;
++            ChangePage(-1);
++            return false;
+         }
+-        if (action is ClientFamilyAction.Recruit or ClientFamilyAction.Join && !state.RemoteRoles.Contains(row.Id))
++        if (s_next.Contains(x, y))
+         {
+-            _notice = "Player no longer visible.";
+-            _rows.Clear();
+-            return;
++            ChangePage(1);
++            return false;
+         }
+-        if (Queue(egress, action, row.Id, action == ClientFamilyAction.Remove ? row.Name : null))
++        if (s_list.Contains(x, y))
+         {
+-            if (action is ClientFamilyAction.AcceptRecruit or ClientFamilyAction.AcceptJoin)
++            int index = (y - s_list.Y) / 24;
++            if (index < _rows.Count)
+             {
+-                family.DismissOffer();
++                _selectedName = _rows[index].Name;
++                _selectedId = _rows[index].Id;
++                _confirmLeave = false;
++            }
++            return false;
++        }
++        if (!_nearby && s_expel.Contains(x, y) && family.IsLeader && _selectedName is not null &&
++            family.Members.Any(m => m.Name == _selectedName && family.CanRemove(m)))
++        {
++            if (Queue(egress, ClientFamilyAction.Remove, name: _selectedName))
++            {
++                ClearSelection();
+             }
+ 
+-            _confirmLeave = false;
+-            _rows.Clear();
++            return false;
++        }
++        if (!_nearby && s_quit.Contains(x, y) && family.CanLeave)
++        {
++            if (!_confirmLeave)
++            {
++                _confirmLeave = true;
++                _notice = "Click Quit again to confirm.";
++            }
++            else if (Queue(egress, ClientFamilyAction.Quit))
++            {
++                ClearSelection();
++            }
+         }
++        return false;
+     }
+ }
+diff --git a/Source/src/OpenConquer.Client/World/ClientFamilyState.cs b/Source/src/OpenConquer.Client/World/ClientFamilyState.cs
+index 9c2c6f6..ce42550 100644
+--- a/Source/src/OpenConquer.Client/World/ClientFamilyState.cs
++++ b/Source/src/OpenConquer.Client/World/ClientFamilyState.cs
+@@ -22,6 +22,26 @@ internal sealed class ClientFamilyState
+         get; private set;
+     }
+     internal string Name { get; private set; } = "";
++    internal byte Level
++    {
++        get; private set;
++    }
++    internal byte Tower
++    {
++        get; private set;
++    }
++    internal uint Funds
++    {
++        get; private set;
++    }
++    internal uint Donation
++    {
++        get; private set;
++    }
++    internal uint MemberCount
++    {
++        get; private set;
++    }
+     internal ushort Rank
+     {
+         get; private set;
+@@ -198,6 +218,11 @@ internal sealed class ClientFamilyState
+             Id = 0;
+             Name = "";
+             Rank = 0;
++            Level = 0;
++            Tower = 0;
++            Funds = 0;
++            Donation = 0;
++            MemberCount = 0;
+             Members = [];
+             // A no-family Info reply does not cancel a pending recruit offer.
+             // Quit is the explicit membership revocation event.
+@@ -212,6 +237,20 @@ internal sealed class ClientFamilyState
+         {
+             return false;
+         }
++        if (!uint.TryParse(fields[1], NumberStyles.None, CultureInfo.InvariantCulture, out uint countValue) || countValue > 12 ||
++            !uint.TryParse(fields[3], NumberStyles.None, CultureInfo.InvariantCulture, out uint funds) ||
++            !byte.TryParse(fields[4], NumberStyles.None, CultureInfo.InvariantCulture, out byte level) ||
++            !byte.TryParse(fields[7], NumberStyles.None, CultureInfo.InvariantCulture, out byte tower) ||
++            !uint.TryParse(fields[11], NumberStyles.None, CultureInfo.InvariantCulture, out uint donation))
++        {
++            return false;
++        }
++
++        MemberCount = countValue;
++        Funds = funds;
++        Level = level;
++        Tower = tower;
++        Donation = donation;
+         // An info update invalidates the previous roster until a new roster arrives.
+         Members = [];
+         Id = family;
+diff --git a/Source/src/OpenConquer.Client/World/WorldServicesView.cs b/Source/src/OpenConquer.Client/World/WorldServicesView.cs
+index b0bbe3a..b457492 100644
+--- a/Source/src/OpenConquer.Client/World/WorldServicesView.cs
++++ b/Source/src/OpenConquer.Client/World/WorldServicesView.cs
+@@ -543,7 +543,11 @@ internal sealed class WorldServicesView
+         {
+             if (!state.NpcDialogRequested && state.HeroAttributes.CurrentLife > 0)
+             {
+-                _familyView.Click(state, egress, x, y);
++                if (_familyView.Click(state, egress, x, y))
++                {
++                    _familyView.Reset();
++                    _panel = Panel.None;
++                }
+             }
+ 
+             return true;
+@@ -699,6 +703,10 @@ internal sealed class WorldServicesView
+                 hud.DrawNpcText(renderer, _chatNotice, 10, chatY + 20);
+             }
+         }
++        if (state.Friends.Offer is { } friendOffer)
++        {
++            hud.DrawChatText(renderer, $"Friend offer: {friendOffer.Name}. Whisper name, then Add.", 28, Math.Max(64, height - 300), 520);
++        }
+         if (_panel != Panel.Family && state.Family.Offer is not null)
+         {
+             hud.DrawChatText(renderer, "Clan offer received - open Organise.", 28, Math.Max(64, height - 280), 360);
+@@ -708,14 +716,14 @@ internal sealed class WorldServicesView
+         {
+             return;
+         }
+-        renderer.DrawSolidRectangle(20, 48, 380, 310, new SpriteColor(24, 20, 12, 245));
+-        hud.DrawNpcText(renderer, $"{_panel}   Esc / PgUp / PgDn", 28, 54);
+-        int y = 80;
+         if (_panel == Panel.Family)
+         {
+-            _familyView.Draw(renderer, hud, state);
++            _familyView.Draw(renderer, hud, state, height);
+             return;
+         }
++        renderer.DrawSolidRectangle(20, 48, 380, 310, new SpriteColor(24, 20, 12, 245));
++        hud.DrawNpcText(renderer, $"{_panel}   Esc / PgUp / PgDn", 28, 54);
++        int y = 80;
+         if (_panel == Panel.Stats)
+         {
+             WorldHeroAttributes a = state.HeroAttributes;
+diff --git a/Source/src/OpenConquer.Client/UI/Hud/Rendering/MainHudChatArtwork.cs b/Source/src/OpenConquer.Client/UI/Hud/Rendering/MainHudChatArtwork.cs
+index 939da00..847dd50 100644
+--- a/Source/src/OpenConquer.Client/UI/Hud/Rendering/MainHudChatArtwork.cs
++++ b/Source/src/OpenConquer.Client/UI/Hud/Rendering/MainHudChatArtwork.cs
+@@ -13,6 +13,8 @@ internal sealed class MainHudChatArtwork
+     internal Dictionary<string, RgbaImage> Images { get; } = new(StringComparer.Ordinal);
+     internal Dictionary<string, RgbaImage> PressedImages { get; } = new(StringComparer.Ordinal);
+     internal RgbaImage[][] EmotionFrames { get; private set; } = [];
++    internal Dictionary<string, RgbaImage> FamilyImages { get; } = new(StringComparer.Ordinal);
++    internal static readonly string[] FamilyNames = ["FamilyPubBG", "FamilyInfoBG", "MemberListBG", "NoFamilyBG", "DiploBG", "OrganiseBG", "FamilyBtnNormal", "FactionBtnEmboss", "FamilyInfoBtnNormal", "FamilyInfoBtnClick", "FamMembBtnNormal", "FamMembBtnClick", "FamilyDipBtnEmboss", "RecrMemBtnNormal", "RecrMemBtnEmboss", "ExpelBtnNormal", "ExpelBtnEmboss", "QuitFamBtnNormal", "QuitFamBtnEmboss", "DemiseBtnEmboss", "DonationBtnEmboss", "ApplyJoinBtnNormal", "EditPlaBtnEmboss", "Select1Pic"];
+ 
+     internal static Stream? OpenLocal(string name) =>
+         typeof(MainHudChatArtwork).Assembly.GetManifestResourceStream("ClassicEvolution.ChatHud." + name);
+@@ -85,6 +87,41 @@ internal sealed class MainHudChatArtwork
+             result.EmotionFrames = ChatEmotion.Load(source);
+         }
+ 
++        foreach (string name in FamilyNames)
++        {
++            string folder = name == "OrganiseBG" ? "Faction" : "Family";
++            try
++            {
++                using Stream? resource = OpenLocal("Family_" + name + ".dds");
++                RgbaImage image;
++                if (resource is not null)
++                {
++                    if (resource.Length is < 128 or > 300000)
++                    {
++                        throw new InvalidDataException("Invalid Family sprite length.");
++                    }
++                    byte[] bytes = new byte[checked((int)resource.Length)];
++                    resource.ReadExactly(bytes);
++                    image = DdsImageReader.Decode(bytes, allowLegacyMissingLinearSize: true);
++                }
++                else if (source is not null)
++                {
++                    image = DdsImageLoader.Load(source, $"data/interface/Style01/{folder}/{name}.dds", ContentLookupMode.LooseThenPackage, allowLegacyMissingLinearSize: true);
++                }
++                else
++                {
++                    continue;
++                }
++                if (image.Width is > 0 and <= 512 && image.Height is > 0 and <= 512)
++                {
++                    result.FamilyImages.Add(name, image);
++                }
++            }
++            catch (FileNotFoundException)
++            {
++                // Optional assets remain unavailable rather than manufacturing original artwork.
++            }
++        }
+         return result;
+     }
+ 
+@@ -96,6 +133,7 @@ internal sealed class MainHudChatArtworkRenderer : IDisposable
+     private readonly Dictionary<string, OpenGLTexture2D> _textures = new(StringComparer.Ordinal);
+     private readonly Dictionary<string, OpenGLTexture2D> _pressedTextures = new(StringComparer.Ordinal);
+     private readonly List<OpenGLTexture2D[]> _emotionFrames = [];
++    private readonly Dictionary<string, OpenGLTexture2D> _familyTextures = new(StringComparer.Ordinal);
+ 
+     internal MainHudChatArtworkRenderer(OpenGLGraphicsDevice device, MainHudChatArtwork artwork)
+     {
+@@ -110,6 +148,10 @@ internal sealed class MainHudChatArtworkRenderer : IDisposable
+             {
+                 _pressedTextures.Add(name, device.CreateTexture2D(image.Width, image.Height, image.Pixels.Span));
+             }
++            foreach ((string name, RgbaImage image) in artwork.FamilyImages)
++            {
++                _familyTextures.Add(name, device.CreateTexture2D(image.Width, image.Height, image.Pixels.Span));
++            }
+             foreach (RgbaImage[] images in artwork.EmotionFrames)
+             {
+                 OpenGLTexture2D[] frames = new OpenGLTexture2D[images.Length];
+@@ -194,6 +236,17 @@ internal sealed class MainHudChatArtworkRenderer : IDisposable
+         renderer.DrawSprite(texture, new SpriteSourceRectangle(0, 0, texture.Width, texture.Height), x, y, size, size);
+     }
+ 
++    internal bool DrawFamilySprite(OpenGLRenderer renderer, string name, int x, int y, int width, int height)
++    {
++        if (!_familyTextures.TryGetValue(name, out OpenGLTexture2D? texture) ||
++            width <= 0 || height <= 0 || width > texture.Width || height > texture.Height)
++        {
++            return false;
++        }
++        renderer.DrawSprite(texture, new SpriteSourceRectangle(0, 0, width, height), x, y, width, height);
++        return true;
++    }
++
+     public void Dispose()
+     {
+         foreach (OpenGLTexture2D texture in _textures.Values)
+@@ -214,5 +267,10 @@ internal sealed class MainHudChatArtworkRenderer : IDisposable
+             }
+         }
+         _emotionFrames.Clear();
++        foreach (OpenGLTexture2D texture in _familyTextures.Values)
++        {
++            texture.Dispose();
++        }
++        _familyTextures.Clear();
+     }
+ }
+diff --git a/Source/src/OpenConquer.Client/UI/Hud/Rendering/WorldHudRuntime.cs b/Source/src/OpenConquer.Client/UI/Hud/Rendering/WorldHudRuntime.cs
+index f559d67..5c3fd8a 100644
+--- a/Source/src/OpenConquer.Client/UI/Hud/Rendering/WorldHudRuntime.cs
++++ b/Source/src/OpenConquer.Client/UI/Hud/Rendering/WorldHudRuntime.cs
+@@ -115,6 +115,8 @@ internal sealed class WorldHudRuntime : IDisposable
+         }
+     }
+ 
++    internal bool DrawFamilySprite(OpenGLRenderer renderer, string name, int x, int y, int width, int height) =>
++        _resources.ChatArtwork.DrawFamilySprite(renderer, name, x, y, width, height);
+     internal bool HasChatArtwork => _resources.ChatArtwork.Available;
+     internal bool HasChatEmotions => _resources.ChatArtwork.HasEmotions;
+ 
+diff --git a/ChatFinalIntegratedRegression/Input/ChatSandboxGuest.ps1 b/ChatFinalIntegratedRegression/Input/ChatSandboxGuest.ps1
+index 6520692..a61c08c 100644
+--- a/ChatFinalIntegratedRegression/Input/ChatSandboxGuest.ps1
++++ b/ChatFinalIntegratedRegression/Input/ChatSandboxGuest.ps1
+@@ -350,6 +350,8 @@ INSERT INTO cq_family_attr (id,family_id,money,``rank``) VALUES (10000101,@fixtu
+     Invoke-ClientProbe
+     if ((Invoke-Sql "SELECT COUNT(*) FROM $schema.friend WHERE (userid=10000101 AND friend=10000102 AND friendname='ChatBob') OR (userid=10000102 AND friend=10000101 AND friendname='ChatAlice')") -ne '2') { throw 'Canonical pair missing' }
+     Report 'PASS exactly two canonical persisted friendship rows'
++    if ((Invoke-Sql "SELECT COUNT(*) FROM $schema.cq_family_attr WHERE id=10000102") -ne '0' -or (Invoke-Sql "SELECT COUNT(*) FROM $schema.cq_family WHERE name='FixtureFamily' AND leader_id=10000101 AND del_flag=0") -ne '1') { throw 'Family persisted state mismatch' }
++    Report 'PASS original Family Expel persisted and leader unchanged'
+     Stop-ReviewedRealm
+     Stop-Database
+     Start-Database $true
+diff --git a/Start-ChatFinalIntegratedSandbox.ps1 b/Start-ChatFinalIntegratedSandbox.ps1
+index b2d8af9..b8a8377 100644
+--- a/Start-ChatFinalIntegratedSandbox.ps1
++++ b/Start-ChatFinalIntegratedSandbox.ps1
+@@ -1,7 +1,7 @@
+ $ErrorActionPreference = 'Stop'
+ $base = $PSScriptRoot
+ $repo = Split-Path -Parent $base
+-$workspace = Join-Path $base 'ChatAddFriendRegression'
++$workspace = Join-Path $base 'ChatFinalIntegratedRegression'
+ $inputRoot = Join-Path $workspace 'Input'
+ $seedRoot = Join-Path $workspace 'Seed'
+ $catalogRoot = Join-Path $workspace 'Catalog'
+diff --git a/ChatFinalIntegratedProbe/Program.cs b/ChatFinalIntegratedProbe/Program.cs
+new file mode 100644
+index 0000000..2067523
+--- /dev/null
++++ b/ChatFinalIntegratedProbe/Program.cs
+@@ -0,0 +1,290 @@
++using OpenConquer.Client.UI.Hud.Rendering;
++using OpenConquer.Client.World;
++using OpenConquer.Client.UI.Hud.ActionButtons;
++using OpenConquer.Rendering.OpenGL;
++using OpenConquer.Platform.Geometry;
++using System.Net.NetworkInformation;
++using System.Net.Sockets;
++using OpenConquer.Client.Startup.Catalog;
++using OpenConquer.Client.Startup.LoginFlow;
++using OpenConquer.Client.UI.Login;
++using OpenConquer.Client.UI.Login.Account;
++using OpenConquer.Client.UI.Login.Controls;
++using OpenConquer.Client.UI.Login.Credentials;
++using OpenConquer.Client.UI.Login.Stage;
++using OpenConquer.Client.UI.Login.Status;
++using OpenConquer.Content;
++using OpenConquer.Content.Login;
++using OpenConquer.Platform.Windowing.Desktop;
++using OpenConquer.Rendering.Presentation;
++
++int checks = 0;
++void Check(bool ok, string label)
++{
++    if (!ok) throw new InvalidOperationException(label);
++    Console.WriteLine("PASS " + label);
++    checks++;
++}
++try
++{
++    Check(args.Length is 2 or 3 && !NetworkInterface.GetAllNetworkInterfaces()
++        .Where(nic => nic.NetworkInterfaceType != NetworkInterfaceType.Loopback)
++        .SelectMany(nic => nic.GetIPProperties().UnicastAddresses)
++        .Any(a => a.Address.AddressFamily == AddressFamily.InterNetwork), "network-disabled guest");
++    string contentRoot = args[1];
++    var authority = LoginCatalogAuthority.LoadEmbedded() ?? throw new InvalidOperationException("Missing embedded authority");
++    var catalog = SignedLoginCatalog.Read(File.ReadAllBytes(Path.Combine(args[0], "realms.json")),
++        File.ReadAllBytes(Path.Combine(args[0], "realms.sig")), authority, DateTimeOffset.UtcNow)
++        ?? throw new InvalidOperationException("Signed catalog rejected");
++    var content = PackagedClientContentSource.Open(contentRoot);
++    var errors = LoginErrorMessages.Load(content, LoginErrorEncoding.ForCurrentHost());
++    var layout = LoginStageLayout.Create(new LogicalRenderSize(1024, 768));
++    using var screen = new LoginScreen(layout, new LoginAccountHistory(Path.Combine(Path.GetTempPath(), "CCE-LoginRetryFixture")), "5517", _ => { });
++    await using var attempts = new LoginAttemptCoordinator(contentRoot, content: content);
++    screen.Selection.ReplaceCatalog(catalog.View);
++    Check(screen.Selection.SelectRegionSlot(catalog.View.Regions.ToList().FindIndex(r => r.Id == "local")) &&
++        screen.Selection.SelectedRegion is { } region &&
++        screen.Selection.SelectServerSlot(region.Servers.ToList().FindIndex(s => s.Id == "albetros")),
++        "signed realm selected");
++    for (int i = 0; i < 200 && screen.IsOpeningPlaying; i++) screen.Advance(TimeSpan.FromMilliseconds(250));
++    Check(!screen.IsOpeningPlaying, "login opening completed");
++    Check(screen.Credentials.ReplaceAccount("ChatFixtureA"), "sandbox identity selected");
++
++    var field = LoginCredentialLayout.Create(layout).PasswordField;
++    screen.PointerPressed(true, field.X+3, field.Y+3, false);
++    screen.PointerReleased(true, field.X+3, field.Y+3);
++    string credential = Environment.GetEnvironmentVariable("CCE_CHAT_FIXTURE_PASSWORD") ?? throw new InvalidOperationException("Fixture credential missing");
++    foreach (char c in credential) screen.TextEntered(c);
++    var loading = new LoginLoadingSequence();
++    bool started = false;
++    screen.LoginRequested += () =>
++    {
++        screen.BeginLoading(); loading.Start();
++        for (int i=0;i<20&&!loading.ReadyForAuthentication;i++) loading.Advance(TimeSpan.FromMilliseconds(100));
++        screen.DispatchPendingLogin();
++        started = attempts.TryStart(screen, catalog);
++    };
++    screen.KeyPressed(new DesktopKeyEvent(DesktopKey.Enter, DesktopKeyModifiers.None, false), () => null, _ => {});
++    Check(started,"actual login UI submits fixture");
++    using (var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(25)))
++    {
++        while (attempts.Status != LoginAttemptStatus.CharacterReceived)
++        {
++            attempts.Update(catalog);
++            screen.ApplyFeedback(attempts.Feedback,errors);
++            await Task.Delay(25,timeout.Token);
++        }
++    }
++    Check(attempts.TryTakeAdmittedWorld(out var game,out var entry) && game != null && entry != null,"authenticated world admitted");
++    if (game is null || entry is null) throw new InvalidOperationException("missing world");
++    Check(entry.Character.EntityId==10000101 && entry.MapId==1002,"Twin City fixture identity");
++    bool restarted = args.Length == 3 && args[2] == "--after-restart";
++    using var peerScreen = new LoginScreen(layout,new LoginAccountHistory(Path.Combine(Path.GetTempPath(),"CCE-AddFriendPeer")),"5517",_=>{});
++    await using var peerAttempts = new LoginAttemptCoordinator(contentRoot,content:content);
++    OpenConquer.Networking.Game.Handshake.GameServerHandshakeSession? peerGame = null;
++    if (!restarted)
++    {
++        peerScreen.Selection.ReplaceCatalog(catalog.View);
++        Check(peerScreen.Selection.SelectRegionSlot(catalog.View.Regions.ToList().FindIndex(r=>r.Id=="local")) &&
++            peerScreen.Selection.SelectedRegion is {} pr &&
++            peerScreen.Selection.SelectServerSlot(pr.Servers.ToList().FindIndex(s=>s.Id=="albetros")), "peer signed realm selected");
++        for(int i=0;i<200 && peerScreen.IsOpeningPlaying;i++) peerScreen.Advance(TimeSpan.FromMilliseconds(250));
++        Check(peerScreen.Credentials.ReplaceAccount("ChatFixtureB"),"peer fixture identity selected");
++        peerScreen.PointerPressed(true,field.X+3,field.Y+3,false);
++        peerScreen.PointerReleased(true,field.X+3,field.Y+3);
++        foreach(char c in credential) peerScreen.TextEntered(c);
++        var peerLoading=new LoginLoadingSequence();
++        bool peerStarted=false;
++        peerScreen.LoginRequested+=()=>
++        {
++            peerScreen.BeginLoading();peerLoading.Start();
++            for(int i=0;i<20&&!peerLoading.ReadyForAuthentication;i++)peerLoading.Advance(TimeSpan.FromMilliseconds(100));
++            peerScreen.DispatchPendingLogin();peerStarted=peerAttempts.TryStart(peerScreen,catalog);
++        };
++        peerScreen.KeyPressed(new DesktopKeyEvent(DesktopKey.Enter,DesktopKeyModifiers.None,false),()=>null,_=>{});
++        Check(peerStarted,"peer authentication submitted");
++        using var pt=new CancellationTokenSource(TimeSpan.FromSeconds(25));
++        while(peerAttempts.Status!=LoginAttemptStatus.CharacterReceived)
++        {
++            peerAttempts.Update(catalog);peerScreen.ApplyFeedback(peerAttempts.Feedback,errors);
++            await Task.Delay(25,pt.Token);
++        }
++        if(!peerAttempts.TryTakeAdmittedWorld(out peerGame,out var peerEntry)||peerGame is null||peerEntry is null)
++            throw new InvalidOperationException("Peer world missing");
++        Check(peerEntry.Character.EntityId==10000102&&peerEntry.MapId==1002,"peer authenticated in Twin City");
++    }
++    await using var peerLease=peerGame;
++    using var peerStop=new CancellationTokenSource();
++    var peerState=new ClientFriendState();
++    var receivedOffer=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
++    var receivedFriend=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
++    Task peerReader = peerGame is null ? Task.CompletedTask : Task.Run(async () =>
++    {
++        try
++        {
++            while(!peerStop.IsCancellationRequested)
++            {
++                using var frame=await peerGame.ReadWorldFrameAsync(peerStop.Token);
++                if(frame is null) throw new EndOfStreamException();
++                if(frame.PacketType!=1019)continue;
++                byte[] body=frame.Packet.ToArray();
++                if(!peerState.Apply(body,10000102))throw new InvalidDataException("Invalid friend reply");
++                if(body[8]==10 && peerState.Offer is {Id:10000101,Name:"ChatAlice"})
++                {
++                    receivedOffer.TrySetResult();
++                    await peerGame.SendWorldGameplayAsync(ClientFriendState.Request(10000101,"ForgedName"),peerStop.Token);
++                }
++                if(peerState.Friends.Any(f=>f.Id==10000101&&f.Name=="ChatAlice"))receivedFriend.TrySetResult();
++            }
++        }
++        catch(OperationCanceledException) when(peerStop.IsCancellationRequested){}
++        catch(Exception e){receivedOffer.TrySetException(e);receivedFriend.TrySetException(e);}
++    });
++    var originalArtwork = MainHudChatArtwork.Load(null!);
++    Check(originalArtwork.FamilyImages.Count == MainHudChatArtwork.FamilyNames.Length, "all original Family assets decoded");
++    Check(FamilyPanelView.OriginY(600)==50 && FamilyPanelView.OriginY(768)==150 &&
++        FamilyPanelView.FamilyButton(600)==new ChatHudRect(684,493,62,20) &&
++        FamilyPanelView.FamilyButton(768)==new ChatHudRect(694,658,62,20),
++        "original GUI.ini and GUI800X600.ini geometry");
++    bool unsupported = false;
++    try { _=ClientFamilyState.Request((ClientFamilyAction)21); } catch(ArgumentException){ unsupported=true; }
++    Check(unsupported,"action 21 explicitly refused; reference handler empty");
++    using var window = new DesktopWindow(new PixelSize(1024,768),DesktopWindowMode.Fixed,TimeSpan.FromMilliseconds(33));
++    var clock=System.Diagnostics.Stopwatch.StartNew();
++    var client=new ClientWorld(game,entry,content,new LogicalRenderSize(1024,768),()=>{},0,0,TimeProvider.System);
++    OpenGLGraphicsDevice? device=null;
++    OpenGLRenderer? fallback=null;
++    Exception? failure=null;
++    int phase=0, frames=0;
++    T Read<T>(string name) where T:class => (T)(typeof(ClientWorld).GetField(name,System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)?.GetValue(client) ?? throw new InvalidOperationException("Missing "+name));
++    window.OpenGLContextReady += context =>
++    {
++        device=new OpenGLGraphicsDevice(context.GetProcAddress);
++        var fb=window.FramebufferSize;
++        fallback=device.CreateRenderer(new LogicalRenderSize(1024,768),fb.Width,fb.Height);
++        Console.WriteLine("PASS real GL context initialized");
++    };
++    window.OpenGLContextReleasing += () => { client.ReleaseGraphics();fallback?.Dispose();device?.Dispose(); };
++    window.Rendering += _ =>
++    {
++        try
++        {
++            if(clock.Elapsed.TotalSeconds>75) throw new TimeoutException("world phase "+phase+" presentable="+client.IsPresentable);
++            if(!client.IsActive) throw new InvalidOperationException("world closed before phase "+phase);
++            client.DrainIngress((uint)clock.ElapsedMilliseconds);
++            client.CompleteLoad();
++            client.RefreshAppearance(device);
++            if(!client.IsPresentable)
++            {
++                client.PrepareFirstTextures(window,device!,fallback!);
++                return;
++            }
++            var renderer=client.GetRenderer(window,device,fallback!);
++            client.PrepareFrame(device!,renderer);
++            renderer.BeginFrame();client.DrawFrame(renderer,window);renderer.EndFrame();
++            frames++;
++            var state=Read<WorldInboundState>("_inbound");
++            var services=Read<WorldServicesView>("_services");
++            void Click(int x,int y)
++            {
++                var v=renderer.Viewport;
++                var pt=new PixelPoint(v.OffsetX+(int)((x+0.5)*v.ScaleX), v.HostHeight-v.OffsetY-(int)((v.LogicalHeight-y-0.5)*v.ScaleY)-1);
++                client.HandlePointerMoved(pt);client.HandlePointerPressed(pt);client.HandlePointerReleased(pt);
++            }
++            if(phase==0)
++            {
++                Check(frames>0 && client.HasScene,"actual ClientWorld rendered");
++                phase=1;
++            }
++            if(phase==1 && restarted && state.Friends.Friends.Any(f=>f.Id==10000102&&f.Name=="ChatBob"))
++            {
++                Check(true,"persisted friendship rehydrated after realm and MySQL restart");
++                phase=3;
++            }
++            if(phase==1 && !restarted && state.RemoteRoles.Contains(10000102))
++            {
++                Check(!state.Friends.Friends.Any(f=>f.Id==10000102),"no preexisting friendship");
++                int top=ChatHudLayout.OriginY(768),left=ChatHudLayout.OriginX;
++                var mode=ChatHudLayout.Mode;
++                Click(left+mode.X+4,top+mode.Y+4);
++                var menu=ChatHudLayout.Menu(8);
++                Click(left+menu.X+5,top+menu.Y+ChatHudLayout.MenuRowHeight+5);
++                foreach(char c in "ChatBob")client.HandleTextEntered(c);
++                Check(services.Recipient=="ChatBob","Whisper recipient selected through actual HUD input");
++                var add=ChatHudLayout.AddRecipient;
++                Click(left+add.X+4,top+add.Y+4);
++                phase=2;
++            }
++            else if(phase==2 && receivedOffer.Task.IsCompleted && receivedFriend.Task.IsCompleted &&
++                state.Friends.Friends.Any(f=>f.Id==10000102&&f.Name=="ChatBob"))
++            {
++                receivedOffer.Task.GetAwaiter().GetResult();
++                receivedFriend.Task.GetAwaiter().GetResult();
++                Check(true,"Add Friend graphical request reached authenticated peer with canonical sender");
++                Check(true,"reciprocal action 10 committed and both clients received canonical friendship");
++                phase=3;
++            }
++            else if(phase==3)
++            {
++                var bounds=MainHudActionButtonLayout.Create(new LogicalRenderSize(1024,768)).GetBounds(MainHudActionButtonId.Main3OrganiseBtn);
++                Click(bounds.X+10,bounds.Y+10);
++                Check(services.IsModalPanelOpen,"original Organise opens modal");
++                phase=4;
++            }
++            else if(phase==4)
++            {
++                var b=FamilyPanelView.FamilyButton(768);
++                Click(b.X+5,b.Y+5);
++                phase=5;
++            }
++            else if(phase==5 && state.Family.IsLeader && state.Family.Members.Count==(restarted?1:2))
++            {
++                Check(state.Family.Name=="FixtureFamily" && state.Family.Level==1 && state.Family.MemberCount==(restarted?1u:2u),"original Family Info state from authenticated server");
++                Click(150,FamilyPanelView.OriginY(768)+380);
++                phase=6;
++            }
++            else if(phase==6 && state.Family.IsLeader && state.Family.Members.Count==(restarted?1:2))
++            {
++                if(restarted)
++                {
++                    Check(state.Family.Members[0].Name=="ChatAlice","Family kick remains persisted after restart");
++                    Click(365,FamilyPanelView.OriginY(768)+10);
++                    Check(!services.IsModalPanelOpen,"original Close button closes modal");
++                    phase=9;window.RequestClose();
++                }
++                else
++                {
++                    Check(state.Family.Members.Any(m=>m.Name=="ChatBob"&&m.Rank==10),"original Members tab has real roster");
++                    Click(45,FamilyPanelView.OriginY(768)+355); // disabled transfer button
++                    Check(state.Family.IsLeader && state.Family.Members.Count==2,"unsupported transfer UI leaves membership unchanged");
++                    Click(30,FamilyPanelView.OriginY(768)+168+24+5);
++                    phase=7;
++                }
++            }
++            else if(phase==7)
++            {
++                Click(90,FamilyPanelView.OriginY(768)+354);
++                phase=8;
++            }
++            else if(phase==8 && state.Family.IsLeader && state.Family.Members.Count==1)
++            {
++                Check(state.Family.Members[0].Name=="ChatAlice","original Expel control removed selected member");
++                Click(365,FamilyPanelView.OriginY(768)+10);
++                Check(!services.IsModalPanelOpen,"original Close button closes modal");
++                phase=9;window.RequestClose();
++            }
++        }
++        catch(Exception e){failure=e;window.RequestClose();}
++    };
++    try {window.Run();}
++    finally {await client.DisposeAsync();peerStop.Cancel();await peerReader;}
++    if(failure!=null) throw failure;
++    Check(phase==9,"authenticated graphical scenario completed");
++    Console.WriteLine($"FINAL CHAT GRAPHICAL TOTAL {checks} PASS");
++    return 0;
++}
++catch(Exception e)
++{
++    Console.Error.WriteLine("GRAPHICAL FAIL "+e.GetType().Name+": "+e.Message);
++    return 1;
++}
+diff --git a/ChatFinalIntegratedProbe/ChatFinalIntegratedProbe.csproj b/ChatFinalIntegratedProbe/ChatFinalIntegratedProbe.csproj
+new file mode 100644
+index 0000000..ae56943
+--- /dev/null
++++ b/ChatFinalIntegratedProbe/ChatFinalIntegratedProbe.csproj
+@@ -0,0 +1,18 @@
++<Project Sdk="Microsoft.NET.Sdk">
++  <PropertyGroup>
++    <OutputType>Exe</OutputType>
++    <TargetFramework>net10.0</TargetFramework>
++    <AssemblyName>OpenConquer.Client.Tests</AssemblyName>
++    <ImplicitUsings>enable</ImplicitUsings>
++    <Nullable>enable</Nullable>
++    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
++  </PropertyGroup>
++  <ItemGroup>
++    <Reference Include="OpenConquer.Client"><HintPath>../Candidate-ChatFamilyOriginalLayoutFinal/OpenConquer.Client.dll</HintPath></Reference>
++    <Reference Include="OpenConquer.Networking"><HintPath>../Candidate-ChatFamilyOriginalLayoutFinal/OpenConquer.Networking.dll</HintPath></Reference>
++    <Reference Include="OpenConquer.Content"><HintPath>../Candidate-ChatFamilyOriginalLayoutFinal/OpenConquer.Content.dll</HintPath></Reference>
++    <Reference Include="OpenConquer.Platform"><HintPath>../Candidate-ChatFamilyOriginalLayoutFinal/OpenConquer.Platform.dll</HintPath></Reference>
++    <Reference Include="OpenConquer.Rendering"><HintPath>../Candidate-ChatFamilyOriginalLayoutFinal/OpenConquer.Rendering.dll</HintPath></Reference>
++  </ItemGroup>
++</Project>
++
