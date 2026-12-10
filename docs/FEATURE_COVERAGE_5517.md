@@ -20,6 +20,20 @@ D-074–D-103 define the current selected architecture, gameplay, economy, event
 | Guild totems, arsenal, mentor/social | APPROVED without Potency-based combat advantage | D-094 |
 | Other previously listed additional mechanics | APPROVED scope, exact behavior/compatibility and limits to be verified | Owner prior scope approval; D-074–D-103 |
 
+## Additional Owner decisions D-104–D-133 (checklist II)
+
+Owner checklist II (31–60) is confirmed in full, D-104–D-133. The selected database is the existing Albetros MySQL-compatible provider; modernize its item owner and retain compatible Item UIDs. D-044–D-053 are historical proposals, superseded as a mandatory PostgreSQL/kernel package, not approved wholesale. Reuse provider-neutral invariants only where verified and appropriate. D-054 character/city ownership is confirmed under D-107; its detailed lease design is delegated technical work, not evidence of implementation. The exact eight-stage cap/Reborn table is confirmed under D-111/D-112; mandatory readiness gates D-114 and explicit Owner activation D-083 remain. No Stage activation, schema migration, public deployment or numeric balance change authorized by this documentation checkpoint. D-133 delegates technical design within the approved scope; no new gameplay rules, destructive migration or public exposure without separate approval.
+
+- CE-05-01/03/06/07/08/13: retain compatible UIDs, authoritative atomic item owner, full-inventory loot rejection, persistent earned Reward Claims, verified Classic trade/loot rules, per-character per-city warehouses, composition overflow and bind/unequip constraints (D-104–D-110/D-117–D-119).
+- CE-03-04/CE-10-02: eight approved Stage caps and Reborn availability, permanent global progression with seasonal scores only reset, mandatory readiness and Owner activation, catch-up and staged original content bundles subject to separate approval (D-111–D-116).
+- CE-05-09/12 and CE-08-07: stage-gated refinery family with approved limited effects; Lottery/Poker earned-only currency, no cash-out, audited RNG and entry/reward budgets (D-120/D-128).
+- CE-10-05: account-wide 30-day VIP, one shared daily wallet, no rollover, stop on full inventory/disconnect/death/disallowed map, preserve unused time/no banking (D-122–D-125).
+- CE-08-08/CE-07-05/CE-10-08: legitimate event participants with distinct public IPs, manual review without bypass, approved social/subclass effects only; manual community reward approval (D-127/D-129/D-130).
+- CE-11 and CE-12: manual multi-account play with limits, daily full/three-hour supported incremental backups, PITR/encrypted offsite/restore drills, privacy-safe telemetry and two daily Test Server runs; exact engineering choices delegated with evidence (D-126/D-131–D-133).
+- Economy simulation cohorts: 5–10 / 10–20 / 20–35 hours/week as test inputs; rates, fees, thresholds, reward amounts, VIP minutes/prices remain pending evidence and approval (D-121).
+
+No acceptance status changed. The 94-row register still requires reconciliation and live qualification.
+
 ## Evidence checked this turn
 
 - Current FULL-GAME-INTEGRATION.md, PROJECT_SPEC.md, DECISIONS.md, SOURCE_INVENTORY.md in ambarche/ConquerOnlineGPT.
@@ -51,7 +65,7 @@ UNASSESSED per-feature means this new granular row has not yet been independentl
 | CE-03-01 | Character and progression | Six final classes, Taoist Water/Fire branch at level 40, class advancement and promotions | Classic baseline plus confirmed overrides | UNASSESSED per-feature |
 | CE-03-02 | Character and progression | Level/experience, attribute allocation, derived stats, HP/MP/stamina/XP skills | Classic baseline plus confirmed overrides | UNASSESSED per-feature |
 | CE-03-03 | Character and progression | Class skills, prerequisites, learning, leveling, forgetting and weapon proficiency | Classic baseline plus confirmed overrides | UNASSESSED per-feature |
-| CE-03-04 | Character and progression | Two Reborns, eligibility, class combinations, inherited skills and approved reset behavior | Classic baseline plus confirmed overrides | UNASSESSED per-feature |
+| CE-03-04 | Character and progression | Two Reborns, stage-gated availability D-111/D-112, individual eligibility, class combinations, inherited skills and verified reset behavior | Classic baseline plus confirmed overrides | UNASSESSED per-feature |
 | CE-03-05 | Character and progression | Training grounds, training dummies, offline training and bonuses (version/policy qualification) | Classic baseline plus confirmed overrides | UNASSESSED per-feature |
 | CE-03-06 | Character and progression | Character appearance, gender/body, hair, garments, transformation, emotes and poses | Classic baseline plus confirmed overrides | UNASSESSED per-feature |
 | CE-03-07 | Character and progression | Titles, achievements, records and ranking presentation | Classic baseline plus confirmed overrides | UNASSESSED per-feature |
@@ -66,17 +80,17 @@ UNASSESSED per-feature means this new granular row has not yet been independentl
 | CE-04-08 | Combat and lifecycle | Combat animations, skill effects, damage feedback, sound and authoritative correction | Classic baseline | UNASSESSED per-feature |
 | CE-05-01 | Items and economy | Inventory slots, capacity, item identities, stack/split/combine, durability, ownership and bound/locked state | Classic baseline plus confirmed overrides | UNASSESSED per-feature |
 | CE-05-02 | Items and economy | Equipment, alternate gear, accessories, garments, slots, requirements, equip/unequip | Classic baseline plus confirmed overrides | UNASSESSED per-feature |
-| CE-05-03 | Items and economy | Ground drops, currency/item loot, pickup, ownership windows, despawn and disconnect handling | Classic baseline plus confirmed overrides | UNASSESSED per-feature |
+| CE-05-03 | Items and economy | Ground drops, currency/item loot, verified Classic ownership timers, full-inventory pickup rejection, despawn and disconnect handling (D-108/D-110) | Classic baseline plus confirmed overrides | UNASSESSED per-feature |
 | CE-05-04 | Items and economy | Consumables, potions, scrolls, ammunition, item use and effects | Classic baseline plus confirmed overrides | UNASSESSED per-feature |
 | CE-05-05 | Items and economy | NPC shops, buying/selling, repairs, price/currency checks and shop inventory | Classic baseline plus confirmed overrides | UNASSESSED per-feature |
-| CE-05-06 | Items and economy | Player trade, confirmation, cancel, disconnect recovery, market, booth and vending | Classic baseline plus confirmed overrides | UNASSESSED per-feature |
-| CE-05-07 | Items and economy | City-specific warehouses and money banking, manual deposits/withdrawals, VIP bank selection | Classic baseline plus confirmed overrides | UNASSESSED per-feature |
+| CE-05-06 | Items and economy | Classic player trade, double confirmation, atomic settlement/escrow where needed, cancel/disconnect recovery, market, booth and vending (D-109) | Classic baseline plus confirmed overrides | UNASSESSED per-feature |
+| CE-05-07 | Items and economy | Character-owned per-city warehouses and money banking, manual deposits/withdrawals, VIP bank selection (D-107) | Classic baseline plus confirmed overrides | UNASSESSED per-feature |
 | CE-05-08 | Items and economy | Item quality, sockets, gems, enchantment, blessed/Minus, composition, Plus Stones, persistent progress | Classic baseline plus confirmed overrides | UNASSESSED per-feature |
 | CE-05-09 | Items and economy | Upgrade, identification, repair, item locking; approved purification/refinery/quenching/solidification without unapproved permanent power (D-085) | Classic baseline plus confirmed overrides | UNASSESSED per-feature |
 | CE-05-10 | Items and economy | Meteor/DragonBall scroll conversion, exact 10:1 ratios, Market NPC and VIP access | Classic baseline plus confirmed overrides | UNASSESSED per-feature |
 | CE-05-11 | Items and economy | Silver, CP, Meteors, DragonBalls, gems, event currencies and economy sinks | Classic baseline plus confirmed overrides | UNASSESSED per-feature |
 | CE-05-12 | Items and economy | Lottery, server-owned eligibility/odds/costs/rewards and approved economy budget | Classic baseline plus confirmed overrides | UNASSESSED per-feature |
-| CE-05-13 | Items and economy | Atomic/idempotent item and currency transactions, audit, ownership transfer and persistence | Classic baseline plus confirmed overrides | UNASSESSED per-feature |
+| CE-05-13 | Items and economy | Albetros atomic/idempotent item and currency transactions, compatible Item UIDs, durable operation IDs, audit, ownership transfer, persistence and earned Reward Claims (D-104–D-108) | Classic baseline plus confirmed overrides | UNASSESSED per-feature |
 | CE-06-01 | NPCs, monsters and content | All applicable NPC identities, models, locations, scripts, conditions, dialogues and options | Classic baseline | UNASSESSED per-feature |
 | CE-06-02 | NPCs, monsters and content | Quest/task chains, requirements, progress, rewards, repeatability, quest jars and promotions | Classic baseline | UNASSESSED per-feature |
 | CE-06-03 | NPCs, monsters and content | All applicable monster types, spawn generators, bosses, AI, aggro, pathing and respawn | Classic baseline | UNASSESSED per-feature |
@@ -109,7 +123,7 @@ UNASSESSED per-feature means this new granular row has not yet been independentl
 | CE-10-02 | Evolution-specific rules | Stage progression and community readiness; initial +9/-5 envelope, later gradual +12/-7 absolute cap | Confirmed product requirements; exact balance values remain under review | UNASSESSED per-feature |
 | CE-10-03 | Evolution-specific rules | Legal Minus 0/-1/-3/-5/-7; source eligibility, weapons-only hunting -3/-5 and gem-only -7 | Confirmed product requirements; exact balance values remain under review | UNASSESSED per-feature |
 | CE-10-04 | Evolution-specific rules | Plus Stones only from approved events, persistent composition progress and compatible donors | Confirmed product requirements; exact balance values remain under review | UNASSESSED per-feature |
-| CE-10-05 | Evolution-specific rules | VIP1–3, server-authorized Auto Hunt, tier-based daily time wallet; 90% drop test input only, final rate after simulation; normal manual hunting rates (D-087–D-089) | Confirmed product requirements; exact balance values remain under review | UNASSESSED per-feature |
+| CE-10-05 | Evolution-specific rules | Account-wide 30-day VIP1–3, server-authorized Auto Hunt, shared tier-based daily time wallet/no rollover and stop conditions D-122–D-125; 90% drop test input only, final rate after simulation; normal manual hunting rates (D-087–D-089) | Confirmed product requirements; exact balance values remain under review | UNASSESSED per-feature |
 | CE-10-06 | Evolution-specific rules | Play-to-win monetization, no direct real-money combat power, no routine wipes, durable progression | Confirmed product requirements; exact balance values remain under review | UNASSESSED per-feature |
 | CE-10-07 | Evolution-specific rules | Class balance, EXP/hour, monsters/minute, drops/income, rebirth and economy simulation | Confirmed product requirements; exact balance values remain under review | UNASSESSED per-feature |
 | CE-10-08 | Evolution-specific rules | Community suggestions/bug reports, manual verified rewards, approved English FAQ AI NPC Guide | Confirmed product requirements; exact balance values remain under review | UNASSESSED per-feature |
