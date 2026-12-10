@@ -1,0 +1,246 @@
+diff --git a/ChatAuthenticatedGraphicalRegression/Input/ChatSandboxGuest.ps1 b/ChatAuthenticatedGraphicalRegression/Input/ChatSandboxGuest.ps1
+index 2e01e18..5105e79 100644
+--- a/ChatAuthenticatedGraphicalRegression/Input/ChatSandboxGuest.ps1
++++ b/ChatAuthenticatedGraphicalRegression/Input/ChatSandboxGuest.ps1
+@@ -226,9 +226,9 @@ function Stop-ReviewedRealm {
+ }
+ 
+ function Invoke-ClientProbe([switch]$AfterRestart) {
+-    $probe = "$inputRoot\RetryProbe\OpenConquer.Client.Tests.dll"
++    $probe = "$inputRoot\GraphicalProbe\OpenConquer.Client.Tests.dll"
+     if (!(Test-Path -LiteralPath $probe)) { throw 'Authenticated sandbox probe is missing.' }
+-    $clientArgs = @($probe, 'C:\ChatCatalog', 'C:\ChatContent')
++    $clientArgs = @('exec', '--runtimeconfig', "$inputRoot\GraphicalRuntime\OpenConquer.Client.runtimeconfig.json", '--depsfile', "$inputRoot\GraphicalRuntime\OpenConquer.Client.deps.json", "$inputRoot\GraphicalRuntime\OpenConquer.Client.Tests.dll", 'C:\ChatCatalog', 'C:\ChatContent')
+     if ($AfterRestart) { $clientArgs += '--after-restart' }
+     $env:CCE_CHAT_FIXTURE_PASSWORD = $script:loginSecret
+     $old = $ErrorActionPreference
+@@ -331,11 +331,20 @@ WHERE NOT EXISTS (SELECT 1 FROM npcs WHERE UID=1211);
+     if ((Invoke-Sql "SELECT COUNT(*) FROM $schema.npcs WHERE UID=1211 AND ID=1211 AND Map=1002 AND X=406 AND Y=390 AND Mesh=9351 AND Flag=2") -ne '1') {
+         throw 'Existing sandbox ClanOfficer row differs from the verified fixture mapping.'
+     }
++    $null = Invoke-Sql @"
++USE $schema;
++INSERT INTO cq_family (name,leader_id,leader_name,money,level) VALUES ('FixtureFamily',10000101,'ChatAlice',250000,1);
++SET @fixture_family=LAST_INSERT_ID();
++INSERT INTO cq_family_attr (id,family_id,money,``rank``) VALUES (10000101,@fixture_family,250000,100),(10000102,@fixture_family,0,10);
++"@
++    Report 'PASS sandbox-only seeded Family roster'
+     Report 'PASS sandbox-only account provisioning and ClanOfficer binding'
+     Stop-Database
+     Start-Database $true
+     Start-ReviewedRealm
+     Invoke-ClientProbe
++    if ((Invoke-Sql "SELECT COUNT(*) FROM $schema.cq_family_attr WHERE id=10000102") -ne '0') { throw 'Graphical kick did not persist' }
++    Report 'PASS graphical kick persisted in isolated DB'
+     Stop-ReviewedRealm
+ } catch {
+     $failure = $true
+diff --git a/Start-ChatAuthenticatedGraphicalSandbox.ps1 b/Start-ChatAuthenticatedGraphicalSandbox.ps1
+index fc4e881..21a70ab 100644
+--- a/Start-ChatAuthenticatedGraphicalSandbox.ps1
++++ b/Start-ChatAuthenticatedGraphicalSandbox.ps1
+@@ -1,7 +1,7 @@
+ $ErrorActionPreference = 'Stop'
+ $base = $PSScriptRoot
+ $repo = Split-Path -Parent $base
+-$workspace = Join-Path $base 'ChatLoginRetryRegression'
++$workspace = Join-Path $base 'ChatAuthenticatedGraphicalRegression'
+ $inputRoot = Join-Path $workspace 'Input'
+ $seedRoot = Join-Path $workspace 'Seed'
+ $catalogRoot = Join-Path $workspace 'Catalog'
+@@ -60,7 +60,7 @@ $folders = @(
+ ) -join [Environment]::NewLine
+ $config = @"
+ <Configuration>
+-  <vGPU>Disable</vGPU>
++  <vGPU>Enable</vGPU>
+   <Networking>Disable</Networking>
+   <ClipboardRedirection>Disable</ClipboardRedirection>
+   <MappedFolders>
+diff --git a/ChatAuthenticatedGraphicalProbe/Program.cs b/ChatAuthenticatedGraphicalProbe/Program.cs
+new file mode 100644
+index 0000000..970d2ec
+--- /dev/null
++++ b/ChatAuthenticatedGraphicalProbe/Program.cs
+@@ -0,0 +1,158 @@
++using OpenConquer.Client.World;
++using OpenConquer.Client.UI.Hud.ActionButtons;
++using OpenConquer.Rendering.OpenGL;
++using OpenConquer.Platform.Geometry;
++using System.Net.NetworkInformation;
++using System.Net.Sockets;
++using OpenConquer.Client.Startup.Catalog;
++using OpenConquer.Client.Startup.LoginFlow;
++using OpenConquer.Client.UI.Login;
++using OpenConquer.Client.UI.Login.Account;
++using OpenConquer.Client.UI.Login.Controls;
++using OpenConquer.Client.UI.Login.Credentials;
++using OpenConquer.Client.UI.Login.Stage;
++using OpenConquer.Client.UI.Login.Status;
++using OpenConquer.Content;
++using OpenConquer.Content.Login;
++using OpenConquer.Platform.Windowing.Desktop;
++using OpenConquer.Rendering.Presentation;
++
++int checks = 0;
++void Check(bool ok, string label)
++{
++    if (!ok) throw new InvalidOperationException(label);
++    Console.WriteLine("PASS " + label);
++    checks++;
++}
++try
++{
++    Check(args.Length == 2 && !NetworkInterface.GetAllNetworkInterfaces()
++        .Where(nic => nic.NetworkInterfaceType != NetworkInterfaceType.Loopback)
++        .SelectMany(nic => nic.GetIPProperties().UnicastAddresses)
++        .Any(a => a.Address.AddressFamily == AddressFamily.InterNetwork), "network-disabled guest");
++    string contentRoot = args[1];
++    var authority = LoginCatalogAuthority.LoadEmbedded() ?? throw new InvalidOperationException("Missing embedded authority");
++    var catalog = SignedLoginCatalog.Read(File.ReadAllBytes(Path.Combine(args[0], "realms.json")),
++        File.ReadAllBytes(Path.Combine(args[0], "realms.sig")), authority, DateTimeOffset.UtcNow)
++        ?? throw new InvalidOperationException("Signed catalog rejected");
++    var content = PackagedClientContentSource.Open(contentRoot);
++    var errors = LoginErrorMessages.Load(content, LoginErrorEncoding.ForCurrentHost());
++    var layout = LoginStageLayout.Create(new LogicalRenderSize(1024, 768));
++    using var screen = new LoginScreen(layout, new LoginAccountHistory(Path.Combine(Path.GetTempPath(), "CCE-LoginRetryFixture")), "5517", _ => { });
++    await using var attempts = new LoginAttemptCoordinator(contentRoot, content: content);
++    screen.Selection.ReplaceCatalog(catalog.View);
++    Check(screen.Selection.SelectRegionSlot(catalog.View.Regions.ToList().FindIndex(r => r.Id == "local")) &&
++        screen.Selection.SelectedRegion is { } region &&
++        screen.Selection.SelectServerSlot(region.Servers.ToList().FindIndex(s => s.Id == "albetros")),
++        "signed realm selected");
++    for (int i = 0; i < 200 && screen.IsOpeningPlaying; i++) screen.Advance(TimeSpan.FromMilliseconds(250));
++    Check(!screen.IsOpeningPlaying, "login opening completed");
++    Check(screen.Credentials.ReplaceAccount("ChatFixtureA"), "sandbox identity selected");
++
++    var field = LoginCredentialLayout.Create(layout).PasswordField;
++    screen.PointerPressed(true, field.X+3, field.Y+3, false);
++    screen.PointerReleased(true, field.X+3, field.Y+3);
++    string credential = Environment.GetEnvironmentVariable("CCE_CHAT_FIXTURE_PASSWORD") ?? throw new InvalidOperationException("Fixture credential missing");
++    foreach (char c in credential) screen.TextEntered(c);
++    var loading = new LoginLoadingSequence();
++    bool started = false;
++    screen.LoginRequested += () =>
++    {
++        screen.BeginLoading(); loading.Start();
++        for (int i=0;i<20&&!loading.ReadyForAuthentication;i++) loading.Advance(TimeSpan.FromMilliseconds(100));
++        screen.DispatchPendingLogin();
++        started = attempts.TryStart(screen, catalog);
++    };
++    screen.KeyPressed(new DesktopKeyEvent(DesktopKey.Enter, DesktopKeyModifiers.None, false), () => null, _ => {});
++    Check(started,"actual login UI submits fixture");
++    using (var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(25)))
++    {
++        while (attempts.Status != LoginAttemptStatus.CharacterReceived)
++        {
++            attempts.Update(catalog);
++            screen.ApplyFeedback(attempts.Feedback,errors);
++            await Task.Delay(25,timeout.Token);
++        }
++    }
++    Check(attempts.TryTakeAdmittedWorld(out var game,out var entry) && game != null && entry != null,"authenticated world admitted");
++    if (game is null || entry is null) throw new InvalidOperationException("missing world");
++    Check(entry.Character.EntityId==10000101 && entry.MapId==1002,"Twin City fixture identity");
++    using var window = new DesktopWindow(new PixelSize(1024,768),DesktopWindowMode.Fixed,TimeSpan.FromMilliseconds(33));
++    var clock=System.Diagnostics.Stopwatch.StartNew();
++    var client=new ClientWorld(game,entry,content,new LogicalRenderSize(1024,768),()=>{},0,0,TimeProvider.System);
++    OpenGLGraphicsDevice? device=null;
++    OpenGLRenderer? fallback=null;
++    Exception? failure=null;
++    int phase=0, frames=0;
++    T Read<T>(string name) where T:class => (T)(typeof(ClientWorld).GetField(name,System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)?.GetValue(client) ?? throw new InvalidOperationException("Missing "+name));
++    window.OpenGLContextReady += context =>
++    {
++        device=new OpenGLGraphicsDevice(context.GetProcAddress);
++        var fb=window.FramebufferSize;
++        fallback=device.CreateRenderer(new LogicalRenderSize(1024,768),fb.Width,fb.Height);
++        Console.WriteLine("PASS real GL context initialized");
++    };
++    window.OpenGLContextReleasing += () => { client.ReleaseGraphics();fallback?.Dispose();device?.Dispose(); };
++    window.Rendering += _ =>
++    {
++        try
++        {
++            if(clock.Elapsed.TotalSeconds>75) throw new TimeoutException("world phase "+phase+" presentable="+client.IsPresentable);
++            if(!client.IsActive) throw new InvalidOperationException("world closed before phase "+phase);
++            client.DrainIngress((uint)clock.ElapsedMilliseconds);
++            client.CompleteLoad();
++            client.RefreshAppearance(device);
++            if(!client.IsPresentable)
++            {
++                client.PrepareFirstTextures(window,device!,fallback!);
++                return;
++            }
++            var renderer=client.GetRenderer(window,device,fallback!);
++            client.PrepareFrame(device!,renderer);
++            renderer.BeginFrame();client.DrawFrame(renderer,window);renderer.EndFrame();
++            frames++;
++            var state=Read<WorldInboundState>("_inbound");
++            var services=Read<WorldServicesView>("_services");
++            void Click(int x,int y)
++            {
++                var v=renderer.Viewport;
++                var pt=new PixelPoint(v.OffsetX+(int)((x+0.5)*v.ScaleX), v.HostHeight-v.OffsetY-(int)((v.LogicalHeight-y-0.5)*v.ScaleY)-1);
++                client.HandlePointerMoved(pt);client.HandlePointerPressed(pt);client.HandlePointerReleased(pt);
++            }
++            if(phase==0)
++            {
++                Check(frames>0 && client.HasScene,"actual ClientWorld map HUD and frame rendered");
++                var bounds=MainHudActionButtonLayout.Create(new LogicalRenderSize(1024,768)).GetBounds(MainHudActionButtonId.Main3OrganiseBtn);
++                Click(bounds.X+10,bounds.Y+10);
++                Check(services.IsModalPanelOpen,"Organise opens real modal panel");
++                phase=1;
++            }
++            else if(phase==1 && state.Family.IsLeader && state.Family.Members.Count==2)
++            {
++                Check(state.Family.Name=="FixtureFamily" && state.Family.Members.Any(m=>m.Name=="ChatBob"&&m.Rank==10),"real socket membership and roster decoded");
++                // Rows: refresh membership, roster, nearby, leader, core member.
++                Click(50,98+4*20+5);
++                phase=2;
++            }
++            else if(phase==2 && state.Family.Members.Count==1 && state.Family.IsLeader)
++            {
++                Check(state.Family.Members[0].Name=="ChatAlice","real UI kick persisted in refreshed roster");
++                client.HandleKeyPressed(new DesktopKeyEvent(DesktopKey.Escape,DesktopKeyModifiers.None,false));
++                Check(!services.IsModalPanelOpen,"Escape closes actual modal");
++                phase=3;window.RequestClose();
++            }
++        }
++        catch(Exception e){failure=e;window.RequestClose();}
++    };
++    try {window.Run();}
++    finally {await client.DisposeAsync();}
++    if(failure!=null) throw failure;
++    Check(phase==3,"authenticated graphical scenario completed");
++    Console.WriteLine($"AUTHENTICATED GRAPHICAL TOTAL {checks} PASS");
++    return 0;
++}
++catch(Exception e)
++{
++    Console.Error.WriteLine("GRAPHICAL FAIL "+e.GetType().Name+": "+e.Message);
++    return 1;
++}
+diff --git a/ChatAuthenticatedGraphicalProbe/ChatAuthenticatedGraphicalProbe.csproj b/ChatAuthenticatedGraphicalProbe/ChatAuthenticatedGraphicalProbe.csproj
+new file mode 100644
+index 0000000..7f28a6b
+--- /dev/null
++++ b/ChatAuthenticatedGraphicalProbe/ChatAuthenticatedGraphicalProbe.csproj
+@@ -0,0 +1,17 @@
++<Project Sdk="Microsoft.NET.Sdk">
++  <PropertyGroup>
++    <OutputType>Exe</OutputType>
++    <TargetFramework>net10.0</TargetFramework>
++    <AssemblyName>OpenConquer.Client.Tests</AssemblyName>
++    <ImplicitUsings>enable</ImplicitUsings>
++    <Nullable>enable</Nullable>
++    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
++  </PropertyGroup>
++  <ItemGroup>
++    <Reference Include="OpenConquer.Client"><HintPath>../Candidate-ChatFamilyEgressReview/OpenConquer.Client.dll</HintPath></Reference>
++    <Reference Include="OpenConquer.Networking"><HintPath>../Candidate-ChatFamilyEgressReview/OpenConquer.Networking.dll</HintPath></Reference>
++    <Reference Include="OpenConquer.Content"><HintPath>../Candidate-ChatFamilyEgressReview/OpenConquer.Content.dll</HintPath></Reference>
++    <Reference Include="OpenConquer.Platform"><HintPath>../Candidate-ChatFamilyEgressReview/OpenConquer.Platform.dll</HintPath></Reference>
++    <Reference Include="OpenConquer.Rendering"><HintPath>../Candidate-ChatFamilyEgressReview/OpenConquer.Rendering.dll</HintPath></Reference>
++  </ItemGroup>
++</Project>

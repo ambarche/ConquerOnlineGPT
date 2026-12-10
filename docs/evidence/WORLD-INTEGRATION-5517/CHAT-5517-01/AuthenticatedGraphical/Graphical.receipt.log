@@ -1,0 +1,28 @@
+2026-12-10T20:16:13.9338957Z PASS sandbox has no non-loopback IPv4 addresses
+2026-12-10T20:16:22.8474578Z PASS exact offline snapshot restored in sandbox
+2026-12-10T20:16:23.4785532Z PASS reviewed character schema adoption (Language, Donation)
+2026-12-10T20:16:24.5049087Z PASS isolated Family schema compatibility preflight
+2026-12-10T20:16:24.9276293Z PASS pre-adoption backup SHA256=532FF82F9B803DEA204C4C683D8BCFFEB5C5D5C35CBB3B37E673CC4BE005E35E
+2026-12-10T20:16:26.1004624Z PASS adopted compatible InnoDB Family tables in albetros_recovery_task02_20261129
+2026-12-10T20:16:26.4798242Z PASS sandbox-only seeded Family roster
+2026-12-10T20:16:26.4798242Z PASS sandbox-only account provisioning and ClanOfficer binding
+2026-12-10T20:16:40.5407224Z PASS pinned launcher reports authenticated isolated database and PID-owned Game/Login listeners
+2026-12-10T20:16:42.4854350Z PASS network-disabled guest
+2026-12-10T20:16:42.7392236Z PASS signed realm selected
+2026-12-10T20:16:42.7392236Z PASS login opening completed
+2026-12-10T20:16:42.7392236Z PASS sandbox identity selected
+2026-12-10T20:16:42.8245756Z PASS actual login UI submits fixture
+2026-12-10T20:16:43.6906330Z PASS authenticated world admitted
+2026-12-10T20:16:43.6906330Z PASS Twin City fixture identity
+2026-12-10T20:16:44.8456329Z PASS real GL context initialized
+2026-12-10T20:16:47.0262098Z PASS actual ClientWorld map HUD and frame rendered
+2026-12-10T20:16:47.0437019Z PASS Organise opens real modal panel
+2026-12-10T20:16:47.1373163Z PASS real socket membership and roster decoded
+2026-12-10T20:16:47.2312183Z PASS real UI kick persisted in refreshed roster
+2026-12-10T20:16:47.2312183Z PASS Escape closes actual modal
+2026-12-10T20:16:47.2469930Z PASS authenticated graphical scenario completed
+2026-12-10T20:16:47.2469930Z AUTHENTICATED GRAPHICAL TOTAL 13 PASS
+2026-12-10T20:16:47.5169387Z PASS graphical kick persisted in isolated DB
+2026-12-10T20:16:47.7622539Z Realm stop receipt: request=0 exited=True ownerCode=0 freshReceipts=1 listeners=0
+2026-12-10T20:16:47.7622539Z PASS reviewed realm graceful shutdown
+2026-12-10T20:16:49.8630515Z SANDBOX_EXIT=0
