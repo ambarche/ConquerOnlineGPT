@@ -1,0 +1,525 @@
+diff --git a/src/OpenConquer.Client/World/ClientWorld.cs b/src/OpenConquer.Client/World/ClientWorld.cs
+index 854cb3f..834378a 100644
+--- a/src/OpenConquer.Client/World/ClientWorld.cs
++++ b/src/OpenConquer.Client/World/ClientWorld.cs
+@@ -5,7 +5,6 @@ using OpenConquer.Client.UI.Hud.Rendering;
+ using OpenConquer.Client.UI.Hud.SelectedSkill;
+ using OpenConquer.Client.UI.Hud.Vitals;
+ using OpenConquer.Content;
+-using OpenConquer.Content.Map;
+ using OpenConquer.Content.Progression;
+ using OpenConquer.Networking.Game.Handshake;
+ using OpenConquer.Networking.Game.Login;
+@@ -56,9 +55,7 @@ internal sealed class ClientWorld : IClientWorld
+     private OpenGLRenderer? _renderer;
+     private LogicalRenderSize _rendererSize;
+     private bool _texturesReady;
+-    private readonly WorldMovementIntent _movement = new();
+-    private readonly WorldJumpInputBuffer _jumpInput = new();
+-    private (int X, int Y, uint Tick)? _turnInput;
++    private readonly WorldMovementController _movement = new();
+     private readonly NpcInteractionView _npcView;
+     private Task? _closing;
+     private Task? _disposeTask;
+@@ -140,27 +137,7 @@ internal sealed class ClientWorld : IClientWorld
+             }
+             if (_egress is { } egress)
+             {
+-                if (_movement.Expire(_frameMilliseconds))
+-                {
+-                    _jumpInput.Clear("movement_timeout", _frameMilliseconds);
+-                    _turnInput = null;
+-                    egress.CancelQueuedMovement();
+-                    Console.Error.WriteLine("CCE_MOVE timeout");
+-                }
+-                if (IsPresentable && _scene is { } jumpScene && _jumpInput.TryGet(_frameMilliseconds, out int jumpX, out int jumpY))
+-                {
+-                    TryJump(jumpScene, state, egress, jumpX, jumpY, buffered: true);
+-                }
+-                if (IsPresentable)
+-                {
+-                    TryPendingTurn(state, egress);
+-                }
+-                if (IsPresentable && state.HeroPlayback.CanQueueLocalWalk(_frameMilliseconds) && _movement.TryGetWalk(state.X, state.Y, _frameMilliseconds, out byte direction, out int nextX, out int nextY)
+-                    && egress.TryQueueWalk(direction, _hud?.RunMode == true))
+-                {
+-                    _movement.Sent(nextX, nextY, _frameMilliseconds, false);
+-                    Console.Error.WriteLine(FormattableString.Invariant($"CCE_WALK request from={state.X},{state.Y} dir={direction} tick={_frameMilliseconds} mode={(_hud?.RunMode == true ? "Run" : "Walk")}"));
+-                }
++                _movement.Update(_scene, state, egress, IsPresentable, _hud?.RunMode == true, _frameMilliseconds);
+                 egress.Pump(state.Heartbeat, _frameMilliseconds);
+             }
+         }
+@@ -182,7 +159,7 @@ internal sealed class ClientWorld : IClientWorld
+                 if (IsActive && _entry is { } entry)
+                 {
+                     _inbound = new WorldInboundState(entry, catalogs.Items, () => _frameMilliseconds, _clientStartedAt, _diagnostics,
+-                        _egress is { } egress ? correction => { CancelMovement(); _movement.Correct(); egress.QueuePositionCorrection(correction); }
++                        _egress is { } egress ? correction => { _movement.Correct(_frameMilliseconds, egress); egress.QueuePositionCorrection(correction); }
+                     : null,
+                         _egress is { } writer ? writer.QueueWorldActionResponse : null, _silentInfo);
+                     _levelExperience = catalogs.Experience;
+@@ -443,8 +420,7 @@ internal sealed class ClientWorld : IClientWorld
+         hud.HandlePrimaryPointerPressed(mapped, x, y);
+         if (wasRunning != hud.RunMode)
+         {
+-            _jumpInput.Clear("mode_toggle", _frameMilliseconds);
+-            _turnInput = null;
++            _movement.ModeChanged(_frameMilliseconds);
+             Console.Error.WriteLine(FormattableString.Invariant($"CCE_MOVE mode={(hud.RunMode ? "Run" : "Walk")} tick={_frameMilliseconds}"));
+             return;
+         }
+@@ -465,116 +441,12 @@ internal sealed class ClientWorld : IClientWorld
+             CancelMovement();
+             return;
+         }
+-        _jumpInput.Clear(jump ? "new_jump_click" : turn ? "turn_click" : "ground_click", _frameMilliseconds);
+-        _turnInput = null;
+-        if (jump)
+-        {
+-            _movement.CancelDestination();
+-            TryJump(scene, state, egress, tx, ty, buffered: false);
+-            return;
+-        }
+-        if (turn)
+-        {
+-            _movement.CancelDestination();
+-            _turnInput = (tx, ty, _frameMilliseconds);
+-            TryPendingTurn(state, egress);
+-            return;
+-        }
+-        if (_movement.TrySetRoute(state.X, state.Y, tx, ty, (px, py) => GroundTileWalkable(scene, px, py)))
+-        {
+-            Console.Error.WriteLine(FormattableString.Invariant($"CCE_ROUTE target={tx},{ty} steps={_movement.RouteLength}"));
+-        }
+-        else
+-        {
+-            Console.Error.WriteLine(FormattableString.Invariant($"CCE_ROUTE unavailable target={tx},{ty}"));
+-        }
+-    }
+-
+-    private void TryPendingTurn(WorldInboundState state, WorldFrameEgress egress)
+-    {
+-        if (_turnInput is not { } turn)
+-        {
+-            return;
+-        }
+-        if (unchecked(_frameMilliseconds - turn.Tick) >= WorldJumpInputBuffer.AirborneLifetimeMilliseconds)
+-        {
+-            _turnInput = null;
+-            Console.Error.WriteLine("CCE_TURN expired");
+-            return;
+-        }
+-        if (_movement.HasOutstanding || !state.HeroPlayback.ReadyForLocalMovement)
+-        {
+-            return;
+-        }
+-        if (turn.X == state.X && turn.Y == state.Y)
+-        {
+-            _turnInput = null;
+-            return;
+-        }
+-        byte direction = WorldRolePlayback.SelectDirectionTowardTile(turn.X - state.X, turn.Y - state.Y);
+-        if (egress.TryQueueTurn(direction))
+-        {
+-            _turnInput = null;
+-            // Legacy server broadcasts facing to peers, not to the sender. No local coordinate changes.
+-            state.FaceLocal(direction);
+-            Console.Error.WriteLine(FormattableString.Invariant($"CCE_TURN request at={state.X},{state.Y} dir={direction} tick={_frameMilliseconds}"));
+-        }
+-    }
+-
+-    private void TryJump(WorldMapScene scene, WorldInboundState state, WorldFrameEgress egress, int tx, int ty, bool buffered)
+-    {
+-        if (!GroundTileWalkable(scene, tx, ty))
+-        {
+-            _jumpInput.Clear("blocked_target", _frameMilliseconds);
+-            Console.Error.WriteLine(FormattableString.Invariant($"CCE_JUMP local_blocked target={tx},{ty}"));
+-            return;
+-        }
+-
+-        WorldMovementIntent.JumpGate gate = _movement.GetJumpGate(state.X, state.Y, tx, ty, _frameMilliseconds);
+-        bool playbackReady = state.HeroPlayback.CanInterruptForLocalJump;
+-        if (gate == WorldMovementIntent.JumpGate.InvalidTarget)
+-        {
+-            _jumpInput.Clear("invalid_target", _frameMilliseconds);
+-            Console.Error.WriteLine(FormattableString.Invariant($"CCE_JUMP input_not_sent reason={gate} target={tx},{ty} tick={_frameMilliseconds}"));
+-            return;
+-        }
+-        if (!playbackReady || gate != WorldMovementIntent.JumpGate.Ready)
+-        {
+-            if (!buffered)
+-            {
+-                bool airborne = state.HeroPlayback.Action == WorldRolePlayback.GroundJump || _movement.AwaitingJump;
+-                _jumpInput.Set(tx, ty, _frameMilliseconds, airborne);
+-                Console.Error.WriteLine(FormattableString.Invariant($"CCE_JUMP buffered target={tx},{ty} playbackReady={playbackReady} action={state.HeroPlayback.Action} intent={gate} tick={_frameMilliseconds}"));
+-            }
+-            return;
+-        }
+-
+-        if (!egress.TryQueueJump(new WorldJumpRequest((ushort)tx, (ushort)ty, (ushort)state.X, (ushort)state.Y)))
+-        {
+-            if (!buffered)
+-            {
+-                Console.Error.WriteLine(FormattableString.Invariant($"CCE_JUMP input_not_sent reason=Egress target={tx},{ty} tick={_frameMilliseconds}"));
+-            }
+-            return;
+-        }
+-        _jumpInput.Clear("dispatched", _frameMilliseconds);
+-        _movement.Sent(tx, ty, _frameMilliseconds, true);
+-        Console.Error.WriteLine(FormattableString.Invariant($"CCE_JUMP request from={state.X},{state.Y} to={tx},{ty} tick={_frameMilliseconds} buffered={buffered}"));
+-    }
+-
+-    private static bool GroundTileWalkable(WorldMapScene scene, int x, int y)
+-    {
+-        GameMapCellGrid grid = scene.Map.CellGrid;
+-        return (uint)x < (uint)grid.Width && (uint)y < (uint)grid.Height &&
+-            grid.GetCell(x, y).PassabilityFlag == 0;
++        _movement.Click(scene, state, tx, ty, jump, turn, _frameMilliseconds);
+     }
+ 
+     public void CancelMovement()
+     {
+-        _jumpInput.Clear("movement_cancelled", _frameMilliseconds);
+-        _turnInput = null;
+-        _movement.CancelDestination();
+-        _egress?.CancelQueuedMovement();
++        _movement.Cancel("movement_cancelled", _frameMilliseconds, _egress);
+     }
+ 
+     public void HandlePointerReleased(PixelPoint point)
+@@ -621,8 +493,7 @@ internal sealed class ClientWorld : IClientWorld
+             return;
+         }
+ 
+-        _jumpInput.Clear("world_close", _frameMilliseconds);
+-        _turnInput = null;
++        _movement.Cancel("world_close", _frameMilliseconds, _egress);
+         _closeReason = reason;
+         WorldRoleLoad? roleLoad = _roleLoad;
+         _roleLoad = null;
+@@ -816,11 +687,6 @@ internal sealed class ClientWorld : IClientWorld
+         {
+             if (beforeX != state.X || beforeY != state.Y)
+             {
+-                if (!_movement.IsExpectedPosition(state.X, state.Y))
+-                {
+-                    _jumpInput.Clear("unexpected_position", _frameMilliseconds);
+-                    _turnInput = null;
+-                }
+                 _movement.ObservePosition(state.X, state.Y, _frameMilliseconds);
+                 Console.Error.WriteLine(FormattableString.Invariant($"CCE_WALK server_position={state.X},{state.Y} tick={_frameMilliseconds}"));
+             }
+diff --git a/src/OpenConquer.Client/World/WorldFrameEgress.cs b/src/OpenConquer.Client/World/WorldFrameEgress.cs
+index 26c4e10..61638e0 100644
+--- a/src/OpenConquer.Client/World/WorldFrameEgress.cs
++++ b/src/OpenConquer.Client/World/WorldFrameEgress.cs
+@@ -96,11 +96,13 @@ internal sealed class WorldFrameEgress : IAsyncDisposable
+         return true;
+     }
+ 
+-    internal void CancelQueuedMovement()
++    internal bool CancelQueuedMovement()
+     {
++        bool cancelledPosition = _walk.HasValue || _jump.HasValue;
+         _turn = null;
+         _walk = null;
+         _jump = null;
++        return cancelledPosition;
+     }
+ 
+     private void Enqueue(WorldOutboundReply reply)
+diff --git a/src/OpenConquer.Client/World/WorldMovementController.cs b/src/OpenConquer.Client/World/WorldMovementController.cs
+new file mode 100644
+index 0000000..b7ac927
+--- /dev/null
++++ b/src/OpenConquer.Client/World/WorldMovementController.cs
+@@ -0,0 +1,178 @@
++using OpenConquer.Content.Map;
++using OpenConquer.Rendering.World;
++
++namespace OpenConquer.Client.World;
++
++// Single render-thread owner of input arbitration, authoritative position acknowledgement,
++// route intent and serialized movement dispatch. ClientWorld owns scene/UI only.
++internal sealed class WorldMovementController
++{
++    private readonly WorldMovementIntent _movement = new();
++    private readonly WorldJumpInputBuffer _jumpInput = new();
++    private (int X, int Y, uint Tick)? _turnInput;
++
++    internal void Update(WorldMapScene? scene, WorldInboundState state, WorldFrameEgress egress, bool presentable, bool running, uint now)
++    {
++        if (_movement.Expire(now))
++        {
++            _jumpInput.Clear("movement_timeout", now);
++            _turnInput = null;
++            egress.CancelQueuedMovement();
++            Console.Error.WriteLine("CCE_MOVE timeout");
++        }
++        if (presentable && scene is { } jumpScene && _jumpInput.TryGet(now, out int jumpX, out int jumpY))
++        {
++            TryJump(jumpScene, state, egress, jumpX, jumpY, now);
++        }
++        if (presentable)
++        {
++            TryPendingTurn(state, egress, now);
++        }
++        if (presentable && scene is not null && state.HeroPlayback.CanQueueLocalWalk(now, _movement.ObservedAckMilliseconds) &&
++            _movement.TryGetWalk(state.X, state.Y, now, out byte direction, out int nextX, out int nextY))
++        {
++            if (!GroundTileWalkable(scene, nextX, nextY))
++            {
++                _movement.CancelDestination();
++                Console.Error.WriteLine("CCE_ROUTE blocked_next_step");
++            }
++            else if (egress.TryQueueWalk(direction, running))
++            {
++                _movement.Sent(nextX, nextY, now, false);
++                Console.Error.WriteLine(FormattableString.Invariant($"CCE_WALK request from={state.X},{state.Y} dir={direction} tick={now} mode={(running ? "Run" : "Walk")}"));
++            }
++        }
++    }
++
++    internal void Click(WorldMapScene scene, WorldInboundState state, int tx, int ty, bool jump, bool turn, uint now)
++    {
++        _jumpInput.Clear(jump ? "new_jump_click" : turn ? "turn_click" : "ground_click", now);
++        _turnInput = null;
++        if (jump)
++        {
++            _movement.CancelDestination();
++            bool airborne = state.HeroPlayback.Action == WorldRolePlayback.GroundJump || _movement.AwaitingJump;
++            _jumpInput.Set(tx, ty, now, airborne);
++            Console.Error.WriteLine(FormattableString.Invariant($"CCE_JUMP input target={tx},{ty} action={state.HeroPlayback.Action} tick={now}"));
++            return;
++        }
++        if (turn)
++        {
++            _movement.CancelDestination();
++            _turnInput = (tx, ty, now);
++            return;
++        }
++        if (_movement.TrySetRoute(state.X, state.Y, tx, ty, (px, py) => GroundTileWalkable(scene, px, py)))
++        {
++            Console.Error.WriteLine(FormattableString.Invariant($"CCE_ROUTE target={tx},{ty} steps={_movement.RouteLength}"));
++        }
++        else
++        {
++            Console.Error.WriteLine(FormattableString.Invariant($"CCE_ROUTE unavailable target={tx},{ty}"));
++        }
++    }
++
++    internal void ModeChanged(uint now)
++    {
++        _jumpInput.Clear("mode_toggle", now);
++        _turnInput = null;
++    }
++
++    internal void Cancel(string reason, uint now, WorldFrameEgress? egress = null)
++    {
++        _jumpInput.Clear(reason, now);
++        _turnInput = null;
++        _movement.CancelDestination();
++        if (egress?.CancelQueuedMovement() == true)
++        {
++            _movement.Correct();
++        }
++    }
++
++    internal void Correct(uint now, WorldFrameEgress egress)
++    {
++        Cancel("server_correction", now, egress);
++        _movement.Correct();
++    }
++
++    internal void ObservePosition(int x, int y, uint now)
++    {
++        if (!_movement.IsExpectedPosition(x, y))
++        {
++            _jumpInput.Clear("unexpected_position", now);
++            _turnInput = null;
++        }
++        _movement.ObservePosition(x, y, now);
++    }
++
++    private void TryPendingTurn(WorldInboundState state, WorldFrameEgress egress, uint now)
++    {
++        if (_turnInput is not { } turn)
++        {
++            return;
++        }
++        if (unchecked(now - turn.Tick) >= WorldJumpInputBuffer.AirborneLifetimeMilliseconds)
++        {
++            _turnInput = null;
++            Console.Error.WriteLine("CCE_TURN expired");
++            return;
++        }
++        if (_movement.HasOutstanding || !state.HeroPlayback.ReadyForLocalMovement)
++        {
++            return;
++        }
++        if (turn.X == state.X && turn.Y == state.Y)
++        {
++            _turnInput = null;
++            return;
++        }
++        byte direction = WorldRolePlayback.SelectDirectionTowardTile(turn.X - state.X, turn.Y - state.Y);
++        if (egress.TryQueueTurn(direction))
++        {
++            _turnInput = null;
++            // Legacy server broadcasts facing to peers, not to the sender. No local coordinate changes.
++            state.FaceLocal(direction);
++            Console.Error.WriteLine(FormattableString.Invariant($"CCE_TURN request at={state.X},{state.Y} dir={direction} tick={now}"));
++        }
++    }
++
++    private void TryJump(WorldMapScene scene, WorldInboundState state, WorldFrameEgress egress, int tx, int ty, uint now)
++    {
++        if (!GroundTileWalkable(scene, tx, ty))
++        {
++            _jumpInput.Clear("blocked_target", now);
++            Console.Error.WriteLine(FormattableString.Invariant($"CCE_JUMP local_blocked target={tx},{ty}"));
++            return;
++        }
++
++        WorldMovementIntent.JumpGate gate = _movement.GetJumpGate(state.X, state.Y, tx, ty, now);
++        bool playbackReady = state.HeroPlayback.CanInterruptForLocalJump;
++        if (gate == WorldMovementIntent.JumpGate.InvalidTarget)
++        {
++            _jumpInput.Clear("invalid_target", now);
++            Console.Error.WriteLine(FormattableString.Invariant($"CCE_JUMP input_not_sent reason={gate} target={tx},{ty} tick={now}"));
++            return;
++        }
++        if (!playbackReady || gate != WorldMovementIntent.JumpGate.Ready)
++        {
++            return;
++        }
++
++        if (!egress.TryQueueJump(new WorldJumpRequest((ushort)tx, (ushort)ty, (ushort)state.X, (ushort)state.Y)))
++        {
++            return;
++        }
++        _jumpInput.Clear("dispatched", now);
++        _movement.Sent(tx, ty, now, true);
++        Console.Error.WriteLine(FormattableString.Invariant($"CCE_JUMP request from={state.X},{state.Y} to={tx},{ty} tick={now}"));
++    }
++
++    private static bool GroundTileWalkable(WorldMapScene scene, int x, int y)
++    {
++        GameMapCellGrid grid = scene.Map.CellGrid;
++        return (uint)x < (uint)grid.Width && (uint)y < (uint)grid.Height &&
++            grid.GetCell(x, y).PassabilityFlag == 0;
++    }
++
++
++}
+diff --git a/src/OpenConquer.Client/World/WorldMovementIntent.cs b/src/OpenConquer.Client/World/WorldMovementIntent.cs
+index a0c2e26..4ca0777 100644
+--- a/src/OpenConquer.Client/World/WorldMovementIntent.cs
++++ b/src/OpenConquer.Client/World/WorldMovementIntent.cs
+@@ -23,6 +23,11 @@ internal sealed class WorldMovementIntent
+     private static readonly (int X, int Y)[] s_steps =
+         [(0, 1), (-1, 1), (-1, 0), (-1, -1), (0, -1), (1, -1), (1, 0), (1, 1)];
+ 
++    internal uint ObservedAckMilliseconds
++    {
++        get; private set;
++    }
++
+     internal int RouteLength => _route.Count;
+     internal bool HasOutstanding => _expected.HasValue;
+     internal bool AwaitingJump => _expected.HasValue && _expectedJump;
+@@ -201,9 +206,13 @@ internal sealed class WorldMovementIntent
+ 
+     internal void ObservePosition(int x, int y, uint? now = null)
+     {
+-        if (_expected == (x, y) && !_expectedJump && now.HasValue)
++        if (_expected == (x, y) && now.HasValue)
+         {
+-            _lastGroundAck = now;
++            if (!_expectedJump)
++            {
++                _lastGroundAck = now;
++                ObservedAckMilliseconds = unchecked(now.Value - _sentAt);
++            }
+         }
+         if (_expected == (x, y) && _route.TryPeek(out (int X, int Y) step) && step == (x, y))
+         {
+diff --git a/src/OpenConquer.Client/World/WorldRolePlayback.cs b/src/OpenConquer.Client/World/WorldRolePlayback.cs
+index 4f33504..a3b1105 100644
+--- a/src/OpenConquer.Client/World/WorldRolePlayback.cs
++++ b/src/OpenConquer.Client/World/WorldRolePlayback.cs
+@@ -45,9 +45,6 @@ internal sealed class WorldRolePlayback
+     private uint _standbyFrameCount;
+     private uint _standbyFrame;
+ 
+-    // Measured loopback ACKs were 29-33 ms; 40 ms is a bounded local lookahead,
+-    // not a claim about the retail input scheduler.
+-    internal const uint LocalWalkLookaheadMilliseconds = 40;
+     private readonly bool _localHero;
+     private readonly Func<int, int> _random;
+     private bool _hasCommand;
+@@ -81,7 +78,7 @@ internal sealed class WorldRolePlayback
+ 
+     internal bool CanInterruptForLocalJump => ReadyForLocalMovement || (_localHero && IsGroundStride && _pending.Count <= 1);
+ 
+-    internal bool CanQueueLocalWalk(uint now)
++    internal bool CanQueueLocalWalk(uint now, uint observedAckMilliseconds = 0)
+     {
+         if (ReadyForLocalMovement)
+         {
+@@ -93,9 +90,12 @@ internal sealed class WorldRolePlayback
+             return false;
+         }
+ 
+-        uint end = _frameCount * FrameInterval - FrameInterval / 2;
++        uint end = _frameCount * FrameInterval;
+         uint elapsed = unchecked(now - _startedAt);
+-        return elapsed >= end || end - elapsed <= LocalWalkLookaheadMilliseconds;
++        // Local transport adaptation: estimate the next ACK from the last confirmed ground step.
++        // Cap at half of the current clip so an early ACK cannot create a backlog.
++        uint lead = Math.Min(observedAckMilliseconds, end / 2);
++        return elapsed >= end || end - elapsed <= lead;
+     }
+ 
+     internal uint FrameInterval { get; private set; } = GroundFrameIntervalMilliseconds;
+@@ -192,7 +192,7 @@ internal sealed class WorldRolePlayback
+         {
+             Interpolate(nowMilliseconds);
+             (_cursorTileX, _cursorTileY) = unproject(_cursorX, _cursorY);
+-            if (!_localHero || _frame < _frameCount || _pending.Count == 0)
++            if (!_localHero || _frame < _frameCount)
+             {
+                 return;
+             }
+@@ -332,9 +332,8 @@ internal sealed class WorldRolePlayback
+         _lastPhysicalAction = Action;
+         (_endX, _endY) = project(_endTileX, _endTileY);
+         _frameCount = (uint)Math.Max(frameCount(Action), 1);
+-        FrameInterval = Action == GroundJump ? JumpInterval() : _localHero
+-            ? (uint)Math.Max(1, Math.Ceiling((step.Kind == StepKind.Run ? 300.0 : 600.0) / _frameCount))
+-            : GroundFrameIntervalMilliseconds;
++        // WORLD-029: ground actions use the actual motion clip length at 25 ms/frame.
++        FrameInterval = Action == GroundJump ? JumpInterval() : GroundFrameIntervalMilliseconds;
+         _frame = 0;
+         _startedAt = now;
+         (_cursorTileX, _cursorTileY) = (_tileX, _tileY);
+@@ -365,13 +364,17 @@ internal sealed class WorldRolePlayback
+         uint elapsed = unchecked(now - _startedAt);
+         _frame = Math.Min(unchecked(elapsed + (FrameInterval / 2)) / FrameInterval, _frameCount);
+ 
++        uint total = Math.Max(unchecked(_frameCount * FrameInterval), 1);
++        if (_localHero && elapsed < total)
++        {
++            _frame = Math.Min(_frame, _frameCount - 1);
++        }
+         if (_frame >= _frameCount)
+         {
+             Complete();
+             return;
+         }
+ 
+-        uint total = Math.Max(unchecked(_frameCount * FrameInterval), 1);
+         uint clamped = Math.Min(elapsed, total);
+         _cursorX = _startX + WorldJumpArc.RoundHalfStep((double)(_endX - _startX) * clamped / total);
+         _cursorY = _startY + WorldJumpArc.RoundHalfStep((double)(_endY - _startY) * clamped / total);
