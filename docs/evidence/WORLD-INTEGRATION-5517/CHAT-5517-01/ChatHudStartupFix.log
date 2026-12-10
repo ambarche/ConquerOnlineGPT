@@ -1,0 +1,6 @@
+PARSER_PASS Start-ChatHudServer.ps1
+PARSER_PASS Start-ChatHud5517.ps1
+PARSER_PASS Start-ChatHudVerification.ps1
+SERVER_STATE=STOPPED
+LOOPBACK_CHECK PASS; pinned binaries and machine configs only.
+STARTUP_FIX_STATIC_AND_COLD_INSPECT_PASS

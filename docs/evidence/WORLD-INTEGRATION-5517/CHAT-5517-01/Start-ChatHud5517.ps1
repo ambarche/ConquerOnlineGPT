@@ -1,3 +1,5 @@
+[CmdletBinding()]
+param([switch]$RequireServerReady)
 $ErrorActionPreference = 'Stop'
 $b = 'D:\CQ GPT\OpenConquerClient-Evaluation-cd02479'
 $c = Join-Path $b 'WORLD-INTEGRATION-5517\Candidate-ChatHud'
@@ -10,11 +12,6 @@ if ((Get-FileHash -LiteralPath "$c\OpenConquer.Client.exe" -Algorithm SHA256).Ha
 $expectedRenderer = '193BF3393FFE0612E898CF183EDF6A7E209B6C19FE3974BB384727179ED2735F'
 if ((Get-FileHash -LiteralPath "$c\OpenConquer.Rendering.dll" -Algorithm SHA256).Hash -ne $expectedRenderer) { throw 'Renderer DLL changed; review candidate again' }
 if ((Get-FileHash -LiteralPath "$c\OpenConquer.Networking.dll" -Algorithm SHA256).Hash -ne '20B7EB23372A6FCFBDAA494DB35D3F361627AD246D1E86BB12CF44CBA3CF6D7A') { throw 'Networking DLL changed; review candidate again' }
-$expectedGame = '109FC8CCC919B1071714FEF005BB1051D0D243BF01B05982A46AB15DCC8622A7'
-$game = @(Get-Process -Name 'Albetros.Game' -ErrorAction SilentlyContinue)
-if ($game.Count -ne 1 -or !$game[0].Path -or (Get-FileHash -LiteralPath $game[0].Path -Algorithm SHA256).Hash -ne $expectedGame) {
-    throw 'Movement client requires the reviewed REUSE-MOVEMENT-03 Game candidate running. No server changes made.'
-}
 if (Get-Process -Name 'OpenConquer.Client' -ErrorAction SilentlyContinue) { throw 'Close the existing OpenConquer client normally first.' }
 # Use the existing non-exportable signing key and renewed certificate.
 $realm = Join-Path $b 'REUSE-MOVEMENT-09\StableRealm'
@@ -32,11 +29,7 @@ Assert-Hash (Join-Path $realm 'RealmTlsPublic\local-root.cer') 'DDD405ED4FBE8695
 Assert-Hash $probe '458CBE407B8113F8995CE664D89593DE2B1B4FE037085A646A343A2AD137597F'
 Assert-Hash (Join-Path $c 'OpenConquer.Content.dll') '27CB3157935EDA54712FCC653B895BCB98B632F2533C32A345554670080A19E5'
 Assert-Hash (Join-Path $c 'OpenConquer.Platform.dll') '91F6D3FF5E305EFFFA7FACA0B2967CECECCB479D5E0DB8D2B0CDC0E9016DE6FC'
-$login = @(Get-Process -Name 'Albetros.Login' -ErrorAction SilentlyContinue)
-if ($login.Count -ne 1) { throw 'Albetros.Login must be running.' }
-foreach ($item in @(@{Port=9959;Id=$login[0].Id},@{Port=5816;Id=$game[0].Id})) {
-    if (!(Get-NetTCPConnection -State Listen -LocalAddress 127.0.0.1 -LocalPort $item.Port -ErrorAction SilentlyContinue | Where-Object OwningProcess -eq $item.Id)) { throw "Required server listener unavailable: $($item.Port)" }
-}
+& (Join-Path $PSScriptRoot 'Start-ChatHudServer.ps1') -RequireReady:$RequireServerReady
 $listeners = @(Get-NetTCPConnection -State Listen -LocalPort 443 -ErrorAction SilentlyContinue)
 if ($listeners.Count -eq 0) {
     if (![System.Security.Cryptography.CngKey]::Exists('CCE.LocalRealm.Recovery.20261128')) { throw 'Existing realm signing key unavailable; do not rotate automatically.' }
