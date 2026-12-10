@@ -1,0 +1,16 @@
+PASS measured ACK drives lookahead
+PASS actual 20-frame walk uses native 25ms
+PASS lookahead from observed ACK not fixed delay
+PASS complete local motion at full clip interval
+PASS next confirmed stride starts same completion tick
+PASS actual 8-frame run uses native 25ms
+PASS ground stride interrupt permitted
+PASS confirmed jump preserves cursor
+PASS airborne fence
+PASS confirmed landing
+PASS await authoritative position
+PASS prior cooldown unchanged
+PASS queued unsent position cancellation observable
+PASS cancelled command never sent
+PASS direction cancellation is not position cancellation
+NATIVE_REFERENCE_TIMING walk=500 run=200 ms; TOTAL 15 PASS
