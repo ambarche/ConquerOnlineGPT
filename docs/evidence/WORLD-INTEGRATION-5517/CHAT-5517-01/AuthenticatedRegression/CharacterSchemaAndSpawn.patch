@@ -1,0 +1,72 @@
+diff --git a/ChatIsolatedRegression/Input/ChatSandboxGuest.ps1 b/ChatIsolatedRegression/Input/ChatSandboxGuest.ps1
+index 0e7bffd..24daada 100644
+--- a/ChatIsolatedRegression/Input/ChatSandboxGuest.ps1
++++ b/ChatIsolatedRegression/Input/ChatSandboxGuest.ps1
+@@ -184,7 +184,10 @@ function Start-ReviewedRealm {
+     $cmd = Join-Path $env:windir 'System32\cmd.exe'
+     $cmdLine = '"{0}" /d /s /c ""{1}" --loopback > "{2}" 2> "{3}""' -f $cmd,$ownerExe,(Join-Path $sqlRoot 'Owner.stdout'),(Join-Path $sqlRoot 'Owner.stderr')
+     $ownerPid = [FixtureConsole]::Start($cmd, $cmdLine, $runtime)
+-    $script:owner = Get-Process -Id $ownerPid
++    $script:owner = [Diagnostics.Process]::GetProcessById([int]$ownerPid)
++    # Retain a process handle while the console wrapper is alive, so ExitCode
++    # remains observable after a fast, graceful exit.
++    $null = $script:owner.Handle
+     Start-Sleep -Seconds 1
+     if ($script:owner.HasExited) { throw 'Reviewed launcher exited before the isolated console confirmation.' }
+     Send-OwnerConfirmation $script:owner.Id $script:dbSecret
+@@ -204,8 +207,18 @@ function Start-ReviewedRealm {
+ 
+ function Stop-ReviewedRealm {
+     if ($script:owner -and !$script:owner.HasExited) {
+-        $stop = Start-Process $ownerExe -ArgumentList '--stop-local' -WorkingDirectory $runtime -Wait -PassThru -WindowStyle Hidden
+-        if ($stop.ExitCode -ne 0 -or !$script:owner.WaitForExit(120000) -or $script:owner.ExitCode -ne 0) {
++        $priorReceipts = @(Select-String -LiteralPath $runtimeLog -Pattern 'GAME_GRACEFUL_STOP_CONFIRMED' -SimpleMatch).Count
++        Push-Location $runtime
++        try {
++            & $ownerExe --stop-local | ForEach-Object { Report "Stop request: $_" }
++            $stopCode = $LASTEXITCODE
++        } finally { Pop-Location }
++        $exited = $script:owner.WaitForExit(120000)
++        $ownerCode = if ($exited) { $script:owner.ExitCode } else { $null }
++        $receipts = @(Select-String -LiteralPath $runtimeLog -Pattern 'GAME_GRACEFUL_STOP_CONFIRMED' -SimpleMatch).Count
++        $listeners = @(Get-NetTCPConnection -State Listen -LocalPort 5816,9959,9960 -ErrorAction SilentlyContinue).Count
++        Report "Realm stop receipt: request=$stopCode exited=$exited ownerCode=$ownerCode freshReceipts=$($receipts-$priorReceipts) listeners=$listeners"
++        if ($stopCode -ne 0 -or !$exited -or $ownerCode -ne 0 -or $receipts -ne ($priorReceipts+1) -or $listeners -ne 0) {
+             throw 'Reviewed realm graceful shutdown was not confirmed.'
+         }
+         Report 'PASS reviewed realm graceful shutdown'
+@@ -268,6 +281,23 @@ try {
+         if ($LASTEXITCODE -ne 0) { throw "Offline snapshot restore exit $LASTEXITCODE." }
+     } finally { $ErrorActionPreference = $old }
+     Report 'PASS exact offline snapshot restored in sandbox'
++    # Apply the already reviewed WORLD-INTEGRATION-01 CharacterSchema proposal
++    # only to the isolated, freshly restored snapshot. The pinned seed is the backup.
++    if ($sqlRoot -ne 'C:\ChatDatabase' -or $pipe -ne 'CCEChatSandbox' -or $schema -ne 'albetros_recovery_task02_20261129') {
++        throw 'Character schema adoption is restricted to this sandbox fixture.'
++    }
++    $before = Invoke-Sql "SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA='$schema' AND TABLE_NAME='characters' AND COLUMN_NAME IN ('Language','Donation')"
++    if ($before -eq '0') {
++        if ((Invoke-Sql "SELECT COUNT(*) FROM $schema.nobility") -ne '0' -or (Invoke-Sql "SELECT COUNT(*) FROM $schema.dyna_rank_rec") -ne '0') {
++            throw 'Character schema proposal requires empty nobility tables.'
++        }
++        $null = Invoke-Sql "ALTER TABLE $schema.characters ADD COLUMN Language VARCHAR(8) NOT NULL DEFAULT 'xxx', ADD COLUMN Donation BIGINT NOT NULL DEFAULT 0"
++    } elseif ($before -ne '2') {
++        throw 'Partial character schema adoption requires reconciliation.'
++    }
++    $qualified = Invoke-Sql "SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA='$schema' AND TABLE_NAME='characters' AND IS_NULLABLE='NO' AND ((COLUMN_NAME='Language' AND COLUMN_TYPE='varchar(8)' AND COLUMN_DEFAULT='xxx') OR (COLUMN_NAME='Donation' AND COLUMN_TYPE='bigint' AND COLUMN_DEFAULT='0'))"
++    if ($qualified -ne '2') { throw 'Character schema compatibility check failed.' }
++    Report 'PASS reviewed character schema adoption (Language, Donation)'
+     $script:dbSecret = New-FixtureSecret 12
+     $script:loginSecret = New-FixtureSecret 6
+     $null = Invoke-Sql @"
+@@ -281,8 +311,8 @@ INSERT INTO accounts (UID,username,password,Permission) VALUES
+ INSERT INTO characters (UID,Name,Level,Money,Map,X,Y,PreviousMap,PreviousX,PreviousY) VALUES
+  (10000101,'ChatAlice',50,1250000,1002,406,389,1002,406,389),
+  (10000102,'ChatBob',50,1000000,1002,407,389,1002,407,389),
+- (10000103,'ChatOutsider',50,1000000,1002,405,389,1002,405,389),
+- (10000104,'ChatService',50,1000000,1002,408,389,1002,408,389);
++ (10000103,'ChatOutsider',50,1000000,1002,407,389,1002,407,389),
++ (10000104,'ChatService',50,1000000,1002,406,389,1002,406,389);
+ INSERT INTO guild (name,leader_id,leader_name) VALUES ('FixtureGuild',10000101,'ChatAlice');
+ SET @fixture_guild=LAST_INSERT_ID();
+ INSERT INTO guildattr (id,guild_id,``rank``) VALUES (10000101,@fixture_guild,1000),(10000102,@fixture_guild,990);
