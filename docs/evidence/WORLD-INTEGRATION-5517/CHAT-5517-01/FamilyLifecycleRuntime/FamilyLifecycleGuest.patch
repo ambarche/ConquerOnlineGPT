@@ -1,0 +1,18 @@
+diff --git a/ChatIsolatedRegression/Input/ChatSandboxGuest.ps1 b/ChatIsolatedRegression/Input/ChatSandboxGuest.ps1
+index 24daada..3d4f2ee 100644
+--- a/ChatIsolatedRegression/Input/ChatSandboxGuest.ps1
++++ b/ChatIsolatedRegression/Input/ChatSandboxGuest.ps1
+@@ -348,6 +348,13 @@ WHERE NOT EXISTS (SELECT 1 FROM npcs WHERE UID=1211);
+         Invoke-ClientProbe -AfterRestart
+     }
+     Stop-ReviewedRealm
++    Stop-Database
++    Start-Database $false
++    if ((Invoke-Sql "SELECT COUNT(*) FROM $schema.cq_family WHERE name='FixtureFamily' AND leader_id=10000101 AND del_flag=1") -ne '1' -or
++        (Invoke-Sql "SELECT COUNT(*) FROM $schema.cq_family_attr AS a JOIN $schema.cq_family AS f ON f.id=a.family_id WHERE f.name='FixtureFamily'") -ne '0') {
++        throw 'Dissolved Family persisted state is invalid.'
++    }
++    Report 'PASS Family dissolution and empty roster persist after database restart'
+ } catch {
+     $failure = $true
+     Report ('FAIL ' + (($_ | Out-String).TrimEnd()))

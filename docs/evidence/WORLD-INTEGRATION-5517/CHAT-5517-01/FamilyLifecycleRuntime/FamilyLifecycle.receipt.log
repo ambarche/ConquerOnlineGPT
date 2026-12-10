@@ -1,0 +1,86 @@
+2026-12-10T19:42:28.7215442Z PASS sandbox has no non-loopback IPv4 addresses
+2026-12-10T19:42:37.6252703Z PASS exact offline snapshot restored in sandbox
+2026-12-10T19:42:38.2736842Z PASS reviewed character schema adoption (Language, Donation)
+2026-12-10T19:42:39.2842152Z PASS isolated Family schema compatibility preflight
+2026-12-10T19:42:39.6920271Z PASS pre-adoption backup SHA256=F351A366BAF6191FBF65A28C968D698E4EC83E550BD530F558BF77FF4D787FA8
+2026-12-10T19:42:40.8814782Z PASS adopted compatible InnoDB Family tables in albetros_recovery_task02_20261129
+2026-12-10T19:42:41.1345424Z PASS sandbox-only account provisioning and ClanOfficer binding
+2026-12-10T19:42:54.6815693Z PASS pinned launcher reports authenticated isolated database and PID-owned Game/Login listeners
+2026-12-10T19:42:55.6810607Z PASS Network-disabled guest
+2026-12-10T19:42:55.7115030Z PASS signed catalog sequence 1796921322 verified inside sandbox
+2026-12-10T19:42:55.9614822Z PASS Invalid isolated fixture password rejected
+2026-12-10T19:42:56.0090593Z PASS Account accepted for ChatAlice
+2026-12-10T19:42:56.5567433Z PASS Existing character accepted for ChatAlice
+2026-12-10T19:42:56.5587498Z PASS Character ID matches isolated identity ChatAlice
+2026-12-10T19:42:56.6545513Z PASS World admitted map 1002 for ChatAlice
+2026-12-10T19:42:56.6596486Z PASS Account accepted for ChatBob
+2026-12-10T19:42:56.8984913Z PASS Existing character accepted for ChatBob
+2026-12-10T19:42:56.8984913Z PASS Character ID matches isolated identity ChatBob
+2026-12-10T19:42:56.9614201Z PASS World admitted map 1002 for ChatBob
+2026-12-10T19:42:56.9771199Z PASS Account accepted for ChatOutsider
+2026-12-10T19:42:57.2141833Z PASS Existing character accepted for ChatOutsider
+2026-12-10T19:42:57.2141833Z PASS Character ID matches isolated identity ChatOutsider
+2026-12-10T19:42:57.2615274Z PASS World admitted map 1002 for ChatOutsider
+2026-12-10T19:42:57.2774794Z PASS Account accepted for ChatService
+2026-12-10T19:42:57.5005622Z PASS Existing character accepted for ChatService
+2026-12-10T19:42:57.5005622Z PASS Character ID matches isolated identity ChatService
+2026-12-10T19:42:57.5638202Z PASS World admitted map 1002 for ChatService
+2026-12-10T19:42:57.5956046Z PASS authenticated channel 2000 recipients=2 excluded=0
+2026-12-10T19:42:57.5956046Z PASS Emotion text survives Talk delivery and sender identity is authenticated
+2026-12-10T19:42:58.0918666Z PASS authenticated channel 2001 recipients=1 excluded=2
+2026-12-10T19:42:58.8749706Z PASS authenticated channel 2003 recipients=1 excluded=2
+2026-12-10T19:42:59.3724026Z PASS authenticated channel 2004 recipients=1 excluded=2
+2026-12-10T19:42:59.4674419Z PASS ClanOfficer founding accepted
+2026-12-10T19:42:59.5316116Z PASS authorized peer invitation and acceptance through 1312
+2026-12-10T19:43:00.0280896Z PASS authenticated channel 2006 recipients=1 excluded=2
+2026-12-10T19:43:00.5240708Z PASS authenticated channel 2009 recipients=1 excluded=2
+2026-12-10T19:43:00.5556564Z PASS authenticated channel 2021 recipients=3 excluded=0
+2026-12-10T19:43:01.0515653Z PASS Authenticated channel 2014 reaches authorized staff as a private Whisper
+2026-12-10T19:43:01.0831935Z PASS simultaneous authenticated Talk and Whisper delivery
+2026-12-10T19:43:02.3083717Z PASS Account accepted for ChatBob
+2026-12-10T19:43:02.5301216Z PASS Existing character accepted for ChatBob
+2026-12-10T19:43:02.5301216Z PASS Character ID matches isolated identity ChatBob
+2026-12-10T19:43:02.5864066Z PASS World admitted map 1002 for ChatBob
+2026-12-10T19:43:03.0705982Z PASS authenticated channel 2006 recipients=1 excluded=2
+2026-12-10T19:43:03.0705982Z PASS reconnect retains authoritative clan routing
+2026-12-10T19:43:03.3554484Z Realm stop receipt: request=0 exited=True ownerCode=0 freshReceipts=1 listeners=0
+2026-12-10T19:43:03.3554484Z PASS reviewed realm graceful shutdown
+2026-12-10T19:43:07.0646567Z PASS Service audit row persists across MySQL restart
+2026-12-10T19:43:14.2553293Z PASS pinned launcher reports authenticated isolated database and PID-owned Game/Login listeners
+2026-12-10T19:43:15.2425476Z PASS Network-disabled guest
+2026-12-10T19:43:15.2638974Z PASS signed catalog sequence 1796921322 verified inside sandbox
+2026-12-10T19:43:15.5338525Z PASS Account accepted for ChatAlice
+2026-12-10T19:43:16.0271291Z PASS Existing character accepted for ChatAlice
+2026-12-10T19:43:16.0271291Z PASS Character ID matches isolated identity ChatAlice
+2026-12-10T19:43:16.1063395Z PASS World admitted map 1002 for ChatAlice
+2026-12-10T19:43:16.1223568Z PASS Account accepted for ChatBob
+2026-12-10T19:43:16.3674065Z PASS Existing character accepted for ChatBob
+2026-12-10T19:43:16.3674065Z PASS Character ID matches isolated identity ChatBob
+2026-12-10T19:43:16.4231235Z PASS World admitted map 1002 for ChatBob
+2026-12-10T19:43:16.4390327Z PASS Account accepted for ChatOutsider
+2026-12-10T19:43:16.6924751Z PASS Existing character accepted for ChatOutsider
+2026-12-10T19:43:16.6924751Z PASS Character ID matches isolated identity ChatOutsider
+2026-12-10T19:43:16.7240912Z PASS World admitted map 1002 for ChatOutsider
+2026-12-10T19:43:16.7427244Z PASS Account accepted for ChatService
+2026-12-10T19:43:16.9781427Z PASS Existing character accepted for ChatService
+2026-12-10T19:43:16.9781427Z PASS Character ID matches isolated identity ChatService
+2026-12-10T19:43:17.0255857Z PASS World admitted map 1002 for ChatService
+2026-12-10T19:43:17.5214930Z PASS authenticated channel 2006 recipients=1 excluded=2
+2026-12-10T19:43:17.5214930Z PASS authenticated Clan delivery after realm and database restart
+2026-12-10T19:43:17.5683122Z PASS Persisted family identity is server-owned
+2026-12-10T19:43:19.1687816Z PASS authenticated channel 2006 recipients=1 excluded=2
+2026-12-10T19:43:19.1687816Z PASS non-leader removal rejected
+2026-12-10T19:43:20.8677409Z PASS authenticated channel 2006 recipients=1 excluded=2
+2026-12-10T19:43:20.8677409Z PASS dissolution with another core member rejected
+2026-12-10T19:43:22.4981798Z PASS authenticated channel 2006 recipients=1 excluded=3
+2026-12-10T19:43:22.4981798Z PASS leader removal and immediate Clan recipient revocation
+2026-12-10T19:43:24.1675135Z PASS authenticated channel 2006 recipients=1 excluded=2
+2026-12-10T19:43:24.1675135Z PASS applicant join and leader acceptance
+2026-12-10T19:43:25.7927626Z PASS authenticated channel 2006 recipients=1 excluded=3
+2026-12-10T19:43:25.7927626Z PASS voluntary leave and immediate Clan recipient revocation
+2026-12-10T19:43:27.4666941Z PASS authenticated channel 2006 recipients=0 excluded=3
+2026-12-10T19:43:27.4666941Z PASS ClanOfficer dissolution and revoked membership
+2026-12-10T19:43:27.7737389Z Realm stop receipt: request=0 exited=True ownerCode=0 freshReceipts=1 listeners=0
+2026-12-10T19:43:27.7737389Z PASS reviewed realm graceful shutdown
+2026-12-10T19:43:31.6595922Z PASS Family dissolution and empty roster persist after database restart
+2026-12-10T19:43:33.7750497Z SANDBOX_EXIT=0

@@ -1,0 +1,96 @@
+diff --git a/ChatRealmRegression/Program.cs b/ChatRealmRegression/Program.cs
+index f268ede..19e82b9 100644
+--- a/ChatRealmRegression/Program.cs
++++ b/ChatRealmRegression/Program.cs
+@@ -66,6 +66,7 @@ internal static class Program
+             {
+                 await CheckChannelAsync(alice, Clan, "ALLUSERS", "RestartClanReceipt", [bob], [outsider, staff], token);
+                 Console.WriteLine("PASS authenticated Clan delivery after realm and database restart");
++                await VerifyFamilyLifecycleAsync(alice, bob, outsider, staff, token);
+                 return 0;
+             }
+ 
+@@ -221,6 +222,84 @@ internal static class Program
+         Console.WriteLine("PASS authorized peer invitation and acceptance through 1312");
+     }
+ 
++    private static async Task VerifyFamilyLifecycleAsync(Actor alice, Actor bob, Actor outsider, Actor staff, CancellationToken token)
++    {
++        int cursor = alice.Cursor;
++        await alice.SendAsync(Family(1, 0), token);
++        uint family = (await alice.WaitAsync(p => p.Type == 1312 && p.Word(4) == 1, cursor, token)).Word(8);
++        Require(family != 0 && family != alice.Id, "Persisted family identity is server-owned");
++
++        await bob.SendAsync(FamilyRemove(alice.Name), token);
++        // Preserve the production 1000 ms per-session Clan interval.
++        await Task.Delay(1100, token);
++        await CheckChannelAsync(alice, Clan, "ALLUSERS", "AfterUnauthorizedKick", [bob], [outsider, staff], token);
++        Console.WriteLine("PASS non-leader removal rejected");
++
++        await RequestDissolutionAsync(alice, "Clan dissolution was refused.", token);
++        // Preserve the production 1000 ms per-session Clan interval.
++        await Task.Delay(1100, token);
++        await CheckChannelAsync(alice, Clan, "ALLUSERS", "AfterDeniedDissolution", [bob], [outsider, staff], token);
++        Console.WriteLine("PASS dissolution with another core member rejected");
++
++        cursor = bob.Cursor;
++        await alice.SendAsync(FamilyRemove(bob.Name), token);
++        await bob.WaitAsync(p => p.Type == 1312 && p.Word(4) == 23 && p.Word(8) == bob.Id, cursor, token);
++        // Preserve the production 1000 ms per-session Clan interval.
++        await Task.Delay(1100, token);
++        await CheckChannelAsync(alice, Clan, "ALLUSERS", "AfterKick", [alice], [bob, outsider, staff], token);
++        Console.WriteLine("PASS leader removal and immediate Clan recipient revocation");
++
++        cursor = alice.Cursor;
++        await bob.SendAsync(Family(11, alice.Id), token);
++        await alice.WaitAsync(p => p.Type == 1312 && p.Word(4) == 11 && p.Word(8) == bob.Id, cursor, token);
++        cursor = bob.Cursor;
++        await alice.SendAsync(Family(12, bob.Id), token);
++        await bob.WaitAsync(p => p.Type == 1312 && p.Word(4) == 1 && p.Word(8) == family, cursor, token);
++        // Preserve the production 1000 ms per-session Clan interval.
++        await Task.Delay(1100, token);
++        await CheckChannelAsync(alice, Clan, "ALLUSERS", "AfterJoin", [bob], [outsider, staff], token);
++        Console.WriteLine("PASS applicant join and leader acceptance");
++
++        cursor = bob.Cursor;
++        await bob.SendAsync(Family(23, 0), token);
++        await bob.WaitAsync(p => p.Type == 1312 && p.Word(4) == 23 && p.Word(8) == bob.Id, cursor, token);
++        // Preserve the production 1000 ms per-session Clan interval.
++        await Task.Delay(1100, token);
++        await CheckChannelAsync(alice, Clan, "ALLUSERS", "AfterQuit", [alice], [bob, outsider, staff], token);
++        Console.WriteLine("PASS voluntary leave and immediate Clan recipient revocation");
++
++        cursor = alice.Cursor;
++        await RequestDissolutionAsync(alice, "Your clan has dissolved.", token);
++        await alice.WaitAsync(p => p.Type == 1312 && p.Word(4) == 23 && p.Word(8) == alice.Id, cursor, token);
++        // Preserve the production 1000 ms per-session Clan interval.
++        await Task.Delay(1100, token);
++        cursor = alice.Cursor;
++        await CheckChannelAsync(alice, Clan, "ALLUSERS", "AfterDissolution", [], [bob, outsider, staff], token);
++        await alice.WaitAsync(p => p.Chat is { Sender: "SYSTEM", Text: "You are not in a clan." }, cursor, token);
++        Console.WriteLine("PASS ClanOfficer dissolution and revoked membership");
++    }
++
++    private static async Task RequestDissolutionAsync(Actor alice, string expectedNotice, CancellationToken token)
++    {
++        int cursor = alice.Cursor;
++        await alice.SendAsync(GameNpcPackets.Request(1211), token);
++        await alice.WaitAsync(p => p.Type == 2032 && p.Payload[10] == 1 && p.Payload[11] == 2, cursor, token);
++        cursor = alice.Cursor;
++        await alice.SendAsync(GameNpcPackets.Answer(1), token);
++        await alice.WaitAsync(p => p.Type == 2032 && p.Payload[10] == 1 && p.Payload[11] == 2, cursor, token);
++        cursor = alice.Cursor;
++        await alice.SendAsync(GameNpcPackets.Answer(1), token);
++        await alice.WaitAsync(p => p.Type == 2032 && Encoding.ASCII.GetString(p.Payload).Contains(expectedNotice, StringComparison.Ordinal), cursor, token);
++    }
++
++    private static byte[] FamilyRemove(string name)
++    {
++        byte[] packet = Family(22, 0);
++        if (name.Length is < 1 or > 15 || name.Any(c => c is <= ' ' or > '~'))
++            throw new ArgumentException("Invalid fixture character name.", nameof(name));
++        Encoding.ASCII.GetBytes(name).CopyTo(packet, 18);
++        return packet;
++    }
+     private static byte[] Team(uint action, uint id) => Packet(1023, 12, action, id);
+     private static byte[] Family(uint action, uint id) => Packet(1312, 80, action, id);
