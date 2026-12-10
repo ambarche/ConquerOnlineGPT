@@ -1,6 +1,6 @@
 # CHAT-5517-01 Family schema adoption
 
-The adopter uses the existing `ClanMembership.review.sql` from the 5517 Family mappings. It checks the pinned named-pipe fixture's data directory and verifies its network setting, the `characters.UID` key, storage engines, mapped columns, defaults, name collation, indexes and triggers before writing. The DDL creates absent tables and checks the resulting layout. Reapplying it preserves rows. [DDL](../ControlsTransportResume/ChatControlsResumeServer/ClanMembership.review.sql)
+The adopter uses the existing `ClanMembership.review.sql` from the 5517 Family mappings. It checks the pinned named-pipe fixture's data directory and verifies its network setting, the `characters.UID` key, storage engines, mapped columns, defaults, name collation, indexes and triggers before writing. The DDL creates absent tables and checks the resulting layout. Reapplying it preserves rows. [DDL](../ChatCompleteServer/ClanMembership.review.sql)
 
 ## Verified on Windows MySQL 8.4
 

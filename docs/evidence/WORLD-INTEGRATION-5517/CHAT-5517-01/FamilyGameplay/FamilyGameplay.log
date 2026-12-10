@@ -1,0 +1,46 @@
+PASS isolated Family schema compatibility preflight
+PASS pre-adoption backup SHA256=877F529506FB5D5A210A15F38C0D2BFE798AB879054A6C022714251CFBF72539
+PASS adopted compatible InnoDB Family tables in chat_gameplay_296908bd428b
+PASS founding enforces database level
+PASS founding applies verified name constraints
+PASS founding rejects insufficient silver
+PASS session loss aborts a prepared founding
+PASS rollback restores family, membership, and currency state
+PASS two founders commit separate families
+PASS membership ownership resolves distinct family IDs
+PASS founder fee, donation, and leader role settle in one transaction
+PASS duplicate clan name cannot charge another founder
+PASS joining requires original level and current leader authority
+PASS core member and verified spouse join atomically
+PASS one character cannot join two clans
+PASS Clan chat ACL resolves only current family members
+PASS dissolution rejects another core member
+PASS spouse and leader cannot leave through member quit
+PASS non-leader cannot remove anyone
+PASS leader kick removes core member and spouse together
+PASS member can rejoin with authority and then leave
+PASS leave revokes both memberships
+PASS concurrent joins settle at most one family for the applicant
+PASS seventh core member is rejected
+PASS leader dissolves only their own empty clan
+PASS deleted clan rejects replayed acceptance
+powershell.exe : D:\CQ GPT\OpenConquerClient-Evaluation-cd02479\WORLD-INTEGRATION-5517\ChatFamilyGameplayProbe.ps1 : 
+Exception calling 
+At line:7 char:1
++ & powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$r\Check-C ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (D:\CQ GPT\OpenC...eption calling :String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+"Invoke" with "2" argument(s): "Object of type 'System.Management.Automation.PSObject' cannot be converted to type 
+'System.Byte[]'."
+    + CategoryInfo          : NotSpecified: (:) [ChatFamilyGameplayProbe.ps1], MethodInvocationException
+    + FullyQualifiedErrorId : ArgumentException,ChatFamilyGameplayProbe.ps1
+ 
+Family gameplay probe failed.
+At D:\CQ GPT\OpenConquerClient-Evaluation-cd02479\WORLD-INTEGRATION-5517\Check-ChatFamilyGameplay.ps1:75 char:32
++ ...    if ($LASTEXITCODE -ne 0) { throw 'Family gameplay probe failed.' }
++                                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : OperationStopped: (Family gameplay probe failed.:String) [], RuntimeException
+    + FullyQualifiedErrorId : Family gameplay probe failed.
+ 

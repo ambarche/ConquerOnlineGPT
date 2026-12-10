@@ -1,0 +1,8 @@
+PASS standard 2032 link answer remains byte-for-byte compatible
+PASS Clan name packs in the existing 2032 string section
+PASS exact fifteen-character input limit
+PASS unsupported name input rejected at the codec
+PASS unsupported name input rejected at the codec
+PASS unsupported name input rejected at the codec
+PASS Clan Officer edit exposes the verified limit and option
+FAMILY CLIENT TOTAL 7 PASS

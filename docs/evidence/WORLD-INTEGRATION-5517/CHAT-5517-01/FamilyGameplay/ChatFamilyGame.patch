@@ -1,0 +1,917 @@
+diff --git a/LegacyClanChat.cs b/LegacyClanChat.cs
+index 4cbb3ef..f68d398 100644
+--- a/LegacyClanChat.cs
++++ b/LegacyClanChat.cs
+@@ -8,7 +8,7 @@ namespace Albetros.Game
+ {
+     // The existing 5517 Family mapping stores the character identity in
+     // cq_family_attr.id, never a client-supplied clan ID. Albetros uses characters.UID.
+-    internal static class LegacyClanChat
++    internal static partial class LegacyClanChat
+     {
+         private static readonly SemaphoreSlim slots = new SemaphoreSlim(4, 4);
+         private const int MaxRecipients = 256; // Technical bound, not a clan size rule.
+diff --git a/PacketHandler.cs b/PacketHandler.cs
+index 4666ee8..aaf8c6d 100644
+--- a/PacketHandler.cs
++++ b/PacketHandler.cs
+@@ -60,7 +60,7 @@ namespace Albetros.Game
+         }
+     }
+ 
+-    public class PacketHandler
++    public partial class PacketHandler
+     {
+         public static List<uint> New_Role = new List<uint>();
+         public Player user;
+@@ -2707,10 +2707,14 @@ namespace Albetros.Game
+                         case 1135:
+                             { break; }
+                         #endregion
++                        case LegacyFamilyPackets.Opcode:
++                            HandleLegacyFamily(packet);
++                            break;
+                         #region 2031:2032: Npc Usage
+                         case 2031:
+                             {
+                                 if (user.UsesNative5987Game) { HandleNativeNpcOpen(packet); break; }
++                                if (TryOpenFamilyDialog(packet)) break;
+                                 RequestNpc npc = ptr;
+                                 user.NpcInputBox = "";
+                                 if (packet[10] != 255)
+@@ -2723,6 +2727,7 @@ namespace Albetros.Game
+                         case 2032:
+                             {
+                                 if (user.UsesNative5987Game) { HandleNativeNpcAnswer(packet); break; }
++                                if (TryAnswerFamilyDialog(packet)) break;
+                                 NpcReply npc = ptr;
+                                 switch (npc.Action)
+                                 {
+diff --git a/Player.cs b/Player.cs
+index e78cc01..d4aad7e 100644
+--- a/Player.cs
++++ b/Player.cs
+@@ -18,7 +18,7 @@ using System.Diagnostics;
+ 
+ namespace Albetros.Game
+ {
+-    public sealed class Player : Entity, IClientWrapper
++    public sealed partial class Player : Entity, IClientWrapper
+     {
+         // Fixed public protocol seed, qualified against the pinned 5987 image and Canyon reference.
+         // Only explicit local 5987 mode selects it; legacy clients retain Common.GameKey.
+@@ -514,9 +514,11 @@ namespace Albetros.Game
+                 if (value < 0)
+                     value = 0;
+                 value = Math.Min(Common.MAX_USERMONEY, value);
+-                _money = value;
+-                Send(Packet.UpdatePacket.Create(UID, UpdateType.Money, _money));
+-                //Database.ModifyCharacter(value, "Money", UID);
++                lock (persistenceGate)
++                {
++                    _money = value;
++                    Send(Packet.UpdatePacket.Create(UID, UpdateType.Money, _money));
++                }
+             }
+         }
+         public uint CP
+diff --git a/LegacyFamilyStore.cs b/LegacyFamilyStore.cs
+new file mode 100644
+index 0000000..0d4753d
+--- /dev/null
++++ b/LegacyFamilyStore.cs
+@@ -0,0 +1,362 @@
++using System;
++using System.Collections.Generic;
++using System.Data;
++using MySql.Data.MySqlClient;
++
++namespace Albetros.Game
++{
++    internal enum FamilyMutation { Rejected, Committed, Unavailable, Indeterminate }
++
++    internal sealed class FamilyMembership
++    {
++        internal uint Family, Leader, Donation;
++        internal int Funds;
++        internal ushort Rank;
++        internal byte Level, Tower;
++        internal string Name;
++    }
++
++    internal sealed class FamilyCharacter
++    {
++        internal uint Id, Donation;
++        internal ushort Rank;
++        internal byte Level;
++        internal string Name, Spouse;
++    }
++
++    internal static partial class LegacyClanChat
++    {
++        internal const ushort FamilyLeader = 100;
++        internal const ushort FamilyMember = 10;
++        internal const ushort FamilySpouse = 11;
++        internal const int FamilyCoreCapacity = 6;
++        internal const byte FamilyMinimumLevel = 50;
++        internal const uint FamilySetupFee = 500000;
++        private const uint FamilyInitialDonation = 250000;
++        internal const int FamilyNameLimit = 15;
++
++        internal static bool IsFamilyName(string name)
++        {
++            if (String.IsNullOrEmpty(name) || name.Length > FamilyNameLimit) return false;
++            foreach (char letter in name)
++                if (letter <= ' ' || letter > '~' || ";,/\\=%@'\"".IndexOf(letter) >= 0) return false;
++            return true;
++        }
++
++        internal static FamilyMembership FamilyFor(string connection, uint character)
++        {
++            return ReadFamily(connection, (db, tx) =>
++            {
++                const string sql = "SELECT f.id,f.leader_id,f.name,f.money,f.level,f.bp_tower,a.`rank`,a.money " +
++                    "FROM cq_family_attr a JOIN cq_family f ON f.id=a.family_id " +
++                    "WHERE a.id=@id AND f.del_flag=0 AND a.`rank` IN (10,11,100)";
++                using (var cmd = FamilyCommand(db, tx, sql, "@id", character))
++                using (var reader = cmd.ExecuteReader())
++                    return reader.Read() ? ReadFamilyMembership(reader) : null;
++            });
++        }
++
++        internal static uint FamilyOwner(string connection, uint family)
++        {
++            return ReadFamily(connection, (db, tx) =>
++            {
++                const string sql = "SELECT leader_id FROM cq_family WHERE id=@id AND del_flag=0";
++                using (var cmd = FamilyCommand(db, tx, sql, "@id", family))
++                    return Convert.ToUInt32(cmd.ExecuteScalar());
++            });
++        }
++
++        internal static FamilyCharacter[] FamilyRoster(string connection, uint family, uint requester)
++        {
++            return ReadFamily(connection, (db, tx) =>
++            {
++                const string sql = "SELECT c.UID,c.Name,c.Spouse,c.Level,a.`rank`,a.money " +
++                    "FROM cq_family_attr s JOIN cq_family f ON f.id=s.family_id AND f.del_flag=0 " +
++                    "JOIN cq_family_attr a ON a.family_id=f.id JOIN characters c ON c.UID=a.id " +
++                    "WHERE s.id=@requester AND s.`rank` IN (10,11,100) AND f.id=@family " +
++                    "AND a.`rank` IN (10,11,100) ORDER BY a.`rank` DESC, c.UID LIMIT 13";
++                using (var cmd = FamilyCommand(db, tx, sql, "@requester", requester, "@family", family))
++                using (var reader = cmd.ExecuteReader())
++                {
++                    var roster = new List<FamilyCharacter>();
++                    while (reader.Read())
++                    {
++                        if (roster.Count == 12) return null;
++                        var member = ReadFamilyCharacter(reader);
++                        member.Rank = reader.GetUInt16(4);
++                        member.Donation = reader.GetUInt32(5);
++                        roster.Add(member);
++                    }
++                    return roster.ToArray();
++                }
++            });
++        }
++
++        internal static FamilyMutation JoinFamily(string connection, uint family, uint leader, uint applicant, Func<bool> sessionsCurrent)
++        {
++            if (family == 0 || leader == 0 || applicant == 0 || leader == applicant) return FamilyMutation.Rejected;
++            return WriteFamily(connection, sessionsCurrent, (db, tx) =>
++            {
++                if (!LockFamilyLeader(db, tx, family, leader) || CountCoreMembers(db, tx, family) >= FamilyCoreCapacity)
++                    return false;
++                var candidate = FindFamilyCharacter(db, tx, applicant);
++                if (candidate == null || candidate.Level < FamilyMinimumLevel || HasFamilyRecord(db, tx, applicant))
++                    return false;
++                ushort role = FamilyMember;
++                var spouse = LockSpouse(db, tx, candidate);
++                if (spouse != null)
++                {
++                    uint spouseFamily;
++                    ushort spouseRank;
++                    if (FindFamilyRecord(db, tx, spouse.Id, out spouseFamily, out spouseRank))
++                    {
++                        if (spouseFamily != family || (spouseRank != FamilyMember && spouseRank != FamilyLeader)) return false;
++                        role = FamilySpouse;
++                    }
++                    else if (InsertFamilyMember(db, tx, family, spouse.Id, FamilySpouse, 0) != 1)
++                    {
++                        return false;
++                    }
++                }
++                return InsertFamilyMember(db, tx, family, applicant, role, 0) == 1;
++            });
++        }
++
++        internal static FamilyMutation RemoveFamilyMember(string connection, uint family, uint actor, string targetName,
++            Func<bool> sessionCurrent, out uint[] removed)
++        {
++            removed = new uint[0];
++            if (family == 0 || actor == 0) return FamilyMutation.Rejected;
++            uint targetId = 0, spouseId = 0;
++            FamilyMutation result = WriteFamily(connection, sessionCurrent, (db, tx) =>
++            {
++                if (!LockFamily(db, tx, family)) return false;
++                var target = targetName == null ? FindFamilyCharacter(db, tx, actor) :
++                    FindFamilyCharacter(db, tx, targetName, family);
++                if (target == null || (targetName != null && !LockFamilyLeader(db, tx, family, actor))) return false;
++                if (DeleteFamilyMember(db, tx, family, target.Id, FamilyMember) != 1) return false;
++                targetId = target.Id;
++                var spouse = LockSpouse(db, tx, target);
++                if (spouse != null && DeleteFamilyMember(db, tx, family, spouse.Id, FamilySpouse) == 1) spouseId = spouse.Id;
++                return true;
++            });
++            if (result == FamilyMutation.Committed)
++                removed = spouseId == 0 ? new[] { targetId } : new[] { targetId, spouseId };
++            return result;
++        }
++
++        internal static FamilyMutation CreateFamily(string connection, uint leader, string familyName, uint silverBeforeFee,
++            Func<bool> sessionCurrent)
++        {
++            if (leader == 0 || silverBeforeFee < FamilySetupFee || !IsFamilyName(familyName)) return FamilyMutation.Rejected;
++            return WriteFamily(connection, sessionCurrent, (db, tx) =>
++            {
++                var founder = FindFamilyCharacter(db, tx, leader);
++                if (founder == null || founder.Level < FamilyMinimumLevel || HasFamilyRecord(db, tx, leader)) return false;
++                const string add = "INSERT INTO cq_family (name,leader_id,leader_name,money,announce) VALUES (@name,@leader,@leaderName,@funds,@announce)";
++                using (var cmd = FamilyCommand(db, tx, add, "@name", familyName, "@leader", leader,
++                    "@leaderName", founder.Name, "@funds", FamilyInitialDonation, "@announce", "This is a new family."))
++                {
++                    if (cmd.ExecuteNonQuery() != 1 || cmd.LastInsertedId <= 0 || cmd.LastInsertedId > uint.MaxValue) return false;
++                    if (InsertFamilyMember(db, tx, (uint)cmd.LastInsertedId, leader, FamilyLeader, FamilyInitialDonation) != 1)
++                        return false;
++                }
++                using (var currency = FamilyCommand(db, tx, "UPDATE characters SET Money=@money WHERE UID=@id",
++                    "@money", silverBeforeFee - FamilySetupFee, "@id", leader))
++                    return currency.ExecuteNonQuery() == 1;
++            });
++        }
++
++        internal static FamilyMutation DissolveFamily(string connection, uint family, uint leader, Func<bool> sessionCurrent,
++            out uint[] removed)
++        {
++            removed = new uint[0];
++            if (family == 0 || leader == 0) return FamilyMutation.Rejected;
++            var identities = new List<uint>();
++            FamilyMutation result = WriteFamily(connection, sessionCurrent, (db, tx) =>
++            {
++                if (!LockFamilyLeader(db, tx, family, leader) || CountCoreMembers(db, tx, family) != 1) return false;
++                using (var cmd = FamilyCommand(db, tx, "SELECT id FROM cq_family_attr WHERE family_id=@id ORDER BY id LIMIT 13 FOR UPDATE", "@id", family))
++                using (var reader = cmd.ExecuteReader())
++                {
++                    while (reader.Read())
++                    {
++                        if (identities.Count == 12) return false;
++                        identities.Add(reader.GetUInt32(0));
++                    }
++                }
++                using (var familyRow = FamilyCommand(db, tx, "UPDATE cq_family SET del_flag=1 WHERE id=@id AND del_flag=0", "@id", family))
++                using (var members = FamilyCommand(db, tx, "DELETE FROM cq_family_attr WHERE family_id=@id", "@id", family))
++                    return familyRow.ExecuteNonQuery() == 1 && members.ExecuteNonQuery() == identities.Count;
++            });
++            if (result == FamilyMutation.Committed) removed = identities.ToArray();
++            return result;
++        }
++
++        private static bool LockFamily(MySqlConnection db, MySqlTransaction tx, uint family)
++        {
++            using (var cmd = FamilyCommand(db, tx, "SELECT id FROM cq_family WHERE id=@id AND del_flag=0 FOR UPDATE", "@id", family))
++                return cmd.ExecuteScalar() != null;
++        }
++
++        private static bool LockFamilyLeader(MySqlConnection db, MySqlTransaction tx, uint family, uint leader)
++        {
++            if (!LockFamily(db, tx, family)) return false;
++            const string sql = "SELECT a.id FROM cq_family f JOIN cq_family_attr a ON a.id=f.leader_id " +
++                "WHERE f.id=@family AND f.leader_id=@leader AND a.family_id=f.id AND a.`rank`=100 FOR UPDATE";
++            using (var cmd = FamilyCommand(db, tx, sql, "@family", family, "@leader", leader))
++                return cmd.ExecuteScalar() != null;
++        }
++
++        private static int CountCoreMembers(MySqlConnection db, MySqlTransaction tx, uint family)
++        {
++            const string sql = "SELECT COUNT(*) FROM cq_family_attr WHERE family_id=@family AND `rank` IN (10,100)";
++            using (var cmd = FamilyCommand(db, tx, sql, "@family", family))
++                return Convert.ToInt32(cmd.ExecuteScalar());
++        }
++
++        private static bool HasFamilyRecord(MySqlConnection db, MySqlTransaction tx, uint uid)
++        {
++            uint unusedFamily;
++            ushort unusedRank;
++            return FindFamilyRecord(db, tx, uid, out unusedFamily, out unusedRank);
++        }
++
++        private static bool FindFamilyRecord(MySqlConnection db, MySqlTransaction tx, uint uid, out uint family, out ushort rank)
++        {
++            family = 0; rank = 0;
++            using (var cmd = FamilyCommand(db, tx, "SELECT family_id,`rank` FROM cq_family_attr WHERE id=@id FOR UPDATE", "@id", uid))
++            using (var reader = cmd.ExecuteReader())
++            {
++                if (!reader.Read()) return false;
++                family = reader.GetUInt32(0);
++                rank = reader.GetUInt16(1);
++                return true;
++            }
++        }
++
++        private static int InsertFamilyMember(MySqlConnection db, MySqlTransaction tx, uint family, uint uid, ushort rank, uint donation)
++        {
++            const string sql = "INSERT INTO cq_family_attr (id,family_id,`rank`,join_date,money) VALUES (@id,@family,@rank,@joined,@donation)";
++            using (var cmd = FamilyCommand(db, tx, sql, "@id", uid, "@family", family, "@rank", rank,
++                "@joined", DateTimeOffset.UtcNow.ToUnixTimeSeconds(), "@donation", donation))
++                return cmd.ExecuteNonQuery();
++        }
++
++        private static int DeleteFamilyMember(MySqlConnection db, MySqlTransaction tx, uint family, uint uid, ushort rank)
++        {
++            const string sql = "DELETE FROM cq_family_attr WHERE id=@id AND family_id=@family AND `rank`=@rank";
++            using (var cmd = FamilyCommand(db, tx, sql, "@id", uid, "@family", family, "@rank", rank))
++                return cmd.ExecuteNonQuery();
++        }
++
++        private static FamilyCharacter FindFamilyCharacter(MySqlConnection db, MySqlTransaction tx, uint uid)
++        {
++            const string sql = "SELECT UID,Name,Spouse,Level FROM characters WHERE UID=@id FOR UPDATE";
++            using (var cmd = FamilyCommand(db, tx, sql, "@id", uid))
++            using (var reader = cmd.ExecuteReader())
++                return reader.Read() ? ReadFamilyCharacter(reader) : null;
++        }
++
++        private static FamilyCharacter FindFamilyCharacter(MySqlConnection db, MySqlTransaction tx, string name, uint family)
++        {
++            const string sql = "SELECT c.UID,c.Name,c.Spouse,c.Level FROM cq_family_attr a " +
++                "JOIN characters c ON c.UID=a.id WHERE a.family_id=@family AND BINARY c.Name=@name LIMIT 2 FOR UPDATE";
++            using (var cmd = FamilyCommand(db, tx, sql, "@family", family, "@name", name))
++            using (var reader = cmd.ExecuteReader())
++            {
++                if (!reader.Read()) return null;
++                var result = ReadFamilyCharacter(reader);
++                return reader.Read() ? null : result;
++            }
++        }
++
++        private static FamilyCharacter LockSpouse(MySqlConnection db, MySqlTransaction tx, FamilyCharacter member)
++        {
++            if (String.IsNullOrEmpty(member.Spouse) || member.Spouse == "None" || member.Spouse == member.Name)
++                return null;
++            const string sql = "SELECT UID,Name,Spouse,Level FROM characters WHERE Name=@name AND BINARY Name=@name LIMIT 2 FOR UPDATE";
++            using (var cmd = FamilyCommand(db, tx, sql, "@name", member.Spouse))
++            using (var reader = cmd.ExecuteReader())
++            {
++                if (!reader.Read()) return null;
++                var result = ReadFamilyCharacter(reader);
++                return reader.Read() ? null : result;
++            }
++        }
++
++        private static FamilyMembership ReadFamilyMembership(MySqlDataReader reader)
++        {
++            return new FamilyMembership
++            {
++                Family = reader.GetUInt32(0), Leader = reader.GetUInt32(1), Name = reader.GetString(2),
++                Funds = reader.GetInt32(3), Level = reader.GetByte(4), Tower = reader.GetByte(5),
++                Rank = reader.GetUInt16(6), Donation = reader.GetUInt32(7)
++            };
++        }
++
++        private static FamilyCharacter ReadFamilyCharacter(MySqlDataReader reader)
++        {
++            return new FamilyCharacter
++            {
++                Id = Convert.ToUInt32(reader.GetValue(0)), Name = reader.GetString(1),
++                Spouse = reader.GetString(2), Level = reader.GetByte(3)
++            };
++        }
++
++        private static T ReadFamily<T>(string connection, Func<MySqlConnection, MySqlTransaction, T> read)
++        {
++            if (!slots.Wait(0)) return default(T);
++            try
++            {
++                using (var db = OpenFamilyDatabase(connection))
++                    return read(db, null);
++            }
++            catch (MySqlException) { return default(T); }
++            finally { slots.Release(); }
++        }
++
++        private static FamilyMutation WriteFamily(string connection, Func<bool> sessionCurrent, Func<MySqlConnection, MySqlTransaction, bool> write)
++        {
++            if (!sessionCurrent()) return FamilyMutation.Rejected;
++            if (!slots.Wait(0)) return FamilyMutation.Unavailable;
++            bool commitStarted = false;
++            try
++            {
++                using (var db = OpenFamilyDatabase(connection))
++                using (var tx = db.BeginTransaction(IsolationLevel.ReadCommitted))
++                {
++                    if (!sessionCurrent() || !write(db, tx) || !sessionCurrent()) return FamilyMutation.Rejected;
++                    commitStarted = true;
++                    tx.Commit();
++                    return FamilyMutation.Committed;
++                }
++            }
++            catch (MySqlException error)
++            {
++                if (commitStarted) return FamilyMutation.Indeterminate;
++                return error.Number == 1062 ? FamilyMutation.Rejected : FamilyMutation.Unavailable;
++            }
++            finally { slots.Release(); }
++        }
++
++        private static MySqlConnection OpenFamilyDatabase(string connection)
++        {
++            var options = new MySqlConnectionStringBuilder(connection) { ConnectionTimeout = 3 };
++            var db = new MySqlConnection(options.ConnectionString);
++            try { db.Open(); return db; }
++            catch { db.Dispose(); throw; }
++        }
++
++        private static MySqlCommand FamilyCommand(MySqlConnection db, MySqlTransaction tx, string sql, params object[] parameters)
++        {
++            var cmd = db.CreateCommand();
++            cmd.Transaction = tx;
++            cmd.CommandTimeout = 3;
++            cmd.CommandText = sql;
++            for (int index = 0; index < parameters.Length; index += 2)
++                cmd.Parameters.AddWithValue((string)parameters[index], parameters[index + 1]);
++            return cmd;
++        }
++    }
++}
+diff --git a/LegacyFamilyPackets.cs b/LegacyFamilyPackets.cs
+new file mode 100644
+index 0000000..17d5fd2
+--- /dev/null
++++ b/LegacyFamilyPackets.cs
+@@ -0,0 +1,132 @@
++using System;
++using System.Globalization;
++using System.Linq;
++using System.Text;
++
++namespace Albetros.Game
++{
++    internal enum FamilyAction : uint
++    {
++        Info = 1,
++        Members = 4,
++        Recruit = 9,
++        AcceptRecruit = 10,
++        Join = 11,
++        AcceptJoin = 12,
++        Remove = 22,
++        Quit = 23
++    }
++
++    internal sealed class LegacyFamilyRequest
++    {
++        internal FamilyAction Action;
++        internal uint Identity;
++        internal string Name;
++    }
++
++    internal static class LegacyFamilyPackets
++    {
++        internal const ushort Opcode = 1312;
++        private const int FixedReplyLength = 88;
++        private const int FooterLength = 8;
++        private static readonly byte[] Footer = Encoding.ASCII.GetBytes("TQServer");
++
++        internal static bool TryRead(byte[] data, out LegacyFamilyRequest request)
++        {
++            request = null;
++            if (data == null || data.Length < 12 + FooterLength ||
++                BitConverter.ToUInt16(data, 0) != data.Length - FooterLength ||
++                BitConverter.ToUInt16(data, 2) != Opcode)
++                return false;
++
++            var action = (FamilyAction)BitConverter.ToUInt32(data, 4);
++            uint identity = BitConverter.ToUInt32(data, 8);
++            string name = null;
++            switch (action)
++            {
++                case FamilyAction.Recruit:
++                case FamilyAction.AcceptRecruit:
++                case FamilyAction.Join:
++                case FamilyAction.AcceptJoin:
++                    if (identity == 0) return false;
++                    break;
++                case FamilyAction.Remove:
++                    if (data.Length < 34 + FooterLength) return false;
++                    int length = Array.IndexOf(data, (byte)0, 18, 16);
++                    length = length < 0 ? 16 : length - 18;
++                    if (length == 0) return false;
++                    for (int i = 18; i < 18 + length; i++)
++                        if (data[i] <= ' ' || data[i] > '~') return false;
++                    name = Encoding.ASCII.GetString(data, 18, length);
++                    break;
++                case FamilyAction.Info:
++                case FamilyAction.Members:
++                case FamilyAction.Quit:
++                    break;
++                // zf5517 leaves action 21 empty. No leadership transfer is inferred.
++                default:
++                    return false;
++            }
++            request = new LegacyFamilyRequest { Action = action, Identity = identity, Name = name };
++            return true;
++        }
++
++        internal static byte[] Info(FamilyMembership family, int members, uint playerId, string playerName, FamilyAction action)
++        {
++            string fields = family == null ? "0 0 0 0 0 0 0 0 0 0 0 0" :
++                String.Format(CultureInfo.InvariantCulture, "{0} {1} {1} {2} {3} {4} 0 {5} 0 0 1 {6}",
++                    family.Family, members, family.Funds, family.Level, family.Rank, family.Tower, family.Donation);
++            return Strings(action, family == null ? playerId : family.Family, fields, family == null ? "" : family.Name, playerName);
++        }
++
++        internal static byte[] Strings(FamilyAction action, uint identity, params string[] values)
++        {
++            int length = FixedReplyLength;
++            foreach (string value in values)
++            {
++                if (value == null || value.Length > 127 || value.Any(c => c < ' ' || c > '~')) return null;
++                length += 1 + value.Length;
++            }
++            var frame = NewFrame(action, identity, length);
++            frame[16] = (byte)values.Length;
++            int offset = 17;
++            foreach (string value in values)
++            {
++                frame[offset++] = (byte)value.Length;
++                offset += Encoding.ASCII.GetBytes(value, 0, value.Length, frame, offset);
++            }
++            return frame;
++        }
++
++        internal static byte[] Roster(uint family, FamilyCharacter[] members, Func<uint, Player> online)
++        {
++            var frame = NewFrame(FamilyAction.Members, family, FixedReplyLength + 36 * members.Length);
++            frame[16] = (byte)members.Length;
++            int offset = 20;
++            foreach (var member in members.OrderByDescending(member => member.Rank).ThenByDescending(member => online(member.Id) != null))
++            {
++                if (member.Name.Length > 16 || member.Name.Any(c => c < ' ' || c > '~')) return null;
++                var player = online(member.Id);
++                Encoding.ASCII.GetBytes(member.Name, 0, member.Name.Length, frame, offset);
++                frame[offset + 16] = member.Level;
++                BitConverter.GetBytes(member.Rank).CopyTo(frame, offset + 20);
++                frame[offset + 22] = player == null ? (byte)0 : (byte)1;
++                BitConverter.GetBytes(player == null ? (ushort)0 : (ushort)player.Profession).CopyTo(frame, offset + 24);
++                BitConverter.GetBytes(member.Donation).CopyTo(frame, offset + 32);
++                offset += 36;
++            }
++            return frame;
++        }
++
++        private static byte[] NewFrame(FamilyAction action, uint identity, int length)
++        {
++            var frame = new byte[length];
++            BitConverter.GetBytes((ushort)(length - FooterLength)).CopyTo(frame, 0);
++            BitConverter.GetBytes(Opcode).CopyTo(frame, 2);
++            BitConverter.GetBytes((uint)action).CopyTo(frame, 4);
++            BitConverter.GetBytes(identity).CopyTo(frame, 8);
++            Footer.CopyTo(frame, length - FooterLength);
++            return frame;
++        }
++    }
++}
+diff --git a/LegacyFamilyHandler.cs b/LegacyFamilyHandler.cs
+new file mode 100644
+index 0000000..d043b64
+--- /dev/null
++++ b/LegacyFamilyHandler.cs
+@@ -0,0 +1,280 @@
++using System;
++using System.Text;
++using Albetros.Core.Database;
++using Albetros.Core.Enum;
++using Albetros.Game.Packet;
++
++namespace Albetros.Game
++{
++    public partial class PacketHandler
++    {
++        private readonly object familyOffers = new object();
++        private Player familyRecruitTarget;
++        private Player familyJoinTarget;
++        private uint familyRecruitId;
++        private uint familyJoinId;
++        internal const uint ClanOfficerId = 1211;
++        private const uint ClanOfficerMap = 1002;
++        private enum FamilyDialog { Closed, OfferFounding, EnterName, OfferDissolution, ConfirmDissolution }
++        private FamilyDialog familyDialog;
++        private uint familyDialogId;
++
++        private static Player FindFamilySession(uint uid)
++        {
++            Player player;
++            return Kernel.Clients.TryGetValue(uid, out player) && player != null && player.IsLegacyFamilySession ? player : null;
++        }
++
++        private void HandleLegacyFamily(byte[] frame)
++        {
++            LegacyFamilyRequest request;
++            if (!user.IsLegacyFamilySession || !LegacyFamilyPackets.TryRead(frame, out request)) return;
++            string connection = MySqlHandler.Connections.ConnectionString;
++            switch (request.Action)
++            {
++                case FamilyAction.Info:
++                case FamilyAction.Members:
++                    PublishFamily(user, connection, request.Action == FamilyAction.Members);
++                    break;
++                case FamilyAction.Recruit:
++                case FamilyAction.Join:
++                    OfferFamily(connection, request);
++                    break;
++                case FamilyAction.AcceptRecruit:
++                case FamilyAction.AcceptJoin:
++                    AcceptFamily(connection, request);
++                    break;
++                case FamilyAction.Remove:
++                case FamilyAction.Quit:
++                    RemoveFamily(connection, request.Name);
++                    break;
++            }
++        }
++
++        private void OfferFamily(string connection, LegacyFamilyRequest request)
++        {
++            Player peer = FindFamilySession(request.Identity);
++            if (peer == null || object.ReferenceEquals(peer, user) || peer.Handler == null) return;
++            bool recruit = request.Action == FamilyAction.Recruit;
++            Player leader = recruit ? user : peer;
++            Player applicant = recruit ? peer : user;
++            FamilyMembership family = LegacyClanChat.FamilyFor(connection, leader.UID);
++            if (!IsFamilyLeader(family, leader) || LegacyClanChat.FamilyFor(connection, applicant.UID) != null ||
++                applicant.Level < LegacyClanChat.FamilyMinimumLevel) return;
++
++            lock (familyOffers)
++            {
++                if (!user.IsLegacyFamilySession) return;
++                byte[] reply = recruit
++                    ? LegacyFamilyPackets.Strings(FamilyAction.Recruit, family.Family, family.Name, user.Name)
++                    : LegacyFamilyPackets.Strings(FamilyAction.Join, user.UID, user.Name);
++                if (!peer.TrySendLegacyFamily(reply)) return;
++                if (recruit)
++                {
++                    familyRecruitTarget = peer;
++                    familyRecruitId = family.Family;
++                }
++                else
++                {
++                    familyJoinTarget = peer;
++                    familyJoinId = family.Family;
++                }
++            }
++        }
++
++        private void AcceptFamily(string connection, LegacyFamilyRequest request)
++        {
++            bool recruit = request.Action == FamilyAction.AcceptRecruit;
++            Player leader = recruit ? FindFamilySession(LegacyClanChat.FamilyOwner(connection, request.Identity)) : user;
++            Player applicant = recruit ? user : FindFamilySession(request.Identity);
++            if (leader == null || applicant == null || object.ReferenceEquals(leader, applicant)) return;
++            var offers = (recruit ? leader : applicant).Handler;
++            if (offers == null) return;
++            var family = LegacyClanChat.FamilyFor(connection, leader.UID);
++            if (!IsFamilyLeader(family, leader) || (recruit && family.Family != request.Identity)) return;
++            FamilyMutation result;
++            lock (offers.familyOffers)
++            {
++                if (recruit ? !object.ReferenceEquals(offers.familyRecruitTarget, applicant) || offers.familyRecruitId != family.Family :
++                    !object.ReferenceEquals(offers.familyJoinTarget, leader) || offers.familyJoinId != family.Family) return;
++                result = LegacyClanChat.JoinFamily(connection, family.Family, leader.UID, applicant.UID,
++                    () => leader.IsLegacyFamilySession && applicant.IsLegacyFamilySession);
++                if (result == FamilyMutation.Rejected || result == FamilyMutation.Committed)
++                {
++                    if (recruit) offers.familyRecruitTarget = null;
++                    else offers.familyJoinTarget = null;
++                }
++            }
++            if (result == FamilyMutation.Committed) RefreshFamily(connection, leader, family.Family);
++            else ReplyLegacyChat(result == FamilyMutation.Rejected ? "Clan membership could not be accepted." : "Clan service is temporarily unavailable.");
++        }
++
++        private void RemoveFamily(string connection, string target)
++        {
++            var family = LegacyClanChat.FamilyFor(connection, user.UID);
++            if (family == null || (target != null && !IsFamilyLeader(family, user))) return;
++            uint[] removed;
++            var result = LegacyClanChat.RemoveFamilyMember(connection, family.Family, user.UID, target,
++                () => user.IsLegacyFamilySession, out removed);
++            if (result != FamilyMutation.Committed) return;
++            PublishRemoved(removed);
++            Player leader = FindFamilySession(family.Leader);
++            if (leader != null) RefreshFamily(connection, leader, family.Family);
++        }
++
++        private static void PublishRemoved(uint[] removed)
++        {
++            foreach (uint uid in removed)
++            {
++                Player peer = FindFamilySession(uid);
++                if (peer == null) continue;
++                peer.TrySendLegacyFamily(LegacyFamilyPackets.Info(null, 0, peer.UID, peer.Name, FamilyAction.Info));
++                peer.TrySendLegacyFamily(LegacyFamilyPackets.Info(null, 0, peer.UID, peer.Name, FamilyAction.Quit));
++            }
++        }
++
++        private static bool IsFamilyLeader(FamilyMembership family, Player player)
++        {
++            return family != null && family.Leader == player.UID && family.Rank == LegacyClanChat.FamilyLeader;
++        }
++
++        private static void RefreshFamily(string connection, Player leader, uint family)
++        {
++            var roster = LegacyClanChat.FamilyRoster(connection, family, leader.UID);
++            if (roster == null) return;
++            foreach (var member in roster)
++            {
++                Player peer = FindFamilySession(member.Id);
++                if (peer == null) continue;
++                var membership = LegacyClanChat.FamilyFor(connection, member.Id);
++                if (membership == null || membership.Family != family) continue;
++                peer.TrySendLegacyFamily(LegacyFamilyPackets.Info(membership, roster.Length, peer.UID, peer.Name, FamilyAction.Info));
++            }
++            leader.TrySendLegacyFamily(LegacyFamilyPackets.Roster(family, roster, FindFamilySession));
++        }
++
++        private static void PublishFamily(Player peer, string connection, bool members)
++        {
++            var family = LegacyClanChat.FamilyFor(connection, peer.UID);
++            if (family == null) return;
++            var roster = LegacyClanChat.FamilyRoster(connection, family.Family, peer.UID);
++            if (roster == null || roster.Length == 0) return;
++            peer.TrySendLegacyFamily(members ? LegacyFamilyPackets.Roster(family.Family, roster, FindFamilySession) :
++                LegacyFamilyPackets.Info(family, roster.Length, peer.UID, peer.Name, FamilyAction.Info));
++        }
++
++        private bool ClanOfficerNearby()
++        {
++            if (!user.IsLegacyFamilySession || user.Map.ID != ClanOfficerMap) return false;
++            var npc = user.Map.Search(ClanOfficerId) as Npc;
++            return npc != null && npc.ID == ClanOfficerId && NativeNpcNearby(npc);
++        }
++
++        private bool TryOpenFamilyDialog(byte[] frame)
++        {
++            familyDialog = FamilyDialog.Closed;
++            familyDialogId = 0;
++            if (frame.Length < 12 + 8 || BitConverter.ToUInt32(frame, 4) != ClanOfficerId) return false;
++            if (frame[10] != 0 || !ClanOfficerNearby()) return true;
++            user.LastNPC = ClanOfficerId;
++            string connection = MySqlHandler.Connections.ConnectionString;
++            var family = LegacyClanChat.FamilyFor(connection, user.UID);
++            if (family == null)
++            {
++                SendFamilyDialog(FamilyDialog.OfferFounding,
++                    NpcReply.Create(0, DialogAction.Text, "A clan requires level 50 and 500,000 silver."),
++                    NpcReply.Create(1, DialogAction.Link, "Found a clan"));
++            }
++            else if (IsFamilyLeader(family, user))
++            {
++                familyDialogId = family.Family;
++                SendFamilyDialog(FamilyDialog.OfferDissolution,
++                    NpcReply.Create(0, DialogAction.Text, "A clan can dissolve when its leader is the only core member."),
++                    NpcReply.Create(1, DialogAction.Link, "Dissolve the clan"));
++            }
++            else
++            {
++                SendFamilyNotice("Speak to your clan leader about membership.");
++            }
++            return true;
++        }
++
++        private bool TryAnswerFamilyDialog(byte[] frame)
++        {
++            if (user.LastNPC != ClanOfficerId) return false;
++            FamilyDialog active = familyDialog;
++            familyDialog = FamilyDialog.Closed;
++            byte option;
++            string input;
++            if (active == FamilyDialog.Closed || !ClanOfficerNearby() ||
++                !TryReadFamilyDialogAnswer(frame, out option, out input) || option != 1)
++                return true;
++
++            string connection = MySqlHandler.Connections.ConnectionString;
++            switch (active)
++            {
++                case FamilyDialog.OfferFounding:
++                    if (input.Length != 0) break;
++                    var edit = NpcReply.Create(1, DialogAction.Edit, "Clan name");
++                    edit.Data = LegacyClanChat.FamilyNameLimit;
++                    SendFamilyDialog(FamilyDialog.EnterName, edit);
++                    break;
++                case FamilyDialog.EnterName:
++                    var created = user.TryFoundLegacyFamily(connection, input, ClanOfficerNearby);
++                    if (created == FamilyMutation.Committed) PublishFamily(user, connection, false);
++                    if (created != FamilyMutation.Indeterminate)
++                        SendFamilyNotice(created == FamilyMutation.Committed ? "Your clan has been founded." : "Clan creation was refused.");
++                    break;
++                case FamilyDialog.OfferDissolution:
++                    if (input.Length != 0) break;
++                    SendFamilyDialog(FamilyDialog.ConfirmDissolution,
++                        NpcReply.Create(0, DialogAction.Text, "Confirm that you want to dissolve your clan."),
++                        NpcReply.Create(1, DialogAction.Link, "Confirm dissolution"));
++                    break;
++                case FamilyDialog.ConfirmDissolution:
++                    if (input.Length != 0) break;
++                    uint[] removed;
++                    var dissolved = LegacyClanChat.DissolveFamily(connection, familyDialogId, user.UID, ClanOfficerNearby, out removed);
++                    if (dissolved == FamilyMutation.Committed) PublishRemoved(removed);
++                    SendFamilyNotice(dissolved == FamilyMutation.Committed ? "Your clan has dissolved." : "Clan dissolution was refused.");
++                    break;
++            }
++            return true;
++        }
++
++        internal static bool TryReadFamilyDialogAnswer(byte[] frame, out byte option, out string input)
++        {
++            option = 255;
++            input = "";
++            if (frame == null || frame.Length < 24 || BitConverter.ToUInt16(frame, 0) != frame.Length - 8 ||
++                BitConverter.ToUInt16(frame, 2) != 2032 || frame[11] != (byte)DialogAction.Answer || frame[12] > 1)
++                return false;
++            int end = frame.Length - 8 - 3;
++            if (frame[12] == 0 && end != 13) return false;
++            if (frame[12] == 1)
++            {
++                int length = frame[13];
++                if (length > LegacyClanChat.FamilyNameLimit || 14 + length != end) return false;
++                for (int index = 14; index < end; index++)
++                    if (frame[index] <= ' ' || frame[index] > '~') return false;
++                input = Encoding.ASCII.GetString(frame, 14, length);
++            }
++            if (frame[end] != 0 || frame[end + 1] != 0 || frame[end + 2] != 0) return false;
++            option = frame[10];
++            return true;
++        }
++
++        private void SendFamilyNotice(string notice)
++        {
++            SendFamilyDialog(FamilyDialog.Closed, NpcReply.Create(0, DialogAction.Text, notice));
++        }
++
++        private void SendFamilyDialog(FamilyDialog next, params NpcReply[] content)
++        {
++            foreach (var line in content)
++                if (!user.TrySendLegacyFamily(line)) return;
++            if (!user.TrySendLegacyFamily(NpcReply.Create(255, DialogAction.Link, "Close"))) return;
++            if (user.TrySendLegacyFamily(NpcReply.Create(0, DialogAction.Create, ""))) familyDialog = next;
++        }
++    }
++}
+diff --git a/LegacyFamilyPlayer.cs b/LegacyFamilyPlayer.cs
+new file mode 100644
+index 0000000..c51e286
+--- /dev/null
++++ b/LegacyFamilyPlayer.cs
+@@ -0,0 +1,42 @@
++using System;
++using System.Threading;
++using Albetros.Core.Enum;
++
++namespace Albetros.Game
++{
++    public sealed partial class Player
++    {
++        internal bool IsLegacyFamilySession =>
++            !UsesNative5987Game && Map != null && !Kernel.ShutdownRequested && OwnedChatSendReady();
++
++        internal bool TrySendLegacyFamily(byte[] frame)
++        {
++            return frame != null && IsLegacyFamilySession && SendWire(frame, true);
++        }
++
++        internal FamilyMutation TryFoundLegacyFamily(string connection, string name, Func<bool> officerNearby)
++        {
++            FamilyMutation result;
++            lock (persistenceGate)
++            {
++                if (!IsLegacyFamilySession || !officerNearby() || Level < LegacyClanChat.FamilyMinimumLevel)
++                    return FamilyMutation.Rejected;
++                uint previousSilver = _money;
++                result = LegacyClanChat.CreateFamily(connection, UID, name, previousSilver,
++                    () => IsLegacyFamilySession && officerNearby() && _money == previousSilver);
++                if (result == FamilyMutation.Committed)
++                {
++                    _money = previousSilver - LegacyClanChat.FamilySetupFee;
++                    Send(Packet.UpdatePacket.Create(UID, UpdateType.Money, _money));
++                }
++                else if (result == FamilyMutation.Indeterminate)
++                {
++                    Interlocked.Exchange(ref itemPositionUncertain, 1);
++                    Console.WriteLine("LEGACY_FAMILY_CURRENCY_RECONCILIATION_REQUIRED");
++                }
++            }
++            if (result == FamilyMutation.Indeterminate) Disconnect(false);
++            return result;
++        }
++    }
++}

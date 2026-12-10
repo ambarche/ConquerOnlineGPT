@@ -1,0 +1,12 @@
+PASS dissolution flag persists across restart
+PASS membership changes survive restart
+PASS founding silver remains settled after restart
+FAMILY RESTART TOTAL 3 PASS
+PASS all eight qualified 1312 request actions decode
+PASS unqualified transfer remains disabled
+PASS bounded Family decoder rejects incomplete frames
+PASS legacy ClanOfficer edit answer decodes bounded ASCII
+PASS legacy ClanOfficer rejects oversized edit
+FAMILY CODEC TOTAL 5 PASS
+PASS Family gameplay fixture shut down gracefully
+ISOLATED_GAMEPLAY_SCHEMA chat_gameplay_296908bd428b
