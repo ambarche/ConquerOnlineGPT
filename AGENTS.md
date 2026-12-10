@@ -1,3 +1,10 @@
+## Active owner execution gate — 2026-12-10 (supersedes prior task ordering)
+
+- Every task must pass sequentially: 1 REFERENCE FOUND, 2 VERIFIED, 3 IMPLEMENTED, 4 COMPILED (zero errors), 5 TESTED (targeted functional checks), 6 LIVE ACCEPTED (real game client), 7 PERSISTENCE ACCEPTED (save/reload where applicable, otherwise evidenced N/A), 8 COMPLETE. Reuse valid existing evidence; never equate static/fixture checks with live acceptance.
+- Priority: first functional Chat / Typing Input (including command text entry); second GM Commands & Privileges (server-authoritative RBAC, audited authorized teleport/spawn/testing); third systematic full-game integration. Do not start the next task until the current task reaches COMPLETE. Existing security, licensing, trust, private realm, data integrity, release and gameplay approval gates remain intact.
+- Live tests must include exact in-game steps and permitted PowerShell commands, and per-item [ ] PASS | [ ] FAIL | [ ] NETESTIRANO and [Коментар: ]. No guessed commands or packet contracts. Record evidence and checkpoint sequentially in existing STATUS and coverage register; do not repeat completed work or make speculative timer changes.
+- Active task CHAT-5517-01: reuse WORLD-INTEGRATION-5517; stages 1–5 supported for bounded ASCII chat codec/input by existing source/build/probe evidence. Stage 6 pending real recipient delivery; local echo is not proof. General GM slash commands remain deliberately unforwarded until next task; full original UI/encoding parity unverified. No new feature work until live and persistence disposition are recorded.
+
 ## Active delivery direction — ORIGINAL FIRST / continuous work (2026-12-09)
 
 - Prefer concrete code and working local acceptance over narrative reporting. Reuse existing owners and verified evidence; avoid repeated checks, routine inbox polling, decorative progress metrics and unnecessary status tables.
