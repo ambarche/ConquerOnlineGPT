@@ -1,0 +1,227 @@
+diff --git a/ChatLoginRetryRegression/Input/ChatSandboxGuest.ps1 b/ChatLoginRetryRegression/Input/ChatSandboxGuest.ps1
+index 3d4f2ee..2e01e18 100644
+--- a/ChatLoginRetryRegression/Input/ChatSandboxGuest.ps1
++++ b/ChatLoginRetryRegression/Input/ChatSandboxGuest.ps1
+@@ -226,7 +226,7 @@ function Stop-ReviewedRealm {
+ }
+ 
+ function Invoke-ClientProbe([switch]$AfterRestart) {
+-    $probe = "$inputRoot\Probe\OpenConquer.Client.Tests.dll"
++    $probe = "$inputRoot\RetryProbe\OpenConquer.Client.Tests.dll"
+     if (!(Test-Path -LiteralPath $probe)) { throw 'Authenticated sandbox probe is missing.' }
+     $clientArgs = @($probe, 'C:\ChatCatalog', 'C:\ChatContent')
+     if ($AfterRestart) { $clientArgs += '--after-restart' }
+@@ -335,26 +335,8 @@ WHERE NOT EXISTS (SELECT 1 FROM npcs WHERE UID=1211);
+     Stop-Database
+     Start-Database $true
+     Start-ReviewedRealm
+-    if (Test-Path -LiteralPath "$inputRoot\Probe\OpenConquer.Client.Tests.dll") {
+-        Invoke-ClientProbe
+-        Stop-ReviewedRealm
+-        Stop-Database
+-        Start-Database $true
+-        if ((Invoke-Sql "SELECT COUNT(*) FROM $schema.chatlogging WHERE Sender='ChatAlice' AND ChatType=2014 AND Msg='ServiceReceipt'") -ne '1') {
+-            throw 'Exactly one isolated Service audit row was expected after MySQL restart.'
+-        }
+-        Report 'PASS Service audit row persists across MySQL restart'
+-        Start-ReviewedRealm
+-        Invoke-ClientProbe -AfterRestart
+-    }
++    Invoke-ClientProbe
+     Stop-ReviewedRealm
+-    Stop-Database
+-    Start-Database $false
+-    if ((Invoke-Sql "SELECT COUNT(*) FROM $schema.cq_family WHERE name='FixtureFamily' AND leader_id=10000101 AND del_flag=1") -ne '1' -or
+-        (Invoke-Sql "SELECT COUNT(*) FROM $schema.cq_family_attr AS a JOIN $schema.cq_family AS f ON f.id=a.family_id WHERE f.name='FixtureFamily'") -ne '0') {
+-        throw 'Dissolved Family persisted state is invalid.'
+-    }
+-    Report 'PASS Family dissolution and empty roster persist after database restart'
+ } catch {
+     $failure = $true
+     Report ('FAIL ' + (($_ | Out-String).TrimEnd()))
+diff --git a/Start-ChatLoginRetrySandbox.ps1 b/Start-ChatLoginRetrySandbox.ps1
+index b334d7f..fc4e881 100644
+--- a/Start-ChatLoginRetrySandbox.ps1
++++ b/Start-ChatLoginRetrySandbox.ps1
+@@ -1,7 +1,7 @@
+ $ErrorActionPreference = 'Stop'
+ $base = $PSScriptRoot
+ $repo = Split-Path -Parent $base
+-$workspace = Join-Path $base 'ChatIsolatedRegression'
++$workspace = Join-Path $base 'ChatLoginRetryRegression'
+ $inputRoot = Join-Path $workspace 'Input'
+ $seedRoot = Join-Path $workspace 'Seed'
+ $catalogRoot = Join-Path $workspace 'Catalog'
+diff --git a/ChatLoginRetryProbe/Program.cs b/ChatLoginRetryProbe/Program.cs
+new file mode 100644
+index 0000000..1c55e12
+--- /dev/null
++++ b/ChatLoginRetryProbe/Program.cs
+@@ -0,0 +1,144 @@
++using System.Net.NetworkInformation;
++using System.Net.Sockets;
++using OpenConquer.Client.Startup.Catalog;
++using OpenConquer.Client.Startup.LoginFlow;
++using OpenConquer.Client.UI.Login;
++using OpenConquer.Client.UI.Login.Account;
++using OpenConquer.Client.UI.Login.Controls;
++using OpenConquer.Client.UI.Login.Credentials;
++using OpenConquer.Client.UI.Login.Stage;
++using OpenConquer.Client.UI.Login.Status;
++using OpenConquer.Content;
++using OpenConquer.Content.Login;
++using OpenConquer.Platform.Windowing.Desktop;
++using OpenConquer.Rendering.Presentation;
++
++int checks = 0;
++void Check(bool ok, string label)
++{
++    if (!ok) throw new InvalidOperationException(label);
++    Console.WriteLine("PASS " + label);
++    checks++;
++}
++try
++{
++    Check(args.Length == 2 && !NetworkInterface.GetAllNetworkInterfaces()
++        .Where(nic => nic.NetworkInterfaceType != NetworkInterfaceType.Loopback)
++        .SelectMany(nic => nic.GetIPProperties().UnicastAddresses)
++        .Any(a => a.Address.AddressFamily == AddressFamily.InterNetwork), "network-disabled guest");
++    string contentRoot = args[1];
++    var authority = LoginCatalogAuthority.LoadEmbedded() ?? throw new InvalidOperationException("Missing embedded authority");
++    var catalog = SignedLoginCatalog.Read(File.ReadAllBytes(Path.Combine(args[0], "realms.json")),
++        File.ReadAllBytes(Path.Combine(args[0], "realms.sig")), authority, DateTimeOffset.UtcNow)
++        ?? throw new InvalidOperationException("Signed catalog rejected");
++    var content = PackagedClientContentSource.Open(contentRoot);
++    var errors = LoginErrorMessages.Load(content, LoginErrorEncoding.ForCurrentHost());
++    var layout = LoginStageLayout.Create(new LogicalRenderSize(1024, 768));
++    using var screen = new LoginScreen(layout, new LoginAccountHistory(Path.Combine(Path.GetTempPath(), "CCE-LoginRetryFixture")), "5517", _ => { });
++    await using var attempts = new LoginAttemptCoordinator(contentRoot, content: content);
++    screen.Selection.ReplaceCatalog(catalog.View);
++    Check(screen.Selection.SelectRegionSlot(catalog.View.Regions.ToList().FindIndex(r => r.Id == "local")) &&
++        screen.Selection.SelectedRegion is { } region &&
++        screen.Selection.SelectServerSlot(region.Servers.ToList().FindIndex(s => s.Id == "albetros")),
++        "signed realm selected");
++    for (int i = 0; i < 200 && screen.IsOpeningPlaying; i++) screen.Advance(TimeSpan.FromMilliseconds(250));
++    Check(!screen.IsOpeningPlaying, "login opening completed");
++    Check(screen.Credentials.ReplaceAccount("ChatFixtureA"), "sandbox identity selected");
++    var field = LoginCredentialLayout.Create(layout).PasswordField;
++    void FocusPassword()
++    {
++        screen.PointerPressed(true, field.X + 3, field.Y + 3, false);
++        screen.PointerReleased(true, field.X + 3, field.Y + 3);
++        if (screen.Credentials.Focus != LoginCredentialFocus.Password) throw new InvalidOperationException("Password field did not regain focus");
++    }
++    void Key(DesktopKey key, DesktopKeyModifiers modifiers = DesktopKeyModifiers.None) =>
++        screen.KeyPressed(new DesktopKeyEvent(key, modifiers, false), () => null, _ => { });
++    void DismissError()
++    {
++        for (int i = 0; i < 20 && screen.Error.Frame != 6; i++) screen.Advance(TimeSpan.FromMilliseconds(250));
++        if (screen.Error.Frame != 6) throw new InvalidOperationException("Error movie did not become interactive");
++        var ok = screen.Error.Bounds(LoginDialogButton.Ok);
++        screen.PointerPressed(true, ok.X + 4, ok.Y + 4, false);
++        screen.PointerReleased(true, ok.X + 4, ok.Y + 4);
++        for (int i = 0; i < 20 && screen.Error.IsOpen; i++) screen.Advance(TimeSpan.FromMilliseconds(250));
++        if (screen.Error.IsOpen) throw new InvalidOperationException("Error movie did not close");
++    }
++    void Pump()
++    {
++        attempts.Update(catalog);
++        screen.ApplyFeedback(attempts.Feedback, errors);
++        screen.Advance(TimeSpan.FromMilliseconds(34));
++    }
++    async Task UntilAsync(Func<bool> done)
++    {
++        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(20));
++        while (!done())
++        {
++            Pump();
++            await Task.Delay(25, timeout.Token);
++        }
++    }
++    var loading = new LoginLoadingSequence();
++    int starts = 0, rejectedStarts = 0, submissions = 0;
++    screen.LoginRequested += () =>
++    {
++        submissions++;
++        screen.BeginLoading();
++        loading.Start();
++        for (int i = 0; i < 20 && !loading.ReadyForAuthentication; i++) loading.Advance(TimeSpan.FromMilliseconds(100));
++        if (!loading.ReadyForAuthentication) throw new InvalidOperationException("Loading did not reach auth gate");
++        screen.DispatchPendingLogin();
++        if (attempts.TryStart(screen, catalog)) starts++; else rejectedStarts++;
++        screen.ApplyFeedback(attempts.Feedback, errors);
++        if (!screen.IsLoginPending) loading.Reset();
++    };
++    FocusPassword();
++    foreach (char c in "WrongFixture") screen.TextEntered(c);
++    Key(DesktopKey.Enter);
++    Check(starts == 1 && submissions == 1 && screen.IsLoginPending, "UI Enter starts actual authentication");
++    Key(DesktopKey.Enter);
++    Check(submissions == 1, "pending attempt suppresses duplicate Enter");
++    await UntilAsync(() => attempts.Status is LoginAttemptStatus.AccountRefused or LoginAttemptStatus.Timeout or LoginAttemptStatus.Unavailable);
++    Pump();
++    loading.Reset();
++    Check(attempts.Status == LoginAttemptStatus.AccountRefused && screen.Error.IsOpen &&
++        !string.IsNullOrWhiteSpace(screen.Error.Text) && !screen.Error.Text.Contains("WrongFixture"), "real invalid password opens nonsecret error");
++    Check(!screen.IsLoginPending && screen.Credentials.PasswordLength == 12 && screen.Credentials.PasswordMask.Length == 12,
++        "refusal preserves masked editable draft");
++    screen.TextEntered('Z');
++    Key(DesktopKey.Enter);
++    Check(screen.Credentials.PasswordLength == 12 && submissions == 1, "error modal blocks edit and submit");
++    DismissError();
++    Check(!screen.Error.IsOpen, "real error dialog OK restores screen");
++    FocusPassword();
++    Key(DesktopKey.Enter);
++    Check(starts == 1 && rejectedStarts == 1 && attempts.Status == LoginAttemptStatus.RetryLater &&
++        screen.Error.IsOpen && !screen.IsLoginPending, "native ten-second guard denies immediate retry");
++    DismissError();
++    FocusPassword();
++    Key(DesktopKey.A, DesktopKeyModifiers.Control);
++    string correct = Environment.GetEnvironmentVariable("CCE_CHAT_FIXTURE_PASSWORD")
++        ?? throw new InvalidOperationException("Fixture credential missing");
++    foreach (char c in correct) screen.TextEntered(c);
++    Check(screen.Credentials.PasswordLength == correct.Length && screen.Credentials.PasswordMask.Length == correct.Length,
++        "corrected password is masked");
++    await Task.Delay(TimeSpan.FromSeconds(10.1));
++    Key(DesktopKey.Enter);
++    Check(starts == 2 && submissions == 3, "corrected retry accepted after monotonic guard");
++    await UntilAsync(() => attempts.Status is LoginAttemptStatus.CharacterReceived or LoginAttemptStatus.AccountRefused or LoginAttemptStatus.GameRefused or LoginAttemptStatus.Unavailable or LoginAttemptStatus.Timeout);
++    Pump();
++    Check(attempts.Status == LoginAttemptStatus.CharacterReceived, "real retry reaches admitted world");
++    if (!attempts.TryTakeAdmittedWorld(out var game, out var world)) throw new InvalidOperationException("Missing admitted session");
++    await using (game)
++    {
++        Check(world.Character.EntityId == 10000101 && world.MapId == 1002, "correct fixture admitted to Twin City");
++        Check(screen.Credentials.PasswordLength == 0 && !screen.Error.IsOpen, "successful retry clears password and error");
++    }
++    Console.WriteLine($"LOGIN RETRY RUNTIME TOTAL {checks} PASS");
++    return 0;
++}
++catch (Exception e)
++{
++    Console.Error.WriteLine("LOGIN RETRY FAIL " + e.GetType().Name + ": " + e.Message);
++    return 1;
++}
+diff --git a/ChatLoginRetryProbe/ChatLoginRetryProbe.csproj b/ChatLoginRetryProbe/ChatLoginRetryProbe.csproj
+new file mode 100644
+index 0000000..647406d
+--- /dev/null
++++ b/ChatLoginRetryProbe/ChatLoginRetryProbe.csproj
+@@ -0,0 +1,17 @@
++<Project Sdk="Microsoft.NET.Sdk">
++  <PropertyGroup>
++    <OutputType>Exe</OutputType>
++    <TargetFramework>net10.0</TargetFramework>
++    <AssemblyName>OpenConquer.Client.Tests</AssemblyName>
++    <ImplicitUsings>enable</ImplicitUsings>
++    <Nullable>enable</Nullable>
++    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
++  </PropertyGroup>
++  <ItemGroup>
++    <Reference Include="OpenConquer.Client"><HintPath>../Candidate-ChatFamilyGraphical/OpenConquer.Client.dll</HintPath></Reference>
++    <Reference Include="OpenConquer.Networking"><HintPath>../Candidate-ChatFamilyGraphical/OpenConquer.Networking.dll</HintPath></Reference>
++    <Reference Include="OpenConquer.Content"><HintPath>../Candidate-ChatFamilyGraphical/OpenConquer.Content.dll</HintPath></Reference>
++    <Reference Include="OpenConquer.Platform"><HintPath>../Candidate-ChatFamilyGraphical/OpenConquer.Platform.dll</HintPath></Reference>
++    <Reference Include="OpenConquer.Rendering"><HintPath>../Candidate-ChatFamilyGraphical/OpenConquer.Rendering.dll</HintPath></Reference>
++  </ItemGroup>
++</Project>

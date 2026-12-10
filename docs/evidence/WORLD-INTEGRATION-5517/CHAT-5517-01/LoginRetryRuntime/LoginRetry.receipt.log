@@ -1,0 +1,28 @@
+2026-12-10T20:00:34.3659169Z PASS sandbox has no non-loopback IPv4 addresses
+2026-12-10T20:00:43.2830554Z PASS exact offline snapshot restored in sandbox
+2026-12-10T20:00:43.9196882Z PASS reviewed character schema adoption (Language, Donation)
+2026-12-10T20:00:44.9327694Z PASS isolated Family schema compatibility preflight
+2026-12-10T20:00:45.3817864Z PASS pre-adoption backup SHA256=FCA669B37712CB28344CDAC5B11CA91985D045D5726491CD6A1D12B4A30F3D07
+2026-12-10T20:00:46.5612876Z PASS adopted compatible InnoDB Family tables in albetros_recovery_task02_20261129
+2026-12-10T20:00:46.8141170Z PASS sandbox-only account provisioning and ClanOfficer binding
+2026-12-10T20:01:00.9074471Z PASS pinned launcher reports authenticated isolated database and PID-owned Game/Login listeners
+2026-12-10T20:01:02.2202909Z PASS network-disabled guest
+2026-12-10T20:01:02.4877589Z PASS signed realm selected
+2026-12-10T20:01:02.4877589Z PASS login opening completed
+2026-12-10T20:01:02.4877589Z PASS sandbox identity selected
+2026-12-10T20:01:02.5673514Z PASS UI Enter starts actual authentication
+2026-12-10T20:01:02.5673514Z PASS pending attempt suppresses duplicate Enter
+2026-12-10T20:01:02.7898117Z PASS real invalid password opens nonsecret error
+2026-12-10T20:01:02.7898117Z PASS refusal preserves masked editable draft
+2026-12-10T20:01:02.7898117Z PASS error modal blocks edit and submit
+2026-12-10T20:01:02.7898117Z PASS real error dialog OK restores screen
+2026-12-10T20:01:02.7898117Z PASS native ten-second guard denies immediate retry
+2026-12-10T20:01:02.7898117Z PASS corrected password is masked
+2026-12-10T20:01:12.8921594Z PASS corrected retry accepted after monotonic guard
+2026-12-10T20:01:13.8095069Z PASS real retry reaches admitted world
+2026-12-10T20:01:13.8095069Z PASS correct fixture admitted to Twin City
+2026-12-10T20:01:13.8113260Z PASS successful retry clears password and error
+2026-12-10T20:01:13.8113260Z LOGIN RETRY RUNTIME TOTAL 16 PASS
+2026-12-10T20:01:14.0639309Z Realm stop receipt: request=0 exited=True ownerCode=0 freshReceipts=1 listeners=0
+2026-12-10T20:01:14.0639309Z PASS reviewed realm graceful shutdown
+2026-12-10T20:01:16.1629138Z SANDBOX_EXIT=0
