@@ -1,0 +1,18 @@
+PASS legacy 1009 request header
+PASS legacy 1009 use/equip fields
+PASS server item hydration
+PASS server equip acknowledgement moves item
+PASS server unequip acknowledgement moves item
+PASS server item removal
+PASS Albetros item slot categories
+PASS chat contract 2000
+PASS chat contract 2001
+PASS chat contract 2003
+PASS chat contract 2004
+PASS chat contract 2009
+PASS reject truncated chat entry
+PASS weapon proficiency packet
+PASS actual 5517 item catalog name
+ITEM_CATALOG_SAMPLE SteelBlade
+PASS authoritative attribute updates
+TOTAL 16 PASS
