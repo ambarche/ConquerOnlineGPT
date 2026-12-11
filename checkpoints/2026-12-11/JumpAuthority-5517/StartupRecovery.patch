@@ -1,0 +1,107 @@
+diff --git a/JumpAuthority-20261211/Program.IsolatedLoopback5517.cs b/JumpAuthority-20261211/Program.IsolatedLoopback5517.cs
+index 1939ea7..5ab319f 100644
+--- a/JumpAuthority-20261211/Program.IsolatedLoopback5517.cs
++++ b/JumpAuthority-20261211/Program.IsolatedLoopback5517.cs
+@@ -149,7 +149,14 @@ partial class Program {
+   command=command.Trim().ToLowerInvariant();
+   return command==""||command=="stop"||command=="shutdown"||command=="/shutdown"||command=="/exit"||command=="/quit"||command=="/close";
+  }
++ static int StartupFailure(string message){
++  // Never persist passwords, connection strings or raw provider exception text.
++  try{Log(message);}catch(Exception e){Console.Error.WriteLine("STARTUP_LOG_UNAVAILABLE "+e.GetType().Name);}
++  Console.Error.WriteLine(message);
++  return 1;
++ }
+  static int Main(string[] args){
++  string stage="ARGUMENTS";
+   try{
+    if(args.Length==1&&args[0]=="--stop-local"){
+     if(!SignalLocalStop(LocalStopEventName())){Console.WriteLine("LOCAL_STOP_NOT_RUNNING");return 1;}
+@@ -158,17 +165,27 @@ partial class Program {
+    if(args.Length!=1 || (args[0]!="--loopback" && args[0]!="--loopback-check"))
+        throw new InvalidOperationException("Use --loopback or --loopback-check");
+    BindAddress="127.0.0.1"; Realm=null; ChallengeSize=null;
++   stage="FILE_PREFLIGHT";
++   if(args[0]=="--loopback")Log("STARTUP_BEGIN private 5517 loopback");
+    VerifyFiles();
+    if(args[0]=="--loopback-check"){Console.WriteLine("LOOPBACK_CHECK PASS; pinned binaries and machine configs only.");return 0;}
++   Log("STARTUP_FILE_PREFLIGHT_PASS");
+ //   throw new InvalidOperationException("Isolated candidate is review-only until runtime trust and local-use disposition are complete.");
+-   FreePorts();
++   stage="PORT_PREFLIGHT";FreePorts();
++   stage="CONFIRMATION";Log("STARTUP_WAITING_CONFIRMATION");
+    Console.Write("Type TEST to confirm the isolated 5517 localhost session: ");
+-   if(Console.ReadLine()!="TEST")return 1;
++   var confirmation=Console.ReadLine();
++   if(confirmation==null)return StartupFailure("STARTUP_CANCELLED stage=CONFIRMATION reason=INPUT_CLOSED");
++   if(!String.Equals(confirmation.Trim(),"TEST",StringComparison.Ordinal))return StartupFailure("STARTUP_CANCELLED stage=CONFIRMATION reason=EXPECTED_TEST");
++   stage="PASSWORD";Log("STARTUP_WAITING_PASSWORD");
+    Console.Write("Existing runtime MySQL password: ");
+-   var pass=ReadSecret();if(String.IsNullOrEmpty(pass))return 1;
++   if(Console.IsInputRedirected)return StartupFailure("STARTUP_FAIL stage=PASSWORD reason=INTERACTIVE_CONSOLE_REQUIRED");
++   var pass=ReadSecret();if(String.IsNullOrEmpty(pass))return StartupFailure("STARTUP_CANCELLED stage=PASSWORD reason=EMPTY_PASSWORD");
++   stage="DATABASE_PREFLIGHT";Log("STARTUP_DATABASE_PREFLIGHT");
+    VerifyDatabase(pass);VerifyFiles();FreePorts();Log("RUNTIME_DATABASE_PASS");
+-   var game=Launch("Game",pass);AwaitPorts(game,5816);
+-   var login=Launch("Login",pass);AwaitPorts(login,9959,9960);
++   stage="GAME_START";var game=Launch("Game",pass);AwaitPorts(game,5816);
++   stage="LOGIN_START";var login=Launch("Login",pass);AwaitPorts(login,9959,9960);
++   stage="READY";
+    pass=null;
+    Log("STARTUP_PASS Game 5816; Login 9959/9960. Gameplay not verified.");
+    using(var stop=CreateLocalStopEvent(LocalStopEventName())){
+@@ -192,8 +209,8 @@ partial class Program {
+      Console.WriteLine("Save not confirmed. Retry --stop-local.");
+     }
+    }
+-  }catch(MySqlException e){Console.Error.WriteLine("MYSQL_FAIL number="+e.Number+" sqlstate="+(e.SqlState??"UNKNOWN"));return 1;}
+-  catch(Exception e){Console.Error.WriteLine("STARTUP_FAIL "+e.GetType().Name+": "+(e is InvalidOperationException?e.Message:"See local diagnostic logs"));return 1;}
++  }catch(MySqlException e){return StartupFailure("MYSQL_FAIL stage="+stage+" number="+e.Number+" sqlstate="+(e.SqlState??"UNKNOWN"));}
++  catch(Exception e){return StartupFailure("STARTUP_FAIL stage="+stage+" "+e.GetType().Name+": "+(e is InvalidOperationException?e.Message:"See local diagnostic logs"));}
+   finally{foreach(var p in Children.AsEnumerable().Reverse()){try{if(!p.HasExited){if(Object.ReferenceEquals(p,GameChild)){Log("GAME_LEFT_RUNNING; no forced termination");}else{p.Kill();p.WaitForExit(5000);}}}catch(Exception){Console.Error.WriteLine("Child stop failed; inspect PID "+p.Id);}finally{p.Dispose();}}}
+  }
+ }
+diff --git a/Start-JumpAuthorityServer.ps1 b/Start-JumpAuthorityServer.ps1
+index b2d0eef..8e73340 100644
+--- a/Start-JumpAuthorityServer.ps1
++++ b/Start-JumpAuthorityServer.ps1
+@@ -7,7 +7,7 @@ $gameExe = Join-Path $runtime 'Albetros.Game\bin\Debug\Albetros.Game.exe'
+ $loginExe = Join-Path $runtime 'Albetros.Login\bin\Debug\Albetros.Login.exe'
+ $serverLog = Join-Path $runtime 'launch-loopback5517.log'
+ $pins = @(
+-    @{Path=$owner; Hash='54AF931564B5ECAC2B3D83E68E4B48FF409C0D29A52115F536004920499B2264'},
++    @{Path=$owner; Hash='7184B51F54776D8544365DDC8363C30090110EC2F3E7B6970CAB8BA978EE368E'},
+     @{Path=$gameExe; Hash='4D8C346D387134DBA34D93D3FF2FB0B7F50E130851ECEA4EBA88E7D17BDFC624'},
+     @{Path=$loginExe; Hash='46DA7F8C77CC34FC567BCBDAC8F1E141046D6A508DD101C28E91D78611E37D2E'}
+ )
+@@ -51,6 +51,7 @@ function Show-Ready($state) {
+     Write-Host "SERVER_READY Game PID=$($state.Game[0].Id) Login PID=$($state.Login[0].Id)" -ForegroundColor Green
+     $state.Listeners | Sort-Object LocalPort | Format-Table LocalAddress,LocalPort,OwningProcess | Out-Host
+     Write-Host "Server log: $serverLog"
++    Get-Content -LiteralPath $serverLog -Tail 12 -ErrorAction SilentlyContinue | Out-Host
+ }
+ $state = Get-ReviewedServerState
+ Write-Host "SERVER_STATE=$($state.State)"
+@@ -60,6 +61,7 @@ if ($RequireReady) { throw 'Server pair is not ready. Run Start-JumpAuthority551
+ if ($state.State -eq 'PARTIAL') {
+     throw 'Partial server pair without its reviewed supervisor. Preserve the running process; inspect the server log before recovery.'
+ }
++$priorLogLines = if (Test-Path -LiteralPath $serverLog) { @(Get-Content -LiteralPath $serverLog).Count } else { 0 }
+ if ($state.State -eq 'STOPPED') {
+     if (!(Get-NetTCPConnection -State Listen -LocalPort 3306 -ErrorAction SilentlyContinue)) {
+         throw 'MySQL listener 3306 is not available. Start the configured MySQL service first.'
+@@ -76,7 +78,13 @@ while ([DateTime]::UtcNow -lt $deadline) {
+     $state = Get-ReviewedServerState
+     if ($state.State -eq 'READY') { Show-Ready $state; return }
+     $started.Refresh()
+-    if ($started.HasExited) { throw "Server owner exited before readiness (exit $($started.ExitCode)). Inspect $serverLog and the server console." }
++    if ($started.HasExited) {
++        $fresh = @(Get-Content -LiteralPath $serverLog -ErrorAction SilentlyContinue | Select-Object -Skip $priorLogLines)
++        $fresh | Select-Object -Last 20 | Out-Host
++        $failure = $fresh | Where-Object { $_ -match 'STARTUP_FAIL|MYSQL_FAIL|STARTUP_CANCELLED' } | Select-Object -Last 1
++        if (!$failure) { $failure = 'No fresh startup diagnostic. Inspect executable launch and console.' }
++        throw "Server owner exited before readiness (exit $($started.ExitCode)): $failure. Log: $serverLog"
++    }
+     Start-Sleep -Seconds 1
+ }
+ throw "Server readiness still pending. No process stopped. Finish the local server prompts, then rerun the same command. Log: $serverLog"
