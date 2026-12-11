@@ -1,0 +1,68 @@
+diff --git a/Start-ChatFinalIntegratedSandbox.ps1 b/Start-ChatFinalIntegratedSandbox.ps1
+index b8a8377..841e226 100644
+--- a/Start-ChatFinalIntegratedSandbox.ps1
++++ b/Start-ChatFinalIntegratedSandbox.ps1
+@@ -33,11 +33,60 @@ foreach ($name in @('vcruntime140.dll', 'vcruntime140_1.dll', 'msvcp140.dll')) {
+     "SANDBOX_VC_SHA256 $((Get-FileHash -LiteralPath $src).Hash) $name"
+ }
+ 
+-New-Item -ItemType Directory -Path $catalogRoot -Force | Out-Null
++# Start only the existing reviewed loopback publisher if it is absent.
++# Never replace another listener, rotate keys or bypass TLS/signature checks.
++$realm = Join-Path $repo 'REUSE-MOVEMENT-09\StableRealm'
++$dotnet = Join-Path $repo 'dotnet\dotnet.exe'
++$hostDll = Join-Path $realm 'Host\bin\Release\net10.0\PrivateRealmHost.dll'
++$public = Join-Path $realm 'Public'
+ $probe = Join-Path $inputRoot 'Probe\OpenConquer.Client.Tests.dll'
+-if (Test-Path -LiteralPath $probe) {
+-    & "$repo\dotnet\dotnet.exe" $probe --capture $catalogRoot
++function Assert-CatalogHash([string]$Path, [string]$Expected) {
++    if ((Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash -ne $Expected) {
++        throw "Catalog component integrity check failed: $Path"
++    }
++}
++Assert-CatalogHash $dotnet '1E881EC1786C31BA712D052258B4AD4202AC155DF5965794030037878ABB822F'
++Assert-CatalogHash $hostDll 'CAB08F9DFC71B752744F9A658A421EDB7D39398E4B53621783082141D9164FE6'
++Assert-CatalogHash (Join-Path $public 'authority.json') 'C3F52B86FB4047F7A3F461FFE4F7BB992F73CA6D07EC86D593AF32D23B0FE986'
++Assert-CatalogHash (Join-Path $realm 'RealmTlsPublic\local-root.cer') 'DDD405ED4FBE869515B8272C7542920F0D897B8A31670EEAF54D8AAEA14CA834'
++Assert-CatalogHash $probe 'AB5A810BBF7F168F892DA0D10187E885C1018BA8E2EA23084127D1FC78F45968'
++$publisher = $null
++try {
++    $listeners = @(Get-NetTCPConnection -State Listen -LocalPort 443 -ErrorAction SilentlyContinue)
++    if ($listeners.Count -eq 0) {
++        if (![System.Security.Cryptography.CngKey]::Exists('CCE.LocalRealm.Recovery.20261128')) {
++            throw 'Existing realm signing key unavailable; do not rotate automatically.'
++        }
++        $stamp = Get-Date -Format 'yyyyMMdd-HHmmss-fff'
++        $publisher = Start-Process -FilePath $dotnet -ArgumentList ('"' + $hostDll + '" "' + $public + '"') -WorkingDirectory (Split-Path $hostDll) -RedirectStandardOutput (Join-Path $realm "Host-$stamp.log") -RedirectStandardError (Join-Path $realm "Host-$stamp.err.log") -PassThru
++        $ready = $false
++        for ($i = 0; $i -lt 40; $i++) {
++            if ($publisher.HasExited) { throw "Realm publisher startup failed; see StableRealm/Host-$stamp.err.log" }
++            if (Get-NetTCPConnection -State Listen -LocalAddress 127.0.0.1 -LocalPort 443 -ErrorAction SilentlyContinue | Where-Object OwningProcess -eq $publisher.Id) {
++                $ready = $true
++                break
++            }
++            Start-Sleep -Milliseconds 250
++        }
++        if (!$ready) { throw 'Realm publisher did not become ready.' }
++        "CATALOG_PUBLISHER_STARTED PID=$($publisher.Id)"
++    }
++    elseif (!($listeners | Where-Object LocalAddress -eq '127.0.0.1')) {
++        throw 'Port 443 is occupied without the expected loopback listener; no takeover attempted.'
++    }
++    New-Item -ItemType Directory -Path $catalogRoot -Force | Out-Null
++    & $dotnet $probe --capture $catalogRoot
+     if ($LASTEXITCODE -ne 0) { throw 'Production-policy signed catalog capture failed.' }
++    "CATALOG_CAPTURE_PASS"
++}
++finally {
++    # Only stop the process created by this invocation. The offline guest
++    # uses the freshly verified signed files, not the host listener.
++    if ($null -ne $publisher -and !$publisher.HasExited) {
++        Stop-Process -InputObject $publisher
++        $publisher.WaitForExit()
++        "CATALOG_PUBLISHER_TEMPORARY_STOPPED PID=$($publisher.Id)"
++    }
+ }
+ 
+ $run = Join-Path $workspace ('Run-' + (Get-Date -Format 'yyyyMMdd-HHmmss-fff'))
