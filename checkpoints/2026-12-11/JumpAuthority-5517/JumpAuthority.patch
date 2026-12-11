@@ -1,0 +1,108 @@
+diff --git a/ChatControlsResumeServer/PacketHandler.cs b/ChatControlsResumeServer/PacketHandler.cs
+index b70fbbf..a751fb3 100644
+--- a/ChatControlsResumeServer/PacketHandler.cs
++++ b/ChatControlsResumeServer/PacketHandler.cs
+@@ -3795,7 +3795,7 @@ namespace Albetros.Game
+                                                 user.LastServerJump != 0, now, user.LastServerJump, receive.Timestamp, user.LastClientJump, user.LastWalk);
+                                             var destination = new Point(receive.Data1Low, receive.Data1High);
+                                             if (valid && !user.Map.ValidTranslation(user.Location, destination)) { valid = false; mask |= 32; }
+-                                            if (valid && !user.TryTranslateNative(destination)) { valid = false; mask |= 64; }
++                                            if (valid && !user.TryTranslateLegacy5517Jump(receive.Data4, receive.Data3Low, receive.Data3High, destination, now, receive.Timestamp)) { valid = false; mask |= 64; }
+                                             if (!valid)
+                                             {
+                                                 user.TraceNativeMovement("legacy5517_jump_rejected", mask, (int)user.Health);
+@@ -3811,9 +3811,6 @@ namespace Albetros.Game
+                                                 }
+                                                 return;
+                                             }
+-                                            user.LastJump = now;
+-                                            user.LastClientJump = receive.Timestamp;
+-                                            user.LastServerJump = now;
+                                             legacyCorrectionPending = false;
+                                             user.TraceNativeMovement("legacy5517_jump_accepted", user.X, user.Y);
+                                             if (user.StatusSet.ContainsKey(StatusType.ReviveProtection))
+diff --git a/ChatControlsResumeServer/Player.cs b/ChatControlsResumeServer/Player.cs
+index d4aad7e..4f56beb 100644
+--- a/ChatControlsResumeServer/Player.cs
++++ b/ChatControlsResumeServer/Player.cs
+@@ -3484,6 +3484,29 @@ namespace Albetros.Game
+             }
+         }
+ 
++        // Recheck the accepted origin and movement state at the persistence boundary.
++        // Reuse the established 5517 timing and map collision rules.
++        internal bool TryTranslateLegacy5517Jump(uint expectedMap, ushort originX, ushort originY,
++            Point destination, uint now, uint clientTimestamp)
++        {
++            lock (persistenceGate)
++            {
++                if (System.Threading.Volatile.Read(ref disconnectStarted) != 0 ||
++                    !FinishedLogin || !OwnsSession() || Map == null || MapID != expectedMap ||
++                    X != originX || Y != originY || !Alive || !NativeMovementStateAllowed() ||
++                    ContainsFlag1(Effect1.Riding) ||
++                    !PacketHandler.NativeJumpAllowed(X, Y, originX, originY, destination.X, destination.Y,
++                        LastServerJump != 0, now, LastServerJump, clientTimestamp, LastClientJump) ||
++                    (LastWalk != 0 && unchecked(now - LastWalk) < 150) ||
++                    !Map.Translate(this, destination)) return false;
++
++                LastJump = now;
++                LastClientJump = clientTimestamp;
++                LastServerJump = now;
++                return true;
++            }
++        }
++
+         private void SaveCore()
+         {
+             if (JustCreated || !FinishedLogin || !OwnsSession()) return;
+diff --git a/Albetros.Game/Packet/PacketHandler.cs b/Albetros.Game/Packet/PacketHandler.cs
+index 37fadf9..8875584 100644
+--- a/Albetros.Game/Packet/PacketHandler.cs
++++ b/Albetros.Game/Packet/PacketHandler.cs
+@@ -3366,8 +3366,6 @@ namespace Albetros.Game
+                                     #region Jump
+                                     case DataAction.Jump:
+                                         {
+-                                            if (user.StatusSet.ContainsKey(StatusType.ReviveProtection))
+-                                                user.DetachStatus(StatusType.ReviveProtection);
+                                             if (user.LastClientJump >= receive.Timestamp)
+                                             {
+                                                 Kernel.SendToServer(new Packet.TalkPacket(ChatType.Center, user.Name + " has been kicked for speedhacking!"));
+@@ -3394,6 +3392,13 @@ namespace Albetros.Game
+                                             }
+ 
+ 
++                                            // Reject invalid destinations before changing combat, vigor or position.
++                                            var jumpX = receive.Data1Low;
++                                            var jumpY = receive.Data1High;
++                                            if (user.Map == null || !user.Map.ValidTranslation(user.Location, new Core.Space.Point(jumpX, jumpY)))
++                                                break;
++                                            if (user.StatusSet.ContainsKey(StatusType.ReviveProtection))
++                                                user.DetachStatus(StatusType.ReviveProtection);
+                                             user.AttackPacket = null;
+                                             if (user.ContainsFlag1(Effect1.Riding))
+                                             {
+@@ -3410,18 +3415,12 @@ namespace Albetros.Game
+                                                 }
+                                             }
+                                             user.Action = ConquerAction.None;
+-                                            var jumpX = receive.Data1Low;
+-                                            var jumpY = receive.Data1High;
++                                            user.LastJump = Native.timeGetTime();
++                                            user.LastClientJump = receive.Timestamp;
++                                            user.LastServerJump = Native.timeGetTime();
++                                            user.SetLocation(jumpX, jumpY);
+                                             user.SendToScreen(receive, true);
+-                                            //TODO Previous X/Y for callback
+-                                            if (user.Map.ValidTranslation(user.Location, new Core.Space.Point(jumpX, jumpY)))
+-                                            {
+-                                                user.LastJump = Native.timeGetTime();
+-                                                user.LastClientJump = receive.Timestamp;
+-                                                user.LastServerJump = Native.timeGetTime();
+-                                                user.SetLocation(jumpX, jumpY);
+-                                                user.UpdateBroadcastSet();
+-                                            }
++                                            user.UpdateBroadcastSet();
+                                             break;
+                                         }
+                                     #endregion
