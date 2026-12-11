@@ -1,0 +1,16 @@
+2026-12-11T01:20:44.4558259Z PASS Twin City fixture identity
+2026-12-11T01:20:44.4871779Z PASS all original Family assets decoded
+2026-12-11T01:20:44.4871779Z PASS original GUI.ini and GUI800X600.ini geometry
+2026-12-11T01:20:44.4871779Z PASS action 21 explicitly refused; reference handler empty
+2026-12-11T01:20:45.5244905Z PASS real GL context initialized
+2026-12-11T01:20:47.6456759Z PASS actual ClientWorld rendered
+2026-12-11T01:20:47.6456759Z PASS persisted friendship rehydrated after realm and MySQL restart
+2026-12-11T01:20:47.6598782Z PASS original Organise opens modal
+2026-12-11T01:20:47.8005250Z PASS original Family Info state from authenticated server
+2026-12-11T01:20:47.8529601Z PASS Family kick remains persisted after restart
+2026-12-11T01:20:47.8529601Z PASS original Close button closes modal
+2026-12-11T01:20:47.8781608Z PASS authenticated graphical scenario completed
+2026-12-11T01:20:47.8781608Z FINAL CHAT GRAPHICAL TOTAL 17 PASS
+2026-12-11T01:20:48.2566559Z Realm stop receipt: request=0 exited=True ownerCode=0 freshReceipts=1 listeners=0
+2026-12-11T01:20:48.2566559Z PASS reviewed realm graceful shutdown
+2026-12-11T01:20:50.3747612Z SANDBOX_EXIT=0
