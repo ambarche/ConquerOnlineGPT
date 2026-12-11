@@ -146,3 +146,6 @@ UNASSESSED per-feature means this new granular row has not yet been independentl
 ## Closure rule
 
 Every applicable row needs actual source/asset provenance, version-specific behavior, implemented client/server ownership, persistence where relevant, passing acceptance evidence and known limitations. Every conditional/excluded row needs a recorded reason. For content-heavy rows, create a child manifest reconciled against qualified map/NPC/monster/item/skill/task/shop/event/UI/database definitions; verify all reachable applicable records, not merely representative samples. Track individual accepted/remaining counts only once denominators are frozen. No blanket percentage from this list, packet counts or compile success. Retain the current signed realm and prior candidate, and continue the existing WORLD-ENTITY-LIFECYCLE-5517 engineering dependency pass rather than restarting old movement suites. No binaries, credentials, database backups or unlicensed assets uploaded.
+
+
+> 2026-12-11 owner acceptance correction: CE-02-03 (movement/Jump) and CE-07-01 (chat) are not accepted in the delivered evaluation candidate (owner-reported FAIL, cause unverified). CE-07-02 and CE-07-06 have bounded isolated evidence only; original-client live acceptance remains open. No feature-family completion or overall percentage inferred. See STATUS.md.
