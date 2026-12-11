@@ -1,0 +1,14 @@
+diff --git a/Start-JumpAuthoritySandbox.ps1 b/Start-JumpAuthoritySandbox.ps1
+index 4c78fb4..aaea13c 100644
+--- a/Start-JumpAuthoritySandbox.ps1
++++ b/Start-JumpAuthoritySandbox.ps1
+@@ -19,7 +19,8 @@ New-Item -ItemType Directory -Path $seedRoot -Force | Out-Null
+ $seed = Join-Path $seedRoot 'RecoverySnapshot.sql'
+ if (!(Test-Path -LiteralPath $seed)) { Copy-Item -LiteralPath $snapshot -Destination $seed }
+ if ((Get-FileHash -LiteralPath $seed).Hash -ne $snapshotHash) { throw 'Sandbox seed snapshot hash mismatch.' }
+-Copy-Item -LiteralPath "$base\ChatControlsResumeServer\Adopt-ChatFamilySchema.ps1","$base\ChatControlsResumeServer\ClanMembership.review.sql" -Destination $inputRoot -Force
++Copy-Item -LiteralPath "$base\ChatControlsResumeServer\ClanMembership.review.sql","$base\ChatControlsResumeServer\Assert-ChatFamilySchema.ps1" -Destination $inputRoot -Force
++Copy-Item -LiteralPath "$base\ChatControlsResumeServer\Adopt-ChatFamilySchema.Shared.ps1" -Destination (Join-Path $inputRoot 'Adopt-ChatFamilySchema.ps1') -Force
+ 
+ $vc = Join-Path $inputRoot 'VcRuntime'
+ New-Item -ItemType Directory -Path $vc -Force | Out-Null
