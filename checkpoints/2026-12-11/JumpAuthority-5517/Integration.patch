@@ -1,0 +1,165 @@
+diff --git a/ChatFinalIntegratedProbe/Program.cs b/JumpAuthority-20261211/ProbeProject/Program.cs
+index 2067523..1f5198a 100644
+--- a/ChatFinalIntegratedProbe/Program.cs
++++ b/JumpAuthority-20261211/ProbeProject/Program.cs
+@@ -156,6 +156,7 @@ try
+     OpenGLRenderer? fallback=null;
+     Exception? failure=null;
+     int phase=0, frames=0;
++    long invalidJumpAt=0;
+     T Read<T>(string name) where T:class => (T)(typeof(ClientWorld).GetField(name,System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)?.GetValue(client) ?? throw new InvalidOperationException("Missing "+name));
+     window.OpenGLContextReady += context =>
+     {
+@@ -194,6 +195,29 @@ try
+             if(phase==0)
+             {
+                 Check(frames>0 && client.HasScene,"actual ClientWorld rendered");
++                Check(state.HeroName=="ChatAlice","authoritative PlayerInfo hero name");
++                if (restarted)
++                {
++                    Check(state.X==407 && state.Y==389,"accepted jump position persisted after restart");
++                    phase=1;
++                }
++                else
++                {
++                    Check(state.X==406 && state.Y==389,"authoritative starting position");
++                    game.SendWorldGroundJumpAsync(entry.Character.EntityId,407,389,406,389,entry.MapId,(uint)clock.ElapsedMilliseconds).GetAwaiter().GetResult();
++                    phase=10;
++                }
++            }
++            if(phase==10 && state.X==407 && state.Y==389)
++            {
++                Check(true,"accepted 5517 jump received in graphical world");
++                game.SendWorldGroundJumpAsync(entry.Character.EntityId,425,389,407,389,entry.MapId,(uint)clock.ElapsedMilliseconds).GetAwaiter().GetResult();
++                invalidJumpAt=clock.ElapsedMilliseconds;
++                phase=11;
++            }
++            if(phase==11 && clock.ElapsedMilliseconds-invalidJumpAt>=1000)
++            {
++                Check(state.X==407 && state.Y==389,"out-of-range jump did not change client position");
+                 phase=1;
+             }
+             if(phase==1 && restarted && state.Friends.Friends.Any(f=>f.Id==10000102&&f.Name=="ChatBob"))
+diff --git a/ChatFinalIntegratedProbe/ChatFinalIntegratedProbe.csproj b/JumpAuthority-20261211/ProbeProject/JumpAuthorityProbe.csproj
+index 02e7393..7128e98 100644
+--- a/ChatFinalIntegratedProbe/ChatFinalIntegratedProbe.csproj
++++ b/JumpAuthority-20261211/ProbeProject/JumpAuthorityProbe.csproj
+@@ -8,11 +8,11 @@
+     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+   </PropertyGroup>
+   <ItemGroup>
+-    <Reference Include="OpenConquer.Client"><HintPath>../Candidate-ChatFamilyOriginalLayoutFinal/OpenConquer.Client.dll</HintPath></Reference>
+-    <Reference Include="OpenConquer.Networking"><HintPath>../Candidate-ChatFamilyOriginalLayoutFinal/OpenConquer.Networking.dll</HintPath></Reference>
+-    <Reference Include="OpenConquer.Content"><HintPath>../Candidate-ChatFamilyOriginalLayoutFinal/OpenConquer.Content.dll</HintPath></Reference>
+-    <Reference Include="OpenConquer.Platform"><HintPath>../Candidate-ChatFamilyOriginalLayoutFinal/OpenConquer.Platform.dll</HintPath></Reference>
+-    <Reference Include="OpenConquer.Rendering"><HintPath>../Candidate-ChatFamilyOriginalLayoutFinal/OpenConquer.Rendering.dll</HintPath></Reference>
++    <Reference Include="OpenConquer.Client"><HintPath>../../Candidate-ChatFamilyOriginalLayoutFinal/OpenConquer.Client.dll</HintPath></Reference>
++    <Reference Include="OpenConquer.Networking"><HintPath>../../Candidate-ChatFamilyOriginalLayoutFinal/OpenConquer.Networking.dll</HintPath></Reference>
++    <Reference Include="OpenConquer.Content"><HintPath>../../Candidate-ChatFamilyOriginalLayoutFinal/OpenConquer.Content.dll</HintPath></Reference>
++    <Reference Include="OpenConquer.Platform"><HintPath>../../Candidate-ChatFamilyOriginalLayoutFinal/OpenConquer.Platform.dll</HintPath></Reference>
++    <Reference Include="OpenConquer.Rendering"><HintPath>../../Candidate-ChatFamilyOriginalLayoutFinal/OpenConquer.Rendering.dll</HintPath></Reference>
+   </ItemGroup>
+ </Project>
+ 
+diff --git a/ChatAddFriendReview/ServerBuild/Program.IsolatedLoopback5517.cs b/JumpAuthority-20261211/Program.IsolatedLoopback5517.cs
+index 7151aa3..1939ea7 100644
+--- a/ChatAddFriendReview/ServerBuild/Program.IsolatedLoopback5517.cs
++++ b/JumpAuthority-20261211/Program.IsolatedLoopback5517.cs
+@@ -30,11 +30,11 @@ partial class Program {
+  static string Dir(string role){return Path.Combine(Runtime,"Albetros."+role,@"bin\Debug");}
+  static void RequireHash(string p,string expected){if(!File.Exists(p)||FileHash(p)!=expected)throw new InvalidOperationException("Missing or unexpected file: "+p);}
+  static void VerifyFiles(){
+-  RequireHash(Path.Combine(Dir("Game"),"Albetros.Game.exe"),"6766D3F2C202C264FE6979CB841541EA920A61BFC29A3256008B7FDC1DB580E1");
++  RequireHash(Path.Combine(Dir("Game"),"Albetros.Game.exe"),"4D8C346D387134DBA34D93D3FF2FB0B7F50E130851ECEA4EBA88E7D17BDFC624");
+   RequireHash(Path.Combine(Dir("Game"),"Albetros.Core.dll"),"F3E0F75A7BAD40DBB935D43A46EF7BDE55872AFBAFEA15249B7631441B485D37");
+   RequireHash(Path.Combine(Dir("Game"),"Albetros.Encryption.dll"),"1D628CEC8CB2D08B7623A8F0D330B67097CA1DA573D283F24E718DF80E1752F7");
+   RequireHash(Path.Combine(Dir("Login"),"Albetros.Login.exe"),"46DA7F8C77CC34FC567BCBDAC8F1E141046D6A508DD101C28E91D78611E37D2E");
+-  RequireHash(Path.Combine(Dir("Login"),"Albetros.Game.exe"),"6766D3F2C202C264FE6979CB841541EA920A61BFC29A3256008B7FDC1DB580E1");
++  RequireHash(Path.Combine(Dir("Login"),"Albetros.Game.exe"),"4D8C346D387134DBA34D93D3FF2FB0B7F50E130851ECEA4EBA88E7D17BDFC624");
+   RequireHash(Path.Combine(Dir("Login"),"Albetros.Core.dll"),"F3E0F75A7BAD40DBB935D43A46EF7BDE55872AFBAFEA15249B7631441B485D37");
+   RequireHash(Path.Combine(Dir("Login"),"Albetros.Encryption.dll"),"1D628CEC8CB2D08B7623A8F0D330B67097CA1DA573D283F24E718DF80E1752F7");
+   RequireHash(Path.Combine(Dir("Game"),"MySqlHandler.dll"),"4D483035F7816D052B780C31537F2CBF327F3941AC86410C7FE7399BDD63F167");
+diff --git a/Start-ChatFinalIntegratedSandbox.ps1 b/Start-JumpAuthoritySandbox.ps1
+index 841e226..4c78fb4 100644
+--- a/Start-ChatFinalIntegratedSandbox.ps1
++++ b/Start-JumpAuthoritySandbox.ps1
+@@ -1,13 +1,13 @@
+ $ErrorActionPreference = 'Stop'
+ $base = $PSScriptRoot
+ $repo = Split-Path -Parent $base
+-$workspace = Join-Path $base 'ChatFinalIntegratedRegression'
++$workspace = Join-Path $base 'JumpAuthority-20261211'
+ $inputRoot = Join-Path $workspace 'Input'
+ $seedRoot = Join-Path $workspace 'Seed'
+ $catalogRoot = Join-Path $workspace 'Catalog'
+ $snapshot = 'D:\CQ GPT\Albetros-Validation\Task02-DatabaseRecovery-20261129\RecoverySnapshot-20261203-160739.sql'
+ $snapshotHash = '784B9B9FA986195AC8F71446FECCD8B7C5114A30F9B06E356870FAD56E477B5D'
+-$receipt = Get-Content -Raw -LiteralPath "$base\ChatAddFriendReview\ServerBuild\CandidateReceipt.json" | ConvertFrom-Json
++$receipt = Get-Content -Raw -LiteralPath "$base\JumpAuthority-20261211\CandidateReceipt.json" | ConvertFrom-Json
+ $runtime = $receipt.Runtime
+ if ($receipt.LiveActivated -or
+     (Get-FileHash -LiteralPath "$runtime\StartAlbetros.Loopback5517.exe").Hash -ne $receipt.LauncherSHA256 -or
+diff --git a/Start-ChatRoutingServer.ps1 b/Start-JumpAuthorityServer.ps1
+index 7abc2ac..b2d0eef 100644
+--- a/Start-ChatRoutingServer.ps1
++++ b/Start-JumpAuthorityServer.ps1
+@@ -1,14 +1,14 @@
+ [CmdletBinding()]
+ param([switch]$InspectOnly, [switch]$RequireReady)
+ $ErrorActionPreference = 'Stop'
+-$runtime = 'D:\CQ GPT\Albetros-Validation\SessionIntegration-20261209\Loopback5517\IsolatedRuntime-CHAT-5517-01'
++$runtime = 'D:\CQ GPT\OpenConquerClient-Evaluation-cd02479\WORLD-INTEGRATION-5517\JumpAuthority-20261211\Runtime'
+ $owner = Join-Path $runtime 'StartAlbetros.Loopback5517.exe'
+ $gameExe = Join-Path $runtime 'Albetros.Game\bin\Debug\Albetros.Game.exe'
+ $loginExe = Join-Path $runtime 'Albetros.Login\bin\Debug\Albetros.Login.exe'
+ $serverLog = Join-Path $runtime 'launch-loopback5517.log'
+ $pins = @(
+-    @{Path=$owner; Hash='11A6721257EA1BDFC7EDFC76742FD1DA685FBA9ECE228264270735C62E443941'},
+-    @{Path=$gameExe; Hash='733A23246A527E07F61198D3C85892076D1C9E178B8E20CB8981A8BE313BD6D4'},
++    @{Path=$owner; Hash='54AF931564B5ECAC2B3D83E68E4B48FF409C0D29A52115F536004920499B2264'},
++    @{Path=$gameExe; Hash='4D8C346D387134DBA34D93D3FF2FB0B7F50E130851ECEA4EBA88E7D17BDFC624'},
+     @{Path=$loginExe; Hash='46DA7F8C77CC34FC567BCBDAC8F1E141046D6A508DD101C28E91D78611E37D2E'}
+ )
+ foreach ($pin in $pins) {
+@@ -56,7 +56,7 @@ $state = Get-ReviewedServerState
+ Write-Host "SERVER_STATE=$($state.State)"
+ if ($InspectOnly) { return }
+ if ($state.State -eq 'READY') { Show-Ready $state; return }
+-if ($RequireReady) { throw 'Server pair is not ready. Run Start-ChatRoutingVerification.ps1 in interactive PowerShell.' }
++if ($RequireReady) { throw 'Server pair is not ready. Run Start-JumpAuthority5517.ps1 in interactive PowerShell.' }
+ if ($state.State -eq 'PARTIAL') {
+     throw 'Partial server pair without its reviewed supervisor. Preserve the running process; inspect the server log before recovery.'
+ }
+diff --git a/Start-ChatHudBinding5517.ps1 b/Start-JumpAuthority5517.ps1
+index d72b1be..7d39ded 100644
+--- a/Start-ChatHudBinding5517.ps1
++++ b/Start-JumpAuthority5517.ps1
+@@ -2,16 +2,16 @@
+ param([switch]$RequireServerReady)
+ $ErrorActionPreference = 'Stop'
+ $b = 'D:\CQ GPT\OpenConquerClient-Evaluation-cd02479'
+-$c = Join-Path $b 'WORLD-INTEGRATION-5517\Candidate-ChatHudBinding'
++$c = Join-Path $b 'WORLD-INTEGRATION-5517\Candidate-ChatFamilyOriginalLayoutFinal'
+ $dest = Join-Path $b 'WORLD-INTEGRATION-03-AvailableMaps'
+ $expected = '9BCDBC52BC6BB984CA6C01E78043501DCE7110770A6323F63948805BA2717A94'
+-$expectedClient = '51D5AA66526C4A5995FD5DC3C81296D96D30B65CC318146B5E513962844E1474'
++$expectedClient = '47C2FA242BBAE6C197DA0791E9D1E4D273CA66DF08740F42C95133FB0D30C3B3'
+ if ((Get-FileHash -LiteralPath "$dest\manifest.json" -Algorithm SHA256).Hash -ne $expected) { throw 'Manifest changed; verify content again' }
+ if ((Get-FileHash -LiteralPath "$c\OpenConquer.Client.dll" -Algorithm SHA256).Hash -ne $expectedClient) { throw 'Client DLL changed; review candidate again' }
+ if ((Get-FileHash -LiteralPath "$c\OpenConquer.Client.exe" -Algorithm SHA256).Hash -ne '827541675DEDBEA37A7BBF8203349913F3DEE50F1C5154210E5CC4E6CE8A2859') { throw 'Client executable changed; review candidate again' }
+ $expectedRenderer = '193BF3393FFE0612E898CF183EDF6A7E209B6C19FE3974BB384727179ED2735F'
+ if ((Get-FileHash -LiteralPath "$c\OpenConquer.Rendering.dll" -Algorithm SHA256).Hash -ne $expectedRenderer) { throw 'Renderer DLL changed; review candidate again' }
+-if ((Get-FileHash -LiteralPath "$c\OpenConquer.Networking.dll" -Algorithm SHA256).Hash -ne '20B7EB23372A6FCFBDAA494DB35D3F361627AD246D1E86BB12CF44CBA3CF6D7A') { throw 'Networking DLL changed; review candidate again' }
++if ((Get-FileHash -LiteralPath "$c\OpenConquer.Networking.dll" -Algorithm SHA256).Hash -ne '7FEA10345813433E3372790C891CC9DA51257AF65E53C6067EFCCAF1FCE29311') { throw 'Networking DLL changed; review candidate again' }
+ if (Get-Process -Name 'OpenConquer.Client' -ErrorAction SilentlyContinue) { throw 'Close the existing OpenConquer client normally first.' }
+ # Use the existing non-exportable signing key and renewed certificate.
+ $realm = Join-Path $b 'REUSE-MOVEMENT-09\StableRealm'
+@@ -29,7 +29,7 @@ Assert-Hash (Join-Path $realm 'RealmTlsPublic\local-root.cer') 'DDD405ED4FBE8695
+ Assert-Hash $probe '458CBE407B8113F8995CE664D89593DE2B1B4FE037085A646A343A2AD137597F'
+ Assert-Hash (Join-Path $c 'OpenConquer.Content.dll') '27CB3157935EDA54712FCC653B895BCB98B632F2533C32A345554670080A19E5'
+ Assert-Hash (Join-Path $c 'OpenConquer.Platform.dll') '91F6D3FF5E305EFFFA7FACA0B2967CECECCB479D5E0DB8D2B0CDC0E9016DE6FC'
+-& (Join-Path $PSScriptRoot 'Start-ChatRoutingServer.ps1') -RequireReady:$RequireServerReady
++& (Join-Path $PSScriptRoot 'Start-JumpAuthorityServer.ps1') -RequireReady:$RequireServerReady
+ $listeners = @(Get-NetTCPConnection -State Listen -LocalPort 443 -ErrorAction SilentlyContinue)
+ if ($listeners.Count -eq 0) {
+     if (![System.Security.Cryptography.CngKey]::Exists('CCE.LocalRealm.Recovery.20261128')) { throw 'Existing realm signing key unavailable; do not rotate automatically.' }
