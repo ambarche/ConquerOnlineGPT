@@ -1,0 +1,49 @@
+﻿=== Run-20261212-043159-106 ===
+2026-12-12T03:32:43.2133420Z FINAL CHAT GRAPHICAL TOTAL 30 PASS
+2026-12-12T03:32:44.0111184Z PASS reviewed realm graceful shutdown
+2026-12-12T03:33:00.9439128Z FINAL CHAT GRAPHICAL TOTAL 19 PASS
+2026-12-12T03:33:01.3119839Z PASS reviewed realm graceful shutdown
+2026-12-12T03:33:14.1242584Z PASS real monster damage killed authenticated fixture
+2026-12-12T03:33:14.1242584Z PASS early revive input does not restore health
+2026-12-12T03:33:35.1402648Z PASS server still dead before explicit revive
+2026-12-12T03:33:35.1424883Z PASS server Mesh update establishes Ghost transform
+2026-12-12T03:33:35.2340502Z PASS actual revive button restored server-authoritative life
+2026-12-12T03:33:35.2653748Z FINAL CHAT GRAPHICAL TOTAL 17 PASS
+2026-12-12T03:33:35.6626256Z PASS reviewed realm graceful shutdown
+2026-12-12T03:33:35.7887863Z PASS revived life persisted after graceful shutdown
+2026-12-12T03:33:37.8913636Z SANDBOX_EXIT=0
+Game: LEGACY5517_GHOST_STATE hp=0 dead=True ghost=True transform=98
+Game: LEGACY5517_REVIVE_SAVE_PASS mode=city map=1002 x=430 y=380 hp=729
+=== Run-20261212-043421-658 ===
+2026-12-12T03:35:05.3431686Z PASS real monster damage killed authenticated fixture
+2026-12-12T03:35:05.3451762Z PASS early revive input does not restore health
+2026-12-12T03:35:26.3599707Z PASS server still dead before explicit revive
+2026-12-12T03:35:26.3624779Z PASS server Mesh update establishes Ghost transform
+2026-12-12T03:35:26.3630953Z PASS blessed character is eligible for Revive Here
+2026-12-12T03:35:26.4699204Z PASS actual revive button restored server-authoritative life
+2026-12-12T03:35:26.4714261Z PASS Revive Here preserves death coordinates
+2026-12-12T03:35:26.4871528Z FINAL CHAT GRAPHICAL TOTAL 19 PASS
+2026-12-12T03:35:26.9317346Z PASS reviewed realm graceful shutdown
+2026-12-12T03:35:27.0537523Z PASS revived life persisted after graceful shutdown
+2026-12-12T03:35:27.1796752Z PASS revived position persisted
+2026-12-12T03:35:43.8206945Z PASS alive original appearance after authenticated relog
+2026-12-12T03:35:43.8206945Z PASS in-place revive position rehydrated
+2026-12-12T03:35:43.8490147Z FINAL CHAT GRAPHICAL TOTAL 13 PASS
+2026-12-12T03:35:44.2256101Z PASS reviewed realm graceful shutdown
+2026-12-12T03:35:47.3275748Z SANDBOX_EXIT=0
+=== FINAL BUILD ===
+
+Build succeeded.
+    0 Warning(s)
+    0 Error(s)
+
+Time Elapsed 00:00:01.55
+MODEL 98: idle=30 lie=20
+PASS model 98
+MODEL 99: idle=31 lie=20
+PASS model 99
+MODEL 2: idle=0 lie=40
+FAIL model 2: InvalidDataException: motion tracks incomplete
+MODEL 3: idle=0 lie=46
+FAIL model 3: InvalidDataException: motion tracks incomplete
+HostAccepted=false; live Game/Login unchanged; exact original control artwork and cross-map/multiplayer death not qualified.
