@@ -1,0 +1,59 @@
+diff --git a/Server/GameServer.cs b/Server/GameServer.cs
+index 8ac86347acc02f4bd6ba25075f2d15f107758928..8c4e8e8095b34ba4e9e41b5ac5f40845ff87399b 100644
+--- a/Server/GameServer.cs
++++ b/Server/GameServer.cs
+@@ -78,7 +78,9 @@ namespace Albetros.Game
+         public override void OnPacketReceive(IClientWrapper client, byte[] buffer)
+         {
+             var player = client as Player;
+-            if (player != null && player.UsesNative5987Game)
++            // A published 5517 NPC reply can debit and move in the same receive.
++            // Select the upgradeable world gate before decoding, never upgrade a plain reader.
++            if (player != null && (player.UsesNative5987Game || player.IsLegacyFamilySession))
+                 Kernel.RunNativeReceive(() => ReceiveCore(client, buffer));
+             else
+                 Kernel.RunWorldActivity(() => ReceiveCore(client, buffer));
+diff --git a/Server/Player.cs b/Server/Player.cs
+index 644513560e68b47ab24e44bb9ccf95b417f32d41..b64e4d804005cfc612a2b3adea680ad989476adf 100644
+--- a/Server/Player.cs
++++ b/Server/Player.cs
+@@ -4706,6 +4706,8 @@ namespace Albetros.Game
+         //Database probably? Handle the actual db side and local side at once
+         public bool GotoDynamicMap (ushort x, ushort y, uint map, Map dynamicmap)
+         {
++            if (!UsesNative5987Game && (Map == null || dynamicmap == null || dynamicmap.ID != map ||
++                !Kernel.CQMAP.ContainsKey(map))) return false;
+             if (Shop != null && Shop.Vending)
+                 Shop.StopVending();
+             if(Kernel.DmapHandler.Maps.ContainsKey((int)map))
+@@ -4735,7 +4737,14 @@ namespace Albetros.Game
+                         Data4 = 0,
+                         Data5 = 0,
+                     });
+-                    Map.Remove(this, true);
++                    if (!Map.Remove(this, true) && !UsesNative5987Game) return false;
++                    if (!UsesNative5987Game)
++                    {
++                        AttackPacket = null;
++                        if (Handler != null) Handler.LegacyMapDeparture();
++                        foreach (var oldId in _screenMonster.Values) DetachNativeMonsterTarget(oldId);
++                        _screenSob.Clear();
++                    }
+                     DetachNativeMonsterTracking();
+                     if (UsesNative5987Game) _screenNpc.Clear();
+                     MapID = map;
+@@ -4743,7 +4752,13 @@ namespace Albetros.Game
+                     Y = y;
+                     Action = ConquerAction.None;
+                     Map = dynamicmap;
+-                    Map.Insert(this);
++                    if (!Map.Insert(this) && !UsesNative5987Game) return false;
++                    if (!UsesNative5987Game)
++                    {
++                        var info = Kernel.CQMAP[map];
++                        Send(Packet.MapInfoPacket.Create(info.MapID, info.DocID, info.Type));
++                        if (FinishedLogin && !UpdateBroadcastSet(true)) return false;
++                    }
+                     return true;
+                 }
+             return false;

@@ -1,0 +1,13 @@
+diff --git a/ProbeProject/Program.cs b/ProbeProject/Program.cs
+index 57a683df0cb60df2a2d4420dab948d5c2de266f2..b595c61b84eba2881158711df36586efdea22131 100644
+--- a/ProbeProject/Program.cs
++++ b/ProbeProject/Program.cs
+@@ -186,7 +186,7 @@ try
+         Console.WriteLine("PASS real GL context initialized");
+     };
+     window.OpenGLContextReleasing += () => { client.ReleaseGraphics();fallback?.Dispose();device?.Dispose(); };
+-    window.Rendering += _ =>
++    window.Rendering += elapsedSeconds =>
+     {
+         try
+         {

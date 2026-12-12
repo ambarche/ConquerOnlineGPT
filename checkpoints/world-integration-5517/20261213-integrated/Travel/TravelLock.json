@@ -1,0 +1,12 @@
+[
+  {
+    "path": "Server/GameServer.cs",
+    "before": "28369fcaafe4c4c75777c337a40b61e3289939c29389405fc122abbdc5f75521",
+    "after": "c3c031b1947c1df3698195e555b1b943eb62aa9feea2bfe748b4a52f72c88f43"
+  },
+  {
+    "path": "Server/Player.cs",
+    "before": "4f7e405aa9394a294608d2939bf5a61e4f2efd8907f6dba5c9992a65de569ab7",
+    "after": "b99e67c9fa7f6e8572f1eb9bf7853bca1eaed24b4801a921b0d8cbbb05934db9"
+  }
+]

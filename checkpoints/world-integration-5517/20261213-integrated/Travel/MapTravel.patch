@@ -1,0 +1,614 @@
+diff --git a/Server/Npc.cs b/Server/Npc.cs
+index 3e52eb35ad1f3e8360e583b79dbd6db53d0022a7..1ffad45953c13b5542db401c0295f601f33a2fc3 100644
+--- a/Server/Npc.cs
++++ b/Server/Npc.cs
+@@ -210,6 +210,11 @@ namespace Albetros.Game
+             return npc==2005 || ((npc==31 || npc==390) && !NativeQuestMenu(npc,option));
+         }
+ 
++        internal static bool IsConductress(uint id)
++        {
++            return id == 10050 || id == 10051 || id == 10052 || id == 10053 || id == 10056;
++        }
++
+         public static void Npc(Player user, uint npcID, uint linkBack)
+         {
+             try
+@@ -260,7 +265,7 @@ namespace Albetros.Game
+                     fileP = Application.StartupPath + @"\NPCs\" + user.Lang + npcID.ToString() + ".npc";
+                 // Prevent the old nontransactional grant from bypassing the durable native claim.
+                 if (npcID == 10010 && !user.UsesNative5987Game && linkBack != 0) return;
+-                if (user.UsesNative5987Game && NativeRecipeScriptHash(npcID) != null)
++                if ((user.UsesNative5987Game || IsConductress(npcID)) && NativeRecipeScriptHash(npcID) != null)
+                 {
+                     byte[] script = File.Exists(fileP) && new FileInfo(fileP).Length <= 65536 ? File.ReadAllBytes(fileP) : null;
+                     if (!NativeRecipeScriptMatches(npcID, script))
+@@ -269,6 +274,24 @@ namespace Albetros.Game
+                         denied.AddTextLine("This exchange is not currently available.");
+                         denied.AddOption("Thanks", 255); denied.SendFinal(); return;
+                     }
++                    if (!user.UsesNative5987Game && IsConductress(npcID))
++                    {
++                        if (linkBack == 0)
++                        {
++                            using (var menu = new StreamReader(new MemoryStream(script))) code = menu.ReadToEnd();
++                            goto RUNSCRIPT;
++                        }
++                        bool moved = user.TryNativePaidNpcService(npcID, linkBack);
++                        Console.WriteLine("LEGACY_NPC_TRAVEL id={0} option={1} committed={2}", npcID, linkBack, moved);
++                        if (!moved && user.CanAcceptSessionInput())
++                        {
++                            var failed = new NpcTalk(user, 1);
++                            failed.AddTextLine("Travel could not be completed. Check your silver and destination.");
++                            failed.AddOption("Thanks", 255);
++                            failed.SendFinal();
++                        }
++                        return;
++                    }
+                     if(npcID==31 || npcID==390)
+                     {
+                         if(!NativeQuestMenu(npcID,linkBack))return;
+@@ -416,6 +439,11 @@ namespace Albetros.Game
+                 else
+                 {
+                     string[] T = File.ReadAllLines(fileP);
++                    if (T.Length == 0 || T.All(String.IsNullOrWhiteSpace))
++                    {
++                        Console.WriteLine("NPC_SCRIPT_EMPTY id=" + npcID);
++                        goto NOEXTERNALSCRIPT;
++                    }
+                     foreach (string I in T)
+                         code += I + "\r\n";
+                     goto RUNSCRIPT;
+@@ -1277,7 +1305,8 @@ namespace Albetros.Game
+                             break;
+                         #endregion
+                         default:
+-                            user.Send(NpcReply.Create(255, DialogAction.Text, "Npc ID: " + npcID + " does not yet have a script"));
++                            Console.WriteLine("NPC_SCRIPT_MISSING id=" + npcID);
++                            user.Send(NpcReply.Create(255, DialogAction.Text, "This service is unavailable."));
+                             user.Send(NpcReply.Create(255, DialogAction.Link, "Thanks"));
+                             Finish(user);
+                             break;
+diff --git a/Server/PacketHandler.cs b/Server/PacketHandler.cs
+index d6fde5960e75040e788fe461a198800ae01608d8..f451aa92903fd1df0dbceeaa90bdb10b9d00a6de 100644
+--- a/Server/PacketHandler.cs
++++ b/Server/PacketHandler.cs
+@@ -626,6 +626,79 @@ namespace Albetros.Game
+             if (action == DialogAction.Create) nativeNpcReady = true;
+         }
+ 
++        internal void RecordLegacyDialogOutput(byte[] frame, bool sent)
++        {
++            if (System.Threading.Volatile.Read(ref nativeNpcDispatchThread) !=
++                System.Threading.Thread.CurrentThread.ManagedThreadId || nativeDialogNpc == null) return;
++            // NpcReply.EncodeNativeDialog validates the legacy string block. Keep the wire frame in 5517 format.
++            if (!sent || frame == null || NpcReply.EncodeNativeDialog(frame, 0) == null)
++            {
++                nativeNpcPublicationFailed = true;
++                nativeNpcOptions.Clear();
++                nativeNpcReady = false;
++                return;
++            }
++            if (nativeNpcPublicationFailed) return;
++            var action = (DialogAction)frame[11];
++            if ((action == DialogAction.Link || action == DialogAction.Edit) && frame[10] != 255)
++                nativeNpcOptions.Add(frame[10]);
++            if (action == DialogAction.Create) nativeNpcReady = true;
++        }
++
++        private void ResetLegacyDialog()
++        {
++            nativeNpcOptions.Clear();
++            nativeNpcReady = false;
++            nativeDialogNpc = null;
++            familyDialog = FamilyDialog.Closed;
++            familyDialogId = 0;
++            user.LastNPC = 0;
++            user.NpcInputBox = "";
++        }
++
++        internal void LegacyMapDeparture()
++        {
++            if (user.UsesNative5987Game) return;
++            lock (nativeNpcGate) ResetLegacyDialog();
++        }
++
++        private void HandleLegacyNpcOpen(byte[] frame)
++        {
++            lock (nativeNpcGate)
++            {
++                ResetLegacyDialog();
++                if (!user.IsLegacyFamilySession || frame.Length != 24 || BitConverter.ToUInt16(frame, 0) != 16)
++                    return;
++                for (int i = 8; i < 16; i++) if (frame[i] != 0) return;
++                if (TryOpenFamilyDialog(frame)) return;
++                uint id = BitConverter.ToUInt32(frame, 4);
++                var npc = user.Map.Search(id) as Npc;
++                if (!NativeNpcNearby(npc) || npc.ID != id) return;
++                DispatchNativeNpc(npc, 0, "");
++            }
++        }
++
++        private void HandleLegacyNpcAnswer(byte[] frame)
++        {
++            lock (nativeNpcGate)
++            {
++                if (!user.IsLegacyFamilySession) { ResetLegacyDialog(); return; }
++                if (TryAnswerFamilyDialog(frame)) return;
++                byte option;
++                string input;
++                if (!TryReadFamilyDialogAnswer(frame, out option, out input) || option == 255 ||
++                    !nativeNpcReady || nativeNpcPublicationFailed || !NativeNpcNearby(nativeDialogNpc) ||
++                    user.LastNPC != nativeDialogNpc.UID || !nativeNpcOptions.Contains(option) ||
++                    input.Length != 0)
++                {
++                    Console.WriteLine("LEGACY_NPC_REJECT stale_or_unpublished");
++                    ResetLegacyDialog();
++                    return;
++                }
++                DispatchNativeNpc(nativeDialogNpc, option, input);
++            }
++        }
++
+         private void DispatchNativeNpc(Npc npc, byte option, string input)
+         {
+             nativeNpcOptions.Clear();
+@@ -2719,39 +2792,22 @@ namespace Albetros.Game
+                         case 2031:
+                             {
+                                 if (user.UsesNative5987Game) { HandleNativeNpcOpen(packet); break; }
+-                                if (TryOpenFamilyDialog(packet)) break;
+-                                RequestNpc npc = ptr;
+-                                user.NpcInputBox = "";
+-                                if (packet[10] != 255)
+-                                    Handler.Npc(user, npc.NpcID, packet[10]);
++                                HandleLegacyNpcOpen(packet);
+                                 break;
+                             }
+ 
+                         case 2032:
+                             {
+                                 if (user.UsesNative5987Game) { HandleNativeNpcAnswer(packet); break; }
+-                                if (TryAnswerFamilyDialog(packet)) break;
++                                if (packet.Length < 24) break;
++                                if (packet[11] == (byte)DialogAction.Answer || packet[11] == (byte)DialogAction.Popup)
++                                {
++                                    HandleLegacyNpcAnswer(packet);
++                                    break;
++                                }
+                                 NpcReply npc = ptr;
+                                 switch (npc.Action)
+                                 {
+-                                    case DialogAction.Popup:
+-                                        {
+-                                            if (npc.TaskIndex != 255)
+-                                            {
+-                                                user.NpcInputBox = npc.Strings.GetString(0);
+-                                                Handler.Npc(user, user.LastNPC, npc.TaskIndex);
+-                                            }
+-                                            break;
+-                                        }
+-                                    case DialogAction.Answer:
+-                                        {
+-                                            if (npc.TaskIndex != 255)
+-                                            {
+-                                                user.NpcInputBox = npc.Strings.GetString(0);
+-                                                Handler.Npc(user, user.LastNPC, npc.TaskIndex);
+-                                            }
+-                                            break;
+-                                        }
+                                     case DialogAction.TaskId:
+                                         {
+                                             switch (npc.TaskId)
+diff --git a/Server/Player.cs b/Server/Player.cs
+index 16948a431f1b074427aea2bfa678b68c7956bd41..644513560e68b47ab24e44bb9ccf95b417f32d41 100644
+--- a/Server/Player.cs
++++ b/Server/Player.cs
+@@ -380,9 +380,10 @@ namespace Albetros.Game
+         }
+ 
+         // persistenceGate protects calculation, commit and publication.
+-        private Database.ItemMoveResult CommitNativeCurrency(uint money, uint cp, Database.PaidNpcService service = null, Database.ClassNpcChange classChange = null)
++        private Database.ItemMoveResult CommitNativeCurrency(uint money, uint cp, Database.PaidNpcService service = null, Database.ClassNpcChange classChange = null, uint conductor = 0)
+         {
+-            Func<bool> owns = () => UsesNative5987Game && nativeCurrencyLoaded && FinishedLogin &&
++            Func<bool> owns = () => (conductor == 0 ? UsesNative5987Game && nativeCurrencyLoaded :
++                classChange == null && service != null && service.Skill == 0 && CanUseLegacyConductor(conductor)) && FinishedLogin &&
+                 OwnsSession() && CanAcceptSessionInput() && !Kernel.ShutdownRequested;
+             if (!owns() || !Database.ValidNativeCurrency(money, cp)) return Database.ItemMoveResult.Rejected;
+             uint oldMoney = _money, oldCp = _cp;
+@@ -1667,12 +1668,13 @@ namespace Albetros.Game
+         }
+ 
+         // Reuse the authorized native NPC dialog owner; no raw material/price/type from the client.
+-        private bool RunNativeNpcItemMutation(uint npc, Func<bool> action)
++        private bool RunNativeNpcItemMutation(uint npc, Func<bool> action, bool legacyTravel = false)
+         {
+             bool done = false;
+             Action execute = () =>
+             {
+-                if (!UsesNative5987Game || !FinishedLogin || !Alive || !CanAcceptSessionInput() ||
++                if ((legacyTravel ? !CanUseLegacyConductor(npc) : !UsesNative5987Game) ||
++                    !FinishedLogin || !Alive || !CanAcceptSessionInput() ||
+                     Trade != null || (Shop != null && Shop.Vending) || LastNPC != npc || Map == null) return;
+                 var role = Map.Search(npc) as Npc;
+                 if (role == null || !object.ReferenceEquals(Map, role.Map) ||
+@@ -1776,16 +1778,27 @@ namespace Albetros.Game
+             // PK=101 recognizes NPC42 option3 even when the actual player's PK makes it ineligible.
+             return Database.PaidNpcService.For(npc, option, 101) != null;
+         }
++        private bool CanUseLegacyConductor(uint npc)
++        {
++            if (!IsLegacyFamilySession || !Alive || Trade != null || (Shop != null && Shop.Vending) ||
++                LastNPC != npc || Map.DynamicID != Map.ID || !Albetros.Game.Handler.IsConductress(npc)) return false;
++            var role = Map.Search(npc) as Npc;
++            return role != null && role.ID == npc && role.Flag == 29 && object.ReferenceEquals(role.Map, Map) &&
++                Calculations.Movement.Distance(X, Y, role.X, role.Y) <= 18;
++        }
++
+         internal bool TryNativePaidNpcService(uint npc, uint option)
+         {
+             if (!IsNativePaidNpcOption(npc, option)) return false;
++            bool legacy = !UsesNative5987Game;
++            if (legacy && !CanUseLegacyConductor(npc)) return false;
+             return RunNativeNpcItemMutation(npc, () =>
+             {
+                 lock (persistenceGate)
+                 {
+-                    if (!nativeCurrencyLoaded || !OwnsSession() || !Kernel.ExclusiveItemWorldBoundaryHeld) return false;
++                    if ((legacy ? !CanUseLegacyConductor(npc) : !nativeCurrencyLoaded) || !OwnsSession() || !Kernel.ExclusiveItemWorldBoundaryHeld) return false;
+                     var service = Database.PaidNpcService.For(npc, option, PkPoints);
+-                    if (service == null || !service.CanAfford(_money)) return false;
++                    if (service == null || (legacy && service.Skill != 0) || !service.CanAfford(_money)) return false;
+                     if (service.Skill != 0)
+                     {
+                         if (Skills.ContainsKey(service.Skill) || !SpellTable.SpellInformations.ContainsKey(service.Skill) ||
+@@ -1804,9 +1817,9 @@ namespace Albetros.Game
+                             previous = MapID;
+                         service = service.WithPreviousMap(previous);
+                     }
+-                    return CommitNativeCurrency(_money - service.Cost, _cp, service) == Database.ItemMoveResult.Committed;
++                    return CommitNativeCurrency(_money - service.Cost, _cp, service, conductor: legacy ? npc : 0) == Database.ItemMoveResult.Committed;
+                 }
+-            });
++            }, legacy);
+         }
+ 
+         internal static bool IsNativeNovicePackOption(uint npc, uint option)
+@@ -4255,6 +4268,14 @@ namespace Albetros.Game
+                     if (packet == null) return;
+                 }
+             }
++            if (!UsesNative5987Game && !Exchanging && packet != null && packet.Length >= 4 &&
++                BitConverter.ToUInt16(packet, 2) == 2032)
++            {
++                bool sent = false;
++                try { sent = SendWire(packet, true); }
++                finally { if (Handler != null) Handler.RecordLegacyDialogOutput(packet, sent); }
++                return;
++            }
+             SendWire(packet);
+         }
+ 
+@@ -4733,6 +4754,9 @@ namespace Albetros.Game
+         // Paid service publication must not repeat the committed position write.
+         private bool ChangeMapCore(ushort x, ushort y, uint map, bool positionCommitted)
+         {
++            if (!UsesNative5987Game && (Map == null || !Kernel.CQMAP.ContainsKey(map) ||
++                !Kernel.DmapHandler.Maps.ContainsKey((int)map) || !Kernel.DmapHandler.Maps[(int)map].Check(x, y)))
++                return false;
+             if (StatusSet.ContainsKey(StatusType.ReviveProtection))
+                 DetachStatus(StatusType.ReviveProtection);
+             if (Shop != null && Shop.Vending)
+@@ -4784,7 +4808,13 @@ namespace Albetros.Game
+                         Data4 = 0,
+                         Data5 = 0,
+                     });
+-                    if (!Map.Remove(this, true) && positionCommitted) return false;
++                    if (!Map.Remove(this, true) && (positionCommitted || !UsesNative5987Game)) return false;
++                    if (!UsesNative5987Game)
++                    {
++                        if (Handler != null) Handler.LegacyMapDeparture();
++                        foreach (var oldId in _screenMonster.Values) DetachNativeMonsterTarget(oldId);
++                        _screenSob.Clear();
++                    }
+                     DetachNativeMonsterTracking();
+                     if (UsesNative5987Game) _screenNpc.Clear();
+                     MapID = map;
+@@ -4793,12 +4823,13 @@ namespace Albetros.Game
+                     Action = ConquerAction.None;
+                     if (!Kernel.Maps.ContainsKey(MapID))
+                         Kernel.Maps.Add(MapID, new Map(MapID, MapID));
+-                    if (!Kernel.Maps[MapID].Insert(this) && positionCommitted) return false;
++                    if (!Kernel.Maps[MapID].Insert(this) && (positionCommitted || !UsesNative5987Game)) return false;
+                     if (Kernel.CQMAP.ContainsKey(Map.ID))
+                     {
+                         var toSend = Kernel.CQMAP[Map.ID];
+                         Send(Packet.MapInfoPacket.Create(toSend.MapID, toSend.DocID, toSend.Type));
+                     }
++                    if (!UsesNative5987Game && FinishedLogin && !UpdateBroadcastSet(true)) return false;
+                     return true;
+                 }
+             return false;
+diff --git a/Source/src/OpenConquer.Client/World/ClientWorld.cs b/Source/src/OpenConquer.Client/World/ClientWorld.cs
+index acfd8154f5670532e2b8d3a820f0fe9af3463192..82ea4ecd83f1c556d297563329d36874185d271f 100644
+--- a/Source/src/OpenConquer.Client/World/ClientWorld.cs
++++ b/Source/src/OpenConquer.Client/World/ClientWorld.cs
+@@ -42,6 +42,9 @@ internal sealed class ClientWorld : IClientWorld
+     private WorldContentLoad<WorldEntryCatalogs>? _catalogLoad;
+     private WorldContentLoad<WorldMapScene>? _mapLoad;
+     private WorldMapScene? _scene;
++    private uint _loadedMapRevision;
++    private uint _relocationRevision;
++    private bool _mapPending;
+     private WorldMapImageLoader? _mapImageLoader;
+     private WorldMapTextureRenderer? _mapTextures;
+     private WorldRoleLoad? _roleLoad;
+@@ -74,10 +77,10 @@ internal sealed class ClientWorld : IClientWorld
+     public ClientWorld(GameServerHandshakeSession game, GameWorldEntrySnapshot entry, IClientContentSource content, LogicalRenderSize logicalRenderSize, Action onClosing, uint clientStartedAt, uint mapStartedAt, TimeProvider clock, ClientDiagnostics? diagnostics = null)
+         : this(entry, content, logicalRenderSize, onClosing, (game ?? throw new ArgumentNullException(nameof(game))).DisposeAsync,
+             () => new WorldFrameIngress(game), () => new WorldContentLoad<WorldMapScene>(token => WorldEntryContent.LoadMap(content, entry, mapStartedAt, token)),
+-            () => new WorldFrameEgress((now, token) => game.SendWorldLatencyTickAsync(entry.Character.EntityId, now, token), game.SendWorldLatencyReportAsync,
+-                (correction, now, token) => game.SendWorldCorrectionReplyAsync(entry.Character.EntityId, correction.X, correction.Y, correction.DirectionIndex, entry.MapId, now, token), game.SendWorldActionResponseAsync, (direction, now, token) => game.SendWorldWalkAsync(entry.Character.EntityId, direction, 0, now, 0, token), game.SendNpcAsync, (jump, now, token) => game.SendWorldGroundJumpAsync(entry.Character.EntityId, jump.X, jump.Y, jump.OriginX, jump.OriginY, entry.MapId, now, token), (direction, now, token) => game.SendWorldWalkAsync(entry.Character.EntityId, direction, 1, now, 0, token), (direction, now, token) => game.SendWorldChangeDirectionAsync(entry.Character.EntityId, direction, now, token), game.SendWorldGameplayAsync),
+-            clock, clientStartedAt, diagnostics, game.SilentInfo)
++            null, clock, clientStartedAt, diagnostics, game.SilentInfo)
+     {
++        _egress = new WorldFrameEgress((now, token) => game.SendWorldLatencyTickAsync(entry.Character.EntityId, now, token), game.SendWorldLatencyReportAsync,
++                (correction, now, token) => game.SendWorldCorrectionReplyAsync(entry.Character.EntityId, correction.X, correction.Y, correction.DirectionIndex, _inbound?.MapId ?? entry.MapId, now, token), game.SendWorldActionResponseAsync, (direction, now, token) => game.SendWorldWalkAsync(entry.Character.EntityId, direction, 0, now, 0, token), game.SendNpcAsync, (jump, now, token) => game.SendWorldGroundJumpAsync(entry.Character.EntityId, jump.X, jump.Y, jump.OriginX, jump.OriginY, _inbound?.MapId ?? entry.MapId, now, token), (direction, now, token) => game.SendWorldWalkAsync(entry.Character.EntityId, direction, 1, now, 0, token), (direction, now, token) => game.SendWorldChangeDirectionAsync(entry.Character.EntityId, direction, now, token), game.SendWorldGameplayAsync);
+     }
+ 
+     internal ClientWorld(GameWorldEntrySnapshot entry, IClientContentSource content, LogicalRenderSize logicalRenderSize, Action onClosing,
+@@ -138,13 +141,7 @@ internal sealed class ClientWorld : IClientWorld
+ 
+             ingress.Drain(_applyFrame);
+             UpdateDeathState(state);
+-            if (state.MapChanged)
+-            {
+-                // A different map requires a fresh world entry; do not continue on stale map geometry.
+-                Console.Error.WriteLine("CCE_WORLD map_changed_reconnect_required");
+-                BeginClose(WorldCloseReason.ConnectionLost);
+-                return;
+-            }
++            SynchronizeMap(state);
+             state.CullRemoteRoles();
+             if (_scene is { } scene)
+             {
+@@ -170,6 +167,52 @@ internal sealed class ClientWorld : IClientWorld
+         }
+     }
+ 
++    private void SynchronizeMap(WorldInboundState state)
++    {
++        if (state.RelocationRevision != _relocationRevision)
++        {
++            _relocationRevision = state.RelocationRevision;
++            _gameplay.Cancel();
++            _npcView.Close(state);
++            if (_egress is { } writer)
++            {
++                _movement.Correct(_frameMilliseconds, writer);
++                writer.DropSceneRequests();
++            }
++        }
++        if (_loadedMapRevision != state.MapRevision)
++        {
++            _loadedMapRevision = state.MapRevision;
++            _mapPending = true;
++            _scene = null;
++            _texturesReady = false;
++            _mapTextures?.Dispose();
++            _mapTextures = null;
++            _services.Close();
++        }
++        if (!_mapPending || state.AwaitingMapInfo || _mapLoad is not null || _entry is not { } entry)
++        {
++            return;
++        }
++
++        GameWorldEntrySnapshot destination = entry with
++        {
++            MapId = state.MapId,
++            MapDataId = state.MapDataId,
++            MapFlags = state.ReviveMapFlags,
++            X = checked((ushort)state.X),
++            Y = checked((ushort)state.Y),
++            DirectionIndex = state.DirectionIndex,
++            HydrationPackets = [],
++            HydrationEnteredAt = 0
++        };
++        uint started = _frameMilliseconds;
++        _entry = destination;
++        _mapPending = false;
++        _mapLoad = new WorldContentLoad<WorldMapScene>(token => WorldEntryContent.LoadMap(_content, destination, started, token));
++        Console.Error.WriteLine($"CCE_WORLD transition map={destination.MapId} document={destination.MapDataId} x={destination.X} y={destination.Y}");
++    }
++
+     private void UpdateDeathState(WorldInboundState state)
+     {
+         if (state.HeroAttributes.CurrentLife != 0)
+@@ -244,8 +287,17 @@ internal sealed class ClientWorld : IClientWorld
+             {
+                 _mapLoad = null;
+                 WorldMapScene scene = mapLoad.Complete();
+-                if (IsActive && _inbound is { } inbound)
++                if (IsActive && !_mapPending && _inbound is { } inbound && inbound.MapRevision == _loadedMapRevision)
+                 {
++                    if (_loadedMapRevision != 0 && _entry is { } destination)
++                    {
++                        OpenConquer.Content.Map.GameMapCellGrid grid = scene.Map.CellGrid;
++                        if (destination.X >= grid.Width || destination.Y >= grid.Height ||
++                            grid.GetCell(destination.X, destination.Y).PassabilityFlag != 0)
++                        {
++                            throw new InvalidDataException("Destination is outside playable DMap geometry.");
++                        }
++                    }
+                     ApplyCamera(scene, inbound);
+                     AdvanceRemoteRoles(scene, inbound);
+                     SynchronizeSceneRoles(scene, inbound);
+@@ -367,7 +419,10 @@ internal sealed class ClientWorld : IClientWorld
+         }
+ 
+         OpenGLGraphicsDevice device = graphicsDevice ?? throw new InvalidOperationException("The graphics device is unavailable.");
+-        WorldMapScene scene = _scene ?? throw new InvalidOperationException("The world scene is unavailable.");
++        if (_scene is not { } scene)
++        {
++            return _renderer ?? fallback;
++        }
+         LogicalRenderSize size = WorldViewportSize.FromFramebuffer(_logicalRenderSize, framebuffer, scene.BackdropExtent, device.MaximumRenderTargetDimension);
+ 
+         if (_renderer is { } existing && _rendererSize == size)
+@@ -389,7 +444,8 @@ internal sealed class ClientWorld : IClientWorld
+         {
+             PrepareHudGraphics(device);
+             _hud?.PrepareFrame();
+-            _ = PrepareMapTextures(device, renderer);
++            bool prepared = PrepareMapTextures(device, renderer);
++            _texturesReady |= prepared;
+         }
+         catch (Exception exception) when (exception is IOException or InvalidDataException or UnauthorizedAccessException)
+         {
+@@ -451,7 +507,7 @@ internal sealed class ClientWorld : IClientWorld
+ 
+     public void DrawFrame(OpenGLRenderer renderer, DesktopWindow window)
+     {
+-        if (_scene is not { } scene || _mapTextures is not { } textures)
++        if (!_texturesReady || _scene is not { } scene || _mapTextures is not { } textures)
+         {
+             return;
+         }
+@@ -962,7 +1018,7 @@ internal sealed class ClientWorld : IClientWorld
+         WorldInboundState state = _inbound ?? throw new InvalidOperationException("World inbound state is not active.");
+         int beforeX = state.X;
+         int beforeY = state.Y;
+-        if (state.Apply(packet) && _scene is not null)
++        if (state.Apply(packet) && _scene is not null && state.RelocationRevision == _relocationRevision)
+         {
+             if (beforeX != state.X || beforeY != state.Y)
+             {
+diff --git a/Source/src/OpenConquer.Client/World/WorldFrameEgress.cs b/Source/src/OpenConquer.Client/World/WorldFrameEgress.cs
+index 58fbea9383c7e2eb3932dc287a454fa7fefc6318..e92ec8ef77ff1be2e15990a2110e6e26f3c2d6e6 100644
+--- a/Source/src/OpenConquer.Client/World/WorldFrameEgress.cs
++++ b/Source/src/OpenConquer.Client/World/WorldFrameEgress.cs
+@@ -140,6 +140,14 @@ internal sealed class WorldFrameEgress : IAsyncDisposable
+         return true;
+     }
+ 
++    internal void DropSceneRequests()
++    {
++        CancelQueuedMovement();
++        CancelQueuedGameplay();
++        _npc = null;
++        _responses.Clear();
++    }
++
+     internal bool CancelQueuedMovement()
+     {
+         bool cancelledPosition = _walk.HasValue || _jump.HasValue;
+diff --git a/Source/src/OpenConquer.Client/World/WorldInboundState.cs b/Source/src/OpenConquer.Client/World/WorldInboundState.cs
+index f9473012905e76e9a316e3aac346fd4ae18ee283..52eb0b376c85a73796058d74ec0519ea5dd2a373 100644
+--- a/Source/src/OpenConquer.Client/World/WorldInboundState.cs
++++ b/Source/src/OpenConquer.Client/World/WorldInboundState.cs
+@@ -69,11 +69,25 @@ internal sealed class WorldInboundState : IGameWorldPacketHandler
+     }
+     internal uint MapDataId
+     {
+-        get;
++        get; private set;
+     }
+-    internal bool MapChanged
++    internal uint MapRevision { get; private set; }
++    internal uint RelocationRevision { get; private set; }
++    internal bool AwaitingMapInfo { get; private set; }
++
++    private void ClearLocalScene()
+     {
+-        get; private set;
++        RemoteRoles.ClearForMap();
++        Monsters.Clear();
++        _monsterVitals.Clear();
++        _requestedPeers.Clear();
++        Npcs.Clear();
++        NpcRevision++;
++        NpcDialog.Clear();
++        NpcDialogReady = false;
++        NpcDialogRequested = false;
++        CombatStatus = "";
++        Weather = default;
+     }
+     internal string HeroName
+     {
+@@ -187,6 +201,13 @@ internal sealed class WorldInboundState : IGameWorldPacketHandler
+             return Friends.Apply(packet.Span, HeroId);
+         }
+ 
++        // The paired Albetros serializer emits 37 bytes. Reject partial positions before padded decoding.
++        if (packet.Length is >= 22 and < 37 &&
++            System.Buffers.Binary.BinaryPrimitives.ReadUInt16LittleEndian(packet.Span[2..]) == GameWorldAction10010.PacketType &&
++            System.Buffers.Binary.BinaryPrimitives.ReadUInt16LittleEndian(packet.Span[20..]) is GameWorldAction10010.Teleport or GameWorldAction10010.ChangeMap)
++        {
++            return false;
++        }
+         return GameWorldPacketDispatcher.Dispatch(packet.Span, this);
+     }
+ 
+@@ -299,9 +320,14 @@ internal sealed class WorldInboundState : IGameWorldPacketHandler
+                 }
+                 if (action.ParameterPair != MapId)
+                 {
+-                    MapChanged = true;
+-                    return true;
++                    // ChangeMapCore publishes new spawns before 1110. Retire the old set now.
++                    ClearLocalScene();
++                    MapId = action.ParameterPair;
++                    MapDataId = 0;
++                    AwaitingMapInfo = true;
++                    MapRevision++;
+                 }
++                RelocationRevision++;
+                 bool relocated = X != action.X || Y != action.Y;
+                 (X, Y) = (action.X, action.Y);
+                 _heroPlayback?.MoveTo(X, Y, DirectionIndex);
+@@ -548,12 +574,20 @@ internal sealed class WorldInboundState : IGameWorldPacketHandler
+         {
+             return false;
+         }
+-        if (map.MapId != MapId || map.MapDataId != MapDataId)
++        // 1110 alone carries no coordinates. Do not apply another map's flags or DMap to this position.
++        if (map.MapId != MapId)
++        {
++            ReportUnhandled(GameMapInfo1110.PacketType, 0);
++            return false;
++        }
++        if (!AwaitingMapInfo && map.MapDataId != MapDataId)
+         {
+-            // Existing world lifecycle requires a fresh entry for a different document.
+-            MapChanged = true;
+-            return true;
++            ClearLocalScene();
++            MapRevision++;
++            RelocationRevision++;
+         }
++        MapDataId = map.MapDataId;
++        AwaitingMapInfo = false;
+         ReviveMapFlags = map.MapFlags;
+         Hero.UpdateMapFlags(map.MapFlags);
+         return false;
+diff --git a/Source/src/OpenConquer.Client/World/WorldRemoteRoles.cs b/Source/src/OpenConquer.Client/World/WorldRemoteRoles.cs
+index 779d0544fb8f866a68435171b9362289c6bde9a6..ed7bdc65002d67ab83b60b482c73c0babdf1111d 100644
+--- a/Source/src/OpenConquer.Client/World/WorldRemoteRoles.cs
++++ b/Source/src/OpenConquer.Client/World/WorldRemoteRoles.cs
+@@ -169,6 +169,13 @@ internal sealed class WorldRemoteRoles
+         }
+     }
+ 
++    internal void ClearForMap()
++    {
++        _roles.Clear();
++        _snapshot = null;
++        Revision = unchecked(Revision + 1);
++    }
++
+     internal bool Remove(uint entityId)
+     {
+         if (!_roles.Remove(entityId))

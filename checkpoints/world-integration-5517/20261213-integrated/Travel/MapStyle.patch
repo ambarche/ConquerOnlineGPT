@@ -1,0 +1,26 @@
+diff --git a/Source/src/OpenConquer.Client/World/WorldInboundState.cs b/Source/src/OpenConquer.Client/World/WorldInboundState.cs
+index 52eb0b376c85a73796058d74ec0519ea5dd2a373..9ce00bb03c916ffb9dee9d6e7a73e7508cc3ff94 100644
+--- a/Source/src/OpenConquer.Client/World/WorldInboundState.cs
++++ b/Source/src/OpenConquer.Client/World/WorldInboundState.cs
+@@ -71,9 +71,18 @@ internal sealed class WorldInboundState : IGameWorldPacketHandler
+     {
+         get; private set;
+     }
+-    internal uint MapRevision { get; private set; }
+-    internal uint RelocationRevision { get; private set; }
+-    internal bool AwaitingMapInfo { get; private set; }
++    internal uint MapRevision
++    {
++        get; private set;
++    }
++    internal uint RelocationRevision
++    {
++        get; private set;
++    }
++    internal bool AwaitingMapInfo
++    {
++        get; private set;
++    }
+ 
+     private void ClearLocalScene()
+     {

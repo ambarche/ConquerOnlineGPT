@@ -1,0 +1,37 @@
+[
+  {
+    "path": "Server/Npc.cs",
+    "before": "b13787d8b4d4125c718b33cb24032ad36528a89c3b7426288e9ff4f8c1df23bf",
+    "after": "817e6997cc75f28f2f547590dc36e40247c179e3cbb781e35f5c3d5e19e7b9fe"
+  },
+  {
+    "path": "Server/PacketHandler.cs",
+    "before": "7d6d20e4d4b536765f0a712d0f94e83ca765228d5bdc520260d38bd01c0a3aa8",
+    "after": "86f69615b84db730508950bd24614657f21bfb7cc939db350836efd54ed7885a"
+  },
+  {
+    "path": "Server/Player.cs",
+    "before": "48210e95455143f4b2de2e48dff87d99340c64c2ab7e687d086633d1530f534d",
+    "after": "4f7e405aa9394a294608d2939bf5a61e4f2efd8907f6dba5c9992a65de569ab7"
+  },
+  {
+    "path": "Source/src/OpenConquer.Client/World/ClientWorld.cs",
+    "before": "35a39d236435889a902c995375e4980305947bc5201757bad36926799b3a9c92",
+    "after": "5359693f90a01d8111fa50422c15108511827758fd23cc71b1e175b2141cdb81"
+  },
+  {
+    "path": "Source/src/OpenConquer.Client/World/WorldFrameEgress.cs",
+    "before": "7b0be0d73ec590b7af1d690dd5e9b23a604c51de38a7db064cbd8fb702e6c06e",
+    "after": "394f8539913fdf091fb8b065235e8ad454107f68b9c6ab6b605cbaea8d4bc48a"
+  },
+  {
+    "path": "Source/src/OpenConquer.Client/World/WorldInboundState.cs",
+    "before": "8e3cce130e814bece35d4018a8c324dfff780c6c254226717d8201bbe6b36424",
+    "after": "dfdc7dc0ebe8a56191aeaa58e3d3c87f8bfa29edeea28de82c15594ada29b516"
+  },
+  {
+    "path": "Source/src/OpenConquer.Client/World/WorldRemoteRoles.cs",
+    "before": "9dc06888abe46b5c8a874e0793529ca0e7b071381054688b4593a0b5b3fc084b",
+    "after": "c513dc0fec9f5b46740c60bcfb696bf7b19cfe7c7f314ad1bfb3ee8e066a5ba2"
+  }
+]

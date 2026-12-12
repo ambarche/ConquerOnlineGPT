@@ -1,0 +1,7 @@
+[
+  {
+    "path": "Source/src/OpenConquer.Client/World/WorldInboundState.cs",
+    "before": "dfdc7dc0ebe8a56191aeaa58e3d3c87f8bfa29edeea28de82c15594ada29b516",
+    "after": "be4089956625d008e3c9911e36f06fd13713b666bfd82d6ff36ef655c7d5b864"
+  }
+]

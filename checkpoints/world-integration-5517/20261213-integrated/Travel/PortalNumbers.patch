@@ -1,0 +1,13 @@
+diff --git a/Input/ChatSandboxGuest.ps1 b/Input/ChatSandboxGuest.ps1
+index 47171245e81100c9ddeefd5b1b57f9323f77b09c..f02b605010156f13e978dcb2b06bb08e1a859d90 100644
+--- a/Input/ChatSandboxGuest.ps1
++++ b/Input/ChatSandboxGuest.ps1
+@@ -391,7 +391,7 @@ INSERT INTO cq_family_attr (id,family_id,money,``rank``) VALUES (10000101,@fixtu
+     Start-Database $true
+     if ((Invoke-Sql "SELECT CONCAT_WS(' ',Map,X,Y,Money,Cp) FROM $schema.characters WHERE UID=10000101") -ne $before) { throw 'Restart position or currency mismatch' }
+     # Albetros.Core.Enum.MapTypeFlags.RecordDisable = 4, ValidateWorldSpawn uses the previous portal.
+-    $env:CCE_RECORD_DISABLE_RETURN = Invoke-Sql "SELECT CONCAT_WS(' ',p.id,p.mapdoc,p.portal0_x,p.portal0_y) FROM $schema.characters c JOIN $schema.cq_map m ON m.id=c.Map JOIN $schema.cq_map p ON p.id=c.PreviousMap WHERE c.UID=10000101 AND m.id=1036 AND (m.type & 4)=4 AND (p.type & 4)=0 AND p.id=1002"
++    $env:CCE_RECORD_DISABLE_RETURN = Invoke-Sql "SELECT CONCAT_WS(' ',p.id,p.mapdoc,CAST(p.portal0_x AS UNSIGNED),CAST(p.portal0_y AS UNSIGNED)) FROM $schema.characters c JOIN $schema.cq_map m ON m.id=c.Map JOIN $schema.cq_map p ON p.id=c.PreviousMap WHERE c.UID=10000101 AND m.id=1036 AND (m.type & 4)=4 AND (p.type & 4)=0 AND p.id=1002"
+     if ($env:CCE_RECORD_DISABLE_RETURN -notmatch '^1002 [0-9]+ [0-9]+ [0-9]+$') { throw 'Market RecordDisable or previous map contract mismatch' }
+     Report "PASS Market RecordDisable return verified against cq_map $env:CCE_RECORD_DISABLE_RETURN"
+     Start-ReviewedRealm

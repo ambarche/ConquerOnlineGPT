@@ -1,0 +1,28 @@
+diff --git a/ProbeProject/Program.cs b/ProbeProject/Program.cs
+index e99ae52c5e46090e69b6d5a2e433ef673e5e8270..417947d356f1fdbcf3fede27223219da5b6cc5ac 100644
+--- a/ProbeProject/Program.cs
++++ b/ProbeProject/Program.cs
+@@ -1,3 +1,5 @@
++using OpenConquer.Networking.Game.World;
++using OpenConquer.Networking.Game.Framing;
+ using OpenConquer.Client.UI.Hud.Rendering;
+ using OpenConquer.Client.World;
+ using OpenConquer.Client.UI.Hud.ActionButtons;
+@@ -31,6 +33,8 @@ try
+         .Where(nic => nic.NetworkInterfaceType != NetworkInterfaceType.Loopback)
+         .SelectMany(nic => nic.GetIPProperties().UnicastAddresses)
+         .Any(a => a.Address.AddressFamily == AddressFamily.InterNetwork), "network-disabled guest");
++    bool market = args.Length == 3 && args[2] == "--market";
++    int width=market?800:1024, height=market?600:768;
+     string contentRoot = args[1];
+     var authority = LoginCatalogAuthority.LoadEmbedded() ?? throw new InvalidOperationException("Missing embedded authority");
+     var catalog = SignedLoginCatalog.Read(File.ReadAllBytes(Path.Combine(args[0], "realms.json")),
+@@ -38,7 +42,7 @@ try
+         ?? throw new InvalidOperationException("Signed catalog rejected");
+     var content = PackagedClientContentSource.Open(contentRoot);
+     var errors = LoginErrorMessages.Load(content, LoginErrorEncoding.ForCurrentHost());
+-    var layout = LoginStageLayout.Create(new LogicalRenderSize(1024, 768));
++    var layout = LoginStageLayout.Create(new LogicalRenderSize(width,height));
+     using var screen = new LoginScreen(layout, new LoginAccountHistory(Path.Combine(Path.GetTempPath(), "CCE-LoginRetryFixture")), "5517", _ => { });
+     await using var attempts = new LoginAttemptCoordinator(contentRoot, content: content);
+     screen.Selection.ReplaceCatalog(catalog.View);

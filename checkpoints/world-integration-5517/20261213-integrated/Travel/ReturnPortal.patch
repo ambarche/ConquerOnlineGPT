@@ -1,0 +1,44 @@
+diff --git a/Input/ChatSandboxGuest.ps1 b/Input/ChatSandboxGuest.ps1
+index 2e00a86e010ed6203457a2740a9e26ac3d2bfbf4..47171245e81100c9ddeefd5b1b57f9323f77b09c 100644
+--- a/Input/ChatSandboxGuest.ps1
++++ b/Input/ChatSandboxGuest.ps1
+@@ -390,6 +390,10 @@ INSERT INTO cq_family_attr (id,family_id,money,``rank``) VALUES (10000101,@fixtu
+     Stop-Database
+     Start-Database $true
+     if ((Invoke-Sql "SELECT CONCAT_WS(' ',Map,X,Y,Money,Cp) FROM $schema.characters WHERE UID=10000101") -ne $before) { throw 'Restart position or currency mismatch' }
++    # Albetros.Core.Enum.MapTypeFlags.RecordDisable = 4, ValidateWorldSpawn uses the previous portal.
++    $env:CCE_RECORD_DISABLE_RETURN = Invoke-Sql "SELECT CONCAT_WS(' ',p.id,p.mapdoc,p.portal0_x,p.portal0_y) FROM $schema.characters c JOIN $schema.cq_map m ON m.id=c.Map JOIN $schema.cq_map p ON p.id=c.PreviousMap WHERE c.UID=10000101 AND m.id=1036 AND (m.type & 4)=4 AND (p.type & 4)=0 AND p.id=1002"
++    if ($env:CCE_RECORD_DISABLE_RETURN -notmatch '^1002 [0-9]+ [0-9]+ [0-9]+$') { throw 'Market RecordDisable or previous map contract mismatch' }
++    Report "PASS Market RecordDisable return verified against cq_map $env:CCE_RECORD_DISABLE_RETURN"
+     Start-ReviewedRealm
+     Invoke-ClientProbe -Market
+     Stop-ReviewedRealm
+diff --git a/ProbeProject/Program.cs b/ProbeProject/Program.cs
+index b595c61b84eba2881158711df36586efdea22131..cbf84bf1512254bdff4ff76b287f0172d7b3c838 100644
+--- a/ProbeProject/Program.cs
++++ b/ProbeProject/Program.cs
+@@ -81,7 +81,7 @@ try
+     }
+     Check(attempts.TryTakeAdmittedWorld(out var game,out var entry) && game != null && entry != null,"authenticated world admitted");
+     if (game is null || entry is null) throw new InvalidOperationException("missing world");
+-    Check(entry.Character.EntityId==10000101 && entry.MapId==(market?1036u:1002u),"authenticated fixture in expected map");
++    Check(entry.Character.EntityId==10000101 && entry.MapId==1002u,"authenticated fixture in expected map");
+     bool originalScenario = args.Length == 3 && args[2] == "--original";
+     bool deathScenario = args.Length == 3 && args[2] == "--death";
+     bool restarted = args.Length == 3 && (args[2] == "--after-restart" || deathScenario || originalScenario);
+@@ -231,10 +231,12 @@ try
+                 if(market)
+                 {
+                     if(frames<90)return;
+-                    Check(state.MapId==1036 && state.MapDataId==entry.MapDataId && state.Silver==1249900 &&
+-                        state.ConquerPoints==321 && state.X==entry.X && state.Y==entry.Y,"Market rehydrated with single travel debit after DB and realm restart");
++                    Check($"{entry.MapId} {entry.MapDataId} {entry.X} {entry.Y}"==Environment.GetEnvironmentVariable("CCE_RECORD_DISABLE_RETURN") &&
++                        state.MapId==entry.MapId && state.MapDataId==entry.MapDataId && state.Silver==1249900 &&
++                        state.ConquerPoints==321 && state.X==entry.X && state.Y==entry.Y,
++                        "RecordDisable returns to previous map portal with single debit after DB and realm restart");
+                     Check(renderer.Viewport.LogicalWidth==800 && renderer.Viewport.LogicalHeight==600,"real 800x600 gameplay viewport");
+-                    renderer.BeginFrame();client.DrawFrame(renderer,window);SaveBmp("Market800.bmp",Pixels());renderer.EndFrame();
++                    renderer.BeginFrame();client.DrawFrame(renderer,window);SaveBmp("Return800.bmp",Pixels());renderer.EndFrame();
+                     Click(520,height-37);
+                     Check(services.IsModalPanelOpen,"800x600 original Status hitbox");
+                     client.HandleKeyPressed(new DesktopKeyEvent(DesktopKey.Escape,DesktopKeyModifiers.None,false));
