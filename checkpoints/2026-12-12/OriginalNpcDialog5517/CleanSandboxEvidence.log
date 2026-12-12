@@ -1,0 +1,33 @@
+﻿2026-12-12T03:01:34.2927788Z PASS sandbox has no non-loopback IPv4 addresses
+2026-12-12T03:01:37.1290198Z PASS guest readiness starts from fresh owner log
+2026-12-12T03:01:44.0872578Z PASS exact offline snapshot restored in sandbox
+2026-12-12T03:01:44.7510874Z PASS reviewed character schema adoption (Language, Donation)
+2026-12-12T03:01:45.1779828Z PASS isolated transactional Friend schema adoption
+2026-12-12T03:01:46.2545905Z PASS Family schema compatibility preflight
+2026-12-12T03:01:46.7112432Z PASS pre-adoption backup SHA256=7AD72682D0CCB3CED9D6203B5B3F0631F4B3AC53DE9594FE39C20E11730EC19F
+2026-12-12T03:01:47.9920249Z PASS adopted compatible InnoDB Family tables in albetros_recovery_task02_20261129
+2026-12-12T03:01:48.4020220Z PASS sandbox-only seeded Family roster
+2026-12-12T03:01:48.4020220Z PASS sandbox-only account provisioning and ClanOfficer binding
+2026-12-12T03:02:02.6991779Z PASS pinned launcher reports authenticated isolated database and PID-owned Game/Login listeners
+2026-12-12T03:02:04.2511161Z PASS network-disabled guest
+2026-12-12T03:02:04.5203677Z PASS signed realm selected
+2026-12-12T03:02:04.5360633Z PASS login opening completed
+2026-12-12T03:02:04.5360633Z PASS sandbox identity selected
+2026-12-12T03:02:04.6330340Z PASS actual login UI submits fixture
+2026-12-12T03:02:05.5340138Z PASS authenticated world admitted
+2026-12-12T03:02:05.5340138Z PASS Twin City fixture identity
+2026-12-12T03:02:05.5707008Z PASS all original Family assets decoded
+2026-12-12T03:02:05.5707008Z PASS original NPC artwork decoded from embedded pinned assets
+2026-12-12T03:02:05.5707008Z PASS original GUI.ini and GUI800X600.ini geometry
+2026-12-12T03:02:05.5707008Z PASS action 21 explicitly refused; reference handler empty
+2026-12-12T03:02:06.6836626Z PASS real GL context initialized
+2026-12-12T03:02:08.9261211Z PASS server-spawned original monster registered and projected
+2026-12-12T03:02:08.9420834Z PASS original monster mesh rasterized on real OpenGL color buffer
+2026-12-12T03:02:08.9420834Z PASS original walk clip produces distinct GPU frames
+2026-12-12T03:02:09.3052540Z PASS real ClanOfficer visible
+2026-12-12T03:02:09.3519064Z PASS real server NPC dialogue received
+2026-12-12T03:02:09.4769282Z PASS original NPC panel remains open during rendering
+2026-12-12T03:02:09.4769282Z PASS original NPC close hitbox consumes actual pointer input
+2026-12-12T03:02:09.5036834Z PASS authenticated graphical scenario completed
+2026-12-12T03:02:09.8866070Z PASS reviewed realm graceful shutdown
+2026-12-12T03:02:12.0026070Z SANDBOX_EXIT=0
