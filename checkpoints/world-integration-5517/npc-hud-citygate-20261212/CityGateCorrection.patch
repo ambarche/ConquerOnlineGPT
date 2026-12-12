@@ -1,0 +1,289 @@
+diff --git a/Input/ChatSandboxGuest.ps1 b/Input/ChatSandboxGuest.ps1
+index 1bd3fcf..da93de7 100644
+--- a/Input/ChatSandboxGuest.ps1
++++ b/Input/ChatSandboxGuest.ps1
+@@ -259,13 +259,23 @@ try {
+     $null = New-Item -ItemType Directory -Path "$sqlRoot\data"
+     & robocopy.exe $template $runtime /E /COPY:DAT /R:1 /W:1 /NFL /NDL /NJH /NJS /NP | Out-Null
+     if ($LASTEXITCODE -ge 8) { throw 'Sandbox runtime materialization failed.' }
+-    foreach ($pin in @(@{Name='Albetros.Game.exe';Hash='D1D3048B27EC5472254118C7B3766D4312E2C6F70C9CE139B1C8057AB28FCFC4'},@{Name='StartAlbetros.Loopback5517.exe';Hash='90B0F95013830D0FFB49DFD530F35B67A9FF3EB0CF6F6A072EE0BA584540E427'},@{Name='14.npc';Hash='835AD2D84BDB06AFE9ACA195E211331B33B77C91AB562488AB5B7F2B24E5C3EF'})) {
++    foreach ($pin in @(@{Name='Albetros.Game.exe';Hash='46A69FFE6F0C905768D7A0811597288DA17FA05E49CFB134972A5325DF9E6C42'},@{Name='StartAlbetros.Loopback5517.exe';Hash='5A50EBDB463D6EF56D0B418ECDD6BC5E83AA70530215BC0BE3169362421FBA95'},@{Name='14.npc';Hash='835AD2D84BDB06AFE9ACA195E211331B33B77C91AB562488AB5B7F2B24E5C3EF'})) {
+         if ((Get-FileHash -LiteralPath (Join-Path "$inputRoot\ServerCorrection" $pin.Name)).Hash -ne $pin.Hash) { throw 'Correction server input pin mismatch' }
+     }
+     Copy-Item -LiteralPath "$inputRoot\ServerCorrection\Albetros.Game.exe" -Destination "$runtime\Albetros.Game\bin\Debug\Albetros.Game.exe" -Force
+     Copy-Item -LiteralPath "$inputRoot\ServerCorrection\Albetros.Game.exe" -Destination "$runtime\Albetros.Login\bin\Debug\Albetros.Game.exe" -Force
+     Copy-Item -LiteralPath "$inputRoot\ServerCorrection\StartAlbetros.Loopback5517.exe" -Destination "$runtime\StartAlbetros.Loopback5517.exe" -Force
+     Copy-Item -LiteralPath "$inputRoot\ServerCorrection\14.npc" -Destination "$runtime\Albetros.Game\bin\Debug\NPCs\14.npc" -Force
++    if ((Get-FileHash -LiteralPath "$inputRoot\ServerCorrection\5337.npc").Hash -ne "570FBDA79E75B9A4EF312CAABE09AE2F0894956598951CC240AD23B7605E6C04") { throw "NPC script hash mismatch" }
++    Copy-Item -LiteralPath "$inputRoot\ServerCorrection\5337.npc" -Destination "$runtime\Albetros.Game\bin\Debug\NPCs\5337.npc" -Force
++    if ((Get-FileHash -LiteralPath "$inputRoot\ServerCorrection\5338.npc").Hash -ne "570FBDA79E75B9A4EF312CAABE09AE2F0894956598951CC240AD23B7605E6C04") { throw "NPC script hash mismatch" }
++    Copy-Item -LiteralPath "$inputRoot\ServerCorrection\5338.npc" -Destination "$runtime\Albetros.Game\bin\Debug\NPCs\5338.npc" -Force
++    if ((Get-FileHash -LiteralPath "$inputRoot\ServerCorrection\5339.npc").Hash -ne "570FBDA79E75B9A4EF312CAABE09AE2F0894956598951CC240AD23B7605E6C04") { throw "NPC script hash mismatch" }
++    Copy-Item -LiteralPath "$inputRoot\ServerCorrection\5339.npc" -Destination "$runtime\Albetros.Game\bin\Debug\NPCs\5339.npc" -Force
++    if ((Get-FileHash -LiteralPath "$inputRoot\ServerCorrection\5341.npc").Hash -ne "570FBDA79E75B9A4EF312CAABE09AE2F0894956598951CC240AD23B7605E6C04") { throw "NPC script hash mismatch" }
++    Copy-Item -LiteralPath "$inputRoot\ServerCorrection\5341.npc" -Destination "$runtime\Albetros.Game\bin\Debug\NPCs\5341.npc" -Force
++    if ((Get-FileHash -LiteralPath "$inputRoot\ServerCorrection\eg_default.npc").Hash -ne "1A580AB64B394CA1BE66CD3FDF36B2E92B91AAA8F9DBCF9F6E26F91E9BB62EF1") { throw "NPC script hash mismatch" }
++    Copy-Item -LiteralPath "$inputRoot\ServerCorrection\eg_default.npc" -Destination "$runtime\Albetros.Game\bin\Debug\NPCs\eg_default.npc" -Force
+     Report 'PASS corrected guest server and script input pins'
+     # Discard historical host readiness receipts from the guest-local copy only.
+     if (Test-Path -LiteralPath $runtimeLog) { Remove-Item -LiteralPath $runtimeLog -Force }
+@@ -358,11 +368,17 @@ INSERT INTO cq_family_attr (id,family_id,money,``rank``) VALUES (10000101,@fixtu
+     Report 'PASS sandbox-only account provisioning and ClanOfficer binding'
+     Stop-Database
+     Start-Database $true
++    # Move the existing city-gate record into view only in disposable guest DB.
++    if ((Invoke-Sql "SELECT COUNT(*) FROM $schema.npcs WHERE UID=5337 AND ID=5337 AND Map=1002 AND Mesh=150 AND Flag=26") -ne '1') { throw 'Original gate fixture mismatch' }
++    $null = Invoke-Sql "UPDATE $schema.npcs SET X=410,Y=384 WHERE UID=5337 AND ID=5337 AND Flag=26"
+     # Disposable guest-only fixture: authentic nearby monster without lethal damage.
+     $null = Invoke-Sql "UPDATE $schema.monsterinfos SET attack_min=1,attack_max=1,view_range=10,attack_range=1 WHERE id=1"
+     $null = Invoke-Sql "INSERT INTO $schema.mobspawns (Map,X,Y,Spread,Frequency,SpawnMob,Amount) VALUES (1002,409,389,0,6000,1,1)"
+     Start-ReviewedRealm
+     Invoke-ClientProbe -Original
++    if (!(Select-String -LiteralPath $runtimeLog -Pattern 'NPC_CITY_GATE_NO_DIALOG id=5337' -SimpleMatch -Quiet)) { throw 'Server did not refuse gate script invocation' }
++    if (Select-String -LiteralPath $runtimeLog -Pattern 'using NPC ID|ScopeStorage|Unhandled Item location type: (13|14)|NPC_SCRIPT_FAILED' -Quiet) { throw 'New runtime log regression' }
++    Report 'PASS city gate server refusal and clean affected server diagnostics'
+     Stop-ReviewedRealm
+ } catch {
+     $failure = $true
+diff --git a/Input/ServerCorrection/5337.npc b/Input/ServerCorrection/5337.npc
+index b3e00fc..bff4620 100644
+--- a/Input/ServerCorrection/5337.npc
++++ b/Input/ServerCorrection/5337.npc
+@@ -1,3 +1,4 @@
+ def npc(Client, Option):
+-    if(Option == 0):
+-    return 0
+\ No newline at end of file
++    if(Option != 255):
++        Finish()
++    return 0
+diff --git a/Input/ServerCorrection/5338.npc b/Input/ServerCorrection/5338.npc
+index b3e00fc..bff4620 100644
+--- a/Input/ServerCorrection/5338.npc
++++ b/Input/ServerCorrection/5338.npc
+@@ -1,3 +1,4 @@
+ def npc(Client, Option):
+-    if(Option == 0):
+-    return 0
+\ No newline at end of file
++    if(Option != 255):
++        Finish()
++    return 0
+diff --git a/Input/ServerCorrection/5339.npc b/Input/ServerCorrection/5339.npc
+index b3e00fc..bff4620 100644
+--- a/Input/ServerCorrection/5339.npc
++++ b/Input/ServerCorrection/5339.npc
+@@ -1,3 +1,4 @@
+ def npc(Client, Option):
+-    if(Option == 0):
+-    return 0
+\ No newline at end of file
++    if(Option != 255):
++        Finish()
++    return 0
+diff --git a/Input/ServerCorrection/5341.npc b/Input/ServerCorrection/5341.npc
+index b3e00fc..bff4620 100644
+--- a/Input/ServerCorrection/5341.npc
++++ b/Input/ServerCorrection/5341.npc
+@@ -1,3 +1,4 @@
+ def npc(Client, Option):
+-    if(Option == 0):
+-    return 0
+\ No newline at end of file
++    if(Option != 255):
++        Finish()
++    return 0
+diff --git a/Input/ServerCorrection/eg_default.npc b/Input/ServerCorrection/eg_default.npc
+index 1b886b4..fcc06e1 100644
+--- a/Input/ServerCorrection/eg_default.npc
++++ b/Input/ServerCorrection/eg_default.npc
+@@ -1,5 +1,5 @@
+ def npc(Client, Option):
+-    Text("Npc ID: " + str(NPCID()) + " is not yet coded))
++    Text("This service is not currently available.")
+     Link("Thanks", 255)
+     Finish()    
+     return 0
+\ No newline at end of file
+diff --git a/ProbeProject/Program.cs b/ProbeProject/Program.cs
+index 66a57e5..774e315 100644
+--- a/ProbeProject/Program.cs
++++ b/ProbeProject/Program.cs
+@@ -261,6 +261,29 @@ try
+                     renderer.BeginFrame();client.DrawFrame(renderer,window);SaveBmp("ActualNpcDialogMoved.bmp",Pixels());renderer.EndFrame();
+                     Click(522,18);
+                     Check(!state.NpcDialogRequested,"original NPC close control");
++                    phase=3;
++                }
++                else if(phase==3 && state.Npcs.TryGetValue(5337,out var gate) && remote.TryGetDrawnBounds(5337,out var gateBounds))
++                {
++                    Check(gate.Flag==26 && OriginalNpcVisual5517.IsCityGate(gate),"actual 5337 spawn is verified city-gate role");
++                    Check(OriginalNpcVisual5517.NameFor(gate)==string.Empty,"city gate does not inherit GuildDirector name from mesh");
++                    Check(gateBounds.Right>gateBounds.Left && gateBounds.Bottom>gateBounds.Top,"original city gate model remains rendered");
++                    Click((int)((gateBounds.Left+gateBounds.Right)/2),(int)((gateBounds.Top+gateBounds.Bottom)/2));
++                    Check(!state.NpcDialogRequested,"city gate model click does not open task dialogue");
++                    game.SendNpcAsync(OpenConquer.Networking.Game.World.GameNpcPackets.Request(5337),CancellationToken.None).GetAwaiter().GetResult();
++                    phase=4;
++                }
++                else if(phase==4 && state.Npcs.TryGetValue(10003,out var guild) && remote.TryGetDrawnBounds(10003,out var guildBounds))
++                {
++                    Check(guild.Flag==2 && OriginalNpcVisual5517.NameFor(guild)=="GuildDirector","actual GuildDirector is separate task NPC 10003");
++                    Click((int)((guildBounds.Left+guildBounds.Right)/2),(int)((guildBounds.Top+guildBounds.Bottom)/2));
++                    phase=5;
++                }
++                else if(phase==5 && state.NpcDialogReady)
++                {
++                    Check(state.NpcDialog.Any(d=>d.Text.Contains("guild director",StringComparison.OrdinalIgnoreCase)),"real GuildDirector script responds");
++                    Click(522,18);
++                    Check(!state.NpcDialogRequested,"real GuildDirector dialogue closes");
+                     phase=9;window.RequestClose();
+                 }
+                 return;
+diff --git a/ProbeProject/VisualProbe.csproj b/ProbeProject/VisualProbe.csproj
+index 26a2291..624820d 100644
+--- a/ProbeProject/VisualProbe.csproj
++++ b/ProbeProject/VisualProbe.csproj
+@@ -8,11 +8,11 @@
+     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+   </PropertyGroup>
+   <ItemGroup>
+-    <Reference Include="OpenConquer.Client"><HintPath>../../Candidate-NpcHudCorrection5517/OpenConquer.Client.dll</HintPath></Reference>
+-    <Reference Include="OpenConquer.Networking"><HintPath>../../Candidate-NpcHudCorrection5517/OpenConquer.Networking.dll</HintPath></Reference>
+-    <Reference Include="OpenConquer.Content"><HintPath>../../Candidate-NpcHudCorrection5517/OpenConquer.Content.dll</HintPath></Reference>
+-    <Reference Include="OpenConquer.Platform"><HintPath>../../Candidate-NpcHudCorrection5517/OpenConquer.Platform.dll</HintPath></Reference>
+-    <Reference Include="OpenConquer.Rendering"><HintPath>../../Candidate-NpcHudCorrection5517/OpenConquer.Rendering.dll</HintPath></Reference>
++    <Reference Include="OpenConquer.Client"><HintPath>../../Candidate-NpcHudCorrection5517-CityGate/OpenConquer.Client.dll</HintPath></Reference>
++    <Reference Include="OpenConquer.Networking"><HintPath>../../Candidate-NpcHudCorrection5517-CityGate/OpenConquer.Networking.dll</HintPath></Reference>
++    <Reference Include="OpenConquer.Content"><HintPath>../../Candidate-NpcHudCorrection5517-CityGate/OpenConquer.Content.dll</HintPath></Reference>
++    <Reference Include="OpenConquer.Platform"><HintPath>../../Candidate-NpcHudCorrection5517-CityGate/OpenConquer.Platform.dll</HintPath></Reference>
++    <Reference Include="OpenConquer.Rendering"><HintPath>../../Candidate-NpcHudCorrection5517-CityGate/OpenConquer.Rendering.dll</HintPath></Reference>
+   </ItemGroup>
+ </Project>
+ 
+diff --git a/Server/Npc.cs b/Server/Npc.cs
+index ad239e9..bf1e713 100644
+--- a/Server/Npc.cs
++++ b/Server/Npc.cs
+@@ -214,6 +214,15 @@ namespace Albetros.Game
+         {
+             try
+             {
++                // 5517 ROLE_CITY_GATE_NPC (26) is a client-only role, not a task NPC.
++                var worldNpc = user.Map == null ? null : user.Map.Search(npcID) as Npc;
++                if (worldNpc != null && worldNpc.Flag == 26)
++                {
++                    user.LastNPC = 0;
++                    Console.WriteLine("NPC_CITY_GATE_NO_DIALOG id=" + npcID);
++                    if (linkBack != 255) Finish(user);
++                    return;
++                }
+                 user.LastNPC = npcID;
+                 if (IsUnqualifiedTestResetNpc(npcID))
+                 {
+diff --git a/Server/Program.IsolatedLoopback5517.cs b/Server/Program.IsolatedLoopback5517.cs
+index d82a638..28f0c46 100644
+--- a/Server/Program.IsolatedLoopback5517.cs
++++ b/Server/Program.IsolatedLoopback5517.cs
+@@ -30,11 +30,11 @@ partial class Program {
+  static string Dir(string role){return Path.Combine(Runtime,"Albetros."+role,@"bin\Debug");}
+  static void RequireHash(string p,string expected){if(!File.Exists(p)||FileHash(p)!=expected)throw new InvalidOperationException("Missing or unexpected file: "+p);}
+  static void VerifyFiles(){
+-  RequireHash(Path.Combine(Dir("Game"),"Albetros.Game.exe"),"D1D3048B27EC5472254118C7B3766D4312E2C6F70C9CE139B1C8057AB28FCFC4");
++  RequireHash(Path.Combine(Dir("Game"),"Albetros.Game.exe"),"46A69FFE6F0C905768D7A0811597288DA17FA05E49CFB134972A5325DF9E6C42");
+   RequireHash(Path.Combine(Dir("Game"),"Albetros.Core.dll"),"F3E0F75A7BAD40DBB935D43A46EF7BDE55872AFBAFEA15249B7631441B485D37");
+   RequireHash(Path.Combine(Dir("Game"),"Albetros.Encryption.dll"),"1D628CEC8CB2D08B7623A8F0D330B67097CA1DA573D283F24E718DF80E1752F7");
+   RequireHash(Path.Combine(Dir("Login"),"Albetros.Login.exe"),"46DA7F8C77CC34FC567BCBDAC8F1E141046D6A508DD101C28E91D78611E37D2E");
+-  RequireHash(Path.Combine(Dir("Login"),"Albetros.Game.exe"),"D1D3048B27EC5472254118C7B3766D4312E2C6F70C9CE139B1C8057AB28FCFC4");
++  RequireHash(Path.Combine(Dir("Login"),"Albetros.Game.exe"),"46A69FFE6F0C905768D7A0811597288DA17FA05E49CFB134972A5325DF9E6C42");
+   RequireHash(Path.Combine(Dir("Login"),"Albetros.Core.dll"),"F3E0F75A7BAD40DBB935D43A46EF7BDE55872AFBAFEA15249B7631441B485D37");
+   RequireHash(Path.Combine(Dir("Login"),"Albetros.Encryption.dll"),"1D628CEC8CB2D08B7623A8F0D330B67097CA1DA573D283F24E718DF80E1752F7");
+   RequireHash(Path.Combine(Dir("Game"),"MySqlHandler.dll"),"4D483035F7816D052B780C31537F2CBF327F3941AC86410C7FE7399BDD63F167");
+diff --git a/Source/src/OpenConquer.Client/World/NpcInteractionView.cs b/Source/src/OpenConquer.Client/World/NpcInteractionView.cs
+index e50bc9e..0228f13 100644
+--- a/Source/src/OpenConquer.Client/World/NpcInteractionView.cs
++++ b/Source/src/OpenConquer.Client/World/NpcInteractionView.cs
+@@ -30,7 +30,7 @@ internal sealed class NpcInteractionView(IClientContentSource content)
+     internal void ReleaseTextFocus() => _editFocused = false;
+ 
+     internal bool ContainsPanelPoint(WorldInboundState state, int x, int y) =>
+-        state.NpcDialogRequested && x >= _panelX && x < _panelX + _panelWidth &&
++        state.NpcDialogRequested && state.NpcDialogReady && x >= _panelX && x < _panelX + _panelWidth &&
+         y >= _panelY && y < _panelY + _panelHeight;
+     private int _page, _lastPage;
+     private const int LinesPerPage = 7;
+@@ -47,7 +47,7 @@ internal sealed class NpcInteractionView(IClientContentSource content)
+         _labels.Clear();
+         foreach (GameNpcSpawn2030 npc in state.Npcs.Values.OrderBy(n => Math.Abs(state.X - n.X) + Math.Abs(state.Y - n.Y)).Take(64))
+         {
+-            if (!scene.TryProjectGroundTile(npc.X, npc.Y, out int x, out int y) || y >= height - 144)
++            if (OriginalNpcVisual5517.IsCityGate(npc) || !scene.TryProjectGroundTile(npc.X, npc.Y, out int x, out int y) || y >= height - 144)
+             {
+                 continue;
+             }
+@@ -89,6 +89,15 @@ internal sealed class NpcInteractionView(IClientContentSource content)
+             Close(state);
+             return;
+         }
++        if (!state.NpcDialogReady)
++        {
++            return;
++        }
++        if (state.NpcDialog.Count == 0)
++        {
++            Close(state);
++            return;
++        }
+         // GUI.ini / GUI800X600.ini [0-173]: original DialogTask canvas 544x200.
+         _panelX = 0;
+         _panelY = 0;
+@@ -109,11 +118,7 @@ internal sealed class NpcInteractionView(IClientContentSource content)
+             hud.DrawChatText(renderer, "X", 514, 8, 20);
+         }
+         hud.DrawChatText(renderer, _title, 38, 9, 462);
+-        if (!state.NpcDialogReady)
+-        {
+-            hud.DrawChatText(renderer, "Waiting for NPC...", 38, 32, 462);
+-            return;
+-        }
++
+ 
+         // Keep all server options reachable inside the original fixed-size panel.
+         // Paging is a client accommodation; the native overflow policy is not assumed.
+@@ -259,7 +264,7 @@ internal sealed class NpcInteractionView(IClientContentSource content)
+                 continue;
+             }
+ 
+-            if (state.Npcs.ContainsKey(label.Entity))
++            if (state.Npcs.TryGetValue(label.Entity, out GameNpcSpawn2030? clicked) && !OriginalNpcVisual5517.IsCityGate(clicked))
+             {
+                 // Do not start a second request before the current uncorrelated reply completes.
+                 if (state.NpcDialogRequested)
+@@ -285,7 +290,7 @@ internal sealed class NpcInteractionView(IClientContentSource content)
+         {
+             return;
+         }
+-        if (!state.Npcs.TryGetValue(_pendingNpc, out GameNpcSpawn2030? npc) || state.HeroAttributes.CurrentLife == 0 || state.NpcDialogRequested)
++        if (!state.Npcs.TryGetValue(_pendingNpc, out GameNpcSpawn2030? npc) || OriginalNpcVisual5517.IsCityGate(npc) || state.HeroAttributes.CurrentLife == 0 || state.NpcDialogRequested)
+         {
+             CancelPending();
+             return;
+diff --git a/Source/src/OpenConquer.Client/World/OriginalNpcVisual5517.cs b/Source/src/OpenConquer.Client/World/OriginalNpcVisual5517.cs
+index e1c2863..ed302d4 100644
+--- a/Source/src/OpenConquer.Client/World/OriginalNpcVisual5517.cs
++++ b/Source/src/OpenConquer.Client/World/OriginalNpcVisual5517.cs
+@@ -12,8 +12,15 @@ internal sealed record OriginalNpcVisual5517(string Name, string Mesh, string Te
+ 
+     internal static OriginalNpcVisual5517? Find(uint type) => s_entries.Value.GetValueOrDefault(type);
+ 
++    // 5517 NpcTypes.ROLE_CITY_GATE_NPC = 26 (client-only role).
++    internal static bool IsCityGate(GameNpcSpawn2030 npc) => npc.Flag == 26;
++
+     internal static string NameFor(GameNpcSpawn2030 npc)
+     {
++        if (IsCityGate(npc))
++        {
++            return string.Empty;
++        }
+         string server = npc.Name.Trim();
+         if (server.Length > 0 && !(server.StartsWith("NPC ", StringComparison.OrdinalIgnoreCase) && uint.TryParse(server.AsSpan(4), NumberStyles.None, CultureInfo.InvariantCulture, out _)))
+         {

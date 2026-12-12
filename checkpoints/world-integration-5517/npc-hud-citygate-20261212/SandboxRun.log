@@ -1,0 +1,106 @@
+2026-12-12T18:22:55.6522075Z PASS sandbox has no non-loopback IPv4 addresses
+2026-12-12T18:22:58.7258579Z PASS corrected guest server and script input pins
+2026-12-12T18:22:58.7417022Z PASS guest readiness starts from fresh owner log
+2026-12-12T18:23:04.9000553Z PASS exact offline snapshot restored in sandbox
+2026-12-12T18:23:05.5262438Z PASS reviewed character schema adoption (Language, Donation)
+2026-12-12T18:23:05.9212127Z PASS isolated transactional Friend schema adoption
+2026-12-12T18:23:06.9170172Z PASS Family schema compatibility preflight
+2026-12-12T18:23:07.3238963Z PASS pre-adoption backup SHA256=973D68AEBC0409CF7D2051C34B1549EEAE5433A3D8FD1FED0AC6E37353219460
+2026-12-12T18:23:08.4977743Z PASS adopted compatible InnoDB Family tables in albetros_recovery_task02_20261129
+2026-12-12T18:23:08.8611484Z PASS sandbox-only seeded Family roster
+2026-12-12T18:23:08.8611484Z PASS sandbox-only account provisioning and ClanOfficer binding
+2026-12-12T18:23:21.8048304Z PASS pinned launcher reports authenticated isolated database and PID-owned Game/Login listeners
+2026-12-12T18:23:23.2307122Z PASS network-disabled guest
+2026-12-12T18:23:23.4933683Z PASS signed realm selected
+2026-12-12T18:23:23.4933683Z PASS login opening completed
+2026-12-12T18:23:23.4933683Z PASS sandbox identity selected
+2026-12-12T18:23:23.5887289Z PASS actual login UI submits fixture
+2026-12-12T18:23:23.8102381Z CCE_LOGIN account_accepted
+2026-12-12T18:23:24.1612233Z CCE_LOGIN dh_complete
+2026-12-12T18:23:24.2726119Z CCE_LOGIN first_game_packet=2079 size=8
+2026-12-12T18:23:24.2726119Z CCE_LOGIN state_validated
+2026-12-12T18:23:24.2726119Z CCE_LOGIN history_candidate=2078 size=264
+2026-12-12T18:23:24.2726119Z CCE_LOGIN control_candidate=10017 size=32
+2026-12-12T18:23:24.2726119Z CCE_LOGIN control_candidate=10017 size=32
+2026-12-12T18:23:24.2726119Z CCE_LOGIN control_candidate=10017 size=32
+2026-12-12T18:23:24.2889287Z CCE_LOGIN control_candidate=10017 size=32
+2026-12-12T18:23:24.3199604Z CCE_LOGIN control_candidate=1004 size=55
+2026-12-12T18:23:24.3199604Z CCE_LOGIN hydration_frames=4
+2026-12-12T18:23:24.3199604Z CCE_LOGIN albetros_prelude_received
+2026-12-12T18:23:24.3199604Z CCE_LOGIN control=ExistingCharacter
+2026-12-12T18:23:24.3357296Z CCE_LOGIN character_received
+2026-12-12T18:23:24.3516319Z CCE_WORLD action=74
+2026-12-12T18:23:24.3516319Z CCE_WORLD map=1002 document=1002
+2026-12-12T18:23:24.3516319Z CCE_WORLD action=75
+2026-12-12T18:23:24.3674882Z CCE_WORLD action=96
+2026-12-12T18:23:24.3986995Z CCE_WORLD action=76
+2026-12-12T18:23:24.4139252Z CCE_WORLD action=96
+2026-12-12T18:23:24.4139252Z CCE_WORLD action=77
+2026-12-12T18:23:24.4139252Z CCE_WORLD action=78
+2026-12-12T18:23:24.4139252Z CCE_WORLD albetros_statistics_received
+2026-12-12T18:23:24.4139252Z CCE_WORLD admitted map=1002 x=406 y=389
+2026-12-12T18:23:24.4610494Z PASS authenticated world admitted
+2026-12-12T18:23:24.4610494Z PASS Twin City fixture identity
+2026-12-12T18:23:24.4921266Z PASS all original Family assets decoded
+2026-12-12T18:23:24.4921266Z PASS original NPC artwork decoded from embedded pinned assets
+2026-12-12T18:23:24.4921266Z PASS original GUI.ini and GUI800X600.ini geometry
+2026-12-12T18:23:24.4921266Z PASS action 21 explicitly refused; reference handler empty
+2026-12-12T18:23:25.5390987Z PASS real GL context initialized
+2026-12-12T18:23:25.6327008Z CCE_NPC spawn id=1061 script=1061 mesh=2620 x=409 y=392
+2026-12-12T18:23:25.6327008Z CCE_NPC spawn id=1211 script=1211 mesh=9351 x=406 y=390
+2026-12-12T18:23:25.6327008Z CCE_NPC spawn id=4610 script=4610 mesh=4150 x=422 y=396
+2026-12-12T18:23:25.6327008Z CCE_NPC spawn id=5337 script=5337 mesh=150 x=410 y=384
+2026-12-12T18:23:25.6327008Z CCE_NPC spawn id=5533 script=5533 mesh=9450 x=406 y=390
+2026-12-12T18:23:25.6327008Z CCE_NPC spawn id=5600 script=5600 mesh=6327 x=388 y=386
+2026-12-12T18:23:25.6327008Z CCE_NPC spawn id=5601 script=5601 mesh=6330 x=388 y=383
+2026-12-12T18:23:25.6327008Z CCE_NPC spawn id=10002 script=10002 mesh=26 x=412 y=376
+2026-12-12T18:23:25.6327008Z CCE_NPC spawn id=10003 script=10003 mesh=150 x=398 y=392
+2026-12-12T18:23:25.6478706Z CCE_CHAT received channel=2000 length=98
+2026-12-12T18:23:25.6478706Z CCE_NPC spawn id=1061 script=1061 mesh=2620 x=409 y=392
+2026-12-12T18:23:25.6478706Z CCE_NPC spawn id=1211 script=1211 mesh=9351 x=406 y=390
+2026-12-12T18:23:25.6478706Z CCE_NPC spawn id=4610 script=4610 mesh=4150 x=422 y=396
+2026-12-12T18:23:25.6478706Z CCE_NPC spawn id=5337 script=5337 mesh=150 x=410 y=384
+2026-12-12T18:23:25.6478706Z CCE_NPC spawn id=5533 script=5533 mesh=9450 x=406 y=390
+2026-12-12T18:23:25.6478706Z CCE_NPC spawn id=5600 script=5600 mesh=6327 x=388 y=386
+2026-12-12T18:23:25.6478706Z CCE_NPC spawn id=5601 script=5601 mesh=6330 x=388 y=383
+2026-12-12T18:23:25.6478706Z CCE_NPC spawn id=10002 script=10002 mesh=26 x=412 y=376
+2026-12-12T18:23:25.6478706Z CCE_NPC spawn id=10003 script=10003 mesh=150 x=398 y=392
+2026-12-12T18:23:25.6478706Z CCE_CHAT received channel=2011 length=34
+2026-12-12T18:23:25.6953879Z CCE_COMBAT Combat event 2: 409128 -> 10000101
+2026-12-12T18:23:26.7877921Z CCE_COMBAT Combat event 2: 409128 -> 10000101
+2026-12-12T18:23:27.6405870Z PASS real NPC identity resolved from original table
+2026-12-12T18:23:27.6405870Z PASS numeric placeholder replaced by original NPC name
+2026-12-12T18:23:27.6405870Z PASS NPC projected from actual skinned vertices
+2026-12-12T18:23:27.6405870Z PASS NPC original idle animation frames available
+2026-12-12T18:23:27.6405870Z PASS hero model bounds and server character name
+2026-12-12T18:23:27.6405870Z PASS actual server monster model drawn
+2026-12-12T18:23:27.6544679Z PASS NPC contributes visible pixels to actual map framebuffer
+2026-12-12T18:23:27.6544679Z PASS monster contributes visible pixels to actual map framebuffer
+2026-12-12T18:23:27.6544679Z WORLD_VISUAL_DELTA npc=194 monster=4609
+2026-12-12T18:23:27.8288405Z CCE_NPC dialog ready entries=3
+2026-12-12T18:23:27.8288405Z PASS NPC model click receives real server dialogue
+2026-12-12T18:23:27.9551488Z PASS verified adjacent jump target outside NPC panel
+2026-12-12T18:23:27.9551488Z PASS inside panel click retains dialog and does not move hero
+2026-12-12T18:23:27.9551488Z CCE_JUMP input target=407,389 action=0 tick=3077
+2026-12-12T18:23:27.9551488Z CCE_COMBAT Combat event 2: 409128 -> 10000101
+2026-12-12T18:23:27.9647467Z CCE_JUMP buffer_end reason=dispatched target=407,389 age=134 lifetime=500 tick=3211
+2026-12-12T18:23:27.9647467Z CCE_JUMP request from=406,389 to=407,389 tick=3211
+2026-12-12T18:23:28.0028508Z CCE_WALK server_position=407,389 tick=3251
+2026-12-12T18:23:28.0130271Z PASS authenticated jump accepted with NPC dialog still open
+2026-12-12T18:23:28.1326815Z PASS original NPC close control
+2026-12-12T18:23:28.1383286Z PASS actual 5337 spawn is verified city-gate role
+2026-12-12T18:23:28.1383286Z PASS city gate does not inherit GuildDirector name from mesh
+2026-12-12T18:23:28.1403345Z PASS original city gate model remains rendered
+2026-12-12T18:23:28.1403345Z CCE_ROUTE unavailable target=408,382
+2026-12-12T18:23:28.1403345Z PASS city gate model click does not open task dialogue
+2026-12-12T18:23:28.1764754Z PASS actual GuildDirector is separate task NPC 10003
+2026-12-12T18:23:29.2067750Z CCE_NPC dialog ready entries=4
+2026-12-12T18:23:29.2067750Z PASS real GuildDirector script responds
+2026-12-12T18:23:29.2067750Z PASS real GuildDirector dialogue closes
+2026-12-12T18:23:29.2318701Z PASS authenticated graphical scenario completed
+2026-12-12T18:23:29.2318701Z NPC VISUAL GRAPHICAL TOTAL 32 PASS
+2026-12-12T18:23:29.3650769Z PASS city gate server refusal and clean affected server diagnostics
+2026-12-12T18:23:29.5076141Z Stop request: LOCAL_STOP_REQUESTED; check launcher log for GAME_GRACEFUL_STOP_CONFIRMED.
+2026-12-12T18:23:29.6016773Z Realm stop receipt: request=0 exited=True ownerCode=0 freshReceipts=1 listeners=0
+2026-12-12T18:23:29.6016773Z PASS reviewed realm graceful shutdown
+2026-12-12T18:23:32.7074406Z SANDBOX_EXIT=0
