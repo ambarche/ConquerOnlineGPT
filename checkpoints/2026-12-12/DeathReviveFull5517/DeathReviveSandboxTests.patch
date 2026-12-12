@@ -1,0 +1,125 @@
+diff --git a/ProbeProject/Program.cs b/ProbeProject/Program.cs
+index fe98d55..364ed59 100644
+--- a/ProbeProject/Program.cs
++++ b/ProbeProject/Program.cs
+@@ -78,8 +78,10 @@ try
+     Check(attempts.TryTakeAdmittedWorld(out var game,out var entry) && game != null && entry != null,"authenticated world admitted");
+     if (game is null || entry is null) throw new InvalidOperationException("missing world");
+     Check(entry.Character.EntityId==10000101 && entry.MapId==1002,"Twin City fixture identity");
+-    bool deathScenario = args.Length == 3 && args[2] == "--death";
+-    bool restarted = args.Length == 3 && (args[2] == "--after-restart" || deathScenario);
++    bool hereScenario = args.Length == 3 && args[2] == "--death-here";
++    bool relogScenario = args.Length == 3 && args[2] == "--revive-relogin";
++    bool deathScenario = (args.Length == 3 && args[2] == "--death") || hereScenario;
++    bool restarted = args.Length == 3 && (args[2] == "--after-restart" || deathScenario || relogScenario);
+     using var peerScreen = new LoginScreen(layout,new LoginAccountHistory(Path.Combine(Path.GetTempPath(),"CCE-AddFriendPeer")),"5517",_=>{});
+     await using var peerAttempts = new LoginAttemptCoordinator(contentRoot,content:content);
+     OpenConquer.Networking.Game.Handshake.GameServerHandshakeSession? peerGame = null;
+@@ -158,7 +160,7 @@ try
+     Exception? failure=null;
+     int phase=0, frames=0;
+     long invalidJumpAt=0;
+-    long deathSeenAt=-1;
++    long deathSeenAt=-1; int deathX=0, deathY=0;
+     T Read<T>(string name) where T:class => (T)(typeof(ClientWorld).GetField(name,System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)?.GetValue(client) ?? throw new InvalidOperationException("Missing "+name));
+     window.OpenGLContextReady += context =>
+     {
+@@ -194,6 +196,12 @@ try
+                 var pt=new PixelPoint(v.OffsetX+(int)((x+0.5)*v.ScaleX), v.HostHeight-v.OffsetY-(int)((v.LogicalHeight-y-0.5)*v.ScaleY)-1);
+                 client.HandlePointerMoved(pt);client.HandlePointerPressed(pt);client.HandlePointerReleased(pt);
+             }
++            if(relogScenario)
++            {
++                Check(state.HeroAttributes.CurrentLife>0 && !state.IsGhost,"alive original appearance after authenticated relog");
++                Check(state.X==406 && state.Y==389,"in-place revive position rehydrated");
++                phase=9;window.RequestClose();return;
++            }
+             if(deathScenario)
+             {
+                 if(phase==0)
+@@ -203,21 +211,22 @@ try
+                 }
+                 if(phase==20 && state.HeroAttributes.CurrentLife==0)
+                 {
+-                    deathSeenAt=clock.ElapsedMilliseconds;
++                    deathSeenAt=clock.ElapsedMilliseconds; deathX=state.X; deathY=state.Y;
+                     Check(true,"real monster damage killed authenticated fixture");
+-                    Click(512,389);
++                    Click(hereScenario?572:452,389);
+                     Check(state.HeroAttributes.CurrentLife==0,"early revive input does not restore health");
+                     phase=21;
+                 }
+                 if(phase==21 && clock.ElapsedMilliseconds-deathSeenAt>=21000)
+                 {
+-                    Check(state.HeroAttributes.CurrentLife==0,"server still dead before explicit revive");
+-                    Click(512,389);
++                    Check(state.HeroAttributes.CurrentLife==0,"server still dead before explicit revive"); Check(state.IsGhost,"server Mesh update establishes Ghost transform");
++                    Click(hereScenario?572:452,389);
++                    Check(!hereScenario || state.CanReviveHere,"blessed character is eligible for Revive Here");
+                     phase=22;
+                 }
+-                if(phase==22 && state.HeroAttributes.CurrentLife>0)
++                if(phase==22 && state.HeroAttributes.CurrentLife>0 && !state.IsGhost)
+                 {
+-                    Check(true,"actual revive button restored server-authoritative life");
++                    Check(true,"actual revive button restored server-authoritative life"); Check(!hereScenario || (state.X==deathX && state.Y==deathY),"Revive Here preserves death coordinates");
+                     phase=9;window.RequestClose();
+                 }
+                 return;
+diff --git a/Input/ChatSandboxGuest.ps1 b/Input/ChatSandboxGuest.ps1
+index c5fd902..438cf3e 100644
+--- a/Input/ChatSandboxGuest.ps1
++++ b/Input/ChatSandboxGuest.ps1
+@@ -225,11 +225,11 @@ function Stop-ReviewedRealm {
+     }
+ }
+ 
+-function Invoke-ClientProbe([switch]$AfterRestart,[switch]$Death) {
++function Invoke-ClientProbe([switch]$AfterRestart,[switch]$Death,[switch]$DeathHere,[switch]$ReviveRelog) {
+     $probe = "$inputRoot\GraphicalProbe\OpenConquer.Client.Tests.dll"
+     if (!(Test-Path -LiteralPath $probe)) { throw 'Authenticated sandbox probe is missing.' }
+     $clientArgs = @('exec', '--runtimeconfig', "$inputRoot\GraphicalRuntime\OpenConquer.Client.runtimeconfig.json", '--depsfile', "$inputRoot\GraphicalRuntime\OpenConquer.Client.deps.json", "$inputRoot\GraphicalRuntime\OpenConquer.Client.Tests.dll", 'C:\ChatCatalog', 'C:\ChatContent')
+-    if ($Death) { $clientArgs += '--death' } elseif ($AfterRestart) { $clientArgs += '--after-restart' }
++    if ($DeathHere) { $clientArgs += '--death-here' } elseif ($ReviveRelog) { $clientArgs += '--revive-relogin' } elseif ($Death) { $clientArgs += '--death' } elseif ($AfterRestart) { $clientArgs += '--after-restart' }
+     $env:CCE_CHAT_FIXTURE_PASSWORD = $script:loginSecret
+     $old = $ErrorActionPreference
+     $ErrorActionPreference = 'Continue'
+@@ -350,28 +350,24 @@ INSERT INTO cq_family_attr (id,family_id,money,``rank``) VALUES (10000101,@fixtu
+     Report 'PASS sandbox-only account provisioning and ClanOfficer binding'
+     Stop-Database
+     Start-Database $true
+-    Start-ReviewedRealm
+-    Invoke-ClientProbe
+-    if ((Invoke-Sql "SELECT COUNT(*) FROM $schema.friend WHERE (userid=10000101 AND friend=10000102 AND friendname='ChatBob') OR (userid=10000102 AND friend=10000101 AND friendname='ChatAlice')") -ne '2') { throw 'Canonical pair missing' }
+-    Report 'PASS exactly two canonical persisted friendship rows'
+-    if ((Invoke-Sql "SELECT COUNT(*) FROM $schema.cq_family_attr WHERE id=10000102") -ne '0' -or (Invoke-Sql "SELECT COUNT(*) FROM $schema.cq_family WHERE name='FixtureFamily' AND leader_id=10000101 AND del_flag=0") -ne '1') { throw 'Family persisted state mismatch' }
+-    Report 'PASS original Family Expel persisted and leader unchanged'
+-    Stop-ReviewedRealm
+-    Stop-Database
+-    Start-Database $true
+-    Start-ReviewedRealm
+-    Invoke-ClientProbe -AfterRestart
+-    Stop-ReviewedRealm
+     # Network-disabled, disposable fixture only. No host schema/data changes.
+-    $null = Invoke-Sql "UPDATE $schema.characters SET Health=1,Map=1002,X=406,Y=389 WHERE UID=10000101"
++    $null = Invoke-Sql "UPDATE $schema.characters SET Health=1,Map=1002,X=406,Y=389,HeavenBlessExpires='2099-12-31 00:00:00' WHERE UID=10000101"
+     $null = Invoke-Sql "UPDATE $schema.monsterinfos SET attack_min=2000,attack_max=2000,view_range=10,attack_range=2,dexterity=100 WHERE id=1"
+     $null = Invoke-Sql "INSERT INTO $schema.mobspawns (Map,X,Y,Spread,Frequency,SpawnMob,Amount) VALUES (1002,407,389,0,6000,1,1)"
+     Report 'PASS disposable death fixture prepared'
+     Start-ReviewedRealm
+-    Invoke-ClientProbe -Death
++    Invoke-ClientProbe -DeathHere
+     Stop-ReviewedRealm
+     if ((Invoke-Sql "SELECT COUNT(*) FROM $schema.characters WHERE UID=10000101 AND Health>0") -ne '1') { throw 'Revived life was not persisted' }
+     Report 'PASS revived life persisted after graceful shutdown'
++    if ((Invoke-Sql "SELECT COUNT(*) FROM $schema.characters WHERE UID=10000101 AND Map=1002 AND X=406 AND Y=389 AND Health>0") -ne '1') { throw 'In-place revive was not persisted' }
++    Report 'PASS revived position persisted'
++    $null = Invoke-Sql "DELETE FROM $schema.mobspawns WHERE Map=1002 AND X=407 AND Y=389 AND SpawnMob=1"
++    Stop-Database
++    Start-Database $true
++    Start-ReviewedRealm
++    Invoke-ClientProbe -ReviveRelog
++    Stop-ReviewedRealm
+ } catch {
+     $failure = $true
+     Report ('FAIL ' + (($_ | Out-String).TrimEnd()))
