@@ -1,0 +1,38 @@
+=== First test: FAIL ===
+2026-12-12T03:47:12.7268324Z PASS server Mesh update establishes Ghost transform
+2026-12-12T03:47:12.7476920Z GRAPHICAL FAIL InvalidOperationException: blessed character is eligible for Revive Here
+2026-12-12T03:47:16.3719078Z SANDBOX_EXIT=1
+=== Retest after Blessing hydration fix ===
+2026-12-12T03:49:03.5811257Z PASS real monster damage killed authenticated fixture
+2026-12-12T03:49:03.5831363Z PASS early revive input does not restore health
+2026-12-12T03:49:24.6251563Z PASS server still dead before explicit revive
+2026-12-12T03:49:24.6268885Z PASS server Mesh update establishes Ghost transform
+2026-12-12T03:49:24.6268885Z PASS blessed character is eligible for Revive Here
+2026-12-12T03:49:24.7360833Z PASS actual revive button restored server-authoritative life
+2026-12-12T03:49:24.7360833Z PASS Revive Here preserves death coordinates
+2026-12-12T03:49:24.7519726Z FINAL CHAT GRAPHICAL TOTAL 19 PASS
+2026-12-12T03:49:25.2605806Z PASS revived life persisted after graceful shutdown
+2026-12-12T03:49:25.3866616Z PASS revived position persisted
+2026-12-12T03:49:41.9948828Z PASS alive original appearance after authenticated relog
+2026-12-12T03:49:41.9948828Z PASS in-place revive position rehydrated
+2026-12-12T03:49:42.0195941Z FINAL CHAT GRAPHICAL TOTAL 13 PASS
+2026-12-12T03:49:44.5115983Z SANDBOX_EXIT=0
+=== Asset probe ===
+MODEL 98: idle=30 lie=20
+PASS model 98
+MODEL 99: idle=31 lie=20
+PASS model 99
+MODEL 2: idle=16 lie=40
+PASS model 2
+MODEL 3: idle=21 lie=46
+PASS model 3
+=== Build ===
+Build succeeded.
+    0 Warning(s)
+    0 Error(s)
+
+Time Elapsed 00:00:04.96
+Game SHA256=D3B221711098E9AA78EAB0F0190E450CDDCDE2D947170049A624CD600144D1AF
+Launcher SHA256=624820A2BDAD246EAA63C0622F18D8D399E53D682A2D5878FBC3EF2A332F646A
+Client SHA256=EEEA5DB78D8EBC9BB44D2B1DC26F9ECAFBAEF07CA46A8DFAD3B0770AFB153894
+Scope: internal retest only. No live deployment. Original control mapping, ghost movement, remote observer state, cross-map/event lifecycle and full negative/regression tests remain unqualified.
