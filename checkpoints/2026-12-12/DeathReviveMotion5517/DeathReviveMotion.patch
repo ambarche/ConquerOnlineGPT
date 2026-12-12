@@ -1,0 +1,15 @@
+diff --git a/Source/src/OpenConquer.Client/World/OriginalMonsterMotion5517.cs b/Source/src/OpenConquer.Client/World/OriginalMonsterMotion5517.cs
+index 7b9ab65..7fd0c2c 100644
+--- a/Source/src/OpenConquer.Client/World/OriginalMonsterMotion5517.cs
++++ b/Source/src/OpenConquer.Client/World/OriginalMonsterMotion5517.cs
+@@ -45,8 +45,8 @@ internal static class OriginalMonsterMotion5517
+             string path = line[(separator + 1)..];
+             if (!(path.StartsWith("c3/monster/", StringComparison.OrdinalIgnoreCase) ||
+                 (key / 1_000_000 is 98 or 99 && path.StartsWith("c3/ghost/", StringComparison.OrdinalIgnoreCase)) ||
+-                (key / 1_000_000 is >= 1 and <= 4 && key % 1_000_000 == 270 &&
+-                    path == $"c3/{key / 1_000_000:0000}/000/270.c3")) || !path.EndsWith(".c3", StringComparison.OrdinalIgnoreCase)
++                (key / 1_000_000 is >= 1 and <= 4 && key % 1_000_000 is 100 or 101 or 102 or 103 or 110 or 111 or 120 or 121 or 130 or 270 &&
++                    path == $"c3/{key / 1_000_000:0000}/000/{(key % 1_000_000 is 102 or 103 ? 101 : key % 1_000_000)}.c3")) || !path.EndsWith(".c3", StringComparison.OrdinalIgnoreCase)
+                 || path.Contains("..", StringComparison.Ordinal) || path.Contains('\\') || path.Length > 255)
+             {
+                 throw new InvalidDataException("Invalid original monster motion path.");
