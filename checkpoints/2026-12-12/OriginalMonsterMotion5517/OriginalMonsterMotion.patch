@@ -1,0 +1,142 @@
+diff --git a/Source/src/OpenConquer.Client/OpenConquer.Client.csproj b/Source/src/OpenConquer.Client/OpenConquer.Client.csproj
+index 0da44d0..b437330 100644
+--- a/Source/src/OpenConquer.Client/OpenConquer.Client.csproj
++++ b/Source/src/OpenConquer.Client/OpenConquer.Client.csproj
+@@ -57,6 +57,10 @@
+                       LogicalName="ClassicEvolution.ChatHud.EmotionIco.ani" />
+   </ItemGroup>
+ 
++  <ItemGroup Condition="'$(ClassicMonsterMotionIndex)' != ''">
++    <EmbeddedResource Include="$(ClassicMonsterMotionIndex)" LogicalName="ClassicEvolution.MonsterMotion5517.txt" />
++  </ItemGroup>
++
+   <ItemGroup Condition="'$(OpenConquerCatalogAuthorityFile)' != ''">
+     <EmbeddedResource Include="$(OpenConquerCatalogAuthorityFile)" LogicalName="OpenConquer.Client.Startup.Catalog.Authority.json" />
+   </ItemGroup>
+diff --git a/Source/src/OpenConquer.Client/World/WorldRoleAssets.cs b/Source/src/OpenConquer.Client/World/WorldRoleAssets.cs
+index 23e284f..9f07f97 100644
+--- a/Source/src/OpenConquer.Client/World/WorldRoleAssets.cs
++++ b/Source/src/OpenConquer.Client/World/WorldRoleAssets.cs
+@@ -34,14 +34,20 @@ internal sealed record WorldRoleAssets(WorldRolePartAssets Body, WorldRolePartAs
+             throw new InvalidDataException($"The character body model {sources.BodyModelId} is unavailable in the 3D resource catalog.");
+         }
+ 
+-        string? motionPath = catalog.TryResolveMotionPath("body", InitialBodyMotionKey(packedAppearance), out string resolvedMotion)
++        bool TryMotion(ulong key, out string path)
++        {
++            return catalog.TryResolveMotionPath("body", key, out path) ||
++                OriginalMonsterMotion5517.TryResolve(source, key, out path);
++        }
++
++        string? motionPath = TryMotion(InitialBodyMotionKey(packedAppearance), out string resolvedMotion)
+             ? resolvedMotion
+             : null;
+ 
+         Dictionary<ushort, string> groundMotions = [];
+         foreach (ushort action in s_groundActions)
+         {
+-            if (catalog.TryResolveMotionPath("body", BodyMotionKey(packedAppearance, action), out string path))
++            if (TryMotion(BodyMotionKey(packedAppearance, action), out string path))
+             {
+                 groundMotions.Add(action, path);
+             }
+@@ -66,6 +72,20 @@ internal sealed record WorldRoleAssets(WorldRolePartAssets Body, WorldRolePartAs
+             }
+         }
+ 
++        // The original monster tables commonly have a single walking clip.
++        // Preserve its real frames on both phases of the existing stride controller.
++        if (motionPath is not null && motionPath.StartsWith("c3/monster/", StringComparison.OrdinalIgnoreCase))
++        {
++            if (groundMotions.TryGetValue(WorldRolePlayback.GroundWalkFirst, out string? walk))
++            {
++                groundMotions.TryAdd(WorldRolePlayback.GroundWalkSecond, walk);
++            }
++            if (groundMotions.TryGetValue(WorldRolePlayback.GroundRunFirst, out string? run))
++            {
++                groundMotions.TryAdd(WorldRolePlayback.GroundRunSecond, run);
++            }
++        }
++
+         WorldRolePartAssets body = WorldRolePartAssets.Load(source, catalog, bodies[0], token, motionPath, groundMotions);
+ 
+         WorldRolePartAssets? armet = null;
+diff --git a/Source/src/OpenConquer.Client/World/WorldRemoteRolePresentation.cs b/Source/src/OpenConquer.Client/World/WorldRemoteRolePresentation.cs
+index fce1f06..61e5521 100644
+--- a/Source/src/OpenConquer.Client/World/WorldRemoteRolePresentation.cs
++++ b/Source/src/OpenConquer.Client/World/WorldRemoteRolePresentation.cs
+@@ -9,6 +9,12 @@ internal readonly record struct WorldRoleAppearance(uint BodyFamily, WorldRoleSo
+ {
+     internal static WorldRoleAppearance From(GamePlayerSpawn10014 player)
+     {
++        // Monster spawns carry a lookface rather than player equipment appearance.
++        if (player.EntityId is >= 400000 and <= 500501)
++        {
++            uint model = player.PackedAppearance % 1000;
++            return new WorldRoleAppearance(model, WorldRoleSources.Resolve(model, 0, 0, 0, 0, 0));
++        }
+         return new WorldRoleAppearance(player.PackedAppearance % 1000, WorldRoleSources.Resolve(player.PackedAppearance, player.HairComposite,
+             player.HeadwearItemType, player.ArmorItemType, player.RightHandItemType, player.LeftHandItemType));
+     }
+diff --git a/Source/src/OpenConquer.Client/World/OriginalMonsterMotion5517.cs b/Source/src/OpenConquer.Client/World/OriginalMonsterMotion5517.cs
+new file mode 100644
+index 0000000..55a16f9
+--- /dev/null
++++ b/Source/src/OpenConquer.Client/World/OriginalMonsterMotion5517.cs
+@@ -0,0 +1,55 @@
++using System.Globalization;
++using OpenConquer.Content;
++
++namespace OpenConquer.Client.World;
++
++// Read the exact local retail 5517 3dmotion.ini entries, extracted at build time.
++// Never infer a C3 path from a mesh ID or substitute another monster's animation.
++internal static class OriginalMonsterMotion5517
++{
++    private static readonly Lazy<Dictionary<ulong, string>> s_paths = new(Load);
++
++    internal static bool TryResolve(IClientContentSource source, ulong key, out string path)
++    {
++        if (s_paths.Value.TryGetValue(key, out string? candidate) &&
++            source.TryOpenRead(candidate, ContentLookupMode.PackageOnly, out Stream? stream))
++        {
++            stream.Dispose();
++            path = candidate;
++            return true;
++        }
++        path = string.Empty;
++        return false;
++    }
++
++    private static Dictionary<ulong, string> Load()
++    {
++        Dictionary<ulong, string> paths = [];
++        using Stream? resource = typeof(OriginalMonsterMotion5517).Assembly.GetManifestResourceStream("ClassicEvolution.MonsterMotion5517.txt");
++        if (resource is null)
++        {
++            return paths;
++        }
++        if (resource.Length > 2_500_000)
++        {
++            throw new InvalidDataException("Monster motion index exceeds its limit.");
++        }
++        using StreamReader reader = new(resource);
++        while (reader.ReadLine() is { } line)
++        {
++            int separator = line.IndexOf('=');
++            if (separator <= 0 || !ulong.TryParse(line.AsSpan(0, separator), NumberStyles.None, CultureInfo.InvariantCulture, out ulong key))
++            {
++                throw new InvalidDataException("Invalid monster motion key.");
++            }
++            string path = line[(separator + 1)..];
++            if (!path.StartsWith("c3/monster/", StringComparison.OrdinalIgnoreCase) || !path.EndsWith(".c3", StringComparison.OrdinalIgnoreCase)
++                || path.Contains("..", StringComparison.Ordinal) || path.Contains('\\') || path.Length > 255)
++            {
++                throw new InvalidDataException("Invalid original monster motion path.");
++            }
++            paths.Add(key, path);
++        }
++        return paths;
++    }
++}
+\ No newline at end of file
