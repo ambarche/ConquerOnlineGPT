@@ -276,10 +276,19 @@ index 4f56beb..e5ab378 100644
          public void AddSkill(ushort ID, ushort Level, uint Exp)
          {
 diff --git a/Source/src/OpenConquer.Client/World/WorldInboundState.cs b/Source/src/OpenConquer.Client/World/WorldInboundState.cs
-index 46f955b..5a34079 100644
+index 46f955b..a7c3c61 100644
 --- a/Source/src/OpenConquer.Client/World/WorldInboundState.cs
 +++ b/Source/src/OpenConquer.Client/World/WorldInboundState.cs
-@@ -123,6 +123,18 @@ internal sealed class WorldInboundState : IGameWorldPacketHandler
+@@ -27,6 +27,8 @@ internal sealed class WorldInboundState : IGameWorldPacketHandler
+         ArgumentNullException.ThrowIfNull(world);
+         _heroId = world.Character.EntityId;
+         MapId = world.MapId;
++        HeroPackedAppearance = world.Character.PackedAppearance;
++        ReviveMapFlags = world.MapFlags;
+         HeroName = System.Text.Encoding.Latin1.GetString(world.Character.PlayerNameBytes.Span);
+         Silver = world.Character.Silver;
+         ConquerPoints = world.Character.ConquerPoints;
+@@ -123,6 +125,18 @@ internal sealed class WorldInboundState : IGameWorldPacketHandler
  
      internal WorldHeroEquipment Equipment => Hero.Equipment;
      internal uint EquipmentRevision => Hero.EquipmentRevision;
@@ -298,13 +307,23 @@ index 46f955b..5a34079 100644
      internal WorldHeroAttributes HeroAttributes => Hero.Attributes;
  
      internal byte DirectionIndex
-@@ -409,6 +421,11 @@ internal sealed class WorldInboundState : IGameWorldPacketHandler
+@@ -409,6 +423,21 @@ internal sealed class WorldInboundState : IGameWorldPacketHandler
                  ConquerPoints = (uint)entry.Low;
                  continue;
              }
 +            if (entry.AttributeId == 11)
 +            {
-+                HeroPackedAppearance = checked((uint)entry.Low);
++                // The login hydration can include a zero/uninitialized Mesh.
++                // Keep CharacterInfo appearance until a recognized model arrives.
++                if (entry.Low <= uint.MaxValue)
++                {
++                    uint mesh = (uint)entry.Low;
++                    uint body = mesh % 1000;
++                    if (body is >= 1 and <= 4 && mesh / 10_000_000 is 0 or 98 or 99)
++                    {
++                        HeroPackedAppearance = mesh;
++                    }
++                }
 +                continue;
 +            }
              if (Hero.TryApplyAttribute(entry.AttributeId, entry.Low, entry.High))
