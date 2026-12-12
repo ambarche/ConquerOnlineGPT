@@ -1,0 +1,9 @@
+﻿{
+    "Scope":  "Original monster idle/walk/run and NPC dialog; not death/revive or complete HUD",
+    "SandboxExit":  0,
+    "GraphicalPass":  19,
+    "ClientSha256":  "8C3003F0C8972681499778B73D48FA9CCE6EC734B53382A3620DCF95842C39DD",
+    "NetworkingSha256":  "9D16C5C13934E26AA4BC134D76586A94B77012CA3F8B80909057C50FFDF6F580",
+    "Run":  "Run-20261212-040124-489",
+    "HostAccepted":  false
+}
