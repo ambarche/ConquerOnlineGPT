@@ -1,0 +1,18 @@
+diff --git a/ChatControlsResumeServer/PacketHandler.cs b/ChatControlsResumeServer/PacketHandler.cs
+index dd0ff8e..abc5be3 100644
+--- a/ChatControlsResumeServer/PacketHandler.cs
++++ b/ChatControlsResumeServer/PacketHandler.cs
+@@ -3528,7 +3528,12 @@ namespace Albetros.Game
+                                                 update.AddUpdate(UpdateType.LuckyTimeTimer, Database.MsFromNow(user.LuckyTimeEnds));
+                                             if (user.BlessingEnds > DateTime.Now)
+                                             {
+-                                                user.AddFlag1(Effect1.HeavenBless);
++                                                // This is hydration of an existing server-owned entitlement,
++                                                // not acquisition of a new effect. The monster may kill the
++                                                // player between map insertion and GetGoodFriend; AddFlag1
++                                                // refuses all flags while dead and loses Blessing visibility.
++                                                if (!user.ContainsFlag1(Effect1.HeavenBless))
++                                                    user.StatusEffect1 |= (ulong)Effect1.HeavenBless;
+                                                 update.AddUpdate(UpdateType.HeavensBlessing, Database.SecondsFromNow(user.BlessingEnds));
+                                                 update.AddUpdate(UpdateType.OnlineTraining, 0);
+                                                 user.NextOnlineTGExp = DateTime.Now.AddMinutes(10);
