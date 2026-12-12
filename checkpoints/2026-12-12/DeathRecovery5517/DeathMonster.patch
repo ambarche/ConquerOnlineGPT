@@ -1,0 +1,302 @@
+diff --git a/Source/src/OpenConquer.Client/World/ClientWorld.cs b/Source/src/OpenConquer.Client/World/ClientWorld.cs
+index 1883eb8..486a811 100644
+--- a/Source/src/OpenConquer.Client/World/ClientWorld.cs
++++ b/Source/src/OpenConquer.Client/World/ClientWorld.cs
+@@ -65,6 +65,10 @@ internal sealed class ClientWorld : IClientWorld
+     private Task? _disposeTask;
+     private WorldCloseReason _closeReason;
+     private bool _closeObserved;
++    private bool _deathObserved;
++    private uint _deathAt;
++    private uint? _reviveRequestedAt;
++    private const uint ReviveDelayMilliseconds = 20_000;
+ 
+     public ClientWorld(GameServerHandshakeSession game, GameWorldEntrySnapshot entry, IClientContentSource content, LogicalRenderSize logicalRenderSize, Action onClosing, uint clientStartedAt, uint mapStartedAt, TimeProvider clock, ClientDiagnostics? diagnostics = null)
+         : this(entry, content, logicalRenderSize, onClosing, (game ?? throw new ArgumentNullException(nameof(game))).DisposeAsync,
+@@ -132,6 +136,14 @@ internal sealed class ClientWorld : IClientWorld
+             }
+ 
+             ingress.Drain(_applyFrame);
++            UpdateDeathState(state);
++            if (state.MapChanged)
++            {
++                // A different map requires a fresh world entry; do not continue on stale map geometry.
++                Console.Error.WriteLine("CCE_WORLD map_changed_reconnect_required");
++                BeginClose(WorldCloseReason.ConnectionLost);
++                return;
++            }
+             state.CullRemoteRoles();
+             if (_scene is { } scene)
+             {
+@@ -157,6 +169,46 @@ internal sealed class ClientWorld : IClientWorld
+         }
+     }
+ 
++    private void UpdateDeathState(WorldInboundState state)
++    {
++        if (state.HeroAttributes.CurrentLife != 0)
++        {
++            _deathObserved = false;
++            _reviveRequestedAt = null;
++            return;
++        }
++        if (_deathObserved)
++        {
++            return;
++        }
++        _deathObserved = true;
++        _deathAt = _frameMilliseconds;
++        _services.Close();
++        _npcView.Close(state);
++        CancelMovement();
++        state.HeroPlayback.MoveTo(state.X, state.Y, state.DirectionIndex);
++        Console.Error.WriteLine("CCE_DEATH observed");
++    }
++
++    private bool CanRequestRevive => _deathObserved &&
++        unchecked(_frameMilliseconds - _deathAt) >= ReviveDelayMilliseconds &&
++        (!_reviveRequestedAt.HasValue || unchecked(_frameMilliseconds - _reviveRequestedAt.Value) >= 2000);
++
++    private void RequestRevive(WorldInboundState state, WorldFrameEgress egress)
++    {
++        if (state.HeroAttributes.CurrentLife != 0 || !CanRequestRevive)
++        {
++            return;
++        }
++        byte[] packet = new byte[GameWorldAction10010.PacketLength];
++        GameWorldAction10010.Write(packet, GameWorldAction10010.Revive, state.HeroId, timestamp: _frameMilliseconds);
++        if (egress.TryQueueGameplay(packet))
++        {
++            _reviveRequestedAt = _frameMilliseconds;
++            Console.Error.WriteLine("CCE_DEATH revive_requested");
++        }
++    }
++
+     public void CompleteLoad()
+     {
+         try
+@@ -413,6 +465,17 @@ internal sealed class ClientWorld : IClientWorld
+             npcHud.DrawNpcText(renderer, npcState.CombatStatus, 10, 26);
+             _services.Draw(renderer, npcHud, npcState, _logicalRenderSize.Height, _frameMilliseconds);
+             _npcView.Draw(renderer, scene, npcHud, npcState, _logicalRenderSize.Width, _logicalRenderSize.Height);
++            if (_deathObserved)
++            {
++                int cx = _logicalRenderSize.Width / 2, cy = _logicalRenderSize.Height / 2;
++                uint elapsed = unchecked(_frameMilliseconds - _deathAt);
++                string label = elapsed < ReviveDelayMilliseconds
++                    ? $"Revive in {(ReviveDelayMilliseconds - elapsed + 999) / 1000}s"
++                    : CanRequestRevive ? "Revive (click / Enter)" : "Waiting for server...";
++                renderer.DrawSolidRectangle(cx - 125, cy - 31, 250, 62, new OpenConquer.Rendering.Sprites.SpriteColor(24, 20, 12, 245));
++                npcHud.DrawNpcText(renderer, "You are dead", cx, cy - 22, centered: true);
++                npcHud.DrawNpcText(renderer, label, cx, cy + 5, centered: true);
++            }
+         }
+     }
+ 
+@@ -436,6 +499,15 @@ internal sealed class ClientWorld : IClientWorld
+         }
+ 
+         bool mapped = renderer.Viewport.TryMapPointerToLogical(point.X, point.Y, out int x, out int y);
++        if (_deathObserved && _inbound is { } dead && _egress is { } reviveEgress)
++        {
++            if (mapped && Math.Abs(x - _logicalRenderSize.Width / 2) <= 125 &&
++                y >= _logicalRenderSize.Height / 2 && y <= _logicalRenderSize.Height / 2 + 31)
++            {
++                RequestRevive(dead, reviveEgress);
++            }
++            return;
++        }
+         if (!mapped && _services.DismissChatPopup())
+         {
+             return;
+@@ -498,7 +570,7 @@ internal sealed class ClientWorld : IClientWorld
+ 
+     public void HandleSecondaryPointerPressed(PixelPoint point)
+     {
+-        if (!IsPresentable || _renderer is not { } renderer || _scene is not { } scene || _inbound is not { } state || _egress is not { } egress || state.NpcDialogRequested || _services.IsModalPanelOpen || _services.ChatPopupOpen)
++        if (_deathObserved || !IsPresentable || _renderer is not { } renderer || _scene is not { } scene || _inbound is not { } state || _egress is not { } egress || state.NpcDialogRequested || _services.IsModalPanelOpen || _services.ChatPopupOpen)
+         {
+             return;
+         }
+@@ -515,6 +587,14 @@ internal sealed class ClientWorld : IClientWorld
+         {
+             return;
+         }
++        if (_deathObserved)
++        {
++            if (!key.IsRepeat && key.Key == DesktopKey.Enter && key.Modifiers == DesktopKeyModifiers.None)
++            {
++                RequestRevive(state, egress);
++            }
++            return;
++        }
+         bool wasOpen = _services.IsModalPanelOpen;
+         if (!state.NpcDialogRequested && _services.Key(key, state, egress))
+         {
+@@ -574,6 +654,10 @@ internal sealed class ClientWorld : IClientWorld
+ 
+     public void HandlePointerReleased(PixelPoint point)
+     {
++        if (_deathObserved)
++        {
++            return;
++        }
+         _services.ReleaseChatPointer();
+         if (_hud is not { } hud || _renderer is not { } renderer)
+         {
+diff --git a/Source/src/OpenConquer.Client/World/WorldInboundState.cs b/Source/src/OpenConquer.Client/World/WorldInboundState.cs
+index dbe8c8e..962f660 100644
+--- a/Source/src/OpenConquer.Client/World/WorldInboundState.cs
++++ b/Source/src/OpenConquer.Client/World/WorldInboundState.cs
+@@ -26,6 +26,7 @@ internal sealed class WorldInboundState : IGameWorldPacketHandler
+     {
+         ArgumentNullException.ThrowIfNull(world);
+         _heroId = world.Character.EntityId;
++        MapId = world.MapId;
+         HeroName = System.Text.Encoding.Latin1.GetString(world.Character.PlayerNameBytes.Span);
+         Silver = world.Character.Silver;
+         ConquerPoints = world.Character.ConquerPoints;
+@@ -59,6 +60,14 @@ internal sealed class WorldInboundState : IGameWorldPacketHandler
+     }
+ 
+     internal uint HeroId => _heroId;
++    internal uint MapId
++    {
++        get; private set;
++    }
++    internal bool MapChanged
++    {
++        get; private set;
++    }
+     internal string HeroName
+     {
+         get;
+@@ -86,7 +95,7 @@ internal sealed class WorldInboundState : IGameWorldPacketHandler
+     }
+     internal Dictionary<ushort, GameLearnedSkill> LearnedSkills { get; } = new();
+     internal Dictionary<uint, GamePlayerSpawn10014> Monsters { get; } = new();
+-    internal IEnumerable<GamePlayerSpawn10014> CombatTargets => Monsters.Values.Concat(RemoteRoles.All);
++    internal IEnumerable<GamePlayerSpawn10014> CombatTargets => Monsters.Values.Concat(RemoteRoles.All.Where(p => p.EntityId >= 1_000_000));
+     internal string CombatStatus { get; private set; } = "";
+ 
+     internal WorldHeroModel Hero
+@@ -181,6 +190,14 @@ internal sealed class WorldInboundState : IGameWorldPacketHandler
+             if (Monsters.Count < WorldRemoteRoles.MaximumTrackedRoles || Monsters.ContainsKey(player.EntityId))
+             {
+                 Monsters[player.EntityId] = player;
++                if (player.Life > 0 && (RemoteRoles.Count < WorldRemoteRoles.MaximumTrackedRoles || RemoteRoles.Contains(player.EntityId)))
++                {
++                    RemoteRoles.Upsert(player);
++                }
++                else if (player.Life == 0)
++                {
++                    RemoteRoles.Remove(player.EntityId);
++                }
+             }
+             return false;
+         }
+@@ -204,6 +221,7 @@ internal sealed class WorldInboundState : IGameWorldPacketHandler
+                 int nx = monster.X + mx, ny = monster.Y + my;
+                 if ((uint)nx <= ushort.MaxValue && (uint)ny <= ushort.MaxValue)
+                 {
++                    RemoteRoles.ApplyWalk(walk);
+                     Monsters[walk.EntityId] = monster with
+                     {
+                         X = (ushort)nx,
+@@ -242,6 +260,21 @@ internal sealed class WorldInboundState : IGameWorldPacketHandler
+     {
+         switch (action.Action)
+         {
++            case GameWorldAction10010.Teleport or GameWorldAction10010.ChangeMap when action.EntityId == _heroId:
++                // These server-originated actions carry map in Data1/ParameterPair and coordinates in Data3/X,Y.
++                if (action.ParameterPair == 0)
++                {
++                    return false;
++                }
++                if (action.ParameterPair != MapId)
++                {
++                    MapChanged = true;
++                    return true;
++                }
++                bool relocated = X != action.X || Y != action.Y;
++                (X, Y) = (action.X, action.Y);
++                _heroPlayback?.MoveTo(X, Y, DirectionIndex);
++                return relocated;
+             case GameWorldAction10010.ChangeAction:
+                 if (action.EntityId == _heroId)
+                 {
+@@ -445,6 +478,7 @@ internal sealed class WorldInboundState : IGameWorldPacketHandler
+     {
+         if (combat.Action == GameCombatPackets.Kill && Monsters.TryGetValue(combat.Target, out GamePlayerSpawn10014? monster))
+         {
++            RemoteRoles.Remove(combat.Target);
+             Monsters[combat.Target] = monster with
+             {
+                 Life = 0
+diff --git a/Source/src/OpenConquer.Client/World/WorldMovementController.cs b/Source/src/OpenConquer.Client/World/WorldMovementController.cs
+index 5b2c5c2..515d0f5 100644
+--- a/Source/src/OpenConquer.Client/World/WorldMovementController.cs
++++ b/Source/src/OpenConquer.Client/World/WorldMovementController.cs
+@@ -13,6 +13,12 @@ internal sealed class WorldMovementController
+ 
+     internal void Update(WorldMapScene? scene, WorldInboundState state, WorldFrameEgress egress, bool presentable, bool running, uint now)
+     {
++        if (state.HeroAttributes.CurrentLife == 0)
++        {
++            Cancel("dead", now, egress);
++            _movement.Correct();
++            return;
++        }
+         if (_movement.Expire(now))
+         {
+             _jumpInput.Clear("movement_timeout", now);
+diff --git a/Source/src/OpenConquer.Networking/Game/Login/GameWorldAction10010.cs b/Source/src/OpenConquer.Networking/Game/Login/GameWorldAction10010.cs
+index 405e0f9..cbb9362 100644
+--- a/Source/src/OpenConquer.Networking/Game/Login/GameWorldAction10010.cs
++++ b/Source/src/OpenConquer.Networking/Game/Login/GameWorldAction10010.cs
+@@ -32,6 +32,10 @@ internal readonly record struct GameWorldAction10010(
+ 
+     /// <summary>PK mode; main-dialog init sends mode 3 after the 76 request (0x4BDD30).</summary>
+     internal const ushort SetPkMode = 0x60;
++    // Albetros DataAction.Revive / Teleport / ChangeMap (existing 5517 server contract).
++    internal const ushort Revive = 94;
++    internal const ushort Teleport = 86;
++    internal const ushort ChangeMap = 85;
+     internal const ushort PositionCorrection = 108;
+     internal const ushort CorrectionReply = 146;
+     internal const ushort QueryPlayer = 102;
+diff --git a/Source/src/OpenConquer.Client/World/FamilyPanelView.cs b/Source/src/OpenConquer.Client/World/FamilyPanelView.cs
+index f6d61ee..7da6014 100644
+--- a/Source/src/OpenConquer.Client/World/FamilyPanelView.cs
++++ b/Source/src/OpenConquer.Client/World/FamilyPanelView.cs
+@@ -166,7 +166,7 @@ internal sealed class FamilyPanelView
+         if (_view == Page.Members || _nearby)
+         {
+             IEnumerable<(string Name, uint Id, ClientFamilyMember? Member)> entries = _nearby
+-                ? state.RemoteRoles.All.Where(p => p.EntityId != state.HeroId)
++                ? state.RemoteRoles.All.Where(p => p.EntityId >= 1_000_000 && p.EntityId != state.HeroId)
+                     .Select(p => (Name: WorldGameplayController.Name(p), Id: p.EntityId, Member: (ClientFamilyMember?)null))
+                     .Where(p => p.Name.Length is >= 1 and <= 15 && p.Name.All(c => c is > ' ' and <= '~'))
+                     .OrderBy(p => p.Name, StringComparer.OrdinalIgnoreCase).ThenBy(p => p.Id)
+@@ -299,7 +299,7 @@ internal sealed class FamilyPanelView
+         }
+         if (s_recruit.Contains(x, y) && (family.IsLeader || family.Id == 0))
+         {
+-            if (_nearby && _selectedId != 0 && state.RemoteRoles.Contains(_selectedId))
++            if (_nearby && _selectedId >= 1_000_000 && state.RemoteRoles.Contains(_selectedId))
+             {
+                 if (Queue(egress, family.IsLeader ? ClientFamilyAction.Recruit : ClientFamilyAction.Join, _selectedId))
+                 {
+diff --git a/Source/src/OpenConquer.Client/World/WorldServicesView.cs b/Source/src/OpenConquer.Client/World/WorldServicesView.cs
+index b457492..4dd500d 100644
+--- a/Source/src/OpenConquer.Client/World/WorldServicesView.cs
++++ b/Source/src/OpenConquer.Client/World/WorldServicesView.cs
+@@ -388,7 +388,7 @@ internal sealed class WorldServicesView
+ 
+         ClientFriendEntry? offer = state.Friends.Offer;
+         uint[] matches = state.RemoteRoles.All
+-            .Where(p => p.EntityId != state.HeroId &&
++            .Where(p => p.EntityId >= 1_000_000 && p.EntityId != state.HeroId &&
+                 string.Equals(WorldGameplayController.Name(p), _recipient, StringComparison.OrdinalIgnoreCase))
+             .Select(p => p.EntityId).Distinct().Take(2).ToArray();
+         if (matches.Length != 1 || state.HeroAttributes.CurrentLife == 0)
