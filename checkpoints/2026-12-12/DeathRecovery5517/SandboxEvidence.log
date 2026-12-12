@@ -1,0 +1,94 @@
+2026-12-12T02:34:21.6982379Z PASS sandbox has no non-loopback IPv4 addresses
+2026-12-12T02:34:24.4823942Z PASS guest readiness starts from fresh owner log
+2026-12-12T02:34:31.2898629Z PASS exact offline snapshot restored in sandbox
+2026-12-12T02:34:31.9521891Z PASS reviewed character schema adoption (Language, Donation)
+2026-12-12T02:34:32.3503421Z PASS isolated transactional Friend schema adoption
+2026-12-12T02:34:33.3582554Z PASS Family schema compatibility preflight
+2026-12-12T02:34:33.7897007Z PASS pre-adoption backup SHA256=96F57009348530911F02D3E834129149DAA15D156464F900C462D855B74726F5
+2026-12-12T02:34:34.9870616Z PASS adopted compatible InnoDB Family tables in albetros_recovery_task02_20261129
+2026-12-12T02:34:35.3660990Z PASS sandbox-only seeded Family roster
+2026-12-12T02:34:35.3660990Z PASS sandbox-only account provisioning and ClanOfficer binding
+2026-12-12T02:34:49.5145414Z PASS pinned launcher reports authenticated isolated database and PID-owned Game/Login listeners
+2026-12-12T02:34:51.0643057Z PASS network-disabled guest
+2026-12-12T02:34:51.3366274Z PASS signed realm selected
+2026-12-12T02:34:51.3366274Z PASS login opening completed
+2026-12-12T02:34:51.3366274Z PASS sandbox identity selected
+2026-12-12T02:34:51.4306866Z PASS actual login UI submits fixture
+2026-12-12T02:34:52.2822293Z PASS authenticated world admitted
+2026-12-12T02:34:52.2822293Z PASS Twin City fixture identity
+2026-12-12T02:34:52.2822293Z PASS peer signed realm selected
+2026-12-12T02:34:52.2822293Z PASS peer fixture identity selected
+2026-12-12T02:34:52.2822293Z PASS peer authentication submitted
+2026-12-12T02:34:52.6639224Z PASS peer authenticated in Twin City
+2026-12-12T02:34:52.6957345Z PASS all original Family assets decoded
+2026-12-12T02:34:52.6957345Z PASS original GUI.ini and GUI800X600.ini geometry
+2026-12-12T02:34:52.6957345Z PASS action 21 explicitly refused; reference handler empty
+2026-12-12T02:34:54.0664569Z PASS real GL context initialized
+2026-12-12T02:34:56.1940919Z PASS actual ClientWorld rendered
+2026-12-12T02:34:56.1940919Z PASS authoritative PlayerInfo hero name
+2026-12-12T02:34:56.2101505Z PASS authoritative starting position
+2026-12-12T02:34:56.2574518Z PASS accepted 5517 jump received in graphical world
+2026-12-12T02:34:57.3004787Z PASS out-of-range jump did not change client position
+2026-12-12T02:34:57.3004787Z PASS no preexisting friendship
+2026-12-12T02:34:57.3055401Z PASS Whisper recipient selected through actual HUD input
+2026-12-12T02:34:57.3956033Z PASS Add Friend graphical request reached authenticated peer with canonical sender
+2026-12-12T02:34:57.3956033Z PASS reciprocal action 10 committed and both clients received canonical friendship
+2026-12-12T02:34:57.4433761Z PASS original Organise opens modal
+2026-12-12T02:34:57.6331798Z PASS original Family Info state from authenticated server
+2026-12-12T02:34:57.6805198Z PASS original Members tab has real roster
+2026-12-12T02:34:57.6805198Z PASS unsupported transfer UI leaves membership unchanged
+2026-12-12T02:34:57.8225696Z PASS original Expel control removed selected member
+2026-12-12T02:34:57.8225696Z PASS original Close button closes modal
+2026-12-12T02:34:57.8386156Z PASS authenticated graphical scenario completed
+2026-12-12T02:34:57.8386156Z FINAL CHAT GRAPHICAL TOTAL 30 PASS
+2026-12-12T02:34:58.1493714Z PASS exactly two canonical persisted friendship rows
+2026-12-12T02:34:58.3991932Z PASS original Family Expel persisted and leader unchanged
+2026-12-12T02:34:58.6619384Z PASS reviewed realm graceful shutdown
+2026-12-12T02:35:09.9964649Z PASS pinned launcher reports authenticated isolated database and PID-owned Game/Login listeners
+2026-12-12T02:35:10.9798448Z PASS network-disabled guest
+2026-12-12T02:35:11.2139035Z PASS signed realm selected
+2026-12-12T02:35:11.2139035Z PASS login opening completed
+2026-12-12T02:35:11.2139035Z PASS sandbox identity selected
+2026-12-12T02:35:11.2929190Z PASS actual login UI submits fixture
+2026-12-12T02:35:12.0852997Z PASS authenticated world admitted
+2026-12-12T02:35:12.0868051Z PASS Twin City fixture identity
+2026-12-12T02:35:12.1217014Z PASS all original Family assets decoded
+2026-12-12T02:35:12.1217014Z PASS original GUI.ini and GUI800X600.ini geometry
+2026-12-12T02:35:12.1217014Z PASS action 21 explicitly refused; reference handler empty
+2026-12-12T02:35:13.1112929Z PASS real GL context initialized
+2026-12-12T02:35:15.2492455Z PASS actual ClientWorld rendered
+2026-12-12T02:35:15.2492455Z PASS authoritative PlayerInfo hero name
+2026-12-12T02:35:15.2588733Z PASS accepted jump position persisted after restart
+2026-12-12T02:35:15.2588733Z PASS persisted friendship rehydrated after realm and MySQL restart
+2026-12-12T02:35:15.2588733Z PASS original Organise opens modal
+2026-12-12T02:35:15.4017986Z PASS original Family Info state from authenticated server
+2026-12-12T02:35:15.4490396Z PASS Family kick remains persisted after restart
+2026-12-12T02:35:15.4490396Z PASS original Close button closes modal
+2026-12-12T02:35:15.4784080Z PASS authenticated graphical scenario completed
+2026-12-12T02:35:15.4784080Z FINAL CHAT GRAPHICAL TOTAL 19 PASS
+2026-12-12T02:35:15.8682183Z PASS reviewed realm graceful shutdown
+2026-12-12T02:35:16.2432540Z PASS disposable death fixture prepared
+2026-12-12T02:35:23.4013986Z PASS pinned launcher reports authenticated isolated database and PID-owned Game/Login listeners
+2026-12-12T02:35:24.3530707Z PASS network-disabled guest
+2026-12-12T02:35:24.5741680Z PASS signed realm selected
+2026-12-12T02:35:24.5741680Z PASS login opening completed
+2026-12-12T02:35:24.5741680Z PASS sandbox identity selected
+2026-12-12T02:35:24.6534058Z PASS actual login UI submits fixture
+2026-12-12T02:35:25.4150491Z PASS authenticated world admitted
+2026-12-12T02:35:25.4150491Z PASS Twin City fixture identity
+2026-12-12T02:35:25.4464376Z PASS all original Family assets decoded
+2026-12-12T02:35:25.4464376Z PASS original GUI.ini and GUI800X600.ini geometry
+2026-12-12T02:35:25.4464376Z PASS action 21 explicitly refused; reference handler empty
+2026-12-12T02:35:26.4554404Z PASS real GL context initialized
+2026-12-12T02:35:26.6180669Z CCE_DEATH observed
+2026-12-12T02:35:28.5384951Z PASS death fixture authenticated
+2026-12-12T02:35:28.5384951Z PASS real monster damage killed authenticated fixture
+2026-12-12T02:35:28.5384951Z PASS early revive input does not restore health
+2026-12-12T02:35:49.5588253Z PASS server still dead before explicit revive
+2026-12-12T02:35:49.5588253Z CCE_DEATH revive_requested
+2026-12-12T02:35:49.6541928Z PASS actual revive button restored server-authoritative life
+2026-12-12T02:35:49.6807900Z PASS authenticated graphical scenario completed
+2026-12-12T02:35:49.6807900Z FINAL CHAT GRAPHICAL TOTAL 16 PASS
+2026-12-12T02:35:50.0664279Z PASS reviewed realm graceful shutdown
+2026-12-12T02:35:50.1933133Z PASS revived life persisted after graceful shutdown
+2026-12-12T02:35:52.3056032Z SANDBOX_EXIT=0
