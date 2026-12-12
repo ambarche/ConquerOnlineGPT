@@ -1,0 +1,8 @@
+PASS data/main/DialogTask.dds 1024x256 bytes=262272 SHA256=483ECA452C03C54552689380409E684B5AA2382FDBD85B311CA55C5371956BCD
+ALPHA BOUNDS 0,0..542,200
+PASS data/main/CloseBtnS.dds 16x16 bytes=384 SHA256=BF666AE6C45F58A2CE059C20F0CCE6DF33E94FC429A16AE6C346B87301AE2A6F
+ALPHA BOUNDS 0,0..14,14
+PASS data/main/CloseBtnSclick.dds 16x16 bytes=384 SHA256=4763AE52D1CDA6B82A6BC9AAD7D96EA22F0C8DDFC48C7D5F27B17CC95E45EFEA
+ALPHA BOUNDS 0,0..13,13
+FAIL data/main/Relive01.dds: InvalidDataException: Mipmapped DDS textures are not supported by the compressed image path.
+FAIL data/main/Relive02.dds: InvalidDataException: Mipmapped DDS textures are not supported by the compressed image path.
