@@ -1,0 +1,60 @@
+2026-12-12T22:56:33.0852114Z PASS sandbox has no non-loopback IPv4 addresses
+2026-12-12T22:56:36.3193703Z PASS corrected guest server and script input pins
+2026-12-12T22:56:36.3443259Z PASS guest readiness starts from fresh owner log
+2026-12-12T22:56:43.1764716Z PASS exact offline snapshot restored in sandbox
+2026-12-12T22:56:43.8392777Z PASS reviewed character schema adoption (Language, Donation)
+2026-12-12T22:56:44.2493929Z PASS isolated transactional Friend schema adoption
+2026-12-12T22:56:45.2864463Z PASS Family schema compatibility preflight
+2026-12-12T22:56:45.7117861Z PASS pre-adoption backup SHA256=F5688D45DEB70E8E3754D314B6DCD0E123D1136B6ACFCA550DBE7BF6772B9116
+2026-12-12T22:56:46.9061785Z PASS adopted compatible InnoDB Family tables in albetros_recovery_task02_20261129
+2026-12-12T22:56:47.3011410Z PASS sandbox-only seeded Family roster
+2026-12-12T22:56:47.3011410Z PASS sandbox-only account provisioning and ClanOfficer binding
+2026-12-12T22:57:02.6507185Z PASS pinned launcher reports authenticated isolated database and PID-owned Game/Login listeners
+2026-12-12T22:57:04.4566197Z PASS network-disabled guest
+2026-12-12T22:57:04.7552781Z PASS signed realm selected
+2026-12-12T22:57:04.7709649Z PASS login opening completed
+2026-12-12T22:57:04.7709649Z PASS sandbox identity selected
+2026-12-12T22:57:04.8495737Z PASS actual login UI submits fixture
+2026-12-12T22:57:06.0053928Z PASS authenticated world admitted
+2026-12-12T22:57:06.0053928Z PASS Twin City fixture identity
+2026-12-12T22:57:06.0367226Z PASS all original Family assets decoded
+2026-12-12T22:57:06.0367226Z PASS original NPC artwork decoded from embedded pinned assets
+2026-12-12T22:57:06.0367226Z PASS original GUI.ini and GUI800X600.ini geometry
+2026-12-12T22:57:06.0367226Z PASS action 21 explicitly refused; reference handler empty
+2026-12-12T22:57:07.5171629Z PASS real GL context initialized
+2026-12-12T22:57:09.7239984Z PASS Albetros MobLevel offset 82 decoded from real spawn
+2026-12-12T22:57:09.7239984Z PASS real server publishes absolute current/max monster HP
+2026-12-12T22:57:09.7239984Z PASS remote registry retains authoritative life
+2026-12-12T22:57:09.7239984Z PASS truncated remote attributes do not erase valid HP
+2026-12-12T22:57:09.7239984Z PASS invalid current above maximum is rejected
+2026-12-12T22:57:09.7239984Z PASS real NPC identity resolved from original table
+2026-12-12T22:57:09.7239984Z PASS numeric placeholder replaced by original NPC name
+2026-12-12T22:57:09.7239984Z PASS NPC projected from actual skinned vertices
+2026-12-12T22:57:09.7239984Z PASS NPC original idle animation frames available
+2026-12-12T22:57:09.7239984Z PASS hero model bounds and server character name
+2026-12-12T22:57:09.7239984Z PASS actual server monster model drawn
+2026-12-12T22:57:09.7398712Z PASS NPC contributes visible pixels to actual map framebuffer
+2026-12-12T22:57:09.7398712Z PASS monster contributes visible pixels to actual map framebuffer
+2026-12-12T22:57:09.7398712Z WORLD_VISUAL_DELTA npc=194 monster=4174
+2026-12-12T22:57:09.8653135Z PASS monster HP bar is within world framebuffer
+2026-12-12T22:57:09.8653135Z PASS real OpenGL framebuffer contains red monster HP bar
+2026-12-12T22:57:09.9273809Z PASS NPC model click receives real server dialogue
+2026-12-12T22:57:10.0521215Z PASS verified adjacent jump target outside NPC panel
+2026-12-12T22:57:10.0521215Z PASS inside panel click retains dialog and does not move hero
+2026-12-12T22:57:10.0991232Z PASS authenticated jump accepted with NPC dialog still open
+2026-12-12T22:57:10.2240086Z PASS original NPC close control
+2026-12-12T22:57:10.2240086Z PASS actual 5337 spawn is verified city-gate role
+2026-12-12T22:57:10.2240086Z PASS city gate does not inherit GuildDirector name from mesh
+2026-12-12T22:57:10.2240086Z PASS original city gate model remains rendered
+2026-12-12T22:57:10.2400167Z PASS city gate model click does not open task dialogue
+2026-12-12T22:57:10.2709880Z PASS actual GuildDirector is separate task NPC 10003
+2026-12-12T22:57:11.2991643Z PASS real GuildDirector script responds
+2026-12-12T22:57:11.2991643Z PASS real GuildDirector dialogue closes
+2026-12-12T22:57:11.4429989Z PASS actual server attack publishes decreased absolute monster HP
+2026-12-12T22:57:11.5834677Z PASS authenticated graphical scenario completed
+2026-12-12T22:57:11.5834677Z NPC VISUAL GRAPHICAL TOTAL 40 PASS
+2026-12-12T22:57:11.7553885Z PASS city gate server refusal and clean affected server diagnostics
+2026-12-12T22:57:11.9113873Z Stop request: LOCAL_STOP_REQUESTED; check launcher log for GAME_GRACEFUL_STOP_CONFIRMED.
+2026-12-12T22:57:12.0113344Z Realm stop receipt: request=0 exited=True ownerCode=0 freshReceipts=1 listeners=0
+2026-12-12T22:57:12.0113344Z PASS reviewed realm graceful shutdown
+2026-12-12T22:57:15.1315403Z SANDBOX_EXIT=0
