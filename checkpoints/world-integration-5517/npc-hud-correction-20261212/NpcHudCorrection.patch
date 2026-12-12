@@ -1,0 +1,657 @@
+diff --git a/ChatControlsResumeServer/PacketHandler.cs b/ChatControlsResumeServer/PacketHandler.cs
+index 16ac6bb..c44041f 100644
+--- a/ChatControlsResumeServer/PacketHandler.cs
++++ b/ChatControlsResumeServer/PacketHandler.cs
+@@ -2724,8 +2724,7 @@ namespace Albetros.Game
+                                 user.NpcInputBox = "";
+                                 if (packet[10] != 255)
+                                     Handler.Npc(user, npc.NpcID, packet[10]);
+-                                if (user.Permission > PlayerPermission.Helper) 
+-                                user.SendMessage("SYSTEM", user.Name, "using NPC ID: " + npc.NpcID, 0xffffff, ChatType.Center);
++
+                                 break;
+                             }
+ 
+diff --git a/Input/ChatSandboxGuest.ps1 b/Input/ChatSandboxGuest.ps1
+index c3fb87e..1bd3fcf 100644
+--- a/Input/ChatSandboxGuest.ps1
++++ b/Input/ChatSandboxGuest.ps1
+@@ -259,6 +259,14 @@ try {
+     $null = New-Item -ItemType Directory -Path "$sqlRoot\data"
+     & robocopy.exe $template $runtime /E /COPY:DAT /R:1 /W:1 /NFL /NDL /NJH /NJS /NP | Out-Null
+     if ($LASTEXITCODE -ge 8) { throw 'Sandbox runtime materialization failed.' }
++    foreach ($pin in @(@{Name='Albetros.Game.exe';Hash='D1D3048B27EC5472254118C7B3766D4312E2C6F70C9CE139B1C8057AB28FCFC4'},@{Name='StartAlbetros.Loopback5517.exe';Hash='90B0F95013830D0FFB49DFD530F35B67A9FF3EB0CF6F6A072EE0BA584540E427'},@{Name='14.npc';Hash='835AD2D84BDB06AFE9ACA195E211331B33B77C91AB562488AB5B7F2B24E5C3EF'})) {
++        if ((Get-FileHash -LiteralPath (Join-Path "$inputRoot\ServerCorrection" $pin.Name)).Hash -ne $pin.Hash) { throw 'Correction server input pin mismatch' }
++    }
++    Copy-Item -LiteralPath "$inputRoot\ServerCorrection\Albetros.Game.exe" -Destination "$runtime\Albetros.Game\bin\Debug\Albetros.Game.exe" -Force
++    Copy-Item -LiteralPath "$inputRoot\ServerCorrection\Albetros.Game.exe" -Destination "$runtime\Albetros.Login\bin\Debug\Albetros.Game.exe" -Force
++    Copy-Item -LiteralPath "$inputRoot\ServerCorrection\StartAlbetros.Loopback5517.exe" -Destination "$runtime\StartAlbetros.Loopback5517.exe" -Force
++    Copy-Item -LiteralPath "$inputRoot\ServerCorrection\14.npc" -Destination "$runtime\Albetros.Game\bin\Debug\NPCs\14.npc" -Force
++    Report 'PASS corrected guest server and script input pins'
+     # Discard historical host readiness receipts from the guest-local copy only.
+     if (Test-Path -LiteralPath $runtimeLog) { Remove-Item -LiteralPath $runtimeLog -Force }
+     $script:readyCount = 0
+diff --git a/ProbeProject/Program.cs b/ProbeProject/Program.cs
+index 28e962b..66a57e5 100644
+--- a/ProbeProject/Program.cs
++++ b/ProbeProject/Program.cs
+@@ -191,11 +191,11 @@ try
+             frames++;
+             var state=Read<WorldInboundState>("_inbound");
+             var services=Read<WorldServicesView>("_services");
+-            void Click(int x,int y)
++            void Click(int x,int y,bool jump=false)
+             {
+                 var v=renderer.Viewport;
+                 var pt=new PixelPoint(v.OffsetX+(int)((x+0.5)*v.ScaleX), v.HostHeight-v.OffsetY-(int)((v.LogicalHeight-y-0.5)*v.ScaleY)-1);
+-                client.HandlePointerMoved(pt);client.HandlePointerPressed(pt);client.HandlePointerReleased(pt);
++                client.HandlePointerMoved(pt);client.HandlePointerPressed(pt,jump:jump);client.HandlePointerReleased(pt);
+             }
+             if(originalScenario)
+             {
+@@ -249,6 +249,16 @@ try
+                 {
+                     Check(state.NpcDialog.Count>0,"NPC model click receives real server dialogue");
+                     renderer.BeginFrame();client.DrawFrame(renderer,window);SaveBmp("ActualNpcDialog.bmp",Pixels());renderer.EndFrame();
++                    Check(scene.TryProjectGroundTile(407,389,out int gx,out int gy) && (gx>=544 || gy>=200) && gy<624,"verified adjacent jump target outside NPC panel");
++                    Click(3,3);
++                    Check(state.NpcDialogRequested && state.X==406 && state.Y==389,"inside panel click retains dialog and does not move hero");
++                    Click(gx,gy,jump:true);
++                    phase=2;
++                }
++                else if(phase==2 && state.X==407 && state.Y==389)
++                {
++                    Check(state.NpcDialogRequested,"authenticated jump accepted with NPC dialog still open");
++                    renderer.BeginFrame();client.DrawFrame(renderer,window);SaveBmp("ActualNpcDialogMoved.bmp",Pixels());renderer.EndFrame();
+                     Click(522,18);
+                     Check(!state.NpcDialogRequested,"original NPC close control");
+                     phase=9;window.RequestClose();
+diff --git a/ProbeProject/VisualProbe.csproj b/ProbeProject/VisualProbe.csproj
+index 244afc6..26a2291 100644
+--- a/ProbeProject/VisualProbe.csproj
++++ b/ProbeProject/VisualProbe.csproj
+@@ -8,11 +8,11 @@
+     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+   </PropertyGroup>
+   <ItemGroup>
+-    <Reference Include="OpenConquer.Client"><HintPath>../../Candidate-OriginalNpcVisual5517/OpenConquer.Client.dll</HintPath></Reference>
+-    <Reference Include="OpenConquer.Networking"><HintPath>../../Candidate-OriginalNpcVisual5517/OpenConquer.Networking.dll</HintPath></Reference>
+-    <Reference Include="OpenConquer.Content"><HintPath>../../Candidate-OriginalNpcVisual5517/OpenConquer.Content.dll</HintPath></Reference>
+-    <Reference Include="OpenConquer.Platform"><HintPath>../../Candidate-OriginalNpcVisual5517/OpenConquer.Platform.dll</HintPath></Reference>
+-    <Reference Include="OpenConquer.Rendering"><HintPath>../../Candidate-OriginalNpcVisual5517/OpenConquer.Rendering.dll</HintPath></Reference>
++    <Reference Include="OpenConquer.Client"><HintPath>../../Candidate-NpcHudCorrection5517/OpenConquer.Client.dll</HintPath></Reference>
++    <Reference Include="OpenConquer.Networking"><HintPath>../../Candidate-NpcHudCorrection5517/OpenConquer.Networking.dll</HintPath></Reference>
++    <Reference Include="OpenConquer.Content"><HintPath>../../Candidate-NpcHudCorrection5517/OpenConquer.Content.dll</HintPath></Reference>
++    <Reference Include="OpenConquer.Platform"><HintPath>../../Candidate-NpcHudCorrection5517/OpenConquer.Platform.dll</HintPath></Reference>
++    <Reference Include="OpenConquer.Rendering"><HintPath>../../Candidate-NpcHudCorrection5517/OpenConquer.Rendering.dll</HintPath></Reference>
+   </ItemGroup>
+ </Project>
+ 
+diff --git a/Server/Equipment.cs b/Server/Equipment.cs
+index f71b05e..40d50b8 100644
+--- a/Server/Equipment.cs
++++ b/Server/Equipment.cs
+@@ -700,7 +700,8 @@ namespace Albetros.Game
+             {
+                 for (var i = ItemLocation.Head; i <= ItemLocation.Crop; i++)
+                 {
+-                    var equip = GetItemBySlot((ItemLocation)i);
++                    if (!Enum.IsDefined(typeof(ItemLocation), i)) continue;
++                    var equip = GetItemBySlot(i);
+                     if (equip != null)
+                     {
+                         action(equip);
+diff --git a/Server/NPCs/14.npc b/Server/NPCs/14.npc
+index de4eaab..09aa9f4 100644
+--- a/Server/NPCs/14.npc
++++ b/Server/NPCs/14.npc
+@@ -1,6 +1,6 @@
+ def npc(Client, Option):
+     if(Option == 0):
+-        Text("As the saying goes "Confucious claims kindness, while Mencius calls for justice". We need the two essential qualities, together!")
++        Text('As the saying goes "Confucious claims kindness, while Mencius calls for justice". We need the two essential qualities, together!')
+         Text("")
+         Link("I think so.", 255)
+         Face(138)
+diff --git a/Server/Npc.cs b/Server/Npc.cs
+index 529f8f5..ad239e9 100644
+--- a/Server/Npc.cs
++++ b/Server/Npc.cs
+@@ -1606,18 +1606,18 @@ namespace Albetros.Game
+                     {
+                         ScriptSource source = engine.CreateScriptSourceFromString(code);
+                         source.Execute(scope);
++                        Func<Player, uint, int> handler;
++                        if (!scope.TryGetVariable<Func<Player, uint, int>>("npc", out handler) || handler == null)
++                            throw new InvalidDataException("NPC entry point 'npc' is absent.");
++                        handler(user, linkBack);
+                     }
+-                    catch { }
+-                    try
+-                    {
+-                        var Test = scope.GetVariable<Func<Player, uint, int>>("npc");
+-                        Test(user, linkBack);
+-                    }
+-                    catch (Exception P)
++                    catch (Exception error)
+                     {
+-                        Console.WriteLine(P.ToString());
++                        Console.WriteLine("NPC_SCRIPT_FAILED id=" + npcID + " option=" + linkBack + " error=" + error);
++                        // Do not retry a script that may already have changed authoritative state.
++                        Finish(user);
+                         return;
+-                    }                    
++                    }
+                     return;
+                 }
+             }
+diff --git a/Server/PacketHandler.cs b/Server/PacketHandler.cs
+index a751fb3..0a97a61 100644
+--- a/Server/PacketHandler.cs
++++ b/Server/PacketHandler.cs
+@@ -2724,8 +2724,6 @@ namespace Albetros.Game
+                                 user.NpcInputBox = "";
+                                 if (packet[10] != 255)
+                                     Handler.Npc(user, npc.NpcID, packet[10]);
+-                                if (user.Permission > PlayerPermission.Helper) 
+-                                user.SendMessage("SYSTEM", user.Name, "using NPC ID: " + npc.NpcID, 0xffffff, ChatType.Center);
+                                 break;
+                             }
+ 
+diff --git a/Server/Program.IsolatedLoopback5517.cs b/Server/Program.IsolatedLoopback5517.cs
+index 0a7c14a..d82a638 100644
+--- a/Server/Program.IsolatedLoopback5517.cs
++++ b/Server/Program.IsolatedLoopback5517.cs
+@@ -30,11 +30,11 @@ partial class Program {
+  static string Dir(string role){return Path.Combine(Runtime,"Albetros."+role,@"bin\Debug");}
+  static void RequireHash(string p,string expected){if(!File.Exists(p)||FileHash(p)!=expected)throw new InvalidOperationException("Missing or unexpected file: "+p);}
+  static void VerifyFiles(){
+-  RequireHash(Path.Combine(Dir("Game"),"Albetros.Game.exe"),"4D8C346D387134DBA34D93D3FF2FB0B7F50E130851ECEA4EBA88E7D17BDFC624");
++  RequireHash(Path.Combine(Dir("Game"),"Albetros.Game.exe"),"D1D3048B27EC5472254118C7B3766D4312E2C6F70C9CE139B1C8057AB28FCFC4");
+   RequireHash(Path.Combine(Dir("Game"),"Albetros.Core.dll"),"F3E0F75A7BAD40DBB935D43A46EF7BDE55872AFBAFEA15249B7631441B485D37");
+   RequireHash(Path.Combine(Dir("Game"),"Albetros.Encryption.dll"),"1D628CEC8CB2D08B7623A8F0D330B67097CA1DA573D283F24E718DF80E1752F7");
+   RequireHash(Path.Combine(Dir("Login"),"Albetros.Login.exe"),"46DA7F8C77CC34FC567BCBDAC8F1E141046D6A508DD101C28E91D78611E37D2E");
+-  RequireHash(Path.Combine(Dir("Login"),"Albetros.Game.exe"),"4D8C346D387134DBA34D93D3FF2FB0B7F50E130851ECEA4EBA88E7D17BDFC624");
++  RequireHash(Path.Combine(Dir("Login"),"Albetros.Game.exe"),"D1D3048B27EC5472254118C7B3766D4312E2C6F70C9CE139B1C8057AB28FCFC4");
+   RequireHash(Path.Combine(Dir("Login"),"Albetros.Core.dll"),"F3E0F75A7BAD40DBB935D43A46EF7BDE55872AFBAFEA15249B7631441B485D37");
+   RequireHash(Path.Combine(Dir("Login"),"Albetros.Encryption.dll"),"1D628CEC8CB2D08B7623A8F0D330B67097CA1DA573D283F24E718DF80E1752F7");
+   RequireHash(Path.Combine(Dir("Game"),"MySqlHandler.dll"),"4D483035F7816D052B780C31537F2CBF327F3941AC86410C7FE7399BDD63F167");
+diff --git a/Source/src/OpenConquer.Client/UI/Hud/Rendering/WorldHudRuntime.cs b/Source/src/OpenConquer.Client/UI/Hud/Rendering/WorldHudRuntime.cs
+index 83f5fdf..c4d03f3 100644
+--- a/Source/src/OpenConquer.Client/UI/Hud/Rendering/WorldHudRuntime.cs
++++ b/Source/src/OpenConquer.Client/UI/Hud/Rendering/WorldHudRuntime.cs
+@@ -242,7 +242,7 @@ internal sealed class WorldHudRuntime : IDisposable
+         x -= layout.WidthPixels / 2;
+         OpenConquer.Rendering.Text.Rendering.NativeTextRenderOptions previous = _resources.StatusHints.NormalTextOptions;
+         OpenConquer.Rendering.Text.Rendering.NativeTextRenderOptions options = new OpenConquer.Rendering.Text.Rendering.NativeTextRenderOptions(previous.Style, color, previous.CornerColor,
+-            previous.CornerOffsetXPixels, previous.CornerOffsetYPixels, previous.PerCornerColors);
++            previous.CornerOffsetXPixels, previous.CornerOffsetYPixels, OpenConquer.Rendering.Text.Rendering.NativeTextVertexColors.Solid(color));
+         context.Draw(renderer, layout, options, x, y);
+         return layout.WidthPixels;
+     }
+diff --git a/Source/src/OpenConquer.Client/World/ClientWorld.cs b/Source/src/OpenConquer.Client/World/ClientWorld.cs
+index e72dca9..fbf907c 100644
+--- a/Source/src/OpenConquer.Client/World/ClientWorld.cs
++++ b/Source/src/OpenConquer.Client/World/ClientWorld.cs
+@@ -465,16 +465,16 @@ internal sealed class ClientWorld : IClientWorld
+                 vitals.Stamina, vitals.MaximumStamina, vitals.HasExtendedStamina), vitals.SkillGaugePercent, vitals.Experience, vitals.NextLevelExperience);
+         }
+ 
+-        _hud?.Draw(renderer, window, _frameMilliseconds);
++
+         if (_hud is { } npcHud && _inbound is { } npcState)
+         {
+-            if (!npcState.NpcDialogRequested && _role?.LastScreenBounds is { } heroBounds)
++            if (_role?.LastScreenBounds is { } heroBounds && heroBounds.Bottom < _logicalRenderSize.Height - 144)
+             {
+                 int hx = (int)((heroBounds.Left + heroBounds.Right) / 2);
+                 int hy = (int)heroBounds.Top - 15;
+                 npcHud.DrawWorldName(renderer, npcState.HeroName, hx, hy, new OpenConquer.Rendering.Sprites.SpriteColor(255, 255, 255, 255));
+             }
+-            foreach (GamePlayerSpawn10014 monster in npcState.Monsters.Values.Where(monster => monster.Life > 0 && !npcState.NpcDialogRequested).Take(64))
++            foreach (GamePlayerSpawn10014 monster in npcState.Monsters.Values.Where(monster => monster.Life > 0).Take(64))
+             {
+                 if (_remoteRolePresentation?.TryGetDrawnBounds(monster.EntityId, out RoleScreenBounds bounds) == true &&
+                     bounds.Bottom < _logicalRenderSize.Height - 144)
+@@ -483,8 +483,10 @@ internal sealed class ClientWorld : IClientWorld
+                     npcHud.DrawWorldName(renderer, WorldGameplayController.Name(monster), mx, (int)bounds.Top - 15, new OpenConquer.Rendering.Sprites.SpriteColor(90, 220, 90, 255));
+                 }
+             }
++            _npcView.DrawLabels(renderer, scene, npcHud, npcState, _logicalRenderSize.Height, _remoteRolePresentation);
++            npcHud.Draw(renderer, window, _frameMilliseconds);
+             _services.Draw(renderer, npcHud, npcState, _logicalRenderSize.Height, _frameMilliseconds);
+-            _npcView.Draw(renderer, scene, npcHud, npcState, _logicalRenderSize.Width, _logicalRenderSize.Height, _remoteRolePresentation);
++            _npcView.DrawDialog(renderer, npcHud, npcState, _logicalRenderSize.Width, _logicalRenderSize.Height);
+             if (_deathObserved)
+             {
+                 int cx = _logicalRenderSize.Width / 2, cy = _logicalRenderSize.Height / 2;
+@@ -499,6 +501,10 @@ internal sealed class ClientWorld : IClientWorld
+                 npcHud.DrawNpcText(renderer, npcState.CanReviveHere ? "Revive Here" : "Revive Here (locked)", cx + 60, cy + 12, centered: true);
+             }
+         }
++        else
++        {
++            _hud?.Draw(renderer, window, _frameMilliseconds);
++        }
+     }
+ 
+     public void HandlePointerMoved(PixelPoint point)
+@@ -530,14 +536,19 @@ internal sealed class ClientWorld : IClientWorld
+             }
+             return;
+         }
+-        // The original NPC panel overlays the HUD: route input to it first.
++        // Only the dialog's own hit rectangle consumes pointer input.
+         if (_inbound is { NpcDialogRequested: true } dialogState && _egress is { } dialogEgress)
+         {
+-            if (mapped)
++            if (mapped && _npcView.ContainsPanelPoint(dialogState, x, y))
+             {
+-                _npcView.TryClick(dialogState, dialogEgress, x, y);
++                hud.HandlePrimaryPointerPressed(false, x, y);
++                if (!jump && !turn)
++                {
++                    _npcView.TryClick(dialogState, dialogEgress, x, y);
++                }
++                return;
+             }
+-            return;
++            _npcView.ReleaseTextFocus();
+         }
+         if (!mapped && _services.DismissChatPopup())
+         {
+@@ -563,13 +574,8 @@ internal sealed class ClientWorld : IClientWorld
+             return;
+         }
+ 
+-        if (state.NpcDialogRequested || (!turn && !jump && _npcView.TryClick(state, egress, x, y)))
++        if (!turn && !jump && _npcView.TryClick(state, egress, x, y))
+         {
+-            if (state.NpcDialogRequested)
+-            {
+-                // Modal clicks are consumed by the dialog, never passed to ground movement.
+-                _npcView.TryClick(state, egress, x, y);
+-            }
+             _gameplay.Cancel();
+             egress.CancelQueuedGameplay();
+             _movement.Cancel("npc_interaction", _frameMilliseconds, egress);
+@@ -601,11 +607,11 @@ internal sealed class ClientWorld : IClientWorld
+ 
+     public void HandleSecondaryPointerPressed(PixelPoint point)
+     {
+-        if (_deathObserved || !IsPresentable || _renderer is not { } renderer || _scene is not { } scene || _inbound is not { } state || _egress is not { } egress || state.NpcDialogRequested || _services.IsModalPanelOpen || _services.ChatPopupOpen)
++        if (_deathObserved || !IsPresentable || _renderer is not { } renderer || _scene is not { } scene || _inbound is not { } state || _egress is not { } egress || _services.IsModalPanelOpen || _services.ChatPopupOpen)
+         {
+             return;
+         }
+-        if (renderer.Viewport.TryMapPointerToLogical(point.X, point.Y, out int x, out int y) && y < _logicalRenderSize.Height - 144 && _gameplay.Click(scene, state, x, y, cast: true))
++        if (renderer.Viewport.TryMapPointerToLogical(point.X, point.Y, out int x, out int y) && !_npcView.ContainsPanelPoint(state, x, y) && y < _logicalRenderSize.Height - 144 && _gameplay.Click(scene, state, x, y, cast: true))
+         {
+             _movement.Cancel("cast_intent", _frameMilliseconds, egress);
+             _npcView.CancelPending();
+@@ -626,8 +632,17 @@ internal sealed class ClientWorld : IClientWorld
+             }
+             return;
+         }
++        if (state.NpcDialogRequested && !key.IsRepeat && key.Key == DesktopKey.Escape)
++        {
++            _npcView.Close(state);
++            return;
++        }
++        if (state.NpcDialogRequested && (_npcView.HasTextFocus || !_services.IsOpen) && _npcView.Key(key, state, egress))
++        {
++            return;
++        }
+         bool wasOpen = _services.IsModalPanelOpen;
+-        if (!state.NpcDialogRequested && _services.Key(key, state, egress))
++        if (_services.Key(key, state, egress))
+         {
+             if (!wasOpen && _services.IsModalPanelOpen)
+             {
+@@ -635,10 +650,7 @@ internal sealed class ClientWorld : IClientWorld
+             }
+             return;
+         }
+-        if (state.NpcDialogRequested && _npcView.Key(key, state, egress))
+-        {
+-            return;
+-        }
++
+         if (key.IsRepeat || key.Modifiers != DesktopKeyModifiers.None)
+         {
+             return;
+@@ -649,10 +661,6 @@ internal sealed class ClientWorld : IClientWorld
+             CancelMovement();
+             return;
+         }
+-        if (state.NpcDialogRequested)
+-        {
+-            return;
+-        }
+         if (key.Key == DesktopKey.Tab)
+         {
+             _gameplay.SelectNextSkill(state);
+@@ -667,7 +675,7 @@ internal sealed class ClientWorld : IClientWorld
+ 
+     public void HandleTextEntered(char character)
+     {
+-        if (_inbound is { NpcDialogRequested: true })
++        if (_inbound is { NpcDialogRequested: true } && _npcView.HasTextFocus)
+         {
+             _npcView.Text(character);
+             return;
+@@ -696,9 +704,14 @@ internal sealed class ClientWorld : IClientWorld
+         }
+ 
+         bool mapped = renderer.Viewport.TryMapPointerToLogical(point.X, point.Y, out int x, out int y);
++        if (mapped && _inbound is { } dialogState && _npcView.ContainsPanelPoint(dialogState, x, y))
++        {
++            hud.HandlePrimaryPointerReleased(false, x, y);
++            return;
++        }
+         MainHudActionButtonId? activated = hud.HandlePrimaryPointerReleased(mapped, x, y);
+         if (activated == OpenConquer.Client.UI.Hud.ActionButtons.MainHudActionButtonId.Main3OrganiseBtn &&
+-            IsPresentable && _inbound is { NpcDialogRequested: false } state && _egress is { } egress &&
++            IsPresentable && _inbound is { } state && _egress is { } egress &&
+             !_services.IsModalPanelOpen && !_services.ChatPopupOpen)
+         {
+             CancelMovement();
+diff --git a/Source/src/OpenConquer.Client/World/NpcInteractionView.cs b/Source/src/OpenConquer.Client/World/NpcInteractionView.cs
+index 807712c..e50bc9e 100644
+--- a/Source/src/OpenConquer.Client/World/NpcInteractionView.cs
++++ b/Source/src/OpenConquer.Client/World/NpcInteractionView.cs
+@@ -24,16 +24,30 @@ internal sealed class NpcInteractionView(IClientContentSource content)
+     private const int ClanNameLimit = 15;
+     private GameNpcDialog2032? _nameEntry;
+     private string _clanName = "";
++    private bool _editFocused;
++    private int _editY;
++    internal bool HasTextFocus => _editFocused && _nameEntry is not null;
++    internal void ReleaseTextFocus() => _editFocused = false;
++
++    internal bool ContainsPanelPoint(WorldInboundState state, int x, int y) =>
++        state.NpcDialogRequested && x >= _panelX && x < _panelX + _panelWidth &&
++        y >= _panelY && y < _panelY + _panelHeight;
+     private int _page, _lastPage;
+     private const int LinesPerPage = 7;
+ 
+     internal void Draw(OpenGLRenderer renderer, WorldMapScene scene, WorldHudRuntime hud, WorldInboundState state, int width, int height, WorldRemoteRolePresentation? remote = null)
++    {
++        DrawLabels(renderer, scene, hud, state, height, remote);
++        DrawDialog(renderer, hud, state, width, height);
++    }
++
++    internal void DrawLabels(OpenGLRenderer renderer, WorldMapScene scene, WorldHudRuntime hud, WorldInboundState state, int height, WorldRemoteRolePresentation? remote)
+     {
+         _names ??= new NpcNameCatalog(content);
+         _labels.Clear();
+         foreach (GameNpcSpawn2030 npc in state.Npcs.Values.OrderBy(n => Math.Abs(state.X - n.X) + Math.Abs(state.Y - n.Y)).Take(64))
+         {
+-            if (state.NpcDialogRequested || !scene.TryProjectGroundTile(npc.X, npc.Y, out int x, out int y) || y >= height - 144)
++            if (!scene.TryProjectGroundTile(npc.X, npc.Y, out int x, out int y) || y >= height - 144)
+             {
+                 continue;
+             }
+@@ -53,8 +67,13 @@ internal sealed class NpcInteractionView(IClientContentSource content)
+                 _labels.Add((npc.EntityId, x - textWidth / 2 - 4, y - 20, x + textWidth / 2 + 4, y + 4));
+             }
+         }
++    }
++
++    internal void DrawDialog(OpenGLRenderer renderer, WorldHudRuntime hud, WorldInboundState state, int width, int height)
++    {
+         _choices.Clear();
+         _nameEntry = null;
++        _editY = -1;
+         if (!state.NpcDialogRequested)
+         {
+             return;
+@@ -134,6 +153,7 @@ internal sealed class NpcInteractionView(IClientContentSource content)
+             if (row.Edit is { } edit)
+             {
+                 _nameEntry = edit;
++                _editY = yLine;
+             }
+             yLine += 20;
+         }
+@@ -158,7 +178,7 @@ internal sealed class NpcInteractionView(IClientContentSource content)
+             _page = Math.Clamp(_page + (key.Key == DesktopKey.PageUp ? -1 : 1), 0, _lastPage);
+             return true;
+         }
+-        if (!state.NpcDialogRequested || !state.NpcDialogReady || _nameEntry is not { } entry)
++        if (!state.NpcDialogRequested || !state.NpcDialogReady || !HasTextFocus || _nameEntry is not { } entry)
+         {
+             return false;
+         }
+@@ -178,7 +198,7 @@ internal sealed class NpcInteractionView(IClientContentSource content)
+ 
+     internal void Text(char character)
+     {
+-        if (_nameEntry is { } entry && _clanName.Length < entry.InputLimit && character is > ' ' and <= '~')
++        if (HasTextFocus && _nameEntry is { } entry && _clanName.Length < entry.InputLimit && character is > ' ' and <= '~')
+         {
+             _clanName += character;
+         }
+@@ -186,7 +206,7 @@ internal sealed class NpcInteractionView(IClientContentSource content)
+ 
+     internal bool TryClick(WorldInboundState state, WorldFrameEgress egress, int x, int y)
+     {
+-        if (state.NpcDialogRequested && x >= _panelX && x < _panelX + _panelWidth && y >= _panelY && y < _panelY + _panelHeight)
++        if (ContainsPanelPoint(state, x, y))
+         {
+             if (x >= 512 && x < 532 && y >= 8 && y < 28)
+             {
+@@ -206,6 +226,12 @@ internal sealed class NpcInteractionView(IClientContentSource content)
+                     }
+                     return true;
+                 }
++                if (_nameEntry is not null && x >= 38 && x < 500 && y >= _editY && y < _editY + 20)
++                {
++                    _editFocused = true;
++                    return true;
++                }
++                ReleaseTextFocus();
+                 foreach ((byte Option, int Y) choice in _choices)
+                 {
+                     if (x >= 38 && x < 500 && y >= choice.Y && y < choice.Y + 20)
+@@ -233,8 +259,17 @@ internal sealed class NpcInteractionView(IClientContentSource content)
+                 continue;
+             }
+ 
+-            if (state.Npcs.ContainsKey(label.Entity) && !state.NpcDialogRequested)
++            if (state.Npcs.ContainsKey(label.Entity))
+             {
++                // Do not start a second request before the current uncorrelated reply completes.
++                if (state.NpcDialogRequested)
++                {
++                    if (!state.NpcDialogReady || label.Entity == _selected)
++                    {
++                        return true;
++                    }
++                    Close(state);
++                }
+                 _pendingNpc = label.Entity;
+             }
+             return true;
+@@ -269,6 +304,7 @@ internal sealed class NpcInteractionView(IClientContentSource content)
+     {
+         _nameEntry = null;
+         _clanName = "";
++        _editFocused = true;
+         state.NpcDialog.Clear();
+         state.NpcDialogReady = false;
+         state.NpcDialogRequested = true;
+@@ -280,6 +316,7 @@ internal sealed class NpcInteractionView(IClientContentSource content)
+     {
+         _nameEntry = null;
+         _clanName = "";
++        _editFocused = false;
+         CancelPending();
+         state.NpcDialog.Clear();
+         state.NpcDialogReady = false;
+diff --git a/Source/src/OpenConquer.Client/World/WorldGameplayController.cs b/Source/src/OpenConquer.Client/World/WorldGameplayController.cs
+index fa706ef..7bc2d3e 100644
+--- a/Source/src/OpenConquer.Client/World/WorldGameplayController.cs
++++ b/Source/src/OpenConquer.Client/World/WorldGameplayController.cs
+@@ -11,9 +11,6 @@ internal sealed class WorldGameplayController
+     private (int X, int Y, uint Target, ushort Skill, ushort Pose)? _pending;
+     private ushort _selectedSkill;
+ 
+-    internal string Selection(WorldInboundState state) => state.LearnedSkills.TryGetValue(_selectedSkill, out GameLearnedSkill skill)
+-        ? FormattableString.Invariant($"Skill {skill.Id} Lv {skill.Level} (Tab / right click)")
+-        : "Tab: select learned skill";
+ 
+     internal void SelectNextSkill(WorldInboundState state)
+     {
+@@ -64,7 +61,7 @@ internal sealed class WorldGameplayController
+         {
+             return;
+         }
+-        if (state.HeroAttributes.CurrentLife == 0 || state.NpcDialogRequested)
++        if (state.HeroAttributes.CurrentLife == 0)
+         {
+             Cancel();
+             return;
+diff --git a/Source/src/OpenConquer.Client/World/WorldHeroModel.cs b/Source/src/OpenConquer.Client/World/WorldHeroModel.cs
+index d103ef1..6940e16 100644
+--- a/Source/src/OpenConquer.Client/World/WorldHeroModel.cs
++++ b/Source/src/OpenConquer.Client/World/WorldHeroModel.cs
+@@ -12,7 +12,7 @@ internal sealed class WorldHeroModel
+ 
+     private readonly WorldHeroGaugeFollowers _followers = new();
+     private readonly ItemStatCatalog _itemStats;
+-    private readonly ulong _mapFlags;
++    private ulong _mapFlags;
+     private readonly bool _hasTransformLookSource;
+ 
+     internal WorldHeroModel(WorldHeroAttributes attributes, ItemStatCatalog itemStats, ulong mapFlags, bool hasTransformLookSource)
+@@ -30,6 +30,8 @@ internal sealed class WorldHeroModel
+         private set;
+     }
+ 
++    internal void UpdateMapFlags(ulong flags) => _mapFlags = flags;
++
+     internal WorldHeroEquipment Equipment { get; } = new();
+ 
+     internal uint EquipmentRevision
+diff --git a/Source/src/OpenConquer.Client/World/WorldInboundState.cs b/Source/src/OpenConquer.Client/World/WorldInboundState.cs
+index 9bbf937..3721c56 100644
+--- a/Source/src/OpenConquer.Client/World/WorldInboundState.cs
++++ b/Source/src/OpenConquer.Client/World/WorldInboundState.cs
+@@ -27,6 +27,7 @@ internal sealed class WorldInboundState : IGameWorldPacketHandler
+         ArgumentNullException.ThrowIfNull(world);
+         _heroId = world.Character.EntityId;
+         MapId = world.MapId;
++        MapDataId = world.MapDataId;
+         HeroPackedAppearance = world.Character.PackedAppearance;
+         ReviveMapFlags = world.MapFlags;
+         HeroName = System.Text.Encoding.Latin1.GetString(world.Character.PlayerNameBytes.Span);
+@@ -66,6 +67,10 @@ internal sealed class WorldInboundState : IGameWorldPacketHandler
+     {
+         get; private set;
+     }
++    internal uint MapDataId
++    {
++        get;
++    }
+     internal bool MapChanged
+     {
+         get; private set;
+@@ -136,7 +141,7 @@ internal sealed class WorldInboundState : IGameWorldPacketHandler
+     }
+     internal ulong ReviveMapFlags
+     {
+-        get;
++        get; private set;
+     }
+     internal bool IsGhost => HeroPackedAppearance / 10_000_000 is 98 or 99;
+     internal bool CanReviveHere => (HeroAttributes.StatusLow & (1UL << 33)) != 0 &&
+@@ -474,6 +479,23 @@ internal sealed class WorldInboundState : IGameWorldPacketHandler
+         return false;
+     }
+ 
++    bool IGameWorldPacketHandler.HandleMapInfo(GameMapInfo1110 map)
++    {
++        if (map.MapId == 0 || map.MapDataId == 0)
++        {
++            return false;
++        }
++        if (map.MapId != MapId || map.MapDataId != MapDataId)
++        {
++            // Existing world lifecycle requires a fresh entry for a different document.
++            MapChanged = true;
++            return true;
++        }
++        ReviveMapFlags = map.MapFlags;
++        Hero.UpdateMapFlags(map.MapFlags);
++        return false;
++    }
++
+     bool IGameWorldPacketHandler.HandleNpc(GameNpcSpawn2030 npc)
+     {
+         if (Npcs.Count < WorldRemoteRoles.MaximumTrackedRoles || Npcs.ContainsKey(npc.EntityId))
+diff --git a/Source/src/OpenConquer.Client/World/WorldServicesView.cs b/Source/src/OpenConquer.Client/World/WorldServicesView.cs
+index 4dd500d..4c995f9 100644
+--- a/Source/src/OpenConquer.Client/World/WorldServicesView.cs
++++ b/Source/src/OpenConquer.Client/World/WorldServicesView.cs
+@@ -367,7 +367,7 @@ internal sealed class WorldServicesView
+ 
+     internal bool ClickChat(WorldInboundState state, WorldFrameEgress egress, int x, int y, int height, bool artwork, bool emotions)
+     {
+-        if (!artwork || state.NpcDialogRequested || IsModalPanelOpen)
++        if (!artwork || IsModalPanelOpen)
+         {
+             return DismissChatPopup();
+         }
+@@ -541,7 +541,7 @@ internal sealed class WorldServicesView
+     {
+         if (_panel == Panel.Family)
+         {
+-            if (!state.NpcDialogRequested && state.HeroAttributes.CurrentLife > 0)
++            if (state.HeroAttributes.CurrentLife > 0)
+             {
+                 if (_familyView.Click(state, egress, x, y))
+                 {
+@@ -556,7 +556,7 @@ internal sealed class WorldServicesView
+         {
+             return false;
+         }
+-        if (_panel != Panel.None && x >= 24 && x < 390 && !state.NpcDialogRequested && state.HeroAttributes.CurrentLife > 0 && movement.CanStartInteraction(state))
++        if (_panel != Panel.None && x >= 24 && x < 390 && state.HeroAttributes.CurrentLife > 0 && movement.CanStartInteraction(state))
+         {
+             foreach ((uint id, uint parameter, uint action, int rowY) in _rows)
+             {
+diff --git a/Source/src/OpenConquer.Networking/Game/Login/GameWorldEntryBootstrap.cs b/Source/src/OpenConquer.Networking/Game/Login/GameWorldEntryBootstrap.cs
+index ac3983c..6d665e6 100644
+--- a/Source/src/OpenConquer.Networking/Game/Login/GameWorldEntryBootstrap.cs
++++ b/Source/src/OpenConquer.Networking/Game/Login/GameWorldEntryBootstrap.cs
+@@ -59,7 +59,7 @@ internal static class GameWorldEntryBootstrap
+ 
+             // CMsgUserInfo__Process sends 74 (0x764873), then 1151 subtype 2 for body digit 2 (0x7648DB).
+             await SendActionAsync(GameWorldAction10010.EnterMap, hero).ConfigureAwait(false);
+-            if (GameFlowerRankRequest1151.IsSentAfterEnterMap(character.PackedAppearance))
++            if (!session.IsAlbetrosLogin && GameFlowerRankRequest1151.IsSentAfterEnterMap(character.PackedAppearance))
+             {
+                 await session.SendWorldEntryFlowerRankAsync(s_timeout, operation).ConfigureAwait(false);
+             }
+diff --git a/Source/src/OpenConquer.Networking/Game/World/GameWorldPacketDispatcher.cs b/Source/src/OpenConquer.Networking/Game/World/GameWorldPacketDispatcher.cs
+index c8fad49..b1cec07 100644
+--- a/Source/src/OpenConquer.Networking/Game/World/GameWorldPacketDispatcher.cs
++++ b/Source/src/OpenConquer.Networking/Game/World/GameWorldPacketDispatcher.cs
+@@ -20,6 +20,8 @@ internal interface IGameWorldPacketHandler
+ 
+     bool HandleWeather(GameWeather1016 weather);
+ 
++    bool HandleMapInfo(GameMapInfo1110 map) => HandleUnknown(GameMapInfo1110.PacketType);
++
+     bool HandleNpc(GameNpcSpawn2030 npc) => HandleUnknown(2030);
+     bool HandleNpcDialog(GameNpcDialog2032 dialog) => HandleUnknown(2032);
+     bool HandleCombat(GameCombatEvent combat) => HandleUnknown(1022);
+@@ -60,6 +62,7 @@ internal static class GameWorldPacketDispatcher
+             GameItem1009.PacketType => handler.HandleItem(GameItem1009.Read(message)),
+             GameUserAttrib10017.PacketType => handler.HandleAttributes(GameUserAttrib10017.Read(message)),
+             GameWeather1016.PacketType => handler.HandleWeather(GameWeather1016.Read(message)),
++            GameMapInfo1110.PacketType => packet.Length == 20 && GameMapInfo1110.TryRead(packet, out GameMapInfo1110 map) && handler.HandleMapInfo(map),
+             1004 => GameWorldServicesPackets.TryReadChat(message, out GameWorldChat chat) && handler.HandleChat(chat),
+             1025 => GameWorldServicesPackets.TryReadProficiency(message, out GameWeaponProficiency proficiency) && handler.HandleProficiency(proficiency),
+             1022 => GameCombatPackets.TryReadInteraction(message, out GameCombatEvent combat) && handler.HandleCombat(combat),

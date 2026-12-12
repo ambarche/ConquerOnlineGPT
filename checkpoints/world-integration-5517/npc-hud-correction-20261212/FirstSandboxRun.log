@@ -1,0 +1,24 @@
+2026-12-12T18:11:22.8789179Z PASS sandbox has no non-loopback IPv4 addresses
+2026-12-12T18:11:26.1899328Z PASS corrected guest server and script input pins
+2026-12-12T18:11:26.2051269Z PASS guest readiness starts from fresh owner log
+2026-12-12T18:11:32.5478798Z PASS exact offline snapshot restored in sandbox
+2026-12-12T18:11:33.2420013Z PASS reviewed character schema adoption (Language, Donation)
+2026-12-12T18:11:33.6684948Z PASS isolated transactional Friend schema adoption
+2026-12-12T18:11:34.7356038Z PASS Family schema compatibility preflight
+2026-12-12T18:11:35.1775674Z PASS pre-adoption backup SHA256=1E134E47A8EEAFCBD68D404ED9443CFD89C818789A7C73D68178DC1C5545B883
+2026-12-12T18:11:36.4362034Z PASS adopted compatible InnoDB Family tables in albetros_recovery_task02_20261129
+2026-12-12T18:11:36.8305353Z PASS sandbox-only seeded Family roster
+2026-12-12T18:11:36.8305353Z PASS sandbox-only account provisioning and ClanOfficer binding
+2026-12-12T18:11:50.8681088Z PASS pinned launcher reports authenticated isolated database and PID-owned Game/Login listeners
+2026-12-12T18:11:52.5950558Z PASS network-disabled guest
+2026-12-12T18:11:52.6276072Z GRAPHICAL FAIL InvalidOperationException: Missing embedded authority
+2026-12-12T18:11:52.7541090Z FAIL Authenticated chat probe exited 1.
+At C:\ChatInput\ChatSandboxGuest.ps1:238 char:36
++ ... ODE -ne 0) { throw "Authenticated chat probe exited $LASTEXITCODE." }
++                  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : OperationStopped: (Authenticated chat probe exited 1.:String) [], RuntimeException
+    + FullyQualifiedErrorId : Authenticated chat probe exited 1.
+2026-12-12T18:11:52.9085930Z Stop request: LOCAL_STOP_REQUESTED; check launcher log for GAME_GRACEFUL_STOP_CONFIRMED.
+2026-12-12T18:11:52.9925925Z Realm stop receipt: request=0 exited=True ownerCode=0 freshReceipts=1 listeners=0
+2026-12-12T18:11:52.9925925Z PASS reviewed realm graceful shutdown
+2026-12-12T18:11:55.0949376Z SANDBOX_EXIT=1
