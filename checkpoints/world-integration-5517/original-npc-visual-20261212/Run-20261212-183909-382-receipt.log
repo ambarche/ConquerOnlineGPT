@@ -1,0 +1,39 @@
+2026-12-12T17:39:21.8778545Z PASS sandbox has no non-loopback IPv4 addresses
+2026-12-12T17:39:33.5354689Z PASS guest readiness starts from fresh owner log
+2026-12-12T17:39:39.8652047Z PASS exact offline snapshot restored in sandbox
+2026-12-12T17:39:40.5293134Z PASS reviewed character schema adoption (Language, Donation)
+2026-12-12T17:39:40.9398215Z PASS isolated transactional Friend schema adoption
+2026-12-12T17:39:42.0151049Z PASS Family schema compatibility preflight
+2026-12-12T17:39:42.4471155Z PASS pre-adoption backup SHA256=00571F0E515A1318A52770D37040A1429C5CA77CFEE1B7BE88533BB140819969
+2026-12-12T17:39:43.6587869Z PASS adopted compatible InnoDB Family tables in albetros_recovery_task02_20261129
+2026-12-12T17:39:44.0538099Z PASS sandbox-only seeded Family roster
+2026-12-12T17:39:44.0538099Z PASS sandbox-only account provisioning and ClanOfficer binding
+2026-12-12T17:39:57.5611505Z PASS pinned launcher reports authenticated isolated database and PID-owned Game/Login listeners
+2026-12-12T17:39:59.5223745Z PASS network-disabled guest
+2026-12-12T17:39:59.8696435Z PASS signed realm selected
+2026-12-12T17:39:59.8696435Z PASS login opening completed
+2026-12-12T17:39:59.8853563Z PASS sandbox identity selected
+2026-12-12T17:39:59.9867436Z PASS actual login UI submits fixture
+2026-12-12T17:40:01.0888500Z PASS authenticated world admitted
+2026-12-12T17:40:01.0888500Z PASS Twin City fixture identity
+2026-12-12T17:40:01.1204439Z PASS all original Family assets decoded
+2026-12-12T17:40:01.1204439Z PASS original NPC artwork decoded from embedded pinned assets
+2026-12-12T17:40:01.1204439Z PASS original GUI.ini and GUI800X600.ini geometry
+2026-12-12T17:40:01.1204439Z PASS action 21 explicitly refused; reference handler empty
+2026-12-12T17:40:02.5496301Z PASS real GL context initialized
+2026-12-12T17:40:04.8621703Z PASS real NPC identity resolved from original table
+2026-12-12T17:40:04.8621703Z PASS numeric placeholder replaced by original NPC name
+2026-12-12T17:40:04.8621703Z PASS NPC projected from actual skinned vertices
+2026-12-12T17:40:04.8621703Z PASS NPC original idle animation frames available
+2026-12-12T17:40:04.8671752Z PASS hero model bounds and server character name
+2026-12-12T17:40:04.8671752Z PASS actual server monster model drawn
+2026-12-12T17:40:04.8828421Z PASS NPC contributes visible pixels to actual map framebuffer
+2026-12-12T17:40:04.8828421Z PASS monster contributes visible pixels to actual map framebuffer
+2026-12-12T17:40:04.8828421Z WORLD_VISUAL_DELTA npc=194 monster=4044
+2026-12-12T17:40:05.0722902Z PASS NPC model click receives real server dialogue
+2026-12-12T17:40:05.2133543Z PASS original NPC close control
+2026-12-12T17:40:05.2369098Z PASS authenticated graphical scenario completed
+2026-12-12T17:40:05.2421159Z NPC VISUAL GRAPHICAL TOTAL 22 PASS
+2026-12-12T17:40:05.6742376Z Realm stop receipt: request=0 exited=True ownerCode=0 freshReceipts=1 listeners=0
+2026-12-12T17:40:05.6742376Z PASS reviewed realm graceful shutdown
+2026-12-12T17:40:08.7991605Z SANDBOX_EXIT=0

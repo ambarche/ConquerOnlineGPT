@@ -1,0 +1,6 @@
+PASS NPC 262 WhsGuardian: geometry=1 texture=128x128 frames=20
+PASS NPC 461 Felix: geometry=1 texture=128x128 frames=20
+PASS NPC 935 ClanOfficer: geometry=1 texture=128x128 frames=20
+PASS NPC 532 CarpenterZhao: geometry=1 texture=128x128 frames=20
+PASS NPC 22 Blacksmith: geometry=1 texture=128x128 frames=20
+PASS NPC 26 ArenaGuard: geometry=1 texture=128x128 frames=20

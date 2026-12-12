@@ -1,0 +1,598 @@
+diff --git a/Source/src/OpenConquer.Client/World/WorldRoleAssetReader.cs b/Source/src/OpenConquer.Client/World/WorldRoleAssetReader.cs
+index b1f663e..c18bf2e 100644
+--- a/Source/src/OpenConquer.Client/World/WorldRoleAssetReader.cs
++++ b/Source/src/OpenConquer.Client/World/WorldRoleAssetReader.cs
+@@ -9,23 +9,36 @@ internal sealed class WorldRoleAssetReader(IClientContentSource source, ClientDi
+     private readonly Lock _sync = new();
+     private C3RoleCatalog? _catalog;
+ 
+-    internal WorldRoleAssets? Load(uint packedAppearance, WorldRoleSources sources, CancellationToken token)
++    internal WorldRoleAssets? Load(uint packedAppearance, WorldRoleSources sources, CancellationToken token) =>
++    Load(packedAppearance, sources, 0, token);
++
++    internal WorldRoleAssets? Load(uint packedAppearance, WorldRoleSources sources, uint npcType, CancellationToken token)
+     {
+         lock (_sync)
+         {
+             token.ThrowIfCancellationRequested();
+-            if (_catalog is not null)
++            if (_catalog is null)
+             {
+-                return WorldRoleAssets.Load(source, _catalog, packedAppearance, sources, diagnostics, token);
++                if (!source.TryOpenRead("ini/c3.wdb", ContentLookupMode.LooseOnly, out Stream? probe))
++                {
++                    return null;
++                }
++                probe.Dispose();
++                _catalog = C3RoleCatalog.Load(source);
+             }
+ 
+-            if (!source.TryOpenRead("ini/c3.wdb", ContentLookupMode.LooseOnly, out Stream? probe))
++            if (npcType != 0)
+             {
+-                return null;
++                if (OriginalNpcVisual5517.Find(npcType) is not { } visual)
++                {
++                    return null;
++                }
++
++                WorldRolePartAssets body = WorldRolePartAssets.Load(source, _catalog, visual.Part, token, visual.Mesh);
++                return new WorldRoleAssets(body, null, null, [], null, [], null);
+             }
+ 
+-            probe.Dispose();
+-            _catalog = C3RoleCatalog.Load(source);
++
+ 
+             return WorldRoleAssets.Load(source, _catalog, packedAppearance, sources, diagnostics, token);
+         }
+diff --git a/Source/src/OpenConquer.Client/World/WorldRemoteRolePresentation.cs b/Source/src/OpenConquer.Client/World/WorldRemoteRolePresentation.cs
+index 229cdc9..05ed1b4 100644
+--- a/Source/src/OpenConquer.Client/World/WorldRemoteRolePresentation.cs
++++ b/Source/src/OpenConquer.Client/World/WorldRemoteRolePresentation.cs
+@@ -5,7 +5,7 @@ using OpenConquer.Rendering.OpenGL;
+ 
+ namespace OpenConquer.Client.World;
+ 
+-internal readonly record struct WorldRoleAppearance(uint BodyFamily, WorldRoleSources Sources)
++internal readonly record struct WorldRoleAppearance(uint BodyFamily, WorldRoleSources Sources, uint NpcType = 0)
+ {
+     internal static WorldRoleAppearance From(GamePlayerSpawn10014 player)
+     {
+@@ -29,6 +29,9 @@ internal sealed class WorldRemoteRolePresentation(Func<WorldRoleAppearance, Canc
+     private readonly CancellationTokenSource _stop = new();
+     private readonly Dictionary<WorldRoleAppearance, WorldRoleRenderer> _renderers = [];
+     private readonly HashSet<WorldRoleAppearance> _failures = [];
++    private readonly Dictionary<uint, OpenConquer.Rendering.World.RoleScreenBounds> _drawn = [];
++    internal void BeginFrame() => _drawn.Clear();
++    internal bool TryGetDrawnBounds(uint id, out OpenConquer.Rendering.World.RoleScreenBounds bounds) => _drawn.TryGetValue(id, out bounds);
+     private Dictionary<uint, WorldRoleAppearance> _roles = [];
+     private List<WorldRoleAppearance> _priority = [];
+     private Task<WorldRoleAssets?>? _pending;
+@@ -36,31 +39,34 @@ internal sealed class WorldRemoteRolePresentation(Func<WorldRoleAppearance, Canc
+     private WorldRoleAppearance _pendingKey;
+     private Task? _disposeTask;
+     private int _revision = int.MinValue;
++    private int _npcRevision = int.MinValue;
+     private int _heroX = int.MinValue;
+     private int _heroY = int.MinValue;
+ 
+     internal WorldRemoteRolePresentation(WorldRoleAssetReader reader, ClientDiagnostics diagnostics)
+-        : this((appearance, token) => reader.Load(appearance.BodyFamily, appearance.Sources, token), diagnostics)
++        : this((appearance, token) => reader.Load(appearance.BodyFamily, appearance.Sources, appearance.NpcType, token), diagnostics)
+     {
+     }
+ 
+     internal int SelectedRoleCount => _roles.Count;
+     internal int LoadedAppearanceCount => _renderers.Count;
++    internal bool HasRenderer(uint entityId) => _roles.TryGetValue(entityId, out WorldRoleAppearance key) && _renderers.ContainsKey(key);
+ 
+     internal bool Includes(uint entityId)
+     {
+         return _roles.ContainsKey(entityId);
+     }
+ 
+-    internal void Synchronize(WorldRemoteRoles roles, int heroX, int heroY)
++    internal void Synchronize(WorldRemoteRoles roles, int heroX, int heroY, IEnumerable<GameNpcSpawn2030>? npcs = null, int npcRevision = 0)
+     {
+         ObjectDisposedException.ThrowIf(_disposeTask is not null, this);
+-        if (_revision == roles.Revision && _heroX == heroX && _heroY == heroY)
++        if (_revision == roles.Revision && _npcRevision == npcRevision && _heroX == heroX && _heroY == heroY)
+         {
+             return;
+         }
+ 
+         _revision = roles.Revision;
++        _npcRevision = npcRevision;
+         _heroX = heroX;
+         _heroY = heroY;
+ 
+@@ -96,6 +102,25 @@ internal sealed class WorldRemoteRolePresentation(Func<WorldRoleAppearance, Canc
+             identities.Add(player.EntityId, appearance);
+         }
+ 
++        foreach (GameNpcSpawn2030 npc in (npcs ?? []).OrderBy(n => Math.Abs(n.X - heroX) + Math.Abs(n.Y - heroY)))
++        {
++            uint type = (uint)npc.Mesh / 10;
++            if (OriginalNpcVisual5517.Find(type) is null || identities.ContainsKey(npc.EntityId))
++            {
++                continue;
++            }
++            WorldRoleAppearance appearance = new(0, default, type);
++            if (!chosen.Contains(appearance) && chosen.Count >= MaximumPreparedAppearances)
++            {
++                continue;
++            }
++            if (chosen.Add(appearance))
++            {
++                priority.Add(appearance);
++            }
++            identities.Add(npc.EntityId, appearance);
++        }
++
+         _roles = identities;
+         _priority = priority;
+         _failures.RemoveWhere(key => !chosen.Contains(key));
+@@ -211,6 +236,7 @@ internal sealed class WorldRemoteRolePresentation(Func<WorldRoleAppearance, Canc
+             if (playback.TryGetFrame(parts.GetActionFrameCount(action), out int frame))
+             {
+                 parts.Draw(renderer, main, shadow, action, frame);
++                RecordDrawn();
+                 return;
+             }
+         }
+@@ -218,10 +244,20 @@ internal sealed class WorldRemoteRolePresentation(Func<WorldRoleAppearance, Canc
+         if (playback is not null && playback.Action == 0)
+         {
+             parts.Draw(renderer, main, shadow, playback.StandbyAction == WorldRolePlayback.Standby ? (ushort)0 : playback.StandbyAction, playback.StandbyFrame);
++            RecordDrawn();
+             return;
+         }
+ 
+         parts.Draw(renderer, main, shadow, milliseconds);
++        RecordDrawn();
++
++        void RecordDrawn()
++        {
++            if (parts.LastScreenBounds is { } bounds)
++            {
++                _drawn[entityId] = bounds;
++            }
++        }
+     }
+ 
+     internal void ReleaseGraphics()
+diff --git a/Source/src/OpenConquer.Client/World/WorldInboundState.cs b/Source/src/OpenConquer.Client/World/WorldInboundState.cs
+index 2504472..9bbf937 100644
+--- a/Source/src/OpenConquer.Client/World/WorldInboundState.cs
++++ b/Source/src/OpenConquer.Client/World/WorldInboundState.cs
+@@ -111,6 +111,10 @@ internal sealed class WorldInboundState : IGameWorldPacketHandler
+     }
+     internal WorldRemoteRoles RemoteRoles { get; } = new();
+     internal Dictionary<uint, GameNpcSpawn2030> Npcs { get; } = new();
++    internal int NpcRevision
++    {
++        get; private set;
++    }
+     internal List<GameNpcDialog2032> NpcDialog { get; } = new();
+     internal bool NpcDialogReady
+     {
+@@ -193,7 +197,10 @@ internal sealed class WorldInboundState : IGameWorldPacketHandler
+         }
+         foreach (uint id in Npcs.Where(pair => Math.Abs(X - pair.Value.X) > 18 || Math.Abs(Y - pair.Value.Y) > 18).Select(pair => pair.Key).ToArray())
+         {
+-            Npcs.Remove(id);
++            if (Npcs.Remove(id))
++            {
++                NpcRevision++;
++            }
+         }
+     }
+ 
+@@ -322,7 +329,10 @@ internal sealed class WorldInboundState : IGameWorldPacketHandler
+                     }
+ 
+                     RemoteRoles.Remove(action.EntityId);
+-                    Npcs.Remove(action.EntityId);
++                    if (Npcs.Remove(action.EntityId))
++                    {
++                        NpcRevision++;
++                    }
+                     Monsters.Remove(action.EntityId);
+                     _requestedPeers.Remove(action.EntityId);
+ 
+@@ -468,7 +478,11 @@ internal sealed class WorldInboundState : IGameWorldPacketHandler
+     {
+         if (Npcs.Count < WorldRemoteRoles.MaximumTrackedRoles || Npcs.ContainsKey(npc.EntityId))
+         {
+-            Npcs[npc.EntityId] = npc;
++            if (!Npcs.TryGetValue(npc.EntityId, out GameNpcSpawn2030? previous) || previous != npc)
++            {
++                Npcs[npc.EntityId] = npc;
++                NpcRevision++;
++            }
+             Console.Error.WriteLine(FormattableString.Invariant($"CCE_NPC spawn id={npc.EntityId} script={npc.ScriptId} mesh={npc.Mesh} x={npc.X} y={npc.Y}"));
+         }
+         return false;
+diff --git a/Source/src/OpenConquer.Client/World/ClientWorld.cs b/Source/src/OpenConquer.Client/World/ClientWorld.cs
+index 8cea5ed..e72dca9 100644
+--- a/Source/src/OpenConquer.Client/World/ClientWorld.cs
++++ b/Source/src/OpenConquer.Client/World/ClientWorld.cs
+@@ -433,7 +433,7 @@ internal sealed class ClientWorld : IClientWorld
+         {
+             if (_roleSources.HasValue && _remoteRolePresentation is { } remote)
+             {
+-                remote.Synchronize(state.RemoteRoles, state.X, state.Y);
++                remote.Synchronize(state.RemoteRoles, state.X, state.Y, state.Npcs.Values, state.NpcRevision);
+                 remote.Prepare(device);
+             }
+         }
+@@ -456,6 +456,7 @@ internal sealed class ClientWorld : IClientWorld
+             return;
+         }
+ 
++        _remoteRolePresentation?.BeginFrame();
+         scene.Draw(textures, renderer, _role is null ? null : _drawRole, _drawRemoteRole);
+         if (_hud is { } hud && _inbound is { } state && _levelExperience is { } experienceTable && _entry is { Character.TransformLookSourceId: 0 })
+         {
+@@ -467,15 +468,23 @@ internal sealed class ClientWorld : IClientWorld
+         _hud?.Draw(renderer, window, _frameMilliseconds);
+         if (_hud is { } npcHud && _inbound is { } npcState)
+         {
++            if (!npcState.NpcDialogRequested && _role?.LastScreenBounds is { } heroBounds)
++            {
++                int hx = (int)((heroBounds.Left + heroBounds.Right) / 2);
++                int hy = (int)heroBounds.Top - 15;
++                npcHud.DrawWorldName(renderer, npcState.HeroName, hx, hy, new OpenConquer.Rendering.Sprites.SpriteColor(255, 255, 255, 255));
++            }
+             foreach (GamePlayerSpawn10014 monster in npcState.Monsters.Values.Where(monster => monster.Life > 0 && !npcState.NpcDialogRequested).Take(64))
+             {
+-                if (scene.TryProjectGroundTile(monster.X, monster.Y, out int mx, out int my) && my < _logicalRenderSize.Height - 144)
++                if (_remoteRolePresentation?.TryGetDrawnBounds(monster.EntityId, out RoleScreenBounds bounds) == true &&
++                    bounds.Bottom < _logicalRenderSize.Height - 144)
+                 {
+-                    npcHud.DrawNpcText(renderer, WorldGameplayController.Name(monster), mx, my - 18, centered: true);
++                    int mx = (int)((bounds.Left + bounds.Right) / 2);
++                    npcHud.DrawWorldName(renderer, WorldGameplayController.Name(monster), mx, (int)bounds.Top - 15, new OpenConquer.Rendering.Sprites.SpriteColor(90, 220, 90, 255));
+                 }
+             }
+             _services.Draw(renderer, npcHud, npcState, _logicalRenderSize.Height, _frameMilliseconds);
+-            _npcView.Draw(renderer, scene, npcHud, npcState, _logicalRenderSize.Width, _logicalRenderSize.Height);
++            _npcView.Draw(renderer, scene, npcHud, npcState, _logicalRenderSize.Width, _logicalRenderSize.Height, _remoteRolePresentation);
+             if (_deathObserved)
+             {
+                 int cx = _logicalRenderSize.Width / 2, cy = _logicalRenderSize.Height / 2;
+@@ -959,7 +968,10 @@ internal sealed class ClientWorld : IClientWorld
+     private static void SynchronizeSceneRoles(WorldMapScene scene, WorldInboundState state)
+     {
+         scene.SetRemoteRoles(state.RemoteRoles.Revision, state.RemoteRoles.Placements.Select(static role =>
+-            new WorldSceneRole(role.EntityId, role.Playback.DepthTile.X, role.Playback.DepthTile.Y, role.Playback.Direction)));
++            new WorldSceneRole(role.EntityId, role.Playback.DepthTile.X, role.Playback.DepthTile.Y, role.Playback.Direction))
++            .Concat(state.Npcs.Values.Where(npc => !state.RemoteRoles.Contains(npc.EntityId) &&
++                OriginalNpcVisual5517.Find((uint)npc.Mesh / 10) is not null)
++                .Select(npc => new WorldSceneRole(npc.EntityId, npc.X, npc.Y, 0))), state.NpcRevision);
+         scene.SetRemoteRolePositions(state.RemoteRoles.Placements.Select(role =>
+         {
+             (int x, int y, float rotation, float elevation) = role.Playback.GetPose(scene.JumpArcHeight, (worldX, worldY) => scene.TryGetAdjustedElevation(worldX, worldY, out int adjusted) ? adjusted : 0);
+diff --git a/Source/src/OpenConquer.Client/World/NpcInteractionView.cs b/Source/src/OpenConquer.Client/World/NpcInteractionView.cs
+index e0c6810..807712c 100644
+--- a/Source/src/OpenConquer.Client/World/NpcInteractionView.cs
++++ b/Source/src/OpenConquer.Client/World/NpcInteractionView.cs
+@@ -12,7 +12,7 @@ namespace OpenConquer.Client.World;
+ internal sealed class NpcInteractionView(IClientContentSource content)
+ {
+     private NpcNameCatalog? _names;
+-    private readonly List<(uint Entity, int X, int Y, int Width)> _labels = [];
++    private readonly List<(uint Entity, int Left, int Top, int Right, int Bottom)> _labels = [];
+     private readonly List<(byte Option, int Y)> _choices = [];
+     private int _panelX, _panelY, _panelWidth, _panelHeight;
+     private uint _selected;
+@@ -27,7 +27,7 @@ internal sealed class NpcInteractionView(IClientContentSource content)
+     private int _page, _lastPage;
+     private const int LinesPerPage = 7;
+ 
+-    internal void Draw(OpenGLRenderer renderer, WorldMapScene scene, WorldHudRuntime hud, WorldInboundState state, int width, int height)
++    internal void Draw(OpenGLRenderer renderer, WorldMapScene scene, WorldHudRuntime hud, WorldInboundState state, int width, int height, WorldRemoteRolePresentation? remote = null)
+     {
+         _names ??= new NpcNameCatalog(content);
+         _labels.Clear();
+@@ -39,8 +39,19 @@ internal sealed class NpcInteractionView(IClientContentSource content)
+             }
+ 
+             string name = Name(npc);
+-            int textWidth = hud.DrawNpcText(renderer, name, x, y - 18, centered: true);
+-            _labels.Add((npc.EntityId, x, y - 18, textWidth + 12));
++            if (remote?.TryGetDrawnBounds(npc.EntityId, out RoleScreenBounds bounds) == true)
++            {
++                int center = (int)((bounds.Left + bounds.Right) / 2);
++                int top = (int)bounds.Top - 15;
++                int textWidth = name.Length == 0 ? 0 : hud.DrawWorldName(renderer, name, center, top, new SpriteColor(255, 216, 80, 255));
++                _labels.Add((npc.EntityId, Math.Min((int)bounds.Left, center - textWidth / 2), top,
++                    Math.Max((int)bounds.Right, center + textWidth / 2), (int)bounds.Bottom));
++            }
++            else if (name.Length > 0)
++            {
++                int textWidth = hud.DrawWorldName(renderer, name, x, y - 18, new SpriteColor(255, 216, 80, 255));
++                _labels.Add((npc.EntityId, x - textWidth / 2 - 4, y - 20, x + textWidth / 2 + 4, y + 4));
++            }
+         }
+         _choices.Clear();
+         _nameEntry = null;
+@@ -215,9 +226,9 @@ internal sealed class NpcInteractionView(IClientContentSource content)
+ 
+             return true;
+         }
+-        foreach ((uint Entity, int X, int Y, int Width) label in _labels)
++        foreach ((uint Entity, int Left, int Top, int Right, int Bottom) label in _labels)
+         {
+-            if (Math.Abs(x - label.X) > label.Width / 2 || y < label.Y - 4 || y > label.Y + 22)
++            if (x < label.Left || x > label.Right || y < label.Top || y > label.Bottom)
+             {
+                 continue;
+             }
+@@ -253,7 +264,7 @@ internal sealed class NpcInteractionView(IClientContentSource content)
+         }
+     }
+ 
+-    private string Name(GameNpcSpawn2030 npc) => !string.IsNullOrWhiteSpace(npc.Name) ? npc.Name : _names?.Find(npc.Mesh) ?? $"NPC {npc.ScriptId}";
++    private string Name(GameNpcSpawn2030 npc) => OriginalNpcVisual5517.NameFor(npc) is { Length: > 0 } name ? name : _names?.Find(npc.Mesh) ?? "";
+     private void Begin(WorldInboundState state)
+     {
+         _nameEntry = null;
+diff --git a/Source/src/OpenConquer.Client/OpenConquer.Client.csproj b/Source/src/OpenConquer.Client/OpenConquer.Client.csproj
+index 0ca56c5..b1730e6 100644
+--- a/Source/src/OpenConquer.Client/OpenConquer.Client.csproj
++++ b/Source/src/OpenConquer.Client/OpenConquer.Client.csproj
+@@ -60,6 +60,9 @@
+   <ItemGroup Condition="'$(ClassicNpcArtworkRoot)' != ''">
+     <EmbeddedResource Include="$(ClassicNpcArtworkRoot)\DialogTask.dds;$(ClassicNpcArtworkRoot)\CloseBtnS.dds" LogicalName="ClassicEvolution.NpcDialog.%(Filename)%(Extension)" />
+   </ItemGroup>
++  <ItemGroup Condition="'$(ClassicNpcVisualIndex)' != ''">
++    <EmbeddedResource Include="$(ClassicNpcVisualIndex)" LogicalName="ClassicEvolution.NpcVisual5517.tsv" />
++  </ItemGroup>
+   <ItemGroup Condition="'$(ClassicMonsterMotionIndex)' != ''">
+     <EmbeddedResource Include="$(ClassicMonsterMotionIndex)" LogicalName="ClassicEvolution.MonsterMotion5517.txt" />
+   </ItemGroup>
+diff --git a/Source/src/OpenConquer.Rendering/World/WorldMapScene.cs b/Source/src/OpenConquer.Rendering/World/WorldMapScene.cs
+index 2f89f5d..07205e2 100644
+--- a/Source/src/OpenConquer.Rendering/World/WorldMapScene.cs
++++ b/Source/src/OpenConquer.Rendering/World/WorldMapScene.cs
+@@ -38,6 +38,7 @@ public sealed class WorldMapScene
+     private MapFrame _frame = new([], default, [], 0, 0, 0);
+     private WorldSceneRole[] _remoteRoles = [];
+     private int _remoteRoleRevision = int.MinValue;
++    private int _npcRoleRevision = int.MinValue;
+     private readonly Dictionary<uint, WorldSceneRolePosition> _remoteRolePositions = [];
+     private readonly GameMapTerrainElevation _elevation;
+     private WorldMapTextureRenderer? _presentedTextures;
+@@ -96,20 +97,23 @@ public sealed class WorldMapScene
+         }
+     }
+ 
+-    public void SetRemoteRoles(int revision, IEnumerable<WorldSceneRole> roles)
++    public void SetRemoteRoles(int revision, IEnumerable<WorldSceneRole> roles) => SetRemoteRoles(revision, roles, 0);
++
++    public void SetRemoteRoles(int revision, IEnumerable<WorldSceneRole> roles, int npcRevision)
+     {
+-        if (_remoteRoleRevision == revision)
++        if (_remoteRoleRevision == revision && _npcRoleRevision == npcRevision)
+         {
+             return;
+         }
+ 
+         _remoteRoles = roles.ToArray();
+         _remoteRoleRevision = revision;
++        _npcRoleRevision = npcRevision;
+     }
+ 
+     /// <summary>
+     /// Replaces the per-frame anchors of remote roles. Depth slots stay keyed on the
+-    /// <see cref="SetRemoteRoles"/> revision; anchors change every frame while a role steps.
++    /// <see cref="SetRemoteRoles(int, IEnumerable{WorldSceneRole}, int)"/> revision; anchors change every frame while a role steps.
+     /// </summary>
+     public void SetRemoteRolePositions(IEnumerable<WorldSceneRolePosition> positions)
+     {
+@@ -321,7 +325,7 @@ public sealed class WorldMapScene
+     {
+         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(textureBudget);
+         ViewKey view = new(screenWidth, screenHeight, _zoomPercent, _heroTileX, _heroTileY,
+-            _heroDirection, _remoteRoleRevision);
++            _heroDirection, _remoteRoleRevision, _npcRoleRevision);
+         // Keep animation requests stable while the current viewport catches up.
+         MapFrame candidate = textures.IsStreaming && _pendingFrame is { } pending && view == _pendingView
+             ? pending
+@@ -417,7 +421,7 @@ public sealed class WorldMapScene
+     }
+ 
+     private readonly record struct ViewKey(int Width, int Height, int Zoom, int TileX, int TileY,
+-        byte Direction, int RemoteRolesRevision);
++        byte Direction, int RemoteRolesRevision, int NpcRolesRevision);
+ 
+     private readonly record struct MapFrame(IReadOnlyList<WorldMapLayer> Layers, WorldPuzzleProjection Projection,
+         IReadOnlyList<WorldRoleDrawSlot> RoleSlots, int HeroX, int HeroY, byte HeroDirection,
+diff --git a/Source/src/OpenConquer.Client/UI/Hud/Rendering/WorldHudRuntime.cs b/Source/src/OpenConquer.Client/UI/Hud/Rendering/WorldHudRuntime.cs
+index 8f2943f..83f5fdf 100644
+--- a/Source/src/OpenConquer.Client/UI/Hud/Rendering/WorldHudRuntime.cs
++++ b/Source/src/OpenConquer.Client/UI/Hud/Rendering/WorldHudRuntime.cs
+@@ -235,6 +235,18 @@ internal sealed class WorldHudRuntime : IDisposable
+         }
+     }
+ 
++    internal int DrawWorldName(OpenGLRenderer renderer, string text, int x, int y, OpenConquer.Rendering.Sprites.SpriteColor color)
++    {
++        OpenConquer.Rendering.OpenGL.Text.OpenGLTextContext context = _resources.StatusHints.NormalTextContext;
++        OpenConquer.Rendering.OpenGL.Text.OpenGLTextLayout layout = context.LayoutUnicode(text);
++        x -= layout.WidthPixels / 2;
++        OpenConquer.Rendering.Text.Rendering.NativeTextRenderOptions previous = _resources.StatusHints.NormalTextOptions;
++        OpenConquer.Rendering.Text.Rendering.NativeTextRenderOptions options = new OpenConquer.Rendering.Text.Rendering.NativeTextRenderOptions(previous.Style, color, previous.CornerColor,
++            previous.CornerOffsetXPixels, previous.CornerOffsetYPixels, previous.PerCornerColors);
++        context.Draw(renderer, layout, options, x, y);
++        return layout.WidthPixels;
++    }
++
+     internal int DrawNpcText(OpenGLRenderer renderer, string text, int x, int y, bool centered = false)
+     {
+         OpenConquer.Rendering.OpenGL.Text.OpenGLTextContext context = _resources.StatusHints.NormalTextContext;
+diff --git a/Source/src/OpenConquer.Rendering/World/WorldRoleMesh.cs b/Source/src/OpenConquer.Rendering/World/WorldRoleMesh.cs
+index 35cab0e..8b4c836 100644
+--- a/Source/src/OpenConquer.Rendering/World/WorldRoleMesh.cs
++++ b/Source/src/OpenConquer.Rendering/World/WorldRoleMesh.cs
+@@ -6,6 +6,13 @@ using OpenConquer.Rendering.OpenGL.Meshes;
+ 
+ namespace OpenConquer.Rendering.World;
+ 
++public readonly record struct RoleScreenBounds(float Left, float Top, float Right, float Bottom)
++{
++    public RoleScreenBounds Union(RoleScreenBounds other) => new(
++        MathF.Min(Left, other.Left), MathF.Min(Top, other.Top),
++        MathF.Max(Right, other.Right), MathF.Max(Bottom, other.Bottom));
++}
++
+ public sealed class WorldRoleMesh : IDisposable
+ {
+     private readonly C3PhyMesh _source;
+@@ -13,6 +20,10 @@ public sealed class WorldRoleMesh : IDisposable
+     private readonly OpenGLIndexedMesh _gpuMesh;
+     private readonly Matrix4x4[] _bones;
+     private readonly C3PhyOutputVertex[] _vertices;
++    public RoleScreenBounds? LastScreenBounds
++    {
++        get; private set;
++    }
+ 
+     public WorldRoleMesh(OpenGLGraphicsDevice device, C3PhyMesh source, C3Motion? motion, int maximumBoneCount = 0)
+     {
+@@ -27,6 +38,32 @@ public sealed class WorldRoleMesh : IDisposable
+         Matrix4x4 main, int frame, C3Motion? actionMotion = null)
+     {
+         C3PhySkinner.Calculate(_source, actionMotion ?? _motion, frame, null, 0, 0, _bones, _vertices);
++        // Compute the bounds of the same skinned vertices sent to OpenGL.
++        // Screen coordinates are logical pixels, not desktop framebuffer pixels.
++        Vector3 min = new(float.PositiveInfinity);
++        Vector3 max = new(float.NegativeInfinity);
++        foreach (C3PhyOutputVertex vertex in _vertices)
++        {
++            min = Vector3.Min(min, vertex.Position);
++            max = Vector3.Max(max, vertex.Position);
++        }
++        RoleScreenBounds? bounds = null;
++        for (int i = 0; i < 8; i++)
++        {
++            Vector4 clip = Vector4.Transform(new Vector4(
++                (i & 1) == 0 ? min.X : max.X,
++                (i & 2) == 0 ? min.Y : max.Y,
++                (i & 4) == 0 ? min.Z : max.Z, 1), main);
++            if (!float.IsFinite(clip.X) || !float.IsFinite(clip.Y) || !float.IsFinite(clip.W) || clip.W <= 0)
++            {
++                continue;
++            }
++            float x = (clip.X / clip.W + 1) * renderer.Viewport.LogicalWidth / 2;
++            float y = (1 - clip.Y / clip.W) * renderer.Viewport.LogicalHeight / 2;
++            RoleScreenBounds point = new(x, y, x, y);
++            bounds = bounds is { } existing ? existing.Union(point) : point;
++        }
++        LastScreenBounds = bounds;
+         _gpuMesh.Upload(MemoryMarshal.AsBytes(_vertices.AsSpan()));
+         renderer.DrawIndexedMesh(_gpuMesh, texture, main, MeshCullMode.Clockwise);
+     }
+diff --git a/Source/src/OpenConquer.Client/World/WorldRolePart.cs b/Source/src/OpenConquer.Client/World/WorldRolePart.cs
+index 4ec948b..7997fe5 100644
+--- a/Source/src/OpenConquer.Client/World/WorldRolePart.cs
++++ b/Source/src/OpenConquer.Client/World/WorldRolePart.cs
+@@ -23,6 +23,21 @@ internal sealed class WorldRolePart : IDisposable
+     }
+ 
+     internal uint FrameCount => Actions.IdleFrameCount;
++    internal RoleScreenBounds? LastScreenBounds
++    {
++        get
++        {
++            RoleScreenBounds? bounds = null;
++            foreach (WorldRoleMesh mesh in _meshes)
++            {
++                if (mesh.LastScreenBounds is { } part)
++                {
++                    bounds = bounds is { } existing ? existing.Union(part) : part;
++                }
++            }
++            return bounds;
++        }
++    }
+ 
+     internal static WorldRolePart Create(OpenGLGraphicsDevice device, WorldRolePartAssets assets)
+     {
+diff --git a/Source/src/OpenConquer.Client/World/WorldRoleRenderer.cs b/Source/src/OpenConquer.Client/World/WorldRoleRenderer.cs
+index 013bd46..fcfd2ff 100644
+--- a/Source/src/OpenConquer.Client/World/WorldRoleRenderer.cs
++++ b/Source/src/OpenConquer.Client/World/WorldRoleRenderer.cs
+@@ -91,6 +91,7 @@ internal sealed class WorldRoleRenderer : IDisposable
+     }
+ 
+     internal uint IdleFrameCount => _body.FrameCount;
++    internal OpenConquer.Rendering.World.RoleScreenBounds? LastScreenBounds => _body.LastScreenBounds;
+ 
+     internal void Draw(OpenGLRenderer renderer, Matrix4x4 main, Matrix4x4 shadow, uint nowMilliseconds)
+     {
+diff --git a/Source/src/OpenConquer.Client/World/OriginalNpcVisual5517.cs b/Source/src/OpenConquer.Client/World/OriginalNpcVisual5517.cs
+new file mode 100644
+index 0000000..e1c2863
+--- /dev/null
++++ b/Source/src/OpenConquer.Client/World/OriginalNpcVisual5517.cs
+@@ -0,0 +1,57 @@
++using System.Globalization;
++using OpenConquer.Content.Mesh;
++using OpenConquer.Networking.Game.World;
++
++namespace OpenConquer.Client.World;
++
++// Derived locally from the retail NPC, SimpleObj, 3DObj and 3DTexture tables.
++// Unknown or multipart entries are deliberately not substituted with a human model.
++internal sealed record OriginalNpcVisual5517(string Name, string Mesh, string Texture)
++{
++    private static readonly Lazy<Dictionary<uint, OriginalNpcVisual5517>> s_entries = new(Load);
++
++    internal static OriginalNpcVisual5517? Find(uint type) => s_entries.Value.GetValueOrDefault(type);
++
++    internal static string NameFor(GameNpcSpawn2030 npc)
++    {
++        string server = npc.Name.Trim();
++        if (server.Length > 0 && !(server.StartsWith("NPC ", StringComparison.OrdinalIgnoreCase) && uint.TryParse(server.AsSpan(4), NumberStyles.None, CultureInfo.InvariantCulture, out _)))
++        {
++            return server;
++        }
++
++        return Find((uint)npc.Mesh / 10)?.Name ?? string.Empty;
++    }
++
++    internal C3ResolvedPart Part => new("npc", Mesh, Texture, "", 0, 0, 0, 0);
++
++    private static Dictionary<uint, OriginalNpcVisual5517> Load()
++    {
++        Dictionary<uint, OriginalNpcVisual5517> result = [];
++        using Stream? stream = typeof(OriginalNpcVisual5517).Assembly.GetManifestResourceStream("ClassicEvolution.NpcVisual5517.tsv");
++        if (stream is null)
++        {
++            return result;
++        }
++        if (stream.Length > 512_000)
++        {
++            throw new InvalidDataException("NPC visual index too large.");
++        }
++        using StreamReader reader = new(stream);
++        while (reader.ReadLine() is { } line)
++        {
++            string[] fields = line.Split('\t');
++            if (fields.Length != 4 || !uint.TryParse(fields[0], NumberStyles.None, CultureInfo.InvariantCulture, out uint type) ||
++                !SafePath(fields[2], ".c3") || !SafePath(fields[3], ".dds"))
++            {
++                throw new InvalidDataException("Invalid original NPC visual entry.");
++            }
++            result.Add(type, new(fields[1], fields[2], fields[3]));
++        }
++        return result;
++    }
++
++    private static bool SafePath(string path, string suffix) => path.StartsWith("c3/", StringComparison.OrdinalIgnoreCase) &&
++        path.EndsWith(suffix, StringComparison.OrdinalIgnoreCase) && !path.Contains("..", StringComparison.Ordinal) &&
++        !path.Contains('\\') && path.Length <= 255;
++}

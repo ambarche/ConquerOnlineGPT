@@ -1,0 +1,92 @@
+diff --git a/OriginalNpcVisual-20261212/ProbeProject/Program.cs b/OriginalNpcVisual-20261212/ProbeProject/Program.cs
+index 73d48a3..28e962b 100644
+--- a/OriginalNpcVisual-20261212/ProbeProject/Program.cs
++++ b/OriginalNpcVisual-20261212/ProbeProject/Program.cs
+@@ -203,7 +203,7 @@ try
+                 var remote=Read<WorldRemoteRolePresentation>("_remoteRolePresentation");
+                 var readFrame=typeof(OpenGLRenderer).GetMethod("ReadFrameTopLeftRgba",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)
+                     ?? throw new InvalidOperationException("Readback unavailable");
+-                byte[] ReadPixels() => (byte[])readFrame.Invoke(renderer,null)!;
++                byte[] Pixels() => (byte[])readFrame.Invoke(renderer,null)!;
+                 void SaveBmp(string name,byte[] rgba)
+                 {
+                     using var stream=File.Create(Path.Combine(@"C:\ChatEvidence",name));
+@@ -215,42 +215,42 @@ try
+                 }
+                 if(phase==0)
+                 {
+-                    var mob=state.Monsters.Values.FirstOrDefault(m=>m.PackedAppearance%1000==104 && m.Life>0 &&
+-                        remote.GetActionFrameCount(m.EntityId,110)>1 && remote.GetActionFrameCount(m.EntityId,111)>1);
++                    if(!state.Npcs.TryGetValue(1211,out var npc) || !remote.TryGetDrawnBounds(1211,out var npcBounds))return;
++                    var mob=state.Monsters.Values.FirstOrDefault(m=>m.Life>0 && remote.TryGetDrawnBounds(m.EntityId,out var ignoredBounds));
+                     if(mob is null)return;
+-                    Check(state.RemoteRoles.GetPlayback(mob.EntityId)?.IsProjected==true,"server-spawned original monster registered and projected");
+-                    var renderers=(Dictionary<WorldRoleAppearance,WorldRoleRenderer>)typeof(WorldRemoteRolePresentation).GetField("_renderers",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)!.GetValue(remote)!;
+-                    var parts=renderers[WorldRoleAppearance.From(mob)];
+-                    var matrices=scene.HeroMatrices;
+-                    byte[] Render(ushort action,int f)
++                    Check(OriginalNpcVisual5517.NameFor(npc)=="ClanOfficer","real NPC identity resolved from original table");
++                    Check(OriginalNpcVisual5517.NameFor(npc with { Name="NPC 1211" })=="ClanOfficer","numeric placeholder replaced by original NPC name");
++                    Check(npcBounds.Right>npcBounds.Left && npcBounds.Bottom>npcBounds.Top,"NPC projected from actual skinned vertices");
++                    Check(remote.GetActionFrameCount(1211,WorldRolePlayback.Standby)>1,"NPC original idle animation frames available");
++                    Check(Read<WorldRoleRenderer>("_role").LastScreenBounds is {} hero && hero.Bottom>hero.Top && state.HeroName=="ChatAlice","hero model bounds and server character name");
++                    Check(remote.TryGetDrawnBounds(mob.EntityId,out var monsterBounds)&&monsterBounds.Bottom>monsterBounds.Top,"actual server monster model drawn");
++                    var textures=Read<OpenConquer.Rendering.World.WorldMapTextureRenderer>("_mapTextures");
++                    var heroDraw=Read<Action<OpenGLRenderer>>("_drawRole");
++                    var remoteDraw=Read<Action<OpenGLRenderer,uint,System.Numerics.Matrix4x4,System.Numerics.Matrix4x4>>("_drawRemoteRole");
++                    byte[] DrawScene(uint omit)
+                     {
+                         renderer.BeginFrame();
+-                        parts.Draw(renderer,matrices.Main,matrices.Shadow,action,f);
+-                        byte[] result=ReadPixels();
+-                        renderer.EndFrame();
+-                        return result;
++                        scene.Draw(textures,renderer,heroDraw,(r,id,main,shadow)=>{if(id!=omit)remoteDraw(r,id,main,shadow);});
++                        byte[] result=Pixels();renderer.EndFrame();return result;
+                     }
+-                    var idle=Render(0,0);
+-                    var walk1=Render(110,0);
+-                    var walk2=Render(110,(int)parts.GetActionFrameCount(110)/2);
+-                    int Visible(byte[] frame){int count=0;for(int i=0;i<frame.Length;i+=4)if(frame[i]!=0||frame[i+1]!=0||frame[i+2]!=0)count++;return count;}
+-                    Check(Visible(idle)>30 && Visible(walk1)>30 && Visible(walk2)>30,"original monster mesh rasterized on real OpenGL color buffer");
+-                    Check(!walk1.AsSpan().SequenceEqual(walk2),"original walk clip produces distinct GPU frames");
+-                    SaveBmp("MonsterIdle.bmp",idle);SaveBmp("MonsterWalkFrame.bmp",walk2);
+-                    renderer.BeginFrame();client.DrawFrame(renderer,window);SaveBmp("OriginalWorld.bmp",ReadPixels());renderer.EndFrame();
+-                    Check(state.Npcs.TryGetValue(1211,out var npc) && scene.TryProjectGroundTile(npc.X,npc.Y,out int _,out int _),"real ClanOfficer visible");
+-                    if(!scene.TryProjectGroundTile(npc!.X,npc.Y,out int nx,out int ny))throw new InvalidOperationException("NPC projection missing");
+-                    Click(nx,ny-14);
++                    byte[] actual=DrawScene(0);
++                    byte[] withoutNpc=DrawScene(1211);
++                    byte[] withoutMob=DrawScene(mob.EntityId);
++                    int Difference(byte[] a,byte[] b){int count=0;for(int i=0;i<a.Length;i+=4)if(a[i]!=b[i]||a[i+1]!=b[i+1]||a[i+2]!=b[i+2])count++;return count;}
++                    int npcDelta=Difference(actual,withoutNpc), mobDelta=Difference(actual,withoutMob);
++                    Check(npcDelta>30,"NPC contributes visible pixels to actual map framebuffer");
++                    Check(mobDelta>30,"monster contributes visible pixels to actual map framebuffer");
++                    Console.WriteLine($"WORLD_VISUAL_DELTA npc={npcDelta} monster={mobDelta}");
++                    renderer.BeginFrame();client.DrawFrame(renderer,window);SaveBmp("ActualWorld.bmp",Pixels());renderer.EndFrame();
++                    Click((int)((npcBounds.Left+npcBounds.Right)/2),(int)((npcBounds.Top+npcBounds.Bottom)/2));
+                     phase=1;
+                 }
+                 else if(phase==1 && state.NpcDialogReady)
+                 {
+-                    Check(state.NpcDialog.Count>0,"real server NPC dialogue received");
+-                    renderer.BeginFrame();client.DrawFrame(renderer,window);var pixels=ReadPixels();renderer.EndFrame();
+-                    SaveBmp("OriginalNpcDialog.bmp",pixels);
+-                    Check(state.NpcDialogRequested,"original NPC panel remains open during rendering");
++                    Check(state.NpcDialog.Count>0,"NPC model click receives real server dialogue");
++                    renderer.BeginFrame();client.DrawFrame(renderer,window);SaveBmp("ActualNpcDialog.bmp",Pixels());renderer.EndFrame();
+                     Click(522,18);
+-                    Check(!state.NpcDialogRequested,"original NPC close hitbox consumes actual pointer input");
++                    Check(!state.NpcDialogRequested,"original NPC close control");
+                     phase=9;window.RequestClose();
+                 }
+                 return;
+@@ -395,7 +395,7 @@ try
+     finally {await client.DisposeAsync();peerStop.Cancel();await peerReader;}
+     if(failure!=null) throw failure;
+     Check(phase==9,"authenticated graphical scenario completed");
+-    Console.WriteLine($"FINAL CHAT GRAPHICAL TOTAL {checks} PASS");
++    Console.WriteLine($"NPC VISUAL GRAPHICAL TOTAL {checks} PASS");
+     return 0;
+ }
+ catch(Exception e)
