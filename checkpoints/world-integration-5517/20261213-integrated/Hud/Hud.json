@@ -1,0 +1,47 @@
+[
+  {
+    "path": "Input/ChatSandboxGuest.ps1",
+    "before": "2338071c8627587836a05ea66bbe2b90e2f10533e30acdeba0b9df4453aeea67",
+    "after": "06ec572a383cc795312e1b9e11ad263fb862cc1d9beea0ab40228653684b6056"
+  },
+  {
+    "path": "ProbeProject/Program.cs",
+    "before": "7363f0999997864f54ef70f8d74caabd186bcccafb88e7f07ba4c3503cfe3ad3",
+    "after": "25e8587ca8b6a53672c57c0b07b8476dee44520b9e94d759f9cf94b42dd1c19b"
+  },
+  {
+    "path": "ProbeProject/VisualProbe.csproj",
+    "before": "7469712bf4de40a56b3b78909f613bf027050d55f1c33bb834cbfd09edcafcee",
+    "after": "64fa61c71c3494ef372e7bfec187e0b6bf0516dcd2a4d562c98c15b77dbd6804"
+  },
+  {
+    "path": "Server/PacketHandler.cs",
+    "before": "6f1a1ea31209b3bbdf45e289be59c47fb70bec79d7ca874accbb0d71f66ea13a",
+    "after": "7d6d20e4d4b536765f0a712d0f94e83ca765228d5bdc520260d38bd01c0a3aa8"
+  },
+  {
+    "path": "Source/src/OpenConquer.Client/UI/Hud/Rendering/WorldHudRuntime.cs",
+    "before": "ca9995a03d070394fdd7a24ad348917efff07c333105351e52f85bad1f7a484e",
+    "after": "5c9044264692d6ee1224bcc16ecf18557aab26f19355cee6553cd25a79e78703"
+  },
+  {
+    "path": "Source/src/OpenConquer.Client/World/ClientWorld.cs",
+    "before": "6a5be809ec09155a1f5d9d92a27d866edc9137a077cd2d2bcdeb69c01afc92a6",
+    "after": "35a39d236435889a902c995375e4980305947bc5201757bad36926799b3a9c92"
+  },
+  {
+    "path": "Source/src/OpenConquer.Client/World/WorldHeroModel.cs",
+    "before": "e5aa11f3b579c4cbbf0c11db5621b7b8ab0c4def3d4e14e06906e41ab3e93aa9",
+    "after": "9d9b0dcab0718d1d37425de0c94b35794b009ce27a4ed56cf2b558b34e7c80b7"
+  },
+  {
+    "path": "Source/src/OpenConquer.Client/World/WorldInboundState.cs",
+    "before": "0bed9f72f5334c9f16c7a01b4a8b8ff80c4324dfa26e0f7b6648b0c435ead241",
+    "after": "8e3cce130e814bece35d4018a8c324dfff780c6c254226717d8201bbe6b36424"
+  },
+  {
+    "path": "Source/src/OpenConquer.Client/World/WorldServicesView.cs",
+    "before": "c96a32dc9f50cd1ab80eb4639b5a3f21385d71e6898c30d29efb01f4387b9ea9",
+    "after": "6c76492332cf9d40b99d28a76302817e885118350bd4640a5efdcee8a302921a"
+  }
+]

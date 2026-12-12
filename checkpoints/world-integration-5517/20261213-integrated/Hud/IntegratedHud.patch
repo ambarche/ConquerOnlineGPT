@@ -1,0 +1,384 @@
+diff --git a/Input/ChatSandboxGuest.ps1 b/Input/ChatSandboxGuest.ps1
+index fdf6b36360698adab5c895f25adead2dc9f9d383..57eb207026ba61c86348fd920aec9a0e23b67122 100644
+--- a/Input/ChatSandboxGuest.ps1
++++ b/Input/ChatSandboxGuest.ps1
+@@ -340,6 +340,7 @@ INSERT INTO characters (UID,Name,Level,Money,Map,X,Y,PreviousMap,PreviousX,Previ
+  (10000102,'ChatBob',50,1000000,1002,407,389,1002,407,389),
+  (10000103,'ChatOutsider',50,1000000,1002,407,389,1002,407,389),
+  (10000104,'ChatService',50,1000000,1002,406,389,1002,406,389);
++UPDATE characters SET Strength=30,Agility=15,Vitality=35,Spirit=12,StatPoints=9,Health=505,Mana=42,Profession1=20,Cp=321,Experience=123456 WHERE UID=10000101;
+ INSERT INTO guild (name,leader_id,leader_name) VALUES ('FixtureGuild',10000101,'ChatAlice');
+ SET @fixture_guild=LAST_INSERT_ID();
+ INSERT INTO guildattr (id,guild_id,``rank``) VALUES (10000101,@fixture_guild,1000),(10000102,@fixture_guild,990);
+diff --git a/ProbeProject/Program.cs b/ProbeProject/Program.cs
+index f57634feda71035a6ef65b894a5ca0de8c9b9ea5..e99ae52c5e46090e69b6d5a2e433ef673e5e8270 100644
+--- a/ProbeProject/Program.cs
++++ b/ProbeProject/Program.cs
+@@ -222,6 +222,46 @@ try
+                         state.TryGetMonsterVitals(m.EntityId,out var v) && v.Maximum==4000 &&
+                         remote.TryGetDrawnBounds(m.EntityId,out var ignoredBounds));
+                     if(mob is null)return;
++                    var heroStats=state.HeroAttributes;
++                    var maxStats=state.Hero.ResolveMaxima();
++                    Console.WriteLine($"HUD lv={heroStats.Level} job={heroStats.Profession} hp={heroStats.CurrentLife}/{maxStats.Life} mp={heroStats.CurrentMana}/{maxStats.Mana} stamina={heroStats.CurrentStamina} exp={heroStats.Experience} silver={state.Silver} cp={state.ConquerPoints} str={heroStats.Strength} agi={heroStats.Agility} vit={heroStats.Vitality} spi={heroStats.Spirit} pts={heroStats.UnspentAttributePoints} overrides={heroStats.MaximumLifeOverride}/{heroStats.MaximumManaOverride}");
++                    Check(heroStats.Level==50 && heroStats.Profession==20 && heroStats.Experience==123456 &&
++                        state.Silver==1250000 && state.ConquerPoints==321,"authenticated progression and currencies");
++                    Check(heroStats.Strength==30 && heroStats.Agility==15 && heroStats.Vitality==35 && heroStats.Spirit==12 &&
++                        heroStats.UnspentAttributePoints==9,"authenticated stats and points");
++                    var hydration=entry.HydrationPackets.Single(packet=>packet.Length==312 &&
++                        BitConverter.ToUInt16(packet,2)==10017 && BitConverter.ToUInt32(packet,4)==state.HeroId &&
++                        BitConverter.ToUInt32(packet,8)==15 && BitConverter.ToUInt32(packet,12)==1);
++                    var hydrated=Enumerable.Range(0,15).ToDictionary(i=>BitConverter.ToUInt32(hydration,12+i*20),i=>BitConverter.ToUInt64(hydration,16+i*20));
++                    Check(hydrated[0]==505 && hydrated[1]==1011 && hydrated[2]==42 && hydrated[3]==60 &&
++                        hydrated[4]==1250000 && hydrated[5]==123456 && hydrated[7]==20 && hydrated[8]<=100 &&
++                        hydrated[10]==9 && hydrated[12]==50 && hydrated[13]==12 && hydrated[14]==35 &&
++                        hydrated[15]==30 && hydrated[16]==15 && hydrated[29]==321,"all 15 fields match initial authenticated hydration");
++                    var liveHud=Read<WorldHudRuntime>("_hud");
++                    var gauges=(OpenConquer.Client.UI.Hud.Vitals.MainHudVitalsState)typeof(WorldHudRuntime).GetField("_vitalsState",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)!.GetValue(liveHud)!;
++                    Check(gauges.Snapshot is {} drawn && drawn.CurrentLife==heroStats.CurrentLife && drawn.MaxLife==1011 &&
++                        drawn.CurrentMana==42 && drawn.MaxMana==60 && drawn.Stamina==heroStats.CurrentStamina,"rendered HUD tracks live HP after combat");
++                    Check(heroStats.MaximumLifeOverride==1011 && heroStats.MaximumManaOverride==60 &&
++                        maxStats.Life==1011 && maxStats.Mana==60 && heroStats.CurrentLife>0 && heroStats.CurrentLife<=505 && heroStats.CurrentMana==42 &&
++                        heroStats.CurrentStamina>0,"post-gear 10017 snapshot reaches real HUD");
++                    byte[] shortHero=new byte[32];
++                    BitConverter.GetBytes((ushort)32).CopyTo(shortHero,0);
++                    BitConverter.GetBytes((ushort)10017).CopyTo(shortHero,2);
++                    BitConverter.GetBytes(state.HeroId).CopyTo(shortHero,4);
++                    BitConverter.GetBytes(2).CopyTo(shortHero,8);
++                    state.Apply(shortHero);
++                    Check(state.HeroAttributes==heroStats,"truncated hero snapshot cannot zero life");
++                    void Key(DesktopKey key)=>client.HandleKeyPressed(new DesktopKeyEvent(key,DesktopKeyModifiers.None,false));
++                    Click(520,renderer.Viewport.LogicalHeight-37);
++                    Check(services.IsModalPanelOpen,"original Status button opens character stats");
++                    renderer.BeginFrame();client.DrawFrame(renderer,window);SaveBmp("ActualStatus.bmp",Pixels());renderer.EndFrame();
++                    Key(DesktopKey.Escape);
++                    Click(570,renderer.Viewport.LogicalHeight-37);
++                    Check(services.IsModalPanelOpen,"original Items button opens inventory");
++                    Click(250,58);
++                    Check(services.IsModalPanelOpen,"inventory switches to equipment");
++                    Key(DesktopKey.Escape);
++                    Check(!services.IsOpen,"Escape releases service focus");
+                     Check(mob.Level==3,"Albetros MobLevel offset 82 decoded from real spawn");
+                     Check(state.TryGetMonsterVitals(mob.EntityId,out var initialVitals) && initialVitals.Current==4000 && initialVitals.Maximum==4000 &&
+                         mob.Life==4000,"real server publishes absolute current/max monster HP");
+@@ -279,6 +319,11 @@ try
+                 else if(phase==1 && state.NpcDialogReady)
+                 {
+                     Check(state.NpcDialog.Count>0,"NPC model click receives real server dialogue");
++                    client.HandleKeyPressed(new DesktopKeyEvent(DesktopKey.Enter,DesktopKeyModifiers.None,false));
++                    Check(services.IsOpen,"Enter focuses chat over NPC");
++                    client.HandleTextEntered('k');
++                    client.HandleKeyPressed(new DesktopKeyEvent(DesktopKey.Escape,DesktopKeyModifiers.None,false));
++                    Check(!services.IsOpen && state.NpcDialogRequested,"Escape releases chat without closing NPC");
+                     renderer.BeginFrame();client.DrawFrame(renderer,window);SaveBmp("ActualNpcDialog.bmp",Pixels());renderer.EndFrame();
+                     Check(scene.TryProjectGroundTile(407,389,out int gx,out int gy) && (gx>=544 || gy>=200) && gy<624,"verified adjacent jump target outside NPC panel");
+                     Click(3,3);
+diff --git a/ProbeProject/VisualProbe.csproj b/ProbeProject/VisualProbe.csproj
+index 08d4009423e9fbbfaf251bea02414fe22bf817a8..91ccf208d51ec48bec92a976bf2d8c0bd4641bca 100644
+--- a/ProbeProject/VisualProbe.csproj
++++ b/ProbeProject/VisualProbe.csproj
+@@ -8,10 +8,10 @@
+     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+   </PropertyGroup>
+   <ItemGroup>
+-    <Reference Include="OpenConquer.Client"><HintPath>../../Candidate-NpcHudMonsterVitals5517/OpenConquer.Client.dll</HintPath></Reference>
+-    <Reference Include="OpenConquer.Networking"><HintPath>../../Candidate-NpcHudMonsterVitals5517/OpenConquer.Networking.dll</HintPath></Reference>
+-    <Reference Include="OpenConquer.Content"><HintPath>../../Candidate-NpcHudMonsterVitals5517/OpenConquer.Content.dll</HintPath></Reference>
+-    <Reference Include="OpenConquer.Platform"><HintPath>../../Candidate-NpcHudMonsterVitals5517/OpenConquer.Platform.dll</HintPath></Reference>
+-    <Reference Include="OpenConquer.Rendering"><HintPath>../../Candidate-NpcHudMonsterVitals5517/OpenConquer.Rendering.dll</HintPath></Reference>
++    <Reference Include="OpenConquer.Client"><HintPath>../../Candidate-Integrated5517-20261213/OpenConquer.Client.dll</HintPath></Reference>
++    <Reference Include="OpenConquer.Networking"><HintPath>../../Candidate-Integrated5517-20261213/OpenConquer.Networking.dll</HintPath></Reference>
++    <Reference Include="OpenConquer.Content"><HintPath>../../Candidate-Integrated5517-20261213/OpenConquer.Content.dll</HintPath></Reference>
++    <Reference Include="OpenConquer.Platform"><HintPath>../../Candidate-Integrated5517-20261213/OpenConquer.Platform.dll</HintPath></Reference>
++    <Reference Include="OpenConquer.Rendering"><HintPath>../../Candidate-Integrated5517-20261213/OpenConquer.Rendering.dll</HintPath></Reference>
+   </ItemGroup>
+ </Project>
+diff --git a/Server/PacketHandler.cs b/Server/PacketHandler.cs
+index 0a97a6155d773f0f453b6d1481f8d9b63cb98015..d6fde5960e75040e788fe461a198800ae01608d8 100644
+--- a/Server/PacketHandler.cs
++++ b/Server/PacketHandler.cs
+@@ -3575,30 +3575,28 @@ namespace Albetros.Game
+                                             user.Recalculate();
+                                             if (!user.UsesNative5987Game)
+                                                 Console.WriteLine("LEGACY5517_WORLD_HEALTH hp={0} max={1} alive={2}", user.Health, user.MaxHealth, user.Alive);
+-                                            if (user.UsesNative5987Game)
+-                                            {
+-                                                var hud = UpdatePacket.Create(user.UID);
+-                                                hud.AddUpdate(UpdateType.MaxHitpoints, (ulong)user.MaxHealth);
+-                                                hud.AddUpdate(UpdateType.HP, (ulong)user.Health);
+-                                                hud.AddUpdate(UpdateType.MaxMana, (ulong)user.MaxMana);
+-                                                hud.AddUpdate(UpdateType.Mana, (ulong)user.Mana);
+-                                                hud.AddUpdate(UpdateType.Experience, user.Experience);
+-                                                hud.AddUpdate(UpdateType.Stamina, (ulong)user.Stamina);
+-                                                // Existing receiver cases use one 32-bit value (EXP remains 64-bit).
+-                                                // Re-publish the server snapshot after equipment/stat recalculation.
+-                                                hud.AddUpdate(UpdateType.Money, (ulong)user.Money);
+-                                                hud.AddUpdate(UpdateType.CP, (ulong)user.CP);
+-                                                hud.AddUpdate(UpdateType.Level, (ulong)user.Level);
+-                                                hud.AddUpdate(UpdateType.Job, (ulong)user.Profession);
+-                                                hud.AddUpdate(UpdateType.Strength, (ulong)user.Strength);
+-                                                hud.AddUpdate(UpdateType.Agility, (ulong)user.Agility);
+-                                                hud.AddUpdate(UpdateType.Vitality, (ulong)user.Vitality);
+-                                                hud.AddUpdate(UpdateType.Spirit, (ulong)user.Spirit);
+-                                                hud.AddUpdate(UpdateType.Stats, (ulong)user.StatPoint);
+-                                                user.Send(hud);
+-                                            }
+-                                                user.LoadNobility();
+-                                                user.SendNobilityIconToScreen();
++                                            // 5517 consumes 20-byte 10017 entries. Native conversion stays in Player.Send.
++                                            var hud = UpdatePacket.Create(user.UID);
++                                            hud.AddUpdate(UpdateType.MaxHitpoints, (ulong)user.MaxHealth);
++                                            hud.AddUpdate(UpdateType.HP, (ulong)user.Health);
++                                            hud.AddUpdate(UpdateType.MaxMana, (ulong)user.MaxMana);
++                                            hud.AddUpdate(UpdateType.Mana, (ulong)user.Mana);
++                                            hud.AddUpdate(UpdateType.Experience, user.Experience);
++                                            hud.AddUpdate(UpdateType.Stamina, (ulong)user.Stamina);
++                                            // Existing receiver cases use one 32-bit value (EXP remains 64-bit).
++                                            // Re-publish the server snapshot after equipment/stat recalculation.
++                                            hud.AddUpdate(UpdateType.Money, (ulong)user.Money);
++                                            hud.AddUpdate(UpdateType.CP, (ulong)user.CP);
++                                            hud.AddUpdate(UpdateType.Level, (ulong)user.Level);
++                                            hud.AddUpdate(UpdateType.Job, (ulong)user.Profession);
++                                            hud.AddUpdate(UpdateType.Strength, (ulong)user.Strength);
++                                            hud.AddUpdate(UpdateType.Agility, (ulong)user.Agility);
++                                            hud.AddUpdate(UpdateType.Vitality, (ulong)user.Vitality);
++                                            hud.AddUpdate(UpdateType.Spirit, (ulong)user.Spirit);
++                                            hud.AddUpdate(UpdateType.Stats, (ulong)user.StatPoint);
++                                            user.Send(hud);
++                                            user.LoadNobility();
++                                            user.SendNobilityIconToScreen();
+                                             Database.ModifyCharacter(1, "Online", user.UID);
+                                             user.DelayedActions.AddAction(DelayedActionType.UpStam, user.UpStam, 600);
+                                             user.DelayedActions.AddAction(DelayedActionType.UpXP, user.UpXP, 3000);
+diff --git a/Source/src/OpenConquer.Client/UI/Hud/Rendering/WorldHudRuntime.cs b/Source/src/OpenConquer.Client/UI/Hud/Rendering/WorldHudRuntime.cs
+index c3af70b6123a35842b51f838e7f510b1b7f1e888..3d56554b9e68a45aebeba038990cff707fbc9146 100644
+--- a/Source/src/OpenConquer.Client/UI/Hud/Rendering/WorldHudRuntime.cs
++++ b/Source/src/OpenConquer.Client/UI/Hud/Rendering/WorldHudRuntime.cs
+@@ -235,11 +235,51 @@ internal sealed class WorldHudRuntime : IDisposable
+         }
+     }
+ 
++    private readonly List<(int Left, int Top, int Right, int Bottom)> _worldLabels = [];
++
++    internal void BeginWorldLabels(bool dialog)
++    {
++        _worldLabels.Clear();
++        if (dialog)
++        {
++            _worldLabels.Add((0, 0, 544, 200));
++        }
++    }
++
+     internal int DrawWorldName(OpenGLRenderer renderer, string text, int x, int y, OpenConquer.Rendering.Sprites.SpriteColor color)
+     {
+         OpenConquer.Rendering.OpenGL.Text.OpenGLTextContext context = _resources.StatusHints.NormalTextContext;
+         OpenConquer.Rendering.OpenGL.Text.OpenGLTextLayout layout = context.LayoutUnicode(text);
+-        x -= layout.WidthPixels / 2;
++        int width = layout.WidthPixels;
++        int height = layout.HeightPixels + 2;
++        if (width <= 0 || width > renderer.Viewport.LogicalWidth)
++        {
++            return 0;
++        }
++        x = Math.Clamp(x - width / 2, 0, renderer.Viewport.LogicalWidth - width);
++        int lowerBound = renderer.Viewport.LogicalHeight - 144;
++        // Resolve overlaps at integer glyph positions in draw priority order.
++        while (y >= 0 && y + height <= lowerBound)
++        {
++            int next = y;
++            foreach ((int Left, int Top, int Right, int Bottom) rect in _worldLabels)
++            {
++                if (x < rect.Right && x + width > rect.Left && y < rect.Bottom && y + height > rect.Top)
++                {
++                    next = Math.Min(next, rect.Top - height);
++                }
++            }
++            if (next == y)
++            {
++                break;
++            }
++            y = next;
++        }
++        if (y < 0 || y + height > lowerBound)
++        {
++            return 0;
++        }
++        _worldLabels.Add((x - 2, y, x + width + 2, y + height));
+         OpenConquer.Rendering.Text.Rendering.NativeTextRenderOptions previous = _resources.StatusHints.NormalTextOptions;
+         OpenConquer.Rendering.Text.Rendering.NativeTextRenderOptions options = new OpenConquer.Rendering.Text.Rendering.NativeTextRenderOptions(previous.Style, color, previous.CornerColor,
+             previous.CornerOffsetXPixels, previous.CornerOffsetYPixels, OpenConquer.Rendering.Text.Rendering.NativeTextVertexColors.Solid(color));
+diff --git a/Source/src/OpenConquer.Client/World/ClientWorld.cs b/Source/src/OpenConquer.Client/World/ClientWorld.cs
+index 8b3b25bf47fc22833d6bc6da0141feb56c387378..acfd8154f5670532e2b8d3a820f0fe9af3463192 100644
+--- a/Source/src/OpenConquer.Client/World/ClientWorld.cs
++++ b/Source/src/OpenConquer.Client/World/ClientWorld.cs
+@@ -458,7 +458,7 @@ internal sealed class ClientWorld : IClientWorld
+ 
+         _remoteRolePresentation?.BeginFrame();
+         scene.Draw(textures, renderer, _role is null ? null : _drawRole, _drawRemoteRole);
+-        if (_hud is { } hud && _inbound is { } state && _levelExperience is { } experienceTable && _entry is { Character.TransformLookSourceId: 0 })
++        if (_hud is { } hud && _inbound is { } state && _levelExperience is { } experienceTable && (_entry is { Character.TransformLookSourceId: 0 } || state.HeroAttributes.MaximumLifeOverride > 0))
+         {
+             WorldHeroVitals vitals = state.Hero.AdvanceVitals(experienceTable);
+             hud.SetWorldValues(new MainHudVitalsSnapshot(vitals.CurrentLife, vitals.LifeFollower, vitals.MaximumLife, vitals.CurrentMana, vitals.ManaFollower, vitals.MaximumMana,
+@@ -468,6 +468,7 @@ internal sealed class ClientWorld : IClientWorld
+ 
+         if (_hud is { } npcHud && _inbound is { } npcState)
+         {
++            npcHud.BeginWorldLabels(npcState.NpcDialogRequested && npcState.NpcDialogReady);
+             if (_role?.LastScreenBounds is { } heroBounds && heroBounds.Bottom < _logicalRenderSize.Height - 144)
+             {
+                 int hx = (int)((heroBounds.Left + heroBounds.Right) / 2);
+@@ -488,6 +489,14 @@ internal sealed class ClientWorld : IClientWorld
+                     }
+                 }
+             }
++            foreach (GamePlayerSpawn10014 peer in npcState.RemoteRoles.All.Where(role => role.EntityId >= 1_000_000).Take(64))
++            {
++                if (_remoteRolePresentation?.TryGetDrawnBounds(peer.EntityId, out RoleScreenBounds peerBounds) == true)
++                {
++                    npcHud.DrawWorldName(renderer, WorldGameplayController.Name(peer), (int)((peerBounds.Left + peerBounds.Right) / 2),
++                        (int)peerBounds.Top - 15, new OpenConquer.Rendering.Sprites.SpriteColor(255, 255, 255, 255));
++                }
++            }
+             _npcView.DrawLabels(renderer, scene, npcHud, npcState, _logicalRenderSize.Height, _remoteRolePresentation);
+             npcHud.Draw(renderer, window, _frameMilliseconds);
+             _services.Draw(renderer, npcHud, npcState, _logicalRenderSize.Height, _frameMilliseconds);
+@@ -637,7 +646,7 @@ internal sealed class ClientWorld : IClientWorld
+             }
+             return;
+         }
+-        if (state.NpcDialogRequested && !key.IsRepeat && key.Key == DesktopKey.Escape)
++        if (state.NpcDialogRequested && (!_services.IsOpen || _npcView.HasTextFocus) && !key.IsRepeat && key.Key == DesktopKey.Escape)
+         {
+             _npcView.Close(state);
+             return;
+@@ -715,7 +724,13 @@ internal sealed class ClientWorld : IClientWorld
+             return;
+         }
+         MainHudActionButtonId? activated = hud.HandlePrimaryPointerReleased(mapped, x, y);
+-        if (activated == OpenConquer.Client.UI.Hud.ActionButtons.MainHudActionButtonId.Main3OrganiseBtn &&
++        if (IsPresentable && !_services.IsModalPanelOpen && !_services.ChatPopupOpen &&
++            _services.OpenHudPanel(activated))
++        {
++            CancelMovement();
++            return;
++        }
++        if (activated == MainHudActionButtonId.Main3OrganiseBtn &&
+             IsPresentable && _inbound is { } state && _egress is { } egress &&
+             !_services.IsModalPanelOpen && !_services.ChatPopupOpen)
+         {
+diff --git a/Source/src/OpenConquer.Client/World/WorldHeroModel.cs b/Source/src/OpenConquer.Client/World/WorldHeroModel.cs
+index 6940e166db3dacb7a2857abf76e92fe1188d7337..60c122a9d0aedf4838e1377c2182fe4fecbb771f 100644
+--- a/Source/src/OpenConquer.Client/World/WorldHeroModel.cs
++++ b/Source/src/OpenConquer.Client/World/WorldHeroModel.cs
+@@ -89,10 +89,10 @@ internal sealed class WorldHeroModel
+             Attributes.Experience, experience.GetNextLevelExperience(Attributes.Level));
+     }
+ 
+-    private WorldHeroMaxStats ResolveMaxima()
++    internal WorldHeroMaxStats ResolveMaxima()
+     {
+         (int itemLife, int itemMana) = WorldHeroItemStats.Resolve(Equipment, _itemStats);
+-        return WorldHeroMaxStats.Resolve(Attributes, itemLife, itemMana, _mapFlags, hasTransformLook: false, lifeTierDigit: 0);
++        return WorldHeroMaxStats.Resolve(Attributes, itemLife, itemMana, _mapFlags, hasTransformLook: _hasTransformLookSource, lifeTierDigit: 0);
+     }
+ 
+     private void ClampLifeAfterEquipmentSnapshot()
+diff --git a/Source/src/OpenConquer.Client/World/WorldInboundState.cs b/Source/src/OpenConquer.Client/World/WorldInboundState.cs
+index 38c29265f9c67b19090f687066cf8ede033c1232..f9473012905e76e9a316e3aac346fd4ae18ee283 100644
+--- a/Source/src/OpenConquer.Client/World/WorldInboundState.cs
++++ b/Source/src/OpenConquer.Client/World/WorldInboundState.cs
+@@ -482,6 +482,13 @@ internal sealed class WorldInboundState : IGameWorldPacketHandler
+             return false;
+         }
+ 
++        // A short hydration frame must not zero life or money through a padded read.
++        if (!attributes.HasExactEntries)
++        {
++            ReportUnhandled(GameUserAttrib10017.PacketType, 0);
++            return false;
++        }
++
+         foreach (GameUserAttribEntry entry in attributes)
+         {
+             if (entry.AttributeId == 4)
+diff --git a/Source/src/OpenConquer.Client/World/WorldServicesView.cs b/Source/src/OpenConquer.Client/World/WorldServicesView.cs
+index 4c995f9d7c6903cb4190c2cbbec75e19d8654468..e4af17f0a098649bd9327ca9b39dedbaef620730 100644
+--- a/Source/src/OpenConquer.Client/World/WorldServicesView.cs
++++ b/Source/src/OpenConquer.Client/World/WorldServicesView.cs
+@@ -1,3 +1,4 @@
++using OpenConquer.Client.UI.Hud.ActionButtons;
+ using OpenConquer.Client.UI.Hud.Rendering;
+ using OpenConquer.Networking.Game.World;
+ using OpenConquer.Platform.Windowing.Desktop;
+@@ -16,6 +17,26 @@ internal sealed class WorldServicesView
+     private Panel _panel;
+     private readonly FamilyPanelView _familyView = new();
+ 
++    internal bool OpenHudPanel(MainHudActionButtonId? button)
++    {
++        Panel next = button switch
++        {
++            MainHudActionButtonId.Button40 => Panel.Stats,
++            MainHudActionButtonId.Button42 => Panel.Inventory,
++            _ => Panel.None
++        };
++        if (next == Panel.None)
++        {
++            return false;
++        }
++        _typing = false;
++        _recipientFocus = false;
++        _panel = next;
++        _page = 0;
++        _rows.Clear();
++        return true;
++    }
++
+     internal void OpenFamily(WorldInboundState state, WorldFrameEgress egress)
+     {
+         DismissChatPopup();
+@@ -556,6 +577,13 @@ internal sealed class WorldServicesView
+         {
+             return false;
+         }
++        if (_panel is Panel.Inventory or Panel.Equipment && y >= 48 && y < 76 && x >= 216 && x < 394)
++        {
++            _panel = _panel == Panel.Inventory ? Panel.Equipment : Panel.Inventory;
++            _rows.Clear();
++            _page = 0;
++            return true;
++        }
+         if (_panel != Panel.None && x >= 24 && x < 390 && state.HeroAttributes.CurrentLife > 0 && movement.CanStartInteraction(state))
+         {
+             foreach ((uint id, uint parameter, uint action, int rowY) in _rows)
+@@ -722,21 +750,26 @@ internal sealed class WorldServicesView
+             return;
+         }
+         renderer.DrawSolidRectangle(20, 48, 380, 310, new SpriteColor(24, 20, 12, 245));
+-        hud.DrawNpcText(renderer, $"{_panel}   Esc / PgUp / PgDn", 28, 54);
++        hud.DrawChatText(renderer, _panel.ToString(), 28, 54, 178);
++        if (_panel is Panel.Inventory or Panel.Equipment)
++        {
++            hud.DrawChatText(renderer, _panel == Panel.Inventory ? "Equipment" : "Inventory", 220, 54, 164);
++        }
+         int y = 80;
+         if (_panel == Panel.Stats)
+         {
+             WorldHeroAttributes a = state.HeroAttributes;
++            WorldHeroMaxStats maxima = state.Hero.ResolveMaxima();
+             string[] lines = [
+                 $"Level {a.Level}  Profession {a.Profession}",
+                 $"STR {a.Strength}  AGI {a.Agility}  VIT {a.Vitality}  SPI {a.Spirit}",
+                 $"Unspent points: {a.UnspentAttributePoints}",
+-                $"HP {a.CurrentLife}  MP {a.CurrentMana}  Stamina {a.CurrentStamina}",
++                $"HP {a.CurrentLife}/{maxima.Life}  MP {a.CurrentMana}/{maxima.Mana}  Stamina {a.CurrentStamina}",
+                 $"Silver {state.Silver}  CP {state.ConquerPoints}",
+                 $"Experience {a.Experience}"];
+             foreach (string line in lines)
+             {
+-                hud.DrawNpcText(renderer, line, 28, y);
++                hud.DrawChatText(renderer, line, 28, y, 362);
+                 y += 21;
+             }
+             return;

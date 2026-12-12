@@ -1,0 +1,26 @@
+diff --git a/ProbeProject/Program.cs b/ProbeProject/Program.cs
+index d094fc5b76796a014607429894ed1294ef4ecde7..e99ae52c5e46090e69b6d5a2e433ef673e5e8270 100644
+--- a/ProbeProject/Program.cs
++++ b/ProbeProject/Program.cs
+@@ -229,8 +229,20 @@ try
+                         state.Silver==1250000 && state.ConquerPoints==321,"authenticated progression and currencies");
+                     Check(heroStats.Strength==30 && heroStats.Agility==15 && heroStats.Vitality==35 && heroStats.Spirit==12 &&
+                         heroStats.UnspentAttributePoints==9,"authenticated stats and points");
++                    var hydration=entry.HydrationPackets.Single(packet=>packet.Length==312 &&
++                        BitConverter.ToUInt16(packet,2)==10017 && BitConverter.ToUInt32(packet,4)==state.HeroId &&
++                        BitConverter.ToUInt32(packet,8)==15 && BitConverter.ToUInt32(packet,12)==1);
++                    var hydrated=Enumerable.Range(0,15).ToDictionary(i=>BitConverter.ToUInt32(hydration,12+i*20),i=>BitConverter.ToUInt64(hydration,16+i*20));
++                    Check(hydrated[0]==505 && hydrated[1]==1011 && hydrated[2]==42 && hydrated[3]==60 &&
++                        hydrated[4]==1250000 && hydrated[5]==123456 && hydrated[7]==20 && hydrated[8]<=100 &&
++                        hydrated[10]==9 && hydrated[12]==50 && hydrated[13]==12 && hydrated[14]==35 &&
++                        hydrated[15]==30 && hydrated[16]==15 && hydrated[29]==321,"all 15 fields match initial authenticated hydration");
++                    var liveHud=Read<WorldHudRuntime>("_hud");
++                    var gauges=(OpenConquer.Client.UI.Hud.Vitals.MainHudVitalsState)typeof(WorldHudRuntime).GetField("_vitalsState",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)!.GetValue(liveHud)!;
++                    Check(gauges.Snapshot is {} drawn && drawn.CurrentLife==heroStats.CurrentLife && drawn.MaxLife==1011 &&
++                        drawn.CurrentMana==42 && drawn.MaxMana==60 && drawn.Stamina==heroStats.CurrentStamina,"rendered HUD tracks live HP after combat");
+                     Check(heroStats.MaximumLifeOverride==1011 && heroStats.MaximumManaOverride==60 &&
+-                        maxStats.Life==1011 && maxStats.Mana==60 && heroStats.CurrentLife==505 && heroStats.CurrentMana==42 &&
++                        maxStats.Life==1011 && maxStats.Mana==60 && heroStats.CurrentLife>0 && heroStats.CurrentLife<=505 && heroStats.CurrentMana==42 &&
+                         heroStats.CurrentStamina>0,"post-gear 10017 snapshot reaches real HUD");
+                     byte[] shortHero=new byte[32];
+                     BitConverter.GetBytes((ushort)32).CopyTo(shortHero,0);

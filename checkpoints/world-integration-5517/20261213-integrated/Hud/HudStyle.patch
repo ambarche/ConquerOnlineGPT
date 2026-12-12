@@ -1,0 +1,13 @@
+diff --git a/Source/src/OpenConquer.Client/UI/Hud/Rendering/WorldHudRuntime.cs b/Source/src/OpenConquer.Client/UI/Hud/Rendering/WorldHudRuntime.cs
+index bab3de7617e409e0b0aa3e42c82f17c384781331..3d56554b9e68a45aebeba038990cff707fbc9146 100644
+--- a/Source/src/OpenConquer.Client/UI/Hud/Rendering/WorldHudRuntime.cs
++++ b/Source/src/OpenConquer.Client/UI/Hud/Rendering/WorldHudRuntime.cs
+@@ -262,7 +262,7 @@ internal sealed class WorldHudRuntime : IDisposable
+         while (y >= 0 && y + height <= lowerBound)
+         {
+             int next = y;
+-            foreach (var rect in _worldLabels)
++            foreach ((int Left, int Top, int Right, int Bottom) rect in _worldLabels)
+             {
+                 if (x < rect.Right && x + width > rect.Left && y < rect.Bottom && y + height > rect.Top)
+                 {

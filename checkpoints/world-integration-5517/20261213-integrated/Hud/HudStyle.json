@@ -1,0 +1,7 @@
+[
+  {
+    "path": "Source/src/OpenConquer.Client/UI/Hud/Rendering/WorldHudRuntime.cs",
+    "before": "5c9044264692d6ee1224bcc16ecf18557aab26f19355cee6553cd25a79e78703",
+    "after": "860b731bcfebd66b0ec27be20ddaef143db63941149e779965885a25ff61a48c"
+  }
+]
