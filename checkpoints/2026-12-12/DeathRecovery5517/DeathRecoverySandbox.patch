@@ -1,0 +1,137 @@
+diff --git a/ProbeProject/Program.cs b/ProbeProject/Program.cs
+index 1f5198a..fe98d55 100644
+--- a/ProbeProject/Program.cs
++++ b/ProbeProject/Program.cs
+@@ -78,7 +78,8 @@ try
+     Check(attempts.TryTakeAdmittedWorld(out var game,out var entry) && game != null && entry != null,"authenticated world admitted");
+     if (game is null || entry is null) throw new InvalidOperationException("missing world");
+     Check(entry.Character.EntityId==10000101 && entry.MapId==1002,"Twin City fixture identity");
+-    bool restarted = args.Length == 3 && args[2] == "--after-restart";
++    bool deathScenario = args.Length == 3 && args[2] == "--death";
++    bool restarted = args.Length == 3 && (args[2] == "--after-restart" || deathScenario);
+     using var peerScreen = new LoginScreen(layout,new LoginAccountHistory(Path.Combine(Path.GetTempPath(),"CCE-AddFriendPeer")),"5517",_=>{});
+     await using var peerAttempts = new LoginAttemptCoordinator(contentRoot,content:content);
+     OpenConquer.Networking.Game.Handshake.GameServerHandshakeSession? peerGame = null;
+@@ -157,6 +158,7 @@ try
+     Exception? failure=null;
+     int phase=0, frames=0;
+     long invalidJumpAt=0;
++    long deathSeenAt=-1;
+     T Read<T>(string name) where T:class => (T)(typeof(ClientWorld).GetField(name,System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)?.GetValue(client) ?? throw new InvalidOperationException("Missing "+name));
+     window.OpenGLContextReady += context =>
+     {
+@@ -192,6 +194,34 @@ try
+                 var pt=new PixelPoint(v.OffsetX+(int)((x+0.5)*v.ScaleX), v.HostHeight-v.OffsetY-(int)((v.LogicalHeight-y-0.5)*v.ScaleY)-1);
+                 client.HandlePointerMoved(pt);client.HandlePointerPressed(pt);client.HandlePointerReleased(pt);
+             }
++            if(deathScenario)
++            {
++                if(phase==0)
++                {
++                    Check(state.HeroName=="ChatAlice","death fixture authenticated");
++                    phase=20;
++                }
++                if(phase==20 && state.HeroAttributes.CurrentLife==0)
++                {
++                    deathSeenAt=clock.ElapsedMilliseconds;
++                    Check(true,"real monster damage killed authenticated fixture");
++                    Click(512,389);
++                    Check(state.HeroAttributes.CurrentLife==0,"early revive input does not restore health");
++                    phase=21;
++                }
++                if(phase==21 && clock.ElapsedMilliseconds-deathSeenAt>=21000)
++                {
++                    Check(state.HeroAttributes.CurrentLife==0,"server still dead before explicit revive");
++                    Click(512,389);
++                    phase=22;
++                }
++                if(phase==22 && state.HeroAttributes.CurrentLife>0)
++                {
++                    Check(true,"actual revive button restored server-authoritative life");
++                    phase=9;window.RequestClose();
++                }
++                return;
++            }
+             if(phase==0)
+             {
+                 Check(frames>0 && client.HasScene,"actual ClientWorld rendered");
+diff --git a/ProbeProject/DeathRecoveryProbe.csproj b/ProbeProject/DeathRecoveryProbe.csproj
+index 7128e98..34fc201 100644
+--- a/ProbeProject/DeathRecoveryProbe.csproj
++++ b/ProbeProject/DeathRecoveryProbe.csproj
+@@ -8,11 +8,11 @@
+     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+   </PropertyGroup>
+   <ItemGroup>
+-    <Reference Include="OpenConquer.Client"><HintPath>../../Candidate-ChatFamilyOriginalLayoutFinal/OpenConquer.Client.dll</HintPath></Reference>
+-    <Reference Include="OpenConquer.Networking"><HintPath>../../Candidate-ChatFamilyOriginalLayoutFinal/OpenConquer.Networking.dll</HintPath></Reference>
+-    <Reference Include="OpenConquer.Content"><HintPath>../../Candidate-ChatFamilyOriginalLayoutFinal/OpenConquer.Content.dll</HintPath></Reference>
+-    <Reference Include="OpenConquer.Platform"><HintPath>../../Candidate-ChatFamilyOriginalLayoutFinal/OpenConquer.Platform.dll</HintPath></Reference>
+-    <Reference Include="OpenConquer.Rendering"><HintPath>../../Candidate-ChatFamilyOriginalLayoutFinal/OpenConquer.Rendering.dll</HintPath></Reference>
++    <Reference Include="OpenConquer.Client"><HintPath>../../Candidate-DeathRecovery5517/OpenConquer.Client.dll</HintPath></Reference>
++    <Reference Include="OpenConquer.Networking"><HintPath>../../Candidate-DeathRecovery5517/OpenConquer.Networking.dll</HintPath></Reference>
++    <Reference Include="OpenConquer.Content"><HintPath>../../Candidate-DeathRecovery5517/OpenConquer.Content.dll</HintPath></Reference>
++    <Reference Include="OpenConquer.Platform"><HintPath>../../Candidate-DeathRecovery5517/OpenConquer.Platform.dll</HintPath></Reference>
++    <Reference Include="OpenConquer.Rendering"><HintPath>../../Candidate-DeathRecovery5517/OpenConquer.Rendering.dll</HintPath></Reference>
+   </ItemGroup>
+ </Project>
+ 
+diff --git a/Input/ChatSandboxGuest.ps1 b/Input/ChatSandboxGuest.ps1
+index a61c08c..c5fd902 100644
+--- a/Input/ChatSandboxGuest.ps1
++++ b/Input/ChatSandboxGuest.ps1
+@@ -225,11 +225,11 @@ function Stop-ReviewedRealm {
+     }
+ }
+ 
+-function Invoke-ClientProbe([switch]$AfterRestart) {
++function Invoke-ClientProbe([switch]$AfterRestart,[switch]$Death) {
+     $probe = "$inputRoot\GraphicalProbe\OpenConquer.Client.Tests.dll"
+     if (!(Test-Path -LiteralPath $probe)) { throw 'Authenticated sandbox probe is missing.' }
+     $clientArgs = @('exec', '--runtimeconfig', "$inputRoot\GraphicalRuntime\OpenConquer.Client.runtimeconfig.json", '--depsfile', "$inputRoot\GraphicalRuntime\OpenConquer.Client.deps.json", "$inputRoot\GraphicalRuntime\OpenConquer.Client.Tests.dll", 'C:\ChatCatalog', 'C:\ChatContent')
+-    if ($AfterRestart) { $clientArgs += '--after-restart' }
++    if ($Death) { $clientArgs += '--death' } elseif ($AfterRestart) { $clientArgs += '--after-restart' }
+     $env:CCE_CHAT_FIXTURE_PASSWORD = $script:loginSecret
+     $old = $ErrorActionPreference
+     $ErrorActionPreference = 'Continue'
+@@ -259,6 +259,10 @@ try {
+     $null = New-Item -ItemType Directory -Path "$sqlRoot\data"
+     & robocopy.exe $template $runtime /E /COPY:DAT /R:1 /W:1 /NFL /NDL /NJH /NJS /NP | Out-Null
+     if ($LASTEXITCODE -ge 8) { throw 'Sandbox runtime materialization failed.' }
++    # Discard historical host readiness receipts from the guest-local copy only.
++    if (Test-Path -LiteralPath $runtimeLog) { Remove-Item -LiteralPath $runtimeLog -Force }
++    $script:readyCount = 0
++    Report 'PASS guest readiness starts from fresh owner log'
+     foreach ($role in @('Game', 'Login')) {
+         $dir = Join-Path $runtime "Albetros.$role\bin\Debug"
+         Copy-Item -LiteralPath "$dir\config_AMBAROSKI.cfg" -Destination "$dir\config_$($env:COMPUTERNAME).cfg"
+@@ -358,6 +362,16 @@ INSERT INTO cq_family_attr (id,family_id,money,``rank``) VALUES (10000101,@fixtu
+     Start-ReviewedRealm
+     Invoke-ClientProbe -AfterRestart
+     Stop-ReviewedRealm
++    # Network-disabled, disposable fixture only. No host schema/data changes.
++    $null = Invoke-Sql "UPDATE $schema.characters SET Health=1,Map=1002,X=406,Y=389 WHERE UID=10000101"
++    $null = Invoke-Sql "UPDATE $schema.monsterinfos SET attack_min=2000,attack_max=2000,view_range=10,attack_range=2,dexterity=100 WHERE id=1"
++    $null = Invoke-Sql "INSERT INTO $schema.mobspawns (Map,X,Y,Spread,Frequency,SpawnMob,Amount) VALUES (1002,407,389,0,6000,1,1)"
++    Report 'PASS disposable death fixture prepared'
++    Start-ReviewedRealm
++    Invoke-ClientProbe -Death
++    Stop-ReviewedRealm
++    if ((Invoke-Sql "SELECT COUNT(*) FROM $schema.characters WHERE UID=10000101 AND Health>0") -ne '1') { throw 'Revived life was not persisted' }
++    Report 'PASS revived life persisted after graceful shutdown'
+ } catch {
+     $failure = $true
+     Report ('FAIL ' + (($_ | Out-String).TrimEnd()))
+diff --git a/Start-DeathRecoverySandbox.ps1 b/Start-DeathRecoverySandbox.ps1
+index aaea13c..4af4670 100644
+--- a/Start-DeathRecoverySandbox.ps1
++++ b/Start-DeathRecoverySandbox.ps1
+@@ -1,7 +1,7 @@
+ $ErrorActionPreference = 'Stop'
+ $base = $PSScriptRoot
+ $repo = Split-Path -Parent $base
+-$workspace = Join-Path $base 'JumpAuthority-20261211'
++$workspace = Join-Path $base 'DeathRecovery-20261212'
+ $inputRoot = Join-Path $workspace 'Input'
+ $seedRoot = Join-Path $workspace 'Seed'
+ $catalogRoot = Join-Path $workspace 'Catalog'
