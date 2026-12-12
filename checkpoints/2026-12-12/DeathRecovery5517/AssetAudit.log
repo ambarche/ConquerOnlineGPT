@@ -1,0 +1,9 @@
+MODEL 104 CATALOG=True PARTS=1
+PATH mesh=c3/monster/104N/104000000.c3 texture=c3/texture/104000000.dds
+MODEL 104 DECODE=True
+MODEL 304 CATALOG=True PARTS=1
+PATH mesh=c3/monster/104N/104000000.c3 texture=c3/texture/304000000.dds
+MODEL 304 DECODE=True
+MODEL 900 CATALOG=True PARTS=1
+PATH mesh=c3/monster/900/100.c3 texture=c3/texture/900000000.dds
+MODEL 900 DECODE=True
