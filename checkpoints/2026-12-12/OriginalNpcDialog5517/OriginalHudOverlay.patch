@@ -1,0 +1,34 @@
+diff --git a/src/OpenConquer.Client/World/ClientWorld.cs b/src/OpenConquer.Client/World/ClientWorld.cs
+index c7bd369..6d3b452 100644
+--- a/src/OpenConquer.Client/World/ClientWorld.cs
++++ b/src/OpenConquer.Client/World/ClientWorld.cs
+@@ -454,15 +454,13 @@ internal sealed class ClientWorld : IClientWorld
+         _hud?.Draw(renderer, window, _frameMilliseconds);
+         if (_hud is { } npcHud && _inbound is { } npcState)
+         {
+-            foreach (GamePlayerSpawn10014 monster in npcState.Monsters.Values.Where(monster => monster.Life > 0).Take(64))
++            foreach (GamePlayerSpawn10014 monster in npcState.Monsters.Values.Where(monster => monster.Life > 0 && !npcState.NpcDialogRequested).Take(64))
+             {
+                 if (scene.TryProjectGroundTile(monster.X, monster.Y, out int mx, out int my) && my < _logicalRenderSize.Height - 144)
+                 {
+                     npcHud.DrawNpcText(renderer, WorldGameplayController.Name(monster), mx, my - 18, centered: true);
+                 }
+             }
+-            npcHud.DrawNpcText(renderer, _gameplay.Selection(npcState), 10, 8);
+-            npcHud.DrawNpcText(renderer, npcState.CombatStatus, 10, 26);
+             _services.Draw(renderer, npcHud, npcState, _logicalRenderSize.Height, _frameMilliseconds);
+             _npcView.Draw(renderer, scene, npcHud, npcState, _logicalRenderSize.Width, _logicalRenderSize.Height);
+             if (_deathObserved)
+diff --git a/src/OpenConquer.Client/World/NpcInteractionView.cs b/src/OpenConquer.Client/World/NpcInteractionView.cs
+index 743551d..e0c6810 100644
+--- a/src/OpenConquer.Client/World/NpcInteractionView.cs
++++ b/src/OpenConquer.Client/World/NpcInteractionView.cs
+@@ -33,7 +33,7 @@ internal sealed class NpcInteractionView(IClientContentSource content)
+         _labels.Clear();
+         foreach (GameNpcSpawn2030 npc in state.Npcs.Values.OrderBy(n => Math.Abs(state.X - n.X) + Math.Abs(state.Y - n.Y)).Take(64))
+         {
+-            if (!scene.TryProjectGroundTile(npc.X, npc.Y, out int x, out int y) || y >= height - 144)
++            if (state.NpcDialogRequested || !scene.TryProjectGroundTile(npc.X, npc.Y, out int x, out int y) || y >= height - 144)
+             {
+                 continue;
+             }
