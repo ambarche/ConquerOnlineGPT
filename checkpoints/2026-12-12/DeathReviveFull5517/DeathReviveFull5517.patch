@@ -1,0 +1,392 @@
+diff --git a/Source/src/OpenConquer.Client/World/ClientWorld.cs b/Source/src/OpenConquer.Client/World/ClientWorld.cs
+index 6d3b452..8cea5ed 100644
+--- a/Source/src/OpenConquer.Client/World/ClientWorld.cs
++++ b/Source/src/OpenConquer.Client/World/ClientWorld.cs
+@@ -66,6 +66,7 @@ internal sealed class ClientWorld : IClientWorld
+     private WorldCloseReason _closeReason;
+     private bool _closeObserved;
+     private bool _deathObserved;
++    private bool _ghostObserved;
+     private uint _deathAt;
+     private uint? _reviveRequestedAt;
+     private const uint ReviveDelayMilliseconds = 20_000;
+@@ -154,7 +155,7 @@ internal sealed class ClientWorld : IClientWorld
+             if (_egress is { } egress)
+             {
+                 _movement.Update(_scene, state, egress, IsPresentable, _hud?.RunMode == true, _frameMilliseconds);
+-                if (IsPresentable)
++                if (IsPresentable && !_deathObserved)
+                 {
+                     _npcView.Update(state, _movement, egress);
+                     _gameplay.Update(state, _movement, egress, _frameMilliseconds);
+@@ -173,20 +174,32 @@ internal sealed class ClientWorld : IClientWorld
+     {
+         if (state.HeroAttributes.CurrentLife != 0)
+         {
++            if (_deathObserved)
++            {
++                state.HeroPlayback.SetCharacterPose(0);
++            }
+             _deathObserved = false;
++            _ghostObserved = false;
+             _reviveRequestedAt = null;
+             return;
+         }
+         if (_deathObserved)
+         {
++            if (_ghostObserved != state.IsGhost)
++            {
++                _ghostObserved = state.IsGhost;
++                state.HeroPlayback.SetCharacterPose(_ghostObserved ? (ushort)0 : (ushort)270);
++            }
+             return;
+         }
+         _deathObserved = true;
++        _ghostObserved = state.IsGhost;
+         _deathAt = _frameMilliseconds;
+         _services.Close();
+         _npcView.Close(state);
+         CancelMovement();
+         state.HeroPlayback.MoveTo(state.X, state.Y, state.DirectionIndex);
++        state.HeroPlayback.SetCharacterPose(state.IsGhost ? (ushort)0 : (ushort)270);
+         Console.Error.WriteLine("CCE_DEATH observed");
+     }
+ 
+@@ -194,18 +207,18 @@ internal sealed class ClientWorld : IClientWorld
+         unchecked(_frameMilliseconds - _deathAt) >= ReviveDelayMilliseconds &&
+         (!_reviveRequestedAt.HasValue || unchecked(_frameMilliseconds - _reviveRequestedAt.Value) >= 2000);
+ 
+-    private void RequestRevive(WorldInboundState state, WorldFrameEgress egress)
++    private void RequestRevive(WorldInboundState state, WorldFrameEgress egress, uint mode = 0)
+     {
+-        if (state.HeroAttributes.CurrentLife != 0 || !CanRequestRevive)
++        if (state.HeroAttributes.CurrentLife != 0 || !state.IsGhost || !CanRequestRevive || (mode == 1 && !state.CanReviveHere))
+         {
+             return;
+         }
+         byte[] packet = new byte[GameWorldAction10010.PacketLength];
+-        GameWorldAction10010.Write(packet, GameWorldAction10010.Revive, state.HeroId, timestamp: _frameMilliseconds);
++        GameWorldAction10010.Write(packet, GameWorldAction10010.Revive, state.HeroId, parameterPair: mode, timestamp: _frameMilliseconds);
+         if (egress.TryQueueGameplay(packet))
+         {
+             _reviveRequestedAt = _frameMilliseconds;
+-            Console.Error.WriteLine("CCE_DEATH revive_requested");
++            Console.Error.WriteLine($"CCE_DEATH revive_requested mode={mode}");
+         }
+     }
+ 
+@@ -290,7 +303,7 @@ internal sealed class ClientWorld : IClientWorld
+             return;
+         }
+ 
+-        WorldRoleSources sources = WorldRoleSources.Resolve(entry.Character.PackedAppearance, entry.Character.HairComposite, state.Equipment);
++        WorldRoleSources sources = WorldRoleSources.Resolve(state.HeroPackedAppearance, entry.Character.HairComposite, state.Equipment);
+         try
+         {
+             if (!load.TryPrepare(sources, _roleSources, out WorldRoleAssets? assets))
+@@ -472,7 +485,9 @@ internal sealed class ClientWorld : IClientWorld
+                     : CanRequestRevive ? "Revive (click / Enter)" : "Waiting for server...";
+                 renderer.DrawSolidRectangle(cx - 125, cy - 31, 250, 62, new OpenConquer.Rendering.Sprites.SpriteColor(24, 20, 12, 245));
+                 npcHud.DrawNpcText(renderer, "You are dead", cx, cy - 22, centered: true);
+-                npcHud.DrawNpcText(renderer, label, cx, cy + 5, centered: true);
++                npcHud.DrawNpcText(renderer, label, cx, cy - 5, centered: true);
++                npcHud.DrawNpcText(renderer, "Revive", cx - 60, cy + 12, centered: true);
++                npcHud.DrawNpcText(renderer, npcState.CanReviveHere ? "Revive Here" : "Revive Here (locked)", cx + 60, cy + 12, centered: true);
+             }
+         }
+     }
+@@ -502,7 +517,7 @@ internal sealed class ClientWorld : IClientWorld
+             if (mapped && Math.Abs(x - _logicalRenderSize.Width / 2) <= 125 &&
+                 y >= _logicalRenderSize.Height / 2 && y <= _logicalRenderSize.Height / 2 + 31)
+             {
+-                RequestRevive(dead, reviveEgress);
++                RequestRevive(dead, reviveEgress, x > _logicalRenderSize.Width / 2 ? 1U : 0U);
+             }
+             return;
+         }
+diff --git a/Source/src/OpenConquer.Client/World/OriginalMonsterMotion5517.cs b/Source/src/OpenConquer.Client/World/OriginalMonsterMotion5517.cs
+index 55a16f9..7b9ab65 100644
+--- a/Source/src/OpenConquer.Client/World/OriginalMonsterMotion5517.cs
++++ b/Source/src/OpenConquer.Client/World/OriginalMonsterMotion5517.cs
+@@ -43,7 +43,10 @@ internal static class OriginalMonsterMotion5517
+                 throw new InvalidDataException("Invalid monster motion key.");
+             }
+             string path = line[(separator + 1)..];
+-            if (!path.StartsWith("c3/monster/", StringComparison.OrdinalIgnoreCase) || !path.EndsWith(".c3", StringComparison.OrdinalIgnoreCase)
++            if (!(path.StartsWith("c3/monster/", StringComparison.OrdinalIgnoreCase) ||
++                (key / 1_000_000 is 98 or 99 && path.StartsWith("c3/ghost/", StringComparison.OrdinalIgnoreCase)) ||
++                (key / 1_000_000 is >= 1 and <= 4 && key % 1_000_000 == 270 &&
++                    path == $"c3/{key / 1_000_000:0000}/000/270.c3")) || !path.EndsWith(".c3", StringComparison.OrdinalIgnoreCase)
+                 || path.Contains("..", StringComparison.Ordinal) || path.Contains('\\') || path.Length > 255)
+             {
+                 throw new InvalidDataException("Invalid original monster motion path.");
+diff --git a/ChatControlsResumeServer/PacketHandler.cs b/ChatControlsResumeServer/PacketHandler.cs
+index a751fb3..dd0ff8e 100644
+--- a/ChatControlsResumeServer/PacketHandler.cs
++++ b/ChatControlsResumeServer/PacketHandler.cs
+@@ -708,7 +708,7 @@ namespace Albetros.Game
+             return true;
+         }
+ 
+-        private static bool IsNativeRecoveryTile(uint mapId, ushort x, ushort y)
++        internal static bool IsNativeRecoveryTile(uint mapId, ushort x, ushort y)
+         {
+             DMapLoader.DMap map;
+             return mapId <= Int32.MaxValue &&
+@@ -3354,6 +3354,7 @@ namespace Albetros.Game
+                                     #endregion
+                                     #region EndTransform
+                                     case DataAction.AbortTransform:
++                                        if (!user.Alive) break;
+ 
+                                         user.AttackPacket = null;
+                                         user.Transformation = 0;
+@@ -3400,9 +3401,19 @@ namespace Albetros.Game
+                                     #region Revive
+                                     case DataAction.Revive:
+                                         {
+-                                            user.AttachStatus(StatusType.ReviveProtection, 0, 5);
+-                                            user.AttackPacket = null;
+-                                            if (!user.Alive && DateTime.Now > user.KilledAt.AddSeconds(19))
++                                            // Check the authenticated actor and state before any protection or attack mutation.
++                                            if (receive.Id != user.UID || !user.FinishedLogin || user.Map == null || user.Alive)
++                                                break;
++                                            if (user.Map.ID != 1038 && user.Map.ID != 2060)
++                                            {
++                                                if (!user.TryLegacy5517Revive(receive.Data1))
++                                                    Console.WriteLine("LEGACY5517_REVIVE_REJECT");
++                                                break;
++                                            }
++                                            // Retain the existing event-specific destination logic.
++                                            if (Player.NativeCityReviveAllowed(user.Health, user.ContainsFlag1(Effect1.Dead),
++                                                user.ContainsFlag1(Effect1.Ghost), user.Transformation, user.KilledAt, DateTime.Now) &&
++                                                !user.ContainsFlag2(Effect2.Shackled))
+                                             {
+                                                 user.Stamina = user.MaxStamina;
+                                                 user.Health = user.MaxHealth;
+@@ -3459,6 +3470,7 @@ namespace Albetros.Game
+                                                 }
+                                                 else
+                                                     Console.WriteLine("No map info loaded for map ID: " + user.Map.ID);
++                                                user.AttachStatus(StatusType.ReviveProtection, 0, 5);
+                                                 user.SendToScreen(tosend, true);
+                                             }
+                                             break;
+diff --git a/ChatControlsResumeServer/Player.cs b/ChatControlsResumeServer/Player.cs
+index 4f56beb..e5ab378 100644
+--- a/ChatControlsResumeServer/Player.cs
++++ b/ChatControlsResumeServer/Player.cs
+@@ -3455,6 +3455,54 @@ namespace Albetros.Game
+             }
+         }
+ 
++        internal bool TryLegacy5517Revive(uint mode)
++        {
++            lock (persistenceGate)
++            {
++                if (UsesNative5987Game || !FinishedLogin || !OwnsSession() || Map == null ||
++                    System.Threading.Volatile.Read(ref disconnectStarted) != 0 ||
++                    !NativeCityReviveAllowed(Health, ContainsFlag1(Effect1.Dead), ContainsFlag1(Effect1.Ghost),
++                        Transformation, KilledAt, DateTime.Now) || ContainsFlag2(Effect2.Shackled) ||
++                    MaxHealth == 0 || MaxLife <= 0) return false;
++
++                // Normal-world revival. Event-specific routing remains in its existing handler.
++                if (Map.DynamicID != Map.ID || Map.ID == 1038 || Map.ID == 2060) return false;
++                Structures.MapStatus source;
++                if (!Kernel.CQMAP.TryGetValue(MapID, out source)) return false;
++                // Original 5517 MsgAction.Data=0 is city; nonzero is Revive Here,
++                // which falls back to city if blessing or map eligibility is absent.
++                bool here = mode != 0 && BlessingEnds > DateTime.Now &&
++                    !source.ContainsFlag(MapTypeFlags.PrisonMap) && !source.ContainsFlag(MapTypeFlags.PkField) &&
++                    !source.ContainsFlag(MapTypeFlags.PkGame) && !source.ContainsFlag(MapTypeFlags.GuildMap) &&
++                    !source.ContainsFlag(MapTypeFlags.RecordDisable) && !source.ContainsFlag(MapTypeFlags.DeadIsland);
++                uint map = MapID;
++                ushort x = X, y = Y;
++                if (!here && !PacketHandler.TryResolveNativeDeathSpawn(MapID, Kernel.CQMAP,
++                    PacketHandler.IsNativeRecoveryTile, out map, out x, out y)) return false;
++                if (!PacketHandler.IsNativeRecoveryTile(map, x, y) || !ChangeMap(x, y, map) ||
++                    Map == null || Map.ID != map || X != x || Y != y) return false;
++
++                DelayedActions.RemoveAction(DelayedActionType.ToGhost);
++                AttackPacket = null;
++                RemoveFlag1(Effect1.Ghost);
++                RemoveFlag1(Effect1.Dead);
++                Transformation = 0;
++                Stamina = MaxStamina;
++                Health = NativeCityReviveHealth(MaxHealth);
++                Mana = MaxMana;
++                AttachStatus(StatusType.ReviveProtection, 0, 5);
++                UpdateBroadcastSet(true);
++                // Reuse the checked InnoDB snapshot writer instead of silent legacy Logout().
++                Database.SaveNativeSnapshot(this);
++                Console.WriteLine("LEGACY5517_REVIVE_SAVE_PASS mode={0} map={1} x={2} y={3} hp={4}",
++                    here ? "here" : "city", MapID, X, Y, Health);
++                var effect = new Packet.UseSpell { SpellID = 1050, TargetX = X, TargetY = Y, AttackerID = UID };
++                effect.AddTarget(UID, 0, true);
++                SendToScreen(effect, true);
++                return true;
++            }
++        }
++
+         internal bool TryNativeCommandTeleport(uint map, ushort x, ushort y)
+         {
+             lock (persistenceGate)
+@@ -3799,11 +3847,8 @@ namespace Albetros.Game
+             AttackPacket = null;
+             KilledAt = DateTime.Now;
+             if (UsesNative5987Game && Handler != null) Handler.SetNativeAway(false);
+-            // AddFlag1 refuses further flags once Dead is set.
+-            if (UsesNative5987Game)
+-                StatusEffect1 = NativeDeathFlags(StatusEffect1);
+-            else AddFlag1(Effect1.Dead);
+-            if (!UsesNative5987Game) AddFlag1(Effect1.Ghost);
++            // AddFlag1 refuses further flags once Dead is set. Publish both together.
++            StatusEffect1 = NativeDeathFlags(StatusEffect1);
+ 
+             DelayedActions.RemoveAction(DelayedActionType.ToGhost);
+             DelayedActions.AddAction(DelayedActionType.ToGhost, new Action(() => ToGhost()), 2000);
+@@ -4018,17 +4063,19 @@ namespace Albetros.Game
+         public void ToGhost() { Kernel.RunWorldActivity(ToGhostCore); }
+         private void ToGhostCore()
+         {
+-            if (!Client.Connected)
+-                return;
+-            if (Alive)
+-                return;
+-            ushort toTrans = 98;
+-            if (Body % 10 < 3)
+-                toTrans = 99;
+-            Transformation = toTrans;
+-            if (UsesNative5987Game)
+-                Console.WriteLine("NATIVE_GHOST_STATE hp={0} dead={1} ghost={2} transform={3}", Health,
++            lock (persistenceGate)
++            {
++                if (!Client.Connected || Alive || !ContainsFlag1(Effect1.Dead) ||
++                    !ContainsFlag1(Effect1.Ghost) || Transformation == 98 || Transformation == 99)
++                    return;
++                ushort toTrans = 98;
++                if (Body % 10 < 3)
++                    toTrans = 99;
++                Transformation = toTrans;
++                Console.WriteLine("{0}_GHOST_STATE hp={1} dead={2} ghost={3} transform={4}",
++                    UsesNative5987Game ? "NATIVE" : "LEGACY5517", Health,
+                     ContainsFlag1(Effect1.Dead), ContainsFlag1(Effect1.Ghost), Transformation);
++            }
+         }
+         public void AddSkill(ushort ID, ushort Level, uint Exp)
+         {
+diff --git a/Source/src/OpenConquer.Client/World/WorldInboundState.cs b/Source/src/OpenConquer.Client/World/WorldInboundState.cs
+index 46f955b..5a34079 100644
+--- a/Source/src/OpenConquer.Client/World/WorldInboundState.cs
++++ b/Source/src/OpenConquer.Client/World/WorldInboundState.cs
+@@ -123,6 +123,18 @@ internal sealed class WorldInboundState : IGameWorldPacketHandler
+ 
+     internal WorldHeroEquipment Equipment => Hero.Equipment;
+     internal uint EquipmentRevision => Hero.EquipmentRevision;
++    internal uint HeroPackedAppearance
++    {
++        get;
++        private set;
++    }
++    internal ulong ReviveMapFlags
++    {
++        get;
++    }
++    internal bool IsGhost => HeroPackedAppearance / 10_000_000 is 98 or 99;
++    internal bool CanReviveHere => (HeroAttributes.StatusLow & (1UL << 33)) != 0 &&
++        (ReviveMapFlags & ((1UL << 0) | (1UL << 2) | (1UL << 7) | (1UL << 8) | (1UL << 12) | (1UL << 14))) == 0;
+     internal WorldHeroAttributes HeroAttributes => Hero.Attributes;
+ 
+     internal byte DirectionIndex
+@@ -409,6 +421,11 @@ internal sealed class WorldInboundState : IGameWorldPacketHandler
+                 ConquerPoints = (uint)entry.Low;
+                 continue;
+             }
++            if (entry.AttributeId == 11)
++            {
++                HeroPackedAppearance = checked((uint)entry.Low);
++                continue;
++            }
+             if (Hero.TryApplyAttribute(entry.AttributeId, entry.Low, entry.High))
+             {
+                 continue;
+diff --git a/Source/src/OpenConquer.Client/World/WorldRemoteRolePresentation.cs b/Source/src/OpenConquer.Client/World/WorldRemoteRolePresentation.cs
+index 61e5521..19d7567 100644
+--- a/Source/src/OpenConquer.Client/World/WorldRemoteRolePresentation.cs
++++ b/Source/src/OpenConquer.Client/World/WorldRemoteRolePresentation.cs
+@@ -15,7 +15,8 @@ internal readonly record struct WorldRoleAppearance(uint BodyFamily, WorldRoleSo
+             uint model = player.PackedAppearance % 1000;
+             return new WorldRoleAppearance(model, WorldRoleSources.Resolve(model, 0, 0, 0, 0, 0));
+         }
+-        return new WorldRoleAppearance(player.PackedAppearance % 1000, WorldRoleSources.Resolve(player.PackedAppearance, player.HairComposite,
++        uint family = player.PackedAppearance / 10_000_000 is 98 or 99 ? player.PackedAppearance / 10_000_000 : player.PackedAppearance % 1000;
++        return new WorldRoleAppearance(family, WorldRoleSources.Resolve(player.PackedAppearance, player.HairComposite,
+             player.HeadwearItemType, player.ArmorItemType, player.RightHandItemType, player.LeftHandItemType));
+     }
+ }
+diff --git a/Source/src/OpenConquer.Client/World/WorldRoleAssets.cs b/Source/src/OpenConquer.Client/World/WorldRoleAssets.cs
+index 9f07f97..e5cea5c 100644
+--- a/Source/src/OpenConquer.Client/World/WorldRoleAssets.cs
++++ b/Source/src/OpenConquer.Client/World/WorldRoleAssets.cs
+@@ -11,7 +11,7 @@ internal sealed record WorldRoleAssets(WorldRolePartAssets Body, WorldRolePartAs
+     [
+         WorldRolePlayback.GroundWalkFirst, WorldRolePlayback.GroundWalkSecond,
+         WorldRolePlayback.GroundRunFirst, WorldRolePlayback.GroundRunSecond, WorldRolePlayback.GroundJump,
+-        WorldRolePlayback.Standby + 1, WorldRolePlayback.Standby + 2, WorldRolePlayback.Standby + 3, 190, 250
++        WorldRolePlayback.Standby + 1, WorldRolePlayback.Standby + 2, WorldRolePlayback.Standby + 3, 190, 250, 270
+     ];
+ 
+     internal static ulong InitialBodyMotionKey(uint packedAppearance)
+diff --git a/Source/src/OpenConquer.Client/World/WorldRoleLoad.cs b/Source/src/OpenConquer.Client/World/WorldRoleLoad.cs
+index eb7875e..47ddee8 100644
+--- a/Source/src/OpenConquer.Client/World/WorldRoleLoad.cs
++++ b/Source/src/OpenConquer.Client/World/WorldRoleLoad.cs
+@@ -8,7 +8,7 @@ internal sealed class WorldRoleLoad(Func<WorldRoleSources, CancellationToken, Wo
+     private WorldRoleSources _requested;
+ 
+     internal WorldRoleLoad(WorldRoleAssetReader reader, uint packedAppearance)
+-        : this((sources, token) => reader.Load(packedAppearance, sources, token))
++        : this((sources, token) => reader.Load(sources.BodyModelId / 1_000_000 is 98 or 99 ? sources.BodyModelId / 1_000_000 : packedAppearance, sources, token))
+     {
+     }
+ 
+diff --git a/Source/src/OpenConquer.Client/World/WorldRolePlayback.cs b/Source/src/OpenConquer.Client/World/WorldRolePlayback.cs
+index f7cb5d8..ca6ae51 100644
+--- a/Source/src/OpenConquer.Client/World/WorldRolePlayback.cs
++++ b/Source/src/OpenConquer.Client/World/WorldRolePlayback.cs
+@@ -168,7 +168,7 @@ internal sealed class WorldRolePlayback
+ 
+     internal void SetCharacterPose(ushort action)
+     {
+-        _characterPose = action is 190 or 250 ? action : (ushort)0;
++        _characterPose = action is 190 or 250 or 270 ? action : (ushort)0;
+         _standbyActive = false;
+     }
+ 
+@@ -233,6 +233,10 @@ internal sealed class WorldRolePlayback
+ 
+     private void AdvanceStandby(uint now, Func<ushort, int> frameCount)
+     {
++        if (_characterPose == 270 && _standbyActive && _standbyFrame >= _standbyFrameCount)
++        {
++            return;
++        }
+         if (!_standbyActive || _standbyFrame >= _standbyFrameCount)
+         {
+             _standbyActive = true;
+diff --git a/Source/src/OpenConquer.Client/World/WorldRoleSources.cs b/Source/src/OpenConquer.Client/World/WorldRoleSources.cs
+index 26078a3..e8b016b 100644
+--- a/Source/src/OpenConquer.Client/World/WorldRoleSources.cs
++++ b/Source/src/OpenConquer.Client/World/WorldRoleSources.cs
+@@ -14,6 +14,11 @@ internal readonly record struct WorldRoleSources(uint BodyModelId, uint ArmetMod
+ 
+     internal static WorldRoleSources Resolve(uint packedAppearance, ushort hairComposite, uint headwearType, uint armorType, uint rightHandType, uint leftHandType)
+     {
++        uint transform = packedAppearance / 10_000_000;
++        if (transform is 98 or 99)
++        {
++            return new WorldRoleSources(transform * ModelFamilyScale, 0, 0, 0);
++        }
+         uint bodyModel = packedAppearance % 1000 * ModelFamilyScale;
+         uint hairStyle = (uint)hairComposite % 1000;
+         uint armetModel = hairStyle % 100 == 0 ? 0 : bodyModel + LinkedHairFamily + hairStyle;
