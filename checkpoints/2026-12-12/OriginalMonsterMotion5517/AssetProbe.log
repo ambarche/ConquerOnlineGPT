@@ -1,0 +1,9 @@
+MODEL 104: idle=31 walk=31 run=10 walk2=31 run2=10
+PASS model 104 original animated tracks
+MODEL 304: idle=31 walk=31 run=10 walk2=31 run2=10
+PASS model 304 original animated tracks
+MODEL 900: idle=20 walk=21 run=8 walk2=21 run2=8
+PASS model 900 original animated tracks
+MODEL 132: idle=30 walk=30 run=10 walk2=30 run2=10
+PASS model 132 original animated tracks
+ASSET_PROBE_EXIT=0
