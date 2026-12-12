@@ -1,0 +1,8 @@
+MODEL 98: idle=30 lie=20
+PASS model 98
+MODEL 99: idle=31 lie=20
+PASS model 99
+MODEL 2: idle=16 lie=40
+PASS model 2
+MODEL 3: idle=21 lie=46
+PASS model 3
