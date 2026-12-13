@@ -1,0 +1,70 @@
+diff --git a/Source/src/OpenConquer.Client/UI/Hud/Quickbar/MainHudQuickbarRenderer.cs b/Source/src/OpenConquer.Client/UI/Hud/Quickbar/MainHudQuickbarRenderer.cs
+index a0a1ed8a4644cdd8ba9d0f925982ddbe4aa5c361..8cd82185567f83895567236da1566a4148c04fcb 100644
+--- a/Source/src/OpenConquer.Client/UI/Hud/Quickbar/MainHudQuickbarRenderer.cs
++++ b/Source/src/OpenConquer.Client/UI/Hud/Quickbar/MainHudQuickbarRenderer.cs
+@@ -185,7 +185,10 @@ internal sealed class MainHudQuickbarRenderer : IDisposable
+         ExceptionDispatchInfo? firstFailure = null;
+         foreach (OpenGLTexture2D? texture in _panelTextures.Values)
+         {
+-            try { texture?.Dispose(); }
++            try
++            {
++                texture?.Dispose();
++            }
+             catch (Exception exception) { firstFailure ??= ExceptionDispatchInfo.Capture(exception); }
+         }
+         _panelTextures.Clear();
+diff --git a/Source/src/OpenConquer.Client/World/WorldServicesView.cs b/Source/src/OpenConquer.Client/World/WorldServicesView.cs
+index c9edba9ac0e4ded4c356c27c6f24cc0cbfea8db6..cc9af5d63dd6319a6de1108edc8c958388169830 100644
+--- a/Source/src/OpenConquer.Client/World/WorldServicesView.cs
++++ b/Source/src/OpenConquer.Client/World/WorldServicesView.cs
+@@ -784,9 +784,9 @@ internal sealed class WorldServicesView
+             hud.DrawChatText(renderer, _panel == Panel.Inventory ? "Equipment" : "Inventory", left + 45, 447, 78);
+             hud.DrawChatText(renderer, "Close", left + 176, 447, 58);
+             hud.DrawChatText(renderer, "Silver", left + 58, 376, 52);
+-            hud.DrawChatText(renderer, state.Silver.ToString(), left + 120, 376, 80);
++            hud.DrawChatText(renderer, state.Silver.ToString(System.Globalization.CultureInfo.InvariantCulture), left + 120, 376, 80);
+             hud.DrawChatText(renderer, "CP", left + 58, 405, 52);
+-            hud.DrawChatText(renderer, state.ConquerPoints.ToString(), left + 118, 405, 80);
++            hud.DrawChatText(renderer, state.ConquerPoints.ToString(System.Globalization.CultureInfo.InvariantCulture), left + 118, 405, 80);
+             string? hint = null;
+             void Cell(int index, WorldHeroItem item, uint slot, uint action)
+             {
+@@ -842,19 +842,19 @@ internal sealed class WorldServicesView
+             WorldHeroMaxStats maxima = state.Hero.ResolveMaxima();
+             void Field(string value, int x, int y, int width = 122) => hud.DrawChatText(renderer, value, x + 43, y + 120, width);
+             Field(state.HeroName, 72, 12);
+-            Field(a.Level.ToString(), 72, 34);
+-            Field(a.Profession.ToString(), 72, 58);
+-            Field(state.LoginPkPoints.ToString(), 72, 79);
++            Field(a.Level.ToString(System.Globalization.CultureInfo.InvariantCulture), 72, 34);
++            Field(a.Profession.ToString(System.Globalization.CultureInfo.InvariantCulture), 72, 58);
++            Field(state.LoginPkPoints.ToString(System.Globalization.CultureInfo.InvariantCulture), 72, 79);
+             Field(state.SpouseName, 72, 100);
+             if (state.TitleId != 0)
+             {
+-                Field(state.TitleId.ToString(), 72, 167);
++                Field(state.TitleId.ToString(System.Globalization.CultureInfo.InvariantCulture), 72, 167);
+             }
+-            Field(a.Strength.ToString(), 57, 202, 48);
+-            Field(a.Agility.ToString(), 152, 202, 44);
+-            Field(a.Vitality.ToString(), 52, 232, 48);
+-            Field(a.Spirit.ToString(), 147, 232, 44);
+-            Field(a.UnspentAttributePoints.ToString(), 94, 259, 88);
++            Field(a.Strength.ToString(System.Globalization.CultureInfo.InvariantCulture), 57, 202, 48);
++            Field(a.Agility.ToString(System.Globalization.CultureInfo.InvariantCulture), 152, 202, 44);
++            Field(a.Vitality.ToString(System.Globalization.CultureInfo.InvariantCulture), 52, 232, 48);
++            Field(a.Spirit.ToString(System.Globalization.CultureInfo.InvariantCulture), 147, 232, 44);
++            Field(a.UnspentAttributePoints.ToString(System.Globalization.CultureInfo.InvariantCulture), 94, 259, 88);
+             Field($"EXP {a.Experience}", 12, 281, 182);
+             Field($"Silver {state.Silver}   CP {state.ConquerPoints}", 12, 301, 184);
+             hud.DrawChatText(renderer, $"HP {a.CurrentLife}/{maxima.Life}  MP {a.CurrentMana}/{maxima.Mana}", 46, 449, 202);
+@@ -889,7 +889,7 @@ internal sealed class WorldServicesView
+             }
+             else
+             {
+-                hud.DrawChatText(renderer, skill.Id.ToString(), x, y, 40);
++                hud.DrawChatText(renderer, skill.Id.ToString(System.Globalization.CultureInfo.InvariantCulture), x, y, 40);
+             }
+             if (skill.Id == hud.SelectedContent)
+             {

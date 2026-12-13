@@ -1,0 +1,60 @@
+$ErrorActionPreference='Stop'
+$w=$PSScriptRoot
+$r=Split-Path $w
+$ref="$r\NpcHudFullCorrection-20261212"
+$old="$r\NpcHudCorrection-20261212"
+$src="$r\Source\src"
+$enc=[Text.UTF8Encoding]::new($false)
+function Read($p){[IO.File]::ReadAllText($p).Replace([string][char]13,'')}
+function One($t,$a,$n){$a=$a.Replace([string][char]13,'');$n=$n.Replace([string][char]13,'');if([regex]::Matches($t,[regex]::Escape($a)).Count -ne 1){throw "Anchor mismatch: $a"};$t.Replace($a,$n)}
+function Save($p,$t){[IO.File]::WriteAllText($p,$t,$enc)}
+function CopyTree($a,$b){& robocopy.exe $a $b /E /COPY:DAT /R:1 /W:1 /NFL /NDL /NJH /NJS /NP|Out-Null;if($LASTEXITCODE -ge 8){throw "Copy failed $a"}}
+$rsp=Read "$ref\Server\Game.rsp"
+foreach($f in 'PacketHandler.cs','Npc.cs'){$rsp=One $rsp "$old\Server\$f" "$w\Server\$f"}
+foreach($f in 'Player.cs','Monster.cs','Albetros.Game.exe'){$rsp=One $rsp "$ref\Server\$f" "$w\Server\$f"}
+$rsp=One $rsp 'D:\CQ GPT\Albetros-Validation\ManagedLegacyIntegration-Checkpoint02-20261206\Source\Albetros.Game\GameServer.cs' "$w\Server\GameServer.cs"
+Save "$w\Server\Game.rsp" $rsp
+$dotnet="$r\..\dotnet\dotnet.exe";$csc="$r\..\dotnet\sdk\10.0.403\Roslyn\bincore\csc.dll"
+$env:DOTNET_CLI_HOME="$r\..\dotnet-home"
+$authority="$r\..\REUSE-MOVEMENT-09\StableRealm\Public\authority.json"
+$chat="$r\ChatEmotionArtwork-Verified";$npc="$r\OriginalNpcDialog-20261212\Artwork";$index="$r\OriginalNpcVisual-20261212\NpcVisual5517.tsv"
+$motion="$r\DeathReviveMotion-20261212\RoleMotion5517.txt"
+$expected=(Get-Content "$old\EmbeddedResourceHashes.txt"|Where-Object {$_ -like 'ClassicEvolution.MonsterMotion5517.txt *'}).Split(' ')[-1]
+if((Get-FileHash $motion).Hash -ne $expected){$motion="$r\OriginalMonsterMotion-20261212\MonsterMotion5517.txt"}
+if((Get-FileHash $motion).Hash -ne $expected){throw 'Motion pin mismatch'}
+$ui=@{
+ 'Dialog6-0'='C6B9E38837BFCEF47BA35A749C8B3E7583C35F5F92CD1F055299939DA80B7105'
+ 'Dialog7-0'='EC37E782CEDB15EF186EDD55806D4048CEA198FB7EEDCD52945D3234E11DBBFB'
+ 'Dialog12-0'='9515F65863B166FD7762567DC177A456DDC3A2215E5E8F34F6825C7E737350AD'
+ 'Face1-0'='C8EAB7A403A4BD5BACE645C774D1E53962660E4634160E5640E79F94826EA8EC'
+ 'Face7-0'='05A35B721AAFE3D3B3095B05070D88F4A5DC429D134D65AE3C742A1C8C3D026B'
+}
+$expectedResources=@(Get-Content "$old\EmbeddedResourceHashes.txt")
+if($expectedResources.Count -ne 359){throw 'Unexpected original manifest'}
+foreach($key in $ui.Keys) {
+ if((Get-FileHash -LiteralPath "$w\LocalArt\$key.dds").Hash -ne $ui[$key]){throw "Original UI hash mismatch $key"}
+ $expectedResources+="ClassicEvolution.WorldUI.$key.dds $($ui[$key])"
+}
+Set-Location "$r\Source"
+& $dotnet build "$src\OpenConquer.Client\OpenConquer.Client.csproj" -c Release --no-restore --nologo "-p:OpenConquerCatalogAuthorityFile=$authority" "-p:ClassicChatArtworkRoot=$chat" "-p:ClassicNpcArtworkRoot=$npc" "-p:ClassicWorldArtworkRoot=$w\LocalArt" "-p:ClassicNpcVisualIndex=$index" "-p:ClassicMonsterMotionIndex=$motion" *> "$w\ClientBuild.log"
+$ce=$LASTEXITCODE;Get-Content "$w\ClientBuild.log" -Tail 25;"CLIENT_EXIT=$ce"
+if($ce -ne 0){exit $ce}
+& $dotnet $csc "@$w\Server\Game.rsp" *> "$w\GameBuild.log"
+$ge=$LASTEXITCODE;Get-Content "$w\GameBuild.log";"GAME_EXIT=$ge"
+if($ge -ne 0){exit $ge}
+$game=(Get-FileHash "$w\Server\Albetros.Game.exe").Hash
+$launcherSource=Read "$ref\Server\Program.IsolatedLoopback5517.cs"
+$oldGame='46852B17A60363EE783123D6458EBAF59638E089DBF77C0367BC992BC21176C5'
+if([regex]::Matches($launcherSource,$oldGame).Count -ne 2){throw 'Launcher game pin mismatch'}
+Save "$w\Server\Program.IsolatedLoopback5517.cs" ($launcherSource.Replace($oldGame,$game))
+$lr=Read "$ref\Server\Launcher.rsp"
+$lr=One $lr ('/out:"'+$ref+'\Server\StartAlbetros.Loopback5517.exe"') ('/out:"'+$w+'\Server\StartAlbetros.Loopback5517.exe"')
+$lr=One $lr ('"'+$ref+'\Server\Program.IsolatedLoopback5517.cs"') ('"'+$w+'\Server\Program.IsolatedLoopback5517.cs"')
+Save "$w\Server\Launcher.rsp" $lr
+& $dotnet $csc "@$w\Server\Launcher.rsp" *> "$w\LauncherBuild.log"
+$le=$LASTEXITCODE;Get-Content "$w\LauncherBuild.log";"LAUNCHER_EXIT=$le"
+if($le -ne 0){exit $le}
+$resource=& powershell.exe -NoProfile -File "$old\Read-EmbeddedResourceHashes.ps1" "$src\OpenConquer.Client\bin\Release\net10.0\OpenConquer.Client.dll"
+if($LASTEXITCODE -ne 0 -or $resource.Count -ne 364 -or (Compare-Object $expectedResources $resource)){throw 'Embedded resource hash mismatch'}
+"EMBEDDED_RESOURCES_PASS=$($resource.Count)"
+Get-FileHash "$src\OpenConquer.Client\bin\Release\net10.0\OpenConquer.Client.dll","$src\OpenConquer.Networking\bin\Release\net10.0\OpenConquer.Networking.dll","$w\Server\Albetros.Game.exe","$w\Server\StartAlbetros.Loopback5517.exe"|ForEach-Object {"$($_.Hash) $($_.Path)"}

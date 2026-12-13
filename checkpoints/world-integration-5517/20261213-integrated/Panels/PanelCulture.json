@@ -1,0 +1,12 @@
+[
+  {
+    "path": "Source/src/OpenConquer.Client/UI/Hud/Quickbar/MainHudQuickbarRenderer.cs",
+    "before": "bd0e4bbfec7aae255b64f8ab8496f16efa98d750f79f565a73cef6dd692a024f",
+    "after": "e44de047ff991057105ba34928f2f6435b69328599ebbadc9a4540b6041b9c70"
+  },
+  {
+    "path": "Source/src/OpenConquer.Client/World/WorldServicesView.cs",
+    "before": "0eb6ca2fc321826a3a9652db9a87091aa1254001a8225fc8a1c7c768eca08497",
+    "after": "1c4d0e62ee2ea8f4d4176a196aec01ed513bcda2f2af2826659100b574c48385"
+  }
+]

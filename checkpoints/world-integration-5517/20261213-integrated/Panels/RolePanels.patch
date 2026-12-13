@@ -1,0 +1,775 @@
+diff --git a/Source/src/OpenConquer.Client/OpenConquer.Client.csproj b/Source/src/OpenConquer.Client/OpenConquer.Client.csproj
+index b1730e639dd77096026a8a5de7153003b5ffb061..0dd3002d32e609d461797aab4bf3df3d0f57f41c 100644
+--- a/Source/src/OpenConquer.Client/OpenConquer.Client.csproj
++++ b/Source/src/OpenConquer.Client/OpenConquer.Client.csproj
+@@ -57,6 +57,9 @@
+                       LogicalName="ClassicEvolution.ChatHud.EmotionIco.ani" />
+   </ItemGroup>
+ 
++  <ItemGroup Condition="'$(ClassicWorldArtworkRoot)' != ''">
++    <EmbeddedResource Include="$(ClassicWorldArtworkRoot)\Dialog6-0.dds;$(ClassicWorldArtworkRoot)\Dialog7-0.dds;$(ClassicWorldArtworkRoot)\Dialog12-0.dds;$(ClassicWorldArtworkRoot)\Face1-0.dds;$(ClassicWorldArtworkRoot)\Face7-0.dds" LogicalName="ClassicEvolution.WorldUI.%(Filename)%(Extension)" />
++  </ItemGroup>
+   <ItemGroup Condition="'$(ClassicNpcArtworkRoot)' != ''">
+     <EmbeddedResource Include="$(ClassicNpcArtworkRoot)\DialogTask.dds;$(ClassicNpcArtworkRoot)\CloseBtnS.dds" LogicalName="ClassicEvolution.NpcDialog.%(Filename)%(Extension)" />
+   </ItemGroup>
+diff --git a/Source/src/OpenConquer.Client/UI/Hud/Quickbar/MainHudQuickbarRenderer.cs b/Source/src/OpenConquer.Client/UI/Hud/Quickbar/MainHudQuickbarRenderer.cs
+index 0aa6aaf3b6b2562305146e2010cafd290607a16f..a0a1ed8a4644cdd8ba9d0f925982ddbe4aa5c361 100644
+--- a/Source/src/OpenConquer.Client/UI/Hud/Quickbar/MainHudQuickbarRenderer.cs
++++ b/Source/src/OpenConquer.Client/UI/Hud/Quickbar/MainHudQuickbarRenderer.cs
+@@ -122,9 +122,59 @@ internal sealed class MainHudQuickbarRenderer : IDisposable
+             }
+         }
+ 
++        // Panel requests share the existing decoder, limits and render-thread upload budget.
++        foreach (QuickbarImageRequest request in _panelTextures.Keys.ToArray())
++        {
++            if (!_panelRequests.Contains(request))
++            {
++                _panelTextures[request]?.Dispose();
++                _panelTextures.Remove(request);
++            }
++        }
++        foreach (QuickbarImageRequest request in _panelRequests)
++        {
++            if (!_panelTextures.ContainsKey(request) && TryGetArtwork(request, _remainingImageUploads > 0, out QuickbarArtwork artwork))
++            {
++                OpenGLTexture2D? texture = null;
++                if (artwork.Image is { } image && image.Width >= 50 && image.Height >= 50)
++                {
++                    texture = _graphicsDevice.CreateTexture2D(image.Width, image.Height, image.Pixels.Span);
++                    _remainingImageUploads--;
++                }
++                _panelTextures.Add(request, texture);
++            }
++        }
++        _panelRequests.Clear();
+         _images?.EndFrame();
+     }
+ 
++    private readonly HashSet<QuickbarImageRequest> _panelRequests = [];
++    private readonly Dictionary<QuickbarImageRequest, OpenGLTexture2D?> _panelTextures = [];
++
++    internal bool DrawPanelIcon(OpenGLRenderer renderer, bool magic, uint id, int x, int y)
++    {
++        QuickbarImageRequest request = magic
++            ? new QuickbarImageRequest(QuickbarImageKind.Magic, "MagicSkillType" + id)
++            : new QuickbarImageRequest(QuickbarImageKind.Item, IconKey: id);
++        if (_panelRequests.Count < 40)
++        {
++            _panelRequests.Add(request);
++        }
++        if (!_panelTextures.TryGetValue(request, out OpenGLTexture2D? texture) || texture is null)
++        {
++            return false;
++        }
++        if (magic)
++        {
++            renderer.DrawSprite(texture, new SpriteSourceRectangle(0, 0, 50, 50), x, y, 38, 38);
++        }
++        else
++        {
++            renderer.DrawSprite(texture, x, y, 38, 38);
++        }
++        return true;
++    }
++
+     public void Dispose()
+     {
+         if (_disposed)
+@@ -133,6 +183,12 @@ internal sealed class MainHudQuickbarRenderer : IDisposable
+         }
+ 
+         ExceptionDispatchInfo? firstFailure = null;
++        foreach (OpenGLTexture2D? texture in _panelTextures.Values)
++        {
++            try { texture?.Dispose(); }
++            catch (Exception exception) { firstFailure ??= ExceptionDispatchInfo.Capture(exception); }
++        }
++        _panelTextures.Clear();
+ 
+         for (int index = _slotTextures.Length - 1; index >= 0; index--)
+         {
+diff --git a/Source/src/OpenConquer.Client/UI/Hud/Rendering/MainHudChatArtwork.cs b/Source/src/OpenConquer.Client/UI/Hud/Rendering/MainHudChatArtwork.cs
+index d0f18f90c7aac6c1a09c51d0ba31d408e84a879c..e4803e1bf9b99d2e6d285bd2436626d919a8493a 100644
+--- a/Source/src/OpenConquer.Client/UI/Hud/Rendering/MainHudChatArtwork.cs
++++ b/Source/src/OpenConquer.Client/UI/Hud/Rendering/MainHudChatArtwork.cs
+@@ -158,6 +158,48 @@ internal sealed class MainHudChatArtwork
+                 // Original artwork is optional for other content sets.
+             }
+         }
++        foreach ((string key, string path, int width, int height) in new[]
++        {
++            ("Dialog6", "data/main/DialogQuery.dds", 512, 512),
++            ("Dialog7", "data/main/DialogQuery_Role.dds", 256, 512),
++            ("Dialog12", "data/main/DialogMpcGoods.dds", 512, 512),
++            ("Face1", "data/NpcFace/1.dds", 64, 64),
++            ("Face7", "data/NpcFace/7.dds", 64, 64)
++        })
++        {
++            using Stream? sprite = typeof(MainHudChatArtwork).Assembly.GetManifestResourceStream("ClassicEvolution.WorldUI." + key + "-0.dds");
++            RgbaImage image;
++            if (sprite is not null)
++            {
++                if (sprite.Length is < 128 or > 1048704)
++                {
++                    throw new InvalidDataException("Unexpected world sprite length.");
++                }
++                byte[] bytes = new byte[checked((int)sprite.Length)];
++                sprite.ReadExactly(bytes);
++                image = DdsImageReader.Decode(bytes, allowLegacyMissingLinearSize: true);
++            }
++            else
++            {
++                if (source is null)
++                {
++                    continue;
++                }
++                try
++                {
++                    image = DdsImageLoader.Load(source, path, ContentLookupMode.LooseThenPackage, allowLegacyMissingLinearSize: true);
++                }
++                catch (FileNotFoundException)
++                {
++                    continue;
++                }
++            }
++            if (image.Width != width || image.Height != height)
++            {
++                throw new InvalidDataException("Unexpected dimensions of " + key);
++            }
++            result.NpcImages.Add(key, image);
++        }
+         return result;
+     }
+ 
+diff --git a/Source/src/OpenConquer.Client/UI/Hud/Rendering/WorldHudRuntime.cs b/Source/src/OpenConquer.Client/UI/Hud/Rendering/WorldHudRuntime.cs
+index 3d56554b9e68a45aebeba038990cff707fbc9146..71991d491712282686969b9633aefb071439b5b3 100644
+--- a/Source/src/OpenConquer.Client/UI/Hud/Rendering/WorldHudRuntime.cs
++++ b/Source/src/OpenConquer.Client/UI/Hud/Rendering/WorldHudRuntime.cs
+@@ -29,6 +29,9 @@ internal sealed class WorldHudRuntime : IDisposable
+     private readonly MainHudVitalsState _vitalsState = new();
+     private readonly MainHudSkillExperienceState _skillState = new();
+     private readonly MainHudQuickbarState _quickbarState = new();
++    private readonly MainHudQuickbarInput _quickbarInput;
++    private readonly MainHudQuickbarLayout _slotLayout;
++    private readonly MainHudSelectedSkillBounds _skillBounds;
+     private readonly MainHudActionButtonStripState _actionState = new();
+     private readonly MainHudCheckControlsState _checkState = new();
+     private readonly MainHudSelectedSkillState _selectedSkillState = new();
+@@ -65,19 +68,75 @@ internal sealed class WorldHudRuntime : IDisposable
+         MainHudCheckControlLayout checkLayout = MainHudCheckControlLayout.Create(logicalRenderSize);
+         MainHudStatusHintLayout statusHintLayout = MainHudStatusHintLayout.Create(logicalRenderSize);
+ 
+-        MainHudQuickbarInput quickbarInput = new(_quickbarState, quickbarLayout);
++        _quickbarInput = new MainHudQuickbarInput(_quickbarState, quickbarLayout);
++        _slotLayout = quickbarLayout;
++        _skillBounds = MainHudSelectedSkillLayout.Create(logicalRenderSize).GetBounds();
+         MainHudActionButtonStripInput actionInput = new(_actionState, actionLayout, IsActionAvailable);
+         MainHudCheckControlsInput checkInput = new(_checkState, checkLayout, IsCheckAvailable);
+         MainHudStatusHintInput statusHintInput = new(_statusHintState, statusHintLayout,
+             statusHintAssets.SkillRegion, statusHintAssets.ManaRegion, statusHintAssets.LifeRegion,
+             statusHintAssets.Strings.UsesArabicLayout);
+ 
+-        _input = new MainHudInputCoordinator(actionInput, quickbarInput, checkInput, statusHintInput, _statusHintState);
++        _input = new MainHudInputCoordinator(actionInput, _quickbarInput, checkInput, statusHintInput, _statusHintState);
+ 
+         _resources = new MainHudRenderResources(graphicsDevice, logicalRenderSize, preparation, selectedSkillImages,
+             quickbarImages);
+     }
+ 
++    internal bool DrawPanelIcon(OpenGLRenderer renderer, bool magic, uint id, int x, int y) =>
++        _resources.Quickbar.DrawPanelIcon(renderer, magic, id, x, y);
++
++    internal uint SelectedContent => _selectedSkillState.ContentId;
++
++    internal void RefreshSkills(OpenConquer.Client.World.WorldInboundState state, ushort selected)
++    {
++        if (selected != 0 && state.LearnedSkills.ContainsKey(selected))
++        {
++            if (SelectedContent != selected)
++            {
++                _selectedSkillState.SetSectionAndContent("MagicSkillType" + selected, selected, 0);
++            }
++        }
++        else if (SelectedContent != 0)
++        {
++            _selectedSkillState.ClearLoadedImage();
++        }
++        for (int i = 0; i < MainHudQuickbarDefinition.SlotCount; i++)
++        {
++            MainHudQuickbarSlotSnapshot slot = _quickbarState.Slots.GetSlot(i);
++            if (slot.IsOccupied && slot.ContentKind == (byte)MainHudQuickbarContentKind.Magic &&
++                !state.LearnedSkills.ContainsKey((ushort)slot.ContentId))
++            {
++                _quickbarState.Slots.ClearOccupied(i + 1, 1);
++            }
++        }
++    }
++
++    internal bool ChooseSkillAt(int x, int y) => _skillBounds.Contains(x, y);
++
++    internal bool AssignSkill(OpenConquer.Client.World.WorldInboundState state, ushort selected, int x, int y)
++    {
++        if (!_slotLayout.TryGetSlotIndex(x, y, out int index))
++        {
++            return false;
++        }
++        if (selected != 0 && state.LearnedSkills.ContainsKey(selected))
++        {
++            _quickbarState.Slots.Populate(index + 1, 1, selected, 0, 0, (byte)MainHudQuickbarContentKind.Magic, 0, default);
++        }
++        return true;
++    }
++
++    internal bool SelectQuickbarSkill(OpenConquer.Client.World.WorldInboundState state, OpenConquer.Client.World.WorldGameplayController gameplay, int x, int y)
++    {
++        if (!_quickbarInput.HandleRightButtonDown(x, y, out MainHudQuickbarActivation? activation) ||
++            activation is not { ContentKind: (byte)MainHudQuickbarContentKind.Magic } slot)
++        {
++            return false;
++        }
++        return gameplay.SelectLearned(state, (ushort)slot.ContentId);
++    }
++
+     internal bool RunMode => _checkState.GetControl(MainHudCheckControlId.Check40).CurrentState == 1;
+ 
+     public void HandlePointerMoved(bool mapped, int x, int y)
+diff --git a/Source/src/OpenConquer.Client/World/ClientWorld.cs b/Source/src/OpenConquer.Client/World/ClientWorld.cs
+index 82ea4ecd83f1c556d297563329d36874185d271f..e3a28c3e7c6e031735c59aea9514deea72b42489 100644
+--- a/Source/src/OpenConquer.Client/World/ClientWorld.cs
++++ b/Source/src/OpenConquer.Client/World/ClientWorld.cs
+@@ -395,6 +395,10 @@ internal sealed class ClientWorld : IClientWorld
+         try
+         {
+             PrepareHudGraphics(device);
++            if (_inbound is { } skills)
++            {
++                _hud?.RefreshSkills(skills, _gameplay.SelectedSkill);
++            }
+             _hud?.PrepareFrame();
+             if (!_texturesReady)
+             {
+@@ -443,6 +447,10 @@ internal sealed class ClientWorld : IClientWorld
+         try
+         {
+             PrepareHudGraphics(device);
++            if (_inbound is { } skills)
++            {
++                _hud?.RefreshSkills(skills, _gameplay.SelectedSkill);
++            }
+             _hud?.PrepareFrame();
+             bool prepared = PrepareMapTextures(device, renderer);
+             _texturesReady |= prepared;
+@@ -555,8 +563,11 @@ internal sealed class ClientWorld : IClientWorld
+             }
+             _npcView.DrawLabels(renderer, scene, npcHud, npcState, _logicalRenderSize.Height, _remoteRolePresentation);
+             npcHud.Draw(renderer, window, _frameMilliseconds);
++            if (!_services.IsModalPanelOpen)
++            {
++                _npcView.DrawDialog(renderer, npcHud, npcState, _logicalRenderSize.Width, _logicalRenderSize.Height);
++            }
+             _services.Draw(renderer, npcHud, npcState, _logicalRenderSize.Height, _frameMilliseconds);
+-            _npcView.DrawDialog(renderer, npcHud, npcState, _logicalRenderSize.Width, _logicalRenderSize.Height);
+             if (_deathObserved)
+             {
+                 int cx = _logicalRenderSize.Width / 2, cy = _logicalRenderSize.Height / 2;
+@@ -607,7 +618,7 @@ internal sealed class ClientWorld : IClientWorld
+             return;
+         }
+         // Only the dialog's own hit rectangle consumes pointer input.
+-        if (_inbound is { NpcDialogRequested: true } dialogState && _egress is { } dialogEgress)
++        if (!_services.IsModalPanelOpen && _inbound is { NpcDialogRequested: true } dialogState && _egress is { } dialogEgress)
+         {
+             if (mapped && _npcView.ContainsPanelPoint(dialogState, x, y))
+             {
+@@ -624,9 +635,22 @@ internal sealed class ClientWorld : IClientWorld
+         {
+             return;
+         }
++        if (mapped && _inbound is { } live && !jump && !turn)
++        {
++            if (_services.SkillsOpen && hud.AssignSkill(live, _gameplay.SelectedSkill, x, y))
++            {
++                return;
++            }
++            if (!_services.IsOpen && hud.ChooseSkillAt(x, y))
++            {
++                _services.OpenHudPanel(MainHudActionButtonId.Button41);
++                CancelMovement();
++                return;
++            }
++        }
+         if (mapped && _inbound is { } panelState && _egress is { } panelEgress &&
+             (_services.ClickChat(panelState, panelEgress, x, y, _logicalRenderSize.Height, hud.HasChatArtwork, hud.HasChatEmotions) ||
+-             _services.Click(panelState, panelEgress, _movement, x, y, _frameMilliseconds)))
++             _services.Click(panelState, panelEgress, _movement, x, y, _frameMilliseconds, _gameplay)))
+         {
+             return;
+         }
+@@ -681,7 +705,16 @@ internal sealed class ClientWorld : IClientWorld
+         {
+             return;
+         }
+-        if (renderer.Viewport.TryMapPointerToLogical(point.X, point.Y, out int x, out int y) && !_npcView.ContainsPanelPoint(state, x, y) && y < _logicalRenderSize.Height - 144 && _gameplay.Click(scene, state, x, y, cast: true))
++        if (!renderer.Viewport.TryMapPointerToLogical(point.X, point.Y, out int x, out int y) ||
++            _npcView.ContainsPanelPoint(state, x, y) || _services.IsOpen || _npcView.HasTextFocus)
++        {
++            return;
++        }
++        if (_hud?.SelectQuickbarSkill(state, _gameplay, x, y) == true)
++        {
++            return;
++        }
++        if (y < _logicalRenderSize.Height - 144 && _gameplay.Click(scene, state, x, y, cast: true))
+         {
+             _movement.Cancel("cast_intent", _frameMilliseconds, egress);
+             _npcView.CancelPending();
+@@ -702,12 +735,12 @@ internal sealed class ClientWorld : IClientWorld
+             }
+             return;
+         }
+-        if (state.NpcDialogRequested && (!_services.IsOpen || _npcView.HasTextFocus) && !key.IsRepeat && key.Key == DesktopKey.Escape)
++        if (!_services.IsModalPanelOpen && state.NpcDialogRequested && (!_services.IsOpen || _npcView.HasTextFocus) && !key.IsRepeat && key.Key == DesktopKey.Escape)
+         {
+             _npcView.Close(state);
+             return;
+         }
+-        if (state.NpcDialogRequested && (_npcView.HasTextFocus || !_services.IsOpen) && _npcView.Key(key, state, egress))
++        if (!_services.IsModalPanelOpen && state.NpcDialogRequested && (_npcView.HasTextFocus || !_services.IsOpen) && _npcView.Key(key, state, egress))
+         {
+             return;
+         }
+diff --git a/Source/src/OpenConquer.Client/World/NpcInteractionView.cs b/Source/src/OpenConquer.Client/World/NpcInteractionView.cs
+index 0228f131c9bf41b22b8dad008e3bedf653bed257..d91891c17e966adedbeaf03a8b370aed3677dbee 100644
+--- a/Source/src/OpenConquer.Client/World/NpcInteractionView.cs
++++ b/Source/src/OpenConquer.Client/World/NpcInteractionView.cs
+@@ -34,6 +34,11 @@ internal sealed class NpcInteractionView(IClientContentSource content)
+         y >= _panelY && y < _panelY + _panelHeight;
+     private int _page, _lastPage;
+     private const int LinesPerPage = 7;
++    private int _textEnd = 500;
++    internal ushort PortraitId
++    {
++        get; private set;
++    }
+ 
+     internal void Draw(OpenGLRenderer renderer, WorldMapScene scene, WorldHudRuntime hud, WorldInboundState state, int width, int height, WorldRemoteRolePresentation? remote = null)
+     {
+@@ -117,6 +122,13 @@ internal sealed class NpcInteractionView(IClientContentSource content)
+         {
+             hud.DrawChatText(renderer, "X", 514, 8, 20);
+         }
++        // Verified script Face(value) sends Pic, TaskIndex 255, Data=value.
++        // Built-in NPC pages put the face in TaskIndex instead. Never use an edit limit as a portrait.
++        GameNpcDialog2032? face = state.NpcDialog.LastOrDefault(row => row.Action == 4);
++        ushort portrait = face is null ? (ushort)0 : face.Option == 255 ? face.InputLimit : face.Option;
++        PortraitId = portrait is 1 or 7 && hud.DrawNpcSprite(renderer, "Face" + portrait, 442, 32, 64, 64)
++            ? portrait : (ushort)0;
++        _textEnd = PortraitId == 0 ? 500 : 434;
+         hud.DrawChatText(renderer, _title, 38, 9, 462);
+ 
+ 
+@@ -127,7 +139,7 @@ internal sealed class NpcInteractionView(IClientContentSource content)
+         {
+             if (entry.Action == 2)
+             {
+-                foreach (string line in Wrap(entry.Text, 60))
++                foreach (string line in Wrap(entry.Text, PortraitId == 0 ? 60 : 51))
+                 {
+                     rows.Add(("> " + line, entry.Option, null));
+                 }
+@@ -139,7 +151,7 @@ internal sealed class NpcInteractionView(IClientContentSource content)
+             }
+             else if (entry.Action == 1)
+             {
+-                foreach (string line in Wrap(entry.Text, 62))
++                foreach (string line in Wrap(entry.Text, PortraitId == 0 ? 62 : 53))
+                 {
+                     rows.Add((line, null, null));
+                 }
+@@ -150,7 +162,7 @@ internal sealed class NpcInteractionView(IClientContentSource content)
+         int yLine = 32;
+         foreach ((string Text, byte? Option, GameNpcDialog2032? Edit) row in rows.Skip(_page * LinesPerPage).Take(LinesPerPage))
+         {
+-            hud.DrawChatText(renderer, row.Text, 38, yLine, 462);
++            hud.DrawChatText(renderer, row.Text, 38, yLine, _textEnd - 38);
+             if (row.Option is byte option)
+             {
+                 _choices.Add((option, yLine));
+@@ -231,7 +243,7 @@ internal sealed class NpcInteractionView(IClientContentSource content)
+                     }
+                     return true;
+                 }
+-                if (_nameEntry is not null && x >= 38 && x < 500 && y >= _editY && y < _editY + 20)
++                if (_nameEntry is not null && x >= 38 && x < _textEnd && y >= _editY && y < _editY + 20)
+                 {
+                     _editFocused = true;
+                     return true;
+@@ -239,7 +251,7 @@ internal sealed class NpcInteractionView(IClientContentSource content)
+                 ReleaseTextFocus();
+                 foreach ((byte Option, int Y) choice in _choices)
+                 {
+-                    if (x >= 38 && x < 500 && y >= choice.Y && y < choice.Y + 20)
++                    if (x >= 38 && x < _textEnd && y >= choice.Y && y < choice.Y + 20)
+                     {
+                         if (choice.Option == 255)
+                         {
+@@ -310,6 +322,7 @@ internal sealed class NpcInteractionView(IClientContentSource content)
+         _nameEntry = null;
+         _clanName = "";
+         _editFocused = true;
++        PortraitId = 0;
+         state.NpcDialog.Clear();
+         state.NpcDialogReady = false;
+         state.NpcDialogRequested = true;
+@@ -323,6 +336,7 @@ internal sealed class NpcInteractionView(IClientContentSource content)
+         _clanName = "";
+         _editFocused = false;
+         CancelPending();
++        PortraitId = 0;
+         state.NpcDialog.Clear();
+         state.NpcDialogReady = false;
+         state.NpcDialogRequested = false;
+diff --git a/Source/src/OpenConquer.Client/World/WorldGameplayController.cs b/Source/src/OpenConquer.Client/World/WorldGameplayController.cs
+index 7bc2d3e14917c173a443d6c27ffd30da7e38b477..1945a482904a02a2cdcb0585c6b5f4c33a619c47 100644
+--- a/Source/src/OpenConquer.Client/World/WorldGameplayController.cs
++++ b/Source/src/OpenConquer.Client/World/WorldGameplayController.cs
+@@ -11,6 +11,18 @@ internal sealed class WorldGameplayController
+     private (int X, int Y, uint Target, ushort Skill, ushort Pose)? _pending;
+     private ushort _selectedSkill;
+ 
++    internal ushort SelectedSkill => _selectedSkill;
++
++    internal bool SelectLearned(WorldInboundState state, ushort id)
++    {
++        if (id == 0 || !state.LearnedSkills.ContainsKey(id))
++        {
++            return false;
++        }
++        _selectedSkill = id;
++        return true;
++    }
++
+ 
+     internal void SelectNextSkill(WorldInboundState state)
+     {
+diff --git a/Source/src/OpenConquer.Client/World/WorldInboundState.cs b/Source/src/OpenConquer.Client/World/WorldInboundState.cs
+index 9ce00bb03c916ffb9dee9d6e7a73e7508cc3ff94..ad9255089f1f9e0592d85387f257b84541c0cb3a 100644
+--- a/Source/src/OpenConquer.Client/World/WorldInboundState.cs
++++ b/Source/src/OpenConquer.Client/World/WorldInboundState.cs
+@@ -31,6 +31,9 @@ internal sealed class WorldInboundState : IGameWorldPacketHandler
+         HeroPackedAppearance = world.Character.PackedAppearance;
+         ReviveMapFlags = world.MapFlags;
+         HeroName = System.Text.Encoding.Latin1.GetString(world.Character.PlayerNameBytes.Span);
++        SpouseName = System.Text.Encoding.Latin1.GetString(world.Character.SpouseNameBytes.Span);
++        LoginPkPoints = world.Character.PkPoints;
++        TitleId = world.Character.TitleId;
+         Silver = world.Character.Silver;
+         ConquerPoints = world.Character.ConquerPoints;
+         _diagnostics = diagnostics ?? ClientDiagnostics.Silent;
+@@ -98,6 +101,18 @@ internal sealed class WorldInboundState : IGameWorldPacketHandler
+         CombatStatus = "";
+         Weather = default;
+     }
++    internal string SpouseName
++    {
++        get;
++    }
++    internal short LoginPkPoints
++    {
++        get;
++    }
++    internal ushort TitleId
++    {
++        get;
++    }
+     internal string HeroName
+     {
+         get;
+@@ -628,7 +643,7 @@ internal sealed class WorldInboundState : IGameWorldPacketHandler
+             NpcDialogReady = true;
+             Console.Error.WriteLine(FormattableString.Invariant($"CCE_NPC dialog ready entries={NpcDialog.Count}"));
+         }
+-        else if (dialog.Action is 1 or 2 or 3 && NpcDialog.Count < 32)
++        else if (dialog.Action is 1 or 2 or 3 or 4 && NpcDialog.Count < 32)
+         {
+             NpcDialog.Add(dialog);
+         }
+diff --git a/Source/src/OpenConquer.Client/World/WorldServicesView.cs b/Source/src/OpenConquer.Client/World/WorldServicesView.cs
+index e4af17f0a098649bd9327ca9b39dedbaef620730..c9edba9ac0e4ded4c356c27c6f24cc0cbfea8db6 100644
+--- a/Source/src/OpenConquer.Client/World/WorldServicesView.cs
++++ b/Source/src/OpenConquer.Client/World/WorldServicesView.cs
+@@ -12,7 +12,7 @@ internal sealed class WorldServicesView
+ {
+     private enum Panel
+     {
+-        None, Inventory, Equipment, Stats, Proficiencies, Family
++        None, Inventory, Equipment, Stats, Proficiencies, Family, Skills
+     }
+     private Panel _panel;
+     private readonly FamilyPanelView _familyView = new();
+@@ -22,6 +22,7 @@ internal sealed class WorldServicesView
+         Panel next = button switch
+         {
+             MainHudActionButtonId.Button40 => Panel.Stats,
++            MainHudActionButtonId.Button41 => Panel.Skills,
+             MainHudActionButtonId.Button42 => Panel.Inventory,
+             _ => Panel.None
+         };
+@@ -46,7 +47,15 @@ internal sealed class WorldServicesView
+         _panel = Panel.Family;
+         _familyView.Open(state, egress);
+     }
+-    private readonly List<(uint Id, uint Parameter, uint Action, int Y)> _rows = [];
++    private readonly List<(uint Id, uint Parameter, uint Action, int X, int Y)> _rows = [];
++    internal bool SkillsOpen => _panel == Panel.Skills;
++    internal bool EquipmentOpen => _panel == Panel.Equipment;
++    private int _hoverX = -1, _hoverY = -1;
++    private int _inventoryX = -1;
++    internal int VisibleIcons
++    {
++        get; private set;
++    }
+     private string _chat = "";
+     private bool _typing;
+     private bool _recipientFocus;
+@@ -64,6 +73,8 @@ internal sealed class WorldServicesView
+ 
+     internal void MoveChatPointer(bool mapped, int x, int y, int height)
+     {
++        _hoverX = mapped ? x : -1;
++        _hoverY = mapped ? y : -1;
+         _pointerOverPressedButton = mapped && _pressedChatButton is { } button &&
+             button.Contains(x - ChatHudLayout.OriginX, y - ChatHudLayout.OriginY(height));
+     }
+@@ -558,7 +569,7 @@ internal sealed class WorldServicesView
+         return true;
+     }
+ 
+-    internal bool Click(WorldInboundState state, WorldFrameEgress egress, WorldMovementController movement, int x, int y, uint now)
++    internal bool Click(WorldInboundState state, WorldFrameEgress egress, WorldMovementController movement, int x, int y, uint now, WorldGameplayController? gameplay = null)
+     {
+         if (_panel == Panel.Family)
+         {
+@@ -577,28 +588,42 @@ internal sealed class WorldServicesView
+         {
+             return false;
+         }
+-        if (_panel is Panel.Inventory or Panel.Equipment && y >= 48 && y < 76 && x >= 216 && x < 394)
++        bool grid = _panel is Panel.Inventory or Panel.Equipment;
++        if (grid && _inventoryX >= 0 && y >= 447 && y < 467 && x >= _inventoryX + 45 && x < _inventoryX + 107)
+         {
+             _panel = _panel == Panel.Inventory ? Panel.Equipment : Panel.Inventory;
+             _rows.Clear();
+             _page = 0;
+             return true;
+         }
+-        if (_panel != Panel.None && x >= 24 && x < 390 && state.HeroAttributes.CurrentLife > 0 && movement.CanStartInteraction(state))
++        if ((grid && _inventoryX >= 0 && x >= _inventoryX + 170 && x < _inventoryX + 232 && y >= 447 && y < 467) ||
++            (!grid && x >= 239 && x < 255 && y >= 103 && y < 119))
++        {
++            Close();
++            return true;
++        }
++        foreach ((uint id, uint parameter, uint action, int left, int top) in _rows)
+         {
+-            foreach ((uint id, uint parameter, uint action, int rowY) in _rows)
++            if (x < left || x >= left + 40 || y < top || y >= top + 40)
+             {
+-                if (y >= rowY && y < rowY + 19)
++                continue;
++            }
++            if (SkillsOpen)
++            {
++                gameplay?.SelectLearned(state, (ushort)id);
++                break;
++            }
++            if (grid && state.HeroAttributes.CurrentLife > 0 && movement.CanStartInteraction(state))
++            {
++                bool known = action == 4 ? state.Equipment.Inventory.Any(item => item.Id == id && EquipSlot(item.TypeId) == parameter)
++                    : state.Equipment.GetActiveItem((int)parameter)?.Id == id;
++                if (known && egress.TryQueueGameplay(GameWorldServicesPackets.ItemRequest(id, parameter, action, now)))
+                 {
+-                    bool known = action == 4 ? state.Equipment.Inventory.Any(item => item.Id == id)
+-                        : state.Equipment.GetActiveItem((int)parameter)?.Id == id;
+-                    if (known && egress.TryQueueGameplay(GameWorldServicesPackets.ItemRequest(id, parameter, action, now)))
+-                    {
+-                        Console.Error.WriteLine(FormattableString.Invariant($"CCE_ITEM request action={action} id={id} slot={parameter}"));
+-                    }
+-                    break;
++                    Console.Error.WriteLine(FormattableString.Invariant($"CCE_ITEM request action={action} id={id} slot={parameter}"));
++                    _rows.Clear();
+                 }
+             }
++            break;
+         }
+         return true;
+     }
+@@ -749,64 +774,133 @@ internal sealed class WorldServicesView
+             _familyView.Draw(renderer, hud, state, height);
+             return;
+         }
+-        renderer.DrawSolidRectangle(20, 48, 380, 310, new SpriteColor(24, 20, 12, 245));
+-        hud.DrawChatText(renderer, _panel.ToString(), 28, 54, 178);
++        VisibleIcons = 0;
++        bool Hover(int x, int y) => _hoverX >= x && _hoverX < x + 40 && _hoverY >= y && _hoverY < y + 40;
+         if (_panel is Panel.Inventory or Panel.Equipment)
+         {
+-            hud.DrawChatText(renderer, _panel == Panel.Inventory ? "Equipment" : "Inventory", 220, 54, 164);
++            // GUI.ini and GUI800X600.ini [0-153], [153-1126..1129], [153-1667].
++            int left = _inventoryX = renderer.Viewport.LogicalWidth - 270;
++            hud.DrawNpcSprite(renderer, "Dialog12", left, 0, 270, 502);
++            hud.DrawChatText(renderer, _panel == Panel.Inventory ? "Equipment" : "Inventory", left + 45, 447, 78);
++            hud.DrawChatText(renderer, "Close", left + 176, 447, 58);
++            hud.DrawChatText(renderer, "Silver", left + 58, 376, 52);
++            hud.DrawChatText(renderer, state.Silver.ToString(), left + 120, 376, 80);
++            hud.DrawChatText(renderer, "CP", left + 58, 405, 52);
++            hud.DrawChatText(renderer, state.ConquerPoints.ToString(), left + 118, 405, 80);
++            string? hint = null;
++            void Cell(int index, WorldHeroItem item, uint slot, uint action)
++            {
++                int x = left + 28 + index % 5 * 43;
++                int y = 30 + index / 5 * 43;
++                if (hud.DrawPanelIcon(renderer, false, item.TypeId, x, y))
++                {
++                    VisibleIcons++;
++                }
++                else
++                {
++                    hud.DrawChatText(renderer, state.Hero.ItemName(item.TypeId), x + 1, y + 10, 38);
++                }
++                _rows.Add((item.Id, slot, action, x, y));
++                if (Hover(x, y))
++                {
++                    string verb = action == 6 ? "Unequip" : slot == 0 ? "Use" : "Equip";
++                    hint = $"{state.Hero.ItemName(item.TypeId)}  {item.Durability}  {verb}";
++                }
++            }
++            if (_panel == Panel.Inventory)
++            {
++                int index = 0;
++                foreach (WorldHeroItem item in state.Equipment.Inventory.OrderBy(item => item.Id).Take(40))
++                {
++                    Cell(index++, item, EquipSlot(item.TypeId), 4);
++                }
++            }
++            else
++            {
++                for (int slot = 1; slot <= 18; slot++)
++                {
++                    if (state.Equipment.GetActiveItem(slot) is { } item)
++                    {
++                        Cell(slot - 1, item, (uint)slot, 6);
++                    }
++                }
++            }
++            if (hint is not null)
++            {
++                hud.DrawNpcText(renderer, hint, left - 32, Math.Max(5, _hoverY - 21), true);
++            }
++            return;
+         }
+-        int y = 80;
++
++        // Original query shell and role pane [0-131], [131-132], [132-1130..1136].
++        hud.DrawNpcSprite(renderer, "Dialog6", 0, 65, 264, 435);
++        hud.DrawNpcSprite(renderer, "CloseBtnS", 239, 103, 16, 16);
+         if (_panel == Panel.Stats)
+         {
++            hud.DrawNpcSprite(renderer, "Dialog7", 43, 120, 206, 332);
+             WorldHeroAttributes a = state.HeroAttributes;
+             WorldHeroMaxStats maxima = state.Hero.ResolveMaxima();
+-            string[] lines = [
+-                $"Level {a.Level}  Profession {a.Profession}",
+-                $"STR {a.Strength}  AGI {a.Agility}  VIT {a.Vitality}  SPI {a.Spirit}",
+-                $"Unspent points: {a.UnspentAttributePoints}",
+-                $"HP {a.CurrentLife}/{maxima.Life}  MP {a.CurrentMana}/{maxima.Mana}  Stamina {a.CurrentStamina}",
+-                $"Silver {state.Silver}  CP {state.ConquerPoints}",
+-                $"Experience {a.Experience}"];
+-            foreach (string line in lines)
+-            {
+-                hud.DrawChatText(renderer, line, 28, y, 362);
+-                y += 21;
++            void Field(string value, int x, int y, int width = 122) => hud.DrawChatText(renderer, value, x + 43, y + 120, width);
++            Field(state.HeroName, 72, 12);
++            Field(a.Level.ToString(), 72, 34);
++            Field(a.Profession.ToString(), 72, 58);
++            Field(state.LoginPkPoints.ToString(), 72, 79);
++            Field(state.SpouseName, 72, 100);
++            if (state.TitleId != 0)
++            {
++                Field(state.TitleId.ToString(), 72, 167);
+             }
++            Field(a.Strength.ToString(), 57, 202, 48);
++            Field(a.Agility.ToString(), 152, 202, 44);
++            Field(a.Vitality.ToString(), 52, 232, 48);
++            Field(a.Spirit.ToString(), 147, 232, 44);
++            Field(a.UnspentAttributePoints.ToString(), 94, 259, 88);
++            Field($"EXP {a.Experience}", 12, 281, 182);
++            Field($"Silver {state.Silver}   CP {state.ConquerPoints}", 12, 301, 184);
++            hud.DrawChatText(renderer, $"HP {a.CurrentLife}/{maxima.Life}  MP {a.CurrentMana}/{maxima.Mana}", 46, 449, 202);
++            hud.DrawChatText(renderer, $"Stamina {a.CurrentStamina}", 46, 468, 202);
+             return;
+         }
+         if (_panel == Panel.Proficiencies)
+         {
++            hud.DrawChatText(renderer, "Proficiencies", 60, 126, 184);
++            int y = 150;
+             GameWeaponProficiency[] values = [.. state.Proficiencies.Values.OrderBy(p => p.Type)];
+             _page = Math.Min(_page, Math.Max(0, (values.Length - 1) / RowsPerPage));
+             foreach (GameWeaponProficiency value in values.Skip(_page * RowsPerPage).Take(RowsPerPage))
+             {
+-                hud.DrawNpcText(renderer, $"Weapon {value.Type} Lv {value.Level}: {value.Experience}/{value.RequiredExperience}", 28, y);
+-                y += 20;
++                hud.DrawChatText(renderer, $"{value.Type}  Lv {value.Level}   {value.Experience}/{value.RequiredExperience}", 50, y, 191);
++                y += 23;
+             }
+             return;
+         }
+-        if (_panel == Panel.Inventory)
++        const int skillCount = 20;
++        _page = Math.Min(_page, Math.Max(0, (state.LearnedSkills.Count - 1) / skillCount));
++        hud.DrawChatText(renderer, "Skills", 60, 128, 178);
++        int position = 0;
++        foreach (GameLearnedSkill skill in state.LearnedSkills.Values.OrderBy(skill => skill.Id).Skip(_page * skillCount).Take(skillCount))
+         {
+-            WorldHeroItem[] items = [.. state.Equipment.Inventory.OrderBy(item => item.Id)];
+-            _page = Math.Min(_page, Math.Max(0, (items.Length - 1) / RowsPerPage));
+-            foreach (WorldHeroItem item in items.Skip(_page * RowsPerPage).Take(RowsPerPage))
++            int x = 52 + position % 4 * 48;
++            int y = 154 + position / 4 * 55;
++            position++;
++            if (hud.DrawPanelIcon(renderer, true, skill.Id, x, y))
+             {
+-                uint slot = EquipSlot(item.TypeId);
+-                hud.DrawNpcText(renderer, $"{state.Hero.ItemName(item.TypeId)}  D:{item.Durability}  {(slot == 0 ? "Use" : "Equip")}", 28, y);
+-                _rows.Add((item.Id, slot, 4, y));
+-                y += 20;
++                VisibleIcons++;
+             }
+-        }
+-        else
+-        {
+-            (int Slot, WorldHeroItem Item)[] items = [.. Enumerable.Range(1, 18).Where(s => state.Equipment.GetActiveItem(s) is not null).Select(s => (s, state.Equipment.GetActiveItem(s)!))];
+-            _page = Math.Min(_page, Math.Max(0, (items.Length - 1) / RowsPerPage));
+-            foreach ((int slot, WorldHeroItem item) in items.Skip(_page * RowsPerPage).Take(RowsPerPage))
++            else
++            {
++                hud.DrawChatText(renderer, skill.Id.ToString(), x, y, 40);
++            }
++            if (skill.Id == hud.SelectedContent)
++            {
++                renderer.DrawLineRectangle(x - 1, y - 1, 40, 40, new SpriteColor(255, 208, 88, 255));
++            }
++            hud.DrawChatText(renderer, "Lv " + skill.Level, x, y + 38, 45);
++            if (Hover(x, y))
+             {
+-                hud.DrawNpcText(renderer, $"{slot}: {state.Hero.ItemName(item.TypeId)}  D:{item.Durability}  Unequip", 28, y);
+-                _rows.Add((item.Id, (uint)slot, 6, y));
+-                y += 20;
++                hud.DrawChatText(renderer, $"EXP {skill.Experience}", 57, 439, 178);
+             }
++            _rows.Add((skill.Id, 0, 0, x, y));
+         }
+     }
+ 

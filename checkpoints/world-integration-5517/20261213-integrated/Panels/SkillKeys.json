@@ -1,0 +1,37 @@
+[
+  {
+    "path": "ProbeProject/Program.cs",
+    "before": "32dc1cbc27604fee12e198218bcd9b2b1b6672896ebe552ec717dc5b24be5ad0",
+    "after": "1559d78c2cb08d10da39b984ed0d95b8fccb5a403cb02350daa26509006c92a4"
+  },
+  {
+    "path": "Server/Player.cs",
+    "before": "b99e67c9fa7f6e8572f1eb9bf7853bca1eaed24b4801a921b0d8cbbb05934db9",
+    "after": "bd170bdb21e2fdd463fa60dc58ae8430b5e859ed3e8f6212dc135ac6678cae9e"
+  },
+  {
+    "path": "Source/src/OpenConquer.Client/UI/Hud/Rendering/WorldHudRuntime.cs",
+    "before": "d51922f5d9452382706f257c2fbdab9cf0669a495dfaa071ee9fbbd2b2a8f2a7",
+    "after": "174a7d6b9247c636d41dae657d8f1b9180b61aa8a4b38d6acf782bd1c993387f"
+  },
+  {
+    "path": "Source/src/OpenConquer.Client/World/ClientWorld.cs",
+    "before": "a4474398a1b22f05f33dedd3423171b8f691ada13c7d98ee129274d573a3fcb8",
+    "after": "84f425e293fcfc5e24947097aaa371a7c4a20786f7b6b68310c9cd085ccb0ce8"
+  },
+  {
+    "path": "Source/src/OpenConquer.Client/World/WorldServicesView.cs",
+    "before": "1c4d0e62ee2ea8f4d4176a196aec01ed513bcda2f2af2826659100b574c48385",
+    "after": "403db5c56e78ba052412e412b340208568d6f815c84d089ce81c5cd46da88118"
+  },
+  {
+    "path": "Source/src/OpenConquer.Platform/Windowing/Desktop/DesktopKey.cs",
+    "before": "d955018368243813d09349358c1095152f8a79b1210abdef2a4a224e3bd4ce39",
+    "after": "99189d14b61af204d5246f9bbfac28471f8952dc950a2360dee4f71cf8b02b69"
+  },
+  {
+    "path": "Source/src/OpenConquer.Platform/Windowing/Desktop/DesktopKeyboardInput.cs",
+    "before": "8f1b859ea78af7b2279dd9f19a59024967a25b3cac4a9c8ae9f5c704856dad90",
+    "after": "89d8df83278bdb4c369c941fa44e038741bba41c2ea23aef1161cb0f0578abca"
+  }
+]

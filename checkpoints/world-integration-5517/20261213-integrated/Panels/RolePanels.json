@@ -1,0 +1,47 @@
+[
+  {
+    "path": "Source/src/OpenConquer.Client/OpenConquer.Client.csproj",
+    "before": "4a7e3f2e4ece6613aeb63e798c88154d467e9127cbd3e9ca7c1314571172a610",
+    "after": "891242e588a47df76abe87853e2ace1c1371311a01378c0e20106d58e2f5fbd1"
+  },
+  {
+    "path": "Source/src/OpenConquer.Client/UI/Hud/Quickbar/MainHudQuickbarRenderer.cs",
+    "before": "f705ec6cc7c1a2f56cc0d0026c9fb1fd8c9f0415006a5ecd804b01f491edf7b0",
+    "after": "bd0e4bbfec7aae255b64f8ab8496f16efa98d750f79f565a73cef6dd692a024f"
+  },
+  {
+    "path": "Source/src/OpenConquer.Client/UI/Hud/Rendering/MainHudChatArtwork.cs",
+    "before": "98f162b3d6490576886d33229950478aa530b5961e073b366bdf2719a000936a",
+    "after": "c132fd574441708ff6b00e7d3926691d18598073ad308c5975146451c6213076"
+  },
+  {
+    "path": "Source/src/OpenConquer.Client/UI/Hud/Rendering/WorldHudRuntime.cs",
+    "before": "860b731bcfebd66b0ec27be20ddaef143db63941149e779965885a25ff61a48c",
+    "after": "d51922f5d9452382706f257c2fbdab9cf0669a495dfaa071ee9fbbd2b2a8f2a7"
+  },
+  {
+    "path": "Source/src/OpenConquer.Client/World/ClientWorld.cs",
+    "before": "5359693f90a01d8111fa50422c15108511827758fd23cc71b1e175b2141cdb81",
+    "after": "a4474398a1b22f05f33dedd3423171b8f691ada13c7d98ee129274d573a3fcb8"
+  },
+  {
+    "path": "Source/src/OpenConquer.Client/World/NpcInteractionView.cs",
+    "before": "682e973f46fa8d4d44abab6949ed2257ebd95291f3b755d3f3bdc87365eb4dfc",
+    "after": "96d1ed88457b433e1e2d4e01466e663fafa0109d9348abb338cb613d40c50996"
+  },
+  {
+    "path": "Source/src/OpenConquer.Client/World/WorldGameplayController.cs",
+    "before": "1e69418cccbcb8016c2962e84d69a091d26002b7ab9d812f8df1eacf4bec05cc",
+    "after": "713aa66352768a61efd4947af340604a90156e18ae354ce02a96789d4e5267bb"
+  },
+  {
+    "path": "Source/src/OpenConquer.Client/World/WorldInboundState.cs",
+    "before": "be4089956625d008e3c9911e36f06fd13713b666bfd82d6ff36ef655c7d5b864",
+    "after": "6d9e37aee9fc1076bc2c507bc3893ccf934f3342fc93b1ff7d2b75666a366693"
+  },
+  {
+    "path": "Source/src/OpenConquer.Client/World/WorldServicesView.cs",
+    "before": "6c76492332cf9d40b99d28a76302817e885118350bd4640a5efdcee8a302921a",
+    "after": "0eb6ca2fc321826a3a9652db9a87091aa1254001a8225fc8a1c7c768eca08497"
+  }
+]

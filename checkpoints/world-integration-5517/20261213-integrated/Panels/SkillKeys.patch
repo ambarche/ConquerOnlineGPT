@@ -1,0 +1,218 @@
+diff --git a/ProbeProject/Program.cs b/ProbeProject/Program.cs
+index 4feefbf508074d54e34158de633f2bef03a3b2d1..fd9d92527346ac80c2ee9d41fe271aeed0cf47df 100644
+--- a/ProbeProject/Program.cs
++++ b/ProbeProject/Program.cs
+@@ -241,7 +241,10 @@ try
+                         Click(width-70,455);
+                         Check(!services.IsOpen,"800 bag close consumes click");
+                         Click(616,height-37);
+-                        Check(services.SkillsOpen && state.LearnedSkills.ContainsKey(1000),"original skill button and learned 1103");
++                        Check(services.FriendsOpen,"Button41 Friend artwork opens social list");
++                        client.HandleKeyPressed(new DesktopKeyEvent(DesktopKey.Escape,DesktopKeyModifiers.None,false));
++                        Click(775,height-23);
++                        Check(services.SkillsOpen && state.LearnedSkills.ContainsKey(1000),"selected skill control and learned 1103");
+                         phase=61;beganPanel=frames;return;
+                     }
+                     if(phase==61)
+@@ -262,6 +265,8 @@ try
+                         Check(activeHud.SelectedContent==1000 && !services.IsOpen,"selected skill reaches HUD");
+                         var slots=(OpenConquer.Client.UI.Hud.Quickbar.MainHudQuickbarState)typeof(WorldHudRuntime).GetField("_quickbarState",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)!.GetValue(activeHud)!;
+                         Check(slots.Slots.GetSlot(0).ContentId==1000 && activeHud.SelectQuickbarSkill(state,Read<WorldGameplayController>("_gameplay"),100,height-25),"assigned quickbar selector uses learned skill");
++                        Check(activeHud.SelectFunctionSlot(state,Read<WorldGameplayController>("_gameplay"),DesktopKey.F1) &&
++                            !activeHud.SelectFunctionSlot(state,Read<WorldGameplayController>("_gameplay"),DesktopKey.F10),"F1 activation and empty F10 refusal");
+                         Check(!activeHud.SelectQuickbarSkill(state,Read<WorldGameplayController>("_gameplay"),141,height-25) &&
+                             !Read<WorldGameplayController>("_gameplay").SelectLearned(state,9999),"empty slot and unknown skill refused");
+                         Check(state.X==entry.X && state.Y==entry.Y,"panel and quickbar clicks leave world position intact");
+diff --git a/Server/Player.cs b/Server/Player.cs
+index b64e4d804005cfc612a2b3adea680ad989476adf..12b38d649f6e909eaa42f69d90a2b144204fddb7 100644
+--- a/Server/Player.cs
++++ b/Server/Player.cs
+@@ -4439,10 +4439,17 @@ namespace Albetros.Game
+             {
+                 foreach (var message in Kernel.MessageOfTheDay)
+                 {
++                    if (!UsesNative5987Game && message.Text != null &&
++                        message.Text.StartsWith("Welcome to Hellmouth", StringComparison.OrdinalIgnoreCase) &&
++                        message.Text.IndexOf("www.hellmouthco.", StringComparison.OrdinalIgnoreCase) >= 0)
++                    {
++                        Console.WriteLine("LEGACY5517_OLD_SAMPLE_MOTD_SKIPPED");
++                        continue;
++                    }
+                     SendMessage("SYSTEM", Name, message.Text, 0xffffff, ChatType.Talk);
+                 }
+             }
+-            catch { }
++            catch (Exception ex) { Console.WriteLine("MOTD_PUBLICATION_FAILED " + ex.GetType().Name); }
+         }
+ 
+         public void SendPopupMsg(string message)
+diff --git a/Source/src/OpenConquer.Client/UI/Hud/Rendering/WorldHudRuntime.cs b/Source/src/OpenConquer.Client/UI/Hud/Rendering/WorldHudRuntime.cs
+index 71991d491712282686969b9633aefb071439b5b3..fd16b06acdf50f2b3269691a16a5836995575373 100644
+--- a/Source/src/OpenConquer.Client/UI/Hud/Rendering/WorldHudRuntime.cs
++++ b/Source/src/OpenConquer.Client/UI/Hud/Rendering/WorldHudRuntime.cs
+@@ -112,6 +112,17 @@ internal sealed class WorldHudRuntime : IDisposable
+         }
+     }
+ 
++    internal bool SelectFunctionSlot(OpenConquer.Client.World.WorldInboundState state, OpenConquer.Client.World.WorldGameplayController gameplay, DesktopKey key)
++    {
++        int index = (int)key - (int)DesktopKey.F1;
++        if ((uint)index >= MainHudQuickbarDefinition.SlotCount)
++        {
++            return false;
++        }
++        MainHudQuickbarSlotBounds bounds = _slotLayout.GetSlotBounds(index);
++        return SelectQuickbarSkill(state, gameplay, bounds.X, bounds.Y);
++    }
++
+     internal bool ChooseSkillAt(int x, int y) => _skillBounds.Contains(x, y);
+ 
+     internal bool AssignSkill(OpenConquer.Client.World.WorldInboundState state, ushort selected, int x, int y)
+diff --git a/Source/src/OpenConquer.Client/World/ClientWorld.cs b/Source/src/OpenConquer.Client/World/ClientWorld.cs
+index e3a28c3e7c6e031735c59aea9514deea72b42489..ca0fa931fadb572858c22231583daae812870015 100644
+--- a/Source/src/OpenConquer.Client/World/ClientWorld.cs
++++ b/Source/src/OpenConquer.Client/World/ClientWorld.cs
+@@ -643,7 +643,7 @@ internal sealed class ClientWorld : IClientWorld
+             }
+             if (!_services.IsOpen && hud.ChooseSkillAt(x, y))
+             {
+-                _services.OpenHudPanel(MainHudActionButtonId.Button41);
++                _services.OpenSkills();
+                 CancelMovement();
+                 return;
+             }
+@@ -764,6 +764,10 @@ internal sealed class ClientWorld : IClientWorld
+             CancelMovement();
+             return;
+         }
++        if (!_services.IsOpen && !_npcView.HasTextFocus && _hud?.SelectFunctionSlot(state, _gameplay, key.Key) == true)
++        {
++            return;
++        }
+         if (key.Key == DesktopKey.Tab)
+         {
+             _gameplay.SelectNextSkill(state);
+diff --git a/Source/src/OpenConquer.Client/World/WorldServicesView.cs b/Source/src/OpenConquer.Client/World/WorldServicesView.cs
+index cc9af5d63dd6319a6de1108edc8c958388169830..5ffff66c6914f1812de657111b4f60805c7d8310 100644
+--- a/Source/src/OpenConquer.Client/World/WorldServicesView.cs
++++ b/Source/src/OpenConquer.Client/World/WorldServicesView.cs
+@@ -12,7 +12,7 @@ internal sealed class WorldServicesView
+ {
+     private enum Panel
+     {
+-        None, Inventory, Equipment, Stats, Proficiencies, Family, Skills
++        None, Inventory, Equipment, Stats, Proficiencies, Family, Skills, Friends
+     }
+     private Panel _panel;
+     private readonly FamilyPanelView _familyView = new();
+@@ -22,7 +22,7 @@ internal sealed class WorldServicesView
+         Panel next = button switch
+         {
+             MainHudActionButtonId.Button40 => Panel.Stats,
+-            MainHudActionButtonId.Button41 => Panel.Skills,
++            MainHudActionButtonId.Button41 => Panel.Friends,
+             MainHudActionButtonId.Button42 => Panel.Inventory,
+             _ => Panel.None
+         };
+@@ -48,6 +48,13 @@ internal sealed class WorldServicesView
+         _familyView.Open(state, egress);
+     }
+     private readonly List<(uint Id, uint Parameter, uint Action, int X, int Y)> _rows = [];
++    internal void OpenSkills()
++    {
++        _panel = Panel.Skills;
++        _page = 0;
++        _rows.Clear();
++    }
++    internal bool FriendsOpen => _panel == Panel.Friends;
+     internal bool SkillsOpen => _panel == Panel.Skills;
+     internal bool EquipmentOpen => _panel == Panel.Equipment;
+     private int _hoverX = -1, _hoverY = -1;
+@@ -602,6 +609,22 @@ internal sealed class WorldServicesView
+             Close();
+             return true;
+         }
++        if (FriendsOpen)
++        {
++            foreach ((uint id, _, _, int x0, int y0) in _rows)
++            {
++                if (x >= x0 && x < x0 + 179 && y >= y0 && y < y0 + 22 &&
++                    state.Friends.Friends.FirstOrDefault(friend => friend.Id == id) is { } target &&
++                    SelectChannel(GameWorldServicesPackets.Whisper))
++                {
++                    _recipient = target.Name;
++                    _recipientFocus = false;
++                    _panel = Panel.None;
++                    break;
++                }
++            }
++            return true;
++        }
+         foreach ((uint id, uint parameter, uint action, int left, int top) in _rows)
+         {
+             if (x < left || x >= left + 40 || y < top || y >= top + 40)
+@@ -874,6 +897,24 @@ internal sealed class WorldServicesView
+             }
+             return;
+         }
++        if (FriendsOpen)
++        {
++            hud.DrawChatText(renderer, "Friends", 56, 126, 180);
++            ClientFriendEntry[] entries = [.. state.Friends.Friends.OrderBy(friend => friend.Name, StringComparer.OrdinalIgnoreCase)];
++            _page = Math.Min(_page, Math.Max(0, (entries.Length - 1) / RowsPerPage));
++            if (entries.Length == 0)
++            {
++                hud.DrawChatText(renderer, "No friends added.", 56, 155, 180);
++            }
++            int line = 150;
++            foreach (ClientFriendEntry friend in entries.Skip(_page * RowsPerPage).Take(RowsPerPage))
++            {
++                hud.DrawChatText(renderer, friend.Name, 56, line, 179);
++                _rows.Add((friend.Id, 0, 0, 56, line));
++                line += 23;
++            }
++            return;
++        }
+         const int skillCount = 20;
+         _page = Math.Min(_page, Math.Max(0, (state.LearnedSkills.Count - 1) / skillCount));
+         hud.DrawChatText(renderer, "Skills", 60, 128, 178);
+diff --git a/Source/src/OpenConquer.Platform/Windowing/Desktop/DesktopKey.cs b/Source/src/OpenConquer.Platform/Windowing/Desktop/DesktopKey.cs
+index 4c55efaba909f8cca84a3f1c6b43752d4a3a21ba..fa582979931fe141659163f1780f71a4be8173f3 100644
+--- a/Source/src/OpenConquer.Platform/Windowing/Desktop/DesktopKey.cs
++++ b/Source/src/OpenConquer.Platform/Windowing/Desktop/DesktopKey.cs
+@@ -29,4 +29,14 @@ public enum DesktopKey
+     E,
+     T,
+     P,
++    F1,
++    F2,
++    F3,
++    F4,
++    F5,
++    F6,
++    F7,
++    F8,
++    F9,
++    F10,
+ }
+diff --git a/Source/src/OpenConquer.Platform/Windowing/Desktop/DesktopKeyboardInput.cs b/Source/src/OpenConquer.Platform/Windowing/Desktop/DesktopKeyboardInput.cs
+index b7d5c884c01bc2d8ee29306b2a02a17023af1aad..8dacb6c7ed5a2e1d99d020b582c348f4c79c0159 100644
+--- a/Source/src/OpenConquer.Platform/Windowing/Desktop/DesktopKeyboardInput.cs
++++ b/Source/src/OpenConquer.Platform/Windowing/Desktop/DesktopKeyboardInput.cs
+@@ -159,6 +159,16 @@ internal sealed class DesktopKeyboardInput : IDisposable
+             Key.E => DesktopKey.E,
+             Key.T => DesktopKey.T,
+             Key.P => DesktopKey.P,
++            Key.F1 => DesktopKey.F1,
++            Key.F2 => DesktopKey.F2,
++            Key.F3 => DesktopKey.F3,
++            Key.F4 => DesktopKey.F4,
++            Key.F5 => DesktopKey.F5,
++            Key.F6 => DesktopKey.F6,
++            Key.F7 => DesktopKey.F7,
++            Key.F8 => DesktopKey.F8,
++            Key.F9 => DesktopKey.F9,
++            Key.F10 => DesktopKey.F10,
+             _ => DesktopKey.Unknown,
+         };
+     }

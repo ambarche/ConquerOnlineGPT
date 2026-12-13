@@ -5079,3 +5079,7 @@ Owner clarified that full original-source dependency integration applies to EVER
 - MovementProbe.log: TOTAL 15 PASS (NATIVE_REFERENCE_TIMING walk=500 run=200 ms).
 - IntegrationProbe.log: TOTAL 16 PASS (equip/unequip/remove, Albetros slots, chat 2000/2001/2003/2004/2009, weapon proficiency, SteelBlade catalog, authoritative attribute updates).
 - Active processes observed: Albetros.Game (PID 29052, port 5816) and Albetros.Login (PID 26284, ports 9959/9960); port 5517 listener status in this session is [UNVERIFIED].
+
+## 2026-12-13 — Recover the exact HUD source for the recorded host test
+- Added the missing RolePanels, PanelCulture, PanelProbe and SkillKeys deltas, hashes and staging scripts under checkpoints/world-integration-5517/20261213-integrated/Panels. Button41 opens Friends. The lower-right selected-skill control opens Skills. See the original run 005730-348 and pins already recorded above. The earlier 005238-040 log is preserved separately as pre-correction evidence.
+- The owner reported content loss on the return to Twin City, right model 601000 missing, an EquipItem SQL error, and HUD input capture. Qualification remains open. No additional host action is implied.
