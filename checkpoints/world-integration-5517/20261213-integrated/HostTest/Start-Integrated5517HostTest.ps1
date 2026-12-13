@@ -47,9 +47,15 @@ if ($LASTEXITCODE -ne 0) { throw 'New owner integrity preflight failed.' }
 if ($PreflightOnly -and $SwitchFromPrevious) { throw 'Use preflight or switch, not both.' }
 if (!$PreflightOnly -and $SwitchFromPrevious) {
     if ($RequireServerReady) { throw 'Do not combine switch with RequireServerReady.' }
-    $oldProcesses = @(Get-Process -Name 'Albetros.Game','Albetros.Login','StartAlbetros.Loopback5517' -ErrorAction SilentlyContinue)
+    $realmNames = @('Albetros.Game','Albetros.Login','StartAlbetros.Loopback5517')
+    $realmPorts = @(5816,9959,9960)
+    $oldProcesses = @(Get-Process -Name $realmNames -ErrorAction SilentlyContinue)
+    $bound = @(Get-NetTCPConnection -State Listen -LocalPort $realmPorts -ErrorAction SilentlyContinue)
     $oldProcess = @($oldProcesses | Where-Object { $_.Path -eq $oldOwner })
-    if ($oldProcess.Count -eq 1) {
+    $expectedNew = @($newOwner, (Join-Path $newRuntime 'Albetros.Game\bin\Debug\Albetros.Game.exe'), (Join-Path $newRuntime 'Albetros.Login\bin\Debug\Albetros.Login.exe'))
+    if ($oldProcesses.Count -eq 0 -and $bound.Count -eq 0) {
+        Write-Host 'OLD_REALM_ALREADY_STOPPED_PORTS_FREE; skipping shutdown and SWITCH prompt.'
+    } elseif ($oldProcess.Count -eq 1) {
         $expectedOld = @($oldOwner, (Join-Path $oldRuntime 'Albetros.Game\bin\Debug\Albetros.Game.exe'), (Join-Path $oldRuntime 'Albetros.Login\bin\Debug\Albetros.Login.exe'))
         if ($oldProcesses.Count -ne 3 -or @($oldProcesses | Where-Object { $_.Path -notin $expectedOld }).Count -ne 0) { throw 'Unexpected running process; no stop attempted.' }
         Assert-Hash $oldOwner '7184B51F54776D8544365DDC8363C30090110EC2F3E7B6970CAB8BA978EE368E'
@@ -60,12 +66,28 @@ if (!$PreflightOnly -and $SwitchFromPrevious) {
         if ((Read-Host 'Type SWITCH to save and stop the previous realm') -cne 'SWITCH') { throw 'Switch cancelled; old realm preserved.' }
         $previousLog = Join-Path $oldRuntime 'launch-loopback5517.log'
         $before = @(Select-String -LiteralPath $previousLog -Pattern 'GAME_GRACEFUL_STOP_CONFIRMED' -SimpleMatch).Count
+        # Keep the process handle before issuing stop so ExitCode is available after exit.
+        $ownerProcess = $oldProcess[0]
+        $null = $ownerProcess.Handle
         & $oldOwner --stop-local
         if ($LASTEXITCODE -ne 0) { throw 'Previous owner did not accept graceful stop.' }
-        if (!$oldProcess[0].WaitForExit(120000)) { throw 'Previous owner did not exit; no process force-killed.' }
-        $after = @(Select-String -LiteralPath $previousLog -Pattern 'GAME_GRACEFUL_STOP_CONFIRMED' -SimpleMatch).Count
-        if ($oldProcess[0].ExitCode -ne 0 -or $after -ne ($before+1) -or @(Get-NetTCPConnection -State Listen -LocalPort 5816,9959,9960 -ErrorAction SilentlyContinue).Count -ne 0) { throw 'Graceful save/stop or free port verification failed; no new realm started.' }
+        if (!$ownerProcess.WaitForExit(120000)) { throw 'Previous owner did not exit; no process force-killed.' }
+        $deadline = [DateTime]::UtcNow.AddSeconds(15)
+        do {
+            $after = @(Select-String -LiteralPath $previousLog -Pattern 'GAME_GRACEFUL_STOP_CONFIRMED' -SimpleMatch).Count
+            $remaining = @(Get-Process -Name $realmNames -ErrorAction SilentlyContinue)
+            $bound = @(Get-NetTCPConnection -State Listen -LocalPort $realmPorts -ErrorAction SilentlyContinue)
+            if ($after -eq ($before+1) -and $remaining.Count -eq 0 -and $bound.Count -eq 0) { break }
+            Start-Sleep -Milliseconds 250
+        } while ([DateTime]::UtcNow -lt $deadline)
+        if ($ownerProcess.ExitCode -ne 0 -or $after -ne ($before+1) -or $remaining.Count -ne 0 -or $bound.Count -ne 0) {
+            throw "Graceful stop verification failed: ownerExit=$($ownerProcess.ExitCode) freshReceipts=$($after-$before) remainingProcesses=$($remaining.Count) listeners=$($bound.Count). No new realm started."
+        }
         Write-Host 'OLD_REALM_GRACEFUL_STOP_PASS'
+    } elseif ($oldProcesses.Count -gt 0 -and @($oldProcesses | Where-Object { !$_.Path -or $_.Path -notin $expectedNew }).Count -eq 0) {
+        Write-Host 'INTEGRATED_REALM_PRESENT; using reviewed server readiness checks.'
+    } else {
+        throw 'Unexpected or partial realm/process/port ownership; no stop or start attempted.'
     }
 }
 if (!$PreflightOnly) { & (Join-Path $root 'Start-Integrated5517HostServer.ps1') -RequireReady:$RequireServerReady }
