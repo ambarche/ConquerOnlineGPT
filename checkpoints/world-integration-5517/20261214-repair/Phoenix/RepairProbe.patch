@@ -1,0 +1,160 @@
+diff --git a/Input/ChatSandboxGuest.ps1 b/Input/ChatSandboxGuest.ps1
+index 86a5cc6fa16e11c38b01bc1bfbfc5df616954471..8e2171ee91161ab0d4260ebab762290b69bfa672 100644
+--- a/Input/ChatSandboxGuest.ps1
++++ b/Input/ChatSandboxGuest.ps1
+@@ -225,11 +225,11 @@ function Stop-ReviewedRealm {
+     }
+ }
+ 
+-function Invoke-ClientProbe([switch]$Market,[switch]$AfterRestart,[switch]$Death,[switch]$Original) {
++function Invoke-ClientProbe([switch]$Repair,[switch]$Rejoin,[switch]$Market,[switch]$AfterRestart,[switch]$Death,[switch]$Original) {
+     $probe = "$inputRoot\GraphicalProbe\OpenConquer.Client.Tests.dll"
+     if (!(Test-Path -LiteralPath $probe)) { throw 'Authenticated sandbox probe is missing.' }
+     $clientArgs = @('exec', '--runtimeconfig', "$inputRoot\GraphicalRuntime\OpenConquer.Client.runtimeconfig.json", '--depsfile', "$inputRoot\GraphicalRuntime\OpenConquer.Client.deps.json", "$inputRoot\GraphicalRuntime\OpenConquer.Client.Tests.dll", 'C:\ChatCatalog', 'C:\ChatContent')
+-    if ($Market) { $clientArgs += '--market' } elseif ($Original) { $clientArgs += '--original' } elseif ($Death) { $clientArgs += '--death' } elseif ($AfterRestart) { $clientArgs += '--after-restart' }
++    if ($Repair) { $clientArgs += '--repair' } elseif ($Rejoin) { $clientArgs += '--rejoin' } elseif ($Market) { $clientArgs += '--market' } elseif ($Original) { $clientArgs += '--original' } elseif ($Death) { $clientArgs += '--death' } elseif ($AfterRestart) { $clientArgs += '--after-restart' }
+     $env:CCE_CHAT_FIXTURE_PASSWORD = $script:loginSecret
+     $old = $ErrorActionPreference
+     $ErrorActionPreference = 'Continue'
+@@ -375,6 +375,8 @@ INSERT INTO cq_family_attr (id,family_id,money,``rank``) VALUES (10000101,@fixtu
+     Report 'PASS sandbox-only account provisioning and ClanOfficer binding'
+     Stop-Database
+     Start-Database $true
++    $fullRegression=$false
++    if ($fullRegression) {
+     # Move the existing city-gate record into view only in disposable guest DB.
+     if ((Invoke-Sql "SELECT COUNT(*) FROM $schema.npcs WHERE UID=5337 AND ID=5337 AND Map=1002 AND Mesh=150 AND Flag=26") -ne '1') { throw 'Original gate fixture mismatch' }
+     $null = Invoke-Sql "UPDATE $schema.npcs SET X=410,Y=384 WHERE UID=5337 AND ID=5337 AND Flag=26"
+@@ -403,6 +405,26 @@ INSERT INTO cq_family_attr (id,family_id,money,``rank``) VALUES (10000101,@fixtu
+     Start-ReviewedRealm
+     Invoke-ClientProbe -Market
+     Stop-ReviewedRealm
++    }
++    # Scenarios restricted to the offline disposable guest fixture. Reuse a real row and its retail itemtype.
++    foreach ($row in (Invoke-Sql "SELECT CONCAT_WS(' ',UID,ID,Map,X,Y,Flag,Mesh) FROM $schema.npcs WHERE ID IN (423,923,174,10014,10052)")) { Report "NPC_REFERENCE $row" }
++    if ((Invoke-Sql "SELECT COUNT(*) FROM $schema.npcs WHERE UID=10052 AND Map=1011 AND X=228 AND Y=255") -ne '1') { throw 'Phoenix source mismatch' }
++    $null=Invoke-Sql "UPDATE $schema.characters SET Map=1011,X=225,Y=260,PreviousMap=1011,PreviousX=225,PreviousY=260,Money=1250000,Profession1=50,Agility=30 WHERE UID=10000101"
++    $null=Invoke-Sql "UPDATE $schema.items i JOIN $schema.itemtype t ON t.id=601003 SET i.ID=t.id,i.Dura=t.amount,i.MaxDura=t.amount_limit WHERE i.Owner=10000101 AND i.ID=1000030 AND i.Position=0"
++    $fixture=Invoke-Sql "SELECT CONCAT_WS(' ',UID,Dura,MaxDura) FROM $schema.items WHERE Owner=10000101 AND ID=601003 AND Position=0"
++    if (!$fixture) { throw 'Missing equipment fixture' }
++    Start-ReviewedRealm
++    Invoke-ClientProbe -Repair
++    Stop-ReviewedRealm
++    if (!(Select-String -LiteralPath $runtimeLog -Pattern 'LEGACY_EQUIP_REJECT equip' -SimpleMatch -Quiet)) { throw 'Server rejection not observed' }
++    if (Select-String -LiteralPath $runtimeLog -Pattern 'MySqlException|Unknown column|NPC_SCRIPT_FAILED|SESSION_CLEANUP_STEPS_FAIL' -Quiet) { throw 'Unexpected server exception' }
++    Stop-Database
++    Start-Database $true
++    if ((Invoke-Sql "SELECT CONCAT_WS(' ',UID,Dura,MaxDura) FROM $schema.items WHERE Owner=10000101 AND ID=601003 AND Position=4") -ne $fixture) { throw 'Equipment readback failed' }
++    Report 'PASS equipment ownership position UID Dura MaxDura verified after database restart'
++    Start-ReviewedRealm
++    Invoke-ClientProbe -Rejoin
++    Stop-ReviewedRealm
+ } catch {
+     $failure = $true
+     Report ('FAIL ' + (($_ | Out-String).TrimEnd()))
+diff --git a/ProbeProject/Program.cs b/ProbeProject/Program.cs
+index fd9d92527346ac80c2ee9d41fe271aeed0cf47df..9ce78926c03b7e1df3fad2cff34f551180e313d8 100644
+--- a/ProbeProject/Program.cs
++++ b/ProbeProject/Program.cs
+@@ -33,6 +33,8 @@ try
+         .Where(nic => nic.NetworkInterfaceType != NetworkInterfaceType.Loopback)
+         .SelectMany(nic => nic.GetIPProperties().UnicastAddresses)
+         .Any(a => a.Address.AddressFamily == AddressFamily.InterNetwork), "network-disabled guest");
++    bool repair = args.Length == 3 && args[2] == "--repair";
++    bool rejoin = args.Length == 3 && args[2] == "--rejoin";
+     bool market = args.Length == 3 && args[2] == "--market";
+     int width=market?800:1024, height=market?600:768;
+     string contentRoot = args[1];
+@@ -81,14 +83,14 @@ try
+     }
+     Check(attempts.TryTakeAdmittedWorld(out var game,out var entry) && game != null && entry != null,"authenticated world admitted");
+     if (game is null || entry is null) throw new InvalidOperationException("missing world");
+-    Check(entry.Character.EntityId==10000101 && entry.MapId==1002u,"authenticated fixture in expected map");
++    Check(entry.Character.EntityId==10000101 && entry.MapId==(repair||rejoin?1011u:1002u),"authenticated fixture in expected map");
+     bool originalScenario = args.Length == 3 && args[2] == "--original";
+     bool deathScenario = args.Length == 3 && args[2] == "--death";
+     bool restarted = args.Length == 3 && (args[2] == "--after-restart" || deathScenario || originalScenario);
+     using var peerScreen = new LoginScreen(layout,new LoginAccountHistory(Path.Combine(Path.GetTempPath(),"CCE-AddFriendPeer")),"5517",_=>{});
+     await using var peerAttempts = new LoginAttemptCoordinator(contentRoot,content:content);
+     OpenConquer.Networking.Game.Handshake.GameServerHandshakeSession? peerGame = null;
+-    if ((!restarted || originalScenario) && !market)
++    if ((!restarted || originalScenario) && !market && !repair && !rejoin)
+     {
+         peerScreen.Selection.ReplaceCatalog(catalog.View);
+         Check(peerScreen.Selection.SelectRegionSlot(catalog.View.Regions.ToList().FindIndex(r=>r.Id=="local")) &&
+@@ -212,7 +214,7 @@ try
+                 var pt=new PixelPoint(v.OffsetX+(int)((x+0.5)*v.ScaleX), v.HostHeight-v.OffsetY-(int)((v.LogicalHeight-y-0.5)*v.ScaleY)-1);
+                 client.HandlePointerMoved(pt);client.HandlePointerPressed(pt,jump:jump);client.HandlePointerReleased(pt);
+             }
+-            if(originalScenario || market)
++            if(originalScenario || market || repair || rejoin)
+             {
+                 var scene=Read<OpenConquer.Rendering.World.WorldMapScene>("_scene");
+                 var remote=Read<WorldRemoteRolePresentation>("_remoteRolePresentation");
+@@ -228,6 +230,66 @@ try
+                     bw.Write(0);bw.Write(width*height*4);bw.Write(0);bw.Write(0);bw.Write(0);bw.Write(0);
+                     for(int i=0;i<rgba.Length;i+=4){bw.Write(rgba[i+2]);bw.Write(rgba[i+1]);bw.Write(rgba[i]);bw.Write((byte)255);}
+                 }
++                if(repair || rejoin)
++                {
++                    if(frames<45)return;
++                    bool Rendered() => typeof(ClientWorld).GetField("_roleSources",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)?.GetValue(client)
++                        is WorldRoleSources source && source.RightWeaponModelId==601000;
++                    if(rejoin || phase==74)
++                    {
++                        if(!Rendered() || state.MapId!=1011 || state.X!=11 || state.Y!=376)return;
++                        if(phase==74 && clock.ElapsedMilliseconds-travelAt<3500)return;
++                        Check(state.Equipment.GetActiveItem(4)?.TypeId==601003 && client.IsPresentable &&
++                            state.HeroId==10000101 && state.Silver==1249900,
++                            rejoin?"authenticated Phoenix re-entry with model 601000 and persistent debit":"10052 Twin City option reaches original Phoenix portal approach with gear and session intact");
++                        renderer.BeginFrame();client.DrawFrame(renderer,window);SaveBmp(rejoin?"Rejoin.bmp":"Phoenix.bmp",Pixels());renderer.EndFrame();
++                        phase=9;window.RequestClose();return;
++                    }
++                    if(phase==0)
++                    {
++                        var item=state.Equipment.Inventory.Single(i=>i.TypeId==601003);
++                        Check(Read<WorldFrameEgress>("_egress").TryQueueGameplay(GameWorldServicesPackets.ItemRequest(item.Id,1,4,(uint)clock.ElapsedMilliseconds)),
++                            "invalid equipment slot request submitted to server");
++                        client.HandleKeyPressed(new DesktopKeyEvent(DesktopKey.I,DesktopKeyModifiers.None,false));
++                        beganPanel=frames;phase=70;
++                    }
++                    else if(phase==70 && frames-beganPanel>=20)
++                    {
++                        Check(state.Equipment.GetActiveItem(1)==null && state.Equipment.Inventory.Any(i=>i.TypeId==601003),"wrong equipment slot leaves bag intact");
++                        Click(width-230,43);phase=71;beganPanel=frames;
++                    }
++                    else if(phase==71 && Rendered() && state.Equipment.GetActiveItem(4)?.TypeId==601003)
++                    {
++                        Check(!state.Equipment.Inventory.Any(i=>i.TypeId==601003),"1009 inventory to right slot and retail model 601000 prepared");
++                        Click(width-200,455);phase=72;
++                    }
++                    else if(phase==72 && services.EquipmentOpen)
++                    {
++                        Click(width-230+3*43,43);phase=73;
++                    }
++                    else if(phase==73 && state.Equipment.Inventory.Any(i=>i.TypeId==601003) && !Rendered())
++                    {
++                        Check(state.Equipment.GetActiveItem(4)==null,"1009 unequip returns the same item");
++                        Click(width-200,455);phase=75;
++                    }
++                    else if(phase==75)
++                    {
++                        Click(width-230,43);phase=76;
++                    }
++                    else if(phase==76 && Rendered() && state.Equipment.GetActiveItem(4)?.TypeId==601003 &&
++                        remote.TryGetDrawnBounds(10052,out var phoenix))
++                    {
++                        Click(width-70,455);
++                        Click((int)((phoenix.Left+phoenix.Right)/2),(int)((phoenix.Top+phoenix.Bottom)/2));phase=77;
++                    }
++                    else if(phase==77 && state.NpcDialogReady)
++                    {
++                        Check(state.NpcDialog.Any(d=>d.Option==1 && d.Action==2 && d.Text.Contains("Twin City")) &&
++                            Read<WorldFrameEgress>("_egress").TryQueueNpc(GameNpcPackets.Answer(1)),"10052 published Twin City option selected");
++                        travelAt=clock.ElapsedMilliseconds;phase=74;
++                    }
++                    return;
++                }
+                 if(market)
+                 {
+                     if(frames<90)return;

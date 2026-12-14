@@ -1,0 +1,144 @@
+diff --git a/ProbeProject/VisualProbe.csproj b/ProbeProject/VisualProbe.csproj
+index 91ccf208d51ec48bec92a976bf2d8c0bd4641bca..c4f3f5f43e56cbe31b65ca3675b8778da7d35c51 100644
+--- a/ProbeProject/VisualProbe.csproj
++++ b/ProbeProject/VisualProbe.csproj
+@@ -8,10 +8,10 @@
+     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+   </PropertyGroup>
+   <ItemGroup>
+-    <Reference Include="OpenConquer.Client"><HintPath>../../Candidate-Integrated5517-20261213/OpenConquer.Client.dll</HintPath></Reference>
+-    <Reference Include="OpenConquer.Networking"><HintPath>../../Candidate-Integrated5517-20261213/OpenConquer.Networking.dll</HintPath></Reference>
+-    <Reference Include="OpenConquer.Content"><HintPath>../../Candidate-Integrated5517-20261213/OpenConquer.Content.dll</HintPath></Reference>
+-    <Reference Include="OpenConquer.Platform"><HintPath>../../Candidate-Integrated5517-20261213/OpenConquer.Platform.dll</HintPath></Reference>
+-    <Reference Include="OpenConquer.Rendering"><HintPath>../../Candidate-Integrated5517-20261213/OpenConquer.Rendering.dll</HintPath></Reference>
++    <Reference Include="OpenConquer.Client"><HintPath>../../Candidate-Integrated5517-20261214/OpenConquer.Client.dll</HintPath></Reference>
++    <Reference Include="OpenConquer.Networking"><HintPath>../../Candidate-Integrated5517-20261214/OpenConquer.Networking.dll</HintPath></Reference>
++    <Reference Include="OpenConquer.Content"><HintPath>../../Candidate-Integrated5517-20261214/OpenConquer.Content.dll</HintPath></Reference>
++    <Reference Include="OpenConquer.Platform"><HintPath>../../Candidate-Integrated5517-20261214/OpenConquer.Platform.dll</HintPath></Reference>
++    <Reference Include="OpenConquer.Rendering"><HintPath>../../Candidate-Integrated5517-20261214/OpenConquer.Rendering.dll</HintPath></Reference>
+   </ItemGroup>
+ </Project>
+diff --git a/Server/Equipment.cs b/Server/Equipment.cs
+index 40d50b8d16d3a8344db5e48b34266650b8a784fd..14d34850cca1134496d457a338c595fa3fd214eb 100644
+--- a/Server/Equipment.cs
++++ b/Server/Equipment.cs
+@@ -336,7 +336,21 @@ namespace Albetros.Game
+             // All native entry points share the existing transaction and world boundary.
+             internal bool TryMoveNativeEquipment(ItemInfo item, ItemLocation loc, bool equip, bool update = true)
+             {
+-                if (item == null || Owner == null || !Owner.UsesNative5987Game ||
++                return TryMoveEquipment(item, loc, equip, update, false);
++            }
++
++            // Legacy 1009 carries an inventory UID and a requested slot. Never accept
++            // durability or a different owner from the request, even for a replacement.
++            internal bool TryMoveLegacyEquipment(ItemInfo item, uint requestedUid, uint requestedSlot, bool equip)
++            {
++                if (item == null || requestedUid == 0 || requestedUid != item.UniqueID ||
++                    requestedSlot > ushort.MaxValue || !Database.IsItemEquipmentPosition((ushort)requestedSlot)) return false;
++                return TryMoveEquipment(item, (ItemLocation)requestedSlot, equip, true, true);
++            }
++
++            private bool TryMoveEquipment(ItemInfo item, ItemLocation loc, bool equip, bool update, bool legacy)
++            {
++                if (item == null || Owner == null || (legacy ? !Owner.IsLegacyFamilySession : !Owner.UsesNative5987Game) ||
+                     !Database.IsItemEquipmentPosition((ushort)loc)) return false;
+                 var result = Database.ItemMoveResult.Rejected;
+                 Action execute = () =>
+@@ -390,7 +404,7 @@ namespace Albetros.Game
+                             item.Location = 0;
+                             Owner.Inventory.Add(item.UniqueID, item);
+                         }
+-                    });
++                    }, legacyEquipment: legacy);
+                     if (result != Database.ItemMoveResult.Committed) return;
+                     // Domain state is already committed. Never acknowledge a rejected move.
+                     var removed = equip ? previous : item;
+@@ -513,7 +527,7 @@ namespace Albetros.Game
+                 Owner.Inventory.Remove(itm.UniqueID);
+                 itm.Location = (ushort)loc;
+                 Database.ModifyItem(itm.Location, "Position", itm.UniqueID);
+-                Database.ModifyItem(itm.CurrentDura, "Durability", itm.UniqueID);
++                Database.ModifyItem(itm.CurrentDura, "Dura", itm.UniqueID);
+                 #region Sets up item location
+                 switch (loc)
+                 {
+diff --git a/Server/PacketHandler.cs b/Server/PacketHandler.cs
+index f451aa92903fd1df0dbceeaa90bdb10b9d00a6de..d03ad44e6626efd286890ee81a2d3d4f588dc594 100644
+--- a/Server/PacketHandler.cs
++++ b/Server/PacketHandler.cs
+@@ -1584,14 +1584,14 @@ namespace Albetros.Game
+                                         {
+                                             if (!user.Alive)
+                                                 return;
++                                            if (item.Data1 > ushort.MaxValue || !Database.IsItemEquipmentPosition((ushort)item.Data1)) return;
+                                             Structures.ItemInfo z = user.Equipment.GetItemBySlot((ItemLocation)item.Data1);
+                                             if (z != null)
+                                             {
+                                                 if (z == user._disguiseGarment)
+                                                     return;
+-                                                user.Equipment.UnequipItem((ItemLocation)item.Data1);
+-                                               // z.Unequip(user);
+-                                               // user.Recalculate();
++                                                if (!user.Equipment.TryMoveLegacyEquipment(z, item.Id, item.Data1, false))
++                                                    Console.WriteLine("LEGACY_EQUIP_REJECT unequip");
+                                             }
+                                             break;
+                                         }
+@@ -1605,6 +1605,7 @@ namespace Albetros.Game
+                                                 return;
+                                             if (user.Map.ID == 700)
+                                                 return;
++                                            if (item.Data1 > ushort.MaxValue) return;
+                                             ItemLocation equipTo = (ItemLocation)item.Data1;
+                                             if (!user.Inventory.ContainsKey(item.Id))
+                                                 break;
+@@ -1623,8 +1624,12 @@ namespace Albetros.Game
+                                                 if (Calculations.Items.IsTwoHand(itm.StaticID))
+                                                     return;
+                                             }
+-                                            if (equipTo != ItemLocation.Inventory && equipTo <= ItemLocation.ALTSteed && Calculations.Items.ItemPosition(itm.StaticID) > ItemLocation.Inventory && Calculations.Items.CanEquip(user, itm))
+-                                                user.Equipment.EquipItem(user.Inventory[item.Id], equipTo);                                              
++                                            if (equipTo != ItemLocation.Inventory && Calculations.Items.ItemPosition(itm.StaticID) > ItemLocation.Inventory)
++                                            {
++                                                if (equipTo > ItemLocation.ALTSteed ||
++                                                    !user.Equipment.TryMoveLegacyEquipment(itm, item.Id, item.Data1, true))
++                                                    Console.WriteLine("LEGACY_EQUIP_REJECT equip");
++                                            }
+                                             else
+                                                 Handler.UseItem(item, user);
+                                             break;
+diff --git a/Server/Player.cs b/Server/Player.cs
+index 12b38d649f6e909eaa42f69d90a2b144204fddb7..e306a45358f38434a9f880cde9ec40aeb3211598 100644
+--- a/Server/Player.cs
++++ b/Server/Player.cs
+@@ -3219,20 +3219,27 @@ namespace Albetros.Game
+         // A future exclusive dispatch must build and publish the plan while
+         // holding this boundary. The existing read-locked receive path cannot use it.
+         internal Database.ItemMoveResult CommitNativeItemPositionPlan(
+-            Func<Database.ItemPositionMove[]> buildPlan, Action publish, bool deathRemoval = false, Database.GroundEscrow ground = null)
++            Func<Database.ItemPositionMove[]> buildPlan, Action publish, bool deathRemoval = false, Database.GroundEscrow ground = null,
++            bool legacyEquipment = false)
+         {
+             if (!Kernel.ExclusiveItemWorldBoundaryHeld || buildPlan == null || publish == null)
+                 return Database.ItemMoveResult.Rejected;
+             lock (persistenceGate)
+             {
+                 Func<bool> owns = () => Kernel.ExclusiveItemWorldBoundaryHeld &&
+-                    UsesNative5987Game && FinishedLogin && (deathRemoval ? !Alive && ContainsFlag1(Effect1.Dead) : Alive) && Map != null &&
++                    (legacyEquipment ? !deathRemoval && ground == null && IsLegacyFamilySession : UsesNative5987Game) &&
++                    FinishedLogin && (deathRemoval ? !Alive && ContainsFlag1(Effect1.Dead) : Alive) && Map != null &&
+                     OwnsSession() && CanAcceptSessionInput() && Trade == null &&
+                     (Shop == null || !Shop.Vending);
+                 if (!owns()) return Database.ItemMoveResult.Rejected;
+                 var plan = buildPlan();
+                 if (plan == null || (deathRemoval && (plan.Length != 1 || !plan[0].Delete)))
+                     return Database.ItemMoveResult.Rejected;
++                if (legacyEquipment && (plan.Length < 1 || plan.Length > 2 || plan.Any(move =>
++                    move.Delete || !move.Durability.HasValue ||
++                    !(move.From == 0 && Database.IsItemEquipmentPosition(move.To) ||
++                      move.To == 0 && Database.IsItemEquipmentPosition(move.From)))))
++                    return Database.ItemMoveResult.Rejected;
+                 Database.ItemMoveResult result;
+                 try
+                 {

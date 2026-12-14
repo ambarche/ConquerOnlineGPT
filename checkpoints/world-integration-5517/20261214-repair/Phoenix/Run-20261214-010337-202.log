@@ -1,0 +1,110 @@
+2026-12-14T00:03:49.0268698Z PASS sandbox has no non-loopback IPv4 addresses
+2026-12-14T00:04:00.6828913Z PASS corrected guest server and script input pins
+2026-12-14T00:04:00.7119159Z PASS guest readiness starts from fresh owner log
+2026-12-14T00:04:07.4802539Z PASS exact offline snapshot restored in sandbox
+2026-12-14T00:04:08.1312072Z PASS reviewed character schema adoption (Language, Donation)
+2026-12-14T00:04:08.5581002Z PASS isolated transactional Friend schema adoption
+2026-12-14T00:04:09.5710973Z PASS Family schema compatibility preflight
+2026-12-14T00:04:10.0266302Z PASS pre-adoption backup SHA256=074916AC7A6BEC09AB6560B7087BACA62B1389C831B047F9E8BDAB104C964156
+2026-12-14T00:04:11.2131438Z PASS adopted compatible InnoDB Family tables in albetros_recovery_task02_20261129
+2026-12-14T00:04:11.5771347Z PASS sandbox-only seeded Family roster
+2026-12-14T00:04:11.5771347Z PASS sandbox-only account provisioning and ClanOfficer binding
+2026-12-14T00:04:16.9179123Z NPC_REFERENCE 174 174 1036 230 217 16 1086
+2026-12-14T00:04:16.9179123Z NPC_REFERENCE 423 423 1002 412 361 1 2706
+2026-12-14T00:04:16.9179123Z NPC_REFERENCE 923 923 1036 212 188 2 9230
+2026-12-14T00:04:16.9179123Z NPC_REFERENCE 10014 10014 1011 189 252 1 230
+2026-12-14T00:04:16.9179123Z NPC_REFERENCE 10052 10052 1011 228 255 29 287
+2026-12-14T00:04:26.9727967Z PASS pinned launcher reports authenticated isolated database and PID-owned Game/Login listeners
+2026-12-14T00:04:28.4978493Z PASS network-disabled guest
+2026-12-14T00:04:28.7769340Z PASS signed realm selected
+2026-12-14T00:04:28.7805086Z PASS login opening completed
+2026-12-14T00:04:28.7805086Z PASS sandbox identity selected
+2026-12-14T00:04:28.8600622Z PASS actual login UI submits fixture
+2026-12-14T00:04:29.0668986Z CCE_LOGIN account_accepted
+2026-12-14T00:04:29.6362407Z CCE_LOGIN dh_complete
+2026-12-14T00:04:29.7472477Z CCE_LOGIN first_game_packet=2079 size=8
+2026-12-14T00:04:29.7472477Z CCE_LOGIN state_validated
+2026-12-14T00:04:29.7472477Z CCE_LOGIN history_candidate=2078 size=264
+2026-12-14T00:04:29.7472477Z CCE_LOGIN control_candidate=10017 size=32
+2026-12-14T00:04:29.7472477Z CCE_LOGIN control_candidate=10017 size=32
+2026-12-14T00:04:29.7472477Z CCE_LOGIN control_candidate=10017 size=32
+2026-12-14T00:04:29.7472477Z CCE_LOGIN control_candidate=10017 size=32
+2026-12-14T00:04:29.7791336Z CCE_LOGIN control_candidate=1004 size=55
+2026-12-14T00:04:29.7791336Z CCE_LOGIN hydration_frames=4
+2026-12-14T00:04:29.7791336Z CCE_LOGIN albetros_prelude_received
+2026-12-14T00:04:29.7791336Z CCE_LOGIN control=ExistingCharacter
+2026-12-14T00:04:29.8112747Z CCE_LOGIN character_received
+2026-12-14T00:04:29.8272080Z CCE_WORLD action=74
+2026-12-14T00:04:29.8272080Z CCE_WORLD map=1011 document=1011
+2026-12-14T00:04:29.8272080Z CCE_WORLD action=75
+2026-12-14T00:04:29.8430675Z CCE_WORLD action=96
+2026-12-14T00:04:29.8903622Z CCE_WORLD action=76
+2026-12-14T00:04:29.8903622Z CCE_WORLD action=96
+2026-12-14T00:04:29.8903622Z CCE_WORLD action=77
+2026-12-14T00:04:29.8903622Z CCE_WORLD action=78
+2026-12-14T00:04:29.8903622Z CCE_WORLD albetros_statistics_received
+2026-12-14T00:04:29.8903622Z CCE_WORLD admitted map=1011 x=225 y=260
+2026-12-14T00:04:29.9540457Z PASS authenticated world admitted
+2026-12-14T00:04:29.9540457Z PASS authenticated fixture in expected map
+2026-12-14T00:04:30.0015564Z PASS all original Family assets decoded
+2026-12-14T00:04:30.0015564Z PASS original NPC artwork decoded from embedded pinned assets
+2026-12-14T00:04:30.0015564Z PASS original GUI.ini and GUI800X600.ini geometry
+2026-12-14T00:04:30.0015564Z PASS action 21 explicitly refused; reference handler empty
+2026-12-14T00:04:31.4035454Z PASS real GL context initialized
+2026-12-14T00:04:31.5579828Z CCE_NPC spawn id=2002 script=2002 mesh=1757 x=227 y=257
+2026-12-14T00:04:31.5579828Z CCE_NPC spawn id=5344 script=5344 mesh=150 x=237 y=259
+2026-12-14T00:04:31.5623941Z CCE_NPC spawn id=5345 script=5345 mesh=150 x=237 y=244
+2026-12-14T00:04:31.5623941Z CCE_NPC spawn id=10012 script=10012 mesh=210 x=227 y=246
+2026-12-14T00:04:31.5623941Z CCE_NPC spawn id=10052 script=10052 mesh=287 x=228 y=255
+2026-12-14T00:04:31.5623941Z CCE_NPC spawn id=101891 script=10028 mesh=7920 x=209 y=255
+2026-12-14T00:04:31.5623941Z CCE_NPC spawn id=101893 script=10029 mesh=7930 x=213 y=256
+2026-12-14T00:04:31.5623941Z CCE_CHAT received channel=2000 length=79
+2026-12-14T00:04:31.5623941Z CCE_NPC spawn id=2002 script=2002 mesh=1757 x=227 y=257
+2026-12-14T00:04:31.5623941Z CCE_NPC spawn id=5344 script=5344 mesh=150 x=237 y=259
+2026-12-14T00:04:31.5623941Z CCE_NPC spawn id=5345 script=5345 mesh=150 x=237 y=244
+2026-12-14T00:04:31.5623941Z CCE_NPC spawn id=10012 script=10012 mesh=210 x=227 y=246
+2026-12-14T00:04:31.5623941Z CCE_NPC spawn id=10052 script=10052 mesh=287 x=228 y=255
+2026-12-14T00:04:31.5623941Z CCE_NPC spawn id=101891 script=10028 mesh=7920 x=209 y=255
+2026-12-14T00:04:31.5623941Z CCE_NPC spawn id=101893 script=10029 mesh=7930 x=213 y=256
+2026-12-14T00:04:31.5623941Z CCE_CHAT received channel=2011 length=34
+2026-12-14T00:04:35.2998397Z PASS invalid equipment slot request submitted to server
+2026-12-14T00:04:36.2539107Z PASS wrong equipment slot leaves bag intact
+2026-12-14T00:04:36.2539107Z CCE_ITEM request action=4 id=3 slot=4
+2026-12-14T00:04:36.3492078Z CCE_CHAT received channel=2011 length=33
+2026-12-14T00:04:36.3965161Z PASS 1009 inventory to right slot and retail model 601000 prepared
+2026-12-14T00:04:36.4440471Z CCE_ITEM request action=6 id=3 slot=4
+2026-12-14T00:04:36.5868130Z PASS 1009 unequip returns the same item
+2026-12-14T00:04:36.6345854Z CCE_ITEM request action=4 id=3 slot=4
+2026-12-14T00:04:37.1555651Z CCE_NPC dialog ready entries=5
+2026-12-14T00:04:37.1555651Z PASS 10052 published Twin City option selected
+2026-12-14T00:04:37.4408189Z CCE_PRESENTATION map=1011 x=11 y=376 type=InvalidDataException
+2026-12-14T00:04:37.4408189Z    at OpenConquer.Content.Images.DdsImageReader.ReadCompressedLayout(ReadOnlySpan`1 payload, UInt32 expectedFourCc, Int32 bytesPerBlock, Boolean allowLegacyMissingLinearSize)
+2026-12-14T00:04:37.4408189Z    at OpenConquer.Content.Images.DdsImageReader.DecodeDxt3(ReadOnlySpan`1 payload, Boolean allowLegacyMissingLinearSize)
+2026-12-14T00:04:37.4408189Z    at OpenConquer.Content.Images.DdsImageReader.Decode(ReadOnlySpan`1 payload, Boolean allowLegacyMissingLinearSize)
+2026-12-14T00:04:37.4408189Z    at OpenConquer.Content.Images.DdsImageLoader.Load(IClientContentSource contentSource, String contentPath, ContentLookupMode mode, Boolean allowLegacyMissingLinearSize)
+2026-12-14T00:04:37.4408189Z    at OpenConquer.Content.Ani.AniFrameLoader.LoadFrame(IClientContentSource contentSource, AniIndexSection section, Int32 frameIndex, ContentLookupMode mode)
+2026-12-14T00:04:37.4408189Z    at OpenConquer.Content.Ani.AniFrameLoader.LoadWrappedFrame(IClientContentSource contentSource, AniIndexSection section, UInt32 frameIndex, ContentLookupMode mode)
+2026-12-14T00:04:37.4408189Z    at OpenConquer.Rendering.World.WorldMapImageLoader.<>c__DisplayClass9_0.<.ctor>b__0(AniIndexSection animation, Int32 index)
+2026-12-14T00:04:37.4408189Z    at OpenConquer.Rendering.World.WorldMapImageLoader.DecodeBatch(Request[] requests, CancellationToken token)
+2026-12-14T00:04:37.4408189Z --- End of stack trace from previous location ---
+2026-12-14T00:04:37.4408189Z    at OpenConquer.Rendering.World.WorldMapImageLoader.RequestImage(String path, AniIndexSection animation, Int32 index, Boolean canUpload)
+2026-12-14T00:04:37.4408189Z    at OpenConquer.Rendering.World.WorldMapTextureRenderer.EnsureTexture(AniIndexSection animation, Int32 frameIndex, Int32& remaining)
+2026-12-14T00:04:37.4408189Z    at OpenConquer.Rendering.World.WorldMapScene.Prepare(WorldMapTextureRenderer textures, Int32 screenWidth, Int32 screenHeight, UInt32 nowMilliseconds, Int32 textureBudget)
+2026-12-14T00:04:37.4408189Z    at OpenConquer.Client.World.ClientWorld.PrepareFrame(OpenGLGraphicsDevice device, OpenGLRenderer renderer)
+2026-12-14T00:04:37.4408189Z System.Management.Automation.RemoteException
+2026-12-14T00:04:37.4953844Z GRAPHICAL FAIL System.ObjectDisposedException: Cannot access a disposed object.
+2026-12-14T00:04:37.4953844Z Object name: 'OpenConquer.Rendering.OpenGL.OpenGLRenderer'.
+2026-12-14T00:04:37.4953844Z    at Program.<Main>$(String[] args)
+2026-12-14T00:04:37.4953844Z    at Program.<Main>$(String[] args)
+2026-12-14T00:04:37.4953844Z    at Program.<Main>$(String[] args)
+2026-12-14T00:04:37.4953844Z    at Program.<Main>$(String[] args)
+2026-12-14T00:04:37.7270473Z FAIL Authenticated chat probe exited 1.
+At C:\ChatInput\IntegratedGuest.ps1:238 char:36
++ ... ODE -ne 0) { throw "Authenticated chat probe exited $LASTEXITCODE." }
++                  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : OperationStopped: (Authenticated chat probe exited 1.:String) [], RuntimeException
+    + FullyQualifiedErrorId : Authenticated chat probe exited 1.
+2026-12-14T00:04:37.8860320Z Stop request: LOCAL_STOP_REQUESTED; check launcher log for GAME_GRACEFUL_STOP_CONFIRMED.
+2026-12-14T00:04:37.9822077Z Realm stop receipt: request=0 exited=True ownerCode=0 freshReceipts=1 listeners=0
+2026-12-14T00:04:37.9822077Z PASS reviewed realm graceful shutdown
+2026-12-14T00:04:40.0965303Z SANDBOX_EXIT=1

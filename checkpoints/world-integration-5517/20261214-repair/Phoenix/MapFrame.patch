@@ -1,0 +1,51 @@
+diff --git a/ProbeProject/Program.cs b/ProbeProject/Program.cs
+index 9ce78926c03b7e1df3fad2cff34f551180e313d8..6a3ca7292e4ba87de673b57935561a11250b2385 100644
+--- a/ProbeProject/Program.cs
++++ b/ProbeProject/Program.cs
+@@ -204,6 +204,7 @@ try
+             }
+             var renderer=client.GetRenderer(window,device,fallback!);
+             client.PrepareFrame(device!,renderer);
++            if(!client.IsActive || !client.IsPresentable)return;
+             renderer.BeginFrame();client.DrawFrame(renderer,window);renderer.EndFrame();
+             frames++;
+             var state=Read<WorldInboundState>("_inbound");
+diff --git a/Source/src/OpenConquer.Rendering/World/WorldMapImageLoader.cs b/Source/src/OpenConquer.Rendering/World/WorldMapImageLoader.cs
+index 4e949fdfd7b955bb8098d0d81c485a637e97b925..eee0ad298f9ac7e99f7516bfd61d3015c401175e 100644
+--- a/Source/src/OpenConquer.Rendering/World/WorldMapImageLoader.cs
++++ b/Source/src/OpenConquer.Rendering/World/WorldMapImageLoader.cs
+@@ -22,12 +22,32 @@ public sealed class WorldMapImageLoader : IAsyncDisposable
+     private bool _disposed;
+ 
+     public WorldMapImageLoader(IClientContentSource source)
+-        : this((animation, index) => AniFrameLoader.LoadWrappedFrame(source, animation,
+-            (uint)index, ContentLookupMode.LooseThenPackage))
++        : this((animation, index) => LoadMapFrame(source, animation, index))
+     {
+         ArgumentNullException.ThrowIfNull(source);
+     }
+ 
++    private static RgbaImage LoadMapFrame(IClientContentSource source, AniIndexSection animation, int index)
++    {
++        const ContentLookupMode mode = ContentLookupMode.LooseThenPackage;
++        try
++        {
++            return AniFrameLoader.LoadWrappedFrame(source, animation, (uint)index, mode);
++        }
++        catch (InvalidDataException exception) when (index >= 0 && animation.FrameCount > 0)
++        {
++            string path = animation.FramePaths[index % animation.FrameCount];
++            Console.Error.WriteLine(FormattableString.Invariant($"CCE_MAP_DECODE path={path} reason={exception.Message}"));
++            if (!path.EndsWith(".dds", StringComparison.OrdinalIgnoreCase))
++            {
++                throw;
++            }
++            // Reuse the retail DXT3 exception for missing DDSD_LINEARSIZE with a zero field.
++            // The same decoder still validates dimensions, exact block length and surface flags.
++            return DdsImageLoader.Load(source, path, mode, allowLegacyMissingLinearSize: true);
++        }
++    }
++
+     internal WorldMapImageLoader(Func<AniIndexSection, int, RgbaImage> decode)
+     {
+         _decode = decode;

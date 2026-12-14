@@ -1,0 +1,208 @@
+diff --git a/Source/src/OpenConquer.Client/World/ClientWorld.cs b/Source/src/OpenConquer.Client/World/ClientWorld.cs
+index abd02a5a5a30295fbb3e2b477d8bad732c4a1d4d..9112b38859fc1c1271ebff80e509ba4a22d4e367 100644
+--- a/Source/src/OpenConquer.Client/World/ClientWorld.cs
++++ b/Source/src/OpenConquer.Client/World/ClientWorld.cs
+@@ -565,10 +565,7 @@ internal sealed class ClientWorld : IClientWorld
+             }
+             _npcView.DrawLabels(renderer, scene, npcHud, npcState, _logicalRenderSize.Height, _remoteRolePresentation);
+             npcHud.Draw(renderer, window, _frameMilliseconds);
+-            if (!_services.IsModalPanelOpen)
+-            {
+-                _npcView.DrawDialog(renderer, npcHud, npcState, _logicalRenderSize.Width, _logicalRenderSize.Height);
+-            }
++            _npcView.DrawDialog(renderer, npcHud, npcState, _logicalRenderSize.Width, _logicalRenderSize.Height);
+             _services.Draw(renderer, npcHud, npcState, _logicalRenderSize.Height, _frameMilliseconds);
+             if (_deathObserved)
+             {
+@@ -619,8 +616,19 @@ internal sealed class ClientWorld : IClientWorld
+             }
+             return;
+         }
+-        // Only the dialog's own hit rectangle consumes pointer input.
+-        if (!_services.IsModalPanelOpen && _inbound is { NpcDialogRequested: true } dialogState && _egress is { } dialogEgress)
++        // Route to the topmost visible window. Modified clicks inside a panel never reach the ground.
++        if (mapped && _inbound is { } panelState && _egress is { } panelEgress &&
++            _services.ContainsPanelPoint(x, y, _logicalRenderSize.Width, _logicalRenderSize.Height))
++        {
++            hud.HandlePrimaryPointerPressed(false, x, y);
++            _npcView.ReleaseTextFocus();
++            if (!_services.DismissChatPopup() && !jump && !turn)
++            {
++                _services.Click(panelState, panelEgress, _movement, x, y, _frameMilliseconds, _gameplay);
++            }
++            return;
++        }
++        if (_inbound is { NpcDialogRequested: true } dialogState && _egress is { } dialogEgress)
+         {
+             if (mapped && _npcView.ContainsPanelPoint(dialogState, x, y))
+             {
+@@ -643,16 +651,14 @@ internal sealed class ClientWorld : IClientWorld
+             {
+                 return;
+             }
+-            if (!_services.IsOpen && hud.ChooseSkillAt(x, y))
++            if (!_services.ChatPopupOpen && !_services.HasTextFocus && hud.ChooseSkillAt(x, y))
+             {
+                 _services.OpenSkills();
+-                CancelMovement();
+                 return;
+             }
+         }
+-        if (mapped && _inbound is { } panelState && _egress is { } panelEgress &&
+-            (_services.ClickChat(panelState, panelEgress, x, y, _logicalRenderSize.Height, hud.HasChatArtwork, hud.HasChatEmotions) ||
+-             _services.Click(panelState, panelEgress, _movement, x, y, _frameMilliseconds, _gameplay)))
++        if (mapped && _inbound is { } chatState && _egress is { } chatEgress &&
++            _services.ClickChat(chatState, chatEgress, x, y, _logicalRenderSize.Height, hud.HasChatArtwork, hud.HasChatEmotions))
+         {
+             return;
+         }
+@@ -678,7 +684,11 @@ internal sealed class ClientWorld : IClientWorld
+             return;
+         }
+ 
+-        if (y >= _logicalRenderSize.Height - 144 || !scene.TryPickGroundTile(x, y, out int tx, out int ty))
++        if (y >= _logicalRenderSize.Height - 144)
++        {
++            return;
++        }
++        if (!scene.TryPickGroundTile(x, y, out int tx, out int ty))
+         {
+             if (!turn)
+             {
+@@ -703,12 +713,13 @@ internal sealed class ClientWorld : IClientWorld
+ 
+     public void HandleSecondaryPointerPressed(PixelPoint point)
+     {
+-        if (_deathObserved || !IsPresentable || _renderer is not { } renderer || _scene is not { } scene || _inbound is not { } state || _egress is not { } egress || _services.IsModalPanelOpen || _services.ChatPopupOpen)
++        if (_deathObserved || !IsPresentable || _renderer is not { } renderer || _scene is not { } scene || _inbound is not { } state || _egress is not { } egress || _services.ChatPopupOpen)
+         {
+             return;
+         }
+         if (!renderer.Viewport.TryMapPointerToLogical(point.X, point.Y, out int x, out int y) ||
+-            _npcView.ContainsPanelPoint(state, x, y) || _services.IsOpen || _npcView.HasTextFocus)
++            _services.ContainsPanelPoint(x, y, _logicalRenderSize.Width, _logicalRenderSize.Height) ||
++            _npcView.ContainsPanelPoint(state, x, y) || _services.HasTextFocus || _npcView.HasTextFocus)
+         {
+             return;
+         }
+@@ -742,17 +753,12 @@ internal sealed class ClientWorld : IClientWorld
+             _npcView.Close(state);
+             return;
+         }
+-        if (!_services.IsModalPanelOpen && state.NpcDialogRequested && (_npcView.HasTextFocus || !_services.IsOpen) && _npcView.Key(key, state, egress))
++        if (state.NpcDialogRequested && (_npcView.HasTextFocus || !_services.IsOpen) && _npcView.Key(key, state, egress))
+         {
+             return;
+         }
+-        bool wasOpen = _services.IsModalPanelOpen;
+         if (_services.Key(key, state, egress))
+         {
+-            if (!wasOpen && _services.IsModalPanelOpen)
+-            {
+-                CancelMovement();
+-            }
+             return;
+         }
+ 
+@@ -766,7 +772,7 @@ internal sealed class ClientWorld : IClientWorld
+             CancelMovement();
+             return;
+         }
+-        if (!_services.IsOpen && !_npcView.HasTextFocus && _hud?.SelectFunctionSlot(state, _gameplay, key.Key) == true)
++        if (!_services.HasTextFocus && !_npcView.HasTextFocus && _hud?.SelectFunctionSlot(state, _gameplay, key.Key) == true)
+         {
+             return;
+         }
+@@ -813,23 +819,22 @@ internal sealed class ClientWorld : IClientWorld
+         }
+ 
+         bool mapped = renderer.Viewport.TryMapPointerToLogical(point.X, point.Y, out int x, out int y);
+-        if (mapped && _inbound is { } dialogState && _npcView.ContainsPanelPoint(dialogState, x, y))
++        if (mapped && (_services.ContainsPanelPoint(x, y, _logicalRenderSize.Width, _logicalRenderSize.Height) ||
++            (_inbound is { } dialogState && _npcView.ContainsPanelPoint(dialogState, x, y))))
+         {
+             hud.HandlePrimaryPointerReleased(false, x, y);
+             return;
+         }
+         MainHudActionButtonId? activated = hud.HandlePrimaryPointerReleased(mapped, x, y);
+-        if (IsPresentable && !_services.IsModalPanelOpen && !_services.ChatPopupOpen &&
++        if (IsPresentable && !_services.ChatPopupOpen &&
+             _services.OpenHudPanel(activated))
+         {
+-            CancelMovement();
+             return;
+         }
+         if (activated == MainHudActionButtonId.Main3OrganiseBtn &&
+             IsPresentable && _inbound is { } state && _egress is { } egress &&
+-            !_services.IsModalPanelOpen && !_services.ChatPopupOpen)
++            !_services.ChatPopupOpen)
+         {
+-            CancelMovement();
+             _services.OpenFamily(state, egress);
+         }
+     }
+diff --git a/Source/src/OpenConquer.Client/World/FamilyPanelView.cs b/Source/src/OpenConquer.Client/World/FamilyPanelView.cs
+index 7da6014651871c95bc93b231909ac3c89f0a15b3..2f7c1446d7b228602d17c73947d8bc02786e777b 100644
+--- a/Source/src/OpenConquer.Client/World/FamilyPanelView.cs
++++ b/Source/src/OpenConquer.Client/World/FamilyPanelView.cs
+@@ -218,6 +218,12 @@ internal sealed class FamilyPanelView
+         }
+     }
+ 
++    internal bool ContainsPanelPoint(int x, int y, int height)
++    {
++        ChatHudRect window = _view == Page.Organise ? OrganiseWindow(height) : new ChatHudRect(0, OriginY(height), 390, 420);
++        return window.Contains(x, y);
++    }
++
+     // True only for the explicit Close control.
+     internal bool Click(WorldInboundState state, WorldFrameEgress egress, int x, int y)
+     {
+diff --git a/Source/src/OpenConquer.Client/World/WorldServicesView.cs b/Source/src/OpenConquer.Client/World/WorldServicesView.cs
+index 5ffff66c6914f1812de657111b4f60805c7d8310..d466daf6a11de6827b3b285b2a8c3de28b6e1f1a 100644
+--- a/Source/src/OpenConquer.Client/World/WorldServicesView.cs
++++ b/Source/src/OpenConquer.Client/World/WorldServicesView.cs
+@@ -176,6 +176,15 @@ internal sealed class WorldServicesView
+ 
+     internal bool IsOpen => _panel != Panel.None || _typing || ChatPopupOpen;
+     internal bool IsModalPanelOpen => _panel != Panel.None;
++    internal bool HasTextFocus => _typing;
++
++    internal bool ContainsPanelPoint(int x, int y, int width, int height) => _panel switch
++    {
++        Panel.None => false,
++        Panel.Family => _familyView.ContainsPanelPoint(x, y, height),
++        Panel.Inventory or Panel.Equipment => new ChatHudRect(width - 270, 0, 270, 502).Contains(x, y),
++        _ => new ChatHudRect(0, 65, 264, 435).Contains(x, y)
++    };
+     internal void Close()
+     {
+         _familyView.Reset();
+@@ -194,7 +203,8 @@ internal sealed class WorldServicesView
+ 
+     internal bool Key(DesktopKeyEvent key, WorldInboundState state, WorldFrameEgress egress)
+     {
+-        if (_panel == Panel.Family)
++        if (_panel == Panel.Family && !_typing && !ChatPopupOpen &&
++            key.Key is DesktopKey.Escape or DesktopKey.PageUp or DesktopKey.PageDown)
+         {
+             if (!key.IsRepeat && key.Key == DesktopKey.Escape)
+             {
+@@ -290,7 +300,7 @@ internal sealed class WorldServicesView
+             _page = Math.Max(0, _page + (key.Key == DesktopKey.PageDown ? 1 : -1));
+             return true;
+         }
+-        return _panel != Panel.None;
++        return false;
+     }
+ 
+     internal void Text(char c)
+@@ -406,7 +416,7 @@ internal sealed class WorldServicesView
+ 
+     internal bool ClickChat(WorldInboundState state, WorldFrameEgress egress, int x, int y, int height, bool artwork, bool emotions)
+     {
+-        if (!artwork || IsModalPanelOpen)
++        if (!artwork)
+         {
+             return DismissChatPopup();
+         }

@@ -1,0 +1,70 @@
+diff --git a/Source/src/OpenConquer.Client/OpenConquer.Client.csproj b/Source/src/OpenConquer.Client/OpenConquer.Client.csproj
+index 0dd3002d32e609d461797aab4bf3df3d0f57f41c..b97791502072e3074bfd40829065d51e2e1f2927 100644
+--- a/Source/src/OpenConquer.Client/OpenConquer.Client.csproj
++++ b/Source/src/OpenConquer.Client/OpenConquer.Client.csproj
+@@ -57,6 +57,9 @@
+                       LogicalName="ClassicEvolution.ChatHud.EmotionIco.ani" />
+   </ItemGroup>
+ 
++  <ItemGroup Condition="'$(ClassicRetailRoleRoot)' != ''">
++    <EmbeddedResource Include="$(ClassicRetailRoleRoot)\mesh\601000.c3;$(ClassicRetailRoleRoot)\texture\601000.dds" LogicalName="ClassicEvolution.Role.%(Filename)%(Extension)" />
++  </ItemGroup>
+   <ItemGroup Condition="'$(ClassicWorldArtworkRoot)' != ''">
+     <EmbeddedResource Include="$(ClassicWorldArtworkRoot)\Dialog6-0.dds;$(ClassicWorldArtworkRoot)\Dialog7-0.dds;$(ClassicWorldArtworkRoot)\Dialog12-0.dds;$(ClassicWorldArtworkRoot)\Face1-0.dds;$(ClassicWorldArtworkRoot)\Face7-0.dds" LogicalName="ClassicEvolution.WorldUI.%(Filename)%(Extension)" />
+   </ItemGroup>
+diff --git a/Source/src/OpenConquer.Client/World/ClientWorld.cs b/Source/src/OpenConquer.Client/World/ClientWorld.cs
+index ca0fa931fadb572858c22231583daae812870015..abd02a5a5a30295fbb3e2b477d8bad732c4a1d4d 100644
+--- a/Source/src/OpenConquer.Client/World/ClientWorld.cs
++++ b/Source/src/OpenConquer.Client/World/ClientWorld.cs
+@@ -509,6 +509,8 @@ internal sealed class ClientWorld : IClientWorld
+ 
+     private void CloseForPresentationContentFailure(Exception exception)
+     {
++        Console.Error.WriteLine(FormattableString.Invariant($"CCE_PRESENTATION map={_inbound?.MapId} x={_inbound?.X} y={_inbound?.Y} type={exception.GetType().Name}"));
++        Console.Error.WriteLine(new System.Diagnostics.StackTrace(exception, false).ToString());
+         _diagnostics.WorldPresentationUnavailable(ClientFailure.Classify(exception));
+         BeginClose(WorldCloseReason.ContentUnavailable);
+     }
+diff --git a/Source/src/OpenConquer.Client/World/WorldRoleAssets.cs b/Source/src/OpenConquer.Client/World/WorldRoleAssets.cs
+index e5cea5cf6bbf15bcbab7066299397dd1c7ab2052..ef4f09474be0034c13e8985ed964e8c5b0082900 100644
+--- a/Source/src/OpenConquer.Client/World/WorldRoleAssets.cs
++++ b/Source/src/OpenConquer.Client/World/WorldRoleAssets.cs
+@@ -113,6 +113,30 @@ internal sealed record WorldRoleAssets(WorldRolePartAssets Body, WorldRolePartAs
+         return new WorldRoleAssets(body, armet, attachment, right, rightAttachment, left, leftAttachment);
+     }
+ 
++    // Retail weapon.ini resolves this model, but the reviewed 5517 payload omits both files.
++    // Only this catalog entry may read the two release-pinned assembly resources.
++    private sealed class RetailPartSource(IClientContentSource content) : IClientContentSource
++    {
++        public bool TryOpenRead(string contentPath, ContentLookupMode mode,
++            [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out Stream? stream)
++        {
++            if (content.TryOpenRead(contentPath, mode, out stream)) return true;
++            if (mode != ContentLookupMode.PackageOnly) return false;
++            string? resource = contentPath.Replace('\\', '/').ToLowerInvariant() switch
++            {
++                "c3/mesh/601000.c3" => "ClassicEvolution.Role.601000.c3",
++                "c3/texture/601000.dds" => "ClassicEvolution.Role.601000.dds",
++                _ => null
++            };
++            if (resource is null) return false;
++            stream = typeof(WorldRoleAssets).Assembly.GetManifestResourceStream(resource);
++            return stream is not null;
++        }
++
++        public Stream OpenRequiredRead(string contentPath, ContentLookupMode mode) =>
++            TryOpenRead(contentPath, mode, out Stream? stream) ? stream : content.OpenRequiredRead(contentPath, mode);
++    }
++
+     private static (WorldRolePartAssets[] Parts, C3Motion? Attachment) LoadWeapon(IClientContentSource source, C3RoleCatalog catalog,
+         WorldRolePartAssets body, string name, string track, uint modelId, int equipmentSlot, ClientDiagnostics diagnostics, CancellationToken token)
+     {
+@@ -134,6 +158,7 @@ internal sealed record WorldRoleAssets(WorldRolePartAssets Body, WorldRolePartAs
+             throw new InvalidDataException($"The character {name} has an unsupported attachment layout.");
+         }
+ 
++        if (modelId == 601000) source = new RetailPartSource(source);
+         WorldRolePartAssets[] parts = new WorldRolePartAssets[sources.Count];
+         for (int i = 0; i < parts.Length; i++)
+         {

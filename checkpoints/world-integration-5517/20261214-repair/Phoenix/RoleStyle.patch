@@ -1,0 +1,44 @@
+diff --git a/Source/src/OpenConquer.Client/World/WorldRoleAssets.cs b/Source/src/OpenConquer.Client/World/WorldRoleAssets.cs
+index ef4f09474be0034c13e8985ed964e8c5b0082900..84c6147804fcc10a961f2140b9965dec99fe2933 100644
+--- a/Source/src/OpenConquer.Client/World/WorldRoleAssets.cs
++++ b/Source/src/OpenConquer.Client/World/WorldRoleAssets.cs
+@@ -120,15 +120,24 @@ internal sealed record WorldRoleAssets(WorldRolePartAssets Body, WorldRolePartAs
+         public bool TryOpenRead(string contentPath, ContentLookupMode mode,
+             [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out Stream? stream)
+         {
+-            if (content.TryOpenRead(contentPath, mode, out stream)) return true;
+-            if (mode != ContentLookupMode.PackageOnly) return false;
++            if (content.TryOpenRead(contentPath, mode, out stream))
++            {
++                return true;
++            }
++            if (mode != ContentLookupMode.PackageOnly)
++            {
++                return false;
++            }
+             string? resource = contentPath.Replace('\\', '/').ToLowerInvariant() switch
+             {
+                 "c3/mesh/601000.c3" => "ClassicEvolution.Role.601000.c3",
+                 "c3/texture/601000.dds" => "ClassicEvolution.Role.601000.dds",
+                 _ => null
+             };
+-            if (resource is null) return false;
++            if (resource is null)
++            {
++                return false;
++            }
+             stream = typeof(WorldRoleAssets).Assembly.GetManifestResourceStream(resource);
+             return stream is not null;
+         }
+@@ -158,7 +167,10 @@ internal sealed record WorldRoleAssets(WorldRolePartAssets Body, WorldRolePartAs
+             throw new InvalidDataException($"The character {name} has an unsupported attachment layout.");
+         }
+ 
+-        if (modelId == 601000) source = new RetailPartSource(source);
++        if (modelId == 601000)
++        {
++            source = new RetailPartSource(source);
++        }
+         WorldRolePartAssets[] parts = new WorldRolePartAssets[sources.Count];
+         for (int i = 0; i < parts.Length; i++)
+         {

@@ -1,0 +1,12 @@
+[
+  {
+    "path": "ProbeProject/Program.cs",
+    "before": "0260a92dd29cb0374d3b8a02644f706b0043b08d1791905293b8e98fd0df785d",
+    "after": "f2cbe955203cd816c5d17ac081cb0becbd753b9f6ab8d85e86d03a2f18af6c28"
+  },
+  {
+    "path": "Source/src/OpenConquer.Rendering/World/WorldMapImageLoader.cs",
+    "before": "b692f1d2c4945918e41b1209b733d8777ac1f4158a64351768a93190652f8d03",
+    "after": "2d4c36710b27914f364a91b95956ca8b56546a3f4940f2736446535f228d6cec"
+  }
+]

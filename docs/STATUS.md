@@ -5083,3 +5083,9 @@ Owner clarified that full original-source dependency integration applies to EVER
 ## 2026-12-13 — Recover the exact HUD source for the recorded host test
 - Added the missing RolePanels, PanelCulture, PanelProbe and SkillKeys deltas, hashes and staging scripts under checkpoints/world-integration-5517/20261213-integrated/Panels. Button41 opens Friends. The lower-right selected-skill control opens Skills. See the original run 005730-348 and pins already recorded above. The earlier 005238-040 log is preserved separately as pre-correction evidence.
 - The owner reported content loss on the return to Twin City, right model 601000 missing, an EquipItem SQL error, and HUD input capture. Qualification remains open. No additional host action is implied.
+
+## 2026-12-14 - 5517 equipment and Phoenix approach
+- Ambaroski Integrated5517-20261214, candidate Candidate-Integrated5517-20261214. Before backups, source patches, commands and receipts under checkpoints/world-integration-5517/20261214-repair/Phoenix.
+- Fixed item 1009 Dura and transactional slot movement, pinned local model 601000, reproduced Event 2304 in the 1011 grass and flower DDS decoder. Reused the original missing-linear-size path. Panel input routing changed, further HUD tests pending.
+- Run-20261214-010337-202 failed on DXT3. Run-20261214-010645-917 passed 18 + 13 graphical checks, exit 0. Invalid slot rejected, equip, unequip, re-equip, paid NPC 10052 option 1, item and currency persistence and relogin. Client, Game, loopback and probe build clean. Embedded resources 366. The actual portal crossing is separate.
+- Prior Run-20261213-005730-348 recovered with 68 + 28 checks. No authorization change or host activation. Owner QA remains open.

@@ -1,0 +1,17 @@
+[
+  {
+    "path": "Source/src/OpenConquer.Client/World/ClientWorld.cs",
+    "before": "d39cc314cd64f5585c6f509fc8212633df8f786472a1f25cfd30b017201a35ca",
+    "after": "91593f22c4f53eefb72d49c38a567cb852fcead672feb5bbfcee02d46f6bd624"
+  },
+  {
+    "path": "Source/src/OpenConquer.Client/World/FamilyPanelView.cs",
+    "before": "55065bcec701abc3cd018d5cd105168d0886ef24063b00436b1d625000bd16b0",
+    "after": "0c2f3b5b6fc25850c049b8b055b9c97a77ec17f4ab93b0f556b0acd06823a271"
+  },
+  {
+    "path": "Source/src/OpenConquer.Client/World/WorldServicesView.cs",
+    "before": "403db5c56e78ba052412e412b340208568d6f815c84d089ce81c5cd46da88118",
+    "after": "44f0a61983610d6d67a71544c3a1b225a6c92b8715bbe2c828376f1531f9320f"
+  }
+]

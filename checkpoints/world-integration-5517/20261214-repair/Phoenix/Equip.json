@@ -1,0 +1,22 @@
+[
+  {
+    "path": "ProbeProject/VisualProbe.csproj",
+    "before": "64fa61c71c3494ef372e7bfec187e0b6bf0516dcd2a4d562c98c15b77dbd6804",
+    "after": "3eda5056d22838d7dca5119fcb596f574876bb8461e8503d606ba60edb08dbcc"
+  },
+  {
+    "path": "Server/Equipment.cs",
+    "before": "e2ffe782e0dfda7241e2a97fb9a568ed61f23fd3a8be3d03ea5109eb4a231b4f",
+    "after": "7b3ca74ed64c7350656f252b2f1e1322200aebb3e8cd42e26930943be4926ab6"
+  },
+  {
+    "path": "Server/PacketHandler.cs",
+    "before": "86f69615b84db730508950bd24614657f21bfb7cc939db350836efd54ed7885a",
+    "after": "3e8b20a4123927138d0a13813b0baef41962c06567420ab7080400809e81b1e6"
+  },
+  {
+    "path": "Server/Player.cs",
+    "before": "bd170bdb21e2fdd463fa60dc58ae8430b5e859ed3e8f6212dc135ac6678cae9e",
+    "after": "51533bbd56c5fc7795889fd91f85366a04986d172f23bb8f46ca5b5999d7f522"
+  }
+]
