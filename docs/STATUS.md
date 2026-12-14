@@ -5131,3 +5131,8 @@ Owner clarified that full original-source dependency integration applies to EVER
 - Integrated5517-20261214B. Checked eight missing loose body clips against 5517, pinned all eight. Fixed double spawn on map insertion and duplicate corpse retirement. Animated local defeat through authoritative removal. Client, Game, launcher and probe clean. 377 embedded resource pins PASS.
 - First two Sandbox runs failed on observer hydration then duplicate spawn. Run-20261214-142957-335 PASS 23, two authenticated clients, HP 650/355/67/0, 36-frame fall, one removal, same UID reappeared after 16.075 s at 650/650 HP. Both cleanups PASS. SANDBOX_EXIT=0. No host activation.
 - Full patch chain, raw failures, receipts and hashes in checkpoints/world-integration-5517/20261214-services/Combat. Five conflicting motion IDs remain [UNVERIFIED] including newly checked 233000330. Check affected map services on the same binary pins. Original QA verdicts remain unchanged.
+
+## 2026-12-14 - Same-build service handoff
+- Run-20261214-143204-789 completed at 13:34:41 UTC. 24 + 13 + 20 + 19 + 25 graphical checks PASS. Phoenix to Market to Phoenix to Twin City, item ownership after restart, two verified shop purchases, peer booth contention and LadyLuck rules. All five guest stops graceful. SANDBOX_EXIT=0.
+- Audit of the unchanged binary pins from 922caaf and the two guest runs passed. 23 + 101 checks on the same binary pair, with overlapping setup checks. Catalog 1797255122 verified. Evidence and guest sequencing patch in checkpoints/world-integration-5517/20261214-services/Handoff.
+- No Ambaroski client, Game, Login or supervisor running. Only 3306 listening among the five selected ports. No host deployment, full qualification or owner QA change.

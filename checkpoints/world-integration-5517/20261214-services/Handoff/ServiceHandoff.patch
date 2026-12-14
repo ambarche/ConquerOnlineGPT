@@ -1,0 +1,51 @@
+diff --git a/Input/ChatSandboxGuest.ps1 b/Input/ChatSandboxGuest.ps1
+index a1e4d4d0f96af8c485526a58fd4039a14fbeea0b..3782d69449d150dc49e10b9813e9043dae55967a 100644
+--- a/Input/ChatSandboxGuest.ps1
++++ b/Input/ChatSandboxGuest.ps1
+@@ -375,7 +375,8 @@ INSERT INTO cq_family_attr (id,family_id,money,``rank``) VALUES (10000101,@fixtu
+     Report 'PASS sandbox-only account provisioning and ClanOfficer binding'
+     Stop-Database
+     Start-Database $true
+-    $servicesOnly=$true
++    # Map.Insert and the 601 body now affect both travel handoff and service publication.
++    $servicesOnly=$false
+     if (!$servicesOnly) {
+     $fullRegression=$false
+     if ($fullRegression) {
+@@ -431,7 +432,7 @@ INSERT INTO cq_family_attr (id,family_id,money,``rank``) VALUES (10000101,@fixtu
+     if ((Invoke-Sql "SELECT CONCAT_WS(' ',Map,X,Y,Money) FROM $schema.characters WHERE UID=10000101") -ne '1002 958 555 1249800') { throw 'Portal final save mismatch' }
+     Report 'PASS Twin City portal destination persisted by owner cleanup'
+     }
+-    $lifecycleOnly=$true
++    $lifecycleOnly=$false
+     if ($lifecycleOnly) {
+         # Existing actor and item in the disposable guest. Frequency is in seconds in Monster.Die.
+         $null=Invoke-Sql "UPDATE $schema.characters SET Profession1=50,Agility=30 WHERE UID=10000101"
+@@ -446,10 +447,14 @@ INSERT INTO cq_family_attr (id,family_id,money,``rank``) VALUES (10000101,@fixtu
+         if ((Invoke-Sql "SELECT COUNT(*) FROM $schema.items WHERE Owner=10000101 AND ID=601003 AND Position=4 AND Dura>0 AND MaxDura>=Dura") -ne '1') { throw 'Appearance item ownership mismatch' }
+         Report 'PASS armed appearance ownership, two authenticated cleanups and graceful stop'
+     } else {
+-    $marketServicesOnly=$true
++    $marketServicesOnly=$false
+     if (!$marketServicesOnly) {
+     # Only the disposable guest copies of the two original NPCs are moved beside known clear spawn cells.
+     if ((Invoke-Sql "SELECT COUNT(*) FROM $schema.npcs WHERE (UID=423 AND ID=423 AND Flag=1 AND Map=1002 AND Mesh=2706) OR (UID=10014 AND ID=10014 AND Flag=1 AND Map=1011 AND Mesh=230)") -ne '2') { throw 'Retail shop fixture mismatch' }
++    $pedlarOrigin=Invoke-Sql "SELECT CONCAT_WS(' ',X,Y) FROM $schema.npcs WHERE UID=423 AND ID=423"
++    if ($pedlarOrigin -notmatch '^([0-9]+) ([0-9]+)$') { throw 'Guest Pedlar location unavailable' }
++    $pedlarX=$Matches[1]
++    $pedlarY=$Matches[2]
+     $null=Invoke-Sql "UPDATE $schema.npcs SET X=410,Y=391 WHERE UID=423 AND ID=423"
+     $null=Invoke-Sql "UPDATE $schema.npcs SET X=227,Y=263 WHERE UID=10014 AND ID=10014"
+     $null=Invoke-Sql "UPDATE $schema.characters SET Map=1002,X=406,Y=389,Money=1250000 WHERE UID=10000101"
+@@ -467,7 +472,10 @@ INSERT INTO cq_family_attr (id,family_id,money,``rank``) VALUES (10000101,@fixtu
+     Start-Database $true
+     if ((Invoke-Sql "SELECT CONCAT_WS(' ',Money,Cp,(SELECT COUNT(*) FROM $schema.items WHERE Owner=10000101 AND ID=721157 AND Position=0),(SELECT COUNT(*) FROM $schema.items WHERE Owner=10000101 AND ID=1000000 AND Position=0)) FROM $schema.characters WHERE UID=10000101") -ne '1244995 321 1 1') { throw 'Merchant transaction readback mismatch' }
+     Report 'PASS both items and two exact silver deductions survived database restart'
+-    } else {
++    $null=Invoke-Sql "UPDATE $schema.npcs SET X=$pedlarX,Y=$pedlarY WHERE UID=423 AND ID=423"
++    $null=Invoke-Sql "UPDATE $schema.characters SET Map=1002,X=406,Y=389,PreviousMap=1002,PreviousX=406,PreviousY=389,Money=1250000 WHERE UID=10000101"
++    }
++    if (!$lifecycleOnly) {
+         if ((Invoke-Sql "SELECT COUNT(*) FROM $schema.npcs WHERE (UID=174 AND ID=174 AND Map=1036 AND Mesh=1086 AND Flag=16 AND X=230 AND Y=217) OR (UID=923 AND ID=923 AND Map=1036 AND Mesh=9230 AND Flag=2 AND X=212 AND Y=188)") -ne '2') { throw 'Market fixture drift' }
+         # Put the flag at the correct relative position to the existing Market arrival in this guest only.
+         $null=Invoke-Sql "UPDATE $schema.npcs SET X=410,Y=391 WHERE UID=10050 AND ID=10050 AND Flag=29"
