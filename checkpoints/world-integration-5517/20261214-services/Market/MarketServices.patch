@@ -1,0 +1,225 @@
+diff --git a/Server/Npc.cs b/Server/Npc.cs
+index bddd58c60878e2d1861dd28d226fbbca5fa5444d..61b29d1672a45678e5ab6f53614bf6971b0a272b 100644
+--- a/Server/Npc.cs
++++ b/Server/Npc.cs
+@@ -226,6 +226,76 @@ namespace Albetros.Game
+             });
+         }
+ 
++        private static readonly Lazy<string[]> LotteryDialog = new Lazy<string[]>(() =>
++        {
++            using (var reader = new StreamReader(typeof(Handler).Assembly.GetManifestResourceStream("ClassicEvolution.LadyLuck5517.txt")))
++            {
++                string[] lines = reader.ReadToEnd().Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
++                if (lines.Length != 10) throw new InvalidDataException("LadyLuck dialog");
++                return lines;
++            }
++        });
++
++        private static void MarketService(Player user, Npc role, uint option)
++        {
++            if (role == null || role.Map != user.Map || user.MapID != 1036 || user.Map.DynamicID != 1036 ||
++                !user.IsLegacyFamilySession || !user.CanAcceptSessionInput() || !user.Alive ||
++                user.Trade != null || role.UID != role.ID || user.LastNPC != role.ID)
++            { Finish(user); return; }
++            // Only published links return here. Choices are local NpcTalk menu indices.
++            if (role.ID == 923 && role.Flag == 2 && role.Mesh == 9230)
++            {
++                // Original cq_action 5050020 (welcome), 5050070 (rules), 610042 (portrait).
++                // [UNVERIFIED] entitlement counters and LuckyBox settlements. No billable actions.
++                var page = new NpcTalk(user, 42);
++                var lines = LotteryDialog.Value;
++                if (option == 0)
++                {
++                    for (int i = 0; i < 4; i++) page.AddTextLine(lines[i]);
++                    page.AddOption(lines[4], 1);
++                    page.AddOption(lines[5], 255);
++                }
++                else if (option == 1)
++                {
++                    for (int i = 6; i < 9; i++) page.AddTextLine(lines[i]);
++                    page.AddOption(lines[9], 255);
++                }
++                else { Finish(user); return; }
++                page.SendFinal();
++                Console.WriteLine("LEGACY_MARKET_RULES id=923 page=" + option);
++                return;
++            }
++            if (role.ID != 174) { Finish(user); return; }
++            var flag = new NpcTalk(user);
++            bool mine = user.Shop != null && user.Shop.Carpet == role && user.Shop.Vending;
++            bool ready = role.Flag == 16 && role.Mesh == 0x43E && !role.Vending &&
++                user.X == role.X + 2 && user.Y == role.Y && (user.Shop == null || !user.Shop.Vending);
++            if (option == 1 && ready && PlayerShop.TryOpenMarket(user, role))
++            {
++                flag.AddTextLine("Your booth is open. Moving away closes it.");
++                flag.AddOption("Close my booth.", 2);
++            }
++            else if (option == 2 && mine)
++            {
++                user.Shop.StopVending();
++                flag.AddTextLine("Your booth is closed.");
++            }
++            else if (mine)
++            {
++                flag.AddTextLine("This is your booth.");
++                flag.AddOption("Close my booth.", 2);
++            }
++            else if (ready)
++            {
++                flag.AddTextLine("Open a booth here?");
++                flag.AddOption("Open my booth.", 1);
++            }
++            else if (role.Vending) flag.AddTextLine("This booth is occupied.");
++            else flag.AddTextLine("Stand at (" + (role.X + 2) + ", " + role.Y + ") to open this booth.");
++            flag.AddOption("Close", 255);
++            flag.SendFinal();
++        }
++
+         public static void Npc(Player user, uint npcID, uint linkBack)
+         {
+             try
+@@ -240,6 +310,11 @@ namespace Albetros.Game
+                     return;
+                 }
+                 user.LastNPC = npcID;
++                if (!user.UsesNative5987Game && (npcID == 174 || npcID == 923))
++                {
++                    MarketService(user, worldNpc, linkBack);
++                    return;
++                }
+                 if (!user.UsesNative5987Game && (npcID == 423 || npcID == 10014))
+                 {
+                     // Original OpenShop delegate below, using the validated merchant as shop ID.
+diff --git a/Server/PacketHandler.cs b/Server/PacketHandler.cs
+index c49b0f89faf18c49415eff806f3bfb2dbca74311..e5272df3ca9c84a4f40e1235b2a90aa3861d318d 100644
+--- a/Server/PacketHandler.cs
++++ b/Server/PacketHandler.cs
+@@ -1261,8 +1261,9 @@ namespace Albetros.Game
+                                     #region Gold Item
+                                     case ItemAction.BoothAdd:
+                                         {
+-                                            if (user.Shop == null || !user.Shop.Vending)
+-                                                return;
++                                            if (user.Shop == null || !user.Shop.Vending ||
++                                                (!user.UsesNative5987Game && user.Shop.ShopID == 174))
++                                                return; // [UNVERIFIED] transactional peer listings at this flag.
+                                             if (user.Shop.Items.ContainsKey(item.Id))
+                                                 return;
+                                             if (user.Inventory.ContainsKey(item.Id))
+@@ -1278,8 +1279,9 @@ namespace Albetros.Game
+                                     #region CP Item
+                                     case ItemAction.BoothAddCP:
+                                         {
+-                                            if (user.Shop == null || !user.Shop.Vending)
+-                                                return;
++                                            if (user.Shop == null || !user.Shop.Vending ||
++                                                (!user.UsesNative5987Game && user.Shop.ShopID == 174))
++                                                return; // [UNVERIFIED] transactional peer listings at this flag.
+                                             if (user.Shop.Items.ContainsKey(item.Id))
+                                                 return;
+                                             if (user.Inventory.ContainsKey(item.Id))
+@@ -3373,6 +3375,8 @@ namespace Albetros.Game
+                                 if (user.UsesNative5987Game ? user.TryTranslateNative(new Point(newX, newY)) : user.Map.Translate(user, new Point(newX, newY)))
+                                 {
+                                     if (user.UsesNative5987Game) { user.LastWalk = Native.timeGetTime(); SetNativeAway(false); }
++                                    if (!user.UsesNative5987Game && user.Shop != null && user.Shop.ShopID == 174)
++                                        user.Shop.StopVending();
+                                     user.Direction = (byte)dir;
+                                     user.SendToScreen(receive, true);
+                                     if (user.UsesNative5987Game) user.TraceNativeMovement("walk_accepted", user.X, user.Y);
+@@ -3870,6 +3874,7 @@ namespace Albetros.Game
+                                                 return;
+                                             }
+                                             legacyCorrectionPending = false;
++                                            if (user.Shop != null && user.Shop.ShopID == 174) user.Shop.StopVending();
+                                             user.TraceNativeMovement("legacy5517_jump_accepted", user.X, user.Y);
+                                             if (user.StatusSet.ContainsKey(StatusType.ReviveProtection))
+                                                 user.DetachStatus(StatusType.ReviveProtection);
+@@ -3924,6 +3929,14 @@ namespace Albetros.Game
+                                     #endregion
+                                     #region Create Booth
+                                     case DataAction.CreateBooth:
++                                        if (!user.UsesNative5987Game)
++                                        {
++                                            if (receive.Id != user.UID || !NativeRegistered() ||
++                                                !PlayerShop.TryOpenMarket(user, null)) break;
++                                            receive.Data1 = user.Shop.ShopID;
++                                            user.Send(receive);
++                                            break;
++                                        }
+                                         if (user.Shop == null)
+                                             user.Shop = new PlayerShop(user);
+                                         if (user.Shop.Vending)
+@@ -3931,7 +3944,7 @@ namespace Albetros.Game
+                                             Console.WriteLine("Already vending!");
+                                             user.Shop.StopVending();
+                                         }
+-                                        user.Shop.StartVending();
++                                        if (!user.Shop.StartVending()) break;
+                                         receive.Data1 = user.Shop.Carpet.UID;
+                                         user.Send(receive);
+                                         break;
+diff --git a/Server/PlayerShop.cs b/Server/PlayerShop.cs
+index d0695eea4b863a6fe62db2f654592c405661b3e6..8a22ae09937ddef5410cecb46d43aa9f824e7bb7 100644
+--- a/Server/PlayerShop.cs
++++ b/Server/PlayerShop.cs
+@@ -32,14 +32,36 @@ namespace Albetros.Game
+         {
+             Owner = user;
+         }
++        private static readonly object MarketGate = new object();
++
++        internal static bool TryOpenMarket(Player owner, Npc expected)
++        {
++            lock (MarketGate)
++            {
++                if (!owner.IsLegacyFamilySession || !owner.CanAcceptSessionInput() || !owner.Alive ||
++                    owner.Map == null || owner.Map.ID != 1036 || owner.Map.DynamicID != 1036 ||
++                    owner.Trade != null || (owner.Shop != null && owner.Shop.Carpet != null)) return false;
++                if (owner.Shop == null) owner.Shop = new PlayerShop(owner);
++                return owner.Shop.TryStart(expected);
++            }
++        }
++
+         public bool StartVending()
+         {
++            lock (MarketGate) return TryStart(null);
++        }
++
++        private bool TryStart(Npc expected)
++        {
++            if (Carpet != null) return false;
+             var locals = Owner.Map.QueryScreen(Owner);
+             foreach(var o in locals)
+                 if (o is Npc && o.Location.X == Owner.X - 2 && o.Location.Y == Owner.Y)
+                 {
+                     var role = o as Npc;
+-                    if (role != null && role.Mesh == 0x43E)
++                    if (role != null && role.Mesh == 0x43E && role.Flag == 16 && !role.Vending &&
++                        (expected == null || expected == role) && role.Map == Owner.Map &&
++                        object.ReferenceEquals(Owner.Map.Search(role.UID), role))
+                     {
+                         Carpet = role;
+                         break;
+@@ -51,13 +73,20 @@ namespace Albetros.Game
+             Carpet.Map.Remove(Carpet, false);
+             Carpet.Map.Insert(Carpet);
+ 
++            if (Carpet.UID == 174) Console.WriteLine("LEGACY_BOOTH_OPEN id=174");
+             return Vending;
+         }
+         public void StopVending()
++        {
++            lock (MarketGate) StopCore();
++        }
++
++        private void StopCore()
+         {
+             HawkMsg.Words = "";
+             if (Carpet != null)
+             {
++                if (Carpet.UID == 174) Console.WriteLine("LEGACY_BOOTH_CLOSE id=174");
+                 Carpet.StopVending();
+                 Carpet.Map.Remove(Carpet, false);
+                 Carpet.Map.Insert(Carpet);

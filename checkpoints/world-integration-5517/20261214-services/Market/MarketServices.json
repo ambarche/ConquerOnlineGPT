@@ -1,0 +1,17 @@
+[
+  {
+    "path": "Server/Npc.cs",
+    "before": "94bb10cb79c4996629b7dfa3e6810142695fa799feaaa03db176fdd4d6962d94",
+    "after": "824e4d755ce75a174c5e3ecb24d4480bb12e1b576c1627f7fffc63121418ddc9"
+  },
+  {
+    "path": "Server/PacketHandler.cs",
+    "before": "5c9e0973d3a31314f8c14197dfddabbb7786de23678af4024bda7d875609857d",
+    "after": "34270dd0a8a38e17f2f9c46943e563ca24a8b72e93b626bd1a064b9453a8786d"
+  },
+  {
+    "path": "Server/PlayerShop.cs",
+    "before": "b16844986f3bec5ee95a47e20e6f292dac1b636540b21208b8094dc6748a6e77",
+    "after": "7e066b98ec9258b509494b6ca05efd7ca005f5708edaad453eba1e50b68989a9"
+  }
+]

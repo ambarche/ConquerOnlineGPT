@@ -1,0 +1,446 @@
+diff --git a/Input/ChatSandboxGuest.ps1 b/Input/ChatSandboxGuest.ps1
+index 5b09cf5861d5c690ad1bc9cd332ef63aca051fb1..663b32541712d72ef2986e80803be934b556ab8e 100644
+--- a/Input/ChatSandboxGuest.ps1
++++ b/Input/ChatSandboxGuest.ps1
+@@ -225,11 +225,11 @@ function Stop-ReviewedRealm {
+     }
+ }
+ 
+-function Invoke-ClientProbe([switch]$Pedlar,[switch]$Pharmacy,[switch]$Repair,[switch]$Rejoin,[switch]$Market,[switch]$AfterRestart,[switch]$Death,[switch]$Original) {
++function Invoke-ClientProbe([switch]$MarketServices,[switch]$Pedlar,[switch]$Pharmacy,[switch]$Repair,[switch]$Rejoin,[switch]$Market,[switch]$AfterRestart,[switch]$Death,[switch]$Original) {
+     $probe = "$inputRoot\GraphicalProbe\OpenConquer.Client.Tests.dll"
+     if (!(Test-Path -LiteralPath $probe)) { throw 'Authenticated sandbox probe is missing.' }
+     $clientArgs = @('exec', '--runtimeconfig', "$inputRoot\GraphicalRuntime\OpenConquer.Client.runtimeconfig.json", '--depsfile', "$inputRoot\GraphicalRuntime\OpenConquer.Client.deps.json", "$inputRoot\GraphicalRuntime\OpenConquer.Client.Tests.dll", 'C:\ChatCatalog', 'C:\ChatContent')
+-    if ($Pedlar) { $clientArgs += '--pedlar' } elseif ($Pharmacy) { $clientArgs += '--pharmacy' } elseif ($Repair) { $clientArgs += '--repair' } elseif ($Rejoin) { $clientArgs += '--rejoin' } elseif ($Market) { $clientArgs += '--market' } elseif ($Original) { $clientArgs += '--original' } elseif ($Death) { $clientArgs += '--death' } elseif ($AfterRestart) { $clientArgs += '--after-restart' }
++    if ($MarketServices) { $clientArgs += '--market-services' } elseif ($Pedlar) { $clientArgs += '--pedlar' } elseif ($Pharmacy) { $clientArgs += '--pharmacy' } elseif ($Repair) { $clientArgs += '--repair' } elseif ($Rejoin) { $clientArgs += '--rejoin' } elseif ($Market) { $clientArgs += '--market' } elseif ($Original) { $clientArgs += '--original' } elseif ($Death) { $clientArgs += '--death' } elseif ($AfterRestart) { $clientArgs += '--after-restart' }
+     $env:CCE_CHAT_FIXTURE_PASSWORD = $script:loginSecret
+     $old = $ErrorActionPreference
+     $ErrorActionPreference = 'Continue'
+@@ -431,6 +431,8 @@ INSERT INTO cq_family_attr (id,family_id,money,``rank``) VALUES (10000101,@fixtu
+     if ((Invoke-Sql "SELECT CONCAT_WS(' ',Map,X,Y,Money) FROM $schema.characters WHERE UID=10000101") -ne '1002 958 555 1249800') { throw 'Portal final save mismatch' }
+     Report 'PASS Twin City portal destination persisted by owner cleanup'
+     }
++    $marketServicesOnly=$true
++    if (!$marketServicesOnly) {
+     # Only the disposable guest copies of the two original NPCs are moved beside known clear spawn cells.
+     if ((Invoke-Sql "SELECT COUNT(*) FROM $schema.npcs WHERE (UID=423 AND ID=423 AND Flag=1 AND Map=1002 AND Mesh=2706) OR (UID=10014 AND ID=10014 AND Flag=1 AND Map=1011 AND Mesh=230)") -ne '2') { throw 'Retail shop fixture mismatch' }
+     $null=Invoke-Sql "UPDATE $schema.npcs SET X=410,Y=391 WHERE UID=423 AND ID=423"
+@@ -450,6 +452,23 @@ INSERT INTO cq_family_attr (id,family_id,money,``rank``) VALUES (10000101,@fixtu
+     Start-Database $true
+     if ((Invoke-Sql "SELECT CONCAT_WS(' ',Money,Cp,(SELECT COUNT(*) FROM $schema.items WHERE Owner=10000101 AND ID=721157 AND Position=0),(SELECT COUNT(*) FROM $schema.items WHERE Owner=10000101 AND ID=1000000 AND Position=0)) FROM $schema.characters WHERE UID=10000101") -ne '1244995 321 1 1') { throw 'Merchant transaction readback mismatch' }
+     Report 'PASS both items and two exact silver deductions survived database restart'
++    } else {
++        if ((Invoke-Sql "SELECT COUNT(*) FROM $schema.npcs WHERE (UID=174 AND ID=174 AND Map=1036 AND Mesh=1086 AND Flag=16 AND X=230 AND Y=217) OR (UID=923 AND ID=923 AND Map=1036 AND Mesh=9230 AND Flag=2 AND X=212 AND Y=188)") -ne '2') { throw 'Market fixture drift' }
++        # Put the flag at the correct relative position to the existing Market arrival in this guest only.
++        $null=Invoke-Sql "UPDATE $schema.npcs SET X=410,Y=391 WHERE UID=10050 AND ID=10050 AND Flag=29"
++        $null=Invoke-Sql "UPDATE $schema.npcs SET X=209,Y=196 WHERE UID=174 AND ID=174"
++        Start-ReviewedRealm
++        Invoke-ClientProbe -MarketServices
++        Stop-ReviewedRealm
++        if (Select-String -LiteralPath $runtimeLog -Pattern 'MySqlException|SCRIPT_MISSING id=(923|174)|SCRIPT_FAILED|SESSION_CLEANUP_STEPS_FAIL|CCE_PACKET_FAILURE|NullReferenceException' -Quiet) { throw 'Market runtime errors' }
++        foreach ($line in 'LEGACY_BOOTH_OPEN id=174','LEGACY_BOOTH_CLOSE id=174','LEGACY_MARKET_RULES id=923 page=0','LEGACY_MARKET_RULES id=923 page=1') {
++            if (@(Select-String -LiteralPath $runtimeLog -SimpleMatch -Pattern $line).Count -ne 1) { throw "Expected exactly one $line" }
++        }
++        if (!(Select-String -LiteralPath $runtimeLog -SimpleMatch -Pattern 'LEGACY_NPC_REJECT stale_or_unpublished' -Quiet)) { throw 'Missing peer rejection' }
++        if ((Invoke-Sql "SELECT CONCAT_WS(' ',Map,Money,Cp) FROM $schema.characters WHERE UID=10000101") -ne '1036 1249900 321') { throw 'Unexpected Market balance' }
++        if ((Invoke-Sql "SELECT CONCAT_WS(' ',Map,Money) FROM $schema.characters WHERE UID=10000102") -ne '1036 999900') { throw 'Unexpected peer balance' }
++        Report 'PASS two owners charged only the existing Market fare. No booth or lottery debit.'
++    }
+ } catch {
+     $failure = $true
+     Report ('FAIL ' + (($_ | Out-String).TrimEnd()))
+diff --git a/ProbeProject/Program.cs b/ProbeProject/Program.cs
+index 3372830820d57c8e4e7865cca6208bf93e723e57..2c608793b738ab46cfd0921a60cb89bfba857260 100644
+--- a/ProbeProject/Program.cs
++++ b/ProbeProject/Program.cs
+@@ -33,6 +33,7 @@ try
+         .Where(nic => nic.NetworkInterfaceType != NetworkInterfaceType.Loopback)
+         .SelectMany(nic => nic.GetIPProperties().UnicastAddresses)
+         .Any(a => a.Address.AddressFamily == AddressFamily.InterNetwork), "network-disabled guest");
++    bool marketServices = args.Length==3 && args[2]=="--market-services";
+     bool pedlar = args.Length==3 && args[2]=="--pedlar";
+     bool pharmacy = args.Length==3 && args[2]=="--pharmacy";
+     bool shop = pedlar || pharmacy;
+@@ -130,6 +131,21 @@ try
+     var receivedOffer=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+     var receivedFriend=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+     var gotMarketWhisper=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
++    var peerTravel=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
++    var peerFlag=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
++    var peerOffered=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
++    bool peerMarketLink=false,peerShopLink=false;
++    void InspectMarket(byte[] data)
++    {
++        Span<byte> scratch=stackalloc byte[GameMessageBuffer.Capacity];
++        if(!GameMessageBuffer.TryLoad(data,scratch,out var msg))return;
++        if(GameNpcPackets.TrySpawn(msg,out var npc) && npc is {EntityId:174,Flag:16})peerFlag.TrySetResult();
++        if(!GameNpcPackets.TryDialog(msg,out var d) || d is null)return;
++        if(d.Action==2 && d.Option==6 && d.Text.Contains("Market"))peerMarketLink=true;
++        if(d.Action==2 && d.Option==1 && d.Text.Contains("Open my booth"))peerShopLink=true;
++        if(d.Action==100 && peerMarketLink)peerTravel.TrySetResult();
++        if(d.Action==100 && peerShopLink)peerOffered.TrySetResult();
++    }
+     static GameWorldChat? ReadChat(byte[] data)
+     {
+         Span<byte> scratch=stackalloc byte[GameMessageBuffer.Capacity];
+@@ -143,6 +159,7 @@ try
+             {
+                 using var frame=await peerGame.ReadWorldFrameAsync(peerStop.Token);
+                 if(frame is null) throw new EndOfStreamException();
++                if(marketServices && frame.PacketType is 2030 or 2032)InspectMarket(frame.Packet.ToArray());
+                 if(frame.PacketType==1004 && ReadChat(frame.Packet.ToArray()) is {Channel:2001,Sender:"ChatAlice",Text:"Market#09"})
+                     gotMarketWhisper.TrySetResult();
+                 if(frame.PacketType!=1019)continue;
+@@ -219,7 +236,7 @@ try
+                 var pt=new PixelPoint(v.OffsetX+(int)((x+0.5)*v.ScaleX), v.HostHeight-v.OffsetY-(int)((v.LogicalHeight-y-0.5)*v.ScaleY)-1);
+                 client.HandlePointerMoved(pt);client.HandlePointerPressed(pt,jump:jump);client.HandlePointerReleased(pt);
+             }
+-            if(originalScenario || market || repair || rejoin || shop)
++            if(originalScenario || market || repair || rejoin || shop || marketServices)
+             {
+                 var scene=Read<OpenConquer.Rendering.World.WorldMapScene>("_scene");
+                 var remote=Read<WorldRemoteRolePresentation>("_remoteRolePresentation");
+@@ -235,6 +252,80 @@ try
+                     bw.Write(0);bw.Write(width*height*4);bw.Write(0);bw.Write(0);bw.Write(0);bw.Write(0);
+                     for(int i=0;i<rgba.Length;i+=4){bw.Write(rgba[i+2]);bw.Write(rgba[i+1]);bw.Write(rgba[i]);bw.Write((byte)255);}
+                 }
++                if(marketServices)
++                {
++                    if(frames<50)return;
++                    var view=Read<NpcInteractionView>("_npcView");
++                    var links=(List<(byte Option,int Y)>)typeof(NpcInteractionView).GetField("_choices",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)!.GetValue(view)!;
++                    bool Link(byte choice)
++                    {
++                        if(!state.NpcDialogReady)return false;
++                        var row=links.FirstOrDefault(l=>l.Option==choice);
++                        if(row.Y==0){client.HandleKeyPressed(new DesktopKeyEvent(DesktopKey.PageDown,DesktopKeyModifiers.None,false));return false;}
++                        Click(64,row.Y+4);return true;
++                    }
++                    bool Role(uint id)
++                    {
++                        if(!remote.TryGetDrawnBounds(id,out var b))return false;
++                        Click((int)((b.Left+b.Right)/2),(int)((b.Top+b.Bottom)/2));return true;
++                    }
++                    void Peer(byte[] data) => peerGame!.SendNpcAsync(data,peerStop.Token).GetAwaiter().GetResult();
++                    if(phase==0 && Role(10050))
++                    {
++                        Peer(GameNpcPackets.Request(10050));phase=120;beganPanel=frames;
++                    }
++                    else if(phase==120 && peerTravel.Task.IsCompletedSuccessfully && Link(6))
++                    {
++                        Peer(GameNpcPackets.Answer(6));phase=121;beganPanel=frames;
++                    }
++                    else if(phase==121 && state.MapId==1036 && peerFlag.Task.IsCompletedSuccessfully && Role(923))
++                    {
++                        Check(state.Silver==1249900 && state.Npcs[174].Flag==16,"two admitted peers reached the original Market service area");
++                        phase=122;beganPanel=frames;
++                    }
++                    else if(phase==122 && state.NpcDialogReady)
++                    {
++                        if(!links.Any(l=>l.Option==1)){Link(1);return;}
++                        Check(view.PortraitId==42 && state.NpcDialog.Any(t=>t.Text.Contains("Lottery")) &&
++                            state.NpcDialog.All(t=>t.Action!=2 || t.Option is 1 or 255),"LadyLuck 42 portrait, original welcome and no unqualified charge options");
++                        Link(1);phase=123;beganPanel=frames;
++                    }
++                    else if(phase==123 && state.NpcDialogReady)
++                    {
++                        if(!links.Any(l=>l.Option==255)){Link(255);return;}
++                        Check(state.NpcDialog.Any(t=>t.Text.Contains("LuckyBox")) && state.ConquerPoints==321,"published rules preserve CP");
++                        renderer.BeginFrame();client.DrawFrame(renderer,window);SaveBmp("LadyLuck.bmp",Pixels());renderer.EndFrame();
++                        Link(255);phase=124;beganPanel=frames;
++                    }
++                    else if(phase==124 && frames-beganPanel>12 && Role(174))
++                    {
++                        Peer(GameNpcPackets.Request(174));phase=125;beganPanel=frames;
++                    }
++                    else if(phase==125 && peerOffered.Task.IsCompletedSuccessfully && Link(1))
++                    {
++                        Check(state.X==211 && state.Y==196,"two peers offered the same free flag at exact owner offset");
++                        phase=126;beganPanel=frames;
++                    }
++                    else if(phase==126 && state.NpcDialogReady && links.Any(l=>l.Option==2))
++                    {
++                        Check(state.NpcDialog.Any(t=>t.Text.Contains("booth is open")),"first peer acquired booth");
++                        Peer(GameNpcPackets.Answer(1));Peer(GameNpcPackets.Answer(2));phase=127;beganPanel=frames;
++                    }
++                    else if(phase==127 && frames-beganPanel>30)
++                    {
++                        renderer.BeginFrame();client.DrawFrame(renderer,window);SaveBmp("Booth.bmp",Pixels());renderer.EndFrame();
++                        Check(state.Npcs[174].Flag==14 && state.Npcs[174].Mesh==406 && state.Npcs[174].X==212,"other peer failed to acquire or close the occupied booth");
++                        Check(Link(2),"owner close option clickable");phase=128;beganPanel=frames;
++                    }
++                    else if(phase==128 && state.NpcDialogReady && state.Npcs.TryGetValue(174,out var restored) && restored.Flag==16)
++                    {
++                        Check(restored.Mesh==1086 && restored.X==209 && restored.Y==196 && state.NpcDialog.Any(t=>t.Text.Contains("booth is closed")),"owner restored the flag exactly once");
++                        Check(Link(255) && state.Silver==1249900 && state.ConquerPoints==321 && !state.NpcDialogRequested,"market service exit without extra charges or pending focus");
++                        phase=9;window.RequestClose();
++                    }
++                    if(frames-beganPanel>260)throw new InvalidOperationException($"market service phase={phase} map={state.MapId} flag={state.Npcs.GetValueOrDefault(174u)} peerTravel={peerTravel.Task.IsCompleted} peerFlag={peerFlag.Task.IsCompleted} peerOffered={peerOffered.Task.IsCompleted} ready={state.NpcDialogReady} lines={state.NpcDialog.Count}");
++                    return;
++                }
+                 if(shop)
+                 {
+                     uint vendor=pedlar?423u:10014u, type=pedlar?721157u:1000000u;
+diff --git a/Server/Npc.cs b/Server/Npc.cs
+index bddd58c60878e2d1861dd28d226fbbca5fa5444d..61b29d1672a45678e5ab6f53614bf6971b0a272b 100644
+--- a/Server/Npc.cs
++++ b/Server/Npc.cs
+@@ -226,6 +226,76 @@ namespace Albetros.Game
+             });
+         }
+ 
++        private static readonly Lazy<string[]> LotteryDialog = new Lazy<string[]>(() =>
++        {
++            using (var reader = new StreamReader(typeof(Handler).Assembly.GetManifestResourceStream("ClassicEvolution.LadyLuck5517.txt")))
++            {
++                string[] lines = reader.ReadToEnd().Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
++                if (lines.Length != 10) throw new InvalidDataException("LadyLuck dialog");
++                return lines;
++            }
++        });
++
++        private static void MarketService(Player user, Npc role, uint option)
++        {
++            if (role == null || role.Map != user.Map || user.MapID != 1036 || user.Map.DynamicID != 1036 ||
++                !user.IsLegacyFamilySession || !user.CanAcceptSessionInput() || !user.Alive ||
++                user.Trade != null || role.UID != role.ID || user.LastNPC != role.ID)
++            { Finish(user); return; }
++            // Only published links return here. Choices are local NpcTalk menu indices.
++            if (role.ID == 923 && role.Flag == 2 && role.Mesh == 9230)
++            {
++                // Original cq_action 5050020 (welcome), 5050070 (rules), 610042 (portrait).
++                // [UNVERIFIED] entitlement counters and LuckyBox settlements. No billable actions.
++                var page = new NpcTalk(user, 42);
++                var lines = LotteryDialog.Value;
++                if (option == 0)
++                {
++                    for (int i = 0; i < 4; i++) page.AddTextLine(lines[i]);
++                    page.AddOption(lines[4], 1);
++                    page.AddOption(lines[5], 255);
++                }
++                else if (option == 1)
++                {
++                    for (int i = 6; i < 9; i++) page.AddTextLine(lines[i]);
++                    page.AddOption(lines[9], 255);
++                }
++                else { Finish(user); return; }
++                page.SendFinal();
++                Console.WriteLine("LEGACY_MARKET_RULES id=923 page=" + option);
++                return;
++            }
++            if (role.ID != 174) { Finish(user); return; }
++            var flag = new NpcTalk(user);
++            bool mine = user.Shop != null && user.Shop.Carpet == role && user.Shop.Vending;
++            bool ready = role.Flag == 16 && role.Mesh == 0x43E && !role.Vending &&
++                user.X == role.X + 2 && user.Y == role.Y && (user.Shop == null || !user.Shop.Vending);
++            if (option == 1 && ready && PlayerShop.TryOpenMarket(user, role))
++            {
++                flag.AddTextLine("Your booth is open. Moving away closes it.");
++                flag.AddOption("Close my booth.", 2);
++            }
++            else if (option == 2 && mine)
++            {
++                user.Shop.StopVending();
++                flag.AddTextLine("Your booth is closed.");
++            }
++            else if (mine)
++            {
++                flag.AddTextLine("This is your booth.");
++                flag.AddOption("Close my booth.", 2);
++            }
++            else if (ready)
++            {
++                flag.AddTextLine("Open a booth here?");
++                flag.AddOption("Open my booth.", 1);
++            }
++            else if (role.Vending) flag.AddTextLine("This booth is occupied.");
++            else flag.AddTextLine("Stand at (" + (role.X + 2) + ", " + role.Y + ") to open this booth.");
++            flag.AddOption("Close", 255);
++            flag.SendFinal();
++        }
++
+         public static void Npc(Player user, uint npcID, uint linkBack)
+         {
+             try
+@@ -240,6 +310,11 @@ namespace Albetros.Game
+                     return;
+                 }
+                 user.LastNPC = npcID;
++                if (!user.UsesNative5987Game && (npcID == 174 || npcID == 923))
++                {
++                    MarketService(user, worldNpc, linkBack);
++                    return;
++                }
+                 if (!user.UsesNative5987Game && (npcID == 423 || npcID == 10014))
+                 {
+                     // Original OpenShop delegate below, using the validated merchant as shop ID.
+diff --git a/Server/PacketHandler.cs b/Server/PacketHandler.cs
+index c49b0f89faf18c49415eff806f3bfb2dbca74311..e5272df3ca9c84a4f40e1235b2a90aa3861d318d 100644
+--- a/Server/PacketHandler.cs
++++ b/Server/PacketHandler.cs
+@@ -1261,8 +1261,9 @@ namespace Albetros.Game
+                                     #region Gold Item
+                                     case ItemAction.BoothAdd:
+                                         {
+-                                            if (user.Shop == null || !user.Shop.Vending)
+-                                                return;
++                                            if (user.Shop == null || !user.Shop.Vending ||
++                                                (!user.UsesNative5987Game && user.Shop.ShopID == 174))
++                                                return; // [UNVERIFIED] transactional peer listings at this flag.
+                                             if (user.Shop.Items.ContainsKey(item.Id))
+                                                 return;
+                                             if (user.Inventory.ContainsKey(item.Id))
+@@ -1278,8 +1279,9 @@ namespace Albetros.Game
+                                     #region CP Item
+                                     case ItemAction.BoothAddCP:
+                                         {
+-                                            if (user.Shop == null || !user.Shop.Vending)
+-                                                return;
++                                            if (user.Shop == null || !user.Shop.Vending ||
++                                                (!user.UsesNative5987Game && user.Shop.ShopID == 174))
++                                                return; // [UNVERIFIED] transactional peer listings at this flag.
+                                             if (user.Shop.Items.ContainsKey(item.Id))
+                                                 return;
+                                             if (user.Inventory.ContainsKey(item.Id))
+@@ -3373,6 +3375,8 @@ namespace Albetros.Game
+                                 if (user.UsesNative5987Game ? user.TryTranslateNative(new Point(newX, newY)) : user.Map.Translate(user, new Point(newX, newY)))
+                                 {
+                                     if (user.UsesNative5987Game) { user.LastWalk = Native.timeGetTime(); SetNativeAway(false); }
++                                    if (!user.UsesNative5987Game && user.Shop != null && user.Shop.ShopID == 174)
++                                        user.Shop.StopVending();
+                                     user.Direction = (byte)dir;
+                                     user.SendToScreen(receive, true);
+                                     if (user.UsesNative5987Game) user.TraceNativeMovement("walk_accepted", user.X, user.Y);
+@@ -3870,6 +3874,7 @@ namespace Albetros.Game
+                                                 return;
+                                             }
+                                             legacyCorrectionPending = false;
++                                            if (user.Shop != null && user.Shop.ShopID == 174) user.Shop.StopVending();
+                                             user.TraceNativeMovement("legacy5517_jump_accepted", user.X, user.Y);
+                                             if (user.StatusSet.ContainsKey(StatusType.ReviveProtection))
+                                                 user.DetachStatus(StatusType.ReviveProtection);
+@@ -3924,6 +3929,14 @@ namespace Albetros.Game
+                                     #endregion
+                                     #region Create Booth
+                                     case DataAction.CreateBooth:
++                                        if (!user.UsesNative5987Game)
++                                        {
++                                            if (receive.Id != user.UID || !NativeRegistered() ||
++                                                !PlayerShop.TryOpenMarket(user, null)) break;
++                                            receive.Data1 = user.Shop.ShopID;
++                                            user.Send(receive);
++                                            break;
++                                        }
+                                         if (user.Shop == null)
+                                             user.Shop = new PlayerShop(user);
+                                         if (user.Shop.Vending)
+@@ -3931,7 +3944,7 @@ namespace Albetros.Game
+                                             Console.WriteLine("Already vending!");
+                                             user.Shop.StopVending();
+                                         }
+-                                        user.Shop.StartVending();
++                                        if (!user.Shop.StartVending()) break;
+                                         receive.Data1 = user.Shop.Carpet.UID;
+                                         user.Send(receive);
+                                         break;
+diff --git a/Server/PlayerShop.cs b/Server/PlayerShop.cs
+index d0695eea4b863a6fe62db2f654592c405661b3e6..8a22ae09937ddef5410cecb46d43aa9f824e7bb7 100644
+--- a/Server/PlayerShop.cs
++++ b/Server/PlayerShop.cs
+@@ -32,14 +32,36 @@ namespace Albetros.Game
+         {
+             Owner = user;
+         }
++        private static readonly object MarketGate = new object();
++
++        internal static bool TryOpenMarket(Player owner, Npc expected)
++        {
++            lock (MarketGate)
++            {
++                if (!owner.IsLegacyFamilySession || !owner.CanAcceptSessionInput() || !owner.Alive ||
++                    owner.Map == null || owner.Map.ID != 1036 || owner.Map.DynamicID != 1036 ||
++                    owner.Trade != null || (owner.Shop != null && owner.Shop.Carpet != null)) return false;
++                if (owner.Shop == null) owner.Shop = new PlayerShop(owner);
++                return owner.Shop.TryStart(expected);
++            }
++        }
++
+         public bool StartVending()
+         {
++            lock (MarketGate) return TryStart(null);
++        }
++
++        private bool TryStart(Npc expected)
++        {
++            if (Carpet != null) return false;
+             var locals = Owner.Map.QueryScreen(Owner);
+             foreach(var o in locals)
+                 if (o is Npc && o.Location.X == Owner.X - 2 && o.Location.Y == Owner.Y)
+                 {
+                     var role = o as Npc;
+-                    if (role != null && role.Mesh == 0x43E)
++                    if (role != null && role.Mesh == 0x43E && role.Flag == 16 && !role.Vending &&
++                        (expected == null || expected == role) && role.Map == Owner.Map &&
++                        object.ReferenceEquals(Owner.Map.Search(role.UID), role))
+                     {
+                         Carpet = role;
+                         break;
+@@ -51,13 +73,20 @@ namespace Albetros.Game
+             Carpet.Map.Remove(Carpet, false);
+             Carpet.Map.Insert(Carpet);
+ 
++            if (Carpet.UID == 174) Console.WriteLine("LEGACY_BOOTH_OPEN id=174");
+             return Vending;
+         }
+         public void StopVending()
++        {
++            lock (MarketGate) StopCore();
++        }
++
++        private void StopCore()
+         {
+             HawkMsg.Words = "";
+             if (Carpet != null)
+             {
++                if (Carpet.UID == 174) Console.WriteLine("LEGACY_BOOTH_CLOSE id=174");
+                 Carpet.StopVending();
+                 Carpet.Map.Remove(Carpet, false);
+                 Carpet.Map.Insert(Carpet);
+diff --git a/Source/src/OpenConquer.Client/OpenConquer.Client.csproj b/Source/src/OpenConquer.Client/OpenConquer.Client.csproj
+index f519f18b339d2e181d4ab1dfdb0391aa535ebde4..47b3fffa0c9857c119e6f3c4abb6f589524a900b 100644
+--- a/Source/src/OpenConquer.Client/OpenConquer.Client.csproj
++++ b/Source/src/OpenConquer.Client/OpenConquer.Client.csproj
+@@ -62,7 +62,7 @@
+   </ItemGroup>
+   <ItemGroup Condition="'$(ClassicWorldArtworkRoot)' != ''">
+     <EmbeddedResource Include="$(ClassicWorldArtworkRoot)\Merchant5517.txt" LogicalName="ClassicEvolution.Merchant5517.txt" />
+-    <EmbeddedResource Include="$(ClassicWorldArtworkRoot)\Dialog6-0.dds;$(ClassicWorldArtworkRoot)\Dialog7-0.dds;$(ClassicWorldArtworkRoot)\Dialog11-0.dds;$(ClassicWorldArtworkRoot)\Dialog12-0.dds;$(ClassicWorldArtworkRoot)\Face1-0.dds;$(ClassicWorldArtworkRoot)\Face7-0.dds" LogicalName="ClassicEvolution.WorldUI.%(Filename)%(Extension)" />
++    <EmbeddedResource Include="$(ClassicWorldArtworkRoot)\Dialog6-0.dds;$(ClassicWorldArtworkRoot)\Dialog7-0.dds;$(ClassicWorldArtworkRoot)\Dialog11-0.dds;$(ClassicWorldArtworkRoot)\Dialog12-0.dds;$(ClassicWorldArtworkRoot)\Face1-0.dds;$(ClassicWorldArtworkRoot)\Face7-0.dds;$(ClassicWorldArtworkRoot)\Face42-0.dds" LogicalName="ClassicEvolution.WorldUI.%(Filename)%(Extension)" />
+   </ItemGroup>
+   <ItemGroup Condition="'$(ClassicNpcArtworkRoot)' != ''">
+     <EmbeddedResource Include="$(ClassicNpcArtworkRoot)\DialogTask.dds;$(ClassicNpcArtworkRoot)\CloseBtnS.dds" LogicalName="ClassicEvolution.NpcDialog.%(Filename)%(Extension)" />
+diff --git a/Source/src/OpenConquer.Client/UI/Hud/Rendering/MainHudChatArtwork.cs b/Source/src/OpenConquer.Client/UI/Hud/Rendering/MainHudChatArtwork.cs
+index 1bc33a7f03d752bf12759a5b43764cafd1701243..81690f744aba019d69725674309416812e310875 100644
+--- a/Source/src/OpenConquer.Client/UI/Hud/Rendering/MainHudChatArtwork.cs
++++ b/Source/src/OpenConquer.Client/UI/Hud/Rendering/MainHudChatArtwork.cs
+@@ -165,6 +165,7 @@ internal sealed class MainHudChatArtwork
+             ("Dialog11", "data/main/DialogNpcBuy.dds", 512, 512),
+             ("Dialog12", "data/main/DialogMpcGoods.dds", 512, 512),
+             ("Face1", "data/NpcFace/1.dds", 64, 64),
++            ("Face42", "data/PlayerFace/31.dds", 64, 64),
+             ("Face7", "data/NpcFace/7.dds", 64, 64)
+         })
+         {
+diff --git a/Source/src/OpenConquer.Client/World/NpcInteractionView.cs b/Source/src/OpenConquer.Client/World/NpcInteractionView.cs
+index 7111f5ba90a279d26a9abf69da8d560d7902cdb6..c5a0f876879401ad2a1f7a64d06dfb16a19e4c51 100644
+--- a/Source/src/OpenConquer.Client/World/NpcInteractionView.cs
++++ b/Source/src/OpenConquer.Client/World/NpcInteractionView.cs
+@@ -126,7 +126,7 @@ internal sealed class NpcInteractionView(IClientContentSource content)
+         // Built-in NPC pages put the face in TaskIndex instead. Never use an edit limit as a portrait.
+         GameNpcDialog2032? face = state.NpcDialog.LastOrDefault(row => row.Action == 4);
+         ushort portrait = face is null ? (ushort)0 : face.Option == 255 ? face.InputLimit : face.Option;
+-        PortraitId = portrait is 1 or 7 && hud.DrawNpcSprite(renderer, "Face" + portrait, 442, 32, 64, 64)
++        PortraitId = portrait is 1 or 7 or 42 && hud.DrawNpcSprite(renderer, "Face" + portrait, 442, 32, 64, 64)
+             ? portrait : (ushort)0;
+         _textEnd = PortraitId == 0 ? 500 : 434;
+         hud.DrawChatText(renderer, _title, 38, 9, 462);

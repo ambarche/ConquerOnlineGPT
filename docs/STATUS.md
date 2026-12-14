@@ -5121,3 +5121,8 @@ Owner clarified that full original-source dependency integration applies to EVER
 - Integrated5517-20261214B adds the original merchant panel and two verified shop owners. Matched 42 entries. Server-authoritative single-item purchases use the existing inventory transaction. Client, Game, launcher and graphical probe built cleanly. 368 embedded resources. Catalog TLS and signature PASS.
 - Run-20261214-140119-922 PASS 20 + 19 authenticated graphical checks at 1024x768 and 800x600. Two pre-interaction requests rejected, exact Silver and inventory after guest database restart, SANDBOX_EXIT=0. No host data changed. QA verdicts unchanged. ShopFlag 174 and LadyLuck 923 are different service types and remain open.
 - Patches, normalized manifests, exact build logs and server excerpt in checkpoints/world-integration-5517/20261214-services/Merchants. Previous host launcher remains separate.
+
+## 2026-12-14 — Market 174 and 923
+- Integrated5517-20261214B Market services reuse the actual ShopFlag lifecycle, guard failed CreateBooth and separate LadyLuck rules from unqualified lottery admission. Retail Face42, 10 original dialog rows and 369 client resources verified. Build clean, catalog TLS and signature PASS.
+- Run-20261214-141253-770 PASS 25 graphical checks, two authenticated accounts, contested booth ownership, scripted rules pages, server refusal of an unpublished option, flag restoration and currency readback. Both sessions cleaned up, zero listeners after graceful guest stop, SANDBOX_EXIT=0.
+- [UNVERIFIED] transactional player listings, lottery tickets, rewards, entitlement limits and admission. Neither live realm nor owner QA changed. Evidence in checkpoints/world-integration-5517/20261214-services/Market.
