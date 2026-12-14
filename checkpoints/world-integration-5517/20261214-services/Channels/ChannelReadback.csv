@@ -1,0 +1,17 @@
+width,channel,displayRow,contrastingPixels,outsiderReceived,serviceAccountReceived
+1024,2000,3,225,True,True
+1024,2001,3,266,False,False
+1024,2003,3,226,False,False
+1024,2004,3,239,False,False
+1024,2006,3,225,False,False
+1024,2009,3,240,False,False
+1024,2021,3,252,True,True
+1024,2014,3,545,False,True
+800,2000,3,225,True,True
+800,2001,3,266,False,False
+800,2003,3,226,False,False
+800,2004,3,239,False,False
+800,2006,3,225,False,False
+800,2009,3,240,False,False
+800,2021,3,252,True,True
+800,2014,3,545,False,True

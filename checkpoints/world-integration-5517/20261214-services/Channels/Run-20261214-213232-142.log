@@ -1,0 +1,460 @@
+2026-12-14T20:32:42.4129362Z PASS sandbox has no non-loopback IPv4 addresses
+2026-12-14T20:32:45.4912579Z PASS corrected guest server and script input pins
+2026-12-14T20:32:45.5074056Z PASS guest readiness starts from fresh owner log
+2026-12-14T20:32:52.5484567Z PASS exact offline snapshot restored in sandbox
+2026-12-14T20:32:53.2284006Z PASS reviewed character schema adoption (Language, Donation)
+2026-12-14T20:32:53.6706945Z PASS isolated transactional Friend schema adoption
+2026-12-14T20:32:54.7939731Z PASS Family schema compatibility preflight
+2026-12-14T20:32:55.2601209Z PASS pre-adoption backup SHA256=BC7CF28B0EC049BD54E5715F7A2A69532AD8C1292F733F7B785F188A862C29DC
+2026-12-14T20:32:56.5488045Z PASS adopted compatible InnoDB Family tables in albetros_recovery_task02_20261129
+2026-12-14T20:32:56.9751083Z PASS sandbox-only seeded Family roster
+2026-12-14T20:32:56.9751083Z PASS sandbox-only account provisioning and ClanOfficer binding
+2026-12-14T20:33:11.0540513Z PASS pinned launcher reports authenticated isolated database and PID-owned Game/Login listeners
+2026-12-14T20:33:12.6879213Z PASS network-disabled guest
+2026-12-14T20:33:13.0159112Z PASS signed realm selected
+2026-12-14T20:33:13.0159112Z PASS login opening completed
+2026-12-14T20:33:13.0159112Z PASS sandbox identity selected
+2026-12-14T20:33:13.1265548Z PASS actual login UI submits fixture
+2026-12-14T20:33:13.3602943Z CCE_LOGIN account_accepted
+2026-12-14T20:33:13.9821341Z CCE_LOGIN dh_complete
+2026-12-14T20:33:14.0927024Z CCE_LOGIN first_game_packet=2079 size=8
+2026-12-14T20:33:14.0927024Z CCE_LOGIN state_validated
+2026-12-14T20:33:14.0927024Z CCE_LOGIN history_candidate=2078 size=264
+2026-12-14T20:33:14.1082300Z CCE_LOGIN control_candidate=10017 size=32
+2026-12-14T20:33:14.1082300Z CCE_LOGIN control_candidate=10017 size=32
+2026-12-14T20:33:14.1082300Z CCE_LOGIN control_candidate=10017 size=32
+2026-12-14T20:33:14.1082300Z CCE_LOGIN control_candidate=10017 size=32
+2026-12-14T20:33:14.1404947Z CCE_LOGIN control_candidate=1004 size=55
+2026-12-14T20:33:14.1404947Z CCE_LOGIN hydration_frames=4
+2026-12-14T20:33:14.1404947Z CCE_LOGIN albetros_prelude_received
+2026-12-14T20:33:14.1404947Z CCE_LOGIN control=ExistingCharacter
+2026-12-14T20:33:14.1722301Z CCE_LOGIN character_received
+2026-12-14T20:33:14.1947422Z CCE_WORLD action=74
+2026-12-14T20:33:14.1947422Z CCE_WORLD map=1002 document=1002
+2026-12-14T20:33:14.1947422Z CCE_WORLD action=75
+2026-12-14T20:33:14.2192419Z CCE_WORLD action=96
+2026-12-14T20:33:14.2670655Z CCE_WORLD action=76
+2026-12-14T20:33:14.2670655Z CCE_WORLD action=96
+2026-12-14T20:33:14.2670655Z CCE_WORLD action=77
+2026-12-14T20:33:14.2670655Z CCE_WORLD action=78
+2026-12-14T20:33:14.2670655Z CCE_WORLD albetros_statistics_received
+2026-12-14T20:33:14.2670655Z CCE_WORLD admitted map=1002 x=406 y=389
+2026-12-14T20:33:14.3306984Z PASS authenticated world admitted
+2026-12-14T20:33:14.3306984Z PASS authenticated fixture in expected map
+2026-12-14T20:33:14.3625415Z PASS Account accepted for ChatBob
+2026-12-14T20:33:14.5838414Z CCE_LOGIN dh_complete
+2026-12-14T20:33:14.5838414Z CCE_LOGIN first_game_packet=2079 size=8
+2026-12-14T20:33:14.5838414Z CCE_LOGIN state_validated
+2026-12-14T20:33:14.5996742Z CCE_LOGIN history_candidate=2078 size=264
+2026-12-14T20:33:14.5996742Z CCE_LOGIN control_candidate=10017 size=32
+2026-12-14T20:33:14.5996742Z CCE_LOGIN control_candidate=10017 size=32
+2026-12-14T20:33:14.5996742Z CCE_LOGIN control_candidate=10017 size=32
+2026-12-14T20:33:14.5996742Z CCE_LOGIN control_candidate=10017 size=32
+2026-12-14T20:33:14.6078854Z CCE_LOGIN control_candidate=1004 size=55
+2026-12-14T20:33:14.6078854Z CCE_LOGIN hydration_frames=4
+2026-12-14T20:33:14.6156394Z CCE_LOGIN albetros_prelude_received
+2026-12-14T20:33:14.6156394Z CCE_LOGIN control=ExistingCharacter
+2026-12-14T20:33:14.6156394Z PASS Existing character accepted for ChatBob
+2026-12-14T20:33:14.6156394Z PASS Character ID matches isolated identity ChatBob
+2026-12-14T20:33:14.6392293Z CCE_WORLD action=74
+2026-12-14T20:33:14.6392293Z CCE_WORLD map=1002 document=1002
+2026-12-14T20:33:14.6392293Z CCE_WORLD action=75
+2026-12-14T20:33:14.6472754Z CCE_WORLD action=96
+2026-12-14T20:33:14.6707105Z CCE_WORLD action=76
+2026-12-14T20:33:14.6707105Z CCE_WORLD action=96
+2026-12-14T20:33:14.6707105Z CCE_WORLD action=77
+2026-12-14T20:33:14.6707105Z CCE_WORLD action=78
+2026-12-14T20:33:14.6707105Z CCE_WORLD albetros_statistics_received
+2026-12-14T20:33:14.6707105Z CCE_WORLD admitted map=1002 x=407 y=389
+2026-12-14T20:33:14.6788703Z PASS World admitted map 1002 for ChatBob
+2026-12-14T20:33:14.7109154Z PASS Account accepted for ChatOutsider
+2026-12-14T20:33:14.9180820Z CCE_LOGIN dh_complete
+2026-12-14T20:33:14.9340917Z CCE_LOGIN first_game_packet=2079 size=8
+2026-12-14T20:33:14.9340917Z CCE_LOGIN state_validated
+2026-12-14T20:33:14.9340917Z CCE_LOGIN history_candidate=2078 size=264
+2026-12-14T20:33:14.9340917Z CCE_LOGIN control_candidate=10017 size=32
+2026-12-14T20:33:14.9340917Z CCE_LOGIN control_candidate=10017 size=32
+2026-12-14T20:33:14.9340917Z CCE_LOGIN control_candidate=10017 size=32
+2026-12-14T20:33:14.9515403Z CCE_LOGIN control_candidate=10017 size=32
+2026-12-14T20:33:14.9515403Z CCE_LOGIN control_candidate=1004 size=55
+2026-12-14T20:33:14.9658617Z PASS Existing character accepted for ChatOutsider
+2026-12-14T20:33:14.9658617Z CCE_LOGIN hydration_frames=4
+2026-12-14T20:33:14.9658617Z CCE_LOGIN albetros_prelude_received
+2026-12-14T20:33:14.9658617Z CCE_LOGIN control=ExistingCharacter
+2026-12-14T20:33:14.9658617Z PASS Character ID matches isolated identity ChatOutsider
+2026-12-14T20:33:14.9979939Z CCE_WORLD action=74
+2026-12-14T20:33:14.9979939Z CCE_WORLD map=1002 document=1002
+2026-12-14T20:33:14.9979939Z CCE_WORLD action=75
+2026-12-14T20:33:14.9979939Z CCE_WORLD action=96
+2026-12-14T20:33:15.0293800Z CCE_WORLD action=76
+2026-12-14T20:33:15.0293800Z CCE_WORLD action=96
+2026-12-14T20:33:15.0456704Z CCE_WORLD action=77
+2026-12-14T20:33:15.0456704Z CCE_WORLD action=78
+2026-12-14T20:33:15.0456704Z CCE_WORLD albetros_statistics_received
+2026-12-14T20:33:15.0456704Z CCE_WORLD admitted map=1002 x=407 y=389
+2026-12-14T20:33:15.0456704Z PASS World admitted map 1002 for ChatOutsider
+2026-12-14T20:33:15.0766432Z PASS Account accepted for ChatService
+2026-12-14T20:33:15.2953624Z CCE_LOGIN dh_complete
+2026-12-14T20:33:15.2953624Z CCE_LOGIN first_game_packet=2079 size=8
+2026-12-14T20:33:15.2953624Z CCE_LOGIN state_validated
+2026-12-14T20:33:15.3113157Z CCE_LOGIN history_candidate=2078 size=264
+2026-12-14T20:33:15.3113157Z CCE_LOGIN control_candidate=10017 size=32
+2026-12-14T20:33:15.3113157Z CCE_LOGIN control_candidate=10017 size=32
+2026-12-14T20:33:15.3113157Z CCE_LOGIN control_candidate=10017 size=32
+2026-12-14T20:33:15.3113157Z CCE_LOGIN control_candidate=10017 size=32
+2026-12-14T20:33:15.3113157Z CCE_LOGIN control_candidate=1004 size=55
+2026-12-14T20:33:15.3266675Z CCE_LOGIN hydration_frames=4
+2026-12-14T20:33:15.3266675Z CCE_LOGIN albetros_prelude_received
+2026-12-14T20:33:15.3266675Z CCE_LOGIN control=ExistingCharacter
+2026-12-14T20:33:15.3266675Z PASS Existing character accepted for ChatService
+2026-12-14T20:33:15.3266675Z PASS Character ID matches isolated identity ChatService
+2026-12-14T20:33:15.3426312Z CCE_WORLD action=74
+2026-12-14T20:33:15.3426312Z CCE_WORLD map=1002 document=1002
+2026-12-14T20:33:15.3577675Z CCE_WORLD action=75
+2026-12-14T20:33:15.3577675Z CCE_WORLD action=96
+2026-12-14T20:33:15.3890832Z CCE_WORLD action=76
+2026-12-14T20:33:15.3890832Z CCE_WORLD action=96
+2026-12-14T20:33:15.3890832Z CCE_WORLD action=77
+2026-12-14T20:33:15.3890832Z CCE_WORLD action=78
+2026-12-14T20:33:15.3890832Z CCE_WORLD albetros_statistics_received
+2026-12-14T20:33:15.3890832Z CCE_WORLD admitted map=1002 x=406 y=389
+2026-12-14T20:33:15.3890832Z PASS World admitted map 1002 for ChatService
+2026-12-14T20:33:15.6862653Z PASS authenticated team invite and acceptance exchanged
+2026-12-14T20:33:15.7327546Z PASS all original Family assets decoded
+2026-12-14T20:33:15.7327546Z PASS original NPC artwork decoded from embedded pinned assets
+2026-12-14T20:33:15.7327546Z PASS original GUI.ini and GUI800X600.ini geometry
+2026-12-14T20:33:15.7327546Z PASS action 21 explicitly refused; reference handler empty
+2026-12-14T20:33:17.2640954Z PASS real GL context initialized
+2026-12-14T20:33:17.4400986Z CCE_CHAT received channel=2000 length=79
+2026-12-14T20:33:17.4400986Z CCE_NPC spawn id=1061 script=1061 mesh=2620 x=409 y=392
+2026-12-14T20:33:17.4400986Z CCE_NPC spawn id=1211 script=1211 mesh=9351 x=406 y=390
+2026-12-14T20:33:17.4400986Z CCE_NPC spawn id=4610 script=4610 mesh=4150 x=422 y=396
+2026-12-14T20:33:17.4400986Z CCE_NPC spawn id=5533 script=5533 mesh=9450 x=406 y=390
+2026-12-14T20:33:17.4400986Z CCE_NPC spawn id=5600 script=5600 mesh=6327 x=388 y=386
+2026-12-14T20:33:17.4400986Z CCE_NPC spawn id=5601 script=5601 mesh=6330 x=388 y=383
+2026-12-14T20:33:17.4400986Z CCE_NPC spawn id=10002 script=10002 mesh=26 x=412 y=376
+2026-12-14T20:33:17.4400986Z CCE_NPC spawn id=10003 script=10003 mesh=150 x=398 y=392
+2026-12-14T20:33:17.4400986Z CCE_CHAT received channel=2011 length=34
+2026-12-14T20:33:17.5073213Z CCE_CHAT received channel=2011 length=32
+2026-12-14T20:33:17.5073213Z CCE_CHAT received channel=2011 length=37
+2026-12-14T20:33:17.5093284Z CCE_CHAT received channel=2011 length=36
+2026-12-14T20:33:21.1119603Z PASS channel dropdown opened 2000
+2026-12-14T20:33:21.2018502Z PASS visible channel row selected 2000
+2026-12-14T20:33:21.2018502Z CCE_CHAT queued channel=2000 length=7
+2026-12-14T20:33:21.2018502Z PASS channel message submitted without movement 2000
+2026-12-14T20:33:21.2953865Z CCE_CHAT received channel=2000 length=7
+2026-12-14T20:33:21.2953865Z CCE_CHAT received channel=2000 length=8
+2026-12-14T20:33:21.7053945Z PASS intended authenticated recipient received channel 2000
+2026-12-14T20:33:21.7053945Z PASS Talk sender identity derived from authenticated peer on both screens
+2026-12-14T20:33:21.7053945Z PASS server response in visible world log 2000
+2026-12-14T20:33:21.8469894Z CHANNEL width=1024 mode=2000 replyRow=3 contrast=225 observer=True service=True
+2026-12-14T20:33:21.8518134Z PASS readable world overlay for channel 2000
+2026-12-14T20:33:21.8518134Z PASS channel dropdown opened 2001
+2026-12-14T20:33:21.9418860Z PASS visible channel row selected 2001
+2026-12-14T20:33:21.9418860Z PASS Whisper address exact
+2026-12-14T20:33:21.9519490Z CCE_CHAT queued channel=2001 length=7
+2026-12-14T20:33:21.9519490Z PASS channel message submitted without movement 2001
+2026-12-14T20:33:22.0367583Z CCE_CHAT received channel=2001 length=7
+2026-12-14T20:33:22.0842794Z CCE_CHAT received channel=2001 length=8
+2026-12-14T20:33:22.5140521Z PASS intended authenticated recipient received channel 2001
+2026-12-14T20:33:22.5140521Z PASS private/group messages excluded both nonmembers 2001
+2026-12-14T20:33:22.5140521Z PASS server response in visible world log 2001
+2026-12-14T20:33:22.6394310Z CHANNEL width=1024 mode=2001 replyRow=3 contrast=266 observer=False service=False
+2026-12-14T20:33:22.6394310Z PASS readable world overlay for channel 2001
+2026-12-14T20:33:22.6394310Z PASS channel dropdown opened 2003
+2026-12-14T20:33:22.7348455Z PASS visible channel row selected 2003
+2026-12-14T20:33:22.7348455Z CCE_CHAT queued channel=2003 length=7
+2026-12-14T20:33:22.7348455Z PASS channel message submitted without movement 2003
+2026-12-14T20:33:22.8301823Z CCE_CHAT received channel=2003 length=7
+2026-12-14T20:33:22.8778933Z CCE_CHAT received channel=2003 length=8
+2026-12-14T20:33:23.3077944Z PASS intended authenticated recipient received channel 2003
+2026-12-14T20:33:23.3077944Z PASS private/group messages excluded both nonmembers 2003
+2026-12-14T20:33:23.3077944Z PASS server response in visible world log 2003
+2026-12-14T20:33:23.4334603Z CHANNEL width=1024 mode=2003 replyRow=3 contrast=226 observer=False service=False
+2026-12-14T20:33:23.4334603Z PASS readable world overlay for channel 2003
+2026-12-14T20:33:23.4334603Z PASS channel dropdown opened 2004
+2026-12-14T20:33:23.5284665Z PASS visible channel row selected 2004
+2026-12-14T20:33:23.5284665Z PASS channel message submitted without movement 2004
+2026-12-14T20:33:23.5284665Z CCE_CHAT queued channel=2004 length=7
+2026-12-14T20:33:23.6238608Z CCE_CHAT received channel=2004 length=7
+2026-12-14T20:33:23.6703771Z CCE_CHAT received channel=2004 length=8
+2026-12-14T20:33:24.0952150Z PASS intended authenticated recipient received channel 2004
+2026-12-14T20:33:24.0952150Z PASS private/group messages excluded both nonmembers 2004
+2026-12-14T20:33:24.0952150Z PASS server response in visible world log 2004
+2026-12-14T20:33:24.2206851Z CHANNEL width=1024 mode=2004 replyRow=3 contrast=239 observer=False service=False
+2026-12-14T20:33:24.2206851Z PASS readable world overlay for channel 2004
+2026-12-14T20:33:24.2206851Z PASS channel dropdown opened 2006
+2026-12-14T20:33:24.3161845Z PASS visible channel row selected 2006
+2026-12-14T20:33:24.3161845Z CCE_CHAT queued channel=2006 length=7
+2026-12-14T20:33:24.3161845Z PASS channel message submitted without movement 2006
+2026-12-14T20:33:24.4113173Z CCE_CHAT received channel=2006 length=7
+2026-12-14T20:33:24.4591957Z CCE_CHAT received channel=2006 length=8
+2026-12-14T20:33:24.8889974Z PASS intended authenticated recipient received channel 2006
+2026-12-14T20:33:24.8889974Z PASS private/group messages excluded both nonmembers 2006
+2026-12-14T20:33:24.8889974Z PASS server response in visible world log 2006
+2026-12-14T20:33:25.0142253Z CHANNEL width=1024 mode=2006 replyRow=3 contrast=225 observer=False service=False
+2026-12-14T20:33:25.0142253Z PASS readable world overlay for channel 2006
+2026-12-14T20:33:25.0142253Z PASS channel dropdown opened 2009
+2026-12-14T20:33:25.1079060Z PASS visible channel row selected 2009
+2026-12-14T20:33:25.1079060Z PASS channel message submitted without movement 2009
+2026-12-14T20:33:25.1079060Z CCE_CHAT queued channel=2009 length=7
+2026-12-14T20:33:25.2029946Z CCE_CHAT received channel=2009 length=7
+2026-12-14T20:33:25.2506946Z CCE_CHAT received channel=2009 length=8
+2026-12-14T20:33:25.6799746Z PASS intended authenticated recipient received channel 2009
+2026-12-14T20:33:25.6799746Z PASS private/group messages excluded both nonmembers 2009
+2026-12-14T20:33:25.6799746Z PASS server response in visible world log 2009
+2026-12-14T20:33:25.8055913Z CHANNEL width=1024 mode=2009 replyRow=3 contrast=240 observer=False service=False
+2026-12-14T20:33:25.8055913Z PASS readable world overlay for channel 2009
+2026-12-14T20:33:25.8055913Z PASS channel dropdown opened 2021
+2026-12-14T20:33:25.9009123Z PASS visible channel row selected 2021
+2026-12-14T20:33:25.9009123Z CCE_CHAT queued channel=2021 length=7
+2026-12-14T20:33:25.9009123Z PASS channel message submitted without movement 2021
+2026-12-14T20:33:25.9966853Z CCE_CHAT received channel=2021 length=7
+2026-12-14T20:33:25.9966853Z CCE_CHAT received channel=2021 length=8
+2026-12-14T20:33:26.4206784Z PASS intended authenticated recipient received channel 2021
+2026-12-14T20:33:26.4206784Z PASS World reaches both independent observers
+2026-12-14T20:33:26.4206784Z PASS server response in visible world log 2021
+2026-12-14T20:33:26.5298981Z CHANNEL width=1024 mode=2021 replyRow=3 contrast=252 observer=True service=True
+2026-12-14T20:33:26.5298981Z PASS readable world overlay for channel 2021
+2026-12-14T20:33:26.5455308Z PASS channel dropdown opened 2014
+2026-12-14T20:33:26.6237188Z PASS visible channel row selected 2014
+2026-12-14T20:33:26.6237188Z PASS channel message submitted without movement 2014
+2026-12-14T20:33:26.6237188Z CCE_CHAT queued channel=2014 length=7
+2026-12-14T20:33:26.7175074Z CCE_CHAT received channel=2005 length=38
+2026-12-14T20:33:27.1880271Z PASS intended authenticated recipient received channel 2014
+2026-12-14T20:33:27.1880271Z PASS Service delivered as private Whisper to authorized fixture only
+2026-12-14T20:33:27.1880271Z PASS server response in visible world log 2014
+2026-12-14T20:33:27.2980017Z CHANNEL width=1024 mode=2014 replyRow=3 contrast=545 observer=False service=True
+2026-12-14T20:33:27.3137110Z PASS readable world overlay for channel 2014
+2026-12-14T20:33:27.3157191Z PASS channel UI preserved position and balances
+2026-12-14T20:33:27.3370272Z PASS authenticated graphical scenario completed
+2026-12-14T20:33:27.3370272Z NPC VISUAL GRAPHICAL TOTAL 71 PASS
+2026-12-14T20:33:27.6452844Z Stop request: LOCAL_STOP_REQUESTED; check launcher log for GAME_GRACEFUL_STOP_CONFIRMED.
+2026-12-14T20:33:27.7754239Z Realm stop receipt: request=0 exited=True ownerCode=0 freshReceipts=1 listeners=0
+2026-12-14T20:33:27.7754239Z PASS reviewed realm graceful shutdown
+2026-12-14T20:33:32.1462523Z PASS first Service audit persisted after isolated database restart
+2026-12-14T20:33:39.8114178Z PASS pinned launcher reports authenticated isolated database and PID-owned Game/Login listeners
+2026-12-14T20:33:40.9204391Z PASS network-disabled guest
+2026-12-14T20:33:41.1864561Z PASS signed realm selected
+2026-12-14T20:33:41.1864561Z PASS login opening completed
+2026-12-14T20:33:41.1864561Z PASS sandbox identity selected
+2026-12-14T20:33:41.2801176Z PASS actual login UI submits fixture
+2026-12-14T20:33:41.4821144Z CCE_LOGIN account_accepted
+2026-12-14T20:33:41.8014404Z CCE_LOGIN dh_complete
+2026-12-14T20:33:41.9091359Z CCE_LOGIN first_game_packet=2079 size=8
+2026-12-14T20:33:41.9091359Z CCE_LOGIN state_validated
+2026-12-14T20:33:41.9091359Z CCE_LOGIN history_candidate=2078 size=264
+2026-12-14T20:33:41.9125033Z CCE_LOGIN control_candidate=10017 size=32
+2026-12-14T20:33:41.9125033Z CCE_LOGIN control_candidate=10017 size=32
+2026-12-14T20:33:41.9125033Z CCE_LOGIN control_candidate=10017 size=32
+2026-12-14T20:33:41.9203487Z CCE_LOGIN control_candidate=10017 size=32
+2026-12-14T20:33:41.9517045Z CCE_LOGIN control_candidate=1004 size=55
+2026-12-14T20:33:41.9543101Z CCE_LOGIN hydration_frames=4
+2026-12-14T20:33:41.9543101Z CCE_LOGIN albetros_prelude_received
+2026-12-14T20:33:41.9543101Z CCE_LOGIN control=ExistingCharacter
+2026-12-14T20:33:41.9776006Z CCE_LOGIN character_received
+2026-12-14T20:33:41.9836207Z CCE_WORLD action=74
+2026-12-14T20:33:41.9856275Z CCE_WORLD map=1002 document=1002
+2026-12-14T20:33:41.9876353Z CCE_WORLD action=75
+2026-12-14T20:33:42.0071809Z CCE_WORLD action=96
+2026-12-14T20:33:42.0545716Z CCE_WORLD action=76
+2026-12-14T20:33:42.0545716Z CCE_WORLD action=96
+2026-12-14T20:33:42.0545716Z CCE_WORLD action=77
+2026-12-14T20:33:42.0545716Z CCE_WORLD action=78
+2026-12-14T20:33:42.0545716Z CCE_WORLD albetros_statistics_received
+2026-12-14T20:33:42.0703808Z CCE_WORLD admitted map=1002 x=406 y=389
+2026-12-14T20:33:42.1024865Z PASS authenticated world admitted
+2026-12-14T20:33:42.1024865Z PASS authenticated fixture in expected map
+2026-12-14T20:33:42.1391481Z PASS Account accepted for ChatBob
+2026-12-14T20:33:42.3569935Z CCE_LOGIN dh_complete
+2026-12-14T20:33:42.3580025Z CCE_LOGIN first_game_packet=2079 size=8
+2026-12-14T20:33:42.3580025Z CCE_LOGIN state_validated
+2026-12-14T20:33:42.3728250Z CCE_LOGIN history_candidate=2078 size=264
+2026-12-14T20:33:42.3728250Z CCE_LOGIN control_candidate=10017 size=32
+2026-12-14T20:33:42.3728250Z CCE_LOGIN control_candidate=10017 size=32
+2026-12-14T20:33:42.3728250Z CCE_LOGIN control_candidate=10017 size=32
+2026-12-14T20:33:42.3728250Z CCE_LOGIN control_candidate=10017 size=32
+2026-12-14T20:33:42.3728250Z CCE_LOGIN control_candidate=1004 size=55
+2026-12-14T20:33:42.3728250Z CCE_LOGIN hydration_frames=4
+2026-12-14T20:33:42.3728250Z CCE_LOGIN albetros_prelude_received
+2026-12-14T20:33:42.3892709Z CCE_LOGIN control=ExistingCharacter
+2026-12-14T20:33:42.3892709Z PASS Existing character accepted for ChatBob
+2026-12-14T20:33:42.3892709Z PASS Character ID matches isolated identity ChatBob
+2026-12-14T20:33:42.3892709Z CCE_WORLD action=74
+2026-12-14T20:33:42.3892709Z CCE_WORLD map=1002 document=1002
+2026-12-14T20:33:42.4046656Z CCE_WORLD action=75
+2026-12-14T20:33:42.4046656Z CCE_WORLD action=96
+2026-12-14T20:33:42.4365770Z CCE_WORLD action=76
+2026-12-14T20:33:42.4365770Z CCE_WORLD action=96
+2026-12-14T20:33:42.4365770Z CCE_WORLD action=77
+2026-12-14T20:33:42.4365770Z CCE_WORLD action=78
+2026-12-14T20:33:42.4365770Z CCE_WORLD albetros_statistics_received
+2026-12-14T20:33:42.4365770Z CCE_WORLD admitted map=1002 x=407 y=389
+2026-12-14T20:33:42.4365770Z PASS World admitted map 1002 for ChatBob
+2026-12-14T20:33:42.4685543Z PASS Account accepted for ChatOutsider
+2026-12-14T20:33:42.6896735Z CCE_LOGIN dh_complete
+2026-12-14T20:33:42.7015164Z CCE_LOGIN first_game_packet=2079 size=8
+2026-12-14T20:33:42.7015164Z CCE_LOGIN state_validated
+2026-12-14T20:33:42.7054312Z CCE_LOGIN history_candidate=2078 size=264
+2026-12-14T20:33:42.7054312Z CCE_LOGIN control_candidate=10017 size=32
+2026-12-14T20:33:42.7054312Z CCE_LOGIN control_candidate=10017 size=32
+2026-12-14T20:33:42.7054312Z CCE_LOGIN control_candidate=10017 size=32
+2026-12-14T20:33:42.7054312Z CCE_LOGIN control_candidate=10017 size=32
+2026-12-14T20:33:42.7054312Z CCE_LOGIN control_candidate=1004 size=55
+2026-12-14T20:33:42.7054312Z CCE_LOGIN hydration_frames=4
+2026-12-14T20:33:42.7211583Z CCE_LOGIN albetros_prelude_received
+2026-12-14T20:33:42.7211583Z CCE_LOGIN control=ExistingCharacter
+2026-12-14T20:33:42.7211583Z PASS Existing character accepted for ChatOutsider
+2026-12-14T20:33:42.7211583Z PASS Character ID matches isolated identity ChatOutsider
+2026-12-14T20:33:42.7370077Z CCE_WORLD action=74
+2026-12-14T20:33:42.7370077Z CCE_WORLD map=1002 document=1002
+2026-12-14T20:33:42.7370077Z CCE_WORLD action=75
+2026-12-14T20:33:42.7370077Z CCE_WORLD action=96
+2026-12-14T20:33:42.7685769Z CCE_WORLD action=76
+2026-12-14T20:33:42.7685769Z CCE_WORLD action=96
+2026-12-14T20:33:42.7685769Z CCE_WORLD action=77
+2026-12-14T20:33:42.7685769Z CCE_WORLD action=78
+2026-12-14T20:33:42.7685769Z CCE_WORLD albetros_statistics_received
+2026-12-14T20:33:42.7685769Z CCE_WORLD admitted map=1002 x=407 y=389
+2026-12-14T20:33:42.7685769Z PASS World admitted map 1002 for ChatOutsider
+2026-12-14T20:33:42.8004329Z PASS Account accepted for ChatService
+2026-12-14T20:33:43.0221016Z CCE_LOGIN dh_complete
+2026-12-14T20:33:43.0221016Z CCE_LOGIN first_game_packet=2079 size=8
+2026-12-14T20:33:43.0221016Z CCE_LOGIN state_validated
+2026-12-14T20:33:43.0379138Z CCE_LOGIN history_candidate=2078 size=264
+2026-12-14T20:33:43.0379138Z CCE_LOGIN control_candidate=10017 size=32
+2026-12-14T20:33:43.0379138Z CCE_LOGIN control_candidate=10017 size=32
+2026-12-14T20:33:43.0379138Z CCE_LOGIN control_candidate=10017 size=32
+2026-12-14T20:33:43.0379138Z CCE_LOGIN control_candidate=10017 size=32
+2026-12-14T20:33:43.0379138Z CCE_LOGIN control_candidate=1004 size=55
+2026-12-14T20:33:43.0379138Z CCE_LOGIN hydration_frames=4
+2026-12-14T20:33:43.0536564Z CCE_LOGIN albetros_prelude_received
+2026-12-14T20:33:43.0536564Z CCE_LOGIN control=ExistingCharacter
+2026-12-14T20:33:43.0536564Z PASS Existing character accepted for ChatService
+2026-12-14T20:33:43.0536564Z PASS Character ID matches isolated identity ChatService
+2026-12-14T20:33:43.0696419Z CCE_WORLD action=74
+2026-12-14T20:33:43.0696419Z CCE_WORLD map=1002 document=1002
+2026-12-14T20:33:43.0696419Z CCE_WORLD action=75
+2026-12-14T20:33:43.0696419Z CCE_WORLD action=96
+2026-12-14T20:33:43.0853077Z CCE_WORLD action=76
+2026-12-14T20:33:43.1011116Z CCE_WORLD action=96
+2026-12-14T20:33:43.1011116Z CCE_WORLD action=77
+2026-12-14T20:33:43.1011116Z CCE_WORLD action=78
+2026-12-14T20:33:43.1011116Z CCE_WORLD albetros_statistics_received
+2026-12-14T20:33:43.1011116Z CCE_WORLD admitted map=1002 x=406 y=389
+2026-12-14T20:33:43.1011116Z PASS World admitted map 1002 for ChatService
+2026-12-14T20:33:43.3877245Z PASS authenticated team invite and acceptance exchanged
+2026-12-14T20:33:43.4354596Z PASS all original Family assets decoded
+2026-12-14T20:33:43.4354596Z PASS original NPC artwork decoded from embedded pinned assets
+2026-12-14T20:33:43.4354596Z PASS original GUI.ini and GUI800X600.ini geometry
+2026-12-14T20:33:43.4354596Z PASS action 21 explicitly refused; reference handler empty
+2026-12-14T20:33:44.4441911Z PASS real GL context initialized
+2026-12-14T20:33:44.5546183Z CCE_CHAT received channel=2011 length=33
+2026-12-14T20:33:44.5703612Z CCE_NPC spawn id=1061 script=1061 mesh=2620 x=409 y=392
+2026-12-14T20:33:44.5703612Z CCE_NPC spawn id=1211 script=1211 mesh=9351 x=406 y=390
+2026-12-14T20:33:44.5703612Z CCE_NPC spawn id=4610 script=4610 mesh=4150 x=422 y=396
+2026-12-14T20:33:44.5703612Z CCE_NPC spawn id=5533 script=5533 mesh=9450 x=406 y=390
+2026-12-14T20:33:44.5703612Z CCE_NPC spawn id=5600 script=5600 mesh=6327 x=388 y=386
+2026-12-14T20:33:44.5768339Z CCE_NPC spawn id=5601 script=5601 mesh=6330 x=388 y=383
+2026-12-14T20:33:44.5768339Z CCE_NPC spawn id=10002 script=10002 mesh=26 x=412 y=376
+2026-12-14T20:33:44.5768339Z CCE_NPC spawn id=10003 script=10003 mesh=150 x=398 y=392
+2026-12-14T20:33:44.5768339Z CCE_CHAT received channel=2011 length=34
+2026-12-14T20:33:44.6337052Z CCE_CHAT received channel=2011 length=32
+2026-12-14T20:33:44.6337052Z CCE_CHAT received channel=2011 length=37
+2026-12-14T20:33:44.6337052Z CCE_CHAT received channel=2011 length=36
+2026-12-14T20:33:47.8777327Z PASS channel dropdown opened 2000
+2026-12-14T20:33:47.9724855Z PASS visible channel row selected 2000
+2026-12-14T20:33:47.9724855Z CCE_CHAT queued channel=2000 length=7
+2026-12-14T20:33:47.9724855Z PASS channel message submitted without movement 2000
+2026-12-14T20:33:48.0658924Z CCE_CHAT received channel=2000 length=7
+2026-12-14T20:33:48.0658924Z CCE_CHAT received channel=2000 length=8
+2026-12-14T20:33:48.4948385Z PASS intended authenticated recipient received channel 2000
+2026-12-14T20:33:48.4948385Z PASS Talk sender identity derived from authenticated peer on both screens
+2026-12-14T20:33:48.4948385Z PASS server response in visible world log 2000
+2026-12-14T20:33:48.5767053Z CHANNEL width=800 mode=2000 replyRow=3 contrast=225 observer=True service=True
+2026-12-14T20:33:48.5767053Z PASS readable world overlay for channel 2000
+2026-12-14T20:33:48.5890011Z PASS channel dropdown opened 2001
+2026-12-14T20:33:48.6703310Z PASS visible channel row selected 2001
+2026-12-14T20:33:48.6703310Z PASS Whisper address exact
+2026-12-14T20:33:48.6703310Z CCE_CHAT queued channel=2001 length=7
+2026-12-14T20:33:48.6703310Z PASS channel message submitted without movement 2001
+2026-12-14T20:33:48.7642687Z CCE_CHAT received channel=2001 length=7
+2026-12-14T20:33:48.7642687Z CCE_CHAT received channel=2001 length=8
+2026-12-14T20:33:49.1923347Z PASS intended authenticated recipient received channel 2001
+2026-12-14T20:33:49.1923347Z PASS private/group messages excluded both nonmembers 2001
+2026-12-14T20:33:49.1923347Z PASS server response in visible world log 2001
+2026-12-14T20:33:49.2711167Z CHANNEL width=800 mode=2001 replyRow=3 contrast=266 observer=False service=False
+2026-12-14T20:33:49.2711167Z PASS readable world overlay for channel 2001
+2026-12-14T20:33:49.2711167Z PASS channel dropdown opened 2003
+2026-12-14T20:33:49.3660512Z PASS visible channel row selected 2003
+2026-12-14T20:33:49.3660512Z CCE_CHAT queued channel=2003 length=7
+2026-12-14T20:33:49.3660512Z PASS channel message submitted without movement 2003
+2026-12-14T20:33:49.4609252Z CCE_CHAT received channel=2003 length=7
+2026-12-14T20:33:49.5084597Z CCE_CHAT received channel=2003 length=8
+2026-12-14T20:33:49.9365105Z PASS intended authenticated recipient received channel 2003
+2026-12-14T20:33:49.9365105Z PASS private/group messages excluded both nonmembers 2003
+2026-12-14T20:33:49.9365105Z PASS server response in visible world log 2003
+2026-12-14T20:33:50.0142192Z CHANNEL width=800 mode=2003 replyRow=3 contrast=226 observer=False service=False
+2026-12-14T20:33:50.0142192Z PASS readable world overlay for channel 2003
+2026-12-14T20:33:50.0142192Z PASS channel dropdown opened 2004
+2026-12-14T20:33:50.1091227Z PASS visible channel row selected 2004
+2026-12-14T20:33:50.1091227Z CCE_CHAT queued channel=2004 length=7
+2026-12-14T20:33:50.1091227Z PASS channel message submitted without movement 2004
+2026-12-14T20:33:50.2041905Z CCE_CHAT received channel=2004 length=7
+2026-12-14T20:33:50.2041905Z CCE_CHAT received channel=2004 length=8
+2026-12-14T20:33:50.6342613Z PASS intended authenticated recipient received channel 2004
+2026-12-14T20:33:50.6342613Z PASS private/group messages excluded both nonmembers 2004
+2026-12-14T20:33:50.6342613Z PASS server response in visible world log 2004
+2026-12-14T20:33:50.7016998Z CHANNEL width=800 mode=2004 replyRow=3 contrast=239 observer=False service=False
+2026-12-14T20:33:50.7126886Z PASS readable world overlay for channel 2004
+2026-12-14T20:33:50.7126886Z PASS channel dropdown opened 2006
+2026-12-14T20:33:50.8075951Z PASS visible channel row selected 2006
+2026-12-14T20:33:50.8075951Z PASS channel message submitted without movement 2006
+2026-12-14T20:33:50.8075951Z CCE_CHAT queued channel=2006 length=7
+2026-12-14T20:33:50.9029742Z CCE_CHAT received channel=2006 length=7
+2026-12-14T20:33:50.9507319Z CCE_CHAT received channel=2006 length=8
+2026-12-14T20:33:51.3776118Z PASS intended authenticated recipient received channel 2006
+2026-12-14T20:33:51.3776118Z PASS private/group messages excluded both nonmembers 2006
+2026-12-14T20:33:51.3776118Z PASS server response in visible world log 2006
+2026-12-14T20:33:51.4516902Z CHANNEL width=800 mode=2006 replyRow=3 contrast=225 observer=False service=False
+2026-12-14T20:33:51.4559160Z PASS readable world overlay for channel 2006
+2026-12-14T20:33:51.4559160Z PASS channel dropdown opened 2009
+2026-12-14T20:33:51.5513449Z PASS visible channel row selected 2009
+2026-12-14T20:33:51.5513449Z CCE_CHAT queued channel=2009 length=7
+2026-12-14T20:33:51.5513449Z PASS channel message submitted without movement 2009
+2026-12-14T20:33:51.6466519Z CCE_CHAT received channel=2009 length=7
+2026-12-14T20:33:51.6942594Z CCE_CHAT received channel=2009 length=8
+2026-12-14T20:33:52.1230236Z PASS intended authenticated recipient received channel 2009
+2026-12-14T20:33:52.1230236Z PASS private/group messages excluded both nonmembers 2009
+2026-12-14T20:33:52.1230236Z PASS server response in visible world log 2009
+2026-12-14T20:33:52.1863222Z CHANNEL width=800 mode=2009 replyRow=3 contrast=240 observer=False service=False
+2026-12-14T20:33:52.2017088Z PASS readable world overlay for channel 2009
+2026-12-14T20:33:52.2017088Z PASS channel dropdown opened 2021
+2026-12-14T20:33:52.2976999Z PASS visible channel row selected 2021
+2026-12-14T20:33:52.2976999Z PASS channel message submitted without movement 2021
+2026-12-14T20:33:52.2976999Z CCE_CHAT queued channel=2021 length=7
+2026-12-14T20:33:52.3927293Z CCE_CHAT received channel=2021 length=7
+2026-12-14T20:33:52.3927293Z CCE_CHAT received channel=2021 length=8
+2026-12-14T20:33:52.8225274Z PASS intended authenticated recipient received channel 2021
+2026-12-14T20:33:52.8225274Z PASS World reaches both independent observers
+2026-12-14T20:33:52.8266308Z PASS server response in visible world log 2021
+2026-12-14T20:33:52.9010019Z CHANNEL width=800 mode=2021 replyRow=3 contrast=252 observer=True service=True
+2026-12-14T20:33:52.9010019Z PASS readable world overlay for channel 2021
+2026-12-14T20:33:52.9010019Z PASS channel dropdown opened 2014
+2026-12-14T20:33:52.9964357Z PASS visible channel row selected 2014
+2026-12-14T20:33:52.9964357Z PASS channel message submitted without movement 2014
+2026-12-14T20:33:52.9964357Z CCE_CHAT queued channel=2014 length=7
+2026-12-14T20:33:53.0913419Z CCE_CHAT received channel=2005 length=38
+2026-12-14T20:33:53.5168383Z PASS intended authenticated recipient received channel 2014
+2026-12-14T20:33:53.5168383Z PASS Service delivered as private Whisper to authorized fixture only
+2026-12-14T20:33:53.5168383Z PASS server response in visible world log 2014
+2026-12-14T20:33:53.5954554Z CHANNEL width=800 mode=2014 replyRow=3 contrast=545 observer=False service=True
+2026-12-14T20:33:53.5954554Z PASS readable world overlay for channel 2014
+2026-12-14T20:33:53.5954554Z PASS channel UI preserved position and balances
+2026-12-14T20:33:53.6300549Z PASS authenticated graphical scenario completed
+2026-12-14T20:33:53.6300549Z NPC VISUAL GRAPHICAL TOTAL 71 PASS
+2026-12-14T20:33:53.9282038Z Stop request: LOCAL_STOP_REQUESTED; check launcher log for GAME_GRACEFUL_STOP_CONFIRMED.
+2026-12-14T20:33:54.0869960Z Realm stop receipt: request=0 exited=True ownerCode=0 freshReceipts=1 listeners=0
+2026-12-14T20:33:54.0890007Z PASS reviewed realm graceful shutdown
+2026-12-14T20:33:54.3580511Z PASS channel guest restarts, audit count, position and balance
+2026-12-14T20:33:56.4735438Z SANDBOX_EXIT=0

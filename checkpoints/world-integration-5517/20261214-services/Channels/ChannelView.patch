@@ -1,0 +1,203 @@
+diff --git a/Input/ChatSandboxGuest.ps1 b/Input/ChatSandboxGuest.ps1
+index 2c90b5e8b8a78efe17cb0d82ea246344743f5fd7..2393b7febc0eadca0901f6094597425058b9547f 100644
+--- a/Input/ChatSandboxGuest.ps1
++++ b/Input/ChatSandboxGuest.ps1
+@@ -225,11 +225,11 @@ function Stop-ReviewedRealm {
+     }
+ }
+ 
+-function Invoke-ClientProbe([switch]$WideLabels,[switch]$SmallLabels,[switch]$LifeCycle,[switch]$MarketServices,[switch]$Pedlar,[switch]$Pharmacy,[switch]$Repair,[switch]$Rejoin,[switch]$Market,[switch]$AfterRestart,[switch]$Death,[switch]$Original) {
++function Invoke-ClientProbe([switch]$WideChannels,[switch]$SmallChannels,[switch]$WideLabels,[switch]$SmallLabels,[switch]$LifeCycle,[switch]$MarketServices,[switch]$Pedlar,[switch]$Pharmacy,[switch]$Repair,[switch]$Rejoin,[switch]$Market,[switch]$AfterRestart,[switch]$Death,[switch]$Original) {
+     $probe = "$inputRoot\GraphicalProbe\OpenConquer.Client.Tests.dll"
+     if (!(Test-Path -LiteralPath $probe)) { throw 'Authenticated sandbox probe is missing.' }
+     $clientArgs = @('exec', '--runtimeconfig', "$inputRoot\GraphicalRuntime\OpenConquer.Client.runtimeconfig.json", '--depsfile', "$inputRoot\GraphicalRuntime\OpenConquer.Client.deps.json", "$inputRoot\GraphicalRuntime\OpenConquer.Client.Tests.dll", 'C:\ChatCatalog', 'C:\ChatContent')
+-    if ($WideLabels) { $clientArgs += '--labels-wide' } elseif ($SmallLabels) { $clientArgs += '--labels-small' } elseif ($LifeCycle) { $clientArgs += '--mob-cycle' } elseif ($MarketServices) { $clientArgs += '--market-services' } elseif ($Pedlar) { $clientArgs += '--pedlar' } elseif ($Pharmacy) { $clientArgs += '--pharmacy' } elseif ($Repair) { $clientArgs += '--repair' } elseif ($Rejoin) { $clientArgs += '--rejoin' } elseif ($Market) { $clientArgs += '--market' } elseif ($Original) { $clientArgs += '--original' } elseif ($Death) { $clientArgs += '--death' } elseif ($AfterRestart) { $clientArgs += '--after-restart' }
++    if ($WideChannels) { $clientArgs += '--channels-wide' } elseif ($SmallChannels) { $clientArgs += '--channels-small' } elseif ($WideLabels) { $clientArgs += '--labels-wide' } elseif ($SmallLabels) { $clientArgs += '--labels-small' } elseif ($LifeCycle) { $clientArgs += '--mob-cycle' } elseif ($MarketServices) { $clientArgs += '--market-services' } elseif ($Pedlar) { $clientArgs += '--pedlar' } elseif ($Pharmacy) { $clientArgs += '--pharmacy' } elseif ($Repair) { $clientArgs += '--repair' } elseif ($Rejoin) { $clientArgs += '--rejoin' } elseif ($Market) { $clientArgs += '--market' } elseif ($Original) { $clientArgs += '--original' } elseif ($Death) { $clientArgs += '--death' } elseif ($AfterRestart) { $clientArgs += '--after-restart' }
+     $env:CCE_CHAT_FIXTURE_PASSWORD = $script:loginSecret
+     $old = $ErrorActionPreference
+     $ErrorActionPreference = 'Continue'
+@@ -375,6 +375,25 @@ INSERT INTO cq_family_attr (id,family_id,money,``rank``) VALUES (10000101,@fixtu
+     Report 'PASS sandbox-only account provisioning and ClanOfficer binding'
+     Stop-Database
+     Start-Database $true
++    $channelViews=$true
++    if ($channelViews) {
++        $null=Invoke-Sql "INSERT INTO $schema.friend (userid,friend,friendname) VALUES (10000101,10000102,'ChatBob'),(10000102,10000101,'ChatAlice')"
++        Start-ReviewedRealm
++        Invoke-ClientProbe -WideChannels
++        Stop-ReviewedRealm
++        Stop-Database
++        Start-Database $true
++        if ((Invoke-Sql "SELECT COUNT(*) FROM $schema.chatlogging WHERE Sender='ChatAlice' AND ChatType=2014 AND Msg='Hud7#09'") -ne '1') {throw 'Service guest audit not persisted'}
++        Report 'PASS first Service audit persisted after isolated database restart'
++        Start-ReviewedRealm
++        Invoke-ClientProbe -SmallChannels
++        Stop-ReviewedRealm
++        if (@(Select-String -LiteralPath $runtimeLog -SimpleMatch -Pattern 'SESSION_CLEANUP_STEPS_PASS').Count -ne 8) { throw 'Unexpected channel lease cleanups' }
++        if (Select-String -LiteralPath $runtimeLog -Pattern 'CCE_PACKET_FAILURE|SESSION_CLEANUP_STEPS_FAIL|MySqlException|CCE_SERVICE audit=failed' -Quiet) { throw 'Channel runtime error' }
++        if ((Invoke-Sql "SELECT COUNT(*) FROM $schema.chatlogging WHERE Sender='ChatAlice' AND ChatType=2014 AND Msg='Hud7#09'") -ne '2') {throw 'Service audit mismatch'}
++        if ((Invoke-Sql "SELECT CONCAT_WS(' ',Map,X,Y,Money,Cp) FROM $schema.characters WHERE UID=10000101") -ne '1002 406 389 1250000 321') { throw 'Spurious movement or charge' }
++        Report 'PASS channel guest restarts, audit count, position and balance'
++    } else {
+     $labelsOnly=$true
+     if ($labelsOnly) {
+     if ((Invoke-Sql "SELECT COUNT(*) FROM $schema.npcs WHERE (UID=423 AND ID=423 AND Map=1002 AND Flag=1 AND Mesh=2706) OR (UID=10050 AND ID=10050 AND Map=1002 AND Flag=29 AND Mesh=280)") -ne '2') { throw 'Unexpected label fixture' }
+@@ -510,6 +529,7 @@ INSERT INTO cq_family_attr (id,family_id,money,``rank``) VALUES (10000101,@fixtu
+     }
+     }
+     }
++    }
+ } catch {
+     $failure = $true
+     Report ('FAIL ' + (($_ | Out-String).TrimEnd()))
+diff --git a/ProbeProject/Program.cs b/ProbeProject/Program.cs
+index 512068a1d3d6024a6f5621becbf6156101ea1d3f..8734e1b7e51ed811b17b9f6b814ec7948c2c5e70 100644
+--- a/ProbeProject/Program.cs
++++ b/ProbeProject/Program.cs
+@@ -34,8 +34,9 @@ try
+         .Where(nic => nic.NetworkInterfaceType != NetworkInterfaceType.Loopback)
+         .SelectMany(nic => nic.GetIPProperties().UnicastAddresses)
+         .Any(a => a.Address.AddressFamily == AddressFamily.InterNetwork), "network-disabled guest");
++    bool channels=args.Length==3 && args[2] is "--channels-wide" or "--channels-small";
+     bool labels=args.Length==3 && args[2] is "--labels-wide" or "--labels-small";
+-    bool smallLabels=labels && args[2]=="--labels-small";
++    bool smallLabels=(labels && args[2]=="--labels-small") || (channels && args[2]=="--channels-small");
+     bool lifecycle = args.Length==3 && args[2]=="--mob-cycle";
+     bool marketServices = args.Length==3 && args[2]=="--market-services";
+     bool pedlar = args.Length==3 && args[2]=="--pedlar";
+@@ -99,7 +100,33 @@ try
+     await using var peerAttempts = new LoginAttemptCoordinator(contentRoot,content:content);
+     var peerHydration=new List<byte[]>();
+     OpenConquer.Networking.Game.Handshake.GameServerHandshakeSession? peerGame = null;
+-    if ((!restarted || originalScenario) && !market && !repair && !rejoin && !shop)
++    using var sessionLimits=new CancellationTokenSource(TimeSpan.FromSeconds(130));
++    var sessionToken=sessionLimits.Token;
++    async Task<ChannelParticipants.Actor> Observer(string account,string name,uint id)
++    {
++        int version=(int)ChannelParticipants.ReadResourceVersion.Invoke(null,[contentRoot])!;
++        var missions=OpenConquer.Content.Quests.MissionCatalog.Load(content).MissionIds;
++        return await ChannelParticipants.AdmitAsync(catalog,account,name,id,credential,version,contentRoot,missions,sessionToken);
++    }
++    await using var channelPeer=channels?await Observer("ChatFixtureB","ChatBob",10000102):null;
++    await using var channelOutsider=channels?await Observer("ChatFixtureC","ChatOutsider",10000103):null;
++    await using var channelService=channels?await Observer("ChatFixtureD","ChatService",10000104):null;
++    if(channels && channelPeer!=null)
++    {
++        // Reuse the exact ChatRealmRegression team formation before the window owns the stream.
++        await game.SendWorldGameplayAsync(ChannelParticipants.Team(0,entry.Character.EntityId),sessionToken);
++        int from=channelPeer.Cursor;
++        await game.SendWorldGameplayAsync(ChannelParticipants.Team(4,channelPeer.Id),sessionToken);
++        await channelPeer.WaitAsync(f=>f.Type==1023 && f.Word(4)==4,from,sessionToken);
++        await channelPeer.SendAsync(ChannelParticipants.Team(3,entry.Character.EntityId),sessionToken);
++        await Task.Delay(250,sessionToken);
++        Check(true,"authenticated team invite and acceptance exchanged");
++    }
++    int channelRow=0;
++    long channelSent=0;
++    uint[] channelIds=[GameWorldServicesPackets.Talk,GameWorldServicesPackets.Whisper,GameWorldServicesPackets.Team,
++        GameWorldServicesPackets.Guild,2006,GameWorldServicesPackets.Friend,GameWorldServicesPackets.World,2014];
++    if ((!restarted || originalScenario) && !market && !repair && !rejoin && !shop && !channels)
+     {
+         peerScreen.Selection.ReplaceCatalog(catalog.View);
+         Check(peerScreen.Selection.SelectRegionSlot(catalog.View.Regions.ToList().FindIndex(r=>r.Id=="local")) &&
+@@ -285,7 +312,7 @@ try
+                 var pt=new PixelPoint(v.OffsetX+(int)((x+0.5)*v.ScaleX), v.HostHeight-v.OffsetY-(int)((v.LogicalHeight-y-0.5)*v.ScaleY)-1);
+                 client.HandlePointerMoved(pt);client.HandlePointerPressed(pt,jump:jump);client.HandlePointerReleased(pt);
+             }
+-            if(originalScenario || market || repair || rejoin || shop || marketServices || lifecycle || labels)
++            if(originalScenario || market || repair || rejoin || shop || marketServices || lifecycle || labels || channels)
+             {
+                 var scene=Read<OpenConquer.Rendering.World.WorldMapScene>("_scene");
+                 var remote=Read<WorldRemoteRolePresentation>("_remoteRolePresentation");
+@@ -301,6 +328,91 @@ try
+                     bw.Write(0);bw.Write(width*height*4);bw.Write(0);bw.Write(0);bw.Write(0);bw.Write(0);
+                     for(int i=0;i<rgba.Length;i+=4){bw.Write(rgba[i+2]);bw.Write(rgba[i+1]);bw.Write(rgba[i]);bw.Write((byte)255);}
+                 }
++                if(channels)
++                {
++                    if(frames<36 || phase==9)return;
++                    var peer=channelPeer!;
++                    var outsider=channelOutsider!;
++                    var inbox=channelService!;
++                    uint id=channelIds[channelRow];
++                    int top=ChatHudLayout.OriginY(height),left=ChatHudLayout.OriginX;
++                    string sent="Hud"+channelRow+ChatEmotion.Token(9);
++                    string reply="View"+channelRow+ChatEmotion.Token(9);
++                    bool Got(ChannelParticipants.Actor recipient,uint mode,string from,string message)=>
++                        recipient.Has(p=>p.Chat is {} m && m.Channel==mode && m.Sender==from && m.Text==message);
++                    bool AnyCopy(ChannelParticipants.Actor recipient)=>recipient.Has(p=>p.Chat?.Text==sent || p.Chat?.Text==reply);
++                    bool service=id==2014;
++                    bool limited=id is 2001 or 2003 or 2004 or 2006 or 2009;
++                    bool delivered=service?Got(inbox,GameWorldServicesPackets.Whisper,"ChatAlice",sent):Got(peer,id,"ChatAlice",sent);
++                    bool replyVisible=state.ChatHistory.Any(m=>service ? m.Text=="Your message was sent to an online GM." :
++                        m.Channel==id && m.Sender=="ChatBob" && m.Text==reply);
++                    if(phase==0)
++                    {
++                        var mode=ChatHudLayout.Mode;
++                        Click(left+mode.X+4,top+mode.Y+4);
++                        Check(services.ChannelMenuOpen,"channel dropdown opened "+id);
++                        beganPanel=frames;phase=201;
++                    }
++                    else if(phase==201 && frames-beganPanel>=2)
++                    {
++                        var menu=ChatHudLayout.Menu(channelIds.Length);
++                        Click(left+menu.X+5,top+menu.Y+ChatHudLayout.MenuRowHeight*channelRow+5);
++                        Check(!services.ChannelMenuOpen && services.SelectedChannel==id && services.HasTextFocus,"visible channel row selected "+id);
++                        if(id==GameWorldServicesPackets.Whisper)
++                        {
++                            foreach(char c in peer.Name)client.HandleTextEntered(c);
++                            client.HandleKeyPressed(new DesktopKeyEvent(DesktopKey.Enter,DesktopKeyModifiers.None,false));
++                            Check(!services.RecipientFocused && services.Recipient==peer.Name,"Whisper address exact");
++                        }
++                        foreach(char c in sent)client.HandleTextEntered(c);
++                        client.HandleKeyPressed(new DesktopKeyEvent(DesktopKey.Enter,DesktopKeyModifiers.None,false));
++                        Check(!services.HasTextFocus && state.X==entry.X && state.Y==entry.Y,"channel message submitted without movement "+id);
++                        channelSent=clock.ElapsedMilliseconds;phase=202;beganPanel=frames;
++                    }
++                    else if(phase==202 && delivered)
++                    {
++                        if(!service)
++                        {
++                            string from=id==GameWorldServicesPackets.Talk?"FixtureAlias":peer.Name;
++                            string to=id==GameWorldServicesPackets.Whisper?state.HeroName:"ALLUSERS";
++                            peer.SendAsync(GameWorldServicesPackets.ChatRequest(id,from,to,reply),sessionToken).GetAwaiter().GetResult();
++                        }
++                        phase=203;beganPanel=frames;channelSent=clock.ElapsedMilliseconds;
++                    }
++                    else if(phase==203 && replyVisible && clock.ElapsedMilliseconds-channelSent>=450)
++                    {
++                        Check(delivered,"intended authenticated recipient received channel "+id);
++                        if(limited)Check(!AnyCopy(outsider) && !AnyCopy(inbox),"private/group messages excluded both nonmembers "+id);
++                        if(service)Check(!AnyCopy(peer) && !AnyCopy(outsider),"Service delivered as private Whisper to authorized fixture only");
++                        if(id==GameWorldServicesPackets.Talk)
++                            Check(Got(outsider,id,state.HeroName,sent) && Got(outsider,id,peer.Name,reply) &&
++                                !state.ChatHistory.Any(m=>m.Text==reply && m.Sender=="FixtureAlias"),"Talk sender identity derived from authenticated peer on both screens");
++                        if(id==GameWorldServicesPackets.World)
++                            Check(Got(outsider,id,state.HeroName,sent) && Got(inbox,id,state.HeroName,sent),"World reaches both independent observers");
++                        var recent=state.ChatHistory.TakeLast(4).ToArray();
++                        int row=Array.FindLastIndex(recent,m=>service ? m.Text=="Your message was sent to an online GM." :
++                            m.Channel==id && m.Sender=="ChatBob" && m.Text==reply);
++                        Check(row>=0,"server response in visible world log "+id);
++                        renderer.BeginFrame();client.DrawFrame(renderer,window);var rgba=Pixels();SaveBmp($"Channel{width}-{id}.bmp",rgba);renderer.EndFrame();
++                        int edges=0,y=height-250+row*20;
++                        for(int yy=y;yy<y+17;yy++)for(int xx=10;xx<400;xx++)
++                        {
++                            int k=(yy*width+xx)*4;
++                            if(rgba[k]>235 && rgba[k+1]>235 && rgba[k+2]>235 && rgba[k-4]<16 && rgba[k-3]<16 && rgba[k-2]<16)edges++;
++                        }
++                        Console.WriteLine($"CHANNEL width={width} mode={id} replyRow={row} contrast={edges} observer={AnyCopy(outsider)} service={AnyCopy(inbox)}");
++                        Check(edges>30,"readable world overlay for channel "+id);
++                        channelRow++;
++                        if(channelRow==channelIds.Length)
++                        {
++                            Check(state.X==entry.X && state.Y==entry.Y && state.Silver==1250000 && state.ConquerPoints==321,"channel UI preserved position and balances");
++                            phase=9;window.RequestClose();
++                        }
++                        else {phase=0;beganPanel=frames;}
++                    }
++                    if(frames-beganPanel>235)throw new TimeoutException($"chat mode={id} phase={phase} peer={delivered} response={replyVisible} notice={services.ChatNotice} last={string.Join(",",state.ChatHistory.TakeLast(4).Select(c=>c.Sender+"-"+c.Text))}");
++                    return;
++                }
+                 if(labels)
+                 {
+                     if(frames<50)return;
