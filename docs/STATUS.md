@@ -5093,3 +5093,7 @@ Owner clarified that full original-source dependency integration applies to EVER
 ## 2026-12-14 - Portal entry via existing Albetros route table
 - Run-20261214-011130-379 passed 18 + 15 authenticated graphical checks. The guest jumped to the actual 1011 entry, crossed to 1002 in-session, then persisted 958,555 with no extra deduction. Removed fallback to 400,400. Retained terminal session owner checks.
 - Build clean, embedded references 366, TLS catalog verified. Artifacts in checkpoints/world-integration-5517/20261214-repair/Portals. Additional routes and gameplay QA remain open. No host promotion.
+
+## 2026-12-14 - Combat presentation and HUD interaction
+- Candidate-Integrated5517-20261214, Run-20261214-011540-315, 74 + 28 + 18 + 15 checks, exit 0. Original actor attack and hit clips observed, four level brackets, HUD and NPC input isolation, 800x600 and 1024x768, equipment and portal restart regression. Final build clean.
+- checkpoints/world-integration-5517/20261214-repair/Combat includes corrected scripts, hash manifest, deltas and sandbox receipts. Four ambiguous action keys excluded. Armed animation, exact owner visuals and long-run lifecycle remain open. No host activation.

@@ -1,0 +1,42 @@
+[
+  {
+    "path": "Server/Monster.cs",
+    "before": "b60f1ae1a25d1bcd7df13fbc6c4acc172af34bc6bc161bdab81196e683a26a82",
+    "after": "8ed549a4a7956e946d625cf8b12929180fcdbada91499230f661340adba08256"
+  },
+  {
+    "path": "Server/Player.cs",
+    "before": "a653c804aa34be8381f638ec93ae2a5cdcba5a93eba38e041cf1e46ff3ed66dc",
+    "after": "e2926a69cf71c154e2b511c7f7c488d7b42f19aa7f07c304c0a0701de0666a10"
+  },
+  {
+    "path": "Source/src/OpenConquer.Client/UI/Hud/Rendering/WorldHudRuntime.cs",
+    "before": "174a7d6b9247c636d41dae657d8f1b9180b61aa8a4b38d6acf782bd1c993387f",
+    "after": "6252e19c051c74724bd2d344283abe14e3097a8bd963f74300a2b7229c1ccbd4"
+  },
+  {
+    "path": "Source/src/OpenConquer.Client/World/ClientWorld.cs",
+    "before": "91593f22c4f53eefb72d49c38a567cb852fcead672feb5bbfcee02d46f6bd624",
+    "after": "e6a741a44b4871c91f09205a6ec21f848c91c0ee0f6a3503c801d5c6095e801d"
+  },
+  {
+    "path": "Source/src/OpenConquer.Client/World/OriginalMonsterMotion5517.cs",
+    "before": "9f07f6d8cbc43bbb1b785d182a6b77189aec25c24b825a194080d9e8b1ae9009",
+    "after": "c2225e599afc24468a3da7ba4f0fe499a294470d5988fb20d043d94e32ee0067"
+  },
+  {
+    "path": "Source/src/OpenConquer.Client/World/WorldInboundState.cs",
+    "before": "6d9e37aee9fc1076bc2c507bc3893ccf934f3342fc93b1ff7d2b75666a366693",
+    "after": "70056bf4941a6a102ff061e1b556f70ed6b8a9102a6948a884438a2546dc0261"
+  },
+  {
+    "path": "Source/src/OpenConquer.Client/World/WorldRoleAssets.cs",
+    "before": "36a37477fcac6896e323bffd9dbbc453d45fb6c25adba45b35454d7ba878bd4a",
+    "after": "5e00c07b23ab6d62ff4fa7df2aaf7c1fb1a624234594c312f48eced2a4344196"
+  },
+  {
+    "path": "Source/src/OpenConquer.Client/World/WorldRolePlayback.cs",
+    "before": "be13e23a798bcc1bc65c1e609d96aa7d39fbf3efcf745cb24432fe8e96d1ec2b",
+    "after": "665c259144e795726011f4483ac389bc78bb00ee890cc4d009f44868d05bf7a4"
+  }
+]

@@ -1,0 +1,105 @@
+diff --git a/Input/ChatSandboxGuest.ps1 b/Input/ChatSandboxGuest.ps1
+index 51db180f7415431409ceee616b4e6b4047767882..624a0d7ecc3980c0e6c38702fc4820447f1755f7 100644
+--- a/Input/ChatSandboxGuest.ps1
++++ b/Input/ChatSandboxGuest.ps1
+@@ -375,7 +375,7 @@ INSERT INTO cq_family_attr (id,family_id,money,``rank``) VALUES (10000101,@fixtu
+     Report 'PASS sandbox-only account provisioning and ClanOfficer binding'
+     Stop-Database
+     Start-Database $true
+-    $fullRegression=$false
++    $fullRegression=$true
+     if ($fullRegression) {
+     # Move the existing city-gate record into view only in disposable guest DB.
+     if ((Invoke-Sql "SELECT COUNT(*) FROM $schema.npcs WHERE UID=5337 AND ID=5337 AND Map=1002 AND Mesh=150 AND Flag=26") -ne '1') { throw 'Original gate fixture mismatch' }
+diff --git a/ProbeProject/Program.cs b/ProbeProject/Program.cs
+index d9a508ce4776fa983a4ae443cebb3110b21acce3..4277b678b8b7cf52c19ef5ebe3fef3e3dbaa742f 100644
+--- a/ProbeProject/Program.cs
++++ b/ProbeProject/Program.cs
+@@ -176,6 +176,7 @@ try
+     int phase=0, frames=0, beganPanel=0;
+     uint healthProbeMonster=0, healthBefore=0;
+     long healthAttackAt=0, travelAt=0;
++    bool sawAttack=false,sawHit=false;
+     uint afterJumpX=0,afterJumpY=0;
+     long invalidJumpAt=0;
+     long deathSeenAt=-1;
+@@ -414,6 +415,12 @@ try
+                     Key(DesktopKey.Escape);
+                     Check(!services.IsOpen,"Escape releases service focus");
+                     Check(mob.Level==3,"Albetros MobLevel offset 82 decoded from real spawn");
++                    var levelColor=WorldHudRuntime.MonsterNameColor;
++                    Check(levelColor(50,47).Equals(new OpenConquer.Rendering.Sprites.SpriteColor(90,220,90,255)) &&
++                        levelColor(50,48).Equals(levelColor(50,50)) && levelColor(50,50).Equals(new OpenConquer.Rendering.Sprites.SpriteColor(255,255,255,255)) &&
++                        levelColor(50,51).Equals(levelColor(50,55)) && levelColor(50,55).Equals(new OpenConquer.Rendering.Sprites.SpriteColor(255,0,0,255)) &&
++                        levelColor(50,56).Equals(new OpenConquer.Rendering.Sprites.SpriteColor(0,0,0,255)),"original four monster color groups and level boundaries");
++                    Console.WriteLine($"COMBAT_CLIPS actor={state.HeroPackedAppearance%1000} mob={mob.PackedAppearance%1000} attack={remote.GetActionFrameCount(mob.EntityId,WorldRolePlayback.PhysicalAttack)} reaction={remote.GetActionFrameCount(mob.EntityId,WorldRolePlayback.HitReaction)}");
+                     Check(state.TryGetMonsterVitals(mob.EntityId,out var initialVitals) && initialVitals.Current==4000 && initialVitals.Maximum==4000 &&
+                         mob.Life==4000,"real server publishes absolute current/max monster HP");
+                     Check(state.RemoteRoles.TryGet(mob.EntityId,out var remoteMob) && remoteMob!.Life==4000,"remote registry retains authoritative life");
+@@ -479,12 +486,21 @@ try
+                     Check(scene.TryProjectGroundTile(407,389,out int gx,out int gy) && (gx>=544 || gy>=200) && gy<624,"verified adjacent jump target outside NPC panel");
+                     Click(3,3);
+                     Check(state.NpcDialogRequested && state.X==406 && state.Y==389,"inside panel click retains dialog and does not move hero");
++                    client.HandleKeyPressed(new DesktopKeyEvent(DesktopKey.T,DesktopKeyModifiers.None,false));
++                    client.HandleKeyPressed(new DesktopKeyEvent(DesktopKey.Enter,DesktopKeyModifiers.None,false));
++                    Check(services.IsModalPanelOpen && services.HasTextFocus,"chat takes focus with Status and NPC open");
++                    client.HandleKeyPressed(new DesktopKeyEvent(DesktopKey.Escape,DesktopKeyModifiers.None,false));
++                    Check(!services.HasTextFocus && services.IsModalPanelOpen,"Escape releases just the chat editor");
++                    Click(138,315,jump:true);
++                    Check(services.IsModalPanelOpen && state.NpcDialogRequested && state.X==406 && state.Y==389,"modified click inside Status isolated from world");
+                     Click(gx,gy,jump:true);
+                     phase=2;
+                 }
+                 else if(phase==2 && state.X==407 && state.Y==389)
+                 {
+-                    Check(state.NpcDialogRequested,"authenticated jump accepted with NPC dialog still open");
++                    Check(services.IsModalPanelOpen && state.NpcDialogRequested,"authenticated jump accepted with Status and NPC dialog still open");
++                    client.HandleKeyPressed(new DesktopKeyEvent(DesktopKey.Escape,DesktopKeyModifiers.None,false));
++                    Check(!services.IsOpen && state.NpcDialogRequested,"close only the topmost HUD panel");
+                     renderer.BeginFrame();client.DrawFrame(renderer,window);SaveBmp("ActualNpcDialogMoved.bmp",Pixels());renderer.EndFrame();
+                     Click(522,18);
+                     Check(!state.NpcDialogRequested,"original NPC close control");
+@@ -529,8 +545,12 @@ try
+                 }
+                 else if(phase==7)
+                 {
++                    sawAttack |= state.HeroPlayback.StandbyAction==WorldRolePlayback.PhysicalAttack;
++                    sawHit |= state.RemoteRoles.GetPlayback(healthProbeMonster)?.StandbyAction==WorldRolePlayback.HitReaction;
+                     if(state.TryGetMonsterVitals(healthProbeMonster,out var damaged) && damaged.Current>0 && damaged.Current<healthBefore)
+                     {
++                        if(!(sawAttack && sawHit) && clock.ElapsedMilliseconds-healthAttackAt<1800)return;
++                        Check(sawAttack && sawHit,$"authenticated body attack and monster hit tracks attack={sawAttack} hit={sawHit}");
+                         Check(damaged.Maximum==4000 && state.Monsters[healthProbeMonster].Life==damaged.Current,"actual server attack publishes decreased absolute monster HP");
+                         renderer.BeginFrame();client.DrawFrame(renderer,window);SaveBmp("ActualMonsterDamage.bmp",Pixels());renderer.EndFrame();
+                         Check(state.RemoteRoles.Contains(10000102),"second authenticated player visible before travel");
+diff --git a/Source/src/OpenConquer.Client/UI/Hud/Rendering/WorldHudRuntime.cs b/Source/src/OpenConquer.Client/UI/Hud/Rendering/WorldHudRuntime.cs
+index 6a3ae01c960535645595ec3a7ffde72415740ddd..fd30b8f6ae0c06c8d4211cdc890e3754f46efe82 100644
+--- a/Source/src/OpenConquer.Client/UI/Hud/Rendering/WorldHudRuntime.cs
++++ b/Source/src/OpenConquer.Client/UI/Hud/Rendering/WorldHudRuntime.cs
+@@ -308,8 +308,8 @@ internal sealed class WorldHudRuntime : IDisposable
+     private readonly List<(int Left, int Top, int Right, int Bottom)> _worldLabels = [];
+ 
+     // Albetros.Game/Calculations/Experience.cs uses hero level minus monster level.
+-    internal static OpenConquer.Rendering.Sprites.SpriteColor MonsterNameColor(int heroLevel, int monsterLevel) =>
+-        (heroLevel - monsterLevel) switch
++    internal static OpenConquer.Rendering.Sprites.SpriteColor MonsterNameColor(uint heroLevel, uint monsterLevel) =>
++        ((long)heroLevel - monsterLevel) switch
+         {
+             >= 3 => new(90, 220, 90, 255),
+             >= 0 => new(255, 255, 255, 255),
+diff --git a/Source/src/OpenConquer.Client/World/WorldServicesView.cs b/Source/src/OpenConquer.Client/World/WorldServicesView.cs
+index d466daf6a11de6827b3b285b2a8c3de28b6e1f1a..da566dad84d360b6901a862dc619c7f6b34991c4 100644
+--- a/Source/src/OpenConquer.Client/World/WorldServicesView.cs
++++ b/Source/src/OpenConquer.Client/World/WorldServicesView.cs
+@@ -237,7 +237,10 @@ internal sealed class WorldServicesView
+         {
+             if (key.Key == DesktopKey.Escape)
+             {
+-                Close();
++                _typing = false;
++                _recipientFocus = false;
++                _chat = "";
++                _chatNotice = "";
+             }
+             else if (key.Key == DesktopKey.Backspace)
+             {

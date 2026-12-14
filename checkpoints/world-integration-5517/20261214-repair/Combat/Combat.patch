@@ -1,0 +1,279 @@
+diff --git a/Server/Monster.cs b/Server/Monster.cs
+index 4154d45d5ea9da9e0d3e4d6a6490332db787ea53..6651cd9b8017be856dec9274305d4afee808e6a2 100644
+--- a/Server/Monster.cs
++++ b/Server/Monster.cs
+@@ -539,7 +539,7 @@ namespace Albetros.Game
+                     {
+                         if (role.Client == null || !role.Client.Connected) continue;
+                         if (!role.FinishedLogin) continue;
+-                        if (role.UsesNative5987Game && publication != RespawnPublication.None)
++                        if (publication != RespawnPublication.None)
+                         {
+                             if (!object.ReferenceEquals(role.Map, Map)) continue;
+                             if (publication == RespawnPublication.Remove)
+@@ -552,21 +552,20 @@ namespace Albetros.Game
+                                 role.AddToScreenMobList(UID, true);
+                                 continue;
+                             }
+-                            if (!role.HasNativeMonsterSpawn(this)) continue;
++                            if (!(role.UsesNative5987Game ? role.HasNativeMonsterSpawn(this) : role.HasLegacyMonsterSpawn(this))) continue;
+                         }
+                         // A relative step assumes a prior spawn. A newly observed
+                         // monster spawns at its current position instead of moving twice.
+-                        if (role.UsesNative5987Game && data != null && data.Length == 32 &&
++                        if (data != null && data.Length == 32 &&
+                             BitConverter.ToUInt16(data, 0) == 24 && BitConverter.ToUInt16(data, 2) == 10005 &&
+-                            BitConverter.ToUInt32(data, 8) == UID && !role.HasNativeMonsterSpawn(this))
++                            BitConverter.ToUInt32(data, 8) == UID &&
++                            !(role.UsesNative5987Game ? role.HasNativeMonsterSpawn(this) : role.HasLegacyMonsterSpawn(this)))
+                         {
+                             role.AddToScreenMobList(UID, true);
+                             continue;
+                         }
+                         CombatDiagnostic.Wire(role, data, "monster_observer_eligible");
+                         role.Send(data.UnsafeClone());
+-                          if (publication == RespawnPublication.Spawn)
+-                              SendLegacyVitals(role);
+                     }
+                 }
+             }
+diff --git a/Server/Player.cs b/Server/Player.cs
+index 50434325650de307db13b8fd375adcc9d1052239..28a0f3ad4c1d6373037aa84d765a7d265c62f034 100644
+--- a/Server/Player.cs
++++ b/Server/Player.cs
+@@ -1120,16 +1120,16 @@ namespace Albetros.Game
+                 return;
+             }
+             if (_screenMonster.Contains(id)) return;
++            if (!sendMsg) { _screenMonster.Add(id); return; }
++            var client = Map == null ? null : Map.Search(id) as Monster;
++            if (client == null || !IsLegacyFamilySession || !object.ReferenceEquals(Map, client.Map) ||
++                client.ContainsFlag1(Core.Enum.Effect1.Dead) || !client.Alive ||
++                Math.Abs((long)client.X - X) > 18 || Math.Abs((long)client.Y - Y) > 18) return;
++            Send(Packet.SpawnPlayerPacket.Create(client));
+             _screenMonster.Add(id);
+-            if (sendMsg)
++            if (HasLegacyMonsterSpawn(client))
+             {
+-                var obj = Map.Search(id);
+-                if (obj == null) return;
+-
+-                var client = obj as Monster;
+-                if (client == null || client.ContainsFlag1(Core.Enum.Effect1.Dead) || !client.Alive)
+-                    return;
+-                Send(Packet.SpawnPlayerPacket.Create(client));
++                RegisterMonsterTarget(client);
+                 client.SendLegacyVitals(this);
+             }
+         }
+@@ -1255,31 +1255,7 @@ namespace Albetros.Game
+             var msg = DataPacket.Create(entityId, DataAction.RemoveEntity, 0, 0, 0, 0, 0, 0);
+             Send(msg);
+ 
+-            if (UsesNative5987Game)
+-            {
+-                DetachNativeMonsterTarget(entityId);
+-                return;
+-            }
+-            foreach (var id in _screenMonster.Values)
+-            {
+-                if (entityId == id)
+-                {
+-                    var obj = Map.Search(id);
+-                    if (obj == null) return;
+-                    var client = obj as Monster;
+-                    if (client.Targets.Contains(this.UID))
+-                        client.Targets.Remove(this.UID);
+-                    if (client.Targets.Count == 0)
+-                    {
+-                        client.ActiveTarget = 0;
+-                        // Losing the last observer must not cancel a pending respawn.
+-                        if (client.Alive && Kernel.ActiveMonsters.Contains(client))
+-                            Kernel.ActiveMonsters.Remove(client);
+-                    }
+-                    _screenMonster.Remove(id);
+-                    break;
+-                }
+-            }
++            DetachNativeMonsterTarget(entityId);
+         }
+         public void RemoveFromScreenAIList(uint entityId)
+         {
+diff --git a/Source/src/OpenConquer.Client/UI/Hud/Rendering/WorldHudRuntime.cs b/Source/src/OpenConquer.Client/UI/Hud/Rendering/WorldHudRuntime.cs
+index fd16b06acdf50f2b3269691a16a5836995575373..6a3ae01c960535645595ec3a7ffde72415740ddd 100644
+--- a/Source/src/OpenConquer.Client/UI/Hud/Rendering/WorldHudRuntime.cs
++++ b/Source/src/OpenConquer.Client/UI/Hud/Rendering/WorldHudRuntime.cs
+@@ -307,6 +307,19 @@ internal sealed class WorldHudRuntime : IDisposable
+ 
+     private readonly List<(int Left, int Top, int Right, int Bottom)> _worldLabels = [];
+ 
++    // Albetros.Game/Calculations/Experience.cs uses hero level minus monster level.
++    internal static OpenConquer.Rendering.Sprites.SpriteColor MonsterNameColor(int heroLevel, int monsterLevel) =>
++        (heroLevel - monsterLevel) switch
++        {
++            >= 3 => new(90, 220, 90, 255),
++            >= 0 => new(255, 255, 255, 255),
++            >= -5 => new(255, 0, 0, 255),
++            _ => new(0, 0, 0, 255)
++        };
++
++    internal void ReserveWorldLabelArea(int x, int y, int width, int height) =>
++        _worldLabels.Add((x, y, x + width, y + height));
++
+     internal void BeginWorldLabels(bool dialog)
+     {
+         _worldLabels.Clear();
+diff --git a/Source/src/OpenConquer.Client/World/ClientWorld.cs b/Source/src/OpenConquer.Client/World/ClientWorld.cs
+index 9112b38859fc1c1271ebff80e509ba4a22d4e367..a29deb161b97086f57d3282239994f615fe14e21 100644
+--- a/Source/src/OpenConquer.Client/World/ClientWorld.cs
++++ b/Source/src/OpenConquer.Client/World/ClientWorld.cs
+@@ -535,6 +535,20 @@ internal sealed class ClientWorld : IClientWorld
+         if (_hud is { } npcHud && _inbound is { } npcState)
+         {
+             npcHud.BeginWorldLabels(npcState.NpcDialogRequested && npcState.NpcDialogReady);
++            if (npcState.ChatHistory.Count != 0)
++            {
++                npcHud.ReserveWorldLabelArea(10, Math.Max(64, _logicalRenderSize.Height - 250), 650, 20 * Math.Min(4, npcState.ChatHistory.Count));
++            }
++            foreach (GamePlayerSpawn10014 visible in npcState.Monsters.Values.Where(monster => monster.Life > 0).Take(64))
++            {
++                if (npcState.TryGetMonsterVitals(visible.EntityId, out _) &&
++                    _remoteRolePresentation?.TryGetDrawnBounds(visible.EntityId, out RoleScreenBounds hp) == true &&
++                    hp.Bottom < _logicalRenderSize.Height - 144)
++                {
++                    int barWidth = Math.Clamp((int)(hp.Right - hp.Left), 24, 64);
++                    npcHud.ReserveWorldLabelArea((int)((hp.Left + hp.Right) / 2) - barWidth / 2, (int)hp.Top - 5, barWidth, 5);
++                }
++            }
+             if (_role?.LastScreenBounds is { } heroBounds && heroBounds.Bottom < _logicalRenderSize.Height - 144)
+             {
+                 int hx = (int)((heroBounds.Left + heroBounds.Right) / 2);
+@@ -547,7 +561,7 @@ internal sealed class ClientWorld : IClientWorld
+                     bounds.Bottom < _logicalRenderSize.Height - 144)
+                 {
+                     int mx = (int)((bounds.Left + bounds.Right) / 2);
+-                    npcHud.DrawWorldName(renderer, WorldGameplayController.Name(monster), mx, (int)bounds.Top - 19, new OpenConquer.Rendering.Sprites.SpriteColor(90, 220, 90, 255));
++                    npcHud.DrawWorldName(renderer, WorldGameplayController.Name(monster), mx, (int)bounds.Top - 19, WorldHudRuntime.MonsterNameColor(npcState.HeroAttributes.Level, monster.Level));
+                     if (npcState.TryGetMonsterVitals(monster.EntityId, out (uint Current, uint Maximum) monsterVitals))
+                     {
+                         WorldHudRuntime.DrawMonsterLife(renderer, mx, (int)bounds.Top - 5,
+diff --git a/Source/src/OpenConquer.Client/World/OriginalMonsterMotion5517.cs b/Source/src/OpenConquer.Client/World/OriginalMonsterMotion5517.cs
+index cf17fa92709c5f656d59d4f5bbeffc7653aa3667..3aa1f280eca6bbbabb6f85489769a263d3cdf892 100644
+--- a/Source/src/OpenConquer.Client/World/OriginalMonsterMotion5517.cs
++++ b/Source/src/OpenConquer.Client/World/OriginalMonsterMotion5517.cs
+@@ -45,7 +45,7 @@ internal static class OriginalMonsterMotion5517
+             string path = line[(separator + 1)..];
+             if (!(path.StartsWith("c3/monster/", StringComparison.OrdinalIgnoreCase) ||
+                 (key / 1_000_000 is 98 or 99 && path.StartsWith("c3/ghost/", StringComparison.OrdinalIgnoreCase)) ||
+-                (key / 1_000_000 is >= 1 and <= 4 && key % 1_000_000 is 100 or 101 or 102 or 103 or 110 or 111 or 120 or 121 or 130 or 270 &&
++                (key / 1_000_000 is >= 1 and <= 4 && key % 1_000_000 is 100 or 101 or 102 or 103 or 110 or 111 or 120 or 121 or 130 or 270 or 320 or 401 &&
+                     path == $"c3/{key / 1_000_000:0000}/000/{(key % 1_000_000 is 102 or 103 ? 101 : key % 1_000_000)}.c3")) || !path.EndsWith(".c3", StringComparison.OrdinalIgnoreCase)
+                 || path.Contains("..", StringComparison.Ordinal) || path.Contains('\\') || path.Length > 255)
+             {
+diff --git a/Source/src/OpenConquer.Client/World/WorldInboundState.cs b/Source/src/OpenConquer.Client/World/WorldInboundState.cs
+index ad9255089f1f9e0592d85387f257b84541c0cb3a..27a9b27ca976efe85d007f9457cd7eeb9addc3b6 100644
+--- a/Source/src/OpenConquer.Client/World/WorldInboundState.cs
++++ b/Source/src/OpenConquer.Client/World/WorldInboundState.cs
+@@ -662,6 +662,22 @@ internal sealed class WorldInboundState : IGameWorldPacketHandler
+ 
+     bool IGameWorldPacketHandler.HandleCombat(GameCombatEvent combat)
+     {
++        if (combat.Action == GameCombatPackets.Attack)
++        {
++            WorldRolePlayback? actor = combat.Actor == _heroId ? _heroPlayback : RemoteRoles.GetPlayback(combat.Actor);
++            WorldRolePlayback? target = combat.Target == _heroId ? _heroPlayback : RemoteRoles.GetPlayback(combat.Target);
++            // The 000 branch is the original unarmed motion. Never substitute it for equipped player tracks.
++            if (Monsters.ContainsKey(combat.Actor) || (combat.Actor == _heroId ?
++                Equipment.GetActiveItem(4) is null && Equipment.GetActiveItem(5) is null :
++                RemoteRoles.TryGet(combat.Actor, out GamePlayerSpawn10014? peer) && peer is { RightHandItemType: 0, LeftHandItemType: 0 }))
++            {
++                actor?.PlayCombat(WorldRolePlayback.PhysicalAttack);
++            }
++            if (combat.Value > 0 && combat.Target != combat.Actor)
++            {
++                target?.PlayCombat(WorldRolePlayback.HitReaction);
++            }
++        }
+         if (combat.Action == GameCombatPackets.Kill && Monsters.TryGetValue(combat.Target, out GamePlayerSpawn10014? monster))
+         {
+             RemoteRoles.Remove(combat.Target);
+diff --git a/Source/src/OpenConquer.Client/World/WorldRoleAssets.cs b/Source/src/OpenConquer.Client/World/WorldRoleAssets.cs
+index 84c6147804fcc10a961f2140b9965dec99fe2933..15fe741675f3284d2e7bba4edc87f9cf72e9a728 100644
+--- a/Source/src/OpenConquer.Client/World/WorldRoleAssets.cs
++++ b/Source/src/OpenConquer.Client/World/WorldRoleAssets.cs
+@@ -72,6 +72,15 @@ internal sealed record WorldRoleAssets(WorldRolePartAssets Body, WorldRolePartAs
+             }
+         }
+ 
++        // Use only unambiguous entries from the retail index with an available package stream.
++        foreach (ushort action in new[] { WorldRolePlayback.PhysicalAttack, WorldRolePlayback.HitReaction })
++        {
++            if (OriginalMonsterMotion5517.TryResolve(source, BodyMotionKey(packedAppearance, action), out string path))
++            {
++                groundMotions.Add(action, path);
++            }
++        }
++
+         // The original monster tables commonly have a single walking clip.
+         // Preserve its real frames on both phases of the existing stride controller.
+         if (motionPath is not null && motionPath.StartsWith("c3/monster/", StringComparison.OrdinalIgnoreCase))
+diff --git a/Source/src/OpenConquer.Client/World/WorldRolePlayback.cs b/Source/src/OpenConquer.Client/World/WorldRolePlayback.cs
+index ca6ae51beebb5e218c81e0e15fa853f8e6ff86ec..0dabaa64b4d30dccca247c1a930a6a9e36c3169c 100644
+--- a/Source/src/OpenConquer.Client/World/WorldRolePlayback.cs
++++ b/Source/src/OpenConquer.Client/World/WorldRolePlayback.cs
+@@ -13,6 +13,10 @@ internal sealed class WorldRolePlayback
+ 
+     internal const ushort Standby = 100;
+ 
++    // 5517 3dmotion.ini plus ActionSound.ini (boxing/attack and bruise).
++    internal const ushort PhysicalAttack = 401;
++    internal const ushort HitReaction = 320;
++
+     internal const uint StandbyFrameIntervalMilliseconds = 66;
+     internal const uint GroundFrameIntervalMilliseconds = 25;
+     internal const uint JumpBaseFrameIntervalMilliseconds = 33;
+@@ -49,6 +53,7 @@ internal sealed class WorldRolePlayback
+     private readonly Func<int, int> _random;
+     private bool _hasCommand;
+     private ushort _characterPose;
++    private ushort _combatAction;
+ 
+     internal WorldRolePlayback(int tileX, int tileY, byte direction, Func<int, int>? random = null, bool localHero = false)
+     {
+@@ -166,8 +171,19 @@ internal sealed class WorldRolePlayback
+         Direction = direction;
+     }
+ 
++    internal void PlayCombat(ushort action)
++    {
++        if (_characterPose == 270 || action is not (PhysicalAttack or HitReaction))
++        {
++            return;
++        }
++        _combatAction = action;
++        _standbyActive = false;
++    }
++
+     internal void SetCharacterPose(ushort action)
+     {
++        _combatAction = 0;
+         _characterPose = action is 190 or 250 or 270 ? action : (ushort)0;
+         _standbyActive = false;
+     }
+@@ -241,7 +257,15 @@ internal sealed class WorldRolePlayback
+         {
+             _standbyActive = true;
+             _standbyStartedAt = now;
+-            StandbyAction = _characterPose != 0 && frameCount(_characterPose) > 0 ? _characterPose : !_hasCommand && _random(10) == 1 ? (ushort)(Standby + 1 + _random(3)) : Standby;
++            if (_combatAction != 0 && frameCount(_combatAction) > 0)
++            {
++                StandbyAction = _combatAction;
++            }
++            else
++            {
++                StandbyAction = _characterPose != 0 && frameCount(_characterPose) > 0 ? _characterPose : !_hasCommand && _random(10) == 1 ? (ushort)(Standby + 1 + _random(3)) : Standby;
++            }
++            _combatAction = 0;
+             _standbyFrameCount = (uint)Math.Max(frameCount(StandbyAction), 1);
+             _standbyFrame = 0;
+             return;
