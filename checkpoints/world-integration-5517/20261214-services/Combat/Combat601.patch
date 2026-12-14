@@ -1,0 +1,113 @@
+diff --git a/Source/src/OpenConquer.Client/OpenConquer.Client.csproj b/Source/src/OpenConquer.Client/OpenConquer.Client.csproj
+index 47b3fffa0c9857c119e6f3c4abb6f589524a900b..f8b384c1de1c9bca81bdafd96958d90936aea815 100644
+--- a/Source/src/OpenConquer.Client/OpenConquer.Client.csproj
++++ b/Source/src/OpenConquer.Client/OpenConquer.Client.csproj
+@@ -59,6 +59,10 @@
+ 
+   <ItemGroup Condition="'$(ClassicRetailRoleRoot)' != ''">
+     <EmbeddedResource Include="$(ClassicRetailRoleRoot)\mesh\601000.c3;$(ClassicRetailRoleRoot)\texture\601000.dds" LogicalName="ClassicEvolution.Role.%(Filename)%(Extension)" />
++    <EmbeddedResource Include="$(ClassicRetailRoleRoot)\0001\601\320.c3;$(ClassicRetailRoleRoot)\0001\601\401.c3" LogicalName="ClassicEvolution.Role.0001.601.%(Filename)%(Extension)" />
++    <EmbeddedResource Include="$(ClassicRetailRoleRoot)\0002\601\320.c3;$(ClassicRetailRoleRoot)\0002\601\401.c3" LogicalName="ClassicEvolution.Role.0002.601.%(Filename)%(Extension)" />
++    <EmbeddedResource Include="$(ClassicRetailRoleRoot)\0003\601\320.c3;$(ClassicRetailRoleRoot)\0003\601\401.c3" LogicalName="ClassicEvolution.Role.0003.601.%(Filename)%(Extension)" />
++    <EmbeddedResource Include="$(ClassicRetailRoleRoot)\0004\601\320.c3;$(ClassicRetailRoleRoot)\0004\601\401.c3" LogicalName="ClassicEvolution.Role.0004.601.%(Filename)%(Extension)" />
+   </ItemGroup>
+   <ItemGroup Condition="'$(ClassicWorldArtworkRoot)' != ''">
+     <EmbeddedResource Include="$(ClassicWorldArtworkRoot)\Merchant5517.txt" LogicalName="ClassicEvolution.Merchant5517.txt" />
+diff --git a/Source/src/OpenConquer.Client/World/WorldInboundState.cs b/Source/src/OpenConquer.Client/World/WorldInboundState.cs
+index f1d67f9b01ef75e0ba984c051ac880a8b4864dca..543dcf2f9010788176c372a007ec517caf86bbf5 100644
+--- a/Source/src/OpenConquer.Client/World/WorldInboundState.cs
++++ b/Source/src/OpenConquer.Client/World/WorldInboundState.cs
+@@ -690,14 +690,15 @@ internal sealed class WorldInboundState : IGameWorldPacketHandler
+         {
+             WorldRolePlayback? actor = combat.Actor == _heroId ? _heroPlayback : RemoteRoles.GetPlayback(combat.Actor);
+             WorldRolePlayback? target = combat.Target == _heroId ? _heroPlayback : RemoteRoles.GetPlayback(combat.Target);
+-            // The 000 branch is the original unarmed motion. Never substitute it for equipped player tracks.
+-            if (Monsters.ContainsKey(combat.Actor) || (combat.Actor == _heroId ?
+-                Equipment.GetActiveItem(4) is null && Equipment.GetActiveItem(5) is null :
+-                RemoteRoles.TryGet(combat.Actor, out GamePlayerSpawn10014? peer) && peer is { RightHandItemType: 0, LeftHandItemType: 0 }))
++            bool HasTrack(uint id) => Monsters.ContainsKey(id) || (id == _heroId
++                ? WorldRoleSources.SupportsCombat(Equipment.GetActiveItem(4)?.TypeId ?? 0, Equipment.GetActiveItem(5)?.TypeId ?? 0)
++                : RemoteRoles.TryGet(id, out GamePlayerSpawn10014? peer) && peer is not null &&
++                  WorldRoleSources.SupportsCombat(peer.RightHandItemType, peer.LeftHandItemType));
++            if (HasTrack(combat.Actor))
+             {
+                 actor?.PlayCombat(WorldRolePlayback.PhysicalAttack);
+             }
+-            if (combat.Value > 0 && combat.Target != combat.Actor)
++            if (combat.Value > 0 && combat.Target != combat.Actor && HasTrack(combat.Target))
+             {
+                 target?.PlayCombat(WorldRolePlayback.HitReaction);
+             }
+diff --git a/Source/src/OpenConquer.Client/World/WorldRoleAssets.cs b/Source/src/OpenConquer.Client/World/WorldRoleAssets.cs
+index 15fe741675f3284d2e7bba4edc87f9cf72e9a728..92aff4243645b24ed6d5824a13b494136f58c472 100644
+--- a/Source/src/OpenConquer.Client/World/WorldRoleAssets.cs
++++ b/Source/src/OpenConquer.Client/World/WorldRoleAssets.cs
+@@ -72,10 +72,17 @@ internal sealed record WorldRoleAssets(WorldRolePartAssets Body, WorldRolePartAs
+             }
+         }
+ 
+-        // Use only unambiguous entries from the retail index with an available package stream.
++        bool single601 = sources is { RightWeaponModelId: 601000, LeftWeaponModelId: 0 };
++        IClientContentSource actionSource = single601 ? new RetailPartSource(source) : source;
+         foreach (ushort action in new[] { WorldRolePlayback.PhysicalAttack, WorldRolePlayback.HitReaction })
+         {
+-            if (OriginalMonsterMotion5517.TryResolve(source, BodyMotionKey(packedAppearance, action), out string path))
++            if (single601 && packedAppearance % 1000 is >= 1 and <= 4)
++            {
++                // Build verifies the eight exact 5517 3dmotion.ini keys and the loose originals.
++                groundMotions.Add(action, FormattableString.Invariant($"c3/{packedAppearance % 1000:0000}/601/{action}.c3"));
++            }
++            else if (sources is { RightWeaponModelId: 0, LeftWeaponModelId: 0 } &&
++                OriginalMonsterMotion5517.TryResolve(source, BodyMotionKey(packedAppearance, action), out string path))
+             {
+                 groundMotions.Add(action, path);
+             }
+@@ -95,7 +102,7 @@ internal sealed record WorldRoleAssets(WorldRolePartAssets Body, WorldRolePartAs
+             }
+         }
+ 
+-        WorldRolePartAssets body = WorldRolePartAssets.Load(source, catalog, bodies[0], token, motionPath, groundMotions);
++        WorldRolePartAssets body = WorldRolePartAssets.Load(actionSource, catalog, bodies[0], token, motionPath, groundMotions);
+ 
+         WorldRolePartAssets? armet = null;
+         C3Motion? attachment = null;
+@@ -122,8 +129,8 @@ internal sealed record WorldRoleAssets(WorldRolePartAssets Body, WorldRolePartAs
+         return new WorldRoleAssets(body, armet, attachment, right, rightAttachment, left, leftAttachment);
+     }
+ 
+-    // Retail weapon.ini resolves this model, but the reviewed 5517 payload omits both files.
+-    // Only this catalog entry may read the two release-pinned assembly resources.
++    // The 5517 archive omits the 601000 model and the 601 body clips.
++    // The fallback accepts only the release-pinned paths for this appearance.
+     private sealed class RetailPartSource(IClientContentSource content) : IClientContentSource
+     {
+         public bool TryOpenRead(string contentPath, ContentLookupMode mode,
+@@ -139,6 +146,14 @@ internal sealed record WorldRoleAssets(WorldRolePartAssets Body, WorldRolePartAs
+             }
+             string? resource = contentPath.Replace('\\', '/').ToLowerInvariant() switch
+             {
++                "c3/0001/601/320.c3" => "ClassicEvolution.Role.0001.601.320.c3",
++                "c3/0001/601/401.c3" => "ClassicEvolution.Role.0001.601.401.c3",
++                "c3/0002/601/320.c3" => "ClassicEvolution.Role.0002.601.320.c3",
++                "c3/0002/601/401.c3" => "ClassicEvolution.Role.0002.601.401.c3",
++                "c3/0003/601/320.c3" => "ClassicEvolution.Role.0003.601.320.c3",
++                "c3/0003/601/401.c3" => "ClassicEvolution.Role.0003.601.401.c3",
++                "c3/0004/601/320.c3" => "ClassicEvolution.Role.0004.601.320.c3",
++                "c3/0004/601/401.c3" => "ClassicEvolution.Role.0004.601.401.c3",
+                 "c3/mesh/601000.c3" => "ClassicEvolution.Role.601000.c3",
+                 "c3/texture/601000.dds" => "ClassicEvolution.Role.601000.dds",
+                 _ => null
+diff --git a/Source/src/OpenConquer.Client/World/WorldRoleSources.cs b/Source/src/OpenConquer.Client/World/WorldRoleSources.cs
+index e8b016b6c43430a8ba5dc8ca478f6ef990a813bd..154df4e557986d438bb829ac0b83aad0e8f2ee1d 100644
+--- a/Source/src/OpenConquer.Client/World/WorldRoleSources.cs
++++ b/Source/src/OpenConquer.Client/World/WorldRoleSources.cs
+@@ -38,6 +38,9 @@ internal readonly record struct WorldRoleSources(uint BodyModelId, uint ArmetMod
+         return new WorldRoleSources(bodyModel, armetModel, rightWeapon, leftWeapon);
+     }
+ 
++    internal static bool SupportsCombat(uint right, uint left) =>
++        (right == 0 && left == 0) || (left == 0 && ResolveWeapons(right, left) == (601000u, 0u));
++
+     private static (uint Right, uint Left) ResolveWeapons(uint rightSource, uint leftSource)
+     {
+         uint right = 0;

@@ -1,0 +1,47 @@
+[
+  {
+    "path": "ProbeProject/Program.cs",
+    "before": "e8cd6f61203a952d359f20413b492128d9cbb2ef3b484c02523a4395518e3400",
+    "after": "4b6b16940c8ec7f9632448590feec693fef3259b5c5c6a156dfc619964220735"
+  },
+  {
+    "path": "Server/Map.cs",
+    "before": "a35bbc2d4b060fbed9ef3d3646a078cd2b1238f5fd6ee578756d6f273868c7d5",
+    "after": "a66c62ba69d54b90ea4c9f56d77750f2241e9b8e4d596f1122a5060c701702fd"
+  },
+  {
+    "path": "Server/Monster.cs",
+    "before": "8ed549a4a7956e946d625cf8b12929180fcdbada91499230f661340adba08256",
+    "after": "2a172e02b0de2e3a3c281b06c7172b4d514e3a07fa02763c310da2058081f69e"
+  },
+  {
+    "path": "Server/MonsterThread.cs",
+    "before": "a367296432a1b6a1b1440475c4b766bdc0796a6a7380688cfd25c1e9cb64ddb9",
+    "after": "309936b07a492b736e66139bdcbf57e549750e53a54cdea6c08f702458137c0b"
+  },
+  {
+    "path": "Server/Player.cs",
+    "before": "80207ca499eac3d6df2768466a773b70176b89465508bea025f4e3d360cd21da",
+    "after": "7a9f3e6f67a11650dd3332c169d3c0937213b8d769810a62318c7eeca3a4f8fb"
+  },
+  {
+    "path": "Source/src/OpenConquer.Client/World/WorldInboundState.cs",
+    "before": "a274b5b237c456153e542d13ec957019ef59c08d5ce383ab36bc228906da212c",
+    "after": "52a0bfd45c9bd0164ad2c1800a4d522bcb2a073f7bce8c17cb2576af68d0f40e"
+  },
+  {
+    "path": "Source/src/OpenConquer.Client/World/WorldRemoteRolePresentation.cs",
+    "before": "d3fc5d5c3aa58977cb96285f67273a4d74dbd6526fc165746beefdb6c8b0b450",
+    "after": "0b2f68d65ab3f56c9999543146ca7e3edec1088918a98b009651a8503e2e10a3"
+  },
+  {
+    "path": "Source/src/OpenConquer.Client/World/WorldRoleAssets.cs",
+    "before": "846cbc70277b45ac03f84f27b65ab1f9a2809bf31e2d2b3dfebe0cfa5ced00c5",
+    "after": "f9ff44929e61a46d6b61d95d129955070e2151cddbf3650126adcc0172d0e256"
+  },
+  {
+    "path": "Source/src/OpenConquer.Client/World/WorldRolePlayback.cs",
+    "before": "665c259144e795726011f4483ac389bc78bb00ee890cc4d009f44868d05bf7a4",
+    "after": "d1d50e01a1d5982e29fe5d1c8c70cf82a2a707cd1e0ae87e01eecddf935931ff"
+  }
+]

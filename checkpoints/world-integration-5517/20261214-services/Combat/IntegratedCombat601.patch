@@ -1,0 +1,329 @@
+diff --git a/Input/ChatSandboxGuest.ps1 b/Input/ChatSandboxGuest.ps1
+index 663b32541712d72ef2986e80803be934b556ab8e..a1e4d4d0f96af8c485526a58fd4039a14fbeea0b 100644
+--- a/Input/ChatSandboxGuest.ps1
++++ b/Input/ChatSandboxGuest.ps1
+@@ -225,11 +225,11 @@ function Stop-ReviewedRealm {
+     }
+ }
+ 
+-function Invoke-ClientProbe([switch]$MarketServices,[switch]$Pedlar,[switch]$Pharmacy,[switch]$Repair,[switch]$Rejoin,[switch]$Market,[switch]$AfterRestart,[switch]$Death,[switch]$Original) {
++function Invoke-ClientProbe([switch]$LifeCycle,[switch]$MarketServices,[switch]$Pedlar,[switch]$Pharmacy,[switch]$Repair,[switch]$Rejoin,[switch]$Market,[switch]$AfterRestart,[switch]$Death,[switch]$Original) {
+     $probe = "$inputRoot\GraphicalProbe\OpenConquer.Client.Tests.dll"
+     if (!(Test-Path -LiteralPath $probe)) { throw 'Authenticated sandbox probe is missing.' }
+     $clientArgs = @('exec', '--runtimeconfig', "$inputRoot\GraphicalRuntime\OpenConquer.Client.runtimeconfig.json", '--depsfile', "$inputRoot\GraphicalRuntime\OpenConquer.Client.deps.json", "$inputRoot\GraphicalRuntime\OpenConquer.Client.Tests.dll", 'C:\ChatCatalog', 'C:\ChatContent')
+-    if ($MarketServices) { $clientArgs += '--market-services' } elseif ($Pedlar) { $clientArgs += '--pedlar' } elseif ($Pharmacy) { $clientArgs += '--pharmacy' } elseif ($Repair) { $clientArgs += '--repair' } elseif ($Rejoin) { $clientArgs += '--rejoin' } elseif ($Market) { $clientArgs += '--market' } elseif ($Original) { $clientArgs += '--original' } elseif ($Death) { $clientArgs += '--death' } elseif ($AfterRestart) { $clientArgs += '--after-restart' }
++    if ($LifeCycle) { $clientArgs += '--mob-cycle' } elseif ($MarketServices) { $clientArgs += '--market-services' } elseif ($Pedlar) { $clientArgs += '--pedlar' } elseif ($Pharmacy) { $clientArgs += '--pharmacy' } elseif ($Repair) { $clientArgs += '--repair' } elseif ($Rejoin) { $clientArgs += '--rejoin' } elseif ($Market) { $clientArgs += '--market' } elseif ($Original) { $clientArgs += '--original' } elseif ($Death) { $clientArgs += '--death' } elseif ($AfterRestart) { $clientArgs += '--after-restart' }
+     $env:CCE_CHAT_FIXTURE_PASSWORD = $script:loginSecret
+     $old = $ErrorActionPreference
+     $ErrorActionPreference = 'Continue'
+@@ -431,6 +431,21 @@ INSERT INTO cq_family_attr (id,family_id,money,``rank``) VALUES (10000101,@fixtu
+     if ((Invoke-Sql "SELECT CONCAT_WS(' ',Map,X,Y,Money) FROM $schema.characters WHERE UID=10000101") -ne '1002 958 555 1249800') { throw 'Portal final save mismatch' }
+     Report 'PASS Twin City portal destination persisted by owner cleanup'
+     }
++    $lifecycleOnly=$true
++    if ($lifecycleOnly) {
++        # Existing actor and item in the disposable guest. Frequency is in seconds in Monster.Die.
++        $null=Invoke-Sql "UPDATE $schema.characters SET Profession1=50,Agility=30 WHERE UID=10000101"
++        $null=Invoke-Sql "UPDATE $schema.items i JOIN $schema.itemtype t ON t.id=601003 SET i.ID=t.id,i.Position=4,i.Dura=t.amount,i.MaxDura=t.amount_limit WHERE i.Owner=10000101 AND i.ID=1000030 AND i.Position=0"
++        $null=Invoke-Sql "UPDATE $schema.monsterinfos SET attack_min=1,attack_max=1,view_range=10,attack_range=1,life=650,Level=3,dodge=0 WHERE id=1"
++        $null=Invoke-Sql "INSERT INTO $schema.mobspawns (Map,X,Y,Spread,Frequency,SpawnMob,Amount) VALUES (1002,408,389,0,14,1,1)"
++        Start-ReviewedRealm
++        Invoke-ClientProbe -LifeCycle
++        Stop-ReviewedRealm
++        if (Select-String -LiteralPath $runtimeLog -Pattern 'MySqlException|SESSION_CLEANUP_STEPS_FAIL|CCE_PACKET_FAILURE|NullReferenceException|CCE_MONSTER_VITALS' -Quiet) { throw 'Combat runtime errors' }
++        if (@(Select-String -LiteralPath $runtimeLog -SimpleMatch -Pattern 'SESSION_CLEANUP_STEPS_PASS').Count -ne 2) { throw 'Expected two lifecycle completions' }
++        if ((Invoke-Sql "SELECT COUNT(*) FROM $schema.items WHERE Owner=10000101 AND ID=601003 AND Position=4 AND Dura>0 AND MaxDura>=Dura") -ne '1') { throw 'Appearance item ownership mismatch' }
++        Report 'PASS armed appearance ownership, two authenticated cleanups and graceful stop'
++    } else {
+     $marketServicesOnly=$true
+     if (!$marketServicesOnly) {
+     # Only the disposable guest copies of the two original NPCs are moved beside known clear spawn cells.
+@@ -469,6 +484,7 @@ INSERT INTO cq_family_attr (id,family_id,money,``rank``) VALUES (10000101,@fixtu
+         if ((Invoke-Sql "SELECT CONCAT_WS(' ',Map,Money) FROM $schema.characters WHERE UID=10000102") -ne '1036 999900') { throw 'Unexpected peer balance' }
+         Report 'PASS two owners charged only the existing Market fare. No booth or lottery debit.'
+     }
++    }
+ } catch {
+     $failure = $true
+     Report ('FAIL ' + (($_ | Out-String).TrimEnd()))
+diff --git a/ProbeProject/Program.cs b/ProbeProject/Program.cs
+index 2c608793b738ab46cfd0921a60cb89bfba857260..2ed2a7972f1deb86e2d39b9403c30d4d152740f4 100644
+--- a/ProbeProject/Program.cs
++++ b/ProbeProject/Program.cs
+@@ -1,4 +1,5 @@
+ using OpenConquer.Networking.Game.World;
++using OpenConquer.Networking.Game.Login;
+ using OpenConquer.Networking.Game.Framing;
+ using OpenConquer.Client.UI.Hud.Rendering;
+ using OpenConquer.Client.World;
+@@ -33,6 +34,7 @@ try
+         .Where(nic => nic.NetworkInterfaceType != NetworkInterfaceType.Loopback)
+         .SelectMany(nic => nic.GetIPProperties().UnicastAddresses)
+         .Any(a => a.Address.AddressFamily == AddressFamily.InterNetwork), "network-disabled guest");
++    bool lifecycle = args.Length==3 && args[2]=="--mob-cycle";
+     bool marketServices = args.Length==3 && args[2]=="--market-services";
+     bool pedlar = args.Length==3 && args[2]=="--pedlar";
+     bool pharmacy = args.Length==3 && args[2]=="--pharmacy";
+@@ -93,6 +95,7 @@ try
+     bool restarted = args.Length == 3 && (args[2] == "--after-restart" || deathScenario || originalScenario);
+     using var peerScreen = new LoginScreen(layout,new LoginAccountHistory(Path.Combine(Path.GetTempPath(),"CCE-AddFriendPeer")),"5517",_=>{});
+     await using var peerAttempts = new LoginAttemptCoordinator(contentRoot,content:content);
++    var peerHydration=new List<byte[]>();
+     OpenConquer.Networking.Game.Handshake.GameServerHandshakeSession? peerGame = null;
+     if ((!restarted || originalScenario) && !market && !repair && !rejoin && !shop)
+     {
+@@ -124,6 +127,7 @@ try
+         if(!peerAttempts.TryTakeAdmittedWorld(out peerGame,out var peerEntry)||peerGame is null||peerEntry is null)
+             throw new InvalidOperationException("Peer world missing");
+         Check(peerEntry.Character.EntityId==10000102&&peerEntry.MapId==1002,"peer authenticated in Twin City");
++        if(lifecycle)foreach(var frame in peerEntry.HydrationPackets)peerHydration.Add(frame.ToArray());
+     }
+     await using var peerLease=peerGame;
+     using var peerStop=new CancellationTokenSource();
+@@ -135,6 +139,39 @@ try
+     var peerFlag=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+     var peerOffered=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+     bool peerMarketLink=false,peerShopLink=false;
++    uint peerMob=0;
++    int peerSpawn=0, peerFull=0, peerDeath=0, peerDespawn=0;
++    void InspectMob(byte[] data)
++    {
++        Span<byte> scratch=stackalloc byte[GameMessageBuffer.Capacity];
++        if(!GameMessageBuffer.TryLoad(data,scratch,out var m))return;
++        if(m.Type==GamePlayerSpawn10014.PacketType && GamePlayerSpawn10014.TryRead(m,out var npc) && npc is {Life:650} &&
++            npc.EntityId is >=400000 and <=500501 && (peerMob==0 || npc.EntityId==peerMob))
++        {
++            peerMob=npc.EntityId;Interlocked.Increment(ref peerSpawn);
++            Console.WriteLine($"PEER_MOB spawn id={peerMob} count={peerSpawn}");
++        }
++        if(peerMob==0)return;
++        if(m.Type==GameWorldAction10010.PacketType && GameWorldAction10010.Read(m) is {Action:GameWorldAction10010.RemoveEntity} a && a.EntityId==peerMob)
++        {
++            Console.WriteLine($"PEER_MOB removed id={peerMob}");Interlocked.Increment(ref peerDespawn);
++        }
++        if(m.Type==1022 && GameCombatPackets.TryReadInteraction(m,out var combat) && combat.Action==GameCombatPackets.Kill && combat.Target==peerMob)
++        {
++            Console.WriteLine($"PEER_MOB kill id={peerMob}");Interlocked.Increment(ref peerDeath);
++        }
++        if(m.Type!=GameUserAttrib10017.PacketType)return;
++        var attr=GameUserAttrib10017.Read(m);
++        if(!attr.HasExactEntries || attr.TargetId!=peerMob)return;
++        ulong? hp=null,max=null;
++        foreach(var item in attr)
++        {
++            if(item.AttributeId==0)hp=item.Low;
++            if(item.AttributeId==1)max=item.Low;
++        }
++        if(hp==650 && max==650)Interlocked.Increment(ref peerFull);
++        if(hp.HasValue)Console.WriteLine($"PEER_MOB hp={hp}/{max} spawns={peerSpawn}");
++    }
+     void InspectMarket(byte[] data)
+     {
+         Span<byte> scratch=stackalloc byte[GameMessageBuffer.Capacity];
+@@ -151,6 +188,8 @@ try
+         Span<byte> scratch=stackalloc byte[GameMessageBuffer.Capacity];
+         return GameMessageBuffer.TryLoad(data,scratch,out var msg) && GameWorldServicesPackets.TryReadChat(msg,out var chat)?chat:null;
+     }
++    foreach(var frame in peerHydration)InspectMob(frame);
++    if(lifecycle)Console.WriteLine($"PEER_HYDRATION frames={peerHydration.Count} id={peerMob} full={peerFull}");
+     Task peerReader = peerGame is null ? Task.CompletedTask : Task.Run(async () =>
+     {
+         try
+@@ -159,6 +198,7 @@ try
+             {
+                 using var frame=await peerGame.ReadWorldFrameAsync(peerStop.Token);
+                 if(frame is null) throw new EndOfStreamException();
++                if(lifecycle && frame.PacketType is 10014 or 10010 or 10017 or 1022)InspectMob(frame.Packet.ToArray());
+                 if(marketServices && frame.PacketType is 2030 or 2032)InspectMarket(frame.Packet.ToArray());
+                 if(frame.PacketType==1004 && ReadChat(frame.Packet.ToArray()) is {Channel:2001,Sender:"ChatAlice",Text:"Market#09"})
+                     gotMarketWhisper.TrySetResult();
+@@ -236,7 +276,7 @@ try
+                 var pt=new PixelPoint(v.OffsetX+(int)((x+0.5)*v.ScaleX), v.HostHeight-v.OffsetY-(int)((v.LogicalHeight-y-0.5)*v.ScaleY)-1);
+                 client.HandlePointerMoved(pt);client.HandlePointerPressed(pt,jump:jump);client.HandlePointerReleased(pt);
+             }
+-            if(originalScenario || market || repair || rejoin || shop || marketServices)
++            if(originalScenario || market || repair || rejoin || shop || marketServices || lifecycle)
+             {
+                 var scene=Read<OpenConquer.Rendering.World.WorldMapScene>("_scene");
+                 var remote=Read<WorldRemoteRolePresentation>("_remoteRolePresentation");
+@@ -252,6 +292,67 @@ try
+                     bw.Write(0);bw.Write(width*height*4);bw.Write(0);bw.Write(0);bw.Write(0);bw.Write(0);
+                     for(int i=0;i<rgba.Length;i+=4){bw.Write(rgba[i+2]);bw.Write(rgba[i+1]);bw.Write(rgba[i]);bw.Write((byte)255);}
+                 }
++                if(lifecycle)
++                {
++                    if(frames<45)return;
++                    if(phase==0)
++                    {
++                        var target=state.Monsters.Values.FirstOrDefault(m=>m.Life==650 && Math.Abs(m.X-state.X)<=2 &&
++                            Math.Abs(m.Y-state.Y)<=2 && state.TryGetMonsterVitals(m.EntityId,out var vit) && vit==(650u,650u));
++                        if(frames==50)Console.WriteLine($"LIFE_ENTRY target={target?.EntityId} peer={peerMob} count={state.Monsters.Count} full={peerFull}");
++                        if(target is null || Volatile.Read(ref peerFull)<1 || !remote.TryGetDrawnBounds(target.EntityId,out _))
++                        {
++                            if(frames>320)throw new InvalidOperationException($"mob initial target={target?.EntityId} peer={peerMob} full={peerFull}");
++                            return;
++                        }
++                        healthProbeMonster=target.EntityId;
++                        Check(peerMob==healthProbeMonster && state.Equipment.GetActiveItem(4)?.TypeId==601003,"authenticated observer sees same mob, 601003 equipped");
++                        var heroRenderer=Read<WorldRoleRenderer>("_role");
++                        var attackFrames=heroRenderer.GetActionFrameCount(WorldRolePlayback.PhysicalAttack);
++                        var hitFrames=heroRenderer.GetActionFrameCount(WorldRolePlayback.HitReaction);
++                        Console.WriteLine($"ARMED_CLIPS body={state.HeroPackedAppearance%1000} model=601000 mob={target.PackedAppearance%1000} attack={attackFrames} hit={hitFrames}");
++                        Check(attackFrames>1 && hitFrames>1,"601 body tracks decoded with drawable geometry and attachments");
++                        healthAttackAt=-2000;phase=140;
++                    }
++                    if(phase==140)
++                    {
++                        if(!sawAttack && state.HeroPlayback.StandbyAction==WorldRolePlayback.PhysicalAttack)
++                        {
++                            sawAttack=true;
++                            renderer.BeginFrame();client.DrawFrame(renderer,window);SaveBmp("Attack601.bmp",Pixels());renderer.EndFrame();
++                            Console.WriteLine("ARMED_ATTACK_RENDERED");
++                        }
++                        sawHit |= state.RemoteRoles.GetPlayback(healthProbeMonster)?.StandbyAction==WorldRolePlayback.HitReaction;
++                        if(!state.Monsters.TryGetValue(healthProbeMonster,out var victim) || victim.Life==0)
++                        {
++                            Console.WriteLine($"MOB_DEATH attack={sawAttack} reaction={sawHit} peerKill={peerDeath}");
++                            deathSeenAt=clock.ElapsedMilliseconds;phase=141;return;
++                        }
++                        if(clock.ElapsedMilliseconds-healthAttackAt>1150)
++                        {
++                            healthAttackAt=clock.ElapsedMilliseconds;
++                            if(!Read<WorldFrameEgress>("_egress").TryQueueGameplay(GameCombatPackets.Request(state.HeroId,victim.EntityId,victim.X,victim.Y,(uint)healthAttackAt)))
++                                throw new InvalidOperationException("Combat queue unavailable");
++                        }
++                    }
++                    else if(phase==141 && !state.Monsters.ContainsKey(healthProbeMonster) && Volatile.Read(ref peerDespawn)>0)
++                    {
++                        Check(!state.RemoteRoles.Contains(healthProbeMonster) && !state.TryGetMonsterVitals(healthProbeMonster,out _),"both observers removed defeated role and local vitals");
++                        Console.WriteLine($"MOB_REMOVED elapsed={clock.ElapsedMilliseconds-deathSeenAt}ms peerKills={peerDeath}");phase=142;
++                    }
++                    else if(phase==142 && state.TryGetMonsterVitals(healthProbeMonster,out var vitals) && vitals==(650u,650u) &&
++                        Volatile.Read(ref peerFull)>=2 && remote.TryGetDrawnBounds(healthProbeMonster,out _))
++                    {
++                        Console.WriteLine($"MOB_REVIVED elapsed={clock.ElapsedMilliseconds-deathSeenAt}ms peerSpawns={peerSpawn} hpPairs={peerFull}");
++                        Check(peerDeath==1 && peerSpawn==2 && peerFull==2 && state.Monsters[healthProbeMonster].Life==650 && state.RemoteRoles.Contains(healthProbeMonster),
++                            "one death and one fresh spawn with full authoritative HP on both clients");
++                        Check(sawAttack && sawHit && state.MapRevision==0 && client.IsActive,"601 physical attack and mob hit rendered in one uninterrupted session");
++                        renderer.BeginFrame();client.DrawFrame(renderer,window);SaveBmp("MobRevived.bmp",Pixels());renderer.EndFrame();
++                        phase=9;window.RequestClose();
++                    }
++                    if(clock.Elapsed.TotalSeconds>68)throw new TimeoutException($"mob phase={phase} id={healthProbeMonster} peer={peerMob} spawns={peerSpawn} kills={peerDeath} removed={peerDespawn} full={peerFull} registered={state.Monsters.ContainsKey(healthProbeMonster)} vitals={state.TryGetMonsterVitals(healthProbeMonster,out var last)} {last}");
++                    return;
++                }
+                 if(marketServices)
+                 {
+                     if(frames<50)return;
+diff --git a/Source/src/OpenConquer.Client/OpenConquer.Client.csproj b/Source/src/OpenConquer.Client/OpenConquer.Client.csproj
+index 47b3fffa0c9857c119e6f3c4abb6f589524a900b..f8b384c1de1c9bca81bdafd96958d90936aea815 100644
+--- a/Source/src/OpenConquer.Client/OpenConquer.Client.csproj
++++ b/Source/src/OpenConquer.Client/OpenConquer.Client.csproj
+@@ -59,6 +59,10 @@
+ 
+   <ItemGroup Condition="'$(ClassicRetailRoleRoot)' != ''">
+     <EmbeddedResource Include="$(ClassicRetailRoleRoot)\mesh\601000.c3;$(ClassicRetailRoleRoot)\texture\601000.dds" LogicalName="ClassicEvolution.Role.%(Filename)%(Extension)" />
++    <EmbeddedResource Include="$(ClassicRetailRoleRoot)\0001\601\320.c3;$(ClassicRetailRoleRoot)\0001\601\401.c3" LogicalName="ClassicEvolution.Role.0001.601.%(Filename)%(Extension)" />
++    <EmbeddedResource Include="$(ClassicRetailRoleRoot)\0002\601\320.c3;$(ClassicRetailRoleRoot)\0002\601\401.c3" LogicalName="ClassicEvolution.Role.0002.601.%(Filename)%(Extension)" />
++    <EmbeddedResource Include="$(ClassicRetailRoleRoot)\0003\601\320.c3;$(ClassicRetailRoleRoot)\0003\601\401.c3" LogicalName="ClassicEvolution.Role.0003.601.%(Filename)%(Extension)" />
++    <EmbeddedResource Include="$(ClassicRetailRoleRoot)\0004\601\320.c3;$(ClassicRetailRoleRoot)\0004\601\401.c3" LogicalName="ClassicEvolution.Role.0004.601.%(Filename)%(Extension)" />
+   </ItemGroup>
+   <ItemGroup Condition="'$(ClassicWorldArtworkRoot)' != ''">
+     <EmbeddedResource Include="$(ClassicWorldArtworkRoot)\Merchant5517.txt" LogicalName="ClassicEvolution.Merchant5517.txt" />
+diff --git a/Source/src/OpenConquer.Client/World/WorldInboundState.cs b/Source/src/OpenConquer.Client/World/WorldInboundState.cs
+index f1d67f9b01ef75e0ba984c051ac880a8b4864dca..543dcf2f9010788176c372a007ec517caf86bbf5 100644
+--- a/Source/src/OpenConquer.Client/World/WorldInboundState.cs
++++ b/Source/src/OpenConquer.Client/World/WorldInboundState.cs
+@@ -690,14 +690,15 @@ internal sealed class WorldInboundState : IGameWorldPacketHandler
+         {
+             WorldRolePlayback? actor = combat.Actor == _heroId ? _heroPlayback : RemoteRoles.GetPlayback(combat.Actor);
+             WorldRolePlayback? target = combat.Target == _heroId ? _heroPlayback : RemoteRoles.GetPlayback(combat.Target);
+-            // The 000 branch is the original unarmed motion. Never substitute it for equipped player tracks.
+-            if (Monsters.ContainsKey(combat.Actor) || (combat.Actor == _heroId ?
+-                Equipment.GetActiveItem(4) is null && Equipment.GetActiveItem(5) is null :
+-                RemoteRoles.TryGet(combat.Actor, out GamePlayerSpawn10014? peer) && peer is { RightHandItemType: 0, LeftHandItemType: 0 }))
++            bool HasTrack(uint id) => Monsters.ContainsKey(id) || (id == _heroId
++                ? WorldRoleSources.SupportsCombat(Equipment.GetActiveItem(4)?.TypeId ?? 0, Equipment.GetActiveItem(5)?.TypeId ?? 0)
++                : RemoteRoles.TryGet(id, out GamePlayerSpawn10014? peer) && peer is not null &&
++                  WorldRoleSources.SupportsCombat(peer.RightHandItemType, peer.LeftHandItemType));
++            if (HasTrack(combat.Actor))
+             {
+                 actor?.PlayCombat(WorldRolePlayback.PhysicalAttack);
+             }
+-            if (combat.Value > 0 && combat.Target != combat.Actor)
++            if (combat.Value > 0 && combat.Target != combat.Actor && HasTrack(combat.Target))
+             {
+                 target?.PlayCombat(WorldRolePlayback.HitReaction);
+             }
+diff --git a/Source/src/OpenConquer.Client/World/WorldRoleAssets.cs b/Source/src/OpenConquer.Client/World/WorldRoleAssets.cs
+index 15fe741675f3284d2e7bba4edc87f9cf72e9a728..92aff4243645b24ed6d5824a13b494136f58c472 100644
+--- a/Source/src/OpenConquer.Client/World/WorldRoleAssets.cs
++++ b/Source/src/OpenConquer.Client/World/WorldRoleAssets.cs
+@@ -72,10 +72,17 @@ internal sealed record WorldRoleAssets(WorldRolePartAssets Body, WorldRolePartAs
+             }
+         }
+ 
+-        // Use only unambiguous entries from the retail index with an available package stream.
++        bool single601 = sources is { RightWeaponModelId: 601000, LeftWeaponModelId: 0 };
++        IClientContentSource actionSource = single601 ? new RetailPartSource(source) : source;
+         foreach (ushort action in new[] { WorldRolePlayback.PhysicalAttack, WorldRolePlayback.HitReaction })
+         {
+-            if (OriginalMonsterMotion5517.TryResolve(source, BodyMotionKey(packedAppearance, action), out string path))
++            if (single601 && packedAppearance % 1000 is >= 1 and <= 4)
++            {
++                // Build verifies the eight exact 5517 3dmotion.ini keys and the loose originals.
++                groundMotions.Add(action, FormattableString.Invariant($"c3/{packedAppearance % 1000:0000}/601/{action}.c3"));
++            }
++            else if (sources is { RightWeaponModelId: 0, LeftWeaponModelId: 0 } &&
++                OriginalMonsterMotion5517.TryResolve(source, BodyMotionKey(packedAppearance, action), out string path))
+             {
+                 groundMotions.Add(action, path);
+             }
+@@ -95,7 +102,7 @@ internal sealed record WorldRoleAssets(WorldRolePartAssets Body, WorldRolePartAs
+             }
+         }
+ 
+-        WorldRolePartAssets body = WorldRolePartAssets.Load(source, catalog, bodies[0], token, motionPath, groundMotions);
++        WorldRolePartAssets body = WorldRolePartAssets.Load(actionSource, catalog, bodies[0], token, motionPath, groundMotions);
+ 
+         WorldRolePartAssets? armet = null;
+         C3Motion? attachment = null;
+@@ -122,8 +129,8 @@ internal sealed record WorldRoleAssets(WorldRolePartAssets Body, WorldRolePartAs
+         return new WorldRoleAssets(body, armet, attachment, right, rightAttachment, left, leftAttachment);
+     }
+ 
+-    // Retail weapon.ini resolves this model, but the reviewed 5517 payload omits both files.
+-    // Only this catalog entry may read the two release-pinned assembly resources.
++    // The 5517 archive omits the 601000 model and the 601 body clips.
++    // The fallback accepts only the release-pinned paths for this appearance.
+     private sealed class RetailPartSource(IClientContentSource content) : IClientContentSource
+     {
+         public bool TryOpenRead(string contentPath, ContentLookupMode mode,
+@@ -139,6 +146,14 @@ internal sealed record WorldRoleAssets(WorldRolePartAssets Body, WorldRolePartAs
+             }
+             string? resource = contentPath.Replace('\\', '/').ToLowerInvariant() switch
+             {
++                "c3/0001/601/320.c3" => "ClassicEvolution.Role.0001.601.320.c3",
++                "c3/0001/601/401.c3" => "ClassicEvolution.Role.0001.601.401.c3",
++                "c3/0002/601/320.c3" => "ClassicEvolution.Role.0002.601.320.c3",
++                "c3/0002/601/401.c3" => "ClassicEvolution.Role.0002.601.401.c3",
++                "c3/0003/601/320.c3" => "ClassicEvolution.Role.0003.601.320.c3",
++                "c3/0003/601/401.c3" => "ClassicEvolution.Role.0003.601.401.c3",
++                "c3/0004/601/320.c3" => "ClassicEvolution.Role.0004.601.320.c3",
++                "c3/0004/601/401.c3" => "ClassicEvolution.Role.0004.601.401.c3",
+                 "c3/mesh/601000.c3" => "ClassicEvolution.Role.601000.c3",
+                 "c3/texture/601000.dds" => "ClassicEvolution.Role.601000.dds",
+                 _ => null
+diff --git a/Source/src/OpenConquer.Client/World/WorldRoleSources.cs b/Source/src/OpenConquer.Client/World/WorldRoleSources.cs
+index e8b016b6c43430a8ba5dc8ca478f6ef990a813bd..154df4e557986d438bb829ac0b83aad0e8f2ee1d 100644
+--- a/Source/src/OpenConquer.Client/World/WorldRoleSources.cs
++++ b/Source/src/OpenConquer.Client/World/WorldRoleSources.cs
+@@ -38,6 +38,9 @@ internal readonly record struct WorldRoleSources(uint BodyModelId, uint ArmetMod
+         return new WorldRoleSources(bodyModel, armetModel, rightWeapon, leftWeapon);
+     }
+ 
++    internal static bool SupportsCombat(uint right, uint left) =>
++        (right == 0 && left == 0) || (left == 0 && ResolveWeapons(right, left) == (601000u, 0u));
++
+     private static (uint Right, uint Left) ResolveWeapons(uint rightSource, uint leftSource)
+     {
+         uint right = 0;

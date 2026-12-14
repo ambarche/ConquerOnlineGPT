@@ -1,0 +1,22 @@
+[
+  {
+    "path": "Source/src/OpenConquer.Client/OpenConquer.Client.csproj",
+    "before": "d0f81c08dcb3f28e39d9d5d94283ab5934e5a40ecd4150fc0785cb4431d4922c",
+    "after": "26a1b59b76c3b7b5229e1a89030e0baf9952d29ca5d113156995e4edf611898b"
+  },
+  {
+    "path": "Source/src/OpenConquer.Client/World/WorldInboundState.cs",
+    "before": "4db1317650446d732804c566c6c317e82ddcb962c4e1ad3bacb88824830bb5d0",
+    "after": "a274b5b237c456153e542d13ec957019ef59c08d5ce383ab36bc228906da212c"
+  },
+  {
+    "path": "Source/src/OpenConquer.Client/World/WorldRoleAssets.cs",
+    "before": "5e00c07b23ab6d62ff4fa7df2aaf7c1fb1a624234594c312f48eced2a4344196",
+    "after": "846cbc70277b45ac03f84f27b65ab1f9a2809bf31e2d2b3dfebe0cfa5ced00c5"
+  },
+  {
+    "path": "Source/src/OpenConquer.Client/World/WorldRoleSources.cs",
+    "before": "5e6d53ece3669c241f3d715c32d08e77d73a0a699cfb2c3a2cbddccb775e9cb8",
+    "after": "d6b2d6371aad11cfa43c45828c7f19c9f567766e85aec6cc34a5c138af99407c"
+  }
+]

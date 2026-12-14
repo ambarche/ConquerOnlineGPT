@@ -1,0 +1,284 @@
+diff --git a/ProbeProject/Program.cs b/ProbeProject/Program.cs
+index 2ed2a7972f1deb86e2d39b9403c30d4d152740f4..a9862399055df03fbc201dc9c500bebdaf54c679 100644
+--- a/ProbeProject/Program.cs
++++ b/ProbeProject/Program.cs
+@@ -236,7 +236,7 @@ try
+     int phase=0, frames=0, beganPanel=0;
+     uint healthProbeMonster=0, healthBefore=0;
+     long healthAttackAt=0, travelAt=0;
+-    bool sawAttack=false,sawHit=false;
++    bool sawAttack=false,sawHit=false,sawDefeat=false,sawLast=false;
+     uint afterJumpX=0,afterJumpY=0;
+     long invalidJumpAt=0;
+     long deathSeenAt=-1;
+@@ -306,7 +306,7 @@ try
+                             return;
+                         }
+                         healthProbeMonster=target.EntityId;
+-                        Check(peerMob==healthProbeMonster && state.Equipment.GetActiveItem(4)?.TypeId==601003,"authenticated observer sees same mob, 601003 equipped");
++                        Check(peerSpawn==1 && peerFull==1 && peerMob==healthProbeMonster && state.Equipment.GetActiveItem(4)?.TypeId==601003,"authenticated observer sees same mob, 601003 equipped");
+                         var heroRenderer=Read<WorldRoleRenderer>("_role");
+                         var attackFrames=heroRenderer.GetActionFrameCount(WorldRolePlayback.PhysicalAttack);
+                         var hitFrames=heroRenderer.GetActionFrameCount(WorldRolePlayback.HitReaction);
+@@ -335,6 +335,23 @@ try
+                                 throw new InvalidOperationException("Combat queue unavailable");
+                         }
+                     }
++                    else if(phase==141 && !sawDefeat && state.RemoteRoles.GetPlayback(healthProbeMonster) is {IsDefeatedMonster:true, StandbyAction:WorldRolePlayback.MonsterDefeat} corpse &&
++                        corpse.StandbyFrame>2 && remote.TryGetDrawnBounds(healthProbeMonster,out var defeatedBounds))
++                    {
++                        int clips=remote.GetActionFrameCount(healthProbeMonster,WorldRolePlayback.MonsterDefeat);
++                        Check(clips>3 && !state.TryGetMonsterVitals(healthProbeMonster,out _) && state.Monsters[healthProbeMonster].Life==0,
++                            $"server kill plays actual monster defeat clip 330 frames={clips} without HP bar");
++                        sawDefeat=true;
++                    }
++                    else if(phase==141 && sawDefeat && clock.ElapsedMilliseconds-deathSeenAt>3000 && !sawLast)
++                    {
++                        var body=state.RemoteRoles.GetPlayback(healthProbeMonster);
++                        Check(body!=null && body.StandbyAction==WorldRolePlayback.MonsterDefeat &&
++                            body.StandbyFrame+1==remote.GetActionFrameCount(healthProbeMonster,WorldRolePlayback.MonsterDefeat),
++                            "defeat reaches the last frame without looping to idle");
++                        renderer.BeginFrame();client.DrawFrame(renderer,window);SaveBmp("MobDefeat.bmp",Pixels());renderer.EndFrame();
++                        sawLast=true;
++                    }
+                     else if(phase==141 && !state.Monsters.ContainsKey(healthProbeMonster) && Volatile.Read(ref peerDespawn)>0)
+                     {
+                         Check(!state.RemoteRoles.Contains(healthProbeMonster) && !state.TryGetMonsterVitals(healthProbeMonster,out _),"both observers removed defeated role and local vitals");
+@@ -344,7 +361,7 @@ try
+                         Volatile.Read(ref peerFull)>=2 && remote.TryGetDrawnBounds(healthProbeMonster,out _))
+                     {
+                         Console.WriteLine($"MOB_REVIVED elapsed={clock.ElapsedMilliseconds-deathSeenAt}ms peerSpawns={peerSpawn} hpPairs={peerFull}");
+-                        Check(peerDeath==1 && peerSpawn==2 && peerFull==2 && state.Monsters[healthProbeMonster].Life==650 && state.RemoteRoles.Contains(healthProbeMonster),
++                        Check(sawLast && peerDespawn==1 && peerDeath==1 && peerSpawn==2 && peerFull==2 && state.Monsters[healthProbeMonster].Life==650 && state.RemoteRoles.Contains(healthProbeMonster),
+                             "one death and one fresh spawn with full authoritative HP on both clients");
+                         Check(sawAttack && sawHit && state.MapRevision==0 && client.IsActive,"601 physical attack and mob hit rendered in one uninterrupted session");
+                         renderer.BeginFrame();client.DrawFrame(renderer,window);SaveBmp("MobRevived.bmp",Pixels());renderer.EndFrame();
+diff --git a/Server/Map.cs b/Server/Map.cs
+index 9a5ee5435340288e74ed9dfd26454f220b08a614..a1bbe0a2c3c02176d066c4ec88eda2d5d3a9726e 100644
+--- a/Server/Map.cs
++++ b/Server/Map.cs
+@@ -107,19 +107,8 @@ namespace Albetros.Game
+                                 sender.SendSpawn(role);
+                                 role.SendSpawn(sender);
+                             }
+-                            else if (target is Npc)
+-                            {
+-                                var role = target as Npc;
+-                                if (role != null && !sender.UsesNative5987Game)
+-                                { sender.Send(Packet.SpawnNpc.Create(role)); }
+-                            }
+-                            else if (target is Monster)
+-                            {
+-                                var role = target as Monster;
+-                                // Native monsters are published after map insertion through tracked spawn.
+-                                if (!sender.UsesNative5987Game && !role.ContainsFlag1(Core.Enum.Effect1.Dead))
+-                                    sender.Send(Packet.SpawnPlayerPacket.Create(role));
+-                            }
++                            // Player.UpdateBroadcastSet publishes tracked NPCs and monsters once
++                            // after insertion. A raw pre-insert spawn races the paired vitals.
+                             else if (target is GroundItem)
+                             {
+                                 var role = target as GroundItem;
+@@ -155,27 +144,6 @@ namespace Albetros.Game
+                         }
+                     }
+                 }
+-                if (obj is Monster)
+-                {
+-                    try
+-                    {
+-                        var sender = obj as Monster;
+-                        if (!sender.ContainsFlag1(Core.Enum.Effect1.Dead))
+-                        {
+-                            foreach (var target in QueryScreen(obj))
+-                            {
+-                                if (target != null && target is Player)
+-                                {
+-                                    var role = target as Player;
+-                                    if (!role.UsesNative5987Game)
+-                                        role.Send(Packet.SpawnPlayerPacket.Create(sender));
+-
+-                                }
+-                            }
+-                        }
+-                    }
+-                    catch { }
+-                }
+                 if (obj is GroundItem)
+                 {
+                     try
+@@ -241,7 +209,7 @@ namespace Albetros.Game
+                         foreach (var nearby in QueryScreen(monster))
+                         {
+                             var observer = nearby as Player;
+-                            if (observer != null && observer.UsesNative5987Game)
++                            if (observer != null && observer.FinishedLogin)
+                                 observer.AddToScreenMobList(monster.UID, true);
+                         }
+                     }
+diff --git a/Server/Monster.cs b/Server/Monster.cs
+index 6651cd9b8017be856dec9274305d4afee808e6a2..0e59df32473529586439580cc89e0466d3c3d391 100644
+--- a/Server/Monster.cs
++++ b/Server/Monster.cs
+@@ -514,7 +514,12 @@ namespace Albetros.Game
+                      PublishLegacyVitals();
+             }
+         }
+-        private enum RespawnPublication { None, Remove, Spawn, Followup }
++        internal void RemoveCorpse()
++        {
++            BroadcastToScreen(DataPacket.Create(UID, DataAction.RemoveEntity, 0, 0, 0, 0, 0, 0), RespawnPublication.Corpse);
++        }
++
++        private enum RespawnPublication { None, Corpse, Remove, Spawn, Followup }
+ 
+         public override void SendToScreen(byte[] data, bool self)
+         {
+@@ -542,9 +547,15 @@ namespace Albetros.Game
+                         if (publication != RespawnPublication.None)
+                         {
+                             if (!object.ReferenceEquals(role.Map, Map)) continue;
+-                            if (publication == RespawnPublication.Remove)
++                            if (publication == RespawnPublication.Corpse && role.UsesNative5987Game)
++                            {
++                                role.Send(data.UnsafeClone());
++                                continue;
++                            }
++                            if (publication == RespawnPublication.Remove || publication == RespawnPublication.Corpse)
+                             {
+-                                role.RemoveFromScreenMobList(UID);
++                                if (role.UsesNative5987Game || role.HasLegacyMonsterSpawn(this))
++                                    role.RemoveFromScreenMobList(UID);
+                                 continue;
+                             }
+                             if (publication == RespawnPublication.Spawn)
+diff --git a/Server/MonsterThread.cs b/Server/MonsterThread.cs
+index 82390059542484522aeb219a30ff59af4e736315..1b7790c2d442d3402e5c86c617e9d24f18ec2f3d 100644
+--- a/Server/MonsterThread.cs
++++ b/Server/MonsterThread.cs
+@@ -50,7 +50,7 @@ namespace Albetros.Game
+                                 if (m.BaseMonster.Mesh != 900)
+                                     continue;
+                                 if (m.Killed && DateTime.Now > m.Died.AddSeconds(6)) { m.StatusEffect1 = 0x820; m.Killed = false; }
+-                                if (m.Removed && DateTime.Now > m.ReadyToBeRemoved.AddSeconds(10)) { m.Removed = false; m.SendToScreen(DataPacket.Create(m.UID, DataAction.RemoveEntity, 0, 0, 0, 0, 0, 0), false); }
++                                if (m.Removed && DateTime.Now > m.ReadyToBeRemoved.AddSeconds(10)) { m.Removed = false; m.RemoveCorpse(); }
+                                 if (!m.Alive && DateTime.Now > m.ReadytoBeRevived.AddSeconds(Math.Max(Kernel.RND.Next(23, 30), m.RespawnRate))) { m.Revive(); }
+                                 if (!m.Alive)
+                                     continue;
+@@ -150,7 +150,7 @@ namespace Albetros.Game
+                             if (m.BaseMonster.Mesh == 900)
+                                 continue;
+                             if (m.Killed && DateTime.Now > m.Died.AddSeconds(6)) { m.StatusEffect1 = 0x820; m.Killed = false; }
+-                            if (m.Removed && DateTime.Now > m.ReadyToBeRemoved.AddSeconds(10)) { m.Removed = false; m.SendToScreen(DataPacket.Create(m.UID, DataAction.RemoveEntity, 0, 0, 0, 0, 0, 0), false); }
++                            if (m.Removed && DateTime.Now > m.ReadyToBeRemoved.AddSeconds(10)) { m.Removed = false; m.RemoveCorpse(); }
+                             if (!m.Alive && DateTime.Now > m.ReadytoBeRevived) { m.Revive(); }
+                             if (!m.Alive)
+                                 continue;
+diff --git a/Server/Player.cs b/Server/Player.cs
+index d2ab4017b9c8ce7cb2281326dcf263a339856102..b19817a3372a16de7b3de3195c2d73076de188c4 100644
+--- a/Server/Player.cs
++++ b/Server/Player.cs
+@@ -851,7 +851,7 @@ namespace Albetros.Game
+                             if (rolemonster != null && rolemonster.UID != UID && (!UsesNative5987Game || (rolemonster.Alive && !rolemonster.ContainsFlag1(Core.Enum.Effect1.Dead))))
+                             {
+                                 newMobList.Add(rolemonster);
+-                                if (!UsesNative5987Game || HasNativeMonsterSpawn(rolemonster))
++                                if (UsesNative5987Game ? HasNativeMonsterSpawn(rolemonster) : HasLegacyMonsterSpawn(rolemonster))
+                                     RegisterMonsterTarget(rolemonster);
+                             }
+                         }
+diff --git a/Source/src/OpenConquer.Client/World/WorldInboundState.cs b/Source/src/OpenConquer.Client/World/WorldInboundState.cs
+index 543dcf2f9010788176c372a007ec517caf86bbf5..5f39659920a6134ba616edf739ac74787eed8630 100644
+--- a/Source/src/OpenConquer.Client/World/WorldInboundState.cs
++++ b/Source/src/OpenConquer.Client/World/WorldInboundState.cs
+@@ -705,7 +705,9 @@ internal sealed class WorldInboundState : IGameWorldPacketHandler
+         }
+         if (combat.Action == GameCombatPackets.Kill && Monsters.TryGetValue(combat.Target, out GamePlayerSpawn10014? monster))
+         {
+-            RemoteRoles.Remove(combat.Target);
++            // The server owns removal. Keep the original defeat track until RemoveEntity.
++            RemoteRoles.ApplyLife(combat.Target, 0);
++            RemoteRoles.GetPlayback(combat.Target)?.DefeatMonster();
+             _monsterVitals.Remove(combat.Target);
+             Monsters[combat.Target] = monster with
+             {
+diff --git a/Source/src/OpenConquer.Client/World/WorldRemoteRolePresentation.cs b/Source/src/OpenConquer.Client/World/WorldRemoteRolePresentation.cs
+index 05ed1b4afa50b5d42459b67ef1979e0576ff720c..cbb02a3e84869bb27481c53d7f459f122986a4a5 100644
+--- a/Source/src/OpenConquer.Client/World/WorldRemoteRolePresentation.cs
++++ b/Source/src/OpenConquer.Client/World/WorldRemoteRolePresentation.cs
+@@ -230,6 +230,11 @@ internal sealed class WorldRemoteRolePresentation(Func<WorldRoleAppearance, Canc
+         }
+ 
+         WorldRolePlayback? playback = roles.GetPlayback(entityId);
++        if (playback is { IsDefeatedMonster: true } && (playback.StandbyAction != WorldRolePlayback.MonsterDefeat ||
++            parts.GetActionFrameCount(WorldRolePlayback.MonsterDefeat) == 0))
++        {
++            return;
++        }
+         if (playback is not null && playback.Action != 0)
+         {
+             ushort action = playback.Action;
+diff --git a/Source/src/OpenConquer.Client/World/WorldRoleAssets.cs b/Source/src/OpenConquer.Client/World/WorldRoleAssets.cs
+index 92aff4243645b24ed6d5824a13b494136f58c472..bbba43255f7ee6d5bf47ad176a459a03258bdf9b 100644
+--- a/Source/src/OpenConquer.Client/World/WorldRoleAssets.cs
++++ b/Source/src/OpenConquer.Client/World/WorldRoleAssets.cs
+@@ -88,6 +88,12 @@ internal sealed record WorldRoleAssets(WorldRolePartAssets Body, WorldRolePartAs
+             }
+         }
+ 
++        if (motionPath is not null && motionPath.StartsWith("c3/monster/", StringComparison.OrdinalIgnoreCase) &&
++            OriginalMonsterMotion5517.TryResolve(source, BodyMotionKey(packedAppearance, WorldRolePlayback.MonsterDefeat), out string defeat))
++        {
++            groundMotions.Add(WorldRolePlayback.MonsterDefeat, defeat);
++        }
++
+         // The original monster tables commonly have a single walking clip.
+         // Preserve its real frames on both phases of the existing stride controller.
+         if (motionPath is not null && motionPath.StartsWith("c3/monster/", StringComparison.OrdinalIgnoreCase))
+diff --git a/Source/src/OpenConquer.Client/World/WorldRolePlayback.cs b/Source/src/OpenConquer.Client/World/WorldRolePlayback.cs
+index 0dabaa64b4d30dccca247c1a930a6a9e36c3169c..39dac191187a8cd74a2cd1df55bbe0d7d65699d2 100644
+--- a/Source/src/OpenConquer.Client/World/WorldRolePlayback.cs
++++ b/Source/src/OpenConquer.Client/World/WorldRolePlayback.cs
+@@ -16,6 +16,7 @@ internal sealed class WorldRolePlayback
+     // 5517 3dmotion.ini plus ActionSound.ini (boxing/attack and bruise).
+     internal const ushort PhysicalAttack = 401;
+     internal const ushort HitReaction = 320;
++    internal const ushort MonsterDefeat = 330;
+ 
+     internal const uint StandbyFrameIntervalMilliseconds = 66;
+     internal const uint GroundFrameIntervalMilliseconds = 25;
+@@ -171,9 +172,24 @@ internal sealed class WorldRolePlayback
+         Direction = direction;
+     }
+ 
++    internal bool IsDefeatedMonster => _characterPose == MonsterDefeat;
++
++    internal void DefeatMonster()
++    {
++        if (IsDefeatedMonster)
++        {
++            return;
++        }
++        _pending.Clear();
++        Action = 0;
++        _combatAction = 0;
++        _characterPose = MonsterDefeat;
++        _standbyActive = false;
++    }
++
+     internal void PlayCombat(ushort action)
+     {
+-        if (_characterPose == 270 || action is not (PhysicalAttack or HitReaction))
++        if (_characterPose is 270 or MonsterDefeat || action is not (PhysicalAttack or HitReaction))
+         {
+             return;
+         }
+@@ -249,7 +265,7 @@ internal sealed class WorldRolePlayback
+ 
+     private void AdvanceStandby(uint now, Func<ushort, int> frameCount)
+     {
+-        if (_characterPose == 270 && _standbyActive && _standbyFrame >= _standbyFrameCount)
++        if (_characterPose is 270 or MonsterDefeat && _standbyActive && _standbyFrame >= _standbyFrameCount)
+         {
+             return;
+         }

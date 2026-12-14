@@ -1,0 +1,43 @@
+diff --git a/ProbeProject/Program.cs b/ProbeProject/Program.cs
+index b6942d3bf7cfbd3f255124cb8d5e2922c9250992..2ed2a7972f1deb86e2d39b9403c30d4d152740f4 100644
+--- a/ProbeProject/Program.cs
++++ b/ProbeProject/Program.cs
+@@ -95,6 +95,7 @@ try
+     bool restarted = args.Length == 3 && (args[2] == "--after-restart" || deathScenario || originalScenario);
+     using var peerScreen = new LoginScreen(layout,new LoginAccountHistory(Path.Combine(Path.GetTempPath(),"CCE-AddFriendPeer")),"5517",_=>{});
+     await using var peerAttempts = new LoginAttemptCoordinator(contentRoot,content:content);
++    var peerHydration=new List<byte[]>();
+     OpenConquer.Networking.Game.Handshake.GameServerHandshakeSession? peerGame = null;
+     if ((!restarted || originalScenario) && !market && !repair && !rejoin && !shop)
+     {
+@@ -126,6 +127,7 @@ try
+         if(!peerAttempts.TryTakeAdmittedWorld(out peerGame,out var peerEntry)||peerGame is null||peerEntry is null)
+             throw new InvalidOperationException("Peer world missing");
+         Check(peerEntry.Character.EntityId==10000102&&peerEntry.MapId==1002,"peer authenticated in Twin City");
++        if(lifecycle)foreach(var frame in peerEntry.HydrationPackets)peerHydration.Add(frame.ToArray());
+     }
+     await using var peerLease=peerGame;
+     using var peerStop=new CancellationTokenSource();
+@@ -186,6 +188,8 @@ try
+         Span<byte> scratch=stackalloc byte[GameMessageBuffer.Capacity];
+         return GameMessageBuffer.TryLoad(data,scratch,out var msg) && GameWorldServicesPackets.TryReadChat(msg,out var chat)?chat:null;
+     }
++    foreach(var frame in peerHydration)InspectMob(frame);
++    if(lifecycle)Console.WriteLine($"PEER_HYDRATION frames={peerHydration.Count} id={peerMob} full={peerFull}");
+     Task peerReader = peerGame is null ? Task.CompletedTask : Task.Run(async () =>
+     {
+         try
+@@ -295,7 +299,12 @@ try
+                     {
+                         var target=state.Monsters.Values.FirstOrDefault(m=>m.Life==650 && Math.Abs(m.X-state.X)<=2 &&
+                             Math.Abs(m.Y-state.Y)<=2 && state.TryGetMonsterVitals(m.EntityId,out var vit) && vit==(650u,650u));
+-                        if(target is null || Volatile.Read(ref peerFull)<1 || !remote.TryGetDrawnBounds(target.EntityId,out _))return;
++                        if(frames==50)Console.WriteLine($"LIFE_ENTRY target={target?.EntityId} peer={peerMob} count={state.Monsters.Count} full={peerFull}");
++                        if(target is null || Volatile.Read(ref peerFull)<1 || !remote.TryGetDrawnBounds(target.EntityId,out _))
++                        {
++                            if(frames>320)throw new InvalidOperationException($"mob initial target={target?.EntityId} peer={peerMob} full={peerFull}");
++                            return;
++                        }
+                         healthProbeMonster=target.EntityId;
+                         Check(peerMob==healthProbeMonster && state.Equipment.GetActiveItem(4)?.TypeId==601003,"authenticated observer sees same mob, 601003 equipped");
+                         var heroRenderer=Read<WorldRoleRenderer>("_role");
