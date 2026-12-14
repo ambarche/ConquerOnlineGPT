@@ -5136,3 +5136,8 @@ Owner clarified that full original-source dependency integration applies to EVER
 - Run-20261214-143204-789 completed at 13:34:41 UTC. 24 + 13 + 20 + 19 + 25 graphical checks PASS. Phoenix to Market to Phoenix to Twin City, item ownership after restart, two verified shop purchases, peer booth contention and LadyLuck rules. All five guest stops graceful. SANDBOX_EXIT=0.
 - Audit of the unchanged binary pins from 922caaf and the two guest runs passed. 23 + 101 checks on the same binary pair, with overlapping setup checks. Catalog 1797255122 verified. Evidence and guest sequencing patch in checkpoints/world-integration-5517/20261214-services/Handoff.
 - No Ambaroski client, Game, Login or supervisor running. Only 3306 listening among the five selected ports. No host deployment, full qualification or owner QA change.
+
+## 2026-12-14 - NPC hit testing at both resolutions
+- Candidate-Integrated5517-20261214C. Reused Game and supervisor from B. Client and probe clean, 377 resources, verified signed catalog 1797279179. Visible labels use final rectangles and distinct model bounds.
+- Run-20261214-211302-589 authenticated Sandbox PASS 25 + 25, two graceful stops, position and balance unchanged, SANDBOX_EXIT=0. Two earlier failures preserved. ID 1061 still covers the center shared by models 1211 and 5533. Label 1211 and unoccluded model 10003 resolve correctly. No blanket acceptance.
+- See checkpoints/world-integration-5517/20261214-services/Labels for sources, logs, receipts, SHA256SUMS and the QA form. No active host client or server, no owner verdict changes.

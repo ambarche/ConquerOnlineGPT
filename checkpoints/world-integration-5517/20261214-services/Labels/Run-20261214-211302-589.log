@@ -1,0 +1,163 @@
+2026-12-14T20:13:12.7170670Z PASS sandbox has no non-loopback IPv4 addresses
+2026-12-14T20:13:16.0869716Z PASS corrected guest server and script input pins
+2026-12-14T20:13:16.1026585Z PASS guest readiness starts from fresh owner log
+2026-12-14T20:13:23.2152298Z PASS exact offline snapshot restored in sandbox
+2026-12-14T20:13:23.9101795Z PASS reviewed character schema adoption (Language, Donation)
+2026-12-14T20:13:24.3371003Z PASS isolated transactional Friend schema adoption
+2026-12-14T20:13:25.4274170Z PASS Family schema compatibility preflight
+2026-12-14T20:13:25.9165122Z PASS pre-adoption backup SHA256=750DD190E883DE4E1C589E6F195B298543282D6E83B235B6F215002608EA848B
+2026-12-14T20:13:27.1992113Z PASS adopted compatible InnoDB Family tables in albetros_recovery_task02_20261129
+2026-12-14T20:13:27.6106038Z PASS sandbox-only seeded Family roster
+2026-12-14T20:13:27.6106038Z PASS sandbox-only account provisioning and ClanOfficer binding
+2026-12-14T20:13:41.7420393Z PASS pinned launcher reports authenticated isolated database and PID-owned Game/Login listeners
+2026-12-14T20:13:43.3240069Z PASS network-disabled guest
+2026-12-14T20:13:43.5935441Z PASS signed realm selected
+2026-12-14T20:13:43.5935441Z PASS login opening completed
+2026-12-14T20:13:43.5935441Z PASS sandbox identity selected
+2026-12-14T20:13:43.7043752Z PASS actual login UI submits fixture
+2026-12-14T20:13:43.9265031Z CCE_LOGIN account_accepted
+2026-12-14T20:13:44.3077857Z CCE_LOGIN dh_complete
+2026-12-14T20:13:44.4341486Z CCE_LOGIN first_game_packet=2079 size=8
+2026-12-14T20:13:44.4341486Z CCE_LOGIN state_validated
+2026-12-14T20:13:44.4341486Z CCE_LOGIN history_candidate=2078 size=264
+2026-12-14T20:13:44.4498583Z CCE_LOGIN control_candidate=10017 size=32
+2026-12-14T20:13:44.4498583Z CCE_LOGIN control_candidate=10017 size=32
+2026-12-14T20:13:44.4498583Z CCE_LOGIN control_candidate=10017 size=32
+2026-12-14T20:13:44.4498583Z CCE_LOGIN control_candidate=10017 size=32
+2026-12-14T20:13:44.4817469Z CCE_LOGIN control_candidate=1004 size=55
+2026-12-14T20:13:44.4978935Z CCE_LOGIN hydration_frames=4
+2026-12-14T20:13:44.4978935Z CCE_LOGIN albetros_prelude_received
+2026-12-14T20:13:44.4978935Z CCE_LOGIN control=ExistingCharacter
+2026-12-14T20:13:44.5201055Z CCE_LOGIN character_received
+2026-12-14T20:13:44.5455962Z CCE_WORLD action=74
+2026-12-14T20:13:44.5514379Z CCE_WORLD map=1002 document=1002
+2026-12-14T20:13:44.5514379Z CCE_WORLD action=75
+2026-12-14T20:13:44.5826197Z CCE_WORLD action=96
+2026-12-14T20:13:44.6248309Z CCE_WORLD action=76
+2026-12-14T20:13:44.6248309Z CCE_WORLD action=96
+2026-12-14T20:13:44.6248309Z CCE_WORLD action=77
+2026-12-14T20:13:44.6248309Z CCE_WORLD action=78
+2026-12-14T20:13:44.6248309Z CCE_WORLD albetros_statistics_received
+2026-12-14T20:13:44.6248309Z CCE_WORLD admitted map=1002 x=406 y=389
+2026-12-14T20:13:44.6880746Z PASS authenticated world admitted
+2026-12-14T20:13:44.6880746Z PASS authenticated fixture in expected map
+2026-12-14T20:13:44.7387122Z PASS all original Family assets decoded
+2026-12-14T20:13:44.7387122Z PASS original NPC artwork decoded from embedded pinned assets
+2026-12-14T20:13:44.7387122Z PASS original GUI.ini and GUI800X600.ini geometry
+2026-12-14T20:13:44.7387122Z PASS action 21 explicitly refused; reference handler empty
+2026-12-14T20:13:45.9680446Z PASS real GL context initialized
+2026-12-14T20:13:46.1112327Z CCE_CHAT received channel=2000 length=79
+2026-12-14T20:13:46.1138441Z CCE_NPC spawn id=423 script=423 mesh=2706 x=410 y=391
+2026-12-14T20:13:46.1138441Z CCE_NPC spawn id=1061 script=1061 mesh=2620 x=409 y=392
+2026-12-14T20:13:46.1138441Z CCE_NPC spawn id=1211 script=1211 mesh=9351 x=406 y=390
+2026-12-14T20:13:46.1138441Z CCE_NPC spawn id=4610 script=4610 mesh=4150 x=422 y=396
+2026-12-14T20:13:46.1138441Z CCE_NPC spawn id=5533 script=5533 mesh=9450 x=406 y=390
+2026-12-14T20:13:46.1138441Z CCE_NPC spawn id=5600 script=5600 mesh=6327 x=388 y=386
+2026-12-14T20:13:46.1138441Z CCE_NPC spawn id=5601 script=5601 mesh=6330 x=388 y=383
+2026-12-14T20:13:46.1138441Z CCE_NPC spawn id=10002 script=10002 mesh=26 x=412 y=376
+2026-12-14T20:13:46.1138441Z CCE_NPC spawn id=10003 script=10003 mesh=150 x=398 y=392
+2026-12-14T20:13:46.1138441Z CCE_NPC spawn id=10050 script=10050 mesh=280 x=410 y=391
+2026-12-14T20:13:46.1138441Z CCE_CHAT received channel=2011 length=34
+2026-12-14T20:13:50.5200326Z PASS every visible NPC name inside world bounds
+2026-12-14T20:13:50.5200326Z PASS visible NPC name rectangles are disjoint
+2026-12-14T20:13:50.5200326Z PASS crowded names include a displaced label
+2026-12-14T20:13:50.6577146Z LABEL width=1024 id=423 bounds=555,328,595,342 modelTop=343 pixels=112
+2026-12-14T20:13:50.6577146Z PASS actual yellow label pixels in final click region 423
+2026-12-14T20:13:50.6577146Z LABEL width=1024 id=10050 bounds=538,313,611,327 modelTop=354 pixels=229
+2026-12-14T20:13:50.6577146Z PASS actual yellow label pixels in final click region 10050
+2026-12-14T20:13:50.6577146Z PASS empty gap does not intercept the world
+2026-12-14T20:13:50.9910889Z CCE_NPC dialog ready entries=9
+2026-12-14T20:13:50.9910889Z PASS Conductress label opened her own published menu
+2026-12-14T20:13:51.6139657Z SHOP first frame owner=423 icons=0 requested=False
+2026-12-14T20:13:51.6139657Z PASS Pedlar label selects the shop on the same tile
+2026-12-14T20:13:51.8480352Z SHOP visible after 5 frames, icons=4
+2026-12-14T20:13:51.8480352Z PASS Pedlar icons loaded and dialogue focus cleared
+2026-12-14T20:13:52.3693298Z OFFICER center=478,344 regions=1061,1211,5533
+2026-12-14T20:13:52.4645152Z CCE_NPC dialog ready entries=3
+2026-12-14T20:13:52.4661010Z PASS ClanOfficer label resolves 1211 despite shared position
+2026-12-14T20:13:52.9733744Z PASS GuildDirector model hit independent of all labels
+2026-12-14T20:13:53.0671351Z CCE_NPC dialog ready entries=5
+2026-12-14T20:13:53.0671351Z PASS GuildDirector model click opens his own script and portrait
+2026-12-14T20:13:53.0671351Z PASS no click-through on stacked labels or role
+2026-12-14T20:13:53.0825097Z PASS authenticated graphical scenario completed
+2026-12-14T20:13:53.0825097Z NPC VISUAL GRAPHICAL TOTAL 25 PASS
+2026-12-14T20:13:53.3979799Z Stop request: LOCAL_STOP_REQUESTED; check launcher log for GAME_GRACEFUL_STOP_CONFIRMED.
+2026-12-14T20:13:53.4967564Z Realm stop receipt: request=0 exited=True ownerCode=0 freshReceipts=1 listeners=0
+2026-12-14T20:13:53.4987792Z PASS reviewed realm graceful shutdown
+2026-12-14T20:14:01.1032150Z PASS pinned launcher reports authenticated isolated database and PID-owned Game/Login listeners
+2026-12-14T20:14:02.1762419Z PASS network-disabled guest
+2026-12-14T20:14:02.4157627Z PASS signed realm selected
+2026-12-14T20:14:02.4264164Z PASS login opening completed
+2026-12-14T20:14:02.4264164Z PASS sandbox identity selected
+2026-12-14T20:14:02.5104863Z PASS actual login UI submits fixture
+2026-12-14T20:14:02.7075980Z CCE_LOGIN account_accepted
+2026-12-14T20:14:03.0482853Z CCE_LOGIN dh_complete
+2026-12-14T20:14:03.1594861Z CCE_LOGIN first_game_packet=2079 size=8
+2026-12-14T20:14:03.1594861Z CCE_LOGIN state_validated
+2026-12-14T20:14:03.1594861Z CCE_LOGIN history_candidate=2078 size=264
+2026-12-14T20:14:03.1594861Z CCE_LOGIN control_candidate=10017 size=32
+2026-12-14T20:14:03.1594861Z CCE_LOGIN control_candidate=10017 size=32
+2026-12-14T20:14:03.1594861Z CCE_LOGIN control_candidate=10017 size=32
+2026-12-14T20:14:03.1752522Z CCE_LOGIN control_candidate=10017 size=32
+2026-12-14T20:14:03.2077436Z CCE_LOGIN control_candidate=1004 size=55
+2026-12-14T20:14:03.2077436Z CCE_LOGIN hydration_frames=4
+2026-12-14T20:14:03.2077436Z CCE_LOGIN albetros_prelude_received
+2026-12-14T20:14:03.2077436Z CCE_LOGIN control=ExistingCharacter
+2026-12-14T20:14:03.2429501Z CCE_LOGIN character_received
+2026-12-14T20:14:03.2429501Z CCE_WORLD action=74
+2026-12-14T20:14:03.2429501Z CCE_WORLD map=1002 document=1002
+2026-12-14T20:14:03.2429501Z CCE_WORLD action=75
+2026-12-14T20:14:03.2863720Z CCE_WORLD action=96
+2026-12-14T20:14:03.3336430Z CCE_WORLD action=76
+2026-12-14T20:14:03.3336430Z CCE_WORLD action=96
+2026-12-14T20:14:03.3336430Z CCE_WORLD action=77
+2026-12-14T20:14:03.3336430Z CCE_WORLD action=78
+2026-12-14T20:14:03.3336430Z CCE_WORLD albetros_statistics_received
+2026-12-14T20:14:03.3336430Z CCE_WORLD admitted map=1002 x=406 y=389
+2026-12-14T20:14:03.3976692Z PASS authenticated world admitted
+2026-12-14T20:14:03.3976692Z PASS authenticated fixture in expected map
+2026-12-14T20:14:03.4449015Z PASS all original Family assets decoded
+2026-12-14T20:14:03.4449015Z PASS original NPC artwork decoded from embedded pinned assets
+2026-12-14T20:14:03.4449015Z PASS original GUI.ini and GUI800X600.ini geometry
+2026-12-14T20:14:03.4449015Z PASS action 21 explicitly refused; reference handler empty
+2026-12-14T20:14:04.4870165Z PASS real GL context initialized
+2026-12-14T20:14:04.6140676Z CCE_CHAT received channel=2000 length=79
+2026-12-14T20:14:04.6140676Z CCE_NPC spawn id=423 script=423 mesh=2706 x=410 y=391
+2026-12-14T20:14:04.6140676Z CCE_NPC spawn id=1061 script=1061 mesh=2620 x=409 y=392
+2026-12-14T20:14:04.6140676Z CCE_NPC spawn id=1211 script=1211 mesh=9351 x=406 y=390
+2026-12-14T20:14:04.6140676Z CCE_NPC spawn id=4610 script=4610 mesh=4150 x=422 y=396
+2026-12-14T20:14:04.6140676Z CCE_NPC spawn id=5533 script=5533 mesh=9450 x=406 y=390
+2026-12-14T20:14:04.6140676Z CCE_NPC spawn id=5600 script=5600 mesh=6327 x=388 y=386
+2026-12-14T20:14:04.6140676Z CCE_NPC spawn id=5601 script=5601 mesh=6330 x=388 y=383
+2026-12-14T20:14:04.6140676Z CCE_NPC spawn id=10002 script=10002 mesh=26 x=412 y=376
+2026-12-14T20:14:04.6140676Z CCE_NPC spawn id=10003 script=10003 mesh=150 x=398 y=392
+2026-12-14T20:14:04.6140676Z CCE_NPC spawn id=10050 script=10050 mesh=280 x=410 y=391
+2026-12-14T20:14:04.6140676Z CCE_CHAT received channel=2011 length=34
+2026-12-14T20:14:08.5392215Z PASS every visible NPC name inside world bounds
+2026-12-14T20:14:08.5392215Z PASS visible NPC name rectangles are disjoint
+2026-12-14T20:14:08.5392215Z PASS crowded names include a displaced label
+2026-12-14T20:14:08.6187546Z LABEL width=800 id=423 bounds=443,244,483,258 modelTop=259 pixels=112
+2026-12-14T20:14:08.6335265Z PASS actual yellow label pixels in final click region 423
+2026-12-14T20:14:08.6335265Z LABEL width=800 id=10050 bounds=426,229,499,243 modelTop=270 pixels=229
+2026-12-14T20:14:08.6335265Z PASS actual yellow label pixels in final click region 10050
+2026-12-14T20:14:08.6335265Z PASS empty gap does not intercept the world
+2026-12-14T20:14:09.0140456Z CCE_NPC dialog ready entries=9
+2026-12-14T20:14:09.0201843Z PASS Conductress label opened her own published menu
+2026-12-14T20:14:09.6356875Z SHOP first frame owner=423 icons=0 requested=False
+2026-12-14T20:14:09.6377185Z PASS Pedlar label selects the shop on the same tile
+2026-12-14T20:14:09.9206979Z SHOP visible after 6 frames, icons=4
+2026-12-14T20:14:09.9206979Z PASS Pedlar icons loaded and dialogue focus cleared
+2026-12-14T20:14:10.4383984Z OFFICER center=366,260 regions=1061,1211,5533
+2026-12-14T20:14:10.5335432Z CCE_NPC dialog ready entries=3
+2026-12-14T20:14:10.5352139Z PASS ClanOfficer label resolves 1211 despite shared position
+2026-12-14T20:14:11.0586622Z PASS GuildDirector model hit independent of all labels
+2026-12-14T20:14:11.1539137Z CCE_NPC dialog ready entries=5
+2026-12-14T20:14:11.1539137Z PASS GuildDirector model click opens his own script and portrait
+2026-12-14T20:14:11.1539137Z PASS no click-through on stacked labels or role
+2026-12-14T20:14:11.1785064Z PASS authenticated graphical scenario completed
+2026-12-14T20:14:11.1785064Z NPC VISUAL GRAPHICAL TOTAL 25 PASS
+2026-12-14T20:14:11.4577019Z Stop request: LOCAL_STOP_REQUESTED; check launcher log for GAME_GRACEFUL_STOP_CONFIRMED.
+2026-12-14T20:14:11.5665416Z Realm stop receipt: request=0 exited=True ownerCode=0 freshReceipts=1 listeners=0
+2026-12-14T20:14:11.5665416Z PASS reviewed realm graceful shutdown
+2026-12-14T20:14:11.6937393Z PASS both viewports left position and balance unchanged
+2026-12-14T20:14:14.8220991Z SANDBOX_EXIT=0

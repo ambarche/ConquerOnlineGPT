@@ -1,0 +1,160 @@
+diff --git a/Input/ChatSandboxGuest.ps1 b/Input/ChatSandboxGuest.ps1
+index 3782d69449d150dc49e10b9813e9043dae55967a..6504616c8cbe83dc46f553c03ac8f22846c8875b 100644
+--- a/Input/ChatSandboxGuest.ps1
++++ b/Input/ChatSandboxGuest.ps1
+@@ -225,11 +225,11 @@ function Stop-ReviewedRealm {
+     }
+ }
+ 
+-function Invoke-ClientProbe([switch]$LifeCycle,[switch]$MarketServices,[switch]$Pedlar,[switch]$Pharmacy,[switch]$Repair,[switch]$Rejoin,[switch]$Market,[switch]$AfterRestart,[switch]$Death,[switch]$Original) {
++function Invoke-ClientProbe([switch]$WideLabels,[switch]$SmallLabels,[switch]$LifeCycle,[switch]$MarketServices,[switch]$Pedlar,[switch]$Pharmacy,[switch]$Repair,[switch]$Rejoin,[switch]$Market,[switch]$AfterRestart,[switch]$Death,[switch]$Original) {
+     $probe = "$inputRoot\GraphicalProbe\OpenConquer.Client.Tests.dll"
+     if (!(Test-Path -LiteralPath $probe)) { throw 'Authenticated sandbox probe is missing.' }
+     $clientArgs = @('exec', '--runtimeconfig', "$inputRoot\GraphicalRuntime\OpenConquer.Client.runtimeconfig.json", '--depsfile', "$inputRoot\GraphicalRuntime\OpenConquer.Client.deps.json", "$inputRoot\GraphicalRuntime\OpenConquer.Client.Tests.dll", 'C:\ChatCatalog', 'C:\ChatContent')
+-    if ($LifeCycle) { $clientArgs += '--mob-cycle' } elseif ($MarketServices) { $clientArgs += '--market-services' } elseif ($Pedlar) { $clientArgs += '--pedlar' } elseif ($Pharmacy) { $clientArgs += '--pharmacy' } elseif ($Repair) { $clientArgs += '--repair' } elseif ($Rejoin) { $clientArgs += '--rejoin' } elseif ($Market) { $clientArgs += '--market' } elseif ($Original) { $clientArgs += '--original' } elseif ($Death) { $clientArgs += '--death' } elseif ($AfterRestart) { $clientArgs += '--after-restart' }
++    if ($WideLabels) { $clientArgs += '--labels-wide' } elseif ($SmallLabels) { $clientArgs += '--labels-small' } elseif ($LifeCycle) { $clientArgs += '--mob-cycle' } elseif ($MarketServices) { $clientArgs += '--market-services' } elseif ($Pedlar) { $clientArgs += '--pedlar' } elseif ($Pharmacy) { $clientArgs += '--pharmacy' } elseif ($Repair) { $clientArgs += '--repair' } elseif ($Rejoin) { $clientArgs += '--rejoin' } elseif ($Market) { $clientArgs += '--market' } elseif ($Original) { $clientArgs += '--original' } elseif ($Death) { $clientArgs += '--death' } elseif ($AfterRestart) { $clientArgs += '--after-restart' }
+     $env:CCE_CHAT_FIXTURE_PASSWORD = $script:loginSecret
+     $old = $ErrorActionPreference
+     $ErrorActionPreference = 'Continue'
+@@ -375,6 +375,22 @@ INSERT INTO cq_family_attr (id,family_id,money,``rank``) VALUES (10000101,@fixtu
+     Report 'PASS sandbox-only account provisioning and ClanOfficer binding'
+     Stop-Database
+     Start-Database $true
++    $labelsOnly=$true
++    if ($labelsOnly) {
++    if ((Invoke-Sql "SELECT COUNT(*) FROM $schema.npcs WHERE (UID=423 AND ID=423 AND Map=1002 AND Flag=1 AND Mesh=2706) OR (UID=10050 AND ID=10050 AND Map=1002 AND Flag=29 AND Mesh=280)") -ne '2') { throw 'Unexpected label fixture' }
++    # Force overlapping models and distinct name targets in the disposable guest only.
++    $null=Invoke-Sql "UPDATE $schema.npcs SET X=410,Y=391 WHERE UID IN (423,10050)"
++    Start-ReviewedRealm
++    Invoke-ClientProbe -WideLabels
++    Stop-ReviewedRealm
++    Start-ReviewedRealm
++    Invoke-ClientProbe -SmallLabels
++    Stop-ReviewedRealm
++    if (@(Select-String -LiteralPath $runtimeLog -SimpleMatch -Pattern 'SESSION_CLEANUP_STEPS_PASS').Count -ne 2) { throw 'Unexpected lease cleanups' }
++    if (Select-String -LiteralPath $runtimeLog -Pattern 'NPC_SCRIPT_MISSING|LEGACY_SHOP_BUY|LEGACY_NPC_TRAVEL|CCE_PACKET_FAILURE|SESSION_CLEANUP_STEPS_FAIL|MySqlException' -Quiet) { throw 'Unexpected NPC activation' }
++    if ((Invoke-Sql "SELECT CONCAT_WS(' ',Map,X,Y,Money,Cp) FROM $schema.characters WHERE UID=10000101") -ne '1002 406 389 1250000 321') { throw 'Spurious movement or charge' }
++    Report 'PASS both viewports left position and balance unchanged'
++    } else {
+     # Map.Insert and the 601 body now affect both travel handoff and service publication.
+     $servicesOnly=$false
+     if (!$servicesOnly) {
+@@ -493,6 +509,7 @@ INSERT INTO cq_family_attr (id,family_id,money,``rank``) VALUES (10000101,@fixtu
+         Report 'PASS two owners charged only the existing Market fare. No booth or lottery debit.'
+     }
+     }
++    }
+ } catch {
+     $failure = $true
+     Report ('FAIL ' + (($_ | Out-String).TrimEnd()))
+diff --git a/ProbeProject/Program.cs b/ProbeProject/Program.cs
+index a9862399055df03fbc201dc9c500bebdaf54c679..3cb8ed749e0075dc63fd9e459831b40026a6c8cd 100644
+--- a/ProbeProject/Program.cs
++++ b/ProbeProject/Program.cs
+@@ -34,6 +34,8 @@ try
+         .Where(nic => nic.NetworkInterfaceType != NetworkInterfaceType.Loopback)
+         .SelectMany(nic => nic.GetIPProperties().UnicastAddresses)
+         .Any(a => a.Address.AddressFamily == AddressFamily.InterNetwork), "network-disabled guest");
++    bool labels=args.Length==3 && args[2] is "--labels-wide" or "--labels-small";
++    bool smallLabels=labels && args[2]=="--labels-small";
+     bool lifecycle = args.Length==3 && args[2]=="--mob-cycle";
+     bool marketServices = args.Length==3 && args[2]=="--market-services";
+     bool pedlar = args.Length==3 && args[2]=="--pedlar";
+@@ -42,7 +44,7 @@ try
+     bool repair = args.Length == 3 && args[2] == "--repair";
+     bool rejoin = args.Length == 3 && args[2] == "--rejoin";
+     bool market = args.Length == 3 && args[2] == "--market";
+-    int width=market||pharmacy?800:1024, height=market||pharmacy?600:768;
++    int width=market||pharmacy||smallLabels?800:1024, height=market||pharmacy||smallLabels?600:768;
+     string contentRoot = args[1];
+     var authority = LoginCatalogAuthority.LoadEmbedded() ?? throw new InvalidOperationException("Missing embedded authority");
+     var catalog = SignedLoginCatalog.Read(File.ReadAllBytes(Path.Combine(args[0], "realms.json")),
+@@ -97,7 +99,7 @@ try
+     await using var peerAttempts = new LoginAttemptCoordinator(contentRoot,content:content);
+     var peerHydration=new List<byte[]>();
+     OpenConquer.Networking.Game.Handshake.GameServerHandshakeSession? peerGame = null;
+-    if ((!restarted || originalScenario) && !market && !repair && !rejoin && !shop)
++    if ((!restarted || originalScenario) && !market && !repair && !rejoin && !shop && !labels)
+     {
+         peerScreen.Selection.ReplaceCatalog(catalog.View);
+         Check(peerScreen.Selection.SelectRegionSlot(catalog.View.Regions.ToList().FindIndex(r=>r.Id=="local")) &&
+@@ -276,7 +278,7 @@ try
+                 var pt=new PixelPoint(v.OffsetX+(int)((x+0.5)*v.ScaleX), v.HostHeight-v.OffsetY-(int)((v.LogicalHeight-y-0.5)*v.ScaleY)-1);
+                 client.HandlePointerMoved(pt);client.HandlePointerPressed(pt,jump:jump);client.HandlePointerReleased(pt);
+             }
+-            if(originalScenario || market || repair || rejoin || shop || marketServices || lifecycle)
++            if(originalScenario || market || repair || rejoin || shop || marketServices || lifecycle || labels)
+             {
+                 var scene=Read<OpenConquer.Rendering.World.WorldMapScene>("_scene");
+                 var remote=Read<WorldRemoteRolePresentation>("_remoteRolePresentation");
+@@ -292,6 +294,70 @@ try
+                     bw.Write(0);bw.Write(width*height*4);bw.Write(0);bw.Write(0);bw.Write(0);bw.Write(0);
+                     for(int i=0;i<rgba.Length;i+=4){bw.Write(rgba[i+2]);bw.Write(rgba[i+1]);bw.Write(rgba[i]);bw.Write((byte)255);}
+                 }
++                if(labels)
++                {
++                    if(frames<50)return;
++                    var view=Read<NpcInteractionView>("_npcView");
++                    List<(uint Id,int L,int T,int R,int B)> Regions(string field) =>
++                        (List<(uint,int,int,int,int)>)typeof(NpcInteractionView).GetField(field,System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)!.GetValue(view)!;
++                    var models=Regions("_models");
++                    var all=Regions("_labels");
++                    var names=all.Take(all.Count-models.Count).ToArray();
++                    if(phase==0 && names.Any(n=>n.Id==423) && names.Any(n=>n.Id==10050) && models.Any(n=>n.Id==423) && models.Any(n=>n.Id==10050))
++                    {
++                        var pair=names.Where(n=>n.Id is 423 or 10050).ToArray();
++                        Check(pair.Length==2 && names.All(n=>n.L>=0 && n.R<=width && n.T>=0 && n.B<=height-144),"every visible NPC name inside world bounds");
++                        Check(names.All(a=>names.All(b=>a.Id==b.Id || a.R<=b.L || b.R<=a.L || a.B<=b.T || b.B<=a.T)),"visible NPC name rectangles are disjoint");
++                        Check(pair.Any(n=>n.T<models.First(b=>b.Id==n.Id).T-15),"crowded names include a displaced label");
++                        renderer.BeginFrame();client.DrawFrame(renderer,window);var pix=Pixels();SaveBmp("Labels"+width+".bmp",pix);renderer.EndFrame();
++                        foreach(var n in pair)
++                        {
++                            int ink=0;
++                            for(int yy=n.T;yy<n.B;yy++)for(int xx=n.L;xx<n.R;xx++)
++                            {
++                                int index=(yy*width+xx)*4;
++                                if(pix[index]>210 && pix[index+1]>160 && pix[index+2]<125)ink++;
++                            }
++                            Console.WriteLine($"LABEL width={width} id={n.Id} bounds={n.L},{n.T},{n.R},{n.B} modelTop={models.First(b=>b.Id==n.Id).T} pixels={ink}");
++                            Check(ink>8,"actual yellow label pixels in final click region "+n.Id);
++                        }
++                        var target=pair.OrderBy(n=>n.T).First();
++                        int x=(target.L+target.R)/2;
++                        int gap=Enumerable.Range(target.B,Math.Max(0,models.First(m=>m.Id==target.Id).T-target.B))
++                            .FirstOrDefault(y=>!all.Any(n=>n.L<=x && x<n.R && n.T<=y && y<n.B));
++                        Check(gap>0 && !view.TryClick(state,Read<WorldFrameEgress>("_egress"),x,gap),"empty gap does not intercept the world");
++                        var travel=pair.Single(n=>n.Id==10050);
++                        Click((travel.L+travel.R)/2,(travel.T+travel.B)/2);phase=150;beganPanel=frames;
++                    }
++                    else if(phase==150 && state.NpcDialogReady)
++                    {
++                        Check(state.NpcDialog.Any(d=>d.Option==6 && d.Text.Contains("Market")) && !services.MerchantOpen,"Conductress label opened her own published menu");
++                        Click(522,18);phase=151;beganPanel=frames;
++                    }
++                    else if(phase==151 && !state.NpcDialogRequested && frames-beganPanel>10)
++                    {
++                        var vendor=names.Single(n=>n.Id==423);
++                        Click((vendor.L+vendor.R)/2,(vendor.T+vendor.B)/2);phase=152;beganPanel=frames;
++                    }
++                    else if(phase==152 && services.MerchantOpen)
++                    {
++                        Check(!state.NpcDialogRequested && services.VisibleIcons>0,"Pedlar label selects the shop on the same tile");
++                        Click(213,295);phase=153;beganPanel=frames;
++                    }
++                    else if(phase==153 && frames-beganPanel>10 && remote.TryGetDrawnBounds(1211,out var officer))
++                    {
++                        Click((int)((officer.Left+officer.Right)/2),(int)((officer.Top+officer.Bottom)/2));phase=154;beganPanel=frames;
++                    }
++                    else if(phase==154 && state.NpcDialogReady)
++                    {
++                        var selected=(uint)typeof(NpcInteractionView).GetField("_selected",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)!.GetValue(view)!;
++                        Check(selected==1211 && state.NpcDialog.Count>0,"independent ClanOfficer model click still reaches the role");
++                        Check(state.X==entry.X && state.Y==entry.Y && state.Silver==1250000 && !services.MerchantOpen,"no click-through on stacked labels or role");
++                        Click(522,18);phase=9;window.RequestClose();
++                    }
++                    if(frames-beganPanel>260)throw new TimeoutException($"label phase={phase} width={width} names={string.Join(",",names.Select(n=>n.Id))} dialog={state.NpcDialogReady} merchant={services.MerchantOpen}");
++                    return;
++                }
+                 if(lifecycle)
+                 {
+                     if(frames<45)return;

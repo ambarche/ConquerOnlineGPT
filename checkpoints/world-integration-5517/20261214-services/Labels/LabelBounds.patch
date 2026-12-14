@@ -1,0 +1,135 @@
+diff --git a/ProbeProject/VisualProbe.csproj b/ProbeProject/VisualProbe.csproj
+index ea0aff339ec6f11796be55298e64871dcfa206ff..157de989aaf012d6b271068fa797728be7ba8118 100644
+--- a/ProbeProject/VisualProbe.csproj
++++ b/ProbeProject/VisualProbe.csproj
+@@ -8,10 +8,10 @@
+     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+   </PropertyGroup>
+   <ItemGroup>
+-    <Reference Include="OpenConquer.Client"><HintPath>../../Candidate-Integrated5517-20261214B/OpenConquer.Client.dll</HintPath></Reference>
+-    <Reference Include="OpenConquer.Networking"><HintPath>../../Candidate-Integrated5517-20261214B/OpenConquer.Networking.dll</HintPath></Reference>
+-    <Reference Include="OpenConquer.Content"><HintPath>../../Candidate-Integrated5517-20261214B/OpenConquer.Content.dll</HintPath></Reference>
+-    <Reference Include="OpenConquer.Platform"><HintPath>../../Candidate-Integrated5517-20261214B/OpenConquer.Platform.dll</HintPath></Reference>
+-    <Reference Include="OpenConquer.Rendering"><HintPath>../../Candidate-Integrated5517-20261214B/OpenConquer.Rendering.dll</HintPath></Reference>
++    <Reference Include="OpenConquer.Client"><HintPath>../../Candidate-Integrated5517-20261214C/OpenConquer.Client.dll</HintPath></Reference>
++    <Reference Include="OpenConquer.Networking"><HintPath>../../Candidate-Integrated5517-20261214C/OpenConquer.Networking.dll</HintPath></Reference>
++    <Reference Include="OpenConquer.Content"><HintPath>../../Candidate-Integrated5517-20261214C/OpenConquer.Content.dll</HintPath></Reference>
++    <Reference Include="OpenConquer.Platform"><HintPath>../../Candidate-Integrated5517-20261214C/OpenConquer.Platform.dll</HintPath></Reference>
++    <Reference Include="OpenConquer.Rendering"><HintPath>../../Candidate-Integrated5517-20261214C/OpenConquer.Rendering.dll</HintPath></Reference>
+   </ItemGroup>
+ </Project>
+diff --git a/Source/src/OpenConquer.Client/UI/Hud/Rendering/WorldHudRuntime.cs b/Source/src/OpenConquer.Client/UI/Hud/Rendering/WorldHudRuntime.cs
+index fd30b8f6ae0c06c8d4211cdc890e3754f46efe82..8dbdb7552bfd71cc00497b076c2d89758bb50ed1 100644
+--- a/Source/src/OpenConquer.Client/UI/Hud/Rendering/WorldHudRuntime.cs
++++ b/Source/src/OpenConquer.Client/UI/Hud/Rendering/WorldHudRuntime.cs
+@@ -329,7 +329,7 @@ internal sealed class WorldHudRuntime : IDisposable
+         }
+     }
+ 
+-    internal int DrawWorldName(OpenGLRenderer renderer, string text, int x, int y, OpenConquer.Rendering.Sprites.SpriteColor color)
++    internal (int Left, int Top, int Right, int Bottom)? DrawWorldName(OpenGLRenderer renderer, string text, int x, int y, OpenConquer.Rendering.Sprites.SpriteColor color)
+     {
+         OpenConquer.Rendering.OpenGL.Text.OpenGLTextContext context = _resources.StatusHints.NormalTextContext;
+         OpenConquer.Rendering.OpenGL.Text.OpenGLTextLayout layout = context.LayoutUnicode(text);
+@@ -337,9 +337,11 @@ internal sealed class WorldHudRuntime : IDisposable
+         int height = layout.HeightPixels + 2;
+         if (width <= 0 || width > renderer.Viewport.LogicalWidth)
+         {
+-            return 0;
++            return null;
+         }
+         x = Math.Clamp(x - width / 2, 0, renderer.Viewport.LogicalWidth - width);
++        int left = Math.Max(0, x - 2);
++        int right = Math.Min(renderer.Viewport.LogicalWidth, x + width + 2);
+         int lowerBound = renderer.Viewport.LogicalHeight - 144;
+         // Resolve overlaps at integer glyph positions in draw priority order.
+         while (y >= 0 && y + height <= lowerBound)
+@@ -347,9 +349,9 @@ internal sealed class WorldHudRuntime : IDisposable
+             int next = y;
+             foreach ((int Left, int Top, int Right, int Bottom) rect in _worldLabels)
+             {
+-                if (x < rect.Right && x + width > rect.Left && y < rect.Bottom && y + height > rect.Top)
++                if (left < rect.Right && right > rect.Left && y < rect.Bottom + 1 && y + height + 1 > rect.Top)
+                 {
+-                    next = Math.Min(next, rect.Top - height);
++                    next = Math.Min(next, rect.Top - height - 1);
+                 }
+             }
+             if (next == y)
+@@ -360,14 +362,14 @@ internal sealed class WorldHudRuntime : IDisposable
+         }
+         if (y < 0 || y + height > lowerBound)
+         {
+-            return 0;
++            return null;
+         }
+-        _worldLabels.Add((x - 2, y, x + width + 2, y + height));
++        _worldLabels.Add((left, y, right, y + height));
+         OpenConquer.Rendering.Text.Rendering.NativeTextRenderOptions previous = _resources.StatusHints.NormalTextOptions;
+         OpenConquer.Rendering.Text.Rendering.NativeTextRenderOptions options = new OpenConquer.Rendering.Text.Rendering.NativeTextRenderOptions(previous.Style, color, previous.CornerColor,
+             previous.CornerOffsetXPixels, previous.CornerOffsetYPixels, OpenConquer.Rendering.Text.Rendering.NativeTextVertexColors.Solid(color));
+         context.Draw(renderer, layout, options, x, y);
+-        return layout.WidthPixels;
++        return (left, y, right, y + height);
+     }
+ 
+     // Actual server vitals only. Primitive bar geometry is an internal visual candidate,
+diff --git a/Source/src/OpenConquer.Client/World/NpcInteractionView.cs b/Source/src/OpenConquer.Client/World/NpcInteractionView.cs
+index c5a0f876879401ad2a1f7a64d06dfb16a19e4c51..eb0718063afff8d2b4b357329dbca186ffd6a8fd 100644
+--- a/Source/src/OpenConquer.Client/World/NpcInteractionView.cs
++++ b/Source/src/OpenConquer.Client/World/NpcInteractionView.cs
+@@ -13,6 +13,7 @@ internal sealed class NpcInteractionView(IClientContentSource content)
+ {
+     private NpcNameCatalog? _names;
+     private readonly List<(uint Entity, int Left, int Top, int Right, int Bottom)> _labels = [];
++    private readonly List<(uint Entity, int Left, int Top, int Right, int Bottom)> _models = [];
+     private readonly List<(byte Option, int Y)> _choices = [];
+     private int _panelX, _panelY, _panelWidth, _panelHeight;
+     private uint _selected;
+@@ -50,6 +51,7 @@ internal sealed class NpcInteractionView(IClientContentSource content)
+     {
+         _names ??= new NpcNameCatalog(content);
+         _labels.Clear();
++        _models.Clear();
+         foreach (GameNpcSpawn2030 npc in state.Npcs.Values.OrderBy(n => Math.Abs(state.X - n.X) + Math.Abs(state.Y - n.Y)).Take(64))
+         {
+             if (OriginalNpcVisual5517.IsCityGate(npc) || !scene.TryProjectGroundTile(npc.X, npc.Y, out int x, out int y) || y >= height - 144)
+@@ -58,20 +60,21 @@ internal sealed class NpcInteractionView(IClientContentSource content)
+             }
+ 
+             string name = Name(npc);
++            int center = x;
++            int top = y - 18;
+             if (remote?.TryGetDrawnBounds(npc.EntityId, out RoleScreenBounds bounds) == true)
+             {
+-                int center = (int)((bounds.Left + bounds.Right) / 2);
+-                int top = (int)bounds.Top - 15;
+-                int textWidth = name.Length == 0 ? 0 : hud.DrawWorldName(renderer, name, center, top, new SpriteColor(255, 216, 80, 255));
+-                _labels.Add((npc.EntityId, Math.Min((int)bounds.Left, center - textWidth / 2), top,
+-                    Math.Max((int)bounds.Right, center + textWidth / 2), (int)bounds.Bottom));
++                center = (int)((bounds.Left + bounds.Right) / 2);
++                top = (int)bounds.Top - 15;
++                _models.Add((npc.EntityId, (int)bounds.Left, (int)bounds.Top, (int)bounds.Right + 1, (int)bounds.Bottom + 1));
+             }
+-            else if (name.Length > 0)
++            if (name.Length > 0 && hud.DrawWorldName(renderer, name, center, top, new SpriteColor(255, 216, 80, 255)) is { } label)
+             {
+-                int textWidth = hud.DrawWorldName(renderer, name, x, y - 18, new SpriteColor(255, 216, 80, 255));
+-                _labels.Add((npc.EntityId, x - textWidth / 2 - 4, y - 20, x + textWidth / 2 + 4, y + 4));
++                _labels.Add((npc.EntityId, label.Left, label.Top, label.Right, label.Bottom));
+             }
+         }
++        // Labels are drawn over models. Hit them first and leave the gap above a model free.
++        _labels.AddRange(_models);
+     }
+ 
+     internal void DrawDialog(OpenGLRenderer renderer, WorldHudRuntime hud, WorldInboundState state, int width, int height)
+@@ -271,7 +274,7 @@ internal sealed class NpcInteractionView(IClientContentSource content)
+         }
+         foreach ((uint Entity, int Left, int Top, int Right, int Bottom) label in _labels)
+         {
+-            if (x < label.Left || x > label.Right || y < label.Top || y > label.Bottom)
++            if (x < label.Left || x >= label.Right || y < label.Top || y >= label.Bottom)
+             {
+                 continue;
+             }

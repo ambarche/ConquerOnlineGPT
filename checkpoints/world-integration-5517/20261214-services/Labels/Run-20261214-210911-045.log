@@ -1,0 +1,85 @@
+2026-12-14T20:09:21.8659677Z PASS sandbox has no non-loopback IPv4 addresses
+2026-12-14T20:09:25.2220381Z PASS corrected guest server and script input pins
+2026-12-14T20:09:25.2365576Z PASS guest readiness starts from fresh owner log
+2026-12-14T20:09:32.2387300Z PASS exact offline snapshot restored in sandbox
+2026-12-14T20:09:32.9246582Z PASS reviewed character schema adoption (Language, Donation)
+2026-12-14T20:09:33.3500245Z PASS isolated transactional Friend schema adoption
+2026-12-14T20:09:34.4258437Z PASS Family schema compatibility preflight
+2026-12-14T20:09:34.8801214Z PASS pre-adoption backup SHA256=DAB986820129082B9E2BFDD8567C97795BE738F1296FD8C649EEFC0C171DED80
+2026-12-14T20:09:36.1494767Z PASS adopted compatible InnoDB Family tables in albetros_recovery_task02_20261129
+2026-12-14T20:09:36.5600168Z PASS sandbox-only seeded Family roster
+2026-12-14T20:09:36.5600168Z PASS sandbox-only account provisioning and ClanOfficer binding
+2026-12-14T20:09:50.7729360Z PASS pinned launcher reports authenticated isolated database and PID-owned Game/Login listeners
+2026-12-14T20:09:52.5274895Z PASS network-disabled guest
+2026-12-14T20:09:52.8607181Z PASS signed realm selected
+2026-12-14T20:09:52.8607181Z PASS login opening completed
+2026-12-14T20:09:52.8607181Z PASS sandbox identity selected
+2026-12-14T20:09:52.9706264Z PASS actual login UI submits fixture
+2026-12-14T20:09:53.2231626Z CCE_LOGIN account_accepted
+2026-12-14T20:09:53.8437234Z CCE_LOGIN dh_complete
+2026-12-14T20:09:53.9544384Z CCE_LOGIN first_game_packet=2079 size=8
+2026-12-14T20:09:53.9544384Z CCE_LOGIN state_validated
+2026-12-14T20:09:53.9544384Z CCE_LOGIN history_candidate=2078 size=264
+2026-12-14T20:09:53.9544384Z CCE_LOGIN control_candidate=10017 size=32
+2026-12-14T20:09:53.9701539Z CCE_LOGIN control_candidate=10017 size=32
+2026-12-14T20:09:53.9701539Z CCE_LOGIN control_candidate=10017 size=32
+2026-12-14T20:09:53.9701539Z CCE_LOGIN control_candidate=10017 size=32
+2026-12-14T20:09:54.0019650Z CCE_LOGIN control_candidate=1004 size=55
+2026-12-14T20:09:54.0019650Z CCE_LOGIN hydration_frames=4
+2026-12-14T20:09:54.0019650Z CCE_LOGIN albetros_prelude_received
+2026-12-14T20:09:54.0019650Z CCE_LOGIN control=ExistingCharacter
+2026-12-14T20:09:54.0179116Z CCE_LOGIN character_received
+2026-12-14T20:09:54.0493363Z CCE_WORLD action=74
+2026-12-14T20:09:54.0493363Z CCE_WORLD map=1002 document=1002
+2026-12-14T20:09:54.0493363Z CCE_WORLD action=75
+2026-12-14T20:09:54.0815258Z CCE_WORLD action=96
+2026-12-14T20:09:54.1132071Z CCE_WORLD action=76
+2026-12-14T20:09:54.1132071Z CCE_WORLD action=96
+2026-12-14T20:09:54.1132071Z CCE_WORLD action=77
+2026-12-14T20:09:54.1290286Z CCE_WORLD action=78
+2026-12-14T20:09:54.1290286Z CCE_WORLD albetros_statistics_received
+2026-12-14T20:09:54.1290286Z CCE_WORLD admitted map=1002 x=406 y=389
+2026-12-14T20:09:54.1764830Z PASS authenticated world admitted
+2026-12-14T20:09:54.1764830Z PASS authenticated fixture in expected map
+2026-12-14T20:09:54.2243771Z PASS all original Family assets decoded
+2026-12-14T20:09:54.2243771Z PASS original NPC artwork decoded from embedded pinned assets
+2026-12-14T20:09:54.2243771Z PASS original GUI.ini and GUI800X600.ini geometry
+2026-12-14T20:09:54.2243771Z PASS action 21 explicitly refused; reference handler empty
+2026-12-14T20:09:55.7418494Z PASS real GL context initialized
+2026-12-14T20:09:55.9318292Z CCE_CHAT received channel=2000 length=79
+2026-12-14T20:09:55.9318292Z CCE_NPC spawn id=423 script=423 mesh=2706 x=410 y=391
+2026-12-14T20:09:55.9318292Z CCE_NPC spawn id=1061 script=1061 mesh=2620 x=409 y=392
+2026-12-14T20:09:55.9318292Z CCE_NPC spawn id=1211 script=1211 mesh=9351 x=406 y=390
+2026-12-14T20:09:55.9476191Z CCE_NPC spawn id=4610 script=4610 mesh=4150 x=422 y=396
+2026-12-14T20:09:55.9476191Z CCE_NPC spawn id=5533 script=5533 mesh=9450 x=406 y=390
+2026-12-14T20:09:55.9476191Z CCE_NPC spawn id=5600 script=5600 mesh=6327 x=388 y=386
+2026-12-14T20:09:55.9476191Z CCE_NPC spawn id=5601 script=5601 mesh=6330 x=388 y=383
+2026-12-14T20:09:55.9476191Z CCE_NPC spawn id=10002 script=10002 mesh=26 x=412 y=376
+2026-12-14T20:09:55.9476191Z CCE_NPC spawn id=10003 script=10003 mesh=150 x=398 y=392
+2026-12-14T20:09:55.9476191Z CCE_NPC spawn id=10050 script=10050 mesh=280 x=410 y=391
+2026-12-14T20:09:55.9476191Z CCE_CHAT received channel=2011 length=34
+2026-12-14T20:10:00.2669630Z PASS every visible NPC name inside world bounds
+2026-12-14T20:10:00.2669630Z PASS visible NPC name rectangles are disjoint
+2026-12-14T20:10:00.2669630Z PASS crowded names include a displaced label
+2026-12-14T20:10:00.3925551Z LABEL width=1024 id=423 bounds=555,328,595,342 modelTop=343 pixels=112
+2026-12-14T20:10:00.4055265Z PASS actual yellow label pixels in final click region 423
+2026-12-14T20:10:00.4055265Z LABEL width=1024 id=10050 bounds=538,313,611,327 modelTop=354 pixels=229
+2026-12-14T20:10:00.4055265Z PASS actual yellow label pixels in final click region 10050
+2026-12-14T20:10:00.4055265Z PASS empty gap does not intercept the world
+2026-12-14T20:10:00.7387499Z CCE_NPC dialog ready entries=9
+2026-12-14T20:10:00.7387499Z PASS Conductress label opened her own published menu
+2026-12-14T20:10:01.4052540Z GRAPHICAL FAIL System.InvalidOperationException: Pedlar label selects the shop on the same tile
+2026-12-14T20:10:01.4210830Z    at Program.<Main>$(String[] args)
+2026-12-14T20:10:01.4210830Z    at Program.<Main>$(String[] args)
+2026-12-14T20:10:01.4231072Z    at Program.<Main>$(String[] args)
+2026-12-14T20:10:01.4231072Z    at Program.<Main>$(String[] args)
+2026-12-14T20:10:01.6597315Z FAIL Authenticated chat probe exited 1.
+At C:\ChatInput\IntegratedGuest.ps1:238 char:36
++ ... ODE -ne 0) { throw "Authenticated chat probe exited $LASTEXITCODE." }
++                  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : OperationStopped: (Authenticated chat probe exited 1.:String) [], RuntimeException
+    + FullyQualifiedErrorId : Authenticated chat probe exited 1.
+2026-12-14T20:10:01.8166872Z Stop request: LOCAL_STOP_REQUESTED; check launcher log for GAME_GRACEFUL_STOP_CONFIRMED.
+2026-12-14T20:10:01.9232002Z Realm stop receipt: request=0 exited=True ownerCode=0 freshReceipts=1 listeners=0
+2026-12-14T20:10:01.9273145Z PASS reviewed realm graceful shutdown
+2026-12-14T20:10:04.0640162Z SANDBOX_EXIT=1

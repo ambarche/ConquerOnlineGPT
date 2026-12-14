@@ -1,0 +1,17 @@
+[
+  {
+    "path": "ProbeProject/VisualProbe.csproj",
+    "before": "c9cdfeb1cd2fda7df3dbcc8b155a93d21b5327120f09fe0d6f131b6e4852873e",
+    "after": "ef9e9e57fcd965db4253d513c15d8e5364b8a1b8fb2c926bd2b284e650917835"
+  },
+  {
+    "path": "Source/src/OpenConquer.Client/UI/Hud/Rendering/WorldHudRuntime.cs",
+    "before": "fc433578a51e8899614ea7b7c773f00034226a5bcccbaa239270f884b7d60689",
+    "after": "91c1b78bb4df543ffd7fd1501f7f82d56ba04a22b65f53962006e1217a2a4606"
+  },
+  {
+    "path": "Source/src/OpenConquer.Client/World/NpcInteractionView.cs",
+    "before": "e1f7eb466bd7f40a6b18bfede326c1c6c3772b50bb5103131ed9a3d91a31f990",
+    "after": "6c01526594a5848a211b87fd2c8932c5e3c14fab54dcc097a8b619176938fb81"
+  }
+]

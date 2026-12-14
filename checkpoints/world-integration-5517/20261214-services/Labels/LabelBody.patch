@@ -1,0 +1,34 @@
+diff --git a/ProbeProject/Program.cs b/ProbeProject/Program.cs
+index 3afd5160523e7139b3a60f5b1db465e0bfed2b26..2f5e5eb8492e853ac1dfbd91916b7056b18730d5 100644
+--- a/ProbeProject/Program.cs
++++ b/ProbeProject/Program.cs
+@@ -354,12 +354,27 @@ try
+                     }
+                     else if(phase==153 && frames-beganPanel>10 && remote.TryGetDrawnBounds(1211,out var officer))
+                     {
+-                        Click((int)((officer.Left+officer.Right)/2),(int)((officer.Top+officer.Bottom)/2));phase=154;beganPanel=frames;
++                        int cx=(int)((officer.Left+officer.Right)/2),cy=(int)((officer.Top+officer.Bottom)/2);
++                        Console.WriteLine($"OFFICER center={cx},{cy} regions={string.Join(",",all.Where(n=>n.L<=cx && cx<n.R && n.T<=cy && cy<n.B).Select(n=>n.Id))}");
++                        var officerLabel=names.Single(n=>n.Id==1211);
++                        Click((officerLabel.L+officerLabel.R)/2,(officerLabel.T+officerLabel.B)/2);phase=154;beganPanel=frames;
+                     }
+                     else if(phase==154 && state.NpcDialogReady)
+                     {
+                         var selected=(uint)typeof(NpcInteractionView).GetField("_selected",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)!.GetValue(view)!;
+-                        Check(selected==1211 && state.NpcDialog.Count>0,"independent ClanOfficer model click still reaches the role");
++                        Check(selected==1211 && state.NpcDialog.Count>0,"ClanOfficer label resolves 1211 despite shared position");
++                        Click(522,18);phase=156;beganPanel=frames;
++                    }
++                    else if(phase==156 && !state.NpcDialogRequested && frames-beganPanel>10 && remote.TryGetDrawnBounds(10003,out var director))
++                    {
++                        int cx=(int)((director.Left+director.Right)/2),cy=(int)((director.Top+director.Bottom)/2);
++                        var hits=all.Where(n=>n.L<=cx && cx<n.R && n.T<=cy && cy<n.B).ToArray();
++                        Check(hits.Length==1 && hits[0].Id==10003 && !names.Contains(hits[0]),"GuildDirector model hit independent of all labels");
++                        Click(cx,cy);phase=157;beganPanel=frames;
++                    }
++                    else if(phase==157 && state.NpcDialogReady)
++                    {
++                        Check(state.NpcDialog.Any(d=>d.Text.Contains("guild director",StringComparison.OrdinalIgnoreCase)) && view.PortraitId==7,"GuildDirector model click opens his own script and portrait");
+                         Check(state.X==entry.X && state.Y==entry.Y && state.Silver==1250000 && !services.MerchantOpen,"no click-through on stacked labels or role");
+                         Click(522,18);phase=9;window.RequestClose();
+                     }

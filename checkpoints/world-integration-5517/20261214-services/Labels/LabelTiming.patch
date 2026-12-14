@@ -1,0 +1,21 @@
+diff --git a/ProbeProject/Program.cs b/ProbeProject/Program.cs
+index 3cb8ed749e0075dc63fd9e459831b40026a6c8cd..3afd5160523e7139b3a60f5b1db465e0bfed2b26 100644
+--- a/ProbeProject/Program.cs
++++ b/ProbeProject/Program.cs
+@@ -341,7 +341,15 @@ try
+                     }
+                     else if(phase==152 && services.MerchantOpen)
+                     {
+-                        Check(!state.NpcDialogRequested && services.VisibleIcons>0,"Pedlar label selects the shop on the same tile");
++                        var owner=(uint)typeof(WorldServicesView).GetField("_merchant",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)!.GetValue(services)!;
++                        Console.WriteLine($"SHOP first frame owner={owner} icons={services.VisibleIcons} requested={state.NpcDialogRequested}");
++                        Check(owner==423 && !state.NpcDialogRequested,"Pedlar label selects the shop on the same tile");
++                        phase=155;beganPanel=frames;
++                    }
++                    else if(phase==155 && services.MerchantOpen && services.VisibleIcons>0)
++                    {
++                        Console.WriteLine($"SHOP visible after {frames-beganPanel} frames, icons={services.VisibleIcons}");
++                        Check(!state.NpcDialogRequested && services.VisibleIcons>0,"Pedlar icons loaded and dialogue focus cleared");
+                         Click(213,295);phase=153;beganPanel=frames;
+                     }
+                     else if(phase==153 && frames-beganPanel>10 && remote.TryGetDrawnBounds(1211,out var officer))
