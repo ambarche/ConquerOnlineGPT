@@ -1,0 +1,17 @@
+[
+  {
+    "path": "Server/Database.cs",
+    "before": "0f59fd57c0211b0c8c6ea3ffc7a14ccf560d43bca3ad6ffaf5ead34dcc3d75d8",
+    "after": "e8ec805bed742428367b7bc9f2c62db60d03406023cd779ead61daf7ac6c006a"
+  },
+  {
+    "path": "Server/Npc.cs",
+    "before": "817e6997cc75f28f2f547590dc36e40247c179e3cbb781e35f5c3d5e19e7b9fe",
+    "after": "51e93aaa7142e40dbf367de3222f2943ecc28ceabc3cd2d181655bef2293c059"
+  },
+  {
+    "path": "Server/Player.cs",
+    "before": "e2926a69cf71c154e2b511c7f7c488d7b42f19aa7f07c304c0a0701de0666a10",
+    "after": "d05a973e1f1eaeeff23af011c3a09cb1fb0fc4418a29b603cf1dfb6b3457e8af"
+  }
+]

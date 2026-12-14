@@ -5097,3 +5097,7 @@ Owner clarified that full original-source dependency integration applies to EVER
 ## 2026-12-14 - Combat presentation and HUD interaction
 - Candidate-Integrated5517-20261214, Run-20261214-011540-315, 74 + 28 + 18 + 15 checks, exit 0. Original actor attack and hit clips observed, four level brackets, HUD and NPC input isolation, 800x600 and 1024x768, equipment and portal restart regression. Final build clean.
 - checkpoints/world-integration-5517/20261214-repair/Combat includes corrected scripts, hash manifest, deltas and sandbox receipts. Four ambiguous action keys excluded. Armed animation, exact owner visuals and long-run lifecycle remain open. No host activation.
+
+## 2026-12-14 - Full reported Phoenix Market Phoenix Twin City trip
+- Run-20261214-012122-208, authenticated graphical 24 + 13, exit 0. Three map changes without reconnect, two paid links, free Market return, portal crossing. Equipment and final map readback passed after DB and realm restart. Build clean, signature catalog verified.
+- Free service and silver checks reuse the existing transaction. Logged historical InvalidOperationException stage remains [UNVERIFIED]. No forced currency reconciliation. Artifacts in checkpoints/world-integration-5517/20261214-repair/Travel. Host unchanged.

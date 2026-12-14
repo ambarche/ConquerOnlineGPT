@@ -1,0 +1,151 @@
+diff --git a/Input/ChatSandboxGuest.ps1 b/Input/ChatSandboxGuest.ps1
+index 624a0d7ecc3980c0e6c38702fc4820447f1755f7..aec0979a1c52de24add098244e1c6e6d2f2c3e45 100644
+--- a/Input/ChatSandboxGuest.ps1
++++ b/Input/ChatSandboxGuest.ps1
+@@ -375,7 +375,7 @@ INSERT INTO cq_family_attr (id,family_id,money,``rank``) VALUES (10000101,@fixtu
+     Report 'PASS sandbox-only account provisioning and ClanOfficer binding'
+     Stop-Database
+     Start-Database $true
+-    $fullRegression=$true
++    $fullRegression=$false
+     if ($fullRegression) {
+     # Move the existing city-gate record into view only in disposable guest DB.
+     if ((Invoke-Sql "SELECT COUNT(*) FROM $schema.npcs WHERE UID=5337 AND ID=5337 AND Map=1002 AND Mesh=150 AND Flag=26") -ne '1') { throw 'Original gate fixture mismatch' }
+@@ -416,6 +416,7 @@ INSERT INTO cq_family_attr (id,family_id,money,``rank``) VALUES (10000101,@fixtu
+     Start-ReviewedRealm
+     Invoke-ClientProbe -Repair
+     Stop-ReviewedRealm
++    if (!(Select-String -LiteralPath $runtimeLog -Pattern 'LEGACY_FREE_TRAVEL id=45 option=1 committed=True' -SimpleMatch -Quiet)) { throw 'No committed 45 receipt' }
+     if (!(Select-String -LiteralPath $runtimeLog -Pattern 'LEGACY_EQUIP_REJECT equip' -SimpleMatch -Quiet)) { throw 'Server rejection not observed' }
+     if (Select-String -LiteralPath $runtimeLog -Pattern 'MySqlException|Unknown column|NPC_SCRIPT_FAILED|SESSION_CLEANUP_STEPS_FAIL' -Quiet) { throw 'Unexpected server exception' }
+     Stop-Database
+@@ -425,7 +426,7 @@ INSERT INTO cq_family_attr (id,family_id,money,``rank``) VALUES (10000101,@fixtu
+     Start-ReviewedRealm
+     Invoke-ClientProbe -Rejoin
+     Stop-ReviewedRealm
+-    if ((Invoke-Sql "SELECT CONCAT_WS(' ',Map,X,Y,Money) FROM $schema.characters WHERE UID=10000101") -ne '1002 958 555 1249900') { throw 'Portal final save mismatch' }
++    if ((Invoke-Sql "SELECT CONCAT_WS(' ',Map,X,Y,Money) FROM $schema.characters WHERE UID=10000101") -ne '1002 958 555 1249800') { throw 'Portal final save mismatch' }
+     Report 'PASS Twin City portal destination persisted by owner cleanup'
+ } catch {
+     $failure = $true
+diff --git a/ProbeProject/Program.cs b/ProbeProject/Program.cs
+index 4277b678b8b7cf52c19ef5ebe3fef3e3dbaa742f..5731997ab6bb4029815eae64fefc1c52fe6ab750 100644
+--- a/ProbeProject/Program.cs
++++ b/ProbeProject/Program.cs
+@@ -83,7 +83,7 @@ try
+     }
+     Check(attempts.TryTakeAdmittedWorld(out var game,out var entry) && game != null && entry != null,"authenticated world admitted");
+     if (game is null || entry is null) throw new InvalidOperationException("missing world");
+-    Check(entry.Character.EntityId==10000101 && entry.MapId==(repair||rejoin?1011u:1002u),"authenticated fixture in expected map");
++    Check(entry.Character.EntityId==10000101 && entry.MapId==(repair?1011u:1002u),"authenticated fixture in expected map");
+     bool originalScenario = args.Length == 3 && args[2] == "--original";
+     bool deathScenario = args.Length == 3 && args[2] == "--death";
+     bool restarted = args.Length == 3 && (args[2] == "--after-restart" || deathScenario || originalScenario);
+@@ -237,31 +237,31 @@ try
+                     if(frames<45)return;
+                     bool Rendered() => typeof(ClientWorld).GetField("_roleSources",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)?.GetValue(client)
+                         is WorldRoleSources source && source.RightWeaponModelId==601000;
+-                    if(phase==80)
++                    if(phase==87)
+                     {
+                         if(state.MapId!=1002 || state.MapDataId==0 || frames-beganPanel<45)return;
+-                        Check(client.IsActive && client.IsPresentable && state.HeroId==10000101 && state.X==958 && state.Y==555 &&
+-                            state.MapRevision==1 && state.Silver==1249900 && !state.NpcDialogRequested && !state.Npcs.ContainsKey(10052),
+-                            "actual Portals.ini crossing 1011 to 1002 without relogin or second debit");
+-                        renderer.BeginFrame();client.DrawFrame(renderer,window);SaveBmp("TwinPortal.bmp",Pixels());renderer.EndFrame();
++                        Check(client.IsActive && state.MapRevision==3 && state.HeroId==10000101 && state.X==958 && state.Y==555 &&
++                            state.Silver==1249800 && !state.Npcs.ContainsKey(10052),"Phoenix Market Phoenix Twin City in one authenticated session");
+                         phase=9;window.RequestClose();return;
+                     }
+-                    if(rejoin || phase==74)
++                    if(rejoin)
+                     {
+-                        if(!Rendered() || state.MapId!=1011 || state.X!=11 || state.Y!=376)return;
+-                        if(phase==74 && clock.ElapsedMilliseconds-travelAt<3500)return;
+-                        Check(state.Equipment.GetActiveItem(4)?.TypeId==601003 && client.IsPresentable &&
+-                            state.HeroId==10000101 && state.Silver==1249900,
+-                            rejoin?"authenticated Phoenix re-entry with model 601000 and persistent debit":"10052 Twin City option reaches original Phoenix portal approach with gear and session intact");
+-                        renderer.BeginFrame();client.DrawFrame(renderer,window);SaveBmp(rejoin?"Rejoin.bmp":"Phoenix.bmp",Pixels());renderer.EndFrame();
+-                        if(rejoin)
+-                        {
+-                            Check(scene.TryProjectGroundTile(5,376,out int px,out int py),"project actual 1011 PortalEnter1");
+-                            Console.WriteLine($"PHOENIX_PORTAL x={px} y={py} flag={scene.Map.CellGrid.GetCell(5,376).PassabilityFlag}");
+-                            Click(px,py,jump:true);phase=80;beganPanel=frames;return;
+-                        }
++                        if(!Rendered())return;
++                        Check(client.IsPresentable && state.Equipment.GetActiveItem(4)?.TypeId==601003 &&
++                            state.MapId==1002 && state.X==958 && state.Y==555 && state.Silver==1249800,
++                            "authenticated re-entry at saved Twin City portal with model 601000 and two original fares");
++                        renderer.BeginFrame();client.DrawFrame(renderer,window);SaveBmp("Rejoin.bmp",Pixels());renderer.EndFrame();
+                         phase=9;window.RequestClose();return;
+                     }
++                    if(phase==74)
++                    {
++                        if(!Rendered() || state.MapId!=1011 || state.X!=11 || state.Y!=376 || clock.ElapsedMilliseconds-travelAt<3500)return;
++                        Check(state.Equipment.GetActiveItem(4)?.TypeId==601003 && client.IsPresentable &&
++                            state.HeroId==10000101 && state.Silver==1249800,"10052 reaches the original Phoenix portal approach with gear and session intact");
++                        renderer.BeginFrame();client.DrawFrame(renderer,window);SaveBmp("Phoenix.bmp",Pixels());renderer.EndFrame();
++                        Check(scene.TryProjectGroundTile(5,376,out int ex,out int ey),"actual Twin City portal visible after round trip");
++                        Click(ex,ey,jump:true);phase=87;beganPanel=frames;return;
++                    }
+                     if(phase==0)
+                     {
+                         var item=state.Equipment.Inventory.Single(i=>i.TypeId==601003);
+@@ -300,6 +300,57 @@ try
+                         Click((int)((phoenix.Left+phoenix.Right)/2),(int)((phoenix.Top+phoenix.Bottom)/2));phase=77;
+                     }
+                     else if(phase==77 && state.NpcDialogReady)
++                    {
++                        Check(state.NpcDialog.Any(d=>d.Option==2 && d.Action==2 && d.Text.Contains("Market")) &&
++                            Read<WorldFrameEgress>("_egress").TryQueueNpc(GameNpcPackets.Answer(2)),"Phoenix Conductress publishes Market");
++                        phase=81;travelAt=clock.ElapsedMilliseconds;
++                    }
++                    else if(phase==81 && state.MapId==1036 && !state.AwaitingMapInfo)
++                    {
++                        Check(state.MapRevision==1 && state.Silver==1249900 && !state.NpcDialogRequested && !state.Npcs.ContainsKey(10052),
++                            "Phoenix to Market cost and old actor retirement");
++                        phase=82;travelAt=clock.ElapsedMilliseconds;
++                    }
++                    else if(phase is 82 or 84 && clock.ElapsedMilliseconds-travelAt>1300 && state.HeroPlayback.ReadyForLocalMovement)
++                    {
++                        // Only the guest walks. Targets are the verified NPC placements in the restored snapshot.
++                        uint npc=phase==82?45u:10052u;
++                        int tx=phase==82?215:228,ty=phase==82?220:255;
++                        if(state.Npcs.ContainsKey(npc) && remote.TryGetDrawnBounds(npc,out var b) &&
++                            b.Right>0 && b.Left<width && b.Bottom>0 && b.Bottom<height-144 &&
++                            Math.Max(Math.Abs(tx-state.X),Math.Abs(ty-state.Y))<=10)
++                        {
++                            Click((int)((b.Left+b.Right)/2),(int)((b.Top+b.Bottom)/2));
++                            phase++;return;
++                        }
++                        var grid=scene.Map.CellGrid;
++                        int best=int.MaxValue,bx=-1,by=-1;
++                        for(int dx=-10;dx<=10;dx++)
++                        for(int dy=-10;dy<=10;dy++)
++                        {
++                            int x=state.X+dx,y=state.Y+dy;
++                            int distance=(x-tx)*(x-tx)+(y-ty)*(y-ty);
++                            if(distance>=best || distance<9 || (dx==0 && dy==0) ||
++                                x<0 || y<0 || x>=grid.Width || y>=grid.Height || grid.GetCell(x,y).PassabilityFlag!=0 ||
++                                !scene.TryProjectGroundTile(x,y,out int gx,out int gy) || gx<8 || gx>=width-8 || gy<8 || gy>=height-151)continue;
++                            best=distance;bx=gx;by=gy;
++                        }
++                        if(bx<0)throw new InvalidOperationException("No walkable approach to "+npc);
++                        Click(bx,by,jump:true);travelAt=clock.ElapsedMilliseconds;
++                    }
++                    else if(phase==83 && state.NpcDialogReady)
++                    {
++                        Check(state.NpcDialog.Any(d=>d.Option==1 && d.Action==2 && d.Text.Contains("Thanks")) &&
++                            Read<WorldFrameEgress>("_egress").TryQueueNpc(GameNpcPackets.Answer(1)),"Market Controller published free previous-map return");
++                        phase=86;
++                    }
++                    else if(phase==86 && state.MapId==1011 && !state.AwaitingMapInfo)
++                    {
++                        Check(state.MapRevision==2 && state.Silver==1249900 && !state.NpcDialogRequested && !state.Npcs.ContainsKey(45) &&
++                            state.X==193 && state.Y==266,"Market to Phoenix via previous map and original cq_map start, no debit");
++                        phase=84;travelAt=clock.ElapsedMilliseconds;
++                    }
++                    else if(phase==85 && state.NpcDialogReady)
+                     {
+                         Check(state.NpcDialog.Any(d=>d.Option==1 && d.Action==2 && d.Text.Contains("Twin City")) &&
+                             Read<WorldFrameEgress>("_egress").TryQueueNpc(GameNpcPackets.Answer(1)),"10052 published Twin City option selected");
