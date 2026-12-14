@@ -5089,3 +5089,7 @@ Owner clarified that full original-source dependency integration applies to EVER
 - Fixed item 1009 Dura and transactional slot movement, pinned local model 601000, reproduced Event 2304 in the 1011 grass and flower DDS decoder. Reused the original missing-linear-size path. Panel input routing changed, further HUD tests pending.
 - Run-20261214-010337-202 failed on DXT3. Run-20261214-010645-917 passed 18 + 13 graphical checks, exit 0. Invalid slot rejected, equip, unequip, re-equip, paid NPC 10052 option 1, item and currency persistence and relogin. Client, Game, loopback and probe build clean. Embedded resources 366. The actual portal crossing is separate.
 - Prior Run-20261213-005730-348 recovered with 68 + 28 checks. No authorization change or host activation. Owner QA remains open.
+
+## 2026-12-14 - Portal entry via existing Albetros route table
+- Run-20261214-011130-379 passed 18 + 15 authenticated graphical checks. The guest jumped to the actual 1011 entry, crossed to 1002 in-session, then persisted 958,555 with no extra deduction. Removed fallback to 400,400. Retained terminal session owner checks.
+- Build clean, embedded references 366, TLS catalog verified. Artifacts in checkpoints/world-integration-5517/20261214-repair/Portals. Additional routes and gameplay QA remain open. No host promotion.

@@ -1,0 +1,247 @@
+diff --git a/Input/ChatSandboxGuest.ps1 b/Input/ChatSandboxGuest.ps1
+index 8e2171ee91161ab0d4260ebab762290b69bfa672..51db180f7415431409ceee616b4e6b4047767882 100644
+--- a/Input/ChatSandboxGuest.ps1
++++ b/Input/ChatSandboxGuest.ps1
+@@ -425,6 +425,8 @@ INSERT INTO cq_family_attr (id,family_id,money,``rank``) VALUES (10000101,@fixtu
+     Start-ReviewedRealm
+     Invoke-ClientProbe -Rejoin
+     Stop-ReviewedRealm
++    if ((Invoke-Sql "SELECT CONCAT_WS(' ',Map,X,Y,Money) FROM $schema.characters WHERE UID=10000101") -ne '1002 958 555 1249900') { throw 'Portal final save mismatch' }
++    Report 'PASS Twin City portal destination persisted by owner cleanup'
+ } catch {
+     $failure = $true
+     Report ('FAIL ' + (($_ | Out-String).TrimEnd()))
+diff --git a/ProbeProject/Program.cs b/ProbeProject/Program.cs
+index 6a3ca7292e4ba87de673b57935561a11250b2385..d9a508ce4776fa983a4ae443cebb3110b21acce3 100644
+--- a/ProbeProject/Program.cs
++++ b/ProbeProject/Program.cs
+@@ -236,6 +236,15 @@ try
+                     if(frames<45)return;
+                     bool Rendered() => typeof(ClientWorld).GetField("_roleSources",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)?.GetValue(client)
+                         is WorldRoleSources source && source.RightWeaponModelId==601000;
++                    if(phase==80)
++                    {
++                        if(state.MapId!=1002 || state.MapDataId==0 || frames-beganPanel<45)return;
++                        Check(client.IsActive && client.IsPresentable && state.HeroId==10000101 && state.X==958 && state.Y==555 &&
++                            state.MapRevision==1 && state.Silver==1249900 && !state.NpcDialogRequested && !state.Npcs.ContainsKey(10052),
++                            "actual Portals.ini crossing 1011 to 1002 without relogin or second debit");
++                        renderer.BeginFrame();client.DrawFrame(renderer,window);SaveBmp("TwinPortal.bmp",Pixels());renderer.EndFrame();
++                        phase=9;window.RequestClose();return;
++                    }
+                     if(rejoin || phase==74)
+                     {
+                         if(!Rendered() || state.MapId!=1011 || state.X!=11 || state.Y!=376)return;
+@@ -244,6 +253,12 @@ try
+                             state.HeroId==10000101 && state.Silver==1249900,
+                             rejoin?"authenticated Phoenix re-entry with model 601000 and persistent debit":"10052 Twin City option reaches original Phoenix portal approach with gear and session intact");
+                         renderer.BeginFrame();client.DrawFrame(renderer,window);SaveBmp(rejoin?"Rejoin.bmp":"Phoenix.bmp",Pixels());renderer.EndFrame();
++                        if(rejoin)
++                        {
++                            Check(scene.TryProjectGroundTile(5,376,out int px,out int py),"project actual 1011 PortalEnter1");
++                            Console.WriteLine($"PHOENIX_PORTAL x={px} y={py} flag={scene.Map.CellGrid.GetCell(5,376).PassabilityFlag}");
++                            Click(px,py,jump:true);phase=80;beganPanel=frames;return;
++                        }
+                         phase=9;window.RequestClose();return;
+                     }
+                     if(phase==0)
+diff --git a/Server/GameServer.cs b/Server/GameServer.cs
+index 8c4e8e8095b34ba4e9e41b5ac5f40845ff87399b..1bd8bdc23747a2571bff0a66c899d42c3221b282 100644
+--- a/Server/GameServer.cs
++++ b/Server/GameServer.cs
+@@ -87,17 +87,23 @@ namespace Albetros.Game
+         }
+         private void ReceiveCore(IClientWrapper client, byte[] buffer)
+         {
++            var user = client as Player;
++            if (user == null || !user.CanAcceptSessionInput()) return;
+             try
+             {
+-                Player user = client as Player;
+-                if (user.Client.Connected)
+-                    user.Receive(buffer);
+-                else
+-                    OnError(client, new Exception("Client is not connected"));
++                if (buffer == null || buffer.Length == 0 || user.Client == null || !user.Client.Connected)
++                {
++                    user.Disconnect(user.FinishedLogin);
++                    return;
++                }
++                user.Receive(buffer);
+             }
+-            catch (Exception P)
++            catch (Exception error)
+             {
+-                var failed = client as Player; if (failed != null) failed.TraceHandshake("receive_error"); Console.WriteLine("GAME_HANDSHAKE phase=receive_exception type=" + P.GetType().Name); Console.WriteLine(P.ToString());// throw new Exception(P.ToString()); 
++                Console.WriteLine("GAME_HANDSHAKE phase=receive_exception type=" + error.GetType().Name);
++                Console.WriteLine(error.ToString());
++                // The existing owner fence and one-shot cleanup protect a later login.
++                user.Disconnect(user.FinishedLogin);
+             }
+         }
+         public override void OnError(IClientWrapper client, Exception e)
+diff --git a/Server/PacketHandler.cs b/Server/PacketHandler.cs
+index d03ad44e6626efd286890ee81a2d3d4f588dc594..c49b0f89faf18c49415eff806f3bfb2dbca74311 100644
+--- a/Server/PacketHandler.cs
++++ b/Server/PacketHandler.cs
+@@ -656,6 +656,36 @@ namespace Albetros.Game
+             user.NpcInputBox = "";
+         }
+ 
++        // Index entrances on first movement per map. Resolve destinations only with the
++        // existing Portal owner. No opposite routes inferred from PortalExit values.
++        private uint portalMap;
++        private readonly HashSet<string> portalEntrances = new HashSet<string>(StringComparer.Ordinal);
++        private bool TryLegacyPortal(ushort x, ushort y, bool arrival)
++        {
++            if (!user.IsLegacyFamilySession || !user.Alive || user.Map == null ||
++                user.Map.DynamicID != user.Map.ID || user.Trade != null || (user.Shop != null && user.Shop.Vending))
++                return false;
++            uint map = user.MapID;
++            if (arrival)
++            {
++                if (portalMap != map)
++                {
++                    string section = map.ToString();
++                    portalEntrances.Clear();
++                    short count = Kernel.Portals.ReadInt16(section, "Count", 0);
++                    for (int i = 0; i < count; i++)
++                        portalEntrances.Add(Kernel.Portals.ReadString(section, "PortalEnter" + i, "", 20));
++                    portalMap = map;
++                }
++                if (x != user.X || y != user.Y || !portalEntrances.Contains(map + " " + x + " " + y)) return false;
++            }
++            else if (Calculations.Movement.Distance(user.X, user.Y, x, y) > 5) return false;
++            uint destination;
++            ushort destX, destY;
++            if (!Handlers.Portal.FindPortal(map, x, y, out destination, out destX, out destY)) return false;
++            return user.TryEnterLegacyPortal(map, x, y, arrival, destination, destX, destY);
++        }
++
+         internal void LegacyMapDeparture()
+         {
+             if (user.UsesNative5987Game) return;
+@@ -3346,6 +3376,7 @@ namespace Albetros.Game
+                                     user.Direction = (byte)dir;
+                                     user.SendToScreen(receive, true);
+                                     if (user.UsesNative5987Game) user.TraceNativeMovement("walk_accepted", user.X, user.Y);
++                                    else if (TryLegacyPortal(user.X, user.Y, true)) return;
+                                     user.UpdateBroadcastSet();
+                                 }
+                                 else if (user.UsesNative5987Game) { CorrectNativePosition("walk_rejected_translation"); return; }
+@@ -3719,40 +3750,10 @@ namespace Albetros.Game
+                                         }
+                                     #endregion
+                                     #region Portal
+-                                    case DataAction.ChangeMap://portal                                  
+-                                        //credits hybrid: Project Manifesto
+-                                        {
+-                                            if (!user.ContainsFlag1(Effect1.Vortex)) 
+-                                            user.AttackPacket = null;
+-                                            bool Failed = true;
+-                                            if (user.Map != null)
+-                                            {
+-                                                if (Calculations.Movement.Distance(user.X, user.Y, receive.Data1Low, receive.Data1High) <= 5)
+-                                                {
+-                                                    uint DestMapID;
+-                                                    ushort DestX, DestY;
+-                                                    if (Handlers.Portal.FindPortal((uint)user.Map.ID, receive.Data1Low, receive.Data1High, out DestMapID, out  DestX, out  DestY))
+-                                                    {
+-                                                        if (Kernel.DmapHandler.Maps.ContainsKey((int)DestMapID))
+-                                                        {
+-                                                            if (Kernel.DmapHandler.Maps[(int)DestMapID].Check(DestX, DestY))
+-                                                                user.ChangeMap(DestX, DestY, DestMapID);
+-                                                            else
+-                                                                Console.WriteLine("ERROR: INVALID DMAP FOR X: " + DestX + " Y: " + DestY);
+-                                                            Failed = false;
+-                                                        }
+-                                                    }
+-                                                }
+-                                            }
+-                                            if (Failed)
+-                                            {
+-                                                Console.WriteLine("Unknown portal Map: " + user.Map.ID + " Start X: " + receive.Data1Low + " Y: " + receive.Data1High);
+-                                                user.ChangeMap(400, 400, 1002);
+-                                            }
+-                                            //TODO Previous map/x/y
+-
+-                                            break;
+-                                        }
++                                    case DataAction.ChangeMap:
++                                        if (receive.Id != user.UID || !TryLegacyPortal(receive.Data1Low, receive.Data1High, false))
++                                            Console.WriteLine("LEGACY_PORTAL_REJECT map=" + user.MapID);
++                                        break;
+                                     #endregion
+                                     #region QueryPlayer
+                                     case DataAction.QueryPlayer:
+@@ -3875,7 +3876,7 @@ namespace Albetros.Game
+                                             user.AttackPacket = null;
+                                             user.Action = ConquerAction.None;
+                                             user.SendToScreen(receive, true);
+-                                            user.UpdateBroadcastSet();
++                                            if (!TryLegacyPortal(user.X, user.Y, true)) user.UpdateBroadcastSet();
+                                             break;
+                                         }
+                                     #endregion
+diff --git a/Server/Player.cs b/Server/Player.cs
+index e306a45358f38434a9f880cde9ec40aeb3211598..50434325650de307db13b8fd375adcc9d1052239 100644
+--- a/Server/Player.cs
++++ b/Server/Player.cs
+@@ -4777,6 +4777,24 @@ namespace Albetros.Game
+                 }
+             return false;
+         }
++        internal bool TryEnterLegacyPortal(uint source, ushort entranceX, ushort entranceY, bool arrival,
++            uint map, ushort x, ushort y)
++        {
++            lock (persistenceGate)
++            {
++                if (!IsLegacyFamilySession || !CanAcceptSessionInput() || !Alive || Map == null ||
++                    MapID != source || Map.ID != source || Map.DynamicID != source || Trade != null ||
++                    (Shop != null && Shop.Vending) || !object.ReferenceEquals(Map.Search(UID), this) ||
++                    (arrival ? X != entranceX || Y != entranceY : Calculations.Movement.Distance(X,Y,entranceX,entranceY) > 5) ||
++                    !Kernel.CQMAP.ContainsKey(map) || !Kernel.DmapHandler.Maps.ContainsKey((int)map) ||
++                    !Kernel.DmapHandler.Maps[(int)map].Check(x, y)) return false;
++                bool entered = ChangeMapCore(x, y, map, false) && Map != null && MapID == map && X == x && Y == y &&
++                    object.ReferenceEquals(Map.Search(UID), this);
++                Console.WriteLine("LEGACY_PORTAL source={0} target={1} entered={2}", source, map, entered);
++                return entered;
++            }
++        }
++
+         public bool ChangeMap (ushort x, ushort y, uint map)
+         { return ChangeMapCore(x, y, map, false); }
+ 
+diff --git a/Source/src/OpenConquer.Rendering/World/WorldMapImageLoader.cs b/Source/src/OpenConquer.Rendering/World/WorldMapImageLoader.cs
+index eee0ad298f9ac7e99f7516bfd61d3015c401175e..aac4b1565fcb4e5d7124d1da4b09c0ddfd60c315 100644
+--- a/Source/src/OpenConquer.Rendering/World/WorldMapImageLoader.cs
++++ b/Source/src/OpenConquer.Rendering/World/WorldMapImageLoader.cs
+@@ -30,22 +30,18 @@ public sealed class WorldMapImageLoader : IAsyncDisposable
+     private static RgbaImage LoadMapFrame(IClientContentSource source, AniIndexSection animation, int index)
+     {
+         const ContentLookupMode mode = ContentLookupMode.LooseThenPackage;
+-        try
+-        {
+-            return AniFrameLoader.LoadWrappedFrame(source, animation, (uint)index, mode);
+-        }
+-        catch (InvalidDataException exception) when (index >= 0 && animation.FrameCount > 0)
++        if (index >= 0 && animation.FrameCount > 0)
+         {
+             string path = animation.FramePaths[index % animation.FrameCount];
+-            Console.Error.WriteLine(FormattableString.Invariant($"CCE_MAP_DECODE path={path} reason={exception.Message}"));
+-            if (!path.EndsWith(".dds", StringComparison.OrdinalIgnoreCase))
++            // Original map objects (including Phoenix grass and flowers) use the same
++            // DXT3 zero/absent LINEARSIZE form as retail hair. All other checks stay strict.
++            if (path.StartsWith("data/map/mapobj/", StringComparison.OrdinalIgnoreCase) &&
++                path.EndsWith(".dds", StringComparison.OrdinalIgnoreCase))
+             {
+-                throw;
++                return DdsImageLoader.Load(source, path, mode, allowLegacyMissingLinearSize: true);
+             }
+-            // Reuse the retail DXT3 exception for missing DDSD_LINEARSIZE with a zero field.
+-            // The same decoder still validates dimensions, exact block length and surface flags.
+-            return DdsImageLoader.Load(source, path, mode, allowLegacyMissingLinearSize: true);
+         }
++        return AniFrameLoader.LoadWrappedFrame(source, animation, (uint)index, mode);
+     }
+ 
+     internal WorldMapImageLoader(Func<AniIndexSection, int, RgbaImage> decode)

@@ -1,0 +1,32 @@
+[
+  {
+    "path": "Input/ChatSandboxGuest.ps1",
+    "before": "4544137ba7ca0b5058db04681fa1c69ba53fc86b503899d9898844ad94642c9e",
+    "after": "6cdee3e239641205ae9fa25c6d40721a7a27f8c387773afbf087cebc9efc71e0"
+  },
+  {
+    "path": "ProbeProject/Program.cs",
+    "before": "f2cbe955203cd816c5d17ac081cb0becbd753b9f6ab8d85e86d03a2f18af6c28",
+    "after": "566152fa08f9fb1424afed7c431b6c50c46ec5b9c2079d65dea4eae21df899d8"
+  },
+  {
+    "path": "Server/GameServer.cs",
+    "before": "c3c031b1947c1df3698195e555b1b943eb62aa9feea2bfe748b4a52f72c88f43",
+    "after": "c8e1d96302fcca0c7b2f56e3876476029be37df682db5cdb60273dee93639080"
+  },
+  {
+    "path": "Server/PacketHandler.cs",
+    "before": "3e8b20a4123927138d0a13813b0baef41962c06567420ab7080400809e81b1e6",
+    "after": "5c9e0973d3a31314f8c14197dfddabbb7786de23678af4024bda7d875609857d"
+  },
+  {
+    "path": "Server/Player.cs",
+    "before": "51533bbd56c5fc7795889fd91f85366a04986d172f23bb8f46ca5b5999d7f522",
+    "after": "a653c804aa34be8381f638ec93ae2a5cdcba5a93eba38e041cf1e46ff3ed66dc"
+  },
+  {
+    "path": "Source/src/OpenConquer.Rendering/World/WorldMapImageLoader.cs",
+    "before": "2d4c36710b27914f364a91b95956ca8b56546a3f4940f2736446535f228d6cec",
+    "after": "bea6644b386cb382bc5fe3f0023d60e90fafc96313beb7fe1419a873139146e4"
+  }
+]

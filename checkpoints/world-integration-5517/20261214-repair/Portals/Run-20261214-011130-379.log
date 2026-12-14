@@ -1,0 +1,141 @@
+2026-12-14T00:11:39.9473464Z PASS sandbox has no non-loopback IPv4 addresses
+2026-12-14T00:11:43.0938629Z PASS corrected guest server and script input pins
+2026-12-14T00:11:43.1097147Z PASS guest readiness starts from fresh owner log
+2026-12-14T00:11:49.9116016Z PASS exact offline snapshot restored in sandbox
+2026-12-14T00:11:50.5599638Z PASS reviewed character schema adoption (Language, Donation)
+2026-12-14T00:11:50.9550279Z PASS isolated transactional Friend schema adoption
+2026-12-14T00:11:51.9682499Z PASS Family schema compatibility preflight
+2026-12-14T00:11:52.3895669Z PASS pre-adoption backup SHA256=D3C9F51F3BD6B7C76698E0F951A6B2F6F49F8493B88DBCBFE6A75843816335BD
+2026-12-14T00:11:53.5818180Z PASS adopted compatible InnoDB Family tables in albetros_recovery_task02_20261129
+2026-12-14T00:11:53.9764788Z PASS sandbox-only seeded Family roster
+2026-12-14T00:11:53.9764788Z PASS sandbox-only account provisioning and ClanOfficer binding
+2026-12-14T00:11:58.7525577Z NPC_REFERENCE 174 174 1036 230 217 16 1086
+2026-12-14T00:11:58.7525577Z NPC_REFERENCE 423 423 1002 412 361 1 2706
+2026-12-14T00:11:58.7525577Z NPC_REFERENCE 923 923 1036 212 188 2 9230
+2026-12-14T00:11:58.7525577Z NPC_REFERENCE 10014 10014 1011 189 252 1 230
+2026-12-14T00:11:58.7525577Z NPC_REFERENCE 10052 10052 1011 228 255 29 287
+2026-12-14T00:12:08.8992083Z PASS pinned launcher reports authenticated isolated database and PID-owned Game/Login listeners
+2026-12-14T00:12:10.5207744Z PASS network-disabled guest
+2026-12-14T00:12:10.8014900Z PASS signed realm selected
+2026-12-14T00:12:10.8014900Z PASS login opening completed
+2026-12-14T00:12:10.8014900Z PASS sandbox identity selected
+2026-12-14T00:12:10.9131007Z PASS actual login UI submits fixture
+2026-12-14T00:12:11.1441023Z CCE_LOGIN account_accepted
+2026-12-14T00:12:11.5013983Z CCE_LOGIN dh_complete
+2026-12-14T00:12:11.6125296Z CCE_LOGIN first_game_packet=2079 size=8
+2026-12-14T00:12:11.6125296Z CCE_LOGIN state_validated
+2026-12-14T00:12:11.6125296Z CCE_LOGIN history_candidate=2078 size=264
+2026-12-14T00:12:11.6125296Z CCE_LOGIN control_candidate=10017 size=32
+2026-12-14T00:12:11.6125296Z CCE_LOGIN control_candidate=10017 size=32
+2026-12-14T00:12:11.6284061Z CCE_LOGIN control_candidate=10017 size=32
+2026-12-14T00:12:11.6284061Z CCE_LOGIN control_candidate=10017 size=32
+2026-12-14T00:12:11.6602433Z CCE_LOGIN control_candidate=1004 size=55
+2026-12-14T00:12:11.6602433Z CCE_LOGIN hydration_frames=4
+2026-12-14T00:12:11.6602433Z CCE_LOGIN albetros_prelude_received
+2026-12-14T00:12:11.6602433Z CCE_LOGIN control=ExistingCharacter
+2026-12-14T00:12:11.6910605Z CCE_LOGIN character_received
+2026-12-14T00:12:11.6910605Z CCE_WORLD action=74
+2026-12-14T00:12:11.7065223Z CCE_WORLD map=1011 document=1011
+2026-12-14T00:12:11.7065223Z CCE_WORLD action=75
+2026-12-14T00:12:11.7385668Z CCE_WORLD action=96
+2026-12-14T00:12:11.7703916Z CCE_WORLD action=76
+2026-12-14T00:12:11.7703916Z CCE_WORLD action=96
+2026-12-14T00:12:11.7703916Z CCE_WORLD action=77
+2026-12-14T00:12:11.7703916Z CCE_WORLD action=78
+2026-12-14T00:12:11.7703916Z CCE_WORLD albetros_statistics_received
+2026-12-14T00:12:11.7703916Z CCE_WORLD admitted map=1011 x=225 y=260
+2026-12-14T00:12:11.8339231Z PASS authenticated world admitted
+2026-12-14T00:12:11.8339231Z PASS authenticated fixture in expected map
+2026-12-14T00:12:11.8659074Z PASS all original Family assets decoded
+2026-12-14T00:12:11.8659074Z PASS original NPC artwork decoded from embedded pinned assets
+2026-12-14T00:12:11.8659074Z PASS original GUI.ini and GUI800X600.ini geometry
+2026-12-14T00:12:11.8817444Z PASS action 21 explicitly refused; reference handler empty
+2026-12-14T00:12:13.0384208Z PASS real GL context initialized
+2026-12-14T00:12:13.1441320Z CCE_NPC spawn id=2002 script=2002 mesh=1757 x=227 y=257
+2026-12-14T00:12:13.1488835Z CCE_NPC spawn id=5344 script=5344 mesh=150 x=237 y=259
+2026-12-14T00:12:13.1488835Z CCE_NPC spawn id=5345 script=5345 mesh=150 x=237 y=244
+2026-12-14T00:12:13.1488835Z CCE_NPC spawn id=10012 script=10012 mesh=210 x=227 y=246
+2026-12-14T00:12:13.1488835Z CCE_NPC spawn id=10052 script=10052 mesh=287 x=228 y=255
+2026-12-14T00:12:13.1488835Z CCE_NPC spawn id=101891 script=10028 mesh=7920 x=209 y=255
+2026-12-14T00:12:13.1488835Z CCE_NPC spawn id=101893 script=10029 mesh=7930 x=213 y=256
+2026-12-14T00:12:13.1488835Z CCE_CHAT received channel=2000 length=79
+2026-12-14T00:12:13.1488835Z CCE_NPC spawn id=2002 script=2002 mesh=1757 x=227 y=257
+2026-12-14T00:12:13.1488835Z CCE_NPC spawn id=5344 script=5344 mesh=150 x=237 y=259
+2026-12-14T00:12:13.1488835Z CCE_NPC spawn id=5345 script=5345 mesh=150 x=237 y=244
+2026-12-14T00:12:13.1488835Z CCE_NPC spawn id=10012 script=10012 mesh=210 x=227 y=246
+2026-12-14T00:12:13.1488835Z CCE_NPC spawn id=10052 script=10052 mesh=287 x=228 y=255
+2026-12-14T00:12:13.1488835Z CCE_NPC spawn id=101891 script=10028 mesh=7920 x=209 y=255
+2026-12-14T00:12:13.1488835Z CCE_NPC spawn id=101893 script=10029 mesh=7930 x=213 y=256
+2026-12-14T00:12:13.1488835Z CCE_CHAT received channel=2011 length=34
+2026-12-14T00:12:16.8539752Z PASS invalid equipment slot request submitted to server
+2026-12-14T00:12:17.7912714Z PASS wrong equipment slot leaves bag intact
+2026-12-14T00:12:17.7912714Z CCE_ITEM request action=4 id=3 slot=4
+2026-12-14T00:12:17.8847145Z CCE_CHAT received channel=2011 length=33
+2026-12-14T00:12:17.9320372Z PASS 1009 inventory to right slot and retail model 601000 prepared
+2026-12-14T00:12:17.9797418Z CCE_ITEM request action=6 id=3 slot=4
+2026-12-14T00:12:18.1222783Z PASS 1009 unequip returns the same item
+2026-12-14T00:12:18.1699206Z CCE_ITEM request action=4 id=3 slot=4
+2026-12-14T00:12:18.6939186Z CCE_NPC dialog ready entries=5
+2026-12-14T00:12:18.6939186Z PASS 10052 published Twin City option selected
+2026-12-14T00:12:22.2122667Z PASS 10052 Twin City option reaches original Phoenix portal approach with gear and session intact
+2026-12-14T00:12:22.3627344Z PASS authenticated graphical scenario completed
+2026-12-14T00:12:22.3627344Z NPC VISUAL GRAPHICAL TOTAL 18 PASS
+2026-12-14T00:12:22.6751874Z Stop request: LOCAL_STOP_REQUESTED; check launcher log for GAME_GRACEFUL_STOP_CONFIRMED.
+2026-12-14T00:12:22.7490826Z Realm stop receipt: request=0 exited=True ownerCode=0 freshReceipts=1 listeners=0
+2026-12-14T00:12:22.7648973Z PASS reviewed realm graceful shutdown
+2026-12-14T00:12:28.0644330Z PASS equipment ownership position UID Dura MaxDura verified after database restart
+2026-12-14T00:12:35.1632592Z PASS pinned launcher reports authenticated isolated database and PID-owned Game/Login listeners
+2026-12-14T00:12:36.1604232Z PASS network-disabled guest
+2026-12-14T00:12:36.3956573Z PASS signed realm selected
+2026-12-14T00:12:36.3956573Z PASS login opening completed
+2026-12-14T00:12:36.3956573Z PASS sandbox identity selected
+2026-12-14T00:12:36.4745298Z PASS actual login UI submits fixture
+2026-12-14T00:12:36.6645455Z CCE_LOGIN account_accepted
+2026-12-14T00:12:36.9817244Z CCE_LOGIN dh_complete
+2026-12-14T00:12:37.0957006Z CCE_LOGIN first_game_packet=2079 size=8
+2026-12-14T00:12:37.0957006Z CCE_LOGIN state_validated
+2026-12-14T00:12:37.0977067Z CCE_LOGIN history_candidate=2078 size=264
+2026-12-14T00:12:37.1017513Z CCE_LOGIN control_candidate=10017 size=32
+2026-12-14T00:12:37.1037772Z CCE_LOGIN control_candidate=10017 size=32
+2026-12-14T00:12:37.1037772Z CCE_LOGIN control_candidate=10017 size=32
+2026-12-14T00:12:37.1075596Z CCE_LOGIN control_candidate=10017 size=32
+2026-12-14T00:12:37.1384124Z CCE_LOGIN control_candidate=1004 size=55
+2026-12-14T00:12:37.1384124Z CCE_LOGIN hydration_frames=4
+2026-12-14T00:12:37.1384124Z CCE_LOGIN albetros_prelude_received
+2026-12-14T00:12:37.1384124Z CCE_LOGIN control=ExistingCharacter
+2026-12-14T00:12:37.1679944Z CCE_LOGIN character_received
+2026-12-14T00:12:37.1752154Z CCE_WORLD action=74
+2026-12-14T00:12:37.1752154Z CCE_WORLD map=1011 document=1011
+2026-12-14T00:12:37.1752154Z CCE_WORLD action=75
+2026-12-14T00:12:37.2065259Z CCE_WORLD action=96
+2026-12-14T00:12:37.2489885Z CCE_WORLD action=76
+2026-12-14T00:12:37.2489885Z CCE_WORLD action=96
+2026-12-14T00:12:37.2489885Z CCE_WORLD action=77
+2026-12-14T00:12:37.2489885Z CCE_WORLD action=78
+2026-12-14T00:12:37.2489885Z CCE_WORLD albetros_statistics_received
+2026-12-14T00:12:37.2489885Z CCE_WORLD admitted map=1011 x=11 y=376
+2026-12-14T00:12:37.2963331Z PASS authenticated world admitted
+2026-12-14T00:12:37.2963331Z PASS authenticated fixture in expected map
+2026-12-14T00:12:37.3439306Z PASS all original Family assets decoded
+2026-12-14T00:12:37.3439306Z PASS original NPC artwork decoded from embedded pinned assets
+2026-12-14T00:12:37.3439306Z PASS original GUI.ini and GUI800X600.ini geometry
+2026-12-14T00:12:37.3439306Z PASS action 21 explicitly refused; reference handler empty
+2026-12-14T00:12:38.3547302Z PASS real GL context initialized
+2026-12-14T00:12:38.4656428Z CCE_CHAT received channel=2000 length=79
+2026-12-14T00:12:38.4656428Z CCE_CHAT received channel=2011 length=34
+2026-12-14T00:12:41.6252078Z PASS authenticated Phoenix re-entry with model 601000 and persistent debit
+2026-12-14T00:12:41.7502632Z PASS project actual 1011 PortalEnter1
+2026-12-14T00:12:41.7502632Z PHOENIX_PORTAL x=160 y=96 flag=0
+2026-12-14T00:12:41.7502632Z CCE_JUMP input target=5,376 action=0 tick=3969
+2026-12-14T00:12:41.7502632Z CCE_JUMP buffer_end reason=dispatched target=5,376 age=137 lifetime=500 tick=4106
+2026-12-14T00:12:41.7502632Z CCE_JUMP request from=11,376 to=5,376 tick=4106
+2026-12-14T00:12:41.7972251Z CCE_WALK server_position=5,376 tick=4142
+2026-12-14T00:12:41.8003428Z CCE_WORLD transition map=1002 document=1002 x=958 y=555
+2026-12-14T00:12:45.2123979Z PASS actual Portals.ini crossing 1011 to 1002 without relogin or second debit
+2026-12-14T00:12:45.3554821Z PASS authenticated graphical scenario completed
+2026-12-14T00:12:45.3554821Z NPC VISUAL GRAPHICAL TOTAL 15 PASS
+2026-12-14T00:12:45.6231614Z Stop request: LOCAL_STOP_REQUESTED; check launcher log for GAME_GRACEFUL_STOP_CONFIRMED.
+2026-12-14T00:12:45.7224371Z Realm stop receipt: request=0 exited=True ownerCode=0 freshReceipts=1 listeners=0
+2026-12-14T00:12:45.7224371Z PASS reviewed realm graceful shutdown
+2026-12-14T00:12:45.8446238Z PASS Twin City portal destination persisted by owner cleanup
+2026-12-14T00:12:47.9624396Z SANDBOX_EXIT=0
