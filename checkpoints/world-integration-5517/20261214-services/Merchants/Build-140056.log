@@ -1,0 +1,29 @@
+QUALIFIED_ACTION_KEYS=452
+UNVERIFIED_CONFLICTS=222000320,224000320,233000320,233000401
+ROLE_MOTION_SHA256=9F937EF9BFF50486F55FDB692992D68E95EA5B37ABEA3560BBF164B0E8D67EF1
+MERCHANT_ROWS=42 SHA256=06E4718DA315ED128B45B9341CEB4CA1C40392DEB2551F1E93537A539F0C1583 ZERO=0
+  OpenConquer.Networking -> D:\CQ GPT\OpenConquerClient-Evaluation-cd02479\WORLD-INTEGRATION-5517\Source\src\OpenConquer.Networking\bin\Release\net10.0\OpenConquer.Networking.dll
+  OpenConquer.Platform -> D:\CQ GPT\OpenConquerClient-Evaluation-cd02479\WORLD-INTEGRATION-5517\Source\src\OpenConquer.Platform\bin\Release\net10.0\OpenConquer.Platform.dll
+  OpenConquer.Content -> D:\CQ GPT\OpenConquerClient-Evaluation-cd02479\WORLD-INTEGRATION-5517\Source\src\OpenConquer.Content\bin\Release\net10.0\OpenConquer.Content.dll
+  OpenConquer.Rendering -> D:\CQ GPT\OpenConquerClient-Evaluation-cd02479\WORLD-INTEGRATION-5517\Source\src\OpenConquer.Rendering\bin\Release\net10.0\OpenConquer.Rendering.dll
+  OpenConquer.Client -> D:\CQ GPT\OpenConquerClient-Evaluation-cd02479\WORLD-INTEGRATION-5517\Source\src\OpenConquer.Client\bin\Release\net10.0\OpenConquer.Client.dll
+
+Build succeeded.
+    0 Warning(s)
+    0 Error(s)
+
+Time Elapsed 00:00:06.36
+CLIENT_EXIT=0
+Microsoft (R) Visual C# Compiler version 5.9.0-1.26523.112 (5a2162bea6845eabc1fc721624a43568c65db3b1)
+Copyright (C) Microsoft Corporation. All rights reserved.
+
+GAME_EXIT=0
+Microsoft (R) Visual C# Compiler version 5.9.0-1.26523.112 (5a2162bea6845eabc1fc721624a43568c65db3b1)
+Copyright (C) Microsoft Corporation. All rights reserved.
+
+LAUNCHER_EXIT=0
+EMBEDDED_RESOURCES_PASS=368
+B00EE64F7DB9F259041087008849967088D6D138F69C82018C2677C6B4C4FB35 D:\CQ GPT\OpenConquerClient-Evaluation-cd02479\WORLD-INTEGRATION-5517\Source\src\OpenConquer.Client\bin\Release\net10.0\OpenConquer.Client.dll
+5C8A83CDA57AE9F6F02B5F4C761F3A03537EA01E3FAE73B1F990B5058923C398 D:\CQ GPT\OpenConquerClient-Evaluation-cd02479\WORLD-INTEGRATION-5517\Source\src\OpenConquer.Networking\bin\Release\net10.0\OpenConquer.Networking.dll
+9FB49D078EC2BEE3E3AB59EB93719A032EBF19D21E52251BEFF1C102D2C1771D D:\CQ GPT\OpenConquerClient-Evaluation-cd02479\WORLD-INTEGRATION-5517\Integrated5517-20261214B\Server\Albetros.Game.exe
+5CDBD1AEAB4DF9F4DB6EF1141CD6B0F77FA889D5F0436F8F5BE0332D9BB0C644 D:\CQ GPT\OpenConquerClient-Evaluation-cd02479\WORLD-INTEGRATION-5517\Integrated5517-20261214B\Server\StartAlbetros.Loopback5517.exe

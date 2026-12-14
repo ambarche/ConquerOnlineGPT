@@ -1,0 +1,22 @@
+[
+  {
+    "path": "Input/ChatSandboxGuest.ps1",
+    "before": "4ca7062756cc84d642196485e44f0473284bd6cbb9aaa94d700fa4eefde5fb8c",
+    "after": "5f0e3f9ba3d3ca02abca4e0458bb882af56e65a9607d361f23fd7a8501fc3dd9"
+  },
+  {
+    "path": "ProbeProject/Program.cs",
+    "before": "a0b1d099c395a46c4f0daf71d5d1ce59ed4be7733ad473b97e66ef51ebf7782e",
+    "after": "9fdead6904fde5f4d3ffc8b99a8d7e2cdf334eabb3be2b0829fb95cccb2558af"
+  },
+  {
+    "path": "Source/src/OpenConquer.Client/World/WorldInboundState.cs",
+    "before": "2e3ba41e28257b8febc1a7508291516d79a0f3ccd71342879a19babd3929268b",
+    "after": "4db1317650446d732804c566c6c317e82ddcb962c4e1ad3bacb88824830bb5d0"
+  },
+  {
+    "path": "Source/src/OpenConquer.Client/World/WorldServicesView.cs",
+    "before": "424e7a55752c529d10dc81e52be0991447774c70f6057447bc56c9c2861e037f",
+    "after": "371debfb97458ec6e9d10ead163f9de5050ce4a931ec2d98183f90a7d4ac8195"
+  }
+]

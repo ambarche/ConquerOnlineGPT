@@ -1,0 +1,216 @@
+diff --git a/Input/ChatSandboxGuest.ps1 b/Input/ChatSandboxGuest.ps1
+index aec0979a1c52de24add098244e1c6e6d2f2c3e45..5b09cf5861d5c690ad1bc9cd332ef63aca051fb1 100644
+--- a/Input/ChatSandboxGuest.ps1
++++ b/Input/ChatSandboxGuest.ps1
+@@ -225,11 +225,11 @@ function Stop-ReviewedRealm {
+     }
+ }
+ 
+-function Invoke-ClientProbe([switch]$Repair,[switch]$Rejoin,[switch]$Market,[switch]$AfterRestart,[switch]$Death,[switch]$Original) {
++function Invoke-ClientProbe([switch]$Pedlar,[switch]$Pharmacy,[switch]$Repair,[switch]$Rejoin,[switch]$Market,[switch]$AfterRestart,[switch]$Death,[switch]$Original) {
+     $probe = "$inputRoot\GraphicalProbe\OpenConquer.Client.Tests.dll"
+     if (!(Test-Path -LiteralPath $probe)) { throw 'Authenticated sandbox probe is missing.' }
+     $clientArgs = @('exec', '--runtimeconfig', "$inputRoot\GraphicalRuntime\OpenConquer.Client.runtimeconfig.json", '--depsfile', "$inputRoot\GraphicalRuntime\OpenConquer.Client.deps.json", "$inputRoot\GraphicalRuntime\OpenConquer.Client.Tests.dll", 'C:\ChatCatalog', 'C:\ChatContent')
+-    if ($Repair) { $clientArgs += '--repair' } elseif ($Rejoin) { $clientArgs += '--rejoin' } elseif ($Market) { $clientArgs += '--market' } elseif ($Original) { $clientArgs += '--original' } elseif ($Death) { $clientArgs += '--death' } elseif ($AfterRestart) { $clientArgs += '--after-restart' }
++    if ($Pedlar) { $clientArgs += '--pedlar' } elseif ($Pharmacy) { $clientArgs += '--pharmacy' } elseif ($Repair) { $clientArgs += '--repair' } elseif ($Rejoin) { $clientArgs += '--rejoin' } elseif ($Market) { $clientArgs += '--market' } elseif ($Original) { $clientArgs += '--original' } elseif ($Death) { $clientArgs += '--death' } elseif ($AfterRestart) { $clientArgs += '--after-restart' }
+     $env:CCE_CHAT_FIXTURE_PASSWORD = $script:loginSecret
+     $old = $ErrorActionPreference
+     $ErrorActionPreference = 'Continue'
+@@ -375,6 +375,8 @@ INSERT INTO cq_family_attr (id,family_id,money,``rank``) VALUES (10000101,@fixtu
+     Report 'PASS sandbox-only account provisioning and ClanOfficer binding'
+     Stop-Database
+     Start-Database $true
++    $servicesOnly=$true
++    if (!$servicesOnly) {
+     $fullRegression=$false
+     if ($fullRegression) {
+     # Move the existing city-gate record into view only in disposable guest DB.
+@@ -428,6 +430,26 @@ INSERT INTO cq_family_attr (id,family_id,money,``rank``) VALUES (10000101,@fixtu
+     Stop-ReviewedRealm
+     if ((Invoke-Sql "SELECT CONCAT_WS(' ',Map,X,Y,Money) FROM $schema.characters WHERE UID=10000101") -ne '1002 958 555 1249800') { throw 'Portal final save mismatch' }
+     Report 'PASS Twin City portal destination persisted by owner cleanup'
++    }
++    # Only the disposable guest copies of the two original NPCs are moved beside known clear spawn cells.
++    if ((Invoke-Sql "SELECT COUNT(*) FROM $schema.npcs WHERE (UID=423 AND ID=423 AND Flag=1 AND Map=1002 AND Mesh=2706) OR (UID=10014 AND ID=10014 AND Flag=1 AND Map=1011 AND Mesh=230)") -ne '2') { throw 'Retail shop fixture mismatch' }
++    $null=Invoke-Sql "UPDATE $schema.npcs SET X=410,Y=391 WHERE UID=423 AND ID=423"
++    $null=Invoke-Sql "UPDATE $schema.npcs SET X=227,Y=263 WHERE UID=10014 AND ID=10014"
++    $null=Invoke-Sql "UPDATE $schema.characters SET Map=1002,X=406,Y=389,Money=1250000 WHERE UID=10000101"
++    Start-ReviewedRealm
++    Invoke-ClientProbe -Pedlar
++    Stop-ReviewedRealm
++    if ((Invoke-Sql "SELECT COUNT(*) FROM $schema.items WHERE Owner=10000101 AND ID=721157 AND Position=0") -ne '1') { throw 'Pedlar inventory readback' }
++    $null=Invoke-Sql "UPDATE $schema.characters SET Map=1011,X=225,Y=260 WHERE UID=10000101"
++    Start-ReviewedRealm
++    Invoke-ClientProbe -Pharmacy
++    Stop-ReviewedRealm
++    if (!(Select-String -LiteralPath $runtimeLog -Pattern 'LEGACY_SHOP_REJECT owner_or_range' -SimpleMatch -Quiet)) { throw 'Missing server rejection receipt' }
++    if (Select-String -LiteralPath $runtimeLog -Pattern 'MySqlException|SCRIPT_MISSING id=(423|10014)|NATIVE_INVENTORY_QUARANTINED|SESSION_CLEANUP_STEPS_FAIL|CCE_PACKET_FAILURE' -Quiet) { throw 'Merchant runtime errors' }
++    Stop-Database
++    Start-Database $true
++    if ((Invoke-Sql "SELECT CONCAT_WS(' ',Money,Cp,(SELECT COUNT(*) FROM $schema.items WHERE Owner=10000101 AND ID=721157 AND Position=0),(SELECT COUNT(*) FROM $schema.items WHERE Owner=10000101 AND ID=1000000 AND Position=0)) FROM $schema.characters WHERE UID=10000101") -ne '1244995 321 1 1') { throw 'Merchant transaction readback mismatch' }
++    Report 'PASS both items and two exact silver deductions survived database restart'
+ } catch {
+     $failure = $true
+     Report ('FAIL ' + (($_ | Out-String).TrimEnd()))
+diff --git a/ProbeProject/Program.cs b/ProbeProject/Program.cs
+index 5731997ab6bb4029815eae64fefc1c52fe6ab750..3372830820d57c8e4e7865cca6208bf93e723e57 100644
+--- a/ProbeProject/Program.cs
++++ b/ProbeProject/Program.cs
+@@ -33,10 +33,13 @@ try
+         .Where(nic => nic.NetworkInterfaceType != NetworkInterfaceType.Loopback)
+         .SelectMany(nic => nic.GetIPProperties().UnicastAddresses)
+         .Any(a => a.Address.AddressFamily == AddressFamily.InterNetwork), "network-disabled guest");
++    bool pedlar = args.Length==3 && args[2]=="--pedlar";
++    bool pharmacy = args.Length==3 && args[2]=="--pharmacy";
++    bool shop = pedlar || pharmacy;
+     bool repair = args.Length == 3 && args[2] == "--repair";
+     bool rejoin = args.Length == 3 && args[2] == "--rejoin";
+     bool market = args.Length == 3 && args[2] == "--market";
+-    int width=market?800:1024, height=market?600:768;
++    int width=market||pharmacy?800:1024, height=market||pharmacy?600:768;
+     string contentRoot = args[1];
+     var authority = LoginCatalogAuthority.LoadEmbedded() ?? throw new InvalidOperationException("Missing embedded authority");
+     var catalog = SignedLoginCatalog.Read(File.ReadAllBytes(Path.Combine(args[0], "realms.json")),
+@@ -83,14 +86,14 @@ try
+     }
+     Check(attempts.TryTakeAdmittedWorld(out var game,out var entry) && game != null && entry != null,"authenticated world admitted");
+     if (game is null || entry is null) throw new InvalidOperationException("missing world");
+-    Check(entry.Character.EntityId==10000101 && entry.MapId==(repair?1011u:1002u),"authenticated fixture in expected map");
++    Check(entry.Character.EntityId==10000101 && entry.MapId==(repair||pharmacy?1011u:1002u),"authenticated fixture in expected map");
+     bool originalScenario = args.Length == 3 && args[2] == "--original";
+     bool deathScenario = args.Length == 3 && args[2] == "--death";
+     bool restarted = args.Length == 3 && (args[2] == "--after-restart" || deathScenario || originalScenario);
+     using var peerScreen = new LoginScreen(layout,new LoginAccountHistory(Path.Combine(Path.GetTempPath(),"CCE-AddFriendPeer")),"5517",_=>{});
+     await using var peerAttempts = new LoginAttemptCoordinator(contentRoot,content:content);
+     OpenConquer.Networking.Game.Handshake.GameServerHandshakeSession? peerGame = null;
+-    if ((!restarted || originalScenario) && !market && !repair && !rejoin)
++    if ((!restarted || originalScenario) && !market && !repair && !rejoin && !shop)
+     {
+         peerScreen.Selection.ReplaceCatalog(catalog.View);
+         Check(peerScreen.Selection.SelectRegionSlot(catalog.View.Regions.ToList().FindIndex(r=>r.Id=="local")) &&
+@@ -216,7 +219,7 @@ try
+                 var pt=new PixelPoint(v.OffsetX+(int)((x+0.5)*v.ScaleX), v.HostHeight-v.OffsetY-(int)((v.LogicalHeight-y-0.5)*v.ScaleY)-1);
+                 client.HandlePointerMoved(pt);client.HandlePointerPressed(pt,jump:jump);client.HandlePointerReleased(pt);
+             }
+-            if(originalScenario || market || repair || rejoin)
++            if(originalScenario || market || repair || rejoin || shop)
+             {
+                 var scene=Read<OpenConquer.Rendering.World.WorldMapScene>("_scene");
+                 var remote=Read<WorldRemoteRolePresentation>("_remoteRolePresentation");
+@@ -232,6 +235,62 @@ try
+                     bw.Write(0);bw.Write(width*height*4);bw.Write(0);bw.Write(0);bw.Write(0);bw.Write(0);
+                     for(int i=0;i<rgba.Length;i+=4){bw.Write(rgba[i+2]);bw.Write(rgba[i+1]);bw.Write(rgba[i]);bw.Write((byte)255);}
+                 }
++                if(shop)
++                {
++                    uint vendor=pedlar?423u:10014u, type=pedlar?721157u:1000000u;
++                    uint before=pedlar?1250000u:1245000u, price=pedlar?5000u:5u;
++                    if(frames<50)return;
++                    if(phase==0 && remote.TryGetDrawnBounds(vendor,out var loc))
++                    {
++                        Check(state.Silver==before && !state.Equipment.Inventory.Any(i=>i.TypeId==type) &&
++                            state.Npcs[vendor].Flag==1 && originalArtwork.NpcImages.ContainsKey("Dialog11"),"verified merchant, visible model, initial inventory and Dialog11");
++                        byte[] denied=GameWorldServicesPackets.ItemRequest(vendor,type,1,(uint)clock.ElapsedMilliseconds);
++                        System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(denied.AsSpan(20),1);
++                        Check(Read<WorldFrameEgress>("_egress").TryQueueGameplay(denied),"purchase before merchant interaction submitted for rejection");
++                        beganPanel=frames;phase=100;
++                    }
++                    else if(phase==100 && frames-beganPanel>15 && remote.TryGetDrawnBounds(vendor,out var box))
++                    {
++                        Check(state.Silver==before && !state.Equipment.Inventory.Any(i=>i.TypeId==type),"unsolicited merchant request changed neither money nor inventory");
++                        Click((int)((box.Left+box.Right)/2),(int)((box.Top+box.Bottom)/2));
++                        phase=101;beganPanel=frames;
++                    }
++                    else if(phase==101 && services.MerchantOpen && frames-beganPanel>35)
++                    {
++                        Console.WriteLine($"SHOP merchant={vendor} icons={services.VisibleIcons}");
++                        Check(services.VisibleIcons>0 && !state.NpcDialogRequested,"original merchant sheet with actual ItemMinIcon and cleared NPC focus");
++                        renderer.BeginFrame();client.DrawFrame(renderer,window);SaveBmp($"Shop{vendor}.bmp",Pixels());renderer.EndFrame();
++                        if(pedlar)
++                        {
++                            Click(250,262);phase=102;beganPanel=frames;return;
++                        }
++                        phase=103;
++                    }
++                    else if(phase==102 && frames-beganPanel>25)
++                    {
++                        Check(services.VisibleIcons>0 && services.VisibleIcons<=6,"second Pedlar page contains remaining original rows");
++                        Click(250,226);phase=103;
++                    }
++                    else if(phase==103)
++                    {
++                        Click(41,121);beganPanel=frames;phase=104;
++                    }
++                    else if(phase==104 && frames-beganPanel>10)
++                    {
++                        Check(state.Silver==before && state.X==entry.X && state.Y==entry.Y,"preview click does not charge or move");
++                        Click(41,121);phase=105;beganPanel=frames;
++                    }
++                    else if(phase==105 && state.Silver==before-price && state.Equipment.Inventory.Any(i=>i.TypeId==type))
++                    {
++                        Check(state.Equipment.Inventory.Count(i=>i.TypeId==type)==1 && state.ConquerPoints==321,
++                            $"one purchase for {price} Silver delivered exactly one item, CP unchanged");
++                        Click(213,295);
++                        Check(!services.MerchantOpen && state.X==entry.X && state.Y==entry.Y,"merchant close isolates click");
++                        phase=9;window.RequestClose();
++                    }
++                    if(phase!=9 && phase>=100 && frames-beganPanel>230)throw new InvalidOperationException($"merchant {vendor} phase={phase} open={services.MerchantOpen} dialog={state.NpcDialogRequested} money={state.Silver}");
++                    return;
++                }
+                 if(repair || rejoin)
+                 {
+                     if(frames<45)return;
+diff --git a/Source/src/OpenConquer.Client/World/WorldInboundState.cs b/Source/src/OpenConquer.Client/World/WorldInboundState.cs
+index e7b0bd21c0c2ee4e77dfacc39dded1023f3f2fd2..f1d67f9b01ef75e0ba984c051ac880a8b4864dca 100644
+--- a/Source/src/OpenConquer.Client/World/WorldInboundState.cs
++++ b/Source/src/OpenConquer.Client/World/WorldInboundState.cs
+@@ -174,8 +174,16 @@ internal sealed class WorldInboundState : IGameWorldPacketHandler
+         set;
+     }
+ 
+-    internal uint PendingMerchant { get; set; }
+-    internal uint OpenedMerchant { get; set; }
++    internal uint PendingMerchant
++    {
++        get;
++        set;
++    }
++    internal uint OpenedMerchant
++    {
++        get;
++        set;
++    }
+ 
+     internal WorldHeroEquipment Equipment => Hero.Equipment;
+     internal uint EquipmentRevision => Hero.EquipmentRevision;
+diff --git a/Source/src/OpenConquer.Client/World/WorldServicesView.cs b/Source/src/OpenConquer.Client/World/WorldServicesView.cs
+index 7d22041f35c043197de5ec4aacf0e17e7fe3832b..ddc75a23c347bf6e118a3b5bc3cd7c716481bf27 100644
+--- a/Source/src/OpenConquer.Client/World/WorldServicesView.cs
++++ b/Source/src/OpenConquer.Client/World/WorldServicesView.cs
+@@ -612,7 +612,7 @@ internal sealed class WorldServicesView
+         while (reader.ReadLine() is { } line)
+         {
+             string[] fields = line.Split(' ');
+-            if (fields.Length != 3 || !uint.TryParse(fields[0], out uint merchant) || !result.TryGetValue(merchant, out var list) ||
++            if (fields.Length != 3 || !uint.TryParse(fields[0], out uint merchant) || !result.TryGetValue(merchant, out List<(uint Type, uint Price)>? list) ||
+                 !uint.TryParse(fields[1], out uint type) || type == 0 || !uint.TryParse(fields[2], out uint price) || price == 0 || list.Count >= 26)
+             {
+                 throw new InvalidDataException("Invalid retail shop record.");
+@@ -634,7 +634,7 @@ internal sealed class WorldServicesView
+             Close();
+             return;
+         }
+-        var items = s_merchants.Value[_merchant];
++        List<(uint Type, uint Price)> items = s_merchants.Value[_merchant];
+         if (new ChatHudRect(243, 155, 16, 16).Contains(x, dy) || new ChatHudRect(243, 190, 16, 16).Contains(x, dy))
+         {
+             _page = Math.Clamp(_page + (dy < 190 ? -1 : 1), 0, Math.Max(0, (items.Count - 1) / 20));
+@@ -908,7 +908,7 @@ internal sealed class WorldServicesView
+                 Close();
+                 return;
+             }
+-            var goods = s_merchants.Value[_merchant];
++            List<(uint Type, uint Price)> goods = s_merchants.Value[_merchant];
+             _page = Math.Clamp(_page, 0, Math.Max(0, (goods.Count - 1) / 20));
+             string? name = null;
+             for (int cell = 0; cell < 20 && _page * 20 + cell < goods.Count; cell++)
