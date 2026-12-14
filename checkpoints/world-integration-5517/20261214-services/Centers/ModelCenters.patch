@@ -1,0 +1,95 @@
+diff --git a/ProbeProject/Program.cs b/ProbeProject/Program.cs
+index 2f5e5eb8492e853ac1dfbd91916b7056b18730d5..40b81468a66e5deda514f0e6b950f484d098f009 100644
+--- a/ProbeProject/Program.cs
++++ b/ProbeProject/Program.cs
+@@ -356,6 +356,21 @@ try
+                     {
+                         int cx=(int)((officer.Left+officer.Right)/2),cy=(int)((officer.Top+officer.Bottom)/2);
+                         Console.WriteLine($"OFFICER center={cx},{cy} regions={string.Join(",",all.Where(n=>n.L<=cx && cx<n.R && n.T<=cy && cy<n.B).Select(n=>n.Id))}");
++                        var keeper=names.Single(n=>n.Id==1061);
++                        Console.WriteLine($"RELOCATED 1061 bounds={keeper.L},{keeper.T},{keeper.R},{keeper.B}");
++                        Check(names.All(n=>cx<n.L || n.R<=cx || cy<n.T || n.B<=cy) && models.Any(n=>n.Id==1211 && n.L<=cx && cx<n.R && n.T<=cy && cy<n.B),"no NPC text intercepts the previously obstructed ClanOfficer center");
++                        Check(names.All(n=>models.All(m=>n.L>(m.L+m.R-1)/2 || n.R<=(m.L+m.R-1)/2 || n.T>(m.T+m.B-1)/2 || n.B<=(m.T+m.B-1)/2)),"all rendered model centers remain clear of NPC names");
++                        Click(cx,cy);phase=158;beganPanel=frames;
++                    }
++                    else if(phase==158 && state.NpcDialogReady)
++                    {
++                        var selected=(uint)typeof(NpcInteractionView).GetField("_selected",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)!.GetValue(view)!;
++                        Console.WriteLine($"CENTER resolved={selected} lines={state.NpcDialog.Count}");
++                        Check(selected==1211 && state.NpcDialog.Count>0,"ClanOfficer center opens its own dialog with the original overlapping NPCs");
++                        Click(522,18);phase=159;beganPanel=frames;
++                    }
++                    else if(phase==159 && !state.NpcDialogRequested && frames-beganPanel>10)
++                    {
+                         var officerLabel=names.Single(n=>n.Id==1211);
+                         Click((officerLabel.L+officerLabel.R)/2,(officerLabel.T+officerLabel.B)/2);phase=154;beganPanel=frames;
+                     }
+diff --git a/ProbeProject/VisualProbe.csproj b/ProbeProject/VisualProbe.csproj
+index 157de989aaf012d6b271068fa797728be7ba8118..6221a14eb019714d40eab0e3983c1524c0b4b3c7 100644
+--- a/ProbeProject/VisualProbe.csproj
++++ b/ProbeProject/VisualProbe.csproj
+@@ -8,10 +8,10 @@
+     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+   </PropertyGroup>
+   <ItemGroup>
+-    <Reference Include="OpenConquer.Client"><HintPath>../../Candidate-Integrated5517-20261214C/OpenConquer.Client.dll</HintPath></Reference>
+-    <Reference Include="OpenConquer.Networking"><HintPath>../../Candidate-Integrated5517-20261214C/OpenConquer.Networking.dll</HintPath></Reference>
+-    <Reference Include="OpenConquer.Content"><HintPath>../../Candidate-Integrated5517-20261214C/OpenConquer.Content.dll</HintPath></Reference>
+-    <Reference Include="OpenConquer.Platform"><HintPath>../../Candidate-Integrated5517-20261214C/OpenConquer.Platform.dll</HintPath></Reference>
+-    <Reference Include="OpenConquer.Rendering"><HintPath>../../Candidate-Integrated5517-20261214C/OpenConquer.Rendering.dll</HintPath></Reference>
++    <Reference Include="OpenConquer.Client"><HintPath>../../Candidate-Integrated5517-20261214D/OpenConquer.Client.dll</HintPath></Reference>
++    <Reference Include="OpenConquer.Networking"><HintPath>../../Candidate-Integrated5517-20261214D/OpenConquer.Networking.dll</HintPath></Reference>
++    <Reference Include="OpenConquer.Content"><HintPath>../../Candidate-Integrated5517-20261214D/OpenConquer.Content.dll</HintPath></Reference>
++    <Reference Include="OpenConquer.Platform"><HintPath>../../Candidate-Integrated5517-20261214D/OpenConquer.Platform.dll</HintPath></Reference>
++    <Reference Include="OpenConquer.Rendering"><HintPath>../../Candidate-Integrated5517-20261214D/OpenConquer.Rendering.dll</HintPath></Reference>
+   </ItemGroup>
+ </Project>
+diff --git a/Source/src/OpenConquer.Client/World/NpcInteractionView.cs b/Source/src/OpenConquer.Client/World/NpcInteractionView.cs
+index eb0718063afff8d2b4b357329dbca186ffd6a8fd..a1d03952bdf84729731894c901a0a6ba1de1ae34 100644
+--- a/Source/src/OpenConquer.Client/World/NpcInteractionView.cs
++++ b/Source/src/OpenConquer.Client/World/NpcInteractionView.cs
+@@ -14,6 +14,7 @@ internal sealed class NpcInteractionView(IClientContentSource content)
+     private NpcNameCatalog? _names;
+     private readonly List<(uint Entity, int Left, int Top, int Right, int Bottom)> _labels = [];
+     private readonly List<(uint Entity, int Left, int Top, int Right, int Bottom)> _models = [];
++    private readonly List<(uint Entity, string Name, int Center, int Top)> _anchors = [];
+     private readonly List<(byte Option, int Y)> _choices = [];
+     private int _panelX, _panelY, _panelWidth, _panelHeight;
+     private uint _selected;
+@@ -52,6 +53,7 @@ internal sealed class NpcInteractionView(IClientContentSource content)
+         _names ??= new NpcNameCatalog(content);
+         _labels.Clear();
+         _models.Clear();
++        _anchors.Clear();
+         foreach (GameNpcSpawn2030 npc in state.Npcs.Values.OrderBy(n => Math.Abs(state.X - n.X) + Math.Abs(state.Y - n.Y)).Take(64))
+         {
+             if (OriginalNpcVisual5517.IsCityGate(npc) || !scene.TryProjectGroundTile(npc.X, npc.Y, out int x, out int y) || y >= height - 144)
+@@ -59,7 +61,6 @@ internal sealed class NpcInteractionView(IClientContentSource content)
+                 continue;
+             }
+ 
+-            string name = Name(npc);
+             int center = x;
+             int top = y - 18;
+             if (remote?.TryGetDrawnBounds(npc.EntityId, out RoleScreenBounds bounds) == true)
+@@ -67,10 +68,19 @@ internal sealed class NpcInteractionView(IClientContentSource content)
+                 center = (int)((bounds.Left + bounds.Right) / 2);
+                 top = (int)bounds.Top - 15;
+                 _models.Add((npc.EntityId, (int)bounds.Left, (int)bounds.Top, (int)bounds.Right + 1, (int)bounds.Bottom + 1));
++                // Protect the middle quarter of every drawn NPC before placing any clickable text.
++                int middle = (int)((bounds.Top + bounds.Bottom) / 2);
++                int margin = Math.Max(0, (int)((bounds.Bottom - bounds.Top) / 8));
++                hud.ReserveWorldLabelArea((int)bounds.Left, middle - margin,
++                    (int)bounds.Right - (int)bounds.Left + 1, margin * 2 + 1);
+             }
++            _anchors.Add((npc.EntityId, Name(npc), center, top));
++        }
++        foreach ((uint entity, string name, int center, int top) in _anchors)
++        {
+             if (name.Length > 0 && hud.DrawWorldName(renderer, name, center, top, new SpriteColor(255, 216, 80, 255)) is { } label)
+             {
+-                _labels.Add((npc.EntityId, label.Left, label.Top, label.Right, label.Bottom));
++                _labels.Add((entity, label.Left, label.Top, label.Right, label.Bottom));
+             }
+         }
+         // Labels are drawn over models. Hit them first and leave the gap above a model free.

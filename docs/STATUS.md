@@ -5141,3 +5141,8 @@ Owner clarified that full original-source dependency integration applies to EVER
 - Candidate-Integrated5517-20261214C. Reused Game and supervisor from B. Client and probe clean, 377 resources, verified signed catalog 1797279179. Visible labels use final rectangles and distinct model bounds.
 - Run-20261214-211302-589 authenticated Sandbox PASS 25 + 25, two graceful stops, position and balance unchanged, SANDBOX_EXIT=0. Two earlier failures preserved. ID 1061 still covers the center shared by models 1211 and 5533. Label 1211 and unoccluded model 10003 resolve correctly. No blanket acceptance.
 - See checkpoints/world-integration-5517/20261214-services/Labels for sources, logs, receipts, SHA256SUMS and the QA form. No active host client or server, no owner verdict changes.
+
+## 2026-12-14 - ClanOfficer body selection
+- Candidate-Integrated5517-20261214D resolves the collision recorded in 61b6eeb. Layout reserves the central portion of projected NPC models before drawing names. Both previously blocked centers now open ID 1211 with three dialogue rows. ID 1061 stays visible.
+- Run-20261214-211737-340 graphical PASS 28 + 28 at 1024x768 and 800x600, exit 0. Client and probe 0 warnings or errors. 377 resources and production catalog 1797279454 verified. Same Game and launcher as B and C. No changes to realm data or owner QA.
+- Evidence in checkpoints/world-integration-5517/20261214-services/Centers. Host inspection found no game, client, login or supervisor running. Full-package acceptance remains open.
