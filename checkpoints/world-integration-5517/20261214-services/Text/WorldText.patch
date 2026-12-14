@@ -1,0 +1,125 @@
+diff --git a/ProbeProject/VisualProbe.csproj b/ProbeProject/VisualProbe.csproj
+index 6221a14eb019714d40eab0e3983c1524c0b4b3c7..3314d540464dee126710d72fe0f55b1f06889efc 100644
+--- a/ProbeProject/VisualProbe.csproj
++++ b/ProbeProject/VisualProbe.csproj
+@@ -8,10 +8,10 @@
+     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+   </PropertyGroup>
+   <ItemGroup>
+-    <Reference Include="OpenConquer.Client"><HintPath>../../Candidate-Integrated5517-20261214D/OpenConquer.Client.dll</HintPath></Reference>
+-    <Reference Include="OpenConquer.Networking"><HintPath>../../Candidate-Integrated5517-20261214D/OpenConquer.Networking.dll</HintPath></Reference>
+-    <Reference Include="OpenConquer.Content"><HintPath>../../Candidate-Integrated5517-20261214D/OpenConquer.Content.dll</HintPath></Reference>
+-    <Reference Include="OpenConquer.Platform"><HintPath>../../Candidate-Integrated5517-20261214D/OpenConquer.Platform.dll</HintPath></Reference>
+-    <Reference Include="OpenConquer.Rendering"><HintPath>../../Candidate-Integrated5517-20261214D/OpenConquer.Rendering.dll</HintPath></Reference>
++    <Reference Include="OpenConquer.Client"><HintPath>../../Candidate-Integrated5517-20261214E/OpenConquer.Client.dll</HintPath></Reference>
++    <Reference Include="OpenConquer.Networking"><HintPath>../../Candidate-Integrated5517-20261214E/OpenConquer.Networking.dll</HintPath></Reference>
++    <Reference Include="OpenConquer.Content"><HintPath>../../Candidate-Integrated5517-20261214E/OpenConquer.Content.dll</HintPath></Reference>
++    <Reference Include="OpenConquer.Platform"><HintPath>../../Candidate-Integrated5517-20261214E/OpenConquer.Platform.dll</HintPath></Reference>
++    <Reference Include="OpenConquer.Rendering"><HintPath>../../Candidate-Integrated5517-20261214E/OpenConquer.Rendering.dll</HintPath></Reference>
+   </ItemGroup>
+ </Project>
+diff --git a/Source/src/OpenConquer.Client/UI/Hud/Rendering/WorldHudRuntime.cs b/Source/src/OpenConquer.Client/UI/Hud/Rendering/WorldHudRuntime.cs
+index 8dbdb7552bfd71cc00497b076c2d89758bb50ed1..b300c99eb8d583885d5e63d0c5dfd6be9864ed46 100644
+--- a/Source/src/OpenConquer.Client/UI/Hud/Rendering/WorldHudRuntime.cs
++++ b/Source/src/OpenConquer.Client/UI/Hud/Rendering/WorldHudRuntime.cs
+@@ -15,6 +15,8 @@ using OpenConquer.Platform.Windowing.Desktop;
+ using OpenConquer.Rendering.OpenGL;
+ using OpenConquer.Rendering.OpenGL.Text;
+ using OpenConquer.Rendering.Presentation;
++using OpenConquer.Rendering.Sprites;
++using OpenConquer.Rendering.Text.Rendering;
+ 
+ namespace OpenConquer.Client.UI.Hud.Rendering;
+ 
+@@ -219,15 +221,27 @@ internal sealed class WorldHudRuntime : IDisposable
+         return layout;
+     }
+ 
+-    internal void DrawChatMessage(OpenGLRenderer renderer, string prefix, string text, int x, int y, int width, uint frameMilliseconds, bool tail = false)
++    private static NativeTextRenderOptions WorldTextOptions(SpriteColor color)
+     {
++        // The existing native outline pass draws eight adjacent pixels before the unchanged glyph.
++        SpriteColor edge = color is { Red: 0, Green: 0, Blue: 0 } ? SpriteColor.White : new SpriteColor(0, 0, 0, 255);
++        return new NativeTextRenderOptions(NativeTextRenderStyle.MultiOffsetOutline, color, edge, 0, 0, NativeTextVertexColors.Solid(color));
++    }
++
++    internal void DrawChatMessage(OpenGLRenderer renderer, string prefix, string text, int x, int y, int width, uint frameMilliseconds, bool tail = false, bool overWorld = false)
++    {
++        OpenGLTextContext context = _resources.StatusHints.NormalTextContext;
++        NativeTextRenderOptions options = _resources.StatusHints.NormalTextOptions;
++        if (overWorld)
++        {
++            options = WorldTextOptions(options.TextColor);
++        }
+         if (!HasChatEmotions || !text.Contains('#'))
+         {
+-            DrawChatText(renderer, prefix + text, x, y, width, tail);
++            context.Draw(renderer, FitChatText(context, prefix + text, width, tail), options, x, y);
+             return;
+         }
+ 
+-        OpenGLTextContext context = _resources.StatusHints.NormalTextContext;
+         List<(string Text, int Emotion, int Width)> runs = [];
+         int start = 0;
+         for (int index = 0; index < text.Length; index++)
+@@ -278,7 +292,7 @@ internal sealed class WorldHudRuntime : IDisposable
+             else
+             {
+                 OpenGLTextLayout layout = FitChatText(context, part, Math.Min(width, runWidth - hiddenWidth), tail);
+-                context.Draw(renderer, layout, _resources.StatusHints.NormalTextOptions, x, y);
++                context.Draw(renderer, layout, options, x, y);
+                 if (hiddenWidth == 0 && runWidth > width)
+                 {
+                     break;
+@@ -335,11 +349,11 @@ internal sealed class WorldHudRuntime : IDisposable
+         OpenConquer.Rendering.OpenGL.Text.OpenGLTextLayout layout = context.LayoutUnicode(text);
+         int width = layout.WidthPixels;
+         int height = layout.HeightPixels + 2;
+-        if (width <= 0 || width > renderer.Viewport.LogicalWidth)
++        if (width <= 0 || width > renderer.Viewport.LogicalWidth - 2)
+         {
+             return null;
+         }
+-        x = Math.Clamp(x - width / 2, 0, renderer.Viewport.LogicalWidth - width);
++        x = Math.Clamp(x - width / 2, 1, renderer.Viewport.LogicalWidth - width - 1);
+         int left = Math.Max(0, x - 2);
+         int right = Math.Min(renderer.Viewport.LogicalWidth, x + width + 2);
+         int lowerBound = renderer.Viewport.LogicalHeight - 144;
+@@ -365,10 +379,7 @@ internal sealed class WorldHudRuntime : IDisposable
+             return null;
+         }
+         _worldLabels.Add((left, y, right, y + height));
+-        OpenConquer.Rendering.Text.Rendering.NativeTextRenderOptions previous = _resources.StatusHints.NormalTextOptions;
+-        OpenConquer.Rendering.Text.Rendering.NativeTextRenderOptions options = new OpenConquer.Rendering.Text.Rendering.NativeTextRenderOptions(previous.Style, color, previous.CornerColor,
+-            previous.CornerOffsetXPixels, previous.CornerOffsetYPixels, OpenConquer.Rendering.Text.Rendering.NativeTextVertexColors.Solid(color));
+-        context.Draw(renderer, layout, options, x, y);
++        context.Draw(renderer, layout, WorldTextOptions(color), x, y + 1);
+         return (left, y, right, y + height);
+     }
+ 
+diff --git a/Source/src/OpenConquer.Client/World/ClientWorld.cs b/Source/src/OpenConquer.Client/World/ClientWorld.cs
+index a29deb161b97086f57d3282239994f615fe14e21..3142d7c7bad42395163cb415dd39dc5fda96a83e 100644
+--- a/Source/src/OpenConquer.Client/World/ClientWorld.cs
++++ b/Source/src/OpenConquer.Client/World/ClientWorld.cs
+@@ -537,7 +537,7 @@ internal sealed class ClientWorld : IClientWorld
+             npcHud.BeginWorldLabels(npcState.NpcDialogRequested && npcState.NpcDialogReady);
+             if (npcState.ChatHistory.Count != 0)
+             {
+-                npcHud.ReserveWorldLabelArea(10, Math.Max(64, _logicalRenderSize.Height - 250), 650, 20 * Math.Min(4, npcState.ChatHistory.Count));
++                npcHud.ReserveWorldLabelArea(9, Math.Max(64, _logicalRenderSize.Height - 250) - 1, 652, 20 * Math.Min(4, npcState.ChatHistory.Count) + 2);
+             }
+             foreach (GamePlayerSpawn10014 visible in npcState.Monsters.Values.Where(monster => monster.Life > 0).Take(64))
+             {
+diff --git a/Source/src/OpenConquer.Client/World/WorldServicesView.cs b/Source/src/OpenConquer.Client/World/WorldServicesView.cs
+index ddc75a23c347bf6e118a3b5bc3cd7c716481bf27..429dcb4f3877d6e17ddf87f7a9d1715bebadaed4 100644
+--- a/Source/src/OpenConquer.Client/World/WorldServicesView.cs
++++ b/Source/src/OpenConquer.Client/World/WorldServicesView.cs
+@@ -765,7 +765,7 @@ internal sealed class WorldServicesView
+                 2021 => "World",
+                 _ => "Chat"
+             };
+-            hud.DrawChatMessage(renderer, $"[{name}] {message.Sender}: ", message.Text, 10, chatY, 650, frameMilliseconds);
++            hud.DrawChatMessage(renderer, $"[{name}] {message.Sender}: ", message.Text, 10, chatY, 650, frameMilliseconds, overWorld: true);
+             chatY += 20;
+         }
+         if (hud.HasChatArtwork)

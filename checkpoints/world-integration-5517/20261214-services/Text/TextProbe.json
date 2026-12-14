@@ -1,0 +1,12 @@
+[
+  {
+    "path": "Input/ChatSandboxGuest.ps1",
+    "before": "cae990e9810b3cafa6b784378ae740d7a7823563c83ea1404cd536909b69a940",
+    "after": "2d6c9d2649deb70bb2f85b9782bfbcadb7c7ed53c3936099bd79df4f8520be35"
+  },
+  {
+    "path": "ProbeProject/Program.cs",
+    "before": "00aff8721974d14357ee10a394faab457e2786c9c669506469e824a3bc067b5b",
+    "after": "ded4dd78e11d593c2a44b69f09af948d83af56d8b7595189e346972547ebac5d"
+  }
+]

@@ -1,0 +1,478 @@
+diff --git a/Input/ChatSandboxGuest.ps1 b/Input/ChatSandboxGuest.ps1
+index 3782d69449d150dc49e10b9813e9043dae55967a..2c90b5e8b8a78efe17cb0d82ea246344743f5fd7 100644
+--- a/Input/ChatSandboxGuest.ps1
++++ b/Input/ChatSandboxGuest.ps1
+@@ -225,11 +225,11 @@ function Stop-ReviewedRealm {
+     }
+ }
+ 
+-function Invoke-ClientProbe([switch]$LifeCycle,[switch]$MarketServices,[switch]$Pedlar,[switch]$Pharmacy,[switch]$Repair,[switch]$Rejoin,[switch]$Market,[switch]$AfterRestart,[switch]$Death,[switch]$Original) {
++function Invoke-ClientProbe([switch]$WideLabels,[switch]$SmallLabels,[switch]$LifeCycle,[switch]$MarketServices,[switch]$Pedlar,[switch]$Pharmacy,[switch]$Repair,[switch]$Rejoin,[switch]$Market,[switch]$AfterRestart,[switch]$Death,[switch]$Original) {
+     $probe = "$inputRoot\GraphicalProbe\OpenConquer.Client.Tests.dll"
+     if (!(Test-Path -LiteralPath $probe)) { throw 'Authenticated sandbox probe is missing.' }
+     $clientArgs = @('exec', '--runtimeconfig', "$inputRoot\GraphicalRuntime\OpenConquer.Client.runtimeconfig.json", '--depsfile', "$inputRoot\GraphicalRuntime\OpenConquer.Client.deps.json", "$inputRoot\GraphicalRuntime\OpenConquer.Client.Tests.dll", 'C:\ChatCatalog', 'C:\ChatContent')
+-    if ($LifeCycle) { $clientArgs += '--mob-cycle' } elseif ($MarketServices) { $clientArgs += '--market-services' } elseif ($Pedlar) { $clientArgs += '--pedlar' } elseif ($Pharmacy) { $clientArgs += '--pharmacy' } elseif ($Repair) { $clientArgs += '--repair' } elseif ($Rejoin) { $clientArgs += '--rejoin' } elseif ($Market) { $clientArgs += '--market' } elseif ($Original) { $clientArgs += '--original' } elseif ($Death) { $clientArgs += '--death' } elseif ($AfterRestart) { $clientArgs += '--after-restart' }
++    if ($WideLabels) { $clientArgs += '--labels-wide' } elseif ($SmallLabels) { $clientArgs += '--labels-small' } elseif ($LifeCycle) { $clientArgs += '--mob-cycle' } elseif ($MarketServices) { $clientArgs += '--market-services' } elseif ($Pedlar) { $clientArgs += '--pedlar' } elseif ($Pharmacy) { $clientArgs += '--pharmacy' } elseif ($Repair) { $clientArgs += '--repair' } elseif ($Rejoin) { $clientArgs += '--rejoin' } elseif ($Market) { $clientArgs += '--market' } elseif ($Original) { $clientArgs += '--original' } elseif ($Death) { $clientArgs += '--death' } elseif ($AfterRestart) { $clientArgs += '--after-restart' }
+     $env:CCE_CHAT_FIXTURE_PASSWORD = $script:loginSecret
+     $old = $ErrorActionPreference
+     $ErrorActionPreference = 'Continue'
+@@ -375,6 +375,22 @@ INSERT INTO cq_family_attr (id,family_id,money,``rank``) VALUES (10000101,@fixtu
+     Report 'PASS sandbox-only account provisioning and ClanOfficer binding'
+     Stop-Database
+     Start-Database $true
++    $labelsOnly=$true
++    if ($labelsOnly) {
++    if ((Invoke-Sql "SELECT COUNT(*) FROM $schema.npcs WHERE (UID=423 AND ID=423 AND Map=1002 AND Flag=1 AND Mesh=2706) OR (UID=10050 AND ID=10050 AND Map=1002 AND Flag=29 AND Mesh=280)") -ne '2') { throw 'Unexpected label fixture' }
++    # Force overlapping models and distinct name targets in the disposable guest only.
++    $null=Invoke-Sql "UPDATE $schema.npcs SET X=410,Y=391 WHERE UID IN (423,10050)"
++    Start-ReviewedRealm
++    Invoke-ClientProbe -WideLabels
++    Stop-ReviewedRealm
++    Start-ReviewedRealm
++    Invoke-ClientProbe -SmallLabels
++    Stop-ReviewedRealm
++    if (@(Select-String -LiteralPath $runtimeLog -SimpleMatch -Pattern 'SESSION_CLEANUP_STEPS_PASS').Count -ne 4) { throw 'Unexpected lease cleanups' }
++    if (Select-String -LiteralPath $runtimeLog -Pattern 'NPC_SCRIPT_MISSING|LEGACY_SHOP_BUY|LEGACY_NPC_TRAVEL|CCE_PACKET_FAILURE|SESSION_CLEANUP_STEPS_FAIL|MySqlException' -Quiet) { throw 'Unexpected NPC activation' }
++    if ((Invoke-Sql "SELECT CONCAT_WS(' ',Map,X,Y,Money,Cp) FROM $schema.characters WHERE UID=10000101") -ne '1002 406 389 1250000 321') { throw 'Spurious movement or charge' }
++    Report 'PASS both viewports left position and balance unchanged'
++    } else {
+     # Map.Insert and the 601 body now affect both travel handoff and service publication.
+     $servicesOnly=$false
+     if (!$servicesOnly) {
+@@ -493,6 +509,7 @@ INSERT INTO cq_family_attr (id,family_id,money,``rank``) VALUES (10000101,@fixtu
+         Report 'PASS two owners charged only the existing Market fare. No booth or lottery debit.'
+     }
+     }
++    }
+ } catch {
+     $failure = $true
+     Report ('FAIL ' + (($_ | Out-String).TrimEnd()))
+diff --git a/ProbeProject/Program.cs b/ProbeProject/Program.cs
+index a9862399055df03fbc201dc9c500bebdaf54c679..512068a1d3d6024a6f5621becbf6156101ea1d3f 100644
+--- a/ProbeProject/Program.cs
++++ b/ProbeProject/Program.cs
+@@ -34,6 +34,8 @@ try
+         .Where(nic => nic.NetworkInterfaceType != NetworkInterfaceType.Loopback)
+         .SelectMany(nic => nic.GetIPProperties().UnicastAddresses)
+         .Any(a => a.Address.AddressFamily == AddressFamily.InterNetwork), "network-disabled guest");
++    bool labels=args.Length==3 && args[2] is "--labels-wide" or "--labels-small";
++    bool smallLabels=labels && args[2]=="--labels-small";
+     bool lifecycle = args.Length==3 && args[2]=="--mob-cycle";
+     bool marketServices = args.Length==3 && args[2]=="--market-services";
+     bool pedlar = args.Length==3 && args[2]=="--pedlar";
+@@ -42,7 +44,7 @@ try
+     bool repair = args.Length == 3 && args[2] == "--repair";
+     bool rejoin = args.Length == 3 && args[2] == "--rejoin";
+     bool market = args.Length == 3 && args[2] == "--market";
+-    int width=market||pharmacy?800:1024, height=market||pharmacy?600:768;
++    int width=market||pharmacy||smallLabels?800:1024, height=market||pharmacy||smallLabels?600:768;
+     string contentRoot = args[1];
+     var authority = LoginCatalogAuthority.LoadEmbedded() ?? throw new InvalidOperationException("Missing embedded authority");
+     var catalog = SignedLoginCatalog.Read(File.ReadAllBytes(Path.Combine(args[0], "realms.json")),
+@@ -134,6 +136,8 @@ try
+     var peerState=new ClientFriendState();
+     var receivedOffer=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+     var receivedFriend=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
++    string requestText="Outline"+ChatEmotion.Token(9),replyText="Light"+ChatEmotion.Token(9)+"Dark";
++    var gotOverlayWhisper=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+     var gotMarketWhisper=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+     var peerTravel=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+     var peerFlag=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+@@ -200,6 +204,11 @@ try
+                 if(frame is null) throw new EndOfStreamException();
+                 if(lifecycle && frame.PacketType is 10014 or 10010 or 10017 or 1022)InspectMob(frame.Packet.ToArray());
+                 if(marketServices && frame.PacketType is 2030 or 2032)InspectMarket(frame.Packet.ToArray());
++                if(labels && frame.PacketType==1004 && ReadChat(frame.Packet.ToArray()) is {Channel:GameWorldServicesPackets.Whisper,Sender:"ChatAlice"} whisper && whisper.Text==requestText)
++                {
++                    await peerGame.SendWorldGameplayAsync(GameWorldServicesPackets.ChatRequest(GameWorldServicesPackets.Whisper,"ChatBob","ChatAlice",replyText),peerStop.Token);
++                    gotOverlayWhisper.TrySetResult();
++                }
+                 if(frame.PacketType==1004 && ReadChat(frame.Packet.ToArray()) is {Channel:2001,Sender:"ChatAlice",Text:"Market#09"})
+                     gotMarketWhisper.TrySetResult();
+                 if(frame.PacketType!=1019)continue;
+@@ -276,7 +285,7 @@ try
+                 var pt=new PixelPoint(v.OffsetX+(int)((x+0.5)*v.ScaleX), v.HostHeight-v.OffsetY-(int)((v.LogicalHeight-y-0.5)*v.ScaleY)-1);
+                 client.HandlePointerMoved(pt);client.HandlePointerPressed(pt,jump:jump);client.HandlePointerReleased(pt);
+             }
+-            if(originalScenario || market || repair || rejoin || shop || marketServices || lifecycle)
++            if(originalScenario || market || repair || rejoin || shop || marketServices || lifecycle || labels)
+             {
+                 var scene=Read<OpenConquer.Rendering.World.WorldMapScene>("_scene");
+                 var remote=Read<WorldRemoteRolePresentation>("_remoteRolePresentation");
+@@ -292,6 +301,151 @@ try
+                     bw.Write(0);bw.Write(width*height*4);bw.Write(0);bw.Write(0);bw.Write(0);bw.Write(0);
+                     for(int i=0;i<rgba.Length;i+=4){bw.Write(rgba[i+2]);bw.Write(rgba[i+1]);bw.Write(rgba[i]);bw.Write((byte)255);}
+                 }
++                if(labels)
++                {
++                    if(frames<50)return;
++                    int Edges(byte[] rgba,int left,int top,int right,int bottom,bool inverse=false,bool yellow=false)
++                    {
++                        int count=0;
++                        bool Black(int i)=>rgba[i]<16 && rgba[i+1]<16 && rgba[i+2]<16;
++                        bool White(int i)=>rgba[i]>235 && rgba[i+1]>235 && rgba[i+2]>235;
++                        bool Edge(int i)=>inverse?White(i):Black(i);
++                        for(int row=Math.Max(1,top);row<Math.Min(height-1,bottom);row++)
++                        for(int col=Math.Max(1,left);col<Math.Min(width-1,right);col++)
++                        {
++                            int pos=(row*width+col)*4;
++                            bool glyph=yellow ? rgba[pos]>210 && rgba[pos+1]>160 && rgba[pos+2]<125 : inverse?Black(pos):White(pos);
++                            if(glyph && (Edge(pos-4)||Edge(pos+4)||Edge(pos-width*4)||Edge(pos+width*4)))count++;
++                        }
++                        return count;
++                    }
++                    var view=Read<NpcInteractionView>("_npcView");
++                    List<(uint Id,int L,int T,int R,int B)> Regions(string field) =>
++                        (List<(uint,int,int,int,int)>)typeof(NpcInteractionView).GetField(field,System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)!.GetValue(view)!;
++                    var models=Regions("_models");
++                    var all=Regions("_labels");
++                    var names=all.Take(all.Count-models.Count).ToArray();
++                    if(phase==0 && names.Any(n=>n.Id==423) && names.Any(n=>n.Id==10050) && models.Any(n=>n.Id==423) && models.Any(n=>n.Id==10050))
++                    {
++                        var pair=names.Where(n=>n.Id is 423 or 10050).ToArray();
++                        Check(pair.Length==2 && names.All(n=>n.L>=0 && n.R<=width && n.T>=0 && n.B<=height-144),"every visible NPC name inside world bounds");
++                        Check(names.All(a=>names.All(b=>a.Id==b.Id || a.R<=b.L || b.R<=a.L || a.B<=b.T || b.B<=a.T)),"visible NPC name rectangles are disjoint");
++                        Check(pair.Any(n=>n.T<models.First(b=>b.Id==n.Id).T-15),"crowded names include a displaced label");
++                        renderer.BeginFrame();client.DrawFrame(renderer,window);var pix=Pixels();SaveBmp("Labels"+width+".bmp",pix);renderer.EndFrame();
++                        foreach(var n in pair)
++                        {
++                            int ink=0;
++                            for(int yy=n.T;yy<n.B;yy++)for(int xx=n.L;xx<n.R;xx++)
++                            {
++                                int index=(yy*width+xx)*4;
++                                if(pix[index]>210 && pix[index+1]>160 && pix[index+2]<125)ink++;
++                            }
++                            Console.WriteLine($"LABEL width={width} id={n.Id} bounds={n.L},{n.T},{n.R},{n.B} modelTop={models.First(b=>b.Id==n.Id).T} pixels={ink}");
++                            Check(ink>8,"actual yellow label pixels in final click region "+n.Id);
++                            int contrast=Edges(pix,n.L,n.T,n.R,n.B,yellow:true);
++                            Console.WriteLine($"YELLOW id={n.Id} outlined={contrast} ink={ink}");
++                            Check(contrast>8 && contrast*2>=ink,"yellow glyphs retain dark borders "+n.Id);
++                        }
++                        var target=pair.OrderBy(n=>n.T).First();
++                        int x=(target.L+target.R)/2;
++                        int gap=Enumerable.Range(target.B,Math.Max(0,models.First(m=>m.Id==target.Id).T-target.B))
++                            .FirstOrDefault(y=>!all.Any(n=>n.L<=x && x<n.R && n.T<=y && y<n.B));
++                        Check(gap>0 && !view.TryClick(state,Read<WorldFrameEgress>("_egress"),x,gap),"empty gap does not intercept the world");
++                        var travel=pair.Single(n=>n.Id==10050);
++                        Click((travel.L+travel.R)/2,(travel.T+travel.B)/2);phase=150;beganPanel=frames;
++                    }
++                    else if(phase==150 && state.NpcDialogReady)
++                    {
++                        Check(state.NpcDialog.Any(d=>d.Option==6 && d.Text.Contains("Market")) && !services.MerchantOpen,"Conductress label opened her own published menu");
++                        Click(522,18);phase=151;beganPanel=frames;
++                    }
++                    else if(phase==151 && !state.NpcDialogRequested && frames-beganPanel>10)
++                    {
++                        var vendor=names.Single(n=>n.Id==423);
++                        Click((vendor.L+vendor.R)/2,(vendor.T+vendor.B)/2);phase=152;beganPanel=frames;
++                    }
++                    else if(phase==152 && services.MerchantOpen)
++                    {
++                        var owner=(uint)typeof(WorldServicesView).GetField("_merchant",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)!.GetValue(services)!;
++                        Console.WriteLine($"SHOP first frame owner={owner} icons={services.VisibleIcons} requested={state.NpcDialogRequested}");
++                        Check(owner==423 && !state.NpcDialogRequested,"Pedlar label selects the shop on the same tile");
++                        phase=155;beganPanel=frames;
++                    }
++                    else if(phase==155 && services.MerchantOpen && services.VisibleIcons>0)
++                    {
++                        Console.WriteLine($"SHOP visible after {frames-beganPanel} frames, icons={services.VisibleIcons}");
++                        Check(!state.NpcDialogRequested && services.VisibleIcons>0,"Pedlar icons loaded and dialogue focus cleared");
++                        Click(213,295);phase=153;beganPanel=frames;
++                    }
++                    else if(phase==153 && frames-beganPanel>10 && remote.TryGetDrawnBounds(1211,out var officer))
++                    {
++                        int cx=(int)((officer.Left+officer.Right)/2),cy=(int)((officer.Top+officer.Bottom)/2);
++                        Console.WriteLine($"OFFICER center={cx},{cy} regions={string.Join(",",all.Where(n=>n.L<=cx && cx<n.R && n.T<=cy && cy<n.B).Select(n=>n.Id))}");
++                        var keeper=names.Single(n=>n.Id==1061);
++                        Console.WriteLine($"RELOCATED 1061 bounds={keeper.L},{keeper.T},{keeper.R},{keeper.B}");
++                        Check(names.All(n=>cx<n.L || n.R<=cx || cy<n.T || n.B<=cy) && models.Any(n=>n.Id==1211 && n.L<=cx && cx<n.R && n.T<=cy && cy<n.B),"no NPC text intercepts the previously obstructed ClanOfficer center");
++                        Check(names.All(n=>models.All(m=>n.L>(m.L+m.R-1)/2 || n.R<=(m.L+m.R-1)/2 || n.T>(m.T+m.B-1)/2 || n.B<=(m.T+m.B-1)/2)),"all rendered model centers remain clear of NPC names");
++                        Click(cx,cy);phase=158;beganPanel=frames;
++                    }
++                    else if(phase==158 && state.NpcDialogReady)
++                    {
++                        var selected=(uint)typeof(NpcInteractionView).GetField("_selected",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)!.GetValue(view)!;
++                        Console.WriteLine($"CENTER resolved={selected} lines={state.NpcDialog.Count}");
++                        Check(selected==1211 && state.NpcDialog.Count>0,"ClanOfficer center opens its own dialog with the original overlapping NPCs");
++                        Click(522,18);phase=159;beganPanel=frames;
++                    }
++                    else if(phase==159 && !state.NpcDialogRequested && frames-beganPanel>10)
++                    {
++                        var officerLabel=names.Single(n=>n.Id==1211);
++                        Click((officerLabel.L+officerLabel.R)/2,(officerLabel.T+officerLabel.B)/2);phase=154;beganPanel=frames;
++                    }
++                    else if(phase==154 && state.NpcDialogReady)
++                    {
++                        var selected=(uint)typeof(NpcInteractionView).GetField("_selected",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)!.GetValue(view)!;
++                        Check(selected==1211 && state.NpcDialog.Count>0,"ClanOfficer label resolves 1211 despite shared position");
++                        Click(522,18);phase=156;beganPanel=frames;
++                    }
++                    else if(phase==156 && !state.NpcDialogRequested && frames-beganPanel>10 && remote.TryGetDrawnBounds(10003,out var director))
++                    {
++                        int cx=(int)((director.Left+director.Right)/2),cy=(int)((director.Top+director.Bottom)/2);
++                        var hits=all.Where(n=>n.L<=cx && cx<n.R && n.T<=cy && cy<n.B).ToArray();
++                        Check(hits.Length==1 && hits[0].Id==10003 && !names.Contains(hits[0]),"GuildDirector model hit independent of all labels");
++                        Click(cx,cy);phase=157;beganPanel=frames;
++                    }
++                    else if(phase==157 && state.NpcDialogReady)
++                    {
++                        Check(state.NpcDialog.Any(d=>d.Text.Contains("guild director",StringComparison.OrdinalIgnoreCase)) && view.PortraitId==7,"GuildDirector model click opens his own script and portrait");
++                        Check(state.X==entry.X && state.Y==entry.Y && state.Silver==1250000 && !services.MerchantOpen,"no click-through on stacked labels or role");
++                        Click(522,18);
++                        client.HandleKeyPressed(new DesktopKeyEvent(DesktopKey.Enter,DesktopKeyModifiers.None,false));
++                        foreach(char c in "/w ChatBob "+requestText)client.HandleTextEntered(c);
++                        client.HandleKeyPressed(new DesktopKeyEvent(DesktopKey.Enter,DesktopKeyModifiers.None,false));
++                        Check(!services.HasTextFocus && !state.NpcDialogRequested,"chat releases focus after NPC window and typed Whisper");
++                        phase=160;beganPanel=frames;
++                    }
++                    else if(phase==160 && gotOverlayWhisper.Task.IsCompletedSuccessfully &&
++                        state.ChatHistory.Any(m=>m.Channel==GameWorldServicesPackets.Whisper && m.Sender=="ChatBob" && m.Text==replyText))
++                    {
++                        Check(Read<WorldHudRuntime>("_hud").HasChatEmotions,"authenticated Whisper round trip with embedded Emotion and loaded frames");
++                        renderer.BeginFrame();client.DrawFrame(renderer,window);var pix=Pixels();SaveBmp("Contrast"+width+".bmp",pix);renderer.EndFrame();
++                        var recent=state.ChatHistory.TakeLast(4).ToArray();
++                        int idx=Array.FindLastIndex(recent,m=>m.Sender=="ChatBob" && m.Text==replyText);
++                        int y=height-250+20*idx;
++                        int chatEdges=Edges(pix,10,y,400,y+17);
++                        Console.WriteLine($"CHAT_OUTLINE width={width} row={idx} edges={chatEdges} text={replyText}");
++                        Check(idx>=0 && chatEdges>50,"received chat with Emotion is outlined in the visible world log");
++                        Check(Edges(pix,10,height-250,380,height-233)>50,"plain world chat uses matching dark edges");
++                        var guard=state.Monsters.Values.First(m=>WorldGameplayController.Name(m)=="Guard1" && remote.TryGetDrawnBounds(m.EntityId,out _));
++                        if(!remote.TryGetDrawnBounds(guard.EntityId,out var guardRect))throw new InvalidOperationException("missing visible Guard1");
++                        int center=(int)((guardRect.Left+guardRect.Right)/2);
++                        int edges=Edges(pix,center-45,(int)guardRect.Top-30,center+45,(int)guardRect.Top-5,inverse:true);
++                        Console.WriteLine($"MONSTER_OUTLINE level={guard.Level} hero={state.HeroAttributes.Level} brightEdges={edges}");
++                        Check(WorldHudRuntime.MonsterNameColor(state.HeroAttributes.Level,guard.Level) is {Red:0,Green:0,Blue:0} && edges>10,"black level group has light border above server HP bar");
++                        phase=9;window.RequestClose();
++                    }
++                    if(frames-beganPanel>260)throw new TimeoutException($"label phase={phase} width={width} names={string.Join(",",names.Select(n=>n.Id))} dialog={state.NpcDialogReady} merchant={services.MerchantOpen}");
++                    return;
++                }
+                 if(lifecycle)
+                 {
+                     if(frames<45)return;
+diff --git a/ProbeProject/VisualProbe.csproj b/ProbeProject/VisualProbe.csproj
+index ea0aff339ec6f11796be55298e64871dcfa206ff..3314d540464dee126710d72fe0f55b1f06889efc 100644
+--- a/ProbeProject/VisualProbe.csproj
++++ b/ProbeProject/VisualProbe.csproj
+@@ -8,10 +8,10 @@
+     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+   </PropertyGroup>
+   <ItemGroup>
+-    <Reference Include="OpenConquer.Client"><HintPath>../../Candidate-Integrated5517-20261214B/OpenConquer.Client.dll</HintPath></Reference>
+-    <Reference Include="OpenConquer.Networking"><HintPath>../../Candidate-Integrated5517-20261214B/OpenConquer.Networking.dll</HintPath></Reference>
+-    <Reference Include="OpenConquer.Content"><HintPath>../../Candidate-Integrated5517-20261214B/OpenConquer.Content.dll</HintPath></Reference>
+-    <Reference Include="OpenConquer.Platform"><HintPath>../../Candidate-Integrated5517-20261214B/OpenConquer.Platform.dll</HintPath></Reference>
+-    <Reference Include="OpenConquer.Rendering"><HintPath>../../Candidate-Integrated5517-20261214B/OpenConquer.Rendering.dll</HintPath></Reference>
++    <Reference Include="OpenConquer.Client"><HintPath>../../Candidate-Integrated5517-20261214E/OpenConquer.Client.dll</HintPath></Reference>
++    <Reference Include="OpenConquer.Networking"><HintPath>../../Candidate-Integrated5517-20261214E/OpenConquer.Networking.dll</HintPath></Reference>
++    <Reference Include="OpenConquer.Content"><HintPath>../../Candidate-Integrated5517-20261214E/OpenConquer.Content.dll</HintPath></Reference>
++    <Reference Include="OpenConquer.Platform"><HintPath>../../Candidate-Integrated5517-20261214E/OpenConquer.Platform.dll</HintPath></Reference>
++    <Reference Include="OpenConquer.Rendering"><HintPath>../../Candidate-Integrated5517-20261214E/OpenConquer.Rendering.dll</HintPath></Reference>
+   </ItemGroup>
+ </Project>
+diff --git a/Source/src/OpenConquer.Client/UI/Hud/Rendering/WorldHudRuntime.cs b/Source/src/OpenConquer.Client/UI/Hud/Rendering/WorldHudRuntime.cs
+index fd30b8f6ae0c06c8d4211cdc890e3754f46efe82..b300c99eb8d583885d5e63d0c5dfd6be9864ed46 100644
+--- a/Source/src/OpenConquer.Client/UI/Hud/Rendering/WorldHudRuntime.cs
++++ b/Source/src/OpenConquer.Client/UI/Hud/Rendering/WorldHudRuntime.cs
+@@ -15,6 +15,8 @@ using OpenConquer.Platform.Windowing.Desktop;
+ using OpenConquer.Rendering.OpenGL;
+ using OpenConquer.Rendering.OpenGL.Text;
+ using OpenConquer.Rendering.Presentation;
++using OpenConquer.Rendering.Sprites;
++using OpenConquer.Rendering.Text.Rendering;
+ 
+ namespace OpenConquer.Client.UI.Hud.Rendering;
+ 
+@@ -219,15 +221,27 @@ internal sealed class WorldHudRuntime : IDisposable
+         return layout;
+     }
+ 
+-    internal void DrawChatMessage(OpenGLRenderer renderer, string prefix, string text, int x, int y, int width, uint frameMilliseconds, bool tail = false)
++    private static NativeTextRenderOptions WorldTextOptions(SpriteColor color)
+     {
++        // The existing native outline pass draws eight adjacent pixels before the unchanged glyph.
++        SpriteColor edge = color is { Red: 0, Green: 0, Blue: 0 } ? SpriteColor.White : new SpriteColor(0, 0, 0, 255);
++        return new NativeTextRenderOptions(NativeTextRenderStyle.MultiOffsetOutline, color, edge, 0, 0, NativeTextVertexColors.Solid(color));
++    }
++
++    internal void DrawChatMessage(OpenGLRenderer renderer, string prefix, string text, int x, int y, int width, uint frameMilliseconds, bool tail = false, bool overWorld = false)
++    {
++        OpenGLTextContext context = _resources.StatusHints.NormalTextContext;
++        NativeTextRenderOptions options = _resources.StatusHints.NormalTextOptions;
++        if (overWorld)
++        {
++            options = WorldTextOptions(options.TextColor);
++        }
+         if (!HasChatEmotions || !text.Contains('#'))
+         {
+-            DrawChatText(renderer, prefix + text, x, y, width, tail);
++            context.Draw(renderer, FitChatText(context, prefix + text, width, tail), options, x, y);
+             return;
+         }
+ 
+-        OpenGLTextContext context = _resources.StatusHints.NormalTextContext;
+         List<(string Text, int Emotion, int Width)> runs = [];
+         int start = 0;
+         for (int index = 0; index < text.Length; index++)
+@@ -278,7 +292,7 @@ internal sealed class WorldHudRuntime : IDisposable
+             else
+             {
+                 OpenGLTextLayout layout = FitChatText(context, part, Math.Min(width, runWidth - hiddenWidth), tail);
+-                context.Draw(renderer, layout, _resources.StatusHints.NormalTextOptions, x, y);
++                context.Draw(renderer, layout, options, x, y);
+                 if (hiddenWidth == 0 && runWidth > width)
+                 {
+                     break;
+@@ -329,17 +343,19 @@ internal sealed class WorldHudRuntime : IDisposable
+         }
+     }
+ 
+-    internal int DrawWorldName(OpenGLRenderer renderer, string text, int x, int y, OpenConquer.Rendering.Sprites.SpriteColor color)
++    internal (int Left, int Top, int Right, int Bottom)? DrawWorldName(OpenGLRenderer renderer, string text, int x, int y, OpenConquer.Rendering.Sprites.SpriteColor color)
+     {
+         OpenConquer.Rendering.OpenGL.Text.OpenGLTextContext context = _resources.StatusHints.NormalTextContext;
+         OpenConquer.Rendering.OpenGL.Text.OpenGLTextLayout layout = context.LayoutUnicode(text);
+         int width = layout.WidthPixels;
+         int height = layout.HeightPixels + 2;
+-        if (width <= 0 || width > renderer.Viewport.LogicalWidth)
++        if (width <= 0 || width > renderer.Viewport.LogicalWidth - 2)
+         {
+-            return 0;
++            return null;
+         }
+-        x = Math.Clamp(x - width / 2, 0, renderer.Viewport.LogicalWidth - width);
++        x = Math.Clamp(x - width / 2, 1, renderer.Viewport.LogicalWidth - width - 1);
++        int left = Math.Max(0, x - 2);
++        int right = Math.Min(renderer.Viewport.LogicalWidth, x + width + 2);
+         int lowerBound = renderer.Viewport.LogicalHeight - 144;
+         // Resolve overlaps at integer glyph positions in draw priority order.
+         while (y >= 0 && y + height <= lowerBound)
+@@ -347,9 +363,9 @@ internal sealed class WorldHudRuntime : IDisposable
+             int next = y;
+             foreach ((int Left, int Top, int Right, int Bottom) rect in _worldLabels)
+             {
+-                if (x < rect.Right && x + width > rect.Left && y < rect.Bottom && y + height > rect.Top)
++                if (left < rect.Right && right > rect.Left && y < rect.Bottom + 1 && y + height + 1 > rect.Top)
+                 {
+-                    next = Math.Min(next, rect.Top - height);
++                    next = Math.Min(next, rect.Top - height - 1);
+                 }
+             }
+             if (next == y)
+@@ -360,14 +376,11 @@ internal sealed class WorldHudRuntime : IDisposable
+         }
+         if (y < 0 || y + height > lowerBound)
+         {
+-            return 0;
++            return null;
+         }
+-        _worldLabels.Add((x - 2, y, x + width + 2, y + height));
+-        OpenConquer.Rendering.Text.Rendering.NativeTextRenderOptions previous = _resources.StatusHints.NormalTextOptions;
+-        OpenConquer.Rendering.Text.Rendering.NativeTextRenderOptions options = new OpenConquer.Rendering.Text.Rendering.NativeTextRenderOptions(previous.Style, color, previous.CornerColor,
+-            previous.CornerOffsetXPixels, previous.CornerOffsetYPixels, OpenConquer.Rendering.Text.Rendering.NativeTextVertexColors.Solid(color));
+-        context.Draw(renderer, layout, options, x, y);
+-        return layout.WidthPixels;
++        _worldLabels.Add((left, y, right, y + height));
++        context.Draw(renderer, layout, WorldTextOptions(color), x, y + 1);
++        return (left, y, right, y + height);
+     }
+ 
+     // Actual server vitals only. Primitive bar geometry is an internal visual candidate,
+diff --git a/Source/src/OpenConquer.Client/World/ClientWorld.cs b/Source/src/OpenConquer.Client/World/ClientWorld.cs
+index a29deb161b97086f57d3282239994f615fe14e21..3142d7c7bad42395163cb415dd39dc5fda96a83e 100644
+--- a/Source/src/OpenConquer.Client/World/ClientWorld.cs
++++ b/Source/src/OpenConquer.Client/World/ClientWorld.cs
+@@ -537,7 +537,7 @@ internal sealed class ClientWorld : IClientWorld
+             npcHud.BeginWorldLabels(npcState.NpcDialogRequested && npcState.NpcDialogReady);
+             if (npcState.ChatHistory.Count != 0)
+             {
+-                npcHud.ReserveWorldLabelArea(10, Math.Max(64, _logicalRenderSize.Height - 250), 650, 20 * Math.Min(4, npcState.ChatHistory.Count));
++                npcHud.ReserveWorldLabelArea(9, Math.Max(64, _logicalRenderSize.Height - 250) - 1, 652, 20 * Math.Min(4, npcState.ChatHistory.Count) + 2);
+             }
+             foreach (GamePlayerSpawn10014 visible in npcState.Monsters.Values.Where(monster => monster.Life > 0).Take(64))
+             {
+diff --git a/Source/src/OpenConquer.Client/World/NpcInteractionView.cs b/Source/src/OpenConquer.Client/World/NpcInteractionView.cs
+index c5a0f876879401ad2a1f7a64d06dfb16a19e4c51..a1d03952bdf84729731894c901a0a6ba1de1ae34 100644
+--- a/Source/src/OpenConquer.Client/World/NpcInteractionView.cs
++++ b/Source/src/OpenConquer.Client/World/NpcInteractionView.cs
+@@ -13,6 +13,8 @@ internal sealed class NpcInteractionView(IClientContentSource content)
+ {
+     private NpcNameCatalog? _names;
+     private readonly List<(uint Entity, int Left, int Top, int Right, int Bottom)> _labels = [];
++    private readonly List<(uint Entity, int Left, int Top, int Right, int Bottom)> _models = [];
++    private readonly List<(uint Entity, string Name, int Center, int Top)> _anchors = [];
+     private readonly List<(byte Option, int Y)> _choices = [];
+     private int _panelX, _panelY, _panelWidth, _panelHeight;
+     private uint _selected;
+@@ -50,6 +52,8 @@ internal sealed class NpcInteractionView(IClientContentSource content)
+     {
+         _names ??= new NpcNameCatalog(content);
+         _labels.Clear();
++        _models.Clear();
++        _anchors.Clear();
+         foreach (GameNpcSpawn2030 npc in state.Npcs.Values.OrderBy(n => Math.Abs(state.X - n.X) + Math.Abs(state.Y - n.Y)).Take(64))
+         {
+             if (OriginalNpcVisual5517.IsCityGate(npc) || !scene.TryProjectGroundTile(npc.X, npc.Y, out int x, out int y) || y >= height - 144)
+@@ -57,21 +61,30 @@ internal sealed class NpcInteractionView(IClientContentSource content)
+                 continue;
+             }
+ 
+-            string name = Name(npc);
++            int center = x;
++            int top = y - 18;
+             if (remote?.TryGetDrawnBounds(npc.EntityId, out RoleScreenBounds bounds) == true)
+             {
+-                int center = (int)((bounds.Left + bounds.Right) / 2);
+-                int top = (int)bounds.Top - 15;
+-                int textWidth = name.Length == 0 ? 0 : hud.DrawWorldName(renderer, name, center, top, new SpriteColor(255, 216, 80, 255));
+-                _labels.Add((npc.EntityId, Math.Min((int)bounds.Left, center - textWidth / 2), top,
+-                    Math.Max((int)bounds.Right, center + textWidth / 2), (int)bounds.Bottom));
++                center = (int)((bounds.Left + bounds.Right) / 2);
++                top = (int)bounds.Top - 15;
++                _models.Add((npc.EntityId, (int)bounds.Left, (int)bounds.Top, (int)bounds.Right + 1, (int)bounds.Bottom + 1));
++                // Protect the middle quarter of every drawn NPC before placing any clickable text.
++                int middle = (int)((bounds.Top + bounds.Bottom) / 2);
++                int margin = Math.Max(0, (int)((bounds.Bottom - bounds.Top) / 8));
++                hud.ReserveWorldLabelArea((int)bounds.Left, middle - margin,
++                    (int)bounds.Right - (int)bounds.Left + 1, margin * 2 + 1);
+             }
+-            else if (name.Length > 0)
++            _anchors.Add((npc.EntityId, Name(npc), center, top));
++        }
++        foreach ((uint entity, string name, int center, int top) in _anchors)
++        {
++            if (name.Length > 0 && hud.DrawWorldName(renderer, name, center, top, new SpriteColor(255, 216, 80, 255)) is { } label)
+             {
+-                int textWidth = hud.DrawWorldName(renderer, name, x, y - 18, new SpriteColor(255, 216, 80, 255));
+-                _labels.Add((npc.EntityId, x - textWidth / 2 - 4, y - 20, x + textWidth / 2 + 4, y + 4));
++                _labels.Add((entity, label.Left, label.Top, label.Right, label.Bottom));
+             }
+         }
++        // Labels are drawn over models. Hit them first and leave the gap above a model free.
++        _labels.AddRange(_models);
+     }
+ 
+     internal void DrawDialog(OpenGLRenderer renderer, WorldHudRuntime hud, WorldInboundState state, int width, int height)
+@@ -271,7 +284,7 @@ internal sealed class NpcInteractionView(IClientContentSource content)
+         }
+         foreach ((uint Entity, int Left, int Top, int Right, int Bottom) label in _labels)
+         {
+-            if (x < label.Left || x > label.Right || y < label.Top || y > label.Bottom)
++            if (x < label.Left || x >= label.Right || y < label.Top || y >= label.Bottom)
+             {
+                 continue;
+             }
+diff --git a/Source/src/OpenConquer.Client/World/WorldServicesView.cs b/Source/src/OpenConquer.Client/World/WorldServicesView.cs
+index ddc75a23c347bf6e118a3b5bc3cd7c716481bf27..429dcb4f3877d6e17ddf87f7a9d1715bebadaed4 100644
+--- a/Source/src/OpenConquer.Client/World/WorldServicesView.cs
++++ b/Source/src/OpenConquer.Client/World/WorldServicesView.cs
+@@ -765,7 +765,7 @@ internal sealed class WorldServicesView
+                 2021 => "World",
+                 _ => "Chat"
+             };
+-            hud.DrawChatMessage(renderer, $"[{name}] {message.Sender}: ", message.Text, 10, chatY, 650, frameMilliseconds);
++            hud.DrawChatMessage(renderer, $"[{name}] {message.Sender}: ", message.Text, 10, chatY, 650, frameMilliseconds, overWorld: true);
+             chatY += 20;
+         }
+         if (hud.HasChatArtwork)

@@ -1,0 +1,238 @@
+diff --git a/Input/ChatSandboxGuest.ps1 b/Input/ChatSandboxGuest.ps1
+index 6504616c8cbe83dc46f553c03ac8f22846c8875b..2c90b5e8b8a78efe17cb0d82ea246344743f5fd7 100644
+--- a/Input/ChatSandboxGuest.ps1
++++ b/Input/ChatSandboxGuest.ps1
+@@ -386,7 +386,7 @@ INSERT INTO cq_family_attr (id,family_id,money,``rank``) VALUES (10000101,@fixtu
+     Start-ReviewedRealm
+     Invoke-ClientProbe -SmallLabels
+     Stop-ReviewedRealm
+-    if (@(Select-String -LiteralPath $runtimeLog -SimpleMatch -Pattern 'SESSION_CLEANUP_STEPS_PASS').Count -ne 2) { throw 'Unexpected lease cleanups' }
++    if (@(Select-String -LiteralPath $runtimeLog -SimpleMatch -Pattern 'SESSION_CLEANUP_STEPS_PASS').Count -ne 4) { throw 'Unexpected lease cleanups' }
+     if (Select-String -LiteralPath $runtimeLog -Pattern 'NPC_SCRIPT_MISSING|LEGACY_SHOP_BUY|LEGACY_NPC_TRAVEL|CCE_PACKET_FAILURE|SESSION_CLEANUP_STEPS_FAIL|MySqlException' -Quiet) { throw 'Unexpected NPC activation' }
+     if ((Invoke-Sql "SELECT CONCAT_WS(' ',Map,X,Y,Money,Cp) FROM $schema.characters WHERE UID=10000101") -ne '1002 406 389 1250000 321') { throw 'Spurious movement or charge' }
+     Report 'PASS both viewports left position and balance unchanged'
+diff --git a/ProbeProject/Program.cs b/ProbeProject/Program.cs
+index 40b81468a66e5deda514f0e6b950f484d098f009..512068a1d3d6024a6f5621becbf6156101ea1d3f 100644
+--- a/ProbeProject/Program.cs
++++ b/ProbeProject/Program.cs
+@@ -99,7 +99,7 @@ try
+     await using var peerAttempts = new LoginAttemptCoordinator(contentRoot,content:content);
+     var peerHydration=new List<byte[]>();
+     OpenConquer.Networking.Game.Handshake.GameServerHandshakeSession? peerGame = null;
+-    if ((!restarted || originalScenario) && !market && !repair && !rejoin && !shop && !labels)
++    if ((!restarted || originalScenario) && !market && !repair && !rejoin && !shop)
+     {
+         peerScreen.Selection.ReplaceCatalog(catalog.View);
+         Check(peerScreen.Selection.SelectRegionSlot(catalog.View.Regions.ToList().FindIndex(r=>r.Id=="local")) &&
+@@ -136,6 +136,8 @@ try
+     var peerState=new ClientFriendState();
+     var receivedOffer=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+     var receivedFriend=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
++    string requestText="Outline"+ChatEmotion.Token(9),replyText="Light"+ChatEmotion.Token(9)+"Dark";
++    var gotOverlayWhisper=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+     var gotMarketWhisper=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+     var peerTravel=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+     var peerFlag=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+@@ -202,6 +204,11 @@ try
+                 if(frame is null) throw new EndOfStreamException();
+                 if(lifecycle && frame.PacketType is 10014 or 10010 or 10017 or 1022)InspectMob(frame.Packet.ToArray());
+                 if(marketServices && frame.PacketType is 2030 or 2032)InspectMarket(frame.Packet.ToArray());
++                if(labels && frame.PacketType==1004 && ReadChat(frame.Packet.ToArray()) is {Channel:GameWorldServicesPackets.Whisper,Sender:"ChatAlice"} whisper && whisper.Text==requestText)
++                {
++                    await peerGame.SendWorldGameplayAsync(GameWorldServicesPackets.ChatRequest(GameWorldServicesPackets.Whisper,"ChatBob","ChatAlice",replyText),peerStop.Token);
++                    gotOverlayWhisper.TrySetResult();
++                }
+                 if(frame.PacketType==1004 && ReadChat(frame.Packet.ToArray()) is {Channel:2001,Sender:"ChatAlice",Text:"Market#09"})
+                     gotMarketWhisper.TrySetResult();
+                 if(frame.PacketType!=1019)continue;
+@@ -297,6 +304,21 @@ try
+                 if(labels)
+                 {
+                     if(frames<50)return;
++                    int Edges(byte[] rgba,int left,int top,int right,int bottom,bool inverse=false,bool yellow=false)
++                    {
++                        int count=0;
++                        bool Black(int i)=>rgba[i]<16 && rgba[i+1]<16 && rgba[i+2]<16;
++                        bool White(int i)=>rgba[i]>235 && rgba[i+1]>235 && rgba[i+2]>235;
++                        bool Edge(int i)=>inverse?White(i):Black(i);
++                        for(int row=Math.Max(1,top);row<Math.Min(height-1,bottom);row++)
++                        for(int col=Math.Max(1,left);col<Math.Min(width-1,right);col++)
++                        {
++                            int pos=(row*width+col)*4;
++                            bool glyph=yellow ? rgba[pos]>210 && rgba[pos+1]>160 && rgba[pos+2]<125 : inverse?Black(pos):White(pos);
++                            if(glyph && (Edge(pos-4)||Edge(pos+4)||Edge(pos-width*4)||Edge(pos+width*4)))count++;
++                        }
++                        return count;
++                    }
+                     var view=Read<NpcInteractionView>("_npcView");
+                     List<(uint Id,int L,int T,int R,int B)> Regions(string field) =>
+                         (List<(uint,int,int,int,int)>)typeof(NpcInteractionView).GetField(field,System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)!.GetValue(view)!;
+@@ -320,6 +342,9 @@ try
+                             }
+                             Console.WriteLine($"LABEL width={width} id={n.Id} bounds={n.L},{n.T},{n.R},{n.B} modelTop={models.First(b=>b.Id==n.Id).T} pixels={ink}");
+                             Check(ink>8,"actual yellow label pixels in final click region "+n.Id);
++                            int contrast=Edges(pix,n.L,n.T,n.R,n.B,yellow:true);
++                            Console.WriteLine($"YELLOW id={n.Id} outlined={contrast} ink={ink}");
++                            Check(contrast>8 && contrast*2>=ink,"yellow glyphs retain dark borders "+n.Id);
+                         }
+                         var target=pair.OrderBy(n=>n.T).First();
+                         int x=(target.L+target.R)/2;
+@@ -391,7 +416,32 @@ try
+                     {
+                         Check(state.NpcDialog.Any(d=>d.Text.Contains("guild director",StringComparison.OrdinalIgnoreCase)) && view.PortraitId==7,"GuildDirector model click opens his own script and portrait");
+                         Check(state.X==entry.X && state.Y==entry.Y && state.Silver==1250000 && !services.MerchantOpen,"no click-through on stacked labels or role");
+-                        Click(522,18);phase=9;window.RequestClose();
++                        Click(522,18);
++                        client.HandleKeyPressed(new DesktopKeyEvent(DesktopKey.Enter,DesktopKeyModifiers.None,false));
++                        foreach(char c in "/w ChatBob "+requestText)client.HandleTextEntered(c);
++                        client.HandleKeyPressed(new DesktopKeyEvent(DesktopKey.Enter,DesktopKeyModifiers.None,false));
++                        Check(!services.HasTextFocus && !state.NpcDialogRequested,"chat releases focus after NPC window and typed Whisper");
++                        phase=160;beganPanel=frames;
++                    }
++                    else if(phase==160 && gotOverlayWhisper.Task.IsCompletedSuccessfully &&
++                        state.ChatHistory.Any(m=>m.Channel==GameWorldServicesPackets.Whisper && m.Sender=="ChatBob" && m.Text==replyText))
++                    {
++                        Check(Read<WorldHudRuntime>("_hud").HasChatEmotions,"authenticated Whisper round trip with embedded Emotion and loaded frames");
++                        renderer.BeginFrame();client.DrawFrame(renderer,window);var pix=Pixels();SaveBmp("Contrast"+width+".bmp",pix);renderer.EndFrame();
++                        var recent=state.ChatHistory.TakeLast(4).ToArray();
++                        int idx=Array.FindLastIndex(recent,m=>m.Sender=="ChatBob" && m.Text==replyText);
++                        int y=height-250+20*idx;
++                        int chatEdges=Edges(pix,10,y,400,y+17);
++                        Console.WriteLine($"CHAT_OUTLINE width={width} row={idx} edges={chatEdges} text={replyText}");
++                        Check(idx>=0 && chatEdges>50,"received chat with Emotion is outlined in the visible world log");
++                        Check(Edges(pix,10,height-250,380,height-233)>50,"plain world chat uses matching dark edges");
++                        var guard=state.Monsters.Values.First(m=>WorldGameplayController.Name(m)=="Guard1" && remote.TryGetDrawnBounds(m.EntityId,out _));
++                        if(!remote.TryGetDrawnBounds(guard.EntityId,out var guardRect))throw new InvalidOperationException("missing visible Guard1");
++                        int center=(int)((guardRect.Left+guardRect.Right)/2);
++                        int edges=Edges(pix,center-45,(int)guardRect.Top-30,center+45,(int)guardRect.Top-5,inverse:true);
++                        Console.WriteLine($"MONSTER_OUTLINE level={guard.Level} hero={state.HeroAttributes.Level} brightEdges={edges}");
++                        Check(WorldHudRuntime.MonsterNameColor(state.HeroAttributes.Level,guard.Level) is {Red:0,Green:0,Blue:0} && edges>10,"black level group has light border above server HP bar");
++                        phase=9;window.RequestClose();
+                     }
+                     if(frames-beganPanel>260)throw new TimeoutException($"label phase={phase} width={width} names={string.Join(",",names.Select(n=>n.Id))} dialog={state.NpcDialogReady} merchant={services.MerchantOpen}");
+                     return;
+diff --git a/ProbeProject/VisualProbe.csproj b/ProbeProject/VisualProbe.csproj
+index 6221a14eb019714d40eab0e3983c1524c0b4b3c7..3314d540464dee126710d72fe0f55b1f06889efc 100644
+--- a/ProbeProject/VisualProbe.csproj
++++ b/ProbeProject/VisualProbe.csproj
+@@ -8,10 +8,10 @@
+     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+   </PropertyGroup>
+   <ItemGroup>
+-    <Reference Include="OpenConquer.Client"><HintPath>../../Candidate-Integrated5517-20261214D/OpenConquer.Client.dll</HintPath></Reference>
+-    <Reference Include="OpenConquer.Networking"><HintPath>../../Candidate-Integrated5517-20261214D/OpenConquer.Networking.dll</HintPath></Reference>
+-    <Reference Include="OpenConquer.Content"><HintPath>../../Candidate-Integrated5517-20261214D/OpenConquer.Content.dll</HintPath></Reference>
+-    <Reference Include="OpenConquer.Platform"><HintPath>../../Candidate-Integrated5517-20261214D/OpenConquer.Platform.dll</HintPath></Reference>
+-    <Reference Include="OpenConquer.Rendering"><HintPath>../../Candidate-Integrated5517-20261214D/OpenConquer.Rendering.dll</HintPath></Reference>
++    <Reference Include="OpenConquer.Client"><HintPath>../../Candidate-Integrated5517-20261214E/OpenConquer.Client.dll</HintPath></Reference>
++    <Reference Include="OpenConquer.Networking"><HintPath>../../Candidate-Integrated5517-20261214E/OpenConquer.Networking.dll</HintPath></Reference>
++    <Reference Include="OpenConquer.Content"><HintPath>../../Candidate-Integrated5517-20261214E/OpenConquer.Content.dll</HintPath></Reference>
++    <Reference Include="OpenConquer.Platform"><HintPath>../../Candidate-Integrated5517-20261214E/OpenConquer.Platform.dll</HintPath></Reference>
++    <Reference Include="OpenConquer.Rendering"><HintPath>../../Candidate-Integrated5517-20261214E/OpenConquer.Rendering.dll</HintPath></Reference>
+   </ItemGroup>
+ </Project>
+diff --git a/Source/src/OpenConquer.Client/UI/Hud/Rendering/WorldHudRuntime.cs b/Source/src/OpenConquer.Client/UI/Hud/Rendering/WorldHudRuntime.cs
+index 8dbdb7552bfd71cc00497b076c2d89758bb50ed1..b300c99eb8d583885d5e63d0c5dfd6be9864ed46 100644
+--- a/Source/src/OpenConquer.Client/UI/Hud/Rendering/WorldHudRuntime.cs
++++ b/Source/src/OpenConquer.Client/UI/Hud/Rendering/WorldHudRuntime.cs
+@@ -15,6 +15,8 @@ using OpenConquer.Platform.Windowing.Desktop;
+ using OpenConquer.Rendering.OpenGL;
+ using OpenConquer.Rendering.OpenGL.Text;
+ using OpenConquer.Rendering.Presentation;
++using OpenConquer.Rendering.Sprites;
++using OpenConquer.Rendering.Text.Rendering;
+ 
+ namespace OpenConquer.Client.UI.Hud.Rendering;
+ 
+@@ -219,15 +221,27 @@ internal sealed class WorldHudRuntime : IDisposable
+         return layout;
+     }
+ 
+-    internal void DrawChatMessage(OpenGLRenderer renderer, string prefix, string text, int x, int y, int width, uint frameMilliseconds, bool tail = false)
++    private static NativeTextRenderOptions WorldTextOptions(SpriteColor color)
+     {
++        // The existing native outline pass draws eight adjacent pixels before the unchanged glyph.
++        SpriteColor edge = color is { Red: 0, Green: 0, Blue: 0 } ? SpriteColor.White : new SpriteColor(0, 0, 0, 255);
++        return new NativeTextRenderOptions(NativeTextRenderStyle.MultiOffsetOutline, color, edge, 0, 0, NativeTextVertexColors.Solid(color));
++    }
++
++    internal void DrawChatMessage(OpenGLRenderer renderer, string prefix, string text, int x, int y, int width, uint frameMilliseconds, bool tail = false, bool overWorld = false)
++    {
++        OpenGLTextContext context = _resources.StatusHints.NormalTextContext;
++        NativeTextRenderOptions options = _resources.StatusHints.NormalTextOptions;
++        if (overWorld)
++        {
++            options = WorldTextOptions(options.TextColor);
++        }
+         if (!HasChatEmotions || !text.Contains('#'))
+         {
+-            DrawChatText(renderer, prefix + text, x, y, width, tail);
++            context.Draw(renderer, FitChatText(context, prefix + text, width, tail), options, x, y);
+             return;
+         }
+ 
+-        OpenGLTextContext context = _resources.StatusHints.NormalTextContext;
+         List<(string Text, int Emotion, int Width)> runs = [];
+         int start = 0;
+         for (int index = 0; index < text.Length; index++)
+@@ -278,7 +292,7 @@ internal sealed class WorldHudRuntime : IDisposable
+             else
+             {
+                 OpenGLTextLayout layout = FitChatText(context, part, Math.Min(width, runWidth - hiddenWidth), tail);
+-                context.Draw(renderer, layout, _resources.StatusHints.NormalTextOptions, x, y);
++                context.Draw(renderer, layout, options, x, y);
+                 if (hiddenWidth == 0 && runWidth > width)
+                 {
+                     break;
+@@ -335,11 +349,11 @@ internal sealed class WorldHudRuntime : IDisposable
+         OpenConquer.Rendering.OpenGL.Text.OpenGLTextLayout layout = context.LayoutUnicode(text);
+         int width = layout.WidthPixels;
+         int height = layout.HeightPixels + 2;
+-        if (width <= 0 || width > renderer.Viewport.LogicalWidth)
++        if (width <= 0 || width > renderer.Viewport.LogicalWidth - 2)
+         {
+             return null;
+         }
+-        x = Math.Clamp(x - width / 2, 0, renderer.Viewport.LogicalWidth - width);
++        x = Math.Clamp(x - width / 2, 1, renderer.Viewport.LogicalWidth - width - 1);
+         int left = Math.Max(0, x - 2);
+         int right = Math.Min(renderer.Viewport.LogicalWidth, x + width + 2);
+         int lowerBound = renderer.Viewport.LogicalHeight - 144;
+@@ -365,10 +379,7 @@ internal sealed class WorldHudRuntime : IDisposable
+             return null;
+         }
+         _worldLabels.Add((left, y, right, y + height));
+-        OpenConquer.Rendering.Text.Rendering.NativeTextRenderOptions previous = _resources.StatusHints.NormalTextOptions;
+-        OpenConquer.Rendering.Text.Rendering.NativeTextRenderOptions options = new OpenConquer.Rendering.Text.Rendering.NativeTextRenderOptions(previous.Style, color, previous.CornerColor,
+-            previous.CornerOffsetXPixels, previous.CornerOffsetYPixels, OpenConquer.Rendering.Text.Rendering.NativeTextVertexColors.Solid(color));
+-        context.Draw(renderer, layout, options, x, y);
++        context.Draw(renderer, layout, WorldTextOptions(color), x, y + 1);
+         return (left, y, right, y + height);
+     }
+ 
+diff --git a/Source/src/OpenConquer.Client/World/ClientWorld.cs b/Source/src/OpenConquer.Client/World/ClientWorld.cs
+index a29deb161b97086f57d3282239994f615fe14e21..3142d7c7bad42395163cb415dd39dc5fda96a83e 100644
+--- a/Source/src/OpenConquer.Client/World/ClientWorld.cs
++++ b/Source/src/OpenConquer.Client/World/ClientWorld.cs
+@@ -537,7 +537,7 @@ internal sealed class ClientWorld : IClientWorld
+             npcHud.BeginWorldLabels(npcState.NpcDialogRequested && npcState.NpcDialogReady);
+             if (npcState.ChatHistory.Count != 0)
+             {
+-                npcHud.ReserveWorldLabelArea(10, Math.Max(64, _logicalRenderSize.Height - 250), 650, 20 * Math.Min(4, npcState.ChatHistory.Count));
++                npcHud.ReserveWorldLabelArea(9, Math.Max(64, _logicalRenderSize.Height - 250) - 1, 652, 20 * Math.Min(4, npcState.ChatHistory.Count) + 2);
+             }
+             foreach (GamePlayerSpawn10014 visible in npcState.Monsters.Values.Where(monster => monster.Life > 0).Take(64))
+             {
+diff --git a/Source/src/OpenConquer.Client/World/WorldServicesView.cs b/Source/src/OpenConquer.Client/World/WorldServicesView.cs
+index ddc75a23c347bf6e118a3b5bc3cd7c716481bf27..429dcb4f3877d6e17ddf87f7a9d1715bebadaed4 100644
+--- a/Source/src/OpenConquer.Client/World/WorldServicesView.cs
++++ b/Source/src/OpenConquer.Client/World/WorldServicesView.cs
+@@ -765,7 +765,7 @@ internal sealed class WorldServicesView
+                 2021 => "World",
+                 _ => "Chat"
+             };
+-            hud.DrawChatMessage(renderer, $"[{name}] {message.Sender}: ", message.Text, 10, chatY, 650, frameMilliseconds);
++            hud.DrawChatMessage(renderer, $"[{name}] {message.Sender}: ", message.Text, 10, chatY, 650, frameMilliseconds, overWorld: true);
+             chatY += 20;
+         }
+         if (hud.HasChatArtwork)

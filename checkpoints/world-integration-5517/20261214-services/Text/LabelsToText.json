@@ -1,0 +1,37 @@
+[
+  {
+    "path": "Input/ChatSandboxGuest.ps1",
+    "before": "42f61b3692da373c408d0f17f1c54041cbfa180185f0274dbf13a7482523eb74",
+    "after": "2d6c9d2649deb70bb2f85b9782bfbcadb7c7ed53c3936099bd79df4f8520be35"
+  },
+  {
+    "path": "ProbeProject/Program.cs",
+    "before": "4b6b16940c8ec7f9632448590feec693fef3259b5c5c6a156dfc619964220735",
+    "after": "ded4dd78e11d593c2a44b69f09af948d83af56d8b7595189e346972547ebac5d"
+  },
+  {
+    "path": "ProbeProject/VisualProbe.csproj",
+    "before": "c9cdfeb1cd2fda7df3dbcc8b155a93d21b5327120f09fe0d6f131b6e4852873e",
+    "after": "ea4535b4609fda3b1198f72a72bf7c9a5ad4a870a08b69ddb2d8685e1a69b51c"
+  },
+  {
+    "path": "Source/src/OpenConquer.Client/UI/Hud/Rendering/WorldHudRuntime.cs",
+    "before": "fc433578a51e8899614ea7b7c773f00034226a5bcccbaa239270f884b7d60689",
+    "after": "e9f279b74d03330387c12ce5a9a798b844121ea7a201ade5fc5059d4adf0a69e"
+  },
+  {
+    "path": "Source/src/OpenConquer.Client/World/ClientWorld.cs",
+    "before": "e6a741a44b4871c91f09205a6ec21f848c91c0ee0f6a3503c801d5c6095e801d",
+    "after": "90f68d0e311cfa5028ad98decf3e8139ef98bf03ebcea64e2d9744da81543d8e"
+  },
+  {
+    "path": "Source/src/OpenConquer.Client/World/NpcInteractionView.cs",
+    "before": "e1f7eb466bd7f40a6b18bfede326c1c6c3772b50bb5103131ed9a3d91a31f990",
+    "after": "c8aaacf601ee2c4c8d5cdfe339724ea9fdc740b36e6e018e46b5a91a03f46e40"
+  },
+  {
+    "path": "Source/src/OpenConquer.Client/World/WorldServicesView.cs",
+    "before": "371debfb97458ec6e9d10ead163f9de5050ce4a931ec2d98183f90a7d4ac8195",
+    "after": "1f692e1a99412ef9417e9d15614df3961a3956d686189f16e29282f48325e15c"
+  }
+]

@@ -1,0 +1,22 @@
+[
+  {
+    "path": "ProbeProject/VisualProbe.csproj",
+    "before": "25acc529bfb01ee8e9543e14d245cba32d649f56fac1d6b93c078a06854e1210",
+    "after": "ea4535b4609fda3b1198f72a72bf7c9a5ad4a870a08b69ddb2d8685e1a69b51c"
+  },
+  {
+    "path": "Source/src/OpenConquer.Client/UI/Hud/Rendering/WorldHudRuntime.cs",
+    "before": "91c1b78bb4df543ffd7fd1501f7f82d56ba04a22b65f53962006e1217a2a4606",
+    "after": "e9f279b74d03330387c12ce5a9a798b844121ea7a201ade5fc5059d4adf0a69e"
+  },
+  {
+    "path": "Source/src/OpenConquer.Client/World/ClientWorld.cs",
+    "before": "e6a741a44b4871c91f09205a6ec21f848c91c0ee0f6a3503c801d5c6095e801d",
+    "after": "90f68d0e311cfa5028ad98decf3e8139ef98bf03ebcea64e2d9744da81543d8e"
+  },
+  {
+    "path": "Source/src/OpenConquer.Client/World/WorldServicesView.cs",
+    "before": "371debfb97458ec6e9d10ead163f9de5050ce4a931ec2d98183f90a7d4ac8195",
+    "after": "1f692e1a99412ef9417e9d15614df3961a3956d686189f16e29282f48325e15c"
+  }
+]
