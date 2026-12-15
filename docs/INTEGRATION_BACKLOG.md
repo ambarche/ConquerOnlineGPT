@@ -5,7 +5,7 @@ Coverage: 118 packet enum entries, 104 packet source files, 60 cq tables, 357 ac
 
 | Package | Pass | Status | Evidence |
 |---|---|---|---|
-| 1 Login / World / Launcher | A | OPEN | 1060 length guard + launcher build PASS; smoke retry pending. |
+| 1 Login / World / Launcher | A | OPEN | 1060/Login+launcher build PASS; diagnostic smoke exit 0; native connect and creation/deletion/version incomplete. |
 | 2 Character / movement | C,I | OPEN | COVERAGE.csv; no parity smoke yet. |
 | 3 Items / inventory / equipment | D | OPEN | COVERAGE.csv; no parity smoke yet. |
 | 4 Skills / buffs | F,I | OPEN | COVERAGE.csv; no parity smoke yet. |
@@ -20,13 +20,15 @@ Coverage: 118 packet enum entries, 104 packet source files, 60 cq tables, 357 ac
 | 13 Professions / rankings / extras | I,J | OPEN | COVERAGE.csv; no parity smoke yet. |
 | 14 Events / tournaments | J | OPEN | COVERAGE.csv; no parity smoke yet. |
 | 15 Admin / Ops / persistence | K | OPEN | COVERAGE.csv; no parity smoke yet. |
-| 16 Client presentation (conditional) | L | OPEN | Native client decision re-opened by owner; conditional. |
+| 16 Client presentation (conditional) | L | OPEN | Native startup PASS, connect/world not qualified; see DECISION.md. |
 | 17 Release packaging | K,L | OPEN | COVERAGE.csv; no parity smoke yet. |
 | 18 Custom features (parked) | N-A | N-A (approval pending) | COVERAGE.csv; no parity smoke yet. |
 
 ## BLOCKED
 - Package 1: deletion disabled pending transactional contract; version layout differs across references.
-- Native decision: previous revoked certificate observed; owner now authorizes execution only in network-disabled Sandbox; actual result pending.
+- Native decision: original 5517 startup PASS in isolated guest; connection-error UI, no established native socket or observed auth milestones. Exact transport cause and synthetic input UNVERIFIED.
+
+- Package 1: diagnostic smoke exit 0 includes authenticated world, movement, monster damage, NPC, chat/market transition, equipment ownership and persisted state/rejoin. It is not a complete package or a single-session consumable-use qualification.
 
 ## POLISH
 None.

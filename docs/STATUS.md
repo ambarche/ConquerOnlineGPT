@@ -1,11 +1,10 @@
-﻿NEXT ACTION: Package 1: resolve guest script execution policy using authorized project-script invocation without changing host policy/trust; rerun the failed smoke, then complete the single-session item/chat/relog path and remaining verified package 1 contracts.
+NEXT ACTION: Qualify original native guest TCP accept/seed and synthetic account entry; then complete Package 1 creation/deletion/version and thin-path item use. Package 2 audit: 1024 allocation sum overflow and packet bounds verified in current G source vs zf5517; batch with other verified character fixes.
 # Current state
-- Last verified parent HEAD: cc1b28139a201c4dd9d662e6847f29d28b8fe72d; current checkpoint via git log -1.
-- G candidate and rollback unchanged. Isolated cumulative source/output: D:\CQ GPT\OpenConquerClient-Evaluation-cd02479\WORLD-INTEGRATION-5517\Parity5517
-- Inventory: 118 packet enum entries, 104 packet source files, 60 cq tables mapped; 357 NPC scripts indexed. Semantic coverage UNVERIFIED.
-- Safety: docs/SAFETY_SCAN.md; 15 SQL files classified; 11 credential-like literal paths require review; no history rewrite.
-- Native decision BLOCKED: offline Sandbox verified 3 pins, certificate explicitly revoked; native executable never launched. Package 16 OPEN.
-- Package 1: strict 1060 length guard and launcher pin update in checkpoints/parity5517/Package01.patch; both builds PASS, zero errors/warnings.
-- Smoke FAIL before login: guest PowerShell denied Adopt-ChatFamilySchema.ps1; SANDBOX_EXIT=1. No gameplay PASS inferred. Local evidence: D:\CQ GPT\OpenConquerClient-Evaluation-cd02479\WORLD-INTEGRATION-5517\Parity5517\Evidence\SandboxRun.log
-- Package 1 remains OPEN; deletion/version contract items BLOCKED. Packages 2-17 OPEN; 18 parked; 0 DONE.
-- Historical owner QA: 3 PASS / 17 FAIL / 1 NETESTIRANO.
+- Last verified parent HEAD: 7f30690c0281839d7e85ec5bdc896f2338a158f4; current checkpoint via git log -1.
+- G and rollback unchanged. Cumulative isolated build: D:\CQ GPT\OpenConquerClient-Evaluation-cd02479\WORLD-INTEGRATION-5517\Parity5517\Build
+- Governance: compact backlog and grep-only COVERAGE.csv committed; process-scoped project script execution approved.
+- Package 1: Login/Launcher build PASS; diagnostic smoke SANDBOX_EXIT=0 (authentication, world, movement, combat, NPC, chat, equipment, relog/persistence). Not full native or package parity.
+- Original native: process/UI startup PASS; connection-error dialog; zero observed auth milestones, synthetic entry and transport cause UNVERIFIED. See DECISION.md.
+- Credential review: 11 paths classified; no confirmed MATCHES. Seven runtime config files checked but no actual current credential comparison values available; cannot exclude reuse. No history rewrite.
+- Packages 1-17 OPEN; package 18 parked. 0 DONE. Historical owner QA 3 PASS / 17 FAIL / 1 NETESTIRANO.
+- Evidence: Parity5517/SmokeEvidence/SandboxRun.log and Parity5517/Evidence/NativeDecision.log. Keep host realm untouched.
