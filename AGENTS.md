@@ -1,13 +1,14 @@
-﻿# Classic Evolution 5517 - active engineering instructions
+# Classic Evolution 5517 - active engineering instructions
 This file SUPERSEDES every archived directive, including the "implementation paused" state, per-feature HARD TEST GATE and eight-stage gate, sequential 5-6 case Runtime QA with PowerShell handoffs, D-073 stop-and-ask rule, "Continue control" requirement and "no extra planning document" rule.
 
 ## Safety and authorization
 - Isolated test realm and test accounts only; no active realm data changes.
 - Back up DB before schema changes; use idempotent migrations, least privilege and authoritative validation.
-- No credentials, private keys, proprietary assets, client binaries or DB backups in public Git; verify reuse rights.
+- No credentials, private keys, proprietary assets, client binaries or DB backups in Git (including private repository); verify reuse rights.
 - No guessed packet layouts, IDs, offsets, formulas or mixed patch contracts; no security/trust bypass.
 - Owner approves standard dotnet/MSBuild, project-owned server and launcher builds, isolated DB changes, candidate staging, commit and push without force.
-- Original 5517 client may execute only in existing isolated Windows Sandbox after manifest hash match. No unknown third-party binaries.
+- Original 5517 client may execute only in network-disabled disposable Windows Sandbox after manifest hash match, loopback-only to our server, synthetic fixture accounts only. Owner explicitly accepts observed revoked signer; do not change trust settings or override an OS execution denial. No unknown third-party binaries.
+- For reviewed project-owned PowerShell scripts, use powershell.exe -NoProfile -ExecutionPolicy Bypass -File <script> (process scope only); never change host policy.
 - Keep running G and rollback until cumulative replacement passes smoke; live promotion requires owner decision.
 - UAC, private credentials and interactive host start require owner; record exact command and BLOCKED item, continue elsewhere.
 - No browser client, Codex, unapproved custom features or later-patch systems.
@@ -41,4 +42,5 @@ This file SUPERSEDES every archived directive, including the "implementation pau
 - Read only AGENTS.md, docs/STATUS.md and docs/INTEGRATION_BACKLOG.md on resume. STATUS first line is NEXT ACTION.
 - Archived directives/status are history only; grep only for specific needed facts. Reference-only roadmap and old backlogs only for packages 14/18.
 - Inspect actual source and git state before edits; never infer current parity from historical counts.
-- STATUS max 60 lines; per-package max three lines. Keep actual evidence and last known commit, candidate and rollback.
+- No file read on resume may exceed 300 lines. COVERAGE.csv is grep-only; never read whole. INTEGRATION_BACKLOG.md max 150 lines.
+- STATUS max 60 lines; every entry max three lines. Keep actual evidence and last known commit, candidate and rollback.
