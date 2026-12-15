@@ -1,9 +1,10 @@
-NEXT ACTION: Prepare isolated Albetros runtime configuration and dedicated test schema, then qualify Start/Stop; inspect exact Native5987 supported endpoint contract before Play.
+NEXT ACTION: CP03: prepare clean dedicated test schema ce_cp03_native5987_test (42 tables/19 routines expected; review seed data, no existing account data), then adapt launcher to staged paths and dedicated identity; qualify Start/Stop.
 # Current state
-- Prior HEAD 4004297 (source map/decision/migration); current checkpoint via git log -1.
-- CP03 assembly stage PASS: 195/195 existing input pins match; generated Game reference matches build receipt. 60 staged assembly mappings, 57 new copies, 18 direct non-framework references verified.
-- Stage-Cp03AssemblyClosure.ps1 adds compiler-pinned BenchmarkTool.dll missing from old review; all three pair and rollback hashes match. Existing cumulative Candidate/Game and Candidate/Login updated only.
-- Game/Login/Launcher hashes match Dec 9 receipts. Game four prior warnings; Login zero. No new build; no runtime launched.
-- Prior runtime manifest rightsComplete=false; runtime/dynamic loading, configuration, DB isolation and deployment remain UNVERIFIED. No configs copied or active realm changes.
-- Old loader Defender read denied; CSV3 audit describes password-hook coupling, not supported unmodified-client routing. EndpointConfiguration remains empty; exact Server.dat values/arguments UNVERIFIED.
-- Historical old-build 11 PASS/9 FAIL; exact-build synthetic and dedicated DB fixture PASS are not native acceptance. Packages 1-15 and 17 UNVERIFIED; 16 N/A; 18 parked.
+- Prior HEAD 48d5fd2; current checkpoint via git log -1. Assembly stage PASS: 195/195 existing input pins, generated Game receipt match, 60 assembly mappings, 18 direct non-framework refs.
+- Runtime file staging PASS: tools/Stage-Cp03RuntimeFiles.ps1 exit 0; 1094 data files, 8 configurations, 2 Native5987 map pins verified in existing Candidate/Game and Candidate/Login.
+- Isolated config uses ce_cp03_native5987_test, ce_cp03_local, 127.0.0.1 DB host and historical 169.254.68.168 game endpoint. Password placeholder only; no credentials copied.
+- Existing launcher still targets original Albetros source and recovery DB; must adapt path, identity, config pins and grants before starting. No server or launcher executed.
+- Existing PORT-02 Initialize-NewRealm.sql has 42 CREATE TABLE, 19 CREATE PROCEDURE, 46216 INSERT statements; seed safety and routine definers UNVERIFIED; no import or DB changes.
+- Existing MySQL listener 3306; game/login ports were free during read-only check. Prior rightsComplete=false; runtime/dynamic binding and deployment remain UNVERIFIED.
+- Old loader Defender read denied previously; EndpointConfiguration remains empty; exact native endpoint/launch args UNVERIFIED.
+- Packages 1-15 and 17 UNVERIFIED; 16 N/A; 18 parked. Original folders, active realm untouched. Desktop Commander reported 99% quota.
