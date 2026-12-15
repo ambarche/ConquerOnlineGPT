@@ -1,40 +1,27 @@
-# Original 5517 integration backlog
-
-Scope A-L; original gameplay parity requires code comparison and passing smoke. Detailed inventory: docs/inventory/COVERAGE.csv (grep only; never read whole).
-Coverage: 118 packet enum entries, 104 packet source files, 60 cq tables, 357 active NPC scripts; provisional semantic ownership, not gameplay PASS.
-
-| Package | Pass | Status | Evidence |
+# Classic Evolution integration backlog (Albetros / Native5987)
+Albetros handlers are the base; compare original behavior; record source provenance in docs/inventory/COVERAGE.csv (grep only). Prior 5517/G evidence is parked, not a current PASS.
+| Package | Scope | Status | Albetros evidence / next |
 |---|---|---|---|
-| 1 Login / World / Launcher | A | OPEN | 1060/Login+launcher build PASS; diagnostic smoke exit 0; native connect and creation/deletion/version incomplete. |
-| 2 Character / movement | C,I | OPEN | COVERAGE.csv; no parity smoke yet. |
-| 3 Items / inventory / equipment | D | OPEN | COVERAGE.csv; no parity smoke yet. |
-| 4 Skills / buffs | F,I | OPEN | COVERAGE.csv; no parity smoke yet. |
-| 5 Combat / PK / death | F,G | OPEN | COVERAGE.csv; no parity smoke yet. |
-| 6 Monsters / spawn / drops | E | OPEN | COVERAGE.csv; no parity smoke yet. |
-| 7 NPC / quests / services | E,I | OPEN | COVERAGE.csv; no parity smoke yet. |
-| 8 Maps / lifecycle | B | OPEN | COVERAGE.csv; no parity smoke yet. |
-| 9 Economy / trade / market | D | OPEN | COVERAGE.csv; no parity smoke yet. |
-| 10 Social / chat / team | H | OPEN | COVERAGE.csv; no parity smoke yet. |
-| 11 Family / Guild | H | OPEN | COVERAGE.csv; no parity smoke yet. |
-| 12 Marriage / Tutor | H | OPEN | COVERAGE.csv; no parity smoke yet. |
-| 13 Professions / rankings / extras | I,J | OPEN | COVERAGE.csv; no parity smoke yet. |
-| 14 Events / tournaments | J | OPEN | COVERAGE.csv; no parity smoke yet. |
-| 15 Admin / Ops / persistence | K | OPEN | COVERAGE.csv; no parity smoke yet. |
-| 16 Client presentation (conditional) | L | OPEN | Native startup PASS, connect/world not qualified; see DECISION.md. |
-| 17 Release packaging | K,L | OPEN | COVERAGE.csv; no parity smoke yet. |
-| 18 Custom features (parked) | N-A | N-A (approval pending) | COVERAGE.csv; no parity smoke yet. |
-
-## BLOCKED
-- Package 1: deletion disabled pending transactional contract; version layout differs across references.
-- Native decision: original 5517 startup PASS in isolated guest; connection-error UI, no established native socket or observed auth milestones. Exact transport cause and synthetic input UNVERIFIED.
-
-- Package 1: diagnostic smoke exit 0 includes authenticated world, movement, monster damage, NPC, chat/market transition, equipment ownership and persisted state/rejoin. It is not a complete package or a single-session consumable-use qualification.
-
+| 1 | Login / World | UNVERIFIED | Native auth/redirect historically recorded; qualify full native baseline, creation/select/deletion/version. |
+| 2 | Character / movement | UNVERIFIED | Reuse lifecycle, attribute, movement and snapshot work; qualify position persistence. |
+| 3 | Items / inventory / equipment | UNVERIFIED | Reuse transaction, inventory, warehouse, equipment work. |
+| 4 | Skills / buffs | UNVERIFIED | Reuse Albetros handlers and spell-table evidence. |
+| 5 | Combat / PK / death | UNVERIFIED | Monster damage and original combat rules require qualification. |
+| 6 | Monsters / spawn / drops | UNVERIFIED | Kill/respawn and visibility fixtures exist by directory name; qualify cumulative build. |
+| 7 | NPC / quests / services | UNVERIFIED | Reuse NPC dialog, recipes, transactions, travel and quest helpers. |
+| 8 | Maps / lifecycle | UNVERIFIED | Twin City, partial teleport, away, recovery require regression. |
+| 9 | Economy / trade / market | UNVERIFIED | Reuse atomic shop, currency, escrow, trade and recovery work. |
+| 10 | Social / chat / team | UNVERIFIED | Chat reply, delivery and keyboard input require qualification. |
+| 11 | Family / Guild | UNVERIFIED | Reuse progress/guild and compare original behavior. |
+| 12 | Marriage / Tutor | UNVERIFIED | Inspect Albetros and compatible references. |
+| 13 | Professions / rankings / extras | UNVERIFIED | Inspect Albetros and compatible references. |
+| 14 | Events / tournaments | UNVERIFIED | Reuse event and FlameLit gate work. |
+| 15 | Admin / Ops / persistence | UNVERIFIED | Reuse session lifecycle, DB, GM and security work. |
+| 16 | Client presentation | N/A | Original unmodified NewGeneration client; no alternate client development. |
+| 17 | Integrated Launcher | UNVERIFIED | Replace flagged launcher; qualify verified endpoint pin, Start/Stop/Play, hashes and full three-component startup. |
+| 18 | Custom features | N/A (parked) | Only after original parity and explicit owner approval. |
+## CP03 priority
+Old launcher contract -> migration manifest -> endpoint pin -> Start/Stop/Play -> owner Login/Twin City test -> baseline regression -> damage, kill/respawn, chat reply, keyboard, away, teleport -> remaining packages.
+Historical 5517 deletion/version and native connection evidence retained in Git history; do not transfer unverified packet layouts to Native5987.
 ## POLISH
-None.
-
-## Package 1 source evidence
-- zf5517 login handler requires 1060 length 276; Albetros accepts 1060/1086 at >=148. OpenConquer StandardAccountRequest1060 uses 276. Strict 1060 length correction implemented in isolated Parity5517 source; Login and matching launcher compile PASS (zero errors/warnings); source diff checkpoints/parity5517/Package01.patch.
-- 1001 zf5517 and Albetros registration paths exist; creation rules/transaction and client compatibility still OPEN.
-- Albetros 1052 one-time handoff/admission exists; zf5517 and current OpenConquer version field positions differ (12 vs 24). Do not enforce an unverified layout. Native version enforcement BLOCKED pending actual contract.
-- Albetros CharacterDeletionQualified returns false. Deletion remains BLOCKED until full original DB dependency and transactional lifecycle are verified; do not enable blindly.
+None recorded for current build.

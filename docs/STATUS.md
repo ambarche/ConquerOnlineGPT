@@ -1,11 +1,9 @@
-NEXT ACTION: Qualify original native guest TCP accept/seed and synthetic account entry; then complete Package 1 creation/deletion/version and thin-path item use. Package 2 audit: 1024 allocation sum overflow and packet bounds verified in current G source vs zf5517; batch with other verified character fixes.
+NEXT ACTION: CP03 step 1: identify old NewGeneration launcher contract and native endpoint evidence; then collect cumulative Albetros migration manifest and qualify integrated launcher.
 # Current state
-- Last verified parent HEAD: 7f30690c0281839d7e85ec5bdc896f2338a158f4; current checkpoint via git log -1.
-- G and rollback unchanged. Cumulative isolated build: D:\CQ GPT\OpenConquerClient-Evaluation-cd02479\WORLD-INTEGRATION-5517\Parity5517\Build
-- Governance: compact backlog and grep-only COVERAGE.csv committed; process-scoped project script execution approved.
-- Package 1: Login/Launcher build PASS; diagnostic smoke SANDBOX_EXIT=0 (authentication, world, movement, combat, NPC, chat, equipment, relog/persistence). Not full native or package parity.
-- Original native: process/UI startup PASS; connection-error dialog; zero observed auth milestones, synthetic entry and transport cause UNVERIFIED. See DECISION.md.
-- Credential review: 11 paths classified; no confirmed MATCHES. Seven runtime config files checked but no actual current credential comparison values available; cannot exclude reuse. No history rewrite.
-- Packages 1-17 OPEN; package 18 parked. 0 DONE. Historical owner QA 3 PASS / 17 FAIL / 1 NETESTIRANO.
-- Evidence: Parity5517/SmokeEvidence/SandboxRun.log and Parity5517/Evidence/NativeDecision.log. Keep host realm untouched.
-- Combined diagnostic regression exit 0; native guest discarded; no live promotion.
+- Prior HEAD: 017f17b (5517 diagnostic receipt). This checkpoint changes governance only; current commit via git log -1.
+- Local roots confirmed: Albetros1.1 source, Albetros-Validation, conqer clients\-NewGeneration-, SessionIntegration-20261209\LauncherCandidate.
+- Parked 5517/G preserved; previous diagnostic smoke is not Albetros parity evidence.
+- Albetros source STATUS records native SRP6/redirect PASS on 2026-12-03; historical only. Current combined runtime and all package parity UNVERIFIED.
+- SessionIntegration contains MergedSource, Build, LauncherCandidate, regression receipts and overlay inputs; migration/endpoint contract not yet qualified.
+- Packages 1-15 and 17 UNVERIFIED; 16 N/A; 18 parked pending parity/approval. No active realm changes.
+- Original client and existing launcher binaries untouched; no build or play-test in governance checkpoint.

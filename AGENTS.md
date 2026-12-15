@@ -1,46 +1,36 @@
-# Classic Evolution 5517 - active engineering instructions
-This file SUPERSEDES every archived directive, including the "implementation paused" state, per-feature HARD TEST GATE and eight-stage gate, sequential 5-6 case Runtime QA with PowerShell handoffs, D-073 stop-and-ask rule, "Continue control" requirement and "no extra planning document" rule.
-
-## Safety and authorization
-- Isolated test realm and test accounts only; no active realm data changes.
-- Back up DB before schema changes; use idempotent migrations, least privilege and authoritative validation.
-- No credentials, private keys, proprietary assets, client binaries or DB backups in Git (including private repository); verify reuse rights.
-- No guessed packet layouts, IDs, offsets, formulas or mixed patch contracts; no security/trust bypass.
-- Owner approves standard dotnet/MSBuild, project-owned server and launcher builds, isolated DB changes, candidate staging, commit and push without force.
-- Original 5517 client may execute only in network-disabled disposable Windows Sandbox after manifest hash match, loopback-only to our server, synthetic fixture accounts only. Owner explicitly accepts observed revoked signer; do not change trust settings or override an OS execution denial. No unknown third-party binaries.
-- For reviewed project-owned PowerShell scripts, use powershell.exe -NoProfile -ExecutionPolicy Bypass -File <script> (process scope only); never change host policy.
-- Keep running G and rollback until cumulative replacement passes smoke; live promotion requires owner decision.
-- UAC, private credentials and interactive host start require owner; record exact command and BLOCKED item, continue elsewhere.
-- No browser client, Codex, unapproved custom features or later-patch systems.
-
-## Reuse-first
-1. Original client handles presentation: implement only verified server protocol.
-2. Copy/adapt compatible verified zf5517 and Albetros logic; do not reimplement needlessly.
-3. Port compatible Native5987/NewGeneration/OpenConquer logic only with contract and rights evidence.
-4. D-073 replacement: if steps 1-3 do not cover a feature and original client or zf5517 verifies its contract, write minimal new code without asking. Otherwise mark BLOCKED with exact missing evidence and continue.
-
-## Work loop
-- First inventory FULL-GAME-INTEGRATION A-L, every zf5517 packet and cq_* table, game classes, NPC/quest scripts and original client definitions/resources. Every packet/table must map to a package or reasoned N-A. No coding before 100% mapping.
-- Record original-client connect/login/world-entry decision in docs/DECISION.md; original client preferred; package 16 N-A only if gate passes.
-- Thin path first: login, world, move, monster attack, NPC, item use, chat, relog persistence.
-- Then whole packages in docs/INTEGRATION_BACKLOG.md order; batch code, build, fix errors, smoke, update backlog/status, commit/push; continue.
-- DONE requires passing smoke and code comparison to original behavior. All other behavior UNVERIFIED. Preserve owner QA history.
-- At packages 2/6/9/12/15 stage via existing host script; owner enters TEST and password locally; max five checks. Package 18 needs separate approval.
-- Continue until every package is DONE or BLOCKED; report at three completed packages, project-wide blocker or turn limit; save resume state first.
-
-## Verification budget
-- One build and smoke per package (login/world/main flows); rerun only affected coverage. No pixel comparisons; original formulas, rules, state transitions and packets are authoritative.
-- One cumulative output folder; no per-iteration receipts or new candidates. Backlog evidence one line; cosmetic defects under POLISH.
-- No hash/catalog/multi-resolution/multi-account matrices per package; reserve for final gate except mandatory original-client trust check.
-- Unknown contract: check sources once, record precise BLOCKED item and move on.
-
+# Classic Evolution - active engineering instructions
+This file supersedes every earlier directive and chat message.
+## Scope
+- Authoritative Albetros 1.1 Login + Game: D:\CQ GPT\Albetros1.1 source; reuse D:\CQ GPT\Albetros-Validation.
+- Original unmodified NewGeneration native client (Native5987): D:\CQ GPT\conqer clients\-NewGeneration-; work on copies only.
+- Classic Evolution Integrated Launcher: Albetros-Validation\SessionIntegration-20261209\LauncherCandidate; replaces flagged old launcher for security only.
+- Park OpenConquer.Client / 5517 / G at OpenConquerClient-Evaluation-cd02479\WORLD-INTEGRATION-5517; preserve all work.
+## Reuse and compatibility
+- All local D:\CQ GPT sources are references: zf5517, Native5987, OpenConquer, Redux5065, CandyConquer, CQFirstTest/5165, ClientCandidates and every client.
+- Albetros handler is base; compare original formulas, rules, state transitions and packet fields. Original-correct behavior wins. Copy/adapt finished work; record provenance in docs/inventory/COVERAGE.csv (grep only).
+- Copy client data only if needed and verified version-compatible with NewGeneration; otherwise port values/logic server-side. No blind version mixing, no edits to originals.
+- No guessed packets, offsets, contracts or formulas; mark UNVERIFIED.
+## Safety
+- Isolated test schemas/accounts only; never touch active realm. Back up DB before schema changes; retain rollback copies.
+- No credentials in logs/git, proprietary assets or binaries in git; verify reuse rights; never force-push.
+- Run project-owned server/launcher builds; flagged executables only in disposable network-disabled Windows Sandbox; no Defender exclusions or trust bypass.
+- Owner performs milestone client/launcher play-tests and private credentials/UAC only. No Codex.
+- Reviewed project scripts: powershell.exe -NoProfile -ExecutionPolicy Bypass -File <script> (process scope only).
+## CP03 sequence
+1. Determine old launcher versions, arguments, endpoint/Server.dat and config/patch steps; docs/DECISION.md <=15 lines.
+2. Merge existing Albetros fixes/dependencies into one Login + Game build; docs/MIGRATION_MANIFEST.md <=60 lines, grep-only discovery.
+3. Fill verified Native EndpointConfiguration pin for Play.
+4. Qualify Start/Stop/Play and three-component start; give owner one exact launch path and <=5 checks for Login -> Twin City.
+5. Regress old baseline: login, create/select, Twin City, movement, position save, logout, recovery.
+6. Fix monster damage, kill/respawn, chat reply, keyboard input, away and partial teleport as whole subsystems; then backlog packages.
+## Work loop and quota
+- Inspect current local source and Git state, not historical assumptions. Batch Desktop Commander commands; no repeat checks or unnecessary Sandbox/UI automation.
+- Whole package source changes, one build, fix errors in one pass, one check (log/trace/fixture), update STATUS/backlog/coverage, commit and push once to main; continue.
+- DONE only with recorded passing check against Albetros and original behavior; everything else UNVERIFIED. Package 16 N/A; package 18 only after parity and owner approval.
+- Preserve evidence and prior work. On quota/context limit save NEXT ACTION and full compact status before reporting. Report only three DONE packages, real project-wide blocker, quota/context limit or milestone.
 ## Final gate
-- After packages 1-17: zero errors/warnings, multi-client regression, restart persistence, launcher/catalog integrity and hashes, 800x600 and 1024x768, then POLISH; owner checklist max 15.
-- Live promotion and package 18 only on explicit owner approval.
-
+- Once after packages: full build zero errors/warnings, all package regressions, restart persistence, launcher integrity/hashes, owner QA <=15 items. Live promotion owner-only.
 ## Resume
-- Read only AGENTS.md, docs/STATUS.md and docs/INTEGRATION_BACKLOG.md on resume. STATUS first line is NEXT ACTION.
-- Archived directives/status are history only; grep only for specific needed facts. Reference-only roadmap and old backlogs only for packages 14/18.
-- Inspect actual source and git state before edits; never infer current parity from historical counts.
-- No file read on resume may exceed 300 lines. COVERAGE.csv is grep-only; never read whole. INTEGRATION_BACKLOG.md max 150 lines.
-- STATUS max 60 lines; every entry max three lines. Keep actual evidence and last known commit, candidate and rollback.
+- Read only AGENTS.md, docs/STATUS.md and docs/INTEGRATION_BACKLOG.md initially; no file read on resume may exceed 300 lines.
+- Never read docs/archive files whole; grep archive for specific facts only. Never read whole inventory files.
+- STATUS first line NEXT ACTION; <=60 lines, each entry <=3 lines; backlog <=150 lines; SOURCE_MAP <=40 lines, bounded discovery.
