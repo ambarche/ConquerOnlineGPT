@@ -1,0 +1,4 @@
+# Original 5517 client decision
+Status: UNVERIFIED / OPEN. No native executable launched.
+Original client root: D:\CQ GPT\5517 client. Existing G Sandbox uses OpenConquer.Client, not the original native binary. Native manifest hash and a compatible isolated guest launch/endpoint configuration must be verified before execution. Potential existing pin evidence (not yet matched): docs/CLIENT_COMPATIBILITY_MATRIX.md; docs/PHASE_6_WINDOWS_GMTEST.md; docs/audit/CLIENT_5517_PROTOCOL_RESEARCH.md; docs/audit/NewGeneration-metadata.csv; docs/audit/NEWGENERATION_FINDINGS.md; docs/audit/PATCH_5165_STATIC_FINDINGS.md; docs/history/INITIAL_SOURCE_AUDIT.md; docs/verification/5065-client-static-intake-2026-11-25.json; docs/verification/5517-native-client-readonly-preflight-2026-11-25.json; docs/evidence/WORLD-INTEGRATION-5517/CHAT-5517-01/EmotionHud/EmotionHud.md.
+Package 16 remains OPEN; no client substitution decision inferred.
