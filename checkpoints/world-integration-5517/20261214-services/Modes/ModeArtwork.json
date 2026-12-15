@@ -1,0 +1,12 @@
+[
+  {
+    "path": "ProbeProject/VisualProbe.csproj",
+    "before": "ea4535b4609fda3b1198f72a72bf7c9a5ad4a870a08b69ddb2d8685e1a69b51c",
+    "after": "5abbde1758e8a9828f904e8784de86094e6d89d15d74929b22b991fcd1d69787"
+  },
+  {
+    "path": "Source/src/OpenConquer.Client/UI/Hud/Rendering/MainHudChatArtwork.cs",
+    "before": "d3ff50fa9f958307aca7a7a6f664cc0c187de0e707d71df944b686ed3200ff58",
+    "after": "685b63b719c2db435eaf29be0fd71b0e72f6b0ec35059cf23db431282c63153e"
+  }
+]
