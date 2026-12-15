@@ -1,0 +1,182 @@
+2026-12-14T20:39:15.7650157Z PASS sandbox has no non-loopback IPv4 addresses
+2026-12-14T20:39:19.1379238Z PASS corrected guest server and script input pins
+2026-12-14T20:39:19.1539003Z PASS guest readiness starts from fresh owner log
+2026-12-14T20:39:26.1736033Z PASS exact offline snapshot restored in sandbox
+2026-12-14T20:39:26.8683103Z PASS reviewed character schema adoption (Language, Donation)
+2026-12-14T20:39:27.3119656Z PASS isolated transactional Friend schema adoption
+2026-12-14T20:39:28.4047197Z PASS Family schema compatibility preflight
+2026-12-14T20:39:28.8749806Z PASS pre-adoption backup SHA256=6D57C173240DC275A004F0E6A0B96E2C36D80D9DF107C4BACED3E42CC7642083
+2026-12-14T20:39:30.1578127Z PASS adopted compatible InnoDB Family tables in albetros_recovery_task02_20261129
+2026-12-14T20:39:30.5868213Z PASS sandbox-only seeded Family roster
+2026-12-14T20:39:30.5868213Z PASS sandbox-only account provisioning and ClanOfficer binding
+2026-12-14T20:39:44.6235935Z PASS pinned launcher reports authenticated isolated database and PID-owned Game/Login listeners
+2026-12-14T20:39:46.3041645Z PASS network-disabled guest
+2026-12-14T20:39:46.6181418Z PASS signed realm selected
+2026-12-14T20:39:46.6337371Z PASS login opening completed
+2026-12-14T20:39:46.6337371Z PASS sandbox identity selected
+2026-12-14T20:39:46.7291031Z PASS actual login UI submits fixture
+2026-12-14T20:39:47.9343366Z PASS authenticated world admitted
+2026-12-14T20:39:47.9343366Z PASS authenticated fixture in expected map
+2026-12-14T20:39:47.9818795Z PASS Account accepted for ChatBob
+2026-12-14T20:39:48.2197837Z PASS Existing character accepted for ChatBob
+2026-12-14T20:39:48.2197837Z PASS Character ID matches isolated identity ChatBob
+2026-12-14T20:39:48.2831580Z PASS World admitted map 1002 for ChatBob
+2026-12-14T20:39:48.3209196Z PASS Account accepted for ChatOutsider
+2026-12-14T20:39:48.5710242Z PASS Existing character accepted for ChatOutsider
+2026-12-14T20:39:48.5710242Z PASS Character ID matches isolated identity ChatOutsider
+2026-12-14T20:39:48.6337065Z PASS World admitted map 1002 for ChatOutsider
+2026-12-14T20:39:48.6649126Z PASS Account accepted for ChatService
+2026-12-14T20:39:48.9174202Z PASS Existing character accepted for ChatService
+2026-12-14T20:39:48.9174202Z PASS Character ID matches isolated identity ChatService
+2026-12-14T20:39:48.9808729Z PASS World admitted map 1002 for ChatService
+2026-12-14T20:39:49.0280806Z PASS all original Family assets decoded
+2026-12-14T20:39:49.0280806Z PASS original NPC artwork decoded from embedded pinned assets
+2026-12-14T20:39:49.0280806Z PASS original GUI.ini and GUI800X600.ini geometry
+2026-12-14T20:39:49.0280806Z PASS action 21 explicitly refused; reference handler empty
+2026-12-14T20:39:50.5087524Z PASS real GL context initialized
+2026-12-14T20:39:54.4549718Z PASS channel dropdown opened 2000
+2026-12-14T20:39:54.5478925Z PASS visible channel row selected 2000
+2026-12-14T20:39:54.5478925Z PASS channel message submitted without movement 2000
+2026-12-14T20:39:55.0708037Z PASS intended authenticated recipient received channel 2000
+2026-12-14T20:39:55.0708037Z PASS Talk sender identity derived from authenticated peer on both screens
+2026-12-14T20:39:55.0708037Z PASS server response in visible world log 2000
+2026-12-14T20:39:55.2117409Z PASS readable world overlay for channel 2000
+2026-12-14T20:39:55.2117409Z PASS source caption chosen for verified mode 2000
+2026-12-14T20:39:55.2117409Z SPRITE width=1024 id=2000 key=TalkBtnG state=normal exact=834/834
+2026-12-14T20:39:55.2117409Z PASS all opaque 5517 pixels agree for normal 2000
+2026-12-14T20:39:55.2117409Z PASS held mode button opens popup 2000
+2026-12-14T20:39:55.3366639Z SPRITE width=1024 id=2000 key=TalkBtnG state=pressed exact=834/834
+2026-12-14T20:39:55.3366639Z PASS all opaque 5517 pixels agree for pressed 2000
+2026-12-14T20:39:55.3520979Z SPRITE width=1024 id=2000 key=TalkBtnG state=menu exact=834/834
+2026-12-14T20:39:55.3520979Z PASS all opaque 5517 pixels agree for menu 2000
+2026-12-14T20:39:55.3520979Z PASS release and dismiss retain channel 2000
+2026-12-14T20:39:55.3520979Z SPRITE width=1024 id=2000 key=TalkBtnG state=released exact=834/834
+2026-12-14T20:39:55.3520979Z PASS all opaque 5517 pixels agree for released 2000
+2026-12-14T20:39:55.3520979Z PASS channel dropdown opened 2009
+2026-12-14T20:39:55.4462624Z PASS visible channel row selected 2009
+2026-12-14T20:39:55.4462624Z PASS channel message submitted without movement 2009
+2026-12-14T20:39:56.0166808Z PASS intended authenticated recipient received channel 2009
+2026-12-14T20:39:56.0166808Z PASS private/group messages excluded both nonmembers 2009
+2026-12-14T20:39:56.0166808Z PASS server response in visible world log 2009
+2026-12-14T20:39:56.1422869Z PASS readable world overlay for channel 2009
+2026-12-14T20:39:56.1422869Z PASS source caption chosen for verified mode 2009
+2026-12-14T20:39:56.1422869Z SPRITE width=1024 id=2009 key=TalkBtnH state=normal exact=834/834
+2026-12-14T20:39:56.1422869Z PASS all opaque 5517 pixels agree for normal 2009
+2026-12-14T20:39:56.1422869Z PASS held mode button opens popup 2009
+2026-12-14T20:39:56.2584058Z SPRITE width=1024 id=2009 key=TalkBtnH state=pressed exact=834/834
+2026-12-14T20:39:56.2676967Z PASS all opaque 5517 pixels agree for pressed 2009
+2026-12-14T20:39:56.2676967Z SPRITE width=1024 id=2009 key=TalkBtnH state=menu exact=834/834
+2026-12-14T20:39:56.2676967Z PASS all opaque 5517 pixels agree for menu 2009
+2026-12-14T20:39:56.2676967Z PASS release and dismiss retain channel 2009
+2026-12-14T20:39:56.2676967Z SPRITE width=1024 id=2009 key=TalkBtnH state=released exact=834/834
+2026-12-14T20:39:56.2676967Z PASS all opaque 5517 pixels agree for released 2009
+2026-12-14T20:39:56.2676967Z PASS channel dropdown opened 2014
+2026-12-14T20:39:56.3625245Z PASS visible channel row selected 2014
+2026-12-14T20:39:56.3625245Z PASS channel message submitted without movement 2014
+2026-12-14T20:39:56.8836534Z PASS intended authenticated recipient received channel 2014
+2026-12-14T20:39:56.8836534Z PASS Service delivered as private Whisper to authorized fixture only
+2026-12-14T20:39:56.8836534Z PASS server response in visible world log 2014
+2026-12-14T20:39:57.0084590Z PASS readable world overlay for channel 2014
+2026-12-14T20:39:57.0084590Z PASS source caption chosen for verified mode 2014
+2026-12-14T20:39:57.0099752Z SPRITE width=1024 id=2014 key=TalkBtnF state=normal exact=834/834
+2026-12-14T20:39:57.0099752Z PASS all opaque 5517 pixels agree for normal 2014
+2026-12-14T20:39:57.0099752Z PASS held mode button opens popup 2014
+2026-12-14T20:39:57.1201003Z SPRITE width=1024 id=2014 key=TalkBtnF state=pressed exact=834/834
+2026-12-14T20:39:57.1357951Z PASS all opaque 5517 pixels agree for pressed 2014
+2026-12-14T20:39:57.1357951Z SPRITE width=1024 id=2014 key=TalkBtnF state=menu exact=834/834
+2026-12-14T20:39:57.1357951Z PASS all opaque 5517 pixels agree for menu 2014
+2026-12-14T20:39:57.1357951Z PASS release and dismiss retain channel 2014
+2026-12-14T20:39:57.1357951Z SPRITE width=1024 id=2014 key=TalkBtnF state=released exact=834/834
+2026-12-14T20:39:57.1357951Z PASS all opaque 5517 pixels agree for released 2014
+2026-12-14T20:39:57.1357951Z PASS channel UI preserved position and balances
+2026-12-14T20:39:57.1515746Z PASS authenticated graphical scenario completed
+2026-12-14T20:39:57.1650043Z NPC VISUAL GRAPHICAL TOTAL 55 PASS
+2026-12-14T20:39:57.6255179Z Realm stop receipt: request=0 exited=True ownerCode=0 freshReceipts=1 listeners=0
+2026-12-14T20:39:57.6255179Z PASS reviewed realm graceful shutdown
+2026-12-14T20:40:01.9894447Z PASS first Service audit persisted after isolated database restart
+2026-12-14T20:40:09.6701655Z PASS pinned launcher reports authenticated isolated database and PID-owned Game/Login listeners
+2026-12-14T20:40:10.7616835Z PASS network-disabled guest
+2026-12-14T20:40:11.0086787Z PASS signed realm selected
+2026-12-14T20:40:11.0152439Z PASS login opening completed
+2026-12-14T20:40:11.0152439Z PASS sandbox identity selected
+2026-12-14T20:40:11.1022129Z PASS actual login UI submits fixture
+2026-12-14T20:40:11.9641301Z PASS authenticated world admitted
+2026-12-14T20:40:11.9660723Z PASS authenticated fixture in expected map
+2026-12-14T20:40:12.0087634Z PASS Account accepted for ChatBob
+2026-12-14T20:40:12.2509084Z PASS Existing character accepted for ChatBob
+2026-12-14T20:40:12.2509084Z PASS Character ID matches isolated identity ChatBob
+2026-12-14T20:40:12.2983091Z PASS World admitted map 1002 for ChatBob
+2026-12-14T20:40:12.3301071Z PASS Account accepted for ChatOutsider
+2026-12-14T20:40:12.5832326Z PASS Existing character accepted for ChatOutsider
+2026-12-14T20:40:12.5832326Z PASS Character ID matches isolated identity ChatOutsider
+2026-12-14T20:40:12.6336666Z PASS World admitted map 1002 for ChatOutsider
+2026-12-14T20:40:12.6649933Z PASS Account accepted for ChatService
+2026-12-14T20:40:12.9218754Z PASS Existing character accepted for ChatService
+2026-12-14T20:40:12.9218754Z PASS Character ID matches isolated identity ChatService
+2026-12-14T20:40:12.9635260Z PASS World admitted map 1002 for ChatService
+2026-12-14T20:40:13.0270839Z PASS all original Family assets decoded
+2026-12-14T20:40:13.0270839Z PASS original NPC artwork decoded from embedded pinned assets
+2026-12-14T20:40:13.0270839Z PASS original GUI.ini and GUI800X600.ini geometry
+2026-12-14T20:40:13.0270839Z PASS action 21 explicitly refused; reference handler empty
+2026-12-14T20:40:14.0859454Z PASS real GL context initialized
+2026-12-14T20:40:17.5232043Z PASS channel dropdown opened 2000
+2026-12-14T20:40:17.6203348Z PASS visible channel row selected 2000
+2026-12-14T20:40:17.6203348Z PASS channel message submitted without movement 2000
+2026-12-14T20:40:18.1422244Z PASS intended authenticated recipient received channel 2000
+2026-12-14T20:40:18.1422244Z PASS Talk sender identity derived from authenticated peer on both screens
+2026-12-14T20:40:18.1422244Z PASS server response in visible world log 2000
+2026-12-14T20:40:18.2272495Z PASS readable world overlay for channel 2000
+2026-12-14T20:40:18.2272495Z PASS source caption chosen for verified mode 2000
+2026-12-14T20:40:18.2272495Z SPRITE width=800 id=2000 key=TalkBtnG state=normal exact=834/834
+2026-12-14T20:40:18.2348099Z PASS all opaque 5517 pixels agree for normal 2000
+2026-12-14T20:40:18.2348099Z PASS held mode button opens popup 2000
+2026-12-14T20:40:18.2985019Z SPRITE width=800 id=2000 key=TalkBtnG state=pressed exact=834/834
+2026-12-14T20:40:18.2985019Z PASS all opaque 5517 pixels agree for pressed 2000
+2026-12-14T20:40:18.2985019Z SPRITE width=800 id=2000 key=TalkBtnG state=menu exact=834/834
+2026-12-14T20:40:18.3129882Z PASS all opaque 5517 pixels agree for menu 2000
+2026-12-14T20:40:18.3129882Z PASS release and dismiss retain channel 2000
+2026-12-14T20:40:18.3129882Z SPRITE width=800 id=2000 key=TalkBtnG state=released exact=834/834
+2026-12-14T20:40:18.3129882Z PASS all opaque 5517 pixels agree for released 2000
+2026-12-14T20:40:18.3129882Z PASS channel dropdown opened 2009
+2026-12-14T20:40:18.4109017Z PASS visible channel row selected 2009
+2026-12-14T20:40:18.4109017Z PASS channel message submitted without movement 2009
+2026-12-14T20:40:18.9791598Z PASS intended authenticated recipient received channel 2009
+2026-12-14T20:40:18.9791598Z PASS private/group messages excluded both nonmembers 2009
+2026-12-14T20:40:18.9791598Z PASS server response in visible world log 2009
+2026-12-14T20:40:19.0584111Z PASS readable world overlay for channel 2009
+2026-12-14T20:40:19.0584111Z PASS source caption chosen for verified mode 2009
+2026-12-14T20:40:19.0584111Z SPRITE width=800 id=2009 key=TalkBtnH state=normal exact=834/834
+2026-12-14T20:40:19.0584111Z PASS all opaque 5517 pixels agree for normal 2009
+2026-12-14T20:40:19.0584111Z PASS held mode button opens popup 2009
+2026-12-14T20:40:19.1370600Z SPRITE width=800 id=2009 key=TalkBtnH state=pressed exact=834/834
+2026-12-14T20:40:19.1370600Z PASS all opaque 5517 pixels agree for pressed 2009
+2026-12-14T20:40:19.1370600Z SPRITE width=800 id=2009 key=TalkBtnH state=menu exact=834/834
+2026-12-14T20:40:19.1370600Z PASS all opaque 5517 pixels agree for menu 2009
+2026-12-14T20:40:19.1370600Z PASS release and dismiss retain channel 2009
+2026-12-14T20:40:19.1370600Z SPRITE width=800 id=2009 key=TalkBtnH state=released exact=834/834
+2026-12-14T20:40:19.1370600Z PASS all opaque 5517 pixels agree for released 2009
+2026-12-14T20:40:19.1370600Z PASS channel dropdown opened 2014
+2026-12-14T20:40:19.2323201Z PASS visible channel row selected 2014
+2026-12-14T20:40:19.2323201Z PASS channel message submitted without movement 2014
+2026-12-14T20:40:19.7584263Z PASS intended authenticated recipient received channel 2014
+2026-12-14T20:40:19.7584263Z PASS Service delivered as private Whisper to authorized fixture only
+2026-12-14T20:40:19.7584263Z PASS server response in visible world log 2014
+2026-12-14T20:40:19.8208441Z PASS readable world overlay for channel 2014
+2026-12-14T20:40:19.8208441Z PASS source caption chosen for verified mode 2014
+2026-12-14T20:40:19.8359689Z SPRITE width=800 id=2014 key=TalkBtnF state=normal exact=834/834
+2026-12-14T20:40:19.8359689Z PASS all opaque 5517 pixels agree for normal 2014
+2026-12-14T20:40:19.8359689Z PASS held mode button opens popup 2014
+2026-12-14T20:40:19.8987576Z SPRITE width=800 id=2014 key=TalkBtnF state=pressed exact=834/834
+2026-12-14T20:40:19.8987576Z PASS all opaque 5517 pixels agree for pressed 2014
+2026-12-14T20:40:19.8987576Z SPRITE width=800 id=2014 key=TalkBtnF state=menu exact=834/834
+2026-12-14T20:40:19.8987576Z PASS all opaque 5517 pixels agree for menu 2014
+2026-12-14T20:40:19.8987576Z PASS release and dismiss retain channel 2014
+2026-12-14T20:40:19.8987576Z SPRITE width=800 id=2014 key=TalkBtnF state=released exact=834/834
+2026-12-14T20:40:19.8987576Z PASS all opaque 5517 pixels agree for released 2014
+2026-12-14T20:40:19.9144375Z PASS channel UI preserved position and balances
+2026-12-14T20:40:19.9302081Z PASS authenticated graphical scenario completed
+2026-12-14T20:40:19.9302081Z NPC VISUAL GRAPHICAL TOTAL 55 PASS
+2026-12-14T20:40:20.3874335Z Realm stop receipt: request=0 exited=True ownerCode=0 freshReceipts=1 listeners=0
+2026-12-14T20:40:20.3874335Z PASS reviewed realm graceful shutdown
+2026-12-14T20:40:20.6557730Z PASS channel guest restarts, audit count, position and balance
+2026-12-14T20:40:22.7773788Z SANDBOX_EXIT=0
