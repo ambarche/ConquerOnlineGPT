@@ -19,7 +19,7 @@ Scope: FULL-GAME-INTEGRATION.md passes A-L. Historical verdicts are not parity e
 | 13 Professions / rankings / extras | I,J | OPEN | FULL-GAME-INTEGRATION.md; see source crosswalk below |
 | 14 Events / tournaments | J | OPEN | FULL-GAME-INTEGRATION.md; see source crosswalk below |
 | 15 Admin / Ops / persistence | K | OPEN | FULL-GAME-INTEGRATION.md; see source crosswalk below |
-| 16 Client presentation (conditional) | L | OPEN | FULL-GAME-INTEGRATION.md; see source crosswalk below |
+| 16 Client presentation (required while native gate is blocked) | L | OPEN | FULL-GAME-INTEGRATION.md; see source crosswalk below |
 | 17 Release packaging | K,L | OPEN | FULL-GAME-INTEGRATION.md; see source crosswalk below |
 | 18 Custom features (parked) | N-A | N-A (approval pending) | FULL-GAME-INTEGRATION.md; see source crosswalk below |
 
@@ -260,7 +260,7 @@ Scope: FULL-GAME-INTEGRATION.md passes A-L. Historical verdicts are not parity e
 | cq_business | zf5517/DB/Table Names.cs or DB/Mappings | 9 | D | OPEN  |
 | cq_carry | zf5517/DB/Table Names.cs or DB/Mappings | 8 | B | OPEN  |
 | cq_config | zf5517/DB/Table Names.cs or DB/Mappings | 15 | K | OPEN  |
-| cq_deluser | zf5517/DB/Table Names.cs or DB/Mappings | 15 | K | BLOCKED Unclassified contract; package 15 owns resolution before reuse. |
+| cq_deluser | zf5517/DB/Mappings/Character Deleted.cs | 1 | A | OPEN (semantics/patch support UNVERIFIED) |
 | cq_disdain | zf5517/DB/Table Names.cs or DB/Mappings | 5 | F,G | OPEN  |
 | cq_dynamap | zf5517/DB/Table Names.cs or DB/Mappings | 8 | B | OPEN  |
 | cq_dynanpc | zf5517/DB/Table Names.cs or DB/Mappings | 7 | E,I | OPEN  |
@@ -279,33 +279,33 @@ Scope: FULL-GAME-INTEGRATION.md passes A-L. Historical verdicts are not parity e
 | cq_lottery | zf5517/DB/Table Names.cs or DB/Mappings | 9 | D | OPEN  |
 | cq_magic | zf5517/DB/Table Names.cs or DB/Mappings | 4 | F,I | OPEN  |
 | cq_magictype | zf5517/DB/Table Names.cs or DB/Mappings | 4 | F,I | OPEN  |
-| cq_magictypeop | zf5517/DB/Table Names.cs or DB/Mappings | 15 | K | BLOCKED Unclassified contract; package 15 owns resolution before reuse. |
+| cq_magictypeop | zf5517/DB/Mappings/Magictype OP.cs | 4 | F,I | OPEN (semantics/patch support UNVERIFIED) |
 | cq_map | zf5517/DB/Table Names.cs or DB/Mappings; Albetros SQL | 8 | B | OPEN  |
 | cq_monster_magic | zf5517/DB/Table Names.cs or DB/Mappings | 6 | E | OPEN  |
-| cq_monstertype | zf5517/DB/Table Names.cs or DB/Mappings | 15 | K | BLOCKED Unclassified contract; package 15 owns resolution before reuse. |
+| cq_monstertype | zf5517/DB/Mappings/Monstertype.cs | 6 | E | OPEN (semantics/patch support UNVERIFIED) |
 | cq_npc | zf5517/DB/Table Names.cs or DB/Mappings | 7 | E,I | OPEN  |
 | cq_passway | zf5517/DB/Table Names.cs or DB/Mappings | 8 | B | OPEN  |
 | cq_pk_bonus | zf5517/DB/Table Names.cs or DB/Mappings | 14 | J | OPEN  |
-| cq_pk_exploit | zf5517/DB/Table Names.cs or DB/Mappings | 15 | K | BLOCKED Unclassified contract; package 15 owns resolution before reuse. |
+| cq_pk_exploit | zf5517/DB/Mappings/Pk Exploit.cs | 5 | F,G | OPEN (semantics/patch support UNVERIFIED) |
 | cq_pk_item | zf5517/DB/Table Names.cs or DB/Mappings | 14 | J | OPEN  |
 | cq_point_allot | zf5517/DB/Table Names.cs or DB/Mappings | 2 | C,I | OPEN  |
 | cq_portal | zf5517/DB/Table Names.cs or DB/Mappings | 8 | B | OPEN  |
 | cq_quiz | zf5517/DB/Table Names.cs or DB/Mappings | 14 | J | OPEN  |
-| cq_rebirth | zf5517/DB/Table Names.cs or DB/Mappings | 15 | K | BLOCKED Unclassified contract; package 15 owns resolution before reuse. |
-| cq_refinery | zf5517/DB/Table Names.cs or DB/Mappings | 15 | K | BLOCKED Unclassified contract; package 15 owns resolution before reuse. |
-| cq_region | zf5517/DB/Table Names.cs or DB/Mappings | 15 | K | BLOCKED Unclassified contract; package 15 owns resolution before reuse. |
-| cq_statistic | zf5517/DB/Table Names.cs or DB/Mappings | 15 | K | BLOCKED Unclassified contract; package 15 owns resolution before reuse. |
-| cq_status | zf5517/DB/Table Names.cs or DB/Mappings | 15 | K | BLOCKED Unclassified contract; package 15 owns resolution before reuse. |
-| cq_subclass | zf5517/DB/Table Names.cs or DB/Mappings | 15 | K | BLOCKED Unclassified contract; package 15 owns resolution before reuse. |
+| cq_rebirth | zf5517/DB/Mappings/Rebirth.cs | 2 | C,I | OPEN (semantics/patch support UNVERIFIED) |
+| cq_refinery | zf5517/DB/Mappings/Refinery.cs | 3 | D | OPEN (semantics/patch support UNVERIFIED) |
+| cq_region | zf5517/DB/Mappings/Region.cs | 8 | B | OPEN (semantics/patch support UNVERIFIED) |
+| cq_statistic | zf5517/DB/Mappings/Statistic.cs | 15 | K | OPEN (semantics/patch support UNVERIFIED) |
+| cq_status | zf5517/DB/Mappings/Status.cs | 4 | F,I | OPEN (semantics/patch support UNVERIFIED) |
+| cq_subclass | zf5517/DB/Mappings/Subclass.cs | 13 | I,J | OPEN (semantics/patch support UNVERIFIED) |
 | cq_superman | zf5517/DB/Table Names.cs or DB/Mappings | 4 | F,I | OPEN  |
 | cq_syn_advertise | zf5517/DB/Table Names.cs or DB/Mappings | 11 | H | OPEN  |
-| cq_syn_ally | zf5517/DB/Table Names.cs or DB/Mappings | 15 | K | BLOCKED Unclassified contract; package 15 owns resolution before reuse. |
-| cq_syn_enemy | zf5517/DB/Table Names.cs or DB/Mappings | 15 | K | BLOCKED Unclassified contract; package 15 owns resolution before reuse. |
+| cq_syn_ally | zf5517/DB/Mappings/Syndicate Ally.cs | 11 | H | OPEN (semantics/patch support UNVERIFIED) |
+| cq_syn_enemy | zf5517/DB/Mappings/Syndicate Enemy.cs | 11 | H | OPEN (semantics/patch support UNVERIFIED) |
 | cq_synattr | zf5517/DB/Table Names.cs or DB/Mappings | 11 | H | OPEN  |
 | cq_syndicate | zf5517/DB/Table Names.cs or DB/Mappings | 11 | H | OPEN  |
-| cq_syntotem | zf5517/DB/Table Names.cs or DB/Mappings | 15 | K | BLOCKED Unclassified contract; package 15 owns resolution before reuse. |
+| cq_syntotem | zf5517/DB/Mappings/Syndicate Totem.cs | 11 | H | OPEN (semantics/patch support UNVERIFIED) |
 | cq_task | zf5517/DB/Table Names.cs or DB/Mappings | 7 | E,I | OPEN  |
-| cq_title | zf5517/DB/Table Names.cs or DB/Mappings | 15 | K | BLOCKED Unclassified contract; package 15 owns resolution before reuse. |
+| cq_title | zf5517/DB/Mappings/Title.cs | 13 | I,J | OPEN (semantics/patch support UNVERIFIED) |
 | cq_tutor | zf5517/DB/Table Names.cs or DB/Mappings | 12 | H | OPEN  |
 | cq_tutor_access | zf5517/DB/Table Names.cs or DB/Mappings | 12 | H | OPEN  |
 | cq_tutor_battle_limit_type | zf5517/DB/Table Names.cs or DB/Mappings | 12 | H | OPEN  |
@@ -14202,6 +14202,369 @@ Scope: FULL-GAME-INTEGRATION.md passes A-L. Historical verdicts are not parity e
 | index_04.jpg | 5517 client/Help/images/index_04.jpg | 16 | L | OPEN Resource role/contract UNVERIFIED. |
 | index_05.jpg | 5517 client/Help/images/index_05.jpg | 16 | L | OPEN Resource role/contract UNVERIFIED. |
 
+
+## Active Albetros NPC script inventory (no script contents published)
+
+| Item | Evidence | Package | Pass | Status |
+|---|---|---|---|---|
+| 1.npc | Albetros/Albetros.Game/bin/Debug/NPCs/1.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 10.npc | Albetros/Albetros.Game/bin/Debug/NPCs/10.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 1000.npc | Albetros/Albetros.Game/bin/Debug/NPCs/1000.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 10000.npc | Albetros/Albetros.Game/bin/Debug/NPCs/10000.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 10001.npc | Albetros/Albetros.Game/bin/Debug/NPCs/10001.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 10002.npc | Albetros/Albetros.Game/bin/Debug/NPCs/10002.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 10003.npc | Albetros/Albetros.Game/bin/Debug/NPCs/10003.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 10004.npc | Albetros/Albetros.Game/bin/Debug/NPCs/10004.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 10005.npc | Albetros/Albetros.Game/bin/Debug/NPCs/10005.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 10006.npc | Albetros/Albetros.Game/bin/Debug/NPCs/10006.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 10007.npc | Albetros/Albetros.Game/bin/Debug/NPCs/10007.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 10008.npc | Albetros/Albetros.Game/bin/Debug/NPCs/10008.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 10009.npc | Albetros/Albetros.Game/bin/Debug/NPCs/10009.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 1001.npc | Albetros/Albetros.Game/bin/Debug/NPCs/1001.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 10010.npc | Albetros/Albetros.Game/bin/Debug/NPCs/10010.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 10011.npc | Albetros/Albetros.Game/bin/Debug/NPCs/10011.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 10012.npc | Albetros/Albetros.Game/bin/Debug/NPCs/10012.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 10019.npc | Albetros/Albetros.Game/bin/Debug/NPCs/10019.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 1002.npc | Albetros/Albetros.Game/bin/Debug/NPCs/1002.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 10021.npc | Albetros/Albetros.Game/bin/Debug/NPCs/10021.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 10022.npc | Albetros/Albetros.Game/bin/Debug/NPCs/10022.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 10027.npc | Albetros/Albetros.Game/bin/Debug/NPCs/10027.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 10028.npc | Albetros/Albetros.Game/bin/Debug/NPCs/10028.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 1003.npc | Albetros/Albetros.Game/bin/Debug/NPCs/1003.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 10034.npc | Albetros/Albetros.Game/bin/Debug/NPCs/10034.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 10035.npc | Albetros/Albetros.Game/bin/Debug/NPCs/10035.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 10037.npc | Albetros/Albetros.Game/bin/Debug/NPCs/10037.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 10039.npc | Albetros/Albetros.Game/bin/Debug/NPCs/10039.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 10043.npc | Albetros/Albetros.Game/bin/Debug/NPCs/10043.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 10050.npc | Albetros/Albetros.Game/bin/Debug/NPCs/10050.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 10051.npc | Albetros/Albetros.Game/bin/Debug/NPCs/10051.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 10052.npc | Albetros/Albetros.Game/bin/Debug/NPCs/10052.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 10053.npc | Albetros/Albetros.Game/bin/Debug/NPCs/10053.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 10054.npc | Albetros/Albetros.Game/bin/Debug/NPCs/10054.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 10055.npc | Albetros/Albetros.Game/bin/Debug/NPCs/10055.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 10056.npc | Albetros/Albetros.Game/bin/Debug/NPCs/10056.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 10062 -BACKUP.npc | Albetros/Albetros.Game/bin/Debug/NPCs/10062 -BACKUP.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 10062 OLD UPGRADE.npc | Albetros/Albetros.Game/bin/Debug/NPCs/10062 OLD UPGRADE.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 10063.npc | Albetros/Albetros.Game/bin/Debug/NPCs/10063.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 10065.npc | Albetros/Albetros.Game/bin/Debug/NPCs/10065.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 1010.npc | Albetros/Albetros.Game/bin/Debug/NPCs/1010.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 101607.npc | Albetros/Albetros.Game/bin/Debug/NPCs/101607.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 101611.npc | Albetros/Albetros.Game/bin/Debug/NPCs/101611.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 101613.npc | Albetros/Albetros.Game/bin/Debug/NPCs/101613.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 101615.npc | Albetros/Albetros.Game/bin/Debug/NPCs/101615.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 101617.npc | Albetros/Albetros.Game/bin/Debug/NPCs/101617.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 101619.npc | Albetros/Albetros.Game/bin/Debug/NPCs/101619.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 101621.npc | Albetros/Albetros.Game/bin/Debug/NPCs/101621.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 101623.npc | Albetros/Albetros.Game/bin/Debug/NPCs/101623.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 101625.npc | Albetros/Albetros.Game/bin/Debug/NPCs/101625.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 10176.npc | Albetros/Albetros.Game/bin/Debug/NPCs/10176.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 10177.npc | Albetros/Albetros.Game/bin/Debug/NPCs/10177.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 10178.npc | Albetros/Albetros.Game/bin/Debug/NPCs/10178.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 10179.npc | Albetros/Albetros.Game/bin/Debug/NPCs/10179.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 102049.npc | Albetros/Albetros.Game/bin/Debug/NPCs/102049.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 102063.npc | Albetros/Albetros.Game/bin/Debug/NPCs/102063.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 102091.npc | Albetros/Albetros.Game/bin/Debug/NPCs/102091.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 102093.npc | Albetros/Albetros.Game/bin/Debug/NPCs/102093.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 102095.npc | Albetros/Albetros.Game/bin/Debug/NPCs/102095.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 102097.npc | Albetros/Albetros.Game/bin/Debug/NPCs/102097.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 102105.npc | Albetros/Albetros.Game/bin/Debug/NPCs/102105.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 102109.npc | Albetros/Albetros.Game/bin/Debug/NPCs/102109.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 102113.npc | Albetros/Albetros.Game/bin/Debug/NPCs/102113.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 10226.npc | Albetros/Albetros.Game/bin/Debug/NPCs/10226.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 10231.npc | Albetros/Albetros.Game/bin/Debug/NPCs/10231.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 10244.npc | Albetros/Albetros.Game/bin/Debug/NPCs/10244.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 10251.npc | Albetros/Albetros.Game/bin/Debug/NPCs/10251.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 1061.npc | Albetros/Albetros.Game/bin/Debug/NPCs/1061.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 1152.npc | Albetros/Albetros.Game/bin/Debug/NPCs/1152.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 12.npc | Albetros/Albetros.Game/bin/Debug/NPCs/12.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 123.npc | Albetros/Albetros.Game/bin/Debug/NPCs/123.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 125.npc | Albetros/Albetros.Game/bin/Debug/NPCs/125.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 126.npc | Albetros/Albetros.Game/bin/Debug/NPCs/126.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 127.npc | Albetros/Albetros.Game/bin/Debug/NPCs/127.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 13.npc | Albetros/Albetros.Game/bin/Debug/NPCs/13.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 1337.npc | Albetros/Albetros.Game/bin/Debug/NPCs/1337.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 1338.npc | Albetros/Albetros.Game/bin/Debug/NPCs/1338.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 1339.npc | Albetros/Albetros.Game/bin/Debug/NPCs/1339.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 1340.npc | Albetros/Albetros.Game/bin/Debug/NPCs/1340.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 1341.npc | Albetros/Albetros.Game/bin/Debug/NPCs/1341.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 1342.npc | Albetros/Albetros.Game/bin/Debug/NPCs/1342.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 14.npc | Albetros/Albetros.Game/bin/Debug/NPCs/14.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 15140.npc | Albetros/Albetros.Game/bin/Debug/NPCs/15140.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 1550.npc | Albetros/Albetros.Game/bin/Debug/NPCs/1550.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 1610.npc | Albetros/Albetros.Game/bin/Debug/NPCs/1610.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 1611.npc | Albetros/Albetros.Game/bin/Debug/NPCs/1611.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 1614.npc | Albetros/Albetros.Game/bin/Debug/NPCs/1614.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 1880.npc | Albetros/Albetros.Game/bin/Debug/NPCs/1880.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 1881.npc | Albetros/Albetros.Game/bin/Debug/NPCs/1881.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 2000.npc | Albetros/Albetros.Game/bin/Debug/NPCs/2000.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 20000.npc | Albetros/Albetros.Game/bin/Debug/NPCs/20000.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 20005.npc | Albetros/Albetros.Game/bin/Debug/NPCs/20005.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 2001.npc | Albetros/Albetros.Game/bin/Debug/NPCs/2001.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 2002.npc | Albetros/Albetros.Game/bin/Debug/NPCs/2002.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 2003.npc | Albetros/Albetros.Game/bin/Debug/NPCs/2003.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 2004.npc | Albetros/Albetros.Game/bin/Debug/NPCs/2004.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 2005.npc | Albetros/Albetros.Game/bin/Debug/NPCs/2005.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 2006.npc | Albetros/Albetros.Game/bin/Debug/NPCs/2006.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 2065.npc | Albetros/Albetros.Game/bin/Debug/NPCs/2065.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 2070.npc | Albetros/Albetros.Game/bin/Debug/NPCs/2070.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 2071.npc | Albetros/Albetros.Game/bin/Debug/NPCs/2071.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 22370.npc | Albetros/Albetros.Game/bin/Debug/NPCs/22370.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 3.npc | Albetros/Albetros.Game/bin/Debug/NPCs/3.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 30000.npc | Albetros/Albetros.Game/bin/Debug/NPCs/30000.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 300000.npc | Albetros/Albetros.Game/bin/Debug/NPCs/300000.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 30001.npc | Albetros/Albetros.Game/bin/Debug/NPCs/30001.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 30002.npc | Albetros/Albetros.Game/bin/Debug/NPCs/30002.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 30003.npc | Albetros/Albetros.Game/bin/Debug/NPCs/30003.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 30004.npc | Albetros/Albetros.Game/bin/Debug/NPCs/30004.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 30005.npc | Albetros/Albetros.Game/bin/Debug/NPCs/30005.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 30009.npc | Albetros/Albetros.Game/bin/Debug/NPCs/30009.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 30011.npc | Albetros/Albetros.Game/bin/Debug/NPCs/30011.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 30012.npc | Albetros/Albetros.Game/bin/Debug/NPCs/30012.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 30013.npc | Albetros/Albetros.Game/bin/Debug/NPCs/30013.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 30018.npc | Albetros/Albetros.Game/bin/Debug/NPCs/30018.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 30055.npc | Albetros/Albetros.Game/bin/Debug/NPCs/30055.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 30088.npc | Albetros/Albetros.Game/bin/Debug/NPCs/30088.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 301.npc | Albetros/Albetros.Game/bin/Debug/NPCs/301.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 30100.npc | Albetros/Albetros.Game/bin/Debug/NPCs/30100.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 30102.npc | Albetros/Albetros.Game/bin/Debug/NPCs/30102.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 30103.npc | Albetros/Albetros.Game/bin/Debug/NPCs/30103.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 30104.npc | Albetros/Albetros.Game/bin/Debug/NPCs/30104.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 30111.npc | Albetros/Albetros.Game/bin/Debug/NPCs/30111.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 30112.npc | Albetros/Albetros.Game/bin/Debug/NPCs/30112.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 30113.npc | Albetros/Albetros.Game/bin/Debug/NPCs/30113.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 30156.npc | Albetros/Albetros.Game/bin/Debug/NPCs/30156.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 30157.npc | Albetros/Albetros.Game/bin/Debug/NPCs/30157.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 30158.npc | Albetros/Albetros.Game/bin/Debug/NPCs/30158.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 30159.npc | Albetros/Albetros.Game/bin/Debug/NPCs/30159.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 30160.npc | Albetros/Albetros.Game/bin/Debug/NPCs/30160.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 30161.npc | Albetros/Albetros.Game/bin/Debug/NPCs/30161.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 30163.npc | Albetros/Albetros.Game/bin/Debug/NPCs/30163.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 30164.npc | Albetros/Albetros.Game/bin/Debug/NPCs/30164.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 31.npc | Albetros/Albetros.Game/bin/Debug/NPCs/31.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 3100.npc | Albetros/Albetros.Game/bin/Debug/NPCs/3100.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 3124.npc | Albetros/Albetros.Game/bin/Debug/NPCs/3124.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 3215.npc | Albetros/Albetros.Game/bin/Debug/NPCs/3215.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 3216.npc | Albetros/Albetros.Game/bin/Debug/NPCs/3216.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 3381.npc | Albetros/Albetros.Game/bin/Debug/NPCs/3381.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 35015.npc | Albetros/Albetros.Game/bin/Debug/NPCs/35015.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 35016.npc | Albetros/Albetros.Game/bin/Debug/NPCs/35016.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 3600.npc | Albetros/Albetros.Game/bin/Debug/NPCs/3600.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 36057.npc | Albetros/Albetros.Game/bin/Debug/NPCs/36057.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 36071.npc | Albetros/Albetros.Game/bin/Debug/NPCs/36071.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 36075.npc | Albetros/Albetros.Game/bin/Debug/NPCs/36075.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 36077.npc | Albetros/Albetros.Game/bin/Debug/NPCs/36077.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 36079.npc | Albetros/Albetros.Game/bin/Debug/NPCs/36079.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 36081.npc | Albetros/Albetros.Game/bin/Debug/NPCs/36081.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 36083.npc | Albetros/Albetros.Game/bin/Debug/NPCs/36083.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 36087.npc | Albetros/Albetros.Game/bin/Debug/NPCs/36087.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 36089.npc | Albetros/Albetros.Game/bin/Debug/NPCs/36089.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 3610.npc | Albetros/Albetros.Game/bin/Debug/NPCs/3610.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 36455.npc | Albetros/Albetros.Game/bin/Debug/NPCs/36455.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 36477.npc | Albetros/Albetros.Game/bin/Debug/NPCs/36477.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 36479.npc | Albetros/Albetros.Game/bin/Debug/NPCs/36479.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 36491.npc | Albetros/Albetros.Game/bin/Debug/NPCs/36491.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 36493.npc | Albetros/Albetros.Game/bin/Debug/NPCs/36493.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 36495.npc | Albetros/Albetros.Game/bin/Debug/NPCs/36495.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 36497.npc | Albetros/Albetros.Game/bin/Debug/NPCs/36497.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 36499.npc | Albetros/Albetros.Game/bin/Debug/NPCs/36499.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 36501.npc | Albetros/Albetros.Game/bin/Debug/NPCs/36501.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 36503.npc | Albetros/Albetros.Game/bin/Debug/NPCs/36503.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 36505.npc | Albetros/Albetros.Game/bin/Debug/NPCs/36505.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 36507.npc | Albetros/Albetros.Game/bin/Debug/NPCs/36507.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 36509.npc | Albetros/Albetros.Game/bin/Debug/NPCs/36509.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 36513.npc | Albetros/Albetros.Game/bin/Debug/NPCs/36513.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 36515.npc | Albetros/Albetros.Game/bin/Debug/NPCs/36515.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 36527.npc | Albetros/Albetros.Game/bin/Debug/NPCs/36527.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 36553.npc | Albetros/Albetros.Game/bin/Debug/NPCs/36553.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 36555.npc | Albetros/Albetros.Game/bin/Debug/NPCs/36555.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 36557.npc | Albetros/Albetros.Game/bin/Debug/NPCs/36557.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 36561.npc | Albetros/Albetros.Game/bin/Debug/NPCs/36561.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 36563.npc | Albetros/Albetros.Game/bin/Debug/NPCs/36563.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 36569.npc | Albetros/Albetros.Game/bin/Debug/NPCs/36569.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 36573.npc | Albetros/Albetros.Game/bin/Debug/NPCs/36573.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 36577.npc | Albetros/Albetros.Game/bin/Debug/NPCs/36577.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 37856.npc | Albetros/Albetros.Game/bin/Debug/NPCs/37856.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 37866.npc | Albetros/Albetros.Game/bin/Debug/NPCs/37866.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 380.npc | Albetros/Albetros.Game/bin/Debug/NPCs/380.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 3825.npc | Albetros/Albetros.Game/bin/Debug/NPCs/3825.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 38356.npc | Albetros/Albetros.Game/bin/Debug/NPCs/38356.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 390.npc | Albetros/Albetros.Game/bin/Debug/NPCs/390.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 4.npc | Albetros/Albetros.Game/bin/Debug/NPCs/4.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 40.npc | Albetros/Albetros.Game/bin/Debug/NPCs/40.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 400.npc | Albetros/Albetros.Game/bin/Debug/NPCs/400.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 42.npc | Albetros/Albetros.Game/bin/Debug/NPCs/42.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 421.npc | Albetros/Albetros.Game/bin/Debug/NPCs/421.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 422.npc | Albetros/Albetros.Game/bin/Debug/NPCs/422.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 425.npc | Albetros/Albetros.Game/bin/Debug/NPCs/425.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 4293.npc | Albetros/Albetros.Game/bin/Debug/NPCs/4293.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 43.npc | Albetros/Albetros.Game/bin/Debug/NPCs/43.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 432.npc | Albetros/Albetros.Game/bin/Debug/NPCs/432.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 44.npc | Albetros/Albetros.Game/bin/Debug/NPCs/44.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 4431.npc | Albetros/Albetros.Game/bin/Debug/NPCs/4431.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 4432.npc | Albetros/Albetros.Game/bin/Debug/NPCs/4432.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 4434.npc | Albetros/Albetros.Game/bin/Debug/NPCs/4434.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 4436.npc | Albetros/Albetros.Game/bin/Debug/NPCs/4436.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 4437.npc | Albetros/Albetros.Game/bin/Debug/NPCs/4437.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 4450.npc | Albetros/Albetros.Game/bin/Debug/NPCs/4450.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 4452.npc | Albetros/Albetros.Game/bin/Debug/NPCs/4452.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 4453.npc | Albetros/Albetros.Game/bin/Debug/NPCs/4453.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 4454.npc | Albetros/Albetros.Game/bin/Debug/NPCs/4454.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 4455.npc | Albetros/Albetros.Game/bin/Debug/NPCs/4455.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 4456.npc | Albetros/Albetros.Game/bin/Debug/NPCs/4456.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 4457.npc | Albetros/Albetros.Game/bin/Debug/NPCs/4457.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 4458.npc | Albetros/Albetros.Game/bin/Debug/NPCs/4458.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 4459.npc | Albetros/Albetros.Game/bin/Debug/NPCs/4459.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 4460.npc | Albetros/Albetros.Game/bin/Debug/NPCs/4460.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 4461.npc | Albetros/Albetros.Game/bin/Debug/NPCs/4461.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 4462.npc | Albetros/Albetros.Game/bin/Debug/NPCs/4462.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 4464.npc | Albetros/Albetros.Game/bin/Debug/NPCs/4464.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 4465.npc | Albetros/Albetros.Game/bin/Debug/NPCs/4465.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 4466.npc | Albetros/Albetros.Game/bin/Debug/NPCs/4466.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 4468.npc | Albetros/Albetros.Game/bin/Debug/NPCs/4468.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 4470.npc | Albetros/Albetros.Game/bin/Debug/NPCs/4470.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 4482.npc | Albetros/Albetros.Game/bin/Debug/NPCs/4482.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 4484.npc | Albetros/Albetros.Game/bin/Debug/NPCs/4484.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 4485.npc | Albetros/Albetros.Game/bin/Debug/NPCs/4485.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 4486.npc | Albetros/Albetros.Game/bin/Debug/NPCs/4486.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 4487.npc | Albetros/Albetros.Game/bin/Debug/NPCs/4487.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 4488.npc | Albetros/Albetros.Game/bin/Debug/NPCs/4488.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 4489.npc | Albetros/Albetros.Game/bin/Debug/NPCs/4489.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 4490.npc | Albetros/Albetros.Game/bin/Debug/NPCs/4490.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 4491.npc | Albetros/Albetros.Game/bin/Debug/NPCs/4491.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 4492.npc | Albetros/Albetros.Game/bin/Debug/NPCs/4492.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 4493.npc | Albetros/Albetros.Game/bin/Debug/NPCs/4493.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 4494.npc | Albetros/Albetros.Game/bin/Debug/NPCs/4494.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 4495.npc | Albetros/Albetros.Game/bin/Debug/NPCs/4495.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 45.npc | Albetros/Albetros.Game/bin/Debug/NPCs/45.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 4500.npc | Albetros/Albetros.Game/bin/Debug/NPCs/4500.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 4501.npc | Albetros/Albetros.Game/bin/Debug/NPCs/4501.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 4504.npc | Albetros/Albetros.Game/bin/Debug/NPCs/4504.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 4505.npc | Albetros/Albetros.Game/bin/Debug/NPCs/4505.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 4542.npc | Albetros/Albetros.Game/bin/Debug/NPCs/4542.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 4566.npc | Albetros/Albetros.Game/bin/Debug/NPCs/4566.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 4572.npc | Albetros/Albetros.Game/bin/Debug/NPCs/4572.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 4573.npc | Albetros/Albetros.Game/bin/Debug/NPCs/4573.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 4575.npc | Albetros/Albetros.Game/bin/Debug/NPCs/4575.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 4576.npc | Albetros/Albetros.Game/bin/Debug/NPCs/4576.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 4577.npc | Albetros/Albetros.Game/bin/Debug/NPCs/4577.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 4579.npc | Albetros/Albetros.Game/bin/Debug/NPCs/4579.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 4583.npc | Albetros/Albetros.Game/bin/Debug/NPCs/4583.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 4587.npc | Albetros/Albetros.Game/bin/Debug/NPCs/4587.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 4588.npc | Albetros/Albetros.Game/bin/Debug/NPCs/4588.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 4589.npc | Albetros/Albetros.Game/bin/Debug/NPCs/4589.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 4590.npc | Albetros/Albetros.Game/bin/Debug/NPCs/4590.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 4591.npc | Albetros/Albetros.Game/bin/Debug/NPCs/4591.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 46.npc | Albetros/Albetros.Game/bin/Debug/NPCs/46.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 4610.npc | Albetros/Albetros.Game/bin/Debug/NPCs/4610.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 4621.npc | Albetros/Albetros.Game/bin/Debug/NPCs/4621.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 4633.npc | Albetros/Albetros.Game/bin/Debug/NPCs/4633.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 4651.npc | Albetros/Albetros.Game/bin/Debug/NPCs/4651.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 4652.npc | Albetros/Albetros.Game/bin/Debug/NPCs/4652.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 4699.npc | Albetros/Albetros.Game/bin/Debug/NPCs/4699.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 47.npc | Albetros/Albetros.Game/bin/Debug/NPCs/47.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 4700.npc | Albetros/Albetros.Game/bin/Debug/NPCs/4700.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 4702.npc | Albetros/Albetros.Game/bin/Debug/NPCs/4702.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 4704.npc | Albetros/Albetros.Game/bin/Debug/NPCs/4704.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 4718.npc | Albetros/Albetros.Game/bin/Debug/NPCs/4718.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 4719.npc | Albetros/Albetros.Game/bin/Debug/NPCs/4719.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 4972.npc | Albetros/Albetros.Game/bin/Debug/NPCs/4972.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 5.npc | Albetros/Albetros.Game/bin/Debug/NPCs/5.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 5004.npc | Albetros/Albetros.Game/bin/Debug/NPCs/5004.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 5023 - Copy.npc | Albetros/Albetros.Game/bin/Debug/NPCs/5023 - Copy.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 5023.npc | Albetros/Albetros.Game/bin/Debug/NPCs/5023.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 5043.npc | Albetros/Albetros.Game/bin/Debug/NPCs/5043.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 5050.npc | Albetros/Albetros.Game/bin/Debug/NPCs/5050.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 5051.npc | Albetros/Albetros.Game/bin/Debug/NPCs/5051.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 5322.npc | Albetros/Albetros.Game/bin/Debug/NPCs/5322.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 5323.npc | Albetros/Albetros.Game/bin/Debug/NPCs/5323.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 5324.npc | Albetros/Albetros.Game/bin/Debug/NPCs/5324.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 5325.npc | Albetros/Albetros.Game/bin/Debug/NPCs/5325.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 5329.npc | Albetros/Albetros.Game/bin/Debug/NPCs/5329.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 5336.npc | Albetros/Albetros.Game/bin/Debug/NPCs/5336.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 5337.npc | Albetros/Albetros.Game/bin/Debug/NPCs/5337.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 5338.npc | Albetros/Albetros.Game/bin/Debug/NPCs/5338.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 5339.npc | Albetros/Albetros.Game/bin/Debug/NPCs/5339.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 5341.npc | Albetros/Albetros.Game/bin/Debug/NPCs/5341.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 5406.npc | Albetros/Albetros.Game/bin/Debug/NPCs/5406.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 5407.npc | Albetros/Albetros.Game/bin/Debug/NPCs/5407.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 5408.npc | Albetros/Albetros.Game/bin/Debug/NPCs/5408.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 5409.npc | Albetros/Albetros.Game/bin/Debug/NPCs/5409.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 5410.npc | Albetros/Albetros.Game/bin/Debug/NPCs/5410.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 5411.npc | Albetros/Albetros.Game/bin/Debug/NPCs/5411.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 5412.npc | Albetros/Albetros.Game/bin/Debug/NPCs/5412.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 5415.npc | Albetros/Albetros.Game/bin/Debug/NPCs/5415.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 5416.npc | Albetros/Albetros.Game/bin/Debug/NPCs/5416.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 5417.npc | Albetros/Albetros.Game/bin/Debug/NPCs/5417.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 5418.npc | Albetros/Albetros.Game/bin/Debug/NPCs/5418.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 5419.npc | Albetros/Albetros.Game/bin/Debug/NPCs/5419.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 5420.npc | Albetros/Albetros.Game/bin/Debug/NPCs/5420.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 5482.npc | Albetros/Albetros.Game/bin/Debug/NPCs/5482.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 5518.npc | Albetros/Albetros.Game/bin/Debug/NPCs/5518.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 5519.npc | Albetros/Albetros.Game/bin/Debug/NPCs/5519.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 5520.npc | Albetros/Albetros.Game/bin/Debug/NPCs/5520.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 5533.npc | Albetros/Albetros.Game/bin/Debug/NPCs/5533.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 5591.npc | Albetros/Albetros.Game/bin/Debug/NPCs/5591.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 5592.npc | Albetros/Albetros.Game/bin/Debug/NPCs/5592.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 5593.npc | Albetros/Albetros.Game/bin/Debug/NPCs/5593.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 5594.npc | Albetros/Albetros.Game/bin/Debug/NPCs/5594.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 5600.npc | Albetros/Albetros.Game/bin/Debug/NPCs/5600.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 5601.npc | Albetros/Albetros.Game/bin/Debug/NPCs/5601.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 5603.npc | Albetros/Albetros.Game/bin/Debug/NPCs/5603.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 5672.npc | Albetros/Albetros.Game/bin/Debug/NPCs/5672.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 5673.npc | Albetros/Albetros.Game/bin/Debug/NPCs/5673.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 5674.npc | Albetros/Albetros.Game/bin/Debug/NPCs/5674.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 5682.npc | Albetros/Albetros.Game/bin/Debug/NPCs/5682.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 600075.npc | Albetros/Albetros.Game/bin/Debug/NPCs/600075.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 6001.npc | Albetros/Albetros.Game/bin/Debug/NPCs/6001.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 6135.npc | Albetros/Albetros.Game/bin/Debug/NPCs/6135.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 6144.npc | Albetros/Albetros.Game/bin/Debug/NPCs/6144.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 6168.npc | Albetros/Albetros.Game/bin/Debug/NPCs/6168.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 6295.npc | Albetros/Albetros.Game/bin/Debug/NPCs/6295.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 6296.npc | Albetros/Albetros.Game/bin/Debug/NPCs/6296.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 6297.npc | Albetros/Albetros.Game/bin/Debug/NPCs/6297.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 6298.npc | Albetros/Albetros.Game/bin/Debug/NPCs/6298.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 6299.npc | Albetros/Albetros.Game/bin/Debug/NPCs/6299.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 662.npc | Albetros/Albetros.Game/bin/Debug/NPCs/662.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 6701.npc | Albetros/Albetros.Game/bin/Debug/NPCs/6701.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 6702.npc | Albetros/Albetros.Game/bin/Debug/NPCs/6702.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 683.npc | Albetros/Albetros.Game/bin/Debug/NPCs/683.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 7000.npc | Albetros/Albetros.Game/bin/Debug/NPCs/7000.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 7050 UNUSED.npc | Albetros/Albetros.Game/bin/Debug/NPCs/7050 UNUSED.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 7217.npc | Albetros/Albetros.Game/bin/Debug/NPCs/7217.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 7487.npc | Albetros/Albetros.Game/bin/Debug/NPCs/7487.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 7538.npc | Albetros/Albetros.Game/bin/Debug/NPCs/7538.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 7763.npc | Albetros/Albetros.Game/bin/Debug/NPCs/7763.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 7863.npc | Albetros/Albetros.Game/bin/Debug/NPCs/7863.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 7864.npc | Albetros/Albetros.Game/bin/Debug/NPCs/7864.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 7879.npc | Albetros/Albetros.Game/bin/Debug/NPCs/7879.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 7908.npc | Albetros/Albetros.Game/bin/Debug/NPCs/7908.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 7927.npc | Albetros/Albetros.Game/bin/Debug/NPCs/7927.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 7935.npc | Albetros/Albetros.Game/bin/Debug/NPCs/7935.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 8.npc | Albetros/Albetros.Game/bin/Debug/NPCs/8.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 8158.npc | Albetros/Albetros.Game/bin/Debug/NPCs/8158.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 8233.npc | Albetros/Albetros.Game/bin/Debug/NPCs/8233.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 8314.npc | Albetros/Albetros.Game/bin/Debug/NPCs/8314.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 8396.npc | Albetros/Albetros.Game/bin/Debug/NPCs/8396.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 8588.npc | Albetros/Albetros.Game/bin/Debug/NPCs/8588.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 8589.npc | Albetros/Albetros.Game/bin/Debug/NPCs/8589.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 8591.npc | Albetros/Albetros.Game/bin/Debug/NPCs/8591.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 8615.npc | Albetros/Albetros.Game/bin/Debug/NPCs/8615.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 8695.npc | Albetros/Albetros.Game/bin/Debug/NPCs/8695.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 8716.npc | Albetros/Albetros.Game/bin/Debug/NPCs/8716.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 8720.npc | Albetros/Albetros.Game/bin/Debug/NPCs/8720.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 923.bkup.npc | Albetros/Albetros.Game/bin/Debug/NPCs/923.bkup.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 941.npc | Albetros/Albetros.Game/bin/Debug/NPCs/941.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| 950.npc | Albetros/Albetros.Game/bin/Debug/NPCs/950.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| br_default.npc | Albetros/Albetros.Game/bin/Debug/NPCs/br_default.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| cn_default.npc | Albetros/Albetros.Game/bin/Debug/NPCs/cn_default.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| eg_default.npc | Albetros/Albetros.Game/bin/Debug/NPCs/eg_default.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| enGB_default.npc | Albetros/Albetros.Game/bin/Debug/NPCs/enGB_default.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| enUS_default.npc | Albetros/Albetros.Game/bin/Debug/NPCs/enUS_default.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| fr_default.npc | Albetros/Albetros.Game/bin/Debug/NPCs/fr_default.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| FREE GEARS REMOVED 1337.npc | Albetros/Albetros.Game/bin/Debug/NPCs/FREE GEARS REMOVED 1337.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| GEMCOMP BACKUP.npc | Albetros/Albetros.Game/bin/Debug/NPCs/GEMCOMP BACKUP.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+| xxx_default.npc | Albetros/Albetros.Game/bin/Debug/NPCs/xxx_default.npc | 7 | E,I | OPEN (dialog/action chain UNVERIFIED) |
+
 ## Coverage
 
 - Packet enum: 118/118 entries assigned; packet source files: 104/104 assigned.
@@ -14209,6 +14572,14 @@ Scope: FULL-GAME-INTEGRATION.md passes A-L. Historical verdicts are not parity e
 - Server source files indexed: 549; original client resource files indexed: 13321. Source-file and resource ownership is provisional; individual class/action/quest semantics and reachable content still require review.
 - No gameplay package has passed original-client smoke. No later-patch feature is approved by its presence in a reference.
 - Package 16 remains OPEN until the decision gate.
+
+## Package 1 source comparison
+
+- zf5517 login handler requires 1060 length 276; Albetros accepts 1060/1086 at >=148. OpenConquer StandardAccountRequest1060 uses 276. Strict 1060 length correction is verified from source; implementation/build pending.
+- 1001 zf5517 and Albetros registration paths exist; creation rules/transaction and client compatibility still OPEN.
+- Albetros 1052 one-time handoff/admission exists; zf5517 and current OpenConquer version field positions differ (12 vs 24). Do not enforce an unverified layout. Native version enforcement BLOCKED pending actual contract.
+- Albetros CharacterDeletionQualified returns false. Deletion remains BLOCKED until full original DB dependency and transactional lifecycle are verified; do not enable blindly.
+- Native original trust gate BLOCKED (revoked certificate in network-disabled guest). Package 16 OPEN; current OpenConquer remains diagnostic alternative, not original client parity.
 
 ## POLISH
 None recorded for the new parity baseline.
