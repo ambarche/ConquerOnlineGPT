@@ -1,3 +1,6 @@
+# REFERENCE-ONLY - superseded by docs/INTEGRATION_BACKLOG.md
+Parked custom work; consult only for packages 14 or 18.
+
 # Classic Evolution — Event, Boss, PvP and Guild backlog
 
 Updated 2026-11-16. Every content item here is **PROPOSED** unless explicitly

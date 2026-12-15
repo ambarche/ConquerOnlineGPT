@@ -1,3 +1,6 @@
+# REFERENCE-ONLY - superseded by docs/INTEGRATION_BACKLOG.md
+Parked custom work; consult only for packages 14 or 18.
+
 # Classic Evolution — prioritized implementation backlog
 
 Updated 2026-11-16 after the existing-source/client reuse evaluation.
