@@ -1,0 +1,101 @@
+diff --git a/Input/ChatSandboxGuest.ps1 b/Input/ChatSandboxGuest.ps1
+index 2393b7febc0eadca0901f6094597425058b9547f..8cbe0fd8a9812bf3e49af47203f44d3f7ed29a48 100644
+--- a/Input/ChatSandboxGuest.ps1
++++ b/Input/ChatSandboxGuest.ps1
+@@ -229,7 +229,7 @@ function Invoke-ClientProbe([switch]$WideChannels,[switch]$SmallChannels,[switch
+     $probe = "$inputRoot\GraphicalProbe\OpenConquer.Client.Tests.dll"
+     if (!(Test-Path -LiteralPath $probe)) { throw 'Authenticated sandbox probe is missing.' }
+     $clientArgs = @('exec', '--runtimeconfig', "$inputRoot\GraphicalRuntime\OpenConquer.Client.runtimeconfig.json", '--depsfile', "$inputRoot\GraphicalRuntime\OpenConquer.Client.deps.json", "$inputRoot\GraphicalRuntime\OpenConquer.Client.Tests.dll", 'C:\ChatCatalog', 'C:\ChatContent')
+-    if ($WideChannels) { $clientArgs += '--channels-wide' } elseif ($SmallChannels) { $clientArgs += '--channels-small' } elseif ($WideLabels) { $clientArgs += '--labels-wide' } elseif ($SmallLabels) { $clientArgs += '--labels-small' } elseif ($LifeCycle) { $clientArgs += '--mob-cycle' } elseif ($MarketServices) { $clientArgs += '--market-services' } elseif ($Pedlar) { $clientArgs += '--pedlar' } elseif ($Pharmacy) { $clientArgs += '--pharmacy' } elseif ($Repair) { $clientArgs += '--repair' } elseif ($Rejoin) { $clientArgs += '--rejoin' } elseif ($Market) { $clientArgs += '--market' } elseif ($Original) { $clientArgs += '--original' } elseif ($Death) { $clientArgs += '--death' } elseif ($AfterRestart) { $clientArgs += '--after-restart' }
++    if ($WideChannels) { $clientArgs += '--modes-wide' } elseif ($SmallChannels) { $clientArgs += '--modes-small' } elseif ($WideLabels) { $clientArgs += '--labels-wide' } elseif ($SmallLabels) { $clientArgs += '--labels-small' } elseif ($LifeCycle) { $clientArgs += '--mob-cycle' } elseif ($MarketServices) { $clientArgs += '--market-services' } elseif ($Pedlar) { $clientArgs += '--pedlar' } elseif ($Pharmacy) { $clientArgs += '--pharmacy' } elseif ($Repair) { $clientArgs += '--repair' } elseif ($Rejoin) { $clientArgs += '--rejoin' } elseif ($Market) { $clientArgs += '--market' } elseif ($Original) { $clientArgs += '--original' } elseif ($Death) { $clientArgs += '--death' } elseif ($AfterRestart) { $clientArgs += '--after-restart' }
+     $env:CCE_CHAT_FIXTURE_PASSWORD = $script:loginSecret
+     $old = $ErrorActionPreference
+     $ErrorActionPreference = 'Continue'
+diff --git a/ProbeProject/Program.cs b/ProbeProject/Program.cs
+index 8734e1b7e51ed811b17b9f6b814ec7948c2c5e70..6d7e21de5ef5080cc48ea017055a4d76b9b892df 100644
+--- a/ProbeProject/Program.cs
++++ b/ProbeProject/Program.cs
+@@ -34,9 +34,10 @@ try
+         .Where(nic => nic.NetworkInterfaceType != NetworkInterfaceType.Loopback)
+         .SelectMany(nic => nic.GetIPProperties().UnicastAddresses)
+         .Any(a => a.Address.AddressFamily == AddressFamily.InterNetwork), "network-disabled guest");
+-    bool channels=args.Length==3 && args[2] is "--channels-wide" or "--channels-small";
++    bool modes=args.Length==3 && args[2] is "--modes-wide" or "--modes-small";
++    bool channels=modes || (args.Length==3 && args[2] is "--channels-wide" or "--channels-small");
+     bool labels=args.Length==3 && args[2] is "--labels-wide" or "--labels-small";
+-    bool smallLabels=(labels && args[2]=="--labels-small") || (channels && args[2]=="--channels-small");
++    bool smallLabels=(labels && args[2]=="--labels-small") || (channels && args[2] is "--channels-small" or "--modes-small");
+     bool lifecycle = args.Length==3 && args[2]=="--mob-cycle";
+     bool marketServices = args.Length==3 && args[2]=="--market-services";
+     bool pedlar = args.Length==3 && args[2]=="--pedlar";
+@@ -111,7 +112,7 @@ try
+     await using var channelPeer=channels?await Observer("ChatFixtureB","ChatBob",10000102):null;
+     await using var channelOutsider=channels?await Observer("ChatFixtureC","ChatOutsider",10000103):null;
+     await using var channelService=channels?await Observer("ChatFixtureD","ChatService",10000104):null;
+-    if(channels && channelPeer!=null)
++    if(channels && !modes && channelPeer!=null)
+     {
+         // Reuse the exact ChatRealmRegression team formation before the window owns the stream.
+         await game.SendWorldGameplayAsync(ChannelParticipants.Team(0,entry.Character.EntityId),sessionToken);
+@@ -306,10 +307,14 @@ try
+             frames++;
+             var state=Read<WorldInboundState>("_inbound");
+             var services=Read<WorldServicesView>("_services");
+-            void Click(int x,int y,bool jump=false)
++            PixelPoint ScreenPoint(int x,int y)
+             {
+                 var v=renderer.Viewport;
+-                var pt=new PixelPoint(v.OffsetX+(int)((x+0.5)*v.ScaleX), v.HostHeight-v.OffsetY-(int)((v.LogicalHeight-y-0.5)*v.ScaleY)-1);
++                return new PixelPoint(v.OffsetX+(int)((x+0.5)*v.ScaleX), v.HostHeight-v.OffsetY-(int)((v.LogicalHeight-y-0.5)*v.ScaleY)-1);
++            }
++            void Click(int x,int y,bool jump=false)
++            {
++                var pt=ScreenPoint(x,y);
+                 client.HandlePointerMoved(pt);client.HandlePointerPressed(pt,jump:jump);client.HandlePointerReleased(pt);
+             }
+             if(originalScenario || market || repair || rejoin || shop || marketServices || lifecycle || labels || channels)
+@@ -402,7 +407,43 @@ try
+                         }
+                         Console.WriteLine($"CHANNEL width={width} mode={id} replyRow={row} contrast={edges} observer={AnyCopy(outsider)} service={AnyCopy(inbox)}");
+                         Check(edges>30,"readable world overlay for channel "+id);
+-                        channelRow++;
++                        if(modes)
++                        {
++                            string expected=id switch{2000=>"TalkBtnG",2009=>"TalkBtnH",2014=>"TalkBtnF",_=>throw new InvalidOperationException()};
++                            Check(MainHudChatArtworkRenderer.ModeSprite(id)==expected,"source caption chosen for verified mode "+id);
++                            var button=ChatHudLayout.Mode;
++                            int bx=left+button.X,by=top+button.Y;
++                            void MatchImage(byte[] buffer,int x,int y,bool pressed,string kind)
++                            {
++                                var art=(pressed?originalArtwork.PressedImages:originalArtwork.Images)[expected];
++                                var bytes=art.Pixels.Span;
++                                int total=0,matches=0;
++                                for(int v=0;v<button.Height;v++)for(int u=0;u<button.Width;u++)
++                                {
++                                    int target=(v*art.Width+u)*4;
++                                    if(bytes[target+3]!=255)continue;
++                                    total++;
++                                    int source=((y+v)*width+x+u)*4;
++                                    if(buffer[source]==bytes[target] && buffer[source+1]==bytes[target+1] && buffer[source+2]==bytes[target+2])matches++;
++                                }
++                                Console.WriteLine($"SPRITE width={width} id={id} key={expected} state={kind} exact={matches}/{total}");
++                                Check(total>100 && matches==total,"all opaque 5517 pixels agree for "+kind+" "+id);
++                            }
++                            MatchImage(rgba,bx,by,false,"normal");
++                            var pt=ScreenPoint(bx+4,by+4);
++                            client.HandlePointerMoved(pt);client.HandlePointerPressed(pt);
++                            Check(services.PressedChatButton==button && services.ChannelMenuOpen,"held mode button opens popup "+id);
++                            renderer.BeginFrame();client.DrawFrame(renderer,window);var down=Pixels();SaveBmp($"Held{width}-{id}.bmp",down);renderer.EndFrame();
++                            MatchImage(down,bx,by,true,"pressed");
++                            var menu=ChatHudLayout.Menu(channelIds.Length);
++                            MatchImage(down,left+menu.X+4,top+menu.Y+channelRow*ChatHudLayout.MenuRowHeight+1,false,"menu");
++                            client.HandlePointerReleased(pt);
++                            Click(bx+4,by+4);
++                            Check(!services.ChannelMenuOpen && services.PressedChatButton==null && services.SelectedChannel==id && !services.HasTextFocus,"release and dismiss retain channel "+id);
++                            renderer.BeginFrame();client.DrawFrame(renderer,window);var up=Pixels();renderer.EndFrame();
++                            MatchImage(up,bx,by,false,"released");
++                        }
++                        channelRow=modes ? channelRow switch {0=>5,5=>7,_=>channelIds.Length} : channelRow+1;
+                         if(channelRow==channelIds.Length)
+                         {
+                             Check(state.X==entry.X && state.Y==entry.Y && state.Silver==1250000 && state.ConquerPoints==321,"channel UI preserved position and balances");
