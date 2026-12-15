@@ -14575,11 +14575,13 @@ Scope: FULL-GAME-INTEGRATION.md passes A-L. Historical verdicts are not parity e
 
 ## Package 1 source comparison
 
-- zf5517 login handler requires 1060 length 276; Albetros accepts 1060/1086 at >=148. OpenConquer StandardAccountRequest1060 uses 276. Strict 1060 length correction is verified from source; implementation/build pending.
+- zf5517 login handler requires 1060 length 276; Albetros accepts 1060/1086 at >=148. OpenConquer StandardAccountRequest1060 uses 276. Strict 1060 length correction implemented in isolated Parity5517 source; Login and matching launcher compile PASS (zero errors/warnings); source diff checkpoints/parity5517/Package01.patch.
 - 1001 zf5517 and Albetros registration paths exist; creation rules/transaction and client compatibility still OPEN.
 - Albetros 1052 one-time handoff/admission exists; zf5517 and current OpenConquer version field positions differ (12 vs 24). Do not enforce an unverified layout. Native version enforcement BLOCKED pending actual contract.
 - Albetros CharacterDeletionQualified returns false. Deletion remains BLOCKED until full original DB dependency and transactional lifecycle are verified; do not enable blindly.
 - Native original trust gate BLOCKED (revoked certificate in network-disabled guest). Package 16 OPEN; current OpenConquer remains diagnostic alternative, not original client parity.
+
+- Smoke attempt: offline Sandbox verified candidate pins, restored fixture and adopted character/Friend schema, then failed before authentication: Adopt-ChatFamilySchema.ps1 denied by PowerShell execution policy (SANDBOX_EXIT=1). No trust or host policy bypass. Login/gameplay smoke UNVERIFIED; package 1 remains OPEN. Reuse authorized harness with policy-compliant project-script invocation; no native binary run.
 
 ## POLISH
 None recorded for the new parity baseline.

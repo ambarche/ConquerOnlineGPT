@@ -1,0 +1,18 @@
+--- a/Albetros.Login/LoginServer.cs
++++ b/Albetros.Login/LoginServer.cs
+@@ -76,5 +76,5 @@
+                     case 1086://auth request
+                         if (user.NativeAttempt) { user.Disconnect(); return; }
+-                        if (buffer.Length < 148)
++                        if ((BitConverter.ToUInt16(buffer, 2) == 1060 && buffer.Length != 276) || buffer.Length < 148)
+                         {
+                             user.Disconnect();
+--- a/Launcher/Program.IsolatedLoopback5517.cs
++++ b/Launcher/Program.IsolatedLoopback5517.cs
+@@ -34,5 +34,5 @@
+   RequireHash(Path.Combine(Dir("Game"),"Albetros.Core.dll"),"F3E0F75A7BAD40DBB935D43A46EF7BDE55872AFBAFEA15249B7631441B485D37");
+   RequireHash(Path.Combine(Dir("Game"),"Albetros.Encryption.dll"),"1D628CEC8CB2D08B7623A8F0D330B67097CA1DA573D283F24E718DF80E1752F7");
+-  RequireHash(Path.Combine(Dir("Login"),"Albetros.Login.exe"),"46DA7F8C77CC34FC567BCBDAC8F1E141046D6A508DD101C28E91D78611E37D2E");
++  RequireHash(Path.Combine(Dir("Login"),"Albetros.Login.exe"),"8ED7C25DB7051F4D4D60103FAF6F72DC56DDF304B6DE4E1A8AFD971F8B7D57CF");
+   RequireHash(Path.Combine(Dir("Login"),"Albetros.Game.exe"),"7D549A41C175BDEE53058D84D47F458D514645252C8680D3BA45E25CF7D90A5D");
+   RequireHash(Path.Combine(Dir("Login"),"Albetros.Core.dll"),"F3E0F75A7BAD40DBB935D43A46EF7BDE55872AFBAFEA15249B7631441B485D37");

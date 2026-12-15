@@ -10,3 +10,4 @@ Literal credential-like assignments confirmed by text review: 11 paths; 7 fixtur
 Non-fixture-path credential candidates: 4; checkpoints/albetros/2026-12-09/launcher-lifecycle-source/Program.Native5987.cs; checkpoints/albetros/2026-12-09/session-integration/TransactionalHandoffRegression.cs; docs/evidence/REUSE-MOVEMENT-02/Program.IsolatedLoopback5517.cs; docs/evidence/REUSE-MOVEMENT-03/Deployment/Program.IsolatedLoopback5517.cs
 Password-adjacent hexadecimal literal candidates: 0 paths; 
 No provider-token/private-key header hit in first scan; regex coverage is heuristic, not proof of absence. Binary content not decoded. Rotate any exposed/reused real credential; owner decides history remediation.
+Post-scan generated documentation over 1 MB: docs/INTEGRATION_BACKLOG.md (1722667 bytes); evidence paths/metadata only.
