@@ -8,3 +8,4 @@ NEXT ACTION: Qualify original native guest TCP accept/seed and synthetic account
 - Credential review: 11 paths classified; no confirmed MATCHES. Seven runtime config files checked but no actual current credential comparison values available; cannot exclude reuse. No history rewrite.
 - Packages 1-17 OPEN; package 18 parked. 0 DONE. Historical owner QA 3 PASS / 17 FAIL / 1 NETESTIRANO.
 - Evidence: Parity5517/SmokeEvidence/SandboxRun.log and Parity5517/Evidence/NativeDecision.log. Keep host realm untouched.
+- Combined diagnostic regression exit 0; native guest discarded; no live promotion.

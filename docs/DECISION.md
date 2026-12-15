@@ -7,3 +7,4 @@ Result: native startup PASS; connect/login/world entry FAIL / UNVERIFIED.
 - Keep package 16 OPEN, conditional: do not replace the native client based solely on this test. Next native qualification: confirm actual selected endpoint and TCP accept/seed in the isolated guest with a bounded transport diagnostic before changing authentication logic. Then qualify synthetic credential entry, 1055/1052 and world entry.
 - Existing OpenConquer diagnostic candidate remains separate. Its post-fix smoke passed SANDBOX_EXIT=0; this does not establish native parity.
 - Local evidence: Parity5517/Evidence/NativeDecision.log, Parity5517/SmokeEvidence/SandboxRun.log. No screenshots or proprietary assets committed.
+- Combined guest finished SANDBOX_EXIT=0 for the diagnostic scenarios after the failed native gate; guest discarded. Native verdict unchanged.
