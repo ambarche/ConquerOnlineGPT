@@ -1,0 +1,41 @@
+diff --git a/ProbeProject/VisualProbe.csproj b/ProbeProject/VisualProbe.csproj
+index 3314d540464dee126710d72fe0f55b1f06889efc..49f4692f63f8aa0fb01926d6a92ce99315062144 100644
+--- a/ProbeProject/VisualProbe.csproj
++++ b/ProbeProject/VisualProbe.csproj
+@@ -8,10 +8,10 @@
+     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+   </PropertyGroup>
+   <ItemGroup>
+-    <Reference Include="OpenConquer.Client"><HintPath>../../Candidate-Integrated5517-20261214E/OpenConquer.Client.dll</HintPath></Reference>
+-    <Reference Include="OpenConquer.Networking"><HintPath>../../Candidate-Integrated5517-20261214E/OpenConquer.Networking.dll</HintPath></Reference>
+-    <Reference Include="OpenConquer.Content"><HintPath>../../Candidate-Integrated5517-20261214E/OpenConquer.Content.dll</HintPath></Reference>
+-    <Reference Include="OpenConquer.Platform"><HintPath>../../Candidate-Integrated5517-20261214E/OpenConquer.Platform.dll</HintPath></Reference>
+-    <Reference Include="OpenConquer.Rendering"><HintPath>../../Candidate-Integrated5517-20261214E/OpenConquer.Rendering.dll</HintPath></Reference>
++    <Reference Include="OpenConquer.Client"><HintPath>../../Candidate-Integrated5517-20261214G/OpenConquer.Client.dll</HintPath></Reference>
++    <Reference Include="OpenConquer.Networking"><HintPath>../../Candidate-Integrated5517-20261214G/OpenConquer.Networking.dll</HintPath></Reference>
++    <Reference Include="OpenConquer.Content"><HintPath>../../Candidate-Integrated5517-20261214G/OpenConquer.Content.dll</HintPath></Reference>
++    <Reference Include="OpenConquer.Platform"><HintPath>../../Candidate-Integrated5517-20261214G/OpenConquer.Platform.dll</HintPath></Reference>
++    <Reference Include="OpenConquer.Rendering"><HintPath>../../Candidate-Integrated5517-20261214G/OpenConquer.Rendering.dll</HintPath></Reference>
+   </ItemGroup>
+ </Project>
+diff --git a/Source/src/OpenConquer.Client/UI/Hud/Rendering/MainHudChatArtwork.cs b/Source/src/OpenConquer.Client/UI/Hud/Rendering/MainHudChatArtwork.cs
+index 81690f744aba019d69725674309416812e310875..ca92a84f8b945a276b2a2cdbc22551fb6e3c5eae 100644
+--- a/Source/src/OpenConquer.Client/UI/Hud/Rendering/MainHudChatArtwork.cs
++++ b/Source/src/OpenConquer.Client/UI/Hud/Rendering/MainHudChatArtwork.cs
+@@ -262,12 +262,13 @@ internal sealed class MainHudChatArtworkRenderer : IDisposable
+ 
+     internal static string? ModeSprite(uint channel) => channel switch
+     {
+-        2000 => "TalkBtnH",
++        // Verified English 5517 Control.ani normal and Click frames. Letters are not English initials.
++        2000 => "TalkBtnG",
+         2001 => "TalkBtnS",
+         2003 => "TalkBtnD",
+         2004 => "TalkBtnB",
+-        2009 => "TalkBtnF",
+-        2014 => "TalkBtnG",
++        2009 => "TalkBtnH",
++        2014 => "TalkBtnF",
+         _ => null
+     };
+ 
