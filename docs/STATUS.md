@@ -1,9 +1,9 @@
-NEXT ACTION: CP03: inspect CSV3_SUBAUDIT/native endpoint contract and verify cumulative response-file input pins + staged dependency closure; do not populate unqualified endpoint pin.
+NEXT ACTION: Prepare isolated Albetros runtime configuration and dedicated test schema, then qualify Start/Stop; inspect exact Native5987 supported endpoint contract before Play.
 # Current state
-- Prior HEAD 88c7a18; current checkpoint via git log -1. SOURCE_MAP, DECISION and MIGRATION_MANIFEST updated.
-- Existing Game/Login/Integrated Launcher SHA256 match Dec 9 receipts; Game four compiler warnings, Login zero. No new build/deployment.
-- Old loader Defender read/hash denied today; exact launch arguments, patch steps and decoded Server.dat values UNVERIFIED. No bypass or flagged execution.
-- Client 5987; csv3config host 169.254.68.168:9959; Game 5816 historical; launcher EndpointConfiguration empty, Play gated.
-- Cumulative response inputs: 196 slots/156 source slots recorded, five merged sources; individual input closure and missing package fixes UNVERIFIED.
-- Historical exact-build synthetic session regression and 20 dedicated DB assertions PASS; native old-build 11 PASS/9 FAIL (20 attempts), no new native acceptance.
-- Packages 1-15 and 17 UNVERIFIED; 16 N/A; 18 parked. Original folders, active realm and existing binaries untouched.
+- Prior HEAD 4004297 (source map/decision/migration); current checkpoint via git log -1.
+- CP03 assembly stage PASS: 195/195 existing input pins match; generated Game reference matches build receipt. 60 staged assembly mappings, 57 new copies, 18 direct non-framework references verified.
+- Stage-Cp03AssemblyClosure.ps1 adds compiler-pinned BenchmarkTool.dll missing from old review; all three pair and rollback hashes match. Existing cumulative Candidate/Game and Candidate/Login updated only.
+- Game/Login/Launcher hashes match Dec 9 receipts. Game four prior warnings; Login zero. No new build; no runtime launched.
+- Prior runtime manifest rightsComplete=false; runtime/dynamic loading, configuration, DB isolation and deployment remain UNVERIFIED. No configs copied or active realm changes.
+- Old loader Defender read denied; CSV3 audit describes password-hook coupling, not supported unmodified-client routing. EndpointConfiguration remains empty; exact Server.dat values/arguments UNVERIFIED.
+- Historical old-build 11 PASS/9 FAIL; exact-build synthetic and dedicated DB fixture PASS are not native acceptance. Packages 1-15 and 17 UNVERIFIED; 16 N/A; 18 parked.

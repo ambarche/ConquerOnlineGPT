@@ -14513,3 +14513,4 @@ Active Albetros NPC script inventory (no script contents published),fr_default.n
 Active Albetros NPC script inventory (no script contents published),FREE GEARS REMOVED 1337.npc,Albetros/Albetros.Game/bin/Debug/NPCs/FREE GEARS REMOVED 1337.npc,7,"E,I",OPEN (dialog/action chain UNVERIFIED)
 Active Albetros NPC script inventory (no script contents published),GEMCOMP BACKUP.npc,Albetros/Albetros.Game/bin/Debug/NPCs/GEMCOMP BACKUP.npc,7,"E,I",OPEN (dialog/action chain UNVERIFIED)
 Active Albetros NPC script inventory (no script contents published),xxx_default.npc,Albetros/Albetros.Game/bin/Debug/NPCs/xxx_default.npc,7,"E,I",OPEN (dialog/action chain UNVERIFIED)
+"Albetros CP03 source provenance","Integrated Launcher assembly staging","SessionIntegration-20261209/PairStaging-20261209/Candidate; tools/Stage-Cp03AssemblyClosure.ps1",17,K,UNVERIFIED

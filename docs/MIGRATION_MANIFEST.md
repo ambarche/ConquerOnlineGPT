@@ -24,5 +24,6 @@ All paths relative to D:\CQ GPT\Albetros-Validation unless noted. Source invento
 - DB: Albetros1.1 source/sql and Native5987-SchemaQualification. Backup before schema changes; isolated schema only.
 - SessionRegressionAcceptance: historical exact-build synthetic PASS; TransactionalAcceptance: 20 dedicated-DB assertions PASS. Neither proves native client acceptance.
 - LauncherCandidate/Build: current launcher hash matches receipt; EndpointMissing=true, Run=false, Deployment=false.
-- Next: validate response input hashes and runtime dependency closure; identify missing package fixes before rebuild; no blanket replay of overlapping patches.
+- 2026-12-15: 195/195 existing input hashes match; generated Game reference matches build receipt. Stage-Cp03AssemblyClosure.ps1 PASS: 60 assembly mappings, 57 newly copied, 18 direct non-framework references; three rollback hashes match.
+- BenchmarkTool.dll was missing from prior review; staged from exact compiler pin. Configs not copied; rights, runtime/dynamic binding and isolated DB remain UNVERIFIED. Next: isolated configuration and Start/Stop qualification.
 - Completeness of each package against exact cumulative source UNVERIFIED; listed directories are leads, not proof of integration.
