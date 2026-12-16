@@ -1,0 +1,48 @@
+{
+    "Base":  "989705f",
+    "Fixture":  "PASS:6",
+    "Audit":  {
+                  "Bytes":  3328,
+                  "ExpectedAddress":  "169.254.68.168",
+                  "LiteralIPv4":  [
+                                      "184.175.115.24"
+                                  ],
+                  "Play":  "UNVERIFIED",
+                  "RsaBlocks":  13,
+                  "SHA256":  "8f25d1d72874eefc5f8b82bde4c9cae3a694c53ae57253f33c1152ed649e5fcf",
+                  "Status":  "PRIVATE_LITERAL_ABSENT",
+                  "XmlBytes":  48964,
+                  "XmlElements":  1247
+              },
+    "Candidates":  [
+                       {
+                           "Path":  "conqer clients\\-NewGeneration-",
+                           "ServerDatSHA256":  "8F25D1D72874EEFC5F8B82BDE4C9CAE3A694C53AE57253F33C1152ED649E5FCF",
+                           "ClientSHA256":  "2108607E86735C49F5FEA050F045A2373C9F9038762AC8499DA4702F98978916",
+                           "Authenticode":  "HashMismatch"
+                       },
+                       {
+                           "Path":  "ClientCandidates\\5987-ReadOnlyQualification",
+                           "ServerDatSHA256":  "8F25D1D72874EEFC5F8B82BDE4C9CAE3A694C53AE57253F33C1152ED649E5FCF",
+                           "ClientSHA256":  "2108607E86735C49F5FEA050F045A2373C9F9038762AC8499DA4702F98978916",
+                           "Authenticode":  "HashMismatch"
+                       },
+                       {
+                           "Path":  "ClientCandidates\\5987-ArchiveReference\\selected-reference\\app",
+                           "ServerDatSHA256":  "8F25D1D72874EEFC5F8B82BDE4C9CAE3A694C53AE57253F33C1152ED649E5FCF",
+                           "ClientSHA256":  "79065DABFE9160D3BC472E6551DB43851E53277C07ABF019A69D061CD91CD223",
+                           "Authenticode":  "UnknownError"
+                       },
+                       {
+                           "Path":  "ClientCandidates\\5987-PatchQualification-20261129\\5986-selected",
+                           "ServerDatSHA256":  "8F25D1D72874EEFC5F8B82BDE4C9CAE3A694C53AE57253F33C1152ED649E5FCF",
+                           "ClientSHA256":  "79065DABFE9160D3BC472E6551DB43851E53277C07ABF019A69D061CD91CD223",
+                           "Authenticode":  "UnknownError"
+                       }
+                   ],
+    "EndpointQualification":  "UNVERIFIED",
+    "Play":  "UNVERIFIED",
+    "NetworkContact":  false,
+    "Reference":  "https://conquer-online.github.io/wiki/security/rsa.html",
+    "Limit":  "Literal IP audit does not establish all client routing or publisher authorization"
+}
