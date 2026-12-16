@@ -18,7 +18,7 @@ Albetros handlers are the base; compare original behavior; record source provena
 | 14 | Events / tournaments | UNVERIFIED | Reuse event and FlameLit gate work. |
 | 15 | Admin / Ops / persistence | UNVERIFIED | Reuse session lifecycle, DB, GM and security work. |
 | 16 | Client presentation | N/A | Original unmodified NewGeneration client; no alternate client development. |
-| 17 | Integrated Launcher | UNVERIFIED | Assembly + runtime-file staging PASS (60 assemblies, 1094 data files, 8 configs, 2 native map pins); CP03 isolated launcher compile PASS; BLOCKED on local DB credential; Start/Stop/Play UNVERIFIED. |
+| 17 | Integrated Launcher | UNVERIFIED | Assembly + runtime-file staging PASS (60 assemblies, 1094 data files, 8 configs, 2 native map pins); CP03 v2 handler/launcher build PASS; config guard fixture 11/11 PASS; existing isolated schema credential required; Start/Stop/Play UNVERIFIED. |
 | 18 | Custom features | N/A (parked) | Only after original parity and explicit owner approval. |
 ## CP03 priority
 Old launcher contract -> migration manifest -> endpoint pin -> Start/Stop/Play -> owner Login/Twin City test -> baseline regression -> damage, kill/respawn, chat reply, keyboard, away, teleport -> remaining packages.

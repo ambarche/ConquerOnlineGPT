@@ -1,9 +1,9 @@
-﻿NEXT ACTION: BLOCKED on owner local MySQL root credential and new dedicated runtime password; run tools/Invoke-Cp03StartStop.ps1 -Interactive, inspect CP03/result.json, then resolve supported Native5987 endpoint before Play.
+NEXT ACTION: Run tools/Invoke-Cp03StartStop.ps1 -Interactive with the existing isolated ce_cp03_local password; inspect CP03/result.json; qualify Start/Stop before resolving native Play endpoint.
 # Current state
-- Prior HEAD 2de06d2; current checkpoint via git log -1. Existing assembly/runtime staging PASS (60 assemblies, 1094 data files, 8 configs, 2 native map pins).
-- tools/Invoke-Cp03StartStop.ps1 preparation PASS: pinned SQL has 42 CREATE TABLE, 19 CREATE PROCEDURE, 46216 seed statements in 23 approved non-account tables; no SQL executed.
-- Isolated Integrated Launcher variant compiled PASS; SHA256 B176C23F2ADAE03F04BE3B8456F0B5208C18448F54DBCA476606A53422C2B1D5. Original launcher unchanged; same StartServerPair/StopServerPair code with staged paths and dedicated identity.
-- Result: LauncherCandidate/CP03/result.json = BLOCKED, Build PASS, Schema NOT_CREATED, Start/Stop NOT_RUN, Play UNVERIFIED. Requires local MySQL root credential and new ce_cp03_local password (20-128 letters/digits/_/-).
-- Script refuses existing target schema/account and busy ports; no old credentials copied. SQL provisioning and runtime validation UNVERIFIED; no active realm changes.
-- Native endpoint pin empty; old launcher method not supplied beyond placeholder; no supported Login -> Twin City milestone yet.
-- Packages 1-15 and 17 UNVERIFIED; 16 N/A; 18 parked. Desktop Commander last reported 99% quota.
+- Prior HEAD d770ffe; current checkpoint via git log -1. Assembly/runtime staging PASS (60 assemblies, 1094 data files, 8 configs, 2 native map pins).
+- Prior owner run created isolated schema (42 tables, 19 procedures, zero accounts/characters); actual launcher log confirms MySqlHandler rejected the old hardcoded DB scope at Game startup. Login not started.
+- Cp03DbScope config guard and exact connector rebuild PASS; 11/11 offline fixture assertions. Handler SHA256 636F578C716FDF7F3C0E09CEC008F2C4A327471F23D5D88B2FFDBAB16FABC5F9.
+- Isolated launcher Build-v2 PASS; SHA256 915AADB658125631C3942F41662E9EF5D12BF941F9B55CC7489B8B148663E1BF. Both handler pins and scope/config pins generated from build outputs. Runtime-v2 only; original staging preserved.
+- Rerun validates existing exact table/procedure names and DB identity with dedicated credential; no DDL/root prompt. Phase-specific reason codes and last five allowlisted log lines implemented. Live validation UNVERIFIED.
+- First pending step Credentials: ISOLATED_CREDENTIAL_REQUIRED. Start/Stop not run on v2; native endpoint pin empty, Play UNVERIFIED. No active realm changes or credential copying.
+- Packages 1-15 and 17 UNVERIFIED; 16 N/A; 18 parked.

@@ -1,11 +1,5 @@
-# CP03 Native5987 launcher contract (2026-12-15)
-- Keep original NewGeneration and Albetros 1.1; replace old loader only; park 5517/G.
-- version.dat: 5987 -NewGeneration-; Conquer.exe file version 2012,215,0,1; hash in SOURCE_MAP.
-- Old -NewGeneration-.exe: 521728 bytes, no file version; Defender denied read/hash today. Historical unsigned loader/hook evidence retained in Git.
-- Current csv3config.ini: host=169.254.68.168, Port=9959; GameServer.ini empty; Server.dat 3328 bytes; exact decoded values UNVERIFIED.
-- Historical old-pair TCP evidence: Login 9959/9960, Game 5816; native realm Champions_EU (prior server STATUS).
-- Old-build owner QA: 11 PASS / 9 FAIL (20 attempts); not new candidate acceptance.
-- Historical loader/hook presence does not prove exact launch arguments, patch steps or safe endpoint routing; UNVERIFIED. 5517 blacknull is not proof for 5987.
-- New launcher pins Conquer.exe, version 5987, empty Arguments and EndpointConfiguration; rejects csv3config.ini and unapproved startup components.
-- Do not fill a fake endpoint pin, activate flagged loader/hooks, redirect public traffic or bypass Defender. Inspect existing CSV3_SUBAUDIT and native endpoint references for a supported route.
-- Current server/launcher hashes match retained receipts; no new deployment or run. Original folders unchanged.
+# CP03 Native5987 and isolated database decision (2026-12-16)
+- Preserve original NewGeneration 5987 and Albetros; 5517/G parked; endpoint/old loader contract remains UNVERIFIED, never bypass Defender.
+- Connector reads launcher-pinned cp03-db-scope.cfg, requires exact configured schema/user, loopback 127.0.0.1, nonempty secret and dedicated ce_cp03 namespace; root and denied active/recovery schemas are rejected with DB_SCOPE_* codes.
+- Build derives new handler/config pins from verified isolated outputs; originals unchanged. Existing schema validation is read-only; no import, root prompt or secret persistence.
+- Historical launcher findings remain in Git history; runtime Start/Stop and Play require separate recorded acceptance.
