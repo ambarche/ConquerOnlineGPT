@@ -1,0 +1,23 @@
+{
+    "Base":  "6539721",
+    "AccountProvision":  "PASS",
+    "Start":  "PASS",
+    "Stop":  "PASS",
+    "Play":  "UNVERIFIED",
+    "NativeAuthentication":  "UNVERIFIED",
+    "Pins":  {
+                 "LauncherSHA256":  "31F84EB3BF6E465BAF8D14501C84D377BCF52CDA048FD350CE8CB6A553468A1D",
+                 "LoginSHA256":  "4B88925006CE9AB211B1D0AD25A09A44C497A78494A5C903AC68F39D844ADB1E",
+                 "GameSHA256":  "0E1A9BEA1321B45A6834CC9B74E576EB7215E3CA6D56BEFF98D70F45A09BEC10"
+             },
+    "PortsFreeAfterStop":  true,
+    "LogMarkers":  [
+                       "2026-12-16T01:53:22.9958165Z RUNTIME_DATABASE_PASS",
+                       "2026-12-16T01:53:25.0275197Z Game: CP03_GAME_STAGE WORLD_READY",
+                       "2026-12-16T01:53:25.9205074Z STARTUP_PASS Game 5816; Login 9959/9960. Gameplay not verified.",
+                       "2026-12-16T01:53:25.9205074Z CP03_START_READY",
+                       "2026-12-16T01:53:25.9205074Z Game: GRACEFUL_STOP_PASS",
+                       "2026-12-16T01:53:25.9413422Z GAME_GRACEFUL_STOP_CONFIRMED",
+                       "2026-12-16T01:53:25.9489064Z CP03_START_STOP_PASS"
+                   ]
+}

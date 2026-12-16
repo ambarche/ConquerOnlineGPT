@@ -1,8 +1,8 @@
-NEXT ACTION: Qualify changed v4 Login/Launcher via tools/Invoke-Cp03V4Runtime.ps1 -Interactive (existing isolated DB password only); then qualify authorized Native5987 endpoint before Play.
+NEXT ACTION: Qualify an authorized Native5987 private endpoint configuration for the original unmodified client; only then enable Play and owner Login -> Twin City. Do not repeat accepted Start/Stop or account provisioning.
 # Current state
-- Prior HEAD 4280605. CP03 v3 Start/Stop and character schema migration remain PASS; v3 Game reused. No active realm changes.
-- V4 cp03test live provisioning PASS; owner receipt and local encrypted file presence independently confirmed. No credential contents read. Acceptance: checkpoints/albetros/2026-12-16/CP03-V4AccountAcceptance.json.
-- V4 Login/Launcher build PASS, 14/14 offline account fixtures PASS; local runtime wrapper preflight PASS with exact build pins and free target ports. No rebuild or SQL DDL.
-- V4 credential is DPAPI CurrentUser bound; use the same Windows user. V4 Start/Stop and native authentication UNVERIFIED; do not use v3 Login for the marker account.
-- Exact Native5987 Server.dat still has external endpoint 184.175.115.24 per archived evidence. Compatible private endpoint artifact absent; Play/Login/Twin City remain UNVERIFIED.
-- Ground escrow deferred; packages 1-15 and 17 UNVERIFIED; 16 N/A; 18 parked.
+- Prior HEAD 6539721. CP03 v4 Start/Stop PASS; owner result, seven log markers, three exact binary hashes and free target ports independently verified. Receipt: checkpoints/albetros/2026-12-16/CP03-V4RuntimeAcceptance.json.
+- Character schema migration/backup PASS; cp03test live provisioning PASS; DPAPI CurrentUser credential bound to owner Windows account. Native SRP proof not yet exercised in real client.
+- Accepted v4 Login and Launcher with v3 Game; no rebuild, no additional database credentials or active realm changes.
+- Play gate remains closed: current OriginalClientPin.EndpointConfiguration is empty; requires nonempty independently qualified manifest-pinned native .dat/.ini, not csv3config.ini or version.dat.
+- Exact Native5987 Server.dat archived evidence reports external 184.175.115.24. No authorized compatible private endpoint artifact established. No public redirect, flagged hooks, or original client modification.
+- Ground escrow deferred; packages 1-15 and 17 UNVERIFIED as whole packages; 16 N/A; 18 parked. Login/Twin City/persistence remain UNVERIFIED.
