@@ -1,9 +1,8 @@
-NEXT ACTION: Provision cp03test via tools/Invoke-Cp03TestAccount.ps1 -Interactive in the owner Windows session; then qualify v4 Login/Launcher and authorized Native5987 endpoint before Play.
+NEXT ACTION: Qualify changed v4 Login/Launcher via tools/Invoke-Cp03V4Runtime.ps1 -Interactive (existing isolated DB password only); then qualify authorized Native5987 endpoint before Play.
 # Current state
-- Prior HEAD af99871. CP03 v3 Start/Stop and character schema migration remain PASS; Game v3 hash preserved. Active realm untouched.
-- Owner v2 first attempt reached SQL_AUDIT_LOGGING_UNVERIFIED; two subsequent attempts rejected by MySQL 1045. No account insertion reached.
-- V4 account tool uses a fixed noncredential marker in SQL and DPAPI CurrentUser protected local password bound to account UID. No root, logging changes, plaintext game secret in SQL or password printing. Legacy auth rejects marker; isolated v4 Native5987 path resolves the secret before and after existing SRP proof.
-- V4 Login, Launcher and account tool build PASS; 14 offline fixture checks PASS; wrapper preparation PASS. Local receipt account-v4-build.json. V4 Game reused from accepted v3. Live account provisioning and v4 Start/Stop UNVERIFIED.
-- Owner must use the same Windows account for provisioning and launcher. No credential files committed. Original v3 build preserved but not the correct Login for marker account.
-- Native5987 endpoint still absent: exact Server.dat hash archived external 184.175.115.24. Play/Login/Twin City UNVERIFIED; no public redirect or original-client modification.
+- Prior HEAD 4280605. CP03 v3 Start/Stop and character schema migration remain PASS; v3 Game reused. No active realm changes.
+- V4 cp03test live provisioning PASS; owner receipt and local encrypted file presence independently confirmed. No credential contents read. Acceptance: checkpoints/albetros/2026-12-16/CP03-V4AccountAcceptance.json.
+- V4 Login/Launcher build PASS, 14/14 offline account fixtures PASS; local runtime wrapper preflight PASS with exact build pins and free target ports. No rebuild or SQL DDL.
+- V4 credential is DPAPI CurrentUser bound; use the same Windows user. V4 Start/Stop and native authentication UNVERIFIED; do not use v3 Login for the marker account.
+- Exact Native5987 Server.dat still has external endpoint 184.175.115.24 per archived evidence. Compatible private endpoint artifact absent; Play/Login/Twin City remain UNVERIFIED.
 - Ground escrow deferred; packages 1-15 and 17 UNVERIFIED; 16 N/A; 18 parked.

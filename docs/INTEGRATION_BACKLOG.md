@@ -2,7 +2,7 @@
 Albetros handlers are the base; compare original behavior; record source provenance in docs/inventory/COVERAGE.csv (grep only). Prior 5517/G evidence is parked, not a current PASS.
 | Package | Scope | Status | Albetros evidence / next |
 |---|---|---|---|
-| 1 | Login / World | UNVERIFIED | Character schema migration and backup PASS (CP03-CharacterSchemaAcceptance.json); v4 local DPAPI account/isolated Login and Launcher build PASS, 14 offline checks PASS; audit unchanged; live provisioning, v4 runtime and native endpoint UNVERIFIED. |
+| 1 | Login / World | UNVERIFIED | Character schema migration and backup PASS (CP03-CharacterSchemaAcceptance.json); v4 local DPAPI account/isolated Login and Launcher build PASS, 14 offline checks PASS; audit unchanged; cp03test live provisioning PASS (CP03-V4AccountAcceptance.json); v4 runtime and native endpoint UNVERIFIED. |
 | 2 | Character / movement | UNVERIFIED | Reuse lifecycle, attribute, movement and snapshot work; qualify position persistence. |
 | 3 | Items / inventory / equipment | UNVERIFIED | Reuse transaction, inventory, warehouse, equipment work. |
 | 4 | Skills / buffs | UNVERIFIED | Reuse Albetros handlers and spell-table evidence. |
