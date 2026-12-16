@@ -2,7 +2,7 @@
 Albetros handlers are the base; compare original behavior; record source provenance in docs/inventory/COVERAGE.csv (grep only). Prior 5517/G evidence is parked, not a current PASS.
 | Package | Scope | Status | Albetros evidence / next |
 |---|---|---|---|
-| 1 | Login / World | UNVERIFIED | Native auth/redirect historical; character schema migration prepared (4/4 offline checks), live DDL and native endpoint pending. |
+| 1 | Login / World | UNVERIFIED | Character schema migration and backup PASS (CP03-CharacterSchemaAcceptance.json); native endpoint and Login -> Twin City UNVERIFIED. |
 | 2 | Character / movement | UNVERIFIED | Reuse lifecycle, attribute, movement and snapshot work; qualify position persistence. |
 | 3 | Items / inventory / equipment | UNVERIFIED | Reuse transaction, inventory, warehouse, equipment work. |
 | 4 | Skills / buffs | UNVERIFIED | Reuse Albetros handlers and spell-table evidence. |

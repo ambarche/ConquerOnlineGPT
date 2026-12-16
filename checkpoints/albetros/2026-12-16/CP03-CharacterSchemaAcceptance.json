@@ -1,0 +1,17 @@
+{
+    "Base":  "f5b73c7",
+    "Schema":  "ce_cp03_native5987_test",
+    "Status":  "PASS",
+    "Fixture":  "PASS:4",
+    "Migration":  "APPLIED",
+    "Columns":  [
+                    "Language VARCHAR(8) NOT NULL DEFAULT xxx",
+                    "Donation BIGINT NOT NULL DEFAULT 0"
+                ],
+    "Objects":  "42 tables/19 procedures",
+    "Backup":  "PASS",
+    "BackupBytes":  4009061,
+    "BackupSHA256":  "DF5EFAF18EE40E371D56D1BF702FD22989DB7C88D3FFD2591DDE65FD0CE2CA62",
+    "Evidence":  "Owner interactive migration receipt and independent local backup hash/complete marker",
+    "Play":  "UNVERIFIED"
+}
