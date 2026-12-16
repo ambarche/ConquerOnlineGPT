@@ -37,8 +37,8 @@ try{
     $state.Build='PASS';$state['ToolSHA256']=(Get-FileHash -LiteralPath $exe).Hash
     $state.Step='Fixture'
     $check=& $exe --self-test
-    if($LASTEXITCODE -ne 0 -or ($check -join '') -ne 'ACCOUNT_POLICY_FIXTURE_PASS:6'){throw 'ACCOUNT_FIXTURE_FAILED'}
-    $state.Fixture='PASS:6'
+    if($LASTEXITCODE -ne 0 -or ($check -join '') -ne 'ACCOUNT_POLICY_FIXTURE_PASS:7'){throw 'ACCOUNT_FIXTURE_FAILED'}
+    $state.Fixture='PASS:7'
     if(!$Interactive){$state.Status='PREPARED';$state.Step='Credentials';$state.Reason='PRIVATE_CREDENTIAL_REQUIRED';Save-Result;exit 0}
     $state.Step='Preflight'
     foreach($role in 'Game','Login'){

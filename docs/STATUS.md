@@ -1,8 +1,9 @@
-NEXT ACTION: Qualify an authorized Native5987 private endpoint artifact; provision isolated normal-player cp03test using tools/Invoke-Cp03TestAccount.ps1 -Interactive (private credential entry only), then owner Play/Login/Twin City once the endpoint gate passes.
+NEXT ACTION: Run tools/Invoke-Cp03TestAccount.ps1 -Interactive for private account provisioning, then qualify Native5987 endpoint and runtime credential-log safety before Play/Login/Twin City.
 # Current state
-- Prior HEAD 141cf6f. CP03 v3 Start/Stop and character schema migration remain PASS; no server rebuild or restart, no active realm changes.
-- CORRECTION: exact 5987 Server.dat SHA256 8F25D1D72874EEFC5F8B82BDE4C9CAE3A694C53AE57253F33C1152ED649E5FCF archived RSA/GZip/XML evidence (archive line 1762) reports sole literal IPv4 184.175.115.24, not 208.96.34.46 (5517 evidence).
-- 5987 archive reference, 5986 selected patch and 5987 read-only qualification Server.dat all have that same hash. No qualified private artifact or authorized replacement signing key; Play gate remains closed. No public endpoint contacted.
-- Cp03TestAccount tool build PASS, offline password-policy fixture 6/6 PASS, tool SHA256 2CB317CDFA16E70085AC10660092CE1AB6A2CED4F81A59BE8E2A0D48B5358448. Live provisioning NOT_RUN; private credential required.
-- Test account tool uses exact isolated user/schema, TLS, parameterized serializable transaction, normal player permission=1, unique account UID, no overwrite/root. Legacy auth requires plaintext disposable game password in isolated DB; no real/shared passwords, repo or application log secrets.
-- Ground escrow deferred; SMap 1712-1720 warnings remain. Native Login/Play/character/world/persistence UNVERIFIED; packages 1-15 and 17 UNVERIFIED; 16 N/A; 18 parked.
+- Prior HEAD fa95390. CP03 v3 Start/Stop and character schema migration remain PASS; no server rebuild/restart or active realm changes.
+- Owner account run reached SQL_TEXT_LOGGING_ENABLED after valid game password and DB/TLS identity. No account insertion occurred in that run.
+- Account tool v2 generates a random 16-character disposable password inside MySQL, so SQL text contains no game secret. General/slow logging unchanged; active audit plugin still rejected. Existing account is read back idempotently, never overwritten.
+- If binary logging is active, a one-time local root credential is required for only the isolated account insertion connection with session sql_log_bin=0. No global changes, grants or root runtime access. Password displayed only in unredirected local console.
+- Tool build PASS, 7/7 offline policy checks PASS; SHA256 09C5956AB8ADC5AF8D00AD6C1D35D700DFBE6A600845A1B461702276ECD52DCC. Live provisioning NOT_RUN; runtime account-update SQL/binlog credential exposure still needs qualification before Play.
+- Exact Native5987 Server.dat SHA256 8F25D1D72874EEFC5F8B82BDE4C9CAE3A694C53AE57253F33C1152ED649E5FCF archived literal external 184.175.115.24; compatible authorized private endpoint absent. No public redirect or client change.
+- Ground escrow deferred; SMap 1712-1720 warnings remain. Packages 1-15 and 17 UNVERIFIED; 16 N/A; 18 parked.
