@@ -1,44 +1,34 @@
-# Build and qualify the isolated CP03 account tool; no server startup or schema mutation.
+# CP03 v4: use the qualified local credential account tool without changing SQL logging.
 [CmdletBinding()]
 param([switch]$Interactive)
 $ErrorActionPreference='Stop'
 $root='D:\CQ GPT'
-$session=Join-Path $root 'Albetros-Validation\SessionIntegration-20261209'
-$work=Join-Path $session 'LauncherCandidate\CP03'
-$runtime=Join-Path $work 'Runtime-v3\Game'
-$dest=Join-Path $work 'AccountTool'
-$compiler='F:\VisualStudio - Product\MSBuild\Current\Bin\Roslyn\csc.exe'
-$source=Join-Path $PSScriptRoot 'Cp03TestAccount.cs'
-$state=[ordered]@{Status='UNVERIFIED';Step='Build';Build='NOT_RUN';Fixture='NOT_RUN';Provision='NOT_RUN';Reason=''}
-function Save-Result { $json=$state|ConvertTo-Json -Compress;[IO.File]::WriteAllText((Join-Path $work 'test-account-result.json'),$json,(New-Object Text.UTF8Encoding($false)));$json }
-function Pin($p,$h){if((Get-FileHash -LiteralPath $p).Hash -ne $h){throw 'INPUT_HASH_MISMATCH'}}
+$work=Join-Path $root 'Albetros-Validation\SessionIntegration-20261209\LauncherCandidate\CP03'
+$login=Join-Path $work 'Runtime-v4\Login'
+$exe=Join-Path $work 'AccountTool-v4\Cp03TestAccount.exe'
+$receiptPath=Join-Path $work 'account-v4-build.json'
+$state=[ordered]@{Status='UNVERIFIED';Step='Build';Build='NOT_RUN';Fixture='NOT_RUN';Provision='NOT_RUN';Reason='';ToolSHA256=''}
+function Save-Result {
+    $json=$state|ConvertTo-Json -Compress
+    [IO.File]::WriteAllText((Join-Path $work 'test-account-result.json'),$json,(New-Object Text.UTF8Encoding($false)))
+    $json
+}
+function Hash($p){if(!(Test-Path -LiteralPath $p -PathType Leaf)){throw 'BUILD_INPUT_MISSING'};(Get-FileHash -LiteralPath $p).Hash}
+function Pin($p,$h){if((Hash $p) -ne $h){throw 'BUILD_INPUT_HASH_MISMATCH'}}
 try{
-    Pin $compiler 'CF32CB7E8E5691B962E1B6F92B03D87409DD9E7AFBED71C5BF77B8203CC56EE1'
-    Pin (Join-Path $runtime 'Albetros.Game.exe') '0E1A9BEA1321B45A6834CC9B74E576EB7215E3CA6D56BEFF98D70F45A09BEC10'
-    Pin (Join-Path $runtime 'MySql.Data.dll') '5A2B1859C64F4DB13705705E97F8437556C354A1C5FFD58A1CAFBCB56B22F347'
-    $null=New-Item -ItemType Directory -Force -Path $dest
-    $manifest=Get-Content -LiteralPath (Join-Path $session 'SessionBuildInputs.json') -Raw|ConvertFrom-Json
-    $refs=@()
-    foreach($name in 'mscorlib.dll','System.dll','System.Core.dll','System.Data.dll'){
-        $row=@($manifest.Rows|Where-Object {$_.Role -eq 'Game' -and $_.Kind -eq 'Reference' -and [IO.Path]::GetFileName($_.LocalPath) -eq $name})
-        if($row.Count -ne 1){throw 'FRAMEWORK_REFERENCE_MISSING'}
-        Pin $row[0].LocalPath $row[0].ExpectedSHA256
-        $refs+=('/reference:'+$row[0].LocalPath)
+    if(!(Test-Path -LiteralPath $receiptPath)){
+        & (Join-Path $PSScriptRoot 'Build-Cp03LocalAccountRuntime.ps1')|Out-Null
     }
-    foreach($dll in Get-ChildItem -LiteralPath $runtime -File -Filter '*.dll'){
-        Copy-Item -LiteralPath $dll.FullName -Destination (Join-Path $dest $dll.Name) -Force
-        Pin (Join-Path $dest $dll.Name) (Get-FileHash -LiteralPath $dll.FullName).Hash
-    }
-    $exe=Join-Path $dest 'Cp03TestAccount.exe'
-    $argsList=@('/noconfig','/nostdlib+','/target:exe','/platform:x86','/deterministic+',('/out:'+$exe),('/reference:'+(Join-Path $dest 'MySql.Data.dll')))+$refs+@($source)
-    $messages=& $compiler @argsList 2>&1
-    if($LASTEXITCODE -ne 0){$messages|Select-Object -Last 8|Write-Host;throw 'ACCOUNT_BUILD_FAILED'}
-    Copy-Item -LiteralPath (Join-Path $runtime 'Albetros.Game.exe.config') -Destination ($exe+'.config') -Force
-    $state.Build='PASS';$state['ToolSHA256']=(Get-FileHash -LiteralPath $exe).Hash
-    $state.Step='Fixture'
-    $check=& $exe --self-test
-    if($LASTEXITCODE -ne 0 -or ($check -join '') -ne 'ACCOUNT_POLICY_FIXTURE_PASS:7'){throw 'ACCOUNT_FIXTURE_FAILED'}
-    $state.Fixture='PASS:7'
+    $receipt=Get-Content -LiteralPath $receiptPath -Raw|ConvertFrom-Json
+    if($receipt.Build -ne 'PASS' -or $receipt.Fixture -ne 'PASS:14'){throw 'V4_BUILD_NOT_QUALIFIED'}
+    Pin (Join-Path $PSScriptRoot 'Cp03TestAccount.cs') $receipt.AccountSourceSHA256
+    Pin (Join-Path $PSScriptRoot 'Cp03LocalGameCredential.cs') $receipt.HelperSHA256
+    Pin (Join-Path $PSScriptRoot 'Build-Cp03LocalAccountRuntime.ps1') $receipt.BuildScriptSHA256
+    Pin $exe $receipt.ToolSHA256
+    Pin (Join-Path $login 'Albetros.Login.exe') $receipt.LoginSHA256
+    Pin (Join-Path $work 'Build-v4\ClassicEvolution.IntegratedLauncher.exe') $receipt.LauncherSHA256
+    Pin (Join-Path $work 'Runtime-v3\Game\Albetros.Game.exe') $receipt.GameSHA256
+    $state.Build='PASS';$state.Fixture='PASS:14';$state.ToolSHA256=$receipt.ToolSHA256
     if(!$Interactive){$state.Status='PREPARED';$state.Step='Credentials';$state.Reason='PRIVATE_CREDENTIAL_REQUIRED';Save-Result;exit 0}
     $state.Step='Preflight'
     foreach($role in 'Game','Login'){
@@ -50,8 +40,8 @@ try{
     }
     if(@(Get-CimInstance Win32_Process -Filter "Name='Albetros.Game.exe' OR Name='Albetros.Login.exe' OR Name='ClassicEvolution.IntegratedLauncher.exe'").Count){throw 'SERVER_PROCESS_PRESENT'}
     $state.Step='Provision'
-    # No command-line/environment secrets; compiled tool requests masked console input.
-    & $exe --provision
+    # Inherit the local console; do not redirect, capture or persist user input.
+    & $exe --provision $login
     if($LASTEXITCODE -ne 0){throw 'ACCOUNT_PROVISION_NOT_QUALIFIED'}
     $state.Status='PASS';$state.Step='Complete';$state.Provision='PASS';Save-Result
 }catch{
