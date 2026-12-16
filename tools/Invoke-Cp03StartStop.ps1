@@ -6,9 +6,9 @@ $root='D:\CQ GPT\Albetros-Validation'
 $session=Join-Path $root 'SessionIntegration-20261209'
 $original=Join-Path $session 'LauncherCandidate'
 $work=Join-Path $original 'CP03'
-$src=Join-Path $work 'Source-v2'
-$build=Join-Path $work 'Build-v2'
-$runtime=Join-Path $work 'Runtime-v2'
+$src=Join-Path $work 'Source-v3'
+$build=Join-Path $work 'Build-v3'
+$runtime=Join-Path $work 'Runtime-v3'
 $stage=Join-Path $session 'PairStaging-20261209\Candidate'
 $legacy=Join-Path $root 'ManagedLegacyIntegration-Checkpoint01-20261206'
 $schema='ce_cp03_native5987_test'
@@ -33,7 +33,7 @@ function Ports-Free {
     if(@(Get-NetTCPConnection -State Listen -ErrorAction Stop|Where-Object LocalPort -in 5816,9959,9960).Count){Fail 'PORT_IN_USE'}
 }
 function Safe-Log([string]$Line){
-    if($Line -match '(CP03_START_FAIL [A-Z_]+ [A-Z0-9_]+|CP03_STOP_FAIL [A-Z0-9_]+|CP03_PHASE [A-Z_]+|CP03_START_READY|CP03_START_STOP_PASS|CP03_START_STOP_UNVERIFIED|GAME_GRACEFUL_STOP_CONFIRMED|GRACEFUL_STOP_[A-Z_]+|RUNTIME_DATABASE_PASS|STARTUP_PASS|(?:Game|Login) PID [0-9]+|(?:Game|Login): (?:DB_SCOPE_[A-Z_]+|DEPENDENCY_MISSING|CONFIG_MISSING|GAME_START_EXCEPTION|LOGIN_START_EXCEPTION|MYSQL_ERROR_[0-9]+|MYSQL_CHILD_ERROR|NATIVE_MAP_SYNC|CONFIG_LOADED|SMAP_MISSING_[0-9]+|GRACEFUL_STOP_PASS|SERVER_OUTPUT_REDACTED))$'){return $Matches[1]}
+    if($Line -match '(CP03_START_FAIL [A-Z_]+ [A-Z0-9_]+|CP03_STOP_FAIL [A-Z0-9_]+|CP03_PHASE [A-Z_]+|CP03_START_READY|CP03_START_STOP_PASS|CP03_START_STOP_UNVERIFIED|GAME_GRACEFUL_STOP_CONFIRMED|GRACEFUL_STOP_[A-Z_]+|RUNTIME_DATABASE_PASS|STARTUP_PASS|(?:Game|Login) PID [0-9]+|(?:Game|Login): (?:DB_SCOPE_[A-Z_]+|DEPENDENCY_MISSING|CONFIG_MISSING|GAME_START_EXCEPTION|LOGIN_START_EXCEPTION|CP03_GAME_EXCEPTION_[A-Z0-9_]+|CP03_GAME_STAGE [A-Z_]+|MYSQL_ERROR_[0-9]+|MYSQL_CHILD_ERROR|NATIVE_MAP_SYNC|CONFIG_LOADED|SMAP_MISSING_[0-9]+|GRACEFUL_STOP_PASS|SERVER_OUTPUT_REDACTED))$'){return $Matches[1]}
     if($Line -match 'STARTUP_PASS Game 5816; Login 9959/9960\. Gameplay not verified\.$'){return 'STARTUP_PASS'}
     return '[redacted non-whitelisted log line]'
 }
@@ -112,7 +112,7 @@ try {
         $null=New-Item -ItemType Directory -Force -Path $to
         foreach($f in Get-ChildItem -LiteralPath $from -Recurse -File){
             $rel=$f.FullName.Substring($from.Length+1)
-            if($rel -eq 'MySqlHandler.dll'){continue}
+            if($rel -in @('MySqlHandler.dll','Albetros.Game.exe','Albetros.Login.exe')){continue}
             if($rel -notmatch '^(?:[^\\]+\.(?:dll|exe|cfg|xml|config)|(?:Map|Misc|Native5987Maps|NPCs)\\.+)$'){continue}
             if($f.Attributes -band [IO.FileAttributes]::ReparsePoint){Fail 'STAGE_REPARSE_POINT'}
             $dest=Join-Path $to $rel
@@ -198,6 +198,11 @@ class ScopeFixture {
     $fixtureResult=& $fixtureExe 2>&1
     if($LASTEXITCODE -ne 0 -or ($fixtureResult -join ' ') -notmatch 'SCOPE_FIXTURE_PASS 11'){Fail 'SCOPE_FIXTURE_FAILED'}
     $state.ScopeFixture='PASS:11'
+    $state.Step='WorldOverlayBuild'
+    $world=& (Join-Path $PSScriptRoot 'Build-Cp03WorldOverlay.ps1') -Session $session -Runtime $runtime -Build $build -Compiler $csc -Handler $handler
+    $state['GameSHA256']=$world.GameSHA256
+    $state['LoginSHA256']=$world.LoginSHA256
+    $state['SpellFixture']=$world.SpellFixture
     $state.Step='LauncherBuild'
     $names=@('Launcher.cs','IntegratedAlbetrosLifecycle.cs','OriginalBaseline.cs','NewGenerationProfile.cs','NewGenerationInstallation.cs','OriginalRepair.cs','BoundPort.cs','PrivateEndpoint.cs','BlockedInstallationPins.cs','Program.Native5987.cs')
     foreach($name in $names){Copy-Item -LiteralPath (Join-Path $original $name) -Destination (Join-Path $src $name) -Force}
@@ -209,16 +214,19 @@ class ScopeFixture {
     $t=Replace-One $t '205CEBAB875D712661D34B21041A90B183A2FD87BC64E796EE3CB612524222A6' (Hash (Join-Path $runtime "Game\$($env:COMPUTERNAME).cfg.xml"))
     if([regex]::Matches($t,'4D483035F7816D052B780C31537F2CBF327F3941AC86410C7FE7399BDD63F167').Count -ne 2){Fail 'HANDLER_PIN_COUNT_MISMATCH'}
     $t=$t.Replace('4D483035F7816D052B780C31537F2CBF327F3941AC86410C7FE7399BDD63F167',$state.HandlerSHA256)
+    if([regex]::Matches($t,'6510F9CF4A73A64B85A505B60210EC8B600B6E360D92740080EF6025993FF9DA').Count -ne 2){Fail 'GAME_PIN_COUNT_MISMATCH'}
+    $t=$t.Replace('6510F9CF4A73A64B85A505B60210EC8B600B6E360D92740080EF6025993FF9DA',$world.GameSHA256)
+    $t=Replace-One $t '3C1AB5D6192FC49971BBB206D68A32CCB528C18EC1D6D5A13751870BE9293DA2' $world.LoginSHA256
     $scopeHash=Hash (Join-Path $runtime 'Game\cp03-db-scope.cfg')
     Assert-Hash (Join-Path $runtime 'Login\cp03-db-scope.cfg') $scopeHash
     $t=Replace-One $t 'RequireHash(Path.Combine(dir,"config_"+Environment.MachineName+".cfg"),ConfigHash);' ('RequireHash(Path.Combine(dir,"cp03-db-scope.cfg"),"'+$scopeHash+'"); RequireHash(Path.Combine(dir,"config_"+Environment.MachineName+".cfg"),ConfigHash);')
     $t=Replace-One $t 'throw new InvalidOperationException("Target ports busy. Stop the previous launcher locally with Enter; no processes terminated.");' 'throw new InvalidOperationException("PORT_IN_USE");'
     $t=Replace-One $t 'if(!File.Exists(p)||FileHash(p)!=expected)throw new InvalidOperationException("Missing or unexpected file: "+p);' 'if(!File.Exists(p))throw new InvalidOperationException(p.EndsWith(".dll",StringComparison.OrdinalIgnoreCase)?"DEPENDENCY_MISSING":p.EndsWith(".exe",StringComparison.OrdinalIgnoreCase)?"SERVER_EXE_MISSING":"CONFIG_MISSING"); if(FileHash(p)!=expected)throw new InvalidOperationException("RUNTIME_PIN_MISMATCH");'
     $t=Replace-One $t 'Log(role+": "+e.Data.Replace(conn,"[redacted]").Replace(password,"[redacted]"));' 'Log(role+": "+Cp03ChildLine(role,e.Data));'
-    $t=Replace-One $t 'for(int i=0;i<120;i++){if(p.HasExited)throw new InvalidOperationException("Server exited before readiness");if(OwnedPorts(p,ports))return;Thread.Sleep(250);}throw new InvalidOperationException("Server listener readiness timeout");' 'for(int i=0;i<120;i++){if(System.Threading.Volatile.Read(ref Cp03ChildFailure)!=null)throw new InvalidOperationException(System.Threading.Volatile.Read(ref Cp03ChildFailure));if(p.HasExited)throw new InvalidOperationException(ports[0]==5816?"GAME_EXITED":"LOGIN_EXITED");if(OwnedPorts(p,ports))return;Thread.Sleep(250);}throw new InvalidOperationException("START_TIMEOUT");'
+    $t=Replace-One $t 'for(int i=0;i<120;i++){if(p.HasExited)throw new InvalidOperationException("Server exited before readiness");if(OwnedPorts(p,ports))return;Thread.Sleep(250);}throw new InvalidOperationException("Server listener readiness timeout");' 'for(int i=0;i<120;i++){if(System.Threading.Volatile.Read(ref Cp03ChildFailure)!=null)throw new InvalidOperationException(System.Threading.Volatile.Read(ref Cp03ChildFailure));if(p.HasExited)throw new InvalidOperationException(ports[0]==5816?"GAME_EXITED":"LOGIN_EXITED");if(OwnedPorts(p,ports)&&(ports[0]!=5816||System.Threading.Volatile.Read(ref Cp03WorldReady)==1))return;Thread.Sleep(250);}throw new InvalidOperationException("START_TIMEOUT");'
     Write-Text $p $t
     $p=Join-Path $src 'IntegratedAlbetrosLifecycle.cs';$t=[IO.File]::ReadAllText($p)
-    $t=Replace-One $t 'BindAddress=PrivateEndpoint.Resolve("169.254.68.168");' 'Cp03ChildFailure=null; Cp03Phase("PREFLIGHT"); BindAddress=PrivateEndpoint.Resolve("169.254.68.168");'
+    $t=Replace-One $t 'BindAddress=PrivateEndpoint.Resolve("169.254.68.168");' 'Cp03ChildFailure=null; System.Threading.Interlocked.Exchange(ref Cp03WorldReady,0); Cp03Phase("PREFLIGHT"); BindAddress=PrivateEndpoint.Resolve("169.254.68.168");'
     $t=Replace-One $t 'VerifyDatabase(password); VerifyFiles(); FreePorts();' 'Cp03Phase("DATABASE"); VerifyDatabase(password); VerifyFiles(); FreePorts();'
     $t=Replace-One $t 'var game=Launch("Game",password); AwaitPorts(game,5816);' 'Cp03Phase("GAME_START"); var game=Launch("Game",password); AwaitPorts(game,5816);'
     $t=Replace-One $t 'var login=Launch("Login",password); AwaitPorts(login,9959,9960);' 'Cp03Phase("LOGIN_START"); var login=Launch("Login",password); AwaitPorts(login,9959,9960);'
@@ -232,13 +240,18 @@ using System;
 using System.Text.RegularExpressions;
 using MySql.Data.MySqlClient;
 partial class Program {
-    static string Cp03ChildFailure;
+    static string Cp03ChildFailure; static int Cp03WorldReady;
     static string Cp03CurrentPhase="PREFLIGHT";
     static void Cp03Phase(string phase){Cp03CurrentPhase=phase;Log("CP03_PHASE "+phase);}
     static string Cp03ChildLine(string role,string line){
         var m=Regex.Match(line,@"\bDB_SCOPE_[A-Z_]+\b");
         string error=null;
         if(m.Success)error=m.Value;
+        else if(Regex.IsMatch(line,@"\ACP03_GAME_EXCEPTION_[A-Z0-9_]+\z"))error=line;
+        else if(Regex.IsMatch(line,@"\ACP03_GAME_STAGE [A-Z_]+\z")){
+            if(line=="CP03_GAME_STAGE WORLD_READY")System.Threading.Interlocked.Exchange(ref Cp03WorldReady,1);
+            return line;
+        }
         else if(line.Contains("FileNotFoundException")||line.Contains("FileLoadException")||line.Contains("BadImageFormatException"))error="DEPENDENCY_MISSING";
         else if(line.Contains("MySqlException"))error="MYSQL_CHILD_ERROR";
         else if(line.StartsWith("System.")&&line.Contains("Exception:"))error=role=="Game"?"GAME_START_EXCEPTION":"LOGIN_START_EXCEPTION";

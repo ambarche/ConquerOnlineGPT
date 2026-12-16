@@ -28,3 +28,5 @@ All paths relative to D:\CQ GPT\Albetros-Validation unless noted. Source invento
 - BenchmarkTool.dll was missing from prior review; staged from exact compiler pin. Runtime files stage PASS: 1094 data files, 8 configurations, 2 native map hashes; generated dedicated schema config with no credentials.
 - Existing launcher still targets original runtime and recovery DB; adapt to Candidate paths and dedicated schema/user. PORT-02 SQL seed safety UNVERIFIED; no import. Rights/runtime/dynamic binding remain UNVERIFIED.
 - Completeness of each package against exact cumulative source UNVERIFIED; listed directories are leads, not proof of integration.
+
+- CP03 v3: Build-Cp03WorldOverlay.ps1 verifies 195 original input pins and restores SPELLTABLE-01 SpellDatabase/Attack Handler plus WORLD-INTEGRATION-01 monster-loader method only; builds Game/Login with generated handler pin. Guard fixture 11/11 and spell fixture 18/18 PASS; live v3 UNVERIFIED.
