@@ -1,10 +1,9 @@
-NEXT ACTION: CP03: prepare clean dedicated test schema ce_cp03_native5987_test (42 tables/19 routines expected; review seed data, no existing account data), then adapt launcher to staged paths and dedicated identity; qualify Start/Stop.
+﻿NEXT ACTION: BLOCKED on owner local MySQL root credential and new dedicated runtime password; run tools/Invoke-Cp03StartStop.ps1 -Interactive, inspect CP03/result.json, then resolve supported Native5987 endpoint before Play.
 # Current state
-- Prior HEAD 48d5fd2; current checkpoint via git log -1. Assembly stage PASS: 195/195 existing input pins, generated Game receipt match, 60 assembly mappings, 18 direct non-framework refs.
-- Runtime file staging PASS: tools/Stage-Cp03RuntimeFiles.ps1 exit 0; 1094 data files, 8 configurations, 2 Native5987 map pins verified in existing Candidate/Game and Candidate/Login.
-- Isolated config uses ce_cp03_native5987_test, ce_cp03_local, 127.0.0.1 DB host and historical 169.254.68.168 game endpoint. Password placeholder only; no credentials copied.
-- Existing launcher still targets original Albetros source and recovery DB; must adapt path, identity, config pins and grants before starting. No server or launcher executed.
-- Existing PORT-02 Initialize-NewRealm.sql has 42 CREATE TABLE, 19 CREATE PROCEDURE, 46216 INSERT statements; seed safety and routine definers UNVERIFIED; no import or DB changes.
-- Existing MySQL listener 3306; game/login ports were free during read-only check. Prior rightsComplete=false; runtime/dynamic binding and deployment remain UNVERIFIED.
-- Old loader Defender read denied previously; EndpointConfiguration remains empty; exact native endpoint/launch args UNVERIFIED.
-- Packages 1-15 and 17 UNVERIFIED; 16 N/A; 18 parked. Original folders, active realm untouched. Desktop Commander reported 99% quota.
+- Prior HEAD 2de06d2; current checkpoint via git log -1. Existing assembly/runtime staging PASS (60 assemblies, 1094 data files, 8 configs, 2 native map pins).
+- tools/Invoke-Cp03StartStop.ps1 preparation PASS: pinned SQL has 42 CREATE TABLE, 19 CREATE PROCEDURE, 46216 seed statements in 23 approved non-account tables; no SQL executed.
+- Isolated Integrated Launcher variant compiled PASS; SHA256 B176C23F2ADAE03F04BE3B8456F0B5208C18448F54DBCA476606A53422C2B1D5. Original launcher unchanged; same StartServerPair/StopServerPair code with staged paths and dedicated identity.
+- Result: LauncherCandidate/CP03/result.json = BLOCKED, Build PASS, Schema NOT_CREATED, Start/Stop NOT_RUN, Play UNVERIFIED. Requires local MySQL root credential and new ce_cp03_local password (20-128 letters/digits/_/-).
+- Script refuses existing target schema/account and busy ports; no old credentials copied. SQL provisioning and runtime validation UNVERIFIED; no active realm changes.
+- Native endpoint pin empty; old launcher method not supplied beyond placeholder; no supported Login -> Twin City milestone yet.
+- Packages 1-15 and 17 UNVERIFIED; 16 N/A; 18 parked. Desktop Commander last reported 99% quota.
