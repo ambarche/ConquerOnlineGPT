@@ -1,0 +1,15 @@
+{
+  "Unit": "T29",
+  "Status": "PASS",
+  "Fixture": "NATIVE_INVENTORY_PERSISTENCE_PASS 30",
+  "Exit": 0,
+  "ProductionMatchedBranches": [
+    "!seen.Add(write.Item.UniqueID)",
+    "rows.Count > 40"
+  ],
+  "FixtureSource": "checkpoints/albetros/2026-12-04/NativeInventoryPersistenceFixture.cs",
+  "InjectedFailureLogs": "expected",
+  "FullProductionMethodMatch": "UNVERIFIED",
+  "SqlTouched": false,
+  "Client": "UNCHANGED"
+}
