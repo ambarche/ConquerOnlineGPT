@@ -1,0 +1,6 @@
+# T32 — source-extracted native monster observer fixture diagnosis
+- Current compiled source is D:\CQ GPT\Albetros-Validation\Native5987-CumulativeSourceReview-20261207\after\Objects\Player.cs in CP03/Combat5517-Portal5517/Game.rsp. Unlike original Player.cs, current HasNativeMonsterSpawn delegates to NativeMonsterSpawnEligible(mob), which checks additional gameplay/session guards.
+- New isolated test script CP03/Test-Cp03MonsterObserverCurrent.ps1 source-extracts both methods and creates a stub harness; no client/server/DB execution. Failed 1: earlier assumption that HasNativeMonsterSpawn directly contains map equality was wrong (T32_GUARD_CHANGED). Corrected extraction to include NativeMonsterSpawnEligible.
+- Failed 2: fixture C# compiler lacked System.Core.dll reference for HashSet. Corrected /reference:System.Core.dll.
+- Failed 3: remaining C# errors CS0103 undefined UsesNative5987Game and Exchanging in stub Player. Source differs by extra state gating. No production change; T46 will add realistic explicit stubs, recompile and verify, rather than bypass guards or claim PASS.
+- T32 BLOCKED at exact point: fixture class Player lacks bool UsesNative5987Game and bool Exchanging; source-extraction itself succeeds; no fixture result receipt exists. Live native visibility UNVERIFIED.
