@@ -1,5 +1,4 @@
 # QUEUE (each unit time-boxed to 10 minutes)
-0. T16 [P6] Port single ReadytoBeRevived deadline for guard worker into isolated Game overlay; DONE: compiler + source-extracted fixture PASS, originals untouched.
 1. T07 [P10] Trace private chat reply routing; DONE: sender/recipient field evidence and handler comparison recorded.
 2. T08 [P10] Run existing chat delivery fixture; DONE: receipt and first failing assertion recorded.
 3. T09 [P2] Trace keyboard movement dispatch; DONE: verified packet-to-handler mapping recorded.
