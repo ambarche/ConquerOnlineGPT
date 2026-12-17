@@ -1,0 +1,15 @@
+{
+  "Unit": "T30",
+  "Status": "PASS",
+  "Fixture": "PASS:9",
+  "ExtractedMethods": [
+    "Zf5517SpellMagicAttack",
+    "MagicDamage"
+  ],
+  "StagedSourceSHA256": "38AE3227D0DD065AD9A674818C5BA87A08EF2C54D0CCFD9B3CB8350030F74C1A",
+  "PercentSuccessStub": "percent>0 (deterministic hit/miss)",
+  "Covered": "encoded/flat/boss/level/phoenix/miss/minimum",
+  "MagicDefense": "UNVERIFIED",
+  "NativeClient": "UNCHANGED",
+  "SqlTouched": false
+}

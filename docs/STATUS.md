@@ -1,20 +1,21 @@
 # QUEUE (each unit time-boxed to 10 minutes)
-1. T30 [P4] Add source-extracted MagicDamage edge-case tests after 5517 spell-power mapping; DONE: compiler and 3+ assertions PASS or exact failing branch captured.
-2. T31 [P5] Review zf5517 monster MagicDefense source/schema availability and safe migration; DONE: exact non-guessed field map or BLOCKED with evidence.
-3. T32 [P6] Reproduce monster visibility/spawn observer fixture from accepted native source; DONE: one passing check or exact failure receipt.
-4. T33 [P7] Compare authenticated NPC option/state transitions with zf5517 script replies; DONE: source-only gameplay diff and one fixture acceptance recorded.
-5. T34 [P9] Compare native trade settlement rollback to zf5517 gameplay trade acceptance; DONE: one verified invariant/fixture gap recorded.
-6. T35 [P11] Test Guild.CanJoin requirements and leader kickout authority against zf5517; DONE: bounded source fixture PASS or exact failing branch.
-7. T36 [P8] Validate away reset on Native5987 walk/jump with T22 staged handler; DONE: source-extracted movement/away guard PASS or exact failure.
-8. T37 [P12] Test reciprocal marriage SQL atomicity using isolated fake transaction before native admission; DONE: source-derived test PASS or explicit unverified DB contract.
-9. T38 [P13] Compare zf5517 proficiency threshold and new-skill leveling boundaries to Albetros; DONE: one source-derived parity assertion or discrepancy.
-10. T39 [P14] Compare zf5517 event reward eligibility and server-only settlement scope; DONE: verified policy diff, no unsafe enablement.
-11. T40 [P15] Verify isolated DB SaveNativeSnapshot transaction readback via DPAPI user scope after T15; DONE: rollback-safe DB evidence or owner-only prerequisite marked.
-12. T41 [P6] Source-extract cumulative RespawnPublication remove/spawn and test observer eligibility; DONE: current-source fixture PASS or exact unsupported dependency recorded.
-13. T42 [P8] Confirm native 10010 portal reachability and portal route gating without client execution; DONE: exact active dispatch/protocol evidence or UNVERIFIED entry documented.
-14. T43 [P3] Validate current InventoryWrite capacity and duplicate guard with source-extracted method, not archived snapshot; DONE: current-source fixture PASS or precise extraction gap.
+1. T31 [P5] Review zf5517 monster MagicDefense source/schema availability and safe migration; DONE: exact non-guessed field map or BLOCKED with evidence.
+2. T32 [P6] Reproduce monster visibility/spawn observer fixture from accepted native source; DONE: one passing check or exact failure receipt.
+3. T33 [P7] Compare authenticated NPC option/state transitions with zf5517 script replies; DONE: source-only gameplay diff and one fixture acceptance recorded.
+4. T34 [P9] Compare native trade settlement rollback to zf5517 gameplay trade acceptance; DONE: one verified invariant/fixture gap recorded.
+5. T35 [P11] Test Guild.CanJoin requirements and leader kickout authority against zf5517; DONE: bounded source fixture PASS or exact failing branch.
+6. T36 [P8] Validate away reset on Native5987 walk/jump with T22 staged handler; DONE: source-extracted movement/away guard PASS or exact failure.
+7. T37 [P12] Test reciprocal marriage SQL atomicity using isolated fake transaction before native admission; DONE: source-derived test PASS or explicit unverified DB contract.
+8. T38 [P13] Compare zf5517 proficiency threshold and new-skill leveling boundaries to Albetros; DONE: one source-derived parity assertion or discrepancy.
+9. T39 [P14] Compare zf5517 event reward eligibility and server-only settlement scope; DONE: verified policy diff, no unsafe enablement.
+10. T40 [P15] Verify isolated DB SaveNativeSnapshot transaction readback via DPAPI user scope after T15; DONE: rollback-safe DB evidence or owner-only prerequisite marked.
+11. T41 [P6] Source-extract cumulative RespawnPublication remove/spawn and test observer eligibility; DONE: current-source fixture PASS or exact unsupported dependency recorded.
+12. T42 [P8] Confirm native 10010 portal reachability and portal route gating without client execution; DONE: exact active dispatch/protocol evidence or UNVERIFIED entry documented.
+13. T43 [P3] Validate current InventoryWrite capacity and duplicate guard with source-extracted method, not archived snapshot; DONE: current-source fixture PASS or precise extraction gap.
+14. T44 [P5] Reconcile zf5517 monster level magic boost and Albetros formula under verified mappings; DONE: source diff and bounded test target.
 15. T15 [OWNER ONLY] run once: powershell.exe -NoProfile -ExecutionPolicy Bypass -File "D:\CQ GPT\GIT-ConquerOnlineGPT\ConquerOnlineGPT\tools\Initialize-Cp03Local.ps1" ; DONE: DPAPI_CURRENT_USER_STORED receipt.
 # Current state
+- T30 DONE: extracted exact staged MagicDamage+zf spell power helper from cumulative Game source, offline fixture PASS 9/9 including encoded/flat, boss, level, phoenix, percent miss and min. Deterministic PercentSuccess stub; MagicDefense absent, T31 next. No client/DB/runtime mutation.
 - T29 DONE: production Database.ValidInventoryWrites duplicate UID branch and 40-capacity bound source-matched to archived offline fixture; rebuilt inventory test PASS 30/30, expected negative exception markers. No SQL writes; entire current method not source-matched, T43 queued. T30 magic next.
 - T28 DONE staged: invalid portal rejection eliminates fixed 1002 fallback, verified <=2 tile distance with session/alive/map admission; cumulative Game build PASS, 8/8 fixture PASS. Native portal dispatch runtime and full P8 UNVERIFIED; T42 queued. T29 inventory next.
 - T27 DONE: cumulative Monster.BroadcastToScreen respawn remove/spawn and Player observer deregistration traced; two retained offline fixtures fresh-built PASS:10 and PASS:20. Client view/world wiring UNVERIFIED; T41 cumulative source check queued.
