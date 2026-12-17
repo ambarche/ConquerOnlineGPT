@@ -6,3 +6,5 @@
 - Host alias not installed: public-address collision, listener exposure and executable HashMismatch remain unresolved.
 - DPAPI CurrentUser stores isolated DB password outside repo; no root password; same Windows user required. Cleanup removes credential file only.
 - Existing isolated schema/user guard and v4 game-account DPAPI unchanged; active realm and audit settings untouched.
+- Gameplay authority: when Albetros gameplay rules/formulas differ from original zf5517, port the verified zf5517 behavior server-side; do not alter the Native5987 client or wire protocol.
+- Client-protocol-only differences retain the Albetros/native compatibility implementation; classify each such exception explicitly in the relevant diff file, without importing zf5517 packet contracts.
