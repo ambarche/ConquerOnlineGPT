@@ -15,7 +15,7 @@ Albetros handlers are the base; compare original behavior; record source provena
 | 11 | Family / Guild | UNVERIFIED | T21 traced Guild.CanJoin, ApplyKickoutMember and GuildAttr.SetIdRank; offline ProgressGuildFixture compiled PASS:47 including Native5987 mutation gates; guild creation/live membership UNVERIFIED. |
 | 12 | Marriage / Tutor | UNVERIFIED | T23 Court/Marry/Spouse handlers found; reciprocal DB writes non-atomic by source, Tutor/Mentor subsystem not established; T37 isolated atomicity test pending, whole P12 UNVERIFIED. |
 | 13 | Professions / rankings / extras | UNVERIFIED | T24 prof progression paths and event rank sorting traced; prior ProgressGuildFixture PASS:47 covers arithmetic, global ranking not established; T38 zf5517 rule check pending, whole P13 UNVERIFIED. |
-| 14 | Events / tournaments | UNVERIFIED | Reuse event and FlameLit gate work. |
+| 14 | Events / tournaments | UNVERIFIED | T25 recompiled EventGatesFixture PASS:11 and FlameLitLegacyFixture PASS:14; automatic event settlement remains gated false, live rewards/tournament parity UNVERIFIED. |
 | 15 | Admin / Ops / persistence | UNVERIFIED | Reuse session lifecycle, DB, GM and security work. |
 | 16 | Client presentation | N/A | Original unmodified NewGeneration client; no alternate client development. |
 | 17 | Integrated Launcher | UNVERIFIED | Assembly + runtime-file staging PASS (60 assemblies, 1094 data files, 8 configs, 2 native map pins); CP03 v3 and v4 Build, Start and Stop PASS (2026-12-16 receipts); guard 11/11, spell 18/18. Native endpoint audit 6/6 PASS; 13 RSA blocks, private literal absent, original client HashMismatch. Compatible native pin absent. Play/full package UNVERIFIED. |

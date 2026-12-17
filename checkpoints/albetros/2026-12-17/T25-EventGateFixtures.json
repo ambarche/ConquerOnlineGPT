@@ -1,0 +1,14 @@
+{
+  "Unit": "T25",
+  "Status": "PASS",
+  "EventFixture": "EVENT_GATE_PASS 11",
+  "FlameLitFixture": "FLAMELIT_LEGACY_GATE_PASS 14",
+  "Compiler": "Roslyn csc /noconfig with System.dll/System.Core.dll/System.Data.dll",
+  "Sources": [
+    "D:\\CQ GPT\\Albetros-Validation\\Native5987-EventGates-20261204\\EventGatesFixture.cs",
+    "D:\\CQ GPT\\Albetros-Validation\\Native5987-FlameLitLegacyGate-20261204\\FlameLitLegacyFixture.cs"
+  ],
+  "AutomaticEventSettlementQualified": false,
+  "LiveEvent": "UNVERIFIED",
+  "NativeClient": "UNCHANGED"
+}
