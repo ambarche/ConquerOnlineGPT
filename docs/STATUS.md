@@ -1,20 +1,21 @@
 # QUEUE (each unit time-boxed to 10 minutes)
-1. T37 [P12] Test reciprocal marriage SQL atomicity using isolated fake transaction before native admission; DONE: source-derived test PASS or explicit unverified DB contract.
-2. T38 [P13] Compare zf5517 proficiency threshold and new-skill leveling boundaries to Albetros; DONE: one source-derived parity assertion or discrepancy.
-3. T39 [P14] Compare zf5517 event reward eligibility and server-only settlement scope; DONE: verified policy diff, no unsafe enablement.
-4. T40 [P15] Verify isolated DB SaveNativeSnapshot transaction readback via DPAPI user scope after T15; DONE: rollback-safe DB evidence or owner-only prerequisite marked.
-5. T41 [P6] Source-extract cumulative RespawnPublication remove/spawn and test observer eligibility; DONE: current-source fixture PASS or exact unsupported dependency recorded.
-6. T42 [P8] Confirm native 10010 portal reachability and portal route gating without client execution; DONE: exact active dispatch/protocol evidence or UNVERIFIED entry documented.
-7. T43 [P3] Validate current InventoryWrite capacity and duplicate guard with source-extracted method, not archived snapshot; DONE: current-source fixture PASS or precise extraction gap.
-8. T44 [P5] Reconcile zf5517 monster level magic boost and Albetros formula under verified mappings; DONE: source diff and bounded test target.
-9. T45 [P5] Stage existing monsterinfos.magic_def into Albetros MonsterInfo and loader without DDL; DONE: cumulative Game build and source-bound fixture PASS.
-10. T46 [P6] Complete isolated cumulative monster observer fixture stub for UsesNative5987Game/Exchanging and rerun; DONE: source-extracted 9/9 PASS or precise mismatch.
-11. T47 [P11] Stage zf5517 guild profession restriction bitmask rule in Albetros Guild.CanJoin; DONE: cumulative Game build + source-extracted fixture PASS.
-12. T48 [P9] Source-test balanced inventory exchange acceptance against zf5517 trade logic; DONE: capacity/ownership assertions PASS or first mismatch documented.
-13. T49 [P11] Confirm guild bitmask fix preserves zero-mask and level/rebirth restrictions in cumulative build; DONE: source-derived fixture PASS or regression evidence.
-14. T50 [P8] Test away + native jump cooldown and rejected translate without side effects; DONE: bounded state-machine fixture PASS or gap.
+1. T38 [P13] Compare zf5517 proficiency threshold and new-skill leveling boundaries to Albetros; DONE: one source-derived parity assertion or discrepancy.
+2. T39 [P14] Compare zf5517 event reward eligibility and server-only settlement scope; DONE: verified policy diff, no unsafe enablement.
+3. T40 [P15] Verify isolated DB SaveNativeSnapshot transaction readback via DPAPI user scope after T15; DONE: rollback-safe DB evidence or owner-only prerequisite marked.
+4. T41 [P6] Source-extract cumulative RespawnPublication remove/spawn and test observer eligibility; DONE: current-source fixture PASS or exact unsupported dependency recorded.
+5. T42 [P8] Confirm native 10010 portal reachability and portal route gating without client execution; DONE: exact active dispatch/protocol evidence or UNVERIFIED entry documented.
+6. T43 [P3] Validate current InventoryWrite capacity and duplicate guard with source-extracted method, not archived snapshot; DONE: current-source fixture PASS or precise extraction gap.
+7. T44 [P5] Reconcile zf5517 monster level magic boost and Albetros formula under verified mappings; DONE: source diff and bounded test target.
+8. T45 [P5] Stage existing monsterinfos.magic_def into Albetros MonsterInfo and loader without DDL; DONE: cumulative Game build and source-bound fixture PASS.
+9. T46 [P6] Complete isolated cumulative monster observer fixture stub for UsesNative5987Game/Exchanging and rerun; DONE: source-extracted 9/9 PASS or precise mismatch.
+10. T47 [P11] Stage zf5517 guild profession restriction bitmask rule in Albetros Guild.CanJoin; DONE: cumulative Game build + source-extracted fixture PASS.
+11. T48 [P9] Source-test balanced inventory exchange acceptance against zf5517 trade logic; DONE: capacity/ownership assertions PASS or first mismatch documented.
+12. T49 [P11] Confirm guild bitmask fix preserves zero-mask and level/rebirth restrictions in cumulative build; DONE: source-derived fixture PASS or regression evidence.
+13. T50 [P8] Test away + native jump cooldown and rejected translate without side effects; DONE: bounded state-machine fixture PASS or gap.
+14. T51 [P12] Stage safe reciprocal marriage DB transaction plan without real SQL, preserving source behavior; DONE: transaction fixture + rollback guarantee, or missing DB API recorded.
 15. T15 [OWNER ONLY] run once: powershell.exe -NoProfile -ExecutionPolicy Bypass -File "D:\CQ GPT\GIT-ConquerOnlineGPT\ConquerOnlineGPT\tools\Initialize-Cp03Local.ps1" ; DONE: DPAPI_CURRENT_USER_STORED receipt.
 # Current state
+- T37 DONE: source-verified Albetros marriage executes two sequential DB ModifyCharacter writes without transaction; fake second-write failure fixture PASS:4 reproduced half-married state. No DB touched, P12 still UNVERIFIED, T51 transactional fix queued. T38 proficiency next.
 - T36 DONE: exact T28 staged PacketHandler SHA256 64FA33702A5DEF444823F54EC1DBF297CF7228DFB804566FE61BE3EB59CCC4AF; seven walk/jump ResetAway call ordering/source-guard checks PASS. Movement rejection does not reset away; earlier T22 posture 8/8. Native live movement UNVERIFIED; T50 queued. T37 marriage atomicity next.
 - T35 DONE with real gameplay defect reproduced: Albetros Guild.CanJoin inverted zf5517 RequiredProfession mask. Source-extracted 8/8 fixture reproduced disallowed Trojan allowed and allowed Trojan denied, while level/rebirth and leader kickout gates passed. T47 staged fix queued; T36 movement/away next.
 - T34 DONE: zf5517 AcceptTrade requires both confirmations and validates offered items, both recipient capacities, money and CP before sequential transfer; Albetros retains same gameplay acceptance checks plus stronger atomic DB commit. Existing T20 25/25 fixture supports negative rollback; P9 live SQL/transport UNVERIFIED. T35 guild bitmask next.

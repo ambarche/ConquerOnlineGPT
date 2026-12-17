@@ -1,0 +1,5 @@
+# T37 — partial marriage persistence failure simulation
+- Albetros.Game/Packet/PacketHandler.cs InteractAction.Marry lines 1466–1493 publishes marriage announcement, sets user.Spouse, calls Database.ModifyCharacter(user.Spouse,"Spouse",user.UID), sends client Mate message, sets role.Spouse, calls Database.ModifyCharacter(role.Spouse,"Spouse",role.UID), then sends another Mate and fireworks. No transaction scope in this branch; two independent DB write calls.
+- Source check verifies order and distinct writes, then isolated C# fake-store fixture (no DB driver/connection) injects an exception on second write. PASS 4/4: two separate operations attempted, first spouse persisted, second still None, reciprocal pair inconsistent. The fixture demonstrates a credible failure mode, not that it occurred in a real SQL server.
+- T51 must ensure atomic reciprocal Spouse update with rollback and late outward broadcast. Original client StringAction.Mate packet offsets remain unchanged; live social/marriage script parity and tutor features UNVERIFIED.
+- T37 DONE: source-backed failure reproduction, no schema or game/client mutation.

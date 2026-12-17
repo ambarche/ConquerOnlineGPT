@@ -1,0 +1,11 @@
+{
+  "Unit": "T37",
+  "Status": "PASS:FAILURE_REPRODUCED",
+  "Fixture": "PASS:4",
+  "OriginalSourceSHA256": "920BC0689EC7315AAB36C75AC55868D571B7DEEE9A2E8EF631EA13207234D4B9",
+  "Observed": "two independent DB updates, no transaction in marriage branch",
+  "SimulatedFailure": "second spouse write fails, first persists",
+  "ActualDatabase": "NOT_TOUCHED",
+  "NativeClient": "UNCHANGED",
+  "Fix": "Not staged; transactional reciprocal update pending"
+}
