@@ -2,14 +2,14 @@
 1. T45 [P5] Stage existing monsterinfos.magic_def into Albetros MonsterInfo and loader without DDL; DONE: cumulative Game build and source-bound fixture PASS.
 2. T46 [P6] Complete isolated cumulative monster observer fixture stub for UsesNative5987Game/Exchanging and rerun; DONE: source-extracted 9/9 PASS or precise mismatch.
 3. T47 [P11] Stage zf5517 guild profession restriction bitmask rule in Albetros Guild.CanJoin; DONE: cumulative Game build + source-extracted fixture PASS.
-4. T51 [P12] Stage safe reciprocal marriage DB transaction plan without real SQL, preserving source behavior; DONE: transaction fixture + rollback guarantee, or missing DB API recorded.
-5. T52 [P13] Port zf5517 first-hit weapon proficiency EXP to Albetros NativeProfExp under current session guard; DONE: staged Game build and boundary fixture PASS.
-6. T53 [P14] Source-test settlement gate preserves guild-war incumbent on empty score or false qualification; DONE: source fixture PASS or exact gate mismatch.
-7. T54 [P15] Parse-check isolated credential-consuming runtime script and enforce noninteractive DPAPI branch; DONE: syntax and scope guards PASS without password.
-8. T55 [P6] Test cumulative monster revival map registration/persistence after guard fix; DONE: exact source fixture PASS or missing world runtime marked.
-9. T56 [P8] Identify Native5987 actual portal request opcode only from existing client traces or original qualified parser; DONE: evidence-based contract or [UNVERIFIED] with exact sources.
-10. T15 [OWNER ONLY] run once: powershell.exe -NoProfile -ExecutionPolicy Bypass -File "D:\CQ GPT\Albetros-Validation\SessionIntegration-20261209\LauncherCandidate\CP03\Initialize-Cp03Local.ps1" ; DONE: DPAPI_CURRENT_USER_STORED receipt.
+4. T52 [P13] Port zf5517 first-hit weapon proficiency EXP to Albetros NativeProfExp under current session guard; DONE: staged Game build and boundary fixture PASS.
+5. T53 [P14] Source-test settlement gate preserves guild-war incumbent on empty score or false qualification; DONE: source fixture PASS or exact gate mismatch.
+6. T54 [P15] Parse-check isolated credential-consuming runtime script and enforce noninteractive DPAPI branch; DONE: syntax and scope guards PASS without password.
+7. T55 [P6] Test cumulative monster revival map registration/persistence after guard fix; DONE: exact source fixture PASS or missing world runtime marked.
+8. T56 [P8] Identify Native5987 actual portal request opcode only from existing client traces or original qualified parser; DONE: evidence-based contract or [UNVERIFIED] with exact sources.
+9. T15 [OWNER ONLY] run once: powershell.exe -NoProfile -ExecutionPolicy Bypass -File "D:\CQ GPT\Albetros-Validation\SessionIntegration-20261209\LauncherCandidate\CP03\Initialize-Cp03Local.ps1" ; DONE: DPAPI_CURRENT_USER_STORED receipt.
 # Current state
+- T51 DONE as design-only: source DB currently performs two independent spouse writes; atomic ordered row-lock transaction plan recorded, fake rollback fixture PASS 10/10. DB implementation/SQL UNVERIFIED. docs/inventory/t51-marriage-transaction-plan.md.
 - T50 DONE bounded: extracted NativeJumpAllowed x86 fixture PASS 8/8, source ordering for rejected translate PASS, Away posture fixture PASS 8/8. Real client/time-wrap/map runtime UNVERIFIED. docs/inventory/t50-native-jump-and-away.md.
 - T49 DONE: cumulative Guild.CanJoin source exactly matches retained fixture; zero-mask, level/rebirth and profession bits PASS 8/8, live Native5987 UNVERIFIED. docs/inventory/t49-guild-regression.md.
 - T48 DONE bounded native transaction acceptance: original zf checks both inventories, item presence and funds; legacy Albetros acceptance omits rechecking capacity, native transaction fixture 25/25 PASS. Live SQL/packet UNVERIFIED. docs/inventory/t48-trade-accept-source-check.md.
