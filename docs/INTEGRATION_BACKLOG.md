@@ -12,7 +12,7 @@ Albetros handlers are the base; compare original behavior; record source provena
 | 8 | Maps / lifecycle | UNVERIFIED | T11 away posture difference confirmed, T12 source-verified legacy portal fallback bug and <=5 vs zf5517 <=2 trigger; T22/T28 fixtures pending, full P8 UNVERIFIED. |
 | 9 | Economy / trade / market | UNVERIFIED | T20 source-traced native TradeSequence.SettleNativeTrade and current ownership/atomic gates; offline TradeSettlementFixture PASS:25 including expected fault/rollback tests; native wire and real SQL settlement UNVERIFIED. |
 | 10 | Social / chat / team | UNVERIFIED | T07 zf5517 whisper reply route documented, native codec exception retained; T08 source-matched native chat codec fixture PASS:62, end-to-end chat reply UNVERIFIED; keyboard input pending. |
-| 11 | Family / Guild | UNVERIFIED | Reuse progress/guild and compare original behavior. |
+| 11 | Family / Guild | UNVERIFIED | T21 traced Guild.CanJoin, ApplyKickoutMember and GuildAttr.SetIdRank; offline ProgressGuildFixture compiled PASS:47 including Native5987 mutation gates; guild creation/live membership UNVERIFIED. |
 | 12 | Marriage / Tutor | UNVERIFIED | Inspect Albetros and compatible references. |
 | 13 | Professions / rankings / extras | UNVERIFIED | Inspect Albetros and compatible references. |
 | 14 | Events / tournaments | UNVERIFIED | Reuse event and FlameLit gate work. |

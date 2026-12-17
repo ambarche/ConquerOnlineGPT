@@ -1,0 +1,11 @@
+{
+  "Unit": "T21",
+  "Status": "PASS",
+  "Fixture": "NATIVE_PROGRESS_GUILD_PASS 47",
+  "Build": "Roslyn csc /noconfig with System.dll,System.Core.dll,System.Data.dll",
+  "FixtureSource": "D:\\CQ GPT\\Albetros-Validation\\Native5987-ProgressGuild-20261204\\ProgressGuildFixture.cs",
+  "SourceAdmissionGates": "PASS",
+  "LiveGuild": "UNVERIFIED",
+  "NativeClient": "UNCHANGED",
+  "DbMutation": false
+}
