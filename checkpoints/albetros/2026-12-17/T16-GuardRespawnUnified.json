@@ -1,0 +1,13 @@
+{
+    "Unit":  "T16",
+    "Status":  "PASS",
+    "SourceSHA256":  "F75BAD46D7C3D7C8411BAECFA4F8821D2E00468F112FD82CDA70AF4840C87EB1",
+    "StagedGameSHA256":  "A33D3A413938BE17C16A3BA0589F8CB69B62EC5C23B4CCBE4B1F59733C189E4B",
+    "CumulativeGame":  "BUILD_PASS",
+    "Warnings":  4,
+    "Fixture":  "PASS:4",
+    "GameplayRule":  "Both workers use the sole ReadytoBeRevived deadline",
+    "Client":  "UNCHANGED",
+    "RuntimePromotion":  "NOT_PERFORMED",
+    "Scope":  "P6 guard respawn schedule, not whole package"
+}

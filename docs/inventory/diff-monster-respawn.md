@@ -6,3 +6,5 @@
 - Compatibility/risk: Albetros revives existing entity; zf5517 refills generator slots when collection deficit exists, but the exact death-to-collection-removal path is not yet verified. This lifecycle is a gameplay rule, not a demonstrated Native5987 protocol difference; keep native spawn packet format.
 - T05 DONE: state transitions and exact paths captured. T06 must check ordinary vs guard timeout and death-to-active-registration with a source-based offline fixture before any change or package PASS.
 - T06: Source-extracted fixture against cumulative Threads/Monster.cs PASS 4/4; guard remains dead two seconds after its scheduled ReadytoBeRevived whereas ordinary monster revives. This is confirmed failing behavior, not package PASS; T16 staged fix is queued.
+
+- T16: pinned source overlay corrects guard worker to use ReadytoBeRevived without adding another interval. Cumulative Game build PASS, fixture 4/4 PASS, 4 preexisting compiler warnings. No active runtime promotion; other respawn and generator parity UNVERIFIED.
