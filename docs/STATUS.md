@@ -1,20 +1,21 @@
 # QUEUE (each unit time-boxed to 10 minutes)
-1. T35 [P11] Test Guild.CanJoin requirements and leader kickout authority against zf5517; DONE: bounded source fixture PASS or exact failing branch.
-2. T36 [P8] Validate away reset on Native5987 walk/jump with T22 staged handler; DONE: source-extracted movement/away guard PASS or exact failure.
-3. T37 [P12] Test reciprocal marriage SQL atomicity using isolated fake transaction before native admission; DONE: source-derived test PASS or explicit unverified DB contract.
-4. T38 [P13] Compare zf5517 proficiency threshold and new-skill leveling boundaries to Albetros; DONE: one source-derived parity assertion or discrepancy.
-5. T39 [P14] Compare zf5517 event reward eligibility and server-only settlement scope; DONE: verified policy diff, no unsafe enablement.
-6. T40 [P15] Verify isolated DB SaveNativeSnapshot transaction readback via DPAPI user scope after T15; DONE: rollback-safe DB evidence or owner-only prerequisite marked.
-7. T41 [P6] Source-extract cumulative RespawnPublication remove/spawn and test observer eligibility; DONE: current-source fixture PASS or exact unsupported dependency recorded.
-8. T42 [P8] Confirm native 10010 portal reachability and portal route gating without client execution; DONE: exact active dispatch/protocol evidence or UNVERIFIED entry documented.
-9. T43 [P3] Validate current InventoryWrite capacity and duplicate guard with source-extracted method, not archived snapshot; DONE: current-source fixture PASS or precise extraction gap.
-10. T44 [P5] Reconcile zf5517 monster level magic boost and Albetros formula under verified mappings; DONE: source diff and bounded test target.
-11. T45 [P5] Stage existing monsterinfos.magic_def into Albetros MonsterInfo and loader without DDL; DONE: cumulative Game build and source-bound fixture PASS.
-12. T46 [P6] Complete isolated cumulative monster observer fixture stub for UsesNative5987Game/Exchanging and rerun; DONE: source-extracted 9/9 PASS or precise mismatch.
-13. T47 [P11] Stage zf5517 guild profession restriction bitmask rule in Albetros Guild.CanJoin; DONE: cumulative Game build + source-extracted fixture PASS.
-14. T48 [P9] Source-test balanced inventory exchange acceptance against zf5517 trade logic; DONE: capacity/ownership assertions PASS or first mismatch documented.
+1. T36 [P8] Validate away reset on Native5987 walk/jump with T22 staged handler; DONE: source-extracted movement/away guard PASS or exact failure.
+2. T37 [P12] Test reciprocal marriage SQL atomicity using isolated fake transaction before native admission; DONE: source-derived test PASS or explicit unverified DB contract.
+3. T38 [P13] Compare zf5517 proficiency threshold and new-skill leveling boundaries to Albetros; DONE: one source-derived parity assertion or discrepancy.
+4. T39 [P14] Compare zf5517 event reward eligibility and server-only settlement scope; DONE: verified policy diff, no unsafe enablement.
+5. T40 [P15] Verify isolated DB SaveNativeSnapshot transaction readback via DPAPI user scope after T15; DONE: rollback-safe DB evidence or owner-only prerequisite marked.
+6. T41 [P6] Source-extract cumulative RespawnPublication remove/spawn and test observer eligibility; DONE: current-source fixture PASS or exact unsupported dependency recorded.
+7. T42 [P8] Confirm native 10010 portal reachability and portal route gating without client execution; DONE: exact active dispatch/protocol evidence or UNVERIFIED entry documented.
+8. T43 [P3] Validate current InventoryWrite capacity and duplicate guard with source-extracted method, not archived snapshot; DONE: current-source fixture PASS or precise extraction gap.
+9. T44 [P5] Reconcile zf5517 monster level magic boost and Albetros formula under verified mappings; DONE: source diff and bounded test target.
+10. T45 [P5] Stage existing monsterinfos.magic_def into Albetros MonsterInfo and loader without DDL; DONE: cumulative Game build and source-bound fixture PASS.
+11. T46 [P6] Complete isolated cumulative monster observer fixture stub for UsesNative5987Game/Exchanging and rerun; DONE: source-extracted 9/9 PASS or precise mismatch.
+12. T47 [P11] Stage zf5517 guild profession restriction bitmask rule in Albetros Guild.CanJoin; DONE: cumulative Game build + source-extracted fixture PASS.
+13. T48 [P9] Source-test balanced inventory exchange acceptance against zf5517 trade logic; DONE: capacity/ownership assertions PASS or first mismatch documented.
+14. T49 [P11] Confirm guild bitmask fix preserves zero-mask and level/rebirth restrictions in cumulative build; DONE: source-derived fixture PASS or regression evidence.
 15. T15 [OWNER ONLY] run once: powershell.exe -NoProfile -ExecutionPolicy Bypass -File "D:\CQ GPT\GIT-ConquerOnlineGPT\ConquerOnlineGPT\tools\Initialize-Cp03Local.ps1" ; DONE: DPAPI_CURRENT_USER_STORED receipt.
 # Current state
+- T35 DONE with real gameplay defect reproduced: Albetros Guild.CanJoin inverted zf5517 RequiredProfession mask. Source-extracted 8/8 fixture reproduced disallowed Trojan allowed and allowed Trojan denied, while level/rebirth and leader kickout gates passed. T47 staged fix queued; T36 movement/away next.
 - T34 DONE: zf5517 AcceptTrade requires both confirmations and validates offered items, both recipient capacities, money and CP before sequential transfer; Albetros retains same gameplay acceptance checks plus stronger atomic DB commit. Existing T20 25/25 fixture supports negative rollback; P9 live SQL/transport UNVERIFIED. T35 guild bitmask next.
 - T33 DONE: zf5517 NPC 2032 tracks NextActions and clears on selection; Albetros native uses offered-option set and authenticated NPC session. Source-only comparison and T19 NPC 32/32 fixture support replay prevention; full quest actions UNVERIFIED. T34 next.
 - T32 BLOCKED (unit-level, not project): current HasNativeMonsterSpawn now calls NativeMonsterSpawnEligible; source-extracted fixture compilation missing UsesNative5987Game and Exchanging in minimal Player stub after 3 diagnosed attempts. Exact checkpoint in docs/inventory/monster-observer-fixture-gap.md; T46 queued to complete stub, T33 NPC next.

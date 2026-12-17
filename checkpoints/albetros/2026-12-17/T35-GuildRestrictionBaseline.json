@@ -1,0 +1,10 @@
+{
+  "Unit": "T35",
+  "Status": "PASS:BUG_REPRODUCED",
+  "Fixture": "PASS:8",
+  "SourceSHA256": "5510F6FF80D0C2E15095AB3A57C7A10EA9B433B8AE6E71AE00B27BDE9DEF17E5",
+  "Failure": "RequiredProfession uses (mask & ~classBit)!=0, unlike zf forbidden class bit (mask & classBit)!=0",
+  "KickoutChecks": "PASS:3",
+  "NativeClient": "UNCHANGED",
+  "Stage": "BASELINE_ONLY"
+}
