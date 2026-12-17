@@ -1,0 +1,9 @@
+{
+    "Unit":  "T02",
+    "Status":  "STAGED",
+    "OriginalSHA256":  "97327FD668289E48E957A953BA6A7A85E10EC1BB0F95AD2C0F07AF4AF4ADE9C2",
+    "PatchedSHA256":  "D430E8842645FDC32141AA65CF9DCF4F424B888C2BD96E8869D0E800AE547361",
+    "Source":  "zfserver v2.5517/MsgServer/Structures/Battle System.cs lines 926-963",
+    "Rule":  "Physical melee level bracket only, original handler/wire unchanged; not promoted",
+    "Stage":  "D:\\CQ GPT\\Albetros-Validation\\SessionIntegration-20261209\\LauncherCandidate\\CP03\\Combat5517-LevelRule"
+}
