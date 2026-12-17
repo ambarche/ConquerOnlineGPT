@@ -1,0 +1,12 @@
+{
+  "Unit": "T36",
+  "Status": "PASS",
+  "SourceChecks": "PASS:7",
+  "SourceSHA256": "64FA33702A5DEF444823F54EC1DBF297CF7228DFB804566FE61BE3EB59CCC4AF",
+  "NativeJump": "Reset away after accepted translate only",
+  "NativeWalk": "Reset away after accepted translate only",
+  "Rejects": "no away reset",
+  "T22PostureFixture": "PASS:8 previously",
+  "Client": "UNCHANGED",
+  "LiveMovement": "UNVERIFIED"
+}
