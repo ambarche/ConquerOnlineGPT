@@ -1,4 +1,4 @@
-# QUEUE (each unit time-boxed to 10 minutes)
+﻿# QUEUE (each unit time-boxed to 10 minutes)
 1. T44 [P5] Reconcile zf5517 monster level magic boost and Albetros formula under verified mappings; DONE: source diff and bounded test target.
 2. T45 [P5] Stage existing monsterinfos.magic_def into Albetros MonsterInfo and loader without DDL; DONE: cumulative Game build and source-bound fixture PASS.
 3. T46 [P6] Complete isolated cumulative monster observer fixture stub for UsesNative5987Game/Exchanging and rerun; DONE: source-extracted 9/9 PASS or precise mismatch.
@@ -14,6 +14,8 @@
 13. T56 [P8] Identify Native5987 actual portal request opcode only from existing client traces or original qualified parser; DONE: evidence-based contract or [UNVERIFIED] with exact sources.
 14. T15 [OWNER ONLY] run once: powershell.exe -NoProfile -ExecutionPolicy Bypass -File "D:\CQ GPT\Albetros-Validation\SessionIntegration-20261209\LauncherCandidate\CP03\Initialize-Cp03Local.ps1" ; DONE: DPAPI_CURRENT_USER_STORED receipt.
 # Current state
+- Native5987 recovery: VC90 CRT/MFC x86 binding PASS (QueryActCtxW and three LoadLibrary results); additional read-only candidate duplicates original HashMismatch. No qualified executable; Play deferred to publisher provenance. Servers unchanged.
+- CP03 recovery: live STARTUP_PASS and WORLD_READY; Game 5816, Login 9959/9960. Native5987 trust FAIL; stop/restart UNVERIFIED. See docs/inventory/cp03-recovery-startup-20261217.md.
 - T43 DEFERRED (unit): current Database.ValidInventoryWrites depends on DB-owned InventoryWrite/Item type graph and safe row snapshots; no full production method extracted/compiled in T43. Reusing T29 archived 30/30 would overstate source parity. Exact resume: construct complete isolated typed harness for current Build-v3/WorldOverlay/Database.cs method and verify no SQL connection. P3 UNVERIFIED; T44 next.
 - T42 DONE: source proves Native5987 case10010 dispatch returns before legacy DataAction.ChangeMap; T28 legacy portal fix NOT native gameplay path. Protocol-only exception retained, actual native portal request remains UNVERIFIED. T56 exact native parser evidence queued; T43 inventory next.
 - T41 DONE: exact cumulative Monster.BroadcastToScreen(RespawnPublication) source extracted and 10/10 fixture PASS for remove/spawn/followup/observer/first-move. No live client or DB; T55 map-revival further test queued, P6 UNVERIFIED. T42 portal dispatch next.
@@ -44,21 +46,4 @@
 - T14 DONE: existing CP03 v3 SpellPowerFixture.exe rerun PASS 18/18, exit 0; source coverage of restore sentinel/SpellInformation parsing confirmed; missing monster MagicDamage/defense/critical assertions documented. T17 data crosswalk next.
 - T13 DONE: inventory transaction entrypoints and bounded duplicate-UID/capacity regression target documented in docs/inventory/inventory-transaction-entrypoints.md; T29 source-matched fixture queued.
 - T12 DONE: source-verified native command-teleport guard and legacy portal fallback/coordinate discrepancy (zf5517 distance <=2; Albetros <=5). Portal entry reachability for Native5987 UNVERIFIED. See docs/inventory/diff-teleport-5517.md; T28 queued.
-- Local repo D:\CQ GPT\GIT-ConquerOnlineGPT\ConquerOnlineGPT unexpectedly absent on authorized PC; checkpoints written directly to verified GitHub main; do not recreate or overwrite local files without inspecting their current location.
-- T11 DONE: verified zf5517 away off always STAND, Albetros preserves manual sit; Native5987 decode/ack unchanged. Recorded docs/inventory/diff-away-5517.md; T22 posture regression scheduled.
-- T07 DONE: Native5987 whisper and zf5517 private delivery trace documented (docs/inventory/diff-chat-reply.md); protocol-only encoding retained. T08 fixture next.
-- T08 DONE: exact cumulative Native5987 chat codec methods match retained fixture; C# compile and 62/62 offline checks PASS. Live whisper delivery and Reply UI remain UNVERIFIED; T09 movement dispatch next.
-- T09 DONE: original and native movement dispatch mapped in docs/inventory/diff-keyboard-movement.md; no client/protocol changes. T10 position persistence fixture next.
-- T10 DONE: real NativePositionFixture against x86 cumulative Game PASS 5/5 after synthetic MySqlArgument contract adapter; DB write/readback not exercised, remains UNVERIFIED. T11 away comparison next.
-- T16 DONE staged: cumulative Game build PASS (4 preexisting warnings), source-extracted guard/normal unified deadline fixture PASS:4. Compiled binary not promoted to accepted runtime; no client change. T07 next.
-- T06 DONE (failure reproduced): source-extracted monster worker fixture PASS 4/4 confirms guard adds extra delay after ReadytoBeRevived; gameplay guard timer FAIL, T16 next.
-- T05 DONE: kill -> ReadytoBeRevived -> Revive trace recorded; guard ticker adds extra delay to already scheduled deadline. zf5517 generator refill mapped, removal gate UNVERIFIED. T06 offline fixture next.
-- T04 DONE: zf5517 magic vs Albetros monster magic/defense comparison recorded, no protocol-only differences observed; next patch scope spell-power and MagicDefense crosswalk. T05 death/respawn next.
-- T03 DONE: cumulative staged Game compile PASS; source-extracted zf5517 physical level fixture 13/13 PASS. Four existing source warnings; no binary deployed. T04 magic/defense comparison next.
-- T02 DONE (staged, not promoted): zf5517 physical melee level brackets 3-5/6-10/11-20/>20 and attacker level cap 120; parser and stage PASS. T03 compile and fixture next.
-- T01 DONE: physical formula comparison in docs/inventory/diff-monster-damage.md; T02 next, Native5987 parity UNVERIFIED.
-- Play/P1 native authentication/P17 Play parked; v4 Start/Stop, schema and test account PASS.
-- Native Server.dat ports 0,9959,9960; original executable HashMismatch. Network alias proposal UNVERIFIED; no host network changes.
-- DPAPI setup and runtime reader parse PASS; actual credential storage and authentication UNVERIFIED.
-- Server queue independent of Play; no package promoted without passing evidence.
-- Queue refill: use backlog P2-P15; prioritize remaining P5/P6/P10/P2/P8 fixes, then P3/P4/P7/P9/P11-P15. Unit DONE is not package DONE. Owner-only tasks do not block offline units.
+- Full pre-compaction history: docs/archive/status-20261217-client-recovery.md.
