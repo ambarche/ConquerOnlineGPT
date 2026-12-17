@@ -14,7 +14,7 @@ Albetros handlers are the base; compare original behavior; record source provena
 | 10 | Social / chat / team | UNVERIFIED | T07 zf5517 whisper reply route documented, native codec exception retained; T08 source-matched native chat codec fixture PASS:62, end-to-end chat reply UNVERIFIED; keyboard input pending. |
 | 11 | Family / Guild | UNVERIFIED | T21 traced Guild.CanJoin, ApplyKickoutMember and GuildAttr.SetIdRank; offline ProgressGuildFixture compiled PASS:47 including Native5987 mutation gates; guild creation/live membership UNVERIFIED. |
 | 12 | Marriage / Tutor | UNVERIFIED | T23 Court/Marry/Spouse handlers found; reciprocal DB writes non-atomic by source, Tutor/Mentor subsystem not established; T37 isolated atomicity test pending, whole P12 UNVERIFIED. |
-| 13 | Professions / rankings / extras | UNVERIFIED | Inspect Albetros and compatible references. |
+| 13 | Professions / rankings / extras | UNVERIFIED | T24 prof progression paths and event rank sorting traced; prior ProgressGuildFixture PASS:47 covers arithmetic, global ranking not established; T38 zf5517 rule check pending, whole P13 UNVERIFIED. |
 | 14 | Events / tournaments | UNVERIFIED | Reuse event and FlameLit gate work. |
 | 15 | Admin / Ops / persistence | UNVERIFIED | Reuse session lifecycle, DB, GM and security work. |
 | 16 | Client presentation | N/A | Original unmodified NewGeneration client; no alternate client development. |
