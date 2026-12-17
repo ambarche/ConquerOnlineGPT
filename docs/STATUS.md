@@ -1,20 +1,20 @@
 # QUEUE (each unit time-boxed to 10 minutes)
-1. T43 [P3] Validate current InventoryWrite capacity and duplicate guard with source-extracted method, not archived snapshot; DONE: current-source fixture PASS or precise extraction gap.
-2. T44 [P5] Reconcile zf5517 monster level magic boost and Albetros formula under verified mappings; DONE: source diff and bounded test target.
-3. T45 [P5] Stage existing monsterinfos.magic_def into Albetros MonsterInfo and loader without DDL; DONE: cumulative Game build and source-bound fixture PASS.
-4. T46 [P6] Complete isolated cumulative monster observer fixture stub for UsesNative5987Game/Exchanging and rerun; DONE: source-extracted 9/9 PASS or precise mismatch.
-5. T47 [P11] Stage zf5517 guild profession restriction bitmask rule in Albetros Guild.CanJoin; DONE: cumulative Game build + source-extracted fixture PASS.
-6. T48 [P9] Source-test balanced inventory exchange acceptance against zf5517 trade logic; DONE: capacity/ownership assertions PASS or first mismatch documented.
-7. T49 [P11] Confirm guild bitmask fix preserves zero-mask and level/rebirth restrictions in cumulative build; DONE: source-derived fixture PASS or regression evidence.
-8. T50 [P8] Test away + native jump cooldown and rejected translate without side effects; DONE: bounded state-machine fixture PASS or gap.
-9. T51 [P12] Stage safe reciprocal marriage DB transaction plan without real SQL, preserving source behavior; DONE: transaction fixture + rollback guarantee, or missing DB API recorded.
-10. T52 [P13] Port zf5517 first-hit weapon proficiency EXP to Albetros NativeProfExp under current session guard; DONE: staged Game build and boundary fixture PASS.
-11. T53 [P14] Source-test settlement gate preserves guild-war incumbent on empty score or false qualification; DONE: source fixture PASS or exact gate mismatch.
-12. T54 [P15] Parse-check isolated credential-consuming runtime script and enforce noninteractive DPAPI branch; DONE: syntax and scope guards PASS without password.
-13. T55 [P6] Test cumulative monster revival map registration/persistence after guard fix; DONE: exact source fixture PASS or missing world runtime marked.
-14. T56 [P8] Identify Native5987 actual portal request opcode only from existing client traces or original qualified parser; DONE: evidence-based contract or [UNVERIFIED] with exact sources.
-15. T15 [OWNER ONLY] run once: powershell.exe -NoProfile -ExecutionPolicy Bypass -File "D:\CQ GPT\Albetros-Validation\SessionIntegration-20261209\LauncherCandidate\CP03\Initialize-Cp03Local.ps1" ; DONE: DPAPI_CURRENT_USER_STORED receipt.
+1. T44 [P5] Reconcile zf5517 monster level magic boost and Albetros formula under verified mappings; DONE: source diff and bounded test target.
+2. T45 [P5] Stage existing monsterinfos.magic_def into Albetros MonsterInfo and loader without DDL; DONE: cumulative Game build and source-bound fixture PASS.
+3. T46 [P6] Complete isolated cumulative monster observer fixture stub for UsesNative5987Game/Exchanging and rerun; DONE: source-extracted 9/9 PASS or precise mismatch.
+4. T47 [P11] Stage zf5517 guild profession restriction bitmask rule in Albetros Guild.CanJoin; DONE: cumulative Game build + source-extracted fixture PASS.
+5. T48 [P9] Source-test balanced inventory exchange acceptance against zf5517 trade logic; DONE: capacity/ownership assertions PASS or first mismatch documented.
+6. T49 [P11] Confirm guild bitmask fix preserves zero-mask and level/rebirth restrictions in cumulative build; DONE: source-derived fixture PASS or regression evidence.
+7. T50 [P8] Test away + native jump cooldown and rejected translate without side effects; DONE: bounded state-machine fixture PASS or gap.
+8. T51 [P12] Stage safe reciprocal marriage DB transaction plan without real SQL, preserving source behavior; DONE: transaction fixture + rollback guarantee, or missing DB API recorded.
+9. T52 [P13] Port zf5517 first-hit weapon proficiency EXP to Albetros NativeProfExp under current session guard; DONE: staged Game build and boundary fixture PASS.
+10. T53 [P14] Source-test settlement gate preserves guild-war incumbent on empty score or false qualification; DONE: source fixture PASS or exact gate mismatch.
+11. T54 [P15] Parse-check isolated credential-consuming runtime script and enforce noninteractive DPAPI branch; DONE: syntax and scope guards PASS without password.
+12. T55 [P6] Test cumulative monster revival map registration/persistence after guard fix; DONE: exact source fixture PASS or missing world runtime marked.
+13. T56 [P8] Identify Native5987 actual portal request opcode only from existing client traces or original qualified parser; DONE: evidence-based contract or [UNVERIFIED] with exact sources.
+14. T15 [OWNER ONLY] run once: powershell.exe -NoProfile -ExecutionPolicy Bypass -File "D:\CQ GPT\Albetros-Validation\SessionIntegration-20261209\LauncherCandidate\CP03\Initialize-Cp03Local.ps1" ; DONE: DPAPI_CURRENT_USER_STORED receipt.
 # Current state
+- T43 DEFERRED (unit): current Database.ValidInventoryWrites depends on DB-owned InventoryWrite/Item type graph and safe row snapshots; no full production method extracted/compiled in T43. Reusing T29 archived 30/30 would overstate source parity. Exact resume: construct complete isolated typed harness for current Build-v3/WorldOverlay/Database.cs method and verify no SQL connection. P3 UNVERIFIED; T44 next.
 - T42 DONE: source proves Native5987 case10010 dispatch returns before legacy DataAction.ChangeMap; T28 legacy portal fix NOT native gameplay path. Protocol-only exception retained, actual native portal request remains UNVERIFIED. T56 exact native parser evidence queued; T43 inventory next.
 - T41 DONE: exact cumulative Monster.BroadcastToScreen(RespawnPublication) source extracted and 10/10 fixture PASS for remove/spawn/followup/observer/first-move. No live client or DB; T55 map-revival further test queued, P6 UNVERIFIED. T42 portal dispatch next.
 - T40 DEFERRED TO LOCAL EXECUTION: isolated DB DPAPI CurrentUser credential absent (metadata-only preflight); no DB write/readback. Owner-only T15 command now points to existing verified local CP03 staged script, parse-check PASS (SHA256 03104DF5C09BA834B583F44BC2274E58337B401CB9A4468D4EDB9E6EFAC35728); T54 preflight queued. T41 current monster publication next.
