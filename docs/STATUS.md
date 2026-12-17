@@ -1,20 +1,21 @@
 # QUEUE (each unit time-boxed to 10 minutes)
-1. T13 [P3] Inspect inventory transaction entry points; DONE: one bounded regression target and existing fixture path recorded.
-2. T14 [P4] Inspect spell damage fixture coverage; DONE: one missing assertion or verified coverage recorded.
-3. T17 [P5] Map zf5517 monster magic spell power and defense into Albetros data types; DONE: source field crosswalk and bounded patch scope.
-4. T18 [P5] Stage magic rule overlay from verified T17 fields; DONE: compile and isolated source-derived fixture PASS.
-5. T19 [P7] Locate NPC dialog lifecycle and existing fixture; DONE: exact handler path and one failing branch captured.
-6. T20 [P9] Locate inventory/trade atomic transaction tests; DONE: one tested SQL-safe target and fixture path documented.
-7. T21 [P11] Locate guild membership lifecycle and fixtures; DONE: exact original handler and candidate regression captured.
-8. T22 [P8] Check source-based away state regression fixture; DONE: one verified failure or PASS receipt documented.
-9. T23 [P12] Map marriage/tutor source entry points and fixtures; DONE: one bounded regression target recorded.
-10. T24 [P13] Map professions and ranking original handlers; DONE: exact source paths and one fixture candidate recorded.
-11. T25 [P14] Locate event/tournament scheduling and FlameLit fixture; DONE: verified one event gate and test path.
-12. T26 [P15] Trace isolated recovery and session persistence checks; DONE: one source-verified fixture plan recorded.
-13. T27 [P6] Check dead-monster observer removal vs respawn registration; DONE: source check + one reproducible fixture receipt.
-14. T28 [P8] Fix verified portal fallback and map/coordinate guard in isolated overlay; DONE: safe rejection fixture + cumulative Game compile PASS.
+1. T14 [P4] Inspect spell damage fixture coverage; DONE: one missing assertion or verified coverage recorded.
+2. T17 [P5] Map zf5517 monster magic spell power and defense into Albetros data types; DONE: source field crosswalk and bounded patch scope.
+3. T18 [P5] Stage magic rule overlay from verified T17 fields; DONE: compile and isolated source-derived fixture PASS.
+4. T19 [P7] Locate NPC dialog lifecycle and existing fixture; DONE: exact handler path and one failing branch captured.
+5. T20 [P9] Locate inventory/trade atomic transaction tests; DONE: one tested SQL-safe target and fixture path documented.
+6. T21 [P11] Locate guild membership lifecycle and fixtures; DONE: exact original handler and candidate regression captured.
+7. T22 [P8] Check source-based away state regression fixture; DONE: one verified failure or PASS receipt documented.
+8. T23 [P12] Map marriage/tutor source entry points and fixtures; DONE: one bounded regression target recorded.
+9. T24 [P13] Map professions and ranking original handlers; DONE: exact source paths and one fixture candidate recorded.
+10. T25 [P14] Locate event/tournament scheduling and FlameLit fixture; DONE: verified one event gate and test path.
+11. T26 [P15] Trace isolated recovery and session persistence checks; DONE: one source-verified fixture plan recorded.
+12. T27 [P6] Check dead-monster observer removal vs respawn registration; DONE: source check + one reproducible fixture receipt.
+13. T28 [P8] Fix verified portal fallback and map/coordinate guard in isolated overlay; DONE: safe rejection fixture + cumulative Game compile PASS.
+14. T29 [P3] Compile source-matched NativeInventoryPersistenceFixture for duplicate item writes; DONE: 1 fixture receipt and no SQL writes.
 15. T15 [OWNER ONLY] run once: powershell.exe -NoProfile -ExecutionPolicy Bypass -File "D:\CQ GPT\GIT-ConquerOnlineGPT\ConquerOnlineGPT\tools\Initialize-Cp03Local.ps1" ; DONE: DPAPI_CURRENT_USER_STORED receipt.
 # Current state
+- T13 DONE: inventory transaction entrypoints and bounded duplicate-UID/capacity regression target documented in docs/inventory/inventory-transaction-entrypoints.md; T29 source-matched fixture queued.
 - T12 DONE: source-verified native command-teleport guard and legacy portal fallback/coordinate discrepancy (zf5517 distance <=2; Albetros <=5). Portal entry reachability for Native5987 UNVERIFIED. See docs/inventory/diff-teleport-5517.md; T28 queued.
 - Local repo D:\CQ GPT\GIT-ConquerOnlineGPT\ConquerOnlineGPT unexpectedly absent on authorized PC; checkpoints written directly to verified GitHub main; do not recreate or overwrite local files without inspecting their current location.
 - T11 DONE: verified zf5517 away off always STAND, Albetros preserves manual sit; Native5987 decode/ack unchanged. Recorded docs/inventory/diff-away-5517.md; T22 posture regression scheduled.
