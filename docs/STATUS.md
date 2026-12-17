@@ -1,10 +1,8 @@
 # QUEUE (each unit time-boxed to 10 minutes)
-1. T45 [P5] Stage existing monsterinfos.magic_def into Albetros MonsterInfo and loader without DDL; DONE: cumulative Game build and source-bound fixture PASS.
-2. T46 [P6] Complete isolated cumulative monster observer fixture stub for UsesNative5987Game/Exchanging and rerun; DONE: source-extracted 9/9 PASS or precise mismatch.
-3. T47 [P11] Stage zf5517 guild profession restriction bitmask rule in Albetros Guild.CanJoin; DONE: cumulative Game build + source-extracted fixture PASS.
-4. T56 [P8] Identify Native5987 actual portal request opcode only from existing client traces or original qualified parser; DONE: evidence-based contract or [UNVERIFIED] with exact sources.
-5. T15 [OWNER ONLY] run once: powershell.exe -NoProfile -ExecutionPolicy Bypass -File "D:\CQ GPT\Albetros-Validation\SessionIntegration-20261209\LauncherCandidate\CP03\Initialize-Cp03Local.ps1" ; DONE: DPAPI_CURRENT_USER_STORED receipt.
+1. T15 [OWNER ONLY] run once: powershell.exe -NoProfile -ExecutionPolicy Bypass -File "D:\CQ GPT\Albetros-Validation\SessionIntegration-20261209\LauncherCandidate\CP03\Initialize-Cp03Local.ps1" ; DONE: DPAPI_CURRENT_USER_STORED receipt.
 # Current state
+- T45/T46/T47 DONE evidence reconciled: MagicDefense cumulative build PASS + fixture 4/4; observer fixture fresh 9/9; guild restriction cumulative build PASS + fixture 8/8. No binaries promoted.
+- T56 evidence inventory DONE: native portal opcode/layout UNVERIFIED (no native portal trace/parser); zf5517 USE_PORTAL is not a native contract. docs/inventory/t56-native-portal-contract-evidence.md.
 - T55 DONE bounded: monster generation/respawn/map-search/observer source checks PASS 13/13, exact cumulative broadcast fixture PASS 10/10; external map worker and actual client persistence UNVERIFIED.
 - T54 DONE source preflight: initializer parse PASS, actual startup DPAPI reader is noninteractive with ACL/reparse/hex/CurrentUser guards, 10/10 source checks PASS; no credential read or mutation.
 - T53 DONE bounded guild-war guard: source shows early return preserves CurrentWinner with empty/unqualified score; x86 control-flow fixture PASS 8/8. No DB writes, actual event UNVERIFIED.
