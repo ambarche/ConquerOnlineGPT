@@ -1,0 +1,12 @@
+﻿PASS pinned_expired_accept
+PASS success_code_rejected_strict
+PASS bad_digest_code_rejected
+PASS revoked_code_rejected
+PASS not_signed_code_rejected
+PASS incorrect_hash_rejected
+PASS nested_executable_rejected
+PASS real_winverifytrust_reference_accept
+PASS real_winverifytrust_hashmismatch_rejected
+PASS manifest_hash_pinned_in_binary
+PASS entry_hash_in_manifest
+TRUST_GATE=11/11

@@ -1,6 +1,9 @@
 # QUEUE (each unit time-boxed to 10 minutes)
-1. T15 [OWNER ONLY] run once: powershell.exe -NoProfile -ExecutionPolicy Bypass -File "D:\CQ GPT\Albetros-Validation\SessionIntegration-20261209\LauncherCandidate\CP03\Initialize-Cp03Local.ps1" ; DONE: DPAPI_CURRENT_USER_STORED receipt.
+1. T43 [NEXT, NOT STARTED] Full typed isolated Database.ValidInventoryWrites harness; verified negative rollback and no SQL connection; save new checkpoint.
 # Current state
+- Native5987 FullPlay: 51,542 file SHA256 manifest 7B540348E7895E1A4375CEF1CE59E56008AE004B6F8C12DEDC45FCE99778C914; 7 approved overlays; source was isolated unpacked archive, original client untouched.
+- Launcher Build-v6-FullPlay x86 PASS SHA256 F6B457D64E78397544628788BFE8FBF9D636359ACDA27BA2FC4541F56A9170CD; trust gate 11/11 PASS; Verify files FAIL Assist.dll NotSigned 0x800B0100. Play NOT approved.
+- GUI PID 23148 launched by stored DPAPI (no password prompt): Game PID22372 WORLD_READY :5816, Login PID19728 :9959/:9960; loopback Check PASS, alias/proxy 0, no adapter, no Apply; endpoint UNVERIFIED.
 - T45/T46/T47 DONE evidence reconciled: MagicDefense cumulative build PASS + fixture 4/4; observer fixture fresh 9/9; guild restriction cumulative build PASS + fixture 8/8. No binaries promoted.
 - T56 evidence inventory DONE: native portal opcode/layout UNVERIFIED (no native portal trace/parser); zf5517 USE_PORTAL is not a native contract. docs/inventory/t56-native-portal-contract-evidence.md.
 - T55 DONE bounded: monster generation/respawn/map-search/observer source checks PASS 13/13, exact cumulative broadcast fixture PASS 10/10; external map worker and actual client persistence UNVERIFIED.
@@ -12,7 +15,7 @@
 - T49 DONE: cumulative Guild.CanJoin source exactly matches retained fixture; zero-mask, level/rebirth and profession bits PASS 8/8, live Native5987 UNVERIFIED. docs/inventory/t49-guild-regression.md.
 - T48 DONE bounded native transaction acceptance: original zf checks both inventories, item presence and funds; legacy Albetros acceptance omits rechecking capacity, native transaction fixture 25/25 PASS. Live SQL/packet UNVERIFIED. docs/inventory/t48-trade-accept-source-check.md.
 - T44 DONE source-bound: zf5517 CalcMagicPower -> CalcDamageUser2Monster uses level cap 120, delta 3/6/11/21 brackets and defense-order semantics unlike staged Albetros; 10/10 boundary fixture PASS; full magic parity UNVERIFIED. docs/inventory/t44-magic-level-source-diff.md.
-- Runtime observation after pin-stage: previous Game/Login PIDs and listeners absent during nonmutating check; cause UNVERIFIED, no stop/restart initiated.
+- Previous runtime observation: original Game/Login PIDs absent before this owner-approved fresh launch; cause UNVERIFIED. New process PIDs above are currently owned by Build-v6 launcher.
 - Native5987 pinned expiry-only gate DONE staged: reference WinVerifyTrust 0x800B0101, HashMismatch 0x80096010; 11/11 policy checks PASS, manifest pinned, x86 build PASS. Seven-file isolated stage only; Server.dat endpoint and Play UNVERIFIED; loopback script Check-only PASS.
 - Native5987 recovery: VC90 CRT/MFC x86 binding PASS (QueryActCtxW and three LoadLibrary results); additional read-only candidate duplicates original HashMismatch. No qualified executable; Play deferred to publisher provenance. Servers unchanged.
 - CP03 recovery: live STARTUP_PASS and WORLD_READY; Game 5816, Login 9959/9960. Native5987 trust FAIL; stop/restart UNVERIFIED. See docs/inventory/cp03-recovery-startup-20261217.md.

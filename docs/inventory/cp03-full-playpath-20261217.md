@@ -1,0 +1,16 @@
+# CP03 Native5987 FullPlay staged smoke receipt
+- Full copy: D:\CQ GPT\ClientCandidates\5987-FullPlayStage-20261217\Client; 51,542 files/51,542 SHA256 entries; no symlink or missing file in source-path set.
+- Seed: prior pre-extracted isolated 5987-Repair-Isolated-20261217 tree; primary D:\CQ GPT\conqer clients\-NewGeneration- was not accessed or mutated.
+- Overlay: Conquer.exe from verified ArchiveReference exact SHA256 79065DABFE9160D3BC472E6551DB43851E53277C07ABF019A69D061CD91CD223; Server.dat, version.dat and four repaired ini files.
+- SHA256 full manifest 7B540348E7895E1A4375CEF1CE59E56008AE004B6F8C12DEDC45FCE99778C914. Stored locally alongside full copy and mirrored to promoted build (not uploaded as proprietary asset inventory).
+- VC90 CRT/MFC binding was previously proven by x86 QueryActCtxW and LoadLibrary; not recopied from Windows WinSxS.
+- Source-v6-FullPlay-20261217 derived from Source-v5-Pinned5987; endpoint file Server.dat byte-pinned but binary endpoint mapping UNVERIFIED.
+- Build-v6-FullPlay-20261217 launcher SHA256 F6B457D64E78397544628788BFE8FBF9D636359ACDA27BA2FC4541F56A9170CD, x86 compile 0 errors.
+- Rollback Build-v5-Recovery intact SHA256 79A63BC384AF2AD72588A6BBCE13FECE3B116BDE9F74DE9545494BC0141A839A.
+- V6 compiled WinVerifyTrust gate reflection tests PASS 11/11, including genuine pinned expired certificate vs original digest mismatch negative and full manifest hash.
+- V6 --check FAIL: Original executable trust check failed: Assist.dll (0x800B0100 TRUST_E_NOSIGNATURE). Other unapproved startup hooks also exist; Play remains gated. No Conquer.exe executed.
+- New launcher opens PID23148 window Classic Evolution | New Generation 5987; noninteractive --cp03-start-stored uses preexisting DPAPI credential, no password read or logged.
+- Owned runtime STARTUP_PASS and WORLD_READY: Game PID22372 listens 169.254.68.168:5816; Login PID19728 listens 169.254.68.168:9959 and :9960.
+- Prepare-Native5987Loopback.ps1 -Action Check PASS exit0: alias count0, portproxy none, network unchanged; no dedicated Microsoft KM-TEST loopback adapter detected.
+- Apply and Cleanup NOT executed. No active database/schema modifications, no game client execution, no other process restarts. Owner Play testing awaits dependency qualification and endpoint evidence.
+- T44-T56 verified earlier; T43 is next, not started in this client session.
