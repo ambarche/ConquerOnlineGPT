@@ -1,20 +1,20 @@
 # QUEUE (each unit time-boxed to 10 minutes)
-1. T01 [P5] Compare Albetros PlayerToMonster physical damage with zf5517 equivalent; DONE: docs/inventory/diff-monster-damage.md records exact paths, formula differences and compatibility gaps.
-2. T02 [P5] Select one verified physical damage discrepancy; DONE: bounded source patch plus provenance, or BLOCKED with missing evidence.
-3. T03 [P5] Compile T02 and run physical damage fixture; DONE: build and fixture receipt PASS, or exact failing step recorded.
-4. T04 [P5] Compare magic damage and defense branches; DONE: formula comparison and next patch scope recorded.
-5. T05 [P6] Trace monster death to respawn scheduling; DONE: exact handlers and state transitions recorded.
-6. T06 [P6] Run existing death/respawn fixture against current source; DONE: receipt and first failing assertion recorded.
-7. T07 [P10] Trace private chat reply routing; DONE: sender/recipient field evidence and handler comparison recorded.
-8. T08 [P10] Run existing chat delivery fixture; DONE: receipt and first failing assertion recorded.
-9. T09 [P2] Trace keyboard movement dispatch; DONE: verified packet-to-handler mapping recorded.
-10. T10 [P2] Run position persistence fixture; DONE: receipt and first failing assertion recorded.
-11. T11 [P8] Compare away state transitions; DONE: source paths and verified transition differences recorded.
-12. T12 [P8] Trace teleport map/coordinate validation; DONE: first failing branch or verified fixture receipt recorded.
-13. T13 [P3] Inspect inventory transaction entry points; DONE: one bounded regression target and existing fixture path recorded.
-14. T14 [P4] Inspect spell damage fixture coverage; DONE: one missing assertion or verified coverage recorded.
-15. T15 [OWNER ONLY] run once: powershell.exe -NoProfile -ExecutionPolicy Bypass -File "D:\CQ GPT\GIT-ConquerOnlineGPT\ConquerOnlineGPT\tools\Initialize-Cp03Local.ps1" ; DONE: DPAPI_CURRENT_USER_STORED receipt.
+1. T02 [P5] Select one verified physical damage discrepancy; DONE: bounded source patch plus provenance, or BLOCKED with missing evidence.
+2. T03 [P5] Compile T02 and run physical damage fixture; DONE: build and fixture receipt PASS, or exact failing step recorded.
+3. T04 [P5] Compare magic damage and defense branches; DONE: formula comparison and next patch scope recorded.
+4. T05 [P6] Trace monster death to respawn scheduling; DONE: exact handlers and state transitions recorded.
+5. T06 [P6] Run existing death/respawn fixture against current source; DONE: receipt and first failing assertion recorded.
+6. T07 [P10] Trace private chat reply routing; DONE: sender/recipient field evidence and handler comparison recorded.
+7. T08 [P10] Run existing chat delivery fixture; DONE: receipt and first failing assertion recorded.
+8. T09 [P2] Trace keyboard movement dispatch; DONE: verified packet-to-handler mapping recorded.
+9. T10 [P2] Run position persistence fixture; DONE: receipt and first failing assertion recorded.
+10. T11 [P8] Compare away state transitions; DONE: source paths and verified transition differences recorded.
+11. T12 [P8] Trace teleport map/coordinate validation; DONE: first failing branch or verified fixture receipt recorded.
+12. T13 [P3] Inspect inventory transaction entry points; DONE: one bounded regression target and existing fixture path recorded.
+13. T14 [P4] Inspect spell damage fixture coverage; DONE: one missing assertion or verified coverage recorded.
+14. T15 [OWNER ONLY] run once: powershell.exe -NoProfile -ExecutionPolicy Bypass -File "D:\CQ GPT\GIT-ConquerOnlineGPT\ConquerOnlineGPT\tools\Initialize-Cp03Local.ps1" ; DONE: DPAPI_CURRENT_USER_STORED receipt.
 # Current state
+- T01 DONE: physical formula comparison in docs/inventory/diff-monster-damage.md; T02 next, Native5987 parity UNVERIFIED.
 - Play/P1 native authentication/P17 Play parked; v4 Start/Stop, schema and test account PASS.
 - Native Server.dat ports 0,9959,9960; original executable HashMismatch. Network alias proposal UNVERIFIED; no host network changes.
 - DPAPI setup and runtime reader parse PASS; actual credential storage and authentication UNVERIFIED.

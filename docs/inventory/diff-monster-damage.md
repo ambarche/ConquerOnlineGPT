@@ -1,0 +1,7 @@
+# T01 — physical monster damage comparison
+Albetros: D:\CQ GPT\Albetros1.1 source\Albetros.Game\Calculations\Attack\PlayerToMonster.cs, MeleeDamage; identical SHA256 97327FD668289E48E957A953BA6A7A85E10EC1BB0F95AD2C0F07AF4AF4ADE9C2 in ManagedLegacyIntegration-Checkpoint02-20261206 source.
+zf5517: D:\CQ GPT\OpenConquerEmulator5517-Evaluation\zfserver v2.5517\MsgServer\Structures\Battle System.cs, CalcAttackPower lines 445–575 and CalcDamageUser2Monster lines 939–963.
+- Albetros rolls uniform attack, applies Dragon/status percentages, exclusive nonboss multipliers 9.9/4.5/1.9, boss x2; level delta >3 uses x1.5 through 5 then 1+0.7*delta/5. Subtracts defense before spell multiplier; floor 1.
+- zf5517 rolls from two half-ranges; status power is additive or encoded percentage; Oblivion x2, Fatal Strike/Superman status-driven, guard reduction; spell power before defense. Level capped at 120; green-name gate; delta 3–5 x1.5, 6–10 x2, 11–20 x2.5, >20 x3; then defense, CutTrail, weapon adjustment and minimum adjustment.
+- Concrete boundary difference: delta=3 excluded in Albetros but eligible in zf5517 subject to green-name gate. Exact Native5987 parity, status encoding, minimum and weapon adjustment remain UNVERIFIED. Do not transplant entire 5517 formula without evidence.
+- T01 DONE: source comparison recorded; no gameplay change or build required for this documentation unit.
