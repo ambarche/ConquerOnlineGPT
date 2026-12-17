@@ -1,0 +1,16 @@
+{
+  "Unit": "T20",
+  "Status": "PASS",
+  "Fixture": "ATOMIC_TRADE_SETTLEMENT_PASS 25",
+  "ProcessExit": 0,
+  "CompilerReferences": [
+    "System.dll",
+    "System.Core.dll",
+    "System.Data.dll"
+  ],
+  "FixturePath": "checkpoints/albetros/2026-12-04/TradeSettlementFixture.cs",
+  "ExpectedInjectedFailureMarkers": "TRADE_SETTLEMENT_FAIL InvalidOperationException",
+  "ActualRealmSql": "NOT_TOUCHED",
+  "NativeClient": "UNCHANGED",
+  "LiveTrade": "UNVERIFIED"
+}
