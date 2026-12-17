@@ -1,19 +1,21 @@
 # QUEUE (each unit time-boxed to 10 minutes)
-1. T08 [P10] Run existing chat delivery fixture; DONE: receipt and first failing assertion recorded.
-2. T09 [P2] Trace keyboard movement dispatch; DONE: verified packet-to-handler mapping recorded.
-3. T10 [P2] Run position persistence fixture; DONE: receipt and first failing assertion recorded.
-4. T11 [P8] Compare away state transitions; DONE: source paths and verified transition differences recorded.
-5. T12 [P8] Trace teleport map/coordinate validation; DONE: first failing branch or verified fixture receipt recorded.
-6. T13 [P3] Inspect inventory transaction entry points; DONE: one bounded regression target and existing fixture path recorded.
-7. T14 [P4] Inspect spell damage fixture coverage; DONE: one missing assertion or verified coverage recorded.
-8. T17 [P5] Map zf5517 monster magic spell power and defense into Albetros data types; DONE: source field crosswalk and bounded patch scope.
-9. T18 [P5] Stage magic rule overlay from verified T17 fields; DONE: compile and isolated source-derived fixture PASS.
-10. T19 [P7] Locate NPC dialog lifecycle and existing fixture; DONE: exact handler path and one failing branch captured.
-11. T20 [P9] Locate inventory/trade atomic transaction tests; DONE: one tested SQL-safe target and fixture path documented.
-12. T21 [P11] Locate guild membership lifecycle and fixtures; DONE: exact original handler and candidate regression captured.
-13. T22 [P8] Check source-based away state regression fixture; DONE: one verified failure or PASS receipt documented.
-14. T15 [OWNER ONLY] run once: powershell.exe -NoProfile -ExecutionPolicy Bypass -File "D:\CQ GPT\GIT-ConquerOnlineGPT\ConquerOnlineGPT\tools\Initialize-Cp03Local.ps1" ; DONE: DPAPI_CURRENT_USER_STORED receipt.
+1. T09 [P2] Trace keyboard movement dispatch; DONE: verified packet-to-handler mapping recorded.
+2. T10 [P2] Run position persistence fixture; DONE: receipt and first failing assertion recorded.
+3. T11 [P8] Compare away state transitions; DONE: source paths and verified transition differences recorded.
+4. T12 [P8] Trace teleport map/coordinate validation; DONE: first failing branch or verified fixture receipt recorded.
+5. T13 [P3] Inspect inventory transaction entry points; DONE: one bounded regression target and existing fixture path recorded.
+6. T14 [P4] Inspect spell damage fixture coverage; DONE: one missing assertion or verified coverage recorded.
+7. T17 [P5] Map zf5517 monster magic spell power and defense into Albetros data types; DONE: source field crosswalk and bounded patch scope.
+8. T18 [P5] Stage magic rule overlay from verified T17 fields; DONE: compile and isolated source-derived fixture PASS.
+9. T19 [P7] Locate NPC dialog lifecycle and existing fixture; DONE: exact handler path and one failing branch captured.
+10. T20 [P9] Locate inventory/trade atomic transaction tests; DONE: one tested SQL-safe target and fixture path documented.
+11. T21 [P11] Locate guild membership lifecycle and fixtures; DONE: exact original handler and candidate regression captured.
+12. T22 [P8] Check source-based away state regression fixture; DONE: one verified failure or PASS receipt documented.
+13. T23 [P12] Map marriage/tutor source entry points and fixtures; DONE: one bounded regression target recorded.
+14. T24 [P13] Map professions and ranking original handlers; DONE: exact source paths and one fixture candidate recorded.
+15. T15 [OWNER ONLY] run once: powershell.exe -NoProfile -ExecutionPolicy Bypass -File "D:\CQ GPT\GIT-ConquerOnlineGPT\ConquerOnlineGPT\tools\Initialize-Cp03Local.ps1" ; DONE: DPAPI_CURRENT_USER_STORED receipt.
 - T07 DONE: Native5987 whisper and zf5517 private delivery trace documented (docs/inventory/diff-chat-reply.md); protocol-only encoding retained. T08 fixture next.
+- T08 DONE: exact cumulative Native5987 chat codec methods match retained fixture; C# compile and 62/62 offline checks PASS. Live whisper delivery and Reply UI remain UNVERIFIED; T09 movement dispatch next.
 # Current state
 - T16 DONE staged: cumulative Game build PASS (4 preexisting warnings), source-extracted guard/normal unified deadline fixture PASS:4. Compiled binary not promoted to accepted runtime; no client change. T07 next.
 - T06 DONE (failure reproduced): source-extracted monster worker fixture PASS 4/4 confirms guard adds extra delay after ReadytoBeRevived; gameplay guard timer FAIL, T16 next.

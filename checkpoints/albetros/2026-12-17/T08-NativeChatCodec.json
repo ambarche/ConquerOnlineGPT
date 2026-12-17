@@ -1,0 +1,14 @@
+{
+    "Unit":  "T08",
+    "Status":  "PASS",
+    "Checks":  62,
+    "SourceSHA256":  "EF8EB1327CAE640569E2BFF883B66DBEE2679A9BFEC0336E0BEB5BA6505F9CDD",
+    "VerifiedMethods":  [
+                            "TryReadChatStrings",
+                            "TryDecodeNativeGameplayChat",
+                            "EncodeNativeGameplayChat"
+                        ],
+    "Scope":  "Native5987 chat wire codec only, not end-to-end 5517 whisper gameplay",
+    "NetworkContact":  false,
+    "Client":  "UNCHANGED"
+}
