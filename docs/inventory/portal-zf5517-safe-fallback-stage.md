@@ -1,0 +1,7 @@
+# T28 — 5517 portal rule and safe failure handling staged
+- Cumulative source pinned to CP03/Combat5517-Away5517/PacketHandler.cs SHA256 5B840FCCD1EF2853A116943675BBF23E388F112112C505721FC1BABEFACC8ECD. Game.rsp reused T22 stage, so no existing away or other game overlay was dropped.
+- Legacy DataAction.ChangeMap case previously allowed portal activation within distance <=5, cleared Failed before checking successful tile admission, and redirected invalid or unknown portals to fixed Twin City (1002, 400,400), plus potential null Map dereference in error logging.
+- Staged rule checks session-owned, logged-in and alive player, nonnull map, Chebyshev distance <=2 (zf5517 original), qualified portal lookup and valid mapped destination tile before ChangeMap. On failed lookup/invalid destination logs fixed PORTAL_REQUEST_REJECTED without arbitrary fallback or client coordinates. No Native5987 frame decoding/opcode modifications.
+- Source-extracted IsQualifiedPortalRequest fixture tested eight conditions: self tile, range=2, reject range=3, null player/map, stale ownership, dead, unfinished login. Fixture PASS:8. Full cumulative Game compile PASS with 4 pre-existing warnings. Game SHA256 5655F62DB5A0A662A5543F70B67494778977BD0A41858CE2D151BD1962C1E098.
+- LIMIT: Native5987 10010 dispatch reachability to this older DataAction.ChangeMap is UNVERIFIED; stage is not promoted to accepted runtime. T42 will resolve exact reachability, not assume a 5517 packet shape.
+- T28 DONE staged only; no active DB, client or launcher change.

@@ -1,0 +1,13 @@
+{
+  "Unit": "T28",
+  "Status": "PASS",
+  "Scope": "zf5517 portal distance/invalid destination safety with Native5987 protocol untouched",
+  "CumulativeGameBuild": "PASS",
+  "Warnings": 4,
+  "Fixture": "PASS:8",
+  "GameSHA256": "5655F62DB5A0A662A5543F70B67494778977BD0A41858CE2D151BD1962C1E098",
+  "StagedSourceSHA256": "64FA33702A5DEF444823F54EC1DBF297CF7228DFB804566FE61BE3EB59CCC4AF",
+  "NativePortalsRuntime": "UNVERIFIED",
+  "RuntimePromotion": "NOT_PERFORMED",
+  "NativeClient": "UNCHANGED"
+}
