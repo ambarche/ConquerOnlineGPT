@@ -5,7 +5,7 @@ Albetros handlers are the base; compare original behavior; record source provena
 | 1 | Login / World | UNVERIFIED | Character schema migration and backup PASS (CP03-CharacterSchemaAcceptance.json); v4 local DPAPI account/isolated Login and Launcher build PASS, 14 offline checks PASS; audit unchanged; cp03test live provisioning PASS (CP03-V4AccountAcceptance.json); v4 Start/Stop PASS (CP03-V4RuntimeAcceptance.json); native endpoint and authentication UNVERIFIED. |
 | 2 | Character / movement | UNVERIFIED | T09 keyboard/walk dispatch traced, T10 cumulative x86 Game offline PositionMatches fixture PASS:5; SQL position save/reload UNVERIFIED, further persistence testing pending. |
 | 3 | Items / inventory / equipment | UNVERIFIED | T13 entrypoint review mapped atomic inventory, ground escrow and replay protection; existing NativeInventoryPersistenceFixture.cs identified; T29 test queued, full P3 UNVERIFIED. |
-| 4 | Skills / buffs | UNVERIFIED | Reuse Albetros handlers and spell-table evidence. |
+| 4 | Skills / buffs | UNVERIFIED | T14 existing CP03 SpellPowerFixture rerun PASS:18; restore/power boundaries checked, monster MagicDamage/defense not covered; T17/T18/T30 planned; P4 UNVERIFIED. |
 | 5 | Combat / PK / death | UNVERIFIED | zf5517 physical melee level brackets staged; cumulative Game compile and 13/13 fixture PASS (T02/T03); full monster damage/status/boss and P5 remain UNVERIFIED. |
 | 6 | Monsters / spawn / drops | UNVERIFIED | T05 trace, T06 guard double-delay reproduced; T16 cumulative Game build and fixed guard-deadline fixture PASS:4, staged only; full P6 UNVERIFIED. |
 | 7 | NPC / quests / services | UNVERIFIED | Reuse NPC dialog, recipes, transactions, travel and quest helpers. |

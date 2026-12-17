@@ -1,0 +1,10 @@
+{
+  "Unit": "T14",
+  "Status": "PASS",
+  "Check": "SPELL_POWER_FIXTURE_PASS 18",
+  "ProcessExit": 0,
+  "ExecutedArtifact": "D:\\CQ GPT\\Albetros-Validation\\SessionIntegration-20261209\\LauncherCandidate\\CP03\\Build-v3\\WorldOverlay\\SpellPowerFixture.exe",
+  "Scope": "SpellInformation power/restore only",
+  "MonsterMagicDamage": "UNVERIFIED",
+  "Client": "UNCHANGED"
+}
