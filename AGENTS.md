@@ -25,7 +25,7 @@ This file supersedes every earlier directive and chat message.
 6. Fix monster damage, kill/respawn, chat reply, keyboard input, away and partial teleport as whole subsystems; then backlog packages.
 ## Work loop and quota
 - Inspect current local source and Git state, not historical assumptions. Batch Desktop Commander commands; no repeat checks or unnecessary Sandbox/UI automation.
-- Whole package source changes, one build, fix errors in one pass, one check (log/trace/fixture), update STATUS/backlog/coverage, commit and push once to main; continue.
+- Execute ordered units scoped to under 10 minutes, each with a one-line DONE criterion. Finish DONE or BLOCKED, update STATUS/backlog/coverage as applicable, commit and push, then continue. Refill to at most 15 from backlog P2-P15. If interrupted, record exact resume point in STATUS. Unit DONE does not imply package DONE.
 - DONE only with recorded passing check against Albetros and original behavior; everything else UNVERIFIED. Package 16 N/A; package 18 only after parity and owner approval.
 - Preserve evidence and prior work. On quota/context limit save QUEUE and full compact status before reporting. Report only three DONE packages, real project-wide blocker, quota/context limit or milestone.
 ## Final gate
