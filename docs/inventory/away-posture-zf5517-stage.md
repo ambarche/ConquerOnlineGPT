@@ -1,0 +1,6 @@
+# T22 — zf5517 away posture staged correction
+- Source pinned: Albetros-Validation/SessionIntegration-20261209/MergedSource/Albetros.Game/Packet/PacketHandler.cs SHA256 FFC983D6827F0DBC4A421019D1F03E91CBDFF04899425D042D055508F82ACB12.
+- zf5517 gameplay rule: MsgServer/Network/GameServer/Handlers/10010 - MsgAction.cs lines 959–975, away=true SIT, away=false STAND. Staged Albetros NativeAwayPosture now returns ConquerAction.None on alive off; retains dead posture guard.
+- Regression prevention: SetNativeAway applies the posture change only when away, previously away, or an explicit Native5987 action161 request. A nonexplicit no-op SetNativeAway(false) while not previously away no longer forces a manually sitting character to stand.
+- Native codec, session ownership, Map, Alive admission and packet framing remain from Albetros; no client/protocol adaptation. Cumulative Game built in CP03/Combat5517-Away5517, output SHA256 EA8E0F7FA9C65DF2C6EEB4505F5C822CC9C629CFD83A960DC5B7B22A93BB2F66; source-extracted away helper fixture PASS:8. Compiler warnings: 4.
+- T22 DONE staged only; not deployed to accepted launcher runtime or live realm. Movement-linked away transitions and full P8 remain UNVERIFIED (T36).

@@ -1,0 +1,12 @@
+{
+  "Unit": "T22",
+  "Status": "PASS",
+  "Scope": "zf5517 away posture server rule with Native5987 admission/packet preserved",
+  "CumulativeGameBuild": "PASS",
+  "Warnings": 4,
+  "Fixture": "PASS:8",
+  "GameSHA256": "EA8E0F7FA9C65DF2C6EEB4505F5C822CC9C629CFD83A960DC5B7B22A93BB2F66",
+  "StagedSourceSHA256": "5B840FCCD1EF2853A116943675BBF23E388F112112C505721FC1BABEFACC8ECD",
+  "RuntimePromotion": "NOT_PERFORMED",
+  "NativeClient": "UNCHANGED"
+}
