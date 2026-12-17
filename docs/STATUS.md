@@ -2,12 +2,12 @@
 1. T45 [P5] Stage existing monsterinfos.magic_def into Albetros MonsterInfo and loader without DDL; DONE: cumulative Game build and source-bound fixture PASS.
 2. T46 [P6] Complete isolated cumulative monster observer fixture stub for UsesNative5987Game/Exchanging and rerun; DONE: source-extracted 9/9 PASS or precise mismatch.
 3. T47 [P11] Stage zf5517 guild profession restriction bitmask rule in Albetros Guild.CanJoin; DONE: cumulative Game build + source-extracted fixture PASS.
-4. T53 [P14] Source-test settlement gate preserves guild-war incumbent on empty score or false qualification; DONE: source fixture PASS or exact gate mismatch.
-5. T54 [P15] Parse-check isolated credential-consuming runtime script and enforce noninteractive DPAPI branch; DONE: syntax and scope guards PASS without password.
-6. T55 [P6] Test cumulative monster revival map registration/persistence after guard fix; DONE: exact source fixture PASS or missing world runtime marked.
-7. T56 [P8] Identify Native5987 actual portal request opcode only from existing client traces or original qualified parser; DONE: evidence-based contract or [UNVERIFIED] with exact sources.
-8. T15 [OWNER ONLY] run once: powershell.exe -NoProfile -ExecutionPolicy Bypass -File "D:\CQ GPT\Albetros-Validation\SessionIntegration-20261209\LauncherCandidate\CP03\Initialize-Cp03Local.ps1" ; DONE: DPAPI_CURRENT_USER_STORED receipt.
+4. T54 [P15] Parse-check isolated credential-consuming runtime script and enforce noninteractive DPAPI branch; DONE: syntax and scope guards PASS without password.
+5. T55 [P6] Test cumulative monster revival map registration/persistence after guard fix; DONE: exact source fixture PASS or missing world runtime marked.
+6. T56 [P8] Identify Native5987 actual portal request opcode only from existing client traces or original qualified parser; DONE: evidence-based contract or [UNVERIFIED] with exact sources.
+7. T15 [OWNER ONLY] run once: powershell.exe -NoProfile -ExecutionPolicy Bypass -File "D:\CQ GPT\Albetros-Validation\SessionIntegration-20261209\LauncherCandidate\CP03\Initialize-Cp03Local.ps1" ; DONE: DPAPI_CURRENT_USER_STORED receipt.
 # Current state
+- T53 DONE bounded guild-war guard: source shows early return preserves CurrentWinner with empty/unqualified score; x86 control-flow fixture PASS 8/8. No DB writes, actual event UNVERIFIED.
 - T52 DONE staged: first proficiency hit credits scaled EXP in one guarded native commit; cumulative x86 Game build PASS (4 prior warnings), extracted fixture 7/7 PASS. Runtime/SQL UNVERIFIED; see t52-first-hit-progress.md.
 - T51 DONE as design-only: source DB currently performs two independent spouse writes; atomic ordered row-lock transaction plan recorded, fake rollback fixture PASS 10/10. DB implementation/SQL UNVERIFIED. docs/inventory/t51-marriage-transaction-plan.md.
 - T50 DONE bounded: extracted NativeJumpAllowed x86 fixture PASS 8/8, source ordering for rejected translate PASS, Away posture fixture PASS 8/8. Real client/time-wrap/map runtime UNVERIFIED. docs/inventory/t50-native-jump-and-away.md.
