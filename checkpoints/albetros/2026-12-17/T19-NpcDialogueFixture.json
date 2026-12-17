@@ -1,0 +1,11 @@
+{
+  "Unit": "T19",
+  "Status": "PASS",
+  "Compiler": "Roslyn csc /noconfig /reference:System.Core.dll",
+  "Fixture": "NATIVE_NPC_DIALOG_FIXTURE_PASS 32",
+  "FixturePath": "checkpoints/albetros/2026-12-04/NativeNpcDialogFixture.cs",
+  "ActualSource": "Albetros.Game/Packet/PacketHandler.cs NativeNpcOpen/Answer",
+  "LiveNpcScript": "UNVERIFIED",
+  "NativeClient": "UNCHANGED",
+  "DbTouched": false
+}

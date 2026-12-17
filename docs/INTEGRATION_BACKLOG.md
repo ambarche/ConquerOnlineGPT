@@ -8,7 +8,7 @@ Albetros handlers are the base; compare original behavior; record source provena
 | 4 | Skills / buffs | UNVERIFIED | T14 existing CP03 SpellPowerFixture rerun PASS:18; restore/power boundaries checked, monster MagicDamage/defense not covered; T17/T18/T30 planned; P4 UNVERIFIED. |
 | 5 | Combat / PK / death | UNVERIFIED | T02/T03 physical melee level fixture PASS:13; T17 field crosswalk and T18 cumulative Game build + zf encoded magic Power fixture PASS:8 staged only, not promoted. Monster MagicDefense/reductions missing, T31 queued; whole P5 UNVERIFIED. |
 | 6 | Monsters / spawn / drops | UNVERIFIED | T05 trace, T06 guard double-delay reproduced; T16 cumulative Game build and fixed guard-deadline fixture PASS:4, staged only; full P6 UNVERIFIED. |
-| 7 | NPC / quests / services | UNVERIFIED | Reuse NPC dialog, recipes, transactions, travel and quest helpers. |
+| 7 | NPC / quests / services | UNVERIFIED | T19 native NPC session/option gate traced; archived offline NativeNpcDialogFixture rebuilt and PASS:32; IronPython scripts/travel/quest runtime UNVERIFIED, T33 rule review planned. |
 | 8 | Maps / lifecycle | UNVERIFIED | T11 away posture difference confirmed, T12 source-verified legacy portal fallback bug and <=5 vs zf5517 <=2 trigger; T22/T28 fixtures pending, full P8 UNVERIFIED. |
 | 9 | Economy / trade / market | UNVERIFIED | Reuse atomic shop, currency, escrow, trade and recovery work. |
 | 10 | Social / chat / team | UNVERIFIED | T07 zf5517 whisper reply route documented, native codec exception retained; T08 source-matched native chat codec fixture PASS:62, end-to-end chat reply UNVERIFIED; keyboard input pending. |
