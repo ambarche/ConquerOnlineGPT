@@ -1,0 +1,11 @@
+{
+  "Unit": "T41",
+  "Status": "PASS",
+  "Fixture": "PASS:10",
+  "SourceSHA256": "70AACF3919176D9D5FB4D013E52000159EEF8F877C988D26C76FBAD8238AAFFD",
+  "Method": "BroadcastToScreen(byte[], RespawnPublication) directly extracted",
+  "Covered": "Remove, Spawn, Followup, disconnected/map/session guards, move-first spawn",
+  "LiveNativeClient": "UNVERIFIED",
+  "NativeProtocol": "UNCHANGED",
+  "SqlTouched": false
+}

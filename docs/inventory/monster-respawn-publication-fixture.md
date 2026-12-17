@@ -1,0 +1,5 @@
+# T41 — cumulative native monster respawn publication, exact source fixture
+- Active cumulative Game.rsp references D:\CQ GPT\Albetros-Validation\Native5987-CumulativeSourceReview-20261207\after\Objects\Monster.cs SHA256 70AACF3919176D9D5FB4D013E52000159EEF8F877C988D26C76FBAD8238AAFFD. Test script extracts the actual private BroadcastToScreen(byte[],RespawnPublication) method body, checks both RemoveFromScreenMobList and AddToScreenMobList calls present, then compiles with minimal fake Map/Player/Client.
+- Fixture checks: Native remove, spawn, Followup requiring prior spawn and sending when registered, wrong Map skipped, disconnected skipped, ordinary send, movement frame 10005 of length 32 forcing spawn if not yet spawned, unfinished login skipped, nonnative fallback send. Fresh compile and execution returned T41_CUMULATIVE_RESPAWN_PUBLICATION_PASS 10.
+- This proves the branch logic of the actual cumulative method, not live after-revive DMap population or Client rendering. Server wire path unchanged, no SQL or client changes.
+- T41 DONE, T55 follow-up for map registration needed. P6 remains UNVERIFIED.

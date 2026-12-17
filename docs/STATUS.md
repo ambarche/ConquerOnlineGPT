@@ -1,20 +1,21 @@
 # QUEUE (each unit time-boxed to 10 minutes)
-1. T41 [P6] Source-extract cumulative RespawnPublication remove/spawn and test observer eligibility; DONE: current-source fixture PASS or exact unsupported dependency recorded.
-2. T42 [P8] Confirm native 10010 portal reachability and portal route gating without client execution; DONE: exact active dispatch/protocol evidence or UNVERIFIED entry documented.
-3. T43 [P3] Validate current InventoryWrite capacity and duplicate guard with source-extracted method, not archived snapshot; DONE: current-source fixture PASS or precise extraction gap.
-4. T44 [P5] Reconcile zf5517 monster level magic boost and Albetros formula under verified mappings; DONE: source diff and bounded test target.
-5. T45 [P5] Stage existing monsterinfos.magic_def into Albetros MonsterInfo and loader without DDL; DONE: cumulative Game build and source-bound fixture PASS.
-6. T46 [P6] Complete isolated cumulative monster observer fixture stub for UsesNative5987Game/Exchanging and rerun; DONE: source-extracted 9/9 PASS or precise mismatch.
-7. T47 [P11] Stage zf5517 guild profession restriction bitmask rule in Albetros Guild.CanJoin; DONE: cumulative Game build + source-extracted fixture PASS.
-8. T48 [P9] Source-test balanced inventory exchange acceptance against zf5517 trade logic; DONE: capacity/ownership assertions PASS or first mismatch documented.
-9. T49 [P11] Confirm guild bitmask fix preserves zero-mask and level/rebirth restrictions in cumulative build; DONE: source-derived fixture PASS or regression evidence.
-10. T50 [P8] Test away + native jump cooldown and rejected translate without side effects; DONE: bounded state-machine fixture PASS or gap.
-11. T51 [P12] Stage safe reciprocal marriage DB transaction plan without real SQL, preserving source behavior; DONE: transaction fixture + rollback guarantee, or missing DB API recorded.
-12. T52 [P13] Port zf5517 first-hit weapon proficiency EXP to Albetros NativeProfExp under current session guard; DONE: staged Game build and boundary fixture PASS.
-13. T53 [P14] Source-test settlement gate preserves guild-war incumbent on empty score or false qualification; DONE: source fixture PASS or exact gate mismatch.
-14. T54 [P15] Parse-check isolated credential-consuming runtime script and enforce noninteractive DPAPI branch; DONE: syntax and scope guards PASS without password.
+1. T42 [P8] Confirm native 10010 portal reachability and portal route gating without client execution; DONE: exact active dispatch/protocol evidence or UNVERIFIED entry documented.
+2. T43 [P3] Validate current InventoryWrite capacity and duplicate guard with source-extracted method, not archived snapshot; DONE: current-source fixture PASS or precise extraction gap.
+3. T44 [P5] Reconcile zf5517 monster level magic boost and Albetros formula under verified mappings; DONE: source diff and bounded test target.
+4. T45 [P5] Stage existing monsterinfos.magic_def into Albetros MonsterInfo and loader without DDL; DONE: cumulative Game build and source-bound fixture PASS.
+5. T46 [P6] Complete isolated cumulative monster observer fixture stub for UsesNative5987Game/Exchanging and rerun; DONE: source-extracted 9/9 PASS or precise mismatch.
+6. T47 [P11] Stage zf5517 guild profession restriction bitmask rule in Albetros Guild.CanJoin; DONE: cumulative Game build + source-extracted fixture PASS.
+7. T48 [P9] Source-test balanced inventory exchange acceptance against zf5517 trade logic; DONE: capacity/ownership assertions PASS or first mismatch documented.
+8. T49 [P11] Confirm guild bitmask fix preserves zero-mask and level/rebirth restrictions in cumulative build; DONE: source-derived fixture PASS or regression evidence.
+9. T50 [P8] Test away + native jump cooldown and rejected translate without side effects; DONE: bounded state-machine fixture PASS or gap.
+10. T51 [P12] Stage safe reciprocal marriage DB transaction plan without real SQL, preserving source behavior; DONE: transaction fixture + rollback guarantee, or missing DB API recorded.
+11. T52 [P13] Port zf5517 first-hit weapon proficiency EXP to Albetros NativeProfExp under current session guard; DONE: staged Game build and boundary fixture PASS.
+12. T53 [P14] Source-test settlement gate preserves guild-war incumbent on empty score or false qualification; DONE: source fixture PASS or exact gate mismatch.
+13. T54 [P15] Parse-check isolated credential-consuming runtime script and enforce noninteractive DPAPI branch; DONE: syntax and scope guards PASS without password.
+14. T55 [P6] Test cumulative monster revival map registration/persistence after guard fix; DONE: exact source fixture PASS or missing world runtime marked.
 15. T15 [OWNER ONLY] run once: powershell.exe -NoProfile -ExecutionPolicy Bypass -File "D:\CQ GPT\Albetros-Validation\SessionIntegration-20261209\LauncherCandidate\CP03\Initialize-Cp03Local.ps1" ; DONE: DPAPI_CURRENT_USER_STORED receipt.
 # Current state
+- T41 DONE: exact cumulative Monster.BroadcastToScreen(RespawnPublication) source extracted and 10/10 fixture PASS for remove/spawn/followup/observer/first-move. No live client or DB; T55 map-revival further test queued, P6 UNVERIFIED. T42 portal dispatch next.
 - T40 DEFERRED TO LOCAL EXECUTION: isolated DB DPAPI CurrentUser credential absent (metadata-only preflight); no DB write/readback. Owner-only T15 command now points to existing verified local CP03 staged script, parse-check PASS (SHA256 03104DF5C09BA834B583F44BC2274E58337B401CB9A4468D4EDB9E6EFAC35728); T54 preflight queued. T41 current monster publication next.
 - T39 DONE: zf5517 Score PK and Line Skill PK tournaments award literal silver/CP prizes on FINISHING; Albetros automatic guild-war settlement remains explicitly unqualified false. Reward amounts and eligibility not blindly ported, no balance mutation; T53 guard test queued. T40 isolated DB owner gate next.
 - T38 DONE: source-verified 5/5: zf5517 and Albetros both strict proficiency threshold (>); zf5517 first award creates level0 AND credits hit EXP whereas Albetros NativeProfExp creates level0 with zero EXP. T52 correction queued; P13 UNVERIFIED. T39 event next.
