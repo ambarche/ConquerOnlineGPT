@@ -1,0 +1,13 @@
+{
+  "Unit": "T38",
+  "Status": "PASS:DISCREPANCY_CONFIRMED",
+  "SourceChecks": "PASS:5",
+  "Threshold": "strict greater-than matches 5517",
+  "FirstHit": "zf5517 grants EXP, Albetros NativeProfExp initial Exp0",
+  "SourcePaths": [
+    "zf5517/MsgServer/Structures/Weapon Skill.cs",
+    "Albetros.Game/Objects/Player.cs"
+  ],
+  "NativeClient": "UNCHANGED",
+  "Port": "T52 pending"
+}
