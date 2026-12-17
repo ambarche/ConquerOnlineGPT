@@ -1,0 +1,19 @@
+{
+  "Unit": "T27",
+  "Status": "PASS",
+  "Checks": [
+    {
+      "Fixture": "MONSTER_BROADCAST_FIXTURE_PASS 10",
+      "Exit": 0
+    },
+    {
+      "Fixture": "NATIVE_AWAY_MONSTER_FIXTURE_PASS 20",
+      "Exit": 0
+    }
+  ],
+  "CumulativeSource": "Native5987-CumulativeSourceReview-20261207/after/Objects/{Monster,Player}.cs",
+  "SourceLifecycle": "RemoveFromScreenMobList -> AddToScreenMobList after Revive",
+  "Evidence": "retained snapshot fixture",
+  "ActualLiveWorld": "UNVERIFIED",
+  "NativeClient": "UNCHANGED"
+}
