@@ -1,0 +1,14 @@
+# CP03 pinned expiry-only launcher gate â€” verified checkpoint
+- Reference path: 5987-ArchiveReference/selected-reference/app/Conquer.exe; SHA256 79065DABFE9160D3BC472E6551DB43851E53277C07ABF019A69D061CD91CD223.
+- Get-AuthenticodeSignature: UnknownError; StatusMessage explicitly expired certificate; NetDragon signer; no timestamp.
+- Actual WinVerifyTrust: reference 0x800B0101 CERT_E_EXPIRED; HashMismatch fixture 0x80096010 TRUST_E_BAD_DIGEST.
+- Gate accepts ONLY exact staged entry Conquer.exe with pinned SHA256 and 0x800B0101; dependency executables still need 0.
+- Seven-file original-client-manifest.txt SHA256 D60F2E14FF02445EE9A7F6B37628F6D5B0940C52769D2E65EE4C68A1B26A0241; hash pinned in compiled source.
+- x86 build SHA256 70D79D632A38152EC08740E3596B71CEEBBEA1DC726AA8BD522104AD0D056916; compiler exit 0.
+- Direct reflection against compiled launcher verifies real positive + real bad-digest negative and policy cases: 11/11 PASS.
+- Stage folder 5987-PinnedStage-20261217: Conquer.exe, Server.dat, version.dat and four repaired ini files; originals untouched.
+- Staged game tree is incomplete; original native endpoint mapping and functional Play UNVERIFIED; active launcher remains Build-v5-Recovery.
+- One-time network script Check PASS, alias count 0; Apply/Cleanup not run; requires loopback adapter, elevation, explicit owner acknowledgement and active Login.
+- No active archive download or curl matching Conquer_v5987.exe observed after PID 24400 disappeared; no installer executed.
+- Latest nonmutating check found no Login/Game processes/listeners; cause UNVERIFIED; no stop/restart initiated.
+- Replay source snapshots and test script stored under checkpoints/albetros/2026-12-17/native5987-pinned-trust (no binaries).
