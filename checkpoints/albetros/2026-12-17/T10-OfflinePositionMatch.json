@@ -1,0 +1,11 @@
+{
+    "Unit":  "T10",
+    "Status":  "PASS",
+    "Fixture":  "PASS:5",
+    "CumulativeGameSHA256":  "A33D3A413938BE17C16A3BA0589F8CB69B62EC5C23B4CCBE4B1F59733C189E4B",
+    "Source":  "Build-v3/WorldOverlay/Database.cs PositionMatches",
+    "Scope":  "Offline snapshot/map-position matching and connection string builder; no SQL read/write",
+    "DbPersistence":  "UNVERIFIED",
+    "NetworkContact":  false,
+    "Client":  "UNCHANGED"
+}

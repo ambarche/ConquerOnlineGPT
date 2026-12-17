@@ -1,22 +1,23 @@
 # QUEUE (each unit time-boxed to 10 minutes)
-1. T10 [P2] Run position persistence fixture; DONE: receipt and first failing assertion recorded.
-2. T11 [P8] Compare away state transitions; DONE: source paths and verified transition differences recorded.
-3. T12 [P8] Trace teleport map/coordinate validation; DONE: first failing branch or verified fixture receipt recorded.
-4. T13 [P3] Inspect inventory transaction entry points; DONE: one bounded regression target and existing fixture path recorded.
-5. T14 [P4] Inspect spell damage fixture coverage; DONE: one missing assertion or verified coverage recorded.
-6. T17 [P5] Map zf5517 monster magic spell power and defense into Albetros data types; DONE: source field crosswalk and bounded patch scope.
-7. T18 [P5] Stage magic rule overlay from verified T17 fields; DONE: compile and isolated source-derived fixture PASS.
-8. T19 [P7] Locate NPC dialog lifecycle and existing fixture; DONE: exact handler path and one failing branch captured.
-9. T20 [P9] Locate inventory/trade atomic transaction tests; DONE: one tested SQL-safe target and fixture path documented.
-10. T21 [P11] Locate guild membership lifecycle and fixtures; DONE: exact original handler and candidate regression captured.
-11. T22 [P8] Check source-based away state regression fixture; DONE: one verified failure or PASS receipt documented.
-12. T23 [P12] Map marriage/tutor source entry points and fixtures; DONE: one bounded regression target recorded.
-13. T24 [P13] Map professions and ranking original handlers; DONE: exact source paths and one fixture candidate recorded.
-14. T25 [P14] Locate event/tournament scheduling and FlameLit fixture; DONE: verified one event gate and test path.
+1. T11 [P8] Compare away state transitions; DONE: source paths and verified transition differences recorded.
+2. T12 [P8] Trace teleport map/coordinate validation; DONE: first failing branch or verified fixture receipt recorded.
+3. T13 [P3] Inspect inventory transaction entry points; DONE: one bounded regression target and existing fixture path recorded.
+4. T14 [P4] Inspect spell damage fixture coverage; DONE: one missing assertion or verified coverage recorded.
+5. T17 [P5] Map zf5517 monster magic spell power and defense into Albetros data types; DONE: source field crosswalk and bounded patch scope.
+6. T18 [P5] Stage magic rule overlay from verified T17 fields; DONE: compile and isolated source-derived fixture PASS.
+7. T19 [P7] Locate NPC dialog lifecycle and existing fixture; DONE: exact handler path and one failing branch captured.
+8. T20 [P9] Locate inventory/trade atomic transaction tests; DONE: one tested SQL-safe target and fixture path documented.
+9. T21 [P11] Locate guild membership lifecycle and fixtures; DONE: exact original handler and candidate regression captured.
+10. T22 [P8] Check source-based away state regression fixture; DONE: one verified failure or PASS receipt documented.
+11. T23 [P12] Map marriage/tutor source entry points and fixtures; DONE: one bounded regression target recorded.
+12. T24 [P13] Map professions and ranking original handlers; DONE: exact source paths and one fixture candidate recorded.
+13. T25 [P14] Locate event/tournament scheduling and FlameLit fixture; DONE: verified one event gate and test path.
+14. T26 [P15] Trace isolated recovery and session persistence checks; DONE: one source-verified fixture plan recorded.
 15. T15 [OWNER ONLY] run once: powershell.exe -NoProfile -ExecutionPolicy Bypass -File "D:\CQ GPT\GIT-ConquerOnlineGPT\ConquerOnlineGPT\tools\Initialize-Cp03Local.ps1" ; DONE: DPAPI_CURRENT_USER_STORED receipt.
 - T07 DONE: Native5987 whisper and zf5517 private delivery trace documented (docs/inventory/diff-chat-reply.md); protocol-only encoding retained. T08 fixture next.
 - T08 DONE: exact cumulative Native5987 chat codec methods match retained fixture; C# compile and 62/62 offline checks PASS. Live whisper delivery and Reply UI remain UNVERIFIED; T09 movement dispatch next.
 - T09 DONE: original and native movement dispatch mapped in docs/inventory/diff-keyboard-movement.md; no client/protocol changes. T10 position persistence fixture next.
+- T10 DONE: real NativePositionFixture against x86 cumulative Game PASS 5/5 after synthetic MySqlArgument contract adapter; DB write/readback not exercised, remains UNVERIFIED. T11 away comparison next.
 # Current state
 - T16 DONE staged: cumulative Game build PASS (4 preexisting warnings), source-extracted guard/normal unified deadline fixture PASS:4. Compiled binary not promoted to accepted runtime; no client change. T07 next.
 - T06 DONE (failure reproduced): source-extracted monster worker fixture PASS 4/4 confirms guard adds extra delay after ReadytoBeRevived; gameplay guard timer FAIL, T16 next.

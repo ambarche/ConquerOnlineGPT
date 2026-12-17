@@ -1,0 +1,5 @@
+# T10 — position fixture boundary
+- Actual cumulative Game uses Albetros.Game.Database.PositionMatches from Build-v3/WorldOverlay/Database.cs lines 2438 onward. The fixture invokes the actual staged Game assembly, not a rewritten implementation.
+- Existing NativePositionFixture.cs required a historical MySqlArgument-to-string conversion absent from the current assembly; the local test copy uses explicit synthetic MySqlConnectionStringBuilder fields. No DB connection occurs.
+- Initial AnyCPU fixture load failed with BadImageFormatException because staged Game targets x86. Recompiled fixture for x86, then 5/5 comparisons PASS (map/X/Y and synthetic connection configuration).
+- This proves only offline comparison logic; actual save/logout/relogin SQL position persistence remains UNVERIFIED. Original client, active schema and accepted runtime unchanged.
