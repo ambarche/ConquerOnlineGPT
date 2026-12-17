@@ -1,0 +1,9 @@
+{
+    "Unit":  "T06",
+    "Fixture":  "PASS:4 (baseline defect reproduced)",
+    "Observed":  "Guard adds extra delay to previously scheduled ReadytoBeRevived; ordinary monster does not",
+    "SourceSHA256":  "00A7E03DA81753EBFB216FE023BF22ED52426E09E0C0B7FBC149270338789EC3",
+    "Gameplay":  "FAIL:guard_deadline",
+    "NativeProtocol":  "UNCHANGED",
+    "Reproduction":  "Source-extracted branch test, no game server/client execution"
+}

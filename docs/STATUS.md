@@ -1,9 +1,5 @@
 # QUEUE (each unit time-boxed to 10 minutes)
--1. T02 [P5] Select one verified physical damage discrepancy; DONE: bounded source patch plus provenance, or BLOCKED with missing evidence.
--1. T03 [P5] Compile T02 and run physical damage fixture; DONE: build and fixture receipt PASS, or exact failing step recorded.
--1. T04 [P5] Compare magic damage and defense branches; DONE: formula comparison and next patch scope recorded.
-0. T05 [P6] Trace monster death to respawn scheduling; DONE: exact handlers and state transitions recorded.
-1. T06 [P6] Run existing death/respawn fixture against current source; DONE: receipt and first failing assertion recorded.
+1. T16 [P6] Port single ReadytoBeRevived deadline for guard worker into isolated Game overlay; DONE: compiler + source-extracted fixture PASS, originals untouched.
 2. T07 [P10] Trace private chat reply routing; DONE: sender/recipient field evidence and handler comparison recorded.
 3. T08 [P10] Run existing chat delivery fixture; DONE: receipt and first failing assertion recorded.
 4. T09 [P2] Trace keyboard movement dispatch; DONE: verified packet-to-handler mapping recorded.
@@ -12,8 +8,14 @@
 7. T12 [P8] Trace teleport map/coordinate validation; DONE: first failing branch or verified fixture receipt recorded.
 8. T13 [P3] Inspect inventory transaction entry points; DONE: one bounded regression target and existing fixture path recorded.
 9. T14 [P4] Inspect spell damage fixture coverage; DONE: one missing assertion or verified coverage recorded.
-10. T15 [OWNER ONLY] run once: powershell.exe -NoProfile -ExecutionPolicy Bypass -File "D:\CQ GPT\GIT-ConquerOnlineGPT\ConquerOnlineGPT\tools\Initialize-Cp03Local.ps1" ; DONE: DPAPI_CURRENT_USER_STORED receipt.
+10. T17 [P5] Map zf5517 monster magic spell power and defense into Albetros data types; DONE: source field crosswalk and bounded patch scope.
+11. T18 [P5] Stage magic rule overlay from verified T17 fields; DONE: compile and isolated source-derived fixture PASS.
+12. T19 [P7] Locate NPC dialog lifecycle and existing fixture; DONE: exact handler path and one failing branch captured.
+13. T20 [P9] Locate inventory/trade atomic transaction tests; DONE: one tested SQL-safe target and fixture path documented.
+14. T21 [P11] Locate guild membership lifecycle and fixtures; DONE: exact original handler and candidate regression captured.
+15. T15 [OWNER ONLY] run once: powershell.exe -NoProfile -ExecutionPolicy Bypass -File "D:\CQ GPT\GIT-ConquerOnlineGPT\ConquerOnlineGPT\tools\Initialize-Cp03Local.ps1" ; DONE: DPAPI_CURRENT_USER_STORED receipt.
 # Current state
+- T06 DONE (failure reproduced): source-extracted monster worker fixture PASS 4/4 confirms guard adds extra delay after ReadytoBeRevived; gameplay guard timer FAIL, T16 next.
 - T05 DONE: kill -> ReadytoBeRevived -> Revive trace recorded; guard ticker adds extra delay to already scheduled deadline. zf5517 generator refill mapped, removal gate UNVERIFIED. T06 offline fixture next.
 - T04 DONE: zf5517 magic vs Albetros monster magic/defense comparison recorded, no protocol-only differences observed; next patch scope spell-power and MagicDefense crosswalk. T05 death/respawn next.
 - T03 DONE: cumulative staged Game compile PASS; source-extracted zf5517 physical level fixture 13/13 PASS. Four existing source warnings; no binary deployed. T04 magic/defense comparison next.
