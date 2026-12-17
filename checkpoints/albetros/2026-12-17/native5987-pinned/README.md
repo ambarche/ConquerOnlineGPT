@@ -1,0 +1,11 @@
+# Native5987 pinned trust source checkpoint
+- Built from CP03 Source-v5-Recovery into isolated Source-v5-Pinned5987 and Build-v5-Pinned5987; no active launcher replacement.
+- Entry SHA256: 79065DABFE9160D3BC472E6551DB43851E53277C07ABF019A69D061CD91CD223.
+- Reference WinVerifyTrust CERT_E_EXPIRED 0x800B0101; HashMismatch TRUST_E_BAD_DIGEST 0x80096010.
+- Only entry pinned hash may accept expired result; all other executable dependencies require result 0.
+- x86 build PASS with original Launcher.rsp path-rewritten to isolated target; gate fixture 8/8 PASS.
+- ManifestHash/EndpointConfiguration in BlockedInstallationPins.cs remain unsatisfied for full client; staged subset is not launchable.
+- Binary, full game assets and Server.dat intentionally excluded from Git; receipt remains local.
+- Loopback/portproxy one-time script in tools is owner-only, parse-checked but NOT executed.
+- Runtime Game/Login not restarted or modified.
+- Exact current paths and per-file hashes are recorded in isolated local status/receipt.

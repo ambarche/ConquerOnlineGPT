@@ -1,4 +1,4 @@
-﻿# QUEUE (each unit time-boxed to 10 minutes)
+# QUEUE (each unit time-boxed to 10 minutes)
 1. T44 [P5] Reconcile zf5517 monster level magic boost and Albetros formula under verified mappings; DONE: source diff and bounded test target.
 2. T45 [P5] Stage existing monsterinfos.magic_def into Albetros MonsterInfo and loader without DDL; DONE: cumulative Game build and source-bound fixture PASS.
 3. T46 [P6] Complete isolated cumulative monster observer fixture stub for UsesNative5987Game/Exchanging and rerun; DONE: source-extracted 9/9 PASS or precise mismatch.
@@ -14,6 +14,8 @@
 13. T56 [P8] Identify Native5987 actual portal request opcode only from existing client traces or original qualified parser; DONE: evidence-based contract or [UNVERIFIED] with exact sources.
 14. T15 [OWNER ONLY] run once: powershell.exe -NoProfile -ExecutionPolicy Bypass -File "D:\CQ GPT\Albetros-Validation\SessionIntegration-20261209\LauncherCandidate\CP03\Initialize-Cp03Local.ps1" ; DONE: DPAPI_CURRENT_USER_STORED receipt.
 # Current state
+- Runtime observation after pin-stage: previous Game/Login PIDs and listeners absent during nonmutating check; cause UNVERIFIED, no stop/restart initiated.
+- Native5987 pin gate staged: WinVerifyTrust reference CERT_E_EXPIRED vs original TRUST_E_BAD_DIGEST; x86 launcher build PASS; 8/8 test PASS. Seven-file isolated copy; Play UNVERIFIED; loopback unexecuted. See DECISION.md.
 - Native5987 recovery: VC90 CRT/MFC x86 binding PASS (QueryActCtxW and three LoadLibrary results); additional read-only candidate duplicates original HashMismatch. No qualified executable; Play deferred to publisher provenance. Servers unchanged.
 - CP03 recovery: live STARTUP_PASS and WORLD_READY; Game 5816, Login 9959/9960. Native5987 trust FAIL; stop/restart UNVERIFIED. See docs/inventory/cp03-recovery-startup-20261217.md.
 - T43 DEFERRED (unit): current Database.ValidInventoryWrites depends on DB-owned InventoryWrite/Item type graph and safe row snapshots; no full production method extracted/compiled in T43. Reusing T29 archived 30/30 would overstate source parity. Exact resume: construct complete isolated typed harness for current Build-v3/WorldOverlay/Database.cs method and verify no SQL connection. P3 UNVERIFIED; T44 next.
