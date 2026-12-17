@@ -1,20 +1,21 @@
 # QUEUE (each unit time-boxed to 10 minutes)
-1. T17 [P5] Map zf5517 monster magic spell power and defense into Albetros data types; DONE: source field crosswalk and bounded patch scope.
-2. T18 [P5] Stage magic rule overlay from verified T17 fields; DONE: compile and isolated source-derived fixture PASS.
-3. T19 [P7] Locate NPC dialog lifecycle and existing fixture; DONE: exact handler path and one failing branch captured.
-4. T20 [P9] Locate inventory/trade atomic transaction tests; DONE: one tested SQL-safe target and fixture path documented.
-5. T21 [P11] Locate guild membership lifecycle and fixtures; DONE: exact original handler and candidate regression captured.
-6. T22 [P8] Check source-based away state regression fixture; DONE: one verified failure or PASS receipt documented.
-7. T23 [P12] Map marriage/tutor source entry points and fixtures; DONE: one bounded regression target recorded.
-8. T24 [P13] Map professions and ranking original handlers; DONE: exact source paths and one fixture candidate recorded.
-9. T25 [P14] Locate event/tournament scheduling and FlameLit fixture; DONE: verified one event gate and test path.
-10. T26 [P15] Trace isolated recovery and session persistence checks; DONE: one source-verified fixture plan recorded.
-11. T27 [P6] Check dead-monster observer removal vs respawn registration; DONE: source check + one reproducible fixture receipt.
-12. T28 [P8] Fix verified portal fallback and map/coordinate guard in isolated overlay; DONE: safe rejection fixture + cumulative Game compile PASS.
-13. T29 [P3] Compile source-matched NativeInventoryPersistenceFixture for duplicate item writes; DONE: 1 fixture receipt and no SQL writes.
-14. T30 [P4] Add source-extracted MagicDamage edge-case tests after 5517 spell-power mapping; DONE: compiler and 3+ assertions PASS or exact failing branch captured.
+1. T18 [P5] Stage magic rule overlay from verified T17 fields; DONE: compile and isolated source-derived fixture PASS.
+2. T19 [P7] Locate NPC dialog lifecycle and existing fixture; DONE: exact handler path and one failing branch captured.
+3. T20 [P9] Locate inventory/trade atomic transaction tests; DONE: one tested SQL-safe target and fixture path documented.
+4. T21 [P11] Locate guild membership lifecycle and fixtures; DONE: exact original handler and candidate regression captured.
+5. T22 [P8] Check source-based away state regression fixture; DONE: one verified failure or PASS receipt documented.
+6. T23 [P12] Map marriage/tutor source entry points and fixtures; DONE: one bounded regression target recorded.
+7. T24 [P13] Map professions and ranking original handlers; DONE: exact source paths and one fixture candidate recorded.
+8. T25 [P14] Locate event/tournament scheduling and FlameLit fixture; DONE: verified one event gate and test path.
+9. T26 [P15] Trace isolated recovery and session persistence checks; DONE: one source-verified fixture plan recorded.
+10. T27 [P6] Check dead-monster observer removal vs respawn registration; DONE: source check + one reproducible fixture receipt.
+11. T28 [P8] Fix verified portal fallback and map/coordinate guard in isolated overlay; DONE: safe rejection fixture + cumulative Game compile PASS.
+12. T29 [P3] Compile source-matched NativeInventoryPersistenceFixture for duplicate item writes; DONE: 1 fixture receipt and no SQL writes.
+13. T30 [P4] Add source-extracted MagicDamage edge-case tests after 5517 spell-power mapping; DONE: compiler and 3+ assertions PASS or exact failing branch captured.
+14. T31 [P5] Review zf5517 monster MagicDefense source/schema availability and safe migration; DONE: exact non-guessed field map or BLOCKED with evidence.
 15. T15 [OWNER ONLY] run once: powershell.exe -NoProfile -ExecutionPolicy Bypass -File "D:\CQ GPT\GIT-ConquerOnlineGPT\ConquerOnlineGPT\tools\Initialize-Cp03Local.ps1" ; DONE: DPAPI_CURRENT_USER_STORED receipt.
 # Current state
+- T17 DONE: zf5517 monster magic power crosswalk verified; SpellInformation.Power can represent encoded magic QueryPower, but original MonsterInfo lacks MagicDefense and reduction mapping. T18 stages only verified power branch; full magic damage parity UNVERIFIED.
 - T14 DONE: existing CP03 v3 SpellPowerFixture.exe rerun PASS 18/18, exit 0; source coverage of restore sentinel/SpellInformation parsing confirmed; missing monster MagicDamage/defense/critical assertions documented. T17 data crosswalk next.
 - T13 DONE: inventory transaction entrypoints and bounded duplicate-UID/capacity regression target documented in docs/inventory/inventory-transaction-entrypoints.md; T29 source-matched fixture queued.
 - T12 DONE: source-verified native command-teleport guard and legacy portal fallback/coordinate discrepancy (zf5517 distance <=2; Albetros <=5). Portal entry reachability for Native5987 UNVERIFIED. See docs/inventory/diff-teleport-5517.md; T28 queued.
