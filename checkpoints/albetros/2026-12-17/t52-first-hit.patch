@@ -1,0 +1,19 @@
+diff --git a/Albetros.Game/Objects/Player.cs b/Albetros.Game/Objects/Player.cs
+index a872f93..5d61439 100644
+--- a/Albetros.Game/Objects/Player.cs
++++ b/Albetros.Game/Objects/Player.cs
+@@ -2846,8 +2846,12 @@ namespace Albetros.Game
+                 }
+                 else
+                 {
+-                    if(!CommitNativeProgress(true,null,new Structures.ProficiencySpellStructure(profType,0,0))) return;
+-                    up=true; // Original first hit learns level zero without awarding that hit's EXP.
++                    var newlyLearned=new Structures.ProficiencySpellStructure(profType,0,0);
++                    if(!canUpProf(0) ||
++                        !TryAdvanceNativeProgress(newlyLearned,scaled,
++                            Calculations.Experience.ProficiencyLevelExperience(0),true,out next) ||
++                        !CommitNativeProgress(true,null,next)) return;
++                    up=true; // Learn and credit the same first hit, matching zf5517.
+                 }
+                 if(up) SendMessage("SYSTEM",Name,"Congratulations! Your weapon proficiency has just leveled up!",uint.MaxValue,ChatType.System);
+             }
