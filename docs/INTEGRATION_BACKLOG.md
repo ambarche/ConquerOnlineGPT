@@ -6,7 +6,7 @@ Albetros handlers are the base; compare original behavior; record source provena
 | 2 | Character / movement | UNVERIFIED | Reuse lifecycle, attribute, movement and snapshot work; qualify position persistence. |
 | 3 | Items / inventory / equipment | UNVERIFIED | Reuse transaction, inventory, warehouse, equipment work. |
 | 4 | Skills / buffs | UNVERIFIED | Reuse Albetros handlers and spell-table evidence. |
-| 5 | Combat / PK / death | UNVERIFIED | Monster damage and original combat rules require qualification. |
+| 5 | Combat / PK / death | UNVERIFIED | zf5517 physical melee level brackets staged; cumulative Game compile and 13/13 fixture PASS (T02/T03); full monster damage/status/boss and P5 remain UNVERIFIED. |
 | 6 | Monsters / spawn / drops | UNVERIFIED | Kill/respawn and visibility fixtures exist by directory name; qualify cumulative build. |
 | 7 | NPC / quests / services | UNVERIFIED | Reuse NPC dialog, recipes, transactions, travel and quest helpers. |
 | 8 | Maps / lifecycle | UNVERIFIED | Twin City, partial teleport, away, recovery require regression. |

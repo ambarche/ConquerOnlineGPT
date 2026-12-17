@@ -1,0 +1,11 @@
+{
+    "Unit":  "T03",
+    "Status":  "PASS",
+    "CumulativeGame":  "BUILD_PASS",
+    "StagedGameSHA256":  "E233A54914FB4D44BF56E630C259EA1157E173472EE52388195572C1545A9F3F",
+    "HelperSHA256":  "z8inboQJ2HK7sr9PLdEACPQYuGjxWAawPZrJLlYUgjM=",
+    "Fixture":  "PASS:13",
+    "NativeClient":  "UNCHANGED",
+    "RuntimePromotion":  "NOT_PERFORMED",
+    "Scope":  "physical melee level brackets, not full P5 acceptance"
+}
