@@ -21,7 +21,7 @@ Albetros handlers are the base; compare original behavior; record source provena
 | 17 | Integrated Launcher | UNVERIFIED | Assembly + runtime-file staging PASS (60 assemblies, 1094 data files, 8 configs, 2 native map pins); CP03 v3 and v4 Build, Start and Stop PASS (2026-12-16 receipts); guard 11/11, spell 18/18. Native endpoint audit 6/6 PASS; 13 RSA blocks, private literal absent, original client HashMismatch. Compatible native pin absent. Play/full package UNVERIFIED. |
 | 18 | Custom features | N/A (parked) | Only after original parity and explicit owner approval. |
 ## CP03 priority
-Old launcher contract -> migration manifest -> endpoint pin -> Start/Stop/Play -> owner Login/Twin City test -> baseline regression -> damage, kill/respawn, chat reply, keyboard, away, teleport -> remaining packages.
+Play parked; execute ordered server QUEUE in STATUS.md independently, using fixtures and logs.
 Historical 5517 deletion/version and native connection evidence retained in Git history; do not transfer unverified packet layouts to Native5987.
 ## POLISH
 None recorded for current build.

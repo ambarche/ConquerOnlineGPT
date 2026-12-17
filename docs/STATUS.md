@@ -1,7 +1,21 @@
-NEXT ACTION: Obtain a trusted, authorized Native5987 client/endpoint configuration compatible with the unchanged original-client scope; qualify both executable and endpoint before Play. If unavailable, owner must authorize a scope change rather than bypass integrity.
+# QUEUE
+1. P5 monster damage / combat / PK / death.
+2. P6 kill/respawn / monsters / drops.
+3. P10 chat reply / social / team.
+4. P2 keyboard input / character / movement / persistence.
+5. P8 away system / teleport / maps / lifecycle.
+6. P3 items / inventory / equipment.
+7. P4 skills / buffs.
+8. P7 NPC / quests / services.
+9. P9 economy / trade / market.
+10. P11 family / guild.
+11. P12 marriage / tutor.
+12. P13 professions / rankings.
+13. P14 events / tournaments.
+14. P15 admin / ops / persistence.
+15. OWNER ONLY: run once: powershell.exe -NoProfile -ExecutionPolicy Bypass -File "D:\CQ GPT\GIT-ConquerOnlineGPT\ConquerOnlineGPT\tools\Initialize-Cp03Local.ps1"
 # Current state
-- Prior HEAD 989705f. CP03 v4 Start/Stop, isolated schema migration, and cp03test provisioning remain PASS; no rebuild, DB changes or repeat runtime tests.
-- New read-only tools/Audit-Cp03NativeEndpoint.py: fixture 6/6 PASS, all 13 RSA type-1 blocks of exact 5987 Server.dat validated; bounded GZip/XML 48964 bytes/1247 elements; only literal IPv4 184.175.115.24, required 169.254.68.168 absent.
-- Four existing 5986/5987 copies share identical Server.dat SHA256; exact original Conquer.exe remains Authenticode HashMismatch. Candidate hash/trust metadata recorded in CP03-NativeEndpointAudit.json.
-- No legitimate private endpoint artifact established; local source references to other versions or injected hooks do not qualify. EndpointConfiguration remains empty. No client execution, external game endpoint contact, patch, redirect or Defender changes.
-- V4 native authentication and Login/Twin City/persistence UNVERIFIED. Ground escrow deferred; packages 1-15 and 17 UNVERIFIED as whole packages; 16 N/A; 18 parked.
+- Play/P1 native authentication/P17 Play parked; v4 Start/Stop, schema and test account PASS.
+- Native Server.dat ports 0,9959,9960; original executable HashMismatch. Network alias proposal UNVERIFIED; no host network changes.
+- DPAPI setup and runtime reader parse PASS; actual credential storage and authentication UNVERIFIED.
+- Server queue independent of Play; no package promoted without passing evidence.

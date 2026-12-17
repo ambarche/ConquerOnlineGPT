@@ -46,8 +46,14 @@ try {
     FreePorts
     if(@(Get-CimInstance Win32_Process -Filter "Name='Albetros.Game.exe' OR Name='Albetros.Login.exe' OR Name='ClassicEvolution.IntegratedLauncher.exe'").Count){Fail 'SERVER_PROCESS_PRESENT'}
     $state.Step='Credentials'
-    if(!$Interactive){$state.Status='PREPARED';$state.Reason='PRIVATE_CREDENTIAL_REQUIRED';SaveResult;exit 0}
-    $secure=Read-Host 'Existing isolated ce_cp03_local password' -AsSecureString
+    if($Interactive){$secure=Read-Host 'Existing isolated ce_cp03_local password' -AsSecureString}
+    else {
+        $credential=Join-Path $env:LOCALAPPDATA 'ClassicEvolution\CP03\ce_cp03_native5987_test.dpapi'
+        if(!(Test-Path -LiteralPath $credential -PathType Leaf)){$state.Status='PREPARED';$state.Reason='PRIVATE_CREDENTIAL_REQUIRED';SaveResult;exit 0}
+        $item=Get-Item -LiteralPath $credential
+        if($item.Length -gt 16384 -or ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)){Fail 'LOCAL_CREDENTIAL_FILE_INVALID'}
+        $secure=ConvertTo-SecureString ([IO.File]::ReadAllText($credential))
+    }
     try{$password=[Net.NetworkCredential]::new('',$secure).Password}finally{$secure.Dispose()}
     if(!$password){Fail 'PRIVATE_CREDENTIAL_REQUIRED'}
     FreePorts
