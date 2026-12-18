@@ -1,6 +1,8 @@
 # QUEUE (each unit time-boxed to 10 minutes)
-1. P3 [NEXT] Owner-only isolated SQL persistence acceptance for inventory after T43A/T43B; actual InnoDB behavior UNVERIFIED; no active DB mutation.
+1. P3 [DEFERRED TO LOCAL EXECUTION] Owner-only isolated MySQL/InnoDB persistence readback and rollback; live SQL/game required, not run.
+2. T58 [NEXT] Independent source-bound server dispatch/attack path qualification (no packet guesses, no active runtime mutation).
 # Current state
+- Assist evidence: 6090 Conquer.exe WinVerifyTrust CERT_E_EXPIRED 0x800B0101 (Fujian NetDragon), 6090 Assist SHA matches 5987 RAR; 0 ASCII/UTF16 strings ending .exe; full 16 exports/import list saved. Process targets UNVERIFIED; NO PIN. T57 AttackProcessor admission fixture 8/8 PASS (source guard only).
 - T43A exact-source typed inventory validator DONE: primary/overlay/combat method equality, /warnaserror+ build PASS, 42/42 typed cases PASS, 12/12 transaction guard static checks PASS; negative validator snapshot unchanged. SQL rollback execution still UNVERIFIED; T43B queued.
 - Assist static/archive: exact SHA256 RAR -NewGeneration-\Assist.dll and 6090 match; local 5983/85/86/87 patch lists omit it. Process targets UNVERIFIED; http:///.91.com strings and process enumeration/termination imports => BLOCKED pending authenticated source, owner Windows Sandbox and explicit approval. T43C isolated fake conflict/owner regression 8/8 PASS; live SQL still UNVERIFIED.
 - T43B fake-transaction rollback DONE: exact ExecuteInventoryTransaction executed with fake IDbConnection/IDbTransaction, 10/10 asserts PASS incl conflict, rollback and commit uncertainty; live MySQL UNVERIFIED. V8 optional CE_CP03_BIND_IP loopback source/build PASS and 7/7 fixture, portproxy v2 Check 127.0.0.1 PASS, no Apply. Assist remains BLOCKED on official provenance/process imports/Sandbox.
