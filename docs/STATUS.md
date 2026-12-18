@@ -1,7 +1,8 @@
 # QUEUE (each unit time-boxed to 10 minutes)
-1. T43B [NEXT] Isolated fake IDbConnection / IDbTransaction exact ExecuteInventoryTransaction rollback fixture; no SQL network, no live DB; checkpoint.
+1. P3 [NEXT] Owner-only isolated SQL persistence acceptance for inventory after T43A/T43B; actual InnoDB behavior UNVERIFIED; no active DB mutation.
 # Current state
 - T43A exact-source typed inventory validator DONE: primary/overlay/combat method equality, /warnaserror+ build PASS, 42/42 typed cases PASS, 12/12 transaction guard static checks PASS; negative validator snapshot unchanged. SQL rollback execution still UNVERIFIED; T43B queued.
+- T43B fake-transaction rollback DONE: exact ExecuteInventoryTransaction executed with fake IDbConnection/IDbTransaction, 10/10 asserts PASS incl conflict, rollback and commit uncertainty; live MySQL UNVERIFIED. V8 optional CE_CP03_BIND_IP loopback source/build PASS and 7/7 fixture, portproxy v2 Check 127.0.0.1 PASS, no Apply. Assist remains BLOCKED on official provenance/process imports/Sandbox.
 - Native5987 unsigned PE audit: 26 NotSigned; 9 named hash+source-qualified pins, 15 unnecessary/banned files removed in isolated v7 COPY; Assist.dll direct import only matches 6090; cannot pin. Build-v7 x86 PASS, trust fixture 33/33 PASS, real Verify FAIL Assist.dll 0x800B0100; no promotion or Play. See cp03-unsigned-pe-qualification-20261218.md.
 - Native5987 FullPlay: 51,542 file SHA256 manifest 7B540348E7895E1A4375CEF1CE59E56008AE004B6F8C12DEDC45FCE99778C914; 7 approved overlays; source was isolated unpacked archive, original client untouched.
 - Launcher Build-v6-FullPlay x86 PASS SHA256 F6B457D64E78397544628788BFE8FBF9D636359ACDA27BA2FC4541F56A9170CD; trust gate 11/11 PASS; Verify files FAIL Assist.dll NotSigned 0x800B0100. Play NOT approved.
