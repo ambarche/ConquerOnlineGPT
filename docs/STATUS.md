@@ -1,7 +1,8 @@
 # QUEUE (each unit time-boxed to 10 minutes)
 1. P3 [DEFERRED TO LOCAL EXECUTION] Owner-only isolated MySQL/InnoDB persistence readback and rollback; live SQL/game required, not run.
-2. T58 [NEXT] Independent source-bound server dispatch/attack path qualification (no packet guesses, no active runtime mutation).
+2. T59 [NEXT] Source-bound server follow-up without repeating T44-T58; P3 SQL remains deferred.
 # Current state
+- V9 Assist exact conditional SHA pin: VirusTotal UNKNOWN, build PASS, gate tests 10/10 PASS, Verify FAIL next unsigned C3_CORE_DLL.dll 0x800B0100; no promotion. Outbound firewall Check PASS, rules0, 127 endpoints unavailable, alias absent, Apply NOT run. T58 source dispatch 8/8 PASS.
 - Assist evidence: 6090 Conquer.exe WinVerifyTrust CERT_E_EXPIRED 0x800B0101 (Fujian NetDragon), 6090 Assist SHA matches 5987 RAR; 0 ASCII/UTF16 strings ending .exe; full 16 exports/import list saved. Process targets UNVERIFIED; NO PIN. T57 AttackProcessor admission fixture 8/8 PASS (source guard only).
 - T43A exact-source typed inventory validator DONE: primary/overlay/combat method equality, /warnaserror+ build PASS, 42/42 typed cases PASS, 12/12 transaction guard static checks PASS; negative validator snapshot unchanged. SQL rollback execution still UNVERIFIED; T43B queued.
 - Assist static/archive: exact SHA256 RAR -NewGeneration-\Assist.dll and 6090 match; local 5983/85/86/87 patch lists omit it. Process targets UNVERIFIED; http:///.91.com strings and process enumeration/termination imports => BLOCKED pending authenticated source, owner Windows Sandbox and explicit approval. T43C isolated fake conflict/owner regression 8/8 PASS; live SQL still UNVERIFIED.
