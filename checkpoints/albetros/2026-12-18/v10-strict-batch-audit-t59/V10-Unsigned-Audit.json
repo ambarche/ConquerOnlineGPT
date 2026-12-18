@@ -1,0 +1,301 @@
+[
+  {
+    "relative": "Assist.dll",
+    "sha256": "11971E631029049041E053D40337E5A80C3E09A13E5A57E681868E57D0BB8568",
+    "status": "NotSigned",
+    "decision": "V9 ONLY",
+    "why": "VT not reported; V10 exception disallowed",
+    "source_matches": [
+      {
+        "folder": "6090",
+        "winverifytrust": "0x800B0101"
+      }
+    ],
+    "qualified_refs": [
+      "6090"
+    ],
+    "chain": [],
+    "hook": "",
+    "injection": "",
+    "process": "KERNEL32.dll!CreateToolhelp32Snapshot;KERNEL32.dll!Process32First;KERNEL32.dll!Process32Next;KERNEL32.dll!TerminateProcess",
+    "network": "USER32.dll!SendMessageTimeoutA"
+  },
+  {
+    "relative": "C3_CORE_DLL.dll",
+    "sha256": "9730E9F0F526FD606B81CD440799A21F36A297A1019AF7539F0BC3CFE7F98CBB",
+    "status": "NotSigned",
+    "decision": "BLOCKED",
+    "why": "only 1 qualifying 0x800B0101 client; patch chain absent",
+    "source_matches": [
+      {
+        "folder": "5615",
+        "winverifytrust": "0x800B010C"
+      },
+      {
+        "folder": "6090",
+        "winverifytrust": "0x800B0101"
+      }
+    ],
+    "qualified_refs": [
+      "6090"
+    ],
+    "chain": [],
+    "hook": "",
+    "injection": "",
+    "process": "",
+    "network": ""
+  },
+  {
+    "relative": "DataThread.dll",
+    "sha256": "AF2A283415B3279B677C71581DD75E297D240B5384AEF0805F15EDCA0A33DCC2",
+    "status": "NotSigned",
+    "decision": "BLOCKED",
+    "why": "hook/injection/process imports",
+    "source_matches": [
+      {
+        "folder": "5087",
+        "winverifytrust": "0x00000000"
+      },
+      {
+        "folder": "5517",
+        "winverifytrust": "0x800B010C"
+      },
+      {
+        "folder": "5615",
+        "winverifytrust": "0x800B010C"
+      },
+      {
+        "folder": "6090",
+        "winverifytrust": "0x800B0101"
+      }
+    ],
+    "qualified_refs": [
+      "6090"
+    ],
+    "chain": [],
+    "hook": "",
+    "injection": "",
+    "process": "KERNEL32.dll!TerminateProcess",
+    "network": ""
+  },
+  {
+    "relative": "graphic.dll",
+    "sha256": "2216C852550998CF0F899F9EEFC009D63D18A939EB23F8BF91E237EBF512E579",
+    "status": "NotSigned",
+    "decision": "BLOCKED",
+    "why": "only 1 qualifying 0x800B0101 client; patch chain absent",
+    "source_matches": [
+      {
+        "folder": "5615",
+        "winverifytrust": "0x800B010C"
+      },
+      {
+        "folder": "6090",
+        "winverifytrust": "0x800B0101"
+      }
+    ],
+    "qualified_refs": [
+      "6090"
+    ],
+    "chain": [],
+    "hook": "",
+    "injection": "",
+    "process": "",
+    "network": ""
+  },
+  {
+    "relative": "GraphicData.dll",
+    "sha256": "4CAFD5D8C959AD520933FF9FC36ECF7745779BC3A94226450D0C8919BCB0FD58",
+    "status": "NotSigned",
+    "decision": "BLOCKED",
+    "why": "only 1 qualifying 0x800B0101 client; patch chain absent",
+    "source_matches": [
+      {
+        "folder": "5615",
+        "winverifytrust": "0x800B010C"
+      },
+      {
+        "folder": "6090",
+        "winverifytrust": "0x800B0101"
+      }
+    ],
+    "qualified_refs": [
+      "6090"
+    ],
+    "chain": [],
+    "hook": "",
+    "injection": "",
+    "process": "",
+    "network": ""
+  },
+  {
+    "relative": "Microsoft.VC90.MFC\\mfcm90.dll",
+    "sha256": "57B6FF7F254EF62B2E7277CE4438BA21E7B92CDB5066BC6615ADA65DC3CE6FD8",
+    "status": "NotSigned",
+    "decision": "BLOCKED",
+    "why": "hook/injection/process imports",
+    "source_matches": [
+      {
+        "folder": "5615",
+        "winverifytrust": "0x800B010C"
+      },
+      {
+        "folder": "6090",
+        "winverifytrust": "0x800B0101"
+      }
+    ],
+    "qualified_refs": [
+      "6090"
+    ],
+    "chain": [],
+    "hook": "",
+    "injection": "",
+    "process": "KERNEL32.dll!TerminateProcess",
+    "network": "USER32.dll!SendMessageA"
+  },
+  {
+    "relative": "msvcp60.dll",
+    "sha256": "FED76003F544525783796A22A07B190A8340874C11B5CF1999196C697D51E154",
+    "status": "NotSigned",
+    "decision": "BLOCKED",
+    "why": "hook/injection/process imports",
+    "source_matches": [
+      {
+        "folder": "5087",
+        "winverifytrust": "0x00000000"
+      },
+      {
+        "folder": "5517",
+        "winverifytrust": "0x800B010C"
+      },
+      {
+        "folder": "5615",
+        "winverifytrust": "0x800B010C"
+      },
+      {
+        "folder": "6090",
+        "winverifytrust": "0x800B0101"
+      }
+    ],
+    "qualified_refs": [
+      "6090"
+    ],
+    "chain": [],
+    "hook": "",
+    "injection": "",
+    "process": "KERNEL32.dll!TerminateProcess",
+    "network": ""
+  },
+  {
+    "relative": "Net.dll",
+    "sha256": "89FC6BD533530684ACA82DEE5748CCEA06BC0918986E057E6E158505A49FB3B0",
+    "status": "NotSigned",
+    "decision": "BLOCKED",
+    "why": "hook/injection/process imports",
+    "source_matches": [
+      {
+        "folder": "5087",
+        "winverifytrust": "0x00000000"
+      },
+      {
+        "folder": "5517",
+        "winverifytrust": "0x800B010C"
+      },
+      {
+        "folder": "5615",
+        "winverifytrust": "0x800B010C"
+      },
+      {
+        "folder": "6090",
+        "winverifytrust": "0x800B0101"
+      }
+    ],
+    "qualified_refs": [
+      "6090"
+    ],
+    "chain": [],
+    "hook": "USER32.dll!CallNextHookEx;USER32.dll!SetWindowsHookExA;USER32.dll!UnhookWindowsHookEx",
+    "injection": "",
+    "process": "KERNEL32.dll!TerminateProcess",
+    "network": "USER32.dll!SendMessageA"
+  },
+  {
+    "relative": "Role3D.dll",
+    "sha256": "6ACD3E5C1FC87D0BE4A843DDD726EF62CF067F2D07C2344652434572B8CB235C",
+    "status": "NotSigned",
+    "decision": "BLOCKED",
+    "why": "only 1 qualifying 0x800B0101 client; patch chain absent",
+    "source_matches": [
+      {
+        "folder": "5615",
+        "winverifytrust": "0x800B010C"
+      },
+      {
+        "folder": "6090",
+        "winverifytrust": "0x800B0101"
+      }
+    ],
+    "qualified_refs": [
+      "6090"
+    ],
+    "chain": [],
+    "hook": "",
+    "injection": "",
+    "process": "",
+    "network": ""
+  },
+  {
+    "relative": "TqPackage.dll",
+    "sha256": "BEA784D2B7F697D180F63847F9B7CD91B19493A6BC36056E5B7E51D922369EA1",
+    "status": "NotSigned",
+    "decision": "BLOCKED",
+    "why": "only 1 qualifying 0x800B0101 client; patch chain absent",
+    "source_matches": [
+      {
+        "folder": "5615",
+        "winverifytrust": "0x800B010C"
+      },
+      {
+        "folder": "6090",
+        "winverifytrust": "0x800B0101"
+      }
+    ],
+    "qualified_refs": [
+      "6090"
+    ],
+    "chain": [],
+    "hook": "",
+    "injection": "",
+    "process": "",
+    "network": ""
+  },
+  {
+    "relative": "TqPackageWdf.dll",
+    "sha256": "51312489C69CE51205CF2B84768A2BC875468E1177B092FED0ACA0B1EE14C571",
+    "status": "NotSigned",
+    "decision": "BLOCKED",
+    "why": "only 1 qualifying 0x800B0101 client; patch chain absent",
+    "source_matches": [
+      {
+        "folder": "5517",
+        "winverifytrust": "0x800B010C"
+      },
+      {
+        "folder": "5615",
+        "winverifytrust": "0x800B010C"
+      },
+      {
+        "folder": "6090",
+        "winverifytrust": "0x800B0101"
+      }
+    ],
+    "qualified_refs": [
+      "6090"
+    ],
+    "chain": [],
+    "hook": "",
+    "injection": "",
+    "process": "",
+    "network": ""
+  }
+]

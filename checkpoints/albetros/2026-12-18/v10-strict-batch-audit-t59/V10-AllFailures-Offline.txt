@@ -1,0 +1,17 @@
+Assist.dll 0x800B0100
+C3_CORE_DLL.dll 0x800B0100
+Chat.dll 0x800B0101
+DataThread.dll 0x800B0100
+GameData.dll 0x800B0101
+graphic.dll 0x800B0100
+GraphicData.dll 0x800B0100
+Microsoft.VC90.MFC\mfcm90.dll 0x800B0100
+msvcp60.dll 0x800B0100
+ndist.dll 0x800B010C
+NdSafeDll.dll 0x800B0101
+NDSound.dll 0x800B010C
+Net.dll 0x800B0100
+Role3D.dll 0x800B0100
+RoleView.dll 0x800B0101
+TqPackage.dll 0x800B0100
+TqPackageWdf.dll 0x800B0100

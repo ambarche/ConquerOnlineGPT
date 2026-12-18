@@ -1,0 +1,170 @@
+[
+    {
+        "Relative":  "AntiRobotClient.dll",
+        "SHA256":  "C1FBBCD3F4200087FF6F6FA1BA3AB5503838D76FDF2BD9B0F5F3212679ADCBF4",
+        "Size":  2968520,
+        "Status":  "Valid"
+    },
+    {
+        "Relative":  "Assist.dll",
+        "SHA256":  "11971E631029049041E053D40337E5A80C3E09A13E5A57E681868E57D0BB8568",
+        "Size":  73728,
+        "Status":  "NotSigned"
+    },
+    {
+        "Relative":  "C3_CORE_DLL.dll",
+        "SHA256":  "9730E9F0F526FD606B81CD440799A21F36A297A1019AF7539F0BC3CFE7F98CBB",
+        "Size":  757760,
+        "Status":  "NotSigned"
+    },
+    {
+        "Relative":  "Chat.dll",
+        "SHA256":  "ED9444535165D421FF8FBD036408ED58C4931FC7DDA5D0CBE969553F842BDD91",
+        "Size":  196832,
+        "Status":  "UnknownError"
+    },
+    {
+        "Relative":  "Conquer.exe",
+        "SHA256":  "79065DABFE9160D3BC472E6551DB43851E53277C07ABF019A69D061CD91CD223",
+        "Size":  6785760,
+        "Status":  "UnknownError"
+    },
+    {
+        "Relative":  "DataThread.dll",
+        "SHA256":  "AF2A283415B3279B677C71581DD75E297D240B5384AEF0805F15EDCA0A33DCC2",
+        "Size":  57344,
+        "Status":  "NotSigned"
+    },
+    {
+        "Relative":  "GameData.dll",
+        "SHA256":  "CB105401D6D3DFEEE28733962E523E54D7846D5CC3518DB98A432FC6FC6402A8",
+        "Size":  235744,
+        "Status":  "UnknownError"
+    },
+    {
+        "Relative":  "graphic.dll",
+        "SHA256":  "2216C852550998CF0F899F9EEFC009D63D18A939EB23F8BF91E237EBF512E579",
+        "Size":  327680,
+        "Status":  "NotSigned"
+    },
+    {
+        "Relative":  "GraphicData.dll",
+        "SHA256":  "4CAFD5D8C959AD520933FF9FC36ECF7745779BC3A94226450D0C8919BCB0FD58",
+        "Size":  241664,
+        "Status":  "NotSigned"
+    },
+    {
+        "Relative":  "msvcp60.dll",
+        "SHA256":  "FED76003F544525783796A22A07B190A8340874C11B5CF1999196C697D51E154",
+        "Size":  413696,
+        "Status":  "NotSigned"
+    },
+    {
+        "Relative":  "ndist.dll",
+        "SHA256":  "BBA5E47489410C56C908D64CBC77C457898D7E5171F4BC556713ECEC92AD7232",
+        "Size":  388152,
+        "Status":  "UnknownError"
+    },
+    {
+        "Relative":  "NdSafeDll.dll",
+        "SHA256":  "0D3E94337C1802B380CE598971397AE225BAA435F03E23F4BF158777F49378F8",
+        "Size":  455904,
+        "Status":  "UnknownError"
+    },
+    {
+        "Relative":  "NDSound.dll",
+        "SHA256":  "38B82BA6AE1FBED8410F59CB9640BE066354F3FE358962AA75C090DA1A6DEBE4",
+        "Size":  105536,
+        "Status":  "UnknownError"
+    },
+    {
+        "Relative":  "Net.dll",
+        "SHA256":  "89FC6BD533530684ACA82DEE5748CCEA06BC0918986E057E6E158505A49FB3B0",
+        "Size":  114688,
+        "Status":  "NotSigned"
+    },
+    {
+        "Relative":  "OpenAL32.dll",
+        "SHA256":  "1797D150A2E23AF4F390F5C33EB598C6F58D0454011D74941F5316ADD900BBDD",
+        "Size":  109080,
+        "Status":  "Valid"
+    },
+    {
+        "Relative":  "Role3D.dll",
+        "SHA256":  "6ACD3E5C1FC87D0BE4A843DDD726EF62CF067F2D07C2344652434572B8CB235C",
+        "Size":  159744,
+        "Status":  "NotSigned"
+    },
+    {
+        "Relative":  "RoleView.dll",
+        "SHA256":  "CEE518B8A74FCF05868BC504A16A1A80F0D6A5700732BE13A88D19AA0B7BC84F",
+        "Size":  126688,
+        "Status":  "UnknownError"
+    },
+    {
+        "Relative":  "tqanp.dll",
+        "SHA256":  "49BD67F500FAE06C48907382DA2ECEE02ED72958272448830291B55476E0551F",
+        "Size":  3620808,
+        "Status":  "Valid"
+    },
+    {
+        "Relative":  "TqPackage.dll",
+        "SHA256":  "BEA784D2B7F697D180F63847F9B7CD91B19493A6BC36056E5B7E51D922369EA1",
+        "Size":  81920,
+        "Status":  "NotSigned"
+    },
+    {
+        "Relative":  "TqPackageWdf.dll",
+        "SHA256":  "51312489C69CE51205CF2B84768A2BC875468E1177B092FED0ACA0B1EE14C571",
+        "Size":  57344,
+        "Status":  "NotSigned"
+    },
+    {
+        "Relative":  "TQPlat.dll",
+        "SHA256":  "947A44C7B13E4C06817A202347F009453F37609377538482060BE552401B48D2",
+        "Size":  688072,
+        "Status":  "Valid"
+    },
+    {
+        "Relative":  "wrap_oal.dll",
+        "SHA256":  "A4E46E6D09C4B0966824A2F6628EBF738E813672692A52A0D63D982E1030EF4F",
+        "Size":  444952,
+        "Status":  "Valid"
+    },
+    {
+        "Relative":  "wrap_oal1.dll",
+        "SHA256":  "A4E46E6D09C4B0966824A2F6628EBF738E813672692A52A0D63D982E1030EF4F",
+        "Size":  444952,
+        "Status":  "Valid"
+    },
+    {
+        "Relative":  "Microsoft.VC90.CRT\\msvcp90.dll",
+        "SHA256":  "91FD46D7335C9990A20F215B9F6F53BC59551420A9C99AD8110AE2F9FF7598F0",
+        "Size":  572928,
+        "Status":  "Valid"
+    },
+    {
+        "Relative":  "Microsoft.VC90.CRT\\msvcr90.dll",
+        "SHA256":  "CF420ACED0D810E1D75F6811DD986F2D9FDED2FBB8D61FC9A7024520C475FEBB",
+        "Size":  655872,
+        "Status":  "Valid"
+    },
+    {
+        "Relative":  "Microsoft.VC90.MFC\\mfc90.dll",
+        "SHA256":  "33AAAD746F1873A862CDB8C4AE6002BF3503144681422EE2B5D3742E437D751E",
+        "Size":  3768312,
+        "Status":  "Valid"
+    },
+    {
+        "Relative":  "Microsoft.VC90.MFC\\mfc90u.dll",
+        "SHA256":  "443FD2E5FCE845E3E682F6057081B8209E4B7D1F50E2938F7CFC003F2A6B1A01",
+        "Size":  3783672,
+        "Status":  "Valid"
+    },
+    {
+        "Relative":  "Microsoft.VC90.MFC\\mfcm90.dll",
+        "SHA256":  "57B6FF7F254EF62B2E7277CE4438BA21E7B92CDB5066BC6615ADA65DC3CE6FD8",
+        "Size":  59904,
+        "Status":  "NotSigned"
+    }
+]
