@@ -1,0 +1,30 @@
+/nostdlib+
+/langversion:7.3
+/deterministic+
+/optimize+
+/platform:x86
+/target:winexe
+/main:Launcher
+/define:ORIGINAL_CLIENT_BASELINE,ORIGINAL_NEW_GENERATION,INTEGRATED_ALBETROS
+/out:"D:\CQ GPT\Albetros-Validation\SessionIntegration-20261209\LauncherCandidate\CP03\Build-v10-BatchVerify-20261218\ClassicEvolution.IntegratedLauncher.exe"
+/reference:"D:\CQ GPT\Albetros-Validation\ManagedLegacyIntegration-Checkpoint02-20261206\References\Game\mscorlib.dll"
+/reference:"D:\CQ GPT\Albetros-Validation\ManagedLegacyIntegration-Checkpoint02-20261206\References\Game\MySql.Data.dll"
+/reference:"D:\CQ GPT\Albetros-Validation\ManagedLegacyIntegration-Checkpoint02-20261206\References\Game\System.dll"
+/reference:"D:\CQ GPT\Albetros-Validation\ManagedLegacyIntegration-Checkpoint02-20261206\References\Game\System.Core.dll"
+/reference:"D:\CQ GPT\Albetros-Validation\ManagedLegacyIntegration-Checkpoint02-20261206\References\Game\System.Data.dll"
+/reference:"D:\CQ GPT\Albetros-Validation\ManagedLegacyIntegration-Checkpoint02-20261206\References\Game\System.Drawing.dll"
+/reference:"D:\CQ GPT\Albetros-Validation\ManagedLegacyIntegration-Checkpoint02-20261206\References\Game\System.Windows.Forms.dll"
+/reference:"D:\CQ GPT\Albetros-Validation\ManagedLegacyIntegration-Checkpoint02-20261206\References\Game\System.Xml.dll"
+"D:\CQ GPT\Albetros-Validation\SessionIntegration-20261209\LauncherCandidate\CP03\Source-v10-BatchVerify-20261218\Launcher.cs"
+"D:\CQ GPT\Albetros-Validation\SessionIntegration-20261209\LauncherCandidate\CP03\Source-v10-BatchVerify-20261218\IntegratedAlbetrosLifecycle.cs"
+"D:\CQ GPT\Albetros-Validation\SessionIntegration-20261209\LauncherCandidate\CP03\Source-v10-BatchVerify-20261218\OriginalBaseline.cs"
+"D:\CQ GPT\Albetros-Validation\SessionIntegration-20261209\LauncherCandidate\CP03\Source-v10-BatchVerify-20261218\NewGenerationProfile.cs"
+"D:\CQ GPT\Albetros-Validation\SessionIntegration-20261209\LauncherCandidate\CP03\Source-v10-BatchVerify-20261218\NewGenerationInstallation.cs"
+"D:\CQ GPT\Albetros-Validation\SessionIntegration-20261209\LauncherCandidate\CP03\Source-v10-BatchVerify-20261218\OriginalRepair.cs"
+"D:\CQ GPT\Albetros-Validation\SessionIntegration-20261209\LauncherCandidate\CP03\Source-v10-BatchVerify-20261218\BoundPort.cs"
+"D:\CQ GPT\Albetros-Validation\SessionIntegration-20261209\LauncherCandidate\CP03\Source-v10-BatchVerify-20261218\PrivateEndpoint.cs"
+"D:\CQ GPT\Albetros-Validation\SessionIntegration-20261209\LauncherCandidate\CP03\Source-v10-BatchVerify-20261218\BlockedInstallationPins.cs"
+"D:\CQ GPT\Albetros-Validation\SessionIntegration-20261209\LauncherCandidate\CP03\Source-v10-BatchVerify-20261218\Program.Native5987.cs"
+"D:\CQ GPT\Albetros-Validation\SessionIntegration-20261209\LauncherCandidate\CP03\Source-v10-BatchVerify-20261218\Cp03Smoke.cs"
+/reference:"C:\Program Files (x86)\Reference Assemblies\Microsoft\Framework\.NETFramework\v4.8\System.Security.dll"
+"D:\CQ GPT\Albetros-Validation\SessionIntegration-20261209\LauncherCandidate\CP03\Source-v10-BatchVerify-20261218\QualifiedUnsignedDependencyPins.cs"

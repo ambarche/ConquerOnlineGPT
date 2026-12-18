@@ -7,4 +7,4 @@
 - Derived Source-v6-FullPlay x86 build and pinned-entry regression 11/11 PASS; Build-v5-Recovery unchanged.
 - V9 x86 build and trust gate 10/10 PASS, Verify files FAIL C3_CORE_DLL.dll 0x800B0100; no promotion or Play.
 - Launcher GUI and DPAPI startup PASS: Game 5816, Login 9959/9960; loopback Check PASS, Apply/Cleanup NOT executed.
-- V10 strict audit: 11 NotSigned, zero eligible new pins; offline WinVerifyTrust 17 fail, multi-file launcher Verify pending fixture correction. No promotion; T59 isolated 8/8 PASS.
+- V10 six exact hash engine pins, process/hook imports rejected; real Verify V10_ALL_FAILURES=11, NOT promoted. T60 preflight 8/8 PASS.

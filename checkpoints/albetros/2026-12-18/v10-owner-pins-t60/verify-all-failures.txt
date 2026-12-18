@@ -1,0 +1,11 @@
+Original executable trust check failed: Assist.dll (0x800B0100).
+Original executable trust check failed: Chat.dll (0x800B0101).
+Original executable trust check failed: DataThread.dll (0x800B0100).
+Original executable trust check failed: GameData.dll (0x800B0101).
+Original executable trust check failed: msvcp60.dll (0x800B0100).
+Original executable trust check failed: ndist.dll (0x800B010C).
+Original executable trust check failed: NdSafeDll.dll (0x800B0101).
+Original executable trust check failed: NDSound.dll (0x800B010C).
+Original executable trust check failed: Net.dll (0x800B0100).
+Original executable trust check failed: RoleView.dll (0x800B0101).
+Original executable trust check failed: Microsoft.VC90.MFC\mfcm90.dll (0x800B0100).
