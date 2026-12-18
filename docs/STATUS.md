@@ -1,6 +1,7 @@
 # QUEUE (each unit time-boxed to 10 minutes)
 1. T43 [NEXT, NOT STARTED] Full typed isolated Database.ValidInventoryWrites harness; verified negative rollback and no SQL connection; save new checkpoint.
 # Current state
+- Native5987 unsigned PE audit: 26 NotSigned; 9 named hash+source-qualified pins, 15 unnecessary/banned files removed in isolated v7 COPY; Assist.dll direct import only matches 6090; cannot pin. Build-v7 x86 PASS, trust fixture 33/33 PASS, real Verify FAIL Assist.dll 0x800B0100; no promotion or Play. See cp03-unsigned-pe-qualification-20261218.md.
 - Native5987 FullPlay: 51,542 file SHA256 manifest 7B540348E7895E1A4375CEF1CE59E56008AE004B6F8C12DEDC45FCE99778C914; 7 approved overlays; source was isolated unpacked archive, original client untouched.
 - Launcher Build-v6-FullPlay x86 PASS SHA256 F6B457D64E78397544628788BFE8FBF9D636359ACDA27BA2FC4541F56A9170CD; trust gate 11/11 PASS; Verify files FAIL Assist.dll NotSigned 0x800B0100. Play NOT approved.
 - GUI PID 23148 launched by stored DPAPI (no password prompt): Game PID22372 WORLD_READY :5816, Login PID19728 :9959/:9960; loopback Check PASS, alias/proxy 0, no adapter, no Apply; endpoint UNVERIFIED.
