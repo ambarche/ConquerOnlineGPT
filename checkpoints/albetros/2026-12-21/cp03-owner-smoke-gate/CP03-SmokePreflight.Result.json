@@ -1,0 +1,89 @@
+﻿{
+    "SnapshotUTC":  "2026-12-21T03:05:17.5888372Z",
+    "Mode":  "READ_ONLY_PREP_ONLY",
+    "ReadyForOwnerStart":  false,
+    "ChecksPassed":  5,
+    "ChecksTotal":  10,
+    "Checks":  [
+                   {
+                       "Id":  1,
+                       "Name":  "IsolatedVirtualAdapter",
+                       "Pass":  true
+                   },
+                   {
+                       "Id":  2,
+                       "Name":  "ServerPrivateIPConfig",
+                       "Pass":  true
+                   },
+                   {
+                       "Id":  3,
+                       "Name":  "ThreePortsUnoccupied",
+                       "Pass":  true
+                   },
+                   {
+                       "Id":  4,
+                       "Name":  "NoActiveGameLoginClient",
+                       "Pass":  true
+                   },
+                   {
+                       "Id":  5,
+                       "Name":  "T68BuildDigestVerified",
+                       "Pass":  true
+                   },
+                   {
+                       "Id":  6,
+                       "Name":  "InstalledGameEqualsT68",
+                       "Pass":  false
+                   },
+                   {
+                       "Id":  7,
+                       "Name":  "InstalledGameMatchesReviewedSourcePin",
+                       "Pass":  false
+                   },
+                   {
+                       "Id":  8,
+                       "Name":  "LoginAndCoreMatchReviewedSourcePins",
+                       "Pass":  false
+                   },
+                   {
+                       "Id":  9,
+                       "Name":  "OriginalNativeClientSignatureValid",
+                       "Pass":  false
+                   },
+                   {
+                       "Id":  10,
+                       "Name":  "V10LauncherTrustEvidenceClear",
+                       "Pass":  false
+                   }
+               ],
+    "Runtime":  {
+                    "PrivateIp":  "169.254.68.168",
+                    "GameSHA256":  "4E4619A01B2FD85DF5EEECD849344A4A5E407A7852CF12950C08E3BCC39986E2",
+                    "LoginSHA256":  "73EB4168127876A078A6EB5B8895CFE563BF4B1B08767D603D1432EF73FF0C15",
+                    "CoreSHA256":  "F3E0F75A7BAD40DBB935D43A46EF7BDE55872AFBAFEA15249B7631441B485D37",
+                    "T68StagedGameSHA256":  "796E83D5A6392F4E7092C00B4D1454401B6F30F15AA2C25678F6BD36695E9266",
+                    "V10LauncherSHA256":  "AA7E2606CAA2EFE8C1CAB3C02AF74BBF956CE83802C1AB754420B31D79C2B591",
+                    "ClientSHA256":  "2108607E86735C49F5FEA050F045A2373C9F9038762AC8499DA4702F98978916",
+                    "ClientSignature":  "HashMismatch",
+                    "PreviousV10FailuresCount":  11,
+                    "V10ReportDate":  "2026-12-18",
+                    "ActiveV10VerifyProcesses":  [
+                                                     5932
+                                                 ],
+                    "ActiveGameLoginClientProcesses":  [
+
+                                                       ]
+                },
+    "Blockers":  [
+                     "InstalledGameEqualsT68",
+                     "InstalledGameMatchesReviewedSourcePin",
+                     "LoginAndCoreMatchReviewedSourcePins",
+                     "OriginalNativeClientSignatureValid",
+                     "V10LauncherTrustEvidenceClear"
+                 ],
+    "Notes":  [
+                  "The V10 failure list is an earlier actual check, not a fresh check; never infer new PASS from it.",
+                  "T68 staged Game.exe has not been promoted and is not the currently installed runtime Game.exe.",
+                  "Reviewed source pins are diagnostic only: the compiled starter --private-check is authoritative. No MySQL, server/client, adapter, or trust changes."
+              ]
+}

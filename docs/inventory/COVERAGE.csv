@@ -14524,3 +14524,4 @@ Albetros combat authorization,T65 GuildWar fealty,checkpoints/albetros/2026-12-2
 Albetros GuildManager,T66 GuildManager concurrent registry,checkpoints/albetros/2026-12-21/t66-guildregistry-concurrent/GuildManager.patch,11,10/10,STAGED_BUILD_PASS_RUNTIME_UNVERIFIED
 Albetros GuildManager,T67 GuildDestroy preflight,checkpoints/albetros/2026-12-21/t67-guild-destroy-preflight/GuildManager.patch,11,10/10,STAGED_BUILD_PASS_DB_RUNTIME_UNVERIFIED
 Albetros GuildAttr and GuildManager,T68 GuildAttr persistence,checkpoints/albetros/2026-12-21/t68-guildattr-persistence/GuildAttr.patch; checkpoints/albetros/2026-12-21/t68-guildattr-persistence/GuildManager.patch,11,10/10,STAGED_BUILD_PASS_SQL_UNVERIFIED
+Classic Evolution Windows smoke readiness,S01 owner smoke gate,checkpoints/albetros/2026-12-21/cp03-owner-smoke-gate/CP03-SmokePreflight.ps1,17,5/10 NO-GO,READ_ONLY_NO_PROMOTION_TRUST_BLOCKED
