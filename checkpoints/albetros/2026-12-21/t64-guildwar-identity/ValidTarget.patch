@@ -1,0 +1,11 @@
+--- a/Handlers/Attack/Handler.cs
++++ b/Handlers/Attack/Handler.cs
+@@ -2342,7 +2342,7 @@
+                         var minor = attacked as SOB;
+                         if (GuildWar.CurrentWinner != null && attacker.Map.ID == 1038)
+                         {
+-                            if (GuildWar.CurrentWinner == main.Guild)
++                            if (main.GuildId != 0 && GuildWar.CurrentWinner.Id == main.GuildId)
+                                 return false;
+                         }
+                         return true;
