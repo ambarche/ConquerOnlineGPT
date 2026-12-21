@@ -1,0 +1,17 @@
+--- a/Handlers/Attack/Handler.cs
++++ b/Handlers/Attack/Handler.cs
+@@ -2251,7 +2251,13 @@
+                         else if (attacked is SOB)
+                         {
+                             var minor = attacked as SOB;
+-                            if (main.CtfTeam.Flag == minor)
++                            if (main.CtfTeam == null || main.CtfTeam.Flag == minor)
++                                return false;
++                            // CTF flags must obey the same map attack-disable gates as CTF players.
++                            if (Kernel.NoPkMap.Contains(attacker.Map.ID))
++                                return false;
++                            if (Kernel.CQMAP.ContainsKey(attacker.MapID) &&
++                                Kernel.CQMAP[attacker.MapID].ContainsFlag(MapTypeFlags.PkDisable))
+                                 return false;
+                         }
+                     }
