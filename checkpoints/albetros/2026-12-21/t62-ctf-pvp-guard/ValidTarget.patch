@@ -1,0 +1,33 @@
+--- a/Handlers/Attack/Handler.cs
++++ b/Handlers/Attack/Handler.cs
+@@ -2232,6 +2232,7 @@
+                 if (attacker is Player)
+                 {
+                     var main = attacker as Player;
++                bool ctfOpposingPlayer = false;
+
+                     if (attacker.Map.ID == 2060)
+                     {
+@@ -2241,7 +2242,11 @@
+                             if (main.CtfTeam == minor.CtfTeam)
+                                 return false;
+                             if (Kernel.CQMAP.ContainsKey(attacker.MapID))
+-                            { return (!Kernel.CQMAP[attacker.MapID].ContainsFlag(MapTypeFlags.PkDisable)); }
++                        {
++                            if (Kernel.CQMAP[attacker.MapID].ContainsFlag(MapTypeFlags.PkDisable))
++                                return false;
++                            ctfOpposingPlayer = true;
++                        }
+                         }
+                         else if (attacked is SOB)
+                         {
+@@ -2274,7 +2279,8 @@
+                             }
+                         }
+                         #endregion
+-                        switch (main.AttackMode)
++                        if (ctfOpposingPlayer) return true;
++                    switch (main.AttackMode)
+                         {
+                             case PkMode.Pk:
+                                 {
