@@ -37,3 +37,13 @@ Check is read-only. Server needs all 10 checks PASS, compiled starter --private-
 ## Highest-priority next unit
 
 **S02:** prepare and verify a matching isolated Game/Login/Core runtime and owner-reviewed pinned startup binary without touching the installed server; separately qualify an intact trusted native Conquer.exe and remediate V10 Verify failures. Until both gates pass, **do not execute client or claim T68 live integration**. T69 GuildAttr persistence rollback remains queued; owner-only MySQL execution stays deferred.
+
+## S01 owner-command correction (verified 2026-12-21)
+The initial check commands ran correctly; red PowerShell errors meant fail-closed NO-GO, not bad syntax. The first owner script unnecessarily made server readiness depend on Native5987 client/V10 trust. Fixed: Server mode now assesses independent **server checks 1–8** (currently 5/8) and still insists on compiled --private-check PASS before any startup. Client mode separately verifies original client Authenticode and fresh launcher integrity. Plain-text NO-GO replaces noisy Write-Error; no server/client process started, no trust bypass.
+Owner rerun exactly:
+
+    $smoke = 'D:\CQ GPT\ConquerOnlineGPT-CP03\checkpoints\albetros\2026-12-21\cp03-owner-smoke-gate\CP03-OwnerSmoke.ps1'
+    powershell.exe -NoProfile -ExecutionPolicy Bypass -File $smoke -Mode Server
+    powershell.exe -NoProfile -ExecutionPolicy Bypass -File $smoke -Mode Client
+
+Both scripts PowerShell ParseFile PASS; Server test result **5/8 NO-GO exit 2**, Client signature **NO-GO exit 2**. Full Check mode remains 5/10. Remaining server faults are installed Game != T68, reviewed Game pin mismatch, reviewed Login pin mismatch / compiled starter's own private-check failure. Do not copy T68 onto the runtime blindly. The original client remains Authenticode HashMismatch.

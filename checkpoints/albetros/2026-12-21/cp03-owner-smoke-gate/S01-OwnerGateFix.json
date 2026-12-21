@@ -1,0 +1,10 @@
+{
+  "unit": "S01 Owner command correction",
+  "gate_server": "5/8 NO-GO EXIT 2",
+  "gate_client": "HashMismatch NO-GO EXIT 2",
+  "all_check": "5/10 NO-GO",
+  "ps_parse": "PASS 2/2",
+  "game_started": false,
+  "client_started": false,
+  "live_promotion": false
+}

@@ -1,5 +1,7 @@
 [CmdletBinding()]
-param([string]$ReceiptPath = '')
+param([string]$ReceiptPath = '',
+    [ValidateSet('All','Server')]
+    [string]$Scope = 'All')
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
@@ -73,14 +75,20 @@ $checks = @(
     [pscustomobject]@{Id=9;Name='OriginalNativeClientSignatureValid';Pass=($clientSignature -eq 'Valid')}
     [pscustomobject]@{Id=10;Name='V10LauncherTrustEvidenceClear';Pass=($launcherSha -eq $expectedV10 -and (Test-Path -LiteralPath $failuresFile) -and $historicV10Failures.Count -eq 0 -and $verifiers.Count -eq 0)}
 )
+if ($Scope -eq 'Server') {
+    # Server readiness is independent of native client Authenticode / V10 trust.
+    $checks = @($checks | Where-Object { $_.Id -le 8 })
+}
+$total = $checks.Count
 $passed = @($checks | Where-Object Pass).Count
 $blockers = @($checks | Where-Object { -not $_.Pass } | ForEach-Object Name)
 $result = [pscustomobject][ordered]@{
     SnapshotUTC = [DateTime]::UtcNow.ToString('o')
     Mode = 'READ_ONLY_PREP_ONLY'
-    ReadyForOwnerStart = ($passed -eq 10)
+    Scope = $Scope
+    ReadyForOwnerStart = ($passed -eq $total)
     ChecksPassed = $passed
-    ChecksTotal = 10
+    ChecksTotal = $total
     Checks = $checks
     Runtime = [pscustomobject]@{
         PrivateIp=$adapterIp
@@ -112,6 +120,6 @@ foreach ($c in $checks) {
     $status = if ($c.Pass) { 'PASS' } else { 'FAIL' }
     Write-Output ("{0}: {1} {2}" -f $c.Id,$status,$c.Name)
 }
-Write-Output ("SMOKE_READY={0}; PASS={1}/10; CLIENT_SIGNATURE={2}; HISTORIC_V10_FAILURES={3}" -f $result.ReadyForOwnerStart,$passed,$clientSignature,$historicV10Failures.Count)
-if ($passed -ne 10) { exit 2 }
+Write-Output ("SMOKE_READY={0}; PASS={1}/{4}; CLIENT_SIGNATURE={2}; HISTORIC_V10_FAILURES={3}" -f $result.ReadyForOwnerStart,$passed,$clientSignature,$historicV10Failures.Count,$total)
+if ($passed -ne $total) { exit 2 }
 exit 0

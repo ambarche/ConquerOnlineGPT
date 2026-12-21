@@ -13,16 +13,17 @@ $launcher = 'D:\CQ GPT\Albetros-Validation\SessionIntegration-20261209\LauncherC
 $launcherSha = 'AA7E2606CAA2EFE8C1CAB3C02AF74BBF956CE83802C1AB754420B31D79C2B591'
 
 if ($Mode -eq 'Check' -or $Mode -eq 'Server') {
-    & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $preflight
+    $scope = if ($Mode -eq 'Server') { 'Server' } else { 'All' }
+    & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $preflight -Scope $scope
     $checkCode = $LASTEXITCODE
     if ($Mode -eq 'Check') { exit $checkCode }
     if ($checkCode -ne 0) {
-        Write-Error 'NO-GO: smoke readiness failed. Server was NOT started.'
+        Write-Output 'NO-GO: server runtime readiness failed (checks 1-8). Server was NOT started.'
         exit 2
     }
     & $server --private-check $ip
     if ($LASTEXITCODE -ne 0) {
-        Write-Error 'NO-GO: starter verification failed. Server was NOT started.'
+        Write-Output 'NO-GO: compiled starter --private-check failed. Server was NOT started.'
         exit 2
     }
     Write-Output 'OWNER_ACTION: Type EXISTING and the isolated runtime MySQL password locally. Do not select ROTATE.'
@@ -31,27 +32,27 @@ if ($Mode -eq 'Check' -or $Mode -eq 'Server') {
 }
 if ($Mode -eq 'Client') {
     if ((Get-AuthenticodeSignature -LiteralPath $client).Status -ne 'Valid') {
-        Write-Error 'NO-GO: original client signature is not Valid. Client was NOT started.'
+        Write-Output 'NO-GO: client signature not Valid. Client was NOT started.'
         exit 2
     }
     $pendingCheck = @(Get-CimInstance Win32_Process -Filter "Name='ClassicEvolution.IntegratedLauncher.exe'" |
         Where-Object { $_.CommandLine -like '*--check*' })
     if ($pendingCheck.Count -gt 0) {
-        Write-Error 'NO-GO: V10 --check is already running. Wait for its result; do NOT start a second verifier.'
+        Write-Output 'NO-GO: V10 --check is already running. Wait for its result; do NOT start a second verifier.'
         exit 2
     }
     $busy = @(Get-NetTCPConnection -State Listen -LocalPort 5816,9959,9960 -ErrorAction SilentlyContinue)
     if (@($busy | Select-Object -ExpandProperty LocalPort -Unique).Count -ne 3) {
-        Write-Error 'NO-GO: all three expected Game/Login ports are not listening.'
+        Write-Output 'NO-GO: all three expected Game/Login ports are not listening.'
         exit 2
     }
     if ((Get-FileHash -LiteralPath $launcher -Algorithm SHA256).Hash -ne $launcherSha) {
-        Write-Error 'NO-GO: V10 launcher SHA256 mismatch.'
+        Write-Output 'NO-GO: V10 launcher SHA256 mismatch.'
         exit 2
     }
     & $launcher --check
     if ($LASTEXITCODE -ne 0) {
-        Write-Error 'NO-GO: fresh V10 Verify files did not PASS. Client was NOT started.'
+        Write-Output 'NO-GO: fresh V10 Verify files did not PASS. Client was NOT started.'
         exit 2
     }
     Start-Process -FilePath $launcher -WorkingDirectory (Split-Path -Parent $launcher)

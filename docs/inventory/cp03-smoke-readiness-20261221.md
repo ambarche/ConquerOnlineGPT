@@ -7,3 +7,4 @@ Observed 2026-12-21 on AMBAROSKI, reference: checkpoints/albetros/2026-12-21/cp0
 - A V10 --check process was observed already running; its result is not inferred or represented as new Verify PASS. The eleven failures refer explicitly to the prior 2026-12-18 completed report.
 - Safe PowerShell Check/Server/Client/Stop commands in linked README, fail-closed; running Mode Check today exits 2. Source T68 is NOT promoted.
 - Next S02: qualify an isolated matching Game/Login/Core startup binary and independently qualify trusted native Conquer.exe + full V10 Verify, owner-only. T69 persistence work remains queued.
+- Owner-command correction: Server gate now uses checks 1–8, not client trust; tested 5/8 NO-GO exit 2. Client HashMismatch remains separate NO-GO. PowerShell parser PASS; no game/client process started.
