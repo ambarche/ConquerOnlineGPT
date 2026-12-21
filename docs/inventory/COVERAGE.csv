@@ -14520,3 +14520,4 @@ Albetros combat authorization,T61 ValidTarget AI Tournament,checkpoints/albetros
 Albetros combat authorization,T62 CTF PvP guard,checkpoints/albetros/2026-12-21/t62-ctf-pvp-guard/ValidTarget.patch,5,10/10,STAGED_BUILD_PASS_RUNTIME_UNVERIFIED
 Albetros combat authorization,T63 CTF SOB GuildWar guard,checkpoints/albetros/2026-12-21/t63-ctf-sob-guildwar/ValidTarget.patch,5,10/10,STAGED_BUILD_PASS_RUNTIME_UNVERIFIED
 Albetros combat authorization,T64 GuildWar stable identity,checkpoints/albetros/2026-12-21/t64-guildwar-identity/ValidTarget.patch,5,10/10,STAGED_BUILD_PASS_RUNTIME_UNVERIFIED
+Albetros combat authorization,T65 GuildWar fealty,checkpoints/albetros/2026-12-21/t65-guildwar-fealty-guard/ValidTarget.patch,5,10/10,STAGED_BUILD_PASS_RUNTIME_UNVERIFIED
