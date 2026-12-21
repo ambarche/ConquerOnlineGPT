@@ -1,8 +1,8 @@
 # QUEUE (each unit time-boxed to 10 minutes)
 1. P3 [DEFERRED TO LOCAL EXECUTION] Owner-only isolated MySQL/InnoDB persistence readback and rollback; live SQL/game required, not run.
-2. T61 [NEXT] Source-bound later ValidTarget PvP/tournament authorization qualification, no unverified packet layouts.
+2. T62 [NEXT] Source-bound CTF/PkDisable and PvP teammate boundary, isolated build + <=10 assertions; no live realm.
 # Current state
-- V10 owner six approved 6090-matched engine hashes pinned, process/hook imports still BLOCKED (DataThread/msvcp60/mfcm90/Net); Assist V9-only. x86 build PASS, 10/10 trust/aggregation tests PASS; real Verify V10_ALL_FAILURES=11; no promotion. T60 target preflight 8/8 PASS.
+- V10 owner six approved 6090-matched engine hashes pinned, process/hook imports still BLOCKED (DataThread/msvcp60/mfcm90/Net); Assist V9-only. x86 build PASS, 10/10 trust/aggregation tests PASS; real Verify V10_ALL_FAILURES=11; no promotion. T60 target preflight 8/8 PASS. T61 isolated ValidTarget AI hotpath FIXED: Game build PASS, 10/10 source-parity assertions, 4 prior warnings; no promotion.
 - V9 Assist exact conditional SHA pin: VirusTotal UNKNOWN, build PASS, gate tests 10/10 PASS, Verify FAIL next unsigned C3_CORE_DLL.dll 0x800B0100; no promotion. Outbound firewall Check PASS, rules0, 127 endpoints unavailable, alias absent, Apply NOT run. T58 source dispatch 8/8 PASS.
 - Assist evidence: 6090 Conquer.exe WinVerifyTrust CERT_E_EXPIRED 0x800B0101 (Fujian NetDragon), 6090 Assist SHA matches 5987 RAR; 0 ASCII/UTF16 strings ending .exe; full 16 exports/import list saved. Process targets UNVERIFIED; NO PIN. T57 AttackProcessor admission fixture 8/8 PASS (source guard only).
 - T43A exact-source typed inventory validator DONE: primary/overlay/combat method equality, /warnaserror+ build PASS, 42/42 typed cases PASS, 12/12 transaction guard static checks PASS; negative validator snapshot unchanged. SQL rollback execution still UNVERIFIED; T43B queued.

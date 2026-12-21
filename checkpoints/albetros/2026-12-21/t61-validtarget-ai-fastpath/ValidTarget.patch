@@ -1,0 +1,13 @@
+--- a/Handlers/Attack/Handler.cs
++++ b/Handlers/Attack/Handler.cs
+@@ -2257,6 +2257,10 @@
+                         if (Kernel.NoPkMap.Contains(attacker.Map.ID))
+                             return false;
+                         var minor = attacked as Player;
++                        // AI has no Player tournament/team state. Preserve legacy deny outcomes
++                        // without throwing NullReferenceException into the per-hit catch.
++                        if (minor == null)
++                            return main.Tournament != TournamentType.TeamDeathmatch && main.AttackMode == PkMode.Pk;
+                         #region Tournament Checks
+                         if (main.Tournament != TournamentType.None)
+                         {

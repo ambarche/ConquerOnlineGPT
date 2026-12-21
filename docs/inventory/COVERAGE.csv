@@ -14516,3 +14516,4 @@ Active Albetros NPC script inventory (no script contents published),xxx_default.
 "Albetros CP03 source provenance","Integrated Launcher assembly staging","SessionIntegration-20261209/PairStaging-20261209/Candidate; tools/Stage-Cp03AssemblyClosure.ps1",17,K,UNVERIFIED
 
 "Albetros CP03 schema provenance","Character Language/Donation","WORLD-INTEGRATION-01/CharacterSchema.review.sql; tools/Invoke-Cp03CharacterSchema.ps1",1,A,UNVERIFIED
+Albetros combat authorization,T61 ValidTarget AI Tournament,checkpoints/albetros/2026-12-21/t61-validtarget-ai-fastpath/ValidTarget.patch,5,10/10,STAGED_BUILD_PASS_RUNTIME_UNVERIFIED
