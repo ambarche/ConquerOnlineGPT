@@ -1,0 +1,83 @@
+--- a/Managers/GuildManager.cs
++++ b/Managers/GuildManager.cs
+@@ -1,5 +1,6 @@
+ using System;
+ using System.Collections.Generic;
++using System.Collections.Concurrent;
+ using System.Linq;
+ using System.Text;
+ using Albetros.Core.Database;
+@@ -11,11 +12,11 @@
+ {
+     public static class GuildManager
+     {
+-        private static readonly IDictionary<uint, Structures.Guild> _guilds;
++        private static readonly ConcurrentDictionary<uint, Structures.Guild> _guilds;
+
+         static GuildManager()
+         {
+-            _guilds = new Dictionary<uint, Structures.Guild>();
++            _guilds = new ConcurrentDictionary<uint, Structures.Guild>();
+         }
+
+         public static bool Initialize()
+@@ -27,7 +28,8 @@
+                 var guild = new Structures.Guild();
+                 if (guild.Create(res))
+                 {
+-                    _guilds.Add(guild.Id, guild);
++                    if (!_guilds.TryAdd(guild.Id, guild))
++                    throw new InvalidOperationException("Duplicate guild ID in registry.");
+                 }
+             }
+
+@@ -36,8 +38,8 @@
+
+         public static Structures.Guild GetGuild(uint id)
+         {
+-            if (id == 0 || !_guilds.ContainsKey(id)) return null;
+-            return _guilds[id];
++            Structures.Guild guild;
++            return id != 0 && _guilds.TryGetValue(id, out guild) ? guild : null;
+         }
+
+         public static Structures.Guild GetGuildByName(string name)
+@@ -47,7 +49,7 @@
+
+         public static IEnumerable<Structures.Guild> Select(Func<Structures.Guild, bool> predicate)
+         {
+-            return _guilds.Values.Where(predicate);
++            return _guilds.Values.Where(predicate).ToArray();
+         }
+
+         /// <summary>
+@@ -87,7 +89,8 @@
+             var guild = new Structures.Guild();
+             if (guild.Create(info, true))
+             {
+-                _guilds.Add(guild.Id, guild);
++                if (!_guilds.TryAdd(guild.Id, guild))
++                    throw new InvalidOperationException("Duplicate guild ID in registry.");
+
+                 var leader = UserManager.GetUser(info.LeaderId);
+                 if (leader != null)
+@@ -114,7 +117,8 @@
+                 }
+             }
+
+-            var masterGuild = _guilds[guildId];
++            var masterGuild = GetGuild(guildId);
++            if (masterGuild == null) return false;
+             masterGuild.DeleteFlag = true;
+             masterGuild.SaveInfo();
+
+@@ -139,7 +143,8 @@
+                     }
+                 }
+
+-                _guilds.Remove(guildId);
++                Structures.Guild removedGuild;
++                _guilds.TryRemove(guildId, out removedGuild);
+             }
+
+             return true;
