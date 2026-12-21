@@ -14522,3 +14522,4 @@ Albetros combat authorization,T63 CTF SOB GuildWar guard,checkpoints/albetros/20
 Albetros combat authorization,T64 GuildWar stable identity,checkpoints/albetros/2026-12-21/t64-guildwar-identity/ValidTarget.patch,5,10/10,STAGED_BUILD_PASS_RUNTIME_UNVERIFIED
 Albetros combat authorization,T65 GuildWar fealty,checkpoints/albetros/2026-12-21/t65-guildwar-fealty-guard/ValidTarget.patch,5,10/10,STAGED_BUILD_PASS_RUNTIME_UNVERIFIED
 Albetros GuildManager,T66 GuildManager concurrent registry,checkpoints/albetros/2026-12-21/t66-guildregistry-concurrent/GuildManager.patch,11,10/10,STAGED_BUILD_PASS_RUNTIME_UNVERIFIED
+Albetros GuildManager,T67 GuildDestroy preflight,checkpoints/albetros/2026-12-21/t67-guild-destroy-preflight/GuildManager.patch,11,10/10,STAGED_BUILD_PASS_DB_RUNTIME_UNVERIFIED

@@ -1,0 +1,95 @@
+--- a/Managers/GuildManager.cs
++++ b/Managers/GuildManager.cs
+@@ -102,51 +102,60 @@
+             return dbGuild.Id;
+         }
+
++        private static bool TryCollectDestroyOrder(uint guildId,
++            HashSet<uint> visiting, HashSet<uint> visited, List<uint> order)
++        {
++            if (guildId == 0 || visited.Contains(guildId) || !visiting.Add(guildId))
++                return false;
++            var guild = GetGuild(guildId);
++            if (guild == null)
++                return false;
++            // Snapshot and deterministic child ordering: validate the entire tree first.
++            foreach (var child in _guilds.Values
++                .Where(g => g != null && g.FealtyGuild == guildId)
++                .OrderBy(g => g.Id).ToArray())
++            {
++                if (!TryCollectDestroyOrder(child.Id, visiting, visited, order))
++                    return false;
++            }
++            visiting.Remove(guildId);
++            visited.Add(guildId);
++            order.Add(guildId);
++            return true;
++        }
++
+         public static bool DestroyGuild(uint guildId, uint targetId)
+         {
+-            if (guildId == 0) return false;
++            if (guildId == 0)
++                return false;
+
+-            foreach (var g in _guilds.Values)
++            var order = new List<uint>();
++            if (!TryCollectDestroyOrder(guildId, new HashSet<uint>(), new HashSet<uint>(), order))
++                return false;
++            // Reject a missing destination and a destination scheduled for deletion,
++            // before any SaveInfo(), membership change or broadcast is performed.
++            if (targetId != 0 && (GetGuild(targetId) == null || order.Contains(targetId)))
++                return false;
++
++            foreach (var id in order)
+             {
+-                if (g != null && g.FealtyGuild == guildId)
+-                {
+-                    if (!DestroyGuild(g.Id, targetId))
+-                    {
+-                        return false;
+-                    }
+-                }
+-            }
+-
+-            var masterGuild = GetGuild(guildId);
+-            if (masterGuild == null) return false;
+-            masterGuild.DeleteFlag = true;
+-            masterGuild.SaveInfo();
+-
+-            var guild = GetGuild(guildId);
+-            if (guild != null)
+-            {
++                var guild = GetGuild(id);
++                if (guild == null)
++                    return false;
++                guild.DeleteFlag = true;
++                guild.SaveInfo();
+                 UserManager.BroadcastMsg(string.Format("Guild {0} has been terminated.", guild.Name));
+-                UserManager.BroadcastMsg(GuildPacket.Create(GuildAction.DestroySyndicate, guildId, 0));
+-
+-                Structures.Guild targetGuild = null;
+-                if (targetId != 0) targetGuild = GetGuild(targetId);
+-
+-                foreach (var user in UserManager.Select(p => p != null && p.GuildAttribute.GuildId == guildId))
++                UserManager.BroadcastMsg(GuildPacket.Create(GuildAction.DestroySyndicate, id, 0));
++                foreach (var user in UserManager.Select(p => p != null && p.GuildAttribute.GuildId == id))
+                 {
+                     if (targetId == 0)
+-                    {
+                         user.GuildAttribute.LeaveGuild(false, false);
+-                    }
+                     else
+-                    {
+                         user.GuildAttribute.SetIdRank(targetId, GuildRank.Member, false);
+-                    }
+                 }
+-
+                 Structures.Guild removedGuild;
+-                _guilds.TryRemove(guildId, out removedGuild);
++                _guilds.TryRemove(id, out removedGuild);
+             }
+-
+             return true;
+         }
+     }
