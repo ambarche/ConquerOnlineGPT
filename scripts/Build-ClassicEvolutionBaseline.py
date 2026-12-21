@@ -1,0 +1,217 @@
+from pathlib import Path
+import hashlib,json,re,shutil,subprocess,os,sys,datetime
+
+repo=Path(r'D:\CQ GPT\ConquerOnlineGPT-CP03')
+cp=Path(r'D:\CQ GPT\Albetros-Validation\SessionIntegration-20261209\LauncherCandidate\CP03')
+base=Path(r'D:\CQ GPT\Albetros-Validation\ManagedLegacyIntegration-Checkpoint02-20261206\Source')
+game_base=base/'Albetros.Game'
+login_base=base/'Albetros.Login'
+tree=repo/'src'/'ClassicEvolution.NativeBaseline'
+out=repo/'build'/'ClassicEvolution.Native'
+g_rsp=cp/'T68-GuildAttr-20261221'/'Game.rsp'
+l_rsp=cp/'Build-v4'/'Login.rsp'
+a_rsp=cp/'Launcher.rsp'
+if not all(x.is_file() for x in (g_rsp,l_rsp,a_rsp)):
+    raise SystemExit('FAIL original RSP source not found')
+compiler=Path(r'F:\VisualStudio - Product\MSBuild\Current\Bin\Roslyn\csc.exe')
+if not compiler.is_file():raise SystemExit('FAIL Roslyn compiler missing')
+def sha(p):
+    return hashlib.sha256(p.read_bytes()).hexdigest().upper()
+def sources(rsp):
+    return [Path(p) for p in re.findall(r'"([^"]+\.cs)"',rsp)]
+game_rsp=g_rsp.read_text(encoding='utf-8-sig')
+login_rsp=l_rsp.read_text(encoding='utf-8-sig')
+launcher_rsp=a_rsp.read_text(encoding='utf-8-sig')
+game_sources=sources(game_rsp)
+login_sources=sources(login_rsp)
+launcher_sources=sources(launcher_rsp)
+if len(game_sources)!=146 or len(login_sources)!=11 or len(launcher_sources)!=11:
+    raise SystemExit('FAIL source manifest drift: '+str((len(game_sources),len(login_sources),len(launcher_sources))))
+specific={'Handler.cs':Path('Handlers/Attack/Handler.cs'),
+          'Monster.cs':Path('Objects/Monster.cs'),
+          'MonsterThread.cs':Path('Threads/MonsterThread.cs')}
+def destination(original,baseline,group):
+    if original.name=='Cp03LocalGameCredential.cs' and group=='Login':
+        return tree/group/original.name
+    try:rel=original.relative_to(baseline)
+    except ValueError:
+        matches=list(baseline.rglob(original.name))
+        if original.name in specific and group=='Game':
+            rel=specific[original.name]
+        elif len(matches)==1:
+            rel=matches[0].relative_to(baseline)
+        else:
+            raise RuntimeError('Ambiguous overlay source: '+str(original)+' matches='+str(len(matches)))
+    return tree/group/rel
+def copy_owned(original,destination):
+    if not original.is_file():raise RuntimeError('Missing source: '+str(original))
+    if destination.exists():
+        if sha(destination)!=sha(original):raise RuntimeError('Source drift; refuse rewrite: '+str(destination))
+        return
+    destination.parent.mkdir(parents=True,exist_ok=True)
+    shutil.copy2(original,destination)
+manifest=[]
+game_mapping={}
+login_mapping={}
+for group,srcs,root in [('Game',game_sources,game_base),('Login',login_sources,login_base)]:
+    target_mapping=game_mapping if group=='Game' else login_mapping
+    for original in srcs:
+        x=original
+        # Keep old response-file path for replacement, copy from approved repo-owned tool.
+        if x.name=='Cp03LocalGameCredential.cs':
+            x=repo/'tools'/'Cp03LocalGameCredential.cs'
+        dest=destination(x,root,group)
+        if dest in target_mapping.values():raise RuntimeError('Duplicate source destination: '+str(dest))
+        copy_owned(x,dest)
+        target_mapping[str(original)]=dest
+        manifest.append({'group':group,'file':dest.relative_to(tree).as_posix(),
+                         'origin':str(original),'sha256':sha(dest)})
+launcher_map={}
+for x in launcher_sources:
+    if not x.is_file():raise RuntimeError('Missing native launcher source: '+str(x))
+    dest=tree/'Launcher'/x.name
+    if x.name!='Program.Native5987.cs':
+        copy_owned(x,dest)
+    else:
+        if not dest.is_file():
+            text=x.read_text(encoding='utf-8-sig')
+            # Pin generation is part of this single build pipeline, never hardcoded to old versions.
+            old=re.search(r'const string Runtime=@"[^"]+";',text)
+            if not old:raise RuntimeError('Original launcher runtime path changed')
+            text=text[:old.start()]+'static readonly string Runtime=AppDomain.CurrentDomain.BaseDirectory;'+text[old.end():]
+            d=re.search(r'static string Dir\(string role\)\s*\{return Path.Combine\(Runtime,role\);\}',text)
+            if not d:raise RuntimeError('Launcher Dir contract changed')
+            text=text[:d.start()]+'static string Dir(string role){return Runtime;}'+text[d.end():]
+            def change_pin(m):
+                arg=m.group(1)
+                filename=m.group(2)
+                ref='RuntimePins.'+{'Albetros.Game.exe':'GameExe','Albetros.Login.exe':'LoginExe'}.get(filename,re.sub('[^A-Za-z0-9]','',filename))
+                if ref not in pin_props:pin_props.append(ref)
+                return 'RequireHash('+arg+','+ref+');'
+            pin_props=[]
+            pat=r'RequireHash\((Path.Combine\(Dir\("[^"]+"\),"([^"]+)"\)),\"[A-F0-9]{64}\"\);'
+            text,num=re.subn(pat,change_pin,text)
+            if num<10:raise RuntimeError('Expected >=10 embedded startup file hashes, got '+str(num))
+            text,n1=re.subn(r'const string ConfigHash="[A-F0-9]{64}";','static readonly string ConfigHash=RuntimePins.SharedConfig;',text)
+            text,n2=re.subn(r'const string XmlHash="[A-F0-9]{64}";','static readonly string XmlHash=RuntimePins.SharedConfigXml;',text)
+            if n1!=1 or n2!=1:raise RuntimeError('Expected two compile-time config hash literals')
+            text,n3=re.subn(r'RequireHash\(exe\+"\.config","[A-F0-9]{64}"\);',
+                'RequireHash(exe+".config",role=="Game"?RuntimePins.GameExeConfig:RuntimePins.LoginExeConfig);',text)
+            if n3!=1:raise RuntimeError('Expected single executable .config pin')
+            dest.parent.mkdir(parents=True,exist_ok=True)
+            dest.write_text(text,encoding='utf-8')
+        if 'RuntimePins.SharedConfig' not in dest.read_text(encoding='utf-8-sig'):
+            raise RuntimeError('Launcher source not generated from baseline pins')
+    launcher_map[str(x)]=dest
+# Verify exactly one materialized version of each source.
+for group in ('Game','Login','Launcher'):
+    n=len(list((tree/group).rglob('*.cs')))
+    target={'Game':146,'Login':11,'Launcher':11}[group]
+    if n!=target:raise RuntimeError('Unexpected duplicate '+group+' sources: '+str(n))
+out.mkdir(parents=True,exist_ok=True)
+def rewrite_rsp(text,refs,dest_exe):
+    for old,new in refs.items():
+        literal='"'+str(old)+'"'
+        if literal not in text:raise RuntimeError('Missing RSP source path '+str(old))
+        text=text.replace(literal,'"'+str(new)+'"')
+    updated,n=re.subn(r'/out:"[^"]+"',lambda m:'/out:"'+str(dest_exe)+'"',text)
+    if n!=1:raise RuntimeError('RSP /out count '+str(n))
+    return updated
+game_exe=out/'Albetros.Game.exe'
+login_exe=out/'Albetros.Login.exe'
+launcher_exe=out/'ClassicEvolution.IntegratedLauncher.exe'
+game_rsp_new=rewrite_rsp(game_rsp,game_mapping,game_exe)
+login_rsp_new=rewrite_rsp(login_rsp,login_mapping,login_exe)
+# Login uses the Game assembly from THIS cumulative compilation.
+old=r'/reference:"D:\CQ GPT\Albetros-Validation\SessionIntegration-20261209\LauncherCandidate\CP03\Runtime-v3\Game\Albetros.Game.exe"'
+if old not in login_rsp_new:raise RuntimeError('Login Game assembly reference drift')
+login_rsp_new=login_rsp_new.replace(old,'/reference:"'+str(game_exe)+'"')
+login_rsp_file=out/'Login.rsp'
+game_rsp_file=out/'Game.rsp'
+game_rsp_file.write_text(game_rsp_new,encoding='utf-8')
+login_rsp_file.write_text(login_rsp_new,encoding='utf-8')
+def compile_unit(unit,rsp):
+    p=subprocess.run([str(compiler),'/noconfig','@'+str(rsp)],capture_output=True,text=True)
+    (out/(unit+'.build.log')).write_text(p.stdout+p.stderr,encoding='utf-8')
+    if p.returncode:
+        raise RuntimeError(unit+' build failed: '+(p.stdout+p.stderr)[-650:])
+    return sum('warning CS' in line for line in (p.stdout+p.stderr).splitlines())
+warn_game=compile_unit('Game',game_rsp_file)
+warn_login=compile_unit('Login',login_rsp_file)
+if not game_exe.is_file() or not login_exe.is_file():raise RuntimeError('Game/Login build outputs missing')
+# Produce ONE build-folder runtime assembly closure from the verified RSP references.
+used={}
+for rsp in (game_rsp_new,login_rsp_new,launcher_rsp):
+    for source in re.findall(r'/reference:"([^"]+)"',rsp):
+        ref=Path(source)
+        if ref.name in ('Albetros.Game.exe','Albetros.Login.exe'):continue
+        if ref.name.lower().startswith(('system.','microsoft.csharp')) or ref.name.lower() in ('mscorlib.dll','system.dll'):
+            continue
+        if not ref.is_file():raise RuntimeError('Runtime reference missing '+str(ref))
+        if ref.name in used and used[ref.name]!=sha(ref):
+            raise RuntimeError('Conflicting runtime DLL: '+ref.name+' (halt rather than overwrite)')
+        used[ref.name]=sha(ref)
+        dest=out/ref.name
+        if dest.exists() and sha(dest)!=sha(ref):raise RuntimeError('Existing output DLL mismatch: '+ref.name)
+        if not dest.exists():shutil.copy2(ref,dest)
+# Configs are machine-specific, copied ONLY into the isolated build, no in-place active edits.
+original=Path(r'D:\CQ GPT\Albetros1.1 source')
+computer=os.environ.get('COMPUTERNAME','AMBAROSKI')
+configs=[f'config_{computer}.cfg',f'{computer}.cfg.xml',
+    'Albetros.Game.exe.config','Albetros.Login.exe.config']
+for name in configs:
+    role='Login' if name.startswith('Albetros.Login') else 'Game'
+    f=original/f'Albetros.{role}'/'bin'/'Debug'/name
+    if not f.is_file():raise RuntimeError('Private runtime config missing: '+str(f))
+    dest=out/name
+    if dest.exists() and sha(dest)!=sha(f):raise RuntimeError('Output config mismatch: '+name)
+    if not dest.exists():shutil.copy2(f,dest)
+# Enforce documented private adapter (read-only config validation).
+cfg=(out/f'config_{computer}.cfg').read_text(encoding='utf-8-sig')
+if 'String:Game.IP = 169.254.68.168' not in cfg:
+    raise RuntimeError('Private IP config mismatch, not building unsafe launcher')
+file_hashes={
+ 'GameExe':sha(game_exe),'LoginExe':sha(login_exe),
+ 'AlbetrosCoredll':sha(out/'Albetros.Core.dll'),
+ 'AlbetrosEncryptiondll':sha(out/'Albetros.Encryption.dll'),
+ 'MySqlHandlerdll':sha(out/'MySqlHandler.dll'),
+ 'DMapLoaderdll':sha(out/'DMapLoader.dll'),
+ 'BouncyCastleCryptographydll':sha(out/'BouncyCastle.Cryptography.dll'),
+ 'SharedConfig':sha(out/f'config_{computer}.cfg'),
+ 'SharedConfigXml':sha(out/f'{computer}.cfg.xml'),
+ 'GameExeConfig':sha(out/'Albetros.Game.exe.config'),
+ 'LoginExeConfig':sha(out/'Albetros.Login.exe.config')}
+# Verify existing copied launcher Program has no stale literal pins and all keys are resolved.
+pinned_source=(tree/'Launcher'/'Program.Native5987.cs').read_text(encoding='utf-8-sig')
+required=set(re.findall(r'RuntimePins\.([A-Za-z0-9]+)',pinned_source))
+if not required.issubset(file_hashes.keys()):
+    raise RuntimeError('Cannot generate all launcher runtime pins: '+str(required-set(file_hashes.keys())))
+generated='internal static class RuntimePins {\n'+''.join(
+    ' internal const string '+key+'="'+value+'";\n' for key,value in sorted(file_hashes.items()))+'}\n'
+pins=out/'RuntimePins.Generated.cs'
+pins.write_text(generated,encoding='utf-8')
+launch_rsp_new=rewrite_rsp(launcher_rsp,launcher_map,launcher_exe)
+launch_rsp_new+='\n"'+str(pins)+'"\n'
+launch_rsp_file=out/'Launcher.rsp'
+launch_rsp_file.write_text(launch_rsp_new,encoding='utf-8')
+warn_launcher=compile_unit('Launcher',launch_rsp_file)
+if not launcher_exe.is_file():raise RuntimeError('Launcher output absent')
+result={
+    'unit':'ONE_NATIVE_BASELINE','sourceRoot':str(tree),'buildRoot':str(out),
+    'gameSources':len(game_sources),'loginSources':len(login_sources),
+    'launcherSources':len(launcher_sources),'Game':'PASS','Login':'PASS','Launcher':'PASS',
+    'warnings':{'Game':warn_game,'Login':warn_login,'Launcher':warn_launcher},
+    'gameSha256':sha(game_exe),'loginSha256':sha(login_exe),
+    'launcherSha256':sha(launcher_exe),'pinMatch':True,
+    'ConfigSha256':file_hashes['SharedConfig'],
+    'NoActivePromotion':True,'NoClientRun':True,'NoDatabaseMutation':True,
+    'LiveLogin':'UNVERIFIED','SourceProvenanceLicense':'UNVERIFIED'
+}
+(out/'Build.Result.json').write_text(json.dumps(result,indent=2)+'\n',encoding='utf-8')
+manifest_path=repo/'docs'/'inventory'/'cp03-native-cumulative-source-manifest-20261222.json'
+manifest_path.write_text(json.dumps({'sourceRoot':str(tree),'sourceFiles':manifest},indent=2)+'\n',encoding='utf-8')
+print('ONE_TREE=PASS GAME_SOURCE='+str(len(game_sources))+' LOGIN_SOURCE='+str(len(login_sources))+' LAUNCHER_SOURCE='+str(len(launcher_sources)))
+print('ONE_BUILD=PASS GAME='+result['gameSha256'][:14]+' LOGIN='+result['loginSha256'][:14])
+print('LAUNCHER_AUTO_PINS=PASS '+result['launcherSha256'][:14])
+print('WARNINGS Game='+str(warn_game)+' Login='+str(warn_login)+' Launcher='+str(warn_launcher))
+print('NO_ACTIVE_CLIENT_SERVER_SQL_CHANGES=YES')

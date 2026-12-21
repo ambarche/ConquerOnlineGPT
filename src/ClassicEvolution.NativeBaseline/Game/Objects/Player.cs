@@ -1,0 +1,4832 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text;
+using System.Net.Sockets;
+using System.Runtime.InteropServices;
+using Albetros.Core;
+using Albetros.Core.Database;
+using Albetros.Core.Database.Domain;
+using Albetros.Core.Enum;
+using Albetros.Core.Network;
+using Albetros.Core.Space;
+using Albetros.Core.Util;
+using Albetros.Encryption;
+using Albetros.Game.Managers;
+using Albetros.Game.Packet;
+using System.Diagnostics;
+
+namespace Albetros.Game
+{
+    public sealed class Player : Entity, IClientWrapper
+    {
+        // Fixed public protocol seed, qualified against the pinned 5987 image and Canyon reference.
+        // Only explicit local 5987 mode selects it; legacy clients retain Common.GameKey.
+        private static readonly bool Native5987GameBootstrap = String.Equals(
+            Environment.GetEnvironmentVariable("ALBETROS_GAME_NATIVE5987"), "1", StringComparison.Ordinal);
+        private readonly object nativeSendGate = new object();
+        private bool nativeSendFailed;
+        private readonly Native5987CastCipher nativeCryptographer;
+
+        internal static int CompleteNativeSend(byte[] data, Func<byte[], int, int, int> send)
+        {
+            int sent = 0;
+            while (sent < data.Length)
+            {
+                int count = send(data, sent, data.Length - sent);
+                if (count <= 0 || count > data.Length - sent)
+                    throw new System.IO.IOException("Native socket send failed");
+                sent += count;
+            }
+            return sent;
+        }
+
+        private int SendNativeWireOrdered(byte[] data)
+        {
+            lock (nativeSendGate)
+            {
+                if (nativeSendFailed || !Client.Connected) return 0;
+                try
+                {
+                    lock (ActiveCipherSync) EncryptGame(data);
+                    return CompleteNativeSend(data, (buffer, offset, length) =>
+                        Client.Send(buffer, offset, length, SocketFlags.None));
+                }
+                catch
+                {
+                    nativeSendFailed = true;
+                    throw;
+                }
+            }
+        }
+        internal bool UsesNative5987Game { get { return nativeCryptographer != null; } }
+        internal static Native5987CastCipher CreateNative5987Cryptographer()
+        {
+            return new Native5987CastCipher(Encoding.ASCII.GetBytes("C238xs65pjy7HU9Q"));
+        }
+
+        private object ActiveCipherSync
+        {
+            get { return nativeCryptographer != null ? (object)nativeCryptographer : Cryptographer; }
+        }
+
+        private void EncryptGame(byte[] packet)
+        {
+            if (nativeCryptographer != null) nativeCryptographer.Encrypt(packet);
+            else Cryptographer.Encrypt(packet);
+        }
+
+        private void DecryptGame(byte[] packet)
+        {
+            if (nativeCryptographer != null) nativeCryptographer.Decrypt(packet);
+            else Cryptographer.Decrypt(packet);
+        }
+        public SystemTime lastTalk = Native.timeGetTime();
+        public Player(Socket client)
+        {
+            Client = client;
+            ReceiveBuffer = new byte[BaseReceiveBufferSize];
+            SendBuffer = new byte[BaseSendBufferSize];
+            if (Native5987GameBootstrap)
+            {
+                nativeCryptographer = CreateNative5987Cryptographer();
+                TraceHandshake("native_cast_selected");
+            }
+            else Cryptographer = new GameCryptography(Encoding.ASCII.GetBytes(Common.GameKey));
+            Handler = new PacketHandler(this);
+            DHKeySequence = new DHKeyExchange.ServerKeyExchange();
+            _screenEntity = new ThreadSafeList<uint>();
+            _screenNpc = new ThreadSafeList<uint>();
+            _screenMonster = new ThreadSafeList<uint>();
+            _screenItems = new ThreadSafeList<uint>();
+            _screenSob = new ThreadSafeList<uint>();
+            _screenAI = new ThreadSafeList<uint>();
+            _titles = new List<PlayerTitle>();
+            _friends = new List<Structures.Friend>();
+            GuildAttribute = new Structures.GuildAttr(this);
+            FastestJump = 10000; // ms
+            Warehouses = new Structures.Warehouse(this);
+            Equipment = new Structures.Equipment(this);
+        }
+        public Structures.Equipment Equipment;
+        public PlayerShop Shop;
+        public TournamentType Tournament = TournamentType.None;
+        public Handlers.Events.IEvent Event;
+        public Handlers.Events.ITeam EventTeam;
+        public Capture_The_Flag.Team CtfTeam = null;
+        public Capture_The_Flag.TeamType CaptureFlagOwner = Capture_The_Flag.TeamType.NONE;
+
+        public void ReloadArrows()
+        {
+            if (UsesNative5987Game) { Equipment.TryReloadNativeArrows(); return; }
+            var toReload = FindItemIDInInventory(1050002);
+            if (toReload != null)
+            {
+                Equipment.EquipItem(toReload, ItemLocation.WeaponL);
+                return;
+            }
+            toReload = FindItemIDInInventory(1050001);
+            if (toReload != null)
+            {
+                Equipment.EquipItem(toReload, ItemLocation.WeaponL);
+                return;
+            }
+            toReload = FindItemIDInInventory(1050000);
+            if (toReload != null)
+            {
+                Equipment.EquipItem(toReload, ItemLocation.WeaponL);
+                return;
+            }
+        }
+        public Structures.ItemInfo FindItemIDInInventory(uint ID)
+        {
+            var pos = from I in Inventory.Values where I.StaticID == ID orderby I.CurrentDura descending select I;
+            return pos.FirstOrDefault();
+        }
+        public int TournyScore = 0;
+        public string NpcInputBox = "";
+        public InteractPacket? AttackPacket = null;
+
+
+        public uint LastServerJump = 0;
+        public uint LastClientJump = 0;
+        public uint CycloneEnded = 0;
+
+        public DateTime NextAttack = DateTime.Now;
+        public DateTime CanEnterGW = DateTime.Now;
+        public Packet.NobilityRankingInfo NobilityInformation;
+        public DateTime BlessingEnds, LuckyTimeEnds, ExpBoostEnds = DateTime.Now;      
+
+        public GenericActionList<DelayedActionType> DelayedActions = new GenericActionList<DelayedActionType>();
+        #region Revive
+        public void ReviveNOCHECKS()
+        {
+            AttachStatus(StatusType.ReviveProtection, 0,5);
+            AttackPacket = null;
+            Stamina = MaxStamina;
+            Health = MaxHealth;
+            RemoveFlag1(Effect1.Ghost);
+            RemoveFlag1(Effect1.Dead);
+            Transformation = 0; 
+            var mq = Map.QueryScreen(this);
+            foreach (ILocatableObject o in mq)
+            {
+                if (o is Monster && !Kernel.ActiveMonsters.Contains(o) && (o as Monster) != null)
+                    Kernel.ActiveMonsters.Add(o as Monster);
+            }
+            Packet.UseSpell tosend = new Packet.UseSpell
+                {
+                    SpellID = 1050,
+                    TargetX = X,
+                    TargetY = Y,
+                    AttackerID = UID,
+                };
+                tosend.AddTarget(UID, 0, true);
+                SendToScreen(tosend, true);                    
+        }
+        #endregion
+        #region Duelist
+        public AI Duelist;
+        #endregion
+        #region Duelist
+        public void DuelistSession()
+        {
+            // Dynamic instance entry has no qualified atomic location/lifecycle owner.
+            if(UsesNative5987Game) return;
+            Stamina = MaxStamina;
+            Health = MaxHealth;
+            Map dyna = new Map(UID, 700);
+            GotoDynamicMap(50, 51, 700, dyna);
+            dyna.Insert(new Npc(32, 59, dyna, 10, 10, 10));
+            CreateDuelist();
+            AttackMode = PkMode.Pk;
+        }
+        public void CreateDuelist()
+        {
+            if (Duelist != null)
+            {
+                Duelist.Map.Remove(Duelist, true);
+            }
+            Duelist = new AI(this);
+        }
+        #endregion
+        #region Warehouse
+        public uint WarehouseMoney = 0;
+        public Structures.Warehouse Warehouses;
+        #endregion
+        #region Private Variables
+        private readonly IList<Structures.Friend> _friends;
+        private ApplyType _apply;
+        private uint _applyTargetId;
+        private uint _quizPoints, _mesh = 0;
+        private ConquerAction _action;
+        private ushort _hair, _body, _face, _transformation = 0;
+        private byte _profession, _direction, _level, _stamina, _reborn, _xp = 0;
+        private uint _maxVigor = 30;
+        private uint _vigor = 0; 
+        private uint _money, _cp, _boundcp;
+        private ulong _exp;
+        #endregion
+        #region Accessors
+        public bool UseThreading { get; set; }
+        public override bool FinishedLogin
+        { get; set; }
+        public ushort Dodge
+        {
+            get { return _dodge; }
+            set { _dodge = (ushort)Math.Min(value, (ushort)95); }
+        }
+        public double BlessedPercentage
+        {
+            get { return _blessedPercent; }
+            set { _blessedPercent = Math.Min(value, .3); }
+        }
+        public int MinimumAttack
+        {
+            get { return _attackMin; }
+        }
+        public int MaximumAttack
+        {
+            get { return _attackMax; }
+        }
+        public int PhysicalDefense
+        {
+            get { return _physicalDefense; }
+        }
+        public double DragonPercentage
+        {
+            get { return _dragonPercent; }
+        }
+        public double RainbowPercentage
+        {
+            get { return _rainbowPercent; }
+        }
+        public double VioletPercentage
+        {
+            get { return _violetPercent; }
+        }
+        public double MoonPercentage
+        {
+            get { return _moonPercent; }
+        }
+        public double PhoenixPercentage
+        {
+            get { return _phoenixPercent; }
+        }
+        public double TortisePercentage
+        {
+            get { return _tortisePercent; }
+        }
+        public byte XP
+        {
+            get { return _xp; }
+            set
+            {
+                _xp = value;
+                if (DateTime.Now > lastxpUpdate.AddSeconds(5))
+                {
+                    SetUpdate(UpdateType.XPPct, _xp, SynchroType.True);
+                    lastxpUpdate = DateTime.Now;
+                }
+            }
+        }
+        public System.Net.IPAddress IPAddress
+        {
+            get
+            {
+                var endPoint = Client.RemoteEndPoint as System.Net.IPEndPoint;
+                if (endPoint == null) return System.Net.IPAddress.None;
+                return endPoint.Address;
+            }
+        }
+        public uint Vigor
+        {
+            get { return _vigor; }
+            set
+            {
+                _vigor = value;
+            }
+        }
+        private uint _virtuePoints;
+        public uint VirtuePoints
+        {
+            get{return _virtuePoints;}
+            set { _virtuePoints = value; if(FinishedLogin) Database.ModifyAccount(value, "VirtuePoints", UID); }
+        }
+        public uint MaxVigor
+        {
+            get { return _maxVigor; }
+            set { _maxVigor = value; }
+        }
+        public int MagicAttack
+        {
+            get { return _mAtk; }
+        }
+        public int MagicDefense
+        {
+            get { return _mDef; }
+        }
+        public double MagicDefencePercentage
+        {
+            get { return Math.Min(_mdefPct, .85); }
+        }
+        private short _pk;
+        public short PkPoints
+        {
+            get { return _pk; }
+            set
+            {
+                value = Math.Min(value, (short)10000);
+                _pk = value;
+                if (FinishedLogin)
+                {
+                    Send(Packet.UpdatePacket.Create(UID, UpdateType.PkPt, _pk));
+                    Database.ModifyAccount(value, "Pk", UID); 
+                }
+            }
+        }
+
+
+        public ulong Experience
+        {
+            get { return _exp; }
+            set { _exp = value; SetUpdate(UpdateType.Experience, value, SynchroType.True); }
+        }
+        public uint BoundCP
+        {
+            get { return _boundcp; }
+            set { _boundcp = value; Database.ModifyCharacter(value, "BoundCP", UID); }
+        }
+        private bool nativeCurrencyLoaded;
+
+        internal void LoadNativeCurrency(uint money, uint cp)
+        {
+            lock (persistenceGate)
+            {
+                if (!UsesNative5987Game || FinishedLogin || OwnsSession() || nativeCurrencyLoaded ||
+                    !Database.ValidNativeCurrency(money, cp))
+                    throw new InvalidOperationException("Invalid native currency load");
+                _money = money;
+                _cp = cp;
+                nativeCurrencyLoaded = true;
+            }
+        }
+
+        // persistenceGate protects calculation, commit and publication.
+        private Database.ItemMoveResult CommitNativeCurrency(uint money, uint cp, Database.PaidNpcService service = null, Database.ClassNpcChange classChange = null)
+        {
+            Func<bool> owns = () => UsesNative5987Game && nativeCurrencyLoaded && FinishedLogin &&
+                OwnsSession() && CanAcceptSessionInput() && !Kernel.ShutdownRequested;
+            if (!owns() || !Database.ValidNativeCurrency(money, cp)) return Database.ItemMoveResult.Rejected;
+            uint oldMoney = _money, oldCp = _cp;
+            Database.ItemMoveResult result;
+            try
+            {
+                var cs = new MySql.Data.MySqlClient.MySqlConnectionStringBuilder(MySqlHandler.Connections.ConnectionString);
+                cs.ConnectionTimeout = 5;
+                using (var c = new MySql.Data.MySqlClient.MySqlConnection(cs.ConnectionString))
+                    result = Database.ExecuteCurrencyTransaction(c, UID, oldMoney, oldCp, money, cp, owns, service, classChange);
+            }
+            catch (Exception) { result = Database.ItemMoveResult.Indeterminate; }
+            if (result == Database.ItemMoveResult.Committed)
+            {
+                if (!owns() || _money != oldMoney || _cp != oldCp)
+                    result = Database.ItemMoveResult.Indeterminate;
+                else
+                {
+                    _money = money;
+                    _cp = cp;
+                    if (classChange != null)
+                    {
+                        try
+                        {
+                            if (Profession!=classChange.OldProfession || Level!=classChange.Level)
+                                throw new InvalidOperationException("Class publication snapshot changed");
+                            foreach(ushort id in classChange.Skills)
+                            {
+                                Structures.ProficiencySpellStructure old;
+                                bool exists=Skills.TryGetValue(id,out old);
+                                if (exists!=classChange.OldSkill.HasValue ||
+                                    (exists && (old.ID!=id || old.Level!=classChange.OldSkill.Value.Level ||
+                                     old.Exp!=classChange.OldSkill.Value.Exp)))
+                                    throw new InvalidOperationException("Skill publication snapshot changed");
+                            }
+                            foreach(ushort id in classChange.Skills)
+                                Skills[id]=new Structures.ProficiencySpellStructure(id,classChange.SkillLevel,0);
+                            if (classChange.NewProfession!=classChange.OldProfession)
+                                Profession=classChange.NewProfession; // existing Job publication; no queued DB write
+                            if(classChange.OldHair.HasValue)
+                            {
+                                if(_hair!=classChange.OldHair.Value)
+                                    throw new InvalidOperationException("Hair publication snapshot changed");
+                                _hair=classChange.NewHair.Value;
+                                // Do not call Hair setter: it queues a second, nontransactional write.
+                                Send(Packet.UpdatePacket.Create(UID,UpdateType.Hair,_hair));
+                            }
+                            if(classChange.NextProgress.HasValue)
+                            {
+                                var next=classChange.NextProgress.Value;
+                                var prior=classChange.PriorProgress;
+                                var rows=classChange.IsProficiency?Profs:Skills;
+                                Structures.ProficiencySpellStructure old;
+                                bool exists=rows.TryGetValue(next.ID,out old);
+                                if(exists!=prior.HasValue || (exists && (old.ID!=prior.Value.ID ||
+                                    old.Level!=prior.Value.Level || old.Exp!=prior.Value.Exp)))
+                                    throw new InvalidOperationException("Progress publication snapshot changed");
+                                rows[next.ID]=next;
+                                if(classChange.IsProficiency) Send(Packet.SendProf.Create(next));
+                                else Send(Packet.SendSpell.Create(next));
+                            }
+                            foreach(ushort id in classChange.Skills) Send(Packet.SendSpell.Create(Skills[id]));
+                        }
+                        catch(Exception) { result=Database.ItemMoveResult.Indeterminate; }
+                    }
+                    if (service != null)
+                    {
+                        try
+                        {
+                            if (service.Skill != 0)
+                            {
+                                var skill = new Structures.ProficiencySpellStructure(service.Skill, 0, 0);
+                                Skills.Add(skill.ID, skill);
+                                Send(Packet.SendSpell.Create(skill));
+                            }
+                            else
+                            {
+                                PreviousMap = service.PreviousMap;
+                                if (!ChangeMapCore(service.X, service.Y, service.Map, true) ||
+                                    Map == null || Map.ID != service.Map || X != service.X || Y != service.Y ||
+                                    !object.ReferenceEquals(Map.Search(UID), this))
+                                    result = Database.ItemMoveResult.Indeterminate;
+                                else if(service.ClearDuelist)
+                                    Duelist=null; // Original NPC10 side effect, only after durable travel and world publication.
+                            }
+                        }
+                        catch (Exception) { result = Database.ItemMoveResult.Indeterminate; }
+                    }
+                }
+            }
+            if (result == Database.ItemMoveResult.Indeterminate)
+            {
+                System.Threading.Interlocked.Exchange(ref itemPositionUncertain, 1);
+                Console.WriteLine("NATIVE_CURRENCY_RECONCILIATION_REQUIRED");
+                return result;
+            }
+            if (result == Database.ItemMoveResult.Committed)
+            {
+                if (oldMoney != money) Send(Packet.UpdatePacket.Create(UID, UpdateType.Money, money));
+                if (oldCp != cp) Send(Packet.UpdatePacket.Create(UID, UpdateType.CP, cp));
+            }
+            return result;
+        }
+
+        internal bool TryCreditNativeCurrency(uint money, uint cp)
+        {
+            lock (persistenceGate)
+            {
+                ulong nextMoney = (ulong)_money + money;
+                ulong nextCp = (ulong)_cp + cp;
+                if (nextMoney > (uint)Common.MAX_USERMONEY || nextCp > int.MaxValue) return false;
+                return CommitNativeCurrency((uint)nextMoney, (uint)nextCp) == Database.ItemMoveResult.Committed;
+            }
+        }
+
+
+        public uint Money
+        {
+            get { return _money; }
+            set
+            {
+                if (UsesNative5987Game)
+                {
+                    lock (persistenceGate)
+                        if (CommitNativeCurrency(value, _cp) != Database.ItemMoveResult.Committed)
+                            throw new InvalidOperationException("Native Silver mutation not committed");
+                    return;
+                }
+                if (value < 0)
+                    value = 0;
+                value = Math.Min(Common.MAX_USERMONEY, value);
+                _money = value;
+                Send(Packet.UpdatePacket.Create(UID, UpdateType.Money, _money));
+                //Database.ModifyCharacter(value, "Money", UID);
+            }
+        }
+        public uint CP
+        {
+            get { return _cp; }
+            set {
+                if (UsesNative5987Game)
+                {
+                    lock (persistenceGate)
+                        if (CommitNativeCurrency(_money, value) != Database.ItemMoveResult.Committed)
+                            throw new InvalidOperationException("Native CP mutation not committed");
+                    return;
+                }
+                if(value < 0)
+                value = 0; _cp = value;
+
+            Send(Packet.UpdatePacket.Create(UID, UpdateType.CP, _cp)); 
+                Database.ModifyCharacter(value, "CP", UID);
+            }
+        }
+        public override uint Health
+        {
+            get
+            {
+                return _health;
+            }
+            set
+            {
+                if (value > MaxHealth && FinishedLogin)
+                    value = MaxHealth;
+                _health = value;
+                SetUpdate(UpdateType.HP, value, SynchroType.True);
+            }
+        }
+        public void SetDisguiseGarment(uint ID)
+        {
+            if (UsesNative5987Game)
+            {
+                // Cosmetic overlay only: keep the durable garment and its stats equipped.
+                if (!FinishedLogin || !CanAcceptSessionInput() || (ID != 0 &&
+                    (!Kernel.Itemtypes.ContainsKey(ID) || Calculations.Items.ItemPosition(ID) != ItemLocation.Garment))) return;
+                if (ID == 0) _disguiseGarment = null;
+                else
+                {
+                    var overlay = new Structures.ItemInfo(ID);
+                    overlay.Location = (ushort)ItemLocation.Garment;
+                    _disguiseGarment = overlay;
+                    Send(Packet.ItemInfoPacket.Create(overlay, 1));
+                }
+                Equipment.ShowOthersGear(ItemLocation.Garment);
+                Equipment.DisplayGears();
+                return;
+            }
+            else
+            {
+                _disguiseGarment = null;
+                if (Equipment.Garment != null)
+                    Equipment.Garment.Unequip(this);
+            }
+            if (ID == 0)
+            {
+                _disguiseGarment = null;
+                Equipment.DisplayGears();
+                Equipment.ShowOthersGear(ItemLocation.Garment);
+                return;
+            }
+            if (!Kernel.Itemtypes.ContainsKey(ID))
+                return;
+            Structures.ItemInfo newGarm = new Structures.ItemInfo(ID);
+            newGarm.Location = 9;
+            Send(Packet.ItemInfoPacket.Create(newGarm, 1));
+            _disguiseGarment = newGarm;
+            Equipment.ShowOthersGear(ItemLocation.Garment);
+            Equipment.DisplayGears();
+        }
+        #endregion
+        #region Screen Methods
+
+        #endregion
+        #region Other Methods
+
+        public uint ExpBall
+        {
+            get
+            {
+                ulong exp = Calculations.Experience.LevelExperience(Level);
+                return (uint)(exp * 13000 / (ulong)((Level * Level * Level / 12) + 1));
+            }
+        }
+        /// <summary>
+        /// Awards the player with the <paramref name="amount"/> (default: <see cref="Common.DEFAULT_EXPBALL"/>) of an ExpBall.
+        /// </summary>
+        /// <param name="amount"></param>
+        /// <returns></returns>
+        public bool GainExpBall(int amount = Common.DEFAULT_EXPBALL, bool sendMsg = false)
+        {
+            if (Level >= 140)
+                return false;
+            if (sendMsg)
+                SendMessage("SYSTEM", Name, "You have gained experience worth " + (amount * 1.0) / Common.DEFAULT_EXPBALL + " exp ball(s)", 0xffffff, ChatType.Talk);
+            var levelupExp = ServerDatabase.Context.LevelExperience.GetBySortAndLevel(ExperienceSort.User, Level);
+            if (levelupExp == null) return false;
+
+            var orig = (long)Experience * levelupExp.UpLevTime / (double)levelupExp.Experience;
+            orig += amount;
+
+            var level = Level;
+            levelupExp = ServerDatabase.Context.LevelExperience.GetBySortAndLevel(ExperienceSort.User, level);
+            if (levelupExp == null) return false;
+
+            var time = levelupExp.UpLevTime;
+            while (level < 140)
+            {
+                if (orig < time) break;
+                orig -= time;
+                level++;
+
+                levelupExp = ServerDatabase.Context.LevelExperience.GetBySortAndLevel(ExperienceSort.User, level);
+                if (levelupExp == null) break;
+
+                time = levelupExp.UpLevTime;
+            }
+
+            if (time < 1) return false;
+            LevelUp(level);
+            orig /= time;
+
+            levelupExp = ServerDatabase.Context.LevelExperience.GetBySortAndLevel(ExperienceSort.User, Level);
+            if (levelupExp == null) return false;
+            Experience = (ulong)(orig * levelupExp.Experience);
+            return true;
+        }
+
+        #endregion
+        #region SendMethods
+
+        public override void SendToScreen(byte[] data, bool self)
+        {
+            try
+            {
+                if (data == null || data.Length == 0 || Map == null) return;
+                foreach (var i in Map.QueryScreen(this))
+                {
+                    if (i is Player)
+                    {
+                        var role = i as Player;
+                        if (!role.Client.Connected)
+                        {
+                            Map.Remove(i, false);
+                            if (_screenEntity.Contains(role.UID))
+                                _screenEntity.Remove(role.UID);
+                            continue;
+                        }
+                        if (role.UID != UID)
+                            role.Send(data.UnsafeClone());
+                    }
+                }
+                if (self)
+                    Send(data.UnsafeClone());
+            }
+            catch { }
+        }
+        public void SendToScreen(string msg, bool self)
+        {
+            SendToScreen(new TalkPacket("SYSTEM", "ALLUSERS", msg, string.Empty, 0xff0000, ChatType.System), self);
+        }
+        #endregion
+
+        public QualifierMatch QualifierMatch = null;
+        public ArenaStatistics ArenaStats;
+        public uint PokerSeat = 0;
+        public Table Table = null;
+        public Handler.TradeSequence Trade = null;
+        public TeamClass Team = null;
+        public override int AttackRange
+        {
+            get { return 2; }
+        }           
+        private readonly IList<PlayerTitle> _titles;
+        public uint LastNPC = 0;
+        public bool JustCreated = false;
+        public Socket Client { get; private set; }
+        public byte[] ReceiveBuffer { get; private set; }
+        public Encryption.GameCryptography Cryptographer;
+        public DHKeyExchange.ServerKeyExchange DHKeySequence;
+        public PacketHandler Handler;       
+        public const int BaseReceiveBufferSize = 65535;
+        public const int BaseSendBufferSize = 1025;
+        public PkMode AttackMode = PkMode.Capture;
+        private byte[] SendBuffer;    
+        public bool Exchanging = true;
+        public PlayerPermission Permission;      
+        private int _maxLife, _maxMana;
+        private int _battlePower;
+        private ushort _statpt;
+        public ushort Strength, Agility, Vitality, Spirit;
+        public ushort StatPoint
+        {
+            get { return _statpt; }
+            set
+            {
+                _statpt = value;
+                Database.ModifyCharacter(_statpt, "statPoints", UID);
+                Send(Packet.UpdatePacket.Create(UID, UpdateType.Stats, _statpt));
+            }
+        }
+        public void SetCharacterAttributes(ushort str, ushort agi, ushort vit, ushort spi, ushort unassigned)
+        {
+            Strength = str;
+            Agility = agi;
+            Vitality = vit;
+            Spirit = spi;
+            StatPoint = unassigned;
+            Save();//Update Database
+            UpdatePacket toSend = UpdatePacket.Create(UID);
+            toSend.AddUpdate(UpdateType.Strength, Strength);
+            toSend.AddUpdate(UpdateType.Agility, Agility);
+            toSend.AddUpdate(UpdateType.Vitality, Vitality);
+            toSend.AddUpdate(UpdateType.Spirit, Spirit);
+            toSend.AddUpdate(UpdateType.Stats, StatPoint);
+            Send(toSend);
+            Recalculate();
+        }
+        public Dictionary<ushort, Structures.ProficiencySpellStructure> Profs = new Dictionary<ushort, Structures.ProficiencySpellStructure>();
+        private Dictionary<ushort, Structures.ProficiencySpellStructure> _skills = new Dictionary<ushort, Structures.ProficiencySpellStructure>();
+        public override Dictionary<ushort, Structures.ProficiencySpellStructure> Skills
+        {
+            get { return _skills; }
+            set { _skills = value; }
+        }
+        public string Name, Spouse = "None";
+        private uint _health;
+        private ushort _mana;
+        public override bool Alive
+        {
+            get { return Health > 0; }
+        }
+        
+        public byte MaxStamina { get { return (byte)((BlessingEnds > DateTime.Now) ? 150 : 100); } }
+        private bool _away = false;
+        public Structures.ItemInfo _disguiseGarment = null;
+        public IThreadSafeDictionary<uint, Structures.ItemInfo> Inventory = new ThreadSafeDictionary<uint, Structures.ItemInfo>(40);
+        private int _attackMin, _attackMax, _mAtk, _mDef,_physicalDefense;
+        private ushort _dodge;
+        private double _mdefPct, _dragonPercent, _rainbowPercent, _phoenixPercent,_blessedPercent ,_tortisePercent, _violetPercent, _moonPercent;
+        public void SendSpawn(Player target)
+        {
+            SpawnPlayerPacket spawn = SpawnPlayerPacket.Create(this);
+            target.Send(spawn);
+            if (Shop != null && Shop.Vending && Shop.HawkMsg.Words.Length > 1)
+                target.Send(Shop.HawkMsg);
+        }
+        DateTime lastxpUpdate = DateTime.Now;
+        DateTime lastPkLower = DateTime.Now;
+        #region Screen
+        private readonly ThreadSafeList<uint> _screenEntity;
+        private readonly ThreadSafeList<uint> _screenNpc;
+        private readonly ThreadSafeList<uint> _screenMonster;
+        private readonly ThreadSafeList<uint> _screenItems;
+        private readonly ThreadSafeList<uint> _screenSob;
+        private readonly ThreadSafeList<uint> _screenAI;
+        private int nativeScreenTraceCount;
+        private int nativeEntityTraceCount;
+        private int nativeHudTraceCount;
+
+        private void TraceNativeEntity(string phase, int opcode, int size)
+        {
+            if (System.Threading.Interlocked.Increment(ref nativeEntityTraceCount) <= 96)
+                Console.WriteLine("NATIVE_ENTITY phase={0} opcode={1} size={2}", phase, opcode, size);
+        }
+
+        public bool UpdateBroadcastSet(bool clearSet = false)
+        {
+            if (!FinishedLogin)
+                return false;
+            if (Map == null) return false;
+            var newEntityList = new List<Player>();
+            var newNpcList = new List<Npc>();
+            var newMobList = new List<Monster>();
+            var newItemList = new List<GroundItem>();
+            var newSobList = new List<SOB>();
+            var newAIList = new List<AI>();
+            if (clearSet)
+            {
+                _screenEntity.Clear();
+                _screenNpc.Clear();
+                // An explicit refresh still republishes monsters, but first retires tracked entries.
+                if (UsesNative5987Game)
+                    foreach (var id in _screenMonster.Values) RemoveFromScreenMobList(id);
+                else _screenMonster.Clear();
+                _screenItems.Clear();
+                _screenAI.Clear();
+            }
+            Player roleplayer;
+            Npc rolenpc;
+            Monster rolemonster;
+            GroundItem roleitem;
+            SOB roleSob;
+            AI roleAI;            
+            foreach (var target in (Map as Map).QueryScreen(this))
+            {                
+                if (target != null)
+                {
+                    if (Math.Abs(target.Location.X - Location.X) <= 18 && Math.Abs(target.Location.Y - Location.Y) <= 18)
+                    {
+                        if (target is Player)
+                        {
+                            roleplayer = target as Player;
+                            if (roleplayer.UID != UID)                            
+                                newEntityList.Add(roleplayer);                            
+                        }
+                        else if (target is Npc)
+                        {
+                            rolenpc = target as Npc;
+                            if (rolenpc != null)
+                                if (rolenpc.UID != UID)
+                                    newNpcList.Add(rolenpc);
+                        }
+                        else if (target is Monster)
+                        {
+                            rolemonster = target as Monster;
+                            if (rolemonster != null && rolemonster.UID != UID && (!UsesNative5987Game || (rolemonster.Alive && !rolemonster.ContainsFlag1(Core.Enum.Effect1.Dead))))
+                            {
+                                newMobList.Add(rolemonster);
+                                if (!UsesNative5987Game || HasNativeMonsterSpawn(rolemonster))
+                                    RegisterMonsterTarget(rolemonster);
+                            }
+                        }
+                        else if (target is GroundItem)
+                        {
+                            roleitem = target as GroundItem;
+                            if (roleitem != null && roleitem.UID != UID)
+                                newItemList.Add(roleitem);
+                        }
+                        else if (target is SOB)
+                        {
+                            roleSob = target as SOB;
+                            if (roleSob != null && roleSob.UID != UID)
+                                newSobList.Add(roleSob);
+                        }
+                        else if (target is AI)
+                        {
+                            roleAI = target as AI;
+                            if (roleAI != null && roleAI.UID != UID)
+                                newAIList.Add(roleAI);
+                        }
+                    }
+                }
+            }
+
+            try
+            {
+                foreach (var id in _screenEntity.Values)
+                {
+                    var match = false;
+                    foreach (var newRole in newEntityList)
+                    {
+                        if (newRole != null && newRole.UID == id)
+                        {
+                            match = true;
+                            newEntityList.Remove(newRole);
+                            break;
+                        }
+                    }
+
+                    if (!match)
+                    {
+                        _screenEntity.Remove(id);
+                        RemoveFromScreenEntityList(id);
+
+                        var obj = Map.Search(id);
+                        if (obj == null) continue;
+
+                        var client = obj as Player;
+                        if (client == null) continue;
+
+                        client.RemoveFromScreenEntityList(UID);
+                    }
+                }
+                foreach (var id in _screenAI.Values)
+                {
+                    var match = false;
+                    foreach(var newRole in newAIList)
+                    {
+                        if(newRole.UID == id)
+                        {   match = true;
+                            newAIList.Remove(newRole);
+                            break;
+                        }
+                    }
+                    if(!match)
+                    {
+                        _screenAI.Remove(id);
+                        RemoveFromScreenAIList(id);
+                    }
+                }
+                foreach (var id in _screenNpc.Values)
+                {
+                    var match = false;
+                    foreach (var newRole in newNpcList)
+                    {
+                        if (newRole.UID == id)
+                        {
+                            match = true;
+                            newNpcList.Remove(newRole);
+                            break;
+                        }
+                    }
+                    if (!match)
+                    {
+                        _screenNpc.Remove(id);
+                        RemoveFromScreenNpcList(id);
+                        //npc does not need us removed from its locals!
+                    }
+                } 
+                foreach (var id in _screenMonster.Values)
+                {
+                    var match = false;
+                    foreach (var newRole in newMobList)
+                    {
+                        if (newRole.UID == id)
+                        {
+                            match = true;
+                            newMobList.Remove(newRole);
+                            break;
+                        }
+                    }
+                    if (!match)
+                    {
+                        if (!UsesNative5987Game) _screenMonster.Remove(id);
+                        RemoveFromScreenMobList(id);
+                    }
+                }
+                foreach (var id in _screenItems.Values)
+                {
+                    var match = false;
+                    foreach (var newRole in newItemList)
+                    {
+                        if (newRole.UID == id)
+                        {
+                            match = true;
+                            newItemList.Remove(newRole);
+                            break;
+                        }
+                    }
+                    if (!match)
+                    {
+                        _screenItems.Remove(id);
+                        RemoveFromScreenItemList(id);
+                    }
+                }
+                foreach (var id in _screenSob.Values)
+                {
+                    var match = false;
+                    foreach (var newRole in newSobList)
+                    {
+                        if (newRole.UID == id)
+                        {
+                            match = true;
+                            newSobList.Remove(newRole);
+                            break;
+                        }
+                    }
+                    if (!match)
+                    {
+                        _screenSob.Remove(id);
+                        RemoveFromScreenSobList(id);
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Kernel.WriteLine(ex);
+            }
+
+            if (UsesNative5987Game && System.Threading.Interlocked.Increment(ref nativeScreenTraceCount) <= 32)
+                Console.WriteLine("NATIVE_SCREEN map={0} x={1} y={2} newNpc={3} newMob={4} trackedNpc={5} trackedMob={6}",
+                    MapID, X, Y, newNpcList.Count, newMobList.Count, _screenNpc.Count, _screenMonster.Count);
+            if (newEntityList.Count > 0)
+            {
+                foreach (var newRole in newEntityList)
+                {
+                    if (newRole != null)
+                    {
+                        AddToScreenEntityList(newRole.UID, true);
+
+                        Player other = newRole;
+                        if (other != null)
+                        {
+                            other.AddToScreenEntityList(UID, true);
+                        }
+                    }
+                }
+            }
+            if (newAIList.Count > 0)            
+                foreach (var newrole in newAIList)
+                    AddToScreenAIList(newrole.UID, true);
+            
+            if (newNpcList.Count > 0)
+            {
+                foreach (var newRole in newNpcList)
+                {
+                    AddToScreenNpcList(newRole.UID, true);                   
+                }
+            }
+            if (newMobList.Count > 0)
+            {
+                foreach (var newRole in newMobList)
+                {
+                    AddToScreenMobList(newRole.UID, true);
+                }
+            }
+            if (newItemList.Count > 0)
+            {
+                foreach (var newRole in newItemList)
+                {
+                    AddtoScreenItemList(newRole.UID, true);
+                }
+            }
+            if (newSobList.Count > 0)
+                foreach (var newRole in newSobList)
+                    AddtoScreenSobList(newRole.UID, true);
+            return true;
+        }     
+        public void AddToScreenEntityList(uint id, bool sendMsg)
+        {
+            if (_screenEntity.Contains(id)) return;
+
+            _screenEntity.Add(id);
+            if (sendMsg)
+            {
+                var obj = Map.Search(id);
+                if (obj == null) return;
+                var client = obj as Player;
+                if (client == null) return;               
+                SendSpawn(client);
+            }
+        }
+        public void AddToScreenAIList(uint id, bool sendMsg)
+        {
+            if (_screenAI.Contains(id)) return;
+
+            _screenAI.Add(id);
+            if (sendMsg)
+            {
+                var obj = Map.Search(id);
+                if (obj == null) return;
+                var client = obj as AI;
+                if (client == null) return;
+                client.SendMySpawn(this);
+            }
+        }
+        private bool NativeMonsterSpawnEligible(Monster mob)
+        {
+            return UsesNative5987Game && !Exchanging && mob != null && mob.Alive &&
+                !mob.ContainsFlag1(Core.Enum.Effect1.Dead) && FinishedLogin && CanAcceptSessionInput() &&
+                Client != null && Client.Connected && Map != null &&
+                object.ReferenceEquals(Map, mob.Map) &&
+                Math.Abs((long)mob.X - X) <= 18 && Math.Abs((long)mob.Y - Y) <= 18;
+        }
+
+        internal bool HasNativeMonsterSpawn(Monster mob)
+        {
+            return NativeMonsterSpawnEligible(mob) && _screenMonster.Contains(mob.UID);
+        }
+
+        private void RegisterMonsterTarget(Monster mob)
+        {
+            if (!mob.Targets.Contains(UID)) mob.Targets.Add(UID);
+            if (!Kernel.ActiveMonsters.Contains(mob)) Kernel.ActiveMonsters.Add(mob);
+        }
+
+        public void AddToScreenMobList(uint id, bool sendMsg)
+        {
+
+            if (UsesNative5987Game && sendMsg)
+            {
+                if (!FinishedLogin || !CanAcceptSessionInput() || Client == null ||
+                    !Client.Connected || Map == null || _screenMonster.Contains(id)) return;
+                var mob = Map.Search(id) as Monster;
+                if (!NativeMonsterSpawnEligible(mob)) return;
+                var frame = SpawnPlayerPacket.EncodeNativeMonster(SpawnPlayerPacket.Create(mob));
+                if (frame == null) { TraceNativeEntity("encode_rejected", 10014, 0); return; }
+                if (!NativeMonsterSpawnEligible(mob) || _screenMonster.Contains(id)) return;
+                if (SendWire(frame) && NativeMonsterSpawnEligible(mob))
+                {
+                    if (!_screenMonster.Contains(id)) _screenMonster.Add(id);
+                    if (HasNativeMonsterSpawn(mob)) RegisterMonsterTarget(mob);
+                }
+                return;
+            }
+            if (_screenMonster.Contains(id)) return;
+            _screenMonster.Add(id);
+            if (sendMsg)
+            {
+                var obj = Map.Search(id);
+                if (obj == null) return;
+
+                var client = obj as Monster;
+                if (client == null || client.ContainsFlag1(Core.Enum.Effect1.Dead) || !client.Alive)
+                    return;
+                Send(Packet.SpawnPlayerPacket.Create(client));
+            }
+        }
+        private bool NativeNpcSpawnEligible(Npc npc)
+        {
+            var map = Map;
+            return UsesNative5987Game && !Exchanging && FinishedLogin && CanAcceptSessionInput() &&
+                Client != null && Client.Connected && map != null && npc != null &&
+                object.ReferenceEquals(map, npc.Map) && object.ReferenceEquals(map.Search(npc.UID), npc) &&
+                Math.Abs((long)npc.X - X) <= 18 && Math.Abs((long)npc.Y - Y) <= 18;
+        }
+
+        public void AddToScreenNpcList(uint id, bool sendMsg)
+        {
+            if (UsesNative5987Game && sendMsg)
+            {
+                var map = Map;
+                if (map == null || _screenNpc.Contains(id)) return;
+                var npc = map.Search(id) as Npc;
+                if (!NativeNpcSpawnEligible(npc)) return;
+                var frame = SpawnNpc.EncodeNative(SpawnNpc.Create(npc));
+                if (frame == null) { TraceNativeEntity("encode_rejected", 2030, 0); return; }
+                if (!NativeNpcSpawnEligible(npc) || _screenNpc.Contains(id)) return;
+                if (SendWire(frame) && NativeNpcSpawnEligible(npc) && !_screenNpc.Contains(id))
+                    _screenNpc.Add(id);
+                return;
+            }
+            if (_screenNpc.Contains(id)) return;
+            _screenNpc.Add(id);
+            if (sendMsg)
+            {
+                var obj = Map.Search(id);
+                if (obj == null) return;
+
+                var client = obj as Npc;
+                if (client == null)
+                    return;
+                Send(Packet.SpawnNpc.Create(client));
+            }
+        }
+        public void AddtoScreenItemList(uint id, bool sendMsg)
+        {
+            if (_screenItems.Contains(id)) return;
+            _screenItems.Add(id);
+            if (sendMsg)
+            {
+                var obj = Map.Search(id);
+                if (obj == null) return;
+
+                var client = obj as GroundItem;
+                if (client == null)
+                    return;
+                Send(Packet.GroundItem.Create(client, 1));
+            }
+        }
+        public void AddtoScreenSobList(uint id, bool sendMsg)
+        {
+            if (_screenSob.Contains(id))return;
+            _screenSob.Add(id);
+            if (sendMsg)
+            {
+                var obj = Map.Search(id);
+                if (obj == null) return;
+
+                var client = obj as SOB;
+                if (client == null)
+                    return;
+                Send(Packet.SpawnSob.Create(client));
+            }
+        }
+        public void RemoveFromScreenSobList(uint entityId)
+        {
+            var msg = DataPacket.Create(entityId, DataAction.RemoveEntity, 0, 0, 0, 0, 0, 0);
+            Send(msg);
+
+            foreach (var id in _screenSob.Values)
+            {
+                if (entityId == id)
+                {
+                    _screenSob.Remove(id);
+                    break;
+                }
+            }
+        }
+        public void RemoveFromScreenEntityList(uint entityId)
+        {
+            var msg = DataPacket.Create(entityId, DataAction.RemoveEntity, 0, 0, 0, 0, 0, 0);
+            Send(msg);
+
+            foreach (var id in _screenEntity.Values)
+            {
+                if (entityId == id)
+                {
+                    _screenEntity.Remove(id);
+                    break;
+                }
+            }
+        }
+        // Detach while Map still identifies the old map; no old-map packet is sent.
+        private void DetachNativeMonsterTracking()
+        {
+            if (!UsesNative5987Game) return;
+            foreach (var id in _screenMonster.Values)
+                DetachNativeMonsterTarget(id);
+        }
+
+        private void DetachNativeMonsterTarget(uint entityId)
+        {
+            _screenMonster.Remove(entityId);
+            var mob = Map == null ? null : Map.Search(entityId) as Monster;
+            if (mob == null) return;
+            mob.Targets.Remove(UID);
+            if (mob.Targets.Count == 0)
+            {
+                mob.ActiveTarget = 0;
+                // The monster worker owns pending corpse cleanup and respawn.
+                if (mob.Alive) Kernel.ActiveMonsters.Remove(mob);
+            }
+        }
+
+        public void RemoveFromScreenMobList(uint entityId)
+        {
+            var msg = DataPacket.Create(entityId, DataAction.RemoveEntity, 0, 0, 0, 0, 0, 0);
+            Send(msg);
+
+            if (UsesNative5987Game)
+            {
+                DetachNativeMonsterTarget(entityId);
+                return;
+            }
+            foreach (var id in _screenMonster.Values)
+            {
+                if (entityId == id)
+                {
+                    var obj = Map.Search(id);
+                    if (obj == null) return;
+                    var client = obj as Monster;
+                    if (client.Targets.Contains(this.UID))
+                        client.Targets.Remove(this.UID);
+                    if (client.Targets.Count == 0)
+                    {
+                        client.ActiveTarget = 0;
+                        // Losing the last observer must not cancel a pending respawn.
+                        if (client.Alive && Kernel.ActiveMonsters.Contains(client))
+                            Kernel.ActiveMonsters.Remove(client);
+                    }
+                    _screenMonster.Remove(id);
+                    break;
+                }
+            }
+        }
+        public void RemoveFromScreenAIList(uint entityId)
+        {
+            var msg = DataPacket.Create(entityId, DataAction.RemoveEntity, 0, 0, 0, 0, 0, 0);
+            Send(msg);
+
+            foreach (var id in _screenAI.Values)
+            {
+                if (entityId == id)
+                {
+                    _screenAI.Remove(id);
+                    break;
+                }
+            }
+        }
+        public void RemoveFromScreenNpcList(uint entityId)
+        {
+            var msg = DataPacket.Create(entityId, DataAction.RemoveEntity, 0, 0, 0, 0, 0, 0);
+            Send(msg);
+
+            foreach (var id in _screenNpc.Values)
+            {
+                if (entityId == id)
+                {
+                    _screenNpc.Remove(id);
+                    break;
+                }
+            }
+        }
+        public void RemoveFromScreenItemList(uint entityId)
+        {      
+            foreach (var id in _screenItems.Values)
+            {
+                if (entityId == id)
+                {
+                    _screenItems.Remove(id);
+                    break;
+                }
+            }
+        }
+        #endregion
+        #region Items
+        // Serializes the migrated native inventory writers with session save.
+        // Other legacy mutation owners must still be migrated before new wire admission.
+        private bool CommitNativeInventoryWrites(Func<Database.InventoryWrite[]> plan, Func<Database.CurrencyWrite> currencyPlan = null,
+            Database.GroundEscrow ground = null, Database.PaidNpcService destination = null)
+        {
+            lock (persistenceGate)
+            {
+                bool equipped = false, packOpening = false;
+                Func<bool> owns = () => UsesNative5987Game && FinishedLogin &&
+                    OwnsSession() && CanAcceptSessionInput() && !Kernel.ShutdownRequested &&
+                    (!(equipped || packOpening || destination != null) || (Kernel.ExclusiveItemWorldBoundaryHeld && Alive && Trade == null &&
+                    (Shop == null || !Shop.Vending)));
+                if (!owns()) return false;
+                var writes = plan();
+                if (writes == null || writes.Length == 0) return false;
+                equipped = writes.Any(w => w != null && w.Position != 0);
+                if (!owns()) return false;
+                var currency = currencyPlan == null ? null : currencyPlan();
+                if (currencyPlan != null && (!nativeCurrencyLoaded || currency == null || !currency.Valid ||
+                    currency.OldMoney != _money || currency.OldCp != _cp)) return false;
+                packOpening=currency!=null && currency.PackOpening!=null;
+                if(!owns()) return false;
+                var rows = Inventory.Values.ToDictionary(i => i.UniqueID, i => i.Amount);
+                if (!Database.ValidInventoryWrites(rows, writes)) return false;
+                foreach (var w in writes)
+                {
+                    Structures.ItemInfo current;
+                    if (w.Position != 0)
+                    {
+                        if (!object.ReferenceEquals(Equipment.GetItemBySlot((ItemLocation)w.Position), w.Item)) return false;
+                    }
+                    else if (!w.Insert && (!Inventory.TryGetValue(w.Item.UniqueID, out current) ||
+                        !object.ReferenceEquals(current, w.Item))) return false;
+                }
+                // Resolve derived data before any durable write; never call ChangeItemtype/Save on publication.
+                var itemTypes = new Dictionary<uint, Structures.Itemtype>();
+                var additions = new Dictionary<uint, DbItemAddition>();
+                try
+                {
+                    foreach (var w in writes.Where(w => w.Attributes != null))
+                    {
+                        Structures.Itemtype type;
+                        if (!Kernel.Itemtypes.TryGetValue(w.Attributes.Type, out type)) return false;
+                        itemTypes.Add(w.Item.UniqueID, type);
+                        if (w.Attributes.Type != w.Attributes.OldType || w.Attributes.Plus != w.Attributes.OldPlus)
+                        {
+                            var addition = w.Attributes.Plus == 0 ? null :
+                                ServerDatabase.Context.ItemAdditions.GetByTypeAndLevel(w.Attributes.Type, w.Attributes.Plus);
+                            if (w.Attributes.Plus != 0 && addition == null) return false;
+                            additions.Add(w.Item.UniqueID, addition);
+                        }
+                    }
+                }
+                catch (Exception) { return false; }
+                Database.ItemMoveResult result;
+                try
+                {
+                    var cs = new MySql.Data.MySqlClient.MySqlConnectionStringBuilder(MySqlHandler.Connections.ConnectionString);
+                    cs.ConnectionTimeout = 5;
+                    using (var c = new MySql.Data.MySqlClient.MySqlConnection(cs.ConnectionString))
+                        result = Database.ExecuteInventoryTransaction(c, UID, rows, writes, owns, currency, ground, destination);
+                }
+                catch (Exception) { result = Database.ItemMoveResult.Indeterminate; }
+                if (result == Database.ItemMoveResult.Rejected) return false;
+                if (result == Database.ItemMoveResult.Committed)
+                {
+                    try
+                    {
+                        if (!owns() || (currency != null && (_money != currency.OldMoney || _cp != currency.OldCp)) ||
+                            Inventory.Count != rows.Count ||
+                            Inventory.Values.Any(i => i.Location != 0 || !rows.ContainsKey(i.UniqueID) || rows[i.UniqueID] != i.Amount))
+                            throw new InvalidOperationException("Inventory publication state changed");
+                        foreach (var w in writes)
+                        {
+                            Structures.ItemInfo current;
+                            if (w.Insert)
+                            {
+                                if (Inventory.ContainsKey(w.Item.UniqueID)) throw new InvalidOperationException("Inventory UID conflict");
+                            }
+                            else
+                            {
+                                if (w.Position != 0) current = Equipment.GetItemBySlot((ItemLocation)w.Position);
+                                else Inventory.TryGetValue(w.Item.UniqueID, out current);
+                                if (!object.ReferenceEquals(current, w.Item) || current.Amount != w.Expected ||
+                                    current.Location != w.Position || (w.Attributes != null && !w.Attributes.Matches(current)))
+                                    throw new InvalidOperationException("Item changed before publication");
+                            }
+                        }
+                        foreach (var w in writes)
+                        {
+                            if (!w.Next.HasValue)
+                            {
+                                if (!Inventory.Remove(w.Item.UniqueID)) throw new InvalidOperationException("Inventory removal conflict");
+                            }
+                            else
+                            {
+                                w.Item.Amount = w.Next.Value;
+                                if (w.Attributes != null)
+                                {
+                                    w.Item.Plus = w.Attributes.Plus;
+                                    w.Item.Composition = w.Attributes.Progress;
+                                    w.Item.SocketProgress = w.Attributes.SocketProgress;
+                                    w.Item.StaticID = w.Attributes.Type;
+                                    w.Item.ItemtypeData = itemTypes[w.Item.UniqueID];
+                                    w.Item.Gem1 = w.Attributes.Gem1;
+                                    w.Item.Gem2 = w.Attributes.Gem2;
+                                    w.Item.CurrentDura = w.Attributes.Dura;
+                                    w.Item.MaximumDura = w.Attributes.MaxDura;
+                                    DbItemAddition addition;
+                                    if (additions.TryGetValue(w.Item.UniqueID, out addition))
+                                        w.Item.AdditionData = addition;
+                                }
+                                if (w.Insert) Inventory.Add(w.Item.UniqueID, w.Item);
+                            }
+                        }
+                        if (currency != null)
+                        {
+                            _money = currency.Money;
+                            _cp = currency.Cp;
+                        }
+                        if (destination != null)
+                        {
+                            PreviousMap = destination.PreviousMap;
+                            if (!ChangeMapCore(destination.X, destination.Y, destination.Map, true) ||
+                                Map == null || Map.ID != destination.Map || X != destination.X || Y != destination.Y ||
+                                !object.ReferenceEquals(Map.Search(UID), this))
+                                throw new InvalidOperationException("Token travel publication failed");
+                        }
+                    }
+                    catch (Exception) { result = Database.ItemMoveResult.Indeterminate; }
+                }
+                if (result == Database.ItemMoveResult.Indeterminate)
+                {
+                    System.Threading.Interlocked.Exchange(ref itemPositionUncertain, 1);
+                    Console.WriteLine("NATIVE_INVENTORY_QUARANTINED");
+                    return false;
+                }
+                if (currency != null)
+                {
+                    if (currency.OldMoney != currency.Money) Send(Packet.UpdatePacket.Create(UID, UpdateType.Money, currency.Money));
+                    if (currency.OldCp != currency.Cp) Send(Packet.UpdatePacket.Create(UID, UpdateType.CP, currency.Cp));
+                }
+                foreach (var w in writes)
+                {
+                    if (!w.Next.HasValue)
+                        Send(new ItemPacket { Action = ItemAction.Remove, Id = w.Item.UniqueID });
+                    else Send(ItemInfoPacket.Create(w.Item, (ushort)(w.Insert ? 1 : 3)));
+                }
+                if (equipped)
+                {
+                    Recalculate();
+                    foreach (var w in writes.Where(w => w.Position != 0))
+                        Equipment.ShowOthersGear((ItemLocation)w.Position);
+                    Equipment.DisplayGears();
+                }
+                return true;
+            }
+        }
+
+        // Only equivalent stackable items may share a purchased stack.
+        private static bool SameNativeShopStack(Structures.ItemInfo a, Structures.ItemInfo b, bool allowBound = false)
+        {
+            return a.StaticID == b.StaticID && a.Location == 0 && a.Amount > 0 &&
+                a.Free == b.Free && (allowBound || !a.Free) && !a.Locked && !a.Suspicious && a.LockedTime == 0 &&
+                a.Plus == b.Plus && a.Bless == b.Bless && a.Enchant == b.Enchant &&
+                a.Gem1 == b.Gem1 && a.Gem2 == b.Gem2 && a.Color == b.Color &&
+                a.SocketProgress == b.SocketProgress && a.Composition == b.Composition &&
+                a.CurrentDura == b.CurrentDura && a.MaximumDura == b.MaximumDura &&
+                a.RebornEffect == b.RebornEffect;
+        }
+
+        // Source-only owner: this does not admit any new Native1009 packet action.
+        internal bool TryNativeNovicePackOpen(uint uid)
+        {
+            bool done=false;
+            Action execute=() =>
+            {
+                Database.CurrencyWrite currency=null;
+                done=CommitNativeInventoryWrites(() =>
+                {
+                    Structures.ItemInfo pack;
+                    if(!Kernel.ExclusiveItemWorldBoundaryHeld || !Alive || !nativeCurrencyLoaded ||
+                        Trade!=null || (Shop!=null && Shop.Vending) || Map==null ||
+                        !Inventory.TryGetValue(uid,out pack) || !Database.NovicePackOpening.Clean(pack) ||
+                        !pack.Free || pack.Amount!=0 || pack.ItemtypeData.Value.StackLimit!=0 ||
+                        Inventory.Values.Count(i=>Database.NovicePackOpening.IsPack(i.StaticID))!=1) return null;
+                    var opening=Database.NovicePackOpening.For(uid,pack.StaticID,Profession,Level,Inventory.Count);
+                    if(opening==null || (ulong)_money+opening.Silver>uint.MaxValue ||
+                        !Database.ValidNativeCurrency(_money+opening.Silver,_cp)) return null;
+                    currency=new Database.CurrencyWrite(_money,_cp,_money+opening.Silver,_cp,opening);
+                    var writes=new List<Database.InventoryWrite>{new Database.InventoryWrite(pack,0,null)};
+                    foreach(var reward in opening.Rewards)
+                    {
+                        Structures.Itemtype type;
+                        if(!Kernel.Itemtypes.TryGetValue(reward.Type,out type)) return null;
+                        var sample=new Structures.ItemInfo(reward.Type);
+                        sample.Plus=reward.Plus;sample.SocketProgress=reward.SocketProgress;sample.Bless=sample.Enchant=sample.Gem1=sample.Gem2=0;
+                        sample.Free=reward.Bound;sample.AdditionData=null;
+                        if(!Database.NovicePackOpening.Clean(sample,reward.Plus,reward.SocketProgress))return null;
+                        uint remaining=reward.Count,limit=Math.Min((uint)ushort.MaxValue,type.StackLimit);
+                        if(limit>1)
+                        {
+                            foreach(var existing in Inventory.Values.Where(i=>Database.NovicePackOpening.Clean(i) &&
+                                SameNativeShopStack(i,sample,true) && i.ItemtypeData.Value.StackLimit==type.StackLimit)
+                                .OrderBy(i=>i.Amount).ThenBy(i=>i.UniqueID))
+                            {
+                                uint take=Math.Min(remaining,(uint)Math.Max(0,(int)limit-existing.Amount));
+                                if(take==0)continue;
+                                writes.Add(new Database.InventoryWrite(existing,existing.Amount,(ushort)(existing.Amount+take)));
+                                remaining-=take;if(remaining==0)break;
+                            }
+                        }
+                        while(remaining>0)
+                        {
+                            var item=new Structures.ItemInfo(reward.Type);
+                            item.Plus=reward.Plus;item.SocketProgress=reward.SocketProgress;item.Bless=item.Enchant=item.Gem1=item.Gem2=0;
+                            item.Free=reward.Bound;item.AdditionData=null;
+                                                        if(!Database.NovicePackOpening.Clean(item,reward.Plus,reward.SocketProgress))return null;
+                            if(reward.Plus!=0)
+                            {
+                                item.AdditionData=ServerDatabase.Context.ItemAdditions.GetByTypeAndLevel(reward.Type,reward.Plus);
+                                if(item.AdditionData==null)return null;
+                            }
+                            uint take=limit==0?1:Math.Min(remaining,limit);
+                            writes.Add(new Database.InventoryWrite(item,0,limit==0?(ushort)0:(ushort)take,true));
+                            remaining-=take;
+                        }
+                    }
+                    return writes.ToArray();
+                },()=>currency);
+            };
+            if(Kernel.ExclusiveItemWorldBoundaryHeld)execute();
+            else if(!Kernel.TryRunExclusiveItemMutation(execute))return false;
+            if(!CanAcceptSessionInput())Disconnect(false);
+            return done;
+        }
+
+        // Native shops reuse the same inventory publication and currency transaction.
+        internal bool TryNativeShopBuy(uint type, uint quantity, bool cp, uint unitPrice, byte plus)
+        {
+            Database.CurrencyWrite currency = null;
+            return CommitNativeInventoryWrites(() =>
+            {
+                uint cost;
+                if (!Alive || !nativeCurrencyLoaded || !Kernel.Itemtypes.ContainsKey(type) ||
+                    !global::Albetros.Game.Handler.TryShopCost(unitPrice, quantity, Inventory.Count, out cost) ||
+                    (cp ? _cp : _money) < cost) return null;
+                currency = new Database.CurrencyWrite(_money, _cp,
+                    cp ? _money : _money - cost, cp ? _cp - cost : _cp);
+                var writes = new List<Database.InventoryWrite>();
+                var sample = new Structures.ItemInfo(type);
+                sample.Plus = plus; sample.Bless = 0; sample.Enchant = 0;
+                sample.Gem1 = 0; sample.Gem2 = 0; sample.Free = false;
+                if (!sample.ItemtypeData.HasValue) return null;
+                uint remaining = quantity;
+                ushort limit = (ushort)Math.Min((uint)ushort.MaxValue, sample.ItemtypeData.Value.StackLimit);
+                if (sample.Amount == 1 && limit > 1)
+                {
+                    foreach (var existing in Inventory.Values.Where(i => SameNativeShopStack(i, sample))
+                        .OrderBy(i => i.Amount).ThenBy(i => i.UniqueID))
+                    {
+                        uint take = Math.Min(remaining, (uint)Math.Max(0, limit - existing.Amount));
+                        if (take == 0) continue;
+                        writes.Add(new Database.InventoryWrite(existing, existing.Amount,
+                            checked((ushort)(existing.Amount + take))));
+                        remaining -= take;
+                        if (remaining == 0) break;
+                    }
+                }
+                while (remaining > 0)
+                {
+                    var item = writes.Any(w => w.Insert) ? new Structures.ItemInfo(type) : sample;
+                    item.Plus = plus; item.Bless = 0; item.Enchant = 0;
+                    item.Gem1 = 0; item.Gem2 = 0; item.Free = false;
+                    uint take = sample.Amount == 1 && limit > 1 ? Math.Min(remaining, (uint)limit) : 1;
+                    writes.Add(new Database.InventoryWrite(item, 0,
+                        sample.Amount == 0 ? (ushort)0 : checked((ushort)take), true));
+                    remaining -= take;
+                }
+                return writes.ToArray();
+            }, () => currency);
+        }
+
+        internal bool TryNativeShopSell(uint uid)
+        {
+            Database.CurrencyWrite currency = null;
+            return CommitNativeInventoryWrites(() =>
+            {
+                Structures.ItemInfo item;
+                Structures.Itemtype type;
+                uint proceeds;
+                if (!Alive || !nativeCurrencyLoaded || !Inventory.TryGetValue(uid, out item) ||
+                    !item.ItemtypeData.HasValue || item.Location != 0 || item.Locked || item.Suspicious || item.Free ||
+                    !Kernel.Itemtypes.TryGetValue(item.StaticID, out type) ||
+                    !global::Albetros.Game.Handler.TryShopSale(_money, (uint)Common.MAX_USERMONEY, type.Price,
+                        item.CurrentDura, item.MaximumDura, out proceeds)) return null;
+                currency = new Database.CurrencyWrite(_money, _cp, _money + proceeds, _cp);
+                return new[] { new Database.InventoryWrite(item, item.Amount,
+                    item.Amount > 1 ? (ushort?)(item.Amount - 1) : null) };
+            }, () => currency);
+        }
+
+        // Candidate domain writer only. Native2036 wire admission remains disabled.
+        internal bool TryNativeComposition(uint mainUid, uint minorUid, byte mode)
+        {
+            return CommitNativeInventoryWrites(() =>
+            {
+                Structures.ItemInfo main, minor;
+                if (!Alive || mainUid == minorUid || !Inventory.TryGetValue(mainUid, out main) ||
+                    !Inventory.TryGetValue(minorUid, out minor)) return null;
+                Database.ItemAttributeChange change;
+                if (!global::Albetros.Game.Handler.TryPlanNativeComposition(main, minor, mode, out change)) return null;
+                return new[] {
+                    new Database.InventoryWrite(main, main.Amount, main.Amount, false, change),
+                    new Database.InventoryWrite(minor, minor.Amount,
+                        minor.Amount > 1 ? (ushort?)(minor.Amount - 1) : null)
+                };
+            });
+        }
+
+        private static bool NativeAttributeEligible(Structures.ItemInfo item)
+        {
+            return item != null && item.Location == 0 && item.ItemtypeData.HasValue &&
+                !item.Free && !item.Locked && !item.Suspicious;
+        }
+
+        private static Database.InventoryWrite AttributeWrite(Structures.ItemInfo item, Database.ItemAttributeChange change)
+        {
+            return new Database.InventoryWrite(item, item.Amount, item.Amount, false, change);
+        }
+
+        private bool AppendNativeMaterials(List<Database.InventoryWrite> writes, uint type, int count, uint exclude)
+        {
+            foreach (var item in Inventory.Values.Where(i => i.StaticID == type && i.UniqueID != exclude &&
+                NativeAttributeEligible(i)).OrderBy(i => i.UniqueID))
+            {
+                int have = Math.Max(1, (int)item.Amount), take = Math.Min(have, count);
+                writes.Add(new Database.InventoryWrite(item, item.Amount,
+                    take == have ? (ushort?)null : (ushort)(have - take), requireUnrestricted: true));
+                count -= take;
+                if (count == 0) return true;
+            }
+            return false;
+        }
+
+        // Reuse the authorized native NPC dialog owner; no raw material/price/type from the client.
+        private bool RunNativeNpcItemMutation(uint npc, Func<bool> action)
+        {
+            bool done = false;
+            Action execute = () =>
+            {
+                if (!UsesNative5987Game || !FinishedLogin || !Alive || !CanAcceptSessionInput() ||
+                    Trade != null || (Shop != null && Shop.Vending) || LastNPC != npc || Map == null) return;
+                var role = Map.Search(npc) as Npc;
+                if (role == null || !object.ReferenceEquals(Map, role.Map) ||
+                    Calculations.Movement.Distance(X, Y, role.X, role.Y) > 18) return;
+                done = action();
+            };
+            if (Kernel.ExclusiveItemWorldBoundaryHeld) execute();
+            else if (!Kernel.TryRunExclusiveItemMutation(execute)) return false;
+            if (!CanAcceptSessionInput()) Disconnect(false);
+            return done;
+        }
+
+        internal static bool NativeTutorialSwordOption(byte level, uint option, bool hasSword)
+        {
+            // Preserve original shop/menu eligibility; normal leveling stops at 140.
+            if (option==0) return true;
+            if (level<=150) return false;
+            return hasSword ? option==3 || option==4 : option==1 || option==2;
+        }
+        internal bool TryNativeTutorialSwordReturn(uint npc, uint option)
+        {
+            if (npc!=5 || option!=4) return false;
+            return RunNativeNpcItemMutation(npc, () => CommitNativeInventoryWrites(() =>
+            {
+                if (!NativeTutorialSwordOption(Level,option,HasItem(710837))) return null;
+                var writes=new List<Database.InventoryWrite>();
+                // The original script consumes exactly one sword; no item/EXP/currency grant exists.
+                return AppendNativeMaterials(writes,710837,1,0) ? writes.ToArray() : null;
+            }));
+        }
+
+        internal bool TryNativeBarber(uint npc, uint option)
+        {
+            if(npc!=10002 || Database.ClassNpcChange.BarberStyle(option)==0) return false;
+            return RunNativeNpcItemMutation(npc, () =>
+            {
+                lock(persistenceGate)
+                {
+                    if(!nativeCurrencyLoaded || !OwnsSession() || !Kernel.ExclusiveItemWorldBoundaryHeld) return false;
+                    var change=Database.ClassNpcChange.ForBarber(option,Profession,Level,_hair);
+                    return change!=null && CommitNativeCurrency(_money,_cp,null,change)==Database.ItemMoveResult.Committed;
+                }
+            });
+        }
+
+        internal bool TryNativeClassNpcChange(uint npc, uint option)
+        {
+            return RunNativeNpcItemMutation(npc, () =>
+            {
+                lock(persistenceGate)
+                {
+                    if(!nativeCurrencyLoaded || !OwnsSession() || !Kernel.ExclusiveItemWorldBoundaryHeld) return false;
+                    var change=Database.ClassNpcChange.For(npc,option,Profession,Level,Skills);
+                    if(change==null) return false;
+                    foreach(ushort id in change.Skills)
+                        if(!SpellTable.SpellInformations.ContainsKey(id) ||
+                            !SpellTable.SpellInformations[id].ContainsKey((byte)change.SkillLevel)) return false;
+                    return CommitNativeCurrency(_money,_cp,null,change)==Database.ItemMoveResult.Committed;
+                }
+            });
+        }
+
+        internal bool TryNativeFreeTravel(uint npc,uint option)
+        {
+            if(!Database.PaidNpcService.FreeTravelOption(npc,option)) return false;
+            return RunNativeNpcItemMutation(npc, () =>
+            {
+                lock(persistenceGate)
+                {
+                    if(!nativeCurrencyLoaded || !OwnsSession() || !Kernel.ExclusiveItemWorldBoundaryHeld ||
+                        Map==null || MapID!=Map.ID || !object.ReferenceEquals(Map.Search(UID),this) ||
+                        !Database.PaidNpcService.FreeTravelSource(npc,Map.ID,Map.DynamicID,UID)) return false;
+                    var service=Database.PaidNpcService.FreeTravelFor(npc,option);
+                    if(npc==45 || npc==600075)
+                    {
+                        if(!Kernel.CQMAP.ContainsKey(PreviousMap)) return false;
+                        var old=Kernel.CQMAP[PreviousMap];
+                        if(old.ContainsFlag(MapTypeFlags.RecordDisable)) return false;
+                        service=Database.PaidNpcService.PreviousMapFor(npc,option,PreviousMap,old.StartX,old.StartY);
+                    }
+                    if(service==null || !Kernel.CQMAP.ContainsKey(service.Map) ||
+                        !Kernel.DmapHandler.Maps.ContainsKey((int)service.Map)) return false;
+                    // Reject invalid original map coordinates before any durable write.
+                    try { if(!Kernel.DmapHandler.Maps[(int)service.Map].Check(service.X,service.Y)) return false; }
+                    catch(ArgumentOutOfRangeException) { return false; }
+                    catch(IndexOutOfRangeException) { return false; }
+                    if(service.ClearDuelist && Duelist!=null &&
+                        (!object.ReferenceEquals(Duelist.Dueler,this) || !object.ReferenceEquals(Duelist.Map,Map))) return false;
+                    uint previous=PreviousMap;
+                    if(!Kernel.CQMAP[service.Map].ContainsFlag(MapTypeFlags.RecordDisable)) previous=service.Map;
+                    else if(Map.DynamicID==Map.ID && Kernel.CQMAP.ContainsKey(MapID) &&
+                        !Kernel.CQMAP[MapID].ContainsFlag(MapTypeFlags.RecordDisable)) previous=MapID;
+                    service=service.WithPreviousMap(previous);
+                    return CommitNativeCurrency(_money,_cp,service)==Database.ItemMoveResult.Committed;
+                }
+            });
+        }
+
+        internal static bool IsNativePaidNpcOption(uint npc, uint option)
+        {
+            // PK=101 recognizes NPC42 option3 even when the actual player's PK makes it ineligible.
+            return Database.PaidNpcService.For(npc, option, 101) != null;
+        }
+        internal bool TryNativePaidNpcService(uint npc, uint option)
+        {
+            if (!IsNativePaidNpcOption(npc, option)) return false;
+            return RunNativeNpcItemMutation(npc, () =>
+            {
+                lock (persistenceGate)
+                {
+                    if (!nativeCurrencyLoaded || !OwnsSession() || !Kernel.ExclusiveItemWorldBoundaryHeld) return false;
+                    var service = Database.PaidNpcService.For(npc, option, PkPoints);
+                    if (service == null || !service.CanAfford(_money)) return false;
+                    if (service.Skill != 0)
+                    {
+                        if (Skills.ContainsKey(service.Skill) || !SpellTable.SpellInformations.ContainsKey(service.Skill) ||
+                            !SpellTable.SpellInformations[service.Skill].ContainsKey(0)) return false;
+                    }
+                    else
+                    {
+                        uint map = service.Map;
+                        if (Map == null || Map.DynamicID != Map.ID ||
+                            !Kernel.DmapHandler.Maps.ContainsKey((int)map) ||
+                            !Kernel.DmapHandler.Maps[(int)map].Check(service.X,service.Y) || !Kernel.CQMAP.ContainsKey(map))
+                            return false;
+                        uint previous = PreviousMap;
+                        if (!Kernel.CQMAP[map].ContainsFlag(MapTypeFlags.RecordDisable)) previous = map;
+                        else if (Kernel.CQMAP.ContainsKey(MapID) && !Kernel.CQMAP[MapID].ContainsFlag(MapTypeFlags.RecordDisable))
+                            previous = MapID;
+                        service = service.WithPreviousMap(previous);
+                    }
+                    return CommitNativeCurrency(_money - service.Cost, _cp, service) == Database.ItemMoveResult.Committed;
+                }
+            });
+        }
+
+        internal static bool IsNativeNovicePackOption(uint npc, uint option)
+        {
+            return Database.PaidNpcService.NovicePackFor(npc, option) != null;
+        }
+        internal bool TryNativeNovicePackTravel(uint npc, uint option)
+        {
+            if (!IsNativeNovicePackOption(npc, option)) return false;
+            return RunNativeNpcItemMutation(npc, () =>
+            {
+                lock (persistenceGate)
+                {
+                    if (!OwnsSession() || !Kernel.ExclusiveItemWorldBoundaryHeld) return false;
+                    var service = Database.PaidNpcService.NovicePackFor(npc, option);
+                    uint map = service.Map;
+                    // Original NPC placement is the starter map, not a level-based eligibility guess.
+                    if (Map == null || Map.ID != 1010 || Map.DynamicID != Map.ID ||
+                        !Kernel.DmapHandler.Maps.ContainsKey((int)map) ||
+                        !Kernel.DmapHandler.Maps[(int)map].Check(service.X,service.Y) || !Kernel.CQMAP.ContainsKey(map))
+                        return false;
+                    uint previous = PreviousMap;
+                    if (!Kernel.CQMAP[map].ContainsFlag(MapTypeFlags.RecordDisable)) previous = map;
+                    else if (Kernel.CQMAP.ContainsKey(MapID) && !Kernel.CQMAP[MapID].ContainsFlag(MapTypeFlags.RecordDisable))
+                        previous = MapID;
+                    service = service.WithPreviousMap(previous);
+                    return CommitNativeInventoryWrites(() =>
+                    {
+                        if (Inventory.Count >= 40 || Inventory.Values.Any(i => i.StaticID == service.GrantType) ||
+                            !Kernel.Itemtypes.ContainsKey(service.GrantType)) return null;
+                        var item = new Structures.ItemInfo(service.GrantType);
+                        item.Plus = item.Bless = item.Enchant = item.Gem1 = item.Gem2 = 0;
+                        item.Free = true; item.AdditionData = null;
+                        // The inspected original L1 pack is nonstackable (Amount=0).
+                        if (!item.ItemtypeData.HasValue || item.ItemtypeData.Value.StackLimit != 0 ||
+                            item.Amount != 0 || item.Location != 0) return null;
+                        return new[] { new Database.InventoryWrite(item, 0, item.Amount, true) };
+                    }, destination: service);
+                }
+            });
+        }
+
+        internal static bool IsNativeTokenTravelOption(uint npc, uint option)
+        {
+            return Database.PaidNpcService.TokenTravelFor(npc, option) != null;
+        }
+        internal bool TryNativeTokenTravel(uint npc, uint option)
+        {
+            if (!IsNativeTokenTravelOption(npc, option)) return false;
+            return RunNativeNpcItemMutation(npc, () =>
+            {
+                lock (persistenceGate)
+                {
+                    if (!OwnsSession() || !Kernel.ExclusiveItemWorldBoundaryHeld) return false;
+                    var service = Database.PaidNpcService.TokenTravelFor(npc, option);
+                    uint map = service.Map;
+                    if (Map == null || Map.DynamicID != Map.ID ||
+                        !Kernel.DmapHandler.Maps.ContainsKey((int)map) ||
+                        !Kernel.DmapHandler.Maps[(int)map].Check(service.X,service.Y) || !Kernel.CQMAP.ContainsKey(map))
+                        return false;
+                    uint previous = PreviousMap;
+                    if (!Kernel.CQMAP[map].ContainsFlag(MapTypeFlags.RecordDisable)) previous = map;
+                    else if (Kernel.CQMAP.ContainsKey(MapID) && !Kernel.CQMAP[MapID].ContainsFlag(MapTypeFlags.RecordDisable))
+                        previous = MapID;
+                    service = service.WithPreviousMap(previous);
+                    return CommitNativeInventoryWrites(() =>
+                    {
+                        var writes = new List<Database.InventoryWrite>();
+                        return AppendNativeMaterials(writes, service.TokenType, 1, 0) ? writes.ToArray() : null;
+                    }, destination: service);
+                }
+            });
+        }
+
+        internal static bool IsNativeNpcRecipeOption(uint npc, uint option)
+        {
+            return ((npc == 2065 || npc == 2071) && (option == 1 || option == 2)) ||
+                (npc == 5004 && option >= 2 && option <= 5);
+        }
+
+        // Server-derived recipe output, with the existing compatible stack predicate.
+        private bool AppendNativeNpcReward(List<Database.InventoryWrite> writes, uint type)
+        {
+            if (!Kernel.Itemtypes.ContainsKey(type)) return false;
+            var reward = new Structures.ItemInfo(type);
+            reward.Plus = reward.Bless = reward.Enchant = reward.Gem1 = reward.Gem2 = 0;
+            reward.Free = false; reward.AdditionData = null;
+            if (!reward.ItemtypeData.HasValue || reward.Location != 0 || reward.Amount > 1) return false;
+            if (reward.Amount == 1 && reward.ItemtypeData.Value.StackLimit > 1)
+            {
+                var stack = Inventory.Values.Where(i => i.ItemtypeData.HasValue &&
+                    SameNativeShopStack(i, reward) && i.Amount < reward.ItemtypeData.Value.StackLimit &&
+                    i.Amount < ushort.MaxValue && !writes.Any(w => w.Item.UniqueID == i.UniqueID))
+                    .OrderBy(i => i.Amount).ThenBy(i => i.UniqueID).FirstOrDefault();
+                if (stack != null)
+                {
+                    writes.Add(new Database.InventoryWrite(stack, stack.Amount, checked((ushort)(stack.Amount + 1)),
+                        requireUnrestricted: true));
+                    return true;
+                }
+            }
+            writes.Add(new Database.InventoryWrite(reward, 0, reward.Amount, true));
+            return true;
+        }
+
+        // Exact original NPC2065/2071/5004 scripts; no arbitrary material/price/output from the wire.
+        internal bool TryNativeNpcRecipe(uint npc, uint option)
+        {
+            if (!IsNativeNpcRecipeOption(npc, option)) return false;
+            Database.CurrencyWrite currency = null;
+            return RunNativeNpcItemMutation(npc, () => CommitNativeInventoryWrites(() =>
+            {
+                var writes = new List<Database.InventoryWrite>();
+                if (npc == 2071)
+                {
+                    uint material = option == 1 ? 1088000u : 720028u;
+                    uint credit = option == 1 ? 215u : 2150u;
+                    if (!nativeCurrencyLoaded || (ulong)_cp + credit > int.MaxValue ||
+                        !AppendNativeMaterials(writes, material, 1, 0)) return null;
+                    currency = new Database.CurrencyWrite(_money, _cp, _money, _cp + credit);
+                }
+                else if (npc == 2065)
+                {
+                    // Original elif order: choose the first of the eight qualifying gem families.
+                    for (uint id = 700000 + option; id <= 700070 + option; id += 10)
+                    {
+                        if (!HasItem(id, 10)) continue;
+                        if (!AppendNativeMaterials(writes, id, 10, 0) ||
+                            !AppendNativeNpcReward(writes, id + 1)) return null;
+                        break;
+                    }
+                }
+                else if (option < 5)
+                {
+                    uint material = option == 2 ? 1088001u : option == 3 ? 1088000u : 730001u;
+                    uint reward = option == 2 ? 720027u : option == 3 ? 720028u : 723712u;
+                    if (!AppendNativeMaterials(writes, material, option == 4 ? 5 : 10, 0) ||
+                        !AppendNativeNpcReward(writes, reward)) return null;
+                }
+                else
+                {
+                    // Original independent if branches: pack every eligible family once, in one commit.
+                    uint[] materials = {700001,700011,700021,700031,700041,700051,700061,700071,700101,700121};
+                    uint[] rewards = {727066,727065,727064,727063,727062,727067,727068,727069,727061,727060};
+                    for (int n = 0; n < materials.Length; n++)
+                    {
+                        if (!HasItem(materials[n], 5)) continue;
+                        if (!AppendNativeMaterials(writes, materials[n], 5, 0) ||
+                            !AppendNativeNpcReward(writes, rewards[n])) return null;
+                    }
+                }
+                return writes.Count == 0 ? null : writes.ToArray();
+            }, npc == 2071 ? (Func<Database.CurrencyWrite>)(() => currency) : null));
+        }
+
+        internal bool TryNativeCelestialStone()
+        {
+            return RunNativeNpcItemMutation(300500, () => CommitNativeInventoryWrites(() =>
+            {
+                if (Level < 120 || Reborn > 0 || !Kernel.Itemtypes.ContainsKey(721259)) return null;
+                var writes = new List<Database.InventoryWrite>();
+                for (uint id = 700002; id <= 700072; id += 10)
+                    if (!AppendNativeMaterials(writes, id, 1, 0)) return null;
+                var reward = new Structures.ItemInfo(721259);
+                reward.Plus = reward.Bless = reward.Enchant = reward.Gem1 = reward.Gem2 = 0;
+                reward.Free = false; reward.AdditionData = null;
+                if (!reward.ItemtypeData.HasValue) return null;
+                writes.Add(new Database.InventoryWrite(reward, 0, reward.Amount, true));
+                return writes.ToArray();
+            }));
+        }
+
+        internal bool TryNativeNpcUpgrade(uint npc, uint option)
+        {
+            uint slot, material;
+            bool quality = false;
+            if (npc == 7050 && option >= 21 && option <= 28)
+            { slot = option - 20; material = 1088000; }
+            else if (npc == 10062 && option >= 41 && option <= 48)
+            { slot = option - 40; material = 1088000; quality = true; }
+            else if (npc == 10062 && option >= 11 && option <= 18)
+            { slot = option - 10; material = 1088001; }
+            else return false;
+            if (slot < 1 || slot > 8 || slot == 7) return false;
+            return RunNativeNpcItemMutation(npc, () => CommitNativeInventoryWrites(() =>
+            {
+                var item = Equipment.GetItemBySlot((ItemLocation)slot);
+                if (item == null || item.Location != slot || !item.ItemtypeData.HasValue ||
+                    item.Free || item.Locked || item.Suspicious || item.Plus > 9 ||
+                    object.ReferenceEquals(item, _disguiseGarment)) return null;
+                uint next = item.StaticID;
+                int cost;
+                if (quality)
+                {
+                    if (next % 10 == 9) return null;
+                    cost = Calculations.Items.DBCost(next);
+                    if (next % 10 < 5) next += 5 - next % 10;
+                    next++;
+                }
+                else
+                {
+                    cost = npc == 7050 ? 1 : Calculations.Items.MetCost(next);
+                    if (next > uint.MaxValue - 110) return null;
+                    next += 10;
+                    for (int n = 0; n < 10 && !Kernel.Itemtypes.ContainsKey(next); n++)
+                    {
+                        next += 10;
+                        if (Calculations.Items.TypeOfItem(next) != Calculations.Items.TypeOfItem(item.StaticID)) return null;
+                    }
+                }
+                Structures.Itemtype type;
+                if (cost <= 0 || !Kernel.Itemtypes.TryGetValue(next, out type) ||
+                    type.Requirements.Level > Level || (!quality && npc == 10062 && type.Requirements.Level > 120) ||
+                    Calculations.Items.TypeOfItem(next) != Calculations.Items.TypeOfItem(item.StaticID) ||
+                    Calculations.Items.ItemPosition(next) != Calculations.Items.ItemPosition(item.StaticID) ||
+                    (quality && Calculations.Items.LevelOfItem(next) != Calculations.Items.LevelOfItem(item.StaticID))) return null;
+                var candidate = new Structures.ItemInfo { StaticID = next, ItemtypeData = type };
+                if (!Calculations.Items.CanEquip(this, candidate)) return null;
+                var writes = new List<Database.InventoryWrite>();
+                if (!AppendNativeMaterials(writes, material, cost, item.UniqueID)) return null;
+                var change = new Database.ItemAttributeChange(item, item.Plus, item.Composition, item.SocketProgress,
+                    type: next, dura: type.Amount, maxDura: type.AmountLimit);
+                writes.Add(new Database.InventoryWrite(item, item.Amount, item.Amount, false, change, (ushort)slot));
+                return writes.ToArray();
+            }));
+        }
+
+        // Domain candidates: no native packet decoder/route is enabled here.
+        internal bool TryNativeSocketGem(uint uid, uint gemUid, byte socket, bool remove)
+        {
+            return CommitNativeInventoryWrites(() =>
+            {
+                Structures.ItemInfo item, gem;
+                if (!Alive || (socket != 1 && socket != 2) ||
+                    !Inventory.TryGetValue(uid, out item) || !NativeAttributeEligible(item) ||
+                    Calculations.Items.ItemPosition(item.StaticID) == 0) return null;
+                byte old = socket == 1 ? item.Gem1 : item.Gem2;
+                byte next = 255;
+                var writes = new List<Database.InventoryWrite>();
+                if (remove)
+                {
+                    if (old == 0 || old == 255) return null;
+                }
+                else
+                {
+                    if (old != 255 || uid == gemUid || !Inventory.TryGetValue(gemUid, out gem) ||
+                        !NativeAttributeEligible(gem) || gem.StaticID < 700001 || gem.StaticID > 700073 ||
+                        gem.StaticID % 10 < 1 || gem.StaticID % 10 > 3) return null;
+                    next = (byte)(gem.StaticID % 1000);
+                    writes.Add(new Database.InventoryWrite(gem, gem.Amount,
+                        gem.Amount > 1 ? (ushort?)(gem.Amount - 1) : null));
+                }
+                writes.Add(AttributeWrite(item, new Database.ItemAttributeChange(item, item.Plus,
+                    item.Composition, item.SocketProgress, gem1: socket == 1 ? next : item.Gem1,
+                    gem2: socket == 2 ? next : item.Gem2)));
+                return writes.ToArray();
+            });
+        }
+
+        internal bool TryNativeOpenSocket(uint uid)
+        {
+            return CommitNativeInventoryWrites(() =>
+            {
+                Structures.ItemInfo item;
+                if (!Alive || !Inventory.TryGetValue(uid, out item) || !NativeAttributeEligible(item) ||
+                    item.StaticID < 410003 || item.StaticID > 610439 || item.Gem2 != 0) return null;
+                bool first = item.Gem1 == 0;
+                var writes = new List<Database.InventoryWrite>();
+                if (!AppendNativeMaterials(writes, 1088000, first ? 1 : 5, uid)) return null;
+                writes.Add(AttributeWrite(item, new Database.ItemAttributeChange(item, item.Plus,
+                    item.Composition, item.SocketProgress, gem1: first ? (byte)255 : item.Gem1,
+                    gem2: first ? (byte)0 : (byte)255)));
+                return writes.ToArray();
+            });
+        }
+
+        internal bool TryNativeUpgrade(uint uid, uint materialUid, bool quality)
+        {
+            return CommitNativeInventoryWrites(() =>
+            {
+                Structures.ItemInfo item, material;
+                if (!Alive || uid == materialUid || !Inventory.TryGetValue(uid, out item) ||
+                    !Inventory.TryGetValue(materialUid, out material) || !NativeAttributeEligible(item) ||
+                    !NativeAttributeEligible(material) || item.CurrentDura == 0 ||
+                    Calculations.Items.ItemPosition(item.StaticID) == 0) return null;
+                if (quality ? material.StaticID != 1088000 :
+                    (material.StaticID != 1088001 && material.StaticID != 1088002)) return null;
+                uint next = item.StaticID;
+                if (quality)
+                {
+                    if (next % 10 == 9) return null;
+                    if (next % 10 < 5) next += 5 - next % 10;
+                    next++;
+                }
+                else
+                {
+                    if (item.ItemtypeData.Value.Requirements.Level >= 120 || next > uint.MaxValue - 50) return null;
+                    next += 10;
+                    for (int n = 0; n < 4 && !Kernel.Itemtypes.ContainsKey(next); n++) next += 10;
+                }
+                Structures.Itemtype newType;
+                if (!Kernel.Itemtypes.TryGetValue(next, out newType) ||
+                    Calculations.Items.TypeOfItem(next) != Calculations.Items.TypeOfItem(item.StaticID) ||
+                    Calculations.Items.ItemPosition(next) != Calculations.Items.ItemPosition(item.StaticID) ||
+                    (quality && Calculations.Items.LevelOfItem(next) != Calculations.Items.LevelOfItem(item.StaticID)) ||
+                    (!quality && newType.Requirements.Level > 120)) return null;
+                bool success = Calculations.Damage.PercentSuccess(quality ? Calculations.Items.QualityChance(item.StaticID) :
+                    Calculations.Items.Chance(item.StaticID));
+                byte g1 = item.Gem1, g2 = item.Gem2;
+                if (success)
+                {
+                    if (g1 == 0 && g2 == 0 && Calculations.Damage.PercentSuccess(quality ? 1.5 : .5)) g1 = 255;
+                    else if (g1 != 0 && g2 == 0 && Calculations.Damage.PercentSuccess(quality ? .9 : .3)) g2 = 255;
+                }
+                var change = new Database.ItemAttributeChange(item, item.Plus, item.Composition, item.SocketProgress,
+                    type: success ? next : item.StaticID, gem1: g1, gem2: g2,
+                    dura: success ? (quality ? item.CurrentDura : newType.Amount) : (ushort)(item.CurrentDura / 2),
+                    maxDura: success && !quality ? newType.AmountLimit : item.MaximumDura);
+                return new[] { AttributeWrite(item, change), new Database.InventoryWrite(material, material.Amount,
+                    material.Amount > 1 ? (ushort?)(material.Amount - 1) : null) };
+            });
+        }
+
+        internal bool TryNativeRepair(uint uid)
+        {
+            Database.CurrencyWrite currency = null;
+            // Broken items use the original five-meteor material path, no Silver debit.
+            return CommitNativeInventoryWrites(() =>
+            {
+                Structures.ItemInfo item;
+                if (!Alive || !nativeCurrencyLoaded || !Inventory.TryGetValue(uid, out item) ||
+                    !NativeAttributeEligible(item) || Calculations.Items.IsArrow(item.StaticID) ||
+                    Calculations.Items.ItemPosition(item.StaticID) == 0 || item.MaximumDura == 0 ||
+                    item.CurrentDura >= item.MaximumDura) return null;
+                var writes = new List<Database.InventoryWrite>();
+                uint cost = 0;
+                if (item.CurrentDura == 0)
+                {
+                    if (!AppendNativeMaterials(writes, 1088001, 5, uid)) return null;
+                }
+                else
+                {
+                    uint price = item.ItemtypeData.Value.Price;
+                    cost = price - (uint)((ulong)item.CurrentDura * price / item.MaximumDura);
+                    if (_money < cost) return null;
+                }
+                currency = new Database.CurrencyWrite(_money, _cp, _money - cost, _cp);
+                writes.Add(AttributeWrite(item, new Database.ItemAttributeChange(item, item.Plus,
+                    item.Composition, item.SocketProgress, dura: item.MaximumDura)));
+                return writes.ToArray();
+            }, () => currency);
+        }
+
+        internal bool InsertNativeInventoryItem(Structures.ItemInfo item)
+        {
+            return CommitNativeInventoryWrites(() =>
+                item == null || !item.ItemtypeData.HasValue ? null :
+                new[] { new Database.InventoryWrite(item, 0, item.Amount, true) });
+        }
+
+        private bool AddNativeInventoryItem(Structures.ItemInfo item)
+        {
+            return CommitNativeInventoryWrites(() =>
+            {
+                if (item == null || !item.ItemtypeData.HasValue || item.Location != 0 ||
+                    Inventory.ContainsKey(item.UniqueID)) return null;
+                var writes = new List<Database.InventoryWrite>();
+                ushort remaining = item.Amount;
+                if (remaining > 0 && remaining < item.ItemtypeData.Value.StackLimit)
+                {
+                    foreach (var existing in Inventory.Values.Where(i => i.StaticID == item.StaticID)
+                        .OrderBy(i => i.Amount).ToArray())
+                    {
+                        if (remaining == 0) break;
+                        if (!existing.ItemtypeData.HasValue || existing.Location != 0) return null;
+                        int space = Math.Max(0, (int)existing.ItemtypeData.Value.StackLimit - existing.Amount);
+                        int take = Math.Min(space, (int)remaining);
+                        if (take == 0) continue;
+                        writes.Add(new Database.InventoryWrite(existing, existing.Amount,
+                            checked((ushort)(existing.Amount + take))));
+                        remaining = (ushort)(remaining - take);
+                    }
+                }
+                if (remaining > 0 || item.Amount == 0)
+                    writes.Add(new Database.InventoryWrite(item, 0, remaining, true));
+                return writes.ToArray();
+            });
+        }
+
+        private bool RemoveNativeInventoryItems(uint type, int amount, Structures.ItemInfo exact)
+        {
+            if (amount <= 0) return false;
+            return CommitNativeInventoryWrites(() =>
+            {
+                var items = exact == null ? Inventory.Values.Where(i => i.StaticID == type).ToArray() : new[] { exact };
+                var writes = new List<Database.InventoryWrite>();
+                int remaining = amount;
+                foreach (var item in items)
+                {
+                    if (remaining == 0) break;
+                    int have = Math.Max(1, (int)item.Amount);
+                    int take = Math.Min(have, remaining);
+                    ushort? next = take == have ? (ushort?)null : (ushort)(have - take);
+                    writes.Add(new Database.InventoryWrite(item, item.Amount, next));
+                    remaining -= take;
+                }
+                if (remaining != 0 && exact == null) return null;
+                return writes.ToArray();
+            });
+        }
+
+
+        public void RemoveItems(IEnumerable<Structures.ItemInfo> items, ushort RemoveAmount = 1)
+        {
+            foreach (var item in items)
+            {
+                RemoveItem(item, RemoveAmount);
+            }
+        }
+        public void RemoveItem(Structures.ItemInfo item, ushort RemoveAmount = 1)//add optional remove amount if you want to allow stack removal. 
+        {
+            if (UsesNative5987Game)
+            {
+                if (item == null || !RemoveNativeInventoryItems(item.StaticID, RemoveAmount, item))
+                    throw new InvalidOperationException("Native inventory removal not committed");
+                return;
+            }
+            if (!Inventory.ContainsKey(item.UniqueID))
+                return;
+            if (item.Amount > RemoveAmount)
+            {
+                item.Amount -= RemoveAmount;
+                Database.ModifyItem(item.Amount, "Amount", item.UniqueID);
+                Inventory[item.UniqueID] = item; 
+                Send(Packet.ItemInfoPacket.Create(item, 3));
+            }
+            else
+            {
+                Inventory.Remove(item.UniqueID);
+                Database.DeleteItem(item.UniqueID);
+                Send(new Packet.ItemPacket
+                {
+                    Action = ItemAction.Remove,
+                    Id = item.UniqueID,
+                });
+            }
+
+        }
+        public void AddGemBonus(byte gem)
+        {
+            switch (gem)
+            {
+                case 1:
+                    _phoenixPercent += .05;
+                    break;
+                case 2:
+                    _phoenixPercent += .1;
+                    break;
+                case 3:
+                    _phoenixPercent += .15;
+                    break;
+                case 11:
+                    _dragonPercent += .05;
+                    break;
+                case 12:
+                    _dragonPercent += .1;
+                    break;
+                case 13:
+                    _dragonPercent += .15;
+                    break;
+                case 31:
+                    _rainbowPercent += .1;
+                    break;
+                case 32:
+                    _rainbowPercent += .15;
+                    break;
+                case 33:
+                    _rainbowPercent += .25;
+                    break;
+                case 51:
+                    _violetPercent += .3;
+                    break;
+                case 52:
+                    _violetPercent += .5;
+                    break;
+                case 53:
+                    _violetPercent += 1;
+                    break;
+                case 61:
+                    _moonPercent += .15;
+                    break;
+                case 62:
+                    _moonPercent += .3;
+                    break;
+                case 63:
+                    _moonPercent += .5;
+                    break;
+            }
+        }
+        public void CalculateAttack()
+        {
+            bonusHp = bonusMana = 0;
+            Counteraction = FinalMagicDmgPlus=FinalMagicDmgReduct = FinalDmgPlus = FinalDmgReduct = CriticalStrike = Immunity = Penetration = SkillCStrike = Intensification = Block = Breaktrough = Detoxication = 0;
+            _physicalDefense = _mDef = _mAtk = _attackMin = _attackMax = 0;
+                _attackMin = _attackMax = Strength;
+                _mdefPct = 0;
+                _maxVigor = 30;
+                _dodge = 0;
+            _blessedPercent= _moonPercent = _violetPercent= _phoenixPercent = _dragonPercent = _rainbowPercent = _tortisePercent = 0;
+            for (var i = ItemLocation.Head; i <= ItemLocation.Steed; i++)
+            {
+                var item = Equipment.GetItemBySlot((ItemLocation)i);
+                if (item == null) continue;
+                if (item.ItemtypeData == null) continue;
+                _physicalDefense += item.ItemtypeData.Value.Defense;
+                _mAtk += item.ItemtypeData.Value.MagicAttack;
+                _mdefPct += item.ItemtypeData.Value.MagicDefense * .01;
+                Dodge += (ushort)item.ItemtypeData.Value.Dodge;
+                BlessedPercentage += item.Bless * .01;
+                bonusHp += (ushort)item.ItemtypeData.Value.Life;
+                bonusHp += item.Enchant;
+                bonusMana += (ushort)item.ItemtypeData.Value.Mana;
+                if (item.Location == (ushort)ItemLocation.WeaponL)
+                {
+
+                    _attackMin += (item.ItemtypeData.Value.AttackMin / 2);
+                    _attackMax += (item.ItemtypeData.Value.AttackMax / 2);
+                } 
+                else
+                {
+                    _attackMin += item.ItemtypeData.Value.AttackMin;
+                    _attackMax += item.ItemtypeData.Value.AttackMax;
+                }
+                AddGemBonus(item.Gem1);
+                AddGemBonus(item.Gem2);
+                if (item.AdditionData != null)
+                {
+                    if (item.Location == (ushort)ItemLocation.Steed)
+                        _maxVigor += (uint) item.AdditionData.Agility;
+                    _attackMin += item.AdditionData.AttackMin;
+                    _attackMax += item.AdditionData.AttackMax;
+                    _physicalDefense += item.AdditionData.Defense;
+                    _mAtk += item.AdditionData.MagicAttack;
+                    _mDef += item.AdditionData.MagicDefense;
+                    bonusHp += (ushort) item.AdditionData.Life;
+                    Dodge += (ushort) item.AdditionData.Dodge;
+                    //load other stats as they become actually... USED
+                }
+                if (item.RefineryData != null)
+                {
+                    CriticalStrike += item.RefineryData.CriticalStrike;
+                    Penetration += item.RefineryData.Penetration;
+                    Counteraction += item.RefineryData.Counteraction;
+                    Immunity += item.RefineryData.Immunity;
+                    SkillCStrike += item.RefineryData.SkillCriticalStrike;
+                    Intensification += item.RefineryData.Intensification;
+                    Breaktrough += item.RefineryData.Breakthrough;
+                }
+                if (item.ArtifactData != null)
+                {
+                    CriticalStrike += item.ArtifactData.CriticalStrike;
+                    Penetration += item.ArtifactData.Penetration;
+                    Counteraction += item.ArtifactData.Counteraction;
+                    Immunity += item.ArtifactData.Immunity;
+                    SkillCStrike += item.ArtifactData.SkillCriticalStrike;
+                    Intensification += item.ArtifactData.Intensification;
+                    Breaktrough += item.ArtifactData.Breakthrough;
+                    _physicalDefense += item.ArtifactData.Defense;                    
+                    if (item.Location == (ushort)ItemLocation.WeaponL)
+                    {
+
+                        _attackMin += (item.ArtifactData.AttackMin / 2);
+                        _attackMax += (item.ArtifactData.AttackMax / 2);
+                    }
+                    else
+                    {
+                        _attackMin += item.ArtifactData.AttackMin;
+                        _attackMax += item.ArtifactData.AttackMax;
+                    }
+                }
+            }
+        }
+
+        public void RecalculateAttack()
+        {
+            CalculateAttack();
+            double minAtk = MinimumAttack;
+            double maxAtk = MaximumAttack;
+            minAtk *= 1 + DragonPercentage;
+            maxAtk *= 1 + DragonPercentage;
+            SendGMMsg("Attack: {0:n0}-{1:n0} Defense: {2:n0} M-Atk: {3}", minAtk, maxAtk, PhysicalDefense, MagicAttack);
+
+        }
+        #endregion
+        
+        public int MaxLife { get { return _maxLife; } }
+
+        public override ushort MaxMana { get { return (ushort)_maxMana; } }
+        public override uint LastJump
+        {
+            get;
+            set;
+        }
+        public override uint LastAttack
+        {
+            get;
+            set;
+        }
+        public override uint LastWalk
+        {
+            get;
+            set;
+        }
+
+        public long FastestJump { get; set; }
+
+        #region Titles
+
+        private PlayerTitle _selectedTitle;
+        public PlayerTitle Title
+        {
+            get { return _selectedTitle; }
+            set { _selectedTitle = value; Database.ModifyCharacter((byte) value, "Title", UID); }
+        }
+
+        public void SendAllTitles()
+        {
+            if (_titles.Count == 0) return;
+
+            TitlePacket msg;
+            if (TitlePacket.Create(TitleAction.QueryTitle, UID, out msg))
+            {
+                foreach (var title in _titles)
+                {
+                    msg.AddTitle(title);
+                }
+
+                Send(msg);
+            }
+        }
+
+        public bool AddTitle(PlayerTitle title, bool synchro)
+        {
+            if (_titles.Contains(title)) return true;
+
+            _titles.Add(title);
+
+            if (synchro)
+            {
+                TitlePacket msg;
+                if (TitlePacket.Create(out msg))
+                {
+                    msg.Id = UID;
+                    msg.Title = title;
+                    msg.Action = TitleAction.AddTitle;
+                    Send(msg);
+                }
+            }
+
+            return true;
+        }
+
+        public bool RemoveTitle(PlayerTitle title)
+        {
+            if (!_titles.Contains(title)) return true;
+
+            _titles.Remove(title);
+
+            TitlePacket msg;
+            if (TitlePacket.Create(out msg))
+            {
+                msg.Id = UID;
+                msg.Title = title;
+                msg.Action = TitleAction.RemoveTitle;
+                Send(msg);
+            }
+
+            return false;
+        }
+
+        public bool SelectTitle(PlayerTitle title, bool synchro = true)
+        {
+            if (title != PlayerTitle.None && !_titles.Contains(title)) return false;
+
+            Title = title;
+
+            if (synchro)
+            {
+                TitlePacket msg;
+                if (TitlePacket.Create(out msg))
+                {
+                    msg.Id = UID;
+                    msg.Title = title;
+                    msg.Action = TitleAction.SelectTitle;
+                    Send(msg);
+                }
+                SendToScreen(Packet.SpawnPlayerPacket.Create(this), false);
+            }
+
+            return true;
+        }
+
+        #endregion
+
+        #region Apply
+
+        public void SetApply(ApplyType type, uint targetId)
+        {
+            _apply = type;
+            _applyTargetId = targetId;
+        }
+
+        public uint FetchApply(ApplyType type)
+        {
+            if (_apply == type)
+            {
+                _apply = ApplyType.None;
+                return _applyTargetId;
+            }
+
+            return 0;
+        }
+
+        public bool FetchApply(ApplyType type, uint targetId)
+        {
+            if (_apply == type && _applyTargetId == targetId)
+            {
+                _apply = ApplyType.None;
+                return true;
+            }
+
+            return false;
+        }
+
+        #endregion
+
+        #region Friends
+
+        public bool CreateAllFriend()
+        {
+            var result = ServerDatabase.Context.Friends.GetUserFriend(UID);
+            foreach (var res in result)
+            {
+                _friends.Add(new Structures.Friend(res));
+            }
+
+            return true;
+        }
+
+        public void SendFriendInfo()
+        {
+            var amount = _friends.Count;
+            if (amount > 50) return;
+
+            foreach (var friend in _friends)
+            {
+                Player friendClient;
+                Kernel.Clients.TryGetValue(friend.FriendId, out friendClient);
+
+                Send(FriendPacket.Create(FriendAction.GetInfo, friend.FriendId, friend.FriendName, friendClient != null));
+
+                if (friendClient != null)
+                {
+                    friendClient.Send(FriendPacket.Create(FriendAction.Online, UID, Name, true));
+                }
+            }
+        }
+
+        public int GetFriendAmount()
+        {
+            return _friends.Count;
+        }
+
+        public Structures.Friend GetFriendByIndex(int index)
+        {
+            if (!(index >= 0 && index < _friends.Count)) return null;
+
+            return _friends[index];
+        }
+
+        public Structures.Friend GetFriend(uint friendId)
+        {
+            return _friends.FirstOrDefault(friend => friend.FriendId == friendId);
+        }
+
+        public bool AddFriend(uint friendId, string friendName)
+        {
+            var data = ServerDatabase.Context.Friends.CreateNewFriend(UID, friendId, friendName);
+            if (data != null)
+            {
+                _friends.Add(new Structures.Friend(data));
+                return true;
+            }
+
+            return false;
+        }
+
+        public bool DeleteFriend(uint friendId)
+        {
+            foreach (var friend in _friends)
+            {
+                if (friend.FriendId == friendId)
+                {
+                    friend.Delete();
+                    _friends.Remove(friend);
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        #endregion
+
+        #region Bug Reports
+
+        /// <summary>
+        /// Creates a report from this player and saves it to the database.
+        /// </summary>
+        /// <param name="msg">The report message</param>
+        /// <returns>Returns whether the report was sucessfully created.</returns>
+        public bool CreateBugReport(string msg)
+        {
+            if (string.IsNullOrEmpty(msg)) return false;
+
+            ServerDatabase.Context.BugReports.Add(new DbBugReport
+                                                      {
+                                                          UserId = UID,
+                                                          UserName = Name,
+                                                          Time = Common.UnixTimestamp,
+                                                          Bug = msg
+                                                      });
+            return true;
+        }
+
+        #endregion
+
+        #region Guilds
+
+        public Structures.GuildAttr GuildAttribute { get; set; }
+
+        public Structures.Guild Guild
+        {
+            get
+            {
+                return GuildId != 0 ? GuildManager.GetGuild(GuildId) : null;
+            }
+        }
+
+        public uint GuildId { get { return GuildAttribute.GuildId; } }
+
+        public uint MasterGuildId { get { return GuildAttribute.GuildId == 0 ? 0 : Guild.MasterGuildId; } }
+
+        public GuildRank GuildRank { get { return GuildAttribute.GuildId == 0 ? GuildRank.None : GuildAttribute.Rank; } }
+
+        #endregion
+
+        #region Patch Notes
+
+        private ushort _lastPatch;
+        public ushort LastPatch
+        {
+            get { return _lastPatch; }
+            set { _lastPatch = value; Database.ModifyCharacter(value, "LastPatch", UID); }
+        }
+
+        public void SendPatchNotes()
+        {
+            var latest = ServerDatabase.Context.PatchInfo.GetLatestPatchNotesVersion();
+            if (latest == null || LastPatch >= latest.Version) return;
+
+            var list = ServerDatabase.Context.PatchInfo.GetLatestPatchNotes();
+
+            if (list == null || list.Count == 0) return; LastPatch = list[0].Version;
+
+            for (var i = 0; i < list.Count; i++)
+            {
+                var note = list[i];
+
+                var text = string.Format("{0}. {1}", note.Order, note.Text);
+                if (note.Order == 0)
+                {
+                    var time = Common.UnixEpoch.AddSeconds(note.Timestamp + Common.TimeZoneOffset);
+                    text = string.Format("Patch {0}   {1} {2}", note.Version, time.ToString("MMMM d HH:mm"),
+                                         Common.TimeZoneName(time));
+                }
+
+                var msg = NpcReply.Create(1, DialogAction.PatchNotes, text);
+
+                if (i == list.Count - 1) // special case to end the window
+                {
+                    msg.TaskIndex = 2;
+                }
+                else if (i == 0) // special case to start the window
+                {
+                    msg.TaskIndex = 0;
+                }
+
+                Send(msg);
+
+                if (i < list.Count - 1)
+                {
+                    msg = NpcReply.Create(1, DialogAction.PatchNotes, string.Empty);
+                    Send(msg);
+                }
+            }
+        }
+
+        #endregion
+
+        #region Nobility
+
+        public Structures.NobilityRecord NobilityRecord;
+
+        private long _nobilityDonation;
+        public long NobilityDonation
+        {
+            get { return _nobilityDonation; }
+            set
+            {
+                if (_nobilityDonation != value)
+                {
+                    _nobilityDonation = value;
+                    Database.ModifyCharacter(value, "Donation", UID);
+                }
+            }
+        }
+
+        public NobilityType Nobility { get { return NobilityManager.GetRankType(NobilityDonation); } }
+
+        public bool LoadNobility()
+        {
+            var record = ServerDatabase.Context.NobilityRecords.GetById(UID);
+            if (record == null) return true;
+
+            if (!Structures.NobilityRecord.Create(record, out NobilityRecord))
+                return false;
+
+            if (NobilityRecord != null)
+            {
+                NobilityDonation = NobilityRecord.Value;
+                return true;
+            }
+
+            return false;
+        }
+
+        public void SendNobilityIconToScreen(bool sendSelf = true)
+        {
+            NobilityInfoString info;
+            if (NobilityRecord != null)
+            {
+                info = new NobilityInfoString(NobilityRecord);
+            }
+            else
+            {
+                info = new NobilityInfoString(this);
+            }
+
+            var packet = Nobility2Packet.CreateInfo(info);
+            SendToScreen(packet, sendSelf);
+        }
+
+        #endregion
+
+        #region Status
+
+        public bool AttachStatus(StatusType status, int power, int secs, int times = 0, Structures.StatusTickDelegate onTick = null, Structures.StatusExpiredDelegate onExpired = null)
+        {
+            return AttachStatus(this, status, power, secs, times, onTick, onExpired);
+        }
+
+        public bool DetachStatus(StatusType status)
+        {
+            return DetachStatus(this, status);
+        }
+
+        #endregion
+
+        #region Methods
+
+        #region Gain Exp
+        bool canUpProf(byte profLevel)
+        {
+            if (Level >= 110)
+                return true;
+            else if (Level / 5 >= profLevel +1)
+                return true;
+            return false;
+        }
+        // Caller holds persistenceGate; no upgrade of the combat world's read boundary.
+        private bool CommitNativeProgress(bool proficiency, Structures.ProficiencySpellStructure? prior,
+            Structures.ProficiencySpellStructure next)
+        {
+            var change=Database.ClassNpcChange.ForProgress(Profession,Level,proficiency,prior,next);
+            if(change==null) return false;
+            var result=CommitNativeCurrency(_money,_cp,null,change);
+            if(result==Database.ItemMoveResult.Indeterminate) AttackPacket=null;
+            return result==Database.ItemMoveResult.Committed;
+        }
+
+        internal static bool TryScaleNativeProgress(uint input, bool boost, bool blessing, double rate, double gem, out uint amount)
+        {
+            amount=0;
+            if(double.IsNaN(rate) || double.IsInfinity(rate) || double.IsNaN(gem) ||
+                double.IsInfinity(gem) || rate<0 || gem<0) return false;
+            try
+            {
+                checked
+                {
+                    if(boost) input*=2;
+                    if(blessing) input=(uint)(input*1.3);
+                    input=(uint)(input*rate);
+                    amount=(uint)(input*(1+gem));
+                    return true;
+                }
+            }
+            catch(OverflowException) { return false; }
+        }
+        internal static bool TryAdvanceNativeProgress(Structures.ProficiencySpellStructure prior, uint amount,
+            uint threshold, bool proficiency, out Structures.ProficiencySpellStructure next)
+        {
+            next=prior;
+            if(amount==0 || prior.ID==0 || prior.Exp>int.MaxValue || (!proficiency && threshold==0) ||
+                prior.Level>=(proficiency?20:byte.MaxValue)) return false;
+            ulong total=(ulong)prior.Exp+amount;
+            // Preserve original strict proficiency threshold and inclusive skill threshold.
+            if(proficiency?total>threshold:total>=threshold)
+            {
+                total-=threshold;
+                next.Level++;
+            }
+            if(total>int.MaxValue) return false;
+            next.Exp=(uint)total;
+            return true;
+        }
+        private void NativeProfExp(ushort profType, uint amount)
+        {
+            lock(persistenceGate)
+            {
+                if(!FinishedLogin || !OwnsSession() || !CanAcceptSessionInput() || !nativeCurrencyLoaded ||
+                    Kernel.ShutdownRequested || profType==0) return;
+                uint scaled;
+                if(!TryScaleNativeProgress(amount,DateTime.Now<ExpBoostEnds,DateTime.Now<BlessingEnds,
+                    Kernel.ProfRate,VioletPercentage,out scaled) || scaled==0) return;
+                Structures.ProficiencySpellStructure prior,next;
+                bool up=false;
+                if(Profs.TryGetValue(profType,out prior))
+                {
+                    if(prior.ID!=profType || prior.Level>=20 || !canUpProf((byte)prior.Level) ||
+                        !TryAdvanceNativeProgress(prior,scaled,Calculations.Experience.ProficiencyLevelExperience((byte)prior.Level),
+                            true,out next)) return;
+                    up=next.Level!=prior.Level;
+                    if(!CommitNativeProgress(true,prior,next)) return;
+                }
+                else
+                {
+                    if(!CommitNativeProgress(true,null,new Structures.ProficiencySpellStructure(profType,0,0))) return;
+                    up=true; // Original first hit learns level zero without awarding that hit's EXP.
+                }
+                if(up) SendMessage("SYSTEM",Name,"Congratulations! Your weapon proficiency has just leveled up!",uint.MaxValue,ChatType.System);
+            }
+        }
+        private void NativeSkillExp(ushort skillId, uint amount)
+        {
+            lock(persistenceGate)
+            {
+                if(amount==0 || !FinishedLogin || !OwnsSession() || !CanAcceptSessionInput() ||
+                    !nativeCurrencyLoaded || Kernel.ShutdownRequested || Map==null) return;
+                Structures.ProficiencySpellStructure prior,next;
+                if(!Skills.TryGetValue(skillId,out prior) || prior.ID!=skillId || prior.Level>byte.MaxValue ||
+                    !SpellTable.SpellInformations.ContainsKey(skillId) ||
+                    !SpellTable.SpellInformations[skillId].ContainsKey((byte)prior.Level)) return;
+                var spell=SpellTable.SpellInformations[skillId][(byte)prior.Level];
+                if(spell.NeedExperience==0 || spell.NeedLevel>Level) return;
+                switch(skillId){case 1290:case 5030:amount=15;break;case 7030:amount=100;break;}
+                uint scaled;
+                if(!TryScaleNativeProgress(amount,DateTime.Now<ExpBoostEnds,DateTime.Now<BlessingEnds,
+                    Kernel.SkillRate,MoonPercentage,out scaled)) return;
+                if(Map.ID==1039) scaled/=40;
+                if(!TryAdvanceNativeProgress(prior,scaled,spell.NeedExperience,false,out next) ||
+                    !SpellTable.SpellInformations[skillId].ContainsKey((byte)next.Level)) return;
+                CommitNativeProgress(false,prior,next);
+            }
+        }
+        public void ProfExp(ushort profType, uint amount)
+        {
+            if(UsesNative5987Game) { NativeProfExp(profType,amount); return; }
+            if (DateTime.Now < ExpBoostEnds)
+                amount *= 2;
+            if (DateTime.Now < BlessingEnds)
+                amount = (uint)(amount * 1.3);
+            amount = (uint)(amount * Kernel.ProfRate);
+            amount = (uint)(amount * (1 + VioletPercentage));
+            bool up = false;
+            if(amount > 0)
+                if (Profs.ContainsKey(profType))
+                {
+                    if (Profs[profType].Level < 20 && canUpProf((byte)Profs[profType].Level))
+                    {
+                        Structures.ProficiencySpellStructure prof = Profs[profType];
+                        prof.Exp += amount;
+                       if (prof.Exp > Calculations.Experience.ProficiencyLevelExperience((byte)prof.Level))
+                        {
+                            prof.Exp -= Calculations.Experience.ProficiencyLevelExperience((byte)prof.Level);
+                            prof.Level++;
+                            up = true;
+                        }
+                        Database.ModifyProf(UID, prof);
+                        Send(Packet.SendProf.Create(prof));
+                        Profs[profType] = prof;
+                    }
+                }
+                else
+                {
+                    AddProf(profType, 0, 0);
+                    up = true;
+                }
+            if (up)
+                SendMessage("SYSTEM", Name, "Congratulations! Your weapon proficiency has just leveled up!", uint.MaxValue, ChatType.System);
+                
+        }
+        public void SkillExp(ushort skillId, uint amount)
+        {
+            if(UsesNative5987Game) { NativeSkillExp(skillId,amount); return; }
+            try
+            {
+                if (amount > 0 && Skills.ContainsKey(skillId) && SpellTable.SpellInformations.ContainsKey(skillId))
+                {
+                    SpellInformation spell = SpellTable.SpellInformations[skillId][(byte)Skills[skillId].Level];                  
+                    switch (skillId)
+                    {
+                        case 1290:
+                        case 5030:
+                            amount = 15; break;
+                        case 7030:
+                            amount = 100; break;
+                    }
+                    if (DateTime.Now < ExpBoostEnds)
+                        amount *= 2;
+                    if (DateTime.Now < BlessingEnds)
+                        amount =(uint)(amount * 1.3);
+                    amount = (uint)(amount * Kernel.SkillRate);
+                    amount = (uint)(amount * (1 + MoonPercentage));
+                    //MOON GEMS
+                    if (Map.ID == 1039)
+                        amount /= 40;
+                    Structures.ProficiencySpellStructure Skill = Skills[skillId];
+                    if (spell.NeedExperience != 0 && spell.NeedLevel <= Level)
+                    {
+                        Skill.Exp += amount;
+                        if (Skill.Exp >= spell.NeedExperience)
+                        {
+                            Skill.Exp -= spell.NeedExperience;
+                            Skill.Level++;
+                        }
+                        Database.ModifySkill(UID, Skill);
+                        Skills[skillId] = Skill;
+                        Send(Packet.SendSpell.Create(Skill));
+                    }
+                }
+            }
+            catch { }
+        }
+        public void GainExp(ulong amount)
+        {
+            if (Level >= 140)
+                return;
+            var expData = ServerDatabase.Context.LevelExperience.GetBySortAndLevel(ExperienceSort.User, Level);
+            if (expData == null) return;
+            amount = (uint)(amount * (1 + RainbowPercentage));
+            if (DateTime.Now < ExpBoostEnds)//double exp activated. We should handle other types of exp pots though (3x/5x pots)
+                amount *= 2;
+            if (DateTime.Now < BlessingEnds)
+                amount = (ulong)(amount * 1.3);
+            Experience += (ulong)(amount * Kernel.ExpRate);
+            while (expData != null && Experience >= (ulong) expData.Experience)
+            {
+                if (Level >= 140)
+                    return;
+                Experience -= (ulong) expData.Experience;
+                LevelUp();
+                expData = ServerDatabase.Context.LevelExperience.GetBySortAndLevel(ExperienceSort.User, Level);
+            }
+            Experience = Experience;     
+        }
+        public void LevelUp()
+        {
+            if (Team != null && Team.Leader != this && Calculations.Movement.Distance(this, Team.Leader) < 25&& Level < 100 && Team.Leader.Level > Level + 20)
+            {
+               //ADD VIRTUE POINTS
+                uint toAdd = (uint)(Level *25);
+                VirtuePoints += toAdd;
+                Team.Leader.SendMessage("SYSTEM", Team.Leader.Name, "You have gained " + toAdd + "virtue points for helping new members!", 0xfffff, ChatType.System); 
+            }
+            Level++;
+
+            var update = UpdatePacket.Create(UID, UpdateType.Level, Level);
+
+            if (Level <= 120)
+            {
+                string levString = "";
+                switch (ProfessionSort)
+                {
+                    case ProfessionSort.Archer:
+                        levString = Calculations.Experience.ArcherStats[Level];
+                        break;
+                    case ProfessionSort.InternTaoist:
+                    case ProfessionSort.WaterTaoist:
+                    case ProfessionSort.FireTaoist:
+                        levString = Calculations.Experience.TaoistStats[Level];
+                        break;
+                    case ProfessionSort.Warrior:
+                        levString = Calculations.Experience.WarriorStats[Level];
+                        break;
+                    case ProfessionSort.Trojan:
+                        levString = Calculations.Experience.TrojanStats[Level];
+                        break;
+                    case ProfessionSort.Ninja:
+                        levString = Calculations.Experience.NinjaStats[Level];
+                        break;
+                    case ProfessionSort.Monk:
+                        levString = Calculations.Experience.MonkStats[Level];
+                        break;
+                }
+                string[] data = levString.Split(',');
+                try
+                {
+                    Strength = ushort.Parse(data[0]);
+                    Vitality = ushort.Parse(data[1]);
+                    Agility = ushort.Parse(data[2]);
+                    Spirit = ushort.Parse(data[3]);
+                }
+                catch { }
+            }
+            else
+            { StatPoint += 3; update.AddUpdate(UpdateType.Stats, StatPoint); Database.ModifyCharacter(StatPoint, "StatPoints", UID); }
+            Recalculate();
+            update.AddUpdate(UpdateType.Strength, Strength);
+            update.AddUpdate(UpdateType.Agility, Agility);
+            update.AddUpdate(UpdateType.Spirit, Spirit);
+            update.AddUpdate(UpdateType.Vitality, Vitality);
+
+            Health = MaxHealth;
+            Mana = MaxMana;
+
+            update.AddUpdate(UpdateType.HP, Health);
+            update.AddUpdate(UpdateType.Mana, Mana);
+            Send(update);
+            Send(Packet.DataPacket.Create(UID, DataAction.LevelUp, 0, 0, 0, 0, 0, 0));
+
+            Database.ModifyCharacter(Level, "level", UID);
+            Database.ModifyCharacter(Experience, "Experience", UID);
+            Database.ModifyCharacter(Strength, "Strength", UID);
+            Database.ModifyCharacter(Agility, "Agility", UID);
+            Database.ModifyCharacter(Spirit, "Spirit", UID);
+            Database.ModifyCharacter(Vitality, "Vitality", UID);
+        }
+        public void LevelUp(byte level)
+        {
+            var deltaLevel = level - Level;
+            if (deltaLevel <= 0) return;
+            if (deltaLevel == 1)
+            {
+                LevelUp();
+                return;
+            }
+
+            Level = level;
+
+            var update = UpdatePacket.Create(UID, UpdateType.Level, Level);
+
+            if (Level <= 120)
+            {
+                var levString = string.Empty;
+                switch (ProfessionSort)
+                {
+                    case ProfessionSort.Archer:
+                        levString = Calculations.Experience.ArcherStats[Level];
+                        break;
+                    case ProfessionSort.InternTaoist:
+                    case ProfessionSort.WaterTaoist:
+                    case ProfessionSort.FireTaoist:
+                        levString = Calculations.Experience.TaoistStats[Level];
+                        break;
+                    case ProfessionSort.Warrior:
+                        levString = Calculations.Experience.WarriorStats[Level];
+                        break;
+                    case ProfessionSort.Trojan:
+                        levString = Calculations.Experience.TrojanStats[Level];
+                        break;
+                    case ProfessionSort.Ninja:
+                        levString = Calculations.Experience.NinjaStats[Level];
+                        break;
+                    case ProfessionSort.Monk:
+                        levString = Calculations.Experience.MonkStats[Level];
+                        break;
+                }
+                var data = levString.Split(',');
+                try
+                {
+                    Strength = ushort.Parse(data[0]);
+                    Vitality = ushort.Parse(data[1]);
+                    Agility = ushort.Parse(data[2]);
+                    Spirit = ushort.Parse(data[3]);
+                }
+                catch { }
+            }
+            else
+            { StatPoint += (ushort) (3 * deltaLevel);   }
+            Recalculate();
+            update.AddUpdate(UpdateType.Strength, Strength);
+            update.AddUpdate(UpdateType.Agility, Agility);
+            update.AddUpdate(UpdateType.Spirit, Spirit);
+            update.AddUpdate(UpdateType.Vitality, Vitality);
+
+            Health = MaxHealth;
+            Mana = MaxMana;
+
+            update.AddUpdate(UpdateType.HP, Health);
+            update.AddUpdate(UpdateType.Mana, Mana);
+            Send(update);
+            Send(DataPacket.Create(UID, DataAction.LevelUp, 0, 0, 0, 0, 0, 0));
+
+            Database.ModifyCharacter(Level, "level", UID);
+            Database.ModifyCharacter(Strength, "Strength", UID);
+            Database.ModifyCharacter(Agility, "Agility", UID);
+            Database.ModifyCharacter(Spirit, "Spirit", UID);
+            Database.ModifyCharacter(Vitality, "Vitality", UID);
+        }
+
+#endregion
+        private static int handshakeTraceSequence;
+        private readonly int handshakeTraceId = System.Threading.Interlocked.Increment(ref handshakeTraceSequence);
+        private int handshakeTraceCount;
+        private int gameplayTraceCount;
+        internal void TraceNativeMovement(string phase, int a, int b)
+        {
+            if (System.Threading.Interlocked.Increment(ref gameplayTraceCount) > 32) return;
+            try { Console.WriteLine("NATIVE_MOVEMENT id={0} phase={1} a={2} b={3}", handshakeTraceId, phase, a, b); }
+            catch (System.IO.IOException) { }
+        }
+        internal void TraceHandshake(string phase, int a = 0, int b = 0)
+        {
+            if (System.Threading.Interlocked.Increment(ref handshakeTraceCount) > 32) return;
+            try { Console.WriteLine("GAME_HANDSHAKE id={0} phase={1} a={2} b={3}", handshakeTraceId, phase, a, b); }
+            catch (System.IO.IOException) { }
+        }
+        public void Receive(byte[] packet)
+        {
+            if (!CanAcceptSessionInput()) return;
+            if (!this.Client.Connected)
+            {
+                Disconnect(true);
+                return;
+            }
+            lock (ActiveCipherSync)
+                DecryptGame(packet);
+            if (!FinishedLogin) TraceHandshake("rx_decrypted", packet.Length, Exchanging ? 1 : 0);
+            if (Exchanging && packet.Length > 36)
+            {
+                ushort position = 7;
+                uint PacketLen = BitConverter.ToUInt32(packet, position); 
+                position += 4;
+                int JunkLen = BitConverter.ToInt32(packet, position); 
+                position += 4; 
+                position += (ushort)JunkLen;
+                int Len = BitConverter.ToInt32(packet, position); 
+                position += 4;
+                TraceHandshake("dh_reply_metadata", packet.Length, Len);
+                byte[] pubKey = new byte[Len];
+                for (int x = 0; x < Len; x++)
+                    pubKey[x] = packet[x + position];
+                string PubKey = System.Text.ASCIIEncoding.ASCII.GetString(pubKey);
+                if (nativeCryptographer != null)
+                {
+                    lock (ActiveCipherSync)
+                        DHKeySequence.HandleNativeClientKeyPacket(PubKey, nativeCryptographer);
+                }
+                else Cryptographer = DHKeySequence.HandleClientKeyPacket(PubKey, Cryptographer);
+                TraceHandshake("dh_complete");
+                Exchanging = false;
+                UseThreading = !UsesNative5987Game;
+            }
+            else 
+            {
+                if (!FinishedLogin && packet.Length >= 4) TraceHandshake("frame_header", BitConverter.ToUInt16(packet, 2), BitConverter.ToUInt16(packet, 0));
+                Handler.Split(packet);
+            }
+        }
+
+        private readonly object persistenceGate = new object();
+        private int disconnectStarted;
+        private int itemPositionUncertain;
+
+        // A future exclusive dispatch must build and publish the plan while
+        // holding this boundary. The existing read-locked receive path cannot use it.
+        internal Database.ItemMoveResult CommitNativeItemPositionPlan(
+            Func<Database.ItemPositionMove[]> buildPlan, Action publish, bool deathRemoval = false, Database.GroundEscrow ground = null)
+        {
+            if (!Kernel.ExclusiveItemWorldBoundaryHeld || buildPlan == null || publish == null)
+                return Database.ItemMoveResult.Rejected;
+            lock (persistenceGate)
+            {
+                Func<bool> owns = () => Kernel.ExclusiveItemWorldBoundaryHeld &&
+                    UsesNative5987Game && FinishedLogin && (deathRemoval ? !Alive && ContainsFlag1(Effect1.Dead) : Alive) && Map != null &&
+                    OwnsSession() && CanAcceptSessionInput() && Trade == null &&
+                    (Shop == null || !Shop.Vending);
+                if (!owns()) return Database.ItemMoveResult.Rejected;
+                var plan = buildPlan();
+                if (plan == null || (deathRemoval && (plan.Length != 1 || !plan[0].Delete)))
+                    return Database.ItemMoveResult.Rejected;
+                Database.ItemMoveResult result;
+                try
+                {
+                    var cs = new MySql.Data.MySqlClient.MySqlConnectionStringBuilder(MySqlHandler.Connections.ConnectionString);
+                    cs.ConnectionTimeout = 5;
+                    using (var connection = new MySql.Data.MySqlClient.MySqlConnection(cs.ConnectionString))
+                        result = Database.ExecuteItemPositionTransaction(connection, UID, plan, owns, ground);
+                }
+                catch (Exception error)
+                {
+                    // Even a disposal failure after commit must not permit retry.
+                    Console.WriteLine("ITEM_POSITION_CONNECTION_FAIL " + error.GetType().Name);
+                    result = Database.ItemMoveResult.Indeterminate;
+                }
+                if (result == Database.ItemMoveResult.Committed)
+                {
+                    try
+                    {
+                        if (!owns()) throw new InvalidOperationException("Item publication lost ownership");
+                        publish();
+                    }
+                    catch (Exception error)
+                    {
+                        Console.WriteLine("ITEM_POSITION_PUBLISH_FAIL " + error.GetType().Name);
+                        result = Database.ItemMoveResult.Indeterminate;
+                    }
+                }
+                if (result == Database.ItemMoveResult.Indeterminate)
+                    System.Threading.Interlocked.Exchange(ref itemPositionUncertain, 1);
+                return result;
+            }
+        }
+        // Cleanup is allowed to persist the exact still-owned equipped object,
+        // never an arbitrary UID or an already quarantined item state.
+        internal static Database.ItemMoveResult CommitNativeTrade(Handler.TradeSequence trade,
+            Player a, Player b, Structures.ItemInfo[] giveA, Structures.ItemInfo[] giveB,
+            uint moneyA, uint cpA, uint moneyB, uint cpB)
+        {
+            if (!Kernel.ExclusiveItemWorldBoundaryHeld || trade == null || a == null || b == null ||
+                a.UID == 0 || b.UID == 0 || a.UID == b.UID || giveA == null || giveB == null)
+                return Database.ItemMoveResult.Rejected;
+            var first = a.UID < b.UID ? a : b;
+            var second = a.UID < b.UID ? b : a;
+            lock (first.persistenceGate)
+            lock (second.persistenceGate)
+            {
+                Func<Player, bool> eligible = p => p.UsesNative5987Game && p.FinishedLogin &&
+                    p.Alive && p.OwnsSession() && p.CanAcceptSessionInput() &&
+                    p.Client != null && p.Client.Connected && object.ReferenceEquals(p.Trade, trade) &&
+                    (p.Shop == null || !p.Shop.Vending);
+                Func<bool> owns = () => Kernel.ExclusiveItemWorldBoundaryHeld && eligible(a) && eligible(b) &&
+                    a.Map != null && object.ReferenceEquals(a.Map, b.Map) &&
+                    Math.Abs((long)a.X - b.X) <= 18 && Math.Abs((long)a.Y - b.Y) <= 18;
+                Func<Player, Structures.ItemInfo[], bool> offered = (p, items) =>
+                    items.Length <= 40 && items.All(i =>
+                    {
+                        Structures.ItemInfo current;
+                        return i != null && i.Location == 0 && i.ItemtypeData.HasValue &&
+                            !i.Free && !i.Locked && !i.Suspicious &&
+                            p.Inventory.TryGetValue(i.UniqueID, out current) && object.ReferenceEquals(i, current);
+                    });
+                if (!owns() || !offered(a, giveA) || !offered(b, giveB)) return Database.ItemMoveResult.Rejected;
+                var sa = new Database.TradeSide(a.UID, a.Money, a.CP, moneyA, cpA,
+                    a.Inventory.Values.ToDictionary(i => i.UniqueID, i => i.Amount), giveA.Select(i => i.UniqueID).ToArray());
+                var sb = new Database.TradeSide(b.UID, b.Money, b.CP, moneyB, cpB,
+                    b.Inventory.Values.ToDictionary(i => i.UniqueID, i => i.Amount), giveB.Select(i => i.UniqueID).ToArray());
+                uint am, ac, bm, bc;
+                if (!Database.TryTradeBalances(sa, sb, out am, out ac, out bm, out bc) ||
+                    !Database.ValidTradeItems(sa, sb)) return Database.ItemMoveResult.Rejected;
+                Func<Player, Database.TradeSide, bool> same = (p, s) =>
+                    p.Money == s.Money && p.CP == s.Cp && p.Inventory.Count == s.Inventory.Count &&
+                    p.Inventory.Values.All(i => i.Location == 0 && s.Inventory.ContainsKey(i.UniqueID) &&
+                        s.Inventory[i.UniqueID] == i.Amount);
+                Database.ItemMoveResult result;
+                try
+                {
+                    var cs = new MySql.Data.MySqlClient.MySqlConnectionStringBuilder(MySqlHandler.Connections.ConnectionString);
+                    cs.ConnectionTimeout = 5;
+                    using (var connection = new MySql.Data.MySqlClient.MySqlConnection(cs.ConnectionString))
+                        result = Database.ExecuteTradeSettlement(connection, sa, sb, owns);
+                }
+                catch (Exception) { result = Database.ItemMoveResult.Indeterminate; }
+                if (result == Database.ItemMoveResult.Committed)
+                {
+                    try
+                    {
+                        if (!owns() || !same(a, sa) || !same(b, sb) ||
+                            !offered(a, giveA) || !offered(b, giveB))
+                            throw new InvalidOperationException("Trade publication state changed");
+                        foreach (var item in giveA)
+                            if (!a.Inventory.Remove(item.UniqueID)) throw new InvalidOperationException("Trade removal conflict");
+                        foreach (var item in giveB)
+                            if (!b.Inventory.Remove(item.UniqueID)) throw new InvalidOperationException("Trade removal conflict");
+                        foreach (var item in giveA) b.Inventory.Add(item.UniqueID, item);
+                        foreach (var item in giveB) a.Inventory.Add(item.UniqueID, item);
+                        // Do not invoke the legacy CP setter; SQL has already committed.
+                        a._money = am; a._cp = ac; b._money = bm; b._cp = bc;
+                    }
+                    catch (Exception) { result = Database.ItemMoveResult.Indeterminate; }
+                }
+                if (result == Database.ItemMoveResult.Indeterminate)
+                {
+                    System.Threading.Interlocked.Exchange(ref a.itemPositionUncertain, 1);
+                    System.Threading.Interlocked.Exchange(ref b.itemPositionUncertain, 1);
+                    Console.WriteLine("NATIVE_TRADE_RECONCILIATION_REQUIRED");
+                }
+                return result;
+            }
+        }
+
+
+        internal bool TryConsumeNativeArrows(uint count)
+        {
+            if (count == 0 || count > ushort.MaxValue) return false;
+            bool consumed = false, uncertain = false;
+            Action execute = () =>
+            {
+                lock (persistenceGate)
+                {
+                    var item = Equipment.WeaponL;
+                    Func<bool> owns = () => Kernel.ExclusiveItemWorldBoundaryHeld && UsesNative5987Game &&
+                        FinishedLogin && Alive && Map != null && OwnsSession() && CanAcceptSessionInput() &&
+                        Trade == null && (Shop == null || !Shop.Vending) && item != null &&
+                        item.Location == (ushort)ItemLocation.WeaponL && object.ReferenceEquals(Equipment.WeaponL, item);
+                    if (!owns() || !Calculations.Items.IsArrow(item.StaticID) || item.CurrentDura < count) return;
+                    ushort old = item.CurrentDura, next = (ushort)(old - count);
+                    Database.ItemMoveResult result;
+                    try
+                    {
+                        var cs = new MySql.Data.MySqlClient.MySqlConnectionStringBuilder(MySqlHandler.Connections.ConnectionString);
+                        cs.ConnectionTimeout = 5;
+                        using (var c = new MySql.Data.MySqlClient.MySqlConnection(cs.ConnectionString))
+                            result = Database.ExecuteOwnedDurabilityWrite(c, UID, item.UniqueID, item.Location, next, owns, old);
+                    }
+                    catch (Exception) { result = Database.ItemMoveResult.Indeterminate; }
+                    if (result == Database.ItemMoveResult.Committed)
+                    {
+                        if (owns() && item.CurrentDura == old)
+                        { item.CurrentDura = next; consumed = true; }
+                        else result = Database.ItemMoveResult.Indeterminate;
+                    }
+                    if (result == Database.ItemMoveResult.Indeterminate)
+                    { System.Threading.Interlocked.Exchange(ref itemPositionUncertain, 1); uncertain = true; }
+                    if (consumed) Send(ItemInfoPacket.Create(item, 3));
+                }
+            };
+            if (Kernel.ExclusiveItemWorldBoundaryHeld) execute();
+            else if (!Kernel.TryRunExclusiveItemMutation(execute)) return false;
+            if (uncertain) Disconnect(false);
+            return consumed;
+        }
+
+        private bool SaveOwnedNativeWeaponDurability()
+        {
+            lock (persistenceGate)
+            {
+                var item = Equipment.WeaponL;
+                if (item == null) return true;
+                Func<bool> owns = () => OwnsSession() &&
+                    System.Threading.Volatile.Read(ref itemPositionUncertain) == 0 &&
+                    item.Location == (ushort)ItemLocation.WeaponL &&
+                    object.ReferenceEquals(Equipment.WeaponL, item);
+                if (!owns()) return false;
+                Database.ItemMoveResult result;
+                try
+                {
+                    var cs = new MySql.Data.MySqlClient.MySqlConnectionStringBuilder(MySqlHandler.Connections.ConnectionString);
+                    cs.ConnectionTimeout = 5;
+                    using (var c = new MySql.Data.MySqlClient.MySqlConnection(cs.ConnectionString))
+                        result = Database.ExecuteOwnedDurabilityWrite(c, UID, item.UniqueID,
+                            item.Location, item.CurrentDura, owns, item.CurrentDura);
+                }
+                catch (Exception) { result = Database.ItemMoveResult.Indeterminate; }
+                if (result == Database.ItemMoveResult.Indeterminate)
+                    System.Threading.Interlocked.Exchange(ref itemPositionUncertain, 1);
+                return result == Database.ItemMoveResult.Committed;
+            }
+        }
+
+
+        internal static bool TryBeginDisconnect(ref int state)
+        { return System.Threading.Interlocked.CompareExchange(ref state, 1, 0) == 0; }
+        internal static bool RemoveOwnedSession(System.Collections.Concurrent.ConcurrentDictionary<uint, Player> sessions, uint uid, Player owner)
+        { return ((ICollection<KeyValuePair<uint, Player>>)sessions).Remove(new KeyValuePair<uint, Player>(uid, owner)); }
+        private bool OwnsSession()
+        { Player registered; return UID != 0 && Kernel.Clients.TryGetValue(UID, out registered) && object.ReferenceEquals(this, registered); }
+        // Serialize authoritative native coordinate changes with periodic/final save.
+        internal static ulong NativeDeathFlags(ulong current)
+        {
+            return current | (ulong)Effect1.Dead | (ulong)Effect1.Ghost;
+        }
+
+        internal static bool NativeWalkModeAllowed(bool alive, MoveMode mode)
+        {
+            return mode == MoveMode.Walk || (alive && mode == MoveMode.Run);
+        }
+
+        internal static bool NativeMovementStateAllowed(uint hp, bool dead, bool ghost, ushort transform)
+        {
+            return hp > 0 ? !dead && !ghost : dead && ghost && (transform == 98 || transform == 99);
+        }
+
+        internal bool NativeMovementStateAllowed()
+        {
+            return NativeMovementStateAllowed(Health, ContainsFlag1(Effect1.Dead), ContainsFlag1(Effect1.Ghost), Transformation);
+        }
+
+        internal static bool NativeCityReviveAllowed(uint hp, bool dead, bool ghost, ushort transform,
+            DateTime killed, DateTime now)
+        {
+            return hp == 0 && NativeMovementStateAllowed(hp, dead, ghost, transform) &&
+                killed != DateTime.MinValue && now >= killed && (now - killed).TotalSeconds >= 20;
+        }
+
+        internal static uint NativeCityReviveHealth(uint maxHealth)
+        {
+            return maxHealth;
+        }
+
+        internal bool TryNativeCityRevive(uint map, ushort x, ushort y)
+        {
+            lock (persistenceGate)
+            {
+                if (!UsesNative5987Game || !FinishedLogin || !OwnsSession() || Map == null ||
+                    System.Threading.Volatile.Read(ref disconnectStarted) != 0 ||
+                    !NativeCityReviveAllowed(Health, ContainsFlag1(Effect1.Dead), ContainsFlag1(Effect1.Ghost),
+                        Transformation, KilledAt, DateTime.Now)) return false;
+                // Event-specific revival is not qualified for the native protocol.
+                if (Map.DynamicID != Map.ID || Map.ID == 1038 || Map.ID == 2060) return false;
+                if (MaxHealth == 0 || MaxLife <= 0 || !ChangeMap(x, y, map)) return false;
+                DelayedActions.RemoveAction(DelayedActionType.ToGhost);
+                AttackPacket = null;
+                RemoveFlag1(Effect1.Ghost);
+                RemoveFlag1(Effect1.Dead);
+                Transformation = 0;
+                Stamina = MaxStamina;
+                Health = NativeCityReviveHealth(MaxHealth);
+                AttachStatus(StatusType.ReviveProtection, 0, 5);
+                UpdateBroadcastSet(true);
+                CleanupStep("native_revive_save", SaveCore);
+                return true;
+            }
+        }
+
+        internal bool TryNativeCommandTeleport(uint map, ushort x, ushort y)
+        {
+            lock (persistenceGate)
+            {
+                if (!UsesNative5987Game || !FinishedLogin || !OwnsSession() || !Alive ||
+                    Permission < PlayerPermission.Helper || Map == null ||
+                    System.Threading.Volatile.Read(ref disconnectStarted) != 0) return false;
+                DMapLoader.DMap destination;
+                if (map == 0 || map > Int32.MaxValue ||
+                    !Kernel.DmapHandler.Maps.TryGetValue((int)map, out destination) ||
+                    destination == null || x >= destination.Width || y >= destination.Height ||
+                    !destination.Check(x, y)) return false;
+                if (!ChangeMap(x, y, map)) return false;
+                UpdateBroadcastSet(true);
+                CleanupStep("native_command_teleport_save", SaveCore);
+                return true;
+            }
+        }
+
+        internal bool TryTranslateNative(Point destination)
+        {
+            lock (persistenceGate)
+            {
+                if (System.Threading.Volatile.Read(ref disconnectStarted) != 0 ||
+                    !FinishedLogin || !OwnsSession() || Map == null || !NativeMovementStateAllowed()) return false;
+                return Map.Translate(this, destination);
+            }
+        }
+
+        private void SaveCore()
+        {
+            if (JustCreated || !FinishedLogin || !OwnsSession()) return;
+            if (System.Threading.Volatile.Read(ref itemPositionUncertain) != 0)
+                throw new InvalidOperationException("Uncertain item state; reconciliation required");
+            if (UsesNative5987Game) Database.SaveNativeSnapshot(this);
+            else Database.Logout(this);
+            if (GuildId != 0) GuildAttribute.SaveInfo();
+        }
+        internal void SaveForShutdown()
+        {
+            lock (persistenceGate)
+            {
+                if (!OwnsSession()) return;
+                if (System.Threading.Volatile.Read(ref disconnectStarted) != 0)
+                    throw new InvalidOperationException("Session disconnect still pending");
+                if (System.Threading.Volatile.Read(ref itemPositionUncertain) != 0)
+                    throw new InvalidOperationException("Uncertain item state; reconciliation required");
+                if (!JustCreated && FinishedLogin)
+                {
+                    if (UsesNative5987Game && !SaveOwnedNativeWeaponDurability())
+                        throw new InvalidOperationException("Durability not committed");
+                    Database.SaveNativeSnapshot(this);
+                    if (GuildId != 0) GuildAttribute.SaveInfo();
+                }
+            }
+        }
+        public void Save()
+        {
+            lock (persistenceGate)
+            {
+                if (System.Threading.Volatile.Read(ref disconnectStarted) != 0) return;
+                CleanupStep("save", SaveCore);
+            }
+        }
+        internal bool CanAcceptSessionInput()
+        {
+            return System.Threading.Volatile.Read(ref disconnectStarted) == 0 &&
+                System.Threading.Volatile.Read(ref itemPositionUncertain) == 0 &&
+                (!FinishedLogin || OwnsSession());
+        }
+
+        internal static bool TryCleanupStep(string stage, Action action)
+        {
+            try { action(); return true; }
+            catch (Exception e)
+            {
+                Console.WriteLine("SESSION_CLEANUP_FAIL " + stage + " " + e.GetType().Name);
+                return false;
+            }
+        }
+
+        internal static void CleanupStep(string stage, Action action)
+        { TryCleanupStep(stage, action); }
+
+        public void Disconnect(bool save)
+        {
+            TryDisconnectWithCleanupReceipt(save);
+        }
+
+        // Receipt describes observed cleanup steps, not full durable inventory
+        // persistence or permission to replace a session. Future takeover must
+        // hold an exclusive world mutation boundary.
+        internal bool TryDisconnectWithCleanupReceipt(bool save)
+        {
+            if (!TryBeginDisconnect(ref disconnectStarted)) return false;
+            if (!OwnsSession()) { CleanupStep("socket", () => Client.Close()); return false; }
+            uint cleanupUid = UID;
+            bool fenced = Kernel.SessionLifecycle.TryBeginCleanup(cleanupUid, this);
+            bool complete = fenced && System.Threading.Volatile.Read(ref itemPositionUncertain) == 0;
+            if (!fenced) Console.WriteLine("SESSION_CLEANUP_FENCE_FAIL");
+            try
+            {
+                lock (persistenceGate)
+                {
+                    if (!OwnsSession()) complete = false;
+                    else
+                    {
+                        if (save)
+                        {
+                            if (UsesNative5987Game && FinishedLogin && !JustCreated)
+                                complete &= TryCleanupStep("owned_durability", () => {
+                                    if (!SaveOwnedNativeWeaponDurability())
+                                        throw new InvalidOperationException("Durability not committed");
+                                });
+                            if (JustCreated || !FinishedLogin) complete = false;
+                            else complete &= TryCleanupStep("final_save", SaveCore);
+                        }
+                        complete &= TryCleanupStep("offline", () => Database.ModifyCharacter(0, "online", UID));
+                    }
+                }
+                #warning HANDLE TEAM EXIT/DISMISS ON LOGOUT!
+                if (Shop != null && Shop.Vending)
+                    Shop.StopVending();
+                if (EventTeam != null)
+                {
+                    EventTeam.Members.Remove(this);
+                    Event.WinConditions(EventTeam);
+                }
+                if (QualifierMatch != null)
+                {
+                    if (QualifierMatch.Player1 == this)
+                        QualifierMatch.Destroy(QualifierMatch.Player1);
+                    else
+                        QualifierMatch.Destroy(QualifierMatch.Player2);
+                }
+                if (ArenaQualifier.PlayersInWaiting.Contains(this))
+                    ArenaQualifier.PlayersInWaiting.Remove(this);
+                if (Duelist != null)
+                    Duelist = null;
+                if (Team != null)
+                    if (Team.Members.Contains(this))
+                        Team.Members.Remove(this);
+                if (!UsesNative5987Game && Equipment.WeaponL != null)
+                    Database.ModifyItem(Equipment.WeaponL.CurrentDura, "Dura", Equipment.WeaponL.UniqueID);
+                if (MapID == 2060 && ContainsFlag2(Effect2.CaryingFlag) && Kernel.CaptureTheFlag != null)
+                {
+                    switch (CaptureFlagOwner)
+                    {
+                        case Capture_The_Flag.TeamType.Blue:
+                            Kernel.CaptureTheFlag.Blue.ReturnFlag();
+                            break;
+                        case Capture_The_Flag.TeamType.Red:
+                            Kernel.CaptureTheFlag.Red.ReturnFlag();
+                            break;
+                        case Capture_The_Flag.TeamType.White:
+                            Kernel.CaptureTheFlag.White.ReturnFlag();
+                            break;
+                        case Capture_The_Flag.TeamType.Black:
+                            Kernel.CaptureTheFlag.Black.ReturnFlag();
+                            break;
+                    }
+                }
+            }
+            catch (Exception error) { complete = false; Console.WriteLine("SESSION_CLEANUP_FAIL gameplay " + error.GetType().Name); }
+            finally
+            {
+                complete &= TryCleanupStep("friends", () => {
+                    UserManager.LogoutUser(this);
+                    if (object.ReferenceEquals(UserManager.GetUser(UID), this))
+                        throw new InvalidOperationException("Session still in user registry");
+                });
+                DelayedActions = null;
+                complete &= TryCleanupStep("map", () => {
+                    if (Map != null && Map.Objects != null && Map.Objects.Contains(this))
+                    {
+                        if (!Map.Remove(this, true)) Map.Objects.Remove(this);
+                    }
+                    if (Map != null && Map.Objects != null && Map.Objects.Contains(this))
+                        throw new InvalidOperationException("Session still on map");
+                });
+                complete &= TryCleanupStep("registry", () => {
+                    if (!RemoveOwnedSession(Kernel.Clients, UID, this))
+                        throw new InvalidOperationException("Session registry ownership changed");
+                });
+                complete &= TryCleanupStep("online_count", Database.UpdateOnline);
+                complete &= TryCleanupStep("socket", () => {
+                    Client.Close();
+                    if (Client.Connected) throw new InvalidOperationException("Session socket still connected");
+                });
+            }
+            if (fenced)
+                complete = Kernel.SessionLifecycle.FinishCleanup(cleanupUid, this, complete);
+            Console.WriteLine(complete ? "SESSION_CLEANUP_STEPS_PASS" : "SESSION_CLEANUP_STEPS_FAIL");
+            return complete;
+        }
+        public SystemTime KoStarted = Native.timeGetTime();
+
+        public uint SupermanStarted, SupermanDuration;
+        public uint CycloneStarted, CycloneDuration;
+
+        public uint ActiveXpSkill = 0;
+       // public uint SupermanTimeout= 0;
+        //public uint CycloneTimeout= 0;
+        
+        public int KoCount = 0;
+        public bool KoSpellActive
+        {
+            get { return (ContainsFlag1(Effect1.Cyclone) || ContainsFlag1(Effect1.Superman) || ContainsFlag2(Effect2.Oblivion)) ; }
+        }
+        public uint GenerateSteedColor(byte R, byte G, byte B)
+        {
+            return (uint)(B | (G << 8) | (R << 16));
+        }
+
+        #region Add Items
+        public bool AddSteed(byte R, byte G, byte B, byte plus)
+        {
+            try{Structures.ItemInfo newSteed = new Structures.ItemInfo(300000);
+            if (plus > 11)
+                plus = 12;
+            newSteed.Plus = plus;
+            newSteed.SocketProgress = GenerateSteedColor(R, G, B);
+                if (UsesNative5987Game) return AddItem(newSteed);
+                AddItem(newSteed);return true;}
+            catch { return false; }
+        }
+        public bool AddItems(uint ID, int Amount, byte plus = 0, byte bless = 0, byte enchant = 0, byte gem1 = 0, byte gem2 = 0)
+        {
+            if (Inventory.Count + Amount > 40)
+                return false;
+
+            for (int I = 0; I < Amount; I++)
+                if (!AddItem(ID, plus, bless, enchant, gem1, gem2))
+                    return false;
+            return true;
+        }
+        public bool AddItem(uint ID, byte plus = 0, byte bless = 0, byte enchant = 0, byte gem1 = 0, byte gem2 = 0, bool bound = false)
+        {
+            if (Inventory.Count > 39)
+                return false;
+            var item = new Structures.ItemInfo(ID);
+            item.Plus = plus;
+            item.Bless = bless;
+            item.Enchant = enchant;
+            item.Gem1 = gem1;
+            item.Gem2 = gem2;
+            item.Free = bound;
+            if (UsesNative5987Game) return AddItem(item);
+            AddItem(item);
+            return true;
+        }
+        public bool AddItem(Structures.ItemInfo item)
+        {
+            if (UsesNative5987Game) return AddNativeInventoryItem(item);
+            if (item.Amount >= item.ItemtypeData.Value.StackLimit || item.Amount == 0)
+            {
+                Send(ItemInfoPacket.Create(item, 1));
+                Database.AddItem(this, item);
+                Inventory.Add(item.UniqueID, item);
+                return true;
+            }
+            var items = from I in Inventory.Values where I.StaticID == item.StaticID orderby I.Amount ascending select I;
+            int amount = item.Amount;
+            var toAdd = item.Amount;
+            if (items.Count() > 0)
+                foreach (Structures.ItemInfo i in items)
+                {
+                    if (toAdd == 0)
+                        return true;
+                    while (i.Amount < i.ItemtypeData.Value.StackLimit && toAdd > 0)
+                    {
+                        i.Amount++;
+                        toAdd--;
+                    }
+                    Database.ModifyItem(i.Amount, "Amount", i.UniqueID);
+                    Send(ItemInfoPacket.Create(i, 3));
+                    Inventory[i.UniqueID] = i;
+                }
+            if (toAdd > 0)
+            {
+                item.Amount = toAdd;
+                Send(ItemInfoPacket.Create(item, 1));
+                Inventory.Add(item.UniqueID, item);
+                Database.AddItem(this, item);
+                return true;
+            }
+            return false;
+        }
+        #endregion
+        public void OblivionEnd()
+        {
+            //Oblivion Bonus Experience
+            var toUp = Math.Min(30, KoCount);
+            if (DateTime.Now < ExpBoostEnds)
+                toUp *= 2;
+            if (DateTime.Now < BlessingEnds)
+                toUp = (int)(toUp * 1.3);
+            GainExpBall(toUp);
+            if (ActiveStat2.ContainsKey(Effect2.Oblivion))
+                ActiveStat2.RemoveSafe(Effect2.Oblivion);
+            RemoveFlag2(Effect2.Oblivion);
+            KoCount = 0;
+        }
+        public override void Kill(Entity killer)
+        {
+            RemoveFlag1(Effect1.Fly);
+            RemoveFlag1(Effect1.Riding);
+            RemoveFlag1(Effect1.StartXp);
+            RemoveFlag1(Effect1.Cyclone);
+            RemoveFlag1(Effect1.Superman);
+            RemoveFlag1(Effect1.FatalStrike);
+            RemoveFlag1(Effect1.BlueName);
+            RemoveFlag1(Effect1.Vortex);
+            RemoveFlag2(Effect2.AzureShield);
+            RemoveFlag2(Effect2.CaryingFlag);
+            RemoveFlag2(Effect2.Oblivion);
+            AttackPacket = null;
+            KilledAt = DateTime.Now;
+            if (UsesNative5987Game && Handler != null) Handler.SetNativeAway(false);
+            // AddFlag1 refuses further flags once Dead is set.
+            if (UsesNative5987Game)
+                StatusEffect1 = NativeDeathFlags(StatusEffect1);
+            else AddFlag1(Effect1.Dead);
+            if (!UsesNative5987Game) AddFlag1(Effect1.Ghost);
+
+            DelayedActions.RemoveAction(DelayedActionType.ToGhost);
+            DelayedActions.AddAction(DelayedActionType.ToGhost, new Action(() => ToGhost()), 2000);
+            XP = 0;
+            Stamina = 0;
+          
+            DropItems(killer);
+        }
+        // Retain the existing durable item row in escrow before any ground publication.
+        internal bool TryNativeGroundDrop(Structures.ItemInfo item, uint lootOwner, bool deathRemoval)
+        {
+            if (item == null) return false;
+            bool done = false;
+            var result = Database.ItemMoveResult.Rejected;
+            Action execute = () =>
+            {
+                var map = Map;
+                if (!Database.GroundRecoveryReady || map == null || map.DynamicID != map.ID ||
+                    (deathRemoval ? Alive : !Alive) || item.Free || item.Locked || item.Suspicious ||
+                    item.RefineryData != null || item.ArtifactData != null ||
+                    object.ReferenceEquals(item, _disguiseGarment) || !item.ItemtypeData.HasValue) return;
+                var loc = item.Location;
+                var point = Calculations.Movement.FindItemLoc(this);
+                if (!Kernel.Maps.ContainsKey(map.ID)) return;
+                var groundMap = Kernel.Maps[map.ID];
+                if (!object.ReferenceEquals(map, groundMap) || !Calculations.Movement.ItemCheck(map, point)) return;
+                long now = DateTime.UtcNow.Ticks;
+                var escrow = new Database.GroundEscrow(item.UniqueID, UID, map.ID, (ushort)point.X, (ushort)point.Y,
+                    lootOwner, now, now + TimeSpan.FromSeconds(50).Ticks);
+                result = CommitNativeItemPositionPlan(() =>
+                {
+                    Structures.ItemInfo owned;
+                    if (!object.ReferenceEquals(Map, map) || item.Location != loc) return null;
+                    if (loc == 0)
+                    {
+                        if (!Inventory.TryGetValue(item.UniqueID, out owned) || !object.ReferenceEquals(owned, item)) return null;
+                    }
+                    else if (!deathRemoval || !Database.IsItemEquipmentPosition(loc) ||
+                        !object.ReferenceEquals(Equipment.GetItemBySlot((ItemLocation)loc), item)) return null;
+                    return new[] { new Database.ItemPositionMove(item) };
+                }, () =>
+                {
+                    if (loc == 0)
+                    {
+                        if (!Inventory.Remove(item.UniqueID)) throw new InvalidOperationException("Ground drop inventory changed");
+                    }
+                    else
+                    {
+                        if (!object.ReferenceEquals(Equipment.GetItemBySlot((ItemLocation)loc), item))
+                            throw new InvalidOperationException("Ground drop equipment changed");
+                        Equipment.SetSlot(null, (ItemLocation)loc);
+                    }
+                    item.Location = 0;
+                }, deathRemoval, escrow);
+                if (result != Database.ItemMoveResult.Committed) return;
+                // A failed map publication leaves the item and receipt in escrow for recovery.
+                try
+                {
+                    var ground = new GroundItem(item, (ushort)point.X, (ushort)point.Y, groundMap, lootOwner, escrow);
+                    SendToScreen(Packet.GroundItem.Create(ground, 1), true);
+                    Send(new ItemPacket { Id = item.UniqueID, Action = ItemAction.Remove });
+                    if (loc != 0)
+                    {
+                        Recalculate();
+                        Equipment.ShowOthersGear((ItemLocation)loc);
+                        Equipment.DisplayGears();
+                    }
+                    done = true;
+                }
+                catch (Exception)
+                {
+                    System.Threading.Interlocked.Exchange(ref itemPositionUncertain, 1);
+                    result = Database.ItemMoveResult.Indeterminate;
+                    Console.WriteLine("NATIVE_GROUND_PUBLICATION_FAILED uid={0} item={1}", UID, item.UniqueID);
+                }
+            };
+            if (Kernel.ExclusiveItemWorldBoundaryHeld) execute();
+            else if (!Kernel.TryRunExclusiveItemMutation(execute)) return false;
+            if (result == Database.ItemMoveResult.Indeterminate) Disconnect(false);
+            return done;
+        }
+
+        // Domain pickup candidate. Native1101 packet shape is not admitted here.
+        internal bool TryNativeGroundPickup(GroundItem ground)
+        {
+            if (ground == null) return false;
+            bool committed = false;
+            Action execute = () =>
+            {
+                if (!UsesNative5987Game || !FinishedLogin || !Alive || !OwnsSession() || !CanAcceptSessionInput() ||
+                    Trade != null || (Shop != null && Shop.Vending) || Map == null ||
+                    !object.ReferenceEquals(Map, ground.Map) || !object.ReferenceEquals(Map.Search(ground.UID), ground) ||
+                    ground.SettlementPending || DateTime.Now >= ground.RemoveAt || !ground.CanLoot(UID) ||
+                    Calculations.Movement.Distance(X, Y, ground.X, ground.Y) > 1) return;
+                var escrow = ground.Escrow;
+                if (escrow != null && (!Database.GroundRecoveryReady || !escrow.CanClaim(UID, DateTime.UtcNow.Ticks) || escrow.MapId != Map.ID ||
+                    escrow.X != ground.X || escrow.Y != ground.Y || ground.MoneyValue != 0)) return;
+                ground.SettlementPending = true;
+                try
+                {
+                    if (ground.MoneyValue > 0)
+                        committed = TryCreditNativeCurrency(ground.IsCP ? 0 : ground.MoneyValue, ground.IsCP ? ground.MoneyValue : 0);
+                    else if (ground.Information != null && ground.Information.Location == 0 &&
+                        ground.Information.ItemtypeData.HasValue)
+                        committed = CommitNativeInventoryWrites(() =>
+                            new[] { new Database.InventoryWrite(ground.Information, 0, ground.Information.Amount, true) },
+                            null, escrow);
+                    if (!committed)
+                    {
+                        if (CanAcceptSessionInput()) ground.SettlementPending = false;
+                        return;
+                    }
+                    // Pending stays true even if packet/map removal fails; a committed reward cannot be replayed.
+                    Map.Remove(ground, false);
+                    SendToScreen(Packet.GroundItem.Create(ground, 3), true);
+                    SendToScreen(Packet.GroundItem.Create(ground, 2), true);
+                }
+                catch (Exception)
+                {
+                    System.Threading.Interlocked.Exchange(ref itemPositionUncertain, 1);
+                    Console.WriteLine("NATIVE_GROUND_PICKUP_RECONCILIATION_REQUIRED");
+                }
+            };
+            if (Kernel.ExclusiveItemWorldBoundaryHeld) execute();
+            else if (!Kernel.TryRunExclusiveItemMutation(execute)) return false;
+            if (!CanAcceptSessionInput()) Disconnect(false);
+            return committed;
+        }
+
+        public void DropItems(Entity killer)
+        {
+            if (UsesNative5987Game)
+            {
+                if (Map == null || MapID == 700 || !Kernel.CQMAP.ContainsKey(MapID)) return;
+                var mp = Kernel.CQMAP[MapID];
+                uint lootOwner = killer is Player ? killer.UID : 0;
+                if (!mp.ContainsFlag(MapTypeFlags.PkField))
+                    foreach (var item in Inventory.Values.ToArray())
+                    {
+                        if (!CanAcceptSessionInput()) return;
+                        if (Calculations.Damage.PercentSuccess(15)) TryNativeGroundDrop(item, lootOwner, true);
+                    }
+                if (Map.ID == 2060 || mp.ContainsFlag(MapTypeFlags.GuildMap) || mp.ContainsFlag(MapTypeFlags.PkGame) ||
+                    mp.ContainsFlag(MapTypeFlags.PrisonMap) || !(killer is Player)) return;
+                int chance = ContainsFlag1(Effect1.BlackName) ? 35 : ContainsFlag1(Effect1.RedName) ? 20 : 0;
+                if (chance == 0) return;
+                for (int i = 1; i <= (int)ItemLocation.Steed; i++)
+                {
+                    if (!CanAcceptSessionInput()) return;
+                    var item = Equipment.GetItemBySlot((ItemLocation)i);
+                    if (item != null && Calculations.Damage.PercentSuccess(chance))
+                        TryNativeGroundDrop(item, lootOwner, true);
+                }
+                return;
+            }
+            if (MapID == 700)
+                return;
+            if (Kernel.CQMAP.ContainsKey(MapID))
+            {
+                var mp = Kernel.CQMAP[MapID];
+                if (!mp.ContainsFlag(MapTypeFlags.PkField))
+                {
+                    foreach (Structures.ItemInfo i in Inventory.Values)
+                    {
+                        if (Calculations.Damage.PercentSuccess(15) && !i.Free)
+                        {
+                            Console.WriteLine("Dropping item: " + i.ItemtypeData.Value.Name + " from player: " + Name + " from being killed");
+                            Point toDrop = Calculations.Movement.FindItemLoc(this);
+                            GroundItem gi = new GroundItem(i, (ushort)toDrop.X, (ushort)toDrop.Y, Kernel.Maps[Map.ID], killer is Player ? killer.UID: 0);
+                            SendToScreen(Packet.GroundItem.Create(gi, 1), true);
+                            RemoveItem(i,i.Amount);                        
+                        }
+                    }               
+                } 
+                if (Map.ID != 2060 && !mp.ContainsFlag(MapTypeFlags.GuildMap) && !mp.ContainsFlag(MapTypeFlags.PkGame) && !mp.ContainsFlag(MapTypeFlags.PrisonMap) && killer is Player)
+                {
+                    if (ContainsFlag1(Effect1.BlackName))
+                    {
+                        for (int i = 1; i <= (int)ItemLocation.Steed; i++)
+                        {
+                            var itm = Equipment.GetItemBySlot((ItemLocation)i);
+                            if (itm != null && Calculations.Damage.PercentSuccess(35))
+                            {
+                                if (!itm.Unequip(this, false) && UsesNative5987Game) continue;
+                                Point toDrop = Calculations.Movement.FindItemLoc(this);
+                                GroundItem gi = new GroundItem(itm, (ushort)toDrop.X, (ushort)toDrop.Y, Kernel.Maps[Map.ID], killer is Player ? killer.UID : 0);
+                                SendToScreen(Packet.GroundItem.Create(gi, 1), true);
+                                RemoveItem(itm);   
+                                Console.WriteLine("Dropping item: " + itm.ItemtypeData.Value.Name + " from player: " + Name + " from being killed while blackname");
+                            }
+                        }
+                    }
+                    else if (ContainsFlag1(Effect1.RedName))
+                    {
+                        for (int i = 1; i <= (int)ItemLocation.Steed; i++)
+                        {
+                            var itm = Equipment.GetItemBySlot((ItemLocation)i);
+                            if (itm != null && Calculations.Damage.PercentSuccess(20))
+                            {
+                                if (!itm.Unequip(this, false) && UsesNative5987Game) continue;
+                                Point toDrop = Calculations.Movement.FindItemLoc(this);
+                                GroundItem gi = new GroundItem(itm, (ushort)toDrop.X, (ushort)toDrop.Y, Kernel.Maps[Map.ID], killer is Player ? killer.UID : 0);
+                                SendToScreen(Packet.GroundItem.Create(gi, 1), true);
+                                RemoveItem(itm);
+                                Console.WriteLine("Dropping item: " + itm.ItemtypeData.Value.Name + " from player: " + Name + " from being killed while redname");
+                            }
+                        }
+                    }
+                }
+            }          
+        }
+        public void ToGhost() { Kernel.RunWorldActivity(ToGhostCore); }
+        private void ToGhostCore()
+        {
+            if (!Client.Connected)
+                return;
+            if (Alive)
+                return;
+            ushort toTrans = 98;
+            if (Body % 10 < 3)
+                toTrans = 99;
+            Transformation = toTrans;
+            if (UsesNative5987Game)
+                Console.WriteLine("NATIVE_GHOST_STATE hp={0} dead={1} ghost={2} transform={3}", Health,
+                    ContainsFlag1(Effect1.Dead), ContainsFlag1(Effect1.Ghost), Transformation);
+        }
+        public void AddSkill(ushort ID, ushort Level, uint Exp)
+        {
+            if(UsesNative5987Game)
+            {
+                lock(persistenceGate)
+                {
+                    if(Level>byte.MaxValue || Skills.ContainsKey(ID) || !SpellTable.SpellInformations.ContainsKey(ID) ||
+                        !SpellTable.SpellInformations[ID].ContainsKey((byte)Level) ||
+                        !CommitNativeProgress(false,null,new Structures.ProficiencySpellStructure(ID,Level,Exp)))
+                        throw new InvalidOperationException("Native skill grant not committed");
+                }
+                return;
+            }
+            
+            if ( Skills.ContainsKey(ID))
+                Skills.Remove(ID);
+            Structures.ProficiencySpellStructure skill = new Structures.ProficiencySpellStructure(ID, Level, Exp);
+            Skills.Add(skill.ID, skill);
+            Send(Packet.SendSpell.Create(skill));
+            Database.AddSkill(UID, skill);
+            //database save/update?
+        }
+        public void RemoveSkill(ushort ID)
+        {
+            if(UsesNative5987Game) throw new InvalidOperationException("Native progress removal not qualified");
+            if (Skills.ContainsKey(ID))
+                Skills.Remove(ID);
+            //Send removal general data?
+            //Update database
+        }
+        public void AddProf(ushort ID, ushort Level, uint Exp)
+        {
+            if(UsesNative5987Game)
+            {
+                lock(persistenceGate)
+                {
+                    if(Profs.ContainsKey(ID) || !CommitNativeProgress(true,null,new Structures.ProficiencySpellStructure(ID,Level,Exp)))
+                        throw new InvalidOperationException("Native proficiency grant not committed");
+                }
+                return;
+            }
+            if (Profs.ContainsKey(ID))
+                Profs.Remove(ID);
+            Structures.ProficiencySpellStructure prof = new Structures.ProficiencySpellStructure(ID, Level, Exp);
+            Profs.Add(prof.ID, prof);
+            Send(Packet.SendProf.Create(prof));
+            Database.AddProf(UID, prof);           
+        }
+        public void RemoveProf(ushort ID)
+        {
+            if(UsesNative5987Game) throw new InvalidOperationException("Native progress removal not qualified");
+            if (Profs.ContainsKey(ID))
+                Profs.Remove(ID);
+            //Send removal general data?
+            //Update database
+        }
+        public bool HasItem(uint ID, int amount = 1)
+        {
+            var Items = from I in this.Inventory.Values where I.StaticID == ID select I;
+            int count = 0;
+            foreach (Structures.ItemInfo i in Items)
+                count += Math.Max(1,(int)i.Amount);
+            return count >= amount;
+        }
+        public bool RemoveItem(uint ID, int amount = 1)
+        {
+            if (UsesNative5987Game) return RemoveNativeInventoryItems(ID, amount, null);
+            if (amount <= 0) return false;
+            var Items = from I in this.Inventory.Values where I.StaticID == ID select I;
+            int amountWeHave = 0;
+            foreach (Structures.ItemInfo item in Items)
+            {
+                amountWeHave += Math.Max(1,(int)item.Amount);
+                if (amountWeHave >= amount)
+                    break;
+            }
+            if (amountWeHave < amount)
+                return false;
+            int loopAmt = amount;
+            foreach (Structures.ItemInfo item in Items)
+            {
+                if (item.Amount < 1)
+                    item.Amount = 1;
+                if (loopAmt == 0)
+                    break;
+                if (item.Amount <= loopAmt)
+                {
+                    loopAmt -= item.Amount;
+                    Inventory.Remove(item.UniqueID);
+                    Database.DeleteItem(item.UniqueID);
+                    Send(new Packet.ItemPacket
+                    {
+                        Action = ItemAction.Remove,
+                        Id = item.UniqueID,
+                    });
+                }
+                else
+                {                    
+                    item.Amount -= (ushort)loopAmt;
+                    loopAmt = 0;
+                    Database.ModifyItem(item.Amount, "Amount", item.UniqueID);
+                    Send(Packet.ItemInfoPacket.Create(item, 3));
+                }               
+            }            
+            return true;
+        }
+        // The explicit whisper SYSTEM route must remain native even if session state changes.
+        private bool NativeGameplayChatSendReady(bool requireActiveSession)
+        {
+            var client = Client;
+            return UsesNative5987Game && !Exchanging && FinishedLogin && client != null && client.Connected &&
+                (!requireActiveSession || (OwnsSession() && CanAcceptSessionInput()));
+        }
+
+        private bool TrySendNativeGameplayChat(byte[] packet, bool requireActiveSession)
+        {
+            if (!NativeGameplayChatSendReady(requireActiveSession)) return false;
+            var now = DateTime.Now;
+            var frame = TalkPacket.EncodeNativeGameplayChat(packet, Native.timeGetTime(),
+                (uint)(now.Hour * 100 + now.Minute));
+            if (frame == null || !NativeGameplayChatSendReady(requireActiveSession)) return false;
+            return SendWire(frame);
+        }
+
+        // Online native Whisper delivery must report encoder/transport acceptance.
+        internal bool TrySendNativeWhisperDelivery(TalkPacket message)
+        {
+            if (message.Type != ChatType.Whisper || !NativeGameplayChatSendReady(true)) return false;
+            return TrySendNativeGameplayChat(message, true);
+        }
+
+        internal bool TrySendNativeWhisperSystemReply(TalkPacket reply)
+        {
+            if (reply.Type != ChatType.System || !NativeGameplayChatSendReady(true)) return false;
+            return TrySendNativeGameplayChat(reply, true);
+        }
+
+        public override void Send(byte[] packet)
+        {
+            if (UsesNative5987Game && !Exchanging && packet != null && packet.Length >= 4)
+            {
+                ushort opcode = BitConverter.ToUInt16(packet, 2);
+                if (opcode == 1004 && FinishedLogin && packet.Length >= 12 &&
+                    TalkPacket.IsNativeGameplayChatOutput((ChatType)BitConverter.ToUInt32(packet, 8)))
+                {
+                    TrySendNativeGameplayChat(packet, false);
+                    return;
+                }
+                if (opcode == 1008)
+                {
+                    packet = ItemInfoPacket.EncodeNativeItem(packet);
+                    if (packet == null) return;
+                }
+                if (opcode == 1009 && packet.Length == 92)
+                {
+                    packet = ItemPacket.EncodeNativeItemReply(packet, Native.timeGetTime());
+                    if (packet == null) return;
+                }
+                if (opcode == 10017)
+                {
+                    foreach (var frame in UpdatePacket.EncodeNativeUpdates(packet))
+                        SendWire(frame);
+                    return;
+                }
+                if (opcode == 10014 && packet.Length >= 12 &&
+                    SpawnPlayerPacket.IsNativeMonsterUid(BitConverter.ToUInt32(packet, 8)))
+                {
+                    packet = SpawnPlayerPacket.EncodeNativeMonster(packet);
+                    if (packet == null) { TraceNativeEntity("encode_rejected", 10014, 0); return; }
+                }
+                if (opcode == 2032)
+                {
+                    var dialogHandler = Handler;
+                    byte[] frame = null;
+                    bool sent = false;
+                    try
+                    {
+                        frame = NpcReply.EncodeNativeDialog(packet, Native.timeGetTime());
+                        sent = frame != null && SendWire(frame);
+                    }
+                    finally
+                    {
+                        if (dialogHandler != null)
+                            dialogHandler.RecordNativeDialogOutput(frame, sent);
+                    }
+                    return;
+                }
+                if (opcode == 2030)
+                {
+                    packet = SpawnNpc.EncodeNative(packet);
+                    if (packet == null) return;
+                }
+                if (opcode == 1033)
+                {
+                    packet = DateTimePacket.EncodeNativeTime(packet);
+                    if (packet == null) return;
+                }
+            }
+            SendWire(packet);
+        }
+
+        private bool SendWire(byte[] packet)
+        {
+            CombatDiagnostic.Wire(this, packet, "sendwire_entry");
+            if (UsesNative5987Game && !Exchanging)
+            {
+                var originalPacket = packet;
+                packet = DataPacket.EncodeNativeFixedAction(packet);
+                CombatDiagnostic.Wire(this, packet, Object.ReferenceEquals(originalPacket, packet) ? "encoder_passthrough" : "encoder_changed");
+            }
+            if (FinishedLogin)
+            {               
+                var len = BitConverter.ToUInt16(packet, 0);
+                if (len + 8 != packet.Length)
+                    Console.WriteLine("Mismatch length! Buffer Length: " + packet.Length + " Header Length: " + len);
+                if (len < 12 || len > 1024 || packet.Length < 12 || packet.Length > 1024
+                    )
+                {
+                    Kernel.WriteStackTrace();
+                    CombatDiagnostic.Wire(this, packet, "sendwire_length_rejected");
+                    return false;
+                }
+            }
+            if (!Client.Connected)//removed dc code. Lets see if this pops up too many times
+            { CombatDiagnostic.Wire(this, packet, "recipient_disconnected"); return false; }
+            try
+            {
+                var toSend = new byte[packet.Length];
+                lock (packet)
+                    Buffer.BlockCopy(packet, 0, toSend, 0, packet.Length);
+                if (!Exchanging)
+                    Packets.WriteString("TQServer", toSend.Length - 8, toSend);
+                int sentBytes;
+                if (UsesNative5987Game) sentBytes = SendNativeWireOrdered(toSend);
+                else
+                {
+                    lock (ActiveCipherSync) EncryptGame(toSend);
+                    sentBytes = Client.Send(toSend);
+                }
+                  if (UsesNative5987Game && !Exchanging)
+                  {
+                      int opcode = BitConverter.ToUInt16(packet, 2);
+                      if (opcode == 2030 || opcode == 10014)
+                          TraceNativeEntity(sentBytes == toSend.Length ? "sent" : "short_send", opcode, sentBytes);
+                      if ((opcode == 1008 || opcode == 10017 || opcode == 1006) &&
+                          System.Threading.Interlocked.Increment(ref nativeHudTraceCount) <= 48)
+                          Console.WriteLine("NATIVE_HUD_TX opcode={0} size={1} sent={2}", opcode, toSend.Length, sentBytes);
+                  }
+                if (Exchanging) TraceHandshake("dh_tx", toSend.Length, sentBytes);
+                CombatDiagnostic.Wire(this, packet, sentBytes == toSend.Length ? "send_complete" : "short_send", sentBytes);
+                return sentBytes == toSend.Length;
+            }
+            catch (Exception P) { CombatDiagnostic.Wire(this, packet, "send_exception"); Console.WriteLine(Name + " Exception: " + P); Disconnect(true); return false; }
+        }
+        public unsafe void Send(void* packet, int length)
+        {
+            if (!Client.Connected)
+            { Disconnect(true); return; }
+            try
+            {
+                if (length > BaseSendBufferSize)
+                {
+                    throw new Exception("SendBuffer overflow!");
+                }
+                if (UsesNative5987Game)
+                {
+                    if (length <= 0) return;
+                    var nativeData = new byte[length];
+                    Marshal.Copy(new IntPtr(packet), nativeData, 0, length);
+                    SendNativeWireOrdered(nativeData);
+                    return;
+                }
+                lock (SendBuffer)
+                {
+                    Marshal.Copy(new IntPtr(packet), SendBuffer, 0, length);
+                    lock (ActiveCipherSync)
+                    {
+                        EncryptGame(SendBuffer);
+                    }
+                    //SocketAsyncEventArgs args = new SocketAsyncEventArgs();
+                    //args.SetBuffer(SendBuffer, 0, SendBuffer.Length);
+                    //Client.SendAsync(args);
+                    Client.Send(SendBuffer, length, SocketFlags.None);
+                }
+            }
+            catch (Exception P) { Console.WriteLine("Disconnecting " + Name + " because: " + P); Disconnect(true); }
+        }
+      
+
+        /// <summary>
+        /// Calculates the player's maximum life value
+        /// </summary>
+        private void CalculateMaxLife()
+        {
+            _maxLife = Strength * 3 + Agility * 3 + Vitality * 24 + Spirit * 3;
+            if (ProfessionSort == ProfessionSort.Trojan)
+            {
+                _maxLife = Common.MulDiv(_maxLife, Common.GetTrojanLifeBonus(ProfessionLevel), 100);
+            }
+            _maxLife += bonusHp;
+            SetUpdate(UpdateType.MaxHitpoints, (ulong)_maxLife, SynchroType.True);
+        }
+
+        /// <summary>
+        /// Calculates the player's maximum mana value
+        /// </summary>
+        private void CalculateMaxMana()
+        {
+            _maxMana = Strength * 0 + Agility * 0 + Vitality * 0 + Spirit * 5;
+            if (ProfessionSort == ProfessionSort.WaterTaoist
+                || ProfessionSort == ProfessionSort.FireTaoist)
+            {
+                _maxMana = Common.MulDiv(_maxMana, Common.GetTaoistManaBonus(ProfessionLevel), 100);
+            }
+            _maxMana += bonusMana;
+            SetUpdate(UpdateType.MaxMana, (ulong)_maxMana, SynchroType.True);
+        }
+
+        /// <summary>
+        /// Calculates the player's battle power
+        /// </summary>
+        private void CalculateBattlePower()
+        {
+            _battlePower = Level;
+            _battlePower += Reborn * 5;
+            Equipment.IterateEquipment(equip =>
+                                           {
+                                               var item = 0;
+                                               if (equip.StaticID % 10 > 5) item += (int) (equip.StaticID % 10) - 5;
+
+                                               if (equip.Gem1 != 0)
+                                               {
+                                                   if (equip.Gem1 % 10 == 3) item += 1;
+                                                   item += 1;
+                                               }
+
+                                               if (equip.Gem1 != 0)
+                                               {
+                                                   if (equip.Gem1 % 10 == 3) item += 1;
+                                                   item += 1;
+                                               }
+
+                                               if (equip.Plus > 0) item += equip.Plus;
+
+                                               // TODO: add checks to see if calculated battle power should be doubled (bows, 2handers, etc)
+                                               
+                                               _battlePower += item;
+                                           });
+        }
+        /// <summary>
+        /// This method is called when the player modifies their equipment, stats, etc.
+        /// </summary>
+        public void Recalculate()
+        {
+            RecalculateAttack();
+            CalculateMaxLife();
+            CalculateMaxMana();
+            CalculateBattlePower();
+        }
+        private ushort bonusHp, bonusMana = 0;
+        #region Message Helpers
+
+        public void SendMOTD()
+        {
+            try
+            {
+                foreach (var message in Kernel.MessageOfTheDay)
+                {
+                    SendMessage("SYSTEM", Name, message.Text, 0xffffff, ChatType.Talk);
+                }
+            }
+            catch { }
+        }
+
+        public void SendPopupMsg(string message)
+        {
+            SendPopupMsg(message, System.Drawing.Color.Black);
+        }
+
+        public void SendPopupMsg(string message, int color)
+        {
+            SendPopupMsg(message, System.Drawing.Color.FromArgb(color));
+        }
+
+        public void SendPopupMsg(string message, System.Drawing.Color color)
+        {
+            SendMessage("SYSTEM", "ALLUSERS", message, (uint) color.ToArgb(), ChatType.Register);
+        }
+
+        public void SendSystemMsg(string message)
+        {
+            SendMessage("SYSTEM", Name, message, 0x00ff0000, ChatType.System);
+        }
+
+        public void SendSystemMsg(string format, params object[] args)
+        {
+            SendMessage("SYSTEM", Name, string.Format(format, args), 0x00ff0000, ChatType.System);
+        }
+
+        public void SendGMMsg(string format, params object[] args)
+        {
+            SendMessage("SYSTEM", Name, string.Format(format, args), 0x00ffffff, ChatType.Center);
+        }
+
+        public void SendMessage(string from, string to, string message, uint color, ChatType type)
+        {
+            if (Native.timeGetTime() > lastTalk.AddMilliseconds(500))
+            {
+                Send(new TalkPacket(from, to, message, string.Empty, color, type));
+                lastTalk = Native.timeGetTime();
+            }
+        }
+
+        public void SendToFriends(byte[] buffer)
+        {
+            if (buffer == null || buffer.Length == 0) return;
+
+            if (_friends.Count > 50) return;
+
+            foreach (var friend in _friends)
+            {
+                if (friend != null)
+                {
+                    Player friendClient;
+                    Kernel.Clients.TryGetValue(friend.FriendId, out friendClient);
+
+                    if (friendClient != null)
+                    {
+                        friendClient.Send(buffer.UnsafeClone());
+                    }
+                }
+            }
+        }
+
+        #endregion  
+
+        public void SetLocation(int x, int y)
+        {
+            X = (ushort)x;
+            Y = (ushort)y;
+        }
+        public override byte Level
+        {
+            get { return _level; }
+            set { Database.ModifyCharacter(value, "Level", UID); _level = value; }
+        }
+        public override byte Stamina
+        {
+            get { return _stamina; }
+            set { _stamina = value; SetUpdate(UpdateType.Stamina, value, SynchroType.True); }//send update packet to client.     
+
+        }
+
+        public int BattlePower
+        {
+            get { return _battlePower; }
+        }
+
+        public override uint MaxHealth
+        {
+            get { return (uint)_maxLife; }
+        }
+        
+        public override ushort Mana
+        {
+            get { return _mana; }
+            set { if (value > MaxMana && FinishedLogin) value = MaxMana; _mana = value; SetUpdate(UpdateType.Mana, (ulong)_mana, SynchroType.True); }
+        }
+        
+        public uint QuizPoints
+        {
+            get { return _quizPoints; }
+            set { _quizPoints = value; SetUpdate(UpdateType.QuizPoints, value, SynchroType.True); }
+        }
+        public uint Mesh
+        {
+            get { return _mesh; }
+            set
+            {
+                _mesh = value; SetUpdate(UpdateType.Mesh, value, SynchroType.Broadcast);
+            }//send update mesh packet to screen!
+        }
+        public ushort Body
+        {
+            get { return _body; }
+            set
+            {
+                Database.ModifyCharacter(value, "Mesh", UID); _body = value; Mesh = (uint)(Transformation * 10000000 + Face * 10000 + value);
+            }
+        }
+        public ushort Face
+        {
+            get { return _face; }
+            set { Database.ModifyCharacter(value, "Avatar", UID); _face = value; Mesh = (uint)(Transformation * 10000000 + value * 10000 + Body); }
+        }
+        public ushort Transformation
+        {
+            get { return _transformation; }
+            set { _transformation = value; Mesh = (uint)(value * 10000000 + Face * 10000 + Body); }
+        }
+        public DateTime NextOnlineTGExp = DateTime.Now.AddMinutes(10);
+        public void LowerPK() { Kernel.RunWorldActivity(LowerPKCore); }
+        private void LowerPKCore()
+        {
+            try
+            {
+                if (!Client.Connected)
+                    return;
+                if (PkPoints > 0)
+                    PkPoints--;
+                DelayedActions.RemoveAction(DelayedActionType.LowerPKPt);
+                DelayedActions.AddAction(DelayedActionType.LowerPKPt, LowerPK, 300000);
+            }
+            catch { }
+        }
+        public void UpStam() { Kernel.RunWorldActivity(UpStamCore); }
+        private void UpStamCore()
+        {
+            try
+            {
+                if (!Client.Connected)
+                    return;
+                if (Alive && !ContainsFlag1(Effect1.Fly))
+                {
+                    byte toUp = 2;
+                    if (Action == ConquerAction.Sit || Action == ConquerAction.Lie)
+                        if (DateTime.Now > SitAt.AddMilliseconds(300))
+                            toUp = 11;
+                    Stamina = (byte)Math.Min(Stamina + toUp, MaxStamina);
+                    if (Vigor < MaxVigor && Equipment.Steed != null)
+                    {
+                        Vigor = Math.Min(MaxVigor, Vigor + 2 + Equipment.Steed.Plus);
+                        //Vigor = Math.Min(MaxVigor, Vigor + MaxVigor * 5 / 150); // this should be correct, if fang is correct        
+                        Send(Packet.SteedVigor.Create(Vigor));
+                    }
+                    if (DateTime.Now < BlessingEnds && DateTime.Now > NextOnlineTGExp && Level < 130 && !Away)
+                    {
+                        GainExpBall(40, true);
+                        NextOnlineTGExp = DateTime.Now.AddMinutes(10);
+                    }
+                }
+                DelayedActions.RemoveAction(DelayedActionType.UpStam);
+                DelayedActions.AddAction(DelayedActionType.UpStam, UpStam, 700);
+            }
+            catch { }
+        }
+        public void PeriodicSave() { Kernel.RunWorldActivity(PeriodicSaveCore); }
+        private void PeriodicSaveCore()
+        {try{
+            if (!Client.Connected)
+                return;
+            Save();
+            DelayedActions.RemoveAction(DelayedActionType.PediodicSave);
+            DelayedActions.AddAction(DelayedActionType.PediodicSave, PeriodicSave, 60000);
+        }
+        catch { }       
+        }
+        public void UpXP() { Kernel.RunWorldActivity(UpXPCore); }
+        private void UpXPCore()
+        {try{
+            if (!Client.Connected)
+                return;
+            if (Alive && !ContainsFlag1(Effect1.StartXp))
+            {
+                _xp = (byte)Math.Min(_xp + 1, 100);
+                if (_xp >= 100)
+                    AddEffect1(Effect1.StartXp, 20000);
+                else if (_xp % 10 == 0)
+                    XP = _xp;
+
+            }
+            DelayedActions.RemoveAction(DelayedActionType.UpXP);
+            DelayedActions.AddAction(DelayedActionType.UpXP, UpXP, 3000);
+        }
+        catch { }
+        }
+
+        public ushort HairStyle { get{return (ushort)(Hair % 100);} set { Hair = (ushort)(HairColor * 100 + value); } }
+        public ushort HairColor { get { return (ushort)(Hair / 100); } set { Hair = (ushort)(value * 100 + HairStyle); } }
+        public ushort Hair
+        {
+            get { return _hair;}
+            set { Send(Packet.UpdatePacket.Create(UID, UpdateType.Hair, value)); Database.ModifyCharacter(value, "Hair", UID); _hair = value; }
+        }       
+        public byte Direction
+        {
+            get { return _direction; }
+            set { _direction = value; }
+        }
+        public ConquerAction Action
+        {
+            get { return _action; }
+            set { _action = value; }
+        }
+        public byte Reborn
+        {
+            get { return _reborn; }
+            set { _reborn = value; }
+        }
+        //unknown ushort @ 93 (211 value in my source)
+        public bool Away
+        {
+            get { return _away; }
+            set { _away = value; }
+        }
+        public byte Profession
+        {
+            get { return _profession; }
+            set { _profession = value; SetUpdate(UpdateType.Job, value, SynchroType.True); }
+        }
+
+        public ProfessionSort ProfessionSort
+        {
+            get { return (ProfessionSort)(Profession / 10); }
+        }
+
+        public int ProfessionLevel
+        {
+            get { return Profession % 10; }
+        }
+        /// <summary>
+        /// Creates a new map using this clients uid.
+        /// </summary>
+        /// <param name="realID"></param>
+        /// <returns></returns>
+        public Map CreateDynamicMap(uint realID)
+        {
+            return new Map(UID, realID);
+        }
+        // wasnt sure where to put this... 
+        //Database probably? Handle the actual db side and local side at once
+        public bool GotoDynamicMap (ushort x, ushort y, uint map, Map dynamicmap)
+        {
+            if (Shop != null && Shop.Vending)
+                Shop.StopVending();
+            if(Kernel.DmapHandler.Maps.ContainsKey((int)map))
+                if (Kernel.DmapHandler.Maps[(int)map].Check(x, y))
+                {
+                    Send(new DataPacket
+                    {
+                        Id = UID,
+                        Data1 = map,
+                        Data2 = 0,
+                        Timestamp = Albetros.Core.SystemTime.Now,// (uint)Environment.TickCount, //(uint)Environment.TickCount, //Albetros.Core.SystemTime.Now,
+                        Action = DataAction.Teleport,
+                        Data3Low = x,
+                        Data3High = y,
+                        Data4 = 0,
+                        Data5 = 0,
+                    });
+                    Send(new DataPacket
+                    {
+                        Id = UID,
+                        Data1 = map,
+                        Data2 = 0,
+                        Timestamp = Albetros.Core.SystemTime.Now,//(uint)Environment.TickCount, //Albetros.Core.SystemTime.Now,
+                        Action = DataAction.ChangeMap,
+                        Data3Low = x,
+                        Data3High = y,
+                        Data4 = 0,
+                        Data5 = 0,
+                    });
+                    Map.Remove(this, true);
+                    DetachNativeMonsterTracking();
+                    if (UsesNative5987Game) _screenNpc.Clear();
+                    MapID = map;
+                    X = x;
+                    Y = y;
+                    Action = ConquerAction.None;
+                    Map = dynamicmap;
+                    Map.Insert(this);
+                    return true;
+                }
+            return false;
+        }
+        public bool ChangeMap (ushort x, ushort y, uint map)
+        { return ChangeMapCore(x, y, map, false); }
+
+        // Paid service publication must not repeat the committed position write.
+        private bool ChangeMapCore(ushort x, ushort y, uint map, bool positionCommitted)
+        {
+            if (StatusSet.ContainsKey(StatusType.ReviveProtection))
+                DetachStatus(StatusType.ReviveProtection);
+            if (Shop != null && Shop.Vending)
+                Shop.StopVending();
+            RemoveFlag1(Effect1.Riding);
+            AttackPacket = null;
+            if(Kernel.DmapHandler.Maps.ContainsKey((int)map))
+                if (Kernel.DmapHandler.Maps[(int)map].Check(x, y))
+                {
+                    if (!positionCommitted && Kernel.CQMAP.ContainsKey(map))
+                    {
+                        var toSend = Kernel.CQMAP[map];
+                        if (toSend.ContainsFlag(MapTypeFlags.RecordDisable))    //NEW map != save 
+                        {
+                            if (Kernel.CQMAP.ContainsKey(MapID) && !Kernel.CQMAP[MapID].ContainsFlag(MapTypeFlags.RecordDisable))//current map == save
+                            {
+                                Database.ModifyCharacter(MapID, "PreviousMap", this.UID);
+                                PreviousMap = MapID;
+                            }
+                        }
+                        else//new map == save
+                        {
+                            PreviousMap = map;
+                            Database.ModifyCharacter(map, "PreviousMap", this.UID);
+                        }
+                    }
+
+                    Send(new DataPacket
+                    {
+                        Id = UID,
+                        Data1 = map,
+                        Data2 = 0,
+                        Timestamp = Albetros.Core.SystemTime.Now,//(uint)Environment.TickCount, //(uint)Environment.TickCount, //Albetros.Core.SystemTime.Now,
+                        Action = DataAction.Teleport,
+                        Data3Low = x,
+                        Data3High = y,
+                        Data4 = 0,
+                        Data5 = 0,
+                    });
+                    Send(new DataPacket
+                    {
+                        Id = UID,
+                        Data1 = map,
+                        Data2 = 0,
+                        Timestamp = Albetros.Core.SystemTime.Now,//(uint)Environment.TickCount, //(uint)Environment.TickCount, //Albetros.Core.SystemTime.Now,
+                        Action = DataAction.ChangeMap,
+                        Data3Low = x,
+                        Data3High = y,
+                        Data4 = 0,
+                        Data5 = 0,
+                    });
+                    if (!Map.Remove(this, true) && positionCommitted) return false;
+                    DetachNativeMonsterTracking();
+                    if (UsesNative5987Game) _screenNpc.Clear();
+                    MapID = map;
+                    X = x;
+                    Y = y;
+                    Action = ConquerAction.None;
+                    if (!Kernel.Maps.ContainsKey(MapID))
+                        Kernel.Maps.Add(MapID, new Map(MapID, MapID));
+                    if (!Kernel.Maps[MapID].Insert(this) && positionCommitted) return false;
+                    if (Kernel.CQMAP.ContainsKey(Map.ID))
+                    {
+                        var toSend = Kernel.CQMAP[Map.ID];
+                        Send(Packet.MapInfoPacket.Create(toSend.MapID, toSend.DocID, toSend.Type));
+                    }
+                    return true;
+                }
+            return false;
+
+        }
+        public void Login()
+        {
+            uint admissionUid = UID;
+            if (!Kernel.SessionLifecycle.TryBeginAdmission(admissionUid, this)) { Client.Close(); return; }
+            try
+            {
+            if (Database.PullLogin(this))
+            {
+                if (!Kernel.SessionLifecycle.TryPublish(admissionUid, this)) { Client.Close(); return; }
+                Database.UpdateOnline();
+                if (this.Health < 1) this.Health = 1;
+                this.Send(PlayerInfoPacket.CreateForClient(this));
+                DataPacket mapEnter = new DataPacket(DataAction.EnterMap)
+                {
+                    Id = this.MapID,
+                    Data1 = this.MapID,
+                    Data3Low = this.X,
+                    Data3High = this.Y
+                };
+                this.Send(DateTimePacket.Create());
+                //this.Send(mapEnter);
+            }
+            else
+                Disconnect(false);
+            }
+            finally { Kernel.SessionLifecycle.EndAdmission(admissionUid, this); }
+        }
+        public bool Create(CreatePlayerPacket packet)
+        {
+            // assumes all error checking has passed
+
+            Name = packet.FirstName;
+            Body = packet.Model;
+            Face = (Body / 1000) % 2 == 0 ? (ushort) 201 : (ushort) 1;//add in randomized face? Makes people look more unique. Not important
+            var color = Kernel.RandomNext(3, 9);
+            var style = Kernel.RandomNext(30, 56);
+            Hair = (ushort) (color * 100 + style);
+
+            // TODO: real values <.<
+            string levString = "";
+            Profession = (byte)packet.Job;
+            Level = 5;
+            switch (ProfessionSort)
+            {
+                case ProfessionSort.Archer:
+                    levString = Calculations.Experience.ArcherStats[Level];
+                    break;
+                case ProfessionSort.InternTaoist:
+                    levString = Calculations.Experience.TaoistStats[Level];
+                    break;
+                case ProfessionSort.Warrior:
+                    levString = Calculations.Experience.WarriorStats[Level];
+                    break;
+                case ProfessionSort.Trojan:
+                    levString = Calculations.Experience.TrojanStats[Level];
+                    break;
+                case ProfessionSort.Ninja:
+                    levString = Calculations.Experience.NinjaStats[Level];
+                    break;
+                case ProfessionSort.Monk:
+                    levString = Calculations.Experience.MonkStats[Level];
+                    break;
+            }
+            string[] data = levString.Split(',');
+            try
+            {
+                Strength = ushort.Parse(data[0]);
+                Vitality = ushort.Parse(data[1]);
+                Agility = ushort.Parse(data[2]);
+                Spirit = ushort.Parse(data[3]);
+            }
+            catch { }
+
+            //Character.UID = packet.AccountId; // 
+
+            Recalculate();
+
+            return true;
+        }
+
+        #endregion
+    }
+}

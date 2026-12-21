@@ -1,0 +1,42 @@
+{
+  "Unit": "GATE2_NEGATIVE_GUARDS",
+  "Assertions": "8/8",
+  "Checks": [
+    {
+      "name": "Reject Conquer HashMismatch",
+      "pass": true
+    },
+    {
+      "name": "Reject expired/untrusted Chat and GameData until digest validation",
+      "pass": true
+    },
+    {
+      "name": "Reject expired/untrusted NdSafeDll and RoleView until digest validation",
+      "pass": true
+    },
+    {
+      "name": "DataThread lacks prohibited DIRECT imports",
+      "pass": true
+    },
+    {
+      "name": "Net contains owner-decision hook APIs",
+      "pass": true
+    },
+    {
+      "name": "Microsoft-signed SysWOW64 msvcp60 available",
+      "pass": true
+    },
+    {
+      "name": "MFC90 manifest references mfcm90 and cannot remove without replacement",
+      "pass": true
+    },
+    {
+      "name": "No static Conquer imports ndist or NDSound; dynamic use UNVERIFIED",
+      "pass": true
+    }
+  ],
+  "ClientTrustGate": "NO-GO",
+  "VerifyFiles": "NOT_PASSED",
+  "DynamicLoadDependencies": "UNVERIFIED",
+  "SourceAssetsChanged": false
+}

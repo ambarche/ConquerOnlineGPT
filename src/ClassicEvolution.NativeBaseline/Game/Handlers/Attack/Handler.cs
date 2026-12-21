@@ -1,0 +1,2439 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text;
+using Albetros.Core.Enum;
+using Albetros.Core.Util;
+using Albetros.Core.Space;
+using Albetros.Core;
+using Albetros.Game.Managers;
+
+namespace Albetros.Game
+{
+    // Review-only observational instrumentation. No production activation route.
+    internal static class CombatDiagnostic
+    {
+        internal const int MaxFrames = 32;
+        internal const int MaxEvents = 1024;
+        private const int StoppedBit = 1 << 30;
+        private const int LeaseMask = StoppedBit - 1;
+        private const int MaxLeases = 1024;
+
+        internal sealed class TraceEvent
+        {
+            internal readonly int Correlation;
+            internal readonly long Tick;
+            internal readonly string Stage, Reason;
+            internal readonly long A, B;
+            internal TraceEvent(int correlation, long tick, string stage, string reason, long a, long b)
+            { Correlation = correlation; Tick = tick; Stage = stage; Reason = reason; A = a; B = b; }
+        }
+        internal sealed class Run
+        {
+            internal readonly Player Actor;
+            internal readonly long Deadline;
+            internal readonly TraceEvent[] Events = new TraceEvent[MaxEvents];
+            // One atomic word: closed admission bit + outstanding admission/scope leases.
+            internal int State;
+            internal int Frames, Written, Dropped, Skipped;
+            internal int InFlight { get { return System.Threading.Volatile.Read(ref State) & LeaseMask; } }
+            internal Run(Player actor)
+            {
+                Actor = actor;
+                Deadline = System.Diagnostics.Stopwatch.GetTimestamp() +
+                    60L * System.Diagnostics.Stopwatch.Frequency;
+            }
+        }
+        internal sealed class Scope
+        {
+            internal readonly Run Owner;
+            internal readonly int Correlation;
+            internal readonly Scope Previous;
+            internal readonly System.Threading.Thread OwnerThread;
+            internal bool Closed, HasHeader;
+            internal Scope(Run owner, int correlation, Scope previous)
+            {
+                Owner = owner; Correlation = correlation; Previous = previous;
+                OwnerThread = System.Threading.Thread.CurrentThread;
+            }
+        }
+        private static Run active;
+        [ThreadStatic] private static Scope current;
+
+        private static bool IsStopped(Run run)
+        { return (System.Threading.Volatile.Read(ref run.State) & StoppedBit) != 0; }
+
+        private static bool IsDrained(Run run)
+        { return System.Threading.Volatile.Read(ref run.State) == StoppedBit; }
+
+        // No locks, sleeps or waits in these diagnostic hooks. CAS loops are lock-free, not wait-free.
+        private static bool Acquire(Run run)
+        {
+            for (;;)
+            {
+                int state = System.Threading.Volatile.Read(ref run.State);
+                if ((state & StoppedBit) != 0 || (state & LeaseMask) >= MaxLeases) return false;
+                if (System.Threading.Interlocked.CompareExchange(ref run.State, state + 1, state) == state)
+                    return true;
+            }
+        }
+        private static void Release(Run run)
+        {
+            // Exactly one release for each acquired lease. Stop preserves the lease bits.
+            if (System.Threading.Interlocked.Decrement(ref run.State) == StoppedBit)
+                RetireIfDrained(run);
+        }
+        private static void RetireIfDrained(Run run)
+        {
+            if (IsDrained(run)) System.Threading.Interlocked.CompareExchange(ref active, null, run);
+        }
+        private static int Reserve(ref int counter, int cap)
+        {
+            for (;;)
+            {
+                int before = System.Threading.Volatile.Read(ref counter);
+                if (before >= cap) return -1;
+                if (System.Threading.Interlocked.CompareExchange(ref counter, before + 1, before) == before)
+                    return before;
+            }
+        }
+        private static void CountLoss(ref int counter)
+        { Reserve(ref counter, Int32.MaxValue); }
+
+        // Deliberately no production call sites. A stopped run remains reserved until drained.
+        internal static Run Arm(Player actor)
+        {
+            if (actor == null || !actor.UsesNative5987Game) return null;
+            var previous = System.Threading.Volatile.Read(ref active);
+            if (previous != null && !IsDrained(previous)) return null;
+            var run = new Run(actor);
+            return Object.ReferenceEquals(System.Threading.Interlocked.CompareExchange(ref active, run, previous), previous)
+                ? run : null;
+        }
+        internal static void Stop(Run run)
+        {
+            if (run == null) return;
+            for (;;)
+            {
+                int state = System.Threading.Volatile.Read(ref run.State);
+                if ((state & StoppedBit) != 0 ||
+                    System.Threading.Interlocked.CompareExchange(ref run.State, state | StoppedBit, state) == state)
+                { RetireIfDrained(run); return; }
+            }
+        }
+        // No new leases or publications can follow a stopped-and-drained state.
+        // The control caller may poll; never wait on a game thread.
+        internal static TraceEvent[] Snapshot(Run run)
+        {
+            if (run == null || !IsDrained(run)) return null;
+            var result = new List<TraceEvent>();
+            int count = System.Threading.Volatile.Read(ref run.Written);
+            for (int i = 0; i < count; i++)
+            {
+                var entry = System.Threading.Volatile.Read(ref run.Events[i]);
+                if (entry != null) result.Add(entry);
+            }
+            return result.ToArray();
+        }
+        internal static Scope Begin(Player actor, byte[] frame)
+        {
+            Run run = null;
+            bool lease = false;
+            try
+            {
+                if (current != null)
+                {
+                    var suspended = new Scope(null, 0, current);
+                    current = suspended;
+                    return suspended;
+                }
+                run = System.Threading.Volatile.Read(ref active);
+                if (run == null || !Object.ReferenceEquals(run.Actor, actor) ||
+                    System.Diagnostics.Stopwatch.GetTimestamp() >= run.Deadline || !IsInteract(frame))
+                    return null;
+                if (!Acquire(run)) return null;
+                lease = true;
+                long tick = System.Diagnostics.Stopwatch.GetTimestamp();
+                if (IsStopped(run) || tick >= run.Deadline) return null;
+                int slot = Reserve(ref run.Frames, MaxFrames);
+                if (slot < 0) { CountLoss(ref run.Skipped); return null; }
+                var scope = new Scope(run, slot + 1, null);
+                scope.HasHeader = Publish(run, scope.Correlation, tick, "RX", "header_observed",
+                    BitConverter.ToUInt16(frame, 0), frame.Length);
+                current = scope;
+                lease = false; // ownership transferred to scope
+                return scope;
+            }
+            catch
+            {
+                if (lease) CountLoss(ref run.Skipped);
+                return null;
+            }
+            finally { if (lease) Release(run); }
+        }
+        internal static void End(Scope scope)
+        {
+            // Invalid closure must not mutate either thread's scope or the run counter.
+            if (scope == null || !Object.ReferenceEquals(scope.OwnerThread, System.Threading.Thread.CurrentThread) ||
+                !Object.ReferenceEquals(current, scope) || scope.Closed) return;
+            scope.Closed = true;
+            current = scope.Previous;
+            if (scope.Owner != null) Release(scope.Owner);
+        }
+        private static bool IsInteract(byte[] frame)
+        {
+            // Existing common header only. No Native5987 payload fields decoded.
+            return frame != null && frame.Length >= 4 && BitConverter.ToUInt16(frame, 2) == 1022;
+        }
+        // Caller holds a scope/admission lease. Pre-stop observations may finish publishing
+        // while draining, but never after Snapshot becomes available.
+        private static bool Publish(Run run, int correlation, long tick, string stage, string reason, long a, long b)
+        {
+            try
+            {
+                if (System.Threading.Volatile.Read(ref run.Written) >= MaxEvents)
+                { CountLoss(ref run.Dropped); return false; }
+                var entry = new TraceEvent(correlation, tick, stage, reason, a, b);
+                int slot = Reserve(ref run.Written, MaxEvents);
+                if (slot < 0) { CountLoss(ref run.Dropped); return false; }
+                System.Threading.Volatile.Write(ref run.Events[slot], entry);
+                return true;
+            }
+            catch { CountLoss(ref run.Dropped); return false; }
+        }
+        internal static void Mark(string stage, string reason, long a = 0, long b = 0)
+        {
+            try
+            {
+                var scope = current;
+                if (scope == null || scope.Owner == null || scope.Closed) return;
+                var run = scope.Owner;
+                long tick = System.Diagnostics.Stopwatch.GetTimestamp();
+                if (IsStopped(run) || tick >= run.Deadline) return;
+                // If the initial RX event was lost, do not publish an orphan correlation.
+                if (!scope.HasHeader) { CountLoss(ref run.Dropped); return; }
+                Publish(run, scope.Correlation, tick, stage, reason, a, b);
+            }
+            catch { } // Telemetry must never change a gameplay outcome.
+        }
+        internal static void Fault(string stage, Exception error)
+        {
+            try { if (current != null) Mark(stage, "exception:" + error.GetType().Name); }
+            catch { }
+        }
+        internal static void Health(Entity actor, Entity target, string reason, uint damage)
+        {
+            try
+            {
+                if (current != null && current.Owner != null && Object.ReferenceEquals(current.Owner.Actor, actor) && target is Monster)
+                    Mark("APPLY", reason, target.Health, damage);
+            }
+            catch { }
+        }
+        internal static void Wire(Player recipient, byte[] frame, string reason, int sent = -1)
+        {
+            try
+            {
+                if (current != null && current.Owner != null && Object.ReferenceEquals(current.Owner.Actor, recipient) && IsInteract(frame))
+                    Mark("TX", reason, frame.Length, sent);
+            }
+            catch { }
+        }
+    }
+
+    public static class AttackProcessor
+    {
+        #region Process Packet
+        public static void ProcessAttackPacket(Packet.InteractPacket packet, Entity user)
+        {
+            try
+            {
+                if (user is Player)
+                {     
+                    if (user.ContainsFlag2(Effect2.CaryingFlag))
+                    { CombatDiagnostic.Mark("VALIDATE", "carrying_flag"); return; }
+                    Player role = user as Player;
+                    if (role.NextAttack > DateTime.Now)
+                    {
+                        CombatDiagnostic.Mark("VALIDATE", "cooldown_queued");
+                        role.AttackPacket = packet;
+                        return;
+                    }    
+                    if (role.Event != null)
+                    {
+                        switch (role.Tournament)
+                        {
+                            case TournamentType.FreezeTourny:
+                            case TournamentType.Infection:
+                                if (packet.Action != InteractAction.MagicAttack)//skill only. 
+                                    { CombatDiagnostic.Mark("VALIDATE", "tournament_skill_only"); return; }
+                                //Only linear
+                                if (!Kernel.LineSkills.Contains(packet.MagicType))
+                                {
+                                    user.Send(new Packet.TalkPacket("Only linear skills such as fb/ss are allowed in this tournament!"));
+                                    CombatDiagnostic.Mark("VALIDATE", "tournament_line_skill_required");
+                                    return;
+                                }
+                                break;
+                        }
+                    }
+                    //No attacking before arena match starts
+                    if (role.QualifierMatch != null && DateTime.Now < role.QualifierMatch.StartedAt.AddSeconds(11))
+                        { CombatDiagnostic.Mark("VALIDATE", "arena_not_started"); return; }
+                    if(role.Tournament == TournamentType.SkillTournament)
+                        if (packet.MagicType == 1045 || packet.MagicType == 1046 || packet.MagicType == 11005 || packet.MagicType == 11000)
+                            { CombatDiagnostic.Mark("VALIDATE", "skill_tournament_restriction"); return; }
+                }
+                switch (packet.Action)
+                {
+                    case InteractAction.Attack:
+                        CombatDiagnostic.Mark("DECODE", "legacy_melee_branch_unverified");
+                        ProcessMeleeAttack(packet, user);
+                        break;
+                    case InteractAction.MagicAttack:                       
+                        CombatDiagnostic.Mark("DECODE", "legacy_magic_branch_out_of_scope");
+                        ProcessMagicAttack(packet, user);
+                        break;
+                    case InteractAction.Shoot:
+                        CombatDiagnostic.Mark("DECODE", "legacy_archer_branch_out_of_scope");
+                        ProcessArcherAttack(packet, user);
+                        break;
+                }
+            }
+            catch { CombatDiagnostic.Mark("VALIDATE", "existing_catch"); }
+        }
+        #endregion        
+        #region Process Magic
+        public static void ProcessMagicAttack(Packet.InteractPacket packet, Entity user)
+        {
+            try
+            {
+                uint nextSpellDelay = 750;
+                //We set up the total targets BEFORE continuing. This lets us simply assign targets within the spell handler and execute them all at the end.
+                //Makes it far easier to handle things such as exp right at the end. Saves us some legwork of re-writing code.
+                ThreadSafeList<Targ> SpellTargets = new ThreadSafeList<Targ>();
+
+                Entity Target = user;
+                if (packet.TargetId != 0)
+                    //Target = user.Map.Search(packet.TargetId) as Entity;
+                    Target = user.Map.Search<Entity>(packet.TargetId);
+                if (Target == null)
+                {
+                    if (user is Player)
+                        (user as Player).AttackPacket = null;
+                    return;
+                }
+
+                SpellInformation spell = null;
+                ushort spellID = packet.MagicType;
+                if (packet.MagicType >= 3090 && packet.MagicType <= 3306)
+                    spellID = 3090;
+                if (spellID == 7001 && user.ContainsFlag1(Core.Enum.Effect1.Riding))
+                {
+                    user.RemoveFlag1(Core.Enum.Effect1.Riding);
+                    return;
+                }
+                if (spellID == 6012)
+                { spell = SpellTable.SpellInformations[6010][0]; packet.PositionX = user.X; packet.PositionY = user.Y; }
+                else
+                {
+                    byte choselevel = 0;
+                    if (spellID == packet.MagicType)
+                        choselevel = (byte)user.Skills[spellID].Level;
+                    if (SpellTable.SpellInformations[spellID] != null && !SpellTable.SpellInformations[spellID].ContainsKey(choselevel))
+                        choselevel = (byte)(SpellTable.SpellInformations[spellID].Count - 1);
+                    spell = SpellTable.SpellInformations[spellID][choselevel];
+                }
+                if (spell == null)
+                {
+                    if (user is Player)
+                        (user as Player).AttackPacket = null;
+                    return;
+                }
+                if (Calculations.Movement.GetDistance(user.X, user.Y, packet.PositionX, packet.PositionY) > spell.Distance)
+                {
+                    if (user is Player)
+                        (user as Player).AttackPacket = null;
+                    return;
+                }
+
+                Packet.UseSpell ToSend = new Packet.UseSpell
+                {
+                    AttackerID = user.UID,
+                    SpellID = spell.ID,
+                    SpellLevel = spell.Level,
+                    TargetX = packet.PositionX,
+                    TargetY = packet.PositionY,
+                };
+                if (Target != user)
+                {
+                    ToSend.TargetX = Target.X;
+                    ToSend.TargetY = Target.Y;
+                }
+                switch (spellID)
+                {
+                    #region Single Magic
+                    case 10310:
+                    case 1000:
+                    case 1001:
+                    case 1002:
+                    case 1150:
+                    case 1160:
+                    case 1180:
+                        {
+                            if (!ValidTarget(user, Target))
+                            {
+                                if (user is Player)
+                                    (user as Player).AttackPacket = null;
+                                break;
+                            }
+                            if (!Calculations.Damage.CanUseSkill(spell, user))
+                                return;
+                            Calculations.Damage.TakeCost(spell, user);
+                            int dmg = Calculations.Damage.MagicDamage(spell, user, Target);
+
+                            Targ T = new Targ(Target, dmg);
+
+                            if (Calculations.Damage.PercentSuccess(user.Penetration / 100))
+                            {
+                                T.Dmg = (int)(T.Dmg * (user.Penetration / 100 + 1));
+                                T.ActivationType = 2;
+                            }
+                            if (spellID > 999 && spellID < 1003 && user is Player)
+                            {
+                                (user as Player).AttackPacket = packet;
+                                (user as Player).NextAttack = DateTime.Now.AddMilliseconds(1100);
+                            }
+                            SpellTargets.Add(T);
+                            break;
+                        }
+                    #endregion
+                    #region Restore (verified 5517 self-target row)
+                    case 1105:
+                        {
+                            var restoreUser = user as Player;
+                            if (restoreUser == null || !spell.RestoreFullHealth ||
+                                !Object.ReferenceEquals(Target, user) || !restoreUser.FinishedLogin ||
+                                !restoreUser.CanAcceptSessionInput() || !restoreUser.Alive ||
+                                !restoreUser.Skills.ContainsKey(spellID) ||
+                                !restoreUser.ContainsFlag1(Effect1.StartXp))
+                                return;
+                            uint maximum = restoreUser.MaxHealth;
+                            uint amount = spell.RestoreAmount(restoreUser.Health, maximum);
+                            if (amount == 0 || !Calculations.Damage.CanUseSkill(spell, restoreUser) ||
+                                !Calculations.Damage.TakeCost(spell, restoreUser))
+                                return;
+                            restoreUser.RemoveFlag1(Effect1.StartXp);
+                            restoreUser.XP = 0;
+                            restoreUser.Health = maximum;
+                            nextSpellDelay = 1200;
+                            ToSend.AddTarget(restoreUser.UID, amount, true);
+                            break;
+                        }
+                    #endregion
+                    #region Self Heals
+                    case 1190:
+                    case 1195:
+                    case 7016:
+                        {
+                            nextSpellDelay = 1200;
+                            if (!Calculations.Damage.CanUseSkill(spell, user))
+                                return;
+                            Calculations.Damage.TakeCost(spell, user);
+                            uint dmg = spell.Power;
+                            if (spell.ID == 1190 || spell.ID == 7016)
+                                user.Health += (ushort)dmg;
+                            else
+                                user.Mana += (ushort)dmg;
+                            ToSend.AddTarget(user.UID, dmg, true);
+                            if (user is Player)
+                            {
+                                var role = user as Player;
+                                role.SkillExp(spellID, dmg);
+                            }
+                            break;
+                        }
+                    #endregion
+                    #region Multi Heal
+                    case 1005:
+                    case 1055:
+                    case 1170:
+                    case 1175:
+                        {
+                            uint dmg = spell.Power;
+                            if (Target != null && Target.Alive)
+                            {
+                                ToSend.AddTarget(Target.UID, dmg);
+                                Target.Health += (ushort)dmg;
+                                if (user is Player)
+                                {
+                                    var role = user as Player;
+                                    role.SkillExp(spellID, dmg);
+                                }
+                            }
+                            else if (user.Alive)
+                            {
+                                ToSend.AddTarget(user.UID, dmg);
+                                user.Health += (ushort)dmg;
+                            }
+                            if (spell.Multi)
+                            {
+                                if (Target.UID != user.UID && user.Alive)
+                                {
+                                    user.Health += (ushort)dmg;
+                                    ToSend.AddTarget(user.UID, dmg);
+                                }
+                                //heal team!
+                            }
+                            break;
+                        }
+                    #endregion
+                    #region Revive/Pray
+                    case 1050:
+                    case 1100:
+                        {
+                            if (Target == null)
+                                break;
+                            if (Target is Player)
+                            {
+                                if (!Target.Alive)
+                                {
+                                    if (!Calculations.Damage.CanUseSkill(spell, user))
+                                        return;
+                                    Calculations.Damage.TakeCost(spell, user);
+                                    (Target as Player).Transformation = 0;
+
+                                    (Target as Player).AttachStatus(StatusType.ReviveProtection, 0, 5);
+                                    Target.Health = Target.MaxHealth;
+                                    Target.RemoveFlag1(Core.Enum.Effect1.Dead);
+                                    Target.RemoveFlag1(Core.Enum.Effect1.Ghost);
+                                    ToSend.AddTarget(Target.UID, 0, true);
+
+                                }
+                            }
+                            break;
+                        }
+                    #endregion
+                    #region Line
+                    case 1045:
+                    case 1046:
+                    case 1260:
+                    case 11005:
+                    case 11000:
+                    case 10381:
+                    case 30014:
+                        {
+                            if (spellID == 1260 && Target != user && Calculations.Movement.Distance(user, Target) <= 2)
+                            {
+                                packet.PositionX = Target.X;
+                                packet.PositionY = Target.Y;
+                            }
+                            if (user.Map.ID != 1039)
+                                nextSpellDelay = 300;
+                            if (!Calculations.Damage.CanUseSkill(spell, user))
+                                return;
+                            Calculations.Damage.TakeCost(spell, user);
+                            Calculations.Attack.Targeting.InLineAlgorithm ila = new Calculations.Attack.Targeting.InLineAlgorithm(user.X, packet.PositionX, user.Y, packet.PositionY, (byte)spell.Range, Calculations.Attack.Targeting.InLineAlgorithm.Algorithm.DDA);
+                            IEnumerable<ILocatableObject> posTargets = user.Map.QueryScreen(user);
+                            var possibleTargets =
+             from I in posTargets
+             where (I is Entity && ((Entity)I).Health > 0)
+             select I;
+                            if (possibleTargets.Count() > 0)
+                                foreach (Entity _obj in possibleTargets)
+                                {
+                                    if (!ila.InLine(_obj.X, _obj.Y))
+                                        continue;
+                                    if (ValidTarget(user, _obj))
+                                    {
+                                        int dmg = Calculations.Damage.MeleeDamage(user, _obj, spell);
+                                        Targ T = new Targ(_obj, dmg);
+                                        if (Calculations.Damage.PercentSuccess(user.CriticalChance))
+                                        {
+                                            T.Dmg = (int)(T.Dmg * 1.5);
+                                            T.ActivationType = 4;
+                                        }
+                                        if (packet.PositionX == _obj.X && packet.PositionY == _obj.Y && user is Player)
+                                        {
+                                            var p = user as Player;
+                                            var tm = Native.timeGetTime() - _obj.LastJump;
+                                            if (tm <250) 
+                                             Kernel.SendToServer(new Packet.TalkPacket(ChatType.Center, p.Name +" possibly aimbotting! Unlikely hit within "+ tm+" ms!"));
+                                            if (tm < 50)
+                                            {
+
+                                                Kernel.SendToServer(new Packet.TalkPacket(ChatType.Center, p.Name + " Kicked for aimbotting!"));
+                                                p.Disconnect(false);
+                                                return;
+                                            }
+                                        }
+                                        SpellTargets.Add(T);
+                                    }
+                                }
+
+                            break;
+                        }
+                    #endregion
+                    #region Circle
+                    case 1010://lightning tao
+                    case 1120://fc
+                    case 1125://volc
+                    case 3090://pervade
+                    case 5001://speed
+                    case 8030://arrows
+                    case 7013://flame shower
+                    case 30011://small ice circle
+                    case 30012://large ice circle
+                    case 10360:
+                    case 10361:
+                    case 10392:
+                    case 10308:
+                        {
+                            nextSpellDelay = 2800;
+                            if (!Calculations.Damage.CanUseSkill(spell, user))
+                                return;
+                            Calculations.Damage.TakeCost(spell, user);
+                            IEnumerable<ILocatableObject> posTargets = user.Map.QueryScreen(user);
+                            var possibleTargets =
+                                     from I in posTargets
+                                     where (I is Entity && ((Entity)I).Alive && Calculations.Movement.GetDistance(user.X, user.Y, (ushort)I.Location.X, (ushort)I.Location.Y) < spell.Range)
+                                     select I;
+                            if (possibleTargets.Count() < 1)
+                                break;
+                            foreach (Entity role in possibleTargets)
+                            {
+                                if (role == null)
+                                    continue;
+                                if (!ValidTarget(user, role))
+                                    continue;
+                                if(role.UID == user.UID)
+                                continue;
+
+                                int dmg = 0; 
+                                Targ T = new Targ(role, dmg);
+                                if (spell.ID == 8030 || spell.ID == 10308 || spell.ID == 7013 || spell.ID > 10360)
+                                {
+                                    T.Dmg = Calculations.Damage.ArcherDamage(spell, user, role); if (Calculations.Damage.PercentSuccess(user.CriticalChance))
+                                    {
+                                        T.Dmg = (int)(T.Dmg * 1.5);
+                                        T.ActivationType = 4;
+                                    }
+                                }
+                                else
+                                {
+                                    T.ActivationType = 0;
+                                    T.Dmg = Calculations.Damage.MagicDamage(spell, user, role);
+                                    if (Calculations.Damage.PercentSuccess(user.Penetration / 100))
+                                    {
+                                        T.Dmg = (int)(T.Dmg * (user.Penetration / 100 + 1));
+                                        T.ActivationType = 2;
+                                    }
+                                }
+                                SpellTargets.Add(T);
+                            }
+                            break;
+                        }
+                    #endregion;
+                    #region Buffs
+                    case 1075://invis
+                        {
+                            if (!Calculations.Damage.CanUseSkill(spell, user))
+                                return;
+                            Calculations.Damage.TakeCost(spell, user);
+                            Entity.AttachStatus(Target, StatusType.Hidden, spell.Power % 1000, spell.Duration);  
+                            Target.AddEffect1(Core.Enum.Effect1.PartiallyInvisible, spell.Duration * 1000, true);
+                            ToSend.AddTarget(Target.UID, 0, true);
+                            break;
+                        }
+                    case 1085://Accuracy
+                        {
+                            if (!Calculations.Damage.CanUseSkill(spell, user))
+                                return;
+                            Calculations.Damage.TakeCost(spell, user);
+                            Entity.AttachStatus(Target, StatusType.Hitrate, spell.Power % 1000, spell.Duration);  
+                            Target.AddEffect1(Core.Enum.Effect1.StarOfAccuracy, spell.Duration * 1000, true);
+                            ToSend.AddTarget(Target.UID, 0, true);
+                            break;
+                        }
+                    case 1090://magic Shield
+                        {
+                            if (!Calculations.Damage.CanUseSkill(spell, user))
+                                return;
+                            Calculations.Damage.TakeCost(spell, user);
+                            Entity.AttachStatus(Target, StatusType.Defense1, spell.Power % 1000, spell.Duration);  
+                            Target.AddEffect1(Core.Enum.Effect1.Shield, spell.Duration * 1000, true);
+                            ToSend.AddTarget(Target.UID, 0, true);
+                            break;
+                        }
+                    case 1095://stigma
+                        {
+                            if (!Calculations.Damage.CanUseSkill(spell, user))
+                                return;
+                            Calculations.Damage.TakeCost(spell, user);
+                            Entity.AttachStatus(Target, StatusType.Attack, spell.Power % 1000, spell.Duration);                            
+                            Target.AddEffect1(Core.Enum.Effect1.Stig, spell.Duration * 1000, true);
+                            ToSend.AddTarget(Target.UID, 0, true);
+                            break;
+                        }
+                    case 30000://azure shield
+                        {
+                            if (!Calculations.Damage.CanUseSkill(spell, user))
+                                return;
+                            Calculations.Damage.TakeCost(spell, user);
+                            Target.AddEffect2(Core.Enum.Effect2.AzureShield, 60000, true);
+                            ToSend.AddTarget(Target.UID, 0, true);
+                            break;
+                        }
+                    case 10395://tyrant aura
+                        {
+                            if (!Calculations.Damage.CanUseSkill(spell, user))
+                                return;
+                            Calculations.Damage.TakeCost(spell, user);
+
+                            if (user is Player)
+                            {
+                                var role = user as Player;
+                                if (role.Team != null)
+                                {
+                                    foreach (Player p in role.Team.Members)
+                                    {
+                                        if (Calculations.Movement.Distance(user, p) > 18)
+                                            continue;
+                                        p.AttachStatus(StatusType.TyrantAura, spell.Power % 1000, spell.Duration);
+                                        p.AddEffect2(Core.Enum.Effect2.TyrantAura, spell.Duration * 1000);
+                                        ToSend.AddTarget(p.UID, 0, true);
+                                    }
+                                    if (Calculations.Movement.Distance(user, role.Team.Leader) < 18)
+                                    {
+                                        role.Team.Leader.AttachStatus(StatusType.TyrantAura, spell.Power % 1000, spell.Duration);
+                                        role.Team.Leader.AddEffect2(Core.Enum.Effect2.TyrantAura, spell.Duration * 1000);
+                                        ToSend.AddTarget(role.Team.Leader.UID, 0, true);
+                                    }
+                                }
+                            }
+                            else
+                            {
+                                Entity.AttachStatus(Target, StatusType.TyrantAura, spell.Power % 1000, spell.Duration);
+                                Target.AddEffect2(Core.Enum.Effect2.TyrantAura, spell.Duration * 1000, true);
+                                ToSend.AddTarget(Target.UID, 0, true);
+                            }
+                            
+                            break;
+                        }
+                    case 10410://fend aura
+                        {
+                            if (!Calculations.Damage.CanUseSkill(spell, user))
+                                return;                           
+                            Calculations.Damage.TakeCost(spell, user);
+                            if (user is Player)
+                            {
+                                var role = user as Player;
+                                if (role.Team != null)
+                                {
+                                    foreach (Player p in role.Team.Members)
+                                    {
+                                        if (Calculations.Movement.Distance(user, p) > 18)
+                                            continue;
+                                        p.AttachStatus(StatusType.FendAura, spell.Power % 1000, spell.Duration);
+                                        p.AddEffect2(Core.Enum.Effect2.FendAura, spell.Duration * 1000);
+                                        ToSend.AddTarget(p.UID, 0, true);
+                                    }
+                                    if (Calculations.Movement.Distance(user, role.Team.Leader) < 18)
+                                    {
+                                        role.Team.Leader.AttachStatus(StatusType.FendAura, spell.Power % 1000, spell.Duration);
+                                        role.Team.Leader.AddEffect2(Core.Enum.Effect2.FendAura, spell.Duration * 1000);
+                                        ToSend.AddTarget(role.Team.Leader.UID, 0, true);
+                                    }
+                                }
+                            }
+                            else
+                            {
+                                Entity.AttachStatus(Target, StatusType.FendAura, spell.Power % 1000, spell.Duration);
+                                Target.AddEffect2(Core.Enum.Effect2.FendAura, spell.Duration * 1000, true);
+                                ToSend.AddTarget(Target.UID, 0, true);
+                            }                            
+                            break;
+                        }
+                    case 10420://metal
+                        {
+                            if (!Calculations.Damage.CanUseSkill(spell, user))
+                                return;
+                            Entity.AttachStatus(Target, StatusType.MetalAura, spell.Power % 1000, spell.Duration);  
+                            Calculations.Damage.TakeCost(spell, user);
+                            Target.AddEffect2(Core.Enum.Effect2.MetalAura, spell.Duration * 1000, true);
+                            ToSend.AddTarget(Target.UID, 0, true);
+                            break;
+                        }
+                    case 10421://wood
+                        {
+                            if (!Calculations.Damage.CanUseSkill(spell, user))
+                                return;
+                            Entity.AttachStatus(Target, StatusType.WoodAura, spell.Power % 1000, spell.Duration);  
+                            Calculations.Damage.TakeCost(spell, user);
+                            Target.AddEffect2(Core.Enum.Effect2.WoodAura, spell.Duration * 1000, true);
+                            ToSend.AddTarget(Target.UID, 0, true);
+                            break;
+                        }
+                    case 10422://water
+                        {
+                            if (!Calculations.Damage.CanUseSkill(spell, user))
+                                return;
+                            Entity.AttachStatus(Target, StatusType.WaterAura, spell.Power % 1000, spell.Duration);  
+                            Calculations.Damage.TakeCost(spell, user);
+                            Target.AddEffect2(Core.Enum.Effect2.WaterAura, spell.Duration * 1000, true);
+                            ToSend.AddTarget(Target.UID, 0, true);
+                            break;
+                        }
+                    case 10423://fire
+                        {
+                            if (!Calculations.Damage.CanUseSkill(spell, user))
+                                return;
+                            Entity.AttachStatus(Target, StatusType.FireAura, spell.Power % 1000, spell.Duration);  
+                            Calculations.Damage.TakeCost(spell, user);
+                            Target.AddEffect2(Core.Enum.Effect2.FireAura, spell.Duration * 1000, true);
+                            ToSend.AddTarget(Target.UID, 0, true);
+                            break;
+                        }
+                    case 10424://earth
+                        {
+                            if (!Calculations.Damage.CanUseSkill(spell, user))
+                                return;
+                            Entity.AttachStatus(Target, StatusType.EarthAura, spell.Power % 1000, spell.Duration); 
+                            Calculations.Damage.TakeCost(spell, user);
+                            Target.AddEffect2(Core.Enum.Effect2.EarthAura, spell.Duration * 1000, true);
+                            ToSend.AddTarget(Target.UID, 0, true);
+                            break;
+                        }
+                    case 10470://shield block 
+                        {
+                            if (!Calculations.Damage.CanUseSkill(spell, user))
+                                return;
+                            Calculations.Damage.TakeCost(spell, user);
+                            ToSend.AddTarget(Target.UID, 0, true);
+                            break;
+                        }
+                    case 10425://tranqulity
+                        {
+                            if (!Calculations.Damage.CanUseSkill(spell, user))
+                                return;
+                            Calculations.Damage.TakeCost(spell, user);
+                            Target.RemoveFlag1(Core.Enum.Effect1.Poisoned);
+                            Target.RemoveFlag2(Core.Enum.Effect2.Shackled);
+                            Target.RemoveFlag1(Core.Enum.Effect1.NoPotion);
+                            ToSend.AddTarget(Target.UID, 1, true);
+                            break;
+                        }
+                    case 10405://shackle
+                        {
+                            if (!Calculations.Damage.CanUseSkill(spell, user))
+                                return;
+                            Calculations.Damage.TakeCost(spell, user);
+                            if (Target != user)
+                            {
+                                if (Kernel.RandomNext(1, 100) > 50)
+                                {
+                                    ToSend.AddTarget(Target.UID, 1, true);
+                                    Target.AddEffect2(Core.Enum.Effect2.Shackled, spell.Power * 1000, true);
+                                }
+                                else
+                                    ToSend.AddTarget(Target.UID, 0, false);
+                            }
+                            break;
+                        }
+                    #endregion
+                    #region Fly
+                    case 8002:
+                        {
+                            if (Kernel.CQMAP.ContainsKey(user.MapID))
+                            {
+                                if (Kernel.CQMAP[user.MapID].ContainsFlag(MapTypeFlags.WingDisable))
+                                    return;
+                            }
+                            if (user.MapID == 2060)
+                                return;
+                            if (!user.ContainsFlag1(Effect1.StartXp))
+                                break;
+                            user.RemoveFlag1(Core.Enum.Effect1.StartXp);
+                            (user as Player).XP = 0;
+                            user.AddEffect1(Core.Enum.Effect1.Fly, 40000);
+                            ToSend.AddTarget(user.UID, 0);
+                            break;
+                        }
+                    case 8003:
+                        {
+                            if (user.MapID == 2060)
+                                return;
+                            if (Kernel.CQMAP.ContainsKey(user.MapID))
+                            {
+                                if (Kernel.CQMAP[user.MapID].ContainsFlag(MapTypeFlags.WingDisable))
+                                    return;
+                            }
+                            if (!Calculations.Damage.CanUseSkill(spell, user))
+                                return;
+                            Calculations.Damage.TakeCost(spell, user);
+                            user.AddEffect1(Effect1.Fly, 40000, true);
+                            ToSend.AddTarget(user.UID, 0);
+                            break;
+                        }
+                    #endregion
+                    #region Ninja
+                    case 6000:
+                        {
+                            if (Calculations.Movement.GetDistance(user.X, user.Y, Target.X, Target.Y) > spell.Distance)
+                                return;
+                            if (Target.ContainsFlag1(Effect1.Fly))
+                                return;
+                            if (!Calculations.Damage.CanUseSkill(spell, user))
+                                return;
+                            Calculations.Damage.TakeCost(spell, user);                          
+                            if (!ValidTarget(user, Target))
+                                return;
+                            int dmg = Calculations.Damage.MeleeDamage(user, Target, spell);
+                            Targ T = new Targ(Target, dmg);
+                            if (Calculations.Damage.PercentSuccess(user.CriticalChance))
+                            {
+                                T.Dmg = (int)(T.Dmg * 1.5);
+                                T.ActivationType = 4;
+                            }
+                            SpellTargets.Add(T);
+                            break;
+                        }
+                    case 6002:
+                        {
+                            if (!Calculations.Damage.CanUseSkill(spell, user))
+                                return;
+                            Calculations.Damage.TakeCost(spell, user);
+                            if (!ValidTarget(user, Target))
+                                return;
+                            Targ T = new Targ(Target, spell.Level * 100, true);
+
+                            if (Calculations.Damage.PercentSuccess(Math.Max(30, Math.Min(90, Math.Max(0, user.Level - Target.Level)))))
+                                Target.AddEffect1(Effect1.Confused, spell.Level + 2* 5000, true);
+                            else
+                            {
+                                T.Dmg = 0;
+                                T.Hit = false;
+                            }
+                            SpellTargets.Add(T);
+                            break;
+                        }
+                    case 6004:
+                          if (!Calculations.Damage.CanUseSkill(spell, user))
+                                return;
+                            Calculations.Damage.TakeCost(spell, user);
+                            if (!ValidTarget(user, Target))
+                                return;
+                            if (!Target.ContainsFlag1(Effect1.Fly))
+                                return;
+                            if (Calculations.Damage.PercentSuccess(75))
+                            {
+                                Target.RemoveFlag1(Effect1.Fly);
+                                int dmg = Calculations.Damage.MeleeDamage(user, Target, spell);
+                                SpellTargets.Add(new Targ(Target, dmg, true));
+                            }
+                            else
+                                SpellTargets.Add(new Targ(Target, 0, false));
+
+                        break;
+                    #endregion
+                    #region Riding
+                    case 7001:
+                        {
+                            Player role = user as Player;
+                            if (role == null)
+                                break;
+                            if (role.Equipment.Steed == null)
+                                break;
+                            if (role.ContainsFlag1(Effect1.Riding))
+                            {
+                                role.RemoveFlag1(Effect1.Riding);
+                                break;
+                            }
+                            if (role.Stamina < 100)
+                                break;
+                            role.Stamina -= 100;
+                            role.Vigor = role.MaxVigor;
+                            if (role.MapID == 1039 && role.Equipment.Steed.Plus < 6)
+                                break;
+                            role.Send(Packet.SteedVigor.Create(role.Vigor));
+                            role.AddFlag1(Effect1.Riding);
+                            ToSend.AddTarget(role.UID, 0);
+                            break;
+                        }
+                    #endregion
+                    #region Archer
+                    case 10313:
+                    case 8000:
+                    case 9991:
+                    case 7012:
+                    case 7015:
+                    case 7017:
+                    case 1320:
+                        {
+                            if (!Calculations.Damage.CanUseSkill(spell, user))
+                                return;
+                            Calculations.Damage.TakeCost(spell, user);
+                            int dmg = Calculations.Damage.ArcherDamage(spell, user, Target);
+                            Targ T = new Targ(Target, dmg);
+                            if (Calculations.Damage.PercentSuccess(user.CriticalChance))
+                            {
+                                T.Dmg = (int)(T.Dmg * 1.5);
+                                T.ActivationType = 4;
+                            }
+                            if (spellID == 1320)
+                                Target.AddEffect1(Effect1.Confused, 5000);
+                            SpellTargets.Add(T);
+                            break;
+                        }
+
+                    #endregion
+                    #region FOH
+                    case 1165:
+                    case 7014:
+                        {
+                            nextSpellDelay = 1000;
+                            if (!Calculations.Damage.CanUseSkill(spell, user))
+                                return;
+                            Calculations.Damage.TakeCost(spell, user);
+                            Calculations.Attack.Targeting.Sector sector = new Calculations.Attack.Targeting.Sector(user.X, user.Y, packet.PositionX, packet.PositionY);
+                            sector.Arrange(spell.Sector, spell.Distance);
+                            IEnumerable<ILocatableObject> posTargets = user.Map.QueryScreen(user);
+                            var possibleTargets =
+                              from I in posTargets
+                              where (I is Entity && ((Entity)I).Alive)
+                              select I;
+                            if (possibleTargets.Count() < 1)
+                                return;
+                            foreach (Entity role in possibleTargets)
+                            {
+                                if (role == null)
+                                    continue;
+                                if (!sector.Inside(role.X, role.Y))
+                                    continue;
+                                if (!ValidTarget(user, role))
+                                    continue;
+                                int dmg = Calculations.Damage.MagicDamage(spell, user, role);
+                                Targ T = new Targ(role, dmg);
+                                if (Calculations.Damage.PercentSuccess(user.Penetration / 100))
+                                {
+                                    T.Dmg = (int)(T.Dmg * (user.Penetration / 100 + 1));
+                                    T.ActivationType = 4;
+                                }
+                                SpellTargets.Add(T);
+                            }
+
+
+                            break;
+                        }
+                    #endregion
+                    #region Scatter
+                    case 8001:
+                        {
+                            if (!Calculations.Damage.CanUseSkill(spell, user))
+                                return;
+                            Calculations.Damage.TakeCost(spell, user);
+                            Calculations.Attack.Targeting.Sector sector = new Calculations.Attack.Targeting.Sector(user.X, user.Y, packet.PositionX, packet.PositionY);
+                            sector.Arrange(spell.Sector, spell.Distance);
+                            IEnumerable<ILocatableObject> posTargets = user.Map.QueryScreen(user);
+                            var possibleTargets =
+                              from I in posTargets
+                              where (I is Entity && ((Entity)I).Alive && sector.Inside(I.Location.X, I.Location.Y))
+                              select I;
+                            if (possibleTargets.Count() < 1)
+                                return;
+                            foreach (Entity role in possibleTargets)
+                            {
+                                if (role == null)
+                                    continue;
+                                if (!sector.Inside(role.X, role.Y))
+                                    continue;
+                                if (!ValidTarget(user, role))
+                                    continue;
+                                int dmg = Calculations.Damage.ArcherDamage(spell, user, role);
+                                Targ T = new Targ(role, dmg);
+                                if (Calculations.Damage.PercentSuccess(user.CriticalChance))
+                                {
+                                    T.Dmg = (int)(T.Dmg * 1.5);
+                                    T.ActivationType = 4;
+                                }
+                                SpellTargets.Add(T);
+                            }
+                            nextSpellDelay = 1000;
+                            if (user is Player)
+                                (user as Player).AttackPacket = null;
+                            break;
+                        }
+                    #endregion
+                    #region Weapon Skills
+                    #region Single Target
+                    case 10490:
+                        {
+                            if (!ValidTarget(user, Target))
+                                break;
+                            if (!Calculations.Damage.CanUseSkill(spell, user))
+                                return;
+                            Calculations.Damage.TakeCost(spell, user);
+
+                            bool crit = Calculations.Damage.PercentSuccess(user.CriticalChance);
+                            Targ T = new Targ(Target, 0);
+                            T.Dmg = Math.Max( 1,Calculations.Damage.MeleeDamage(user, Target, spell) / 3);
+                            if (crit)
+                            { T.Dmg = (int)(T.Dmg * 1.5); T.ActivationType = 4; }                           
+                            SpellTargets.Add(T);
+                            T.Dmg = Math.Max(1, Calculations.Damage.MeleeDamage(user, Target, spell) / 3);
+                            if (crit)
+                            { T.Dmg = (int)(T.Dmg * 1.5); T.ActivationType = 4; }
+                            SpellTargets.Add(T);
+                            T.Dmg = Math.Max(1, Calculations.Damage.MeleeDamage(user, Target, spell) / 3);
+                            if (crit)
+                            { T.Dmg = (int)(T.Dmg * 1.5); T.ActivationType = 4; }
+                            SpellTargets.Add(T);
+
+                            if (user is Player)
+                            {
+                                packet.Action = InteractAction.Attack;
+                                packet.MagicLevel = 0;
+                                packet.MagicType = 0;
+                                packet.ActivationType = 0;
+                                packet.ActivationValue = 0;
+                                (user as Player).NextAttack = DateTime.Now.AddMilliseconds(Kernel.RandomNext(900,1300));
+                                if (user.ContainsFlag1(Effect1.Cyclone))
+                                    (user as Player).NextAttack = DateTime.Now.AddMilliseconds(Kernel.RandomNext(300, 400));
+                                (user as Player).AttackPacket = packet;
+                            }
+
+                            break;
+                        }
+                    case 10363:
+                    case  10364:
+                    case 1290:
+                    case 5030:
+                    case 5040:
+                    case 7000:
+                    case 7010:
+                    case 7030:
+                    case 7040:
+                    case 30010:
+                        {
+                            if (!ValidTarget(user, Target))
+                                break;
+                            if (!Calculations.Damage.CanUseSkill(spell, user))
+                                return;
+                            Calculations.Damage.TakeCost(spell, user);
+                            int dmg = Calculations.Damage.MeleeDamage(user, Target, spell);
+                            Targ T = new Targ(Target, dmg);
+                            if (Calculations.Damage.PercentSuccess(user.CriticalChance))
+                            {
+                                T.Dmg = (int)(T.Dmg * 1.5);
+                                T.ActivationType = 4;
+                            }
+                            if (user is Player)
+                            {
+                                if (spellID == 30010)
+                                {
+                                    user.AddEffect1(Effect1.IceBlock, 1000);
+                                    (user as Player).AttackPacket = null;
+                                }
+                                if (spellID == 10364)
+                                {
+                                    user.AddEffect1(Effect1.Dazed, 3000); 
+                                    (user as Player).AttackPacket = null; }                             
+                                packet.Action = InteractAction.Attack;
+                                packet.MagicLevel = 0;
+                                packet.MagicType = 0;
+                                packet.ActivationType = 0;
+                                packet.ActivationValue = 0;
+                                (user as Player).NextAttack = DateTime.Now.AddMilliseconds(Kernel.RandomNext(900, 1300));
+                                if (user.ContainsFlag1(Effect1.Cyclone))
+                                    (user as Player).NextAttack = DateTime.Now.AddMilliseconds(Kernel.RandomNext(300, 500));
+                                (user as Player).AttackPacket = packet;
+                            }
+                            SpellTargets.Add(T);
+                            break;
+                        }
+                    #endregion
+
+                    #region Vortex
+                    case 6012:
+                        {
+                            nextSpellDelay = 1500;
+                            packet.PositionX = user.X;
+                            packet.PositionY = user.Y;
+                            if (!user.ContainsFlag1(Effect1.Vortex)&& user is Player)
+                            {
+                                var p = user as Player;
+                                p.AttackPacket = null;
+                                return;
+                            }
+                            IEnumerable<ILocatableObject> posTargets = user.Map.QueryScreen(user);
+                            var possibleTargets =
+                              from I in posTargets
+                              where (I is Entity && ((Entity)I).Alive && Calculations.Movement.GetDistance(user.X, user.Y, (ushort)I.Location.X, (ushort)I.Location.Y) < spell.Distance)
+                              select I;
+                            if (possibleTargets.Count() < 1)
+                                return;
+                            foreach (Entity role in possibleTargets)
+                            {
+                                if (role == null)
+                                    continue;
+                                if (!ValidTarget(user, role))
+                                    continue;
+                                if (role.ContainsFlag1(Effect1.Fly))
+                                    continue;
+                                int dmg = Calculations.Damage.MeleeDamage(user, role, spell);
+                                Targ T = new Targ(role, dmg);
+                                if (Calculations.Damage.PercentSuccess(user.CriticalChance))
+                                {
+                                    T.Dmg = (int)(T.Dmg * 1.5);
+                                    T.ActivationType = 4;
+                                }
+                                if (user is Player)
+                                {
+                                    var p = user as Player;
+                                    packet.Damage = 6012;
+                                    packet.TargetId = 0;
+                                    p.AttackPacket = packet;
+                                }
+                                SpellTargets.Add(T);
+                            }
+                            break;
+                        }
+                    #endregion
+                    #region Circle
+                    case 5010:
+                    case 7020:
+                    case 10415:
+                    case 1115://herc
+                        {
+                            nextSpellDelay = 990;
+                            if (!Calculations.Damage.CanUseSkill(spell, user))
+                                return;
+                            Calculations.Damage.TakeCost(spell, user);
+                            if (spell.ID == 10415)
+                            {
+                                ToSend.TargetX = 6;
+                                ToSend.TargetY = 0;
+                            }
+                            nextSpellDelay = 2000;
+                            IEnumerable<ILocatableObject> posTargets = user.Map.QueryScreen(user);
+                            var possibleTargets =
+                              from I in posTargets
+                              where (I is Entity && ((Entity)I).Alive && Calculations.Movement.GetDistance(user.X, user.Y, (ushort)I.Location.X, (ushort)I.Location.Y) < spell.Distance)
+                              select I;
+                            if (possibleTargets.Count() < 1)
+                                return;
+                            foreach (Entity role in possibleTargets)
+                            {
+                                if (role == null)
+                                    continue;
+                                if (!ValidTarget(user, role))
+                                    continue;
+                                if (role.ContainsFlag1(Effect1.Fly))
+                                    continue;
+                                if (role.UID == user.UID)
+                                    continue;
+                                int dmg = Calculations.Damage.MeleeDamage(user, role, spell);
+                                Targ T = new Targ(role, dmg);
+                                if (Calculations.Damage.PercentSuccess(user.CriticalChance))
+                                {
+                                    T.Dmg = (int)(T.Dmg * 1.5);
+                                    T.ActivationType = 4;
+                                }
+                                if (user is Player)
+                                {
+                                    packet.Action = InteractAction.Attack;
+                                    packet.MagicLevel = 0;
+                                    packet.MagicType = 0;
+                                    packet.ActivationType = 0;
+                                    packet.ActivationValue = 0;
+                                    (user as Player).NextAttack = DateTime.Now.AddMilliseconds(Kernel.RandomNext(900, 1300));
+                                    if (user.ContainsFlag1(Effect1.Cyclone))
+                                        (user as Player).NextAttack = DateTime.Now.AddMilliseconds(Kernel.RandomNext(300, 500));
+                                    (user as Player).AttackPacket = packet;
+                                }
+                                SpellTargets.Add(T);
+                            }
+                            break;
+                        }
+                    #endregion
+                    #region XpSpell (Self)
+                    case 1015:
+                    case 1020:
+                    case 1025:
+                    case 1110:
+                    case 6010:
+                    case 6011:
+                    case 10390:
+                        {
+                            if (!user.ContainsFlag1(Effect1.StartXp))
+                                break;
+                            user.RemoveFlag1(Core.Enum.Effect1.StartXp);                           
+                            if (user is Player)
+                            {
+                                Player role = user as Player;
+                                role.XP = 0;
+                                if (spell.ID == 6011)
+                                    role.AddEffect1(Effect1.FatalStrike, 60000);
+                                else
+                                {
+                                    if (!role.KoSpellActive)
+                                        role.KoCount = 0;
+                                    if (spell.ID == 1110)
+                                    {
+                                        role.ActiveXpSkill = 1110;
+                                        role.AddFlag1(Effect1.Cyclone);
+                                        role.CycloneStarted = Native.timeGetTime();
+                                        role.CycloneDuration = 15000; role.KoCount = 0;
+                                    }
+                                    else if (spell.ID == 6010)
+                                    {
+                                        packet.Damage = 6012;
+                                        packet.TargetId = 0;
+                                        role.AttackPacket = packet;
+                                        role.AddEffect1(Effect1.Vortex, 20000); role.ActiveXpSkill = 6012; role.KoCount = 0;
+                                    }
+                                    else if (spell.ID == 10390)
+                                    { role.AddEffect2(Effect2.Oblivion, 22000); role.ActiveXpSkill = 10390; }
+                                    else if (spell.ID == 1025)
+                                    {
+                                        role.ActiveXpSkill = 1025;
+                                        role.AddFlag1(Effect1.Superman);
+                                        role.SupermanStarted = Native.timeGetTime();
+                                        role.SupermanDuration = 15000; role.KoCount = 0;
+                                    }
+                                    else if (spell.ID == 1015)
+                                    {
+                                        role.AddEffect1(Effect1.StarOfAccuracy, 30000);
+                                    }
+                                    else if (spell.ID == 1020)
+                                    {
+                                        role.AddEffect1(Effect1.Shield, 30000);
+                                    }
+
+                                    role.KoStarted = Native.timeGetTime();
+                                }
+                            }
+                            break;
+                        }
+                    #endregion 
+                    #region Arc
+                    case 1250:
+                    case 5050:
+                    case 5020:
+                    case 1300:
+                        {
+                            if (!Calculations.Damage.CanUseSkill(spell, user))
+                                return;
+                            Calculations.Damage.TakeCost(spell, user);
+                            Calculations.Attack.Targeting.Sector sector = new Calculations.Attack.Targeting.Sector(user.X, user.Y, packet.PositionX, packet.PositionY);
+                            sector.Arrange(spell.Sector, spell.Range);
+                            var possibleTargets =
+              from I in user.Map.QueryScreen(user)
+              where (I is Entity && (I as Entity).Health > 0)
+              select I;
+                            if (possibleTargets.Count() < 1)
+                                return;
+                            foreach (ILocatableObject _obj in possibleTargets)
+                            {
+                                Entity role = _obj as Entity;
+                                if (role == null)
+                                    continue;
+                                if (!sector.Inside(role.X, role.Y))
+                                    continue;
+                                if (!ValidTarget(user, role))
+                                    continue;
+                                if (role.ContainsFlag1(Effect1.Fly))
+                                    continue;
+                                int dmg = Calculations.Damage.MeleeDamage(user, role, spell);
+                                Targ T = new Targ(role, dmg);
+                                if (Calculations.Damage.PercentSuccess(user.CriticalChance))
+                                {
+                                    T.Dmg = (int)(T.Dmg * 1.5);
+                                    T.ActivationType = 4;
+                                } 
+                                if (user is Player)
+                                {
+                                    packet.Action = InteractAction.Attack;
+                                    packet.MagicLevel = 0;
+                                    packet.MagicType = 0;
+                                    packet.ActivationType = 0;
+                                    packet.ActivationValue = 0;
+                                    (user as Player).NextAttack = DateTime.Now.AddMilliseconds(Kernel.RandomNext(900, 1300));
+                                    if (user.ContainsFlag1(Effect1.Cyclone))
+                                        (user as Player).NextAttack = DateTime.Now.AddMilliseconds(Kernel.RandomNext(300, 500));
+                                    (user as Player).AttackPacket = packet;
+                                }
+                                SpellTargets.Add(T);
+                            }
+                            break;
+                        }
+                    #endregion
+                    #endregion
+                }
+                ulong expGain = 0;
+
+                if (SpellTargets.Count > 0)
+                    foreach (Targ t in SpellTargets.ToArray())
+                    {
+
+                        //Check tournaments for skill hits
+                        if (user is Player)
+                        {
+                            Player p1 = user as Player;
+                            if (p1.Event != null && p1.Tournament == TournamentType.FreezeTourny)
+                            {
+
+                                if (t.Who is Player)
+                                {
+                                    Player p2 = t.Who as Player;
+                                    var eventTeam = p2.EventTeam as Handlers.Events.Freeze_War.Team;
+                                    if (p2.Event == p1.Event)
+                                    {
+                                        if (p1.EventTeam != p2.EventTeam)
+                                        {
+                                            p2.AddFlag1(Effect1.IceBlock);
+                                            p1.Event.WinConditions(p2.EventTeam);
+
+                                        }
+                                        else
+                                        {
+                                            p2.RemoveFlag1(Effect1.IceBlock);
+                                        }
+                                    }
+                                    ToSend.AddTarget(t.Who.UID, (uint)t.Dmg, true, t.ActivationType, t.ActivationValue);
+                                    continue;
+                                }
+                            }
+                            else if(p1.Event != null && p1.Tournament == TournamentType.Infection)
+                            {
+                                if(t.Who is Player)
+                                {
+                                    Player p2 = t.Who as Player;
+                                    var eventteam = p2.EventTeam as Handlers.Events.Infection.Team;
+                                    if(p1.EventTeam != p2.EventTeam)
+                                    {
+                                        if(p2.EventTeam.Members.Contains(p2))
+                                            p2.EventTeam.Members.Remove(p2);
+                                        (p1.EventTeam as Handlers.Events.Infection.Team).MemberChange(p2);
+                                        p1.Event.WinConditions(p1.EventTeam);
+                                    }
+                                }
+                                ToSend.AddTarget(t.Who.UID, (uint)t.Dmg, true, t.ActivationType, t.ActivationValue);
+                                continue;
+                            }
+
+                        }
+
+
+                        try
+                        {
+                            if (t.Who.CounterKill && DateTime.Now > t.Who.LastCounter.AddSeconds(15) && t.Who.Skills.ContainsKey(6003))
+                            {
+                                SpellInformation newSpell = SpellTable.SpellInformations[6003][(byte)t.Who.Skills[6003].Level];
+                                if (Calculations.Damage.PercentSuccess(30) && !t.Who.ContainsFlag1(Effect1.Fly))
+                                {
+                                    if (ValidTarget(t.Who, user))
+                                    {
+                                        int retrib = Calculations.Damage.MeleeDamage(t.Who, user) / 2;
+                                        DealDamage(packet, t.Who, user, (uint)retrib);
+                                        t.Who.SendToScreen(new Packet.InteractPacket
+                                        {
+                                            Action = InteractAction.CounterKill,
+                                            SenderId = t.Who.UID,
+                                            TargetId = user.UID,
+                                            PositionX = user.X,
+                                            PositionY = user.Y,
+                                            Unknown2 = (uint)retrib,
+                                        }, true);
+                                        if (t.Who is Player)
+                                            (t.Who as Player).SkillExp(6003, 100);
+                                        t.Who.LastCounter = DateTime.Now;
+                                    }
+                                    return;
+                                }
+                            }
+                        }
+                        catch { }
+                        if(t.Who is Monster)
+                            expGain += Calculations.Experience.GiveExp(t.Who, user as Player, (uint)t.Dmg);
+                        else if (t.Who is SOB && t.Who.UID > 10000)
+                        {
+                            if (user.Map.ID == 1039)
+                                expGain += (uint)Math.Min(t.Who.Health, t.Dmg) /10;
+                            else
+                                expGain += (uint)Math.Min(t.Who.Health, t.Dmg);
+                        }
+                        ToSend.AddTarget(t.Who.UID, (uint)t.Dmg, true, t.ActivationType, t.ActivationValue);
+                        if(t.Hit)
+                            DealDamage(packet, user, t.Who, (uint)t.Dmg);
+                    }
+                user.SendToScreen(ToSend, true);
+                if (user is Player)
+                {
+                    var r = user as Player;
+                    if (expGain > 0)
+                    {
+                        if (user.Level < 140)
+                            (user as Player).GainExp(expGain);
+                        (user as Player).SkillExp(spellID, (uint)expGain);
+                    }
+                    if (user.ContainsFlag1(Effect1.Cyclone))
+                        nextSpellDelay = 300;
+                    if (user.ContainsFlag1(Effect1.Superman))
+                        nextSpellDelay = 800;
+                    r.NextAttack = DateTime.Now.AddMilliseconds(nextSpellDelay);
+
+                    if (user.Map.ID == 1039)
+                        (user as Player).AttackPacket = packet;
+                    else if (!SpellTable.WeaponSpells.ContainsValue(spellID))
+                        r.AttackPacket = null;
+                }
+            }
+            catch (Exception P) { Console.WriteLine(P); }
+        }
+                #endregion
+        #region Process Archer
+        public static void ProcessArcherAttack(Packet.InteractPacket packet, Entity user)
+        {
+            try
+            {
+                var targ = user.Map.Search<Entity>(packet.TargetId);
+                if (targ == null)
+                {
+                    if (user is Player)
+                        (user as Player).AttackPacket = null;
+                    return;
+                }
+                //speed checks
+                if (!targ.Alive)
+                {
+                    if (user is Player)
+                        (user as Player).AttackPacket = null;
+                    return;
+                }
+                if (!ValidTarget(user, targ))
+                {
+                    if (user is Player)
+                        (user as Player).AttackPacket = null;
+                    return;
+                }
+                if (user is Player)
+                {
+                    Player role = user as Player;
+                    if (role.UsesNative5987Game)
+                    {
+                        if (!role.CanAcceptSessionInput() || !role.Alive || role.Equipment.WeaponR == null ||
+                            Calculations.Movement.Distance(user, targ) > 15) { role.AttackPacket = null; return; }
+                        if (role.Equipment.WeaponL == null || role.Equipment.WeaponL.CurrentDura == 0)
+                        { role.ReloadArrows(); return; }
+                        if (!Calculations.Items.IsArrow(role.Equipment.WeaponL.StaticID)) return;
+                        if (role.MapID != 1039 && !role.TryConsumeNativeArrows(1)) return;
+                    }
+                    else
+                    {
+                    if (role.Equipment.WeaponL == null)
+                    { role.ReloadArrows(); return; }
+                    if (!Calculations.Items.IsArrow(role.Equipment.WeaponL.StaticID))
+                        return;
+                    if (role.Equipment.WeaponR == null)
+                        return;
+                    if (role.Equipment.WeaponL.CurrentDura < 1)
+                    {
+                        Structures.ItemInfo store = role.Equipment.WeaponL;
+                        if (!store.Unequip(role) && role.UsesNative5987Game) return;
+                        role.RemoveItem(store);
+                        { role.ReloadArrows();  }
+                    }
+                    else if(role.MapID != 1039)
+                    {
+                        role.Equipment.WeaponL.CurrentDura -= 1;
+                        user.Send(Packet.ItemInfoPacket.Create(role.Equipment.WeaponL, 3));
+                    }                   
+                    if (Calculations.Movement.Distance(user, targ) > 15)
+                    { role.AttackPacket = null; return; }
+                    }
+                }
+               
+
+                uint dmg = (uint)Calculations.Damage.ArcherDamage(null, user, targ);
+
+                if (Calculations.Damage.PercentSuccess(user.CriticalChance))
+                {
+                    dmg = (uint)(dmg * 1.5);
+                    packet.ActivationType = 4;
+                } 
+                if (!AccuracyCheck(user, targ))//miss!                
+                {
+                    packet.Action = InteractAction.Shoot;
+                    dmg = 0;
+                    packet.ActivationType = 0;
+                    packet.ActivationValue = 0;
+                }
+                packet.Effect = dmg;
+                targ.SendToScreen(packet, true);
+                if (user is Player)
+                {
+
+                    packet.Action = InteractAction.Shoot;
+                    packet.Effect = 0;
+                    packet.ActivationType = 0;
+                    packet.ActivationValue = 0;
+                    (user as Player).NextAttack = DateTime.Now.AddMilliseconds(Kernel.RandomNext(400, 650));
+                    if (user.ContainsFlag1(Effect1.Cyclone))
+                        (user as Player).NextAttack = DateTime.Now.AddMilliseconds(Kernel.RandomNext(150, 350));
+                    (user as Player).AttackPacket = packet;
+                    if (dmg > 0)
+                    {
+                        if (targ is Monster)
+                        {
+                            (user as Player).ProfExp(500, Math.Min(targ.Health, dmg));
+                            if (user.Level < 140)
+                                (user as Player).GainExp(Calculations.Experience.GiveExp(targ, user as Player, dmg));
+                        }
+                        else if (targ is SOB && targ.UID > 10000)
+                        {
+                            uint profDmg = Math.Min(targ.Health, dmg);
+                            if (user.Map.ID == 1039)
+                                profDmg /= 10;
+                            (user as Player).ProfExp(500, Math.Min(targ.Health, profDmg));
+                            if (user.Level < 140)
+                                (user as Player).GainExp(Math.Min(targ.Health, profDmg));
+                        }
+                    }
+                }
+                try
+                {
+                    if (targ.CounterKill && DateTime.Now > targ.LastCounter.AddSeconds(15) && targ.Skills.ContainsKey(6003))
+                    {
+                        SpellInformation spell = SpellTable.SpellInformations[6003][(byte)targ.Skills[6003].Level];
+                        if (spell != null && Calculations.Damage.PercentSuccess(30) && !targ.ContainsFlag1(Effect1.Fly))
+                        {
+                            if (ValidTarget(targ, user))
+                            {
+                                int retrib = Calculations.Damage.MeleeDamage(targ, user) / 2;
+                                DealDamage(packet, targ, user, (uint)retrib);
+                                targ.SendToScreen(new Packet.InteractPacket
+                                {
+                                    Action = InteractAction.CounterKill,
+                                    SenderId = targ.UID,
+                                    TargetId = user.UID,
+                                    PositionX = user.X,
+                                    PositionY = user.Y,
+                                    Unknown2 = (uint)retrib,
+                                }, true);
+                                if (targ is Player)
+                                    (targ as Player).SkillExp(6003, 100);
+                                targ.LastCounter = DateTime.Now;
+                            }
+                            return;
+                        }
+                    }
+                }
+                catch { }
+                if(dmg > 0)
+                    DealDamage(packet, user, targ, dmg);
+                //check arrows, reduce them?
+
+            }
+
+            catch { }
+        }
+        #endregion 
+        #region Process Melee
+        public static void ProcessMeleeAttack(Packet.InteractPacket packet, Entity user)
+        {
+            try
+            {
+                ushort wep1Type = 0;
+                ushort wep2Type = 0;
+
+                if (user.ContainsFlag1(Effect1.Vortex))
+                    { CombatDiagnostic.Mark("VALIDATE", "vortex"); return; }
+                var targ = user.Map.Search<Entity>(packet.TargetId);
+                if (targ == null)
+                {
+                    CombatDiagnostic.Mark("VALIDATE", "target_not_found");
+                    if (user is Player)
+                        (user as Player).AttackPacket = null;
+                    return;
+                }
+                //speed checks
+                if (!targ.Alive)
+                {
+                    CombatDiagnostic.Mark("VALIDATE", "target_dead");
+                    if (user is Player)
+                        (user as Player).AttackPacket = null;
+                    return;
+                }
+                if (targ.ContainsFlag1(Effect1.Fly))
+                    { CombatDiagnostic.Mark("VALIDATE", "target_flying"); return; }
+                if (!ValidTarget(user, targ))
+                {
+                    CombatDiagnostic.Mark("VALIDATE", "valid_target_rejected");
+                    if (user is Player)
+                        (user as Player).AttackPacket = null;
+                    return;
+                }
+                if (Environment.TickCount - targ.LastJump < 400)
+                    { CombatDiagnostic.Mark("VALIDATE", "recent_target_jump"); return; }
+                var dist = 2;
+                uint dmg = 0;
+                if (user is Player)
+                {
+                    Player attacker = user as Player;
+                    if (attacker.Equipment.WeaponR != null)
+                        if (Calculations.Items.IsTwoHand(attacker.Equipment.WeaponR.StaticID))
+                            dist = 3;
+                    if (attacker.ContainsFlag1(Effect1.FatalStrike) && targ is Monster)
+                    {
+                        packet.Action = InteractAction.FatalStrike;
+                        dist = 18;
+                        user.FlashStep(targ.X, targ.Y);
+                        //move us to target. Then attack
+                    }
+                    if (Calculations.Movement.Distance(user, targ) > dist)
+                    { CombatDiagnostic.Mark("VALIDATE", "out_of_range"); attacker.AttackPacket = null; return; }
+                    #region Right
+                    if (attacker.Equipment.WeaponR != null)
+                    {
+                        ushort subtype = (ushort)(attacker.Equipment.WeaponR.StaticID / 1000);
+                        wep1Type = subtype;
+                        if (subtype == 421)
+                            subtype--;
+                        if (SpellTable.WeaponSpells.ContainsKey(subtype))
+                            subtype = SpellTable.WeaponSpells[subtype];
+                        if (user.Skills.ContainsKey(subtype))
+                        {
+                            SpellInformation spell = SpellTable.SpellInformations[subtype][(byte)user.Skills[subtype].Level];
+                            if (spell != null)
+                                if (Calculations.Damage.PercentSuccess(spell.Percent))
+                                {
+                                    packet.MagicType = spell.ID;
+                                    packet.MagicLevel = spell.Level;
+                                    packet.Action = Core.Enum.InteractAction.MagicAttack;
+                                    CombatDiagnostic.Mark("VALIDATE", "weapon_proc_magic_out_of_scope");
+                                    ProcessMagicAttack(packet, user);
+                                    return;
+                                }
+                        }
+                    }
+                    #endregion
+                    #region Left
+                    if (attacker.Equipment.WeaponL != null)
+                    {
+                        ushort subtype = (ushort)(attacker.Equipment.WeaponL.StaticID / 1000);
+                        wep2Type = subtype;
+                        if (subtype == 421)
+                            subtype--;
+                        if (SpellTable.WeaponSpells.ContainsKey(subtype))
+                            subtype = SpellTable.WeaponSpells[subtype];
+                        if (user.Skills.ContainsKey(subtype))
+                        {
+                            SpellInformation spell = SpellTable.SpellInformations[subtype][(byte)user.Skills[subtype].Level];
+                            if (spell != null)
+                                if (Calculations.Damage.PercentSuccess(spell.Percent * .7))
+                                {
+                                    packet.MagicType = spell.ID;
+                                    packet.MagicLevel = spell.Level;
+                                    packet.Action = Core.Enum.InteractAction.MagicAttack;
+                                    CombatDiagnostic.Mark("VALIDATE", "weapon_proc_magic_out_of_scope");
+                                    ProcessMagicAttack(packet, user);
+                                    return;
+                                }
+                        }
+                    }
+                    #endregion
+                }
+                else if (user is Monster)
+                {
+                    Monster attacker = user as Monster;
+                    if (Calculations.Movement.Distance(user, targ) > attacker.BaseMonster.AttackRange)
+                        return;
+                    //handle monster skills!
+                }
+                CombatDiagnostic.Mark("VALIDATE", targ is Monster ? "monster_melee_reached_formula" : "nonmonster_out_of_scope");
+                dmg = (uint)Calculations.Damage.MeleeDamage(user, targ);
+                CombatDiagnostic.Mark("CALC", "formula_damage", dmg);
+                if (Calculations.Damage.PercentSuccess(user.CriticalChance))
+                {
+                    dmg = Common.MulDiv(dmg, 150, 100);
+                    packet.ActivationType = 4;
+                }
+                CombatDiagnostic.Mark("CALC", "after_critical", dmg);
+
+                if (!AccuracyCheck(user, targ))              
+                {
+                    CombatDiagnostic.Mark("VALIDATE", "accuracy_miss");
+                    packet.Action = InteractAction.Attack;
+                    dmg = 0;
+                    packet.ActivationType = 0;
+                }
+                CombatDiagnostic.Mark("CALC", "after_accuracy", dmg);
+                packet.Effect = dmg;
+                if (user.ContainsFlag1(Effect1.FatalStrike))
+                    packet.Action = InteractAction.FatalStrike;
+               
+                CombatDiagnostic.Mark("TX", "melee_broadcast_begin");
+                targ.SendToScreen(packet, true);
+                CombatDiagnostic.Mark("TX", "melee_broadcast_returned");
+
+                #region Player Rates/Attack lockon
+                if (user is Player)
+                {                   
+                    (user as Player).NextAttack = DateTime.Now.AddMilliseconds(Kernel.RandomNext(800, 1000));
+                    if (user.ContainsFlag1(Effect1.Cyclone))
+                        (user as Player).NextAttack = DateTime.Now.AddMilliseconds(Kernel.RandomNext(300, 500));
+                    if (user.ContainsFlag1(Effect1.Superman))
+                        (user as Player).NextAttack = DateTime.Now.AddMilliseconds(Kernel.RandomNext(650, 850));
+                    (user as Player).AttackPacket = packet;
+                    if (packet.Damage > 0)
+                    {
+                        if (targ is Monster)
+                        {
+                            if (user.Level < 140)
+                            (user as Player).GainExp(Calculations.Experience.GiveExp(targ, user as Player, packet.Damage));
+                            (user as Player).ProfExp(wep1Type, Math.Min(targ.Health, packet.Damage));
+
+                            if (wep2Type != wep1Type && wep2Type != 0)
+                                (user as Player).ProfExp(wep2Type, Math.Min(targ.Health, packet.Damage));
+                        }
+                        else if (targ is SOB && targ.UID > 10000)
+                        {
+                            uint profDmg = Math.Min(targ.Health, dmg);
+                            if (user.Map.ID == 1039)
+                                profDmg /= 10;
+                            if (user.Level < 140)
+                                (user as Player).GainExp(Math.Min(targ.Health, profDmg));
+                            (user as Player).ProfExp(wep1Type, Math.Min(targ.Health, profDmg));
+                            if (wep2Type != wep1Type)
+                                (user as Player).ProfExp(wep2Type, Math.Min(targ.Health, profDmg));                            
+                        }
+                    }
+                }
+                #endregion
+                #region Counter Kill
+                try
+                {
+                    if (targ.CounterKill && DateTime.Now > targ.LastCounter.AddSeconds(15) && targ.Skills.ContainsKey(6003))
+                    {
+                        SpellInformation spell = SpellTable.SpellInformations[6003][(byte)targ.Skills[6003].Level];
+                        if (spell != null && Calculations.Damage.PercentSuccess(30) && !targ.ContainsFlag1(Effect1.Fly))
+                        {
+                            if (ValidTarget(targ, user))
+                            {
+                                int retrib = Calculations.Damage.MeleeDamage(targ, user)/2 ;
+                                DealDamage(packet, targ, user, (uint)retrib);
+                                targ.SendToScreen(new Packet.InteractPacket
+                                {
+                                    Action = InteractAction.CounterKill,
+                                    SenderId = targ.UID,
+                                    TargetId = user.UID,
+                                    PositionX = user.X,
+                                    PositionY = user.Y,
+                                    Unknown2 = (uint)retrib,
+                                }, true);
+                                if (targ is Player)
+                                    (targ as Player).SkillExp(6003, 100);
+                                targ.LastCounter = DateTime.Now;
+                            }
+                            CombatDiagnostic.Mark("VALIDATE", "counterkill_branch_return");
+                            return;
+                        }
+                    }
+                }
+                catch { CombatDiagnostic.Mark("VALIDATE", "existing_catch"); }
+                #endregion
+
+                if (dmg > 0)
+                    DealDamage(packet, user, targ, dmg);
+                else CombatDiagnostic.Mark("APPLY", "zero_damage_no_apply");
+                return;
+            }
+            catch (Exception P) { CombatDiagnostic.Fault("APPLY", P); Console.WriteLine(P); }
+        }
+        #endregion 
+        #region Execute Damage
+        public static void DealDamage(Packet.InteractPacket packet, Entity attacker, Entity attacked, uint damage)
+        {
+            try
+            {
+                CombatDiagnostic.Health(attacker, attacked, "entry_hp", damage);
+                if (!attacked.Alive)
+                    { CombatDiagnostic.Mark("APPLY", "target_no_longer_alive"); return; }
+                if (attacked.Health > damage)
+                {
+                    attacked.Health -= (ushort)damage;
+                    CombatDiagnostic.Health(attacker, attacked, "nonlethal_hp_after", damage);
+                    if (attacker is Player)
+                    {
+                        Player role = attacker as Player;
+                        if (role.QualifierMatch != null)
+                        {
+                            if (role.QualifierMatch.Player1 == role)
+                            {
+                                role.QualifierMatch.Player1Damage += (int)damage;
+                                role.QualifierMatch.Player1.Send(role.QualifierMatch);
+                                role.QualifierMatch.Player2.Send(role.QualifierMatch);
+                            }
+                            else if (role.QualifierMatch.Player2 == role)
+                            {
+                                role.QualifierMatch.Player2Damage += (int)damage;
+                                role.QualifierMatch.Player1.Send(role.QualifierMatch);
+                                role.QualifierMatch.Player2.Send(role.QualifierMatch);
+                            }
+                        }
+                        if (attacked is Monster && IsGuard(attacked as Monster))
+                            role.AddEffect1(Effect1.BlueName, 10000);
+                        else if (attacked is Player)
+                            if (!attacked.ContainsFlag1(Effect1.BlueName) && !attacked.ContainsFlag1(Effect1.BlackName))
+                                role.AddEffect1(Effect1.BlueName, 10000);
+                        if (attacked is SOB)
+                        {
+                            SOB sobatk = attacked as SOB;
+                            if (role.Guild != null && attacker.Map.ID == 1038 && GuildWar.Running)
+                            {
+
+                                switch (sobatk.UID)
+                                {
+                                    case 6700://pole 
+                                        if (!GuildWar.GuildScores.ContainsKey(role.Guild))
+                                            GuildWar.GuildScores.Add(role.Guild, 0);
+                                        role.GuildAttribute.BoostDonateMoney(damage / 500);
+                                        role.Money += damage / 250;
+                                        if (GuildWar.CurrentWinner != null)
+                                            GuildWar.CurrentWinner.Money -= damage / 500;
+                                        GuildWar.GuildScores[role.Guild] += damage / 3;
+                                        break;
+                                }
+                            }
+                        }
+                    }
+                }
+                else
+                {
+                    if (attacker is Player && (attacker as Player).QualifierMatch != null)
+                    {
+                        (attacker as Player).QualifierMatch.Destroy(attacker as Player);
+                        return;
+                    }
+                    if (attacked is Monster && IsGuard(attacked as Monster))
+                        attacker.AddEffect1(Effect1.BlueName, 10000);
+                    if (attacker is Player)
+                    {
+                        Player role = attacker as Player;
+                        if (attacked.UID == packet.TargetId && attacked is Monster && !role.ContainsFlag1(Effect1.Vortex))
+                            role.AttackPacket = null;
+                        if (attacked is SOB)
+                        {
+                            SOB sobatk = attacked as SOB;
+                            #region CTF sobs
+                            if (Kernel.CaptureTheFlag != null && attacker.Map.ID == 2060)
+                            {
+                                switch (sobatk.UID)
+                                {
+                                    case 10001://red alive
+                                        if (Kernel.CaptureTheFlag == null)
+                                            return;
+                                        if (!Kernel.CaptureTheFlag.Red.FlagAtBase)
+                                            return;
+                                        if (Kernel.CaptureTheFlag.Red.Members.Contains(role))
+                                            return;
+                                        role.RemoveFlag1(Effect1.Cyclone);
+                                        role.AddFlag2(Effect2.CaryingFlag);
+                                        role.CaptureFlagOwner = Capture_The_Flag.TeamType.Red;
+                                        Kernel.CaptureTheFlag.Map.Remove(Kernel.CaptureTheFlag.Red.Flag, true);
+                                        break;
+                                    case 10002://blue alive
+                                        if (Kernel.CaptureTheFlag == null)
+                                            return;
+                                        if (!Kernel.CaptureTheFlag.Blue.FlagAtBase)
+                                            return;
+                                        if (Kernel.CaptureTheFlag.Blue.Members.Contains(role))
+                                            return;
+                                        role.RemoveFlag1(Effect1.Cyclone);
+                                        role.AddFlag2(Effect2.CaryingFlag);
+                                        role.CaptureFlagOwner = Capture_The_Flag.TeamType.Blue;
+                                        Kernel.CaptureTheFlag.Map.Remove(Kernel.CaptureTheFlag.Blue.Flag, true);
+                                        break;
+                                    case 10003://white alive
+                                        if (Kernel.CaptureTheFlag == null)
+                                            return;
+                                        if (!Kernel.CaptureTheFlag.White.FlagAtBase)
+                                            return;
+                                        if (Kernel.CaptureTheFlag.White.Members.Contains(role))
+                                            return;
+                                        role.RemoveFlag1(Effect1.Cyclone);
+                                        role.AddFlag2(Effect2.CaryingFlag);
+                                        role.CaptureFlagOwner = Capture_The_Flag.TeamType.White;
+                                        Kernel.CaptureTheFlag.Map.Remove(Kernel.CaptureTheFlag.White.Flag, true);
+                                        break;
+                                    case 10004: //black alive   
+                                        if (Kernel.CaptureTheFlag == null)
+                                            return;
+                                        if (!Kernel.CaptureTheFlag.Black.FlagAtBase)
+                                            return;
+                                        if (Kernel.CaptureTheFlag.Black.Members.Contains(role))
+                                            return;
+                                        role.RemoveFlag1(Effect1.Cyclone);
+                                        role.AddFlag2(Effect2.CaryingFlag);
+                                        role.CaptureFlagOwner = Capture_The_Flag.TeamType.Black;
+                                        Kernel.CaptureTheFlag.Map.Remove(Kernel.CaptureTheFlag.Black.Flag, true);
+                                        break;
+                                    case 10011://red ground
+                                        if (Kernel.CaptureTheFlag == null)
+                                            return;
+                                        if (Kernel.CaptureTheFlag.Red.Members.Contains(role))
+                                        {
+                                            Kernel.CaptureTheFlag.Map.Remove(Kernel.CaptureTheFlag.Red.GroundFlag, true);
+                                            Kernel.CaptureTheFlag.Red.DelayedActions.RemoveAction(DelayedActionType.ReturnFlag);
+                                            Kernel.CaptureTheFlag.Red.DelayedActions.AddAction(DelayedActionType.ReturnFlag, Kernel.CaptureTheFlag.Red.ReturnFlag, 10000);
+                                        }
+                                        else
+                                        {
+                                            role.RemoveFlag1(Effect1.Cyclone);
+                                            role.CaptureFlagOwner = Capture_The_Flag.TeamType.Red;
+                                            Kernel.CaptureTheFlag.Map.Remove(Kernel.CaptureTheFlag.Red.GroundFlag, true);
+                                            role.AddFlag2(Effect2.CaryingFlag);
+                                        }
+                                        break;
+                                    case 10012://blue ground
+                                        if (Kernel.CaptureTheFlag == null)
+                                            return;
+                                        if (Kernel.CaptureTheFlag.Blue.Members.Contains(role))
+                                        {
+                                            Kernel.CaptureTheFlag.Map.Remove(Kernel.CaptureTheFlag.Blue.GroundFlag, true);
+                                            Kernel.CaptureTheFlag.Blue.DelayedActions.RemoveAction(DelayedActionType.ReturnFlag);
+                                            Kernel.CaptureTheFlag.Blue.DelayedActions.AddAction(DelayedActionType.ReturnFlag, Kernel.CaptureTheFlag.Blue.ReturnFlag, 10000);
+                                        }
+                                        else
+                                        {
+                                            role.RemoveFlag1(Effect1.Cyclone);
+                                            role.CaptureFlagOwner = Capture_The_Flag.TeamType.Blue;
+                                            Kernel.CaptureTheFlag.Map.Remove(Kernel.CaptureTheFlag.Blue.GroundFlag, true);
+                                            role.AddFlag2(Effect2.CaryingFlag);
+                                        }
+                                        break;
+                                    case 10013://white ground
+                                        if (Kernel.CaptureTheFlag == null)
+                                            return;
+                                        if (Kernel.CaptureTheFlag.White.Members.Contains(role))
+                                        {
+                                            Kernel.CaptureTheFlag.Map.Remove(Kernel.CaptureTheFlag.White.GroundFlag, true);
+                                            Kernel.CaptureTheFlag.White.DelayedActions.RemoveAction(DelayedActionType.ReturnFlag);
+                                            Kernel.CaptureTheFlag.White.DelayedActions.AddAction(DelayedActionType.ReturnFlag, Kernel.CaptureTheFlag.White.ReturnFlag, 10000);
+                                        }
+                                        else
+                                        {
+                                            role.RemoveFlag1(Effect1.Cyclone);
+                                            role.CaptureFlagOwner = Capture_The_Flag.TeamType.White;
+                                            Kernel.CaptureTheFlag.Map.Remove(Kernel.CaptureTheFlag.White.GroundFlag, true);
+                                            role.AddFlag2(Effect2.CaryingFlag);
+                                        }
+                                        break;
+                                    case 10014: //black ground
+                                        if (Kernel.CaptureTheFlag == null)
+                                            return;
+                                        if (Kernel.CaptureTheFlag.Black.Members.Contains(role))
+                                        {
+                                            Kernel.CaptureTheFlag.Map.Remove(Kernel.CaptureTheFlag.Black.GroundFlag, true);
+                                            Kernel.CaptureTheFlag.Black.DelayedActions.RemoveAction(DelayedActionType.ReturnFlag);
+                                            Kernel.CaptureTheFlag.Black.DelayedActions.AddAction(DelayedActionType.ReturnFlag, Kernel.CaptureTheFlag.Black.ReturnFlag, 10000);
+                                        }
+                                        else
+                                        {
+                                            role.RemoveFlag1(Effect1.Cyclone);
+                                            role.CaptureFlagOwner = Capture_The_Flag.TeamType.Black;
+                                            Kernel.CaptureTheFlag.Map.Remove(Kernel.CaptureTheFlag.Black.GroundFlag, true);
+                                            role.AddFlag2(Effect2.CaryingFlag);
+                                        }
+                                        break;
+                                }
+                            }
+                            #endregion
+                            #region GuildWar Sobs
+                            if (role.Guild != null && attacker.Map.ID == 1038 && GuildWar.Running)
+                            {
+                                if (!GuildWar.GuildScores.ContainsKey(role.Guild))
+                                    GuildWar.GuildScores.Add(role.Guild, 0);
+
+                                switch (sobatk.UID)
+                                {
+                                    case 6700://pole
+                                        GuildWar.GuildScores[role.Guild] += damage;
+                                        GuildWar.RoundEnd();
+                                        break;
+                                    case 6701://left gate
+                                        GuildWar.ToggleLeftGate();
+                                        break;
+                                    case 6702://right gate
+                                        GuildWar.ToggleRightGate();
+                                        break;
+                                }
+                            }
+                            #endregion
+                        }
+                        else
+                            role.XP++;
+                        if (attacked is Player)
+                        {  
+                            if (role.EventTeam == null && !attacked.ContainsFlag1(Effect1.BlueName) && !attacked.ContainsFlag1(Effect1.BlackName))
+                            {
+                                role.AddEffect1(Effect1.BlueName, 20000);
+                                short toAdd = 10;//reduce based on enemies and such
+                                if (attacked.ContainsFlag1(Effect1.RedName))
+                                    toAdd = 3;
+                                if (Kernel.FreePk.Contains(attacker.Map.ID))
+                                    toAdd = 0;
+                                role.PkPoints += toAdd;
+                                if (role.PkPoints > 29)
+                                {
+                                    if (!role.ContainsFlag1(Effect1.RedName) && !role.ContainsFlag1(Effect1.BlackName))
+                                        if (role.PkPoints > 99)
+                                            role.AddFlag1(Effect1.BlackName);
+                                        else
+                                            role.AddFlag1(Effect1.RedName);
+                                }
+                            }
+                            if (attacked.ContainsFlag2(Effect2.CaryingFlag))
+                            {
+                                attacked.RemoveFlag2(Effect2.CaryingFlag);
+                                if (attacked.Map.ID == 2060 && Kernel.CaptureTheFlag != null)
+                                {
+                                    switch ((attacked as Player).CaptureFlagOwner)
+                                    {
+                                        case Capture_The_Flag.TeamType.Red:
+                                            {
+                                                SOB drop = Kernel.CaptureTheFlag.Red.GroundFlag;
+                                                drop.X = attacked.X;
+                                                drop.Y = attacked.Y;
+                                                drop.Health = drop.MaxHealth;
+                                                Kernel.CaptureTheFlag.Map.Insert(drop);
+                                                //TODO DELAYED ACTION
+                                                break;
+                                            }
+                                        case Capture_The_Flag.TeamType.Blue:
+                                            {
+                                                SOB drop = Kernel.CaptureTheFlag.Blue.GroundFlag;
+                                                drop.X = attacked.X;
+                                                drop.Y = attacked.Y;
+                                                drop.Health = drop.MaxHealth;
+                                                Kernel.CaptureTheFlag.Map.Insert(drop);
+                                                break;
+                                            }
+                                        case Capture_The_Flag.TeamType.White:
+                                            {
+                                                SOB drop = Kernel.CaptureTheFlag.White.GroundFlag;
+                                                drop.X = attacked.X;
+                                                drop.Y = attacked.Y;
+                                                drop.Health = drop.MaxHealth;
+                                                Kernel.CaptureTheFlag.Map.Insert(drop);
+                                                break;
+                                            }
+                                        case Capture_The_Flag.TeamType.Black:
+                                            {
+                                                SOB drop = Kernel.CaptureTheFlag.Black.GroundFlag;
+                                                drop.X = attacked.X;
+                                                drop.Y = attacked.Y;
+                                                drop.Health = drop.MaxHealth;
+                                                Kernel.CaptureTheFlag.Map.Insert(drop);
+                                                break;
+                                            }
+                                    }
+                                }
+                            }
+                        }
+                        if (role.KoSpellActive)
+                        {
+                            role.KoCount++;
+                            switch (role.ActiveXpSkill)
+                            {
+                                case 1110:
+                                    if (role.CycloneStarted + role.CycloneDuration - Native.timeGetTime() < 25000)
+                                        role.CycloneDuration += 750;
+                                    break;
+                                case 1025:
+                                    if (role.SupermanStarted + role.SupermanDuration - Native.timeGetTime() < 25000)
+                                        role.SupermanDuration += 700;
+                                    break;
+                                case 10390:
+                                    if (role.KoCount >= 30)
+                                        role.OblivionEnd();
+                                    break;
+                            }
+                        }
+                    }
+                    attacked.Health = 0;
+                    CombatDiagnostic.Health(attacker, attacked, "lethal_hp_after", damage);
+                    attacked.Kill(attacker);
+                    CombatDiagnostic.Health(attacker, attacked, "kill_returned_hp", damage);
+                    Packet.InteractPacket killpack = new Packet.InteractPacket
+                    {
+                        Action = InteractAction.Kill,
+                        SenderId = attacker.UID,
+                        TargetId = attacked.UID,
+                        PositionX = attacked.X,
+                        PositionY = attacked.Y,
+                        Effect = 1
+                    };
+                    if (attacker is Player && (attacker as Player).KoSpellActive)
+                        killpack.KoCount = (ushort)(attacker as Player).KoCount;
+                    attacker.SendToScreen(killpack, true);
+                    //User has killed someone inside an event
+                    if (attacker is Player)
+                    {
+                        Player role = attacker as Player; if (role.Event != null)
+                        {
+                            //Change handling based on event type (EG: Deathmatch doesn't require teams)
+                            switch (role.Tournament)
+                            {
+                                case TournamentType.TeamDeathmatch:
+                                    {
+                                        if (role.EventTeam != null)
+                                        {
+                                            (role.EventTeam as Handlers.Events.TDM.Team).Score++;
+                                            role.Event.WinConditions(role.EventTeam);
+                                            if (role.EventTeam != null)
+                                            {
+                                                var targ = attacked as Player;
+                                                targ.SendMessage("SYSTEM", role.Name, "You have been slain. You will be auto revived in 5 seconds", 0xffffff, ChatType.Center);
+                                                targ.DelayedActions.AddAction(DelayedActionType.AutoRevive, targ.ReviveNOCHECKS, 5000);
+                                            }
+                                        }
+                                        break;
+                                    }
+                            }
+                        }
+                    }
+                }
+            }
+            catch { CombatDiagnostic.Mark("APPLY", "existing_catch"); }
+        }
+        #endregion
+        #region Target Checks
+        public static bool IsGuard(Monster who)
+        {
+            try { return who.BaseMonster.Mesh == 900; }
+            catch { return false; }
+        }
+
+        public static bool ValidTarget(Entity attacker, Entity attacked)
+        {
+            try
+            {
+                if (attacker.UID == attacked.UID)
+                    return false;
+
+                if (!attacked.FinishedLogin)
+                    return false;
+
+                if (!attacked.Alive)
+                    return false;
+
+                if (attacker is Player)
+                {
+                    var main = attacker as Player;
+                bool ctfOpposingPlayer = false;
+                    
+                    if (attacker.Map.ID == 2060)
+                    {
+                        if (attacked is Player)
+                        {
+                            var minor = attacked as Player; 
+                            if (main.CtfTeam == minor.CtfTeam)
+                                return false;
+                            if (Kernel.CQMAP.ContainsKey(attacker.MapID))
+                        {
+                            if (Kernel.CQMAP[attacker.MapID].ContainsFlag(MapTypeFlags.PkDisable))
+                                return false;
+                            ctfOpposingPlayer = true;
+                        }  
+                        }
+                        else if (attacked is SOB)
+                        {
+                            var minor = attacked as SOB;
+                            if (main.CtfTeam == null || main.CtfTeam.Flag == minor)
+                                return false;
+                            // CTF flags must obey the same map attack-disable gates as CTF players.
+                            if (Kernel.NoPkMap.Contains(attacker.Map.ID))
+                                return false;
+                            if (Kernel.CQMAP.ContainsKey(attacker.MapID) &&
+                                Kernel.CQMAP[attacker.MapID].ContainsFlag(MapTypeFlags.PkDisable))
+                                return false;
+                        }
+                    }
+                    if (attacked is Player || attacked is AI)
+                    {                       
+                        if (attacked.StatusSet.ContainsKey(StatusType.ReviveProtection))
+                            return false;
+                        if (Kernel.NoPkMap.Contains(attacker.Map.ID))
+                            return false;
+                        var minor = attacked as Player;
+                        // AI has no Player tournament/team state. Preserve legacy deny outcomes
+                        // without throwing NullReferenceException into the per-hit catch.
+                        if (minor == null)
+                            return main.Tournament != TournamentType.TeamDeathmatch && main.AttackMode == PkMode.Pk;
+                        #region Tournament Checks
+                        if (main.Tournament != TournamentType.None)
+                        {
+                            switch(main.Tournament)
+                            {
+                                case TournamentType.TeamDeathmatch:
+                                    //Both are in a team and the team is the same. NO HITTING TEAMMATES!
+                                    if(minor.EventTeam != null && main.EventTeam != null && main.EventTeam == minor.EventTeam)
+                                        return false;
+                                    break;
+                            }
+                        }
+                        #endregion
+                        if (ctfOpposingPlayer) return true;
+                    switch (main.AttackMode)
+                        {
+                            case PkMode.Pk:
+                                {
+                                    return true;
+                                }
+                            case PkMode.Capture:
+                                {
+                                    if (minor.ContainsFlag1(Effect1.BlueName) || minor.ContainsFlag1(Effect1.BlackName))
+                                        return true;
+                                    break;
+                                }
+                            case PkMode.Peace:
+                                {
+                                    return false;
+                                }
+                            case PkMode.Team:
+                                {
+                                    var canPk = true;
+
+                                    if (main.GetFriend(minor.UID) != null) canPk = false;
+                                    if (main.Spouse == minor.Name) canPk = false;
+
+                                    if (main.GuildId != 0)
+                                    {
+                                        if (main.MasterGuildId == minor.MasterGuildId) canPk = false;
+                                        else
+                                        {
+                                            var guild = GuildManager.GetGuild(main.MasterGuildId);
+                                            if (guild != null)
+                                            {
+                                                if (guild.IsAllied(minor.GuildId)) canPk = false;
+                                            }
+                                        }
+                                    }
+
+                                    return canPk;
+                                }
+                        }
+
+                        return false;
+                    }
+
+                    if (attacked is Monster)
+                    {
+                        var minor = attacked as Monster;
+                        if (IsGuard(minor)) return main.AttackMode == PkMode.Pk;
+                        return true;
+                    }
+
+                    if (attacked is SOB)
+                    {
+                        //Handle ctf and other sobs
+                        var minor = attacked as SOB;
+                        if (GuildWar.CurrentWinner != null && attacker.Map.ID == 1038)
+                        {
+                            if (main.GuildId != 0)
+                        {
+                            var winningGuild = GuildWar.CurrentWinner;
+                            if (winningGuild.Id == main.GuildId)
+                                return false;
+                            var memberGuild = GuildManager.GetGuild(main.GuildId);
+                            // Membership without a current GuildManager entry is stale.
+                            if (memberGuild == null)
+                                return false;
+                            // The verified fealty/master-guild contract defines this affiliation,
+                            // not the cached Player.Guild object or guessed ally semantics.
+                            if (memberGuild.MasterGuildId == winningGuild.MasterGuildId)
+                                return false;
+                        }
+                        }
+                        return true;
+                    }
+                }
+                else if (attacker is Monster)
+                {
+                    var main = attacker as Monster;
+                    if (attacked is Player)
+                    {
+                        var minor = attacked as Player;
+                        if (IsGuard(main))
+                            if (minor.ContainsFlag1(Effect1.BlueName) || minor.ContainsFlag1(Effect1.BlackName))
+                                return true;
+                            else
+                                return false;
+                        return true;
+                    }
+                    if (attacked is Monster)
+                    {
+                        var minor = attacked as Monster;
+                        if (IsGuard(main))
+                            return !IsGuard(minor);
+                        return IsGuard(minor);
+                    }
+                }
+                else if (attacker is AI)
+                    return true;
+                Kernel.WriteLine("Oops! We have an unhandled return from Valid Pk Check!");
+                Kernel.WriteLine("Throw a breakpoint please!");
+                return false;
+            }
+            catch { return false; }
+        }
+        #endregion
+        #region Accuracy
+        public static bool AccuracyCheck(Entity attacker, Entity attacked)
+        {
+            try
+            {
+                const int DODGE = 30;
+                double hitrate = 60;
+                if (attacker.ContainsFlag1(Effect1.Superman))
+                    return true;
+                if (attacked is Monster)
+                {
+                    Monster role = attacked as Monster;
+                    if (role != null)
+                        hitrate = Math.Min(100, Math.Max(0, 100 + 40 - DODGE - role.BaseMonster.Dodge / 4));
+                }
+                else if (attacked is Player)
+                {
+                    Player role = attacked as Player;
+                    if (role != null)
+                        hitrate = Math.Min(100, Math.Max(0, 100 + 40 - DODGE - (role.Dodge)));
+                }
+                else if (attacked is SOB)
+                    hitrate = 75;
+                return Calculations.Damage.PercentSuccess(hitrate);
+            }
+            catch { return false; }
+        }
+        #endregion
+
+        public struct Targ
+        {
+            public Targ(Entity target, int dmg, bool hit = true, uint activType = 0, uint activValue = 0)
+            {
+                Who = target;
+                Dmg = dmg;
+                Hit = hit;
+                ActivationType = activType;
+                ActivationValue = activValue;
+            }
+            public Entity Who;
+            public int Dmg;
+            public bool Hit;
+            public uint ActivationType;
+            public uint ActivationValue;
+        } 
+    }
+}

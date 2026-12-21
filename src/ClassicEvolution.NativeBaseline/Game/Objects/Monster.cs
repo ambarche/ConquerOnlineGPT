@@ -1,0 +1,555 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text;
+using Albetros.Game.Packet;
+using Albetros.Core;
+using Albetros.Core.Space;
+using Albetros.Core.Enum;
+namespace Albetros.Game
+{
+   public  class Monster: Entity
+   {
+       public bool Companion = false;
+       #region what's added/edited is in side the region
+       public uint ActiveTarget = 0;
+       public int SpawnX, SpawnY;
+       public bool Killed, Removed;
+       Point centerSpawn;
+       ushort spread;
+       public DateTime Died, ReadyToBeRemoved, ReadytoBeRevived;
+       public Core.Util.ThreadSafeList<uint> Targets = new Core.Util.ThreadSafeList<uint>();
+       public static uint _mobCounter = 400000;
+       public int RespawnRate;
+       public static void Generate(Structures.MonsterInfo info, ushort Amount, ushort spread, ushort x, ushort y, uint Map, int respawntime)
+       {
+           for (int i = 0; i < Amount; i++)
+           {
+               try
+               {
+                   var monster = new Monster(info);
+                   monster.centerSpawn = new Point(x, y);
+                   monster.spread = spread;
+                   monster.StatusEffect1 = 0;
+                   monster.StatusEffect2 = 0;
+                   monster.Map = Kernel.Maps[Map];
+                   var spawnPoint = new Point(Kernel.RND.Next(x - spread, x + spread), Kernel.RND.Next(y - spread, y + spread));
+                   for (var tries = 0; tries < 10 && !Kernel.DmapHandler.Maps[(int)monster.Map.ID].Check(spawnPoint.X, spawnPoint.Y); tries++)
+                   {
+                       spawnPoint = new Point(Kernel.RND.Next(x - spread, x + spread), Kernel.RND.Next(y - spread, y + spread));
+                   }
+                   if (!Kernel.DmapHandler.Maps.ContainsKey((int)monster.Map.ID)) Kernel.WriteLine("NO MAP FOR ID: " + monster.Map.ID);
+                   if (!Kernel.DmapHandler.Maps[(int)monster.Map.ID].Check(spawnPoint.X, spawnPoint.Y)) continue;
+                   monster.SpawnX = spawnPoint.X;
+                   monster.SpawnY = spawnPoint.Y;
+                   monster.Location = spawnPoint;
+                   monster.Direction = (byte)Kernel.RND.Next(0, 8);
+                   monster.UID = _mobCounter++;
+                   monster.RespawnRate = respawntime;
+                   monster.Map.Insert(monster);
+                   Kernel.Monsters.Add(monster.UID, monster);
+
+               }
+               catch {}
+           }
+       }
+       void DropItems(Entity killer)
+       {
+           if (killer is Player)
+           {
+               var role = killer as Player;
+               #region CP Award
+               if (BaseMonster.Level / 3 > 0)
+                   if (Level + 6 >= killer.Level && Calculations.Damage.PercentSuccess(1.5))
+                   {
+                       var cp = Kernel.RandomNext(1, 16);
+                       if (cp > 15)
+                           return;
+                       if (role.UsesNative5987Game)
+                       {
+                           if (role.TryCreditNativeCurrency(0, (uint)cp))
+                               role.SendMessage("SYSTEM", role.Name, "You received " + cp + " cps for killing a(n) " + BaseMonster.Name, uint.MaxValue, ChatType.System);
+                       }
+                       else
+                       {
+                           role.SendMessage("SYSTEM", role.Name, "You received " + cp + " cps for killing a(n) " + BaseMonster.Name, uint.MaxValue, ChatType.System);
+                           role.CP += (uint)(cp);
+                       }
+                   }
+               #endregion
+               #region Boss
+               if (Boss)
+               {
+                   if (Level > 125)
+                   {
+                       Kernel.SendToServer(new TalkPacket("SYSTEM", "ALLUSERS", "Praise " + role.Name + " for riding the world of the loathsome " + BaseMonster.Name + "!", "", 0xffffff, ChatType.Center));
+                       role.GainExp(1200);//two exp balls
+                       role.AddItem(1088000);
+                       Point dropLoc = Calculations.Movement.FindItemLoc(this);
+                       for (int I = 0; I < 3; I++)
+                       {
+                           dropLoc = Calculations.Movement.FindItemLoc(this);
+                           if (Calculations.Movement.ItemCheck(Map, dropLoc))
+                           {
+                               GroundItem gi = new GroundItem(new Structures.ItemInfo(1088000), (ushort)dropLoc.X, (ushort)dropLoc.Y, (Map)Map, killer is Player ? killer.UID : 0);
+                               SendToScreen(Packet.GroundItem.Create(gi, 1), false);
+                           }
+                       }
+                   }
+                   if (Level + 5 >= role.Level)
+                   {
+                       //Minor bosses need to give exp AND drop soul/refinery
+                       if (role.Team != null)
+                       {
+                           foreach (Player m in role.Team.Members)
+                               if (Calculations.Movement.Distance(m, role) < 18)
+                                   m.GainExpBall(300, true);
+                           if (Calculations.Movement.Distance(role, role.Team.Leader) < 18)
+                               role.Team.Leader.GainExpBall(300, true);
+                       }
+                       else
+                           role.GainExpBall(300, true);//half exp ball
+                       var posSouls = from I in Kernel.Itemtypes where I.Value.Requirements.Level < Level + 10 && I.Value.Id >= 800000 && I.Value.Id <= 800612 select I;
+                       if (posSouls.Count() > 0)
+                       {
+                           for (int i = 0; i < Calculations.Items.ProgressiveCount(3, 75); i++)
+                           {
+                               var soulDrop = posSouls.ToArray()[Kernel.RandomNext(0, posSouls.Count())];
+                               Point dropLoc = Calculations.Movement.FindItemLoc(this);
+                               if (Calculations.Movement.ItemCheck(Map, dropLoc))
+                               {
+                                   GroundItem gi = new GroundItem(new Structures.ItemInfo(soulDrop.Value.Id), (ushort)dropLoc.X, (ushort)dropLoc.Y, (Map)Map, killer is Player ? killer.UID : 0);
+                                   SendToScreen(Packet.GroundItem.Create(gi, 1), false);
+                               }
+                               else
+                                   break;
+                           }
+                       }
+                       var posRefinery = from I in Kernel.Itemtypes where I.Value.Id >= 721350 && I.Value.Id <= 721499 select I;
+                       if(posRefinery.Count() > 0)
+                           for (int i = 0; i < Calculations.Items.ProgressiveCount(3, 75); i++)
+                           {
+                               var refineryDrop = posRefinery.ToArray()[Kernel.RandomNext(0, posSouls.Count())];
+                               Point dropLoc = Calculations.Movement.FindItemLoc(this);
+                               if (Calculations.Movement.ItemCheck(Map, dropLoc))
+                               {
+                                   GroundItem gi = new GroundItem(new Structures.ItemInfo(refineryDrop.Value.Id), (ushort)dropLoc.X, (ushort)dropLoc.Y, (Map)Map, killer is Player ? killer.UID : 0);
+                                   SendToScreen(Packet.GroundItem.Create(gi, 1), false);
+                               }
+                               else
+                                   break;
+                           }
+                   }
+               }
+               #endregion               
+               #region Drop ItemTypes
+               if (BaseMonster.DropRules != null && BaseMonster.DropRules.Count > 0)
+               {
+                   if (!Boss || Level + 5 >= role.Level)
+                       foreach (Structures.DropRule i in BaseMonster.DropRules)
+                       {
+                           while (Calculations.Damage.PercentSuccess(i.Chance))
+                           {
+                               Point dropLoc = Calculations.Movement.FindItemLoc(this);
+                               if (Calculations.Movement.ItemCheck(Map, dropLoc))
+                               {
+                                   GroundItem gi = new GroundItem(new Structures.ItemInfo(i.ItemID), (ushort)dropLoc.X, (ushort)dropLoc.Y, (Map)Map, killer is Player ? killer.UID : 0);
+                                   SendToScreen(Packet.GroundItem.Create(gi, 1), false);
+                               }
+                               else
+                                   break;
+                           }
+                       }
+               }
+           }
+               #endregion
+           #region DropGems
+           if (Calculations.Damage.PercentSuccess(.4))
+           {
+               uint dropID = Kernel.NormalGemIDs[Kernel.RandomNext(0, Kernel.NormalGemIDs.Count)];
+               if (Kernel.RandomNext(99) == 1)
+                   dropID++;
+               Point dropLoc = Calculations.Movement.FindItemLoc(this);
+               if (Calculations.Movement.ItemCheck(Map, dropLoc))
+               {
+                   GroundItem gi = new GroundItem(new Structures.ItemInfo(dropID), (ushort)dropLoc.X, (ushort)dropLoc.Y, (Map)Map, killer is Player ? killer.UID : 0);
+                   SendToScreen(Packet.GroundItem.Create(gi, 1), false);
+               }
+           }
+           #endregion
+           #region Normal Drops
+           for (int i = 0; i < Calculations.Items.ProgressiveCount(4, 10); i++)
+           {
+               Structures.ItemInfo drop;
+               if (Calculations.Items.GenerateItemDrop(this, out drop))
+               {
+                   if(drop.StaticID % 10 == 9)
+                       Kernel.SupersDropped++;
+                   if (drop.StaticID % 10 == 8)
+                       Kernel.ElitesDropped++;
+                   if (drop.Plus > 0)
+                       Kernel.PlusItemsDropped++;
+                   Point dropLoc = Calculations.Movement.FindItemLoc(this);
+                   if (!Calculations.Movement.ItemCheck(Map, dropLoc))
+                       break;
+                   GroundItem gi = new GroundItem(drop, (ushort)dropLoc.X, (ushort)dropLoc.Y, (Map)Map, killer is Player ? killer.UID : 0);
+                   SendToScreen(Packet.GroundItem.Create(gi, 1), false);
+               }
+               else
+                   break;
+           }
+           #endregion  
+           #region Drop Gold
+           for (int i = 0; i < Calculations.Items.ProgressiveCount(4, 20); i++)
+           {
+
+               uint money = (uint)Kernel.RandomNext(BaseMonster.Level, BaseMonster.Level * 105);
+               if (money > 100000)
+                   money = 100000;
+               uint itemID = 1090000;
+               if (money > 10000)
+                   itemID = 1091020;
+               else if (money > 5000)
+                   itemID = 1091010;
+               else if (money > 1000)
+                   itemID = 1091000;
+               else if (money > 100)
+                   itemID = 1090020;
+               else if (money > 50)
+                   itemID = 1090010;
+
+               Structures.ItemInfo drop;
+               if (Calculations.Items.GenerateItemDrop(this, out drop))
+               {
+                   Point dropLoc = Calculations.Movement.FindItemLoc(this);
+                   if (!Calculations.Movement.ItemCheck(Map, dropLoc))
+                       break;
+                   GroundItem gi = new GroundItem(itemID, money, dropLoc, (Map)Map, killer is Player ? killer.UID : 0);
+                   SendToScreen(Packet.GroundItem.Create(gi, 1), false);
+               }
+               else
+                   break;
+           }
+           #endregion
+           #region DropPlusStone
+           if (Calculations.Damage.PercentSuccess(.3))
+           {
+               uint dropid = 730001;
+               dropid += (uint)Calculations.Items.ProgressiveCount(3, 15);
+               if (!Kernel.Itemtypes.ContainsKey(dropid))
+               { Kernel.WriteLine("ERROR: Cannot drop item id: " + dropid); return; }
+               Point dropLoc = Calculations.Movement.FindItemLoc(this);
+               if (Calculations.Movement.ItemCheck(Map, dropLoc))
+               {
+                   Kernel.PlusStonesDropped++;
+                   GroundItem gi = new GroundItem(new Structures.ItemInfo(dropid), (ushort)dropLoc.X, (ushort)dropLoc.Y, (Map)Map, killer is Player ? killer.UID : 0);
+                   SendToScreen(Packet.GroundItem.Create(gi, 1), false);
+               }
+           }
+           #endregion
+           #region DropMeteor
+           if (Calculations.Damage.PercentSuccess(.8))
+           {
+               Point dropLoc = Calculations.Movement.FindItemLoc(this);
+               if (Calculations.Movement.ItemCheck(Map, dropLoc))
+               {
+                   Kernel.MetsDropped++;
+                   GroundItem gi = new GroundItem(new Structures.ItemInfo(1088001), (ushort)dropLoc.X, (ushort)dropLoc.Y, (Map)Map, killer is Player ? killer.UID : 0);
+                   SendToScreen(Packet.GroundItem.Create(gi, 1), false);
+               }
+           }
+           #endregion
+           #region DropDragonBall
+           if (Calculations.Damage.PercentSuccess(.09))//was .085
+           {
+               Point dropLoc = Calculations.Movement.FindItemLoc(this);
+               if (Calculations.Movement.ItemCheck(Map, dropLoc))
+               {
+                   Kernel.DbsDropped++;
+                   if (killer is Player)
+                   {
+                       Player role = killer as Player;
+                       role.Send(Packet.DataPacket.Create(role.UID, DataAction.DragonBallDropped, 0, 0, 0, 0, 0, 0, 0));
+                       Kernel.SendToServer(new Packet.TalkPacket("SYSTEM", "ALLUSERS", "A monster killed by " + role.Name + " has dropped a DragonBall!", "", 0xffffff, ChatType.Center));
+                   }                  
+                   GroundItem gi = new GroundItem(new Structures.ItemInfo(1088000), (ushort)dropLoc.X, (ushort)dropLoc.Y, (Map)Map, killer is Player ? killer.UID : 0);
+                   SendToScreen(Packet.GroundItem.Create(gi, 1), false);
+               }
+           }
+           #endregion        
+       }  
+       public override void Kill(Entity killer)
+       {
+           try
+           {
+               Kernel.MobsKilled++;
+               if (killer is Player)
+               {
+                   var k = killer as Player;
+                   Calculations.Experience.GiveKillExperience(this, k);
+               }
+               StatusEffect1 = 32;
+               Removed = true; Killed = true; Health = 0; Died = DateTime.Now;
+               var randomExtra = Kernel.RandomNext(100, 2000);
+               ReadyToBeRemoved = DateTime.Now.AddMilliseconds(randomExtra);
+               ReadytoBeRevived = DateTime.Now.AddSeconds(RespawnRate).AddMilliseconds(randomExtra);
+               DropItems(killer);
+               KilledAt = DateTime.Now.AddMilliseconds(randomExtra);
+           }
+           catch { }
+       }
+       public void Revive()
+       {
+           try
+           {
+               if (Alive || Map == null) return;
+               if (!Kernel.DmapHandler.Maps.ContainsKey((int)Map.ID))
+               {
+                   Kernel.WriteLine("NO MAP FOR ID: " + Map.ID);
+                   return;
+               }
+               Point newLoc = new Core.Space.Point(Kernel.RND.Next(centerSpawn.X - spread, centerSpawn.X + spread), Kernel.RND.Next(centerSpawn.Y - spread, centerSpawn.Y + spread));
+               for (int tries = 0; tries < 10 && !Kernel.DmapHandler.Maps[(int)Map.ID].Check(newLoc.X, newLoc.Y); tries++)
+               {
+                   newLoc = new Core.Space.Point(Kernel.RND.Next(centerSpawn.X - spread, centerSpawn.X + spread), Kernel.RND.Next(centerSpawn.Y - spread, centerSpawn.Y + spread));
+               } 
+               if (!Kernel.DmapHandler.Maps[(int)Map.ID].Check(newLoc.X, newLoc.Y)) newLoc = Location;
+               if (!Kernel.DmapHandler.Maps[(int) Map.ID].Check(newLoc.X, newLoc.Y)) return;
+               BroadcastToScreen(DataPacket.Create(UID, DataAction.RemoveEntity, 0, 0, 0, 0, 0, 0), RespawnPublication.Remove);
+               StatusEffect1 = 0;
+               _stateff2 = 0;
+               Location = newLoc;
+               // A revived monster must not be processed by its previous death timers.
+               Killed = false;
+               Removed = false;
+               Health = MaxHealth;
+               this.NextAttack = DateTime.Now.AddSeconds(2);
+               this.NextMove = DateTime.Now.AddSeconds(2);
+               BroadcastToScreen(SpawnPlayerPacket.Create(this), RespawnPublication.Spawn);
+               BroadcastToScreen(Packet.DataPacket.GeneralDataA(UID, 0, 0, 0, 134, 1, (ushort) Location.X, (ushort) this.Location.Y), RespawnPublication.Followup);
+           }
+           catch
+           {
+           }
+       }
+
+       #endregion
+       public Monster(Structures.MonsterInfo info)
+       {
+           BaseMonster = info;
+           Boss = info.Boss;
+           Health = info.MaxHp;
+           NextMove = NextAttack = DateTime.Now;
+           Owner = null;
+           if (BaseMonster.Mesh == 900)
+               AttackType = MonsterAttackType.Guard;
+           if (BaseMonster.Skills.Count > 0)
+           foreach (ushort s in BaseMonster.Skills)           
+               Skills.Add(s, new Structures.ProficiencySpellStructure(s, 0, 0));    
+           if (info.MagicType > 0)
+               Skills.Add((ushort)info.MagicType, new Structures.ProficiencySpellStructure((ushort)info.MagicType, 0, 0));
+       }
+       public Monster(Structures.MonsterInfo info, Spawn owner)
+       {
+           BaseMonster = info;
+           Boss = info.Boss;
+           Health = info.MaxHp;
+           NextMove = NextAttack = DateTime.Now;
+           Owner = owner;
+           if (Boss)
+               AttackType = MonsterAttackType.Boss;
+           if (BaseMonster.Mesh == 900)
+               AttackType = MonsterAttackType.Guard;
+           if (BaseMonster.Skills.Count > 0)
+               foreach (ushort s in BaseMonster.Skills)
+               {
+                   Skills.Add(s, new Structures.ProficiencySpellStructure(s, 0, 0));
+               } 
+           if (info.MagicType > 0)
+               Skills.Add((ushort)info.MagicType, new Structures.ProficiencySpellStructure((ushort)info.MagicType, 0, 0));
+       }
+       public DateTime RevivedAt = DateTime.Now;
+       public override uint LastJump { get; set; }
+       public override uint LastAttack { get; set; }
+       public override uint LastWalk { get; set; }
+       public bool Boss = false;                 
+       public override void Send(byte[] packet)
+       { }
+       public override uint MaxHealth
+       {
+           get
+           {
+               return BaseMonster.MaxHp;
+           }
+       }
+       private byte _stam = 100;
+       public override byte Level
+       {
+           get
+           {
+               return BaseMonster.Level;
+           }
+           set
+           {
+               BaseMonster.Level = value;
+           }
+       }
+       public override byte Stamina
+       {
+           get
+           {
+               return _stam;
+           }
+           set
+           {
+               _stam = value;
+           }
+       }
+       public override ushort MaxMana
+       {
+           get { return 1000; }
+       }
+       public override ushort Mana
+       {
+           get
+           {
+               return 1000;
+           }
+           set           { }
+       }
+       public override bool FinishedLogin
+       {
+           get { return true; }
+           set{}
+       }     
+       public MonsterAttackType AttackType = MonsterAttackType.Normal;
+       public MonsterAction MobActionType = MonsterAction.Idle;
+       public Structures.MonsterInfo BaseMonster;
+       public override int AttackRange
+       {
+           get { return BaseMonster.AttackRange; }
+       }
+       public Spawn Owner;      
+        #region Monster Stats
+       private uint _health;
+       
+        public DateTime NextMove, NextAttack;
+        public DateTime ReviveTime;
+        private byte _dir;
+        public byte Direction
+        {
+            get { return _dir; }
+            set { _dir = value; }
+        }
+        #endregion      
+        
+        #region Methods
+        public override bool Alive
+        {
+            get { return Health > 0; }
+        }
+        public bool SendSpawn(Player target)
+        {
+            if (target != null && target.Client.Connected &&!ContainsFlag1(Effect1.Dead))
+            {
+                target.Send(SpawnPlayerPacket.Create(this));
+                return true;
+            }
+            else
+                return false;
+        }
+        private Dictionary<ushort, Structures.ProficiencySpellStructure> _skills = new Dictionary<ushort, Structures.ProficiencySpellStructure>();
+        public override Dictionary<ushort, Structures.ProficiencySpellStructure> Skills
+        {
+            get { return _skills; }
+            set { _skills = value; }
+        }
+        public override uint Health
+        {
+            get
+            {
+                return _health;
+            }
+            set
+            {
+                _health = value;
+            }
+        }
+        private enum RespawnPublication { None, Remove, Spawn, Followup }
+
+        public override void SendToScreen(byte[] data, bool self)
+        {
+            BroadcastToScreen(data, RespawnPublication.None);
+        }
+
+        private void BroadcastToScreen(byte[] data, RespawnPublication publication)
+        {
+            try
+            {
+                if (Map == null)
+                    return;
+                var toSend = from I in Map.QueryScreen(this)
+                             where I is Player && (I as Player).FinishedLogin
+                             select I;
+
+                // Snapshot once; disconnected observers must not abort the broadcast.
+                foreach (ILocatableObject i in toSend.ToArray())
+                {
+                    Player role = i as Player;
+                    if (role != null )
+                    {
+                        if (role.Client == null || !role.Client.Connected) continue;
+                        if (!role.FinishedLogin) continue;
+                        if (role.UsesNative5987Game && publication != RespawnPublication.None)
+                        {
+                            if (!object.ReferenceEquals(role.Map, Map)) continue;
+                            if (publication == RespawnPublication.Remove)
+                            {
+                                role.RemoveFromScreenMobList(UID);
+                                continue;
+                            }
+                            if (publication == RespawnPublication.Spawn)
+                            {
+                                role.AddToScreenMobList(UID, true);
+                                continue;
+                            }
+                            if (!role.HasNativeMonsterSpawn(this)) continue;
+                        }
+                        // A relative step assumes a prior spawn. A newly observed
+                        // monster spawns at its current position instead of moving twice.
+                        if (role.UsesNative5987Game && data != null && data.Length == 32 &&
+                            BitConverter.ToUInt16(data, 0) == 24 && BitConverter.ToUInt16(data, 2) == 10005 &&
+                            BitConverter.ToUInt32(data, 8) == UID && !role.HasNativeMonsterSpawn(this))
+                        {
+                            role.AddToScreenMobList(UID, true);
+                            continue;
+                        }
+                        CombatDiagnostic.Wire(role, data, "monster_observer_eligible");
+                        role.Send(data.UnsafeClone());
+                    }
+                }
+            }
+            catch (Exception P) { Console.WriteLine(P); }
+        }       
+       /// <summary>
+       /// Pull direction to walk towards target
+       /// </summary>
+       /// <param name="target">target to move towards</param>
+       /// <returns></returns>
+        public byte DirToTarget(Core.Space.ILocatableObject target)
+        {
+            return (byte)Calculations.Movement.GetFacing( Calculations.Movement.GetAngle(X, Y, (ushort)target.Location.X, (ushort)target.Location.Y));
+        }
+       /// <summary>
+       /// gives you the point a chosen direction WOULD chose. Use for dmap checks
+       /// </summary>
+       /// <param name="Dir"></param>
+       /// <returns></returns>
+        public Point WalkPoint(short Dir)
+        {
+            return new Core.Space.Point(X + Common.DeltaX[Dir], Y + Common.DeltaY[Dir]);
+        }
+        public DateTime NextSkill = DateTime.Now.AddSeconds(10);
+        #endregion
+   }
+}

@@ -1,0 +1,3062 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.IO;
+using System.Text;
+using Albetros.Core.Database;
+using Albetros.Core.Enum;
+using Albetros.Game.Packet;
+using MySqlHandler;
+using System.Net;
+using System.Net.Sockets;
+
+namespace Albetros.Game
+{
+    public class Database
+    {
+        public static long SecondsFromNow(DateTime end)
+        {
+            long remaining = 0;
+            if (end < DateTime.Now)
+                return remaining;
+            var diff = end.Subtract(DateTime.Now);
+            remaining += diff.Seconds;
+            remaining += diff.Minutes * 60;
+            remaining += diff.Hours * 3600;
+            remaining += diff.Days * 86400;
+            return remaining;
+        }
+        public static long MsFromNow(DateTime end)
+        {
+            long remaining = 0;
+            if (end < DateTime.Now)
+                return remaining;
+            var diff = end.Subtract(DateTime.Now);
+            remaining += diff.Seconds * 1000;
+            remaining += diff.Minutes * 60000;
+            remaining += diff.Hours * 3600000;
+            return remaining;
+        }
+        public static void GetGwWinner()
+        {
+            MySqlCommand command = new MySqlCommand(MySqlCommandType.SELECT);
+            command.Select("Events");
+            var reader = new MySqlReader(command);
+            if (reader.Read())
+            {
+                uint targetGuildID = reader.ReadUInt32("GuildWarWinner");
+                GuildWar.CurrentWinner = Managers.GuildManager.GetGuild(targetGuildID);
+                if (GuildWar.CurrentWinner != null)
+                {
+                    MySqlCommand cmd = new MySqlCommand(MySqlCommandType.UPDATE);
+                    cmd.Update("Sobs").Set("Name", GuildWar.CurrentWinner.Name).Where("UID", 6700).Execute();
+                }
+            }
+        }
+        public static void LogChat(Packet.TalkPacket pack)
+        {
+            MySqlCommand c1 = new MySqlCommand(MySqlCommandType.INSERT);
+            c1.Insert("ChatLogging").Insert("Sender",pack.Speaker).Insert("Receiver", pack.Hearer).Insert("Msg",pack.Words).Insert("ChatType", (uint)pack.Type).Insert("Time", DateTime.Now.ToString()).Execute(); 
+        }
+        // No external vote receipt or atomic EXP + receipt settlement is qualified.
+        // This is a fixed source gate, not a configuration switch.
+        internal static bool VoteSettlementQualified { get { return false; } }
+        public static void Voted(Player user)
+        {
+            if(!VoteSettlementQualified) return;
+            user.GainExpBall(600, true);
+            string usrIP = ((IPEndPoint)(user.Client.RemoteEndPoint)).Address.ToString();
+
+            MySqlCommand c1 = new MySqlCommand(MySqlCommandType.INSERT);
+            c1.Insert("vote2").Insert("ip", usrIP).Insert("timestamp", DateTime.Now.ToString()).Execute();
+            MySqlCommand c2 = new MySqlCommand(MySqlCommandType.UPDATE);
+            c2.Update("vote2").Set("timestamp", DateTime.Now.ToString()).Where("ip", usrIP).Execute();
+        }
+        public static bool CanVote(Player user)
+        {
+            if(!VoteSettlementQualified) return false;
+            DateTime LastVote = DateTime.Parse("8/9/2010 8:26:10 AM");
+            MySqlCommand command = new MySqlCommand(MySqlCommandType.SELECT);
+            command.Select("vote2").Where("ip", ((IPEndPoint)user.Client.RemoteEndPoint).Address.ToString());
+            var reader = new MySqlReader(command);
+            if (reader.Read())
+            {
+                LastVote = DateTime.Parse(reader.ReadString("timestamp"));
+            }
+            return DateTime.Now > LastVote.AddHours(12);
+        }
+        public static void SetGwWinner(Structures.Guild winner)
+        {
+            MySqlCommand c1 = new MySqlCommand(MySqlCommandType.UPDATE);
+            c1.Update("Events").Set("GuildWarWinner", winner.Id).Execute();
+            MySqlCommand c2 = new MySqlCommand(MySqlCommandType.UPDATE);
+            c2.Update("Sobs").Set("Name", winner.Name).Where("UID",6700).Execute();            
+        }
+        public static void DeleteNpc(uint ID)
+        {
+            MySqlCommand command = new MySqlCommand(MySqlCommandType.DELETE);
+            command.Delete("npcs", "uid", ID).Execute();
+        }
+        // Deletion must not run until all dependent writers and nontransactional tables are qualified.
+        internal static bool CharacterDeletionQualified { get { return false; } }
+        public static void DeleteCharacter(Player user)
+        {
+            // No physical delete until all dependency writers and transaction contracts qualify.
+            // Do not retain a callable chain of partial DELETEs behind a boolean switch.
+            if (user != null) Console.WriteLine("CHARACTER_DELETION_NOT_QUALIFIED");
+        }
+        public static void PullArenaStatistics(Player user)
+        {
+            user.ArenaStats = new Packet.ArenaStatistics();
+             MySqlCommand command = new MySqlCommand(MySqlCommandType.SELECT);
+            command.Select("characters").Where("UID", user.UID);
+            var reader = new MySqlReader(command);
+            if (reader.Read())
+            {
+                user.ArenaStats.ActivityPoints = reader.ReadUInt32("ActivityPoints");
+                user.ArenaStats.ArenaPoints = reader.ReadInt32("ArenaPoints");
+                user.ArenaStats.CurrentHonor = reader.ReadUInt32("CurrentHonor");
+                user.ArenaStats.TotalHonor = reader.ReadUInt32("TotalHonor");
+                user.ArenaStats.LossesSeason = reader.ReadUInt32("LossesSeason");
+                user.ArenaStats.LossesToday = reader.ReadByte("LossesToday");
+                user.ArenaStats.LossesTotal = reader.ReadUInt32("LossesTotal");
+                user.ArenaStats.Rank = ArenaRanking(user.UID);// How are we gonna do this nicely? 
+                user.ArenaStats.Status = 0;
+                user.ArenaStats.TotalHonor = reader.ReadUInt32("TotalHonor");
+                user.ArenaStats.Unknown1=0;
+                user.ArenaStats.WinsSeason = reader.ReadUInt32("WinsSeason");
+                user.ArenaStats.WinsToday = reader.ReadByte("WinsToday");
+                user.ArenaStats.WinsTotal = reader.ReadUInt32("WinsTotal");
+            }
+            return;
+        }
+        public static uint ArenaRanking(uint UID)
+        {
+            MySqlCommand command = new MySqlCommand(MySqlCommandType.SELECT);
+            command.Select("characters").Order("ArenaPoints DESC");
+            var reader = new MySqlReader(command);
+            uint Rank = 1;
+            while (reader.Read())
+            {
+                if (reader.ReadUInt32("Uid") == UID)
+                    break;
+                Rank++;
+            }
+            return Rank;
+        }
+        public static void AddNpc(Npc npc)
+        {
+            MySqlCommand command = new MySqlCommand(MySqlCommandType.INSERT);
+            command.Insert("Npcs")
+                .Insert("Uid", npc.UID)
+                .Insert("id", npc.ID)
+                .Insert("mesh", npc.Mesh)
+                .Insert("Map", npc.MapID)
+                .Insert("Name", npc.Name)
+                .Insert("X", npc.X)
+                .Insert("Y", npc.Y)
+                .Insert("Direction", 0)
+                .Insert("Flag", npc.Flag)
+                .Execute();
+        }
+        public static List<ArenaPlayer> PullTop10()
+        {
+            List<ArenaPlayer> players = new List<ArenaPlayer>();
+            MySqlCommand command = new MySqlCommand(MySqlCommandType.SELECT);
+            command.Select("characters").Order("ArenaPoints DESC");//For now I'm using Arena points to represent score for this season
+            var reader = new MySqlReader(command);
+            uint Rank = 1;
+            while (reader.Read() && Rank < 11)
+            {
+                var user = new ArenaPlayer
+                {
+                    Level = reader.ReadUInt32("level"),
+                    Mesh = uint.Parse(reader.ReadUInt32("avatar").ToString() + reader.ReadUInt32("mesh").ToString()),
+                    Rank = Rank,
+                    Job = reader.ReadUInt32("profession1"),
+                    Losses = reader.ReadUInt32("ArenaLosses"),
+                    Wins = reader.ReadUInt32("ArenaWins"),
+                    Name = reader.ReadString("Name"),
+                    Score = reader.ReadUInt32("ArenaPoints"),
+                    UID = reader.ReadUInt32("UID"),
+                };
+                Rank++;
+                players.Add(user);
+            }
+            return players;
+        }
+        public static void AddReport(Player sender, string report)
+        {
+            MySqlCommand command = new MySqlCommand(MySqlCommandType.INSERT);
+            command.Insert("report").Insert("Reporter", sender.Name).Insert("ReportedAt", DateTime.Now.ToString()).Insert("Report", report).Execute();
+        }
+        public static void UpdateOnline()
+        {
+            MySqlCommand command = new MySqlCommand(MySqlCommandType.UPDATE);
+            command.Update("website").Set("Online", Kernel.Clients.Count).Execute();
+        }
+        public static void ModifyCharacter(object value, string where, uint who)
+        {
+            MySqlCommand command = new MySqlCommand(MySqlCommandType.UPDATE);
+            command.Update("Characters").Set(where, value.ToString()).Where("UID", who).Execute();
+        }
+        public static void ModifyAccount(object value, string where, uint who)
+        {
+            MySqlCommand command = new MySqlCommand(MySqlCommandType.UPDATE);
+            command.Update("Accounts").Set(where, value.ToString()).Where("UID", who).Execute();
+        }
+        internal enum ItemMoveResult { Rejected, Committed, Indeterminate }
+
+        // Metadata only; the original Items UID and every persisted attribute remain authoritative.
+        // Owner=0 is never a character inventory. No escrow row is created without its item row.
+        internal sealed class GroundEscrow
+        {
+            internal readonly uint Uid, Source, MapId, LootOwner;
+            internal readonly ushort X, Y;
+            internal readonly long Created, Expires;
+            internal GroundEscrow(uint uid, uint source, uint mapId, ushort x, ushort y,
+                uint lootOwner, long created, long expires)
+            { Uid = uid; Source = source; MapId = mapId; X = x; Y = y; LootOwner = lootOwner;
+              Created = created; Expires = expires; }
+            internal bool Valid
+            {
+                get { return Uid != 0 && Source != 0 && MapId != 0 &&
+                    Created > 0 && Created <= DateTime.MaxValue.Ticks - TimeSpan.FromSeconds(50).Ticks &&
+                    Expires == Created + TimeSpan.FromSeconds(50).Ticks; }
+            }
+            internal bool CanBePublished(long now) { return Valid && now >= Created && now < Expires; }
+            internal bool CanExpire(long now) { return Valid && now >= Expires; }
+            internal bool CanClaim(uint owner, long now)
+            {
+                return Valid && owner != 0 && now >= Created && now < Expires &&
+                    (LootOwner == 0 || owner == LootOwner || now > Created + TimeSpan.FromSeconds(20).Ticks);
+            }
+        }
+
+        private const string GroundReceiptPredicate = "ItemUID=@uid AND SourceUID=@source AND MapID=@map AND X=@x AND Y=@y" +
+            " AND LootOwner=@loot AND CreatedTicks=@created AND ExpiresTicks=@expires";
+        private static void BindGroundReceipt(System.Data.IDbCommand c, GroundEscrow e)
+        {
+            BindItemParameter(c, "@uid", e.Uid);
+            BindItemParameter(c, "@source", e.Source);
+            BindItemParameter(c, "@map", e.MapId);
+            BindItemParameter(c, "@x", e.X);
+            BindItemParameter(c, "@y", e.Y);
+            BindItemParameter(c, "@loot", e.LootOwner);
+            BindItemParameter(c, "@created", e.Created);
+            BindItemParameter(c, "@expires", e.Expires);
+        }
+        // Caller holds the existing serializable transaction and the character row lock.
+        private static void InsertGroundReceipt(System.Data.IDbCommand c, GroundEscrow e)
+        {
+            c.Parameters.Clear();
+            BindGroundReceipt(c, e);
+            c.CommandText = "INSERT INTO GroundItemEscrow (ItemUID,SourceUID,MapID,X,Y,LootOwner,CreatedTicks,ExpiresTicks)" +
+                " VALUES (@uid,@source,@map,@x,@y,@loot,@created,@expires)";
+            if (c.ExecuteNonQuery() != 1) throw new InvalidOperationException("Ground receipt insert conflict");
+            c.CommandText = "SELECT COUNT(*) FROM GroundItemEscrow WHERE " + GroundReceiptPredicate;
+            if (Convert.ToInt64(c.ExecuteScalar()) != 1) throw new InvalidOperationException("Ground receipt readback conflict");
+        }
+        private static void ClaimGroundReceipt(System.Data.IDbCommand c, GroundEscrow e, uint owner, Structures.ItemInfo item)
+        {
+            if (!e.CanClaim(owner, DateTime.UtcNow.Ticks) || item.UniqueID != e.Uid)
+                throw new InvalidOperationException("Ground claim expired or invalid");
+            c.Parameters.Clear();
+            BindGroundReceipt(c, e);
+            c.CommandText = "SELECT ItemUID FROM GroundItemEscrow WHERE " + GroundReceiptPredicate + " FOR UPDATE";
+            var uid = c.ExecuteScalar();
+            if (uid == null || uid == DBNull.Value || Convert.ToUInt32(uid) != e.Uid)
+                throw new InvalidOperationException("Ground receipt missing");
+            c.Parameters.Clear();
+            BindItemParameter(c, "@owner", owner);
+            BindItemParameter(c, "@uid", e.Uid);
+            BindItemParameter(c, "@type", item.StaticID);
+            BindItemParameter(c, "@amount", item.Amount);
+            BindItemParameter(c, "@dura", item.CurrentDura);
+            BindItemParameter(c, "@maxDura", item.MaximumDura);
+            BindItemParameter(c, "@plus", item.Plus);
+            BindItemParameter(c, "@minus", item.Bless);
+            BindItemParameter(c, "@enchant", item.Enchant);
+            BindItemParameter(c, "@soc1", item.Gem1);
+            BindItemParameter(c, "@soc2", item.Gem2);
+            BindItemParameter(c, "@color", item.Color);
+            BindItemParameter(c, "@progress", item.Composition);
+            BindItemParameter(c, "@socketProgress", item.SocketProgress);
+            c.CommandText = "UPDATE Items SET Owner=@owner WHERE Owner=0 AND Position=0 AND UID=@uid" +
+                " AND ID=@type AND Amount=@amount AND Dura=@dura AND MaxDura=@maxDura AND Free=0 AND Locked=0 AND Suspicious=0" +
+                " AND Plus=@plus AND Minus=@minus AND Enchant=@enchant AND Soc1=@soc1 AND Soc2=@soc2 AND Color=@color" +
+                " AND Progress=@progress AND SocketProgress=@socketProgress" +
+                " AND RefineryType=0 AND RefineryLevel=0 AND RefineryEffects=0 AND RefineryExpires=0" +
+                " AND NOT EXISTS (SELECT 1 FROM itemrefine f WHERE f.item_id=Items.UID)";
+            if (c.ExecuteNonQuery() != 1) throw new InvalidOperationException("Ground item claim conflict");
+            c.Parameters.Clear();
+            BindGroundReceipt(c, e);
+            c.CommandText = "DELETE FROM GroundItemEscrow WHERE " + GroundReceiptPredicate;
+            if (c.ExecuteNonQuery() != 1) throw new InvalidOperationException("Ground receipt consume conflict");
+            c.Parameters.Clear();
+            BindItemParameter(c, "@uid", e.Uid);
+            c.CommandText = "SELECT COUNT(*) FROM GroundItemEscrow WHERE ItemUID=@uid";
+            if (Convert.ToInt64(c.ExecuteScalar()) != 0) throw new InvalidOperationException("Ground receipt consume readback");
+        }
+
+        private static volatile bool groundRecoveryReady;
+        internal static bool GroundRecoveryReady { get { return groundRecoveryReady; } }
+        private const string GroundPlainItem = "Owner=0 AND Position=0 AND Free=0 AND Locked=0 AND Suspicious=0" +
+            " AND RefineryType=0 AND RefineryLevel=0 AND RefineryEffects=0 AND RefineryExpires=0" +
+            " AND NOT EXISTS (SELECT 1 FROM itemrefine f WHERE f.item_id=Items.UID)";
+        private static bool GroundRecoverySchema(System.Data.IDbConnection connection)
+        {
+            if (connection.State != System.Data.ConnectionState.Open) connection.Open();
+            using (var c = connection.CreateCommand())
+            {
+                c.CommandTimeout = 5;
+                c.CommandText = "SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE()" +
+                    " AND LOWER(TABLE_NAME) IN ('items','grounditemescrow','itemrefine') AND ENGINE='InnoDB'";
+                return Convert.ToInt64(c.ExecuteScalar()) == 3;
+            }
+        }
+
+        internal static ItemMoveResult ExecuteGroundExpiry(System.Data.IDbConnection connection, GroundEscrow receipt, Func<long> clock)
+        {
+            if (connection == null || receipt == null || clock == null || !receipt.CanExpire(clock())) return ItemMoveResult.Rejected;
+            System.Data.IDbTransaction tx = null;
+            bool committing = false;
+            try
+            {
+                if (!GroundRecoverySchema(connection)) return ItemMoveResult.Rejected;
+                tx = connection.BeginTransaction(System.Data.IsolationLevel.Serializable);
+                using (var c = connection.CreateCommand())
+                {
+                    c.Transaction = tx;
+                    c.CommandTimeout = 5;
+                    BindGroundReceipt(c, receipt);
+                    c.CommandText = "SELECT ItemUID FROM GroundItemEscrow WHERE " + GroundReceiptPredicate + " FOR UPDATE";
+                    var uid = c.ExecuteScalar();
+                    if (uid == null || uid == DBNull.Value || Convert.ToUInt32(uid) != receipt.Uid || !receipt.CanExpire(clock()))
+                        throw new InvalidOperationException("Ground expiry receipt mismatch");
+                    c.Parameters.Clear();
+                    BindItemParameter(c, "@uid", receipt.Uid);
+                    c.CommandText = "SELECT UID FROM Items WHERE UID=@uid AND " + GroundPlainItem + " FOR UPDATE";
+                    uid = c.ExecuteScalar();
+                    if (uid == null || uid == DBNull.Value || Convert.ToUInt32(uid) != receipt.Uid)
+                        throw new InvalidOperationException("Ground expiry item mismatch or unsupported effect");
+                    // Delete the FK child first, then the exact unowned parent; rollback restores both.
+                    c.Parameters.Clear();
+                    BindGroundReceipt(c, receipt);
+                    c.CommandText = "DELETE FROM GroundItemEscrow WHERE " + GroundReceiptPredicate;
+                    if (c.ExecuteNonQuery() != 1) throw new InvalidOperationException("Ground expiry receipt write");
+                    c.Parameters.Clear();
+                    BindItemParameter(c, "@uid", receipt.Uid);
+                    c.CommandText = "DELETE FROM Items WHERE UID=@uid AND " + GroundPlainItem;
+                    if (c.ExecuteNonQuery() != 1) throw new InvalidOperationException("Ground expiry item write");
+                    c.CommandText = "SELECT COUNT(*) FROM Items WHERE UID=@uid";
+                    if (Convert.ToInt64(c.ExecuteScalar()) != 0) throw new InvalidOperationException("Ground expiry item readback");
+                    c.CommandText = "SELECT COUNT(*) FROM GroundItemEscrow WHERE ItemUID=@uid";
+                    if (Convert.ToInt64(c.ExecuteScalar()) != 0) throw new InvalidOperationException("Ground expiry receipt readback");
+                }
+                if (!receipt.CanExpire(clock())) throw new InvalidOperationException("Ground expiry clock changed");
+                committing = true;
+                tx.Commit();
+                return ItemMoveResult.Committed;
+            }
+            catch (Exception error)
+            {
+                Console.WriteLine("GROUND_EXPIRY_FAIL " + error.GetType().Name);
+                if (tx == null) return ItemMoveResult.Rejected;
+                try { tx.Rollback(); } catch { return ItemMoveResult.Indeterminate; }
+                return committing ? ItemMoveResult.Indeterminate : ItemMoveResult.Rejected;
+            }
+            finally { if (tx != null) try { tx.Dispose(); } catch { } }
+        }
+
+        // Keyset pages use the existing receipt UID, not a second durable index/queue.
+        private sealed class GroundRecoveryRow
+        {
+            internal GroundEscrow Receipt;
+            internal Structures.ItemInfo Item;
+        }
+        private static List<GroundRecoveryRow> ReadGroundPage(System.Data.IDbConnection connection, uint after, bool expiryOnly, long now)
+        {
+            var rows = new List<GroundRecoveryRow>();
+            using (var c = connection.CreateCommand())
+            {
+                c.CommandTimeout = 5;
+                c.CommandText = "SELECT e.ItemUID,e.SourceUID,e.MapID,e.X,e.Y,e.LootOwner,e.CreatedTicks,e.ExpiresTicks," +
+                    "i.ID,i.Amount,i.Dura,i.MaxDura,i.Plus,i.Minus,i.Enchant,i.Soc1,i.Soc2,i.Color,i.Progress,i.SocketProgress " +
+                    "FROM GroundItemEscrow e LEFT JOIN Items i ON i.UID=e.ItemUID AND i.Owner=0 AND i.Position=0" +
+                    " AND i.Free=0 AND i.Locked=0 AND i.Suspicious=0 AND i.RefineryType=0 AND i.RefineryLevel=0" +
+                    " AND i.RefineryEffects=0 AND i.RefineryExpires=0 AND NOT EXISTS (SELECT 1 FROM itemrefine f WHERE f.item_id=e.ItemUID)" +
+                    " WHERE e.ItemUID>@after" + (expiryOnly ? " AND e.ExpiresTicks<=@now" : "") +
+                    " ORDER BY e.ItemUID LIMIT " + (expiryOnly ? "1" : "128");
+                BindItemParameter(c, "@after", after);
+                if (expiryOnly) BindItemParameter(c, "@now", now);
+                using (var r = c.ExecuteReader())
+                {
+                    while (r.Read())
+                    {
+                        var e = new GroundEscrow(Convert.ToUInt32(r.GetValue(0)), Convert.ToUInt32(r.GetValue(1)),
+                            Convert.ToUInt32(r.GetValue(2)), Convert.ToUInt16(r.GetValue(3)), Convert.ToUInt16(r.GetValue(4)),
+                            Convert.ToUInt32(r.GetValue(5)), Convert.ToInt64(r.GetValue(6)), Convert.ToInt64(r.GetValue(7)));
+                        var row = new GroundRecoveryRow { Receipt = e };
+                        rows.Add(row);
+                        if (expiryOnly || !e.CanBePublished(now) || r.IsDBNull(8)) continue;
+                        row.Item = new Structures.ItemInfo {
+                            UniqueID = e.Uid, StaticID = Convert.ToUInt32(r.GetValue(8)), Location = 0,
+                            Amount = Convert.ToUInt16(r.GetValue(9)), CurrentDura = Convert.ToUInt16(r.GetValue(10)),
+                            MaximumDura = Convert.ToUInt16(r.GetValue(11)), Plus = Convert.ToByte(r.GetValue(12)),
+                            Bless = Convert.ToByte(r.GetValue(13)), Enchant = Convert.ToByte(r.GetValue(14)),
+                            Gem1 = Convert.ToByte(r.GetValue(15)), Gem2 = Convert.ToByte(r.GetValue(16)),
+                            Color = Convert.ToByte(r.GetValue(17)), Composition = Convert.ToUInt32(r.GetValue(18)),
+                            SocketProgress = Convert.ToUInt32(r.GetValue(19)) };
+                    }
+                }
+            }
+            return rows;
+        }
+
+        private static MySql.Data.MySqlClient.MySqlConnection OpenGroundConnection()
+        {
+            var cs = new MySql.Data.MySqlClient.MySqlConnectionStringBuilder(MySqlHandler.Connections.ConnectionString);
+            cs.ConnectionTimeout = 5;
+            return new MySql.Data.MySqlClient.MySqlConnection(cs.ConnectionString);
+        }
+
+        // Only called before world threads/listener start; dynamic maps are not reconstructed.
+        internal static void RecoverGroundEscrow()
+        {
+            groundRecoveryReady = false;
+            try
+            {
+                using (var c = OpenGroundConnection())
+                {
+                    if (!GroundRecoverySchema(c)) { Console.WriteLine("GROUND_RECOVERY_SCHEMA_NOT_READY"); return; }
+                    uint after = 0;
+                    while (true)
+                    {
+                        var rows = ReadGroundPage(c, after, false, DateTime.UtcNow.Ticks);
+                        if (rows.Count == 0) break;
+                        foreach (var row in rows)
+                        {
+                            after = row.Receipt.Uid;
+                            if (!row.Receipt.CanBePublished(DateTime.UtcNow.Ticks)) continue;
+                            try
+                            {
+                                var item = row.Item;
+                                Structures.Itemtype type;
+                                if (item == null || item.Plus > 9 || !Kernel.Itemtypes.TryGetValue(item.StaticID, out type) ||
+                                    item.CurrentDura > item.MaximumDura || item.Amount > type.StackLimit)
+                                    throw new InvalidOperationException("Ground recovery item invalid");
+                                item.ItemtypeData = type;
+                                if (!item.ChangeAddition(item.Plus)) throw new InvalidOperationException("Ground recovery addition missing");
+                                Map map;
+                                uint id = row.Receipt.MapId;
+                                if (!Kernel.Maps.TryGetValue(id, out map))
+                                {
+                                    if (id > int.MaxValue || !Kernel.CQMAP.ContainsKey(id) || !Kernel.DmapHandler.Maps.ContainsKey((int)id))
+                                        throw new InvalidOperationException("Ground recovery map unavailable");
+                                    map = new Map(id, id);
+                                    if (!map.ValidLocation(new Albetros.Core.Space.Point(row.Receipt.X, row.Receipt.Y)))
+                                        throw new InvalidOperationException("Ground recovery location invalid");
+                                    Kernel.Maps.Add(id, map);
+                                }
+                                new GroundItem(item, row.Receipt.X, row.Receipt.Y, map, row.Receipt.LootOwner, row.Receipt);
+                            }
+                            catch (Exception error)
+                            {
+                                // Preserve the receipt for expiry/reconciliation, never duplicate or relocate it.
+                                Console.WriteLine("GROUND_RECOVERY_RETAINED item={0} reason={1}", row.Receipt.Uid, error.GetType().Name);
+                            }
+                        }
+                    }
+                    groundRecoveryReady = true;
+                }
+            }
+            catch (Exception error) { Console.WriteLine("GROUND_RECOVERY_FAIL " + error.GetType().Name); }
+        }
+
+        // Floor owner uses the existing world write boundary. One receipt per pass limits lock duration.
+        internal static uint SettleNextExpiredGround(uint after)
+        {
+            if (!GroundRecoveryReady || !Kernel.ExclusiveItemWorldBoundaryHeld) return after;
+            try
+            {
+                using (var c = OpenGroundConnection())
+                {
+                    if (!GroundRecoverySchema(c)) { groundRecoveryReady = false; return after; }
+                    var rows = ReadGroundPage(c, after, true, DateTime.UtcNow.Ticks);
+                    if (rows.Count == 0) return 0;
+                    var e = rows[0].Receipt;
+                    var result = ExecuteGroundExpiry(c, e, () => DateTime.UtcNow.Ticks);
+                    if (result != ItemMoveResult.Committed)
+                        Console.WriteLine("GROUND_EXPIRY_RETAINED item={0} result={1}", e.Uid, result);
+                    return e.Uid;
+                }
+            }
+            catch (Exception error) { Console.WriteLine("GROUND_EXPIRY_SCAN_FAIL " + error.GetType().Name); return after; }
+        }
+
+        internal struct ItemPositionMove
+        {
+            internal readonly uint Uid;
+            internal readonly ushort From, To;
+            internal readonly ushort? Durability;
+            internal readonly bool Delete;
+            internal readonly uint Type;
+            internal readonly ushort Amount;
+            internal ItemPositionMove(uint uid, ushort from, ushort to, ushort? durability = null)
+            { Uid = uid; From = from; To = to; Durability = durability; Delete = false; Type = 0; Amount = 0; }
+            // Only server-owned removal, never a decoded position or sentinel from the wire.
+            internal ItemPositionMove(Structures.ItemInfo item)
+            { Uid = item.UniqueID; From = item.Location; To = 0; Durability = item.CurrentDura;
+              Delete = true; Type = item.StaticID; Amount = item.Amount; }
+        }
+
+        internal static bool IsItemEquipmentPosition(ushort position)
+        {
+            return (position >= 1 && position <= 12) ||
+                (position >= 15 && position <= 18) ||
+                (position >= 21 && position <= 32);
+        }
+
+        private static bool IsItemStoragePosition(ushort position)
+        {
+            return position == 0 || IsItemEquipmentPosition(position) ||
+                (position >= 5000 && position <= 5006);
+        }
+
+        // One inventory/storage move, or a two-row inventory/equipment swap.
+        // All inputs must originate from the authoritative owner, not wire data.
+        internal static bool ValidItemPositionPlan(IDictionary<uint, ushort> rows, ItemPositionMove[] moves)
+        {
+            if (rows == null || moves == null || moves.Length < 1 || moves.Length > 24 ||
+                rows.Count > 488) return false;
+            var final = new Dictionary<uint, ushort>(rows);
+            var seen = new HashSet<uint>();
+            bool gearSwap = moves.Any(m => !m.Delete && m.From != 0 && m.To != 0);
+            int deletes = moves.Count(m => m.Delete);
+            if (gearSwap && deletes != 0) return false;
+            foreach (var move in moves)
+            {
+                ushort old;
+                if (move.Uid == 0 || !seen.Add(move.Uid) ||
+                    !final.TryGetValue(move.Uid, out old) || old != move.From ||
+                    !IsItemStoragePosition(move.From)) return false;
+                if (move.Delete)
+                {
+                    if ((move.From != 0 && !IsItemEquipmentPosition(move.From)) ||
+                        move.Type == 0 || !move.Durability.HasValue || move.To != 0) return false;
+                    final.Remove(move.Uid);
+                    continue;
+                }
+                if (move.From == move.To || !IsItemStoragePosition(move.To)) return false;
+                if (gearSwap)
+                {
+                    ushort main = Math.Min(move.From, move.To), alt = Math.Max(move.From, move.To);
+                    if (main < 1 || main > 12 || alt != main + 20) return false;
+                }
+                else if (move.From != 0 && move.To != 0) return false;
+                final[move.Uid] = move.To;
+            }
+            if (!gearSwap)
+            {
+                if (moves.Length > 2 || deletes > 1) return false;
+                if (moves.Length == 2)
+                {
+                    if (deletes == 1)
+                    {
+                        var removed = moves.Single(m => m.Delete);
+                        var incoming = moves.Single(m => !m.Delete);
+                        // Empty left-hand arrow replacement, not a general delete+transfer.
+                        if (removed.From != 5 || removed.Durability != 0 ||
+                            !Calculations.Items.IsArrow(removed.Type) || incoming.From != 0 || incoming.To != 5)
+                            return false;
+                    }
+                    else if (!IsItemEquipmentPosition(moves[0].From == 0 ? moves[0].To : moves[0].From) ||
+                        moves[0].From != moves[1].To || moves[0].To != moves[1].From) return false;
+                }
+            }
+            var counts = new Dictionary<ushort, int>();
+            foreach (var row in final)
+            {
+                if (row.Key == 0 || !IsItemStoragePosition(row.Value)) return false;
+                int count;
+                counts.TryGetValue(row.Value, out count);
+                count++;
+                int limit = row.Value == 0 ? 40 : IsItemEquipmentPosition(row.Value) ? 1 : 60;
+                if (count > limit) return false;
+                counts[row.Value] = count;
+            }
+            return true;
+        }
+
+        private static void BindItemParameter(System.Data.IDbCommand command, string name, object value)
+        {
+            var parameter = command.CreateParameter();
+            parameter.ParameterName = name;
+            parameter.Value = value;
+            command.Parameters.Add(parameter);
+        }
+
+        // This method does not publish changes to the in-memory owner. The caller
+        // must hold the exclusive item/world mutation boundary and session ownership
+        // through DB commit AND publication, and quarantine on Indeterminate.
+        internal static ItemMoveResult ExecuteItemPositionTransaction(System.Data.IDbConnection connection,
+            uint owner, ItemPositionMove[] moves, Func<bool> ownsSession, GroundEscrow ground = null)
+        {
+            if (connection == null || owner == 0 || moves == null ||
+                moves.Length < 1 || moves.Length > 24 || ownsSession == null || !ownsSession())
+                return ItemMoveResult.Rejected;
+            moves = (ItemPositionMove[])moves.Clone();
+            if (ground != null && (!ground.Valid || ground.Source != owner || moves.Length != 1 ||
+                !moves[0].Delete || moves[0].Uid != ground.Uid)) return ItemMoveResult.Rejected;
+            System.Data.IDbTransaction transaction = null;
+            bool commitAttempted = false;
+            try
+            {
+                if (connection.State != System.Data.ConnectionState.Open) connection.Open();
+                using (var engine = connection.CreateCommand())
+                {
+                    engine.CommandTimeout = 5;
+                    engine.CommandText = "SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND LOWER(TABLE_NAME) IN " +
+                        (ground == null ? "('items','characters')" : "('items','characters','grounditemescrow','itemrefine')") + " AND ENGINE='InnoDB'";
+                    if (Convert.ToInt64(engine.ExecuteScalar()) != (ground == null ? 2L : 4L)) return ItemMoveResult.Rejected;
+                }
+                transaction = connection.BeginTransaction(System.Data.IsolationLevel.Serializable);
+                using (var command = connection.CreateCommand())
+                {
+                    command.Transaction = transaction;
+                    command.CommandTimeout = 5;
+                    command.CommandText = "SELECT UID FROM Characters WHERE UID=@owner FOR UPDATE";
+                    BindItemParameter(command, "@owner", owner);
+                    var existing = command.ExecuteScalar();
+                    if (existing == null || existing == DBNull.Value || Convert.ToUInt32(existing) != owner)
+                        throw new InvalidOperationException("Missing item owner");
+                    command.CommandText = "SELECT UID,Position FROM Items WHERE Owner=@owner ORDER BY UID FOR UPDATE";
+                    var rows = new Dictionary<uint, ushort>();
+                    using (var reader = command.ExecuteReader())
+                    {
+                        while (reader.Read())
+                        {
+                            if (rows.Count >= 488) throw new InvalidOperationException("Item owner capacity exceeded");
+                            rows.Add(Convert.ToUInt32(reader.GetValue(0)), Convert.ToUInt16(reader.GetValue(1)));
+                        }
+                    }
+                    if (!ownsSession() || !ValidItemPositionPlan(rows, moves))
+                        throw new InvalidOperationException("Item position precondition failed");
+                    foreach (var move in moves.OrderBy(m => m.Uid))
+                    {
+                        command.Parameters.Clear();
+                        BindItemParameter(command, "@owner", owner);
+                        BindItemParameter(command, "@uid", move.Uid);
+                        BindItemParameter(command, "@from", move.From);
+                        BindItemParameter(command, "@to", move.To);
+                        if (move.Durability.HasValue)
+                            BindItemParameter(command, "@dura", move.Durability.Value);
+                        if (move.Delete)
+                        {
+                            BindItemParameter(command, "@type", move.Type);
+                            BindItemParameter(command, "@amount", move.Amount);
+                            command.CommandText = (ground == null ? "DELETE FROM Items" : "UPDATE Items SET Owner=0,Position=0") +
+                                " WHERE Owner=@owner AND UID=@uid AND Position=@from" +
+                                " AND ID=@type AND Amount=@amount AND Dura=@dura AND Free=0 AND Locked=0 AND Suspicious=0" +
+                                (ground == null ? "" : " AND RefineryType=0 AND RefineryLevel=0 AND RefineryEffects=0 AND RefineryExpires=0" +
+                                 " AND NOT EXISTS (SELECT 1 FROM itemrefine f WHERE f.item_id=Items.UID)");
+                        }
+                        else command.CommandText = move.Durability.HasValue
+                            ? "UPDATE Items SET Position=@to WHERE Owner=@owner AND UID=@uid AND Position=@from AND Dura=@dura"
+                            : "UPDATE Items SET Position=@to WHERE Owner=@owner AND UID=@uid AND Position=@from";
+                        if (command.ExecuteNonQuery() != 1)
+                            throw new InvalidOperationException("Item position write conflict");
+                        command.CommandText = move.Delete ? "SELECT COUNT(*) FROM Items WHERE Owner=@owner AND UID=@uid" :
+                            "SELECT COUNT(*) FROM Items WHERE Owner=@owner AND UID=@uid AND Position=@to" +
+                            (move.Durability.HasValue ? " AND Dura=@dura" : "");
+                        if (Convert.ToInt64(command.ExecuteScalar()) != (move.Delete ? 0L : 1L))
+                            throw new InvalidOperationException("Item position readback conflict");
+                        if (ground != null)
+                        {
+                            command.CommandText = "SELECT COUNT(*) FROM Items WHERE UID=@uid AND Owner=0 AND Position=0 AND ID=@type AND Amount=@amount AND Dura=@dura";
+                            if (Convert.ToInt64(command.ExecuteScalar()) != 1) throw new InvalidOperationException("Ground item readback conflict");
+                            InsertGroundReceipt(command, ground);
+                        }
+                    }
+                }
+                if (!ownsSession()) throw new InvalidOperationException("Item session changed");
+                commitAttempted = true;
+                transaction.Commit();
+                return ItemMoveResult.Committed;
+            }
+            catch (Exception error)
+            {
+                Console.WriteLine("ITEM_POSITION_TRANSACTION_FAIL " + error.GetType().Name);
+                if (transaction == null) return ItemMoveResult.Rejected;
+                try { transaction.Rollback(); }
+                catch (Exception rollback)
+                {
+                    Console.WriteLine("ITEM_POSITION_ROLLBACK_FAIL " + rollback.GetType().Name);
+                    return ItemMoveResult.Indeterminate;
+                }
+                return commitAttempted ? ItemMoveResult.Indeterminate : ItemMoveResult.Rejected;
+            }
+            finally
+            {
+                if (transaction != null)
+                    try { transaction.Dispose(); }
+                    catch (Exception error) { Console.WriteLine("ITEM_POSITION_DISPOSE_FAIL " + error.GetType().Name); }
+            }
+        }
+
+
+        internal static bool ValidNativeCurrency(uint money, uint cp)
+        {
+            return money <= (uint)Albetros.Core.Common.MAX_USERMONEY && cp <= int.MaxValue;
+        }
+
+        // Exact original non-conflicting UseItem novice stages; D-071 stages remain gated.
+        // This is an immutable plan for the existing Inventory/Currency owner, not a second settlement.
+        internal sealed class NovicePackOpening
+        {
+            internal sealed class Reward
+            {
+                internal readonly uint Type;
+                internal readonly ushort Count;
+                internal readonly bool Bound;
+                internal readonly byte Plus;
+                internal readonly uint SocketProgress;
+                internal Reward(uint type,ushort count,bool bound,byte plus=0,uint socketProgress=0)
+                {Type=type;Count=count;Bound=bound;Plus=plus;SocketProgress=socketProgress;}
+            }
+            internal readonly uint PackUid,Type,Silver;
+            internal readonly byte Profession,Level;
+            private readonly Reward[] rewards;
+            internal Reward[] Rewards { get { return (Reward[])rewards.Clone(); } }
+            private NovicePackOpening(uint uid,uint type,byte profession,byte level,uint silver,Reward[] items)
+            {PackUid=uid;Type=type;Profession=profession;Level=level;Silver=silver;rewards=items;}
+            internal static bool IsPack(uint type){return type>=727026 && type<=727050;}
+            internal static bool ConflictsWithD071(uint type)
+            {return type==727031 || type==727033 || type==727041 || type==727048;}
+            private static int MaximumSlots(uint type)
+            {
+                if(type<=727034)return 21;
+                switch(type)
+                {
+                    case 727035:return 26;
+                    case 727036:case 727040:case 727042:case 727044:case 727045:return 36;
+                    case 727037:case 727039:case 727047:return 35;
+                    case 727038:return 23;
+                    case 727043:case 727046:return 33;
+                    case 727049:return 37;
+                    case 727050:return 39;
+                    default:return 0;
+                }
+            }
+            private static int ClassRewardIndex(byte job)
+            {
+                if(job>=10 && job<=15)return 0;
+                if(job>=20 && job<=25)return 1;
+                if(job>=40 && job<=45)return 2;
+                if(job>=50 && job<=55)return 3;
+                if(job>=60 && job<=65)return 4;
+                if(job>=100 && job<=145)return 5;
+                return -1;
+            }
+            internal static NovicePackOpening For(uint uid,uint type,byte profession,byte level,int slots)
+            {
+                if(uid==0 || !IsPack(type) || ConflictsWithD071(type) || slots<1 || slots>MaximumSlots(type) ||
+                    level<(type==727026?1:(type-727026)*5)) return null;
+                var items=new List<Reward>();
+                uint silver=0;
+                if(type==727026)
+                {
+                    switch(profession/10)
+                    {
+                        case 1: case 2: items.Add(new Reward(410005,1,true));break;
+                        case 4: items.Add(new Reward(1050000,5,false));items.Add(new Reward(410901,1,true));break;
+                        case 5: items.Add(new Reward(601005,1,true));break;
+                        case 6: items.Add(new Reward(610005,1,true));break;
+                        case 10: case 13: case 14:
+                            items.Add(new Reward(1001010,5,false));items.Add(new Reward(421005,1,true));break;
+                        default: return null;
+                    }
+                    silver=5000;
+                    items.Add(new Reward(1000010,5,false));
+                    items.Add(new Reward(1060020,1,false));
+                    items.Add(new Reward(1060022,1,false));
+                    items.Add(new Reward(1060023,1,false));
+                    items.Add(new Reward(721624,2,true));
+                }
+                else if(type<=727030)
+                {
+                    if(type==727027) silver=500;
+                    bool high=type>=727029;
+                    items.Add(new Reward(high?1000030u:1000020u,5,false));
+                    items.Add(new Reward(high?1001030u:1001020u,5,false));
+                    items.Add(new Reward(721624,1,true));
+                    items.Add(new Reward(721623,1,true));
+                }
+                else
+                {
+                    switch(type)
+                    {
+                        case 727032:
+                            items.Add(new Reward(1088001,1,false));items.Add(new Reward(1000030,5,false));
+                            items.Add(new Reward(1001030,5,false));items.Add(new Reward(721624,2,true));items.Add(new Reward(721623,2,true));break;
+                        case 727034:
+                            items.Add(new Reward(1200000,1,false));items.Add(new Reward(1002000,5,false));
+                            items.Add(new Reward(1001040,5,false));items.Add(new Reward(721624,1,true));items.Add(new Reward(721623,1,true));break;
+                        case 727035:
+                            items.Add(new Reward(profession<100?1002000u:1001030u,10,false));items.Add(new Reward(723017,1,true));items.Add(new Reward(721624,2,true));break;
+                        case 727036:
+                            items.Add(new Reward(300000,1,false,0,0xFB7C00u));items.Add(new Reward(721624,2,true));break;
+                        case 727037:
+                            silver=20000;items.Add(new Reward(1200000,1,true));items.Add(new Reward(1088001,1,true));items.Add(new Reward(721624,2,true));break;
+                        case 727038:
+                            items.Add(new Reward(profession<100?1002010u:1001040u,10,false));items.Add(new Reward(1060020,1,false));
+                            items.Add(new Reward(1060022,2,false));items.Add(new Reward(723017,1,true));items.Add(new Reward(721624,2,true));break;
+                        case 727039:
+                            items.Add(new Reward(723700,1,true));items.Add(new Reward(1088001,1,true));items.Add(new Reward(721624,2,true));break;
+                        case 727040:
+                            int skill=ClassRewardIndex(profession);if(skill<0)return null;
+                            items.Add(new Reward(new uint[]{721936,721939,721937,722089,720946,721938}[skill],1,true));items.Add(new Reward(721624,2,true));break;
+                        case 727042:
+                            silver=50000;items.Add(new Reward(723017,1,true));items.Add(new Reward(721624,2,true));break;
+                        case 727043:
+                            items.Add(new Reward(1060020,1,false));items.Add(new Reward(1060024,2,false));
+                            items.Add(new Reward(1088001,1,true));items.Add(new Reward(721624,2,true));break;
+                        case 727044:
+                            items.Add(new Reward(723700,1,true));items.Add(new Reward(721624,2,true));break;
+                        case 727045:
+                            items.Add(new Reward(profession<100?120188u:121188u,1,true));items.Add(new Reward(721624,2,true));break;
+                        case 727046:
+                            items.Add(new Reward(1088001,5,true));break;
+                        case 727047:
+                            items.Add(new Reward(1060020,1,false));items.Add(new Reward(1060021,2,false));items.Add(new Reward(723017,1,true));break;
+                        case 727049:
+                            items.Add(new Reward(723700,1,true));items.Add(new Reward(1088001,1,true));break;
+                        case 727050:
+                            int armor=ClassRewardIndex(profession);if(armor<0)return null;
+                            items.Add(new Reward(new uint[]{130109,131109,133109,135109,136109,134109}[armor],1,true,2));break;
+                        default:return null;
+                    }
+                }
+                if(type!=727050)items.Add(new Reward(type+1,1,true));
+                return new NovicePackOpening(uid,type,profession,level,silver,items.ToArray());
+            }
+            internal static bool Clean(Structures.ItemInfo item,byte plus=0,uint socketProgress=0)
+            {
+                return item!=null && item.Location==0 && item.ItemtypeData.HasValue && !item.Locked &&
+                    !item.Suspicious && item.LockedTime==0 && item.Plus==plus && item.Bless==0 &&
+                    item.Enchant==0 && item.Gem1==0 && item.Gem2==0 && item.RebornEffect==0 &&
+                    item.SocketProgress==socketProgress && item.Composition==0;
+            }
+            internal bool IsInput(InventoryWrite write)
+            {
+                return write!=null && Clean(write.Item) && write.Item.UniqueID==PackUid &&
+                    write.Item.StaticID==Type && write.Item.Free && write.Item.Amount==0 &&
+                    write.Item.ItemtypeData.Value.StackLimit==0 && write.Expected==0 &&
+                    !write.Insert && !write.Next.HasValue && write.Attributes==null && write.Position==0;
+            }
+            internal bool Matches(InventoryWrite[] writes,int slots)
+            {
+                if(slots<1 || slots>MaximumSlots(Type) || writes==null ||
+                    writes.Count(w=>w!=null && w.Item!=null && w.Item.UniqueID==PackUid)!=1) return false;
+                var amounts=rewards.ToDictionary(r=>r.Type,r=>0u);
+                foreach(var w in writes)
+                {
+                    if(w==null || w.Item==null) return false;
+                    if(w.Item.UniqueID==PackUid){if(!IsInput(w))return false;continue;}
+                    var reward=rewards.FirstOrDefault(r=>r.Type==w.Item.StaticID);
+                    if(reward==null || !Clean(w.Item,reward.Plus,reward.SocketProgress) || w.Item.Free!=reward.Bound ||
+                        w.Attributes!=null || w.Position!=0 || !w.Next.HasValue) return false;
+                    uint limit=Math.Min((uint)ushort.MaxValue,w.Item.ItemtypeData.Value.StackLimit);
+                    if((reward.Plus!=0 || reward.SocketProgress!=0) && (limit!=0 || !w.Insert))return false;
+                    if(limit==0)
+                    {
+                        if(!w.Insert || w.Expected!=0 || w.Item.Amount!=0 || w.Next.Value!=0)return false;
+                        amounts[reward.Type]++;
+                    }
+                    else
+                    {
+                        if(w.Next.Value==0 || w.Next.Value>limit || w.Next.Value<=w.Expected ||
+                            (w.Insert?w.Expected!=0:w.Item.Amount!=w.Expected || w.Expected==0))return false;
+                        amounts[reward.Type]+=(uint)(w.Next.Value-w.Expected);
+                    }
+                }
+                return rewards.All(r=>amounts[r.Type]==r.Count);
+            }
+        }
+
+        internal sealed class CurrencyWrite
+        {
+            internal readonly uint OldMoney, OldCp, Money, Cp;
+            internal readonly NovicePackOpening PackOpening;
+            internal CurrencyWrite(uint oldMoney, uint oldCp, uint money, uint cp, NovicePackOpening packOpening = null)
+            { OldMoney = oldMoney; OldCp = oldCp; Money = money; Cp = cp; PackOpening=packOpening; }
+            internal bool Valid { get { return ValidNativeCurrency(OldMoney, OldCp) && ValidNativeCurrency(Money, Cp) &&
+                (PackOpening==null || ((ulong)OldMoney+PackOpening.Silver==Money && OldCp==Cp &&
+                (PackOpening.Type!=727037 || OldMoney<=999980000u) && (PackOpening.Type!=727042 || OldMoney<=999950000u))); } }
+        }
+
+        // Caller owns the transaction and has bound @owner. Never commits here.
+        private static void LockCurrencySnapshot(System.Data.IDbCommand c, CurrencyWrite w)
+        {
+            c.CommandText = "SELECT Money,CP FROM Characters WHERE UID=@owner FOR UPDATE";
+            using (var r = c.ExecuteReader())
+                if (!r.Read() || Convert.ToUInt32(r.GetValue(0)) != w.OldMoney ||
+                    Convert.ToUInt32(r.GetValue(1)) != w.OldCp || r.Read())
+                    throw new InvalidOperationException("Currency snapshot mismatch");
+        }
+
+        private static void WriteCurrencySnapshot(System.Data.IDbCommand c, CurrencyWrite w)
+        {
+            BindItemParameter(c, "@oldMoney", w.OldMoney);
+            BindItemParameter(c, "@oldCp", w.OldCp);
+            BindItemParameter(c, "@money", w.Money);
+            BindItemParameter(c, "@cp", w.Cp);
+            if (w.Money != w.OldMoney || w.Cp != w.OldCp)
+            {
+                c.CommandText = "UPDATE Characters SET Money=@money,CP=@cp WHERE UID=@owner AND Money=@oldMoney AND CP=@oldCp";
+                if (c.ExecuteNonQuery() != 1) throw new InvalidOperationException("Currency write conflict");
+            }
+            c.CommandText = "SELECT COUNT(*) FROM Characters WHERE UID=@owner AND Money=@money AND CP=@cp";
+            if (Convert.ToInt64(c.ExecuteScalar()) != 1) throw new InvalidOperationException("Currency readback mismatch");
+        }
+
+        // Existing currency transaction also owns paid NPC skill/location persistence.
+        internal sealed class PaidNpcService
+        {
+            internal readonly uint Map, PreviousMap, Cost, TokenType, GrantType;
+            internal readonly ushort X, Y, Skill;
+            private readonly bool allowExactBalance;
+            internal readonly bool ClearDuelist;
+            private PaidNpcService(uint map, ushort x, ushort y, uint previous, uint cost, bool exact, uint tokenType = 0, uint grantType = 0, bool clearDuelist = false)
+            { Map=map; X=x; Y=y; PreviousMap=previous; Cost=cost; allowExactBalance=exact; TokenType=tokenType; GrantType=grantType; ClearDuelist=clearDuelist; }
+            private PaidNpcService(ushort skill, uint cost) { Skill=skill; Cost=cost; }
+            internal bool CanAfford(uint money) { return TokenType == 0 && GrantType == 0 && (allowExactBalance ? money >= Cost : money > Cost); }
+            // Instances originate only from the audited server-owned recipe below, never raw wire fields.
+            internal bool Valid { get { return Skill != 0 ? Map == 0 && Cost != 0 : Map != 0; } }
+            internal PaidNpcService WithPreviousMap(uint previous)
+            { return Skill == 0 ? new PaidNpcService(Map,X,Y,previous,Cost,allowExactBalance,TokenType,GrantType,ClearDuelist) : this; }
+            // Source NPC placement is from the historical recovery snapshot; NPC10 also exists
+            // in the original player-owned dynamic DuelistSession. No wire-supplied coordinates.
+            internal static bool IsFreeTravelNpc(uint npc)
+            {
+                switch(npc)
+                {
+                    case 10: case 45: case 380: case 1338: case 1342: case 4293:
+                    case 5050: case 5672: case 6135: case 6298: case 6299:
+                    case 7000: case 10054: case 600075: return true;
+                    default: return false;
+                }
+            }
+            internal static bool FreeTravelMenu(uint npc,uint option)
+            {
+                if(!IsFreeTravelNpc(npc) || npc==10) return false;
+                return option==0 || (npc==380 && option==2) ||
+                    (npc==4293 && (option==1 || option==3)) ||
+                    (npc==5672 && (option==1 || option==2));
+            }
+            internal static bool FreeTravelOption(uint npc,uint option)
+            {
+                if(!IsFreeTravelNpc(npc)) return false;
+                if(npc==10) return option==0;
+                if(npc==4293) return option==2;
+                if(npc==5672) return option==3;
+                if(npc==6135) return option==1 || option==2;
+                // Only exits from poker/VIP maps; entry eligibility is unqualified.
+                return option==1;
+            }
+            internal static bool FreeTravelSource(uint npc,uint map,uint instance,uint owner)
+            {
+                if(owner==0) return false;
+                if(npc==10 && map==700 && instance==owner && instance!=map) return true;
+                if(instance!=map) return false;
+                switch(npc)
+                {
+                    case 10: case 6135: return map==1000;
+                    case 45: return map==1036;
+                    case 380: case 4293: case 10054: return map==1002;
+                    case 1338: return map==700;
+                    case 1342: return map==1354;
+                    case 5050: return map==1616;
+                    case 5672: return map==1010;
+                    case 6298: return map==1858;
+                    case 6299: return map==1860;
+                    case 7000: return map==1038;
+                    case 600075: return map==1039;
+                    default: return false;
+                }
+            }
+            internal static PaidNpcService FreeTravelFor(uint npc,uint option)
+            {
+                if(!FreeTravelOption(npc,option)) return null;
+                switch(npc)
+                {
+                    case 10: return new PaidNpcService(1002,438,382,0,0,true,0,0,true);
+                    case 10054: return new PaidNpcService(1000,971,666,0,0,true);
+                    case 1338: return new PaidNpcService(1036,205,196,0,0,true);
+                    case 1342: return new PaidNpcService(1002,430,378,0,0,true);
+                    case 380: return new PaidNpcService(1038,350,339,0,0,true);
+                    case 4293: return new PaidNpcService(1028,148,113,0,0,true);
+                    case 5050: return new PaidNpcService(1002,438,381,0,0,true);
+                    case 5672: return new PaidNpcService(1010,89,43,0,0,true);
+                    case 6135: return option==1?new PaidNpcService(1762,635,379,0,0,true):
+                        new PaidNpcService(1999,175,224,0,0,true);
+                    case 6298: case 6299: return new PaidNpcService(1036,211,196,0,0,true);
+                    case 7000: return new PaidNpcService(1002,430,380,0,0,true);
+                    default: return null;
+                }
+            }
+            internal static PaidNpcService PreviousMapFor(uint npc,uint option,uint previous,ushort x,ushort y)
+            {
+                return (npc==45 || npc==600075) && option==1 && previous!=0 && x!=0 && y!=0 ?
+                    new PaidNpcService(previous,x,y,previous,0,true) : null;
+            }
+            internal static PaidNpcService NovicePackFor(uint npc, uint option)
+            {
+                return npc == 10010 && option == 1 ? new PaidNpcService(1002,402,391,0,0,false,0,727026) : null;
+            }
+            internal static PaidNpcService TokenTravelFor(uint npc, uint option)
+            {
+                if (option != 1) return null;
+                if (npc == 1339) return new PaidNpcService(1352,27,230,0,0,false,721537);
+                if (npc == 1340) return new PaidNpcService(1353,27,269,0,0,false,721538);
+                if (npc == 1341) return new PaidNpcService(1354,6,290,0,0,false,721539);
+                return null;
+            }
+            internal static PaidNpcService For(uint npc, uint option, short pkPoints)
+            {
+                if (npc >= 1339 && npc <= 1341 && option == 2)
+                    return new PaidNpcService(1002,430,378,0,0,true);
+                if (npc == 5600 && option >= 1 && option <= 3)
+                    return new PaidNpcService((ushort)(7000 + option),option == 1 ? 50000u : option == 2 ? 100000u : 1000000u);
+                if (npc == 1010 && option == 1) return new PaidNpcService(1037,330,339,0,100,false);
+                if (npc == 1010 && option == 2) return new PaidNpcService(1005,51,71,0,100,false);
+                if (npc == 5322 && option == 5) return new PaidNpcService(1039,217,215,0,15000,false);
+                if (npc == 1000 && option == 1) return new PaidNpcService(1039,217,215,0,1000,false);
+                if (npc == 1002 && option == 1) return new PaidNpcService(1039,217,215,0,1000,false);
+                if (npc == 1003 && option == 1) return new PaidNpcService(1039,217,215,0,1000,false);
+                if (npc == 10021 && option == 1) return new PaidNpcService(1005,51,71,0,50,false);
+                if (npc == 10050 && option == 1) return new PaidNpcService(1002,958,555,0,100,false);
+                if (npc == 10050 && option == 2) return new PaidNpcService(1002,69,473,0,100,false);
+                if (npc == 10050 && option == 3) return new PaidNpcService(1002,555,957,0,100,false);
+                if (npc == 10050 && option == 4) return new PaidNpcService(1002,232,190,0,100,false);
+                if (npc == 10050 && option == 5) return new PaidNpcService(1002,53,399,0,100,false);
+                if (npc == 10050 && option == 6) return new PaidNpcService(1036,211,196,0,100,false);
+                if (npc == 10051 && option == 1) return new PaidNpcService(1000,971,666,0,100,false);
+                if (npc == 10051 && option == 2) return new PaidNpcService(1000,85,323,0,100,false);
+                if (npc == 10051 && option == 3) return new PaidNpcService(1036,211,196,0,100,false);
+                if (npc == 10052 && option == 1) return new PaidNpcService(1011,11,376,0,100,false);
+                if (npc == 10052 && option == 2) return new PaidNpcService(1036,211,196,0,100,false);
+                if (npc == 10053 && option == 1) return new PaidNpcService(1020,381,17,0,100,false);
+                if (npc == 10053 && option == 2) return new PaidNpcService(1036,211,196,0,100,false);
+                if (npc == 10056 && option == 1) return new PaidNpcService(1015,1010,710,0,100,false);
+                if (npc == 10056 && option == 2) return new PaidNpcService(1036,211,196,0,100,false);
+                if (npc == 101607 && option == 1) return new PaidNpcService(1039,217,215,0,1000,false);
+                if (npc == 101611 && option == 1) return new PaidNpcService(1214,643,441,0,1000,false);
+                if (npc == 101613 && option == 1) return new PaidNpcService(1020,571,585,0,1000,false);
+                if (npc == 101615 && option == 1) return new PaidNpcService(1000,492,669,0,1000,false);
+                if (npc == 101617 && option == 1) return new PaidNpcService(1015,744,630,0,1000,false);
+                if (npc == 101619 && option == 1) return new PaidNpcService(1039,217,215,0,1000,false);
+                if (npc == 101621 && option == 1) return new PaidNpcService(1039,217,215,0,1000,false);
+                if (npc == 101623 && option == 1) return new PaidNpcService(1039,217,215,0,1000,false);
+                if (npc == 101625 && option == 1) return new PaidNpcService(1039,217,215,0,1000,false);
+                if (npc == 102063 && option == 1) return new PaidNpcService(1038,350,339,0,500,false);
+                if (npc == 102091 && option == 1) return new PaidNpcService(1038,350,339,0,500,false);
+                if (npc == 102093 && option == 1) return new PaidNpcService(1038,350,339,0,500,false);
+                if (npc == 102097 && option == 1) return new PaidNpcService(1038,350,339,0,500,false);
+                if (npc == 102105 && option == 1) return new PaidNpcService(1038,350,339,0,500,false);
+                if (npc == 102109 && option == 1) return new PaidNpcService(1038,350,339,0,500,false);
+                if (npc == 102113 && option == 1) return new PaidNpcService(1038,350,339,0,500,false);
+                if (npc == 42 && option == 3) return pkPoints == 100 ? null : new PaidNpcService(1002,518,356,0,pkPoints < 100 ? 0u : 500000u,pkPoints < 100);
+                if (npc == 43 && option == 2) return new PaidNpcService(6000,29,72,0,1000,true);
+                return null;
+            }
+        }
+        internal static bool ValidTokenTravel(PaidNpcService service, InventoryWrite[] writes)
+        {
+            if (service == null || !service.Valid || service.TokenType == 0 || service.GrantType != 0 || service.Skill != 0 ||
+                service.Cost != 0 || writes == null || writes.Length != 1) return false;
+            var w = writes[0];
+            return w != null && w.Item != null && !w.Insert && w.Attributes == null &&
+                w.Position == 0 && w.RequireUnrestricted && w.Item.StaticID == service.TokenType &&
+                w.Next == (w.Expected > 1 ? (ushort?)(w.Expected - 1) : null);
+        }
+
+        internal static bool ValidNovicePackTravel(PaidNpcService service, InventoryWrite[] writes)
+        {
+            if (service == null || !service.Valid || service.GrantType != 727026 || service.TokenType != 0 ||
+                service.Skill != 0 || service.Cost != 0 || service.Map != 1002 || service.X != 402 || service.Y != 391 ||
+                writes == null || writes.Length != 1) return false;
+            var w = writes[0];
+            return w != null && w.Item != null && w.Insert && w.Position == 0 && w.Expected == 0 &&
+                w.Next == 0 && w.Item.Amount == 0 && w.Item.StaticID == service.GrantType &&
+                w.Item.Free && !w.Item.Locked && !w.Item.Suspicious && w.Item.LockedTime == 0 &&
+                w.Item.Plus == 0 && w.Item.Bless == 0 && w.Item.Enchant == 0 &&
+                w.Item.Gem1 == 0 && w.Item.Gem2 == 0 && w.Item.RebornEffect == 0 &&
+                w.Attributes == null;
+        }
+
+        // Account history is authoritative across character deletion; the character marker binds the current chain.
+        // Lock account before character on every participating claim/open/create path.
+        // A composite (UID,username) key is not a unique UID contract.
+        private static bool HasUniqueAccountUid(System.Data.IDbCommand c)
+        {
+            c.Parameters.Clear();
+            c.CommandText="SELECT COUNT(*) FROM (SELECT INDEX_NAME FROM information_schema.STATISTICS WHERE TABLE_SCHEMA=DATABASE() AND LOWER(TABLE_NAME)='accounts' AND NON_UNIQUE=0 GROUP BY INDEX_NAME HAVING COUNT(*)=1 AND MAX(CASE WHEN LOWER(COLUMN_NAME)='uid' AND SEQ_IN_INDEX=1 AND SUB_PART IS NULL THEN 1 ELSE 0 END)=1) AS uid_keys";
+            return Convert.ToInt64(c.ExecuteScalar())>0;
+        }
+
+        private static void LockAccountIdentity(System.Data.IDbCommand c, uint owner)
+        {
+            c.Parameters.Clear();
+            BindItemParameter(c,"@owner",owner);
+            c.CommandText="SELECT UID FROM Accounts WHERE UID=@owner FOR UPDATE";
+            using(var reader=c.ExecuteReader())
+            {
+                if(!reader.Read() || reader.IsDBNull(0) || Convert.ToUInt32(reader.GetValue(0))!=owner || reader.Read())
+                    throw new InvalidOperationException("Account UID missing or ambiguous");
+            }
+        }
+
+        private static void LockNoviceAccount(System.Data.IDbCommand c, uint owner, int required)
+        {
+            LockAccountIdentity(c,owner);
+            c.CommandText="SELECT NovicePackClaimed FROM Accounts WHERE UID=@owner FOR UPDATE";
+            var state=c.ExecuteScalar();
+            if(state==null || state==DBNull.Value || Convert.ToInt32(state)!=required)
+                throw new InvalidOperationException("Account novice eligibility not established");
+        }
+        private static void WriteNoviceAccountClaim(System.Data.IDbCommand c, uint owner)
+        {
+            c.Parameters.Clear();
+            BindItemParameter(c,"@owner",owner);
+            c.CommandText="UPDATE Accounts SET NovicePackClaimed=1 WHERE UID=@owner AND NovicePackClaimed=0";
+            if(c.ExecuteNonQuery()!=1)throw new InvalidOperationException("Account novice claim conflict");
+            LockNoviceAccount(c,owner,1);
+        }
+        internal static object NewCharacterClaimMarker(object accountState)
+        {
+            // A previously claimed or unknown account never receives an eligible new character.
+            return accountState!=null && accountState!=DBNull.Value && Convert.ToInt32(accountState)==0
+                ? (object)0 : DBNull.Value;
+        }
+        // NULL/absent marker means historical eligibility unknown, not eligible.
+        private static void LockNovicePackClaim(System.Data.IDbCommand c)
+        {
+            c.CommandText = "SELECT NovicePackClaimed FROM Characters WHERE UID=@owner FOR UPDATE";
+            var state = c.ExecuteScalar();
+            if (state == null || state == DBNull.Value || Convert.ToInt32(state) != 0)
+                throw new InvalidOperationException("Novice pack eligibility not established");
+            c.CommandText = "SELECT COUNT(*) FROM Items WHERE Owner=@owner AND ID=727026";
+            if (Convert.ToInt64(c.ExecuteScalar()) != 0)
+                throw new InvalidOperationException("Novice pack already present");
+        }
+
+        private static void WritePaidNpcService(System.Data.IDbCommand c, uint owner, PaidNpcService service)
+        {
+            c.Parameters.Clear();
+            BindItemParameter(c, "@owner", owner);
+            if (service.Skill != 0)
+            {
+                BindItemParameter(c, "@skill", service.Skill);
+                c.CommandText = "SELECT COUNT(*) FROM Skills WHERE Owner=@owner AND ID=@skill";
+                if (Convert.ToInt64(c.ExecuteScalar()) != 0) throw new InvalidOperationException("Skill already persisted");
+                c.CommandText = "INSERT INTO Skills (Owner,ID,Level,Exp) VALUES (@owner,@skill,0,0)";
+                if (c.ExecuteNonQuery() != 1) throw new InvalidOperationException("Skill insert failed");
+                c.CommandText = "SELECT COUNT(*) FROM Skills WHERE Owner=@owner AND ID=@skill AND Level=0 AND Exp=0";
+                if (Convert.ToInt64(c.ExecuteScalar()) != 1) throw new InvalidOperationException("Skill readback failed");
+                c.CommandText = "SELECT COUNT(*) FROM Skills WHERE Owner=@owner AND ID=@skill";
+                if (Convert.ToInt64(c.ExecuteScalar()) != 1) throw new InvalidOperationException("Duplicate skill");
+            }
+            else
+            {
+                BindItemParameter(c, "@map", service.Map);
+                BindItemParameter(c, "@previous", service.PreviousMap);
+                BindItemParameter(c, "@x", service.X);
+                BindItemParameter(c, "@y", service.Y);
+                bool novice = service.GrantType == 727026;
+                c.CommandText = novice ?
+                    "UPDATE Characters SET Map=@map,PreviousMap=@previous,X=@x,Y=@y,NovicePackClaimed=1 WHERE UID=@owner AND NovicePackClaimed=0" :
+                    "UPDATE Characters SET Map=@map,PreviousMap=@previous,X=@x,Y=@y WHERE UID=@owner";
+                int affected = c.ExecuteNonQuery();
+                if (novice && affected != 1) throw new InvalidOperationException("Novice pack claim conflict");
+                c.CommandText = "SELECT COUNT(*) FROM Characters WHERE UID=@owner AND Map=@map AND PreviousMap=@previous AND X=@x AND Y=@y" +
+                    (novice ? " AND NovicePackClaimed=1" : "");
+                if (Convert.ToInt64(c.ExecuteScalar()) != 1) throw new InvalidOperationException("Paid destination readback failed");
+                if (novice) WriteNoviceAccountClaim(c,owner);
+            }
+        }
+
+        // Class NPCs reuse the character lock and serializable currency owner without changing currency.
+        // The pinned scripts do not grant items or attributes on promotion.
+        internal sealed class ClassNpcChange
+        {
+            internal readonly byte OldProfession, NewProfession, Level;
+            internal readonly ushort[] Skills;
+            internal readonly ushort SkillLevel;
+            internal readonly ushort? OldHair, NewHair;
+            internal readonly Structures.ProficiencySpellStructure? PriorProgress, NextProgress;
+            internal readonly bool IsProficiency;
+            internal readonly Structures.ProficiencySpellStructure? OldSkill;
+            private ClassNpcChange(byte oldJob, byte newJob, byte level, ushort[] skills, ushort skillLevel,
+                Structures.ProficiencySpellStructure? oldSkill, ushort? oldHair = null, ushort? newHair = null,
+                Structures.ProficiencySpellStructure? priorProgress = null,
+                Structures.ProficiencySpellStructure? nextProgress = null, bool isProficiency = false)
+            { OldProfession=oldJob; NewProfession=newJob; Level=level; Skills=skills; SkillLevel=skillLevel; OldSkill=oldSkill; OldHair=oldHair; NewHair=newHair; PriorProgress=priorProgress; NextProgress=nextProgress; IsProficiency=isProficiency; }
+            // Original NPC10002 links, not arbitrary client-provided hairstyles.
+            internal static ushort BarberStyle(uint option)
+            {
+                ushort[][] pages = {
+                    new ushort[]{10,11,12,13,14}, new ushort[]{15,16,17,21,22},
+                    new ushort[]{23,24,25,30,31}, new ushort[]{32,33,34,35,36},
+                    new ushort[]{37,38,39,40,41}, new ushort[]{42,43,44,45,46},
+                    new ushort[]{47,48,49,50,51}, new ushort[]{52,53,54,55,56},
+                    new ushort[]{60,61,62,63,64}, new ushort[]{65,70,71,72,73,74}
+                };
+                // Link 64 advertises style 74; the original writer mistakenly uses 65.
+                if(option==64) return 74;
+                if(option<5 || option>63 || (option-5)%6>=5) return 0;
+                return pages[(option-5)/6][(option-5)%6];
+            }
+            internal static bool BarberMenu(uint option, byte level)
+            {
+                if(option==0 || option==3) return true;
+                if(option==1 || option==2) return level<10;
+                return option>=4 && option<=58 && (option-4)%6==0;
+            }
+            internal static ClassNpcChange ForBarber(uint option, byte job, byte level, ushort hair)
+            {
+                ushort style=BarberStyle(option);
+                int next=hair/100*100+style;
+                if(style==0 || next>ushort.MaxValue) return null;
+                return new ClassNpcChange(job,job,level,new ushort[0],0,null,hair,(ushort)next);
+            }
+            // Both progress tables use the existing character-lock transaction, never a caller-provided SQL table.
+            internal static ClassNpcChange ForProgress(byte job, byte level, bool proficiency,
+                Structures.ProficiencySpellStructure? prior, Structures.ProficiencySpellStructure next)
+            {
+                if(next.ID==0 || next.Exp>int.MaxValue || next.Level>(proficiency?20:byte.MaxValue) ||
+                    (prior.HasValue && (prior.Value.ID!=next.ID || prior.Value.Exp>int.MaxValue ||
+                     prior.Value.Level>(proficiency?20:byte.MaxValue)))) return null;
+                return new ClassNpcChange(job,job,level,new ushort[0],0,null,null,null,prior,next,proficiency);
+            }
+            internal static bool IsClassNpc(uint npc)
+            { return npc==10000 || npc==10001 || npc==10022 || npc==400 || npc==4972 || npc==8314; }
+            internal static bool Eligible(uint npc, byte job)
+            {
+                int root = npc==10001?20:npc==10022?10:npc==400?40:npc==4972?50:npc==8314?60:0;
+                return npc==10000 ? job==100 || job==101 || (job>=132 && job<=135) || (job>=142 && job<=145) :
+                    root!=0 && job>=root && job<=root+5;
+            }
+            internal static bool ReadOnlyOption(uint npc, uint option, byte job, byte level)
+            {
+                if (!IsClassNpc(npc)) return false;
+                if (option==0) return true;
+                if (!Eligible(npc,job)) return false;
+                if (npc==10000)
+                    return option==4 || option==5 || option==6 ||
+                        option==11 || (option==17 && job>=132 && job<=135) || option==24;
+                if (option==2 || option==3) return true;
+                return (npc==10001 && (option==6 || option==7)) || (npc==10022 && option==8) ||
+                    (npc==400 && option==10) || (npc==8314 && (option==10 || option==17));
+            }
+            internal static ClassNpcChange For(uint npc, uint option, byte job, byte level,
+                IDictionary<ushort, Structures.ProficiencySpellStructure> known)
+            {
+                if (!Eligible(npc,job) || known==null) return null;
+                if (option==1 || (npc==10000 && (option==2 || option==3)))
+                {
+                    byte next=job;
+                    if (npc==10000)
+                    {
+                        if (option==2 || option==3)
+                        { if (job!=101 || level<40) return null; next=(byte)(option==2?132:142); }
+                        else if (job==100 && level>=15) next=101;
+                        else if (job>=132 && job<=134 || job>=142 && job<=144)
+                        {
+                            // Independent original if branches can advance several ranks in one interaction.
+                            if (next%10==2 && level>=70) next++;
+                            if (next%10==3 && level>=100) next++;
+                            if (next%10==4 && level>=110) next++;
+                        }
+                    }
+                    else
+                    {
+                        byte[] levels={15,40,70,100,110};
+                        while (next%10<5 && level>=levels[next%10]) next++;
+                    }
+                    return next==job?null:new ClassNpcChange(job,next,level,new ushort[0],0,null);
+                }
+                ushort[] ids=null; int min=0; ushort rank=0;
+                if (npc==10000)
+                {
+                    bool water=job>=132 && job<=135, fire=job>=142 && job<=145;
+                    switch(option)
+                    {
+                        case 7: ids=new ushort[]{1000}; break;
+                        case 8: ids=new ushort[]{1005}; break;
+                        case 9: ids=new ushort[]{1195}; min=44; break;
+                        case 10: ids=new ushort[]{1001}; min=40; break;
+                        case 12: if(water) ids=new ushort[]{1055}; min=40; break;
+                        // Option 13 is also linked directly as Superior Skills in the original menu.
+                        case 13: ids=new ushort[]{1085}; min=45; break;
+                        case 14: if(water) ids=new ushort[]{1095}; min=55; break;
+                        case 15: if(water) ids=new ushort[]{1175}; min=81; break;
+                        case 16: if(water) ids=new ushort[]{1075}; min=60; break;
+                        case 18: if(fire) ids=new ushort[]{1150}; min=50; break;
+                        case 19: if(fire) ids=new ushort[]{1180}; min=52; break;
+                        case 20: if(fire) ids=new ushort[]{1120}; min=65; break;
+                        case 21: if(water) ids=new ushort[]{1090}; min=50; break;
+                        case 22: if(water) ids=new ushort[]{1100}; min=70; break;
+                        case 23: if(water) ids=new ushort[]{1170}; min=94; break;
+                        case 25: ids=new ushort[]{1010}; min=40; break;
+                        case 26: ids=new ushort[]{1125}; min=40; break;
+                        // Chain Bolt option27 is not advertised in the audited script.
+                        case 28: if(water) ids=new ushort[]{1050}; min=40; break;
+                        case 29: if(water) ids=new ushort[]{1280}; min=50; break;
+                        case 30: if(fire) ids=new ushort[]{1165}; min=80; break;
+                    }
+                }
+                else if(npc==10001)
+                {
+                    if(option==4) ids=new ushort[]{1015,1020,1025,1040};
+                    if(option==5) {ids=new ushort[]{1051};min=63;}
+                    if(option==8) {ids=new ushort[]{10470};min=40;}
+                }
+                else if(npc==10022)
+                {
+                    if(option==4) ids=new ushort[]{1110,1015};
+                    if(option>=5 && option<=7) {ids=new ushort[]{new ushort[]{1270,1115,1190}[option-5]};min=40;}
+                }
+                else if(npc==400)
+                {
+                    switch(option)
+                    {
+                        case 4: ids=new ushort[]{8001};min=23;break;
+                        case 5: ids=new ushort[]{8000};min=46;break;
+                        case 6: ids=new ushort[]{8003};min=70;break;
+                        case 7: ids=new ushort[]{8030};min=70;break;
+                        case 8: ids=new ushort[]{9000};min=71;break;
+                        case 9: ids=new ushort[]{8003};min=100;rank=1;break;
+                        case 11: ids=new ushort[]{8002};min=3;break;
+                    }
+                }
+                else if(npc==4972 && option>=4 && option<=9)
+                { ids=new ushort[]{new ushort[]{6000,6001,6002,6004,6010,6011}[option-4]}; min=new int[]{40,70,70,110,70,40}[option-4]; }
+                else if(npc==8314)
+                {
+                    if(option>=4 && option<=9)
+                    {ids=new ushort[]{new ushort[]{10415,10410,10395,10400,10381,10425}[option-4]};min=new int[]{15,20,20,40,40,70}[option-4];}
+                    if(option>=11 && option<=16)
+                    {ids=new ushort[]{new ushort[]{10430,10420,10421,10422,10423,10424}[option-11]};min=100;}
+                    if(option==18 || option==19) {ids=new ushort[]{(ushort)(option==18?10490:10390)};min=40;}
+                }
+                if(ids==null || level<min) return null;
+                Structures.ProficiencySpellStructure? old=null;
+                foreach(var id in ids)
+                {
+                    Structures.ProficiencySpellStructure existing;
+                    if(!known.TryGetValue(id,out existing)) continue;
+                    // Original AddSkill replaced memory but refused the existing DB row.
+                    // Only advance Fly from rank zero; never erase learned rank/EXP on replay.
+                    if(rank!=1 || id!=8003 || existing.ID!=id || existing.Level!=0) return null;
+                    old=existing;
+                }
+                return new ClassNpcChange(job,job,level,ids,rank,old);
+            }
+        }
+        private static void WriteProgressChange(System.Data.IDbCommand c, uint owner, ClassNpcChange change)
+        {
+            var next=change.NextProgress.Value;
+            var prior=change.PriorProgress;
+            string table=change.IsProficiency?"proficiency":"skills";
+            c.Parameters.Clear();
+            BindItemParameter(c,"@owner",owner);
+            BindItemParameter(c,"@id",next.ID);
+            BindItemParameter(c,"@rank",next.Level);
+            BindItemParameter(c,"@exp",next.Exp);
+            string where=" WHERE Owner=@owner AND ID=@id";
+            c.CommandText="SELECT COUNT(*) FROM "+table+where;
+            if(Convert.ToInt64(c.ExecuteScalar())!=(prior.HasValue?1:0))
+                throw new InvalidOperationException("Progress row count mismatch");
+            if(prior.HasValue)
+            {
+                BindItemParameter(c,"@oldRank",prior.Value.Level);
+                BindItemParameter(c,"@oldExp",prior.Value.Exp);
+                string match=where+" AND Level=@oldRank AND Exp=@oldExp";
+                c.CommandText="SELECT COUNT(*) FROM "+table+match;
+                if(Convert.ToInt64(c.ExecuteScalar())!=1) throw new InvalidOperationException("Progress snapshot mismatch");
+                if(prior.Value.Level!=next.Level || prior.Value.Exp!=next.Exp)
+                {
+                    c.CommandText="UPDATE "+table+" SET Level=@rank,Exp=@exp"+match;
+                    if(c.ExecuteNonQuery()!=1) throw new InvalidOperationException("Progress update conflict");
+                }
+            }
+            else
+            {
+                c.CommandText="INSERT INTO "+table+" (Owner,ID,Level,Exp) VALUES (@owner,@id,@rank,@exp)";
+                if(c.ExecuteNonQuery()!=1) throw new InvalidOperationException("Progress insert conflict");
+            }
+            c.CommandText="SELECT COUNT(*) FROM "+table+where+" AND Level=@rank AND Exp=@exp";
+            if(Convert.ToInt64(c.ExecuteScalar())!=1) throw new InvalidOperationException("Progress readback");
+            c.CommandText="SELECT COUNT(*) FROM "+table+where;
+            if(Convert.ToInt64(c.ExecuteScalar())!=1) throw new InvalidOperationException("Duplicate progress row");
+        }
+
+        private static void WriteClassNpcChange(System.Data.IDbCommand c, uint owner, ClassNpcChange change)
+        {
+            c.Parameters.Clear();
+            BindItemParameter(c,"@owner",owner);
+            BindItemParameter(c,"@oldJob",change.OldProfession);
+            BindItemParameter(c,"@level",change.Level);
+            c.CommandText="SELECT COUNT(*) FROM Characters WHERE UID=@owner AND Profession1=@oldJob AND Level=@level";
+            if(Convert.ToInt64(c.ExecuteScalar())!=1) throw new InvalidOperationException("Class snapshot mismatch");
+            if(change.OldHair.HasValue)
+            {
+                BindItemParameter(c,"@oldHair",change.OldHair.Value);
+                BindItemParameter(c,"@hair",change.NewHair.Value);
+                c.CommandText="SELECT COUNT(*) FROM Characters WHERE UID=@owner AND Hair=@oldHair";
+                if(Convert.ToInt64(c.ExecuteScalar())!=1) throw new InvalidOperationException("Hair snapshot mismatch");
+                if(change.OldHair.Value!=change.NewHair.Value)
+                {
+                    c.CommandText="UPDATE Characters SET Hair=@hair WHERE UID=@owner AND Hair=@oldHair";
+                    if(c.ExecuteNonQuery()!=1) throw new InvalidOperationException("Hair conflict");
+                }
+                c.CommandText="SELECT COUNT(*) FROM Characters WHERE UID=@owner AND Hair=@hair";
+                if(Convert.ToInt64(c.ExecuteScalar())!=1) throw new InvalidOperationException("Hair readback");
+            }
+            if(change.NewProfession!=change.OldProfession)
+            {
+                BindItemParameter(c,"@job",change.NewProfession);
+                c.CommandText="UPDATE Characters SET Profession1=@job WHERE UID=@owner AND Profession1=@oldJob AND Level=@level";
+                if(c.ExecuteNonQuery()!=1) throw new InvalidOperationException("Promotion conflict");
+                c.CommandText="SELECT COUNT(*) FROM Characters WHERE UID=@owner AND Profession1=@job AND Level=@level";
+                if(Convert.ToInt64(c.ExecuteScalar())!=1) throw new InvalidOperationException("Promotion readback");
+            }
+            if(change.NextProgress.HasValue) WriteProgressChange(c,owner,change);
+            foreach(ushort id in change.Skills)
+            {
+                c.Parameters.Clear();
+                BindItemParameter(c,"@owner",owner);
+                BindItemParameter(c,"@skill",id);
+                BindItemParameter(c,"@rank",change.SkillLevel);
+                c.CommandText="SELECT COUNT(*) FROM Skills WHERE Owner=@owner AND ID=@skill";
+                bool upgrade=change.OldSkill.HasValue;
+                if(Convert.ToInt64(c.ExecuteScalar())!=(upgrade?1:0)) throw new InvalidOperationException("Skill conflict");
+                if(upgrade)
+                {
+                    BindItemParameter(c,"@oldExp",change.OldSkill.Value.Exp);
+                    c.CommandText="UPDATE Skills SET Level=@rank,Exp=0 WHERE Owner=@owner AND ID=@skill AND Level=0 AND Exp=@oldExp";
+                }
+                else c.CommandText="INSERT INTO Skills (Owner,ID,Level,Exp) VALUES (@owner,@skill,@rank,0)";
+                if(c.ExecuteNonQuery()!=1) throw new InvalidOperationException("Class skill write");
+                c.CommandText="SELECT COUNT(*) FROM Skills WHERE Owner=@owner AND ID=@skill AND Level=@rank AND Exp=0";
+                if(Convert.ToInt64(c.ExecuteScalar())!=1) throw new InvalidOperationException("Class skill readback");
+                c.CommandText="SELECT COUNT(*) FROM Skills WHERE Owner=@owner AND ID=@skill";
+                if(Convert.ToInt64(c.ExecuteScalar())!=1) throw new InvalidOperationException("Duplicate class skill");
+            }
+        }
+
+        internal static ItemMoveResult ExecuteCurrencyTransaction(System.Data.IDbConnection connection,
+            uint owner, uint oldMoney, uint oldCp, uint money, uint cp, Func<bool> owns, PaidNpcService service = null, ClassNpcChange classChange = null)
+        {
+            if (connection == null || owner == 0 || owns == null || !owns() ||
+                !ValidNativeCurrency(oldMoney, oldCp) || !ValidNativeCurrency(money, cp) ||
+                (classChange != null && (service != null || money != oldMoney || cp != oldCp)) ||
+                (service != null && (!service.Valid || !service.CanAfford(oldMoney) ||
+                 money != oldMoney - service.Cost || cp != oldCp)))
+                return ItemMoveResult.Rejected;
+            System.Data.IDbTransaction tx = null;
+            bool committing = false;
+            try
+            {
+                if (connection.State != System.Data.ConnectionState.Open) connection.Open();
+                using (var c = connection.CreateCommand())
+                {
+                    c.CommandTimeout = 5;
+                    bool skill = (service != null && service.Skill != 0) || (classChange != null &&
+                        (classChange.Skills.Length != 0 || (classChange.NextProgress.HasValue && !classChange.IsProficiency)));
+                    bool proficiency = classChange != null && classChange.NextProgress.HasValue && classChange.IsProficiency;
+                    c.CommandText = "SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND LOWER(TABLE_NAME) " +
+                        (skill ? "IN ('characters','skills')" : proficiency ? "IN ('characters','proficiency')" : "='characters'") + " AND ENGINE='InnoDB'";
+                    if (Convert.ToInt64(c.ExecuteScalar()) != (skill || proficiency ? 2 : 1)) return ItemMoveResult.Rejected;
+                    tx = connection.BeginTransaction(System.Data.IsolationLevel.Serializable);
+                    c.Transaction = tx;
+                    BindItemParameter(c, "@owner", owner);
+                    var change = new CurrencyWrite(oldMoney, oldCp, money, cp);
+                    LockCurrencySnapshot(c, change);
+                    if (!owns()) throw new InvalidOperationException("Currency owner changed");
+                    WriteCurrencySnapshot(c, change);
+                    if (service != null) WritePaidNpcService(c, owner, service);
+                    if (classChange != null) WriteClassNpcChange(c,owner,classChange);
+                }
+                if (!owns()) throw new InvalidOperationException("Currency owner changed before commit");
+                committing = true;
+                tx.Commit();
+                return ItemMoveResult.Committed;
+            }
+            catch (Exception error)
+            {
+                Console.WriteLine("NATIVE_CURRENCY_FAIL " + error.GetType().Name);
+                if (tx == null) return ItemMoveResult.Rejected;
+                try { tx.Rollback(); }
+                catch (Exception) { return ItemMoveResult.Indeterminate; }
+                return committing ? ItemMoveResult.Indeterminate : ItemMoveResult.Rejected;
+            }
+            finally
+            {
+                if (tx != null) try { tx.Dispose(); }
+                catch (Exception error) { Console.WriteLine("NATIVE_CURRENCY_DISPOSE_FAIL " + error.GetType().Name); }
+            }
+        }
+
+
+        internal sealed class TradeSide
+        {
+            internal readonly uint Uid, Money, Cp, GiveMoney, GiveCp;
+            internal readonly Dictionary<uint, ushort> Inventory;
+            internal readonly uint[] GiveItems;
+            internal TradeSide(uint uid, uint money, uint cp, uint giveMoney, uint giveCp,
+                IDictionary<uint, ushort> inventory, uint[] giveItems)
+            {
+                Uid = uid; Money = money; Cp = cp; GiveMoney = giveMoney; GiveCp = giveCp;
+                Inventory = new Dictionary<uint, ushort>(inventory);
+                GiveItems = (uint[])giveItems.Clone();
+            }
+        }
+
+        internal static bool TryTradeBalances(TradeSide a, TradeSide b, out uint am, out uint ac, out uint bm, out uint bc)
+        {
+            am = ac = bm = bc = 0;
+            if (a == null || b == null || a.Uid == 0 || b.Uid == 0 || a.Uid == b.Uid ||
+                a.GiveMoney > a.Money || b.GiveMoney > b.Money ||
+                a.GiveCp > a.Cp || b.GiveCp > b.Cp) return false;
+            ulong m1 = (ulong)a.Money - a.GiveMoney + b.GiveMoney;
+            ulong m2 = (ulong)b.Money - b.GiveMoney + a.GiveMoney;
+            ulong c1 = (ulong)a.Cp - a.GiveCp + b.GiveCp;
+            ulong c2 = (ulong)b.Cp - b.GiveCp + a.GiveCp;
+            // Historical Characters.Money/CP are signed INT; retain the game money cap.
+            ulong cap = Math.Min((ulong)Albetros.Core.Common.MAX_USERMONEY, (ulong)int.MaxValue);
+            if (a.Money > cap || b.Money > cap || a.Cp > int.MaxValue || b.Cp > int.MaxValue ||
+                m1 > cap || m2 > cap || c1 > int.MaxValue || c2 > int.MaxValue) return false;
+            am = (uint)m1; ac = (uint)c1; bm = (uint)m2; bc = (uint)c2;
+            return true;
+        }
+
+        internal static bool ValidTradeItems(TradeSide a, TradeSide b)
+        {
+            if (a == null || b == null || a.Inventory.Count > 40 || b.Inventory.Count > 40 ||
+                a.GiveItems.Length > 40 || b.GiveItems.Length > 40) return false;
+            if (a.Inventory.Keys.Any(k => k == 0 || b.Inventory.ContainsKey(k)) ||
+                b.Inventory.Keys.Any(k => k == 0)) return false;
+            if (a.GiveItems.Distinct().Count() != a.GiveItems.Length ||
+                b.GiveItems.Distinct().Count() != b.GiveItems.Length ||
+                a.GiveItems.Any(k => !a.Inventory.ContainsKey(k)) ||
+                b.GiveItems.Any(k => !b.Inventory.ContainsKey(k))) return false;
+            return a.Inventory.Count - a.GiveItems.Length + b.GiveItems.Length <= 40 &&
+                b.Inventory.Count - b.GiveItems.Length + a.GiveItems.Length <= 40;
+        }
+
+        private static void LockTradeSide(System.Data.IDbCommand c, TradeSide side)
+        {
+            c.Parameters.Clear();
+            BindItemParameter(c, "@owner", side.Uid);
+            c.CommandText = "SELECT Money,CP FROM Characters WHERE UID=@owner FOR UPDATE";
+            using (var r = c.ExecuteReader())
+            {
+                if (!r.Read() || Convert.ToUInt32(r.GetValue(0)) != side.Money ||
+                    Convert.ToUInt32(r.GetValue(1)) != side.Cp || r.Read())
+                    throw new InvalidOperationException("Trade balance snapshot mismatch");
+            }
+            c.CommandText = "SELECT UID,Amount,Free,Locked,Suspicious FROM Items WHERE Owner=@owner AND Position=0 ORDER BY UID FOR UPDATE";
+            var rows = new Dictionary<uint, ushort>();
+            var offered = new HashSet<uint>(side.GiveItems);
+            using (var r = c.ExecuteReader())
+            {
+                while (r.Read())
+                {
+                    if (rows.Count >= 40) throw new InvalidOperationException("Trade capacity");
+                    uint uid = Convert.ToUInt32(r.GetValue(0));
+                    rows.Add(uid, Convert.ToUInt16(r.GetValue(1)));
+                    if (offered.Contains(uid) &&
+                        (Convert.ToInt32(r.GetValue(2)) != 0 || Convert.ToInt32(r.GetValue(3)) != 0 ||
+                        Convert.ToInt32(r.GetValue(4)) != 0))
+                        throw new InvalidOperationException("Trade item restricted");
+                }
+            }
+            if (rows.Count != side.Inventory.Count ||
+                rows.Any(r => !side.Inventory.ContainsKey(r.Key) || side.Inventory[r.Key] != r.Value))
+                throw new InvalidOperationException("Trade inventory snapshot mismatch");
+        }
+
+        private static void WriteTradeSide(System.Data.IDbCommand c, TradeSide side, uint receiver, uint money, uint cp)
+        {
+            foreach (uint uid in side.GiveItems.OrderBy(x => x))
+            {
+                c.Parameters.Clear();
+                BindItemParameter(c, "@owner", side.Uid);
+                BindItemParameter(c, "@receiver", receiver);
+                BindItemParameter(c, "@uid", uid);
+                BindItemParameter(c, "@amount", side.Inventory[uid]);
+                c.CommandText = "UPDATE Items SET Owner=@receiver WHERE Owner=@owner AND UID=@uid AND Position=0 AND Amount=@amount AND Free=0 AND Locked=0 AND Suspicious=0";
+                if (c.ExecuteNonQuery() != 1) throw new InvalidOperationException("Trade item write conflict");
+                c.CommandText = "SELECT COUNT(*) FROM Items WHERE Owner=@receiver AND UID=@uid AND Position=0 AND Amount=@amount";
+                if (Convert.ToInt64(c.ExecuteScalar()) != 1) throw new InvalidOperationException("Trade item readback");
+            }
+            c.Parameters.Clear();
+            BindItemParameter(c, "@owner", side.Uid);
+            BindItemParameter(c, "@oldMoney", side.Money);
+            BindItemParameter(c, "@oldCp", side.Cp);
+            BindItemParameter(c, "@money", money);
+            BindItemParameter(c, "@cp", cp);
+            if (money != side.Money || cp != side.Cp)
+            {
+                c.CommandText = "UPDATE Characters SET Money=@money,CP=@cp WHERE UID=@owner AND Money=@oldMoney AND CP=@oldCp";
+                if (c.ExecuteNonQuery() != 1) throw new InvalidOperationException("Trade balance write conflict");
+            }
+            c.CommandText = "SELECT COUNT(*) FROM Characters WHERE UID=@owner AND Money=@money AND CP=@cp";
+            if (Convert.ToInt64(c.ExecuteScalar()) != 1) throw new InvalidOperationException("Trade balance readback");
+        }
+
+        internal static ItemMoveResult ExecuteTradeSettlement(System.Data.IDbConnection connection,
+            TradeSide a, TradeSide b, Func<bool> owns)
+        {
+            uint am, ac, bm, bc;
+            if (connection == null || owns == null || !owns() ||
+                !TryTradeBalances(a, b, out am, out ac, out bm, out bc) || !ValidTradeItems(a, b))
+                return ItemMoveResult.Rejected;
+            System.Data.IDbTransaction tx = null;
+            bool committing = false;
+            try
+            {
+                if (connection.State != System.Data.ConnectionState.Open) connection.Open();
+                using (var c = connection.CreateCommand())
+                {
+                    c.CommandTimeout = 5;
+                    c.CommandText = "SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND LOWER(TABLE_NAME) IN ('items','characters') AND ENGINE='InnoDB'";
+                    if (Convert.ToInt64(c.ExecuteScalar()) != 2) return ItemMoveResult.Rejected;
+                    tx = connection.BeginTransaction(System.Data.IsolationLevel.Serializable);
+                    c.Transaction = tx;
+                    var first = a.Uid < b.Uid ? a : b;
+                    var second = a.Uid < b.Uid ? b : a;
+                    LockTradeSide(c, first);
+                    LockTradeSide(c, second);
+                    if (!owns()) throw new InvalidOperationException("Trade owner changed");
+                    if (first == a)
+                    { WriteTradeSide(c, a, b.Uid, am, ac); WriteTradeSide(c, b, a.Uid, bm, bc); }
+                    else
+                    { WriteTradeSide(c, b, a.Uid, bm, bc); WriteTradeSide(c, a, b.Uid, am, ac); }
+                }
+                if (!owns()) throw new InvalidOperationException("Trade owner changed before commit");
+                committing = true;
+                tx.Commit();
+                return ItemMoveResult.Committed;
+            }
+            catch (Exception error)
+            {
+                Console.WriteLine("TRADE_SETTLEMENT_FAIL " + error.GetType().Name);
+                if (tx == null) return ItemMoveResult.Rejected;
+                try { tx.Rollback(); }
+                catch (Exception) { return ItemMoveResult.Indeterminate; }
+                return committing ? ItemMoveResult.Indeterminate : ItemMoveResult.Rejected;
+            }
+            finally
+            {
+                if (tx != null) try { tx.Dispose(); }
+                catch (Exception error) { Console.WriteLine("TRADE_SETTLEMENT_DISPOSE_FAIL " + error.GetType().Name); }
+            }
+        }
+
+
+        // Attribute change travels with its target and consumed materials in InventoryWrite.
+        internal sealed class ItemAttributeChange
+        {
+            internal readonly byte OldPlus, Plus, OldGem1, OldGem2, Gem1, Gem2;
+            internal readonly uint OldProgress, OldSocketProgress, Progress, SocketProgress, OldType, Type;
+            internal readonly ushort OldDura, OldMaxDura, Dura, MaxDura;
+            internal ItemAttributeChange(Structures.ItemInfo item, byte plus, uint progress, uint socketProgress,
+                uint? type = null, byte? gem1 = null, byte? gem2 = null, ushort? dura = null, ushort? maxDura = null)
+            {
+                OldPlus = item.Plus; OldProgress = item.Composition; OldSocketProgress = item.SocketProgress;
+                OldType = item.StaticID; OldGem1 = item.Gem1; OldGem2 = item.Gem2;
+                OldDura = item.CurrentDura; OldMaxDura = item.MaximumDura;
+                Plus = plus; Progress = progress; SocketProgress = socketProgress;
+                Type = type ?? OldType; Gem1 = gem1 ?? OldGem1; Gem2 = gem2 ?? OldGem2;
+                Dura = dura ?? OldDura; MaxDura = maxDura ?? OldMaxDura;
+            }
+            internal bool Matches(Structures.ItemInfo item)
+            {
+                return item.Plus == OldPlus && item.Composition == OldProgress &&
+                    item.SocketProgress == OldSocketProgress && item.StaticID == OldType &&
+                    item.Gem1 == OldGem1 && item.Gem2 == OldGem2 &&
+                    item.CurrentDura == OldDura && item.MaximumDura == OldMaxDura;
+            }
+            internal bool Valid(Structures.ItemInfo item)
+            {
+                return Matches(item) && !item.Locked && !item.Suspicious && !item.Free &&
+                    Plus >= OldPlus && Plus <= 9 && Type != 0 && Dura <= MaxDura &&
+                    (Plus != OldPlus || Progress != OldProgress || SocketProgress != OldSocketProgress ||
+                    Type != OldType || Gem1 != OldGem1 || Gem2 != OldGem2 || Dura != OldDura || MaxDura != OldMaxDura);
+            }
+            internal void BindNext(System.Data.IDbCommand c)
+            {
+                BindItemParameter(c, "@newPlus", Plus);
+                BindItemParameter(c, "@newProgress", Progress);
+                BindItemParameter(c, "@newSocketProgress", SocketProgress);
+                BindItemParameter(c, "@newType", Type);
+                BindItemParameter(c, "@newGem1", Gem1);
+                BindItemParameter(c, "@newGem2", Gem2);
+                BindItemParameter(c, "@newDura", Dura);
+                BindItemParameter(c, "@newMaxDura", MaxDura);
+            }
+        }
+
+        internal sealed class InventoryWrite
+        {
+            internal readonly Structures.ItemInfo Item;
+            internal readonly ushort Expected;
+            internal readonly ushort? Next;
+            internal readonly bool Insert;
+            internal readonly ItemAttributeChange Attributes;
+            internal readonly ushort Position;
+            internal readonly bool RequireUnrestricted;
+            internal InventoryWrite(Structures.ItemInfo item, ushort expected, ushort? next, bool insert = false,
+                ItemAttributeChange attributes = null, ushort position = 0, bool requireUnrestricted = false)
+            { Item = item; Expected = expected; Next = next; Insert = insert; Attributes = attributes;
+              Position = position; RequireUnrestricted = requireUnrestricted; }
+        }
+
+        // A complete packing operation may consume all 40 inventory rows and add up to 10 distinct outputs.
+        // The final inventory capacity and unique UID constraints still apply.
+        private const int MaxInventoryWrites = 50;
+        internal static bool ValidInventoryWrites(IDictionary<uint, ushort> rows, InventoryWrite[] writes)
+        {
+            if (rows == null || rows.Count > 40 || writes == null || writes.Length == 0 || writes.Length > MaxInventoryWrites)
+                return false;
+            var seen = new HashSet<uint>();
+            int count = rows.Count;
+            foreach (var write in writes)
+            {
+                if (write == null || write.Item == null || write.Item.UniqueID == 0 ||
+                    write.Item.StaticID == 0 || write.Item.Location != write.Position ||
+                    !seen.Add(write.Item.UniqueID)) return false;
+                if (write.RequireUnrestricted && (write.Insert || write.Item.Free || write.Item.Locked ||
+                    write.Item.Suspicious)) return false;
+                if (write.Position != 0)
+                {
+                    // Equipped targets can only change attributes, not inventory capacity/amount.
+                    if (!IsItemEquipmentPosition(write.Position) || write.Insert || write.Attributes == null ||
+                        rows.ContainsKey(write.Item.UniqueID) || write.Expected != write.Item.Amount ||
+                        write.Next != write.Expected || !write.Attributes.Valid(write.Item)) return false;
+                    continue;
+                }
+                ushort amount;
+                if (write.Insert)
+                {
+                    if (write.Expected != 0 || !write.Next.HasValue || rows.ContainsKey(write.Item.UniqueID) ||
+                        write.Attributes != null) return false;
+                    count++;
+                }
+                else
+                {
+                    if (!rows.TryGetValue(write.Item.UniqueID, out amount) || amount != write.Expected ||
+                        write.Item.Amount != write.Expected) return false;
+                    if (write.Attributes != null)
+                    {
+                        if (write.Next != write.Expected || !write.Attributes.Valid(write.Item)) return false;
+                    }
+                    else if (!write.Next.HasValue) count--;
+                    else if (write.Next.Value == 0 || write.Next.Value == write.Expected) return false;
+                }
+            }
+            return count >= 0 && count <= 40;
+        }
+
+        // Existing item columns, no generated SQL identifiers from packets.
+        private static void BindInventoryInsert(System.Data.IDbCommand c, uint owner, InventoryWrite w)
+        {
+            var i = w.Item;
+            object[] values = { i.UniqueID, owner, i.StaticID, w.Position, i.Plus, i.SocketProgress,
+                i.Composition, i.Bless, i.Gem1, i.Gem2, i.Enchant, i.Free ? 1 : 0,
+                w.Next.Value, i.Color, i.CurrentDura, i.MaximumDura, i.Locked ? 1 : 0, i.Suspicious ? 1 : 0 };
+            c.CommandText = "INSERT INTO Items (UID,Owner,ID,Position,Plus,SocketProgress,Progress,Minus,Soc1,Soc2,Enchant,Free,Amount,Color,Dura,MaxDura,Locked,Suspicious) VALUES (@p0,@p1,@p2,@p3,@p4,@p5,@p6,@p7,@p8,@p9,@p10,@p11,@p12,@p13,@p14,@p15,@p16,@p17)";
+            for (int j = 0; j < values.Length; j++) BindItemParameter(c, "@p" + j, values[j]);
+        }
+
+        internal static ItemMoveResult ExecuteInventoryTransaction(System.Data.IDbConnection connection,
+            uint owner, IDictionary<uint, ushort> expectedRows, InventoryWrite[] writes, Func<bool> owns,
+            CurrencyWrite currency = null, GroundEscrow ground = null, PaidNpcService destination = null)
+        {
+            if (connection == null || owner == 0 || writes == null || writes.Length == 0 ||
+                writes.Length > MaxInventoryWrites || owns == null || !owns() || (currency != null && !currency.Valid))
+                return ItemMoveResult.Rejected;
+            writes = (InventoryWrite[])writes.Clone();
+            var opening=currency==null?null:currency.PackOpening;
+            if(opening!=null && (ground!=null || destination!=null || expectedRows==null ||
+                !opening.Matches(writes,expectedRows.Count))) return ItemMoveResult.Rejected;
+            if (destination != null && (currency != null || ground != null || (!ValidTokenTravel(destination, writes) && !ValidNovicePackTravel(destination, writes))))
+                return ItemMoveResult.Rejected;
+            if (ground != null && (currency != null || writes.Length != 1 || writes[0] == null ||
+                writes[0].Item == null || !writes[0].Insert || writes[0].Item.UniqueID != ground.Uid ||
+                writes[0].Next != writes[0].Item.Amount || !ground.CanClaim(owner, DateTime.UtcNow.Ticks)))
+                return ItemMoveResult.Rejected;
+            System.Data.IDbTransaction tx = null;
+            bool committing = false;
+            try
+            {
+                if (connection.State != System.Data.ConnectionState.Open) connection.Open();
+                using (var c = connection.CreateCommand())
+                {
+                    c.CommandTimeout = 5;
+                    c.CommandText = "SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND LOWER(TABLE_NAME) IN " +
+                        (ground == null ? "('items','characters')" : "('items','characters','grounditemescrow','itemrefine')") + " AND ENGINE='InnoDB'";
+                    if (Convert.ToInt64(c.ExecuteScalar()) != (ground == null ? 2 : 4)) return ItemMoveResult.Rejected;
+                    bool novice = destination != null && destination.GrantType == 727026;
+                    if (novice || opening != null)
+                    {
+                        c.CommandText="SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND LOWER(TABLE_NAME)='accounts' AND ENGINE='InnoDB'";
+                        if(Convert.ToInt64(c.ExecuteScalar())!=1 || !HasUniqueAccountUid(c))return ItemMoveResult.Rejected;
+                    }
+                    tx = connection.BeginTransaction(System.Data.IsolationLevel.Serializable);
+                    c.Transaction = tx;
+                    if(novice || opening!=null)LockNoviceAccount(c,owner,novice?0:1);
+                    else BindItemParameter(c,"@owner",owner);
+                    c.CommandText = "SELECT UID FROM Characters WHERE UID=@owner FOR UPDATE";
+                    var id = c.ExecuteScalar();
+                    if (id == null || id == DBNull.Value || Convert.ToUInt32(id) != owner)
+                        throw new InvalidOperationException("Missing inventory owner");
+                    if (currency != null) LockCurrencySnapshot(c, currency);
+                    if(opening!=null)
+                    {
+                        BindItemParameter(c,"@job",opening.Profession);
+                        BindItemParameter(c,"@level",opening.Level);
+                        c.CommandText="SELECT COUNT(*) FROM Characters WHERE UID=@owner AND Profession1=@job AND Level=@level AND NovicePackClaimed=1";
+                        if(Convert.ToInt64(c.ExecuteScalar())!=1)throw new InvalidOperationException("Novice opening eligibility mismatch");
+                        c.CommandText="SELECT COUNT(*) FROM Items WHERE Owner=@owner AND ID BETWEEN 727026 AND 727050";
+                        if(Convert.ToInt64(c.ExecuteScalar())!=1)throw new InvalidOperationException("Novice chain ownership mismatch");
+                    }
+                    if (novice) LockNovicePackClaim(c);
+                    c.CommandText = "SELECT UID,Amount FROM Items WHERE Owner=@owner AND Position=0 ORDER BY UID FOR UPDATE";
+                    var rows = new Dictionary<uint, ushort>();
+                    using (var r = c.ExecuteReader())
+                        while (r.Read())
+                        {
+                            if (rows.Count >= 40) throw new InvalidOperationException("Inventory exceeds capacity");
+                            rows.Add(Convert.ToUInt32(r.GetValue(0)), Convert.ToUInt16(r.GetValue(1)));
+                        }
+                    if (!owns() || expectedRows == null || rows.Count != expectedRows.Count ||
+                        rows.Any(r => !expectedRows.ContainsKey(r.Key) || expectedRows[r.Key] != r.Value) ||
+                        !ValidInventoryWrites(rows, writes))
+                        throw new InvalidOperationException("Inventory write precondition failed");
+                    bool compareAttributes = currency != null || writes.Any(w => w.Attributes != null);
+                    foreach (var w in writes.OrderBy(w => w.Item.UniqueID))
+                    {
+                        c.Parameters.Clear();
+                        if (ground != null) ClaimGroundReceipt(c, ground, owner, w.Item);
+                        else if (w.Insert) BindInventoryInsert(c, owner, w);
+                        else
+                        {
+                            BindItemParameter(c, "@owner", owner);
+                            BindItemParameter(c, "@uid", w.Item.UniqueID);
+                            BindItemParameter(c, "@id", w.Item.StaticID);
+                            BindItemParameter(c, "@expected", w.Expected);
+                            string where = " WHERE Owner=@owner AND UID=@uid AND ID=@id AND Position=" +
+                                (w.Position == 0 ? "0" : "@position") + " AND Amount=@expected";
+                            if (w.Position != 0) BindItemParameter(c, "@position", w.Position);
+                            if (compareAttributes || w.RequireUnrestricted)
+                            {
+                                BindItemParameter(c, "@dura", w.Item.CurrentDura);
+                                BindItemParameter(c, "@maxDura", w.Item.MaximumDura);
+                                BindItemParameter(c, "@plus", w.Item.Plus);
+                                BindItemParameter(c, "@minus", w.Item.Bless);
+                                BindItemParameter(c, "@enchant", w.Item.Enchant);
+                                BindItemParameter(c, "@soc1", w.Item.Gem1);
+                                BindItemParameter(c, "@soc2", w.Item.Gem2);
+                                BindItemParameter(c, "@color", w.Item.Color);
+                                BindItemParameter(c, "@socketProgress", w.Item.SocketProgress);
+                                BindItemParameter(c, "@progress", w.Item.Composition);
+                                // Bound items are allowed only for an exact validated novice opening plan.
+                                where += " AND Locked=0 AND Suspicious=0 AND Free=" +
+                                    (opening!=null && w.Item.Free?"1":"0") + " AND Dura=@dura AND MaxDura=@maxDura" +
+                                    " AND Plus=@plus AND Minus=@minus AND Enchant=@enchant AND Soc1=@soc1 AND Soc2=@soc2" +
+                                    " AND Color=@color AND SocketProgress=@socketProgress AND Progress=@progress";
+                            }
+                            if (w.Attributes != null)
+                            {
+                                w.Attributes.BindNext(c);
+                                c.CommandText = "UPDATE Items SET Plus=@newPlus,Progress=@newProgress,SocketProgress=@newSocketProgress," +
+                                    "ID=@newType,Soc1=@newGem1,Soc2=@newGem2,Dura=@newDura,MaxDura=@newMaxDura" + where;
+                            }
+                            else if (w.Next.HasValue)
+                            {
+                                BindItemParameter(c, "@next", w.Next.Value);
+                                c.CommandText = "UPDATE Items SET Amount=@next" + where;
+                            }
+                            else c.CommandText = "DELETE FROM Items" + where;
+                        }
+                        if (ground == null && c.ExecuteNonQuery() != 1) throw new InvalidOperationException("Inventory write conflict");
+                        c.Parameters.Clear();
+                        BindItemParameter(c, "@owner", owner);
+                        BindItemParameter(c, "@uid", w.Item.UniqueID);
+                        c.CommandText = "SELECT COUNT(*) FROM Items WHERE Owner=@owner AND UID=@uid";
+                        if (w.Next.HasValue)
+                        {
+                            BindItemParameter(c, "@id", w.Attributes == null ? w.Item.StaticID : w.Attributes.Type);
+                            BindItemParameter(c, "@next", w.Next.Value);
+                            if (w.Position != 0) BindItemParameter(c, "@position", w.Position);
+                            c.CommandText += " AND ID=@id AND Position=" + (w.Position == 0 ? "0" : "@position") + " AND Amount=@next";
+                            if (novice) c.CommandText += " AND Free=1 AND Locked=0 AND Suspicious=0";
+                            if(opening!=null)
+                            {
+                                BindItemParameter(c,"@dura",w.Item.CurrentDura);
+                                BindItemParameter(c,"@maxDura",w.Item.MaximumDura);
+                                BindItemParameter(c,"@color",w.Item.Color);
+                                BindItemParameter(c,"@rewardPlus",w.Item.Plus);
+                                BindItemParameter(c,"@rewardSocket",w.Item.SocketProgress);
+                                c.CommandText+=" AND Free="+(w.Item.Free?"1":"0")+
+                                    " AND Locked=0 AND Suspicious=0 AND Plus=@rewardPlus AND Minus=0 AND Enchant=0 AND Soc1=0 AND Soc2=0"+
+                                    " AND SocketProgress=@rewardSocket AND Progress=0 AND Dura=@dura AND MaxDura=@maxDura AND Color=@color";
+                            }
+                            if (w.Attributes != null)
+                            {
+                                w.Attributes.BindNext(c);
+                                c.CommandText += " AND Plus=@newPlus AND Progress=@newProgress AND SocketProgress=@newSocketProgress" +
+                                    " AND ID=@newType AND Soc1=@newGem1 AND Soc2=@newGem2 AND Dura=@newDura AND MaxDura=@newMaxDura";
+                            }
+                        }
+                        if (Convert.ToInt64(c.ExecuteScalar()) != (w.Next.HasValue ? 1 : 0))
+                            throw new InvalidOperationException("Inventory readback conflict");
+                    }
+                    if (currency != null)
+                    {
+                        c.Parameters.Clear();
+                        BindItemParameter(c, "@owner", owner);
+                        WriteCurrencySnapshot(c, currency);
+                    }
+                    if (destination != null) WritePaidNpcService(c, owner, destination);
+                }
+                if (!owns()) throw new InvalidOperationException("Inventory owner changed");
+                committing = true;
+                tx.Commit();
+                return ItemMoveResult.Committed;
+            }
+            catch (Exception error)
+            {
+                Console.WriteLine("INVENTORY_TRANSACTION_FAIL " + error.GetType().Name);
+                if (tx == null) return ItemMoveResult.Rejected;
+                try { tx.Rollback(); }
+                catch (Exception) { return ItemMoveResult.Indeterminate; }
+                return committing ? ItemMoveResult.Indeterminate : ItemMoveResult.Rejected;
+            }
+            finally
+            {
+                if (tx != null) try { tx.Dispose(); }
+                catch (Exception error) { Console.WriteLine("INVENTORY_TRANSACTION_DISPOSE_FAIL " + error.GetType().Name); }
+            }
+        }
+
+
+        // Dura is the persisted column in the existing Items schema.
+        // An unchanged value is successful only after reading the same owner row.
+        internal static ItemMoveResult ExecuteOwnedDurabilityWrite(System.Data.IDbConnection connection,
+            uint owner, uint uid, ushort position, ushort durability, Func<bool> owns, ushort? expected = null)
+        {
+            if (connection == null || owner == 0 || uid == 0 || !IsItemEquipmentPosition(position) ||
+                owns == null || !owns()) return ItemMoveResult.Rejected;
+            System.Data.IDbTransaction tx = null;
+            bool committing = false;
+            try
+            {
+                if (connection.State != System.Data.ConnectionState.Open) connection.Open();
+                using (var c = connection.CreateCommand())
+                {
+                    c.CommandTimeout = 5;
+                    c.CommandText = "SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND LOWER(TABLE_NAME) IN ('items','characters') AND ENGINE='InnoDB'";
+                    if (Convert.ToInt64(c.ExecuteScalar()) != 2) return ItemMoveResult.Rejected;
+                    tx = connection.BeginTransaction(System.Data.IsolationLevel.Serializable);
+                    c.Transaction = tx;
+                    c.CommandText = "SELECT UID FROM Characters WHERE UID=@owner FOR UPDATE";
+                    BindItemParameter(c, "@owner", owner);
+                    var row = c.ExecuteScalar();
+                    if (row == null || row == DBNull.Value || Convert.ToUInt32(row) != owner || !owns())
+                        throw new InvalidOperationException("Missing durability owner");
+                    BindItemParameter(c, "@uid", uid);
+                    BindItemParameter(c, "@position", position);
+                    const string predicate = " WHERE Owner=@owner AND UID=@uid AND Position=@position";
+                    c.CommandText = "SELECT Dura FROM Items" + predicate + " FOR UPDATE";
+                    row = c.ExecuteScalar();
+                    if (row == null || row == DBNull.Value ||
+                        (expected.HasValue && Convert.ToUInt16(row) != expected.Value))
+                        throw new InvalidOperationException("Missing or stale equipped item");
+                    if (Convert.ToUInt16(row) != durability)
+                    {
+                        BindItemParameter(c, "@dura", durability);
+                        c.CommandText = "UPDATE Items SET Dura=@dura" + predicate;
+                        if (c.ExecuteNonQuery() != 1) throw new InvalidOperationException("Durability write conflict");
+                        c.CommandText = "SELECT COUNT(*) FROM Items" + predicate + " AND Dura=@dura";
+                        if (Convert.ToInt64(c.ExecuteScalar()) != 1) throw new InvalidOperationException("Durability readback conflict");
+                    }
+                }
+                if (!owns()) throw new InvalidOperationException("Durability owner changed");
+                committing = true;
+                tx.Commit();
+                return ItemMoveResult.Committed;
+            }
+            catch (Exception error)
+            {
+                Console.WriteLine("ITEM_DURA_WRITE_FAIL " + error.GetType().Name);
+                if (tx == null) return ItemMoveResult.Rejected;
+                try { tx.Rollback(); }
+                catch (Exception) { return ItemMoveResult.Indeterminate; }
+                return committing ? ItemMoveResult.Indeterminate : ItemMoveResult.Rejected;
+            }
+            finally
+            {
+                if (tx != null) try { tx.Dispose(); }
+                catch (Exception error) { Console.WriteLine("ITEM_DURA_DISPOSE_FAIL " + error.GetType().Name); }
+            }
+        }
+
+
+        public static void ModifyItem(object value, string where, uint whoItem)
+        {
+            MySqlCommand command = new MySqlCommand(MySqlCommandType.UPDATE);
+            command.Update("Items").Set(where, value.ToString()).Where("UID", whoItem).Execute();
+        }
+        public static void DeleteItem(uint uid)
+        {
+            MySqlCommand command = new MySqlCommand(MySqlCommandType.DELETE);
+            command.Delete("Items", "UID", uid).Execute();
+        }
+        public static void ModifySkill(uint owner, Structures.ProficiencySpellStructure skill)
+        {
+            MySqlCommand command = new MySqlCommand(MySqlCommandType.UPDATE);//UPDATEME
+            command.Update("skills").Set("level", skill.Level).Set("Exp", skill.Exp).Where("Owner", owner).And("ID", skill.ID).Execute();
+        }
+
+        public static void AddSkill(uint owner, Structures.ProficiencySpellStructure skill)
+        {
+            if (HasSkill(owner, skill.ID))
+                return;
+            MySqlCommand command = new MySqlCommand(MySqlCommandType.INSERT);            
+            command.Insert("skills").Insert("Owner", owner).Insert("ID", skill.ID).Insert("Level", skill.Level).Insert("Exp", skill.Exp).Execute();
+        }
+        public static bool HasProf(uint WHO, ushort WHAT)
+        {
+            var command = new MySqlCommand(MySqlCommandType.SELECT);
+            command.Select("proficiency").Where("Owner", WHO);
+            var reader = new MySqlReader(command);
+            while (reader.Read())
+            {
+                if (reader.ReadUInt16("ID") == WHAT)
+                    return true;
+            }
+            return false;
+        }
+        public static bool HasSkill(uint WHO, ushort WHAT)
+        {
+            var command = new MySqlCommand(MySqlCommandType.SELECT);
+            command.Select("skills").Where("Owner", WHO);
+            var reader = new MySqlReader(command);
+            while (reader.Read())
+            {
+                if (reader.ReadUInt16("ID") == WHAT)
+                    return true;
+            }
+            return false;
+        }
+        public static void PullSkills(Player owner)
+        {
+            try
+            {
+                var command = new MySqlCommand(MySqlCommandType.SELECT);
+                command.Select("skills").Where("Owner", owner.UID);
+                var reader = new MySqlReader(command);
+                while (reader.Read())
+                {
+                    var str = new Structures.ProficiencySpellStructure()
+                    {
+                        ID = reader.ReadUInt16("ID"),
+                        Level = reader.ReadUInt16("Level"),
+                        Exp = reader.ReadUInt32("Exp")
+                    };
+                    if (owner.Skills.ContainsKey(str.ID))
+                    {
+
+                        Kernel.WriteLine(owner.Name + " failed to load duplicate skill for skillID: " + str.ID);
+                        continue;
+                    }
+                    owner.Skills.Add(str.ID, str);
+                    owner.Send(Packet.SendSpell.Create(str));
+                }
+            }
+            catch (Exception ex)
+            {
+                Kernel.WriteLine(ex);
+            }
+        }
+        public static void ModifyProf(uint owner, Structures.ProficiencySpellStructure skill)
+        {
+            MySqlCommand command = new MySqlCommand(MySqlCommandType.UPDATE);
+            command.Update("proficiency").Set("level", skill.Level).Set("Exp", skill.Exp).Where("Owner", owner).And("ID", skill.ID).Execute();           
+        }
+        public static void AddProf(uint owner, Structures.ProficiencySpellStructure skill)
+        {
+            if (HasProf(owner, skill.ID))
+                return;
+            MySqlCommand command = new MySqlCommand(MySqlCommandType.INSERT);
+            command.Insert("proficiency").Insert("Owner", owner).Insert("ID", skill.ID).Insert("Level", skill.Level).Insert("Exp", skill.Exp).Execute();
+        }
+        public static void PullProfs(Player owner)
+        {
+            try
+            {
+                var command = new MySqlCommand(MySqlCommandType.SELECT);
+                command.Select("proficiency").Where("Owner", owner.UID);
+                var reader = new MySqlReader(command);
+                while (reader.Read())
+                {
+                    var str = new Structures.ProficiencySpellStructure()
+                    {
+                        ID = reader.ReadUInt16("ID"),
+                        Level = reader.ReadUInt16("Level"),
+                        Exp = reader.ReadUInt32("Exp")
+                    };
+                    if (owner.Profs.ContainsKey(str.ID))
+                    {
+                        
+                        Kernel.WriteLine(owner.Name + " failed to load duplicate profesion for profID: " + str.ID);
+                        continue;
+                    }
+                    owner.Profs.Add(str.ID, str);
+                    owner.Send(Packet.SendProf.Create(str));
+                }
+            }
+            catch (Exception ex)
+            {
+                Kernel.WriteLine(ex);
+            }
+        }
+        public static uint pullKey(Player user, uint uid, uint token)
+        {
+            PlayerPermission permission;
+            user.TraceHandshake("handoff_attempt");
+            if (!ServerDatabase.Context.Accounts.TryConsumeHandoff(uid, token, out permission))
+                { user.TraceHandshake("handoff_rejected"); return 0; }
+            user.TraceHandshake("handoff_verified");
+            user.Permission = permission;
+            return uid;
+        }
+
+        public static uint GetItemCount()
+        {
+            uint count = 0;
+            MySqlCommand cmd = new MySqlCommand(MySqlCommandType.SELECT);
+            cmd.Select("Items").Order("UID DESC");
+            MySqlReader r = new MySqlReader(cmd);
+            if (r.Read())
+            {
+                count = r.ReadUInt32("UID");
+            }
+            return count;
+        }
+        public static uint GetLastInsertId(string tableName)
+        {
+            uint count = 0;
+
+            var cmd = MySqlCommand.LastInsertId(tableName);
+
+            var reader = new MySqlReader(cmd);
+            if (reader.Read())
+            {
+                count = reader.ReadUInt32("last_id");
+            }
+
+            return count;
+        }
+        // Bound concurrent lookup work. A database failure is not a missing character.
+        private static readonly System.Threading.SemaphoreSlim whisperLookupSlots =
+            new System.Threading.SemaphoreSlim(4, 4);
+
+        internal static bool? NativeWhisperCharacterExists(string name)
+        {
+            if (String.IsNullOrWhiteSpace(name) || name.Length > 18) return false;
+            if (!whisperLookupSlots.Wait(0)) return null;
+            try
+            {
+                var cs = new MySql.Data.MySqlClient.MySqlConnectionStringBuilder(
+                    MySqlHandler.Connections.ConnectionString);
+                cs.ConnectionTimeout = 3;
+                using (var connection = new MySql.Data.MySqlClient.MySqlConnection(cs.ConnectionString))
+                {
+                    connection.Open();
+                    using (var command = connection.CreateCommand())
+                    {
+                        command.CommandTimeout = 3;
+                        command.CommandText = "SELECT 1 FROM Characters WHERE Name=@name LIMIT 1";
+                        command.Parameters.AddWithValue("@name", name);
+                        return command.ExecuteScalar() != null;
+                    }
+                }
+            }
+            catch (MySql.Data.MySqlClient.MySqlException) { return null; }
+            finally { whisperLookupSlots.Release(); }
+        }
+
+        public static bool NameExists(string name)
+        {
+            MySqlCommand command = new MySqlCommand(MySqlCommandType.SELECT);
+            command.Select("Characters").Where("Name", name);
+            MySqlReader reader = new MySqlReader(command);
+            bool found = false;
+            while (reader.Read())
+            {
+                found = true;
+                break;
+            }
+            return found;
+        }
+        public static bool PullLogin(Player user)
+        {          
+            MySqlCommand command = new MySqlCommand(MySqlCommandType.SELECT);
+            command.Select("Characters").Where("UID", user.UID);
+            MySqlReader reader = new MySqlReader(command);
+            if (reader.Read())
+            {
+                user.Spouse = reader.ReadString("Spouse");
+                user.Name = reader.ReadString("Name");
+                user.Experience = reader.ReadUInt64("Experience");
+
+                user.Profession = reader.ReadByte("Profession1");
+                user.Level = reader.ReadByte("Level");
+                user.Strength = reader.ReadUInt16("Strength");
+                user.Agility = reader.ReadUInt16("Agility");
+                user.Vitality = reader.ReadUInt16("Vitality");
+                user.Spirit = reader.ReadUInt16("Spirit");
+                user.StatPoint = reader.ReadUInt16("StatPoints");
+                user.Health = reader.ReadUInt16("Health");
+                user.Mana = reader.ReadUInt16("Mana");
+                Enum.TryParse(reader.ReadString("Language"), out user.Lang);
+                user.MapID = reader.ReadUInt32("Map");
+                user.PreviousMap = reader.ReadUInt32("PreviousMap");
+                user.X = reader.ReadUInt16("X");
+                user.Y = reader.ReadUInt16("Y");
+                user.PkPoints = reader.ReadInt16("Pk");
+
+                if (user.UsesNative5987Game)
+                    user.LoadNativeCurrency(reader.ReadUInt32("Money"), reader.ReadUInt32("Cp"));
+                else
+                {
+                    user.Money = reader.ReadUInt32("Money");
+                    user.CP = reader.ReadUInt32("Cp");
+                }
+                user.WarehouseMoney = reader.ReadUInt32("WhMoney");
+                user.VirtuePoints = reader.ReadUInt32("VirtuePoints");
+
+                user.Body = reader.ReadUInt16("Mesh");
+                user.Face = reader.ReadUInt16("Avatar");
+                user.Hair = reader.ReadUInt16("Hair");
+
+                user.Title = (PlayerTitle) reader.ReadByte("Title");
+                user.LastPatch = reader.ReadUInt16("LastPatch");
+                user.NobilityDonation = reader.ReadInt64("Donation");
+                try
+                {
+                    user.ExpBoostEnds = DateTime.Parse(reader.ReadString("ExpTimeExpires"));
+                    user.LuckyTimeEnds = DateTime.Parse(reader.ReadString("LuckyTimeExpires"));
+                    user.BlessingEnds = DateTime.Parse(reader.ReadString("HeavenBlessExpires"));
+                }
+                catch { }
+                PullArenaStatistics(user);
+                if (string.IsNullOrWhiteSpace(user.Name)) throw new InvalidOperationException("Character row has no name.");
+                return true;
+            }
+            return false;
+        }
+        public static void PullSobs()
+        {
+            MySqlCommand command = new MySqlCommand(MySqlCommandType.SELECT);
+            command.Select("sobs");
+            MySqlReader reader = new MySqlReader(command);
+            int count = 0;
+            while (reader.Read())
+            {
+                ushort mapID = reader.ReadUInt16("Map");
+                if (!Kernel.Maps.ContainsKey(mapID))
+                    Kernel.Maps.Add(mapID, new Map(mapID, mapID));
+                var npc = new SOB
+                {
+                    UID = reader.ReadUInt32("UID"),
+                    Mesh = reader.ReadUInt16("Mesh"),
+                    Flag = reader.ReadUInt16("Flag"),
+                    MaxHP = reader.ReadUInt32("MaxHp"),
+                    Health = reader.ReadUInt32("MaxHp"),
+                    Name = reader.ReadString("Name"),
+                    Location = new Core.Space.Point(reader.ReadUInt16("X"), reader.ReadUInt16("Y")),
+                };
+                Kernel.Maps[mapID].Insert(npc);               
+                count++;
+            }
+            Kernel.WriteLine("loaded: " + count + " sobs from database");
+        }
+        public static void PullMapTypes()
+        {
+            MySqlCommand command = new MySqlCommand(MySqlCommandType.SELECT);
+            command.Select("cq_map");
+            MySqlReader reader = new MySqlReader(command);
+            while (reader.Read())
+            {
+                var toAdd = new Structures.MapStatus();
+                toAdd.MapID = reader.ReadUInt32("id");
+                toAdd.Name = reader.ReadString("name");
+                toAdd.DocID = reader.ReadUInt32("mapdoc");
+                toAdd.Type = reader.ReadUInt32("type");
+                toAdd.RebornMap = reader.ReadUInt32("reborn_map");
+                toAdd.StartX = reader.ReadUInt16("portal0_x");
+                toAdd.StartY = reader.ReadUInt16("portal0_y");
+                if(!Kernel.CQMAP.ContainsKey(toAdd.MapID))
+                    Kernel.CQMAP.Add(toAdd.MapID, toAdd);
+            }
+            Kernel.WriteLine("loaded " + Kernel.CQMAP.Count + " map infos from database");
+        }
+        public static void PullNpcs()
+        {
+            MySqlCommand command = new MySqlCommand(MySqlCommandType.SELECT);
+            command.Select("npcs");
+            MySqlReader reader = new MySqlReader(command);
+            int count = 0;
+            while(reader.Read())
+            {
+                var npc = new Npc(reader.ReadUInt16("X"), reader.ReadUInt16("Y"), reader.ReadUInt16("Map"), reader.ReadUInt32("UID"), reader.ReadUInt32("ID"), reader.ReadByte("Flag"), reader.ReadUInt16("Mesh"));
+                if (reader.ReadString("name") != "NONE")
+                    npc.Name = reader.ReadString("name");
+                npc.Map.Insert(npc);
+                count++;
+            }
+            Kernel.WriteLine("loaded: " + count + " npcs from database");
+        }
+        // The legacy MySqlHandler.Execute queues work on two workers.
+        // Native sessions use an acknowledged snapshot before releasing ownership.
+        internal static void SaveNativeSnapshot(Player player)
+        {
+            var map = player.MapID;
+            var x = player.X;
+            var y = player.Y;
+            var cs = new MySql.Data.MySqlClient.MySqlConnectionStringBuilder(MySqlHandler.Connections.ConnectionString);
+            cs.ConnectionTimeout = 5;
+            using (var connection = new MySql.Data.MySqlClient.MySqlConnection(cs.ConnectionString))
+            {
+                connection.Open();
+                // The historical schema uses InnoDB; verify the actual engine before
+                // relying on rollback. Never write a non-transactional character table.
+                using (var engine = connection.CreateCommand())
+                {
+                    engine.CommandTimeout = 5;
+                    engine.CommandText = "SELECT ENGINE FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='characters'";
+                    if (!string.Equals(Convert.ToString(engine.ExecuteScalar()), "InnoDB", StringComparison.OrdinalIgnoreCase))
+                        throw new InvalidOperationException("Character storage is not verified transactional");
+                }
+                using (var transaction = connection.BeginTransaction())
+                {
+                    try
+                    {
+                        using (var command = connection.CreateCommand())
+                        {
+                            command.Transaction = transaction;
+                            command.CommandTimeout = 5;
+                            command.CommandText = "UPDATE Characters SET X=@x,Y=@y,Map=@map,Profession1=@profession,Level=@level,Health=@health,Mana=@mana,Strength=@strength,StatPoints=@points,Agility=@agility,Spirit=@spirit,Vitality=@vitality,Mesh=@mesh,Avatar=@avatar,Hair=@hair,Name=@name,Money=@money,Experience=@exp,Cp=@cp,Title=@title WHERE UID=@uid" + (player.UsesNative5987Game ? " AND Money=@money AND Cp=@cp" : "");
+                            command.Parameters.AddWithValue("@x", x);
+                            command.Parameters.AddWithValue("@y", y);
+                            command.Parameters.AddWithValue("@map", map);
+                            command.Parameters.AddWithValue("@profession", player.Profession);
+                            command.Parameters.AddWithValue("@level", player.Level);
+                            command.Parameters.AddWithValue("@health", player.Health);
+                            command.Parameters.AddWithValue("@mana", player.Mana);
+                            command.Parameters.AddWithValue("@strength", player.Strength);
+                            command.Parameters.AddWithValue("@points", player.StatPoint);
+                            command.Parameters.AddWithValue("@agility", player.Agility);
+                            command.Parameters.AddWithValue("@spirit", player.Spirit);
+                            command.Parameters.AddWithValue("@vitality", player.Vitality);
+                            command.Parameters.AddWithValue("@mesh", player.Body);
+                            command.Parameters.AddWithValue("@avatar", player.Face);
+                            command.Parameters.AddWithValue("@hair", player.Hair);
+                            command.Parameters.AddWithValue("@name", player.Name);
+                            command.Parameters.AddWithValue("@money", player.Money);
+                            command.Parameters.AddWithValue("@exp", player.Experience);
+                            command.Parameters.AddWithValue("@cp", player.CP);
+                            command.Parameters.AddWithValue("@title", (byte)player.Title);
+                            command.Parameters.AddWithValue("@uid", player.UID);
+                            command.ExecuteNonQuery();
+                            // Reuse exactly the parameters bound before UPDATE. A no-op
+                            // update is valid; a missing row or any mismatched field is not.
+                            command.CommandText = "SELECT COUNT(*) FROM Characters WHERE UID=@uid AND X=@x AND Y=@y AND Map=@map AND Profession1=@profession AND Level=@level AND Health=@health AND Mana=@mana AND Strength=@strength AND StatPoints=@points AND Agility=@agility AND Spirit=@spirit AND Vitality=@vitality AND Mesh=@mesh AND Avatar=@avatar AND Hair=@hair AND BINARY CONVERT(Name USING utf8mb4)=BINARY CONVERT(@name USING utf8mb4) AND Money=@money AND Experience=@exp AND Cp=@cp AND Title=@title";
+                            if (!SnapshotReadbackMatches(command.ExecuteScalar()))
+                                throw new InvalidOperationException("Character snapshot readback mismatch");
+                        }
+                        transaction.Commit();
+                    }
+                    catch
+                    {
+                        try { transaction.Rollback(); }
+                        catch (Exception error) { Console.WriteLine("NATIVE_SNAPSHOT_ROLLBACK_FAIL " + error.GetType().Name); }
+                        throw;
+                    }
+                }
+            }
+            Console.WriteLine("NATIVE_POSITION_SAVE uid={0} map={1} x={2} y={3}", player.UID, map, x, y);
+        }
+
+        internal static bool SnapshotReadbackMatches(object count)
+        {
+            return count != null && count != DBNull.Value && Convert.ToInt64(count) == 1L;
+        }
+
+        internal static void VerifyShutdownOffline(uint[] uids)
+        {
+            var cs = new MySql.Data.MySqlClient.MySqlConnectionStringBuilder(MySqlHandler.Connections.ConnectionString);
+            cs.ConnectionTimeout = 5;
+            using (var connection = new MySql.Data.MySqlClient.MySqlConnection(cs.ConnectionString))
+            {
+                connection.Open();
+                foreach (uint uid in uids)
+                {
+                    using (var command = connection.CreateCommand())
+                    {
+                        command.CommandTimeout = 5;
+                        command.CommandText = "UPDATE Characters SET Online=0 WHERE UID=@uid";
+                        command.Parameters.AddWithValue("@uid", uid);
+                        command.ExecuteNonQuery();
+                        command.CommandText = "SELECT Online FROM Characters WHERE UID=@uid";
+                        object value = command.ExecuteScalar();
+                        if (value != null && value != DBNull.Value && Convert.ToInt32(value) != 0)
+                            throw new InvalidOperationException("Shutdown offline readback mismatch");
+                    }
+                }
+            }
+        }
+
+        internal static bool PositionMatches(uint map, ushort x, ushort y, uint savedMap, ushort savedX, ushort savedY)
+        {
+            return map == savedMap && x == savedX && y == savedY;
+        }
+
+        public static void Logout(Player player)
+        {
+            MySqlCommand command = new MySqlCommand(MySqlCommandType.UPDATE);
+            command.Update("Characters")
+                .Set("X", player.X)
+                .Set("Y", player.Y)
+                .Set("Map", player.MapID)
+                .Set("Profession1", player.Profession)
+                .Set("Level", player.Level)
+                .Set("Health", player.Health)
+                .Set("Mana", player.Mana)
+                .Set("Strength", player.Strength)
+                .Set("StatPoints", player.StatPoint)
+                .Set("Agility", player.Agility)
+                .Set("Spirit", player.Spirit)
+                .Set("Vitality", player.Vitality)
+                .Set("Mesh", player.Body)
+                .Set("Avatar", player.Face)
+                .Set("Hair", player.Hair)
+                .Set("Name", player.Name)
+                .Set("Money", player.Money)
+                .Set("Experience", player.Experience)
+                .Set("Cp", player.CP)
+                .Set("Title", (byte)player.Title)
+                .Where("UID", player.UID)
+                .Execute();
+        }
+        // The existing creation owner commits the character and original starter coat together.
+        internal static ItemMoveResult ExecuteCharacterCreation(System.Data.IDbConnection connection, Player player,
+            Structures.ItemInfo coat, Func<bool> owns)
+        {
+            if(connection==null || player==null || player.UID==0 || coat==null || coat.UniqueID==0 ||
+                coat.StaticID!=132006 || coat.Location!=3 || owns==null || !owns())return ItemMoveResult.Rejected;
+            uint owner=player.UID;
+            System.Data.IDbTransaction tx=null;
+            bool committing=false;
+            try
+            {
+                if(connection.State!=System.Data.ConnectionState.Open)connection.Open();
+                using(var c=connection.CreateCommand())
+                {
+                    c.CommandTimeout=5;
+                    c.CommandText="SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND LOWER(TABLE_NAME) IN ('accounts','characters','items') AND ENGINE='InnoDB'";
+                    if(Convert.ToInt64(c.ExecuteScalar())!=3)return ItemMoveResult.Rejected;
+                    c.CommandText="SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND LOWER(TABLE_NAME) IN ('accounts','characters') AND LOWER(COLUMN_NAME)='novicepackclaimed'";
+                    long markerCount=Convert.ToInt64(c.ExecuteScalar());
+                    if(markerCount!=0 && markerCount!=2)return ItemMoveResult.Rejected;
+                    if(markerCount==2 && !HasUniqueAccountUid(c))return ItemMoveResult.Rejected;
+                    tx=connection.BeginTransaction(System.Data.IsolationLevel.Serializable);
+                    c.Transaction=tx;
+                    LockAccountIdentity(c,owner);
+                    object marker=DBNull.Value;
+                    if(markerCount==2)
+                    {
+                        c.CommandText="SELECT NovicePackClaimed FROM Accounts WHERE UID=@owner FOR UPDATE";
+                        marker=NewCharacterClaimMarker(c.ExecuteScalar());
+                    }
+                    c.CommandText="SELECT COUNT(*) FROM Characters WHERE UID=@owner";
+                    if(Convert.ToInt64(c.ExecuteScalar())!=0)throw new InvalidOperationException("Character exists");
+                    c.CommandText="SELECT COUNT(*) FROM Items WHERE Owner=@owner";
+                    if(Convert.ToInt64(c.ExecuteScalar())!=0)throw new InvalidOperationException("Orphaned inventory");
+                    BindItemParameter(c,"@name",player.Name);
+                    c.CommandText="SELECT COUNT(*) FROM Characters WHERE Name=@name";
+                    if(Convert.ToInt64(c.ExecuteScalar())!=0)throw new InvalidOperationException("Name exists");
+                    object[] v={owner,player.Name,"None",player.Profession,player.Level,player.Strength,player.Vitality,
+                        player.Agility,player.Spirit,player.MaxLife,player.MaxMana,player.Body,player.Face,0,player.Hair,DateTime.Now.AddMinutes(30).ToString()};
+                    c.Parameters.Clear();
+                    for(int i=0;i<v.Length;i++)BindItemParameter(c,"@p"+i,v[i]);
+                    if(markerCount==2)BindItemParameter(c,"@marker",marker);
+                    c.CommandText="INSERT INTO Characters (UID,Name,Spouse,Profession1,Level,Strength,Vitality,Agility,Spirit,Health,Mana,Mesh,Avatar,Reborns,Hair,ExpTimeExpires"+
+                        (markerCount==2?",NovicePackClaimed":"")+") VALUES (@p0,@p1,@p2,@p3,@p4,@p5,@p6,@p7,@p8,@p9,@p10,@p11,@p12,@p13,@p14,@p15"+(markerCount==2?",@marker":"")+")";
+                    if(c.ExecuteNonQuery()!=1)throw new InvalidOperationException("Character insert failed");
+                    c.CommandText="SELECT COUNT(*) FROM Characters WHERE UID=@p0 AND Name=@p1 AND Profession1=@p3 AND Level=@p4"+
+                        (markerCount==2?(marker==DBNull.Value?" AND NovicePackClaimed IS NULL":" AND NovicePackClaimed=0"):"");
+                    if(Convert.ToInt64(c.ExecuteScalar())!=1)throw new InvalidOperationException("Character readback failed");
+                    c.Parameters.Clear();
+                    BindInventoryInsert(c,owner,new InventoryWrite(coat,0,coat.Amount,true,null,3));
+                    if(c.ExecuteNonQuery()!=1)throw new InvalidOperationException("Starter coat insert failed");
+                    c.CommandText="SELECT COUNT(*) FROM Items WHERE UID=@p0 AND Owner=@p1 AND ID=@p2 AND Position=@p3 AND Plus=@p4 AND SocketProgress=@p5 AND Progress=@p6 AND Minus=@p7 AND Soc1=@p8 AND Soc2=@p9 AND Enchant=@p10 AND Free=@p11 AND Amount=@p12 AND Color=@p13 AND Dura=@p14 AND MaxDura=@p15 AND Locked=@p16 AND Suspicious=@p17";
+                    if(Convert.ToInt64(c.ExecuteScalar())!=1)throw new InvalidOperationException("Starter coat readback failed");
+                }
+                if(!owns())throw new InvalidOperationException("Creation admission changed");
+                committing=true;tx.Commit();return ItemMoveResult.Committed;
+            }
+            catch(Exception e)
+            {
+                Console.WriteLine("CHARACTER_CREATION_FAIL "+e.GetType().Name);
+                if(tx==null)return ItemMoveResult.Rejected;
+                try{tx.Rollback();}catch(Exception){return ItemMoveResult.Indeterminate;}
+                return committing?ItemMoveResult.Indeterminate:ItemMoveResult.Rejected;
+            }
+            finally{if(tx!=null)try{tx.Dispose();}catch(Exception e){Console.WriteLine("CHARACTER_CREATION_DISPOSE_FAIL "+e.GetType().Name);}}
+        }
+
+        public static bool CreatePlayer(Player player)
+        {
+            try
+            {
+                if(player==null || !Kernel.Itemtypes.ContainsKey(132006))return false;
+                var coat=new Structures.ItemInfo(132006);
+                coat.Location=3;
+                using(var connection=OpenGroundConnection())
+                {
+                    var result=ExecuteCharacterCreation(connection,player,coat,()=>player.CanAcceptSessionInput() && !player.FinishedLogin);
+                    if(result==ItemMoveResult.Indeterminate)player.Client.Close();
+                    return result==ItemMoveResult.Committed;
+                }
+            }
+            catch(Exception e)
+            {
+                Console.WriteLine("CHARACTER_CREATION_FAIL "+e.GetType().Name);
+                return false;
+            }
+        }
+        
+        public static void AddItem(Player entity, Structures.ItemInfo item)
+        {
+            try
+            {
+                var command = new MySqlCommand(MySqlCommandType.INSERT);
+                command.Insert("Items");
+                command
+                    .Insert("UID", item.UniqueID)
+                    .Insert("Owner", entity.UID)
+                    .Insert("ID", item.StaticID)
+                    .Insert("Position", item.Location)
+                    .Insert("Plus", item.Plus)
+                    .Insert("SocketProgress", item.SocketProgress)
+                    .Insert("Progress", item.Composition)
+                    .Insert("Minus", item.Bless)
+                    .Insert("Soc1", item.Gem1)
+                    .Insert("Soc2", item.Gem2)
+                    .Insert("Enchant", item.Enchant)
+                    .Insert("Free", item.Free ? 1 : 0)
+                    .Insert("Amount", item.Amount)
+                    .Insert("Color", item.Color)
+                    .Insert("Dura", item.CurrentDura)
+                    .Insert("MaxDura", item.MaximumDura)
+                    .Insert("Locked", item.Locked ? 1 : 0)
+                    .Insert("Suspicious", item.Suspicious);
+                command.Execute();                
+            }
+            catch (Exception ex)
+            {
+                Kernel.WriteLine(ex);
+                entity.SendPopupMsg("ERROR: Failed to create item in database. please try again later!.");
+                
+            }
+        }
+        internal static bool ValidLoadedItemPositions(IDictionary<uint, ushort> positions)
+        {
+            if (positions == null || positions.Count > 488) return false;
+            var counts = new Dictionary<ushort, int>();
+            foreach (var row in positions)
+            {
+                if (row.Key == 0 || !IsItemStoragePosition(row.Value)) return false;
+                int count;
+                counts.TryGetValue(row.Value, out count);
+                int limit = row.Value == 0 ? 40 : IsItemEquipmentPosition(row.Value) ? 1 : 60;
+                if (++count > limit) return false;
+                counts[row.Value] = count;
+            }
+            return true;
+        }
+
+        // Called only after the complete native load has been validated.
+        private static void PublishLoadedNativeItem(Player entity, Structures.ItemInfo item)
+        {
+            if (item.Location == 0) entity.Inventory.Add(item.UniqueID, item);
+            else if (IsItemEquipmentPosition(item.Location))
+                entity.Equipment.SetSlot(item, (ItemLocation)item.Location);
+            else
+                entity.Warehouses.LoadItem(item, Structures.Warehouse.PosToWH(item.Location));
+        }
+
+
+        public static bool LoadGears(Player entity)
+        {
+            try
+            {
+                var command = new MySqlCommand(MySqlCommandType.SELECT);
+                command.Select("items").Where("Owner", entity.UID);
+                var reader = new MySqlReader(command);
+                var nativeItems = new List<Structures.ItemInfo>();
+                var nativePositions = new Dictionary<uint, ushort>();
+                while (reader.Read())
+                {
+                    Structures.ItemInfo item = new Structures.ItemInfo();
+                    item.UniqueID = reader.ReadUInt32("UID");
+                    item.StaticID = reader.ReadUInt32("ID");
+                    if (!Kernel.Itemtypes.ContainsKey(item.StaticID))
+                    {
+                        if (entity.UsesNative5987Game) return false;
+                        continue;
+                    }
+                    item.Location = reader.ReadUInt16("Position");
+                    if (entity.UsesNative5987Game)
+                    {
+                        if (nativePositions.Count >= 488 || nativePositions.ContainsKey(item.UniqueID)) return false;
+                        nativePositions.Add(item.UniqueID, item.Location);
+                    }
+                    item.Plus = reader.ReadByte("Plus");
+                    item.Bless = reader.ReadByte("Minus");
+                    item.Enchant = reader.ReadByte("Enchant");
+                    item.Composition = reader.ReadUInt32("Progress");
+                    item.SocketProgress = reader.ReadUInt32("SocketProgress");
+                    item.Gem1 = reader.ReadByte("Soc1");
+                    item.Gem2 = reader.ReadByte("Soc2");
+                    item.Free = reader.ReadByte("free") > 0;
+                    item.Suspicious = reader.ReadUInt16("Suspicious") > 0;
+                    item.Locked = reader.ReadByte("Locked") > 0;
+                    item.GreenText = 0;
+                    item.INS = 0;
+                    item.Color = reader.ReadByte("Color");
+                    item.CurrentDura = reader.ReadUInt16("Dura");
+                    item.Amount = reader.ReadUInt16("Amount");
+                    item.MaximumDura = reader.ReadUInt16("MaxDura");
+                    
+                    var refinery = ServerDatabase.Context.ItemRefineries.GetRefineryByItemId(item.UniqueID);
+                    var artifact = ServerDatabase.Context.ItemRefineries.GetArtifactByItemId(item.UniqueID);
+
+                    if (refinery != null)
+                    {
+                        item.RefineryData = new Structures.ItemRefinery();
+                        item.RefineryData.Create(refinery);
+                    }
+
+                    if (artifact != null)
+                    {
+                        item.ArtifactData = new Structures.ItemRefinery();
+                        item.ArtifactData.Create(artifact);
+                    }
+
+                    if (Kernel.Itemtypes.ContainsKey(item.StaticID))
+                    {
+                        item.ItemtypeData = Kernel.Itemtypes[item.StaticID];
+                    }
+
+                    item.ChangeAddition(item.Plus);
+                    if (entity.UsesNative5987Game)
+                    {
+                        nativeItems.Add(item);
+                        continue;
+                    }
+
+                    // Warehouse objects use the warehouse list, not an inventory slot.
+                    if (!entity.UsesNative5987Game || item.Location <= byte.MaxValue)
+                        entity.Send(Packet.ItemInfoPacket.Create(item, 1));
+
+                    if (item.Location > 1000)
+                    {
+                        entity.Warehouses.LoadItem(item, Structures.Warehouse.PosToWH(item.Location));
+                    }
+                    else if (item.Location > 0 && item.Location <= 28)
+                    {
+                        entity.Equipment.SetSlot(item, (ItemLocation)item.Location);
+                      //  entity.SetEquipItem(item, item.Location);
+                    }
+                    else if (entity.Inventory.Count < 40)
+                    {
+                        entity.Inventory.Add(item.UniqueID, item);
+                    }
+
+                    if (item.RefineryData != null || item.ArtifactData != null)
+                    {
+                        entity.Send(RefineryInfoPacket.Create(item));
+                    }
+                }
+                if (entity.UsesNative5987Game)
+                {
+                    if (!ValidLoadedItemPositions(nativePositions)) return false;
+                    foreach (var item in nativeItems) PublishLoadedNativeItem(entity, item);
+                    foreach (var item in nativeItems)
+                    {
+                        if (item.Location <= 32) entity.Send(Packet.ItemInfoPacket.Create(item, 1));
+                        if (item.RefineryData != null || item.ArtifactData != null)
+                            entity.Send(RefineryInfoPacket.Create(item));
+                    }
+                }
+                return true;
+            }
+            catch (Exception ex)
+            {
+                Kernel.WriteLine(ex);
+                return false;
+            }
+        }
+        public static bool AddSpawn(uint type, uint map, ushort x, ushort y, ushort spread, ushort amount)
+        {
+            try
+            {
+                var command = new MySqlCommand(MySqlCommandType.INSERT);
+                command.Select("mobspawns")
+                    .Insert("SpawnMob", type)
+                    .Insert("Map", map)
+                    .Insert("X", x)
+                    .Insert("Y", y)
+                    .Insert("Spread", spread)
+                    .Insert("Amount", amount)
+                    .Execute();                  
+                return true;
+            }
+            catch (Exception P) { Kernel.WriteLine(P); return false; }
+        }
+        public static void LoadEventSpawns()
+        {
+            var command = new MySqlCommand(MySqlCommandType.SELECT);
+            command.Select("eventspawns");
+            var reader = new MySqlReader(command);
+            while (reader.Read())
+            {
+                Kernel.EventMaps.Add(new EventLocation
+                {
+                    MapID = reader.ReadUInt32("MapID"),
+                    RedSpawn = new Core.Space.Point(reader.ReadUInt16("RedX"), reader.ReadUInt16("RedY")),
+                    BlueSpawn = new Core.Space.Point(reader.ReadUInt16("BlueX"), reader.ReadUInt16("BlueY")),
+                    WhiteSpawn = new Core.Space.Point(reader.ReadUInt16("WhiteX"), reader.ReadUInt16("WhiteY")),
+                    BlackSpawn = new Core.Space.Point(reader.ReadUInt16("BlackX"), reader.ReadUInt16("BlackY")),
+                });
+            }
+            Kernel.WriteLine("Loaded: " + Kernel.EventMaps.Count + " Event Maps from database");
+        }
+        public static bool LoadSpawns()
+        {
+            try
+            {
+                var command = new MySqlCommand(MySqlCommandType.SELECT);
+                command.Select("mobspawns"); var reader = new MySqlReader(command);
+                while (reader.Read())
+                {
+                    uint SpawnID = reader.ReadUInt32("SpawnMob");
+                    ushort amount = reader.ReadUInt16("Amount");
+                    int Map = reader.ReadInt32("Map");
+                    if (!Kernel.BaseMonsters.ContainsKey(SpawnID)) { Kernel.WriteLine("unknown base mosnter: " + SpawnID); continue; }
+                    if (!Kernel.DmapHandler.Maps.ContainsKey(Map)) 
+                        continue;
+                    if (!Kernel.Maps.ContainsKey((uint)Map)) Kernel.Maps.Add((uint)Map, new Map((uint)Map, (uint)Map));
+                    Structures.MonsterInfo Type = Kernel.BaseMonsters[SpawnID];
+                    Monster.Generate(Type, amount, reader.ReadUInt16("Spread"), reader.ReadUInt16("X"), reader.ReadUInt16("Y"), (uint)Map, reader.ReadInt32("Frequency"));
+                }
+                Kernel.WriteLine("Spawned a total of: " + Kernel.Monsters.Count() + " monsters into the world");
+            }
+            catch (Exception P) { Kernel.WriteLine(P); return false; }
+            return true;
+        }
+        public static bool LoadDropRules()
+        {
+            try
+            {
+                Kernel.DropRules = new Dictionary<int, Structures.DropRule>();
+                var command = new MySqlCommand(MySqlCommandType.SELECT);
+                command.Select("droprules");
+                var reader = new MySqlReader(command);
+                while (reader.Read())
+                {
+                    var dr = new Structures.DropRule
+                    {
+                        RuleID = reader.ReadInt32("RuleID"),
+                        ItemID = reader.ReadUInt32("DropID"),
+                        Chance = reader.ReadInt32("DropChance") * .01,
+                        MaxCount = reader.ReadInt32("DropMax")
+                    };
+                    if (!Kernel.DropRules.ContainsKey(dr.RuleID))
+                        Kernel.DropRules.Add(dr.RuleID, dr);
+                }
+                Kernel.WriteLine("Loaded: " + Kernel.DropRules.Count + " DropRules from database");
+                return true;
+            }
+            catch { return false; }
+        }
+        public static bool LoadMonstertype()
+        {
+            uint currentMonsterId = 0;
+            try
+            {
+                Kernel.BaseMonsters = new Dictionary<uint,Structures.MonsterInfo>();
+                var command = new MySqlCommand(MySqlCommandType.SELECT);
+                command.Select("monsterinfos");
+                var reader = new MySqlReader(command);
+                while (reader.Read())
+                {
+                    currentMonsterId = reader.ReadUInt32("id");
+                    var monstertype = new Structures.MonsterInfo
+                    {
+                        Mesh = reader.ReadUInt32("lookface"),
+                        BornAction = reader.ReadUInt32("action"),
+                        Name = reader.ReadString("Name"),
+                        MagicAccuracy = reader.ReadInt32("Magic_hitrate"),
+                        MagicType = reader.ReadInt32("Magic_Type"),
+                        MagicDefense = checked((int)reader.ReadUInt32("magic_def")),
+                        Level = reader.ReadByte("Level"),
+                        Boss =reader.ReadByte("Boss") != 0,
+                        AttackRange = reader.ReadInt32("attack_range"),
+                        AttackType = 2,//reader.ReadByte("AttackType"),
+                        ViewRange = reader.ReadInt32("view_range"),
+                        Wander = true,//reader.ReadByte("Wander") > 0,
+                        MinAtk = reader.ReadInt32("attack_min"),
+                        MaxAtk = reader.ReadInt32("attack_max"),
+                        Accuracy = reader.ReadByte("dexterity"),
+                        Dodge = (byte)(reader.ReadByte("dodge")/2),
+                        SkillID = reader.ReadUInt16("magic_type"),
+                        BattleLev = reader.ReadByte("extra_battlelev"),
+                        ExtraExp = reader.ReadByte("extra_exp"),
+                        MaxHp = reader.ReadUInt32("life"),      
+                        Defence = reader.ReadInt32("defence"),
+                        Skills = new List<ushort>(),
+                    };
+
+                    if (monstertype.Boss)
+                        monstertype.AttackRange = 20;
+                    var sk = reader.ReadString("skills").Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries);
+                    foreach(string s in sk)
+                    {
+                        ushort skill;
+                        if (ushort.TryParse(s, out skill))
+                        {
+                            monstertype.Skills.Add(skill);
+                        }
+                    }
+                    monstertype.DropRules = new List<Structures.DropRule>();
+                    var dr = reader.ReadString("DropRules").Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries);
+                    foreach (string s in dr)
+                    {
+
+                        int rule;
+                        if (int.TryParse(s, out rule) && Kernel.DropRules.ContainsKey(rule))
+                        {
+                            if (!monstertype.DropRules.Contains(Kernel.DropRules[rule]))
+                            {
+                                monstertype.DropRules.Add(Kernel.DropRules[rule]);
+                            }
+                        }
+                    }
+                    if (monstertype.AttackRange < 1)
+                        monstertype.AttackRange = 1;
+                    if (monstertype.ViewRange < 10)
+                        monstertype.ViewRange = 10;
+                   // if (!Kernel.BaseMonsters.ContainsKey(monstertype.Mesh))
+                        Kernel.BaseMonsters.Add(currentMonsterId, monstertype);                  
+
+                }
+                return true;
+            }
+            catch (Exception ex)
+            {
+                Kernel.WriteLine("LoadMonstertype failed at id=" + currentMonsterId + ": " + ex);
+                return false;
+            }
+        }
+        public static void SetAllOffline()
+        {
+            var command = new MySqlCommand(MySqlCommandType.UPDATE);
+            command.Update("Characters").Set("Online", 0);
+            command.Execute();
+        }
+        public static bool LoadItemtype()
+        {
+            try
+            {
+                Kernel.Itemtypes = new Dictionary<uint, Structures.Itemtype>();
+                var command = new MySqlCommand(MySqlCommandType.SELECT);
+                command.Select("itemtype");
+                var reader = new MySqlReader(command);
+                while (reader.Read())
+                {
+                    var itemtype = new Structures.Itemtype
+                    {
+                        Id = reader.ReadUInt32("id"),
+                        Name = reader.ReadString("name"),
+                        Requirements = new Structures.Itemtype.RequirementStruct
+                        {
+                            Profession = reader.ReadByte("req_profession"),
+                            WeaponSkill = reader.ReadByte("req_weaponskill"),
+                            Level = reader.ReadByte("req_level"),
+                            Sex = reader.ReadByte("req_sex"),
+                            Strength = reader.ReadUInt16("req_force"),
+                            Agility = reader.ReadUInt16("req_speed"),
+                            Vitality = reader.ReadUInt16("req_health"),
+                            Spirit = reader.ReadUInt16("req_soul")
+                        },
+                        Monopoly = reader.ReadByte("monopoly"),
+                        Weight = reader.ReadUInt16("weight"),
+                        Price = reader.ReadUInt32("price"),
+                        ActionId = reader.ReadUInt32("id_action"),
+                        AttackMax = reader.ReadUInt16("attack_max"),
+                        AttackMin = reader.ReadUInt16("attack_min"),
+                        Defense = reader.ReadInt16("defense"),
+                        Agility = reader.ReadInt16("dexterity"),
+                        Dodge = reader.ReadInt16("dodge"),
+                        Life = reader.ReadInt16("life"),
+                        Mana = reader.ReadInt16("mana"),
+                        Amount = reader.ReadUInt16("amount"),
+                        AmountLimit = reader.ReadUInt16("amount_limit"),
+                        Ident = reader.ReadByte("ident"),
+                        Gem1 = reader.ReadByte("gem1"),
+                        Gem2 = reader.ReadByte("gem2"),
+                        Magic1 = reader.ReadUInt16("magic1"),
+                        Magic2 = reader.ReadByte("magic2"),
+                        Magic3 = reader.ReadByte("magic3"),
+                        Data = reader.ReadInt32("data"),
+                        MagicAttack = reader.ReadUInt16("magic_atk"),
+                        MagicDefense = reader.ReadUInt16("magic_def"),
+                        AttackRange = reader.ReadUInt16("atk_range"),
+                        AttackSpeed = reader.ReadUInt16("atk_speed"),
+                        FrayMode = reader.ReadByte("fray_mode"),
+                        RepairMode = reader.ReadByte("repair_mode"),
+                        TypeMask = reader.ReadByte("type_mask"),
+                        EMoneyPrice = reader.ReadUInt32("emoney_price"),
+                        Unknown1 = reader.ReadUInt32("unknown1"),
+                        Unknown2 = reader.ReadUInt32("unknown2"),
+                        CriticalStrike = reader.ReadUInt32("crit_strike"),
+                        SkillCriticalStrike = reader.ReadUInt32("skill_crit_strike"),
+                        Immunity = reader.ReadUInt32("immunity"),
+                        Penetration = reader.ReadUInt32("penetration"),
+                        Block = reader.ReadUInt32("block"),
+                        Breakthrough = reader.ReadUInt32("breakthrough"),
+                        Counteraction = reader.ReadUInt32("counteraction"),
+                        StackLimit = reader.ReadUInt32("stack_limit"),
+                        ResistMetal = reader.ReadUInt32("resist_metal"),
+                        ResistWood = reader.ReadUInt32("resist_wood"),
+                        ResistWater = reader.ReadUInt32("resist_water"),
+                        ResistFire = reader.ReadUInt32("resist_fire"),
+                        ResistEarth = reader.ReadUInt32("resist_earth"),
+                        TypeName = reader.ReadString("type_name"),
+                        Description = reader.ReadString("description"),
+                        NameColor = reader.ReadUInt32("name_color"),
+                        DragonSoulPhase = reader.ReadUInt32("dragonsoul_phase"),
+                        DragonSoulReq = reader.ReadUInt32("dragonsoul_req")
+                    };
+                    Kernel.Itemtypes.Add(itemtype.Id, itemtype);
+                }
+                return true;
+            }
+            catch (Exception ex)
+            {
+                Kernel.WriteLine(ex);
+                return false;
+            }
+        }
+        public static bool LoadItemPluses()
+        {
+            try
+            {
+                var command = new MySqlCommand(MySqlCommandType.SELECT);
+                command.Select("itemaddition");
+                var reader = new MySqlReader(command);
+                while (reader.Read())
+                {
+                    var itemplus = new Structures.ItemAddition
+                                       {
+                                           ID = reader.ReadUInt32("id"),
+                                           TypeID = reader.ReadUInt32("typeid"),
+                                           Level = reader.ReadByte("level"),
+                                           Life = reader.ReadUInt16("life"),
+                                           AttackMax = reader.ReadUInt16("attack_max"),
+                                           AttackMin = reader.ReadUInt16("attack_min"),
+                                           Defense = reader.ReadUInt16("defense"),
+                                           MagicDefense = reader.ReadUInt16("magic_def"),
+                                           MagicAttack = reader.ReadUInt16("magic_atk"),
+                                           Dexterity = reader.ReadUInt16("dexterity"),
+                                           Dodge = reader.ReadByte("dodge")
+                                       };
+                    if (!Kernel.ItemPluses.ContainsKey(itemplus.TypeID))
+                        Kernel.ItemPluses.Add(itemplus.TypeID, new Dictionary<byte, Structures.ItemAddition>());
+                    try { Kernel.ItemPluses[itemplus.TypeID].Add(itemplus.Level, itemplus); }
+                    catch { Kernel.WriteLine("ERROR: Duplicate plus key for item addition info! DB UID is: " + itemplus.ID); }
+                }
+                return true;
+            }
+            catch (Exception ex)
+            {
+                Kernel.WriteLine(ex);
+                return false;
+            }
+        }
+
+        public static bool LoadTitles(Player entity)
+        {
+            if (entity == null) return false;
+
+            MySqlCommand.ExpireTitles(entity.UID).Execute();
+
+            var query = new MySqlCommand(MySqlCommandType.SELECT).Select("title").Where("owner_id", entity.UID);
+            var reader = new MySqlReader(query);
+            while (reader.Read())
+            {
+                var title = (PlayerTitle) reader.ReadByte("title");
+                entity.AddTitle(title, false);
+            }
+
+            return true;
+        }
+
+        public static bool CreateTitle(uint ownerId, byte title, uint time = 0u)
+        {
+            new MySqlCommand(MySqlCommandType.INSERT)
+                .Select("title")
+                .Insert("owner_id", ownerId)
+                .Insert("title", title)
+                .InsertTitleExpiry(time)
+                .Insert("interval_time", time)
+                .Execute();
+            return true;
+        }
+
+        public static uint GetUIDFromPlayerName(string name)
+        {
+            var cmd = new MySqlCommand(MySqlCommandType.SELECT)
+                .Select("characters")
+                .Where("Name", name);
+            var reader = new MySqlReader(cmd);
+            if (reader.Read())
+            {
+                return reader.ReadUInt32("UID");
+            }
+
+            return 0;
+        }
+    }
+}

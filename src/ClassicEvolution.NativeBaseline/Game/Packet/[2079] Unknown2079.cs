@@ -1,0 +1,33 @@
+﻿namespace Albetros.Game.Packet
+{
+    public unsafe struct Unknown2079Packet
+    {
+        public uint Data;
+
+        public static Unknown2079Packet Create(uint data)
+        {
+            var packet = new Unknown2079Packet();
+            packet.Data = data;
+
+            return packet;
+        }
+
+        public static implicit operator Unknown2079Packet(byte* ptr)
+        {
+            var packet = new Unknown2079Packet();
+            packet.Data = *((uint*) (ptr + 4));
+            return packet;
+        }
+
+        public static implicit operator byte[](Unknown2079Packet packet)
+        {
+            var buffer = new byte[8 + 8];
+            fixed (byte* ptr=  buffer)
+            {
+                PacketBuilder.AppendHeader(ptr, buffer.Length, 2079);
+                *((uint*) (ptr + 4)) = packet.Data;
+            }
+            return buffer;
+        }
+    }
+}

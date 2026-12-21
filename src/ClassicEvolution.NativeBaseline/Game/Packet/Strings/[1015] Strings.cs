@@ -1,0 +1,169 @@
+using Albetros.Core.Enum;
+
+namespace Albetros.Game.Packet
+{
+    public unsafe struct StringPacket
+    {
+        private uint _data;
+        public StringAction Action;
+        public NetStringPacker Strings;
+
+        #region Data
+
+        public uint Data
+        {
+            get { return _data; }
+            set { _data = value; }
+        }
+
+        public uint TargetId
+        {
+            get { return Data; }
+            set { Data = value; }
+        }
+
+        public ushort PositionX
+        {
+            get { return (ushort)Data; }
+            set { Data = (uint)((PositionY << 16) | value); }
+        }
+
+        public ushort PositionY
+        {
+            get { return (ushort)(Data >> 16); }
+            set { Data = (uint)((value << 16) | PositionX); }
+        }
+
+        #endregion
+
+        public static StringPacket Create()
+        {
+            var packet = new StringPacket();
+            packet.Strings = new NetStringPacker();
+            return packet;
+        }
+
+        public static StringPacket Create(StringAction action, uint userId)
+        {
+            var packet = new StringPacket();
+            if (userId == 0) return packet;
+
+            packet.Data = userId;
+            packet.Action = action;
+            packet.Strings = new NetStringPacker();
+            return packet;
+        }
+
+        public static StringPacket Create(StringAction action, string name)
+        {
+            return Create(action, name, 0);
+        }
+
+        public static StringPacket Create(StringAction action, string name, uint data)
+        {
+            var packet = new StringPacket();
+            packet.Action = action;
+            packet.Data = data;
+            packet.Strings = new NetStringPacker();
+            packet.Strings.AddString(name);
+            return packet;
+        }
+
+        public static StringPacket Create(StringAction action, string name, ushort posX, ushort posY)
+        {
+            var packet = new StringPacket();
+            packet.Action = action;
+            packet.PositionX = posX;
+            packet.PositionY = posY;
+            packet.Strings = new NetStringPacker();
+            packet.Strings.AddString(name);
+            return packet;
+        }
+
+        public static StringPacket CreateHead(StringAction action, uint data)
+        {
+            var packet = new StringPacket();
+            if (action == StringAction.None) return packet;
+
+            packet.Action = action;
+            packet.Data = data;
+            packet.Strings = new NetStringPacker();
+
+            return packet;
+        }
+
+        public bool AppendString(string str, uint data)
+        {
+            if (string.IsNullOrEmpty(str)) return false;
+
+            Data = data;
+            Strings.AddString(str);
+
+            return true;
+        }
+
+        // Native 5987 MsgName: constructor 0x7A6FE9, string list +13.
+        // Restrict this adapter to the confirmed read-only QueryMate action.
+        internal static bool TryDecodeNativeMate(byte[] frame, out uint target)
+        {
+            target = 0;
+            if (frame == null || frame.Length < 23 || frame.Length > 1024 ||
+                System.BitConverter.ToUInt16(frame, 0) + 8 != frame.Length ||
+                System.BitConverter.ToUInt16(frame, 2) != 1015 ||
+                frame[12] != (byte)StringAction.QueryMate) return false;
+            int end = frame.Length - 8;
+            int count = frame[13], pos = 14;
+            if (count > 1) return false;
+            if (count == 1)
+            {
+                if (pos >= end || frame[pos++] != 0) return false;
+            }
+            // Native fixed no-string form uses body 15; packed form uses
+            // 15 + packed-list size, including two reserved trailing bytes.
+            if (end != pos + 2 && !(count == 0 && end == 15)) return false;
+            for (; pos < end; pos++) if (frame[pos] != 0) return false;
+            target = System.BitConverter.ToUInt32(frame, 8);
+            return target != 0;
+        }
+
+        internal static byte[] EncodeNativeMate(uint target, string spouse)
+        {
+            var bytes = System.Text.Encoding.Default.GetBytes(spouse ?? string.Empty);
+            if (target == 0 || bytes.Length > 255) return null;
+            var frame = new byte[15 + 2 + bytes.Length + 8];
+            fixed (byte* ptr = frame)
+            {
+                PacketBuilder.AppendHeader(ptr, frame.Length, 1015);
+                *((uint*)(ptr + 4)) = (uint)System.Environment.TickCount;
+                *((uint*)(ptr + 8)) = target;
+                ptr[12] = (byte)StringAction.QueryMate;
+                ptr[13] = 1;
+                ptr[14] = (byte)bytes.Length;
+            }
+            System.Buffer.BlockCopy(bytes, 0, frame, 15, bytes.Length);
+            return frame;
+        }
+
+        public static implicit operator StringPacket(byte* ptr)
+        {
+            var packet = new StringPacket();
+            packet.Data = *((uint*)(ptr + 4));
+            packet.Action = *((StringAction*)(ptr + 8));
+            packet.Strings = new NetStringPacker(ptr + 9);
+            return packet;
+        }
+
+        public static implicit operator byte[](StringPacket packet)
+        {
+            var buffer = new byte[9 + 2 + packet.Strings.Length + 8];
+            fixed (byte* ptr = buffer)
+            {
+                PacketBuilder.AppendHeader(ptr, buffer.Length, 1015);
+                *((uint*)(ptr + 4)) = packet.Data;
+                *((StringAction*)(ptr + 8)) = packet.Action;
+                PacketBuilder.AppendNetStringPacker(ptr + 9, packet.Strings);
+            }
+            return buffer;
+        }
+    }
+}

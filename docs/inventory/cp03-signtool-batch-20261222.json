@@ -1,0 +1,77 @@
+﻿[
+    {
+        "file":  "Chat.dll",
+        "verifyExit":  1,
+        "authenticodeStatus":  "UnknownError",
+        "signer":  "CN=\"Fujian NetDragon Computer Network Information Technology Co.,Ltd\", OU=Digital ID Class 3 - Microsoft Software Validation v2, O=\"Fujian NetDragon Computer Network Information Technology Co.,Ltd\", L=Fuzhou, S=Fujian, C=CN",
+        "sha256":  "ED9444535165D421FF8FBD036408ED58C4931FC7DDA5D0CBE969553F842BDD91",
+        "diagnostic":  [
+                           "    SHA1 hash: 4EB6D578499B1CCF5F581EAD56BE3D9B6744A5E5",
+                           "        SHA1 hash: 495847A93187CFB8C71F840CB7B41497AD95C64F",
+                           "            SHA1 hash: CC8A5A9D530771D6E137A064EE571535338D9F9C",
+                           "Number of signatures successfully Verified: 0",
+                           "SignTool Error: WinVerifyTrust returned error: 0x800B0101"
+                       ],
+        "digestIntactProven":  false
+    },
+    {
+        "file":  "GameData.dll",
+        "verifyExit":  1,
+        "authenticodeStatus":  "UnknownError",
+        "signer":  "CN=\"Fujian NetDragon Computer Network Information Technology Co.,Ltd\", OU=Digital ID Class 3 - Microsoft Software Validation v2, O=\"Fujian NetDragon Computer Network Information Technology Co.,Ltd\", L=Fuzhou, S=Fujian, C=CN",
+        "sha256":  "CB105401D6D3DFEEE28733962E523E54D7846D5CC3518DB98A432FC6FC6402A8",
+        "diagnostic":  [
+                           "    SHA1 hash: 4EB6D578499B1CCF5F581EAD56BE3D9B6744A5E5",
+                           "        SHA1 hash: 495847A93187CFB8C71F840CB7B41497AD95C64F",
+                           "            SHA1 hash: CC8A5A9D530771D6E137A064EE571535338D9F9C",
+                           "Number of signatures successfully Verified: 0",
+                           "SignTool Error: WinVerifyTrust returned error: 0x800B0101"
+                       ],
+        "digestIntactProven":  false
+    },
+    {
+        "file":  "NdSafeDll.dll",
+        "verifyExit":  1,
+        "authenticodeStatus":  "UnknownError",
+        "signer":  "CN=\"Fujian NetDragon Computer Network Information Technology Co.,Ltd\", OU=Digital ID Class 3 - Microsoft Software Validation v2, O=\"Fujian NetDragon Computer Network Information Technology Co.,Ltd\", L=Fuzhou, S=Fujian, C=CN",
+        "sha256":  "0D3E94337C1802B380CE598971397AE225BAA435F03E23F4BF158777F49378F8",
+        "diagnostic":  [
+                           "    SHA1 hash: 4EB6D578499B1CCF5F581EAD56BE3D9B6744A5E5",
+                           "        SHA1 hash: 495847A93187CFB8C71F840CB7B41497AD95C64F",
+                           "            SHA1 hash: 8279958973B99FEA6A4E4E78C9CB6D8CF3DF51B1",
+                           "Number of signatures successfully Verified: 0",
+                           "SignTool Error: WinVerifyTrust returned error: 0x800B0101"
+                       ],
+        "digestIntactProven":  false
+    },
+    {
+        "file":  "RoleView.dll",
+        "verifyExit":  1,
+        "authenticodeStatus":  "UnknownError",
+        "signer":  "CN=\"Fujian NetDragon Computer Network Information Technology Co.,Ltd\", OU=Digital ID Class 3 - Microsoft Software Validation v2, O=\"Fujian NetDragon Computer Network Information Technology Co.,Ltd\", L=Fuzhou, S=Fujian, C=CN",
+        "sha256":  "CEE518B8A74FCF05868BC504A16A1A80F0D6A5700732BE13A88D19AA0B7BC84F",
+        "diagnostic":  [
+                           "Signing Certificate Chain:",
+                           "    SHA1 hash: 4EB6D578499B1CCF5F581EAD56BE3D9B6744A5E5",
+                           "        SHA1 hash: 495847A93187CFB8C71F840CB7B41497AD95C64F",
+                           "            SHA1 hash: CC8A5A9D530771D6E137A064EE571535338D9F9C",
+                           "Number of signatures successfully Verified: 0"
+                       ],
+        "digestIntactProven":  false
+    },
+    {
+        "file":  "Conquer.exe",
+        "verifyExit":  1,
+        "authenticodeStatus":  "HashMismatch",
+        "signer":  "CN=\"Fujian NetDragon Computer Network Information Technology Co.,Ltd\", OU=Digital ID Class 3 - Microsoft Software Validation v2, O=\"Fujian NetDragon Computer Network Information Technology Co.,Ltd\", L=Fuzhou, S=Fujian, C=CN",
+        "sha256":  "2108607E86735C49F5FEA050F045A2373C9F9038762AC8499DA4702F98978916",
+        "diagnostic":  [
+                           "    SHA1 hash: 4EB6D578499B1CCF5F581EAD56BE3D9B6744A5E5",
+                           "        SHA1 hash: 495847A93187CFB8C71F840CB7B41497AD95C64F",
+                           "            SHA1 hash: CC8A5A9D530771D6E137A064EE571535338D9F9C",
+                           "Number of signatures successfully Verified: 0",
+                           "SignTool Error: WinVerifyTrust returned error: 0x80096010"
+                       ],
+        "digestIntactProven":  false
+    }
+]

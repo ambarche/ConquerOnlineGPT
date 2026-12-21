@@ -1,0 +1,855 @@
+using System;
+using System.Linq;
+using Albetros.Core.Enum;
+
+namespace Albetros.Game
+{
+    //Pro4Never: New Equipment structure will help us handle alt gear and clean up our gear code MASSIVELY
+    public partial class Structures
+    {  
+        /// <summary>
+        /// Represents the equipped items of a user. This includes main AND alternate gear. We can perform a simple swap and re-calculate to support alternate gear.
+        /// </summary>
+        public class Equipment
+        {
+            #region Overloads
+            /// <summary>
+            /// Initialize the owner of the equipment set.
+            /// </summary>
+            /// <param name="who">Owner of equipment set</param>
+            public Equipment(Player who)
+            {
+                Owner = who;
+            }
+            #endregion
+            #region Variables
+            /// <summary>
+            /// Owner of Equipment class. Allows us to send them packets relating to equipment changes
+            /// </summary>
+            public Player Owner;
+            /// <summary>
+            /// Slot 1
+            /// </summary>
+            public ItemInfo Headgear;
+            /// <summary>
+            /// Slot 2
+            /// </summary>
+            public ItemInfo Necklace;
+            /// <summary>
+            /// Slot 3
+            /// </summary>
+            public ItemInfo Armor;
+            /// <summary>
+            /// Slot 4
+            /// </summary>
+            public ItemInfo WeaponR;
+            /// <summary>
+            /// Slot 5
+            /// </summary>
+            public ItemInfo WeaponL;
+            /// <summary>
+            /// Slot 6
+            /// </summary>
+            public ItemInfo Ring;
+            /// <summary>
+            /// Slot 7
+            /// </summary>
+            public ItemInfo Bottle;
+            /// <summary>
+            /// Slot 8
+            /// </summary>
+            public ItemInfo Boots;
+            /// <summary>
+            /// Slot 9
+            /// </summary>
+            public ItemInfo Garment;
+            /// <summary>
+            /// Slot 10
+            /// </summary>
+            public ItemInfo Fan;
+            /// <summary>
+            /// Slot 11
+            /// </summary>
+            public ItemInfo Tower;
+            /// <summary>
+            /// Slot 12
+            /// </summary>
+            public ItemInfo Steed;
+
+
+            /// <summary>
+            /// Slot 15
+            /// </summary>
+            public ItemInfo AccessoryR;
+            /// <summary>
+            /// Slot 16
+            /// </summary>
+            public ItemInfo AccessoryL;
+            /// <summary>
+            /// Slot 17
+            /// </summary>
+            public ItemInfo SteedArmor;
+            /// <summary>
+            /// Slot 18
+            /// </summary>
+            public ItemInfo Crop;
+
+
+            /// <summary>
+            /// Slot 21
+            /// </summary>
+            public ItemInfo ALTHeadgear;
+            /// <summary>
+            /// Slot 22
+            /// </summary>
+            public ItemInfo ALTNecklace;
+            /// <summary>
+            /// Slot 23
+            /// </summary>
+            public ItemInfo ALTArmor;
+            /// <summary>
+            /// Slot 24
+            /// </summary>
+            public ItemInfo ALTWeaponR;
+            /// <summary>
+            /// Slot 25
+            /// </summary>
+            public ItemInfo ALTWeaponL;
+            /// <summary>
+            /// Slot 26
+            /// </summary>
+            public ItemInfo ALTRing;
+            /// <summary>
+            /// Slot 27
+            /// </summary>
+            public ItemInfo ALTBottle;
+            /// <summary>
+            /// Slot 28
+            /// </summary>
+            public ItemInfo ALTBoots;
+            /// <summary>
+            /// Slot 29
+            /// </summary>
+            public ItemInfo ALTGarment;
+            /// <summary>
+            /// Slot 30
+            /// </summary>
+            public ItemInfo ALTFan;
+            /// <summary>
+            /// Slot 31
+            /// </summary>
+            public ItemInfo ALTTower;
+            /// <summary>
+            /// Slot 32
+            /// </summary>
+            public ItemInfo ALTSteed;
+            #endregion           
+            #region Pull Item by UID
+            public ItemInfo GetItemByUID(uint UID)
+            {
+                Structures.ItemInfo itm = null;
+                for (var i = ItemLocation.Head; i <= ItemLocation.Steed; i++)
+                {
+                    var equip = GetItemBySlot((ItemLocation)i);
+                    if(equip != null)
+                        if (equip.UniqueID == UID)
+                        {
+                            itm = equip;
+                            break;
+                        }
+                }
+                return itm;
+            }
+            #endregion
+            #region Pull Item by Slot
+            /// <summary>
+            /// Pulls item in slot. Returns null if no item or invalid slot
+            /// </summary>
+            /// <param name="loc">Where to pull from</param>
+            /// <returns></returns>
+            public ItemInfo GetItemBySlot(ItemLocation loc)
+            {
+                switch (loc)
+                {
+                    case ItemLocation.Head:
+                        return Headgear;
+                    case ItemLocation.Necklace:
+                        return Necklace;
+                    case ItemLocation.Armor:
+                        return Armor;
+                    case ItemLocation.WeaponR:
+                        return WeaponR;
+                    case ItemLocation.WeaponL:
+                        return WeaponL;
+                    case ItemLocation.Ring:
+                        return Ring;
+                    case ItemLocation.Bottle:
+                        return Bottle;
+                    case ItemLocation.Boots:
+                        return Boots;
+                    case ItemLocation.Garment:
+                        return Garment;
+                    case ItemLocation.Fan:
+                        return Fan;
+                    case ItemLocation.Tower:
+                        return Tower;
+                    case ItemLocation.Steed:
+                        return Steed;
+                    case ItemLocation.AccessoryL:
+                        return AccessoryL;
+                    case ItemLocation.AccessoryR:
+                        return AccessoryR;
+                    case ItemLocation.SteedArmor:
+                        return SteedArmor;
+                    case ItemLocation.Crop:
+                        return Crop;
+
+                    case ItemLocation.ALTHead:
+                        return ALTHeadgear;
+                    case ItemLocation.ALTNecklace:
+                        return ALTNecklace;
+                    case ItemLocation.ALTArmor:
+                        return ALTArmor;
+                    case ItemLocation.ALTWeaponR:
+                        return ALTWeaponR;
+                    case ItemLocation.ALTWeaponL:
+                        return ALTWeaponL;
+                    case ItemLocation.ALTRing:
+                        return ALTRing;
+                    case ItemLocation.ALTBottle:
+                        return ALTBottle;
+                    case ItemLocation.ALTBoots:
+                        return ALTBoots;
+                    case ItemLocation.ALTGarment:
+                        return ALTGarment;
+                    case ItemLocation.ALTFan:
+                        return ALTFan;
+                    case ItemLocation.ALTTower:
+                        return ALTTower;
+                    case ItemLocation.ALTSteed:
+                        return ALTSteed;
+                    default:
+                        Console.WriteLine("Unhandled Item location type: " + loc);
+                        return null;
+                }
+            }
+            #endregion
+            #region Set Item to Slot
+            /// <summary>
+            /// ONLY assigns item. Does not take into account existing items in slot. This is for database loading ONLY
+            /// </summary>
+            /// <param name="itm">Item to be Equipped</param>
+            /// <param name="loc">Where it's equipped to</param>
+            public void SetSlot(ItemInfo itm, ItemLocation loc)
+            {
+                switch (loc)
+                {
+                    case ItemLocation.Head:
+                        Headgear = itm;
+                        break;
+                    case ItemLocation.Necklace:
+                        Necklace = itm;
+                        break;
+                    case ItemLocation.Armor:
+                        Armor = itm;
+                        break;
+                    case ItemLocation.WeaponR:
+                        WeaponR = itm;
+                        break;
+                    case ItemLocation.WeaponL:
+                        WeaponL = itm;
+                        break;
+                    case ItemLocation.Ring:
+                        Ring = itm;
+                        break;
+                    case ItemLocation.Bottle:
+                        Bottle = itm;
+                        break;
+                    case ItemLocation.Boots:
+                        Boots = itm;
+                        break;
+                    case ItemLocation.Garment:
+                        Garment = itm;
+                        break;
+                    case ItemLocation.Fan:
+                        Fan = itm;
+                        break;
+                    case ItemLocation.Tower:
+                        Tower = itm;
+                        break;
+                    case ItemLocation.Steed:
+                        Steed = itm;
+                        break;
+
+                    case ItemLocation.AccessoryR:
+                        AccessoryR = itm;
+                        break;
+                    case ItemLocation.AccessoryL:
+                        AccessoryL = itm;
+                        break;
+                    case ItemLocation.SteedArmor:
+                        SteedArmor = itm;
+                        break;
+                    case ItemLocation.Crop:
+                        Crop = itm;
+                        break;
+
+                    case ItemLocation.ALTHead:
+                        ALTHeadgear = itm;
+                        break;
+                    case ItemLocation.ALTNecklace:
+                        ALTNecklace = itm;
+                        break;
+                    case ItemLocation.ALTArmor:
+                        ALTArmor = itm;
+                        break;
+                    case ItemLocation.ALTWeaponR:
+                        ALTWeaponR = itm;
+                        break;
+                    case ItemLocation.ALTWeaponL:
+                        ALTWeaponL = itm;
+                        break;
+                    case ItemLocation.ALTRing:
+                        ALTRing = itm;
+                        break;
+                    case ItemLocation.ALTBottle:
+                        ALTBottle = itm;
+                        break;
+                    case ItemLocation.ALTBoots:
+                        ALTBoots = itm;
+                        break;
+                    case ItemLocation.ALTGarment:
+                        ALTGarment = itm;
+                        break;
+                    case ItemLocation.ALTFan:
+                        ALTFan = itm;
+                        break;
+                    case ItemLocation.ALTTower:
+                        ALTTower = itm;
+                        break;
+                    case ItemLocation.ALTSteed:
+                        ALTSteed = itm;
+                        break;
+                }
+            }
+            #endregion
+            // All native entry points share the existing transaction and world boundary.
+            internal bool TryMoveNativeEquipment(ItemInfo item, ItemLocation loc, bool equip, bool update = true)
+            {
+                if (item == null || Owner == null || !Owner.UsesNative5987Game ||
+                    !Database.IsItemEquipmentPosition((ushort)loc)) return false;
+                var result = Database.ItemMoveResult.Rejected;
+                Action execute = () =>
+                {
+                    ItemInfo previous = null;
+                    result = Owner.CommitNativeItemPositionPlan(() =>
+                    {
+                        if (item.UniqueID == 0 || !item.ItemtypeData.HasValue ||
+                            object.ReferenceEquals(item, Owner._disguiseGarment)) return null;
+                        previous = GetItemBySlot(loc);
+                        if (equip)
+                        {
+                            ItemInfo owned;
+                            if (item.Location != 0 ||
+                                !Owner.Inventory.TryGetValue(item.UniqueID, out owned) ||
+                                !object.ReferenceEquals(item, owned) ||
+                                !NativeEquipSlotAllowed(item, loc)) return null;
+                            if (previous != null && (previous.Location != (ushort)loc ||
+                                previous.UniqueID == 0 || previous.UniqueID == item.UniqueID ||
+                                Owner.Inventory.ContainsKey(previous.UniqueID) ||
+                                object.ReferenceEquals(previous, Owner._disguiseGarment))) return null;
+                            var move = new Database.ItemPositionMove(item.UniqueID, 0, (ushort)loc, item.CurrentDura);
+                            return previous == null ? new[] { move } :
+                                new[] { move, new Database.ItemPositionMove(previous.UniqueID, (ushort)loc, 0, previous.CurrentDura) };
+                        }
+                        if (!object.ReferenceEquals(previous, item) || item.Location != (ushort)loc ||
+                            Owner.Inventory.Count >= 40 || Owner.Inventory.ContainsKey(item.UniqueID)) return null;
+                        return new[] { new Database.ItemPositionMove(item.UniqueID, (ushort)loc, 0, item.CurrentDura) };
+                    }, () =>
+                    {
+                        if (!object.ReferenceEquals(GetItemBySlot(loc), previous))
+                            throw new InvalidOperationException("Equipment changed before publication");
+                        if (equip)
+                        {
+                            ItemInfo owned;
+                            if (!Owner.Inventory.TryGetValue(item.UniqueID, out owned) ||
+                                !object.ReferenceEquals(owned, item) || item.Location != 0 ||
+                                !Owner.Inventory.Remove(item.UniqueID))
+                                throw new InvalidOperationException("Inventory changed before publication");
+                            if (previous != null)
+                            {
+                                previous.Location = 0;
+                                Owner.Inventory.Add(previous.UniqueID, previous);
+                            }
+                            item.Location = (ushort)loc;
+                            SetSlot(item, loc);
+                        }
+                        else
+                        {
+                            SetSlot(null, loc);
+                            item.Location = 0;
+                            Owner.Inventory.Add(item.UniqueID, item);
+                        }
+                    });
+                    if (result != Database.ItemMoveResult.Committed) return;
+                    // Domain state is already committed. Never acknowledge a rejected move.
+                    var removed = equip ? previous : item;
+                    if (removed != null)
+                    {
+                        Owner.Send(new Packet.ItemPacket { Id = removed.UniqueID, Action = ItemAction.Unequip, Data1Low = (ushort)loc });
+                        Owner.Send(Packet.ItemInfoPacket.Create(removed, 1));
+                    }
+                    if (equip)
+                        Owner.Send(new Packet.ItemPacket { Id = item.UniqueID, Action = ItemAction.Equip, Data1Low = (ushort)loc });
+                    Owner.Recalculate();
+                    if (update)
+                    {
+                        ShowOthersGear(loc);
+                        DisplayGears();
+                    }
+                };
+                if (Kernel.ExclusiveItemWorldBoundaryHeld) execute();
+                else if (!Kernel.TryRunExclusiveItemMutation(execute)) return false;
+                if (result == Database.ItemMoveResult.Indeterminate) Owner.Disconnect(false);
+                return result == Database.ItemMoveResult.Committed;
+            }
+
+            // Server-originated reload: replace an empty quiver without an intermediate inventory row.
+            internal bool TryReloadNativeArrows()
+            {
+                if (Owner == null || !Owner.UsesNative5987Game) return false;
+                var result = Database.ItemMoveResult.Rejected;
+                Action execute = () =>
+                {
+                    ItemInfo old = null, next = null;
+                    bool deleteOld = false;
+                    result = Owner.CommitNativeItemPositionPlan(() =>
+                    {
+                        old = WeaponL;
+                        if (old != null && (!Calculations.Items.IsArrow(old.StaticID) ||
+                            old.Location != (ushort)ItemLocation.WeaponL || Owner.Inventory.ContainsKey(old.UniqueID))) return null;
+                        next = Owner.Inventory.Values.Where(i => i.Location == 0 && i.CurrentDura > 0 &&
+                            (i.StaticID == 1050000 || i.StaticID == 1050001 || i.StaticID == 1050002) &&
+                            i.ItemtypeData.HasValue && NativeEquipSlotAllowed(i, ItemLocation.WeaponL))
+                            .OrderByDescending(i => i.StaticID).ThenByDescending(i => i.CurrentDura)
+                            .ThenBy(i => i.UniqueID).FirstOrDefault();
+                        deleteOld = old != null && old.CurrentDura == 0 && !old.Free && !old.Locked && !old.Suspicious;
+                        if (next == null && !deleteOld) return null;
+                        var moves = new System.Collections.Generic.List<Database.ItemPositionMove>();
+                        if (old != null)
+                            moves.Add(deleteOld ? new Database.ItemPositionMove(old) :
+                                new Database.ItemPositionMove(old.UniqueID, 5, 0, old.CurrentDura));
+                        if (next != null) moves.Add(new Database.ItemPositionMove(next.UniqueID, 0, 5, next.CurrentDura));
+                        return moves.ToArray();
+                    }, () =>
+                    {
+                        if (!object.ReferenceEquals(WeaponL, old)) throw new InvalidOperationException("Arrow slot changed");
+                        if (next != null && !Owner.Inventory.Remove(next.UniqueID)) throw new InvalidOperationException("Arrow inventory changed");
+                        if (old != null)
+                        {
+                            old.Location = 0;
+                            if (!deleteOld) Owner.Inventory.Add(old.UniqueID, old);
+                        }
+                        if (next != null) next.Location = 5;
+                        SetSlot(next, ItemLocation.WeaponL);
+                    });
+                    if (result != Database.ItemMoveResult.Committed) return;
+                    if (old != null)
+                    {
+                        Owner.Send(new Packet.ItemPacket { Id = old.UniqueID, Action = ItemAction.Unequip, Data1Low = 5 });
+                        if (deleteOld) Owner.Send(new Packet.ItemPacket { Id = old.UniqueID, Action = ItemAction.Remove });
+                        else Owner.Send(Packet.ItemInfoPacket.Create(old, 1));
+                    }
+                    if (next != null) Owner.Send(new Packet.ItemPacket { Id = next.UniqueID, Action = ItemAction.Equip, Data1Low = 5 });
+                    Owner.Recalculate();
+                    ShowOthersGear(ItemLocation.WeaponL);
+                    DisplayGears();
+                };
+                if (Kernel.ExclusiveItemWorldBoundaryHeld) execute();
+                else if (!Kernel.TryRunExclusiveItemMutation(execute)) return false;
+                if (result == Database.ItemMoveResult.Indeterminate) Owner.Disconnect(false);
+                return result == Database.ItemMoveResult.Committed;
+            }
+
+            private bool NativeEquipSlotAllowed(ItemInfo item, ItemLocation loc)
+            {
+                if (Owner.Map == null || Owner.Map.ID == 2060 || Owner.Map.ID == 700 ||
+                    !Calculations.Items.CanEquip(Owner, item)) return false;
+                // Alternate slots share the corresponding main slot's item category.
+                var baseSlot = (ushort)loc >= 21 ? (ItemLocation)((ushort)loc - 20) : loc;
+                // Existing IsArrow range uses seven-digit IDs, unlike TypeOfItem's classifier.
+                if (Calculations.Items.IsArrow(item.StaticID)) return baseSlot == ItemLocation.WeaponL;
+                var expected = Calculations.Items.ItemPosition(item.StaticID);
+                if (expected == ItemLocation.Inventory) return false;
+                if (baseSlot == ItemLocation.WeaponL)
+                {
+                    if (Calculations.Items.IsTwoHand(item.StaticID)) return false;
+                    if (Calculations.Items.IsOneHand(item.StaticID))
+                        return (Owner.ProfessionSort == ProfessionSort.Trojan ||
+                            Owner.ProfessionSort == ProfessionSort.Monk ||
+                            Owner.ProfessionSort == ProfessionSort.Ninja) && Owner.ProfessionLevel >= 2;
+                }
+                return expected == baseSlot;
+            }
+
+
+            #region Equip Item to Slot
+            /// <summary>
+            /// Equip an item into a slot, this handles full database updates, character updates and existing item removal. THIS is what we use for actual equipping.
+            /// </summary>
+            /// <param name="itm">Item to equip</param>
+            /// <param name="loc">Location to set it to</param>
+            public void EquipItem(ItemInfo itm, ItemLocation loc)
+            {
+                if (Owner.UsesNative5987Game)
+                {
+                    TryMoveNativeEquipment(itm, loc, true);
+                    return;
+                }
+                if (Owner.Inventory.Count > 39)
+                    return;
+                if (!Owner.Inventory.ContainsKey(itm.UniqueID))
+                    return;
+                Owner.Inventory.Remove(itm.UniqueID);
+                itm.Location = (ushort)loc;
+                Database.ModifyItem(itm.Location, "Position", itm.UniqueID);
+                Database.ModifyItem(itm.CurrentDura, "Durability", itm.UniqueID);
+                #region Sets up item location
+                switch (loc)
+                {
+                    case ItemLocation.Head:
+                        if (Headgear != null)
+                            Headgear.Unequip(Owner, false); 
+                            Headgear = itm;
+                        break;
+                    case ItemLocation.Necklace:
+                        if (Necklace != null)
+                            Necklace.Unequip(Owner, false);
+                        Necklace = itm;
+                        break;
+                    case ItemLocation.Armor:
+                        if (Armor != null)
+                            Armor.Unequip(Owner, false);
+                        Armor = itm;
+                        break;
+                    case ItemLocation.WeaponR:
+                        if(WeaponR != null)
+                            WeaponR.Unequip(Owner, false);
+                        WeaponR = itm;
+                        break;
+                    case ItemLocation.WeaponL:
+                        if(WeaponL != null)
+                            WeaponL.Unequip(Owner, false);
+                        WeaponL = itm;
+                        break;
+                    case ItemLocation.Ring:
+                        if(Ring != null)
+                            Ring.Unequip(Owner, false);
+                        Ring = itm;
+                        break;
+                    case ItemLocation.Bottle:
+                        if(Bottle != null)
+                            Bottle.Unequip(Owner, false);
+                        Bottle = itm;
+                        break;
+                    case ItemLocation.Boots:
+                        if(Boots != null)
+                            Boots.Unequip(Owner, false);
+                        Boots = itm;
+                        break;
+                    case ItemLocation.Garment:
+                        if(Garment != null)
+                            Garment.Unequip(Owner, false);
+                        Garment = itm;
+                        break;
+                    case ItemLocation.Fan:
+                        if(Fan != null)
+                            Fan.Unequip(Owner, false);
+                        Fan = itm;
+                        break;
+                    case ItemLocation.Tower:
+                        if(Tower != null)
+                            Tower.Unequip(Owner, false);
+                        Tower = itm;
+                        break;
+                    case ItemLocation.Steed:
+                        if(Steed != null)
+                            Steed.Unequip(Owner, false);
+                        Steed = itm;
+                        break;
+
+                    case ItemLocation.AccessoryL:
+                        if (AccessoryL != null)
+                            AccessoryL.Unequip(Owner, false);
+                        AccessoryL = itm;
+                        break;
+                    case ItemLocation.AccessoryR:
+                        if (AccessoryR != null)
+                            AccessoryR.Unequip(Owner, false);
+                        AccessoryR = itm;
+                        break;
+
+                    case ItemLocation.SteedArmor:
+                        if (SteedArmor != null)
+                            SteedArmor.Unequip(Owner, false);
+                        SteedArmor = itm;
+                        break;
+                    case ItemLocation.Crop:
+                        if (Crop != null)
+                            Crop.Unequip(Owner, false);
+                        Crop = itm;
+                        break;
+                        
+                    case ItemLocation.ALTHead:
+                        if (ALTHeadgear != null)
+                            ALTHeadgear.Unequip(Owner, false);
+                        ALTHeadgear = itm;
+                        break;
+                    case ItemLocation.ALTNecklace:
+                        if (ALTNecklace != null)
+                            ALTNecklace.Unequip(Owner, false);
+                        ALTNecklace = itm;
+                        break;
+                    case ItemLocation.ALTArmor:
+                        if (ALTArmor != null)
+                            ALTArmor.Unequip(Owner, false);
+                        ALTArmor = itm;
+                        break;
+                    case ItemLocation.ALTWeaponR:
+                        if (ALTWeaponR != null)
+                            ALTWeaponR.Unequip(Owner, false);
+                        ALTWeaponR = itm;
+                        break;
+                    case ItemLocation.ALTWeaponL:
+                        if (ALTWeaponL != null)
+                            ALTWeaponL.Unequip(Owner, false);
+                        ALTWeaponL = itm;
+                        break;
+                    case ItemLocation.ALTRing:
+                        if (ALTRing != null)
+                            ALTRing.Unequip(Owner, false);
+                        ALTRing = itm;
+                        break;
+                    case ItemLocation.ALTBottle:
+                        if (ALTBottle != null)
+                            ALTBottle.Unequip(Owner, false);
+                        ALTBottle = itm;
+                        break;
+                    case ItemLocation.ALTBoots:
+                        if (ALTBoots != null)
+                            ALTBoots.Unequip(Owner, false);
+                        ALTBoots = itm;
+                        break;
+                    case ItemLocation.ALTGarment:
+                        if (ALTGarment != null)
+                            ALTGarment.Unequip(Owner, false);
+                        ALTGarment = itm;
+                        break;
+                    case ItemLocation.ALTFan:
+                        if (ALTFan != null)
+                            ALTFan.Unequip(Owner, false);
+                        ALTFan = itm;
+                        break;
+                    case ItemLocation.ALTTower:
+                        if (ALTTower != null)
+                            ALTTower.Unequip(Owner, false);
+                        ALTTower = itm;
+                        break;
+                    case ItemLocation.ALTSteed:
+                        if (ALTSteed != null)
+                            ALTSteed.Unequip(Owner, false);
+                        ALTSteed = itm;
+                        break;
+                }
+                #endregion
+                Owner.Send(new Packet.ItemPacket { Id = itm.UniqueID, Action = ItemAction.Equip, Data1Low = (ushort)loc});
+                ShowOthersGear(loc);
+                DisplayGears();
+                Owner.Recalculate();
+            }
+
+            #endregion
+            #region Unequip Item
+            public void UnequipItem(ItemLocation loc)
+            {
+                if (Owner.UsesNative5987Game)
+                {
+                    if (Database.IsItemEquipmentPosition((ushort)loc))
+                        TryMoveNativeEquipment(GetItemBySlot(loc), loc, false);
+                    return;
+                }
+                if (Owner.Inventory.Count >= 40 || !Owner.CanAcceptSessionInput()) return;
+                var itm = GetItemBySlot(loc);
+                if (itm != null)
+                {
+                    if (Owner.Inventory.ContainsKey(itm.UniqueID))
+                        return;
+                    Owner.Send(new Packet.ItemPacket { Id = itm.UniqueID, Action = ItemAction.Unequip, Data1Low = itm.Location});
+                    itm.Location = 0;
+                    Database.ModifyItem(itm.Location, "Position", itm.UniqueID);
+                    SetSlot(null, loc);
+                    Owner.Inventory.Add(itm.UniqueID, itm);
+                    Owner.Recalculate();
+                    ShowOthersGear(loc);
+                    DisplayGears();
+                }
+            }
+            #endregion
+            #region Iterate Equipment  
+            public void IterateEquipment(Action<Structures.ItemInfo> action)
+            {
+                for (var i = ItemLocation.Head; i <= ItemLocation.Crop; i++)
+                {
+                    var equip = GetItemBySlot((ItemLocation)i);
+                    if (equip != null)
+                    {
+                        action(equip);
+                    }
+                }
+            }
+            #endregion
+            #region Swap Gears
+            // Existing alternate pairs are moved together, not through intermediate inventory.
+            internal bool TrySwapNativeGear()
+            {
+                var result = Database.ItemMoveResult.Rejected;
+                Action execute = () =>
+                {
+                    var slots = new System.Collections.Generic.Dictionary<ushort, ItemInfo>();
+                    result = Owner.CommitNativeItemPositionPlan(() =>
+                    {
+                        if (Owner._disguiseGarment != null) return null;
+                        var moves = new System.Collections.Generic.List<Database.ItemPositionMove>();
+                        for (ushort main = 1; main <= 12; main++)
+                        {
+                            ushort alt = (ushort)(main + 20);
+                            var a = GetItemBySlot((ItemLocation)main);
+                            var b = GetItemBySlot((ItemLocation)alt);
+                            if (b == null) continue; // original swap selects populated alternate slots
+                            if (b.Location != alt || !b.ItemtypeData.HasValue || !NativeEquipSlotAllowed(b, (ItemLocation)main) ||
+                                Owner.Inventory.ContainsKey(b.UniqueID)) return null;
+                            if (a != null && (a.Location != main || !a.ItemtypeData.HasValue ||
+                                !NativeEquipSlotAllowed(a, (ItemLocation)alt) || Owner.Inventory.ContainsKey(a.UniqueID))) return null;
+                            slots.Add(main, a); slots.Add(alt, b);
+                            moves.Add(new Database.ItemPositionMove(b.UniqueID, alt, main, b.CurrentDura));
+                            if (a != null) moves.Add(new Database.ItemPositionMove(a.UniqueID, main, alt, a.CurrentDura));
+                        }
+                        if (moves.Count == 0) return null;
+                        // Cross-slot two-hand/offhand and skill eligibility require separate native qualification.
+                        var right = slots.ContainsKey(24) ? slots[24] : WeaponR;
+                        var left = slots.ContainsKey(25) ? slots[25] : WeaponL;
+                        if (right != null && left != null && Calculations.Items.IsTwoHand(right.StaticID) &&
+                            !Calculations.Items.IsArrow(left.StaticID)) return null;
+                        return moves.ToArray();
+                    }, () =>
+                    {
+                        foreach (var s in slots)
+                            if (!object.ReferenceEquals(GetItemBySlot((ItemLocation)s.Key), s.Value))
+                                throw new InvalidOperationException("Swap state changed");
+                        foreach (var s in slots)
+                        {
+                            ushort dst = (ushort)(s.Key > 20 ? s.Key - 20 : s.Key + 20);
+                            if (s.Value != null) s.Value.Location = dst;
+                            SetSlot(s.Value, (ItemLocation)dst);
+                        }
+                    });
+                    if (result != Database.ItemMoveResult.Committed) return;
+                    foreach (var s in slots)
+                        if (s.Value != null) Owner.Send(new Packet.ItemPacket { Id = s.Value.UniqueID, Action = ItemAction.Equip, Data1Low = s.Value.Location });
+                    Owner.Recalculate();
+                    ShowOthersGear(ItemLocation.Head);
+                    DisplayGears();
+                };
+                if (Kernel.ExclusiveItemWorldBoundaryHeld) execute();
+                else if (!Kernel.TryRunExclusiveItemMutation(execute)) return false;
+                if (result == Database.ItemMoveResult.Indeterminate) Owner.Disconnect(false);
+                return result == Database.ItemMoveResult.Committed;
+            }
+
+            public void SwapGear()
+            {
+                if (Owner.UsesNative5987Game) { TrySwapNativeGear(); return; }
+                //We do NOT unequip items.. Only swap them and update database
+                for (ushort I = 21; I <= (ushort)ItemLocation.ALTSteed; I++)
+                {
+                    //We check each equipped ALT slot... if it's not null we need to swap it with the MAIN slot
+                    var altItem = GetItemBySlot((ItemLocation)I);
+                    if (altItem != null)
+                    {
+                        var mainItem = GetItemBySlot((ItemLocation)(I - 20));
+                        mainItem.Location = I;
+                        altItem.Location = (ushort)(I - 20);
+                        Database.ModifyItem(altItem.Location, "Position", altItem.UniqueID);
+                        Database.ModifyItem(mainItem.Location, "Position", mainItem.UniqueID);
+                        Owner.Send(new Packet.ItemPacket { Id = mainItem.UniqueID, Action = ItemAction.Equip, Data1Low = I });
+                        Owner.Send(new Packet.ItemPacket { Id = altItem.UniqueID, Action = ItemAction.Equip, Data1Low = (ushort)(I - 20) });
+                        SetSlot(mainItem, (ItemLocation)I);
+                        SetSlot(altItem, (ItemLocation)(I - 20));
+                    }
+                }
+                ShowOthersGear(ItemLocation.Head);
+                DisplayGears();
+            }
+            #endregion
+            #region
+            public void ShowOthersGear(ItemLocation loc)
+            {
+                switch (loc)
+                {
+                    case ItemLocation.Head:
+                        Owner.SendToScreen(Packet.SpawnPlayerPacket.Create(Owner), false);
+                        break;
+                    case ItemLocation.WeaponL:
+                        Owner.SendToScreen(Packet.SpawnPlayerPacket.Create(Owner), false);
+                        break;
+                    case ItemLocation.WeaponR:
+                        Owner.SendToScreen(Packet.SpawnPlayerPacket.Create(Owner), false);
+                        break;
+                    case ItemLocation.Garment:
+                        Owner.SendToScreen(Packet.SpawnPlayerPacket.Create(Owner), false);
+                        break;
+                    case ItemLocation.Steed:
+                        Owner.SendToScreen(Packet.SpawnPlayerPacket.Create(Owner), false);
+                        break;
+                }
+            }
+            
+            #endregion
+            #region DisplayGears
+            public void DisplayGears()
+            {
+                Packet.ItemPacket msg;
+                if (Packet.ItemPacket.Create(Owner.UID, ItemAction.DisplayGears, out msg))
+                {
+                    if (Headgear != null) msg.Gear1 = Headgear.UniqueID;
+                    if (Necklace != null) msg.Gear2 = Necklace.UniqueID;
+                    if (Armor != null) msg.Gear3 = Armor.UniqueID;
+                    if (WeaponR != null) msg.Gear4 = WeaponR.UniqueID;
+                    if (WeaponL != null) msg.Gear5 = WeaponL.UniqueID;
+                    if (Ring != null) msg.Gear6 = Ring.UniqueID;
+                    if (Bottle != null) msg.Gear7 = Bottle.UniqueID;
+                    if (Boots != null) msg.Gear8 = Boots.UniqueID;
+                    if (Owner._disguiseGarment != null)
+                        msg.Gear9 = Owner._disguiseGarment.UniqueID;
+                    else if (Garment != null) msg.Gear9 = Garment.UniqueID;
+                    //if (Fan != null) msg.Gear10 = Fan.UniqueID;
+                   // if (Tower != null) msg.Gear13 = Tower.UniqueID;
+                    //if (Steed != null) msg.Gear14 = Steed.UniqueID;
+                    if (AccessoryR != null) msg.Gear15 = AccessoryR.UniqueID;
+                    if (AccessoryL != null) msg.Gear16 = AccessoryL.UniqueID;
+                    if (Owner.UsesNative5987Game)
+                    {
+                        // Server swap transactions move active items into main slots.
+                        msg.Data1 = 0;
+                        if (SteedArmor != null) msg.Gear17 = SteedArmor.UniqueID;
+                        if (Crop != null) msg.Gear18 = Crop.UniqueID;
+                    }
+                    else if (Crop != null) msg.Gear17 = Crop.UniqueID;
+
+                    Owner.Send(msg);
+                }
+            }
+            #endregion
+        }
+    }
+}

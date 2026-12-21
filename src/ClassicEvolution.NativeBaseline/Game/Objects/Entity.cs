@@ -1,0 +1,574 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text;
+using Albetros.Core;
+using Albetros.Core.Enum;
+using Albetros.Core.Util;
+using Albetros.Game.Packet;
+
+namespace Albetros.Game
+{
+    public struct Stat2
+    {
+        public Core.Enum.Effect2 flag;
+        public DateTime RemoveAt;
+        public bool Remove;
+        public Stat2(Core.Enum.Effect2 type, int tick, bool remove = true)
+        {
+            flag = type;
+            RemoveAt = DateTime.Now.AddMilliseconds(tick);
+            Remove = remove;
+        }
+    }
+    public struct Stat1
+    {
+       public Core.Enum.Effect1 flag;
+        public DateTime RemoveAt;
+        public bool Remove;
+        public Stat1(Core.Enum.Effect1 type, int tick,bool remove = true)
+        {
+            flag = type;
+            RemoveAt = DateTime.Now.AddMilliseconds(tick);
+            Remove = remove;
+        }
+    }
+    public abstract class Entity : Core.Space.ILocatableObject, IUniqueObject
+    {
+        public abstract uint LastJump { get; set; }
+        public abstract uint LastWalk { get; set; }
+        public abstract uint LastAttack { get; set; }
+        public DateTime SitAt = DateTime.Now;
+        private Core.Space.Point _location;
+        public Core.Space.Point Location { get { return _location; } set { _location = value; } }
+        private Core.Space.IMap _map;
+        public Core.Space.IMap Map { get { return _map; } set { _map = value; } }
+        public uint MapID
+        {
+            get;
+            set;
+        }
+        public uint PreviousMap;
+        public uint PreviousMapUSEINTOURNIES;
+        public ushort PreviousX, PreviousY;
+        public Language Lang = Language.xxx;
+        public SystemTime NextWorldMsg = Native.timeGetTime();
+        public int Detoxication;
+        public int Immunity;
+        public int Breaktrough;
+        public int CriticalStrike;
+        public int SkillCStrike;
+        public int Intensification;
+        public int Block;
+        public int FinalMagicDmgPlus;
+        public int FinalMagicDmgReduct;
+        public int FinalDmgPlus;
+        public int FinalDmgReduct;
+        public int Penetration;
+        public int Counteraction;
+
+        public bool CounterKill = false;
+        public DateTime LastCounter = DateTime.Now;
+        
+        public IThreadSafeDictionary<Effect1, Stat1> ActiveStat1 = new ThreadSafeDictionary<Effect1, Stat1>();
+        public IThreadSafeDictionary<Effect2, Stat2> ActiveStat2 = new ThreadSafeDictionary<Effect2, Stat2>();
+        private uint _uid;
+        public DateTime KilledAt = DateTime.Now;
+        public abstract void Kill(Entity killer);
+        public abstract bool Alive { get; }
+        public ushort X { get { return (ushort)_location.X; } set { _location.X = value;}}
+        public ushort Y { get { return (ushort)_location.Y; } set { _location.Y = value; } }
+        public uint UID { get { return _uid; } set { _uid = value; } }
+        public abstract byte Level { get; set; }
+        public abstract uint Health { get; set; }
+        public abstract uint MaxHealth { get; }
+        public abstract ushort Mana { get; set; }
+        public abstract ushort MaxMana { get;  }
+        public abstract void Send(byte[] data);
+        public abstract void SendToScreen(byte[] data, bool self);
+        public abstract Dictionary<ushort, Structures.ProficiencySpellStructure> Skills { get; set; }
+        public abstract int AttackRange { get;}
+        public abstract byte Stamina { get; set; }
+        public void FlashStep(ushort x, ushort y)
+        {
+            this.X = x;
+            this.Y = y;
+            SendToScreen(new Packet.DataPacket
+            {
+                Action = DataAction.NinjaStep,
+                Id = UID,
+                Data3Low = x,
+                Data3High = y,
+                Data2 = MapID,
+            }, true);
+        }        
+        public void AddEffect1(Core.Enum.Effect1 flag, int Time, bool expires = true)
+        {
+            try
+            {               
+                if (ActiveStat1.ContainsKey(flag))
+                    ActiveStat1.Remove(flag);
+                if (!ContainsFlag1(flag))
+                {
+                    AddFlag1(flag);
+                }
+                if (expires)
+                    ActiveStat1.Add(flag, new Stat1(flag, Time, expires));
+            }
+            catch { }
+        }
+        public void AddEffect2(Core.Enum.Effect2 flag, int Time, bool expires = true)
+        {
+            if (ActiveStat2.ContainsKey(flag))
+                ActiveStat2.Remove(flag);
+            if (!ContainsFlag2(flag))            
+                AddFlag2(flag);            
+            if (expires)
+                ActiveStat2.Add(flag, new Stat2(flag, Time, expires));  
+        }
+        public void AddFlag1(Core.Enum.Effect1 flag)
+        {
+            if (!ContainsFlag1(Core.Enum.Effect1.Dead) && !ContainsFlag1(Core.Enum.Effect1.Ghost))
+                StatusEffect1 |= (ulong)flag;
+        }
+        public bool ContainsFlag1(Core.Enum.Effect1 flag)
+        {
+            ulong aux = StatusEffect1;
+            aux &= ~(ulong)flag;
+            return !(aux == StatusEffect1);
+        }
+        public void RemoveFlag1(Core.Enum.Effect1 flag)
+        {
+            if (ActiveStat1.ContainsKey(flag))
+                ActiveStat1.Remove(flag);
+            if (ContainsFlag1(flag))
+            {
+                StatusEffect1 &= ~(ulong)flag;
+            }
+        }
+        public void AddFlag2(Core.Enum.Effect2 flag)
+        {
+            if (!ContainsFlag1(Core.Enum.Effect1.Dead) && !ContainsFlag1(Core.Enum.Effect1.Ghost))
+                StatusEffect2 |= (ulong)flag;
+        }
+        public bool ContainsFlag2(Core.Enum.Effect2 flag)
+        {
+            ulong aux = StatusEffect2;
+            aux &= ~(ulong)flag;
+            return !(aux == StatusEffect2);
+        }
+        public void RemoveFlag2(Core.Enum.Effect2 flag)
+        {
+            if (ActiveStat2.ContainsKey(flag))
+                ActiveStat2.Remove(flag);
+            if (ContainsFlag2(flag))            
+                StatusEffect2 &= ~(ulong)flag;            
+        }
+        public ulong _stateff1, _stateff2 = 0;
+        public ulong StatusEffect1
+        {
+            get { return _stateff1; }
+            set { _stateff1 = value; Packet.UpdatePacket update = Packet.UpdatePacket.Create(UID); update.AddUpdate(UpdateType.StatusEffect, _stateff1, _stateff2);SendToScreen(update, true); }
+        }
+        public ulong StatusEffect2
+        {
+            get { return _stateff2; }
+            set { _stateff2 = value; Packet.UpdatePacket update = Packet.UpdatePacket.Create(UID); update.AddUpdate(UpdateType.StatusEffect, _stateff1, _stateff2); SendToScreen(update, true); }
+        }
+        #region Stats
+        public abstract bool FinishedLogin { get; set; }
+        public void SetUpdate(UpdateType type, ulong data, SynchroType synchro)
+        {
+            if (!FinishedLogin)
+                return;
+            if(this is Player)
+                if (!(this as Player).Client.Connected)
+                {
+                    ((Player)this).Disconnect(FinishedLogin);
+                    return;
+                }
+            var packet = UpdatePacket.Create(UID);
+
+            switch (type)
+            {
+                case UpdateType.Mana:
+                    {
+                        data = (ulong)Math.Max(0, Math.Min(MaxMana, (int)data));
+                        if (!packet.AddUpdate(type, data))
+                            return;
+                        break;
+                    }
+                case UpdateType.HP:
+                    {
+                        data = (ulong)Math.Max(0, Math.Min(MaxHealth, (int)data));
+                        if (!packet.AddUpdate(type, data))
+                            return;
+                        break;
+                    }
+                case UpdateType.MaxHitpoints: data = (ulong)Math.Max(0, Math.Min(MaxHealth, (int)data));
+                    {
+                        if (!packet.AddUpdate(type, data))
+                            return;
+                        break;
+                    }
+                case UpdateType.MaxMana:
+                    {
+                        if (!packet.AddUpdate(type, data))
+                            return;
+                        break;
+                    }
+                case UpdateType.Money:
+                    {
+                        data = Math.Max(0, data);
+                        if (!packet.AddUpdate(type, data))
+                            return;
+                        break;
+                    }
+                case UpdateType.CP:
+                    {
+                        data = Math.Max(0, data);
+                        if (!packet.AddUpdate(type, data))
+                            return;
+                        break;
+                    }
+                case UpdateType.Agility:
+                    {
+                        data = Math.Max(0, data);
+                        if (!packet.AddUpdate(type, data))
+                            return;
+                        break;
+                    }
+                case UpdateType.Strength:
+                    {
+                        data = Math.Max(0, data);
+                        if (!packet.AddUpdate(type, data))
+                            return;
+                        break;
+                    }
+                case UpdateType.Mesh:
+                    {
+                        if (!packet.AddUpdate(type, data) || data < 1000)
+                            return;
+                        break;
+                    }
+                case UpdateType.StatusEffect:
+                    {
+                        if (!packet.AddUpdate(type, StatusEffect1, StatusEffect2))
+                            return;
+                        break;
+                    }
+                case UpdateType.Job:
+                    {
+                        if (!packet.AddUpdate(type, data))
+                            return;
+                        break;
+                    }
+                case UpdateType.Level:
+                    if (!packet.AddUpdate(type, data))
+                        return;
+                    break;
+                case UpdateType.Hair:
+                    {
+                        if (!packet.AddUpdate(type, data))
+                            return;
+                        break;
+                    }
+                case UpdateType.Experience:
+                    {
+                        if (!packet.AddUpdate(type, data))
+                            return;
+                        break;
+                    }
+                case UpdateType.PkPt:
+                    {
+                        if (!packet.AddUpdate(type, data))
+                            return;
+                        break;
+                    }
+                case UpdateType.XPPct:
+                    {
+                        if (!packet.AddUpdate(type, data))
+                            return;
+                        break;
+                    }
+                case UpdateType.Stamina:
+                    {
+                        if (!packet.AddUpdate(type, data))
+                            return;
+                        break;
+                    }
+            }
+
+            if (synchro != SynchroType.False)
+            {
+                switch (synchro)
+                {
+                    case SynchroType.True:
+                        {
+                            Send(packet);
+                            break;
+                        }
+                    case SynchroType.Broadcast:
+                        {
+                            SendToScreen(packet, true);
+                            break;
+                        }
+                }
+            }
+        }
+        #endregion
+
+        public int CriticalChance
+        {
+            get
+            {
+                var chance = CriticalStrike/100;
+                Structures.StatusInfo inf;
+                if(HasStatus(StatusType.TyrantAura))
+                if (QueryStatus(StatusType.TyrantAura).GetInfo(out inf))
+                    chance += inf.Power;
+                return chance;
+            }
+        }
+        public int SkillCriticalChance
+        {
+            get
+            {
+                var chance = SkillCStrike / 100;
+                Structures.StatusInfo inf;
+                if (HasStatus(StatusType.TyrantAura))
+                if (QueryStatus(StatusType.TyrantAura).GetInfo(out inf))
+                    chance += inf.Power;
+                return chance;
+            }
+        }
+        public int CriticalImmunityChance
+        {
+            get
+            {
+                var chance = Immunity / 100;
+                Structures.StatusInfo inf;
+                if (HasStatus(StatusType.FendAura))
+                if (QueryStatus(StatusType.FendAura).GetInfo(out inf))
+                    chance += inf.Power;
+                return chance;
+            }
+        }
+        public int SkillCriticalImmunityChance
+        {
+            get
+            {
+                var chance = Immunity / 100;
+                Structures.StatusInfo inf;
+                if (HasStatus(StatusType.FendAura))
+                if (QueryStatus(StatusType.FendAura).GetInfo(out inf))
+                    chance += inf.Power;
+                return chance;
+            }
+        }
+        #region Status
+
+        public const int ADJUST_SET = -30000,
+                         ADJUST_FULL = -32768,
+                         ADJUST_PERCENT = 30000;
+
+        public static int AdjustDataEx(int data, int adjust, int maxData = 0)
+        {
+            if (adjust >= ADJUST_PERCENT)
+                return Common.MulDiv(data, adjust - ADJUST_PERCENT, 100);
+
+            if (adjust <= ADJUST_SET)
+                return -1 * adjust + ADJUST_SET;
+
+            if (adjust == ADJUST_FULL)
+                return maxData;
+
+            return data + adjust;
+        }
+
+        protected ThreadSafeDictionary<StatusType, Structures.IStatus> _statusList = new ThreadSafeDictionary<StatusType, Structures.IStatus>();
+        public virtual ThreadSafeDictionary<StatusType, Structures.IStatus> StatusSet { get { return _statusList; } }
+
+        public virtual void SetStatus(StatusType status, bool synchro = true) { }
+        public virtual void RemoveStatus(StatusType status, bool synchro = true) { }
+
+        public virtual bool HasStatus(StatusType status) { return _statusList != null && _statusList.ContainsKey(status); }
+        public virtual Structures.IStatus QueryStatus(StatusType status) { return HasStatus(status) ? _statusList[status] : null; }
+
+        public static bool AttachStatus(Entity role, StatusType status, int power, int secs, int times = 0, Structures.StatusTickDelegate onTick = null, Structures.StatusExpiredDelegate onExpired = null)
+        {
+            var map = role.Map;
+            if (map == null) return false;
+
+            if (role.HasStatus(StatusType.TeamClean))
+            {
+                if (IsBadlyStatus(status))
+                {
+                    return false;
+                }
+            }
+
+            var oldStatus = role.QueryStatus(status);
+            if (oldStatus != null)
+            {
+                var changeData = false;
+                if (oldStatus.Power == power)
+                {
+                    changeData = true;
+                }
+                else
+                {
+                    var minPower = Math.Min(power, oldStatus.Power);
+                    var maxPower = Math.Max(power, oldStatus.Power);
+
+                    if (power <= ADJUST_SET)
+                    {
+                        changeData = true;
+                    }
+                    else
+                    {
+                        if (oldStatus.Power > ADJUST_SET)
+                        {
+                            if (minPower >= ADJUST_PERCENT || maxPower < ADJUST_PERCENT)
+                            {
+                                if (minPower >= ADJUST_PERCENT + 100 || minPower > 0 && maxPower < ADJUST_PERCENT)
+                                {
+                                    if (power > oldStatus.Power)
+                                        changeData = true;
+                                }
+                                else if (maxPower < 0 || minPower > ADJUST_PERCENT && maxPower < ADJUST_PERCENT + 100)
+                                {
+                                    if (power < oldStatus.Power)
+                                        changeData = true;
+                                }
+                            }
+                        }
+                    }
+                }
+
+                if (changeData)
+                {
+                    oldStatus.ChangeData(power, secs, times);
+                }
+
+                return true;
+            }
+
+            if (status >= StatusType.TeamBegin && status <= StatusType.TeamEnd)
+            {
+                for (var i = StatusType.TeamBegin; i <= StatusType.TeamEnd; i++)
+                {
+                    if (role.HasStatus(i)) role.StatusSet.Remove(i);
+                }
+            }
+
+            if (times > 0)
+            {
+                var newStatus = new Structures.StatusMore(role, status, power, secs, times, onTick, onExpired);
+                {
+                    role.StatusSet.Add(status, newStatus);
+                    role.SetStatus(status);
+                    return true;
+                }
+            }
+            else
+            {
+                var newStatus = new Structures.StatusOnce(role, status, power, secs, onExpired);
+                {
+                    role.StatusSet.Add(status, newStatus);
+                    role.SetStatus(status);
+                    return true;
+                }
+            }
+        }
+
+        public static bool DetachStatus(Entity role, StatusType status)
+        {
+            if (role == null) return false;
+
+            Structures.IStatus pStatus;
+            if ((pStatus = role.QueryStatus(status)) != null)
+            {
+                pStatus.Dispose();
+                role.StatusSet.Remove(pStatus.Id);
+                return true;
+            }
+
+            return false;
+        }
+
+        public static void DetachWellStatus(Entity role)
+        {
+            if (role == null) return;
+
+            foreach (var status in role.StatusSet.Values)
+            {
+                if (status != null && status.Id != StatusType.Crime)
+                {
+                    if (IsWellStatus(status.Id))
+                    {
+                        role.StatusSet.Remove(status.Id);
+                    }
+                }
+            }
+        }
+
+        public static void DetachBadlyStatus(Entity role)
+        {
+            if (role == null) return;
+
+            foreach (var status in role.StatusSet.Values)
+            {
+                if (status != null && status.Id != StatusType.Crime)
+                {
+                    if (IsBadlyStatus(status.Id))
+                    {
+                        role.StatusSet.Remove(status.Id);
+                    }
+                }
+            }
+        }
+
+        public static bool IsWellStatus(StatusType status)
+        {
+            switch (status)
+            {
+                case StatusType.Defense1:
+                case StatusType.Defense2:
+                case StatusType.Defense3:
+                case StatusType.Attack:
+                case StatusType.MagicDefense:
+                case StatusType.Reflect:
+                case StatusType.ReflectMagic:
+                case StatusType.MagicDamage:
+                case StatusType.AtkSpeed:
+                case StatusType.Lurker:
+                    {
+                        return true;
+                    }
+            }
+
+            return false;
+        }
+
+        public static bool IsBadlyStatus(StatusType status)
+        {
+            switch (status)
+            {
+                case StatusType.Poison:
+                case StatusType.Freeze:
+                case StatusType.Smoke:
+                case StatusType.Darkness:
+                case StatusType.Palsy:
+                case StatusType.GuildCrime:
+                    {
+                        return true;
+                    }
+            }
+
+            return false;
+        }
+
+        #endregion
+    }
+}

@@ -1,0 +1,1628 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text;
+using Albetros.Core.Enum;
+using Microsoft.Scripting;
+using Microsoft.Scripting.Hosting;
+using IronPython.Hosting;
+using System.Windows.Forms;
+using System.IO;
+using Albetros.Game.Packet;
+
+namespace Albetros.Game
+{
+    public partial class Handler
+    {
+        public static void Finish(Player user)
+        {
+            user.Send(new NpcReply
+            {
+                Data = 0,
+                TaskIndex = 255,
+                Action = DialogAction.Create,
+                Strings = new NetStringPacker()
+            });
+        }
+        public static ScriptEngine engine;
+
+        public static ScriptRuntime runtime;
+        public static void SetupNpc()
+        {
+            Dictionary<string, object> options = new Dictionary<string, object>();
+            options["LightweightScopes"] = true;
+            engine = Python.CreateEngine(options);
+            runtime = engine.Runtime;
+        }
+        public struct NpcTalk
+        {
+            public struct NpcOption
+            {
+                public string Text;
+                public byte Option;
+                public NpcOption(string text, byte option)
+                {
+                    Text = text;
+                    Option = option;
+                }
+            }
+            public Player receiver;
+            public List<string> MsgLines;
+            public List<NpcOption> Options;
+            public byte Face;
+
+            public NpcTalk(Player user, byte face = 0)
+            {
+                receiver = user;
+                MsgLines = new List<string>();
+                Options = new List<NpcOption>();
+                Face = face;
+            }
+            public bool AddTextLine(string text)
+            {
+                if (text.Length < 255)
+                { MsgLines.Add(text); return true; }
+                return false;
+            }
+            public bool AddOption(string text, byte option)
+            {
+                Options.Add(new NpcOption(text, option));
+                return true;
+            }
+            public void SendFinal()
+            {
+                foreach (string s in MsgLines)
+                    receiver.Send(NpcReply.Create(255, DialogAction.Text, s));
+                foreach (NpcOption option in Options)
+                    receiver.Send(NpcReply.Create(option.Option, DialogAction.Link, option.Text));
+                receiver.Send(NpcReply.Create(Face, DialogAction.Pic, ""));
+                Finish(receiver);
+            }
+        }
+        // Audited existing scripts, not a second NPC engine. Modified scripts must be requalified.
+        internal static string NativeRecipeScriptHash(uint npc)
+        {
+            switch (npc)
+            {
+                case 10: return "5C782E08FAD512F7CA25590C59036CBAB7C40EAEA17EDB7CD5C9AB3E1BC22C08";
+                case 45: return "E2FA8872995120C40DC9E8FC0FCA0EF0D707EAD61EA054ACE348F2AB21894094";
+                case 380: return "A521115C5A076ED8623717435D36861368C8245B4D621D649CD63C78B5A838C1";
+                case 950: return "1E52D8F08858FA0FC6D094BB0D1DC8C604B4E018068AC87B731923E7B303F004";
+                case 1152: return "307096D450580F9E1F6A01E42AD612858603AA5C9FF769C82FE5B865F069857C";
+                case 1338: return "2AF60D94F730FC18189138D4D5021661383D273BB7AA2971B77E4173B9EBBE6A";
+                case 1342: return "F31678A5A621FF6D5D02728FFDA88442C2D95FF655B8C7AEC71F211C56A0B207";
+                case 4293: return "4B18F7777E640BF6ACA9C3CD13C1AC89C8169721565FA48C7B13330014313AF5";
+                case 5050: return "F66453409642FD369FC7E3A8A4828AB9E1BB97EF3FCED09C251FE3E3E0C480C2";
+                case 5672: return "BA69588457532BB251935B23BEE24BEC0630111BE8D722AC93A4A91DE1890F1A";
+                case 6135: return "BA90621EDEFCD5B55DE70025E66FA4BD53DCF57698194813A524E9BB5A3E7A9B";
+                case 6297: return "4C6CA3C6393DB4B8F8D2E477B7E3E76F2A23E201ED5283A0A7A95DE057B2DF06";
+                case 6298: return "158FB28C5F2DD2837E7C3AB9F0A0AC1C2A84EF29610BED274098494EC74B5B2E";
+                case 6299: return "379CF7D7960AB2EB0075522597726B0BAA6F440EF23A3E3DBA58A96CC0BAE342";
+                case 6701: return "4D5EAE28610607FA8C8D88D3A4D5BA4A28D58E3C1997A304C4D93E36A52B0B30";
+                case 6702: return "E5BF3096EEAC6093B1EB6781893121C4FE2A46BF4D6C746A21B4A598226CDA7B";
+                case 7000: return "4BB755CD743646F7B342DAE4690658B1CDD775B98D5637FB7DDA930C0B2F6B4F";
+                case 8588: return "CA1148C9F2877DE4BF3BBADCD245A20BC8C9D1075B39ED9786D35655878A1DE9";
+                case 8589: return "B6574AF3391679DC3417D0DF8647B197E10DD331EF8DCD54CE06319DDFEFE1CC";
+                case 10054: return "D08B2FB007EF569E7E73FB08C2A07D9F57FAFF1B3AA06FCA0F4F36E87BE28FEB";
+                case 600075: return "F5EF68320E8DF0DC60190F8B6E8E690EACF25ECBE13589BCAC346C472E33BDE9";
+                case 31: return "565EF05F92EA15862B04A40C0D3B1FB8942D33F21D436FA69FD12A918FB81E0D";
+                case 390: return "B98ADC3DDDB0EA1553F71EF0660B27669CCEE8E99A70C0CB6B26729B8CF3CDEB";
+                case 5: return "2C52D1D129B4F552A4496D11DB854E2CD246B4CA189972D81FF5BE11009184FD";
+                case 10003: return "E282C2947251F245B0838E00F6A10FDE2ADDC7603F5D142B59219AA0183307AF";
+                case 10002: return "BDB1645270215EAE03F7F615BF5B2D67F39652BC6C67CF994F5075DD3AD5F6D7";
+                case 10000: return "D885236FE638C7EA16F7B3BFBBD0E93AE629121FC4E8315CFB18EA9EE73D0338";
+                case 10001: return "FFD3524657CB7A701B62B8A088F4CC25CC974BB0CDC6C9D28E0FDD60CE34E1FE";
+                case 10022: return "3457C5D1A34E1E69A13670DA7276186E2396A79AD152AC35E50A8A76074B5307";
+                case 400: return "97D31C9E27F5F2B70042A5A7BFA83F7581B114D67A234AC8DB822B256594F724";
+                case 4972: return "09048EDDDB8EE26E0DB6035699F34180AD6E1545C5BC8B504C77A86BBDD29AC0";
+                case 8314: return "227B2C8F93842930CFBBD1247D5E5D32ED0D327F03492B1946808E7708E4D877";
+                case 1000:
+                case 1002:
+                case 1003: return "87C4434C6D280D99BF91019CA28150BBAC6D12B7AD66691962DC0B2FD5FB88D6";
+                case 10021: return "29A990FB584406D1687263F6267085EC1123E3835893CBBEA8AE0AC0E95F5336";
+                case 10050: return "FCA63744B262AADFA183B213BF5ECB6C0A91D80B447215D8D127BDFEA10CB7ED";
+                case 10051: return "6E28FE346B9B6743F15867F86297B4BCEA30F1EAD7D62AD1BC7D11A6FE60F075";
+                case 10052: return "018EF876B91066483BF5077DC010E63F7DD873660EB24947A431D3FDD456CC17";
+                case 10053: return "57BEBE117DBF6CE6ED1662DA27D24315636B9D5D74430E02DDADD7BB98C70585";
+                case 10056: return "0DA71337D32721F8D424DE294ABC137266AB37E9F0EB72C9732C0775414591F5";
+                case 101607:
+                case 101619:
+                case 101621:
+                case 101623:
+                case 101625: return "8B0E0E0F59C5967FAC386E5D4F944D6BA4C8D830AF8186D2DAFD51C8DA1D3765";
+                case 101611: return "7A2F7FE7B5F155B824DC898DEC108826C7D97D0CB9F9BA133B1FEFA1D8F1AA27";
+                case 101613: return "A0195214FCB88D8BCAC2B04EFCCCCA2A9FCAACFFC91B50B9D35588FD7A94BE1A";
+                case 101615: return "BC39D4B56D23C569B9E677C593A531995A2A19E6FAE6D52CE6CA73680C94BECF";
+                case 101617: return "EDD1DEA18A254606A3E5468E6A599D0A11EF8C59246BC44EE427CB63786BD30B";
+                case 102063:
+                case 102105:
+                case 102113: return "15F12BF593C20D69DC748F0060192DFA301106E638BC153AD09A49281FCB80E4";
+                case 102091:
+                case 102093:
+                case 102097:
+                case 102109: return "490EE05B4AFD4CAEE4BA5D870DC89A6D2F9B4E51556042EDCF59471C1F0D0BE3";
+                case 42: return "6ADF65399772561AC5062015F7F4D23221C84BD2690F20C4CC6F6F6643ED9C68";
+                case 43: return "7AC689E32460F61A88A7AD4C880C9178DC9FC7F1066801BDEF0D89DDDF6C32F1";
+                case 1010: return "A10551B493AC00C00C030CD2230C621D1CB876AC05C09CB72D6FAF1A161AC79F";
+                case 5322: return "0D9DAF97D8DA809C1A7AB98D0AEEC64525B893637FA0FF3D31E095155043887A";
+                case 5600: return "443894F7297AE4555DADD3FDC18201CE08F357311A00E6AE6618B7A917D2239B";
+                case 10010: return "8023F592FAAC65E0F2636C21E34134F3754ECEA8F21B5226BA474B5B040AF9F2";
+                case 1339: return "1DA2B01BDC01C13E713FD69E16AB931DFE3914B96D38C146702E6294F691F367";
+                case 1340: return "874313CD89621A6C5F2B9CC19B5B3E9AD087D1A777DFE713C71F97236872CC68";
+                case 1341: return "3842E181B0829AB75AF1C1EE2691D11B25CD4D1CEEFF0831D951CDC563ED14FD";
+                case 2065: return "223FCEF9CAC96357C7678ADCE6913DEEF3475611158897E542E0DA1725AFA1B9";
+                case 2071: return "F77A8B2D25F4D8EAB9130851FF1C1D14CC26C5A331C69D89448453A3006CC1AC";
+                case 5004: return "D1BEB6124A3E34A103F3ACD92BAB1A11DD5D8AF4A1F3214FAD0726B5FFD63BF0";
+                default: return null;
+            }
+        }
+        internal static bool NativeRecipeScriptMatches(uint npc, byte[] script)
+        {
+            var expected = NativeRecipeScriptHash(npc);
+            if (expected == null || script == null || script.Length == 0 || script.Length > 65536) return false;
+            using (var sha = System.Security.Cryptography.SHA256.Create())
+                return String.Equals(expected, BitConverter.ToString(sha.ComputeHash(script)).Replace("-", ""), StringComparison.Ordinal);
+        }
+
+        internal static bool IsUnqualifiedTestResetNpc(uint npcID)
+        {
+            // No verified test-account/session/realm identity owner in this legacy path.
+            // Never allow an ordinary character to execute the destructive test reset.
+            return npcID==4610;
+        }
+
+        internal static bool IsUnqualifiedFlameLitNpc(uint npcID)
+        {
+            // Both client families share this reward chain. Do not reopen until the
+            // specific FlameLit eligibility and atomic exchange owner are qualified.
+            return npcID >= 4452 && npcID <= 4462;
+        }
+
+        internal static bool NativeTravelDenied(uint npc,uint option)
+        {
+            // Labyrinth charges advertised but absent from original writer; no invented debit.
+            // Guild winner, CTF waiting/popup and poker/VIP admission are not qualified.
+            // NPC950 has a script but no confirmed placement in the recovery snapshot.
+            return (npc==1152 && option==8) || (npc==950 && option==1) ||
+                (npc==6297 && (option==1 || option==2)) ||
+                ((npc==6298 || npc==6299) && option==2) ||
+                ((npc==6701 || npc==6702) && (option==1 || option==2)) ||
+                (npc==8588 && option==2) || npc==8589;
+        }
+        internal static bool NativeTravelReadOnly(uint npc,uint option)
+        {
+            if(npc==1152) return option<=5 || (option>=9 && option<=14);
+            if(npc==6297 || npc==950 || npc==6701 || npc==6702) return option==0;
+            if(npc==8588) return option==0 || option==1;
+            return Database.PaidNpcService.FreeTravelMenu(npc,option);
+        }
+
+        internal static bool UnqualifiedVoteNpc(uint npc)
+        {
+            return npc==123 && !Database.VoteSettlementQualified;
+        }
+        internal static bool NativeQuestMenu(uint npc,uint option)
+        {
+            return (npc==31 && option==0) || (npc==390 && (option==0 || option==1));
+        }
+        internal static bool NativeQuestHelperDenied(uint npc,uint option)
+        {
+            return npc==2005 || ((npc==31 || npc==390) && !NativeQuestMenu(npc,option));
+        }
+
+        public static void Npc(Player user, uint npcID, uint linkBack)
+        {
+            try
+            {
+                user.LastNPC = npcID;
+                if (IsUnqualifiedTestResetNpc(npcID))
+                {
+                    if (linkBack!=255)
+                    {
+                        var resetPage=new NpcTalk(user,2);
+                        resetPage.AddTextLine("The character reset test is not available.");
+                        resetPage.AddOption("Thanks",255); resetPage.SendFinal();
+                    }
+                    return;
+                }
+                if (IsUnqualifiedFlameLitNpc(npcID))
+                {
+                    // Existing FlameLit scripts lack approved event legitimacy and atomic reward settlement.
+                    user.Send(NpcReply.Create(255, DialogAction.Text, "This event is not currently available."));
+                    user.Send(NpcReply.Create(255, DialogAction.Link, "Thanks"));
+                    Finish(user);
+                    return;
+                }
+
+                if (UnqualifiedVoteNpc(npcID) ||
+                    (user.UsesNative5987Game && NativeQuestHelperDenied(npcID,linkBack)))
+                {
+                    if(linkBack!=255)
+                    {
+                        var unavailable=new NpcTalk(user,7);
+                        unavailable.AddTextLine("This service is not currently available.");
+                        unavailable.AddOption("Thanks",255);unavailable.SendFinal();
+                    }
+                    return;
+                }
+                string code = "";
+                string fileP = Application.StartupPath + @"\NPCs\" + npcID + ".npc";
+                if (user.Lang != Language.enUS && user.Lang != Language.xxx)
+                    fileP = Application.StartupPath + @"\NPCs\" + user.Lang + npcID.ToString() + ".npc";
+                // Prevent the old nontransactional grant from bypassing the durable native claim.
+                if (npcID == 10010 && !user.UsesNative5987Game && linkBack != 0) return;
+                if (user.UsesNative5987Game && NativeRecipeScriptHash(npcID) != null)
+                {
+                    byte[] script = File.Exists(fileP) && new FileInfo(fileP).Length <= 65536 ? File.ReadAllBytes(fileP) : null;
+                    if (!NativeRecipeScriptMatches(npcID, script))
+                    {
+                        var denied = new NpcTalk(user, 7);
+                        denied.AddTextLine("This exchange is not currently available.");
+                        denied.AddOption("Thanks", 255); denied.SendFinal(); return;
+                    }
+                    if(npcID==31 || npcID==390)
+                    {
+                        if(!NativeQuestMenu(npcID,linkBack))return;
+                        using(var questReader=new StreamReader(new MemoryStream(script)))code=questReader.ReadToEnd();
+                        goto RUNSCRIPT;
+                    }
+                    if(Database.PaidNpcService.IsFreeTravelNpc(npcID) || npcID==1152 || npcID==950 ||
+                        npcID==6297 || npcID==6701 || npcID==6702 || npcID==8588 || npcID==8589)
+                    {
+                        if(linkBack==255) return;
+                        bool denied=NativeTravelDenied(npcID,linkBack);
+                        if(denied || Database.PaidNpcService.FreeTravelOption(npcID,linkBack))
+                        {
+                            bool done=!denied && user.TryNativeFreeTravel(npcID,linkBack);
+                            if(!user.CanAcceptSessionInput() || done) return;
+                            var freePage=new NpcTalk(user,7);
+                            freePage.AddTextLine("This travel service is not currently available.");
+                            freePage.AddOption("Thanks",255); freePage.SendFinal(); return;
+                        }
+                        if(!NativeTravelReadOnly(npcID,linkBack)) return;
+                        using(var freeReader=new StreamReader(new MemoryStream(script))) code=freeReader.ReadToEnd();
+                        goto RUNSCRIPT;
+                    }
+                    if (npcID==5)
+                    {
+                        if (linkBack==255) return;
+                        if (linkBack==4)
+                        {
+                            bool done=user.TryNativeTutorialSwordReturn(npcID,linkBack);
+                            if (!user.CanAcceptSessionInput()) return;
+                            var swordPage=new NpcTalk(user,22);
+                            swordPage.AddTextLine(done ? "The sword has been returned." :
+                                "The sword could not be returned.");
+                            swordPage.AddOption("Thanks",255); swordPage.SendFinal(); return;
+                        }
+                        if (!Player.NativeTutorialSwordOption(user.Level,linkBack,user.HasItem(710837))) return;
+                        using (var tutorialReader=new StreamReader(new MemoryStream(script))) code=tutorialReader.ReadToEnd();
+                        goto RUNSCRIPT;
+                    }
+                    if(npcID==10003)
+                    {
+                        if(linkBack==255) return;
+                        if(linkBack==4 || linkBack==6)
+                        {
+                            var guildPage=new NpcTalk(user,7);
+                            guildPage.AddTextLine("Guild settlement is not currently available.");
+                            guildPage.AddOption("Thanks",255); guildPage.SendFinal(); return;
+                        }
+                        if(linkBack!=0 && linkBack!=3 && linkBack!=1 && linkBack!=2) return;
+                        using(var guildReader=new StreamReader(new MemoryStream(script))) code=guildReader.ReadToEnd();
+                        goto RUNSCRIPT;
+                    }
+                    if(npcID==10002)
+                    {
+                        if(linkBack==255) return;
+                        if(Database.ClassNpcChange.BarberStyle(linkBack)!=0)
+                        {
+                            bool done=user.TryNativeBarber(npcID,linkBack);
+                            if(!user.CanAcceptSessionInput()) return;
+                            if(!done)
+                            {
+                                var hairPage=new NpcTalk(user,111);
+                                hairPage.AddTextLine("The hairstyle could not be changed.");
+                                hairPage.AddOption("Thanks",255); hairPage.SendFinal(); return;
+                            }
+                            linkBack=0;
+                        }
+                        if(!Database.ClassNpcChange.BarberMenu(linkBack,user.Level)) return;
+                        using(var hairReader=new StreamReader(new MemoryStream(script))) code=hairReader.ReadToEnd();
+                        goto RUNSCRIPT;
+                    }
+                    if (Database.ClassNpcChange.IsClassNpc(npcID))
+                    {
+                        if (linkBack==255) return;
+                        if(npcID==10000 && linkBack==1 && user.Profession==101 && user.Level>=40)
+                        {
+                            var choice=new NpcTalk(user,6);
+                            choice.AddTextLine("Would you like to be Fire or Water Tao?");
+                            choice.AddOption("Water Tao",2); choice.AddOption("Fire Tao",3); choice.SendFinal(); return;
+                        }
+                        if (!Database.ClassNpcChange.ReadOnlyOption(npcID,linkBack,user.Profession,user.Level))
+                        {
+                            bool done=user.TryNativeClassNpcChange(npcID,linkBack);
+                            if (!user.CanAcceptSessionInput()) return;
+                            var page=new NpcTalk(user, npcID==10000?(byte)6:npcID==10001?(byte)8:(byte)10);
+                            page.AddTextLine(done?"Training completed.":"This training is unavailable. Check your class, level and learned skills.");
+                            if (done && npcID==10000 && user.Profession==101 && user.Level>=40)
+                            { page.AddOption("Water Tao",2); page.AddOption("Fire Tao",3); }
+                            page.AddOption("Thanks",255); page.SendFinal(); return;
+                        }
+                        // Exact script is read-only for these specific options and current class.
+                        // No mutating option falls through to the script.
+                        using (var reader=new StreamReader(new MemoryStream(script))) code=reader.ReadToEnd();
+                        goto RUNSCRIPT;
+                    }
+                    if (Player.IsNativeNovicePackOption(npcID, linkBack))
+                    {
+                        bool done = user.TryNativeNovicePackTravel(npcID, linkBack);
+                        if (!user.CanAcceptSessionInput() || done) return;
+                        var packPage = new NpcTalk(user, 6);
+                        packPage.AddTextLine("This novice pack is unavailable. Check your inventory or contact support.");
+                        packPage.AddOption("Thanks", 255);
+                        packPage.SendFinal(); return;
+                    }
+                    if (Player.IsNativeTokenTravelOption(npcID, linkBack))
+                    {
+                        bool done = user.TryNativeTokenTravel(npcID, linkBack);
+                        if (!user.CanAcceptSessionInput() || done) return;
+                        var travelPage = new NpcTalk(user, 6);
+                        travelPage.AddTextLine("Travel could not be completed. Check your token and destination.");
+                        travelPage.AddOption("Twin City, Please.", 2);
+                        travelPage.AddOption("Okay, I'll be back", 255);
+                        travelPage.SendFinal(); return;
+                    }
+                    if (Player.IsNativePaidNpcOption(npcID, linkBack))
+                    {
+                        bool done = user.TryNativePaidNpcService(npcID, linkBack);
+                        if (!user.CanAcceptSessionInput() || (done && npcID != 5600)) return;
+                        var servicePage = new NpcTalk(user, npcID == 5600 ? (byte)203 : (byte)20);
+                        servicePage.AddTextLine(done ? "Skill learned." : "This service could not be completed.");
+                        servicePage.AddOption("Thanks", 255); servicePage.SendFinal(); return;
+                    }
+                    if (Player.IsNativeNpcRecipeOption(npcID, linkBack))
+                    {
+                        bool done = user.TryNativeNpcRecipe(npcID, linkBack);
+                        if (!user.CanAcceptSessionInput()) return;
+                        var page = new NpcTalk(user, npcID == 2065 ? (byte)43 : (byte)7);
+                        page.AddTextLine(done ? (npcID == 2071 ? "Please enjoy your new CPs!" : "Exchange completed.") :
+                            "This exchange could not be completed. Check your materials and inventory.");
+                        page.AddOption("Thanks", 255); page.SendFinal(); return;
+                    }
+                    // Only the original non-mutating submenu branches may reach IronPython.
+                    if (linkBack != 0 && !(npcID == 5004 && linkBack == 1) &&
+                        !(npcID == 42 && (linkBack == 1 || linkBack == 2)) &&
+                        !(npcID == 43 && linkBack == 1) &&
+                        !((npcID == 101611 || npcID == 101613 || npcID == 101615 || npcID == 101617) && linkBack == 2) &&
+                        !(npcID == 5322 && linkBack >= 1 && linkBack <= 4)) return;
+                    // Execute only the exact verified bytes for the original read-only menu.
+                    using (var scriptReader = new StreamReader(new MemoryStream(script)))
+                        code = scriptReader.ReadToEnd();
+                    goto RUNSCRIPT;
+                }
+                if (!File.Exists(fileP))
+                    goto NOEXTERNALSCRIPT;
+                else
+                {
+                    string[] T = File.ReadAllLines(fileP);
+                    foreach (string I in T)
+                        code += I + "\r\n";
+                    goto RUNSCRIPT;
+                }
+            NOEXTERNALSCRIPT:
+                {
+                    /*fileP = Application.StartupPath + @"\NPCs\" + user.Lang + "_default.npc";
+                    if (File.Exists(fileP))
+                    {
+                        string[] T = File.ReadAllLines(fileP);
+                        foreach (string I in T)
+                            code += I + "\r\n";
+                        goto RUNSCRIPT;
+                    }*/
+                    switch (npcID)
+                    {   
+                        #region [7050] Market Upgrade(>120)
+                        case 7050:
+                            switch (linkBack)
+                            {
+                                case 0://welcome text
+                                    {
+                                        var npcPage = new NpcTalk(user, 28);
+                                        npcPage.AddTextLine("MagicArtisan is very trustworthy, he can always upgrade the level and the quality of your equipment without failure.");
+                                        npcPage.AddTextLine(" However, he is helpless in upgrading the high-level equipment.");
+                                        npcPage.AddTextLine(" I charge one DragonBall per upgrade. Please make sure you are willing to pay this price before continuing.");
+                                        npcPage.AddOption("Head Gear", 21);
+                                        npcPage.AddOption("Necklace", 22);
+                                        npcPage.AddOption("Armor", 23);
+                                        npcPage.AddOption("Main Weapon", 24);
+                                        npcPage.AddOption("Secondary Weapon", 25);
+                                        npcPage.AddOption("More Options", 1);
+                                            npcPage.SendFinal();
+                                            break;
+                                    }
+                                case 1://more options
+                                    {
+                                        var npcPage = new NpcTalk(user, 28);
+                                        npcPage.AddTextLine("MagicArtisan is very trustworthy, he can always upgrade the level and the quality of your equipment without failure.");
+                                        npcPage.AddTextLine(" However, he is helpless in upgrading the high-level equipment. I can do what he can`t do. What are you going to upgrade?");
+                                        npcPage.AddOption("Ring", 26);
+                                        npcPage.AddOption("Boots", 28);
+                                        npcPage.AddOption("Previous Options", 0);
+                                        npcPage.SendFinal();
+                                        break;
+                                    }
+                                case 21:
+                                case 22:
+                                case 23:
+                                case 24:
+                                case 25:
+                                case 26:
+                                case 28:
+                                    {
+                                        var npcPage = new NpcTalk(user, 28);
+                                        if (user.UsesNative5987Game)
+                                        {
+                                            npcPage.AddTextLine(user.TryNativeNpcUpgrade(npcID, linkBack) ?
+                                                "Your equipment has been upgraded." : "This upgrade could not be completed.");
+                                            npcPage.AddOption("Thanks", 255); npcPage.SendFinal(); break;
+                                        }
+                                        var pos = linkBack % 20;
+                                        var itm = user.Equipment.GetItemBySlot((ItemLocation)pos);
+                                        if (itm == null)
+                                        {
+                                            npcPage.AddTextLine("You do not have any item equipped in that slot! Please come back when you are ready to upgrade something.");
+                                            npcPage.AddOption("Sorry...", 255);
+                                            npcPage.SendFinal();
+                                            return;
+                                        }
+                                        if (!user.HasItem(1088000))
+                                        {
+                                            npcPage.AddTextLine("You do not have a DragonBall to give me! Please do not try to cheat me.");
+                                            npcPage.AddOption("Sorry...", 255);
+                                            npcPage.SendFinal();
+                                            return;
+                                        }
+
+                                        uint newID = itm.StaticID + 10;
+                                        int count = 0;
+                                        while (!Kernel.Itemtypes.ContainsKey(newID) && count < 10)
+                                        {
+                                            newID += 10;
+                                            count++;
+                                            if (Calculations.Items.TypeOfItem(newID) != Calculations.Items.TypeOfItem(itm.StaticID))
+                                                return;
+                                        }
+                                        if (!Kernel.Itemtypes.ContainsKey(newID) || Calculations.Items.TypeOfItem(newID) != Calculations.Items.TypeOfItem(itm.StaticID))
+                                        {
+                                            npcPage.AddTextLine("This item cannot be upgraded further!");
+                                            npcPage.AddOption("Oops!", 255);
+                                            npcPage.SendFinal();
+                                            return;
+                                        }
+                                        var newItm = Kernel.Itemtypes[newID];
+                                        if (newItm.Requirements.Level > user.Level)
+                                        {
+                                            npcPage.AddTextLine("You cannot upgrade items past your level!");
+                                            npcPage.AddOption("Oops!", 255);
+                                            npcPage.SendFinal();
+                                            return;
+                                        }
+                                        user.RemoveItem(1088000);
+                                        itm.ChangeItemtype(newItm.Id);
+                                        user.Equipment.SetSlot(itm, (ItemLocation)itm.Location);
+                                        user.Send(Packet.ItemInfoPacket.Create(itm, 3));
+                                        user.Recalculate();
+                                        break;
+                                    }
+                            }
+                            break;
+                        #endregion
+                        #region Reborn
+                        case 300500:
+                            switch (linkBack)
+                            {
+                                case 0:
+                                    {
+                                        var npcPage = new NpcTalk(user, 28);
+                                        npcPage.AddTextLine("Welcome traveler. Have you come to unlock my secrets? Only those who have reached the end of their life can begin anew.");
+                                        npcPage.AddTextLine(" If you are above level 120 I can help you reach the next stage.");
+                                        npcPage.AddOption("Tell me more!", 1);
+                                        npcPage.AddOption("I am unworthy...", 255);
+                                        npcPage.SendFinal();
+                                        break;
+                                    }
+                                case 1:
+                                    {
+                                        var npcPage = new NpcTalk(user, 28);
+                                        if (user.Level < 120)
+                                        {
+                                            npcPage.AddTextLine("Please return when you have trained more. You are unworthy to reborn.");
+                                            npcPage.AddOption("I'll return.", 255);
+                                            npcPage.SendFinal();
+                                        }
+                                        else if (user.Reborn > 0)
+                                        {
+                                            npcPage.AddTextLine("You are already on your second life! I cannot help you further.");
+                                            npcPage.AddOption("I apologize.", 255);
+                                            npcPage.SendFinal();
+                                        }
+                                        else
+                                        {
+                                            npcPage.AddTextLine("Reborn is not something to undertake lightly. You will be significantly weakened by the process and must fight your way back up to strength. You may even leave many of your skills behind");
+                                            npcPage.AddTextLine(" in your journey. Are you sure you wish to start this trial?");
+                                            npcPage.AddOption("I am ready", 2);
+                                            npcPage.AddOption("Not yet.", 255);
+                                            npcPage.SendFinal();
+                                        }
+                                        break;
+                                    }
+                                case 2:
+                                    {
+                                        var npcPage = new NpcTalk(user, 28);
+                                        npcPage.AddTextLine("In order to unlock your soul and transfer it into a new body, you must first obtain a celestial stone. I can help you create one by combining the powers of every known refined gem in our world.");
+                                        npcPage.AddTextLine(" By doing this we can break your soul loose and you can start again.");
+                                        npcPage.AddOption("I wish to be reborn", 3);
+                                        npcPage.AddOption("I need a Celestial Stone", 10);
+                                        npcPage.AddOption("I'm not ready.", 255);
+                                        npcPage.SendFinal();
+                                        break;
+                                    }
+                                case 3://Class choice
+                                    {
+                                        var npcPage = new NpcTalk(user, 28);
+                                        if (!user.HasItem(721259))
+                                        {
+                                            npcPage.AddTextLine("Please obtain a celestial stone before you ask me this again. If you wish I can help create one by combining one of each refined gem.");
+                                            npcPage.AddOption("I need a Celestial Stone", 255);
+                                            npcPage.AddOption("I'm not ready.", 255);
+                                            npcPage.SendFinal();
+                                        }
+                                        else//Has stone. Give options!
+                                        {
+                                            npcPage.AddTextLine("When reborning, we have the opportunity to undo some of our greatest mistakes.");
+                                            npcPage.AddTextLine(" If you wish, you can decide to start your new life as a different profession. What profession would you like? ");
+                                            npcPage.AddOption("Trojan", 255);
+                                            npcPage.AddOption("Warrior", 255);
+                                            npcPage.AddOption("Archer", 255);
+                                            npcPage.AddOption("Fire Taoist", 255);
+                                            npcPage.AddOption("More", 4);
+                                            npcPage.AddOption("I'm not ready.", 255);
+                                            npcPage.SendFinal();
+
+                                        }
+                                        break;
+                                    }
+                                case 4://Class choice continued
+                                    {
+                                        var npcPage = new NpcTalk(user, 28);
+                                        if (!user.HasItem(721259))
+                                        {
+                                            npcPage.AddTextLine("Please obtain a celestial stone before you ask me this again. If you wish I can help create one by combining one of each refined gem.");
+                                            npcPage.AddOption("I need a Celestial Stone", 255);
+                                            npcPage.AddOption("I'm not ready.", 255);
+                                            npcPage.SendFinal();
+                                        }
+                                        else//Has stone. Give options!
+                                        {
+                                            npcPage.AddTextLine("When reborning, we have the opportunity to undo some of our greatest mistakes.");
+                                            npcPage.AddTextLine(" If you wish, you can decide to start your new life as a different profession. What profession would you like? ");
+                                            npcPage.AddOption("Water Taoist", 255);
+                                            npcPage.AddOption("Ninja", 255);
+                                            npcPage.AddOption("Monk", 255);
+                                            npcPage.AddOption("Previous", 3);
+                                            npcPage.AddOption("I'm not ready.", 255);
+                                            npcPage.SendFinal();
+
+                                        }
+                                        break;
+                                    }
+                                case 10: //Make celestial stone
+                                    {
+                                        var npcPage = new NpcTalk(user, 28);                                        
+                                        if(user.Level < 120 || user.Reborn > 0)
+                                        {
+                                            npcPage.AddTextLine("You do not qualify for my help! Please do not try to trick me.");
+                                            npcPage.AddOption("I'm sorry.", 255);
+                                            npcPage.SendFinal();
+                                        }
+                                        else
+                                        {
+                                            if (user.UsesNative5987Game)
+                                            {
+                                                bool created = user.TryNativeCelestialStone();
+                                                npcPage.AddTextLine(created ? "The stone has now been created!" :
+                                                    "The stone could not be created. Check your gems.");
+                                                if (created) npcPage.AddOption("I wish to reborn!", 3);
+                                                npcPage.AddOption("Thank you.", 255); npcPage.SendFinal();
+                                            }
+                                            else if (user.HasItem(700002) &&
+                                                user.HasItem(700012) &&
+                                                user.HasItem(700022) &&
+                                                user.HasItem(700032) &&
+                                                user.HasItem(700042) &&
+                                                user.HasItem(700052) &&
+                                                user.HasItem(700062) &&
+                                                user.HasItem(700072))
+                                            {
+                                                user.RemoveItem(700002);
+                                                user.RemoveItem(700012);
+                                                user.RemoveItem(700022);
+                                                user.RemoveItem(700032);
+                                                user.RemoveItem(700042);
+                                                user.RemoveItem(700052);
+                                                user.RemoveItem(700062);
+                                                user.RemoveItem(700072);
+                                                user.AddItem(721259);
+                                                npcPage.AddTextLine("The stone has now been created!");
+                                                npcPage.AddOption("I wish to reborn!", 3);
+                                                npcPage.AddOption("Thank you.", 255);
+                                                npcPage.SendFinal();
+                                            }
+                                            else
+                                            {
+                                                npcPage.AddTextLine("You do not have the gems I require. Come back when you are prepared.");
+                                                npcPage.AddOption("I'm sorry.", 255);
+                                                npcPage.SendFinal();
+                                            }
+                                        }
+                                        break;
+                                    }
+                            }
+                            break;
+                        #endregion
+                        #region [10062]Market Upgrader (<120)
+                        case 10062:
+                            switch (linkBack)
+                            {
+                                case 0://welcome text
+                                    {
+                                        {
+                                            var npcPage = new NpcTalk(user, 6);
+                                            npcPage.AddTextLine("Hello! I can always succeed in upgrading item quality. But I`ll ask for a few more dragon balls than Artisan Wind. I can also upgrade item levels. How can I help you?");
+                                            npcPage.AddOption("Upgrade Quality", 3);
+                                            npcPage.AddOption("Upgrade Level", 1);
+                                            npcPage.SendFinal();
+                                            break;
+                                        }
+                                    }
+                                #region Upgrade Level Options
+                                case 1://Upgrade Level Options
+                                    {
+                                        var npcPage = new NpcTalk(user, 6);
+                                        npcPage.AddTextLine("What item type would you like to upgrade?");
+                                        npcPage.AddOption("Head Gear", 21);
+                                        npcPage.AddOption("Necklace", 22);
+                                        npcPage.AddOption("Armor", 23);
+                                        npcPage.AddOption("Main Weapon", 24);
+                                        npcPage.AddOption("Secondary Weapon", 25);
+                                        npcPage.AddOption("More Options", 2);
+                                        npcPage.SendFinal();
+                                        break;
+                                    }
+                                case 2://Upgrade Level Options (Continued)
+                                    {
+                                        var npcPage = new NpcTalk(user, 6);
+                                        npcPage.AddTextLine("What item type would you like to upgrade?");
+                                        npcPage.AddOption("Ring", 26);
+                                        npcPage.AddOption("Boots", 28);
+                                        npcPage.AddOption("Previous Options", 1);
+                                        npcPage.SendFinal();
+                                        break;
+                                    }
+                                #endregion
+                                #region Upgrade Quality Options
+                                case 3://Upgrade Quality Options
+                                    {
+                                        var npcPage = new NpcTalk(user, 6);
+                                        npcPage.AddTextLine("What item type would you like to upgrade?");
+                                        npcPage.AddOption("Head Gear", 31);
+                                        npcPage.AddOption("Necklace", 32);
+                                        npcPage.AddOption("Armor", 33);
+                                        npcPage.AddOption("Main Weapon", 34);
+                                        npcPage.AddOption("Secondary Weapon", 35);
+                                        npcPage.AddOption("More Options", 4);
+                                        npcPage.SendFinal();
+                                        break;
+                                    }
+                                case 4://Upgrade Quality Options (Continued)
+                                    {
+                                        var npcPage = new NpcTalk(user, 6);
+                                        npcPage.AddTextLine("What item type would you like to upgrade?");
+                                        npcPage.AddOption("Ring", 36);
+                                        npcPage.AddOption("Boots", 38);
+                                        npcPage.AddOption("Previous Options", 3);
+                                        npcPage.SendFinal();
+                                        break;
+                                    }
+                                #endregion
+                                #region DB Upgrade (ask for confirmation
+                                //Display cost for DB upgrade
+                                case 31:
+                                case 32:
+                                case 33:
+                                case 34:
+                                case 35:
+                                case 36:
+                                case 38:
+                                    {
+                                        var npcPage = new NpcTalk(user, 6);
+                                        var item = user.Equipment.GetItemBySlot((ItemLocation)(linkBack % 30));
+                                        if (item == null)
+                                        {
+                                            npcPage.AddTextLine("Nothing is equipped in your " + (ItemLocation)(linkBack % 30) + " position");
+                                            npcPage.AddOption("Sorry", 255);
+                                            npcPage.SendFinal();
+                                        }
+                                        else
+                                        {
+                                            npcPage.AddTextLine("This upgrade will cost " + Calculations.Items.DBCost(item.StaticID) + " DragonBalls. Is this ok?");
+                                            npcPage.AddOption("Yes!", (byte)((linkBack % 30) + 40));
+                                            npcPage.AddOption("No Thanks", 255);
+                                            npcPage.SendFinal();
+                                        }
+                                        break;
+                                    }
+                                #endregion
+                                #region Db Upgrade (accepted)
+                                case 41:
+                                case 42:
+                                case 43:
+                                case 44:
+                                case 45:
+                                case 46:
+                                case 48:
+                                    {
+                                        bool up = true;
+                                        var npcPage = new NpcTalk(user, 6);
+                                        if (user.UsesNative5987Game)
+                                        {
+                                            npcPage.AddTextLine(user.TryNativeNpcUpgrade(npcID, linkBack) ?
+                                                "Your equipment has been upgraded." : "This upgrade could not be completed.");
+                                            npcPage.AddOption("Thanks", 255); npcPage.SendFinal(); break;
+                                        }
+                                        var item = user.Equipment.GetItemBySlot((ItemLocation)(linkBack % 40));
+                                        if (item == null)
+                                        {
+                                            npcPage.AddTextLine("Nothing is equipped in your " + (ItemLocation)(linkBack % 40) + " position");
+                                            npcPage.AddOption("Sorry", 255);
+                                            npcPage.SendFinal();
+                                            up = false;
+                                        }
+                                        var cost = Calculations.Items.DBCost(item.StaticID);
+                                        if (!user.HasItem(1088000, cost))
+                                        {
+                                            npcPage.AddTextLine("Sorry you do not have " + cost + " DragonBalls to upgrade this item.");
+                                            npcPage.AddOption("Sorry", 255);
+                                            npcPage.SendFinal();
+                                            up = false;
+                                        }                                        
+                                        uint newID = item.StaticID;
+                                        if (newID % 10 < 5)
+                                            newID += 5 - newID % 10;
+                                        newID++;
+                                        if (!Kernel.Itemtypes.ContainsKey(newID))
+                                            up = false;
+                                        var uppedInfo = Kernel.Itemtypes[newID];
+                                        if (Calculations.Items.TypeOfItem(uppedInfo.Id) != Calculations.Items.TypeOfItem(item.StaticID))
+                                            up = false;
+                                        if (Calculations.Items.LevelOfItem(uppedInfo.Id) != Calculations.Items.LevelOfItem(item.StaticID))
+                                            up = false;
+                                        if (!up)
+                                        {
+                                            npcPage.AddTextLine("Sorry this item cannot be upgraded");
+                                            npcPage.AddOption("Thanks", 255);
+                                            npcPage.SendFinal();
+                                        }
+                                        else
+                                        {
+                                            item.ChangeItemtype(newID);
+                                            user.RemoveItem(1088000, cost);
+                                            user.Equipment.SetSlot(item, (ItemLocation)item.Location);
+                                            user.Send(Packet.ItemInfoPacket.Create(item, 3));
+                                            user.Recalculate();
+                                        }
+                                        break;
+                                    }
+                                #endregion
+                                #region Meteor Upgrade (ask for confirmation)
+                                //Display cost for METEOR upgrade
+                                case 21:
+                                case 22:
+                                case 23:
+                                case 24:
+                                case 25:
+                                case 26:
+                                case 28:
+                                    {
+                                        var npcPage = new NpcTalk(user, 6);
+                                        var item = user.Equipment.GetItemBySlot((ItemLocation)(linkBack % 20));
+                                        if (item == null)
+                                        {
+                                            npcPage.AddTextLine("Nothing is equipped in your " + (ItemLocation)(linkBack % 20) + " position");
+                                            npcPage.AddOption("Sorry", 255);
+                                            npcPage.SendFinal();
+                                        }
+                                        else
+                                        {
+                                            npcPage.AddTextLine("This upgrade will cost " + Calculations.Items.MetCost(item.StaticID) + " meteors. Is this ok?");
+                                            npcPage.AddOption("Yes!", (byte)((linkBack % 20) + 10));
+                                            npcPage.AddOption("No Thanks", 255);
+                                            npcPage.SendFinal();
+                                        }
+                                        break;
+                                    }
+                                #endregion
+                                #region Meteor Upgrade (accepted)
+                                case 11:
+                                case 12:
+                                case 13:
+                                case 14:
+                                case 15:
+                                case 16:
+                                case 18:
+                                    {
+                                        bool up = true;
+                                        var npcPage = new NpcTalk(user, 6);
+                                        if (user.UsesNative5987Game)
+                                        {
+                                            npcPage.AddTextLine(user.TryNativeNpcUpgrade(npcID, linkBack) ?
+                                                "Your equipment has been upgraded." : "This upgrade could not be completed.");
+                                            npcPage.AddOption("Thanks", 255); npcPage.SendFinal(); break;
+                                        }
+                                        var item = user.Equipment.GetItemBySlot((ItemLocation)(linkBack % 10));
+                                        if (item == null)
+                                        {
+                                            npcPage.AddTextLine("Nothing is equipped in your " + (ItemLocation)(linkBack % 10) +" position");
+                                            npcPage.AddOption("Sorry", 255);
+                                            npcPage.SendFinal();
+                                            up = false;
+                                        }
+                                        var cost = Calculations.Items.MetCost(item.StaticID);
+                                        if (!user.HasItem(1088001, cost))
+                                        {
+                                            npcPage.AddTextLine("Sorry you do not have " + cost + " meteors to upgrade this item.");
+                                            npcPage.AddOption("Sorry", 255);
+                                            npcPage.SendFinal();
+                                            up = false;
+                                        }
+                                        uint newID = item.StaticID + 10;
+                                        int count = 0;
+                                        while (!Kernel.Itemtypes.ContainsKey(newID) && count < 10)
+                                        {
+                                            newID += 10;
+                                            count++;
+                                            if (Calculations.Items.TypeOfItem(newID) != Calculations.Items.TypeOfItem(item.StaticID))
+                                                return;
+                                        }
+                                        if (!Kernel.Itemtypes.ContainsKey(newID))
+                                            up = false;
+                                        var uppedInfo = Kernel.Itemtypes[newID];
+                                        if (uppedInfo.Requirements.Level > user.Level || uppedInfo.Requirements.Level > 120)
+                                            up = false;                                        
+                                        if (Calculations.Items.TypeOfItem(uppedInfo.Id) != Calculations.Items.TypeOfItem(item.StaticID))
+                                            up = false;
+                                        if (!up)
+                                        {
+                                            npcPage.AddTextLine("Sorry this item cannot be upgraded");
+                                            npcPage.AddOption("Thanks", 255);
+                                            npcPage.SendFinal();
+                                        }
+                                        else
+                                        {
+                                            item.ChangeItemtype(newID);
+                                            user.RemoveItem(1088001, cost);
+                                            user.Equipment.SetSlot(item, (ItemLocation)item.Location);
+                                            user.Send(Packet.ItemInfoPacket.Create(item, 3));
+                                            user.Recalculate();
+                                        }
+                                        break;
+                                    }
+                                #endregion
+                            }
+                            break;
+                        #endregion
+                        #region [4452]FlameLit
+                        case 4452: // FlameLit
+                            switch (linkBack)
+                            {
+                                case 0:
+                                    {
+                                        var npcPage = new NpcTalk(user, 67);
+                                        npcPage.AddTextLine("You must have heard that the Olympic Games. I`ve been waiting for it for my entire life. There are 10 Flame Stones");
+                                        npcPage.AddTextLine(" that I would like you to light up...You will get some rewards, of course. It really makes sense to us, ah, at least to me.");
+                                        npcPage.AddOption("Rewards? Tell me more! Come on!", 1);
+                                        npcPage.AddOption("I have a rune. Gimme the reward!", 4);
+                                        npcPage.SendFinal();
+                                        break;
+                                    }
+                                case 1:
+                                    {
+                                        var npcPage = new NpcTalk(user, 67);
+                                        npcPage.AddTextLine("Ah, you seem very interested! Good. You are eligible to light up the flame! But,");
+                                        npcPage.AddTextLine("Make sure to come on Saturday's around 18:00");
+                                        npcPage.AddOption("Would you please give me more information?", 2);
+                                        npcPage.SendFinal();
+                                        break;
+                                    }
+                                case 2:
+                                    {
+                                        var npcPage = new NpcTalk(user, 67);
+                                        npcPage.AddTextLine("Yeah. I've prepared 10 Flame Stones in the Wind Plain and Guild Arena. When");
+                                        npcPage.AddTextLine("the time comes, I will give you a Jade Rune. You just take it to light up all the");
+                                        npcPage.AddTextLine("Flame Stones in sequence, you will only be able to light the last during the last 30mins");
+                                        npcPage.AddOption("Sure.", 3);
+                                        npcPage.SendFinal();
+                                        break;
+                                    }
+                                case 3:
+                                    {
+                                        if (DateTime.Now.DayOfWeek == DayOfWeek.Sunday && DateTime.Now.Hour <= 24 && DateTime.Now.Hour >= 22)
+                                        {
+                                            user.AddItem(729960);
+                                        }
+                                        else
+                                        {
+                                            var npcPage = new NpcTalk(user, 67);
+                                            npcPage.AddTextLine("Its not the right time for this event please come back Saturday");
+                                            npcPage.AddOption("Oh okay", 255);
+                                            npcPage.SendFinal();
+                                            break;
+                                        }
+                                        break;
+                                    }
+                                case 4:
+                                    {
+                                        if (user.Inventory.Count < 40)
+                                        {
+                                            if (user.HasItem(729970))
+                                            {
+                                                var npcPage = new NpcTalk(user, 67);
+                                                user.RemoveItem(729970);
+                                                npcPage.AddTextLine("Item has been added");
+                                                npcPage.AddOption("Ok, Sorry", 255);
+                                                npcPage.SendFinal();
+                                                break;
+                                            }
+                                            else
+                                            {
+                                                var npcPage = new NpcTalk(user, 67);
+                                                npcPage.AddTextLine("Item not found");
+                                                npcPage.AddOption("Ok, Sorry", 255);
+                                                npcPage.SendFinal();
+                                                break;
+                                            }
+                                        }
+                                        else
+                                        {
+                                            var npcPage = new NpcTalk(user, 67);
+                                            npcPage.AddTextLine("Your Inventory is full");
+                                            npcPage.AddOption("Oh, Sorry", 255);
+                                            npcPage.SendFinal();
+                                            break;
+                                        }
+                                    }
+                            }
+                            break;
+                        #endregion
+                        #region [4453 - 4462] FlameLit Stones
+                        case 4453:
+                            switch (linkBack)
+                            {
+                                case 0:
+                                    {
+                                        if (DateTime.Now.DayOfWeek == DayOfWeek.Sunday && DateTime.Now.Hour <= 24 && DateTime.Now.Hour >= 22)
+                                        {
+                                            if (user.HasItem(729960))
+                                            {
+                                                user.RemoveItem(729960);
+                                                user.AddItem(729961);
+                                                break;
+                                            }
+                                            else
+                                            {
+                                                var npcPage = new NpcTalk(user, 6);
+                                                npcPage.AddTextLine("Item not found");
+                                                npcPage.AddOption("Ok, Sorry", 255);
+                                                npcPage.SendFinal();
+                                                break;
+                                            }
+                                        }
+                                        break;
+                                    }
+                            }
+                            break;
+                        case 4454:
+                            switch (linkBack)
+                            {
+                                case 0:
+                                    {
+                                        if (DateTime.Now.DayOfWeek == DayOfWeek.Sunday && DateTime.Now.Hour <= 24 && DateTime.Now.Hour >= 22)
+                                        {
+                                            if (user.HasItem(729961))
+                                            {
+                                                user.RemoveItem(729961);
+                                                user.AddItem(729962);
+                                                break;
+                                            }
+                                            else
+                                            {
+                                                var npcPage = new NpcTalk(user, 6);
+                                                npcPage.AddTextLine("Item not found");
+                                                npcPage.AddOption("Ok, Sorry", 255);
+                                                npcPage.SendFinal();
+                                                break;
+                                            }
+                                        }
+                                        break;
+                                    }
+                            }
+                            break;
+                        case 4455:
+                            switch (linkBack)
+                            {
+                                case 0:
+                                    {
+                                        if (DateTime.Now.DayOfWeek == DayOfWeek.Sunday && DateTime.Now.Hour <= 24 && DateTime.Now.Hour >= 22)
+                                        {
+                                            if (user.HasItem(729962))
+                                            {
+                                                user.RemoveItem(729962);
+                                                user.AddItem(729963);
+                                                break;
+                                            }
+                                            else
+                                            {
+                                                var npcPage = new NpcTalk(user, 6);
+                                                npcPage.AddTextLine("Item not found");
+                                                npcPage.AddOption("Ok, Sorry", 255);
+                                                npcPage.SendFinal();
+                                                break;
+                                            }
+                                        }
+                                        break;
+                                    }
+                            }
+                            break;
+                        case 4456:
+                            switch (linkBack)
+                            {
+                                case 0:
+                                    {
+                                        if (DateTime.Now.DayOfWeek == DayOfWeek.Sunday && DateTime.Now.Hour <= 24 && DateTime.Now.Hour >= 22)
+                                        {
+                                            if (user.HasItem(729963))
+                                            {
+                                                user.RemoveItem(729963);
+                                                user.AddItem(729964);
+                                                break;
+                                            }
+                                            else
+                                            {
+                                                var npcPage = new NpcTalk(user, 6);
+                                                npcPage.AddTextLine("Item not found");
+                                                npcPage.AddOption("Ok, Sorry", 255);
+                                                npcPage.SendFinal();
+                                                break;
+                                            }
+                                        }
+                                        break;
+                                    }
+                            }
+                            break;
+                        case 4457:
+                            switch (linkBack)
+                            {
+                                case 0:
+                                    {
+                                        if (DateTime.Now.DayOfWeek == DayOfWeek.Sunday && DateTime.Now.Hour <= 24 && DateTime.Now.Hour >= 22)
+                                        {
+                                            if (user.HasItem(729964))
+                                            {
+                                                user.RemoveItem(729964);
+                                                user.AddItem(729965);
+                                                break;
+                                            }
+                                            else
+                                            {
+                                                var npcPage = new NpcTalk(user, 6);
+                                                npcPage.AddTextLine("Item not found");
+                                                npcPage.AddOption("Ok, Sorry", 255);
+                                                npcPage.SendFinal();
+                                                break;
+                                            }
+                                        }
+                                        break;
+                                    }
+                            }
+                            break;
+                        case 4458:
+                            switch (linkBack)
+                            {
+                                case 0:
+                                    {
+                                        if (DateTime.Now.DayOfWeek == DayOfWeek.Sunday && DateTime.Now.Hour <= 24 && DateTime.Now.Hour >= 22)
+                                        {
+                                            if (user.HasItem(729965))
+                                            {
+                                                user.RemoveItem(729965);
+                                                user.AddItem(729966);
+                                                break;
+                                            }
+                                            else
+                                            {
+                                                var npcPage = new NpcTalk(user, 6);
+                                                npcPage.AddTextLine("Item not found");
+                                                npcPage.AddOption("Ok, Sorry", 255);
+                                                npcPage.SendFinal();
+                                                break;
+                                            }
+                                        }
+                                        break;
+                                    }
+                            }
+                            break;
+                        case 4459:
+                            switch (linkBack)
+                            {
+                                case 0:
+                                    {
+                                        if (DateTime.Now.DayOfWeek == DayOfWeek.Sunday && DateTime.Now.Hour <= 24 && DateTime.Now.Hour >= 22)
+                                        {
+                                            if (user.HasItem(729966))
+                                            {
+                                                user.RemoveItem(729966);
+                                                user.AddItem(729967);
+                                                break;
+                                            }
+                                            else
+                                            {
+                                                var npcPage = new NpcTalk(user, 6);
+                                                npcPage.AddTextLine("Item not found");
+                                                npcPage.AddOption("Ok, Sorry", 255);
+                                                npcPage.SendFinal();
+                                                break;
+                                            }
+                                        }
+                                        break;
+                                    }
+                            }
+                            break;
+                        case 4460:
+                            switch (linkBack)
+                            {
+                                case 0:
+                                    {
+                                        if (DateTime.Now.DayOfWeek == DayOfWeek.Sunday && DateTime.Now.Hour <= 24 && DateTime.Now.Hour >= 22)
+                                        {
+                                            if (user.HasItem(729967))
+                                            {
+                                                user.RemoveItem(729967);
+                                                user.AddItem(729968);
+                                                break;
+                                            }
+                                            else
+                                            {
+                                                var npcPage = new NpcTalk(user, 6);
+                                                npcPage.AddTextLine("Item not found");
+                                                npcPage.AddOption("Ok, Sorry", 255);
+                                                npcPage.SendFinal();
+                                                break;
+                                            }
+                                        }
+                                        break;
+                                    }
+                            }
+                            break;
+                        case 4461:
+                            switch (linkBack)
+                            {
+                                case 0:
+                                    {
+                                        if (DateTime.Now.DayOfWeek == DayOfWeek.Sunday && DateTime.Now.Hour <= 24 && DateTime.Now.Hour >= 22)
+                                        {
+                                            if (user.HasItem(729968))
+                                            {
+                                                user.RemoveItem(729968);
+                                                user.AddItem(729969);
+                                                break;
+                                            }
+                                            else
+                                            {
+                                                var npcPage = new NpcTalk(user, 6);
+                                                npcPage.AddTextLine("Item not found");
+                                                npcPage.AddOption("Ok, Sorry", 255);
+                                                npcPage.SendFinal();
+                                                break;
+                                            }
+                                        }
+                                        break;
+                                    }
+                            }
+                            break;
+                        case 4462:
+                            switch (linkBack)
+                            {
+                                case 0:
+                                    {
+                                        if (DateTime.Now.DayOfWeek == DayOfWeek.Sunday && DateTime.Now.Hour <= 24 && DateTime.Now.Hour >= 22)
+                                        {
+                                            if (user.HasItem(729969))
+                                            {
+                                                user.AddItem(729970);
+                                                break;
+                                            }
+                                            else
+                                            {
+                                                var npcPage = new NpcTalk(user, 6);
+                                                npcPage.AddTextLine("Item not found");
+                                                npcPage.AddOption("Ok, Sorry", 255);
+                                                npcPage.SendFinal();
+                                                break;
+                                            }
+                                        }
+                                        break;
+                                    }
+                            }
+                            break;
+                        #endregion
+                        default:
+                            user.Send(NpcReply.Create(255, DialogAction.Text, "Npc ID: " + npcID + " does not yet have a script"));
+                            user.Send(NpcReply.Create(255, DialogAction.Link, "Thanks"));
+                            Finish(user);
+                            break;
+                    }
+                    return;
+                }
+            RUNSCRIPT:
+                {
+
+                    var scope = engine.CreateScope();
+                    scope.SetVariable("NPCID", new Func< uint>(delegate()
+                    {
+                        return npcID;
+                    })); scope.SetVariable("SetPreviousLocation", new Func<uint>(delegate()
+                    {
+                        if(user.UsesNative5987Game) return 0;
+                        user.PreviousX = user.X;
+                        user.PreviousY = user.Y;
+                        return 0;
+                    })); 
+                    scope.SetVariable("TalkPacket", new Func<ushort , string , int>(delegate(ushort type, string text)
+                    {
+                        user.Send(new Packet.TalkPacket((ChatType)type, text));
+                        return 0;
+                    }));
+                    scope.SetVariable("PreviousMap", new Func<int>(delegate()
+                    {
+                        if(Kernel.CQMAP.ContainsKey(user.PreviousMap))
+                        {
+                            var oldMap = Kernel.CQMAP[user.PreviousMap];
+                            if(!user.UsesNative5987Game) user.ChangeMap(oldMap.StartX, oldMap.StartY, user.PreviousMap);
+                        }
+                        return 0;
+                    })); 
+                scope.SetVariable("Voted", new Func<int>(delegate()
+                    {
+                        if(!Database.VoteSettlementQualified) return 0;
+                        Database.Voted(user);
+                        user.Send(new TalkPacket(ChatType.Center, "Thank you for voting!"));
+                        return 0;
+                    }));
+                    scope.SetVariable("ItemLevel", new Func<Structures.ItemInfo, ushort>(delegate(Structures.ItemInfo item)
+                    {
+                       
+                            return Calculations.Items.LevelOfItem(item.StaticID);
+                    }));
+                    scope.SetVariable("ItemQuality", new Func<Structures.ItemInfo, ushort>(delegate(Structures.ItemInfo item)
+                    {
+
+                        return Calculations.Items.QualityOfItem(item.StaticID);
+                    })); scope.SetVariable("ItemType", new Func<Structures.ItemInfo, ushort>(delegate(Structures.ItemInfo item)
+                    {
+
+                        return Calculations.Items.TypeOfItem(item.StaticID);
+                    })); 
+                    scope.SetVariable("PullEquipment", new Func<ushort, Structures.ItemInfo>(delegate(ushort location)
+                    {
+                        Structures.ItemInfo item = user.Equipment.GetItemBySlot((Core.Enum.ItemLocation)location);                        
+                        return item;
+                    }));
+                    scope.SetVariable("CanEnterCtf", new Func<bool>(delegate()
+                        {
+                            if (user.QualifierMatch != null)
+                                return false;
+                        return !user.UsesNative5987Game && Kernel.EventInProgress;                       
+                    }));
+                    scope.SetVariable("CurrentWinner", new Func<Structures.Guild>(delegate()
+                    {
+                        return GuildWar.CurrentWinner;
+                    }));
+                    scope.SetVariable("ToggleLeft", new Func<int>(delegate()
+                    {
+                        if (!user.UsesNative5987Game && GuildWar.CurrentWinner != null && user.Guild == GuildWar.CurrentWinner && user.GuildRank > GuildRank.TulipSupervisor)
+                            GuildWar.ToggleLeftGate();
+                         return 0;
+                    }));
+                    scope.SetVariable("ToggleRight", new Func<int>(delegate()
+                    {
+                        if (!user.UsesNative5987Game && GuildWar.CurrentWinner != null && user.Guild == GuildWar.CurrentWinner && user.GuildRank > GuildRank.TulipSupervisor)
+                            GuildWar.ToggleRightGate();
+                        return 0;
+                    }));
+                scope.SetVariable("UpgradeQuality", new Func<ushort, bool>(delegate(ushort location)
+                    {
+                        // External scripts may consume materials separately; never queue native equipment writes.
+                        if (user.UsesNative5987Game) return false;
+                        Structures.ItemInfo item = user.Equipment.GetItemBySlot((Core.Enum.ItemLocation)location);
+                        if (item == null)
+                            return false;
+                        uint newID = item.StaticID ;
+                        if (newID % 10 < 5)
+                            newID += 5 - newID % 10;
+                        newID++;
+                        if (!Kernel.Itemtypes.ContainsKey(newID))
+                            return false;
+                        if (Calculations.Items.TypeOfItem(newID) != Calculations.Items.TypeOfItem(item.StaticID))
+                            return false;
+                        if (Calculations.Items.LevelOfItem(newID) != Calculations.Items.LevelOfItem(item.StaticID))
+                            return false;
+                        if (Kernel.Itemtypes[newID].Requirements.Level > user.Level)
+                            return false;
+                        //check profs, and stats?
+                        Structures.ItemInfo newitem = item;
+                        newitem.StaticID = newID;
+                        newitem.ItemtypeData = Kernel.Itemtypes[newID];
+                        user.Equipment.SetSlot(newitem, (ItemLocation)location);
+                        Database.ModifyItem(newitem.StaticID, "ID", newitem.UniqueID);
+                        user.Send(Packet.ItemInfoPacket.Create(newitem, 3));
+                        user.Equipment.DisplayGears();
+                        return false;
+                    }));
+                    scope.SetVariable("UpgradeLevel", new Func<ushort, bool>(delegate(ushort location)
+                        {
+                            if (user.UsesNative5987Game) return false;
+                            Structures.ItemInfo item = user.Equipment.GetItemBySlot((Core.Enum.ItemLocation)location);
+                            if(item == null)
+                                return false;
+                            uint newID = item.StaticID + 10;
+                            if (!Kernel.Itemtypes.ContainsKey(newID))
+                                return false;
+                            if (Calculations.Items.TypeOfItem(newID) != Calculations.Items.TypeOfItem(item.StaticID))
+                                return false;
+                            if (Kernel.Itemtypes[newID].Requirements.Level > user.Level)
+                                return false;
+                            //check profs, and stats?
+                            Structures.ItemInfo newitem = item;
+                            newitem.StaticID = newID;
+                            newitem.ItemtypeData = Kernel.Itemtypes[newID];
+                             user.Equipment.SetSlot(newitem,  (ItemLocation)location);
+                            Database.ModifyItem(newitem.StaticID, "ID", newitem.UniqueID);
+                            user.Send(Packet.ItemInfoPacket.Create(newitem, 3));
+                             user.Equipment.DisplayGears();
+                            return false;
+                        }));
+                    scope.SetVariable("OpenUpgrade", new Func<uint, int>(delegate(uint subtype)
+                    {
+                        Packet.DataPacket pack = new Packet.DataPacket();
+                        pack.Action = Core.Enum.DataAction.OpenUpgrade;
+                        pack.Id = user.UID;
+                        pack.Data1 = subtype;
+                        pack.Data2Low = user.X;
+                        pack.Data2High = user.Y;
+                        user.Send(pack);
+                        return 0;
+                    }));
+                    scope.SetVariable("OpenWindow", new Func<uint, int>(delegate(uint subtype)
+                    {
+                        Packet.DataPacket pack = new Packet.DataPacket();
+                        pack.Action = Core.Enum.DataAction.OpenDialog;
+                        pack.Id = user.UID;
+                        pack.Data1 = subtype;
+                        pack.Data2Low = user.X;
+                        pack.Data2High = user.Y;
+                        user.Send(pack);
+                        return 0;
+                    }));
+                    scope.SetVariable("OpenShop", new Func<uint, int>(delegate(uint shopID)
+                    {
+                        Packet.DataPacket pack = new Packet.DataPacket();
+                        pack.Action = Core.Enum.DataAction.OpenUpgrade;
+                        pack.Id = user.UID;
+                        pack.Data1 = 32;
+                        pack.Data3Low = user.X;
+                        pack.Data3High = user.Y;
+                        pack.Timestamp = shopID;
+                        user.Send(pack);
+                        return 0;
+                    }));
+                scope.SetVariable("Text", new Func<string, int>(delegate(string text)
+                    {
+                        user.Send(NpcReply.Create(255, DialogAction.Text, text));
+                        return 0;
+                    }));
+                    scope.SetVariable("Link", new Func<string, byte, int>(delegate(string text, byte option)
+                    {
+                        user.Send(NpcReply.Create(option, DialogAction.Link, text));
+                        return 0;
+                    }));
+                    scope.SetVariable("Input", new Func<string, byte, int>(delegate(string text, byte option)
+                    {
+                        var rep = new NpcReply
+                        {
+                            Data =16,
+                            TaskIndex  = option,
+                            Action = DialogAction.Edit,
+                            Strings = new NetStringPacker(),
+                        };
+                        rep.Strings.AddString(text);
+                        user.Send(rep);
+                        //user.Send(NpcReply.Create(option, DialogAction.Edit, text));
+                        return 0;
+                    }));
+
+                    scope.SetVariable("Face", new Func<ushort, int>(delegate(ushort value)
+                    {
+                        user.Send(new NpcReply
+                        {
+                            Data = value,
+                            TaskIndex = 255,
+                            Action = DialogAction.Pic,
+                            Strings = new NetStringPacker()
+                        });
+                        return 0;
+                    }));
+                    scope.SetVariable("Finish", new Func<int>(delegate()
+                    {
+                        Finish(user);
+                        return 0;
+                    }));
+
+                    scope.SetVariable("Month", new Func<string>(delegate()
+                    {
+                        return DateTime.Now.Hour.ToString();
+                    }));
+                    scope.SetVariable("DayOfWeek", new Func<string>(delegate()
+                    {
+                        return DateTime.Now.DayOfWeek.ToString();
+                    }));
+                    scope.SetVariable("Date", new Func<string>(delegate()
+                    {
+                        return DateTime.Now.Day.ToString();
+                    }));
+
+                    scope.SetVariable("Hour", new Func<int>(delegate()
+                    {
+                        return DateTime.Now.Hour;
+                    }));
+
+                    scope.SetVariable("Minute", new Func<int>(delegate()
+                    {
+                        return DateTime.Now.Hour;
+                    }));
+
+                    scope.SetVariable("Second", new Func<int>(delegate()
+                    {
+                        return DateTime.Now.Hour;
+                    }));
+                  
+                    scope.SetVariable("Teleport", new Func<ushort, ushort, uint, int>(delegate(ushort x, ushort y, uint map)
+                        {
+                            if(!user.UsesNative5987Game) user.ChangeMap(x, y, map);
+                            return 0;
+                        }));
+                    scope.SetVariable("AddItemID", new Func<uint, bool>(delegate(uint id)
+                    {
+                        if(user.UsesNative5987Game) return false;
+                        return user.AddItem(id);
+                    }));
+                    scope.SetVariable("AddItem", new Func<uint, byte, byte, byte, byte, byte, bool>(delegate(uint id, byte plus, byte bless, byte enchant, byte gem1, byte gem2)
+                    {
+                        if(user.UsesNative5987Game) return false;
+                        return user.AddItem(id, plus, bless, enchant, gem1, gem2);
+                    }));
+                    scope.SetVariable("AddItemsID", new Func<uint, int, bool>(delegate(uint id, int amount)
+                    {
+                        if(user.UsesNative5987Game) return false;
+                        return user.AddItems(id, amount);
+                    }));
+                    scope.SetVariable("AddItems", new Func<uint, byte, byte, byte, byte, byte, int, bool>(delegate(uint id, byte plus, byte bless, byte enchant, byte gem1, byte gem2, int amount)
+                    {
+                        if(user.UsesNative5987Game) return false;
+                        return user.AddItems(id, amount, plus, bless, enchant, gem1, gem2);
+                    }));
+                    scope.SetVariable("HasItem", new Func<uint, bool>(delegate(uint itemid)
+                        {
+                            return user.HasItem(itemid);
+                        }));
+                    scope.SetVariable("HasItems", new Func<uint, int, bool>(delegate(uint itemid, int amount)
+                    {
+                        return user.HasItem(itemid, amount);
+                    }));
+                    scope.SetVariable("RemoveItems", new Func<uint, int, bool>(delegate(uint itemid, int amount)
+                    {
+                        if(user.UsesNative5987Game) return false;
+                        return user.RemoveItem(itemid, amount);
+                    }));
+                    scope.SetVariable("MarriageIcon", new Func<int>(delegate()
+                    {
+                        if(user.UsesNative5987Game) return 0;
+                        DataPacket pack = new DataPacket();
+                        pack.Id = user.UID;
+                        pack.Data1 = 1067;
+                        pack.Action = (DataAction)116;
+                        pack.Data3Low = user.X;
+                        pack.Data3High = user.Y;
+                        user.Send(pack);
+                        return 0;
+                    }));
+                    scope.SetVariable("GeneralData", new Func<uint, uint, int>(delegate(uint data1, uint action)
+                    {
+
+                        DataPacket pack = new DataPacket();
+                        pack.Id = user.UID;
+                        pack.Data1 = data1;
+                        pack.Action = (DataAction)action;
+                        pack.Data3Low = user.X;
+                        pack.Data3High = user.Y;
+                        return 0;
+                    }));
+                    scope.SetVariable("AddProf", new Func<ushort, ushort, uint, int>(delegate(ushort id, ushort level, uint exp)
+                    {
+                        if(user.UsesNative5987Game) return 0;
+                        user.AddProf(id, level, exp);
+                        return 0;
+                    }));
+                    scope.SetVariable("CreateGuild", new Func<string, int>(delegate(string name)
+                    {
+                        user.GuildAttribute.CreateGuild(name, 90, 1000000, 500000);
+                        return 0;
+                    }));
+                    scope.SetVariable("DisbandGuild", new Func<int>(delegate()
+                    {
+                        user.GuildAttribute.DisbandGuild();
+                        return 0;
+                    }));
+                    scope.SetVariable("RemoveProf", new Func<ushort, int>(delegate(ushort id)
+                    {
+                        if(user.UsesNative5987Game) return 0;
+                        user.RemoveProf(id);
+                        return 0;
+                    }));
+                    scope.SetVariable("AddSkill", new Func<ushort, ushort, uint, int>(delegate(ushort id, ushort level, uint exp)
+                    {
+                        if(user.UsesNative5987Game) return 0;
+                        user.AddSkill(id, level, exp);
+                        return 0;
+                    }));
+                    scope.SetVariable("RemoveSkill", new Func<ushort, int>(delegate(ushort id)
+                    {
+                        if(user.UsesNative5987Game) return 0;
+                        user.RemoveSkill(id);
+                        return 0;
+                    }));
+                    try
+                    {
+                        ScriptSource source = engine.CreateScriptSourceFromString(code);
+                        source.Execute(scope);
+                    }
+                    catch { }
+                    try
+                    {
+                        var Test = scope.GetVariable<Func<Player, uint, int>>("npc");
+                        Test(user, linkBack);
+                    }
+                    catch (Exception P)
+                    {
+                        Console.WriteLine(P.ToString());
+                        return;
+                    }                    
+                    return;
+                }
+            }
+            catch (Exception P) { Kernel.WriteLine(P); }
+        }
+    }
+}
+
