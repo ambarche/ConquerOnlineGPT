@@ -1,0 +1,12 @@
+--- a/Structures/GuildAttr.cs
++++ b/Structures/GuildAttr.cs
+@@ -153,6 +153,9 @@
+
+             public bool SetIdRank(uint guildId, GuildRank rank, bool synchro = true)
+             {
++                // Never dereference a departed member or assign a missing guild.
++                if (_data == null || guildId == 0 || GuildManager.GetGuild(guildId) == null)
++                    return false;
+                 _data.GuildId = guildId;
+                 _data.Rank = rank;
+                 SaveInfo();

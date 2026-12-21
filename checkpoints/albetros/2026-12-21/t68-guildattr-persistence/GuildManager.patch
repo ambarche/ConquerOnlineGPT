@@ -1,0 +1,18 @@
+--- a/Managers/GuildManager.cs
++++ b/Managers/GuildManager.cs
+@@ -149,9 +149,13 @@
+                 foreach (var user in UserManager.Select(p => p != null && p.GuildAttribute.GuildId == id))
+                 {
+                     if (targetId == 0)
+-                        user.GuildAttribute.LeaveGuild(false, false);
++                    {
++                        if (!user.GuildAttribute.LeaveGuild(true, false)) return false;
++                    }
+                     else
+-                        user.GuildAttribute.SetIdRank(targetId, GuildRank.Member, false);
++                    {
++                        if (!user.GuildAttribute.SetIdRank(targetId, GuildRank.Member, false)) return false;
++                    }
+                 }
+                 Structures.Guild removedGuild;
+                 _guilds.TryRemove(id, out removedGuild);
