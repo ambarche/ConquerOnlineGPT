@@ -299,5 +299,13 @@ foreach ($case in @(@('NEW_ROLE', 2101), @('ANSWER_OK', 2101), @('ANSWER_OK', 21
 }
 Check 'the character that the client asks for is read' ([Client1022]::Creation('Nikola', 1003, 10) -eq '0/Nikola/1003/10/10000042')
 
+# The class goes by the place in the list of the client; the names come from its own file.
+$place = $game.GetType('Albetros.Game.Packet.CreatePlayerPacket', $true).GetMethod('NativeClass', $all); $wrong = @()
+$classes = @{ 'Taoist' = 100; 'Trojan' = 10; 'Archer' = 40; 'Warrior' = 20; 'Ninja' = 50; 'Monk' = 60; 'Saint' = 60; 'Pirate' = 0; 'Dragon-Warrior' = 0 }
+$listed = @([IO.File]::ReadAllLines('D:\CQ GPT\ClientCandidates\5987-PEQualifiedStage-20261218\Client\ini\selectCharacter.ini') | Where-Object { $_ -match '^vocation\d+=' })
+foreach ($line in $listed) { $number, $name = $line.Trim() -split '='; $name = $name -replace '^(Male|Female) ', ''
+    if ($place.Invoke($null, [object[]]@([uint16]$number.Substring(8))) -ne $classes[$name]) { $wrong += $line } }
+Check "the 16 classes of the client ($wrong)" ($listed.Count -eq 16 -and -not $wrong -and $place.Invoke($null, [object[]]@([uint16]65535)) -eq 0)
+
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

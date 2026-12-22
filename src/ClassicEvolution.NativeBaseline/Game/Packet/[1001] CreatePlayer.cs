@@ -91,6 +91,14 @@ namespace Albetros.Game.Packet
             }
         }
 
+        // The 5987 client sends the place in its own list, a male and a female one for each class
+        // (ini\selectCharacter.ini: vocation0 Male Taoist to vocation15 Dragon-Warrior). 0: not on this server.
+        public static ushort NativeClass(ushort place)
+        {
+            ushort[] classes = { 100, 10, 40, 20, 50, 60 }; // Taoist, Trojan, Archer, Warrior, Ninja, Monk
+            return place / 2 < classes.Length ? classes[place / 2] : (ushort)0;
+        }
+
         public static implicit operator CreatePlayerPacket(byte* ptr)
         {
             var packet = new CreatePlayerPacket();

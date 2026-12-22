@@ -110,4 +110,4 @@ Same as the original: 1110, 1026, 1130, 10005 (32-byte frame).
 
 ## 1004 text and 1001 creation (F19, 2026-12-23)
 - 1004 to the client, all channels: tick u32 at 4, colour u32 at 8, type u16 at 12 (read at 0x79D84C, 2101 compared at 0x79D8F4), hour*100+minute u32 at 16, string list at 28: speaker, hearer, emotion, words, two empty, extra; then 3 zero bytes.
-- 1001 from the client (0x78BA49): length 124; u32 at 4 = 0 create, 1 back; name at 24 (16 bytes), body u16 at 72, class u16 at 74, account u32 at 76, network address text at 80. The server accepts no Pirate (70).
+- 1001 from the client (0x78BA49): length 124; u32 at 4 = 0 create, 1 back; name at 24 (16 bytes), body u16 at 72, class u16 at 74, account u32 at 76, network address text at 80. The class is the place in ini\selectCharacter.ini: 0-1 Taoist, 2-3 Trojan, 4-5 Archer, 6-7 Warrior, 8-9 Ninja, 10-11 Monk, 12-13 Pirate, 14-15 Dragon-Warrior (even male, odd female); the last two do not exist on the server.

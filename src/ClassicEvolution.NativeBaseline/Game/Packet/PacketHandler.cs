@@ -746,7 +746,9 @@ namespace Albetros.Game
                                             {
                                                 if (!CanReadCreationFrame(packet)) return;
                                                 CreatePlayerPacket msg = ptr;
-                                                Console.WriteLine("CHARACTER_CREATION_REQUEST model={0} job={1}", msg.Model, msg.Job);
+                                                ushort asked = msg.Job;
+                                                if (user.UsesNative5987Game) msg.Job = CreatePlayerPacket.NativeClass(asked);
+                                                Console.WriteLine("CHARACTER_CREATION_REQUEST model={0} job={1} class={2}", msg.Model, asked, msg.Job);
                                                 string requestedName = msg.FirstName;
                                                 if (!Kernel.ValidChars.IsMatch(requestedName) || requestedName.Length < 3 || requestedName.Length >= 16) 
                                                 {
@@ -762,7 +764,7 @@ namespace Albetros.Game
 
                                                 if (!(msg.Job == 10 || msg.Job == 20 || msg.Job == 40 || msg.Job == 50 || msg.Job == 60 || msg.Job == 100))
                                                 {
-                                                    user.SendPopupMsg("Invalid job!");
+                                                    user.SendPopupMsg(user.UsesNative5987Game ? "This server has no Pirate and no Dragon-Warrior." : "Invalid job!");
                                                     break;
                                                 }
 

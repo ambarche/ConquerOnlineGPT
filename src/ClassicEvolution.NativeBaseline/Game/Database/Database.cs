@@ -2557,6 +2557,7 @@ namespace Albetros.Game
                 using(var connection=OpenGroundConnection())
                 {
                     var result=ExecuteCharacterCreation(connection,player,coat,()=>player.CanAcceptSessionInput() && !player.FinishedLogin);
+                    Console.WriteLine("CHARACTER_CREATION_RESULT "+result);
                     if(result==ItemMoveResult.Indeterminate)player.Client.Close();
                     return result==ItemMoveResult.Committed;
                 }
