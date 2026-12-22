@@ -7,7 +7,7 @@ This file supersedes every earlier directive and chat message. Codex and Gemini 
 - Park OpenConquer.Client / 5517 / G at OpenConquerClient-Evaluation-cd02479\WORLD-INTEGRATION-5517; preserve all work.
 - All code work lands in this repository: edit the one cumulative tree src/ClassicEvolution.NativeBaseline (Game, Login, Launcher). Source folders outside the repo are read-only references; isolated client/runtime stages stay where STATUS names them, never in Git.
 ## Team: Codex + Claude + Gemini (Frenemy 2)
-- One tree (D:\CQ GPT\ConquerOnlineGPT-CP03, branch main), one QUEUE, one driver. The driver is the app the owner typed in. Only the driver applies jobs, builds, updates STATUS/backlog/coverage, commits and pushes. Never two drivers at once.
+- One tree (D:\CQ GPT\ConquerOnlineGPT-CP03, branch main), one QUEUE, one driver. The driver is the app the owner typed in. Only the driver applies jobs, builds, updates STATUS/backlog/coverage, commits and pushes to main. Never two drivers at once.
 - Default seats: Codex writes C#; Claude does design, cross-file integration, hard bugs and diff review; Gemini gives the independent second reading: it compares and reviews exact files it is handed. Any agent reports provenance to the driver, who records it. The driver does its own seat itself and asks the others through the Frenemy tools: ask_codex, ask_claude, ask_agy (read-only) and ask_codex_write, ask_claude_write, ask_agy_write.
 - Start. "prodolzi", "продолжи", "continue" or a message with no task means: git status, git pull --ff-only, crew_job_status. Uncommitted changes or open jobs are the previous driver's unfinished unit: finish it first, never discard it. Then take the first open QUEUE unit and keep going unit after unit.
 - Each unit: (1) ask one other agent, read-only, how the original behaves, with file and line; for a design choice ask both and settle it before editing. (2) Write it yourself or give it to one agent; parallel units only with disjoint files. (3) An agent that did not write the change reviews it against the original. (4) Driver applies, runs scripts\Build-ClassicEvolutionBaseline.ps1 plus the unit's check, fixes what fails, commits and pushes.
@@ -22,7 +22,7 @@ This file supersedes every earlier directive and chat message. Codex and Gemini 
 - Sessions without access to the owner's PC (claude.ai, ChatGPT or Gemini on the web) push a branch team/<agent>-<topic> and open a PR; the driver merges it. They never push main.
 - Before stopping: no open jobs, finished work pushed, exact resume point in STATUS, so any of the three can continue.
 ## Reuse and compatibility
-- All local D:\CQ GPT sources are references: zf5517, Native5987, OpenConquer, Redux5065, CandyConquer, CQFirstTest/5165, ClientCandidates and every client.
+- All local D:\CQ GPT sources outside this repo are references: zf5517, Native5987, OpenConquer, Redux5065, CandyConquer, CQFirstTest/5165, ClientCandidates and every client.
 - Albetros handler is base; compare original formulas, rules, state transitions and packet fields. Original-correct behavior wins. Copy/adapt finished work; record provenance in docs/inventory/COVERAGE.csv (grep only).
 - Copy client data only if needed and verified version-compatible with NewGeneration; otherwise port values/logic server-side. No blind version mixing, no edits to originals.
 - No guessed packets, offsets, contracts or formulas; mark UNVERIFIED.
@@ -41,8 +41,8 @@ This file supersedes every earlier directive and chat message. Codex and Gemini 
 6. Fix monster damage, kill/respawn, chat reply, keyboard input, away and partial teleport as whole subsystems; then backlog packages.
 ## Work loop and quota
 - Inspect current local source and Git state, not historical assumptions. Batch Desktop Commander commands; no repeat checks or unnecessary Sandbox/UI automation.
-- Execute ordered units scoped to under 10 minutes, each with a one-line DONE criterion. Finish DONE, BLOCKED or UNVERIFIED, update STATUS/backlog/coverage as applicable, commit and push, then continue. Refill to at most 15 from backlog P2-P15. If interrupted, record exact resume point in STATUS. Unit DONE does not imply package DONE.
-- DONE only with recorded passing check against Albetros and original behavior; everything else UNVERIFIED. Package 16 N/A; package 18 only after parity and owner approval.
+- Execute ordered units (parallel only with disjoint files) scoped to under 10 minutes, each with a one-line DONE criterion. Finish DONE, BLOCKED or UNVERIFIED, update STATUS/backlog/coverage as applicable, commit and push, then continue. Refill to at most 15 from backlog P2-P15. If interrupted, record exact resume point in STATUS. Unit DONE does not imply package DONE.
+- DONE only with a recorded passing check against Albetros and original behavior plus a review by another agent; review=pending and everything else is UNVERIFIED unless BLOCKED. Package 16 N/A; package 18 only after parity and owner approval.
 - Preserve evidence and prior work. On quota/context limit save QUEUE and full compact status before reporting. Report only three DONE packages, real project-wide blocker, quota/context limit or milestone.
 ## Final gate
 - Once after packages: full build zero errors/warnings, all package regressions, restart persistence, launcher integrity/hashes, owner QA <=15 items. Live promotion owner-only.
