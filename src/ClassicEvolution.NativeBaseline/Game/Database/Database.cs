@@ -1458,9 +1458,13 @@ namespace Albetros.Game
         }
 
         internal static ItemMoveResult ExecuteCurrencyTransaction(System.Data.IDbConnection connection,
-            uint owner, uint oldMoney, uint oldCp, uint money, uint cp, Func<bool> owns, PaidNpcService service = null, ClassNpcChange classChange = null)
+            uint owner, uint oldMoney, uint oldCp, uint money, uint cp, Func<bool> owns, PaidNpcService service = null, ClassNpcChange classChange = null,
+            uint? oldSaved = null, uint saved = 0)
         {
             if (connection == null || owner == 0 || owns == null || !owns() ||
+                // Bag and warehouse together must hold exactly the same silver as before.
+                (oldSaved.HasValue && (service != null || classChange != null || cp != oldCp || saved > int.MaxValue ||
+                 (ulong)oldMoney + oldSaved.Value != (ulong)money + saved)) ||
                 !ValidNativeCurrency(oldMoney, oldCp) || !ValidNativeCurrency(money, cp) ||
                 (classChange != null && (service != null || money != oldMoney || cp != oldCp)) ||
                 (service != null && (!service.Valid || !service.CanAfford(oldMoney) ||
@@ -1489,6 +1493,13 @@ namespace Albetros.Game
                     WriteCurrencySnapshot(c, change);
                     if (service != null) WritePaidNpcService(c, owner, service);
                     if (classChange != null) WriteClassNpcChange(c,owner,classChange);
+                    if (oldSaved.HasValue)
+                    {
+                        BindItemParameter(c, "@oldSaved", oldSaved.Value);
+                        BindItemParameter(c, "@saved", saved);
+                        c.CommandText = "UPDATE Characters SET WhMoney=@saved WHERE UID=@owner AND WhMoney=@oldSaved";
+                        if (c.ExecuteNonQuery() != 1) throw new InvalidOperationException("Warehouse money conflict");
+                    }
                 }
                 if (!owns()) throw new InvalidOperationException("Currency owner changed before commit");
                 committing = true;

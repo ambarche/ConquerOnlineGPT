@@ -8,7 +8,7 @@ function Check([string]$name, [bool]$ok) { $script:count++; if (-not $ok) { $scr
 
 # The frame exactly as constructor 0x75A011 in Conquer.exe writes it.
 function Frame([uint32]$id, [uint32]$data1, [uint16]$action, [uint32]$data2 = 0) {
-    $f = New-Object byte[] 100
+    [byte[]]$f = New-Object byte[] 100
     [BitConverter]::GetBytes([uint16]92).CopyTo($f, 0); [BitConverter]::GetBytes([uint16]1009).CopyTo($f, 2)
     [BitConverter]::GetBytes([uint32]123456).CopyTo($f, 4); [BitConverter]::GetBytes($id).CopyTo($f, 8)
     [BitConverter]::GetBytes($data1).CopyTo($f, 12); [BitConverter]::GetBytes($action).CopyTo($f, 16)
@@ -75,6 +75,24 @@ Check 'more items than free places are refused' ((Price $cost @([uint32]1, [uint
 Check 'a price that overflows is refused' ((Price $cost @([uint32]4294967295, [uint32]2, 0)) -eq 'refused')
 Check 'a half worn item sells for half of a third' ((Price $sale @([uint32]0, [uint32]1000, [uint32]300, [uint16]50, [uint16]100)) -eq '50')
 Check 'a sale above the money limit is refused' ((Price $sale @([uint32]999, [uint32]1000, [uint32]300, [uint16]100, [uint16]100)) -eq 'refused')
+
+# Warehouse: silver only moves between bag and warehouse, items only through the decoded request.
+$move = $playerType.GetMethod('TryMoveMoney', $all)
+function Silver([uint32]$money, [uint32]$stored, [uint32]$amount, [bool]$deposit) {
+    $a = [object[]]@($money, $stored, $amount, $deposit, $null, $null)
+    if ($move.Invoke($null, $a)) { "$($a[4])/$($a[5])" } else { 'refused' }
+}
+Check 'saving silver moves it' ((Silver 1000 50 400 $true) -eq '600/450')
+Check 'withdrawing silver moves it back' ((Silver 600 450 450 $false) -eq '1050/0')
+Check 'more silver than there is cannot be moved' ((Silver 1000 50 1001 $true) -eq 'refused' -and (Silver 1000 50 51 $false) -eq 'refused')
+Check 'zero silver and an overflow are refused' ((Silver 1000 50 0 $true) -eq 'refused' -and (Silver 10 2147483647 10 $true) -eq 'refused' -and (Silver 4000000000 100 100 $false) -eq 'refused')
+$store = $game.GetType('Albetros.Game.Packet.Items.Warehouse', $true).GetMethod('TryDecodeNativeMove', $all)
+[byte[]]$f = New-Object byte[] 88; $f[0] = 80; [BitConverter]::GetBytes([uint16]1102).CopyTo($f, 2); [BitConverter]::GetBytes([uint32]8).CopyTo($f, 4)
+$f[8] = 1; $f[9] = 10; [BitConverter]::GetBytes([uint32]7001).CopyTo($f, 16)
+$a = [object[]]@($f, $null, $null, $null)
+Check 'put in reads npc and item' ($store.Invoke($null, $a) -and $a[1] -eq 8 -and $a[2] -eq 7001 -and $a[3])
+$f[8] = 2; Check 'take out is told apart from put in' ($store.Invoke($null, $a) -and -not $a[3])
+$f[8] = 3; Check 'an unknown warehouse action is refused' (-not $store.Invoke($null, $a))
 
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

@@ -263,8 +263,7 @@ namespace Albetros.Game
                 user.LastNPC == npc && NativeNpcNearby(nativeDialogNpc);
         }
 
-        // Candidate dispatcher now includes the static-qualified mutation replies.
-        // Admission still waits for remaining legacy item SQL writer migration.
+        // Put in or take out one item, at the opened nearby warehouse only.
         internal Database.ItemMoveResult DispatchNativeWarehouseMutation(byte[] frame)
         {
             uint npc, uid;
@@ -365,6 +364,8 @@ namespace Albetros.Game
             switch (request.Action)
             {
                 case ItemAction.QueryMoneySaved: HandleNativeWarehouseMoneyQuery(frame); return;
+                case ItemAction.SaveMoney: MoveNativeWarehouseMoney(request, true); return;
+                case ItemAction.DrawMoney: MoveNativeWarehouseMoney(request, false); return;
                 case ItemAction.Unequip: UnequipItem(request); return;
                 case ItemAction.Use: UseOrEquipItem(request); return;
                 case ItemAction.Buy: if (user.Alive) Handler.BuyFromShop(request, user); return;
@@ -372,6 +373,13 @@ namespace Albetros.Game
                 case ItemAction.Repair: user.TryNativeRepair(request.Id); return;
             }
             user.TraceHandshake("native_item_unsupported", (int)request.Action, frame.Length);
+        }
+
+        private void MoveNativeWarehouseMoney(ItemPacket request, bool deposit)
+        {
+            lock (nativeNpcGate)
+                if (NativeWarehouseAuthorized(request.Id)) user.TryNativeWarehouseMoney(request.Data1, deposit);
+            if (!user.CanAcceptSessionInput()) user.Disconnect(false);
         }
 
         private bool NativeNpcNearby(Npc npc)
@@ -2016,7 +2024,12 @@ namespace Albetros.Game
 
                         case 1102:
                             {
-                                if (user.UsesNative5987Game) { HandleNativeWarehouseView(packet); break; }
+                                if (user.UsesNative5987Game)
+                                {
+                                    if (packet.Length > 8 && packet[8] != Packet.Items.Warehouse.DisplayWH) DispatchNativeWarehouseMutation(packet);
+                                    else HandleNativeWarehouseView(packet);
+                                    break;
+                                }
                                 Packet.Items.Warehouse pack = ptr;
                                 switch (pack.Action)
                                 {

@@ -373,29 +373,51 @@ namespace Albetros.Game
         }
 
         // persistenceGate protects calculation, commit and publication.
-        private Database.ItemMoveResult CommitNativeCurrency(uint money, uint cp, Database.PaidNpcService service = null, Database.ClassNpcChange classChange = null)
+        internal static bool TryMoveMoney(uint money, uint stored, uint amount, bool deposit, out uint newMoney, out uint newStored)
+        {
+            newMoney = money; newStored = stored;
+            if (amount == 0 || amount > (deposit ? money : stored) ||
+                (ulong)(deposit ? stored : money) + amount > (deposit ? (ulong)int.MaxValue : (ulong)Common.MAX_USERMONEY)) return false;
+            newMoney = deposit ? money - amount : money + amount;
+            newStored = deposit ? stored + amount : stored - amount;
+            return true;
+        }
+
+        internal bool TryNativeWarehouseMoney(uint amount, bool deposit)
+        {
+            lock (persistenceGate)
+            {
+                uint money, saved;
+                return Alive && TryMoveMoney(_money, WarehouseMoney, amount, deposit, out money, out saved) &&
+                    CommitNativeCurrency(money, _cp, null, null, saved) == Database.ItemMoveResult.Committed;
+            }
+        }
+
+        private Database.ItemMoveResult CommitNativeCurrency(uint money, uint cp, Database.PaidNpcService service = null, Database.ClassNpcChange classChange = null, uint? saved = null)
         {
             Func<bool> owns = () => UsesNative5987Game && nativeCurrencyLoaded && FinishedLogin &&
                 OwnsSession() && CanAcceptSessionInput() && !Kernel.ShutdownRequested;
             if (!owns() || !Database.ValidNativeCurrency(money, cp)) return Database.ItemMoveResult.Rejected;
-            uint oldMoney = _money, oldCp = _cp;
+            uint oldMoney = _money, oldCp = _cp, oldSaved = WarehouseMoney;
             Database.ItemMoveResult result;
             try
             {
                 var cs = new MySql.Data.MySqlClient.MySqlConnectionStringBuilder(MySqlHandler.Connections.ConnectionString);
                 cs.ConnectionTimeout = 5;
                 using (var c = new MySql.Data.MySqlClient.MySqlConnection(cs.ConnectionString))
-                    result = Database.ExecuteCurrencyTransaction(c, UID, oldMoney, oldCp, money, cp, owns, service, classChange);
+                    result = Database.ExecuteCurrencyTransaction(c, UID, oldMoney, oldCp, money, cp, owns, service, classChange,
+                        saved.HasValue ? (uint?)oldSaved : null, saved ?? 0);
             }
             catch (Exception) { result = Database.ItemMoveResult.Indeterminate; }
             if (result == Database.ItemMoveResult.Committed)
             {
-                if (!owns() || _money != oldMoney || _cp != oldCp)
+                if (!owns() || _money != oldMoney || _cp != oldCp || WarehouseMoney != oldSaved)
                     result = Database.ItemMoveResult.Indeterminate;
                 else
                 {
                     _money = money;
                     _cp = cp;
+                    if (saved.HasValue) WarehouseMoney = saved.Value;
                     if (classChange != null)
                     {
                         try
