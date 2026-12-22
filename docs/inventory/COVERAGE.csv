@@ -14528,3 +14528,4 @@ Classic Evolution Windows smoke readiness,S01 owner smoke gate,checkpoints/albet
 Gate1 native owner build,ONE Game/Login/Launcher,docs/GATE1_BASELINE.md,1,10/10,BUILD_PASS_RUNTIME_UNVERIFIED
 Gate2 native client trust,ONE full trust batch,docs/GATE2_CLIENT_TRUST.md,17,8/8 negative,CLIENT_TRUST_NO_GO
 Gate2 owner exact client pins,Verified V10 batch,docs/GATE2_CLIENT_TRUST.md,17,10/10 policy;5/11 files,LAUNCHER_VERIFY_EXIT1_ASSIST_NO_PLAY
+Gate2 Owner Part A,Steps1-6 one batch,docs/GATE2_PART_A.md,17,10/10 host negative,ACTUAL_VERIFY_FAIL_ASSIST_PARTC_NOT_RUN

@@ -1,0 +1,81 @@
+{
+  "unit": "PART A step6 expected host policy status",
+  "perFile": [
+    {
+      "file": "Assist.dll",
+      "state": "HOST_DENIED_SANDBOX_ONLY",
+      "present": true,
+      "sha256": "11971E631029049041E053D40337E5A80C3E09A13E5A57E681868E57D0BB8568"
+    },
+    {
+      "file": "Chat.dll",
+      "state": "BLOCKED_OFFICIAL_CHAIN_NOT_PROVEN",
+      "present": true,
+      "sha256": "ED9444535165D421FF8FBD036408ED58C4931FC7DDA5D0CBE969553F842BDD91"
+    },
+    {
+      "file": "DataThread.dll",
+      "state": "PIN_QUALIFIED",
+      "present": true,
+      "sha256": "AF2A283415B3279B677C71581DD75E297D240B5384AEF0805F15EDCA0A33DCC2"
+    },
+    {
+      "file": "GameData.dll",
+      "state": "BLOCKED_OFFICIAL_CHAIN_NOT_PROVEN",
+      "present": true,
+      "sha256": "CB105401D6D3DFEEE28733962E523E54D7846D5CC3518DB98A432FC6FC6402A8"
+    },
+    {
+      "file": "msvcp60.dll",
+      "state": "EXCLUDED_STAGED",
+      "present": false,
+      "sha256": null
+    },
+    {
+      "file": "ndist.dll",
+      "state": "EXCLUDED_STAGED",
+      "present": false,
+      "sha256": null
+    },
+    {
+      "file": "NdSafeDll.dll",
+      "state": "PIN_QUALIFIED",
+      "present": true,
+      "sha256": "0D3E94337C1802B380CE598971397AE225BAA435F03E23F4BF158777F49378F8"
+    },
+    {
+      "file": "NDSound.dll",
+      "state": "EXCLUDED_STAGED",
+      "present": false,
+      "sha256": null
+    },
+    {
+      "file": "Net.dll",
+      "state": "EXCLUDED_STAGED",
+      "present": false,
+      "sha256": null
+    },
+    {
+      "file": "RoleView.dll",
+      "state": "BLOCKED_OFFICIAL_CHAIN_NOT_PROVEN",
+      "present": true,
+      "sha256": "CEE518B8A74FCF05868BC504A16A1A80F0D6A5700732BE13A88D19AA0B7BC84F"
+    },
+    {
+      "file": "Microsoft.VC90.MFC\\mfcm90.dll",
+      "state": "EXCLUDED_STAGED",
+      "present": false,
+      "sha256": null
+    }
+  ],
+  "removedStageCount": 5,
+  "unprovenOfficialChain": [
+    "Chat.dll",
+    "GameData.dll",
+    "RoleView.dll"
+  ],
+  "hostAssistRejected": true,
+  "actualVerifyFiles": "PENDING_REAL_LAUNCHER_CHECK",
+  "sandboxHarnessExecuted": false,
+  "clientExecuted": false
+}

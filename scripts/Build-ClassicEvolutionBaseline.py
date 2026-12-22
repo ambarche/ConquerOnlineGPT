@@ -181,11 +181,40 @@ if v10_locator.read_text(encoding='utf-8-sig').strip()!=str(staged_client):
     raise RuntimeError('Owner V10 staged-client locator changed')
 if sha(staged_client.parent/'original-client-manifest.txt')!=verified_manifest_sha:
     raise RuntimeError("Staged client manifest differs from approved V10")
-for source in (v10_manifest,v10_locator):
-    dest=out/source.name
-    if dest.exists() and sha(dest)!=sha(source):
-        raise RuntimeError('Owner manifest/locator drift in ONE build folder')
-    if not dest.exists():shutil.copy2(source,dest)
+# The owner authorized deletion of EXACTLY these five staged files.
+# Derive from the existing SHA-qualified V10 manifest, never from an untrusted
+# file walk. Deny any additional removal or file-list disagreement at Verify.
+approved_absent={
+    'msvcp60.dll','microsoft.vc90.mfc\\mfcm90.dll',
+    'ndist.dll','ndsound.dll','net.dll'
+}
+original_lines=v10_manifest.read_bytes().splitlines(keepends=True)
+kept=[]
+removed=set()
+for line in original_lines:
+    fields=line.rstrip(b'\r\n').split(b'|',1)
+    if len(fields)!=2 or len(fields[0])!=64:
+        raise RuntimeError('V10 manifest record malformed')
+    rel=fields[1].decode('utf-8-sig').lower()
+    if rel in approved_absent:
+        if rel in removed:raise RuntimeError('Duplicate approved deleted path')
+        removed.add(rel)
+        if (staged_client/fields[1].decode('utf-8-sig')).exists():
+            raise RuntimeError('Owner-staged removal not yet done: '+rel)
+    else:
+        kept.append(line)
+if removed!=approved_absent:
+    raise RuntimeError('Approved staged-delete manifest set changed: '+str(approved_absent-removed))
+derived=b''.join(kept)
+manifest_out=out/'original-client-manifest.txt'
+derived_sha=hashlib.sha256(derived).hexdigest().upper()
+if manifest_out.exists() and sha(manifest_out) not in (verified_manifest_sha,derived_sha):
+    raise RuntimeError('Existing output client manifest has unreviewed bytes')
+manifest_out.write_bytes(derived)
+locator_out=out/'new-generation-local.txt'
+if locator_out.exists() and sha(locator_out)!=sha(v10_locator):
+    raise RuntimeError('Owner V10 locator drift in ONE build folder')
+if not locator_out.exists():shutil.copy2(v10_locator,locator_out)
 
 # Enforce documented private adapter (read-only config validation).
 cfg=(out/f'config_{computer}.cfg').read_text(encoding='utf-8-sig')
@@ -202,6 +231,7 @@ file_hashes={
  'SharedConfigXml':sha(out/f'{computer}.cfg.xml'),
  'GameExeConfig':sha(out/'Albetros.Game.exe.config'),
  'LoginExeConfig':sha(out/'Albetros.Login.exe.config')}
+file_hashes['ApprovedClientManifest']=sha(out/'original-client-manifest.txt')
 # Verify existing copied launcher Program has no stale literal pins and all keys are resolved.
 pinned_source=(tree/'Launcher'/'Program.Native5987.cs').read_text(encoding='utf-8-sig')
 required=set(re.findall(r'RuntimePins\.([A-Za-z0-9]+)',pinned_source))

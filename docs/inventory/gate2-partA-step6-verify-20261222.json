@@ -1,0 +1,32 @@
+{
+  "unit": "Part A step6",
+  "Game": "PASS",
+  "Login": "PASS",
+  "Launcher": "PASS",
+  "LauncherSHA256": "3E47DCC4C5D4115298F27179B905EC54329B58A69FC47EACB06EBEC3053C1039",
+  "DerivedManifestSHA256": "F9AD9A280B9634BBD9C1B29DF37428F888FFAA80222DCAE9263B60DE2705CE92",
+  "DerivedManifestEntries": 51522,
+  "DeletedFromApprovedManifest": [
+    "microsoft.vc90.mfc\\mfcm90.dll",
+    "msvcp60.dll",
+    "ndist.dll",
+    "ndsound.dll",
+    "net.dll"
+  ],
+  "HostNegativeTests": "10/10",
+  "ActualLauncherCheckExecuted": true,
+  "ActualLauncherCheckExit": 1,
+  "RealVerifyFiles": "FAIL",
+  "RealFailure": "2026-12-22T00:27:00.2844291Z FAIL InvalidDataException Original executable trust check failed: Assist.dll (0x800B0100).",
+  "OfficialProvenanceBlocked": [
+    "Chat.dll",
+    "GameData.dll",
+    "RoleView.dll"
+  ],
+  "MFC90SignedReplacement": "NOT_FOUND",
+  "LoaderResolution": "UNVERIFIED",
+  "NoClientExecuted": true,
+  "NoSandboxHarness": true,
+  "NoPartC": true,
+  "NoNewCandidateFolders": true
+}

@@ -6,7 +6,7 @@ $repo='D:\CQ GPT\ConquerOnlineGPT-CP03'
 $out=Join-Path $repo 'build\ClassicEvolution.Native'
 $buildScript=Join-Path $repo 'scripts\Build-ClassicEvolutionBaseline.ps1'
 $policyScript=Join-Path $repo 'scripts\Gate2-PinAssertions.ps1'
-$fileScript=Join-Path $repo 'scripts\Gate2-PerFileVerify.py'
+$fileScript=Join-Path $repo 'scripts\Gate2-PartA-FileStatus.py'
 $launcher=Join-Path $out 'ClassicEvolution.IntegratedLauncher.exe'
 $ps32='C:\Windows\SysWOW64\WindowsPowerShell\v1.0\powershell.exe'
 foreach($script in @($buildScript,$policyScript,$PSCommandPath)) {
