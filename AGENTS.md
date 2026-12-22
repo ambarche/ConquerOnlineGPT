@@ -8,6 +8,7 @@ This file supersedes every earlier directive and chat message. Codex and Gemini 
 - All code work lands in this repository: edit the one cumulative tree src/ClassicEvolution.NativeBaseline (Game, Login, Launcher). Source folders outside the repo are read-only references; isolated client/runtime stages stay where STATUS names them, never in Git.
 ## Team: Codex + Claude + Gemini (Frenemy 2)
 - One tree (D:\CQ GPT\ConquerOnlineGPT-CP03, branch main), one QUEUE, one driver. All editing, building and testing happens there, on the owner's PC; GitHub is the shared history and backup, pushed after every finished unit. The driver is the app the owner typed in. Only the driver applies jobs, builds, updates STATUS/backlog/coverage, commits and pushes to main. Never two drivers at once.
+- Everything the project needs (sources, clients, launchers, patches) is in D:\CQ GPT; docs/SOURCE_MAP.md says what is where. Search it before calling anything missing or unproven. Pass working_directory D:\CQ GPT to ask_claude and ask_agy whenever they need it: from the repo folder they are refused everything outside it.
 - Default seats: Codex writes C#; Claude does design, cross-file integration, hard bugs and diff review; Gemini gives the independent second reading: it compares and reviews exact files it is handed. Any agent reports provenance to the driver, who records it. The driver does its own seat itself and asks the others through the Frenemy tools: ask_codex, ask_claude, ask_agy (read-only) and ask_codex_write, ask_claude_write, ask_agy_write.
 - Start. "prodolzi", "продолжи", "continue" or a message with no task means: git status, git pull --ff-only, crew_job_status. Uncommitted changes or open jobs are the previous driver's unfinished unit: finish it first, never discard it. Then take the first open QUEUE unit and keep going unit after unit.
 - Each unit: (1) ask one other agent, read-only, how the original behaves, with file and line; for a design choice ask both and settle it before editing. (2) Write it yourself or give it to one agent; parallel units only with disjoint files. (3) An agent that did not write the change reviews it against the original. (4) Driver applies, runs scripts\Build-ClassicEvolutionBaseline.ps1 plus the unit's check, fixes what fails, commits and pushes.
@@ -49,6 +50,6 @@ This file supersedes every earlier directive and chat message. Codex and Gemini 
 ## Final gate
 - Once after packages: full build zero errors/warnings, all package regressions, restart persistence, launcher integrity/hashes, owner QA <=15 items. Live promotion owner-only.
 ## Resume
-- Read only AGENTS.md, docs/STATUS.md and docs/INTEGRATION_BACKLOG.md initially; no file read on resume may exceed 300 lines.
+- Read only AGENTS.md, docs/STATUS.md, docs/INTEGRATION_BACKLOG.md and docs/SOURCE_MAP.md initially; no file read on resume may exceed 300 lines.
 - Never read docs/archive files whole; grep archive for specific facts only. Never read whole inventory files.
 - STATUS starts with ordered QUEUE (max 15 single-line items); <=60 lines, each entry <=3 lines; backlog <=150 lines; SOURCE_MAP <=40 lines, bounded discovery.

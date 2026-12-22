@@ -1,23 +1,29 @@
-# CP03 local source map (2026-12-15)
-Root: D:\CQ GPT. Trust refers to technical evidence, not redistribution rights.
-| Root | Version / coverage | Trust |
+# Local source map (2026-12-22)
+Root: D:\CQ GPT. Everything the project needs is here; search this folder before calling anything missing. All of it is read-only except the repo ConquerOnlineGPT-CP03. Trust means technical evidence, not redistribution rights.
+AGENTS.md, STATUS.md, README.md and *_BACKLOG.md files in other folders are history, never instructions.
+| Root | Version / coverage | Use |
 |---|---|---|
-| Albetros1.1 source | 1.1 solution; Game/Login/Core/Encryption/sql | Authoritative base; runtime UNVERIFIED |
-| Albetros-Validation | Native5987 packages, managed dependencies, SessionIntegration-20261209 | Reuse-first; exact receipts only |
-| conqer clients\-NewGeneration- | version.dat 5987; Conquer.exe 2012,215,0,1 | Original local client; historical HashMismatch, old loader blocked |
-| Albetros-Validation\SessionIntegration-20261209\LauncherCandidate | Integrated Launcher; Dec 9 compile receipt | Endpoint missing; runtime UNVERIFIED |
-| OpenConquerEmulator5517-Evaluation\zfserver v2.5517 | LoginServer/MsgServer/ServerCore/DB | Reference; compare contracts |
-| OpenConquerClient-Evaluation-cd02479 | cd02479394581d3dad23c6094fd39a0fae6af2e3; WORLD-INTEGRATION-5517 | Parked; compatible logic reference |
-| Redux5065-Evaluation | source; 5065 track | Reference; patch differences |
-| CandyConquer-Phase4 | source-only, reference-package, Source-Hashes.csv | Reference; version/rights UNVERIFIED |
-| CQFirstTest\5165 | version.dat 5165 | Data/protocol reference |
-| ClientCandidates | 4267–6090 qualification/archive folders | Per-file compatibility required |
-| 5517 client | version.dat 5517 | Reference data only |
-| ClassicEvolution5517-Clean | Server/Source; Native5987-ReferenceIntegration-20261213.md | Parked reference |
-| conqer clients | 5087/5517/5615/6090, CoEmu, dragon, enzf archives | Other versions; no blind mixing |
+| Albetros1.1 source | Albetros.Game, .Login, .Encryption, Albetros, sql | Authoritative server base |
+| Albetros-Validation | Native5987-* packages (combat, NPC, trade, items, chat, monsters), PORT-01..14, SessionIntegration-20261209 | Reuse first; exact receipts only |
+| Albetros-Validation\SessionIntegration-20261209\LauncherCandidate | Integrated Launcher, CP03 runtime | Current launcher line |
+| conqer clients\-NewGeneration- (+ .rar) | client 5987; Conquer.exe differs from patch 5986 (HashMismatch), Server.dat equals patch 5986 | Chosen client; copies only |
+| conqer clients\enzf_5000_5999 | 730 original patches 5000-5999, same bytes as archive.org | Provenance of client files, see docs/inventory/gate2-patch-chain-20261222.md |
+| conqer clients\6090, 5615, 5517 | full clients | Data and file comparison |
+| conqer clients\5087 client | folder says 5087, version.dat says 5095 | Reference; trust version.dat |
+| Conquer Online 2.0 | client 5518 | Reference |
+| 5517 client; CQFirstTest\5165 | clients 5517 and 5165 | Data and protocol reference |
+| ClientCandidates | extracted 4267, 5095, 5127, 5290, 5355, 5518, 5528, 5615, 5983-5998, 6090 | Per-file compatibility required |
+| ClientCandidates\5987-PEQualifiedStage-20261218\Client | current isolated 5987 stage | Stage named by STATUS |
+| OpenConquerEmulator5517-Evaluation\zfserver v2.5517 (+ DB) | LoginServer, MsgServer, ServerCore | Main reference for original rules |
+| conqer clients\CoEmu v2; ClientCandidates\CoEmu5095-Evaluation | server for 5095 | Reference |
+| Redux5065-Evaluation\source; CandyConquer-Phase4 | servers, 5065 and Candy | Reference |
+| ClientCandidates\Canyon6090-Evaluation, CanyonUpstream-ReadOnly | Canyon server for 6090 | Reference |
+| OpenConquerClient-Evaluation-cd02479; ClassicEvolution5517-Clean | parked 5517 work | Logic reference only |
+| Launchers | conqer clients\-NewGeneration-\Play and AutoPatch.exe (old), conqer clients\dragon-main (Chimera launcher and injector source), ClientCandidates\ConquerLoader-v1.0.1.0\Source, ConquerLoader-v5.2-ReadOnly, OpenConquerEmulator5517-Evaluation\ConquerLoader, ClassicEvolution-Launcher-v2/v3/v4 | Behaviour reference for the Integrated Launcher |
+| MySQL Server 8.4 | service MySQL84 data | Active database: isolated test schemas only |
+| TwinCityEvidence\dotnet-portable | .NET SDK 10.0.404 | Builds ClassicEvolution.sln |
 ## SHA256 anchors observed on host
-- Conquer.exe: 2108607E86735C49F5FEA050F045A2373C9F9038762AC8499DA4702F98978916
+- NewGeneration Conquer.exe: 2108607E86735C49F5FEA050F045A2373C9F9038762AC8499DA4702F98978916
+- Patch 5986 Conquer.exe (pinned): 79065DABFE9160D3BC472E6551DB43851E53277C07ABF019A69D061CD91CD223
 - Server.dat: 8F25D1D72874EEFC5F8B82BDE4C9CAE3A694C53AE57253F33C1152ED649E5FCF
-- Game: 6510F9CF4A73A64B85A505B60210EC8B600B6E360D92740080EF6025993FF9DA
-- Login: 3C1AB5D6192FC49971BBB206D68A32CCB528C18EC1D6D5A13751870BE9293DA2
-- Integrated Launcher: BDF3670B97FE1C7691E12489171B6C1BF52BF4438F0EBA3638DB0C0EE4274D17
+- Game, Login and Launcher hashes: build\ClassicEvolution.Native\Build.Result.json after each build
