@@ -29,7 +29,7 @@ AGENTS.md, STATUS.md, README.md and *_BACKLOG.md files in other folders are hist
 - The real client last ran on 2026-12-07 01:36. Defender flagged -NewGeneration-.exe (Trojan:Win32/Patcher) that night. Everything after that was tested with fixtures only.
 - Owner: the two .rar files are the pair he connected before AI, unchanged. In the archive csv3config.ini still points to the old NewGeneration server. CSV3Hook.dll redirects the connection and hooks the password.
 ## SHA256 anchors observed on host
-- NewGeneration Conquer.exe: 2108607E86735C49F5FEA050F045A2373C9F9038762AC8499DA4702F98978916
-- Patch 5986 Conquer.exe (pinned): 79065DABFE9160D3BC472E6551DB43851E53277C07ABF019A69D061CD91CD223
+- NewGeneration Conquer.exe (pinned, in the client copy): 2108607E86735C49F5FEA050F045A2373C9F9038762AC8499DA4702F98978916
+- Patch 5986 Conquer.exe (signed, kept beside the client copy): 79065DABFE9160D3BC472E6551DB43851E53277C07ABF019A69D061CD91CD223
 - Server.dat: 8F25D1D72874EEFC5F8B82BDE4C9CAE3A694C53AE57253F33C1152ED649E5FCF
 - Game, Login and Launcher hashes: build\ClassicEvolution.Native\Build.Result.json after each build

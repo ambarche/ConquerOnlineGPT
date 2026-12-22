@@ -174,7 +174,6 @@ internal static partial class Launcher
 static bool ApprovedLegacyExpiredCertificateFile(string path,string relative)
 {
   string expected=null;
-  if(String.Equals(relative,"Conquer.exe",StringComparison.OrdinalIgnoreCase)) expected=OriginalClientPin.BootstrapHash;
   if(String.Equals(relative,"NdSafeDll.dll",StringComparison.OrdinalIgnoreCase)) expected="0D3E94337C1802B380CE598971397AE225BAA435F03E23F4BF158777F49378F8";
   // Byte-identical to original patch 5986, same NetDragon certificate as Conquer.exe (docs/inventory/gate2-patch-chain-20261222.md).
   if(String.Equals(relative,"Chat.dll",StringComparison.OrdinalIgnoreCase)) expected="ED9444535165D421FF8FBD036408ED58C4931FC7DDA5D0CBE969553F842BDD91";
@@ -183,22 +182,15 @@ static bool ApprovedLegacyExpiredCertificateFile(string path,string relative)
   return expected!=null && Matches(path,expected);
 }
 
-// Owner-approved sandbox-only legacy packed Assist DLL. Never a host exception.
-static bool IsApprovedWindowsSandboxGuest()
+// The owner allowed exactly these two files of his own -NewGeneration-.rar on this PC (docs/DECISION.md, 2026-12-22).
+// His Conquer.exe is the patch 5986 file with 9 changed bytes, so its signature does not match any more; Assist.dll has none.
+static bool OwnerApprovedFile(string path,string relative,uint verdict)
 {
-  try {
-    var identity=System.Security.Principal.WindowsIdentity.GetCurrent();
-    if(identity==null || !identity.IsAuthenticated || identity.User==null) return false;
-    return identity.Name.EndsWith(@"\WDAGUtilityAccount",StringComparison.OrdinalIgnoreCase)
-      && identity.User.Value.EndsWith("-504",StringComparison.Ordinal)
-      && Directory.Exists(@"C:\Users\WDAGUtilityAccount");
-  } catch { return false; }
-}
-static bool ApprovedSandboxPackedAssist(string path,string relative)
-{
-  return String.Equals(relative,"Assist.dll",StringComparison.OrdinalIgnoreCase)
-    && IsApprovedWindowsSandboxGuest()
-    && Matches(path,"11971E631029049041E053D40337E5A80C3E09A13E5A57E681868E57D0BB8568");
+  if(verdict==0x80096010u && String.Equals(relative,"Conquer.exe",StringComparison.OrdinalIgnoreCase))
+    return Matches(path,OriginalClientPin.EntryHash);
+  if(verdict==0x800B0100u && String.Equals(relative,"Assist.dll",StringComparison.OrdinalIgnoreCase))
+    return Matches(path,"11971E631029049041E053D40337E5A80C3E09A13E5A57E681868E57D0BB8568");
+  return false;
 }
 
 static void VerifyOriginalExecutableTrust(string path,string relative)
@@ -220,7 +212,7 @@ static void VerifyOriginalExecutableTrust(string path,string relative)
                     data.StateAction=2;
                     WinVerifyTrust(new IntPtr(-1),ref action,ref data);
                 }
-                Require(result==0 || (unchecked((uint)result)==0x800B0101u && ApprovedLegacyExpiredCertificateFile(path,relative)) || (unchecked((uint)result)==0x800B0100u && ApprovedLegacyUnsignedOfficialFile(path,relative)) || (unchecked((uint)result)==0x800B0100u && ApprovedSandboxPackedAssist(path,relative)),"Original executable trust check failed: "+relative+
+                Require(result==0 || (unchecked((uint)result)==0x800B0101u && ApprovedLegacyExpiredCertificateFile(path,relative)) || (unchecked((uint)result)==0x800B0100u && ApprovedLegacyUnsignedOfficialFile(path,relative)) || OwnerApprovedFile(path,relative,unchecked((uint)result)),"Original executable trust check failed: "+relative+
                     " (0x"+unchecked((uint)result).ToString("X8")+").");
             } finally { Marshal.DestroyStructure(ptr,typeof(OriginalTrustFile)); }
         } finally { Marshal.FreeHGlobal(ptr); }

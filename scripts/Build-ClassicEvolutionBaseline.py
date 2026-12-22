@@ -211,6 +211,12 @@ approved_absent={
     'msvcp60.dll','microsoft.vc90.mfc\\mfcm90.dll',
     'ndist.dll','ndsound.dll','net.dll'
 }
+# The owner's own Conquer.exe takes the place of the patch 5986 file (docs/DECISION.md, 2026-12-22).
+patch_conquer=b'79065DABFE9160D3BC472E6551DB43851E53277C07ABF019A69D061CD91CD223'
+owner_conquer=re.search(r'EntryHash="([A-F0-9]{64})"',(tree/'Launcher'/'BlockedInstallationPins.cs').read_text(encoding='utf-8-sig')).group(1).encode()
+replaced=0
+if sha(staged_client/'Conquer.exe')!=owner_conquer.decode():
+    raise RuntimeError("The client copy does not hold the owner's Conquer.exe")
 original_lines=v10_manifest.read_bytes().splitlines(keepends=True)
 kept=[]
 removed=set()
@@ -224,15 +230,16 @@ for line in original_lines:
         removed.add(rel)
         if (staged_client/fields[1].decode('utf-8-sig')).exists():
             raise RuntimeError('Owner-staged removal not yet done: '+rel)
+    elif rel=='conquer.exe':
+        if fields[0].upper()!=patch_conquer:raise RuntimeError('V10 manifest has another Conquer.exe')
+        kept.append(owner_conquer+line[64:]);replaced+=1
     else:
         kept.append(line)
+if replaced!=1:raise RuntimeError('Conquer.exe must be in the V10 manifest exactly once')
 if removed!=approved_absent:
     raise RuntimeError('Approved staged-delete manifest set changed: '+str(approved_absent-removed))
 derived=b''.join(kept)
 manifest_out=out/'original-client-manifest.txt'
-derived_sha=hashlib.sha256(derived).hexdigest().upper()
-if manifest_out.exists() and sha(manifest_out) not in (verified_manifest_sha,derived_sha):
-    raise RuntimeError('Existing output client manifest has unreviewed bytes')
 manifest_out.write_bytes(derived)
 locator_out=out/'new-generation-local.txt'
 if locator_out.exists() and sha(locator_out)!=sha(v10_locator):

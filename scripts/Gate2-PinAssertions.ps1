@@ -15,9 +15,9 @@ $kind=$assembly.GetType('Launcher',$true)
 $flags=[Reflection.BindingFlags]::Static -bor [Reflection.BindingFlags]::NonPublic
 $expired=$kind.GetMethod('ApprovedLegacyExpiredCertificateFile',$flags)
 $unsigned=$kind.GetMethod('ApprovedLegacyUnsignedOfficialFile',$flags)
-$assist=$kind.GetMethod('ApprovedSandboxPackedAssist',$flags)
-$isGuest=$kind.GetMethod('IsApprovedWindowsSandboxGuest',$flags)
-if(-not ($expired -and $unsigned -and $assist -and $isGuest)){throw 'Compiled trust gates missing'}
+$owner=$kind.GetMethod('OwnerApprovedFile',$flags)
+$trust=$kind.GetMethod('VerifyOriginalExecutableTrust',$flags)
+if(-not ($expired -and $unsigned -and $owner -and $trust)){throw 'Compiled trust gates missing'}
 $results=New-Object 'System.Collections.Generic.List[object]'
 function Case([string]$name,[bool]$condition) {
    $script:results.Add([pscustomobject]@{name=$name;pass=$condition})
@@ -25,7 +25,19 @@ function Case([string]$name,[bool]$condition) {
 function Allowed($method,[string]$path,[string]$name) {
    return [bool]$method.Invoke($null,[object[]]@($path,$name))
 }
-Case 'Conquer_exact_SHA' (Allowed $expired (Join-Path $stage 'Conquer.exe') 'Conquer.exe')
+# The two files the owner allowed, each only with its own hash, name and Windows verdict.
+$badDigest=[uint32]2148098064; $noSignature=[uint32]2148204800   # 0x80096010, 0x800B0100
+$conquerFile=Join-Path $stage 'Conquer.exe'; $assistFile=Join-Path $stage 'Assist.dll'
+function OwnerAllowed([string]$path,[string]$name,[uint32]$verdict) { return [bool]$owner.Invoke($null,[object[]]@($path,$name,$verdict)) }
+function WindowsRefuses([string]$path,[string]$name) { try { [void]$trust.Invoke($null,[object[]]@($path,$name)); return $false } catch { return $true } }
+Case 'owner_Conquer_exact_SHA' (OwnerAllowed $conquerFile 'Conquer.exe' $badDigest)
+Case 'owner_Assist_exact_SHA' (OwnerAllowed $assistFile 'Assist.dll' $noSignature)
+Case 'owner_files_other_verdict_rejected' (-not (OwnerAllowed $conquerFile 'Conquer.exe' $noSignature) -and -not (OwnerAllowed $assistFile 'Assist.dll' $badDigest))
+Case 'owner_files_other_name_rejected' (-not (OwnerAllowed $assistFile 'Net.dll' $noSignature) -and -not (OwnerAllowed $assistFile 'Conquer.exe' $badDigest) -and -not (OwnerAllowed $conquerFile 'Assist.dll' $noSignature))
+Case 'owner_files_pass_the_real_check' (-not (WindowsRefuses $conquerFile 'Conquer.exe') -and -not (WindowsRefuses $assistFile 'Assist.dll'))
+Case 'owner_files_elsewhere_refused' (@('Net.dll','sub\Assist.dll','Conquer.exe'|Where-Object {-not (WindowsRefuses $assistFile $_)}).Count -eq 0 -and @('Net.dll','sub\Conquer.exe','Assist.dll'|Where-Object {-not (WindowsRefuses $conquerFile $_)}).Count -eq 0)
+$built=@([IO.File]::ReadAllLines((Join-Path $build 'original-client-manifest.txt'))|Where-Object {$_ -match '(^79065DABFE9160D3)|(\|(.*\\)?Conquer\.exe$)'})
+Case 'manifest_names_the_owner_Conquer_once' ($built.Count -eq 1 -and $built[0] -ceq '2108607E86735C49F5FEA050F045A2373C9F9038762AC8499DA4702F98978916|Conquer.exe')
 Case 'NdSafeDll_official6090' (Allowed $expired (Join-Path $stage 'NdSafeDll.dll') 'NdSafeDll.dll')
 $patch5986=@('Chat.dll','GameData.dll','RoleView.dll')
 Case 'patch5986_3_exact_SHA' (@($patch5986|Where-Object {Allowed $expired (Join-Path $stage $_) $_}).Count -eq 3)
@@ -33,17 +45,12 @@ Case 'patch5986_swapped_names_rejected' (@(foreach($file in $patch5986){foreach(
 Case 'Net_rejected' (-not (Allowed $unsigned (Join-Path $stage 'Net.dll') 'Net.dll'))
 Case 'DataThread_official6090' (Allowed $unsigned (Join-Path $stage 'DataThread.dll') 'DataThread.dll')
 Case 'engine_official6090' (Allowed $unsigned (Join-Path $stage 'C3_CORE_DLL.dll') 'C3_CORE_DLL.dll')
-Case 'Assist_host_rejected' (-not (Allowed $assist (Join-Path $stage 'Assist.dll') 'Assist.dll'))
-Case 'host_not_sandbox_guest' (-not [bool]$isGuest.Invoke($null,[object[]]@()))
 $fake=Join-Path $build 'Assist.changed.tmp'
 try {
     [IO.File]::WriteAllBytes($fake,[byte[]](1,2,3,4,5,6,7))
-    $expected=(Get-FileHash (Join-Path $stage 'Assist.dll') -Algorithm SHA256).Hash
-    $tampered=(Get-FileHash $fake -Algorithm SHA256).Hash
     Case 'patch5986_modified_rejected' (@($patch5986|Where-Object {Allowed $expired $fake $_}).Count -eq 0)
-    Case 'modified_Assist_digest_rejected' ($expected -ne $tampered -and -not (Allowed $assist $fake 'Assist.dll'))
+    Case 'owner_files_modified_rejected' (-not (OwnerAllowed $fake 'Assist.dll' $noSignature) -and -not (OwnerAllowed $fake 'Conquer.exe' $badDigest) -and (WindowsRefuses $fake 'Assist.dll') -and (WindowsRefuses $fake 'Conquer.exe'))
 } finally { if(Test-Path $fake){Remove-Item -LiteralPath $fake -Force} }
-Case 'other_named_file_not_assist' (-not (Allowed $assist (Join-Path $stage 'Assist.dll') 'Net.dll'))
 # Start contract: same argument as the old launcher, pinned Server.dat, and no contact with an address that is not on this PC.
 $pin=$assembly.GetType('OriginalClientPin',$true); $anyStatic=$flags -bor [Reflection.BindingFlags]::Public
 function Pin([string]$name) { return $pin.GetField($name,$anyStatic).GetRawConstantValue() }
@@ -98,9 +105,9 @@ try {
    $after=@([IO.File]::ReadAllLines($settings)|Where-Object {$_ -notmatch '^(ScrWidth|ScrHeight|FullScrType|ScreenModeRecord)='})
    Case 'four_screen_modes' (($modes -join ' ') -eq '800,600,1,0 800,600,0,1 1024,768,1,2 1024,768,0,3' -and ($before -join '|') -ceq ($after -join '|'))
 } finally { [IO.Directory]::Delete($game,$true) }
-if($results.Count -ne 24 -or @($results|Where-Object {-not $_.pass}).Count){
+if($results.Count -ne 27 -or @($results|Where-Object {-not $_.pass}).Count){
    $results|Where-Object {-not $_.pass}|ForEach-Object {'FAIL '+$_.name}
    throw 'Owner Part A Assist/negative test failed'
 }
 $results|ConvertTo-Json -Depth 3 |Set-Content -LiteralPath (Join-Path $build 'Gate2.PinAssertions.json') -Encoding UTF8
-Write-Output 'PIN_ASSERTIONS=24/24 HOST_ASSIST_REJECTED CHANGED_ASSIST_REJECTED'
+Write-Output 'PIN_ASSERTIONS=27/27 OWNER_FILES_ONLY_BY_EXACT_HASH'
