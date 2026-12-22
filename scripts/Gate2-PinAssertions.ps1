@@ -93,6 +93,9 @@ try {
    Case 'script_in_log_folder_rejected' ($script -like '*Unexpected original client file: debug\x.bat*' -and (TreeRefusal) -like '*Log\Champions_EU\rules.lua*'); [IO.File]::Delete((Join-Path $game 'Log\Champions_EU\rules.lua'))
    Put 'ini\new.ini' 'x'; Case 'unknown_file_rejected' ((TreeRefusal) -like '*Unexpected original client file: ini\new.ini*'); [IO.File]::Delete((Join-Path $game 'ini\new.ini'))
    Put 'ini\info.ini' 'b'; Case 'changed_data_rejected' ((TreeRefusal) -like '*integrity check failed: ini\info.ini*')
+   # A file that matched before is read again, also when its size and time look the same.
+   Put 'ini\info.ini' 'a'; $again=TreeRefusal; $time=[IO.File]::GetLastWriteTimeUtc((Join-Path $game 'ini\info.ini')); Put 'ini\info.ini' 'c'; [IO.File]::SetLastWriteTimeUtc((Join-Path $game 'ini\info.ini'),$time)
+   Case 'matched_files_are_checked_again' ($again -eq '' -and (TreeRefusal) -like '*integrity check failed: ini\info.ini*')
    # The four screen modes of the client, in a copy of its own settings file.
    $settings=[string](Join-Path $game 'ini\GameSetup.ini'); [IO.File]::Copy((Join-Path $stage 'ini\GameSetup.ini'),$settings,$true)
    $readMode=$kind.GetMethod('ReadScreenMode',$flags); $saveMode=$kind.GetMethod('SaveScreenMode',$flags); $modes=@()
@@ -104,10 +107,14 @@ try {
    }
    $after=@([IO.File]::ReadAllLines($settings)|Where-Object {$_ -notmatch '^(ScrWidth|ScrHeight|FullScrType|ScreenModeRecord)='})
    Case 'four_screen_modes' (($modes -join ' ') -eq '800,600,1,0 800,600,0,1 1024,768,1,2 1024,768,0,3' -and ($before -join '|') -ceq ($after -join '|'))
+   # Play comes back when the recorded client is gone; another process with the same number is not the client.
+   $record=[string](Join-Path $game 'client-process.txt'); $tracked=$kind.GetMethod('TrackedClient',$flags); $me=[Diagnostics.Process]::GetCurrentProcess(); $began=$me.StartTime.ToUniversalTime().Ticks
+   function Tracked([string[]]$lines) { if($lines){[IO.File]::WriteAllLines($record,$lines)}; $found=$tracked.Invoke($null,[object[]]@(,$record)); if($found){$found.Id}else{0} }
+   Case 'closed_client_is_noticed' ((Tracked) -eq 0 -and (Tracked @("$($me.Id)","$began")) -eq $me.Id -and (Tracked @("$($me.Id)","$($began-1)")) -eq 0 -and (Tracked @('4',"$began")) -eq 0 -and (Tracked @('2147483644',"$began")) -eq 0)
 } finally { [IO.Directory]::Delete($game,$true) }
-if($results.Count -ne 27 -or @($results|Where-Object {-not $_.pass}).Count){
+if($results.Count -ne 29 -or @($results|Where-Object {-not $_.pass}).Count){
    $results|Where-Object {-not $_.pass}|ForEach-Object {'FAIL '+$_.name}
    throw 'Owner Part A Assist/negative test failed'
 }
 $results|ConvertTo-Json -Depth 3 |Set-Content -LiteralPath (Join-Path $build 'Gate2.PinAssertions.json') -Encoding UTF8
-Write-Output 'PIN_ASSERTIONS=27/27 OWNER_FILES_ONLY_BY_EXACT_HASH'
+Write-Output 'PIN_ASSERTIONS=29/29 OWNER_FILES_ONLY_BY_EXACT_HASH'

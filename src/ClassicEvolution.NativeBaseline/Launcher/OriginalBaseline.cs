@@ -68,6 +68,8 @@ internal static partial class Launcher
         Ordinary(root);
         var expected=new Dictionary<string,string>(manifest,StringComparer.OrdinalIgnoreCase);
         var pending=new Stack<string>();pending.Push(root);
+        var toRead=new List<KeyValuePair<string,string>>();
+        Progress("Looking for the client files...",0);
         while(pending.Count>0){
             string dir=pending.Pop();Ordinary(dir);
             foreach(string item in Directory.GetFileSystemEntries(dir)){
@@ -80,8 +82,7 @@ internal static partial class Launcher
                 if(WrittenByClient(relative)){expected.Remove(relative);continue;}
                 string hash;
                 Require(expected.TryGetValue(relative,out hash),"Unexpected original client file: "+relative);
-                if(!repairable.Contains(relative))
-                    Require(Matches(item,hash),"Original client integrity check failed: "+relative);
+                if(!repairable.Contains(relative))toRead.Add(new KeyValuePair<string,string>(relative,hash));
                 // Hash pinning does not establish publisher trust. Check launchable game
                 // entry points even when every byte matches the approved manifest.
                 if(IsOriginalEntry(relative)
@@ -93,6 +94,16 @@ internal static partial class Launcher
                 expected.Remove(relative);
             }
         }
+        // Reading 51,542 files one after the other took more than 3 minutes.
+        string damaged=null;int done=0,count=toRead.Count;
+        try{
+            Parallel.ForEach(toRead,new ParallelOptions{MaxDegreeOfParallelism=Math.Min(8,Environment.ProcessorCount)},(file,loop)=>{
+                if(!Matches(Path.Combine(root,file.Key),file.Value)){System.Threading.Interlocked.CompareExchange(ref damaged,file.Key,null);loop.Stop();return;}
+                int n=System.Threading.Interlocked.Increment(ref done);
+                if(n%500==0||n==count)Progress("Checking the client files: "+n+" of "+count,(int)(n*100L/count));
+            });
+        }catch(AggregateException e){throw e.GetBaseException();}
+        Require(damaged==null,"Original client integrity check failed: "+damaged);
         foreach(string relative in expected.Keys)
             Require(repairable.Contains(relative)||WrittenByClient(relative),"Original client file missing: "+relative);
         string version=Path.Combine(root,"version.dat");
@@ -269,7 +280,12 @@ static void VerifyOriginalExecutableTrust(string path,string relative)
 
     static string OriginalRealmAddress(string mode)
     {
+#if ORIGINAL_NEW_GENERATION
+        // Login and Game listen on the private address, never on 127.0.0.1.
+        if(mode=="local")mode="private";
+#else
         if(mode=="local")return "127.0.0.1";
+#endif
         if(mode=="private")
 #if ORIGINAL_NEW_GENERATION
             return NewGenerationPrivateAddress().ToString();
@@ -329,20 +345,48 @@ static void VerifyOriginalExecutableTrust(string path,string relative)
         if(log)Process.Start(new ProcessStartInfo(Path.Combine(Environment.SystemDirectory,"notepad.exe"),"\""+path+"\""){UseShellExecute=false});
         else Process.Start(new ProcessStartInfo(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows),"explorer.exe"),"\""+path+"\""){UseShellExecute=false});
     }
-    static void CloseTrackedOriginal()
+    delegate bool WindowVisitor(IntPtr window,IntPtr data);
+    [DllImport("user32.dll")] static extern bool EnumWindows(WindowVisitor visit,IntPtr data);
+    [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr window,out int pid);
+    [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr window);
+    [DllImport("user32.dll")] static extern bool IsWindowEnabled(IntPtr window);
+    [DllImport("user32.dll")] static extern bool PostMessage(IntPtr window,uint message,IntPtr a,IntPtr b);
+
+    // The client that this launcher started, or null when it is not running any more.
+    static Process TrackedClient(string marker)
     {
-        string marker=Path.Combine(Root,"client-process.txt");
-        if(!File.Exists(marker))throw new InvalidOperationException("No client started by this launcher.");
+        if(!File.Exists(marker))return null;
         Ordinary(marker);var lines=File.ReadAllLines(marker);
-        int pid;long ticks;
+        int pid=0;long ticks=0;
         Require(lines.Length==2&&Int32.TryParse(lines[0],out pid)&&Int64.TryParse(lines[1],out ticks),"Invalid client process record.");
-        using(var child=Process.GetProcessById(Int32.Parse(lines[0]))){
-            Require(!child.HasExited&&child.StartTime.ToUniversalTime().Ticks==Int64.Parse(lines[1]),"Tracked client is no longer running.");
+        Process client;
+        try{client=Process.GetProcessById(pid);}catch(ArgumentException){return null;}
+        bool same=false;
+        try{same=!client.HasExited&&client.StartTime.ToUniversalTime().Ticks==ticks;}
+        catch(InvalidOperationException){/* closed just now */}
+        catch(System.ComponentModel.Win32Exception){/* the number now belongs to a process of Windows */}
+        finally{if(!same)client.Dispose();}
+        return same?client:null;
+    }
+    // False when the client is still running after 5 seconds. Ends it only with end=true, after the owner said Yes.
+    static bool CloseTrackedOriginal(bool end)
+    {
+        using(var child=TrackedClient(Path.Combine(Root,"client-process.txt"))){
+            Require(child!=null,"The game is not running.");
             string expected=Path.Combine(OriginalClientDirectory(),OriginalClientPin.EntryFile);
             Require(String.Equals(child.MainModule.FileName,expected,StringComparison.OrdinalIgnoreCase),"Tracked process is not the approved client.");
-            Require(child.CloseMainWindow(),"Client has no closable window.");
-            Require(child.WaitForExit(5000),"Client did not close normally. Close it from the game window.");
-            Log("CLIENT_CLOSE PASS pid="+child.Id);
+            int pid=child.Id;
+            if(end)child.Kill();
+            // At login the main window of the client is switched off behind another one, and CloseMainWindow asks only
+            // the main window. So every window that can be used gets the message of its own X.
+            else EnumWindows((window,data)=>{
+                int owner;GetWindowThreadProcessId(window,out owner);
+                if(owner==pid&&IsWindowVisible(window)&&IsWindowEnabled(window))PostMessage(window,0x10,IntPtr.Zero,IntPtr.Zero);
+                return true;
+            },IntPtr.Zero);
+            if(!child.WaitForExit(5000))return false;
+            Log("CLIENT_CLOSE PASS pid="+pid+(end?" ended":""));
+            return true;
         }
     }
 #if ORIGINAL_NEW_GENERATION

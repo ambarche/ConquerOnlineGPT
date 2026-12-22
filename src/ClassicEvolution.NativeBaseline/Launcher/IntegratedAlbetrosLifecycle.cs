@@ -136,7 +136,21 @@ internal static partial class Launcher
             if(!Program.IntegratedReady()) play.Enabled=false;
         };
         var timer=new System.Windows.Forms.Timer { Interval=1000 };
-        timer.Tick+=delegate { refreshControls(); };
+        timer.Tick+=delegate
+        {
+            refreshControls();
+            if(busy || !form.Enabled) return;
+            bool running;
+            try { using(var client=TrackedClient(System.IO.Path.Combine(Root,"client-process.txt"))) running=client!=null; }
+            catch(Exception) { return; /* the record is being written; look again in a second */ }
+            if(running) ClientStarted=true;
+            else if(ClientStarted && verify.Enabled)
+            {
+                // The owner closed the game: Play comes back by itself.
+                ClientStarted=false;
+                if(!play.Enabled) check();
+            }
+        };
         form.FormClosed+=delegate { timer.Stop(); timer.Dispose(); };
         form.FormClosing+=delegate(object sender,FormClosingEventArgs e)
         {

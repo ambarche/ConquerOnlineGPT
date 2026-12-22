@@ -19,6 +19,7 @@ internal static partial class Launcher {
     static readonly string Installed=Path.Combine(Root,"client-manifest.txt");
     static Action<string,int> Progress=delegate{};
     static int Downloaded;
+    static volatile bool ClientStarted; // a client was started or seen running; its end has not been handled yet
     [DllImport("user32.dll")] static extern bool IsZoomed(IntPtr hwnd);
     static string ReadDisplay(){
 #if LOCAL_ALBETROS_EVALUATION || ORIGINAL_CLIENT_BASELINE
@@ -102,7 +103,8 @@ internal static partial class Launcher {
         int pid=0;long ticks=0;
         Require(lines.Length==2&&int.TryParse(lines[0],out pid)&&long.TryParse(lines[1],out ticks),"Invalid client process record.");
         // A reused PID is not the original process.
-        try{using(var p=Process.GetProcessById(pid)){Require(p.HasExited||p.StartTime.ToUniversalTime().Ticks!=ticks,"Close the running client before patching.");}}catch(ArgumentException){}
+        try{using(var p=Process.GetProcessById(pid)){if(!p.HasExited&&p.StartTime.ToUniversalTime().Ticks==ticks){ClientStarted=true;Require(false,"The game is still running. Close it first.");}}}catch(ArgumentException){}
+        catch(System.ComponentModel.Win32Exception){/* the number now belongs to a process of Windows */}
     }
     static void AtomicCopy(string source,string destination,string expected,string backup=null){
         // Stage beside destination, verify, then replace. A failed or interrupted
@@ -214,6 +216,7 @@ internal static partial class Launcher {
         var p=Process.Start(info);Require(p!=null,"Client could not be started.");
         try{
             File.WriteAllLines(Path.Combine(Root,"client-process.txt"),new[]{p.Id.ToString(),p.StartTime.ToUniversalTime().Ticks.ToString()});
+            ClientStarted=true;
             var timer=Stopwatch.StartNew();
             // The original client has to load its data first; the old launcher had no limit at all.
             while(timer.ElapsedMilliseconds<90000){
@@ -282,32 +285,40 @@ internal static partial class Launcher {
                 // 51,542 files: in the background, so that the window stays alive.
                 // One check at a time: an older result must never switch Play on.
                 bool checking=false;
+                string lastStart="";
                 Action check=async delegate{if(checking)return;checking=true;verify.Enabled=false;try{play.Enabled=false;status.Text="Checking the client files...";string version=await System.Threading.Tasks.Task.Run(()=>ApplyPatch());if(form.IsDisposed)return;
+#if INTEGRATED_ALBETROS && ORIGINAL_NEW_GENERATION && !ORIGINAL_FIXTURE_ONLY
+                    if(!Program.IntegratedReady()){status.Text="Client files verified.\nPress Start Server, then Play.";return;}
+#endif
 #if ORIGINAL_NEW_GENERATION && !ORIGINAL_FIXTURE_ONLY
                     RequireNewGenerationRealmReady();
 #endif
 #if INTEGRATED_ALBETROS && ORIGINAL_NEW_GENERATION && !ORIGINAL_FIXTURE_ONLY
                     Program.RequireIntegratedReady();
 #endif
-                    status.Text="Version "+version+" | Files verified.\nReady to open the existing Windows client.";play.Enabled=true;
+                    status.Text="Version "+version+" | Files verified.\nReady to play."+lastStart;play.Enabled=true;
 #if ORIGINAL_FIXTURE_ONLY
                     play.Enabled=false;status.Text="Fixture files verified. Game launch disabled.";
 #endif
                 }catch(Exception ex){if(!form.IsDisposed){status.Text=ex.Message;play.Enabled=false;}try{Log("INTEGRITY FAIL "+ex.GetType().Name);}catch{}}finally{checking=false;if(!form.IsDisposed)verify.Enabled=true;}};
                 verify.Click+=delegate{check();};
                 play.Click+=async delegate{
-                    play.Enabled=false;verify.Enabled=false;form.Enabled=false;status.Text="Starting client...";status.Refresh();
+                    play.Enabled=false;verify.Enabled=false;form.Enabled=false;lastStart="";status.Text="Starting client...";status.Refresh();
                     string mode=displayBox.SelectedIndex==1?"maximized":"windowed";
                     try{
                         using(var p=await System.Threading.Tasks.Task.Run(()=>StartClient(mode))){}
                         if(form.IsDisposed)return;
 #if INTEGRATED_ALBETROS && ORIGINAL_NEW_GENERATION && !ORIGINAL_FIXTURE_ONLY
-                        status.Text="Client started. Launcher remains open to manage owned servers.";
+                        status.Text="The game is running. Play comes back when you close it.";
                         verify.Enabled=true;
 #else
                         if(!keepOpen)form.Close();else{status.Text="Client started. Close it before verifying or playing again.";verify.Enabled=true;}
 #endif
-                    }catch(Exception ex){if(!form.IsDisposed){status.Text=ex.Message;verify.Enabled=true;}try{Log("STARTUP FAIL "+ex.GetType().Name);}catch{}}
+                    }catch(Exception ex){
+                        try{Log("STARTUP FAIL "+ex.GetType().Name);}catch{}
+                        // The reason stays visible beside the result of the new check.
+                        if(!form.IsDisposed){lastStart="\nLast start: "+ex.Message;check();}
+                    }
                     finally{if(!form.IsDisposed)form.Enabled=true;}
                 };
 #if ORIGINAL_CLIENT_BASELINE
@@ -350,7 +361,18 @@ internal static partial class Launcher {
                 var keep=new CheckBox{Text="Keep launcher open after Play",AutoSize=true,Location=new Point(24,211),Checked=prefs.KeepOpen};
                 keepOpen=prefs.KeepOpen;
                 var closeClient=new Button{Text="Close client",Size=new Size(124,38),Location=new Point(180,235)};
-                closeClient.Click+=delegate{try{CloseTrackedOriginal();status.Text="Client closed.";check();}catch(Exception ex){status.Text=ex.Message;}};
+                closeClient.Click+=async delegate{
+                    closeClient.Enabled=false;status.Text="Closing the game...";
+                    try{
+                        bool closed=await System.Threading.Tasks.Task.Run(()=>CloseTrackedOriginal(false));
+                        if(!closed&&!form.IsDisposed&&MessageBox.Show(form,"The game does not close by itself.\n\nEnd it now?",form.Text,MessageBoxButtons.YesNo,MessageBoxIcon.Question)==DialogResult.Yes)
+                            closed=await System.Threading.Tasks.Task.Run(()=>CloseTrackedOriginal(true));
+                        if(form.IsDisposed)return;
+                        status.Text=closed?"The game was closed.":"The game is still running.";
+                        if(closed&&!play.Enabled)check();
+                    }catch(Exception ex){if(!form.IsDisposed){status.Text=ex.Message;if(!play.Enabled)check();}}
+                    finally{if(!form.IsDisposed)closeClient.Enabled=true;}
+                };
                 var realm=new ComboBox{DropDownStyle=ComboBoxStyle.DropDownList,Location=new Point(24,293),Width=180};
                 realm.Items.AddRange(new object[]{"Local server","Private test server"});realm.SelectedIndex=prefs.Realm=="private"?1:0;
                 var refresh=new Button{Text="Check server status",Location=new Point(215,291),Size=new Size(160,27)};
