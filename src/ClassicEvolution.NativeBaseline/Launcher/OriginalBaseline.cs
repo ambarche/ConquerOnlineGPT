@@ -166,6 +166,10 @@ static bool ApprovedLegacyExpiredCertificateFile(string path,string relative)
   string expected=null;
   if(String.Equals(relative,"Conquer.exe",StringComparison.OrdinalIgnoreCase)) expected=OriginalClientPin.BootstrapHash;
   if(String.Equals(relative,"NdSafeDll.dll",StringComparison.OrdinalIgnoreCase)) expected="0D3E94337C1802B380CE598971397AE225BAA435F03E23F4BF158777F49378F8";
+  // Byte-identical to original patch 5986, same NetDragon certificate as Conquer.exe (docs/inventory/gate2-patch-chain-20261222.md).
+  if(String.Equals(relative,"Chat.dll",StringComparison.OrdinalIgnoreCase)) expected="ED9444535165D421FF8FBD036408ED58C4931FC7DDA5D0CBE969553F842BDD91";
+  if(String.Equals(relative,"GameData.dll",StringComparison.OrdinalIgnoreCase)) expected="CB105401D6D3DFEEE28733962E523E54D7846D5CC3518DB98A432FC6FC6402A8";
+  if(String.Equals(relative,"RoleView.dll",StringComparison.OrdinalIgnoreCase)) expected="CEE518B8A74FCF05868BC504A16A1A80F0D6A5700732BE13A88D19AA0B7BC84F";
   return expected!=null && Matches(path,expected);
 }
 

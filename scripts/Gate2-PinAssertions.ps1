@@ -27,8 +27,9 @@ function Allowed($method,[string]$path,[string]$name) {
 }
 Case 'Conquer_exact_SHA' (Allowed $expired (Join-Path $stage 'Conquer.exe') 'Conquer.exe')
 Case 'NdSafeDll_official6090' (Allowed $expired (Join-Path $stage 'NdSafeDll.dll') 'NdSafeDll.dll')
-$unverified=@('Chat.dll','GameData.dll','RoleView.dll')
-Case 'unproven_3_rejected' (-not (@($unverified|Where-Object {Allowed $expired (Join-Path $stage $_) $_}).Count -gt 0))
+$patch5986=@('Chat.dll','GameData.dll','RoleView.dll')
+Case 'patch5986_3_exact_SHA' (@($patch5986|Where-Object {Allowed $expired (Join-Path $stage $_) $_}).Count -eq 3)
+Case 'patch5986_swapped_names_rejected' (@(foreach($file in $patch5986){foreach($name in $patch5986){if($file -ne $name -and (Allowed $expired (Join-Path $stage $file) $name)){$name}}}).Count -eq 0)
 Case 'Net_rejected' (-not (Allowed $unsigned (Join-Path $stage 'Net.dll') 'Net.dll'))
 Case 'DataThread_official6090' (Allowed $unsigned (Join-Path $stage 'DataThread.dll') 'DataThread.dll')
 Case 'engine_official6090' (Allowed $unsigned (Join-Path $stage 'C3_CORE_DLL.dll') 'C3_CORE_DLL.dll')
@@ -39,12 +40,13 @@ try {
     [IO.File]::WriteAllBytes($fake,[byte[]](1,2,3,4,5,6,7))
     $expected=(Get-FileHash (Join-Path $stage 'Assist.dll') -Algorithm SHA256).Hash
     $tampered=(Get-FileHash $fake -Algorithm SHA256).Hash
+    Case 'patch5986_modified_rejected' (@($patch5986|Where-Object {Allowed $expired $fake $_}).Count -eq 0)
     Case 'modified_Assist_digest_rejected' ($expected -ne $tampered -and -not (Allowed $assist $fake 'Assist.dll'))
 } finally { if(Test-Path $fake){Remove-Item -LiteralPath $fake -Force} }
 Case 'other_named_file_not_assist' (-not (Allowed $assist (Join-Path $stage 'Assist.dll') 'Net.dll'))
-if($results.Count -ne 10 -or @($results|Where-Object {-not $_.pass}).Count){
+if($results.Count -ne 12 -or @($results|Where-Object {-not $_.pass}).Count){
    $results|Where-Object {-not $_.pass}|ForEach-Object {'FAIL '+$_.name}
    throw 'Owner Part A Assist/negative test failed'
 }
 $results|ConvertTo-Json -Depth 3 |Set-Content -LiteralPath (Join-Path $build 'Gate2.PinAssertions.json') -Encoding UTF8
-Write-Output 'PART_A_STEP5_NEGATIVE_ASSERTIONS=10/10 HOST_ASSIST_REJECTED CHANGED_ASSIST_REJECTED'
+Write-Output 'PIN_ASSERTIONS=12/12 HOST_ASSIST_REJECTED CHANGED_ASSIST_REJECTED'
