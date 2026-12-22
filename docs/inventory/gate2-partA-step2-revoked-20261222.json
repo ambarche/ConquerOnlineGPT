@@ -1,0 +1,197 @@
+{
+  "unit": "PART A step2",
+  "removedStagedOnly": [
+    {
+      "file": "ndist.dll",
+      "stagedPath": "D:\\CQ GPT\\ClientCandidates\\5987-PEQualifiedStage-20261218\\Client\\ndist.dll",
+      "sha256Before": "BBA5E47489410C56C908D64CBC77C457898D7E5171F4BC556713ECEC92AD7232",
+      "directImporters": [],
+      "literalNameReferences": [],
+      "LoadLibrarySpecificReference": false,
+      "runtimeDynamicLoad": "UNVERIFIED (not executable test)",
+      "allPinnedFileReferences": [
+        {
+          "file": "Conquer.exe",
+          "directImport": false,
+          "literalNameReference": false,
+          "LoadLibraryImport": true,
+          "literalNameAndLoadLibraryImport": false
+        },
+        {
+          "file": "Chat.dll",
+          "directImport": false,
+          "literalNameReference": false,
+          "LoadLibraryImport": false,
+          "literalNameAndLoadLibraryImport": false
+        },
+        {
+          "file": "GameData.dll",
+          "directImport": false,
+          "literalNameReference": false,
+          "LoadLibraryImport": false,
+          "literalNameAndLoadLibraryImport": false
+        },
+        {
+          "file": "NdSafeDll.dll",
+          "directImport": false,
+          "literalNameReference": false,
+          "LoadLibraryImport": false,
+          "literalNameAndLoadLibraryImport": false
+        },
+        {
+          "file": "RoleView.dll",
+          "directImport": false,
+          "literalNameReference": false,
+          "LoadLibraryImport": false,
+          "literalNameAndLoadLibraryImport": false
+        },
+        {
+          "file": "DataThread.dll",
+          "directImport": false,
+          "literalNameReference": false,
+          "LoadLibraryImport": true,
+          "literalNameAndLoadLibraryImport": false
+        },
+        {
+          "file": "C3_CORE_DLL.dll",
+          "directImport": false,
+          "literalNameReference": false,
+          "LoadLibraryImport": false,
+          "literalNameAndLoadLibraryImport": false
+        },
+        {
+          "file": "graphic.dll",
+          "directImport": false,
+          "literalNameReference": false,
+          "LoadLibraryImport": false,
+          "literalNameAndLoadLibraryImport": false
+        },
+        {
+          "file": "GraphicData.dll",
+          "directImport": false,
+          "literalNameReference": false,
+          "LoadLibraryImport": false,
+          "literalNameAndLoadLibraryImport": false
+        },
+        {
+          "file": "Role3D.dll",
+          "directImport": false,
+          "literalNameReference": false,
+          "LoadLibraryImport": false,
+          "literalNameAndLoadLibraryImport": false
+        },
+        {
+          "file": "TqPackage.dll",
+          "directImport": false,
+          "literalNameReference": false,
+          "LoadLibraryImport": false,
+          "literalNameAndLoadLibraryImport": false
+        },
+        {
+          "file": "TqPackageWdf.dll",
+          "directImport": false,
+          "literalNameReference": false,
+          "LoadLibraryImport": false,
+          "literalNameAndLoadLibraryImport": false
+        }
+      ]
+    },
+    {
+      "file": "NDSound.dll",
+      "stagedPath": "D:\\CQ GPT\\ClientCandidates\\5987-PEQualifiedStage-20261218\\Client\\NDSound.dll",
+      "sha256Before": "38B82BA6AE1FBED8410F59CB9640BE066354F3FE358962AA75C090DA1A6DEBE4",
+      "directImporters": [],
+      "literalNameReferences": [],
+      "LoadLibrarySpecificReference": false,
+      "runtimeDynamicLoad": "UNVERIFIED (not executable test)",
+      "allPinnedFileReferences": [
+        {
+          "file": "Conquer.exe",
+          "directImport": false,
+          "literalNameReference": false,
+          "LoadLibraryImport": true,
+          "literalNameAndLoadLibraryImport": false
+        },
+        {
+          "file": "Chat.dll",
+          "directImport": false,
+          "literalNameReference": false,
+          "LoadLibraryImport": false,
+          "literalNameAndLoadLibraryImport": false
+        },
+        {
+          "file": "GameData.dll",
+          "directImport": false,
+          "literalNameReference": false,
+          "LoadLibraryImport": false,
+          "literalNameAndLoadLibraryImport": false
+        },
+        {
+          "file": "NdSafeDll.dll",
+          "directImport": false,
+          "literalNameReference": false,
+          "LoadLibraryImport": false,
+          "literalNameAndLoadLibraryImport": false
+        },
+        {
+          "file": "RoleView.dll",
+          "directImport": false,
+          "literalNameReference": false,
+          "LoadLibraryImport": false,
+          "literalNameAndLoadLibraryImport": false
+        },
+        {
+          "file": "DataThread.dll",
+          "directImport": false,
+          "literalNameReference": false,
+          "LoadLibraryImport": true,
+          "literalNameAndLoadLibraryImport": false
+        },
+        {
+          "file": "C3_CORE_DLL.dll",
+          "directImport": false,
+          "literalNameReference": false,
+          "LoadLibraryImport": false,
+          "literalNameAndLoadLibraryImport": false
+        },
+        {
+          "file": "graphic.dll",
+          "directImport": false,
+          "literalNameReference": false,
+          "LoadLibraryImport": false,
+          "literalNameAndLoadLibraryImport": false
+        },
+        {
+          "file": "GraphicData.dll",
+          "directImport": false,
+          "literalNameReference": false,
+          "LoadLibraryImport": false,
+          "literalNameAndLoadLibraryImport": false
+        },
+        {
+          "file": "Role3D.dll",
+          "directImport": false,
+          "literalNameReference": false,
+          "LoadLibraryImport": false,
+          "literalNameAndLoadLibraryImport": false
+        },
+        {
+          "file": "TqPackage.dll",
+          "directImport": false,
+          "literalNameReference": false,
+          "LoadLibraryImport": false,
+          "literalNameAndLoadLibraryImport": false
+        },
+        {
+          "file": "TqPackageWdf.dll",
+          "directImport": false,
+          "literalNameReference": false,
+          "LoadLibraryImport": false,
+          "literalNameAndLoadLibraryImport": false
+        }
+      ]
+    }
+  ],
+  "originalFilesChanged": false,
+  "clientExecuted": false
+}
