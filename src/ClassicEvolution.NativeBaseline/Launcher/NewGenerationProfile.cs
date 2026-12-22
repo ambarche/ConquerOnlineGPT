@@ -53,6 +53,31 @@ internal static partial class Launcher
         }
     }
 
+    // The client keeps its window size in ini\GameSetup.ini and knows exactly these four modes
+    // (read at 0x6C0B60 to 0x6C0CF2, set at 0x6C07DF). The number is ScreenModeRecord; FullScrType 1 is a window.
+    static readonly string[] ScreenModes={"Window 800 x 600","Full screen 800 x 600","Window 1024 x 768","Full screen 1024 x 768"};
+    [System.Runtime.InteropServices.DllImport("kernel32.dll",CharSet=System.Runtime.InteropServices.CharSet.Unicode)]
+    static extern uint GetPrivateProfileIntW(string section,string key,int missing,string path);
+    [System.Runtime.InteropServices.DllImport("kernel32.dll",CharSet=System.Runtime.InteropServices.CharSet.Unicode,SetLastError=true)]
+    [return: System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.Bool)]
+    static extern bool WritePrivateProfileSectionW(string section,string lines,string path);
+    static string ScreenModeFile(){return Path.Combine(NewGenerationDirectory(),@"ini\GameSetup.ini");}
+    static int ReadScreenMode(string path)
+    {
+        Require(File.Exists(path),"ini\\GameSetup.ini is missing in the client.");Ordinary(Path.GetDirectoryName(path));Ordinary(path);
+        uint mode=GetPrivateProfileIntW("ScreenMode","ScreenModeRecord",2,path);
+        return mode<ScreenModes.Length?(int)mode:2;
+    }
+    static void SaveScreenMode(string path,int mode)
+    {
+        Require(mode>=0&&mode<ScreenModes.Length,"Unknown screen mode.");
+        Require(File.Exists(path),"ini\\GameSetup.ini is missing in the client.");Ordinary(Path.GetDirectoryName(path));Ordinary(path);
+        // All four values in one call; the section holds nothing else.
+        string lines="ScrWidth="+(mode<2?"800":"1024")+"\0ScrHeight="+(mode<2?"600":"768")+
+            "\0FullScrType="+(mode%2==0?"1":"0")+"\0ScreenModeRecord="+mode+"\0";
+        Require(WritePrivateProfileSectionW("ScreenMode",lines,path),"The screen mode could not be saved.");
+    }
+
     static void VerifyNewGenerationVersion(string path)
     {
         Require(new FileInfo(path).Length<=128,"Invalid New Generation version file.");

@@ -219,7 +219,12 @@ internal static partial class Launcher {
             while(timer.ElapsedMilliseconds<90000){
                 p.Refresh();
                 if(p.HasExited)throw new InvalidOperationException("Client exited during startup (0x"+unchecked((uint)p.ExitCode).ToString("X8")+").");
-                if(p.MainWindowHandle!=IntPtr.Zero&&p.Responding&&IsZoomed(p.MainWindowHandle)==(display=="maximized")){
+#if ORIGINAL_NEW_GENERATION
+                const bool sized=true; // this client chooses window or full screen itself, from GameSetup.ini
+#else
+                bool sized=IsZoomed(p.MainWindowHandle)==(display=="maximized");
+#endif
+                if(p.MainWindowHandle!=IntPtr.Zero&&p.Responding&&sized){
                     Log("CLIENT_WINDOW PASS version="+version+" display="+display+" pid="+p.Id);
                     return p;
                 }
@@ -323,6 +328,21 @@ internal static partial class Launcher {
 #endif
                 displayBox.Enabled=false;
                 form.ClientSize=new Size(600,495);
+#if ORIGINAL_NEW_GENERATION
+                displayBox.Visible=false;
+                var screenBox=new ComboBox{DropDownStyle=ComboBoxStyle.DropDownList,Location=displayBox.Location,Width=190};
+                screenBox.Items.AddRange(ScreenModes);
+                // Without the file the client starts with its own default, so this is no reason to stop.
+                int savedMode=-1;
+                try{savedMode=ReadScreenMode(ScreenModeFile());}catch(Exception ex){screenBox.Enabled=false;try{Log("SCREEN_MODE "+ex.Message);}catch{}}
+                screenBox.SelectedIndex=savedMode;
+                screenBox.SelectedIndexChanged+=delegate{
+                    if(screenBox.SelectedIndex==savedMode)return;
+                    try{SaveScreenMode(ScreenModeFile(),screenBox.SelectedIndex);savedMode=screenBox.SelectedIndex;status.Text="Screen mode saved. It is used at the next Play.";}
+                    catch(Exception ex){screenBox.SelectedIndex=savedMode;status.Text=ex.Message;}
+                };
+                form.Controls.Add(screenBox);
+#endif
                 status.Size=new Size(550,62);progress.Width=550;
                 play.Location=new Point(436,235);
                 bool recovered;
