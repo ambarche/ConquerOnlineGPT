@@ -3873,7 +3873,6 @@ namespace Albetros.Game
             return done;
         }
 
-        // Domain pickup candidate. Native1101 packet shape is not admitted here.
         internal bool TryNativeGroundPickup(GroundItem ground)
         {
             if (ground == null) return false;
@@ -4182,6 +4181,11 @@ namespace Albetros.Game
                 if (opcode == 1009 && packet.Length == 92)
                 {
                     packet = ItemPacket.EncodeNativeItemReply(packet, Native.timeGetTime());
+                    if (packet == null) return;
+                }
+                if (opcode == 1101 && packet.Length == 32)
+                {
+                    packet = Packet.GroundItem.EncodeNative(packet, Native.timeGetTime());
                     if (packet == null) return;
                 }
                 if (opcode == 10017)

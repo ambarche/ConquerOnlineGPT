@@ -28,6 +28,32 @@ namespace Albetros.Game.Packet
             packet.DropType = droptype;
             return packet;
         }
+        // 5987 layout (client receiver 0x7B54D9, builder 0x7B52BA): the legacy fields moved by a 4-byte tick,
+        // and an 8-bit action at 22. The remaining bytes stay zero.
+        internal static byte[] EncodeNative(byte[] legacy, uint tick)
+        {
+            if (legacy == null || legacy.Length != 32 || BitConverter.ToUInt16(legacy, 0) != 24 ||
+                BitConverter.ToUInt16(legacy, 2) != 1101 || BitConverter.ToUInt32(legacy, 4) == 0 ||
+                legacy[18] < 1 || legacy[18] > 3 || legacy[19] != 0) return null;
+            var frame = new byte[40];
+            Buffer.BlockCopy(BitConverter.GetBytes((ushort)32), 0, frame, 0, 2);
+            Buffer.BlockCopy(legacy, 2, frame, 2, 2);
+            Buffer.BlockCopy(BitConverter.GetBytes(tick), 0, frame, 4, 4);
+            Buffer.BlockCopy(legacy, 4, frame, 8, 14);
+            frame[22] = legacy[18];
+            return frame;
+        }
+
+        // The client sends action 3 to pick up. The value at 12 is its own check, not an item type.
+        internal static bool TryDecodeNativePickup(byte[] frame, out uint uid)
+        {
+            uid = 0;
+            if (frame == null || frame.Length != 40 || BitConverter.ToUInt16(frame, 0) != 32 ||
+                BitConverter.ToUInt16(frame, 2) != 1101 || frame[22] != 3) return false;
+            uid = BitConverter.ToUInt32(frame, 8);
+            return uid != 0;
+        }
+
         public static implicit operator GroundItem(byte* ptr)
         {
             GroundItem packet = new GroundItem();

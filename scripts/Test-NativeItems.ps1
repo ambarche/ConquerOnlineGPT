@@ -94,5 +94,22 @@ Check 'put in reads npc and item' ($store.Invoke($null, $a) -and $a[1] -eq 8 -an
 $f[8] = 2; Check 'take out is told apart from put in' ($store.Invoke($null, $a) -and -not $a[3])
 $f[8] = 3; Check 'an unknown warehouse action is refused' (-not $store.Invoke($null, $a))
 
+# Ground items: what the client reads at 0x7B54D9 and sends at 0x7B52BA.
+$groundType = $game.GetType('Albetros.Game.Packet.GroundItem', $true)
+[byte[]]$legacy = New-Object byte[] 32; $legacy[0] = 24; [BitConverter]::GetBytes([uint16]1101).CopyTo($legacy, 2)
+[BitConverter]::GetBytes([uint32]900001).CopyTo($legacy, 4); [BitConverter]::GetBytes([uint32]1088000).CopyTo($legacy, 8)
+[BitConverter]::GetBytes([uint16]439).CopyTo($legacy, 12); [BitConverter]::GetBytes([uint16]384).CopyTo($legacy, 14); $legacy[16] = 3; $legacy[18] = 1
+$encode = $groundType.GetMethod('EncodeNative', $all)
+$g = $encode.Invoke($null, [object[]]@($legacy, [uint32]55))
+Check 'a dropped item appears with its own type and place' ($g.Length -eq 40 -and $g[0] -eq 32 -and [BitConverter]::ToUInt32($g, 4) -eq 55 -and
+    [BitConverter]::ToUInt32($g, 8) -eq 900001 -and [BitConverter]::ToUInt32($g, 12) -eq 1088000 -and
+    [BitConverter]::ToUInt16($g, 16) -eq 439 -and [BitConverter]::ToUInt16($g, 18) -eq 384 -and $g[20] -eq 3 -and $g[22] -eq 1)
+$legacy[18] = 9; Check 'an unknown ground action is not sent' ($null -eq $encode.Invoke($null, [object[]]@($legacy, [uint32]55)))
+$pick = $groundType.GetMethod('TryDecodeNativePickup', $all)
+[byte[]]$f = New-Object byte[] 40; $f[0] = 32; [BitConverter]::GetBytes([uint16]1101).CopyTo($f, 2); [BitConverter]::GetBytes([uint32]900001).CopyTo($f, 8); $f[22] = 3
+$a = [object[]]@($f, $null)
+Check 'picking up reads the ground uid' ($pick.Invoke($null, $a) -and $a[1] -eq 900001)
+$f[22] = 1; Check 'the client cannot make an item appear' (-not $pick.Invoke($null, $a))
+
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

@@ -368,11 +368,45 @@ namespace Albetros.Game
                 case ItemAction.DrawMoney: MoveNativeWarehouseMoney(request, false); return;
                 case ItemAction.Unequip: UnequipItem(request); return;
                 case ItemAction.Use: UseOrEquipItem(request); return;
+                case ItemAction.Drop: DropNativeItem(request.Id); return;
                 case ItemAction.Buy: if (user.Alive) Handler.BuyFromShop(request, user); return;
                 case ItemAction.Sell: if (user.Alive) Handler.SellToShop(request, user); return;
                 case ItemAction.Repair: user.TryNativeRepair(request.Id); return;
             }
             user.TraceHandshake("native_item_unsupported", (int)request.Action, frame.Length);
+        }
+
+        // Original rules: a locked or suspicious item stays, a bound item is destroyed, anything else falls on the ground.
+        private void DropNativeItem(uint uid)
+        {
+            Structures.ItemInfo item;
+            if (!user.Alive || !user.Inventory.TryGetValue(uid, out item) || item.Suspicious || item.Locked) return;
+            if (item.Free) user.RemoveItem(item);
+            else user.TryNativeGroundDrop(item, 0, false);
+        }
+
+        private void HandleNativePickup(byte[] frame)
+        {
+            uint uid;
+            if (!Packet.GroundItem.TryDecodeNativePickup(frame, out uid) || !NativeRegistered() ||
+                !user.FinishedLogin || !user.CanAcceptSessionInput() || user.Map == null) return;
+            if (!user.ContainsFlag1(Effect1.Vortex)) user.AttackPacket = null;
+            var ground = user.Map.Search<GroundItem>(uid);
+            if (ground == null || ground.SettlementPending) return;
+            if (!ground.CanLoot(user.UID))
+            {
+                user.SendMessage("SYSTEM", user.Name, "This item is not yours. Please wait a while before picking it up.", 0xffffff, ChatType.System);
+                return;
+            }
+            if (Calculations.Movement.Distance(user.X, user.Y, ground.X, ground.Y) > 1) return;
+            if (user.Inventory.Count > 39 && ground.MoneyValue < 1)
+            {
+                user.SendMessage("SYSTEM", user.Name, "Your inventory is full", 0xffffff, ChatType.System);
+                return;
+            }
+            if (!user.TryNativeGroundPickup(ground)) return;
+            user.SendMessage("SYSTEM", user.Name, ground.MoneyValue > 0 ? "Looted " + ground.MoneyValue + " silvers" :
+                "You received a(n) " + ground.Information.ItemtypeData.Value.Name + " ", uint.MaxValue, ChatType.System);
         }
 
         private void MoveNativeWarehouseMoney(ItemPacket request, bool deposit)
@@ -1974,8 +2008,7 @@ namespace Albetros.Game
 
                         case 1101:
                             {
-                                // Candidate native pickup stays behind the unqualified wire gate.
-                                if (user.UsesNative5987Game) return;
+                                if (user.UsesNative5987Game) { HandleNativePickup(packet); return; }
                                 Packet.GroundItem receive = ptr;
                                 if (receive.Unknown1 == 0)
                                 {
