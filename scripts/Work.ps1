@@ -80,7 +80,7 @@ switch ($Action) {
             $changes
             Stop-Work 'These changes belong to nobody. Ask the owner. To adopt them, repeat with -TakeOver.'
         }
-        & git.exe -C $repo fetch --quiet origin main
+        & git.exe -C $repo fetch --quiet origin +refs/heads/main:refs/remotes/origin/main
         if ($LASTEXITCODE -ne 0) { 'NOTE: GitHub is not reachable. Work continues here.' }
         $behind = [int](Invoke-Git rev-list --count HEAD..origin/main)
         if ($behind) { Stop-Work "GitHub has $behind commits that are not on this PC, so somebody changed it there. Ask the owner before you touch anything." }
