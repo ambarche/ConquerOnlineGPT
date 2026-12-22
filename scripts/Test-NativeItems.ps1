@@ -111,5 +111,29 @@ $a = [object[]]@($f, $null)
 Check 'picking up reads the ground uid' ($pick.Invoke($null, $a) -and $a[1] -eq 900001)
 $f[22] = 1; Check 'the client cannot make an item appear' (-not $pick.Invoke($null, $a))
 
+# Gems (1027, builder 0x7C25F0) and composition (2036, builders 0x76DD7D and 0x76DE0B).
+$gemDecode = ($game.GetTypes() | Where-Object { $_.Name -eq 'PacketHandler' })[0].GetMethod('TryDecodeNativeGem', $all)
+function Gem([uint32]$owner, [uint32]$item, [uint32]$gem, [uint16]$slot, [uint16]$action) {
+    [byte[]]$f = New-Object byte[] 32; $f[0] = 24; [BitConverter]::GetBytes([uint16]1027).CopyTo($f, 2); [BitConverter]::GetBytes($owner).CopyTo($f, 8)
+    [BitConverter]::GetBytes($item).CopyTo($f, 12); [BitConverter]::GetBytes($gem).CopyTo($f, 16)
+    [BitConverter]::GetBytes($slot).CopyTo($f, 20); [BitConverter]::GetBytes($action).CopyTo($f, 22)
+    $a = [object[]]@($f, [uint32]1000001, $null, $null, $null, $null)
+    if ($gemDecode.Invoke($null, $a)) { $a[2..5] -join '/' } else { 'refused' }
+}
+Check 'a gem goes into the second socket' ((Gem 1000001 7001 8001 2 0) -eq '7001/8001/2/False')
+Check 'a gem is removed without a gem uid' ((Gem 1000001 7001 0 1 1) -eq '7001/0/1/True')
+Check 'another player, socket 3 and an unknown action are refused' ((Gem 1000002 7001 8001 1 0) -eq 'refused' -and (Gem 1000001 7001 8001 3 0) -eq 'refused' -and (Gem 1000001 7001 8001 1 2) -eq 'refused')
+Check 'a removal that names a gem is refused' ((Gem 1000001 7001 8001 1 1) -eq 'refused')
+$compose = $handler.GetMethod('TryDecodeNativeComposition', $all)
+function Compose([byte]$mode, [uint32[]]$items) {
+    [byte[]]$f = New-Object byte[] (16 + 4 * $items.Length); $f[0] = 8 + 4 * $items.Length; [BitConverter]::GetBytes([uint16]2036).CopyTo($f, 2); $f[4] = $mode; $f[5] = $items.Length
+    [Buffer]::BlockCopy($items, 0, $f, 8, 4 * $items.Length)
+    $a = [object[]]@($f, $null, $null)
+    if ($compose.Invoke($null, $a)) { "$($a[1]):" + ($a[2] -join ',') } else { 'refused' }
+}
+Check 'composition reads the main item and every item that is used up' ((Compose 0 @(7001, 7002)) -eq '0:7001,7002' -and (Compose 2 @(7001, 7002, 7003)) -eq '2:7001,7002,7003')
+Check 'the same item twice is refused' ((Compose 0 @(7001, 7001)) -eq 'refused' -and (Compose 0 @(7001, 7002, 7002)) -eq 'refused')
+Check 'a main item alone is refused' ((Compose 0 @(7001)) -eq 'refused')
+
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

@@ -369,11 +369,70 @@ namespace Albetros.Game
                 case ItemAction.Unequip: UnequipItem(request); return;
                 case ItemAction.Use: UseOrEquipItem(request); return;
                 case ItemAction.Drop: DropNativeItem(request.Id); return;
+                case ItemAction.Improve: UpgradeNativeItem(request, true); return;
+                case ItemAction.Uplev: UpgradeNativeItem(request, false); return;
+                case ItemAction.SocketEquipment: OpenNativeSocket(request.Id); return;
                 case ItemAction.Buy: if (user.Alive) Handler.BuyFromShop(request, user); return;
                 case ItemAction.Sell: if (user.Alive) Handler.SellToShop(request, user); return;
                 case ItemAction.Repair: user.TryNativeRepair(request.Id); return;
             }
             user.TraceHandshake("native_item_unsupported", (int)request.Action, frame.Length);
+        }
+
+        // 5987 builder 0x7C25F0: player 8, item 12, gem 16, socket 20, action 22 (0 insert, 1 remove).
+        internal static bool TryDecodeNativeGem(byte[] frame, uint player, out uint item, out uint gem, out byte socket, out bool remove)
+        {
+            item = gem = 0; socket = 0; remove = false;
+            if (frame == null || frame.Length != 32 || BitConverter.ToUInt16(frame, 0) != 24 ||
+                BitConverter.ToUInt16(frame, 2) != 1027 || player == 0 || BitConverter.ToUInt32(frame, 8) != player) return false;
+            ushort slot = BitConverter.ToUInt16(frame, 20), action = BitConverter.ToUInt16(frame, 22);
+            if (slot < 1 || slot > 2 || action > 1) return false;
+            item = BitConverter.ToUInt32(frame, 12);
+            gem = BitConverter.ToUInt32(frame, 16);
+            socket = (byte)slot;
+            remove = action == 1;
+            return item != 0 && remove == (gem == 0);
+        }
+
+        // Same rules, chances and messages as the original upgrade; the item and the material change in one transaction.
+        private void UpgradeNativeItem(ItemPacket request, bool quality)
+        {
+            Structures.ItemInfo item;
+            if (!user.Alive || !user.Inventory.TryGetValue(request.Id, out item) || !item.ItemtypeData.HasValue) return;
+            if (!quality && item.ItemtypeData.Value.Requirements.Level >= 120)
+            {
+                user.SendMessage("SYSTEM", user.Name, "Cannot upgrade past level 120.", uint.MaxValue, ChatType.System);
+                return;
+            }
+            uint before = item.StaticID; byte gem1 = item.Gem1, gem2 = item.Gem2;
+            string name = item.ItemtypeData.Value.Name;
+            if (!user.TryNativeUpgrade(request.Id, request.Data1, quality))
+            {
+                if (!user.CanAcceptSessionInput()) user.Disconnect(false);
+                return;
+            }
+            if (item.Gem1 != gem1) Kernel.SendToServer(new Packet.TalkPacket(ChatType.Center, user.Name + " is so lucky to make the first socket in his/her " + name));
+            else if (item.Gem2 != gem2) Kernel.SendToServer(new Packet.TalkPacket(ChatType.Center, user.Name + " is so lucky to make the second socket in his/her " + name));
+            user.SendMessage("SYSTEM", user.Name, item.StaticID == before ? "Failure! Your item failed to upgrade" :
+                quality ? "SUCCESS! Your item's quality has been upgraded" : "Success! Your item's level has been upgraded", uint.MaxValue, ChatType.System);
+        }
+
+        private void OpenNativeSocket(uint uid)
+        {
+            Structures.ItemInfo item;
+            if (!user.Inventory.TryGetValue(uid, out item)) return;
+            string text;
+            bool second = item.Gem1 != 0;
+            if (item.StaticID < 410003 || item.StaticID > 610439) text = "You can only socket weapons!";
+            else if (item.Gem2 != 0) text = "This item already has dual sockets!";
+            else if (!user.HasItem(1088000, second ? 5 : 1)) text = second ? "You must have at least five DragonBalls!" : "You must have at least one DragonBall!";
+            else if (user.TryNativeOpenSocket(uid)) text = second ? "You have added a second socket successfully!" : "You have added your first socket successfully!";
+            else
+            {
+                if (!user.CanAcceptSessionInput()) user.Disconnect(false);
+                return;
+            }
+            user.SendMessage("SYSTEM", user.Name, text, uint.MaxValue, ChatType.MessageBox);
         }
 
         // Original rules: a locked or suspicious item stays, a bound item is destroyed, anything else falls on the ground.
@@ -1714,8 +1773,14 @@ namespace Albetros.Game
                         #region 1027 Socket Gem
                         case 1027:
                             {
-                                // Native socket contract is not qualified; never consume legacy offsets.
-                                if (user.UsesNative5987Game) return;
+                                if (user.UsesNative5987Game)
+                                {
+                                    uint equipment, stone; byte slot; bool remove;
+                                    if (NativeRegistered() && TryDecodeNativeGem(packet, user.UID, out equipment, out stone, out slot, out remove))
+                                        user.TryNativeSocketGem(equipment, stone, slot, remove);
+                                    if (!user.CanAcceptSessionInput()) user.Disconnect(false);
+                                    return;
+                                }
                                 uint ItemID = BitConverter.ToUInt32(packet, 8);
                                 uint GemID = BitConverter.ToUInt32(packet, 12);
                                 byte socket = (byte)BitConverter.ToUInt16(packet, 16);

@@ -51,10 +51,31 @@ namespace Albetros.Game
             return change.Valid(main);
         }
 
+        // 5987 builders 0x76DD7D and 0x76DE0B: mode 4, count 5, main item 8, then the items that are used up.
+        internal static bool TryDecodeNativeComposition(byte[] frame, out byte mode, out uint[] items)
+        {
+            mode = 0; items = null;
+            if (frame == null || frame.Length < 24 || BitConverter.ToUInt16(frame, 2) != 2036) return false;
+            int count = frame[5];
+            if (count < 2 || count > 40 || frame.Length != 16 + 4 * count ||
+                BitConverter.ToUInt16(frame, 0) != 8 + 4 * count) return false;
+            mode = frame[4];
+            items = new uint[count];
+            Buffer.BlockCopy(frame, 8, items, 0, 4 * count);
+            return items.All(i => i != 0) && items.Distinct().Count() == count;
+        }
+
         public static void CompositionHandler(byte[] packet, Player user)
         {
-            // The legacy 2036 offsets are not a qualified native contract.
-            if (user.UsesNative5987Game) return;
+            if (user.UsesNative5987Game)
+            {
+                byte mode; uint[] items;
+                if (!TryDecodeNativeComposition(packet, out mode, out items)) return;
+                for (int i = 1; i < items.Length; i++)
+                    if (!user.TryNativeComposition(items[0], items[i], mode)) break;
+                if (!user.CanAcceptSessionInput()) user.Disconnect(false);
+                return;
+            }
             uint MainUID = BitConverter.ToUInt32(packet, 8),//Gets MainItem UID
                                              MinorUID = BitConverter.ToUInt32(packet, 12);//Gets Contribution UID
             if (!user.Inventory.ContainsKey(MainUID))

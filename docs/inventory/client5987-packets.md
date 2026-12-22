@@ -62,3 +62,24 @@ uid or amount u32 @4, action u16 @8. Sends: 1 request, 2 close, 6 add item, 7 si
 
 ## 1019 friends and enemies, 68 bytes, both ways
 uid u32 @4, action u8 @8, online u8 @9, name @20 (16 bytes). Reads actions 10 to 20; names in the original enum.
+
+## 10014 another player, client reads (constructor 7C52C8, receiver 7C562D). Read, not yet seen in the game.
+| Field | Old offset | 5987 offset |
+|---|---|---|
+| look, uid, guild id, guild rank | 4, 8, 12, 16 | 8, 12, 16, 20 |
+| effect flags | 22 (16 bytes) | 26 (24 bytes) |
+| helmet, garment, armor, left weapon, right weapon, right accessory, left accessory, steed | 40 to 68 | 52 to 80, same order |
+| steed armor | 76 | 84 |
+| hair, x, y | 84, 86, 88 | 106, 102, 104 |
+| direction, action | 90, 91 | 108, 109 |
+| reborn, level | 98, 99 | 116, 117 |
+| armor, shield, helmet colour | 123, 125, 127 | 145, 147, 149 |
+| steed plus, steed colour | 133, 139 | 155, 161 |
+| boss flag, four artifact types | 181, 182 to 194 | 203, 204 to 216 |
+| strings, the first is the name | 218 | 257 |
+
+Unproven and left at zero: away, title, nobility, quiz points, profession. Uids 100001 to 199999 and from 1000000 are classed differently (753AE5).
+
+## More about 1009 and 10010
+- All 38 calls of the two 1009 builders were listed. The client never sends 19 (quality) or 20 (level); 2036 modes 6 and 7 may be these upgrades. Action 43 sends the item uid and a yes/no value. Action 28 sends two item uids.
+- Portal: one caller sends the portal tile in data1, two send 0 there. The server uses its own position of the player. Emote numbers are those of ConquerAction (sit 250).
