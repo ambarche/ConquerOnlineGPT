@@ -369,8 +369,6 @@ namespace Albetros.Game
                 case ItemAction.Unequip: UnequipItem(request); return;
                 case ItemAction.Use: UseOrEquipItem(request); return;
                 case ItemAction.Drop: DropNativeItem(request.Id); return;
-                case ItemAction.Improve: UpgradeNativeItem(request, true); return;
-                case ItemAction.Uplev: UpgradeNativeItem(request, false); return;
                 case ItemAction.SocketEquipment: OpenNativeSocket(request.Id); return;
                 case ItemAction.Buy: if (user.Alive) Handler.BuyFromShop(request, user); return;
                 case ItemAction.Sell: if (user.Alive) Handler.SellToShop(request, user); return;
@@ -395,26 +393,28 @@ namespace Albetros.Game
         }
 
         // Same rules, chances and messages as the original upgrade; the item and the material change in one transaction.
-        private void UpgradeNativeItem(ItemPacket request, bool quality)
+        // Returns true only when the attempt was made and failed, so that the next material may be tried.
+        internal bool UpgradeNativeItem(uint uid, uint material, bool quality)
         {
             Structures.ItemInfo item;
-            if (!user.Alive || !user.Inventory.TryGetValue(request.Id, out item) || !item.ItemtypeData.HasValue) return;
+            if (!user.Alive || !user.Inventory.TryGetValue(uid, out item) || !item.ItemtypeData.HasValue) return false;
             if (!quality && item.ItemtypeData.Value.Requirements.Level >= 120)
             {
                 user.SendMessage("SYSTEM", user.Name, "Cannot upgrade past level 120.", uint.MaxValue, ChatType.System);
-                return;
+                return false;
             }
             uint before = item.StaticID; byte gem1 = item.Gem1, gem2 = item.Gem2;
             string name = item.ItemtypeData.Value.Name;
-            if (!user.TryNativeUpgrade(request.Id, request.Data1, quality))
+            if (!user.TryNativeUpgrade(uid, material, quality))
             {
                 if (!user.CanAcceptSessionInput()) user.Disconnect(false);
-                return;
+                return false;
             }
             if (item.Gem1 != gem1) Kernel.SendToServer(new Packet.TalkPacket(ChatType.Center, user.Name + " is so lucky to make the first socket in his/her " + name));
             else if (item.Gem2 != gem2) Kernel.SendToServer(new Packet.TalkPacket(ChatType.Center, user.Name + " is so lucky to make the second socket in his/her " + name));
             user.SendMessage("SYSTEM", user.Name, item.StaticID == before ? "Failure! Your item failed to upgrade" :
                 quality ? "SUCCESS! Your item's quality has been upgraded" : "Success! Your item's level has been upgraded", uint.MaxValue, ChatType.System);
+            return item.StaticID == before;
         }
 
         private void OpenNativeSocket(uint uid)

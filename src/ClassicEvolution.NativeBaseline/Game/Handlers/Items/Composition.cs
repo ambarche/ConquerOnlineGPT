@@ -15,7 +15,7 @@ namespace Albetros.Game
             change = null;
             if (main == null || minor == null || main.UniqueID == minor.UniqueID ||
                 main.Location != 0 || minor.Location != 0 || !main.ItemtypeData.HasValue || !minor.ItemtypeData.HasValue ||
-                main.Free || main.Locked || main.Suspicious || minor.Free || minor.Locked || minor.Suspicious ||
+                main.Suspicious || minor.Free || minor.Locked || minor.Suspicious ||
                 main.Plus >= 9 || minor.Plus == 0 || minor.Plus > 9) return false;
             bool stone = minor.StaticID >= 730001 && minor.StaticID <= 730009 &&
                 minor.Plus == minor.StaticID % 10;
@@ -70,7 +70,14 @@ namespace Albetros.Game
             if (user.UsesNative5987Game)
             {
                 byte mode; uint[] items;
-                if (!TryDecodeNativeComposition(packet, out mode, out items)) return;
+                if (!TryDecodeNativeComposition(packet, out mode, out items) || !user.FinishedLogin || !user.CanAcceptSessionInput()) return;
+                if (mode == 6 || mode == 7)
+                {
+                    // Level (6) and quality (7) upgrade: one original attempt per material, until one succeeds.
+                    for (int i = 1; i < items.Length; i++)
+                        if (!user.Handler.UpgradeNativeItem(items[0], items[i], mode == 7)) return;
+                    return;
+                }
                 for (int i = 1; i < items.Length; i++)
                     if (!user.TryNativeComposition(items[0], items[i], mode)) break;
                 if (!user.CanAcceptSessionInput()) user.Disconnect(false);

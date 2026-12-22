@@ -1617,7 +1617,7 @@ namespace Albetros.Game
                 Structures.Itemtype type;
                 uint proceeds;
                 if (!Alive || !nativeCurrencyLoaded || !Inventory.TryGetValue(uid, out item) ||
-                    !item.ItemtypeData.HasValue || item.Location != 0 || item.Locked || item.Suspicious || item.Free ||
+                    !item.ItemtypeData.HasValue || item.Location != 0 || item.Locked || item.Suspicious ||
                     !Kernel.Itemtypes.TryGetValue(item.StaticID, out type) ||
                     !global::Albetros.Game.Handler.TryShopSale(_money, (uint)Common.MAX_USERMONEY, type.Price,
                         item.CurrentDura, item.MaximumDura, out proceeds)) return null;
@@ -1647,8 +1647,13 @@ namespace Albetros.Game
 
         private static bool NativeAttributeEligible(Structures.ItemInfo item)
         {
-            return item != null && item.Location == 0 && item.ItemtypeData.HasValue &&
-                !item.Free && !item.Locked && !item.Suspicious;
+            return item != null && item.Location == 0 && item.ItemtypeData.HasValue && !item.Suspicious;
+        }
+
+        // Materials that are used up may be bound, as in the original, but never locked.
+        private static bool NativeMaterialEligible(Structures.ItemInfo item)
+        {
+            return NativeAttributeEligible(item) && !item.Locked;
         }
 
         private static Database.InventoryWrite AttributeWrite(Structures.ItemInfo item, Database.ItemAttributeChange change)
@@ -1659,11 +1664,11 @@ namespace Albetros.Game
         private bool AppendNativeMaterials(List<Database.InventoryWrite> writes, uint type, int count, uint exclude)
         {
             foreach (var item in Inventory.Values.Where(i => i.StaticID == type && i.UniqueID != exclude &&
-                NativeAttributeEligible(i)).OrderBy(i => i.UniqueID))
+                NativeMaterialEligible(i)).OrderBy(i => i.Free).ThenBy(i => i.UniqueID))
             {
                 int have = Math.Max(1, (int)item.Amount), take = Math.Min(have, count);
                 writes.Add(new Database.InventoryWrite(item, item.Amount,
-                    take == have ? (ushort?)null : (ushort)(have - take), requireUnrestricted: true));
+                    take == have ? (ushort?)null : (ushort)(have - take), requireUnrestricted: !item.Free));
                 count -= take;
                 if (count == 0) return true;
             }
@@ -1999,7 +2004,7 @@ namespace Albetros.Game
             {
                 var item = Equipment.GetItemBySlot((ItemLocation)slot);
                 if (item == null || item.Location != slot || !item.ItemtypeData.HasValue ||
-                    item.Free || item.Locked || item.Suspicious || item.Plus > 9 ||
+                    item.Suspicious || item.Plus > 9 ||
                     object.ReferenceEquals(item, _disguiseGarment)) return null;
                 uint next = item.StaticID;
                 int cost;
@@ -2057,7 +2062,7 @@ namespace Albetros.Game
                 else
                 {
                     if (old != 255 || uid == gemUid || !Inventory.TryGetValue(gemUid, out gem) ||
-                        !NativeAttributeEligible(gem) || gem.StaticID < 700001 || gem.StaticID > 700073 ||
+                        !NativeMaterialEligible(gem) || gem.StaticID < 700001 || gem.StaticID > 700073 ||
                         gem.StaticID % 10 < 1 || gem.StaticID % 10 > 3) return null;
                     next = (byte)(gem.StaticID % 1000);
                     writes.Add(new Database.InventoryWrite(gem, gem.Amount,
@@ -2094,7 +2099,7 @@ namespace Albetros.Game
                 Structures.ItemInfo item, material;
                 if (!Alive || uid == materialUid || !Inventory.TryGetValue(uid, out item) ||
                     !Inventory.TryGetValue(materialUid, out material) || !NativeAttributeEligible(item) ||
-                    !NativeAttributeEligible(material) || item.CurrentDura == 0 ||
+                    !NativeMaterialEligible(material) || item.CurrentDura == 0 ||
                     Calculations.Items.ItemPosition(item.StaticID) == 0) return null;
                 if (quality ? material.StaticID != 1088000 :
                     (material.StaticID != 1088001 && material.StaticID != 1088002)) return null;
@@ -2122,8 +2127,10 @@ namespace Albetros.Game
                 byte g1 = item.Gem1, g2 = item.Gem2;
                 if (success)
                 {
-                    if (g1 == 0 && g2 == 0 && Calculations.Damage.PercentSuccess(quality ? 1.5 : .5)) g1 = 255;
-                    else if (g1 != 0 && g2 == 0 && Calculations.Damage.PercentSuccess(quality ? .9 : .3)) g2 = 255;
+                    // Original chances. Its second roll could open socket 2 while socket 1 was closed; here it opens socket 1.
+                    bool second = Calculations.Damage.PercentSuccess(quality ? .9 : .3);
+                    if (g1 == 0) { if (second || Calculations.Damage.PercentSuccess(quality ? 1.5 : .5)) g1 = 255; }
+                    else if (g2 == 0 && second) g2 = 255;
                 }
                 var change = new Database.ItemAttributeChange(item, item.Plus, item.Composition, item.SocketProgress,
                     type: success ? next : item.StaticID, gem1: g1, gem2: g2,

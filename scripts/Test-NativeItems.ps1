@@ -170,5 +170,23 @@ Check 'turning, emotes, portals and viewing gear are read' ((World 1000001 79 0 
 Check 'nobody acts for another player' ((World 1000002 79 0 6) -eq 'refused')
 Check 'a direction above 7 and an unlisted action are refused' ((World 1000001 79 0 8) -eq 'refused' -and (World 1000001 95 0 0) -eq 'refused')
 
+# Bound and locked items: the original upgrades, repairs, sockets and composes them, but uses up no bound stone.
+$itemType = $item.GetType()
+function Item([uint32]$uid, [uint32]$type, [byte]$plus, [bool]$bound, [bool]$locked, [bool]$suspicious) {
+    $i = New-Raw $itemType
+    foreach ($pair in @('UniqueID', $uid), @('StaticID', $type), @('Plus', $plus), @('Free', $bound), @('Locked', $locked), @('Suspicious', $suspicious), @('CurrentDura', [uint16]10), @('MaximumDura', [uint16]20)) {
+        $m = $itemType.GetMember($pair[0], $all)[0]
+        if ($m -is [Reflection.PropertyInfo]) { $m.SetValue($i, $pair[1], $null) } else { $m.SetValue($i, $pair[1]) }
+    }
+    $i
+}
+$changeType = $game.GetType('Albetros.Game.Database+ItemAttributeChange', $true)
+function Repairable($i) {
+    $c = $changeType.GetConstructors($all)[0].Invoke([object[]]@($i.PSObject.BaseObject, $i.Plus, $i.Composition, $i.SocketProgress, $null, $null, $null, [uint16]20, $null))
+    $changeType.GetMethod('Valid', $all).Invoke($c, [object[]]@($i.PSObject.BaseObject))
+}
+Check 'a bound and a locked item can be repaired' ((Repairable (Item 1 410003 0 $true $false $false)) -and (Repairable (Item 1 410003 0 $false $true $false)))
+Check 'a suspicious item cannot be repaired' (-not (Repairable (Item 1 410003 0 $false $false $true)))
+
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

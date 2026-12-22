@@ -1704,7 +1704,8 @@ namespace Albetros.Game
             }
             internal bool Valid(Structures.ItemInfo item)
             {
-                return Matches(item) && !item.Locked && !item.Suspicious && !item.Free &&
+                // The original also repairs, upgrades and sockets bound and locked items.
+                return Matches(item) && !item.Suspicious &&
                     Plus >= OldPlus && Plus <= 9 && Type != 0 && Dura <= MaxDura &&
                     (Plus != OldPlus || Progress != OldProgress || SocketProgress != OldSocketProgress ||
                     Type != OldType || Gem1 != OldGem1 || Gem2 != OldGem2 || Dura != OldDura || MaxDura != OldMaxDura);
@@ -1886,9 +1887,10 @@ namespace Albetros.Game
                                 BindItemParameter(c, "@color", w.Item.Color);
                                 BindItemParameter(c, "@socketProgress", w.Item.SocketProgress);
                                 BindItemParameter(c, "@progress", w.Item.Composition);
-                                // Bound items are allowed only for an exact validated novice opening plan.
-                                where += " AND Locked=0 AND Suspicious=0 AND Free=" +
-                                    (opening!=null && w.Item.Free?"1":"0") + " AND Dura=@dura AND MaxDura=@maxDura" +
+                                // Which bound or locked item may be used is decided by the plan; the row must still be the same.
+                                BindItemParameter(c, "@locked", w.Item.Locked ? 1 : 0);
+                                BindItemParameter(c, "@free", w.Item.Free ? 1 : 0);
+                                where += " AND Locked=@locked AND Suspicious=0 AND Free=@free AND Dura=@dura AND MaxDura=@maxDura" +
                                     " AND Plus=@plus AND Minus=@minus AND Enchant=@enchant AND Soc1=@soc1 AND Soc2=@soc2" +
                                     " AND Color=@color AND SocketProgress=@socketProgress AND Progress=@progress";
                             }
