@@ -1,0 +1,54 @@
+{
+  "unit": "PART A step4",
+  "ownerOfficialChainRequirement": "6090 package or independently verified official 5987 only, never -NewGeneration-.rar",
+  "files": [
+    {
+      "file": "Chat.dll",
+      "stagedPath": "D:\\CQ GPT\\ClientCandidates\\5987-PEQualifiedStage-20261218\\Client\\Chat.dll",
+      "stagedSHA256": "ED9444535165D421FF8FBD036408ED58C4931FC7DDA5D0CBE969553F842BDD91",
+      "official6090Path": "D:\\CQ GPT\\conqer clients\\6090\\Chat.dll",
+      "official6090SHA256": "025F9298580326B4705F5C7F0C564B97961770BA901E7CC3A8C12726B465023C",
+      "identicalToOfficial6090": false,
+      "independentOfficial5987Evidence": "NOT_ESTABLISHED",
+      "approvedPin": false
+    },
+    {
+      "file": "GameData.dll",
+      "stagedPath": "D:\\CQ GPT\\ClientCandidates\\5987-PEQualifiedStage-20261218\\Client\\GameData.dll",
+      "stagedSHA256": "CB105401D6D3DFEEE28733962E523E54D7846D5CC3518DB98A432FC6FC6402A8",
+      "official6090Path": "D:\\CQ GPT\\conqer clients\\6090\\GameData.dll",
+      "official6090SHA256": "6C09B616419562D77C3411FD0C88A6AFEF3652EDE6E8D1B238283E1251AAFC79",
+      "identicalToOfficial6090": false,
+      "independentOfficial5987Evidence": "NOT_ESTABLISHED",
+      "approvedPin": false
+    },
+    {
+      "file": "NdSafeDll.dll",
+      "stagedPath": "D:\\CQ GPT\\ClientCandidates\\5987-PEQualifiedStage-20261218\\Client\\NdSafeDll.dll",
+      "stagedSHA256": "0D3E94337C1802B380CE598971397AE225BAA435F03E23F4BF158777F49378F8",
+      "official6090Path": "D:\\CQ GPT\\conqer clients\\6090\\NdSafeDll.dll",
+      "official6090SHA256": "0D3E94337C1802B380CE598971397AE225BAA435F03E23F4BF158777F49378F8",
+      "identicalToOfficial6090": true,
+      "independentOfficial5987Evidence": "NOT_ESTABLISHED",
+      "approvedPin": true
+    },
+    {
+      "file": "RoleView.dll",
+      "stagedPath": "D:\\CQ GPT\\ClientCandidates\\5987-PEQualifiedStage-20261218\\Client\\RoleView.dll",
+      "stagedSHA256": "CEE518B8A74FCF05868BC504A16A1A80F0D6A5700732BE13A88D19AA0B7BC84F",
+      "official6090Path": "D:\\CQ GPT\\conqer clients\\6090\\RoleView.dll",
+      "official6090SHA256": "8DE1356026DAD1F1C562CD6168255F8B165F2FA791C8A2C990442FAB41BD85AC",
+      "identicalToOfficial6090": false,
+      "independentOfficial5987Evidence": "NOT_ESTABLISHED",
+      "approvedPin": false
+    }
+  ],
+  "withdrawnUnprovenExpiredPins": [
+    "Chat.dll",
+    "GameData.dll",
+    "RoleView.dll"
+  ],
+  "verifiedNdSafeDllPinRetained": true,
+  "noStagedFileRemovedHere": true,
+  "noClientStarted": true
+}
