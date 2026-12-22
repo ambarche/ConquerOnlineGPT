@@ -4198,6 +4198,16 @@ namespace Albetros.Game
                     view[0] = 88;
                     packet = view;
                 }
+                if (opcode == 1022)
+                {
+                    packet = InteractPacket.EncodeNative(packet, Native.timeGetTime());
+                    if (packet == null) return;
+                }
+                if (opcode == 1105)
+                {
+                    packet = UseSpell.EncodeNative(packet);
+                    if (packet == null) return;
+                }
                 if (opcode == 1101 && packet.Length == 32)
                 {
                     packet = Packet.GroundItem.EncodeNative(packet, Native.timeGetTime());

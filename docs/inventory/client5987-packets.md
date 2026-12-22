@@ -83,3 +83,14 @@ Unproven and left at zero: life, away, title, nobility, quiz points, profession.
 ## More about 1009 and 10010
 - All 38 calls of the two 1009 builders were listed. The client never sends 19 (quality) or 20 (level). It sends 2036 instead: **mode 6 is the level upgrade** (Meteor 1088001, MeteorTear 1088002, DragonBall 1088000), **mode 7 the quality upgrade** (DragonBall); main item first, then one or more materials (48335B, 4833AA, 53D3D5). It reads no 2036 answer. Action 43 sends the item uid and a yes/no value. Action 28 sends two item uids.
 - Portal: one caller sends the portal tile in data1, two send 0 there. The server uses its own position of the player. Emote numbers are those of ConquerAction (sit 250).
+
+## 1022 fight and interaction, 44 bytes, both ways (builders 76A185, 76A293, 76A324, 76A3CF, 76A486; receiver 76A52D)
+| tick | tick | sender | target | x | y | action | effect | extra | activation type, value |
+|---|---|---|---|---|---|---|---|---|---|
+| u32 @4 | u32 @8 | u32 @12 | u32 @16 | u16 @20 | u16 @22 | **u16 @24** | u32 @28, or skill u16 @28 and level u16 @30 | u32 @32 | u32 @36, @40 (meaning unproven) |
+
+The old body moved by 4. A magic attack (24) sent by the client is scrambled with the sender id exactly as in the original server; the rotate 67D8C6 goes right. For the scrambled skill values 1000 to 1002, 1030, 1125, 1150, 1160 and 1165 the level gets one more mask, 0x6279 (76A246). The client does not scramble or unscramble what it receives.
+Actions sent: 2 hit, 8 court, 9 marry, 22, 24 magic, 25, 28 shoot, 36, 39, 41, 44 counter kill switch, 46 to 50 interactions.
+
+## 1105 spell effect, client reads (7D2DCB, 7D3E96)
+caster u32 @4, first target u32 @8 or x and y u16, skill u16 @12, level u16 @14, **count u8 @19**, targets from @20, 32 bytes each: id @0, damage @4, hit @8. The client also reads u16 @20 and @24 of a target (unproven).

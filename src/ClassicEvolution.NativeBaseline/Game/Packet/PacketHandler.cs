@@ -707,6 +707,18 @@ namespace Albetros.Game
                     return;
                 }
                 CombatDiagnostic.Mark("RX", "generic_frame_gate_passed");
+                if (user.UsesNative5987Game && BitConverter.ToUInt16(packet, 2) == 1022)
+                {
+                    byte[] legacy = NativeRegistered() && user.FinishedLogin ? InteractPacket.DecodeNative(packet, user.UID) : null;
+                    if (legacy == null)
+                    {
+                        CombatDiagnostic.Mark("DECODE", "native_frame_rejected");
+                        if (packet.Length >= 26)
+                            Console.WriteLine("NATIVE_1022_REFUSED size={0} action={1}", packet.Length, BitConverter.ToUInt16(packet, 24));
+                        return;
+                    }
+                    packet = legacy;
+                }
 
                 fixed (byte* ptr = packet)
                 {
@@ -1599,14 +1611,14 @@ namespace Albetros.Game
                         #region 1022: Interaction (melee/magic/interact)
                         case 1022:
                             {
-                                CombatDiagnostic.Mark("DECODE", "native_shape_unverified_before_legacy_parser");
+                                CombatDiagnostic.Mark("DECODE", "before_original_parser");
                                 if (user.StatusSet.ContainsKey(StatusType.ReviveProtection))
                                     user.DetachStatus(StatusType.ReviveProtection);
                                 if (user.ContainsFlag1(Effect1.Riding))
                                     user.RemoveFlag1(Effect1.Riding);
                                 user.Action = ConquerAction.None;
                                 InteractPacket receive = ptr;
-                                CombatDiagnostic.Mark("DECODE", "legacy_parser_returned_unverified");
+                                CombatDiagnostic.Mark("DECODE", "original_parser_returned");
                                 switch (receive.Action)
                                 {
                                     case InteractAction.Court:

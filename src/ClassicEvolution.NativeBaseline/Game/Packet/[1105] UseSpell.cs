@@ -36,6 +36,16 @@ namespace Albetros.Game.Packet
                 return Targets.Count();
             }
         }
+        // The 5987 client reads the number of targets as one byte at 19 (0x7D3E45); the rest is the original layout.
+        internal static byte[] EncodeNative(byte[] legacy)
+        {
+            if (legacy == null || legacy.Length < 60 || BitConverter.ToUInt16(legacy, 2) != 1105 ||
+                BitConverter.ToUInt32(legacy, 16) * 32 + 60 != legacy.Length) return null;
+            var frame = (byte[])legacy.Clone();
+            frame[16] = 0;
+            frame[19] = legacy[16];
+            return frame;
+        }
         public static implicit operator byte[](UseSpell spell)
         {
             if (spell.Targets == null)

@@ -188,5 +188,64 @@ function Repairable($i) {
 Check 'a bound and a locked item can be repaired' ((Repairable (Item 1 410003 0 $true $false $false)) -and (Repairable (Item 1 410003 0 $false $true $false)))
 Check 'a suspicious item cannot be repaired' (-not (Repairable (Item 1 410003 0 $false $false $true)))
 
+# 1022 fight. The scrambling is written here again from the machine code of the client (0x765E7E to 0x765EEC, 0x76A185),
+# and the original reader of the server has to give the same values back.
+$client = New-Object CodeDom.Compiler.CompilerParameters
+$client.CompilerOptions = '/unsafe'; $client.GenerateInMemory = $true
+$folder = Split-Path $game.Location
+foreach ($file in 'Albetros.Game.exe', 'Albetros.Core.dll') { [void]$client.ReferencedAssemblies.Add((Join-Path $folder $file)) }
+Add-Type -CompilerParameters $client -TypeDefinition @'
+using System;
+using Albetros.Game.Packet;
+public static unsafe class Client1022 {
+    static ushort Ror(uint v, int n) { v &= 0xffff; return (ushort)(v << (16 - n) | v >> n); }
+    static void Put(byte[] f, int at, uint value, int size) { Array.Copy(BitConverter.GetBytes(value), 0, f, at, size); }
+    public static byte[] Frame(uint me, uint target, ushort x, ushort y, ushort action, uint effect, uint extra) {
+        var f = new byte[52]; Put(f, 0, 44, 2); Put(f, 2, 1022, 2); Put(f, 4, 77, 4); Put(f, 8, 0x12345678, 4); Put(f, 12, me, 4);
+        Put(f, 16, target, 4); Put(f, 20, x, 2); Put(f, 22, y, 2); Put(f, 24, action, 2); Put(f, 26, 0xCCCC, 2); Put(f, 28, effect, 4); Put(f, 32, extra, 4);
+        return f;
+    }
+    public static byte[] Magic(uint me, uint target, ushort x, ushort y, ushort skill, ushort level) {
+        uint s = (ushort)(Ror((uint)(skill - 0x14be), 3) ^ me ^ 0x915d);
+        uint t = (target + 0x746f4ae6) ^ me ^ 0x5f2d2463; t = t << 13 | t >> 19;
+        uint l = (ushort)((level + 256 * 0x78) ^ 0x3721);
+        if (s >= 1000 && s <= 1002 || s == 1030 || s == 1125 || s == 1150 || s == 1160 || s == 1165) l ^= 0x6279;
+        return Frame(me, t, (ushort)(Ror((uint)(x - 0xdd12), 1) ^ me ^ 0x2ed6), (ushort)(Ror((uint)(y - 0x76de), 5) ^ me ^ 0xb99b), 24, s | l << 16, 0);
+    }
+    public static string Read(byte[] legacy) {
+        fixed (byte* p = legacy) { InteractPacket r = p; return r.SenderId + "/" + r.TargetId + "/" + r.PositionX + "," + r.PositionY + "/" + (int)r.Action + "/" + r.MagicType + "." + r.MagicLevel + "/" + r.Unknown2; }
+    }
+    public static byte[] Hit(uint from, uint to, uint damage) {
+        return InteractPacket.Create((Albetros.Core.Enum.InteractAction)2, from, to, 300, 278, damage);
+    }
+    public static byte[] Spell(int targets) {
+        var s = new UseSpell { AttackerID = 1000001, SpellID = 1000, SpellLevel = 4, TargetX = 300, TargetY = 278 };
+        for (int i = 0; i < targets; i++) s.AddTarget((uint)(400001 + i), 55);
+        return s;
+    }
+}
+'@
+$fight = $game.GetType('Albetros.Game.Packet.InteractPacket', $true)
+function Read-Fight([byte[]]$frame, [uint32]$uid = 1000001) {
+    $legacy = $fight.GetMethod('DecodeNative', $all).Invoke($null, [object[]]@($frame, $uid)); if ($legacy) { [Client1022]::Read($legacy) } else { 'refused' }
+}
+Check 'a sword hit is read' ((Read-Fight ([Client1022]::Frame(1000001, 400123, 300, 278, 2, 0, 0))) -eq '1000001/400123/300,278/2/0.0/0')
+Check 'an arrow and the extra value of an interaction are read' ((Read-Fight ([Client1022]::Frame(1000001, 400123, 300, 278, 28, 0, 0))) -eq '1000001/400123/300,278/28/0.0/0' -and
+    (Read-Fight ([Client1022]::Frame(1000001, 1000002, 300, 278, 46, 5, 9))) -eq '1000001/1000002/300,278/46/5.0/9')
+$wrong = 0
+foreach ($me in [uint32]1000001, [uint32]1234567, [uint32]4282592) { foreach ($skill in 1000, 1001, 1002, 1045, 1165, 1190, 5010, 6001, 8001, 10310, 11005) { foreach ($level in 0, 4, 9) {
+    if ((Read-Fight ([Client1022]::Magic($me, 400123, 300, 278, $skill, $level)) $me) -ne "$me/400123/300,278/24/$skill.$level/0") { $wrong++ } } } }
+Check "99 magic attacks are read ($wrong wrong)" ($wrong -eq 0)
+$extraMask = 0; foreach ($skill in 1..65535) { $f = [Client1022]::Magic([uint32]1000001, 400123, 300, 278, $skill, 4); if ([BitConverter]::ToUInt16($f, 28) -eq 1165) { $extraMask = $skill; break } }
+Check 'the additional mask on the level is removed' ((Read-Fight ([Client1022]::Magic([uint32]1000001, 400123, 300, 278, $extraMask, 4))) -eq "1000001/400123/300,278/24/$extraMask.4/0")
+$short = [Client1022]::Frame(1000001, 400123, 300, 278, 2, 0, 0)
+Check 'nobody hits in the name of another player, and a wrong length is refused' ((Read-Fight $short 1000002) -eq 'refused' -and (Read-Fight ([byte[]]$short[0..50])) -eq 'refused')
+$out = $fight.GetMethod('EncodeNative', $all).Invoke($null, [object[]]@(([Client1022]::Hit(400123, 1000001, 57)), [uint32]99))
+Check 'a hit is sent where the client reads it' ($out.Length -eq 52 -and $out[0] -eq 44 -and [BitConverter]::ToUInt32($out, 4) -eq 99 -and [BitConverter]::ToUInt32($out, 12) -eq 400123 -and
+    [BitConverter]::ToUInt32($out, 16) -eq 1000001 -and [BitConverter]::ToUInt16($out, 20) -eq 300 -and [BitConverter]::ToUInt32($out, 24) -eq 2 -and [BitConverter]::ToUInt32($out, 28) -eq 57)
+$spell = $game.GetType('Albetros.Game.Packet.UseSpell', $true).GetMethod('EncodeNative', $all)
+$two = $spell.Invoke($null, [object[]](, [Client1022]::Spell(2)))
+Check 'a spell carries its number of targets at 19' ($two.Length -eq 124 -and $two[16] -eq 0 -and $two[19] -eq 2 -and [BitConverter]::ToUInt32($two, 20) -eq 400001 -and [BitConverter]::ToUInt32($two, 52) -eq 400002)
+
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

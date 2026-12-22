@@ -82,6 +82,41 @@ namespace Albetros.Game.Packet
             return packet;
         }
 
+        // The 5987 client has a second tick at 4. Everything after it is the original body moved by 4,
+        // 44 bytes long (builders 0x76A185 to 0x76A486, receiver 0x76A52D). The original code below
+        // reads the result; the scrambling of a magic attack (0x765E7E, rotate 0x67D8C6) is the original one.
+        internal static byte[] DecodeNative(byte[] frame, uint uid)
+        {
+            if (uid == 0 || frame == null || frame.Length != 52 || BitConverter.ToUInt16(frame, 0) != 44 ||
+                BitConverter.ToUInt16(frame, 2) != 1022 || BitConverter.ToUInt32(frame, 12) != uid) return null;
+            var legacy = new byte[48];
+            legacy[0] = 40;
+            Buffer.BlockCopy(frame, 2, legacy, 2, 2);
+            Buffer.BlockCopy(frame, 8, legacy, 4, 36);
+            legacy[22] = legacy[23] = 0; // the client writes the action as 16 bits and leaves the rest unset
+            if (BitConverter.ToUInt16(legacy, 20) == (ushort)InteractAction.MagicAttack)
+            {
+                // 0x76A246: for these values of the already scrambled skill the level gets one more mask.
+                ushort skill = BitConverter.ToUInt16(legacy, 24);
+                if ((skill >= 1000 && skill <= 1002) || skill == 1030 || skill == 1125 ||
+                    skill == 1150 || skill == 1160 || skill == 1165)
+                { legacy[26] ^= 0x79; legacy[27] ^= 0x62; }
+            }
+            return legacy;
+        }
+
+        internal static byte[] EncodeNative(byte[] legacy, uint tick)
+        {
+            if (legacy == null || legacy.Length != 48 || BitConverter.ToUInt16(legacy, 0) != 40 ||
+                BitConverter.ToUInt16(legacy, 2) != 1022) return null;
+            var frame = new byte[52];
+            frame[0] = 44;
+            Buffer.BlockCopy(legacy, 2, frame, 2, 2);
+            Buffer.BlockCopy(BitConverter.GetBytes(tick), 0, frame, 4, 4);
+            Buffer.BlockCopy(legacy, 4, frame, 8, 36);
+            return frame;
+        }
+
         public static implicit operator InteractPacket(byte* ptr)
         {
             var packet = new InteractPacket();
