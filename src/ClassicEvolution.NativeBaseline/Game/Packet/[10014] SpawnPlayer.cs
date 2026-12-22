@@ -272,6 +272,21 @@ namespace Albetros.Game.Packet
             return uid >= 400000 && uid <= 500500;
         }
 
+        // End of the three strings at 218, the first of which is the name; 0 when they are not valid.
+        private static int SpawnStringsEnd(byte[] legacy)
+        {
+            if (legacy[218] != 3) return 0;
+            int end = 219, limit = legacy.Length - 8;
+            for (int i = 0; i < 3; i++)
+            {
+                if (end >= limit) return 0;
+                int len = legacy[end++];
+                if (len > 35 || len > limit - end || (i == 0 && len == 0)) return 0;
+                end += len;
+            }
+            return end;
+        }
+
         // Pinned 5987 MsgPlayer constructor 0x7C52C8: string list +0x101.
         // Receiver 0x7C562D/0x7C566C: UID/mesh; 0x7C59FC/0x7C5A0F:
         // level and 32-bit life; 0x7C6550/0x7C6554: actual tile coordinates.
@@ -285,16 +300,9 @@ namespace Albetros.Game.Packet
                 !IsNativeMonsterUid(System.BitConverter.ToUInt32(legacy, 8)) ||
                 System.BitConverter.ToUInt32(legacy, 4) == 0 ||
                 System.BitConverter.ToUInt16(legacy, 80) == 0 ||
-                legacy[181] != 0 || legacy[218] != 3) return null;
-            int end = 219;
-            int limit = legacy.Length - 8;
-            for (int i = 0; i < 3; i++)
-            {
-                if (end >= limit) return null;
-                int len = legacy[end++];
-                if (len > 35 || len > limit - end || (i == 0 && len == 0)) return null;
-                end += len;
-            }
+                legacy[181] != 0) return null;
+            int end = SpawnStringsEnd(legacy);
+            if (end == 0) return null;
             var frame = new byte[257 + end - 218 + 8];
             System.Buffer.BlockCopy(System.BitConverter.GetBytes((ushort)(frame.Length - 8)), 0, frame, 0, 2);
             System.Buffer.BlockCopy(legacy, 2, frame, 2, 2);
@@ -306,6 +314,30 @@ namespace Albetros.Game.Packet
             System.Buffer.BlockCopy(legacy, 82, frame, 100, 2);
             System.Buffer.BlockCopy(legacy, 86, frame, 102, 4);
             System.Buffer.BlockCopy(legacy, 218, frame, 257, end - 218);
+            return frame;
+        }
+
+        // Another player, read by 0x7C562D and what follows it: legacy offset, 5987 offset, bytes.
+        // Life, away, title, nobility and profession are left out until their 5987 place is known.
+        private static readonly int[,] NativePlayerFields = {
+            { 4, 8, 14 }, { 22, 26, 16 }, { 40, 52, 32 }, { 76, 84, 4 }, { 84, 106, 2 }, { 86, 102, 4 },
+            { 90, 108, 2 }, { 98, 116, 3 }, { 123, 145, 6 }, { 133, 155, 1 }, { 139, 161, 4 }, { 182, 204, 16 } };
+        internal static byte[] EncodeNativePlayer(byte[] legacy)
+        {
+            if (legacy == null || legacy.Length < 229 || legacy.Length > 985 ||
+                System.BitConverter.ToUInt16(legacy, 0) != legacy.Length - 8 ||
+                System.BitConverter.ToUInt16(legacy, 2) != 10014 ||
+                System.BitConverter.ToUInt32(legacy, 4) == 0 || System.BitConverter.ToUInt32(legacy, 8) == 0 ||
+                IsNativeMonsterUid(System.BitConverter.ToUInt32(legacy, 8))) return null;
+            int strings = SpawnStringsEnd(legacy) - 218;
+            if (strings <= 0) return null;
+            var frame = new byte[257 + strings + 8];
+            System.Buffer.BlockCopy(System.BitConverter.GetBytes((ushort)(frame.Length - 8)), 0, frame, 0, 2);
+            System.Buffer.BlockCopy(legacy, 2, frame, 2, 2);
+            System.Buffer.BlockCopy(System.BitConverter.GetBytes(System.Environment.TickCount), 0, frame, 4, 4);
+            for (int i = 0; i < NativePlayerFields.GetLength(0); i++)
+                System.Buffer.BlockCopy(legacy, NativePlayerFields[i, 0], frame, NativePlayerFields[i, 1], NativePlayerFields[i, 2]);
+            System.Buffer.BlockCopy(legacy, 218, frame, 257, strings);
             return frame;
         }
 

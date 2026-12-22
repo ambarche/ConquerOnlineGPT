@@ -135,5 +135,27 @@ Check 'composition reads the main item and every item that is used up' ((Compose
 Check 'the same item twice is refused' ((Compose 0 @(7001, 7001)) -eq 'refused' -and (Compose 0 @(7001, 7002, 7002)) -eq 'refused')
 Check 'a main item alone is refused' ((Compose 0 @(7001)) -eq 'refused')
 
+# Another player (10014, receiver 0x7C562D). Every legacy byte gets its own value, so a wrong place is seen.
+$spawnType = $game.GetType('Albetros.Game.Packet.SpawnPlayerPacket', $true)
+$box = [Activator]::CreateInstance($spawnType)
+function Put([string]$name, $value) { $f = $spawnType.GetField($name, $all); $f.SetValue($box, $(if ($f.FieldType.IsEnum) { [Enum]::ToObject($f.FieldType, $value) } else { [Convert]::ChangeType($value, $f.FieldType) })) }
+$put = [ordered]@{ Lookface = 1381003; Id = 1000002; GuildId = 77; HelmetType = 111; GarmentType = 112; ArmorType = 113; WeaponLType = 114; WeaponRType = 115; MountType = 300000
+    MountArmor = 116; Hair = 341; PositionX = 439; PositionY = 384; Direction = 5; Action = 250; Rebirth = 2; Level = 137; ArmorColor = 4; ShieldColor = 5; HelmetColor = 6
+    MountPlus = 7; MountColor = 123456; HelmetArtifactType = 801; WeaponRArtifactType = 804 }
+foreach ($k in $put.Keys) { Put $k $put[$k] }
+$packer = [Activator]::CreateInstance($spawnType.GetField('Strings', $all).FieldType)
+foreach ($s in 'Tester', '', '') { [void]$packer.GetType().GetMethod('AddString', [type[]]@([string])).Invoke($packer, [object[]]@($s)) }
+$spawnType.GetField('Strings', $all).SetValue($box, $packer)
+[byte[]]$old = $spawnType.GetMethods($all) | Where-Object { $_.Name -eq 'op_Implicit' -and $_.ReturnType -eq [byte[]] } | ForEach-Object { , $_.Invoke($null, [object[]]@($box)) }
+[byte[]]$n = $spawnType.GetMethod('EncodeNativePlayer', $all).Invoke($null, [object[]]@(, $old))
+function U4($at) { [BitConverter]::ToUInt32($n, $at) }; function U2($at) { [BitConverter]::ToUInt16($n, $at) }
+Check 'another player keeps look, uid, guild, gear and place' ((U4 8) -eq 1381003 -and (U4 12) -eq 1000002 -and (U4 16) -eq 77 -and (U4 52) -eq 111 -and (U4 56) -eq 112 -and
+    (U4 60) -eq 113 -and (U4 64) -eq 114 -and (U4 68) -eq 115 -and (U4 80) -eq 300000 -and (U4 84) -eq 116 -and (U2 102) -eq 439 -and (U2 104) -eq 384 -and (U2 106) -eq 341)
+Check 'another player keeps direction, action, reborn, level and colours' ($n[108] -eq 5 -and $n[109] -eq 250 -and $n[116] -eq 2 -and (U2 117) -eq 137 -and (U2 145) -eq 4 -and
+    (U2 147) -eq 5 -and (U2 149) -eq 6 -and $n[155] -eq 7 -and (U4 161) -eq 123456 -and (U4 204) -eq 801 -and (U4 216) -eq 804)
+[byte[]]$bad = $old.Clone(); $bad[219] = 0
+Check 'a player without a name is not sent' ($null -eq $spawnType.GetMethod('EncodeNativePlayer', $all).Invoke($null, [object[]]@(, $bad)))
+Check 'the name is the first string and the length fits' ($n[257] -eq 3 -and $n[258] -eq 6 -and [Text.Encoding]::ASCII.GetString($n, 259, 6) -eq 'Tester' -and (U2 0) -eq $n.Length - 8)
+
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

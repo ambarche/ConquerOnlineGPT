@@ -4200,6 +4200,13 @@ namespace Albetros.Game
                     packet = SpawnPlayerPacket.EncodeNativeMonster(packet);
                     if (packet == null) { TraceNativeEntity("encode_rejected", 10014, 0); return; }
                 }
+                else if (opcode == 10014)
+                {
+                    // The client refuses its own uid (0x7C53C1); it knows itself from 1006.
+                    if (packet.Length >= 12 && BitConverter.ToUInt32(packet, 8) == UID) return;
+                    packet = SpawnPlayerPacket.EncodeNativePlayer(packet);
+                    if (packet == null) { TraceNativeEntity("player_encode_rejected", 10014, 0); return; }
+                }
                 if (opcode == 2032)
                 {
                     var dialogHandler = Handler;

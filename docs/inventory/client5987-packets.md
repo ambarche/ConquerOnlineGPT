@@ -78,8 +78,8 @@ uid u32 @4, action u8 @8, online u8 @9, name @20 (16 bytes). Reads actions 10 to
 | boss flag, four artifact types | 181, 182 to 194 | 203, 204 to 216 |
 | strings, the first is the name | 218 | 257 |
 
-Unproven and left at zero: away, title, nobility, quiz points, profession. Uids 100001 to 199999 and from 1000000 are classed differently (753AE5).
+Unproven and left at zero: life, away, title, nobility, quiz points, profession. Uids 100001 to 199999 and from 1000000 are classed differently (753AE5).
 
 ## More about 1009 and 10010
-- All 38 calls of the two 1009 builders were listed. The client never sends 19 (quality) or 20 (level); 2036 modes 6 and 7 may be these upgrades. Action 43 sends the item uid and a yes/no value. Action 28 sends two item uids.
+- All 38 calls of the two 1009 builders were listed. The client never sends 19 (quality) or 20 (level). It sends 2036 instead: **mode 6 is the level upgrade** (Meteor 1088001, MeteorTear 1088002, DragonBall 1088000), **mode 7 the quality upgrade** (DragonBall); main item first, then one or more materials (48335B, 4833AA, 53D3D5). It reads no 2036 answer. Action 43 sends the item uid and a yes/no value. Action 28 sends two item uids.
 - Portal: one caller sends the portal tile in data1, two send 0 there. The server uses its own position of the player. Emote numbers are those of ConquerAction (sit 250).
