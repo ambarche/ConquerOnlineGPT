@@ -47,7 +47,7 @@ def copy_owned(original,destination):
     if not original.is_file():raise RuntimeError('Missing source: '+str(original))
     if destination.exists():
         if sha(destination)!=sha(original):
-            allow={'Launcher/OriginalBaseline.cs','Launcher/BlockedInstallationPins.cs'}
+            allow={'Launcher/OriginalBaseline.cs','Launcher/BlockedInstallationPins.cs','Launcher/NewGenerationProfile.cs'}
             if destination.relative_to(tree).as_posix() not in allow:
                 raise RuntimeError('Unreviewed source drift: '+str(destination))
         return

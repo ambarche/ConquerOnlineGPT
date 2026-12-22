@@ -346,6 +346,7 @@ static void VerifyOriginalExecutableTrust(string path,string relative)
 #if ORIGINAL_NEW_GENERATION
     static void RequireNewGenerationRealmReady()
     {
+        RequireLocalEndpoint(OriginalClientPin.EndpointAddress,new[]{9959,9960});
         bool ready;
         string status=OriginalRealmStatus("private",out ready);
         Require(ready,"All configured Albetros Login and Game listeners must be reachable before Play. "+status);
