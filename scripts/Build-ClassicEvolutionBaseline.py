@@ -43,14 +43,15 @@ def destination(original,baseline,group):
         else:
             raise RuntimeError('Ambiguous overlay source: '+str(original)+' matches='+str(len(matches)))
     return tree/group/rel
+changed_since_import=[]
 def copy_owned(original,destination):
-    if not original.is_file():raise RuntimeError('Missing source: '+str(original))
+    # This folder is the only source (AGENTS.md). The old copy outside it is used once,
+    # for a file that is not here yet; later edits are reviewed and recorded through Work.ps1 and Git.
     if destination.exists():
-        if sha(destination)!=sha(original):
-            allow={'Launcher/OriginalBaseline.cs','Launcher/BlockedInstallationPins.cs','Launcher/NewGenerationProfile.cs'}
-            if destination.relative_to(tree).as_posix() not in allow:
-                raise RuntimeError('Unreviewed source drift: '+str(destination))
+        if original.is_file() and sha(destination)!=sha(original):
+            changed_since_import.append(destination.relative_to(tree).as_posix())
         return
+    if not original.is_file():raise RuntimeError('Missing source: '+str(original))
     destination.parent.mkdir(parents=True,exist_ok=True)
     shutil.copy2(original,destination)
 manifest=[]
@@ -106,6 +107,7 @@ for x in launcher_sources:
         if 'RuntimePins.SharedConfig' not in dest.read_text(encoding='utf-8-sig'):
             raise RuntimeError('Launcher source not generated from baseline pins')
     launcher_map[str(x)]=dest
+print('CHANGED_SINCE_IMPORT='+str(len(changed_since_import))+' '+' '.join(changed_since_import))
 # Verify exactly one materialized version of each source.
 for group in ('Game','Login','Launcher'):
     n=len(list((tree/group).rglob('*.cs')))
