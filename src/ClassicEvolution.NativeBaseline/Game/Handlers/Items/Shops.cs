@@ -81,8 +81,9 @@ namespace Albetros.Game
                         return;
             }
 
-            if (user.UsesNative5987Game && (!(pull is Npc) || !user.Alive ||
-                Calculations.Movement.Distance(user.X, user.Y, ((Npc)pull).Location.X, ((Npc)pull).Location.Y) > 18))
+            // The mall, shop 2888, has no NPC in the original either. Every other shop needs its NPC nearby.
+            if (user.UsesNative5987Game && (!user.Alive || (packet.Id != 2888 && (!(pull is Npc) ||
+                Calculations.Movement.Distance(user.X, user.Y, ((Npc)pull).Location.X, ((Npc)pull).Location.Y) > 18))))
                 return;
 
             ShopFile.Shop shop = new ShopFile.Shop();
@@ -111,7 +112,9 @@ namespace Albetros.Game
                     bool cp = shop.MoneyType == ShopFile.MoneyType.ConquerPoints;
                     byte plus = cp && iteminfo.Id >= 730001 && iteminfo.Id <= 730008 ?
                         (byte)(iteminfo.Id % 10) : (byte)0;
-                    user.TryNativeShopBuy(iteminfo.Id, amount, cp, cp ? iteminfo.EMoneyPrice : iteminfo.Price, plus);
+                    uint price = cp ? iteminfo.EMoneyPrice : iteminfo.Price;
+                    // The mall lists SpeedArrow (1050002) for 0 CP and every NPC buys it for silver.
+                    if (price != 0) user.TryNativeShopBuy(iteminfo.Id, amount, cp, price, plus);
                     return;
                 }
                 switch (shop.MoneyType)

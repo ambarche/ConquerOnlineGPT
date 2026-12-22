@@ -367,6 +367,9 @@ namespace Albetros.Game
                 case ItemAction.QueryMoneySaved: HandleNativeWarehouseMoneyQuery(frame); return;
                 case ItemAction.Unequip: UnequipItem(request); return;
                 case ItemAction.Use: UseOrEquipItem(request); return;
+                case ItemAction.Buy: if (user.Alive) Handler.BuyFromShop(request, user); return;
+                case ItemAction.Sell: if (user.Alive) Handler.SellToShop(request, user); return;
+                case ItemAction.Repair: user.TryNativeRepair(request.Id); return;
             }
             user.TraceHandshake("native_item_unsupported", (int)request.Action, frame.Length);
         }

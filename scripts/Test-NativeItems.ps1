@@ -66,5 +66,15 @@ $thrown = ''
 try { [void]$playerType.GetMethod('RemoveItem', $all, $null, [type[]]@($item.GetType(), [uint16]), $null).Invoke($player, [object[]]@($item, [uint16]1)) } catch { $thrown = $_.Exception.GetBaseException().GetType().Name }
 Check 'a removal that is not saved is reported, never ignored' ($thrown -eq 'InvalidOperationException')
 
+# Shop prices: the client sends only the item type and the amount.
+$cost = $handler.GetMethod('TryShopCost', $all); $sale = $handler.GetMethod('TryShopSale', $all)
+function Price($method, [object[]]$values) { $a = $values + $null; if ($method.Invoke($null, $a)) { [string]$a[-1] } else { 'refused' } }
+Check 'five items cost five times the price' ((Price $cost @([uint32]100, [uint32]5, 0)) -eq '500')
+Check 'an amount of zero is refused' ((Price $cost @([uint32]100, [uint32]0, 0)) -eq 'refused')
+Check 'more items than free places are refused' ((Price $cost @([uint32]1, [uint32]6, 35)) -eq 'refused')
+Check 'a price that overflows is refused' ((Price $cost @([uint32]4294967295, [uint32]2, 0)) -eq 'refused')
+Check 'a half worn item sells for half of a third' ((Price $sale @([uint32]0, [uint32]1000, [uint32]300, [uint16]50, [uint16]100)) -eq '50')
+Check 'a sale above the money limit is refused' ((Price $sale @([uint32]999, [uint32]1000, [uint32]300, [uint16]100, [uint16]100)) -eq 'refused')
+
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"
