@@ -260,6 +260,48 @@ namespace Albetros.Game.Packet
             }
         }
 
+        // 5987 reader 0x7A5E1D: the name list and the first of the 48-byte rows are at 120 instead of 32.
+        // Action 4 is one message for all six ranks, see NativeRemaining.
+        internal static byte[] EncodeNative(byte[] legacy)
+        {
+            if (legacy == null || legacy.Length < 40 || System.BitConverter.ToUInt16(legacy, 2) != 2064) return null;
+            var action = (NobilityAction)System.BitConverter.ToInt32(legacy, 4);
+            if (action == NobilityAction.QueryRemainingSilver)
+            {
+                if (legacy.Length == 112) return legacy;
+                // The /nobility command sends one entry: it becomes the first of the six.
+                var single = new byte[112];
+                single[0] = 104;
+                System.Buffer.BlockCopy(legacy, 2, single, 2, 22);
+                return single;
+            }
+            if (action != NobilityAction.List && action != NobilityAction.Info) return null;
+            var frame = new byte[legacy.Length + 88];
+            System.Buffer.BlockCopy(System.BitConverter.GetBytes((ushort)(frame.Length - 8)), 0, frame, 0, 2);
+            System.Buffer.BlockCopy(legacy, 2, frame, 2, 30);
+            System.Buffer.BlockCopy(legacy, 32, frame, 120, legacy.Length - 40);
+            return frame;
+        }
+
+        // 0x7A5E65: six entries of 16 bytes from 8: silver still needed (64 bits), 4 bytes, days.
+        // The order knight to king is the order of the ranks; not seen in the game yet.
+        internal static byte[] NativeRemaining(long donation)
+        {
+            var ranks = new[] { NobilityType.Knight, NobilityType.Baron, NobilityType.Earl, NobilityType.Duke, NobilityType.Prince, NobilityType.King };
+            var frame = new byte[112];
+            fixed (byte* ptr = frame)
+            {
+                PacketBuilder.AppendHeader(ptr, frame.Length, 2064);
+                *((int*)(ptr + 4)) = (int)NobilityAction.QueryRemainingSilver;
+                for (var i = 0; i < ranks.Length; i++)
+                {
+                    *((long*)(ptr + 8 + 16 * i)) = NobilityManager.GetSilverRemaining(ranks[i], donation);
+                    *((uint*)(ptr + 20 + 16 * i)) = 60;
+                }
+            }
+            return frame;
+        }
+
         public static implicit operator Nobility2Packet(byte* ptr)
         {
             var packet = new Nobility2Packet();

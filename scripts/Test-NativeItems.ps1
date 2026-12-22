@@ -218,6 +218,18 @@ public static unsafe class Client1022 {
     public static byte[] Hit(uint from, uint to, uint damage) {
         return InteractPacket.Create((Albetros.Core.Enum.InteractAction)2, from, to, 300, 278, damage);
     }
+    public static byte[] Skill() { return SendSpell.Create(1045, 3, 70000); }
+    public static byte[] Vigour() { return SteedVigor.Create(150); }
+    public static byte[] Time() { return DateTimePacket.Create(new DateTime(2026, 12, 22, 18, 5, 9)); }
+    public static byte[] Mate() { return StringPacket.Create(Albetros.Core.Enum.StringAction.QueryMate, "Ana", 1000002); }
+    public static byte[] Friend(byte kind, string mate) { return FriendInfoPacket.Create((Albetros.Core.Enum.FriendInfoAction)kind, 1000002, 1381003, 130, 15, 30, 77, mate); }
+    public static byte[] Rank() { return Nobility2Packet.CreateInfo(new NobilityInfoString { UserId = 1000001, Donation = 5000000000, Nobility = (Albetros.Core.Enum.NobilityType)9, Rank = 4 }); }
+    public static byte[] Missing() { return new Nobility2Packet { Action = Albetros.Core.Enum.NobilityAction.QueryRemainingSilver, Data1 = 7000000000, Unknown20 = 60, Unknown24 = 5 }; }
+    public static byte[] Page(int rows) {
+        var p = Nobility2Packet.CreateList(1, 5);
+        for (int i = 0; i < rows; i++) p.AddInfo(new NobilityInfoStruct { Id = (uint)(1000001 + i), Name = "Player" + i, Donation = 9000000000, Rank = i });
+        return p;
+    }
     public static byte[] Spell(int targets) {
         var s = new UseSpell { AttackerID = 1000001, SpellID = 1000, SpellLevel = 4, TargetX = 300, TargetY = 278 };
         for (int i = 0; i < targets; i++) s.AddTarget((uint)(400001 + i), 55);
@@ -246,6 +258,29 @@ Check 'a hit is sent where the client reads it' ($out.Length -eq 52 -and $out[0]
 $spell = $game.GetType('Albetros.Game.Packet.UseSpell', $true).GetMethod('EncodeNative', $all)
 $two = $spell.Invoke($null, [object[]](, [Client1022]::Spell(2)))
 Check 'a spell carries its number of targets at 19' ($two.Length -eq 124 -and $two[16] -eq 0 -and $two[19] -eq 2 -and [BitConverter]::ToUInt32($two, 20) -eq 400001 -and [BitConverter]::ToUInt32($two, 52) -eq 400002)
+
+# Other messages to the client that had the old layout.
+function Encode([string]$type, [string]$method, [byte[]]$legacy, $tick) {
+    $a = New-Object object[] $(if ($null -ne $tick) { 2 } else { 1 }); $a[0] = $legacy; if ($null -ne $tick) { $a[1] = [uint32]$tick }
+    , [byte[]]$game.GetType("Albetros.Game.Packet.$type", $true).GetMethod($method, $all).Invoke($null, $a)
+}
+function U16($f, $at) { [BitConverter]::ToUInt16($f, $at) }
+function U32($f, $at) { [BitConverter]::ToUInt32($f, $at) }
+$f = Encode SendSpell EncodeNative ([Client1022]::Skill()) 99
+Check 'a skill is sent with its number, level and experience' ($f.Length -eq 40 -and (U16 $f 0) -eq 32 -and (U32 $f 8) -eq 70000 -and (U32 $f 12) -eq 1045 -and (U16 $f 16) -eq 3 -and (U16 $f 18) -eq 0)
+$f = Encode DateTimePacket EncodeNativeTime ([Client1022]::Vigour()); $time = Encode DateTimePacket EncodeNativeTime ([Client1022]::Time())
+Check 'vigour does not change the clock' ($f[8] -eq 2 -and (U32 $f 12) -eq 150 -and $time[8] -eq 0 -and (U32 $time 12) -eq 126 -and (U32 $time 28) -eq 18)
+$f = Encode StringPacket EncodeNative ([Client1022]::Mate()) 99
+Check 'a name message carries the uid at 8, the action at 12 and the list at 13' ($f.Length -eq (U16 $f 0) + 8 -and (U32 $f 8) -eq 1000002 -and $f[12] -eq 16 -and $f[13] -eq 1 -and $f[14] -eq 3 -and [Text.Encoding]::ASCII.GetString($f, 15, 3) -eq 'Ana')
+$f = Encode FriendInfoPacket EncodeNative ([Client1022]::Friend(1, 'Ana'))
+Check 'friend information is complete' ($f.Length -eq 52 -and (U16 $f 0) -eq 44 -and (U32 $f 4) -eq 1000002 -and $f[12] -eq 130 -and (U16 $f 14) -eq 30 -and (U32 $f 16) -eq 77 -and [Text.Encoding]::ASCII.GetString($f, 26, 4) -eq "Ana`0" -and $f[42] -eq 1)
+Check 'a friend without a spouse does not stop the server' ([Text.Encoding]::ASCII.GetString([Client1022]::Friend(0, ''), 27, 4) -eq 'None')
+$f = Encode Nobility2Packet EncodeNative ([Client1022]::Rank())
+Check 'the own nobility text starts at 120' ($f.Length -eq (U16 $f 0) + 8 -and (U16 $f 4) -eq 3 -and (U32 $f 8) -eq 1000001 -and $f[120] -eq 1 -and [Text.Encoding]::ASCII.GetString($f, 122, $f[121]) -eq '1000001 5000000000 9 4')
+$f = Encode Nobility2Packet EncodeNative ([Client1022]::Page(0)); $one = Encode Nobility2Packet EncodeNative ([Client1022]::Missing())
+Check 'an empty nobility page and a single missing-silver entry are sent' ($f.Length -eq 128 -and (U32 $f 12) -eq 0 -and $one.Length -eq 112 -and (U16 $one 0) -eq 104 -and [BitConverter]::ToInt64($one, 8) -eq 7000000000 -and (U32 $one 20) -eq 60 -and (U32 $one 24) -eq 0)
+$f = Encode Nobility2Packet EncodeNative ([Client1022]::Page(10))
+Check 'ten nobility rows of 48 bytes start at 120' ($f.Length -eq 608 -and (U16 $f 8) -eq 1 -and (U16 $f 10) -eq 5 -and (U32 $f 12) -eq 10 -and (U32 $f 120) -eq 1000001 -and (U32 $f (120 + 9 * 48)) -eq 1000010 -and [BitConverter]::ToInt64($f, 152) -eq 9000000000)
 
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

@@ -42,16 +42,19 @@ namespace Albetros.Game.Packet
         }
 
         // Pinned receiver 0x7B6816 / 0x7B6898: command byte at +8,
-        // time fields at +12..+36, fixed body 40.
+        // time fields at +12..+36, fixed body 40. Command 0 is the time. The steed's vigour is the
+        // same message with command 2 and its value at +12; as command 0 it changed the client's clock.
         internal static byte[] EncodeNativeTime(byte[] legacy)
         {
             if (legacy == null || legacy.Length != 44 ||
                 BitConverter.ToUInt16(legacy, 0) != 36 ||
-                BitConverter.ToUInt16(legacy, 2) != 1033) return null;
+                BitConverter.ToUInt16(legacy, 2) != 1033 ||
+                (legacy[4] != 0 && legacy[4] != 2)) return null;
             var frame = new byte[48];
             frame[0] = 40;
             Buffer.BlockCopy(legacy, 2, frame, 2, 2);
             Buffer.BlockCopy(BitConverter.GetBytes(Environment.TickCount), 0, frame, 4, 4);
+            frame[8] = legacy[4];
             Buffer.BlockCopy(legacy, 8, frame, 12, 28);
             return frame;
         }

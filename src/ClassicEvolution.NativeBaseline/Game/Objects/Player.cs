@@ -4203,6 +4203,13 @@ namespace Albetros.Game
                     packet = InteractPacket.EncodeNative(packet, Native.timeGetTime());
                     if (packet == null) return;
                 }
+                if (opcode == 1103 || opcode == 1015 || opcode == 2033 || opcode == 2064)
+                {
+                    packet = opcode == 1103 ? SendSpell.EncodeNative(packet, Native.timeGetTime()) :
+                        opcode == 1015 ? StringPacket.EncodeNative(packet, Native.timeGetTime()) :
+                        opcode == 2033 ? FriendInfoPacket.EncodeNative(packet) : Nobility2Packet.EncodeNative(packet);
+                    if (packet == null) return;
+                }
                 if (opcode == 1105)
                 {
                     packet = UseSpell.EncodeNative(packet);

@@ -94,3 +94,16 @@ Actions sent: 2 hit, 8 court, 9 marry, 22, 24 magic, 25, 28 shoot, 36, 39, 41, 4
 
 ## 1105 spell effect, client reads (7D2DCB, 7D3E96)
 caster u32 @4, first target u32 @8 or x and y u16, skill u16 @12, level u16 @14, **count u8 @19**, targets from @20, 32 bytes each: id @0, damage @4, hit @8. The client also reads u16 @20 and @24 of a target (unproven).
+
+## Other messages the client reads (Codex, 2026-12-22)
+| Message | Fields | Reader |
+|---|---|---|
+| 1103 skill, 32 bytes | tick u32 @4, exp u32 @8, skill u32 @12, level u16 @16, action u16 @18 (0 and 1 add or update, 3, 4 and 6 change an existing one), u8 @20, u32 @24, u32 @28 unproven | 780635 |
+| 1104 progress, 15 bytes | value u32 @4, second value u32 @8, id u16 @12, type u8 @14 (0 weapon, 1 magic); both are totals, not gains. The server does not send it | 7D3F8E |
+| 1025 weapon skill | as in the original: id u32 @4, level u16 @8, exp u32 @12, next level u32 @16 | 7D480A |
+| 1015 names | tick u32 @4, data u32 @8, action u8 @12, count u8 @13, strings from @14. 10 is an effect on a role | 7A7281 |
+| 1033 | tick u32 @4, command u8 @8: 0 time in seven u32 from @12, 2 vigour u32 @12 | 7B680D |
+| 2033 friend | uid u32 @4, look u32 @8, level u8 @12, profession u8 @13, pk i16 @14, guild @16, @20, u16 @24 (split unproven), mate @26 (16), 0 friend or 1 enemy u8 @42 | 7CE5B7 |
+| 2064 nobility | action u16 @4. 2 list: page u16 @8, pages u16 @10, rows u32 @12, rows of 48 bytes from @120. 3 own rank: uid u32 @8, string list from @120. 4 missing silver: six entries of 16 bytes from @8, i64 and u32 @12 of the entry | 7A5E1D |
+
+Same as the original: 1110, 1026, 1130, 10005 (32-byte frame).

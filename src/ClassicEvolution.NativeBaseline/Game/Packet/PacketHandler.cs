@@ -1462,12 +1462,7 @@ namespace Albetros.Game
                                     }
                                     var target = targetUid == user.UID ? user : user.Map.Search<Player>(targetUid);
                                     if (target == null) return;
-                                    byte[] reply = StringPacket.EncodeNativeMate(target.UID, target.Spouse);
-                                    if (reply != null)
-                                    {
-                                        user.Send(reply);
-                                        user.TraceHandshake("native_mate_reply", 16, reply.Length);
-                                    }
+                                    user.Send(StringPacket.Create(StringAction.QueryMate, target.Spouse ?? String.Empty, target.UID));
                                     return;
                                 }
                                 StringPacket incoming = ptr;
@@ -3703,6 +3698,7 @@ namespace Albetros.Game
                     }
                 case NobilityAction.QueryRemainingSilver:
                     {
+                        if (user.UsesNative5987Game) { user.Send(Nobility2Packet.NativeRemaining(user.NobilityDonation)); break; }
                         user.Send(Nobility2Packet.CreateRemaining((NobilityType)packet.Data1Low, user.NobilityDonation));
                         break;
                     }

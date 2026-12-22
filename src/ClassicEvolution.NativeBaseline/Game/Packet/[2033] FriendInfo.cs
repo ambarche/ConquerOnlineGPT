@@ -35,7 +35,7 @@ namespace Albetros.Game.Packet
 
         public static FriendInfoPacket Create(FriendInfoAction action, uint friendId, uint lookface, byte level, byte profession, short pk, uint guildId, string mate)
         {
-            if (string.IsNullOrEmpty(mate)) return null;
+            if (string.IsNullOrEmpty(mate)) mate = "None"; // "return null" read address 0
             var packet = new FriendInfoPacket();
 
             packet.FriendId = friendId;
@@ -64,9 +64,21 @@ namespace Albetros.Game.Packet
             return packet;
         }
 
+        // 5987 reader 0x7CE5B7: the original layout up to the guild, then the name at 26 and the kind
+        // (0 friend, 1 enemy) at 42.
+        internal static byte[] EncodeNative(byte[] legacy)
+        {
+            if (legacy == null || legacy.Length != 52 || System.BitConverter.ToUInt16(legacy, 2) != 2033) return null;
+            var frame = new byte[52];
+            System.Buffer.BlockCopy(legacy, 0, frame, 0, 20);
+            System.Buffer.BlockCopy(legacy, 27, frame, 26, 16);
+            frame[42] = legacy[43];
+            return frame;
+        }
+
         public static implicit operator byte[](FriendInfoPacket packet)
         {
-            var buffer = new byte[40];
+            var buffer = new byte[44 + 8]; // was 40, and the name and the kind were written behind its end
             fixed (byte* ptr = buffer)
             {
                 PacketBuilder.AppendHeader(ptr, buffer.Length, 2033);

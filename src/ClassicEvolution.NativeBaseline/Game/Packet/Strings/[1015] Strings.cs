@@ -126,21 +126,16 @@ namespace Albetros.Game.Packet
             return target != 0;
         }
 
-        internal static byte[] EncodeNativeMate(uint target, string spouse)
+        // The 5987 client reads a tick at 4 and everything else 4 bytes later (0x7A7281).
+        internal static byte[] EncodeNative(byte[] legacy, uint tick)
         {
-            var bytes = System.Text.Encoding.Default.GetBytes(spouse ?? string.Empty);
-            if (target == 0 || bytes.Length > 255) return null;
-            var frame = new byte[15 + 2 + bytes.Length + 8];
-            fixed (byte* ptr = frame)
-            {
-                PacketBuilder.AppendHeader(ptr, frame.Length, 1015);
-                *((uint*)(ptr + 4)) = (uint)System.Environment.TickCount;
-                *((uint*)(ptr + 8)) = target;
-                ptr[12] = (byte)StringAction.QueryMate;
-                ptr[13] = 1;
-                ptr[14] = (byte)bytes.Length;
-            }
-            System.Buffer.BlockCopy(bytes, 0, frame, 15, bytes.Length);
+            if (legacy == null || legacy.Length < 19 || System.BitConverter.ToUInt16(legacy, 0) + 8 != legacy.Length ||
+                System.BitConverter.ToUInt16(legacy, 2) != 1015) return null;
+            var frame = new byte[legacy.Length + 4];
+            System.Buffer.BlockCopy(System.BitConverter.GetBytes((ushort)(frame.Length - 8)), 0, frame, 0, 2);
+            System.Buffer.BlockCopy(legacy, 2, frame, 2, 2);
+            System.Buffer.BlockCopy(System.BitConverter.GetBytes(tick), 0, frame, 4, 4);
+            System.Buffer.BlockCopy(legacy, 4, frame, 8, legacy.Length - 12);
             return frame;
         }
 
