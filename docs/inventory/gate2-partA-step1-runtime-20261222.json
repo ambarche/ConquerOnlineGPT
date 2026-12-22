@@ -1,0 +1,44 @@
+﻿{
+    "unit":  "PART A step1",
+    "stagedOnlyRemoval":  [
+                              {
+                                  "name":  "msvcp60.dll",
+                                  "originalStagedPath":  "D:\\CQ GPT\\ClientCandidates\\5987-PEQualifiedStage-20261218\\Client\\msvcp60.dll",
+                                  "beforeSHA256":  "FED76003F544525783796A22A07B190A8340874C11B5CF1999196C697D51E154",
+                                  "beforeVersion":  "6.02.3104.0",
+                                  "beforeSignature":  "NotSigned"
+                              },
+                              {
+                                  "name":  "Microsoft.VC90.MFC\\mfcm90.dll",
+                                  "originalStagedPath":  "D:\\CQ GPT\\ClientCandidates\\5987-PEQualifiedStage-20261218\\Client\\Microsoft.VC90.MFC\\mfcm90.dll",
+                                  "beforeSHA256":  "57B6FF7F254EF62B2E7277CE4438BA21E7B92CDB5066BC6615ADA65DC3CE6FD8",
+                                  "beforeVersion":  "9.00.30729.01",
+                                  "beforeSignature":  "NotSigned"
+                              }
+                          ],
+    "systemAlternatives":  [
+                               {
+                                   "path":  "C:\\Windows\\SysWOW64\\msvcp60.dll",
+                                   "version":  "7.0.26100.1 (WinBuild.160101.0800)",
+                                   "status":  "Valid",
+                                   "signer":  "CN=Microsoft Windows, O=Microsoft Corporation, L=Redmond, S=Washington, C=US",
+                                   "sha256":  "2FD47E88D63249A2A4EB8248D4B296B83595EA70C014639AAA6F2DCED6B25D1D"
+                               },
+                               {
+                                   "path":  "C:\\Windows\\System32\\msvcp60.dll",
+                                   "version":  "7.0.26100.1 (WinBuild.160101.0800)",
+                                   "status":  "Valid",
+                                   "signer":  "CN=Microsoft Windows, O=Microsoft Corporation, L=Redmond, S=Washington, C=US",
+                                   "sha256":  "4B7D8E819274E42F4FD61A8F06ED6C8B5AAF9154A1881E2012DA5A3200118B96"
+                               }
+                           ],
+    "mfc90SignedWinSxSAlternatives":  [
+
+                                      ],
+    "msvcp60SystemSignedConfirmed":  true,
+    "mfcm90ReplacementSignedConfirmed":  false,
+    "loaderResolution":  "UNVERIFIED: no Conquer.exe launch or activation-context runtime trace permitted in Part A",
+    "noOriginalModified":  true,
+    "noClientExecuted":  true,
+    "stageCopyRemovalComplete":  true
+}
