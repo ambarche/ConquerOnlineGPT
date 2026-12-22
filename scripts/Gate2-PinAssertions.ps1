@@ -87,8 +87,10 @@ try {
    foreach($name in 'version.dat','ini\GameSetup.ini','ini\info.ini','Server.dat'){ $approved.Add($name,(Get-FileHash (Join-Path $game $name) -Algorithm SHA256).Hash) }
    $first=TreeRefusal
    Put 'ini\GameSetup.ini' 'changed by the game'; Put 'debug\2026_12_22.log' 'x'; Put 'Log\Champions_EU\4282592\setup.ini' 'x'; Put 'screenshot\1.bmp' 'x'
+   foreach($name in 'Log\Champions_EU\0\CHAT\ChatLog.log','Log\0\Setup.ini','debug.log','leavewordsystem.log','temp\Slient_1.tmp'){ Put $name 'x' }
    Case 'second_play_accepted' ($first -eq '' -and (TreeRefusal) -eq '')
    Put 'debug\x.dll' 'x'; Case 'program_in_log_folder_rejected' ((TreeRefusal) -like '*Unexpected original client file: debug\x.dll*'); [IO.File]::Delete((Join-Path $game 'debug\x.dll'))
+   Put 'Log\Champions_EU\0\CHAT\x.exe' 'x'; Case 'program_in_chat_folder_rejected' ((TreeRefusal) -like '*Unexpected original client file: Log\Champions_EU\0\CHAT\x.exe*'); [IO.File]::Delete((Join-Path $game 'Log\Champions_EU\0\CHAT\x.exe'))
    Put 'debug\x.bat' 'x'; $script=TreeRefusal; [IO.File]::Delete((Join-Path $game 'debug\x.bat')); Put 'Log\Champions_EU\rules.lua' 'x'
    Case 'script_in_log_folder_rejected' ($script -like '*Unexpected original client file: debug\x.bat*' -and (TreeRefusal) -like '*Log\Champions_EU\rules.lua*'); [IO.File]::Delete((Join-Path $game 'Log\Champions_EU\rules.lua'))
    Put 'ini\new.ini' 'x'; Case 'unknown_file_rejected' ((TreeRefusal) -like '*Unexpected original client file: ini\new.ini*'); [IO.File]::Delete((Join-Path $game 'ini\new.ini'))
@@ -112,9 +114,9 @@ try {
    function Tracked([string[]]$lines) { if($lines){[IO.File]::WriteAllLines($record,$lines)}; $found=$tracked.Invoke($null,[object[]]@(,$record)); if($found){$found.Id}else{0} }
    Case 'closed_client_is_noticed' ((Tracked) -eq 0 -and (Tracked @("$($me.Id)","$began")) -eq $me.Id -and (Tracked @("$($me.Id)","$($began-1)")) -eq 0 -and (Tracked @('4',"$began")) -eq 0 -and (Tracked @('2147483644',"$began")) -eq 0)
 } finally { [IO.Directory]::Delete($game,$true) }
-if($results.Count -ne 29 -or @($results|Where-Object {-not $_.pass}).Count){
+if($results.Count -ne 30 -or @($results|Where-Object {-not $_.pass}).Count){
    $results|Where-Object {-not $_.pass}|ForEach-Object {'FAIL '+$_.name}
    throw 'Owner Part A Assist/negative test failed'
 }
 $results|ConvertTo-Json -Depth 3 |Set-Content -LiteralPath (Join-Path $build 'Gate2.PinAssertions.json') -Encoding UTF8
-Write-Output 'PIN_ASSERTIONS=29/29 OWNER_FILES_ONLY_BY_EXACT_HASH'
+Write-Output 'PIN_ASSERTIONS=30/30 OWNER_FILES_ONLY_BY_EXACT_HASH'
