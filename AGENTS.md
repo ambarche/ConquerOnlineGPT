@@ -30,7 +30,7 @@ Run as: powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts\Work.ps1
 ## Problems
 - There is no BLOCKED status. A unit stays OPEN until a real solution works: find the cause, ask both other agents, check how the other local sources and clients solved it, try the ideas one by one. undo writes each failed one to docs/ATTEMPTS.md; read that file before trying again.
 - After three failed attempts take the next unit and come back with an idea that is not in the log. When all three agents have no new idea, it becomes WAITING OWNER with that log. Old BLOCKED, DEFERRED and PAUSED entries count as OPEN, except the native play-test parked in CP03 steps 3-5.
-- A solution never removes, stubs or bypasses the feature, never reports a failed check as passed, and stays inside Safety and the owner's decisions.
+- A solution never removes, stubs or bypasses the feature, never switches it off for the NewGeneration client (`if (UsesNative5987Game) return`), never reports a failed check as passed, and stays inside Safety and the owner's decisions.
 - When only the owner can supply something (a scope or trust decision, credential, UAC or play-test; never a technical choice you can test), write WAITING OWNER with one exact question and your recommended answer, ask him, and work on other units meanwhile.
 ## Reuse and compatibility
 - Albetros handler is base; compare original formulas, rules, state transitions and packet fields. Original-correct behavior wins. Copy/adapt finished work before writing new code; record provenance in docs/inventory/COVERAGE.csv (grep only).

@@ -27,7 +27,7 @@ AGENTS.md, STATUS.md, README.md and *_BACKLOG.md files in other folders are hist
 ## Facts checked 2026-12-22
 - Repo Game holds all 145 files the original project compiles (Threads\Monster.cs is now MonsterThread.cs): 55 changed, 2 new, about +8350/-720 lines. Login: 3 changed, 5 new.
 - The real client last ran on 2026-12-07 01:36. Defender flagged -NewGeneration-.exe (Trojan:Win32/Patcher) that night. Everything after that was tested with fixtures only.
-- Original csv3config.ini points to the old NewGeneration server, not to Albetros.
+- Owner: the two .rar files are the pair he connected before AI, unchanged. In the archive csv3config.ini still points to the old NewGeneration server. CSV3Hook.dll redirects the connection and hooks the password.
 ## SHA256 anchors observed on host
 - NewGeneration Conquer.exe: 2108607E86735C49F5FEA050F045A2373C9F9038762AC8499DA4702F98978916
 - Patch 5986 Conquer.exe (pinned): 79065DABFE9160D3BC472E6551DB43851E53277C07ABF019A69D061CD91CD223
