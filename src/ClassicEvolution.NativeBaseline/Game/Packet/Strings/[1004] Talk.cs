@@ -170,10 +170,18 @@ namespace Albetros.Game.Packet
 
         internal static byte[] EncodeNativeGameplayChat(byte[] legacy, uint tick, uint clock)
         {
+            return legacy != null && legacy.Length >= 12 &&
+                IsNativeGameplayChatOutput((ChatType)System.BitConverter.ToUInt32(legacy, 8)) ?
+                EncodeNativeText(legacy, tick, clock) : null;
+        }
+
+        // One layout for every channel: the client reads the type at 12 (0x79D84C) before it looks at the
+        // text, also for login (2101 NEW_ROLE, ANSWER_OK) and character creation (2100).
+        internal static byte[] EncodeNativeText(byte[] legacy, uint tick, uint clock)
+        {
             byte[][] strings;
             if (!TryReadChatStrings(legacy, 24, 4, out strings)) return null;
             ChatType type = (ChatType)System.BitConverter.ToUInt32(legacy, 8);
-            if (!IsNativeGameplayChatOutput(type)) return null;
             int size = 28 + 1 + 7 + 3 + 8;
             foreach (var value in strings) size += value.Length;
             if (size > 1024) return null;

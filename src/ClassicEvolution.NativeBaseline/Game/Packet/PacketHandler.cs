@@ -746,6 +746,7 @@ namespace Albetros.Game
                                             {
                                                 if (!CanReadCreationFrame(packet)) return;
                                                 CreatePlayerPacket msg = ptr;
+                                                Console.WriteLine("CHARACTER_CREATION_REQUEST model={0} job={1}", msg.Model, msg.Job);
                                                 string requestedName = msg.FirstName;
                                                 if (!Kernel.ValidChars.IsMatch(requestedName) || requestedName.Length < 3 || requestedName.Length >= 16) 
                                                 {

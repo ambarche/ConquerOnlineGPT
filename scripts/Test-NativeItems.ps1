@@ -191,7 +191,7 @@ Check 'a suspicious item cannot be repaired' (-not (Repairable (Item 1 410003 0 
 # 1022 fight. The scrambling is written here again from the machine code of the client (0x765E7E to 0x765EEC, 0x76A185),
 # and the original reader of the server has to give the same values back.
 $client = New-Object CodeDom.Compiler.CompilerParameters
-$client.CompilerOptions = '/unsafe'; $client.GenerateInMemory = $true
+$client.CompilerOptions = '/unsafe'; $client.GenerateInMemory = $true; [void]$client.ReferencedAssemblies.Add('System.Drawing.dll')
 $folder = Split-Path $game.Location
 foreach ($file in 'Albetros.Game.exe', 'Albetros.Core.dll') { [void]$client.ReferencedAssemblies.Add((Join-Path $folder $file)) }
 Add-Type -CompilerParameters $client -TypeDefinition @'
@@ -217,6 +217,13 @@ public static unsafe class Client1022 {
     }
     public static byte[] Hit(uint from, uint to, uint damage) {
         return InteractPacket.Create((Albetros.Core.Enum.InteractAction)2, from, to, 300, 278, damage);
+    }
+    public static byte[] Text(string words, uint channel) { return new TalkPacket("SYSTEM", "ALLUSERS", words, string.Empty, 0xffffff, (Albetros.Core.Enum.ChatType)channel); }
+    // The creation message as the client builds it (0x78BA49): 124 bytes, name at 24, body at 72, class at 74, account at 76.
+    public static string Creation(string name, ushort body, ushort job) {
+        var f = new byte[132]; Put(f, 0, 124, 2); Put(f, 2, 1001, 2); System.Text.Encoding.ASCII.GetBytes(name).CopyTo(f, 24);
+        Put(f, 72, body, 2); Put(f, 74, job, 2); Put(f, 76, 10000042, 4); System.Text.Encoding.ASCII.GetBytes("0A1B2C3D4E5F").CopyTo(f, 80);
+        fixed (byte* p = f) { CreatePlayerPacket c = p; return f[4] + "/" + c.FirstName + "/" + c.Model + "/" + c.Job + "/" + c.AccountId; }
     }
     public static byte[] Skill() { return SendSpell.Create(1045, 3, 70000); }
     public static byte[] Vigour() { return SteedVigor.Create(150); }
@@ -281,6 +288,16 @@ $f = Encode Nobility2Packet EncodeNative ([Client1022]::Page(0)); $one = Encode 
 Check 'an empty nobility page and a single missing-silver entry are sent' ($f.Length -eq 128 -and (U32 $f 12) -eq 0 -and $one.Length -eq 112 -and (U16 $one 0) -eq 104 -and [BitConverter]::ToInt64($one, 8) -eq 7000000000 -and (U32 $one 20) -eq 60 -and (U32 $one 24) -eq 0)
 $f = Encode Nobility2Packet EncodeNative ([Client1022]::Page(10))
 Check 'ten nobility rows of 48 bytes start at 120' ($f.Length -eq 608 -and (U16 $f 8) -eq 1 -and (U16 $f 10) -eq 5 -and (U32 $f 12) -eq 10 -and (U32 $f 120) -eq 1000001 -and (U32 $f (120 + 9 * 48)) -eq 1000010 -and [BitConverter]::ToInt64($f, 152) -eq 9000000000)
+
+# A new account: the server asks for a character, the client sends one.
+foreach ($case in @(@('NEW_ROLE', 2101), @('ANSWER_OK', 2101), @('ANSWER_OK', 2100), @('Name is in use!', 2100), @('Welcome', 2011))) {
+    $a = New-Object object[] 3; $a[0] = [Client1022]::Text($case[0], $case[1]); $a[1] = [uint32]99; $a[2] = [uint32]1805
+    $f = [byte[]]$game.GetType('Albetros.Game.Packet.TalkPacket', $true).GetMethod('EncodeNativeText', $all).Invoke($null, $a)
+    $size = $case[0].Length
+    Check "text $($case[1]) $($case[0]) is where the client reads it" ($f.Length -eq (U16 $f 0) + 8 -and (U32 $f 4) -eq 99 -and (U16 $f 12) -eq $case[1] -and $f[28] -eq 7 -and
+        $f[29] -eq 6 -and $f[36] -eq 8 -and $f[45] -eq 0 -and $f[46] -eq $size -and [Text.Encoding]::ASCII.GetString($f, 47, $size) -eq $case[0])
+}
+Check 'the character that the client asks for is read' ([Client1022]::Creation('Nikola', 1003, 10) -eq '0/Nikola/1003/10/10000042')
 
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

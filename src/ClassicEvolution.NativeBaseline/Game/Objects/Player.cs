@@ -4180,6 +4180,14 @@ namespace Albetros.Game
                     TrySendNativeGameplayChat(packet, false);
                     return;
                 }
+                if (opcode == 1004)
+                {
+                    var now = DateTime.Now;
+                    uint channel = packet.Length >= 12 ? BitConverter.ToUInt32(packet, 8) : 0;
+                    packet = TalkPacket.EncodeNativeText(packet, Native.timeGetTime(), (uint)(now.Hour * 100 + now.Minute));
+                    if (!FinishedLogin) Console.WriteLine("NATIVE_LOGIN_TEXT channel={0} sent={1}", channel, packet != null);
+                    if (packet == null) return;
+                }
                 if (opcode == 1008)
                 {
                     packet = ItemInfoPacket.EncodeNativeItem(packet);

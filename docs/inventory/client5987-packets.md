@@ -107,3 +107,7 @@ caster u32 @4, first target u32 @8 or x and y u16, skill u16 @12, level u16 @14,
 | 2064 nobility | action u16 @4. 2 list: page u16 @8, pages u16 @10, rows u32 @12, rows of 48 bytes from @120. 3 own rank: uid u32 @8, string list from @120. 4 missing silver: six entries of 16 bytes from @8, i64 and u32 @12 of the entry | 7A5E1D |
 
 Same as the original: 1110, 1026, 1130, 10005 (32-byte frame).
+
+## 1004 text and 1001 creation (F19, 2026-12-23)
+- 1004 to the client, all channels: tick u32 at 4, colour u32 at 8, type u16 at 12 (read at 0x79D84C, 2101 compared at 0x79D8F4), hour*100+minute u32 at 16, string list at 28: speaker, hearer, emotion, words, two empty, extra; then 3 zero bytes.
+- 1001 from the client (0x78BA49): length 124; u32 at 4 = 0 create, 1 back; name at 24 (16 bytes), body u16 at 72, class u16 at 74, account u32 at 76, network address text at 80. The server accepts no Pirate (70).
