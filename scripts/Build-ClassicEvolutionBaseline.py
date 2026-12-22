@@ -256,6 +256,9 @@ file_hashes={
  'GameExeConfig':sha(out/'Albetros.Game.exe.config'),
  'LoginExeConfig':sha(out/'Albetros.Login.exe.config')}
 file_hashes['ApprovedClientManifest']=sha(out/'original-client-manifest.txt')
+# Start Server asks to run this one with administrator rights, so the launcher checks its hash first.
+shutil.copy2(repo/'scripts'/'Client-Address.ps1',out/'Client-Address.ps1')
+file_hashes['ClientAddressps1']=sha(out/'Client-Address.ps1')
 # Verify existing copied launcher Program has no stale literal pins and all keys are resolved.
 pinned_source=(tree/'Launcher'/'Program.Native5987.cs').read_text(encoding='utf-8-sig')
 required=set(re.findall(r'RuntimePins\.([A-Za-z0-9]+)',pinned_source))

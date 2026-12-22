@@ -65,6 +65,34 @@ partial class Program
         }
     }
 
+    // The client connects only to the address in its Server.dat. The script gives that address
+    // to this PC until the next restart; Windows asks the owner for administrator rights.
+    internal static void GiveClientAddress(string address)
+    {
+        string script=System.IO.Path.Combine(Runtime,"Client-Address.ps1");
+        // This launcher is 32-bit; Sysnative is the 64-bit system folder.
+        string windows=Environment.GetFolderPath(Environment.SpecialFolder.Windows);
+        string system=System.IO.Path.Combine(windows,System.IO.Directory.Exists(System.IO.Path.Combine(windows,"Sysnative"))?"Sysnative":"System32");
+        var info=new ProcessStartInfo(System.IO.Path.Combine(system,@"WindowsPowerShell\v1.0\powershell.exe"),
+            "-NoProfile -ExecutionPolicy Bypass -File \""+script+"\" on -NoPrompt") { UseShellExecute=false,CreateNoWindow=true };
+        // Held open: nobody can replace the checked script before Windows runs it as administrator.
+        using(new System.IO.FileStream(script,System.IO.FileMode.Open,System.IO.FileAccess.Read,System.IO.FileShare.Read))
+        {
+            RequireHash(script,RuntimePins.ClientAddressps1);
+            using(var process=Process.Start(info))
+            {
+                // No own limit: the lock must last as long as the question. Windows closes it itself after 2 minutes.
+                process.WaitForExit();
+                if(process.ExitCode!=0)
+                    throw new InvalidOperationException("Windows did not give "+address+" to this PC. Press Start Server again and answer Yes.");
+            }
+        }
+        for(int i=0;i<20 && !Launcher.IsAddressOfThisPc(address);i++) Thread.Sleep(250);
+        if(!Launcher.IsAddressOfThisPc(address))
+            throw new InvalidOperationException("Windows did not give "+address+" to this PC. Press Start Server again and answer Yes.");
+        Log("CLIENT_ADDRESS_ON");
+    }
+
     internal static bool StopServerPair()
     {
         integratedPair=null;
@@ -135,10 +163,17 @@ internal static partial class Launcher
                 try { Log("STORED_CREDENTIAL_UNAVAILABLE "+error.GetType().Name); } catch { }
                 if(!ReadIntegratedSettings(form,out password,out realm,out challenge)) return;
             }
+            string address=OriginalClientPin.EndpointAddress;
+            bool giveAddress=!IsAddressOfThisPc(address) && MessageBox.Show(form,
+                "The game client connects only to "+address+".\n\nGive this address to this PC until the next restart? "+
+                "Windows will ask for administrator rights. Without it the servers start, but Play stays off.",
+                form.Text,MessageBoxButtons.YesNo,MessageBoxIcon.Question)==DialogResult.Yes;
             busy=true; form.Enabled=false; play.Enabled=false;
             status.Text="Checking the private realm and starting servers...";
             try
             {
+                // First, because Login has to listen on it.
+                if(giveAddress) await Task.Run(()=>Program.GiveClientAddress(address));
                 await Task.Run(()=>Program.StartServerPair(password,realm,challenge));
                 status.Text="Owned server listeners ready. Verifying client...";
                 check();

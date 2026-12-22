@@ -95,7 +95,7 @@ internal static partial class Launcher
     static void RequireLocalEndpoint(string configured,int[] ports)
     {
         Require(IsAddressOfThisPc(configured),"The client's login address "+configured+
-            " is not set up on this PC. Run Client-Address-ON.cmd, then start the server again.");
+            " is not set up on this PC. Press Stop Server, then Start Server and answer Yes.");
         foreach(int port in ports)
             Require(OriginalPortReachable(configured,port),"The local login server does not answer on "+configured+":"+port+". Play is unavailable.");
     }
