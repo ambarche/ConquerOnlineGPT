@@ -9,12 +9,12 @@ This file supersedes every earlier directive and chat message. Codex and Gemini 
 - Parked, preserve: OpenConquer.Client / 5517 / G at OpenConquerClient-Evaluation-cd02479\WORLD-INTEGRATION-5517.
 ## Work: the same steps for every agent
 Run as: powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts\Work.ps1 <action>
-1. begin -Agent <you> -Text "<QUEUE unit>". It takes the lock. If it says STOP, do what it says and change nothing.
+1. begin -Agent <you> -Text "<QUEUE unit>". It takes the lock and checks that nobody changed GitHub. If it says STOP, do what it says and change nothing. Use -TakeOver only when the owner says the other window has stopped, or when the lock is your own from before.
 2. Make the change here. Compare with the original first (see Asking below) and test it with the unit's own check.
 3. Let an agent that did not write it review the change against the original.
-4. finish -Agent <you> -Text "<what changed>" -Review <who checked>. It builds, saves and uploads. If the change cannot work: undo -Agent <you> -Text "<why>". That restores the last good version and logs the attempt.
+4. finish -Agent <you> -Text "<what changed>" -Writer <who wrote it> -Review <who checked it>. It builds, saves and uploads. Use -Review pending only when no other agent is available; the unit then stays UNVERIFIED and its review comes first next time. If the change cannot work: undo -Agent <you> -Text "<why>". That restores the last good version and logs the attempt.
 - "prodolzi", "продолжи", "continue" or a message with no task means: status, then the first open QUEUE unit in docs/STATUS.md, then the next one, without stopping.
-- Never run git add, commit, push, pull, stash, reset, checkout or merge yourself, and never make another copy or clone of the project.
+- Never run git add, commit, push, pull, stash, reset, checkout or merge yourself, and never make another copy or clone of the project (Frenemy's own copies under .worker-state\ are fine).
 - One unit is one small change, under 10 minutes, with a one-line DONE criterion. Update STATUS, backlog and docs/inventory/COVERAGE.csv inside the same unit.
 - An agent without access to this PC only gives advice. It changes nothing on GitHub.
 ## Finding things
@@ -25,7 +25,7 @@ Run as: powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts\Work.ps1
 - Codex is strongest at C# and searching, Claude at design, hard bugs and review, Gemini at a second reading of files it is given.
 - Each request stands alone: "Read D:\CQ GPT\ConquerOnlineGPT-CP03\AGENTS.md first", then the question, exact files and the expected answer with file and line. Limit 570 seconds.
 - Pass working_directory D:\CQ GPT to ask_claude and ask_agy, otherwise they cannot read outside the repo. ask_agy cannot search or list: name every file by full path and add "Use only read_file, no shell command, no subagent".
-- Write jobs run in a copy under .worker-state\. They change only allowed_files and never build there; the lock holder checks the result and calls crew_job_apply. Use ask_agy_write only for docs, tests and data files: it runs commands without asking.
+- Write jobs run in a copy under .worker-state\. They change only allowed_files and never build there; the lock holder checks the result and calls crew_job_apply. Do not use ask_agy_write: it runs commands without asking.
 - Disagreement: evidence from the original source or a passing check wins, not the majority. If it stays open, run the smallest test that can only fit one side.
 ## Problems
 - There is no BLOCKED status. A unit stays OPEN until a real solution works: find the cause, ask both other agents, check how the other local sources and clients solved it, try the ideas one by one. undo writes each failed one to docs/ATTEMPTS.md; read that file before trying again.

@@ -3,7 +3,7 @@ The one way to change this project. Codex, Claude and Gemini all use it, in this
 
   Work.ps1 status
   Work.ps1 begin  -Agent codex -Text "what will change"
-  Work.ps1 finish -Agent codex -Text "what changed" -Review claude [-Writer gemini]
+  Work.ps1 finish -Agent codex -Text "what changed" -Writer codex -Review claude
   Work.ps1 undo   -Agent codex -Text "why it failed"
   Work.ps1 find   -Text "part of a file name or path"
   Work.ps1 index
@@ -24,7 +24,7 @@ $repo = Split-Path -Parent $PSScriptRoot
 $state = Join-Path $repo '.worker-state'
 $lock = Join-Path $state 'driver.json'
 $index = Join-Path $state 'index.tsv'
-$staleMinutes = 30
+$idleMinutes = 60
 $utf8 = New-Object Text.UTF8Encoding $false
 
 function Stop-Work([string]$message) { [Console]::Out.WriteLine("STOP: $message"); exit 1 }
@@ -35,9 +35,20 @@ function Invoke-Git {
 }
 function Get-Changes { @(Invoke-Git status --porcelain --untracked-files=all) }
 function Get-Driver { if (Test-Path -LiteralPath $lock) { [IO.File]::ReadAllText($lock) | ConvertFrom-Json } }
-function Save-Driver([string]$unit) {
+function Lock-Work([string]$unit) {
+    # CreateNew fails if the file exists, so two agents can never both get the lock.
+    try { $file = [IO.File]::Open($lock, 'CreateNew', 'Write', 'None') }
+    catch [IO.IOException] { Stop-Work 'Another agent took the lock at this moment. Run status.' }
     $data = @{ agent = $Agent; unit = $unit; since = (Get-Date).ToString('yyyy-MM-dd HH:mm') } | ConvertTo-Json
-    [IO.File]::WriteAllText($lock, $data, $utf8)
+    $bytes = $utf8.GetBytes($data)
+    $file.Write($bytes, 0, $bytes.Length)
+    $file.Close()
+}
+function Get-ChangedPaths { @(Get-Changes | ForEach-Object { $_.Substring(3) -split ' -> ' } | ForEach-Object { $_.Trim('"') }) }
+function Get-IdleMinutes {
+    $files = @($lock) + @(Get-ChangedPaths | ForEach-Object { Join-Path $repo $_ })
+    $last = $files | Where-Object { Test-Path -LiteralPath $_ } | ForEach-Object { (Get-Item -LiteralPath $_ -Force).LastWriteTime } | Sort-Object | Select-Object -Last 1
+    [int]((Get-Date) - $last).TotalMinutes
 }
 function Assert-Driver {
     $driver = Get-Driver
@@ -71,41 +82,43 @@ switch ($Action) {
         if ((Invoke-Git branch --show-current) -ne 'main') { Stop-Work 'This folder must be on main.' }
         $driver = Get-Driver
         $changes = Get-Changes
-        if ($driver -and $driver.agent -ne $Agent) {
-            $minutes = [int]((Get-Date) - (Get-Item -LiteralPath $lock).LastWriteTime).TotalMinutes
-            if ($minutes -lt $staleMinutes -and -not $TakeOver) {
-                Stop-Work "$($driver.agent) started $minutes minutes ago on: $($driver.unit). Ask the owner whether it has stopped. If yes, repeat with -TakeOver."
+        if ($driver -and -not $TakeOver) {
+            $idle = Get-IdleMinutes
+            if ($idle -lt $idleMinutes) {
+                Stop-Work "$($driver.agent) holds the work since $($driver.since), last activity $idle minutes ago, on: $($driver.unit). Ask the owner whether that window has stopped. If yes, or if it was you, repeat with -TakeOver."
             }
-        } elseif (-not $driver -and $changes -and -not $TakeOver) {
+        }
+        if (-not $driver -and $changes -and -not $TakeOver) {
             $changes
             Stop-Work 'These changes belong to nobody. Ask the owner. To adopt them, repeat with -TakeOver.'
         }
+        if ($driver) { Remove-Item -LiteralPath $lock }
+        Lock-Work $Text
         & git.exe -C $repo fetch --quiet origin +refs/heads/main:refs/remotes/origin/main
         if ($LASTEXITCODE -ne 0) { 'NOTE: GitHub is not reachable. Work continues here.' }
         $behind = [int](Invoke-Git rev-list --count HEAD..origin/main)
-        if ($behind) { Stop-Work "GitHub has $behind commits that are not on this PC, so somebody changed it there. Ask the owner before you touch anything." }
-        Save-Driver $Text
+        if ($behind) {
+            Remove-Item -LiteralPath $lock
+            Stop-Work "GitHub has $behind commits that are not on this PC, so somebody changed it there. Ask the owner before you touch anything."
+        }
         "STARTED: $Agent on: $Text"
         if ($changes) { "These changes were already here$(if ($driver) { " from $($driver.agent), unit: $($driver.unit)" }). Finish them or undo them first:"; $changes }
     }
     'finish' {
         $null = Assert-Driver
-        if (-not $Writer) { $Writer = $Agent }
-        $changes = Get-Changes
-        if (-not $changes) { Remove-Item -LiteralPath $lock; 'RELEASED: there was nothing to save.'; break }
-        if (-not $Review) { Stop-Work 'Say who checked it: -Review codex, claude, gemini or pending.' }
+        if (-not (Get-Changes)) { Remove-Item -LiteralPath $lock; 'RELEASED: there was nothing to save.'; break }
+        if (-not $Writer -or -not $Review) { Stop-Work 'Say who wrote it and who checked it: -Writer codex -Review claude (or -Review pending).' }
         if ($Review -eq $Writer) { Stop-Work "$Writer wrote it, so another agent has to check it." }
-        $paths = @($changes | ForEach-Object { ($_.Substring(3) -split ' -> ')[-1].Trim('"') })
-        $banned = @($paths | Where-Object {
+        if ((Get-ChangedPaths) -match '^src/ClassicEvolution\.NativeBaseline/|^scripts/.*Baseline') {
+            & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'Build-ClassicEvolutionBaseline.ps1')
+            if ($LASTEXITCODE -ne 0) { Stop-Work 'The build failed. Nothing was committed. Fix it, or run undo.' }
+        }
+        $banned = @(Get-ChangedPaths | Where-Object {
             $file = Join-Path $repo $_
             (Test-Path -LiteralPath $file -PathType Leaf) -and
             ($_ -match '\.(exe|dll|pdb|dat|wdf|dds|c3|rar|7z|zip|pfx|key)$' -or (Get-Item -LiteralPath $file -Force).Length -gt 5MB)
         })
         if ($banned) { $banned; Stop-Work 'Programs, game files and files over 5 MB do not go to GitHub. Move them out of the repo.' }
-        if ($paths -match '^src/ClassicEvolution\.NativeBaseline/|^scripts/.*Baseline') {
-            & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'Build-ClassicEvolutionBaseline.ps1')
-            if ($LASTEXITCODE -ne 0) { Stop-Work 'The build failed. Nothing was committed. Fix it, or run undo.' }
-        }
         Invoke-Git add --all
         Save-Commit "$Text`n`nTeam: driver=$Agent write=$Writer review=$Review`n"
         Remove-Item -LiteralPath $lock
@@ -126,7 +139,7 @@ switch ($Action) {
         [IO.File]::AppendAllText((Join-Path $repo 'docs\ATTEMPTS.md'), $line, $utf8)
         Invoke-Git add docs/ATTEMPTS.md
         Save-Commit "Log a failed attempt: $($driver.unit)`n`nTeam: driver=$Agent write=$Agent review=pending`n"
-        Save-Driver $driver.unit
+        (Get-Item -LiteralPath $lock).LastWriteTime = Get-Date
         "UNDONE: the last good version is back ($kept). $Agent still holds the work: try another way, or run finish to let go."
     }
     'index' {
