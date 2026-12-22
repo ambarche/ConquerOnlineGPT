@@ -19,6 +19,10 @@ namespace Albetros.Login
         {
             // init events
         }
+        public LoginServer(int p, string address)
+            : base(p, address)
+        {
+        }
         public override bool OnClientConnect(ref IClientWrapper client)
         {
             try

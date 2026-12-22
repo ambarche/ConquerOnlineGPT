@@ -899,13 +899,13 @@
       "group": "Login",
       "file": "Login/Kernel.cs",
       "origin": "D:\\CQ GPT\\Albetros-Validation\\ManagedLegacyIntegration-Checkpoint02-20261206\\Source\\Albetros.Login\\Kernel.cs",
-      "sha256": "30B8A8508B1EB571A59A486F5A0862C2D6051F4FFA9C7F6952F045963B1FEDD1"
+      "sha256": "6CE5BE9D78B3C6FAB3AA51EB4C6391CCC17925F322462B025A212CF4382F39BF"
     },
     {
       "group": "Login",
       "file": "Login/LoginServer.cs",
       "origin": "D:\\CQ GPT\\Albetros-Validation\\SessionIntegration-20261209\\LauncherCandidate\\CP03\\Source-v4\\LoginServer.cs",
-      "sha256": "DAB875589B0DCEF164C127D0CE941C3038356B7B880DB5D983F673EDF54EA424"
+      "sha256": "05D98C8F8837A29BE64A7BD8E20731E2937B66C73DBC6163DB49509DA010BAF2"
     },
     {
       "group": "Login",

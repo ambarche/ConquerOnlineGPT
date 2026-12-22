@@ -1,5 +1,5 @@
 # QUEUE (take the first OPEN unit; one unit is one small change)
-1. L3 [OPEN; running it needs the owner's administrator click] Put 184.175.115.24/32 on this PC's own loopback interface until the next restart (New-NetIPAddress, ActiveStore) with one script and one undo, and let the Login server also listen there on 9959 and 9960 (LoginServer(port, address), address passed by the launcher). Then no port forwarding is needed. Replaces tools\CP03-Native5987-Loopback-OwnerOnly.ps1.
+1. L3 [WAITING OWNER: run Client-Address-ON.cmd once and answer Yes to Windows] Built and reviewed, UNVERIFIED until then. It gives 184.175.115.24 to this PC's loopback interface until the next restart; Client-Address-OFF.cmd removes it. The launcher then passes the address to Login, which also listens there on 9959 and 9960, so no port forwarding and no injection. If Windows refuses the loopback interface, use an internal Hyper-V adapter instead.
 2. L4 [WAITING OWNER: may the new launcher run Assist.dll on the PC itself, as the old launcher did, instead of only in Windows Sandbox? Recommended: yes for this exact file, SHA256 11971E63..., found in original patches 5728 and 5761 and in client 6090. It is unsigned and can close other programs.]
 3. L5 [after L3 and L4] First real client run by the owner; log type, length and bytes of unknown item packets, never login packets.
 4. F01 [OPEN] Items: use, equip, unequip, drop (packet 1009). PacketHandler.cs:800 answers only ping and the warehouse money query, so every other item action is off.
@@ -22,7 +22,7 @@
 - Owner: Albetros1.1.rar, -NewGeneration-.rar and -NewGeneration-.exe are exactly what he used before AI. He made characters in Navicat, entered the game and every function worked. That is the target behaviour.
 - Not explained yet: the original Login, source and compiled file, handles only packets 1060 and 1086, while this client sends 1542, and on 2026-11-29 it stopped at "Logging into account server". This does not hold anything up: keep the present SRP6 login, it carried the first recorded world entry on 2026-12-03.
 - B1 done: the build no longer refuses edited source files in this folder; it lists them as CHANGED_SINCE_IMPORT. Checked with a trial edit of Game\GameServer.cs (build PASS, then restored).
-- L2 done: Play passes blacknull, accepts the pinned Server.dat (one address, ports 9959 and 9960 only) and refuses unless 184.175.115.24 is on this PC and answers. scripts\Gate2-PinAssertions.ps1 17/17; no client was started.
+- L2 done: Play passes blacknull, accepts the pinned Server.dat (one address, ports 9959 and 9960 only) and refuses unless 184.175.115.24 is on this PC and answers. scripts\Gate2-PinAssertions.ps1 18/18 with L3; no client was started.
 - Launcher trust check: 22 of 23 client program files allowed, only Assist.dll refused (L4).
 - Game, Login and Launcher build PASS from one tree, 10/10 checks, 4 old Game warnings. Real server, SQL and client session UNVERIFIED since 2026-12-07, when the client last ran.
 - T44-T68 fixes are in the tree with fixture evidence only.

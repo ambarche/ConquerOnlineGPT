@@ -64,9 +64,12 @@ $listener.Stop()
 Case 'closed_login_port_rejected' ((Refusal '127.0.0.1' @($port)) -like '*does not answer*')
 $timer=[Diagnostics.Stopwatch]::StartNew()
 Case 'foreign_address_rejected' ((Refusal '203.0.113.7' @(9959,9960)) -like '*is not set up on this PC*' -and $timer.ElapsedMilliseconds -lt 1000)
-if($results.Count -ne 17 -or @($results|Where-Object {-not $_.pass}).Count){
+$login=[Reflection.Assembly]::LoadFrom((Join-Path $build 'Albetros.Login.exe')).GetType('Albetros.Login.LoginServer',$true)
+$second=[Activator]::CreateInstance($login,[object[]]@($port,'127.0.0.2'))
+Case 'login_listens_on_second_address' ((Refusal '127.0.0.2' @($port)) -eq '' -and (Refusal '127.0.0.1' @($port)) -like '*does not answer*')
+if($results.Count -ne 18 -or @($results|Where-Object {-not $_.pass}).Count){
    $results|Where-Object {-not $_.pass}|ForEach-Object {'FAIL '+$_.name}
    throw 'Owner Part A Assist/negative test failed'
 }
 $results|ConvertTo-Json -Depth 3 |Set-Content -LiteralPath (Join-Path $build 'Gate2.PinAssertions.json') -Encoding UTF8
-Write-Output 'PIN_ASSERTIONS=17/17 HOST_ASSIST_REJECTED CHANGED_ASSIST_REJECTED'
+Write-Output 'PIN_ASSERTIONS=18/18 HOST_ASSIST_REJECTED CHANGED_ASSIST_REJECTED'

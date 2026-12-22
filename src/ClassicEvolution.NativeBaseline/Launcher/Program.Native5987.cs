@@ -107,6 +107,8 @@ partial class Program {
   var conn=Conn(User,password);info.EnvironmentVariables["ALBETROS_LOCAL_DB_CONNECTION"]=conn;
   foreach(var k in new[]{"ALBETROS_NATIVE5987_ENABLED","ALBETROS_NATIVE5987_REALM","ALBETROS_NATIVE5987_CHALLENGE_SIZE"})info.EnvironmentVariables.Remove(k);
   info.EnvironmentVariables.Remove("ALBETROS_GAME_NATIVE5987");
+  info.EnvironmentVariables.Remove("ALBETROS_CLIENT_LOGIN_IP");
+  if(role=="Login"&&Realm!=null&&Launcher.IsAddressOfThisPc(OriginalClientPin.EndpointAddress))info.EnvironmentVariables["ALBETROS_CLIENT_LOGIN_IP"]=OriginalClientPin.EndpointAddress;
   if(role=="Game"&&Realm!=null)info.EnvironmentVariables["ALBETROS_GAME_NATIVE5987"]="1";
   if(role=="Login"&&Realm!=null){info.EnvironmentVariables["ALBETROS_NATIVE5987_ENABLED"]="1";info.EnvironmentVariables["ALBETROS_NATIVE5987_REALM"]=Realm;info.EnvironmentVariables["ALBETROS_NATIVE5987_CHALLENGE_SIZE"]=ChallengeSize;}
   var p=new Process{StartInfo=info};
