@@ -14527,3 +14527,4 @@ Albetros GuildAttr and GuildManager,T68 GuildAttr persistence,checkpoints/albetr
 Classic Evolution Windows smoke readiness,S01 owner smoke gate,checkpoints/albetros/2026-12-21/cp03-owner-smoke-gate/CP03-SmokePreflight.ps1,17,5/10 NO-GO,READ_ONLY_NO_PROMOTION_TRUST_BLOCKED
 Gate1 native owner build,ONE Game/Login/Launcher,docs/GATE1_BASELINE.md,1,10/10,BUILD_PASS_RUNTIME_UNVERIFIED
 Gate2 native client trust,ONE full trust batch,docs/GATE2_CLIENT_TRUST.md,17,8/8 negative,CLIENT_TRUST_NO_GO
+Gate2 owner exact client pins,Verified V10 batch,docs/GATE2_CLIENT_TRUST.md,17,10/10 policy;5/11 files,LAUNCHER_VERIFY_EXIT1_ASSIST_NO_PLAY

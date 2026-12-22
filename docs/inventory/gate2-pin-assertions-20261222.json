@@ -1,0 +1,62 @@
+﻿[
+    {
+        "case":  "expired_allowed_Conquer.exe",
+        "pass":  true,
+        "expected":  true,
+        "actual":  true
+    },
+    {
+        "case":  "expired_allowed_Chat.dll",
+        "pass":  true,
+        "expected":  true,
+        "actual":  true
+    },
+    {
+        "case":  "expired_allowed_GameData.dll",
+        "pass":  true,
+        "expected":  true,
+        "actual":  true
+    },
+    {
+        "case":  "expired_allowed_NdSafeDll.dll",
+        "pass":  true,
+        "expected":  true,
+        "actual":  true
+    },
+    {
+        "case":  "expired_allowed_RoleView.dll",
+        "pass":  true,
+        "expected":  true,
+        "actual":  true
+    },
+    {
+        "case":  "Net_NOT_allowed_by_expired_pin",
+        "pass":  true,
+        "expected":  false,
+        "actual":  false
+    },
+    {
+        "case":  "tampered_Conquer_NOT_allowed",
+        "pass":  true,
+        "expected":  false,
+        "actual":  false
+    },
+    {
+        "case":  "DataThread_official_unsigned",
+        "pass":  true,
+        "expected":  true,
+        "actual":  true
+    },
+    {
+        "case":  "engine_official_unsigned",
+        "pass":  true,
+        "expected":  true,
+        "actual":  true
+    },
+    {
+        "case":  "Net_NOT_allowed_by_unsigned_pin",
+        "pass":  true,
+        "expected":  false,
+        "actual":  false
+    }
+]

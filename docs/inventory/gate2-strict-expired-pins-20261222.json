@@ -1,0 +1,24 @@
+{
+  "unit": "Gate2 pin changes",
+  "strictWinVerifyTrustExpected": "0x800B0101",
+  "pinNames": [
+    "Conquer.exe",
+    "Chat.dll",
+    "GameData.dll",
+    "NdSafeDll.dll",
+    "RoleView.dll"
+  ],
+  "approvedSHA256": {
+    "Conquer.exe": "79065DABFE9160D3BC472E6551DB43851E53277C07ABF019A69D061CD91CD223",
+    "Chat.dll": "ED9444535165D421FF8FBD036408ED58C4931FC7DDA5D0CBE969553F842BDD91",
+    "GameData.dll": "CB105401D6D3DFEEE28733962E523E54D7846D5CC3518DB98A432FC6FC6402A8",
+    "NdSafeDll.dll": "0D3E94337C1802B380CE598971397AE225BAA435F03E23F4BF158777F49378F8",
+    "RoleView.dll": "CEE518B8A74FCF05868BC504A16A1A80F0D6A5700732BE13A88D19AA0B7BC84F"
+  },
+  "oldBootstrapHash": "D67E2242989246CB394EB50EB7C3FAAA009B2610E9C6C52D8A8EEF33EFFE70F3",
+  "newBootstrapHash": "79065DABFE9160D3BC472E6551DB43851E53277C07ABF019A69D061CD91CD223",
+  "sourcePolicy": "exact relative filename and digest AND WinVerifyTrust expired code; other errors rejected",
+  "archiveProof": "D:\\CQ GPT\\ConquerOnlineGPT-CP03\\docs\\inventory\\gate2-official-rar-sha-evidence-20261222.json",
+  "NetDllPinned": false,
+  "clientRan": false
+}

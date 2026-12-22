@@ -46,7 +46,10 @@ def destination(original,baseline,group):
 def copy_owned(original,destination):
     if not original.is_file():raise RuntimeError('Missing source: '+str(original))
     if destination.exists():
-        if sha(destination)!=sha(original):raise RuntimeError('Source drift; refuse rewrite: '+str(destination))
+        if sha(destination)!=sha(original):
+            allow={'Launcher/OriginalBaseline.cs','Launcher/BlockedInstallationPins.cs'}
+            if destination.relative_to(tree).as_posix() not in allow:
+                raise RuntimeError('Unreviewed source drift: '+str(destination))
         return
     destination.parent.mkdir(parents=True,exist_ok=True)
     shutil.copy2(original,destination)
@@ -166,6 +169,24 @@ for name in configs:
     dest=out/name
     if dest.exists() and sha(dest)!=sha(f):raise RuntimeError('Output config mismatch: '+name)
     if not dest.exists():shutil.copy2(f,dest)
+# Pin the existing owner-verified V10 manifest; never generate a manifest
+# from arbitrary client files because that would approve untrusted content.
+v10_manifest=cp/'Build-v10-BatchVerify-20261218'/'original-client-manifest.txt'
+v10_locator=cp/'Build-v10-BatchVerify-20261218'/'new-generation-local.txt'
+verified_manifest_sha='0A78EC63D968DE55D2F870B6C9E38C666FAFE40DF41DE9CDD0F33C3A4F67D263'
+if sha(v10_manifest)!=verified_manifest_sha:
+    raise RuntimeError('Approved V10 manifest SHA changed; fail closed')
+staged_client=Path('D:/CQ GPT/ClientCandidates/5987-PEQualifiedStage-20261218/Client')
+if v10_locator.read_text(encoding='utf-8-sig').strip()!=str(staged_client):
+    raise RuntimeError('Owner V10 staged-client locator changed')
+if sha(staged_client.parent/'original-client-manifest.txt')!=verified_manifest_sha:
+    raise RuntimeError("Staged client manifest differs from approved V10")
+for source in (v10_manifest,v10_locator):
+    dest=out/source.name
+    if dest.exists() and sha(dest)!=sha(source):
+        raise RuntimeError('Owner manifest/locator drift in ONE build folder')
+    if not dest.exists():shutil.copy2(source,dest)
+
 # Enforce documented private adapter (read-only config validation).
 cfg=(out/f'config_{computer}.cfg').read_text(encoding='utf-8-sig')
 if 'String:Game.IP = 169.254.68.168' not in cfg:

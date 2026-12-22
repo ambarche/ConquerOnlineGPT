@@ -1,0 +1,88 @@
+{
+  "unit": "Gate2 one-batch per-file policy",
+  "ConquerPinnedExpiredCodePASS": true,
+  "SixEnginePinsPASS": true,
+  "v10OriginalEleven": [
+    {
+      "file": "Chat.dll",
+      "sha256": "ED9444535165D421FF8FBD036408ED58C4931FC7DDA5D0CBE969553F842BDD91",
+      "winVerifyTrust": "0x800B0101",
+      "pinStatus": "PASS",
+      "reason": "expired intact certificate qualified by exact original 5987 RAR bytes"
+    },
+    {
+      "file": "GameData.dll",
+      "sha256": "CB105401D6D3DFEEE28733962E523E54D7846D5CC3518DB98A432FC6FC6402A8",
+      "winVerifyTrust": "0x800B0101",
+      "pinStatus": "PASS",
+      "reason": "expired intact certificate qualified by exact original 5987 RAR bytes"
+    },
+    {
+      "file": "NdSafeDll.dll",
+      "sha256": "0D3E94337C1802B380CE598971397AE225BAA435F03E23F4BF158777F49378F8",
+      "winVerifyTrust": "0x800B0101",
+      "pinStatus": "PASS",
+      "reason": "expired intact certificate qualified by exact original 5987 RAR bytes"
+    },
+    {
+      "file": "RoleView.dll",
+      "sha256": "CEE518B8A74FCF05868BC504A16A1A80F0D6A5700732BE13A88D19AA0B7BC84F",
+      "winVerifyTrust": "0x800B0101",
+      "pinStatus": "PASS",
+      "reason": "expired intact certificate qualified by exact original 5987 RAR bytes"
+    },
+    {
+      "file": "DataThread.dll",
+      "sha256": "AF2A283415B3279B677C71581DD75E297D240B5384AEF0805F15EDCA0A33DCC2",
+      "winVerifyTrust": "0x800B0100",
+      "pinStatus": "PASS",
+      "reason": "official6090 SHA, direct imports clean; dynamic imports UNVERIFIED"
+    },
+    {
+      "file": "msvcp60.dll",
+      "sha256": "FED76003F544525783796A22A07B190A8340874C11B5CF1999196C697D51E154",
+      "winVerifyTrust": "0x800B0100",
+      "pinStatus": "FAIL",
+      "reason": "folder copy unsigned; signed Microsoft SysWOW64 alternative exists, loader resolution UNVERIFIED"
+    },
+    {
+      "file": "Microsoft.VC90.MFC\\mfcm90.dll",
+      "sha256": "57B6FF7F254EF62B2E7277CE4438BA21E7B92CDB5066BC6615ADA65DC3CE6FD8",
+      "winVerifyTrust": "0x800B0100",
+      "pinStatus": "FAIL",
+      "reason": "SxS manifest requires mfcm90.dll; signed compatible replacement not qualified"
+    },
+    {
+      "file": "ndist.dll",
+      "sha256": "BBA5E47489410C56C908D64CBC77C457898D7E5171F4BC556713ECEC92AD7232",
+      "winVerifyTrust": "0x800B010C",
+      "pinStatus": "FAIL",
+      "reason": "revoked; removal requires static/dynamic dependency qualification"
+    },
+    {
+      "file": "NDSound.dll",
+      "sha256": "38B82BA6AE1FBED8410F59CB9640BE066354F3FE358962AA75C090DA1A6DEBE4",
+      "winVerifyTrust": "0x800B010C",
+      "pinStatus": "FAIL",
+      "reason": "revoked; removal requires static/dynamic dependency qualification"
+    },
+    {
+      "file": "Net.dll",
+      "sha256": "89FC6BD533530684ACA82DEE5748CCEA06BC0918986E057E6E158505A49FB3B0",
+      "winVerifyTrust": "0x800B0100",
+      "pinStatus": "FAIL",
+      "reason": "identical official 6090; hook APIs present; owner decision pending, NOT pinned"
+    },
+    {
+      "file": "Assist.dll",
+      "sha256": "11971E631029049041E053D40337E5A80C3E09A13E5A57E681868E57D0BB8568",
+      "winVerifyTrust": "0x800B0100",
+      "pinStatus": "FAIL",
+      "reason": "V9-only until owner VirusTotal report"
+    }
+  ],
+  "qualifiedCount": 5,
+  "unqualifiedCount": 6,
+  "allVerifyFilesPASS": false,
+  "clientExecuted": false
+}

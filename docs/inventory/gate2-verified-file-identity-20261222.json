@@ -1,0 +1,368 @@
+﻿{
+    "policyPin":  "79065DABFE9160D3BC472E6551DB43851E53277C07ABF019A69D061CD91CD223",
+    "stage":  "D:\\CQ GPT\\ClientCandidates\\5987-PEQualifiedStage-20261218\\Client",
+    "archive":  "D:\\CQ GPT\\ClientCandidates\\5987-ArchiveReference\\selected-reference\\app",
+    "official6090":  "D:\\CQ GPT\\ClientCandidates\\6090-ReadOnlyQualification",
+    "mode":  "read_only_winverifytrust_original_baseline_contract",
+    "files":  [
+                  {
+                      "role":  "STAGED_5987",
+                      "path":  "D:\\CQ GPT\\ClientCandidates\\5987-PEQualifiedStage-20261218\\Client\\Conquer.exe",
+                      "exists":  true,
+                      "sha256":  "79065DABFE9160D3BC472E6551DB43851E53277C07ABF019A69D061CD91CD223",
+                      "winVerifyTrust":  "0x800B0101",
+                      "authenticode":  "UnknownError",
+                      "pinEqual":  true
+                  },
+                  {
+                      "role":  "ARCHIVE_REFERENCE_5987",
+                      "path":  "D:\\CQ GPT\\ClientCandidates\\5987-ArchiveReference\\selected-reference\\app\\Conquer.exe",
+                      "exists":  true,
+                      "sha256":  "79065DABFE9160D3BC472E6551DB43851E53277C07ABF019A69D061CD91CD223",
+                      "winVerifyTrust":  "0x800B0101",
+                      "authenticode":  "UnknownError",
+                      "pinEqual":  true
+                  },
+                  {
+                      "role":  "ORIGINAL_NEWGEN",
+                      "path":  "D:\\CQ GPT\\conqer clients\\-NewGeneration-\\Conquer.exe",
+                      "exists":  true,
+                      "sha256":  "2108607E86735C49F5FEA050F045A2373C9F9038762AC8499DA4702F98978916",
+                      "winVerifyTrust":  "0x80096010",
+                      "authenticode":  "HashMismatch",
+                      "pinEqual":  false
+                  },
+                  {
+                      "role":  "OFFICIAL_6090",
+                      "path":  "D:\\CQ GPT\\ClientCandidates\\6090-ReadOnlyQualification\\Conquer.exe",
+                      "exists":  true,
+                      "sha256":  "2645924EA1C7ED5D3E52FC05633D6195CBC237B8B3594B48316A35C276C07E4C",
+                      "winVerifyTrust":  "0x800B0101",
+                      "authenticode":  "UnknownError",
+                      "pinEqual":  false
+                  },
+                  {
+                      "role":  "STAGED_Chat.dll",
+                      "path":  "D:\\CQ GPT\\ClientCandidates\\5987-PEQualifiedStage-20261218\\Client\\Chat.dll",
+                      "exists":  true,
+                      "sha256":  "ED9444535165D421FF8FBD036408ED58C4931FC7DDA5D0CBE969553F842BDD91",
+                      "winVerifyTrust":  "0x800B0101",
+                      "authenticode":  "UnknownError",
+                      "pinEqual":  false
+                  },
+                  {
+                      "role":  "ARCHIVE_Chat.dll",
+                      "path":  "D:\\CQ GPT\\ClientCandidates\\5987-ArchiveReference\\selected-reference\\app\\Chat.dll",
+                      "exists":  false
+                  },
+                  {
+                      "role":  "PACKAGE_6090_Chat.dll",
+                      "path":  "D:\\CQ GPT\\ClientCandidates\\6090-ReadOnlyQualification\\Chat.dll",
+                      "exists":  false
+                  },
+                  {
+                      "role":  "STAGED_GameData.dll",
+                      "path":  "D:\\CQ GPT\\ClientCandidates\\5987-PEQualifiedStage-20261218\\Client\\GameData.dll",
+                      "exists":  true,
+                      "sha256":  "CB105401D6D3DFEEE28733962E523E54D7846D5CC3518DB98A432FC6FC6402A8",
+                      "winVerifyTrust":  "0x800B0101",
+                      "authenticode":  "UnknownError",
+                      "pinEqual":  false
+                  },
+                  {
+                      "role":  "ARCHIVE_GameData.dll",
+                      "path":  "D:\\CQ GPT\\ClientCandidates\\5987-ArchiveReference\\selected-reference\\app\\GameData.dll",
+                      "exists":  false
+                  },
+                  {
+                      "role":  "PACKAGE_6090_GameData.dll",
+                      "path":  "D:\\CQ GPT\\ClientCandidates\\6090-ReadOnlyQualification\\GameData.dll",
+                      "exists":  false
+                  },
+                  {
+                      "role":  "STAGED_NdSafeDll.dll",
+                      "path":  "D:\\CQ GPT\\ClientCandidates\\5987-PEQualifiedStage-20261218\\Client\\NdSafeDll.dll",
+                      "exists":  true,
+                      "sha256":  "0D3E94337C1802B380CE598971397AE225BAA435F03E23F4BF158777F49378F8",
+                      "winVerifyTrust":  "0x800B0101",
+                      "authenticode":  "UnknownError",
+                      "pinEqual":  false
+                  },
+                  {
+                      "role":  "ARCHIVE_NdSafeDll.dll",
+                      "path":  "D:\\CQ GPT\\ClientCandidates\\5987-ArchiveReference\\selected-reference\\app\\NdSafeDll.dll",
+                      "exists":  false
+                  },
+                  {
+                      "role":  "PACKAGE_6090_NdSafeDll.dll",
+                      "path":  "D:\\CQ GPT\\ClientCandidates\\6090-ReadOnlyQualification\\NdSafeDll.dll",
+                      "exists":  false
+                  },
+                  {
+                      "role":  "STAGED_RoleView.dll",
+                      "path":  "D:\\CQ GPT\\ClientCandidates\\5987-PEQualifiedStage-20261218\\Client\\RoleView.dll",
+                      "exists":  true,
+                      "sha256":  "CEE518B8A74FCF05868BC504A16A1A80F0D6A5700732BE13A88D19AA0B7BC84F",
+                      "winVerifyTrust":  "0x800B0101",
+                      "authenticode":  "UnknownError",
+                      "pinEqual":  false
+                  },
+                  {
+                      "role":  "ARCHIVE_RoleView.dll",
+                      "path":  "D:\\CQ GPT\\ClientCandidates\\5987-ArchiveReference\\selected-reference\\app\\RoleView.dll",
+                      "exists":  false
+                  },
+                  {
+                      "role":  "PACKAGE_6090_RoleView.dll",
+                      "path":  "D:\\CQ GPT\\ClientCandidates\\6090-ReadOnlyQualification\\RoleView.dll",
+                      "exists":  false
+                  },
+                  {
+                      "role":  "STAGED_Net.dll",
+                      "path":  "D:\\CQ GPT\\ClientCandidates\\5987-PEQualifiedStage-20261218\\Client\\Net.dll",
+                      "exists":  true,
+                      "sha256":  "89FC6BD533530684ACA82DEE5748CCEA06BC0918986E057E6E158505A49FB3B0",
+                      "winVerifyTrust":  "0x800B0100",
+                      "authenticode":  "NotSigned",
+                      "pinEqual":  false
+                  },
+                  {
+                      "role":  "ARCHIVE_Net.dll",
+                      "path":  "D:\\CQ GPT\\ClientCandidates\\5987-ArchiveReference\\selected-reference\\app\\Net.dll",
+                      "exists":  false
+                  },
+                  {
+                      "role":  "PACKAGE_6090_Net.dll",
+                      "path":  "D:\\CQ GPT\\ClientCandidates\\6090-ReadOnlyQualification\\Net.dll",
+                      "exists":  false
+                  },
+                  {
+                      "role":  "STAGED_DataThread.dll",
+                      "path":  "D:\\CQ GPT\\ClientCandidates\\5987-PEQualifiedStage-20261218\\Client\\DataThread.dll",
+                      "exists":  true,
+                      "sha256":  "AF2A283415B3279B677C71581DD75E297D240B5384AEF0805F15EDCA0A33DCC2",
+                      "winVerifyTrust":  "0x800B0100",
+                      "authenticode":  "NotSigned",
+                      "pinEqual":  false
+                  },
+                  {
+                      "role":  "ARCHIVE_DataThread.dll",
+                      "path":  "D:\\CQ GPT\\ClientCandidates\\5987-ArchiveReference\\selected-reference\\app\\DataThread.dll",
+                      "exists":  false
+                  },
+                  {
+                      "role":  "PACKAGE_6090_DataThread.dll",
+                      "path":  "D:\\CQ GPT\\ClientCandidates\\6090-ReadOnlyQualification\\DataThread.dll",
+                      "exists":  false
+                  },
+                  {
+                      "role":  "STAGED_ndist.dll",
+                      "path":  "D:\\CQ GPT\\ClientCandidates\\5987-PEQualifiedStage-20261218\\Client\\ndist.dll",
+                      "exists":  true,
+                      "sha256":  "BBA5E47489410C56C908D64CBC77C457898D7E5171F4BC556713ECEC92AD7232",
+                      "winVerifyTrust":  "0x800B010C",
+                      "authenticode":  "UnknownError",
+                      "pinEqual":  false
+                  },
+                  {
+                      "role":  "ARCHIVE_ndist.dll",
+                      "path":  "D:\\CQ GPT\\ClientCandidates\\5987-ArchiveReference\\selected-reference\\app\\ndist.dll",
+                      "exists":  false
+                  },
+                  {
+                      "role":  "PACKAGE_6090_ndist.dll",
+                      "path":  "D:\\CQ GPT\\ClientCandidates\\6090-ReadOnlyQualification\\ndist.dll",
+                      "exists":  false
+                  },
+                  {
+                      "role":  "STAGED_NDSound.dll",
+                      "path":  "D:\\CQ GPT\\ClientCandidates\\5987-PEQualifiedStage-20261218\\Client\\NDSound.dll",
+                      "exists":  true,
+                      "sha256":  "38B82BA6AE1FBED8410F59CB9640BE066354F3FE358962AA75C090DA1A6DEBE4",
+                      "winVerifyTrust":  "0x800B010C",
+                      "authenticode":  "UnknownError",
+                      "pinEqual":  false
+                  },
+                  {
+                      "role":  "ARCHIVE_NDSound.dll",
+                      "path":  "D:\\CQ GPT\\ClientCandidates\\5987-ArchiveReference\\selected-reference\\app\\NDSound.dll",
+                      "exists":  false
+                  },
+                  {
+                      "role":  "PACKAGE_6090_NDSound.dll",
+                      "path":  "D:\\CQ GPT\\ClientCandidates\\6090-ReadOnlyQualification\\NDSound.dll",
+                      "exists":  false
+                  },
+                  {
+                      "role":  "STAGED_Assist.dll",
+                      "path":  "D:\\CQ GPT\\ClientCandidates\\5987-PEQualifiedStage-20261218\\Client\\Assist.dll",
+                      "exists":  true,
+                      "sha256":  "11971E631029049041E053D40337E5A80C3E09A13E5A57E681868E57D0BB8568",
+                      "winVerifyTrust":  "0x800B0100",
+                      "authenticode":  "NotSigned",
+                      "pinEqual":  false
+                  },
+                  {
+                      "role":  "ARCHIVE_Assist.dll",
+                      "path":  "D:\\CQ GPT\\ClientCandidates\\5987-ArchiveReference\\selected-reference\\app\\Assist.dll",
+                      "exists":  false
+                  },
+                  {
+                      "role":  "PACKAGE_6090_Assist.dll",
+                      "path":  "D:\\CQ GPT\\ClientCandidates\\6090-ReadOnlyQualification\\Assist.dll",
+                      "exists":  false
+                  },
+                  {
+                      "role":  "STAGED_C3_CORE_DLL.dll",
+                      "path":  "D:\\CQ GPT\\ClientCandidates\\5987-PEQualifiedStage-20261218\\Client\\C3_CORE_DLL.dll",
+                      "exists":  true,
+                      "sha256":  "9730E9F0F526FD606B81CD440799A21F36A297A1019AF7539F0BC3CFE7F98CBB",
+                      "winVerifyTrust":  "0x800B0100",
+                      "authenticode":  "NotSigned",
+                      "pinEqual":  false
+                  },
+                  {
+                      "role":  "ARCHIVE_C3_CORE_DLL.dll",
+                      "path":  "D:\\CQ GPT\\ClientCandidates\\5987-ArchiveReference\\selected-reference\\app\\C3_CORE_DLL.dll",
+                      "exists":  false
+                  },
+                  {
+                      "role":  "PACKAGE_6090_C3_CORE_DLL.dll",
+                      "path":  "D:\\CQ GPT\\ClientCandidates\\6090-ReadOnlyQualification\\C3_CORE_DLL.dll",
+                      "exists":  false
+                  },
+                  {
+                      "role":  "STAGED_graphic.dll",
+                      "path":  "D:\\CQ GPT\\ClientCandidates\\5987-PEQualifiedStage-20261218\\Client\\graphic.dll",
+                      "exists":  true,
+                      "sha256":  "2216C852550998CF0F899F9EEFC009D63D18A939EB23F8BF91E237EBF512E579",
+                      "winVerifyTrust":  "0x800B0100",
+                      "authenticode":  "NotSigned",
+                      "pinEqual":  false
+                  },
+                  {
+                      "role":  "ARCHIVE_graphic.dll",
+                      "path":  "D:\\CQ GPT\\ClientCandidates\\5987-ArchiveReference\\selected-reference\\app\\graphic.dll",
+                      "exists":  false
+                  },
+                  {
+                      "role":  "PACKAGE_6090_graphic.dll",
+                      "path":  "D:\\CQ GPT\\ClientCandidates\\6090-ReadOnlyQualification\\graphic.dll",
+                      "exists":  false
+                  },
+                  {
+                      "role":  "STAGED_GraphicData.dll",
+                      "path":  "D:\\CQ GPT\\ClientCandidates\\5987-PEQualifiedStage-20261218\\Client\\GraphicData.dll",
+                      "exists":  true,
+                      "sha256":  "4CAFD5D8C959AD520933FF9FC36ECF7745779BC3A94226450D0C8919BCB0FD58",
+                      "winVerifyTrust":  "0x800B0100",
+                      "authenticode":  "NotSigned",
+                      "pinEqual":  false
+                  },
+                  {
+                      "role":  "ARCHIVE_GraphicData.dll",
+                      "path":  "D:\\CQ GPT\\ClientCandidates\\5987-ArchiveReference\\selected-reference\\app\\GraphicData.dll",
+                      "exists":  false
+                  },
+                  {
+                      "role":  "PACKAGE_6090_GraphicData.dll",
+                      "path":  "D:\\CQ GPT\\ClientCandidates\\6090-ReadOnlyQualification\\GraphicData.dll",
+                      "exists":  false
+                  },
+                  {
+                      "role":  "STAGED_Role3D.dll",
+                      "path":  "D:\\CQ GPT\\ClientCandidates\\5987-PEQualifiedStage-20261218\\Client\\Role3D.dll",
+                      "exists":  true,
+                      "sha256":  "6ACD3E5C1FC87D0BE4A843DDD726EF62CF067F2D07C2344652434572B8CB235C",
+                      "winVerifyTrust":  "0x800B0100",
+                      "authenticode":  "NotSigned",
+                      "pinEqual":  false
+                  },
+                  {
+                      "role":  "ARCHIVE_Role3D.dll",
+                      "path":  "D:\\CQ GPT\\ClientCandidates\\5987-ArchiveReference\\selected-reference\\app\\Role3D.dll",
+                      "exists":  false
+                  },
+                  {
+                      "role":  "PACKAGE_6090_Role3D.dll",
+                      "path":  "D:\\CQ GPT\\ClientCandidates\\6090-ReadOnlyQualification\\Role3D.dll",
+                      "exists":  false
+                  },
+                  {
+                      "role":  "STAGED_TqPackage.dll",
+                      "path":  "D:\\CQ GPT\\ClientCandidates\\5987-PEQualifiedStage-20261218\\Client\\TqPackage.dll",
+                      "exists":  true,
+                      "sha256":  "BEA784D2B7F697D180F63847F9B7CD91B19493A6BC36056E5B7E51D922369EA1",
+                      "winVerifyTrust":  "0x800B0100",
+                      "authenticode":  "NotSigned",
+                      "pinEqual":  false
+                  },
+                  {
+                      "role":  "ARCHIVE_TqPackage.dll",
+                      "path":  "D:\\CQ GPT\\ClientCandidates\\5987-ArchiveReference\\selected-reference\\app\\TqPackage.dll",
+                      "exists":  false
+                  },
+                  {
+                      "role":  "PACKAGE_6090_TqPackage.dll",
+                      "path":  "D:\\CQ GPT\\ClientCandidates\\6090-ReadOnlyQualification\\TqPackage.dll",
+                      "exists":  false
+                  },
+                  {
+                      "role":  "STAGED_TqPackageWdf.dll",
+                      "path":  "D:\\CQ GPT\\ClientCandidates\\5987-PEQualifiedStage-20261218\\Client\\TqPackageWdf.dll",
+                      "exists":  true,
+                      "sha256":  "51312489C69CE51205CF2B84768A2BC875468E1177B092FED0ACA0B1EE14C571",
+                      "winVerifyTrust":  "0x800B0100",
+                      "authenticode":  "NotSigned",
+                      "pinEqual":  false
+                  },
+                  {
+                      "role":  "ARCHIVE_TqPackageWdf.dll",
+                      "path":  "D:\\CQ GPT\\ClientCandidates\\5987-ArchiveReference\\selected-reference\\app\\TqPackageWdf.dll",
+                      "exists":  false
+                  },
+                  {
+                      "role":  "PACKAGE_6090_TqPackageWdf.dll",
+                      "path":  "D:\\CQ GPT\\ClientCandidates\\6090-ReadOnlyQualification\\TqPackageWdf.dll",
+                      "exists":  false
+                  },
+                  {
+                      "role":  "STAGED_msvcp60.dll",
+                      "path":  "D:\\CQ GPT\\ClientCandidates\\5987-PEQualifiedStage-20261218\\Client\\msvcp60.dll",
+                      "exists":  true,
+                      "sha256":  "FED76003F544525783796A22A07B190A8340874C11B5CF1999196C697D51E154",
+                      "winVerifyTrust":  "0x800B0100",
+                      "authenticode":  "NotSigned",
+                      "pinEqual":  false
+                  },
+                  {
+                      "role":  "ARCHIVE_msvcp60.dll",
+                      "path":  "D:\\CQ GPT\\ClientCandidates\\5987-ArchiveReference\\selected-reference\\app\\msvcp60.dll",
+                      "exists":  false
+                  },
+                  {
+                      "role":  "PACKAGE_6090_msvcp60.dll",
+                      "path":  "D:\\CQ GPT\\ClientCandidates\\6090-ReadOnlyQualification\\msvcp60.dll",
+                      "exists":  false
+                  },
+                  {
+                      "role":  "STAGED_Microsoft.VC90.MFC\\mfcm90.dll",
+                      "path":  "D:\\CQ GPT\\ClientCandidates\\5987-PEQualifiedStage-20261218\\Client\\Microsoft.VC90.MFC\\mfcm90.dll",
+                      "exists":  true,
+                      "sha256":  "57B6FF7F254EF62B2E7277CE4438BA21E7B92CDB5066BC6615ADA65DC3CE6FD8",
+                      "winVerifyTrust":  "0x800B0100",
+                      "authenticode":  "NotSigned",
+                      "pinEqual":  false
+                  },
+                  {
+                      "role":  "ARCHIVE_Microsoft.VC90.MFC\\mfcm90.dll",
+                      "path":  "D:\\CQ GPT\\ClientCandidates\\5987-ArchiveReference\\selected-reference\\app\\Microsoft.VC90.MFC\\mfcm90.dll",
+                      "exists":  false
+                  },
+                  {
+                      "role":  "PACKAGE_6090_Microsoft.VC90.MFC\\mfcm90.dll",
+                      "path":  "D:\\CQ GPT\\ClientCandidates\\6090-ReadOnlyQualification\\Microsoft.VC90.MFC\\mfcm90.dll",
+                      "exists":  false
+                  }
+              ]
+}

@@ -148,7 +148,31 @@ internal static partial class Launcher
     [DllImport("wintrust.dll", ExactSpelling=true)]
     static extern int WinVerifyTrust(IntPtr window,ref Guid action,ref OriginalTrustData data);
 
-    static void VerifyOriginalExecutableTrust(string path,string relative)
+    static bool ApprovedLegacyUnsignedOfficialFile(string path,string relative)
+{
+  string expected=null;
+  if(String.Equals(relative,"DataThread.dll",StringComparison.OrdinalIgnoreCase)) expected="AF2A283415B3279B677C71581DD75E297D240B5384AEF0805F15EDCA0A33DCC2";
+  if(String.Equals(relative,"C3_CORE_DLL.dll",StringComparison.OrdinalIgnoreCase)) expected="9730E9F0F526FD606B81CD440799A21F36A297A1019AF7539F0BC3CFE7F98CBB";
+  if(String.Equals(relative,"graphic.dll",StringComparison.OrdinalIgnoreCase)) expected="2216C852550998CF0F899F9EEFC009D63D18A939EB23F8BF91E237EBF512E579";
+  if(String.Equals(relative,"GraphicData.dll",StringComparison.OrdinalIgnoreCase)) expected="4CAFD5D8C959AD520933FF9FC36ECF7745779BC3A94226450D0C8919BCB0FD58";
+  if(String.Equals(relative,"Role3D.dll",StringComparison.OrdinalIgnoreCase)) expected="6ACD3E5C1FC87D0BE4A843DDD726EF62CF067F2D07C2344652434572B8CB235C";
+  if(String.Equals(relative,"TqPackage.dll",StringComparison.OrdinalIgnoreCase)) expected="BEA784D2B7F697D180F63847F9B7CD91B19493A6BC36056E5B7E51D922369EA1";
+  if(String.Equals(relative,"TqPackageWdf.dll",StringComparison.OrdinalIgnoreCase)) expected="51312489C69CE51205CF2B84768A2BC875468E1177B092FED0ACA0B1EE14C571";
+  return expected!=null && Matches(path,expected);
+}
+
+static bool ApprovedLegacyExpiredCertificateFile(string path,string relative)
+{
+  string expected=null;
+  if(String.Equals(relative,"Conquer.exe",StringComparison.OrdinalIgnoreCase)) expected=OriginalClientPin.BootstrapHash;
+  if(String.Equals(relative,"Chat.dll",StringComparison.OrdinalIgnoreCase)) expected="ED9444535165D421FF8FBD036408ED58C4931FC7DDA5D0CBE969553F842BDD91";
+  if(String.Equals(relative,"GameData.dll",StringComparison.OrdinalIgnoreCase)) expected="CB105401D6D3DFEEE28733962E523E54D7846D5CC3518DB98A432FC6FC6402A8";
+  if(String.Equals(relative,"NdSafeDll.dll",StringComparison.OrdinalIgnoreCase)) expected="0D3E94337C1802B380CE598971397AE225BAA435F03E23F4BF158777F49378F8";
+  if(String.Equals(relative,"RoleView.dll",StringComparison.OrdinalIgnoreCase)) expected="CEE518B8A74FCF05868BC504A16A1A80F0D6A5700732BE13A88D19AA0B7BC84F";
+  return expected!=null && Matches(path,expected);
+}
+
+static void VerifyOriginalExecutableTrust(string path,string relative)
     {
         var info=new OriginalTrustFile{Size=(uint)Marshal.SizeOf(typeof(OriginalTrustFile)),Path=path};
         IntPtr ptr=Marshal.AllocHGlobal(Marshal.SizeOf(typeof(OriginalTrustFile)));
@@ -167,7 +191,7 @@ internal static partial class Launcher
                     data.StateAction=2;
                     WinVerifyTrust(new IntPtr(-1),ref action,ref data);
                 }
-                Require(result==0,"Original executable trust check failed: "+relative+
+                Require(result==0 || (unchecked((uint)result)==0x800B0101u && ApprovedLegacyExpiredCertificateFile(path,relative)) || (unchecked((uint)result)==0x800B0100u && ApprovedLegacyUnsignedOfficialFile(path,relative)),"Original executable trust check failed: "+relative+
                     " (0x"+unchecked((uint)result).ToString("X8")+").");
             } finally { Marshal.DestroyStructure(ptr,typeof(OriginalTrustFile)); }
         } finally { Marshal.FreeHGlobal(ptr); }

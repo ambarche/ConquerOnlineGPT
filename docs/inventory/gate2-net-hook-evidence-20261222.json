@@ -1,0 +1,23 @@
+{
+  "name": "Net.dll",
+  "stagedPath": "D:\\CQ GPT\\ClientCandidates\\5987-PEQualifiedStage-20261218\\Client\\Net.dll",
+  "official6090Path": "D:\\CQ GPT\\conqer clients\\6090\\Net.dll",
+  "sha256": "89FC6BD533530684ACA82DEE5748CCEA06BC0918986E057E6E158505A49FB3B0",
+  "officialShaMatches": true,
+  "hookImports": [
+    "CallNextHookEx",
+    "SetWindowsHookExA",
+    "UnhookWindowsHookEx"
+  ],
+  "SetWinEventHookImported": false,
+  "ConquerDirectNetImport": false,
+  "ConquerStandaloneNetString": false,
+  "ConquerDynamicLoad": "UNVERIFIED",
+  "lowLevelHookTextReferences": {
+    "WH_KEYBOARD_LL": false,
+    "WH_MOUSE_LL": false
+  },
+  "lowLevelHookNumericIds": "UNVERIFIED",
+  "ownerDecisionPending": true,
+  "NetPinned": false
+}

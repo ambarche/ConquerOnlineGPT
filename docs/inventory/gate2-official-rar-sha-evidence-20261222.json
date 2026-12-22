@@ -1,0 +1,77 @@
+{
+  "archive": "D:\\CQ GPT\\conqer clients\\-NewGeneration-.rar",
+  "stage": "D:\\CQ GPT\\ClientCandidates\\5987-PEQualifiedStage-20261218\\Client",
+  "selectedReference": "D:\\CQ GPT\\ClientCandidates\\5987-ArchiveReference\\selected-reference\\app",
+  "contentExtractedForHashOnly": true,
+  "noBinaryExecuted": true,
+  "noBinaryReplaced": true,
+  "files": [
+    {
+      "file": "Conquer.exe",
+      "rarMember": "-NewGeneration-\\Conquer.exe",
+      "rarSHA256": "2108607E86735C49F5FEA050F045A2373C9F9038762AC8499DA4702F98978916",
+      "stageSHA256": "79065DABFE9160D3BC472E6551DB43851E53277C07ABF019A69D061CD91CD223",
+      "stageEqualsRAR": false,
+      "selectedReferencePath": "D:\\CQ GPT\\ClientCandidates\\5987-ArchiveReference\\selected-reference\\app\\Conquer.exe",
+      "selectedReferenceSHA256": "79065DABFE9160D3BC472E6551DB43851E53277C07ABF019A69D061CD91CD223",
+      "stageEqualsSelectedReference": true,
+      "official6090Path": "D:\\CQ GPT\\conqer clients\\6090\\Conquer.exe",
+      "official6090SHA256": "2645924EA1C7ED5D3E52FC05633D6195CBC237B8B3594B48316A35C276C07E4C",
+      "stageEquals6090": false
+    },
+    {
+      "file": "Chat.dll",
+      "rarMember": "-NewGeneration-\\Chat.dll",
+      "rarSHA256": "ED9444535165D421FF8FBD036408ED58C4931FC7DDA5D0CBE969553F842BDD91",
+      "stageSHA256": "ED9444535165D421FF8FBD036408ED58C4931FC7DDA5D0CBE969553F842BDD91",
+      "stageEqualsRAR": true,
+      "selectedReferencePath": "D:\\CQ GPT\\ClientCandidates\\5987-ArchiveReference\\selected-reference\\app\\Chat.dll",
+      "selectedReferenceSHA256": null,
+      "stageEqualsSelectedReference": false,
+      "official6090Path": "D:\\CQ GPT\\conqer clients\\6090\\Chat.dll",
+      "official6090SHA256": "025F9298580326B4705F5C7F0C564B97961770BA901E7CC3A8C12726B465023C",
+      "stageEquals6090": false
+    },
+    {
+      "file": "GameData.dll",
+      "rarMember": "-NewGeneration-\\GameData.dll",
+      "rarSHA256": "CB105401D6D3DFEEE28733962E523E54D7846D5CC3518DB98A432FC6FC6402A8",
+      "stageSHA256": "CB105401D6D3DFEEE28733962E523E54D7846D5CC3518DB98A432FC6FC6402A8",
+      "stageEqualsRAR": true,
+      "selectedReferencePath": "D:\\CQ GPT\\ClientCandidates\\5987-ArchiveReference\\selected-reference\\app\\GameData.dll",
+      "selectedReferenceSHA256": null,
+      "stageEqualsSelectedReference": false,
+      "official6090Path": "D:\\CQ GPT\\conqer clients\\6090\\GameData.dll",
+      "official6090SHA256": "6C09B616419562D77C3411FD0C88A6AFEF3652EDE6E8D1B238283E1251AAFC79",
+      "stageEquals6090": false
+    },
+    {
+      "file": "NdSafeDll.dll",
+      "rarMember": "-NewGeneration-\\NdSafeDll.dll",
+      "rarSHA256": "0D3E94337C1802B380CE598971397AE225BAA435F03E23F4BF158777F49378F8",
+      "stageSHA256": "0D3E94337C1802B380CE598971397AE225BAA435F03E23F4BF158777F49378F8",
+      "stageEqualsRAR": true,
+      "selectedReferencePath": "D:\\CQ GPT\\ClientCandidates\\5987-ArchiveReference\\selected-reference\\app\\NdSafeDll.dll",
+      "selectedReferenceSHA256": null,
+      "stageEqualsSelectedReference": false,
+      "official6090Path": "D:\\CQ GPT\\conqer clients\\6090\\NdSafeDll.dll",
+      "official6090SHA256": "0D3E94337C1802B380CE598971397AE225BAA435F03E23F4BF158777F49378F8",
+      "stageEquals6090": true
+    },
+    {
+      "file": "RoleView.dll",
+      "rarMember": "-NewGeneration-\\RoleView.dll",
+      "rarSHA256": "CEE518B8A74FCF05868BC504A16A1A80F0D6A5700732BE13A88D19AA0B7BC84F",
+      "stageSHA256": "CEE518B8A74FCF05868BC504A16A1A80F0D6A5700732BE13A88D19AA0B7BC84F",
+      "stageEqualsRAR": true,
+      "selectedReferencePath": "D:\\CQ GPT\\ClientCandidates\\5987-ArchiveReference\\selected-reference\\app\\RoleView.dll",
+      "selectedReferenceSHA256": null,
+      "stageEqualsSelectedReference": false,
+      "official6090Path": "D:\\CQ GPT\\conqer clients\\6090\\RoleView.dll",
+      "official6090SHA256": "8DE1356026DAD1F1C562CD6168255F8B165F2FA791C8A2C990442FAB41BD85AC",
+      "stageEquals6090": false
+    }
+  ],
+  "fourDLLsOfficialRARProven": true,
+  "conquerRARVariantDiffersFromSelectedArchiveReference": true
+}
