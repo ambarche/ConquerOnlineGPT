@@ -18,6 +18,7 @@ namespace Albetros.Game
     {
         public static List<uint> New_Role = new List<uint>();
         public Player user;
+        // 0 none, 1 the client may create a character, 2 creating, 3 created: the client logs in again on this connection
         private int characterCreationState;
         private int worldInitializationStarted;
         private int nativeCompletionStage;
@@ -638,6 +639,13 @@ namespace Albetros.Game
                 BitConverter.ToUInt16(packet, 0) + 8 == packet.Length &&
                 BitConverter.ToUInt16(packet, 2) == 1001 && packet[4] == 0;
         }
+        // After ANSWER_OK the 5987 client sends its login request (1052) once more on the same connection
+        // (0x60D7FF calls 0x7490FC) and shows "Loading" until that is answered. This connection has already used its
+        // one-time handoff; nothing is taken from the repeated request, the account stays the one of the connection.
+        internal static bool IsLoginAfterCreation(int state, bool exchanging, byte[] packet)
+        {
+            return state == 3 && CanDispatchGameFrame(0, exchanging, packet);
+        }
         internal static bool TryConsumeCreation(ref int state)
         {
             return System.Threading.Interlocked.CompareExchange(ref state, 2, 1) == 1;
@@ -699,7 +707,9 @@ namespace Albetros.Game
                     { CombatDiagnostic.Mark("RX", "session_gate_rejected"); return; }
 
                 if (!user.FinishedLogin && packet.Length >= 4) user.TraceHandshake("frame_dispatch", BitConverter.ToUInt16(packet, 2), packet.Length);
-                if (!CanDispatchGameFrame(user.UID, user.Exchanging, packet))
+                bool loginAfterCreation = user.UsesNative5987Game && user.UID != 0 && !user.FinishedLogin &&
+                    IsLoginAfterCreation(System.Threading.Volatile.Read(ref characterCreationState), user.Exchanging, packet);
+                if (!loginAfterCreation && !CanDispatchGameFrame(user.UID, user.Exchanging, packet))
                 {
                     CombatDiagnostic.Mark("RX", "generic_frame_gate_rejected");
                     if (!user.FinishedLogin) user.TraceHandshake("frame_gate_rejected", packet.Length);
@@ -723,7 +733,7 @@ namespace Albetros.Game
                 fixed (byte* ptr = packet)
                 {
                     var type = *((ushort*)(ptr + 2));
-                    if (System.Threading.Volatile.Read(ref characterCreationState) != 0 && type != 1001)
+                    if (System.Threading.Volatile.Read(ref characterCreationState) != 0 && type != 1001 && !loginAfterCreation)
                     { CombatDiagnostic.Mark("RX", "character_creation_gate_rejected"); return; }
                     switch (type)
                     {
@@ -777,16 +787,21 @@ namespace Albetros.Game
                                                 if (!TryConsumeCreation(ref characterCreationState)) return;
                                                 uint creationUid=user.UID;
                                                 if(!Kernel.SessionLifecycle.TryBeginAdmission(creationUid,user)){user.Client.Close();return;}
+                                                bool created = false;
                                                 try
                                                 {
-                                                    if (user.Create(msg) && Database.CreatePlayer(user))
-                                                    {
-                                                        var response = new TalkPacket("SYSTEM", "ALLUSERS", "ANSWER_OK", string.Empty, 0xffffff, ChatType.Register);
-                                                        user.Send(response);
-                                                    }
-                                                    else user.SendPopupMsg("Character creation failed. Please log in again.");
+                                                    created = user.Create(msg) && Database.CreatePlayer(user);
+                                                    if (!created) user.SendPopupMsg("Character creation failed. Please log in again.");
                                                 }
-                                                finally { Kernel.SessionLifecycle.EndAdmission(creationUid,user); user.Client.Close(); }
+                                                finally
+                                                {
+                                                    Kernel.SessionLifecycle.EndAdmission(creationUid,user);
+                                                    if (!created) user.Client.Close();
+                                                }
+                                                if (!created) return;
+                                                if (user.UsesNative5987Game) System.Threading.Volatile.Write(ref characterCreationState, 3);
+                                                user.Send(new TalkPacket("SYSTEM", "ALLUSERS", "ANSWER_OK", string.Empty, 0xffffff, ChatType.Register));
+                                                if (!user.UsesNative5987Game) user.Client.Close();
                                                 return;
                                             }
                                             catch (Exception X) { Console.WriteLine(X); }
@@ -1919,7 +1934,14 @@ namespace Albetros.Game
                                 //We will use this so it can try to pull the hidden user ID from database. This means players cannot simply send an auth response using someone's account ID and log in their character
                                 if (packet.Length < 28 || BitConverter.ToUInt16(packet, 0) != 28) { user.Disconnect(false); return; }
                                 ConnectPacket msg = ptr;
-                                uint authenticatedUid = Database.pullKey(user, msg.Data, msg.AccountId);
+                                uint authenticatedUid;
+                                if (loginAfterCreation)
+                                {
+                                    if (System.Threading.Interlocked.CompareExchange(ref characterCreationState, 0, 3) != 3) return;
+                                    authenticatedUid = user.UID;
+                                    Console.WriteLine("LOGIN_AFTER_CREATION same_account={0}", msg.Data == user.UID);
+                                }
+                                else authenticatedUid = Database.pullKey(user, msg.Data, msg.AccountId);
                                 if (authenticatedUid == 0 || user.Permission == PlayerPermission.Banned ||
                                     Kernel.Clients.ContainsKey(authenticatedUid))
                                 {

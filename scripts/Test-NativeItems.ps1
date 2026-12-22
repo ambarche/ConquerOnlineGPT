@@ -307,5 +307,14 @@ foreach ($line in $listed) { $number, $name = $line.Trim() -split '='; $name = $
     if ($place.Invoke($null, [object[]]@([uint16]$number.Substring(8))) -ne $classes[$name]) { $wrong += $line } }
 Check "the 16 classes of the client ($wrong)" ($listed.Count -eq 16 -and -not $wrong -and $place.Invoke($null, [object[]]@([uint16]65535)) -eq 0)
 
+# After the creation the client logs in again on the same connection: only that one request, only then.
+$handler = $game.GetType('Albetros.Game.PacketHandler', $true)
+function Login-Frame([uint16]$length, [uint16]$type) { [byte[]]$f = New-Object byte[] ($length + 8); [BitConverter]::GetBytes($length).CopyTo($f, 0); [BitConverter]::GetBytes($type).CopyTo($f, 2); , $f }
+function Login-Again([int]$state, [byte[]]$f, [bool]$exchanging = $false) { [bool]$handler.GetMethod('IsLoginAfterCreation', $all).Invoke($null, [object[]]@($state, $exchanging, $f)) }
+Check 'the login after the creation is taken' (Login-Again 3 (Login-Frame 28 1052))
+Check 'no second login at another moment or with another message' (-not (@(0, 1, 2, 4) | Where-Object { Login-Again $_ (Login-Frame 28 1052) }) -and -not (Login-Again 3 (Login-Frame 28 1052) $true) -and
+    -not (Login-Again 3 (Login-Frame 32 1052)) -and -not (Login-Again 3 (Login-Frame 28 10005)) -and -not (Login-Again 3 (Login-Frame 124 1001)) -and
+    -not [bool]$handler.GetMethod('CanDispatchGameFrame', $all).Invoke($null, [object[]]@([uint32]10000042, $false, (Login-Frame 28 1052))))
+
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"
