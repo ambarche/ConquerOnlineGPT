@@ -88,7 +88,7 @@ partial class Program {
   }
  }
  static Process GameChild;
- static int GameStopConfirmed;
+ static int GameStopConfirmed, WorldReady; static string GameFailure;
  static bool GracefulStop(Process game){
   if(game==null)return true;
   if(!game.HasExited){
@@ -112,12 +112,12 @@ partial class Program {
   if(role=="Game"&&Realm!=null)info.EnvironmentVariables["ALBETROS_GAME_NATIVE5987"]="1";
   if(role=="Login"&&Realm!=null){info.EnvironmentVariables["ALBETROS_NATIVE5987_ENABLED"]="1";info.EnvironmentVariables["ALBETROS_NATIVE5987_REALM"]=Realm;info.EnvironmentVariables["ALBETROS_NATIVE5987_CHALLENGE_SIZE"]=ChallengeSize;}
   var p=new Process{StartInfo=info};
-  DataReceivedEventHandler h=(sender,e)=>{if(e.Data!=null){if(role=="Game"&&e.Data=="GRACEFUL_STOP_PASS")Interlocked.Exchange(ref GameStopConfirmed,1);try{Log(role+": "+e.Data.Replace(conn,"[redacted]").Replace(password,"[redacted]"));}catch(IOException){}}};
+  DataReceivedEventHandler h=(sender,e)=>{if(e.Data!=null){if(role=="Game"&&e.Data=="GRACEFUL_STOP_PASS")Interlocked.Exchange(ref GameStopConfirmed,1);if(role=="Game"&&e.Data=="CP03_GAME_STAGE WORLD_READY")Interlocked.Exchange(ref WorldReady,1);if(role=="Game"&&e.Data.StartsWith("CP03_GAME_EXCEPTION_",StringComparison.Ordinal))Interlocked.CompareExchange(ref GameFailure,e.Data,null);try{Log(role+": "+e.Data.Replace(conn,"[redacted]").Replace(password,"[redacted]"));}catch(IOException){}}};
   p.OutputDataReceived+=h;p.ErrorDataReceived+=h;
   if(!p.Start())throw new InvalidOperationException("Failed to start "+role);
   Children.Add(p);if(role=="Game")GameChild=p;p.BeginOutputReadLine();p.BeginErrorReadLine();Log(role+" PID "+p.Id);return p;
  }
- static void AwaitPorts(Process p,params int[] ports){for(int i=0;i<120;i++){if(p.HasExited)throw new InvalidOperationException("Server exited before readiness");if(OwnedPorts(p,ports))return;Thread.Sleep(250);}throw new InvalidOperationException("Server listener readiness timeout");}
+ static void AwaitPorts(Process p,params int[] ports){for(int i=0;i<240;i++){if(Volatile.Read(ref GameFailure)!=null)throw new InvalidOperationException(GameFailure);if(p.HasExited)throw new InvalidOperationException("Server exited before readiness");if(OwnedPorts(p,ports)&&(ports[0]!=5816||Volatile.Read(ref WorldReady)==1))return;Thread.Sleep(250);}throw new InvalidOperationException("Server listener readiness timeout");}
  // A local, same-Windows-user, same-session signal; no TCP administrative endpoint.
  static string LocalStopEventName(){
   return @"Local\ClassicEvolution.Native5987.Stop."+System.Security.Principal.WindowsIdentity.GetCurrent().User.Value;

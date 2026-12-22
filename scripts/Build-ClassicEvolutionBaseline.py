@@ -162,8 +162,27 @@ for rsp in (game_rsp_new,login_rsp_new,launcher_rsp):
 # Configs are machine-specific, copied ONLY into the isolated build, no in-place active edits.
 original=Path(r'D:\CQ GPT\Albetros1.1 source')
 computer=os.environ.get('COMPUTERNAME','AMBAROSKI')
-configs=[f'config_{computer}.cfg',f'{computer}.cfg.xml',
-    'Albetros.Game.exe.config','Albetros.Login.exe.config']
+# Everything the two servers read at run time: the isolated test realm ce_cp03_native5987_test,
+# never the active one. build\ is not in Git.
+runtime=cp/'Runtime-v3'/'Game'
+for name in (f'config_{computer}.cfg',f'{computer}.cfg.xml','cp03-db-scope.cfg'):
+    shutil.copy2(runtime/name,out/name)
+for f in runtime.glob('*.dll'):
+    if not (out/f.name).exists():shutil.copy2(f,out/f.name)
+    if sha(out/f.name)!=sha(f):raise RuntimeError('Existing output DLL mismatch: '+f.name)
+for folder in ('Map','Misc','Native5987Maps','NPCs'):
+    data=[f for f in (runtime/folder).rglob('*') if f.is_file()]
+    if not data:raise RuntimeError('Server data missing: '+folder)
+    for f in data:
+        dest=out/f.relative_to(runtime);a=f.stat();b=dest.stat() if dest.is_file() else None
+        if b is None or (a.st_size,a.st_mtime_ns)!=(b.st_size,b.st_mtime_ns):
+            dest.parent.mkdir(parents=True,exist_ok=True);shutil.copy2(f,dest)
+# The game password of cp03test, encrypted for the owner's Windows account. Copied, never opened.
+account=cp/'Runtime-v4'/'Login'/'cp03-test-account.dpapi'
+if account.is_file():shutil.copy2(account,out/account.name)
+else:(out/account.name).unlink(missing_ok=True)
+print('GAME_ACCOUNT cp03test='+('READY' if account.is_file() else 'MISSING, run tools\\Invoke-Cp03TestAccount.ps1'))
+configs=['Albetros.Game.exe.config','Albetros.Login.exe.config']
 for name in configs:
     role='Login' if name.startswith('Albetros.Login') else 'Game'
     f=original/f'Albetros.{role}'/'bin'/'Debug'/name
@@ -171,6 +190,8 @@ for name in configs:
     dest=out/name
     if dest.exists() and sha(dest)!=sha(f):raise RuntimeError('Output config mismatch: '+name)
     if not dest.exists():shutil.copy2(f,dest)
+# The launcher opens the database itself and needs the same library versions as the servers.
+shutil.copy2(out/'Albetros.Game.exe.config',out/(launcher_exe.name+'.config'))
 # Pin the existing owner-verified V10 manifest; never generate a manifest
 # from arbitrary client files because that would approve untrusted content.
 v10_manifest=cp/'Build-v10-BatchVerify-20261218'/'original-client-manifest.txt'
@@ -220,8 +241,9 @@ if not locator_out.exists():shutil.copy2(v10_locator,locator_out)
 
 # Enforce documented private adapter (read-only config validation).
 cfg=(out/f'config_{computer}.cfg').read_text(encoding='utf-8-sig')
-if 'String:Game.IP = 169.254.68.168' not in cfg:
-    raise RuntimeError('Private IP config mismatch, not building unsafe launcher')
+if any(x not in cfg for x in ('String:Game.IP = 169.254.68.168','String:Database.User = ce_cp03_local',
+                             'String:Database.Name = ce_cp03_native5987_test')):
+    raise RuntimeError('Test realm config mismatch, not building unsafe launcher')
 file_hashes={
  'GameExe':sha(game_exe),'LoginExe':sha(login_exe),
  'AlbetrosCoredll':sha(out/'Albetros.Core.dll'),
@@ -245,6 +267,7 @@ pins=out/'RuntimePins.Generated.cs'
 pins.write_text(generated,encoding='utf-8')
 launch_rsp_new=rewrite_rsp(launcher_rsp,launcher_map,launcher_exe)
 launch_rsp_new+='\n"'+str(pins)+'"\n'
+launch_rsp_new+='/reference:"C:\\Program Files (x86)\\Reference Assemblies\\Microsoft\\Framework\\.NETFramework\\v4.8\\System.Security.dll"\n'
 launch_rsp_file=out/'Launcher.rsp'
 launch_rsp_file.write_text(launch_rsp_new,encoding='utf-8')
 warn_launcher=compile_unit('Launcher',launch_rsp_file)

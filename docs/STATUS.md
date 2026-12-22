@@ -30,6 +30,7 @@
 - Not explained yet: the original Login, source and compiled file, handles only packets 1060 and 1086, while this client sends 1542, and on 2026-11-29 it stopped at "Logging into account server". This does not hold anything up: keep the present SRP6 login, it carried the first recorded world entry on 2026-12-03.
 - B1 done: the build no longer refuses edited source files in this folder; it lists them as CHANGED_SINCE_IMPORT. Checked with a trial edit of Game\GameServer.cs (build PASS, then restored).
 - L2 done: Play passes blacknull, accepts the pinned Server.dat (one address, ports 9959 and 9960 only) and refuses unless 184.175.115.24 is on this PC and answers. scripts\Gate2-PinAssertions.ps1 18/18 with L3; no client was started.
+- L6 built and reviewed: build\ClassicEvolution.Native now holds everything the servers need (maps, NPC scripts, libraries, the config of the test realm ce_cp03_native5987_test). Start Server is one click again with the password the owner stored (Champions_EU, 520); it waits until the world is loaded and shows the reason of a failed start. The start of this build is UNVERIFIED until the owner presses it.
 - Launcher trust check: 22 of 23 client program files allowed, only Assist.dll refused (L4).
 - Game, Login and Launcher build PASS from one tree, 10/10 checks, 4 old Game warnings. Real server, SQL and client session UNVERIFIED since 2026-12-07, when the client last ran.
 - T44-T68 fixes are in the tree with fixture evidence only.

@@ -45,7 +45,7 @@ partial class Program
             throw new ArgumentException("Invalid explicit native test settings.");
         BindAddress=PrivateEndpoint.Resolve("169.254.68.168");
         Realm=realm; ChallengeSize=challenge;
-        Interlocked.Exchange(ref GameStopConfirmed,0);
+        Interlocked.Exchange(ref GameStopConfirmed,0); Interlocked.Exchange(ref WorldReady,0); GameFailure=null;
         VerifyFiles(); FreePorts();
         try
         {
@@ -99,7 +99,7 @@ internal static partial class Launcher
         var start=new Button { Text="Start Server", Location=new Point(24,501), Size=new Size(160,34) };
         var stop=new Button { Text="Stop Server", Location=new Point(195,501), Size=new Size(160,34), Enabled=false };
         form.Controls.AddRange(new Control[]{start,stop});
-        bool busy=false;
+        bool busy=false, storedPasswordRefused=false;
         Action refreshControls=delegate
         {
             if(busy) return;
@@ -122,7 +122,19 @@ internal static partial class Launcher
         {
             if(busy||Program.HasIntegratedChildren) return;
             string password,realm,challenge;
-            if(!ReadIntegratedSettings(form,out password,out realm,out challenge)) return;
+            // The client's server list holds this test server as Champions_EU (group 10, first entry).
+            realm="Champions_EU"; challenge="520";
+            try
+            {
+                if(storedPasswordRefused) throw new InvalidOperationException();
+                password=ReadCp03Credential();
+            }
+            catch(Exception error)
+            {
+                // No usable stored password: ask for it, as before.
+                try { Log("STORED_CREDENTIAL_UNAVAILABLE "+error.GetType().Name); } catch { }
+                if(!ReadIntegratedSettings(form,out password,out realm,out challenge)) return;
+            }
             busy=true; form.Enabled=false; play.Enabled=false;
             status.Text="Checking the private realm and starting servers...";
             try
@@ -134,8 +146,19 @@ internal static partial class Launcher
             catch(Exception error)
             {
                 play.Enabled=false;
-                status.Text="Server start failed ("+error.GetType().Name+"). Check local evidence; no automatic retry.";
-                try { Log("INTEGRATED_START_FAIL "+error.GetType().Name); } catch { }
+                // Of a database error only the number is shown.
+                int database=0;
+                for(Exception inner=error;inner!=null;inner=inner.InnerException)
+                {
+                    var mysql=inner as MySql.Data.MySqlClient.MySqlException;
+                    if(mysql!=null && mysql.Number!=0) database=mysql.Number;
+                }
+                storedPasswordRefused=database==1045;
+                string reason=storedPasswordRefused?"MySQL refused the password. Press Start Server and type it.":
+                    error is MySql.Data.MySqlClient.MySqlException?"MySQL error "+database:
+                    error is InvalidOperationException?error.Message.Replace(password,"[redacted]"):error.GetType().Name;
+                status.Text="Server start failed: "+reason;
+                try { Log("INTEGRATED_START_FAIL "+reason); } catch { }
             }
             finally
             {
@@ -165,6 +188,31 @@ internal static partial class Launcher
         };
         timer.Start();
         refreshControls();
+    }
+
+    // Stored by the owner with tools\Initialize-Cp03Local.ps1; only his own Windows account can open it.
+    static string ReadCp03Credential()
+    {
+        string dir=System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),@"ClassicEvolution\CP03");
+        string file=System.IO.Path.Combine(dir,"ce_cp03_native5987_test.dpapi");
+        var info=new System.IO.FileInfo(file);
+        if(!info.Exists || info.Length<2 || info.Length>65536) throw new InvalidOperationException("Credential unavailable");
+        for(var d=info.Directory;d!=null;d=d.Parent) if((d.Attributes & System.IO.FileAttributes.ReparsePoint)!=0) throw new InvalidOperationException("Credential path invalid");
+        if((info.Attributes & System.IO.FileAttributes.ReparsePoint)!=0) throw new InvalidOperationException("Credential file invalid");
+        var sid=System.Security.Principal.WindowsIdentity.GetCurrent().User;
+        var acl=info.GetAccessControl();
+        if(!acl.AreAccessRulesProtected || !sid.Equals(acl.GetOwner(typeof(System.Security.Principal.SecurityIdentifier)))) throw new InvalidOperationException("Credential ACL invalid");
+        foreach(System.Security.AccessControl.FileSystemAccessRule rule in acl.GetAccessRules(true,true,typeof(System.Security.Principal.SecurityIdentifier)))
+            if(rule.AccessControlType==System.Security.AccessControl.AccessControlType.Allow && !sid.Equals(rule.IdentityReference)) throw new InvalidOperationException("Credential ACL invalid");
+        string hex=System.IO.File.ReadAllText(file).Trim();
+        if(hex.Length==0 || hex.Length%2!=0 || !System.Text.RegularExpressions.Regex.IsMatch(hex,@"\A[0-9a-fA-F]+\z")) throw new InvalidOperationException("Credential format invalid");
+        byte[] encrypted=new byte[hex.Length/2]; byte[] clear=null;
+        try {
+            for(int i=0;i<encrypted.Length;i++) encrypted[i]=Convert.ToByte(hex.Substring(i*2,2),16);
+            clear=System.Security.Cryptography.ProtectedData.Unprotect(encrypted,null,System.Security.Cryptography.DataProtectionScope.CurrentUser);
+            if(clear.Length==0 || clear.Length%2!=0) throw new InvalidOperationException("Credential invalid");
+            return new System.Text.UnicodeEncoding(false,false,true).GetString(clear);
+        } finally { Array.Clear(encrypted,0,encrypted.Length); if(clear!=null) Array.Clear(clear,0,clear.Length); }
     }
 
     static bool ReadIntegratedSettings(IWin32Window owner,out string password,out string realm,out string challenge)
