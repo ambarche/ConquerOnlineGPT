@@ -12,3 +12,4 @@ artifacts/
 /build/
 __pycache__/
 *.pyc
+.worker-state/
