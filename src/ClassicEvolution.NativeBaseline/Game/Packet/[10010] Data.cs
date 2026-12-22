@@ -271,6 +271,27 @@ namespace Albetros.Game.Packet
                 BitConverter.ToUInt32(frame, 28) == 0 && frame[41] == 0;
         }
 
+        // Ordinary requests in the world, builders 0x750910 and 0x750C27. The rest of the handler is the original one.
+        internal static bool TryDecodeNativeWorldAction(byte[] frame, uint uid, out DataPacket result)
+        {
+            result = new DataPacket();
+            if (uid == 0 || frame == null || frame.Length != 50 ||
+                BitConverter.ToUInt16(frame, 0) != 42 || BitConverter.ToUInt16(frame, 2) != 10010 ||
+                BitConverter.ToUInt32(frame, 8) != uid || BitConverter.ToUInt16(frame, 26) > 7) return false;
+            var action = (DataAction)BitConverter.ToUInt16(frame, 24);
+            switch (action)
+            {
+                case DataAction.ChangeDirection: case DataAction.ChangeAction: case DataAction.ChangeMap:
+                case DataAction.QueryEquipment: case DataAction.QueryFriendEquip:
+                case DataAction.AbortTransform: case DataAction.EndFly: break;
+                default: return false;
+            }
+            result = new DataPacket(action) { Id = uid, Data1 = BitConverter.ToUInt32(frame, 12),
+                Timestamp = BitConverter.ToUInt32(frame, 20), Direction = BitConverter.ToUInt16(frame, 26),
+                Data3 = BitConverter.ToUInt32(frame, 28) };
+            return true;
+        }
+
         internal static bool TryDecodeNativeAway(byte[] frame, uint uid, out bool away)
         {
             away = false;

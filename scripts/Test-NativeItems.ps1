@@ -157,5 +157,18 @@ Check 'another player keeps direction, action, reborn, level and colours' ($n[10
 Check 'a player without a name is not sent' ($null -eq $spawnType.GetMethod('EncodeNativePlayer', $all).Invoke($null, [object[]]@(, $bad)))
 Check 'the name is the first string and the length fits' ($n[257] -eq 3 -and $n[258] -eq 6 -and [Text.Encoding]::ASCII.GetString($n, 259, 6) -eq 'Tester' -and (U2 0) -eq $n.Length - 8)
 
+# General actions (10010, builders 0x750910 and 0x750C27).
+$dataType = $game.GetType('Albetros.Game.Packet.DataPacket', $true); $act = $dataType.GetMethod('TryDecodeNativeWorldAction', $all)
+function World([uint32]$uid, [uint16]$action, [uint32]$data1, [uint16]$direction) {
+    [byte[]]$f = New-Object byte[] 50; $f[0] = 42; [BitConverter]::GetBytes([uint16]10010).CopyTo($f, 2); [BitConverter]::GetBytes($uid).CopyTo($f, 8)
+    [BitConverter]::GetBytes($data1).CopyTo($f, 12); [BitConverter]::GetBytes($action).CopyTo($f, 24); [BitConverter]::GetBytes($direction).CopyTo($f, 26)
+    $a = [object[]]@($f, [uint32]1000001, $null)
+    if ($act.Invoke($null, $a)) { "$([int]$a[1 + 1].Action)/$($a[2].Data1)/$($a[2].Direction)/$($a[2].Id)" } else { 'refused' }
+}
+Check 'turning, emotes, portals and viewing gear are read' ((World 1000001 79 0 6) -eq '79/0/6/1000001' -and (World 1000001 81 250 1) -eq '81/250/1/1000001' -and
+    (World 1000001 85 0 0) -eq '85/0/0/1000001' -and (World 1000001 117 1000002 0) -eq '117/1000002/0/1000001')
+Check 'nobody acts for another player' ((World 1000002 79 0 6) -eq 'refused')
+Check 'a direction above 7 and an unlisted action are refused' ((World 1000001 79 0 8) -eq 'refused' -and (World 1000001 95 0 0) -eq 'refused')
+
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

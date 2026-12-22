@@ -2,16 +2,15 @@
 1. L3 [WAITING OWNER: run Client-Address-ON.cmd once and answer Yes to Windows] Built and reviewed, UNVERIFIED until then. It gives 184.175.115.24 to this PC's loopback interface until the next restart; Client-Address-OFF.cmd removes it. The launcher then passes the address to Login, which also listens there on 9959 and 9960, so no port forwarding and no injection. If Windows refuses the loopback interface, use an internal Hyper-V adapter instead.
 2. L4 [WAITING OWNER: may the new launcher run Assist.dll on the PC itself, as the old launcher did, instead of only in Windows Sandbox? Recommended: yes for this exact file, SHA256 11971E63..., found in original patches 5728 and 5761 and in client 6090. It is unsigned and can close other programs.]
 3. L5 [after L3 and L4] First real client run by the owner; log type, length and bytes of unknown item packets, never login packets.
-4. F05 [OPEN] General actions (10010, PacketHandler.cs:2964): only login, PK mode, jump, away, revive and completion pass. Off: portals, direction, emotes, viewing another player's equipment, friend info, creating a booth, ending fly.
-5. F06 [OPEN] NPC scripts: AddItem, AddItems, AddItemID, AddItemsID, RemoveItems, UpgradeQuality, UpgradeLevel, AddSkill, RemoveSkill, AddProf, RemoveProf, SetPreviousLocation, MarriageIcon (Npc.cs:1287-1601).
-6. F08 [OPEN] Guild: the guild packet (1107, PacketHandler.cs:2023), create, disband, donate (GuildAttr.cs:187, 233, 371, 390, 417).
-7. F09 [OPEN] Player booths: list, remove, browse, buy (1009; also PacketHandler.cs:887).
-8. F10 [OPEN] Duelist instance (Player.cs:195), removing skills or proficiency (Player.cs:4022, 4048), capture the flag and Guild War gates (Npc.cs:1336-1350). Then go through all 164 uses of UsesNative5987Game and add a unit for anything else that is still denied.
-9. F11 [OPEN] Monster damage, kill and respawn, chat reply, keyboard input, away, partial teleport, as whole subsystems (CP03 step 6).
-10. F12 [OPEN] Item rewards and their consumption (UseItem.cs) are two database writes, as in the original. Put them in one transaction, so that a database failure exactly in between cannot give a reward twice.
-11. F13 [OPEN] Bound (Free) and locked items: the original sells and repairs them and lets a bound item be upgraded, socketed and composed. Our transactions refuse them (ItemAttributeChange.Valid, NativeAttributeEligible, Free=0 and Locked=0 in Database.cs). Allow exactly what the original allows.
-12. F15 [OPEN] Quality and level upgrade by the player: the 5987 client does not send 1009 actions 19 and 20. Find out whether 2036 modes 6 and 7 are these upgrades and connect them to TryNativeUpgrade.
-13. F16 [OPEN] Go through every other packet type in Game\Packet that is still sent to the 5987 client in the old layout (for example 1019 friends, 1022 fight, 1023 and 1026 team, 1025, 1056 trade, 1103, 1105 spells, 1109, 1312 clan, 2064 nobility) and compare each with what the client reads.
+4. F06 [OPEN] NPC scripts: AddItem, AddItems, AddItemID, AddItemsID, RemoveItems, UpgradeQuality, UpgradeLevel, AddSkill, RemoveSkill, AddProf, RemoveProf, SetPreviousLocation, MarriageIcon (Npc.cs:1287-1601).
+5. F08 [OPEN] Guild: the guild packet (1107, PacketHandler.cs:2023), create, disband, donate (GuildAttr.cs:187, 233, 371, 390, 417).
+6. F09 [OPEN] Player booths: list, remove, browse, buy (1009; also PacketHandler.cs:887).
+7. F10 [OPEN] Duelist instance (Player.cs:195), removing skills or proficiency (Player.cs:4022, 4048), capture the flag and Guild War gates (Npc.cs:1336-1350). Then go through all 164 uses of UsesNative5987Game and add a unit for anything else that is still denied.
+8. F11 [OPEN] Monster damage, kill and respawn, chat reply, keyboard input, away, partial teleport, as whole subsystems (CP03 step 6).
+9. F12 [OPEN] Item rewards and their consumption (UseItem.cs) are two database writes, as in the original. Put them in one transaction, so that a database failure exactly in between cannot give a reward twice.
+10. F13 [OPEN] Bound (Free) and locked items: the original sells and repairs them and lets a bound item be upgraded, socketed and composed. Our transactions refuse them (ItemAttributeChange.Valid, NativeAttributeEligible, Free=0 and Locked=0 in Database.cs). Allow exactly what the original allows.
+11. F15 [OPEN] Quality and level upgrade by the player: the 5987 client does not send 1009 actions 19 and 20. Find out whether 2036 modes 6 and 7 are these upgrades and connect them to TryNativeUpgrade.
+12. F16 [OPEN] Go through every other packet type in Game\Packet that is still sent to the 5987 client in the old layout (for example 1019 friends, 1022 fight, 1023 and 1026 team, 1025, 1056 trade, 1103, 1105 spells, 1109, 1312 clan, 2064 nobility) and compare each with what the client reads.
 # Code ready, waiting for the check in the game (L5)
 - F01: use, equip and unequip work with the original rules through the 1009 layout in docs/inventory/client5987-packets.md. Drop moves to F04. scripts\Test-NativeItems.ps1 9/9; Codex reviewed.
 - F02: buy, sell and repair (1009). The mall 2888 opens anywhere, as in the original; every other shop needs its NPC. An item with price 0 is not sold: SpeedArrow cost 0 CP in the mall and NPCs buy it for silver. Codex reviewed.
@@ -19,6 +18,7 @@
 - F04: drop (1009 action 37), ground items appear and disappear, pick up (1101). Dynamic maps and refined or artifact items still cannot be dropped, see F13. Codex reviewed.
 - F07: gems (1027), composition with one or more materials (2036, up to +9 as decided) and weapon sockets (1009 action 43). Codex reviewed.
 - F14: other players go out in the layout the 5987 client reads (10014): look, guild, gear, colours, place, action, level, name. Two clients at once were never tried. Codex reviewed.
+- F05: turning, emotes, portals, viewing equipment, end fly and end transformation (10010). The server finds the portal from its own position of the player. Friend information goes with F16, creating a booth with F09. Codex reviewed.
 # How to do F01-F10
 - The original server does all of these. AI switched them off for the NewGeneration client because it had not confirmed that client's packet layout. The original source has no such gates. Much of the safe replacement code is already written in the tree and only needs the packet connected to it.
 - Per unit: read the original handler in Build-Original, confirm the 5987 packet layout from the client and the other local sources, connect it to the original rules, remove the gate, build, run a fixture for the good and the cheating case. Never just delete the gate on guessed offsets: that can duplicate or destroy items.

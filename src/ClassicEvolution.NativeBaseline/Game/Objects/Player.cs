@@ -4183,6 +4183,14 @@ namespace Albetros.Game
                     packet = ItemPacket.EncodeNativeItemReply(packet, Native.timeGetTime());
                     if (packet == null) return;
                 }
+                if (opcode == 1108 && packet.Length == 92)
+                {
+                    // The client reads 88 bytes (0x7D1AD2, 0x7D1ADD); without the 4 zeros it would read the footer.
+                    var view = new byte[96];
+                    Buffer.BlockCopy(packet, 0, view, 0, 84);
+                    view[0] = 88;
+                    packet = view;
+                }
                 if (opcode == 1101 && packet.Length == 32)
                 {
                     packet = Packet.GroundItem.EncodeNative(packet, Native.timeGetTime());

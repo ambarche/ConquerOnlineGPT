@@ -3126,12 +3126,21 @@ namespace Albetros.Game
                                         HandleNativeJump(packet);
                                         return;
                                     }
-                                    if (!DataPacket.TryDecodeNativeLogin(packet, user.UID, out receive))
+                                    ushort portalX, portalY;
+                                    if (user.FinishedLogin && user.CanAcceptSessionInput() && user.Map != null &&
+                                        DataPacket.TryDecodeNativeWorldAction(packet, user.UID, out receive))
+                                    {
+                                        // The original handler expects the portal's own tile here.
+                                        if (receive.Action == DataAction.ChangeMap &&
+                                            Handlers.Portal.FindNearby((uint)user.Map.ID, user.X, user.Y, out portalX, out portalY))
+                                        { receive.Data1Low = portalX; receive.Data1High = portalY; }
+                                    }
+                                    else if (!DataPacket.TryDecodeNativeLogin(packet, user.UID, out receive))
                                     {
                                         if (!user.FinishedLogin) user.TraceHandshake("native_action_not_supported", packet.Length >= 26 ? BitConverter.ToUInt16(packet, 24) : 0, packet.Length);
                                         return;
                                     }
-                                    user.TraceHandshake("native_login_action", (int)receive.Action, packet.Length);
+                                    else user.TraceHandshake("native_login_action", (int)receive.Action, packet.Length);
                                 }
                                 else receive = ptr;
                                 switch (receive.Action)
