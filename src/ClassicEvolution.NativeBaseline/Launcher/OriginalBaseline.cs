@@ -169,6 +169,24 @@ static bool ApprovedLegacyExpiredCertificateFile(string path,string relative)
   return expected!=null && Matches(path,expected);
 }
 
+// Owner-approved sandbox-only legacy packed Assist DLL. Never a host exception.
+static bool IsApprovedWindowsSandboxGuest()
+{
+  try {
+    var identity=System.Security.Principal.WindowsIdentity.GetCurrent();
+    if(identity==null || !identity.IsAuthenticated || identity.User==null) return false;
+    return identity.Name.EndsWith(@"\WDAGUtilityAccount",StringComparison.OrdinalIgnoreCase)
+      && identity.User.Value.EndsWith("-504",StringComparison.Ordinal)
+      && Directory.Exists(@"C:\Users\WDAGUtilityAccount");
+  } catch { return false; }
+}
+static bool ApprovedSandboxPackedAssist(string path,string relative)
+{
+  return String.Equals(relative,"Assist.dll",StringComparison.OrdinalIgnoreCase)
+    && IsApprovedWindowsSandboxGuest()
+    && Matches(path,"11971E631029049041E053D40337E5A80C3E09A13E5A57E681868E57D0BB8568");
+}
+
 static void VerifyOriginalExecutableTrust(string path,string relative)
     {
         var info=new OriginalTrustFile{Size=(uint)Marshal.SizeOf(typeof(OriginalTrustFile)),Path=path};
@@ -188,7 +206,7 @@ static void VerifyOriginalExecutableTrust(string path,string relative)
                     data.StateAction=2;
                     WinVerifyTrust(new IntPtr(-1),ref action,ref data);
                 }
-                Require(result==0 || (unchecked((uint)result)==0x800B0101u && ApprovedLegacyExpiredCertificateFile(path,relative)) || (unchecked((uint)result)==0x800B0100u && ApprovedLegacyUnsignedOfficialFile(path,relative)),"Original executable trust check failed: "+relative+
+                Require(result==0 || (unchecked((uint)result)==0x800B0101u && ApprovedLegacyExpiredCertificateFile(path,relative)) || (unchecked((uint)result)==0x800B0100u && ApprovedLegacyUnsignedOfficialFile(path,relative)) || (unchecked((uint)result)==0x800B0100u && ApprovedSandboxPackedAssist(path,relative)),"Original executable trust check failed: "+relative+
                     " (0x"+unchecked((uint)result).ToString("X8")+").");
             } finally { Marshal.DestroyStructure(ptr,typeof(OriginalTrustFile)); }
         } finally { Marshal.FreeHGlobal(ptr); }

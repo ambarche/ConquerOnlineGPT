@@ -2,38 +2,49 @@
 param()
 Set-StrictMode -Version Latest
 $ErrorActionPreference='Stop'
-$build='D:\CQ GPT\ConquerOnlineGPT-CP03\build\ClassicEvolution.Native'
+$root='D:\CQ GPT\ConquerOnlineGPT-CP03'
+$build=Join-Path $root 'build\ClassicEvolution.Native'
 $stage='D:\CQ GPT\ClientCandidates\5987-PEQualifiedStage-20261218\Client'
-$assembly=Join-Path $build 'ClassicEvolution.IntegratedLauncher.exe'
-if(-not(Test-Path -LiteralPath $assembly)){throw 'Launcher build missing'}
-$loaded=[Reflection.Assembly]::LoadFrom($assembly)
-$kind=$loaded.GetType('Launcher',$true)
-$flags=[Reflection.BindingFlags]::NonPublic -bor [Reflection.BindingFlags]::Static
+$exe=Join-Path $build 'ClassicEvolution.IntegratedLauncher.exe'
+$hostName=[Security.Principal.WindowsIdentity]::GetCurrent().Name
+if($hostName.EndsWith('\WDAGUtilityAccount',[StringComparison]::OrdinalIgnoreCase)){
+  throw 'This negative test must run on the HOST, not Sandbox'
+}
+$assembly=[Reflection.Assembly]::LoadFrom($exe)
+$kind=$assembly.GetType('Launcher',$true)
+$flags=[Reflection.BindingFlags]::Static -bor [Reflection.BindingFlags]::NonPublic
 $expired=$kind.GetMethod('ApprovedLegacyExpiredCertificateFile',$flags)
 $unsigned=$kind.GetMethod('ApprovedLegacyUnsignedOfficialFile',$flags)
-if(-not $expired -or -not $unsigned){throw 'Approved pin methods not compiled into launcher'}
-$results=@()
-function AssertPin([string]$label,[object]$method,[string]$path,[string]$relative,[bool]$expect) {
-    $actual=[bool]$method.Invoke($null,[object[]]@($path,$relative))
-    $script:results+= [pscustomobject]@{case=$label;pass=($actual -eq $expect);expected=$expect;actual=$actual}
+$assist=$kind.GetMethod('ApprovedSandboxPackedAssist',$flags)
+$isGuest=$kind.GetMethod('IsApprovedWindowsSandboxGuest',$flags)
+if(-not ($expired -and $unsigned -and $assist -and $isGuest)){throw 'Compiled trust gates missing'}
+$results=New-Object 'System.Collections.Generic.List[object]'
+function Case([string]$name,[bool]$condition) {
+   $script:results.Add([pscustomobject]@{name=$name;pass=$condition})
 }
-foreach($name in @('Conquer.exe','Chat.dll','GameData.dll','NdSafeDll.dll','RoleView.dll')){
-    AssertPin ('expired_allowed_'+$name) $expired (Join-Path $stage $name) $name $true
+function Allowed($method,[string]$path,[string]$name) {
+   return [bool]$method.Invoke($null,[object[]]@($path,$name))
 }
-AssertPin 'Net_NOT_allowed_by_expired_pin' $expired (Join-Path $stage 'Net.dll') 'Net.dll' $false
-$fake=Join-Path $build 'trust_negative_tampered.tmp'
+Case 'Conquer_exact_SHA' (Allowed $expired (Join-Path $stage 'Conquer.exe') 'Conquer.exe')
+Case 'NdSafeDll_official6090' (Allowed $expired (Join-Path $stage 'NdSafeDll.dll') 'NdSafeDll.dll')
+$unverified=@('Chat.dll','GameData.dll','RoleView.dll')
+Case 'unproven_3_rejected' (-not (@($unverified|Where-Object {Allowed $expired (Join-Path $stage $_) $_}).Count -gt 0))
+Case 'Net_rejected' (-not (Allowed $unsigned (Join-Path $stage 'Net.dll') 'Net.dll'))
+Case 'DataThread_official6090' (Allowed $unsigned (Join-Path $stage 'DataThread.dll') 'DataThread.dll')
+Case 'engine_official6090' (Allowed $unsigned (Join-Path $stage 'C3_CORE_DLL.dll') 'C3_CORE_DLL.dll')
+Case 'Assist_host_rejected' (-not (Allowed $assist (Join-Path $stage 'Assist.dll') 'Assist.dll'))
+Case 'host_not_sandbox_guest' (-not [bool]$isGuest.Invoke($null,[object[]]@()))
+$fake=Join-Path $build 'Assist.changed.tmp'
 try {
-    [IO.File]::WriteAllBytes($fake,[byte[]](1,2,3,4,5,6))
-    AssertPin 'tampered_Conquer_NOT_allowed' $expired $fake 'Conquer.exe' $false
-} finally { if(Test-Path $fake){Remove-Item $fake -Force} }
-AssertPin 'DataThread_official_unsigned' $unsigned (Join-Path $stage 'DataThread.dll') 'DataThread.dll' $true
-AssertPin 'engine_official_unsigned' $unsigned (Join-Path $stage 'C3_CORE_DLL.dll') 'C3_CORE_DLL.dll' $true
-AssertPin 'Net_NOT_allowed_by_unsigned_pin' $unsigned (Join-Path $stage 'Net.dll') 'Net.dll' $false
-$count=@($results|Where-Object pass).Count
-if($results.Count -ne 10 -or $count -ne 10){
-   $results|Where-Object {-not $_.pass}|ForEach-Object {'FAIL '+$_.case}
-   throw ('Strict launcher pin policy '+$count+'/'+$results.Count)
+    [IO.File]::WriteAllBytes($fake,[byte[]](1,2,3,4,5,6,7))
+    $expected=(Get-FileHash (Join-Path $stage 'Assist.dll') -Algorithm SHA256).Hash
+    $tampered=(Get-FileHash $fake -Algorithm SHA256).Hash
+    Case 'modified_Assist_digest_rejected' ($expected -ne $tampered -and -not (Allowed $assist $fake 'Assist.dll'))
+} finally { if(Test-Path $fake){Remove-Item -LiteralPath $fake -Force} }
+Case 'other_named_file_not_assist' (-not (Allowed $assist (Join-Path $stage 'Assist.dll') 'Net.dll'))
+if($results.Count -ne 10 -or @($results|Where-Object {-not $_.pass}).Count){
+   $results|Where-Object {-not $_.pass}|ForEach-Object {'FAIL '+$_.name}
+   throw 'Owner Part A Assist/negative test failed'
 }
-$out=Join-Path $build 'Gate2.PinAssertions.json'
-$results|ConvertTo-Json -Depth 4|Set-Content -LiteralPath $out -Encoding UTF8
-'PIN_POLICY_ASSERTIONS=10/10; NEGATIVE_TAMPER_AND_NET=PASS'
+$results|ConvertTo-Json -Depth 3 |Set-Content -LiteralPath (Join-Path $build 'Gate2.PinAssertions.json') -Encoding UTF8
+Write-Output 'PART_A_STEP5_NEGATIVE_ASSERTIONS=10/10 HOST_ASSIST_REJECTED CHANGED_ASSIST_REJECTED'

@@ -1,0 +1,14 @@
+{
+  "step": "PART A 5",
+  "sha256": "11971E631029049041E053D40337E5A80C3E09A13E5A57E681868E57D0BB8568",
+  "VirusTotal": "1/72 Cynet armadillo/detect-debug-environment OWNER_REPORTED",
+  "Defender": "0 threats OWNER_REPORTED",
+  "SandboxOnly": "WDAGUtilityAccount identity + SID RID 504 + profile directory",
+  "HostRejected": true,
+  "ModifiedAssistRejected": true,
+  "CompiledNegativeTests": "10/10",
+  "Build": "Game/Login/Launcher PASS",
+  "SandboxRan": false,
+  "ClientStarted": false,
+  "TrustBypass": false
+}
