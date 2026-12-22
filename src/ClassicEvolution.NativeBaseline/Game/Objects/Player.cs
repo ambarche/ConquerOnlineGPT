@@ -4001,9 +4001,14 @@ namespace Albetros.Game
             {
                 lock(persistenceGate)
                 {
-                    if(Level>byte.MaxValue || Skills.ContainsKey(ID) || !SpellTable.SpellInformations.ContainsKey(ID) ||
+                    // The original replaces a known skill; never lower a level the player already earned.
+                    Structures.ProficiencySpellStructure known;
+                    bool exists=Skills.TryGetValue(ID,out known);
+                    if(exists && known.Level>=Level) return;
+                    if(Level>byte.MaxValue || !SpellTable.SpellInformations.ContainsKey(ID) ||
                         !SpellTable.SpellInformations[ID].ContainsKey((byte)Level) ||
-                        !CommitNativeProgress(false,null,new Structures.ProficiencySpellStructure(ID,Level,Exp)))
+                        !CommitNativeProgress(false,exists?known:(Structures.ProficiencySpellStructure?)null,
+                            new Structures.ProficiencySpellStructure(ID,Level,Exp)))
                         throw new InvalidOperationException("Native skill grant not committed");
                 }
                 return;
@@ -4031,7 +4036,11 @@ namespace Albetros.Game
             {
                 lock(persistenceGate)
                 {
-                    if(Profs.ContainsKey(ID) || !CommitNativeProgress(true,null,new Structures.ProficiencySpellStructure(ID,Level,Exp)))
+                    Structures.ProficiencySpellStructure known;
+                    bool exists=Profs.TryGetValue(ID,out known);
+                    if(exists && known.Level>=Level) return;
+                    if(!CommitNativeProgress(true,exists?known:(Structures.ProficiencySpellStructure?)null,
+                        new Structures.ProficiencySpellStructure(ID,Level,Exp)))
                         throw new InvalidOperationException("Native proficiency grant not committed");
                 }
                 return;

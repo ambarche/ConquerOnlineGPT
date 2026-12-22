@@ -309,6 +309,68 @@ namespace Albetros.Game
         }
 
 
+        // Original 1009 rules, used by both client families.
+        private void UnequipItem(ItemPacket item)
+        {
+            if (!user.Alive)
+                return;
+            Structures.ItemInfo z = user.Equipment.GetItemBySlot((ItemLocation)item.Data1);
+            if (z != null)
+            {
+                if (z == user._disguiseGarment)
+                    return;
+                user.Equipment.UnequipItem((ItemLocation)item.Data1);
+               // z.Unequip(user);
+               // user.Recalculate();
+            }
+        }
+
+        private void UseOrEquipItem(ItemPacket item)
+        {
+            if (!user.Alive)
+                return;
+            if (user.Map.ID == 2060)
+                return;
+            if (user.Map.ID == 700)
+                return;
+            ItemLocation equipTo = (ItemLocation)item.Data1;
+            if (!user.Inventory.ContainsKey(item.Id))
+                return;
+            var itm = user.Inventory[item.Id];
+            if (equipTo == ItemLocation.WeaponL)
+            {
+                //We want to eq to second hand.
+                if (Calculations.Items.IsOneHand(itm.StaticID))//is one hand wep in OFFHAND! Only if ninja/tro/monk AND promoted past 40
+                    if (user.ProfessionSort == ProfessionSort.Trojan || user.ProfessionSort == ProfessionSort.Monk || user.ProfessionSort == ProfessionSort.Ninja)
+                    {
+                        if (user.ProfessionLevel < 2)
+                            return;
+                    }
+                    else
+                        return;
+                if (Calculations.Items.IsTwoHand(itm.StaticID))
+                    return;
+            }
+            if (equipTo != ItemLocation.Inventory && equipTo <= ItemLocation.ALTSteed && Calculations.Items.ItemPosition(itm.StaticID) > ItemLocation.Inventory && Calculations.Items.CanEquip(user, itm))
+                user.Equipment.EquipItem(user.Inventory[item.Id], equipTo);                                              
+            else
+                Handler.UseItem(item, user);
+        }
+
+        private void HandleNativeItem(byte[] frame)
+        {
+            ItemPacket request;
+            if (!ItemPacket.TryDecodeNativeRequest(frame, out request) || !user.FinishedLogin ||
+                !user.CanAcceptSessionInput() || user.Map == null) return;
+            switch (request.Action)
+            {
+                case ItemAction.QueryMoneySaved: HandleNativeWarehouseMoneyQuery(frame); return;
+                case ItemAction.Unequip: UnequipItem(request); return;
+                case ItemAction.Use: UseOrEquipItem(request); return;
+            }
+            user.TraceHandshake("native_item_unsupported", (int)request.Action, frame.Length);
+        }
+
         private bool NativeNpcNearby(Npc npc)
         {
             return npc != null && NativeRegistered() && user.CanAcceptSessionInput() &&
@@ -803,7 +865,7 @@ namespace Albetros.Game
                                     if (!NativeRegistered()) return;
                                     if (!ItemPacket.TryCreateNativePingReply(packet, user.UID, out reply))
                                     {
-                                        HandleNativeWarehouseMoneyQuery(packet);
+                                        HandleNativeItem(packet);
                                         return;
                                     }
                                     uint now = (uint)Environment.TickCount;
@@ -1177,54 +1239,13 @@ namespace Albetros.Game
                                     #endregion
                                     #region Unequip Item
                                     case ItemAction.Unequip:
-                                        {
-                                            if (!user.Alive)
-                                                return;
-                                            Structures.ItemInfo z = user.Equipment.GetItemBySlot((ItemLocation)item.Data1);
-                                            if (z != null)
-                                            {
-                                                if (z == user._disguiseGarment)
-                                                    return;
-                                                user.Equipment.UnequipItem((ItemLocation)item.Data1);
-                                               // z.Unequip(user);
-                                               // user.Recalculate();
-                                            }
-                                            break;
-                                        }
+                                        UnequipItem(item);
+                                        break;
                                     #endregion
                                     #region Use/Equip Item
                                     case ItemAction.Use:
-                                        {
-                                            if (!user.Alive)
-                                                return;
-                                            if (user.Map.ID == 2060)
-                                                return;
-                                            if (user.Map.ID == 700)
-                                                return;
-                                            ItemLocation equipTo = (ItemLocation)item.Data1;
-                                            if (!user.Inventory.ContainsKey(item.Id))
-                                                break;
-                                            var itm = user.Inventory[item.Id];
-                                            if (equipTo == ItemLocation.WeaponL)
-                                            {
-                                                //We want to eq to second hand.
-                                                if (Calculations.Items.IsOneHand(itm.StaticID))//is one hand wep in OFFHAND! Only if ninja/tro/monk AND promoted past 40
-                                                    if (user.ProfessionSort == ProfessionSort.Trojan || user.ProfessionSort == ProfessionSort.Monk || user.ProfessionSort == ProfessionSort.Ninja)
-                                                    {
-                                                        if (user.ProfessionLevel < 2)
-                                                            return;
-                                                    }
-                                                    else
-                                                        return;
-                                                if (Calculations.Items.IsTwoHand(itm.StaticID))
-                                                    return;
-                                            }
-                                            if (equipTo != ItemLocation.Inventory && equipTo <= ItemLocation.ALTSteed && Calculations.Items.ItemPosition(itm.StaticID) > ItemLocation.Inventory && Calculations.Items.CanEquip(user, itm))
-                                                user.Equipment.EquipItem(user.Inventory[item.Id], equipTo);                                              
-                                            else
-                                                Handler.UseItem(item, user);
-                                            break;
-                                        }
+                                        UseOrEquipItem(item);
+                                        break;
                                     #endregion
                                     #region Drop Item
                                     case ItemAction.Drop:

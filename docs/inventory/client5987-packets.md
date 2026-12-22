@@ -1,0 +1,64 @@
+# Packets the 5987 client sends and reads
+Read by Codex on 2026-12-22 from the machine code of Conquer.exe (SHA256 79065DAB..., image base 0x400000). The client was never run. Offsets are decimal; frames are body + 8 footer bytes; u16 body length at 0, u16 type at 2. "Tick" is timeGetTime. Anything not listed here is unproven.
+
+## 1009 item action, 92 bytes, client sends (constructor 0x75A011)
+| tick | id | data1 | action | zero | check value | data2 |
+|---|---|---|---|---|---|---|
+| u32 @4 | u32 @8 | u32 @12 | **u16 @16** | u16 @18 | u32 @20, ignore | u32 @24, else zero |
+
+These are the legacy fields moved by the 4-byte tick; legacy data2 @20 is now @24.
+| Request | Action | id | data1 | data2 | Call |
+|---|---|---|---|---|---|
+| Buy | 1 | shop id (6000 and 6001 are client-side malls) | item type | amount | 449185, 6FAEDE through 75A08F; 5D8719 sends 0 |
+| Sell | 2 | shop id | item uid | 0 | 743D14 |
+| Use or equip | 4 | item uid | slot, 0 for use | 0 | 7445BD, 7466CC |
+| Unequip | 6 | item uid | slot | 0 | 744E19 |
+| Save / withdraw money | 10 / 11 | npc id | amount | 0 | 768B8D / 768ACE |
+| Repair / repair all | 14 / 15 | item uid / player | 0 | 0 | 741658 / 5BBABE |
+| Booth query, add silver, delete, buy, add CP | 21, 22, 23, 24, 29 | see calls | see calls | 0 | 783024, 77746F, 777801, 783363 |
+| Drop | 37 | item uid | direction, not a position | 0 | 743C03 |
+
+## 1101 ground item, 32 bytes. The legacy offsets do not fit.
+| tick | uid | item type | x | y | other | action | other | flag | other |
+|---|---|---|---|---|---|---|---|---|---|
+| u32 @4 | u32 @8 | u32 @12 | u16 @16 | u16 @18 | u16 @20 | **u8 @22** | u32 @23 | u8 @27 | u32 @28 |
+
+- Client sends action 3 to pick up (builder 7B52BA). The value @12 is then a computed check, not an item type.
+- Client reads (7B54D9): 1 appear, 2 disappear, 3 picked up. The meaning of @20, @23, @27 and @28 is unproven.
+
+## 1102 warehouse, 80 bytes, client sends (7BD279)
+npc u32 @4, action u8 @8 (1 put in, 2 take out), type u8 @9, u16 @10 zero, item uid u32 @16. TryDecodeNativeMove is right. The client can also pass type 30 (43E62C, 43E747); we accept only the normal warehouse, 10.
+
+## 1027 gem, 24 bytes, client sends (7C25F0)
+tick u32 @4, player u32 @8, item uid u32 @12, gem uid u32 @16, socket u16 @20 (1 or 2), action u16 @22 (0 insert, 1 remove with gem uid 0).
+
+## 2036 composition, 8 + 4 x count bytes, client sends
+mode u8 @4, count u8 @5 (includes the main item), main uid u32 @8, first minor u32 @12, more minors from @16. Builder 76DD7D: mode 0, two items. Builder 76DE0B: modes 0, 2, 6, 7.
+
+## 10010 general data, 42 bytes, client sends (750910 and 750C27). The present decoder in [10010] Data.cs reads id @4 and action @20, which does not fit.
+| tick | uid | data1 | timestamp | action | direction | x | y | data4 | data5 |
+|---|---|---|---|---|---|---|---|---|---|
+| u32 @4 | u32 @8 | u32 @12, or two u16 | u32 @20 | u16 @24 | u16 @26 | u16 @28 | u16 @30 | u32 @32 | u32 @36 |
+
+| Request | Action | Contents |
+|---|---|---|
+| Change direction | 79 | own uid, own x and y, direction, data1 0 |
+| Emote | 81 | own uid, x, y, direction, pose in data1 |
+| Portal | 85 | own uid, x, y, direction; how the portal is identified is unproven |
+| View equipment | 117 | own uid, target in data1 (310 for a friend) |
+| Friend information | 148 | target in data1; the meaning of the uid is unproven |
+| Create booth | 111 | own uid, x and y also in data1 low and high, direction, timestamp 0, data5 -1 |
+| End fly / end transformation | 120 / 118 | own uid, the rest zero |
+
+## 1108 view item, client reads (7D1ABE). It needs 88 readable bytes, so a legacy 84-byte body relies on the footer.
+item uid u32 @4, owner or booth uid u32 @8, price u32 @12, item type u32 @16, view type u8 @24 (1 and 3 are booths, which one is silver is unproven; 4 is equipment), position u8 @26.
+
+## 1107 guild
+Sends (76F90C, 28 bytes; 76F879 variable): action u16 @4, target or amount u32 @8, three u32 @12, @16, @20, string list from @24. Reads (770212): action u16 @4, target u32 @8.
+Actions sent: 1 apply, 2 invite, 3 leave, 7 ally, 8 clear ally, 9 enemy, 11 donate silver, 20 donate CP. Create, disband (19), clear enemy (10) and member list were not found.
+
+## 1056 trade, 12 bytes, both ways
+uid or amount u32 @4, action u16 @8. Sends: 1 request, 2 close, 6 add item, 7 silver, 10 accept, 13 CP, and 16, 17, 18 (unknown). Reads: 1, 3, 4, 5, 8, 9, 10, 11, 12, 14, 15.
+
+## 1019 friends and enemies, 68 bytes, both ways
+uid u32 @4, action u8 @8, online u8 @9, name @20 (16 bytes). Reads actions 10 to 20; names in the original enum.

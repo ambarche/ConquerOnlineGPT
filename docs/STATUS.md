@@ -2,17 +2,19 @@
 1. L3 [WAITING OWNER: run Client-Address-ON.cmd once and answer Yes to Windows] Built and reviewed, UNVERIFIED until then. It gives 184.175.115.24 to this PC's loopback interface until the next restart; Client-Address-OFF.cmd removes it. The launcher then passes the address to Login, which also listens there on 9959 and 9960, so no port forwarding and no injection. If Windows refuses the loopback interface, use an internal Hyper-V adapter instead.
 2. L4 [WAITING OWNER: may the new launcher run Assist.dll on the PC itself, as the old launcher did, instead of only in Windows Sandbox? Recommended: yes for this exact file, SHA256 11971E63..., found in original patches 5728 and 5761 and in client 6090. It is unsigned and can close other programs.]
 3. L5 [after L3 and L4] First real client run by the owner; log type, length and bytes of unknown item packets, never login packets.
-4. F01 [OPEN] Items: use, equip, unequip, drop (packet 1009). PacketHandler.cs:800 answers only ping and the warehouse money query, so every other item action is off.
-5. F02 [OPEN] Shop: buy, sell, repair (packet 1009). Shops.cs:49 and 114 already call TryNativeShopSell and TryNativeShopBuy, but 1009 never gets there.
-6. F03 [OPEN] Warehouse: put items in and take them out (1102, PacketHandler.cs:1995; DispatchNativeWarehouseMutation is written but not called), save and withdraw money (1009).
-7. F04 [OPEN] Picking up items and money from the ground (1101, PacketHandler.cs:1946). Written parts: Albetros-Validation\Native5987-GroundRecovery and GroundEscrow.
-8. F05 [OPEN] General actions (10010, PacketHandler.cs:2964): only login, PK mode, jump, away, revive and completion pass. Off: portals, direction, emotes, viewing another player's equipment, friend info, creating a booth, ending fly.
-9. F06 [OPEN] NPC scripts: AddItem, AddItems, AddItemID, AddItemsID, RemoveItems, UpgradeQuality, UpgradeLevel, AddSkill, RemoveSkill, AddProf, RemoveProf, SetPreviousLocation, MarriageIcon (Npc.cs:1287-1601).
-10. F07 [OPEN] Upgrades: quality, level and sockets (1009), gems (1027, PacketHandler.cs:1652), composition +1 to +12 (2036, Composition.cs:57).
-11. F08 [OPEN] Guild: the guild packet (1107, PacketHandler.cs:2023), create, disband, donate (GuildAttr.cs:187, 233, 371, 390, 417).
-12. F09 [OPEN] Player booths: list, remove, browse, buy (1009; also PacketHandler.cs:887).
-13. F10 [OPEN] Duelist instance (Player.cs:195), removing skills or proficiency (Player.cs:4022, 4048), capture the flag and Guild War gates (Npc.cs:1336-1350). Then go through all 164 uses of UsesNative5987Game and add a unit for anything else that is still denied.
-14. F11 [OPEN] Monster damage, kill and respawn, chat reply, keyboard input, away, partial teleport, as whole subsystems (CP03 step 6).
+4. F02 [OPEN] Shop: buy, sell, repair (packet 1009). Shops.cs:49 and 114 already call TryNativeShopSell and TryNativeShopBuy, but 1009 never gets there.
+5. F03 [OPEN] Warehouse: put items in and take them out (1102, PacketHandler.cs:1995; DispatchNativeWarehouseMutation is written but not called), save and withdraw money (1009).
+6. F04 [OPEN] Picking up items and money from the ground (1101, PacketHandler.cs:1946). Written parts: Albetros-Validation\Native5987-GroundRecovery and GroundEscrow.
+7. F05 [OPEN] General actions (10010, PacketHandler.cs:2964): only login, PK mode, jump, away, revive and completion pass. Off: portals, direction, emotes, viewing another player's equipment, friend info, creating a booth, ending fly.
+8. F06 [OPEN] NPC scripts: AddItem, AddItems, AddItemID, AddItemsID, RemoveItems, UpgradeQuality, UpgradeLevel, AddSkill, RemoveSkill, AddProf, RemoveProf, SetPreviousLocation, MarriageIcon (Npc.cs:1287-1601).
+9. F07 [OPEN] Upgrades: quality, level and sockets (1009), gems (1027, PacketHandler.cs:1652), composition +1 to +12 (2036, Composition.cs:57).
+10. F08 [OPEN] Guild: the guild packet (1107, PacketHandler.cs:2023), create, disband, donate (GuildAttr.cs:187, 233, 371, 390, 417).
+11. F09 [OPEN] Player booths: list, remove, browse, buy (1009; also PacketHandler.cs:887).
+12. F10 [OPEN] Duelist instance (Player.cs:195), removing skills or proficiency (Player.cs:4022, 4048), capture the flag and Guild War gates (Npc.cs:1336-1350). Then go through all 164 uses of UsesNative5987Game and add a unit for anything else that is still denied.
+13. F11 [OPEN] Monster damage, kill and respawn, chat reply, keyboard input, away, partial teleport, as whole subsystems (CP03 step 6).
+14. F12 [OPEN] Item rewards and their consumption (UseItem.cs) are two database writes, as in the original. Put them in one transaction, so that a database failure exactly in between cannot give a reward twice.
+# Code ready, waiting for the check in the game (L5)
+- F01: use, equip and unequip work with the original rules through the 1009 layout in docs/inventory/client5987-packets.md. Drop moves to F04. scripts\Test-NativeItems.ps1 9/9; Codex reviewed.
 # How to do F01-F10
 - The original server does all of these. AI switched them off for the NewGeneration client because it had not confirmed that client's packet layout. The original source has no such gates. Much of the safe replacement code is already written in the tree and only needs the packet connected to it.
 - Per unit: read the original handler in Build-Original, confirm the 5987 packet layout from the client and the other local sources, connect it to the original rules, remove the gate, build, run a fixture for the good and the cheating case. Never just delete the gate on guessed offsets: that can duplicate or destroy items.

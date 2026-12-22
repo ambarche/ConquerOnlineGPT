@@ -1,0 +1,70 @@
+# Checks the 1009 item requests of the 5987 client against the built Game server. Starts no server, client or database.
+# Run with 32-bit PowerShell: C:\Windows\SysWOW64\WindowsPowerShell\v1.0\powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts\Test-NativeItems.ps1
+$ErrorActionPreference = 'Stop'
+$game = [Reflection.Assembly]::LoadFrom((Join-Path $PSScriptRoot '..\build\ClassicEvolution.Native\Albetros.Game.exe' | Resolve-Path).Path)
+$all = [Reflection.BindingFlags]'Static,Instance,Public,NonPublic'
+$failed = 0; $count = 0
+function Check([string]$name, [bool]$ok) { $script:count++; if (-not $ok) { $script:failed++; "FAIL $name" } }
+
+# The frame exactly as constructor 0x75A011 in Conquer.exe writes it.
+function Frame([uint32]$id, [uint32]$data1, [uint16]$action, [uint32]$data2 = 0) {
+    $f = New-Object byte[] 100
+    [BitConverter]::GetBytes([uint16]92).CopyTo($f, 0); [BitConverter]::GetBytes([uint16]1009).CopyTo($f, 2)
+    [BitConverter]::GetBytes([uint32]123456).CopyTo($f, 4); [BitConverter]::GetBytes($id).CopyTo($f, 8)
+    [BitConverter]::GetBytes($data1).CopyTo($f, 12); [BitConverter]::GetBytes($action).CopyTo($f, 16)
+    [BitConverter]::GetBytes([uint32]987654321).CopyTo($f, 20); [BitConverter]::GetBytes($data2).CopyTo($f, 24)
+    , $f
+}
+$packet = $game.GetType('Albetros.Game.Packet.ItemPacket', $true)
+$decode = $packet.GetMethod('TryDecodeNativeRequest', $all)
+function Decode([byte[]]$frame) { $a = [object[]]@($frame, $null); if ($decode.Invoke($null, $a)) { $a[1] } }
+$r = Decode (Frame 7001 4 4)
+Check 'use reads item, slot and action' ($r -and $r.Id -eq 7001 -and $r.Data1 -eq 4 -and [int]$r.Action -eq 4 -and $r.Data2 -eq 0)
+$r = Decode (Frame 7001 25 6)
+Check 'unequip reads the alternate slot' ($r -and $r.Data1 -eq 25 -and [int]$r.Action -eq 6)
+$r = Decode (Frame 6000 1000030 1 5)
+Check 'buy reads the value at 24, not the client check value at 20' ($r -and $r.Data2 -eq 5)
+$bad = Frame 7001 4 4; $bad[18] = 1
+Check 'extra bits after the action are refused' (-not (Decode $bad))
+$bad = Frame 7001 4 4; $bad[2] = 0
+Check 'another packet type is refused' (-not (Decode $bad))
+Check 'a short frame is refused' (-not (Decode (Frame 7001 4 4)[0..98]))
+
+# An effect that fails: the player keeps the item only if he got nothing.
+$playerType = $game.GetType('Albetros.Game.Player', $true)
+function New-Raw($type) { [Runtime.Serialization.FormatterServices]::GetUninitializedObject($type) }
+function Find-Field($type, [string]$name) { while ($type) { $f = $type.GetField($name, $all); if ($f) { return $f }; $type = $type.BaseType } }
+function Set-Field($object, [string]$name, $value) { (Find-Field $object.GetType() $name).SetValue($object, $value) }
+$player = New-Raw $playerType
+foreach ($name in 'nativeCryptographer', 'persistenceGate') {
+    $f = Find-Field $playerType $name
+    $f.SetValue($player, $(if ($f.FieldType -eq [object]) { New-Object object } else { New-Raw $f.FieldType }))
+}
+$item = New-Raw $game.GetType('Albetros.Game.Structures+ItemInfo', $true)
+foreach ($pair in @('UniqueID', [uint32]7001), @('StaticID', [uint32]721940), @('Amount', [uint16]1)) {
+    $m = $item.GetType().GetMember($pair[0], $all)[0]
+    if ($m -is [Reflection.PropertyInfo]) { $m.SetValue($item, $pair[1], $null) } else { $m.SetValue($item, $pair[1]) }
+}
+$field = Find-Field $playerType 'Inventory'
+$bagType = $field.FieldType.Assembly.GetType('Albetros.Core.Util.ThreadSafeDictionary`2', $true).MakeGenericType($field.FieldType.GetGenericArguments())
+$bag = [Activator]::CreateInstance($bagType, [object[]]@(40))
+$field.SetValue($player, $bag)
+[void]$bagType.GetMethod('Add', [type[]]@([uint32], $item.GetType())).Invoke($bag, [object[]]@([uint32]7001, $item))
+$use = $game.GetType('Albetros.Game.Handler', $true).GetMethod('UseItem', $all)
+foreach ($name in '_skills', 'Profs') {
+    $f = Find-Field $playerType $name
+    $f.SetValue($player, [Activator]::CreateInstance($f.FieldType))
+}
+$stopped = Find-Field $playerType 'disconnectStarted'
+$handler = $game.GetType('Albetros.Game.Handler', $true)
+[void]$use.Invoke($null, [object[]]@((Decode (Frame 7001 0 4)), $player))
+Check 'an effect that gave nothing keeps the item and the session' ($bag.ContainsKey([uint32]7001) -and $stopped.GetValue($player) -eq 0)
+$state = $handler.GetMethod('GrantState', $all); $before = $state.Invoke($null, [object[]]@($player))
+$item.GetType().GetMember('Amount', $all)[0] | ForEach-Object { if ($_ -is [Reflection.PropertyInfo]) { $_.SetValue($item, [uint16]2, $null) } else { $_.SetValue($item, [uint16]2) } }
+Check 'one more item counts as given' ($state.Invoke($null, [object[]]@($player)) -ne $before)
+$thrown = ''
+try { [void]$playerType.GetMethod('RemoveItem', $all, $null, [type[]]@($item.GetType(), [uint16]), $null).Invoke($player, [object[]]@($item, [uint16]1)) } catch { $thrown = $_.Exception.GetBaseException().GetType().Name }
+Check 'a removal that is not saved is reported, never ignored' ($thrown -eq 'InvalidOperationException')
+
+if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
+"NATIVE_ITEMS=$count/$count PASS"

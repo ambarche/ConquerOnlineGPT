@@ -17,6 +17,42 @@ namespace Albetros.Game
             if(Database.NovicePackOpening.ConflictsWithD071(item.StaticID)) return false;
             if(user.UsesNative5987Game && Database.NovicePackOpening.IsPack(item.StaticID))
                 return user.TryNativeNovicePackOpen(item.UniqueID);
+            string before = user.UsesNative5987Game ? GrantState(user) : null;
+            bool remove;
+            try { remove = ApplyItemEffect(item, user); }
+            catch (Exception error) when (before != null)
+            {
+                // The item is used up if the effect gave anything before it failed; otherwise the player keeps it.
+                remove = GrantState(user) != before;
+                Console.WriteLine("NATIVE_ITEM_EFFECT_FAIL item={0} type={1} used={2}", item.StaticID, error.GetType().Name, remove);
+            }
+            if (remove)
+            {
+                try { user.RemoveItem(item); }
+                catch (InvalidOperationException) when (user.UsesNative5987Game)
+                {
+                    // The effect was given but the item is still saved: reload this player from the database.
+                    Console.WriteLine("NATIVE_ITEM_REMOVE_FAIL item={0}", item.StaticID);
+                    user.Disconnect(false);
+                }
+            }
+            return false;
+        }
+
+        // Everything an item effect can give for good.
+        internal static string GrantState(Player user)
+        {
+            Func<IEnumerable<Structures.ProficiencySpellStructure>, string> levels = known =>
+                String.Join(",", known.OrderBy(i => i.ID).Select(i => i.ID + ":" + i.Level));
+            return String.Join("|", user.Level, user.Experience, user.Money, user.CP, user.Hair,
+                user.BlessingEnds.Ticks, user.ExpBoostEnds.Ticks, user.LuckyTimeEnds.Ticks,
+                levels(user.Skills.Values), levels(user.Profs.Values),
+                String.Join(",", user.Inventory.Values.OrderBy(i => i.UniqueID).Select(i => i.UniqueID + ":" + i.Amount)));
+        }
+
+        // Returns false when the item is not used up.
+        private static bool ApplyItemEffect(Structures.ItemInfo item, Player user)
+        {
             bool remove = true;//All handled items that do NOT specify are removed from inventory.
             switch (item.StaticID)
             {
@@ -125,7 +161,11 @@ namespace Albetros.Game
                 case 1050051:
                 case 1050052:
                     {
-                        if (user.UsesNative5987Game) return user.Equipment.TryMoveNativeEquipment(item, ItemLocation.WeaponL, true);
+                        if (user.UsesNative5987Game)
+                        {
+                            user.Equipment.TryMoveNativeEquipment(item, ItemLocation.WeaponL, true);
+                            return false;
+                        }
                         user.Equipment.EquipItem(item, ItemLocation.WeaponL);
                         break;
                     }
@@ -134,31 +174,31 @@ namespace Albetros.Game
                 #region Steeds
 
                 case 723855: //+1Maroon
-                    user.AddSteed(251, 124, 0, 1);
+                    remove = user.AddSteed(251, 124, 0, 1) || !user.UsesNative5987Game;
                     break;
                 case 723856: //+1White
-                    user.AddSteed(0, 251, 124, 1);
+                    remove = user.AddSteed(0, 251, 124, 1) || !user.UsesNative5987Game;
                     break;
                 case 723859: //+1Black
-                    user.AddSteed(124, 0, 251, 1);
+                    remove = user.AddSteed(124, 0, 251, 1) || !user.UsesNative5987Game;
                     break;
                 case 723860: //+3Maroon
-                    user.AddSteed(251, 124, 0, 3);
+                    remove = user.AddSteed(251, 124, 0, 3) || !user.UsesNative5987Game;
                     break;
                 case 723861: //+3White
-                    user.AddSteed(0, 251, 124, 3);
+                    remove = user.AddSteed(0, 251, 124, 3) || !user.UsesNative5987Game;
                     break;
                 case 723862: //+3Black
-                    user.AddSteed(124, 0, 251, 3);
+                    remove = user.AddSteed(124, 0, 251, 3) || !user.UsesNative5987Game;
                     break;
                 case 723863: //+6Maroon
-                    user.AddSteed(251, 124, 0, 6);
+                    remove = user.AddSteed(251, 124, 0, 6) || !user.UsesNative5987Game;
                     break;
                 case 723864: //+6White
-                    user.AddSteed(0, 251, 124, 6);
+                    remove = user.AddSteed(0, 251, 124, 6) || !user.UsesNative5987Game;
                     break;
                 case 723865: //+6Black
-                    user.AddSteed(124, 0, 251, 6);
+                    remove = user.AddSteed(124, 0, 251, 6) || !user.UsesNative5987Game;
                     break;
 
                     #endregion
@@ -888,19 +928,19 @@ namespace Albetros.Game
                 #endregion
                 #region City Scrolls
                 case 1060020://tc
-                    user.ChangeMap(439, 384, 1002);
+                    remove = user.ChangeMap(439, 384, 1002) || !user.UsesNative5987Game;
                     break;
                 case 1060021://dc
-                    user.ChangeMap(495, 649, 1000);
+                    remove = user.ChangeMap(495, 649, 1000) || !user.UsesNative5987Game;
                     break;
                 case 1060022://ape
-                    user.ChangeMap(567, 588, 1020);
+                    remove = user.ChangeMap(567, 588, 1020) || !user.UsesNative5987Game;
                     break;
                 case 1060023://castle
-                    user.ChangeMap(190, 271, 1011);
+                    remove = user.ChangeMap(190, 271, 1011) || !user.UsesNative5987Game;
                     break;
                 case 1060024://bi
-                    user.ChangeMap(714, 578, 1015);
+                    remove = user.ChangeMap(714, 578, 1015) || !user.UsesNative5987Game;
                     break;
                 #endregion
                 #region MoneyBags
@@ -1419,12 +1459,7 @@ namespace Albetros.Game
                     user.SendMessage("SYSTEM", user.Name, "Unknown item usage for item ID: " + item.StaticID, 0xffffff, Core.Enum.ChatType.Talk);
                     break;
             }
-            if (remove)
-            {
-                user.RemoveItem(item);
-            }
-
-            return false;
+            return remove;
         }
     }
 }

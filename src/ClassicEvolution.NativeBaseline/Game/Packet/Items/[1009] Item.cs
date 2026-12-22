@@ -159,6 +159,22 @@ namespace Albetros.Game.Packet
             return npc != 0;
         }
 
+        // Requests built by the 5987 client: constructor 0x75A011, and 0x75A08F for the value at 24.
+        // Tick 4, id 8, data1 12, 16-bit action 16, zero 18, data2 24: the legacy fields moved by the tick.
+        internal static bool TryDecodeNativeRequest(byte[] frame, out ItemPacket request)
+        {
+            request = new ItemPacket();
+            if (frame == null || frame.Length != 100 ||
+                BitConverter.ToUInt16(frame, 0) != 92 || BitConverter.ToUInt16(frame, 2) != 1009 ||
+                BitConverter.ToUInt16(frame, 18) != 0) return false;
+            request.Timestamp = BitConverter.ToUInt32(frame, 4);
+            request.Id = BitConverter.ToUInt32(frame, 8);
+            request.Data1 = BitConverter.ToUInt32(frame, 12);
+            request.Action = (ItemAction)BitConverter.ToUInt16(frame, 16);
+            request.Data2 = BitConverter.ToUInt32(frame, 24);
+            return true;
+        }
+
 
         public static implicit operator ItemPacket(byte* ptr)
         {
