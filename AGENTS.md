@@ -17,6 +17,9 @@ Run as: powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts\Work.ps1
 - Never run git add, commit, push, pull, stash, reset, checkout or merge yourself, and never make another copy or clone of the project (Frenemy's own copies under .worker-state\ are fine).
 - One unit is one small change, under 10 minutes, with a one-line DONE criterion. Update STATUS, backlog and docs/inventory/COVERAGE.csv inside the same unit.
 - An agent without access to this PC only gives advice. It changes nothing on GitHub.
+- Build inputs outside this folder: the build reads D:\CQ GPT\Albetros-Validation\SessionIntegration-20261209\LauncherCandidate\CP03\Launcher.rsp, CP03\T68-GuildAttr-20261221\Game.rsp, CP03\Build-v4\Login.rsp, the files they list and CP03\Runtime-v3. Never move, rename, clean up or edit anything under LauncherCandidate\CP03, even where SOURCE_MAP calls it an old launcher.
+- After any pause, run status before the next edit. begin hands a lock idle for 60 minutes to the next agent without -TakeOver, so if another agent holds it now, stop editing and ask it through Frenemy.
+- A change already saved with finish has no undo. Fix it forward as a new unit, or ask the owner; never use git yourself. README.md and other notes are history: AGENTS.md wins.
 ## Finding things
 - Never scan or list D:\CQ GPT: it has 811,000 files. Use Work.ps1 find -Text "<part of a name or path>", then read only the files you need. Work.ps1 index refreshes the list in seconds.
 - Before calling anything missing or unproven, look in docs/SOURCE_MAP.md and use find.
