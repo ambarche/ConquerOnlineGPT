@@ -1,19 +1,18 @@
 # QUEUE (take the first OPEN unit; one unit is one small change)
 1. L4 [WAITING OWNER: may the new launcher run Assist.dll on the PC itself, as the old launcher did, instead of only in Windows Sandbox? Recommended: yes for this exact file, SHA256 11971E63..., found in original patches 5728 and 5761 and in client 6090. It is unsigned and can close other programs.]
 2. L5 [after L4] First real client run by the owner: open the launcher, Start Server (answer Yes twice), Play. Log type, length and bytes of unknown item packets, never login packets.
-3. L8 [OPEN] The game writes its own settings and logs (ini\GameSetup.ini, debug, Log, screenshot), so the file check refuses the second Play. Allow exactly those, never a program file. Also wait 90 seconds for the game window instead of 10.
-4. F11 [OPEN] Monster damage, kill and respawn, chat reply, keyboard input, away, partial teleport, as whole subsystems (CP03 step 6).
-5. F16 [OPEN] Go through every other packet type in Game\Packet that is still sent to the 5987 client in the old layout (for example 1019 friends, 1022 fight, 1023 and 1026 team, 1025, 1056 trade, 1103, 1105 spells, 1109, 1312 clan, 2064 nobility) and compare each with what the client reads.
-6. L10 [OPEN] The owner's Conquer.exe (2108607E) differs from the pinned patch 5986 file in 9 bytes only: the frame limiter waits 1 ms instead of 25 (0x607FBD, 0x607FC6) and the language name "English" is "TqSucks" (0x8EE470, 18 uses). Find what those 18 language checks change, then ask the owner whether the launcher may run his file.
-7. L11 [OPEN] Windowed or full screen: the choice in the launcher is switched off. The client reads it from ini\GameSetup.ini, [ScreenMode] ScreenModeRecord and FullScrType. Connect the choice to that file.
-8. F06 [OPEN] NPC scripts: AddItem, AddItems, AddItemID, AddItemsID, RemoveItems, UpgradeQuality, UpgradeLevel, AddSkill, RemoveSkill, AddProf, RemoveProf, SetPreviousLocation, MarriageIcon (Npc.cs:1287-1601).
-9. F08 [OPEN] Guild: the guild packet (1107, PacketHandler.cs:2023), create, disband, donate (GuildAttr.cs:187, 233, 371, 390, 417).
-10. F09 [OPEN] Player booths: list, remove, browse, buy (1009; also PacketHandler.cs:887).
-11. F10 [OPEN] Duelist instance (Player.cs:195), removing skills or proficiency (Player.cs:4022, 4048), capture the flag and Guild War gates (Npc.cs:1336-1350). Then go through all 164 uses of UsesNative5987Game and add a unit for anything else that is still denied.
-12. F12 [OPEN] Item rewards and their consumption (UseItem.cs) are two database writes, as in the original. Put them in one transaction, so that a database failure exactly in between cannot give a reward twice.
-13. F17 [OPEN] Drop refined and artifact items and drop on dynamic maps (instances), as in the original; the F04 transaction still refuses both.
-14. L12 [OPEN] Repair in the launcher: put a damaged client file back from the owner's rar, checked by the manifest. OriginalRepair.cs is written but switched off.
-15. L13 [OPEN] Launcher beside the game with a shortcut (NewGenerationInstallation.cs is written but switched off), then a package built from src, not from the old v4 launcher (tools\ClassicEvolution.Launcher).
+3. F11 [OPEN] Monster damage, kill and respawn, chat reply, keyboard input, away, partial teleport, as whole subsystems (CP03 step 6).
+4. F16 [OPEN] Go through every other packet type in Game\Packet that is still sent to the 5987 client in the old layout (for example 1019 friends, 1022 fight, 1023 and 1026 team, 1025, 1056 trade, 1103, 1105 spells, 1109, 1312 clan, 2064 nobility) and compare each with what the client reads.
+5. L10 [OPEN] The owner's Conquer.exe (2108607E) differs from the pinned patch 5986 file in 9 bytes only: the frame limiter waits 1 ms instead of 25 (0x607FBD, 0x607FC6) and the language name "English" is "TqSucks" (0x8EE470, 18 uses). Find what those 18 language checks change, then ask the owner whether the launcher may run his file.
+6. L11 [OPEN] Windowed or full screen: the choice in the launcher is switched off. The client reads it from ini\GameSetup.ini, [ScreenMode] ScreenModeRecord and FullScrType. Connect the choice to that file.
+7. F06 [OPEN] NPC scripts: AddItem, AddItems, AddItemID, AddItemsID, RemoveItems, UpgradeQuality, UpgradeLevel, AddSkill, RemoveSkill, AddProf, RemoveProf, SetPreviousLocation, MarriageIcon (Npc.cs:1287-1601).
+8. F08 [OPEN] Guild: the guild packet (1107, PacketHandler.cs:2023), create, disband, donate (GuildAttr.cs:187, 233, 371, 390, 417).
+9. F09 [OPEN] Player booths: list, remove, browse, buy (1009; also PacketHandler.cs:887).
+10. F10 [OPEN] Duelist instance (Player.cs:195), removing skills or proficiency (Player.cs:4022, 4048), capture the flag and Guild War gates (Npc.cs:1336-1350). Then go through all 164 uses of UsesNative5987Game and add a unit for anything else that is still denied.
+11. F12 [OPEN] Item rewards and their consumption (UseItem.cs) are two database writes, as in the original. Put them in one transaction, so that a database failure exactly in between cannot give a reward twice.
+12. F17 [OPEN] Drop refined and artifact items and drop on dynamic maps (instances), as in the original; the F04 transaction still refuses both.
+13. L12 [OPEN] Repair in the launcher: put a damaged client file back from the owner's rar, checked by the manifest. OriginalRepair.cs is written but switched off.
+14. L13 [OPEN] Launcher beside the game with a shortcut (NewGenerationInstallation.cs is written but switched off), then a package built from src, not from the old v4 launcher (tools\ClassicEvolution.Launcher).
 # Code ready, waiting for the check in the game (L5)
 - F01: use, equip and unequip work with the original rules through the 1009 layout in docs/inventory/client5987-packets.md. Drop moves to F04. scripts\Test-NativeItems.ps1 9/9; Codex reviewed.
 - F02: buy, sell and repair (1009). The mall 2888 opens anywhere, as in the original; every other shop needs its NPC. An item with price 0 is not sold: SpeedArrow cost 0 CP in the mall and NPCs buy it for silver. Codex reviewed.
@@ -37,6 +36,7 @@
 - L6 built and reviewed: build\ClassicEvolution.Native now holds everything the servers need (maps, NPC scripts, libraries, the config of the test realm ce_cp03_native5987_test). Start Server is one click again with the password the owner stored (Champions_EU, 520); it waits until the world is loaded and shows the reason of a failed start. The start of this build is UNVERIFIED until the owner presses it.
 - L3 and L7 done: Start Server asks for the client's login address itself, runs the pinned scripts\Client-Address.ps1 (Windows asks for administrator rights) and then starts Login, which also listens there. The address lasts until the next restart. Client-Address-ON.cmd and OFF.cmd still work. Reviewed by Gemini, UNVERIFIED until the owner presses it.
 - L8 to L13 come from two documents the owner had analysed with Claude on 2026-12-22 (what the launcher still lacks; launcher code map). Five DLLs left out of the staged client are not needed: nothing names ndist, NDSound or mfcm90, Net.dll was only a match inside WININET.dll, and msvcp60.dll comes from Windows.
+- L8 done: a second Play is no longer refused because of files the game writes itself (ini\GameSetup.ini, debug, Log, screenshot; list taken from the owner's folder against his rar). Program files there are still refused. Gate2-PinAssertions 23/23. Codex reviewed.
 - Launcher trust check: 22 of 23 client program files allowed, only Assist.dll refused (L4).
 - Game, Login and Launcher build PASS from one tree, 10/10 checks, 4 old Game warnings. Real server, SQL and client session UNVERIFIED since 2026-12-07, when the client last ran.
 - T44-T68 fixes are in the tree with fixture evidence only.

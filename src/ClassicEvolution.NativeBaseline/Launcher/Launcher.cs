@@ -215,7 +215,8 @@ internal static partial class Launcher {
         try{
             File.WriteAllLines(Path.Combine(Root,"client-process.txt"),new[]{p.Id.ToString(),p.StartTime.ToUniversalTime().Ticks.ToString()});
             var timer=Stopwatch.StartNew();
-            while(timer.ElapsedMilliseconds<10000){
+            // The original client has to load its data first; the old launcher had no limit at all.
+            while(timer.ElapsedMilliseconds<90000){
                 p.Refresh();
                 if(p.HasExited)throw new InvalidOperationException("Client exited during startup (0x"+unchecked((uint)p.ExitCode).ToString("X8")+").");
                 if(p.MainWindowHandle!=IntPtr.Zero&&p.Responding&&IsZoomed(p.MainWindowHandle)==(display=="maximized")){
@@ -224,7 +225,7 @@ internal static partial class Launcher {
                 }
                 Thread.Sleep(150);
             }
-            throw new InvalidOperationException("Client window did not become ready within 10 seconds.");
+            throw new InvalidOperationException("Client window did not become ready within 90 seconds.");
         }catch{
             // On failure, close only the child process started by this launcher.
             try{if(!p.HasExited&&p.CloseMainWindow())p.WaitForExit(2000);}catch{}
@@ -262,7 +263,7 @@ internal static partial class Launcher {
                 var note=new Label{Text="Private GMTest client • Local server only",AutoSize=true,Location=new Point(24,58)};
                 var status=new Label{Text="Checking installed files...",AutoSize=false,Size=new Size(440,62),Location=new Point(24,86)};
                 var progress=new ProgressBar{Location=new Point(24,145),Size=new Size(440,16)};
-                Progress=delegate(string message,int percent){status.Text=message;progress.Value=Math.Max(0,Math.Min(100,percent));status.Refresh();progress.Refresh();};
+                Progress=delegate(string message,int percent){if(form.IsDisposed)return;if(form.InvokeRequired){try{form.BeginInvoke(new Action(delegate{Progress(message,percent);}));}catch(InvalidOperationException){/* window just closed */}return;}status.Text=message;progress.Value=Math.Max(0,Math.Min(100,percent));status.Refresh();progress.Refresh();};
                 var displayLabel=new Label{Text="Display mode",AutoSize=true,Location=new Point(24,181)};
                 var displayBox=new ComboBox{DropDownStyle=ComboBoxStyle.DropDownList,Location=new Point(135,177),Width=160};
                 displayBox.Items.AddRange(new object[]{"Windowed","Maximized"});
@@ -273,7 +274,10 @@ internal static partial class Launcher {
                 var verify=new Button{Text="Repair / Update",Size=new Size(140,38),Location=new Point(24,235)};
                 var play=new Button{Text="Play",Size=new Size(140,38),Location=new Point(324,235),Enabled=false};
                 bool keepOpen=false;
-                Action check=delegate{verify.Enabled=false;try{play.Enabled=false;string version=ApplyPatch();
+                // 51,542 files: in the background, so that the window stays alive.
+                // One check at a time: an older result must never switch Play on.
+                bool checking=false;
+                Action check=async delegate{if(checking)return;checking=true;verify.Enabled=false;try{play.Enabled=false;status.Text="Checking the client files...";string version=await System.Threading.Tasks.Task.Run(()=>ApplyPatch());if(form.IsDisposed)return;
 #if ORIGINAL_NEW_GENERATION && !ORIGINAL_FIXTURE_ONLY
                     RequireNewGenerationRealmReady();
 #endif
@@ -284,19 +288,22 @@ internal static partial class Launcher {
 #if ORIGINAL_FIXTURE_ONLY
                     play.Enabled=false;status.Text="Fixture files verified. Game launch disabled.";
 #endif
-                }catch(Exception ex){status.Text=ex.Message;play.Enabled=false;Log("INTEGRITY FAIL "+ex.GetType().Name);}finally{verify.Enabled=true;}};
+                }catch(Exception ex){if(!form.IsDisposed){status.Text=ex.Message;play.Enabled=false;}try{Log("INTEGRITY FAIL "+ex.GetType().Name);}catch{}}finally{checking=false;if(!form.IsDisposed)verify.Enabled=true;}};
                 verify.Click+=delegate{check();};
-                play.Click+=delegate{
-                    play.Enabled=false;verify.Enabled=false;status.Text="Starting client...";status.Refresh();
+                play.Click+=async delegate{
+                    play.Enabled=false;verify.Enabled=false;form.Enabled=false;status.Text="Starting client...";status.Refresh();
+                    string mode=displayBox.SelectedIndex==1?"maximized":"windowed";
                     try{
-                        using(var p=StartClient(displayBox.SelectedIndex==1?"maximized":"windowed")){}
+                        using(var p=await System.Threading.Tasks.Task.Run(()=>StartClient(mode))){}
+                        if(form.IsDisposed)return;
 #if INTEGRATED_ALBETROS && ORIGINAL_NEW_GENERATION && !ORIGINAL_FIXTURE_ONLY
                         status.Text="Client started. Launcher remains open to manage owned servers.";
                         verify.Enabled=true;
 #else
                         if(!keepOpen)form.Close();else{status.Text="Client started. Close it before verifying or playing again.";verify.Enabled=true;}
 #endif
-                    }catch(Exception ex){status.Text=ex.Message;verify.Enabled=true;Log("STARTUP FAIL "+ex.GetType().Name);}
+                    }catch(Exception ex){if(!form.IsDisposed){status.Text=ex.Message;verify.Enabled=true;}try{Log("STARTUP FAIL "+ex.GetType().Name);}catch{}}
+                    finally{if(!form.IsDisposed)form.Enabled=true;}
                 };
 #if ORIGINAL_CLIENT_BASELINE
 #if ORIGINAL_NEW_GENERATION

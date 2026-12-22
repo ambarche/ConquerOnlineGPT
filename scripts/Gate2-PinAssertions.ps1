@@ -67,9 +67,29 @@ Case 'foreign_address_rejected' ((Refusal '203.0.113.7' @(9959,9960)) -like '*is
 $login=[Reflection.Assembly]::LoadFrom((Join-Path $build 'Albetros.Login.exe')).GetType('Albetros.Login.LoginServer',$true)
 $second=[Activator]::CreateInstance($login,[object[]]@($port,'127.0.0.2'))
 Case 'login_listens_on_second_address' ((Refusal '127.0.0.2' @($port)) -eq '' -and (Refusal '127.0.0.1' @($port)) -like '*does not answer*')
-if($results.Count -ne 18 -or @($results|Where-Object {-not $_.pass}).Count){
+# The game may change its own settings and logs between two starts, never a program or data file.
+$tree=$kind.GetMethod('CheckOriginalTree',$flags); $game=Join-Path ([IO.Path]::GetTempPath()) ('ce-tree-'+[Guid]::NewGuid().ToString('N'))
+function Put([string]$name,[string]$text) { $file=Join-Path $game $name; [void][IO.Directory]::CreateDirectory((Split-Path $file)); [IO.File]::WriteAllText($file,$text) }
+function TreeRefusal {
+   try { [void]$tree.Invoke($null,[object[]]@($game.PSObject.BaseObject,$approved.PSObject.BaseObject,$none.PSObject.BaseObject)); return '' } catch { return $_.Exception.GetBaseException().Message }
+}
+$none=New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
+$approved=New-Object 'System.Collections.Generic.Dictionary[string,string]' ([StringComparer]::OrdinalIgnoreCase)
+try {
+   Put 'version.dat' '5987'; Put 'ini\GameSetup.ini' 'a'; Put 'ini\info.ini' 'a'; Put 'Server.dat' 'x'
+   foreach($name in 'version.dat','ini\GameSetup.ini','ini\info.ini','Server.dat'){ $approved.Add($name,(Get-FileHash (Join-Path $game $name) -Algorithm SHA256).Hash) }
+   $first=TreeRefusal
+   Put 'ini\GameSetup.ini' 'changed by the game'; Put 'debug\2026_12_22.log' 'x'; Put 'Log\Champions_EU\4282592\setup.ini' 'x'; Put 'screenshot\1.bmp' 'x'
+   Case 'second_play_accepted' ($first -eq '' -and (TreeRefusal) -eq '')
+   Put 'debug\x.dll' 'x'; Case 'program_in_log_folder_rejected' ((TreeRefusal) -like '*Unexpected original client file: debug\x.dll*'); [IO.File]::Delete((Join-Path $game 'debug\x.dll'))
+   Put 'debug\x.bat' 'x'; $script=TreeRefusal; [IO.File]::Delete((Join-Path $game 'debug\x.bat')); Put 'Log\Champions_EU\rules.lua' 'x'
+   Case 'script_in_log_folder_rejected' ($script -like '*Unexpected original client file: debug\x.bat*' -and (TreeRefusal) -like '*Log\Champions_EU\rules.lua*'); [IO.File]::Delete((Join-Path $game 'Log\Champions_EU\rules.lua'))
+   Put 'ini\new.ini' 'x'; Case 'unknown_file_rejected' ((TreeRefusal) -like '*Unexpected original client file: ini\new.ini*'); [IO.File]::Delete((Join-Path $game 'ini\new.ini'))
+   Put 'ini\info.ini' 'b'; Case 'changed_data_rejected' ((TreeRefusal) -like '*integrity check failed: ini\info.ini*')
+} finally { [IO.Directory]::Delete($game,$true) }
+if($results.Count -ne 23 -or @($results|Where-Object {-not $_.pass}).Count){
    $results|Where-Object {-not $_.pass}|ForEach-Object {'FAIL '+$_.name}
    throw 'Owner Part A Assist/negative test failed'
 }
 $results|ConvertTo-Json -Depth 3 |Set-Content -LiteralPath (Join-Path $build 'Gate2.PinAssertions.json') -Encoding UTF8
-Write-Output 'PIN_ASSERTIONS=18/18 HOST_ASSIST_REJECTED CHANGED_ASSIST_REJECTED'
+Write-Output 'PIN_ASSERTIONS=23/23 HOST_ASSIST_REJECTED CHANGED_ASSIST_REJECTED'

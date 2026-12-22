@@ -54,6 +54,15 @@ internal static partial class Launcher
         return String.Equals(relative,OriginalClientPin.EntryFile,StringComparison.OrdinalIgnoreCase)||
             String.Equals(Path.GetFileName(relative),"Conquer.exe",StringComparison.OrdinalIgnoreCase);
     }
+    // Files the game itself writes while it is played, exactly as found in the owner's own folder
+    // compared with his rar: its settings, debug\*.log and *.dmp, and Log\server\character\setup.ini.
+    // Pictures in screenshot are added. Without this, Play works once and is refused ever after.
+    static bool WrittenByClient(string relative)
+    {
+        return System.Text.RegularExpressions.Regex.IsMatch(relative,
+            @"\A(ini\\GameSetup\.ini|debug\\[^\\]+\.(log|dmp)|Log\\[^\\]+\\[0-9]+\\setup\.ini|screenshot\\[^\\]+\.(bmp|jpg|png|tga))\z",
+            System.Text.RegularExpressions.RegexOptions.IgnoreCase|System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+    }
     static void CheckOriginalTree(string root,Dictionary<string,string> manifest,HashSet<string> repairable)
     {
         Ordinary(root);
@@ -68,6 +77,7 @@ internal static partial class Launcher
                 if(NewGenerationInstallation.IsLauncherPath(relative))continue;
 #endif
                 if(Directory.Exists(item)){pending.Push(item);continue;}
+                if(WrittenByClient(relative)){expected.Remove(relative);continue;}
                 string hash;
                 Require(expected.TryGetValue(relative,out hash),"Unexpected original client file: "+relative);
                 if(!repairable.Contains(relative))
@@ -84,7 +94,7 @@ internal static partial class Launcher
             }
         }
         foreach(string relative in expected.Keys)
-            Require(repairable.Contains(relative),"Original client file missing: "+relative);
+            Require(repairable.Contains(relative)||WrittenByClient(relative),"Original client file missing: "+relative);
         string version=Path.Combine(root,"version.dat");
 #if ORIGINAL_NEW_GENERATION
         VerifyNewGenerationVersion(version);
