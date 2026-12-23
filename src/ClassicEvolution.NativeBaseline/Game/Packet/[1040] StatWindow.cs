@@ -55,6 +55,7 @@ namespace Albetros.Game.Packet
             packet.MaxAtk = (uint)(maxAtk);
             packet.Pdef = (uint)user.PhysicalDefense;
             packet.MDef = (uint)user.MagicDefense;
+            packet.Matk = (uint)user.MagicAttack; // the original forgets it, so a Taoist saw 0
             packet.Bless = (uint)(user.BlessedPercentage*100);
             packet.Dodge = user.Dodge;
             packet.Agility = user.Agility;
@@ -76,6 +77,27 @@ namespace Albetros.Game.Packet
             packet.Detoxication = (uint)user.Detoxication;            
             packet.MDefPercent = (uint)(user.MagicDefencePercentage * 100);
             return packet;
+        }
+
+        // 5987 layout (request 0x79A8B0, receiver 0x79A930): 140 bytes both ways, a 4-byte tick at 4, the player at 8 and
+        // the same 32 values from 12 to 136, in the same order.
+        internal static bool TryDecodeNativeRequest(byte[] frame, out uint uid)
+        {
+            uid = 0;
+            if (frame == null || frame.Length != 148 || BitConverter.ToUInt16(frame, 0) != 140 ||
+                BitConverter.ToUInt16(frame, 2) != 1040) return false;
+            uid = BitConverter.ToUInt32(frame, 8);
+            return true;
+        }
+        internal static byte[] EncodeNative(byte[] legacy, uint tick)
+        {
+            if (legacy == null || legacy.Length != 144 || BitConverter.ToUInt16(legacy, 2) != 1040) return null;
+            var frame = new byte[148];
+            Buffer.BlockCopy(BitConverter.GetBytes((ushort)140), 0, frame, 0, 2);
+            Buffer.BlockCopy(legacy, 2, frame, 2, 2);
+            Buffer.BlockCopy(BitConverter.GetBytes(tick), 0, frame, 4, 4);
+            Buffer.BlockCopy(legacy, 4, frame, 8, 132);
+            return frame;
         }
 
         public unsafe static implicit operator byte[](StatWindow packet)

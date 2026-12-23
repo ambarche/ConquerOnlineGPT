@@ -4238,6 +4238,11 @@ namespace Albetros.Game
                     packet = UseSpell.EncodeNative(packet);
                     if (packet == null) return;
                 }
+                if (opcode == 1040)
+                {
+                    packet = StatWindow.EncodeNative(packet, Native.timeGetTime());
+                    if (packet == null) return;
+                }
                 if (opcode == 1101 && packet.Length == 32)
                 {
                     packet = Packet.GroundItem.EncodeNative(packet, Native.timeGetTime());

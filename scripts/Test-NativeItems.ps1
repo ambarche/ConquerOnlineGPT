@@ -460,5 +460,12 @@ function Heard([uint32]$channel) { $f = $writeTalk.Invoke($null, [object[]]@([by
 Check 'a dead player is heard, and every channel of the original' ((Heard 2013) -eq '2013/revive' -and (Heard 2000) -eq '2000/revive' -and (Heard 2021) -eq '2021/revive' -and (Heard 2003) -and (Heard 2004) -and (Heard 2009) -and (Heard 2001))
 Check 'login, creation and system texts are not taken from a player' (-not (Heard 2100) -and -not (Heard 2101) -and -not (Heard 2005) -and -not (Heard 2500))
 
+# The details of the status window (1040): the same 32 values behind the player, moved by the tick.
+$stat = $game.GetType('Albetros.Game.Packet.StatWindow', $true); [byte[]]$old = New-Object byte[] 144; [BitConverter]::GetBytes([uint16]1040).CopyTo($old, 2)
+foreach ($i in 0..32) { [BitConverter]::GetBytes([uint32](1000 + $i)).CopyTo($old, 4 + 4 * $i) }
+[byte[]]$sent = $stat.GetMethod('EncodeNative', $all).Invoke($null, [object[]]@($old, [uint32]77)); $asked = [object[]]@($sent, [uint32]0)
+Check 'attack and defence reach the status window' ($sent.Length -eq 148 -and [BitConverter]::ToUInt16($sent, 0) -eq 140 -and [BitConverter]::ToUInt32($sent, 4) -eq 77 -and
+    -not @(0..32 | Where-Object { [BitConverter]::ToUInt32($sent, 8 + 4 * $_) -ne 1000 + $_ }) -and $stat.GetMethod('TryDecodeNativeRequest', $all).Invoke($null, $asked) -and $asked[1] -eq 1000)
+
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

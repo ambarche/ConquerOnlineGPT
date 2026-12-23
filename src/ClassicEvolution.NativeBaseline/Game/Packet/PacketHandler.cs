@@ -1931,7 +1931,17 @@ namespace Albetros.Game
                         #region 1040: View Equipment
                         case 1040:
                             {
-                                uint targ = BitConverter.ToUInt32(packet, 4);
+                                uint targ;
+                                if (user.UsesNative5987Game)
+                                {
+                                    Player seen;
+                                    if (!NativeRegistered() || !StatWindow.TryDecodeNativeRequest(packet, out targ)) return;
+                                    if (targ == 0 || targ == user.UID) user.Send(StatWindow.Create(user));
+                                    else if (Kernel.Clients.TryGetValue(targ, out seen) && seen.FinishedLogin && object.ReferenceEquals(seen.Map, user.Map))
+                                        user.Send(StatWindow.Create(seen));
+                                    break;
+                                }
+                                targ = BitConverter.ToUInt32(packet, 4);
                                 if (targ > 0 && targ != user.UID)
                                 {
                                     if (Kernel.Clients.ContainsKey(targ))
