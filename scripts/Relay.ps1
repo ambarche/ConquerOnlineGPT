@@ -1,0 +1,135 @@
+<#
+The agents work one after the other without a window: Codex through Frenemy, and Claude Code. This script is the driver. It holds the lock,
+chooses the writer by Quota.ps1, builds, tests, lets the other agent check, and saves with Work.ps1. The agents only change files here.
+  Relay.cmd                       five units from the QUEUE; waits when both are used up
+  Relay.ps1 -Units 1 -Unit "..."  one unit with this text
+  Relay.ps1 -First codex          who writes the first one
+It can be closed at any time. Then: Work.ps1 status, and begin -TakeOver to go on with what is there, or undo.
+#>
+param([int]$Units = 5, [string]$Unit, [ValidateSet('codex', 'claude')][string]$First, [int]$Rounds = 5, [switch]$NoWait)
+. (Join-Path $PSScriptRoot 'Quota.ps1')
+$repo = Split-Path -Parent $PSScriptRoot; $root = Split-Path -Parent $repo; $state = Join-Path $repo '.worker-state'
+$tools = Join-Path $env:USERPROFILE '.local\share\frenemy\2.0.0\tools'; $ps32 = Join-Path $env:WINDIR 'SysWOW64\WindowsPowerShell\v1.0\powershell.exe'
+$usedUp = 'usage limit|session limit|weekly limit|hit your limit|limit reached'
+$stopped = @{} # agents that stopped with a used up limit, and until when
+[Console]::OutputEncoding = New-Object Text.UTF8Encoding $false; $OutputEncoding = New-Object Text.UTF8Encoding $false
+New-Item -ItemType Directory -Force -Path $state | Out-Null
+Set-Location -LiteralPath $repo
+
+function Say([string]$text) { $line = "$(Get-Date -Format 'HH:mm:ss') $text"; Write-Host $line; [IO.File]::AppendAllText((Join-Path $state 'relay.log'), $line + "`r`n") }
+function Get-Other([string]$agent) { if ($agent -eq 'codex') { 'claude' } else { 'codex' } }
+function Invoke-Work { (& powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'Work.ps1') @args 2>&1 | Out-String).Trim() }
+# Waits, and keeps the lock young if this script holds it: after 60 quiet minutes another agent could take it.
+function Wait-Until([DateTime]$at) {
+    $lock = Join-Path $state 'driver.json'
+    while ((Get-Date) -lt $at) { Start-Sleep -Seconds 30; if ($script:driver -and (Test-Path -LiteralPath $lock)) { (Get-Item -LiteralPath $lock).LastWriteTime = Get-Date } }
+}
+function Get-Room {
+    $usage = @(Get-Usage)
+    foreach ($u in $usage) { if ($stopped[$u.Agent] -gt (Get-Date)) { $u.Known = $true; $u.Five = 100; $u.FiveReset = $stopped[$u.Agent] } }
+    $usage
+}
+# The next writer. Waits when both are used up. Nothing: stop.
+function Get-Writer([string]$last) {
+    while ($true) {
+        $usage = @(Get-Room); Show-Usage $usage $last | ForEach-Object { Say $_ }
+        $writer = Select-Writer $usage $last; if ($writer) { return $writer }
+        $at = Get-NextReset $usage; if ($NoWait -or -not $at) { return }
+        Say "Waiting until $at."; Wait-Until $at.AddMinutes(1)
+    }
+}
+# One question or one piece of work. Out: its limit is used up, so somebody else has to go on.
+function Ask([string]$agent, [string]$text, [switch]$Write) {
+    $errors = Join-Path $state 'relay-error.txt'; $ok = $false
+    if ($agent -eq 'codex') {
+        $env:FRENEMY_DRIVER = 'relay'; $env:CODEX_TIMEOUT = '1800'; $env:CODEX_WRITE = "$([int][bool]$Write)"
+        $bin = Join-Path $env:LOCALAPPDATA 'Programs\OpenAI\Codex\bin'; if ($env:Path -notlike "*$bin*") { $env:Path = "$bin;$env:Path" }
+        $answer = ($text | & node.exe (Join-Path $tools 'ask-codex-wrapper.mjs') 2>$errors | Out-String).Trim(); $code = $LASTEXITCODE; $ok = $code -eq 0
+    } else {
+        # Frenemy gives Claude no way to read outside this folder while it writes, so it is started here: it reads D:\CQ GPT, writes only here.
+        $read = 'Read(//' + $root.Substring(0, 1).ToLower() + $root.Substring(2).Replace('\', '/') + '/**)'
+        $mode = if ($Write) { '--permission-mode', 'acceptEdits', '--disallowedTools', 'WebFetch', 'WebSearch' } else { '--disallowedTools', 'Edit', 'Write', 'NotebookEdit', 'WebFetch', 'WebSearch' }
+        $answer = ($text | & (Get-ClaudeExe) -p --output-format json --setting-sources user --strict-mcp-config --allowedTools $read @mode 2>$errors | Out-String).Trim(); $code = $LASTEXITCODE
+        try { $json = $answer | ConvertFrom-Json; $answer = "$($json.result)".Trim(); $ok = $code -eq 0 -and -not $json.is_error } catch { }
+    }
+    $why = "exit $code " + $(if (Test-Path -LiteralPath $errors) { [IO.File]::ReadAllText($errors) })
+    $out = -not $ok -and "$why $answer" -match $usedUp
+    if ($out) { $five = (Get-Usage | Where-Object { $_.Agent -eq $agent }).FiveReset; $stopped[$agent] = if ($five) { $five } else { (Get-Date).AddHours(1) } }
+    [pscustomobject]@{ Text = $answer; Ok = $ok -and $answer; Out = $out; Why = $why.Trim() }
+}
+function Get-LastLine([string]$text) { $lines = @($text -split "`r?`n" | Where-Object { $_.Trim() }); if ($lines) { $lines[-1].Trim().Trim('*', '`', ' ') } }
+function Test-Unit {
+    if (Get-Process -Name 'ClassicEvolution.IntegratedLauncher', 'Albetros.Game', 'Albetros.Login' -ErrorAction SilentlyContinue) { Say 'The launcher or the server runs. The build waits until the owner closes them.' }
+    while (Get-Process -Name 'ClassicEvolution.IntegratedLauncher', 'Albetros.Game', 'Albetros.Login' -ErrorAction SilentlyContinue) { Wait-Until (Get-Date).AddSeconds(30) }
+    $out = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts\Build-ClassicEvolutionBaseline.ps1 2>&1 | Out-String -Width 400
+    if ($LASTEXITCODE -or $out -notmatch 'BUILD_EXIT=0' -or $out -notmatch 'BUILD_OUTPUT_MATCHES_GENERATED_PINS=PASS') { return "The build failed:`n" + (($out -split "`r?`n" | Select-Object -Last 25) -join "`n") }
+    $tests = @{ 'Gate2-PinAssertions.ps1' = 'PIN_ASSERTIONS=(\d+)/\1 '; 'Test-NativeItems.ps1' = 'NATIVE_ITEMS=(\d+)/\1 PASS' }
+    foreach ($test in $tests.Keys) {
+        $out = & $ps32 -NoProfile -ExecutionPolicy Bypass -File "scripts\$test" 2>&1 | Out-String -Width 300
+        if ($LASTEXITCODE -or $out -notmatch $tests[$test]) { return "$test failed:`n" + (($out -split "`r?`n" | Where-Object { $_ -match 'FAIL|Exception|throw' } | Select-Object -First 25) -join "`n") }
+    }
+}
+# The change as text, new files included, for an agent that may not run git.
+function Save-Diff {
+    $file = Join-Path $state 'relay.diff'; $null = & git.exe -C $repo -c core.safecrlf=false add --all --intent-to-add
+    [IO.File]::WriteAllText($file, ((& git.exe -C $repo diff) -join "`n"), (New-Object Text.UTF8Encoding $false)); $null = & git.exe -C $repo reset --quiet; $file
+}
+$rules = @"
+Read AGENTS.md in this folder first; its rules hold. You are the writer. scripts\Relay.ps1 is the driver: it holds the lock, builds, tests, lets the other agent check your work and saves it.
+So change files only inside this folder. Do not run Work.ps1, a build, or a git command that changes something, and ask no other agent. To find a file, search the text file .worker-state\index.tsv; its paths start at $root.
+Guess no packets, offsets or formulas. Remove or switch off nothing to pass a check.
+Where possible add a check for the change to scripts\Test-NativeItems.ps1 (Windows PowerShell 5.1, before its last line). Bring the line of the unit in docs\STATUS.md up to date (at most 61 lines in that file).
+The last line of your answer is exactly one of these: DONE: <one English sentence, what a player gets> or NOTHING: <the unit, and why it cannot be done now>
+"@
+$skipped = @(); $go = $true; $driver = $null
+for ($n = 1; $n -le $Units -and $go; $n++) {
+    $writer = Get-Writer $(if ($n -eq 1 -and $First) { $First } else { Get-LastWriter $repo })
+    if (-not $writer) { Say 'Both are used up. Stopped.'; break }
+    if (& git.exe -C $repo status --porcelain) { Say 'Somebody left unfinished changes. Finish or undo them first (Work.ps1 status).'; break }
+    $what = if ($Unit) { $Unit } else { 'Take the first unit of the QUEUE in docs\STATUS.md that is OPEN and needs neither the owner nor a play-test. Do one small finished part of it.' }
+    if ($skipped) { $what += ' Not these, they were tried just now: ' + ($skipped -join ' | ') }
+    $answer = Invoke-Work begin -Agent $writer -Text $(if ($Unit) { $Unit } else { 'Relay: the next unit of the QUEUE' })
+    if ($answer -notmatch '(?m)^STARTED') { Say $answer; break }
+    $driver = $writer; $refused = $false
+    $ask = "$rules`n`nThe work: $what"; $done = 'one part of a unit'; $saved = $false; $end = 'no agreement after all rounds'; $changes = 0
+    for ($round = 1; $round -le $Rounds; $round++) {
+        Say "round $round, $writer writes"; $answer = Ask $writer $ask -Write
+        if ($answer.Out -and $changes++ -lt 6) {
+            Say "$writer is used up in the middle."; $next = Get-Writer (Get-Other $writer)
+            if (-not $next) { Say 'Both are used up. The change stays in the folder; go on later with begin -TakeOver.'; exit 2 }
+            if ($next -ne $writer) { $ask += "`n`nAnother agent began this and had to stop in the middle. Its changes are in this folder (git diff). Go on from there." }
+            $writer = $next; $round--; continue
+        }
+        if (-not $answer.Ok) { $end = "No answer from $writer`: $($answer.Why)"; $go = $false; break }
+        $last = Get-LastLine $answer.Text
+        if ($last -match '^NOTHING:\s*(.+)') { $end = $last; break }
+        Say "$writer`: $last"
+        if ($last -notmatch '^DONE:\s*(.+)') { $end = 'The answer had no DONE line.'; $ask = "$rules`n`nThe work: $what`n`nYour last answer did not end with DONE or NOTHING. What is done so far is in this folder (git diff). Finish it and end as asked."; continue }
+        $done = $Matches[1]
+        $bad = Test-Unit
+        if ($bad) { $end = ($bad -split "`n")[0]; Say $bad; $ask = "$rules`n`nThe work: $what`n`nThe change is in this folder (git diff). It did not pass:`n$bad`n`nFind the cause and put it right."; continue }
+        $reviewer = Get-Other $writer; $review = 'pending'
+        while ($true) {
+            $usage = @(Get-Room | Where-Object { $_.Agent -eq $reviewer }); $room = $usage[0].Known -and $usage[0].Five -lt $empty -and $usage[0].Week -lt $empty
+            $at = Get-NextReset $usage; if ($room -or -not $refused -or $NoWait -or -not $at) { break }
+            Say "$reviewer refused the last version and has to check this one. Waiting until $at."; Wait-Until $at.AddMinutes(1)
+        }
+        if ($room) {
+            $check = Ask $reviewer "Read AGENTS.md in $repo first. Read only, change nothing. Short answer; the last line must be exactly APPROVE or REJECT.`nCheck the change of the other agent. It is in $(Save-Diff); the files are in $repo. The work was: $what`nThe writer says: $done`nBuild and tests passed. Compare with the original source as AGENTS.md says. Name everything at once. Reject only for something that a player can really meet and that does real harm, or that breaks a rule of AGENTS.md."
+            if ($check.Ok -and (Get-LastLine $check.Text) -ceq 'APPROVE') { $review = $reviewer }
+            elseif ($check.Ok) { $refused = $true; $end = "$reviewer refused it"; Say "$reviewer`: $($check.Text)"; $ask = "$rules`n`nThe work: $what`n`nThe change is in this folder (git diff). The other agent refused it:`n$($check.Text)`n`nPut it right, or say with file and line why a point is wrong."; continue }
+        }
+        if ($refused -and $review -eq 'pending') { $end = "$reviewer refused the version before and could not check this one"; break }
+        Say "Checked by: $review"; $answer = Invoke-Work finish -Agent $driver -Text $done -Writer $writer -Review $review; Say $answer
+        $saved = $answer -match '(?m)^(SAVED|RELEASED)'; if (-not $saved) { $end = 'finish stopped'; $go = $false }
+        break
+    }
+    if (-not $saved) {
+        Say $end; $skipped += $end.Substring(0, [Math]::Min(150, $end.Length))
+        if (& git.exe -C $repo status --porcelain) { Say (Invoke-Work undo -Agent $driver -Text "Relay: $end") }
+        Say (Invoke-Work finish -Agent $driver -Text 'nothing')
+    }
+    $driver = $null
+    if ($Unit) { break }
+}
+Say 'END'

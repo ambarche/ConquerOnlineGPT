@@ -20,6 +20,11 @@ Run as: powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts\Work.ps1
 - Build inputs outside this folder: the build reads D:\CQ GPT\Albetros-Validation\SessionIntegration-20261209\LauncherCandidate\CP03\Launcher.rsp, CP03\T68-GuildAttr-20261221\Game.rsp, CP03\Build-v4\Login.rsp, the files they list and CP03\Runtime-v3. Never move, rename, clean up or edit anything under LauncherCandidate\CP03, even where SOURCE_MAP calls it an old launcher.
 - After any pause, run status before the next edit. begin hands a lock idle for 60 minutes to the next agent without -TakeOver, so if another agent holds it now, stop editing and ask it through Frenemy.
 - A change already saved with finish has no undo. Fix it forward as a new unit, or ask the owner; never use git yourself. README.md and other notes are history: AGENTS.md wins.
+## Who writes when (the owner's rule of 2026-12-23)
+- Not everything on one agent. Before each unit run powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts\Quota.ps1. It costs nothing, shows how much of their 5 hours and their week Codex and Claude have used, and names the NEXT WRITER. The other one reviews.
+- One agent writes until 85% of its 5 hours, then the other one. When both are there, the one whose 5 hours end first uses up its rest, then the other. An agent with a used up week is left out.
+- You are not the NEXT WRITER: let that one write through Frenemy and review it yourself, or finish, write the resume point in STATUS, and tell the owner to say "continue" in the other window.
+- Without any window: Relay.cmd (scripts\Relay.ps1) does all this by itself, with lock, build, tests, review and upload, and waits when both are used up. Its writer works directly in this folder; nobody else begins a unit meanwhile.
 ## Finding things
 - Never scan or list D:\CQ GPT: it has 811,000 files. Use Work.ps1 find -Text "<part of a name or path>", then read only the files you need. Work.ps1 index refreshes the list in seconds.
 - Before calling anything missing or unproven, look in docs/SOURCE_MAP.md and use find.
