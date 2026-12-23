@@ -188,13 +188,26 @@ namespace Albetros.Game
             }
         }
 
+        // Shortest time between two jumps and between two steps. As in the original, Cyclone, Oblivion and the second after
+        // Cyclone have no limit of their own; the client was seen to jump every 311 ms and to step every 100 ms then.
+        internal static bool FastMoves(bool cyclone, bool oblivion, uint now, uint cycloneEnded)
+        {
+            return cyclone || oblivion || cycloneEnded != 0 && unchecked(now - cycloneEnded) < 1000;
+        }
+        internal static uint JumpPause(bool fast) { return fast ? 200u : 400u; }
+        internal static uint StepPause(bool fast) { return fast ? 60u : 150u; }
+        private bool FastNow(uint now)
+        {
+            return FastMoves(user.ContainsFlag1(Effect1.Cyclone), user.ContainsFlag2(Effect2.Oblivion), now, user.CycloneEnded);
+        }
+
         internal static bool NativeJumpAllowed(int x, int y, int originX, int originY, int targetX, int targetY,
-            bool seen, uint now, uint last, uint clientNow, uint clientLast)
+            bool seen, uint now, uint last, uint clientNow, uint clientLast, uint pause = 400)
         {
             int distance = Math.Max(Math.Abs(targetX - x), Math.Abs(targetY - y));
             return originX == x && originY == y && distance > 0 && distance < 18 &&
-                (!seen || (unchecked(now - last) >= 400 &&
-                    unchecked(clientNow - clientLast) >= 400 && unchecked(clientNow - clientLast) < 0x80000000u));
+                (!seen || (unchecked(now - last) >= pause &&
+                    unchecked(clientNow - clientLast) >= pause && unchecked(clientNow - clientLast) < 0x80000000u));
         }
 
         private int nativeReviveTraceCount;
@@ -231,11 +244,11 @@ namespace Albetros.Game
             { CorrectNativePosition("jump_rejected_shape"); return; }
             user.TraceNativeMovement("jump_received", jump.Data1Low, jump.Data1High);
             user.TraceNativeMovement("jump_origin", jump.Data3Low, jump.Data3High);
-            uint now = Native.timeGetTime();
+            uint now = Native.timeGetTime(); bool fast = FastNow(now);
             if (user.ContainsFlag1(Effect1.Riding) ||
                 !NativeJumpAllowed(user.X, user.Y, jump.Data3Low, jump.Data3High, jump.Data1Low, jump.Data1High,
-                    nativeJumpSeen, now, user.LastServerJump, jump.Timestamp, user.LastClientJump) ||
-                (user.LastWalk != 0 && unchecked(now - user.LastWalk) < 150))
+                    nativeJumpSeen, now, user.LastServerJump, jump.Timestamp, user.LastClientJump, JumpPause(fast)) ||
+                (user.LastWalk != 0 && unchecked(now - user.LastWalk) < StepPause(fast)))
             { CorrectNativePosition("jump_rejected_state", jump.Data1Low, jump.Data1High); return; }
             DMapLoader.DMap map;
             if (!Kernel.DmapHandler.Maps.TryGetValue((int)user.MapID, out map) || map == null ||
@@ -3161,7 +3174,8 @@ namespace Albetros.Game
                                     if (!NativeRegistered() || !user.FinishedLogin || user.Map == null || !user.NativeMovementStateAllowed() ||
                                         !WalkPacket.TryDecodeNativeWalk(packet, user.UID, out receive)) { TraceNativeWalkShape(packet); CorrectNativePosition("walk_rejected_shape"); return; }
                                     if (!Player.NativeWalkModeAllowed(user.Alive, receive.Mode)) { CorrectNativePosition("walk_rejected_mode"); return; }
-                                    if (unchecked(Native.timeGetTime() - user.LastWalk) < 150) { CorrectNativePosition("walk_rejected_timing"); return; }
+                                    uint stepTime = Native.timeGetTime();
+                                    if (unchecked(stepTime - user.LastWalk) < StepPause(FastNow(stepTime))) { CorrectNativePosition("walk_rejected_timing"); return; }
                                 }
                                 else receive = ptr;
                                 if (user.StatusSet.ContainsKey(StatusType.ReviveProtection))

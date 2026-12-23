@@ -552,5 +552,13 @@ Check 'the poker room can be entered and left' ((Goes 6297 1) -eq '1858 56 64' -
 $quest = $rules.GetMethod('NativeQuestMenu', $all)
 Check 'the LoveStone leads up to the proposal' ($quest.Invoke($null, [object[]]@([uint32]390, [uint32]2)) -and -not $quest.Invoke($null, [object[]]@([uint32]390, [uint32]3)) -and -not $quest.Invoke($null, [object[]]@([uint32]31, [uint32]1)))
 
+# Cyclone and Oblivion make a player faster than the ordinary limits for jumps and steps.
+$jumps = $handler.GetMethod('NativeJumpAllowed', $all); $pause = $handler.GetMethod('JumpPause', $all); $steps = $handler.GetMethod('StepPause', $all); $quick = $handler.GetMethod('FastMoves', $all)
+function Jumps-After([uint32]$ms, [bool]$fast) { [bool]$jumps.Invoke($null, [object[]]@(100, 100, 100, 100, 110, 105, $true, [uint32](50000 + $ms), [uint32]50000, [uint32](90000 + $ms), [uint32]90000, [uint32]$pause.Invoke($null, [object[]]@($fast)))) }
+Check 'with Cyclone the player is not thrown back' ((Jumps-After 311 $true) -and -not (Jumps-After 311 $false) -and (Jumps-After 420 $false) -and -not (Jumps-After 150 $true) -and
+    $steps.Invoke($null, [object[]]@($true)) -le 100 -and $steps.Invoke($null, [object[]]@($false)) -eq 150)
+Check 'and not in the second after it' ($quick.Invoke($null, [object[]]@($false, $false, [uint32]9000, [uint32]8500)) -and -not $quick.Invoke($null, [object[]]@($false, $false, [uint32]9000, [uint32]7000)) -and
+    -not $quick.Invoke($null, [object[]]@($false, $false, [uint32]500, [uint32]0)) -and $quick.Invoke($null, [object[]]@($true, $false, [uint32]9000, [uint32]0)) -and $quick.Invoke($null, [object[]]@($false, $true, [uint32]9000, [uint32]0)))
+
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"
