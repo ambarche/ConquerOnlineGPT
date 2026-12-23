@@ -1,7 +1,8 @@
 <#
 The agents work one after the other without a window: Codex through Frenemy, and Claude Code. This script is the driver. It holds the lock,
 chooses the writer by Quota.ps1, builds, tests, lets the other agent check, and saves with Work.ps1. The agents only change files here.
-  Relay.cmd                       five units from the QUEUE; waits when both are used up
+  Relay.cmd                       five units; waits when both are used up. First the lines of .worker-state\units.txt, one unit each
+                                  (a saved unit leaves the list, an unsolved one goes to its end; more can be added while it runs), then the QUEUE
   Relay.ps1 -Units 1 -Unit "..."  one unit with this text
   Relay.ps1 -First codex          who writes the first one
 It can be closed at any time. Then: Work.ps1 status, and begin -TakeOver to go on with what is there, or undo.
@@ -11,6 +12,7 @@ param([int]$Units = 5, [string]$Unit, [ValidateSet('codex', 'claude')][string]$F
 $repo = Split-Path -Parent $PSScriptRoot; $root = Split-Path -Parent $repo; $state = Join-Path $repo '.worker-state'
 $tools = Join-Path $env:USERPROFILE '.local\share\frenemy\2.0.0\tools'; $ps32 = Join-Path $env:WINDIR 'SysWOW64\WindowsPowerShell\v1.0\powershell.exe'
 $usedUp = 'usage limit|session limit|weekly limit|hit your limit|limit reached'
+$list = Join-Path $state 'units.txt'
 $stopped = @{} # agents that stopped with a used up limit, and until when
 [Console]::OutputEncoding = New-Object Text.UTF8Encoding $false; $OutputEncoding = New-Object Text.UTF8Encoding $false
 New-Item -ItemType Directory -Force -Path $state | Out-Null
@@ -90,9 +92,11 @@ for ($n = 1; $n -le $Units -and $go; $n++) {
     $writer = Get-Writer $(if ($n -eq 1 -and $First) { $First } else { Get-LastWriter $repo })
     if (-not $writer) { Say 'Both are used up. Stopped.'; break }
     if (& git.exe -C $repo status --porcelain) { Say 'Somebody left unfinished changes. Finish or undo them first (Work.ps1 status).'; break }
-    $what = if ($Unit) { $Unit } else { 'Take the first unit of the QUEUE in docs\STATUS.md that is OPEN and needs neither the owner nor a play-test. Do one small finished part of it.' }
+    $planned = if (-not $Unit -and (Test-Path -LiteralPath $list)) { Get-Content -LiteralPath $list | Where-Object { $_.Trim() } | Select-Object -First 1 }
+    $name = if ($Unit) { $Unit } elseif ($planned) { $planned } else { 'Relay: the next unit of the QUEUE' }
+    $what = if ($Unit -or $planned) { $name } else { 'Take the first unit of the QUEUE in docs\STATUS.md that is OPEN and needs neither the owner nor a play-test. Do one finished part of it that a player notices: something that does not work now and works after it. More checks for what already works are not a unit; then take the next one.' }
     if ($skipped) { $what += ' Not these, they were tried just now: ' + ($skipped -join ' | ') }
-    $answer = Invoke-Work begin -Agent $writer -Text $(if ($Unit) { $Unit } else { 'Relay: the next unit of the QUEUE' })
+    $answer = Invoke-Work begin -Agent $writer -Text $name
     if ($answer -notmatch '(?m)^STARTED') { Say $answer; break }
     $driver = $writer; $refused = $false
     $ask = "$rules`n`nThe work: $what"; $done = 'one part of a unit'; $saved = $false; $end = 'no agreement after all rounds'; $changes = 0
@@ -123,9 +127,9 @@ for ($n = 1; $n -le $Units -and $go; $n++) {
             if ($check.Ok -and (Get-LastLine $check.Text) -ceq 'APPROVE') { $review = $reviewer }
             elseif ($check.Ok) { $refused = $true; $end = "$reviewer refused it"; Say "$reviewer`: $($check.Text)"; $ask = "$rules`n`nThe work: $what`n`nThe change is in this folder (git diff). The other agent refused it:`n$($check.Text)`n`nPut it right, or say with file and line why a point is wrong."; continue }
         }
-        if ($refused -and $review -eq 'pending') { $end = "$reviewer refused the version before and could not check this one"; break }
+        if ($refused -and $review -eq 'pending') { $end = "$reviewer refused the version before and could not check this one"; $go = $false; break }
         Say "Checked by: $review"; $answer = Invoke-Work finish -Agent $driver -Text $done -Writer $writer -Review $review; Say $answer
-        $saved = $answer -match '(?m)^(SAVED|RELEASED)'; if (-not $saved) { $end = 'finish stopped'; $go = $false }
+        $saved = $answer -match '(?m)^SAVED'; if (-not $saved) { $end = 'Nothing was saved.'; $go = $answer -match '(?m)^RELEASED' }
         break
     }
     if (-not $saved) {
@@ -134,6 +138,12 @@ for ($n = 1; $n -le $Units -and $go; $n++) {
         Say (Invoke-Work finish -Agent $driver -Text 'nothing')
     }
     $driver = $null
+    if ($planned -and $go) {
+        [string[]]$lines = @(Get-Content -LiteralPath $list | Where-Object { $_.Trim() }); $at = [Array]::IndexOf($lines, [string]$planned)
+        $rest = [string[]]@($lines | Select-Object -First ([Math]::Max(0, $at))) + [string[]]@($lines | Select-Object -Skip ($at + 1))
+        if (-not $saved) { $rest += [string]$planned } # not solved: it comes back after the others
+        if ($at -ge 0) { [IO.File]::WriteAllLines($list, [string[]]$rest) }
+    }
     if ($Unit) { break }
 }
 Say 'END'
