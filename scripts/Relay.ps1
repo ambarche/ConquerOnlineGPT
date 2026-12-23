@@ -48,8 +48,9 @@ function Ask([string]$agent, [string]$text, [switch]$Write) {
     } else {
         # Frenemy gives Claude no way to read outside this folder while it writes, so it is started here: it reads D:\CQ GPT, writes only here.
         $read = 'Read(//' + $root.Substring(0, 1).ToLower() + $root.Substring(2).Replace('\', '/') + '/**)'
-        $mode = if ($Write) { '--permission-mode', 'acceptEdits', '--disallowedTools', 'WebFetch', 'WebSearch' } else { '--disallowedTools', 'Edit', 'Write', 'NotebookEdit', 'WebFetch', 'WebSearch' }
-        $answer = ($text | & (Get-ClaudeExe) -p --output-format json --setting-sources user --strict-mcp-config --allowedTools $read @mode 2>$errors | Out-String).Trim(); $code = $LASTEXITCODE
+        # Without plugins, skills and hooks and with these tools only, each request starts at 12,000 tokens instead of 30,000.
+        $mode = if ($Write) { '--tools', 'Read,Edit,Write,Grep,Glob,Bash,PowerShell', '--permission-mode', 'acceptEdits' } else { '--tools', 'Read,Grep,Glob' }
+        $answer = ($text | & (Get-ClaudeExe) -p --output-format json --safe-mode --strict-mcp-config --allowedTools $read @mode 2>$errors | Out-String).Trim(); $code = $LASTEXITCODE
         try { $json = $answer | ConvertFrom-Json; $answer = "$($json.result)".Trim(); $ok = $code -eq 0 -and -not $json.is_error } catch { }
     }
     $why = "exit $code " + $(if (Test-Path -LiteralPath $errors) { [IO.File]::ReadAllText($errors) })
@@ -69,16 +70,19 @@ function Test-Unit {
         if ($LASTEXITCODE -or $out -notmatch $tests[$test]) { return "$test failed:`n" + (($out -split "`r?`n" | Where-Object { $_ -match 'FAIL|Exception|throw' } | Select-Object -First 25) -join "`n") }
     }
 }
-# The change as text, new files included, for an agent that may not run git.
+# The change as text, new files included, for an agent that may not run git. Without the generated list of hashes.
 function Save-Diff {
     $file = Join-Path $state 'relay.diff'; $null = & git.exe -C $repo -c core.safecrlf=false add --all --intent-to-add
-    [IO.File]::WriteAllText($file, ((& git.exe -C $repo diff) -join "`n"), (New-Object Text.UTF8Encoding $false)); $null = & git.exe -C $repo reset --quiet; $file
+    [IO.File]::WriteAllText($file, ((& git.exe -C $repo diff -- . ':(exclude)docs/inventory/cp03-native-cumulative-source-manifest-*.json') -join "`n"), (New-Object Text.UTF8Encoding $false)); $null = & git.exe -C $repo reset --quiet; $file
 }
+$thrift = 'Save tokens: search first, then read only the lines you need. Never read a big source file, docs\inventory or scripts\Test-NativeItems.ps1 (126 KB) as a whole; of the tests its last 60 lines and a search for the helper you need are enough. Ask for several things in one step. No long texts in between, no summary at the end.'
 $rules = @"
 Read AGENTS.md in this folder first; its rules hold. You are the writer. scripts\Relay.ps1 is the driver: it holds the lock, builds, tests, lets the other agent check your work and saves it.
 So change files only inside this folder. Do not run Work.ps1, a build, or a git command that changes something, and ask no other agent. To find a file, search the text file .worker-state\index.tsv; its paths start at $root.
+$thrift
+In the same unit update the line in docs\STATUS.md (at most 61 lines in that file), docs\INTEGRATION_BACKLOG.md and docs\inventory\COVERAGE.csv, each in one short line; the other agent refuses a change without them.
 Guess no packets, offsets or formulas. Remove or switch off nothing to pass a check.
-Where possible add a check for the change to scripts\Test-NativeItems.ps1 (Windows PowerShell 5.1, before its last line). Bring the line of the unit in docs\STATUS.md up to date (at most 61 lines in that file).
+Where possible add a check for the change to scripts\Test-NativeItems.ps1 (Windows PowerShell 5.1, before its last line).
 The last line of your answer is exactly one of these: DONE: <one English sentence, what a player gets> or NOTHING: <the unit, and why it cannot be done now>
 "@
 $skipped = @(); $go = $true; $driver = $null
@@ -115,7 +119,7 @@ for ($n = 1; $n -le $Units -and $go; $n++) {
             Say "$reviewer refused the last version and has to check this one. Waiting until $at."; Wait-Until $at.AddMinutes(1)
         }
         if ($room) {
-            $check = Ask $reviewer "Read AGENTS.md in $repo first. Read only, change nothing. Short answer; the last line must be exactly APPROVE or REJECT.`nCheck the change of the other agent. It is in $(Save-Diff); the files are in $repo. The work was: $what`nThe writer says: $done`nBuild and tests passed. Compare with the original source as AGENTS.md says. Name everything at once. Reject only for something that a player can really meet and that does real harm, or that breaks a rule of AGENTS.md."
+            $check = Ask $reviewer "Read only, change nothing. Short answer; the last line must be exactly APPROVE or REJECT.`nCheck the change of the other agent. The whole change is in $(Save-Diff); the files are in $repo. The work was: $what`nThe writer says: $done`nBuild and all tests passed, do not repeat them. $thrift`nCompare what it touches with the original source in $root\Albetros-Validation\Build-Original; for things the original does not have, with what the change names as its source. The rules: original behavior wins; no guessed packets, offsets or formulas (uncertain ones are marked UNVERIFIED); nothing is removed, stubbed or switched off for the NewGeneration client; money and items change in one transaction; no credentials or game files in the repo; docs\STATUS.md, docs\INTEGRATION_BACKLOG.md and docs\inventory\COVERAGE.csv have a line about it. Name everything at once. Reject only for something that a player can really meet and that does real harm, or that breaks one of these rules."
             if ($check.Ok -and (Get-LastLine $check.Text) -ceq 'APPROVE') { $review = $reviewer }
             elseif ($check.Ok) { $refused = $true; $end = "$reviewer refused it"; Say "$reviewer`: $($check.Text)"; $ask = "$rules`n`nThe work: $what`n`nThe change is in this folder (git diff). The other agent refused it:`n$($check.Text)`n`nPut it right, or say with file and line why a point is wrong."; continue }
         }
