@@ -32,6 +32,16 @@ partial class Program
             OwnedPorts(pair.Game,5816) && OwnedPorts(pair.Login,9959,9960);
     }
 
+    // Only for the window, and only while no worker starts or stops the servers.
+    internal static string ServerState(string role)
+    {
+        var pair=integratedPair;
+        if(pair==null) return HasIntegratedChildren?"not stopped yet, see the log":"stopped";
+        var server=role=="Game"?pair.Game:pair.Login;
+        if(server.HasExited) return "stopped by itself, see the log";
+        return (role=="Game"?OwnedPorts(server,5816):OwnedPorts(server,9959,9960))?"running":"does not answer";
+    }
+
     internal static void RequireIntegratedReady()
     {
         if(!IntegratedReady()) throw new InvalidOperationException("Start the owned Albetros server pair before Play.");
@@ -87,8 +97,8 @@ partial class Program
                     throw new InvalidOperationException("Windows did not give "+address+" to this PC. Press Start Server again and answer Yes.");
             }
         }
-        for(int i=0;i<20 && !Launcher.IsAddressOfThisPc(address);i++) Thread.Sleep(250);
-        if(!Launcher.IsAddressOfThisPc(address))
+        for(int i=0;i<20 && !PrivateEndpoint.IsAddressOfThisPc(address);i++) Thread.Sleep(250);
+        if(!PrivateEndpoint.IsAddressOfThisPc(address))
             throw new InvalidOperationException("Windows did not give "+address+" to this PC. Press Start Server again and answer Yes.");
         Log("CLIENT_ADDRESS_ON");
     }
@@ -116,6 +126,7 @@ partial class Program
     }
 }
 
+#if !SERVER_PROGRAM
 internal static partial class Launcher
 {
     // All lifecycle operations are serialized by the GUI. During a worker
@@ -179,24 +190,9 @@ internal static partial class Launcher
         {
             if(busy||Program.HasIntegratedChildren||renewed()) return;
             string password,realm,challenge;
-            // The client's server list holds this test server as Champions_EU (group 10, first entry).
-            realm="Champions_EU"; challenge="520";
-            try
-            {
-                if(storedPasswordRefused) throw new InvalidOperationException();
-                password=ReadCp03Credential();
-            }
-            catch(Exception error)
-            {
-                // No usable stored password: ask for it, as before.
-                try { Log("STORED_CREDENTIAL_UNAVAILABLE "+error.GetType().Name); } catch { }
-                if(!ReadIntegratedSettings(form,out password,out realm,out challenge)) return;
-            }
+            if(!Program.ReadSettings(form,storedPasswordRefused,out password,out realm,out challenge)) return;
             string address=OriginalClientPin.EndpointAddress;
-            bool giveAddress=!IsAddressOfThisPc(address) && MessageBox.Show(form,
-                "The game client connects only to "+address+".\n\nGive this address to this PC until the next restart? "+
-                "Windows will ask for administrator rights. Without it the servers start, but Play stays off.",
-                form.Text,MessageBoxButtons.YesNo,MessageBoxIcon.Question)==DialogResult.Yes;
+            bool giveAddress=Program.AskForClientAddress(form,address);
             busy=true; form.Enabled=false; play.Enabled=false;
             status.Text="Checking the private realm and starting servers...";
             try
@@ -210,17 +206,7 @@ internal static partial class Launcher
             catch(Exception error)
             {
                 play.Enabled=false;
-                // Of a database error only the number is shown.
-                int database=0;
-                for(Exception inner=error;inner!=null;inner=inner.InnerException)
-                {
-                    var mysql=inner as MySql.Data.MySqlClient.MySqlException;
-                    if(mysql!=null && mysql.Number!=0) database=mysql.Number;
-                }
-                storedPasswordRefused=database==1045;
-                string reason=storedPasswordRefused?"MySQL refused the password. Press Start Server and type it.":
-                    error is MySql.Data.MySqlClient.MySqlException?"MySQL error "+database:
-                    error is InvalidOperationException?error.Message.Replace(password,"[redacted]"):error.GetType().Name;
+                string reason=Program.FailureReason(error,password,out storedPasswordRefused);
                 status.Text="Server start failed: "+reason;
                 try { Log("INTEGRATED_START_FAIL "+reason); } catch { }
             }
@@ -264,6 +250,53 @@ internal static partial class Launcher
         };
         timer.Start();
         refreshControls();
+    }
+}
+#endif
+
+// What both windows ask and say around a start.
+partial class Program
+{
+    // The stored password, or the question for it when there is none or MySQL refused it.
+    internal static bool ReadSettings(IWin32Window owner,bool storedPasswordRefused,out string password,out string realm,out string challenge)
+    {
+        // The client's server list holds this test server as Champions_EU (group 10, first entry).
+        realm="Champions_EU"; challenge="520";
+        try
+        {
+            if(storedPasswordRefused) throw new InvalidOperationException();
+            password=ReadCp03Credential();
+            return true;
+        }
+        catch(Exception error)
+        {
+            try { Log("STORED_CREDENTIAL_UNAVAILABLE "+error.GetType().Name); } catch { }
+            return ReadIntegratedSettings(owner,out password,out realm,out challenge);
+        }
+    }
+
+    // True: the address is missing on this PC and the owner said yes.
+    internal static bool AskForClientAddress(Form owner,string address)
+    {
+        return !PrivateEndpoint.IsAddressOfThisPc(address) && MessageBox.Show(owner,
+            "The game client connects only to "+address+".\n\nGive this address to this PC until the next restart? "+
+            "Windows will ask for administrator rights. Without it the servers start, but nobody can play.",
+            owner.Text,MessageBoxButtons.YesNo,MessageBoxIcon.Question)==DialogResult.Yes;
+    }
+
+    // Of a database error only the number is shown.
+    internal static string FailureReason(Exception error,string password,out bool passwordRefused)
+    {
+        int database=0;
+        for(Exception inner=error;inner!=null;inner=inner.InnerException)
+        {
+            var mysql=inner as MySql.Data.MySqlClient.MySqlException;
+            if(mysql!=null && mysql.Number!=0) database=mysql.Number;
+        }
+        passwordRefused=database==1045;
+        return passwordRefused?"MySQL refused the password. Press Start Server and type it.":
+            error is MySql.Data.MySqlClient.MySqlException?"MySQL error "+database:
+            error is InvalidOperationException?error.Message.Replace(password,"[redacted]"):error.GetType().Name;
     }
 
     // Stored by the owner with tools\Initialize-Cp03Local.ps1; only his own Windows account can open it.

@@ -11,6 +11,18 @@ internal static class PrivateEndpoint
         return Resolve(Environment.GetEnvironmentVariable("ALBETROS_PRIVATE_BIND_IP"));
     }
 
+    // Windows lets a socket bind only to an address of this PC. Nothing is sent.
+    internal static bool IsAddressOfThisPc(string address)
+    {
+        try
+        {
+            using (var probe = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp))
+                probe.Bind(new IPEndPoint(IPAddress.Parse(address), 0));
+            return true;
+        }
+        catch (SocketException) { return false; }
+    }
+
     internal static string Resolve(string requested)
     {
         if (String.IsNullOrEmpty(requested)) return "127.0.0.1";

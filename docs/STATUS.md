@@ -11,6 +11,7 @@
 10. F17 [UNVERIFIED] Refined and artifact drops retain effects through pickup and recovery. Instance drops use DynamicID and expire after restart. Relay checks pending.
 11. L12 [OPEN] Repair in the launcher: put a damaged client file back from the owner's rar, checked by the manifest. OriginalRepair.cs is written but switched off.
 12. L13 [OPEN] Launcher beside the game with a shortcut (NewGenerationInstallation.cs is written but switched off), then a package built from src, not from the old v4 launcher (tools\ClassicEvolution.Launcher).
+13. S1 to S6 [OPEN, by the owner] Two programs (docs\DECISION.md). S1 [UNVERIFIED, Relay checks pending]: build\ClassicEvolution.Native\ClassicEvolution.Server.exe starts, stops and restarts Login and Game, with state, address and log. The old launcher works as before until S2. Left: S2 to S6.
 # Code ready, waiting for the check in the game (L5)
 - F01: use, equip and unequip work with the original rules through the 1009 layout in docs/inventory/client5987-packets.md. Drop moves to F04. scripts\Test-NativeItems.ps1 9/9; Codex reviewed.
 - F02: buy, sell and repair (1009). The mall 2888 opens anywhere, as in the original; every other shop needs its NPC. An item with price 0 is not sold: SpeedArrow cost 0 CP in the mall and NPCs buy it for silver. Codex reviewed.

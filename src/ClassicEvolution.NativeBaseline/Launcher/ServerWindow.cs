@@ -1,0 +1,171 @@
+using System;
+using System.Diagnostics;
+using System.Drawing;
+using System.IO;
+using System.Text;
+using System.Threading.Tasks;
+using System.Windows.Forms;
+
+// The window of ClassicEvolution.Server.exe, for the owner alone. It starts, stops and restarts Login and Game with
+// the shared code in Program. The game client and Play are not part of this program (scripts\Build-ClassicEvolutionBaseline.py).
+internal static class ServerWindow
+{
+    [STAThread] static int Main(string[] args)
+    {
+        if(args.Length!=0) return 1;
+        Application.EnableVisualStyles();
+        Application.SetCompatibleTextRenderingDefault(false);
+        FileStream guard;
+        try { guard=new FileStream(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"server.lock"),FileMode.OpenOrCreate,FileAccess.ReadWrite,FileShare.None); }
+        catch(IOException)
+        {
+            MessageBox.Show("The server program is already open.","Classic Evolution Server",MessageBoxButtons.OK,MessageBoxIcon.Information);
+            return 1;
+        }
+        using(guard) using(var form=Create()) Application.Run(form);
+        return 0;
+    }
+
+    internal static Form Create()
+    {
+        var form=new Form { Text="Classic Evolution Server",ClientSize=new Size(640,500),FormBorderStyle=FormBorderStyle.FixedDialog,
+            MaximizeBox=false,StartPosition=FormStartPosition.CenterScreen };
+        var heading=new Label { Text="CLASSIC EVOLUTION SERVER",Font=new Font("Segoe UI",15,FontStyle.Bold),AutoSize=true,Location=new Point(22,18) };
+        var status=new Label { Text="Press Start Server.",Location=new Point(24,56),Size=new Size(592,40) };
+        var game=new Label { Location=new Point(24,102),Size=new Size(592,20) };
+        var login=new Label { Location=new Point(24,124),Size=new Size(592,20) };
+        var address=new Label { Location=new Point(24,146),Size=new Size(592,20) };
+        var start=new Button { Text="Start Server",Location=new Point(24,176),Size=new Size(140,34) };
+        var stop=new Button { Text="Stop Server",Location=new Point(174,176),Size=new Size(140,34),Enabled=false };
+        var restart=new Button { Text="Restart Server",Location=new Point(324,176),Size=new Size(140,34),Enabled=false };
+        var open=new Button { Text="Open log",Location=new Point(474,176),Size=new Size(140,34) };
+        var log=new TextBox { Location=new Point(24,224),Size=new Size(592,256),Multiline=true,ReadOnly=true,WordWrap=false,
+            ScrollBars=ScrollBars.Both,Font=new Font("Consolas",8.5f) };
+        form.Controls.AddRange(new Control[]{heading,status,game,login,address,start,stop,restart,open,log});
+
+        bool busy=false,passwordRefused=false;
+        long shown=-1;
+        string program=Application.ExecutablePath;
+        DateTime built=File.GetLastWriteTimeUtc(program);
+        Func<bool> renewed=()=>File.GetLastWriteTimeUtc(program)!=built;
+        Action refresh=delegate
+        {
+            string client=OriginalClientPin.EndpointAddress;
+            address.Text="Address for the game: "+client+(PrivateEndpoint.IsAddressOfThisPc(client)?" is set on this PC":" is not set on this PC");
+            open.Enabled=File.Exists(Program.LogFile);
+            if(log.SelectionLength==0) ShowLog(log,ref shown);
+            // While a worker starts or stops the servers, this window does not touch their list.
+            start.Enabled=!busy && !Program.HasIntegratedChildren && !renewed();
+            stop.Enabled=!busy && Program.HasIntegratedChildren;
+            restart.Enabled=stop.Enabled && !renewed();
+            if(busy) return;
+            game.Text="Game server: "+Program.ServerState("Game");
+            login.Text="Login server: "+Program.ServerState("Login");
+            if(renewed()) status.Text=!File.Exists(program)?"A new version is being built. Wait a minute.":
+                Program.HasIntegratedChildren?"A new version is ready. Press Stop Server, then close this window and open it again.":
+                "A new version is ready. Close this window and open it again.";
+        };
+        Func<bool,Task> run=async again=>
+        {
+            if(busy || renewed() || again!=Program.HasIntegratedChildren) return;
+            string password,realm,challenge;
+            if(!Program.ReadSettings(form,passwordRefused,out password,out realm,out challenge)) return;
+            string client=OriginalClientPin.EndpointAddress;
+            bool give=Program.AskForClientAddress(form,client);
+            busy=true; refresh();
+            game.Text="Game server: please wait"; login.Text="Login server: please wait";
+            try
+            {
+                // Before the stop: if Windows says no, the running servers go on.
+                if(give) await Task.Run(()=>Program.GiveClientAddress(client));
+                if(again)
+                {
+                    status.Text="Saving the players and stopping the servers...";
+                    bool saved=await Task.Run(()=>Program.StopServerPair());
+                    if(!saved)
+                    {
+                        status.Text="Not started again, because the save was not confirmed. Look at the log first.";
+                        return;
+                    }
+                }
+                status.Text="Checking the files and the database, then starting the servers...";
+                await Task.Run(()=>Program.StartServerPair(password,realm,challenge));
+                passwordRefused=false;
+                status.Text="The server is running.";
+            }
+            catch(Exception error)
+            {
+                string reason=Program.FailureReason(error,password,out passwordRefused);
+                status.Text="Start failed: "+reason;
+                try { Program.Log("SERVER_START_FAIL "+reason); } catch(IOException) { }
+            }
+            finally { password=null; busy=false; refresh(); }
+        };
+        start.Click+=async delegate { await run(false); };
+        restart.Click+=async delegate { await run(true); };
+        stop.Click+=async delegate
+        {
+            if(busy || !Program.HasIntegratedChildren) return;
+            busy=true; refresh();
+            game.Text="Game server: please wait"; login.Text="Login server: please wait";
+            status.Text="Saving the players and stopping the servers...";
+            try
+            {
+                bool saved=await Task.Run(()=>Program.StopServerPair());
+                status.Text=saved?"The servers are stopped. All players are saved.":"Save or stop not confirmed. Look at the log.";
+            }
+            catch(Exception error)
+            {
+                status.Text="Stop failed ("+error.GetType().Name+"). Look at the log, then press Stop Server again.";
+                try { Program.Log("SERVER_STOP_FAIL "+error.GetType().Name); } catch(IOException) { }
+            }
+            finally { busy=false; refresh(); }
+        };
+        open.Click+=delegate
+        {
+            try
+            {
+                string notepad=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows),"notepad.exe");
+                using(Process.Start(new ProcessStartInfo(notepad,"\""+Program.LogFile+"\"") { UseShellExecute=false })) { }
+            }
+            catch(Exception error) { status.Text="The log did not open: "+error.Message; }
+        };
+        form.FormClosing+=delegate(object sender,FormClosingEventArgs e)
+        {
+            if(!busy && !Program.HasIntegratedChildren) return;
+            e.Cancel=true;
+            status.Text=busy?"Please wait until this is finished.":"Press Stop Server before you close this window.";
+        };
+        var timer=new Timer { Interval=1000 };
+        timer.Tick+=delegate { refresh(); };
+        form.Disposed+=delegate { timer.Dispose(); };
+        refresh();
+        timer.Start();
+        return form;
+    }
+
+    // The end of the log. The servers write it at the same time, so it is opened for sharing.
+    static void ShowLog(TextBox box,ref long shown)
+    {
+        try
+        {
+            if(!File.Exists(Program.LogFile)) return;
+            using(var file=new FileStream(Program.LogFile,FileMode.Open,FileAccess.Read,FileShare.ReadWrite|FileShare.Delete))
+            {
+                long length=file.Length;
+                if(length==shown) return;
+                var bytes=new byte[(int)Math.Min(length,32768)];
+                file.Seek(-bytes.Length,SeekOrigin.End);
+                int count=0,read;
+                while(count<bytes.Length && (read=file.Read(bytes,count,bytes.Length-count))>0) count+=read;
+                string text=Encoding.UTF8.GetString(bytes,0,count);
+                if(length>bytes.Length) text=text.Substring(text.IndexOf('\n')+1); // the first line is cut
+                box.Clear();
+                box.AppendText(text);
+                shown=length;
+            }
+        }
+        catch(IOException) { /* being written; again in a second */ }
+        catch(UnauthorizedAccessException) { }
+    }
+}

@@ -10,12 +10,13 @@ checks=[]
 def check(name,ok):
     checks.append({'name':name,'pass':bool(ok)})
 def digest(path):return hashlib.sha256(path.read_bytes()).hexdigest().upper()
-for part,count in (('Game',146),('Login',11),('Launcher',11)):
+for part,count in (('Game',146),('Login',11),('Launcher',12)):
     paths=list((src/part).rglob('*.cs'))
     check(part+' single source list',len(paths)==count and len(set(x.relative_to(src/part).as_posix().lower() for x in paths))==count)
 for part,filename,key in (('Game','Albetros.Game.exe','gameSha256'),
                            ('Login','Albetros.Login.exe','loginSha256'),
-                           ('Launcher','ClassicEvolution.IntegratedLauncher.exe','launcherSha256')):
+                           ('Launcher','ClassicEvolution.IntegratedLauncher.exe','launcherSha256'),
+                           ('Server','ClassicEvolution.Server.exe','serverSha256')):
     file=out/filename
     check(part+' built output sha',file.is_file() and digest(file)==result[key])
 generated=(out/'RuntimePins.Generated.cs').read_text(encoding='utf-8-sig')
@@ -35,14 +36,21 @@ attr=(src/'Game'/'Structures'/'GuildAttr.cs').read_text(encoding='utf-8-sig')
 check('T68 cumulative guild persistence is in the sole Game tree',
       'LeaveGuild(true, false)' in guild and
       'GuildManager.GetGuild(guildId) == null' in attr)
-if len(checks)!=10:raise RuntimeError('Exactly ten assertions required')
-details={'Unit':'OWNER_GATE1_BASELINE','Assertions':f"{sum(c['pass'] for c in checks)}/10",
+# Names of methods stand as plain text in a .NET file. The launcher shows that the search finds them where they are.
+client_code=(b'StartClient',b'StartSecondClient',b'VerifyOriginal',b'OriginalStartInfo',b'ApplyPatch')
+server_file=(out/'ClassicEvolution.Server.exe').read_bytes()
+launcher_file=(out/'ClassicEvolution.IntegratedLauncher.exe').read_bytes()
+check('Server program holds the server control and no code of the game client',
+      b'StartServerPair' in server_file and not any(x in server_file for x in client_code) and
+      all(x in launcher_file for x in client_code))
+if len(checks)!=12:raise RuntimeError('Exactly twelve assertions required')
+details={'Unit':'OWNER_GATE1_BASELINE','Assertions':f"{sum(c['pass'] for c in checks)}/12",
          'Checks':checks,'GameSha256':result['gameSha256'],
          'LoginSha256':result['loginSha256'],'LauncherSha256':result['launcherSha256'],
          'BuildWarnings':result['warnings'],'ClientExecuted':False,'GameExecuted':False,
          'NoActiveDeployment':True,'RuntimeQualification':'UNVERIFIED'}
 (out/'Test.Result.json').write_text(json.dumps(details,indent=2)+'\n',encoding='utf-8')
-if details['Assertions']!='10/10':
+if details['Assertions']!='12/12':
     print('GATE1_TEST_FAIL='+','.join(x['name'] for x in checks if not x['pass']))
     sys.exit(1)
 # Guard against accidental publication of obvious embedded runtime credentials.
@@ -54,7 +62,7 @@ for file in src.rglob('*.cs'):
 if suspects:
     print('SOURCE_CREDENTIAL_REVIEW_REQUIRED='+','.join(suspects[:2]))
     sys.exit(2)
-print('GATE1_ASSERTIONS=10/10')
+print('GATE1_ASSERTIONS=12/12')
 print('BUILD_OUTPUT_MATCHES_GENERATED_PINS=PASS')
 print('NO_SOURCE_CREDENTIAL_LITERALS_FOUND=PASS')
 print('GAME_LOGIN_LAUNCHER_EXECUTION=NOT_ATTEMPTED')

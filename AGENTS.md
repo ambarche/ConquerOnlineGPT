@@ -1,8 +1,8 @@
 # Classic Evolution - rules for Codex, Claude and Gemini
 This file supersedes every earlier directive and chat message. Codex and Gemini (agy) load it directly, Claude Code through CLAUDE.md. AGENTS.md, STATUS.md and backlog files in any other folder are history.
 ## What we build
-- Goal: the owner's NewGeneration 5987 client plays on the Albetros 1.1 server, started by one Integrated Launcher, with the original behavior.
-- One place changes: this folder, D:\CQ GPT\ConquerOnlineGPT-CP03, on the owner's PC. Server and launcher source is src\ClassicEvolution.NativeBaseline (Game, Login, Launcher). It is the only launcher; never start or continue another one.
+- Goal: the owner's NewGeneration 5987 client plays on the Albetros 1.1 server with the original behavior. Two separate programs (owner, 2026-12-23): Classic Evolution Server only for him, Classic Evolution Launcher for every player.
+- One place changes: this folder, D:\CQ GPT\ConquerOnlineGPT-CP03, on the owner's PC. Server and launcher source is src\ClassicEvolution.NativeBaseline (Game, Login, Launcher; the folder Launcher holds both programs and their shared code). Never start or continue any other launcher or server program.
 - GitHub is only the backup. Never edit there, never clone, pull or merge from it. G:\GIT-ConquerOnlineGPT is an old clone: do not use it.
 - Originals, never changed: D:\CQ GPT\Albetros1.1.rar and D:\CQ GPT\conqer clients\-NewGeneration-.rar. To read the untouched server source use D:\CQ GPT\Albetros-Validation\Build-Original. The folder "Albetros1.1 source" is not the original: AI changed 62 source files in it.
 - Everything else in D:\CQ GPT is read-only reference to copy from; docs/SOURCE_MAP.md says what is where. Work on copies of the client only.
@@ -47,7 +47,8 @@ Run as: powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts\Work.ps1
 ## Safety
 - Isolated test schemas/accounts only; never touch active realm. Back up DB before schema changes; retain rollback copies.
 - No credentials in logs/git, proprietary assets or binaries in git; verify reuse rights; never force-push.
-- Run project-owned server/launcher builds; flagged executables only in disposable network-disabled Windows Sandbox; no Defender exclusions or trust bypass.
+- The launcher for the players holds no server file, database name, password, path of this PC or server control (docs/DECISION.md); no program changes the firewall, the router or Windows security.
+- Run project-owned builds of the server program and the launcher; flagged executables only in disposable network-disabled Windows Sandbox; no Defender exclusions or trust bypass.
 - Owner performs milestone client/launcher play-tests and private credentials/UAC only.
 - Reviewed project scripts: powershell.exe -NoProfile -ExecutionPolicy Bypass -File <script> (process scope only).
 ## CP03 sequence

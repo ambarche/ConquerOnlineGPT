@@ -107,11 +107,17 @@ for x in launcher_sources:
         if 'RuntimePins.SharedConfig' not in dest.read_text(encoding='utf-8-sig'):
             raise RuntimeError('Launcher source not generated from baseline pins')
     launcher_map[str(x)]=dest
+# Two programs (docs/DECISION.md, 2026-12-23). ClassicEvolution.Server.exe is for the owner alone: the shared server files
+# and its own window, no file that knows the game client. The launcher keeps all its files until the program for the players is ready.
+server_shared={'IntegratedAlbetrosLifecycle.cs','BoundPort.cs','PrivateEndpoint.cs','BlockedInstallationPins.cs','Program.Native5987.cs'}
+server_window=tree/'Launcher'/'ServerWindow.cs'
+if not server_window.is_file():raise RuntimeError('Server window source missing')
+if not server_shared<={x.name for x in launcher_map.values()}:raise RuntimeError('Shared server sources changed')
 print('CHANGED_SINCE_IMPORT='+str(len(changed_since_import))+' '+' '.join(changed_since_import))
 # Verify exactly one materialized version of each source.
 for group in ('Game','Login','Launcher'):
     n=len(list((tree/group).rglob('*.cs')))
-    target={'Game':146,'Login':11,'Launcher':11}[group]
+    target={'Game':146,'Login':11,'Launcher':12}[group] # 11 of the launcher and ServerWindow.cs
     if n!=target:raise RuntimeError('Unexpected duplicate '+group+' sources: '+str(n))
 out.mkdir(parents=True,exist_ok=True)
 def rewrite_rsp(text,refs,dest_exe):
@@ -125,6 +131,7 @@ def rewrite_rsp(text,refs,dest_exe):
 game_exe=out/'Albetros.Game.exe'
 login_exe=out/'Albetros.Login.exe'
 launcher_exe=out/'ClassicEvolution.IntegratedLauncher.exe'
+server_exe=out/'ClassicEvolution.Server.exe'
 # Windows lets a running program be renamed. So a build works while the owner's launcher or servers are open, and
 # nobody can start an old launcher beside new server files. If the build fails, the old set comes back.
 replaced=repo/'build'/'replaced';replaced.mkdir(parents=True,exist_ok=True)
@@ -137,7 +144,7 @@ def put_back(kind,error,trace):
         program.unlink(missing_ok=True);kept.rename(program)
     sys.__excepthook__(kind,error,trace)
 sys.excepthook=put_back
-for program in (launcher_exe,game_exe,login_exe,out/'Client-Address.ps1'): # all that changes and is checked by the launcher
+for program in (launcher_exe,server_exe,game_exe,login_exe,out/'Client-Address.ps1'): # all that changes and is checked by the launcher
     if program.exists():
         kept=replaced/(datetime.datetime.now().strftime('%H%M%S%f-')+program.name)
         program.rename(kept);moved[program]=kept
@@ -206,8 +213,9 @@ for name in configs:
     dest=out/name
     if dest.exists() and sha(dest)!=sha(f):raise RuntimeError('Output config mismatch: '+name)
     if not dest.exists():shutil.copy2(f,dest)
-# The launcher opens the database itself and needs the same library versions as the servers.
-shutil.copy2(out/'Albetros.Game.exe.config',out/(launcher_exe.name+'.config'))
+# Both programs open the database themselves and need the same library versions as the servers.
+for program in (launcher_exe,server_exe):
+    shutil.copy2(out/'Albetros.Game.exe.config',out/(program.name+'.config'))
 # Pin the existing owner-verified V10 manifest; never generate a manifest
 # from arbitrary client files because that would approve untrusted content.
 v10_manifest=cp/'Build-v10-BatchVerify-20261218'/'original-client-manifest.txt'
@@ -370,6 +378,21 @@ launch_rsp_file=out/'Launcher.rsp'
 launch_rsp_file.write_text(launch_rsp_new,encoding='utf-8')
 warn_launcher=compile_unit('Launcher',launch_rsp_file)
 if not launcher_exe.is_file():raise RuntimeError('Launcher output absent')
+# The server program: the same options, references and pins, but only its own files.
+server_rsp_new=launch_rsp_new
+for source in launcher_map.values():
+    if source.name in server_shared:continue
+    if server_rsp_new.count('"'+str(source)+'"\n')!=1:raise RuntimeError('Launcher RSP source line changed: '+source.name)
+    server_rsp_new=server_rsp_new.replace('"'+str(source)+'"\n','')
+for old,new in (('/main:Launcher\n','/main:ServerWindow\n'),('/out:"'+str(launcher_exe)+'"','/out:"'+str(server_exe)+'"'),
+                (',INTEGRATED_ALBETROS\n',',INTEGRATED_ALBETROS,SERVER_PROGRAM\n')):
+    if server_rsp_new.count(old)!=1:raise RuntimeError('Launcher RSP option changed: '+old.strip())
+    server_rsp_new=server_rsp_new.replace(old,new)
+server_rsp_new+='"'+str(server_window)+'"\n'
+server_rsp_file=out/'Server.rsp'
+server_rsp_file.write_text(server_rsp_new,encoding='utf-8')
+warn_server=compile_unit('Server',server_rsp_file)
+if not server_exe.is_file():raise RuntimeError('Server program output absent')
 # Last, when nothing else can fail: the client copy gets the two files that the new launcher expects.
 for name,want in patch_gui.items():
     target=staged_client/'ini'/name
@@ -391,8 +414,9 @@ print('CLIENT_WINDOWS=PASS GUI.ini of patch 5986, no page of a stranger')
 result={
     'unit':'ONE_NATIVE_BASELINE','sourceRoot':str(tree),'buildRoot':str(out),
     'gameSources':len(game_sources),'loginSources':len(login_sources),
-    'launcherSources':len(launcher_sources),'Game':'PASS','Login':'PASS','Launcher':'PASS',
-    'warnings':{'Game':warn_game,'Login':warn_login,'Launcher':warn_launcher},
+    'launcherSources':len(launcher_sources),'Game':'PASS','Login':'PASS','Launcher':'PASS','Server':'PASS',
+    'warnings':{'Game':warn_game,'Login':warn_login,'Launcher':warn_launcher,'Server':warn_server},
+    'serverSources':len(server_shared)+1,'serverSha256':sha(server_exe),
     'gameSha256':sha(game_exe),'loginSha256':sha(login_exe),
     'launcherSha256':sha(launcher_exe),'pinMatch':True,
     'ConfigSha256':file_hashes['SharedConfig'],
@@ -405,5 +429,5 @@ manifest_path.write_text(json.dumps({'sourceRoot':str(tree),'sourceFiles':manife
 print('ONE_TREE=PASS GAME_SOURCE='+str(len(game_sources))+' LOGIN_SOURCE='+str(len(login_sources))+' LAUNCHER_SOURCE='+str(len(launcher_sources)))
 print('ONE_BUILD=PASS GAME='+result['gameSha256'][:14]+' LOGIN='+result['loginSha256'][:14])
 print('LAUNCHER_AUTO_PINS=PASS '+result['launcherSha256'][:14])
-print('WARNINGS Game='+str(warn_game)+' Login='+str(warn_login)+' Launcher='+str(warn_launcher))
+print('WARNINGS Game='+str(warn_game)+' Login='+str(warn_login)+' Launcher='+str(warn_launcher)+' Server='+str(warn_server))
 print('NO_ACTIVE_CLIENT_SERVER_SQL_CHANGES=YES')

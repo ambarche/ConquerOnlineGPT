@@ -21,7 +21,7 @@ AGENTS.md, STATUS.md, README.md and *_BACKLOG.md files in other folders are hist
 | Redux5065-Evaluation\source; CandyConquer-Phase4 | servers, 5065 and Candy | Reference |
 | ClientCandidates\Canyon6090-Evaluation, CanyonUpstream-ReadOnly | Canyon server for 6090 | Reference |
 | OpenConquerClient-Evaluation-cd02479; ClassicEvolution5517-Clean | parked 5517 work | Logic reference only |
-| Old launchers (never continue) | Albetros-Validation\...\CP03\Build to Build-v10, conqer clients\-NewGeneration-\Play and AutoPatch.exe (old), conqer clients\dragon-main (Chimera launcher and injector source), ClientCandidates\ConquerLoader-v1.0.1.0\Source, ConquerLoader-v5.2-ReadOnly, OpenConquerEmulator5517-Evaluation\ConquerLoader, ClassicEvolution-Launcher-v2/v3/v4 | Behaviour reference for the Integrated Launcher |
+| Old launchers (never continue) | Albetros-Validation\...\CP03\Build to Build-v10, conqer clients\-NewGeneration-\Play and AutoPatch.exe (old), conqer clients\dragon-main (Chimera launcher and injector source), ClientCandidates\ConquerLoader-v1.0.1.0\Source, ConquerLoader-v5.2-ReadOnly, OpenConquerEmulator5517-Evaluation\ConquerLoader, ClassicEvolution-Launcher-v2/v3/v4 | Behaviour reference for the two programs, server and launcher (docs\DECISION.md, 2026-12-23) |
 | MySQL Server 8.4 | service MySQL84 data | Active database: isolated test schemas only |
 | TwinCityEvidence\dotnet-portable | .NET SDK 10.0.404 | Builds ClassicEvolution.sln |
 ## Facts checked 2026-12-22
@@ -32,4 +32,4 @@ AGENTS.md, STATUS.md, README.md and *_BACKLOG.md files in other folders are hist
 - NewGeneration Conquer.exe (pinned, in the client copy): 2108607E86735C49F5FEA050F045A2373C9F9038762AC8499DA4702F98978916
 - Patch 5986 Conquer.exe (signed, kept beside the client copy): 79065DABFE9160D3BC472E6551DB43851E53277C07ABF019A69D061CD91CD223
 - Server.dat: 8F25D1D72874EEFC5F8B82BDE4C9CAE3A694C53AE57253F33C1152ED649E5FCF
-- Game, Login and Launcher hashes: build\ClassicEvolution.Native\Build.Result.json after each build
+- Game, Login, Launcher and Server program hashes: build\ClassicEvolution.Native\Build.Result.json after each build

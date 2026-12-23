@@ -119,22 +119,10 @@ internal static partial class Launcher
     // that is known, and Play does not start the client against a stranger's server.
     static void RequireLocalEndpoint(string configured,int[] ports)
     {
-        Require(IsAddressOfThisPc(configured),"The client's login address "+configured+
+        Require(PrivateEndpoint.IsAddressOfThisPc(configured),"The client's login address "+configured+
             " is not set up on this PC. Press Stop Server, then Start Server and answer Yes.");
         foreach(int port in ports)
             Require(OriginalPortReachable(configured,port),"The local login server does not answer on "+configured+":"+port+". Play is unavailable.");
-    }
-
-    // Windows lets a socket bind only to an address of this PC. Nothing is sent.
-    internal static bool IsAddressOfThisPc(string address)
-    {
-        try
-        {
-            using(var probe=new Socket(AddressFamily.InterNetwork,SocketType.Stream,ProtocolType.Tcp))
-                probe.Bind(new IPEndPoint(IPAddress.Parse(address),0));
-            return true;
-        }
-        catch(SocketException){return false;}
     }
 
     static void VerifyNewGenerationEndpoint(string root,Dictionary<string,string> manifest)

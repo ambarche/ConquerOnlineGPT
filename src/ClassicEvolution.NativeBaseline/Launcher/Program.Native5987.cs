@@ -17,15 +17,15 @@ partial class Program {
  static string BindAddress="127.0.0.1", Realm, ChallengeSize;
  static readonly object Gate=new object();
  static readonly List<Process> Children=new List<Process>();
- static readonly string LogFile=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"launch-native5987.log");
+ internal static readonly string LogFile=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"launch-native5987.log");
  static string ReadSecret(){var b=new StringBuilder();while(true){var k=Console.ReadKey(true);if(k.Key==ConsoleKey.Enter){Console.WriteLine();return b.ToString();}if(k.Key==ConsoleKey.Backspace){if(b.Length>0)b.Length--;continue;}if(!char.IsControl(k.KeyChar))b.Append(k.KeyChar);}}
  static string RandomHex(){var b=new byte[24];using(var r=RandomNumberGenerator.Create())r.GetBytes(b);return BitConverter.ToString(b).Replace("-","").ToLowerInvariant();}
  static string Conn(string user,string pass){return new MySqlConnectionStringBuilder{Server="127.0.0.1",Port=3306,UserID=user,Password=pass,Database=Db,SslMode=MySqlSslMode.Required,Pooling=false,ConnectionTimeout=5}.ConnectionString;}
  static object Query(MySqlConnection c,string sql){using(var q=new MySqlCommand(sql,c)){q.CommandTimeout=10;return q.ExecuteScalar();}}
  static int Count(MySqlConnection c,string sql){return Convert.ToInt32(Query(c,sql));}
- static void Log(string line){lock(Gate){Console.WriteLine(line);File.AppendAllText(LogFile,DateTime.UtcNow.ToString("o")+" "+line+Environment.NewLine);}}
+ internal static void Log(string line){lock(Gate){Console.WriteLine(line);File.AppendAllText(LogFile,DateTime.UtcNow.ToString("o")+" "+line+Environment.NewLine);}}
  static bool Port(int p){return IPGlobalProperties.GetIPGlobalProperties().GetActiveTcpListeners().Any(x=>x.Port==p);}
- static void FreePorts(){if(new[]{9959,9960,5816}.Any(Port))throw new InvalidOperationException("Target ports busy. Stop the previous launcher locally with Enter; no processes terminated.");}
+ static void FreePorts(){if(new[]{9959,9960,5816}.Any(Port))throw new InvalidOperationException("Target ports busy: a server already runs on this PC. Stop it in the window that started it. Nothing was ended.");}
  static string FileHash(string p){using(var sha=SHA256.Create())using(var f=File.OpenRead(p))return BitConverter.ToString(sha.ComputeHash(f)).Replace("-","");}
  static string Dir(string role){return Runtime;}
  static void RequireHash(string p,string expected){if(!File.Exists(p)||FileHash(p)!=expected)throw new InvalidOperationException("Missing or unexpected file: "+p);}
@@ -112,7 +112,7 @@ partial class Program {
   foreach(var k in new[]{"ALBETROS_NATIVE5987_ENABLED","ALBETROS_NATIVE5987_REALM","ALBETROS_NATIVE5987_CHALLENGE_SIZE"})info.EnvironmentVariables.Remove(k);
   info.EnvironmentVariables.Remove("ALBETROS_GAME_NATIVE5987");
   info.EnvironmentVariables.Remove("ALBETROS_CLIENT_LOGIN_IP");
-  if(role=="Login"&&Realm!=null&&Launcher.IsAddressOfThisPc(OriginalClientPin.EndpointAddress))info.EnvironmentVariables["ALBETROS_CLIENT_LOGIN_IP"]=OriginalClientPin.EndpointAddress;
+  if(role=="Login"&&Realm!=null&&PrivateEndpoint.IsAddressOfThisPc(OriginalClientPin.EndpointAddress))info.EnvironmentVariables["ALBETROS_CLIENT_LOGIN_IP"]=OriginalClientPin.EndpointAddress;
   if(role=="Game"&&Realm!=null)info.EnvironmentVariables["ALBETROS_GAME_NATIVE5987"]="1";
   if(role=="Login"&&Realm!=null){info.EnvironmentVariables["ALBETROS_NATIVE5987_ENABLED"]="1";info.EnvironmentVariables["ALBETROS_NATIVE5987_REALM"]=Realm;info.EnvironmentVariables["ALBETROS_NATIVE5987_CHALLENGE_SIZE"]=ChallengeSize;}
   var p=new Process{StartInfo=info};

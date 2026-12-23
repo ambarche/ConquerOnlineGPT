@@ -1154,5 +1154,15 @@ $db63 = New-Object FakeDb; $pay63 = $payType.GetConstructors($all)[0].Invoke([ob
 $work63 = [Action[Data.IDbCommand]] { param($c) [void]$write63.Invoke($null, [object[]]@($c.PSObject.BaseObject, [uint32]10000043, [long]0, [long]100)) }
 $paid63 = $dbType.GetMethod('ExecuteWithPayment', $all).Invoke($null, [object[]]@($db63.PSObject.BaseObject, [uint32]10000043, $pay63.PSObject.BaseObject, $work63, ([Func[bool]] { $true })))
 Check 'F63 the silver and the donation are one transaction' ("$paid63" -eq 'Committed' -and $db63.Done -and @($db63.Log | Where-Object { $_ -like 'UPDATE Characters SET Donation=* AND Donation=*' }).Count -eq 1 -and @($db63.Log | Where-Object { $_ -like 'UPDATE Characters SET*Money=*' }).Count -eq 1)
+# S1: the server program for the owner. The window is made but not shown, and nothing is started.
+Add-Type -AssemblyName System.Windows.Forms
+$server1 = [Reflection.Assembly]::LoadFrom((Join-Path $PSScriptRoot '..\build\ClassicEvolution.Native\ClassicEvolution.Server.exe' | Resolve-Path).Path)
+$program1 = $server1.GetType('Program', $true); $window1 = $server1.GetType('ServerWindow', $true).GetMethod('Create', $all).Invoke($null, @())
+try { $buttons1 = @($window1.Controls | Where-Object { $_ -is [Windows.Forms.Button] } | ForEach-Object { $_.Text }); $on1 = @($window1.Controls | Where-Object { $_ -is [Windows.Forms.Button] -and $_.Enabled } | ForEach-Object { $_.Text }) } finally { $window1.Dispose() }
+Check 'S1 the server window has Start, Stop, Restart and the log, and no Play' (($buttons1 -join ',') -eq 'Start Server,Stop Server,Restart Server,Open log' -and -not $server1.GetType('Launcher'))
+Check 'S1 without a running server only Start can be pressed' ($on1 -contains 'Start Server' -and $on1 -notcontains 'Stop Server' -and $on1 -notcontains 'Restart Server')
+$state1 = $program1.GetMethod('ServerState', $all); $reason1 = $program1.GetMethod('FailureReason', $all)
+Check 'S1 Login and Game are shown as stopped' ($state1.Invoke($null, [object[]]@('Game')) -eq 'stopped' -and $state1.Invoke($null, [object[]]@('Login')) -eq 'stopped')
+Check 'S1 the reason of a failed start never shows the password' ($reason1.Invoke($null, [object[]]@((New-Object InvalidOperationException 'no abc123 here').PSObject.BaseObject, 'abc123', $false)) -eq 'no [redacted] here')
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"
