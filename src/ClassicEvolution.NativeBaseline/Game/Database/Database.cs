@@ -224,6 +224,7 @@ namespace Albetros.Game
                     Created > 0 && Created <= DateTime.MaxValue.Ticks - TimeSpan.FromSeconds(50).Ticks &&
                     Expires == Created + TimeSpan.FromSeconds(50).Ticks; }
             }
+            internal bool MatchesMap(Albetros.Core.Space.IMap map) { return map != null && MapId == map.DynamicID; }
             internal bool CanBePublished(long now) { return Valid && now >= Created && now < Expires; }
             internal bool CanExpire(long now) { return Valid && now >= Expires; }
             internal bool CanClaim(uint owner, long now)
@@ -286,8 +287,7 @@ namespace Albetros.Game
                 " AND ID=@type AND Amount=@amount AND Dura=@dura AND MaxDura=@maxDura AND Free=0 AND Locked=0 AND Suspicious=0" +
                 " AND Plus=@plus AND Minus=@minus AND Enchant=@enchant AND Soc1=@soc1 AND Soc2=@soc2 AND Color=@color" +
                 " AND Progress=@progress AND SocketProgress=@socketProgress" +
-                " AND RefineryType=0 AND RefineryLevel=0 AND RefineryEffects=0 AND RefineryExpires=0" +
-                " AND NOT EXISTS (SELECT 1 FROM itemrefine f WHERE f.item_id=Items.UID)";
+                " AND RefineryType=0 AND RefineryLevel=0 AND RefineryEffects=0 AND RefineryExpires=0";
             if (c.ExecuteNonQuery() != 1) throw new InvalidOperationException("Ground item claim conflict");
             c.Parameters.Clear();
             BindGroundReceipt(c, e);
@@ -301,9 +301,8 @@ namespace Albetros.Game
 
         private static volatile bool groundRecoveryReady;
         internal static bool GroundRecoveryReady { get { return groundRecoveryReady; } }
-        private const string GroundPlainItem = "Owner=0 AND Position=0 AND Free=0 AND Locked=0 AND Suspicious=0" +
-            " AND RefineryType=0 AND RefineryLevel=0 AND RefineryEffects=0 AND RefineryExpires=0" +
-            " AND NOT EXISTS (SELECT 1 FROM itemrefine f WHERE f.item_id=Items.UID)";
+        private const string GroundUnownedItem = "Owner=0 AND Position=0 AND Free=0 AND Locked=0 AND Suspicious=0" +
+            " AND RefineryType=0 AND RefineryLevel=0 AND RefineryEffects=0 AND RefineryExpires=0";
         private static bool GroundRecoverySchema(System.Data.IDbConnection connection)
         {
             if (connection.State != System.Data.ConnectionState.Open) connection.Open();
@@ -336,7 +335,7 @@ namespace Albetros.Game
                         throw new InvalidOperationException("Ground expiry receipt mismatch");
                     c.Parameters.Clear();
                     BindItemParameter(c, "@uid", receipt.Uid);
-                    c.CommandText = "SELECT UID FROM Items WHERE UID=@uid AND " + GroundPlainItem + " FOR UPDATE";
+                    c.CommandText = "SELECT UID FROM Items WHERE UID=@uid AND " + GroundUnownedItem + " FOR UPDATE";
                     uid = c.ExecuteScalar();
                     if (uid == null || uid == DBNull.Value || Convert.ToUInt32(uid) != receipt.Uid)
                         throw new InvalidOperationException("Ground expiry item mismatch or unsupported effect");
@@ -347,7 +346,9 @@ namespace Albetros.Game
                     if (c.ExecuteNonQuery() != 1) throw new InvalidOperationException("Ground expiry receipt write");
                     c.Parameters.Clear();
                     BindItemParameter(c, "@uid", receipt.Uid);
-                    c.CommandText = "DELETE FROM Items WHERE UID=@uid AND " + GroundPlainItem;
+                    c.CommandText = "DELETE FROM itemrefine WHERE item_id=@uid";
+                    c.ExecuteNonQuery();
+                    c.CommandText = "DELETE FROM Items WHERE UID=@uid AND " + GroundUnownedItem;
                     if (c.ExecuteNonQuery() != 1) throw new InvalidOperationException("Ground expiry item write");
                     c.CommandText = "SELECT COUNT(*) FROM Items WHERE UID=@uid";
                     if (Convert.ToInt64(c.ExecuteScalar()) != 0) throw new InvalidOperationException("Ground expiry item readback");
@@ -385,7 +386,7 @@ namespace Albetros.Game
                     "i.ID,i.Amount,i.Dura,i.MaxDura,i.Plus,i.Minus,i.Enchant,i.Soc1,i.Soc2,i.Color,i.Progress,i.SocketProgress " +
                     "FROM GroundItemEscrow e LEFT JOIN Items i ON i.UID=e.ItemUID AND i.Owner=0 AND i.Position=0" +
                     " AND i.Free=0 AND i.Locked=0 AND i.Suspicious=0 AND i.RefineryType=0 AND i.RefineryLevel=0" +
-                    " AND i.RefineryEffects=0 AND i.RefineryExpires=0 AND NOT EXISTS (SELECT 1 FROM itemrefine f WHERE f.item_id=e.ItemUID)" +
+                    " AND i.RefineryEffects=0 AND i.RefineryExpires=0" +
                     " WHERE e.ItemUID>@after" + (expiryOnly ? " AND e.ExpiresTicks<=@now" : "") +
                     " ORDER BY e.ItemUID LIMIT " + (expiryOnly ? "1" : "128");
                 BindItemParameter(c, "@after", after);
@@ -422,6 +423,24 @@ namespace Albetros.Game
         }
 
         // Only called before world threads/listener start; dynamic maps are not reconstructed.
+        private static void LoadItemEffects(Structures.ItemInfo item)
+        {
+            var refinery = ServerDatabase.Context.ItemRefineries.GetRefineryByItemId(item.UniqueID);
+            var artifact = ServerDatabase.Context.ItemRefineries.GetArtifactByItemId(item.UniqueID);
+
+            if (refinery != null)
+            {
+                item.RefineryData = new Structures.ItemRefinery();
+                item.RefineryData.Create(refinery);
+            }
+
+            if (artifact != null)
+            {
+                item.ArtifactData = new Structures.ItemRefinery();
+                item.ArtifactData.Create(artifact);
+            }
+        }
+
         internal static void RecoverGroundEscrow()
         {
             groundRecoveryReady = false;
@@ -450,6 +469,8 @@ namespace Albetros.Game
                                 if (!item.ChangeAddition(item.Plus)) throw new InvalidOperationException("Ground recovery addition missing");
                                 Map map;
                                 uint id = row.Receipt.MapId;
+                                // Instances end on restart. Leave their receipts for normal expiry.
+                                if (!Kernel.CQMAP.ContainsKey(id)) continue;
                                 if (!Kernel.Maps.TryGetValue(id, out map))
                                 {
                                     if (id > int.MaxValue || !Kernel.CQMAP.ContainsKey(id) || !Kernel.DmapHandler.Maps.ContainsKey((int)id))
@@ -459,6 +480,7 @@ namespace Albetros.Game
                                         throw new InvalidOperationException("Ground recovery location invalid");
                                     Kernel.Maps.Add(id, map);
                                 }
+                                LoadItemEffects(item);
                                 new GroundItem(item, row.Receipt.X, row.Receipt.Y, map, row.Receipt.LootOwner, row.Receipt);
                             }
                             catch (Exception error)
@@ -659,8 +681,7 @@ namespace Albetros.Game
                             command.CommandText = (ground == null ? "DELETE FROM Items" : "UPDATE Items SET Owner=0,Position=0") +
                                 " WHERE Owner=@owner AND UID=@uid AND Position=@from" +
                                 " AND ID=@type AND Amount=@amount AND Dura=@dura AND Free=0 AND Locked=0 AND Suspicious=0" +
-                                (ground == null ? "" : " AND RefineryType=0 AND RefineryLevel=0 AND RefineryEffects=0 AND RefineryExpires=0" +
-                                 " AND NOT EXISTS (SELECT 1 FROM itemrefine f WHERE f.item_id=Items.UID)");
+                                (ground == null ? "" : " AND RefineryType=0 AND RefineryLevel=0 AND RefineryEffects=0 AND RefineryExpires=0");
                         }
                         else command.CommandText = move.Durability.HasValue
                             ? "UPDATE Items SET Position=@to WHERE Owner=@owner AND UID=@uid AND Position=@from AND Dura=@dura"
@@ -3142,20 +3163,7 @@ namespace Albetros.Game
                     item.Amount = reader.ReadUInt16("Amount");
                     item.MaximumDura = reader.ReadUInt16("MaxDura");
                     
-                    var refinery = ServerDatabase.Context.ItemRefineries.GetRefineryByItemId(item.UniqueID);
-                    var artifact = ServerDatabase.Context.ItemRefineries.GetArtifactByItemId(item.UniqueID);
-
-                    if (refinery != null)
-                    {
-                        item.RefineryData = new Structures.ItemRefinery();
-                        item.RefineryData.Create(refinery);
-                    }
-
-                    if (artifact != null)
-                    {
-                        item.ArtifactData = new Structures.ItemRefinery();
-                        item.ArtifactData.Create(artifact);
-                    }
+                    LoadItemEffects(item);
 
                     if (Kernel.Itemtypes.ContainsKey(item.StaticID))
                     {

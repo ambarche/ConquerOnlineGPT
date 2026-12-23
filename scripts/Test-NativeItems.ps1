@@ -850,5 +850,16 @@ Check 'both lives survive login and a lower reset preserves the earlier rank' ((
 $alexChange = $plan.GetMethod('ForRebirth',$all).Invoke($null,[object[]]@($wf.PSObject.BaseObject))
 Check 'Alex commits token, new life, skills and journal together' ((Pay-Ball $alexChange $null $false 723701) -eq 'Committed/True/DELETE FROM+UPDATE Characters+DELETE FROM+DELETE FROM+UPDATE skills+UPDATE skills+INSERT INTO+INSERT INTO')
 
+$floorMap = $game.GetType('Albetros.Game.Map', $true)
+$floorReceipt = $game.GetType('Albetros.Game.Database+GroundEscrow', $true)
+$floorNow = [DateTime]::UtcNow
+$receipt17 = $floorReceipt.GetConstructors($all)[0].Invoke([object[]]@(
+    [uint32]5000001, [uint32]1000001, [uint32]1000001, [uint16]50, [uint16]51,
+    [uint32]0, $floorNow.Ticks, $floorNow.AddSeconds(50).Ticks))
+foreach ($instance17 in @(1000001,1000002,700)) {
+    $map17 = [Activator]::CreateInstance($floorMap,[object[]]@([uint32]$instance17,[uint32]700))
+    $matches17 = $floorReceipt.GetMethod('MatchesMap',$all).Invoke($receipt17,[object[]]@($map17.PSObject.BaseObject))
+    Check "F17 drop stays in its own instance (map 700, instance $instance17)" ($matches17 -eq ($instance17 -eq 1000001))
+}
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

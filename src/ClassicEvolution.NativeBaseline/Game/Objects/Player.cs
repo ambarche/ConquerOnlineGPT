@@ -4331,18 +4331,20 @@ namespace Albetros.Game
             var result = Database.ItemMoveResult.Rejected;
             Action execute = () =>
             {
-                var map = Map;
-                if (!Database.GroundRecoveryReady || map == null || map.DynamicID != map.ID ||
+                var map = Map as Albetros.Game.Map;
+                if (!Database.GroundRecoveryReady || map == null ||
                     (deathRemoval ? Alive : !Alive) || item.Free || item.Locked || item.Suspicious ||
-                    item.RefineryData != null || item.ArtifactData != null ||
                     object.ReferenceEquals(item, _disguiseGarment) || !item.ItemtypeData.HasValue) return;
                 var loc = item.Location;
                 Point point;
-                if (!Kernel.Maps.ContainsKey(map.ID) || !Calculations.Movement.FindFreeItemLoc(this, out point)) return;
-                var groundMap = Kernel.Maps[map.ID];
-                if (!object.ReferenceEquals(map, groundMap) || !Calculations.Movement.ItemCheck(map, point)) return;
+                if (map.DynamicID == map.ID)
+                {
+                    if (!Kernel.Maps.ContainsKey(map.ID) || !object.ReferenceEquals(map, Kernel.Maps[map.ID])) return;
+                }
+                else if (Kernel.CQMAP.ContainsKey(map.DynamicID)) return;
+                if (!Calculations.Movement.FindFreeItemLoc(this, out point) || !Calculations.Movement.ItemCheck(map, point)) return;
                 long now = DateTime.UtcNow.Ticks;
-                var escrow = new Database.GroundEscrow(item.UniqueID, UID, map.ID, (ushort)point.X, (ushort)point.Y,
+                var escrow = new Database.GroundEscrow(item.UniqueID, UID, map.DynamicID, (ushort)point.X, (ushort)point.Y,
                     lootOwner, now, now + TimeSpan.FromSeconds(50).Ticks);
                 result = CommitNativeItemPositionPlan(() =>
                 {
@@ -4373,7 +4375,7 @@ namespace Albetros.Game
                 // A failed map publication leaves the item and receipt in escrow for recovery.
                 try
                 {
-                    var ground = new GroundItem(item, (ushort)point.X, (ushort)point.Y, groundMap, lootOwner, escrow);
+                    var ground = new GroundItem(item, (ushort)point.X, (ushort)point.Y, map, lootOwner, escrow);
                     SendToScreen(Packet.GroundItem.Create(ground, 1), true);
                     Send(new ItemPacket { Id = item.UniqueID, Action = ItemAction.Remove });
                     if (loc != 0)
@@ -4409,7 +4411,7 @@ namespace Albetros.Game
                     ground.SettlementPending || DateTime.Now >= ground.RemoveAt || !ground.CanLoot(UID) ||
                     Calculations.Movement.Distance(X, Y, ground.X, ground.Y) > 1) return;
                 var escrow = ground.Escrow;
-                if (escrow != null && (!Database.GroundRecoveryReady || !escrow.CanClaim(UID, DateTime.UtcNow.Ticks) || escrow.MapId != Map.ID ||
+                if (escrow != null && (!Database.GroundRecoveryReady || !escrow.CanClaim(UID, DateTime.UtcNow.Ticks) || !escrow.MatchesMap(Map) ||
                     escrow.X != ground.X || escrow.Y != ground.Y || ground.MoneyValue != 0)) return;
                 ground.SettlementPending = true;
                 try
@@ -4428,6 +4430,8 @@ namespace Albetros.Game
                     }
                     // Pending stays true even if packet/map removal fails; a committed reward cannot be replayed.
                     Map.Remove(ground, false);
+                    if (ground.MoneyValue == 0 && (ground.Information.RefineryData != null || ground.Information.ArtifactData != null))
+                        Send(RefineryInfoPacket.Create(ground.Information));
                     SendToScreen(Packet.GroundItem.Create(ground, 3), true);
                     SendToScreen(Packet.GroundItem.Create(ground, 2), true);
                 }

@@ -14530,3 +14530,4 @@ Gate2 native client trust,ONE full trust batch,docs/GATE2_CLIENT_TRUST.md,17,8/8
 Gate2 owner exact client pins,Verified V10 batch,docs/GATE2_CLIENT_TRUST.md,17,10/10 policy;5/11 files,LAUNCHER_VERIFY_EXIT1_ASSIST_NO_PLAY
 Gate2 Owner Part A,Steps1-6 one batch,docs/GATE2_PART_A.md,17,10/10 host negative,ACTUAL_VERIFY_FAIL_ASSIST_PARTC_NOT_RUN
 F60,Alex 3600 second rebirth,Handlers/Npc.cs,7,cq_action 5031000 and cq_magictypeop time 2 plus Canyon Character.GetRebirthAddPoint,UNVERIFIED
+F17,Instance and enhanced drops,Objects/Player.cs,3,Albetros.Game PacketHandler ItemAction.Drop and Database item effect loading,UNVERIFIED

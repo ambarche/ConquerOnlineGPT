@@ -21,7 +21,7 @@ namespace Albetros.Game
             if (escrow != null)
             {
                 if (!escrow.Valid || info == null || info.UniqueID != escrow.Uid || info.Location != 0 ||
-                    map.ID != escrow.MapId || map.DynamicID != map.ID || x != escrow.X || y != escrow.Y ||
+                    !escrow.MatchesMap(map) || x != escrow.X || y != escrow.Y ||
                     owner != escrow.LootOwner || !escrow.CanBePublished(DateTime.UtcNow.Ticks) ||
                     !Calculations.Movement.ItemCheck(map, new Point(x, y)) ||
                     map.Objects.OfType<GroundItem>().Any(g => g.Escrow != null && g.Escrow.Uid == escrow.Uid))
