@@ -1126,5 +1126,7 @@ Check 'F11 blessing rolls independently after sockets with original grade thresh
 Check 'F11 normal gear starts at plus zero and repeats the four percent roll' ($itemsSource11.Contains('Item=newStructures.ItemInfo(finalUID);Item.Plus=(byte)ProgressiveCount(5,4);') -and $itemsSource11.Contains('publicstaticintProgressiveCount(intMaxValue,doublePercentPerIncrement){varresult=0;while(PercentPerIncrement*1000>Kernel.RandomNext(100000))result++;returnresult;}'))
 $plusRoll11 = $game.GetType('Albetros.Game.Calculations.Items', $true).GetMethod('ProgressiveCount', [type[]]@([int],[double]))
 Check 'F11 failed first enhancement roll leaves gear unenhanced' ($plusRoll11.Invoke($null, [object[]]@(5,0.0)) -eq 0)
+# Build-Original Calculations/Items.cs, GenerateItemDrop. Boots occupy the first 20 rolls.
+Check 'F11 boots use type 160 and the original monster level range capped at 24' ($itemsSource11.Contains('publicstaticintBootsMaxLevel=24;') -and $itemsSource11.Contains('intrand=Kernel.RandomNext(0,1200);if(rand>=0&&rand<20){level=(ushort)Kernel.RandomNext(Killed.BaseMonster.Level/15,Math.Min(BootsMaxLevel,(Killed.BaseMonster.Level/6)+1));type=160;}elseif(rand>=20&&rand<50)'))
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"
