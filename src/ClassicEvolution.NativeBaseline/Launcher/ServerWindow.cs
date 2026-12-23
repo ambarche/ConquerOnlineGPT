@@ -34,7 +34,7 @@ internal static class ServerWindow
 
     internal static Form Create()
     {
-        var form=new Form { Text="Classic Evolution Server",ClientSize=new Size(640,590),FormBorderStyle=FormBorderStyle.FixedDialog,
+        var form=new Form { Text="Classic Evolution Server",ClientSize=new Size(640,692),FormBorderStyle=FormBorderStyle.FixedDialog,
             MaximizeBox=false,StartPosition=FormStartPosition.CenterScreen };
         var heading=new Label { Text="CLASSIC EVOLUTION SERVER",Font=new Font("Segoe UI",15,FontStyle.Bold),AutoSize=true,Location=new Point(22,18) };
         var status=new Label { Text="Press Start Server.",Location=new Point(24,56),Size=new Size(592,40) };
@@ -49,6 +49,7 @@ internal static class ServerWindow
             ScrollBars=ScrollBars.Both,Font=new Font("Consolas",8.5f) };
         form.Controls.AddRange(new Control[]{heading,status,game,login,address,start,stop,restart,open,log});
         AddUpdates(form);
+        AddDoor(form);
 
         bool busy=false,passwordRefused=false;
         long shown=-1;
@@ -232,6 +233,53 @@ internal static class ServerWindow
         timer.Tick+=delegate { if(!busy && running!=null) text.Text="Players get update "+running.Version+". Files given out: "+running.Given+"."; };
         form.Disposed+=delegate { timer.Dispose(); if(running!=null) running.Dispose(); };
         refresh();
+        timer.Start();
+    }
+
+    // Players on other PCs. Closed until the owner opens it, and closed again when this window closes. It may stay open over a
+    // restart of the servers: a player then hears that the game server does not answer. The firewall and the router are the owner's.
+    static void AddDoor(Form form)
+    {
+        const string help="Players on other PCs cannot come in. Choose the address of this PC where they come in, then press Let players in.";
+        var text=new Label { Text=help,Location=new Point(24,588),Size=new Size(592,48) };
+        var box=new ComboBox { DropDownStyle=ComboBoxStyle.DropDownList,Location=new Point(24,648),Size=new Size(290,24) };
+        var button=new Button { Text="Let players in",Location=new Point(324,642),Size=new Size(140,34) };
+        form.Controls.AddRange(new Control[]{text,box,button});
+        Passage door=null;
+        string place=null;
+        Action fill=delegate
+        {
+            string chosen=box.SelectedItem as string;
+            box.Items.Clear();
+            try { box.Items.AddRange(ServerDoor.Addresses().ToArray()); }
+            catch(System.Net.NetworkInformation.NetworkInformationException error) { text.Text="Windows did not name the addresses: "+error.Message; }
+            box.SelectedIndex=box.Items.Count==0?-1:Math.Max(0,chosen==null?0:box.Items.IndexOf(chosen));
+        };
+        Action refresh=delegate { box.Enabled=door==null; button.Enabled=door!=null || box.SelectedIndex>=0; button.Text=door!=null?"Close the door":"Let players in"; };
+        Action show=delegate { text.Text="Players come in at "+place+", port "+door.Port+". Connections now: "+door.Count+
+            ". From the internet only when your router and firewall let this port in; this program does not change them."; };
+        box.DropDown+=delegate { fill(); refresh(); };
+        button.Click+=delegate
+        {
+            try
+            {
+                if(door!=null) { door.Dispose(); door=null; text.Text=help; Program.Log("DOOR_CLOSED"); }
+                else
+                {
+                    place=((string)box.SelectedItem).Split(' ')[0];
+                    // Inside, everything answers at the private address: Login, Game and the updates.
+                    door=ServerDoor.Open(System.Net.IPAddress.Parse(place),Passage.DoorPort,System.Net.IPAddress.Parse(OriginalClientPin.PrivateAddress),ServerDoor.Ports);
+                    show(); Program.Log("DOOR_OPEN port="+Passage.DoorPort);
+                }
+            }
+            catch(System.Net.Sockets.SocketException error) { text.Text="Players cannot come in at this address: "+error.Message; }
+            catch(IOException) { /* only the log */ }
+            refresh();
+        };
+        var timer=new Timer { Interval=1000 };
+        timer.Tick+=delegate { if(door!=null) show(); };
+        form.Disposed+=delegate { timer.Dispose(); if(door!=null) door.Dispose(); };
+        fill(); refresh();
         timer.Start();
     }
 

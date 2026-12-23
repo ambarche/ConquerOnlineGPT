@@ -208,10 +208,10 @@ internal static partial class Launcher
     // contact the public address, and Play does not start the client against it.
     static string AskServers(string login,int[] loginPorts,string game,int gamePort)
     {
-        if(!OriginalPortReachable(game,gamePort))
+        if(!ServerPortReachable(game,gamePort))
             return "The game server does not answer. It is closed, or this PC cannot reach it.";
         foreach(int port in loginPorts)
-            if(!OriginalPortReachable(login,port)) return "The game server runs, but the login server does not answer at "+login+":"+port+".";
+            if(!ServerPortReachable(login,port)) return "The game server runs, but the login server does not answer at "+login+":"+port+".";
         return null;
     }
     static string ServerRefusal()
@@ -289,7 +289,11 @@ internal static partial class Launcher
             catch(Exception error){try{Log("SERVER_STATUS "+error.GetType().Name);}catch{}}
             finally{asking=false;}
         };
-        form.Disposed+=delegate{timer.Dispose();};
+        form.FormClosing+=delegate(object sender,FormClosingEventArgs e){
+            if(e.CloseReason!=CloseReason.UserClosing||!RoadInUse())return;
+            e.Cancel=true;status.Text="The game reaches the server through this window. Close the game first.";
+        };
+        form.Disposed+=delegate{timer.Dispose();CloseRoad();};
         timer.Start();
     }
 
@@ -297,7 +301,7 @@ internal static partial class Launcher
     {
         // The signed launcher declares a publisher-supported config that was
         // independently qualified for these endpoints. The existing manifest
-        // pins that file's exact bytes. There is no runtime rewrite or redirect.
+        // pins that file's exact bytes. It is never rewritten; LauncherRoad.cs leads to a server on another PC.
         string config=OriginalClientPin.EndpointConfiguration;
         Require(!string.IsNullOrWhiteSpace(config),
             "New Generation: no qualified native endpoint file is pinned. Play is unavailable.");

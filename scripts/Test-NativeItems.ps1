@@ -1159,7 +1159,7 @@ Add-Type -AssemblyName System.Windows.Forms
 $server1 = [Reflection.Assembly]::LoadFrom((Join-Path $PSScriptRoot '..\build\ClassicEvolution.Native\ClassicEvolution.Server.exe' | Resolve-Path).Path)
 $program1 = $server1.GetType('Program', $true); $window1 = $server1.GetType('ServerWindow', $true).GetMethod('Create', $all).Invoke($null, @())
 try { $buttons1 = @($window1.Controls | Where-Object { $_ -is [Windows.Forms.Button] } | ForEach-Object { $_.Text }); $on1 = @($window1.Controls | Where-Object { $_ -is [Windows.Forms.Button] -and $_.Enabled } | ForEach-Object { $_.Text }) } finally { $window1.Dispose() }
-Check 'S1 the server window has Start, Stop, Restart and the log, and no Play' (($buttons1 -join ',') -eq 'Start Server,Stop Server,Restart Server,Open log,Open update folder,Make update,Give out updates' -and -not $server1.GetType('Launcher'))
+Check 'S1 the server window has Start, Stop, Restart and the log, and no Play' (($buttons1 -join ',') -eq 'Start Server,Stop Server,Restart Server,Open log,Open update folder,Make update,Give out updates,Let players in' -and -not $server1.GetType('Launcher'))
 Check 'S1 without a running server only Start can be pressed' ($on1 -contains 'Start Server' -and $on1 -notcontains 'Stop Server' -and $on1 -notcontains 'Restart Server')
 $state1 = $program1.GetMethod('ServerState', $all); $reason1 = $program1.GetMethod('FailureReason', $all)
 Check 'S1 Login and Game are shown as stopped' ($state1.Invoke($null, [object[]]@('Game')) -eq 'stopped' -and $state1.Invoke($null, [object[]]@('Login')) -eq 'stopped')
@@ -1317,5 +1317,49 @@ try {
     Check 'S4 a saved size that does not fit this screen is not shown as chosen' ($read4.Invoke($null, [object[]]@($file4, $list4.PSObject.BaseObject)) -eq -1)
 }
 finally { if ([IO.Directory]::Exists($root4)) { [IO.Directory]::Delete($root4, $true) } }
+# S5: a server on another PC. 127.0.0.1 takes the place of the server, 127.0.0.2 of its door, 127.0.0.3 of the address in Server.dat.
+$root3 = [string](Join-Path ([IO.Path]::GetTempPath()) ('ce-road-' + [Guid]::NewGuid().ToString('N'))); $folder3 = "$root3\server"; $game3 = "$root3\game"; $state3 = "$game3\update-state"
+$doors5 = $server1.GetType('ServerDoor', $true); $roads5 = $launcher3.GetNestedType('Road', $all); $read5 = $launcher3.GetMethod('ReadRoad', $all)
+$passage5 = $player2.Dll.GetType('Passage', $true); $door5 = $null; $way5 = $null; $inside5 = $null; $client5 = $null; $taken5 = $null; $on3 = $null; $hidden5 = $null
+function Road5([string]$text) { Put3 "$root3\server-address.txt" $text; $read5.Invoke($null, [object[]]@("$root3\server-address.txt")) }
+function Name5([string]$text) { try { $road = Road5 $text; "$($roads5.GetField('Host').GetValue($road)):$($roads5.GetField('Port').GetValue($road))" } catch { 'refused' } }
+function Answers5($road, [int]$port) { [bool]$roads5.GetMethod('Answers').Invoke($road, [object[]]@($port)) }
+function Pass5($from, $to) { $from.ReceiveTimeout = 5000; $b = New-Object byte[] 60000; (New-Object Random 5).NextBytes($b); $from.GetStream().Write($b, 0, $b.Length); $to.ReceiveTimeout = 5000
+    $c = New-Object byte[] $b.Length; $n = 0; while ($n -lt $c.Length) { $r = $to.GetStream().Read($c, $n, $c.Length - $n); if ($r -le 0) { break }; $n += $r }; [Convert]::ToBase64String($b) -ceq [Convert]::ToBase64String($c) }
+try {
+    Check 'S5 the address of the server is one IPv4 address or name' ((Name5 '192.168.1.20') -eq '192.168.1.20:18766' -and (Name5 " play.example.com:4000`r`n") -eq 'play.example.com:4000' -and
+        @('', 'a b', '1.2.3.4:0', '1.2.3.4:70000', 'http://x', "a`nb", '184.175.115.24', '169.254.68.168' | Where-Object { (Name5 $_) -ne 'refused' }).Count -eq 0 -and
+        $null -eq $read5.Invoke($null, [object[]]@("$root3\none.txt")))
+    $inside5 = New-Object Net.Sockets.TcpListener ([Net.IPAddress]::Loopback), 0; $inside5.Start(); $port5 = $inside5.LocalEndpoint.Port
+    $hidden5 = New-Object Net.Sockets.TcpListener ([Net.IPAddress]::Loopback), 0; $hidden5.Start(); $secret5 = $hidden5.LocalEndpoint.Port
+    $free5 = New-Object Net.Sockets.TcpListener ([Net.IPAddress]::Loopback), 0; $free5.Start(); $off5 = $free5.LocalEndpoint.Port; $free5.Stop()
+    Put3 "$game3\ini\info.ini" 'old'; Put3 "$folder3\files\ini\info.ini" 'from far'; [void](Make3); $on3 = Give3; $loads5 = [int](Port3 $on3)
+    $ports5 = [int[]]@($port5, $off5, $loads5)
+    $door5 = $doors5.GetMethod('Open', $all).Invoke($null, [object[]]@([Net.IPAddress]::Parse('127.0.0.2'), 0, [Net.IPAddress]::Loopback, $ports5.PSObject.BaseObject))
+    $outside5 = [int]$door5.GetType().GetProperty('Port', $all).GetValue($door5, $null); $road5 = Road5 "127.0.0.2:$outside5"
+    Check 'S5 a player on another PC hears whether the server answers' ((Answers5 $road5 $port5) -and -not (Answers5 $road5 $off5))
+    Check 'S5 the door leads to no other port of the server PC' (-not (Answers5 $road5 $secret5) -and -not $hidden5.Pending() -and (($doors5.GetField('Ports', $all).GetValue($null)) -join ',') -eq '9959,9960,5816,18765')
+    if ($inside5.Pending()) { $inside5.AcceptTcpClient().Close() } # the question from above
+    $listen5 = $roads5.GetMethod('Listen')
+    $way5 = $listen5.Invoke($road5, [object[]]@([Net.IPAddress]::Parse('127.0.0.3'), 0, $port5)); $near5 = [int]$passage5.GetProperty('Port', $all).GetValue($way5, $null)
+    $client5 = New-Object Net.Sockets.TcpClient '127.0.0.3', $near5; $wait5 = $inside5.BeginAcceptTcpClient($null, $null)
+    if ($wait5.AsyncWaitHandle.WaitOne(8000)) { $taken5 = $inside5.EndAcceptTcpClient($wait5) }
+    Check 'S5 the client reaches the server through launcher and door, unchanged in both directions' ($taken5 -and (Pass5 $client5 $taken5) -and (Pass5 $taken5 $client5))
+    $taken5.Close(); $client5.ReceiveTimeout = 8000
+    Check 'S5 the client hears at once that the server closed the connection' ($client5.GetStream().ReadByte() -eq -1)
+    $way5.Dispose(); $way5 = $listen5.Invoke($road5, [object[]]@([Net.IPAddress]::Loopback, 0, $loads5))
+    Check 'S5 signed updates come through the same door' ((Update3 ([int]$passage5.GetProperty('Port', $all).GetValue($way5, $null))) -like '*was installed*' -and (Get3 'ini\info.ini') -eq 'from far')
+    $raw5 = New-Object Net.Sockets.TcpClient '127.0.0.2', $outside5
+    try { $raw5.ReceiveTimeout = 8000; $hello5 = [Text.Encoding]::ASCII.GetBytes("GET / HT"); $raw5.GetStream().Write($hello5, 0, 8); $said5 = $raw5.GetStream().ReadByte() } catch { $said5 = -1 } finally { $raw5.Close() }
+    $door5.Dispose(); $door5 = $null
+    Check 'S5 the door says nothing to other programs, and closed it lets nobody in' ($said5 -eq -1 -and -not (Answers5 $road5 $port5))
+    $command5 = [string]$launcher3.GetMethod('AddressCommand', $all).Invoke($null, [object[]]@('C:\W\netsh.exe', [string[]]@('184.175.115.24', '169.254.68.168')))
+    Check 'S5 the launcher asks Windows only for the two addresses, inside this PC and until the restart' ([regex]::Matches($command5, 'netsh\.exe').Count -eq 2 -and
+        [regex]::Matches($command5, "add address name=$([Net.NetworkInformation.NetworkInterface]::LoopbackInterfaceIndex) address=(184\.175\.115\.24|169\.254\.68\.168) mask=255\.255\.255\.255 store=active skipassource=true").Count -eq 2)
+}
+finally {
+    foreach ($open5 in $way5, $door5, $on3) { if ($open5) { $open5.Dispose() } }; foreach ($open5 in $client5, $taken5) { if ($open5) { $open5.Close() } }
+    foreach ($open5 in $inside5, $hidden5) { if ($open5) { $open5.Stop() } }; if ([IO.Directory]::Exists($root3)) { [IO.Directory]::Delete($root3, $true) }
+}
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

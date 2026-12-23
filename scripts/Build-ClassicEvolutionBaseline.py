@@ -115,14 +115,16 @@ player_sources={'Launcher.cs','OriginalBaseline.cs','NewGenerationProfile.cs','N
 server_window=tree/'Launcher'/'ServerWindow.cs'
 # Updates (part S3): the format of the signed list is in both programs, the key and the giving out only in the server program.
 update_list=tree/'Launcher'/'Updates.cs';update_server=tree/'Launcher'/'UpdateServer.cs';update_client=tree/'Launcher'/'LauncherUpdates.cs'
-if not all(x.is_file() for x in (server_window,update_list,update_server,update_client)):raise RuntimeError('Server window or update source missing')
+# Players on other PCs (part S5): the passage is in both programs, the door only in the server program, the way to it only in the launcher.
+passage=tree/'Launcher'/'Passage.cs';server_door=tree/'Launcher'/'ServerDoor.cs';launcher_road=tree/'Launcher'/'LauncherRoad.cs'
+if not all(x.is_file() for x in (server_window,update_list,update_server,update_client,passage,server_door,launcher_road)):raise RuntimeError('Server window, update or passage source missing')
 if server_shared|player_sources!={x.name for x in launcher_map.values()} or server_shared&player_sources!={'BlockedInstallationPins.cs'}:
     raise RuntimeError('Sources of the two programs changed')
 print('CHANGED_SINCE_IMPORT='+str(len(changed_since_import))+' '+' '.join(changed_since_import))
 # Verify exactly one materialized version of each source.
 for group in ('Game','Login','Launcher'):
     n=len(list((tree/group).rglob('*.cs')))
-    target={'Game':146,'Login':11,'Launcher':15}[group] # 11 of the launcher, ServerWindow.cs and three for the updates
+    target={'Game':146,'Login':11,'Launcher':18}[group] # 11 of the launcher, ServerWindow.cs, three for the updates and three for players on other PCs
     if n!=target:raise RuntimeError('Unexpected duplicate '+group+' sources: '+str(n))
 out.mkdir(parents=True,exist_ok=True)
 def rewrite_rsp(text,refs,dest_exe):
@@ -406,7 +408,7 @@ def compile_program(unit,exe,names,changes,extra):
     return warnings
 no_database=[(r'^/reference:"[^"\n]+\\MySql\.Data\.dll"\n',''),(r'^/reference:"[^"\n]+\\System\.Data\.dll"\n','')]
 warn_server=compile_program('Server',server_exe,server_shared,[(r'^/main:Launcher$','/main:ServerWindow')],['"'+str(pins)+'"','"'+str(server_window)+'"',
-    '"'+str(update_list)+'"','"'+str(update_server)+'"',
+    '"'+str(update_list)+'"','"'+str(update_server)+'"','"'+str(passage)+'"','"'+str(server_door)+'"',
     '/reference:"C:\\Program Files (x86)\\Reference Assemblies\\Microsoft\\Framework\\.NETFramework\\v4.8\\System.Security.dll"'])
 # The public half of the key that signs the updates. The server program makes the key once and keeps it for the owner's Windows account;
 # it refuses when update-key.txt of an earlier build names another key, because then the launchers of the players could not update any more.
@@ -418,7 +420,7 @@ if not re.fullmatch(r'[A-Za-z0-9+/]{400,800}={0,2}',update_key):raise RuntimeErr
 player_pins=out/'LauncherPins.Generated.cs'
 player_pins.write_text('internal static class RuntimePins {\n internal const string ApprovedClientManifest="'+
     file_hashes['ApprovedClientManifest']+'";\n}\ninternal static class UpdatePin {\n internal const string PublicKey="'+update_key+'";\n}\n',encoding='utf-8')
-player_extra=['"'+str(x)+'"' for x in (player_pins,update_list,update_client)]
+player_extra=['"'+str(x)+'"' for x in (player_pins,update_list,update_client,passage,launcher_road)]
 warn_launcher=compile_program('Launcher',launcher_exe,player_sources,no_database+[(r',INTEGRATED_ALBETROS$','')],player_extra)
 warn_test=compile_program('TestLauncher',test_launcher_exe,player_sources,no_database+[(r',INTEGRATED_ALBETROS$',',OWNER_TEST_BUILD')],player_extra)
 # Last, when nothing else can fail: the client copy gets the two files that the new launcher expects.
@@ -444,9 +446,9 @@ for name in (old_launcher_exe.name+'.config','original-client-manifest.txt','new
 result={
     'unit':'ONE_NATIVE_BASELINE','sourceRoot':str(tree),'buildRoot':str(out),
     'gameSources':len(game_sources),'loginSources':len(login_sources),
-    'launcherSources':len(player_sources)+2,'Game':'PASS','Login':'PASS','Launcher':'PASS','TestLauncher':'PASS','Server':'PASS',
+    'launcherSources':len(player_sources)+4,'Game':'PASS','Login':'PASS','Launcher':'PASS','TestLauncher':'PASS','Server':'PASS',
     'warnings':{'Game':warn_game,'Login':warn_login,'Launcher':warn_launcher,'TestLauncher':warn_test,'Server':warn_server},
-    'serverSources':len(server_shared)+3,'serverSha256':sha(server_exe),
+    'serverSources':len(server_shared)+5,'serverSha256':sha(server_exe),
     'gameSha256':sha(game_exe),'loginSha256':sha(login_exe),
     'launcherSha256':sha(launcher_exe),'testLauncherSha256':sha(test_launcher_exe),'pinMatch':True,
     'ConfigSha256':file_hashes['SharedConfig'],
@@ -456,7 +458,7 @@ result={
 (out/'Build.Result.json').write_text(json.dumps(result,indent=2)+'\n',encoding='utf-8')
 manifest_path=repo/'docs'/'inventory'/'cp03-native-cumulative-source-manifest-20261222.json'
 manifest_path.write_text(json.dumps({'sourceRoot':str(tree),'sourceFiles':manifest},indent=2)+'\n',encoding='utf-8')
-print('ONE_TREE=PASS GAME_SOURCE='+str(len(game_sources))+' LOGIN_SOURCE='+str(len(login_sources))+' LAUNCHER_SOURCE='+str(len(player_sources)+2)+' SERVER_SOURCE='+str(len(server_shared)+3))
+print('ONE_TREE=PASS GAME_SOURCE='+str(len(game_sources))+' LOGIN_SOURCE='+str(len(login_sources))+' LAUNCHER_SOURCE='+str(len(player_sources)+4)+' SERVER_SOURCE='+str(len(server_shared)+5))
 print('ONE_BUILD=PASS GAME='+result['gameSha256'][:14]+' LOGIN='+result['loginSha256'][:14])
 print('LAUNCHER_AUTO_PINS=PASS '+result['launcherSha256'][:14])
 print('WARNINGS Game='+str(warn_game)+' Login='+str(warn_login)+' Launcher='+str(warn_launcher)+' Server='+str(warn_server))

@@ -426,9 +426,10 @@ static void VerifyOriginalExecutableTrust(string path,string relative)
     static ProcessStartInfo OriginalStartInfo(string executable)
     {
         // Never inject a DLL, patch an executable, rewrite authentication, or
-        // redirect a connection. Entry and arguments are fixed at build time.
+        // redirect a connection inside the client. Entry and arguments are fixed at build time.
 #if ORIGINAL_NEW_GENERATION
         RequireNewGenerationRealmReady();
+        OpenRoad(); // only with server-address.txt: the server is on another PC
 #endif
         return new ProcessStartInfo(executable,OriginalClientPin.Arguments){
             WorkingDirectory=Path.GetDirectoryName(executable),

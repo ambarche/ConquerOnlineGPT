@@ -10,7 +10,7 @@ checks=[]
 def check(name,ok):
     checks.append({'name':name,'pass':bool(ok)})
 def digest(path):return hashlib.sha256(path.read_bytes()).hexdigest().upper()
-for part,count in (('Game',146),('Login',11),('Launcher',15)):
+for part,count in (('Game',146),('Login',11),('Launcher',18)):
     paths=list((src/part).rglob('*.cs'))
     check(part+' single source list',len(paths)==count and len(set(x.relative_to(src/part).as_posix().lower() for x in paths))==count)
 for part,filename,key in (('Game','Albetros.Game.exe','gameSha256'),
@@ -49,7 +49,7 @@ check('Server program holds the server control and no code of the game client',
 # The other way round: names (one byte a letter) and texts (two bytes a letter) of the server, in any case. The server file shows
 # that the search finds them. A path of this PC and its name must not be there either.
 def holds(data,word):return word.encode() in data.lower() or word.encode('utf-16-le') in data.lower()
-server_words=('albetros','mysql','ce_cp03','password','dpapi','serverpair','gracefulstop','client-address','powershell')
+server_words=('albetros','mysql','ce_cp03','password','dpapi','serverpair','gracefulstop','client-address','powershell','serverdoor')
 own_words=('cq gpt','ambaroski','c:\\users')
 check('Launcher holds nothing of the server, no password, no path of this PC; only the test build has the second game',
       all(holds(server_file,x) for x in server_words) and

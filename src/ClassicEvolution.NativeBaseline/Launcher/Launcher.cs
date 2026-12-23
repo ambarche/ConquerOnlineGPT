@@ -329,7 +329,11 @@ internal static partial class Launcher {
                     try{
                         using(var p=await System.Threading.Tasks.Task.Run(()=>StartClient(mode))){}
                         if(form.IsDisposed)return;
-                        if(!keepOpen)form.Close();else{status.Text="The game is running. Play comes back when you close it.";verify.Enabled=true;}
+                        bool needed=false;
+#if ORIGINAL_NEW_GENERATION
+                        needed=RoadIsOpen; // the game talks through this program
+#endif
+                        if(!keepOpen&&!needed)form.Close();else{status.Text="The game is running. Play comes back when you close it.";verify.Enabled=true;}
                     }catch(Exception ex){
                         try{Log("STARTUP FAIL "+ex.GetType().Name);}catch{}
                         // The reason stays visible beside the result of the new check.

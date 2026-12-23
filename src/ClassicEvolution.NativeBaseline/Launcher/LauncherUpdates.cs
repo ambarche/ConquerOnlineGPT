@@ -31,15 +31,22 @@ internal static partial class Launcher
         if(SecondClientRunning()) return;
 #endif
         // The private address of the game server, as in ServerRefusal: the public one may belong to a stranger.
-        UpdateNotice=RunUpdates(NewGenerationDirectory(),new Uri("http://"+NewGenerationPrivateAddress()+":"+UpdateList.Port+"/"),UpdatePin.PublicKey);
+        var road=FindRoad();
+        if(road==null)
+            UpdateNotice=RunUpdates(NewGenerationDirectory(),new Uri("http://"+NewGenerationPrivateAddress()+":"+UpdateList.Port+"/"),UpdatePin.PublicKey);
+        else if(!road.Answers(UpdateList.Port)) UpdateNotice=RunUpdatesFrom(NewGenerationDirectory(),null,UpdatePin.PublicKey,false);
+        else
+            // Through the door of the server on another PC; this needs no address of the game and no administrator rights.
+            using(var passage=road.Listen(System.Net.IPAddress.Loopback,0,UpdateList.Port))
+                UpdateNotice=RunUpdatesFrom(NewGenerationDirectory(),new Uri("http://127.0.0.1:"+passage.Port+"/"),UpdatePin.PublicKey,true);
     }
 
     // Returns what the player should read, or an empty text. Without an answer or with a bad update the game stays as it was.
-    static string RunUpdates(string client,Uri origin,string key)
+    static string RunUpdates(string client,Uri origin,string key) { return RunUpdatesFrom(client,origin,key,OriginalPortReachable(origin.Host,origin.Port)); }
+    static string RunUpdatesFrom(string client,Uri origin,string key,bool answers) // origin is used only when it answers
     {
         const string stuck="The last update stopped halfway and could not be taken back yet. Close the game, then press Verify files.";
         string state=UpdateState(client),journal=Path.Combine(state,"journal.txt");
-        bool answers=OriginalPortReachable(origin.Host,origin.Port);
         if(!Directory.Exists(state))
         {
             if(!answers&&!Directory.Exists(Path.Combine(client,UpdateList.Before))) return "";
