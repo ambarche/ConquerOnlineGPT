@@ -1018,7 +1018,7 @@ namespace Albetros.Game
             {
                 switch(npc)
                 {
-                    case 10: case 45: case 380: case 1338: case 1342: case 4293:
+                    case 950: case 1152: case 6701: case 6702: case 10: case 45: case 380: case 1338: case 1342: case 4293:
                     case 5050: case 5672: case 6135: case 6297: case 6298: case 6299:
                     case 7000: case 10054: case 600075: return true;
                     default: return false;
@@ -1034,6 +1034,7 @@ namespace Albetros.Game
             internal static bool FreeTravelOption(uint npc,uint option)
             {
                 if(!IsFreeTravelNpc(npc)) return false;
+                if(npc==1152) return option==8;
                 if(npc==10) return option==0;
                 if(npc==4293) return option==2;
                 if(npc==5672) return option==3;
@@ -1058,7 +1059,9 @@ namespace Albetros.Game
                     case 6297: return map==1036;
                     case 6298: return map==1858;
                     case 6299: return map==1860;
-                    case 7000: return map==1038;
+                    case 6701: case 6702: case 7000: return map==1038;
+                    // The actual nearby NPC determines the source, including event rooms.
+                    case 950: case 1152: return map!=0;
                     case 600075: return map==1039;
                     default: return false;
                 }
@@ -1068,6 +1071,11 @@ namespace Albetros.Game
                 if(!FreeTravelOption(npc,option)) return null;
                 switch(npc)
                 {
+                    case 950: return new PaidNpcService(1002,439,383,0,0,true);
+                    // 1152.npc advertises virtue but option 8 only tests level.
+                    case 1152: return new PaidNpcService(1351,15,127,0,0,true);
+                    case 6701: return new PaidNpcService(1038,162,199,0,0,true);
+                    case 6702: return new PaidNpcService(1038,209,177,0,0,true);
                     case 10: return new PaidNpcService(1002,438,382,0,0,true,0,0,true);
                     case 10054: return new PaidNpcService(1000,971,666,0,0,true);
                     case 1338: return new PaidNpcService(1036,205,196,0,0,true);

@@ -281,7 +281,7 @@ namespace Albetros.Game
 
         private readonly object nativeNpcGate = new object();
         private readonly HashSet<byte> nativeNpcOptions = new HashSet<byte>();
-        private Npc nativeDialogNpc;
+        private ILocatableObject nativeDialogNpc;
         private bool nativeNpcReady;
         private bool nativeNpcPublicationFailed;
         private int nativeNpcDispatchThread;
@@ -645,13 +645,13 @@ namespace Albetros.Game
             if (!user.CanAcceptSessionInput()) user.Disconnect(false);
         }
 
-        private bool NativeNpcNearby(Npc npc)
+        private bool NativeNpcNearby(ILocatableObject npc)
         {
             return npc != null && NativeRegistered() && user.CanAcceptSessionInput() &&
                 user.FinishedLogin && user.Alive && user.Map != null &&
-                object.ReferenceEquals(npc.Map, user.Map) &&
+                Player.NativeDialogRole(npc) && object.ReferenceEquals(npc.Map, user.Map) &&
                 object.ReferenceEquals(user.Map.Search(npc.UID), npc) &&
-                Math.Abs((long)npc.X - user.X) <= 18 && Math.Abs((long)npc.Y - user.Y) <= 18;
+                Math.Abs((long)npc.Location.X - user.X) <= 18 && Math.Abs((long)npc.Location.Y - user.Y) <= 18;
         }
 
         // Only a fully published dialog from this synchronous NPC invocation
@@ -674,7 +674,7 @@ namespace Albetros.Game
             if (action == DialogAction.Create) nativeNpcReady = true;
         }
 
-        private void DispatchNativeNpc(Npc npc, byte option, string input)
+        private void DispatchNativeNpc(ILocatableObject npc, byte option, string input)
         {
             nativeNpcOptions.Clear();
             nativeNpcReady = false;
@@ -697,7 +697,7 @@ namespace Albetros.Game
                 uint uid;
                 if (user.Map == null || !RequestNpc.TryDecodeNativeOpen(frame, out uid))
                 { Console.WriteLine("NATIVE_NPC open_not_understood size={0}", frame.Length); return; }
-                var npc = user.Map.Search(uid) as Npc;
+                var npc = user.Map.Search(uid);
                 bool near = NativeNpcNearby(npc);
                 Console.WriteLine("NATIVE_NPC open uid={0} map={1} near={2}", uid, user.MapID, near);
                 if (!near) return;

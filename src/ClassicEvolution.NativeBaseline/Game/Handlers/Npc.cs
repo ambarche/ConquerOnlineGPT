@@ -994,14 +994,6 @@ namespace Albetros.Game
             return npcID >= 4452 && npcID <= 4462;
         }
 
-        internal static bool NativeTravelDenied(uint npc,uint option)
-        {
-            // Labyrinth charges advertised but absent from original writer; no invented debit.
-            // Guild winner is not qualified.
-            // NPC950 has a script but no confirmed placement in the recovery snapshot.
-            return (npc==1152 && option==8) || (npc==950 && option==1) ||
-                ((npc==6701 || npc==6702) && (option==1 || option==2));
-        }
         internal static bool NativeTravelReadOnly(uint npc,uint option)
         {
             if(npc==1152) return option<=5 || (option>=9 && option<=14);
@@ -1098,10 +1090,20 @@ namespace Albetros.Game
                         npcID==6701 || npcID==6702 || npcID==8588 || npcID==8589)
                     {
                         if(linkBack==255) return;
-                        bool denied=NativeTravelDenied(npcID,linkBack);
-                        if(denied || Database.PaidNpcService.FreeTravelOption(npcID,linkBack))
+                        if((npcID==6701 || npcID==6702) && linkBack==2)
                         {
-                            bool done=!denied && user.TryNativeFreeTravel(npcID,linkBack);
+                            user.TryNativeGate(npcID);
+                            return;
+                        }
+                        if(npcID==1152 && linkBack==8 && user.Level<70)
+                        {
+                            var low=new NpcTalk(user,63);
+                            low.AddTextLine("Your Level is not high enough, or you currently dont have enough virture points");
+                            low.AddOption("OK, Thanks",255); low.SendFinal(); return;
+                        }
+                        if(Database.PaidNpcService.FreeTravelOption(npcID,linkBack))
+                        {
+                            bool done=user.TryNativeFreeTravel(npcID,linkBack);
                             if(!user.CanAcceptSessionInput() || done) return;
                             var freePage=new NpcTalk(user,7);
                             freePage.AddTextLine("This travel service is not currently available.");

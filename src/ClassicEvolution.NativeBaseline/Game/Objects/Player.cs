@@ -2256,6 +2256,23 @@ namespace Albetros.Game
         }
 
         // Reuse the authorized native NPC dialog owner; no raw material/price/type from the client.
+        internal static bool NativeDialogRole(Core.Space.ILocatableObject role)
+        {
+            return role is Npc || (role is SOB && (role.UID==6701 || role.UID==6702) &&
+                role.Map!=null && role.Map.ID==1038 && role.Map.DynamicID==1038);
+        }
+
+        internal bool TryNativeGate(uint npc)
+        {
+            if(npc!=6701 && npc!=6702) return false;
+            return RunNativeNpcItemMutation(npc, () =>
+            {
+                if(Map.ID!=1038 || Map.DynamicID!=1038 || Guild==null ||
+                    Guild!=GuildWar.CurrentWinner || GuildRank<=GuildRank.TulipSupervisor) return false;
+                return npc==6701 ? GuildWar.ToggleLeftGate() : GuildWar.ToggleRightGate();
+            });
+        }
+
         private bool RunNativeNpcItemMutation(uint npc, Func<bool> action)
         {
             bool done = false;
@@ -2263,9 +2280,9 @@ namespace Albetros.Game
             {
                 if (!UsesNative5987Game || !FinishedLogin || !Alive || !CanAcceptSessionInput() ||
                     Trade != null || (Shop != null && Shop.Vending) || LastNPC != npc || Map == null) return;
-                var role = Map.Search(npc) as Npc;
-                if (role == null || !object.ReferenceEquals(Map, role.Map) ||
-                    Calculations.Movement.Distance(X, Y, role.X, role.Y) > 18) return;
+                var role = Map.Search(npc);
+                if (!NativeDialogRole(role) || !object.ReferenceEquals(Map, role.Map) ||
+                    Calculations.Movement.Distance(X, Y, (ushort)role.Location.X, (ushort)role.Location.Y) > 18) return;
                 done = action();
             };
             if (Kernel.ExclusiveItemWorldBoundaryHeld) execute();
@@ -2334,6 +2351,8 @@ namespace Albetros.Game
                     if(!nativeCurrencyLoaded || !OwnsSession() || !Kernel.ExclusiveItemWorldBoundaryHeld ||
                         Map==null || MapID!=Map.ID || !object.ReferenceEquals(Map.Search(UID),this) ||
                         !Database.PaidNpcService.FreeTravelSource(npc,Map.ID,Map.DynamicID,UID)) return false;
+                    if(npc==1152 && Level<70) return false;
+                    if((npc==6701 || npc==6702) && (Guild==null || Guild!=GuildWar.CurrentWinner)) return false;
                     var service=Database.PaidNpcService.FreeTravelFor(npc,option);
                     if(npc==45 || npc==600075)
                     {

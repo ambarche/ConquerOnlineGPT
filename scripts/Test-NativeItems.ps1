@@ -520,9 +520,9 @@ $replyType = $game.GetType('Albetros.Game.Packet.NpcReply', $true); $invited = $
 $a1 = [object[]]@($yes, [byte]0); $said = $invited.Invoke($null, $a1); [byte[]]$page = $yes.Clone(); $page[15] = 101; $a2 = [object[]]@($page, [byte]0)
 Check 'OK to an invitation is understood, a page of an NPC is not taken for one' ($said -and $a1[1] -eq 1 -and -not $invited.Invoke($null, $a2))
 $leads = $rules.GetMethod('LeadsToWaitingRoom', $all); function Leads([uint32]$npc, [int]$x, [int]$y, [uint32]$map) { $leads.Invoke($null, [object[]]@($npc, [uint16]$x, [uint16]$y, $map)) }
-$deny = $rules.GetMethod('NativeTravelDenied', $all); $open = $rules.GetMethod('NativeTravelReadOnly', $all)
-function Reaches([uint32]$npc, [uint32]$option) { -not $deny.Invoke($null, [object[]]@($npc, $option)) -and $open.Invoke($null, [object[]]@($npc, $option)) }
-Check 'the scripts of the events are reached, guild winner stays closed' ((Reaches 8589 1) -and (Reaches 8588 0) -and (Reaches 8588 1) -and (Reaches 8588 2) -and -not (Reaches 8589 0) -and -not (Reaches 8588 3) -and -not (Reaches 6701 1))
+$open = $rules.GetMethod('NativeTravelReadOnly', $all)
+function Reaches([uint32]$npc, [uint32]$option) { $open.Invoke($null, [object[]]@($npc, $option)) }
+Check 'the scripts of the events are reached, guild travel never runs as a menu' ((Reaches 8589 1) -and (Reaches 8588 0) -and (Reaches 8588 1) -and (Reaches 8588 2) -and -not (Reaches 8589 0) -and -not (Reaches 8588 3) -and -not (Reaches 6701 1))
 Check 'only the two scripts of the events lead into the waiting room' ((Leads 8589 54 65 1616) -and (Leads 8588 54 65 1616) -and -not (Leads 8588 54 65 1002) -and -not (Leads 10 54 65 1616) -and -not (Leads 8589 1 1 1616))
 
 $firework = $rules.GetMethod('FireworkEffect', $all)
@@ -1450,4 +1450,8 @@ function Light65([bool]$reject) {
 Check 'F65 the old rune goes and the next one comes in one transaction' ((Light65 $false) -eq 'Committed/True/False/DELETE+INSERT')
 Check 'F65 without the next rune the old one stays' ((Light65 $true) -eq 'Rejected/False/True/DELETE+INSERT')
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
+$service = $game.GetType('Albetros.Game.Database+PaidNpcService', $true)
+$travel = $service.GetMethod('FreeTravelFor', $all)
+Check 'F66 event exit and Labyrinth match the scripts' ((Goes 950 1) -eq '1002 439 383' -and (Goes 1152 8) -eq '1351 15 127' -and (Goes 1152 5) -eq 'nowhere')
+Check 'F66 gate entry travels and gate switches do not' ((Goes 6701 1) -eq '1038 162 199' -and (Goes 6702 1) -eq '1038 209 177' -and (Goes 6701 2) -eq 'nowhere' -and (Goes 6702 2) -eq 'nowhere')
 "NATIVE_ITEMS=$count/$count PASS"
