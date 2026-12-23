@@ -60,6 +60,11 @@ namespace Albetros.Game
            return Kernel.Itemtypes.Values.Where(t => t.Id >= first && t.Id <= last && t.Requirements.Level < belowLevel).Select(t => t.Id).ToArray();
        }
        internal static uint AnyOf(uint[] kinds) { return kinds[Kernel.RandomNext(0, kinds.Length)]; }
+       internal static uint GemDropKind(uint normal, int roll)
+       {
+           return roll == 1 ? normal + 1u : normal;
+       }
+
        internal static uint SilverPileKind(uint money)
        {
            if (money > 10000) return 1091020;
@@ -186,8 +191,7 @@ namespace Albetros.Game
            if (Calculations.Damage.PercentSuccess(.4))
            {
                uint dropID = Kernel.NormalGemIDs[Kernel.RandomNext(0, Kernel.NormalGemIDs.Count)];
-               if (Kernel.RandomNext(99) == 1)
-                   dropID++;
+               dropID = GemDropKind(dropID, Kernel.RandomNext(99));
                Point dropLoc = Calculations.Movement.FindItemLoc(this);
                if (Calculations.Movement.ItemCheck(Map, dropLoc))
                {

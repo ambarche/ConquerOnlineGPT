@@ -1076,5 +1076,14 @@ foreach ($case11 in @(@(50,1090000), @(51,1090010), @(100,1090010), @(101,109002
     $amount11 = [uint32]$case11[0]
     Check "F11 Albetros pile for $amount11 silver" ($pile11.Invoke($null, [object[]]@($amount11)) -eq $case11[1])
 }
+$gem11 = $monster11.GetMethod('GemDropKind', $all)
+foreach ($normal11 in 700001,700011,700021,700031,700041,700051,700061,700071) {
+    $wrong11 = 0
+    foreach ($roll11 in 0..98) {
+        $expected11 = if ($roll11 -eq 1) { $normal11 + 1 } else { $normal11 }
+        if ($gem11.Invoke($null, [object[]]@([uint32]$normal11, $roll11)) -ne $expected11) { $wrong11++ }
+    }
+    Check "F11 only roll 1 refines gem $normal11" ($wrong11 -eq 0)
+}
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"
