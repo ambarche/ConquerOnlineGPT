@@ -50,6 +50,20 @@ namespace Albetros.Game
                 String.Join(",", user.Inventory.Values.OrderBy(i => i.UniqueID).Select(i => i.UniqueID + ":" + i.Amount)));
         }
 
+        // What a firework shows above the player. The names are those of the client (3DEffect.ini); which item shows which one,
+        // and that it takes 100 stamina, comes from cq_action 200100 and 200110 of the original database in Canyon.
+        internal static string FireworkEffect(uint item)
+        {
+            return item == 720031 ? "firework-2love" : item == 720032 ? "firework-like" : "firework-1love"; // 720030: UNVERIFIED, its action is not in that database
+        }
+
+        // The bundle goes and its contents come in one database transaction, so nothing is left for the caller to remove.
+        private static bool OpenBundle(Player user, Structures.ItemInfo bundle, uint type, int count)
+        {
+            if (!user.TryNativeOpenBundle(bundle, type, count)) user.SendSystemMsg("You need {0} free places in your bag.", count);
+            return false;
+        }
+
         // Returns false when the item is not used up.
         private static bool ApplyItemEffect(Structures.ItemInfo item, Player user)
         {
@@ -205,12 +219,14 @@ namespace Albetros.Game
                 #region Met/DB Scrolls
 
                 case 720027:
+                    if (user.UsesNative5987Game) return OpenBundle(user, item, 1088001, 10);
                     if (user.Inventory.Count < 30)
                         user.AddItems(1088001, 10);
                     else
                         remove = false;
                     break;
                 case 720028:
+                    if (user.UsesNative5987Game) return OpenBundle(user, item, 1088000, 10);
                     if (user.Inventory.Count < 30)
                         user.AddItems(1088000, 10);
                     else
@@ -902,6 +918,24 @@ namespace Albetros.Game
                 case 1002050:
                     user.Health += 3000;
                     break;
+                case 720030: // Firework
+                case 720031: // EndlessLove
+                case 720032: // MyWish
+                    if (user.Stamina < 100)
+                    {
+                        user.SendSystemMsg("Sorry, you can not use firework until you have full stamina.");
+                        return false;
+                    }
+                    user.Stamina -= 100;
+                    user.SendToScreen(StringPacket.Create(StringAction.RoleEffect, FireworkEffect(item.StaticID), user.UID), true);
+                    break;
+                // Bundles of three; cq_action 50510, 50520 and 50530.
+                case 720011: // Panacea
+                case 720012: // Ginseng
+                case 720013: // Vanilla
+                    if (user.UsesNative5987Game) return OpenBundle(user, item, 1002000 + 10 * (item.StaticID - 720011), 3);
+                    remove = user.AddItems(1002000 + 10 * (item.StaticID - 720011), 3);
+                    break;
                 // Sold by the 5987 client; the amounts are those of its itemtype.dat.
                 case ShopFile.LifePotion:
                     user.Health += 5000;
@@ -1473,7 +1507,8 @@ namespace Albetros.Game
                 #endregion
                 default:
                     remove = false;
-                    user.SendMessage("SYSTEM", user.Name, "Unknown item usage for item ID: " + item.StaticID, 0xffffff, Core.Enum.ChatType.Talk);
+                    if (user.UsesNative5987Game) user.SendSystemMsg("This item cannot be used by itself. ({0})", item.StaticID);
+                    else user.SendMessage("SYSTEM", user.Name, "Unknown item usage for item ID: " + item.StaticID, 0xffffff, Core.Enum.ChatType.Talk);
                     break;
             }
             return remove;

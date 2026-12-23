@@ -1562,6 +1562,26 @@ namespace Albetros.Game
             return done;
         }
 
+        // One bundle out, count new items in.
+        internal static Database.InventoryWrite[] BundleWrites(Structures.ItemInfo bundle, uint type, int count)
+        {
+            var writes = new List<Database.InventoryWrite> { new Database.InventoryWrite(bundle, bundle.Amount,
+                bundle.Amount > 1 ? (ushort?)(bundle.Amount - 1) : null) };
+            while (count-- > 0)
+            {
+                var item = new Structures.ItemInfo(type);
+                item.Plus = item.Bless = item.Enchant = item.Gem1 = item.Gem2 = 0; item.Free = false;
+                writes.Add(new Database.InventoryWrite(item, 0, item.Amount, true));
+            }
+            return writes.ToArray();
+        }
+
+        internal bool TryNativeOpenBundle(Structures.ItemInfo bundle, uint type, int count)
+        {
+            return CommitNativeInventoryWrites(() => Alive && Trade == null && (Shop == null || !Shop.Vending) &&
+                Kernel.Itemtypes.ContainsKey(type) ? BundleWrites(bundle, type, count) : null);
+        }
+
         // Native shops reuse the same inventory publication and currency transaction.
         internal bool TryNativeShopBuy(uint type, uint quantity, bool cp, uint unitPrice, byte plus)
         {

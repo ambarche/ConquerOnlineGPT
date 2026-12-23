@@ -522,5 +522,16 @@ function Reaches([uint32]$npc, [uint32]$option) { -not $deny.Invoke($null, [obje
 Check 'the scripts of the events are reached, guild winner and poker stay closed' ((Reaches 8589 1) -and (Reaches 8588 0) -and (Reaches 8588 1) -and (Reaches 8588 2) -and -not (Reaches 8589 0) -and -not (Reaches 8588 3) -and -not (Reaches 6297 1) -and -not (Reaches 6701 1))
 Check 'only the two scripts of the events lead into the waiting room' ((Leads 8589 54 65 1616) -and (Leads 8588 54 65 1616) -and -not (Leads 8588 54 65 1002) -and -not (Leads 10 54 65 1616) -and -not (Leads 8589 1 1 1616))
 
+$firework = $rules.GetMethod('FireworkEffect', $all)
+Check 'fireworks show the effects the client has' ($firework.Invoke($null, [object[]]@([uint32]720031)) -eq 'firework-2love' -and $firework.Invoke($null, [object[]]@([uint32]720032)) -eq 'firework-like')
+
+# A bundle is opened in one step: it goes, its contents come, and never more than 40 items.
+$writesOf = $game.GetType('Albetros.Game.Player', $true).GetMethod('BundleWrites', $all); $validWrites = $game.GetType('Albetros.Game.Database', $true).GetMethod('ValidInventoryWrites', $all)
+foreach ($id in 720011, 1002000) { if (-not $types.ContainsKey([uint32]$id)) { Add-Type5987 $id 10 0 } }; $kernel.GetField('NextItemUID', $all).SetValue($null, (New-Raw $game.GetType('Albetros.Game.Kernel+NextUid', $true)))
+$itemKind = $game.GetType('Albetros.Game.Structures+ItemInfo', $true); $bundle = [Activator]::CreateInstance($itemKind, [object[]]@([uint32]720011))
+$opened = $writesOf.Invoke($null, [object[]]@($bundle.PSObject.BaseObject, [uint32]1002000, 3))
+function Bundle-Fits([int]$others) { $rows = New-Object 'System.Collections.Generic.Dictionary[uint32,uint16]'; $rows.Add($bundle.UniqueID, $bundle.Amount); for ($n1 = 1; $n1 -le $others; $n1++) { $rows.Add([uint32](1000 + $n1), [uint16]1) }; [bool]$validWrites.Invoke($null, [object[]]@($rows.PSObject.BaseObject, $opened)) }
+Check 'a bundle of three needs its place and two more' ($opened.Length -eq 4 -and (Bundle-Fits 0) -and (Bundle-Fits 37) -and -not (Bundle-Fits 38))
+
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"
