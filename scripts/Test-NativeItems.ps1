@@ -886,8 +886,11 @@ Check '5987 refinery points' (((1..10 | ForEach-Object { Get-SolidifyCost $false
 Check 'credit permanent level with ten point minimum' ((Get-SolidifyCost $true 4 3) -eq 40 -and (Get-SolidifyCost $false 2 4) -eq 10)
 $need61 = $playerType.GetMethod('StonesNeeded',$all)
 $types61 = [uint32[]](723694,723695,723694)
-Check 'short payment takes nothing' ($need61.Invoke($null,[object[]]@(150,$types61)) -eq 0)
-Check 'stop at the first sufficient stone' ($need61.Invoke($null,[object[]]@(100,$types61)) -eq 2)
+$payment61 = [object[]]@(150,$types61,0)
+Check 'short payment takes nothing' ($need61.Invoke($null,$payment61) -eq 0)
+Check 'F28 two small stones and one big leave 30 points unpaid' ($payment61[2] -eq 30)
+$payment61[0] = 100
+Check 'stop at the first sufficient stone' ($need61.Invoke($null,$payment61) -eq 2 -and $payment61[2] -eq 0)
 $gear61 = New-Raw $game.GetType('Albetros.Game.Structures+ItemInfo',$true)
 $load61 = $dbType.GetMethod('LoadEffect',$all)
 $row61 = $refineWrite.GetProperty('Row',$all).GetValue($soulRow,$null)

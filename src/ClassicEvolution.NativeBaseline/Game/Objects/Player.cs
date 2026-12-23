@@ -2900,8 +2900,9 @@ namespace Albetros.Game
             return Math.Max(10, points[level] - points[old]);
         }
 
-        internal static int StonesNeeded(int cost, uint[] types)
+        internal static int StonesNeeded(int cost, uint[] types, out int missing)
         {
+            missing = 0;
             for (int i = 0; i < types.Length; i++)
             {
                 if (types[i] == 723694) cost -= 10;
@@ -2909,6 +2910,7 @@ namespace Albetros.Game
                 else return -1;
                 if (cost <= 0) return i + 1;
             }
+            missing = cost;
             return 0;
         }
 
@@ -2925,13 +2927,14 @@ namespace Albetros.Game
                 if (bonus == null || bonus.Permanent || bonus.Expired || bonus.RowId == 0) return null;
                 int cost = SolidifyCost(artifact, bonus.Level, bonus.Under == null ? 0 : bonus.Under.Level);
                 if (cost < 0) return null;
+                int missing;
                 int count = StonesNeeded(cost, stones.Select(id =>
                 {
                     Structures.ItemInfo stone;
                     return id != uid && Inventory.TryGetValue(id, out stone) && NativeMaterialEligible(stone)
                         ? stone.StaticID : 0u;
-                }).ToArray());
-                if (count == 0) error = "Not enough Permanent Stones.";
+                }).ToArray(), out missing);
+                if (count == 0) error = "You need " + missing + " more Permanent Stone points.";
                 if (count <= 0) return null;
                 var writes = new Database.InventoryWrite[count];
                 for (int i = 0; i < count; i++)
