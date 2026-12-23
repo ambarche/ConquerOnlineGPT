@@ -1034,6 +1034,7 @@ namespace Albetros.Game
                     return new PaidNpcService(1002,430,378,0,0,true);
                 if (npc == 5600 && option >= 1 && option <= 3)
                     return new PaidNpcService((ushort)(7000 + option),option == 1 ? 50000u : option == 2 ? 100000u : 1000000u);
+                if (npc == NpcServices.LadyLuck && option == 1) return new PaidNpcService(Lottery.Map,40,47,0,0,true);
                 if (npc == NpcServices.Moon && option == 2) return new PaidNpcService(1100,187,162,0,300,true);
                 if (npc == 1010 && option == 1) return new PaidNpcService(1037,330,339,0,100,false);
                 if (npc == 1010 && option == 2) return new PaidNpcService(1005,51,71,0,100,false);
@@ -1206,6 +1207,41 @@ namespace Albetros.Game
             }
         }
 
+        // A line in `bugs`, the journal of the original schema, at most Limit of the same kind since a point in time.
+        internal sealed class JournalEntry
+        {
+            internal readonly string Name, Kind, Text; internal readonly int Limit; internal readonly uint Since;
+            internal JournalEntry(string name, string kind, string text, int limit, uint since) { Name = name; Kind = kind; Text = text; Limit = limit; Since = since; }
+        }
+
+        private static void WriteJournal(System.Data.IDbCommand c, uint owner, JournalEntry entry)
+        {
+            c.Parameters.Clear();
+            BindItemParameter(c, "@owner", owner); BindItemParameter(c, "@name", entry.Name); BindItemParameter(c, "@kind", entry.Kind + "%"); BindItemParameter(c, "@entry", entry.Kind + entry.Text);
+            BindItemParameter(c, "@since", entry.Since); BindItemParameter(c, "@time", UnixNow());
+            c.CommandText = "SELECT COUNT(*) FROM bugs WHERE user_id=@owner AND time>=@since AND bug LIKE @kind";
+            if (Convert.ToInt64(c.ExecuteScalar()) >= entry.Limit) throw new InvalidOperationException("Journal limit reached");
+            c.CommandText = "INSERT INTO bugs (user_id,user_name,time,bug) VALUES (@owner,@name,@time,@entry)";
+            if (c.ExecuteNonQuery() != 1) throw new InvalidOperationException("Journal conflict");
+        }
+        internal static uint UnixNow() { return (uint)(DateTime.UtcNow - new DateTime(1970, 1, 1)).TotalSeconds; }
+
+        // -1 when the database does not answer.
+        internal static int JournalCount(uint owner, string kind, uint since)
+        {
+            try
+            {
+                using (var connection = OpenGroundConnection())
+                using (var c = connection.CreateCommand())
+                {
+                    connection.Open(); c.CommandTimeout = 5; c.CommandText = "SELECT COUNT(*) FROM bugs WHERE user_id=@owner AND time>=@since AND bug LIKE @kind";
+                    BindItemParameter(c, "@owner", owner); BindItemParameter(c, "@since", since); BindItemParameter(c, "@kind", kind + "%");
+                    return Convert.ToInt32(c.ExecuteScalar());
+                }
+            }
+            catch (Exception error) { Console.WriteLine("NATIVE_JOURNAL_COUNT_FAIL " + error.GetType().Name); return -1; }
+        }
+
         // Everything that the first rebirth changes on the character; made by Rebirth.Plan, written with the items in one transaction.
         internal sealed class RebirthChange
         {
@@ -1270,6 +1306,7 @@ namespace Albetros.Game
             internal readonly ushort SkillLevel;
             internal readonly ushort? OldHair, NewHair, OldBody, NewBody;
             internal RebirthChange Rebirth { get; private set; }
+            internal JournalEntry Journal { get; private set; }
             internal readonly Structures.ProficiencySpellStructure? PriorProgress, NextProgress;
             internal readonly bool IsProficiency;
             internal readonly Structures.ProficiencySpellStructure? OldSkill;
@@ -1306,6 +1343,8 @@ namespace Albetros.Game
                 if(style==0 || next>ushort.MaxValue) return null;
                 return new ClassNpcChange(job,job,level,new ushort[0],0,null,hair,(ushort)next);
             }
+            // Nothing changes on the character, but the item and the money are only given together with this line.
+            internal static ClassNpcChange ForJournal(byte job, byte level, JournalEntry entry) { return entry == null ? null : new ClassNpcChange(job, job, level, new ushort[0], 0, null) { Journal = entry }; }
             internal static ClassNpcChange ForRebirth(RebirthChange r) { return new ClassNpcChange(r.OldJob, r.NewJob, r.OldLevel, new ushort[0], 0, null) { Rebirth = r }; }
             // The two men are 1003 and 1004, the two women 2001 and 2002; each has the other size of the same sex.
             internal static ushort OtherSize(ushort body)
@@ -1493,6 +1532,7 @@ namespace Albetros.Game
         private static void WriteClassNpcChange(System.Data.IDbCommand c, uint owner, ClassNpcChange change)
         {
             if (change.Rebirth != null) { WriteRebirth(c, owner, change.Rebirth); return; }
+            if (change.Journal != null) { WriteJournal(c, owner, change.Journal); return; }
             c.Parameters.Clear();
             BindItemParameter(c,"@owner",owner);
             BindItemParameter(c,"@oldJob",change.OldProfession);
@@ -1931,7 +1971,7 @@ namespace Albetros.Game
                     c.CommandText = "SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND LOWER(TABLE_NAME) IN " +
                         (ground == null ? "('items','characters')" : "('items','characters','grounditemescrow','itemrefine')") + " AND ENGINE='InnoDB'";
                     if (Convert.ToInt64(c.ExecuteScalar()) != (ground == null ? 2 : 4)) return ItemMoveResult.Rejected;
-                    if (character != null && character.Rebirth != null)
+                    if (character != null && (character.Rebirth != null || character.Journal != null))
                     {
                         c.CommandText = "SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND LOWER(TABLE_NAME) IN ('skills','bugs') AND ENGINE='InnoDB'";
                         if (Convert.ToInt64(c.ExecuteScalar()) != 2) return ItemMoveResult.Rejected;

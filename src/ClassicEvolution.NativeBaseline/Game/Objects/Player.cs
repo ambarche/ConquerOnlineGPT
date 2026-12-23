@@ -474,6 +474,7 @@ namespace Albetros.Game
         private void PublishClassChange(Database.ClassNpcChange classChange)
         {
             if (classChange.Rebirth != null) { PublishRebirth(classChange.Rebirth); return; }
+            if (classChange.Journal != null) return;
             if (Profession!=classChange.OldProfession || Level!=classChange.Level)
                 throw new InvalidOperationException("Class publication snapshot changed");
             foreach(ushort id in classChange.Skills)
@@ -2225,6 +2226,21 @@ namespace Albetros.Game
             SendToScreen(DataPacket.Create(UID, DataAction.RemoveEntity, 0, 0, 0, 0, 0, 0), false);
             SendToScreen(Packet.SpawnPlayerPacket.Create(this), false);
             Kernel.SendToServer(old + " has changed the name into " + next + "!");
+        }
+
+        // 27 CPs, one prize and the line of the journal are one transaction. Returns the prize, or 0.
+        internal uint TryNativeLottery(uint npc, int roll)
+        {
+            uint prize = Lottery.Prize(roll); Database.CurrencyWrite currency = null; Database.ClassNpcChange change = null;
+            return Kernel.Itemtypes.ContainsKey(prize) && RunNativeNpcItemMutation(npc, () => CommitNativeInventoryWrites(() =>
+            {
+                var writes = new List<Database.InventoryWrite>();
+                if (!nativeCurrencyLoaded || _cp < Lottery.Price || Inventory.Count > 39 || !AppendNativeNpcReward(writes, prize)) return null;
+                if (prize >= 730001 && prize <= 730009) writes[0].Item.Plus = (byte)(prize % 10);
+                currency = new Database.CurrencyWrite(_money, _cp, _money, _cp - Lottery.Price);
+                change = Database.ClassNpcChange.ForJournal(Profession, Level, new Database.JournalEntry(Name, Lottery.Kind, prize.ToString(), Lottery.Limit(this), Lottery.Today()));
+                return writes.ToArray();
+            }, () => currency, characterPlan: () => change)) ? prize : 0;
         }
 
         // One DragonBall for the other size of the same sex.

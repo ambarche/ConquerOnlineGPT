@@ -12,6 +12,36 @@ using Albetros.Game.Packet;
 
 namespace Albetros.Game
 {
+    // LadyLuck on the Market and the boxes on map 700. The price is the decision of the owner of 2026-12-23. The prizes are only for the
+    // test: he decides the list later, and it is changed here and nowhere else.
+    internal static class Lottery
+    {
+        internal const uint Map = 700, Price = 27;
+        internal const int Daily = 10;
+        internal const string Kind = "lottery: ";
+        internal static bool IsBox(uint npc) { return npc >= 5669 && npc <= 5671 || npc >= 5675 && npc <= 5679; }
+        // item, how many of all chances
+        private static readonly uint[][] Prizes = {
+            new uint[]{1088001,2400}, new uint[]{730001,1800}, new uint[]{723700,1300}, new uint[]{723017,1000}, // Meteor, +1 stone, EXP Ball, EXP Potion
+            new uint[]{700001,130}, new uint[]{700011,130}, new uint[]{700021,130}, new uint[]{700031,130}, new uint[]{700041,130}, new uint[]{700051,130}, new uint[]{700061,130}, new uint[]{700071,130},
+            new uint[]{1200000,500}, new uint[]{723713,500}, new uint[]{730002,400}, // small praying stone, money bag, +2 stone
+            new uint[]{700002,50}, new uint[]{700012,50}, new uint[]{700022,50}, new uint[]{700032,50}, new uint[]{700042,50}, new uint[]{700052,50}, new uint[]{700062,50}, new uint[]{700072,50},
+            new uint[]{1088000,300}, new uint[]{723855,60}, new uint[]{723856,60}, new uint[]{723859,60}, // DragonBall, three horses +1
+            new uint[]{730003,60}, new uint[]{720027,30}, new uint[]{720028,10}, // +3 stone, ten Meteors, ten DragonBalls
+            new uint[]{700003,10}, new uint[]{700013,10}, new uint[]{700023,10}, new uint[]{700033,10}, new uint[]{700043,10}, new uint[]{700053,10}, new uint[]{700063,10}, new uint[]{700073,10} };
+        internal static readonly int Total = Prizes.Sum(p => (int)p[1]);
+        internal static uint Prize(int roll)
+        {
+            if (roll < 0) return 0;
+            foreach (var p in Prizes) { if (roll < p[1]) return p[0]; roll -= (int)p[1]; }
+            return 0;
+        }
+        internal static bool Rare(uint prize) { return Prizes.Any(p => p[0] == prize && p[1] <= 60) && prize % 10 != 2; }
+        internal static int Limit(Player user) { return user.Permission == PlayerPermission.GM ? int.MaxValue : Daily; }
+        // Midnight on this server.
+        internal static uint Today() { return (uint)(DateTime.Today.ToUniversalTime() - new DateTime(1970, 1, 1)).TotalSeconds; }
+    }
+
     // The first rebirth. The original server stopped at the choice of the class; the rules are those of the official tables in Canyon 6090:
     // cq_rebirth (levels), cq_magictypeop with rebirth_time 1 and cq_action 302595 to 303254 (skills), 303600 (weapon), Item.GetFirstId (equipment).
     internal static class Rebirth
@@ -120,8 +150,8 @@ namespace Albetros.Game
     // of the official tables, cq_action in Canyon 6090; the number of the first action stands at each NPC.
     internal static class NpcServices
     {
-        internal const uint Moon = 8695, ExpBalls = 941, Size = 3381, DyeShop = 10063, Tinter = 10064, Registrar = 7935, Eternity = 300500;
-        internal static bool Handles(uint npc) { return npc == Moon || npc == ExpBalls || npc == Size || npc == DyeShop || npc == Tinter || npc == Registrar || npc == Eternity; }
+        internal const uint Moon = 8695, ExpBalls = 941, Size = 3381, DyeShop = 10063, Tinter = 10064, Registrar = 7935, Eternity = 300500, LadyLuck = 923;
+        internal static bool Handles(uint npc) { return npc == Moon || npc == ExpBalls || npc == Size || npc == DyeShop || npc == Tinter || npc == Registrar || npc == Eternity || npc == LadyLuck || Lottery.IsBox(npc); }
 
         internal static readonly string[] WeaponNames = { "blade", "sword", "backsword", "hook", "whip", "axe", "hammer", "club", "scepter", "dagger",
             "poleaxe", "longhammer", "spear", "halbert", "wand", "pickaxe", "bow", "boxing", "shield" };
@@ -147,6 +177,7 @@ namespace Albetros.Game
         internal static void Talk(Player user, uint npc, uint option)
         {
             if (option >= 255) return;
+            if (Lottery.IsBox(npc)) { TalkLuckyBox(user, npc, option); return; } // 5050060
             switch (npc)
             {
                 case Moon: TalkMoon(user, option); return; // 420001
@@ -154,6 +185,7 @@ namespace Albetros.Game
                 case ExpBalls: TalkExpBalls(user, option); return; // 5050400
                 case DyeShop: TalkDyeShop(user, option); return; // 7104050
                 case Tinter: TalkTinter(user, option); return; // 19040
+                case LadyLuck: TalkLadyLuck(user, option); return; // 6035900
                 case Eternity: TalkEternity(user, option); return; // 302500 and 303200
                 case Registrar: TalkRegistrar(user, option); return; // window 489, message 2080
             }
@@ -166,6 +198,37 @@ namespace Albetros.Game
                 "Teleport me there.", 2, "I changed my mind.", 255);
             else if (option == 2 && !user.TryNativePaidNpcService(Moon, 2) && user.CanAcceptSessionInput())
                 Page(user, 116, user.Money < 300 ? "Sorry, you do not have 300 silver." : "I cannot teleport you now.", "I see.", 255);
+        }
+
+        private static void TalkLadyLuck(Player user, uint option)
+        {
+            const byte face = 123;
+            if (option == 0) Page(user, face, "Welcome to the Lottery Center! There are many LuckyBoxes here, each containing incredible treasures! A box costs " + Lottery.Price +
+                " CPs, and you can open " + Lottery.Daily + " boxes a day.", "Let`s try my luck!", 1, "May I know the rules first?", 2, "Nice to see you.", 255);
+            else if (option == 2) Page(user, face, "Enter the Lottery Center for free and choose a LuckyBox. You pay " + Lottery.Price + " CPs only when you open it, and one item goes straight into your inventory, " +
+                "so keep one place free. Each player can open " + Lottery.Daily + " boxes a day. The man beside the boxes brings you back to the Market.", "Let`s try my luck!", 1, "Okay, I see.", 255);
+            else if (option == 1 && !user.TryNativePaidNpcService(LadyLuck, 1) && user.CanAcceptSessionInput()) Page(user, face, "I cannot let you in now.", "I see.", 255);
+        }
+
+        private static void TalkLuckyBox(Player user, uint npc, uint option)
+        {
+            const byte face = 42;
+            if (option == 0) Page(user, face, "Look! Here is the LuckyBox, a kind of magical box which makes your dream come true. Do you want to open it for " + Lottery.Price + " CPs?",
+                "Open the box.", 1, "Tell me more about it please.", 2, "Just passing by.", 255);
+            else if (option == 2) Page(user, face, "You have chance to get whatever you desire from a LuckyBox. Maybe a DragonBall, maybe a Super gem. You don`t know what you will get, it totally depends on your luck.",
+                "Open the box.", 1, "Really? I don`t believe it.", 255);
+            else if (option == 1)
+            {
+                int used = Database.JournalCount(user.UID, Lottery.Kind, Lottery.Today()), limit = Lottery.Limit(user);
+                string no = used < 0 ? "The box does not open now. Please come back later." : used >= limit ? "You have opened " + Lottery.Daily + " boxes today. Please come back tomorrow." :
+                    user.CP < Lottery.Price ? "You do not have " + Lottery.Price + " CPs." : user.Inventory.Count > 39 ? "Your inventory is full. Please leave one place free." : null;
+                uint prize = no == null ? user.TryNativeLottery(npc, Kernel.RandomNext(0, Lottery.Total)) : 0;
+                if (!user.CanAcceptSessionInput()) return;
+                if (prize == 0) { Page(user, face, no ?? "The box does not open now. Nothing was taken.", "I see.", 255); return; }
+                string name = Kernel.Itemtypes[prize].Name; if (prize < 730000 && prize >= 700000) name = (prize % 10 == 3 ? "Super " : prize % 10 == 2 ? "Refined " : "Normal ") + name;
+                Page(user, face, "Congratulations! You have got " + name + ". " + (limit > Lottery.Daily ? "" : "You can open " + (Lottery.Daily - used - 1) + " more today."), "Once more.", 1, "Thanks.", 255);
+                if (Lottery.Rare(prize)) Kernel.SendToServer(user.Name + " was so lucky to win " + name + " in the lottery!");
+            }
         }
 
         // Pages 20 to 25 are the class, 30 to 41 class and size, 100 to 183 class, size and gem.

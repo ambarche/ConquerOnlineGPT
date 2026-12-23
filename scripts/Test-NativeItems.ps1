@@ -645,7 +645,7 @@ function Pay-Ball($character, $to, [bool]$bound, [uint32]$kind = 723700) {
     $writes = [Array]::CreateInstance($writeType, 1); $writes.SetValue($write, 0); $rows = New-Object 'System.Collections.Generic.Dictionary[uint32,uint16]'; $rows.Add([uint32]5000002, [uint16]$ball.Amount)
     $a = New-Object object[] 9; $a[0] = $db.PSObject.BaseObject; $a[1] = [uint32]10000043; $a[2] = $rows.PSObject.BaseObject; $a[3] = $writes; $a[4] = [Func[bool]] { $true }
     if ($to) { $a[7] = $to.PSObject.BaseObject }; if ($character) { $a[8] = $character.PSObject.BaseObject }
-    $r = $dbType.GetMethod('ExecuteInventoryTransaction', $all).Invoke($null, $a); "$r/$($db.Done)/$(@($db.Log | Where-Object { $_ -match '^(DELETE FROM Items|UPDATE Characters SET Mesh|UPDATE proficiency|UPDATE Characters SET Profession1|DELETE FROM skills|UPDATE skills|INSERT INTO)' } | ForEach-Object { ($_ -split ' ')[0..1] -join ' ' }) -join '+')"
+    $r = $dbType.GetMethod('ExecuteInventoryTransaction', $all).Invoke($null, $a); "$r/$($db.Done)/$(@($db.Log | Where-Object { $_ -match '^(DELETE FROM Items|UPDATE Characters SET Mesh|UPDATE proficiency|UPDATE Characters SET Profession1|DELETE FROM skills|UPDATE skills|INSERT INTO|UPDATE Characters SET Money)' } | ForEach-Object { ($_ -split ' ')[0..1] -join ' ' }) -join '+')"
 }
 $size = $plan.GetMethod('ForSize', $all).Invoke($null, [object[]]@([byte]15, [byte]120, [uint16]1003))
 $shop = $service.GetMethod('TokenTravelFor', $all).Invoke($null, [object[]]@([uint32]10063, [uint32]3)); $shop = $service.GetMethod('WithPreviousMap', $all).Invoke($shop, [object[]]@([uint32]1002))
@@ -713,6 +713,21 @@ function Rides([int]$toX, [int]$toY, [string[]]$walls) { $free = $handler.GetMet
     [bool]$handler.GetMethod('RidePassable', $all).Invoke($null, [object[]]@(100, 100, 50, 50, $toX, $toY, ({ param($a, $b) $script:walls -notcontains "$a,$b" } -as $free))) }
 Check 'a horse does not go through a wall of one tile' ((Rides 52 50 @()) -and -not (Rides 52 50 @('51,50')) -and -not (Rides 48 48 @('49,49')) -and (Rides 51 52 @('50,51')) -and (Rides 51 52 @('51,51')) -and -not (Rides 51 52 @('50,51', '51,51')))
 Check 'a jump on a horse costs vigour as in the original' ((@(@(10, 10, 14, 10), @(10, 10, 20, 10), @(10, 10, 26, 10) | ForEach-Object { $ridden.Invoke($null, [object[]]@([uint16]$_[0], [uint16]$_[1], [uint16]$_[2], [uint16]$_[3])) }) -join ' ') -eq '3 7 12')
+
+# LadyLuck: 27 CPs for a box, ten a day.
+$lottery = $game.GetType('Albetros.Game.Lottery', $true); $total = [int]$lottery.GetField('Total', $all).GetValue($null); $draw = $lottery.GetMethod('Prize', $all)
+$won = @{}; foreach ($roll in 0..($total - 1)) { $won["$($draw.Invoke($null, [object[]]@($roll)))"]++ }
+Check "every roll of $total gives a prize, dear ones seldom" ($won.Count -eq 38 -and -not $won.ContainsKey('0') -and $draw.Invoke($null, [object[]]@($total)) -eq 0 -and $draw.Invoke($null, [object[]]@(-1)) -eq 0 -and $won['1088001'] -eq 2400 -and $won['720028'] -eq 10 -and $won['700013'] -eq 10)
+$line = $game.GetType('Albetros.Game.Database+JournalEntry', $true).GetConstructors($all)[0].Invoke([object[]]@('Tester', 'lottery: ', '1088001', 10, [uint32]0))
+$journal = $plan.GetMethod('ForJournal', $all).Invoke($null, [object[]]@([byte]15, [byte]120, $line.PSObject.BaseObject))
+function Open-Box([int]$opened) {
+    $db = New-Object FakeDb; $db.Used = $opened; $prize = Item 5000009 1088001 0 $false $false $false
+    $write = $writeType.GetConstructors($all)[0].Invoke([object[]]@($prize.PSObject.BaseObject, [uint16]0, [uint16]0, $true, $null, [uint16]0, $false)); $writes = [Array]::CreateInstance($writeType, 1); $writes.SetValue($write, 0)
+    $pay = $payType.GetConstructors($all)[0].Invoke([object[]]@([uint32]500, [uint32]1000, [uint32]500, [uint32]973, $null))
+    $a = New-Object object[] 9; $a[0] = $db.PSObject.BaseObject; $a[1] = [uint32]10000043; $a[2] = (New-Object 'System.Collections.Generic.Dictionary[uint32,uint16]').PSObject.BaseObject; $a[3] = $writes
+    $a[4] = [Func[bool]] { $true }; $a[5] = $pay.PSObject.BaseObject; $a[8] = $journal.PSObject.BaseObject
+    $r = $dbType.GetMethod('ExecuteInventoryTransaction', $all).Invoke($null, $a); "$r/$($db.Done)/$(@($db.Log | Where-Object { $_ -match '^(INSERT INTO|UPDATE Characters SET Money)' }).Count)" }
+Check 'prize, 27 CPs and the line of the journal are one transaction, the eleventh box is refused' ((Open-Box 9) -eq 'Committed/True/3' -and (Open-Box 10) -like 'Rejected/False/*')
 
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"
