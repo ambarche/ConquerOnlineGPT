@@ -1140,6 +1140,17 @@ namespace Albetros.Game
             return accountState!=null && accountState!=DBNull.Value && Convert.ToInt32(accountState)==0
                 ? (object)0 : DBNull.Value;
         }
+        // A realm without the two claim columns follows the original: only the gateman of the starter map (10010) gives
+        // the pack, and the same step takes the character away from that map, so nobody gets it twice.
+        private static void LockStarterCharacter(System.Data.IDbCommand c)
+        {
+            c.CommandText = "SELECT COUNT(*) FROM Characters WHERE UID=@owner AND Map=1010";
+            if (Convert.ToInt64(c.ExecuteScalar()) != 1)
+                throw new InvalidOperationException("Character is not saved on the starter map");
+            c.CommandText = "SELECT COUNT(*) FROM Items WHERE Owner=@owner AND ID BETWEEN 727026 AND 727050";
+            if (Convert.ToInt64(c.ExecuteScalar()) != 0)
+                throw new InvalidOperationException("Novice pack already present");
+        }
         // NULL/absent marker means historical eligibility unknown, not eligible.
         private static void LockNovicePackClaim(System.Data.IDbCommand c)
         {
@@ -1152,7 +1163,7 @@ namespace Albetros.Game
                 throw new InvalidOperationException("Novice pack already present");
         }
 
-        private static void WritePaidNpcService(System.Data.IDbCommand c, uint owner, PaidNpcService service)
+        private static void WritePaidNpcService(System.Data.IDbCommand c, uint owner, PaidNpcService service, bool claimMarkers = true)
         {
             c.Parameters.Clear();
             BindItemParameter(c, "@owner", owner);
@@ -1175,15 +1186,16 @@ namespace Albetros.Game
                 BindItemParameter(c, "@x", service.X);
                 BindItemParameter(c, "@y", service.Y);
                 bool novice = service.GrantType == 727026;
-                c.CommandText = novice ?
+                bool claim = novice && claimMarkers;
+                c.CommandText = claim ?
                     "UPDATE Characters SET Map=@map,PreviousMap=@previous,X=@x,Y=@y,NovicePackClaimed=1 WHERE UID=@owner AND NovicePackClaimed=0" :
-                    "UPDATE Characters SET Map=@map,PreviousMap=@previous,X=@x,Y=@y WHERE UID=@owner";
+                    "UPDATE Characters SET Map=@map,PreviousMap=@previous,X=@x,Y=@y WHERE UID=@owner" + (novice ? " AND Map=1010" : "");
                 int affected = c.ExecuteNonQuery();
                 if (novice && affected != 1) throw new InvalidOperationException("Novice pack claim conflict");
                 c.CommandText = "SELECT COUNT(*) FROM Characters WHERE UID=@owner AND Map=@map AND PreviousMap=@previous AND X=@x AND Y=@y" +
-                    (novice ? " AND NovicePackClaimed=1" : "");
+                    (claim ? " AND NovicePackClaimed=1" : "");
                 if (Convert.ToInt64(c.ExecuteScalar()) != 1) throw new InvalidOperationException("Paid destination readback failed");
-                if (novice) WriteNoviceAccountClaim(c,owner);
+                if (claim) WriteNoviceAccountClaim(c,owner);
             }
         }
 
@@ -1824,14 +1836,22 @@ namespace Albetros.Game
                         (ground == null ? "('items','characters')" : "('items','characters','grounditemescrow','itemrefine')") + " AND ENGINE='InnoDB'";
                     if (Convert.ToInt64(c.ExecuteScalar()) != (ground == null ? 2 : 4)) return ItemMoveResult.Rejected;
                     bool novice = destination != null && destination.GrantType == 727026;
+                    bool claimMarkers = false;
                     if (novice || opening != null)
+                    {
+                        c.CommandText="SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND LOWER(TABLE_NAME) IN ('accounts','characters') AND LOWER(COLUMN_NAME)='novicepackclaimed'";
+                        long columns=Convert.ToInt64(c.ExecuteScalar());
+                        if(columns!=0 && columns!=2)return ItemMoveResult.Rejected;
+                        claimMarkers=columns==2;
+                    }
+                    if (claimMarkers)
                     {
                         c.CommandText="SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND LOWER(TABLE_NAME)='accounts' AND ENGINE='InnoDB'";
                         if(Convert.ToInt64(c.ExecuteScalar())!=1 || !HasUniqueAccountUid(c))return ItemMoveResult.Rejected;
                     }
                     tx = connection.BeginTransaction(System.Data.IsolationLevel.Serializable);
                     c.Transaction = tx;
-                    if(novice || opening!=null)LockNoviceAccount(c,owner,novice?0:1);
+                    if(claimMarkers)LockNoviceAccount(c,owner,novice?0:1);
                     else BindItemParameter(c,"@owner",owner);
                     c.CommandText = "SELECT UID FROM Characters WHERE UID=@owner FOR UPDATE";
                     var id = c.ExecuteScalar();
@@ -1842,12 +1862,12 @@ namespace Albetros.Game
                     {
                         BindItemParameter(c,"@job",opening.Profession);
                         BindItemParameter(c,"@level",opening.Level);
-                        c.CommandText="SELECT COUNT(*) FROM Characters WHERE UID=@owner AND Profession1=@job AND Level=@level AND NovicePackClaimed=1";
+                        c.CommandText="SELECT COUNT(*) FROM Characters WHERE UID=@owner AND Profession1=@job AND Level=@level"+(claimMarkers?" AND NovicePackClaimed=1":"");
                         if(Convert.ToInt64(c.ExecuteScalar())!=1)throw new InvalidOperationException("Novice opening eligibility mismatch");
                         c.CommandText="SELECT COUNT(*) FROM Items WHERE Owner=@owner AND ID BETWEEN 727026 AND 727050";
                         if(Convert.ToInt64(c.ExecuteScalar())!=1)throw new InvalidOperationException("Novice chain ownership mismatch");
                     }
-                    if (novice) LockNovicePackClaim(c);
+                    if (novice) { if (claimMarkers) LockNovicePackClaim(c); else LockStarterCharacter(c); }
                     c.CommandText = "SELECT UID,Amount FROM Items WHERE Owner=@owner AND Position=0 ORDER BY UID FOR UPDATE";
                     var rows = new Dictionary<uint, ushort>();
                     using (var r = c.ExecuteReader())
@@ -1946,7 +1966,7 @@ namespace Albetros.Game
                         BindItemParameter(c, "@owner", owner);
                         WriteCurrencySnapshot(c, currency);
                     }
-                    if (destination != null) WritePaidNpcService(c, owner, destination);
+                    if (destination != null) WritePaidNpcService(c, owner, destination, claimMarkers);
                 }
                 if (!owns()) throw new InvalidOperationException("Inventory owner changed");
                 committing = true;

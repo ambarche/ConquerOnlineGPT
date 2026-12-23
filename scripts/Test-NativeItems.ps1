@@ -316,5 +316,53 @@ Check 'no second login at another moment or with another message' (-not (@(0, 1,
     -not (Login-Again 3 (Login-Frame 32 1052)) -and -not (Login-Again 3 (Login-Frame 28 10005)) -and -not (Login-Again 3 (Login-Frame 124 1001)) -and
     -not [bool]$handler.GetMethod('CanDispatchGameFrame', $all).Invoke($null, [object[]]@([uint32]10000042, $false, (Login-Frame 28 1052))))
 
+# The gateman of the starter map in a realm with and without the claim columns, against a database that only answers.
+Add-Type -ReferencedAssemblies 'System.Data', 'System.Xml' -TypeDefinition @"
+using System; using System.Collections; using System.Collections.Generic; using System.Data;
+public class FakeDb : IDbConnection, IDbTransaction {
+    public List<string> Log = new List<string>(); public int Columns; public int Map = 1010; public int Packs; public bool Done;
+    public object Scalar(string q) {
+        if (q.Contains("information_schema.COLUMNS")) return (long)Columns;
+        if (q.Contains("IN ('items','characters')")) return 2L;
+        if (q.Contains("information_schema")) return 1L;
+        if (q.StartsWith("SELECT NovicePackClaimed")) { bool written = Log.Exists(l => l.StartsWith("UPDATE Accounts")); return written ? 1 : 0; }
+        if (q.StartsWith("SELECT UID FROM Characters")) return 10000043;
+        if (q.Contains("AND Map=1010")) return Map == 1010 ? 1L : 0L;
+        if (q.Contains("ID BETWEEN 727026") || q.EndsWith("ID=727026")) return (long)Packs;
+        return 1L;
+    }
+    public string ConnectionString { get; set; } public int ConnectionTimeout { get { return 0; } } public string Database { get { return ""; } } public ConnectionState State { get { return ConnectionState.Open; } }
+    public IDbTransaction BeginTransaction() { return this; } public IDbTransaction BeginTransaction(IsolationLevel l) { return this; }
+    public void ChangeDatabase(string d) {} public void Close() {} public void Open() {} public void Dispose() {} public IDbCommand CreateCommand() { return new FakeCommand(this); }
+    public IDbConnection Connection { get { return this; } } public IsolationLevel IsolationLevel { get { return IsolationLevel.Serializable; } } public void Commit() { Done = true; } public void Rollback() {}
+}
+public class FakeParameters : ArrayList, IDataParameterCollection { public bool Contains(string n) { return false; } public int IndexOf(string n) { return -1; } public void RemoveAt(string n) {} public object this[string n] { get { return null; } set {} } }
+public class FakeParameter : IDbDataParameter { public byte Precision { get; set; } public byte Scale { get; set; } public int Size { get; set; } public DbType DbType { get; set; } public ParameterDirection Direction { get; set; }
+    public bool IsNullable { get { return true; } } public string ParameterName { get; set; } public string SourceColumn { get; set; } public DataRowVersion SourceVersion { get; set; } public object Value { get; set; } }
+public class FakeCommand : IDbCommand {
+    FakeDb db; FakeParameters list = new FakeParameters(); public FakeCommand(FakeDb d) { db = d; }
+    public string CommandText { get; set; } public int CommandTimeout { get; set; } public CommandType CommandType { get; set; } public IDbConnection Connection { get; set; } public IDbTransaction Transaction { get; set; } public UpdateRowSource UpdatedRowSource { get; set; }
+    public IDataParameterCollection Parameters { get { return list; } } public void Cancel() {} public IDbDataParameter CreateParameter() { return new FakeParameter(); } public void Prepare() {} public void Dispose() {}
+    public int ExecuteNonQuery() { db.Log.Add(CommandText); return 1; } public object ExecuteScalar() { db.Log.Add(CommandText); return db.Scalar(CommandText); }
+    public IDataReader ExecuteReader(CommandBehavior b) { return ExecuteReader(); }
+    public IDataReader ExecuteReader() { db.Log.Add(CommandText); var t = new DataTable(); t.Columns.Add("UID", typeof(int)); t.Columns.Add("Amount", typeof(int)); if (CommandText.Contains("FROM Accounts")) t.Rows.Add(10000043, 0); return t.CreateDataReader(); }
+}
+"@
+$dbType = $game.GetType('Albetros.Game.Database', $true); $service = $game.GetType('Albetros.Game.Database+PaidNpcService', $true); $writeType = $game.GetType('Albetros.Game.Database+InventoryWrite', $true)
+function Leave-Starter([int]$columns, [int]$map = 1010, [int]$packs = 0) {
+    $db = New-Object FakeDb; $db.Columns = $columns; $db.Map = $map; $db.Packs = $packs
+    $to = $service.GetMethod('NovicePackFor', $all).Invoke($null, [object[]]@([uint32]10010, [uint32]1)); $to = $service.GetMethod('WithPreviousMap', $all).Invoke($to, [object[]]@([uint32]1002))
+    $pack = Item 5000001 727026 0 $true $false $false
+    $write = $writeType.GetConstructors($all)[0].Invoke([object[]]@($pack.PSObject.BaseObject, [uint16]0, [uint16]0, $true, $null, [uint16]0, $false))
+    $writes = [Array]::CreateInstance($writeType, 1); $writes.SetValue($write, 0)
+    $rows = New-Object 'System.Collections.Generic.Dictionary[uint32,uint16]'; $owns = [Func[bool]] { $true }
+    $a = New-Object object[] 8; $a[0] = $db.PSObject.BaseObject; $a[1] = [uint32]10000043; $a[2] = $rows.PSObject.BaseObject; $a[3] = $writes; $a[4] = $owns; $a[7] = $to.PSObject.BaseObject
+    $r = $dbType.GetMethod('ExecuteInventoryTransaction', $all).Invoke($null, $a)
+    "$r/$($db.Done)/$(@($db.Log | Where-Object { $_ -match 'NovicePackClaimed[ =]|NovicePackClaimed$' }).Count -gt 0)"
+}
+Check 'without claim columns the gateman gives the pack and sends the character away' ((Leave-Starter 0) -eq 'Committed/True/False')
+Check 'with claim columns they are used as before' ((Leave-Starter 2) -eq 'Committed/True/True')
+Check 'no second pack, not from another map, and not with half of the columns' ((Leave-Starter 0 1002) -eq 'Rejected/False/False' -and (Leave-Starter 0 1010 1) -eq 'Rejected/False/False' -and (Leave-Starter 1) -eq 'Rejected/False/False')
+
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

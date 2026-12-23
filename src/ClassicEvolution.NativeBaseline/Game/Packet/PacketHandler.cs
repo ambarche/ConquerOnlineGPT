@@ -526,9 +526,12 @@ namespace Albetros.Game
                 nativeNpcReady = false;
                 nativeDialogNpc = null;
                 uint uid;
-                if (user.Map == null || !RequestNpc.TryDecodeNativeOpen(frame, out uid)) return;
+                if (user.Map == null || !RequestNpc.TryDecodeNativeOpen(frame, out uid))
+                { Console.WriteLine("NATIVE_NPC open_not_understood size={0}", frame.Length); return; }
                 var npc = user.Map.Search(uid) as Npc;
-                if (!NativeNpcNearby(npc)) return;
+                bool near = NativeNpcNearby(npc);
+                Console.WriteLine("NATIVE_NPC open uid={0} map={1} near={2}", uid, user.MapID, near);
+                if (!near) return;
                 DispatchNativeNpc(npc, 0, string.Empty);
             }
         }
@@ -539,7 +542,10 @@ namespace Albetros.Game
             {
                 byte option;
                 string input;
-                if (!NpcReply.TryDecodeNativeAnswer(frame, out option, out input)) return;
+                if (!NpcReply.TryDecodeNativeAnswer(frame, out option, out input))
+                { Console.WriteLine("NATIVE_NPC answer_not_understood size={0}", frame.Length); return; }
+                Console.WriteLine("NATIVE_NPC answer uid={0} option={1} offered={2}", user.LastNPC, option,
+                    nativeNpcReady && nativeNpcOptions.Contains(option));
                 if (option == 255 || !NativeNpcNearby(nativeDialogNpc) ||
                     user.LastNPC != nativeDialogNpc.UID)
                 {

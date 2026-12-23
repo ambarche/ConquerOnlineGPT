@@ -358,6 +358,7 @@ namespace Albetros.Game
                     if (Player.IsNativeNovicePackOption(npcID, linkBack))
                     {
                         bool done = user.TryNativeNovicePackTravel(npcID, linkBack);
+                        Console.WriteLine("NOVICE_PACK_TRAVEL done={0} map={1}", done, user.MapID);
                         if (!user.CanAcceptSessionInput() || done) return;
                         var packPage = new NpcTalk(user, 6);
                         packPage.AddTextLine("This novice pack is unavailable. Check your inventory or contact support.");
