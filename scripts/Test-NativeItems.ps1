@@ -1046,5 +1046,16 @@ Check 'F11 a boss drops only souls near its level and every refinery' ($souls11.
 $seen11 = @{}; $broken11 = 0
 foreach ($row11 in 1..3000) { try { $seen11[[uint32]$any11.Invoke($null, [object[]]@(, $stones11.PSObject.BaseObject))] = 1 } catch { $broken11++ } }
 Check 'F11 the refinery of a boss always comes from the list of refineries, and each can come' ($broken11 -eq 0 -and $seen11.Count -eq 75 -and -not @($seen11.Keys | Where-Object { $stones11 -notcontains $_ }))
+# F11: what a melee hit pays. InteractPacket.Damage is only the low 16 bits of the hit, so the melee code must not read it.
+$melee11 = $game.GetType('Albetros.Game.AttackProcessor', $true).GetMethod('ProcessMeleeAttack', $all)
+$experience11 = $game.GetType('Albetros.Game.Calculations.Experience', $true).GetMethod('GiveExp', $all)
+$code11 = [BitConverter]::ToString($melee11.GetMethodBody().GetILAsByteArray())
+function Calls11($method) { $code11.Contains('28-' + [BitConverter]::ToString([BitConverter]::GetBytes([int]$method.MetadataToken))) }
+$cut11 = $game.GetType('Albetros.Game.Packet.InteractPacket', $true).GetMethod('get_Damage', $all)
+Check 'F11 a melee hit pays for its whole damage, not for 16 bits of it' ((Calls11 $experience11) -and -not (Calls11 $cut11))
+$beast11 = New-Raw $monster11; $hunter11 = New-Raw $playerType; Set-Field $hunter11 '_level' ([byte]100)
+Set-Field $beast11 'BaseMonster' ([Activator]::CreateInstance((Find-Field $monster11 'BaseMonster').FieldType, [object[]]@([uint32]1, [uint32]200000, [byte]100, 'Beast')))
+function Pays11([uint32]$life, [uint32]$hit) { Set-Field $beast11 '_health' $life; [uint64]$experience11.Invoke($null, [object[]]@($beast11.PSObject.BaseObject, $hunter11.PSObject.BaseObject, $hit)) }
+Check 'F11 a hit above 65535 gives its experience, but never more than the life that was left' ((Pays11 200000 65536) -eq 65536 -and (Pays11 200000 70000) -eq 70000 -and (Pays11 500 70000) -eq 500)
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

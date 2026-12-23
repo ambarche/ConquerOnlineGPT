@@ -782,7 +782,7 @@ Server source file inventory (logic ownership candidates),NetStringPacker,Albetr
 Server source file inventory (logic ownership candidates),[1004] Talk,Albetros/Albetros.Game/Packet/Strings/[1004] Talk.cs,10,H,OPEN
 Server source file inventory (logic ownership candidates),[1015] Strings,Albetros/Albetros.Game/Packet/Strings/[1015] Strings.cs,10,H,OPEN
 Server source file inventory (logic ownership candidates),[2050] Broadcast,Albetros/Albetros.Game/Packet/Strings/[2050] Broadcast.cs,10,H,OPEN
-Server source file inventory (logic ownership candidates),Handler,Albetros/Albetros.Game/Handlers/Attack/Handler.cs,5,"F,G",OPEN
+Server source file inventory (logic ownership candidates),Handler,Albetros/Albetros.Game/Handlers/Attack/Handler.cs,5,"F,G",OPEN F11 melee experience and proficiency from the whole hit (original used 16 bits of it); UNVERIFIED in the game.
 Server source file inventory (logic ownership candidates),Dragon,Albetros/Albetros.Game/Handlers/Bosses/Dragon.cs,6,E,OPEN
 Server source file inventory (logic ownership candidates),SnowBanshee,Albetros/Albetros.Game/Handlers/Bosses/SnowBanshee.cs,6,E,OPEN
 Server source file inventory (logic ownership candidates),SwordMaster,Albetros/Albetros.Game/Handlers/Bosses/SwordMaster.cs,6,E,OPEN

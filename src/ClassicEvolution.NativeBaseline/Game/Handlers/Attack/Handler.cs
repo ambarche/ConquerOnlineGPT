@@ -1914,16 +1914,16 @@ namespace Albetros.Game
                     if (user.ContainsFlag1(Effect1.Superman))
                         (user as Player).NextAttack = DateTime.Now.AddMilliseconds(Kernel.RandomNext(650, 850));
                     (user as Player).AttackPacket = packet;
-                    if (packet.Damage > 0)
+                    if (dmg > 0) // the original took packet.Damage, only 16 bits, so a hit of 65536 gave no experience at all
                     {
                         if (targ is Monster)
                         {
                             if (user.Level < 140)
-                            (user as Player).GainExp(Calculations.Experience.GiveExp(targ, user as Player, packet.Damage));
-                            (user as Player).ProfExp(wep1Type, Math.Min(targ.Health, packet.Damage));
+                            (user as Player).GainExp(Calculations.Experience.GiveExp(targ, user as Player, dmg));
+                            (user as Player).ProfExp(wep1Type, Math.Min(targ.Health, dmg));
 
                             if (wep2Type != wep1Type && wep2Type != 0)
-                                (user as Player).ProfExp(wep2Type, Math.Min(targ.Health, packet.Damage));
+                                (user as Player).ProfExp(wep2Type, Math.Min(targ.Health, dmg));
                         }
                         else if (targ is SOB && targ.UID > 10000)
                         {
