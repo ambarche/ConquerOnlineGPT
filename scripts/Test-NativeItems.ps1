@@ -765,5 +765,28 @@ function Gift([string]$field) { $giftType.GetField($field, $all).GetValue($gift)
 Check 'a gift that did not arrive is read from the journal' ((Gift 'Guild') -eq 5 -and (Gift 'Before') -eq 100 -and (Gift 'After') -eq 600 -and (Gift 'SilverPart') -eq 40 -and $giftType.GetProperty('Text', $all).GetValue($gift, $null) -eq 'guild gift: 5;100;0;600;0;40;0' -and
     $null -eq $giftType.GetMethod('Read', $all).Invoke($null, [object[]]@([long]9, [uint32]77, 'guild gift: 5;x')))
 
+# Clans: message 1312 and the rows of a new clan.
+$clanWire = $game.GetType('Albetros.Game.Packet.ClanPacket', $true); $clanType = $game.GetType('Albetros.Game.Clan', $true); $clanMember = $game.GetType('Albetros.Game.ClanMember', $true); $clansType = $game.GetType('Albetros.Game.Clans', $true)
+function Read-Clan([byte[]]$f) { $a = [object[]]@($f, 0, [uint32]0, [uint32]0, ''); if (-not $clanWire.GetMethod('TryDecode', $all).Invoke($null, $a)) { return 'no' }; "$($a[1])/$($a[2])/$($a[3])/$($a[4])" }
+[byte[]]$giving = New-Object byte[] 88; $giving[0] = 80; [BitConverter]::GetBytes([uint16]1312).CopyTo($giving, 2); $giving[4] = 26; [BitConverter]::GetBytes([uint32]5000).CopyTo($giving, 8)
+[byte[]]$answer1 = $giving.Clone(); $answer1[4] = 10; $answer1[16] = 1
+$named1 = $clanWire.GetMethod('Strings', $all).Invoke($null, [object[]]@(22, [uint32]7, [string[]]@('Tester')))
+[byte[]]$empty25 = $giving.Clone(); $empty25[4] = 25; [byte[]]$blank25 = $empty25.Clone(); $blank25[16] = 1
+Check 'clan requests are read' ((Read-Clan $empty25) -eq 'no' -and (Read-Clan $blank25) -eq 'no' -and (Read-Clan $giving) -eq '26/5000/0/' -and (Read-Clan $answer1) -eq '10/5000/1/' -and (Read-Clan $named1) -like '22/7/*/Tester' -and (Read-Clan (New-Object byte[] 88)) -eq 'no')
+$person = [Activator]::CreateInstance($clanMember, $true); foreach ($v in @('Uid', [uint32]77), @('Name', 'Tester'), @('Rank', [uint16]100), @('Level', [byte]120), @('Profession', [byte]15), @('Donation', [uint64]250000)) { (Find-Field $clanMember $v[0]).SetValue($person, $v[1]) }
+$crew = [Array]::CreateInstance($clanMember, 1); $crew.SetValue($person.PSObject.BaseObject, 0)
+[byte[]]$sheet = $clanWire.GetMethod('Members', $all).Invoke($null, [object[]]@([uint32]5, $crew, ([Func[uint32, bool]] { param($u) $u -eq 77 })))
+Check 'the member list of a clan has 36 bytes for each' ($sheet.Length -eq 64 -and $sheet[16] -eq 1 -and [Text.Encoding]::ASCII.GetString($sheet, 20, 6) -eq 'Tester' -and $sheet[36] -eq 120 -and $sheet[40] -eq 100 -and $sheet[42] -eq 1 -and $sheet[44] -eq 15 -and [BitConverter]::ToUInt32($sheet, 52) -eq 250000)
+$house = [Activator]::CreateInstance($clanType, $true); (Find-Field $clanType 'Id').SetValue($house, [uint32]5); (Find-Field $clanType 'Name').SetValue($house, 'MyClan'); (Find-Field $clanType 'Money').SetValue($house, [uint64]250000)
+Check 'the twelve numbers of the own clan' ($clansType.GetMethod('Numbers', $all).Invoke($null, [object[]]@($house.PSObject.BaseObject, $person.PSObject.BaseObject)) -eq '5 0 0 250000 0 100 0 0 0 0 1 250000')
+$houses = [Array]::CreateInstance($clanType, 1); $houses.SetValue($house.PSObject.BaseObject, 0); [byte[]]$allied = $clanWire.GetMethod('Relations', $all).Invoke($null, [object[]]@(16, [uint32]9, $houses))
+Check 'allied clans have 56 bytes for each' ($allied.Length -eq 84 -and $allied[16] -eq 1 -and $allied[20] -eq 5 -and [Text.Encoding]::ASCII.GetString($allied, 24, 6) -eq 'MyClan' -and [Text.Encoding]::ASCII.GetString($allied, 60, 4) -eq 'None')
+$db = New-Object FakeDb; [uint32]$born = $clansType.GetMethod('CreateRows', $all).Invoke($null, [object[]]@($db.CreateCommand(), [uint32]77, 'MyClan'))
+Check 'a new clan and its leader are written together' ($born -eq 1 -and ((@($db.Log) | ForEach-Object { ($_ -split ' ')[0..2] -join ' ' }) -join '+') -eq 'INSERT INTO clan+SELECT LAST_INSERT_ID()+INSERT INTO clanmember')
+
+function Clan-Asked([int]$action, [uint32]$clan, [uint32]$from, [uint32]$to, [uint32]$with = 6) { [bool]$clansType.GetMethod('Took', $all).Invoke($null, [object[]]@($action, $clan, $from, $to, $with)) }
+[void]$clansType.GetMethod('Ask', $all).Invoke($null, [object[]]@(17, [uint32]5, [uint32]77, [uint32]78, [uint32]6))
+Check 'a question is answered once, and only for its action and clan' (-not (Clan-Asked 9 5 77 78) -and -not (Clan-Asked 17 5 77 78 8) -and -not (Clan-Asked 17 6 77 78) -and -not (Clan-Asked 17 5 78 77) -and $clansType.GetMethod('Waits', $all).Invoke($null, [object[]]@(17, [uint32]5, [uint32]77, [uint32]78, [uint32]6)) -and (Clan-Asked 17 5 77 78) -and -not (Clan-Asked 17 5 77 78))
+
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

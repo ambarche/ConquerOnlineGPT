@@ -1149,6 +1149,7 @@ namespace Albetros.Game
                                                 }
                                             break;
                                         }
+                                    case ChatType.Clan: Clans.Talk(user, received); break;
                                     case ChatType.Guild:
                                         {
                                             var guildId = user.GuildId;
@@ -2727,6 +2728,7 @@ namespace Albetros.Game
                             }
 
                         #endregion
+                        case 1312: if (user.UsesNative5987Game && user.FinishedLogin) Clans.Handle(user, packet); break;
                         #region 1130: Title
 
                         case 1130:
@@ -3747,6 +3749,8 @@ namespace Albetros.Game
                                                 guild = guild.MasterGuild;
                                                 guild.SendInfoToClient(user);
                                             }
+
+                                            if (user.UsesNative5987Game) Clans.Login(user);
 
                                             if (GuildWar.CurrentWinner == user.Guild)
                                                 if (user.GuildRank == GuildRank.GuildLeader)

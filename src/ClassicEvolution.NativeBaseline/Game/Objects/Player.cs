@@ -2241,6 +2241,7 @@ namespace Albetros.Game
             Database.RenameCopies(UID, next);
             if (NobilityRecord != null) NobilityRecord.UserName = next;
             if (Guild != null) Guild.RenameMember(UID, old, next);
+            Clans.Renamed(UID, next);
             foreach (var other in Kernel.Clients.Values.ToArray())
             {
                 if (other == null) continue;
@@ -4621,8 +4622,10 @@ namespace Albetros.Game
                 {
                     // The client refuses its own uid (0x7C53C1); it knows itself from 1006.
                     if (packet.Length >= 12 && BitConverter.ToUInt32(packet, 8) == UID) return;
+                    uint seen = packet.Length >= 12 ? BitConverter.ToUInt32(packet, 8) : 0;
                     packet = SpawnPlayerPacket.EncodeNativePlayer(packet);
                     if (packet == null) { TraceNativeEntity("player_encode_rejected", 10014, 0); return; }
+                    SendWire(packet); Clans.Tag(this, seen); return;
                 }
                 if (opcode == 2032)
                 {

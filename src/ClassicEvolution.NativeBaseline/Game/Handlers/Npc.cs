@@ -150,8 +150,8 @@ namespace Albetros.Game
     // of the official tables, cq_action in Canyon 6090; the number of the first action stands at each NPC.
     internal static class NpcServices
     {
-        internal const uint Moon = 8695, ExpBalls = 941, Size = 3381, DyeShop = 10063, Tinter = 10064, Registrar = 7935, Eternity = 300500, LadyLuck = 923, GuildDirector = 10003;
-        internal static bool Handles(uint npc) { return npc == Moon || npc == ExpBalls || npc == Size || npc == DyeShop || npc == Tinter || npc == Registrar || npc == Eternity || npc == LadyLuck || npc == GuildDirector || Lottery.IsBox(npc); }
+        internal const uint Moon = 8695, ExpBalls = 941, Size = 3381, DyeShop = 10063, Tinter = 10064, Registrar = 7935, Eternity = 300500, LadyLuck = 923, GuildDirector = 10003, ClanMan = 5533;
+        internal static bool Handles(uint npc) { return npc == Moon || npc == ExpBalls || npc == Size || npc == DyeShop || npc == Tinter || npc == Registrar || npc == Eternity || npc == LadyLuck || npc == GuildDirector || npc == ClanMan || Lottery.IsBox(npc); }
 
         internal static readonly string[] WeaponNames = { "blade", "sword", "backsword", "hook", "whip", "axe", "hammer", "club", "scepter", "dagger",
             "poleaxe", "longhammer", "spear", "halbert", "wand", "pickaxe", "bow", "boxing", "shield" };
@@ -186,6 +186,7 @@ namespace Albetros.Game
                 case DyeShop: TalkDyeShop(user, option); return; // 7104050
                 case Tinter: TalkTinter(user, option); return; // 19040
                 case LadyLuck: TalkLadyLuck(user, option); return; // 6035900
+                case ClanMan: TalkClan(user, option); return; // 5021700 and 5022310 to 5022760
                 case GuildDirector: TalkGuildDirector(user, option); return; // 10003.npc of the original
                 case Eternity: TalkEternity(user, option); return; // 302500 and 303200
                 case Registrar: TalkRegistrar(user, option); return; // window 489, message 2080
@@ -208,6 +209,47 @@ namespace Albetros.Game
             user.Send(Packet.NpcReply.Create(255, Core.Enum.DialogAction.Link, "Let me think it over."));
             user.Send(Packet.NpcReply.Create(face, Core.Enum.DialogAction.Pic, ""));
             Handler.Finish(user);
+        }
+
+        private static void TalkClan(Player user, uint option)
+        {
+            const byte face = 39;
+            if (!Clans.Ready) { Page(user, face, Clans.NoTables, "I see.", 255); return; }
+            var clan = Clans.Of(user.UID); bool leads = Clans.Leads(user);
+            if (clan == null)
+            {
+                if (option == 0) Page(user, face, "The Clan is not only a group, but also a bond between its members! You can have a maximum of 12 members in a clan at one time, this means 6 members and their Spouses.",
+                    "How to create a Clan?", 1, "I have no interest.", 255);
+                else if (option == 1) Page(user, face, "After you reach Level 50, you can create a Clan with 500,000 silver, half of which will be the Clan Fund. You can recruit your members and build your elite group! Of course, you can only be in one Clan at a time. " +
+                    "What do you think? Are you ready to start your new group?", "Create a Clan now.", 2, "I`m busy.", 255);
+                else if (option == 2 && user.Level < Clans.LeastLevel) Page(user, face, "You haven`t reached Level 50 and are unable to create a Clan. You should be strong enough to lead your Clan!", "Got it.", 255);
+                else if (option == 2 && user.Money < Clans.Price) Page(user, face, "You don`t have enough money to create a Clan. Creating a Clan needs 500,000 silver. Half of which will be the Clan Fund.", "I see.", 255);
+                else if (option == 2) Ask(user, face, "To create a Clan, you need to think of a fabulous name for it! Type in the name you like, 3 to 15 letters or digits. So what`ll it be?", "My Clan Name...", 3);
+                else if (option == 3)
+                {
+                    string no = Clans.Create(user, (user.NpcInputBox ?? "").Trim().Replace(' ', '~'));
+                    if (!user.CanAcceptSessionInput()) return;
+                    if (no == null) Page(user, face, "Congratulations! You have created a Clan successfully! You should protect your Clan and fight with your Clan members for glory and honor!", "I will.", 255);
+                    else Page(user, face, no, "Another name.", 2, "I see.", 255);
+                }
+                return;
+            }
+            if (option == 0)
+            {
+                string text = clan.Name + " is at Clan Level " + (clan.Level + 1) + " and has " + clan.Money.ToString("n0") + " silver in the Clan Fund. " + (clan.Level > 3 ? "Your Clan has reached the highest Level." : "You need " + Clans.LevelPrice[clan.Level].ToString("n0") + " in the Clan Fund to upgrade the Clan Level.");
+                if (leads && clan.Level < 4) Page(user, face, text, "Upgrade the Clan Level.", 4, "Disband my Clan.", 6, "Leave", 255);
+                else if (leads) Page(user, face, text, "Disband my Clan.", 6, "Leave", 255);
+                else Page(user, face, text, "Leave", 255);
+            }
+            else if (!leads) Page(user, face, "You aren`t the Clan Leader. Only the Clan Leader can upgrade or disband the Clan.", "I see.", 255);
+            else if (option == 4)
+            {
+                uint price = clan.Level > 3 ? 0 : Clans.LevelPrice[clan.Level];
+                bool done = price != 0 && clan.Money >= price && Clans.Upgrade(user, false);
+                Page(user, face, done ? "Your Clan Level has been upgraded to Level " + (clan.Level + 1) + "!" : clan.Money < price ? "You don`t have enough money in the Clan Fund to upgrade the Clan. Please try again when you have the money." : "Your Clan was not upgraded.", "Okay.", 255);
+            }
+            else if (option == 6) Page(user, face, "Only the Clan Leader has the right to disband the Clan. Do you really want to disband your Clan?", "Yes.", 7, "Of course not.", 255);
+            else if (option == 7) Page(user, face, Clans.Disband(user) ? "Your Clan has been disbanded." : "Your Clan was not disbanded. First all other members have to leave it.", "I see.", 255);
         }
 
         // Pages, level 90, 1,000,000 silver and 500,000 for the fund are those of the original script, which had no answer to option 3.

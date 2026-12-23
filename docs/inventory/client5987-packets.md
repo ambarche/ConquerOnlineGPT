@@ -57,6 +57,10 @@ item uid u32 @4, owner or booth uid u32 @8, price u32 @12, item type u32 @16, vi
 Sends (76F90C, 28 bytes; 76F879 variable): action u16 @4, target or amount u32 @8, three u32 @12, @16, @20, string list from @24. Reads (770212): action u16 @4, target u32 @8.
 Actions sent: 1 apply, 2 invite, 3 leave, 6 name, 7 ally, 8 clear ally, 9 enemy, 11 donate silver, 12 own data, 20 donate CP, 10 clear enemy, 23 the answer to an alliance (name, 1 yes, 0 no), 24 conditions, 27 bulletin, 28 and 34 appoint (name, rank), 30 and 36 discharge, 32 resign, 37 list of ranks, 48 refuse an applicant. Received: 25 and 26 why somebody cannot join (his or the wanted level, rebirths, class, name), 39 "You have appointed", 40 "You have been appointed" (1000 with the name of the old leader), 41 refresh. Disband (19) is only received. Removing a member is 2032 with task 31100 (ini\ControlAction.ini) and the name. 2102: list 0 @4, start @8, count @12, members of 60 bytes from @16 (name, nobility, sex, level, rank, end of the rank, donation, online, -, profession, seconds offline, -).
 
+## 1312 clan (F51, 2026-12-23)
+Sends (770F67, 770FB9, 771023; 80 bytes, with strings 79 and the list): action u16 @4, id u32 @8, number u32 or string list @16. 4 members, 10 and 12 the answer to an invitation or an applicant (number 1 yes, 0 no), 11 apply (leader), 14 enemy, 15 no enemy, 17 ask for an alliance (leader), 18 the answer (id 1 yes, 0 no, name), 20 no ally, 22 remove (name), 23 leave, 24 and 25 bulletin, 26 donate (id is the silver), 29 occupation.
+Reads (7717D4): 1 own clan, id 0 for none, three strings: twelve numbers (id, members, members, fund, level, rank, 0, tower, 0, 0, 1, donation), clan, leader; 2 another player: uid @8, "clan rank"; 3 name of a clan; 4 members, count u16 @16, 36 bytes from @20; 9 and 11 invitation (clan, leader) and applicant (name); 13 and 16 enemies and allies, 56 bytes from @20; 17 (clan, leader); 23 left; 24 bulletin.
+
 ## 1056 trade, 12 bytes, both ways
 uid or amount u32 @4, action u16 @8. Sends: 1 request, 2 close, 6 add item, 7 silver, 10 accept, 13 CP, and 16, 17, 18 (unknown). Reads: 1, 3, 4, 5, 8, 9, 10, 11, 12, 14, 15.
 
