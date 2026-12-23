@@ -307,6 +307,65 @@ namespace Albetros.Game
         // Shuriken Vortex (6010) goes on as 6012 for as long as its flag is on. The original queued that attack and then
         // cancelled it at the end of the same spell on every map but 1039, so the whirl never hit anything.
         internal static bool KeepsWhirl(ushort spellId, bool whirling) { return whirling && (spellId == 6010 || spellId == 6012); }
+        // Toxic Fog (6001) and Roar (1040) are in the original spell table, but its server never had code for them.
+        // Fog: a tenth of the life at once, then every 3 seconds for a minute Power - 30000 percent of what is left, never the
+        // last point (CandyConquer SectorSkills.cs and MonsterThreadController.cs, Canyon StatusSet.TOXIC_FOG).
+        internal static uint ToxicLoss(uint life, int percent, int detoxication)
+        {
+            if (percent <= 0 || detoxication >= 100) return 0;
+            ulong loss = (ulong)life * (uint)Math.Min(100, percent) / 100 * (uint)(100 - Math.Max(0, detoxication)) / 100;
+            return loss >= life ? 0 : life > 1 ? (uint)Math.Max(1, loss) : 0;
+        }
+        private sealed class Fog { internal Entity Role; internal int Percent, Left = 20; internal DateTime Next = DateTime.Now.AddSeconds(3); }
+        private static readonly Dictionary<Entity, Fog> fogs = new Dictionary<Entity, Fog>();
+        // The flag says who is poisoned. A monster that died and came back has lost it, so an old entry is simply replaced.
+        private static bool StartToxicFog(Entity role, int percent)
+        {
+            if (percent <= 0) return false;
+            lock (fogs)
+            {
+                if (role.ContainsFlag1(Effect1.Poisoned)) return false;
+                role.AddFlag1(Effect1.Poisoned);
+                if (!role.ContainsFlag1(Effect1.Poisoned)) return false;
+                fogs[role] = new Fog { Role = role, Percent = percent };
+                return true;
+            }
+        }
+        // Only the attack thread calls this, inside its combat boundary.
+        internal static void ProcessToxicFogs()
+        {
+            Fog[] due;
+            lock (fogs) due = fogs.Values.Where(f => DateTime.Now >= f.Next).ToArray();
+            foreach (var fog in due)
+            {
+                var role = fog.Role; var player = role as Player;
+                lock (fogs)
+                {
+                    Fog current;
+                    if (!fogs.TryGetValue(role, out current) || current != fog) continue;
+                    if (!role.Alive || role.Map == null || !role.ContainsFlag1(Effect1.Poisoned) || player != null && !player.Client.Connected)
+                    {
+                        fogs.Remove(role);
+                        role.RemoveFlag1(Effect1.Poisoned);
+                        continue;
+                    }
+                    fog.Next = DateTime.Now.AddSeconds(3);
+                }
+                uint loss = ToxicLoss(role.Health, fog.Percent, role.Detoxication);
+                bool last = --fog.Left <= 0;
+                if (loss > 0) role.Health -= loss;
+                // 10010 is the message of the original for a poisoned one that loses life.
+                var shown = new Packet.UseSpell { AttackerID = role.UID, SpellID = 10010, TargetX = role.X, TargetY = role.Y };
+                shown.AddTarget(role.UID, loss);
+                if (loss > 0) role.SendToScreen(shown, true);
+                if (!last) continue;
+                lock (fogs)
+                {
+                    Fog current; // the last of the 20 times also ends the poison
+                    if (fogs.TryGetValue(role, out current) && current == fog) { fogs.Remove(role); role.RemoveFlag1(Effect1.Poisoned); }
+                }
+            }
+        }
         public static void ProcessMagicAttack(Packet.InteractPacket packet, Entity user)
         {
             try
@@ -880,6 +939,21 @@ namespace Albetros.Game
                         }
                     #endregion
                     #region Ninja
+                    case 6001:
+                        {
+                            ushort fogX = Target == user ? packet.PositionX : Target.X, fogY = Target == user ? packet.PositionY : Target.Y;
+                            if (Calculations.Movement.GetDistance(user.X, user.Y, fogX, fogY) > spell.Distance ||
+                                !Calculations.Damage.CanUseSkill(spell, user) || !Calculations.Damage.TakeCost(spell, user)) return;
+                            foreach (var role in user.Map.QueryScreen(user).OfType<Entity>().ToArray())
+                            {
+                                var beast = role as Monster; // a boss would lose half of its life every 3 seconds
+                                if (role is SOB || beast != null && beast.Boss || !ValidTarget(user, role) || role.ContainsFlag1(Effect1.Fly) ||
+                                    Calculations.Movement.GetDistance(fogX, fogY, role.X, role.Y) > spell.Range) continue;
+                                uint first = ToxicLoss(role.Health, 10, role.Detoxication);
+                                if (StartToxicFog(role, spell.Power - 30000)) SpellTargets.Add(new Targ(role, (int)first));
+                            }
+                            break;
+                        }
                     case 6000:
                         {
                             if (Calculations.Movement.GetDistance(user.X, user.Y, Target.X, Target.Y) > spell.Distance)
@@ -1259,6 +1333,27 @@ namespace Albetros.Game
                             break;
                         }
                     #endregion
+                    // Canyon ProcessDispatchXpAsync, DISPATCHXP_NUMBER: 20 XP for every other living member of the team nearby.
+                    case 1040:
+                        {
+                            var caller = user as Player;
+                            if (caller == null || !user.ContainsFlag1(Effect1.StartXp)) break;
+                            user.RemoveFlag1(Effect1.StartXp);
+                            caller.XP = 0;
+                            if (caller.Team == null) break;
+                            foreach (var member in caller.Team.Members.Concat(new[] { caller.Team.Leader }).Distinct().ToArray())
+                            {
+                                if (member == null || member == caller || !member.Alive || member.Map != caller.Map ||
+                                    Calculations.Movement.GetDistance(user.X, user.Y, member.X, member.Y) > 36) continue;
+                                if (!member.ContainsFlag1(Effect1.StartXp))
+                                {
+                                    member.XP = (byte)Math.Min(100, member.XP + 20);
+                                    if (member.XP >= 100) member.AddEffect1(Effect1.StartXp, 20000);
+                                }
+                                ToSend.AddTarget(member.UID, 20);
+                            }
+                            break;
+                        }
                     #region XpSpell (Self)
                     case 1015:
                     case 1020:
@@ -1865,7 +1960,7 @@ namespace Albetros.Game
                     { CombatDiagnostic.Mark("APPLY", "target_no_longer_alive"); return; }
                 if (attacked.Health > damage)
                 {
-                    attacked.Health -= (ushort)damage;
+                    attacked.Health -= damage; // the original cut it to 16 bits, so a hit above 65535 did almost nothing
                     CombatDiagnostic.Health(attacker, attacked, "nonlethal_hp_after", damage);
                     global::Albetros.Game.Handler.PlayJournal.Write(attacker as Player ?? attacked as Player, "hit",
                         (attacker is Player ? "given" : "taken") + " damage=" + damage + " left=" + attacked.Health);

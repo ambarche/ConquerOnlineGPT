@@ -481,5 +481,10 @@ $whirl = $game.GetType('Albetros.Game.Handlers.AttackProcessor', $false); if (-n
 $keeps = $whirl.GetMethod('KeepsWhirl', $all); function Whirls([uint16]$id, [bool]$on) { $keeps.Invoke($null, [object[]]@($id, $on)) }
 Check 'the whirl repeats until it ends' ((Whirls 6010 $true) -and (Whirls 6012 $true) -and -not (Whirls 6012 $false) -and -not (Whirls 6010 $false) -and -not (Whirls 6001 $true) -and -not (Whirls 1000 $true))
 
+# Toxic Fog takes a part of the life that is left and never the last point.
+$toxic = $whirl.GetMethod('ToxicLoss', $all); function Toxic([uint32]$life, [int]$percent, [int]$detox = 0) { $toxic.Invoke($null, [object[]]@($life, $percent, $detox)) }
+Check 'toxic fog takes 10 to 50 percent of the life that is left' ((Toxic 20000 10) -eq 2000 -and (Toxic 20000 50) -eq 10000 -and (Toxic 4000000000 50) -eq 2000000000 -and (Toxic 20000 50 30) -eq 7000)
+Check 'toxic fog never kills' ((Toxic 1 50) -eq 0 -and (Toxic 2 10) -eq 1 -and (Toxic 0 50) -eq 0 -and (Toxic 500 100) -eq 0 -and (Toxic 500 50 100) -eq 0 -and (Toxic 500 0) -eq 0)
+
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

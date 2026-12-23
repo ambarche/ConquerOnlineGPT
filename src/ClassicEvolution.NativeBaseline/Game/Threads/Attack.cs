@@ -16,6 +16,7 @@ namespace Albetros.Game.Threads
                 if (!Kernel.TryEnterCombatActivity()) break;
                 try
                 {
+                    AttackProcessor.ProcessToxicFogs();
                     if (Kernel.Clients.Count > 0)
                     {
                         var players =
