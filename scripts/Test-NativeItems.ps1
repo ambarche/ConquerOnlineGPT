@@ -1069,5 +1069,12 @@ Check 'F11 a monster killed from outside its view is taken away and comes back' 
 Kill11
 Check 'F11 a monster that the worker still knows is not listed twice' ($active11.Count -eq 1)
 $active11.Clear()
+$pile11 = $monster11.GetMethod('SilverPileKind', $all)
+foreach ($case11 in @(@(50,1090000), @(51,1090010), @(100,1090010), @(101,1090020),
+                       @(1000,1090020), @(1001,1091000), @(5000,1091000), @(5001,1091010),
+                       @(10000,1091010), @(10001,1091020), @(100000,1091020))) {
+    $amount11 = [uint32]$case11[0]
+    Check "F11 Albetros pile for $amount11 silver" ($pile11.Invoke($null, [object[]]@($amount11)) -eq $case11[1])
+}
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

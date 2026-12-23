@@ -60,6 +60,16 @@ namespace Albetros.Game
            return Kernel.Itemtypes.Values.Where(t => t.Id >= first && t.Id <= last && t.Requirements.Level < belowLevel).Select(t => t.Id).ToArray();
        }
        internal static uint AnyOf(uint[] kinds) { return kinds[Kernel.RandomNext(0, kinds.Length)]; }
+       internal static uint SilverPileKind(uint money)
+       {
+           if (money > 10000) return 1091020;
+           if (money > 5000) return 1091010;
+           if (money > 1000) return 1091000;
+           if (money > 100) return 1090020;
+           if (money > 50) return 1090010;
+           return 1090000;
+       }
+
        void DropItems(Entity killer)
        {
            if (killer is Player)
@@ -215,17 +225,7 @@ namespace Albetros.Game
                uint money = (uint)Kernel.RandomNext(BaseMonster.Level, BaseMonster.Level * 105);
                if (money > 100000)
                    money = 100000;
-               uint itemID = 1090000;
-               if (money > 10000)
-                   itemID = 1091020;
-               else if (money > 5000)
-                   itemID = 1091010;
-               else if (money > 1000)
-                   itemID = 1091000;
-               else if (money > 100)
-                   itemID = 1090020;
-               else if (money > 50)
-                   itemID = 1090010;
+               uint itemID = SilverPileKind(money);
 
                Structures.ItemInfo drop;
                if (Calculations.Items.GenerateItemDrop(this, out drop))
