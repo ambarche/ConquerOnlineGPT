@@ -12,6 +12,176 @@ using Albetros.Game.Packet;
 
 namespace Albetros.Game
 {
+    // The daily quest of the Demon Exterminators, NPC 2000 on the Market: four stages with one of six kinds of monsters each, 200, 400, 600 and 800 of
+    // them, then EXP worth 5 EXP Balls; or 98 CPs and it is done. Actions 1210000 to 1214207 of Canyon 6090. There a jar (750000) keeps the count, here a
+    // line of the journal, so nobody loses the quest with an item. A GM can take it again on the same day and needs only 10, 20, 30 and 40.
+    internal static class DemonQuest
+    {
+        internal const string Kind = "demon: "; internal const int LeastLevel = 120; internal const uint Price = 98; internal const int Reward = 3000;
+        internal sealed class State
+        {
+            internal readonly object Saving = new object(); // always before the lock of the state; whoever only counts takes the state alone
+            internal long Line; internal int Day, Stage, Kind, Count, End; // End: 0 runs, 4 paid and the reward is still to be given, 5 done, 6 given up, 7 unknown: this object is not used any more, the line is read again
+            internal string Text { get { return DemonQuest.Kind + String.Join(";", Day, Stage, Kind, Count, End); } }
+            internal static State Read(long line, string text)
+            {
+                int n; if (text == null || !text.StartsWith(DemonQuest.Kind, StringComparison.Ordinal)) return null;
+                var p = text.Substring(DemonQuest.Kind.Length).Split(';'); if (p.Length != 5 || p.Any(v => !int.TryParse(v, out n))) return null;
+                return new State { Line = line, Day = int.Parse(p[0]), Stage = int.Parse(p[1]), Kind = int.Parse(p[2]), Count = int.Parse(p[3]), End = int.Parse(p[4]) };
+            }
+        }
+        internal static readonly int[][] Stages = { new[]{1,2,3,4,5,6}, new[]{7,8,9,10,11,12}, new[]{13,14,15,16,17,19}, new[]{18,20,55,56,57,58} };
+        // number of the kind, its names and place, and the monsters that count: the original has a second, stronger one of most kinds
+        private static readonly object[][] Kinds = {
+            new object[]{1,"Pheasants in the Wind Plain",1}, new object[]{2,"Turtledoves in the Wind Plain",2}, new object[]{3,"Robins in the Wind Plain",3}, new object[]{4,"Apparitions in the Wind Plain",4},
+            new object[]{5,"Poltergeists in the Wind Plain",5}, new object[]{6,"WingedSnakes in the Maple Forest",6,65}, new object[]{7,"Bandits in the Maple Forest",7,66}, new object[]{8,"Ratlings or FireRats in the Maple Forest",8,67},
+            new object[]{9,"FireSpirits in the Maple Forest",9,68}, new object[]{10,"Macaques in the Ape Mountain",10,69}, new object[]{11,"GiantApes in the Ape Mountain",11,70}, new object[]{12,"ThunderApes in the Ape Mountain",12,71},
+            new object[]{13,"Snakemen in the Ape Mountain",13,72}, new object[]{14,"SandMonsters around Desert City",14,73}, new object[]{15,"HillMonsters in the Desert",15,74}, new object[]{16,"RockMonsters in the Desert",16,75},
+            new object[]{17,"BladeGhosts in the Desert",17,76}, new object[]{18,"Birdmen in the Bird Island",18,77}, new object[]{19,"HawKings in the Bird Island",19,78}, new object[]{20,"TombBats in the Mystic Castle",20,80},
+            new object[]{55,"BanditL97 or BanditL98 in the Bird Island",55,79}, new object[]{56,"BloodyBats in the Mystic Castle",56,81}, new object[]{57,"BullMonsters in the Mystic Castle",57,82}, new object[]{58,"RedDevils in the Mystic Castle",58,83} };
+        private static readonly System.Collections.Concurrent.ConcurrentDictionary<uint, State> states = new System.Collections.Concurrent.ConcurrentDictionary<uint, State>();
+
+        internal static bool Counts(int kind, uint monster) { var k = Kinds.FirstOrDefault(e => (int)e[0] == kind); return k != null && k.Skip(2).Any(m => (int)m == monster); }
+        internal static string Names(int kind) { var k = Kinds.FirstOrDefault(e => (int)e[0] == kind); return k == null ? "" : (string)k[1]; }
+        internal static int Need(bool master, int stage) { return stage * (master ? 10 : 200); }
+        private static bool Master(Player user) { return user.Permission == PlayerPermission.GM; }
+        private static int Today() { return int.Parse(DateTime.Today.ToString("yyyyMMdd")); }
+
+        // Once per player while the server runs; false when the database did not answer.
+        internal static bool Login(Player user)
+        {
+            if (states.ContainsKey(user.UID)) return true;
+            long line; string text = Database.ReadLine(user.UID, Kind, out line); if (text == null) return false;
+            states.TryAdd(user.UID, State.Read(line, text) ?? new State { Line = line, End = 5 }); return true;
+        }
+
+        // The members of the team who are near share the count.
+        internal static void Killed(Player killer, Monster monster)
+        {
+            try
+            {
+                Count(killer, monster);
+                var team = killer.Team; if (team == null || team.Members == null) return;
+                foreach (var other in team.Members.ToArray().Concat(new[] { team.Leader }).Distinct())
+                    if (other != null && other != killer && other.Alive && object.ReferenceEquals(other.Map, monster.Map) && Calculations.Movement.Distance(other, monster) <= 36) Count(other, monster);
+            }
+            catch (Exception error) { Console.WriteLine("NATIVE_DEMON_COUNT_FAIL " + error.GetType().Name); }
+        }
+        private static void Count(Player user, Monster monster)
+        {
+            State state;
+            if (!states.TryGetValue(user.UID, out state)) return;
+            lock (state)
+            {
+                int need = Need(Master(user), state.Stage);
+                if (state.End != 0 || state.Count >= need || !Counts(state.Kind, monster.BaseMonster.Id)) return;
+                state.Count++;
+                if (state.Count % 10 == 0 || state.Count == need) System.Threading.ThreadPool.QueueUserWorkItem(o => Save(user, state)); // the fight does not wait for the database
+                if (state.Count == need) user.SendSystemMsg("The jar is full. Go back to the CloudSaint on the Market.");
+                else if (state.Count % 20 == 0 || need <= 40 && state.Count % 5 == 0) user.SendSystemMsg("Demon souls in the jar: " + state.Count + " of " + need + ".");
+            }
+        }
+
+        private static void Save(Player user, State state)
+        {
+            lock (state.Saving)
+            {
+                string text; long line; lock (state) { if (state.End != 0) return; text = state.Text; line = state.Line; } // only the count of a quest that runs; its end is written by Talk and Give
+                if (Database.WriteLine(user.UID, user.Name, text, ref line)) lock (state) state.Line = line;
+            }
+        }
+
+        private static bool Next(Player user, State state, int stage)
+        {
+            var old = new State { Day = state.Day, Stage = state.Stage, Kind = state.Kind, Count = state.Count, End = state.End };
+            state.Day = Today(); state.Stage = stage; state.Kind = Stages[stage - 1][Kernel.RandomNext(0, 6)]; state.Count = 0; state.End = 0;
+            if (Database.WriteLine(user.UID, user.Name, state.Text, ref state.Line)) return true;
+            state.Day = old.Day; state.Stage = old.Stage; state.Kind = old.Kind; state.Count = old.Count; state.End = old.End; return false;
+        }
+        private static string Order(Player user, State state)
+        {
+            return "Kill " + Need(Master(user), state.Stage) + " " + Names(state.Kind) + " and store their souls in this jar. " + (state.Count > 0 ? "You have " + state.Count + " of them. " : "") +
+                "If you team up with other players, you may share the killings with your teammates.";
+        }
+
+        internal static void Talk(Player user, uint option, Action<Player, byte, string, object[]> page)
+        {
+            const byte face = 67;
+            if (user.Level < LeastLevel) { page(user, face, "It`s a chaotic world. Demons are ruining the peace. Will you be a Demon Exterminator to defend the peace when you reach lvl120?", new object[] { "Sure.", 255 }); return; }
+            if (user.SavePending) user.Save(); // the last reward first
+            State state; if (user.SavePending || !Login(user) || !states.TryGetValue(user.UID, out state)) { page(user, face, "It does not work now. Please come back later.", new object[] { "I see.", 255 }); return; }
+            lock (state.Saving)
+            lock (state)
+            {
+                bool runs = state.End == 0 && state.Stage > 0, full = runs && state.Count >= Need(Master(user), state.Stage), free = !runs && state.End != 4 && (state.Day != Today() || Master(user));
+                if (state.End == 7) return;
+                if (state.End == 4) Give(user, state, page, face);
+                else if (!runs && user.Level >= 140) page(user, face, "You have reached the highest level. My reward is EXP, and no EXP helps you any more.", new object[] { "I see.", 255 });
+                else if (option == 0)
+                {
+                    if (full && state.Stage < 4) page(user, face, "Nice job! Would you like to continue to go through Stage " + (state.Stage + 1) + " of the quest?", new object[] { "Sure.", 3, "Let me have a break first.", 255 });
+                    else if (full) page(user, face, "Wow! The jar is full! I`ll refine the demon souls and award EXP to you. Are you ready?", new object[] { "Let`s get started.", 4, "Wait a while.", 255 });
+                    else if (runs) page(user, face, "Hey! There are not enough souls gathered in the jar. " + Order(user, state), new object[] { "I`ll go on.", 255, "Please find someone else to finish it.", 6, "I give up.", 5 });
+                    else if (free) page(user, face, "Great! I need you to kill 4 kinds of monsters. When you finish the job, you will receive EXP worth 5 EXP Balls! If you have no time to do it yourself, you can pay " + Price + " CPs and I`ll find someone else to finish the job for you. " +
+                        "You can take the quest once each day.", new object[] { "I can do it myself.", 1, "Please find someone else.", 6, "See you later.", 255 });
+                    else page(user, face, state.End == 6 ? "You gave up the Demon Exterminator quest, so you can not take the quest again today." : "Sorry, you have to wait until tomorrow to take the quest again.", new object[] { "OK, I see.", 255 });
+                }
+                else if (option == 1 && free) page(user, face, Next(user, state, 1) ? Order(user, state) : "It does not work now. Please come back later.", new object[] { "I`ve got it.", 255 });
+                else if (option == 3 && full && state.Stage < 4) page(user, face, Next(user, state, state.Stage + 1) ? Order(user, state) : "It does not work now. Please come back later.", new object[] { "I`ve got it.", 255 });
+                else if (option == 4 && full && state.Stage == 4) Give(user, state, page, face);
+                else if (option == 5 && runs) page(user, face, "Are you sure you want to give up the quest? You know, once you give up, you have no chance to do it again today. If you really have no time, why not hire somebody to do it for you?",
+                    new object[] { "Please find someone else.", 6, "I give up.", 7, "I`ll go on.", 255 });
+                else if (option == 7 && runs)
+                {
+                    state.End = 6; state.Day = Today();
+                    bool saved = Database.WriteLine(user.UID, user.Name, state.Text, ref state.Line); if (!saved) state.End = 0;
+                    page(user, face, saved ? "Oh, what a pity!" : "It does not work now. Please come back later.", new object[] { "I see.", 255 });
+                }
+                else if ((option == 6 || option == 8) && user.Level >= 140) page(user, face, "You have reached the highest level. No EXP helps you any more, so I take no CPs from you.", new object[] { "I see.", 255 }); // GainExpBall gives nothing there
+                else if (option == 6 && (runs || free)) page(user, face, "Someone else finishes the job for " + Price + " CPs, and you receive EXP worth 5 EXP Balls. Are you sure?", new object[] { "Yes, here are the CPs.", 8, "I changed my mind.", 255 });
+                else if (option == 8 && (runs || free))
+                {
+                    if (user.CP < Price) { page(user, face, "Sorry, you do not have " + Price + " CPs.", new object[] { "I see.", 255 }); return; }
+                    if (state.Line == 0 && !Database.WriteLine(user.UID, user.Name, state.Text, ref state.Line)) { page(user, face, "It does not work now. Nothing was taken.", new object[] { "I see.", 255 }); return; }
+                    var done = new State { Line = state.Line, Day = Today(), Stage = Math.Max(1, state.Stage), Kind = state.Kind, Count = state.Count, End = 4 };
+                    bool paid = user.TryNativePayment(0, c => { if (Database.UpdateLine(c, user.UID, done.Text, done.Line) != 1) throw new InvalidOperationException("Demon line conflict"); }, Price);
+                    if (!paid)
+                    {
+                        // Also when the payment went through and the player left in the same moment: only the database knows it.
+                        State old; state.End = 7; states.TryRemove(user.UID, out old);
+                        if (user.CanAcceptSessionInput()) page(user, face, "It does not work now. Please ask me again.", new object[] { "I see.", 255 });
+                        return;
+                    }
+                    state.Day = done.Day; state.Stage = done.Stage; state.End = 4; // whoever leaves now gets it with the next visit
+                    Give(user, state, page, face);
+                }
+            }
+        }
+        // The EXP and the line that says that it was given are saved together: never twice, never lost.
+        private static void Give(Player user, State state, Action<Player, byte, string, object[]> page, byte face)
+        {
+            var after = new State { Day = state.End == 4 ? state.Day : Today(), Stage = state.Stage, Kind = state.Kind, Count = state.Count, End = 5 };
+            string text = after.Text; long line = state.Line; bool refused = false;
+            if (user.SaveTogether(() =>
+                {
+                    if (!user.GainExpBall(Reward, true)) { refused = true; return false; } // only at the highest level
+                    state.Day = after.Day; state.End = 5; return true;
+                }, c => Database.PutLine(c, user.UID, user.Name, text, line)))
+            { page(user, face, "The demon souls are refined. You have received EXP worth 5 EXP Balls!", new object[] { "Thank you.", 255 }); return; }
+            if (refused && state.End == 0) // fought for, not paid
+            {
+                if (Database.WriteLine(user.UID, user.Name, text, ref line)) { state.Line = line; state.Day = after.Day; state.End = 5; }
+                page(user, face, "The demon souls are refined, but at your level no EXP helps any more.", new object[] { "I see.", 255 }); return;
+            }
+            // Paid, and at the highest level before the reward: the CPs go back.
+            if (refused && user.TryNativePayment(0, c => { if (Database.UpdateLine(c, user.UID, text, line) != 1) throw new InvalidOperationException("Demon line conflict"); }, -(long)Price))
+            { state.End = 5; page(user, face, "You have reached the highest level and no EXP helps you any more. Here are your " + Price + " CPs back.", new object[] { "Thank you.", 255 }); return; }
+            // Whatever happened, the database knows it: read the line again.
+            State old; state.End = 7; states.TryRemove(user.UID, out old);
+            if (user.CanAcceptSessionInput()) page(user, face, "It does not work now. Please ask me again.", new object[] { "I see.", 255 });
+        }
+    }
+
     // LadyLuck on the Market and the boxes on map 700. The price is the decision of the owner of 2026-12-23. The prizes are only for the
     // test: he decides the list later, and it is changed here and nowhere else.
     internal static class Lottery
@@ -150,8 +320,8 @@ namespace Albetros.Game
     // of the official tables, cq_action in Canyon 6090; the number of the first action stands at each NPC.
     internal static class NpcServices
     {
-        internal const uint Moon = 8695, ExpBalls = 941, Size = 3381, DyeShop = 10063, Tinter = 10064, Registrar = 7935, Eternity = 300500, LadyLuck = 923, GuildDirector = 10003, ClanMan = 5533;
-        internal static bool Handles(uint npc) { return npc == Moon || npc == ExpBalls || npc == Size || npc == DyeShop || npc == Tinter || npc == Registrar || npc == Eternity || npc == LadyLuck || npc == GuildDirector || npc == ClanMan || Lottery.IsBox(npc); }
+        internal const uint Moon = 8695, ExpBalls = 941, Size = 3381, DyeShop = 10063, Tinter = 10064, Registrar = 7935, Eternity = 300500, LadyLuck = 923, GuildDirector = 10003, ClanMan = 5533, CloudSaint = 2000;
+        internal static bool Handles(uint npc) { return npc == Moon || npc == ExpBalls || npc == Size || npc == DyeShop || npc == Tinter || npc == Registrar || npc == Eternity || npc == LadyLuck || npc == GuildDirector || npc == ClanMan || npc == CloudSaint || Lottery.IsBox(npc); }
 
         internal static readonly string[] WeaponNames = { "blade", "sword", "backsword", "hook", "whip", "axe", "hammer", "club", "scepter", "dagger",
             "poleaxe", "longhammer", "spear", "halbert", "wand", "pickaxe", "bow", "boxing", "shield" };
@@ -186,6 +356,7 @@ namespace Albetros.Game
                 case DyeShop: TalkDyeShop(user, option); return; // 7104050
                 case Tinter: TalkTinter(user, option); return; // 19040
                 case LadyLuck: TalkLadyLuck(user, option); return; // 6035900
+                case CloudSaint: DemonQuest.Talk(user, option, Page); return; // 1210000 to 1214207
                 case ClanMan: TalkClan(user, option); return; // 5021700 and 5022310 to 5022760
                 case GuildDirector: TalkGuildDirector(user, option); return; // 10003.npc of the original
                 case Eternity: TalkEternity(user, option); return; // 302500 and 303200

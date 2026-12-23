@@ -788,5 +788,13 @@ function Clan-Asked([int]$action, [uint32]$clan, [uint32]$from, [uint32]$to, [ui
 [void]$clansType.GetMethod('Ask', $all).Invoke($null, [object[]]@(17, [uint32]5, [uint32]77, [uint32]78, [uint32]6))
 Check 'a question is answered once, and only for its action and clan' (-not (Clan-Asked 9 5 77 78) -and -not (Clan-Asked 17 5 77 78 8) -and -not (Clan-Asked 17 6 77 78) -and -not (Clan-Asked 17 5 78 77) -and $clansType.GetMethod('Waits', $all).Invoke($null, [object[]]@(17, [uint32]5, [uint32]77, [uint32]78, [uint32]6)) -and (Clan-Asked 17 5 77 78) -and -not (Clan-Asked 17 5 77 78))
 
+# The daily quest of the Demon Exterminators.
+$demon = $game.GetType('Albetros.Game.DemonQuest', $true); $demonState = $game.GetType('Albetros.Game.DemonQuest+State', $true); $stages = $demon.GetField('Stages', $all).GetValue($null)
+$wrong = 0; foreach ($s in $stages) { foreach ($k in $s) { if ($s.Count -ne 6 -or -not $demon.GetMethod('Names', $all).Invoke($null, [object[]]@([int]$k)) -or -not $demon.GetMethod('Counts', $all).Invoke($null, [object[]]@([int]$k, [uint32]$k))) { $wrong++ } } }
+Check 'every stage has six kinds of monsters' ($wrong -eq 0 -and $stages.Count -eq 4 -and @($stages | ForEach-Object { $_ } | Select-Object -Unique).Count -eq 24 -and $demon.GetMethod('Counts', $all).Invoke($null, [object[]]@(55, [uint32]79)) -and -not $demon.GetMethod('Counts', $all).Invoke($null, [object[]]@(55, [uint32]7)))
+$kept = $demonState.GetMethod('Read', $all).Invoke($null, [object[]]@([long]3, 'demon: 20261223;2;9;120;0')); $needs = $demon.GetMethod('Need', $all)
+Check 'the count is read from the journal again' ($demonState.GetField('Count', $all).GetValue($kept) -eq 120 -and $demonState.GetProperty('Text', $all).GetValue($kept, $null) -eq 'demon: 20261223;2;9;120;0' -and $null -eq $demonState.GetMethod('Read', $all).Invoke($null, [object[]]@([long]3, 'demon: x')) -and
+    ((1..4 | ForEach-Object { $needs.Invoke($null, [object[]]@($false, [int]$_)) }) -join ' ') -eq '200 400 600 800')
+
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

@@ -593,6 +593,24 @@ namespace Albetros.Game
         }
 
         // Pays silver and CPs (or gets them back when they are negative) in one transaction with other rows.
+        // A change of the character and the line of the journal that belongs to it are saved in one transaction, at once or, when the database
+        // refuses, with the next save, also the last one of a player who leaves. A server that stops before that keeps neither of them.
+        private Action<System.Data.IDbCommand> withNextSave; // under persistenceGate
+        internal bool SavePending { get { return System.Threading.Volatile.Read(ref withNextSave) != null; } }
+        // False when the player cannot be saved now or change answers false; then nothing is written.
+        internal bool SaveTogether(Func<bool> change, Action<System.Data.IDbCommand> line)
+        {
+            lock (persistenceGate)
+            {
+                if (!UsesNative5987Game || JustCreated || !FinishedLogin || !OwnsSession() || !CanAcceptSessionInput() || Kernel.ShutdownRequested || withNextSave != null) return false;
+                if (!change()) return false;
+                withNextSave = line;
+                CleanupStep("save_together", SaveSnapshot);
+                return true;
+            }
+        }
+        private void SaveSnapshot() { Database.SaveNativeSnapshot(this, withNextSave); withNextSave = null; }
+
         internal bool TryNativePayment(long silver, Action<System.Data.IDbCommand> work, long cps = 0)
         {
             lock (persistenceGate)
@@ -775,7 +793,7 @@ namespace Albetros.Game
             orig /= time;
 
             levelupExp = ServerDatabase.Context.LevelExperience.GetBySortAndLevel(ExperienceSort.User, Level);
-            if (levelupExp == null) return false;
+            if (levelupExp == null) return true; // the highest level was reached with it, there is no bar to fill any more
             Experience = (ulong)(orig * levelupExp.Experience);
             return true;
         }
@@ -3881,7 +3899,7 @@ namespace Albetros.Game
             if (JustCreated || !FinishedLogin || !OwnsSession()) return;
             if (System.Threading.Volatile.Read(ref itemPositionUncertain) != 0)
                 throw new InvalidOperationException("Uncertain item state; reconciliation required");
-            if (UsesNative5987Game) Database.SaveNativeSnapshot(this);
+            if (UsesNative5987Game) SaveSnapshot();
             else Database.Logout(this);
             if (GuildId != 0) GuildAttribute.SaveInfo();
         }
@@ -3898,7 +3916,7 @@ namespace Albetros.Game
                 {
                     if (UsesNative5987Game && !SaveOwnedNativeWeaponDurability())
                         throw new InvalidOperationException("Durability not committed");
-                    Database.SaveNativeSnapshot(this);
+                    SaveSnapshot();
                     if (GuildId != 0) GuildAttribute.SaveInfo();
                 }
             }

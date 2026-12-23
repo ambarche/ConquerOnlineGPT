@@ -2549,6 +2549,44 @@ namespace Albetros.Game
             }
             return list;
         }
+        // One line of the journal that belongs to one player and is written over again and again. id is 0 while it does not exist; null when the database does not answer.
+        internal static string ReadLine(uint owner, string kind, out long id)
+        {
+            id = 0;
+            try
+            {
+                using (var connection = OpenGroundConnection())
+                using (var c = connection.CreateCommand())
+                {
+                    connection.Open(); c.CommandTimeout = 5; c.CommandText = "SELECT id,bug FROM bugs WHERE user_id=@owner AND bug LIKE @kind ORDER BY id DESC LIMIT 1";
+                    BindItemParameter(c, "@owner", owner); BindItemParameter(c, "@kind", kind + "%");
+                    using (var r = c.ExecuteReader()) if (r.Read()) { id = Convert.ToInt64(r.GetValue(0)); return Convert.ToString(r.GetValue(1)); }
+                }
+                return "";
+            }
+            catch (Exception error) { Console.WriteLine("NATIVE_LINE_READ_FAIL " + error.GetType().Name); return null; }
+        }
+        internal static bool WriteLine(uint owner, string player, string text, ref long id)
+        {
+            try
+            {
+                using (var connection = OpenGroundConnection())
+                using (var c = connection.CreateCommand())
+                {
+                    connection.Open(); c.CommandTimeout = 5;
+                    if (id != 0 && UpdateLine(c, owner, text, id) == 1) return true; // a line that is gone is written again
+                    if (Run(c, "INSERT INTO bugs (user_id,user_name,time,bug) VALUES ({0},{1},{2},{3})", owner, player, UnixNow(), text) != 1) return false;
+                    id = Convert.ToInt64(Ask(c, "SELECT LAST_INSERT_ID()")); return true;
+                }
+            }
+            catch (Exception error) { Console.WriteLine("NATIVE_LINE_WRITE_FAIL " + error.GetType().Name); return false; }
+        }
+        internal static void PutLine(System.Data.IDbCommand c, uint owner, string player, string text, long id)
+        {
+            if ((id == 0 || UpdateLine(c, owner, text, id) != 1) && Run(c, "INSERT INTO bugs (user_id,user_name,time,bug) VALUES ({0},{1},{2},{3})", owner, player, UnixNow(), text) != 1)
+                throw new InvalidOperationException("Journal line conflict");
+        }
+        internal static int UpdateLine(System.Data.IDbCommand c, uint owner, string text, long id) { return Run(c, "UPDATE bugs SET bug={0},time={1} WHERE id={2} AND user_id={3}", text, UnixNow(), id, owner); }
         internal static long GuildNameUsed(string name) { return AskAlone("SELECT COUNT(*) FROM guild WHERE name={0}", name); }
         private static long AskAlone(string sql, params object[] values)
         {
@@ -2750,7 +2788,8 @@ namespace Albetros.Game
         }
         // The legacy MySqlHandler.Execute queues work on two workers.
         // Native sessions use an acknowledged snapshot before releasing ownership.
-        internal static void SaveNativeSnapshot(Player player)
+        // more is written in the same transaction, for example the line that says that a reward was given.
+        internal static void SaveNativeSnapshot(Player player, Action<System.Data.IDbCommand> more = null)
         {
             var map = player.MapID;
             var x = player.X;
@@ -2808,6 +2847,7 @@ namespace Albetros.Game
                             if (!SnapshotReadbackMatches(command.ExecuteScalar()))
                                 throw new InvalidOperationException("Character snapshot readback mismatch");
                         }
+                        if (more != null) using (var command = connection.CreateCommand()) { command.Transaction = transaction; command.CommandTimeout = 5; more(command); }
                         transaction.Commit();
                     }
                     catch
@@ -3296,7 +3336,7 @@ namespace Albetros.Game
                     if (monstertype.ViewRange < 10)
                         monstertype.ViewRange = 10;
                    // if (!Kernel.BaseMonsters.ContainsKey(monstertype.Mesh))
-                        Kernel.BaseMonsters.Add(currentMonsterId, monstertype);                  
+                        monstertype.Id = currentMonsterId; Kernel.BaseMonsters.Add(currentMonsterId, monstertype);                  
 
                 }
                 return true;

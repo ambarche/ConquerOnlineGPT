@@ -288,6 +288,7 @@ namespace Albetros.Game
                {
                    var k = killer as Player;
                    Calculations.Experience.GiveKillExperience(this, k);
+                   if (k.UsesNative5987Game) DemonQuest.Killed(k, this);
                }
                StatusEffect1 = 32;
                Removed = true; Killed = true; Health = 0; Died = DateTime.Now;

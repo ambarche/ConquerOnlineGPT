@@ -18,6 +18,7 @@ namespace Albetros.Game
         {
         public int MagicDefense;
             public uint Mesh, BornAction;
+            internal uint Id; // the number in monsterinfos, 0 for one that a command made
             public uint MaxHp;
             public bool Boss, Wander;
             public byte Accuracy, Dodge, Level, ExtraExp, BattleLev;
@@ -28,7 +29,7 @@ namespace Albetros.Game
             public List<DropRule> DropRules;
             public MonsterInfo(uint mesh, uint hp, byte level, string name)
             {
-                Mesh = mesh;
+                Id = 0; Mesh = mesh;
                 MaxHp = hp;
                 BornAction = 315;
                 MagicType = 0;

@@ -3750,7 +3750,7 @@ namespace Albetros.Game
                                                 guild.SendInfoToClient(user);
                                             }
 
-                                            if (user.UsesNative5987Game) Clans.Login(user);
+                                            if (user.UsesNative5987Game) { Clans.Login(user); DemonQuest.Login(user); }
 
                                             if (GuildWar.CurrentWinner == user.Guild)
                                                 if (user.GuildRank == GuildRank.GuildLeader)
