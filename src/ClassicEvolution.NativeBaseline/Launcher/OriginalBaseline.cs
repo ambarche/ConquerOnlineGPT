@@ -394,6 +394,28 @@ static void VerifyOriginalExecutableTrust(string path,string relative)
         }
     }
 #if ORIGINAL_NEW_GENERATION
+    // A second window of the same game on this PC, for what needs two players: guild, clan, team, trade, PK. The client allows it (it only
+    // counts itself, 0x608E6C). The files were checked at Play; the program itself is checked again here.
+    const string SecondMarker="client-process-2.txt";
+    static bool SecondClientRunning(){using(var p=TrackedClient(Path.Combine(Root,SecondMarker)))return p!=null;}
+    static void StartSecondClient()
+    {
+#if INTEGRATED_ALBETROS && !ORIGINAL_FIXTURE_ONLY
+        Program.RequireIntegratedReady();
+#endif
+        string executable=Path.Combine(OriginalClientDirectory(),OriginalClientPin.EntryFile);
+        using(var first=TrackedClient(Path.Combine(Root,"client-process.txt")))
+            Require(first!=null&&String.Equals(first.MainModule.FileName,executable,StringComparison.OrdinalIgnoreCase),"Press Play first. The second game is started beside the first one.");
+        Require(!SecondClientRunning(),"The second game is still running.");
+        Require(Matches(executable,OriginalClientPin.EntryHash),"The game program is not the approved one.");
+        VerifyOriginalExecutableTrust(executable,OriginalClientPin.EntryFile);
+        using(var p=Process.Start(OriginalStartInfo(executable)))
+        {
+            Require(p!=null,"The second game could not be started.");
+            File.WriteAllLines(Path.Combine(Root,SecondMarker),new[]{p.Id.ToString(),p.StartTime.ToUniversalTime().Ticks.ToString()});
+            Log("SECOND_CLIENT pid="+p.Id);
+        }
+    }
     static void RequireNewGenerationRealmReady()
     {
         RequireLocalEndpoint(OriginalClientPin.EndpointAddress,new[]{9959,9960});

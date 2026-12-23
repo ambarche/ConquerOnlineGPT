@@ -284,6 +284,20 @@ for name,want in patch_gui.items():
     if sha(patch_ini/name)!=want:raise RuntimeError('Patch 5986 file changed: '+name)
     if sha(staged_client/'ini'/name) not in (want,pinned['ini\\'+name.lower()]):raise RuntimeError('Client file differs from the manifest: '+name)
 gui_lines={'ini\\'+name.lower():want for name,want in patch_gui.items()}
+# The makers of the client gave up their address newgenerationco.com. It now shows the page of a stranger, with scripts, inside the
+# window of the game (Bulletin Board, "Script Error"). In the client copy these five files open an empty page instead; the owner's
+# own files stay beside the copy, in owner-ini. When he has a page of his own, its address goes here.
+dead_page,own_page=b'http://newgenerationco.com/',b'about:blank'
+page_files={}
+for name in ('OperateWeb.ini','Common.ini','Compatible.ini','Cn_Res.ini','flashLogin.ini'):
+    want=pinned['ini\\'+name.lower()]
+    source=next((f for f in (staged_client.parent/'owner-ini'/name,staged_client/'ini'/name) if f.is_file() and sha(f)==want),None)
+    if source is None:raise RuntimeError("The owner's file is missing: "+name)
+    data=source.read_bytes()
+    if dead_page not in data:raise RuntimeError('No address in '+name)
+    data=data.replace(dead_page,own_page);page_files[name]=(data,hashlib.sha256(data).hexdigest().upper())
+    if sha(staged_client/'ini'/name) not in (want,page_files[name][1]):raise RuntimeError('Client file differs from the manifest: '+name)
+    gui_lines['ini\\'+name.lower()]=page_files[name][1]
 original_lines=v10_manifest.read_bytes().splitlines(keepends=True)
 kept=[]
 removed=set()
@@ -361,7 +375,15 @@ for name,want in patch_gui.items():
         part=own.with_name(name+'.part');shutil.copy2(target,part);os.replace(part,own)
     new=staged_client.parent/(name+'.new');shutil.copy2(patch_ini/name,new);os.replace(new,target)
     if sha(target)!=want:raise RuntimeError('Copy failed: '+name)
-print('CLIENT_WINDOWS=PASS GUI.ini of patch 5986')
+for name,(data,want) in page_files.items():
+    target=staged_client/'ini'/name
+    if sha(target)==want:continue
+    own=staged_client.parent/'owner-ini'/name;own.parent.mkdir(exist_ok=True)
+    if not own.is_file() or sha(own)!=sha(target):
+        part=own.with_name(name+'.part');shutil.copy2(target,part);os.replace(part,own)
+    new=staged_client.parent/(name+'.new');new.write_bytes(data);os.replace(new,target)
+    if sha(target)!=want:raise RuntimeError('Copy failed: '+name)
+print('CLIENT_WINDOWS=PASS GUI.ini of patch 5986, no page of a stranger')
 result={
     'unit':'ONE_NATIVE_BASELINE','sourceRoot':str(tree),'buildRoot':str(out),
     'gameSources':len(game_sources),'loginSources':len(login_sources),

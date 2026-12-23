@@ -126,7 +126,8 @@ internal static partial class Launcher
         form.ClientSize=new Size(600,558);
         var start=new Button { Text="Start Server", Location=new Point(24,501), Size=new Size(160,34) };
         var stop=new Button { Text="Stop Server", Location=new Point(195,501), Size=new Size(160,34), Enabled=false };
-        form.Controls.AddRange(new Control[]{start,stop});
+        var second=new Button { Text="Play second game", Location=new Point(366,501), Size=new Size(160,34), Enabled=false };
+        form.Controls.AddRange(new Control[]{start,stop,second});
         bool busy=false, storedPasswordRefused=false;
         string program=Application.ExecutablePath;
         DateTime built=System.IO.File.GetLastWriteTimeUtc(program);
@@ -156,7 +157,9 @@ internal static partial class Launcher
             try { using(var client=TrackedClient(System.IO.Path.Combine(Root,"client-process.txt"))) running=client!=null; }
             catch(Exception) { return; /* the record is being written; look again in a second */ }
             if(running) ClientStarted=true;
-            else if(ClientStarted && verify.Enabled)
+            try { second.Enabled=running && Program.IntegratedReady() && !SecondClientRunning(); } catch(Exception) { second.Enabled=false; }
+            if(running) return;
+            if(ClientStarted && verify.Enabled)
             {
                 // The owner closed the game: Play comes back by itself.
                 ClientStarted=false;
@@ -226,6 +229,18 @@ internal static partial class Launcher
                 password=null;
                 busy=false; form.Enabled=true; refreshControls();
             }
+        };
+        second.Click+=async delegate
+        {
+            if(busy) return;
+            busy=true; second.Enabled=false; status.Text="Starting the second game...";
+            try { await Task.Run(()=>StartSecondClient()); if(!form.IsDisposed) status.Text="The second game is starting. Log in there with another account."; }
+            catch(Exception error)
+            {
+                if(!form.IsDisposed) status.Text=error.Message;
+                try { Log("SECOND_CLIENT_FAIL "+error.GetType().Name); } catch { }
+            }
+            finally { busy=false; if(!form.IsDisposed) refreshControls(); }
         };
         stop.Click+=async delegate
         {

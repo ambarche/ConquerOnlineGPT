@@ -44,6 +44,10 @@ $gui=@('GUI.ini','GUI800X600.ini'|Where-Object {
    @(Select-String -LiteralPath (Join-Path $build 'original-client-manifest.txt') -SimpleMatch $line).Count -eq 1 -and
    @(Select-String -LiteralPath $file -Pattern '^\[(0-634|634-5179|335-2280)\]').Count -eq 3 })
 Case 'forging_window_has_a_place' ($gui.Count -eq 2)
+$pages=@('OperateWeb.ini','Common.ini','Compatible.ini','Cn_Res.ini','flashLogin.ini'|Where-Object {
+   $file=Join-Path $stage "ini\$_"; $line=(Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash+"|ini\$_"
+   @(Select-String -LiteralPath (Join-Path $build 'original-client-manifest.txt') -SimpleMatch $line).Count -eq 1 -and -not (Select-String -LiteralPath $file -SimpleMatch 'newgenerationco.com') })
+Case 'no_page_of_a_stranger' ($pages.Count -eq 5)
 Case 'NdSafeDll_official6090' (Allowed $expired (Join-Path $stage 'NdSafeDll.dll') 'NdSafeDll.dll')
 $patch5986=@('Chat.dll','GameData.dll','RoleView.dll')
 Case 'patch5986_3_exact_SHA' (@($patch5986|Where-Object {Allowed $expired (Join-Path $stage $_) $_}).Count -eq 3)
@@ -119,10 +123,12 @@ try {
    $record=[string](Join-Path $game 'client-process.txt'); $tracked=$kind.GetMethod('TrackedClient',$flags); $me=[Diagnostics.Process]::GetCurrentProcess(); $began=$me.StartTime.ToUniversalTime().Ticks
    function Tracked([string[]]$lines) { if($lines){[IO.File]::WriteAllLines($record,$lines)}; $found=$tracked.Invoke($null,[object[]]@(,$record)); if($found){$found.Id}else{0} }
    Case 'closed_client_is_noticed' ((Tracked) -eq 0 -and (Tracked @("$($me.Id)","$began")) -eq $me.Id -and (Tracked @("$($me.Id)","$($began-1)")) -eq 0 -and (Tracked @('4',"$began")) -eq 0 -and (Tracked @('2147483644',"$began")) -eq 0)
+   $again=$kind.GetMethod('StartSecondClient',$flags); $refused=''; try { [void]$again.Invoke($null,@()) } catch { $refused=$_.Exception.GetBaseException().Message }
+   Case 'second_game_only_beside_running_servers' ($refused -like 'Start the owned Albetros server pair*')
 } finally { [IO.Directory]::Delete($game,$true) }
-if($results.Count -ne 31 -or @($results|Where-Object {-not $_.pass}).Count){
+if($results.Count -ne 33 -or @($results|Where-Object {-not $_.pass}).Count){
    $results|Where-Object {-not $_.pass}|ForEach-Object {'FAIL '+$_.name}
    throw 'Owner Part A Assist/negative test failed'
 }
 $results|ConvertTo-Json -Depth 3 |Set-Content -LiteralPath (Join-Path $build 'Gate2.PinAssertions.json') -Encoding UTF8
-Write-Output 'PIN_ASSERTIONS=31/31 OWNER_FILES_ONLY_BY_EXACT_HASH'
+Write-Output 'PIN_ASSERTIONS=33/33 OWNER_FILES_ONLY_BY_EXACT_HASH'
