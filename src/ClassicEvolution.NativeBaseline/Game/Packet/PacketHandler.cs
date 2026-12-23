@@ -242,7 +242,8 @@ namespace Albetros.Game
             SetNativeAway(false); nativeJumpSeen = true;
             user.LastJump = now; user.LastServerJump = now; user.LastClientJump = jump.Timestamp;
             if (user.StatusSet.ContainsKey(StatusType.ReviveProtection)) user.DetachStatus(StatusType.ReviveProtection);
-            user.AttackPacket = null; user.Action = ConquerAction.None;
+            if (!user.ContainsFlag1(Effect1.Vortex)) user.AttackPacket = null;
+            user.Action = ConquerAction.None;
             user.Direction = (byte)jump.Direction;
             user.SendToScreen(jump, true);
             user.UpdateBroadcastSet();
@@ -1750,7 +1751,12 @@ namespace Albetros.Game
 
                                             }
                                             if (user.Alive)
-                                                 AttackProcessor.ProcessAttackPacket(receive, user);
+                                            {
+                                                // Another request during the whirl must not end it; its own next turn checks the flag.
+                                                var whirl = user.ContainsFlag1(Effect1.Vortex) ? user.AttackPacket : null;
+                                                AttackProcessor.ProcessAttackPacket(receive, user);
+                                                if (whirl.HasValue && user.Alive) user.AttackPacket = whirl;
+                                            }
                                             else CombatDiagnostic.Mark("VALIDATE", "actor_dead");
                                             break;
                                         }

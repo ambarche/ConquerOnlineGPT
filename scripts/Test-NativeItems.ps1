@@ -474,5 +474,10 @@ Check 'the return of a monster is announced as action 134 at its place' ($back.L
 [byte[]]$other = New-Object byte[] 53; [BitConverter]::GetBytes([uint16]45).CopyTo($other, 0); [BitConverter]::GetBytes([uint16]1040).CopyTo($other, 2)
 Check 'other messages stay as they are' ([object]::ReferenceEquals($fixed.Invoke($null, [object[]]@(, $other)), $other))
 
+# The whirl of the ninja goes on while its flag is on, no other spell does.
+$whirl = $game.GetType('Albetros.Game.Handlers.AttackProcessor', $false); if (-not $whirl) { $whirl = $game.GetTypes() | Where-Object { $_.Name -eq 'AttackProcessor' } | Select-Object -First 1 }
+$keeps = $whirl.GetMethod('KeepsWhirl', $all); function Whirls([uint16]$id, [bool]$on) { $keeps.Invoke($null, [object[]]@($id, $on)) }
+Check 'the whirl repeats until it ends' ((Whirls 6010 $true) -and (Whirls 6012 $true) -and -not (Whirls 6012 $false) -and -not (Whirls 6010 $false) -and -not (Whirls 6001 $true) -and -not (Whirls 1000 $true))
+
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

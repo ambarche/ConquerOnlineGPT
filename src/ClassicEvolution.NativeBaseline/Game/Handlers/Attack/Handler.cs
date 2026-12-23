@@ -304,6 +304,9 @@ namespace Albetros.Game
         }
         #endregion        
         #region Process Magic
+        // Shuriken Vortex (6010) goes on as 6012 for as long as its flag is on. The original queued that attack and then
+        // cancelled it at the end of the same spell on every map but 1039, so the whirl never hit anything.
+        internal static bool KeepsWhirl(ushort spellId, bool whirling) { return whirling && (spellId == 6010 || spellId == 6012); }
         public static void ProcessMagicAttack(Packet.InteractPacket packet, Entity user)
         {
             try
@@ -1485,7 +1488,7 @@ namespace Albetros.Game
 
                     if (user.Map.ID == 1039)
                         (user as Player).AttackPacket = packet;
-                    else if (!SpellTable.WeaponSpells.ContainsValue(spellID))
+                    else if (!SpellTable.WeaponSpells.ContainsValue(spellID) && !KeepsWhirl(spellID, user.ContainsFlag1(Effect1.Vortex)))
                         r.AttackPacket = null;
                 }
             }
