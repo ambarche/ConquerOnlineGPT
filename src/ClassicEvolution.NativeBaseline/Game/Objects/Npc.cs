@@ -21,7 +21,7 @@ namespace Albetros.Game
         }
         public void StopVending()
         {
-            Name = "";
+            Name = null; // as loaded: an empty name would take the number of the flag away
             Vending = false;
             Mesh = 0x43E;
             Flag = 0x10;

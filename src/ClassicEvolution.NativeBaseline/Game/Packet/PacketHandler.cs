@@ -392,8 +392,51 @@ namespace Albetros.Game
                 case ItemAction.Buy: if (user.Alive) Handler.BuyFromShop(request, user); return;
                 case ItemAction.Sell: if (user.Alive) Handler.SellToShop(request, user); return;
                 case ItemAction.Repair: user.TryNativeRepair(request.Id); return;
+                case ItemAction.BoothQuery: ShowNativeBooth(request.Id); return;
+                case ItemAction.BoothAdd: case ItemAction.BoothAddCP: AddToNativeBooth(request); return;
+                case ItemAction.BoothDelete:
+                    if (user.Shop == null || !user.Shop.Vending) return;
+                    lock (user.Shop.Items) { if (!user.Shop.Items.ContainsKey(request.Id)) return; user.Shop.Items.Remove(request.Id); }
+                    user.Send(new ItemPacket { Action = ItemAction.BoothDelete, Id = request.Id, Data1 = user.Shop.ShopID });
+                    return;
             }
             user.TraceHandshake("native_item_unsupported", (int)request.Action, frame.Length);
+        }
+
+        // The rules of the original booth (1009 below), with a message for every refusal.
+        private void AddToNativeBooth(ItemPacket request)
+        {
+            Structures.ItemInfo goods;
+            if (user.Shop == null || !user.Shop.Vending || !user.Inventory.TryGetValue(request.Id, out goods)) return;
+            string refusal = goods.Free || goods.Locked || goods.Suspicious ? "This item cannot be sold in a booth." :
+                request.Data1 == 0 || request.Data1 > (uint)Common.MAX_USERMONEY ? "Please give a price between 1 and " + (uint)Common.MAX_USERMONEY + "." : null;
+            if (refusal != null) { user.SendSystemMsg(refusal); return; }
+            lock (user.Shop.Items) // closing takes the flag away first and empties the goods after that
+            {
+                if (!user.Shop.Vending || user.Shop.Items.ContainsKey(goods.UniqueID)) return;
+                user.Shop.Items.Add(goods.UniqueID, new SaleItem(goods, request.Data1, request.Action == ItemAction.BoothAddCP));
+            }
+            user.Send(new ItemPacket { Action = request.Action, Id = goods.UniqueID, Data1 = request.Data1 });
+            Handler.PlayJournal.Write(user, "booth", "add item=" + goods.StaticID + " price=" + request.Data1 + " goods=" + user.Shop.Items.Count);
+        }
+
+        private void ShowNativeBooth(uint booth)
+        {
+            foreach (var o in user.Map.QueryScreen(user))
+            {
+                var owner = o as Player;
+                if (owner == null || owner.Shop == null || !owner.Shop.Vending || owner.Shop.ShopID != booth) continue;
+                SaleItem[] goods;
+                lock (owner.Shop.Items) goods = owner.Shop.Items.Values.ToArray();
+                foreach (var sale in goods)
+                {
+                    if (!owner.Inventory.ContainsKey(sale.Item.UniqueID)) { lock (owner.Shop.Items) owner.Shop.Items.Remove(sale.Item.UniqueID); continue; }
+                    var shown = Packet.ViewItem.Create(booth, sale.Item);
+                    shown.Price = sale.Price;
+                    shown.ViewType = (ushort)(sale.CpCost ? 3 : 1);
+                    user.Send(shown);
+                }
+            }
         }
 
         // 5987 builder 0x7C25F0: player 8, item 12, gem 16, socket 20, action 22 (0 insert, 1 remove).
@@ -3357,7 +3400,7 @@ namespace Albetros.Game
                                     #region Request Surroundings
                                     case DataAction.GetSurroundings:
                                         {
-                                            if(user.FinishedLogin)
+                                            if(user.FinishedLogin && !user.UsesNative5987Game)
                                                 user.UpdateBroadcastSet(true);
                                             if (user.Shop != null && user.Shop.Vending)
                                                 user.Shop.StopVending();
@@ -3741,8 +3784,15 @@ namespace Albetros.Game
                                             Console.WriteLine("Already vending!");
                                             user.Shop.StopVending();
                                         }
-                                        user.Shop.StartVending();
-                                        receive.Data1 = user.Shop.Carpet.UID;
+                                        if (user.UsesNative5987Game && (!user.Alive || user.Trade != null || !user.Shop.StartVending()))
+                                        {
+                                            Handler.PlayJournal.Write(user, "booth", "no free flag, asked for " + receive.Data1Low + "," + receive.Data1High);
+                                            user.SendSystemMsg("Stand right beside a free flag to open your booth.");
+                                            break;
+                                        }
+                                        if (!user.UsesNative5987Game) user.Shop.StartVending();
+                                        else Handler.PlayJournal.Write(user, "booth", "open flag=" + user.Shop.ShopID);
+                                        receive.Data1 = user.Shop.ShopID;
                                         user.Send(receive);
                                         break;
                                     #endregion

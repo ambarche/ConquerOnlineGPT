@@ -5,7 +5,7 @@
 4. F16 [OPEN, first part done] Left: what the client sends as 2064 (donate for nobility) and 1015 (whisper window), and the messages not compared yet: 1019 friends, 1023 and 1026 team, 1109, 1312 clan.
 5. F06 [OPEN] NPC scripts. Counted: of the 357 scripts, 69 NPC numbers have their own 5987 path; of the others only the FlameLit chain (4452 to 4462) calls a switched-off helper (AddItem, RemoveItem). So the gates in Npc.cs:1287-1601 matter for nobody else. Left: FlameLit, the refused options in NativeTravelDenied, guild NPC 10003 options 4 and 6, quest NPCs 31, 390 and 2005.
 6. F08 [OPEN] Guild: the guild packet (1107, PacketHandler.cs:2023), create, disband, donate (GuildAttr.cs:187, 233, 371, 390, 417).
-7. F09 [OPEN] Player booths: list, remove, browse, buy (1009; also PacketHandler.cs:887).
+7. F09 [OPEN, first part done] Player booths: opening beside a flag (10010 action 111, closing 114), goods in and out, looking at them (1009 actions 21, 22, 23, 29 and 1108). Left: buying (action 24) with the item and the money of both players in one transaction; needs a second player.
 8. F10 [OPEN] Duelist instance (Player.cs:195), removing skills or proficiency (Player.cs:4022, 4048), capture the flag and Guild War gates (Npc.cs:1336-1350). Then go through all 164 uses of UsesNative5987Game and add a unit for anything else that is still denied.
 9. F12 [OPEN] Item rewards and their consumption (UseItem.cs) are two database writes, as in the original. Put them in one transaction, so that a database failure exactly in between cannot give a reward twice.
 10. F17 [OPEN] Drop refined and artifact items and drop on dynamic maps (instances), as in the original; the F04 transaction still refuses both.

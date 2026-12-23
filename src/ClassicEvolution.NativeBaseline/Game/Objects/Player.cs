@@ -1145,6 +1145,12 @@ namespace Albetros.Game
                 Math.Abs((long)npc.X - X) <= 18 && Math.Abs((long)npc.Y - Y) <= 18;
         }
 
+        internal void RefreshNpc(uint id)
+        {
+            _screenNpc.Remove(id);
+            AddToScreenNpcList(id, true);
+        }
+
         public void AddToScreenNpcList(uint id, bool sendMsg)
         {
             if (UsesNative5987Game && sendMsg)

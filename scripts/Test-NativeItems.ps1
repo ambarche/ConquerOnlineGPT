@@ -533,5 +533,16 @@ $opened = $writesOf.Invoke($null, [object[]]@($bundle.PSObject.BaseObject, [uint
 function Bundle-Fits([int]$others) { $rows = New-Object 'System.Collections.Generic.Dictionary[uint32,uint16]'; $rows.Add($bundle.UniqueID, $bundle.Amount); for ($n1 = 1; $n1 -le $others; $n1++) { $rows.Add([uint32](1000 + $n1), [uint16]1) }; [bool]$validWrites.Invoke($null, [object[]]@($rows.PSObject.BaseObject, $opened)) }
 Check 'a bundle of three needs its place and two more' ($opened.Length -eq 4 -and (Bundle-Fits 0) -and (Bundle-Fits 37) -and -not (Bundle-Fits 38))
 
+# The booth on the market: the place beside a flag, the request to open and close it, the replies for its goods.
+$reach = $game.GetType('Albetros.Game.PlayerShop', $true).GetMethod('FlagDistance', $all); function Steps-To([int]$x, [int]$y, [bool]$native = $true) { $reach.Invoke($null, [object[]]@(230, 209, $x, $y, $native)) }
+Check 'a booth opens beside its flag' ((Steps-To 232 209) -eq 0 -and (Steps-To 232 209 $false) -eq 0 -and (Steps-To 233 210) -eq 1 -and (Steps-To 233 210 $false) -eq -1 -and (Steps-To 236 209) -eq -1)
+Check 'opening and closing a booth are understood' ((World 1000001 111 13697257 6) -eq '111/13697257/6/1000001' -and (World 1000001 114 0 0) -eq '114/0/0/1000001')
+$boothReply = $game.GetType('Albetros.Game.Packet.ItemPacket', $true).GetMethod('EncodeNativeItemReply', $all)
+foreach ($kind in 22, 23, 24, 29) {
+    [byte[]]$reply = New-Object byte[] 92; [BitConverter]::GetBytes([uint16]84).CopyTo($reply, 0); [BitConverter]::GetBytes([uint16]1009).CopyTo($reply, 2)
+    [BitConverter]::GetBytes([uint32]77).CopyTo($reply, 4); [BitConverter]::GetBytes([uint32]5000).CopyTo($reply, 8); [BitConverter]::GetBytes([uint32]$kind).CopyTo($reply, 12)
+    [byte[]]$sent = $boothReply.Invoke($null, [object[]]@($reply, [uint32]5)); Check "booth reply $kind" ($sent.Length -eq 100 -and [BitConverter]::ToUInt32($sent, 8) -eq 77 -and [BitConverter]::ToUInt32($sent, 12) -eq 5000 -and [BitConverter]::ToUInt16($sent, 16) -eq $kind)
+}
+
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

@@ -283,7 +283,8 @@ namespace Albetros.Game.Packet
             {
                 case DataAction.ChangeDirection: case DataAction.ChangeAction: case DataAction.ChangeMap:
                 case DataAction.QueryEquipment: case DataAction.QueryFriendEquip:
-                case DataAction.AbortTransform: case DataAction.EndFly: break;
+                case DataAction.AbortTransform: case DataAction.EndFly:
+                case DataAction.CreateBooth: case DataAction.GetSurroundings: break; // the second only when the own booth is closed (0x777676)
                 default: return false;
             }
             result = new DataPacket(action) { Id = uid, Data1 = BitConverter.ToUInt32(frame, 12),

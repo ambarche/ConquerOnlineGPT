@@ -2328,6 +2328,8 @@ namespace Albetros.Game
                     Name = reader.ReadString("Name"),
                     Location = new Core.Space.Point(reader.ReadUInt16("X"), reader.ReadUInt16("Y")),
                 };
+                // Rows copied from a live server: stalls (type 14) of players who are not here. They cover the flags of the market.
+                if (npc.Flag == 14 && mapID == 1036) continue;
                 ushort sobX = npc.X, sobY = npc.Y;
                 if (!Handlers.NewTwinCity.PlaceStake(mapID, npc.Mesh, ref sobX, ref sobY)) continue;
                 npc.Location = new Core.Space.Point(sobX, sobY);

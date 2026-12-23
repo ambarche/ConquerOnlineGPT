@@ -128,7 +128,10 @@ namespace Albetros.Game.Packet
             uint action = BitConverter.ToUInt32(legacy, 12);
             if (action != (uint)ItemAction.Remove && action != (uint)ItemAction.Equip &&
                 action != (uint)ItemAction.Unequip && action != (uint)ItemAction.QueryMoneySaved &&
-                action != (uint)ItemAction.Durability && action != (uint)ItemAction.DisplayGears) return null;
+                action != (uint)ItemAction.Durability && action != (uint)ItemAction.DisplayGears &&
+                // Booths, receiver 0x75AB4B: item at 8; at 12 the price (22, 29) or the booth (23, 24).
+                action != (uint)ItemAction.BoothAdd && action != (uint)ItemAction.BoothAddCP &&
+                action != (uint)ItemAction.BoothDelete && action != (uint)ItemAction.BoothBuy) return null;
             bool display = action == (uint)ItemAction.DisplayGears;
             if (display && (BitConverter.ToUInt32(legacy, 4) == 0 || BitConverter.ToUInt32(legacy, 8) > 1)) return null;
             var frame = new byte[100];
