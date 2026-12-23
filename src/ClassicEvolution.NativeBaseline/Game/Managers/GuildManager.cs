@@ -42,6 +42,58 @@ namespace Albetros.Game.Managers
             return id != 0 && _guilds.TryGetValue(id, out guild) ? guild : null;
         }
 
+        // Gives the fund a gift that was paid, when it is still what it was before. False when that cannot be saved now; the line stays then.
+        internal static bool Finish(Database.GuildGift gift)
+        {
+            var guild = GetGuild(gift.Guild);
+            if (guild != null) lock (guild.Funds)
+            {
+                long open = Database.GuildGiftOpen(gift);
+                if (open < 0) return false;
+                if (open == 0) { if (guild.Pending == gift) guild.Pending = null; return true; } // never paid, or paid back
+                if (guild.Money == gift.Before && guild.EMoney == gift.CpBefore && !guild.TryAddFunds((uint)(gift.After - gift.Before), (uint)(gift.CpAfter - gift.CpBefore), true)) return false;
+                guild.Pending = null;
+            }
+            var donor = UserManager.GetUser(gift.Owner);
+            if (donor != null && donor.GuildId == gift.Guild) { donor.GuildAttribute.RaiseDonation(gift.SilverPart, gift.CpPart, gift); return true; }
+            var member = ServerDatabase.Context.GuildAttributes.GetById(gift.Owner);
+            if (member != null && member.GuildId == gift.Guild && (member.SilverDonation < gift.SilverPart || member.CPDonation < gift.CpPart))
+            {
+                member.SilverDonation = Math.Max(member.SilverDonation, gift.SilverPart); member.CPDonation = Math.Max(member.CPDonation, gift.CpPart);
+                ServerDatabase.Context.GuildAttributes.Update(member);
+            }
+            Database.CloseGuildGift(gift);
+            return true;
+        }
+
+        // At the start of the server: gifts that were paid when it stopped before the guild had them.
+        internal static void FinishGifts()
+        {
+            try
+            {
+                foreach (var gift in Database.OpenGuildGifts())
+                {
+                    if (Finish(gift)) { Console.WriteLine("NATIVE_GUILD_GIFT_FINISHED guild=" + gift.Guild); continue; }
+                    var guild = GetGuild(gift.Guild);
+                    if (guild != null && guild.Pending == null) guild.Pending = gift;
+                }
+            }
+            catch (Exception error) { Console.WriteLine("NATIVE_GUILD_GIFTS_FAIL " + error.GetType().Name); }
+        }
+
+        // Names stand between spaces in the strings for the client ("name leader level members"), so a name has none.
+        internal static bool NameAllowed(string name)
+        { return name != null && System.Text.RegularExpressions.Regex.IsMatch(name, @"\A[a-zA-Z0-9_\-~.]{3,15}\z") && !Database.ReservedName(name); }
+
+        // Takes back a guild that was not paid.
+        internal static void CancelGuild(uint id)
+        {
+            Structures.Guild guild;
+            if (!_guilds.TryRemove(id, out guild)) return;
+            try { guild.Delete(); }
+            catch (Exception error) { Console.WriteLine("NATIVE_GUILD_CANCEL_FAIL id=" + id + " " + error.GetType().Name); }
+        }
+
         public static Structures.Guild GetGuildByName(string name)
         {
             return _guilds.Values.FirstOrDefault(g => g.Name == name);
@@ -151,6 +203,7 @@ namespace Albetros.Game.Managers
                     if (targetId == 0)
                     {
                         if (!user.GuildAttribute.LeaveGuild(true, false)) return false;
+                        if (user.UsesNative5987Game) user.GuildAttribute.SynchroInfo(); // no guild any more, for him and for those around him
                     }
                     else
                     {

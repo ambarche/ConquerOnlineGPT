@@ -83,6 +83,16 @@ namespace Albetros.Game.Packet
             return true;
         }
 
+        // A button of the client with its own task number and a name.
+        internal static bool TryDecodeNativeTask(byte[] frame, out uint task, out string input)
+        {
+            task = 0; input = string.Empty; int end;
+            if (!TryReadDialogStrings(frame, 16, out end) || frame[15] != (byte)DialogAction.TaskId || frame[16] != 1) return false;
+            task = BitConverter.ToUInt32(frame, 8);
+            input = Encoding.Default.GetString(frame, 18, frame[17]);
+            return true;
+        }
+
         // The answer to a question of the server with OK and Cancel (Popup). The original takes it like the answer to an NPC.
         internal static bool TryDecodeNativeInvitation(byte[] frame, out byte option)
         {

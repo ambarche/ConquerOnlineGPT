@@ -55,7 +55,7 @@ item uid u32 @4, owner or booth uid u32 @8, price u32 @12, item type u32 @16, vi
 
 ## 1107 guild
 Sends (76F90C, 28 bytes; 76F879 variable): action u16 @4, target or amount u32 @8, three u32 @12, @16, @20, string list from @24. Reads (770212): action u16 @4, target u32 @8.
-Actions sent: 1 apply, 2 invite, 3 leave, 7 ally, 8 clear ally, 9 enemy, 11 donate silver, 20 donate CP. Create, disband (19), clear enemy (10) and member list were not found.
+Actions sent: 1 apply, 2 invite, 3 leave, 6 name, 7 ally, 8 clear ally, 9 enemy, 11 donate silver, 12 own data, 20 donate CP, 10 clear enemy, 23 the answer to an alliance (name, 1 yes, 0 no), 24 conditions, 27 bulletin, 28 and 34 appoint (name, rank), 30 and 36 discharge, 32 resign, 37 list of ranks, 48 refuse an applicant. Received: 25 and 26 why somebody cannot join (his or the wanted level, rebirths, class, name), 39 "You have appointed", 40 "You have been appointed" (1000 with the name of the old leader), 41 refresh. Disband (19) is only received. Removing a member is 2032 with task 31100 (ini\ControlAction.ini) and the name. 2102: list 0 @4, start @8, count @12, members of 60 bytes from @16 (name, nobility, sex, level, rank, end of the rank, donation, online, -, profession, seconds offline, -).
 
 ## 1056 trade, 12 bytes, both ways
 uid or amount u32 @4, action u16 @8. Sends: 1 request, 2 close, 6 add item, 7 silver, 10 accept, 13 CP, and 16, 17, 18 (unknown). Reads: 1, 3, 4, 5, 8, 9, 10, 11, 12, 14, 15.

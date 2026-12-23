@@ -23,6 +23,30 @@ namespace Albetros.Game.Packet
             return packet;
         }
 
+        // The 5987 client (0x76F879 to 0x76FA11): action u16 @4, target @8, three numbers @12 and a list of strings @24 with 3 zeros behind it.
+        internal static bool TryDecodeNative(byte[] frame, out GuildPacket packet)
+        {
+            packet = new GuildPacket { Strings = new NetStringPacker() };
+            if (frame == null || frame.Length < 36 || frame.Length > 1024 || System.BitConverter.ToUInt16(frame, 0) + 8 != frame.Length ||
+                System.BitConverter.ToUInt16(frame, 2) != 1107) return false;
+            int end = frame.Length - 8, pos = 25;
+            for (int i = 0; i < frame[24]; i++)
+            {
+                if (pos >= end || pos + 1 + frame[pos] > end) return false;
+                string text = System.Text.Encoding.Default.GetString(frame, pos + 1, frame[pos]);
+                if (text.IndexOf('\0') >= 0) return false;
+                packet.Strings.AddString(text);
+                pos += 1 + frame[pos];
+            }
+            if (end - pos != 3 || frame[pos] != 0 || frame[pos + 1] != 0 || frame[pos + 2] != 0) return false;
+            packet.Action = (GuildAction)System.BitConverter.ToUInt16(frame, 4);
+            packet.Data = System.BitConverter.ToUInt32(frame, 8);
+            packet.RequiredLevel = System.BitConverter.ToInt32(frame, 12);
+            packet.RequiredMetempsychosis = System.BitConverter.ToInt32(frame, 16);
+            packet.RequiredProfession = System.BitConverter.ToInt32(frame, 20);
+            return true;
+        }
+
         public static implicit operator GuildPacket(byte* ptr)
         {
             var packet = new GuildPacket();

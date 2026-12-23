@@ -33,6 +33,9 @@ namespace Albetros.Game
             private DbGuild _data;
             private IList<MemberInfo> _members;
             private uint[] _allies, _enemies;
+            private readonly object _funds = new object();
+            internal object Funds { get { return _funds; } }
+            internal Database.GuildGift Pending;
 
             public uint Id { get { return _data.Id; } set { _data.Id = value; } }
             public string Name { get { return _data.Name; } set { _data.Name = value; } }
@@ -73,8 +76,9 @@ namespace Albetros.Game
                 _members = new List<MemberInfo>();
                 foreach (var info in ServerDatabase.Context.Guilds.GetMemberInfo(Id))
                 {
-                    if (info.Rank == GuildRank.DeputyLeader) DeputyLeaders++;
-                    _members.Add(new MemberInfo(info));
+                    var member = Ranked(new MemberInfo(info));
+                    if (member.Rank == GuildRank.DeputyLeader) DeputyLeaders++;
+                    _members.Add(member);
                 }
 
                 _allies = new uint[5];
@@ -130,6 +134,55 @@ namespace Albetros.Game
             public void SaveInfo()
             {
                 ServerDatabase.Context.Guilds.Update(_data);
+            }
+
+            internal void Delete() { ServerDatabase.Context.Guilds.Remove(_data); }
+
+            // The column of the fund is a signed 32-bit number.
+            internal bool HasRoom(uint silver, uint cp) { return _data.Money + silver <= int.MaxValue && (long)_data.EMoney + cp <= int.MaxValue; }
+            internal bool TryAddFunds(uint silver, uint cp, bool finishing = false)
+            {
+                lock (_funds)
+                {
+                    if (!HasRoom(silver, cp) || Pending != null && !finishing) return false;
+                    _data.Money += silver; _data.EMoney += (int)cp;
+                    try { SaveInfo(); return true; }
+                    catch (Exception error)
+                    {
+                        _data.Money -= silver; _data.EMoney -= (int)cp;
+                        Console.WriteLine("NATIVE_GUILD_FUND_FAIL " + error.GetType().Name);
+                        return false;
+                    }
+                }
+            }
+            internal bool SetLeader(uint uid, string name)
+            {
+                uint oldId = _data.LeaderId; string oldName = _data.LeaderName;
+                _data.LeaderId = uid; _data.LeaderName = name;
+                try { SaveInfo(); return true; }
+                catch (Exception error)
+                {
+                    _data.LeaderId = oldId; _data.LeaderName = oldName;
+                    Console.WriteLine("NATIVE_GUILD_LEADER_FAIL " + error.GetType().Name);
+                    return false;
+                }
+            }
+            internal bool HasLeader()
+            {
+                lock (_members) foreach (var member in _members) if (member.Rank == GuildRank.GuildLeader) return true;
+                return false;
+            }
+            // The row of the guild decides who leads it.
+            private MemberInfo Ranked(MemberInfo member)
+            {
+                if (member.Name == LeaderName) member.Rank = GuildRank.GuildLeader;
+                else if (member.Rank == GuildRank.GuildLeader) member.Rank = GuildRank.Member;
+                return member;
+            }
+            internal bool HasMember(string name)
+            {
+                lock (_members) foreach (var member in _members) if (member.Name == name) return true;
+                return false;
             }
 
             public bool IsMasterGuild { get { return FealtyGuild == 0; } }
@@ -296,16 +349,18 @@ namespace Albetros.Game
 
             public bool AddMemberList(string name, GuildRank rank, byte level)
             {
-                _members.Add(new MemberInfo { Name = name, Rank = rank, Level = level });
+                lock (_members) _members.Add(new MemberInfo { Name = name, Rank = rank, Level = level });
                 return true;
             }
 
             public bool RemoveMemberList(string name)
             {
+                lock (_members)
                 for (var i = 0; i < _members.Count; i++)
                 {
                     if (_members[i].Name == name)
                     {
+                        if (_members[i].Rank == GuildRank.DeputyLeader && DeputyLeaders > 0) DeputyLeaders--;
                         _members.RemoveAt(i);
                         return true;
                     }
@@ -317,12 +372,14 @@ namespace Albetros.Game
             internal void RenameMember(uint uid, string old, string next)
             {
                 if (LeaderId == uid) LeaderName = next;
+                lock (_members)
                 for (var i = 0; i < _members.Count; i++)
                     if (_members[i].Name == old) { var member = _members[i]; member.Name = next; _members[i] = member; return; }
             }
 
             public bool EditMemberList(string name, GuildRank rank)
             {
+                lock (_members)
                 for (var i = 0; i < _members.Count; i++)
                 {
                     if (_members[i].Name == name)
@@ -343,6 +400,7 @@ namespace Albetros.Game
 
             public bool EditMemberList(string name, int totalDonation)
             {
+                lock (_members)
                 for (var i = 0; i < _members.Count; i++)
                 {
                     if (_members[i].Name == name)
@@ -499,6 +557,26 @@ namespace Albetros.Game
 
             public void SendMemberList(Player client, int startIndex)
             {
+                if (client.UsesNative5987Game)
+                {
+                    var rows = new List<GuildMemberInfo>();
+                    MemberInfo[] all;
+                    lock (_members) { all = new MemberInfo[_members.Count]; _members.CopyTo(all, 0); }
+                    foreach (var member in all)
+                    {
+                        var online = UserManager.GetUser(member.Name);
+                        var row = new GuildMemberInfo { Name = member.Name, Level = member.Level, Rank = member.Rank, Donation = member.TotalDonation, IsOnline = online != null };
+                        if (online != null)
+                        {
+                            row.Level = online.Level; row.Unknown20 = online.Mesh % 10000 / 1000; row.Unknown44 = online.Profession;
+                            if (online.NobilityInformation != null) row.Unknown16 = online.NobilityInformation.NobilityType;
+                        }
+                        rows.Add(row);
+                    }
+                    var page = GuildMemberPacket.EncodeNative(startIndex, rows);
+                    if (page != null) client.Send(page);
+                    return;
+                }
                 if (startIndex < 0 || startIndex >= _members.Count) return;
 
                 GuildMemberPacket msg;

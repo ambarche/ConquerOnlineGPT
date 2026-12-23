@@ -729,5 +729,41 @@ function Open-Box([int]$opened) {
     $r = $dbType.GetMethod('ExecuteInventoryTransaction', $all).Invoke($null, $a); "$r/$($db.Done)/$(@($db.Log | Where-Object { $_ -match '^(INSERT INTO|UPDATE Characters SET Money)' }).Count)" }
 Check 'prize, 27 CPs and the line of the journal are one transaction, the eleventh box is refused' ((Open-Box 9) -eq 'Committed/True/3' -and (Open-Box 10) -like 'Rejected/False/*')
 
+# Guilds: message 1107, the member list 2102, the button for a member (2032, task 31100) and the names.
+$guildType = $game.GetType('Albetros.Game.Packet.GuildPacket', $true)
+function Guild-Frame([int]$action, [uint32]$data, [string[]]$names, [int]$cut = 0) {
+    [byte[]]$list = @([byte]$names.Count) + @($names | ForEach-Object { [byte]$_.Length; [Text.Encoding]::ASCII.GetBytes($_) }); $end = [Math]::Max(28, 27 + $list.Length) - $cut
+    [byte[]]$f = New-Object byte[] ($end + 8); [BitConverter]::GetBytes([uint16]$end).CopyTo($f, 0); [BitConverter]::GetBytes([uint16]1107).CopyTo($f, 2); [BitConverter]::GetBytes([uint16]$action).CopyTo($f, 4)
+    [BitConverter]::GetBytes($data).CopyTo($f, 8); [BitConverter]::GetBytes([int]70).CopyTo($f, 12); [Array]::Copy($list, 0, $f, 24, [Math]::Min($list.Length, $f.Length - 24)); , $f }
+function Read-Guild([byte[]]$f) { $a = [object[]]@($f, $null); if (-not $guildType.GetMethod('TryDecodeNative', $all).Invoke($null, $a)) { return 'no' }
+    $p = $a[1]; "$([int]$guildType.GetField('Action').GetValue($p))/$($guildType.GetField('Data').GetValue($p))/$($guildType.GetField('RequiredLevel').GetValue($p))/$($guildType.GetField('Strings').GetValue($p).GetString(0))" }
+$long = Guild-Frame 28 990 @('Tester'); $long[25] = 200; $dirty = Guild-Frame 28 990 @('Tester'); $dirty[$dirty.Length - 9] = 1
+Check 'a guild request is read, a string that is too long is not' ((Read-Guild (Guild-Frame 11 50000 @())) -eq '11/50000/70/' -and (Read-Guild (Guild-Frame 28 990 @('Tester'))) -eq '28/990/70/Tester' -and (Read-Guild $long) -eq 'no' -and (Read-Guild $dirty) -eq 'no' -and (Read-Guild (Guild-Frame 11 1 @() 4)) -eq 'no')
+$row = $game.GetType('Albetros.Game.Packet.GuildMemberInfo', $true); $people = [Array]::CreateInstance($row, 14)
+foreach ($i in 0..13) { $m = [Activator]::CreateInstance($row); $rank = if ($i -eq 5) { 1000 } else { 200 }
+    foreach ($v in @('Name', "Member$i"), @('Level', [uint32](100 + $i)), @('IsOnline', ($i -eq 3)), @('Donation', $i), @('Unknown44', [uint32]15)) { $row.GetField($v[0]).SetValue($m, $v[1]) }
+    $row.GetField('Rank').SetValue($m, [Enum]::ToObject($row.GetField('Rank').FieldType, $rank)); $people.SetValue($m.PSObject.BaseObject, $i) }
+$pages = $game.GetType('Albetros.Game.Packet.GuildMemberPacket', $true).GetMethod('EncodeNative', $all)
+$first = $pages.Invoke($null, [object[]]@(0, $people)); $second = $pages.Invoke($null, [object[]]@(12, $people))
+Check 'the member list has 60 bytes for each, those who are here and the leader first' ($first.Length -eq 744 -and [BitConverter]::ToInt32($first, 12) -eq 12 -and [Text.Encoding]::ASCII.GetString($first, 16, 7) -eq 'Member3' -and $first[56] -eq 1 -and $first[64] -eq 15 -and
+    [Text.Encoding]::ASCII.GetString($first, 76, 7) -eq 'Member5' -and [BitConverter]::ToUInt32($first, 104) -eq 1000 -and [BitConverter]::ToInt32($first, 112) -eq 5 -and $second.Length -eq 144 -and [BitConverter]::ToInt32($second, 8) -eq 12 -and $null -eq $pages.Invoke($null, [object[]]@(14, $people)))
+[byte[]]$kick = New-Object byte[] 36; $kick[0] = 28; [BitConverter]::GetBytes([uint16]2032).CopyTo($kick, 2); [BitConverter]::GetBytes([uint32]31100).CopyTo($kick, 8); $kick[15] = 102; $kick[16] = 1; $kick[17] = 7; [Text.Encoding]::ASCII.GetBytes('Tester1').CopyTo($kick, 18)
+$dialogType = $game.GetType('Albetros.Game.Packet.NpcReply', $true); $a = [object[]]@($kick, [uint32]0, ''); $b = [object[]]@($kick, [byte]0, '')
+Check 'the button for a guild member is no answer to an NPC' ([bool]$dialogType.GetMethod('TryDecodeNativeTask', $all).Invoke($null, $a) -and $a[1] -eq 31100 -and $a[2] -eq 'Tester1' -and -not $dialogType.GetMethod('TryDecodeNativeAnswer', $all).Invoke($null, $b))
+$named = $game.GetType('Albetros.Game.Managers.GuildManager', $true).GetMethod('NameAllowed', $all)
+Check 'names of guilds' ((@('Abc', 'My~Guild', 'Classic-Evo.2') | Where-Object { $named.Invoke($null, [object[]]@("$_")) }).Count -eq 3 -and -not (@('ab', 'My Guild', 'SYSTEM', 'abcdefghijklmnop', "Abc`n", "a'b") | Where-Object { $named.Invoke($null, [object[]]@("$_")) }))
+
+function Pay-Guild([long]$credit, [uint32]$left) {
+    $db = New-Object FakeDb; $db.Used = 0; $pay = $payType.GetConstructors($all)[0].Invoke([object[]]@([uint32]500, [uint32]1000, $left, [uint32]1000, $null))
+    $write = $dbType.GetMethod('WriteGuildPayment', $all); $work = [Action[Data.IDbCommand]] { param($c) [void]$write.Invoke($null, [object[]]@($c.PSObject.BaseObject, [uint32]10000043, 'Tester', 'MyGuild', $credit)) }.GetNewClosure()
+    $r = $dbType.GetMethod('ExecuteWithPayment', $all).Invoke($null, [object[]]@($db.PSObject.BaseObject, [uint32]10000043, $pay.PSObject.BaseObject, $work, ([Func[bool]] { $true })))
+    "$r/$($db.Done)/$((@($db.Log | Where-Object { $_ -match '^(INSERT INTO|UPDATE)' }) | ForEach-Object { ($_ -split ' ')[0..2] -join ' ' }) -join '+')" }
+Check 'the silver and the line for the guild are one transaction, a line without a guild is used first' ((Pay-Guild 0 400) -eq 'Committed/True/INSERT INTO bugs+UPDATE Characters SET' -and (Pay-Guild 7 500) -eq 'Committed/True/UPDATE bugs SET')
+
+$giftType = $game.GetType('Albetros.Game.Database+GuildGift', $true); $gift = $giftType.GetMethod('Read', $all).Invoke($null, [object[]]@([long]9, [uint32]77, 'guild gift: 5;100;0;600;0;40;0'))
+function Gift([string]$field) { $giftType.GetField($field, $all).GetValue($gift) }
+Check 'a gift that did not arrive is read from the journal' ((Gift 'Guild') -eq 5 -and (Gift 'Before') -eq 100 -and (Gift 'After') -eq 600 -and (Gift 'SilverPart') -eq 40 -and $giftType.GetProperty('Text', $all).GetValue($gift, $null) -eq 'guild gift: 5;100;0;600;0;40;0' -and
+    $null -eq $giftType.GetMethod('Read', $all).Invoke($null, [object[]]@([long]9, [uint32]77, 'guild gift: 5;x')))
+
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

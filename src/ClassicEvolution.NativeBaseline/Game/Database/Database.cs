@@ -2448,6 +2448,123 @@ namespace Albetros.Game
         }
         private const string RenameCount = "SELECT COUNT(*) FROM bugs WHERE user_id=@owner AND bug LIKE '" + RenameEntry + "%'";
 
+        private static string Bound(System.Data.IDbCommand c, string sql, object[] values)
+        {
+            var names = new object[values.Length];
+            for (int i = 0; i < values.Length; i++) { names[i] = "@w" + c.Parameters.Count; BindItemParameter(c, (string)names[i], values[i]); }
+            return String.Format(sql, names);
+        }
+        internal static int Run(System.Data.IDbCommand c, string sql, params object[] values) { c.CommandText = Bound(c, sql, values); return c.ExecuteNonQuery(); }
+        internal static object Ask(System.Data.IDbCommand c, string sql, params object[] values) { c.CommandText = Bound(c, sql, values); return c.ExecuteScalar(); }
+
+        // The silver of a character and the rows that go with it, in one transaction.
+        internal static ItemMoveResult ExecuteWithPayment(System.Data.IDbConnection connection, uint owner, CurrencyWrite pay, Action<System.Data.IDbCommand> work, Func<bool> owns)
+        {
+            if (connection == null || owner == 0 || pay == null || !pay.Valid || pay.PackOpening != null || work == null || owns == null || !owns()) return ItemMoveResult.Rejected;
+            System.Data.IDbTransaction tx = null; bool committing = false;
+            try
+            {
+                if (connection.State != System.Data.ConnectionState.Open) connection.Open();
+                using (var c = connection.CreateCommand())
+                {
+                    c.CommandTimeout = 5;
+                    c.CommandText = "SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND LOWER(TABLE_NAME) IN ('characters','bugs') AND ENGINE='InnoDB'";
+                    if (Convert.ToInt64(c.ExecuteScalar()) != 2) return ItemMoveResult.Rejected;
+                    tx = connection.BeginTransaction(System.Data.IsolationLevel.Serializable);
+                    c.Transaction = tx;
+                    BindItemParameter(c, "@owner", owner);
+                    LockCurrencySnapshot(c, pay);
+                    work(c);
+                    WriteCurrencySnapshot(c, pay);
+                }
+                if (!owns()) throw new InvalidOperationException("Payment owner changed");
+                committing = true;
+                tx.Commit();
+                return ItemMoveResult.Committed;
+            }
+            catch (Exception error)
+            {
+                Console.WriteLine("NATIVE_PAYMENT_FAIL " + error.GetType().Name);
+                if (tx == null) return ItemMoveResult.Rejected;
+                try { tx.Rollback(); } catch (Exception) { return ItemMoveResult.Indeterminate; }
+                return committing ? ItemMoveResult.Indeterminate : ItemMoveResult.Rejected;
+            }
+            finally { if (tx != null) try { tx.Dispose(); } catch (Exception) { } }
+        }
+
+        // The table of the guilds knows no transactions. So the payment writes the name of the guild into the journal, and a payment without a
+        // guild of this name (the server stopped in between) is still good for one. The row of a disbanded guild stays, so its payment is used up.
+        internal const string GuildPaid = "guild paid: ";
+        internal static void WriteGuildPayment(System.Data.IDbCommand c, uint owner, string player, string guild, long credit)
+        {
+            int rows = credit > 0 ? Run(c, "UPDATE bugs SET bug={0} WHERE id={1} AND user_id={2}", GuildPaid + guild, credit, owner) :
+                Run(c, "INSERT INTO bugs (user_id,user_name,time,bug) VALUES ({0},{1},{2},{3})", owner, player, UnixNow(), GuildPaid + guild);
+            if (rows != 1) throw new InvalidOperationException("Guild payment conflict");
+        }
+        internal static void DeleteGuildPayment(System.Data.IDbCommand c, uint owner, string guild)
+        {
+            if (Run(c, "DELETE FROM bugs WHERE user_id={0} AND bug={1} LIMIT 1", owner, GuildPaid + guild) != 1) throw new InvalidOperationException("Guild payment not found");
+        }
+        // Line of the journal that is still good for a guild, 0 for none, -1 when the database does not answer.
+        internal static long GuildCredit(uint owner)
+        {
+            return AskAlone("SELECT b.id FROM bugs b WHERE b.user_id={0} AND b.bug LIKE '" + GuildPaid + "%' AND NOT EXISTS (SELECT 1 FROM guild g WHERE CAST(g.name AS BINARY)=CAST(SUBSTRING(b.bug,13) AS BINARY)) ORDER BY b.id LIMIT 1", owner);
+        }
+        // A gift for a guild: the payment and this line are one transaction, then the fund is written, then the line goes. A line that is still there
+        // when the server starts belongs to a gift that did not arrive if the fund is still what it was before (GuildManager.FinishGifts).
+        internal sealed class GuildGift
+        {
+            internal const string Kind = "guild gift: ";
+            internal long Line; internal uint Owner, Guild; internal long Before, After; internal int CpBefore, CpAfter, SilverPart, CpPart;
+            internal string Text { get { return Kind + String.Join(";", Guild, Before, CpBefore, After, CpAfter, SilverPart, CpPart); } }
+            internal static GuildGift Read(long line, uint owner, string text)
+            {
+                long n; if (text == null || !text.StartsWith(Kind, StringComparison.Ordinal)) return null;
+                var p = text.Substring(Kind.Length).Split(';'); if (p.Length != 7 || p.Any(v => !long.TryParse(v, out n))) return null;
+                return new GuildGift { Line = line, Owner = owner, Guild = uint.Parse(p[0]), Before = long.Parse(p[1]), CpBefore = int.Parse(p[2]), After = long.Parse(p[3]), CpAfter = int.Parse(p[4]), SilverPart = int.Parse(p[5]), CpPart = int.Parse(p[6]) };
+            }
+        }
+        internal static void WriteGuildGift(System.Data.IDbCommand c, string player, GuildGift gift)
+        {
+            if (Run(c, "INSERT INTO bugs (user_id,user_name,time,bug) VALUES ({0},{1},{2},{3})", gift.Owner, player, UnixNow(), gift.Text) != 1) throw new InvalidOperationException("Guild gift conflict");
+            gift.Line = Convert.ToInt64(Ask(c, "SELECT LAST_INSERT_ID()"));
+        }
+        internal static void DeleteGuildGift(System.Data.IDbCommand c, GuildGift gift)
+        { if (Run(c, "DELETE FROM bugs WHERE id={0} AND user_id={1}", gift.Line, gift.Owner) != 1) throw new InvalidOperationException("Guild gift not found"); }
+        internal static long GuildGiftOpen(GuildGift gift) { return AskAlone("SELECT COUNT(*) FROM bugs WHERE id={0} AND user_id={1} AND bug={2}", gift.Line, gift.Owner, gift.Text); }
+        internal static void CloseGuildGift(GuildGift gift)
+        {
+            try { using (var connection = OpenGroundConnection()) using (var c = connection.CreateCommand()) { connection.Open(); c.CommandTimeout = 5; DeleteGuildGift(c, gift); } }
+            catch (Exception error) { Console.WriteLine("NATIVE_GUILD_GIFT_CLOSE_FAIL " + error.GetType().Name); }
+        }
+        internal static List<GuildGift> OpenGuildGifts()
+        {
+            var list = new List<GuildGift>();
+            using (var connection = OpenGroundConnection())
+            using (var c = connection.CreateCommand())
+            {
+                connection.Open(); c.CommandTimeout = 10; c.CommandText = "SELECT id,user_id,bug FROM bugs WHERE bug LIKE '" + GuildGift.Kind + "%' ORDER BY id";
+                using (var r = c.ExecuteReader()) while (r.Read())
+                { var gift = GuildGift.Read(Convert.ToInt64(r.GetValue(0)), Convert.ToUInt32(r.GetValue(1)), Convert.ToString(r.GetValue(2))); if (gift != null) list.Add(gift); }
+            }
+            return list;
+        }
+        internal static long GuildNameUsed(string name) { return AskAlone("SELECT COUNT(*) FROM guild WHERE name={0}", name); }
+        private static long AskAlone(string sql, params object[] values)
+        {
+            try
+            {
+                using (var connection = OpenGroundConnection())
+                using (var c = connection.CreateCommand())
+                {
+                    connection.Open(); c.CommandTimeout = 5;
+                    object answer = Ask(c, sql, values);
+                    return answer == null || answer is DBNull ? 0 : Convert.ToInt64(answer);
+                }
+            }
+            catch (Exception error) { Console.WriteLine("NATIVE_ASK_FAIL " + error.GetType().Name); return -1; }
+        }
+
         // -1 when the database does not answer.
         internal static int RenamesUsed(uint owner)
         {

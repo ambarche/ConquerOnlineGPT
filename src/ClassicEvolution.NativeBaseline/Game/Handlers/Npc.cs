@@ -150,8 +150,8 @@ namespace Albetros.Game
     // of the official tables, cq_action in Canyon 6090; the number of the first action stands at each NPC.
     internal static class NpcServices
     {
-        internal const uint Moon = 8695, ExpBalls = 941, Size = 3381, DyeShop = 10063, Tinter = 10064, Registrar = 7935, Eternity = 300500, LadyLuck = 923;
-        internal static bool Handles(uint npc) { return npc == Moon || npc == ExpBalls || npc == Size || npc == DyeShop || npc == Tinter || npc == Registrar || npc == Eternity || npc == LadyLuck || Lottery.IsBox(npc); }
+        internal const uint Moon = 8695, ExpBalls = 941, Size = 3381, DyeShop = 10063, Tinter = 10064, Registrar = 7935, Eternity = 300500, LadyLuck = 923, GuildDirector = 10003;
+        internal static bool Handles(uint npc) { return npc == Moon || npc == ExpBalls || npc == Size || npc == DyeShop || npc == Tinter || npc == Registrar || npc == Eternity || npc == LadyLuck || npc == GuildDirector || Lottery.IsBox(npc); }
 
         internal static readonly string[] WeaponNames = { "blade", "sword", "backsword", "hook", "whip", "axe", "hammer", "club", "scepter", "dagger",
             "poleaxe", "longhammer", "spear", "halbert", "wand", "pickaxe", "bow", "boxing", "shield" };
@@ -186,6 +186,7 @@ namespace Albetros.Game
                 case DyeShop: TalkDyeShop(user, option); return; // 7104050
                 case Tinter: TalkTinter(user, option); return; // 19040
                 case LadyLuck: TalkLadyLuck(user, option); return; // 6035900
+                case GuildDirector: TalkGuildDirector(user, option); return; // 10003.npc of the original
                 case Eternity: TalkEternity(user, option); return; // 302500 and 303200
                 case Registrar: TalkRegistrar(user, option); return; // window 489, message 2080
             }
@@ -198,6 +199,57 @@ namespace Albetros.Game
                 "Teleport me there.", 2, "I changed my mind.", 255);
             else if (option == 2 && !user.TryNativePaidNpcService(Moon, 2) && user.CanAcceptSessionInput())
                 Page(user, 116, user.Money < 300 ? "Sorry, you do not have 300 silver." : "I cannot teleport you now.", "I see.", 255);
+        }
+
+        private static void Ask(Player user, byte face, string text, string label, byte option)
+        {
+            user.Send(Packet.NpcReply.Create(255, Core.Enum.DialogAction.Text, text));
+            var field = Packet.NpcReply.Create(option, Core.Enum.DialogAction.Edit, label); field.Data = 15; user.Send(field);
+            user.Send(Packet.NpcReply.Create(255, Core.Enum.DialogAction.Link, "Let me think it over."));
+            user.Send(Packet.NpcReply.Create(face, Core.Enum.DialogAction.Pic, ""));
+            Handler.Finish(user);
+        }
+
+        // Pages, level 90, 1,000,000 silver and 500,000 for the fund are those of the original script, which had no answer to option 3.
+        private static void TalkGuildDirector(Player user, uint option)
+        {
+            const byte face = 7;
+            string typed = (user.NpcInputBox ?? "").Trim().Replace(' ', '~');
+            var own = user.Guild; bool leader = own != null && user.GuildRank == Core.Enum.GuildRank.GuildLeader;
+            if (option == 0)
+            {
+                const string hello = "Greetings! I am the guild director, in charge of administrating and managing guilds. What business do you have with me?";
+                if (own == null) Page(user, face, hello, "Create a guild", 1, "Inquire about a guild.", 3, "Just passing by.", 255);
+                else if (leader) Page(user, face, hello, "Disband my Guild", 2, "Inquire about a guild.", 3, "Just passing by.", 255);
+                else Page(user, face, hello, "Inquire about a guild.", 3, "Just passing by.", 255);
+            }
+            else if (option == 1 && own == null)
+            {
+                if (user.Level < 90) Page(user, face, "Sorry, you cannot create a guild before you reach level 90. Please train harder.", "I see.", 255);
+                else Ask(user, face, "It takes 1,000,000 silver to create a guild, and half of it goes into the guild fund. Please enter the name for your guild, 3 to 15 letters or digits.", "Name", 6);
+            }
+            else if (option == 6 && own == null)
+            {
+                string no = user.Level < 90 ? "Sorry, you cannot create a guild before you reach level 90." : user.Money < 1000000 && Database.GuildCredit(user.UID) <= 0 ? "I`m sorry, players must have at least 1 million silver to create a guild." :
+                    !Managers.GuildManager.NameAllowed(typed) ? "This name does not work. Please use 3 to 15 letters or digits." : Managers.GuildManager.GetGuildByName(typed) != null ? "This name is already taken." : null;
+                bool done = no == null && user.GuildAttribute.CreateGuild(typed, 90, 1000000, 500000);
+                if (!user.CanAcceptSessionInput()) return;
+                if (done) Page(user, face, "I have set up your guild successfully!", "Thanks!", 255);
+                else Page(user, face, no ?? "There was an error setting up your guild. The name may have been used before.", "I`ll try again", 1, "I see.", 255);
+            }
+            else if (option == 2 && leader) Page(user, face, "Disbanding your guild is a decision not to be taken lightly. When armies fall apart, a period of chaos ensues.", "I decide to disband.", 4, "I changed my mind.", 255);
+            else if (option == 4 && leader)
+            {
+                bool done = user.GuildAttribute.DisbandGuild() && user.GuildId == 0;
+                if (user.CanAcceptSessionInput()) Page(user, face, done ? "Your guild has been disbanded." : "Your guild could not be disbanded now.", "I see.", 255);
+            }
+            else if (option == 3) Ask(user, face, "Which guild would you like to inquire about?", "Name", 7);
+            else if (option == 7)
+            {
+                var guild = Managers.GuildManager.GetGuildByName(typed);
+                Page(user, face, guild == null ? "I know no guild with this name." : guild.Name + " is led by " + guild.LeaderName + ". It has " + guild.Amount + " members and " + guild.Money.ToString("n0") + " silver in its fund.",
+                    "Another guild.", 3, "Thanks.", 255);
+            }
         }
 
         private static void TalkLadyLuck(Player user, uint option)
@@ -715,19 +767,6 @@ namespace Albetros.Game
                         }
                         if (!Player.NativeTutorialSwordOption(user.Level,linkBack,user.HasItem(710837))) return;
                         using (var tutorialReader=new StreamReader(new MemoryStream(script))) code=tutorialReader.ReadToEnd();
-                        goto RUNSCRIPT;
-                    }
-                    if(npcID==10003)
-                    {
-                        if(linkBack==255) return;
-                        if(linkBack==4 || linkBack==6)
-                        {
-                            var guildPage=new NpcTalk(user,7);
-                            guildPage.AddTextLine("Guild settlement is not currently available.");
-                            guildPage.AddOption("Thanks",255); guildPage.SendFinal(); return;
-                        }
-                        if(linkBack!=0 && linkBack!=3 && linkBack!=1 && linkBack!=2) return;
-                        using(var guildReader=new StreamReader(new MemoryStream(script))) code=guildReader.ReadToEnd();
                         goto RUNSCRIPT;
                     }
                     if(npcID==10002)

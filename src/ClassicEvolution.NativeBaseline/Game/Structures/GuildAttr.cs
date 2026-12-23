@@ -1,3 +1,4 @@
+using System;
 using Albetros.Core;
 using Albetros.Core.Database;
 using Albetros.Core.Database.Domain;
@@ -64,6 +65,23 @@ namespace Albetros.Game
                 if (_client == null) return false;
 
                 _data = ServerDatabase.Context.GuildAttributes.GetById(_client.UID);
+                if (_client.UsesNative5987Game)
+                {
+                    var guild = GuildManager.GetGuild(GuildId);
+                    if (guild == null)
+                    {
+                        // A guild that lost its leader when the server stopped between the two rows.
+                        _data = null;
+                        guild = System.Linq.Enumerable.FirstOrDefault(GuildManager.Select(g => g.LeaderId == _client.UID && !g.HasLeader()));
+                        if (guild == null) return true;
+                        _data = new DbGuildAttr { Id = _client.UID, GuildId = guild.Id, Rank = GuildRank.GuildLeader, JoinDate = Common.TimeGet(TimeType.Day) };
+                        ServerDatabase.Context.GuildAttributes.AddOrUpdate(_data);
+                        guild.AddMemberList(_client.Name, GuildRank.GuildLeader, _client.Level);
+                        guild.Amount++;
+                    }
+                    else if ((guild.LeaderId == _client.UID) != (Rank == GuildRank.GuildLeader)) TakeRank(guild.LeaderId == _client.UID ? GuildRank.GuildLeader : GuildRank.Member);
+                    return true;
+                }
                 if (_data == null) return true;
 
                 if (GuildManager.GetGuild(GuildId) == null)
@@ -184,8 +202,13 @@ namespace Albetros.Game
 
             public bool CreateGuild(string name, byte level, uint money, int moneyLeave)
             {
-                if (_client.UsesNative5987Game) return false; // Atomic guild settlement not qualified.
                 if (_data != null) return false;
+                bool native = _client.UsesNative5987Game;
+                if (native && !GuildManager.NameAllowed(name))
+                {
+                    _client.SendSystemMsg("A guild name has 3 to 15 letters or digits.");
+                    return false;
+                }
 
                 if (_client.Level < level)
                 {
@@ -193,7 +216,8 @@ namespace Albetros.Game
                     return false;
                 }
 
-                if (_client.Money < money)
+                long credit = native ? Database.GuildCredit(_client.UID) : 0;
+                if (credit <= 0 && _client.Money < money)
                 {
                     _client.SendSystemMsg("You don't have {0:n0} silvers!", money);
                     return false;
@@ -212,6 +236,8 @@ namespace Albetros.Game
                     Money = moneyLeave
                 };
 
+                if (native) return CreatePaidGuild(info, money, credit);
+
                 var guildId = GuildManager.CreateGuild(info);
                 if (guildId == 0)
                 {
@@ -228,9 +254,143 @@ namespace Albetros.Game
                 return true;
             }
 
+            // The silver is paid first, together with a line of the journal that names the guild. When the server stops before the guild is saved, the
+            // line is still good for a guild (Database.GuildCredit); when it stops before the leader is saved, Create() makes him the leader at login.
+            private bool CreatePaidGuild(CreateGuildInfo info, uint money, long credit)
+            {
+                long used = credit < 0 ? -1 : Database.GuildNameUsed(info.Name);
+                if (used != 0)
+                {
+                    _client.SendSystemMsg(used > 0 ? "This guild name has been used before." : "The guild cannot be set up now.");
+                    return false;
+                }
+                if (!_client.TryNativePayment(credit > 0 ? 0 : money, c => Database.WriteGuildPayment(c, _client.UID, _client.Name, info.Name, credit)))
+                {
+                    _client.SendSystemMsg("The guild was not set up.");
+                    return false;
+                }
+                uint guildId = 0; bool joined = false;
+                try { guildId = GuildManager.CreateGuild(info); joined = guildId != 0 && JoinGuild(guildId, GuildRank.GuildLeader); }
+                catch (Exception error) { Console.WriteLine("NATIVE_GUILD_CREATE_FAIL " + error.GetType().Name); }
+                if (joined)
+                {
+                    UserManager.BroadcastMsg(string.Format("Congratulations! {0} has set up {1} successfully.", _client.Name, info.Name));
+                    return true;
+                }
+                _data = null;
+                if (guildId != 0) GuildManager.CancelGuild(guildId);
+                bool back = Database.GuildNameUsed(info.Name) == 0 && _client.TryNativePayment(-(long)money, c => Database.DeleteGuildPayment(c, _client.UID, info.Name));
+                _client.SendSystemMsg(back ? "The guild was not set up. Your silver is back." : "The guild was not set up. It is paid: please log in again or ask me once more, it costs nothing then.");
+                return false;
+            }
+
+            private void TakeRank(GuildRank rank)
+            {
+                _data.Rank = rank;
+                try { SaveInfo(); } // saved again with the character, and put right at login
+                catch (Exception error) { Console.WriteLine("NATIVE_GUILD_RANK_SAVE_FAIL " + error.GetType().Name); }
+                var guild = GuildManager.GetGuild(GuildId);
+                if (guild != null) guild.EditMemberList(_client.Name, rank);
+            }
+
+            // The player pays first, together with a line of the journal (Database.GuildGift), and gets it back when the fund cannot be written.
+            private bool NativeDonation(Guild guild, uint silver, uint cp)
+            {
+                Database.GuildGift gift;
+                lock (guild.Funds)
+                {
+                    // A gift that could neither be saved nor paid back comes first.
+                    if (guild.Pending != null && !GuildManager.Finish(guild.Pending))
+                    {
+                        _client.SendSystemMsg("The guild fund does not take it now.");
+                        return false;
+                    }
+                    long silverPart = SilverDonation + silver / 10000L, cpPart = CPDonation + cp * 20L;
+                    if (!guild.HasRoom(silver, cp) || silverPart + cpPart + PkDonation + ArsenalDonation + GuideDonation > int.MaxValue)
+                    {
+                        _client.SendSystemMsg("The guild fund is full.");
+                        return false;
+                    }
+                    gift = new Database.GuildGift { Owner = _client.UID, Guild = guild.Id, Before = guild.Money, After = guild.Money + silver, CpBefore = guild.EMoney, CpAfter = guild.EMoney + (int)cp, SilverPart = (int)silverPart, CpPart = (int)cpPart };
+                    if (!_client.TryNativePayment(silver, c => Database.WriteGuildGift(c, _client.Name, gift), cp))
+                    {
+                        if (!_client.CanAcceptSessionInput()) guild.Pending = gift; // nobody knows whether it was paid: its line tells it
+                        return false;
+                    }
+                    if (!guild.TryAddFunds(silver, cp))
+                    {
+                        bool back = _client.TryNativePayment(-(long)silver, c => Database.DeleteGuildGift(c, gift), -(long)cp);
+                        if (!back) guild.Pending = gift; // nobody gives to this fund before it is finished, here or at the next start
+                        _client.SendSystemMsg(back ? "The guild fund does not take it now. You have it back." : "The guild fund gets it as soon as it can be saved.");
+                        return false;
+                    }
+                    RaiseDonation(gift.SilverPart, gift.CpPart, gift);
+                }
+                SynchroInfo();
+                guild.BroadcastGuildMsg(string.Format("{0} has donated {1:n0} {2} to the guild.", _client.Name, silver != 0 ? silver : cp, silver != 0 ? "silver" : "CPs"));
+                return true;
+            }
+
+            // The line of the gift stays when the donation of the member could not be saved.
+            internal void RaiseDonation(int silverPart, int cpPart, Database.GuildGift gift)
+            {
+                SilverDonation = System.Math.Max(SilverDonation, silverPart);
+                CPDonation = System.Math.Max(CPDonation, cpPart);
+                var guild = GuildManager.GetGuild(GuildId);
+                if (guild != null) guild.EditMemberList(_client.Name, TotalDonation);
+                try { SaveInfo(); Database.CloseGuildGift(gift); }
+                catch (Exception error) { Console.WriteLine("NATIVE_GUILD_DONATION_SAVE_FAIL " + error.GetType().Name); }
+            }
+
+            // The original knows no way to hand over the guild, it only tells the leader to do so before he leaves.
+            // The row of the guild alone decides who leads it, and it is written once. The ranks of the two members follow it, at login too.
+            internal bool TransferLeadership(string name)
+            {
+                var guild = GuildManager.GetGuild(GuildId);
+                if (guild == null || Rank != GuildRank.GuildLeader) return false;
+                var target = UserManager.GetUser(name);
+                if (target == null) { _client.SendSystemMsg("The player is offline!"); return false; }
+                if (target.UID == _client.UID || target.GuildId != GuildId) return false;
+                if (!guild.SetLeader(target.UID, target.Name)) { _client.SendSystemMsg("The guild cannot be handed over now."); return false; }
+                target.GuildAttribute.TakeRank(GuildRank.GuildLeader);
+                TakeRank(GuildRank.Member);
+                target.GuildAttribute.SynchroInfo();
+                SynchroInfo();
+                guild.BroadcastGuildMsg(string.Format("{0} has made {1} the new guild leader.", _client.Name, target.Name));
+                var news = GuildPacket.Create((GuildAction)40, (uint)GuildRank.GuildLeader, 0);
+                news.Strings.AddString(_client.Name);
+                target.Send(news);
+                return true;
+            }
+
+            internal bool ResignDeputy()
+            {
+                var guild = GuildManager.GetGuild(GuildId);
+                if (guild == null || Rank != GuildRank.DeputyLeader || !SetRank(GuildRank.Member)) return false;
+                guild.BroadcastGuildMsg(string.Format("{0} has resigned as deputy leader.", _client.Name));
+                return true;
+            }
+
+            // Task 31100 of the original, for members who are here and for those who are not.
+            internal bool NativeKick(string name)
+            {
+                var guild = GuildManager.GetGuild(GuildId);
+                if (guild == null || Rank != GuildRank.GuildLeader || name == _client.Name || !guild.HasMember(name)) return false;
+                var target = UserManager.GetUser(name);
+                guild.BroadcastGuildMsg(string.Format("{0} did not abide by the rules of the guild and was driven out of the guild.", name));
+                if (target != null && target.GuildId == guild.Id)
+                {
+                    target.SendSystemMsg("You have been dispelled from the guild by {0}.", _client.Name);
+                    target.GuildAttribute.LeaveGuild();
+                }
+                else KickoutMember(name);
+                SynchroInfo();
+                guild.SendMemberList(_client, 0);
+                return true;
+            }
+
             public bool DisbandGuild()
             {
-                if (_client.UsesNative5987Game) return false; // Atomic guild settlement not qualified.
                 var guildId = GuildId;
                 if (guildId == 0) return false;
 
@@ -368,7 +528,6 @@ namespace Albetros.Game
             }
             public bool BoostDonateMoney(uint money)
             {
-                if (_client.UsesNative5987Game) return false; // Atomic guild settlement not qualified.
                 if (_data == null) return false;
                 if (money <= 0) return false;
 
@@ -378,7 +537,8 @@ namespace Albetros.Game
                 guild = guild.MasterGuild;
                 if (guild == null) return false;
 
-                guild.Money += money;
+                if (_client.UsesNative5987Game) { if (!guild.TryAddFunds(money, 0)) return false; }
+                else guild.Money += money;
                 AddSilverDonation(money);
                 guild.EditMemberList(_client.Name, TotalDonation);
 
@@ -387,7 +547,6 @@ namespace Albetros.Game
             }
             public bool DonateMoney(uint money)
             {
-                if (_client.UsesNative5987Game) return false; // Atomic guild settlement not qualified.
                 if (_data == null) return false;
                 if (money <= 0) return false;
 
@@ -403,6 +562,7 @@ namespace Albetros.Game
                     return false;
                 }
 
+                if (_client.UsesNative5987Game) return NativeDonation(guild, money, 0);
                 guild.Money += money;
                 _client.Money -= money;
                 AddSilverDonation(money);
@@ -414,7 +574,6 @@ namespace Albetros.Game
 
             public bool DonateEMoney(uint money)
             {
-                if (_client.UsesNative5987Game) return false; // Atomic guild settlement not qualified.
                 if (_data == null) return false;
                 if (money <= 0) return false;
 
@@ -430,6 +589,7 @@ namespace Albetros.Game
                     return false;
                 }
 
+                if (_client.UsesNative5987Game) return NativeDonation(guild, 0, money);
                 guild.EMoney += (int) money;
                 _client.CP -= money;
                 AddCPDonation(money);
@@ -655,7 +815,13 @@ namespace Albetros.Game
                     return false;
 
                 guild.BroadcastGuildMsg(string.Format("{0} has appointed {1} as [rank {2:d}].", _client.Name, name, rank));
-                guild.BroadcastGuildMsg(GuildPacket.Create(GuildAction.Unknown39, (ushort) rank, 0));
+                if (_client.UsesNative5987Game)
+                {
+                    // In the 5987 client 39 says "You have appointed a X" and 40 "You have been appointed as X" (0x7708A9, 0x770693).
+                    _client.Send(GuildPacket.Create(GuildAction.Unknown39, (ushort) rank, 0));
+                    target.Send(GuildPacket.Create((GuildAction)40, (ushort) rank, 0));
+                }
+                else guild.BroadcastGuildMsg(GuildPacket.Create(GuildAction.Unknown39, (ushort) rank, 0));
 
                 return true;
             }

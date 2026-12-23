@@ -589,6 +589,31 @@ namespace Albetros.Game
             return result;
         }
 
+        // Pays silver and CPs (or gets them back when they are negative) in one transaction with other rows.
+        internal bool TryNativePayment(long silver, Action<System.Data.IDbCommand> work, long cps = 0)
+        {
+            lock (persistenceGate)
+            {
+                Func<bool> owns = () => UsesNative5987Game && nativeCurrencyLoaded && FinishedLogin && OwnsSession() && CanAcceptSessionInput() && !Kernel.ShutdownRequested;
+                long next = _money - silver, nextCp = _cp - cps;
+                if (!owns() || Trade != null || next < 0 || next > (uint)Common.MAX_USERMONEY || nextCp < 0 || nextCp > int.MaxValue) return false;
+                var pay = new Database.CurrencyWrite(_money, _cp, (uint)next, (uint)nextCp); Database.ItemMoveResult result;
+                try { using (var c = Database.OpenGroundConnection()) result = Database.ExecuteWithPayment(c, UID, pay, work, owns); }
+                catch (Exception) { result = Database.ItemMoveResult.Indeterminate; }
+                if (result == Database.ItemMoveResult.Committed && (!owns() || _money != pay.OldMoney || _cp != pay.OldCp)) result = Database.ItemMoveResult.Indeterminate;
+                if (result == Database.ItemMoveResult.Indeterminate)
+                {
+                    System.Threading.Interlocked.Exchange(ref itemPositionUncertain, 1);
+                    Console.WriteLine("NATIVE_PAYMENT_RECONCILIATION_REQUIRED");
+                }
+                if (result != Database.ItemMoveResult.Committed) return false;
+                _money = pay.Money; _cp = pay.Cp;
+            }
+            if (silver != 0) Send(Packet.UpdatePacket.Create(UID, UpdateType.Money, _money));
+            if (cps != 0) Send(Packet.UpdatePacket.Create(UID, UpdateType.CP, _cp));
+            return true;
+        }
+
         internal bool TryCreditNativeCurrency(uint money, uint cp)
         {
             lock (persistenceGate)

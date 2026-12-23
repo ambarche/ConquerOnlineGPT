@@ -699,6 +699,14 @@ namespace Albetros.Game
                     user.LastNPC = 0; // one answer to one invitation: a second OK would take the waiting room for the way back
                     return;
                 }
+                uint task;
+                if (NpcReply.TryDecodeNativeTask(frame, out task, out input))
+                {
+                    // ini\ControlAction.ini of the client: 31100 is the button that removes a guild member (0x62EB6C).
+                    Handler.PlayJournal.Write(user, "task", "id=" + task + " guild=" + user.GuildId);
+                    if (task == 31100 && user.FinishedLogin) user.GuildAttribute.NativeKick(input);
+                    return;
+                }
                 if (!NpcReply.TryDecodeNativeAnswer(frame, out option, out input))
                 { Console.WriteLine("NATIVE_NPC answer_not_understood size={0} {1}", frame.Length, BitConverter.ToString(frame, 0, Math.Min(17, frame.Length))); return; }
                 // The client sends 255 after every answer, before it has the next page, and when a page is closed.
@@ -2379,8 +2387,14 @@ namespace Albetros.Game
 
                         case 1107:
                             {
-                                if(user.UsesNative5987Game) return; // Native guild wire/mutation contract not qualified.
-                                GuildPacket received = ptr;
+                                GuildPacket received;
+                                if (user.UsesNative5987Game)
+                                {
+                                    if (!user.FinishedLogin || !GuildPacket.TryDecodeNative(packet, out received)) return;
+                                    if (received.Action != GuildAction.QuerySyndicateName && received.Action != GuildAction.QuerySyndicateAttribute)
+                                        Handler.PlayJournal.Write(user, "guild", "action=" + (int)received.Action + " data=" + received.Data + " guild=" + user.GuildId + " rank=" + (int)user.GuildRank);
+                                }
+                                else received = ptr;
                                 switch (received.Action)
                                 {
                                     case GuildAction.ApplyJoin:
@@ -2406,6 +2420,14 @@ namespace Albetros.Game
 
                                             if (!targetGuild.CanJoin(user))
                                             {
+                                                if (user.UsesNative5987Game)
+                                                {
+                                                    // 25: the client names what is missing (0x76FACC).
+                                                    var missing = GuildPacket.Create((GuildAction)25, targetGuildId, 0);
+                                                    missing.RequiredLevel = targetGuild.RequiredLevel; missing.RequiredMetempsychosis = targetGuild.RequiredMetempsychosis;
+                                                    missing.RequiredProfession = targetGuild.RequiredProfession; missing.Strings.AddString(targetGuild.Name);
+                                                    user.Send(missing);
+                                                }
                                                 user.SendSystemMsg("You are unable to join!");
                                                 return;
                                             }
@@ -2442,6 +2464,16 @@ namespace Albetros.Game
 
                                             var guild = GuildManager.GetGuild(guildId);
                                             if (guild == null) return;
+
+                                            if (user.UsesNative5987Game && !guild.CanJoin(target))
+                                            {
+                                                // 26: the same for the one who invites, with the numbers of the other player (0x76FE26).
+                                                var unfit = GuildPacket.Create((GuildAction)26, target.UID, 0);
+                                                unfit.RequiredLevel = target.Level; unfit.RequiredMetempsychosis = target.Reborn;
+                                                unfit.RequiredProfession = target.Profession; unfit.Strings.AddString(target.Name);
+                                                user.Send(unfit);
+                                                return;
+                                            }
 
                                             if (!target.FetchApply(ApplyType.JoinGuild, user.UID))
                                             {
@@ -2586,13 +2618,20 @@ namespace Albetros.Game
                                     case GuildAction.Unknown23:
                                         {
                                             if (user.GuildId == 0) return;
-                                            if (received.Data == 0 || received.Data == user.GuildId) return;
+                                            if (!user.UsesNative5987Game && (received.Data == 0 || received.Data == user.GuildId)) return;
 
                                             string name;
                                             if (!received.Strings.GetString(0, out name)) return;
 
                                             var targetGuild = GuildManager.GetGuildByName(name);
                                             if (targetGuild == null) return;
+
+                                            if (user.UsesNative5987Game && received.Data == 0) // 1 is yes (0x5D839D), 0 is no (0x5D7606)
+                                            {
+                                                var asking = UserManager.GetUser(targetGuild.MasterGuild.LeaderId);
+                                                if (asking != null && asking.FetchApply(ApplyType.AllyGuild, user.UID)) asking.SendSystemMsg("{0} has refused.", user.Name);
+                                                return;
+                                            }
 
                                             user.GuildAttribute.AddAlly(name);
                                             break;
@@ -2610,7 +2649,8 @@ namespace Albetros.Game
                                                 return;
                                             }
 
-                                            guild.SetRequirements(received.RequiredLevel, received.RequiredMetempsychosis, received.RequiredProfession);
+                                            guild.SetRequirements(received.RequiredLevel, received.RequiredMetempsychosis, user.UsesNative5987Game ? received.RequiredProfession & 0xFF : received.RequiredProfession);
+                                            if (user.UsesNative5987Game) guild.SynchroInfo();
                                             break;
                                         }
                                     case GuildAction.SetAnnounce:
@@ -2639,10 +2679,32 @@ namespace Albetros.Game
                                             string name;
                                             if (!received.Strings.GetString(0, out name)) return;
 
+                                            if (user.UsesNative5987Game)
+                                            {
+                                                // The window offers what SendPromotionInfoToClient lists: leader and deputy leader.
+                                                if (received.Data == (uint)GuildRank.GuildLeader) user.GuildAttribute.TransferLeadership(name);
+                                                else if (received.Data == (uint)GuildRank.DeputyLeader) user.GuildAttribute.PromoteMember(name, GuildRank.DeputyLeader);
+                                                else { user.SendSystemMsg("This server has only the ranks leader, deputy leader and member."); return; }
+                                                if (user.Guild != null) user.Guild.SendMemberList(user, 0);
+                                                break;
+                                            }
                                             user.GuildAttribute.PromoteMember(name, GuildRank.DeputyLeader);
                                             break;
                                         }
+                                    case (GuildAction)32: // a deputy leader resigns
+                                        {
+                                            if (user.UsesNative5987Game) user.GuildAttribute.ResignDeputy();
+                                            break;
+                                        }
+                                    case (GuildAction)48: // no to somebody who wants to join
+                                        {
+                                            var refused = user.UsesNative5987Game ? UserManager.GetUser(received.Data) : null;
+                                            if (refused != null && (refused.FetchApply(ApplyType.JoinGuild, user.UID) || refused.FetchApply(ApplyType.InviteJoinGuild, user.UID)))
+                                                refused.SendSystemMsg("{0} has refused.", user.Name);
+                                            break;
+                                        }
                                     case GuildAction.DischargeMember:
+                                    case (GuildAction)36:
                                         {
                                             if (user.GuildId == 0) return;
 
@@ -2650,6 +2712,7 @@ namespace Albetros.Game
                                             if (!received.Strings.GetString(0, out name)) return;
 
                                             user.GuildAttribute.DemoteMember(name);
+                                            if (user.UsesNative5987Game && user.Guild != null) user.Guild.SendMemberList(user, 0);
                                             break;
                                         }
                                     case GuildAction.PromoteInfo:
@@ -3059,6 +3122,12 @@ namespace Albetros.Game
 
                         case 2102:
                             {
+                                if (user.UsesNative5987Game)
+                                {
+                                    // 0 is the member list, 1 a list of helpers that this server does not have.
+                                    if (packet.Length >= 24 && BitConverter.ToUInt16(packet, 4) == 0 && user.Guild != null) user.Guild.SendMemberList(user, BitConverter.ToInt32(packet, 8));
+                                    break;
+                                }
                                 GuildMemberPacket received = ptr;
 
                                 var guildId = user.GuildId;

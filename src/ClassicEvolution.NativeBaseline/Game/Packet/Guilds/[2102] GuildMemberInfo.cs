@@ -61,6 +61,34 @@ namespace Albetros.Game.Packet
         private IList<GuildMemberInfo> _list;
         public uint UnknownEnd;
 
+        // The 5987 client reads members of 60 bytes from 16 (0x7CBFF5, 0x76EDD9): name, nobility, sex, level, rank, end of the rank, donation, online,
+        // unknown, profession, seconds since the last login, unknown. Those who are here come first, then the rank decides. 12 on a page.
+        internal static byte[] EncodeNative(int start, IEnumerable<GuildMemberInfo> members)
+        {
+            var sorted = members.OrderByDescending(m => m.IsOnline).ThenByDescending(m => (int)m.Rank).ThenByDescending(m => m.Level).ThenBy(m => m.Name, StringComparer.Ordinal).ToArray();
+            if (start < 0 || start >= sorted.Length) return null;
+            int count = Math.Min(12, sorted.Length - start);
+            var frame = new byte[16 + count * 60 + 8];
+            BitConverter.GetBytes((ushort)(frame.Length - 8)).CopyTo(frame, 0);
+            BitConverter.GetBytes((ushort)2102).CopyTo(frame, 2);
+            BitConverter.GetBytes(start).CopyTo(frame, 8);
+            BitConverter.GetBytes(count).CopyTo(frame, 12);
+            for (int i = 0; i < count; i++)
+            {
+                var m = sorted[start + i]; int at = 16 + i * 60;
+                byte[] name = Encoding.Default.GetBytes(m.Name ?? "");
+                Buffer.BlockCopy(name, 0, frame, at, Math.Min(15, name.Length));
+                BitConverter.GetBytes(m.Unknown16).CopyTo(frame, at + 16);
+                BitConverter.GetBytes(m.Unknown20).CopyTo(frame, at + 20);
+                BitConverter.GetBytes(m.Level).CopyTo(frame, at + 24);
+                BitConverter.GetBytes((uint)m.Rank).CopyTo(frame, at + 28);
+                BitConverter.GetBytes(m.Donation).CopyTo(frame, at + 36);
+                frame[at + 40] = (byte)(m.IsOnline ? 1 : 0);
+                BitConverter.GetBytes(m.Unknown44).CopyTo(frame, at + 48);
+            }
+            return frame;
+        }
+
         public static bool Create(out GuildMemberPacket packet)
         {
             packet = new GuildMemberPacket();

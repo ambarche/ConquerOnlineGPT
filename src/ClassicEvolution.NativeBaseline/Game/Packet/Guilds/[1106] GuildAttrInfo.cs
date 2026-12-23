@@ -57,7 +57,7 @@ namespace Albetros.Game.Packet
 
             if (guild != null)
             {
-                //packet.Unknown8 = 123456;
+                packet.Unknown8 = (uint)System.Math.Max(0L, (long)info.SilverDonation + info.PkDonation + info.CPDonation + info.ArsenalDonation + info.GuideDonation); // the donation of this member
                 packet.Fund = guild.Money;
                 packet.CP = guild.EMoney;
                 packet.Amount = guild.Amount; // TODO: .GetSynAmount()
