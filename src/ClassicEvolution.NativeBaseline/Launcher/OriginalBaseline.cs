@@ -237,7 +237,7 @@ static void VerifyOriginalExecutableTrust(string path,string relative)
     // the approved game's launch contract, Server.dat or authentication.
     sealed class OriginalPreferences
     {
-        internal bool KeepOpen, AutoStatus;
+        internal bool KeepOpen=true, AutoStatus;
         internal string Realm="local";
     }
     static string OriginalPreferencesPath { get { return Path.Combine(Root,"launcher-preferences.txt"); } }
@@ -393,16 +393,14 @@ static void VerifyOriginalExecutableTrust(string path,string relative)
             return true;
         }
     }
-#if ORIGINAL_NEW_GENERATION
+#if ORIGINAL_NEW_GENERATION && OWNER_TEST_BUILD
     // A second window of the same game on this PC, for what needs two players: guild, clan, team, trade, PK. The client allows it (it only
-    // counts itself, 0x608E6C). The files were checked at Play; the program itself is checked again here.
+    // counts itself, 0x608E6C). The files were checked at Play; the program itself is checked again here. Only in the owner's own test build.
     const string SecondMarker="client-process-2.txt";
     static bool SecondClientRunning(){using(var p=TrackedClient(Path.Combine(Root,SecondMarker)))return p!=null;}
     static void StartSecondClient()
     {
-#if INTEGRATED_ALBETROS && !ORIGINAL_FIXTURE_ONLY
-        Program.RequireIntegratedReady();
-#endif
+        RequireNewGenerationRealmReady();
         string executable=Path.Combine(OriginalClientDirectory(),OriginalClientPin.EntryFile);
         using(var first=TrackedClient(Path.Combine(Root,"client-process.txt")))
             Require(first!=null&&String.Equals(first.MainModule.FileName,executable,StringComparison.OrdinalIgnoreCase),"Press Play first. The second game is started beside the first one.");
@@ -415,13 +413,6 @@ static void VerifyOriginalExecutableTrust(string path,string relative)
             File.WriteAllLines(Path.Combine(Root,SecondMarker),new[]{p.Id.ToString(),p.StartTime.ToUniversalTime().Ticks.ToString()});
             Log("SECOND_CLIENT pid="+p.Id);
         }
-    }
-    static void RequireNewGenerationRealmReady()
-    {
-        RequireLocalEndpoint(OriginalClientPin.EndpointAddress,new[]{9959,9960});
-        bool ready;
-        string status=OriginalRealmStatus("private",out ready);
-        Require(ready,"All configured Albetros Login and Game listeners must be reachable before Play. "+status);
     }
 #endif
     static ProcessStartInfo OriginalStartInfo(string executable)

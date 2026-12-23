@@ -4,6 +4,8 @@ using System.Collections.Generic;
 using System.IO;
 using System.Net;
 using System.Net.Sockets;
+using System.Threading.Tasks;
+using System.Windows.Forms;
 
 internal static partial class Launcher
 {
@@ -106,7 +108,7 @@ internal static partial class Launcher
         if(NewGenerationPrivateAddress().ToString()=="169.254.68.168")
         {
             Require((login==9959||login==9960)&&game==5816,
-                "The Albetros profile requires Login 9959/9960 and Game 5816.");
+                "The server uses the ports 9959, 9960 and 5816.");
             return new[]{9959,9960,5816};
         }
         Require(login>0&&login<=65535&&game>0&&game<=65535&&login!=game,
@@ -114,15 +116,94 @@ internal static partial class Launcher
         return new[]{login,game};
     }
 
-    // Server.dat is pinned and names one public address. The client may start only
-    // while that address belongs to this PC. The launcher does not contact it before
-    // that is known, and Play does not start the client against a stranger's server.
-    static void RequireLocalEndpoint(string configured,int[] ports)
+    // Null when both servers answer, otherwise the reason. It does not matter on which PC they run (docs/DECISION.md, 2026-12-23).
+    // Server.dat is pinned and names one public address, which belongs to a stranger where the owner's server is not reached. So the
+    // game server is asked first, at the private address that Login gives to the client; without its answer the launcher does not
+    // contact the public address, and Play does not start the client against it.
+    static string AskServers(string login,int[] loginPorts,string game,int gamePort)
     {
-        Require(PrivateEndpoint.IsAddressOfThisPc(configured),"The client's login address "+configured+
-            " is not set up on this PC. Press Stop Server, then Start Server and answer Yes.");
-        foreach(int port in ports)
-            Require(OriginalPortReachable(configured,port),"The local login server does not answer on "+configured+":"+port+". Play is unavailable.");
+        if(!OriginalPortReachable(game,gamePort))
+            return "The game server does not answer. It is closed, or this PC cannot reach it.";
+        foreach(int port in loginPorts)
+            if(!OriginalPortReachable(login,port)) return "The game server runs, but the login server does not answer at "+login+":"+port+".";
+        return null;
+    }
+    static string ServerRefusal()
+    {
+        NewGenerationPorts();
+        return AskServers(OriginalClientPin.EndpointAddress,new[]{9959,9960},NewGenerationPrivateAddress().ToString(),OriginalClientPin.GamePort);
+    }
+    static void RequireNewGenerationRealmReady()
+    {
+        string refusal=ServerRefusal();
+        Require(refusal==null,refusal);
+    }
+
+    static volatile bool WaitingForServer; // the files are right, only the server did not answer yet
+
+    // Play follows the game and the server by itself.
+    static void InstallPlayControls(Form form,Label status,Button verify,Button play,Action check)
+    {
+        string program=Application.ExecutablePath;
+        DateTime built=File.GetLastWriteTimeUtc(program);
+        bool asking=false;
+        int seconds=0;
+#if OWNER_TEST_BUILD
+        // Only for the owner's tests with two players (docs/DECISION.md); the launcher for the players does not hold it.
+        form.ClientSize=new System.Drawing.Size(600,540);
+        var second=new Button{Text="Play second game",Location=new System.Drawing.Point(24,488),Size=new System.Drawing.Size(160,32),Enabled=false};
+        form.Controls.Add(second);
+        bool starting=false;
+        second.Click+=async delegate{
+            if(starting)return;
+            starting=true;second.Enabled=false;status.Text="Starting the second game...";
+            try{await Task.Run(()=>StartSecondClient());if(!form.IsDisposed)status.Text="The second game is starting. Log in there with another account.";}
+            catch(Exception error){
+                if(!form.IsDisposed)status.Text=error.Message;
+                try{Log("SECOND_CLIENT_FAIL "+error.GetType().Name);}catch{}
+            }
+            finally{starting=false;}
+        };
+#endif
+        var timer=new Timer{Interval=1000};
+        timer.Tick+=async delegate{
+            if(File.GetLastWriteTimeUtc(program)!=built){
+                // This window belongs to the version before.
+                play.Enabled=false;
+                status.Text=File.Exists(program)?"A new version is ready. Close this window and open the launcher again.":
+                    "A new version is being made. Wait a minute, then close this window and open the launcher again.";
+                return;
+            }
+            if(!form.Enabled)return;
+            bool running;
+            try{using(var client=TrackedClient(Path.Combine(Root,"client-process.txt")))running=client!=null;}
+            catch(Exception){return;/* the record is being written; look again in a second */}
+            if(running)ClientStarted=true;
+#if OWNER_TEST_BUILD
+            try{second.Enabled=running&&!starting&&!SecondClientRunning();}catch(Exception){second.Enabled=false;}
+#endif
+            if(running||!verify.Enabled)return;
+            if(ClientStarted){
+                // The game was closed: Play comes back by itself.
+                ClientStarted=false;
+                if(!play.Enabled)check();
+                return;
+            }
+            // Asked every ten seconds, and only while Play waits for the server.
+            if(!WaitingForServer||asking||++seconds<10)return;
+            seconds=0;asking=true;
+            try{
+                string refusal=await Task.Run(()=>ServerRefusal());
+                // Not when a new check of the files began meanwhile.
+                if(form.IsDisposed||!WaitingForServer||!verify.Enabled)return;
+                if(refusal==null){WaitingForServer=false;status.Text="Files verified.\nReady to play.";play.Enabled=true;}
+                else status.Text="Files verified.\n"+refusal;
+            }
+            catch(Exception error){try{Log("SERVER_STATUS "+error.GetType().Name);}catch{}}
+            finally{asking=false;}
+        };
+        form.Disposed+=delegate{timer.Dispose();};
+        timer.Start();
     }
 
     static void VerifyNewGenerationEndpoint(string root,Dictionary<string,string> manifest)

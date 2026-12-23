@@ -197,9 +197,6 @@ internal static partial class Launcher {
         throw new InvalidOperationException("Fixture package: game launch disabled.");
 #else
         Require(display=="windowed"||display=="maximized","Invalid display mode.");
-#if INTEGRATED_ALBETROS && ORIGINAL_NEW_GENERATION && !ORIGINAL_FIXTURE_ONLY
-        Program.RequireIntegratedReady();
-#endif
         CheckNotRunning();
         string runtime;string version=Verify(out runtime);
  #if ORIGINAL_CLIENT_BASELINE
@@ -246,8 +243,13 @@ internal static partial class Launcher {
 #if ORIGINAL_NEW_GENERATION_PORTABLE
             NewGenerationInstallation.VerifyStateDirectory(Root);
 #endif
-            using(var guard=new FileStream(Path.Combine(Root,"launcher.lock"),FileMode.OpenOrCreate,FileAccess.ReadWrite,FileShare.None)){
-            if(args.Length==1&&args[0]=="--cp03-start-stop")return Program.Cp03Smoke();
+            FileStream guard;
+            try{guard=new FileStream(Path.Combine(Root,"launcher.lock"),FileMode.OpenOrCreate,FileAccess.ReadWrite,FileShare.None);}
+            catch(IOException){
+                if(args.Length==0)MessageBox.Show("The launcher is already open.","Classic Evolution Launcher",MessageBoxButtons.OK,MessageBoxIcon.Information);
+                return 1;
+            }
+            using(guard){
 #if ORIGINAL_CLIENT_BASELINE
             if(args.Length==2&&args[0]=="--realm-status")return OriginalRealmCommand(args[1]);
 #endif
@@ -266,9 +268,16 @@ internal static partial class Launcher {
             Require(args.Length==0,"Unsupported arguments.");
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
-            using(var form=new Form{Text="Classic Evolution | Launcher Preview",ClientSize=new Size(490,300),FormBorderStyle=FormBorderStyle.FixedDialog,MaximizeBox=false,StartPosition=FormStartPosition.CenterScreen}){
+            using(var form=CreateWindow())Application.Run(form);
+            return 0;
+            }
+        }catch(Exception ex){try{Log("FAIL "+ex.GetType().Name+" "+ex.Message);}catch{}return 1;}
+    }
+    // The window, not shown yet.
+    static Form CreateWindow(){
+                var form=new Form{Text="Classic Evolution | Launcher Preview",ClientSize=new Size(490,300),FormBorderStyle=FormBorderStyle.FixedDialog,MaximizeBox=false,StartPosition=FormStartPosition.CenterScreen};
                 var heading=new Label{Text="CONQUER CLASSIC EVOLUTION",Font=new Font("Segoe UI",15,FontStyle.Bold),AutoSize=true,Location=new Point(22,22)};
-                var note=new Label{Text="Private GMTest client • Local server only",AutoSize=true,Location=new Point(24,58)};
+                var note=new Label{Text="Local client",AutoSize=true,Location=new Point(24,58)};
                 var status=new Label{Text="Checking installed files...",AutoSize=false,Size=new Size(440,62),Location=new Point(24,86)};
                 var progress=new ProgressBar{Location=new Point(24,145),Size=new Size(440,16)};
                 Progress=delegate(string message,int percent){if(form.IsDisposed)return;if(form.InvokeRequired){try{form.BeginInvoke(new Action(delegate{Progress(message,percent);}));}catch(InvalidOperationException){/* window just closed */}return;}status.Text=message;progress.Value=Math.Max(0,Math.Min(100,percent));status.Refresh();progress.Refresh();};
@@ -286,15 +295,15 @@ internal static partial class Launcher {
                 // One check at a time: an older result must never switch Play on.
                 bool checking=false;
                 string lastStart="";
-                Action check=async delegate{if(checking)return;checking=true;verify.Enabled=false;try{play.Enabled=false;status.Text="Checking the client files...";string version=await System.Threading.Tasks.Task.Run(()=>ApplyPatch());if(form.IsDisposed)return;
-#if INTEGRATED_ALBETROS && ORIGINAL_NEW_GENERATION && !ORIGINAL_FIXTURE_ONLY
-                    if(!Program.IntegratedReady()){status.Text="Client files verified.\nPress Start Server, then Play.";return;}
-#endif
+                Action check=async delegate{if(checking)return;checking=true;verify.Enabled=false;
 #if ORIGINAL_NEW_GENERATION && !ORIGINAL_FIXTURE_ONLY
-                    RequireNewGenerationRealmReady();
+                    WaitingForServer=false;
 #endif
-#if INTEGRATED_ALBETROS && ORIGINAL_NEW_GENERATION && !ORIGINAL_FIXTURE_ONLY
-                    Program.RequireIntegratedReady();
+                    try{play.Enabled=false;status.Text="Checking the client files...";string version=await System.Threading.Tasks.Task.Run(()=>ApplyPatch());if(form.IsDisposed)return;
+#if ORIGINAL_NEW_GENERATION && !ORIGINAL_FIXTURE_ONLY
+                    string refusal=await System.Threading.Tasks.Task.Run(()=>ServerRefusal());
+                    if(form.IsDisposed)return;
+                    if(refusal!=null){status.Text="Files verified.\n"+refusal+lastStart;WaitingForServer=true;return;}
 #endif
                     status.Text="Version "+version+" | Files verified.\nReady to play."+lastStart;play.Enabled=true;
 #if ORIGINAL_FIXTURE_ONLY
@@ -308,12 +317,7 @@ internal static partial class Launcher {
                     try{
                         using(var p=await System.Threading.Tasks.Task.Run(()=>StartClient(mode))){}
                         if(form.IsDisposed)return;
-#if INTEGRATED_ALBETROS && ORIGINAL_NEW_GENERATION && !ORIGINAL_FIXTURE_ONLY
-                        status.Text="The game is running. Play comes back when you close it.";
-                        verify.Enabled=true;
-#else
-                        if(!keepOpen)form.Close();else{status.Text="Client started. Close it before verifying or playing again.";verify.Enabled=true;}
-#endif
+                        if(!keepOpen)form.Close();else{status.Text="The game is running. Play comes back when you close it.";verify.Enabled=true;}
                     }catch(Exception ex){
                         try{Log("STARTUP FAIL "+ex.GetType().Name);}catch{}
                         // The reason stays visible beside the result of the new check.
@@ -323,8 +327,8 @@ internal static partial class Launcher {
                 };
 #if ORIGINAL_CLIENT_BASELINE
 #if ORIGINAL_NEW_GENERATION
-                form.Text="Classic Evolution | New Generation 5987";
-                note.Text="New Generation 5987 | Private Albetros profile";
+                form.Text="Classic Evolution Launcher";
+                note.Text="Game version 5987";
 #else
                 form.Text="Classic Evolution | Original Client Baseline";
                 note.Text="Original client | Verified local installation";
@@ -373,35 +377,44 @@ internal static partial class Launcher {
                     }catch(Exception ex){if(!form.IsDisposed){status.Text=ex.Message;if(!play.Enabled)check();}}
                     finally{if(!form.IsDisposed)closeClient.Enabled=true;}
                 };
-                var realm=new ComboBox{DropDownStyle=ComboBoxStyle.DropDownList,Location=new Point(24,293),Width=180};
-                realm.Items.AddRange(new object[]{"Local server","Private test server"});realm.SelectedIndex=prefs.Realm=="private"?1:0;
-                var refresh=new Button{Text="Check server status",Location=new Point(215,291),Size=new Size(160,27)};
-                var result=new Label{Text="Check TCP reachability (does not change game endpoint).",Location=new Point(24,325),Size=new Size(552,48)};
-                refresh.Click+=delegate{refresh.Enabled=false;try{bool ready;result.Text=OriginalRealmStatus(realm.SelectedIndex==0?"local":"private",out ready);Log("REALM_STATUS "+result.Text.Replace("\n"," "));}catch(Exception ex){result.Text=ex.Message;}finally{refresh.Enabled=true;}};
+                var refresh=new Button{Text="Check server status",Location=new Point(24,291),Size=new Size(160,27)};
+                var result=new Label{Text="Shows whether the server answers.",Location=new Point(24,325),Size=new Size(552,48)};
+                refresh.Click+=async delegate{
+                    refresh.Enabled=false;result.Text="Asking the server...";
+                    try{
+#if ORIGINAL_NEW_GENERATION
+                        string answer=await System.Threading.Tasks.Task.Run(()=>ServerRefusal())??"The server is running.";
+#else
+                        string answer=await System.Threading.Tasks.Task.Run(()=>{bool ready;return OriginalRealmStatus("local",out ready);});
+#endif
+                        if(form.IsDisposed)return;
+                        result.Text=answer;Log("REALM_STATUS "+answer.Replace("\n"," "));
+                    }catch(Exception ex){if(!form.IsDisposed)result.Text=ex.Message;}
+                    finally{if(!form.IsDisposed)refresh.Enabled=true;}
+                };
                 var autoStatus=new CheckBox{Text="Check server status on startup",AutoSize=true,Location=new Point(24,376),Checked=prefs.AutoStatus};
-                var settingsStatus=new Label{Text=recovered?"Invalid preferences; safe defaults loaded.":"Preferences saved locally; diagnostic realm only.",Location=new Point(24,405),Size=new Size(552,25)};
+                var settingsStatus=new Label{Text=recovered?"The saved settings could not be read. The normal ones are used.":"These settings are saved on this PC.",Location=new Point(24,405),Size=new Size(552,25)};
                 bool restoring=false;
                 Action savePrefs=delegate{
                     if(restoring)return;
                     try{
-                        var next=new OriginalPreferences{KeepOpen=keep.Checked,Realm=realm.SelectedIndex==1?"private":"local",AutoStatus=autoStatus.Checked};
+                        var next=new OriginalPreferences{KeepOpen=keep.Checked,Realm=prefs.Realm,AutoStatus=autoStatus.Checked};
                         SaveOriginalPreferences(next);
                         prefs=next;keepOpen=next.KeepOpen;
                         settingsStatus.Text="Preferences saved.";
                     }catch(Exception ex){
                         restoring=true;
-                        try{keep.Checked=prefs.KeepOpen;realm.SelectedIndex=prefs.Realm=="private"?1:0;autoStatus.Checked=prefs.AutoStatus;keepOpen=prefs.KeepOpen;}
+                        try{keep.Checked=prefs.KeepOpen;autoStatus.Checked=prefs.AutoStatus;keepOpen=prefs.KeepOpen;}
                         finally{restoring=false;}
                         settingsStatus.Text="Preferences not saved: "+ex.GetType().Name;
                     }
                 };
                 keep.CheckedChanged+=delegate{savePrefs();};
-                realm.SelectedIndexChanged+=delegate{savePrefs();result.Text="Check TCP reachability (does not change game endpoint).";};
                 autoStatus.CheckedChanged+=delegate{savePrefs();};
                 var reset=new Button{Text="Reset preferences",Location=new Point(366,442),Size=new Size(160,32)};
                 reset.Click+=delegate{
                     restoring=true;
-                    try{keep.Checked=false;realm.SelectedIndex=0;autoStatus.Checked=false;}
+                    try{keep.Checked=true;autoStatus.Checked=false;}
                     finally{restoring=false;}
                     savePrefs();
                 };
@@ -410,7 +423,7 @@ internal static partial class Launcher {
                 var log=new Button{Text="Open launcher log",Location=new Point(195,442),Size=new Size(160,32)};
                 folder.Click+=delegate{try{OpenOriginalLocation(false);}catch(Exception ex){status.Text=ex.Message;}};
                 log.Click+=delegate{try{OpenOriginalLocation(true);}catch(Exception ex){status.Text=ex.Message;}};
-                form.Controls.AddRange(new Control[]{keep,closeClient,realm,refresh,result,autoStatus,settingsStatus,reset,folder,log});
+                form.Controls.AddRange(new Control[]{keep,closeClient,refresh,result,autoStatus,settingsStatus,reset,folder,log});
 #elif LOCAL_ALBETROS_EVALUATION
                 form.Text="Classic Evolution | Albetros Local Evaluation";
                 note.Text="Existing 5517 evaluation client | Local Albetros";
@@ -418,12 +431,10 @@ internal static partial class Launcher {
                 displayBox.Enabled=false;
 #endif
                 form.Controls.AddRange(new Control[]{heading,note,status,progress,displayLabel,displayBox,verify,play});
-#if INTEGRATED_ALBETROS && ORIGINAL_NEW_GENERATION && !ORIGINAL_FIXTURE_ONLY
-                InstallIntegratedServerControls(form,status,verify,play,check);
+#if ORIGINAL_NEW_GENERATION && !ORIGINAL_FIXTURE_ONLY
+                InstallPlayControls(form,status,verify,play,check);
 #endif
-                form.Shown+=delegate{check();};Application.Run(form);return 0;
-            }
-            }
-        }catch(Exception ex){try{Log("FAIL "+ex.GetType().Name+" "+ex.Message);}catch{}return 1;}
+                form.Shown+=delegate{check();};
+                return form;
     }
 }

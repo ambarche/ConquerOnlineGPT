@@ -1164,5 +1164,19 @@ Check 'S1 without a running server only Start can be pressed' ($on1 -contains 'S
 $state1 = $program1.GetMethod('ServerState', $all); $reason1 = $program1.GetMethod('FailureReason', $all)
 Check 'S1 Login and Game are shown as stopped' ($state1.Invoke($null, [object[]]@('Game')) -eq 'stopped' -and $state1.Invoke($null, [object[]]@('Login')) -eq 'stopped')
 Check 'S1 the reason of a failed start never shows the password' ($reason1.Invoke($null, [object[]]@((New-Object InvalidOperationException 'no abc123 here').PSObject.BaseObject, 'abc123', $false)) -eq 'no [redacted] here')
+# S2: the launcher for the players. The window is made but not shown; no game is started and no server is asked.
+function Read-Launcher([string]$name) {
+    $dll = [Reflection.Assembly]::LoadFrom((Join-Path $PSScriptRoot "..\build\ClassicEvolution.Launcher\$name" | Resolve-Path).Path)
+    $form = $dll.GetType('Launcher', $true).GetMethod('CreateWindow', $all).Invoke($null, @())
+    try { $buttons = @($form.Controls | Where-Object { $_ -is [Windows.Forms.Button] }); $names = @($buttons | ForEach-Object { $_.Text }); $play = @($buttons | Where-Object { $_.Text -like 'Play*' -and $_.Enabled }).Count } finally { $form.Dispose() }
+    [pscustomobject]@{ Dll = $dll; Buttons = ($names | Sort-Object) -join ','; PlayOn = $play }
+}
+$player2 = Read-Launcher 'ClassicEvolution.Launcher.exe'; $test2 = Read-Launcher 'ClassicEvolution.Launcher.Test.exe'
+$buttons2 = 'Check server status,Close client,Open client folder,Open launcher log,Play,Reset preferences,Verify files'
+Check 'S2 the launcher has Play and no button for the server' ($player2.Buttons -eq $buttons2 -and $test2.Buttons -eq $buttons2.Replace('Play,', 'Play,Play second game,'))
+Check 'S2 Play is off until the files are checked and the server answers' ($player2.PlayOn -eq 0 -and $test2.PlayOn -eq 0)
+Check 'S2 the launcher holds no type of the server program and no database library' (@('Program', 'ServerWindow', 'PrivateEndpoint' | Where-Object { $player2.Dll.GetType($_) -or $test2.Dll.GetType($_) }).Count -eq 0 -and
+    @($player2.Dll.GetReferencedAssemblies() + $test2.Dll.GetReferencedAssemblies() | Where-Object { $_.Name -notin 'mscorlib', 'System', 'System.Core', 'System.Drawing', 'System.Windows.Forms' }).Count -eq 0)
+Check 'S2 the launcher knows only the hash of the client list, not of the server files' ((@($player2.Dll.GetType('RuntimePins', $true).GetFields($all) | ForEach-Object { $_.Name }) -join ',') -eq 'ApprovedClientManifest')
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

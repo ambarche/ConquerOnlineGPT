@@ -12,7 +12,7 @@ using System.Windows.Forms;
 
 // Compile with the reviewed FinalLauncherIntegrationQualification-20261206
 // Program.Native5987.cs, BoundPort.cs and PrivateEndpoint.cs (not the older
-// LocalStartup owner). The launcher entry point is Launcher. No runtime pins
+// LocalStartup owner). Only in the server program; its entry point is ServerWindow. No runtime pins
 // are replaced here. This source is not a runtime authorization.
 partial class Program
 {
@@ -40,11 +40,6 @@ partial class Program
         var server=role=="Game"?pair.Game:pair.Login;
         if(server.HasExited) return "stopped by itself, see the log";
         return (role=="Game"?OwnedPorts(server,5816):OwnedPorts(server,9959,9960))?"running":"does not answer";
-    }
-
-    internal static void RequireIntegratedReady()
-    {
-        if(!IntegratedReady()) throw new InvalidOperationException("Start the owned Albetros server pair before Play.");
     }
 
     internal static void StartServerPair(string password, string realm, string challenge)
@@ -80,7 +75,7 @@ partial class Program
     internal static void GiveClientAddress(string address)
     {
         string script=System.IO.Path.Combine(Runtime,"Client-Address.ps1");
-        // This launcher is 32-bit; Sysnative is the 64-bit system folder.
+        // This program is 32-bit; Sysnative is the 64-bit system folder.
         string windows=Environment.GetFolderPath(Environment.SpecialFolder.Windows);
         string system=System.IO.Path.Combine(windows,System.IO.Directory.Exists(System.IO.Path.Combine(windows,"Sysnative"))?"Sysnative":"System32");
         var info=new ProcessStartInfo(System.IO.Path.Combine(system,@"WindowsPowerShell\v1.0\powershell.exe"),
@@ -126,135 +121,7 @@ partial class Program
     }
 }
 
-#if !SERVER_PROGRAM
-internal static partial class Launcher
-{
-    // All lifecycle operations are serialized by the GUI. During a worker
-    // operation the UI and timer never access the mutable process collection.
-    static void InstallIntegratedServerControls(Form form, Label status, Button verify,
-                                                 Button play, Action check)
-    {
-        form.ClientSize=new Size(600,558);
-        var start=new Button { Text="Start Server", Location=new Point(24,501), Size=new Size(160,34) };
-        var stop=new Button { Text="Stop Server", Location=new Point(195,501), Size=new Size(160,34), Enabled=false };
-        var second=new Button { Text="Play second game", Location=new Point(366,501), Size=new Size(160,34), Enabled=false };
-        form.Controls.AddRange(new Control[]{start,stop,second});
-        bool busy=false, storedPasswordRefused=false;
-        string program=Application.ExecutablePath;
-        DateTime built=System.IO.File.GetLastWriteTimeUtc(program);
-        Func<bool> renewed=()=>System.IO.File.GetLastWriteTimeUtc(program)!=built;
-        Action refreshControls=delegate
-        {
-            if(busy) return;
-            start.Enabled=!Program.HasIntegratedChildren && !renewed();
-            stop.Enabled=Program.HasIntegratedChildren;
-            if(!Program.IntegratedReady()) play.Enabled=false;
-        };
-        var timer=new System.Windows.Forms.Timer { Interval=1000 };
-        timer.Tick+=delegate
-        {
-            refreshControls();
-            if(!busy && !Program.HasIntegratedChildren && renewed())
-            {
-                // This window belongs to the version before: its servers are no longer the ones in the folder.
-                start.Enabled=false; play.Enabled=false;
-                status.Text=System.IO.File.Exists(program)?
-                    "A new version is ready. Close this window and open the launcher again.":
-                    "A new version is being built. Wait a minute, then close this window and open the launcher again.";
-                return;
-            }
-            if(busy || !form.Enabled) return;
-            bool running;
-            try { using(var client=TrackedClient(System.IO.Path.Combine(Root,"client-process.txt"))) running=client!=null; }
-            catch(Exception) { return; /* the record is being written; look again in a second */ }
-            if(running) ClientStarted=true;
-            try { second.Enabled=running && Program.IntegratedReady() && !SecondClientRunning(); } catch(Exception) { second.Enabled=false; }
-            if(running) return;
-            if(ClientStarted && verify.Enabled)
-            {
-                // The owner closed the game: Play comes back by itself.
-                ClientStarted=false;
-                if(!play.Enabled) check();
-            }
-        };
-        form.FormClosed+=delegate { timer.Stop(); timer.Dispose(); };
-        form.FormClosing+=delegate(object sender,FormClosingEventArgs e)
-        {
-            if(busy||Program.HasIntegratedChildren)
-            {
-                e.Cancel=true;
-                status.Text="Stop the owned servers before closing the launcher.";
-            }
-        };
-        start.Click+=async delegate
-        {
-            if(busy||Program.HasIntegratedChildren||renewed()) return;
-            string password,realm,challenge;
-            if(!Program.ReadSettings(form,storedPasswordRefused,out password,out realm,out challenge)) return;
-            string address=OriginalClientPin.EndpointAddress;
-            bool giveAddress=Program.AskForClientAddress(form,address);
-            busy=true; form.Enabled=false; play.Enabled=false;
-            status.Text="Checking the private realm and starting servers...";
-            try
-            {
-                // First, because Login has to listen on it.
-                if(giveAddress) await Task.Run(()=>Program.GiveClientAddress(address));
-                await Task.Run(()=>Program.StartServerPair(password,realm,challenge));
-                status.Text="Owned server listeners ready. Verifying client...";
-                check();
-            }
-            catch(Exception error)
-            {
-                play.Enabled=false;
-                string reason=Program.FailureReason(error,password,out storedPasswordRefused);
-                status.Text="Server start failed: "+reason;
-                try { Log("INTEGRATED_START_FAIL "+reason); } catch { }
-            }
-            finally
-            {
-                password=null;
-                busy=false; form.Enabled=true; refreshControls();
-            }
-        };
-        second.Click+=async delegate
-        {
-            if(busy) return;
-            busy=true; second.Enabled=false; status.Text="Starting the second game...";
-            try { await Task.Run(()=>StartSecondClient()); if(!form.IsDisposed) status.Text="The second game is starting. Log in there with another account."; }
-            catch(Exception error)
-            {
-                if(!form.IsDisposed) status.Text=error.Message;
-                try { Log("SECOND_CLIENT_FAIL "+error.GetType().Name); } catch { }
-            }
-            finally { busy=false; if(!form.IsDisposed) refreshControls(); }
-        };
-        stop.Click+=async delegate
-        {
-            if(busy||!Program.HasIntegratedChildren) return;
-            busy=true; form.Enabled=false; play.Enabled=false;
-            status.Text="Waiting for confirmed Game save and shutdown...";
-            try
-            {
-                bool saved=await Task.Run(()=>Program.StopServerPair());
-                status.Text=saved?"Servers stopped; Game save confirmed.":"Save or stop not confirmed. Inspect local server log.";
-            }
-            catch(Exception error)
-            {
-                status.Text="Stop failed ("+error.GetType().Name+"). Retry only after inspecting local log.";
-                try { Log("INTEGRATED_STOP_FAIL "+error.GetType().Name); } catch { }
-            }
-            finally
-            {
-                busy=false; form.Enabled=true; refreshControls();
-            }
-        };
-        timer.Start();
-        refreshControls();
-    }
-}
-#endif
-
-// What both windows ask and say around a start.
+// What the server window asks and says around a start.
 partial class Program
 {
     // The stored password, or the question for it when there is none or MySQL refused it.

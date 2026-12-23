@@ -5,7 +5,8 @@ $ErrorActionPreference='Stop'
 $root='D:\CQ GPT\ConquerOnlineGPT-CP03'
 $build=Join-Path $root 'build\ClassicEvolution.Native'
 $stage='D:\CQ GPT\ClientCandidates\5987-PEQualifiedStage-20261218\Client'
-$exe=Join-Path $build 'ClassicEvolution.IntegratedLauncher.exe'
+$players=Join-Path $root 'build\ClassicEvolution.Launcher'
+$exe=Join-Path $players 'ClassicEvolution.Launcher.exe'
 $hostName=[Security.Principal.WindowsIdentity]::GetCurrent().Name
 if($hostName.EndsWith('\WDAGUtilityAccount',[StringComparison]::OrdinalIgnoreCase)){
   throw 'This negative test must run on the HOST, not Sandbox'
@@ -36,17 +37,17 @@ Case 'owner_files_other_verdict_rejected' (-not (OwnerAllowed $conquerFile 'Conq
 Case 'owner_files_other_name_rejected' (-not (OwnerAllowed $assistFile 'Net.dll' $noSignature) -and -not (OwnerAllowed $assistFile 'Conquer.exe' $badDigest) -and -not (OwnerAllowed $conquerFile 'Assist.dll' $noSignature))
 Case 'owner_files_pass_the_real_check' (-not (WindowsRefuses $conquerFile 'Conquer.exe') -and -not (WindowsRefuses $assistFile 'Assist.dll'))
 Case 'owner_files_elsewhere_refused' (@('Net.dll','sub\Assist.dll','Conquer.exe'|Where-Object {-not (WindowsRefuses $assistFile $_)}).Count -eq 0 -and @('Net.dll','sub\Conquer.exe','Assist.dll'|Where-Object {-not (WindowsRefuses $conquerFile $_)}).Count -eq 0)
-$built=@([IO.File]::ReadAllLines((Join-Path $build 'original-client-manifest.txt'))|Where-Object {$_ -match '(^79065DABFE9160D3)|(\|(.*\\)?Conquer\.exe$)'})
+$built=@([IO.File]::ReadAllLines((Join-Path $players 'original-client-manifest.txt'))|Where-Object {$_ -match '(^79065DABFE9160D3)|(\|(.*\\)?Conquer\.exe$)'})
 Case 'manifest_names_the_owner_Conquer_once' ($built.Count -eq 1 -and $built[0] -ceq '2108607E86735C49F5FEA050F045A2373C9F9038762AC8499DA4702F98978916|Conquer.exe')
 # The places of the windows belong to the same patch as Conquer.exe; without [0-634] Forging opens with size 0.
 $gui=@('GUI.ini','GUI800X600.ini'|Where-Object {
    $file=Join-Path $stage "ini\$_"; $line=(Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash+"|ini\$_"
-   @(Select-String -LiteralPath (Join-Path $build 'original-client-manifest.txt') -SimpleMatch $line).Count -eq 1 -and
+   @(Select-String -LiteralPath (Join-Path $players 'original-client-manifest.txt') -SimpleMatch $line).Count -eq 1 -and
    @(Select-String -LiteralPath $file -Pattern '^\[(0-634|634-5179|335-2280)\]').Count -eq 3 })
 Case 'forging_window_has_a_place' ($gui.Count -eq 2)
 $pages=@('OperateWeb.ini','Common.ini','Compatible.ini','Cn_Res.ini','flashLogin.ini'|Where-Object {
    $file=Join-Path $stage "ini\$_"; $line=(Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash+"|ini\$_"
-   @(Select-String -LiteralPath (Join-Path $build 'original-client-manifest.txt') -SimpleMatch $line).Count -eq 1 -and -not (Select-String -LiteralPath $file -SimpleMatch 'newgenerationco.com') })
+   @(Select-String -LiteralPath (Join-Path $players 'original-client-manifest.txt') -SimpleMatch $line).Count -eq 1 -and -not (Select-String -LiteralPath $file -SimpleMatch 'newgenerationco.com') })
 Case 'no_page_of_a_stranger' ($pages.Count -eq 5)
 Case 'NdSafeDll_official6090' (Allowed $expired (Join-Path $stage 'NdSafeDll.dll') 'NdSafeDll.dll')
 $patch5986=@('Chat.dll','GameData.dll','RoleView.dll')
@@ -61,13 +62,13 @@ try {
     Case 'patch5986_modified_rejected' (@($patch5986|Where-Object {Allowed $expired $fake $_}).Count -eq 0)
     Case 'owner_files_modified_rejected' (-not (OwnerAllowed $fake 'Assist.dll' $noSignature) -and -not (OwnerAllowed $fake 'Conquer.exe' $badDigest) -and (WindowsRefuses $fake 'Assist.dll') -and (WindowsRefuses $fake 'Conquer.exe'))
 } finally { if(Test-Path $fake){Remove-Item -LiteralPath $fake -Force} }
-# Start contract: same argument as the old launcher, pinned Server.dat, and no contact with an address that is not on this PC.
+# Start contract: same argument as the old launcher, pinned Server.dat, any PC as server, and no contact with the public login
+# address before the game server answers. A listener takes the place of the game server.
 $pin=$assembly.GetType('OriginalClientPin',$true); $anyStatic=$flags -bor [Reflection.BindingFlags]::Public
 function Pin([string]$name) { return $pin.GetField($name,$anyStatic).GetRawConstantValue() }
-$local=$kind.GetMethod('RequireLocalEndpoint',$flags)
-function Refusal([string]$address,[int[]]$ports) {
-   try { [void]$local.Invoke($null,[object[]]@($address,$ports)); return '' } catch { return $_.Exception.GetBaseException().Message }
-}
+$ask=$kind.GetMethod('AskServers',$flags)
+$gameServer=New-Object Net.Sockets.TcpListener ([Net.IPAddress]::Loopback),0; $gameServer.Start(); $gamePort=$gameServer.LocalEndpoint.Port
+function Refusal([string]$address,[int[]]$ports) { return [string]$ask.Invoke($null,[object[]]@($address,$ports,'127.0.0.1',$gamePort)) }
 Case 'start_arguments' ((Pin 'Arguments') -ceq 'blacknull' -and (Pin 'EndpointConfiguration') -ceq 'Server.dat' -and (Pin 'EndpointAddress') -ceq '184.175.115.24')
 $files=New-Object 'System.Collections.Generic.Dictionary[string,string]' ([StringComparer]::OrdinalIgnoreCase)
 $files.Add('Server.dat',(Get-FileHash (Join-Path $stage 'Server.dat') -Algorithm SHA256).Hash)
@@ -79,11 +80,13 @@ $listener.Start(); $port=$listener.LocalEndpoint.Port
 Case 'local_login_accepted' ((Refusal '127.0.0.1' @($port)) -eq '')
 $listener.Stop()
 Case 'closed_login_port_rejected' ((Refusal '127.0.0.1' @($port)) -like '*does not answer*')
-$timer=[Diagnostics.Stopwatch]::StartNew()
-Case 'foreign_address_rejected' ((Refusal '203.0.113.7' @(9959,9960)) -like '*is not set up on this PC*' -and $timer.ElapsedMilliseconds -lt 1000)
 $login=[Reflection.Assembly]::LoadFrom((Join-Path $build 'Albetros.Login.exe')).GetType('Albetros.Login.LoginServer',$true)
 $second=[Activator]::CreateInstance($login,[object[]]@($port,'127.0.0.2'))
 Case 'login_listens_on_second_address' ((Refusal '127.0.0.2' @($port)) -eq '' -and (Refusal '127.0.0.1' @($port)) -like '*does not answer*')
+$gameServer.Stop(); $stranger=New-Object Net.Sockets.TcpListener ([Net.IPAddress]::Loopback),0; $stranger.Start()
+$alone=Refusal '127.0.0.1' @($stranger.LocalEndpoint.Port); Start-Sleep -Milliseconds 200
+Case 'stranger_is_not_contacted_without_our_game_server' ($alone -like 'The game server does not answer*' -and -not $stranger.Pending())
+$stranger.Stop()
 # The game may change its own settings and logs between two starts, never a program or data file.
 $tree=$kind.GetMethod('CheckOriginalTree',$flags); $game=Join-Path ([IO.Path]::GetTempPath()) ('ce-tree-'+[Guid]::NewGuid().ToString('N'))
 function Put([string]$name,[string]$text) { $file=Join-Path $game $name; [void][IO.Directory]::CreateDirectory((Split-Path $file)); [IO.File]::WriteAllText($file,$text) }
@@ -123,8 +126,10 @@ try {
    $record=[string](Join-Path $game 'client-process.txt'); $tracked=$kind.GetMethod('TrackedClient',$flags); $me=[Diagnostics.Process]::GetCurrentProcess(); $began=$me.StartTime.ToUniversalTime().Ticks
    function Tracked([string[]]$lines) { if($lines){[IO.File]::WriteAllLines($record,$lines)}; $found=$tracked.Invoke($null,[object[]]@(,$record)); if($found){$found.Id}else{0} }
    Case 'closed_client_is_noticed' ((Tracked) -eq 0 -and (Tracked @("$($me.Id)","$began")) -eq $me.Id -and (Tracked @("$($me.Id)","$($began-1)")) -eq 0 -and (Tracked @('4',"$began")) -eq 0 -and (Tracked @('2147483644',"$began")) -eq 0)
-   $again=$kind.GetMethod('StartSecondClient',$flags); $refused=''; try { [void]$again.Invoke($null,@()) } catch { $refused=$_.Exception.GetBaseException().Message }
-   Case 'second_game_only_beside_running_servers' ($refused -like 'Start the owned Albetros server pair*')
+   # Only the owner's test build can start a second game. Without a server it is refused, and with one there is no first game here.
+   $again=[Reflection.Assembly]::LoadFrom((Join-Path $players 'ClassicEvolution.Launcher.Test.exe')).GetType('Launcher',$true).GetMethod('StartSecondClient',$flags)
+   $refused=''; try { [void]$again.Invoke($null,@()) } catch { $refused=$_.Exception.GetBaseException().Message }
+   Case 'second_game_only_beside_running_servers' ($refused -like '*server does not answer*' -and -not $kind.GetMethod('StartSecondClient',$flags))
 } finally { [IO.Directory]::Delete($game,$true) }
 if($results.Count -ne 33 -or @($results|Where-Object {-not $_.pass}).Count){
    $results|Where-Object {-not $_.pass}|ForEach-Object {'FAIL '+$_.name}

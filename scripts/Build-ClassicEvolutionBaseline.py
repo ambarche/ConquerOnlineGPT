@@ -107,12 +107,15 @@ for x in launcher_sources:
         if 'RuntimePins.SharedConfig' not in dest.read_text(encoding='utf-8-sig'):
             raise RuntimeError('Launcher source not generated from baseline pins')
     launcher_map[str(x)]=dest
-# Two programs (docs/DECISION.md, 2026-12-23). ClassicEvolution.Server.exe is for the owner alone: the shared server files
-# and its own window, no file that knows the game client. The launcher keeps all its files until the program for the players is ready.
-server_shared={'IntegratedAlbetrosLifecycle.cs','BoundPort.cs','PrivateEndpoint.cs','BlockedInstallationPins.cs','Program.Native5987.cs'}
+# Two programs (docs/DECISION.md, 2026-12-23). ClassicEvolution.Server.exe is for the owner alone: the server files and its own
+# window, no file that knows the game client. ClassicEvolution.Launcher.exe is for every player: the client files, none of the server.
+# Every source belongs to one of them; only the pins of the client (its name, version and address) belong to both.
+server_shared={'IntegratedAlbetrosLifecycle.cs','BoundPort.cs','PrivateEndpoint.cs','BlockedInstallationPins.cs','Program.Native5987.cs','Cp03Smoke.cs'}
+player_sources={'Launcher.cs','OriginalBaseline.cs','NewGenerationProfile.cs','NewGenerationInstallation.cs','OriginalRepair.cs','BlockedInstallationPins.cs'}
 server_window=tree/'Launcher'/'ServerWindow.cs'
 if not server_window.is_file():raise RuntimeError('Server window source missing')
-if not server_shared<={x.name for x in launcher_map.values()}:raise RuntimeError('Shared server sources changed')
+if server_shared|player_sources!={x.name for x in launcher_map.values()} or server_shared&player_sources!={'BlockedInstallationPins.cs'}:
+    raise RuntimeError('Sources of the two programs changed')
 print('CHANGED_SINCE_IMPORT='+str(len(changed_since_import))+' '+' '.join(changed_since_import))
 # Verify exactly one materialized version of each source.
 for group in ('Game','Login','Launcher'):
@@ -130,7 +133,11 @@ def rewrite_rsp(text,refs,dest_exe):
     return updated
 game_exe=out/'Albetros.Game.exe'
 login_exe=out/'Albetros.Login.exe'
-launcher_exe=out/'ClassicEvolution.IntegratedLauncher.exe'
+# The launcher has its own folder without any server file. The test build beside it can also start a second game, only for the owner.
+launcher_out=repo/'build'/'ClassicEvolution.Launcher';launcher_out.mkdir(parents=True,exist_ok=True)
+launcher_exe=launcher_out/'ClassicEvolution.Launcher.exe'
+test_launcher_exe=launcher_out/'ClassicEvolution.Launcher.Test.exe'
+old_launcher_exe=out/'ClassicEvolution.IntegratedLauncher.exe' # the combined program before part S2
 server_exe=out/'ClassicEvolution.Server.exe'
 # Windows lets a running program be renamed. So a build works while the owner's launcher or servers are open, and
 # nobody can start an old launcher beside new server files. If the build fails, the old set comes back.
@@ -144,7 +151,7 @@ def put_back(kind,error,trace):
         program.unlink(missing_ok=True);kept.rename(program)
     sys.__excepthook__(kind,error,trace)
 sys.excepthook=put_back
-for program in (launcher_exe,server_exe,game_exe,login_exe,out/'Client-Address.ps1'): # all that changes and is checked by the launcher
+for program in (launcher_exe,test_launcher_exe,old_launcher_exe,server_exe,game_exe,login_exe,out/'Client-Address.ps1'): # all that changes and is checked by a program
     if program.exists():
         kept=replaced/(datetime.datetime.now().strftime('%H%M%S%f-')+program.name)
         program.rename(kept);moved[program]=kept
@@ -213,9 +220,11 @@ for name in configs:
     dest=out/name
     if dest.exists() and sha(dest)!=sha(f):raise RuntimeError('Output config mismatch: '+name)
     if not dest.exists():shutil.copy2(f,dest)
-# Both programs open the database themselves and need the same library versions as the servers.
-for program in (launcher_exe,server_exe):
-    shutil.copy2(out/'Albetros.Game.exe.config',out/(program.name+'.config'))
+# The server program opens the database itself and needs the same library versions as the servers. The launcher only needs Windows' .NET.
+shutil.copy2(out/'Albetros.Game.exe.config',out/(server_exe.name+'.config'))
+for program in (launcher_exe,test_launcher_exe):
+    (launcher_out/(program.name+'.config')).write_text('<?xml version="1.0" encoding="utf-8"?>\n<configuration>\n  <startup>\n'
+        '    <supportedRuntime version="v4.0" sku=".NETFramework,Version=v4.8" />\n  </startup>\n</configuration>\n',encoding='utf-8')
 # Pin the existing owner-verified V10 manifest; never generate a manifest
 # from arbitrary client files because that would approve untrusted content.
 v10_manifest=cp/'Build-v10-BatchVerify-20261218'/'original-client-manifest.txt'
@@ -335,9 +344,9 @@ if gui_lines:raise RuntimeError('Not in the V10 manifest: '+', '.join(gui_lines)
 if removed!=approved_absent:
     raise RuntimeError('Approved staged-delete manifest set changed: '+str(approved_absent-removed))
 derived=b''.join(kept)
-manifest_out=out/'original-client-manifest.txt'
+manifest_out=launcher_out/'original-client-manifest.txt'
 manifest_out.write_bytes(derived)
-locator_out=out/'new-generation-local.txt'
+locator_out=launcher_out/'new-generation-local.txt'
 if locator_out.exists() and sha(locator_out)!=sha(v10_locator):
     raise RuntimeError('Owner V10 locator drift in ONE build folder')
 if not locator_out.exists():shutil.copy2(v10_locator,locator_out)
@@ -358,7 +367,7 @@ file_hashes={
  'SharedConfigXml':sha(out/f'{computer}.cfg.xml'),
  'GameExeConfig':sha(out/'Albetros.Game.exe.config'),
  'LoginExeConfig':sha(out/'Albetros.Login.exe.config')}
-file_hashes['ApprovedClientManifest']=sha(out/'original-client-manifest.txt')
+file_hashes['ApprovedClientManifest']=sha(manifest_out)
 # Start Server asks to run this one with administrator rights, so the launcher checks its hash first.
 shutil.copy2(repo/'scripts'/'Client-Address.ps1',out/'Client-Address.ps1')
 file_hashes['ClientAddressps1']=sha(out/'Client-Address.ps1')
@@ -371,28 +380,30 @@ generated='internal static class RuntimePins {\n'+''.join(
     ' internal const string '+key+'="'+value+'";\n' for key,value in sorted(file_hashes.items()))+'}\n'
 pins=out/'RuntimePins.Generated.cs'
 pins.write_text(generated,encoding='utf-8')
-launch_rsp_new=rewrite_rsp(launcher_rsp,launcher_map,launcher_exe)
-launch_rsp_new+='\n"'+str(pins)+'"\n'
-launch_rsp_new+='/reference:"C:\\Program Files (x86)\\Reference Assemblies\\Microsoft\\Framework\\.NETFramework\\v4.8\\System.Security.dll"\n'
-launch_rsp_file=out/'Launcher.rsp'
-launch_rsp_file.write_text(launch_rsp_new,encoding='utf-8')
-warn_launcher=compile_unit('Launcher',launch_rsp_file)
-if not launcher_exe.is_file():raise RuntimeError('Launcher output absent')
-# The server program: the same options, references and pins, but only its own files.
-server_rsp_new=launch_rsp_new
-for source in launcher_map.values():
-    if source.name in server_shared:continue
-    if server_rsp_new.count('"'+str(source)+'"\n')!=1:raise RuntimeError('Launcher RSP source line changed: '+source.name)
-    server_rsp_new=server_rsp_new.replace('"'+str(source)+'"\n','')
-for old,new in (('/main:Launcher\n','/main:ServerWindow\n'),('/out:"'+str(launcher_exe)+'"','/out:"'+str(server_exe)+'"'),
-                (',INTEGRATED_ALBETROS\n',',INTEGRATED_ALBETROS,SERVER_PROGRAM\n')):
-    if server_rsp_new.count(old)!=1:raise RuntimeError('Launcher RSP option changed: '+old.strip())
-    server_rsp_new=server_rsp_new.replace(old,new)
-server_rsp_new+='"'+str(server_window)+'"\n'
-server_rsp_file=out/'Server.rsp'
-server_rsp_file.write_text(server_rsp_new,encoding='utf-8')
-warn_server=compile_unit('Server',server_rsp_file)
-if not server_exe.is_file():raise RuntimeError('Server program output absent')
+# The launcher gets one pin only, the list of the client files; the others name the server files.
+player_pins=out/'LauncherPins.Generated.cs'
+player_pins.write_text('internal static class RuntimePins {\n internal const string ApprovedClientManifest="'+
+    file_hashes['ApprovedClientManifest']+'";\n}\n',encoding='utf-8')
+def compile_program(unit,exe,names,changes,extra):
+    # The same options for all, but each program only gets its own sources, references and pins.
+    text=rewrite_rsp(launcher_rsp,launcher_map,exe).rstrip('\n')+'\n'
+    for source in launcher_map.values():
+        if source.name in names:continue
+        line='"'+str(source)+'"\n'
+        if text.count(line)!=1:raise RuntimeError('Launcher RSP source line changed: '+source.name)
+        text=text.replace(line,'')
+    for pattern,new in changes:
+        text,n=re.subn(pattern,lambda m:new,text,flags=re.M)
+        if n!=1:raise RuntimeError('Launcher RSP option changed: '+pattern)
+    rsp=out/(unit+'.rsp');rsp.write_text(text+''.join(x+'\n' for x in extra),encoding='utf-8')
+    warnings=compile_unit(unit,rsp)
+    if not exe.is_file():raise RuntimeError(unit+' output absent')
+    return warnings
+no_database=[(r'^/reference:"[^"\n]+\\MySql\.Data\.dll"\n',''),(r'^/reference:"[^"\n]+\\System\.Data\.dll"\n','')]
+warn_launcher=compile_program('Launcher',launcher_exe,player_sources,no_database+[(r',INTEGRATED_ALBETROS$','')],['"'+str(player_pins)+'"'])
+warn_test=compile_program('TestLauncher',test_launcher_exe,player_sources,no_database+[(r',INTEGRATED_ALBETROS$',',OWNER_TEST_BUILD')],['"'+str(player_pins)+'"'])
+warn_server=compile_program('Server',server_exe,server_shared,[(r'^/main:Launcher$','/main:ServerWindow')],['"'+str(pins)+'"','"'+str(server_window)+'"',
+    '/reference:"C:\\Program Files (x86)\\Reference Assemblies\\Microsoft\\Framework\\.NETFramework\\v4.8\\System.Security.dll"'])
 # Last, when nothing else can fail: the client copy gets the two files that the new launcher expects.
 for name,want in patch_gui.items():
     target=staged_client/'ini'/name
@@ -411,14 +422,16 @@ for name,(data,want) in page_files.items():
     new=staged_client.parent/(name+'.new');new.write_bytes(data);os.replace(new,target)
     if sha(target)!=want:raise RuntimeError('Copy failed: '+name)
 print('CLIENT_WINDOWS=PASS GUI.ini of patch 5986, no page of a stranger')
+# What the combined program needed beside the servers; the launcher has its own set in its folder.
+for name in (old_launcher_exe.name+'.config','original-client-manifest.txt','new-generation-local.txt'):(out/name).unlink(missing_ok=True)
 result={
     'unit':'ONE_NATIVE_BASELINE','sourceRoot':str(tree),'buildRoot':str(out),
     'gameSources':len(game_sources),'loginSources':len(login_sources),
-    'launcherSources':len(launcher_sources),'Game':'PASS','Login':'PASS','Launcher':'PASS','Server':'PASS',
-    'warnings':{'Game':warn_game,'Login':warn_login,'Launcher':warn_launcher,'Server':warn_server},
+    'launcherSources':len(player_sources),'Game':'PASS','Login':'PASS','Launcher':'PASS','TestLauncher':'PASS','Server':'PASS',
+    'warnings':{'Game':warn_game,'Login':warn_login,'Launcher':warn_launcher,'TestLauncher':warn_test,'Server':warn_server},
     'serverSources':len(server_shared)+1,'serverSha256':sha(server_exe),
     'gameSha256':sha(game_exe),'loginSha256':sha(login_exe),
-    'launcherSha256':sha(launcher_exe),'pinMatch':True,
+    'launcherSha256':sha(launcher_exe),'testLauncherSha256':sha(test_launcher_exe),'pinMatch':True,
     'ConfigSha256':file_hashes['SharedConfig'],
     'NoActivePromotion':True,'NoClientRun':True,'NoDatabaseMutation':True,
     'LiveLogin':'UNVERIFIED','SourceProvenanceLicense':'UNVERIFIED'
@@ -426,7 +439,7 @@ result={
 (out/'Build.Result.json').write_text(json.dumps(result,indent=2)+'\n',encoding='utf-8')
 manifest_path=repo/'docs'/'inventory'/'cp03-native-cumulative-source-manifest-20261222.json'
 manifest_path.write_text(json.dumps({'sourceRoot':str(tree),'sourceFiles':manifest},indent=2)+'\n',encoding='utf-8')
-print('ONE_TREE=PASS GAME_SOURCE='+str(len(game_sources))+' LOGIN_SOURCE='+str(len(login_sources))+' LAUNCHER_SOURCE='+str(len(launcher_sources)))
+print('ONE_TREE=PASS GAME_SOURCE='+str(len(game_sources))+' LOGIN_SOURCE='+str(len(login_sources))+' LAUNCHER_SOURCE='+str(len(player_sources))+' SERVER_SOURCE='+str(len(server_shared)+1))
 print('ONE_BUILD=PASS GAME='+result['gameSha256'][:14]+' LOGIN='+result['loginSha256'][:14])
 print('LAUNCHER_AUTO_PINS=PASS '+result['launcherSha256'][:14])
 print('WARNINGS Game='+str(warn_game)+' Login='+str(warn_login)+' Launcher='+str(warn_launcher)+' Server='+str(warn_server))

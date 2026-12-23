@@ -7,22 +7,27 @@ using System.Threading.Tasks;
 using System.Windows.Forms;
 
 // The window of ClassicEvolution.Server.exe, for the owner alone. It starts, stops and restarts Login and Game with
-// the shared code in Program. The game client and Play are not part of this program (scripts\Build-ClassicEvolutionBaseline.py).
+// the code in Program. The game client and Play are not part of this program (scripts\Build-ClassicEvolutionBaseline.py).
 internal static class ServerWindow
 {
     [STAThread] static int Main(string[] args)
     {
-        if(args.Length!=0) return 1;
+        bool smoke=args.Length==1 && args[0]=="--cp03-start-stop"; // the start and stop test without a window
+        if(args.Length!=0 && !smoke) return 1;
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
         FileStream guard;
         try { guard=new FileStream(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"server.lock"),FileMode.OpenOrCreate,FileAccess.ReadWrite,FileShare.None); }
         catch(IOException)
         {
-            MessageBox.Show("The server program is already open.","Classic Evolution Server",MessageBoxButtons.OK,MessageBoxIcon.Information);
+            if(!smoke) MessageBox.Show("The server program is already open.","Classic Evolution Server",MessageBoxButtons.OK,MessageBoxIcon.Information);
             return 1;
         }
-        using(guard) using(var form=Create()) Application.Run(form);
+        using(guard)
+        {
+            if(smoke) return Program.Cp03Smoke();
+            using(var form=Create()) Application.Run(form);
+        }
         return 0;
     }
 

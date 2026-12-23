@@ -7,7 +7,8 @@ $out=Join-Path $repo 'build\ClassicEvolution.Native'
 $buildScript=Join-Path $repo 'scripts\Build-ClassicEvolutionBaseline.ps1'
 $policyScript=Join-Path $repo 'scripts\Gate2-PinAssertions.ps1'
 $fileScript=Join-Path $repo 'scripts\Gate2-PartA-FileStatus.py'
-$launcher=Join-Path $out 'ClassicEvolution.IntegratedLauncher.exe'
+$launcherOut=Join-Path $repo 'build\ClassicEvolution.Launcher'
+$launcher=Join-Path $launcherOut 'ClassicEvolution.Launcher.exe'
 $ps32='C:\Windows\SysWOW64\WindowsPowerShell\v1.0\powershell.exe'
 foreach($script in @($buildScript,$policyScript,$PSCommandPath)) {
     $tokens=$null;$parseErrors=$null
@@ -15,7 +16,7 @@ foreach($script in @($buildScript,$policyScript,$PSCommandPath)) {
     if($parseErrors.Count){throw ('PowerShell ParseFile failed: '+$script+': '+$parseErrors[0].Message)}
 }
 if(-not(Test-Path $ps32)){throw '32-bit PowerShell is required for x86 launcher test'}
-$existing=@(Get-CimInstance Win32_Process -Filter "Name='ClassicEvolution.IntegratedLauncher.exe'" |
+$existing=@(Get-CimInstance Win32_Process -Filter "Name='ClassicEvolution.Launcher.exe'" |
     Where-Object {$_.ExecutablePath -eq $launcher})
 if($existing.Count){throw 'The isolated launcher already has an active process. No concurrent Verify.'}
 & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $buildScript
@@ -27,20 +28,20 @@ if($LASTEXITCODE -ne 0){throw 'Per-file approved pin proof failed'}
 $exitCode=$null;$failure=''
 $launched=$false
 try {
-    $p=Start-Process -FilePath $launcher -WorkingDirectory $out -ArgumentList '--check' -PassThru -Wait
+    $p=Start-Process -FilePath $launcher -WorkingDirectory $launcherOut-ArgumentList '--check' -PassThru -Wait
     $exitCode=$p.ExitCode
     $launched=$true
 } catch {
     $failure=$_.Exception.Message
 }
-$log=Join-Path $out 'launcher-result.log'
+$log=Join-Path $launcherOut 'launcher-result.log'
 $tail=@()
 if(Test-Path -LiteralPath $log){
     $tail=@([IO.File]::ReadAllLines($log) | Select-Object -Last 5)
 }
 $ready=$launched -and $exitCode -eq 0
 $res=[ordered]@{
-  Unit='Gate2 single batch';Program='ClassicEvolution.IntegratedLauncher.exe --check'
+  Unit='Gate2 single batch';Program='ClassicEvolution.Launcher.exe --check'
   LauncherCheckExecuted=$launched;LauncherCheckExit=$exitCode
   VerifyFilesPASS=$ready;PerFilePolicyFile='docs/inventory/gate2-eleven-file-status-20261222.json'
   LauncherLogTail=$tail;LaunchException=$failure
