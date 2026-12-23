@@ -64,9 +64,40 @@ namespace Albetros.Game
             return false;
         }
 
+        internal static uint MoneyBagReward(uint type, uint money)
+        {
+            switch (type)
+            {
+                case 723713: return money <= 999700000 ? 300000u : 0u;
+                case 723714: return money <= 999200000 ? 800000u : 0u;
+                case 723715: return money <= 998800000 ? 1200000u : 0u;
+                case 723716: return money <= 998200000 ? 1800000u : 0u;
+                case 723717: return money <= 995000000 ? 5000000u : 0u;
+                case 723718: return money <= 980000000 ? 20000000u : 0u;
+                case 723719: return money <= 975000000 ? 25000000u : 0u;
+                case 723720: return money <= 920000000 ? 80000000u : 0u;
+                case 723721: return money <= 900000000 ? 100000000u : 0u;
+                case 723722: return money <= 700000000 ? 300000000u : 0u;
+                case 723723: return money <= 500000000 ? 500000000u : 0u;
+                default: return 0;
+            }
+        }
+
         // Returns false when the item is not used up.
         private static bool ApplyItemEffect(Structures.ItemInfo item, Player user)
         {
+            if (item.StaticID >= 723713 && item.StaticID <= 723723)
+            {
+                if (user.UsesNative5987Game)
+                {
+                    user.TryNativeMoneyBag(item);
+                    return false;
+                }
+                uint reward = MoneyBagReward(item.StaticID, user.Money);
+                if (reward == 0) return false;
+                user.Money += reward;
+                return true;
+            }
             bool remove = true;//All handled items that do NOT specify are removed from inventory.
             switch (item.StaticID)
             {
@@ -994,74 +1025,7 @@ namespace Albetros.Game
                     remove = user.ChangeMap(714, 578, 1015) || !user.UsesNative5987Game;
                     break;
                 #endregion
-                #region MoneyBags
-                case 723713:
-                    if (user.Money <= 999700000)
-                        user.Money += 300000;
-                    else
-                        remove = false;
-                    break;
-                case 723714:
-                    if (user.Money <= 999200000)
-                        user.Money += 800000;
-                    else
-                        remove = false;
-                    break;
-                case 723715:
-                    if (user.Money <= 998800000)
-                        user.Money += 1200000;
-                    else
-                        remove = false;
-                    break;
-                case 723716:
-                    if (user.Money <= 998200000)
-                        user.Money += 1800000;
-                    else
-                        remove = false;
-                    break;
-                case 723717:
-                    if (user.Money <= 995000000)
-                        user.Money += 5000000;
-                    else
-                        remove = false;
-                    break;
-                case 723718:
-                    if (user.Money <= 980000000)
-                        user.Money += 20000000;
-                    else
-                        remove = false;
-                    break;
-                case 723719:
-                    if (user.Money <= 975000000)
-                        user.Money += 25000000;
-                    else
-                        remove = false;
-                    break;
-                case 723720:
-                    if (user.Money <= 920000000)
-                        user.Money += 80000000;
-                    else
-                        remove = false;
-                    break;
-                case 723721:
-                    if (user.Money <= 900000000)
-                        user.Money += 100000000;
-                    else
-                        remove = false;
-                    break;
-                case 723722:
-                    if (user.Money <= 700000000)
-                        user.Money += 300000000;
-                    else
-                        remove = false;
-                    break;
-                case 723723:
-                    if (user.Money <= 500000000)
-                        user.Money += 500000000;
-                    else
-                        remove = false;
-                    break;
-                #endregion
+
                 #region Skill Books
                     /*
                 case 721113://TyrantAuraBook 10395

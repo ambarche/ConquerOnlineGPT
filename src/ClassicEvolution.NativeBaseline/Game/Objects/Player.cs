@@ -1758,6 +1758,20 @@ namespace Albetros.Game
                 Kernel.Itemtypes.ContainsKey(type) ? BundleWrites(bundle, type, count) : null);
         }
 
+        internal bool TryNativeMoneyBag(Structures.ItemInfo bag)
+        {
+            Database.CurrencyWrite currency = null;
+            return CommitNativeInventoryWrites(() =>
+            {
+                if (!Alive || Trade != null || (Shop != null && Shop.Vending)) return null;
+                uint reward = global::Albetros.Game.Handler.MoneyBagReward(bag.StaticID, _money);
+                if (reward == 0) return null;
+                currency = new Database.CurrencyWrite(_money, _cp, _money + reward, _cp);
+                return new[] { new Database.InventoryWrite(bag, bag.Amount,
+                    bag.Amount > 1 ? (ushort?)(bag.Amount - 1) : null) };
+            }, () => currency);
+        }
+
         // Native shops reuse the same inventory publication and currency transaction.
         internal bool TryNativeShopBuy(uint type, uint quantity, bool cp, uint unitPrice, byte plus)
         {

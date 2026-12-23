@@ -861,5 +861,14 @@ foreach ($instance17 in @(1000001,1000002,700)) {
     $matches17 = $floorReceipt.GetMethod('MatchesMap',$all).Invoke($receipt17,[object[]]@($map17.PSObject.BaseObject))
     Check "F17 drop stays in its own instance (map 700, instance $instance17)" ($matches17 -eq ($instance17 -eq 1000001))
 }
+$bagReward12 = $game.GetType('Albetros.Game.Handler', $true).GetMethod('MoneyBagReward', $all)
+$bagId12 = 723713
+foreach ($silver12 in 300000,800000,1200000,1800000,5000000,20000000,25000000,80000000,100000000,300000000,500000000) {
+    $limit12 = 1000000000 - $silver12
+    $at12 = $bagReward12.Invoke($null,[object[]]@([uint32]$bagId12,[uint32]$limit12))
+    $over12 = $bagReward12.Invoke($null,[object[]]@([uint32]$bagId12,[uint32]($limit12 + 1)))
+    Check "F12 money bag $bagId12 pays up to the original limit" ($at12 -eq $silver12 -and $over12 -eq 0)
+    $bagId12++
+}
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"
