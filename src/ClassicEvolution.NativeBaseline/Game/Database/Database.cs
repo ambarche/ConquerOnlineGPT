@@ -2755,6 +2755,8 @@ namespace Albetros.Game
             var map = player.MapID;
             var x = player.X;
             var y = player.Y;
+            // A map that only lives in memory cannot be entered again.
+            if (player.UsesNative5987Game && player.Map != null && player.Map.DynamicID != player.Map.ID) { map = 1002; x = 438; y = 382; Handlers.NewTwinCity.Arrive(map, ref x, ref y); }
             var cs = new MySql.Data.MySqlClient.MySqlConnectionStringBuilder(MySqlHandler.Connections.ConnectionString);
             cs.ConnectionTimeout = 5;
             using (var connection = new MySql.Data.MySqlClient.MySqlConnection(cs.ConnectionString))

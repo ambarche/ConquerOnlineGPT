@@ -192,15 +192,18 @@ namespace Albetros.Game
         #region Duelist
         public void DuelistSession()
         {
-            // Dynamic instance entry has no qualified atomic location/lifecycle owner.
-            if(UsesNative5987Game) return;
-            Stamina = MaxStamina;
-            Health = MaxHealth;
+            // Not from another fight, and only from a map that stays; who logs out inside comes back to Twin City (Database.SaveNativeSnapshot).
+            if (UsesNative5987Game && (!FinishedLogin || !Alive || Trade != null || Shop != null && Shop.Vending || Transformation != 0 || Map == null || Map.DynamicID != Map.ID ||
+                QualifierMatch != null || EventTeam != null || CtfTeam != null || Tournament != TournamentType.None))
+            { SendSystemMsg("You cannot go into this battle now."); return; }
             Map dyna = new Map(UID, 700);
-            GotoDynamicMap(50, 51, 700, dyna);
+            if (!GotoDynamicMap(50, 51, 700, dyna) && UsesNative5987Game) return;
+            Stamina = MaxStamina; // only inside: whoever does not get in keeps what he has
+            Health = MaxHealth;
             dyna.Insert(new Npc(32, 59, dyna, 10, 10, 10));
             CreateDuelist();
             AttackMode = PkMode.Pk;
+            if (UsesNative5987Game) Send(new DataPacket(DataAction.SetPkMode) { Data1Low = (ushort)PkMode.Pk, Id = UID }); // the client attacks nobody in another mode
         }
         public void CreateDuelist()
         {
@@ -5092,6 +5095,7 @@ namespace Albetros.Game
         {
             if (Shop != null && Shop.Vending)
                 Shop.StopVending();
+            if (UsesNative5987Game) { RemoveFlag1(Effect1.Riding); AttackPacket = null; }
             if(Kernel.DmapHandler.Maps.ContainsKey((int)map))
                 if (Kernel.DmapHandler.Maps[(int)map].Check(x, y))
                 {
@@ -5128,6 +5132,8 @@ namespace Albetros.Game
                     Action = ConquerAction.None;
                     Map = dynamicmap;
                     Map.Insert(this);
+                    // As after every other map change; without flags, so the client allows the fight.
+                    if (UsesNative5987Game) Send(Packet.MapInfoPacket.Create(map, Kernel.CQMAP.ContainsKey(map) ? Kernel.CQMAP[map].DocID : map, 0));
                     return true;
                 }
             return false;

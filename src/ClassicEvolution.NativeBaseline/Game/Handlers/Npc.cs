@@ -702,7 +702,7 @@ namespace Albetros.Game
         }
         internal static bool NativeQuestMenu(uint npc,uint option)
         {
-            return (npc==31 && option==0) || (npc==390 && option<=2);
+            return (npc==31 && option<=1) || (npc==390 && option<=2);
         }
         internal static bool NativeQuestHelperDenied(uint npc,uint option)
         {

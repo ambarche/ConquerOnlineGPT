@@ -104,7 +104,7 @@ namespace Albetros.Game
             Name = opponent.Name + "[Bot]";
             Face = opponent.Face;
             Body = opponent.Body;
-            Hair = opponent.Hair;
+            _hair = opponent.Hair; // the property writes into the table of the characters
             Direction = (byte)Kernel.RandomNext(0, 8);
             Action = ConquerAction.Sit;
             UID = opponent.UID  + 1;
@@ -157,6 +157,16 @@ namespace Albetros.Game
         {
             try
             {
+                // The original never stopped it: every battle left one that went on for ever.
+                if (Dueler != null && (!object.ReferenceEquals(Dueler.Duelist, this) || !object.ReferenceEquals(Dueler.Map, Map)))
+                {
+                    BotActions.RemoveAction(BotDelayedActions.RunConditionChecks);
+                    EntityActions.RemoveAction(DelayedActionType.UpStam);
+                    EntityActions.RemoveAction(DelayedActionType.UpXP);
+                    Target = null;
+                    Map.Objects.Remove(this);
+                    return;
+                }
                 if (!Alive)
                 {
                     if (DateTime.Now > KilledAt.AddSeconds(10))
