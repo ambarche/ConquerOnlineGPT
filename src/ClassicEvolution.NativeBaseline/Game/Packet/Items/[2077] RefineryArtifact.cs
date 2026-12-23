@@ -26,7 +26,7 @@ namespace Albetros.Game.Packet
             Type = info.Type;
             Level = info.Level;
             Effect = info.Effect;
-            Time = info.Time;
+            Time = info.Permanent ? 0 : info.Time;
             Unknown = info.Unknown;
         }
     }
@@ -53,7 +53,7 @@ namespace Albetros.Game.Packet
                                Type = type,
                                Level = level,
                                Effect = effect,
-                               Time = Common.UnixTimestamp + time
+                               Time = time == 0 ? 0 : Common.UnixTimestamp + time
                            };
             packet.AppendInfo(info);
 
@@ -62,22 +62,18 @@ namespace Albetros.Game.Packet
 
         public static RefineryInfoPacket Create(Structures.ItemInfo item)
         {
-            var packet = new RefineryInfoPacket();
-            if (item.RefineryData == null && item.ArtifactData == null) return packet;
-
-            packet._info = new List<RefineryHeaderInfo>();
-
-            if (item.RefineryData != null && !item.RefineryData.Expired)
-            {
-                packet.AppendInfo(new RefineryHeaderInfo(item.RefineryData));
-            }
-
-            if (item.ArtifactData != null && !item.ArtifactData.Expired)
-            {
-                packet.AppendInfo(new RefineryHeaderInfo(item.ArtifactData));
-            }
-
+            var packet = Create();
+            packet.AppendEffects(item.RefineryTop);
+            packet.AppendEffects(item.ArtifactTop);
             return packet;
+        }
+
+        private void AppendEffects(Structures.ItemRefinery top)
+        {
+            if (top == null) return;
+            // The client needs the permanent level to calculate stone credit.
+            if (top.Under != null) AppendInfo(new RefineryHeaderInfo(top.Under));
+            if (!top.Expired) AppendInfo(new RefineryHeaderInfo(top));
         }
 
         public bool AppendInfo(RefineryHeaderInfo info)
@@ -112,7 +108,7 @@ namespace Albetros.Game.Packet
                     *((uint*)(ptr + 16 + i * RefineryHeaderInfo.SIZE)) = info.Type;
                     *((uint*)(ptr + 20 + i * RefineryHeaderInfo.SIZE)) = info.Level;
                     *((int*)(ptr + 24 + i * RefineryHeaderInfo.SIZE)) = info.Effect;
-                    *((uint*)(ptr + 28 + i * RefineryHeaderInfo.SIZE)) = info.Time - Common.UnixTimestamp;
+                    *((uint*)(ptr + 28 + i * RefineryHeaderInfo.SIZE)) = (uint)Math.Max(0L, (long)info.Time - Common.UnixTimestamp);
                     *((uint*)(ptr + 32 + i * RefineryHeaderInfo.SIZE)) = info.Unknown;
                 }
             }

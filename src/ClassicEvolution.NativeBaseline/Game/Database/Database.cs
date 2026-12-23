@@ -422,22 +422,37 @@ namespace Albetros.Game
             return new MySql.Data.MySqlClient.MySqlConnection(cs.ConnectionString);
         }
 
-        // Only called before world threads/listener start; dynamic maps are not reconstructed.
+        internal static void DeleteExpiredEffects(uint owner)
+        {
+            using (var db = OpenGroundConnection())
+            using (var cmd = db.CreateCommand())
+            {
+                db.Open();
+                Run(cmd, "DELETE r FROM itemrefine r JOIN items i ON i.UID=r.item_id WHERE i.Owner={0} AND r.action IN (2,6) AND r.time<={1}", owner, Albetros.Core.Common.UnixTimestamp);
+            }
+        }
+
+        internal static void LoadEffect(Structures.ItemInfo item, Core.Database.Domain.DbItemRefine row)
+        {
+            var data = new Structures.ItemRefinery();
+            if (!data.Create(row) || data.Expired) return;
+            if ((int)row.Action == 6 || (int)row.Action == 8) item.ArtifactData = data;
+            else item.RefineryData = data;
+        }
+
         private static void LoadItemEffects(Structures.ItemInfo item)
         {
-            var refinery = ServerDatabase.Context.ItemRefineries.GetRefineryByItemId(item.UniqueID);
-            var artifact = ServerDatabase.Context.ItemRefineries.GetArtifactByItemId(item.UniqueID);
-
-            if (refinery != null)
+            using (var db = OpenGroundConnection())
+            using (var cmd = db.CreateCommand())
             {
-                item.RefineryData = new Structures.ItemRefinery();
-                item.RefineryData.Create(refinery);
-            }
-
-            if (artifact != null)
-            {
-                item.ArtifactData = new Structures.ItemRefinery();
-                item.ArtifactData.Create(artifact);
+                db.Open();
+                // Permanent base first, temporary replacement second.
+                cmd.CommandText = Bound(cmd, "SELECT id,action,type,level,effect,time,unknown FROM itemrefine WHERE item_id={0} AND action IN (2,3,6,8) ORDER BY action DESC,id", new object[] { item.UniqueID });
+                using (var r = cmd.ExecuteReader())
+                    while (r.Read()) LoadEffect(item, new Core.Database.Domain.DbItemRefine {
+                        Id = Convert.ToUInt32(r[0]), ItemId = item.UniqueID, Action = (RefineryInfoAction)Convert.ToInt32(r[1]),
+                        Type = Convert.ToUInt32(r[2]), Level = Convert.ToUInt32(r[3]), Effect = Convert.ToInt32(r[4]),
+                        Time = Convert.ToUInt32(r[5]), Unknown = Convert.ToUInt32(r[6]) });
             }
         }
 
@@ -1908,17 +1923,26 @@ namespace Albetros.Game
               Position = position; RequireUnrestricted = requireUnrestricted; }
         }
 
-        // A refinery (action 2) or an artifact (6; 8 is one for ever) on an item. A new one takes the place of the old one.
+        // Temporary rows (2, 6) preserve permanent rows (3, 8). SourceId selects the row to make permanent.
         internal sealed class RefineWrite
         {
-            internal uint Item, Type, Level, Time, Id; internal int Effect; internal bool Artifact;
+            internal uint Item, Type, Level, Time, Id; internal int Effect; internal bool Artifact; internal uint SourceId;
             internal Core.Database.Domain.DbItemRefine Row
-            { get { return new Core.Database.Domain.DbItemRefine { Id = Id, ItemId = Item, Action = (RefineryInfoAction)(Artifact ? 6 : 2), Type = Type, Level = Level, Effect = Effect, Time = Time }; } }
+            { get { return new Core.Database.Domain.DbItemRefine { Id = Id, ItemId = Item, Action = (RefineryInfoAction)(SourceId != 0 ? (Artifact ? 8 : 3) : (Artifact ? 6 : 2)), Type = Type, Level = Level, Effect = Effect, Time = Time }; } }
         }
         internal static void WriteRefine(System.Data.IDbCommand c, uint owner, RefineWrite r)
         {
             if (Convert.ToInt64(Ask(c, "SELECT COUNT(*) FROM Items WHERE Owner={0} AND UID={1}", owner, r.Item)) != 1) throw new InvalidOperationException("Refined item conflict");
-            Run(c, "DELETE FROM itemrefine WHERE item_id={0} AND action IN ({1},{2})", r.Item, r.Artifact ? 6 : 2, r.Artifact ? 8 : 2);
+            if (r.SourceId != 0)
+            {
+                Run(c, "DELETE FROM itemrefine WHERE item_id={0} AND action={1}", r.Item, r.Artifact ? 8 : 3);
+                if (Run(c, "UPDATE itemrefine SET action={0},time=0 WHERE item_id={1} AND id={2} AND action={3} AND time>{4} AND type={5} AND level={6}",
+                    r.Artifact ? 8 : 3, r.Item, r.SourceId, r.Artifact ? 6 : 2, Albetros.Core.Common.UnixTimestamp, r.Type, r.Level) != 1)
+                    throw new InvalidOperationException("Solidify row conflict");
+                r.Id = r.SourceId;
+                return;
+            }
+            Run(c, "DELETE FROM itemrefine WHERE item_id={0} AND action={1}", r.Item, r.Artifact ? 6 : 2);
             if (Run(c, "INSERT INTO itemrefine (item_id,action,type,level,effect,time,unknown) VALUES ({0},{1},{2},{3},{4},{5},0)", r.Item, r.Artifact ? 6 : 2, r.Type, r.Level, r.Effect, r.Time) != 1)
                 throw new InvalidOperationException("Refine row conflict");
             r.Id = Convert.ToUInt32(Ask(c, "SELECT LAST_INSERT_ID()"));

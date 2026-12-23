@@ -52,7 +52,30 @@ namespace Albetros.Game
            public uint INS;//not used
            public uint LockedTime;
            public ushort Amount;
-           public ItemRefinery RefineryData, ArtifactData;
+           internal ItemRefinery RefineryTop;
+           public ItemRefinery RefineryData
+           {
+               get { return RefineryTop == null ? null : RefineryTop.Active; }
+               set
+               {
+                   var old = RefineryTop;
+                   if (value != null && !value.Permanent && old != null)
+                       value.Under = old.Permanent ? old : old.Under;
+                   RefineryTop = value;
+               }
+           }
+           internal ItemRefinery ArtifactTop;
+           public ItemRefinery ArtifactData
+           {
+               get { return ArtifactTop == null ? null : ArtifactTop.Active; }
+               set
+               {
+                   var old = ArtifactTop;
+                   if (value != null && !value.Permanent && old != null)
+                       value.Under = old.Permanent ? old : old.Under;
+                   ArtifactTop = value;
+               }
+           }
            public Itemtype? ItemtypeData;
            public DbItemAddition AdditionData;
            public ItemInfo(uint uid, uint id)

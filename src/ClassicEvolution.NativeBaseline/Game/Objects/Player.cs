@@ -2556,11 +2556,92 @@ namespace Albetros.Game
             for (byte i = 1; i <= (int)ItemLocation.Steed; i++)
             {
                 var item = Equipment.GetItemBySlot((ItemLocation)i); if (item == null) continue;
-                Structures.ItemRefinery refinery = item.RefineryData, artifact = item.ArtifactData;
-                if (refinery != null && refinery.EndsNow()) over = true;
-                if (artifact != null && artifact.EndsNow()) over = true;
+                Structures.ItemRefinery refinery = item.RefineryTop, artifact = item.ArtifactTop;
+                if ((refinery != null && refinery.EndsNow()) | (artifact != null && artifact.EndsNow()))
+                {
+                    over = true;
+                    if (refinery != null && refinery.Active != refinery || artifact != null && artifact.Active != artifact)
+                        Send(RefineryInfoPacket.Create(item));
+                }
             }
             if (over) { Recalculate(); SendSystemMsg("The time of a refinery or an artifact on your equipment is over."); }
+        }
+
+        internal static uint[] ReadStones(byte[] packet)
+        {
+            if (packet.Length < 16 || BitConverter.ToUInt16(packet, 4) > 1) return null;
+            int count = BitConverter.ToInt32(packet, 12);
+            int length = Math.Min(packet.Length, (int)BitConverter.ToUInt16(packet, 0));
+            if (length < 16 || count < 0 || count > (length - 16) / 4) return null;
+            var seen = new HashSet<uint>();
+            var stones = new List<uint>();
+            for (int i = 0; i < count; i++)
+            {
+                uint id = BitConverter.ToUInt32(packet, 16 + i * 4);
+                if (seen.Add(id)) stones.Add(id);
+            }
+            return stones.ToArray();
+        }
+
+        private static readonly int[] soulPoints = { 0, 10, 30, 60, 100, 150, 200, 300, 400, 600, 800 };
+        private static readonly int[] refineryPoints = { 0, 10, 30, 70, 150, 270, 430, 610, 800, 1000, 1200 };
+        internal static int SolidifyCost(bool artifact, uint level, uint old)
+        {
+            int[] points = artifact ? soulPoints : refineryPoints;
+            if (level == 0 || level >= points.Length || old >= points.Length) return -1;
+            return Math.Max(10, points[level] - points[old]);
+        }
+
+        internal static int StonesNeeded(int cost, uint[] types)
+        {
+            for (int i = 0; i < types.Length; i++)
+            {
+                if (types[i] == 723694) cost -= 10;
+                else if (types[i] == 723695) cost -= 100;
+                else return -1;
+                if (cost <= 0) return i + 1;
+            }
+            return 0;
+        }
+
+        internal string NativeSolidify(uint uid, bool artifact, uint[] stones)
+        {
+            string error = "Cannot make this bonus permanent.";
+            Structures.ItemInfo item = null;
+            Database.RefineWrite change = null;
+            bool done = RunNativeForge(uid, () => CommitNativeInventoryWrites(() =>
+            {
+                item = NativeForgeItem(uid);
+                if (!Alive || Trade != null || (Shop != null && Shop.Vending) || item == null) return null;
+                var bonus = artifact ? item.ArtifactData : item.RefineryData;
+                if (bonus == null || bonus.Permanent || bonus.Expired || bonus.RowId == 0) return null;
+                int cost = SolidifyCost(artifact, bonus.Level, bonus.Under == null ? 0 : bonus.Under.Level);
+                if (cost < 0) return null;
+                int count = StonesNeeded(cost, stones.Select(id =>
+                {
+                    Structures.ItemInfo stone;
+                    return id != uid && Inventory.TryGetValue(id, out stone) && NativeMaterialEligible(stone)
+                        ? stone.StaticID : 0u;
+                }).ToArray());
+                if (count == 0) error = "Not enough Permanent Stones.";
+                if (count <= 0) return null;
+                var writes = new Database.InventoryWrite[count];
+                for (int i = 0; i < count; i++)
+                {
+                    var stone = Inventory[stones[i]];
+                    writes[i] = new Database.InventoryWrite(stone, stone.Amount, stone.Amount > 1 ? (ushort?)(stone.Amount - 1) : null);
+                }
+                writes[0].Refine = change = new Database.RefineWrite { Item = uid, Artifact = artifact,
+                    SourceId = bonus.RowId, Type = bonus.Type, Level = bonus.Level, Effect = bonus.Effect };
+                return writes;
+            }, announce: () =>
+            {
+                Database.LoadEffect(item, change.Row);
+                Send(RefineryInfoPacket.Create(item));
+                Send(RefineryInfoPacket.Create(uid, (RefineryInfoAction)(artifact ? 9 : 4), change.Type, change.Level, change.Effect, 0));
+                if (item.Location != 0) Recalculate();
+            }));
+            return done ? null : error;
         }
 
         // Message 2076: an artifact (dragon soul) on an item in the bag for the meteors its row asks for, or a refinery on an item that is worn or in the bag.

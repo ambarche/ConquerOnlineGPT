@@ -2959,6 +2959,16 @@ namespace Albetros.Game
                                 break;
                             }
                         #endregion
+                        case 1038:
+                            {
+                                if (!user.UsesNative5987Game || !user.FinishedLogin) break;
+                                uint[] stones = Player.ReadStones(packet);
+                                if (stones == null) break;
+                                string no = null;
+                                Handler.PlayJournal.Item(user, "solidify", () => no = user.NativeSolidify(BitConverter.ToUInt32(packet, 8), BitConverter.ToUInt16(packet, 4) == 1, stones));
+                                if (no != null) user.SendSystemMsg(no);
+                                break;
+                            }
                         #region 2076: Apply Refinery
                         case 2076:
                             {
@@ -3680,7 +3690,7 @@ namespace Albetros.Game
                                                 Kernel.Maps.Add(user.MapID, new Map(user.MapID, user.MapID));
                                             if (!Kernel.Maps[user.MapID].Insert(user)) { user.Client.Close(); return; }
                                             // time to remove expired refineries/artifacts
-                                            ServerDatabase.Context.ItemRefineries.DeleteUserRefineries(user.UID);
+                                            Database.DeleteExpiredEffects(user.UID);
 
                                             if (!Database.LoadGears(user) && user.UsesNative5987Game)
                                             {

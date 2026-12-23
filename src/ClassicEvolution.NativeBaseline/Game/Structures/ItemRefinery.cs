@@ -78,7 +78,7 @@ namespace Albetros.Game
                 if (data == null) return false;
                 _data = data;
 
-                if (_data.Time > 0)
+                if (!Permanent && _data.Time > Common.UnixTimestamp)
                 {
                     _deleteTimer = new Timer(Timer_Delete, null, 1000 * (_data.Time - Common.UnixTimestamp), Timeout.Infinite);
                 }
@@ -137,11 +137,14 @@ namespace Albetros.Game
                 return false;
             }
 
-            // After its seven days it gives nothing any more; the row goes with the next login (DeleteUserRefineries). The original took the row away
-            // in the same way, but a player who stayed kept the bonus.
-            internal bool Expired { get { return _data != null && _data.Time != 0 && _data.Time <= Common.UnixTimestamp; } }
-            private bool Works { get { return _typeData != null && !Expired; } }
-            private bool Has(uint type) { return _data.Type == type && !Expired; }
+            // Expiry restores the permanent bonus immediately. Login removes expired temporary rows.
+            internal uint RowId { get { return _data.Id; } }
+            internal bool Permanent { get { return _data != null && ((int)Action == 3 || (int)Action == 8); } }
+            internal ItemRefinery Under;
+            internal ItemRefinery Active { get { return Under != null && Expired ? Under : this; } }
+            internal bool Expired { get { return _data != null && !Permanent && _data.Time <= Common.UnixTimestamp; } }
+            private bool Works { get { return _typeData != null && ((int)Action == 6 || (int)Action == 8) && !Expired; } }
+            private bool Has(uint type) { return ((int)Action == 2 || (int)Action == 3) && _data.Type == type && !Expired; }
             private bool told;
             internal bool EndsNow() { if (told || !Expired) return false; told = true; return true; } // true once
 

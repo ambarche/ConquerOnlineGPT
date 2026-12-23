@@ -808,7 +808,7 @@ $fitsRefinery = $refineType.GetMethod('RefineryFits', $all)
 Check 'a refinery fits only its part of the body' ($fitsRefinery.Invoke($null, [object[]]@([uint32]120, [uint32]120269)) -and -not $fitsRefinery.Invoke($null, [object[]]@([uint32]120, [uint32]121269)) -and $fitsRefinery.Invoke($null, [object[]]@([uint32]444, [uint32]410339)))
 $refineWrite = $game.GetType('Albetros.Game.Database+RefineWrite', $true); $soulRow = [Activator]::CreateInstance($refineWrite, $true)
 foreach ($v in @('Item', [uint32]5000001), @('Type', [uint32]800012), @('Level', [uint32]1), @('Time', [uint32]1800000000), @('Artifact', $true)) { (Find-Field $refineWrite $v[0]).SetValue($soulRow, $v[1]) }
-$bonusRow = $refineWrite.GetProperty('Row', $all).GetValue($soulRow, $null); $bonus = [Activator]::CreateInstance($refineType); (Find-Field $refineType '_data').SetValue($bonus, $bonusRow); $bonusRow.Type = 307; $bonusRow.Effect = 6
+$bonusRow = $refineWrite.GetProperty('Row', $all).GetValue($soulRow, $null); $bonus = [Activator]::CreateInstance($refineType); (Find-Field $refineType '_data').SetValue($bonus, $bonusRow); $bonusRow.Action = [Enum]::ToObject($bonusRow.Action.GetType(),2); $bonusRow.Type = 307; $bonusRow.Effect = 6
 $during = $bonus.CriticalStrike; $bonusRow.Time = 1000000000
 Check 'a refinery gives nothing after its time' ($during -eq 600 -and $bonus.CriticalStrike -eq 0 -and $refineType.GetMethod('EndsNow', $all).Invoke($bonus, @()) -and -not $refineType.GetMethod('EndsNow', $all).Invoke($bonus, @()))
 $db = New-Object FakeDb; [void]$dbType.GetMethod('WriteRefine', $all).Invoke($null, [object[]]@($db.CreateCommand(), [uint32]77, $soulRow.PSObject.BaseObject))
@@ -870,5 +870,76 @@ foreach ($silver12 in 300000,800000,1200000,1800000,5000000,20000000,25000000,80
     Check "F12 money bag $bagId12 pays up to the original limit" ($at12 -eq $silver12 -and $over12 -eq 0)
     $bagId12++
 }
+# F61. The two bytes following the action are unused.
+$read61 = $playerType.GetMethod('ReadStones', $all)
+$packet61 = [byte[]](28,0,14,4,1,0,255,255,77,0,0,0,3,0,0,0,11,0,0,0,11,0,0,0,12,0,0,0)
+$arg61 = New-Object object[] 1
+$arg61[0] = $packet61
+Check '1038 ignores padding and repeats' (($read61.Invoke($null,$arg61) -join ',') -eq '11,12')
+$packet61[12] = 4
+Check '1038 rejects a short list' ($null -eq $read61.Invoke($null,$arg61))
+$cost61 = $playerType.GetMethod('SolidifyCost',$all)
+function Get-SolidifyCost([bool]$soul,[uint32]$level,[uint32]$old=0) { $cost61.Invoke($null,[object[]]@($soul,$level,$old)) }
+Check '5987 artifact points' (((1..10 | ForEach-Object { Get-SolidifyCost $true $_ }) -join ',') -eq '10,30,60,100,150,200,300,400,600,800')
+Check '5987 refinery points' (((1..10 | ForEach-Object { Get-SolidifyCost $false $_ }) -join ',') -eq '10,30,70,150,270,430,610,800,1000,1200')
+Check 'credit permanent level with ten point minimum' ((Get-SolidifyCost $true 4 3) -eq 40 -and (Get-SolidifyCost $false 2 4) -eq 10)
+$need61 = $playerType.GetMethod('StonesNeeded',$all)
+$types61 = [uint32[]](723694,723695,723694)
+Check 'short payment takes nothing' ($need61.Invoke($null,[object[]]@(150,$types61)) -eq 0)
+Check 'stop at the first sufficient stone' ($need61.Invoke($null,[object[]]@(100,$types61)) -eq 2)
+$gear61 = New-Raw $game.GetType('Albetros.Game.Structures+ItemInfo',$true)
+$load61 = $dbType.GetMethod('LoadEffect',$all)
+$row61 = $refineWrite.GetProperty('Row',$all).GetValue($soulRow,$null)
+$row61.Action = [Enum]::ToObject($row61.Action.GetType(),3)
+$row61.Time = 0
+$row61.Type = 307
+$row61.Effect = 6
+[void]$load61.Invoke($null,[object[]]@($gear61.PSObject.BaseObject,$row61.PSObject.BaseObject))
+Check 'login restores permanent refinery' ($gear61.RefineryData.CriticalStrike -eq 600)
+$temp61 = $refineWrite.GetProperty('Row',$all).GetValue($soulRow,$null)
+$temp61.Action = [Enum]::ToObject($temp61.Action.GetType(),2)
+$temp61.Type = 307
+$temp61.Effect = 8
+$temp61.Time = [uint32]([DateTimeOffset]::UtcNow.ToUnixTimeSeconds() + 600)
+[void]$load61.Invoke($null,[object[]]@($gear61.PSObject.BaseObject,$temp61.PSObject.BaseObject))
+Check 'temporary bonus alone applies' ($gear61.RefineryData.CriticalStrike -eq 800)
+# Avoid the live artifact type cache in this packet fixture.
+foreach ($kind61 in 8,6) {
+    $art61 = $refineWrite.GetProperty('Row',$all).GetValue($soulRow,$null)
+    $art61.Action = [Enum]::ToObject($art61.Action.GetType(),$kind61)
+    $art61.Time = if ($kind61 -eq 8) { 0 } else { $temp61.Time }
+    $effect61 = [Activator]::CreateInstance($refineType)
+    (Find-Field $refineType '_data').SetValue($effect61,$art61)
+    $gear61.ArtifactData = $effect61
+}
+$info61 = $game.GetType('Albetros.Game.Packet.RefineryInfoPacket',$true)
+$create61 = $info61.GetMethod('Create',[type[]]@($gear61.GetType()))
+function Get-Effects61 {
+    $value61 = $create61.Invoke($null,[object[]]@($gear61.PSObject.BaseObject))
+    return ,$info61.GetMethod('op_Implicit',$all).Invoke($null,[object[]]@($value61))
+}
+$wire61 = Get-Effects61
+Check '2077 permanent first for each kind' ([BitConverter]::ToUInt16($wire61,2) -eq 2077 -and [BitConverter]::ToInt32($wire61,4) -eq 4 -and ((0..3 | ForEach-Object { [BitConverter]::ToUInt32($wire61,(12+28*$_)) }) -join ',') -eq '3,2,8,6')
+Check '2077 only permanent times zero' ([BitConverter]::ToUInt32($wire61,28) -eq 0 -and [BitConverter]::ToUInt32($wire61,84) -eq 0 -and [BitConverter]::ToUInt32($wire61,56) -gt 0 -and [BitConverter]::ToUInt32($wire61,112) -gt 0)
+$art61.Time = 1
+$temp61.Time = 1
+$wire61 = Get-Effects61
+Check '2077 after expiry sends each permanent once' ([BitConverter]::ToInt32($wire61,4) -eq 2 -and [BitConverter]::ToUInt32($wire61,12) -eq 3 -and [BitConverter]::ToUInt32($wire61,40) -eq 8)
+(Find-Field $refineWrite 'SourceId').SetValue($soulRow,[uint32]42)
+foreach ($isSoul61 in $true,$false) {
+    (Find-Field $refineWrite 'Artifact').SetValue($soulRow,$isSoul61)
+    $db61 = New-Object FakeDb; $cmd61 = $db61.CreateCommand()
+    [void]$dbType.GetMethod('WriteRefine',$all).Invoke($null,[object[]]@($cmd61,[uint32]77,$soulRow.PSObject.BaseObject))
+    $pair61 = if ($isSoul61) { 8,6 } else { 3,2 }
+    # FakeDb logs parameter names. Resolve the numeric bindings in this UPDATE only.
+    $update61 = [regex]::Replace($db61.Log[2], '@w[0-9]+', {
+        param($match61)
+        $binding61 = $cmd61.Parameters[[int]$match61.Value.Substring(2)]
+        if ($binding61.ParameterName -ne $match61.Value) { throw 'Unexpected solidify parameter' }
+        return [string]$binding61.Value
+    })
+    Check "solidify action $($pair61[0]) clears time on selected live row" ($update61 -like "UPDATE itemrefine SET action=$($pair61[0]),time=0 WHERE item_id=5000001 AND id=42 AND action=$($pair61[1]) AND time>* AND type=800012 AND level=1")
+}
+Check 'expiry restores permanent bonus' ($gear61.RefineryData.CriticalStrike -eq 600)
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"
