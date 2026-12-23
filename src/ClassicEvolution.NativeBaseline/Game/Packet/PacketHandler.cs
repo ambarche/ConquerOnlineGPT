@@ -559,7 +559,7 @@ namespace Albetros.Game
                 byte option;
                 string input;
                 if (!NpcReply.TryDecodeNativeAnswer(frame, out option, out input))
-                { Console.WriteLine("NATIVE_NPC answer_not_understood size={0}", frame.Length); return; }
+                { Console.WriteLine("NATIVE_NPC answer_not_understood size={0} {1}", frame.Length, BitConverter.ToString(frame, 0, Math.Min(17, frame.Length))); return; }
                 // The client sends 255 after every answer, before it has the next page, and when a page is closed.
                 // As in the original it changes nothing: until 2026-12-23 it wiped the options of the page that was
                 // just sent, so no NPC got past its first page.

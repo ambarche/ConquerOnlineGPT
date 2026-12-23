@@ -444,6 +444,8 @@ $amount = $item.GetType().GetMember('Amount', $all)[0]; $bag2 = [Activator]::Cre
 $amount.SetValue($item, [uint16]9); $a3 = $state.Invoke($null, [object[]]@(, $player))
 Check 'a change of the bag is seen' ($a1 -eq $a2 -and $a1 -ne $a3)
 $hide = $game.GetType('Albetros.Game.Handler+PlayJournal', $true).GetMethod('WithoutText', $all); [byte[]]$note = 28, 0, 0x57, 4, 65, 66, 67, 0, 115, 101, 99, 114, 101, 116, 0, 200
+$numbers = $game.GetType('Albetros.Game.Handler+PlayJournal', $true).GetMethod('Numbers', $all)
+Check 'the log keeps the numbers of a command and nothing else' (($numbers.Invoke($null, [object[]]@(, [string[]]('/itemid', '601239', 'secret', '3', '-5', '1x'))) -eq ' 601239 3') -and ($numbers.Invoke($null, [object[]]@(, [string[]]@('/heal'))) -eq ''))
 Check 'text never gets into the log' (($hide.Invoke($null, [object[]]@(, $note))) -eq '1C 00 57 04 41 42 43 00 .. .. .. .. .. .. 00 C8')
 
 # Which item goes where: job as the class number, slot by its name.

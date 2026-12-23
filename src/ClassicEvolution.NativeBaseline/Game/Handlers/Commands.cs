@@ -191,8 +191,8 @@ namespace Albetros.Game
             else if (action==NativeGmAction.Denied) user.SendSystemMsg("You do not have permission to use this command.");
             else if (action==NativeGmAction.Usage) user.SendSystemMsg("Write: " + String.Join(" ", NativeGmCommands.First(c => c[0] == command)));
             else result = RunNativeGmCommand(user, command, data) ? "done" : "refused";
-            // Never what was typed after an unknown slash: it can be a sentence.
-            PlayJournal.Write(user, "command", action==NativeGmAction.Unavailable ? result : command + " " + result);
+            // Never what was typed after an unknown slash: it can be a sentence. After a known command only its numbers.
+            PlayJournal.Write(user, "command", action==NativeGmAction.Unavailable ? result : command + PlayJournal.Numbers(data) + " " + result);
         }
 
         private static bool RunNativeGmCommand(Player user, string command, string[] data)
@@ -324,6 +324,14 @@ namespace Albetros.Game
                 request();
                 Write(user, what, (before == ItemState(user) ? "NOTHING_CHANGED" : "done") +
                     " money=" + user.Money + " cp=" + user.CP + " bag=" + user.Inventory.Count);
+            }
+
+            // The numbers typed after a command, nothing else of the line.
+            internal static string Numbers(string[] data)
+            {
+                uint number; string text = "";
+                foreach (var word in data.Skip(1).Take(7)) if (uint.TryParse(word, System.Globalization.NumberStyles.None, null, out number)) text += " " + number;
+                return text;
             }
 
             // Numbers stay, anything that can be text (four or more readable characters in a row) becomes "..".
@@ -1148,7 +1156,10 @@ namespace Albetros.Game
                 }
                 // create item now
                 if (!Kernel.Itemtypes.ContainsKey(itemtype))
+                {
+                    user.SendSystemMsg("There is no item with the number {0}. Try /finditem and a part of its name.", itemtype);
                     return false;
+                }
                 var item = new Structures.ItemInfo(itemtype)
                                {
                                    Plus = plus,
