@@ -75,6 +75,10 @@ namespace Albetros.Game
            return 1090000;
        }
 
+       internal static uint PlusStoneKind(int increments)
+       {
+           return 730001u + (uint)increments;
+       }
        void DropItems(Entity killer)
        {
            if (killer is Player)
@@ -247,8 +251,7 @@ namespace Albetros.Game
            #region DropPlusStone
            if (Calculations.Damage.PercentSuccess(.3))
            {
-               uint dropid = 730001;
-               dropid += (uint)Calculations.Items.ProgressiveCount(3, 15);
+               uint dropid = PlusStoneKind(Calculations.Items.ProgressiveCount(3, 15));
                if (!Kernel.Itemtypes.ContainsKey(dropid))
                { Kernel.WriteLine("ERROR: Cannot drop item id: " + dropid); return; }
                Point dropLoc = Calculations.Movement.FindItemLoc(this);

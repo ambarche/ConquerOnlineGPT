@@ -1085,5 +1085,12 @@ foreach ($normal11 in 700001,700011,700021,700031,700041,700051,700061,700071) {
     }
     Check "F11 only roll 1 refines gem $normal11" ($wrong11 -eq 0)
 }
+$source11 = [IO.File]::ReadAllText("$PSScriptRoot\..\src\ClassicEvolution.NativeBaseline\Game\Objects\Monster.cs")
+$section11 = [regex]::Match($source11, '(?s)#region DropPlusStone(.*?)#region DropMeteor')
+Check 'F11 missing plus stone ends drops before Meteor' ($section11.Success -and $section11.Value -match 'if\s*\(!Kernel\.Itemtypes\.ContainsKey\(dropid\)\)\s*\{[^{}]*\breturn\s*;\s*\}')
+$stone11 = $monster11.GetMethod('PlusStoneKind', $all)
+foreach ($step11 in 0,1,2,3,4,7) {
+    Check "F11 plus stone after $step11 increments" ($stone11.Invoke($null, [object[]]@($step11)) -eq (730001 + $step11))
+}
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"
