@@ -181,19 +181,20 @@ namespace Albetros.Game
         internal static bool NativeTravelDenied(uint npc,uint option)
         {
             // Labyrinth charges advertised but absent from original writer; no invented debit.
-            // Guild winner, CTF waiting/popup and poker/VIP admission are not qualified.
+            // Guild winner and poker/VIP admission are not qualified.
             // NPC950 has a script but no confirmed placement in the recovery snapshot.
             return (npc==1152 && option==8) || (npc==950 && option==1) ||
                 (npc==6297 && (option==1 || option==2)) ||
                 ((npc==6298 || npc==6299) && option==2) ||
-                ((npc==6701 || npc==6702) && (option==1 || option==2)) ||
-                (npc==8588 && option==2) || npc==8589;
+                ((npc==6701 || npc==6702) && (option==1 || option==2));
         }
         internal static bool NativeTravelReadOnly(uint npc,uint option)
         {
             if(npc==1152) return option<=5 || (option>=9 && option<=14);
             if(npc==6297 || npc==950 || npc==6701 || npc==6702) return option==0;
-            if(npc==8588) return option==0 || option==1;
+            // Into the waiting room of the events; Teleport itself checks the place and that one is about to start.
+            if(npc==8588) return option<=2;
+            if(npc==EventInvitation) return option==1;
             return Database.PaidNpcService.FreeTravelMenu(npc,option);
         }
 
@@ -208,6 +209,13 @@ namespace Albetros.Game
         internal static bool NativeQuestHelperDenied(uint npc,uint option)
         {
             return npc==2005 || ((npc==31 || npc==390) && !NativeQuestMenu(npc,option));
+        }
+
+        internal const uint EventInvitation = 8589; // no NPC on a map, only the script behind the question
+        // The two scripts that lead into the waiting room of the events, and the only place they send to.
+        internal static bool LeadsToWaitingRoom(uint npc, ushort x, ushort y, uint map)
+        {
+            return (npc == 8588 || npc == EventInvitation) && map == 1616 && x == 54 && y == 65;
         }
 
         public static void Npc(Player user, uint npcID, uint linkBack)
@@ -1285,7 +1293,8 @@ namespace Albetros.Game
                         return npcID;
                     })); scope.SetVariable("SetPreviousLocation", new Func<uint>(delegate()
                     {
-                        if(user.UsesNative5987Game) return 0;
+                        if(user.UsesNative5987Game && npcID != 8588 && npcID != EventInvitation) return 0;
+                        user.PreviousMapUSEINTOURNIES = user.MapID; // as in the original: every event sends back there
                         user.PreviousX = user.X;
                         user.PreviousY = user.Y;
                         return 0;
@@ -1334,7 +1343,7 @@ namespace Albetros.Game
                         {
                             if (user.QualifierMatch != null)
                                 return false;
-                        return !user.UsesNative5987Game && Kernel.EventInProgress;                       
+                        return Kernel.EventInProgress;                       
                     }));
                     scope.SetVariable("CurrentWinner", new Func<Structures.Guild>(delegate()
                     {
@@ -1510,7 +1519,7 @@ namespace Albetros.Game
                   
                     scope.SetVariable("Teleport", new Func<ushort, ushort, uint, int>(delegate(ushort x, ushort y, uint map)
                         {
-                            if(!user.UsesNative5987Game) user.ChangeMap(x, y, map);
+                            if(!user.UsesNative5987Game || LeadsToWaitingRoom(npcID, x, y, map) && Kernel.EventInProgress && user.Alive) user.ChangeMap(x, y, map);
                             return 0;
                         }));
                     scope.SetVariable("AddItemID", new Func<uint, bool>(delegate(uint id)

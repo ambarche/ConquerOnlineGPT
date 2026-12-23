@@ -511,5 +511,16 @@ $toxic = $whirl.GetMethod('ToxicLoss', $all); function Toxic([uint32]$life, [int
 Check 'toxic fog takes 10 to 50 percent of the life that is left' ((Toxic 20000 10) -eq 2000 -and (Toxic 20000 50) -eq 10000 -and (Toxic 4000000000 50) -eq 2000000000 -and (Toxic 20000 50 30) -eq 7000)
 Check 'toxic fog never kills' ((Toxic 1 50) -eq 0 -and (Toxic 2 10) -eq 1 -and (Toxic 0 50) -eq 0 -and (Toxic 500 100) -eq 0 -and (Toxic 500 50 100) -eq 0 -and (Toxic 500 0) -eq 0)
 
+# "Do you wish to join?": the client answers with the kind of the question (6), not with the kind of an NPC page (101).
+$replyType = $game.GetType('Albetros.Game.Packet.NpcReply', $true); $invited = $replyType.GetMethod('TryDecodeNativeInvitation', $all)
+[byte[]]$yes = New-Object byte[] 28; [BitConverter]::GetBytes([uint16]20).CopyTo($yes, 0); [BitConverter]::GetBytes([uint16]2032).CopyTo($yes, 2); $yes[14] = 1; $yes[15] = 6
+$a1 = [object[]]@($yes, [byte]0); $said = $invited.Invoke($null, $a1); [byte[]]$page = $yes.Clone(); $page[15] = 101; $a2 = [object[]]@($page, [byte]0)
+Check 'OK to an invitation is understood, a page of an NPC is not taken for one' ($said -and $a1[1] -eq 1 -and -not $invited.Invoke($null, $a2))
+$leads = $rules.GetMethod('LeadsToWaitingRoom', $all); function Leads([uint32]$npc, [int]$x, [int]$y, [uint32]$map) { $leads.Invoke($null, [object[]]@($npc, [uint16]$x, [uint16]$y, $map)) }
+$deny = $rules.GetMethod('NativeTravelDenied', $all); $open = $rules.GetMethod('NativeTravelReadOnly', $all)
+function Reaches([uint32]$npc, [uint32]$option) { -not $deny.Invoke($null, [object[]]@($npc, $option)) -and $open.Invoke($null, [object[]]@($npc, $option)) }
+Check 'the scripts of the events are reached, guild winner and poker stay closed' ((Reaches 8589 1) -and (Reaches 8588 0) -and (Reaches 8588 1) -and (Reaches 8588 2) -and -not (Reaches 8589 0) -and -not (Reaches 8588 3) -and -not (Reaches 6297 1) -and -not (Reaches 6701 1))
+Check 'only the two scripts of the events lead into the waiting room' ((Leads 8589 54 65 1616) -and (Leads 8588 54 65 1616) -and -not (Leads 8588 54 65 1002) -and -not (Leads 10 54 65 1616) -and -not (Leads 8589 1 1 1616))
+
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

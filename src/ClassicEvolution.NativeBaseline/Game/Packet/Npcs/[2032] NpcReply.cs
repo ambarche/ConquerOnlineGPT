@@ -83,6 +83,16 @@ namespace Albetros.Game.Packet
             return true;
         }
 
+        // The answer to a question of the server with OK and Cancel (Popup). The original takes it like the answer to an NPC.
+        internal static bool TryDecodeNativeInvitation(byte[] frame, out byte option)
+        {
+            option = 255;
+            int end;
+            if (!TryReadDialogStrings(frame, 16, out end) || frame[15] != (byte)DialogAction.Popup) return false;
+            option = frame[14];
+            return true;
+        }
+
         internal static byte[] EncodeNativeDialog(byte[] legacy, uint tick)
         {
             int end;

@@ -561,6 +561,16 @@ namespace Albetros.Game
             {
                 byte option;
                 string input;
+                if (NpcReply.TryDecodeNativeInvitation(frame, out option))
+                {
+                    // Only the invitation to an event is open here; its script (8589) checks that one is about to start.
+                    Handler.PlayJournal.Write(user, "invitation", "npc=" + user.LastNPC + " option=" + option + " event=" + Kernel.EventInProgress);
+                    if (option != 1 || user.LastNPC != Handler.EventInvitation || !user.Alive || !user.FinishedLogin) return;
+                    nativeNpcOptions.Clear(); nativeNpcReady = false; nativeDialogNpc = null;
+                    Handler.Npc(user, Handler.EventInvitation, option);
+                    user.LastNPC = 0; // one answer to one invitation: a second OK would take the waiting room for the way back
+                    return;
+                }
                 if (!NpcReply.TryDecodeNativeAnswer(frame, out option, out input))
                 { Console.WriteLine("NATIVE_NPC answer_not_understood size={0} {1}", frame.Length, BitConverter.ToString(frame, 0, Math.Min(17, frame.Length))); return; }
                 // The client sends 255 after every answer, before it has the next page, and when a page is closed.
