@@ -69,8 +69,39 @@ namespace Albetros.Game
                 }
             }
         }
+        // Buys for the 5987 client. Answers why nothing was bought, or null when the item is in the bag.
+        internal static string BuyNative(ItemPacket packet, Player user)
+        {
+            if (!user.Alive) return "You cannot buy anything now.";
+            // The mall, shop 2888, has no NPC in the original either. Every other shop needs its NPC nearby.
+            if (packet.Id != 2888)
+            {
+                var npc = user.Map.Search<Npc>(packet.Id) as Npc;
+                if (npc == null || Calculations.Movement.Distance(user.X, user.Y, npc.Location.X, npc.Location.Y) > 18)
+                    return "You are too far away from the shop.";
+            }
+            ShopFile.Shop shop;
+            Structures.Itemtype type;
+            if (!ShopFile.Shops.TryGetValue(packet.Id, out shop) || shop.UID == 0 || !shop.Items.Contains(packet.Data1) ||
+                !Kernel.Itemtypes.TryGetValue(packet.Data1, out type)) return "This server does not sell that item.";
+            bool cp = shop.MoneyType == ShopFile.MoneyType.ConquerPoints;
+            uint price = cp ? type.EMoneyPrice : type.Price, cost;
+            // The mall lists SpeedArrow (1050002) for 0 CP and every NPC buys it for silver.
+            if (price == 0) return "This server does not sell that item.";
+            if (!TryShopCost(price, packet.Data2, user.Inventory.Count, out cost)) return "There is not enough room in your bag.";
+            if ((cp ? user.CP : user.Money) < cost) return cp ? "You do not have enough CPs." : "You do not have enough silver.";
+            byte plus = cp && type.Id >= 730001 && type.Id <= 730008 ? (byte)(type.Id % 10) : (byte)0;
+            return user.TryNativeShopBuy(type.Id, packet.Data2, cp, price, plus) ? null : "The purchase was not completed.";
+        }
+
         public static void BuyFromShop(ItemPacket packet, Player user)
         {
+            if (user.UsesNative5987Game)
+            {
+                string refused = BuyNative(packet, user);
+                if (refused != null) user.SendSystemMsg(refused);
+                return;
+            }
 
             ILocatableObject pull = user.Map.Search<Npc>(packet.Id);
             if (pull is Npc)
@@ -80,11 +111,6 @@ namespace Albetros.Game
                     if (role != null && Calculations.Movement.Distance(user.X, user.Y, role.Location.X, role.Location.Y) > 18)
                         return;
             }
-
-            // The mall, shop 2888, has no NPC in the original either. Every other shop needs its NPC nearby.
-            if (user.UsesNative5987Game && (!user.Alive || (packet.Id != 2888 && (!(pull is Npc) ||
-                Calculations.Movement.Distance(user.X, user.Y, ((Npc)pull).Location.X, ((Npc)pull).Location.Y) > 18))))
-                return;
 
             ShopFile.Shop shop = new ShopFile.Shop();
             if (ShopFile.Shops.TryGetValue(packet.Id, out shop))
@@ -107,16 +133,6 @@ namespace Albetros.Game
                     if (!TryShopCost(iteminfo.EMoneyPrice, amount, user.Inventory.Count, out cpCost)) return;
                 }
                 else return;
-                if (user.UsesNative5987Game)
-                {
-                    bool cp = shop.MoneyType == ShopFile.MoneyType.ConquerPoints;
-                    byte plus = cp && iteminfo.Id >= 730001 && iteminfo.Id <= 730008 ?
-                        (byte)(iteminfo.Id % 10) : (byte)0;
-                    uint price = cp ? iteminfo.EMoneyPrice : iteminfo.Price;
-                    // The mall lists SpeedArrow (1050002) for 0 CP and every NPC buys it for silver.
-                    if (price != 0) user.TryNativeShopBuy(iteminfo.Id, amount, cp, price, plus);
-                    return;
-                }
                 switch (shop.MoneyType)
                 {
                     case ShopFile.MoneyType.Gold: 

@@ -228,6 +228,9 @@ namespace Albetros.Game
                         return ALTTower;
                     case ItemLocation.ALTSteed:
                         return ALTSteed;
+                    case (ItemLocation)13: // no slot of the original has these two numbers
+                    case (ItemLocation)14:
+                        return null;
                     default:
                         Console.WriteLine("Unhandled Item location type: " + loc);
                         return null;

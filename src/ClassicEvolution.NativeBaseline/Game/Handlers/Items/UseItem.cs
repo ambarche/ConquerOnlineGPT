@@ -902,6 +902,23 @@ namespace Albetros.Game
                 case 1002050:
                     user.Health += 3000;
                     break;
+                // Sold by the 5987 client; the amounts are those of its itemtype.dat.
+                case ShopFile.LifePotion:
+                    user.Health += 5000;
+                    break;
+                case 725065: // 7StarOintment
+                    user.Health += 8000;
+                    break;
+                case 725066: // SerenityPill
+                    user.Mana += 8000;
+                    break;
+                // One stack of five, so in one transaction: all of them, or nothing and the pouch stays.
+                case 725067: // 7StarPouch
+                    remove = user.AddItem(new Structures.ItemInfo(725065) { Amount = 5 });
+                    break;
+                case 725068: // SerenityPouch
+                    remove = user.AddItem(new Structures.ItemInfo(725066) { Amount = 5 });
+                    break;
                 #endregion
                 #region Mana Potions
                 case 1001000: // Agrypnotic

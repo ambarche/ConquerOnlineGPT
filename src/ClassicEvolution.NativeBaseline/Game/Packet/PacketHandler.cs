@@ -362,9 +362,15 @@ namespace Albetros.Game
             ItemPacket request;
             if (!ItemPacket.TryDecodeNativeRequest(frame, out request) || !user.FinishedLogin ||
                 !user.CanAcceptSessionInput() || user.Map == null) return;
+            if (request.Action == ItemAction.QueryMoneySaved) { HandleNativeWarehouseMoneyQuery(frame); return; }
+            Handler.PlayJournal.Item(user, "item action=" + request.Action + " id=" + request.Id + " data=" + request.Data1 + "," + request.Data2,
+                () => RunNativeItem(request, frame));
+        }
+
+        private void RunNativeItem(ItemPacket request, byte[] frame)
+        {
             switch (request.Action)
             {
-                case ItemAction.QueryMoneySaved: HandleNativeWarehouseMoneyQuery(frame); return;
                 case ItemAction.SaveMoney: MoveNativeWarehouseMoney(request, true); return;
                 case ItemAction.DrawMoney: MoveNativeWarehouseMoney(request, false); return;
                 case ItemAction.Unequip: UnequipItem(request); return;
@@ -1726,6 +1732,8 @@ namespace Albetros.Game
                                                 TargetX = Convert.ToUInt16(xx);
                                                 TargetY = Convert.ToUInt16(yy);
                                                 // receive.TargetId = Target;
+                                                Handler.PlayJournal.Write(user, "skill", "id=" + SkillId + " known=" + user.Skills.ContainsKey(SkillId) +
+                                                    " mana=" + user.Mana + " stamina=" + user.Stamina + " target=" + receive.TargetId);
                                                 receive.MagicType = SkillId;
                                                 receive.PositionX = TargetX;
                                                 receive.PositionY = TargetY;
@@ -1812,7 +1820,7 @@ namespace Albetros.Game
                                 {
                                     uint equipment, stone; byte slot; bool remove;
                                     if (NativeRegistered() && TryDecodeNativeGem(packet, user.UID, out equipment, out stone, out slot, out remove))
-                                        user.TryNativeSocketGem(equipment, stone, slot, remove);
+                                        Handler.PlayJournal.Item(user, "gem remove=" + remove, () => user.TryNativeSocketGem(equipment, stone, slot, remove));
                                     if (!user.CanAcceptSessionInput()) user.Disconnect(false);
                                     return;
                                 }
@@ -2115,7 +2123,7 @@ namespace Albetros.Game
 
                         case 1101:
                             {
-                                if (user.UsesNative5987Game) { HandleNativePickup(packet); return; }
+                                if (user.UsesNative5987Game) { Handler.PlayJournal.Item(user, "pickup", () => HandleNativePickup(packet)); return; }
                                 Packet.GroundItem receive = ptr;
                                 if (receive.Unknown1 == 0)
                                 {
@@ -2166,7 +2174,8 @@ namespace Albetros.Game
                             {
                                 if (user.UsesNative5987Game)
                                 {
-                                    if (packet.Length > 8 && packet[8] != Packet.Items.Warehouse.DisplayWH) DispatchNativeWarehouseMutation(packet);
+                                    if (packet.Length > 8 && packet[8] != Packet.Items.Warehouse.DisplayWH)
+                                        Handler.PlayJournal.Item(user, "warehouse mode=" + packet[8], () => DispatchNativeWarehouseMutation(packet));
                                     else HandleNativeWarehouseView(packet);
                                     break;
                                 }
@@ -2647,7 +2656,7 @@ namespace Albetros.Game
                         #region 2036 Composition
                         case 2036:
                             {
-                                Handler.CompositionHandler(packet, user);
+                                Handler.PlayJournal.Item(user, "compose", () => Handler.CompositionHandler(packet, user));
                                 break;
                             }
                         #endregion
@@ -3707,6 +3716,7 @@ namespace Albetros.Game
                         default:
                             {
                                 Kernel.WriteLine("Unhandled packet type[{0}] from player[{1}]", type, user.Name);
+                                Handler.PlayJournal.Unknown(user, type, packet);
                                 break;
                             }
                     }

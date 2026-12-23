@@ -3474,6 +3474,21 @@ namespace Albetros.Game
             }
         }
 
+        // The GM command of the original: up again on the same spot. The death timer must not turn him into a ghost afterwards.
+        internal bool TryNativeCommandRevive()
+        {
+            lock (persistenceGate)
+            {
+                if (!UsesNative5987Game || !FinishedLogin || !OwnsSession() || Health != 0 || Map == null ||
+                    Permission != PlayerPermission.GM || System.Threading.Volatile.Read(ref disconnectStarted) != 0) return false;
+                DelayedActions.RemoveAction(DelayedActionType.ToGhost);
+                ReviveNOCHECKS();
+                UpdateBroadcastSet(true);
+                CleanupStep("native_command_revive_save", SaveCore);
+                return true;
+            }
+        }
+
         internal bool TryNativeCommandTeleport(uint map, ushort x, ushort y)
         {
             lock (persistenceGate)

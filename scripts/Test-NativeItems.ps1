@@ -406,5 +406,43 @@ $reply = $game.GetType('Albetros.Game.Packet.NpcReply', $true).GetMethod('TryDec
 $understood = $reply.Invoke($null, $answer); [void]$handler.GetMethod('HandleNativeNpcAnswer', $all).Invoke($npcHandler.PSObject.BaseObject, [object[]]@(, $close))
 Check 'the next page of an NPC stays open' ($understood -and $answer[1] -eq 255 -and $offered.Contains([byte]2) -and (Find-Field $handler 'nativeNpcReady').GetValue($npcHandler.PSObject.BaseObject))
 
+# Shops: what the client shows and the database knows is sold; the rest is refused with a message.
+$rules = $game.GetType('Albetros.Game.Handler', $true); $shopType = $game.GetType('Albetros.Game.ShopFile', $true); $typeType = $game.GetType('Albetros.Game.Structures+Itemtype', $true)
+$misc = Join-Path (Split-Path $game.Location) 'Misc'; $everything = [Func[uint32, bool]] { param($id) $id -ne 730008 }; $quiet = [Action[string]] { param($m) }
+$shops = $shopType.GetMethod('ParseShops', $all).Invoke($null, [object[]]@([string[]][IO.File]::ReadAllLines("$misc\Shop.dat"), [string[]][IO.File]::ReadAllLines("$misc\emoneyshop.ini"), $everything, $quiet))
+$before = @{}; foreach ($id in 3, 5, 141, 2888) { $before[$id] = @($shops[[uint32]$id].Items) }
+$addItems = $shopType.GetMethod('AddClientItems', $all); [void]$addItems.Invoke($null, [object[]]@($shops, $everything)); $once = $shops[[uint32]2888].Items.Count
+[void]$addItems.Invoke($null, [object[]]@($shops, $everything))
+function Sells([int]$shop, [int]$item) { $shops[[uint32]$shop].Items.Contains([uint32]$item) }
+Check 'the mall sells what the client shows' ((Sells 2888 1088000) -and (Sells 2888 700073) -and (Sells 2888 723717) -and -not (Sells 2888 730008) -and -not (Sells 2888 754999) -and $shops[[uint32]2888].Items.Count -eq $once)
+Check 'the drugstores sell LifePotion and the gates' ((Sells 141 1000040) -and (Sells 3 1000040) -and (Sells 3 1060024) -and -not (Sells 141 1060024))
+Check 'nothing disappears from a shop' (-not @(foreach ($id in $before.Keys) { foreach ($i in $before[$id]) { if (-not (Sells $id $i)) { $i } } }) -and $shops[[uint32]5].Items.Count -eq $before[5].Count)
+$types = $kernel.GetField('Itemtypes', $all).GetValue($null); $types.Clear()
+function Add-Type5987([uint32]$id, [uint32]$price, [uint32]$cp) { $t = [Activator]::CreateInstance($typeType); foreach ($v in @('Id', $id), @('Name', "item$id"), @('Price', $price), @('EMoneyPrice', $cp)) { $typeType.GetField($v[0], $all).SetValue($t, $v[1]) }; $types.Add($id, $t) }
+Add-Type5987 1002050 1000 0; Add-Type5987 1088000 10000 215; Add-Type5987 1050002 3400 0
+[void]$shopType.GetMethod('AddLifePotion', $all).Invoke($null, [object[]]@(, $types)); $potion = $types[[uint32]1000040]
+Check 'LifePotion gives 5000 HP for 3000 silver' ($potion.Id -eq 1000040 -and $potion.Price -eq 3000 -and $potion.Life -eq 5000 -and $types[[uint32]1002050].Price -eq 1000)
+$shopType.GetField('Shops', $all).SetValue($null, $shops); $buy = $rules.GetMethod('BuyNative', $all); $health = Find-Field $playerType '_health'
+function Buy([uint32]$item, [uint32]$amount) { $buy.Invoke($null, [object[]]@((Decode (Frame 2888 $item 1 $amount)), $player)) }
+$health.SetValue($player, [uint32]0); $dead = Buy 1088000 1; $health.SetValue($player, [uint32]100)
+Check 'every refusal has its reason' ($dead -match 'now' -and (Buy 2100105 1) -match 'not sell' -and (Buy 1050002 1) -match 'not sell' -and (Buy 1088000 1) -match 'enough CPs' -and (Buy 1088000 41) -match 'room')
+
+# GM commands of the 5987 client.
+$classify = $rules.GetMethod('ClassifyNativeGmCommand', $all); $rank = $classify.GetParameters()[0].ParameterType
+function Ask-Gm([string]$line, [string]$as = 'GM', [bool]$talk = $true) { "$($classify.Invoke($null, [object[]]@([Enum]::Parse($rank, $as), [string[]]$line.Split(' '), $talk)))" }
+$good = '/help', '/map 300 278 1002', '/locate', '/set money 1000000', '/set CP 1000', '/level 1', '/LEVEL 140', '/job 15', '/job 145', '/str 275', '/stat 0', '/skill 1000 4', '/prof 410 20', '/heal', '/revive', '/xp', '/finditem dragon', '/itemid 410009', '/itemid 410009 12 7 255 13 13', '/clearinventory'
+$wrong = '/map 300 278', '/set gold 5', '/set money -1', '/level 0', '/level 141', '/level', '/job 16', '/job 35', '/job 102', '/job 146', '/str 276', '/skill 1000', '/prof 410 21', '/heal 5', '/finditem ab', '/itemid', '/itemid 410009 13', '/itemid 410009 1 2', '/itemid 410009 1 9', '/itemid x'
+Check 'commands of a GM' (-not @($good | Where-Object { (Ask-Gm $_) -ne 'Allowed' }) -and -not @($wrong | Where-Object { (Ask-Gm $_) -ne 'Usage' }))
+Check 'commands of everybody else' (-not @($good | Where-Object { (Ask-Gm $_ 'PM') -ne 'Denied' }) -and (Ask-Gm '/permission' 'Player') -eq 'Permission' -and (Ask-Gm '/runpoker') -eq 'Unavailable' -and (Ask-Gm '/heal' 'GM' $false) -eq 'Unavailable')
+
+# The log says whether a request changed anything.
+$state = $rules.GetMethod('ItemState', $all); $gear = Find-Field $playerType 'Equipment'; if ($gear -and -not $gear.GetValue($player)) { $gear.SetValue($player, (New-Raw $gear.FieldType)) }
+$amount = $item.GetType().GetMember('Amount', $all)[0]; $bag2 = [Activator]::CreateInstance($bagType, [object[]]@(40)); $field.SetValue($player, $bag2)
+[void]$bagType.GetMethod('Add', [type[]]@([uint32], $item.GetType())).Invoke($bag2, [object[]]@([uint32]7001, $item)); $a1 = $state.Invoke($null, [object[]]@(, $player)); $a2 = $state.Invoke($null, [object[]]@(, $player))
+$amount.SetValue($item, [uint16]9); $a3 = $state.Invoke($null, [object[]]@(, $player))
+Check 'a change of the bag is seen' ($a1 -eq $a2 -and $a1 -ne $a3)
+$hide = $game.GetType('Albetros.Game.Handler+PlayJournal', $true).GetMethod('WithoutText', $all); [byte[]]$note = 28, 0, 0x57, 4, 65, 66, 67, 0, 115, 101, 99, 114, 101, 116, 0, 200
+Check 'text never gets into the log' (($hide.Invoke($null, [object[]]@(, $note))) -eq '1C 00 57 04 41 42 43 00 .. .. .. .. .. .. 00 C8')
+
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

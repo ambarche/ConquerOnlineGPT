@@ -1864,6 +1864,8 @@ namespace Albetros.Game
                 {
                     attacked.Health -= (ushort)damage;
                     CombatDiagnostic.Health(attacker, attacked, "nonlethal_hp_after", damage);
+                    global::Albetros.Game.Handler.PlayJournal.Write(attacker as Player ?? attacked as Player, "hit",
+                        (attacker is Player ? "given" : "taken") + " damage=" + damage + " left=" + attacked.Health);
                     if (attacker is Player)
                     {
                         Player role = attacker as Player;
@@ -2164,7 +2166,12 @@ namespace Albetros.Game
                     }
                     attacked.Health = 0;
                     CombatDiagnostic.Health(attacker, attacked, "lethal_hp_after", damage);
+                    var hunter = attacker as Player;
+                    ulong expBefore = hunter == null ? 0 : hunter.Experience; int levelBefore = hunter == null ? 0 : hunter.Level;
                     attacked.Kill(attacker);
+                    global::Albetros.Game.Handler.PlayJournal.Write(hunter ?? attacked as Player, hunter == null ? "died" : "kill",
+                        hunter == null ? "damage=" + damage : "target=" + attacked.UID + " damage=" + damage + " exp=" + expBefore + "->" +
+                        hunter.Experience + " level=" + levelBefore + "->" + hunter.Level);
                     CombatDiagnostic.Health(attacker, attacked, "kill_returned_hp", damage);
                     Packet.InteractPacket killpack = new Packet.InteractPacket
                     {

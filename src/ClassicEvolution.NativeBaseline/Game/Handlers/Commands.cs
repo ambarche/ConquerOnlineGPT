@@ -113,32 +113,61 @@ namespace Albetros.Game
             }
         }
 
-        internal enum NativeGmAction { Unavailable, Denied, Usage, Permission, Map, Money, CP, Item }
+        internal enum NativeGmAction { Unavailable, Denied, Usage, Permission, Allowed }
 
         // Exact native Talk allowlist. No generic legacy command dispatch or numeric enum aliases.
+        internal static readonly string[][] NativeGmCommands = {
+            new[]{"/help", ""}, new[]{"/permission", ""}, new[]{"/map", "X Y MapID"}, new[]{"/locate", ""},
+            new[]{"/set", "Money amount or /set CP amount"}, new[]{"/level", "1-140"}, new[]{"/job", "number, for example 15, 25, 45, 55, 65, 135, 145"},
+            new[]{"/str", "0-275"}, new[]{"/agi", "0-275"}, new[]{"/vit", "0-275"}, new[]{"/spi", "0-275"}, new[]{"/stat", "0-275"},
+            new[]{"/skill", "SkillID level"}, new[]{"/prof", "WeaponType 0-20"}, new[]{"/heal", ""}, new[]{"/revive", ""}, new[]{"/xp", ""},
+            new[]{"/finditem", "part of the name"}, new[]{"/itemid", "ItemID [plus] [bless] [enchant] [gem1] [gem2]"}, new[]{"/clearinventory", ""} };
+
+        private static bool NativeNumber(string text, uint minimum, uint maximum, out uint value)
+        {
+            return uint.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out value) && value >= minimum && value <= maximum;
+        }
+
+        // The classes of the original: Trojan, Warrior, Archer, Ninja, Monk, Taoist, Water and Fire.
+        internal static bool NativeJobExists(uint job)
+        {
+            return job / 10 >= 1 && job / 10 <= 6 && job / 10 != 3 && job % 10 <= 5 || job == 100 || job == 101 ||
+                job >= 132 && job <= 135 || job >= 142 && job <= 145;
+        }
+
         internal static NativeGmAction ClassifyNativeGmCommand(PlayerPermission permission, string[] data, bool talk)
         {
             if (!talk || data == null || data.Length == 0 || String.IsNullOrEmpty(data[0]))
                 return NativeGmAction.Unavailable;
             string command = data[0].ToLowerInvariant();
+            if (!NativeGmCommands.Any(c => c[0] == command)) return NativeGmAction.Unavailable;
             if (command == "/permission")
                 return data.Length == 1 ? NativeGmAction.Permission : NativeGmAction.Usage;
-            if (command != "/map" && command != "/set" && command != "/itemid")
-                return NativeGmAction.Unavailable;
             if (permission != PlayerPermission.GM) return NativeGmAction.Denied;
-            uint value; ushort x, y; uint map;
-            if (command == "/map")
-                return TryNativeMapCommand(data,out x,out y,out map) ? NativeGmAction.Map : NativeGmAction.Usage;
-            if (command == "/itemid")
-                return data.Length == 2 && uint.TryParse(data[1],NumberStyles.None,CultureInfo.InvariantCulture,out value) && value > 0
-                    ? NativeGmAction.Item : NativeGmAction.Usage;
-            if (data.Length != 3 || !uint.TryParse(data[2],NumberStyles.None,CultureInfo.InvariantCulture,out value))
-                return NativeGmAction.Usage;
-            if (String.Equals(data[1],"Money",StringComparison.OrdinalIgnoreCase) && Database.ValidNativeCurrency(value,0))
-                return NativeGmAction.Money;
-            if (String.Equals(data[1],"CP",StringComparison.OrdinalIgnoreCase) && Database.ValidNativeCurrency(0,value))
-                return NativeGmAction.CP;
-            return NativeGmAction.Usage;
+            uint value, second; ushort x, y; bool good;
+            switch (command)
+            {
+                case "/map": good = TryNativeMapCommand(data, out x, out y, out value); break;
+                case "/set":
+                    good = data.Length == 3 && NativeNumber(data[2], 0, uint.MaxValue, out value) &&
+                        (String.Equals(data[1], "Money", StringComparison.OrdinalIgnoreCase) && Database.ValidNativeCurrency(value, 0) ||
+                         String.Equals(data[1], "CP", StringComparison.OrdinalIgnoreCase) && Database.ValidNativeCurrency(0, value));
+                    break;
+                case "/level": good = data.Length == 2 && NativeNumber(data[1], 1, 140, out value); break;
+                case "/job": good = data.Length == 2 && NativeNumber(data[1], 10, 145, out value) && NativeJobExists(value); break;
+                case "/str": case "/agi": case "/vit": case "/spi": case "/stat":
+                    good = data.Length == 2 && NativeNumber(data[1], 0, 275, out value); break;
+                case "/skill": good = data.Length == 3 && NativeNumber(data[1], 1, ushort.MaxValue, out value) && NativeNumber(data[2], 0, byte.MaxValue, out second); break;
+                case "/prof": good = data.Length == 3 && NativeNumber(data[1], 1, ushort.MaxValue, out value) && NativeNumber(data[2], 0, 20, out second); break;
+                case "/finditem": good = data.Length == 2 && data[1].Length >= 3; break;
+                case "/itemid":
+                    good = data.Length >= 2 && data.Length <= 7 && NativeNumber(data[1], 1, uint.MaxValue, out value);
+                    for (int i = 2; good && i < data.Length; i++)
+                        good = NativeNumber(data[i], 0, i == 2 ? 12u : i == 3 ? 7u : byte.MaxValue, out value) && (i != 3 || value == 0 || value % 2 == 1);
+                    break;
+                default: good = data.Length == 1; break; // /help /locate /heal /revive /xp /clearinventory
+            }
+            return good ? NativeGmAction.Allowed : NativeGmAction.Usage;
         }
 
         internal static void HandleNativeGmCommand(Player user, string[] data, bool talk)
@@ -150,34 +179,160 @@ namespace Albetros.Game
                 user.SendSystemMsg("Permission: {0} ({1})",user.Permission,(uint)user.Permission);
                 return;
             }
-            if (action==NativeGmAction.Unavailable) {user.SendSystemMsg("Command not available.");return;}
-            if (action==NativeGmAction.Denied) {user.SendSystemMsg("You do not have permission to use this command.");return;}
-            if (action==NativeGmAction.Usage) {user.SendSystemMsg("Usage: /permission, /map X Y MapID, /set Money amount, /set CP amount, /itemid ItemID");return;}
-            if (action==NativeGmAction.Map) {Command_ChangeMap(user,data);return;}
+            string command = data == null || data.Length == 0 ? "" : data[0].ToLowerInvariant();
+            string result = action.ToString();
+            if (action==NativeGmAction.Unavailable) user.SendSystemMsg("There is no such command. Write /help.");
+            else if (action==NativeGmAction.Denied) user.SendSystemMsg("You do not have permission to use this command.");
+            else if (action==NativeGmAction.Usage) user.SendSystemMsg("Write: " + String.Join(" ", NativeGmCommands.First(c => c[0] == command)));
+            else result = RunNativeGmCommand(user, command, data) ? "done" : "refused";
+            // Never what was typed after an unknown slash: it can be a sentence.
+            PlayJournal.Write(user, "command", action==NativeGmAction.Unavailable ? result : command + " " + result);
+        }
+
+        private static bool RunNativeGmCommand(Player user, string command, string[] data)
+        {
+            switch (command)
+            {
+                case "/map": return Command_ChangeMap(user, data);
+                case "/help":
+                    foreach (var c in NativeGmCommands) user.SendSystemMsg(String.Join(" ", c));
+                    return true;
+                case "/locate": user.SendSystemMsg("/map {0} {1} {2}", user.X, user.Y, user.MapID); return true;
+                case "/finditem":
+                    var found = Kernel.Itemtypes.Values.Where(i => i.Name != null &&
+                        i.Name.IndexOf(data[1], StringComparison.OrdinalIgnoreCase) >= 0).OrderBy(i => i.Id).Take(8).ToArray();
+                    foreach (var i in found) user.SendSystemMsg("/itemid " + i.Id + "   " + i.Name + "  level " + i.Requirements.Level);
+                    if (found.Length == 0) user.SendSystemMsg("No item with that name.");
+                    return found.Length > 0;
+            }
             bool committed=false;
             try
             {
                 bool entered=Kernel.TryRunExclusiveItemMutation(() =>
                 {
                     if (user.Permission!=PlayerPermission.GM || !user.FinishedLogin || !user.CanAcceptSessionInput() ||
-                        !user.Alive || user.Trade!=null || (user.Shop!=null && user.Shop.Vending)) return;
-                    if (action==NativeGmAction.Item)
-                    {
-                        committed=Command_ItemID(user,data);
-                    }
-                    else
-                    {
-                        // Existing native Money/CP property owners commit before publication.
-                        committed=Command_Set(user,data);
-                        if (committed) user.SendSystemMsg("Balance set successfully.");
-                    }
+                        user.Alive==(command=="/revive") || user.Trade!=null || (user.Shop!=null && user.Shop.Vending)) return;
+                    committed=ApplyNativeGmCommand(user,command,data);
                 });
-                if (!entered || !committed) user.SendSystemMsg("GM mutation rejected or not confirmed.");
+                if (entered && committed) user.SendSystemMsg(command + ": done.");
+                else user.SendSystemMsg(command=="/revive" ? "/revive: you are not dead." : command + ": not possible now.");
             }
             catch (Exception ex)
             {
+                committed=false;
                 Console.WriteLine("NATIVE_GM_MUTATION_FAIL {0}",ex.GetType().Name);
                 user.SendSystemMsg("GM mutation not confirmed.");
+            }
+            return committed;
+        }
+
+        private static bool ApplyNativeGmCommand(Player user, string command, string[] data)
+        {
+            Structures.ProficiencySpellStructure known;
+            switch (command)
+            {
+                case "/itemid": return Command_ItemID(user, data);
+                case "/set": return Command_Set(user, data); // the Money and CP properties commit before publication
+                case "/level": return SetNativeLevel(user, byte.Parse(data[1]));
+                case "/job": return Set_Job(user, data);
+                case "/str": return Set_Str(user, data);
+                case "/agi": return Set_Agi(user, data);
+                case "/vit": return Set_Vit(user, data);
+                case "/spi": return Set_Spi(user, data);
+                case "/stat": return Set_Stat(user, data);
+                case "/heal": return Command_Heal(user, data);
+                case "/xp": return Command_Xp(user, data);
+                case "/revive": return user.TryNativeCommandRevive();
+                // Through the transaction of trainers and books, which never lowers a level.
+                case "/skill":
+                    user.AddSkill(ushort.Parse(data[1]), ushort.Parse(data[2]), 0);
+                    return user.Skills.TryGetValue(ushort.Parse(data[1]), out known) && known.Level == ushort.Parse(data[2]);
+                case "/prof":
+                    user.AddProf(ushort.Parse(data[1]), ushort.Parse(data[2]), 0);
+                    return user.Profs.TryGetValue(ushort.Parse(data[1]), out known) && known.Level == ushort.Parse(data[2]);
+                case "/clearinventory":
+                    foreach (var item in user.Inventory.Values.ToArray()) user.RemoveItem(item, Math.Max((ushort)1, item.Amount));
+                    return user.Inventory.Count == 0;
+            }
+            return false;
+        }
+
+        // The original sets the level below and then calls LevelUp, which takes the stats of a level up to 120 from the
+        // original table and gives 3 points for each level above it. Going above 120 therefore passes every level, and
+        // going down takes the 3 points of each level back.
+        private static bool SetNativeLevel(Player user, byte level)
+        {
+            user.Experience = 0;
+            if (level <= 120 || level <= user.Level)
+            {
+                int points = Math.Max(0, user.StatPoint - 3 * Math.Max(0, Math.Max(user.Level, (byte)120) - Math.Max(level, (byte)120)));
+                user.Level = (byte)(level - 1); user.LevelUp();
+                user.SetCharacterAttributes(user.Strength, user.Agility, user.Vitality, user.Spirit, (ushort)points);
+            }
+            else
+            {
+                if (user.Level < 120) { user.Level = 119; user.LevelUp(); }
+                while (user.Level < level) user.LevelUp();
+            }
+            return user.Level == level;
+        }
+
+        // Everything that an item request can change, to tell in the log whether it did anything.
+        internal static string ItemState(Player user)
+        {
+            Func<Structures.ItemInfo, string> one = i => i == null ? "-" : String.Join(":", i.UniqueID, i.StaticID, i.Amount, i.Plus,
+                i.Bless, i.Enchant, i.Gem1, i.Gem2, i.CurrentDura, i.Composition, i.SocketProgress);
+            var worn = new[] { ItemLocation.Head, ItemLocation.Necklace, ItemLocation.Armor, ItemLocation.WeaponR, ItemLocation.WeaponL,
+                ItemLocation.Ring, ItemLocation.Bottle, ItemLocation.Boots, ItemLocation.Garment, ItemLocation.Fan, ItemLocation.Tower, ItemLocation.Steed,
+                ItemLocation.AccessoryL, ItemLocation.AccessoryR, ItemLocation.SteedArmor, ItemLocation.Crop,
+                ItemLocation.ALTHead, ItemLocation.ALTNecklace, ItemLocation.ALTArmor, ItemLocation.ALTWeaponR, ItemLocation.ALTWeaponL,
+                ItemLocation.ALTRing, ItemLocation.ALTBottle, ItemLocation.ALTBoots, ItemLocation.ALTGarment, ItemLocation.ALTFan,
+                ItemLocation.ALTTower, ItemLocation.ALTSteed };
+            return String.Join("|", user.Money, user.CP, user.WarehouseMoney,
+                String.Join(",", user.Inventory.Values.OrderBy(i => i.UniqueID).Select(one)),
+                String.Join(",", worn.Select(slot => one(user.Equipment.GetItemBySlot(slot)))));
+        }
+
+        // The owner plays, the log tells what worked and what did nothing: one line for each request, no chat text, no names.
+        internal static class PlayJournal
+        {
+            private const int MaxLines = 6000;
+            private static int lines, hits; // a long fight must not use up the room for everything else
+            private static readonly HashSet<int> unknown = new HashSet<int>();
+
+            internal static void Write(Player user, string what, string text)
+            {
+                if (user == null || !user.UsesNative5987Game || what == "hit" && System.Threading.Interlocked.Increment(ref hits) > MaxLines / 10 ||
+                    System.Threading.Interlocked.Increment(ref lines) > MaxLines) return;
+                try { Console.WriteLine("PLAY {0} {1} map={2} at={3},{4}", what, text, user.MapID, user.X, user.Y); }
+                catch (System.IO.IOException) { }
+            }
+
+            internal static void Item(Player user, string what, Action request)
+            {
+                string before = ItemState(user);
+                request();
+                Write(user, what, (before == ItemState(user) ? "NOTHING_CHANGED" : "done") +
+                    " money=" + user.Money + " cp=" + user.CP + " bag=" + user.Inventory.Count);
+            }
+
+            // Numbers stay, anything that can be text (four or more readable characters in a row) becomes "..".
+            internal static string WithoutText(byte[] packet)
+            {
+                int length = Math.Min(64, packet.Length); var shown = new string[length];
+                for (int i = 0, end; i < length; i = Math.Max(end, i + 1))
+                {
+                    for (end = i; end < packet.Length && packet[end] >= 32 && packet[end] != 127; ) end++;
+                    for (int j = i; j < Math.Min(length, Math.Max(end, i + 1)); j++) shown[j] = end - i >= 4 ? ".." : packet[j].ToString("X2");
+                }
+                return String.Join(" ", shown);
+            }
+
+            // The first 64 bytes of a message that this server does not know, once for each type.
+            internal static void Unknown(Player user, int type, byte[] packet)
+            {
+                lock (unknown) if (!unknown.Add(type)) return;
+                Write(user, "unknown", "type=" + type + " size=" + packet.Length + " " + WithoutText(packet));
             }
         }
 
