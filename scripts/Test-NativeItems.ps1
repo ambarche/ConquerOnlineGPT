@@ -398,5 +398,13 @@ Check "monsters live in the hunting zones of the client ($missed)" (-not $missed
 Check 'the gateman still gives the pack, now to the job centre of the new map' ((Leave-Starter 0) -eq 'Committed/True/False')
 $city.GetField('Active', $all).SetValue($null, $false)
 
+# An NPC with more than one page: the 255 that follows every answer must not take back the page that was just sent.
+$npcHandler = New-Raw $handler; Set-Field $npcHandler 'nativeNpcGate' (New-Object object); Set-Field $npcHandler 'user' $player; Set-Field $npcHandler 'nativeNpcReady' $true
+$offered = New-Object 'System.Collections.Generic.HashSet[byte]'; [void]$offered.Add([byte]2); Set-Field $npcHandler 'nativeNpcOptions' $offered.PSObject.BaseObject
+[byte[]]$close = New-Object byte[] 28; $close[0] = 20; [BitConverter]::GetBytes([uint16]2032).CopyTo($close, 2); $close[14] = 255; $close[15] = 101
+$reply = $game.GetType('Albetros.Game.Packet.NpcReply', $true).GetMethod('TryDecodeNativeAnswer', $all); $answer = [object[]]@($close, [byte]0, '')
+$understood = $reply.Invoke($null, $answer); [void]$handler.GetMethod('HandleNativeNpcAnswer', $all).Invoke($npcHandler.PSObject.BaseObject, [object[]]@(, $close))
+Check 'the next page of an NPC stays open' ($understood -and $answer[1] -eq 255 -and $offered.Contains([byte]2) -and (Find-Field $handler 'nativeNpcReady').GetValue($npcHandler.PSObject.BaseObject))
+
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

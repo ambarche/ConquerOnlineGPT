@@ -87,7 +87,7 @@ try {
    foreach($name in 'version.dat','ini\GameSetup.ini','ini\info.ini','Server.dat'){ $approved.Add($name,(Get-FileHash (Join-Path $game $name) -Algorithm SHA256).Hash) }
    $first=TreeRefusal
    Put 'ini\GameSetup.ini' 'changed by the game'; Put 'debug\2026_12_22.log' 'x'; Put 'Log\Champions_EU\4282592\setup.ini' 'x'; Put 'screenshot\1.bmp' 'x'
-   foreach($name in 'Log\Champions_EU\0\CHAT\ChatLog.log','Log\0\Setup.ini','debug.log','leavewordsystem.log','temp\Slient_1.tmp'){ Put $name 'x' }
+   foreach($name in 'Log\Champions_EU\0\CHAT\ChatLog.log','Log\0\Setup.ini','debug.log','leavewordsystem.log','ini\MsgBoxEx.ini','ini\chatSetup.ini','temp\Slient_1.tmp'){ Put $name 'x' }
    Case 'second_play_accepted' ($first -eq '' -and (TreeRefusal) -eq '')
    Put 'debug\x.dll' 'x'; Case 'program_in_log_folder_rejected' ((TreeRefusal) -like '*Unexpected original client file: debug\x.dll*'); [IO.File]::Delete((Join-Path $game 'debug\x.dll'))
    Put 'Log\Champions_EU\0\CHAT\x.exe' 'x'; Case 'program_in_chat_folder_rejected' ((TreeRefusal) -like '*Unexpected original client file: Log\Champions_EU\0\CHAT\x.exe*'); [IO.File]::Delete((Join-Path $game 'Log\Champions_EU\0\CHAT\x.exe'))

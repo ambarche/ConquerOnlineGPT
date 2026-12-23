@@ -59,10 +59,12 @@ internal static partial class Launcher
     // Pictures in screenshot are added. Without this, Play works once and is refused ever after.
     // Names from the client itself: LOG/%s/%s/CHAT/%s with ChatLog.log, debug.log, leavewordsystem.log, temp/Slient_%u.tmp.
     // Only text and pictures: programs and scripts stay refused in these folders too.
+    // The settings are all files that its WritePrivateProfileString calls reach: ini\GameSetup.ini, ini\MsgBoxEx.ini
+    // (place of the question boxes, 0x5DA978), GuiSetup.ini, and from Chat.dll ini\chatSetup.ini and ini\CHATGUI.ini.
     static bool WrittenByClient(string relative)
     {
         return System.Text.RegularExpressions.Regex.IsMatch(relative,
-            @"\A(ini\\GameSetup\.ini|(debug|leavewordsystem)\.log|debug\\[^\\]+\.(log|dmp)|Log\\([^\\]+\\)?[0-9]+\\setup\.ini|Log\\[^\\]+\\[0-9]+\\CHAT\\[^\\]+\.(log|txt|dat)|temp\\Slient_[0-9]+\.tmp|screenshot\\[^\\]+\.(bmp|jpg|png|tga))\z",
+            @"\A(ini\\(GameSetup|MsgBoxEx|GuiSetup|chatSetup|CHATGUI)\.ini|(debug|leavewordsystem)\.log|debug\\[^\\]+\.(log|dmp)|Log\\([^\\]+\\)?[0-9]+\\setup\.ini|Log\\[^\\]+\\[0-9]+\\CHAT\\[^\\]+\.(log|txt|dat)|temp\\Slient_[0-9]+\.tmp|screenshot\\[^\\]+\.(bmp|jpg|png|tga))\z",
             System.Text.RegularExpressions.RegexOptions.IgnoreCase|System.Text.RegularExpressions.RegexOptions.CultureInvariant);
     }
     static void CheckOriginalTree(string root,Dictionary<string,string> manifest,HashSet<string> repairable)

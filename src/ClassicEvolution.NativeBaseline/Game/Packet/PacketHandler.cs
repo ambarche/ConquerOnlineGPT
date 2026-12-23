@@ -544,9 +544,13 @@ namespace Albetros.Game
                 string input;
                 if (!NpcReply.TryDecodeNativeAnswer(frame, out option, out input))
                 { Console.WriteLine("NATIVE_NPC answer_not_understood size={0}", frame.Length); return; }
+                // The client sends 255 after every answer, before it has the next page, and when a page is closed.
+                // As in the original it changes nothing: until 2026-12-23 it wiped the options of the page that was
+                // just sent, so no NPC got past its first page.
+                if (option == 255) return;
                 Console.WriteLine("NATIVE_NPC answer uid={0} option={1} offered={2}", user.LastNPC, option,
                     nativeNpcReady && nativeNpcOptions.Contains(option));
-                if (option == 255 || !NativeNpcNearby(nativeDialogNpc) ||
+                if (!NativeNpcNearby(nativeDialogNpc) ||
                     user.LastNPC != nativeDialogNpc.UID)
                 {
                     nativeNpcOptions.Clear();
