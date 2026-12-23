@@ -3711,7 +3711,47 @@ namespace Albetros.Game
             Player a, Player b, Structures.ItemInfo[] giveA, Structures.ItemInfo[] giveB,
             uint moneyA, uint cpA, uint moneyB, uint cpB)
         {
-            if (!Kernel.ExclusiveItemWorldBoundaryHeld || trade == null || a == null || b == null ||
+            if (trade == null) return Database.ItemMoveResult.Rejected;
+            return CommitNativeExchange(p => object.ReferenceEquals(p.Trade, trade) && (p.Shop == null || !p.Shop.Vending), a, b, giveA, giveB, moneyA, cpA, moneyB, cpB);
+        }
+
+        // One item from the booth of another player for its price, as one exchange of both players. Answers why not, or null.
+        internal string BuyFromNativeBooth(Player seller, uint booth, uint uid)
+        {
+            SaleItem sale; const string gone = "This item is not for sale any more.";
+            if (seller == null || seller == this || seller.Shop == null || !seller.Shop.Vending || seller.Shop.ShopID != booth) return gone;
+            lock (seller.Shop.Items) { if (!seller.Shop.Items.ContainsKey(uid)) return gone; sale = seller.Shop.Items[uid]; }
+            if (Inventory.Count >= 40) return "Your bag is full.";
+            if (sale.CpCost ? CP < sale.Price : Money < sale.Price) return sale.CpCost ? "You do not have enough CPs." : "You do not have enough silver.";
+            var result = Database.ItemMoveResult.Rejected;
+            // The same item for the same price as a moment ago, in a booth that is still open. Asked behind the locks of both players.
+            Func<bool> offered = () =>
+            {
+                if (seller.Shop == null || !seller.Shop.Vending || seller.Shop.ShopID != booth) return false;
+                lock (seller.Shop.Items) return seller.Shop.Items.ContainsKey(uid) && object.ReferenceEquals(seller.Shop.Items[uid].Item, sale.Item) &&
+                    seller.Shop.Items[uid].Price == sale.Price && seller.Shop.Items[uid].CpCost == sale.CpCost;
+            };
+            Action exchange = () => result = CommitNativeExchange(p => p.Trade == null && (p == seller ? offered() : p.Shop == null || !p.Shop.Vending),
+                this, seller, new Structures.ItemInfo[0], new[] { sale.Item }, sale.CpCost ? 0 : sale.Price, sale.CpCost ? sale.Price : 0, 0, 0);
+            if (Kernel.ExclusiveItemWorldBoundaryHeld) exchange(); else Kernel.TryRunExclusiveItemMutation(exchange);
+            if (result == Database.ItemMoveResult.Indeterminate) { seller.Disconnect(false); Disconnect(false); return null; }
+            if (result != Database.ItemMoveResult.Committed) return "It does not work now.";
+            lock (seller.Shop.Items) seller.Shop.Items.Remove(uid);
+            Send(ItemInfoPacket.Create(sale.Item, 1));
+            if (sale.Item.RefineryData != null || sale.Item.ArtifactData != null) Send(RefineryInfoPacket.Create(sale.Item));
+            Send(new ItemPacket { Action = ItemAction.BoothBuy, Id = uid, Data1 = booth });
+            seller.Send(new ItemPacket { Action = ItemAction.BoothDelete, Id = uid, Data1 = booth });
+            seller.Send(new ItemPacket { Action = ItemAction.Remove, Id = uid });
+            foreach (var p in new[] { this, seller }) p.Send(sale.CpCost ? UpdatePacket.Create(p.UID, UpdateType.CP, p.CP) : UpdatePacket.Create(p.UID, UpdateType.Money, p.Money));
+            seller.SendSystemMsg(Name + " has purchased your " + sale.Item.ItemtypeData.Value.Name + " for " + sale.Price + (sale.CpCost ? " CPs." : " silver."));
+            return null;
+        }
+
+        // Items and money of two players who stand near each other change hands in one transaction; free says that both of them may do it now.
+        private static Database.ItemMoveResult CommitNativeExchange(Func<Player, bool> free, Player a, Player b, Structures.ItemInfo[] giveA, Structures.ItemInfo[] giveB,
+            uint moneyA, uint cpA, uint moneyB, uint cpB)
+        {
+            if (!Kernel.ExclusiveItemWorldBoundaryHeld || a == null || b == null ||
                 a.UID == 0 || b.UID == 0 || a.UID == b.UID || giveA == null || giveB == null)
                 return Database.ItemMoveResult.Rejected;
             var first = a.UID < b.UID ? a : b;
@@ -3721,8 +3761,7 @@ namespace Albetros.Game
             {
                 Func<Player, bool> eligible = p => p.UsesNative5987Game && p.FinishedLogin &&
                     p.Alive && p.OwnsSession() && p.CanAcceptSessionInput() &&
-                    p.Client != null && p.Client.Connected && object.ReferenceEquals(p.Trade, trade) &&
-                    (p.Shop == null || !p.Shop.Vending);
+                    p.Client != null && p.Client.Connected && free(p);
                 Func<bool> owns = () => Kernel.ExclusiveItemWorldBoundaryHeld && eligible(a) && eligible(b) &&
                     a.Map != null && object.ReferenceEquals(a.Map, b.Map) &&
                     Math.Abs((long)a.X - b.X) <= 18 && Math.Abs((long)a.Y - b.Y) <= 18;

@@ -422,6 +422,11 @@ namespace Albetros.Game
                 case ItemAction.Sell: if (user.Alive) Handler.SellToShop(request, user); return;
                 case ItemAction.Repair: user.TryNativeRepair(request.Id); return;
                 case ItemAction.BoothQuery: ShowNativeBooth(request.Id); return;
+                case ItemAction.BoothBuy: // the item and the booth
+                    var seller = user.Map.QueryScreen(user).OfType<Player>().FirstOrDefault(p => p != user && p.Shop != null && p.Shop.Vending && p.Shop.ShopID == request.Data1);
+                    string refused = user.BuyFromNativeBooth(seller, request.Data1, request.Id);
+                    if (refused != null) user.SendSystemMsg(refused);
+                    return;
                 case ItemAction.BoothAdd: case ItemAction.BoothAddCP: AddToNativeBooth(request); return;
                 case ItemAction.BoothDelete:
                     if (user.Shop == null || !user.Shop.Vending) return;
