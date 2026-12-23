@@ -99,13 +99,14 @@ namespace Albetros.Game
                    if (Level + 5 >= role.Level)
                    {
                        //Minor bosses need to give exp AND drop soul/refinery
-                       if (role.Team != null)
+                       var team = role.Team;
+                       if (team != null)
                        {
-                           foreach (Player m in role.Team.Members)
+                           foreach (Player m in team.Members)
                                if (Calculations.Movement.Distance(m, role) < 18)
                                    m.GainExpBall(300, true);
-                           if (Calculations.Movement.Distance(role, role.Team.Leader) < 18)
-                               role.Team.Leader.GainExpBall(300, true);
+                           if (Calculations.Movement.Distance(role, team.Leader) < 18)
+                               team.Leader.GainExpBall(300, true);
                        }
                        else
                            role.GainExpBall(300, true);//half exp ball

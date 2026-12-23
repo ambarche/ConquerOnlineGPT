@@ -64,9 +64,10 @@ namespace Albetros.Game.Calculations
             //This is the bonus experience gained for killing a monster. 
             var  bonusExp = Albetros.Core.Common.MulDiv(attacked.MaxHealth, 5, 100);
             bool sendmsg = Core.Native.timeGetTime() > attacker.lastTalk.AddMilliseconds(500);
-            if (attacker.Team != null)
+            var team = attacker.Team;
+            if (team != null)
             {
-                foreach (Player p in attacker.Team.Members)
+                foreach (Player p in team.Members)
                 {
                     if (Movement.Distance(attacker, p) < 18)
                     {
@@ -81,17 +82,17 @@ namespace Albetros.Game.Calculations
                         //gain exp for member (includes self)
                     }
                 }
-                if (Movement.Distance(attacker, attacker.Team.Leader) < 18)
+                if (Movement.Distance(attacker, team.Leader) < 18)
                 {
                     //gain exp on leadervar myExp = bonusExp;
                     var myExp = bonusExp;
-                    if (attacker.Team.Leader.ExpBoostEnds > DateTime.Now)
+                    if (team.Leader.ExpBoostEnds > DateTime.Now)
                         myExp *= 2;
-                    if (attacker.Team.Leader.BlessingEnds > DateTime.Now)
+                    if (team.Leader.BlessingEnds > DateTime.Now)
                         myExp += (uint)(myExp * .3);
-                    attacker.Team.Leader.GainExp(myExp);
+                    team.Leader.GainExp(myExp);
                     if (sendmsg)
-                    attacker.Team.Leader.SendMessage("SYSTEM", attacker.Team.Leader.Name, "You have gained " + myExp + " team experience", 0xffffff, Core.Enum.ChatType.TopLeft);
+                    team.Leader.SendMessage("SYSTEM", team.Leader.Name, "You have gained " + myExp + " team experience", 0xffffff, Core.Enum.ChatType.TopLeft);
                 }
             }
             else

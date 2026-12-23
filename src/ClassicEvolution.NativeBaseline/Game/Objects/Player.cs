@@ -2999,8 +2999,16 @@ namespace Albetros.Game
             return true;
         }
 
+        // Those who have this player on their list see him come and go.
+        private void TellEnemies(bool here)
+        {
+            foreach (var other in UserManager.Select().ToArray())
+                if (other != this && other.UsesNative5987Game && other.Enemies.ContainsKey(UID)) other.Send(FriendPacket.Create(here ? FriendAction.EnemyOnline : FriendAction.EnemyOffline, UID, Name, here));
+        }
+
         public void SendFriendInfo()
         {
+            if (UsesNative5987Game) TellEnemies(true);
             var amount = _friends.Count;
             if (amount > 50) return;
 
@@ -4044,7 +4052,8 @@ namespace Albetros.Game
                         complete &= TryCleanupStep("offline", () => Database.ModifyCharacter(0, "online", UID));
                     }
                 }
-                #warning HANDLE TEAM EXIT/DISMISS ON LOGOUT!
+                CleanupStep("team", () => TeamClass.Gone(this));
+                if (UsesNative5987Game) CleanupStep("enemies", () => TellEnemies(false));
                 if (Shop != null && Shop.Vending)
                     Shop.StopVending();
                 if (EventTeam != null)
@@ -4063,9 +4072,6 @@ namespace Albetros.Game
                     ArenaQualifier.PlayersInWaiting.Remove(this);
                 if (Duelist != null)
                     Duelist = null;
-                if (Team != null)
-                    if (Team.Members.Contains(this))
-                        Team.Members.Remove(this);
                 if (!UsesNative5987Game && Equipment.WeaponL != null)
                     Database.ModifyItem(Equipment.WeaponL.CurrentDura, "Dura", Equipment.WeaponL.UniqueID);
                 if (MapID == 2060 && ContainsFlag2(Effect2.CaryingFlag) && Kernel.CaptureTheFlag != null)
@@ -4242,7 +4248,9 @@ namespace Albetros.Game
             RemoveFlag2(Effect2.Oblivion);
             AttackPacket = null;
             KilledAt = DateTime.Now;
-            if (killer is Player && killer.UID != UID) Enemies[killer.UID] = true;
+            // The client attacks in Revenge mode only those on its own list of enemies.
+            if (killer is Player && killer.UID != UID && Enemies.TryAdd(killer.UID, true) && UsesNative5987Game)
+                Send(FriendPacket.Create(FriendAction.EnemyAdd, killer.UID, ((Player)killer).Name, true));
             if (UsesNative5987Game && Handler != null) Handler.SetNativeAway(false);
             // AddFlag1 refuses further flags once Dead is set.
             if (UsesNative5987Game)

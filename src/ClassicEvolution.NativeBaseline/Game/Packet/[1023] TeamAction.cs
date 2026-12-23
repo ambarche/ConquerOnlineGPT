@@ -19,7 +19,7 @@ namespace Albetros.Game.Packet
         public static implicit operator TeamAction(byte* ptr)
         {
             TeamAction packet = new TeamAction();
-            packet.Subtype = (TeamActionID)(*((uint*)(ptr + 4)));
+            packet.Subtype = (TeamActionID)(*((ushort*)(ptr + 4))); // the 5987 client writes only these two bytes (0x7945D5)
             packet.Target = *((uint*)(ptr + 8));
             return packet;
         }

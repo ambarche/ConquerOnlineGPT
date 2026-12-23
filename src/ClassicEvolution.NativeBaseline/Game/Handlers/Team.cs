@@ -7,142 +7,112 @@ using Albetros.Core.Enum;
 
 namespace Albetros.Game
 {
-
+    // The team of the original with its messages (1023 and 1026) and its size, a leader and up to five others. Put right here: who accepts an invitation
+    // knows his team, a kick takes the member and not the leader, only the leader can kick or dismiss, nobody joins without having been asked or
+    // having asked, everybody is told who leads, and a player who leaves the game leaves the team too.
     public class TeamClass
     {
-        public Player Leader;//Team Leader
+        public Player Leader;
+        // Without the leader. A new list for every change, because fights on other threads read it meanwhile.
         public List<Player> Members = new List<Player>();
+        internal const int MostMembers = 5;
 
-        public void ProcessTeamPacket(Player user,TeamAction packet)
+        private static readonly object gate = new object();
+        // A question about one team, good for a minute, for one answer and only while both players and the team are there. Under gate.
+        private sealed class Question { internal TeamActionID What; internal uint From, To; internal TeamClass Team; internal DateTime At; }
+        private static readonly List<Question> asked = new List<Question>();
+        internal static void Ask(TeamActionID what, uint from, uint to, TeamClass team)
         {
-            try
+            asked.RemoveAll(q => q.What == what && q.From == from && q.To == to || Math.Abs((DateTime.UtcNow - q.At).TotalSeconds) >= 60);
+            asked.Add(new Question { What = what, From = from, To = to, Team = team, At = DateTime.UtcNow });
+        }
+        internal static bool Took(TeamActionID what, uint from, uint to, TeamClass team)
+        {
+            return asked.RemoveAll(q => q.What == what && q.From == from && q.To == to && q.Team == team && Math.Abs((DateTime.UtcNow - q.At).TotalSeconds) < 60) > 0;
+        }
+        internal static void Forget(uint player) { asked.RemoveAll(q => q.From == player || q.To == player); }
+
+        internal Player[] All { get { return new[] { Leader }.Concat(Members).Where(p => p != null).Distinct().ToArray(); } }
+        private void Tell(TeamActionID what, uint uid) { foreach (var one in All) one.Send(new TeamAction { Subtype = what, Target = uid }); }
+
+        internal static void Handle(Player user, TeamAction packet)
+        {
+            Player target;
+            if (!user.FinishedLogin || packet.Target == 0 || !Kernel.Clients.TryGetValue(packet.Target, out target) || target == null) return;
+            lock (gate)
             {
+                var team = user.Team;
                 switch (packet.Subtype)
                 {
                     case TeamActionID.Create:
-                        {
-                            if (packet.Target == Leader.UID)
-                            {
-                                Leader.AddEffect1(Effect1.TeamLeader, 0, false);
-                                packet.Subtype = TeamActionID.Leader;
-                                Leader.Send(packet); 
-                                packet.Subtype = TeamActionID.Create;
-                                Leader.Send(packet);
-                            }
-                            break;
-                        }
-                    case TeamActionID.Dismiss:
-                        {
-                            foreach (Player member in Members)
-                            {
-                                member.Send(packet);
-                                member.Team = null;
-                            }
-                            Leader.RemoveFlag1(Effect1.TeamLeader);
-                            Leader.Send(packet);
-                            Leader.Team = null;
-                            Leader = null;
-                            Members = null;
-                        }
+                        if (target != user || team != null) return;
+                        user.Team = new TeamClass { Leader = user }; Forget(user.UID);
+                        user.AddEffect1(Effect1.TeamLeader, 0, false);
+                        user.Send(new TeamAction { Subtype = TeamActionID.Leader, Target = user.UID });
+                        user.Send(new TeamAction { Subtype = TeamActionID.Create, Target = user.UID });
                         break;
-                    case TeamActionID.LeaveTeam:
-                        {
-                            packet.Target = user.UID;
-                            foreach (Player member in Members)
-                                member.Send(packet);
-                            Leader.Send(packet);
-                            Members.Remove(user);
-                            user.Team = null;
-                            break;
-                        }
+                    case TeamActionID.Dismiss: if (team != null && team.Leader == user) team.End(); break;
+                    case TeamActionID.LeaveTeam: Leave(user); break;
                     case TeamActionID.Kick:
-                        {
-                            Player tokick = null;
-                            foreach (Player z in Members)
-                                if (z.UID == packet.Target)
-                                { tokick = user; break; }
-                            if (tokick == null)
-                                return;
-                            foreach (Player member in Members)
-                                member.Send(packet);
-                            Leader.Send(packet);
-                            Members.Remove(tokick);
-                            tokick.Team = null;
-                            break;
-                        }
-                    case TeamActionID.RequestJoin:
-                        {
-                            Player target = Kernel.Clients[packet.Target];
-                            if (target.Team != null && target.Team.Members.Count <5)//target has a team
-                            {
-                                packet.Target = user.UID;
-                                target.Team.Leader.Send(packet);//send the target's LEADER the request packet
-                            }                            
-                            break;
-                        }
-                    case TeamActionID.RequestInvite:
-                        {
-                            Player target = Kernel.Clients[packet.Target];
-                            if (target.Team == null)//not in a team
-                            {
-                                packet.Target = user.UID;
-                                target.Send(packet);//send the target an invite to this team
-                            }
-                            break;
-                        }
-                    case TeamActionID.AcceptInvite:
-                        {
-                            //I accept invite to Target's team
-                            Player target = Kernel.Clients[packet.Target];
-                            if (target == Leader)
-                            {
-                                if (Members.Count < 5)
-                                {
-                                    //add us to team
-                                    Members.Add(user);
-                                    Leader.Send(TeamMember.Create(user));
-                                    user.Send(TeamMember.Create(Leader));
-                                    foreach (Player member1 in Members)
-                                    {
-                                        foreach (Player member2 in Members)
-                                        {
-                                            member1.Send(TeamMember.Create(member2));
-                                        }
-                                    }
-                                }
-                            }
-                            break;
-                        }
+                        if (team != null && team.Leader == user && team.Members.Contains(target)) team.Out(target, TeamActionID.Kick);
+                        break;
+                    case TeamActionID.RequestJoin: // to the leader, whoever of the team was clicked
+                        if (team != null || target.Team == null || target == user) return;
+                        if (target.Team.Members.Count >= MostMembers) { user.SendSystemMsg("The team is full."); return; }
+                        Ask(TeamActionID.RequestJoin, user.UID, target.Team.Leader.UID, target.Team);
+                        target.Team.Leader.Send(new TeamAction { Subtype = TeamActionID.RequestJoin, Target = user.UID });
+                        break;
                     case TeamActionID.AcceptJoin:
-                        {
-                            //I (leader) accept target to my team
-                            Player target = Kernel.Clients[packet.Target];
-                            if (target.Team == null && Members.Count < 5)//no team
-                            {                             
-                                target.Team = this;
-                                Members.Add(target);
-
-                                Leader.Send(TeamMember.Create(target));
-                                target.Send(TeamMember.Create(Leader));
-                                foreach (Player member1 in Members)
-                                {
-                                    foreach (Player member2 in Members)
-                                    {
-                                        member1.Send(TeamMember.Create(member2));
-                                    }
-                                }
-                            } 
-                            break;
-                        }
-                    default:
-                        Kernel.WriteLine(user.Name + " sending unknown team subtype: " + packet.Subtype);
+                        if (team == null || team.Leader != user || !Took(TeamActionID.RequestJoin, target.UID, user.UID, team)) return;
+                        team.In(target);
+                        break;
+                    case TeamActionID.RequestInvite:
+                        if (team == null || team.Leader != user || target == user) return;
+                        if (target.Team != null) { user.SendSystemMsg(target.Name + " already belongs to a team."); return; }
+                        if (team.Members.Count >= MostMembers) { user.SendSystemMsg("The team is full."); return; }
+                        Ask(TeamActionID.RequestInvite, user.UID, target.UID, team);
+                        target.Send(new TeamAction { Subtype = TeamActionID.RequestInvite, Target = user.UID });
+                        break;
+                    case TeamActionID.AcceptInvite: // the target is the leader who asked
+                        if (target.Team == null || target.Team.Leader != target || !Took(TeamActionID.RequestInvite, target.UID, user.UID, target.Team)) return;
+                        target.Team.In(user);
                         break;
                 }
-
             }
-            catch (Exception P) { Console.WriteLine(P); }
+        }
+
+        // Out of the game: also what he asked and what he was asked is over.
+        internal static void Gone(Player user) { lock (gate) { Leave(user); Forget(user.UID); } }
+
+        // The leader takes the team with him, as in the original.
+        private static void Leave(Player user)
+        {
+            var team = user.Team; if (team == null) return;
+            if (team.Leader == user) team.End(); else team.Out(user, TeamActionID.LeaveTeam);
+        }
+
+        private void In(Player user)
+        {
+            if (user.Team != null || Members.Count >= MostMembers) return;
+            Members = Members.Concat(new[] { user }).ToList(); user.Team = this;
+            Forget(user.UID); // whoever is in a team has no open question to another one
+            user.Send(new TeamAction { Subtype = TeamActionID.Leader, Target = Leader.UID });
+            foreach (var one in All)
+            {
+                if (one != user) one.Send(TeamMember.Create(user));
+                user.Send(TeamMember.Create(one));
+            }
+        }
+        private void Out(Player user, TeamActionID how)
+        {
+            Tell(how, user.UID);
+            Members = Members.Where(p => p != user).ToList(); user.Team = null;
+        }
+        private void End()
+        {
+            Tell(TeamActionID.Dismiss, Leader.UID);
+            Leader.RemoveFlag1(Effect1.TeamLeader); asked.RemoveAll(q => q.Team == this);
+            foreach (var one in All) one.Team = null;
         }
     }
-
 }
-

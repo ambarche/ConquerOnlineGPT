@@ -783,9 +783,10 @@ namespace Albetros.Game
                             if (user is Player)
                             {
                                 var role = user as Player;
-                                if (role.Team != null)
+                                var auraTeam = role.Team;
+                                if (auraTeam != null)
                                 {
-                                    foreach (Player p in role.Team.Members)
+                                    foreach (Player p in auraTeam.Members)
                                     {
                                         if (Calculations.Movement.Distance(user, p) > 18)
                                             continue;
@@ -793,11 +794,11 @@ namespace Albetros.Game
                                         p.AddEffect2(Core.Enum.Effect2.TyrantAura, spell.Duration * 1000);
                                         ToSend.AddTarget(p.UID, 0, true);
                                     }
-                                    if (Calculations.Movement.Distance(user, role.Team.Leader) < 18)
+                                    if (Calculations.Movement.Distance(user, auraTeam.Leader) < 18)
                                     {
-                                        role.Team.Leader.AttachStatus(StatusType.TyrantAura, spell.Power % 1000, spell.Duration);
-                                        role.Team.Leader.AddEffect2(Core.Enum.Effect2.TyrantAura, spell.Duration * 1000);
-                                        ToSend.AddTarget(role.Team.Leader.UID, 0, true);
+                                        auraTeam.Leader.AttachStatus(StatusType.TyrantAura, spell.Power % 1000, spell.Duration);
+                                        auraTeam.Leader.AddEffect2(Core.Enum.Effect2.TyrantAura, spell.Duration * 1000);
+                                        ToSend.AddTarget(auraTeam.Leader.UID, 0, true);
                                     }
                                 }
                             }
@@ -818,9 +819,10 @@ namespace Albetros.Game
                             if (user is Player)
                             {
                                 var role = user as Player;
-                                if (role.Team != null)
+                                var auraTeam = role.Team;
+                                if (auraTeam != null)
                                 {
-                                    foreach (Player p in role.Team.Members)
+                                    foreach (Player p in auraTeam.Members)
                                     {
                                         if (Calculations.Movement.Distance(user, p) > 18)
                                             continue;
@@ -828,11 +830,11 @@ namespace Albetros.Game
                                         p.AddEffect2(Core.Enum.Effect2.FendAura, spell.Duration * 1000);
                                         ToSend.AddTarget(p.UID, 0, true);
                                     }
-                                    if (Calculations.Movement.Distance(user, role.Team.Leader) < 18)
+                                    if (Calculations.Movement.Distance(user, auraTeam.Leader) < 18)
                                     {
-                                        role.Team.Leader.AttachStatus(StatusType.FendAura, spell.Power % 1000, spell.Duration);
-                                        role.Team.Leader.AddEffect2(Core.Enum.Effect2.FendAura, spell.Duration * 1000);
-                                        ToSend.AddTarget(role.Team.Leader.UID, 0, true);
+                                        auraTeam.Leader.AttachStatus(StatusType.FendAura, spell.Power % 1000, spell.Duration);
+                                        auraTeam.Leader.AddEffect2(Core.Enum.Effect2.FendAura, spell.Duration * 1000);
+                                        ToSend.AddTarget(auraTeam.Leader.UID, 0, true);
                                     }
                                 }
                             }
@@ -1368,8 +1370,8 @@ namespace Albetros.Game
                             if (caller == null || !user.ContainsFlag1(Effect1.StartXp)) break;
                             user.RemoveFlag1(Effect1.StartXp);
                             caller.XP = 0;
-                            if (caller.Team == null) break;
-                            foreach (var member in caller.Team.Members.Concat(new[] { caller.Team.Leader }).Distinct().ToArray())
+                            var callersTeam = caller.Team; if (callersTeam == null) break;
+                            foreach (var member in callersTeam.All)
                             {
                                 if (member == null || member == caller || !member.Alive || member.Map != caller.Map ||
                                     Calculations.Movement.GetDistance(user.X, user.Y, member.X, member.Y) > 36) continue;
@@ -2450,6 +2452,7 @@ namespace Albetros.Game
                                 {
                                     var canPk = true;
 
+                                    var mainTeam = main.Team; if (mainTeam != null && mainTeam == minor.Team) canPk = false;
                                     if (main.GetFriend(minor.UID) != null) canPk = false;
                                     if (main.Spouse == minor.Name) canPk = false;
 

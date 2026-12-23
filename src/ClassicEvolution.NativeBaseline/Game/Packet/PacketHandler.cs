@@ -1139,9 +1139,12 @@ namespace Albetros.Game
                                         }
                                     case ChatType.Team:
                                         {
-                                            if (user.Team != null)
-                                                foreach (Player role in user.Team.Members)
-                                                    role.Send(received);
+                                            var talking = user.Team;
+                                            if (talking != null)
+                                            {
+                                                foreach (Player role in talking.All) // the leader too; the client of the speaker shows his own line itself
+                                                    if (role != user) role.Send(received);
+                                            }
                                             else if (user.EventTeam != null)
                                                 foreach (Player role in user.EventTeam.Members)
                                                 {
@@ -1757,6 +1760,12 @@ namespace Albetros.Game
                                             }
                                             break;
                                         }
+                                    case FriendAction.EnemyDelete:
+                                        {
+                                            bool known;
+                                            if (user.Enemies.TryRemove(receive.FriendId, out known)) user.Send(packet);
+                                            break;
+                                        }
                                     case FriendAction.Break:
                                         {
                                             Player target;
@@ -2053,19 +2062,10 @@ namespace Albetros.Game
                         #region 1023: TeamAction
                         case 1023:
                             {
+                                if (packet.Length < 12) break;
                                 TeamAction receive = ptr;
-                                Player target = Kernel.Clients[receive.Target];
-                                if (target == null)
-                                    return;
-                                if (target == user && user.Team == null)//if I'm the sender and I have no team... make me a team.
-                                {
-                                    user.Team = new TeamClass();
-                                    user.Team.Leader = user;
-                                }
-                                if (target == user || target.Team == null)
-                                    user.Team.ProcessTeamPacket(user, receive);
-                                else if (target.Team != null)
-                                    target.Team.ProcessTeamPacket(user, receive);
+                                Handler.PlayJournal.Write(user, "team", "action=" + receive.Subtype + " target=" + receive.Target);
+                                TeamClass.Handle(user, receive);
                                 break;
                             }
                         #endregion

@@ -813,5 +813,16 @@ Check 'a refinery gives nothing after its time' ($during -eq 600 -and $bonus.Cri
 $db = New-Object FakeDb; [void]$dbType.GetMethod('WriteRefine', $all).Invoke($null, [object[]]@($db.CreateCommand(), [uint32]77, $soulRow.PSObject.BaseObject))
 Check 'the new artifact takes the place of the old one' (((@($db.Log) | ForEach-Object { ($_ -split ' ')[0..2] -join ' ' }) -join '+') -eq 'SELECT COUNT(*) FROM+DELETE FROM itemrefine+INSERT INTO itemrefine+SELECT LAST_INSERT_ID()')
 
+# Teams: a question is answered once, by the one who was asked.
+$teamClass = $game.GetType('Albetros.Game.TeamClass', $true); $teamAsk = $teamClass.GetMethod('Ask', $all); $teamTook = $teamClass.GetMethod('Took', $all); $teamWhat = $teamAsk.GetParameters()[0].ParameterType
+$joinWish = [Enum]::ToObject($teamWhat, 1); $inviteWish = [Enum]::ToObject($teamWhat, 4); $teamOne = [Activator]::CreateInstance($teamClass).PSObject.BaseObject; $teamTwo = [Activator]::CreateInstance($teamClass).PSObject.BaseObject
+function Team-Asks($what) { [void]$teamAsk.Invoke($null, [object[]]@($what, [uint32]77, [uint32]78, $teamOne)) }
+function Team-Took($what, [uint32]$from, [uint32]$to, $team) { [bool]$teamTook.Invoke($null, [object[]]@($what, $from, $to, $team)) }
+Team-Asks $joinWish
+Check 'nobody joins a team without a question' (-not (Team-Took $joinWish 78 77 $teamOne) -and -not (Team-Took $inviteWish 77 78 $teamOne) -and -not (Team-Took $joinWish 77 78 $teamTwo) -and
+    (Team-Took $joinWish 77 78 $teamOne) -and -not (Team-Took $joinWish 77 78 $teamOne))
+Team-Asks $joinWish; [void]$teamClass.GetMethod('Forget', $all).Invoke($null, [object[]]@([uint32]77))
+Check 'whoever leaves the game takes his questions along' (-not (Team-Took $joinWish 77 78 $teamOne))
+
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"
