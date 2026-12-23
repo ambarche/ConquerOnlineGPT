@@ -320,9 +320,10 @@ Check 'no second login at another moment or with another message' (-not (@(0, 1,
 Add-Type -ReferencedAssemblies 'System.Data', 'System.Xml' -TypeDefinition @"
 using System; using System.Collections; using System.Collections.Generic; using System.Data;
 public class FakeDb : IDbConnection, IDbTransaction {
-    public List<string> Log = new List<string>(); public int Columns; public int Map = 1010; public int Packs; public int ItemRow; public bool Done;
+    public List<string> Log = new List<string>(); public int Columns; public int Map = 1010; public int Packs; public int ItemRow; public int Used; public int Taken; public bool Done;
     public object Scalar(string q) {
         if (q.Contains("information_schema.COLUMNS")) return (long)Columns;
+        if (q.Contains("IN ('characters','bugs')")) return 2L; if (q.Contains("FROM bugs")) return (long)Used; if (q.EndsWith("WHERE Name=@newName")) return (long)Taken;
         if (q.Contains("IN ('items','characters')")) return 2L;
         if (q.Contains("information_schema")) return 1L;
         if (q == "SELECT COUNT(*) FROM Items WHERE Owner=@owner AND UID=@uid") return Log.Exists(l => l.StartsWith("DELETE FROM Items")) ? 0L : 1L;
@@ -346,7 +347,7 @@ public class FakeCommand : IDbCommand {
     public IDataParameterCollection Parameters { get { return list; } } public void Cancel() {} public IDbDataParameter CreateParameter() { return new FakeParameter(); } public void Prepare() {} public void Dispose() {}
     public int ExecuteNonQuery() { db.Log.Add(CommandText); return 1; } public object ExecuteScalar() { db.Log.Add(CommandText); return db.Scalar(CommandText); }
     public IDataReader ExecuteReader(CommandBehavior b) { return ExecuteReader(); }
-    public IDataReader ExecuteReader() { db.Log.Add(CommandText); var t = new DataTable(); t.Columns.Add("UID", typeof(int)); t.Columns.Add("Amount", typeof(int)); if (CommandText.Contains("FROM Accounts")) t.Rows.Add(10000043, 0); if (CommandText.StartsWith("SELECT UID,Amount FROM Items") && db.ItemRow != 0) t.Rows.Add(db.ItemRow, 0); return t.CreateDataReader(); }
+    public IDataReader ExecuteReader() { db.Log.Add(CommandText); var t = new DataTable(); t.Columns.Add("UID", typeof(int)); t.Columns.Add("Amount", typeof(int)); if (CommandText.StartsWith("SELECT Money,CP")) t.Rows.Add(500, 1000); if (CommandText.Contains("FROM Accounts")) t.Rows.Add(10000043, 0); if (CommandText.StartsWith("SELECT UID,Amount FROM Items") && db.ItemRow != 0) t.Rows.Add(db.ItemRow, 0); return t.CreateDataReader(); }
 }
 "@
 $dbType = $game.GetType('Albetros.Game.Database', $true); $service = $game.GetType('Albetros.Game.Database+PaidNpcService', $true); $writeType = $game.GetType('Albetros.Game.Database+InventoryWrite', $true)
@@ -656,6 +657,21 @@ function Dye([int]$color) { $c = $changeType.GetConstructors($all)[0].Invoke([ob
 Check 'colours are 2 (black) to 9' (-not (Dye 1) -and (Dye 2) -and (Dye 9) -and -not (Dye 10) -and -not (Dye ([int]$robe.Color)))
 $moon = $service.GetMethod('For', $all).Invoke($null, [object[]]@([uint32]8695, [uint32]2, [int16]0))
 Check 'Moon Platform costs 300 silver' ((Find-Field $service 'Cost').GetValue($moon) -eq 300 -and (Find-Field $service 'Map').GetValue($moon) -eq 1100)
+
+# A new name (window 489, message 2080): 810 CPs, once, everything or nothing.
+$renamed = $dbType.GetMethod('ExecuteRename', $all); $payType = $game.GetType('Albetros.Game.Database+CurrencyWrite', $true)
+function Rename-To([string]$name, [int]$used = 0, [int]$taken = 0, [uint32]$left = 190, [string]$old = 'OldName') {
+    $db = New-Object FakeDb; $db.Used = $used; $db.Taken = $taken; $pay = $payType.GetConstructors($all)[0].Invoke([object[]]@([uint32]500, [uint32]1000, [uint32]500, $left, $null))
+    $r = $renamed.Invoke($null, [object[]]@($db.PSObject.BaseObject, [uint32]10000043, $old, $name, $pay.PSObject.BaseObject, [Func[bool]] { $true })); "$r/$($db.Done)/$(@($db.Log | Where-Object { $_ -match '^(UPDATE|INSERT)' }).Count)"
+}
+Check 'a new name costs 810 CPs and is one transaction' ((Rename-To 'NewName') -eq 'Done/True/4' -and (Rename-To 'NewName' 0 0 191) -eq 'Refused/False/0')
+Check 'a taken name and a second change write nothing' ((Rename-To 'NewName' 0 1) -eq 'Taken/False/0' -and (Rename-To 'NewName' 1) -eq 'Used/False/0')
+Check 'a character called None gets a name and leaves the unmarried alone' ((Rename-To 'NewName' 0 0 190 'None') -eq 'Done/True/3')
+Check 'only names that a new character may have' (-not @('abc', 'Has Space', 'None', 'SYSTEM', 'ABCDEFGHIJKLMNOP', "a'b--c", '' | Where-Object { (Rename-To $_) -ne 'Refused/False/0' }))
+$window = $game.GetType('Albetros.Game.Packet.NameChangePacket', $true); $answer = [Activator]::CreateInstance($window)
+$window.GetField('Action').SetValue($answer, [Enum]::ToObject($window.GetField('Action').FieldType, 3)); $window.GetField('EditAllowed').SetValue($answer, [uint16]1); $window.GetProperty('Name').SetValue($answer, 'NewName', $null)
+[byte[]]$sent = ($window.GetMethods($all) | Where-Object { $_.Name -eq 'op_Implicit' -and $_.ReturnType -eq [byte[]] }).Invoke($null, [object[]]@($answer))
+Check 'the answer to the name window is what the client reads' ([BitConverter]::ToUInt16($sent, 0) -eq 26 -and [BitConverter]::ToUInt16($sent, 2) -eq 2080 -and $sent[4] -eq 3 -and $sent[6] -eq 0 -and $sent[8] -eq 1 -and [Text.Encoding]::ASCII.GetString($sent, 10, 7) -eq 'NewName' -and $sent[17] -eq 0)
 
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

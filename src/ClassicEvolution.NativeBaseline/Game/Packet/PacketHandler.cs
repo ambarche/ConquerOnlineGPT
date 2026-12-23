@@ -917,7 +917,7 @@ namespace Albetros.Game
                                                 if (user.UsesNative5987Game) msg.Job = CreatePlayerPacket.NativeClass(asked);
                                                 Console.WriteLine("CHARACTER_CREATION_REQUEST model={0} job={1} class={2}", msg.Model, asked, msg.Job);
                                                 string requestedName = msg.FirstName;
-                                                if (!Kernel.ValidChars.IsMatch(requestedName) || requestedName.Length < 3 || requestedName.Length >= 16) 
+                                                if (!Kernel.ValidChars.IsMatch(requestedName) || requestedName.Length < 3 || requestedName.Length >= 16 || Database.ReservedName(requestedName))
                                                 {
                                                     user.SendPopupMsg("Invalid name!");
                                                     break;
@@ -2861,6 +2861,13 @@ namespace Albetros.Game
                                 }
                                 break;
                             } 
+                        #endregion
+                        #region 2080: Name change (window 489)
+                        case 2080:
+                            {
+                                if (user.UsesNative5987Game && packet.Length >= 26) user.NativeNameWindow((NameChangePacket)ptr);
+                                break;
+                            }
                         #endregion
                         #region 2064: Nobility
                         case 2064://nobility

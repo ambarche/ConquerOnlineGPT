@@ -2084,6 +2084,70 @@ namespace Albetros.Game
             }, npc == 2071 ? (Func<Database.CurrencyWrite>)(() => currency) : null));
         }
 
+        // Window 489 asks with action 3 how often the name was changed and how often it still may be; 0 left closes the way (0x44C09A).
+        internal void NativeNameWindow(NameChangePacket asked)
+        {
+            if (!UsesNative5987Game || !FinishedLogin || !CanAcceptSessionInput()) return;
+            if (asked.Action == NameChangeAction.DialogInfo)
+            {
+                int used = Database.RenamesUsed(UID);
+                if (used >= 0) Send(new NameChangePacket { Action = NameChangeAction.DialogInfo, EditCount = (ushort)Math.Min(used, 1), EditAllowed = (ushort)(used == 0 ? 1 : 0), Name = "" });
+                return;
+            }
+            string name = asked.Name; int end = name.IndexOf('\0');
+            if (asked.Action == NameChangeAction.Request) NativeRename(end < 0 ? name : name.Substring(0, end));
+        }
+
+        private void NativeRename(string next)
+        {
+            if (!Database.RenameAllowed(next)) { SendPopupMsg("Invalid name! Please use 4 to 15 letters and numbers."); return; }
+            string old = Name; Database.RenameResult result; bool poor;
+            lock (persistenceGate)
+            {
+                Func<bool> owns = () => UsesNative5987Game && nativeCurrencyLoaded && FinishedLogin && OwnsSession() && CanAcceptSessionInput() && !Kernel.ShutdownRequested;
+                if (!owns() || Trade != null || (Shop != null && Shop.Vending)) return;
+                poor = _cp < Database.RenamePrice; result = Database.RenameResult.Refused;
+                if (!poor)
+                {
+                    var pay = new Database.CurrencyWrite(_money, _cp, _money, _cp - Database.RenamePrice);
+                    try { using (var c = Database.OpenGroundConnection()) result = Database.ExecuteRename(c, UID, old, next, pay, owns); }
+                    catch (Exception) { result = Database.RenameResult.Indeterminate; }
+                    if (result == Database.RenameResult.Done)
+                    {
+                        if (!owns() || _cp != pay.OldCp || _money != pay.OldMoney || Name != old) result = Database.RenameResult.Indeterminate;
+                        else { Name = next; _cp = pay.Cp; }
+                    }
+                    if (result == Database.RenameResult.Indeterminate)
+                    {
+                        System.Threading.Interlocked.Exchange(ref itemPositionUncertain, 1);
+                        Console.WriteLine("NATIVE_RENAME_RECONCILIATION_REQUIRED");
+                        return;
+                    }
+                }
+            }
+            if (poor) { SendPopupMsg("You don`t have the 810 CPs to change your name!"); return; }
+            if (result == Database.RenameResult.Taken) { Send(new NameChangePacket { Action = NameChangeAction.NameTaken, Name = next }); return; }
+            if (result != Database.RenameResult.Done)
+            { SendPopupMsg(result == Database.RenameResult.Used ? "You can`t change your name any more." : "Your name has not been changed!"); return; }
+
+            Console.WriteLine("NATIVE_RENAME uid={0}", UID);
+            Send(Packet.UpdatePacket.Create(UID, UpdateType.CP, _cp));
+            Send(new NameChangePacket { Action = NameChangeAction.Success, Name = next });
+            Database.RenameCopies(UID, next);
+            if (NobilityRecord != null) NobilityRecord.UserName = next;
+            if (Guild != null) Guild.RenameMember(UID, old, next);
+            foreach (var other in Kernel.Clients.Values.ToArray())
+            {
+                if (other == null) continue;
+                if (other.Spouse == old && !Database.ReservedName(old)) { other.Spouse = next; other.Send(Packet.StringPacket.Create(StringAction.Mate, next, other.UID)); }
+                foreach (var friend in other._friends.ToArray()) if (friend.FriendId == UID) friend.FriendName = next;
+            }
+            // The others have the old name above the head until they get this player again.
+            SendToScreen(DataPacket.Create(UID, DataAction.RemoveEntity, 0, 0, 0, 0, 0, 0), false);
+            SendToScreen(Packet.SpawnPlayerPacket.Create(this), false);
+            Kernel.SendToServer(old + " has changed the name into " + next + "!");
+        }
+
         // One DragonBall for the other size of the same sex.
         internal bool TryNativeSize(uint npc)
         {
@@ -3008,7 +3072,7 @@ namespace Albetros.Game
             uint threshold, bool proficiency, out Structures.ProficiencySpellStructure next)
         {
             next=prior;
-            if(amount==0 || prior.ID==0 || prior.Exp>int.MaxValue || (!proficiency && threshold==0) ||
+            if(amount==0 || (prior.ID==0 && !proficiency) || prior.Exp>int.MaxValue || (!proficiency && threshold==0) ||
                 prior.Level>=(proficiency?20:byte.MaxValue)) return false;
             ulong total=(ulong)prior.Exp+amount;
             // Preserve original strict proficiency threshold and inclusive skill threshold.

@@ -314,6 +314,13 @@ namespace Albetros.Game
                 return false;
             }
 
+            internal void RenameMember(uint uid, string old, string next)
+            {
+                if (LeaderId == uid) LeaderName = next;
+                for (var i = 0; i < _members.Count; i++)
+                    if (_members[i].Name == old) { var member = _members[i]; member.Name = next; _members[i] = member; return; }
+            }
+
             public bool EditMemberList(string name, GuildRank rank)
             {
                 for (var i = 0; i < _members.Count; i++)

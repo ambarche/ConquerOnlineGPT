@@ -22,7 +22,7 @@ namespace Albetros.Game
 
             public uint FriendId { get { return _data.FriendId; } }
 
-            public string FriendName { get { return _data.FriendName; } }
+            public string FriendName { get { return _data.FriendName; } internal set { _data.FriendName = value; } }
 
             public void Delete()
             {

@@ -414,7 +414,7 @@ namespace Albetros.Game
             return rows;
         }
 
-        private static MySql.Data.MySqlClient.MySqlConnection OpenGroundConnection()
+        internal static MySql.Data.MySqlClient.MySqlConnection OpenGroundConnection()
         {
             var cs = new MySql.Data.MySqlClient.MySqlConnectionStringBuilder(MySqlHandler.Connections.ConnectionString);
             cs.ConnectionTimeout = 5;
@@ -2279,6 +2279,104 @@ namespace Albetros.Game
             }
             catch (MySql.Data.MySqlClient.MySqlException) { return null; }
             finally { whisperLookupSlots.Release(); }
+        }
+
+        // A new name: 810 CPs, once in a life. The name, the CPs, the name in the marriage and the entry that the one chance was used are one
+        // transaction. The entry stands in `bugs`, the only journal of the original schema that takes part in a transaction.
+        internal const uint RenamePrice = 810;
+        internal const string RenameEntry = "name change: ";
+        internal enum RenameResult { Done, Taken, Used, Refused, Indeterminate }
+
+        internal static bool RenameAllowed(string name)
+        {
+            return name != null && name.Length <= 15 && Kernel.ValidChars.IsMatch(name) && !ReservedName(name);
+        }
+        // "None" stands in the database for no spouse, the other two are senders of the server.
+        internal static bool ReservedName(string name)
+        { return name != null && new[] { "none", "system", "allusers" }.Contains(name.Trim().ToLowerInvariant()); }
+
+        internal static RenameResult ExecuteRename(System.Data.IDbConnection connection, uint owner, string old, string next, CurrencyWrite pay, Func<bool> owns)
+        {
+            if (connection == null || owner == 0 || String.IsNullOrWhiteSpace(old) || !RenameAllowed(next) || pay == null || !pay.Valid || pay.PackOpening != null ||
+                pay.Money != pay.OldMoney || pay.OldCp < RenamePrice || pay.Cp != pay.OldCp - RenamePrice || owns == null || !owns()) return RenameResult.Refused;
+            System.Data.IDbTransaction tx = null; bool committing = false;
+            try
+            {
+                if (connection.State != System.Data.ConnectionState.Open) connection.Open();
+                using (var c = connection.CreateCommand())
+                {
+                    c.CommandTimeout = 5;
+                    c.CommandText = "SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND LOWER(TABLE_NAME) IN ('characters','bugs') AND ENGINE='InnoDB'";
+                    if (Convert.ToInt64(c.ExecuteScalar()) != 2) return RenameResult.Refused;
+                    tx = connection.BeginTransaction(System.Data.IsolationLevel.Serializable);
+                    c.Transaction = tx;
+                    BindItemParameter(c, "@owner", owner);
+                    LockCurrencySnapshot(c, pay);
+                    BindItemParameter(c, "@oldName", old);
+                    BindItemParameter(c, "@newName", next);
+                    BindItemParameter(c, "@entry", RenameEntry + old + " -> " + next);
+                    BindItemParameter(c, "@time", (uint)(DateTime.UtcNow - new DateTime(1970, 1, 1)).TotalSeconds);
+                    c.CommandText = "SELECT COUNT(*) FROM Characters WHERE UID=@owner AND Name=@oldName";
+                    if (Convert.ToInt64(c.ExecuteScalar()) != 1) throw new InvalidOperationException("Name snapshot mismatch");
+                    c.CommandText = RenameCount;
+                    if (Convert.ToInt64(c.ExecuteScalar()) != 0) { tx.Rollback(); return RenameResult.Used; }
+                    c.CommandText = "SELECT COUNT(*) FROM Characters WHERE Name=@newName";
+                    if (Convert.ToInt64(c.ExecuteScalar()) != 0) { tx.Rollback(); return RenameResult.Taken; }
+                    c.CommandText = "UPDATE Characters SET Name=@newName WHERE UID=@owner AND Name=@oldName";
+                    if (c.ExecuteNonQuery() != 1) throw new InvalidOperationException("Name conflict");
+                    if (!ReservedName(old)) { c.CommandText = "UPDATE Characters SET Spouse=@newName WHERE Spouse=@oldName"; c.ExecuteNonQuery(); }
+                    c.CommandText = "INSERT INTO bugs (user_id,user_name,time,bug) VALUES (@owner,@newName,@time,@entry)";
+                    if (c.ExecuteNonQuery() != 1) throw new InvalidOperationException("Name entry conflict");
+                    WriteCurrencySnapshot(c, pay);
+                }
+                if (!owns()) throw new InvalidOperationException("Name owner changed");
+                committing = true;
+                tx.Commit();
+                return RenameResult.Done;
+            }
+            catch (Exception error)
+            {
+                Console.WriteLine("NATIVE_RENAME_FAIL " + error.GetType().Name);
+                if (tx == null) return RenameResult.Refused;
+                try { tx.Rollback(); } catch (Exception) { return RenameResult.Indeterminate; }
+                return committing ? RenameResult.Indeterminate : RenameResult.Refused;
+            }
+            finally { if (tx != null) try { tx.Dispose(); } catch (Exception) { } }
+        }
+        private const string RenameCount = "SELECT COUNT(*) FROM bugs WHERE user_id=@owner AND bug LIKE '" + RenameEntry + "%'";
+
+        // -1 when the database does not answer.
+        internal static int RenamesUsed(uint owner)
+        {
+            try
+            {
+                using (var connection = OpenGroundConnection())
+                using (var c = connection.CreateCommand())
+                {
+                    connection.Open(); c.CommandTimeout = 5; c.CommandText = RenameCount;
+                    BindItemParameter(c, "@owner", owner);
+                    return Convert.ToInt32(c.ExecuteScalar());
+                }
+            }
+            catch (Exception error) { Console.WriteLine("NATIVE_RENAME_COUNT_FAIL " + error.GetType().Name); return -1; }
+        }
+
+        // These tables only show a copy of the name and know no transactions; the character itself is done by now.
+        internal static void RenameCopies(uint owner, string next)
+        {
+            try
+            {
+                using (var connection = OpenGroundConnection())
+                using (var c = connection.CreateCommand())
+                {
+                    connection.Open(); c.CommandTimeout = 5;
+                    BindItemParameter(c, "@owner", owner); BindItemParameter(c, "@newName", next);
+                    foreach (string copy in new[] { "friend SET friendname=@newName WHERE friend=@owner", "guild SET leader_name=@newName WHERE leader_id=@owner",
+                        "dyna_rank_rec SET user_Name=@newName WHERE user_id=@owner", "nobility SET Name=@newName WHERE Owner=@owner" })
+                    { c.CommandText = "UPDATE " + copy; c.ExecuteNonQuery(); }
+                }
+            }
+            catch (Exception error) { Console.WriteLine("NATIVE_RENAME_COPIES_FAIL " + error.GetType().Name); }
         }
 
         public static bool NameExists(string name)

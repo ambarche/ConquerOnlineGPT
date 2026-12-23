@@ -16,8 +16,8 @@ namespace Albetros.Game
     // of the official tables, cq_action in Canyon 6090; the number of the first action stands at each NPC.
     internal static class NpcServices
     {
-        internal const uint Moon = 8695, ExpBalls = 941, Size = 3381, DyeShop = 10063, Tinter = 10064;
-        internal static bool Handles(uint npc) { return npc == Moon || npc == ExpBalls || npc == Size || npc == DyeShop || npc == Tinter; }
+        internal const uint Moon = 8695, ExpBalls = 941, Size = 3381, DyeShop = 10063, Tinter = 10064, Registrar = 7935;
+        internal static bool Handles(uint npc) { return npc == Moon || npc == ExpBalls || npc == Size || npc == DyeShop || npc == Tinter || npc == Registrar; }
 
         internal static readonly string[] WeaponNames = { "blade", "sword", "backsword", "hook", "whip", "axe", "hammer", "club", "scepter", "dagger",
             "poleaxe", "longhammer", "spear", "halbert", "wand", "pickaxe", "bow", "boxing", "shield" };
@@ -50,6 +50,7 @@ namespace Albetros.Game
                 case ExpBalls: TalkExpBalls(user, option); return; // 5050400
                 case DyeShop: TalkDyeShop(user, option); return; // 7104050
                 case Tinter: TalkTinter(user, option); return; // 19040
+                case Registrar: TalkRegistrar(user, option); return; // window 489, message 2080
             }
         }
 
@@ -60,6 +61,20 @@ namespace Albetros.Game
                 "Teleport me there.", 2, "I changed my mind.", 255);
             else if (option == 2 && !user.TryNativePaidNpcService(Moon, 2) && user.CanAcceptSessionInput())
                 Page(user, 116, user.Money < 300 ? "Sorry, you do not have 300 silver." : "I cannot teleport you now.", "I see.", 255);
+        }
+
+        // The script promised the new name for the next maintenance; here it is there at once.
+        private static void TalkRegistrar(Player user, uint option)
+        {
+            if (option == 0) Page(user, 31, "Good day! If you want to turn a new page in your life, you can pay me 810 CPs to get a new name. But choose carefully, as every player has only one chance in a lifetime!",
+                "Okay, here`s my CPs!", 1, "I`ll think about it.", 255);
+            else if (option == 1)
+            {
+                int used = Database.RenamesUsed(user.UID); string no = used < 0 ? "I can`t open my book now. Please come back later." : used > 0 ? "You can`t change your name any more." :
+                    user.CP < Database.RenamePrice ? "You don`t have the 810 CPs to change your name!" : null;
+                if (no != null) Page(user, 31, no, "I see.", 255);
+                else user.Send(new Packet.DataPacket { Action = DataAction.OpenDialog, Id = user.UID, Data1 = 489, Data2Low = user.X, Data2High = user.Y });
+            }
         }
 
         private static void TalkSize(Player user, uint option)
