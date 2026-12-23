@@ -1102,5 +1102,9 @@ foreach ($drop11 in @(
     Check "F11 $($drop11.Name) valid tile before counting" ($compact11.Contains("if(Calculations.Movement.ItemCheck(Map,dropLoc)){Kernel.$($drop11.Counter)++;"))
     Check "F11 $($drop11.Name) ground kind and owner" ($compact11.Contains("newGroundItem(newStructures.ItemInfo($($drop11.Kind)),(ushort)dropLoc.X,(ushort)dropLoc.Y,(Map)Map,killerisPlayer?killer.UID:0);SendToScreen(Packet.GroundItem.Create(gi,1),false);"))
 }
+$rules11 = [regex]::Match($source11, '(?s)#region Drop ItemTypes(.*?)#endregion').Groups[1].Value -replace '\s+', ''
+Check 'F11 configured boss drops allow a five level gap' ($rules11.Contains('if(!Boss||Level+5>=role.Level)foreach(Structures.DropRuleiinBaseMonster.DropRules)'))
+Check 'F11 repeat each rule with a fresh tile per success' ($rules11.Contains('while(Calculations.Damage.PercentSuccess(i.Chance)){PointdropLoc=Calculations.Movement.FindItemLoc(this);if(Calculations.Movement.ItemCheck(Map,dropLoc)){'))
+Check 'F11 configured loot kind and owner, stop on invalid tile' ($rules11.Contains('newGroundItem(newStructures.ItemInfo(i.ItemID),(ushort)dropLoc.X,(ushort)dropLoc.Y,(Map)Map,killerisPlayer?killer.UID:0);SendToScreen(Packet.GroundItem.Create(gi,1),false);}elsebreak;'))
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"
