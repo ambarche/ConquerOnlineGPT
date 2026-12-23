@@ -1119,5 +1119,8 @@ Check 'F11 failed quality roll keeps base grade' ($qualityRoll11.Invoke($null, [
 Check 'F11 guaranteed quality rolls stop at super' ($qualityRoll11.Invoke($null, [object[]]@(5,9,100.0)) -eq 9)
 # Build-Original Calculations/Items.cs 70-116, with the local closed-class filter.
 Check 'F11 invalid loot rolls a fresh grade and kind for up to five attempts' ($itemsSource11.Contains('intloop=0;TOP:{bytequality=(byte)ProgressiveCount(5,9,21);ushortlevel=0;ushorttype=0;intrand=Kernel.RandomNext(0,1200);') -and $itemsSource11.Contains('uintfinalUID=(uint)(type*1000+level*10+quality);Item=null;if(!Kernel.Itemtypes.ContainsKey(finalUID)||Structures.ClosedClasses.Item(finalUID)){loop++;if(loop<5)gotoTOP;returnfalse;}Item=newStructures.ItemInfo(finalUID);'))
+# Build-Original Calculations/Items.cs 134-148. The 25 percent roll applies only to two-handers.
+Check 'F11 weapon drops roll a second socket only after the first' ($itemsSource11.Contains('if(OneHanderType.Contains(type)||TwoHanderType.Contains(type)&&Damage.PercentSuccess(25)){Item.Gem1=255;if(Damage.PercentSuccess(10))Item.Gem2=255;}'))
+Check 'F11 blessing rolls independently after sockets with original grade thresholds' ($itemsSource11.Contains('Item.Gem2=255;}if(Damage.PercentSuccess(4)){intblessSeed=Kernel.RandomNext(100);if(blessSeed<70)Item.Bless=1;elseif(blessSeed>=70&&blessSeed<85)Item.Bless=3;elseItem.Bless=5;}}returntrue;'))
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"
