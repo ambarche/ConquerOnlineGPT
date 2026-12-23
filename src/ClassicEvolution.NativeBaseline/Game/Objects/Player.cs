@@ -538,6 +538,13 @@ namespace Albetros.Game
                 if(exists!=prior.HasValue || (exists && (old.ID!=prior.Value.ID ||
                     old.Level!=prior.Value.Level || old.Exp!=prior.Value.Exp)))
                     throw new InvalidOperationException("Progress publication snapshot changed");
+                if (classChange.RemoveProgress)
+                {
+                    rows.Remove(next.ID);
+                    Send(new DataPacket { Action = classChange.IsProficiency ? DataAction.DropSkill : DataAction.DropMagic,
+                        Id = UID, Data1 = next.ID });
+                    return;
+                }
                 rows[next.ID]=next;
                 if(classChange.IsProficiency) Send(Packet.SendProf.Create(next));
                 else Send(Packet.SendSpell.Create(next));
@@ -5042,9 +5049,23 @@ namespace Albetros.Game
             Database.AddSkill(UID, skill);
             //database save/update?
         }
+        private void RemoveNativeProgress(bool proficiency, ushort id)
+        {
+            lock (persistenceGate)
+            {
+                Structures.ProficiencySpellStructure prior;
+                if (!(proficiency ? Profs : Skills).TryGetValue(id, out prior)) return;
+                var change = Database.ClassNpcChange.ForRemoval(Profession, Level, proficiency, prior);
+                if (change == null) throw new InvalidOperationException("Invalid progress removal");
+                var result = CommitNativeCurrency(_money, _cp, null, change);
+                if (result == Database.ItemMoveResult.Indeterminate) AttackPacket = null;
+                if (result != Database.ItemMoveResult.Committed)
+                    throw new InvalidOperationException("Native progress removal not committed");
+            }
+        }
         public void RemoveSkill(ushort ID)
         {
-            if(UsesNative5987Game) throw new InvalidOperationException("Native progress removal not qualified");
+            if (UsesNative5987Game) { RemoveNativeProgress(false, ID); return; }
             if (Skills.ContainsKey(ID))
                 Skills.Remove(ID);
             //Send removal general data?
@@ -5074,7 +5095,7 @@ namespace Albetros.Game
         }
         public void RemoveProf(ushort ID)
         {
-            if(UsesNative5987Game) throw new InvalidOperationException("Native progress removal not qualified");
+            if (UsesNative5987Game) { RemoveNativeProgress(true, ID); return; }
             if (Profs.ContainsKey(ID))
                 Profs.Remove(ID);
             //Send removal general data?

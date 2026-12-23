@@ -323,6 +323,8 @@ public class FakeDb : IDbConnection, IDbTransaction {
     public List<string> Log = new List<string>(); public int Columns; public int Map = 1010; public int Packs; public int ItemRow; public int Used; public int Taken; public bool Done; public bool RolledBack; public bool RejectTimer; public string RejectRead; public int StackAmount; public bool RejectVirtue;
     public object Scalar(string q) {
         if (RejectRead != null && q.Contains(RejectRead)) return 0L; if (RejectTimer && q.Contains("AND ExpTimeExpires=@until")) return 0L;
+        if (q.Contains("IN ('characters','skills')") || q.Contains("IN ('characters','proficiency')")) return 2L;
+        if (q.EndsWith("WHERE Owner=@owner AND ID=@id") && Log.Contains(q.Replace("SELECT COUNT(*)", "DELETE") + " AND Level=@oldRank AND Exp=@oldExp")) return 0L;
         if (q.Contains("information_schema.COLUMNS")) return (long)Columns;
         if (q.Contains("IN ('characters','bugs')") || q.Contains("IN ('skills','bugs')")) return 2L; if (q == "SELECT COUNT(*) FROM skills WHERE Owner=@owner AND ID=@skill") return 0L; if (q.Contains("FROM bugs")) return (long)Used; if (q.EndsWith("WHERE Name=@newName")) return (long)Taken;
         if (q.Contains("IN ('items','characters')")) return 2L;
@@ -1454,4 +1456,19 @@ $service = $game.GetType('Albetros.Game.Database+PaidNpcService', $true)
 $travel = $service.GetMethod('FreeTravelFor', $all)
 Check 'F66 event exit and Labyrinth match the scripts' ((Goes 950 1) -eq '1002 439 383' -and (Goes 1152 8) -eq '1351 15 127' -and (Goes 1152 5) -eq 'nowhere')
 Check 'F66 gate entry travels and gate switches do not' ((Goes 6701 1) -eq '1038 162 199' -and (Goes 6702 1) -eq '1038 209 177' -and (Goes 6701 2) -eq 'nowhere' -and (Goes 6702 2) -eq 'nowhere')
+function RemoveProgress67([bool]$prof, [bool]$stale) {
+    $db = New-Object FakeDb
+    if ($stale) { $db.RejectRead = 'AND Level=@oldRank AND Exp=@oldExp' }
+    $id = if ($prof) { 0 } else { 1000 }
+    $table = if ($prof) { 'proficiency' } else { 'skills' }
+    $prior = [Activator]::CreateInstance($progress, [object[]]@([uint16]$id, [uint16]1, [uint32]7))
+    $change = $plan.GetMethod('ForRemoval', $all).Invoke($null, [object[]]@([byte]15, [byte]120, $prof, $prior.PSObject.BaseObject))
+    $a = [object[]]@($db.PSObject.BaseObject, [uint32]10000043, [uint32]500, [uint32]1000, [uint32]500, [uint32]1000, [Func[bool]] { $true }, $null, $change.PSObject.BaseObject, $null, [uint32]0)
+    $r = $dbType.GetMethod('ExecuteCurrencyTransaction', $all).Invoke($null, $a)
+    $deleted = $db.Log.Contains("DELETE FROM $table WHERE Owner=@owner AND ID=@id AND Level=@oldRank AND Exp=@oldExp")
+    "$r/$($db.Done)/$($db.RolledBack)/$deleted"
+}
+Check 'F67 remove a spell or boxing proficiency' ((RemoveProgress67 $false $false) -eq 'Committed/True/False/True' -and (RemoveProgress67 $true $false) -eq 'Committed/True/False/True')
+Check 'F67 stale progress rolls back before deletion' ((RemoveProgress67 $true $true) -eq 'Rejected/False/True/False')
+if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

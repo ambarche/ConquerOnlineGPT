@@ -1464,6 +1464,15 @@ namespace Albetros.Game
                 return next == 0 ? null : new ClassNpcChange(job, job, level, new ushort[0], 0, null, oldBody: body, newBody: next);
             }
             // Both progress tables use the existing character-lock transaction, never a caller-provided SQL table.
+            internal bool RemoveProgress { get; private set; }
+            internal static ClassNpcChange ForRemoval(byte job, byte level, bool proficiency,
+                Structures.ProficiencySpellStructure prior)
+            {
+                // Keep the target in NextProgress for the table and snapshot checks.
+                var change = ForProgress(job, level, proficiency, prior, prior);
+                if (change != null) change.RemoveProgress = true;
+                return change;
+            }
             internal static ClassNpcChange ForProgress(byte job, byte level, bool proficiency,
                 Structures.ProficiencySpellStructure? prior, Structures.ProficiencySpellStructure next)
             {
@@ -1618,6 +1627,14 @@ namespace Albetros.Game
                 string match=where+" AND Level=@oldRank AND Exp=@oldExp";
                 c.CommandText="SELECT COUNT(*) FROM "+table+match;
                 if(Convert.ToInt64(c.ExecuteScalar())!=1) throw new InvalidOperationException("Progress snapshot mismatch");
+                if (change.RemoveProgress)
+                {
+                    c.CommandText = "DELETE FROM " + table + match;
+                    if (c.ExecuteNonQuery() != 1) throw new InvalidOperationException("Progress delete conflict");
+                    c.CommandText = "SELECT COUNT(*) FROM " + table + where;
+                    if (Convert.ToInt64(c.ExecuteScalar()) != 0) throw new InvalidOperationException("Progress delete readback");
+                    return;
+                }
                 if(prior.Value.Level!=next.Level || prior.Value.Exp!=next.Exp)
                 {
                     c.CommandText="UPDATE "+table+" SET Level=@rank,Exp=@exp"+match;
