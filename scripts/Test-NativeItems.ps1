@@ -1111,5 +1111,11 @@ $normal11 = [regex]::Match($source11, '(?s)#region Normal Drops(.*?)#endregion')
 Check 'F11 normal loot rerolls count and stops on failed generation' ($normal11.StartsWith('for(inti=0;i<Calculations.Items.ProgressiveCount(4,10);i++){Structures.ItemInfodrop;if(Calculations.Items.GenerateItemDrop(this,outdrop)){') -and $normal11.EndsWith('}elsebreak;}'))
 Check 'F11 normal loot counts super elite and plus before placement' ($normal11.Contains('if(drop.StaticID%10==9)Kernel.SupersDropped++;if(drop.StaticID%10==8)Kernel.ElitesDropped++;if(drop.Plus>0)Kernel.PlusItemsDropped++;PointdropLoc=Calculations.Movement.FindItemLoc(this);'))
 Check 'F11 normal loot stops on invalid tile and preserves item and owner' ($normal11.Contains('if(!Calculations.Movement.ItemCheck(Map,dropLoc))break;GroundItemgi=newGroundItem(drop,(ushort)dropLoc.X,(ushort)dropLoc.Y,(Map)Map,killerisPlayer?killer.UID:0);SendToScreen(Packet.GroundItem.Create(gi,1),false);'))
+# Build-Original Calculations/Items.cs 59-72
+$itemsSource11 = [IO.File]::ReadAllText("$PSScriptRoot\..\src\ClassicEvolution.NativeBaseline\Game\Calculations\Items.cs") -replace '\s+', ''
+Check 'F11 generated quality starts at five and rolls 21 percent up to nine' ($itemsSource11.Contains('bytequality=(byte)ProgressiveCount(5,9,21);') -and $itemsSource11.Contains('publicstaticintProgressiveCount(intMinValue,intMaxValue,doublePercentPerIncrement){while(PercentPerIncrement*1000>Kernel.RandomNext(100000)){if(MinValue>=MaxValue)break;MinValue++;}returnMinValue;}'))
+$qualityRoll11 = $game.GetType('Albetros.Game.Calculations.Items', $true).GetMethod('ProgressiveCount', [type[]]@([int],[int],[double]))
+Check 'F11 failed quality roll keeps base grade' ($qualityRoll11.Invoke($null, [object[]]@(5,9,0.0)) -eq 5)
+Check 'F11 guaranteed quality rolls stop at super' ($qualityRoll11.Invoke($null, [object[]]@(5,9,100.0)) -eq 9)
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"
