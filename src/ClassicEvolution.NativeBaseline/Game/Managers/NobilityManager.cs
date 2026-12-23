@@ -76,6 +76,33 @@ namespace Albetros.Game.Managers
             return true;
         }
 
+        // The rules of PlayerDonate, with a reason for each refusal. The silver and the donation of the character are one transaction; the table
+        // of the ranks knows none, so it follows and is made equal again at the next login (Player.LoadNobility) if that fails.
+        internal static string NativeRefusal(byte level, uint money, long amount, bool useCP)
+        {
+            if (level < LEVEL_MIN) return "You need level " + LEVEL_MIN + " to donate for nobility.";
+            if (useCP) return "Donating ConquerPoints for nobility is not allowed";
+            if (amount < DONATE_MIN) return "The smallest donation is " + DONATE_MIN + " silver.";
+            if (amount > DONATE_MAX || money < amount) return "You do not have enough silver.";
+            return null;
+        }
+
+        internal static bool NativeDonate(Player user, long amount, bool useCP)
+        {
+            var refusal = NativeRefusal(user.Level, user.Money, amount, useCP);
+            if (refusal != null) { user.SendSystemMsg(refusal); return false; }
+            long before = user.NobilityDonation, after = before + amount;
+            if (!user.TryNativePayment(amount, c => Database.WriteNobilityDonation(c, user.UID, before, after)))
+            {
+                user.SendSystemMsg("The donation was not made.");
+                return false;
+            }
+            user.TakePaidDonation(after);
+            user.SyncNobilityRecord();
+            user.SendNobilityIconToScreen();
+            return true;
+        }
+
         public static bool SendNobilityPage(Player user, ushort page)
         {
             var packet = Nobility2Packet.CreateList(page, (ushort) GetPageMax());

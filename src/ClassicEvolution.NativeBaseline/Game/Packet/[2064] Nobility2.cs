@@ -260,6 +260,29 @@ namespace Albetros.Game.Packet
             }
         }
 
+        // What the client sends: action at 4, amount (64 bits) or page at 8. A donation says at 104 whether it is paid in CPs (0 is silver); the
+        // builder in Conquer.exe writes 8, 12 and 104 and nothing at 16, where the original read it. The same places as in MsgPeerage of Canyon.
+        internal static bool TryDecodeNative(byte[] frame, out Nobility2Packet packet)
+        {
+            packet = new Nobility2Packet();
+            if (frame == null || frame.Length < 20 || System.BitConverter.ToUInt16(frame, 0) + 8 != frame.Length ||
+                System.BitConverter.ToUInt16(frame, 2) != 2064) return false;
+            packet.Action = (NobilityAction)System.BitConverter.ToUInt16(frame, 4);
+            switch (packet.Action)
+            {
+                case NobilityAction.Donate:
+                    if (frame.Length < 116 || System.BitConverter.ToInt64(frame, 8) <= 0) return false;
+                    packet._data = System.BitConverter.ToInt64(frame, 8);
+                    packet.Unknown16 = System.BitConverter.ToUInt32(frame, 104);
+                    return true;
+                case NobilityAction.List:
+                case NobilityAction.QueryRemainingSilver:
+                    packet._data = System.BitConverter.ToUInt32(frame, 8);
+                    return true;
+            }
+            return false;
+        }
+
         // 5987 reader 0x7A5E1D: the name list and the first of the 48-byte rows are at 120 instead of 32.
         // Action 4 is one message for all six ranks, see NativeRemaining.
         internal static byte[] EncodeNative(byte[] legacy)

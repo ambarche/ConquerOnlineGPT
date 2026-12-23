@@ -1128,5 +1128,31 @@ $plusRoll11 = $game.GetType('Albetros.Game.Calculations.Items', $true).GetMethod
 Check 'F11 failed first enhancement roll leaves gear unenhanced' ($plusRoll11.Invoke($null, [object[]]@(5,0.0)) -eq 0)
 # Build-Original Calculations/Items.cs, GenerateItemDrop. Boots occupy the first 20 rolls.
 Check 'F11 boots use type 160 and the original monster level range capped at 24' ($itemsSource11.Contains('publicstaticintBootsMaxLevel=24;') -and $itemsSource11.Contains('intrand=Kernel.RandomNext(0,1200);if(rand>=0&&rand<20){level=(ushort)Kernel.RandomNext(Killed.BaseMonster.Level/15,Math.Min(BootsMaxLevel,(Killed.BaseMonster.Level/6)+1));type=160;}elseif(rand>=20&&rand<50)'))
+# F63: the whisper window (1015 action 26) and the donation for nobility (2064) as the client sends them.
+function Ask-Whisper([string]$name, [int]$action = 26, [int]$said = -1) {
+    [byte[]]$f = New-Object byte[] (25 + $name.Length); [BitConverter]::GetBytes([uint16](17 + $name.Length)).CopyTo($f, 0); [BitConverter]::GetBytes([uint16]1015).CopyTo($f, 2)
+    $f[12] = $action; $f[13] = 1; $f[14] = $(if ($said -ge 0) { $said } else { $name.Length }); [Text.Encoding]::ASCII.GetBytes($name).CopyTo($f, 15)
+    $a = [object[]]@($f, $null); if ($strings63.GetMethod('TryDecodeNativeWhisper', $all).Invoke($null, $a)) { $a[1] } else { 'refused' }
+}
+$strings63 = $game.GetType('Albetros.Game.Packet.StringPacket', $true); $nobility63 = $game.GetType('Albetros.Game.Packet.Nobility2Packet', $true); $manager63 = $game.GetType('Albetros.Game.Managers.NobilityManager', $true)
+Check 'F63 the whisper window asks by name' ((Ask-Whisper 'Tester') -eq 'Tester' -and (Ask-Whisper 'Tester' 16) -eq 'refused' -and (Ask-Whisper 'Tester' 26 12) -eq 'refused' -and (Ask-Whisper 'Tester' 26 0) -eq 'refused')
+$details63 = $strings63.GetMethod('WhisperDetails', $all)
+Check 'F63 the whisper window gets the eight original fields' ($details63.Invoke($null, [object[]]@([uint32]1000002, [uint32]130, 210, 'MyGuild', 'MyClan', 'Ana', [uint32]9, [uint32]2012002)) -eq '1000002 130 210 #MyGuild #MyClan Ana 9 1' -and
+    $details63.Invoke($null, [object[]]@([uint32]1000002, [uint32]15, 15, '', '', '', [uint32]0, [uint32]11003)) -eq '1000002 15 15 # # None 0 0')
+function Ask-Nobility([int]$action, [long]$data, [uint32]$mode = 0, [int]$body = 124) {
+    [byte[]]$f = New-Object byte[] ($body + 8); [BitConverter]::GetBytes([uint16]$body).CopyTo($f, 0); [BitConverter]::GetBytes([uint16]2064).CopyTo($f, 2); $f[4] = $action
+    [BitConverter]::GetBytes($data).CopyTo($f, 8); if ($body -ge 108) { [BitConverter]::GetBytes($mode).CopyTo($f, 104) }
+    $a = [object[]]@($f, $null); if (-not $nobility63.GetMethod('TryDecodeNative', $all).Invoke($null, $a)) { return 'refused' }
+    "$([int]$a[1].Action)/$($a[1].Data1)/$($a[1].Unknown16)"
+}
+Check 'F63 a donation carries its amount at 8 and silver or CPs at 104' ((Ask-Nobility 1 3000000) -eq '1/3000000/0' -and (Ask-Nobility 1 3000000 1) -eq '1/3000000/1' -and (Ask-Nobility 2 4) -eq '2/4/0' -and
+    (Ask-Nobility 1 -5) -eq 'refused' -and (Ask-Nobility 1 3000000 0 32) -eq 'refused' -and (Ask-Nobility 3 1) -eq 'refused')
+function Refuse-Gift([byte]$level, [uint32]$money, [long]$amount, [bool]$cp = $false) { [string]$manager63.GetMethod('NativeRefusal', $all).Invoke($null, [object[]]@($level, $money, $amount, $cp)) }
+Check 'F63 the original limits of a donation' ((Refuse-Gift 70 3000000 3000000) -eq '' -and (Refuse-Gift 69 9000000 3000000) -match 'level 70' -and (Refuse-Gift 70 9000000 2999999) -match 'smallest' -and
+    (Refuse-Gift 70 2999999 3000000) -match 'enough' -and (Refuse-Gift 70 9000000 4297967296) -match 'enough' -and (Refuse-Gift 70 9000000 3000000 $true) -match 'ConquerPoints')
+$db63 = New-Object FakeDb; $pay63 = $payType.GetConstructors($all)[0].Invoke([object[]]@([uint32]500, [uint32]1000, [uint32]400, [uint32]1000, $null)); $write63 = $dbType.GetMethod('WriteNobilityDonation', $all)
+$work63 = [Action[Data.IDbCommand]] { param($c) [void]$write63.Invoke($null, [object[]]@($c.PSObject.BaseObject, [uint32]10000043, [long]0, [long]100)) }
+$paid63 = $dbType.GetMethod('ExecuteWithPayment', $all).Invoke($null, [object[]]@($db63.PSObject.BaseObject, [uint32]10000043, $pay63.PSObject.BaseObject, $work63, ([Func[bool]] { $true })))
+Check 'F63 the silver and the donation are one transaction' ("$paid63" -eq 'Committed' -and $db63.Done -and @($db63.Log | Where-Object { $_ -like 'UPDATE Characters SET Donation=* AND Donation=*' }).Count -eq 1 -and @($db63.Log | Where-Object { $_ -like 'UPDATE Characters SET*Money=*' }).Count -eq 1)
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

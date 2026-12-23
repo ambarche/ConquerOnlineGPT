@@ -2638,6 +2638,11 @@ namespace Albetros.Game
             finally { if (tx != null) try { tx.Dispose(); } catch (Exception) { } }
         }
 
+        internal static void WriteNobilityDonation(System.Data.IDbCommand c, uint owner, long before, long after)
+        {
+            if (Run(c, "UPDATE Characters SET Donation={0} WHERE UID={1} AND Donation={2}", after, owner, before) != 1) throw new InvalidOperationException("Nobility donation conflict");
+        }
+
         // The table of the guilds knows no transactions. So the payment writes the name of the guild into the journal, and a payment without a
         // guild of this name (the server stopped in between) is still good for one. The row of a disbanded guild stays, so its payment is used up.
         internal const string GuildPaid = "guild paid: ";

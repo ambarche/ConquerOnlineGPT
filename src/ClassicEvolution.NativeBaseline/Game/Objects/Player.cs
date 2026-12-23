@@ -3613,16 +3613,45 @@ namespace Albetros.Game
 
         public NobilityType Nobility { get { return NobilityManager.GetRankType(NobilityDonation); } }
 
+        // The donation is already saved together with its payment.
+        internal void TakePaidDonation(long total) { _nobilityDonation = total; }
+
+        // Brings the row of the ranks to the paid donation; a new row by the original rule (more than place 60).
+        internal void SyncNobilityRecord()
+        {
+            try
+            {
+                if (NobilityRecord != null)
+                {
+                    if (NobilityRecord.Value == NobilityDonation) return;
+                    NobilityRecord.Value = NobilityDonation;
+                    NobilityRecord.Save();
+                }
+                else if (NobilityDonation > NobilityManager.GetDonation(60))
+                {
+                    Structures.NobilityRecord created;
+                    if (Structures.NobilityRecord.CreateNew(this, out created)) NobilityRecord = created;
+                }
+            }
+            catch (Exception error) { Console.WriteLine("NATIVE_NOBILITY_RECORD_FAIL " + error.GetType().Name); }
+        }
+
         public bool LoadNobility()
         {
             var record = ServerDatabase.Context.NobilityRecords.GetById(UID);
-            if (record == null) return true;
+            if (record == null)
+            {
+                if (UsesNative5987Game && NobilityDonation > 0) SyncNobilityRecord();
+                return true;
+            }
 
             if (!Structures.NobilityRecord.Create(record, out NobilityRecord))
                 return false;
 
             if (NobilityRecord != null)
             {
+                // A paid donation that the ranks missed, see NobilityManager.NativeDonate.
+                if (UsesNative5987Game && NobilityDonation > NobilityRecord.Value) { SyncNobilityRecord(); return true; }
                 NobilityDonation = NobilityRecord.Value;
                 return true;
             }

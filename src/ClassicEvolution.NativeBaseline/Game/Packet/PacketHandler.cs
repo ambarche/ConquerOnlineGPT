@@ -1660,6 +1660,19 @@ namespace Albetros.Game
                                 {
                                     uint targetUid;
                                     if (!NativeRegistered() || !user.FinishedLogin || user.Map == null) return;
+                                    string whisperName;
+                                    if (StringPacket.TryDecodeNativeWhisper(packet, out whisperName))
+                                    {
+                                        var other = Kernel.Clients.Values.FirstOrDefault(p => p.FinishedLogin && p.Name == whisperName);
+                                        if (other == null) return; // as in the original: no answer for somebody who is not here
+                                        var guild = other.Guild;
+                                        var clan = Clans.Of(other.UID);
+                                        var details = StringPacket.Create(StringAction.WhisperWindowInfo, other.Name, BitConverter.ToUInt32(packet, 8));
+                                        details.Strings.AddString(StringPacket.WhisperDetails(other.UID, other.Level, other.BattlePower,
+                                            guild == null ? "" : guild.Name, clan == null ? "" : clan.Name, other.Spouse, (uint)other.Nobility, other.Mesh));
+                                        user.Send(details);
+                                        return;
+                                    }
                                     if (!StringPacket.TryDecodeNativeMate(packet, out targetUid))
                                     {
                                         user.TraceHandshake("native_string_unsupported", packet.Length >= 21 ? packet[12] : 0, packet.Length);
@@ -2955,6 +2968,14 @@ namespace Albetros.Game
                         #region 2064: Nobility
                         case 2064://nobility
                             {
+                                if (user.UsesNative5987Game)
+                                {
+                                    Nobility2Packet request;
+                                    if (!NativeRegistered() || !user.FinishedLogin || user.Map == null) return;
+                                    if (Nobility2Packet.TryDecodeNative(packet, out request)) HandleNobility(request);
+                                    else user.TraceHandshake("native_nobility_unsupported", packet.Length >= 14 ? packet[4] : 0, packet.Length);
+                                    break;
+                                }
                                 HandleNobility(ptr);
                                 break;
                             }
@@ -4027,6 +4048,7 @@ namespace Albetros.Game
                 case NobilityAction.Donate:
                     {
                         var useCP = packet.Unknown16 != 0;
+                        if (user.UsesNative5987Game) { NobilityManager.NativeDonate(user, packet.Data1, useCP); break; }
                         NobilityManager.PlayerDonate(user, packet.Data1Low, useCP);
                         break;
                     }

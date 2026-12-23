@@ -126,6 +126,27 @@ namespace Albetros.Game.Packet
             return target != 0;
         }
 
+        // The whisper window asks for a player by name: action 26 at 12, string list at 13 (the constructor above).
+        internal static bool TryDecodeNativeWhisper(byte[] frame, out string name)
+        {
+            name = null;
+            if (frame == null || frame.Length < 24 || frame.Length > 1024 ||
+                System.BitConverter.ToUInt16(frame, 0) + 8 != frame.Length ||
+                System.BitConverter.ToUInt16(frame, 2) != 1015 ||
+                frame[12] != (byte)StringAction.WhisperWindowInfo || frame[13] == 0) return false;
+            int length = frame[14];
+            if (length == 0 || length > 16 || 15 + length > frame.Length - 8) return false;
+            name = System.Text.Encoding.Default.GetString(frame, 15, length).TrimEnd('\0');
+            return name.Length != 0;
+        }
+
+        // The fields of the original answer; the original left battle power, guild, clan and nobility open, their places are those of Canyon and zf5517.
+        internal static string WhisperDetails(uint uid, uint level, int battlePower, string guild, string clan, string spouse, uint nobility, uint mesh)
+        {
+            return string.Join(" ", uid, level, battlePower, "#" + guild, "#" + clan,
+                string.IsNullOrEmpty(spouse) ? "None" : spouse, nobility, mesh % 10 < 3 ? "1" : "0");
+        }
+
         // The 5987 client reads a tick at 4 and everything else 4 bytes later (0x7A7281).
         internal static byte[] EncodeNative(byte[] legacy, uint tick)
         {

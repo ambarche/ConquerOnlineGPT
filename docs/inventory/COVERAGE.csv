@@ -14546,3 +14546,4 @@ F11,Invalid gear rerolls up to five attempts,Test-NativeItems.ps1,6,Build-Origin
 F11,Normal weapon sockets and independent blessing rolls,Test-NativeItems.ps1,6,Build-Original Calculations/Items.cs 134-148,UNVERIFIED
 F11,Normal gear repeated 4 percent enhancement roll and zero baseline,Test-NativeItems.ps1,6,Build-Original Calculations/Items.cs 24-30 and 117,UNVERIFIED
 F11,Boot rolls 0-19 type 160 and level range,Test-NativeItems.ps1,6,Build-Original Calculations/Items.cs GenerateItemDrop and BootsMaxLevel,UNVERIFIED
+F63,Whisper window 1015 action 26 and nobility donation 2064,Strings.cs Nobility2.cs NobilityManager.cs PacketHandler.cs Player.cs Database.cs,10,Build-Original PacketHandler and NobilityManager plus Canyon MsgName and MsgPeerage and the 2064 builder in Conquer.exe,UNVERIFIED

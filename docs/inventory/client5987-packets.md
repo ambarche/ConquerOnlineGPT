@@ -111,7 +111,7 @@ caster u32 @4, first target u32 @8 or x and y u16, skill u16 @12, level u16 @14,
 | 1015 names | tick u32 @4, data u32 @8, action u8 @12, count u8 @13, strings from @14. 10 is an effect on a role | 7A7281 |
 | 1033 | tick u32 @4, command u8 @8: 0 time in seven u32 from @12, 2 vigour u32 @12 | 7B680D |
 | 2033 friend | uid u32 @4, look u32 @8, level u8 @12, profession u8 @13, pk i16 @14, guild @16, @20, u16 @24 (split unproven), mate @26 (16), 0 friend or 1 enemy u8 @42 | 7CE5B7 |
-| 2064 nobility | action u16 @4. 2 list: page u16 @8, pages u16 @10, rows u32 @12, rows of 48 bytes from @120. 3 own rank: uid u32 @8, string list from @120. 4 missing silver: six entries of 16 bytes from @8, i64 and u32 @12 of the entry | 7A5E1D |
+| 2064 nobility | action u16 @4. 2 list: page u16 @8, pages u16 @10, rows u32 @12, rows of 48 bytes from @120. 3 own rank: uid u32 @8, string list from @120. 4 missing silver: six entries of 16 bytes from @8, i64 and u32 @12 of the entry. Client sends 1 donate: amount i64 @8, u32 @104 (0 silver, else CPs, meaning from Canyon); found by a byte search of the 2064 builder, total length not read | 7A5E1D |
 
 Same as the original: 1110, 1026, 1130, 10005 (32-byte frame).
 
