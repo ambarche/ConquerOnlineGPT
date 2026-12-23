@@ -67,12 +67,12 @@ namespace Albetros.Game.Packet
 
             packet._info = new List<RefineryHeaderInfo>();
 
-            if (item.RefineryData != null)
+            if (item.RefineryData != null && !item.RefineryData.Expired)
             {
                 packet.AppendInfo(new RefineryHeaderInfo(item.RefineryData));
             }
 
-            if (item.ArtifactData != null)
+            if (item.ArtifactData != null && !item.ArtifactData.Expired)
             {
                 packet.AppendInfo(new RefineryHeaderInfo(item.ArtifactData));
             }

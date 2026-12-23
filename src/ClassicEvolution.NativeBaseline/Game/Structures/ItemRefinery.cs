@@ -14,11 +14,54 @@ namespace Albetros.Game
     {
         public class ItemRefinery
         {
+            // The parts of the body a refinery is made for (refinerytype.item_subtype); the numbers of the original handler of message 2076.
+            internal static bool RefineryFits(uint part, uint type)
+            {
+                switch (part)
+                {
+                    case 110: return type >= 111003 && type <= 118309 || type >= 123000 && type <= 123309 || type >= 141003 && type <= 143309;
+                    case 120: return type >= 120001 && type <= 120269;
+                    case 121: return type >= 121003 && type <= 121269;
+                    case 139: return type >= 130003 && type <= 136309;
+                    case 150: return type >= 150000 && type <= 150320;
+                    case 151: return type >= 151013 && type <= 151269;
+                    case 152: return type >= 152013 && type <= 152279;
+                    case 160: return type >= 160013 && type <= 160249;
+                    case 421: return type >= 421003 && type <= 421439;
+                    case 444: return type >= 410003 && type <= 420439 || type >= 422000 && type <= 490439 || type >= 601000 && type <= 610439;
+                    case 500: return type >= 500003 && type <= 500429;
+                    case 555: return type >= 510003 && type <= 580439;
+                    case 900: return type >= 900000 && type <= 900309;
+                }
+                return false;
+            }
+
+            // magic1 of an artifact is the kind of item it is made for, for example 421; without it magic2 is the place: 1 head, 2 neck, 3 armor,
+            // 4 one hand, 5 two hands, 6 shield, 7 ring, 8 boots (MsgQuench.cs of Canyon 6090). The original server did not look at either.
+            internal static bool ArtifactFits(Structures.Itemtype artifact, uint type)
+            {
+                if (artifact.Id < 800000 || artifact.Id > 899999 || artifact.DragonSoulPhase == 0) return false;
+                uint kind = type / 1000, sort = type / 100000;
+                if (artifact.Magic1 != 0) return artifact.Magic1 < 10 ? sort == artifact.Magic1 : kind == artifact.Magic1;
+                switch (artifact.Magic2)
+                {
+                    case 1: return kind >= 110 && kind < 120 || kind >= 140 && kind < 150 || kind == 123;
+                    case 2: return kind >= 120 && kind < 123;
+                    case 3: return kind >= 130 && kind < 140;
+                    case 4: return sort == 4 || sort == 6;
+                    case 5: return sort == 5;
+                    case 6: return kind == 900;
+                    case 7: return kind >= 150 && kind < 153;
+                    case 8: return kind == 160;
+                }
+                return false;
+            }
+
             private DbItemRefine _data;
             private DbItemtype _typeData;
             private Timer _deleteTimer;
 
-            public uint ArtifactID { get { if (_typeData != null) return _typeData.Id; else return 0; } }
+            public uint ArtifactID { get { return Works ? _typeData.Id : 0; } }
             public uint ItemId { get { return _data.ItemId; } set { _data.ItemId = value; } }
             public RefineryInfoAction Action { get { return _data.Action; } set { _data.Action = value; } }
             public uint Type { get { return _data.Type; } set { _data.Type = value; } }
@@ -94,6 +137,14 @@ namespace Albetros.Game
                 return false;
             }
 
+            // After its seven days it gives nothing any more; the row goes with the next login (DeleteUserRefineries). The original took the row away
+            // in the same way, but a player who stayed kept the bonus.
+            internal bool Expired { get { return _data != null && _data.Time != 0 && _data.Time <= Common.UnixTimestamp; } }
+            private bool Works { get { return _typeData != null && !Expired; } }
+            private bool Has(uint type) { return _data.Type == type && !Expired; }
+            private bool told;
+            internal bool EndsNow() { if (told || !Expired) return false; told = true; return true; } // true once
+
             public void SaveInfo()
             {
                 ServerDatabase.Context.ItemRefineries.AddOrUpdate(_data);
@@ -105,41 +156,41 @@ namespace Albetros.Game
                 ServerDatabase.Context.ItemRefineries.Remove(_data);
             }
 
-            public bool IsIntensification { get { return _data.Type == 301; } }
-            public bool IsFinalDamage { get { return _data.Type == 302; } }
-            public bool IsFinalAttack { get { return _data.Type == 303; } }
-            public bool IsDetoxication { get { return _data.Type == 304; } }
-            public bool IsFinalMagicAttack { get { return _data.Type == 305; } }
-            public bool IsFinalMagicDamage { get { return _data.Type == 306; } }
-            public bool IsCriticalStrike { get { return _data.Type == 307; } }
-            public bool IsSkillCriticalStrike { get { return _data.Type == 308; } }
-            public bool IsImmunity { get { return _data.Type == 309; } }
-            public bool IsBreakthrough { get { return _data.Type == 310; } }
-            public bool IsCounteraction { get { return _data.Type == 311; } }
-            public bool IsPenetration { get { return _data.Type == 312; } }
-            public bool IsBlock { get { return _data.Type == 313; } }
-            public bool IsResistMetal { get { return _data.Type == 314; } }
-            public bool IsResistWood { get { return _data.Type == 315; } }
-            public bool IsResistWater { get { return _data.Type == 316; } }
-            public bool IsResistFire { get { return _data.Type == 317; } }
-            public bool IsResistEarth { get { return _data.Type == 318; } }
-            public bool IsMagicDefense { get { return _data.Type == 319; } }
+            public bool IsIntensification { get { return Has(301); } }
+            public bool IsFinalDamage { get { return Has(302); } }
+            public bool IsFinalAttack { get { return Has(303); } }
+            public bool IsDetoxication { get { return Has(304); } }
+            public bool IsFinalMagicAttack { get { return Has(305); } }
+            public bool IsFinalMagicDamage { get { return Has(306); } }
+            public bool IsCriticalStrike { get { return Has(307); } }
+            public bool IsSkillCriticalStrike { get { return Has(308); } }
+            public bool IsImmunity { get { return Has(309); } }
+            public bool IsBreakthrough { get { return Has(310); } }
+            public bool IsCounteraction { get { return Has(311); } }
+            public bool IsPenetration { get { return Has(312); } }
+            public bool IsBlock { get { return Has(313); } }
+            public bool IsResistMetal { get { return Has(314); } }
+            public bool IsResistWood { get { return Has(315); } }
+            public bool IsResistWater { get { return Has(316); } }
+            public bool IsResistFire { get { return Has(317); } }
+            public bool IsResistEarth { get { return Has(318); } }
+            public bool IsMagicDefense { get { return Has(319); } }
 
             #region Properties
 
-            public int AttackMin { get { return _typeData != null ? _typeData.AttackMin : 0; } }
+            public int AttackMin { get { return Works ? _typeData.AttackMin : 0; } }
 
-            public int AttackMax { get { return _typeData != null ? _typeData.AttackMax : 0; } }
+            public int AttackMax { get { return Works ? _typeData.AttackMax : 0; } }
 
-            public int Defense { get { return _typeData != null ? _typeData.Defense : 0; } }
+            public int Defense { get { return Works ? _typeData.Defense : 0; } }
 
-            public int Agility { get { return _typeData != null ? _typeData.Agility : 0; } }
+            public int Agility { get { return Works ? _typeData.Agility : 0; } }
 
-            public int Dodge { get { return _typeData != null ? _typeData.Dodge : 0; } }
+            public int Dodge { get { return Works ? _typeData.Dodge : 0; } }
 
-            public int MagicAttack { get { return _typeData != null ? _typeData.MagicAttack : 0; } }
+            public int MagicAttack { get { return Works ? _typeData.MagicAttack : 0; } }
 
-            public int MagicDefense { get { return _typeData != null ? _typeData.MagicDefense : 0; } }
+            public int MagicDefense { get { return Works ? _typeData.MagicDefense : 0; } }
 
             #region Dragon Souls
 
@@ -169,7 +220,7 @@ namespace Albetros.Game
                 {
                     var effect = 0;
                     if (IsCriticalStrike) effect += Effect * 100;
-                    if (_typeData != null) effect += _typeData.CriticalStrike;
+                    if (Works) effect += _typeData.CriticalStrike;
                     return effect;
                 }
             }
@@ -180,7 +231,7 @@ namespace Albetros.Game
                 {
                     var effect = 0;
                     if (IsSkillCriticalStrike) effect += Effect * 100;
-                    if (_typeData != null) effect += _typeData.SkillCriticalStrike;
+                    if (Works) effect += _typeData.SkillCriticalStrike;
                     return effect;
                 }
             }
@@ -191,7 +242,7 @@ namespace Albetros.Game
                 {
                     var effect = 0;
                     if (IsImmunity) effect += Effect * 100;
-                    if (_typeData != null) effect += _typeData.Immunity;
+                    if (Works) effect += _typeData.Immunity;
                     return effect;
                 }
             }
@@ -202,7 +253,7 @@ namespace Albetros.Game
                 {
                     var effect = 0;
                     if (IsPenetration) effect += Effect * 100;
-                    if (_typeData != null) effect += _typeData.Penetration;
+                    if (Works) effect += _typeData.Penetration;
                     return effect;
                 }
             }
@@ -213,7 +264,7 @@ namespace Albetros.Game
                 {
                     var effect = 0;
                     if (IsBlock) effect += Effect * 100;
-                    if (_typeData != null) effect += _typeData.Block;
+                    if (Works) effect += _typeData.Block;
                     return effect;
                 }
             }
@@ -224,7 +275,7 @@ namespace Albetros.Game
                 {
                     var effect = 0;
                     if (IsBreakthrough) effect += Effect * 10;
-                    if (_typeData != null) effect += _typeData.Breakthrough;
+                    if (Works) effect += _typeData.Breakthrough;
                     return effect;
                 }
             }
@@ -235,7 +286,7 @@ namespace Albetros.Game
                 {
                     var effect = 0;
                     if (IsCounteraction) effect += Effect * 100;
-                    if (_typeData != null) effect += _typeData.Counteraction;
+                    if (Works) effect += _typeData.Counteraction;
                     return effect;
                 }
             }
@@ -246,7 +297,7 @@ namespace Albetros.Game
                 {
                     var effect = 0;
                     if (IsResistMetal) effect += Effect;
-                    if (_typeData != null) effect += _typeData.ResistMetal;
+                    if (Works) effect += _typeData.ResistMetal;
                     return effect;
                 }
             }
@@ -257,7 +308,7 @@ namespace Albetros.Game
                 {
                     var effect = 0;
                     if (IsResistWood) effect += Effect;
-                    if (_typeData != null) effect += _typeData.ResistWood;
+                    if (Works) effect += _typeData.ResistWood;
                     return effect;
                 }
             }
@@ -268,7 +319,7 @@ namespace Albetros.Game
                 {
                     var effect = 0;
                     if (IsResistWater) effect += Effect;
-                    if (_typeData != null) effect += _typeData.ResistWater;
+                    if (Works) effect += _typeData.ResistWater;
                     return effect;
                 }
             }
@@ -279,7 +330,7 @@ namespace Albetros.Game
                 {
                     var effect = 0;
                     if (IsResistFire) effect += Effect;
-                    if (_typeData != null) effect += _typeData.ResistFire;
+                    if (Works) effect += _typeData.ResistFire;
                     return effect;
                 }
             }
@@ -290,7 +341,7 @@ namespace Albetros.Game
                 {
                     var effect = 0;
                     if (IsResistEarth) effect += Effect;
-                    if (_typeData != null) effect += _typeData.ResistEarth;
+                    if (Works) effect += _typeData.ResistEarth;
                     return effect;
                 }
             }

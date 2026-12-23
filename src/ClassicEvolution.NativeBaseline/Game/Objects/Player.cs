@@ -2514,6 +2514,65 @@ namespace Albetros.Game
             }));
         }
 
+        // Looked at every five seconds: when the time of a refinery or an artifact on a worn item is over, the numbers of the player follow.
+        private DateTime nextRefineryLook;
+        internal void EndRefineries()
+        {
+            if (!UsesNative5987Game || !FinishedLogin || DateTime.UtcNow < nextRefineryLook) return;
+            nextRefineryLook = DateTime.UtcNow.AddSeconds(5); bool over = false;
+            for (byte i = 1; i <= (int)ItemLocation.Steed; i++)
+            {
+                var item = Equipment.GetItemBySlot((ItemLocation)i); if (item == null) continue;
+                Structures.ItemRefinery refinery = item.RefineryData, artifact = item.ArtifactData;
+                if (refinery != null && refinery.EndsNow()) over = true;
+                if (artifact != null && artifact.EndsNow()) over = true;
+            }
+            if (over) { Recalculate(); SendSystemMsg("The time of a refinery or an artifact on your equipment is over."); }
+        }
+
+        // Message 2076: an artifact (dragon soul) on an item in the bag for the meteors its row asks for, or a refinery on an item that is worn or in the bag.
+        // Seven days, as in the original. Answers why not, or null.
+        internal string NativeRefine(uint uid, uint materialUid, bool artifact)
+        {
+            const string later = "It does not work now.";
+            Structures.ItemInfo item = NativeForgeItem(uid), material;
+            if (!Alive || Trade != null || (Shop != null && Shop.Vending) || uid == materialUid || item == null || !Inventory.TryGetValue(materialUid, out material) ||
+                !NativeMaterialEligible(material)) return later;
+            var given = material.ItemtypeData.Value; var gear = item.ItemtypeData.Value; int meteors = 0;
+            var refine = new Database.RefineWrite { Item = uid, Artifact = artifact, Time = Common.UnixTimestamp + 60 * 60 * 24 * 7 };
+            if (artifact)
+            {
+                if (item.Location != 0) return "Please take the item off first.";
+                if (!Structures.ItemRefinery.ArtifactFits(given, item.StaticID)) return given.Name + " does not fit " + gear.Name + ".";
+                if (given.Requirements.Level > gear.Requirements.Level) return given.Name + " needs an item of level " + given.Requirements.Level + " or higher.";
+                meteors = (int)given.DragonSoulReq; refine.Type = given.Id; refine.Level = given.DragonSoulPhase;
+                if (Inventory.Values.Where(i => i.StaticID == 1088001 && NativeMaterialEligible(i)).Sum(i => Math.Max(1, (int)i.Amount)) < meteors) return "You need " + meteors + " Meteors.";
+            }
+            else
+            {
+                var row = ServerDatabase.Context.Refinerytypes.GetByIdCached(material.StaticID);
+                if (row == null || !Structures.ItemRefinery.RefineryFits(row.ItemSubtype, item.StaticID)) return given.Name + " does not fit " + gear.Name + ".";
+                refine.Type = row.Type; refine.Level = row.Level; refine.Effect = row.Effect;
+            }
+            bool done = RunNativeForge(uid, () => CommitNativeInventoryWrites(() =>
+            {
+                Structures.ItemInfo now;
+                if (!Alive || Trade != null || !object.ReferenceEquals(NativeForgeItem(uid), item) || artifact && item.Location != 0 ||
+                    !Inventory.TryGetValue(materialUid, out now) || !object.ReferenceEquals(now, material) || !NativeMaterialEligible(material)) return null;
+                var writes = new List<Database.InventoryWrite> { new Database.InventoryWrite(material, material.Amount, material.Amount > 1 ? (ushort?)(material.Amount - 1) : null) { Refine = refine } };
+                return meteors == 0 || AppendNativeMaterials(writes, 1088001, meteors, materialUid) ? writes.ToArray() : null;
+            }, announce: () =>
+            {
+                var data = new Structures.ItemRefinery(); data.Create(refine.Row);
+                if (artifact) item.ArtifactData = data; else item.RefineryData = data;
+                Send(RefineryInfoPacket.Create(item));
+                if (item.Location != 0) Recalculate();
+            }));
+            if (!done) return later;
+            SendSystemMsg("Success! The bonus of " + given.Name + " has been added to your " + gear.Name + " for 7 days.");
+            return null;
+        }
+
         internal bool TryNativeRepair(uint uid)
         {
             Database.CurrencyWrite currency = null;

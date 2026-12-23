@@ -796,5 +796,22 @@ $kept = $demonState.GetMethod('Read', $all).Invoke($null, [object[]]@([long]3, '
 Check 'the count is read from the journal again' ($demonState.GetField('Count', $all).GetValue($kept) -eq 120 -and $demonState.GetProperty('Text', $all).GetValue($kept, $null) -eq 'demon: 20261223;2;9;120;0' -and $null -eq $demonState.GetMethod('Read', $all).Invoke($null, [object[]]@([long]3, 'demon: x')) -and
     ((1..4 | ForEach-Object { $needs.Invoke($null, [object[]]@($false, [int]$_)) }) -join ' ') -eq '200 400 600 800')
 
+# Message 2076: artifacts and refineries.
+$refineType = $game.GetType('Albetros.Game.Structures+ItemRefinery', $true); $typeType = $game.GetType('Albetros.Game.Structures+Itemtype', $true)
+function Soul-Fits([uint32]$id, [uint16]$kind, [byte]$place, [uint32]$on) {
+    $soul = [Activator]::CreateInstance($typeType); foreach ($v in @('Id', $id), @('Magic1', $kind), @('Magic2', $place), @('DragonSoulPhase', [uint32]1)) { $typeType.GetField($v[0]).SetValue($soul, $v[1]) }
+    [bool]$refineType.GetMethod('ArtifactFits', $all).Invoke($null, [object[]]@($soul.PSObject.BaseObject, $on)) }
+Check 'an artifact fits only its kind of item' ((Soul-Fits 800012 0 4 410339) -and -not (Soul-Fits 800012 0 4 510339) -and (Soul-Fits 800016 601 4 601339) -and -not (Soul-Fits 800016 601 4 410339) -and (Soul-Fits 824013 0 8 160249) -and
+    (Soul-Fits 820001 118 1 118109) -and -not (Soul-Fits 820001 118 1 111109) -and -not (Soul-Fits 1088001 0 4 410339))
+$fitsRefinery = $refineType.GetMethod('RefineryFits', $all)
+Check 'a refinery fits only its part of the body' ($fitsRefinery.Invoke($null, [object[]]@([uint32]120, [uint32]120269)) -and -not $fitsRefinery.Invoke($null, [object[]]@([uint32]120, [uint32]121269)) -and $fitsRefinery.Invoke($null, [object[]]@([uint32]444, [uint32]410339)))
+$refineWrite = $game.GetType('Albetros.Game.Database+RefineWrite', $true); $soulRow = [Activator]::CreateInstance($refineWrite, $true)
+foreach ($v in @('Item', [uint32]5000001), @('Type', [uint32]800012), @('Level', [uint32]1), @('Time', [uint32]1800000000), @('Artifact', $true)) { (Find-Field $refineWrite $v[0]).SetValue($soulRow, $v[1]) }
+$bonusRow = $refineWrite.GetProperty('Row', $all).GetValue($soulRow, $null); $bonus = [Activator]::CreateInstance($refineType); (Find-Field $refineType '_data').SetValue($bonus, $bonusRow); $bonusRow.Type = 307; $bonusRow.Effect = 6
+$during = $bonus.CriticalStrike; $bonusRow.Time = 1000000000
+Check 'a refinery gives nothing after its time' ($during -eq 600 -and $bonus.CriticalStrike -eq 0 -and $refineType.GetMethod('EndsNow', $all).Invoke($bonus, @()) -and -not $refineType.GetMethod('EndsNow', $all).Invoke($bonus, @()))
+$db = New-Object FakeDb; [void]$dbType.GetMethod('WriteRefine', $all).Invoke($null, [object[]]@($db.CreateCommand(), [uint32]77, $soulRow.PSObject.BaseObject))
+Check 'the new artifact takes the place of the old one' (((@($db.Log) | ForEach-Object { ($_ -split ' ')[0..2] -join ' ' }) -join '+') -eq 'SELECT COUNT(*) FROM+DELETE FROM itemrefine+INSERT INTO itemrefine+SELECT LAST_INSERT_ID()')
+
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

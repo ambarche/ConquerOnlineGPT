@@ -61,6 +61,9 @@ Actions sent: 1 apply, 2 invite, 3 leave, 6 name, 7 ally, 8 clear ally, 9 enemy,
 Sends (770F67, 770FB9, 771023; 80 bytes, with strings 79 and the list): action u16 @4, id u32 @8, number u32 or string list @16. 4 members, 10 and 12 the answer to an invitation or an applicant (number 1 yes, 0 no), 11 apply (leader), 14 enemy, 15 no enemy, 17 ask for an alliance (leader), 18 the answer (id 1 yes, 0 no, name), 20 no ally, 22 remove (name), 23 leave, 24 and 25 bulletin, 26 donate (id is the silver), 29 occupation.
 Reads (7717D4): 1 own clan, id 0 for none, three strings: twelve numbers (id, members, members, fund, level, rank, 0, tower, 0, 0, 1, donation), clan, leader; 2 another player: uid @8, "clan rank"; 3 name of a clan; 4 members, count u16 @16, 36 bytes from @20; 9 and 11 invitation (clan, leader) and applicant (name); 13 and 16 enemies and allies, 56 bytes from @20; 17 (clan, leader); 23 left; 24 bulletin.
 
+## 2076 artifact and refinery, 16 bytes (F54, 2026-12-23)
+Sends (793CB5, from 5B364A and 5D8A58): action u16 @4 (0 refinery, 1 artifact), item u32 @8, material u32 @12. The answer is 2077 as in the original: count @4, 28 bytes for each from @8.
+
 ## 1056 trade, 12 bytes, both ways
 uid or amount u32 @4, action u16 @8. Sends: 1 request, 2 close, 6 add item, 7 silver, 10 accept, 13 CP, and 16, 17, 18 (unknown). Reads: 1, 3, 4, 5, 8, 9, 10, 11, 12, 14, 15.
 

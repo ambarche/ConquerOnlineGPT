@@ -2957,6 +2957,14 @@ namespace Albetros.Game
                         #region 2076: Apply Refinery
                         case 2076:
                             {
+                                if (user.UsesNative5987Game)
+                                {
+                                    if (packet.Length < 16 || !user.FinishedLogin || BitConverter.ToUInt16(packet, 4) > 1) break;
+                                    uint refined = BitConverter.ToUInt32(packet, 8), stuff = BitConverter.ToUInt32(packet, 12); bool soul = BitConverter.ToUInt16(packet, 4) == 1; string no = null;
+                                    Handler.PlayJournal.Item(user, "refine artifact=" + soul, () => no = user.NativeRefine(refined, stuff, soul));
+                                    if (no != null) user.SendSystemMsg(no);
+                                    break;
+                                }
                                 switch (BitConverter.ToUInt32(packet, 4))
                                 {
                                     #region Refinery Item

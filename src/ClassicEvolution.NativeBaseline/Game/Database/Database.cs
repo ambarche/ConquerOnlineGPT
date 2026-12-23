@@ -1879,10 +1879,27 @@ namespace Albetros.Game
             internal readonly ItemAttributeChange Attributes;
             internal readonly ushort Position;
             internal readonly bool RequireUnrestricted;
+            internal RefineWrite Refine; // what this material, which is used up, gives to another item
             internal InventoryWrite(Structures.ItemInfo item, ushort expected, ushort? next, bool insert = false,
                 ItemAttributeChange attributes = null, ushort position = 0, bool requireUnrestricted = false)
             { Item = item; Expected = expected; Next = next; Insert = insert; Attributes = attributes;
               Position = position; RequireUnrestricted = requireUnrestricted; }
+        }
+
+        // A refinery (action 2) or an artifact (6; 8 is one for ever) on an item. A new one takes the place of the old one.
+        internal sealed class RefineWrite
+        {
+            internal uint Item, Type, Level, Time, Id; internal int Effect; internal bool Artifact;
+            internal Core.Database.Domain.DbItemRefine Row
+            { get { return new Core.Database.Domain.DbItemRefine { Id = Id, ItemId = Item, Action = (RefineryInfoAction)(Artifact ? 6 : 2), Type = Type, Level = Level, Effect = Effect, Time = Time }; } }
+        }
+        internal static void WriteRefine(System.Data.IDbCommand c, uint owner, RefineWrite r)
+        {
+            if (Convert.ToInt64(Ask(c, "SELECT COUNT(*) FROM Items WHERE Owner={0} AND UID={1}", owner, r.Item)) != 1) throw new InvalidOperationException("Refined item conflict");
+            Run(c, "DELETE FROM itemrefine WHERE item_id={0} AND action IN ({1},{2})", r.Item, r.Artifact ? 6 : 2, r.Artifact ? 8 : 2);
+            if (Run(c, "INSERT INTO itemrefine (item_id,action,type,level,effect,time,unknown) VALUES ({0},{1},{2},{3},{4},{5},0)", r.Item, r.Artifact ? 6 : 2, r.Type, r.Level, r.Effect, r.Time) != 1)
+                throw new InvalidOperationException("Refine row conflict");
+            r.Id = Convert.ToUInt32(Ask(c, "SELECT LAST_INSERT_ID()"));
         }
 
         // A complete packing operation may consume all 40 inventory rows and add up to 10 distinct outputs.
@@ -1975,6 +1992,11 @@ namespace Albetros.Game
                     {
                         c.CommandText = "SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND LOWER(TABLE_NAME) IN ('skills','bugs') AND ENGINE='InnoDB'";
                         if (Convert.ToInt64(c.ExecuteScalar()) != 2) return ItemMoveResult.Rejected;
+                    }
+                    if (writes.Any(w => w != null && w.Refine != null))
+                    {
+                        c.CommandText = "SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND LOWER(TABLE_NAME)='itemrefine' AND ENGINE='InnoDB'";
+                        if (Convert.ToInt64(c.ExecuteScalar()) != 1) return ItemMoveResult.Rejected;
                     }
                     if (character != null && character.NextProgress.HasValue)
                     {
@@ -2107,6 +2129,7 @@ namespace Albetros.Game
                         if (Convert.ToInt64(c.ExecuteScalar()) != (w.Next.HasValue ? 1 : 0))
                             throw new InvalidOperationException("Inventory readback conflict");
                     }
+                    foreach (var w in writes) if (w.Refine != null) WriteRefine(c, owner, w.Refine);
                     if (currency != null)
                     {
                         c.Parameters.Clear();
