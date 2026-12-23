@@ -2631,6 +2631,21 @@ namespace Albetros.Game
             }, () => currency, characterPlan: () => change)) ? prize : 0;
         }
 
+        // One step of the FlameLit quest: the old rune goes and the next one, or the DragonBall, comes in one transaction.
+        internal bool TryNativeFlameLit(uint npc, uint option)
+        {
+            uint takes, gives;
+            if (!NpcServices.FlameRule(npc, option, out takes, out gives)) return false;
+            uint old = takes, next = gives;
+            return RunNativeNpcItemMutation(npc, () => CommitNativeInventoryWrites(() =>
+            {
+                var writes = new List<Database.InventoryWrite>();
+                if (Inventory.Count >= 40 || (old == 0 && (HasItem(next) || !NpcServices.FlameTime(DateTime.Now))) ||
+                    (old != 0 && !AppendNativeMaterials(writes, old, 1, 0)) || !AppendNativeNpcReward(writes, next)) return null;
+                return writes.ToArray();
+            }));
+        }
+
         // One DragonBall for the other size of the same sex.
         internal bool TryNativeSize(uint npc)
         {

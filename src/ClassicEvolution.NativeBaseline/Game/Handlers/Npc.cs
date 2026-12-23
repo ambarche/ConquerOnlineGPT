@@ -398,7 +398,43 @@ namespace Albetros.Game
     internal static class NpcServices
     {
         internal const uint Alex = 3600, Moon = 8695, ExpBalls = 941, Size = 3381, DyeShop = 10063, Tinter = 10064, Registrar = 7935, Eternity = 300500, LadyLuck = 923, GuildDirector = 10003, ClanMan = 5533, CloudSaint = 2000;
-        internal static bool Handles(uint npc) { return npc == Alex || npc == Moon || npc == ExpBalls || npc == Size || npc == DyeShop || npc == Tinter || npc == Registrar || npc == Eternity || npc == LadyLuck || npc == GuildDirector || npc == ClanMan || npc == CloudSaint || Lottery.IsBox(npc); }
+        internal static bool Handles(uint npc) { return npc == Alex || npc == Moon || npc == ExpBalls || npc == Size || npc == DyeShop || npc == Tinter || npc == Registrar || npc == Eternity || npc == LadyLuck || npc == GuildDirector || npc == ClanMan || npc == CloudSaint || Lottery.IsBox(npc) || Handler.IsUnqualifiedFlameLitNpc(npc); }
+
+        internal const uint FlameTaoist = 4452, FirstFlameStone = 4453, LastFlameStone = 4462, FirstRune = 729960, LastRune = 729970;
+        // What the scripts 4452.npc to 4462.npc take and give; takes 0 is the first rune, for nothing.
+        internal static bool FlameRule(uint npc, uint option, out uint takes, out uint gives)
+        {
+            takes = gives = 0;
+            if (npc == FlameTaoist && option == 2) { takes = LastRune; gives = 1088000; }
+            else if (npc == FlameTaoist && option == 3) gives = FirstRune;
+            else if (npc >= FirstFlameStone && npc <= LastFlameStone && option == 0) { takes = FirstRune + npc - FirstFlameStone; gives = takes + 1; }
+            return gives != 0;
+        }
+        // No page of 4452.npc leads to its option 3. The way there and its time are those of the handler in the original Npc.cs.
+        internal static bool FlameTime(DateTime now) { return now.DayOfWeek == DayOfWeek.Sunday && now.Hour >= 22; }
+
+        private static void TalkFlameLit(Player user, uint npc, uint option)
+        {
+            const byte face = 67; uint takes, gives;
+            if (FlameRule(npc, option, out takes, out gives))
+            {
+                // The time first: only the first rune has one.
+                string no = takes == 0 && !FlameTime(DateTime.Now) ? "It is not the right time for this event. Please come back on Sunday from 22:00 until midnight." :
+                    user.Inventory.Count >= 40 ? "Your Inventory is full" : takes == 0 && user.HasItem(gives) ? "You already have this item" : takes != 0 && !user.HasItem(takes) ? "Item not found" : null;
+                bool done = no == null && user.TryNativeFlameLit(npc, option);
+                if (!user.CanAcceptSessionInput()) return;
+                if (done) Page(user, face, npc == FlameTaoist && takes != 0 ? "Item has been added" : "Item Added", "Thanks", 255);
+                else Page(user, face, no ?? "This exchange could not be completed. Nothing was taken.", "Oh, Sorry", 255);
+            }
+            else if (npc != FlameTaoist) return;
+            else if (option == 0) Page(user, face, "You must have heard that the Olympic Games. I`ve been waiting for it for my entire life. There are 10 Flame Stones that I would like you to light up...You will get some rewards, of course. " +
+                "It really makes sense to us, ah, at least to me.", "Rewards? Tell me more! Come on!", 1, "I have a rune. Gimme the reward!", 2, "Not interested.", 255);
+            // The original page named Saturday 18:00, but its handler checked Sunday from 22:00.
+            else if (option == 1) Page(user, face, "Ah, you seem very interested! Good. You are eligible to light up the flame! But, make sure to come on Sunday from 22:00 until midnight.",
+                "Would you please give me more information?", 4, "Not interested.", 255);
+            else if (option == 4) Page(user, face, "Yeah. I`ve prepared 10 Flame Stones in the Wind Plain and Guild Arena. When the time comes, I will give you a Jade Rune. You just take it to light up all the Flame Stones in sequence.",
+                "Sure.", 3, "Not interested.", 255);
+        }
 
         internal static readonly string[] WeaponNames = { "blade", "sword", "backsword", "hook", "whip", "axe", "hammer", "club", "scepter", "dagger",
             "poleaxe", "longhammer", "spear", "halbert", "wand", "pickaxe", "bow", "boxing", "shield" };
@@ -425,6 +461,7 @@ namespace Albetros.Game
         {
             if (option >= 255) return;
             if (Lottery.IsBox(npc)) { TalkLuckyBox(user, npc, option); return; } // 5050060
+            if (Handler.IsUnqualifiedFlameLitNpc(npc)) { TalkFlameLit(user, npc, option); return; } // 4452.npc to 4462.npc of the original
             switch (npc)
             {
                 case Moon: TalkMoon(user, option); return; // 420001
@@ -952,8 +989,8 @@ namespace Albetros.Game
 
         internal static bool IsUnqualifiedFlameLitNpc(uint npcID)
         {
-            // Both client families share this reward chain. Do not reopen until the
-            // specific FlameLit eligibility and atomic exchange owner are qualified.
+            // The 5987 client has its own path with one transaction per exchange (NpcServices.TalkFlameLit).
+            // The scripts themselves take and give in two separate writes, so they stay closed for any other client.
             return npcID >= 4452 && npcID <= 4462;
         }
 
@@ -1010,9 +1047,9 @@ namespace Albetros.Game
                     }
                     return;
                 }
-                if (IsUnqualifiedFlameLitNpc(npcID))
+                if (!user.UsesNative5987Game && IsUnqualifiedFlameLitNpc(npcID))
                 {
-                    // Existing FlameLit scripts lack approved event legitimacy and atomic reward settlement.
+                    // The old helpers have no atomic exchange; the 5987 client goes on to NpcServices below.
                     user.Send(NpcReply.Create(255, DialogAction.Text, "This event is not currently available."));
                     user.Send(NpcReply.Create(255, DialogAction.Link, "Thanks"));
                     Finish(user);

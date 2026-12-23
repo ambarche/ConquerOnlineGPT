@@ -1424,5 +1424,30 @@ $bytes64 = @($notice64.GetMethods($all) | Where-Object { $_.Name -eq 'op_Implici
 $f = [byte[]]$bytes64.Invoke($null, [object[]]@($notice64.GetMethod('Create', $all).Invoke($null, [object[]]@([uint32]1798070400, $true))))
 Check 'F64 the notice carries the time at 4 and names no other place' ($f.Length -eq 272 -and (U16 $f 2) -eq 2078 -and (U32 $f 4) -eq 1798070400 -and $f[8] -eq 0 -and $f[9] -eq 1)
 Check 'F64 the client knows kind 9 and leaves out the place' ((Bytes4 0x3D60A3 4) -eq '43-64-7D-00' -and (Bytes4 0x217E5 6) -eq '80-7F-05-00-0F-84')
+# F65: the FlameLit quest takes and gives what the original scripts 4452.npc to 4462.npc name, each step in one transaction.
+$flame65 = $services.GetMethod('FlameRule', $all); $time65 = $services.GetMethod('FlameTime', $all)
+function Flame65([uint32]$npc, [uint32]$option) { $a = [object[]]@($npc, $option, [uint32]0, [uint32]0); if ($flame65.Invoke($null, $a)) { "$($a[2])>$($a[3])" } else { '-' } }
+$wrong65 = @(foreach ($npc in 4453..4462) {
+    $m = [regex]::Match([IO.File]::ReadAllText((Join-Path (Split-Path $game.Location) "NPCs\$npc.npc")), 'Option == 0\)[\s\S]*?HasItem\((\d+)\)[\s\S]*?RemoveItem\((\d+)\)\s+Client\.AddItem\((\d+)\)')
+    if (-not $m.Success -or $m.Groups[1].Value -ne $m.Groups[2].Value -or (Flame65 $npc 0) -ne "$($m.Groups[2].Value)>$($m.Groups[3].Value)" -or (Flame65 $npc 1) -ne '-') { $npc } })
+Check "F65 the ten stones exchange the runes of the original scripts ($wrong65)" ($wrong65.Count -eq 0)
+$taoist65 = [IO.File]::ReadAllText((Join-Path (Split-Path $game.Location) 'NPCs\4452.npc'))
+Check 'F65 the Flame Taoist gives the first rune and the DragonBall as in the original script' ((Flame65 4452 2) -eq '729970>1088000' -and (Flame65 4452 3) -eq '0>729960' -and
+    $taoist65 -match 'Option == 2\)[\s\S]*?RemoveItem\(729970\)\s+Client\.AddItem\(1088000\)[\s\S]*?Option == 3\)[\s\S]*?AddItem\(729960\)' -and
+    @(@(4452, 0), @(4452, 1), @(4452, 4), @(4451, 0), @(4463, 0) | Where-Object { (Flame65 $_[0] $_[1]) -ne '-' }).Count -eq 0)
+Check 'F65 the first rune is there on Sunday from 22:00 only' (@(@('2026-12-27 22:00', $true), @('2026-12-27 23:59', $true), @('2026-12-27 21:59', $false), @('2026-12-28 00:00', $false), @('2026-12-26 22:30', $false) |
+    Where-Object { [bool]$time65.Invoke($null, [object[]]@([datetime]$_[0])) -ne $_[1] }).Count -eq 0)
+function Light65([bool]$reject) {
+    $db = New-Object FakeDb; $db.ItemRow = 5000002; if ($reject) { $db.RejectRead = 'AND ID=@id AND Position=0 AND Amount=@next' }
+    $old = Item 5000002 729960 0 $false $false $false; $new = Item 5000009 729961 0 $false $false $false; $writes = [Array]::CreateInstance($writeType, 2)
+    $writes.SetValue($writeType.GetConstructors($all)[0].Invoke([object[]]@($old.PSObject.BaseObject, [uint16]0, $null, $false, $null, [uint16]0, $true)), 0)
+    $writes.SetValue($writeType.GetConstructors($all)[0].Invoke([object[]]@($new.PSObject.BaseObject, [uint16]0, [uint16]0, $true, $null, [uint16]0, $false)), 1)
+    $rows = New-Object 'System.Collections.Generic.Dictionary[uint32,uint16]'; $rows.Add([uint32]5000002, [uint16]0)
+    $a = New-Object object[] 9; $a[0] = $db.PSObject.BaseObject; $a[1] = [uint32]10000043; $a[2] = $rows.PSObject.BaseObject; $a[3] = $writes; $a[4] = [Func[bool]] { $true }
+    $r = $dbType.GetMethod('ExecuteInventoryTransaction', $all).Invoke($null, $a)
+    "$r/$($db.Done)/$($db.RolledBack)/$(@($db.Log | Where-Object { $_ -match '^(DELETE FROM|INSERT INTO)' } | ForEach-Object { ($_ -split ' ')[0] }) -join '+')"
+}
+Check 'F65 the old rune goes and the next one comes in one transaction' ((Light65 $false) -eq 'Committed/True/False/DELETE+INSERT')
+Check 'F65 without the next rune the old one stays' ((Light65 $true) -eq 'Rejected/False/True/DELETE+INSERT')
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

@@ -14355,7 +14355,7 @@ Active Albetros NPC script inventory (no script contents published),4434.npc,Alb
 Active Albetros NPC script inventory (no script contents published),4436.npc,Albetros/Albetros.Game/bin/Debug/NPCs/4436.npc,7,"E,I",OPEN (dialog/action chain UNVERIFIED)
 Active Albetros NPC script inventory (no script contents published),4437.npc,Albetros/Albetros.Game/bin/Debug/NPCs/4437.npc,7,"E,I",OPEN (dialog/action chain UNVERIFIED)
 Active Albetros NPC script inventory (no script contents published),4450.npc,Albetros/Albetros.Game/bin/Debug/NPCs/4450.npc,7,"E,I",OPEN (dialog/action chain UNVERIFIED)
-Active Albetros NPC script inventory (no script contents published),4452.npc,Albetros/Albetros.Game/bin/Debug/NPCs/4452.npc,7,"E,I",OPEN (dialog/action chain UNVERIFIED)
+Active Albetros NPC script inventory (no script contents published),4452.npc,Albetros/Albetros.Game/bin/Debug/NPCs/4452.npc,7,"E,I",OPEN F65 chain 4452-4462 ported to NpcServices.TalkFlameLit; way to the first rune and its time from the original Npc.cs:601-635; UNVERIFIED in the game.
 Active Albetros NPC script inventory (no script contents published),4453.npc,Albetros/Albetros.Game/bin/Debug/NPCs/4453.npc,7,"E,I",OPEN (dialog/action chain UNVERIFIED)
 Active Albetros NPC script inventory (no script contents published),4454.npc,Albetros/Albetros.Game/bin/Debug/NPCs/4454.npc,7,"E,I",OPEN (dialog/action chain UNVERIFIED)
 Active Albetros NPC script inventory (no script contents published),4455.npc,Albetros/Albetros.Game/bin/Debug/NPCs/4455.npc,7,"E,I",OPEN (dialog/action chain UNVERIFIED)
