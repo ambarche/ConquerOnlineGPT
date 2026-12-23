@@ -363,6 +363,7 @@ namespace Albetros.Game
             if (!ItemPacket.TryDecodeNativeRequest(frame, out request) || !user.FinishedLogin ||
                 !user.CanAcceptSessionInput() || user.Map == null) return;
             if (request.Action == ItemAction.QueryMoneySaved) { HandleNativeWarehouseMoneyQuery(frame); return; }
+            if (request.Action == ItemAction.RequestItemTooltip) return; // sent all the time while the mouse is over the ground; no handler in the original
             Structures.ItemInfo known;
             uint type = user.Inventory.TryGetValue(request.Id, out known) || user.Inventory.TryGetValue(request.Data1, out known) ? known.StaticID : 0;
             Handler.PlayJournal.Item(user, "item action=" + request.Action + " id=" + request.Id + " type=" + type + " data=" + request.Data1 + "," + request.Data2,
@@ -905,8 +906,8 @@ namespace Albetros.Game
                                         !TalkPacket.TryDecodeNativeGameplayChat(packet, out received))
                                     {
                                         if (System.Threading.Interlocked.Increment(ref nativeChatRejectTraceCount) <= 16)
-                                            Console.WriteLine("NATIVE_CHAT_REJECT len={0} count={1}", packet.Length,
-                                                packet.Length > 28 ? packet[28] : 0);
+                                            Console.WriteLine("NATIVE_CHAT_REJECT len={0} count={1} type={2}", packet.Length,
+                                                packet.Length > 28 ? packet[28] : 0, packet.Length > 13 ? BitConverter.ToUInt16(packet, 12) : 0);
                                         return;
                                     }
                                     if (String.IsNullOrEmpty(received.Words)) return;
@@ -917,7 +918,7 @@ namespace Albetros.Game
                                     if (received.Words.StartsWith("/"))
                                     {
                                         var command = received.Words.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
-                                        Handler.HandleNativeGmCommand(user, command, received.Type == ChatType.Talk);
+                                        Handler.HandleNativeGmCommand(user, command, received.Type == ChatType.Talk || received.Type == ChatType.Ghost);
                                         break;
                                     }
                                 }
@@ -948,7 +949,7 @@ namespace Albetros.Game
                                     case ChatType.World:
                                         {
                                             Kernel.SendToServer(received, user);
-                                            Kernel.SendIrcMessage("#HellmouthRevival", "{0}: {1}", received.Speaker, received.Words);
+                                            if (Kernel.IrcBot.IsConnected) Kernel.SendIrcMessage("#HellmouthRevival", "{0}: {1}", received.Speaker, received.Words);
                                             user.NextWorldMsg = Native.timeGetTime().AddSeconds(15);
                                             Database.LogChat(received);
                                             break;

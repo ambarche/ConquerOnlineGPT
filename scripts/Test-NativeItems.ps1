@@ -454,5 +454,11 @@ Check 'the left hand stays refused where the original refuses it' (-not (Fits 41
 Check 'accessories in both hands and the newer kinds in their places' ((Fits 350011 'AccessoryL') -and (Fits 350011 'AccessoryR') -and (Fits 511239 'WeaponR') -and (Fits 138004 'Armor') -and (Fits 145004 'Head') -and (Fits 613004 'WeaponR') -and (Fits 2100105 'Bottle'))
 Check 'every line of /help fits into the window' (-not @($rules.GetField('NativeHelp', $all).GetValue($null) | Where-Object { $_.Length -ge 255 }))
 
+# Chat: the layout is the same in both directions, so what the server encodes can be read back.
+$talkType = $game.GetType('Albetros.Game.Packet.TalkPacket', $true); $readTalk = $talkType.GetMethod('TryDecodeNativeGameplayChat', $all); $writeTalk = $talkType.GetMethod('EncodeNativeText', $all)
+function Heard([uint32]$channel) { $f = $writeTalk.Invoke($null, [object[]]@([byte[]]([Client1022]::Text('/revive', $channel)), [uint32]1, [uint32]2)); $a = [object[]]@([byte[]]$f, $null); if ($readTalk.Invoke($null, $a)) { "$([int]$a[1].Type)$($a[1].Words)" } }
+Check 'a dead player is heard, and every channel of the original' ((Heard 2013) -eq '2013/revive' -and (Heard 2000) -eq '2000/revive' -and (Heard 2021) -eq '2021/revive' -and (Heard 2003) -and (Heard 2004) -and (Heard 2009) -and (Heard 2001))
+Check 'login, creation and system texts are not taken from a player' (-not (Heard 2100) -and -not (Heard 2101) -and -not (Heard 2005) -and -not (Heard 2500))
+
 if ($failed) { "NATIVE_ITEMS=$($count - $failed)/$count"; exit 1 }
 "NATIVE_ITEMS=$count/$count PASS"

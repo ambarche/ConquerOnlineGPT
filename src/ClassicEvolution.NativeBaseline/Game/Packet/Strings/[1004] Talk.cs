@@ -150,8 +150,9 @@ namespace Albetros.Game.Packet
             byte[][] strings;
             if (!TryReadChatStrings(frame, 28, 7, out strings)) return false;
             ChatType type = (ChatType)System.BitConverter.ToUInt16(frame, 12);
-            // Only these existing gameplay routes have been selected for this compatibility slice.
-            if (type != ChatType.Talk && type != ChatType.Whisper) return false;
+            // The channels that the original routes. A dead player talks on Ghost, so /revive arrives there too.
+            if (type != ChatType.Talk && type != ChatType.Whisper && type != ChatType.Ghost && type != ChatType.World &&
+                type != ChatType.Team && type != ChatType.Guild && type != ChatType.Friend) return false;
             packet.Color = System.BitConverter.ToUInt32(frame, 8);
             packet.Type = type;
             packet.Time = System.BitConverter.ToUInt32(frame, 16);
